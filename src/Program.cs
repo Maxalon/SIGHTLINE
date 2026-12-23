@@ -1076,6 +1076,12 @@ public static class Program
             Console.WriteLine(Game.PaceSelfTest());
             return;
         }
+        // the confirmed field bugs, one hook per family (Game.FieldFixSelfTest.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOARDTRAPTEST") == "1")
+        {
+            Console.WriteLine(Game.BoardTrapSelfTest());
+            return;
+        }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EXTRACTIONTEST") == "1")
         {
             Console.WriteLine(Game.ExtractionSelfTest());

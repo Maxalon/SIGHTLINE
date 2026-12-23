@@ -4517,6 +4517,7 @@ public partial class Game
         if (Objective == Objective.Rescue && CaptiveLocked && !alivePlayers.Any(p => !p.IsVip))
         {
             if (TryReinforcements()) return;
+            if (Aboard.Count > 0) { LoseWithSurvivors("CAPTIVE ABANDONED", "the captive left behind"); return; }
             LoseRun("CAPTIVE ABANDONED", $"Every soldier fell with the captive still caged on mission {_run.Mission}."); return;
         }
         // B1: on a big board an extraction mission ends ONLY by boarding or a CALL EVAC
@@ -4603,9 +4604,13 @@ public partial class Game
         // death-spiral. Distinct callsigns (APEX W5): the cadre is drawn with a taken-names set so
         // two "ROOK"s can't share (and silently merge) bond/memorial records.
         int cap = Math.Max(Run.AttritionFloor, Run.DeployCapFor(_run.Mission));
-        _run.Squad = new List<Unit>();
-        var cadreNames = new HashSet<string>();
-        for (int i = 0; i < cap; i++)
+        // Whoever BOARDED before the rest fell is alive and safe: they redeploy with the cadre, which
+        // only fills the seats that are empty. Nobody aboard (every wipe off a big board) = the
+        // unchanged path.
+        var kept = Aboard.Where(a => a.Alive && !a.IsVip).ToList();
+        _run.Squad = new List<Unit>(kept);
+        var cadreNames = new HashSet<string>(kept.Select(k => k.Name));
+        for (int i = kept.Count; i < cap; i++)
         {
             var rec = Mission.MakeRecruit(cadreNames, _run.Mission);
             cadreNames.Add(rec.Name);
@@ -4625,6 +4630,8 @@ public partial class Game
         // MISSION banner, so override it AFTER with the reinforcements telegraph.
         SetupMission(_run.Mission);
         ShowBanner("REINFORCEMENTS DEPLOYED - hold the line.", true, Audio.CueFor(Audio.GameEvent.Reinforce));
+        if (kept.Count > 0) BannerSub = kept.Count == 1 ? $"{kept[0].Name} got out and is back with them"
+                                                        : $"{kept.Count} soldiers who got out are back with them";
         return true;
     }
 

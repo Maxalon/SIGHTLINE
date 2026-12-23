@@ -2292,6 +2292,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 ? "Deploy a forward evac beacon for the VIP: opens a 3x3 extraction zone right here (in addition to the far corner). ESCORT: needs the FAR THIRD of the map and a COLD LZ (no living enemy within 3 tiles - dormant counts). One per mission. Costs 1 action, won't end your turn."
                 : "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn.";
             case "extract": return "Haul an adjacent ally / asset aboard - pulls them into the extraction zone. Costs 1 action.";
+            case "board" when g != null && g.BoardStrands(g.Selected):
+                return g.Objective == Objective.Steal
+                    ? "The last soldier on the ground can't board while the drive is still out there. Grab it first."
+                    : "The last soldier on the ground can't board while the captive is still caged. Free them first.";
             case "board": return "Board the extraction from inside the zone. The soldier leaves the field and is safe. Ends their turn.";
             case "callevac": return "Call the extraction in. Everyone aboard or in the zone gets out - anyone else is LEFT BEHIND and dies.";
             case "reload": return "Reload your weapon to full.";
