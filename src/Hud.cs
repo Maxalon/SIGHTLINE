@@ -2587,8 +2587,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // the alert-state line mirrors the real awareness tiers (4.3) + rout, worst-first
         (string txt, Color col) state =
               d.Routed > 0                        ? ("BROKEN — routed and fleeing", Pal.Suspect)
+            : g.EnemyIsSearching(d)               ? ("SEARCHING — has lost sight of the squad", Pal.Suspect)
             : d.Alert == AlertLevel.Alert         ? ("ALERT — knows the squad is here", Pal.Foe)
             : d.Alert == AlertLevel.Suspicious    ? ("SUSPICIOUS — moving to investigate", Pal.Suspect)
+            : g.DormantDoing(d) != null           ? (g.DormantDoing(d), Pal.TxtDim)
             :                                       ("DORMANT — hasn't noticed the squad", Pal.TxtDim);
 
         const int pad = 12;

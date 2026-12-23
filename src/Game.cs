@@ -493,13 +493,16 @@ public partial class Game
                                    && Mode != GameMode.Endless
                                    && !ExtractionLive;   // B3: a forward beacon would shortcut the far exit
     public bool CanBeacon(Unit u)
-        => HasBeaconAction && !BeaconPlanted && u != null && u.Team == Team.Player && !u.IsVip
+    {
+        using var _t = Truth();   // the button's own answer, never the bot's view
+        return HasBeaconAction && !BeaconPlanted && u != null && u.Team == Team.Player && !u.IsVip
            && u.CanAct && Grid.IsFloor(u.X, u.Y) && !EvacZone.Contains((u.X, u.Y))
            // the strict far-third + cold-LZ gate applies to BOTH asset-walk objectives (Escort, and
            // Rescue once freed — HasBeaconAction only admits Rescue in the freed state): their win
            // is "VIP in zone", so a permissive plant would be a near-instant win. Evac stays on the
            // shipped half-line discipline (its win needs the WHOLE squad in the zone).
            && ((Objective != Objective.Escort && Objective != Objective.Rescue) || EscortBeaconOk(u));
+    }
 
     /// APEX W8 — the ESCORT anti-trivialization gate. The planter must have genuinely PUSHED the map:
     ///   (1) FAR THIRD — u.X >= Grid.W*2/3. The VIP spawns in the squad wedge, so a spawn-side plant
@@ -1829,7 +1832,7 @@ public partial class Game
         _run.LossStreak = _metaLossStreak;  // adaptive assist: carry the loss history into this run
         // balance telemetry (no-op unless Stats.Enabled); tag the policy so the report can
         // split greedy vs sloppy win-rates and surface the optimal-vs-error GAP.
-        Stats.BeginRun(_run.HeatLevel, SmartPlay && SmartSloppy ? "sloppy" : "greedy");
+        Stats.BeginRun(_run.HeatLevel, PolicyName);
         // APEX W4 (c): SIGHTLINE_VETSIM=<n> — honoured only under NoPersist, mirroring the
         // SIGHTLINE_CONTRACT hook above. The flywheel calls StartMission directly (the Phase.Draft
         // veteran recall never runs there), so recalled veterans were invisible to measurement;
@@ -2504,6 +2507,7 @@ public partial class Game
         // from the previous mission whenever the two boards were the same size.
         if (Vision.Enabled) Vision.Reset(Grid);
         View3D.FrameOnSquad(Grid, Players);   // the opening framing: a big board opens ON the squad
+        ResetFogMemory();
         if (Mode == GameMode.Campaign)
         {
             string facTag = Combat.MissionFaction != Faction.None ? $" - {Run.FactionName(Combat.MissionFaction)}" : "";
@@ -2861,6 +2865,7 @@ public partial class Game
         bool finished = _run.Mission >= Run.MaxMissions;
 
         // balance telemetry: this mission was just cleared (a win). A finished run also ends here.
+        TeleMissionWon();
         Stats.EndMission(true, _turnCount, survivors, Enemies.Count(e => !e.Alive), "");
         if (finished) Stats.EndRun(true, _run.Mission, "", _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
 
@@ -3443,6 +3448,7 @@ public partial class Game
             EnvDamage(mover, Unit.BurnDamage, onFire ? "BURN" : "VENT", Pal.RGBA(255, 140, 40));
             if (!mover.Alive) return;
         }
+        EnemyObserve();
         if (mover.Team == Team.Player)
         {
             // 4.4: stepping within RevealRange of an already-active foe blows concealment.
@@ -3926,6 +3932,7 @@ public partial class Game
 
     void DoStabilize()
     {
+        using var _t = Truth();
         var t = StabilizeTarget(Selected);
         if (t == null) return;
         Selected.ActionsLeft -= 1;               // a support action — never ends the turn
@@ -4972,6 +4979,7 @@ public partial class Game
     /// fragile escort that must be walked to extraction.
     void TryFreeCaptive()
     {
+        using var _t = Truth();
         if (!CaptiveLocked || Vip == null || !Vip.Alive) return;
         foreach (var p in Players)
             if (p.Alive && !p.IsVip && Util.ChebyDist(p.X, p.Y, Vip.X, Vip.Y) <= 1)
@@ -4992,6 +5000,7 @@ public partial class Game
     // warning), so the criticized "free move on reveal" only happens on a genuine surprise.
     public void ActivatePod(int podId)
     {
+        using var _t = Truth();
         bool any = false;
         // Q1 "NO TWO IN ONE PLACE" — the running CLAIM SET for this scatter batch.
         // Unit.X/Y only commits when a MoveStepAnim FINISHES, but this loop plans EVERY dormant
@@ -5007,6 +5016,8 @@ public partial class Game
         // last step per unit wins), then add each scatter's own landing tile as it is decided.
         // Current tiles need no entry — Ai.Plan's IsOccupiedByOther already blocks those.
         // Guarded by SIGHTLINE_STACKTEST.
+        LearnFromNoise(podId);
+        if (podId >= 0) _garrison.Add(podId);
         var claimed = new HashSet<(int x, int y)>();
         var lastDest = new Dictionary<Unit, (int x, int y)>();
         foreach (var a in _anims)
@@ -5019,10 +5030,10 @@ public partial class Game
             any = true;
             // free scatter toward cover/line of fire (move only, no shot); 4.2 caps it to a
             // SINGLE move — no free dash on reveal (an immobile turret gets none).
-            var plan = Ai.Plan(this, e, claimed);
+            var plan = PlanKnown(e, claimed);
             int cap = Math.Max(0, e.Mobility) * 2, spent = 0, lx = e.X, ly = e.Y;
             var scatter = new List<(int x, int y)>();
-            foreach (var (px, py) in plan.Path)
+            foreach (var (px, py) in StopShort(e, plan.Path, claimed))
             {
                 int step = (px != lx && py != ly) ? 3 : 2;   // diag costs 3, ortho 2 (matches CostMap)
                 if (spent + step > cap) break;
@@ -5092,6 +5103,7 @@ public partial class Game
     /// full wake. CheckPodActivation's post-concealment sight rules are untouched.
     public void BreakConcealment(Unit actor = null, Unit target = null, bool suppressed = false)
     {
+        using var _t = Truth();
         if (!SquadConcealed) return;
         SquadConcealed = false;
         if (actor != null) actor.FiredFromConcealment = true;   // only a deliberate first shot earns the bonus
@@ -5142,6 +5154,7 @@ public partial class Game
     void HackNoise(int sx, int sy)
     {
         if (SquadConcealed) BreakConcealment();   // first hack/plant springs the ambush + reveals
+        EnemyHear(Selected ?? Players.FirstOrDefault(p => p.Alive && !p.IsVip), sx, sy);
         var roused = new HashSet<int>();
         foreach (var e in Enemies)
             if (e.Alive && !e.Active && e.PodId >= 0
@@ -5151,7 +5164,7 @@ public partial class Game
 
     void UpdatePlayer()
     {
-        if (AutoPlay) { AutoIdleGuard(); if (SmartPlay) SmartStep(); else AutoStep(); return; }
+        if (AutoPlay) { AutoIdleGuard(); if (BotFog) FogSmartStep(); else if (SmartPlay) SmartStep(); else AutoStep(); return; }
 
         CheckPodActivation();
         if (_anims.Count > 0) return;   // a pod just activated — let the scatter play
@@ -5175,6 +5188,7 @@ public partial class Game
 
     void RecomputeMoveCost()
     {
+        using var _t = Truth();
         if (Selected != null && Selected.Team == Team.Player && Selected.CanAct)
         {
             Func<int, int, bool> blocked = (x, y) => KnownOccupied(x, y, Selected);
@@ -5934,11 +5948,13 @@ public partial class Game
 
     void IssueGrenade(int tx, int ty)
     {
+        using var _t = Truth();
         if (Selected == null || !Selected.CanAct || Selected.Grenades <= 0) return;
         if (Util.TileDist(Selected.X, Selected.Y, tx, ty) > GrenadeRange) return;
         if (SquadConcealed) BreakConcealment(Selected);  // 4.4: a thrown grenade breaks stealth
         Selected.Grenades--;
         Selected.ActionsLeft = 0;
+        EnemyHear(Selected, Selected.X, Selected.Y);
         Enqueue(new GrenadeAnim(Selected, tx, ty), Team.Player);
         Stats.RecordAction("GRENADE");   // W2 verb telemetry
         _tutGrenade = true;              // T1: the drill's GRENADE lesson watches this
@@ -5965,6 +5981,7 @@ public partial class Game
 
     void IssueItem(int tx, int ty)
     {
+        using var _t = Truth();
         var u = Selected;
         if (u == null || !u.CanAct || u.ItemCharge <= 0 || u.Item == ItemKind.None) return;
         if (Util.TileDist(u.X, u.Y, tx, ty) > ItemRange || !ItemTargetOk(u, tx, ty)) return;
@@ -6048,6 +6065,7 @@ public partial class Game
     /// when the foe dies. Pinning a foe is aggression -> breaks concealment + wakes its pod.
     void IssueMark(Unit u, Unit target)
     {
+        using var _t = Truth();
         if (!MarkTargetOk(u, target)) { MarkMode = false; return; }
         if (SquadConcealed) BreakConcealment(u);   // calling out a target gives the squad away
         target.Marked = true;
@@ -6101,6 +6119,7 @@ public partial class Game
     /// budget (shared with SHOVE) so a soldier can't loop reposition verbs.
     void IssueGrapple(Unit u, Unit target)
     {
+        using var _t = Truth();
         if (!GrappleTargetOk(u, target)) { GrappleMode = false; return; }
         // direction the target MOVES = toward the assault (one tile closer)
         int dx = Math.Sign(u.X - target.X), dy = Math.Sign(u.Y - target.Y);
@@ -6128,6 +6147,7 @@ public partial class Game
     /// (blocked -> small damage + stagger) when it becomes the active anim.
     void IssueShove(Unit u, Unit target)
     {
+        using var _t = Truth();
         if (!ShoveTargetOk(u, target)) { ShoveMode = false; return; }
         int dx = Math.Sign(target.X - u.X), dy = Math.Sign(target.Y - u.Y);
         u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);   // 1 action; never ends the turn
@@ -6203,6 +6223,7 @@ public partial class Game
     /// concealment, but if the ally lands within RevealRange of an active foe the normal reveal fires.
     void IssueDrag(Unit ally)
     {
+        using var _t = Truth();
         if (!DragTargetOk(Selected, ally)) { DragMode = false; return; }
         var u = Selected;
         int dx = Math.Sign(u.X - ally.X), dy = Math.Sign(u.Y - ally.Y);   // direction the ally MOVES (toward us)
@@ -6263,6 +6284,7 @@ public partial class Game
     /// shot, so it doesn't break concealment unless it lands within RevealRange of an active foe.
     void IssueVault(int tx, int ty)
     {
+        using var _t = Truth();
         if (!VaultTargetOk(Selected, tx, ty)) { VaultMode = false; return; }
         var u = Selected;
         if (StoppedShort(new List<(int x, int y)> { (tx, ty) }) is Unit behind)
@@ -6281,6 +6303,7 @@ public partial class Game
 
     void IssueMove(int tx, int ty)
     {
+        using var _t = Truth();
         if (MoveCost == null) return;
         int c = MoveCost[tx, ty];
         if (c <= 0) return;
@@ -6319,6 +6342,7 @@ public partial class Game
 
     void IssueShoot(Unit target)
     {
+        using var _t = Truth();
         if (Selected == null || !Selected.CanAct || Selected.Ammo <= 0) return;
         if (!CanTarget(Selected, target)) return;
         // 4.4: the ambush shot springs the trap. W10 SUPPRESSOR: thread the shot's target through —
@@ -6346,6 +6370,7 @@ public partial class Game
         Selected.FiredFromConcealment = false;           // ambush bonus is for this one shot only
         Enqueue(new ShotAnim(Selected, target, res), Team.Player);
         Stats.RecordAction("SHOOT");   // W2 verb telemetry
+        EnemyHear(Selected, Selected.X, Selected.Y, Selected.HasMod(WeaponMod.Suppressor) ? target.PodId : int.MinValue, target.PodId);
         if (!target.Active) ActivatePod(target.PodId);   // gunfire reveals the pod
         AimMode = false;
         SnapShot = false;
@@ -6369,6 +6394,7 @@ public partial class Game
     /// Mirrors IssueShoot's action-cost model (RUN&GUN / SNAP / aimed-ends-turn) so it's a real shot.
     void IssueShootBarrel(int bx, int by)
     {
+        using var _t = Truth();
         if (!CanShootBarrel(Selected, bx, by)) return;
         if (SquadConcealed) BreakConcealment(Selected);   // shooting a barrel is going loud
         Selected.Ammo--;
@@ -6384,6 +6410,7 @@ public partial class Game
 
     void DoOverwatch()
     {
+        using var _t = Truth();
         if (Selected == null || !Selected.CanAct || Selected.Ammo <= 0) return;
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
@@ -6402,6 +6429,7 @@ public partial class Game
     /// enemy; if there's still none it falls back to a plain WIDE watch so the action is never wasted.
     void DoFocusOverwatch()
     {
+        using var _t = Truth();
         if (Selected == null || !Selected.CanAct || Selected.Ammo <= 0) return;
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
@@ -6450,6 +6478,7 @@ public partial class Game
     /// plumbing (threat map, ReactedThisTurn one-reaction cap); the reaction site reads OwBrace.
     void DoBrace()
     {
+        using var _t = Truth();
         if (Selected == null || !Selected.CanAct || Selected.Ammo <= 0) return;
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
@@ -6511,6 +6540,7 @@ public partial class Game
     /// action is never wasted (progress invariant).
     void IssueFocusWatch(Unit u, int dx, int dy)
     {
+        using var _t = Truth();
         if (u == null || !u.CanAct || u.Ammo <= 0) return;
         if (u.HasStatus(StatusKind.Disoriented)) return;   // caller (HoldOverwatch) pre-gates this
         if (dx == 0 && dy == 0) { Selected = u; DoOverwatch(); return; }
@@ -6527,6 +6557,7 @@ public partial class Game
 
     void DoHunker()
     {
+        using var _t = Truth();
         if (Selected == null || !Selected.CanAct) return;
         Selected.Hunkered = true;
         Selected.ActionsLeft = 0;
@@ -6538,6 +6569,7 @@ public partial class Game
 
     void DoHack()
     {
+        using var _t = Truth();
         if (!CanHack(Selected)) return;
         if (HasLoot) { DoGrabOrPass(); return; }   // B4
         Selected.ActionsLeft -= 1;
@@ -6626,6 +6658,7 @@ public partial class Game
     /// spend 1 action, no turn-end, FX). Refuses gracefully if CanBeacon is false (never crashes).
     void DoBeacon()
     {
+        using var _t = Truth();
         if (!CanBeacon(Selected)) return;
         var u = Selected;
         u.ActionsLeft -= 1;
@@ -6692,6 +6725,7 @@ public partial class Game
 
     void DoExtract()
     {
+        using var _t = Truth();
         var cand = ExtractCandidate(Selected);
         if (cand == null) return;
         var dest = NearestFreeEvac(cand.X, cand.Y, cand, 2);
@@ -6717,6 +6751,7 @@ public partial class Game
 
     void DoReload()
     {
+        using var _t = Truth();
         if (Selected == null || !Selected.CanAct || Selected.Ammo >= Selected.Weapon.Clip) return;
         Selected.Ammo = Selected.Weapon.Clip;
         Selected.ActionsLeft -= 1;
@@ -6855,6 +6890,7 @@ public partial class Game
     /// Suppressing fire is aggression -> breaks concealment + wakes the painted pod.
     void IssuePin(Unit u, Unit target)
     {
+        using var _t = Truth();
         if (!PinTargetOk(u, target)) { PinMode = false; return; }
         if (SquadConcealed) BreakConcealment();   // a suppressing burst gives the squad away (no actor -> no ambush flag)
         u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.Ammo--; u.ActionsLeft = 0; u.OnOverwatch = true;
@@ -6885,6 +6921,7 @@ public partial class Game
 
     void DoAbility()
     {
+        using var _t = Truth();
         var u = Selected;
         if (!CanAbility(u)) return;
         _tutAbility = true;   // T1: the drill's ABILITY lesson — counts the three targeting verbs
@@ -7178,7 +7215,8 @@ public partial class Game
             if (!e.Alive || !e.HasShieldArc) continue;
             // FUL-7 (review F5): never face the shield toward a DOWNED body — it is not a threat,
             // and facing it hands the standing squad a free flank.
-            var p = AlivePlayers().Where(q => !q.Downed).OrderBy(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)).FirstOrDefault();
+            if (AiFog && !e.Active) continue;
+            var p = WithKnown(e, () => AlivePlayers().Where(q => !q.Downed).OrderBy(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)).FirstOrDefault());
             if (p == null) continue;
             int dx = p.X - e.X, dy = p.Y - e.Y;
             if (Math.Abs(dx) >= Math.Abs(dy)) { e.ShieldDx = Math.Sign(dx); e.ShieldDy = 0; }
@@ -7189,6 +7227,7 @@ public partial class Game
 
     void EndPlayerTurn()
     {
+        using var _t = Truth();
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.
         if (SquadConcealed) _smartConcealTurns++;
@@ -7207,7 +7246,9 @@ public partial class Game
         TickSiegeStrikes();                                      // charged artillery lands BEFORE any enemy acts / before reinforcements
         if (Objective == Objective.Defend) SpawnDefendWave();    // reinforcements assault the holdout
         UpdatePressure();                                        // anti-turtle clock: escalate on camp-friendly objectives
+        NoteGarrison();
         ResolveSuspicion();                                      // 4.3: suspicious pods confirm or lose contact
+        EnemyThink();                                            // contact reports, search, stand down
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
         foreach (var e in Enemies) if (e.Alive) { BeginEnemyUnitTurn(e); TickStatuses(e); }
@@ -7219,6 +7260,7 @@ public partial class Game
         _aiUnits = _aiUnits.OrderBy(e => IsSetupUnit(e) ? 0 : 1).ToList();
         PlanEnemySquad();                                        // shared focus + overwatch map (advisory)
         _aiIdx = 0;
+        _patrolled = false;
         _aiStage = AiStage.PickNext;
         _aiPlan = null;
         ClearIntent();
@@ -7505,7 +7547,11 @@ public partial class Game
         // our active shooters can currently bring fire on it (a target several enemies can hit
         // is collapsible THIS turn). Perfect-information: we only read public live state.
         EnemyFocus = null;
-        var soldiers = AlivePlayers();
+        EnemyObserve();
+        // the hostile about to act: focus and watched lanes are only what ITS pod has in sight
+        var acting = AiFog && _aiIdx >= 0 && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : null;
+        bool Known(Unit p) => acting == null || (p == Vip && CaptiveLocked) || Mind(acting.PodId).InSight.Contains(p);
+        var soldiers = AlivePlayers().Where(Known).ToList();
         // shooters that actually contribute to a focus-fire collapse (MEDIC heals, SAPPER
         // demolishes — neither converges fire, so they don't define the priority target).
         var shooters = _aiUnits.Where(e => e.Alive && e.Active && e.Ammo > 0
@@ -7560,7 +7606,7 @@ public partial class Game
         // (review #3): today disorient only comes from FLASH, which clears OnOverwatch, so the
         // case is unreachable — but mirroring CanTarget keeps the model truthful if a future
         // non-flash disorient source is ever added (so the AI never treats a watched tile as safe).
-        var watchers = Players.Where(w => w.Alive && w.OnOverwatch && !w.ReactedThisTurn
+        var watchers = Players.Where(w => w.Alive && Known(w) && w.OnOverwatch && !w.ReactedThisTurn
                                        && w.Ammo > 0).ToList();
         if (watchers.Count > 0)
         {
@@ -7718,7 +7764,7 @@ public partial class Game
         if (_aiStage == AiStage.PickNext)
         {
             while (_aiIdx < _aiUnits.Count && !_aiUnits[_aiIdx].Alive) _aiIdx++;
-            if (_aiIdx >= _aiUnits.Count) { StartPlayerTurn(); return; }
+            if (_aiIdx >= _aiUnits.Count) { if (PatrolStep()) return; StartPlayerTurn(); return; }
 
             var e = _aiUnits[_aiIdx];
             // elite boss: enrage once when first acting below half HP
@@ -7751,7 +7797,7 @@ public partial class Game
             // that never saw the setup. Advisory only (Ai.Plan reads focus as a bias), so no unit is ever
             // forced into a no-progress choice; the stall/TIMEOUT invariants hold.
             PlanEnemySquad();
-            _aiPlan = Ai.Plan(this, e);
+            _aiPlan = PlanEnemy(e);
 
             // TELEGRAPH (non-autoplay only): before the unit moves/acts, hold a brief beat and
             // show its INTENT (move path + target + threatened tiles). The telegraph uses the SAME
@@ -7791,6 +7837,7 @@ public partial class Game
             // "ActionsLeft > 0 AND unchanged" is an exact structural test for "no branch fired" —
             // the auditor's definition of an idle act — without a `fired` flag threaded through all
             // twelve branch bodies.
+            SpotOnArrival(e, _aiPlan);
             int actionsBefore = e.ActionsLeft, ammoBefore = e.Ammo;
             // THE DECISION CENSUS — ONE instrument, TWO consumers. C2 and C5 independently
             // instrumented these same branches (C5 as a coverage census, C2 as the enemy decision
@@ -8168,7 +8215,7 @@ public partial class Game
     void EnqueuePlannedMove(Unit e)
     {
         if (_aiPlan == null || _aiPlan.Path.Count == 0) return;
-        var path = _aiPlan.Path;
+        var path = StopShort(e, _aiPlan.Path);
         int moveActions = _aiPlan.MoveActions;
         // GUNNER SUPPRESSING FIRE (area denial): a PINNED foe cannot DASH — clamp a 2-action move down to a
         // single action's worth of tiles (it can reposition a little, but can't sprint across the zone). Cost
@@ -8199,7 +8246,7 @@ public partial class Game
     void TryEnemyReposition(Unit e)
     {
         if (!e.Alive || e.ActionsLeft <= 0 || e.Mobility <= 0) return;
-        var players = AlivePlayers();
+        var players = WithKnown(e, AlivePlayers);
         if (players.Count == 0) return;
 
         // exposure of a tile = how readily the squad can shoot a unit standing there (less cover =

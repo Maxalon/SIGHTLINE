@@ -18,8 +18,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       objective beacons with off-screen arrows, readable world text, hidden-line cleanup, tutorial copy.
 - [x] 2. **NOTHING STEALS A RUN.** RESCUE/STEAL boarding traps, fog leaks, vanished old saves, reload
       determinism, the barracks save (DEVLOG "THE FIELD FIXES").
-- [ ] 3. **THE ENEMY PLAYS.** A fog-honest search bot as the reference player; hostiles weigh every gun,
-      march instead of freezing, see only what they see, patrol and hunt (`combat.md`).
+- [x] 3. **THE ENEMY PLAYS.** A fog-honest search bot as the reference player; hostiles weigh every gun,
+      march instead of freezing, see only what they see, patrol and hunt (DEVLOG "THE ENEMY STOPS CHEATING").
+      Left for wave 7: heat 4 is steep. Left for the board: show where the enemy thinks the squad is.
 - [ ] 4. **ROOMS IN THE BIG BOARD.** Missions 3-10 currently get no authored arena, wall or door. Arenas
       become rooms with garrisons and required sites; authored pod templates; DEFEND gets ground to hold;
       the finale gets stages. CAD-built hard-surface props (objective set first, then NEON, ARID, MAGMA).
