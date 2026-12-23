@@ -29,7 +29,8 @@ public partial class Game
         var u = Selected; var mates = Players.Where(p => p.Alive && !p.IsVip && p != u).ToList(); var foes = Enemies.Where(e => e.Alive).ToList(); var f = foes[0]; var next = foes[1];
         _run.Doctrines.Clear(); _run.Doctrines.AddRange(new[] { UpId.Wildfire, UpId.PackHunt, UpId.KillBox, UpId.Volley }); Combat.RefreshRunBoons(_run.ActiveBoons);
         (f.X, f.Y) = (u.X + 4, u.Y); (next.X, next.Y) = (u.X + 5, u.Y + 1); foreach (var e in new[] { f, next }) { e.MaxHp = e.Hp = 9; e.SyncPos(); }
-        if (what is "pack" or "aim" or "relay") { f.Marked = true; foreach (var m in mates) XpTouch(m, f); }
+        if (what is "pack" or "relay") { f.Marked = true; foreach (var m in mates) XpTouch(m, f); }
+        if (what == "pack") { f.Hp = 1; foreach (var m in mates) m.ActionsLeft = 0; }
         if (what is "box" or "aim") { f.Pinned = 1; Grid.Tiles[f.X - 1, f.Y] = TileType.LowCover; Grid.ResetCoverHp(); }
         if (what == "fire") { f.Hp = 1; f.AddStatus(StatusKind.Burning, 1); }
         if (what == "relay") { f.Hp = 1; mates[0].Ups.Add(UpId.Relay); }

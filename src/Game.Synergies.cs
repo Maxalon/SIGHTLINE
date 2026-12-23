@@ -7,7 +7,7 @@ using Raylib_cs;
 namespace Sightline;
 
 // WHAT THE PIECES OF Synergy.All DO. A maker leaves a state on whoever it hits; a payoff reads it. The two
-// payoffs that are numbers (PYRE, PACK HUNT) and KILL BOX are in Combat.ComputeOdds, so the aim card shows them.
+// payoffs that are numbers (PYRE, WILDFIRE's -20 aim) and KILL BOX are in Combat.ComputeOdds, so the aim card shows them.
 public partial class Game
 {
     static readonly Color FireInk = Pal.RGBA(255, 140, 40);
@@ -26,7 +26,8 @@ public partial class Game
         if (c.Target.Hp > 0) c.G.Fx.PopText(c.Target.Pos + new Vector2(0, -44), "MARKED", Pal.Foe, 16f);
     }
 
-    public static void UpLeadStorm(UpCtx c) => c.G.PinBy(c.Target);
+    public const int StormReach = 2;
+    public static void UpLeadStorm(UpCtx c) { c.G.PinBy(c.Target); foreach (var e in c.G.PinTakes(c.Target, StormReach).ToList()) c.G.PinBy(e); }
     void PinBy(Unit e)
     {
         if (e.Hp <= 0 || e.Pinned > 0) return;
@@ -34,10 +35,13 @@ public partial class Game
         Fx.PopText(e.Pos + new Vector2(0, -44), "PINNED", Pal.Good, 16f);
     }
 
-    /// KILL BOX makes a pin of its own: the second soldier's round into the same foe.
-    public void BoxIn(Unit a, Unit d)
+    /// Everyone a pin at `d` reaches: near, awake, seen, and not behind a wall.
+    public const int BoxReach = 3;
+    IEnumerable<Unit> PinTakes(Unit d, int reach) => Enemies.Where(e => e != d && e.Alive && e.Active && e.Pinned == 0 && Vision.Shows(e)
+        && Grid.Near(d.X, d.Y, e.X, e.Y, reach) && Grid.HasLineOfSight(d.X, d.Y, e.X, e.Y));
+    void BoxIn(Unit d)
     {
-        if (a.Team == Team.Player && d.Team == Team.Enemy && HasBoon(UpIds.KillBox) && _hands.TryGetValue(d, out var who) && who.Count >= 2) PinBy(d);
+        if (d.Team == Team.Enemy && HasBoon(UpIds.KillBox)) foreach (var e in PinTakes(d, BoxReach).ToList()) PinBy(e);
     }
 
     // ---- payoffs ----
@@ -51,15 +55,14 @@ public partial class Game
     public void ShowPayoffs(ShotAnim s)
     {
         if (s.A.Team != Team.Player || s.D.Team != Team.Enemy) return;
-        if (s.Res.Odds.Pack > 0) Payoff("PKH", s.D.Pos, $"PACK HUNT +{s.Res.Odds.Pack}");
         if (s.Res.Odds.Pyre) Payoff("PYE", s.D.Pos + new Vector2(0, -18), "PYRE +2");
         if (s.Res.Odds.Boxed) Payoff("KBX", s.D.Pos + new Vector2(0, -18), "KILL BOX");
     }
 
-    /// VANISH: a kill with an ambush shot on your own turn puts the shooter back where SHADOW would.
+    /// VANISH: a kill with an ambush or flanking shot on your own turn puts the shooter back where SHADOW would.
     public static void UpVanish(UpCtx c)
     {
-        if (c.G.Phase != Phase.PlayerTurn || c.G.ActiveAnim is not ShotAnim s || s.A != c.Actor || !s.Res.Odds.Ambush) return;
+        if (c.G.Phase != Phase.PlayerTurn || c.G.ActiveAnim is not ShotAnim s || s.A != c.Actor || !(s.Res.Odds.Ambush || s.Res.Odds.Flanked)) return;
         c.Actor.Shadowed = 2;
         c.G.Payoff("VNS", c.Actor.Pos, "VANISH");
         c.G.Fx.Shockwave(c.Actor.Pos, Pal.Friend, 30f, 6f, 3f);
@@ -85,6 +88,18 @@ public partial class Game
         Payoff("RLY", to.Pos, "MARK JUMPS");
         var way = to.Pos - d.Pos;
         if (way.LengthSquared() > 1f) Fx.ImpactStreak(to.Pos, -Vector2.Normalize(way), Pal.VipGold, way.Length(), 3.5f, 0.9f, 0.5f);
+    }
+
+    /// PACK HUNT: everyone who had a hand in a marked foe goes again. The guard is the one every refund goes through.
+    void PackKill(Unit d)
+    {
+        if (!d.Marked || d.Team != Team.Enemy || !HasBoon(UpIds.PackHunt) || !_hands.TryGetValue(d, out var who)) return;
+        foreach (var p in Players)
+        {
+            if (!who.Contains(p) || !p.Alive || p.Downed || p.ActionsLeft > 1 || !RefundKill(this, p)) continue;
+            Payoff("PKH", p.Pos, "PACK HUNT");
+            Fx.PopText(p.Pos + new Vector2(0, -26), "+1 ACTION", Pal.Accent, 16f);
+        }
     }
 
     // ---- WILDFIRE ----
@@ -133,13 +148,14 @@ public partial class Game
     }
 
     // ---- VOLLEY ----
-    bool _volleyed;      // once a round, cleared when the squad's turn starts
+    int _volleys;      // this round's, cleared when the squad's turn starts
+    public const int VolleyCap = 2;
 
     /// A watcher fired: the squadmate with the best shot at the same foe adds a round. It costs that round, spends
     /// nobody's watch, and calls no further volley.
     public void Volley(ShotAnim s)
     {
-        if (_volleyed || !s.Reaction || s.Volley || s.A.Team != Team.Player || s.D.Team != Team.Enemy || !s.D.Alive || !HasBoon(UpIds.Volley)) return;
+        if (_volleys >= VolleyCap || !s.Reaction || s.Volley || s.A.Team != Team.Player || s.D.Team != Team.Enemy || !s.D.Alive || !HasBoon(UpIds.Volley)) return;
         Unit first = s.A, d = s.D;
         Unit best = null; float bv = 0;
         foreach (var p in Players)
@@ -149,7 +165,7 @@ public partial class Game
             if (v > bv) { bv = v; best = p; }
         }
         if (best == null) return;
-        _volleyed = true;
+        _volleys++;
         best.Ammo--;
         best.ReactedThisTurn = true;       // what adds to a reaction adds to this one
         var res = Combat.Resolve(Grid, best, d);

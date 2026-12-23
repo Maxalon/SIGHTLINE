@@ -56,7 +56,6 @@ public struct ShotOdds
     public int DmgMinEff, DmgMaxEff;
     public bool Boxed;      // KILL BOX took the cover away
     public bool Pyre;
-    public int Pack;        // PACK HUNT's share of the damage
 }
 
 /// The resolved outcome of a shot.
@@ -266,15 +265,7 @@ public static class Combat
     // swallow the whole roll space at high hit chance (review M1: keep true misses alive).
     public const int GrazeMinMiss = 3;
 
-    /// Who already hurt, marked, pinned or moved which hostile this turn: Game's ledger, set with the mission.
-    public static System.Collections.Generic.Dictionary<Unit, System.Collections.Generic.HashSet<Unit>> Hands;
-    public const int PackCap = 3;
-    /// PACK HUNT: a point of damage on what a squadmate already works on; on a mark, one for each of them.
-    static int PackBonus(Unit a, Unit d)
-    {
-        if (Hands == null || !HasRunBoon(UpIds.PackHunt) || !Hands.TryGetValue(d, out var who)) return 0;
-        return Math.Min(d.Marked ? PackCap : 1, who.Count - (who.Contains(a) ? 1 : 0));
-    }
+    public const int FireShy = 20;      // WILDFIRE: a burning foe's aim
 
     /// The odds of `a` shooting at `d`. Everything that moves the hit or the crit goes through `sum.Add`,
     /// so with a `lines` list the caller gets the very terms that were summed: the shot tooltip prints them.
@@ -344,6 +335,7 @@ public static class Combat
         if (a.FiredFromConcealment || a.Shadowed > 0) sum.Add("AMBUSH", AmbushAim, AmbushCrit);
         if (a.Suppress > 0) sum.Add("SUPPRESSED", -a.Suppress);
         if (a.Pinned > 0) sum.Add("PINNED", -SuppressAim);
+        if (a.Team == Team.Enemy && a.HasStatus(StatusKind.Burning) && HasRunBoon(UpIds.Wildfire)) sum.Add("ON FIRE", -FireShy);
         if (a.Wound > 0) sum.Add("WOUNDED", -Unit.WoundAim);
         if (a.HasStatus(StatusKind.Disoriented)) sum.Add("DISORIENTED", -Unit.DisorientAim);
         if (a.Routed > 0) sum.Add("ROUTED", -Unit.RoutAim);
@@ -376,8 +368,6 @@ public static class Combat
         bool marked = a.Team == Team.Player && d.Marked;
         if (marked) sum.Add("MARKED", MarkAim, MarkCrit);
         if (marked && d.MarkedByHeadhunter && Upgrades.Works(UpId.Headhunter)) sum.Add("HEADHUNTER", 0, HeadhunterMarkCrit);
-        int pack = a.Team == Team.Player && d.Team == Team.Enemy ? PackBonus(a, d) : 0;
-        if (pack > 0) sum.AddDamage("PACK HUNT", pack);
         // CROSSFIRE (symmetric): converged on from two diverging angles
         bool crossfire = InCrossfire(grid, a, d);
         if (crossfire) sum.Add("CROSSFIRE", CrossfireAim, CrossfireCrit);
@@ -404,7 +394,7 @@ public static class Combat
             CritChance = crit,
             DmgMin = a.Weapon.DmgMin + sum.Damage,
             DmgMax = a.Weapon.DmgMax + sum.Damage,
-            Boxed = boxed, Pack = pack, Pyre = d.HasStatus(StatusKind.Burning) && a.HasUp(UpId.Pyre),
+            Boxed = boxed, Pyre = d.HasStatus(StatusKind.Burning) && a.HasUp(UpId.Pyre),
             CoverLevel = coverLevel,
             CoverDef = coverDef,          // C2: the exact subtraction above — see AsIfExposed
             // C4: only true when the cover the defender is ACTUALLY getting is the fern mat — a

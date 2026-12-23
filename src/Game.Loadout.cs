@@ -156,7 +156,7 @@ public partial class Game
     // ---- what the bots give to whom ----
     static float GearValue(UpId id) => id switch
     {
-        UpId.IncRounds => 7f, UpId.Tracer => 6f,
+        UpId.IncRounds => 5f, UpId.Tracer => 4f,
         UpId.HollowPoint or UpId.Scope => 7f, UpId.Stabilizer => 6f, UpId.ExtendedMag or UpId.Bipod => 5f, UpId.Suppressor => 3f,
         UpId.Plating => 6f, UpId.StimRig => 5f, UpId.UtilityRig => 4f,
         UpId.Frag => 6f, UpId.Incendiary => 4f, UpId.Flash => 3.5f, UpId.Smoke => 3f, UpId.Barricade => 2f,

@@ -39,6 +39,7 @@ public static class MissionState
             "_shopDone ArmoryMode ArmorySoldier _shopOfferCache _shopReroll _activeEvent _eventNode"),
         (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed _paused _volDrag EditingTag TagBuffer TagTarget KbCursor _showAllLocal ThreatPref Arming Hand"),
         (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner _fires _spreading"),
+        (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
             "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual DeathFlash _postFxBloom"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
@@ -50,7 +51,7 @@ public static class MissionState
     static readonly (Type T, string Names)[] Statics =
     {
         (typeof(Util), "Rng"),
-        (typeof(Combat), "RunBoons Hands AllUnits MissionFaction PrepFaction PressureAim HvtGuardReducePending"),
+        (typeof(Combat), "RunBoons AllUnits MissionFaction PrepFaction PressureAim HvtGuardReducePending"),
         (typeof(Ai), "Tier"),
         (typeof(Mission), "ModeDepth DeckSeed AppliedLayout AppliedDeploy"),
         (typeof(Cfg), "Tile GridW GridH"),
@@ -65,7 +66,7 @@ public static class MissionState
     static readonly (Type T, string Why, string Names)[] NotSaved =
     {
         (typeof(Game), "lever, set from the environment or by a test",
-            "BotSynergy StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+            "BotSynergy SynWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
             + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "

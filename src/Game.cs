@@ -2445,7 +2445,7 @@ public partial class Game
         ClearXpLedger();
         _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
         Scorches.Clear();            // death decals don't carry between missions
-        _volleyed = false; _fires.Clear();
+        _volleys = 0; _fires.Clear();
         _refundedThisTurn.Clear();   // flank-kill refund is per-turn; clear it for the mission's first turn too (review #2)
         _smartConcealTurns = 0;      // SmartStep: concealed-turn counter (hard anti-TIMEOUT cap)
         DeathFlash = 0;
@@ -3700,6 +3700,8 @@ public partial class Game
         }
         QueueFire(d);
         RelayMark(d);
+        BoxIn(d);
+        PackKill(d);
         XpFoeDown(d);
         TryFlankKillRefund(d);   // "press the advantage": a player flank-kill refunds an action
         Color c = d.Team == Team.Player ? Pal.Friend : Pal.Foe;
@@ -7155,7 +7157,6 @@ public partial class Game
     void RefreshCombatRoster()
     {
         Combat.AllUnits = new List<Unit>(Players.Where(u => u != null).Concat(Enemies.Where(u => u != null)));
-        Combat.Hands = _hands;
     }
 
     /// AEGIS shields re-face toward the nearest soldier each enemy turn, so the squad
@@ -7248,7 +7249,7 @@ public partial class Game
         TickHazards();                    // fire cooks off barrels + reignites units, then decays
         _refundedThisTurn.Clear();        // flank-kill refund is one per soldier per turn
         HackedThisTurn = false;           // the terminal accepts one breach cycle per turn (hold)
-        _volleyed = false;
+        _volleys = 0;
         _hands.Clear();                   // who had a hand in a kill is counted by the round (Game.Xp.cs)
         ClearMarks();                     // a sharpshooter's MARK lasts until the marker's next turn
         TickScans();

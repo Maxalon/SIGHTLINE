@@ -446,7 +446,6 @@ public class ShotAnim : Anim
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
             if (A.Team == Team.Player && D.Team == Team.Enemy) Upgrades.Fire(Hook.Hit, new UpCtx(g, A, D));
             g.ShowPayoffs(this);
-            g.BoxIn(A, D);
 
             if (Res.Graze)
             {

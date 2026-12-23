@@ -22,7 +22,7 @@ public partial class Game
     /// Once a step, for every soldier and hostile; empty when nobody has a piece that leaves something.
     void PriceLeftBehind(List<Unit> squad)
     {
-        _afterHit.Clear(); _afterKill.Clear();
+        _afterHit.Clear(); _afterKill.Clear(); _boxWorth.Clear(); _goAgain.Clear();
         if (!BotSynergy || !VerbSearch || !Synergy.Live) return;
         bool pack = HasBoon(UpIds.PackHunt), box = HasBoon(UpIds.KillBox), fire = HasBoon(UpIds.Wildfire);
         _pricingAfter = true;
@@ -31,7 +31,7 @@ public partial class Game
             foreach (var u in squad)
             {
                 bool tracer = u.HasUp(UpId.Tracer), storm = u.HasUp(UpId.LeadStorm), rounds = u.HasUp(UpId.IncRounds);
-                bool ghost = u.HasUp(UpId.Vanish) && (u.Shadowed > 0 || u.FiredFromConcealment);
+                bool ghost = u.HasUp(UpId.Vanish);
                 if (!pack && !box && !fire && !tracer && !storm && !rounds && !ghost && !Players.Any(p => p.HasUp(UpId.Relay))) continue;
                 var mates = squad.Where(p => p != u && p.CanAct).ToList();
                 List<float> before = null; float fire0 = 0;
@@ -39,34 +39,41 @@ public partial class Game
                 {
                     if (!e.Alive || !RealFoe(e) || (!e.Active && e != Hvt) || Util.TileDist(u.X, u.Y, e.X, e.Y) > u.Weapon.MaxRange + 2 * u.Mobility) continue;
                     bool burning = e.HasStatus(StatusKind.Burning), known = _hands.TryGetValue(e, out var who) && who.Contains(u);
-                    bool marks = tracer && !e.Marked, pins = e.Pinned == 0 && (storm || (box && (known ? who.Count > 1 : who?.Count > 0))), joins = (pack || box) && !known;
+                    bool marks = tracer && !e.Marked, pins = e.Pinned == 0 && storm;
                     float v = 0;
                     if (rounds && !burning) v += 0.8f * HitValue(e, Unit.BurnDamage) * MathF.Min(2f, RoundBurn(_run));
-                    if ((marks || pins || joins || (rounds && !burning && mates.Any(m => m.HasUp(UpId.Pyre)))) && mates.Count > 0)
+                    if ((marks || pins || (rounds && !burning && mates.Any(m => m.HasUp(UpId.Pyre)))) && mates.Count > 0)
                     {
                         before ??= mates.Select(p => FollowShot(p, out _)).ToList();
                         int pin = e.Pinned; bool mark = e.Marked;
                         if (marks) e.Marked = true;
                         if (pins) e.Pinned = 1;
                         if (rounds && !burning) e.AddStatus(StatusKind.Burning, 1);
-                        if (joins) XpTouch(u, e);
                         v += Discounted(mates.Select((p, i) => FollowShot(p, out _) - before[i]).ToList());
-                        if (joins) UnTouch(u, e);
                         if (rounds && !burning) e.Statuses.RemoveAll(s => s.Kind == StatusKind.Burning);
                         e.Marked = mark; e.Pinned = pin;
                     }
                     if (pins)
                     {
                         if (fire0 == 0) fire0 = SquadFire();
-                        e.Pinned = 1; v += WExposure * MathF.Max(0, fire0 - SquadFire()); e.Pinned = 0;
+                        var all = PinTakes(e, StormReach).Append(e).ToList(); foreach (var o in all) o.Pinned = 1;
+                        v += WExposure * MathF.Max(0, fire0 - SquadFire()); foreach (var o in all) o.Pinned = 0;
                     }
+                    if (fire && rounds && !burning)
+                    {
+                        if (fire0 == 0) fire0 = SquadFire();
+                        e.AddStatus(StatusKind.Burning, 1); v += WExposure * MathF.Max(0, fire0 - SquadFire()); e.Statuses.RemoveAll(s => s.Kind == StatusKind.Burning);
+                    }
+                    if (pack && (e.Marked || marks) && !known) v += mates.Count == 0 ? 0 : mates.Max(p => KillOdds(p, e)) * GoAgain(u, e);      // a mate may finish it
                     if (v > 0) _afterHit[(u, e)] = v;
 
                     float k = 0;
                     if (fire && (burning || rounds)) k += FireTakes(e).Where(o => o.Active).Sum(o => HitValue(o, FireDamage) + (o.HasStatus(StatusKind.Burning) ? 0 : 0.7f * HitValue(o, Unit.BurnDamage)));
                     if ((e.Marked || marks) && Enemies.Any(o => o != e && o.Alive && o.Active) && Players.Any(p => p.Alive && !p.Downed && p.HasUp(UpId.Relay)))
                         k += 0.6f + (pack ? 0.6f : 0f);
-                    if (ghost) k += 1f + 0.7f * WExposure * Incoming(u, u.X, u.Y, true, false, e);
+                    if (ghost) k += (u.Shadowed > 0 || u.FiredFromConcealment ? 1f : 0.4f) * (1f + 0.7f * WExposure * Incoming(u, u.X, u.Y, true, false, e));
+                    if (pack && (e.Marked || marks)) k += GoAgain(u, e) + (who == null ? 0 : who.Where(p => p != u).Sum(p => GoAgain(p, e)));
+                    if (box) k += BoxWorth(e, squad);
                     if (k > 0) _afterKill[(u, e)] = k;
                 }
             }
@@ -74,36 +81,70 @@ public partial class Game
         finally { _pricingAfter = false; }
     }
 
+    /// What pinning everyone near `e`'s body is worth: the fire it takes off the squad and the shots it opens.
+    readonly Dictionary<Unit, float> _boxWorth = new();
+    float BoxWorth(Unit e, List<Unit> squad)
+    {
+        if (_boxWorth.TryGetValue(e, out float v)) return v;
+        var near = PinTakes(e, BoxReach).ToList();
+        if (near.Count > 0)
+        {
+            float fire = SquadFire(); var before = squad.Select(p => FollowShot(p, out _)).ToList();
+            foreach (var o in near) o.Pinned = 1;
+            v = WExposure * MathF.Max(0, fire - SquadFire()) + 0.7f * Discounted(squad.Select((p, i) => FollowShot(p, out _) - before[i]).ToList());
+            foreach (var o in near) o.Pinned = 0;
+        }
+        return _boxWorth[e] = v;
+    }
+
+    /// PACK HUNT: what one more action and attack is worth to `p` with `dead` out of the way; 0 when it gets none.
+    readonly Dictionary<(Unit, Unit), float> _goAgain = new();
+    float GoAgain(Unit p, Unit dead)
+    {
+        if (!p.Alive || p.Downed || p.IsVip || _refundedThisTurn.Contains(p)) return 0;
+        if (_goAgain.TryGetValue((p, dead), out float v)) return v;
+        int acts = p.ActionsLeft; bool fired = p.FiredThisTurn, threw = p.ThrewThisTurn, alive = dead.Alive;
+        p.ActionsLeft = 1; p.FiredThisTurn = p.ThrewThisTurn = false; dead.Alive = false;
+        v = MathF.Max(1f, 0.8f * FollowShot(p, out _));       // a step back into cover, at the least
+        p.ActionsLeft = acts; p.FiredThisTurn = fired; p.ThrewThisTurn = threw; dead.Alive = alive;
+        return _goAgain[(p, dead)] = v;
+    }
+    float KillOdds(Unit p, Unit e)
+    {
+        if (!SearchCanShoot(p, e) || p.Ammo <= 0) return 0;
+        var o = SmartOdds(p, p.X, p.Y, e);
+        return o.HitChance / 100f * (e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : 0.05f);
+    }
+
     float SquadFire() => Players.Where(p => p.Alive && !p.Downed).Sum(p => Incoming(p, p.X, p.Y, p.FiredThisTurn && !p.MovedAfterFire, p.Hunkered, null));
     void UnTouch(Unit u, Unit e) { if (_hands.TryGetValue(e, out var who) && who.Remove(u) && who.Count == 0) _hands.Remove(e); }
 
-    /// A watch from (x,y). A squad with nothing for it prices it flat, as it always was; one built for it asks what the
-    /// reaction would do.
+    /// A watch from (x,y). The flat price is what a watch was always worth to them; pieces that make the reaction better,
+    /// or bring a second gun to it, raise it by the same share.
     float WatchWorth(Unit u, int x, int y)
     {
         const float flat = 1.6f;
         if (!BotSynergy || !VerbSearch || !Synergy.Live) return flat;
-        bool volley = HasBoon(UpIds.Volley), brace = VerbMerge && u.HasUp(UpId.Brace);
+        bool volley = HasBoon(UpIds.Volley) && _volleys < VolleyCap;
         bool react = u.ReactedThisTurn; int ox = u.X, oy = u.Y;
         u.ReactedThisTurn = true; int aim = Upgrades.Sum(u, Stat.ReactAim);
-        if (!volley && !brace && aim == 0 && !Combat.HasRunBoon(Boon.Fervor)) { u.ReactedThisTurn = react; return flat; }
+        if (!volley && aim == 0) { u.ReactedThisTurn = react; return flat; }
         u.X = x; u.Y = y;
-        float v = WatchLane(u, x, y, 1, -10 + aim);
-        if (brace) v += 0.6f;
-        if (volley && v > 0)
+        float plain = WatchLane(u, x, y, 1, -10), v = WatchLane(u, x, y, 1, -10 + aim);
+        if (volley && plain > 0)
         {
             float best = 0;
             foreach (var p in Players)
             {
                 if (p == u || !p.Alive || p.Downed || p.IsVip || p.Ammo <= 0) continue;
                 bool was = p.ReactedThisTurn; p.ReactedThisTurn = true;
-                best = MathF.Max(best, 0.8f * WatchLane(p, p.X, p.Y, 1, 0));
+                best = MathF.Max(best, WatchLane(p, p.X, p.Y, 1, 0));
                 p.ReactedThisTurn = was;
             }
             v += best;
         }
         u.X = ox; u.Y = oy; u.ReactedThisTurn = react;
-        return MathF.Max(flat, v);
+        return plain > 0 ? flat * Util.Clamp(v / plain, 1f, 2.5f) : flat;
     }
 
     // ---- measuring ----
@@ -141,12 +182,14 @@ public partial class Game
                 }
             }
             else { make = owned.Count(p => Synergy.IsMake(y, p)); pay = owned.Count(p => Synergy.IsPay(y, p.Id)); }
-            float a = MathF.Min(make, 2.5f), b = MathF.Min(pay, 3f);
-            sum += a * b + 0.15f * (a + b);
+            float a = Fade(make), b = Fade(pay);
+            sum += a * b + 0.1f * (a + b);
         }
         return sum;
     }
-    const float SynWeight = 2.5f;
+    /// The second copy of a half is worth half the first, the third a quarter.
+    static float Fade(int n) => 2f - 2f * MathF.Pow(0.5f, n);
+    public static float SynWeight = 2.5f;      // SIGHTLINE_SYNWEIGHT: how much the focused build bends towards a synergy
 
     /// What a piece adds to the squad's synergies in the hands of `who`; 0 for every policy but focus.
     float SynGain(UpId id, Unit who)

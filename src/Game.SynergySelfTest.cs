@@ -14,7 +14,7 @@ public partial class Game
         void Must(bool ok, string what) { legs++; if (!ok) fails.Add(what); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, lead0 = Synergy.Lead; string build0 = BuildOverride;
         var off0 = string.Join(",", Upgrades.Off);
-        Game g = null; Unit u = null;
+        Game g = null; Unit u = null, near = null, far = null;
         Unit Foe(int x, int y, int hp = 30, bool active = true)
         {
             var e = new Unit { Name = "F" + g.Enemies.Count, Cls = "SOLDIER", Team = Team.Enemy, X = x, Y = y, Hp = hp, MaxHp = hp, Aim = 65, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Rifle), Ammo = 4, PodId = active ? 1 : 2,
@@ -71,6 +71,7 @@ public partial class Game
             // ── LEAD STORM ──
             Scene(UpId.LeadStorm); f = Foe(9, 5); int back = O(f, u).HitChance; Hit(u, f); Must(f.Pinned > 0 && O(f, u).HitChance <= back - 25, "LEAD STORM: a hit pins nobody");
             g.StartPlayerTurn(); Must(f.Pinned == 0, "LEAD STORM: the pin outlives the round");
+            Scene(UpId.LeadStorm); f = Foe(9, 5); near = Foe(11, 5); far = Foe(12, 5); var back2 = Foe(9, 7); g.Grid.SetEdgeH(9, 6, EdgeKind.High); Hit(u, f); Must(near.Pinned > 0 && far.Pinned == 0 && back2.Pinned == 0, $"LEAD STORM: beside it {near.Pinned}, three off {far.Pinned}, behind a wall {back2.Pinned}");
             Scene(UpId.LeadStorm); f = Foe(9, 5); Upgrades.SetOff("LDS"); Hit(u, f); Must(f.Pinned == 0, "LEAD STORM: works while off");
             // ── KILL BOX ──
             foreach (var cover in new[] { TileType.LowCover, TileType.HighCover })
@@ -82,17 +83,26 @@ public partial class Game
                 g.Grid.Tiles[8, 5] = TileType.Floor; g.Grid.Tiles[6, 5] = cover; g.Grid.ResetCoverHp(); int them = O(f, u).HitChance; u.Pinned = 1; Must(!O(f, u).Boxed && O(f, u).HitChance == them, "KILL BOX: turns on the squad");
             }
             Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5); f.Pinned = 1; Must(!O(u, f).Boxed, "KILL BOX: takes credit in the open");
-            Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5); by = Mate("GUNNER", 5, 7); Hit(u, f); Hit(u, f); Must(f.Pinned == 0, "KILL BOX: one soldier pins alone"); Hit(by, f); Must(f.Pinned > 0, "KILL BOX: two soldiers do not pin");
-            Scene(); f = Foe(9, 5); by = Mate("GUNNER", 5, 7); Hit(u, f); Hit(by, f); Must(f.Pinned == 0, "KILL BOX: pins without the doctrine");
+            Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5, 1); near = Foe(12, 5); far = Foe(13, 5); var asleep = Foe(9, 8, 30, false); Hit(u, f); Must(near.Pinned > 0 && far.Pinned == 0 && asleep.Pinned == 0, $"KILL BOX: pins {near.Pinned}/{far.Pinned}/{asleep.Pinned}");
+            Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5, 1); near = Foe(11, 5); Wall(10); Hit(u, f); Must(near.Pinned == 0, "KILL BOX: pins through a wall");
+            Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5, 1); near = Foe(10, 5); far = Foe(9, 6); Hill(10, 17, 2); Hit(u, f); Must(near.Pinned == 0 && far.Pinned > 0, "KILL BOX: pins two levels up");
+            Scene(); g.Grid = House(out int R0); Doctrine(UpId.KillBox); (u.X, u.Y) = (R0, 4); f = Foe(R0 + 2, 4, 1); near = Foe(R0 + 3, 4); far = Foe(9, 4); Hit(u, f); Must(near.Pinned > 0 && far.Pinned == 0, "KILL BOX: pins under the floor");
+            Scene(); f = Foe(9, 5, 1); near = Foe(11, 5); Hit(u, f); Must(near.Pinned == 0, "KILL BOX: pins without the doctrine");
+            Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5, 1); near = Foe(11, 5); Vision.Enabled = true; Vision.Refresh(g.Grid, g.Players); Vision.Contacts.Clear(); for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) Vision.Tile[x, y] = x >= 10 ? Vision.Unseen : Vision.Visible;
+            g.BoxIn(f); Must(near.Pinned == 0, "KILL BOX: gives away a foe in the fog"); Vision.Enabled = false;
             // ── PACK HUNT ──
-            Scene(); Doctrine(UpId.PackHunt); f = Foe(9, 5, 60); var pack = Enumerable.Range(0, 5).Select(i => Mate("GUNNER", 4, 2 + i)).ToList(); int plain = O(u, f).DmgMin;
-            Must(O(u, f).Pack == 0, "PACK HUNT: pays the first soldier"); foreach (var p in pack.Take(2)) g.XpTouch(p, f); Must(O(u, f).DmgMin == plain + 1, $"PACK HUNT: +{O(u, f).DmgMin - plain} without a mark"); f.Marked = true;
-            Must(O(u, f).DmgMin == plain + 2 && O(u, f).Pack == 2, $"PACK HUNT: two helped, +{O(u, f).DmgMin - plain}"); Must(O(pack[0], f).Pack == 1, "PACK HUNT: counts the shooter"); { var alone = Foe(9, 9); g.XpTouch(u, alone); Must(O(u, alone).Pack == 0, "PACK HUNT: a soldier helps themselves"); }
-            foreach (var p in pack) g.XpTouch(p, f); Must(O(u, f).Pack == Combat.PackCap, $"PACK HUNT: no cap, +{O(u, f).Pack}");
-            Must(!O(f, u).Marked && O(f, u).Pack == 0, "PACK HUNT: helps the foe"); Upgrades.SetOff("PKH"); Must(O(u, f).DmgMin == plain, "PACK HUNT: works while off"); Upgrades.ClearOff();
-            g.StartPlayerTurn(); f.Marked = true; Must(O(u, f).Pack == 0, "PACK HUNT: last round's helpers still count");
+            Unit gun = null, idle = null;
+            void Pack(bool mark = true, string offs = null)
+            {
+                Scene(); Doctrine(UpId.PackHunt); f = Foe(9, 5, 1); near = Foe(12, 8); f.Marked = mark; by = Mate("GUNNER", 5, 7); gun = Mate("GUNNER", 5, 3); idle = Mate("GUNNER", 4, 5);
+                foreach (var p in g.Players) { p.ActionsLeft = 0; p.FiredThisTurn = true; } gun.ActionsLeft = 2; if (offs != null) Upgrades.SetOff(offs); g.XpTouch(by, f); g.XpTouch(gun, f); Hit(u, f);
+            }
+            Pack(); Must(!f.Alive && u.ActionsLeft == 1 && by.ActionsLeft == 1 && !by.FiredThisTurn && idle.ActionsLeft == 0 && gun.ActionsLeft == 2, $"PACK HUNT: {u.ActionsLeft}/{by.ActionsLeft}/{idle.ActionsLeft}/{gun.ActionsLeft}, not 1/1/0/2");
+            f = Foe(9, 5, 1); f.Marked = true; g.XpTouch(by, f); u.ActionsLeft = by.ActionsLeft = 0; Hit(u, f); Must(!f.Alive && u.ActionsLeft == 0 && by.ActionsLeft == 0, "PACK HUNT: twice in a turn");
+            Pack(mark: false); Must(u.ActionsLeft == 0 && by.ActionsLeft == 0, "PACK HUNT: without a mark"); Pack(offs: "PKH"); Must(u.ActionsLeft == 0 && by.ActionsLeft == 0, "PACK HUNT: works while off");
+            Scene(); Doctrine(UpId.PackHunt); f = Foe(9, 5, 1); f.Marked = true; u.ActionsLeft = 0; g.Phase = Phase.EnemyTurn; Hit(u, f); Must(u.ActionsLeft == 0, "PACK HUNT: pays on the enemy's turn");
             // ── RELAY ──
-            Scene(UpId.Relay); f = Foe(9, 5, 1); var near = Foe(11, 5); var far = Foe(9, 10); f.Marked = f.MarkedByHeadhunter = true; Hit(u, f); Must(near.Marked && near.MarkedByHeadhunter && !far.Marked, "RELAY: the mark goes elsewhere");
+            Scene(UpId.Relay); f = Foe(9, 5, 1); near = Foe(11, 5); far = Foe(9, 10); f.Marked = f.MarkedByHeadhunter = true; Hit(u, f); Must(near.Marked && near.MarkedByHeadhunter && !far.Marked, "RELAY: the mark goes elsewhere");
             Scene(UpId.Relay); f = Foe(9, 5, 1); near = Foe(12, 5); far = Foe(9, 10); Wall(11); f.Marked = true; Hit(u, f); Must(!near.Marked && far.Marked, "RELAY: marks through a wall");
             Scene(UpId.Relay); f = Foe(9, 5, 1); near = Foe(11, 5, 30, false); far = Foe(9, 10); f.Marked = true; Hit(u, f); Must(!near.Marked && far.Marked, "RELAY: names a patrol that knows nothing");
             Scene(UpId.Relay); f = Foe(9, 5, 1); near = Foe(11, 5); Hit(u, f); Must(!near.Marked, "RELAY: a mark out of nothing");
@@ -103,7 +113,8 @@ public partial class Game
             // ── VANISH ──
             Scene(UpId.Vanish); f = Foe(9, 5, 1); u.Shadowed = 2; for (int i = 0; i < 30 && f.Alive; i++) { u.Shadowed = 2; u.Ammo = 4; u.ActionsLeft = 2; u.FiredThisTurn = false; g.Selected = u; g.IssueShoot(f); Play(); }
             Must(!f.Alive && u.Shadowed == 2, "VANISH: an ambush kill does not hide the killer"); near = Foe(12, 5); Must(O(u, near).Ambush && HiddenFrom(u, near) && !g.CanTarget(near, u), "VANISH: the next shot is no ambush");
-            Scene(UpId.Vanish); f = Foe(9, 5, 1); Hit(u, f); Must(!f.Alive && u.Shadowed == 0, "VANISH: any kill hides");
+            Scene(UpId.Vanish); f = Foe(9, 5, 1); g.Grid.Tiles[8, 5] = TileType.LowCover; g.Grid.ResetCoverHp(); Hit(u, f); Must(!f.Alive && u.Shadowed == 0, "VANISH: any kill hides");
+            Scene(UpId.Vanish); f = Foe(9, 5, 1); g.Grid.Tiles[10, 5] = TileType.LowCover; g.Grid.ResetCoverHp(); Must(O(u, f).Flanked, "VANISH: the flank is none"); Hit(u, f); Must(u.Shadowed == 2, "VANISH: not from a flank");
             Scene(UpId.Vanish); f = Foe(9, 5, 1); u.FiredFromConcealment = true; g.Phase = Phase.EnemyTurn; Hit(u, f); Must(u.Shadowed == 0, "VANISH: hides on the enemy's turn");
             Scene(UpId.Vanish); f = Foe(9, 5, 1); u.FiredFromConcealment = true; Upgrades.SetOff("VNS"); Hit(u, f); Must(u.Shadowed == 0, "VANISH: works while off");
             // ── WILDFIRE ──
@@ -111,6 +122,7 @@ public partial class Game
             Must(near.Hp == 27 && near.HasStatus(StatusKind.Burning) && far.Hp == 30 && by.Hp == 9 && !by.HasStatus(StatusKind.Burning), $"WILDFIRE: three tiles off lost {30 - near.Hp}, four {30 - far.Hp}, the squad {9 - by.Hp}");
             Must(g._hands.TryGetValue(near, out var who) && who.Contains(u), "WILDFIRE: nobody had a hand in it");
             Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5, 1); near = Foe(11, 5); Hit(u, f); Must(near.Hp == 30, "WILDFIRE: out of a cold body");
+            Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5); back = O(f, u).HitChance; f.AddStatus(StatusKind.Burning, 1); Must(O(f, u).HitChance == back - 20, "WILDFIRE: a burning foe aims as before"); u.AddStatus(StatusKind.Burning, 1); aim = O(u, f).HitChance; Doctrine(); Must(O(u, f).HitChance == aim && O(f, u).HitChance == back, "WILDFIRE: burns the squad, or without the doctrine");
             Scene(UpId.IncRounds); Doctrine(UpId.Wildfire); f = Foe(9, 5, 1); near = Foe(11, 5); Hit(u, f); Must(near.Hp == 27, "WILDFIRE: the killing round's fire does not count");
             Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5, 1); near = Foe(11, 5); Wall(10); f.AddStatus(StatusKind.Burning, 1); Hit(u, f); Must(near.Hp == 30, "WILDFIRE: through a wall");
             Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5, 1); near = Foe(10, 5); far = Foe(9, 6); Hill(10, 17, 2); f.AddStatus(StatusKind.Burning, 1); Hit(u, f); Must(near.Hp == 30 && far.Hp == 27, "WILDFIRE: climbs two levels");
@@ -123,15 +135,15 @@ public partial class Game
             void Watch(Unit w) { w.OnOverwatch = true; w.ReactedThisTurn = false; w.Aim = 300; }
             void Walk(Unit e, params (int, int)[] way) { g.Phase = Phase.EnemyTurn; g.EnqueuePath(e, way.ToList(), Team.Enemy); Play(); }
             Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); by.Aim = 300; f = Foe(12, 5, 90); Watch(u); int am = by.Ammo; for (int i = 0; i < 6 && by.Ammo == am; i++) { Watch(u); u.Ammo = 4; Walk(f, (12 + (i & 1), 6)); }
-            Must(by.Ammo == am - 1 && g._volleyed && !by.ReactedThisTurn, $"VOLLEY: the mate fired {am - by.Ammo} rounds"); Watch(u); u.Ammo = 4; Walk(f, (12, 7), (12, 8)); Must(by.Ammo == am - 1, "VOLLEY: twice in a round");
-            g.StartPlayerTurn(); Must(!g._volleyed, "VOLLEY: once a mission");
+            Must(by.Ammo == am - 1 && g._volleys == 1 && !by.ReactedThisTurn, $"VOLLEY: the mate fired {am - by.Ammo} rounds"); for (int i = 0; i < 4; i++) { Watch(u); u.Ammo = 4; by.Ammo = am; Walk(f, (12, 7 - i % 2)); } Must(g._volleys == VolleyCap && by.Ammo == am, $"VOLLEY: {g._volleys} in a round");
+            g.StartPlayerTurn(); Must(g._volleys == 0, "VOLLEY: twice a mission");
             Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); f = Foe(12, 5, 90); am = by.Ammo; g._anims.Add(new ShotAnim(u, f, new ShotResult(), true)); Play(); Must(by.Ammo == am - 1, "VOLLEY: only after a hit");
             int Volleys(Action<Unit> setup) { Scene(); Doctrine(UpId.Volley); var m = Mate("GUNNER", 5, 7); m.Aim = 300; f = Foe(12, 5, 90); setup(m); int was = m.Ammo; for (int i = 0; i < 6; i++) { Watch(u); u.Ammo = 4; Walk(f, (12 + (i & 1), 6)); } return was - m.Ammo; }
-            Must(Volleys(_ => { }) == 1, "VOLLEY: vacuous"); Must(Volleys(m => m.Ammo = 0) == 0, "VOLLEY: out of an empty gun"); Must(Volleys(m => m.Shadowed = 2) == 0, "VOLLEY: gives a hidden soldier away");
+            Must(Volleys(_ => { }) == VolleyCap, "VOLLEY: vacuous"); Must(Volleys(m => m.Ammo = 0) == 0, "VOLLEY: out of an empty gun"); Must(Volleys(m => m.Shadowed = 2) == 0, "VOLLEY: gives a hidden soldier away");
             Must(Volleys(m => m.Downed = true) == 0, "VOLLEY: the downed fire"); Must(Volleys(m => { m.Y = 9; for (int x = 0; x < 18; x++) g.Grid.SetEdgeH(x, 8, EdgeKind.High); }) == 0, "VOLLEY: through a wall");
             Must(Volleys(m => { m.OnOverwatch = false; Upgrades.SetOff("VLY"); }) == 0, "VOLLEY: works while off");
             Must(Volleys(m => { g.Grid.Levels = true; for (int x = 0; x < 18; x++) for (int y = 8; y < 11; y++) g.Grid.Height[x, y] = 2; m.Y = 10; }) == 0, "VOLLEY: back from the edge of a hill");
-            Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); by.Aim = 300; f = Foe(9, 5, 90); Hit(u, f); Must(!g._volleyed, "VOLLEY: on an ordinary shot");
+            Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); by.Aim = 300; f = Foe(9, 5, 90); Hit(u, f); Must(g._volleys == 0, "VOLLEY: on an ordinary shot");
             // the added round re-arms no watch
             Scene(); Doctrine(UpId.Volley, UpId.Reclaimer); by = Mate("GUNNER", 5, 7); by.OwFocused = true; by.OwDirX = 1; by.OwDirY = 0; f = Foe(9, 7, 1); g._anims.Add(new ShotAnim(by, f, new ShotResult { Hit = true, Damage = 5 }, true) { Volley = true }); Play(); Must(!f.Alive && !by.OnOverwatch, "VOLLEY + RECLAIMER: a loop");
             // ── what stops a chain ──
@@ -193,7 +205,7 @@ public partial class Game
             BuildOverride = "focus"; kress.Ups.Clear(); Must(g.SynGain(UpId.PackHunt, null) > g.SynGain(UpId.Volley, null) + 1f, "focus does not see the pack"); BuildOverride = "random"; Must(g.SynGain(UpId.PackHunt, null) == 0, "random builds on purpose");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
-        finally { Upgrades.ClearOff(); Upgrades.SetOff(off0); BuildOverride = build0; Synergy.Lead = lead0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Combat.Hands = null; Util.Reseed(0); }
+        finally { Upgrades.ClearOff(); Upgrades.SetOff(off0); BuildOverride = build0; Synergy.Lead = lead0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
         return fails.Count == 0 ? $"SYNERGYTEST: PASS [{legs} checks]" : "SYNERGYTEST: FAIL\n  " + string.Join("\n  ", fails.Distinct().Take(25));
     }
 }
