@@ -2057,6 +2057,9 @@ public partial class Game
         if (HasTerminal) Ring(Terminal.x, Terminal.y, 1);
         if (HasSabotage && SabotageSites != null) foreach (var s in SabotageSites) Ring(s.x, s.y, 1);
         if (CachePresent) Ring(CacheX, CacheY, 0);
+        foreach (var site in Sites) foreach (var t in site.Tiles) Ring(t.x, t.y, 1);
+        // a task mission's exit is hidden by now, and a rift or a drift on it was possible: a hole in the way out
+        if (Mission.Rooms) foreach (var t in PendingEvac) Ring(t.x, t.y, 1);
         Terrain.Stamp(Grid, BiomeIndex, _run != null ? _run.MapSeed : 0, n, reserved);
     }
 
@@ -2167,6 +2170,7 @@ public partial class Game
                                      needSabotage: Objective == Objective.Sabotage,
                                      needCaptive: Objective == Objective.Rescue,
                                      squadSize: Players.Count);
+        plan = PlanSites(n, plan);   // ROOMS: a big board's own places (src/Game.Rooms.cs)
 
         // Evac / Escort / Rescue all extract to the same top-right zone
         if (wantEvac && plan.Valid && plan.ArenaEvac)
@@ -2490,6 +2494,7 @@ public partial class Game
         // (MapSeed, mission) alone. Terrain.Stamp is pure; this call site is not, and that is fine:
         // zero draws is the invariant, not board-identity across ambient streams.
         StampBiomeGround(n);
+        Mission.SettleRooms(Grid, Sites, Players, MustReach());
 
         // ══ P28 — BUILDINGS, after the ground layer and before anything reads the board ═══════
         // TWO EXCLUSIONS, both earned rather than chosen:

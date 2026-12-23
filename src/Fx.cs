@@ -15,6 +15,7 @@ public class Particle
 
 public class FloatText
 {
+    public Vector2 Anchor;         // where it was asked for, before a stacked label moved it up a rung
     public Vector2 Pos;
     public string Text;
     public Color Color;
@@ -470,7 +471,7 @@ public class Fx
         TextRung(at, text, size, side, out var pos);
         Texts.Add(new FloatText
         {
-            Pos = pos,
+            Pos = pos, Anchor = at,
             Text = text,
             Color = col,
             Life = 1.1f,

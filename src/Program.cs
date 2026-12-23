@@ -442,6 +442,12 @@ public static class Program
         // the standing pods. src/Game.Patrol.cs.
         string patrolEnv = Environment.GetEnvironmentVariable("SIGHTLINE_PATROL");
         if (patrolEnv == "1") Game.Patrols = true; else if (patrolEnv == "0") Game.Patrols = false;
+        // SIGHTLINE_ROOMS=0/1: big boards carry authored places (src/Mission.Rooms.cs). SIGHTLINE_ROOMOBJ=0/1:
+        // the objective stands in them, instead of on its old fixed tile. =0 restores each.
+        string roomsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ROOMS");
+        if (roomsEnv == "1") Mission.Rooms = true; else if (roomsEnv == "0") Mission.Rooms = false;
+        string roomObjEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ROOMOBJ");
+        if (roomObjEnv == "1") Mission.RoomObjectives = true; else if (roomObjEnv == "0") Mission.RoomObjectives = false;
         // P10, PRICED AND NOT SPENT — SIGHTLINE_DECLINEWATCH=<ratio> overrides Ai.DeclineWatchRatio
         // (shipped 0.45), the bar a hostile's marginal shot must clear before it drops the shot for
         // a watch. ROADMAP's standing claim was that a real lane would justify raising it. Unset =
@@ -1125,6 +1131,13 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MAPSHAPEPROBE") == "1")
         {
             Console.WriteLine(Game.MapShapeProbe());
+            return;
+        }
+        // SIGHTLINE_ROOMTEST=1 : over 1,000 generated big boards, every objective: the places are there and
+        // nothing in them is sealed. No window. Red with SIGHTLINE_ROOMS=0.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_ROOMTEST") == "1")
+        {
+            Console.WriteLine(Game.RoomSelfTest());
             return;
         }
         // SIGHTLINE_BOARDNEUTRALTEST=1 : P56 — board size is NOT a difficulty lever. Builds real

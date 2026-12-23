@@ -809,7 +809,8 @@ public static partial class Ai
             score += cover.Level * (marching && distNearest > e.Weapon.MaxRange - 1 ? MarchCover : 18);   // value cover
             if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
             score += g.Grid.HeightAt(tx, ty) * 14;               // seize the high ground
-            if (cover.Flanked) score -= 25;
+            // beside a wall nearly every tile is "flanked" by somebody: on the march, out of range, that is no reason to stay
+            if (cover.Flanked && !(Mission.Rooms && marching && distNearest > e.Weapon.MaxRange)) score -= 25;
             score -= actionsToReach * 6;                         // prefer cheaper moves slightly
             if (g.Grid.IsFire(tx, ty)) score -= 60;              // never voluntarily stand in fire (hazards)
             // C4 / MAGMA — the enemy must not park on a thermal vent. The penalty is deliberately

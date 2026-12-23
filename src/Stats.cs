@@ -1594,6 +1594,8 @@ public static class Stats
                 aiMarch = Ai.March,
                 aiFog = Sightline.Game.AiFog,
                 patrols = Sightline.Game.Patrols,
+                rooms = Sightline.Mission.Rooms,
+                roomObjectives = Sightline.Mission.RoomObjectives,
                 botFog = Sightline.Game.BotFogHonest,
             },
             // P15 THE UNVERIFIED: what this batch was ASKED for (see BatchEnv). null outside a

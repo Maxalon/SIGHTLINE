@@ -201,7 +201,7 @@ public partial class Game
                     foreach (var t in r.Fx.Texts)
                     {
                         if (!known.Add(t) || !labels.Contains(t.Text)) continue;
-                        var at = t.Pos + new Vector2(0, 30);
+                        var at = t.Anchor + new Vector2(0, 30);     // a stacked label belongs to the unit it was asked for over
                         var near = r.Players.Concat(r.Enemies).Where(u => u.Alive).OrderBy(u => Vector2.Distance(u.Pos, at)).First();
                         perUnit++;
                         if (!Vision.Shows(near)) { leaked++; what[t.Text] = what.GetValueOrDefault(t.Text) + 1; }
@@ -226,7 +226,7 @@ public partial class Game
     {
         Vision.Enabled = false;
         var g = FixStage(36, 22, Objective.Eliminate, 41, 4);
-        g.Grid.ClearHazards();
+        g.Grid.ClearHazards(); g.Grid.ClearEdges();
         for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++)
         { g.Grid.Tiles[x, y] = TileType.Floor; g.Grid.Height[x, y] = 0; g.Grid.Smoke[x, y] = 0; }
         for (int y = 5; y <= 16; y++) { g.Grid.Tiles[8, y] = TileType.HighCover; g.Grid.Tiles[10, y] = TileType.HighCover; }

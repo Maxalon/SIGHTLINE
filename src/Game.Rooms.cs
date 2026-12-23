@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+// The game's side of ROOMS (src/Mission.Rooms.cs): when a mission has sites, which one the objective
+// stands in, and the check of the finished board.
+public partial class Game
+{
+    /// This mission's sites, main first. Empty on 18x11, outside the campaign, and with the lever off.
+    public List<Mission.Site> Sites = new();
+    public Mission.Site MainSite => Sites.Count > 0 ? Sites[0] : null;
+    public Mission.Site SiteAt(int x, int y) => Sites.FirstOrDefault(s => s.Contains(x, y));
+
+    bool RoomsLive => Mission.Rooms && Edges.Enabled && BigBoard && Mode == GameMode.Campaign;
+    bool FinaleHunt => Mode == GameMode.Campaign && _run.Mission >= Run.MaxMissions && Objective == Objective.Decapitate;
+
+    /// Lay out this mission's sites and seat the objective in them. The plan that comes back says which
+    /// categories the rooms own, so Build keeps their furniture instead of clearing a 3x3 around the site.
+    Mission.SitePlan PlanSites(int n, Mission.SitePlan plan)
+    {
+        Sites = new(); Mission.PendingRooms = null;
+        if (!RoomsLive) return plan;
+        bool envelop = Objective is Objective.Eliminate or Objective.Decapitate or Objective.Defend;
+        Sites = Mission.PlanRooms(_run.MapSeed, n, Objective, Grid.W, Grid.H, BiomeIndex,
+                                  Mission.DeployFor(Mission.DeckSeed, n, envelop), FinaleHunt, _run.CheckpointUsed);
+        if (Sites.Count == 0) return plan;
+        Mission.PendingRooms = Sites;
+        if (!Mission.RoomObjectives || plan.Valid) return plan;
+        plan.Valid = true;
+        plan.Terminal = null; plan.Captive = null; plan.Sabotage = new();
+        plan.Evac = new(); plan.Spawns = Array.Empty<(int, int)>(); plan.Anchors = Array.Empty<(int, int)>();
+        var main = Sites[0];
+        switch (Objective)
+        {
+            case Objective.Hack: plan.Terminal = main.Seat; plan.ArenaTerminal = true; break;
+            case Objective.Rescue: case Objective.Steal: plan.Captive = main.Seat; plan.ArenaCaptive = true; break;
+            case Objective.Sabotage when Sites.Count >= 3:
+                foreach (var s in Sites) plan.Sabotage.Add(s.Seat);      // one charge in each place
+                plan.ArenaSabotage = true; break;
+            default: plan.Valid = false; break;
+        }
+        return plan;
+    }
+
+    /// Everything this mission needs the squad to be able to walk to.
+    IEnumerable<(int x, int y)> MustReach()
+    {
+        foreach (var p in Players) yield return (p.X, p.Y);
+        foreach (var e in Enemies) yield return (e.X, e.Y);
+        foreach (var t in EvacZone) yield return t;
+        foreach (var t in PendingEvac) yield return t;
+        if (HasTerminal) yield return Terminal;
+        foreach (var s in SabotageSites) yield return s;
+        if (HasLoot) yield return LootTile;
+        if (CachePresent) yield return (CacheX, CacheY);
+    }
+}
+
+public partial class Game
+{
+    /// The board as text, double resolution, for a fight log (SIGHTLINE_AILOG) or a failing board test.
+    /// P soldier, V captive/VIP, a-z pod, O objective, E exit, # o cover, B barrel, ~ rift, ^ height; | - wall, : . window, + door.
+    public string BoardText()
+    {
+        var sb = new System.Text.StringBuilder();
+        char EH(EdgeKind k) => k switch { EdgeKind.High => '-', EdgeKind.Low => '.', EdgeKind.Door => '+', _ => ' ' };
+        char EV(EdgeKind k) => k switch { EdgeKind.High => '|', EdgeKind.Low => ':', EdgeKind.Door => '+', _ => ' ' };
+        char Tile(int x, int y)
+        {
+            if (Vip != null && Vip.Alive && (Vip.X, Vip.Y) == (x, y)) return 'V';
+            if (Players.Any(p => p.Alive && (p.X, p.Y) == (x, y))) return 'P';
+            if (Hvt != null && Hvt.Alive && (Hvt.X, Hvt.Y) == (x, y)) return 'H';
+            if (Enemies.FirstOrDefault(e => e.Alive && (e.X, e.Y) == (x, y)) is { } f) return (char)('a' + Math.Clamp(f.PodId, 0, 25));
+            if (HasTerminal && Terminal == (x, y) || SabotageSites.Contains((x, y)) || HasLoot && LootTile == (x, y)) return 'O';
+            if (EvacZone.Contains((x, y)) || PendingEvac.Contains((x, y))) return 'E';
+            if (Grid.Barrel[x, y]) return 'B';
+            if (Grid.Tiles[x, y] == TileType.HighCover) return '#';
+            if (Grid.Tiles[x, y] == TileType.LowCover) return 'o';
+            if (Grid.IsRift(x, y)) return '~';
+            return Grid.Height[x, y] > 0 ? '^' : ' ';
+        }
+        for (int y = 0; y <= Grid.H; y++)
+        {
+            for (int x = 0; x < Grid.W; x++) sb.Append(' ').Append(EH(Grid.EdgeHAt(x, y)));
+            sb.Append('\n'); if (y == Grid.H) break;
+            for (int x = 0; x < Grid.W; x++) sb.Append(EV(Grid.EdgeVAt(x, y))).Append(Tile(x, y) is ' ' ? (SiteAt(x, y) != null ? ',' : ' ') : Tile(x, y));
+            sb.Append($"  {y}\n");
+        }
+        return sb.ToString();
+    }
+}
