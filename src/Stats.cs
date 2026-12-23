@@ -1567,6 +1567,7 @@ public static class Stats
                 roomSite   = Maps.RoomSite,
                 vipHeat    = Sightline.Mission.VipHeat,
                 depthSpread = Sightline.Mission.DepthSpread,
+                hazardSpread = Sightline.Mission.HazardSpread,
                 envelopCentre = Sightline.Mission.EnvelopCentre,
                 extraction = Sightline.Game.ExtractionModel,
                 withdrawal = Sightline.Game.WithdrawalWaves,

@@ -344,4 +344,50 @@ public partial class Game
         return (fails.Count == 0 ? $"FOGMOVETEST: PASS [walk cut at cost {spent}, {cut} action charged]"
                                  : "FOGMOVETEST: FAIL\n  " + string.Join("\n  ", fails));
     }
+
+    /// Barrels and the cache reach the whole mid / far field of a wide board, and the 18x11 board does
+    /// not move by one tile.
+    public static string SpreadSelfTest()
+    {
+        var fails = new List<string>(); var detail = new List<string>();
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile;
+        bool s0 = Mission.HazardSpread;
+        try
+        {
+            string Sig(Game g) => g.BoardSignature() + $"|{g.CachePresent}:{g.CacheX},{g.CacheY}|" + string.Join(";", g.Enemies.Select(e => $"{e.Cls}{e.X},{e.Y}"));
+            foreach (var (w, h) in new[] { (18, 11), (36, 22), (48, 30) })
+            {
+                var barrels = new List<int>(); var caches = new List<int>(); int same = 0, n = 0;
+                foreach (var obj in new[] { Objective.Eliminate, Objective.Hack, Objective.Evac })
+                    for (int k = 0; k < 24; k++, n++)
+                    {
+                        Mission.HazardSpread = false; string off = Sig(FixStage(w, h, obj, 60 + k, 3 + k % 7));
+                        Mission.HazardSpread = true; var g = FixStage(w, h, obj, 60 + k, 3 + k % 7);
+                        if (Sig(g) == off) same++;
+                        for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) if (g.Grid.Barrel[x, y]) barrels.Add(x);
+                        if (g.CachePresent) caches.Add(g.CacheX);
+                    }
+                detail.Add($"{w}x{h}: {barrels.Count} barrels in cols {barrels.Min()}-{barrels.Max()}, {caches.Count} caches in {(caches.Count > 0 ? $"{caches.Min()}-{caches.Max()}" : "-")}");
+                if (w == Mission.RefW)
+                {
+                    if (same != n) fails.Add($"{w}x{h}: {n - same} of {n} boards moved");
+                    continue;
+                }
+                int lo = 6 * w / 18, hi = 16 * w / 18 - 1;
+                foreach (var (what, xs) in new[] { ("barrels", barrels), ("caches", caches) })
+                {
+                    if (xs.Any(x => x < lo || x > hi)) fails.Add($"{w}x{h}: {what} outside cols {lo}-{hi}");
+                    // thirds of the band: each holds a real share (a flat draw puts a third in each)
+                    for (int t = 0; t < 3; t++)
+                    {
+                        int a = lo + (hi - lo + 1) * t / 3, b = lo + (hi - lo + 1) * (t + 1) / 3;
+                        double share = xs.Count == 0 ? 0 : xs.Count(x => x >= a && x < b) / (double)xs.Count;
+                        if (share < 0.12) fails.Add($"{w}x{h}: only {share:P0} of the {what} are in cols {a}-{b - 1}");
+                    }
+                }
+            }
+        }
+        finally { Mission.HazardSpread = s0; Cfg.SetBoard(w0, h0, t0); }
+        return (fails.Count == 0 ? "SPREADTEST: PASS [" + string.Join(" | ", detail) + "]" : "SPREADTEST: FAIL\n  " + string.Join("\n  ", fails) + "\n  [" + string.Join(" | ", detail) + "]");
+    }
 }
