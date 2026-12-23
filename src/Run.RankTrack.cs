@@ -90,7 +90,7 @@ public partial class Run
 
     /// One of three: two from the class line, and one from anywhere that shares a tag with what the
     /// soldier already is. Null = nothing left to teach (or the soldier is full).
-    PerkOffer MakeTalentOffer(Unit u)
+    public PerkOffer MakeTalentOffer(Unit u)
     {
         var avail = PerkDef.All.Where(p => !u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))).ToList();
         if (avail.Count < 3 || TalentsFull(u)) return null;

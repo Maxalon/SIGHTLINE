@@ -2887,6 +2887,7 @@ public static class Program
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),
+            ("SIGHTLINE_SYNERGYTEST", Game.SynergySelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
