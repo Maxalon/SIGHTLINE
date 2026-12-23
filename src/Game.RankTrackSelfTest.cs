@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+public partial class Game
+{
+    /// SIGHTLINE_RANKTEST: a rookie has no dead button, each rank gives what the track says, and a
+    /// rank that gives nothing says nothing. Red: SIGHTLINE_RANKTRACK=0.
+    public static string RankTrackSelfTest()
+    {
+        var fails = new List<string>(); int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile;
+        try
+        {
+            string[] classes = { "ASSAULT", "RANGER", "SHARPSHOOTER", "GUNNER", "CORPSMAN" };
+            Unit Mk(string cls, int xp, int rank = 0) => new Unit { Name = "T" + cls[0] + cls[1] + xp, Cls = cls, Team = Team.Player, Alive = true, Hp = 9, MaxHp = 9, Aim = 60, Mobility = 6, Xp = xp, Rank = rank, Weapon = Weapon.Make(WeaponKind.Rifle) };
+
+            // (A) mission 1 as a player starts it: no signature on the bar, in the hand or on the hotkey
+            var g = new Game { NoPersist = true }; g.StartMission(1);
+            while (g._anims.Count > 0) g._anims.Clear();
+            g.Phase = Phase.PlayerTurn;
+            foreach (var cls in classes)
+            {
+                var u = g.Players.First(p => !p.IsVip); u.Cls = cls; u.BeginTurn(); g.Selected = u; u.Rank = 0;
+                g.TutStep = -1; g._tutPending = false;
+                if (u.Ability != AbilityKind.None || g.CanAbility(u)) fails.Add($"A:a rookie {cls} has {u.Ability}");
+                if (Hud.ProbeActionBar(g).Any(b => b.Id == "ability")) fails.Add($"A:a rookie {cls} sees the button");
+                int acts = u.ActionsLeft; g.DoAbility();
+                if (u.ActionsLeft != acts || g.MarkMode || g.GrappleMode || g.PinMode || u.Slipstreaming) fails.Add($"A:[5] does something for a rookie {cls}");
+                u.Rank = 1;
+                if (u.Ability != Unit.AbilityKindFor(cls) || !Hud.ProbeActionBar(g).Any(b => b.Id == "ability")) fails.Add($"A:a SQUADDIE {cls} has no signature");
+                u.Rank = 0;
+            }
+            // (B) outside a campaign's first mission nobody is a rookie
+            {
+                var s = new Game { NoPersist = true }; s.StartMission(3);
+                if (s.Players.Any(p => !p.IsVip && !p.HasSignature)) fails.Add("B:mission 3 with rookies");
+                var e = new Game { NoPersist = true }; e.BeginEndless();
+                if (e.Players.Any(p => !p.IsVip && !p.HasSignature)) fails.Add("B:LAST STAND with rookies");
+                var t = new Game { NoPersist = true }; t.BeginTraining();
+                if (t.Players.Any(p => !p.IsVip && !p.HasSignature)) fails.Add("B:the drill teaches a verb its recruits lack");
+            }
+            // (C) the whole track, rank by rank
+            foreach (var cls in classes)
+            {
+                var run = new Run { Mission = 5 }; run.Squad.Clear();
+                var u = Mk(cls, 0); run.Squad.Add(u);
+                for (int r = 1; r < Run.Ranks.Length; r++)
+                {
+                    u.Xp = Xp.Need[r]; run.Report.Clear(); run.PendingPerks.Clear(); run.PendingSpecs.Clear();
+                    run.PromoteEligible(u);
+                    if (u.Rank != r) { fails.Add($"C:{cls} rank {u.Rank} at {u.Xp} xp"); break; }
+                    string gift = Run.RankGift(r);
+                    if ((run.PendingPerks.Count == 1) != (gift == "perk") || (run.PendingSpecs.Count == 1) != (gift == "fork")) fails.Add($"C:{cls} at {Run.Ranks[r]}: {run.PendingPerks.Count} perks, {run.PendingSpecs.Count} forks");
+                    if (gift == null && (run.Report.Count != 1 || run.Report[0].Contains('('))) fails.Add($"C:{Run.Ranks[r]} promises something: {string.Join("/", run.Report)}");
+                    if (gift == "signature" && !run.Report[0].Contains(u.AbilityName)) fails.Add("C:the new verb is not named");
+                    if (gift == "perk")
+                    {
+                        var o = run.PendingPerks[0]; var hand = new[] { o.A, o.B, o.C };
+                        if (!o.HasC || hand.Distinct().Count() != 3 || hand.Any(u.Perks.Contains)) fails.Add($"C:{cls} hand {string.Join("/", hand)}");
+                        if ((Tags.Of(o.C) & Run.OwnedTags(u)) == 0) fails.Add($"C:{cls}: {o.C} shares nothing");
+                        Run.ApplyPerk(u, o.C);
+                    }
+                    if (gift == "fork") u.Spec = run.PendingSpecs[0].A;
+                }
+                if (u.Perks.Count != 3) fails.Add($"C:{cls} ends with {u.Perks.Count} perks");
+                // the cap: one more from a bonus, then the soldier is out of every offer
+                run.PendingPerks.Clear();
+                run.TryQueueBonusPerk("t");
+                if (run.PendingPerks.Count != 1 || run.TryQueueBonusPerk("t")) fails.Add("C:two bonus perks for one free place");
+                if (run.PendingPerks.Count > 0 && !run.BonusPerkCandidates(run.PendingPerks[0]).Contains(u)) fails.Add("C:the picker hides the soldier who holds the offer");
+                run.PendingPerks.Clear();
+                if (!run.BonusPerkCandidates().Contains(u)) fails.Add("C:no room for the bonus perk");
+                Run.ApplyPerk(u, PerkDef.All.First(p => !u.Perks.Contains(p)));
+                if (run.BonusPerkCandidates().Contains(u) || run.TryQueueBonusPerk("t")) fails.Add("C:a fifth perk was offered");
+            }
+            // (D) the barracks name the next rank that gives something, never SERGEANT or CAPTAIN
+            foreach (int r in new[] { 0, 1, 2, 3, 4, 5, 6 })
+                if (Run.RankGift(Run.NextGiftRank(Mk("GUNNER", 0, r))) == null) fails.Add($"D:from {Run.Ranks[r]} the next rank is an empty one");
+            // (E) a recruit with a backlog picks the fork first, then a perk
+            {
+                var run = new Run { Mission = 9 }; run.Squad.Clear(); run.Squad.Add(Mk("GUNNER", 190, 6)); run.Squad.Add(Mk("ASSAULT", 60, 3)); run.Squad.Add(Mk("RANGER", 60, 3));
+                run.Squad[0].Spec = Spec.AreaDenial; run.Squad[1].Spec = Spec.Breacher; run.Squad[2].Spec = SpecDef.OptionsFor("RANGER")[0];
+                run.DebriefSurvivors();
+                var rec = run.Squad.Find(u => u.Name[0] != 'T');
+                if (rec == null || rec.Rank != 4 || run.PendingPerks.Count != 1 || run.PendingSpecs.Count != 1 || !run.ForkFirst) fails.Add($"E:recruit rank {rec?.Rank}, {run.PendingPerks.Count} perks, {run.PendingSpecs.Count} forks");
+            }
+        }
+        catch (Exception ex) { fails.Add("threw " + ex); }
+        finally { Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); }
+        return fails.Count == 0 ? "RANKTEST: PASS" : "RANKTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(12));
+    }
+}

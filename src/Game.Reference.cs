@@ -255,20 +255,26 @@ public partial class Game
         int[,] gm = goal != null ? GoalMap(goal.Value.x, goal.Value.y) : null;
         if (gm != null && gm[squad[0].X, squad[0].Y] < 0) gm = null;
         float bestV = float.NegativeInfinity; Unit bu = null; (int k, int x, int y, Unit t) act = default;
+        float setupV = float.NegativeInfinity; Unit su = null; (int k, int x, int y, Unit t) setup = default;
         foreach (var u in squad)
         {
             if ((Objective == Objective.Hack || HasSabotage) && CanHack(u)) { Selected = u; DoHack(); return true; }
             if (CanGrab(u)) { Selected = u; DoGrabOrPass(); return true; }
             int[,] cm;   // the reachable set the game itself shows a player, so the real blockers
-            using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2);
+            (int, int)[,] from;
+            using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out from, u.MoveBudget * 2);
+            // the slipstream dashes for one action, so its whole reach is a candidate even on the last one
+            bool slip = VerbSearch && u.Ability == AbilityKind.Slipstream && u.AbilityCd <= 0;
+            var watchers = VerbSearch ? KnownWatchers(u) : null;
             float baseV = -WExposure * Incoming(u, u.X, u.Y, u.FiredThisTurn && !u.MovedAfterFire, false, null);
+            float ownV = float.NegativeInfinity;
             float duck = float.NegativeInfinity;   // the safest one-move refuge, for shoot-then-duck
             var tiles = new List<(int x, int y, int n, float inc, float g)>();
             for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
             {
                 int c = cm[x, y]; if (c < 0) continue;
                 int n = c == 0 ? 0 : c <= u.MoveBudget ? 1 : 2; if (u.Blitz && n > 0) n--;
-                if (n > u.ActionsLeft) continue;
+                if (n > u.ActionsLeft && !slip) continue;
                 float inc = -WExposure * Incoming(u, x, y, false, false, null), g = 0;
                 if (gm != null && gm[x, y] >= 0 && !(HoldLive && InHold(u.X, u.Y) && InHold(x, y))) g = wg * Math.Clamp((gm[u.X, u.Y] - gm[x, y]) / 2f, -8f, 14f);
                 if ((x, y) != (u.X, u.Y))
@@ -282,12 +288,14 @@ public partial class Game
                     if (_wasAt.TryGetValue((u, x, y), out int left) && _turnCount - left <= 3) g -= WReturn;
                 }
                 tiles.Add((x, y, n, inc, g));
-                if (n <= 1 && inc + g > duck) duck = inc + g;
+                if (n <= 1 && n <= u.ActionsLeft && inc + g > duck) duck = inc + g;
             }
             foreach (var (x, y, n, inc, g) in tiles)
             {
                 int left = u.ActionsLeft - n; bool moved = (x, y) != (u.X, u.Y);
-                void Try(float v, int k, Unit t) { v -= baseV; if (v > bestV) { bestV = v; bu = u; act = (k, x, y, t); } }
+                if (left < 0) continue;   // reachable by slipstream only
+                float lane = watchers != null && moved ? WExposure * LaneRisk(u, watchers, from, x, y) : 0f;
+                void Try(float v, int k, Unit t) { v -= baseV + lane; if (v > ownV) ownV = v; if (v > bestV) { bestV = v; bu = u; act = (k, x, y, t); } }
                 if (moved) Try(inc + g - 0.4f * n, 1, null);
                 if (left < 1) continue;
                 if (u.Ammo > 0)
@@ -309,7 +317,20 @@ public partial class Game
                 if (!moved && u.Ammo == 0) Try(inc + g + 5f, 5, null);
                 else if (!moved && u.Ammo == 1 && u.Weapon.Clip > 2) Try(inc + g + 1.2f, 5, null);
             }
+            if (VerbSearch)
+            {
+                // A setup is worth its gain only while the others still have their shots, so a soldier
+                // whose own best act is a setup goes before a mate with a better-looking shot.
+                float vv = float.NegativeInfinity; (int k, int x, int y, Unit t) va = default;
+                SearchVerbs(u, squad, tiles, duck, (v, k, x, y, t) => { v -= baseV; if (v > vv) { vv = v; va = (k, x, y, t); } });
+                if (vv > ownV)
+                {
+                    if (va.k == 6 && u.Ability != AbilityKind.Heal && vv > setupV) { setupV = vv; su = u; setup = va; }
+                    if (vv > bestV) { bestV = vv; bu = u; act = va; }
+                }
+            }
         }
+        if (su != null) { bu = su; act = setup; }
         if (bu == null) return false;
         Selected = bu; RecomputeMoveCost();
         switch (act.k)
@@ -320,7 +341,7 @@ public partial class Game
                 if (_anims.Count == 0 && bu.ActionsLeft == a0) DoHunker();
                 return true;
             case 2:
-                if (PrepAbilityFor(bu, act.t)) return true;
+                if (!VerbSearch && PrepAbilityFor(bu, act.t)) return true;
                 if (!CanTarget(bu, act.t) || bu.ActionsLeft <= 0) return false;
                 if (bu.Grenades > 0 && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true;
                 IssueShoot(act.t); return true;
@@ -329,6 +350,7 @@ public partial class Game
                 if (bu.ActionsLeft > 0) DoHunker();
                 return true;
             case 5: DoReload(); return true;
+            case 6: case 7: return IssueSearchVerb(bu, act.k, act.x, act.y, act.t);
             default:
                 if (bu.Grenades > 0 && SmartGrenade(bu)) return true;
                 DoHunker(); return true;

@@ -600,6 +600,31 @@ public partial class Game
                 }
             }
 
+            // ============ (2b) every term of the shot is painted, and the painted terms add up ====
+            // Shift opens the whole list. A shot loaded with things the panel used to leave out.
+            {
+                Scene();
+                var a = MkP(4, 5); var d = MkE(13, 5);
+                a.Aim = 40; a.Perks.Add(Perk.Vantage); a.Perks.Add(Perk.Breaker); a.InstallMod(WeaponMod.Bipod);
+                a.Scars.Add(Scar.HardBitten); a.Pinned = 1; Combat.RunBoons.Add(Boon.Marksmen);
+                Grid.Height[4, 5] = 1; d.Suppress = 5; a.FiredThisTurn = true;
+                Players.Add(a); Enemies.Add(d);
+                Hud.TooltipFull = true;
+                var cap = PaintTooltip(a, d);
+                Hud.TooltipFull = false;
+                int aim = 0, crit = 0;
+                foreach (var l in HoverLines)
+                {
+                    string row = RowAfter(cap, l.Label);
+                    if (row == null) { fails.Add("uiTermNotPainted:" + l.Label); continue; }
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(row, @"([+-]?\d+) (aim|crit)"))
+                        if (m.Groups[2].Value == "aim") aim += int.Parse(m.Groups[1].Value); else crit += int.Parse(m.Groups[1].Value);
+                }
+                if (HoverLines.Count < 9) fails.Add($"uiTermsMissing={HoverLines.Count}");
+                if ($"{aim}%" != RowAfter(cap, "HIT") || $"{crit}%" != RowAfter(cap, "CRIT"))
+                    fails.Add($"uiTermsDoNotAddUp {aim}/{crit} vs {RowAfter(cap, "HIT")}/{RowAfter(cap, "CRIT")}");
+            }
+
             // ============ (3) the panel obeys the 12px small-text floor ===========================
             // Cheap, and captured at the DRAW CALL, so it covers every string the tooltip paints at
             // whatever size the fitters settled on.
@@ -929,6 +954,7 @@ public partial class Game
         {
             var u = new Unit { Name = "S", Cls = "ASSAULT", Team = Team.Player, X = x, Y = y,
                                Hp = 8, MaxHp = 8, Aim = 65, Mobility = 4, Spec = spec,
+                               Rank = Run.SignatureRank,
                                Weapon = Weapon.Make(WeaponKind.Rifle) };   // Cls ASSAULT => Ability GRAPPLE
             u.Ammo = u.Weapon.Clip; u.SyncPos(); u.BeginTurn(); return u;
         }
@@ -1883,7 +1909,7 @@ public partial class Game
     {
         if (_run.Squad.Count > 0)
         {
-            _run.Squad[0].Kills = 3;
+            Xp.Bank(_run.Squad[0], 2);
             _run.Squad[0].Perks.Add(Perk.Reflexes);   // show an existing perk in the dossier
             _run.Squad[0].Hp = Math.Max(1, _run.Squad[0].Hp - 3);
         }
@@ -2029,7 +2055,7 @@ public partial class Game
         if (Mode != GameMode.Endless) return;
         foreach (var e in Enemies) { e.Hp = 0; e.Alive = false; }   // wave "cleared"
         Wave = 3;
-        _run.Squad[0].Kills = 3;         // ROOKIE -> CORPORAL: perk picks + the spec fork queue
+        Xp.Bank(_run.Squad[0], 2);       // ROOKIE -> CORPORAL: perk picks + the spec fork queue
         CheckEndless();                  // sustain + heartbeat -> Barracks detour w/ the offer up
     }
 
@@ -2225,7 +2251,7 @@ public partial class Game
             u.Nickname = "REAPER";
             u.Traits.Add(Trait.Killer); u.Traits.Add(Trait.ColdBlood);
             if (_run.Squad.Count > 1) { u.Bonds.Add(_run.Squad[1].Name); _run.Squad[1].Bonds.Add(u.Name); }
-            u.Kills = 3;                        // force a rank-up so the perk chooser opens
+            Xp.Bank(u, 2);                      // force a rank-up so the perk chooser opens
         }
         _run.DebriefSurvivors();
         Phase = Phase.Barracks;
@@ -3534,7 +3560,7 @@ public partial class Game
 
         // ---- (d) REVIVE: the corpsman PATCH gets a downed soldier back up ----
         Scene();
-        var med = MkP("MED", 5, 5, "CORPSMAN");
+        var med = MkP("MED", 5, 5, "CORPSMAN"); med.Rank = Run.SignatureRank;
         var pat = MkP("PAT", 6, 5);
         Players.Add(med); Players.Add(pat);
         pat.Hp = 0; KillUnit(pat);
@@ -3911,9 +3937,12 @@ public partial class Game
 
         // (c) IronVeterans: NO backfill (squad stays 2 even below the floor) + each survivor +1 kill.
         var rIron = MakeRun(Contract.IronVeterans);
+        var gIron = new Game { NoPersist = true }; gIron.StartMission(1); gIron._run = rIron; gIron.PayMissionXp();
+        int ironXp = rIron.Squad[0].Xp;
         rIron.DebriefSurvivors();
         if (rIron.Squad.Count != 2) fails.Add("iron:backfilled");
-        if (rIron.Squad[0].Kills != 1) fails.Add("iron:noKillBonus(" + rIron.Squad[0].Kills + ")");
+        if (Xp.ByKills ? rIron.Squad[0].Kills != 1 : ironXp != Xp.Mission + Xp.PerOldKill)
+            fails.Add($"iron:noBonus({rIron.Squad[0].Kills} kills, {ironXp} xp)");
 
         // (d) HighStakes: NO field-heal (HP unchanged at 5); backfill still happens (it's a heal contract,
         // not a recruit one) so the floor is met.
@@ -3932,7 +3961,10 @@ public partial class Game
             gL.RunState.Contract = Contract.LivingLegends;
             var uL = gL.Players.Find(p => p.Alive && !p.IsVip);
             int k1 = uL.Kills; gL.CreditKill(uL);
-            if (uL.Kills != k1 + 2) fails.Add("lgd:doubleKills=" + (uL.Kills - k1));
+            if (uL.Kills != k1 + (Xp.ByKills ? 2 : 1)) fails.Add("lgd:kills=" + (uL.Kills - k1));
+            var foe = gL.Enemies.Find(x => x.Alive && x.Cls != "ELITE");   // under XP it is the XP that doubles
+            gL.XpTouch(uL, foe); foe.Hp = 0; gL.KillUnit(foe);
+            if (gL._xpFight.GetValueOrDefault(uL) != 2 * Xp.Kill) fails.Add("lgd:doubleXp=" + gL._xpFight.GetValueOrDefault(uL));
             if (uL.KillsThisTurn != 1) fails.Add("lgd:featDoubled");   // feats stay single-credit
 
             // (f) FUL-10 MRC: the per-veteran recall fee halves (round up) EXACTLY once, only while
@@ -3955,7 +3987,7 @@ public partial class Game
 
         return fails.Count == 0
             ? "CONTRACTTEST: PASS (None inert; IronVeterans no-backfill+fast-rank; HighStakes no-heal; "
-              + "LGD double kill credit; MRC half-price recall; class lines cover every perk)"
+              + "LGD double fight XP; MRC half-price recall; class lines cover every perk)"
             : "CONTRACTTEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
@@ -3990,7 +4022,7 @@ public partial class Game
 
         // helper to make a fresh, ready player unit at (x,y)
         Unit Make(string cls, int x, int y) {
-            var u = new Unit { Name = cls, Cls = cls, Team = Team.Player, Hp = 10, MaxHp = 10,
+            var u = new Unit { Name = cls, Cls = cls, Team = Team.Player, Hp = 10, MaxHp = 10, Rank = Run.SignatureRank,
                                Aim = 70, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Rifle), X = x, Y = y };
             u.Ammo = u.Weapon.Clip; u.AbilityCd = 0; u.ActionsLeft = 2; u.SyncPos();
             return u;
@@ -13476,7 +13508,7 @@ public partial class Game
 
                 // a RANK-UP offer belongs to the soldier who earned it and is NOT re-targetable.
                 var promoted = run.Squad[0];
-                promoted.Kills = 99;
+                Xp.Bank(promoted, 7);
                 run.PendingPerks.Clear();
                 run.PromoteEligible(promoted);
                 if (run.PendingPerks.Count == 0) fails.Add("noRankUpOffer");
@@ -13543,7 +13575,7 @@ public partial class Game
                 else if (w0.C.Equals(w0.A) || w0.C.Equals(w0.B)) fails.Add("widthThirdNotDistinct");
                 if (w0.Unit != null && w0.HasC && w0.Unit.HasPerk(w0.C)) fails.Add("widthOfferedOwnedPerk");
                 // and on the RANK-UP path too — the unlock says "every perk offer", not "some".
-                var wp = wide.Squad[0]; wp.Kills = 99;
+                var wp = wide.Squad[0]; Xp.Bank(wp, 7);
                 wide.PendingPerks.Clear();
                 wide.PromoteEligible(wp);
                 if (wide.PendingPerks.Count == 0 || !wide.PendingPerks[0].HasC) fails.Add("widthRankUpNotWidened");
@@ -14094,7 +14126,7 @@ public partial class Game
         {
             var u = new Unit { Name = t == Team.Player ? "SOL" : "FOE",
                                Cls = cls ?? (t == Team.Player ? "ASSAULT" : "GRUNT"),
-                               Team = t, X = x, Y = y, Hp = hp, MaxHp = hp, Aim = 65, Mobility = 4,
+                               Team = t, X = x, Y = y, Hp = hp, MaxHp = hp, Aim = 65, Mobility = 4, Rank = Run.SignatureRank,
                                PodId = -1, Weapon = Weapon.Make(WeaponKind.Rifle) };
             u.Ammo = u.Weapon.Clip; u.SyncPos(); u.BeginTurn(); return u;
         }

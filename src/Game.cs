@@ -162,7 +162,7 @@ public partial class Game
     /// Effective GRAPPLE reach for `u`: 1 (adjacent only) for a JUGGERNAUT (the armor fork's verb
     /// nerf — it must close in), else GrappleReach. Single source of truth (GrappleTargetOk + the
     /// Renderer grapple-highlight both call this). Inert on Spec.None.
-    public int GrappleReachFor(Unit u) => u != null && u.HasSpec(Spec.Juggernaut) ? 1 : GrappleReach;
+    public int GrappleReachFor(Unit u) => GrappleReach + Upgrades.Sum(u, Stat.GrappleReach);
     public bool GrappleMode;
     public Unit GrappleTarget;
     public bool GrappleValid;
@@ -1465,7 +1465,7 @@ public partial class Game
     /// are untouched: an in-aura survivor still rallies at DOUBLE pace (BeginEnemyUnitTurn's extra
     /// decrement) — TERROR raises the base the banner recovers from, it never disables the counter.
     public const int TerrorRoutBonus = 2;
-    public int RoutDurationFor() => RoutDuration + (HasBoon(Boon.Terror) ? TerrorRoutBonus : 0);
+    public int RoutDurationFor() => RoutDuration + Upgrades.SumSquad(_run, Stat.RoutTurns);
 
     /// SIGNAL W8 — this pod member is ONE KILL from the rout threshold: the NEXT pod death breaks
     /// the survivors (mirrors BreakPodMorale's `mates.Count > RoutThreshold(orig)` exactly, one
@@ -1875,7 +1875,7 @@ public partial class Game
             Console.WriteLine($"FINALE-KIT: {_run.Map[_run.Map.Count - 1].Faction}");
         Players = _run.Squad;
         int n = Util.Clamp(startAt, 1, Run.MaxMissions);
-        if (n > 1) _run.JumpTo(n);           // harness: advance along the map to the requested op
+        if (n > 1) { _run.JumpTo(n); _run.Enlist(); }   // harness: advance along the map to the requested op
         SetupMission(n);
     }
 
@@ -1903,7 +1903,7 @@ public partial class Game
         {
             // grant one random boon not already active this run (a fresh run owns none).
             var pool = new List<Boon>();
-            foreach (var b in BoonDef.All) if (!_run.HasBoon(b)) pool.Add(b);
+            foreach (var b in BoonDef.All) if (!_run.ActiveBoons.Contains(b)) pool.Add(b);
             if (pool.Count > 0)
             {
                 var pick = pool[Util.RandInt(0, pool.Count - 1)];
@@ -2116,6 +2116,7 @@ public partial class Game
         // C5: a run that has soldiers must field one. See Run.EnsureFieldable — the UI guards the
         // click, nothing guarded the persisted flag, and an all-benched roster set up a mission
         // with an empty board.
+        if (Mode != GameMode.Campaign) _run.Enlist();   // one-off fights are not a rookie's first day
         _run.EnsureFieldable();
         Players = new List<Unit>(_run.Squad.Where(u => !u.Benched));
 
@@ -2446,6 +2447,7 @@ public partial class Game
         { u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false; u.BondAura = false; u.ConsecutiveMisses = 0; u.Statuses.Clear(); u.LastDotSource = null;
           u.Downed = u.Stabilized = u.WasDownedThisMission = false; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
         _missionKia.Clear();
+        ClearXpLedger();
         _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
         Scorches.Clear();            // death decals don't carry between missions
         _refundedThisTurn.Clear();   // flank-kill refund is per-turn; clear it for the mission's first turn too (review #2)
@@ -2877,7 +2879,6 @@ public partial class Game
         // balance telemetry: this mission was just cleared (a win). A finished run also ends here.
         TeleMissionWon();
         Stats.EndMission(true, _turnCount, survivors, Enemies.Count(e => !e.Alive), "");
-        if (finished) Stats.EndRun(true, _run.Mission, "", _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
 
         // reward for clearing the chosen deployment.
         // THE FORK PAYS: this used to be `foreach (var u in _run.Squad) u.Hp = u.MaxHp;` RIGHT HERE,
@@ -2891,7 +2892,10 @@ public partial class Game
         // backfills the roster, then calls AutoDeploy() to set the DEFAULT deployment for next
         // mission (best healthy DeployCap; wounded benched). So Benched is now meaningful coming
         // out of the debrief — the player tunes it in the barracks; we must NOT clear it here.
+        PayMissionXp();
         _run.DebriefSurvivors(cardFullHeal);
+        Stats.RecordRoster(_run.Squad, _run.Mission);
+        if (finished) Stats.EndRun(true, _run.Mission, "", _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
 
         // secondary objective (3.9): award bonus intel if the optional goal was met
         if (Secondary != SecondaryKind.None)
@@ -3525,11 +3529,9 @@ public partial class Game
             w.Ammo--;
             // C2: an enemy lane that actually paid off (see Stats.RecordEnemyReaction).
             if (w.Team == Team.Enemy) Stats.RecordEnemyReaction();
-            // overwatch reaction aim: base -10; Reflexes makes it near-certain, Guardian adds a
-            // precision bump. ADDITIVE (not a ternary) so a soldier with BOTH gets both (review
-            // S7: the old ternary silently discarded Guardian whenever Reflexes was also held).
-            int reactMod = -10 + (w.HasPerk(Perk.Reflexes) ? 75 : 0) + (w.HasPerk(Perk.Guardian) ? Unit.GuardianAim : 0)
-                              + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
+            // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
+            // is Stat.ReactAim, added in Combat.Resolve.
+            int reactMod = -10 + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
             var res = Combat.Resolve(Grid, w, mover, reactMod);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
@@ -3644,14 +3646,8 @@ public partial class Game
         if (ActiveAnim is ShotAnim rsa && rsa.Reaction && rsa.A != null && rsa.A.Alive
             && rsa.A.Team == Team.Player && d.Team == Team.Enemy
             && rsa.A.OwFocused && InOwCone(rsa.A, d.X, d.Y)
-            && HasBoon(Boon.Reclaimer) && !rsa.A.OnOverwatch && rsa.A.Ammo > 0)
-        {
-            rsa.A.OnOverwatch = true;
-            rsa.A.ReactedThisTurn = false;
-            Stats.RecordProc("RCL");   // FUL-1 PROC: a cone kill actually re-armed the watch
-            Fx.PopText(rsa.A.Pos + new Vector2(0, -30), "RECLAIMED", Pal.Accent, 17f);
-            Fx.Flash(rsa.A.Pos, Pal.Accent, 18f, 0.14f, 0.45f);
-        }
+            && !rsa.A.OnOverwatch && rsa.A.Ammo > 0)
+            Upgrades.Fire(Hook.Reaction, new UpCtx(this, rsa.A, d));
         // W11 HONEST LOSSES: tally which enemy archetype killed this soldier (always-on; the lose
         // card's CAUSE OF DEATH line reads it). Source-less / friendly-fire deaths bucket under "?"
         // (DoT labels like BURN stay out of this dict — the lose card resolves causes through the
@@ -3695,6 +3691,7 @@ public partial class Game
             if (!d.IsVip)
                 foreach (var p in Players) if (p.Alive && p != d && !p.IsVip) p.AllyDown = true;
         }
+        XpFoeDown(d);
         TryFlankKillRefund(d);   // "press the advantage": a player flank-kill refunds an action
         Color c = d.Team == Team.Player ? Pal.Friend : Pal.Foe;
         // team-colored SHATTER: an expanding ring + a radial spark spray + ember clouds, so a
@@ -3948,6 +3945,7 @@ public partial class Game
         if (t == null) return;
         Selected.ActionsLeft -= 1;               // a support action — never ends the turn
         t.Stabilized = true;
+        XpAct(Selected);
         Stats.RecordAction("STABILIZE");         // W2 verb telemetry chokepoint
         Fx.PopText(t.Pos + new Vector2(0, -30), "STABILIZED", Pal.Good, 20f);
         Fx.Burst(t.Pos, Pal.Good, 12, 120f, 0.45f, 3f);
@@ -3981,7 +3979,7 @@ public partial class Game
         // FUL-10 LGD: kills count DOUBLE toward rank — a second credit, the same contract-gated
         // kill-credit family as IronVeterans' debrief bonus. Feats stay single (KillsThisTurn
         // below is untouched). Inert at Contract.None.
-        if (_run != null && _run.Contract == Contract.LivingLegends) killer.Kills++;
+        if (_run != null && _run.Contract == Contract.LivingLegends && Xp.ByKills) killer.Kills++;   // XP: Game.XpFoeDown
         killer.KillsThisTurn++;
         if (killer.KillsThisTurn >= 2 && !killer.FeatMultiKill)
         { killer.FeatMultiKill = true; FeatBanner(killer, "MULTI-KILL"); }
@@ -4002,43 +4000,8 @@ public partial class Game
             if (!spoke) Bark(Voice.Beat.FirstBlood, killer);
         }
 
-        // run boons (on a player kill): reward aggression / sustain.
-        if (_run != null && _run.ActiveBoons.Count > 0)
-        {
-            if (_run.HasBoon(Boon.Grenadier) && killer.Grenades < 1 + killer.BonusGrenades + (killer.HasPerk(Perk.Bandolier) ? 1 : 0))
-                killer.Grenades++;                                   // a kill tops the grenade back up
-            if (_run.HasBoon(Boon.Scavenger) && killer.Hp < killer.MaxHp)
-            {
-                int before = killer.Hp;
-                killer.Hp = Math.Min(killer.MaxHp, killer.Hp + 2);   // SCAVENGER (re-themed): a kill heals the killer +2 HP (run sustain)
-                if (killer.Hp > before) Fx.PopText(killer.Pos + new Vector2(0, -16), $"+{killer.Hp - before}", Pal.Good, 18f);
-            }
-            // ADRENALINE: a kill on the player's turn refunds +1 action, capped once/turn per soldier
-            // (shares the flank-kill refund guard so the two never compound into an endless chain).
-            if (_run.HasBoon(Boon.Adrenaline) && Phase == Phase.PlayerTurn && !_refundedThisTurn.Contains(killer))
-            {
-                killer.ActionsLeft = Math.Min(3, killer.ActionsLeft + 1);
-                killer.FiredThisTurn = false;   // TEMPO: a kill-refund re-enables firing (the aggressive chain)
-                _refundedThisTurn.Add(killer);
-                Fx.PopText(killer.Pos + new Vector2(0, -16), "ADRENALINE", Pal.Accent, 18f);
-            }
-        }
-
-        // MOMENTUM (perk Adrenal, reworked): any kill on the player's turn refunds +1 action, capped
-        // ONCE per soldier per turn via the SAME _refundedThisTurn guard the flank-kill refund + the
-        // Adrenaline boon use — so perk + boon + flank-kill can never compound into an endless chain
-        // (the autopilot's CanAct loop stays bounded -> no TIMEOUT). Distinct from the universal flank-
-        // kill refund: MOMENTUM fires on ANY kill (no flank required), making an aggressive chainer.
-        if (Phase == Phase.PlayerTurn && Combat.KillRefundsAction(killer) && !_refundedThisTurn.Contains(killer))
-        {
-            killer.ActionsLeft = Math.Min(3, killer.ActionsLeft + 1);
-            killer.FiredThisTurn = false;   // TEMPO: a kill-refund re-enables firing (the aggressive chain)
-            _refundedThisTurn.Add(killer);
-            Fx.PopText(killer.Pos + new Vector2(0, -40), "+1 ACTION", Pal.Accent, 22f);
-            Fx.PopText(killer.Pos + new Vector2(0, -22), "MOMENTUM", Pal.Good, 16f);
-            Fx.Burst(killer.Pos, Pal.Accent, 10, 140f, 0.42f, 3f, true);
-            Audio.Cue(Audio.GameEvent.Ability);
-        }
+        // what the doctrine and the killer's own upgrades do on a kill (Game.UpHooks.cs)
+        Upgrades.Fire(Hook.Kill, new UpCtx(this, killer, null));
     }
 
     /// "Press the advantage" (Wave 3 anti-turtle): when a PLAYER shot KILLS a FLANKED /
@@ -4292,7 +4255,7 @@ public partial class Game
                 if ((x != bx || y != by) && Grid.IsBarrel(x, y)) chain.Add((x, y));   // catch neighbours
                 // residue fire. W10 PYROMANIACS boon: fire the SQUAD starts burns +2 turns (denial).
                 Grid.LightFire(x, y, Grid.FireTurns
-                    + (_barrelCreditTeam == Team.Player && HasBoon(Boon.Pyromaniacs) ? 2 : 0));
+                    + (_barrelCreditTeam == Team.Player ? Upgrades.SumSquad(_run, Stat.FireTurns) : 0));
             }
 
         // damage every unit in radius (friendly fire included), cover ignored (it's an explosion)
@@ -4308,6 +4271,7 @@ public partial class Game
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
             u.LastDotSource = "BARREL";   // W2: attribution fallback (BarrelShotAnim isn't a Shot/GrenadeAnim, so killer is anim-less)
             u.Hp -= dmg; u.Flash = 1f; u.FlinchAnim = 1f;
+            if (_barrelCreditTeam == Team.Player) XpTouch(_barrelCreditUnit, u);
             var kick = u.Pos - center;
             if (kick.LengthSquared() > 0.01f) u.Recoil = Vector2.Normalize(kick) * 8f;
             Color c = u.Team == Team.Player ? Pal.Friend : Pal.Foe;
@@ -4601,7 +4565,7 @@ public partial class Game
                 {
                     if (AutoPlay) AutoShop(); else HandleShopClick();
                 }
-                else if (_run.PendingPerks.Count > 0)    // then resolve rank-up perk picks
+                else if (_run.PendingPerks.Count > 0 && !_run.ForkFirst)    // then resolve rank-up perk picks
                 {
                     if (AutoPlay) ChoosePerk(0); else HandlePerkClick();
                 }
@@ -4611,7 +4575,7 @@ public partial class Game
                 }
                 else if (_run.BoonOffer.Count > 0)       // then pick a run-scoped boon
                 {
-                    if (AutoPlay) _run.ChooseBoon(_run.BoonOffer[0]); else HandleBoonClick();
+                    if (AutoPlay) AutoBoon(); else HandleBoonClick();
                 }
                 else if (EventPending)                   // W4: resolve a "?" FIELD EVENT before the node pick
                 {
@@ -4759,12 +4723,14 @@ public partial class Game
         // only fills the seats that are empty. Nobody aboard (every wipe off a big board) = the
         // unchanged path.
         var kept = Aboard.Where(a => a.Alive && !a.IsVip).ToList();
+        int bestXp = _run.BestXp(_run.Mission - 1);
         _run.Squad = new List<Unit>(kept);
         var cadreNames = new HashSet<string>(kept.Select(k => k.Name));
         for (int i = kept.Count; i < cap; i++)
         {
             var rec = Mission.MakeRecruit(cadreNames, _run.Mission);
             cadreNames.Add(rec.Name);
+            Run.CatchUp(rec, bestXp);
             _run.Squad.Add(rec);
             _run.PromoteEligible(rec);
         }
@@ -5000,6 +4966,7 @@ public partial class Game
             if (p.Alive && !p.IsVip && Util.ChebyDist(p.X, p.Y, Vip.X, Vip.Y) <= 1)
             {
                 CaptiveLocked = false; Vip.NoScan = false;
+                XpAct(p);
                 Vip.Mobility = 6;                       // can move now
                 Vip.BeginTurn();                        // give it actions this turn
                 ShowBanner("CAPTIVE FREED", false, Audio.CueFor(Audio.GameEvent.Objective));
@@ -5444,12 +5411,7 @@ public partial class Game
             if (AimTarget != null)
             {
                 ShowOdds = true;
-                HoverOdds = Combat.ComputeOdds(Grid, Selected, AimTarget);
-                // TEMPO: a rushed SECOND shot this turn lowers the displayed hit% by the same penalty
-                // Resolve will apply, so the number the player sees stays truthful (perfect-info
-                // contract). RUN&GUN's bonus shot + the GUNSLINGER perk are full aim — no penalty.
-                if (Selected.FiredThisTurn && !Selected.RunGun && !Selected.HasPerk(Perk.Gunslinger))
-                    HoverOdds.HitChance = Util.Clamp(HoverOdds.HitChance + SnapAim, 1, 99);
+                HoverOdds = OddsWithReasons(Selected, AimTarget);
             }
             return;
         }
@@ -5459,9 +5421,7 @@ public partial class Game
             hovered != null && hovered.Team == Team.Enemy && CanTarget(Selected, hovered))
         {
             ShowOdds = true;
-            HoverOdds = Combat.ComputeOdds(Grid, Selected, hovered);
-            if (Selected.FiredThisTurn && !Selected.RunGun && !Selected.HasPerk(Perk.Gunslinger))   // TEMPO: a rushed 2nd shot shows its penalty (GUNSLINGER negates it)
-                HoverOdds.HitChance = Util.Clamp(HoverOdds.HitChance + SnapAim, 1, 99);
+            HoverOdds = OddsWithReasons(Selected, hovered);
         }
         // path preview to reachable floor
         else if (Selected != null && Selected.CanAct && MoveCost != null && HoverValid &&
@@ -5472,6 +5432,22 @@ public partial class Game
             if (!dash || Selected.ActionsLeft >= 2)
                 PathPreview = Grid.ReconstructPath(_cameFrom, Selected.X, Selected.Y, HoverX, HoverY);
         }
+    }
+
+    /// The terms of HoverOdds, in order: what the shot tooltip prints.
+    public readonly List<ShotLine> HoverLines = new();
+
+    /// The number the player sees: the odds, plus the snap penalty IssueShoot will apply to a rushed
+    /// second shot. RUN&GUN's bonus shot and GUNSLINGER fire at full aim.
+    ShotOdds OddsWithReasons(Unit a, Unit d)
+    {
+        HoverLines.Clear();
+        var o = Combat.ComputeOdds(Grid, a, d, HoverLines);
+        if (!a.FiredThisTurn || a.RunGun) return o;
+        if (a.HasPerk(Perk.Gunslinger)) { HoverLines.Add(new ShotLine("DOUBLE-TAP", 0, 0, "full aim", false)); return o; }
+        HoverLines.Add(new ShotLine("RUSHED 2ND SHOT", SnapAim, 0, null, false));
+        o.HitChance = Util.Clamp(o.HitChance + SnapAim, 1, 99);
+        return o;
     }
 
     void HandlePlayerInput()
@@ -6123,6 +6099,7 @@ public partial class Game
         target.Marked = true;
         // HEADHUNTER fork: this marker ALSO paints squad-wide +crit (only a Headhunter's mark does).
         target.MarkedByHeadhunter = u.HasSpec(Spec.Headhunter);
+        XpTouch(u, target);
         _markedBy = u;                              // remember who marked, to clear it on their next turn
         u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);
         Stats.RecordAction("MARK");   // W2 verb telemetry
@@ -6180,6 +6157,7 @@ public partial class Game
         if (SquadConcealed) BreakConcealment(u);   // a grapple is aggression
         if (!target.Active) ActivatePod(target.PodId);
         Fx.PopText(target.Pos + new Vector2(0, -34), "GRAPPLED", Pal.Friend, 18f);
+        XpTouch(u, target);
         Enqueue(new ShoveAnim(u, target, dx, dy), Team.Player);
         // BREACHER fork: the grapple also STAGGERS — the yanked foe loses overwatch + hunker and takes
         // chip damage (the ShoveAnim already clears OnOverwatch/Hunkered on a successful slide, but
@@ -6207,6 +6185,7 @@ public partial class Game
         Stats.RecordAction("SHOVE");                      // W2 verb telemetry (review fix: no invisible verbs)
         // shoving a dormant pod is aggression -> it wakes (mirrors a shot revealing a pod).
         if (!target.Active) ActivatePod(target.PodId);
+        XpTouch(u, target);
         Enqueue(new ShoveAnim(u, target, dx, dy), Team.Player);
         ShoveMode = false; MarkMode = false; GrappleMode = false; PinMode = false; DragMode = false; VaultMode = false;
     }
@@ -6365,7 +6344,7 @@ public partial class Game
         // SLIPSTREAM action cost: the standard reposition is a DISCOUNTED one-action move (silent, never
         // a 2-action dash). PATHFINDER (Ranger fork) makes it TRULY FREE (0 actions) — that strictly-cheaper
         // action-economy gain is the fork's load-bearing differentiator (not just a faster cooldown).
-        int slipCost = Selected.HasSpec(Spec.Pathfinder) ? 0 : 1;
+        int slipCost = 1 + Upgrades.Sum(Selected, Stat.SlipCost);
         int cost = slip ? slipCost : (blitz ? Math.Max(0, need - 1) : need);   // Blitz: one action cheaper
         if (cost > Selected.ActionsLeft) return;
         var path = Grid.ReconstructPath(_cameFrom, Selected.X, Selected.Y, tx, ty);
@@ -6627,6 +6606,7 @@ public partial class Game
         Selected.ActionsLeft -= 1;
         AimMode = false;
         Stats.RecordAction(HasSabotage ? "PLANT" : "HACK");   // W2 verb telemetry
+        XpAct(Selected);
         if (HasSabotage)
         {
             int i = NearestSabotageSite(Selected);
@@ -6840,7 +6820,7 @@ public partial class Game
         if (medic == null) return null;
         // COMBAT MEDIC fork: longer reach (Cheby<=2) AND may patch SELF; the default PATCH is Cheby<=1
         // and skips self. (No new targeting mode — auto-target the most-wounded eligible ally; bounded Cd 3.)
-        int reach = medic.HasSpec(Spec.CombatMedic) ? 2 : 1;
+        int reach = 1 + Upgrades.Sum(medic, Stat.PatchReach);
         bool allowSelf = medic.HasSpec(Spec.CombatMedic);
         Unit best = null;
         float worst = 1f;
@@ -6950,7 +6930,7 @@ public partial class Game
         Stats.RecordAction("PIN");   // W2 verb telemetry
         // SPEC FORK footprint: AREA DENIAL widens the pin to a 5x5 (Cheby<=2); ANCHOR (Spec.Bulwark)
         // shrinks it to the single target only (radius 0 — paired with its +2 armor); default 3x3 (1).
-        int pinRadius = u.HasSpec(Spec.AreaDenial) ? 2 : (u.HasSpec(Spec.Bulwark) ? 0 : 1);
+        int pinRadius = 1 + Upgrades.Sum(u, Stat.PinRadius);
         int pinned = 0;
         foreach (var e in Enemies)
         {
@@ -6958,6 +6938,7 @@ public partial class Game
             if (Util.ChebyDist(target.X, target.Y, e.X, e.Y) > pinRadius) continue;
             if (e.IsVip && CaptiveLocked) continue;
             e.Pinned = PinTurns;
+            XpTouch(u, e);
             if (!e.Active) ActivatePod(e.PodId);   // suppressing a dormant foe wakes its pod
             Fx.PopText(e.Pos + new Vector2(0, -34), "PINNED", Pal.Foe, 16f);
             Fx.Burst(e.Pos, Pal.Foe, 8, 110f, 0.4f, 3f);
@@ -7001,7 +6982,7 @@ public partial class Game
                 // PATHFINDER fork: faster cooldown (3->2) AND a truly-free move (IssueMove zeroes the
                 // slip action cost for Pathfinder — the standard slip still spends 1). Only Pathfinder
                 // touches AbilityCd here (the call site), so AbilityCooldownFor / CDTEST stay green (R6).
-                u.AbilityCd = u.HasSpec(Spec.Pathfinder) ? 2 : Unit.AbilityCooldownFor(u.Ability);
+                u.AbilityCd = Unit.AbilityCooldownFor(u.Ability) + Upgrades.Sum(u, Stat.SlipCooldown);
                 // PHANTOM fork: the next shot strikes from ambush (reuses the built concealment-ambush
                 // path; cleared in BeginTurn, consumed by the next shot).
                 if (u.HasSpec(Spec.Phantom)) u.FiredFromConcealment = true;
@@ -7042,7 +7023,7 @@ public partial class Game
                 var ally = MostWoundedAdjacentAlly(u);
                 if (ally == null) return;
                 // COMBAT MEDIC fork heals 1 less (PatchHeal-1) — the trade for self-target + reach 2.
-                int baseHeal = u.HasSpec(Spec.CombatMedic) ? Unit.PatchHeal - 1 : Unit.PatchHeal;
+                int baseHeal = Unit.PatchHeal + Upgrades.Sum(u, Stat.PatchHeal);
                 // FUL-7 REVIVE — the corpsman's stage: a DOWNED squadmate (Hp 0 is always the
                 // most-wounded eligible target) gets back UP at the heal value instead. They act
                 // on their NEXT turn (ActionsLeft 0 now); FieldSurgeon's triage rides along;
@@ -7055,6 +7036,7 @@ public partial class Game
                     u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft -= 1;
                     Stats.RecordAction("PATCH");                // the FUL-5 PATCH counter
                     Stats.RecordDownRevived();                  // FUL-7 telemetry: a save, not a KIA
+                    XpAct(u);
                     if (u.HasSpec(Spec.FieldSurgeon))
                     {
                         ally.Wound = 0; ally.Statuses.Clear();
@@ -7352,6 +7334,7 @@ public partial class Game
         TickHazards();                    // fire cooks off barrels + reignites units, then decays
         _refundedThisTurn.Clear();        // flank-kill refund is one per soldier per turn
         HackedThisTurn = false;           // the terminal accepts one breach cycle per turn (hold)
+        _hands.Clear();                   // who had a hand in a kill is counted by the round (Game.Xp.cs)
         ClearMarks();                     // a sharpshooter's MARK lasts until the marker's next turn
         ClearPins();                      // a gunner's SUPPRESSING FIRE pin lasts through one enemy turn, then lifts
         UpdateHvtGuard();                 // DECAPITATE: refresh the HVT's guarded state at the boundary (a guard may have moved)
@@ -8369,7 +8352,19 @@ public partial class Game
         // proxy) while BOTH slots keep real exposure, so win-rate-by-perk stays interpretable.
         // The dumb AutoPlay smoke test (SmartPlay off) keeps its deterministic slot-0 pick, and
         // interactive play is untouched (a human click always passes an explicit slot).
-        if (SmartPlay && (which == 0 || which == 1))
+        if (AutoPlay && !LegacyBuild)   // the build policies (Game.BotBuild.cs)
+        {
+            which = BuildPerkSlot(off);
+            if (which < 0) { _run.PendingPerks.RemoveAt(0); return; }
+        }
+        else if (SmartPlay && off.HasC && Run.RankTrack && !off.Bonus)
+        {
+            // the same 70/30 over a hand of three
+            var v = new[] { off.A, off.B, off.C }.Select(q => SmartPerkValue(off.Unit, q)).ToArray();
+            int better = Array.IndexOf(v, v.Max());
+            which = Util.Roll(70f) ? better : (better + (Util.Roll(50f) ? 1 : 2)) % 3;
+        }
+        else if (SmartPlay && (which == 0 || which == 1))
         {
             int better = SmartPerkValue(off.Unit, off.A) >= SmartPerkValue(off.Unit, off.B) ? 0 : 1;
             which = Util.Roll(70f) ? better : 1 - better;
@@ -8380,6 +8375,7 @@ public partial class Game
         {
             if (off.A == ForcedPerk.Value) which = 0;
             else if (off.B == ForcedPerk.Value) which = 1;
+            else if (off.HasC && off.C == ForcedPerk.Value) which = 2;
         }
         // P18 COMBAT TRIALS: slot 2 exists only when the offer was widened (HasC). Anything out of
         // range falls back to A, so a stale click can never apply a default(Perk).
@@ -8388,6 +8384,7 @@ public partial class Game
         Stats.RecordPerk(PerkDef.Code(p));   // balance telemetry (no-op unless Stats.Enabled)
         _run.Report.Add($"{off.Unit.Name} gains {PerkDef.Name(p)}");
         _run.PendingPerks.RemoveAt(0);
+        _run.RefreshOffers(off.Unit, p);
         Audio.Play("select");
     }
 
@@ -8421,7 +8418,12 @@ public partial class Game
         if (_run.PendingSpecs.Count == 0) return;
         var off = _run.PendingSpecs[0];
         // balance flywheel: randomize so both forks of each pair are exercised; smoke-test stays at `which`.
-        if (SmartPlay && (which == 0 || which == 1)) which = Util.Roll(50f) ? 0 : 1;
+        if (AutoPlay && !LegacyBuild)
+        {
+            which = BuildSpecSlot(off);
+            if (which < 0) { _run.PendingSpecs.RemoveAt(0); return; }
+        }
+        else if (SmartPlay && (which == 0 || which == 1)) which = Util.Roll(50f) ? 0 : 1;
         Spec s = which == 0 ? off.A : off.B;
         off.Unit.Spec = s;
         Stats.RecordSpec(SpecDef.Code(s));   // balance telemetry (no-op unless Stats.Enabled)
@@ -8498,7 +8500,7 @@ public partial class Game
     static int CountPerksLeft(Unit u)
     {
         int c = 0;
-        foreach (var p in PerkDef.All) if (!u.HasPerk(p)) c++;
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) c++;
         return c;
     }
 
@@ -8506,7 +8508,7 @@ public partial class Game
     /// spreading upgrades across the squad (fewest mods first) so a single loss doesn't sink the
     /// whole investment, tie-broken toward the veteran (most kills) who'll carry the run.
     Unit ModTarget(WeaponMod m) => _run.Squad
-        .Where(u => !u.IsVip && u.Weapon != null && !u.HasMod(m))
+        .Where(u => !u.IsVip && u.Weapon != null && !u.WeaponMods.Contains(m))
         .OrderBy(u => u.WeaponMods.Count).ThenByDescending(u => u.Kills).ThenBy(u => u.Name)
         .FirstOrDefault();
 
@@ -8677,6 +8679,7 @@ public partial class Game
     // fires reduces Intel by a positive cost, and the iteration cap bounds the loop defensively.
     void AutoShop()
     {
+        if (!LegacyBuild) { BuildShop(); return; }
         var offer = ShopOffer();        // buy only from this barracks' rotating slate
 
         // W2: ARMORY exposure — the re-arm sink was 0 buys in 140 measured runs because only the

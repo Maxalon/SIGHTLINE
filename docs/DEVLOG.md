@@ -20748,3 +20748,24 @@ can wait for each other forever (one RESCUE at h4). Round: `docs/measurements/ro
 
 At the merge the relay, zone and ward labels moved onto the 3D beacons and unit plates, and the briefing stopped
 calling a board with rooms open ground.
+
+## WAVE 5, STEPS 0 TO 3: THE FOUNDATION OF THE POWER CURVE (2026-12-23, base `a8cb4e5a`)
+
+Spec `docs/POWER-CURVE.md`, numbers `docs/measurements/power-2026-12/`. Nothing was retuned.
+
+- **The search bot** prices the five signature verbs and can build with focus, at random or not at all
+  (`SIGHTLINE_BOTVERBS=0`; fresh slots, h0: 65.0 -> 79.4%, 11:34). BOTVERBS numbers do not compare with older rounds.
+- **One table** (`Upgrades.cs`) holds every perk, doctrine, mod and fork; odds and tooltip read the same rows. Equal to
+  the old arithmetic on 222,862 random pairs. UPTEST.
+- **XP** pays for the mission, the objective and the bonus; the fight is capped at 4 and recruits join at half the best
+  soldier's XP. The barracks say where it came from. `SIGHTLINE_XP=kills`, XPTEST.
+- **The rank track:** SQUADDIE the signature verb, CORPORAL the fork, LIEUTENANT, MAJOR and COLONEL a perk, one of
+  three. SERGEANT and CAPTAIN are empty until second verbs and capstones ship, and no screen promises them. A rookie
+  has no signature button. `SIGHTLINE_RANKTRACK=0`, RANKTEST.
+
+XP alone raised the win rate (search h4 52.5 -> 66.2%, 14:36); the track took it back and a little more (66.2 -> 45.0%,
+51:17), because a veteran now holds about 2.5 picks instead of 6.5. It ships on: steps 4 and 5 fill the empty ranks.
+Focus minus random is -1.2 (h0) and -2.5 (h4), so builds are still decoration.
+
+At the merge with wave 4: soldiers standing in a held DEFEND zone and whoever cuts a relay earn objective XP. The two
+waves were measured apart; expect both drops together until steps 4 and 5.
