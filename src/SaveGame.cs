@@ -899,8 +899,8 @@ public static partial class SaveGame
         // an offer naming a soldier or a perk this build does not have is dropped, like every other list
         foreach (var o in b.Perks ?? new())
         {
-            if (o == null || At(o.Unit) == null || !Known<Perk>(o.A) || !Known<Perk>(o.B)) continue;
-            bool hasC = o.HasC && Known<Perk>(o.C);
+            if (o == null || At(o.Unit) == null || !UpIds.IsPerk(o.A) || !UpIds.IsPerk(o.B)) continue;
+            bool hasC = o.HasC && UpIds.IsPerk(o.C);
             Perk c = hasC ? (Perk)o.C : default;
             // saved on arrival, before any retarget: what is on offer IS what was dealt
             r.PendingPerks.Add(new PerkOffer
@@ -1363,7 +1363,7 @@ public static partial class SaveGame
         (typeof(Spec),          0xD1E12AEDu),
         (typeof(Scar),          0xB165F9D9u),
         (typeof(Contract),      0x9EC11430u),
-        (typeof(UpId),          0x2461AA06u),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
+        (typeof(UpId),          0xD71CFBECu),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
         (typeof(MetaUnlock),    0xE19D7A3Au),   // P18: +CombatTrials,DeepReserve,DeepStores (appended at the END)
         (typeof(RewardKind),    0x388AFEA8u),   // persisted as CardDto.Reward (raw int)
     };

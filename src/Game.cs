@@ -440,7 +440,7 @@ public partial class Game
     // still caged there is no asset to extract, so no beacon. Endless has no extraction. As
     // always the beacon is once-per-mission, planted by a real soldier standing on WALKABLE FLOOR
     // (a non-floor planter refuses gracefully, never crashes).
-    public bool HasBeaconAction => (Objective == Objective.Evac || Objective == Objective.Escort
+    public bool HasBeaconAction => !VerbMerge && (Objective == Objective.Evac || Objective == Objective.Escort
                                     || (Objective == Objective.Rescue && !CaptiveLocked))
                                    && Mode != GameMode.Endless
                                    && !ExtractionLive;   // B3: a forward beacon would shortcut the far exit
@@ -598,7 +598,7 @@ public partial class Game
         // change. The visual was right; the copy was never updated with it, so the very first
         // sentence of instruction in the game pointed at a cue that had been reduced to a whisper.
         "Click inside the SOLID BLUE line to MOVE the selected soldier there. Out to the DASHED line costs both actions. Point at a tile first: SHIELDS on its edges are the cover it gives. End your move behind one.",
-        "Now set OVERWATCH: press [2] (or the button). That soldier will fire on the first enemy that moves into its line of sight.",
+        "Now set OVERWATCH: press [2] twice to watch all round, or press [2] and click a tile to watch that way with better aim. That soldier fires on the first enemy that moves into view.",
         "Click a hostile to FIRE. A shot costs 1 action and does NOT end the turn - keep the other action to reposition (one shot per turn). Attacking from a side a foe has no cover on FLANKS it - far deadlier.",
         "That's the basics: move into cover, flank, overwatch, fire - then END TURN. Press [K] anytime for the FIELD MANUAL - every enemy, verb and rule lives there. Good hunting.",
     };
@@ -777,15 +777,15 @@ public partial class Game
             Done = g => g._tutShot },
         new Lesson { Code = "OVERWATCH", Patience = 4,
             Reveal = new[] { "overwatch" },
-            Text = "SET A TRAP. OVERWATCH [2] ends a soldier's turn but fires automatically at the first enemy that moves into its line of sight. Arm one, then end the turn and let them walk into it.",
+            Text = "SET A TRAP. OVERWATCH ends a soldier's turn, then fires at the first enemy that moves into view. Press [2] twice to watch all round, or [2] and click a tile to watch that way with better aim. Then end the turn and let them walk into it.",
             Done = g => g._tutOver },
         new Lesson { Code = "GRENADE", Patience = 4,
             Reveal = new[] { "grenade" },
-            Text = "BREAK THE COVER. A GRENADE [4] always hits - it damages everything in a 3x3 and DESTROYS the cover they are hiding behind. One per soldier per mission. Throw one.",
+            Text = "BREAK THE COVER. A FRAG [4] always hits: it damages everything in a 3x3 and breaks LOW cover. It costs 1 action and it is that soldier's attack for the turn - shoot OR throw. One per soldier per mission. Throw one.",
             Done = g => g._tutGrenade },
         new Lesson { Code = "ABILITY", Patience = 4,
             Reveal = new[] { "ability" },
-            Text = "USE THE KIT. Every class has a signature ability on key [5], on a short cooldown - the ASSAULT yanks a foe out of cover with GRAPPLE, the SHARPSHOOTER designates one with MARK. Use one now.",
+            Text = "USE THE KIT. Every class has a signature ability on key [5], on a short cooldown - the ASSAULT hauls a foe out of cover with GRAPPLE, the SHARPSHOOTER designates one with MARK. Use one now.",
             Done = g => g._tutAbility },
         new Lesson { Code = "CLEAR", Patience = 0,
             Reveal = new string[0],   // graduation: staging switches OFF at this lesson, full bar
@@ -934,20 +934,21 @@ public partial class Game
     static IEnumerable<Unit> Soldiers(Game g) => g.Players.Where(p => p.Alive && !p.IsVip && !p.Downed);
 
     /// BIT ORDER IS ON DISK. Bit 0 is BRACE (it inherits FUL-12's BraceTipSeen bool through the
-    /// Display migration bridge). Append only.
+    /// Display migration bridge). Append only. Bits 1 and 5-8 taught verbs that are gone; what replaced them has
+    /// its own bit, so somebody who knew the old ones is told.
     public static readonly FieldTip[] FieldTips =
     {
-        new FieldTip { Bit = 0, Prio = 2, Code = "BRACE",
-            Text = "BRACE [B]: a disrupting reaction. On a hit it STAGGERS the mover - the foe loses its action this turn (for reduced damage). Deny a rushing enemy's alpha instead of racing it for the kill.",
-            When = g => AnyLiveThreat(g) },
-        new FieldTip { Bit = 1, Prio = 0, Code = "STABILIZE",
-            Text = "STABILIZE [E]: that soldier is BLEEDING OUT, not dead - three turns on the clock. Step a squadmate adjacent and STABILIZE to freeze the timer; a CORPSMAN can PATCH them back onto their feet. Win the field and they come home wounded.",
+        new FieldTip { Bit = 0, Prio = 2, Code = "BRACE",   // was the BRACE verb; now a talent
+            Text = "BRACE: this soldier's OVERWATCH now interrupts. Whoever it hits loses the rest of their turn, at half the damage. Put it where a charge is coming from.",
+            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.HasUp(UpId.Brace)) },
+        new FieldTip { Bit = 10, Prio = 0, Code = "TEND",
+            Text = "TEND [E]: that soldier is BLEEDING OUT, not dead - three turns on the clock. Put a squadmate beside them and TEND: the bleeding stops and they are carried, safe, at half speed. Carry them out or win the field and they live; a CORPSMAN's PATCH gets them back up.",
             When = g => g.Players.Any(p => p.Alive && p.Downed) },
         new FieldTip { Bit = 2, Prio = 1, Code = "RELOAD",
             Text = "RELOAD [R]: that soldier's clip is DRY - it cannot fire or set overwatch until it reloads, and reloading costs an action. Reload behind cover on a quiet turn, not in the open mid-firefight.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Ammo <= 0) },
-        new FieldTip { Bit = 3, Prio = 3, Code = "GRENADE",
-            Text = "GRENADE [4]: that target is behind cover, and a grenade does not care - it cannot miss, it hits a 3x3, and it DESTROYS the cover itself. One per soldier per mission: spend it on a dug-in pod, not a straggler.",
+        new FieldTip { Bit = 3, Prio = 3, Code = "FRAG",
+            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. One a mission: spend it on a dug-in pod, not a straggler.",
             When = g => Soldiers(g).Any(p => p.Grenades > 0 && g.Enemies.Any(e =>
                         e.Alive && e.Active && g.Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
@@ -955,17 +956,17 @@ public partial class Game
             Text = "HUNKER [3]: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn but doubles the cover bonus and cuts incoming crits - the right answer when you cannot reach cover and cannot kill.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.ActionsLeft > 0 && !g.SoldierBesideCover(p)
                         && g.Enemies.Any(e => e.Alive && e.Active && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y))) },
-        new FieldTip { Bit = 5, Prio = 5, Code = "SHOVE",
-            Text = "SHOVE [8]: an enemy is standing right next to you. A shove costs 1 action, does not end the turn, and knocks it a tile back - out of its cover, off high ground, or into a fire. Position is damage.",
-            When = g => Soldiers(g).Any(p => g.CanShove(p)) },
-        new FieldTip { Bit = 6, Prio = 6, Code = "VAULT",
-            Text = "VAULT [9]: you can hop straight over that cover block instead of walking around it. One action, no turn end - the fastest way to break a stalemate across a wall.",
-            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => g.CanVault(p)) },
-        new FieldTip { Bit = 7, Prio = 7, Code = "DRAG",
-            Text = "DRAG [7]: pull an adjacent squadmate one tile toward you. Use it to haul a bleeding-out soldier out of a firing lane, or to yank a pinned ally into cover without spending their turn.",
-            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => g.CanDrag(p)) },
-        new FieldTip { Bit = 8, Prio = 8, Code = "FOCUS",
-            Text = "FOCUS [F]: overwatch, narrowed. It watches a CONE instead of the full arc, but reacts with better aim - the answer when you know which way they are coming and want the reaction to land.",
+        new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
+            Text = "GRAPPLE [5]: a hostile is within your ASSAULT's reach. Beside them, it is shoved a tile back; two tiles off, it is hauled a tile in. Either way it loses its overwatch, and often its cover. 1 action, and it does not end the turn.",
+            When = g => Soldiers(g).Any(p => p.Ability == AbilityKind.Grapple && g.HasGrappleTarget(p)) },
+        new FieldTip { Bit = 12, Prio = 6, Code = "TRAVERSE",
+            Text = "TRAVERSE: RANGERS hop low cover. Click a tile on the far side and the path goes straight over the block, for one tile more. Nobody else can - use it to reach a flank they think is closed.",
+            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => CanTraverse(p) && g.NextToLowCover(p)) },
+        new FieldTip { Bit = 13, Prio = 7, Code = "CARRY",
+            Text = "CARRYING: nothing can hurt a soldier on your shoulder, but you move at half speed and cannot attack. BOARD takes you both out; [E] sets them down. Cover the carrier.",
+            When = g => Soldiers(g).Any(p => p.Carrying != null) },
+        new FieldTip { Bit = 14, Prio = 8, Code = "ONE LANE",
+            Text = "OVERWATCH [2], then CLICK a tile: the soldier watches only that way, with better aim. Right when you know where they are coming from. [2] twice watches all round.",
             When = g => g._tutOver && g.Enemies.Count(e => e.Alive && e.Active) >= 2 },
         new FieldTip { Bit = 9, Prio = 9, Code = "ITEM",
             Text = "UTILITY [6]: each class carries a second throwable beyond the grenade - SMOKE to blind a lane, FLASH to disorient a pod, BARRICADE to build cover, INCENDIARY to deny ground. One charge a mission; it is not a grenade, it is a tool.",
@@ -979,6 +980,16 @@ public partial class Game
 
     /// True when the tip layer may speak at all: an interactive player turn with no lesson card up.
     bool TipsAllowed => Phase == Phase.PlayerTurn && TutorialText == null && TrainingText == null;
+
+    bool NextToLowCover(Unit p)
+    {
+        for (int d = 0; d < 4; d++)
+        {
+            int nx = p.X + (d == 0 ? 1 : d == 1 ? -1 : 0), ny = p.Y + (d == 2 ? 1 : d == 3 ? -1 : 0);
+            if (Grid.InBounds(nx, ny) && Grid.Tiles[nx, ny] == TileType.LowCover) return true;
+        }
+        return false;
+    }
 
     /// Public so the COVER tip predicate and the lesson share ONE definition of "beside cover".
     public bool SoldierBesideCover(Unit p)
@@ -1232,8 +1243,8 @@ public partial class Game
     // EXTRACT (lift-out): on the zone-based extraction objectives, a soldier standing in the
     // evac zone can haul an adjacent ally / VIP / freed captive aboard — pulling them the last
     // step into the zone. Cuts the long Evac/Escort "everyone walk to the corner" drag.
-    public bool HasExtractAction => Objective == Objective.Evac || Objective == Objective.Escort
-                                    || Objective == Objective.Rescue || Objective == Objective.Steal;
+    public bool HasExtractAction => !VerbMerge && (Objective == Objective.Evac || Objective == Objective.Escort
+                                    || Objective == Objective.Rescue || Objective == Objective.Steal);
 
     // DECAPITATE: one designated enemy is the High-Value Target; killing it WINS the
     // mission outright (no need to clear the map). Designated from the Enemies list in
@@ -2397,8 +2408,9 @@ public partial class Game
         // anim-less death in mission N+2; enemies/VIP are constructed fresh each mission anyway)
         foreach (var u in Players)
         { u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false; u.BondAura = false; u.ConsecutiveMisses = 0; u.Statuses.Clear(); u.LastDotSource = null;
-          u.Downed = u.Stabilized = u.WasDownedThisMission = false; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
+          u.Downed = u.Stabilized = u.WasDownedThisMission = false; u.Carrying = u.CarriedBy = null; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
         _missionKia.Clear();
+        _laidDown.Clear();
         ClearXpLedger();
         _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
         Scorches.Clear();            // death decals don't carry between missions
@@ -2782,6 +2794,7 @@ public partial class Game
         var recovered = new List<Unit>();
         foreach (var p in Players)
         {
+            p.Carrying = p.CarriedBy = null;
             if (!p.Alive || !p.Downed || p.IsVip) continue;
             p.Downed = false; p.Stabilized = false; p.DownedTurns = 0;
             p.Hp = 1;
@@ -3185,7 +3198,7 @@ public partial class Game
 
     public bool IsOccupiedByOther(int x, int y, Unit except)
     {
-        foreach (var u in Players) if (u.Alive && u != except && u.X == x && u.Y == y) return true;
+        foreach (var u in Players) if (u.Alive && u != except && u.CarriedBy == null && u.X == x && u.Y == y) return true;
         foreach (var u in Enemies) if (u.Alive && u != except && u.X == x && u.Y == y) return true;
         return false;
     }
@@ -3200,7 +3213,7 @@ public partial class Game
     bool KnownOccupied(int x, int y, Unit except)
     {
         if (!FogOfMove) return IsOccupiedByOther(x, y, except);
-        foreach (var u in Players) if (u.Alive && u != except && u.X == x && u.Y == y) return true;
+        foreach (var u in Players) if (u.Alive && u != except && u.CarriedBy == null && u.X == x && u.Y == y) return true;
         foreach (var u in Enemies) if (u.Alive && u != except && u.X == x && u.Y == y && Vision.Shows(u)) return true;
         return false;
     }
@@ -3238,7 +3251,7 @@ public partial class Game
 
     public Unit UnitAt(int x, int y)
     {
-        foreach (var u in Players) if (u.Alive && u.X == x && u.Y == y) return u;
+        foreach (var u in Players) if (u.Alive && u.CarriedBy == null && u.X == x && u.Y == y) return u;
         foreach (var u in Enemies) if (u.Alive && u.X == x && u.Y == y) return u;
         return null;
     }
@@ -3330,16 +3343,27 @@ public partial class Game
     /// old per-site foreach loops did. The single funnel is what lets the tween know where a step
     /// sits in its path (see MoveStepAnim.Seg); the per-step COMMIT (k >= 1 -> tile entry ->
     /// OnUnitEnteredTile/overwatch) is untouched.
-    void EnqueuePath(Unit u, List<(int x, int y)> path, Team owner)
+    void EnqueuePath(Unit u, List<(int x, int y)> path, Team owner, (int x, int y)? from = null)
     {
         int n = path.Count;
         if (n == 0) return;
+        // a hop over low cover is its own leap; the walks on either side keep their stride
+        for (int i = 0, px = from?.x ?? u.X, py = from?.y ?? u.Y; i < n; (px, py) = path[i], i++)
+        {
+            if (!IsHop(px, py, path[i].x, path[i].y)) continue;
+            var before = path.GetRange(0, i); var after = path.GetRange(i + 1, n - i - 1); var land = path[i];
+            EnqueuePath(u, before, owner);
+            Enqueue(new MoveStepAnim(u, land.x, land.y) { Hop = MoveStepAnim.VaultHop, VisDur = MoveStepAnim.VaultVisDur }, owner);
+            if (u.Cls != "RANGER") Stats.RecordProc("FDR");
+            EnqueuePath(u, after, owner, land);
+            return;
+        }
         // a one-tile move is a Single step: today's ease-in-out tween, exactly
         if (n == 1) { Enqueue(new MoveStepAnim(u, path[0].x, path[0].y), owner); return; }
         // the walk's polyline, shared by its steps so the drawn stride is ONE profile over the whole
         // path (push-off, constant stride, brake) instead of one lunge per tile; [0] is overwritten
         // with the live Unit.Pos when the First step activates
-        var pts = new List<Vector2>(n + 1) { Util.TileCenter(u.X, u.Y) };
+        var pts = new List<Vector2>(n + 1) { Util.TileCenter(from?.x ?? u.X, from?.y ?? u.Y) };
         foreach (var (px, py) in path) pts.Add(Util.TileCenter(px, py));
         for (int i = 0; i < n; i++)
             Enqueue(new MoveStepAnim(u, path[i].x, path[i].y)
@@ -3358,6 +3382,7 @@ public partial class Game
     // ---------------- combat events ----------------
     public void OnUnitEnteredTile(Unit mover)
     {
+        SyncCarried(mover);
         if (mover.FiredThisTurn) mover.MovedAfterFire = true;   // HORIZON: any tile entry after firing clears exposed-by-fire
         mover.MovedThisTurn = true;   // W10 BIPOD: ANY tile entry (walk/vault/drag/shove/grapple) disarms the planted bonus
         if (!mover.Alive) return;
@@ -3531,6 +3556,7 @@ public partial class Game
         // telemetry the flywheel ranks (UNDERTOW W1). The queued-reaction purge below is the primary
         // guard; this makes KillUnit robust to every double-call path.
         if (!d.Alive) return;
+        if (d.CarriedBy != null) { d.Hp = 0; return; }   // whoever carries them takes the hit
         if (d == Carrier) DropLoot(d);   // B4: a carrier that goes down or dies lets go of the loot
         // FUL-7 LAST LIGHT: the whole bleed-out state machine enters HERE — the single lethal
         // seam (ShotAnim/GrenadeAnim/EnvDamage/siege/barrel all funnel through KillUnit). A
@@ -3539,7 +3565,7 @@ public partial class Game
         // enemies never go down (morale/rout is their drama), and the second lethal event on a
         // soldier this mission — including ANY damage reaching a body already down (AoE/fire:
         // the telegraphed-weapons honesty valve) — falls through and kills outright.
-        if (CanGoDown(d)) { EnterDowned(d); return; }
+        if (CanGoDown(d)) { EnterDowned(d); SetDown(d, falling: true); return; }
         // SIEGE interrupt: killing a charging artillery piece cancels its strike (the zone reads
         // off live enemies, so it clears automatically; this is a cosmetic confirmation of the
         // interrupt). W5: HasSiege flag (mirrors Cls=="BOMBARD"; also covers a siege-armed boss).
@@ -3547,6 +3573,7 @@ public partial class Game
             Fx.PopText(d.Pos + new Vector2(0, -34), "STRIKE ABORTED", Pal.Good, 16f);
         d.Alive = false;
         d.Hp = 0;
+        SetDown(d, falling: true);
         // balance telemetry (no-op unless Stats.Enabled): attribute this kill to the unit
         // whose shot/grenade is the active anim (the blow that caused this death). Covers
         // both directions (player kills enemies; an enemy's shot kills a soldier) so the
@@ -3820,7 +3847,8 @@ public partial class Game
         // P14: was `Reinforce`, the reinforcement alarm — see the VIP DOWN note in KillUnit. The
         // Casualty cue for this same body fired a few lines above; the banner adds no second sound.
         ShowBanner($"SOLDIER DOWN - THEY HOLD FOR {DownedTimerTurnsNow}, {DownedTimerTurnsNow - 1} TURNS TO ACT", true, Audio.SilentCue);
-        BannerSub = "stabilize to stop the bleeding - a corpsman's PATCH gets them up";
+        BannerSub = Carry ? "TEND them [E] to stop the bleeding and carry them - a corpsman's PATCH gets them up"
+                          : "stabilize to stop the bleeding - a corpsman's PATCH gets them up";
         // C1 VOICE: the squad has bonds and the game has never once acknowledged one. BondPartnerOf
         // returns null unless a REAL bonded squadmate is on their feet, so a bondless soldier can
         // never draw this line. If nobody is bonded to them, the last one up may speak instead.
@@ -4117,7 +4145,7 @@ public partial class Game
         var wokePods = new HashSet<int>();
         foreach (var u in Players.Concat(Enemies).ToList())
         {
-            if (!u.Alive) continue;
+            if (!u.Alive || u.CarriedBy != null) continue;
             if (u == src) continue;                              // the firing artillery never catches itself in its own strike
             if (u == Vip && CaptiveLocked) continue;             // the caged captive is invulnerable
             if (Util.ChebyDist(u.X, u.Y, cx, cy) > SiegeRadius) continue;
@@ -4185,7 +4213,7 @@ public partial class Game
         // damage every unit in radius (friendly fire included), cover ignored (it's an explosion)
         foreach (var u in Players.Concat(Enemies).ToList())
         {
-            if (!u.Alive) continue;
+            if (!u.Alive || u.CarriedBy != null) continue;
             if (u == Vip && CaptiveLocked) continue;             // the caged captive is invulnerable
             if (Util.ChebyDist(u.X, u.Y, bx, by) > BarrelRadius) continue;
             if (WardStops(u)) continue;
@@ -4254,7 +4282,7 @@ public partial class Game
         // its own constant, and BIOMETEST pins the constant's effect rather than its value.
         foreach (var u in Players.Concat(Enemies))
         {
-            if (!u.Alive || (u == Vip && CaptiveLocked)) continue;
+            if (!u.Alive || u.CarriedBy != null || (u == Vip && CaptiveLocked)) continue;
             if (Grid.IsFire(u.X, u.Y)) u.AddStatus(StatusKind.Burning, 2);
             else if (Grid.IsVent(u.X, u.Y)) u.AddStatus(StatusKind.Burning, Terrain.VentBurnTurns);
         }
@@ -5098,7 +5126,7 @@ public partial class Game
         if (Selected != null && Selected.Team == Team.Player && Selected.CanAct)
         {
             Func<int, int, bool> blocked = (x, y) => KnownOccupied(x, y, Selected);
-            MoveCost = Grid.CostMap(Selected.X, Selected.Y, blocked, out _cameFrom, Selected.MoveBudget * 2);
+            MoveCost = Grid.CostMap(Selected.X, Selected.Y, blocked, out _cameFrom, Selected.MoveBudget * 2, CanTraverse(Selected));
             ComputeThreat();
         }
         else { MoveCost = null; _cameFrom = null; Threat = null; _threatSig = 0; }
@@ -5320,20 +5348,20 @@ public partial class Game
         if (Raylib.IsKeyPressed(KeyboardKey.Enter)) { RequestEndTurn(); return; }
         if (Raylib.IsKeyPressed(KeyboardKey.Tab)) CycleSelection();
         if (Raylib.IsKeyPressed(KeyboardKey.One)) ToggleAim();
-        if (Raylib.IsKeyPressed(KeyboardKey.Two)) DoOverwatch();
-        if (Raylib.IsKeyPressed(KeyboardKey.F)) DoFocusOverwatch();   // COUNTERPLAY: braced cone watch
-        if (Raylib.IsKeyPressed(KeyboardKey.B)) DoBrace();            // UNDERTOW W2: disrupting interrupt watch
+        if (Raylib.IsKeyPressed(KeyboardKey.Two)) DoAction("overwatch");
+        if (Raylib.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
+        if (Raylib.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
         if (Raylib.IsKeyPressed(KeyboardKey.Three)) DoHunker();
         if (Raylib.IsKeyPressed(KeyboardKey.Four)) ArmVerb("grenade");
         if (Raylib.IsKeyPressed(KeyboardKey.Five)) DoAbility();
         if (Raylib.IsKeyPressed(KeyboardKey.Six)) ArmVerb("item");
-        if (Raylib.IsKeyPressed(KeyboardKey.Eight)) ArmVerb("shove");
-        if (Raylib.IsKeyPressed(KeyboardKey.Seven)) ArmVerb("drag");
-        if (Raylib.IsKeyPressed(KeyboardKey.Nine)) ArmVerb("vault");
+        if (Raylib.IsKeyPressed(KeyboardKey.Eight)) DoAction("shove");
+        if (Raylib.IsKeyPressed(KeyboardKey.Seven)) DoAction("drag");
+        if (Raylib.IsKeyPressed(KeyboardKey.Nine)) DoAction("vault");
         if (Raylib.IsKeyPressed(KeyboardKey.H)) DoHack();
-        if (Raylib.IsKeyPressed(KeyboardKey.E)) DoStabilize();   // FUL-7: stabilize an adjacent downed ally (T is the tag editor)
-        if (Raylib.IsKeyPressed(KeyboardKey.G)) DoBeacon();          // UNDERTOW W6: deploy forward evac beacon (moved off B — collided with W2 BRACE)
-        if (Raylib.IsKeyPressed(KeyboardKey.X)) DoExtract();
+        if (Raylib.IsKeyPressed(KeyboardKey.E)) DoAction("stabilize");
+        if (Raylib.IsKeyPressed(KeyboardKey.G)) DoAction("beacon");          // UNDERTOW W6: deploy forward evac beacon (moved off B — collided with W2 BRACE)
+        if (Raylib.IsKeyPressed(KeyboardKey.X)) DoAction("extract");
         if (Raylib.IsKeyPressed(KeyboardKey.J)) DoBoard();        // B1: board the extraction (big board)
         if (Raylib.IsKeyPressed(KeyboardKey.Z)) DoCallEvac();     // B1: call the extraction in
         if (Raylib.IsKeyPressed(KeyboardKey.R)) DoReload();
@@ -5723,6 +5751,7 @@ public partial class Game
 
     void DoAction(string id)
     {
+        if (VerbCut(id)) return;
         switch (id)
         {
             case "shoot": ToggleAim(); break;
@@ -5732,7 +5761,7 @@ public partial class Game
             case "drag": ArmVerb("drag"); break;
             case "vault": ArmVerb("vault"); break;
             case "ability": DoAbility(); break;
-            case "overwatch": DoOverwatch(); break;
+            case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
             case "focusow": DoFocusOverwatch(); break;
             case "brace": DoBrace(); break;
             case "hunker": DoHunker(); break;
@@ -5741,7 +5770,7 @@ public partial class Game
             case "extract": DoExtract(); break;
             case "board": DoBoard(); break;          // B1
             case "callevac": DoCallEvac(); break;    // B1
-            case "stabilize": DoStabilize(); break;   // FUL-7: freeze an adjacent downed ally's timer
+            case "stabilize": if (Carry) DoTend(); else DoStabilize(); break;
             case "reload": DoReload(); break;
             case "showall": ToggleShowAllVerbs(); break;   // T1: the permanent verb-staging escape
         }
@@ -5840,7 +5869,7 @@ public partial class Game
     /// and at least one alive enemy standing within ShoveReach (Chebyshev <= 2).
     public bool CanShove(Unit u)
     {
-        if (u == null || u.Team != Team.Player || !u.CanAct || u.ShovedThisTurn) return false;
+        if (VerbMerge || u == null || u.Team != Team.Player || !u.CanAct || u.ShovedThisTurn || u.Carrying != null) return false;
         foreach (var e in Enemies)
             if (e.Alive && Util.ChebyDist(u.X, u.Y, e.X, e.Y) <= ShoveReach && (AutoPlay || Vision.Shows(e))) return true;
         return false;
@@ -5850,7 +5879,7 @@ public partial class Game
     /// (Chebyshev <= 2, never the same tile), with the shover able + not having shoved yet.
     bool ShoveTargetOk(Unit u, Unit target)
     {
-        if (u == null || target == null || !u.CanAct || u.ShovedThisTurn) return false;
+        if (u == null || target == null || !u.CanAct || u.ShovedThisTurn || u.Carrying != null) return false;
         if (!target.Alive || target.Team != Team.Enemy) return false;
         int dx = target.X - u.X, dy = target.Y - u.Y;
         if (dx == 0 && dy == 0) return false;
@@ -5909,7 +5938,7 @@ public partial class Game
     /// ShoveAnim, so it's anti-loop-bounded the same way.
     bool GrappleTargetOk(Unit u, Unit target)
     {
-        if (u == null || target == null || !u.CanAct || u.ShovedThisTurn || u.AbilityCd > 0) return false;
+        if (u == null || target == null || !u.CanAct || u.ShovedThisTurn || u.AbilityCd > 0 || u.Carrying != null) return false;
         if (!target.Alive || target.Team != Team.Enemy) return false;
         if (target.IsVip && CaptiveLocked) return false;
         int dx = target.X - u.X, dy = target.Y - u.Y;
@@ -5918,8 +5947,13 @@ public partial class Game
         return Math.Abs(dx) <= reach && Math.Abs(dy) <= reach;
     }
 
-    /// Which way a grapple moves `t`: one tile toward the soldier.
-    (int dx, int dy) GrappleDir(Unit u, Unit t) => (Math.Sign(u.X - t.X), Math.Sign(u.Y - t.Y));
+    /// Which way a grapple moves `t`: one tile toward the soldier, or away if it already stands beside them.
+    (int dx, int dy) GrappleDir(Unit u, Unit t) => GrappleDir(u.X, u.Y, t.X, t.Y);
+    static (int dx, int dy) GrappleDir(int ux, int uy, int tx, int ty)
+    {
+        int s = VerbMerge && Util.ChebyDist(ux, uy, tx, ty) == 1 ? -1 : 1;
+        return (s * Math.Sign(ux - tx), s * Math.Sign(uy - ty));
+    }
 
     /// Yank `target` ONE tile TOWARD the assault (pull direction = sign(u - target)), reusing
     /// ShoveAnim with the inverted vector. Pulls a foe out of its cover into the open. Costs 1
@@ -5935,7 +5969,7 @@ public partial class Game
         Stats.RecordAction("GRAPPLE");   // W2 verb telemetry
         if (SquadConcealed) BreakConcealment(u);   // a grapple is aggression
         if (!target.Active) ActivatePod(target.PodId);
-        Fx.PopText(target.Pos + new Vector2(0, -34), "GRAPPLED", Pal.Friend, 18f);
+        Fx.PopText(target.Pos + new Vector2(0, -34), VerbMerge && Util.ChebyDist(u.X, u.Y, target.X, target.Y) == 1 ? "SHOVED" : "GRAPPLED", Pal.Friend, 18f);
         XpTouch(u, target);
         Enqueue(new ShoveAnim(u, target, dx, dy), Team.Player);
         // BREACHER fork: the grapple also STAGGERS — the yanked foe loses overwatch + hunker and takes
@@ -5993,7 +6027,7 @@ public partial class Game
     public bool CanDrag(Unit u)
     {
         // W10: per-turn COUNTER vs Combat.FieldCraftLimit (1; FIELD DRILLS boon 2) instead of a bool
-        if (u == null || u.Team != Team.Player || !u.CanAct || u.ActionsLeft < 1
+        if (Carry || u == null || u.Team != Team.Player || !u.CanAct || u.ActionsLeft < 1
             || u.DragsThisTurn >= Combat.FieldCraftLimit(u)) return false;
         foreach (var a in Players)
             if (DragTargetOk(u, a)) return true;
@@ -6046,6 +6080,7 @@ public partial class Game
     /// one legal vault landing tile (a 2-step straight hop over a cover tile to empty floor).
     public bool CanVault(Unit u)
     {
+        if (Traverse) return false;
         // W10: per-turn COUNTER vs Combat.FieldCraftLimit (1; FIELD DRILLS boon 2) instead of a bool
         if (u == null || u.Team != Team.Player || !u.CanAct || u.ActionsLeft < 1
             || u.VaultsThisTurn >= Combat.FieldCraftLimit(u)) return false;
@@ -6204,13 +6239,32 @@ public partial class Game
         AimMode = false; SnapShot = false; _tutShot = true;
     }
 
+    /// A watch needs a round in the gun and a free pair of hands.
+    public static bool CanWatch(Unit u) => u != null && u.CanAct && u.Ammo > 0 && u.Carrying == null;
+
+    /// The same for the player's button, which says why when the answer is no.
+    bool MayWatch(Unit u)
+    {
+        if (!CanWatch(u)) return false;
+        if (!u.HasStatus(StatusKind.Disoriented)) return true;
+        Fx.PopText(u.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f);
+        return false;
+    }
+
+    /// Up goes the watch. A soldier with BRACE interrupts whoever it hits.
+    static void SetWatch(Unit u)
+    {
+        u.OnOverwatch = true;
+        u.OwBrace = VerbMerge && u.HasUp(UpId.Brace);
+    }
+
     void DoOverwatch()
     {
         using var _t = Truth();
-        if (Selected == null || !Selected.CanAct || Selected.Ammo <= 0) return;
+        if (!CanWatch(Selected)) return;
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
-        Selected.OnOverwatch = true;
+        SetWatch(Selected);
         Selected.ActionsLeft = 0;
         Stats.RecordAction("OVERWATCH");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 18f);
@@ -6226,7 +6280,7 @@ public partial class Game
     void DoFocusOverwatch()
     {
         using var _t = Truth();
-        if (Selected == null || !Selected.CanAct || Selected.Ammo <= 0) return;
+        if (!CanWatch(Selected)) return;
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
 
@@ -6275,7 +6329,7 @@ public partial class Game
     void DoBrace()
     {
         using var _t = Truth();
-        if (Selected == null || !Selected.CanAct || Selected.Ammo <= 0) return;
+        if (!CanWatch(Selected)) return;
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
         Selected.OnOverwatch = true;
@@ -6337,15 +6391,15 @@ public partial class Game
     void IssueFocusWatch(Unit u, int dx, int dy)
     {
         using var _t = Truth();
-        if (u == null || !u.CanAct || u.Ammo <= 0) return;
+        if (!CanWatch(u)) return;
         if (u.HasStatus(StatusKind.Disoriented)) return;   // caller (HoldOverwatch) pre-gates this
         if (dx == 0 && dy == 0) { Selected = u; DoOverwatch(); return; }
-        u.OnOverwatch = true;
+        SetWatch(u);
         u.OwFocused = true;
         u.OwDirX = dx; u.OwDirY = dy;
         u.ActionsLeft = 0;
         Stats.RecordAction("FOCUS");   // W2 verb telemetry
-        Fx.PopText(u.Pos + new Vector2(0, -30), "FOCUS", Pal.VipGold, 18f);
+        Fx.PopText(u.Pos + new Vector2(0, -30), VerbMerge ? "WATCHING THIS LANE" : "FOCUS", Pal.VipGold, 18f);
         Audio.Cue(Audio.GameEvent.OverwatchSet);
         AimMode = false;
         _tutOver = true;
@@ -6645,7 +6699,7 @@ public partial class Game
     /// (Pinning an already-pinned foe is allowed — it refreshes the zone / re-anchors it on a new cluster.)
     bool PinTargetOk(Unit u, Unit target)
     {
-        if (u == null || target == null || !u.CanAct || u.ActionsLeft < 1 || u.AbilityCd > 0 || u.Ammo <= 0) return false;
+        if (u == null || target == null || !u.CanAct || u.ActionsLeft < 1 || u.AbilityCd > 0 || u.Ammo <= 0 || u.Carrying != null) return false;
         if (!target.Alive || target.Team != Team.Enemy) return false;
         if (target.IsVip && CaptiveLocked) return false;             // can't suppress the caged captive
         if (Util.TileDist(u.X, u.Y, target.X, target.Y) > PinRange) return false;
@@ -6788,6 +6842,11 @@ public partial class Game
                 // Cd 3 unchanged; the same PATCH telemetry measures the new stage for free.
                 if (ally.Downed)
                 {
+                    if (ally.CarriedBy is { } bearer)   // they need a tile of their own to stand up on
+                    {
+                        if (LayTile(bearer, ally) == null) return;
+                        SetDown(bearer);
+                    }
                     ally.Downed = false; ally.Stabilized = false; ally.DownedTurns = 0;
                     ally.Hp = Math.Min(ally.MaxHp, Math.Max(1, baseHeal));
                     ally.ActionsLeft = 0;                       // up, but they act next turn

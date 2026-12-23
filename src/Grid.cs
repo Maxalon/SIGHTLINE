@@ -641,8 +641,10 @@ public class Grid
     /// Dijkstra cost map from (sx,sy). blocked(x,y) returns true for impassable tiles
     /// (used to mark other units as obstacles). Returns cost[,] (-1 = unreachable)
     /// and fills cameFrom for path reconstruction.
+    /// `traverse`: the walker may hop a low cover tile, or a waist-high wall, straight ahead for one tile's
+    /// cost on top (Game.CanTraverse); a hop over a tile is one two-tile step in the path.
     public int[,] CostMap(int sx, int sy, Func<int, int, bool> blocked,
-                          out (int, int)[,] cameFrom, int maxCost)
+                          out (int, int)[,] cameFrom, int maxCost, bool traverse = false)
     {
         var cost = new int[W, H];
         cameFrom = new (int, int)[W, H];
@@ -665,10 +667,21 @@ public class Grid
                 int ddx = Dirs8[i, 0], ddy = Dirs8[i, 1];
                 int nx = cx + ddx, ny = cy + ddy;
                 if (!InBounds(nx, ny)) continue;
+                bool diagonal = ddx != 0 && ddy != 0;
+                int hop = 0;
+                if (traverse && !diagonal)
+                {
+                    if (Tiles[nx, ny] == TileType.LowCover)
+                    {
+                        if (EdgeStopsMove(cx, cy, nx, ny) || EdgeStopsMove(nx, ny, nx + ddx, ny + ddy)) continue;
+                        nx += ddx; ny += ddy; hop = 4;
+                        if (!InBounds(nx, ny)) continue;
+                    }
+                    else if (AnyEdges && Edges.Enabled && EdgeBetween(cx, cy, nx, ny) == EdgeKind.Low) hop = 2;
+                }
                 if (!IsFloor(nx, ny)) continue;
                 if (blocked != null && blocked(nx, ny)) continue;
 
-                bool diagonal = ddx != 0 && ddy != 0;
                 if (diagonal)
                 {
                     // forbid cutting around the corner of any non-walkable tile
@@ -686,7 +699,7 @@ public class Grid
                         if (!routeA || !routeB) continue;
                     }
                 }
-                else if (EdgeStopsMove(cx, cy, nx, ny)) continue;   // P28: a wall between the tiles
+                else if (hop == 0 && EdgeStopsMove(cx, cy, nx, ny)) continue;   // P28: a wall between the tiles
 
                 int step = diagonal ? 3 : 2;
                 // C4 — the GROUND has a price, and BOTH teams pay it out of this one cost map
@@ -706,7 +719,7 @@ public class Grid
                     else if (gk == GroundKind.Sand && AnySand && Terrain.NewGround) step = diagonal ? Terrain.SandStepDiag : Terrain.SandStepOrth;
                     else if (gk == GroundKind.Vent && AnyVent) step += Terrain.VentStepExtra;
                 }
-                int nc = cc + step;
+                int nc = cc + step + hop;
                 if (nc > maxCost) continue;
                 if (cost[nx, ny] == -1 || nc < cost[nx, ny])
                 {

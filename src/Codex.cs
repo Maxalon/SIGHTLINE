@@ -86,7 +86,7 @@ public static class Codex
         ("SIGNIFER", "WARBRINGER", "Standard-bearer — pods near its banner cannot rout and rally faster. Kill the banner to break their nerve."),
         ("SEXTON",  "CUSTODIAN",  "Objective keeper — walks to the terminal or a blown charge and undoes one step of your progress each turn. Screen it out or shoot it first."),
         // FUL-8 — movement contested: the Wardens lane-holder (the enemy-side mirror of BRACE [B]).
-        ("SARISSA", "PIKEMAN",   "Lane-holder — plants a braced cone over a movement lane and STAGGERS the first soldier through: reduced damage, but your action is denied. It is exactly your own BRACE. Break its watch, go around the cone, or feed it a cheap step first."),
+        ("SARISSA", "PIKEMAN",   "Lane-holder — plants a braced cone over a movement lane and STAGGERS the first soldier through: reduced damage, but your action is denied. It is your own BRACE talent. Break its watch, go around the cone, or feed it a cheap step first."),
         // SIGNAL W5: every named boss (BREAKER/BULWARK/WARDEN mid-bosses; WARLORD/SIEGELORD/
         // SPYMASTER finales) shares Cls "ELITE" — one bestiary row covers the family, and the
         // blurb now names the faction signatures so the manual matches the new climax kits.
@@ -228,10 +228,10 @@ public static class Codex
             $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +
             $"Stepping within {Game.BaseRevealRange} tiles of an alert foe (heat's SHORT FUSE tightens this by one) — or any loud act — breaks stealth. " +
             $"The first shot from hiding is an AMBUSH: +{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit.");
-        Add("REACTIONS", "OW/FOCUS/BRACE",
-            $"Three ways to hold a lane. OVERWATCH fires on the first mover in sight at -10 aim. FOCUS narrows to a " +
-            $"90-degree cone at +{Combat.FocusOwAim} aim inside it — blind outside. BRACE trades the kill for tempo: " +
-            "half damage, no crit, but a hit STAGGERS the mover — its actions this turn are denied.");
+        Add("REACTIONS", "OVERWATCH",
+            $"OVERWATCH fires on the first mover in sight, at -10 aim. Press it twice to watch all round, or click a tile to " +
+            $"watch only that way: a 90-degree lane at +{Combat.FocusOwAim} aim, blind outside it. A soldier with the BRACE talent " +
+            "interrupts: a hit STAGGERS the mover - its actions this turn are denied - for half damage and no crit.");
         Add("POD MORALE", "ROUT",
             $"Cut a pod to half its spawn strength and the survivors BREAK: for {Game.RoutDuration} turns they flee, " +
             "drop overwatch and shoot wild, then rally. Finishing one pod beats winging two.");
@@ -250,31 +250,26 @@ public static class Codex
         Add("SUPPRESSION", $"-{Combat.SuppressAim} AIM",
             $"Weight of fire pins a target: -{Combat.SuppressAim} aim, and a PINNED foe cannot dash. " +
             $"A sharpshooter's MARK is the mirror: the whole squad gains +{Combat.MarkAim} aim against the painted foe.");
-        // W5 (audit newplayer-7): SHOVE and the four UTILITY ITEMS appeared NOWHERE in this file.
-        // Their only explanation in the entire product was a 9-second just-in-time card that
-        // Game.UpdateFieldTips burns permanently the moment it shows ("one-shot: burned the moment
-        // it shows") — so a player who was mid-thought, alt-tabbed, or simply reading the board
-        // when it fired lost that verb's only teaching for the life of the profile. Both are
-        // once-per-turn positional verbs with real tactical weight. Numbers interpolated from the
-        // real constants, like every other row here.
-        Add("SHOVE", $"{Game.ShoveReach} TILES",
-            $"Push an adjacent hostile one tile straight back, from up to {Game.ShoveReach} tiles' reach. " +
-            $"It BREAKS the target's overwatch and can strip its cover — shove a foe out from behind a block " +
-            $"and the lane opens for the rest of the squad. Blocked (a wall, another body) it deals " +
-            $"{Combat.ShoveCollisionDamage} damage instead, plus {Combat.ShoveRammedDamage} to whatever it was " +
-            "rammed into. 1 action, does NOT end your turn, once per soldier per turn.");
+                Add("GRAPPLE", $"{Game.GrappleReach} TILES",
+            "The ASSAULT's signature moves a hostile one tile: beside you it is shoved away, two tiles off it is hauled toward you. " +
+            "It BREAKS the target's overwatch and can strip its cover, and the lane opens for the rest of the squad. " +
+            $"Blocked (a wall, another body) it deals {Combat.ShoveCollisionDamage} damage instead, plus {Combat.ShoveRammedDamage} " +
+            "to whoever it was rammed into. 1 action, does NOT end your turn.");
+        Add("FRAG", "1 / MISSION",
+            "Every soldier carries one. It cannot miss, hits everyone in a 3x3 and breaks low cover. It costs 1 action and it is the " +
+            "turn's attack: a soldier shoots OR throws, then may still move.");
         Add("UTILITY ITEMS", "1 / MISSION",
             "Every class carries one throwable with a SINGLE charge per mission — the decision is when, not " +
             "whether. SMOKE (ranger) blocks line of sight and overwatch through the cloud for a few turns. " +
             "FLASH (assault) disorients everyone in the blast: -aim, and no overwatch next turn. " +
             "INCENDIARY (sharpshooter) sets a 3x3 fire field that denies ground, ignites foes and cooks barrels. " +
             "BARRICADE (gunner) drops low cover on an empty tile — cover where the map gave you none.");
-        // FUL-6: the two universal positioning verbs get a rules row (they had none), incl. the
-        // reworked FIELD DRILLS drill effect so the boon's copy is anchored in the rules tab.
-        Add("DRAG & VAULT", "FIELD CRAFT",
-            "Two universal 1-action verbs, once per soldier per turn each: DRAG pulls an ally within reach one tile " +
-            "toward you (haul a wounded mate out of a lane); VAULT leaps an adjacent cover block to the floor beyond. " +
-            "Neither ends the turn. The FIELD DRILLS boon makes either DRILL the soldier: +1 tile of movement that turn.");
+                Add("TEND", "CARRY THE DOWNED",
+            "Step beside a DOWNED soldier and TEND: the bleeding stops and they are lifted. Nothing can hurt them on a shoulder, but the " +
+            "carrier moves at half speed and cannot attack. BOARD takes both out; a corpsman's PATCH gets them up; TEND again sets them down.");
+        Add("TRAVERSE", "RANGER",
+            "A RANGER's path hops low cover: point past the block and walk. It costs one tile more than open ground. Nobody else can, " +
+            "unless the squad has FIELD DRILLS.");
 
         return e;
     }
@@ -380,8 +375,9 @@ public static class Codex
         // their old mechanical text as live copy — a promise the game cannot keep. The Hud dossier
         // already had this right (src/Hud.cs:6369, "Only OFFERED perks get an arm"); this is the
         // surface that did not. CODEXTEST leg (perkRetired) is the gate.
-        foreach (Perk p in Enum.GetValues(typeof(Perk)))
+        foreach (var row in Upgrades.All.Where(u => u.Kind == UpKind.Talent))
         {
+            var p = (Perk)(row.Id - UpIds.PerkBase);
             bool offered = PerkDef.IsOffered(p);
             e.Add(new CodexEntry
             {
@@ -476,7 +472,7 @@ public static class Codex
         // FUL-7: the bleed-out window is a coded battlefield state — the player must be able to
         // look up the whole rescue kit. Magnitudes are the real constants.
         e.Add(new CodexEntry { Title = "DOWN (BLEEDING OUT)", Code = "DOWN",
-            Desc = $"Lethal damage drops a soldier for {Game.DownedTimerTurns} turns instead of killing them. STABILIZE (any adjacent soldier, 1 action) freezes the timer; a CORPSMAN's PATCH gets them back up; DRAG or haul them to extraction. Blasts and fire finish the job - and nobody survives going down twice in one mission." });
+            Desc = $"Lethal damage drops a soldier for {Game.DownedTimerTurns} turns instead of killing them. TEND (any soldier beside them, 1 action) stops the clock and lifts them; a CORPSMAN's PATCH gets them back up; or carry them to extraction. Blasts and fire finish the job - and nobody survives going down twice in one mission." });
         e.Add(new CodexEntry { Title = "STAGGERED", Code = "BRACE",
             Desc = "Interrupted by a BRACE reaction: remaining actions this turn are denied and any held overwatch drops." });
         e.Add(new CodexEntry { Title = "SUPPRESSED", Code = $"-{Combat.SuppressAim} AIM",
@@ -554,8 +550,9 @@ public static class Codex
         // retired. This is the assertion whose absence let the manual lie for eighteen milestones.
         var perkDesc = new Dictionary<string, string>();
         foreach (var pe in PerkEntries()) perkDesc[pe.Title] = pe.Desc ?? "";
-        foreach (Perk p in Enum.GetValues(typeof(Perk)))
+        foreach (var row in Upgrades.All.Where(u => u.Kind == UpKind.Talent))
         {
+            var p = (Perk)(row.Id - UpIds.PerkBase);
             if (!perkDesc.TryGetValue(PerkDef.Name(p), out var desc)) { fails.Add($"PERK:{p} missing from FIELD MANUAL"); continue; }
             bool marked = desc.StartsWith(PerkDef.RetiredTag, StringComparison.Ordinal);
             if (!PerkDef.IsOffered(p) && !marked) fails.Add($"PERK:{p} unofferable but not marked retired");
@@ -620,10 +617,10 @@ public static class Codex
             bool hasShove = false, hasItems = false;
             foreach (var en in craft)
             {
-                if (en.Title == "SHOVE") hasShove = true;
+                if (en.Title == "GRAPPLE") hasShove = true;
                 if (en.Title == "UTILITY ITEMS") hasItems = true;
             }
-            if (!hasShove) fails.Add("FIELD CRAFT missing SHOVE");
+            if (!hasShove) fails.Add("FIELD CRAFT missing GRAPPLE");
             if (!hasItems) fails.Add("FIELD CRAFT missing UTILITY ITEMS");
         }
 

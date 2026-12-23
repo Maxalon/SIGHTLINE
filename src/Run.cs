@@ -1527,7 +1527,7 @@ public partial class Run
         var pool = new List<Boon>();
         foreach (var b in BoonDef.All)
         {
-            if (ActiveBoons.Contains(b)) continue;
+            if (ActiveBoons.Contains(b) || !BoonLive(b, Squad)) continue;
             // W10: FIELD STORES stays excluded mid-stand (utility items are granted once by
             // Mission.Build at stand setup; a mid-stand pick would refill nothing). FUL-6: TERROR
             // LEAVES the exclusion list — wave hostiles now land in real morale sub-pods
@@ -1542,6 +1542,10 @@ public partial class Run
         for (int i = pool.Count - 1; i > 0; i--) { int j = Util.RandInt(0, i); (pool[i], pool[j]) = (pool[j], pool[i]); }
         for (int i = 0; i < pool.Count && i < 3; i++) BoonOffer.Add(pool[i]);
     }
+
+    /// SHOCK DOCTRINE lifts BRACE's damage cut, so it is offered once somebody braces.
+    static bool BoonLive(Boon b, List<Unit> squad) =>
+        !Game.VerbMerge || b != Boon.ShockDoctrine || (squad != null && squad.Any(u => u.HasUp(UpId.Brace)));
 
     /// Adopt a boon from the current offer (no-op if not on offer or already owned).
     public void ChooseBoon(Boon b)
@@ -1664,7 +1668,7 @@ public partial class Run
     /// full pool — a fresh run owns none yet). Returned as a list; the draft single-selects one.
     public static List<Boon> GenerateDraftBoonOffer()
     {
-        var pool = new List<Boon>(BoonDef.All);
+        var pool = BoonDef.All.Where(b => BoonLive(b, null)).ToList();
         for (int i = pool.Count - 1; i > 0; i--) { int j = Util.RandInt(0, i); (pool[i], pool[j]) = (pool[j], pool[i]); }
         var offer = new List<Boon>();
         for (int i = 0; i < pool.Count && i < 3; i++) offer.Add(pool[i]);
@@ -2030,7 +2034,7 @@ public partial class Run
         // Heavy weapons: durability + reaction-fire control to anchor the line + double-tap.
         "GUNNER"       => new[] { Perk.Tank, Perk.Bulwark, Perk.Hardened, Perk.Reflexes,
                                   Perk.Guardian, Perk.LockOn, Perk.CoolHeaded, Perk.Gunslinger,
-                                  Perk.Vantage },
+                                  Perk.Vantage }.Concat(Game.VerbMerge ? new[] { UpIds.Brace } : Array.Empty<Perk>()).ToArray(),
         // Skirmishers: speed + first-contact alpha + closing aim + shoot-then-slip.
         "RANGER"       => new[] { Perk.Sprinter, Perk.GiantSlayer, Perk.CloseQuarters,
                                   Perk.LockOn, Perk.Adrenal, Perk.Skirmisher,

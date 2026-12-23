@@ -228,7 +228,7 @@ public partial class Game
     {
         if (_turnCount > 16 || (Objective == Objective.Rescue && !CaptiveLocked && _turnCount > 12)) return false;
         var foes = Enemies.Where(e => e.Alive && e.Active).ToList(); if (foes.Count == 0) return false;
-        var squad = Players.Where(p => p.CanAct && !p.IsVip).ToList(); if (squad.Count == 0) return false;
+        var squad = Players.Where(p => p.CanAct && !p.IsVip && p.Carrying == null).ToList(); if (squad.Count == 0) return false;
         if (!foes.Any(e => squad.Any(p => Util.TileDist(e.X, e.Y, p.X, p.Y) <= e.Weapon.MaxRange + e.Mobility + 2))) return false;
         (int x, int y)? goal = null; float wg = WGoal;
         switch (Objective)
@@ -262,7 +262,7 @@ public partial class Game
             if (CanGrab(u)) { Selected = u; DoGrabOrPass(); return true; }
             int[,] cm;   // the reachable set the game itself shows a player, so the real blockers
             (int, int)[,] from;
-            using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out from, u.MoveBudget * 2);
+            using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out from, u.MoveBudget * 2, CanTraverse(u));
             // the slipstream dashes for one action, so its whole reach is a candidate even on the last one
             bool slip = VerbSearch && u.Ability == AbilityKind.Slipstream && u.AbilityCd <= 0;
             var watchers = VerbSearch ? KnownWatchers(u) : null;

@@ -158,7 +158,7 @@ public partial class Game
                         bool stay = (t.x, t.y) == (ox, oy);
                         if (stay && !GrappleTargetOk(u, e)) continue;
                         int ex = e.X, ey = e.Y, hp = e.Hp; bool ow = e.OnOverwatch, hk = e.Hunkered;
-                        int nx = ex + Math.Sign(t.x - ex), ny = ey + Math.Sign(t.y - ey);
+                        var (gx, gy) = GrappleDir(t.x, t.y, ex, ey); int nx = ex + gx, ny = ey + gy;
                         bool slides = Grid.IsFloor(nx, ny) && (nx, ny) != (t.x, t.y)
                                       && !Players.Any(p => p != u && p.Alive && p.X == nx && p.Y == ny)
                                       && !Enemies.Any(o => o != e && o.Alive && o.X == nx && o.Y == ny);

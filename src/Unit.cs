@@ -302,6 +302,7 @@ public class Unit
                                 // (per-mission, set on an enemy by DoAbility(Mark), cleared at the marker's next turn)
     public bool Slipstreaming;  // ranger SLIPSTREAM: this soldier's current free move is silent (no overwatch
                                 // provoked) — set by DoAbility(Slipstream), consumed/cleared by the move it covers
+    public Unit Carrying, CarriedBy;   // TEND: a downed squadmate on the shoulder (Game.Verbs.cs); never persisted
     public int  Pinned;         // gunner SUPPRESSING FIRE: this FOE is pinned (>0 = pinned; lifted wholesale by Game.ClearPins at next StartPlayerTurn — never decremented). While > 0 it
                                 // takes the Suppress aim debuff AND cannot use a 2-action DASH (area denial).
                                 // Decays one turn at the pinned unit's BeginTurn; never persisted (per-mission).
@@ -457,7 +458,9 @@ public class Unit
         AbilityKind.Suppress => "Pin the nearest foe: -30 aim + overwatch it",
         AbilityKind.Heal     => "Heal the most-wounded adjacent squadmate (+4 HP)",
         AbilityKind.Mark     => "Designate a foe: whole squad gets +aim/+crit vs it this round",
-        AbilityKind.Grapple  => "Yank a nearby foe 1 tile toward you, out of its cover",
+        AbilityKind.Grapple  => Game.VerbMerge
+            ? "Haul a foe 2 tiles off one tile toward you, or shove one beside you a tile back. Breaks its overwatch and hunker; if it cannot move it takes a slam"
+            : "Yank a nearby foe 1 tile toward you, out of its cover",
         AbilityKind.Slipstream => "Silent reposition: a 1-action move that draws no overwatch (PATHFINDER: free)",
         AbilityKind.Pin      => "Suppressing fire: pin a foe + its neighbours - they take -aim and can't dash next turn",
         _ => "",
@@ -675,7 +678,7 @@ public class Unit
     // half-tile budget. Wound (-mob while wounded) and the SHELL-SHOCKED scar (-mob lasting caution)
     // both subtract mobility, mirroring each other; floored at 1 tile so a unit can always move.
     // FUL-6 FIELD DRILLS: +2 half-steps (one ortho tile) appended AFTER the *2 while drilled.
-    public int MoveBudget => Math.Max(1, Mobility - (Wound > 0 ? WoundMob : 0) - (HasScar(Scar.ShellShocked) ? ShellShockMob : 0)) * 2 + (DrilledThisTurn ? 2 : 0);
+    public int MoveBudget => Math.Max(1, Mobility - (Wound > 0 ? WoundMob : 0) - (HasScar(Scar.ShellShocked) ? ShellShockMob : 0)) * (Carrying != null && !Combat.HasRunBoon(Boon.FieldDrills) ? 1 : 2) + (DrilledThisTurn ? 2 : 0);
     public bool CanAct => Alive && ActionsLeft > 0;
 
     public Unit()
@@ -836,7 +839,7 @@ public static class PerkDef
     // already-saved soldier that owns one still loads and reads correctly.
     // (Derived: the talent rows that are not Retired, in table order. The draw order depends on it.)
     public static readonly Perk[] All = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(
-        System.Linq.Enumerable.Where(Upgrades.All, u => u.Kind == UpKind.Talent && !u.Retired && (int)u.Id < UpIds.BoonBase), u => (Perk)((int)u.Id - UpIds.PerkBase)));
+        System.Linq.Enumerable.Where(Upgrades.All, u => u.Kind == UpKind.Talent && !u.Retired && (Game.VerbMerge || u.Id != UpId.Brace)), u => (Perk)((int)u.Id - UpIds.PerkBase)));
 
     /// P26: is this perk still OFFERED, i.e. can a soldier ever acquire it? DERIVED from All rather
     /// than written down a second time — the retired crit cluster (Deadeye / Opportunist /

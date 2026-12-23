@@ -1606,7 +1606,7 @@ public static partial class View3D
 
     static List<Unit> AllUnits(Game g)
     {
-        var all = new List<Unit>(g.Players);
+        var all = g.Players.FindAll(p => p.CarriedBy == null);   // a carried body is its bearer's CARRY tag
         all.AddRange(g.Enemies);
         return all;
     }

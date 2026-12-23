@@ -370,6 +370,7 @@ public partial class Game
     /// Prints SHOVETEST: PASS/FAIL. No window needed beyond tile-math (caller inits a tiny one).
     public string ShoveSelfTest()
     {
+        using var _old = OldVerbs();   // the verb lives behind its restore flag
         NoPersist = true;
         var fails = new System.Collections.Generic.List<string>();
 
@@ -992,13 +993,21 @@ public partial class Game
         if (p1.AbilityCd <= 0) fails.Add("reach2NoCooldown");
         if (p1.ActionsLeft != 1) fails.Add($"reach2ActionCost({p1.ActionsLeft})");
 
-        // ---- (2) THE DEFECT: Chebyshev 1. The foe cannot be pulled anywhere (its only toward-tile
+        // ---- (1b) beside the soldier it is SHOVED a tile away: clear ground, no damage, stance broken
+        Scene();
+        var p1b = MkP(5, 5); var f1b = MkE(6, 5); f1b.OnOverwatch = true; int fHp1b = f1b.Hp;
+        Players.Add(p1b); Enemies.Add(f1b);
+        IssueGrapple(p1b, f1b); Pump();
+        if (f1b.X != 7 || f1b.Hp != fHp1b || f1b.OnOverwatch) fails.Add($"adjacentNotShoved({f1b.X},hp{f1b.Hp})");
+
+        // ---- (2) THE DEFECT: Chebyshev 1 with nowhere to go (a wall behind the foe; under VERBMERGE=0 its only toward-tile
         //          is the grappler's own), so the verb resolves as a SLAM — the foe takes the collision
         //          damage and loses its stance, and THE GRAPPLER LOSES NO HP. It used to lose HP.
         Scene();
         var p2 = MkP(5, 5);
         var f2 = MkE(6, 5);                       // Chebyshev 1 east
         f2.OnOverwatch = true; f2.Hunkered = true;
+        Grid.Tiles[7, 5] = TileType.HighCover; Grid.SetCoverHp(7, 5);
         Players.Add(p2); Enemies.Add(f2);
         int pHp2 = p2.Hp, fHp2 = f2.Hp;
         if (!GrappleTargetOk(p2, f2)) fails.Add("adjacentNotLegal");         // the UI offers it: it must work
@@ -1078,6 +1087,7 @@ public partial class Game
     /// once-per-turn). Prints FIELDTEST: PASS/FAIL.
     public string FieldSelfTest()
     {
+        using var _old = OldVerbs();   // the verb lives behind its restore flag
         // DETERMINISM (lead, CONTOUR close): every self-test in the sweep pins its RNG stream.
         // 22 of 37 did not, so each was an independent ~1-3% chance to fail a --full sweep on
         // pod or roster placement alone. That was invisible while the sweep could not exit
@@ -1717,6 +1727,25 @@ public partial class Game
         Selected = u;
         RecomputeMoveCost();
         ArmAt("shove", foe.X, foe.Y);
+    }
+
+    /// Harness hook (screenshot only): SIGHTLINE_ARMSHOT=<row>[:<rank>] arms any row of TargetVerbs on a soldier of
+    /// that rank who can use it, pointed at something it takes. "none:<rank>" only gives the rank.
+    public void DebugArm(string spec)
+    {
+        var bits = spec.Split(':');
+        foreach (var p in Players.Where(p => !p.IsVip)) if (bits.Length > 1 && int.TryParse(bits[1], out int r)) p.Rank = r;
+        var v = VerbRow(bits[0]);
+        var u = Players.FirstOrDefault(p => p.Alive && !p.IsVip && (bits[0] != "grapple" || p.Cls == "ASSAULT"));
+        Selected = u; if (u == null || v == null) return;
+        if (v.At == Aimed.Foe)
+        {
+            DebugWakeAll();
+            var foe = Enemies.First(e => e.Alive);
+            (foe.X, foe.Y) = (u.X + 1, u.Y); foe.SyncPos();
+        }
+        RecomputeMoveCost();
+        ArmAt(v.Id, v.At == Aimed.Foe ? u.X + 1 : Math.Min(Grid.W - 1, u.X + 4), u.Y + (v.At == Aimed.Lane ? 1 : 0));
     }
 
     /// Harness hook (screenshot only): show the MARK verb in use — one foe already designated
@@ -3522,7 +3551,7 @@ public partial class Game
         saver.X = down3.X + 1; saver.Y = down3.Y; saver.SyncPos();   // adjacent
         Selected = saver; saver.ActionsLeft = 2;
         int act0 = saver.ActionsLeft;
-        DoStabilize();
+        DoAction("stabilize");
         if (!down3.Stabilized)              fails.Add("c:notStabilized");
         if (saver.ActionsLeft != act0 - 1)  fails.Add("c:actionCost");
         int tFrozen = down3.DownedTurns;
@@ -3612,7 +3641,8 @@ public partial class Game
         Vip.Hp = 0; KillUnit(Vip);
         if (Vip.Alive || Vip.Downed) fails.Add("g:vipWentDown");
 
-        // ---- (h) the carry kit: DRAG at Cheby-2, EXTRACT from zone-adjacent ----
+        // ---- (h) the old carry kit, behind its restore flags: DRAG at Cheby-2, EXTRACT from zone-adjacent ----
+        using var _old = OldVerbs();
         Scene();
         Objective = Objective.Evac;
         EvacZone.Add((16, 5)); EvacZone.Add((16, 6));
@@ -3699,7 +3729,7 @@ public partial class Game
             }
         rescuer.ActionsLeft = 2;
         Selected = rescuer;
-        if (stabilized) DoStabilize();   // the real verb — timer frozen, STABLE reads
+        if (stabilized) DoAction("stabilize");   // the real verb — timer frozen, STABLE reads
     }
 
     /// Headless self-test (SIGHTLINE_STATUSTEST): status effects tick, decay, and read
@@ -5364,6 +5394,7 @@ public partial class Game
     //            through an enemy overwatch lane DRAWS the reaction (parity with an ordered move).
     public string BeaconSelfTest()
     {
+        using var _old = OldVerbs();   // the verb lives behind its restore flag
         NoPersist = true;
         var fails = new List<string>();
 
@@ -6318,8 +6349,8 @@ public partial class Game
         var codes = new HashSet<string>();
         var barIds = new HashSet<string>
         {
-            "shoot", "grenade", "ability", "item", "shove", "drag", "vault", "stabilize",
-            "overwatch", "focusow", "brace", "hunker", "hack", "beacon", "extract", "reload",
+            "shoot", "grenade", "ability", "item", "stabilize",
+            "overwatch", "hunker", "hack", "reload",
         };
         foreach (var l in TrainLessons)
         {
@@ -6375,7 +6406,7 @@ public partial class Game
             sg.BeginTraining();
             if (!sg.OnboardingActive || !sg.VerbStagingActive) fails.Add("stagingNotActiveAtOpen");
             if (sg.VerbRevealed("shoot")) fails.Add("stagedShootVisibleAtOpen");
-            if (sg.VerbRevealed("brace")) fails.Add("stagedBraceVisibleAtOpen");
+            if (sg.VerbRevealed("hunker")) fails.Add("stagedBraceVisibleAtOpen");
             if (!sg.VerbRevealed("stabilize")) fails.Add("emergencyVerbStagedAway");
             // reveals are MONOTONIC: replaying up to lesson k must never drop an earlier verb
             var seen = new HashSet<string>();
@@ -6391,14 +6422,14 @@ public partial class Game
             // the terminal lesson is the graduation: staging off, everything visible
             sg.ShowTrainingLesson(TrainLessons.Length - 1);
             if (sg.OnboardingActive || sg.VerbStagingActive) fails.Add("terminalLessonStillStaging");
-            if (!sg.VerbRevealed("brace")) fails.Add("terminalLessonNotFullBar");
+            if (!sg.VerbRevealed("hunker")) fails.Add("terminalLessonNotFullBar");
             // SHOW ALL escape bypasses staging in BOTH directions and never desyncs OnboardingActive
             sg.ShowTrainingLesson(0);
             sg.ToggleShowAllVerbs();
             if (!sg.ShowAllVerbs) fails.Add("showAllToggleOn");
             if (sg.VerbStagingActive) fails.Add("showAllDidNotBypass");
             if (!sg.OnboardingActive) fails.Add("showAllKilledOnboardingContext");
-            if (!sg.VerbRevealed("brace")) fails.Add("showAllStillHiding");
+            if (!sg.VerbRevealed("hunker")) fails.Add("showAllStillHiding");
             sg.ToggleShowAllVerbs();
             if (sg.ShowAllVerbs || !sg.VerbStagingActive) fails.Add("showAllToggleOff");
         }
@@ -6408,7 +6439,7 @@ public partial class Game
             cg.StartMission(2);
             cg.ShowTutorialStep(TutStepOverwatch);
             if (cg.OnboardingActive || cg.VerbStagingActive) fails.Add("mission2Staged");
-            if (!cg.VerbRevealed("brace")) fails.Add("mission2HidingVerbs");
+            if (!cg.VerbRevealed("hunker")) fails.Add("mission2HidingVerbs");
         }
         // mission 1 IS staged while the strip runs, and the wrap-up card ends it
         {
@@ -6456,7 +6487,7 @@ public partial class Game
                 foreach (var t in FieldTips) if (t.Code == code) return t.When(tg);
                 fails.Add("tipMissing:" + code); return false;
             }
-            if (!Fires("BRACE")) fails.Add("tipUnreachable:BRACE");
+            pa.Perks.Add(UpIds.Brace); if (!Fires("BRACE")) fails.Add("tipUnreachable:BRACE"); pa.Perks.Clear();
             pa.Ammo = 0;              if (!Fires("RELOAD")) fails.Add("tipUnreachable:RELOAD");
             pa.Ammo = pa.Weapon.Clip;
             // GRENADE: the drill's cover-hugging pair at (12,4)/(12,6) IS the staged case — sweep
@@ -6469,28 +6500,30 @@ public partial class Game
                 {
                     if (!tg.Grid.IsFloor(gx, gy) || tg.Enemies.Any(e => e.X == gx && e.Y == gy)) continue;
                     pa.X = gx; pa.Y = gy; pa.SyncPos();
-                    if (Fires("GRENADE")) grenReach = true;
+                    if (Fires("FRAG")) grenReach = true;
                 }
-            if (!grenReach) fails.Add("tipUnreachable:GRENADE");
+            if (!grenReach) fails.Add("tipUnreachable:FRAG");
             // HUNKER: a soldier in the open, seen by a live foe, with an action in hand
             pa.X = 12; pa.Y = 2; pa.SyncPos(); pa.ActionsLeft = 2;
             pb.X = 12; pb.Y = 3; pb.SyncPos();
             if (!Fires("HUNKER")) fails.Add("tipUnreachable:HUNKER");
-            // SHOVE: step a recruit adjacent to a hostile
+            // GRAPPLE: step an assault with the verb beside a hostile
+            pa.Cls = "ASSAULT"; pa.Rank = 1;
             pa.X = 12; pa.Y = 3; pa.SyncPos(); pb.X = 2; pb.Y = 6; pb.SyncPos();
-            if (!Fires("SHOVE")) fails.Add("tipUnreachable:SHOVE");
-            // VAULT / DRAG: park the pair beside the drill's cover blocks, shoulder to shoulder
-            // (DRAG needs a Chebyshev-2 ally: you cannot pull someone already shoulder-to-shoulder)
+            if (!Fires("GRAPPLE")) fails.Add("tipUnreachable:GRAPPLE");
+            // TRAVERSE: a ranger beside the drill's low blocks
+            pa.Cls = "RANGER"; bool hopReach = false;
+            for (int gx = 0; gx < tg.Grid.W; gx++) for (int gy = 0; gy < tg.Grid.H; gy++)
+                if (tg.Grid.IsFloor(gx, gy)) { pa.X = gx; pa.Y = gy; pa.SyncPos(); hopReach |= Fires("TRAVERSE"); }
+            if (!hopReach) fails.Add("tipUnreachable:TRAVERSE");
             pa.X = 5; pa.Y = 4; pa.SyncPos(); pa.ActionsLeft = 2;
-            pb.X = 5; pb.Y = 6; pb.SyncPos(); pb.ActionsLeft = 2;
-            if (!Fires("VAULT")) fails.Add("tipUnreachable:VAULT");
-            if (!Fires("DRAG")) fails.Add("tipUnreachable:DRAG");
             tg.DebugSetTutFlag("over");
-            if (!Fires("FOCUS")) fails.Add("tipUnreachable:FOCUS");
+            if (!Fires("ONE LANE")) fails.Add("tipUnreachable:ONE LANE");
             if (!Fires("ITEM")) fails.Add("tipUnreachable:ITEM");
-            // STABILIZE: the one tip keyed on a bleeding-out ally
+            // TEND and CARRY: a bleeding-out ally, then one on a shoulder
             pb.Downed = true;
-            if (!Fires("STABILIZE")) fails.Add("tipUnreachable:STABILIZE");
+            if (!Fires("TEND")) fails.Add("tipUnreachable:TEND");
+            pa.Carrying = pb; if (!Fires("CARRY")) fails.Add("tipUnreachable:CARRY"); pa.Carrying = null;
             pb.Downed = false;
         }
 
@@ -6624,7 +6657,7 @@ public partial class Game
                 mate.Downed = true; var down = Snap();        // state 3: a squadmate is bleeding out
                 mate.Downed = false;
 
-                if (full.Count < 8) fails.Add("barTooSmall:" + full.Count);
+                if (full.Count < 5) fails.Add("barTooSmall:" + full.Count);
                 if (!down.ContainsKey("stabilize")) fails.Add("stabilizeNeverSurfaced");
                 if (dry.Count != full.Count) fails.Add("dryChangedTheVerbSet");
                 foreach (var id in full.Keys)
@@ -13261,7 +13294,7 @@ public partial class Game
         // NOTE the probe takes the WALKING game, not `this`. The first draft of this leg called
         // `AlivePlayers()` / `InOwCone()` on the OUTER test scene while scoring a lane held on a
         // completely different board — it passed, and it was measuring nothing.
-        int lanesSeen = 0, laneBad = 0, wideSeen = 0, focusedWithDialOff = 0; long walkActs = 0;
+        int searching = 0, lanesSeen = 0, laneBad = 0, wideSeen = 0, focusedWithDialOff = 0; long walkActs = 0;
         Action<Game, Unit, EnemyPlan> laneAudit = (wg, u, p) =>
         {
             walkActs++;
@@ -13271,6 +13304,9 @@ public partial class Game
             if (!u.OwFocused || (u.OwDirX == 0 && u.OwDirY == 0)) { laneBad++; return; }
             // the invariant is about the squad as the watcher KNOWS it: a lane held on a soldier's
             // last known position is right even when the soldier has since left (SIGHTLINE_AIFOG)
+            // planned while the pod knew of nobody: it watches the spot it searches, and whoever it met on the way there
+            // is not what the lane was chosen for
+            if (p.Searching) { searching++; return; }
             var live = wg.WithKnown(u, wg.AlivePlayers); live.RemoveAll(q => q.Downed);
             if (live.Count == 0) return;
             float best = 0f;
@@ -13291,8 +13327,8 @@ public partial class Game
             }
         };
         WalkLaneCampaigns(64, laneAudit);
-        if (lanesSeen < 3) fails.Add($"vacuousWalk(ordinaryLanesArmed={lanesSeen})");
-        if (laneBad > 0) fails.Add($"laneInvariantBroken={laneBad}/{lanesSeen}");
+        if (lanesSeen - searching < 3) fails.Add($"vacuousWalk({searching} searching,ordinaryLanesArmed={lanesSeen})");
+        if (laneBad > 0) fails.Add($"laneInvariantBroken={laneBad}/{lanesSeen}, {searching} searching");
 
         // (e) THE DIAL, measured on the SAME walk machinery: with the lane off, not one ordinary
         // watch may come back focused. (The scene-level half of (e) is below.)
@@ -14334,7 +14370,9 @@ public partial class Game
                     commit = () => g.IssueVault(7, 5); fired = () => sol.X == 7; break;
                 case "overwatch":
                     foe = MkU(Team.Enemy, 10, 5, 30); g.Enemies.Add(foe);
-                    arm = () => g.DoAction("overwatch"); fired = () => sol.OnOverwatch; break;
+                    arm = () => g.DoAction("overwatch"); fired = () => sol.OnOverwatch;
+                    if (VerbMerge) { mode = () => g.Armed("watch"); commit = () => g.DoAction("overwatch"); }
+                    break;
                 case "focusow":
                     foe = MkU(Team.Enemy, 10, 5, 30); g.Enemies.Add(foe);
                     arm = () => g.DoAction("focusow"); fired = () => sol.OwFocused; break;

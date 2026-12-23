@@ -31,6 +31,8 @@ public enum UpId : ushort
     Suppressor = 205,
     Breacher = 301, Juggernaut = 302, Phantom = 303, Pathfinder = 304, Sentinel = 305,
     Headhunter = 306, AreaDenial = 307, Anchor = 308, FieldSurgeon = 309, CombatMedic = 310,
+    // from here on a row belongs to no old enum: a talent reads as (Perk)(id - 1) and is listed by kind
+    Brace = 400,
 }
 
 public enum UpKind { Talent, Spec, Mod, Doctrine }
@@ -101,7 +103,7 @@ public static class Upgrades
             Mods: new[] { M(Stat.Armor, Unit.HardenedFlat), M(Stat.CritArmor, Unit.HardenedCrit) }),
         new(UpId.Reflexes, UpKind.Talent, "RFX", "REFLEXES", "overwatch shots rarely miss", Tag.Watch,
             Mods: new[] { M(Stat.ReactAim, Unit.ReflexesReactAim, Cond.Reaction) }),
-        new(UpId.Bandolier, UpKind.Talent, "BND", "BANDOLIER", "+1 grenade each mission", Tag.Blast,
+        new(UpId.Bandolier, UpKind.Talent, "BND", "BANDOLIER", "+1 frag each mission", Tag.Blast,
             Mods: new[] { M(Stat.Grenades, 1) }),
         new(UpId.CloseQuarters, UpKind.Talent, "CQB", "CLOSE QUARTERS", "+15 aim within 4 tiles", Tag.Close,
             Mods: new[] { M(Stat.Aim, Unit.PerkAim, Cond.Close) }),
@@ -145,8 +147,8 @@ public static class Upgrades
         // class forks
         new(UpId.Breacher, UpKind.Spec, "BRC", "BREACHER", "GRAPPLE also staggers: the foe loses overwatch + hunker and takes chip damage", Tag.Close | Tag.Blast,
             Classes: "ASSAULT", Flavour: "Hit first, hit hard — leave them reeling.", Rule: "stagger (Game.IssueGrapple)"),
-        new(UpId.Juggernaut, UpKind.Spec, "JUG", "JUGGERNAUT", "+2 innate armor, but GRAPPLE reach drops to adjacent only (must close in)", Tag.Armor | Tag.Close,
-            Classes: "ASSAULT", Flavour: "An armored wall that drags the fight to itself.", Mods: new[] { M(Stat.Armor, Combat.SpecArmor), M(Stat.GrappleReach, -1) }),
+        new(UpId.Juggernaut, UpKind.Spec, "JUG", "JUGGERNAUT", "+2 innate armor, but GRAPPLE reaches only a foe beside you (it shoves, never pulls)", Tag.Armor | Tag.Close,
+            Classes: "ASSAULT", Flavour: "An armored wall that knocks the front line down.", Mods: new[] { M(Stat.Armor, Combat.SpecArmor), M(Stat.GrappleReach, -1) }),
         new(UpId.Phantom, UpKind.Spec, "PHN", "PHANTOM", "after a SLIPSTREAM, your next shot strikes from ambush (+aim/+crit)", Tag.Stealth | Tag.Flank,
             Classes: "RANGER", Flavour: "Slip the lines, then strike from nowhere.", Rule: "ambush shot (Game.DoAbility)"),
         new(UpId.Pathfinder, UpKind.Spec, "PTH", "PATHFINDER", "SLIPSTREAM is truly free (0 actions) and cools down faster (3 -> 2)", Tag.Move,
@@ -163,6 +165,10 @@ public static class Upgrades
             Classes: "CORPSMAN", Flavour: "Back in the fight, whole again.", Rule: "triage (Game.DoAbility)"),
         new(UpId.CombatMedic, UpKind.Spec, "MED", "COMBAT MEDIC", "PATCH reaches farther (2 tiles), can target yourself, but heals 1 less", Tag.Heal | Tag.Move,
             Classes: "CORPSMAN", Flavour: "A medic who keeps shooting — and keeps everyone up.", Mods: new[] { M(Stat.PatchReach, 1), M(Stat.PatchHeal, -1) }, Rule: "may patch itself"),
+
+        // talents that never had a Perk member
+        new(UpId.Brace, UpKind.Talent, "BRC", "BRACE", "your overwatch hits STAGGER the mover (it loses its actions this turn), at half damage", Tag.Watch,
+            Rule: "the watch interrupts (Game.SetWatch)"),
 
         // weapon mods
         new(UpId.Scope, UpKind.Mod, "SCP", "SCOPE", $"+{WeaponModDef.ScopeAim} aim; holds accuracy at long range", Tag.Long,
@@ -187,7 +193,7 @@ public static class Upgrades
             Mods: new[] { Q(Stat.Crit, Combat.BoonExecCrit, Cond.TargetHurt) }),
         new(UpId.Fortified, UpKind.Doctrine, "FRT", "FORTIFIED", "Whole squad gains +1 armor (-1 damage/hit)", Tag.Armor,
             Mods: new[] { Q(Stat.Armor, 1) }),
-        new(UpId.Grenadier, UpKind.Doctrine, "GRN", "GRENADIER", "A kill refreshes the killer's grenade", Tag.Blast | Tag.Kill,
+        new(UpId.Grenadier, UpKind.Doctrine, "GRN", "GRENADIER", "A kill gives the killer their frag back (once a turn)", Tag.Blast | Tag.Kill,
             Hook: Hook.Kill, On: Game.UpGrenadier),
         new(UpId.Scavenger, UpKind.Doctrine, "SCV", "SCAVENGER", "A kill heals the killer +2 HP", Tag.Kill | Tag.Heal,
             Hook: Hook.Kill, On: Game.UpScavenger),
@@ -199,12 +205,12 @@ public static class Upgrades
             Rule: "proximity never breaks concealment"),
         new(UpId.RapidDeploy, UpKind.Doctrine, "RPD", "RAPID DEPLOY", "Deploy one extra soldier all run", Tag.None,
             Mods: new[] { Q(Stat.DeploySlots, 1) }),
-        new(UpId.ShockDoctrine, UpKind.Doctrine, "SHK", "SHOCK DOCTRINE", "BRACE reactions deal full damage", Tag.Watch,
+        new(UpId.ShockDoctrine, UpKind.Doctrine, "SHK", "SHOCK DOCTRINE", "BRACE: the staggering overwatch hits at full damage", Tag.Watch,
             Rule: "Combat.BraceFullDamage"),
         new(UpId.Terror, UpKind.Doctrine, "TRR", "TERROR", "Broken enemies stay broken 2 turns longer", Tag.Kill,
             Mods: new[] { Q(Stat.RoutTurns, Game.TerrorRoutBonus) }),
-        new(UpId.FieldDrills, UpKind.Doctrine, "FDR", "FIELD DRILLS", "A DRAG or VAULT drills the soldier: +1 tile of movement that turn (and DRAG/VAULT twice per turn)", Tag.Move,
-            Mods: new[] { Q(Stat.FieldCraft, 1) }, Rule: "the drill step (Game.GrantDrill)"),
+        new(UpId.FieldDrills, UpKind.Doctrine, "FDR", "FIELD DRILLS", "The whole squad hops low cover as a RANGER does, and carries the wounded at full speed", Tag.Move,
+            Mods: new[] { Q(Stat.FieldCraft, 1) }, Rule: "Game.CanTraverse, Unit.MoveBudget"),
         new(UpId.Pyromaniacs, UpKind.Doctrine, "PYR", "PYROMANIACS", "Your fire burns 2 turns longer; the squad never catches fire", Tag.Burn,
             Mods: new[] { Q(Stat.FireTurns, 2) }, Rule: "the squad never burns (Unit.AddStatus)"),
         new(UpId.FieldStores, UpKind.Doctrine, "FST", "FIELD STORES", "Utility items carry 2 charges per mission", Tag.Blast,
@@ -330,6 +336,9 @@ public static class Upgrades
 public static class UpIds
 {
     public const int PerkBase = 1, BoonBase = 100, ModBase = 200, SpecBase = 300;
+    public const Perk Brace = (Perk)(UpId.Brace - PerkBase);
+    /// Is `v` a talent this build has? The Perk enum is frozen, so it cannot answer.
+    public static bool IsPerk(int v) => v >= 0 && Upgrades.Of((UpId)(PerkBase + v))?.Kind == UpKind.Talent;
     public static UpId Of(Perk p) => (UpId)(PerkBase + (int)p);
     public static UpId Of(Boon b) => (UpId)(BoonBase + (int)b);
     public static UpId Of(WeaponMod m) => (UpId)(ModBase + (int)m);
@@ -348,7 +357,7 @@ public readonly struct UpView<T> : ICollection<T>, IReadOnlyList<T> where T : st
     public UpView(List<UpId> ups) => _ups = ups;
     static readonly int _base = UpIds.BaseOf<T>();
     static readonly UpKind _kind = UpIds.KindOf<T>();
-    static readonly bool[] _mine = Enumerable.Range(0, 512).Select(i => Upgrades.Of((UpId)i)?.Kind == _kind && Enum.IsDefined(typeof(T), i - _base)).ToArray();
+    static readonly bool[] _mine = Enumerable.Range(0, 512).Select(i => Upgrades.Of((UpId)i)?.Kind == _kind).ToArray();
     static UpId Id(T v) => (UpId)(_base + Unsafe.As<T, int>(ref v));
     static T Val(UpId id) { int i = (int)id - _base; return Unsafe.As<int, T>(ref i); }
 

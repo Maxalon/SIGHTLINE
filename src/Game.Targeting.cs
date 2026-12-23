@@ -103,12 +103,21 @@ public partial class Game
     {
         new()
         {
+            Id = "watch", Slot = "overwatch", At = Aimed.Lane, Ink = () => Pal.VipGold,
+            Can = (g, u) => g.MayWatch(u),
+            Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
+            Do = (g, u, x, y) => g.IssueFocusWatch(u, x - u.X, y - u.Y),
+            Again = (g, u) => g.DoOverwatch(),
+            Hint = (g, u) => $"OVERWATCH: [2] again to watch all round, or click a tile to watch that way (+{Combat.FocusOwAim} aim)",
+        },
+        new()
+        {
             Id = "grenade", Slot = "grenade", At = Aimed.Tile, Ink = () => Pal.Accent, Range = GrenadeRange, Arc = true,
             Can = (g, u) => g.CanThrowFrag(u),
             Ok = (g, u, x, y) => InReach(u, x, y, GrenadeRange),
             Do = (g, u, x, y) => g.IssueGrenade(x, y),
             Radius = (g, u) => GrenadeAnim.Radius,
-            Hint = (g, u) => "GRENADE: pick a tile",
+            Hint = (g, u) => "FRAG: click a tile inside the ring. It hits everyone in the square.",
         },
         new()
         {
@@ -117,7 +126,7 @@ public partial class Game
             Ok = (g, u, x, y) => InReach(u, x, y, ItemRange) && g.ItemTargetOk(u, x, y),
             Do = (g, u, x, y) => g.IssueItem(x, y),
             Radius = (g, u) => u.Item == ItemKind.Barricade ? 0 : SmokeAnim.Radius,
-            Hint = (g, u) => $"{u.ItemName}: pick a tile",
+            Hint = (g, u) => $"{u.ItemName}: click a tile inside the ring",
         },
         new()
         {
@@ -125,7 +134,7 @@ public partial class Game
             Can = (g, u) => u.Ability == AbilityKind.Mark && g.CanAbility(u),
             Ok = (g, u, x, y) => g.MarkTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueMark(u, g.SeenUnitAt(x, y)),
-            Hint = (g, u) => "MARK: pick a foe in sight",
+            Hint = (g, u) => "MARK: click a foe in sight",
         },
         new()
         {
@@ -134,7 +143,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.GrappleTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueGrapple(u, g.SeenUnitAt(x, y)),
             Push = (g, u, t) => g.GrappleDir(u, t),
-            Hint = (g, u) => "GRAPPLE: pick a foe in reach",
+            Hint = (g, u) => VerbMerge ? "GRAPPLE: click a foe. Beside you: shoved away. Two tiles off: hauled in." : "GRAPPLE: click a foe in reach",
         },
         new()
         {
@@ -143,7 +152,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.PinTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssuePin(u, g.SeenUnitAt(x, y)),
             Radius = (g, u) => 1 + Upgrades.Sum(u, Stat.PinRadius),
-            Hint = (g, u) => "SUPPRESSING FIRE: pick a foe in sight",
+            Hint = (g, u) => "SUPPRESSING FIRE: click a foe in sight",
         },
         new()
         {

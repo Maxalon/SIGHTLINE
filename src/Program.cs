@@ -2185,6 +2185,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ITEM") == "1") game.DebugItem();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOVE") == "1") game.DebugShove();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_MARK") == "1") game.DebugMark();
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMSHOT") is { Length: > 0 } armShot) game.DebugArm(armShot);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_VERB2") == "1") game.DebugVerbs();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_COVER") == "1") game.DebugCover();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_UNITFX") == "1") game.DebugUnitFx();
@@ -2808,6 +2809,8 @@ public static class Program
         {
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
             ("SIGHTLINE_BOTVERBTEST", Game.BotVerbsSelfTest),
+            ("SIGHTLINE_VERBTEST", Game.VerbSelfTest),
+            ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
@@ -3168,7 +3171,7 @@ public static class Program
                 // ---- (b) per-frame shared-tile sweep ----
                 seenThisFrame.Clear();
                 var all = new System.Collections.Generic.List<Unit>();
-                foreach (var u in game.Players) if (u.Alive) all.Add(u);
+                foreach (var u in game.Players) if (u.Alive && u.CarriedBy == null) all.Add(u);   // one on a shoulder stands nowhere
                 foreach (var u in game.Enemies) if (u.Alive) all.Add(u);
                 for (int i = 0; i < all.Count; i++)
                     for (int j = i + 1; j < all.Count; j++)

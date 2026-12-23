@@ -464,6 +464,13 @@ public static partial class Renderer
         foreach (var p in g.Players)
             if (p.Alive && p.OnOverwatch && p.OwFocused && p.Ammo > 0)
                 (watchers ??= new System.Collections.Generic.List<Unit>()).Add(p);
+        // OVERWATCH armed: the lane it would watch follows the pointer
+        Unit plan = g.Arming?.At == Aimed.Lane && g.HoverValid && g.TgtOk ? g.Selected : null;
+        if (plan != null)
+        {
+            (watchers ??= new System.Collections.Generic.List<Unit>()).Add(plan);
+            plan.OwFocused = true; plan.OwDirX = g.TgtX - plan.X; plan.OwDirY = g.TgtY - plan.Y;
+        }
         if (watchers == null) return;
 
         float pulse = 0.5f + 0.5f * MathF.Sin((float)Now() * 3.0f);
@@ -487,6 +494,7 @@ public static partial class Renderer
         // cone-edge rays + a braced direction chevron at the soldier
         foreach (var w in watchers)
             DrawConeRays(g, w, Pal.VipGold, pulse);
+        if (plan != null) { plan.OwFocused = false; plan.OwDirX = plan.OwDirY = 0; }
     }
 
     /// FUL-8: the cone-edge rays + direction chevron for a FOCUSED watcher — factored out of

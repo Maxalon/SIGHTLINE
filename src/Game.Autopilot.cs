@@ -169,7 +169,8 @@ public partial class Game
         // timer of a body far from the zone would freeze Evac's all-in-zone win too — the bot
         // has no drag-chain carry in v1 (accepted, recorded bot-vs-player gap) — so it lets the
         // timer run instead: cold, but bounded and honest.
-        if (u.ActionsLeft > 0 && !u.IsVip)
+        if (Carry) { if (BotTend(u)) return; }
+        else if (u.ActionsLeft > 0 && !u.IsVip)
         {
             var downAdj = Players.FirstOrDefault(p => p.Alive && p.Downed && p != u
                                 && Util.ChebyDist(u.X, u.Y, p.X, p.Y) <= 1);
@@ -537,7 +538,7 @@ public partial class Game
                     s += Grid.HeightAt(x, y) * 5f;
                     return s;
                 }
-                var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2);
+                var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2, CanTraverse(u));
                 float pbest = SafetyAt(u.X, u.Y); var pvals = new List<float> { pbest };
                 for (int x = 0; x < Grid.W; x++)
                     for (int y = 0; y < Grid.H; y++)
@@ -1381,7 +1382,7 @@ public partial class Game
             return s;
         }
 
-        var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2);
+        var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2, CanTraverse(u));
         int bx = -1, by = -1; float bestSafety = Safety(u.X, u.Y); float bestExp = curExp;
         for (int x = 0; x < Grid.W; x++)
             for (int y = 0; y < Grid.H; y++)
@@ -1565,7 +1566,7 @@ public partial class Game
     /// Zone-adjacent bodies stay stabilizable: the in-zone EXTRACT pull can haul them aboard.
     bool AutoShouldStabilize(Unit body)
     {
-        if (Objective != Objective.Evac) return true;
+        if (Carry || Objective != Objective.Evac) return true;
         if (Players.Any(p => p.Alive && !p.Downed && !p.IsVip && p.Ability == AbilityKind.Heal)) return true;
         return DistToEvac(body.X, body.Y) <= 1;
     }
@@ -1839,7 +1840,7 @@ public partial class Game
     /// veto needs it without issuing). See TryBraceRushers for the rationale.
     bool RusherBraceWorthy(Unit u)
     {
-        if (u.Ammo <= 0 || u.ActionsLeft <= 0 || u.HasStatus(StatusKind.Disoriented)) return false;
+        if (VerbMerge || u.Ammo <= 0 || u.ActionsLeft <= 0 || u.HasStatus(StatusKind.Disoriented)) return false;
         var inbound = Enemies.Where(e => e.Alive && e.Active && IsRusherCls(e.Cls)
             && Util.TileDist(u.X, u.Y, e.X, e.Y) <= e.Mobility + 2).ToList();
         if (inbound.Count == 0) return false;
@@ -1856,7 +1857,7 @@ public partial class Game
 
     bool HoldOverwatch(Unit u)
     {
-        if (u.Ammo <= 0 || u.ActionsLeft <= 0 || u.HasStatus(StatusKind.Disoriented)) return false;
+        if (!CanWatch(u) || u.HasStatus(StatusKind.Disoriented)) return false;
         // a foe that's active and within a turn's move + weapon reach is a credible pusher.
         var pushers = Enemies.Where(e => e.Alive && e.Active
             && Util.TileDist(u.X, u.Y, e.X, e.Y) <= e.Weapon.MaxRange + e.Mobility).ToList();
@@ -1879,7 +1880,7 @@ public partial class Game
         // worthwhile shot exists from this tile (the spec's "no >=60% kill shot" is structural).
         var rushers = pushers.Where(e => IsRusherCls(e.Cls)).ToList();
         bool rusherInbound = rushers.Count >= 2 || rushers.Any(e => e.Hp > u.Weapon.DmgMax);
-        if ((cantKillOnReaction && woundedUnderThreat) || rusherInbound) { DoBrace(); return true; }
+        if (!VerbMerge && ((cantKillOnReaction && woundedUnderThreat) || rusherInbound)) { DoBrace(); return true; }
         // W2 FOCUS probe (mirrors the BRACE probe's shape): when EVERY credible pusher approaches
         // down ONE lane — all inside a single 90-degree cone centred on the nearest pusher — the
         // focused watch strictly dominates the wide one (+Combat.FocusOwAim on the reaction, and
@@ -1995,6 +1996,8 @@ public partial class Game
             if (Players.Any(p => p.Alive && Enemies.Any(e => e.Alive
                     && Util.TileDist(p.X, p.Y, e.X, e.Y) <= AlertRange + 1))) { BreakConcealment(); return; }
         }
+
+        if (Carry && BotTend(u)) return;
 
         // EVAC objective: get everyone to the extraction zone
         if (Objective == Objective.Steal && SmartSteal(u)) return;   // B4
@@ -2234,7 +2237,7 @@ public partial class Game
     bool TryMoveTowardTile(Unit u, int gx, int gy)
     {
         if (MoveCost == null) return false;
-        var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999);
+        var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999, CanTraverse(u));
         int my = gd[u.X, u.Y];
         int bx = -1, by = -1, best = int.MaxValue;
         var reachable = new List<(int, int)>();

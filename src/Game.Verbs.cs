@@ -19,15 +19,22 @@ public partial class Game
     /// SIGHTLINE_VERBMERGE=0 gives the five buttons back.
     public static bool VerbMerge = true;
 
+    /// Verbs that were folded into another one, unless their restore flag is set.
+    public static bool VerbCut(string id) => id switch
+    {
+        "shove" or "focusow" or "brace" or "beacon" or "extract" => VerbMerge,
+        "drag" => Carry, "vault" => Traverse, _ => false,
+    };
+
     /// Smoke and a barricade are shelter, not an attack: they cost the action and leave the shot.
     public static bool IsAttack(ItemKind k) => k is ItemKind.Flash or ItemKind.Incendiary;
 
-    /// The soldier threw this turn and has no shot left. Only the squad's own turn asks: a watch set after a
+    /// No shot left: hands full, or the soldier threw this turn. Only the squad's own turn asks: a watch set after a
     /// throw still fires.
     public bool AttackSpent(Unit u)
-        => u != null && u.ThrewThisTurn && !u.RunGun && u.Team == Team.Player && Phase == Phase.PlayerTurn;
+        => u != null && (u.Carrying != null || (u.ThrewThisTurn && !u.RunGun && u.Team == Team.Player && Phase == Phase.PlayerTurn));
 
-    bool MayThrow(Unit u, bool attack) => u != null && u.CanAct && (!attack || !ThrowIsAction || !(u.FiredThisTurn || u.ThrewThisTurn));
+    bool MayThrow(Unit u, bool attack) => u != null && u.CanAct && (!attack || (u.Carrying == null && (!ThrowIsAction || !(u.FiredThisTurn || u.ThrewThisTurn))));
     public bool CanThrowFrag(Unit u) => u != null && u.Grenades > 0 && MayThrow(u, true);
     public bool CanUseItem(Unit u) => u != null && u.Item != ItemKind.None && u.ItemCharge > 0 && MayThrow(u, IsAttack(u.Item));
 
@@ -38,5 +45,85 @@ public partial class Game
         if (!attack) return;
         u.ThrewThisTurn = u.FiredThisTurn = true;
         u.MovedAfterFire = false;   // exposed until they move, as after a shot
+    }
+
+    /// TRAVERSE: a Ranger's path hops low cover for one tile's cost on top; with FIELD DRILLS everybody's does.
+    public static bool CanTraverse(Unit u) => Traverse && u != null && u.Team == Team.Player && !u.IsVip && u.Carrying == null
+        && (u.Cls == "RANGER" || Combat.HasRunBoon(Boon.FieldDrills));
+
+    bool IsHop(int x0, int y0, int x1, int y1) => Util.ChebyDist(x0, y0, x1, y1) > 1
+        || ((x0 == x1 || y0 == y1) && Grid.AnyEdges && Edges.Enabled && Grid.EdgeBetween(x0, y0, x1, y1) == EdgeKind.Low);
+
+    // ── TEND ─────────────────────────────────────────────────────────────────────────────
+    /// Who [E] would lift: a downed soldier next to `u`, one still bleeding first.
+    public Unit TendTarget(Unit u)
+    {
+        if (u == null || u.Team != Team.Player || u.IsVip || u.Downed || !u.CanAct || u.Carrying != null) return null;
+        Unit best = null;
+        foreach (var p in Players)
+        {
+            if (p == u || !p.Alive || !p.Downed || p.CarriedBy != null || Util.ChebyDist(u.X, u.Y, p.X, p.Y) > 1) continue;
+            if (best == null || (best.Stabilized && !p.Stabilized)) best = p;
+        }
+        return best;
+    }
+
+    /// Where a body can be laid down: a free tile beside `u`, the zone first, then cover, never into fire.
+    (int x, int y)? LayTile(Unit u, Unit body, int reach = 1)
+    {
+        (int, int)? best = null; int bestV = int.MinValue;
+        for (int x = u.X - reach; x <= u.X + reach; x++)
+            for (int y = u.Y - reach; y <= u.Y + reach; y++)
+            {
+                if ((x, y) == (u.X, u.Y) || !Grid.InBounds(x, y) || !Grid.IsFloor(x, y) || IsOccupiedByOther(x, y, body)) continue;
+                int v = (EvacZone.Contains((x, y)) ? 100 : 0) - (Grid.IsFire(x, y) ? 1000 : 0) - 10 * Util.ChebyDist(x, y, u.X, u.Y);
+                foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    if (Grid.InBounds(x + dx, y + dy) && Grid.IsCover(x + dx, y + dy)) v += 2;
+                if (v > bestV) { bestV = v; best = (x, y); }
+            }
+        return best;
+    }
+
+    public bool CanSetDown(Unit u) => u?.Carrying != null && u.Alive && !u.Downed && Phase == Phase.PlayerTurn && LayTile(u, u.Carrying) != null;
+
+    /// [E]: lift the wounded (one action, the bleeding stops), or set down whoever is being carried (free).
+    void DoTend()
+    {
+        using var _t = Truth();
+        var u = Selected;
+        if (CanSetDown(u)) { SetDown(u); return; }
+        var t = TendTarget(u);
+        if (t == null) return;
+        u.ActionsLeft -= 1;
+        if (!t.Stabilized) XpAct(u);
+        t.Stabilized = true;
+        u.Carrying = t; t.CarriedBy = u;
+        SyncCarried(u);
+        u.OnOverwatch = u.OwFocused = u.OwBrace = u.Hunkered = false;
+        Stats.RecordAction("TEND");
+        Fx.PopText(u.Pos + new Vector2(0, -30), "GOT YOU", Pal.Good, 20f);
+        Fx.Burst(u.Pos, Pal.Good, 12, 120f, 0.45f, 3f);
+        Audio.Cue(Audio.GameEvent.Mend, panX: Util.Clamp(u.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
+        Bark(Voice.Beat.Stabilize, u, t);
+        ClearModes(); RecomputeMoveCost();
+    }
+
+    /// The end of a carry, however it comes. The body needs its own tile unless the carrier's is free now.
+    void SetDown(Unit u, bool falling = false)
+    {
+        var b = u.Carrying; if (b == null) return;
+        var at = falling && !u.Alive ? (u.X, u.Y) : LayTile(u, b) ?? LayTile(u, b, 3) ?? (u.X, u.Y);
+        u.Carrying = null; b.CarriedBy = null;
+        (b.X, b.Y) = at; b.SyncPos();
+        if (falling) return;
+        Fx.PopText(b.Pos + new Vector2(0, -30), "SET DOWN", Pal.Good, 16f);
+        Audio.Play("move");
+        ClearModes(); RecomputeMoveCost();
+    }
+
+    static void SyncCarried(Unit u)
+    {
+        if (u.Carrying is not { } b) return;
+        b.X = u.X; b.Y = u.Y; b.Pos = u.Pos;
     }
 }

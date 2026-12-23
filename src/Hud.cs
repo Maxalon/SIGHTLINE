@@ -763,7 +763,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (!string.IsNullOrEmpty(u.Nickname))   // earned callsign, in quotes
                 Cfg.Text($"\"{u.Nickname}\"", new Vector2((int)r.X + 9 + nameW + 5, (int)r.Y + 6), 12, 1f, Raylib.Fade(Pal.VipGold, txtA));
             // status marks (right): DOWN outranks all (FUL-7), then OW/HK, else a live BOND aura
-            if (down) Cfg.Text(u.Stabilized ? "STABLE" : "DOWN", new Vector2((int)r.X + (u.Stabilized ? 78 : 84), (int)r.Y + 5), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
+            if (down) Cfg.Text(u.CarriedBy != null ? "SAFE" : u.Stabilized ? "STABLE" : "DOWN", new Vector2((int)r.X + (u.CarriedBy != null ? 88 : u.Stabilized ? 78 : 84), (int)r.Y + 5), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
             else if (u.OnOverwatch) Cfg.Text("OW", new Vector2((int)r.X + 96, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.Accent, txtA));
             else if (u.Hunkered) Cfg.Text("HK", new Vector2((int)r.X + 96, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.Good, txtA));
             else if (u.BondAura) Cfg.Text("BOND", new Vector2((int)r.X + 88, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.VipGold, txtA));
@@ -799,7 +799,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     // review F4: the freeze needs a standing squad — during the orphan tick the
                     // chip shows the countdown too, never a lying steady "HOLDING ON".
                     bool holdUp = g.Players.Any(q => q.Alive && !q.Downed && !q.IsVip);
-                    string dtag = u.Stabilized ? (holdUp ? "STABILIZED - HOLDING ON" : $"STABILIZED - FADING ({u.DownedTurns})")
+                    string dtag = u.CarriedBy != null ? $"CARRIED BY {u.CarriedBy.Name}" : u.Stabilized ? (holdUp ? "STABILIZED - HOLDING ON" : $"STABILIZED - FADING ({u.DownedTurns})")
                                                : $"BLEEDING OUT ({u.DownedTurns})";
                     Cfg.Text(dtag,
                         new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
@@ -1436,7 +1436,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Raylib.DrawRectangleRounded(pip, 0.5f, 4, on ? Pal.Accent : Pal.RGBA(28, 39, 51));
         }
         // grenade count
-        string gren = $"GREN x{u.Grenades}";
+        string gren = $"FRAG x{u.Grenades}";
         Cfg.Text(gren, new Vector2(x + 72, y + 60), 12, 1f, u.Grenades > 0 ? Pal.Accent : Pal.TxtDim);
         // ammo
         string ammo = $"AMMO {u.Ammo}/{u.Weapon.Clip}";
@@ -1452,27 +1452,29 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// controls reference anywhere in 45k lines.
     ///
     /// ORDER: the bar's own reading order, so the tab and the bar agree.
-    public static readonly (string Id, string Label, string Key)[] VerbTable =
+    static readonly (string Id, string Label, string Key)[] AllVerbs =
     {
         ("shoot",     "FIRE",       "1"),
-        ("grenade",   "GRENADE",    "4"),
-        ("ability",   "ABILITY",    "5"),
-        ("item",      "UTILITY ITEM", "6"),
+        ("overwatch", "OVERWATCH",  "2"),
+        ("hunker",    "HUNKER",     "3"),
+        ("grenade",   "FRAG",       "4"),
+        ("reload",    "RELOAD",     "R"),
+        ("ability",   "SIGNATURE",  "5"),
+        ("item",      "UTILITY",    "6"),
+        ("hack",      "USE: HACK / PLANT / GRAB", "H"),
+        ("stabilize", Game.Carry ? "TEND" : "STABILIZE", "E"),
+        ("board",     "BOARD",      "J"),
+        ("callevac",  "CALL EVAC",  "Z"),
+        // cut; a restore flag brings each back (Game.VerbCut)
         ("shove",     "SHOVE",      "8"),
         ("drag",      "DRAG",       "7"),
         ("vault",     "VAULT",      "9"),
-        ("overwatch", "OVERWATCH",  "2"),
         ("focusow",   "FOCUS",      "F"),
         ("brace",     "BRACE",      "B"),
-        ("hunker",    "HUNKER",     "3"),
-        ("hack",      "HACK / PLANT", "H"),
         ("beacon",    "BEACON",     "G"),
         ("extract",   "EXTRACT",    "X"),
-        ("board",     "BOARD",      "J"),
-        ("callevac",  "CALL EVAC",  "Z"),
-        ("stabilize", "STABILIZE",  "E"),
-        ("reload",    "RELOAD",     "R"),
     };
+    public static (string Id, string Label, string Key)[] VerbTable => Array.FindAll(AllVerbs, v => !Game.VerbCut(v.Id));
 
     /// The help text for a verb id, with no live game. See VerbTable.
     public static string VerbHelp(string id) => ActionDesc(null, id);
@@ -1616,67 +1618,50 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool interactive = g.IsPlayerInteractive() && u != null && u.Team == Team.Player;
         bool hasTargets = interactive && g.HasAnyTarget(u);
 
-        // THE SLOT MAP. Every verb has one cell for the whole mission, so a hand can learn it:
+        // THE SLOT MAP. Every verb has one cell for the whole campaign, so a hand can learn it:
         //
-        //   [ FIRE ][ ABILITY ][ OVERWATCH ][ HUNKER ]   GRENADE   ITEM    SHOVE   DRAG
-        //                                                FOCUS     BRACE   VAULT   RELOAD
+        //   [ FIRE ][ OVERWATCH ][ HUNKER ][ FRAG ][ RELOAD ] | [ SIGNATURE ][ UTILITY ][ 7 ][ 8 ]
         //
-        // The four big ones are what most turns are made of; the tray holds the rest. A cell a soldier
-        // cannot fill, or a lesson has not reached, stays empty and its neighbours stay put.
+        // A rookie has the first five; each later rank fills the next cell and moves nobody. 7 and 8 are
+        // for the second verb and the capstone.
         //
         // Verbs the SITUATION offers stand in their own row above, and only while they can be used:
         // the objective's, the way out, a squadmate bleeding out. Each keeps its own column there, so
         // one arriving never moves another.
         bool can = interactive && u.CanAct;
-        bool gun = can && u.Ammo > 0;
+        bool gun = can && u.Ammo > 0, watch = interactive && Game.CanWatch(u);
         var ab = u != null ? u.Ability : AbilityKind.None;
-        var cells = new (string id, string label, string widest, string key, bool enabled, bool sel)[]
+        string Charges(string name, int n) => n > 1 ? $"{name} x{n}" : name;
+        var cells = new (string id, string label, string key, bool enabled, bool sel)[]
         {
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
-            ("shoot", "FIRE", null, "1", gun && hasTargets, g.AimMode),
-            ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, u.AbilityName + " (9)", "5",
+            ("shoot", "FIRE", "1", gun && hasTargets && !g.AttackSpent(u), g.AimMode),
+            ("overwatch", "OVERWATCH", "2", watch, g.Armed("watch") || (u != null && u.OnOverwatch)),
+            ("hunker", "HUNKER", "3", can, u != null && u.Hunkered),
+            ("grenade", Charges("FRAG", u?.Grenades ?? 0), "4", interactive && g.CanThrowFrag(u), g.Armed("grenade")),
+            ("reload", "RELOAD", "R", can && u.Ammo < u.Weapon.Clip, false),
+            ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, "5",
                 interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
-            ("overwatch", "OVERWATCH", null, "2", gun, false),
-            ("hunker", "HUNKER", null, "3", can, u != null && u.Hunkered),
-            ("grenade", "GRENADE", null, "4", interactive && g.CanThrowFrag(u), g.Armed("grenade")),
-            u == null || u.Item == ItemKind.None ? default : ("item", u.ItemName, "INCENDIARY", "6", interactive && g.CanUseItem(u), g.Armed("item")),
-            ("shove", "SHOVE", null, "8", interactive && g.CanShove(u), g.Armed("shove")),
-            ("drag", "DRAG", null, "7", interactive && g.CanDrag(u), g.Armed("drag")),
-            ("focusow", "FOCUS", null, "F", gun, false),          // braced cone watch
-            ("brace", "BRACE", null, "B", gun, false),            // disrupting interrupt watch
-            ("vault", "VAULT", null, "9", interactive && g.CanVault(u), g.Armed("vault")),
-            ("reload", "RELOAD", null, "R", can && u.Ammo < u.Weapon.Clip, false),
+            u == null || u.Item == ItemKind.None ? default : ("item", Charges(u.ItemName, u.ItemCharge), "6", interactive && g.CanUseItem(u), g.Armed("item")),
         };
-        const int primaries = 4, cols = 4;
-        const float bh = 40, gapX = 6, gapY = 6, groupGap = 14;
+        const int slots = 9, basics = 5;
+        const float bh = 40, gapX = 6, gapY = 6, groupGap = 14, slotH = 68;
         const float bx0 = 300;
         float right = Cfg.ScreenW - 20;
         float NeedW(string label, string key) => ActionIconZone + Cfg.Measure(label, ActionLabelFs, 1f).X + Cfg.Measure(key, 12, 1f).X + 14 + 10;
+        float slotW = (right - bx0 - groupGap - gapX * (slots - 1)) / slots;
 
-        var colW = new float[cols];
-        for (int i = primaries; i < cells.Length; i++)
-            if (cells[i].id != null) colW[(i - primaries) % cols] = MathF.Max(colW[(i - primaries) % cols], NeedW(cells[i].widest ?? cells[i].label, cells[i].key));
-        colW[1] = MathF.Max(colW[1], NeedW("INCENDIARY", "6"));   // the item column is as wide for a soldier without one
-        float trayW = colW.Sum() + gapX * (cols - 1);
-        float bigW = MathF.Min(132f, (right - bx0 - groupGap - trayW - gapX * (primaries - 1)) / primaries);
-
-        float yBase = y + 26, yTop = yBase - bh - gapY;
+        float yBase = y + 26, yTop = yBase + bh - slotH;
         var btns = new System.Collections.Generic.List<UiButton>();
+        float barRight = bx0 + basics * slotW + (basics - 1) * gapX;     // as far as this soldier's verbs reach
         for (int i = 0; i < cells.Length; i++)
         {
             var c = cells[i];
-            if (c.id == null || !g.VerbRevealed(c.id)) continue;
-            Rectangle r;
-            // with no signature verb there is no cell for one: FIRE takes the room, and nobody else moves
-            if (i < primaries) r = new Rectangle(bx0 + i * (bigW + gapX), yTop, i == 0 && ab == AbilityKind.None ? bigW * 2 + gapX : bigW, bh * 2 + gapY);
-            else
-            {
-                int col = (i - primaries) % cols, row = (i - primaries) / cols;
-                float x = right - trayW;
-                for (int k = 0; k < col; k++) x += colW[k] + gapX;
-                r = new Rectangle(x, row == 0 ? yTop : yBase, colW[col], bh);
-            }
-            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = i < primaries });
+            if (c.id == null) continue;
+            var r = new Rectangle(bx0 + i * (slotW + gapX) + (i >= basics ? groupGap : 0), yTop, slotW, slotH);
+            barRight = MathF.Max(barRight, r.X + slotW);
+            if (!g.VerbRevealed(c.id)) continue;
+            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = true });
         }
 
         // The situation's row. `slot` is whether this mission can ever offer the verb (its column is
@@ -1696,12 +1681,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 x += w + gapX;
             }
             // STABILIZE shows, dark, from the moment somebody is down: that there is an answer is news.
-            Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
+            if (Game.Carry)
+                Offer(true, u?.Carrying != null || g.Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null), "stabilize", u?.Carrying != null ? "SET DOWN" : "TEND", "SET DOWN", "E", Pal.Good,
+                    interactive && (g.CanSetDown(u) || g.TendTarget(u) != null));
+            else Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
             Offer(g.HasHackAction, interactive && g.CanHack(u), "hack", g.RelayStage ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold);
-            Offer(g.HasExtractAction, interactive && g.CanExtract(u), "extract", "EXTRACT", null, "X", Pal.VipGold);
-            Offer(g.HasBeaconAction, !g.BeaconPlanted && interactive && g.CanBeacon(u), "beacon", "BEACON", null, "G", Pal.VipGold);
             Offer(g.ExtractionLive, interactive && g.CanBoard(u), "board", "BOARD", null, "J", Pal.Good);
             Offer(g.ExtractionLive, interactive && g.CanCallEvac, "callevac", g.Aboard.Count > 0 ? $"CALL EVAC ({g.Aboard.Count})" : "CALL EVAC", "CALL EVAC (9)", "Z", Pal.Good);
+            // what a restore flag brings back
+            void Old(string id, string label, string key, bool now) => Offer(!Game.VerbCut(id), interactive && now, id, label, null, key, Pal.Friend);
+            Old("extract", "EXTRACT", "X", g.HasExtractAction && g.CanExtract(u));
+            Old("beacon", "BEACON", "G", g.HasBeaconAction && !g.BeaconPlanted && g.CanBeacon(u));
+            Old("focusow", "FOCUS", "F", watch); Old("brace", "BRACE", "B", watch);
+            Old("shove", "SHOVE", "8", g.CanShove(u)); Old("drag", "DRAG", "7", g.CanDrag(u)); Old("vault", "VAULT", "9", g.CanVault(u));
             // The way out of the staged onboarding bar is always there while the staging is.
             Offer(g.OnboardingActive, true, "showall", g.ShowAllVerbs ? "ALL VERBS" : "SHOW ALL", "ALL VERBS", "V", Pal.PanelBd);
         }
@@ -1714,7 +1706,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // dim is truly per-button, the floor is 0.45 (labels stay legible), and dormant pods
         // don't count as cover-worthy. Mousing over the bar restores it instantly — it never
         // stops being interactive; it just yields visually while the board needs the pixels.
-        var barRect = new Rectangle(bx0, yTop, right - bx0, (yBase + bh) - yTop);
+        var barRect = new Rectangle(bx0, yTop, barRight - bx0, slotH);
         bool mouseOnBar = Raylib.CheckCollisionPointRec(Mouse(), barRect);
         // W5 (audit visual-7): ONE backing plate under the whole bar. Twelve chips floating over
         // the battlefield with board texture and gold overlay lines running between them was the
@@ -1763,6 +1755,18 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (!mouseOnBar && (tutDimAll || (lessonVerb != null && b.Id != lessonVerb)))
                 dim = Math.Min(dim, 0.45f);
             DrawActionButton(b, dim);
+        }
+
+        // An armed verb says what it wants, in one line over the bar.
+        if (g.Arming?.Hint is { } hint && u != null)
+        {
+            string line = hint(g, u) + "    ESC puts it away";
+            var m = Cfg.Measure(line, 14, 1f);
+            _barTop -= 30f;
+            var box = new Rectangle(bx0 - 8, _barTop, m.X + 24, 24);
+            Raylib.DrawRectangleRec(box, Pal.RGBA(8, 12, 17, 225));
+            Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), g.Arming.Ink());
+            Cfg.Text(line, new Vector2(box.X + 12, box.Y + 5), 14, 1f, Pal.Txt);
         }
 
         DrawActionHelp(g);
@@ -2252,12 +2256,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         switch (id)
         {
             case "shoot": return "Aimed shot at a target in range + line of sight. Full aim, costs 1 action and does NOT end the turn — keep your other action to reposition (one shot/turn).";
-            case "grenade": return "Lob a grenade: AoE that ignores cover, hits both teams, clears low cover.";
+            case "grenade": return $"Throw a frag: always hits, a 3x3 blast on both teams, and it breaks low cover. One a mission. "
+                + (Game.ThrowIsAction ? "1 action; it is this turn's attack, so shoot OR throw - then move." : "Ends the turn.");
             case "shove": return "Shove an adjacent enemy 1 tile back (breaks its overwatch + exposes it). Blocked = collision damage. 1 action, won't end your turn, once/turn.";
+            case "stabilize" when Game.Carry:
+                return g?.Selected?.Carrying != null
+                    ? "Set them down on a free tile beside you. Free. They stay stable. BOARD takes you both out."
+                    : "Pick up a DOWNED squadmate beside you. The bleeding stops and nothing can hurt them while you carry them - but you move at half speed and cannot attack. 1 action. [E] again sets them down.";
             case "stabilize": return "Stop an adjacent DOWNED soldier's bleed-out - the timer freezes and they hold on (still down: drag them, or win the field and they recover). A corpsman's PATCH gets them back up. 1 action, won't end your turn.";
             case "drag": return "Pull an adjacent ally 1 tile toward you (saves wounded, carries the downed, speeds the march to evac). 1 action, won't end your turn, once/turn.";
             case "vault": return "Leap an adjacent cover tile to the open floor beyond it - cross an impassable screen to flank or escape. 1 action, won't end your turn, once/turn.";
-            case "overwatch": return "Watch: fire a reaction shot at the first foe that moves in sight.";
+            case "overwatch": return Game.VerbMerge
+                ? $"Fire at the first foe that moves in sight, on their turn. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn."
+                : "Watch: fire a reaction shot at the first foe that moves in sight.";
             case "focusow": return "Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone.";
             case "brace": return "Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill.";
             case "hunker": return "Hunker down for extra cover defense; you can't be crit.";
