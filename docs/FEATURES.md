@@ -193,6 +193,12 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Run-end payoff (AGENCY W1):** rich VICTORY/RUN OVER summary card (`Hud.DrawEndScreen`) — stat slabs +
   SURVIVING SQUAD (MVP) + KIA MEMORIAL (`Run.Memorial`/`FallenRec`, not persisted) + `Fx.VictoryBurst`
   flourish on the final win. `SIGHTLINE_SUMMARY`.
+- **THE ROOKIE BAR AND THE LOADOUT (power curve, steps 4 and 5):** a rookie has five verbs: FIRE, OVERWATCH (`[2]` again =
+  all round, a click = one lane at +15), HUNKER, FRAG, RELOAD. SHOVE is GRAPPLE on somebody beside you, STABILIZE and DRAG are
+  TEND (lift, carry, set down), VAULT and CLIMB are TRAVERSE, BRACE is a talent. Every aimed verb is a row in `Game.TargetVerbs`
+  (`Game.Targeting.cs`). A soldier wears mods x1 (x2 from rank 4), utilities x1 (x2 from rank 2) and a rig; the LOADOUT board
+  moves everything for free between missions and gear is lost with its owner (`Gear.cs`, `Game.Loadout.cs`). Restore flags:
+  `SIGHTLINE_THROWCOST`, `_CARRY`, `_TRAVERSE`, `_VERBMERGE`, `_GEARSLOTS` `=0`. Shots: `SIGHTLINE_LOADOUTSHOT`, `SIGHTLINE_ARMSHOT`.
 - **ARMORY + meaningful ATTRITION (AGENCY W2):** spend Intel at the requisition ARMORY sub-screen to re-arm a
   soldier from their class's thematic weapon pool (`Weapon.ArmoryOptions`, `Game.DoRearm`); chosen weapon
   persists on the `Run.Squad` unit. Recruits TRICKLE (1/barracks above a floor of 3 — `Run.RecruitsPerBarracks/

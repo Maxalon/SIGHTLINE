@@ -54,7 +54,7 @@ public partial class Game
         S("hold", g.HeldRounds > 0); S("hack", g.HackProgress > 0); S("charges", g.SabotageBlown.Count > 0);
         S("overwatch", all.Any(u => u.OnOverwatch)); S("status", all.Any(u => u.Statuses.Count > 0));
         S("siege", g.Enemies.Any(e => e.ChargeTurns > 0));
-        S("enemy-phase", g.Phase == Phase.EnemyTurn); S("dead", g.Players.Any(p => !p.Alive));
+        S("enemy-phase", g.Phase == Phase.EnemyTurn); S("carrying", g.Players.Any(p => p.Carrying is { } b && b.CarriedBy == p && g.Players.Contains(b))); S("dead", g.Players.Any(p => !p.Alive));
         S("scanned", Vision.Enabled);
         S("mid-turn", g.Phase == Phase.PlayerTurn && g.Players.Any(p => p.Alive && !p.IsVip && p.ActionsLeft < 2) && g.Players.Any(p => p.CanAct));
         return l;
@@ -176,7 +176,7 @@ public partial class Game
             if (loads < 100 && only == null) fails.Add($"vacuous: {loads} loads");
             if (only == null)
                 foreach (var want in new[] { "aboard", "downed", "smoke", "fire", "broken-cover", "doors", "reinforced", "wave-due", "patrol", "hunting", "concealed", "captive-freed",
-                                             "loot-carried", "evac-open", "finale-1", "finale-2", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn" })
+                                             "loot-carried", "evac-open", "finale-1", "finale-2", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying" })
                     if (!seen.ContainsKey(want)) fails.Add("vacuous: no snapshot was loaded with " + want);
         }
         catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message + ex.StackTrace); }

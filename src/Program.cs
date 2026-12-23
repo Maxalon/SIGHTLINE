@@ -252,6 +252,13 @@ public static class Program
         }
         // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
+        // SIGHTLINE_GEARSLOTS=0: no slots; purchases pick their own soldier, plating and stims stack for good.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_GEARSLOTS") == "0") Gear.Slots = false;
+        // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_THROWCOST") == "0") Game.ThrowIsAction = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CARRY") == "0") Game.Carry = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TRAVERSE") == "0") Game.Traverse = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_VERBMERGE") == "0") Game.VerbMerge = false;
         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
         if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
         // P39 — the confidence shader. =0 draws the same lines with no program bound, which is also
@@ -2200,6 +2207,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ITEM") == "1") game.DebugItem();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOVE") == "1") game.DebugShove();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_MARK") == "1") game.DebugMark();
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMSHOT") is { Length: > 0 } armShot) game.DebugArm(armShot);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_VERB2") == "1") game.DebugVerbs();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_COVER") == "1") game.DebugCover();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_UNITFX") == "1") game.DebugUnitFx();
@@ -2220,6 +2228,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_LOADOUTSHOT") is { Length: > 0 } loadout) game.DebugLoadout(loadout);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_BOON") == "1") game.DebugBoon();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ENDLESSOFFER") == "1") game.DebugEndlessOffer();   // W7: pair with SIGHTLINE_ENDLESS=1
 
@@ -2841,6 +2850,9 @@ public static class Program
         {
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
             ("SIGHTLINE_BOTVERBTEST", Game.BotVerbsSelfTest),
+            ("SIGHTLINE_VERBTEST", Game.VerbSelfTest),
+            ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
+            ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
@@ -3201,7 +3213,7 @@ public static class Program
                 // ---- (b) per-frame shared-tile sweep ----
                 seenThisFrame.Clear();
                 var all = new System.Collections.Generic.List<Unit>();
-                foreach (var u in game.Players) if (u.Alive) all.Add(u);
+                foreach (var u in game.Players) if (u.Alive && u.CarriedBy == null) all.Add(u);   // one on a shoulder stands nowhere
                 foreach (var u in game.Enemies) if (u.Alive) all.Add(u);
                 for (int i = 0; i < all.Count; i++)
                     for (int j = i + 1; j < all.Count; j++)

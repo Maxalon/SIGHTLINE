@@ -426,6 +426,8 @@ public static class EventCatalog
             }
             case EventOutcomeKind.GrantWeaponMod:
             {
+                if (Gear.Slots)
+                    return Gear.Issue(run, UpIds.Of(o.Mod)) is { } taker ? $"{taker.Name} installed {ModName(o.Mod)}" : $"{ModName(o.Mod)} went to the stores";
                 var u = SoldierLackingMod(run, o.Mod);
                 if (u == null) return "no soldier could take the mod";
                 u.InstallMod(o.Mod);
@@ -577,6 +579,7 @@ public static class EventCatalog
             {
                 if (run.Squad.Count <= 1) return "no one can be spared";   // ChoiceLegal gates too
                 var u = HighestRank(run);
+                if (Gear.Slots) Gear.HandIn(run, u);
                 run.Squad.Remove(u);
                 return $"{u.Name} transferred to another cell ({u.RankName})";
             }

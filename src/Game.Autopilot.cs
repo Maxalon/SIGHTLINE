@@ -169,7 +169,8 @@ public partial class Game
         // timer of a body far from the zone would freeze Evac's all-in-zone win too — the bot
         // has no drag-chain carry in v1 (accepted, recorded bot-vs-player gap) — so it lets the
         // timer run instead: cold, but bounded and honest.
-        if (u.ActionsLeft > 0 && !u.IsVip)
+        if (Carry) { if (BotTend(u)) return; }
+        else if (u.ActionsLeft > 0 && !u.IsVip)
         {
             var downAdj = Players.FirstOrDefault(p => p.Alive && p.Downed && p != u
                                 && Util.ChebyDist(u.X, u.Y, p.X, p.Y) <= 1);
@@ -204,7 +205,7 @@ public partial class Game
         // happens on the march/hold routes the combat brain never sees (R4: ITEM ~1/20
         // campaigns with the probe buried in step 2b). A likely kill still comes first; the
         // 1-charge/mission budget bounds the verb no matter which route probes it.
-        if (u.Item == ItemKind.Smoke && u.ItemCharge > 0 && !HasStrongShot(u) && TrySmokeCover(u)) return;
+        if (EachPocket(u, () => u.Item == ItemKind.Smoke && u.ItemCharge > 0 && !HasStrongShot(u) && TrySmokeCover(u))) return;
 
         if (BotSearch && SearchStep()) return;   // the reference player (Game.Reference.cs)
 
@@ -537,7 +538,7 @@ public partial class Game
                     s += Grid.HeightAt(x, y) * 5f;
                     return s;
                 }
-                var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2);
+                var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2, CanTraverse(u));
                 float pbest = SafetyAt(u.X, u.Y); var pvals = new List<float> { pbest };
                 for (int x = 0; x < Grid.W; x++)
                     for (int y = 0; y < Grid.H; y++)
@@ -615,7 +616,7 @@ public partial class Game
     /// ">=2 guns AND no shot AND it's me" conjunction measured ITEM at 0 per ~500 missions.
     bool TrySmokeCover(Unit u)
     {
-        if (u.Item != ItemKind.Smoke || u.ItemCharge <= 0 || u.ActionsLeft <= 0) return false;
+        if (u.Item != ItemKind.Smoke || !CanUseItem(u)) return false;
         Unit coverAlly = null; float worstExp = 6.9f;   // ~one exposed gun (6 + prio*0.5)
         foreach (var p in AlivePlayers())
         {
@@ -630,9 +631,19 @@ public partial class Game
         return true;
     }
 
-    bool TrySmartItem(Unit u)
+    /// Try a bot rule on each utility slot in turn; Item and ItemCharge speak of the one in hand.
+    static bool EachPocket(Unit u, Func<bool> rule)
     {
-        if (u.ItemCharge <= 0 || u.Item == ItemKind.None || u.ActionsLeft <= 0) return false;
+        if (rule()) return true;
+        if (!Gear.Slots) return false;
+        u.ItemSlot = 0;
+        try { return rule(); } finally { u.ItemSlot = 1; }
+    }
+
+    bool TrySmartItem(Unit u) => EachPocket(u, () => TrySmartPocket(u));
+    bool TrySmartPocket(Unit u)
+    {
+        if (!CanUseItem(u)) return false;
         Selected = u;   // IssueItem acts on Selected (already set by SmartStep, set again defensively)
 
         switch (u.Item)
@@ -723,7 +734,7 @@ public partial class Game
         if (cand.Count > 0 && TryMoveTowardTile(u, cand[0].x, cand[0].y)) return true;
         // couldn't advance this turn (path blocked): clear a blocker, blast a squatter, re-arm.
         if (TakeBestShot(u)) return true;
-        if (u.Grenades > 0)
+        if (CanThrowFrag(u))
         {
             // blast a squatter loose — but NEVER if a soldier is in the blast (friendly fire);
             // the very "path jammed" state that got us here often means an ally is close by.
@@ -995,7 +1006,7 @@ public partial class Game
         if (PrepAbility(u)) return true;
         // FUL-5 R7: waves ARRIVE clustered and dig into cover on approach — the covered-pair
         // frag is textbook defend play, and this routine never reached SmartCombatStep's 2a.
-        if (u.Grenades > 0 && !HasStrongShot(u) && SmartGrenade(u, preShot: true)) return true;
+        if (CanThrowFrag(u) && !HasStrongShot(u) && SmartGrenade(u, preShot: true)) return true;
         if (TakeBestShot(u)) return true;
         if (u.Ammo == 0) { DoReload(); return true; }
         // FUL-4 co-fix: "stay put" must not mean "die in place" — a defender whose tile is
@@ -1069,7 +1080,7 @@ public partial class Game
                 AutoShootSmart(u, Hvt); return true;
             }
             if (u.Ammo == 0) { DoReload(); return true; }
-            if (u.Grenades > 0 && CanGrenade(u, Hvt.X, Hvt.Y)
+            if (CanThrowFrag(u) && CanGrenade(u, Hvt.X, Hvt.Y)
                 && !Players.Any(f => f.Alive && Util.ChebyDist(f.X, f.Y, Hvt.X, Hvt.Y) <= 1))
             { IssueGrenade(Hvt.X, Hvt.Y); return true; }       // flush it out of cover
             // can't reach it: drop a close blocker, else maneuver onto the HVT.
@@ -1110,7 +1121,7 @@ public partial class Game
         //      the squad's follow-up. Only pre-empts the gun when no likely kill is on the table
         //      (HasStrongShot) and only for covered clusters (SmartGrenade's preShot gate) — an
         //      exposed cluster still gets shot at first (bullets are free, grenades aren't).
-        if (u.Grenades > 0 && !HasStrongShot(u) && SmartGrenade(u, preShot: true)) return;
+        if (CanThrowFrag(u) && !HasStrongShot(u) && SmartGrenade(u, preShot: true)) return;
 
         // 2 — best shot by expected value (only when it's actually worth firing). SLOPPY: ~15%
         //     of the time mis-judge and skip an otherwise-good shot (a human hesitation) — falls
@@ -1126,7 +1137,7 @@ public partial class Game
         if (u.Ammo == 0 && u.ActionsLeft > 0) { DoReload(); return; }
 
         // 4 — grenade: catch a cluster, or flush a target our gun can't crack.
-        if (u.Grenades > 0 && SmartGrenade(u)) return;
+        if (CanThrowFrag(u) && SmartGrenade(u)) return;
 
         // 4b — FIELD CRAFT (W1): if a badly-wounded ally is within drag reach, pull it one tile
         //      toward us (out of the open / back toward the squad). Bounded once/turn (DraggedThisTurn),
@@ -1231,7 +1242,7 @@ public partial class Game
     /// living foe in range+LoS from there. Returns (null, 0) if no shot exists from the tile.
     (Unit tgt, float val) BestShotFrom(Unit u, int ax, int ay)
     {
-        if (u.Ammo <= 0) return (null, 0f);
+        if (u.Ammo <= 0 || AttackSpent(u)) return (null, 0f);
         Unit best = null; float bestVal = 0f;
         int ox = u.X, oy = u.Y; u.X = ax; u.Y = ay;
         bool can(Unit e)                                  // CanTarget evaluated from (ax,ay)
@@ -1257,7 +1268,7 @@ public partial class Game
     /// (it's a worse-but-legal shot, so the turn still progresses). Read-only.
     Unit SecondBestTarget(Unit u)
     {
-        if (u.Ammo <= 0) return null;
+        if (u.Ammo <= 0 || AttackSpent(u)) return null;
         Unit best = null, second = null; float bv = float.NegativeInfinity, sv = float.NegativeInfinity;
         foreach (var e in Enemies)
         {
@@ -1280,7 +1291,7 @@ public partial class Game
     /// hazard system in the flywheel. Returns true if it fired.
     bool TryShootBarrel(Unit u)
     {
-        if (u.Ammo <= 0 || !u.CanAct) return false;
+        if (u.Ammo <= 0 || !u.CanAct || AttackSpent(u)) return false;
         int bx = -1, by = -1, best = 0;
         for (int x = 0; x < Grid.W; x++)
             for (int y = 0; y < Grid.H; y++)
@@ -1381,7 +1392,7 @@ public partial class Game
             return s;
         }
 
-        var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2);
+        var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2, CanTraverse(u));
         int bx = -1, by = -1; float bestSafety = Safety(u.X, u.Y); float bestExp = curExp;
         for (int x = 0; x < Grid.W; x++)
             for (int y = 0; y < Grid.H; y++)
@@ -1565,7 +1576,7 @@ public partial class Game
     /// Zone-adjacent bodies stay stabilizable: the in-zone EXTRACT pull can haul them aboard.
     bool AutoShouldStabilize(Unit body)
     {
-        if (Objective != Objective.Evac) return true;
+        if (Carry || Objective != Objective.Evac) return true;
         if (Players.Any(p => p.Alive && !p.Downed && !p.IsVip && p.Ability == AbilityKind.Heal)) return true;
         return DistToEvac(body.X, body.Y) <= 1;
     }
@@ -1579,7 +1590,7 @@ public partial class Game
     /// single-target acceptances.
     bool SmartGrenade(Unit u, bool preShot = false)
     {
-        if (u.Grenades <= 0) return false;
+        if (!CanThrowFrag(u)) return false;
         int bx = -1, by = -1, bestHits = 0; bool bestCovered = false; float bestPrio = 0f;
         foreach (var e in AliveEnemies())
         {
@@ -1591,7 +1602,7 @@ public partial class Game
             var odds = SmartOdds(u, u.X, u.Y, e);
             bool covered = odds.CoverLevel >= 1 || odds.HitChance < 45;
             float prio = PriorityWeight(e);
-            if (preShot && (hits < 2 || !covered)) continue;        // FUL-5: pre-shot wants covered clusters only
+            if (preShot && (hits < 2 || (!covered && !ThrowIsAction))) continue;   // before the gun: clusters only
             if (hits > bestHits || (hits == bestHits && prio > bestPrio))
             { bestHits = hits; bx = e.X; by = e.Y; bestCovered = covered; bestPrio = prio; }
         }
@@ -1839,7 +1850,7 @@ public partial class Game
     /// veto needs it without issuing). See TryBraceRushers for the rationale.
     bool RusherBraceWorthy(Unit u)
     {
-        if (u.Ammo <= 0 || u.ActionsLeft <= 0 || u.HasStatus(StatusKind.Disoriented)) return false;
+        if (VerbMerge || u.Ammo <= 0 || u.ActionsLeft <= 0 || u.HasStatus(StatusKind.Disoriented)) return false;
         var inbound = Enemies.Where(e => e.Alive && e.Active && IsRusherCls(e.Cls)
             && Util.TileDist(u.X, u.Y, e.X, e.Y) <= e.Mobility + 2).ToList();
         if (inbound.Count == 0) return false;
@@ -1856,7 +1867,7 @@ public partial class Game
 
     bool HoldOverwatch(Unit u)
     {
-        if (u.Ammo <= 0 || u.ActionsLeft <= 0 || u.HasStatus(StatusKind.Disoriented)) return false;
+        if (!CanWatch(u) || u.HasStatus(StatusKind.Disoriented)) return false;
         // a foe that's active and within a turn's move + weapon reach is a credible pusher.
         var pushers = Enemies.Where(e => e.Alive && e.Active
             && Util.TileDist(u.X, u.Y, e.X, e.Y) <= e.Weapon.MaxRange + e.Mobility).ToList();
@@ -1879,7 +1890,7 @@ public partial class Game
         // worthwhile shot exists from this tile (the spec's "no >=60% kill shot" is structural).
         var rushers = pushers.Where(e => IsRusherCls(e.Cls)).ToList();
         bool rusherInbound = rushers.Count >= 2 || rushers.Any(e => e.Hp > u.Weapon.DmgMax);
-        if ((cantKillOnReaction && woundedUnderThreat) || rusherInbound) { DoBrace(); return true; }
+        if (!VerbMerge && ((cantKillOnReaction && woundedUnderThreat) || rusherInbound)) { DoBrace(); return true; }
         // W2 FOCUS probe (mirrors the BRACE probe's shape): when EVERY credible pusher approaches
         // down ONE lane — all inside a single 90-degree cone centred on the nearest pusher — the
         // focused watch strictly dominates the wide one (+Combat.FocusOwAim on the reaction, and
@@ -1996,6 +2007,8 @@ public partial class Game
                     && Util.TileDist(p.X, p.Y, e.X, e.Y) <= AlertRange + 1))) { BreakConcealment(); return; }
         }
 
+        if (Carry && BotTend(u)) return;
+
         // EVAC objective: get everyone to the extraction zone
         if (Objective == Objective.Steal && SmartSteal(u)) return;   // B4
         if (Objective == Objective.Evac || EvacOpen)   // B2: an opened task evac routes the same way
@@ -2012,7 +2025,7 @@ public partial class Game
             var et = FirstTargetFor(u);
             if (et != null && u.Ammo > 0) { IssueShoot(et); return; }
             // an enemy squatting on the extraction zone: blast it loose
-            if (u.Grenades > 0)
+            if (CanThrowFrag(u))
             {
                 var blocker = AliveEnemies()
                     .Where(e => EvacZone.Contains((e.X, e.Y)) && Util.TileDist(u.X, u.Y, e.X, e.Y) <= GrenadeRange)
@@ -2126,7 +2139,7 @@ public partial class Game
             {
                 if (u.Ammo > 0 && CanTarget(u, Hvt)) { AutoShoot(u, Hvt); return; }     // kill the target
                 if (u.Ammo == 0) { DoReload(); return; }
-                if (u.Grenades > 0 && Util.TileDist(u.X, u.Y, Hvt.X, Hvt.Y) <= GrenadeRange
+                if (CanThrowFrag(u) && Util.TileDist(u.X, u.Y, Hvt.X, Hvt.Y) <= GrenadeRange
                     && !Players.Any(f => f.Alive && Util.ChebyDist(f.X, f.Y, Hvt.X, Hvt.Y) <= 1))
                 { IssueGrenade(Hvt.X, Hvt.Y); return; }                                  // flush it out
                 // can't hit it yet: shoot anything blocking the path, else close on the HVT
@@ -2187,27 +2200,27 @@ public partial class Game
         if (u.Ammo == 0) { DoReload(); return; }
 
         // (test) deploy the class utility item to keep its path covered
-        if (u.ItemCharge > 0 && Util.Roll(30))
+        if (EachPocket(u, () =>
         {
+            if (u.Item == ItemKind.None || u.ItemCharge <= 0 || !Util.Roll(30)) return false;
             if (u.Item == ItemKind.Barricade)
             {
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dy = -1; dy <= 1; dy++)
                     {
                         int nx = u.X + dx, ny = u.Y + dy;
-                        if ((dx != 0 || dy != 0) && ItemTargetOk(u, nx, ny)) { IssueItem(nx, ny); return; }
+                        if ((dx != 0 || dy != 0) && ItemTargetOk(u, nx, ny)) { IssueItem(nx, ny); return true; }
                     }
+                return false;
             }
-            else
-            {
-                var near = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ItemRange)
-                                         .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
-                if (near != null) { IssueItem(near.X, near.Y); return; }
-            }
-        }
+            var at = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ItemRange)
+                                   .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
+            if (at != null) IssueItem(at.X, at.Y);
+            return at != null;
+        })) return;
 
         // lob a grenade at any hostile in range (exercises the AoE path)
-        if (u.Grenades > 0)
+        if (CanThrowFrag(u))
         {
             var near = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= GrenadeRange)
                                      .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
@@ -2234,7 +2247,7 @@ public partial class Game
     bool TryMoveTowardTile(Unit u, int gx, int gy)
     {
         if (MoveCost == null) return false;
-        var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999);
+        var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999, CanTraverse(u));
         int my = gd[u.X, u.Y];
         int bx = -1, by = -1, best = int.MaxValue;
         var reachable = new List<(int, int)>();

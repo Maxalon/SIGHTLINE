@@ -12,13 +12,16 @@ public partial class Game
     {
         if (g.Phase != Phase.PlayerTurn || !g._refundedThisTurn.Add(u)) return false;
         u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1);
-        u.FiredThisTurn = false;   // a refund re-enables firing
+        u.FiredThisTurn = false; u.ThrewThisTurn = false;   // a refund re-enables the attack
         return true;
     }
 
     public static void UpGrenadier(UpCtx c)
     {
-        if (c.Actor.Grenades < Upgrades.Grenades(c.Actor)) c.Actor.Grenades++;
+        if (c.Actor.Grenades >= Upgrades.Grenades(c.Actor)) return;
+        if (Game.ThrowIsAction && c.Actor.RestockedThisTurn) return;   // a throw no longer ends the turn, so once a turn
+        c.Actor.RestockedThisTurn = true;
+        c.Actor.Grenades++;
     }
 
     public static void UpScavenger(UpCtx c)
