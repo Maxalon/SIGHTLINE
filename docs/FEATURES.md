@@ -366,6 +366,12 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Run save/load:** the campaign is checkpointed to the OS user-data dir at each
   mission start (`src/SaveGame.cs`); the intro offers **CONTINUE RUN** (key C) to
   resume. The save is cleared when a run ends.
+- **Mid-mission save:** in the campaign the fight is written as a turn begins, after every order, and as the turn is ended
+  (`mission.sav`, `src/MissionState.cs`, `src/MissionCodec.cs`, `src/MissionSave.cs`,
+  `src/Game.MissionSave.cs`). CONTINUE RUN names the place ("MISSION 5, TURN 7") and brings back the
+  board, the units, what each side knows, the objective and the dice. No manual save. The other modes
+  save nothing mid-fight. A new field is saved by itself or the test names it. (`SIGHTLINE_MISSIONSAVETEST`,
+  `SIGHTLINE_TWINTEST`; rules and reasons in `docs/DESIGN.md` §5.1.)
 - **Intel currency + requisition shop:** each cleared mission grants `Intel`
   (`Run.Intel`, persisted); the barracks opens with a REQUISITION screen to spend it
   on a medkit, +2 max HP, or a bonus perk before choosing the next deployment.
@@ -927,11 +933,9 @@ branch point.
   under the SALVAGE slab, and a **"N JOIN THE RESERVE - recallable at the next draft"** header on
   SURVIVING SQUAD with each survivor's `MetaProg.RecallCost`. `Game.EndReserve` is the DELTA of
   `SaveGame.VeteranCount()` across the award, so the card can never over-claim.
-- **QUIT TO DESKTOP.** `[Q]` on the pause card (arm-then-confirm, with "the current mission
-  restarts from its start") and on the main menu (no confirm). `Game.QuitRequested` breaks the
-  frame loop; the path writes nothing, deletes nothing and leaves the mission-start checkpoint and
-  `meta.json` untouched. The mid-mission-checkpoint question is answered on the record in
-  `docs/DESIGN.md` §5.1 (deferred, with the argument and the revisit conditions).
+- **QUIT TO DESKTOP.** `[Q]` on the pause card (arm-then-confirm, with "you resume at the
+  start of this turn", or "the current mission restarts from its start" when no turn is on disk) and on the main menu (no confirm). `Game.QuitRequested` breaks the
+  frame loop; the path writes nothing, deletes nothing and leaves the save files untouched.
   (`SIGHTLINE_QUITTEST`.)
 - **SETTINGS EVERYWHERE.** The pause card is also a SETTINGS card outside a fight: the main menu's
   SETTINGS door (`[O]` or Escape; `Hud.IntroSettingsBtn`) and Escape in the BARRACKS open it, titled

@@ -67,6 +67,11 @@ public static partial class SaveGame
     // external edit still forces a re-validation. Cleared implicitly when the file goes away.
     static long _existsTicks = -1, _existsLen = -1;
     static bool _existsVerdict;
+    static int _atMission; static bool _atBarracks;
+    /// Where CONTINUE resumes, for the menu; null with no save. Reads what `Exists` last found.
+    public static string ResumeLine =>
+        ExistsPin == true ? Game.ResumeLabel(new MissionSave.Info(10, 12, true), 10, false)     // the widest one
+        : Exists ? Game.ResumeLabel(MissionSave.Peek(), _atMission, _atBarracks) : null;
 
     /// Drop the memoised Exists verdict. Called after every write/delete of save.json so a rewrite
     /// that happens to land the same (write-time, length) as the previous file can never be judged
@@ -94,7 +99,9 @@ public static partial class SaveGame
                 long ticks = fi.LastWriteTimeUtc.Ticks, len = fi.Length;
                 if (ticks == _existsTicks && len == _existsLen) return _existsVerdict;
                 _existsTicks = ticks; _existsLen = len;
-                return _existsVerdict = (Load() != null);
+                var run = Load();
+                (_atMission, _atBarracks) = run == null ? (0, false) : (run.Mission, run.AtBarracks);
+                return _existsVerdict = run != null;
             }
             catch { return false; }
         }
@@ -242,13 +249,15 @@ public static partial class SaveGame
     /// player-data file by hand. Same contract — .tmp then rename, never a truncate in place.
     public static void WriteAtomicPublic(string path, string text) => WriteAtomic(path, text);
 
-    internal static void WriteAtomic(string path, string text)
+    internal static void WriteAtomic(string path, string text) => WriteAtomic(path, new System.Text.UTF8Encoding(false).GetBytes(text));
+
+    internal static void WriteAtomic(string path, byte[] bytes)
     {
         string tmp = path + ".tmp";
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(tmp, text);
+            File.WriteAllBytes(tmp, bytes);
             File.Move(tmp, path, overwrite: true);
         }
         catch
@@ -262,6 +271,7 @@ public static partial class SaveGame
     public static void Delete()
     {
         try { if (File.Exists(FilePath)) File.Delete(FilePath); } catch { /* best effort */ }
+        MissionSave.Drop();
         InvalidateExistsCache();
     }
 
@@ -273,6 +283,7 @@ public static partial class SaveGame
             // Atomic write (WriteAtomic: .tmp then rename), so a crash or torn write mid-save
             // can never leave a half-written save.json behind.
             WriteAtomic(FilePath, JsonSerializer.Serialize(ToDto(run), SaveJson.Default.RunDto));
+            MissionSave.Drop();
             InvalidateExistsCache();
         }
         catch { /* a failed save must never crash the game */ }

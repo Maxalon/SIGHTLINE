@@ -2914,6 +2914,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             OverlayBtn2 = new Rectangle(W / 2 - bw - gap / 2, by, bw, 50);
             OverlayBtn  = new Rectangle(W / 2 + gap / 2, by, bw, 50);
             DrawOverlayButton(OverlayBtn2, secondBtn, Pal.Friend, IntroDoorKey("continue"), btnIn);
+            string where = SaveGame.ResumeLine;   // "MISSION 5, TURN 7"
+            Cfg.Text(where, new Vector2((int)(OverlayBtn2.X + bw / 2 - Cfg.Measure(where, 12, 1f).X / 2), by + 34), 12, 1f, Raylib.Fade(Pal.RGBA(3, 18, 26), btnIn));
             DrawOverlayButton(OverlayBtn, btn, Pal.Friend, IntroDoorKey("deploy"), btnIn);
         }
         else

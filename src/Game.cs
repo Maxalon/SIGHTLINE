@@ -2581,7 +2581,8 @@ public partial class Game
         // W9 review fix: commit the barracks' PENDING salvage spends (scar rehab / slate re-roll)
         // immediately BEFORE the checkpoint — the sink's goods (the removed scar) become durable in
         // the very save that follows, so the charge and the goods persist together or not at all.
-        if (!NoPersist && Mode == GameMode.Campaign)
+        _checkpointDue = true;
+        if (!NoPersist && Mode == GameMode.Campaign && !_resuming)
         {
             CommitPendingSalvage();
             _run.PrepFaction = boughtPrep;
@@ -2699,6 +2700,18 @@ public partial class Game
             _run.GenerateOffers(n + 1);
             OpenBarracks();
             return true;
+        }
+        var snap = DecodeMission(MissionSave.Open());
+        if (snap != null)
+        {
+            // SetupMission clears the last game's screen, camera and voices; then the fight goes on top
+            try { RestoreMission(snap, n); return true; }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine("MISSION SAVE: " + e.Message);
+                MissionSave.Drop();
+                return ContinueRun();      // without it: the start of the mission
+            }
         }
         SetupMission(n);
         return true;
@@ -2931,8 +2944,10 @@ public partial class Game
             // so harness batches keep their zero-assist invariant.
             if (!NoPersist) { _metaLossStreak = _run.LossStreak; SaveGame.SaveMetaLossStreak(_run.LossStreak); }
             // W3 WAR ROOM: bank salvage, enshrine the victorious squad + fallen, and check achievements.
+            // The run leaves the disk first, as in LoseRun: a crash in between must not pay it twice.
+            if (!NoPersist) SaveGame.Delete();
             AwardMetaRunEnd(true);
-            Phase = Phase.Win; Audio.Play("win"); Audio.PlayStinger("victory"); if (!NoPersist) SaveGame.Delete();
+            Phase = Phase.Win; Audio.Play("win"); Audio.PlayStinger("victory");
             // VICTORY FLOURISH: a celebratory burst over the board (each surviving soldier cheers,
             // plus a centre fountain) the instant the final mission falls. The end-screen card then
             // takes over with its own confetti. Presentation only.
@@ -3025,9 +3040,9 @@ public partial class Game
     // ── W5 THE DOORS (audit wildcard-3) ───────────────────────────────────────────────────────
     /// Set when the player has confirmed QUIT TO DESKTOP; Program's frame loop breaks on it.
     /// The quit path is deliberately INERT with respect to persistence: it writes nothing, deletes
-    /// nothing, and touches neither save.json nor meta.json. The campaign checkpoint is written at
-    /// MISSION START (SetupMission), so quitting mid-mission resumes that mission from its start —
-    /// which is exactly what the confirm text says out loud. SIGHTLINE_QUITTEST pins all of it.
+    /// nothing, and touches none of the save files. What CONTINUE comes back to was written as the turn
+    /// began (Game.MissionSave.cs) and at the mission's start (SetupMission), and the confirm text says
+    /// which of the two it is. SIGHTLINE_QUITTEST and MISSIONSAVETEST pin it.
     public bool QuitRequested;
     /// One-click-arms, two-clicks-quits. Disarmed by any other pause interaction and by closing the
     /// pause card, so a stray click can never take the window down mid-fight.
@@ -4530,8 +4545,11 @@ public partial class Game
             // the visual playback without touching the autopilot/sim timers elsewhere in Update.
             bool done = a.Update(this, t * AnimSpeed);
             if (done && _anims.Count > 0 && _anims[0] == a) _anims.RemoveAt(0);
+            if (_anims.Count == 0) _actionDue = true;
             return;
         }
+
+        CheckpointIfDue();   // the mission snapshot (Game.MissionSave.cs)
 
         switch (Phase)
         {
@@ -4771,16 +4789,16 @@ public partial class Game
     // play. The perturbation RNG (_sloppyRng) is seeded deterministically per run (SeedSloppy)
     // so a batch is reproducible. A coin-flip helper that's a no-op unless sloppy is on.
     public bool SmartSloppy;
-    System.Random _sloppyRng;
+    Dice _sloppyRng;
     /// Seed the sloppy-policy RNG from the campaign index so runs are reproducible. Called by
     /// the balance batch right after constructing the Game; harmless if SmartSloppy is off.
-    public void SeedSloppy(int seed) => _sloppyRng = new System.Random(seed);
+    public void SeedSloppy(int seed) => _sloppyRng = new Dice(seed);
     /// True with probability pct ONLY when the sloppy policy is active — the single gate every
     /// SmartStep perturbation routes through (so greedy play is byte-for-byte the optimal path).
     bool Slip(int pct)
     {
         if (!SmartSloppy) return false;
-        _sloppyRng ??= new System.Random(12345);
+        _sloppyRng ??= new Dice(12345);
         return _sloppyRng.Next(100) < pct;
     }
     /// W2: a sloppy-only index draw (0..n-1) off the SAME deterministic perturbation stream as
@@ -4788,7 +4806,7 @@ public partial class Game
     /// after a Slip() returned true, so the greedy policy never touches the stream.
     int SlipPick(int n)
     {
-        _sloppyRng ??= new System.Random(12345);
+        _sloppyRng ??= new Dice(12345);
         return n <= 1 ? 0 : _sloppyRng.Next(n);
     }
 
@@ -5738,7 +5756,7 @@ public partial class Game
     public bool CardCanAbandon => CardInFight || (Phase == Phase.Barracks && Mode == GameMode.Endless);
 
     /// The honest sentence under an ARMED quit, per phase AND per mode. In a campaign fight the
-    /// checkpoint is the mission start (QUITTEST proves the quit path never rewrites it). In the
+    /// checkpoint is the turn on disk, or the mission start without one (the quit path writes neither). In the
     /// BARRACKS the checkpoint is the arrival in this barracks (EnterBarracks saves the won mission),
     /// so the picks made since are what a quit costs there. LAST STAND / SKIRMISH / DAILY / TRAINING never write save.json
     /// (SetupMission's checkpoint is Campaign-only; Game.Endless.cs), and their one persisted
@@ -5756,6 +5774,8 @@ public partial class Game
         : Mode == GameMode.Skirmish ? (DailyMode ? "today's run is not recorded - retry any time"
                                                  : "nothing is saved - the fight simply ends here")
         : Phase == Phase.Barracks ? "the win is saved - picks made here are not"
+        : MissionSave.Peek() is { } at && at.Mission == _run.Mission && at.Turn == _turnCount
+            ? (at.EnemyPhase ? "you resume where this enemy turn began" : "you resume right here")
         : "the current mission restarts from its start";
 
     /// One Escape press, exactly as `Update` reads it: cancels a targeting mode first; otherwise
@@ -7303,6 +7323,7 @@ public partial class Game
         ClearIntent();
         ShowBanner("ENEMY TURN", true, Audio.CueFor(Audio.GameEvent.EnemyTurn));
         Enqueue(new WaitAnim(0.5f), Team.Enemy);
+        _checkpointDue = true;   // an ended turn stays ended
     }
 
     /// SIGNAL W8 — the per-enemy turn-boundary step, factored out of EndPlayerTurn so MORALETEST
@@ -7376,6 +7397,7 @@ public partial class Game
         CountHold();
         WardFalls();
         MaybeWithdrawalTrickle();   // B3: the withdrawal is opposed once the asset is reached
+        _checkpointDue = true;
     }
 
     /// FUL-4: DEFEND wave-edge telegraph, ONE PLAYER TURN ahead of the wave acting — this turn

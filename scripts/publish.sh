@@ -123,7 +123,8 @@ if [ -x "$OUT/Sightline" ] && [ "$RID" = "linux-x64" ]; then
   # single-file binary a player receives, where AppContext.BaseDirectory, the assembly version
   # stamp and RuntimeInformation all behave differently from the source tree. A crash reporter
   # that only works in the development build is the exact shape of defect C6 was created to find.
-  for t in SAVETEST METATEST SHIPTEST CRASHTEST; do
+  # MISSIONSAVETEST: mission.sav is written by reflection, which is what trimming breaks.
+  for t in SAVETEST METATEST SHIPTEST CRASHTEST MISSIONSAVETEST; do
     line=$( cd "$OUT" && "${RUN[@]}" env "SIGHTLINE_$t=1" ./Sightline 2>/dev/null | grep -E "^$t: " || true )
     echo "   ${line:-$t: NO OUTPUT}"
     case "$line" in *": PASS"*) ;; *) ok=0 ;; esac
@@ -140,6 +141,7 @@ if [ -x "$OUT/Sightline" ] && [ "$RID" = "linux-x64" ]; then
     echo "   missing from the output directory, or a player-data writer stopped being atomic." >&2
     echo "   CRASHTEST: the crash reporter does not work in the PUBLISHED binary - most likely it" >&2
     echo "   cannot resolve the player-data directory, or its write stopped being atomic." >&2
+    echo "   MISSIONSAVETEST: the mission snapshot lost a field or a type to trimming (src/MissionCodec.cs)." >&2
     echo "   See docs/DISTRIBUTION.md." >&2
     exit 1
   fi

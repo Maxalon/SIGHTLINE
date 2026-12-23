@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+
+namespace Sightline;
+
+/// WHAT A MISSION IS MADE OF. The snapshot (MissionCodec.cs) walks the live objects by reflection, so an
+/// INSTANCE field on Game or on any class in `StateClasses` is saved without anybody doing anything.
+/// Only the exceptions are written down here, each with its reason:
+///   Skip      instance fields that are not part of the mission
+///   Statics   static fields that ARE (a static is never saved by itself)
+///   NotSaved  static fields of the rule classes that are not, and `Outside`: whole classes that are not
+///   Cosmetic  saved, but left out of the rules hash the twin runs compare
+/// MISSIONSAVETEST fails on a static nobody listed, a class or type the walker does not know, and a
+/// line here that names nothing. Changing any of this only costs a player mid-mission the turn they
+/// were in: a snapshot of another shape is refused and the mission starts over.
+public static class MissionState
+{
+    const BindingFlags Inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+    const BindingFlags Stat = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+    /// Classes the walker may copy: plain state, no delegates, nothing compared by reference to a table.
+    static readonly Type[] StateClasses =
+    {
+        typeof(Unit), typeof(Weapon), typeof(Status), typeof(Run), typeof(MissionNode), typeof(MissionCard), typeof(PerkOffer),
+        typeof(SpecOffer), typeof(FallenRec), typeof(Grid), typeof(Mission.Site), typeof(EnemyPlan), typeof(Dice), Game.PodMindType, Game.BeatType,
+    };
+
+    static readonly (Type T, string Why, string Names)[] Skip =
+    {
+        (typeof(Game), "which player, bot or test drives this process",
+            "NoPersist AutoPlay SmartPlay SmartSloppy BotSearch BotFog PolicyTag ForcedContract ForcedPerk ForcedObjective DebugMousePark BiomeDensityNote _biomeShotCursor"),
+        (typeof(Game), "the profile and the menus: read from meta.json or chosen on another screen",
+            "UnlockedHeat PendingHeat _metaLoaded _metaLossStreak FirstTimeProfile BarracksSalvage WarRoom _endlessBest _dailyBest SkirmishObjective SkirmishHeat SkirmishFaction "
+            + "DraftPool DraftBoonOffer DraftPicked DraftSelectedBoon DraftSelectedContract DraftedSquad DraftBoon DraftContract DraftSalvage DraftRecommended DraftRecommendedBoon "
+            + "CodexCats CodexTab CodexScroll _codexPrior _codexFromPause AudClock _audQ AudFlash AudLast _audPrior _audFromPause _audVolDrag _audMusicDrag _audPriorIntensity _audWarm _audHoldFlash _audVolTouched AudScroll"),
+        (typeof(Game), "barracks only; OpenBarracks builds it",
+            "_shopDone ArmoryMode ArmorySoldier _shopOfferCache _shopReroll _activeEvent _eventNode"),
+        (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed _paused _volDrag EditingTag TagBuffer TagTarget KbCursor _showAllLocal ThreatPref"),
+        (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner"),
+        (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
+            "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual DeathFlash _postFxBloom"),
+        (typeof(Game), "derived from the selection and the board; the signatures start over",
+            "MoveCost _cameFrom PathPreview Threat ThreatMs ThreatRebuilds _threatSig _threatClock _lastSig HoverX HoverY HoverValid HoverOdds HoverLines ShowOdds BarrelAimValid BarrelAimX BarrelAimY"),
+        (typeof(Game), "derived from the mission number and the map seed", "Biome"),
+        (typeof(Game), "the snapshot's own switch", "_checkpointDue _resuming _actionDue _savedDeed"),
+    };
+
+    static readonly (Type T, string Names)[] Statics =
+    {
+        (typeof(Util), "Rng"),
+        (typeof(Combat), "RunBoons AllUnits MissionFaction PrepFaction PressureAim HvtGuardReducePending"),
+        (typeof(Ai), "Tier"),
+        (typeof(Mission), "ModeDepth DeckSeed AppliedLayout AppliedDeploy"),
+        (typeof(Cfg), "Tile GridW GridH"),
+        (typeof(Run), "ReserveNames"),
+        (typeof(Vision), "Tile FaceV FaceH _w _h SeenAt SeenDist FaceVAtT FaceHAtT FaceVDist FaceHDist Stamp Contacts"),
+        (typeof(View3D), "_seen _seenFor _belief _beliefFor"),      // the last-seen marks of hostiles that walked out of sight, and where they expect the squad
+        (typeof(Voice), "_fired _lastSpeaker _lastBarkTurn"),
+        (typeof(Stats), "CombatLog"),
+    };
+
+    static readonly (Type T, string Why, string Names)[] NotSaved =
+    {
+        (typeof(Game), "lever, set from the environment or by a test",
+            "MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac"),
+        (typeof(Game), "probe or test bookkeeping",
+            "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
+            + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
+        (typeof(Game), "table",
+            "BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
+            + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
+        (typeof(Mission), "lever",
+            "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass "
+            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim RosterIdentity Garrisons Rooms RoomObjectives"),
+        (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms"),
+        (typeof(Mission), "build telemetry",
+            "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened"),
+        (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear"),
+        (typeof(Combat), "lever", "HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
+        (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March"),
+        (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
+        (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
+        (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
+            "MaxMissions SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst RankTrack"),
+        (typeof(Run), "table", "Ranks RankShort KillReq FreePool"),
+        (typeof(Vision), "the scan layer's switch, set at launch", "Enabled"),
+        (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
+        (typeof(Edges), "lever", "Enabled Destructible"),
+        (typeof(Heat), "table", "RecruitMod <MidTooth>k__BackingField <Mods>k__BackingField"),
+        (typeof(Xp), "lever or table", "ByKills Need Source"),
+        (typeof(Upgrades), "table or lever", "All _byId _off Off"),
+        (typeof(Grid), "table", "Dirs8"),
+        (typeof(Biome), "table", "All"),
+        (typeof(Util), "presentation dice", "FxRng"),
+        (typeof(Cfg), "window, fonts and text probes", "HomeW HomeH HomeTile Font FontUi FontTitle UiScale CaptureText InkProbe TextProject TextUnmap TextScale TextSink"),
+        (typeof(Voice), "bark wording and tables; draws no rule", "_rng Regions Arenas Lines _epiKey _epiLines"),
+        (typeof(MissionSave), "the snapshot file's own switches", "Enabled _peekKey _peek"),
+        (typeof(MoveStepAnim), "probe", "StackProbe"),
+    };
+
+    /// Whole classes with no rule state in their statics (View3D and Stats list what they do hold above).
+    static readonly (string Why, string Names)[] Outside =
+    {
+        ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
+        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele Crash Ship"),
+        ("files", "SaveGame MissionState MissionCodec"),
+        ("tables", "Maps Codex EventCatalog MetaProg WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),
+    };
+
+    static readonly (Type T, string Names)[] Cosmetic =
+    {
+        (typeof(Unit), "Pos Recoil Facing Flash Bob RecoilAnim FlinchAnim WalkLean StrideTau HopLift"),
+        (typeof(Game), "Scorches BannerText BannerTimer BannerMax BannerEnemy BannerSub BriefLines BriefHead BriefTimer _briefHold CalloutText CalloutHead CalloutTimer _tipCooldown _tutDoneTimer "
+            + "_autoIdleSig _autoIdleFrames _enemyStallSig _enemyStallFrames"),
+        (typeof(Voice), "_fired _lastSpeaker _lastBarkTurn"),
+        (typeof(Stats), "CombatLog"),
+        (typeof(View3D), "_seen _seenFor _belief _beliefFor"),
+    };
+
+    static HashSet<string> _skip, _cosmetic;
+    static string Key(Type t, string f) => t.FullName + "." + f;
+    static IEnumerable<string> Keys(Type t, string names) => names.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => Key(t, n));
+
+    public static bool IsStateClass(Type t) => Array.IndexOf(StateClasses, t) >= 0;
+    public static bool IsCosmetic(FieldInfo f) =>
+        (_cosmetic ??= Cosmetic.SelectMany(c => Keys(c.T, c.Names)).ToHashSet()).Contains(Key(f.DeclaringType, f.Name));
+
+    /// The instance fields of `t` a snapshot holds, base classes of ours included, in a fixed order.
+    public static FieldInfo[] Fields(Type t)
+    {
+        _skip ??= Skip.SelectMany(s => Keys(s.T, s.Names)).ToHashSet();
+        var l = new List<FieldInfo>();
+        for (var c = t; c != null && c != typeof(object) && c != typeof(ValueType) && c != typeof(Random); c = c.BaseType)
+            l.AddRange(c.GetFields(Inst).Where(f => !_skip.Contains(Key(c, f.Name))).OrderBy(f => f.Name, StringComparer.Ordinal));
+        return l.ToArray();
+    }
+
+    /// The static fields a snapshot holds.
+    public static FieldInfo[] StaticFields() =>
+        Statics.SelectMany(s => s.Names.Split(' ').Select(n => s.T.GetField(n, Stat) ?? throw new MissingFieldException(s.T.Name, n))).ToArray();
+
+    /// Everything wrong with the lists above, one line each. Empty = every field is accounted for.
+    public static List<string> Audit()
+    {
+        var bad = new List<string>();
+        void Named(Type t, string names, BindingFlags where, string list)
+        {
+            foreach (var n in names.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (t.GetField(n, where) == null) bad.Add($"{list} names {t.Name}.{n}, which does not exist");
+        }
+        foreach (var s in Skip) Named(s.T, s.Names, Inst, "Skip");
+        foreach (var s in Statics) Named(s.T, s.Names, Stat, "Statics");
+        foreach (var s in NotSaved) Named(s.T, s.Names, Stat, "NotSaved");
+        foreach (var s in Cosmetic) Named(s.T, s.Names, Inst | Stat, "Cosmetic");
+
+        var known = Statics.SelectMany(s => Keys(s.T, s.Names)).Concat(NotSaved.SelectMany(s => Keys(s.T, s.Names))).ToList();
+        foreach (var twice in known.GroupBy(k => k).Where(g => g.Count() > 1)) bad.Add($"{twice.Key} is listed twice");
+        var set = known.ToHashSet();
+        var outside = Outside.SelectMany(o => o.Names.Split(' ')).ToHashSet();
+        foreach (var t in typeof(Game).Assembly.GetTypes())
+        {
+            if (t.Namespace != "Sightline" || t.IsEnum || Attribute.IsDefined(t, typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute))) continue;
+            var top = t; while (top.DeclaringType != null) top = top.DeclaringType;
+            if (outside.Contains(top.Name)) continue;
+            foreach (var f in t.GetFields(Stat))
+                if (!f.IsLiteral && !(f.IsInitOnly && (f.FieldType.IsValueType || f.FieldType == typeof(string))) && !f.Name.StartsWith("<>") && !set.Contains(Key(t, f.Name)))
+                    bad.Add($"static {Key(t, f.Name)} ({f.FieldType.Name}) is in neither Statics nor NotSaved of src/MissionState.cs");
+        }
+        foreach (var f in Fields(typeof(Game))) Try(f);
+        foreach (var c in StateClasses) foreach (var f in Fields(c)) Try(f);
+        foreach (var f in StaticFields()) Try(f);
+        void Try(FieldInfo f)
+        {
+            try { MissionCodec.Of(f); }
+            catch (NotSupportedException e) { if (!bad.Contains(e.Message)) bad.Add(e.Message); }
+        }
+        return bad;
+    }
+
+    static ulong _shape;
+    /// A hash of every saved field's name and type and every enum member behind them. A snapshot of
+    /// another shape is another build's and is not read.
+    public static ulong Shape
+    {
+        get
+        {
+            if (_shape != 0) return _shape;
+            var sb = new System.Text.StringBuilder(); var seen = new HashSet<Type>();
+            void Add(FieldInfo f) { sb.Append(f.DeclaringType.Name).Append('.').Append(f.Name).Append(':').Append(f.FieldType).Append('\n'); Walk(f.FieldType); }
+            void Walk(Type t)
+            {
+                if (!seen.Add(t)) return;
+                if (t.IsArray) { Walk(t.GetElementType()); return; }
+                foreach (var a in t.GetGenericArguments()) Walk(a);
+                if (t.IsEnum) { foreach (var n in Enum.GetNames(t)) sb.Append(n).Append('=').Append(Convert.ToInt64(Enum.Parse(t, n))).Append(','); return; }
+                if (t.Assembly == typeof(Game).Assembly) foreach (var f in Fields(t)) Add(f);
+            }
+            foreach (var f in Fields(typeof(Game))) Add(f);
+            foreach (var f in StaticFields()) Add(f);
+            return _shape = MissionCodec.Hash(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));
+        }
+    }
+}

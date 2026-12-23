@@ -20788,3 +20788,23 @@ waves were measured apart; expect both drops together until steps 4 and 5.
 New hooks: `SIGHTLINE_STAGE` stages a board state for a shot; `SIGHTLINE_DRAWNPLAY=1` with autoplay draws across a change
 of mission and is in the sweep. Frame cost on llvmpipe 97 -> 102 CPU ms (n=6 each), inside the noise. Not seen on a
 real GPU.
+
+## MID-MISSION SAVE (2026-12-23, program wave 6 part 1, base `f977c324`)
+
+CONTINUE returns to the moment that was left. `mission.sav` is written as a campaign turn begins, after every order once
+it has played out, and when the turn is ended (48x30: 110 KB, about 1 ms). LAST STAND, SKIRMISH, DAILY and TRAINING
+save nothing, as before.
+
+- **Saved by default.** Every instance field of the mission's classes is walked by reflection. Only exceptions are
+  listed, with reasons, in `src/MissionState.cs`. A new class goes into `StateClasses`, a new static into `Statics` or
+  `NotSaved`, a cache into `Skip`. MISSIONSAVETEST names whatever is missing.
+- **No undo.** The dice are in the file (`Dice`, the stream of System.Random). An order given stays given and an ended
+  turn stays ended; closing the window lets a shot in flight land first. Killing the process mid-shot still takes that
+  one order back. The file dies with the save.json it belongs to.
+- **Fail-safe.** A damaged, newer or foreign file is ignored and the mission starts over. A build with another data layout
+  counts as foreign.
+- **TWINTEST:** 55 missions, 349 loads (95 in mid-turn), 4634 checkpoints equal by rules hash to the game that was never
+  left. It found that hash sets walk in a different order after a load, so a write now compacts the live ones too.
+
+Balance at h0 (n=40, greedy and search) is identical to the base. The trimmed publish was tested before the per-order
+write was added at the merge. Not tested: Windows, macOS, a slow disk, and a build that changes numbers but not layout.

@@ -277,6 +277,7 @@ Files in it:
 | File | Contents | Lifetime |
 |---|---|---|
 | `save.json` | the in-progress campaign run | deleted when a run ends |
+| `mission.sav` | the mission in progress, as it stood after the last order. Binary, with a checksum, and tied to one `save.json` and one build's data layout: a file that does not fit is ignored and the mission starts over | deleted when the mission or the run ends |
 | `meta.json` | the cross-run profile: salvage, veterans, achievements, unlocks, hall of fame, max heat | permanent |
 | `display.json` | window size, fullscreen, brightness/gamma, colorblind mode, post-FX | permanent |
 | `*.json.bak` | a file that could not be read, moved aside instead of destroyed | until overwritten |
