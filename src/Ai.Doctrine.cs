@@ -30,4 +30,40 @@ public static partial class Ai
         }
         return open * GunPrice;
     }
+
+    // ══════════ C — THE MARCH (SIGHTLINE_AIMARCH=0 restores) ══════════
+    /// An alerted hostile that cannot reach a shot used to weigh a full wall (36 points) against
+    /// 1.4 points per tile of straight-line distance, so it dug in where it stood and stayed there.
+    /// Out of contact it now closes along the real path, and takes cover on the way only when it is
+    /// nearly free.
+    public static bool March = true;
+    const int MarchFrom = 6;              // straight-line distance beyond which a unit marches
+    const float MarchPull = 3f, MarchCover = 5f;
+
+    static readonly Dictionary<(int, int), int[,]> _marchMaps = new();
+    static (Grid grid, int turn, int tiles) _marchKey;
+    /// True path distance (half-tiles) from (x,y), kept for one enemy turn: every hostile asks for
+    /// the same few soldiers and a flood of a 48x30 board is the planner's dearest call.
+    static int[,] MarchMap(Game g, int x, int y)
+    {
+        int h = 17; foreach (var t in g.Grid.Tiles) h = unchecked(h * 31 + (int)t);
+        var key = (g.Grid, g.TurnNumber, h);
+        if (key != _marchKey) { _marchMaps.Clear(); _marchKey = key; }
+        if (!_marchMaps.TryGetValue((x, y), out var m)) _marchMaps[(x, y)] = m = g.Grid.CostMap(x, y, null, out _, 99999);
+        return m;
+    }
+
+    /// The map this hostile marches on, or null when it should fight by the ordinary rules.
+    static int[,] MarchTo(Game g, Unit e, List<Unit> players, Unit nearest, Unit prey, int nd)
+    {
+        if (!March || nd <= MarchFrom || nearest == null || HoldsDistance(e)) return null;
+        if (prey != null) { var pm = MarchMap(g, prey.X, prey.Y); return pm[e.X, e.Y] >= 0 ? pm : null; }
+        int[,] best = null; int bd = int.MaxValue;
+        foreach (var p in players)
+        {
+            var m = MarchMap(g, p.X, p.Y);
+            if (m[e.X, e.Y] >= 0 && m[e.X, e.Y] < bd) { bd = m[e.X, e.Y]; best = m; }
+        }
+        return best;
+    }
 }

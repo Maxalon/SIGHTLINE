@@ -143,6 +143,7 @@ echo -n "SAVETEST   : "; verdict "$(SIGHTLINE_SAVETEST=1 run | grep -oE "SAVETES
 echo -n "AITEST     : "; verdict "$(SIGHTLINE_AITEST=1 run | grep -oE "AITEST: (PASS|FAIL)" | head -1)"
 echo -n "REFBOTTEST : "; verdict "$(SIGHTLINE_REFBOTTEST=1 run | grep -oE "REFBOTTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIGUNSTEST : "; verdict "$(SIGHTLINE_AIGUNSTEST=1 run | grep -oE "AIGUNSTEST: (PASS|FAIL)" | head -1)"
+echo -n "AIMARCHTEST: "; verdict "$(SIGHTLINE_AIMARCHTEST=1 run | grep -oE "AIMARCHTEST: (PASS|FAIL)" | head -1)"
 echo -n "DECLINETEST: "; verdict "$(SIGHTLINE_DECLINETEST=1 run | grep -oE "DECLINETEST: (PASS|FAIL)" | head -1)"
 echo -n "BANDTEST   : "; verdict "$(SIGHTLINE_BANDTEST=1 run | grep -oE "BANDTEST: (PASS|FAIL)" | head -1)"
 echo -n "ITEMTEST   : "; verdict "$(SIGHTLINE_ITEMTEST=1 run | grep -oE "ITEMTEST: (PASS|FAIL)" | head -1)"

@@ -178,4 +178,35 @@ public partial class Game
         finally { BoardCurve = curve; Vision.Enabled = vis; Ai.AllGuns = lever; Util.Reseed(0); }
         return fails.Count == 0 ? "AIGUNSTEST: PASS" : "AIGUNSTEST: FAIL " + string.Join(" | ", fails);
     }
+
+    /// SIGHTLINE_AIMARCHTEST — an alerted hostile far from the squad closes along the real path, and
+    /// the classes that hold their distance do not start to.
+    public static string AiMarchSelfTest()
+    {
+        bool curve = BoardCurve, vis = Vision.Enabled, lever = Ai.March; var fails = new List<string>();
+        try
+        {
+            (int n, int still, double closed, string held) Far(bool on)
+            {
+                Ai.March = on; int n = 0, still = 0; double closed = 0; var held = new System.Text.StringBuilder();
+                PlanCensus(24, false, (g, e, p) =>
+                {
+                    var (x, y) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
+                    if (Ai.HoldsDistance(e)) { held.Append($"{x},{y};"); return; }
+                    if (p.ShootTarget != null || g.Players.Min(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)) <= 8) return;
+                    int D(int tx, int ty) => g.Players.Min(q => { var m = g.Grid.CostMap(q.X, q.Y, null, out _, 99999); return m[tx, ty] < 0 ? 9999 : m[tx, ty]; });
+                    n++; if (p.Path.Count == 0) still++;
+                    closed += (D(e.X, e.Y) - D(x, y)) / (double)(e.MoveBudget * 2);
+                });
+                return (n, still, closed / Math.Max(1, n), held.ToString());
+            }
+            var was = Far(false); var now = Far(lever);
+            if (was.n < 60) fails.Add($"vacuous: {was.n} far acts");
+            if (now.still > now.n * 0.10) fails.Add($"{now.still}/{now.n} far hostiles stood still (was {was.still}/{was.n}) (SIGHTLINE_AIMARCH)");
+            if (now.closed < was.closed + 0.15) fails.Add($"budget spent closing {was.closed:0.00} -> {now.closed:0.00}, want +0.15");
+            if (was.held != now.held || was.held.Length == 0) fails.Add("a class that holds its distance changed its plan");
+        }
+        finally { BoardCurve = curve; Vision.Enabled = vis; Ai.March = lever; Util.Reseed(0); }
+        return fails.Count == 0 ? "AIMARCHTEST: PASS" : "AIMARCHTEST: FAIL " + string.Join(" | ", fails);
+    }
 }

@@ -454,9 +454,12 @@ public static class Program
         string aiLaneEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AILANE");
         if (aiLaneEnv == "1") Game.AiLane = true; else if (aiLaneEnv == "0") Game.AiLane = false;
         // SIGHTLINE_AIGUNS=0/1: the planner prices a tile's exposure to EVERY soldier's gun, not only
-        // the nearest one's. =0 restores. src/Ai.Doctrine.cs.
+        // the nearest one's. SIGHTLINE_AIMARCH=0/1: an alerted hostile out of contact closes along the
+        // real path instead of digging in where it stands. =0 restores each. src/Ai.Doctrine.cs.
         string aiGunsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIGUNS");
         if (aiGunsEnv == "1") Ai.AllGuns = true; else if (aiGunsEnv == "0") Ai.AllGuns = false;
+        string aiMarchEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIMARCH");
+        if (aiMarchEnv == "1") Ai.March = true; else if (aiMarchEnv == "0") Ai.March = false;
         // P10, PRICED AND NOT SPENT — SIGHTLINE_DECLINEWATCH=<ratio> overrides Ai.DeclineWatchRatio
         // (shipped 0.45), the bar a hostile's marginal shot must clear before it drops the shot for
         // a watch. ROADMAP's standing claim was that a real lane would justify raising it. Unset =
@@ -2727,6 +2730,7 @@ public static class Program
         {
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
+            ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
         })
         {
             if (Environment.GetEnvironmentVariable(hook) != "1") continue;

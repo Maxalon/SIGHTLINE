@@ -1585,6 +1585,7 @@ public static class Stats
                 // own round, and until P50 it was a flag with no consumer at all.
                 arenaAnchors = Sightline.Mission.ArenaAnchors,
                 aiGuns = Ai.AllGuns,
+                aiMarch = Ai.March,
                 botFog = Sightline.Game.BotFogHonest,
             },
             // P15 THE UNVERIFIED: what this batch was ASKED for (see BatchEnv). null outside a

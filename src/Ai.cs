@@ -649,6 +649,7 @@ public static partial class Ai
         var activeAllies = new List<Unit>();
         foreach (var a in g.AliveEnemies()) if (a != e && a.Active) activeAllies.Add(a);
 
+        var marchMap = retreatMode ? null : MarchTo(g, e, players, nearest, prey, nd);   // C
         bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
 
         foreach (var (tx, ty, c) in reach)
@@ -804,7 +805,8 @@ public static partial class Ai
             // ranks targets by `val` exactly as before.
             if (shoot != null)
                 score += routing ? bestHit * 0.25f : ShotTileValue(bestHit, shootHit);
-            score += cover.Level * 18;   // value cover
+            bool marching = marchMap != null && shoot == null && marchMap[tx, ty] >= 0;
+            score += cover.Level * (marching && distNearest > e.Weapon.MaxRange - 1 ? MarchCover : 18);   // value cover
             if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
             score += g.Grid.HeightAt(tx, ty) * 14;               // seize the high ground
             if (cover.Flanked) score -= 25;
@@ -931,7 +933,9 @@ public static partial class Ai
                            : (e.Cls == "LANCER") ? 2.4f                 // formation trooper: advances in lockstep with the line
                            : (e.Cls == "SHIELD") ? 2.2f : 1.4f;         // shield pushes the line behind its barrier
                 // a HOUND beelines its PREY (the isolated soldier), not the generic nearest target.
-                if (e.Cls == "HOUND" && prey != null)
+                if (marching)
+                    score -= marchMap[tx, ty] / 2f * Math.Max(advW, MarchPull);
+                else if (e.Cls == "HOUND" && prey != null)
                     score -= Util.ChebyDist(tx, ty, prey.X, prey.Y) * advW;
                 else
                     score -= nd > 0 ? distNearest * advW : 0;
