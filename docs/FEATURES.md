@@ -555,7 +555,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **THE RANK TRACK (December 2026, `docs/POWER-CURVE.md`):** ranks are earned with XP for the mission, not for kills
   (`Xp` in `Game.Xp.cs`; `SIGHTLINE_XP=kills` restores kills), and each rank gives one thing (`Run.RankTrack.cs`):
   SQUADDIE the class's signature verb, CORPORAL the fork (chosen before any perk), LIEUTENANT, MAJOR and COLONEL a perk,
-  one of three; at most four perks a soldier. SERGEANT and CAPTAIN give nothing yet. `SIGHTLINE_RANKTRACK=0` restores a
+  one of three; at most four perks a soldier. SERGEANT gives a second verb, CAPTAIN the capstone. `SIGHTLINE_RANKTRACK=0` restores a
   perk on every rank. `SIGHTLINE_XPTEST`, `SIGHTLINE_RANKTEST`, screenshot hook `SIGHTLINE_DEBRIEFSHOT=<mission>[:shop|pick]`.
   The next entry describes the old track.
 - **Perk-based promotions:** each rank-up is a pick-1-of-2 perk choice in the
@@ -565,6 +565,14 @@ seeds (mix of WIN/LOSE, no exceptions):
   **CoolHeaded** divert incoming aim + TEMPO W5 **Skirmisher** (post-fire move ignores
   overwatch) / **Gunslinger** (full-aim double-tap)) make each soldier a build; autopilot
   auto-picks. New perks must be added to a `Run.ClassLine` to actually surface in offers.
+- **Second verbs (SERGEANT, one of two, key 7, on a cooldown) and capstones (CAPTAIN, key 8, one use a mission):** rows of
+  `Upgrades.All`, buttons and previews in `Game.ClassVerbs.cs`, bot prices in `Game.BotClassVerbs.cs`, `SIGHTLINE_UPOFF=CODE` each.
+  ASSAULT: BREACH opens cover or a wall and dazes whoever is beside it, RUN & GUN is one more action for one shot; FURY makes three
+  kills pay their action back. RANGER: FLUSH sends a foe running through the squad's overwatch, SHADOW is two turns unseen and an
+  ambush; SCYTHE is a dash that shoots three foes it passes. SHARPSHOOTER: PIERCE goes through everything on the line but a hill, KILL LANE
+  reacts twice; CERTAIN SHOT hits and crits any foe in view. GUNNER: SWEEP shoots four in a cone, DIG IN is a watch, armour and
+  cover for the neighbours; FINAL FIRE reacts until the clip is empty. CORPSMAN: SURGE gives a mate an action and an attack, SCAN
+  PULSE shows nine tiles through walls; MASS TRIAGE heals four tiles round and stands the downed up. Test: `SIGHTLINE_CLASSVERBTEST`.
 - **Class signature abilities:** each class has one self-cast signature (key **5**,
   1 charge/mission, refilled like grenades): Assault **RUN&GUN** (next shot costs 1
   action instead of ending the turn), Ranger **BLITZ** (next move costs one action

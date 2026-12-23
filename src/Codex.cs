@@ -44,6 +44,7 @@ public static class Codex
             Category("FACTIONS",    FactionEntries()),      // C1 (VOICE): who you are actually fighting
             Classes(),
             Category("PERKS",       PerkEntries()),
+            Category("RANK VERBS",  RankVerbEntries()),
             Category("BOONS",       BoonEntries()),
             Category("CONTRACTS",   ContractEntries()),
             Category("SPECS",       SpecEntries()),
@@ -401,6 +402,11 @@ public static class Codex
         }
         return e;
     }
+
+    /// Second verbs and capstones, class by class.
+    static List<CodexEntry> RankVerbEntries() => Upgrades.All.Where(u => u.Kind is UpKind.Verb or UpKind.Capstone && !u.Retired).OrderBy(u => Array.IndexOf(ClassOrder, u.Classes)).ThenBy(u => u.Kind)
+        .Select(u => new CodexEntry { Title = u.Name, Code = $"{u.Classes} - {(u.Kind == UpKind.Verb ? $"SERGEANT [7], EVERY {u.Cd} TURNS" : "CAPTAIN [8], ONCE A MISSION")}", Desc = u.Text + "." }).ToList();
+    static readonly string[] ClassOrder = { "ASSAULT", "RANGER", "SHARPSHOOTER", "GUNNER", "CORPSMAN" };
 
     static List<CodexEntry> BoonEntries()
     {

@@ -70,7 +70,7 @@ public static class MissionState
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
         (typeof(Game), "table",
-            "TargetVerbs ShopUtils BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
+            "TargetVerbs ForcedVerbs ShopUtils BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass "

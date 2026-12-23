@@ -300,6 +300,24 @@ public class Unit
     public int  Suppress;       // gunner debuff currently ON this unit (aim penalty)
     public bool Marked;         // sharpshooter MARK: this FOE is designated -> whole squad +aim/+crit vs it
                                 // (per-mission, set on an enemy by DoAbility(Mark), cleared at the marker's next turn)
+    // the second verb (from SERGEANT) and the capstone (from CAPTAIN): Game.ClassVerbs.cs
+    public int VerbCd;          // turns until the second verb is ready
+    public bool CapUsed;        // the capstone's one use this mission is gone
+    public bool OneShot;        // RUN & GUN: one shot this turn, the bought action is for moving
+    public int Shadowed;        // SHADOW: turns left in which nobody further than Game.ShadowSight sees this soldier
+    public bool Piercing;       // true only while a PIERCE shot is weighed or rolled: cover does not count
+    public int ExtraReacts;     // reactions left after the next one (KILL LANE, FINAL FIRE); each still costs a round
+    public bool LaneAim;        // KILL LANE: no reaction penalty
+    public bool DugIn;          // DIG IN: until this soldier leaves the tile (Combat.DugCover)
+    public int Scanned;         // SCAN PULSE, on a hostile: turns left in which the squad sees it through anything
+    public int Fury;            // FURY: kills left this turn that give the action back
+    UpId InUps(int from, int to) { foreach (var id in Ups) if ((int)id >= from && (int)id < to) return id; return UpId.None; }
+    public UpId Verb2 => InUps(440, 460);
+    public UpId Capstone => InUps(460, 480);
+    /// Everything a second verb or capstone leaves on a soldier that does not outlive the turn or the soldier's legs.
+    public void ClearVerbStances() { OneShot = false; Fury = 0; Shadowed = 0; ExtraReacts = 0; LaneAim = false; DugIn = false; }
+    public void ResetVerbs() { VerbCd = 0; CapUsed = false; ClearVerbStances(); }
+
     public bool Slipstreaming;  // ranger SLIPSTREAM: this soldier's current free move is silent (no overwatch
                                 // provoked) — set by DoAbility(Slipstream), consumed/cleared by the move it covers
     public Unit Carrying, CarriedBy;   // TEND: a downed squadmate on the shoulder (Game.Verbs.cs); never persisted
@@ -819,6 +837,8 @@ public class Unit
     public void BeginTurn()
     {
         if (AbilityCd > 0) AbilityCd--;   // signature ability cools down one of THIS unit's turns
+        if (VerbCd > 0) VerbCd--;
+        OneShot = LaneAim = false; Fury = ExtraReacts = 0; if (Shadowed > 0) Shadowed--;
         if (Routed > 0) Routed--;         // UNDERTOW W3: a routed pod rallies one turn at a time
         ActionsLeft = 2;
         OnOverwatch = false;

@@ -34,6 +34,9 @@ public class SpecOffer
 {
     public Unit Unit;
     public Spec A, B;
+    /// Set instead of A and B when the choice is the SERGEANT's second verb.
+    public UpId VA, VB;
+    public bool IsVerb => VA != UpId.None;
 }
 
 public enum RewardKind { None, Heal, BonusPerk }
@@ -1707,13 +1710,14 @@ public partial class Run
         // W2 CLASS SPECIALIZATION: the first time a soldier reaches SpecRank (Corporal) it picks a
         // one-time fork that changes HOW its class plays.
         if (u.Rank >= Unit.SpecRank && u.Spec == Spec.None
-            && !PendingSpecs.Any(o => o.Unit == u)
+            && !PendingSpecs.Any(o => o.Unit == u && !o.IsVerb)
             && SpecDef.OptionsFor(u.Cls).Length == 2)
         {
             var opts = SpecDef.OptionsFor(u.Cls);
             PendingSpecs.Add(new SpecOffer { Unit = u, A = opts[0], B = opts[1] });
             Report.Add($"{u.Name} can SPECIALIZE  (choose a fork)");
         }
+        OweVerbs(u);
     }
 
     /// Squad-wide promotion sweep — LAST STAND's heartbeat entry (every 3rd cleared wave).

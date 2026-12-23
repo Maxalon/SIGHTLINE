@@ -531,6 +531,7 @@ public static partial class Mission
             u.Ammo = u.Weapon.Clip;
             u.Grenades = Upgrades.Grenades(u);  // refill (+cache +Bandolier)
             u.AbilityCd = 0;                                       // signature ability ready (off cooldown)
+            u.ResetVerbs();
             // utility item: 1 charge/mission — 2 under the FIELD STORES boon (W10; read via the
             // per-mission Combat.RunBoons static, published by Game.SetupMission BEFORE Build runs.
             // This loop seats PLAYERS only, so enemy items are never doubled).

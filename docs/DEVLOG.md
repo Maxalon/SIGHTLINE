@@ -20848,3 +20848,24 @@ and one reach rule (`Grid.Near`) replaced the scattered height checks first, as 
   case for each rule and went red with each one removed. Balance was NOT re-measured on the merged tree.
 - **Not seen:** drops, falls and climbs in motion; the LEVELS field tip on screen; frame rate on a real GPU.
 - **Restore:** `SIGHTLINE_HEIGHT=0`. Tables: `docs/measurements/height-2026-12/`.
+
+## SECOND ABILITIES AND CAPSTONES (2026-12-23, program wave 5 steps 6 and 7, base `dc088ac7`)
+
+A SERGEANT picks one of two second abilities on [7]; a CAPTAIN gets a capstone on [8], one use a mission. Fifteen rows
+of the upgrade table (`Game.ClassVerbs.cs`), each switched off by `SIGHTLINE_UPOFF=CODE`. PIERCE replaced the plan's
+STEADY, which was only a bigger number; STIM became SURGE and CLEAN SWEEP became SCYTHE over name clashes. All follow
+the height rules: a hill stops PIERCE, fire from above ignores DIG IN.
+
+**Measured** (search bot, n=160 paired per cell; `docs/measurements/power-steps67-2026-12/`). Before the height merge,
+pooled over 320 slots, the set is worth +6.9 at heat 4 (18:40, p .005) and +4.1 at heat 0 (p .085); on the merged tree
++3.1 at both, not significant. PIERCE alone +5.0 (p .017); every other ability alone is noise, and the capstones move
+no win rate. Focused minus random builds at heat 4: +11.2 on the first 160 slots, +1.2 on the next 160, and +8.1 and
++1.9 with all fifteen off. **Builds are still not shown to matter.** The measurements predate the merge fix below.
+
+**Merge fix.** SURGE on a soldier who had set KILL LANE let the next plain overwatch keep the lane's second shot and
+full aim; `SetWatch` now starts clean (CLASSVERBTEST, seen red). Players read "second ability", not "second verb".
+
+**Lessons.** A +11 at p .015 vanished on fresh slots: repeat before believing. Look at the choice card, not only the
+board (DIG IN's text ran into SELECT). `AICOVTEST` at N=6 was a coin toss for the sapper (11 or 20 of 11300 acts
+against a floor of 0.10%); the sweep runs N=18 at the same threshold, where this tree and main agree at 0.20%.
+Not seen by a person: the abilities in motion, and their sounds.

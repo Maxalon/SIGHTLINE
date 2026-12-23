@@ -123,7 +123,7 @@ public partial class Game
                 var u = Man(Team.Player, 5, 5, "GUNNER", 0); var foe = Man(Team.Enemy, 9, 5); var g = Scene(u, foe);
                 foreach (var id in new[] { "shove", "drag", "vault", "focusow", "brace", "beacon", "extract" })
                 { g.DoAction(id); Is(!g.Targeting && !u.OnOverwatch && u.ActionsLeft == 2, $"G:{id} still acts"); }
-                Is(Hud.VerbTable.Length == 11, $"G:{Hud.VerbTable.Length} verbs in the manual");
+                Is(Hud.VerbTable.Length == 13, $"G:{Hud.VerbTable.Length} verbs in the manual");
             }
         }
         catch (Exception x) { fails.Add(x.GetType().Name + " " + x.StackTrace?.Split('\n').FirstOrDefault()); }

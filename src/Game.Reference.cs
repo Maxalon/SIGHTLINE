@@ -177,12 +177,13 @@ public partial class Game
     /// the current list. Each foe is priced from where it stands and from eight points of its move.
     float Incoming(Unit u, int x, int y, bool fired, bool hunk, Unit deadFoe)
     {
-        int ox = u.X, oy = u.Y; bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered;
+        int ox = u.X, oy = u.Y; bool od = u.DugIn; if ((x, y) != (ox, oy)) u.DugIn = false; bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered;
         u.X = x; u.Y = y; u.FiredThisTurn = fired; u.MovedAfterFire = false; u.Hunkered = hunk;
         float sum = 0;
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || e == deadFoe || e.Cls == "MEDIC") continue;
+            float unseen = HiddenFrom(u, e) ? 0.2f : 1f;       // it may still walk into them
             float d = Util.TileDist(x, y, e.X, e.Y); float best = 0;
             if (d <= e.Weapon.MaxRange && Grid.HasLineOfSight(e.X, e.Y, x, y))
                 best = Combat.ExpectedDamage(u, Combat.ComputeOdds(Grid, e, u));
@@ -195,9 +196,9 @@ public partial class Game
                 float v = Combat.ExpectedDamage(u, Combat.ComputeOdds(Grid, e, u)) * 0.8f;
                 e.X = ex; e.Y = ey; if (v > best) best = v;
             }
-            sum += best;
+            sum += best * unseen;
         }
-        u.X = ox; u.Y = oy; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
+        u.X = ox; u.Y = oy; u.DugIn = od; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
         // several bodies share the incoming fire; being near death makes each point dearer
         int bodies = Math.Max(1, Players.Count(p => p.Alive && !p.Downed));
         float share = sum * (0.35f + 0.65f / bodies);
@@ -211,9 +212,10 @@ public partial class Game
     }
 
     /// What a shot at `e` from (x,y) is worth: damage, progress towards removing the gun, the kill.
-    float SearchShotValue(Unit u, int x, int y, Unit e, bool rushed)
+    float SearchShotValue(Unit u, int x, int y, Unit e, bool rushed, int mod = 0)
     {
         var o = SmartOdds(u, x, y, e);
+        if (mod != 0) o.HitChance = Util.Clamp(o.HitChance + mod, 1, 95);
         if (rushed && !u.HasPerk(Perk.Gunslinger)) o.HitChance = Util.Clamp(o.HitChance + SnapAim, 1, 95);
         float ed = Math.Min(Combat.ExpectedDamage(e, o), e.Hp);
         float pk = e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : e.Hp <= o.DmgMaxEff * 1.5f ? 0.25f * o.CritChance / 100f + 0.05f : 0f;
@@ -328,9 +330,10 @@ public partial class Game
                 void Weigh(float v, int k, int x, int y, Unit t) { v -= baseV; if (v > vv) { vv = v; va = (k, x, y, t); } }
                 SearchVerbs(u, squad, tiles, duck, Weigh);
                 if (ThrowIsAction) SearchThrows(u, tiles, duck, Weigh);
+                PriceClassVerbs(u, squad, tiles, duck, Weigh);
                 if (vv > ownV)
                 {
-                    if (va.k == 6 && u.Ability != AbilityKind.Heal && vv > setupV) { setupV = vv; su = u; setup = va; }
+                    if ((va.k == 6 && u.Ability != AbilityKind.Heal || va.k == KVerb2 && IsSetupVerb(u.Verb2)) && vv > setupV) { setupV = vv; su = u; setup = va; }
                     if (vv > bestV) { bestV = vv; bu = u; act = va; }
                 }
             }
@@ -356,6 +359,7 @@ public partial class Game
                 return true;
             case 5: DoReload(); return true;
             case 8: { int c = bu.Grenades; IssueGrenade(act.x, act.y); return bu.Grenades != c; }
+            case KVerb2: case KCap: return IssueClassVerb(bu, act.k, act.x, act.y);
             case 6: case 7: return IssueSearchVerb(bu, act.k, act.x, act.y, act.t);
             default:
                 if (CanThrowFrag(bu) && SmartGrenade(bu)) return true;

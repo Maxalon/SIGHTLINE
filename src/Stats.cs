@@ -295,6 +295,24 @@ public static class Stats
     // actually DOES — previously reactive verbs (FOCUS, BRACE) and support verbs (PATCH, DRAG,
     // REARM) were invisible to measurement. Batch-global (verbs are aggregate texture).
     static readonly Dictionary<string, Dictionary<string, int>> _actionsByPolicy = new();
+    // second verbs and capstones: missions a soldier had one, missions it was used in, by policy and name
+    static readonly Dictionary<string, Dictionary<string, int[]>> _verbMissions = new();
+    static readonly HashSet<(Unit, string)> _verbUsed = new();
+    public static void RecordVerbUse(Unit u, string name) { if (Enabled) _verbUsed.Add((u, name)); }
+    public static void EndVerbMission(IEnumerable<Unit> squad)
+    {
+        if (!Enabled) return;
+        string policy = _run != null ? _run.Policy : "greedy";
+        foreach (var u in squad) foreach (var id in new[] { u.Verb2, u.Capstone })
+        {
+            if (id == UpId.None || !Upgrades.Works(id)) continue;
+            if (!_verbMissions.TryGetValue(policy, out var d)) _verbMissions[policy] = d = new();
+            string n = Upgrades.Of(id).Name; if (!d.TryGetValue(n, out var c)) d[n] = c = new int[2];
+            c[0]++; if (_verbUsed.Contains((u, n))) c[1]++;
+        }
+        _verbUsed.Clear();
+    }
+
     public static void RecordAction(string verb)
     {
         if (!Enabled || string.IsNullOrEmpty(verb)) return;
@@ -523,7 +541,7 @@ public static class Stats
     {
         Runs.Clear(); _run = null; _mission = null;
         _spawnsFactionByClass.Clear(); _spawnsDefaultByClass.Clear();
-        _actionsByPolicy.Clear();
+        _actionsByPolicy.Clear(); _verbMissions.Clear(); _verbUsed.Clear();
         _boonProcs.Clear();
         _arenaFunnel[0] = _arenaFunnel[1] = _arenaFunnel[2] = 0;
         _downs = _downExpired = _downFinished = _downRevived = _downRecovered = _corpsmanMissions = 0;   // FUL-7
@@ -1983,6 +2001,7 @@ public static class Stats
                 proceduralRoll = _arenaFunnel[2]
             },
             // W2 ACTION MIX: verb counts by policy (what each policy actually does)
+            verbMissions = _verbMissions.Count == 0 ? null : _verbMissions,     // [owned, used in]
             actionMix = _actionsByPolicy.OrderBy(kv => kv.Key).ToDictionary(
                 kv => kv.Key,
                 kv => kv.Value.OrderByDescending(v => v.Value).ToDictionary(v => v.Key, v => v.Value)),

@@ -464,26 +464,26 @@ public static partial class Renderer
                 foreach (var w in watchers)
                 {
                     // P10: through the SHARED Game.WatchCovers (range + commanding LoS + cone).
-                    if (!g.WatchCovers(w, x, y)) continue;
+                    if (!g.WatchCovers(w, x, y) || w == plan && g.Arming.Reach > 0 && Util.TileDist(w.X, w.Y, x, y) > g.Arming.Reach) continue;
                     Raylib.DrawRectangleRec(ElevRect(g, x, y), wash);
                     break;
                 }
             }
         // cone-edge rays + a braced direction chevron at the soldier
         foreach (var w in watchers)
-            DrawConeRays(g, w, Pal.VipGold, pulse);
+            DrawConeRays(g, w, Pal.VipGold, pulse, w == plan ? g.Arming.Reach : 0);
         if (plan != null) { plan.OwFocused = false; plan.OwDirX = plan.OwDirY = 0; }
     }
 
     /// FUL-8: the cone-edge rays + direction chevron for a FOCUSED watcher — factored out of
     /// DrawFocusCones so the enemy PIKEMAN's foe-red lane draws the SAME vocabulary as the player's
     /// gold brace (it IS the same verb) and the two reads can never drift.
-    static void DrawConeRays(Game g, Unit w, Color baseCol, float pulse)
+    static void DrawConeRays(Game g, Unit w, Color baseCol, float pulse, int reach = 0)
     {
         float hlift = g.Grid.IsHigh(w.X, w.Y) ? Elev(g) : 0f;
         var c = w.Pos - new Vector2(0, hlift);
         float ang = MathF.Atan2(w.OwDirY, w.OwDirX);
-        float len = w.Weapon.MaxRange * Cfg.Tile;
+        float len = (reach > 0 ? reach : w.Weapon.MaxRange) * Cfg.Tile;
         Color edge = Raylib.Fade(baseCol, 0.30f + 0.15f * pulse);
         for (int s = -1; s <= 1; s += 2)
         {
@@ -1280,10 +1280,10 @@ public static partial class Renderer
         if (v.Range > 0)
             Raylib.DrawRing(u.Pos, v.Range * Cfg.Tile - 2f, v.Range * Cfg.Tile + 2f, 0f, 360f, 96, Raylib.Fade(v.Ink(), 0.8f));
         if (v.At == Aimed.Ground)
-            for (int x = u.X - 3; x <= u.X + 3; x++)
-                for (int y = u.Y - 3; y <= u.Y + 3; y++)
-                    if (g.VerbTakes(v, u, x, y)) Raylib.DrawRectangleLinesEx(Util.TileRect(x, y), 2f, Raylib.Fade(v.Ink(), 0.7f));
-        if (!g.HoverValid) return;
+            for (int x = u.X - 4; x <= u.X + 4; x++)
+                for (int y = u.Y - 4; y <= u.Y + 4; y++)
+                    if (g.VerbTakes(v, u, x, y)) Raylib.DrawRectangleLinesEx(Util.TileRect(x, y), 2f, Raylib.Fade(v.Ink(), v.Walls != null ? 0.4f : 0.7f));
+        if (!g.HoverValid && v.At != Aimed.Self) return;
         bool onUnit = v.At is Aimed.Foe or Aimed.Ally;
         if (onUnit && g.TgtUnit == null) return;
         Color col = g.TgtOk ? v.Ink() : Pal.TxtDim;
@@ -1293,7 +1293,7 @@ public static partial class Renderer
             for (int x = g.TgtX - rad; x <= g.TgtX + rad; x++)
                 for (int y = g.TgtY - rad; y <= g.TgtY + rad; y++)
                 {
-                    if (!g.Grid.InBounds(x, y) || !smoke && !g.Grid.Near(g.TgtX, g.TgtY, x, y, rad)) continue;
+                    if (!g.Grid.InBounds(x, y) || (v.Covers != null ? !v.Covers(g, u, x, y) : !smoke && !g.Grid.Near(g.TgtX, g.TgtY, x, y, rad))) continue;
                     Raylib.DrawRectangleRec(Util.TileRect(x, y), Raylib.Fade(col, 0.22f));
                     if (rad == 0 || onUnit) Raylib.DrawRectangleLinesEx(Util.TileRect(x, y), 1.6f, Raylib.Fade(col, 0.6f));
                 }
@@ -1324,7 +1324,7 @@ public static partial class Renderer
                 if (!e.Alive || (e.Team == Team.Enemy && !Vision.Shows(e)) || !g.VerbTakes(v, u, e.X, e.Y)) continue;
                 Raylib.DrawCircleLines((int)Up(e.Pos).X, (int)Up(e.Pos).Y, 21f + MathF.Sin(t * 6f) * 2.5f, Raylib.Fade(v.Ink(), 0.7f));
             }
-        if (!g.HoverValid) return;
+        if (!g.HoverValid && v.At != Aimed.Self) return;
         bool onUnit = v.At is Aimed.Foe or Aimed.Ally;
         if (onUnit && g.TgtUnit == null) return;
         Color col = g.TgtOk ? v.Ink() : Pal.TxtDim;

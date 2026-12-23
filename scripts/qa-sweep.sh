@@ -162,6 +162,7 @@ echo -n "BOTVERBTEST: "; verdict "$(SIGHTLINE_BOTVERBTEST=1 run | grep -oE "BOTV
 echo -n "VERBTEST : "; verdict "$(SIGHTLINE_VERBTEST=1 run | grep -oE "VERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "GEARTEST : "; verdict "$(SIGHTLINE_GEARTEST=1 run | grep -oE "GEARTEST: (PASS|FAIL)" | head -1)"
 echo -n "WAYOUTTEST: "; verdict "$(SIGHTLINE_WAYOUTTEST=1 run | grep -oE "WAYOUTTEST: (PASS|FAIL)" | head -1)"
+echo -n "CLASSVERBTEST: "; verdict "$(SIGHTLINE_CLASSVERBTEST=1 run | grep -oE "CLASSVERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "XPTEST : "; verdict "$(SIGHTLINE_XPTEST=1 run | grep -oE "XPTEST: (PASS|FAIL)" | head -1)"
 echo -n "RANKTEST : "; verdict "$(SIGHTLINE_RANKTEST=1 run | grep -oE "RANKTEST: (PASS|FAIL)" | head -1)"
 echo -n "UPTEST : "; verdict "$(SIGHTLINE_UPTEST=1 run | grep -oE "UPTEST: (PASS|FAIL)" | head -1)"
@@ -341,10 +342,10 @@ echo -n "HEATPINTEST: "; verdict "$(SIGHTLINE_HEATPINTEST=1 run | grep -oE "HEAT
 echo -n "INSTRUMENTTEST: "; verdict "$(SIGHTLINE_INSTRUMENTTEST=1 run | grep -oE "INSTRUMENTTEST: (PASS|FAIL)" | head -1)"
 # C5 THE HARD EDGES: the ENEMY-turn half of the no-deadlock contract (STALLTEST covers the player
 # turn), and the enemy DECISION CENSUS — every branch of the enemy exec chain must be REACHED, at
-# a rate a player could actually meet. AICOVTEST=6 walks 144 campaigns (~25 s; N=2 gave ~2470 acts, below the AiCovMinActs floor that keeps the rate verdict from being a Poisson draw); the effectively-dead
+# a rate a player could actually meet. AICOVTEST=18 walks 432 campaigns (~90 s; N=6 put sap at 11 or 20 of 11300 by the draw, N=18 and 24 at 0.20% and 0.22%; N=2 gave ~2470 acts, below the AiCovMinActs floor that keeps the rate verdict from being a Poisson draw); the effectively-dead
 # branches it tolerates are named in Game.Harness.cs's AiCovKnownRare and printed on every run.
 echo -n "ENEMYSTALLTEST: "; verdict "$(SIGHTLINE_ENEMYSTALLTEST=1 run | grep -oE "ENEMYSTALLTEST: (PASS|FAIL)" | head -1)"
-echo -n "AICOVTEST  : "; verdict "$(SIGHTLINE_AICOVTEST=6 run | grep -oE "AICOVTEST: (PASS|FAIL)" | head -1)"
+echo -n "AICOVTEST  : "; verdict "$(SIGHTLINE_AICOVTEST=18 run | grep -oE "AICOVTEST: (PASS|FAIL)" | head -1)"
 # C5: the HOSTILE SAVE — eight edited/truncated/older-build save.json shapes through the real
 # resume path. W9 asked this of meta.json; save.json had never been asked.
 echo -n "SAVEEDGETEST: "; verdict "$(SIGHTLINE_SAVEEDGETEST=1 run | grep -oE "SAVEEDGETEST: (PASS|FAIL)" | head -1)"

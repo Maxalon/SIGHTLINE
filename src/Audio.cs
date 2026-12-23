@@ -370,6 +370,112 @@ public static partial class Audio
             Tone(b, 1046, 0, 0.09f, Wv.Sine, 0.34f, slideTo: 1568, atk: 0.0015f, dec: 5.5f);
             Tone(b, 1568, 0.03f, 0.05f, Wv.Sine, 0.14f, atk: 0.0015f, dec: 8f);
         });
+        // SECOND VERBS AND CAPSTONES: one voice each (Game.ClassVerbs.cs), all on the SFX bus.
+        // a shaped charge: a crack, a short bark, rubble settling
+        Reg("v_breach", 0.46f, -5f, b => {
+            Click(b, 0, 0.34f, tone: 2200, bright: 9000, len: 0.0030f);
+            Noise(b, 0, 0.09f, 0.50f, fc: 2600, poles: 2, bodyHz: 700, bodyQ: 1.8f, bodyMix: 1.1f, dec: 6f);
+            Tone(b, 130, 0, 0.16f, Wv.Saw, 0.34f, slideTo: 55, atk: 0.001f, dec: 4f, tilt: 1500f);
+            Noise(b, 0.12f, 0.28f, 0.17f, fc: 1500, poles: 2, bodyHz: 420, bodyQ: 1.2f, bodyMix: 0.8f, dec: 3.4f);
+        });
+        // boots winding up: three quick rising steps
+        Reg("v_rungun", 0.26f, -12f, b => {
+            for (int i = 0; i < 3; i++)
+            {
+                Noise(b, i * 0.06f, 0.04f, 0.26f, fc: 1200 + i * 500, poles: 3, bodyHz: 300 + i * 120, bodyQ: 1.6f, bodyMix: 1f, dec: 7f);
+                Tone(b, 330 * (1 + i * 0.25f), i * 0.06f, 0.07f, Wv.Saw, 0.22f, atk: 0.002f, dec: 5f, tilt: 2400f);
+            }
+        });
+        // a ripped burst that walks past somebody: five dry cracks, no body behind them
+        Reg("v_flush", 0.40f, -4.5f, b => {
+            for (int i = 0; i < 5; i++)
+            {
+                Click(b, i * 0.055f, 0.24f, tone: 1900 + i * 130, bright: 8000, len: 0.0026f);
+                Noise(b, i * 0.055f, 0.05f, 0.36f, fc: 3200, poles: 2, bodyHz: 950, bodyQ: 1.6f, bodyMix: 0.9f, dec: 8f);
+            }
+        });
+        // the air closing behind someone
+        Reg("v_shadow", 0.55f, -13f, b => {
+            Noise(b, 0, 0.42f, 0.24f, fc: 900, poles: 3, bodyHz: 260, bodyQ: 1.1f, bodyMix: 1f, dec: 2.6f);
+            Tone(b, 392, 0, 0.40f, Wv.Sine, 0.26f, slideTo: 147, atk: 0.02f, dec: 2.8f, tilt: 1200f);
+            Tone(b, 588, 0.04f, 0.30f, Wv.Sine, 0.10f, slideTo: 220, atk: 0.02f, dec: 3f, tilt: 1200f);
+        });
+        // the long rifle with nothing in its way: a hard crack, then the note of what it went through
+        Reg("v_pierce", 0.62f, -2.5f, b => {
+            Click(b, 0, 0.40f, tone: 2900, bright: 12000, len: 0.0022f);
+            Noise(b, 0, 0.12f, 0.46f, fc: 4200, poles: 2, bodyHz: 820, bodyQ: 1.6f, bodyMix: 1f, dec: 6f);
+            Tone(b, 165, 0, 0.18f, Wv.Saw, 0.30f, slideTo: 70, atk: 0.001f, dec: 4.5f, tilt: 1700f);
+            Tone(b, 1245, 0.05f, 0.46f, Wv.Sine, 0.10f, slideTo: 1175, atk: 0.004f, dec: 2.8f);
+        });
+        // a bolt home, then the bipod
+        Reg("v_lane", 0.40f, -7f, b => {
+            Click(b, 0, 0.34f, tone: 1500, bright: 7000, len: 0.0034f);
+            Noise(b, 0.10f, 0.06f, 0.30f, fc: 2100, poles: 2, bodyHz: 620, bodyQ: 2.0f, bodyMix: 1.1f, dec: 7f);
+            Click(b, 0.18f, 0.40f, tone: 1050, bright: 5200, len: 0.0040f);
+            Tone(b, 220, 0.18f, 0.18f, Wv.Saw, 0.16f, atk: 0.002f, dec: 4f, tilt: 1300f);
+        });
+        // the belt let go across a front: seven rounds, the pitch walking with the barrel
+        Reg("v_sweep", 0.62f, -6f, b => {
+            for (int i = 0; i < 7; i++)
+            {
+                float at = i * 0.062f;
+                Click(b, at, 0.30f, tone: 1500, bright: 7000, len: 0.0030f);
+                Noise(b, at, 0.06f, 0.44f, fc: 2300, poles: 2, bodyHz: 520 + i * 45, bodyQ: 1.6f, bodyMix: 1.1f, dec: 7f);
+                Tone(b, 108 + i * 6, at, 0.07f, Wv.Saw, 0.26f, atk: 0.001f, dec: 5f, tilt: 1300f);
+            }
+        });
+        // a spade, twice, and the plates set down
+        Reg("v_digin", 0.52f, -9f, b => {
+            for (int i = 0; i < 2; i++) Noise(b, i * 0.14f, 0.11f, 0.34f, fc: 1500, poles: 2, bodyHz: 480, bodyQ: 1.3f, bodyMix: 0.9f, dec: 4.5f);
+            Click(b, 0.29f, 0.34f, tone: 620, bright: 3400, len: 0.0060f);
+            Tone(b, 98, 0.29f, 0.20f, Wv.Sine, 0.40f, slideTo: 72, atk: 0.002f, dec: 4f);
+        });
+        // a pressure hiss, then a heart that picks up
+        Reg("v_surge", 0.50f, -9f, b => {
+            Noise(b, 0, 0.16f, 0.26f, fc: 5200, poles: 2, bodyHz: 1500, bodyQ: 1.2f, bodyMix: 0.7f, dec: 3.4f);
+            foreach (float at in new[] { 0.16f, 0.26f, 0.36f }) Tone(b, 82 + at * 60, at, 0.09f, Wv.Sine, 0.44f, slideTo: 60, atk: 0.003f, dec: 5f);
+            Tone(b, 523, 0.16f, 0.26f, Wv.Sine, 0.12f, slideTo: 784, atk: 0.01f, dec: 3f);
+        });
+        // a sonar ping and what comes back
+        Reg("v_scan", 0.85f, -11f, b => {
+            Tone(b, 988, 0, 0.60f, Wv.Sine, 0.34f, atk: 0.003f, dec: 3.6f);
+            Tone(b, 494, 0, 0.30f, Wv.Sine, 0.22f, atk: 0.003f, dec: 4f);
+            Tone(b, 988, 0.24f, 0.40f, Wv.Sine, 0.12f, atk: 0.006f, dec: 3.6f);
+            Tone(b, 1319, 0.42f, 0.34f, Wv.Sine, 0.07f, atk: 0.006f, dec: 3.8f);
+        });
+        // a held breath, then the drum
+        Reg("v_fury", 0.70f, -7f, b => {
+            Noise(b, 0, 0.20f, 0.16f, fc: 1800, poles: 2, bodyHz: 700, bodyQ: 1.0f, bodyMix: 0.7f, dec: 1.2f);
+            foreach (float at in new[] { 0.18f, 0.30f, 0.42f }) { Tone(b, 96, at, 0.16f, Wv.Sine, 0.6f, slideTo: 46, atk: 0.001f, dec: 4f); Noise(b, at, 0.04f, 0.30f, fc: 1600, poles: 2, dec: 7f); }
+            Tone(b, 110, 0.42f, 0.26f, Wv.Saw, 0.20f, slideTo: 165, atk: 0.01f, dec: 3f, tilt: 900f);
+        });
+        // a rush of air with an edge on it
+        Reg("v_scythe", 0.55f, -8f, b => {
+            Noise(b, 0, 0.42f, 0.34f, fc: 5200, poles: 2, bodyHz: 1300, bodyQ: 1.4f, bodyMix: 0.9f, dec: 1.8f);
+            Tone(b, 1760, 0.10f, 0.30f, Wv.Sine, 0.12f, slideTo: 2640, atk: 0.02f, dec: 3f);
+            Tone(b, 120, 0, 0.16f, Wv.Sine, 0.40f, slideTo: 60, atk: 0.002f, dec: 4f);
+        });
+        // silence, one crack, and a long way for it to travel
+        Reg("v_certain", 1.10f, -4f, b => {
+            Tone(b, 2093, 0, 0.10f, Wv.Sine, 0.10f, atk: 0.02f, dec: 2f);
+            Click(b, 0.12f, 0.7f, tone: 1900, bright: 9000, len: 0.004f);
+            Noise(b, 0.12f, 0.16f, 0.60f, fc: 4200, poles: 2, bodyHz: 480, bodyQ: 1.2f, bodyMix: 1.0f, dec: 5f);
+            Tone(b, 130, 0.12f, 0.34f, Wv.Sine, 0.66f, slideTo: 40, atk: 0.001f, dec: 3.4f);
+            Noise(b, 0.30f, 0.70f, 0.10f, fc: 1200, poles: 3, bodyHz: 300, bodyQ: 0.9f, bodyMix: 0.8f, dec: 2.4f);
+        });
+        // the belt goes in, the bolt goes home, and the floor hums
+        Reg("v_finalfire", 0.90f, -9.5f, b => {
+            for (int i = 0; i < 5; i++) Click(b, i * 0.045f, 0.22f, tone: 2300 - i * 120, bright: 7000, len: 0.0022f);
+            Click(b, 0.30f, 0.60f, tone: 900, bright: 5000, len: 0.004f); Click(b, 0.38f, 0.66f, tone: 640, bright: 4200, len: 0.005f);
+            Tone(b, 73, 0.38f, 0.50f, Wv.Saw, 0.30f, atk: 0.02f, dec: 2f, tilt: 500f); Tone(b, 110, 0.38f, 0.50f, Wv.Sine, 0.26f, atk: 0.02f, dec: 2f);
+        });
+        // a rising chord, and everybody breathes in
+        Reg("v_triage", 0.90f, -10f, b => {
+            float[] f = { 392, 523, 659, 784 };
+            for (int i = 0; i < 4; i++) Tone(b, f[i], i * 0.07f, 0.55f, Wv.Sine, 0.22f, atk: 0.01f, dec: 2.6f);
+            Noise(b, 0.05f, 0.40f, 0.12f, fc: 3200, poles: 2, bodyHz: 1100, bodyQ: 0.9f, bodyMix: 0.7f, dec: 2f);
+            Tone(b, 98, 0, 0.20f, Wv.Sine, 0.34f, slideTo: 65, atk: 0.003f, dec: 4f);
+        });
         // TICK — objective progress (HACK +1 / CHARGE SET / BEACON SET / INTEL). Was `reload`.
         // A clean data blip: one high sine, almost no body, nothing that could be mistaken for a
         // weapon or a footfall. It is the sound of a number going up.
@@ -1093,6 +1199,7 @@ public static partial class Audio
                                  "miss", "over", "death", "turn", "win", "lose",
                                  "react", "boom", "flash", "heal", "smoke",     // THE BEAT
                                  "alert", "alarm", "ambush", "ability", "tick",
+                                 "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan", "v_fury", "v_scythe", "v_certain", "v_finalfire", "v_triage",
                                  "ui_ok", "ui_no", "turn_enemy" };             // THE CUE MAP
             foreach (var id in gameIds)
                 if (!_recipes.ContainsKey(id)) return $"AUDIOTEST: FAIL missing game cue '{id}'";
@@ -1163,6 +1270,7 @@ public static partial class Audio
         "boom","flash","smoke","heal",                       // THE BEAT: ordnance + aid
         "alert","alarm","ambush",                            // THE CUE MAP: threat beats
         "select","move","reload","hunker","turn","turn_enemy","win","lose",
+        "v_breach","v_rungun","v_flush","v_shadow","v_pierce","v_lane","v_sweep","v_digin","v_surge","v_scan","v_fury","v_scythe","v_certain","v_finalfire","v_triage",                              // second verbs and capstones
         "ability","tick","ui_ok","ui_no",                    // THE CUE MAP: verbs, progress, the shop
 
         "st_kill","st_lastkill","st_victory","st_lose","st_squadwipe",
@@ -1529,6 +1637,7 @@ public static partial class Audio
         ("WEAPONS",  new[] { "w_rifle", "w_shotgun", "w_sniper", "w_lmg", "w_smg", "shoot" }),
         ("COMBAT",   new[] { "hit", "crit", "miss", "over", "react", "death" }),
         ("FIELD",    new[] { "boom", "flash", "smoke", "heal" }),   // THE BEAT: ordnance + aid
+        ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan", "v_fury", "v_scythe", "v_certain", "v_finalfire", "v_triage" }),
         ("THREAT",   new[] { "alert", "alarm", "ambush", "turn_enemy" }),   // THE CUE MAP: the opponent's tells
         ("UI",       new[] { "select", "move", "reload", "hunker", "ability", "tick",
                              "ui_ok", "ui_no", "turn", "win", "lose" }),
@@ -1570,6 +1679,21 @@ public static partial class Audio
         "turn_enemy"  => "the round passes to them",
         "ability"     => "a soldier engages a verb",
         "tick"        => "objective progress, +1",
+        "v_breach"    => "a charge opens a wall",
+        "v_rungun"    => "one more action",
+        "v_flush"     => "a burst to make one run",
+        "v_pierce"    => "through everything",
+        "v_lane"      => "a lane held twice",
+        "v_sweep"     => "a burst across a front",
+        "v_digin"     => "a gunner digs in",
+        "v_surge"      => "a corpsman spurs a mate on",
+        "v_scan"      => "a pulse finds them",
+        "v_fury"      => "three kills to go",
+        "v_scythe"    => "a run through the middle",
+        "v_certain"   => "no question about it",
+        "v_finalfire" => "the whole belt",
+        "v_triage"    => "everybody up",
+        "v_shadow"    => "a ranger drops out of sight",
         "ui_ok"       => "a purchase goes through",
         "ui_no"       => "a purchase is refused",
         "select"      => "unit picked up",

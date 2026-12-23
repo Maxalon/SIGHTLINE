@@ -2847,6 +2847,7 @@ public partial class Game
 
         // balance telemetry: this mission was just cleared (a win). A finished run also ends here.
         TeleMissionWon();
+        Stats.EndVerbMission(Players);
         Stats.EndMission(true, _turnCount, survivors, Enemies.Count(e => !e.Alive), "");
 
         // reward for clearing the chosen deployment.
@@ -3061,6 +3062,7 @@ public partial class Game
         // abandoned) get the standard sinking-minor lose stinger.
         Audio.PlayStinger(AlivePlayers().Count(p => !p.IsVip) == 0 ? "squadwipe" : "lose");
         // balance telemetry: the active mission AND the run end here as a loss.
+        Stats.EndVerbMission(Players);
         Stats.EndMission(false, _turnCount, AlivePlayers().Count(p => !p.IsVip),
                          Enemies.Count(e => !e.Alive), title);
         Stats.EndRun(false, _run.Mission - 1, title, _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
@@ -3303,6 +3305,7 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!e.Alive) continue;
+            if (e.Scanned > 0) { Vision.Contacts.Add(e); continue; }
             foreach (var p in Players)
             {
                 if (!p.Alive || p.NoScan || Util.TileDist(p.X, p.Y, e.X, e.Y) > p.Weapon.MaxRange) continue;
@@ -3350,6 +3353,7 @@ public partial class Game
         if (a == null || d == null || !a.Alive || !d.Alive || a.Ammo <= 0) return false;
         if (a.Team == d.Team || AttackSpent(a)) return false;
         if (d == Vip && CaptiveLocked) return false;   // the caged captive is invulnerable until freed
+        if (d.Shadowed > 0 && HiddenFrom(d, a)) return false;
         if (Warded(d)) return false;
         if (Util.TileDist(a.X, a.Y, d.X, d.Y) > a.Weapon.MaxRange) return false;
         // a commanding 2-tier height advantage lets the shooter see over high cover
@@ -3419,6 +3423,7 @@ public partial class Game
     {
         SyncCarried(mover);
         if (mover.FiredThisTurn) mover.MovedAfterFire = true;   // HORIZON: any tile entry after firing clears exposed-by-fire
+        mover.DugIn = false;
         mover.MovedThisTurn = true;   // W10 BIPOD: ANY tile entry (walk/vault/drag/shove/grapple) disarms the planted bonus
         if (!mover.Alive) return;
         if (mover.HasStatus(StatusKind.Bleed))   // bleeding worsens with every step
@@ -3507,6 +3512,7 @@ public partial class Game
             // shot's target so a suppressed watcher's break wakes only the mover's own pod.
             if (w.Team == Team.Player && SquadConcealed)
                 BreakConcealment(target: mover, suppressed: w.HasMod(WeaponMod.Suppressor));
+            Unshadow(w);
             w.OnOverwatch = false;
             w.ReactedThisTurn = true;
             w.Ammo--;
@@ -3514,7 +3520,7 @@ public partial class Game
             if (w.Team == Team.Enemy) Stats.RecordEnemyReaction();
             // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
             // is Stat.ReactAim, added in Combat.Resolve.
-            int reactMod = -10 + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
+            int reactMod = (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
             var res = Combat.Resolve(Grid, w, mover, reactMod);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
@@ -3538,6 +3544,7 @@ public partial class Game
             // by which point the mover has settled on the reacted-to tile.
             _anims.Insert(Math.Min(insertAt, _anims.Count), shot);
             insertAt++;
+            if (w.ExtraReacts > 0 && w.Ammo > 0) { w.ExtraReacts--; w.OnOverwatch = true; w.ReactedThisTurn = false; }   // one a tile: the loop is past this watcher
             if (res.Hit) predHp -= res.Damage;
             if (predHp <= 0) break;   // predicted dead: stop before another watcher spends its reaction
         }
@@ -3862,7 +3869,7 @@ public partial class Game
                                                  // survivor earns the scar track too (recovery forced it,
                                                  // the revive path didn't)
         d.OnOverwatch = false; d.OwFocused = false; d.OwBrace = false; d.Hunkered = false;
-        d.RunGun = false; d.Blitz = false; d.Steady = false; d.Slipstreaming = false;
+        d.RunGun = false; d.Blitz = false; d.Steady = false; d.Slipstreaming = false; d.ClearVerbStances();
         d.ActionsLeft = 0;
         PurgeAnimsFor(d);                        // queued moves + surplus reactions at the falling body
         if (Selected == d) Selected = null;
@@ -3987,6 +3994,7 @@ public partial class Game
             if (!spoke) Bark(Voice.Beat.FirstBlood, killer);
         }
 
+        if (killer.Fury > 0 && Phase == Phase.PlayerTurn) FuryKill(killer);
         // what the doctrine and the killer's own upgrades do on a kill (Game.UpHooks.cs)
         Upgrades.Fire(Hook.Kill, new UpCtx(this, killer, null));
     }
@@ -4734,6 +4742,7 @@ public partial class Game
         // outright — so the wiped attempt vanished and no non-terminal mission loss existed
         // anywhere in the archive. Stats.FlushOpenMission is the structural backstop, but only the
         // caller knows `_turnCount`, so closing it here is what makes the row's turn count exact.
+        Stats.EndVerbMission(Players);
         Stats.EndMission(false, _turnCount, 0, Enemies.Count(e => !e.Alive), Stats.MissionRedeployed);
 
         // Intel, heat, and map position are untouched. Restart THIS mission from its start (the same
@@ -4878,7 +4887,7 @@ public partial class Game
         float best = -1f;
         foreach (var p in Players)
         {
-            if (!p.Alive || p == Vip && CaptiveLocked && GarrisonLive) continue;      // guards are not alarmed by their own prisoner
+            if (!p.Alive || HiddenFrom(p, e) || p == Vip && CaptiveLocked && GarrisonLive) continue;      // guards are not alarmed by their own prisoner
             float d = Util.TileDist(p.X, p.Y, e.X, e.Y);
             if (d > SightRange || (best >= 0 && d >= best)) continue;
             if (!Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)) continue;
@@ -5204,7 +5213,7 @@ public partial class Game
                 Mix(e.OwDirX * 7 + e.OwDirY);
                 Mix(Vision.Shows(e) ? 1 : 0);   // P70: a contact appearing changes the forecast
             }
-            foreach (var p in Players) { if (!p.Alive) continue; Mix(p.X * 31 + p.Y); Mix(p.Hp); }   // crossfire reads squadmates
+            foreach (var p in Players) { if (!p.Alive) continue; Mix(p.X * 31 + p.Y); Mix(p.Hp); Mix(p.Shadowed); Mix(p.DugIn ? 1 : 0); }   // crossfire reads squadmates
             // mutable terrain layers (cover can be chipped, smoke/fire tick, barrels blow up)
             for (int x = 0; x < Grid.W; x++)
                 for (int y = 0; y < Grid.H; y++)
@@ -5251,7 +5260,7 @@ public partial class Game
         // Moving CLEARS two defensive states (MoveStepAnim.OnStart drops Hunkered;
         // OnUnitEnteredTile sets MovedAfterFire, ending EXPOSED BY FIRE), so a forecast for any
         // tile the soldier has to WALK to must model the post-move soldier or it lies about both.
-        bool oHunk = Selected.Hunkered, oMaf = Selected.MovedAfterFire;
+        bool oDug = Selected.DugIn, oHunk = Selected.Hunkered, oMaf = Selected.MovedAfterFire;
         try
         {
             for (int x = 0; x < Grid.W; x++)
@@ -5262,7 +5271,7 @@ public partial class Game
 
                     // place the mover on the candidate tile so ComputeOdds sees the real geometry
                     Selected.X = x; Selected.Y = y;
-                    Selected.Hunkered = here && oHunk;
+                    Selected.Hunkered = here && oHunk; Selected.DugIn = here && oDug;
                     Selected.MovedAfterFire = here ? oMaf : true;
                     ref var c = ref cells[x, y];
                     int bestHit = 0; float bestScore = -1f;
@@ -5270,7 +5279,7 @@ public partial class Game
                     for (int i = 0; i < foes.Count; i++)
                     {
                         var e = foes[i];
-                        if (Util.TileDist(x, y, e.X, e.Y) > e.Weapon.MaxRange) continue;
+                        if (Util.TileDist(x, y, e.X, e.Y) > e.Weapon.MaxRange || HiddenFrom(Selected, e)) continue;
                         if (!Grid.CanSee(e.X, e.Y, x, y)) continue;
 
                         var o = Combat.ComputeOdds(Grid, e, Selected);
@@ -5299,7 +5308,7 @@ public partial class Game
                     c.BestHit = (sbyte)Math.Min(bestHit, (int)sbyte.MaxValue);
                 }
         }
-        finally { Selected.X = ox; Selected.Y = oy; Selected.Hunkered = oHunk; Selected.MovedAfterFire = oMaf; }
+        finally { Selected.X = ox; Selected.Y = oy; Selected.Hunkered = oHunk; Selected.DugIn = oDug; Selected.MovedAfterFire = oMaf; }
 
         _threatClock.Stop();
         ThreatMs = _threatClock.Elapsed.TotalMilliseconds;
@@ -5396,8 +5405,8 @@ public partial class Game
         if (Raylib.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
         if (Raylib.IsKeyPressed(KeyboardKey.Five)) DoAbility();
         if (Raylib.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
-        if (Raylib.IsKeyPressed(KeyboardKey.Eight)) DoAction("shove");
-        if (Raylib.IsKeyPressed(KeyboardKey.Seven)) DoAction("drag");
+        if (Raylib.IsKeyPressed(KeyboardKey.Seven)) DoAction(VerbCut("drag") ? "verb2" : "drag");
+        if (Raylib.IsKeyPressed(KeyboardKey.Eight)) DoAction(VerbCut("shove") ? "capstone" : "shove");
         if (Raylib.IsKeyPressed(KeyboardKey.Nine)) DoAction("vault");
         if (Raylib.IsKeyPressed(KeyboardKey.H)) DoHack();
         if (Raylib.IsKeyPressed(KeyboardKey.E)) DoAction("stabilize");
@@ -5804,6 +5813,8 @@ public partial class Game
             case "drag": ArmVerb("drag"); break;
             case "vault": ArmVerb("vault"); break;
             case "ability": DoAbility(); break;
+            case "verb2": ArmUp(Selected?.Verb2 ?? UpId.None); break;
+            case "capstone": ArmUp(Selected?.Capstone ?? UpId.None); break;
             case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
             case "focusow": DoFocusOverwatch(); break;
             case "brace": DoBrace(); break;
@@ -5965,6 +5976,8 @@ public partial class Game
         Audio.Cue(Audio.GameEvent.Ability);
         ClearModes();
     }
+
+    void TickScans() { foreach (var e in Enemies) if (e.Scanned > 0) e.Scanned--; RefreshContacts(); }
 
     /// Clear every MARK on the board (called at the marker's next player-turn start, so a mark
     /// lasts through the enemy turn — the focus-fire window — then expires).
@@ -6304,6 +6317,7 @@ public partial class Game
     {
         u.OnOverwatch = true;
         u.OwBrace = VerbMerge && u.HasUp(UpId.Brace);
+        u.OwFocused = false; u.ExtraReacts = 0; u.LaneAim = false;   // a lane or a stand set earlier this turn (SURGE) does not carry into this watch
     }
 
     void DoOverwatch()
@@ -7194,6 +7208,7 @@ public partial class Game
         HackedThisTurn = false;           // the terminal accepts one breach cycle per turn (hold)
         _hands.Clear();                   // who had a hand in a kill is counted by the round (Game.Xp.cs)
         ClearMarks();                     // a sharpshooter's MARK lasts until the marker's next turn
+        TickScans();
         ClearPins();                      // a gunner's SUPPRESSING FIRE pin lasts through one enemy turn, then lifts
         UpdateHvtGuard();                 // DECAPITATE: refresh the HVT's guarded state at the boundary (a guard may have moved)
         // P15: AutoStallCheck can FORCE-LOSE the run from here (the autopilot's turn caps). Everything
@@ -8281,6 +8296,7 @@ public partial class Game
     {
         if (_run.PendingSpecs.Count == 0) return;
         var off = _run.PendingSpecs[0];
+        if (off.IsVerb) { LearnVerb(off, which); return; }
         // balance flywheel: randomize so both forks of each pair are exercised; smoke-test stays at `which`.
         if (AutoPlay && !LegacyBuild)
         {

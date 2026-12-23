@@ -25,10 +25,12 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       PLACES"). Left for wave 7: h4/h8 are too steep, DEFEND and RESCUE above all, and the finale is short for
       a strong squad. Left for the board: only 22% of shots meet cover; a DEFEND guarded by turrets alone is
       not contested before the first wave. CAD props continue as a standing item (objectives, NEON, ARID, MAGMA).
-- [ ] 5. **THE POWER CURVE.** Spec: `docs/POWER-CURVE.md`. Steps 0-5 are in (upgrade table, mission XP, rank track,
-      rookie bar, gear slots; DEVLOG "WAVE 5", "THE ROOKIE BAR AND THE LOADOUT"). Next: 6 second verbs, 7 capstones,
-      8 content, 9 enemy answers, 10 POWERTEST. The gate that matters: focus minus random builds is 0 at heat 0 and
-      +8 (p .09) at heat 4, so builds are still mostly decoration.
+- [ ] 5. **THE POWER CURVE.** Spec: `docs/POWER-CURVE.md`. Steps 0-7 are in (upgrade table, mission XP, rank track,
+      rookie bar, gear slots, second abilities, capstones; DEVLOG "WAVE 5", "THE ROOKIE BAR AND THE LOADOUT",
+      "SECOND ABILITIES AND CAPSTONES"). Next: 8 content, 9 enemy answers, 10 POWERTEST. The gate that matters is not
+      met: focused builds beat random ones no more with the 15 abilities than without (heat 4, 320 slots: +6.2 against
+      +5.0). Content in step 8 must make pieces work TOGETHER, not add numbers. Capstones come too late to move a
+      campaign; FLUSH, SURGE and SCAN PULSE are rarely used by the bots (the abilities or their prices, unknown).
 - [ ] 6. **HEIGHT.** In: the mid-mission save, levels 0-3 with ramps, ladders, hills and roofs (DESIGN 6.7; DEVLOG
       "THE BOARD GOES UP"). Next: full storeys, as an atlas of linked floor regions, not a z axis (`arch.md`).
       `Grid.CanSee` and `Grid.Near` are the two places that must learn about regions; `HeightAt` stays terrain inside one.
