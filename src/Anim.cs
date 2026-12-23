@@ -431,10 +431,10 @@ public class ShotAnim : Anim
         {
             _impact = D.Pos;
             D.Hp -= Res.Damage;
+            g.XpTouch(A, D);
 
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
-            if (A.Team == Team.Player && D.Team == Team.Enemy && D.Hp > 0 && g.HasBoon(Sightline.Boon.Venom))
-                D.AddStatus(StatusKind.Bleed, 2);
+            if (A.Team == Team.Player && D.Team == Team.Enemy) Upgrades.Fire(Hook.Hit, new UpCtx(g, A, D));
 
             if (Res.Graze)
             {
@@ -763,6 +763,7 @@ public class GrenadeAnim : Anim
             // (losing a soldier/VIP from full to one frag); enemies are not protected.
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);
             u.Hp -= dmg;
+            g.XpTouch(Thrower, u);
             u.Flash = 1f;
             u.FlinchAnim = 1f;       // the blast rocks them (Renderer hit-flinch); decays in Game.Update
             var kick = u.Pos - _to;
@@ -1000,7 +1001,7 @@ public class IncendiaryAnim : LobAnim
         if (Thrower != null && Thrower.Team == Team.Player && g.HasBoon(Sightline.Boon.Pyromaniacs))
             Stats.RecordProc("PYR");
         g.Grid.AddFire(Tx, Ty, Radius, Grid.FireTurns
-            + (Thrower != null && Thrower.Team == Team.Player && g.HasBoon(Sightline.Boon.Pyromaniacs) ? 2 : 0));
+            + (Thrower != null && Thrower.Team == Team.Player ? Upgrades.SumSquad(g.RunState, Stat.FireTurns) : 0));
 
         // ignite + sear any unit caught in the initial burst (both teams); the lingering Fire
         // field then handles step-in / standing damage via the normal hazard tick.

@@ -75,6 +75,7 @@ public partial class Game
             Carrier = u;
             u.ActionsLeft -= 1;
             Stats.RecordAction("GRAB");
+            XpAct(u);
             // QUIET LIFT (P66): no HackNoise here - measured below; the withdrawal is the pressure
             var at = Util.TileCenter(LootTile.x, LootTile.y);
             Fx.PopText(at + new Vector2(0, -30), "LOOT SECURED", Pal.VipGold, 22f);

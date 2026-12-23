@@ -784,7 +784,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 bool on = i < u.ActionsLeft;
                 Raylib.DrawRectangleRounded(pip, 0.5f, 4, Raylib.Fade(on ? Pal.Accent : Pal.RGBA(28, 39, 51), txtA));
             }
-            Cfg.Text(u.IsVip ? "ASSET" : u.RankName, new Vector2((int)r.X + 58, (int)r.Y + 33), 12, 1f, Raylib.Fade(u.IsVip ? Pal.VipGold : Pal.TxtDim, txtA));
+            // the short form: SQUADDIE and longer ran into the class glyph, and half the squad is one by mission 2
+            Cfg.Text(u.IsVip ? "ASSET" : Run.RankShort[Util.Clamp(u.Rank, 0, Run.RankShort.Length - 1)], new Vector2((int)r.X + 58, (int)r.Y + 33), 12, 1f, Raylib.Fade(u.IsVip ? Pal.VipGold : Pal.TxtDim, txtA));
             // W12: the class silhouette in the chip's lower-right corner — the same shape the board
             // draws, so chip -> soldier matching is instant even before names are learned.
             Renderer.DrawCodexGlyph(u.Cls, new Vector2(r.X + 118, r.Y + 39),
@@ -1108,7 +1109,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawBoonStrip(Game g)
     {
         _boonChips.Clear();   // W11: republished every frame for the hover tooltip (DrawHudHovers)
-        var boons = g.RunState?.ActiveBoons;
+        var boons = g.RunState?.ActiveBoons.ConvertAll(b => b);
         if (boons == null || boons.Count == 0) return;
 
         const float size = 12f, padX = 7f, h = 18f, gap = 5f, y = 46f;
@@ -1666,7 +1667,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             var c = cells[i];
             if (c.id == null || !g.VerbRevealed(c.id)) continue;
             Rectangle r;
-            if (i < primaries) r = new Rectangle(bx0 + i * (bigW + gapX), yTop, bigW, bh * 2 + gapY);
+            // with no signature verb there is no cell for one: FIRE takes the room, and nobody else moves
+            if (i < primaries) r = new Rectangle(bx0 + i * (bigW + gapX), yTop, i == 0 && ab == AbilityKind.None ? bigW * 2 + gapX : bigW, bh * 2 + gapY);
             else
             {
                 int col = (i - primaries) % cols, row = (i - primaries) / cols;
@@ -2348,6 +2350,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         return best;
     }
 
+    /// Harness: draw the shot card as with Shift held.
+    public static bool TooltipFull;
+
     static void DrawTooltip(Game g)
     {
         if (!g.ShowOdds) { DrawHoverIdCard(g); return; }
@@ -2359,82 +2364,24 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Unit a = g.Selected;
         Unit d = g.AimMode ? g.AimTarget : g.UnitAt(g.HoverX, g.HoverY);
 
-        // Build the badge list. Order: target-cover/state, then attacker buffs, then
-        // attacker penalties — so advantages and warnings stay visually grouped.
-        // W10 (owner feedback — "penalties and bonuses are basically unreadable"): each badge is
-        // a (label, value) PAIR. The label draws in plain Pal.Txt; only the signed value draws in
-        // its role color (Foe = penalty, Good = bonus), right-aligned in one consistent column.
+        // The reasons are the terms the odds were summed from (Combat.ComputeOdds with a list), not a
+        // second reading of the rules. Each is a (label, value) pair: the label in plain text, the
+        // signed value in its role color, right-aligned in one column.
+        bool full = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift) || TooltipFull;
         var flags = new System.Collections.Generic.List<(string label, string val, Color col)>();
-        // — already in the odds struct —
-        // Every badge shows its SIGNED MAGNITUDE from the real Combat/Unit constants (now exact:
-        // crit is summed flat, no damping), so the player can read WHY the odds are what they are.
-        // Cover shows the HIT penalty it imposes (cover.Defense): LOW -20 / HIGH -40, halved when
-        // PARTIAL. EXPOSED (no cover) shows the +18 situational crit it grants the attacker.
-        if (o.Flanked)   flags.Add(("FLANKED", "no cover", Pal.Accent));       // cover negated + EXPOSED crit (below)
-        if (o.Hunkered)  flags.Add(("HUNKERED", "-25 aim, no crit", Pal.Foe)); // target dug in
-        if (o.CoverLevel == 2 && !o.Partial) flags.Add(("HIGH COVER", "-40 aim", Pal.Foe));
-        else if (o.CoverLevel == 2 && o.Partial) flags.Add(("PARTIAL HIGH COVER", "-20 aim", Pal.Foe));
-        // C4/VERDANT: name the fern for what it is. "LOW COVER" on a tile with no block beside it
-        // reads as a bug; UNDERGROWTH plus the distance clause is the whole rule in one badge, and
-        // it tells the player the counter (close inside 2 tiles and it is worth nothing).
-        else if (o.CoverLevel == 1 && !o.Partial && o.Foliage)
-            flags.Add(("UNDERGROWTH", $"-20 aim past {Terrain.FoliageMinDist}", Pal.Foe));
-        else if (o.CoverLevel == 1 && !o.Partial) flags.Add(("LOW COVER", "-20 aim", Pal.Foe));
-        else if (o.CoverLevel == 1 && o.Partial)  flags.Add(("PARTIAL LOW COVER", "-10 aim", Pal.Foe));
-        if (o.CoverLevel == 0 && !o.Hunkered) flags.Add(("EXPOSED", "+18 crit", Pal.Good));
-        if (o.HighGround) flags.Add(("HIGH GROUND", $"+{Combat.HighGroundAim} aim, +{Combat.HighGroundCrit} crit", Pal.Good));
-        if (o.SeesOver)  flags.Add(("OVER LOW COVER", "ignores low", Pal.Good));
-        if (o.Steady)    flags.Add(("STEADY", $"+{Combat.SteadyAim} aim, +{Combat.SteadyCrit} crit", Pal.Good));
-        if (o.Ambush)    flags.Add(("AMBUSH", $"+{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit", Pal.Good));
-        if (o.ExposedFire) flags.Add(("EXPOSED BY FIRE", $"+{Combat.ExposedFireAim} aim, +{Combat.ExposedFireCrit} crit", Pal.Good));   // HORIZON: target fired last turn + stayed put
-        // STEADYING (the streak-breaker): after consecutive misses this soldier aims truer.
-        // Q1 D3 — the bonus is now INSIDE the HIT% above (Combat.ComputeOdds), so this badge is
-        // the EXPLANATION of why the number is higher, not the disclosure of a hidden one.
-        if (o.StreakBonus > 0) flags.Add(("STEADYING", $"+{o.StreakBonus} aim", Pal.Good));
-        // TEMPO: a SECOND shot in the same turn is a rushed follow-up at the SnapAim penalty (the
-        // HitChance shown already reflects it). RUN&GUN's bonus shot + the GUNSLINGER perk are full
-        // aim — GUNSLINGER instead gets a "DOUBLE-TAP" confirmation badge.
-        // Q1 D4 — NOT gated on AimMode. BOTH odds paths apply the penalty to the displayed hit%
-        // (Game.UpdateHoverAndAim does it in the AimMode branch AND in the plain hover-an-enemy
-        // branch), and this tooltip renders on both, so gating the badge on aim mode meant a plain
-        // hover showed a number 15 points lower than the first shot with no reason given.
-        if (a != null && a.FiredThisTurn && !a.RunGun)
-            flags.Add(a.HasPerk(Perk.Gunslinger) ? ("DOUBLE-TAP", "full aim", Pal.Good) : ("RUSHED 2ND SHOT", $"{Game.SnapAim} aim", Pal.Foe));
+        foreach (var l in g.HoverLines)
+        {
+            if (l.Base && !full) continue;
+            string S(int n, string what) => n == 0 ? null : l.Base && l.Label == "AIM" ? $"{n} {what}" : $"{(n > 0 ? "+" : "")}{n} {what}";
+            string val = string.Join(", ", new[] { S(l.Aim, "aim"), S(l.Crit, "crit"), l.Note }.Where(x => x != null));
+            var col = l.Base ? Pal.Txt : l.Aim < 0 || l.Crit < 0 ? Pal.Foe : l.Aim > 0 || l.Crit > 0 ? Pal.Good : Pal.Accent;
+            flags.Add((l.Label, val, col));
+        }
 
-        // — modifiers that read live attacker/target state (mirror Combat.ComputeOdds) —
+        // — not part of the odds, but worth knowing before the shot —
         if (a != null && d != null)
         {
-            float dist = Util.TileDist(a.X, a.Y, d.X, d.Y);
-            bool tgtHurt    = d.MaxHp > 0 && d.Hp * 2 <= d.MaxHp;   // at/below half HP (Killer)
-            bool tgtSubHalf = d.MaxHp > 0 && d.Hp * 2 <  d.MaxHp;   // strictly below half (Executioner)
-            bool selfHurt   = a.MaxHp > 0 && a.Hp * 2 <= a.MaxHp;   // attacker bloodied (Cold Blood)
-
-            // attacker advantages (green) — each shown only when its condition holds THIS shot, with
-            // its real signed magnitude. NOTE: the redundant crit perks (Deadeye/Opportunist/Point
-            // Blank/Vanguard) are no longer offered AND no longer read by ComputeOdds, so they're
-            // intentionally absent here — only the kept Executioner / First Strike crit pair shows.
-            if (a.BondAura)                                   flags.Add(("BOND", $"+{Unit.BondAim} aim", Pal.Good));
-            if (a.HasTrait(Trait.Killer) && tgtHurt)          flags.Add(("KILLER", $"+{Unit.KillerAim} aim", Pal.Good));
-            if (a.HasTrait(Trait.Vengeful) && a.AllyDown)     flags.Add(("VENGEFUL", $"+{Unit.VengefulAim} aim", Pal.Good));
-            if (a.HasTrait(Trait.ColdBlood) && selfHurt)      flags.Add(("COLD BLOOD", $"+{Unit.ColdBloodCrit} crit", Pal.Good));
-            // W9: read the SAME predicate ComputeOdds adds to the hit%, not a second copy of the rule.
-            // The copy here still gated on CoverLevel==0 — a strict superset of Flanked — four waves
-            // after UNDERTOW W5 de-supersetted the perk, so the badge promised "+15 aim" on any
-            // uncovered target (the modal targeting state) for a shot whose hit% moved by 0.
-            int lockOnAim = Combat.LockOnAim(a, o.Flanked);
-            if (lockOnAim > 0)                                flags.Add(("LOCK-ON", $"+{lockOnAim} aim", Pal.Good));
-            if (a.HasPerk(Perk.CloseQuarters) && dist <= Unit.CloseRange) flags.Add(("CLOSE QUARTERS", $"+{Unit.PerkAim} aim", Pal.Good));
-            if (a.HasPerk(Perk.Marksman) && dist >= Unit.LongRange)       flags.Add(("MARKSMAN", $"+{Unit.PerkAim} aim", Pal.Good));
-            if (a.HasPerk(Perk.Executioner) && tgtSubHalf)    flags.Add(("EXECUTIONER", $"+{Unit.ExecutionerCrit} crit", Pal.Good));
-            if (a.HasPerk(Perk.GiantSlayer) && d.MaxHp > 0 && d.Hp >= d.MaxHp) flags.Add(("FIRST STRIKE", $"+{Unit.FirstStrikeCrit} crit", Pal.Good));
-            if (o.Crossfire)                                  flags.Add(("CROSSFIRE", $"+{Combat.CrossfireAim} aim, +{Combat.CrossfireCrit} crit", Pal.Good));   // a squadmate threatens this target from a converging angle
-            if (o.Marked)                                     flags.Add(("MARKED", $"+{Combat.MarkAim} aim", Pal.Good));      // a sharpshooter has designated this foe (squad-wide focus-fire bonus)
             if (d.Pinned > 0)                                 flags.Add(("TARGET SUPPRESSED", "shoots wild", Pal.Good));  // a gunner has pinned this foe (it shoots wild + can't dash)
-
-            // attacker penalties (red) — these quietly drag the hit% down (signed magnitudes)
-            if (a.Suppress > 0)                               flags.Add(("SUPPRESSED", $"-{a.Suppress} aim", Pal.Foe));
-            if (a.Wound > 0)                                  flags.Add(("WOUNDED", $"-{Unit.WoundAim} aim", Pal.Foe));
-            if (a.HasStatus(StatusKind.Disoriented))          flags.Add(("DISORIENTED", $"-{Unit.DisorientAim} aim", Pal.Foe));
 
             // target obscured in smoke (it's shootable — LoS clears the endpoint tile —
             // but harder to make out). Neutral tag: smoke is not in the hit% math.
@@ -2455,7 +2402,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
         // as FLANKED, counts as large) in the order above, and Shift opens the rest.
         int more = 0;
-        if (flags.Count > 4 && !(Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift)))
+        if (flags.Count > 4 && !full)
         {
             static int Weight(string v)
             {
@@ -5129,7 +5076,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             else
                 Cfg.Text(Clip(ClassBlurb(u.Cls), 12, cw - 32), new Vector2(px, py + 76), 12, 1f, Raylib.Fade(Pal.TxtDim, a));
             // signature ability
-            Cfg.Text(Clip("ABILITY: " + u.AbilityName, 12, cw - 16 - glyphInset),
+            Cfg.Text(Clip((u.HasSignature ? "ABILITY: " : "AT SQUADDIE: ") + u.AbilityName, 12, cw - 16 - glyphInset),
                      new Vector2(px, py + 96), 12, 1f, Raylib.Fade(Pal.Accent, a));
             // pick state line
             string tag = sel ? "[ SELECTED ]" : (full ? "TEAM FULL" : "[ SELECT ]");
@@ -5329,14 +5276,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         BoonBtns.Clear();
         RehabBtns.Clear();   // W9: scar buy-off chips are re-published per frame by DrawSquadRow
         if (!g.ShopDone) { DrawRequisition(g); return; }
-        if (run.PendingPerks.Count > 0) { DrawPerkChooser(g, run.PendingPerks[0]); return; }
+        if (run.PendingPerks.Count > 0 && !run.ForkFirst) { DrawPerkChooser(g, run.PendingPerks[0]); return; }
         if (run.PendingSpecs.Count > 0) { DrawSpecChooser(g, run.PendingSpecs[0]); return; }   // W2: fork pick
         if (run.BoonOffer.Count > 0) { DrawBoonOffer(g, run); return; }
         if (g.EventPending) { DrawEventScreen(g); return; }   // W4: a "?" FIELD EVENT takes over the barracks frame
         var squad = run.Squad;
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.85f));
 
-        int w = 700;
+        int w = Xp.ByKills ? 700 : 900;
         int rows = squad.Count;
         const int rowPitch = 44;   // tightened so a full 6-soldier roster + debrief + map fits 800px tall
         // W12 — the campaign map is SIZED TO FIT: the fixed content above it is measured, and the
@@ -6264,7 +6211,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawPerkChooser(Game g, PerkOffer off)
     {
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        int w = 660, h = 440;
+        int w = off.HasC ? 840 : 660, h = 440;   // three cards need the room for their numbers
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("perkchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6283,9 +6230,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f - titW / 2f - 36, y + 42), Pal.Friend, 1.5f, MathF.PI);
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f + titW / 2f + 36, y + 42), Pal.Friend, 1.5f);
         var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
-                    ? g.RunState.BonusPerkCandidates() : new System.Collections.Generic.List<Unit>();
+                    ? g.RunState.BonusPerkCandidates(off) : new System.Collections.Generic.List<Unit>();
         bool pickWho = whoList.Count > 1;
-        string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}  -  {off.Unit.Cls}  -  "
+        string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}{(off.Bonus || Xp.ByKills ? "" : $" ({off.Unit.Xp} XP)")}  -  {off.Unit.Cls}  -  "
                    + (pickWho ? "CHOOSE THE SOLDIER, THEN THE PERK" : "CHOOSE A PERK");
         Cfg.Text(sub, new Vector2(x + w / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y + 64), 14, 1f, Pal.TxtDim);
 
@@ -6364,7 +6311,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // installed weapon upgrades read right next to the weapon name (e.g. "Rifle [SCP MAG]")
         string wpn = u.Weapon.Name + (u.WeaponMods.Count > 0
             ? " [" + string.Join(" ", u.WeaponMods.ConvertAll(WeaponModDef.Code)) + "]" : "");
-        string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}    {wpn}    GREN {1 + u.BonusGrenades}/mission    {u.AbilityName}";
+        string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}    {wpn}    GREN {1 + u.BonusGrenades}/mission    {(u.HasSignature ? u.AbilityName : "")}";
         Cfg.Text(stats, new Vector2(x, y), 13, 1f, Pal.Txt);
         string perks = u.Perks.Count == 0 ? "Perks: none yet"
             : "Perks: " + string.Join(", ", u.Perks.ConvertAll(PerkDef.Name));
@@ -6415,7 +6362,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (t.Count == 0)   // class-role fallback so every soldier reads with a strength
             t.Add(u.Cls switch
             {
-                "GUNNER" => "SUPPRESS",
+                "GUNNER" => u.HasSignature ? "SUPPRESS" : "HEAVY",
                 "ASSAULT" => "ASSAULT",
                 "RANGER" => "CLOSE",
                 "SHARPSHOOTER" => "SHARP",
@@ -6476,6 +6423,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 14, 1f).X / 2), (int)r.Y + 72 + li * 18),
                 14, 1f, Pal.TxtDim);
 
+        // what the card has in common with the soldier: the reason to take it over the other two
+        Tag shared = u != null && Run.RankTrack ? Tags.Of(p) & Run.OwnedTags(u) : Tag.None;
+        if (shared != Tag.None)
+        {
+            string fits = Clip("FITS: " + shared.ToString().ToUpperInvariant(), 12, (int)r.Width - 20);
+            Cfg.Text(fits, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(fits, 12, 1f).X / 2), (int)(r.Y + r.Height - 54)), 12, 1f, Pal.VipGold);
+        }
         Cfg.Text("SELECT", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("SELECT", 13, 1f).X / 2), (int)(r.Y + r.Height - 32)), 13, 1f, hover ? Pal.Accent : Pal.TxtDim);
     }
 
@@ -6580,6 +6534,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text("SELECT", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("SELECT", 13, 1f).X / 2), (int)(r.Y + r.Height - 28)), 13, 1f, hover ? Pal.Accent : Pal.TxtDim);
     }
 
+    /// "12 to LIEUTENANT (perk)": the next rank that hands something out, and what.
+    static string NextRankLine(Unit u)
+    {
+        int r = Run.NextGiftRank(u);
+        return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.Ranks[r]}" + (Run.RankTrack && Run.RankGift(r) is { } gift ? $" ({gift})" : "");
+    }
+
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)
     {
         // benched soldiers read as "on the bench": dimmer plate + a grey accent stripe.
@@ -6592,8 +6553,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // reads by SHAPE before text — same silhouette the battlefield draws, never a new icon.
         Renderer.DrawCodexGlyph(u.Cls, new Vector2(x + 21, y + 20), benched ? Raylib.Fade(Pal.Friend, 0.45f) : Pal.Friend, 0.95f);
         Cfg.Text(u.Name, new Vector2(x + 40, y + 5), 18, 1f, benched ? Pal.TxtDim : Pal.Txt);
+        // the verb a soldier just learned is the one promotion with no screen of its own
+        if (Run.RankTrack && u.HasSignature && u.XpLast != null && u.Xp - u.XpLast.Sum() < Xp.Need[Run.SignatureRank])
+            Cfg.Text($"NEW: {u.AbilityName} [5]", new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.VipGold);
         // class is always on the row so benching is an informed choice; WOUND is flagged in red.
-        string rankLine = $"{u.RankName}  -  {u.Cls}";
+        string rankLine = $"{u.RankName} - {u.Cls}";
         if (u.Wound > 0) rankLine += $"  WOUNDED({u.Wound})";
         Cfg.Text(rankLine, new Vector2(x + 40, y + 23), 12, 1f, u.Wound > 0 ? Pal.Foe : (benched ? Pal.TxtDim : Pal.Accent));
         // earned perks (compact 3-letter codes) trail the rank line on the same baseline so they
@@ -6604,13 +6568,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string codes = string.Join(" ", u.Perks.ConvertAll(PerkDef.Code));
             // W9: 9px -> 11px floor. Budget re-fit: the left block runs from x+40 (past the W12
             // glyph) to the HP lane at x+w-400 (w=640 rows), so the codes get what remains.
-            codes = Clip(codes, 12, Math.Max(0, 182 - rlw));
+            codes = Clip(codes, 12, Math.Max(0, Xp.ByKills ? 182 - rlw : w - 516 - 56 - rlw));
             Cfg.Text(codes, new Vector2(x + 40 + rlw + 8, y + 24), 12, 1f, benched ? Pal.RGBA(60, 92, 70) : Pal.Good);
         }
 
         // ---- three clean stat lanes on the right (HP | KILLS | STATUS+PILL) ----
         // lane anchors are defined relative to the pill on the far right so they can't drift into it.
-        const int pillW = 76, statusW = 64, killsW = 96, hpW = 132;
+        const int pillW = 76, statusW = 64; int killsW = Xp.ByKills ? 96 : 252, hpW = Xp.ByKills ? 132 : 100;
         int pillX   = x + w - pillW - 8;
         int statusX = pillX - statusW - 8;
         int killsX  = statusX - killsW - 8;
@@ -6628,11 +6592,21 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         Cfg.Text($"{u.Hp}/{u.MaxHp} HP", new Vector2(hpX, y + 23), 12, 1f, Pal.TxtDim);
 
-        // KILLS lane: kills count over rank progress, stacked with proper line spacing.
-        Cfg.Text($"{u.Kills} kills", new Vector2(killsX, y + 6), 12, 1f, benched ? Pal.TxtDim : Pal.Txt);
-        int toNext = g.RunState.KillsToNext(u);
-        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : $"{toNext} to rank up";
-        Cfg.Text(prog, new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+        // XP lane: what the mission paid and how far the next rank is, over WHERE it came from.
+        int toNext = Xp.ToNext(u);
+        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : Xp.ByKills ? $"{toNext} to rank up" : NextRankLine(u);
+        if (Xp.ByKills)
+        {
+            Cfg.Text($"{u.Kills} kills", new Vector2(killsX, y + 6), 12, 1f, benched ? Pal.TxtDim : Pal.Txt);
+            Cfg.Text(prog, new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+        }
+        else
+        {
+            string got = u.XpLast == null ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
+            Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, u.XpLast == null ? Pal.Txt : Pal.Good);
+            Cfg.Text(prog, new Vector2(killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, y + 7), 12, 1f, Pal.Txt);
+            Cfg.Text(u.XpLast == null ? "new to the squad" : Xp.Sources(u), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+        }
 
         // STATUS lane: DEPLOYED green / BENCHED grey, vertically centered next to the pill.
         // W9: a SCARRED soldier's lane shows the REHAB chip instead (buy one scar off for salvage) —

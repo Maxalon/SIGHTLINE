@@ -234,6 +234,26 @@ public static class Program
         // SIGHTLINE_BOTFOG=0: the reference player's fog view lets every hostile through (the red
         // arm of REFBOTTEST leg B). SIGHTLINE_BALANCE_POLICY=search-omni is the measurement arm.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFOG") == "0") Game.BotFogHonest = false;
+        // SIGHTLINE_BOTVERBS=0: the search cannot price a signature verb and picks its builds by dice
+        // (the player before wave 5). SIGHTLINE_BOTBUILD=legacy|focus|random|none: one build policy for every leg.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTVERBS") == "0") Game.BotVerbs = false;
+        string botBuild = Environment.GetEnvironmentVariable("SIGHTLINE_BOTBUILD");
+        if (!string.IsNullOrEmpty(botBuild))
+        {
+            if (!Game.BuildPolicies.Contains(botBuild))
+                RefuseBatch($"SIGHTLINE_BOTBUILD='{botBuild}' must be one of {string.Join("|", Game.BuildPolicies)}");
+            Game.BuildOverride = botBuild;
+        }
+        // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_XP") is { Length: > 0 } xpMode)
+        {
+            if (xpMode == "kills") Xp.ByKills = true;
+            else if (xpMode != "objective") RefuseBatch($"SIGHTLINE_XP='{xpMode}' must be objective or kills");
+        }
+        // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
+        // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
+        if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
         // P39 — the confidence shader. =0 draws the same lines with no program bound, which is also
         // the path a driver that refuses the program falls back to. SIGHTLINE_WIREGAIN=<0..1> dials
         // the scan planes and the sweep; 0 binds the shader as a mathematical identity, which is how
@@ -2177,6 +2197,7 @@ public static class Program
         int fxShotFrame = Math.Max(1, shotFrame - 6);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ELEV") == "1") game.DebugElevation();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOP") == "1") game.DebugShop();
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_BOON") == "1") game.DebugBoon();
@@ -2781,6 +2802,10 @@ public static class Program
         foreach (var (hook, run) in new (string, Func<string>)[]
         {
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
+            ("SIGHTLINE_BOTVERBTEST", Game.BotVerbsSelfTest),
+            ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
+            ("SIGHTLINE_XPTEST", Game.XpSelfTest),
+            ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
             ("SIGHTLINE_AIFOGTEST", Game.AiFogSelfTest),

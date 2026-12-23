@@ -62,6 +62,7 @@ public partial class Game
         {
             case HoldState.Held:
                 HeldRounds++;
+                foreach (var p in Players) if (p.Alive && !p.Downed && InHold(p.X, p.Y)) XpAct(p);
                 if (HeldRounds == 1) HackNoise(sx, sy);          // the first count is what tells them
                 Fx.AtPlace(() => Fx.PopText(at, $"HELD {HeldRounds}/{HoldNeed}", Pal.Good, 20f));
                 break;
