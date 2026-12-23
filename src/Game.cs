@@ -2835,6 +2835,7 @@ public partial class Game
 
         // balance telemetry: this mission was just cleared (a win). A finished run also ends here.
         TeleMissionWon();
+        Stats.EndVerbMission(Players);
         Stats.EndMission(true, _turnCount, survivors, Enemies.Count(e => !e.Alive), "");
 
         // reward for clearing the chosen deployment.
@@ -3049,6 +3050,7 @@ public partial class Game
         // abandoned) get the standard sinking-minor lose stinger.
         Audio.PlayStinger(AlivePlayers().Count(p => !p.IsVip) == 0 ? "squadwipe" : "lose");
         // balance telemetry: the active mission AND the run end here as a loss.
+        Stats.EndVerbMission(Players);
         Stats.EndMission(false, _turnCount, AlivePlayers().Count(p => !p.IsVip),
                          Enemies.Count(e => !e.Alive), title);
         Stats.EndRun(false, _run.Mission - 1, title, _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
@@ -4730,6 +4732,7 @@ public partial class Game
         // outright — so the wiped attempt vanished and no non-terminal mission loss existed
         // anywhere in the archive. Stats.FlushOpenMission is the structural backstop, but only the
         // caller knows `_turnCount`, so closing it here is what makes the row's turn count exact.
+        Stats.EndVerbMission(Players);
         Stats.EndMission(false, _turnCount, 0, Enemies.Count(e => !e.Alive), Stats.MissionRedeployed);
 
         // Intel, heat, and map position are untouched. Restart THIS mission from its start (the same

@@ -2439,8 +2439,8 @@ public static class Program
             // W5 THE DOORS: the player asked to leave.
             if (game.QuitRequested) break;
             if (shot || autoplay) frame++;
-            if (lateArm != null && frame == shotFrame - 44) game.DebugArm(lateArm);      // late: the opening mouse move would take the aim away
-            if (lateArm != null && lateArm.EndsWith(":use") && frame == shotFrame - 14) game.ShotUse();
+            if (lateArm != null && frame == shotFrame - (lateArm.StartsWith("scythe:") ? 78 : 44)) game.DebugArm(lateArm);      // late: the opening mouse move would take the aim away
+            if (lateArm != null && lateArm.EndsWith(":use") && frame == shotFrame - (lateArm.StartsWith("scythe") ? 72 : 14)) game.ShotUse();
             // W5: dump the filmed unit's tweened board position every frame, so "positions advance
             // monotonically, no backwards step" is a MEASURED claim rather than an eyeball on PNGs.
             if (longMove && game.DebugFilmUnit != null)

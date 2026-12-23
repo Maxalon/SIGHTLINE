@@ -161,6 +161,14 @@ public partial class Game
             for (int i = 0; i < 5; i++) { while (row5[i].Alive && g.CanTarget(u, row5[i]) && u.CanAct) { int sd = 0; do Util.Reseed(++sd); while (Util.Rng.NextDouble() > 0.5); Util.Reseed(sd); g.IssueShoot(row5[i]); Play(); } if (i == 2) Must(u.ActionsLeft == 2 && u.Fury == 0 && !u.FiredThisTurn, $"FURY: after three kills {u.ActionsLeft} actions, {u.Fury} left"); }
             Must(u.ActionsLeft == 0 && !row5[4].Alive, $"FURY: after five kills {u.ActionsLeft} actions");
             u.Fury = 2; u.BeginTurn(); Must(u.Fury == 0, "FURY: carries over");
+            // ── SCYTHE ──
+            Scene(UpId.Scythe); u.Aim = 300; u.Ammo = 4; u.Mobility = 6; f1 = Foe(7, 6); f2 = Foe(9, 4); off = Foe(10, 9); var f4 = Foe(11, 6); var f5 = Foe(12, 4); g.RecomputeMoveCost();
+            var run = g.RunShots(u, g.ScythePath(u, 13, 5));
+            Must(run.Count == 3 && run.Select(s => s.e).SequenceEqual(new[] { f1, f2, f4 }), $"SCYTHE: aims at {string.Join(",", run.Select(s => s.e.Name))}");
+            Use(13, 5); Must((u.X, u.Y) == (13, 5) && u.ActionsLeft == 0 && u.Ammo == 1, $"SCYTHE: ended at {u.X},{u.Y} with {u.Ammo}");
+            Must(f1.Hp < 30 && f2.Hp < 30 && f4.Hp < 30 && off.Hp == 30 && f5.Hp == 30, "SCYTHE: hit the wrong foes");
+            Scene(UpId.Scythe); u.Ammo = 4; f1 = Foe(10, 5); f1.OnOverwatch = true; f1.Aim = 300; u.Hp = 1; f2 = Foe(11, 7); g.RecomputeMoveCost(); Use(13, 5);
+            Must(u.X < 13 && f2.Hp == 30, $"SCYTHE: a felled runner runs on to {u.X}");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -197,6 +205,7 @@ public partial class Game
             case UpId.Surge: { var p = Put(new Unit { Name = "MATE", Cls = "RANGER", Team = Team.Player, Hp = 8, MaxHp = 8, Aim = 70, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Smg) }, 6, 5); p.ActionsLeft = 0; p.FiredThisTurn = true; Foe(9, 5); return (6, 5); }
             case UpId.ScanPulse: Foe(10, 5); return (u.X, u.Y);
             case UpId.Fury: Foe(9, 5); return (u.X, u.Y);
+            case UpId.Scythe: Foe(8, 6); Foe(9, 4); g.Selected = u; g.RecomputeMoveCost(); return (12, 5);
             default: return (u.X, u.Y);
         }
     }

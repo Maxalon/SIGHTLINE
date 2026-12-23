@@ -267,6 +267,26 @@ public partial class Game
                 consider(now + end + extra - hold, KCap, u.X, u.Y, null);
                 return;
             }
+            case UpId.Scythe:
+            {
+                if (u.ActionsLeft < 2 || u.Ammo <= 0 || AttackSpent(u) || !Enemies.Any(e => e.Alive && e.Active && Util.TileDist(u.X, u.Y, e.X, e.Y) <= 2 * u.MoveBudget + 3)) return;
+                (int, int)[,] from; using (Truth()) Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out from, u.MoveBudget * 2, CanTraverse(u));
+                var lanes = KnownWatchers(u);
+                foreach (var t in tiles)
+                {
+                    if (t.n < 1 || t.n > 2 || !Enemies.Any(e => e.Alive && e.Active && Util.TileDist(t.x, t.y, e.X, e.Y) <= u.MoveBudget + 3)) continue;
+                    var way = Grid.ReconstructPath(from, u.X, u.Y, t.x, t.y);
+                    var shots = RunShots(u, way); if (shots.Count == 0 || shots.All(s => !s.e.Active)) continue;
+                    int ox = u.X, oy = u.Y; float v = 0; Unit sure = null;
+                    foreach (var (e, at) in shots)
+                    {
+                        if (!e.Active) { v -= WWake; continue; }
+                        (u.X, u.Y) = way[at]; v += SearchShotValue(u, u.X, u.Y, e, u.FiredThisTurn); if (e.Hp <= u.Weapon.DmgMin) sure = e; u.X = ox; u.Y = oy;
+                    }
+                    consider(v - WExposure * Incoming(u, t.x, t.y, true, false, sure) + t.g - WExposure * LaneRisk(u, lanes, from, t.x, t.y) - hold, KCap, t.x, t.y, null);
+                }
+                return;
+            }
             case UpId.RunAndGun:
             {
                 if (_refundedThisTurn.Contains(u) || u.Ammo <= 0 || u.FiredThisTurn) return;

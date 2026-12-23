@@ -33,7 +33,7 @@ public partial class Game
         var row = Upgrades.Of(id);
         if (row.Kind == UpKind.Capstone) u.CapUsed = true; else u.VerbCd = row.Cd;
         u.ActionsLeft = Math.Max(0, u.ActionsLeft - actions);
-        Stats.RecordAction(row.Name);
+        Stats.RecordAction(row.Name); Stats.RecordVerbUse(u, row.Name);
         RecomputeMoveCost();
     }
 
@@ -158,6 +158,16 @@ public partial class Game
             Do = (g, u, x, y) => g.IssueFury(u),
             Marks = (g, u, x, y) => new[] { (u, "KILLS PAY BACK") }.Concat(g.SeenFoes.Where(e => g.CanTarget(u, e) && Combat.ComputeOdds(g.Grid, u, e).DmgMinEff >= e.Hp).Select(e => (e, "ONE HIT"))),
             Hint = (g, u) => "FURY: [8] again or click. Each of the next 3 kills this turn gives the action back. No other bonus action.",
+        },
+        new()
+        {
+            Id = "scythe", Up = UpId.Scythe, Slot = "capstone", At = Aimed.Tile, Ink = () => Pal.Accent,
+            Can = (g, u) => g.VerbReady(u, UpId.Scythe) && u.ActionsLeft >= 2 && u.Ammo > 0 && !g.AttackSpent(u),
+            Ok = (g, u, x, y) => g.VerbReady(u, UpId.Scythe) && u.ActionsLeft >= 2 && u.Ammo > 0 && !g.AttackSpent(u) && g.ScythePath(u, x, y) is { Count: > 0 } way && g.RunShots(u, way).Count > 0,
+            Do = (g, u, x, y) => g.IssueScythe(u, x, y),
+            Path = (g, u, x, y) => g.ScythePath(u, x, y),
+            Marks = (g, u, x, y) => { var way = g.ScythePath(u, x, y); return g.RunShots(u, way).Select(s => (s.e, $"{g.OddsFrom(u, way[s.at], s.e).HitChance}%")).ToList(); },
+            Hint = (g, u) => "SCYTHE: click where the dash ends. Fires at the first 3 foes it passes within 2 tiles; their overwatch still counts.",
         },
     };
 
@@ -542,5 +552,69 @@ public partial class Game
         u.FiredThisTurn = u.ThrewThisTurn = u.OneShot = false;
         Fx.PopText(u.Pos + new Vector2(0, -60), u.Fury > 0 ? $"AGAIN: {u.Fury} LEFT" : "LAST ONE", Pal.Accent, 20f);
         Fx.Shockwave(u.Pos, Pal.Accent, 40f, 6f, 4f, 0.8f, 0.3f);
+    }
+
+    /// The walk to a tile in dash range, as the board shows it; empty when there is none.
+    List<(int x, int y)> ScythePath(Unit u, int x, int y)
+        => u != Selected || MoveCost == null || _cameFrom == null || !Grid.InBounds(x, y) || MoveCost[x, y] <= 0 || MoveCost[x, y] > u.MoveBudget * 2 ? new() : Grid.ReconstructPath(_cameFrom, u.X, u.Y, x, y);
+
+    const int ScytheReach = 2, ScytheShots = 3;
+
+    /// Who is shot at from which step: every foe on the picture, from the nearest point of the walk that sees it.
+    List<(Unit e, int at)> RunShots(Unit u, List<(int x, int y)> way)
+    {
+        var l = new List<(Unit e, int at)>();
+        foreach (var e in Enemies)
+        {
+            if (!Hostile(e) || Warded(e) || !Vision.Shows(e) || !RealFoe(e)) continue;
+            int at = -1; float best = 99;
+            for (int i = 0; i < way.Count; i++)
+            {
+                var (x, y) = way[i]; float d = Util.TileDist(x, y, e.X, e.Y);
+                if (d < best && Util.ChebyDist(x, y, e.X, e.Y) <= ScytheReach && Grid.HasLineOfSight(x, y, e.X, e.Y)) { best = d; at = i; }
+            }
+            if (at >= 0) l.Add((e, at));
+        }
+        return l.OrderBy(s => s.at).Take(Math.Min(ScytheShots, u.Ammo)).ToList();
+    }
+
+    ShotOdds OddsFrom(Unit u, (int x, int y) at, Unit e)
+    {
+        int ox = u.X, oy = u.Y; (u.X, u.Y) = at;
+        try { return RushedOdds(u, Combat.ComputeOdds(Grid, u, e)); } finally { u.X = ox; u.Y = oy; }
+    }
+
+    void IssueScythe(Unit u, int tx, int ty)
+    {
+        using var _t = Truth();
+        if (!VerbReady(u, UpId.Scythe) || u.ActionsLeft < 2 || u.Ammo <= 0 || AttackSpent(u)) return;
+        var way = ScythePath(u, tx, ty); var shots = RunShots(u, way);
+        if (way.Count == 0 || shots.Count == 0) return;
+        var foe = StoppedShort(way);
+        if (way.Count == 0) { MakeContact(foe, "a hostile holds that tile - nothing spent"); return; }
+        _walkContact = foe != null ? (u, foe, way[^1].x, way[^1].y) : null;
+        if (u.Slipstreaming) _slipDest = way[^1];
+        int mod = u.FiredThisTurn && !u.HasPerk(Perk.Gunslinger) ? SnapAim : 0;
+        SpendVerb(u, UpId.Scythe, u.ActionsLeft);
+        Enqueue(new VerbAnim(g =>
+        {
+            g.Fx.PopText(u.Pos + new Vector2(0, -60), "SCYTHE", Pal.Accent, 24f); g.Fx.Dust(u.Pos, 14); g.Fx.AddShake(3f);
+            Audio.Play("v_scythe", panX: PanOf(u.Pos));
+        }, 0.12f), Team.Player);
+        int done = 0; (int x, int y) from = (u.X, u.Y);
+        void Walk(int to) { if (to <= done) return; EnqueuePath(u, way.GetRange(done, to - done), Team.Player, from); from = way[to - 1]; done = to; }
+        foreach (var (e, at) in shots) { if (at >= way.Count) break; Walk(at + 1); Enqueue(new VerbAnim(g => g.ScytheShot(u, e, mod), 0f), Team.Player); }
+        Walk(way.Count);
+    }
+
+    void ScytheShot(Unit u, Unit e, int mod)
+    {
+        using var _t = Truth();
+        if (!u.Alive || u.Downed || !e.Alive || u.Ammo <= 0 || !Hostile(e) || Warded(e) || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > ScytheReach || !Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) return;
+        OpenFire(u, e, 1);
+        var res = Combat.Resolve(Grid, u, e, mod);
+        Fx.TracerWake(u.Pos, e.Pos, Pal.Accent, 8, 4f, 0.5f);
+        _anims.Insert(Math.Min(1, _anims.Count), new ShotAnim(u, e, res) { Quick = true });
+        CloseFire(u, new[] { e });
     }
 }
