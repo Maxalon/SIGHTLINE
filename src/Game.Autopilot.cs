@@ -615,7 +615,7 @@ public partial class Game
     /// ">=2 guns AND no shot AND it's me" conjunction measured ITEM at 0 per ~500 missions.
     bool TrySmokeCover(Unit u)
     {
-        if (u.Item != ItemKind.Smoke || u.ItemCharge <= 0 || u.ActionsLeft <= 0) return false;
+        if (u.Item != ItemKind.Smoke || !CanUseItem(u)) return false;
         Unit coverAlly = null; float worstExp = 6.9f;   // ~one exposed gun (6 + prio*0.5)
         foreach (var p in AlivePlayers())
         {
@@ -632,7 +632,7 @@ public partial class Game
 
     bool TrySmartItem(Unit u)
     {
-        if (u.ItemCharge <= 0 || u.Item == ItemKind.None || u.ActionsLeft <= 0) return false;
+        if (!CanUseItem(u)) return false;
         Selected = u;   // IssueItem acts on Selected (already set by SmartStep, set again defensively)
 
         switch (u.Item)
@@ -723,7 +723,7 @@ public partial class Game
         if (cand.Count > 0 && TryMoveTowardTile(u, cand[0].x, cand[0].y)) return true;
         // couldn't advance this turn (path blocked): clear a blocker, blast a squatter, re-arm.
         if (TakeBestShot(u)) return true;
-        if (u.Grenades > 0)
+        if (CanThrowFrag(u))
         {
             // blast a squatter loose — but NEVER if a soldier is in the blast (friendly fire);
             // the very "path jammed" state that got us here often means an ally is close by.
@@ -995,7 +995,7 @@ public partial class Game
         if (PrepAbility(u)) return true;
         // FUL-5 R7: waves ARRIVE clustered and dig into cover on approach — the covered-pair
         // frag is textbook defend play, and this routine never reached SmartCombatStep's 2a.
-        if (u.Grenades > 0 && !HasStrongShot(u) && SmartGrenade(u, preShot: true)) return true;
+        if (CanThrowFrag(u) && !HasStrongShot(u) && SmartGrenade(u, preShot: true)) return true;
         if (TakeBestShot(u)) return true;
         if (u.Ammo == 0) { DoReload(); return true; }
         // FUL-4 co-fix: "stay put" must not mean "die in place" — a defender whose tile is
@@ -1069,7 +1069,7 @@ public partial class Game
                 AutoShootSmart(u, Hvt); return true;
             }
             if (u.Ammo == 0) { DoReload(); return true; }
-            if (u.Grenades > 0 && CanGrenade(u, Hvt.X, Hvt.Y)
+            if (CanThrowFrag(u) && CanGrenade(u, Hvt.X, Hvt.Y)
                 && !Players.Any(f => f.Alive && Util.ChebyDist(f.X, f.Y, Hvt.X, Hvt.Y) <= 1))
             { IssueGrenade(Hvt.X, Hvt.Y); return true; }       // flush it out of cover
             // can't reach it: drop a close blocker, else maneuver onto the HVT.
@@ -1110,7 +1110,7 @@ public partial class Game
         //      the squad's follow-up. Only pre-empts the gun when no likely kill is on the table
         //      (HasStrongShot) and only for covered clusters (SmartGrenade's preShot gate) — an
         //      exposed cluster still gets shot at first (bullets are free, grenades aren't).
-        if (u.Grenades > 0 && !HasStrongShot(u) && SmartGrenade(u, preShot: true)) return;
+        if (CanThrowFrag(u) && !HasStrongShot(u) && SmartGrenade(u, preShot: true)) return;
 
         // 2 — best shot by expected value (only when it's actually worth firing). SLOPPY: ~15%
         //     of the time mis-judge and skip an otherwise-good shot (a human hesitation) — falls
@@ -1126,7 +1126,7 @@ public partial class Game
         if (u.Ammo == 0 && u.ActionsLeft > 0) { DoReload(); return; }
 
         // 4 — grenade: catch a cluster, or flush a target our gun can't crack.
-        if (u.Grenades > 0 && SmartGrenade(u)) return;
+        if (CanThrowFrag(u) && SmartGrenade(u)) return;
 
         // 4b — FIELD CRAFT (W1): if a badly-wounded ally is within drag reach, pull it one tile
         //      toward us (out of the open / back toward the squad). Bounded once/turn (DraggedThisTurn),
@@ -1231,7 +1231,7 @@ public partial class Game
     /// living foe in range+LoS from there. Returns (null, 0) if no shot exists from the tile.
     (Unit tgt, float val) BestShotFrom(Unit u, int ax, int ay)
     {
-        if (u.Ammo <= 0) return (null, 0f);
+        if (u.Ammo <= 0 || AttackSpent(u)) return (null, 0f);
         Unit best = null; float bestVal = 0f;
         int ox = u.X, oy = u.Y; u.X = ax; u.Y = ay;
         bool can(Unit e)                                  // CanTarget evaluated from (ax,ay)
@@ -1257,7 +1257,7 @@ public partial class Game
     /// (it's a worse-but-legal shot, so the turn still progresses). Read-only.
     Unit SecondBestTarget(Unit u)
     {
-        if (u.Ammo <= 0) return null;
+        if (u.Ammo <= 0 || AttackSpent(u)) return null;
         Unit best = null, second = null; float bv = float.NegativeInfinity, sv = float.NegativeInfinity;
         foreach (var e in Enemies)
         {
@@ -1280,7 +1280,7 @@ public partial class Game
     /// hazard system in the flywheel. Returns true if it fired.
     bool TryShootBarrel(Unit u)
     {
-        if (u.Ammo <= 0 || !u.CanAct) return false;
+        if (u.Ammo <= 0 || !u.CanAct || AttackSpent(u)) return false;
         int bx = -1, by = -1, best = 0;
         for (int x = 0; x < Grid.W; x++)
             for (int y = 0; y < Grid.H; y++)
@@ -1579,7 +1579,7 @@ public partial class Game
     /// single-target acceptances.
     bool SmartGrenade(Unit u, bool preShot = false)
     {
-        if (u.Grenades <= 0) return false;
+        if (!CanThrowFrag(u)) return false;
         int bx = -1, by = -1, bestHits = 0; bool bestCovered = false; float bestPrio = 0f;
         foreach (var e in AliveEnemies())
         {
@@ -1591,7 +1591,7 @@ public partial class Game
             var odds = SmartOdds(u, u.X, u.Y, e);
             bool covered = odds.CoverLevel >= 1 || odds.HitChance < 45;
             float prio = PriorityWeight(e);
-            if (preShot && (hits < 2 || !covered)) continue;        // FUL-5: pre-shot wants covered clusters only
+            if (preShot && (hits < 2 || (!covered && !ThrowIsAction))) continue;   // before the gun: clusters only
             if (hits > bestHits || (hits == bestHits && prio > bestPrio))
             { bestHits = hits; bx = e.X; by = e.Y; bestCovered = covered; bestPrio = prio; }
         }
@@ -2012,7 +2012,7 @@ public partial class Game
             var et = FirstTargetFor(u);
             if (et != null && u.Ammo > 0) { IssueShoot(et); return; }
             // an enemy squatting on the extraction zone: blast it loose
-            if (u.Grenades > 0)
+            if (CanThrowFrag(u))
             {
                 var blocker = AliveEnemies()
                     .Where(e => EvacZone.Contains((e.X, e.Y)) && Util.TileDist(u.X, u.Y, e.X, e.Y) <= GrenadeRange)
@@ -2126,7 +2126,7 @@ public partial class Game
             {
                 if (u.Ammo > 0 && CanTarget(u, Hvt)) { AutoShoot(u, Hvt); return; }     // kill the target
                 if (u.Ammo == 0) { DoReload(); return; }
-                if (u.Grenades > 0 && Util.TileDist(u.X, u.Y, Hvt.X, Hvt.Y) <= GrenadeRange
+                if (CanThrowFrag(u) && Util.TileDist(u.X, u.Y, Hvt.X, Hvt.Y) <= GrenadeRange
                     && !Players.Any(f => f.Alive && Util.ChebyDist(f.X, f.Y, Hvt.X, Hvt.Y) <= 1))
                 { IssueGrenade(Hvt.X, Hvt.Y); return; }                                  // flush it out
                 // can't hit it yet: shoot anything blocking the path, else close on the HVT
@@ -2207,7 +2207,7 @@ public partial class Game
         }
 
         // lob a grenade at any hostile in range (exercises the AoE path)
-        if (u.Grenades > 0)
+        if (CanThrowFrag(u))
         {
             var near = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= GrenadeRange)
                                      .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();

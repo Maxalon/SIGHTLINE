@@ -104,7 +104,7 @@ public partial class Game
         new()
         {
             Id = "grenade", Slot = "grenade", At = Aimed.Tile, Ink = () => Pal.Accent, Range = GrenadeRange, Arc = true,
-            Can = (g, u) => u.CanAct && u.Grenades > 0,
+            Can = (g, u) => g.CanThrowFrag(u),
             Ok = (g, u, x, y) => InReach(u, x, y, GrenadeRange),
             Do = (g, u, x, y) => g.IssueGrenade(x, y),
             Radius = (g, u) => GrenadeAnim.Radius,
@@ -113,7 +113,7 @@ public partial class Game
         new()
         {
             Id = "item", Slot = "item", At = Aimed.Tile, Ink = () => Pal.Friend, Range = ItemRange, Arc = true,
-            Can = (g, u) => u.CanAct && u.ItemCharge > 0 && u.Item != ItemKind.None,
+            Can = (g, u) => g.CanUseItem(u),
             Ok = (g, u, x, y) => InReach(u, x, y, ItemRange) && g.ItemTargetOk(u, x, y),
             Do = (g, u, x, y) => g.IssueItem(x, y),
             Radius = (g, u) => u.Item == ItemKind.Barricade ? 0 : SmokeAnim.Radius,

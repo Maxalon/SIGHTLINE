@@ -252,6 +252,11 @@ public static class Program
         }
         // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
+        // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_THROWCOST") == "0") Game.ThrowIsAction = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CARRY") == "0") Game.Carry = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TRAVERSE") == "0") Game.Traverse = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_VERBMERGE") == "0") Game.VerbMerge = false;
         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
         if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
         // P39 — the confidence shader. =0 draws the same lines with no program bound, which is also

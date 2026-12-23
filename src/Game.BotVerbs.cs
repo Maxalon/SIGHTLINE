@@ -50,7 +50,7 @@ public partial class Game
     float FollowShot(Unit u, out Unit at)
     {
         float best = 0; at = null;
-        if (!u.CanAct || u.Ammo <= 0) return 0;
+        if (!u.CanAct || u.Ammo <= 0 || AttackSpent(u)) return 0;
         foreach (var e in Enemies)
             if (SearchCanShoot(u, e))
             {
@@ -245,6 +245,46 @@ public partial class Game
                 }
                 return;
             }
+        }
+    }
+
+    /// What keeping the mission's one frag is worth, on the scale of HoldValue.
+    const float FragHold = 1.5f;
+
+    /// A frag from here, or from a tile one move away: kind 8 = throw it at (x,y), 1 = walk to (x,y) first.
+    void SearchThrows(Unit u, List<(int x, int y, int n, float inc, float g)> tiles, float duck, Action<float, int, int, int, Unit> consider)
+    {
+        if (!CanThrowFrag(u)) return;
+        var spots = new Dictionary<(int, int), float>();
+        foreach (var c in Enemies)
+        {
+            if (!c.Alive || (!c.Active && c != Hvt)) continue;
+            for (int x = c.X - 1; x <= c.X + 1; x++) for (int y = c.Y - 1; y <= c.Y + 1; y++)
+            {
+                if (!Grid.InBounds(x, y) || spots.ContainsKey((x, y))) continue;
+                float v = 0;
+                foreach (var e in Enemies)
+                    if (e.Alive && !Warded(e) && !(e == Vip && CaptiveLocked) && Util.ChebyDist(x, y, e.X, e.Y) <= GrenadeAnim.Radius)
+                        v += (HitValue(e, Combat.HardenedReduce(e, 3, false, telegraph: false)) + HitValue(e, Combat.HardenedReduce(e, 4, false, telegraph: false)) + HitValue(e, Combat.HardenedReduce(e, 5, false, telegraph: false))) / 3f;
+                spots[(x, y)] = v;
+            }
+        }
+        foreach (var t in tiles)
+        {
+            if (t.n > u.ActionsLeft - 1) continue;
+            bool stay = (t.x, t.y) == (u.X, u.Y);
+            float best = 0; (int x, int y) at = default;
+            foreach (var (s, v) in spots)
+            {
+                if (v <= best || Util.TileDist(t.x, t.y, s.Item1, s.Item2) > GrenadeRange || !Grid.HasLineOfSight(t.x, t.y, s.Item1, s.Item2)) continue;
+                if (Util.ChebyDist(t.x, t.y, s.Item1, s.Item2) <= GrenadeAnim.Radius
+                    || Players.Any(p => p != u && p.Alive && Util.ChebyDist(p.X, p.Y, s.Item1, s.Item2) <= GrenadeAnim.Radius)) continue;
+                best = v; at = s;
+            }
+            if (best <= 0) continue;
+            float end = -WExposure * Incoming(u, t.x, t.y, true, false, null) + t.g;
+            if (u.ActionsLeft - t.n >= 2) end = MathF.Max(end, duck);
+            consider(best + end - FragHold - 0.4f * t.n, stay ? 8 : 1, stay ? at.x : t.x, stay ? at.y : t.y, null);
         }
     }
 

@@ -3299,7 +3299,7 @@ public partial class Game
     public bool CanTarget(Unit a, Unit d)
     {
         if (a == null || d == null || !a.Alive || !d.Alive || a.Ammo <= 0) return false;
-        if (a.Team == d.Team) return false;
+        if (a.Team == d.Team || AttackSpent(a)) return false;
         if (d == Vip && CaptiveLocked) return false;   // the caged captive is invulnerable until freed
         if (Warded(d)) return false;
         if (Util.TileDist(a.X, a.Y, d.X, d.Y) > a.Weapon.MaxRange) return false;
@@ -3956,6 +3956,7 @@ public partial class Game
         if (!flankKill || _refundedThisTurn.Contains(killer)) return;
         _refundedThisTurn.Add(killer);
         killer.ActionsLeft = Math.Min(3, killer.ActionsLeft + 1);
+        killer.ThrewThisTurn = false;
         killer.FiredThisTurn = false;   // TEMPO: a flank-kill re-enables firing (the aggressive chain)
         Fx.PopText(killer.Pos + new Vector2(0, -46), "+1 ACTION", Pal.Accent, 22f);
         Fx.PopText(killer.Pos + new Vector2(0, -28), "MOMENTUM", Pal.Good, 16f);
@@ -5780,11 +5781,11 @@ public partial class Game
     void IssueGrenade(int tx, int ty)
     {
         using var _t = Truth();
-        if (Selected == null || !Selected.CanAct || Selected.Grenades <= 0) return;
+        if (!CanThrowFrag(Selected)) return;
         if (Util.TileDist(Selected.X, Selected.Y, tx, ty) > GrenadeRange) return;
         if (SquadConcealed) BreakConcealment(Selected);  // 4.4: a thrown grenade breaks stealth
         Selected.Grenades--;
-        Selected.ActionsLeft = 0;
+        SpendThrow(Selected, attack: true);
         EnemyHear(Selected, Selected.X, Selected.Y);
         Enqueue(new GrenadeAnim(Selected, tx, ty), Team.Player);
         Stats.RecordAction("GRENADE");   // W2 verb telemetry
@@ -5807,12 +5808,12 @@ public partial class Game
     {
         using var _t = Truth();
         var u = Selected;
-        if (u == null || !u.CanAct || u.ItemCharge <= 0 || u.Item == ItemKind.None) return;
+        if (!CanUseItem(u)) return;
         if (Util.TileDist(u.X, u.Y, tx, ty) > ItemRange || !ItemTargetOk(u, tx, ty)) return;
         if (u.Item == ItemKind.Barricade && StoppedShort(new List<(int x, int y)> { (tx, ty) }) is Unit there)
         { ClearModes(); MakeContact(there, "a hostile holds that tile - item kept"); return; }
         u.ItemCharge--;
-        u.ActionsLeft = 0;            // a thrown item ends the turn, like a grenade
+        SpendThrow(u, IsAttack(u.Item));
         Stats.RecordAction("ITEM:" + u.Item.ToString().ToUpperInvariant());   // W2 verb telemetry
         ClearModes();
         switch (u.Item)
@@ -6179,7 +6180,7 @@ public partial class Game
     /// A soldier can shoot a barrel it has a clear LoS to, within weapon range, with ammo + an action.
     public bool CanShootBarrel(Unit u, int x, int y)
     {
-        if (u == null || !u.CanAct || u.Ammo <= 0) return false;
+        if (u == null || !u.CanAct || u.Ammo <= 0 || AttackSpent(u)) return false;
         if (!Grid.IsBarrel(x, y)) return false;
         if (Util.TileDist(u.X, u.Y, x, y) > u.Weapon.MaxRange) return false;
         return Grid.HasLineOfSight(u.X, u.Y, x, y);

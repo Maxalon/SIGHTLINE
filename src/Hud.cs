@@ -1638,8 +1638,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
             ("overwatch", "OVERWATCH", null, "2", gun, false),
             ("hunker", "HUNKER", null, "3", can, u != null && u.Hunkered),
-            ("grenade", "GRENADE", null, "4", can && u.Grenades > 0, g.Armed("grenade")),
-            u == null || u.Item == ItemKind.None ? default : ("item", u.ItemName, "INCENDIARY", "6", can && u.ItemCharge > 0, g.Armed("item")),
+            ("grenade", "GRENADE", null, "4", interactive && g.CanThrowFrag(u), g.Armed("grenade")),
+            u == null || u.Item == ItemKind.None ? default : ("item", u.ItemName, "INCENDIARY", "6", interactive && g.CanUseItem(u), g.Armed("item")),
             ("shove", "SHOVE", null, "8", interactive && g.CanShove(u), g.Armed("shove")),
             ("drag", "DRAG", null, "7", interactive && g.CanDrag(u), g.Armed("drag")),
             ("focusow", "FOCUS", null, "F", gun, false),          // braced cone watch

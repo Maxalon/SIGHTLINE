@@ -279,6 +279,8 @@ public class Unit
     // spare action goes to movement/support, never a second bullet (RUN&GUN bypasses this for the
     // Assault's signature double-tap). Reset in BeginTurn.
     public bool FiredThisTurn;
+    public bool ThrewThisTurn;      // the turn's attack was a throw: no shot, no second throw
+    public bool RestockedThisTurn;  // GRENADIER, once a turn
 
     // HORIZON W1 — EXPOSED BY FIRE: a unit that fired this turn and did NOT move afterward is
     // easier to hit on the opponent's turn (symmetric to the player's concealment ambush). Set false
@@ -809,6 +811,7 @@ public class Unit
         VaultsThisTurn = 0;        // FIELD CRAFT: VAULT Combat.FieldCraftLimit(u)/turn (1; FIELD DRILLS 2)
         DrilledThisTurn = false;   // FUL-6 FIELD DRILLS: the +1-move drill is per-turn
         MovedThisTurn = false;     // W10 BIPOD: the planted-shooter aim bonus re-arms each turn
+        ThrewThisTurn = RestockedThisTurn = false;
         FiredThisTurn = false;     // TEMPO: one offensive shot per turn (reset each turn)
         MovedAfterFire = false;    // HORIZON: exposed-by-fire flag is per-turn
         RunGun = false;            // ability stances don't carry between turns

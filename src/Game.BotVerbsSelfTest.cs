@@ -20,7 +20,7 @@ public partial class Game
             string State(Game g) => string.Join(";", g.Players.Concat(g.Enemies).Select(u =>
                 $"{u.X},{u.Y},{u.Hp},{u.Ammo},{u.ActionsLeft},{u.AbilityCd},{u.Pinned},{u.Marked},{u.MarkedByHeadhunter},{u.OnOverwatch},{u.Hunkered},{u.FiredFromConcealment},{u.FiredThisTurn},{u.MovedAfterFire}"));
             string[] classes = { "ASSAULT", "RANGER", "SHARPSHOOTER", "GUNNER", "CORPSMAN" };
-            for (int s = 0; s < 10; s++)
+            for (int s = 0; s < 20; s++)
             {
                 var g = StageMission("search", 4, 71000 + s, Objective.Eliminate);
                 var men = g.Players.Where(p => !p.IsVip).ToList();
