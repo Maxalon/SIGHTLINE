@@ -482,6 +482,47 @@ public partial class Game
                 if (Combat.PrepFaction != Faction.Wardens) fails.Add("the bought counter-prep is gone after CONTINUE");
                 if (c._run.PrepFaction != Faction.None) fails.Add("the counter-prep would carry into the next mission");
             }
+            // THE BARRACKS: the won mission is on disk the moment the debrief opens, exactly once
+            string Debrief(Game g) => string.Join("\n", new[] {
+                $"{g.Phase} m{g._run.Mission}@{g._run.MapPos} intel {g._run.Intel} salvage {g.BarracksSalvage}",
+                "squad " + string.Join(";", g._run.Squad.Select(u => $"{u.Name} {u.Hp}/{u.MaxHp} r{u.Rank} k{u.Kills} w{u.Wound} b{u.Benched} {string.Join("+", u.Perks)}")),
+                "perks " + string.Join(";", g._run.PendingPerks.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}/{(o.HasC ? o.C.ToString() : "-")} {o.Bonus} {o.Seed}")),
+                "specs " + string.Join(";", g._run.PendingSpecs.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}")),
+                "boons " + string.Join(",", g._run.BoonOffer) + " shop " + string.Join(",", g.ShopOffer()) + " next " + string.Join(",", g._run.NextNodes().Select(x => x.Id)),
+                "report " + string.Join("|", g._run.Report) });
+            int offers = 0, forks = 0;
+            foreach (int m in new[] { 1, 2, 4, 6, 9 })
+            {
+                var g = new Game(); g.StartMission(m);
+                foreach (var u in g._run.Squad) u.Kills += 2 * m;
+                g.Players[0].Hp = 1;
+                g._run.CurrentCard.Reward = RewardKind.BonusPerk;
+                foreach (var e in g.Enemies) { e.Hp = 0; e.Alive = false; }
+                g.EnterBarracks();
+                offers += g._run.PendingPerks.Count; forks += g._run.PendingSpecs.Count;
+                string was = Debrief(g);
+                for (int k = 0; k < 2; k++)   // twice: a second CONTINUE must not pay again either
+                {
+                    var c = new Game();
+                    if (!c.ContinueRun()) { fails.Add($"m{m} won: CONTINUE refused"); break; }
+                    string d = Diff(was, Debrief(c));
+                    if (d != null) { fails.Add($"m{m} won, window closed in the barracks: {d}"); break; }
+                    c.Draw(); c.Update(1f / 60f);
+                    // spend and pick, then quit again: nothing of it may be half-kept
+                    c._run.Intel = 0; c._shopDone = true;
+                    if (c._run.PendingPerks.Count > 0) c.ChoosePerk(0);
+                    if (c._run.PendingSpecs.Count > 0) c.ChooseSpec(0);
+                    if (c._run.BoonOffer.Count > 0) c._run.ChooseBoon(c._run.BoonOffer[0]);
+                }
+                // deploying from a resumed barracks moves the save on to the next mission
+                var go = new Game(); go.ContinueRun();
+                if (go.Phase != Phase.Barracks) continue;
+                go._run.PendingPerks.Clear(); go._run.PendingSpecs.Clear(); go._run.BoonOffer.Clear();
+                go.SetupMission(m + 1);
+                var next = new Game(); next.ContinueRun();
+                if (next.Phase == Phase.Barracks || next._run.Mission != m + 1) fails.Add($"m{m}: after deploying, CONTINUE is {next.Phase} at mission {next._run.Mission}");
+            }
+            if (offers == 0 || forks == 0) fails.Add($"stage: {offers} perk offers and {forks} forks were on the table");
         }
         catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message + ex.StackTrace); }
         finally

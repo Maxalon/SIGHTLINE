@@ -564,12 +564,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // bottom-align the two exits with the left column's last row, so the card reads as
         // two balanced columns rather than one long one next to a short one
         // SETTINGS EVERYWHERE: ABANDON is a row only over a FIGHT. On the intro there is no run to
-        // abandon. In the CAMPAIGN BARRACKS there is one, but AbandonRun's promise — "the checkpoint
-        // is kept, CONTINUE resumes it" — would be FALSE there: SetupMission is the only checkpoint
-        // writer, so in the debrief the file on disk is the START of the mission just cleared;
-        // CONTINUE would replay a won mission and drop every debrief pick, and AbandonRun would
-        // also close a mission Stats already closed. So the campaign barracks card offers BACK and
-        // QUIT TO DESKTOP (whose armed sentence names that same cost honestly) and no abandon row.
+        // abandon. In the CAMPAIGN BARRACKS there is one, but nothing is being fought: the won mission
+        // is saved on arrival (Game.EnterBarracks), QUIT says what it costs, and AbandonRun would close
+        // a mission Stats already closed. So that card offers BACK and QUIT TO DESKTOP only.
         // P12 (C5): that reasoning is about the CAMPAIGN CHECKPOINT and does NOT transfer to LAST
         // STAND, which never writes save.json. Endless reaches Phase.Barracks only through
         // CheckEndless's mid-stand offer detour, so a stand is ALWAYS live there and END STAND —

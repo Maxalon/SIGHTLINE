@@ -2070,6 +2070,7 @@ public partial class Game
     void SetupMission(int n)
     {
         _run.Mission = n;
+        _run.AtBarracks = false;
         // A live campaign mission is built from its own seed, a pure function of what save.json already
         // holds, so CONTINUE rebuilds the same board, force and bonus goal instead of re-rolling them.
         // Handed back to an unseeded stream at the save below: only the SETUP is fixed, not the dice.
@@ -2672,8 +2673,8 @@ public partial class Game
                                           && Util.ChebyDist(g.X, g.Y, Hvt.X, Hvt.Y) <= Combat.HvtGuardRange);
     }
 
-    /// Resume a saved campaign from the intro. Reloads the run and restarts its
-    /// current mission from the start; returns false if there is no readable save.
+    /// Resume a saved campaign from the intro: back in the barracks if the last mission was won,
+    /// otherwise at the start of the current mission. Returns false if there is no readable save.
     public bool ContinueRun()
     {
         var run = SaveGame.Load();
@@ -2687,6 +2688,15 @@ public partial class Game
         // copy — aliasing Players = _run.Squad reintroduces the VIP-duplication bug, so leave it out.)
         int n = Util.Clamp(_run.Mission < 1 ? 1 : _run.Mission, 1, Run.MaxMissions);
         _run.CurrentCard ??= Run.StandardCard(n);
+        if (_run.AtBarracks && n < Run.MaxMissions)
+        {
+            Biome = Biome.For(n, _run.MapSeed);
+            Players = new List<Unit>(_run.Deployed); Enemies.Clear();
+            Combat.EndMission(_run.ActiveBoons);
+            _run.GenerateOffers(n + 1);
+            OpenBarracks();
+            return true;
+        }
         SetupMission(n);
         return true;
     }
@@ -2955,18 +2965,35 @@ public partial class Game
             string heatNote = heatBonus > 0 ? $"  (+{heatBonus} HEAT {_run.HeatLevel})" : "";
             heatNote += stakesNote;
             _run.Report.Insert(0, $"Recovered {gained} intel{heatNote}  (total {_run.Intel})");
-            _shopDone = false;
-            _shopReroll = 0;                            // W9: paid slate re-rolls are per-barracks
-            // W9: cached bank for the sink UI — the AVAILABLE bank (disk minus any uncommitted
-            // pending, which is normally 0 here: the previous SetupMission committed it).
-            BarracksSalvage = NoPersist ? 0 : Math.Max(0, SaveGame.LoadSalvage() - PendingSalvage);
-            RefreshShopOffer();                         // roll this barracks' rotating requisition slate
-            ArmoryMode = false; ArmorySoldier = null;   // open requisition in the shop view, not armory
             _run.GenerateOffers(_run.Mission + 1);
             _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
-            Phase = Phase.Barracks;
+            OpenBarracks();
+            // The mission is won and paid for in `_run`, so it goes on disk NOW. This used to wait for the
+            // next mission start, and closing the window over the shop cost the player the whole mission.
+            // Saved once, on arrival: picks made in here are only kept by deploying, so a quit replays
+            // this visit from its start and nothing (perk, boon, purchase, salvage charge) is half-kept.
+            if (!NoPersist && Mode == GameMode.Campaign)
+            {
+                _run.AtBarracks = true;
+                SaveGame.Save(_run);
+            }
             Audio.Play("win");
         }
+    }
+
+    /// Open the barracks on the run as it stands: a won mission's debrief, or a CONTINUE of one.
+    void OpenBarracks()
+    {
+        _shopDone = false;
+        _shopReroll = 0;                            // W9: paid slate re-rolls are per-barracks
+        // W9: cached bank for the sink UI — the AVAILABLE bank (disk minus any uncommitted
+        // pending, which is normally 0 here: the previous SetupMission committed it).
+        BarracksSalvage = NoPersist ? 0 : Math.Max(0, SaveGame.LoadSalvage() - PendingSalvage);
+        RefreshShopOffer();                         // roll this barracks' rotating requisition slate
+        ArmoryMode = false; ArmorySoldier = null;   // open requisition in the shop view, not armory
+        Phase = Phase.Barracks;
+        // Both ways in roll field events off the same seed, so a quit cannot re-roll a gamble.
+        if (!NoPersist && Mode == GameMode.Campaign) Util.Reseed(BoardSeed(_run) ^ 0x2bd1e994);
     }
 
     // Heat/Ascension unlock: a run cleared AT the current max raises the cap by one (capped at
@@ -5850,9 +5877,8 @@ public partial class Game
 
     /// The honest sentence under an ARMED quit, per phase AND per mode. In a campaign fight the
     /// checkpoint is the mission start (QUITTEST proves the quit path never rewrites it). In the
-    /// BARRACKS that same checkpoint is the start of the mission just CLEARED — SetupMission is the
-    /// only gameplay writer and the debrief has not reached it yet — so the debrief's picks are
-    /// what a quit costs there. LAST STAND / SKIRMISH / DAILY / TRAINING never write save.json
+    /// BARRACKS the checkpoint is the arrival in this barracks (EnterBarracks saves the won mission),
+    /// so the picks made since are what a quit costs there. LAST STAND / SKIRMISH / DAILY / TRAINING never write save.json
     /// (SetupMission's checkpoint is Campaign-only; Game.Endless.cs), and their one persisted
     /// result (best wave, today's daily) is recorded at the END of the fight — so a quit mid-fight
     /// simply loses it. Review round 1: every sentence is <= 46 chars, because it is centred on
@@ -5867,7 +5893,7 @@ public partial class Game
         : Mode == GameMode.Training ? "the drill is not saved - run it again any time"
         : Mode == GameMode.Skirmish ? (DailyMode ? "today's run is not recorded - retry any time"
                                                  : "nothing is saved - the fight simply ends here")
-        : Phase == Phase.Barracks ? "the debrief is lost - the won mission restarts"
+        : Phase == Phase.Barracks ? "the win is saved - picks made here are not"
         : "the current mission restarts from its start";
 
     /// One Escape press, exactly as `Update` reads it: cancels a targeting mode first; otherwise
@@ -9054,8 +9080,8 @@ public partial class Game
         // outgoing edges -> the player picks the next real node (the same barracks pass surfaces any
         // queued PendingPerks first). W4 M1/M2 fix: do NOT checkpoint mid-barracks — the outcome
         // (incl. any queued perk) bakes into Run state and is saved at the NEXT mission start, exactly
-        // like shop/perk/boon picks. Saving here would (a) lose a queued PendingPerk on a quit before
-        // the pick (not persisted) and (b) make CONTINUE replay an already-cleared mission.
+        // like shop/perk/boon picks. The one barracks save is the ARRIVAL (EnterBarracks); a save here
+        // would keep the event and hand the shop and the boon pick out a second time.
     }
 
     void HandleEventClick()
