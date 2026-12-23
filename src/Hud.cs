@@ -1635,16 +1635,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
             ("shoot", "FIRE", null, "1", gun && hasTargets, g.AimMode),
             ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, u.AbilityName + " (9)", "5",
-                interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.MarkMode || g.GrappleMode || g.PinMode),
+                interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
             ("overwatch", "OVERWATCH", null, "2", gun, false),
             ("hunker", "HUNKER", null, "3", can, u != null && u.Hunkered),
-            ("grenade", "GRENADE", null, "4", can && u.Grenades > 0, g.GrenadeMode),
-            u == null || u.Item == ItemKind.None ? default : ("item", u.ItemName, "INCENDIARY", "6", can && u.ItemCharge > 0, g.ItemMode),
-            ("shove", "SHOVE", null, "8", interactive && g.CanShove(u), g.ShoveMode),
-            ("drag", "DRAG", null, "7", interactive && g.CanDrag(u), g.DragMode),
+            ("grenade", "GRENADE", null, "4", can && u.Grenades > 0, g.Armed("grenade")),
+            u == null || u.Item == ItemKind.None ? default : ("item", u.ItemName, "INCENDIARY", "6", can && u.ItemCharge > 0, g.Armed("item")),
+            ("shove", "SHOVE", null, "8", interactive && g.CanShove(u), g.Armed("shove")),
+            ("drag", "DRAG", null, "7", interactive && g.CanDrag(u), g.Armed("drag")),
             ("focusow", "FOCUS", null, "F", gun, false),          // braced cone watch
             ("brace", "BRACE", null, "B", gun, false),            // disrupting interrupt watch
-            ("vault", "VAULT", null, "9", interactive && g.CanVault(u), g.VaultMode),
+            ("vault", "VAULT", null, "9", interactive && g.CanVault(u), g.Armed("vault")),
             ("reload", "RELOAD", null, "R", can && u.Ammo < u.Weapon.Clip, false),
         };
         const int primaries = 4, cols = 4;
@@ -2609,8 +2609,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         if (g.Phase != Phase.PlayerTurn || !g.IsPlayerInteractive()) return;
         if (g.Paused || g.EditingTag || g.ShowOdds) return;
-        if (g.AimMode || g.GrenadeMode || g.ItemMode || g.ShoveMode || g.DragMode ||
-            g.VaultMode || g.MarkMode || g.GrappleMode || g.PinMode) return;
+        if (g.Targeting) return;
         if (g.ThreatPref < Game.ThreatFull || g.Threat == null || g.MoveCost == null) return;
         var sel = g.Selected;
         if (sel == null || sel.Team != Team.Player || !sel.CanAct) return;

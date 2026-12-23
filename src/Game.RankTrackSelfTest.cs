@@ -27,7 +27,7 @@ public partial class Game
                 if (u.Ability != AbilityKind.None || g.CanAbility(u)) fails.Add($"A:a rookie {cls} has {u.Ability}");
                 if (Hud.ProbeActionBar(g).Any(b => b.Id == "ability")) fails.Add($"A:a rookie {cls} sees the button");
                 int acts = u.ActionsLeft; g.DoAbility();
-                if (u.ActionsLeft != acts || g.MarkMode || g.GrappleMode || g.PinMode || u.Slipstreaming) fails.Add($"A:[5] does something for a rookie {cls}");
+                if (u.ActionsLeft != acts || g.Arming != null || u.Slipstreaming) fails.Add($"A:[5] does something for a rookie {cls}");
                 u.Rank = 1;
                 if (u.Ability != Unit.AbilityKindFor(cls) || !Hud.ProbeActionBar(g).Any(b => b.Id == "ability")) fails.Add($"A:a SQUADDIE {cls} has no signature");
                 u.Rank = 0;

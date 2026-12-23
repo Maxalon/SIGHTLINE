@@ -17,7 +17,7 @@ public static partial class View3D
     const byte Out = 0, Move = 1, Dash = 2;
     static byte[,] _reach;
 
-    static bool Targeting(Game g) => g.AimMode || g.GrenadeMode || g.ItemMode || g.ShoveMode || g.DragMode || g.VaultMode || g.MarkMode || g.GrappleMode || g.PinMode;
+    static bool Targeting(Game g) => g.Targeting;
 
     /// The two reaches as one map. A prop or a comrade in the middle of the reach is not a hole in it:
     /// any pocket made only of things that stand on the floor is filled, so the contour is one line
@@ -147,7 +147,7 @@ public static partial class View3D
     static bool Weighed(Game g, out int x, out int y)
     {
         x = y = 0;
-        if (!g.IsPlayerInteractive() || g.Selected == null || g.Selected.Team != Team.Player || g.Selected.Downed || g.GrenadeMode || g.ItemMode) return false;
+        if (!g.IsPlayerInteractive() || g.Selected == null || g.Selected.Team != Team.Player || g.Selected.Downed || g.Arming is { Arc: true }) return false;
         bool there = g.HoverValid && g.PathPreview.Count > 0;
         x = there ? g.HoverX : g.Selected.X; y = there ? g.HoverY : g.Selected.Y;
         return true;

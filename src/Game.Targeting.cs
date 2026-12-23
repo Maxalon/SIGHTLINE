@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Raylib_cs;
+
+namespace Sightline;
+
+/// What a verb is pointed at.
+public enum Aimed { Foe, Ally, Tile, Ground, Lane }
+
+/// One verb that needs a target: a row of data and its handlers. Arming it, hovering, clicking, cancelling, the
+/// hint over the bar and the preview on the board all read the row, so a new verb adds no state to Game.
+public sealed class TargetVerb
+{
+    public string Id;                                          // the row
+    public string Slot;                                        // the action-bar button that arms it
+    public Aimed At;
+    public Func<Game, Unit, bool> Can;                         // may it be armed now
+    public Func<Game, Unit, int, int, bool> Ok;                // is that tile (or who stands on it) a legal target
+    public Action<Game, Unit, int, int> Do;                    // the order
+    public Action<Game, Unit> Again;                           // its key a second time; null = put it away
+    public Func<Game, Unit, string> Hint;
+    // the preview
+    public Func<Color> Ink;
+    public int Range;                                          // throw ring in tiles, 0 = none
+    public Func<Game, Unit, int> Radius;                       // footprint round the target; null = none
+    public Func<Game, Unit, Unit, (int dx, int dy)> Push;      // which way it moves the target
+    public bool Arc, Line;
+}
+
+public partial class Game
+{
+    /// The armed verb, or null. FIRE keeps its own mode (AimMode), which carries the shot's odds.
+    public TargetVerb Arming;
+    public int TgtX, TgtY;
+    public Unit TgtUnit;          // who stands there, as far as the operator can see
+    public bool TgtOk;
+
+    public bool Armed(string id) => Arming != null && Arming.Id == id;
+    public bool Targeting => AimMode || Arming != null;
+
+    /// Drop every aim and targeting state. The one reset.
+    public void ClearModes()
+    {
+        AimMode = false; SnapShot = false;
+        Arming = null; TgtUnit = null; TgtOk = false;
+    }
+
+    public static TargetVerb VerbRow(string id) => Array.Find(TargetVerbs, v => v.Id == id);
+
+    public void ArmVerb(string id)
+    {
+        var v = VerbRow(id); var u = Selected;
+        if (v == null || u == null) return;
+        if (Arming == v)
+        {
+            ClearModes();
+            v.Again?.Invoke(this, u);
+            return;
+        }
+        if (!v.Can(this, u)) return;
+        ClearModes();
+        Arming = v;
+    }
+
+    /// The pointer moved: what is it on, and would the armed verb take it?
+    void AimVerbAt(int x, int y, bool valid)
+    {
+        TgtX = x; TgtY = y;
+        TgtUnit = valid ? SeenUnitAt(x, y) : null;
+        TgtOk = valid && VerbTakes(Arming, Selected, x, y);
+    }
+
+    public bool VerbTakes(TargetVerb v, Unit u, int x, int y)
+    {
+        if (v == null || u == null || !Grid.InBounds(x, y)) return false;
+        if (v.At is Aimed.Foe or Aimed.Ally && SeenUnitAt(x, y) == null) return false;
+        return v.Ok(this, u, x, y);
+    }
+
+    /// A click (or Space) with a verb armed: do it, or put it away.
+    void CommitVerb(int x, int y)
+    {
+        var v = Arming; var u = Selected;
+        if (!VerbTakes(v, u, x, y)) { ClearModes(); return; }
+        v.Do(this, u, x, y);
+        ClearModes();
+    }
+
+    /// Harness: arm a row and point it at a tile as the keyboard cursor would.
+    public void ArmAt(string id, int x, int y)
+    {
+        ClearModes();
+        Arming = VerbRow(id);
+        KbCursor = true; CurX = x; CurY = y; HoverX = x; HoverY = y; HoverValid = true;
+        AimVerbAt(x, y, true);
+    }
+
+    static bool InReach(Unit u, int x, int y, int range) => Util.TileDist(u.X, u.Y, x, y) <= range;
+
+    // THE TABLE. A second verb or a capstone is one more row here.
+    public static readonly TargetVerb[] TargetVerbs =
+    {
+        new()
+        {
+            Id = "grenade", Slot = "grenade", At = Aimed.Tile, Ink = () => Pal.Accent, Range = GrenadeRange, Arc = true,
+            Can = (g, u) => u.CanAct && u.Grenades > 0,
+            Ok = (g, u, x, y) => InReach(u, x, y, GrenadeRange),
+            Do = (g, u, x, y) => g.IssueGrenade(x, y),
+            Radius = (g, u) => GrenadeAnim.Radius,
+            Hint = (g, u) => "GRENADE: pick a tile",
+        },
+        new()
+        {
+            Id = "item", Slot = "item", At = Aimed.Tile, Ink = () => Pal.Friend, Range = ItemRange, Arc = true,
+            Can = (g, u) => u.CanAct && u.ItemCharge > 0 && u.Item != ItemKind.None,
+            Ok = (g, u, x, y) => InReach(u, x, y, ItemRange) && g.ItemTargetOk(u, x, y),
+            Do = (g, u, x, y) => g.IssueItem(x, y),
+            Radius = (g, u) => u.Item == ItemKind.Barricade ? 0 : SmokeAnim.Radius,
+            Hint = (g, u) => $"{u.ItemName}: pick a tile",
+        },
+        new()
+        {
+            Id = "mark", Slot = "ability", At = Aimed.Foe, Ink = () => Pal.Good, Line = true,
+            Can = (g, u) => u.Ability == AbilityKind.Mark && g.CanAbility(u),
+            Ok = (g, u, x, y) => g.MarkTargetOk(u, g.SeenUnitAt(x, y)),
+            Do = (g, u, x, y) => g.IssueMark(u, g.SeenUnitAt(x, y)),
+            Hint = (g, u) => "MARK: pick a foe in sight",
+        },
+        new()
+        {
+            Id = "grapple", Slot = "ability", At = Aimed.Foe, Ink = () => Pal.Friend,
+            Can = (g, u) => u.Ability == AbilityKind.Grapple && g.CanAbility(u),
+            Ok = (g, u, x, y) => g.GrappleTargetOk(u, g.SeenUnitAt(x, y)),
+            Do = (g, u, x, y) => g.IssueGrapple(u, g.SeenUnitAt(x, y)),
+            Push = (g, u, t) => g.GrappleDir(u, t),
+            Hint = (g, u) => "GRAPPLE: pick a foe in reach",
+        },
+        new()
+        {
+            Id = "pin", Slot = "ability", At = Aimed.Foe, Ink = () => Pal.Foe, Line = true,
+            Can = (g, u) => u.Ability == AbilityKind.Pin && g.CanAbility(u),
+            Ok = (g, u, x, y) => g.PinTargetOk(u, g.SeenUnitAt(x, y)),
+            Do = (g, u, x, y) => g.IssuePin(u, g.SeenUnitAt(x, y)),
+            Radius = (g, u) => 1 + Upgrades.Sum(u, Stat.PinRadius),
+            Hint = (g, u) => "SUPPRESSING FIRE: pick a foe in sight",
+        },
+        new()
+        {
+            Id = "shove", Slot = "shove", At = Aimed.Foe, Ink = () => Pal.Friend,
+            Can = (g, u) => g.CanShove(u),
+            Ok = (g, u, x, y) => g.ShoveTargetOk(u, g.SeenUnitAt(x, y)),
+            Do = (g, u, x, y) => g.IssueShove(u, g.SeenUnitAt(x, y)),
+            Push = (g, u, t) => (Math.Sign(t.X - u.X), Math.Sign(t.Y - u.Y)),
+            Hint = (g, u) => "SHOVE: pick a foe in reach",
+        },
+        new()
+        {
+            Id = "drag", Slot = "drag", At = Aimed.Ally, Ink = () => Pal.Friend,
+            Can = (g, u) => g.CanDrag(u),
+            Ok = (g, u, x, y) => g.DragTargetOk(u, g.SeenUnitAt(x, y)),
+            Do = (g, u, x, y) => g.IssueDrag(g.SeenUnitAt(x, y)),
+            Push = (g, u, t) => (Math.Sign(u.X - t.X), Math.Sign(u.Y - t.Y)),
+            Hint = (g, u) => "DRAG: pick a squadmate",
+        },
+        new()
+        {
+            Id = "vault", Slot = "vault", At = Aimed.Ground, Ink = () => Pal.Good,
+            Can = (g, u) => g.CanVault(u),
+            Ok = (g, u, x, y) => g.VaultTargetOk(u, x, y),
+            Do = (g, u, x, y) => g.IssueVault(x, y),
+            Radius = (g, u) => 0,
+            Hint = (g, u) => "VAULT: pick the tile beyond the cover",
+        },
+    };
+}

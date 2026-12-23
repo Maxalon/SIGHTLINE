@@ -1094,7 +1094,7 @@ public partial class Game
         Objective = Objective.Eliminate;
         EvacZone.Clear();
         Fx = new Fx();
-        DragMode = VaultMode = false;
+        ClearModes();
 
         Unit MkP(int x, int y) {
             var u = new Unit { Name = "S", Cls = "ASSAULT", Team = Team.Player, X = x, Y = y,
@@ -1694,16 +1694,13 @@ public partial class Game
         if (u == null) return;
         Selected = u;
         RecomputeMoveCost();
-        ItemMode = true;
-        KbCursor = true;
-        CurX = Util.Clamp(u.X + 4, 0, Grid.W - 1);
-        CurY = u.Y;
+        ArmAt("item", Util.Clamp(u.X + 4, 0, Grid.W - 1), u.Y);
         // also drop a live cloud elsewhere so the screenshot shows the deployed haze
         Grid.AddSmoke(Util.Clamp(u.X + 5, 0, Grid.W - 1), Util.Clamp(u.Y + 3, 0, Grid.H - 1), SmokeAnim.Radius, SmokeAnim.Turns);
     }
 
     /// Harness hook (screenshot only): stage the SHOVE targeting overlay. Wakes pods, teleports
-    /// the nearest live enemy adjacent to a soldier, selects that soldier, enters ShoveMode, and
+    /// the nearest live enemy adjacent to a soldier, selects that soldier, arms SHOVE, and
     /// parks the keyboard cursor on the enemy so the push arrow + destination preview render.
     public void DebugShove()
     {
@@ -1719,15 +1716,11 @@ public partial class Game
         { foe.X = u.X + 1; foe.Y = u.Y; foe.SyncPos(); }
         Selected = u;
         RecomputeMoveCost();
-        ShoveMode = true;
-        KbCursor = true;
-        CurX = foe.X; CurY = foe.Y;
-        ShoveTarget = foe;
-        ShoveValid = ShoveTargetOk(u, foe);
+        ArmAt("shove", foe.X, foe.Y);
     }
 
     /// Harness hook (screenshot only): show the MARK verb in use — one foe already designated
-    /// (always-on indicator) + the sharpshooter in MarkMode designating a second one (preview line).
+    /// (always-on indicator) + the sharpshooter arming MARK designating a second one (preview line).
     public void DebugMark()
     {
         DebugWakeAll();
@@ -1741,16 +1734,11 @@ public partial class Game
         Selected = u;
         RecomputeMoveCost();
         if (foes.Count >= 2)
-        {
-            MarkMode = true; KbCursor = true;
-            CurX = foes[1].X; CurY = foes[1].Y;
-            MarkTarget = foes[1];
-            MarkValid = MarkTargetOk(u, foes[1]);
-        }
+            ArmAt("mark", foes[1].X, foes[1].Y);
     }
 
     /// Harness hook (screenshot only): show the NEW verbs — gunner SUPPRESSING FIRE (a pinned foe's
-    /// cage marker + the gunner in PinMode painting a 3x3 zone) and the ranger's SLIPSTREAM armed pill.
+    /// cage marker + the gunner arming PIN painting a 3x3 zone) and the ranger's SLIPSTREAM armed pill.
     public void DebugVerbs()
     {
         DebugWakeAll();
@@ -1767,12 +1755,7 @@ public partial class Game
         Selected = u;
         RecomputeMoveCost();
         if (foes.Count >= 2)
-        {
-            PinMode = true; KbCursor = true;
-            CurX = foes[1].X; CurY = foes[1].Y;
-            PinTarget = foes[1];
-            PinValid = PinTargetOk(u, foes[1]);
-        }
+            ArmAt("pin", foes[1].X, foes[1].Y);
     }
 
     /// Harness hook (screenshot only): freeze a sample of the procedural unit-animation poses
@@ -10919,7 +10902,7 @@ public partial class Game
             Grid = new Grid();
             Players = new List<Unit>(); Enemies = new List<Unit>();
             Vip = null; CaptiveLocked = false; Objective = Objective.Eliminate; EvacZone.Clear();
-            Fx = new Fx(); _anims.Clear(); DragMode = VaultMode = false;
+            Fx = new Fx(); _anims.Clear(); ClearModes();
         }
         Unit MkP(int x, int y)
         {
@@ -11073,7 +11056,7 @@ public partial class Game
             Grid = new Grid();                       // all Floor, Height 0
             Players = new List<Unit>(); Enemies = new List<Unit>();
             Vip = null; CaptiveLocked = false; Objective = Objective.Eliminate; EvacZone.Clear();
-            Fx = new Fx(); _anims.Clear(); DragMode = VaultMode = false;
+            Fx = new Fx(); _anims.Clear(); ClearModes();
         }
         Unit MkP(int x, int y)
         {
@@ -14063,7 +14046,7 @@ public partial class Game
     //   * It cannot SEE. It counts what was pushed into Fx and reads positions; it does not render.
     //     A channel can fire and still be invisible — occluded, off-screen, alpha 0, behind the HUD.
     //     FEELTEST's own leg (c2) found exactly that class of defect. In particular the six MODAL
-    //     verbs' arm feedback is a RENDERER overlay driven off AimMode/GrenadeMode/... which this
+    //     verbs' arm feedback is a RENDERER overlay driven off AimMode/Arming which this
     //     probe does not draw and therefore CANNOT count — the arm rows below are reported, never
     //     asserted, for that reason.
     //   * It cannot judge PROPORTION perceptually. "9 > 5" is an ordering, not a perception; two
@@ -14146,7 +14129,7 @@ public partial class Game
             Voice.BeginMission(0, 1);   // the bark budget is STATIC and once-per-mission: without this
                                         // reset the first row to kill anything eats FirstBlood and every
                                         // later row's combat-log column reads one line short.
-            g.DragMode = g.VaultMode = g.AimMode = g.GrenadeMode = g.ItemMode = g.ShoveMode = false;
+            g.ClearModes();
             return g;
         }
         int stuck = 0;
@@ -14302,7 +14285,7 @@ public partial class Game
                 case "grenade":
                     foe = MkU(Team.Enemy, 10, 5, 30); g.Enemies.Add(foe); watch.Add(foe);
                     sol.Grenades = 1;
-                    arm = () => g.DoAction("grenade"); mode = () => g.GrenadeMode;
+                    arm = () => g.DoAction("grenade"); mode = () => g.Armed("grenade");
                     commit = () => g.IssueGrenade(10, 5); fired = () => sol.Grenades == 0; break;
                 case "ability":
                     {
@@ -14318,7 +14301,7 @@ public partial class Game
                             foe = MkU(Team.Enemy, k == AbilityKind.Grapple ? 7 : 10, 5, 30); g.Enemies.Add(foe); watch.Add(foe);
                             var target = foe;
                             arm = () => g.DoAction("ability");
-                            mode = () => k == AbilityKind.Mark ? g.MarkMode : k == AbilityKind.Grapple ? g.GrappleMode : g.PinMode;
+                            mode = () => g.Arming?.Slot == "ability";
                             commit = k == AbilityKind.Mark ? () => g.IssueMark(sol, target)
                                    : k == AbilityKind.Grapple ? () => g.IssueGrapple(sol, target)
                                    : (Action)(() => g.IssuePin(sol, target));
@@ -14335,19 +14318,19 @@ public partial class Game
                     }
                 case "item":
                     sol.ItemCharge = 1;
-                    arm = () => g.DoAction("item"); mode = () => g.ItemMode;
+                    arm = () => g.DoAction("item"); mode = () => g.Armed("item");
                     commit = () => g.IssueItem(8, 5); fired = () => sol.ItemCharge == 0; break;
                 case "shove":
                     foe = MkU(Team.Enemy, 6, 5, 30); g.Enemies.Add(foe); watch.Add(foe);
-                    arm = () => g.DoAction("shove"); mode = () => g.ShoveMode;
+                    arm = () => g.DoAction("shove"); mode = () => g.Armed("shove");
                     commit = () => g.IssueShove(sol, foe); fired = () => sol.ShovedThisTurn; break;
                 case "drag":
                     mate = MkU(Team.Player, 7, 5, 8); g.Players.Add(mate); watch.Add(mate);
-                    arm = () => g.DoAction("drag"); mode = () => g.DragMode;
+                    arm = () => g.DoAction("drag"); mode = () => g.Armed("drag");
                     commit = () => g.IssueDrag(mate); fired = () => mate.X == 6; break;
                 case "vault":
                     g.Grid.Tiles[6, 5] = TileType.HighCover; g.Grid.SetCoverHp(6, 5);
-                    arm = () => g.DoAction("vault"); mode = () => g.VaultMode;
+                    arm = () => g.DoAction("vault"); mode = () => g.Armed("vault");
                     commit = () => g.IssueVault(7, 5); fired = () => sol.X == 7; break;
                 case "overwatch":
                     foe = MkU(Team.Enemy, 10, 5, 30); g.Enemies.Add(foe);
