@@ -63,7 +63,7 @@ public partial class Game
         Unit best = null;
         foreach (var p in Players)
         {
-            if (p == u || !p.Alive || !p.Downed || p.CarriedBy != null || Util.ChebyDist(u.X, u.Y, p.X, p.Y) > 1) continue;
+            if (p == u || !p.Alive || !p.Downed || p.CarriedBy != null || !Grid.Near(u.X, u.Y, p.X, p.Y, 1)) continue;
             if (best == null || (best.Stabilized && !p.Stabilized)) best = p;
         }
         return best;
@@ -76,7 +76,7 @@ public partial class Game
         for (int x = u.X - reach; x <= u.X + reach; x++)
             for (int y = u.Y - reach; y <= u.Y + reach; y++)
             {
-                if ((x, y) == (u.X, u.Y) || !Grid.InBounds(x, y) || !Grid.IsFloor(x, y) || IsOccupiedByOther(x, y, body)) continue;
+                if ((x, y) == (u.X, u.Y) || !Grid.InBounds(x, y) || !Grid.IsFloor(x, y) || !Grid.Near(u.X, u.Y, x, y, reach) || IsOccupiedByOther(x, y, body)) continue;
                 int v = (EvacZone.Contains((x, y)) ? 100 : 0) - (Grid.IsFire(x, y) ? 1000 : 0) - 10 * Util.ChebyDist(x, y, u.X, u.Y);
                 foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
                     if (Grid.InBounds(x + dx, y + dy) && Grid.IsCover(x + dx, y + dy)) v += 2;

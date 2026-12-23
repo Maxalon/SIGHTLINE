@@ -6,12 +6,12 @@ namespace Sightline;
 public enum TileType { Floor, HighCover, LowCover }
 
 /// The battlefield: tile types, line-of-sight, cover queries, pathfinding.
-public class Grid
+public partial class Grid
 {
     public readonly int W = Cfg.GridW;
     public readonly int H = Cfg.GridH;
     public TileType[,] Tiles;
-    public int[,] Height;       // elevation layer: 0 = ground, 1 = high ground
+    public int[,] Height;       // elevation layer: 0 = ground .. 3 (src/Levels.cs)
     public int[,] Smoke;        // utility-item smoke: turns remaining a tile blocks sight (3.4)
     public int[,] CoverHp;      // hits a cover tile takes before degrading High->Low->gone (3.6)
     public int[,] CoverSeed;    // PURELY VISUAL: stable per-tile identity of the drawn cover VOLUME
@@ -52,6 +52,7 @@ public class Grid
         Ground = new GroundKind[W, H];
         EdgeV = new EdgeKind[W + 1, H];
         EdgeH = new EdgeKind[W, H + 1];
+        Ways = new WayUp[W, H];
         ClearCoverSeeds();
     }
 
@@ -433,7 +434,7 @@ public class Grid
     {
         for (int x = cx - radius; x <= cx + radius; x++)
             for (int y = cy - radius; y <= cy + radius; y++)
-                LightFire(x, y, turns);
+                if (!Levels || Near(cx, cy, x, y, radius)) LightFire(x, y, turns);
     }
 
     /// Decay every burning tile by one turn (called once per round). Returns the count still lit.
@@ -469,9 +470,17 @@ public class Grid
     // Supercover line between tile centres; blocked by any intermediate HighCover tile
     // (or smoke). `overHighCover` lets a commanding (tier-2) shooter see over high
     // cover — smoke still blocks either way.
+    /// THE sight rule for anything that aims, watches or lists contacts: what CanSee says, CanTarget says.
+    /// Two levels up sees over high cover.
+    public bool CanSee(int x0, int y0, int x1, int y1) => HasLineOfSight(x0, y0, x1, y1, HeightAt(x0, y0) - HeightAt(x1, y1) >= 2);
     public bool HasLineOfSight(int x0, int y0, int x1, int y1) => HasLineOfSight(x0, y0, x1, y1, false);
+    /// THE rule for hands and blasts: is (x,y) within `r` tiles of (cx,cy) for a grenade, a shove, a terminal?
+    /// One level up or down, no further.
+    public bool Near(int cx, int cy, int x, int y, int r) => Util.ChebyDist(cx, cy, x, y) <= r
+        && (!Levels || Math.Abs(HeightAt(cx, cy) - HeightAt(x, y)) <= 1);
     public bool HasLineOfSight(int x0, int y0, int x1, int y1, bool overHighCover)
     {
+        if (Levels) return LevelSight(x0, y0, x1, y1);
         int dx = Math.Abs(x1 - x0), dy = Math.Abs(y1 - y0);
         int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
         int err = dx - dy;
@@ -555,6 +564,7 @@ public class Grid
             int nx = tx + sx, ny = ty + sy;
             int lvl = Edges.CoverLevel(EdgeBetween(tx, ty, nx, ny));
             if (!InBounds(nx, ny)) return lvl;
+            if (Levels) return LevelCover(tx, ty, nx, ny, HeightAt(fx, fy), lvl);
             if (Tiles[nx, ny] == TileType.HighCover) return Math.Max(lvl, 2);
             if (Tiles[nx, ny] == TileType.LowCover) return Math.Max(lvl, 1);
             return lvl;
@@ -622,7 +632,7 @@ public class Grid
         for (int i = 0; i < 4; i++)
         {
             int ax = tx + dirs[i, 0], ay = ty + dirs[i, 1];
-            if (IsCover(ax, ay)) anyAdjacent = true;
+            if (IsCover(ax, ay) || Levels && HeightAt(ax, ay) > HeightAt(tx, ty)) anyAdjacent = true;
             if (Edges.CoverLevel(EdgeBetween(tx, ty, ax, ay)) > 0) anyAdjacent = true;
         }
 
@@ -642,9 +652,10 @@ public class Grid
     /// (used to mark other units as obstacles). Returns cost[,] (-1 = unreachable)
     /// and fills cameFrom for path reconstruction.
     /// `traverse`: the walker may hop a low cover tile, or a waist-high wall, straight ahead for one tile's
-    /// cost on top (Game.CanTraverse); a hop over a tile is one two-tile step in the path.
+    /// cost on top (Game.CanTraverse); a hop over a tile is one two-tile step in the path, on level ground.
+    /// `toward`: the cost of walking TO (sx,sy) instead, which differs where there is a drop.
     public int[,] CostMap(int sx, int sy, Func<int, int, bool> blocked,
-                          out (int, int)[,] cameFrom, int maxCost, bool traverse = false)
+                          out (int, int)[,] cameFrom, int maxCost, bool traverse = false, bool toward = false)
     {
         var cost = new int[W, H];
         cameFrom = new (int, int)[W, H];
@@ -676,6 +687,7 @@ public class Grid
                         if (EdgeStopsMove(cx, cy, nx, ny) || EdgeStopsMove(nx, ny, nx + ddx, ny + ddy)) continue;
                         nx += ddx; ny += ddy; hop = 4;
                         if (!InBounds(nx, ny)) continue;
+                        if (Levels && (Height[nx - ddx, ny - ddy] != Height[cx, cy] || Height[nx, ny] != Height[cx, cy])) continue;
                     }
                     else if (AnyEdges && Edges.Enabled && EdgeBetween(cx, cy, nx, ny) == EdgeKind.Low) hop = 2;
                 }
@@ -701,7 +713,13 @@ public class Grid
                 }
                 else if (hop == 0 && EdgeStopsMove(cx, cy, nx, ny)) continue;   // P28: a wall between the tiles
 
-                int step = diagonal ? 3 : 2;
+                int step = diagonal ? 3 : 2, climb = 0;
+                if (Levels)
+                {
+                    if (diagonal) { if (!LevelDiagonal(cx, cy, ddx, ddy)) continue; }
+                    else climb = toward ? LevelStep(nx, ny, cx, cy) : LevelStep(cx, cy, nx, ny);
+                    if (climb < 0) continue;
+                }
                 // C4 — the GROUND has a price, and BOTH teams pay it out of this one cost map
                 // (Ai.Plan, the player's move overlay, the VIP leash and every reachability probe
                 // all come through here, so there is no second movement model to keep in step).
@@ -719,7 +737,7 @@ public class Grid
                     else if (gk == GroundKind.Sand && AnySand && Terrain.NewGround) step = diagonal ? Terrain.SandStepDiag : Terrain.SandStepOrth;
                     else if (gk == GroundKind.Vent && AnyVent) step += Terrain.VentStepExtra;
                 }
-                int nc = cc + step + hop;
+                int nc = cc + step + hop + climb;
                 if (nc > maxCost) continue;
                 if (cost[nx, ny] == -1 || nc < cost[nx, ny])
                 {

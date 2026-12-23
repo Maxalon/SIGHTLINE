@@ -1276,6 +1276,39 @@ game on every axis, so it needs **a new baseline of its own**, built once missio
 power curve exist. Until then, any number measured on it is a single-tree reading, never a
 comparison against the old ladder.
 
+## 6.7 HEIGHT: levels 0 to 3, ways up, roofs (decided 2026-12-23, wave 6, first half)
+
+Big boards (mission 3 on) have ground on four levels: hills and terraces in the open, and buildings with
+a walkable roof. No walkable space lies under another; that is the storeys half. The goal: height is worth
+fighting for, costs something to take, exposes who takes it, and reads at a glance. Code: `src/Levels.cs`
+(rules), `src/Mission.Levels.cs` (content), `SIGHTLINE_HEIGHT=0` (the old board). One line each:
+
+| rule | what the player is told | why this and not something else |
+|---|---|---|
+| UP | by a ramp (one level, +1 tile) or a ladder (any, +2 tiles), nowhere else | a known route is what makes high ground a position: it can be watched, blocked and flanked |
+| DOWN | over any edge, +1 tile, unhurt | going up is a commitment, being stuck up there is not fun |
+| AIM | above the target: +15 aim, +10 crit, over its low cover; one level or three, the same | the existing bonus, unchanged. A scale would make level 3 the only place worth standing, and be a stat change |
+| HIGH COVER | holds against height | otherwise a roof deletes cover on half the board, and cover is what the fights are short of |
+| SIGHT | goes both ways; from two levels up only the edge sees down, and only the edge is seen | "why can it shoot me and I cannot shoot it" must never be a question. Standing back is a real choice: safe and blind |
+| THE EDGE | low cover against anyone below | the one thing a roof gives a defender, and a flank (climb up) takes it away |
+| A STEP BESIDE YOU | one level is low cover, two are high, against anyone not standing on it | what the picture shows |
+| REACH | hands and blasts reach one level up or down | a grenade at the foot of a building does not empty its roof |
+| FALL | pushed over an edge: 1 damage a level, never the last hit point, overwatch and hunker lost | a shove off a roof is worth doing and is never a cheap kill, on either side |
+| WAYS UP | cannot be destroyed | a soldier or a captive stranded by one stray grenade would lose the mission for nothing |
+
+**A building you fight IN or ON.** An authored place is one or the other. Inside: walls on the tile edges,
+open top. On: a solid block two levels high with the same footprint, furniture and garrison on top, stairs at
+up to two of its doors and ladders at the others. Without storeys nothing can be both, and a wall is see-through
+from above while a block is opaque, so the two never look alike. One lesser place a board is a block; on about
+three boards in ten the MAIN place is (never the zone of a DEFEND, nor the finale), so an objective is sometimes up there.
+
+**Nothing depends on a hill.** Every raised piece gets at least two ways up, and after the last thing that shapes a
+board `Mission.SettleLevels` removes any raised ground that cannot be walked to and away from. HEIGHTTEST checks
+both on 768 boards. The number of hills follows the area; nobody is added for them.
+
+**Fog.** Unscanned ground is drawn, picked and pointed at as flat. A pocket whose whole rim is known, all of one
+raised level, is drawn dark at that level; that is read off the rim, never off the pocket.
+
 ## 7. Do's & Don'ts — quick reference
 
 **Loops**

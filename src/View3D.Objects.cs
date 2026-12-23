@@ -44,7 +44,7 @@ public static partial class View3D
 
     static void ObjectProp(BoardObject o, Grid g, int pass)
     {
-        var at = new Vector3(o.X + o.Ox, TierH * g.HeightAt(o.X, o.Y), o.Y + o.Oz);
+        var at = new Vector3(o.X + o.Ox, GroundY(g, o.X, o.Y), o.Y + o.Oz);
         if (!Props) return;
         var m = _kit[o.Model];
         if (pass == HoloLines || pass == HoloOff)
@@ -129,8 +129,8 @@ public static partial class View3D
         var ink = Pal.Suspect; var named = new HashSet<(int, int)>();
         foreach (var s in Suspicions(g))
         {
-            Vector2 At(int x, int y) => ToScreen(TileWorld(x, y, TierH * g.Grid.HeightAt(x, y) + 0.05f), cam);
-            var w = TileWorld(s.X, s.Y, TierH * g.Grid.HeightAt(s.X, s.Y) + 0.05f);
+            Vector2 At(int x, int y) => ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y) + 0.05f), cam);
+            var w = TileWorld(s.X, s.Y, GroundY(g.Grid, s.X, s.Y) + 0.05f);
             Vector3 Map(Vector2 v) { var p = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(p.X, p.Y, 0); }
             var c = ToScreen(w, cam);
             foreach (var (fx, fy) in s.From)

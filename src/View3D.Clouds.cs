@@ -55,7 +55,7 @@ public static partial class View3D
         for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
         {
             if (!InCloud(x, y)) continue;
-            float y0 = TierH * g.HeightAt(x, y); var c = ink(x, y);
+            float y0 = GroundY(g, x, y); var c = ink(x, y);
             foreach (var (dx, dy) in Side)
             {
                 if (InCloud(x + dx, y + dy)) continue;
@@ -85,9 +85,9 @@ public static partial class View3D
         for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
         {
             if (!InCloud(x, y)) continue;
-            float y0 = TierH * g.HeightAt(x, y), a = Life(x, y);
-            GroundQuad(x, y, y0 + 0.05f, 0f, Fade(SmokeInk, 0.15f * a));
-            GroundQuad(x, y, y0 + 0.62f, 0f, Fade(SmokeInk, 0.055f * a));
+            float y0 = GroundY(g, x, y), a = Life(x, y);
+            SurfaceQuad(g, x, y, 0.05f, 0f, Fade(SmokeInk, 0.15f * a));
+            SurfaceQuad(g, x, y, 0.62f, 0f, Fade(SmokeInk, 0.055f * a));
         }
         for (int i = 0; i < 4; i++)
         {
@@ -99,7 +99,7 @@ public static partial class View3D
         for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
         {
             if (!InCloud(x, y)) continue;
-            float ph = Hu(x, y, 5), u = (t * 0.16f + ph) % 1f, y0 = TierH * g.HeightAt(x, y);
+            float ph = Hu(x, y, 5), u = (t * 0.16f + ph) % 1f, y0 = GroundY(g, x, y);
             var at = new Vector3(x + 0.25f + 0.5f * Hu(x, y, 6), y0 + 0.1f + u * 0.8f, y + 0.25f + 0.5f * Hu(x, y, 7));
             float r = 0.09f + 0.10f * u;
             Band(Flat(at, 0f), 0, r - px, r, px, Fade(SmokeInk, 0.38f * MathF.Sin(u * MathF.PI) * Life(x, y)));
@@ -112,7 +112,7 @@ public static partial class View3D
         float Life(int x, int y) => Util.Clamp(g.Fire[x, y] / (float)Grid.FireTurns, 0.35f, 1f);
         for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
             if (InCloud(x, y))
-                GroundQuad(x, y, TierH * g.HeightAt(x, y) + 0.05f, 0f, Fade(FlameInk, (0.15f + 0.04f * MathF.Sin(t * 5f + Hu(x, y, 1) * 9f)) * Life(x, y)));
+                SurfaceQuad(g, x, y, 0.05f, 0f, Fade(FlameInk, (0.15f + 0.04f * MathF.Sin(t * 5f + Hu(x, y, 1) * 9f)) * Life(x, y)));
         Slice(g, 0.06f, 0.05f, 0.02f, 2.8f, t * 2f, (x, y) => Fade(FlameInk, 0.9f * Life(x, y)));
         // tongues, upright and turned to the camera, near the tile's corners: the middle is for whoever stands there
         var eye = ToCam; var side = Vector3.Normalize(new Vector3(eye.Z, 0, -eye.X));
@@ -124,7 +124,7 @@ public static partial class View3D
             for (int i = 0; i < 4; i++)
             {
                 float q = Hu(x, y, 11 + i);
-                var o = new Vector3(x + 0.5f + ((i & 1) == 0 ? -1 : 1) * (0.24f + 0.14f * q), TierH * g.HeightAt(x, y) + 0.05f,
+                var o = new Vector3(x + 0.5f + ((i & 1) == 0 ? -1 : 1) * (0.24f + 0.14f * q), GroundY(g, x, y) + 0.05f,
                                     y + 0.5f + ((i & 2) == 0 ? -1 : 1) * (0.24f + 0.14f * Hu(x, y, 21 + i)));
                 float h = (0.26f + 0.20f * q) * (0.6f + 0.4f * life) * (0.80f + 0.20f * MathF.Sin(t * (7f + 3f * q) + q * 20f));
                 var tip = o + new Vector3(0, h, 0) + side * (0.05f * MathF.Sin(t * 4.3f + q * 30f));

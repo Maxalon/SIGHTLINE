@@ -108,7 +108,7 @@ public partial class Game
 public partial class Game
 {
     /// The board as text, double resolution, for a fight log (SIGHTLINE_AILOG) or a failing board test.
-    /// P soldier, V captive/VIP, a-z pod, O objective, E exit, # o cover, B barrel, ~ rift, ^ height; | - wall, : . window, + door.
+    /// P soldier, V captive/VIP, a-z pod, O objective, E exit, # o cover, B barrel, ~ rift, 1-3 height, > < v ^ a ramp up that way, = a ladder; | - wall, : . window, + door.
     public string BoardText()
     {
         var sb = new System.Text.StringBuilder();
@@ -126,7 +126,8 @@ public partial class Game
             if (Grid.Tiles[x, y] == TileType.HighCover) return '#';
             if (Grid.Tiles[x, y] == TileType.LowCover) return 'o';
             if (Grid.IsRift(x, y)) return '~';
-            return Grid.Height[x, y] > 0 ? '^' : ' ';
+            if (Grid.WayAt(x, y) is var w && w != WayUp.None) return w >= WayUp.LadderE ? '=' : "><v^"[(int)w - 1];
+            return Grid.Height[x, y] > 0 ? (char)('0' + Grid.Height[x, y]) : ' ';
         }
         for (int y = 0; y <= Grid.H; y++)
         {

@@ -19,7 +19,7 @@ public partial class Game
     {
         if (!Carry || !ExitPhase || !body.Alive || !body.Downed || body.CarriedBy != null || _turnCount > 24) return null;
         if (EvacZone.Contains((body.X, body.Y))) return null;
-        var map = Grid.CostMap(body.X, body.Y, null, out _, 99999);
+        var map = Grid.CostMap(body.X, body.Y, null, out _, 99999, toward: true);
         Unit best = null; int bd = int.MaxValue;
         foreach (var p in Players)
         {

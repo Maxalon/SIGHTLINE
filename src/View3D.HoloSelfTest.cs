@@ -112,10 +112,12 @@ public static partial class View3D
                 {
                     for (int x = 0; x < grid.W; x++) for (int y = 0; y < grid.H; y++)
                     { grid.Tiles[x, y] = TileType.Floor; grid.Height[x, y] = 0; grid.Barrel[x, y] = false; grid.Ground[x, y] = GroundKind.None; }
-                    grid.ClearEdges();
+                    grid.ClearEdges(); grid.ClearLevels(); grid.Levels = true;
                 }
                 void Stamp()
                 {
+                    for (int x = 12; x < 17; x++) for (int y = 3; y < 8; y++) grid.Height[x, y] = x > 14 ? 3 : 2;
+                    grid.Ways[12, 2] = WayUp.LadderS; grid.Height[11, 5] = 1; grid.Ways[11, 5] = WayUp.RampE; grid.Ways[10, 5] = WayUp.RampE;
                     grid.Height[8, 4] = 2; grid.Barrel[9, 6] = true; grid.Tiles[10, 5] = TileType.HighCover; grid.Tiles[11, 7] = TileType.LowCover;
                     for (int x = 6; x < 12; x++) for (int y = 2; y < 4; y++) grid.Ground[x, y] = GroundKind.Rift;
                     for (int y = 4; y < 9; y++) grid.SetEdgeV(5, y, y == 5 ? EdgeKind.Door : y == 7 ? EdgeKind.Low : EdgeKind.High);

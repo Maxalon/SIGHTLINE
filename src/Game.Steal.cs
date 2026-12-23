@@ -43,7 +43,7 @@ public partial class Game
 
     public bool CanGrab(Unit u) =>
         LootOnGround && u != null && u.Team == Team.Player && !u.IsVip && u.Alive && !u.Downed && u.CanAct
-        && Players.Contains(u) && Util.ChebyDist(u.X, u.Y, LootTile.x, LootTile.y) <= 1;
+        && Players.Contains(u) && Grid.Near(u.X, u.Y, LootTile.x, LootTile.y, 1);
 
     /// Who the carrier would hand it to: an adjacent, able soldier — the one nearest the extraction,
     /// because a pass exists to move the loot forward.
@@ -54,7 +54,7 @@ public partial class Game
         foreach (var p in Players)
         {
             if (p == u || !p.Alive || p.Downed || p.IsVip || p.Team != Team.Player) continue;
-            if (Util.ChebyDist(u.X, u.Y, p.X, p.Y) > 1) continue;
+            if (!Grid.Near(u.X, u.Y, p.X, p.Y, 1)) continue;
             int d = EvacZone.Count > 0 ? EvacZone.Min(t => Util.ChebyDist(p.X, p.Y, t.x, t.y)) : 0;
             if (d < bestD) { bestD = d; best = p; }
         }
@@ -129,7 +129,7 @@ public partial class Game
         if (CanGrab(u)) { DoGrabOrPass(); return true; }
         if (LootOnGround)
         {
-            if (Util.ChebyDist(u.X, u.Y, LootTile.x, LootTile.y) > 1)
+            if (!Grid.Near(u.X, u.Y, LootTile.x, LootTile.y, 1))
             {
                 if (HasStrongShot(u) && TakeBestShot(u)) return true;
                 if (TryMoveTowardTile(u, LootTile.x, LootTile.y)) return true;

@@ -2593,6 +2593,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string title = (!string.IsNullOrEmpty(d.Name) && d.Name != Codex.NameFor(d.Cls))
             ? $"{d.Name} — {d.Cls}" : $"{Codex.NameFor(d.Cls)} — {d.Cls}";
         var lines = WrapText(clause, 12, 300);
+        // two levels apart, only the edge sees and is seen: say so instead of leaving a missing shot unexplained
+        if (g.Grid.Levels && g.Selected is { Team: Team.Player } me && Math.Abs(g.Grid.HeightAt(me.X, me.Y) - g.Grid.HeightAt(d.X, d.Y)) >= 2
+            && Vision.Shows(d) && !g.Grid.CanSee(me.X, me.Y, d.X, d.Y))
+            lines.Add(g.Grid.HeightAt(me.X, me.Y) > g.Grid.HeightAt(d.X, d.Y) ? "NO SHOT: step up to the edge to see down" : "NO SHOT: it stands back from the edge");
         // the alert-state line mirrors the real awareness tiers (4.3) + rout, worst-first
         (string txt, Color col) state =
               d.Routed > 0                        ? ("BROKEN — routed and fleeing", Pal.Suspect)

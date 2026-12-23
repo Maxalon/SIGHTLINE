@@ -26,6 +26,7 @@ public static partial class Mission
     public sealed class Site
     {
         public bool Main;
+        public bool Roof;                                                      // a solid block to fight on, not a room (Mission.Levels.cs)
         public string Name;
         public int Arena, X, Y, W, H;
         public char[,] Plan;                                                   // region per local tile, ' ' = outside
@@ -222,6 +223,7 @@ public static partial class Mission
             var t = Best(LesserShells, mission * 2 + i, false, tx, ty, 2 + i);
             if (t != null) sites.Add(t);
         }
+        if (Heights.Enabled) ChooseRoofs(sites, key, obj, finale, holdOut);
         return sites;
     }
 
@@ -260,6 +262,7 @@ public static partial class Mission
             if (k is not (EdgeKind.Door or EdgeKind.None)) continue;
             keep.Add((x, y)); keep.Add(v ? (x - 1, y) : (x, y - 1));
         }
+        if (s.Roof) foreach (var d in s.Doors) keep.Add((d.x, d.y));
         bool Free((int x, int y) t) => !keep.Contains(t) && !occupied.Contains(t);
         var tpl = Maps.ArenaAt(s.Arena).Tiles;
         int th = tpl.Length, tw = tpl[0].Length;

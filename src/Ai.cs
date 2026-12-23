@@ -196,8 +196,7 @@ public static partial class Ai
                     if (!g.Grid.InBounds(tx, ty) || !g.Grid.IsFloor(tx, ty)) continue;
                     if (Util.TileDist(ox, oy, tx, ty) > range) continue;
                     if (!Game.InConeDir(ox, oy, dx, dy, tx, ty)) continue;
-                    bool commanding = g.Grid.HeightAt(ox, oy) - g.Grid.HeightAt(tx, ty) >= 2;
-                    if (!g.Grid.HasLineOfSight(ox, oy, tx, ty, commanding)) continue;
+                    if (!g.Grid.CanSee(ox, oy, tx, ty)) continue;
                     int d = Util.ChebyDist(tx, ty, p.X, p.Y);
                     total += (LaneReach + 1 - d) + (d == 0 ? LaneStandBonus : 0f);
                 }
@@ -406,7 +405,7 @@ public static partial class Ai
                     if (Util.TileDist(tx, ty, patient.X, patient.Y) > HealRange) continue;
                     if (!g.Grid.HasLineOfSight(tx, ty, patient.X, patient.Y)) continue;
                     var cov = g.Grid.GetCover(tx, ty, nearest.X, nearest.Y);
-                    float s = cov.Level * 18 + g.Grid.HeightAt(tx, ty) * 6 - acts * 6
+                    float s = cov.Level * 18 + Heights.Worth(g.Grid, tx, ty) * 6 - acts * 6
                               + Util.ChebyDist(tx, ty, nearest.X, nearest.Y) * 0.6f  // hang back from the front
                               + Util.RandRange(0f, 3f);
                     if (s > htScore) { htScore = s; ht = (tx, ty); htCost = c; }
@@ -454,7 +453,7 @@ public static partial class Ai
             if (site != null)
             {
                 var (sx, sy) = site.Value;
-                if (Util.ChebyDist(e.X, e.Y, sx, sy) <= 1)
+                if (g.Grid.Near(e.X, e.Y, sx, sy, 1))
                     return new EnemyPlan { RelockTile = site };   // at the site — work it
                 // best reachable tile ADJACENT to the site, keeping an action to work it
                 (int x, int y) rt = (-1, -1); int rtCost = 0; float rtScore = float.NegativeInfinity;
@@ -462,7 +461,7 @@ public static partial class Ai
                 {
                     int acts = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
                     if (acts >= 2) continue;                      // keep an action to re-lock
-                    if (Util.ChebyDist(tx, ty, sx, sy) > 1) continue;
+                    if (!g.Grid.Near(tx, ty, sx, sy, 1)) continue;
                     var cov = g.Grid.GetCover(tx, ty, nearest.X, nearest.Y);
                     float s = cov.Level * 12 - acts * 4 + Util.RandRange(0f, 2f);
                     if (s > rtScore) { rtScore = s; rt = (tx, ty); rtCost = c; }
@@ -510,8 +509,7 @@ public static partial class Ai
             foreach (var p in players)
             {
                 if (Util.TileDist(e.X, e.Y, p.X, p.Y) > e.Weapon.MaxRange) continue;
-                bool cmdP = g.Grid.HeightAt(e.X, e.Y) - g.Grid.HeightAt(p.X, p.Y) >= 2;
-                if (!g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y, cmdP)) continue;
+                if (!g.Grid.CanSee(e.X, e.Y, p.X, p.Y)) continue;
                 if (g.Grid.GetCover(p.X, p.Y, e.X, e.Y).Level > 0) continue;   // covered: hold the lane instead
                 if (OddsFrom(g, e, e.X, e.Y, p).HitChance >= 65) { opp = true; break; }
             }
@@ -535,11 +533,10 @@ public static partial class Ai
                 {
                     int acts = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
                     if (acts >= 2) continue;                       // keep the action to plant
-                    bool cmdT = g.Grid.HeightAt(tx, ty) - g.Grid.HeightAt(anchor.X, anchor.Y) >= 2;
-                    if (!g.Grid.HasLineOfSight(tx, ty, anchor.X, anchor.Y, cmdT)) continue;
+                    if (!g.Grid.CanSee(tx, ty, anchor.X, anchor.Y)) continue;
                     var cov = g.Grid.GetCover(tx, ty, anchor.X, anchor.Y);
                     int dn = Util.ChebyDist(tx, ty, anchor.X, anchor.Y);
-                    float s = cov.Level * 16 + g.Grid.HeightAt(tx, ty) * 8
+                    float s = cov.Level * 16 + Heights.Worth(g.Grid, tx, ty) * 8
                               - Math.Abs(dn - 4) * 1.4f            // a lane is held at a short standoff
                               + Util.RandRange(0f, 2f);
                     if (dn <= 2) s -= 22;                          // never plant in shove/point-blank reach
@@ -628,8 +625,7 @@ public static partial class Ai
                     // W6a truthfulness: mirror Game.CanTarget — a commanding (>=2-tier) height
                     // advantage sees over high cover, so a reachable plateau's REAL shot counts
                     // here and a unit that could climb-and-fire doesn't wrongly break off.
-                    bool cmdR = g.Grid.HeightAt(tx, ty) - g.Grid.HeightAt(p.X, p.Y) >= 2;
-                    if (!g.Grid.HasLineOfSight(tx, ty, p.X, p.Y, cmdR)) continue;
+                    if (!g.Grid.CanSee(tx, ty, p.X, p.Y)) continue;
                     int h = OddsFrom(g, e, tx, ty, p).HitChance;
                     if (h > bestReachHit) bestReachHit = h;
                 }
@@ -682,8 +678,7 @@ public static partial class Ai
                     // exact shots the resolver would allow from the authored '=' tier-2 plateaus,
                     // so snipers/elites never sought them; ComputeOdds' seesOver already prices
                     // the payoff (cover fully negated), the shot just has to survive this filter.
-                    bool cmd = g.Grid.HeightAt(tx, ty) - g.Grid.HeightAt(p.X, p.Y) >= 2;
-                    if (!g.Grid.HasLineOfSight(tx, ty, p.X, p.Y, cmd)) continue;
+                    if (!g.Grid.CanSee(tx, ty, p.X, p.Y)) continue;
                     var odds = OddsFrom(g, e, tx, ty, p);
                     bool canFinish = p.Hp <= e.Weapon.DmgMax;
                     // The VIP gets a much smaller "finish it" frenzy than a soldier: balance data
@@ -813,7 +808,7 @@ public static partial class Ai
             if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
             if (holdPull > 0 && g.InHold(tx, ty)) score += holdPull;      // stand on the ground they came to take
             if (holdPull > HoldPull) score -= Util.TileDist(tx, ty, g.MainSite.Seat.x, g.MainSite.Seat.y) * 4f;   // against its own urge to back off
-            score += g.Grid.HeightAt(tx, ty) * 14;               // seize the high ground
+            score += Heights.Worth(g.Grid, tx, ty) * 14;               // seize the high ground
             if (cover.Flanked) score -= 25;
             score -= actionsToReach * 6;                         // prefer cheaper moves slightly
             if (g.Grid.IsFire(tx, ty)) score -= 60;              // never voluntarily stand in fire (hazards)
@@ -878,7 +873,7 @@ public static partial class Ai
             else if (e.Cls == "SNIPER")                          // kite: hold distance, love height
             {
                 score += Math.Min(distNearest, e.Weapon.MaxRange) * 2.0f;
-                score += g.Grid.HeightAt(tx, ty) * 12;
+                score += Heights.Worth(g.Grid, tx, ty) * 12;
             }
             else if (e.Cls == "MORTAR" && e.Grenades > 0)       // back-line grenadier: hold off, lob frags
             {
@@ -893,7 +888,7 @@ public static partial class Ai
                 // fighting range and uses its gun).
                 int want = Math.Max(3, Game.GrenadeRange - 1);   // ideal standoff ~ grenade range
                 score -= Math.Abs(distNearest - want) * 1.6f;    // settle around the standoff band
-                score += g.Grid.HeightAt(tx, ty) * 8;
+                score += Heights.Worth(g.Grid, tx, ty) * 8;
             }
             else if (e.Cls == "SPOTTER")                        // designator: hang back in cover, stay in contact
             {
@@ -904,7 +899,7 @@ public static partial class Ai
                 int want = 6;                                    // a comfortable observation standoff
                 score -= Math.Abs(distNearest - want) * 1.4f;    // settle around the standoff band
                 score += cover.Level * 16;                       // value cover heavily (it's frail)
-                score += g.Grid.HeightAt(tx, ty) * 10;           // a vantage point reads the field
+                score += Heights.Worth(g.Grid, tx, ty) * 10;           // a vantage point reads the field
                 if (nearest != null && g.Grid.HasLineOfSight(tx, ty, nearest.X, nearest.Y))
                     score += 10;                                 // stay in contact to keep painting
                 if (distNearest <= 2) score -= 24;               // never let the squad close on it
@@ -922,7 +917,7 @@ public static partial class Ai
                 int want = Math.Max(3, Game.ItemRange - 2);      // sit within throwing range of the squad's lane
                 score -= Math.Abs(distNearest - want) * 1.4f;    // settle around the standoff band
                 score += cover.Level * 16;                       // value cover heavily (it's frail)
-                score += g.Grid.HeightAt(tx, ty) * 8;
+                score += Heights.Worth(g.Grid, tx, ty) * 8;
                 if (nearest != null && g.Grid.HasLineOfSight(tx, ty, nearest.X, nearest.Y))
                     score += 10;                                 // must SEE the lane it means to screen
                 if (distNearest <= 2) score -= 22;               // never let the squad close on it
@@ -1083,7 +1078,7 @@ public static partial class Ai
 
         // sapper: if it can reach the cover, demolish it instead of shooting
         if (e.Cls == "SAPPER" && sapTarget != null &&
-            Util.ChebyDist(bestTile.x, bestTile.y, sapTarget.Value.x, sapTarget.Value.y) <= 1)
+            g.Grid.Near(bestTile.x, bestTile.y, sapTarget.Value.x, sapTarget.Value.y, 1))
         {
             // A TILE target must still BE cover when the sapper arrives (an ally may have cleared
             // it mid-turn); an EDGE target must still be a wall. Same check, different layer.
@@ -1231,15 +1226,18 @@ public static partial class Ai
                 foreach (var p in players)   // FUL-7: the filtered list — never shove a downed body
                 {
                     if (p.Cls == "VIP") continue;                                  // never shove the asset
-                    if (Util.ChebyDist(bestTile.x, bestTile.y, p.X, p.Y) != 1) continue;   // adjacent only
+                    if (!g.Grid.Near(bestTile.x, bestTile.y, p.X, p.Y, 1)) continue;   // adjacent only
                     var cur = g.Grid.GetCover(p.X, p.Y, bestTile.x, bestTile.y);
-                    if (cur.Level == 0) continue;                                  // already exposed -> just shoot it
                     int sdx = Math.Sign(p.X - bestTile.x), sdy = Math.Sign(p.Y - bestTile.y);
                     int nx = p.X + sdx, ny = p.Y + sdy;
+                    // off a roof or down a bluff: two damage, its watch and its ground, whatever its cover
+                    if (g.Grid.Levels && g.Grid.Push(p.X, p.Y, sdx, sdy, out int fall) && fall >= 2 && !g.IsOccupiedByOther(nx, ny, p))
+                    { plan.ShoveTarget = p; plan.ShootTarget = null; break; }
+                    if (cur.Level == 0) continue;                                  // already exposed -> just shoot it
                     bool inb = g.Grid.InBounds(nx, ny);
-                    bool slides = inb && g.Grid.IsFloor(nx, ny)
+                    bool slides = inb && g.Grid.Push(p.X, p.Y, sdx, sdy, out _)
                                   && g.Grid.GetCover(nx, ny, bestTile.x, bestTile.y).Level < cur.Level;  // shove exposes it
-                    bool pinned = !inb || !g.Grid.IsFloor(nx, ny);                                        // pinned -> collision
+                    bool pinned = !inb || !g.Grid.Push(p.X, p.Y, sdx, sdy, out _);                                      // pinned -> collision
                     if (slides || pinned)
                     {
                         plan.ShoveTarget = p;
@@ -1270,9 +1268,8 @@ public static partial class Ai
             // The alternatives, read from the tile the unit will actually be standing on and
             // gated exactly as the fallback block gates them — a bar the exec would refuse is
             // not an alternative. (W2's lesson: plan what the exec will accept.)
-            bool cmdW = g.Grid.HeightAt(bestTile.x, bestTile.y) - g.Grid.HeightAt(nearest.X, nearest.Y) >= 2;
             bool canWatch = e.Ammo > 0 && !e.HasStatus(StatusKind.Disoriented)
-                            && g.Grid.HasLineOfSight(bestTile.x, bestTile.y, nearest.X, nearest.Y, cmdW);
+                            && g.Grid.CanSee(bestTile.x, bestTile.y, nearest.X, nearest.Y);
             bool canDig = g.Grid.GetCover(bestTile.x, bestTile.y, nearest.X, nearest.Y).Level > 0;
             float bar = Math.Max(canWatch ? DeclineWatchRatio : 0f, canDig ? DeclineDigRatio : 0f);
             // ...raised by the guns already trained on this tile (see DeclineThreatScale). Range
@@ -1315,8 +1312,7 @@ public static partial class Ai
                 // a unit holding a >=2-tier vantage watches over high cover (the reaction it would
                 // actually take, via CanTarget, sees over it too), so it no longer hunkers on a
                 // commanding perch it genuinely controls.
-                bool cmdOw = g.Grid.HeightAt(bestTile.x, bestTile.y) - g.Grid.HeightAt(nearest.X, nearest.Y) >= 2;
-                bool sees = g.Grid.HasLineOfSight(bestTile.x, bestTile.y, nearest.X, nearest.Y, cmdOw);
+                bool sees = g.Grid.CanSee(bestTile.x, bestTile.y, nearest.X, nearest.Y);
                 // W2 THE OPPONENT ACTS — the AMMO ECONOMY (docs/DESIGN.md §5.1). A dry gun is the
                 // FIRST thing worth an action: every other branch here either needs ammo (overwatch)
                 // or is a way of surviving until the unit has some. Ordered ahead of hunker on
@@ -1487,10 +1483,10 @@ public static partial class Ai
             if (p.Downed) continue;   // FUL-7: never AIM at a downed body (AoE stays blind, not deliberate)
             if (Util.TileDist(fx, fy, p.X, p.Y) > Game.ItemRange) continue;
             int hits = 0, allies = 0;
-            foreach (var q in g.SeenPlayers()) if (!q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= FlashAnim.Radius) hits++;
+            foreach (var q in g.SeenPlayers()) if (!q.Downed && g.Grid.Near(p.X, p.Y, q.X, q.Y, FlashAnim.Radius)) hits++;
             // count the THROWER too (review Mi4): a flash that lands adjacent to e would
             // disorient e itself - that's self-harm, so it must veto the throw.
-            foreach (var a in g.AliveEnemies()) if (Util.ChebyDist(p.X, p.Y, a.X, a.Y) <= FlashAnim.Radius) allies++;
+            foreach (var a in g.AliveEnemies()) if (g.Grid.Near(p.X, p.Y, a.X, a.Y, FlashAnim.Radius)) allies++;
             if (hits > bestHits || (hits == bestHits && allies < bestAllies))
             { bestHits = hits; bestAllies = allies; bx = p.X; by = p.Y; }
         }
@@ -1511,9 +1507,9 @@ public static partial class Ai
             if (p.IsVip || p.Downed) continue;                   // don't waste the shell on the asset / a downed body (FUL-7)
             int hits = 0, allies = 0;
             foreach (var q in g.SeenPlayers())
-                if (!q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= Game.SiegeRadius) hits++;
+                if (!q.Downed && g.Grid.Near(p.X, p.Y, q.X, q.Y, Game.SiegeRadius)) hits++;
             foreach (var a in g.AliveEnemies())
-                if (a != e && a.Active && Util.ChebyDist(p.X, p.Y, a.X, a.Y) <= Game.SiegeRadius) allies++;
+                if (a != e && a.Active && g.Grid.Near(p.X, p.Y, a.X, a.Y, Game.SiegeRadius)) allies++;
             if (allies > 0) continue;                            // never shell our own
             if (hits > best) { best = hits; bx = p.X; by = p.Y; }
         }
@@ -1537,10 +1533,10 @@ public static partial class Ai
             if (p.Downed) continue;   // FUL-7: never AIM at a downed body (a blast aimed at standing soldiers still catches it — AoE stays blind)
             if (Util.TileDist(fx, fy, p.X, p.Y) > Game.GrenadeRange) continue;
             if (!g.Grid.HasLineOfSight(fx, fy, p.X, p.Y)) continue;   // can't blind-lob over walls / through smoke
-            if (Util.ChebyDist(fx, fy, p.X, p.Y) <= GrenadeAnim.Radius) continue;  // don't catch the thrower in its own blast
+            if (g.Grid.Near(fx, fy, p.X, p.Y, GrenadeAnim.Radius)) continue;  // don't catch the thrower in its own blast
             int hits = 0, allies = 0;
-            foreach (var q in g.SeenPlayers()) if (!q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= GrenadeAnim.Radius) hits++;
-            foreach (var a in g.AliveEnemies()) if (a != e && Util.ChebyDist(p.X, p.Y, a.X, a.Y) <= GrenadeAnim.Radius) allies++;
+            foreach (var q in g.SeenPlayers()) if (!q.Downed && g.Grid.Near(p.X, p.Y, q.X, q.Y, GrenadeAnim.Radius)) hits++;
+            foreach (var a in g.AliveEnemies()) if (a != e && g.Grid.Near(p.X, p.Y, a.X, a.Y, GrenadeAnim.Radius)) allies++;
             if (hits > bestHits || (hits == bestHits && allies < bestAllies))
             { bestHits = hits; bestAllies = allies; bx = p.X; by = p.Y; }
         }
