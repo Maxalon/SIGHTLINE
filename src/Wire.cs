@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Raylib_cs;
 
@@ -295,8 +296,8 @@ void main()
     float sweep = 1.0 - smoothstep(0.0, max(uSweepW, 0.001), abs(fragWorld.x - uSweepX));
     sweep *= sweep;
 
-    vec3 rgb = fragColor.rgb * mix(1.0, planes, uGain) + fragColor.rgb * sweep * 0.55 * uGain;
-    float a  = clamp(fragColor.a * mix(1.0, planes, uGain) + sweep * 0.22 * uGain, 0.0, 1.0);
+    vec3 rgb = fragColor.rgb * mix(1.0, planes, uGain) + fragColor.rgb * sweep * 0.25 * uGain;
+    float a  = clamp(fragColor.a * mix(1.0, planes, uGain) + sweep * 0.12 * uGain, 0.0, 1.0);
     finalColor = vec4(rgb, a);
 }";
 
@@ -546,7 +547,7 @@ void main()
 
         // ── (B) the shipped kit
         var report = new System.Text.StringBuilder();
-        foreach (string name in new[] { "wall_high", "wall_low", "wall_door", "tree", "crate", "car", "rock", "slag", "sign", "ahu_high", "ahu_low" })
+        foreach (string name in Ship.RequiredFiles.Where(f => f.EndsWith(".glb")).Select(System.IO.Path.GetFileNameWithoutExtension))
         {
             var m = Raylib.LoadModel(Cfg.AssetPath($"assets/props/{name}.glb"));
             if (m.MeshCount == 0) { fails.Add($"(B) {name}.glb did not load"); continue; }

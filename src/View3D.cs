@@ -374,7 +374,8 @@ public static partial class View3D
     // bare relative path. If any mesh fails to resolve the whole kit is declared absent and every
     // call site falls back to the bevelled block — a missing asset must degrade the LOOK, never
     // drop terrain the player is standing behind.
-    static Model _tree, _crate, _wallHi, _wallLo, _wallDoor, _rock, _slag, _sign, _ahuHi, _ahuLo;
+    static Model _wallHi, _wallLo, _wallDoor;
+    static readonly Dictionary<string, Model> _kit = new();
     static bool _propsTried, _propsOk;
 
     static bool Props
@@ -383,69 +384,45 @@ public static partial class View3D
         {
             if (_propsTried) return _propsOk;
             _propsTried = true;
-            Model L(string n) => Raylib.LoadModel(Cfg.AssetPath($"assets/props/{n}.glb"));
-            _tree = L("tree"); _crate = L("crate");
+            _propsOk = true;
+            Model L(string n)
+            {
+                var m = Raylib.LoadModel(Cfg.AssetPath($"assets/props/{n}.glb"));
+                if (m.MeshCount == 0) _propsOk = false;
+                return m;
+            }
             _wallHi = L("wall_high"); _wallLo = L("wall_low"); _wallDoor = L("wall_door");
-            _rock = L("rock"); _slag = L("slag"); _sign = L("sign");   // P36 — the biome species
-            _ahuHi = L("ahu_high"); _ahuLo = L("ahu_low");   // STEEL, from the CAD route (tools/props/stl2glb.py)
-            _propsOk = _tree.MeshCount > 0 && _crate.MeshCount > 0 && _wallHi.MeshCount > 0
-                    && _wallLo.MeshCount > 0 && _wallDoor.MeshCount > 0
-                    && _rock.MeshCount > 0 && _slag.MeshCount > 0 && _sign.MeshCount > 0
-                    && _ahuHi.MeshCount > 0 && _ahuLo.MeshCount > 0;
+            foreach (var b in Biome.All)
+                foreach (bool high in new[] { true, false })
+                {
+                    string n = CoverModel(b.Name, high);
+                    if (!_kit.ContainsKey(n)) _kit[n] = L(n);
+                }
             if (!_propsOk)
                 Console.Error.WriteLine("VIEW3D: assets/props/*.glb did not load - falling back to blocks.");
             return _propsOk;
         }
     }
 
-    /// P36 — THE BIOME'S OWN COVER. C4 and P16 made five biomes MECHANICAL and P31 gave them a
-    /// ground layer, but every biome's COVER was the same crate: the room recoloured and the things
-    /// in it did not, which is RESONANCE V3's "forty-five grey widgets in a coloured room" wearing
-    /// a different hat.
-    ///
-    /// Returns the biome's species and the scale it wants, or a null model for "no species, use the
-    /// kit default". Only the biomes with an obvious vocabulary get one — ASH is a
-    /// burn scar and TUNDRA is a snowfield, and a crate is the right answer in both.
-    ///
-    /// **A SPECIES IS A CHANGE OF MATERIAL, NOT OF WHAT THE TILE DOES.** Every one of these is built
-    /// to the crate's envelope and swapped in on the same scale factors, so the silhouette a player
-    /// reads as "waist-high thing I can shoot over" is the same in every room. Nothing here is read
-    /// by `Grid`, `Ai` or `Combat`; `Grid.CoverSeed`, which picks the variant, is documented as
-    /// purely visual and is ignored by every rule.
-    /// The `Wire` cache key for whatever `BiomeSpecies` + the crate fallback just chose. It must
-    /// track that routing exactly: two different meshes under one key would hand the second one the
-    /// first one's edges, and the result — a boulder drawn with a tree's silhouette — is a bug that
-    /// looks like a style.
-    static string SpeciesKey(bool high)
+    /// The room's own cover: one prop per biome and height, so a player learns "in here, that shape is
+    /// what I hide behind" once. Every one of them fills about 0.86 of its tile and stands at the same
+    /// high or low height, so the SILHOUETTE RULE (over my head / at my waist) is the same in all
+    /// eight. Purely visual: nothing here is read by `Grid`, `Ai` or `Combat`.
+    public static string CoverModel(string biome, bool high) => biome switch
     {
-        switch (Scene?.Name)
-        {
-            case "STEEL":   return high ? "ahu_high" : "ahu_low";
-            case "VERDANT": return high ? "tree" : "crate";
-            case "ARID":    return "rock";
-            case "MAGMA":   return "slag";
-            case "NEON":    return "sign";
-            default:        return "crate";
-        }
-    }
+        "ARID"    => high ? "tank_high" : "bags_low",
+        "TUNDRA"  => high ? "hut_high" : "bladder_low",
+        "VERDANT" => high ? "tree" : "logs_low",
+        "ASH"     => high ? "ruin_high" : "slab_low",
+        "VOID"    => high ? "monolith_high" : "stump_low",
+        "NEON"    => high ? "kiosk_high" : "planter_low",
+        "MAGMA"   => high ? "cooler_high" : "crucible_low",
+        _         => high ? "ahu_high" : "ahu_low",
+    };
 
-    /// The yaw a prop stands at. Built plant stands square to the room; everything else keeps the
-    /// per-tile scatter it always had.
-    static float PropYaw(int v) => Scene?.Name == "STEEL" ? (v % 4) * 90f : (v * 37) % 360;
-
-    static Model BiomeSpecies(bool high, out float scale)
-    {
-        scale = high ? 1.45f : 0.95f;
-        switch (Scene?.Name)
-        {
-            case "STEEL":   scale = 1f; return high ? _ahuHi : _ahuLo;   // modelled at size, one mesh per height
-            case "VERDANT": if (!high) return default; scale = 1.25f; return _tree;
-            case "ARID":    scale = high ? 1.55f : 1.10f; return _rock;
-            case "MAGMA":   scale = high ? 1.30f : 0.92f; return _slag;
-            case "NEON":    scale = high ? 1.35f : 1.00f; return _sign;
-            default:        return default;
-        }
-    }
+    /// The yaw a prop stands at: grown and fallen things lie anyhow, built things stand square to the
+    /// room, in one of four directions.
+    static float PropYaw(int v) => Scene?.Name is "VERDANT" or "VOID" ? (v * 37) % 360 : (v % 4) * 90f;
 
     /// A stable, per-tile variant roll. `Grid.CoverSeed` is documented as "PURELY VISUAL: stable
     /// per-tile identity of the drawn cover VOLUME" — exactly the slot a prop choice belongs in,
@@ -453,9 +430,7 @@ public static partial class View3D
     static int Variant(Grid g, int x, int y) =>
         Math.Abs(g.CoverSeed[x, y] == Grid.NoSeed ? (x * 31 + y * 17) : g.CoverSeed[x, y]);
 
-    /// Cover, as an OBJECT rather than a cuboid. A tree IS high cover in a forest, so VERDANT's
-    /// blocks become trees; elsewhere a crate stack alternates with the plain block so a line of
-    /// cover stops reading as extruded wallpaper.
+    /// Cover, as an OBJECT rather than a cuboid. The block is only the fallback for a missing kit.
     static void CoverProp(Grid g, int x, int y, float baseY, bool high, float vf)
     {
         Color tint = Known(Biomed(high ? Pal.CoverHiTop : Pal.CoverLoTop), vf);
@@ -469,18 +444,12 @@ public static partial class View3D
         if (Props)
         {
             int v = Variant(g, x, y);
-            Model m; float sc;
-            var species = BiomeSpecies(high, out float speciesScale);
-            // The species is the ROOM's answer and wins where it exists; VERDANT's tree has always
-            // taken every high-cover tile and the other three do the same, because a landscape whose
-            // boulders are half crates reads as a landscape with crates in it.
-            if (species.MeshCount > 0) { m = species; sc = speciesScale; }
-            else if ((v & 1) == 0) { m = _crate; sc = high ? 1.45f : 0.95f; }
-            else { Solid(TileWorld(x, y, baseY + (high ? HighH : LowH) * 0.5f),
-                         high ? 0.92f : 0.86f, high ? HighH : LowH, high ? 0.92f : 0.86f, tint, tint); return; }
+            string key = CoverModel(Scene?.Name, high);
+            var m = _kit[key];
+            float sc = key == "tree" ? 1.25f : 1f;      // everything else is modelled at size
             if (_holoPass == HoloLines)
             {
-                Wire.DrawFacing(SpeciesKey(high), m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
+                Wire.DrawFacing(key, m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
                                 _holoCol, Fade(_holoCol, CreaseProp));
                 return;
             }
@@ -498,7 +467,7 @@ public static partial class View3D
                 // hoarding are all arbitrary meshes, and none of them was authored with a wireframe
                 // in mind. `Wire.For` turns any of them into a line set once, on first sight.
                 var wt = WireTint(_wireDim);
-                Wire.DrawFacing(SpeciesKey(high), m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
+                Wire.DrawFacing(key, m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
                                 wt, Fade(wt, CreaseProp * wt.A / 255f));
                 return;
             }

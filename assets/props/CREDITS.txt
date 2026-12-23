@@ -1,11 +1,12 @@
 SIGHTLINE — 3D PROP KIT (PROGRAM PARALLAX, wave P28)
 ====================================================
 
-PROVENANCE: every file here is DERIVED, not authored by hand and not downloaded.
-The source of truth is  tools/props/props.py  — a Blender script. The .glb files are its
-build output, committed so a machine without Blender can still build and run.
+PROVENANCE: every file here is DERIVED, not authored by hand and not downloaded. Three scripts in
+tools/props/ are the source of truth; the .glb files are their build output.
 
-  REGENERATE:   python3 tools/props/props.py          (needs `pip install bpy`, Python 3.11)
+  kit.py       the biome cover kit       python3 tools/props/kit.py      (standard library only)
+  stl2glb.py   props from a CAD export   python3 tools/props/stl2glb.py  (standard library only)
+  props.py     edge walls and the tree   python3 tools/props/props.py    (needs `pip install bpy`, Python 3.11)
 
 LICENCE: originated inside this repository, so they fall under the project's own LICENSE
 (all rights reserved). No third-party asset is included and nothing here needs a notice in
@@ -19,13 +20,8 @@ WHAT EACH ONE IS
   wall_low.glb   44 tris   an EDGE wall, waist height: cover you can shoot over
   wall_door.glb 132 tris   two jambs + a lintel: passable, sight-permeable
   tree.glb       60 tris   a TILE obstacle
-  crate.glb      88 tris   a TILE obstacle, stacked pair
-  car.glb       216 tris   a MULTI-TILE obstacle, spans two tiles along its long axis
-  rock.glb       40 tris   ARID's cover species: a boulder and its chip
-  slag.glb      324 tris   MAGMA's cover species: a cooled spatter heap, three chunks off-axis
-  sign.glb      108 tris   NEON's cover species: a hoarding on a post
 
-Total ~106 KB. Each carries a directional key light AND Cycles ambient occlusion baked into
+Each carries a directional key light AND Cycles ambient occlusion baked into
 per-vertex colours as greyscale — Raylib's default shader multiplies texel x material x vertex,
 so the per-draw material tint still supplies the team/faction colour on top. Flat-shaded facets,
 real form, no shader files, no textures.
@@ -44,12 +40,21 @@ every file is in Sightline.csproj's copy list AND in Ship.RequiredFiles, and SHI
 manifest strictly against AppContext.BaseDirectory. Both lists, together, or C6's cwd fallback
 resolves a missing file off the REPO and the build is broken for a player and green for a developer.
 
-THE BAKE IS NOT BYTE-REPRODUCIBLE. Cycles' AO pass is stochastic at 48 samples, so regenerating the
+PROPS.PY'S BAKE IS NOT BYTE-REPRODUCIBLE (the other two are). Cycles' AO pass is stochastic at 48 samples, so regenerating the
 kit rewrites files whose GEOMETRY has not changed (the printed tri counts are the thing to compare,
 and they are stable). If a regeneration shows unrelated .glb files as modified with identical tri
 counts, that is this and not a change — revert them and keep the diff to what you meant.
 
-THE SECOND ROUTE: CAD SOLIDS
+THE COVER KIT (kit.py): one high and one low prop per biome, 32-132 tris each
+  tank_high bags_low        ARID       water tank / sandbag run
+  hut_high bladder_low      TUNDRA     snowed-in hut / fuel bladder
+  logs_low                  VERDANT    log pile (high cover is the tree)
+  ruin_high slab_low        ASH        broken wall corner / fallen slab
+  monolith_high stump_low   VOID       leaning monolith / its broken stump
+  kiosk_high planter_low    NEON       vending kiosk / planter
+  cooler_high crucible_low  MAGMA      cooling tower / crucible
+
+CAD SOLIDS (stl2glb.py)
   ahu_high.glb  180 tris   STEEL's high cover: a rooftop air handler
   ahu_low.glb   180 tris   STEEL's low cover: the same unit, lower cabinet
 These two come from tools/props/cad/*.stl through  python3 tools/props/stl2glb.py  (standard library

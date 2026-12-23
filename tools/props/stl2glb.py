@@ -77,8 +77,11 @@ def occluded(o, d, solid):
         if 1e-5 < dot(e2, q) / a < REACH: return True
     return False
 
-def convert(src, dst):
-    tris = read_stl(src); name = os.path.splitext(os.path.basename(dst))[0]
+def convert(src, dst): write(read_stl(src), dst)
+
+def write(tris, dst):
+    """Audit, bake and export one prop. `kit.py` hands its solids here too."""
+    name = os.path.splitext(os.path.basename(dst))[0]
     if name in FOOT:
         k = [FOOT[name] / (max(p[a] for t in tris for p in t) - min(p[a] for t in tris for p in t)) for a in (0, 2)]
         tris = [tuple((p[0]*k[0], p[1], p[2]*k[1]) for p in t) for t in tris]
