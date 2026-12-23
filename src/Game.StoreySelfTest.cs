@@ -19,7 +19,7 @@ public partial class Game
             if (!Storeys.Enabled) Fail("the lever is off");
             StoreyRules(Fail);
             BoardCurve = true;
-            int boards = 0, eligible = 0, with = 0, goals = 0, up = 0, tiles = 0, guards = 0, ladders = 0, outlook = 0; int c0 = Mission.StoreysCleared, d0 = Mission.StoreysDropped;
+            int boards = 0, eligible = 0, with = 0, goals = 0, up = 0, tiles = 0, guards = 0, posted = 0, ladders = 0, outlook = 0; int c0 = Mission.StoreysCleared, d0 = Mission.StoreysDropped;
             var shells = new HashSet<string>();
             bool show = Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1"; int shown = 0;
             for (int seed = 0; seed < seeds; seed++) foreach (var obj in RoomTestObjectives) for (int m = 1; m <= Run.MaxMissions; m++)
@@ -56,7 +56,9 @@ public partial class Game
                     street++; if (u.Tiles.Any(t => gr.IsFloor(t.x, t.y) && Util.TileDist(t.x, t.y, x, y) <= Vision.BaseSight && gr.CanSee(t.x, t.y, x, y))) seen++;
                 }
                 if (seen * 3 >= street) outlook++;
-                guards += g.Enemies.Count(e => gr.FloorAt(e.X) > 0);
+                int gu = g.Enemies.Count(e => gr.FloorAt(e.X) > 0); guards += gu; if (gu > 0) posted++;
+                Storeys.Enabled = false; var flat = StageBoard(seed * 100 + m + 7000, m, obj, seed % 3 * 4); Storeys.Enabled = true;
+                if (flat.Enemies.Count != g.Enemies.Count) Fail($"{at}: the floor changed how many hostiles there are, {flat.Enemies.Count} to {g.Enemies.Count}");
                 foreach (var e in g.Enemies) if (!gr.IsFloor(e.X, e.Y)) Fail($"{at}: {e.Cls} stands in something at ({e.X},{e.Y})");
                 bool task = g.HasTerminal || g.HasLoot || g.SabotageSites.Count > 0 || g.Vip != null && g.CaptiveLocked;
                 if (task) { goals++; if (s.GoalUp) up++; }
@@ -65,13 +67,14 @@ public partial class Game
             if (shells.Count < 5) Fail($"only {shells.Count} houses ever have a floor");
             if (up * 100 < goals * 25 || up * 100 > goals * 75) Fail($"{up} of {goals} objectives stand upstairs");
             if (outlook * 10 < with * 8) Fail($"only {outlook} of {with} upper floors look out on a third of the street");
+            if (posted * 10 < with * 6) Fail($"only {posted} of {with} upper floors are held by anybody");
             int dropped = Mission.StoreysDropped - d0, cleared = Mission.StoreysCleared - c0;
             if (dropped > 0) Fail($"{dropped} floors had to be taken out");
             note = $"{boards} boards, {with}/{eligible} with a floor, {shells.Count} houses, {tiles / Math.Max(1f, with):0} tiles up there, {ladders / Math.Max(1f, with):0.0} ladders, {up}/{goals} objectives upstairs, "
                  + $"{guards / Math.Max(1f, with):0.0} hostiles upstairs, {outlook}/{with} look out, {cleared} cleared, {dropped} dropped";
         }
         catch (Exception e) { Fail($"threw: {e}"); }
-        finally { BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); }
+        finally { Storeys.Enabled = true; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); }
         return (fails.Count == 0 ? "STOREYTEST: PASS" : "STOREYTEST: FAIL") + $" ({note})" + (fails.Count > 0 ? "\n  " + string.Join("\n  ", fails) : "");
     }
 
@@ -174,6 +177,18 @@ public partial class Game
         (me.X, me.Y) = (R + 4, 5); (foe.X, foe.Y) = (R + 5, 5); foe.Hp = 2; foe.Alert = AlertLevel.Alert; foe.OnOverwatch = true; me.SyncPos(); foe.SyncPos();
         var shove = new ShoveAnim(me, foe, 1, 0); shove.OnStart(gm); for (int i = 0; i < 60 && !shove.Update(gm, 1 / 60f); i++) { }
         Is((foe.X, foe.Y) == (12, 5) && foe.Alive && foe.Hp == 1 && !foe.OnOverwatch, $"a fall from the balcony left ({foe.X},{foe.Y}) hp {foe.Hp}");
+
+        // THE ENEMY: somebody who last saw a soldier upstairs comes up after them
+        gm = StageBoard(2, 3, Objective.Eliminate); Cfg.SetBoard(18, 11, 64); gm.Grid = House(out _); gm.Sites.Clear();
+        me = gm.Players.First(p => !p.IsVip); foe = gm.Enemies[0]; foreach (var o in gm.Players.Concat(gm.Enemies)) if (o != foe && o != me) o.Alive = false;
+        foe.Cls = "GRUNT"; foe.Weapon = Weapon.Make(WeaponKind.Rifle); foe.Ammo = foe.Weapon.Clip; foe.Hp = foe.MaxHp; foe.Alert = AlertLevel.Alert; gm.SquadConcealed = false;
+        (me.X, me.Y) = (R + 1, 6); (foe.X, foe.Y) = (1, 1); me.SyncPos(); foe.SyncPos(); bool shot = false;
+        for (int t = 0; t < 6 && !shot; t++)
+        {
+            gm.Learn(foe.PodId, me, me.X, me.Y); Util.Reseed(5 + t); var plan = gm.PlanEnemy(foe);
+            if (plan.Path.Count > 0) (foe.X, foe.Y) = plan.Path[^1]; foe.SyncPos(); shot = plan.ShootTarget == me;
+        }
+        Is(shot, $"a hostile never got to a soldier upstairs (it stands at {foe.X},{foe.Y})");
 
         // back to a bare board
         h.ClearFloors(); Is(h.AW == 18 && !h.InBounds(20, 5) && Atlas.X(20) == 20 && h.Tiles.GetLength(0) == 18, "a floor is left behind when the board is cleared");

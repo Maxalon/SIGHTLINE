@@ -117,7 +117,7 @@ public partial class Game
 
     // MTELE — one line per finished campaign mission, for reading a round per policy and per objective.
     // Outcome-neutral: it reads the board and the counters below, draws nothing and changes nothing.
-    int _mtShots, _mtShotsCover, _mtShotsHigh, _mtIn, _mtInCover, _mtUp, _mtInUp, _mtBody, _mtBodyUp, _mtFoe, _mtFoeUp;
+    int _mtShots, _mtShotsCover, _mtShotsHigh, _mtIn, _mtInCover, _mtUp, _mtInUp, _mtBody, _mtBodyUp, _mtFoe, _mtFoeUp, _mtBodyFl, _mtFoeFl, _mtFl;
     internal void TeleShot(Unit a, Unit d)
     {
         if (!AiTele.On || Mode != GameMode.Campaign || a == null || d == null) return;
@@ -130,13 +130,13 @@ public partial class Game
     void TeleHigh()
     {
         if (!AiTele.On) return;
-        foreach (var p in Players) if (p.Alive && !p.Downed && !p.IsVip) { _mtBody++; if (Grid.LevelAt(p.X, p.Y) > 0) _mtBodyUp++; }
-        foreach (var e in Enemies) if (e.Alive && e.Active) { _mtFoe++; if (Grid.LevelAt(e.X, e.Y) > 0) _mtFoeUp++; }
+        foreach (var p in Players) if (p.Alive && !p.Downed && !p.IsVip) { _mtBody++; if (Grid.FloorAt(p.X) > 0) _mtBodyFl++; if (Grid.LevelAt(p.X, p.Y) > 0) _mtBodyUp++; }
+        foreach (var e in Enemies) if (e.Alive && e.Active) { _mtFoe++; if (Grid.FloorAt(e.X) > 0) _mtFoeFl++; if (Grid.LevelAt(e.X, e.Y) > 0) _mtFoeUp++; }
     }
     void TeleMissionBegin()
     {
         if (!AiTele.On) return;
-        _mtShots = _mtShotsCover = _mtShotsHigh = _mtIn = _mtInCover = _mtUp = _mtInUp = _mtBody = _mtBodyUp = _mtFoe = _mtFoeUp = 0; _teleEngaged.Clear();
+        _mtShots = _mtShotsCover = _mtShotsHigh = _mtIn = _mtInCover = _mtUp = _mtInUp = _mtBody = _mtBodyUp = _mtFoe = _mtFoeUp = _mtBodyFl = _mtFoeFl = 0; _mtFl = MainSite?.Upper == null ? 0 : MainSite.GoalUp ? 2 : 1; _teleEngaged.Clear();
         int force = Enemies.Count, walls = 0, windows = 0, doors = 0;
         foreach (var k in Grid.EdgeV) { if (k == EdgeKind.High) walls++; else if (k == EdgeKind.Low) windows++; else if (k == EdgeKind.Door) doors++; }
         foreach (var k in Grid.EdgeH) { if (k == EdgeKind.High) walls++; else if (k == EdgeKind.Low) windows++; else if (k == EdgeKind.Door) doors++; }
@@ -144,7 +144,7 @@ public partial class Game
         Stats.OnMissionEnd = Mode != GameMode.Campaign ? null : m => Console.WriteLine(
             $"MTELE slot {Stats.Slot} pol {m.Policy} heat {m.Heat} m {m.Mission} obj {m.Objective} win {(m.Win ? 1 : 0)} turns {m.Turns} force {force} added {m.EnemiesAdded} "
             + $"all {Enemies.Count} engaged {_teleEngaged.Count(e => Enemies.Contains(e))} killed {Enemies.Count(e => !e.Alive)} pturns {m.PlayerTurns} armed {m.ArmedTurns} "
-            + $"choices {m.MeaningfulChoiceSum} pos {m.PosChoiceSum} shots {_mtShots} cover {_mtShotsCover} high {_mtShotsHigh} in {_mtIn} incover {_mtInCover} up {_mtUp} inup {_mtInUp} bodies {_mtBody} bodiesup {_mtBodyUp} foes {_mtFoe} foesup {_mtFoeUp} top {(MainSite is { Roof: true } ? 1 : 0)} "
+            + $"choices {m.MeaningfulChoiceSum} pos {m.PosChoiceSum} shots {_mtShots} cover {_mtShotsCover} high {_mtShotsHigh} in {_mtIn} incover {_mtInCover} up {_mtUp} inup {_mtInUp} bodies {_mtBody} bodiesup {_mtBodyUp} foes {_mtFoe} foesup {_mtFoeUp} bodiesfl {_mtBodyFl} foesfl {_mtFoeFl} floor {_mtFl} top {(MainSite is { Roof: true } ? 1 : 0)} "
             + $"start {m.SquadStart} alive {m.SquadSurvived} board {board} cause {m.LossCause.Replace(' ', '_')}");
     }
 
