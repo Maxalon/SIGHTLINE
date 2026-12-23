@@ -3,6 +3,7 @@
 Instrument: big-board campaign of 10 missions, `SIGHTLINE_BALANCE`, search player, paired slots, n=160 a cell and slot range.
 p is the exact two-sided sign test on the slots only one arm won, not corrected for the number of cells. Missions = mean
 missions cleared, difference ± standard error. The rules were frozen at `8c486b25`; the shipped bot weight (0.8) is `0b1c03e5`.
+The final build `5e6d465b` replays them slot for slot (random 0-159, focus 160-319).
 Cells marked c8 come from `a02d339e` (same rules for the row they test). Base `0f32e415`.
 
 OFF = the same binary with `SIGHTLINE_UPOFF=IRD,TRC,PYE,RLY,LDS,VNS,WLD,PKH,KBX,VLY SIGHTLINE_BOTSYNERGY=0`. With it the random
@@ -67,7 +68,7 @@ Weak evidence for a small interaction. KILL BOX + LEAD STORM (with one of each r
 
 Given at the start with the other nine off; random build, heat 4, slots 0-159, against OFF (28.1%). n=160 a row.
 
-| new row | delta | p | | older doctrine (c7) | delta | p |
+| new row | delta | p | | older doctrine (at `581fd606`) | delta | p |
 |---|---|---|---|---|---|---|
 | KILL BOX (c8) | +3.1 | .55 | | FORTIFIED | +19.4 | <.001 |
 | PACK HUNT | +2.5 | .68 | | RAPID DEPLOY | +16.2 | .001 |
