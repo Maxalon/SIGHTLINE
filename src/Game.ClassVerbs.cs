@@ -178,6 +178,15 @@ public partial class Game
             Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && d >= e.Hp ? $"{d} DAMAGE: DIES" : $"{d} OF {e.Hp} HP") } : Array.Empty<(Unit, string)>(),
             Hint = (g, u) => "CERTAIN SHOT: click any foe on the board. It hits and crits, whatever stands between. Ends the turn.",
         },
+        new()
+        {
+            Id = "finalfire", Up = UpId.FinalFire, Slot = "capstone", At = Aimed.Self, Ink = () => Pal.VipGold,
+            Can = (g, u) => g.FinalFireOk(u),
+            Ok = (g, u, x, y) => g.FinalFireOk(u),
+            Do = (g, u, x, y) => g.IssueFinalFire(u),
+            Marks = (g, u, x, y) => new[] { (u, $"{u.Weapon.Clip} SHOTS, ALL ROUND") }.Concat(g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)).Select(e => (e, "IF IT MOVES"))),
+            Hint = (g, u) => "FINAL FIRE: [8] again or click. Reloads, then a shot at every tile a foe moves in sight, on their turn.",
+        },
     };
 
     // ══════════════════ ASSAULT ══════════════════
@@ -656,5 +665,20 @@ public partial class Game
         }, 0.25f), Team.Player);
         Enqueue(new ShotAnim(u, e, res) { Quick = true }, Team.Player);
         CloseFire(u, new[] { e });
+    }
+
+    bool FinalFireOk(Unit u) => VerbReady(u, UpId.FinalFire) && u.ActionsLeft >= 2 && !u.HasStatus(StatusKind.Disoriented);
+
+    void IssueFinalFire(Unit u)
+    {
+        using var _t = Truth();
+        if (!FinalFireOk(u)) return;
+        u.Ammo = Math.Max(u.Ammo, u.Weapon.Clip);
+        SetWatch(u); u.OwFocused = false; u.ExtraReacts = u.Ammo - 1;       // each reaction costs its round
+        SpendVerb(u, UpId.FinalFire, u.ActionsLeft);
+        Fx.PopText(u.Pos + new Vector2(0, -60), "FINAL FIRE", Pal.VipGold, 24f);
+        for (int i = 0; i < 8; i++) { float a = i * MathF.PI / 4; var d = new Vector2(MathF.Cos(a), MathF.Sin(a)); Fx.TracerWake(u.Pos + d * 20f, u.Pos + d * 120f, Pal.VipGold, 5, 3f, 0.5f); }
+        Fx.Shockwave(u.Pos, Pal.VipGold, 14f, 130f, 5f, 0.9f, 0.5f); Fx.AddShake(4f);
+        Audio.Play("v_finalfire", panX: PanOf(u.Pos));
     }
 }

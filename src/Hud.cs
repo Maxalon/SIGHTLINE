@@ -2027,6 +2027,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "certain":      // a ring and a dead centre
                 Raylib.DrawRing(new Vector2(cx, cy), 6.6f, 8.2f, 0, 360, 24, c); Raylib.DrawCircleV(new Vector2(cx, cy), 2.8f, c); L(-10, 0, -5, 0); L(5, 0, 10, 0); L(0, -10, 0, -5); L(0, 5, 0, 10);
                 break;
+            case "finalfire":    // fire all round
+                for (int i = 0; i < 8; i++) { float a = i * MathF.PI / 4; float cs = MathF.Cos(a), sn = MathF.Sin(a); L(cs * 4, sn * 4, cs * 9, sn * 9, i % 2 == 0 ? 2.6f : 1.4f); }
+                Raylib.DrawCircleV(new Vector2(cx, cy), 2.4f, c);
+                break;
             case "rungun":       // two chevrons and the shot after them
                 L(-7, -5, -3, 0); L(-3, 0, -7, 5); L(-2, -5, 2, 0); L(2, 0, -2, 5); L(4, 0, 8, 0, 2.4f);
                 break;

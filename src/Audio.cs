@@ -463,6 +463,12 @@ public static partial class Audio
             Tone(b, 130, 0.12f, 0.34f, Wv.Sine, 0.66f, slideTo: 40, atk: 0.001f, dec: 3.4f);
             Noise(b, 0.30f, 0.70f, 0.10f, fc: 1200, poles: 3, bodyHz: 300, bodyQ: 0.9f, bodyMix: 0.8f, dec: 2.4f);
         });
+        // the belt goes in, the bolt goes home, and the floor hums
+        Reg("v_finalfire", 0.90f, -8f, b => {
+            for (int i = 0; i < 5; i++) Click(b, i * 0.045f, 0.22f, tone: 2300 - i * 120, bright: 7000, len: 0.0022f);
+            Click(b, 0.30f, 0.60f, tone: 900, bright: 5000, len: 0.004f); Click(b, 0.38f, 0.66f, tone: 640, bright: 4200, len: 0.005f);
+            Tone(b, 73, 0.38f, 0.50f, Wv.Saw, 0.30f, atk: 0.02f, dec: 2f, tilt: 500f); Tone(b, 110, 0.38f, 0.50f, Wv.Sine, 0.26f, atk: 0.02f, dec: 2f);
+        });
         // TICK — objective progress (HACK +1 / CHARGE SET / BEACON SET / INTEL). Was `reload`.
         // A clean data blip: one high sine, almost no body, nothing that could be mistaken for a
         // weapon or a footfall. It is the sound of a number going up.
@@ -1186,7 +1192,7 @@ public static partial class Audio
                                  "miss", "over", "death", "turn", "win", "lose",
                                  "react", "boom", "flash", "heal", "smoke",     // THE BEAT
                                  "alert", "alarm", "ambush", "ability", "tick",
-                                 "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan", "v_fury", "v_scythe", "v_certain",
+                                 "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan", "v_fury", "v_scythe", "v_certain", "v_finalfire",
                                  "ui_ok", "ui_no", "turn_enemy" };             // THE CUE MAP
             foreach (var id in gameIds)
                 if (!_recipes.ContainsKey(id)) return $"AUDIOTEST: FAIL missing game cue '{id}'";
@@ -1257,7 +1263,7 @@ public static partial class Audio
         "boom","flash","smoke","heal",                       // THE BEAT: ordnance + aid
         "alert","alarm","ambush",                            // THE CUE MAP: threat beats
         "select","move","reload","hunker","turn","turn_enemy","win","lose",
-        "v_breach","v_rungun","v_flush","v_shadow","v_pierce","v_lane","v_sweep","v_digin","v_surge","v_scan","v_fury","v_scythe","v_certain",                              // second verbs and capstones
+        "v_breach","v_rungun","v_flush","v_shadow","v_pierce","v_lane","v_sweep","v_digin","v_surge","v_scan","v_fury","v_scythe","v_certain","v_finalfire",                              // second verbs and capstones
         "ability","tick","ui_ok","ui_no",                    // THE CUE MAP: verbs, progress, the shop
 
         "st_kill","st_lastkill","st_victory","st_lose","st_squadwipe",
@@ -1624,7 +1630,7 @@ public static partial class Audio
         ("WEAPONS",  new[] { "w_rifle", "w_shotgun", "w_sniper", "w_lmg", "w_smg", "shoot" }),
         ("COMBAT",   new[] { "hit", "crit", "miss", "over", "react", "death" }),
         ("FIELD",    new[] { "boom", "flash", "smoke", "heal" }),   // THE BEAT: ordnance + aid
-        ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan", "v_fury", "v_scythe", "v_certain" }),
+        ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan", "v_fury", "v_scythe", "v_certain", "v_finalfire" }),
         ("THREAT",   new[] { "alert", "alarm", "ambush", "turn_enemy" }),   // THE CUE MAP: the opponent's tells
         ("UI",       new[] { "select", "move", "reload", "hunker", "ability", "tick",
                              "ui_ok", "ui_no", "turn", "win", "lose" }),
@@ -1678,6 +1684,7 @@ public static partial class Audio
         "v_fury"      => "three kills to go",
         "v_scythe"    => "a run through the middle",
         "v_certain"   => "no question about it",
+        "v_finalfire" => "the whole belt",
         "v_shadow"    => "a ranger drops out of sight",
         "ui_ok"       => "a purchase goes through",
         "ui_no"       => "a purchase is refused",

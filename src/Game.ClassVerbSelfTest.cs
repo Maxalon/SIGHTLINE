@@ -174,6 +174,11 @@ public partial class Game
             Must(Util.TileDist(5, 5, 17, 5) > u.Weapon.MaxRange && !g.CanTarget(u, f1) && g.CertainOk(u, f1) && sure == (int)MathF.Ceiling(Combat.ComputeOdds(g.Grid, u, f1).DmgMax * 1.5f) - 1, $"CERTAIN SHOT: {sure} through armour 2");
             for (int i = 0; i < 6; i++) { f1.Hp = 60; u.ResetVerbs(); u.BeginTurn(); Util.Reseed(50 + i); Use(17, 5); Must(f1.Hp == 60 - sure, $"CERTAIN SHOT: did {60 - f1.Hp}, said {sure}"); }
             Must(u.ActionsLeft == 0 && u.Ammo == am - 6, "CERTAIN SHOT: cost");
+            // ── FINAL FIRE ──
+            Scene(UpId.FinalFire); u.Ammo = 0; f1 = Foe(10, 5, 90); f2 = Foe(10, 7, 90); Use(5, 5); int clip = u.Weapon.Clip;
+            Must(u.Ammo == clip && u.OnOverwatch && u.ExtraReacts == clip - 1 && u.ActionsLeft == 0, "FINAL FIRE: not loaded, or no watch"); g.Phase = Phase.EnemyTurn;
+            for (int i = 0; i < clip + 2; i++) { var m = i % 2 == 0 ? f1 : f2; m.X = m.X == 10 ? 9 : 10; g.OnUnitEnteredTile(m); Play(); if (i < clip) Must(u.Ammo == clip - 1 - i, $"FINAL FIRE: {u.Ammo} rounds after move {i + 1}"); }
+            Must(u.Ammo == 0 && !u.OnOverwatch, "FINAL FIRE: fires on an empty clip"); u.BeginTurn(); Must(u.ExtraReacts == 0, "FINAL FIRE: carries over");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -212,6 +217,7 @@ public partial class Game
             case UpId.Fury: Foe(9, 5); return (u.X, u.Y);
             case UpId.Scythe: Foe(8, 6); Foe(9, 4); g.Selected = u; g.RecomputeMoveCost(); return (12, 5);
             case UpId.CertainShot: g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.SetCoverHp(7, 5); Foe(9, 5); return (9, 5);
+            case UpId.FinalFire: Foe(10, 5); return (u.X, u.Y);
             default: return (u.X, u.Y);
         }
     }

@@ -298,6 +298,15 @@ public partial class Game
                     }
                 return;
             }
+            case UpId.FinalFire:
+            {
+                if (!FinalFireOk(u)) return;
+                int was = u.Ammo; u.Ammo = u.Weapon.Clip;
+                float v = WatchLane(u, u.X, u.Y, u.Weapon.Clip, -10) * 1.25f;         // a dash through the sector is shot at more than once
+                u.Ammo = was;
+                consider(v + (was == 0 ? 5f : 1.2f * (u.Weapon.Clip - was) / u.Weapon.Clip) + here.inc + here.g - hold, KCap, u.X, u.Y, null);
+                return;
+            }
             case UpId.RunAndGun:
             {
                 if (_refundedThisTurn.Contains(u) || u.Ammo <= 0 || u.FiredThisTurn) return;
