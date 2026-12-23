@@ -30,7 +30,7 @@ public partial class Game
     EnemyPlan PlanEnemy(Unit e)
     {
         long t0 = AiTele.On ? Stopwatch.GetTimestamp() : 0;
-        var plan = Ai.Plan(this, e);
+        var plan = PlanKnown(e);
         if (AiTele.On)
         {
             double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
@@ -123,5 +123,10 @@ public partial class Game
         Objective.Decapitate when Hvt != null => $"{Hvt.X},{Hvt.Y}",
         _ => EvacZone.Count > 0 ? $"evac {EvacZone.First().x},{EvacZone.First().y}" : "-",
     };
-    string TeleKnow(Unit e) => "";
+    string TeleKnow(Unit e)
+    {
+        if (!AiFog) return "";
+        var m = Mind(e.PodId);
+        return $" [pod {e.PodId} sees {m.InSight.Count} remembers {m.Seen.Count - m.InSight.Count}{(m.Seen.Count == 0 && m.Goal is { } g ? $" looking at {g.x},{g.y}" : "")}]";
+    }
 }

@@ -209,4 +209,67 @@ public partial class Game
         finally { BoardCurve = curve; Vision.Enabled = vis; Ai.March = lever; Util.Reseed(0); }
         return fails.Count == 0 ? "AIMARCHTEST: PASS" : "AIMARCHTEST: FAIL " + string.Join(" | ", fails);
     }
+
+    /// Move the whole squad to floor tiles near (wx,wy) that no alerted hostile can see. False if it cannot.
+    bool HideSquad(int wx, int wy)
+    {
+        var spots = Enumerable.Range(0, Grid.W * Grid.H).Select(k => (x: k % Grid.W, y: k / Grid.W))
+            .Where(t => Grid.IsFloor(t.x, t.y) && UnitAt(t.x, t.y) == null && !Enemies.Any(e => e.Alive && EnemySeesTile(e, t.x, t.y)))
+            .OrderBy(t => Util.TileDist(t.x, t.y, wx, wy)).Take(Players.Count).ToList();
+        if (spots.Count < Players.Count || Util.TileDist(spots[^1].x, spots[^1].y, wx, wy) > 8) return false;
+        for (int i = 0; i < Players.Count; i++) { Players[i].X = spots[i].x; Players[i].Y = spots[i].y; Players[i].SyncPos(); }
+        return true;
+    }
+
+    /// SIGHTLINE_AIFOGTEST — hostiles cannot read a soldier nobody has seen, they go to where one was
+    /// last seen, and they give up after searching.
+    public static string AiFogSelfTest()
+    {
+        bool curve = BoardCurve, vis = Vision.Enabled; var fails = new List<string>();
+        try
+        {
+            int boards = 0, moved = 0, chased = 0, chases = 0;
+            for (int s = 0; s < 24; s++)
+            {
+                var g = StageMission("greedy", 4, 81000 + s, Objective.Eliminate);
+                g.SquadConcealed = false;
+                foreach (var e in g.Enemies) { e.Alert = AlertLevel.Alert; g._garrison.Add(e.PodId); }
+                // (A) the squad hidden at the top, then at the bottom: every plan must be the same
+                string Plans()
+                {
+                    g.ResetEnemyKnowledge(); g._landing = (1, 1); g.PlanEnemySquad(); var sb = new System.Text.StringBuilder();
+                    foreach (var e in g.Enemies) { Util.Reseed(7); var p = g.PlanEnemy(e); sb.Append(string.Join(",", p.Path)).Append(p.Overwatch).Append(p.Hunker).Append(';'); }
+                    return sb.ToString();
+                }
+                if (!g.HideSquad(2, 0)) continue;
+                string top = Plans();
+                if (!g.HideSquad(2, g.Grid.H - 1)) continue;
+                string bottom = Plans();
+                boards++; if (top != bottom) moved++;
+                // (B) one soldier was seen at the top before the squad went to the bottom
+                var hunter = g.Enemies.FirstOrDefault(e => !Ai.HoldsDistance(e) && e.Mobility > 0); if (hunter == null) continue;
+                g.ResetEnemyKnowledge();
+                int kx = Math.Max(1, hunter.X - 12), ky = hunter.Y < g.Grid.H / 2 ? 1 : g.Grid.H - 2;
+                (kx, ky) = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(k => (x: k % g.Grid.W, y: k / g.Grid.W))
+                    .Where(t => g.Grid.IsFloor(t.x, t.y)).OrderBy(t => Util.TileDist(t.x, t.y, kx, ky)).First();
+                if (g.EnemySeesTile(hunter, kx, ky)) continue;
+                g._garrison.Add(hunter.PodId);
+                g.Learn(hunter.PodId, g.Players[0], kx, ky);
+                Util.Reseed(7); var hp = g.PlanEnemy(hunter);
+                var m = g.Grid.CostMap(kx, ky, null, out _, 99999); if (m[hunter.X, hunter.Y] < 0) continue;
+                chases++; if (hp.Path.Count > 0 && m[hp.Path[^1].x, hp.Path[^1].y] < m[hunter.X, hunter.Y]) chased++;
+                // (C) nobody is found: the pod stands down, and not before it has searched
+                if (s >= 6) continue;
+                int pod = hunter.PodId, t0 = g._turnCount, down = -1;
+                for (int t = 0; t < 14 && down < 0; t++) { g._turnCount++; g.EnemyThink(); if (!hunter.Active) down = t; }
+                g._turnCount = t0;
+                if (down < SearchTurns || down > BeliefTtl + SearchTurns + 1) fails.Add($"C: board {s} pod {pod} stood down after {down} turns");
+            }
+            if (boards < 10 || chases < 10) fails.Add($"vacuous: {boards} boards, {chases} chases");
+            if (moved > 0) fails.Add($"A: {moved}/{boards} boards planned differently for a squad nobody could see (SIGHTLINE_AIFOG)");
+            if (chased < chases * 0.8) fails.Add($"B: {chased}/{chases} hostiles went toward the last known position");
+        }
+        finally { BoardCurve = curve; Vision.Enabled = vis; Util.Reseed(0); }
+        return fails.Count == 0 ? "AIFOGTEST: PASS" : "AIFOGTEST: FAIL " + string.Join(" | ", fails.Take(6));
+    }
 }

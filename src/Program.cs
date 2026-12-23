@@ -460,6 +460,10 @@ public static class Program
         if (aiGunsEnv == "1") Ai.AllGuns = true; else if (aiGunsEnv == "0") Ai.AllGuns = false;
         string aiMarchEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIMARCH");
         if (aiMarchEnv == "1") Ai.March = true; else if (aiMarchEnv == "0") Ai.March = false;
+        // SIGHTLINE_AIFOG=0/1: hostiles act on what their pod has seen, heard or been told, instead of on
+        // every soldier's true position. =0 restores. src/Game.EnemyKnowledge.cs.
+        string aiFogEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIFOG");
+        if (aiFogEnv == "1") Game.AiFog = true; else if (aiFogEnv == "0") Game.AiFog = false;
         // P10, PRICED AND NOT SPENT — SIGHTLINE_DECLINEWATCH=<ratio> overrides Ai.DeclineWatchRatio
         // (shipped 0.45), the bar a hostile's marginal shot must clear before it drops the shot for
         // a watch. ROADMAP's standing claim was that a real lane would justify raising it. Unset =
@@ -2731,6 +2735,7 @@ public static class Program
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
+            ("SIGHTLINE_AIFOGTEST", Game.AiFogSelfTest),
         })
         {
             if (Environment.GetEnvironmentVariable(hook) != "1") continue;
