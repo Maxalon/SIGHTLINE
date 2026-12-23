@@ -28,6 +28,12 @@ public partial class Game
     public bool HoldLost => HoldLive && GroundLeft <= 0;
     public bool InHold(int x, int y) => HoldZone.Contains((x, y));
 
+    /// The objective's hover text where a zone or a stage has changed the rule; null for the codex line.
+    public string ZoneRule =>
+        HoldLive ? $"Keep a soldier in the zone. A round with no hostile in it counts; {HoldNeed} win. A round with only hostiles in it costs ground; {GroundMax} lose."
+        : RelayStage ? "Cut both relays with the CUT action. The target cannot be hurt until the round after the second one."
+        : null;
+
     void SetHold()
     {
         HoldZone.Clear(); HeldRounds = 0; GroundLeft = GroundMax; _waveOwed = 0;

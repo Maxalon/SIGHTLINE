@@ -1152,7 +1152,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (g.Mode != GameMode.Endless
             && (Raylib.CheckCollisionPointRec(m, _objectiveRect) || (g.NoPersist && _forcedHover == "obj")))
         {
-            DrawHoverCard(Codex.ObjectiveName(g.Objective), Codex.ObjectiveDesc(g.Objective),
+            DrawHoverCard(Codex.ObjectiveName(g.Objective), (g.ZoneRule ?? Codex.ObjectiveDesc(g.Objective)),
                           _objectiveRect.X, _objectiveRect.Y + _objectiveRect.Height + 6, Pal.Accent);
             return;
         }

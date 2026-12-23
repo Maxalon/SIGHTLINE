@@ -1125,6 +1125,7 @@ public partial class Game
         BriefLines = Voice.Brief(n, _run.MapSeed, Mission.AppliedLayout, Objective, kf, finale,
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null);
+        if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
         if (finale && RelayStage) BriefLines[^1] = "Cut the two relays that feed its ward. Then it comes out, and you kill it.";
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
