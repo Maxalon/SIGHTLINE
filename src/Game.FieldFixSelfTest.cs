@@ -2,10 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Raylib_cs;
 
 namespace Sightline;
 
-/// SIGHTLINE_BOARDTRAPTEST / _FOGLEAKTEST / _FOGMOVETEST / _SPREADTEST / _RESUMETEST: the confirmed
+/// SIGHTLINE_BOARDTRAPTEST / _FOGLEAKTEST / _FOGMOVETEST / _SPREADTEST / _OLDSAVETEST / _RESUMETEST: the confirmed
 /// field bugs, each staged through the real entry points (SetupMission, DoBoard, CheckEnd, IssueMove,
 /// ContinueRun) and read back as the PHASE, the ROSTER, the BOARD or the TEXT the player ends up with.
 public partial class Game
@@ -389,5 +390,53 @@ public partial class Game
         }
         finally { Mission.HazardSpread = s0; Cfg.SetBoard(w0, h0, t0); }
         return (fails.Count == 0 ? "SPREADTEST: PASS [" + string.Join(" | ", detail) + "]" : "SPREADTEST: FAIL\n  " + string.Join("\n  ", fails) + "\n  [" + string.Join(" | ", detail) + "]");
+    }
+
+    /// A campaign saved under another run length cannot continue: the menu says so once, and the file
+    /// is kept beside the profile.
+    public static string OldSaveSelfTest()
+    {
+        var fails = new List<string>();
+        string sp = SaveGame.SavePathPublic, bak = sp + ".bak";
+        var st = SaveGame.StashForSelfTest(sp); var sb = SaveGame.StashForSelfTest(bak);
+        try
+        {
+            string Menu()
+            {
+                string seen = "";
+                var g = new Game { NoPersist = true };
+                int keep = Display.UiScaleIdx;
+                Cfg.InkProbe = (t, pos, size, fs, sp2) =>
+                {
+                    seen += t + "\n";
+                    if (t.Contains("CANNOT CONTINUE") && size.X > Cfg.ScreenW - 24) fails.Add($"the notice is {size.X:0}px wide");
+                };
+                try
+                {
+                    for (int i = 0; i < Display.UiScaleLevels.Length; i++)
+                    { Display.UiScaleIdx = i; Display.ApplyUiScale(); Raylib.BeginDrawing(); g.Draw(); Raylib.EndDrawing(); }
+                }
+                finally { Cfg.InkProbe = null; Display.UiScaleIdx = keep; Display.ApplyUiScale(); }
+                return seen;
+            }
+            var run = new Run(); run.Start(); run.Mission = 3; SaveGame.Save(run);
+            string json = System.IO.File.ReadAllText(sp);
+            string old = System.Text.RegularExpressions.Regex.Replace(json, "\"RunLength\"\\s*:\\s*\\d+", "\"RunLength\": 0");
+            SaveGame.WriteAtomicPublic(sp, old); SaveGame.InvalidateExistsCachePublic();
+            string first = Menu();
+            if (!first.Contains("6-MISSION CAMPAIGN CANNOT CONTINUE")) fails.Add("(A) an old six-mission save vanished and the menu said nothing");
+            if (!System.IO.File.Exists(bak) || System.IO.File.ReadAllText(bak) != old) fails.Add("(A) the old save was not kept");
+            if (first.Contains("CONTINUE RUN")) fails.Add("(A) CONTINUE is offered for it");
+            // said once: starting anything clears it, and the next launch has nothing to report
+            var start = new Game { NoPersist = true }; start.StartMission(1);
+            if (Menu().Contains("CANNOT CONTINUE")) fails.Add("(B) the notice is still up after a run was started");
+            // a current save says nothing
+            SaveGame.WriteAtomicPublic(sp, json); SaveGame.InvalidateExistsCachePublic();
+            string now = Menu();
+            if (now.Contains("CANNOT CONTINUE") || !now.Contains("CONTINUE RUN")) fails.Add("(C) a current save is not offered cleanly");
+        }
+        catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message); }
+        finally { SaveGame.RestoreForSelfTest(st); SaveGame.RestoreForSelfTest(sb); SaveGame.InvalidateExistsCachePublic(); }
+        return fails.Count == 0 ? "OLDSAVETEST: PASS" : "OLDSAVETEST: FAIL\n  " + string.Join("\n  ", fails);
     }
 }

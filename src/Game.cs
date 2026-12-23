@@ -1757,6 +1757,7 @@ public partial class Game
     void ResetModeState()
     {
         RunTurns = 0;   // W9: the run-scoped autopilot budget resets at the mode seam, and ONLY here
+        SaveGame.RetiredSaveNotice = null;   // the menu has said it; the player has moved on
         Mode = GameMode.Campaign;
         DailyMode = false;
         DailyStamp = 0;

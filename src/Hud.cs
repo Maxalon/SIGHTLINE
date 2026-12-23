@@ -2796,7 +2796,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("daily",    "DAILY",        "DAILY - today's seeded run, one attempt, ranked by turns"),
         ("audio",    "AUDIO CHECK",  "AUDIO CHECK - hear every cue, sweep the music, move the mix; measured numbers beside each"),
         ("settings", "SETTINGS",     "SETTINGS - text size, colourblind palette, brightness, gamma, animation speed, the mix"),
-        ("quit",     "QUIT",         "QUIT - close the game; a campaign in progress resumes from its last mission start"),
+        ("quit",     "QUIT",         "QUIT - close the game; a campaign in progress resumes from its last save"),
     };
     public static string IntroDoorLabel(string id) { foreach (var d in IntroDoors) if (d.Id == id) return d.Label; return id; }
     public static string IntroDoorCaption(string id) { foreach (var d in IntroDoors) if (d.Id == id) return d.Caption; return ""; }
@@ -3029,7 +3029,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         else if (Raylib.CheckCollisionPointRec(introMouse, IntroSettingsBtn))
         { caption = "SETTINGS - text size, colourblind palette, brightness, gamma, animation speed, the mix"; capCol = Pal.Accent; }
         else if (Raylib.CheckCollisionPointRec(introMouse, IntroQuitBtn))
-        { caption = "QUIT - close the game; a campaign in progress resumes from its last mission start"; capCol = Pal.TxtDim; }
+        { caption = "QUIT - close the game; a campaign in progress resumes from its last save"; capCol = Pal.TxtDim; }
         else
         {
             caption = bestWave > 0 ? $"LAST STAND BEST: {bestWave} WAVE{(bestWave == 1 ? "" : "S")}" : "ENDLESS HORDE SURVIVAL";
@@ -3041,6 +3041,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // colour come off the IntroDoors table, so the eleven hand-written branches are gone.
         string hoverId = Raylib.CheckCollisionPointRec(introMouse, OverlayBtn) ? "deploy" : g.IntroHit(introMouse);
         if (hoverId != null) { caption = IntroDoorCaption(hoverId); capCol = IntroDoorColor(hoverId); }
+        else if (SaveGame.RetiredSaveNotice != null) { caption = SaveGame.RetiredSaveNotice; capCol = Pal.VipGold; }
         else if (bestWave > 0) { caption = $"LAST STAND BEST: {bestWave} WAVE{(bestWave == 1 ? "" : "S")}"; capCol = Pal.Foe; }
         // THE FRONT DOOR: on a COLD profile the one always-visible line of guidance used to name
         // the danger mode ("ENDLESS HORDE SURVIVAL") while TRAINING OP's explanation was hover-only.

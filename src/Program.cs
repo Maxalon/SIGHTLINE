@@ -1101,6 +1101,15 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_OLDSAVETEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "oldsavetest");
+            LoadGameFonts();
+            Console.WriteLine(Game.OldSaveSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SPREADTEST") == "1")
         {
             Console.WriteLine(Game.SpreadSelfTest());

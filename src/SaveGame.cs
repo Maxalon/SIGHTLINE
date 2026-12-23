@@ -277,6 +277,11 @@ public static partial class SaveGame
         catch { /* a failed save must never crash the game */ }
     }
 
+    /// Set when Load retired a healthy save written under another run length; the menu's caption line
+    /// shows it until the player starts something. Null otherwise. Never persisted: the save is moved
+    /// aside in the same step, so the next launch has nothing to report.
+    public static string RetiredSaveNotice;
+
     /// Load the saved run, or null if there is none / it is unreadable (an unreadable
     /// file is moved aside to save.json.bak — evidence preserved, and the intro stops
     /// offering a broken CONTINUE because save.json itself is gone).
@@ -310,7 +315,14 @@ public static partial class SaveGame
             // before the field, or any version up to ours) still load: every change so far has been
             // additive, which is exactly what CurrentSchema's contract says a bump is NOT for.
             if (dto.SchemaVersion > CurrentSchema) { StashCorruptSave(); return null; }
-            if ((dto.RunLength > 0 ? dto.RunLength : 6) != Run.MaxMissions) { StashCorruptSave(); return null; }   // C1
+            int savedLength = dto.RunLength > 0 ? dto.RunLength : 6;
+            if (savedLength != Run.MaxMissions)   // C1
+            {
+                // the file is moved aside below, so this is the only moment that knows a run was lost
+                RetiredSaveNotice = $"YOUR SAVED {savedLength}-MISSION CAMPAIGN CANNOT CONTINUE - A RUN IS NOW {Run.MaxMissions} MISSIONS (KEPT AS save.json.bak)";
+                StashCorruptSave();
+                return null;
+            }
             return FromDto(dto);
         }
         catch
