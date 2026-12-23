@@ -252,6 +252,8 @@ public static partial class View3D
             float bandMidPx = Cfg.HudTopInset + band * 0.5f - Cfg.ScreenH * 0.5f;   // < 0: above centre
             target += screenUp * (bandMidPx * fovY / Cfg.ScreenH);
         }
+        Wire.Eye = dir;
+        Wire.PerPx = fovY / Cfg.ScreenH;
         return new Camera3D
         {
             Position = target + dir * 40f,   // ortho: distance affects only clipping/depth precision
@@ -294,10 +296,16 @@ public static partial class View3D
         // and reads as a doubled line rather than a scanned box. The box's twelve edges are what a
         // scan of a box actually tells you, so this primitive states them directly instead of
         // extracting them from a mesh whose chamfer is a lighting device.
-        if (_wire) { Wire.Box(centre, w, h, d, WireTint(_wireDim)); return; }
+        if (_wire)
+        {
+            var t = WireTint(_wireDim);
+            if (Holo) BoxLines(centre, w, h, d, t, Fade(t, CreaseBox * t.A / 255f)); else Wire.Box(centre, w, h, d, t);
+            return;
+        }
         // P70 — the hologram's two passes: bright edges, then a translucent body.
-        if (_holoPass == HoloLines) { Wire.Box(centre, w, h, d, _holoCol); return; }
-        if (_holoPass == HoloFill) { Raylib.DrawCube(centre, w, h, d, Fade(_holoCol, FillA)); return; }
+        if (_holoPass == HoloLines) { BoxLines(centre, w, h, d, _holoCol, Fade(_holoCol, CreaseBox)); return; }
+        if (_holoPass == HoloFill) { BoxFill(centre, w, h, d, _holoCol, FillA); return; }
+        if (_holoPass == HoloDepth) { BoxFill(centre, w, h, d, _holoCol, 1f); return; }
         // The bake only ever darkens, so tint with a LIFT: the lit top face then lands where the
         // old flat cap sat instead of a third under it.
         var tint = Pal.RGBA(Math.Min(255, top.R * 5 / 4), Math.Min(255, top.G * 5 / 4),
@@ -464,15 +472,15 @@ public static partial class View3D
                          high ? 0.92f : 0.86f, high ? HighH : LowH, high ? 0.92f : 0.86f, tint, tint); return; }
             if (_holoPass == HoloLines)
             {
-                Wire.Draw(SpeciesKey(high), m, TileWorld(x, y, baseY), Vector3.UnitY,
-                          (v * 37) % 360, Vector3.One * sc, _holoCol);
+                Wire.DrawFacing(SpeciesKey(high), m, TileWorld(x, y, baseY), (v * 37) % 360, sc, ToCam,
+                                _holoCol, Fade(_holoCol, CreaseProp));
                 return;
             }
-            if (_holoPass == HoloFill)
+            if (_holoPass == HoloFill || _holoPass == HoloDepth)
             {
                 Rlgl.DrawRenderBatchActive();
                 Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, (v * 37) % 360,
-                                   Vector3.One * sc, Fade(_holoCol, FillA * 1.4f));
+                                   Vector3.One * sc, Fade(_holoCol, FillA * 1.7f));
                 Rlgl.DrawRenderBatchActive();
                 return;
             }
@@ -481,8 +489,9 @@ public static partial class View3D
                 // THIS is where the extractor earns its keep: a tree, a boulder, a slag heap and a
                 // hoarding are all arbitrary meshes, and none of them was authored with a wireframe
                 // in mind. `Wire.For` turns any of them into a line set once, on first sight.
-                Wire.Draw(SpeciesKey(high), m, TileWorld(x, y, baseY), Vector3.UnitY,
-                          (v * 37) % 360, Vector3.One * sc, WireTint(_wireDim));
+                var wt = WireTint(_wireDim);
+                Wire.DrawFacing(SpeciesKey(high), m, TileWorld(x, y, baseY), (v * 37) % 360, sc, ToCam,
+                                wt, Fade(wt, CreaseProp * wt.A / 255f));
                 return;
             }
             Rlgl.DrawRenderBatchActive();
@@ -698,7 +707,8 @@ public static partial class View3D
                 if (h > 0)
                 {
                     float ht = TierH * h;
-                    Solid(TileWorld(x, y, ht * 0.5f), 1f, ht, 1f,
+                    if (_wire && Holo) PlateauTile(g, x, y, WireTint(_wireDim), wire: true);
+                    else Solid(TileWorld(x, y, ht * 0.5f), 1f, ht, 1f,
                           Known(Biomed(Pal.HighSide), vf), Known(Biomed(((x + y) & 1) == 0 ? Pal.HighA : Pal.HighB), vf));
                     baseY = ht;
                 }
@@ -833,16 +843,10 @@ public static partial class View3D
 
         if (ghost)
         {
-            // OUTLINES, NOT A FILLED FORM — and no hatching. Two clean rings and a whisper of fill
-            // say "someone is there, behind this" without competing with the chips you can see.
-            // Drawn a hair SMALLER than the solid: at identical size the ghost's silhouette survived
-            // around the rim of every VISIBLE chip too, which is the other half of the same artifact.
-            const float G = 0.94f;
-            float gr = ChipR * G;
-            Raylib.DrawCylinder(new Vector3(cx, y + 0.012f, cz), gr, gr, ChipH * G, 44, Fade(dk, 0.10f));
-            Ring(y + 0.012f, gr, 0.030f, ring, 0.50f, Pal.Bg, 0f);
-            Ring(y + ChipH * G, gr, 0.034f, ring, 0.62f, Pal.Bg, 0f);
-            Ring(y + ChipH * G + 0.006f, gr * 0.72f, 0.022f, ring, 0.30f, Pal.Bg, 0f);
+            // Two thin rings and nothing else: "someone is there, behind this".
+            var g0 = new Vector3(cx, y + 0.012f, cz);
+            Annulus(g0, ChipR * 0.86f, ChipR * 0.93f, 32, 0f, Fade(ring, 0.35f));
+            Annulus(g0 with { Y = y + ChipH }, ChipR * 0.86f, ChipR * 0.93f, 32, 0f, Fade(ring, 0.35f));
             return;
         }
 

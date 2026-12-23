@@ -2127,6 +2127,9 @@ public static class Program
         // driving. Shot-mode only; inert everywhere else, so nothing measured changes.
         bool shotOnBark = shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOTONBARK") == "1";
         if (shotOnBark) shotFrame = int.MaxValue;
+        // SIGHTLINE_SHOTFAST=1: simulate the frames before a shot without rendering them (the last 45 are
+        // drawn, so hover, entrances and post-FX have settled). A frame-760 board shot costs seconds.
+        bool shotFast = shot && !shotOnBark && Environment.GetEnvironmentVariable("SIGHTLINE_SHOTFAST") == "1";
         int frame = 0;
         // W1 derived this cap from measurement rather than guesswork; W9 then RE-derived it
         // against a run-scoped turn cap and moved the constant into Game so STALLTEST can pin
@@ -2233,7 +2236,7 @@ public static class Program
             // their rise, the shake at most of its amplitude. Six frames is a tenth of a second,
             // which is where this layer actually lives.
             if (fxShot && frame == fxShotFrame) game.DebugFxShot();
-            if (autoplay && !shot) BatchPump();
+            if ((autoplay && !shot) || (shotFast && frame < shotFrame - 45)) BatchPump();
             else Display.RenderFrame(game.DrawBoardLayer, game.DrawHudLayer);
 
             // W5 THE DOORS: the player asked to leave. Nothing to flush — the quit path writes
