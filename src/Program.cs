@@ -252,6 +252,8 @@ public static class Program
         }
         // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
+        // SIGHTLINE_GEARSLOTS=0: no slots; purchases pick their own soldier, plating and stims stack for good.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_GEARSLOTS") == "0") Gear.Slots = false;
         // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_THROWCOST") == "0") Game.ThrowIsAction = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CARRY") == "0") Game.Carry = false;
@@ -2206,6 +2208,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_LOADOUTSHOT") is { Length: > 0 } loadout) game.DebugLoadout(loadout);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_BOON") == "1") game.DebugBoon();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ENDLESSOFFER") == "1") game.DebugEndlessOffer();   // W7: pair with SIGHTLINE_ENDLESS=1
 
@@ -2810,6 +2813,7 @@ public static class Program
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
             ("SIGHTLINE_BOTVERBTEST", Game.BotVerbsSelfTest),
             ("SIGHTLINE_VERBTEST", Game.VerbSelfTest),
+            ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),

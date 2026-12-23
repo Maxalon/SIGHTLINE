@@ -718,7 +718,7 @@ public static partial class SaveGame
         Name = u.Name, Cls = u.Cls,
         Hp = u.Hp, MaxHp = u.MaxHp, Aim = u.Aim, Mobility = u.Mobility,
         Weapon = (int)u.Weapon.Kind, Kills = u.Kills, Rank = u.Rank,
-        BonusGrenades = u.BonusGrenades,
+        BonusGrenades = u.BonusGrenades, Gear = u.UtilGear.Any(i => i != UpId.None) ? u.UtilGear.Select(i => (int)i).ToList() : null,
         CustomTag = u.CustomTag,
         Wound = u.Wound,
         Armor = u.Armor,
@@ -764,7 +764,7 @@ public static partial class SaveGame
             Nickname = d.Nickname, Benched = d.Benched,
             FromReserve = fromReserve,
         };
-        if (d.Ups != null) AddUps(u.Ups, d.Ups, UpKind.Talent, UpKind.Spec, UpKind.Mod);
+        if (d.Ups != null) AddUps(u.Ups, d.Ups, UpKind.Talent, UpKind.Spec, UpKind.Mod, UpKind.Rig);
         else
         {
             // a soldier from before the upgrade table (schema 0 and 1): three lists, mapped by arithmetic
@@ -772,6 +772,8 @@ public static partial class SaveGame
             AddUps(u.Ups, d.WeaponMods?.ConvertAll(m => UpIds.ModBase + m), UpKind.Mod);
             u.Spec = EnumOr(d.Spec, Spec.None);
         }
+        for (int i = 0; i < u.UtilGear.Length && i < (d.Gear?.Count ?? 0); i++)
+            if (Gear.ItemOf((UpId)Math.Clamp(d.Gear[i], 0, ushort.MaxValue)) != ItemKind.None) u.UtilGear[i] = (UpId)d.Gear[i];
         u.RefreshWeaponMods();
         u.Ammo = u.Weapon.Clip;
         AddDefined(u.Traits, d.Traits);
@@ -861,6 +863,7 @@ public static partial class SaveGame
             MapSeed = r.MapSeed, MapPos = r.MapPos,
             HeatLevel = r.HeatLevel,
             Doctrines = r.Doctrines.ConvertAll(id => (int)id),
+            Stores = r.Stores.Count > 0 ? r.Stores.ConvertAll(id => (int)id) : null,
             PrepFaction = (int)r.PrepFaction,
             CheckpointUsed = r.CheckpointUsed,
             Contract = (int)r.Contract,
@@ -950,6 +953,7 @@ public static partial class SaveGame
         if (dto.Fallen != null) r.Fallen = new List<string>(dto.Fallen);
         if (dto.BondTally != null) r.BondTally = new Dictionary<string, int>(dto.BondTally);
         AddUps(r.Doctrines, dto.Doctrines ?? dto.ActiveBoons?.ConvertAll(b => UpIds.BoonBase + b), UpKind.Doctrine);
+        foreach (int v in dto.Stores ?? new()) if (v > 0 && v <= ushort.MaxValue && Gear.Is((UpId)v)) r.Stores.Add((UpId)v);
         r.PrepFaction = EnumOr(dto.PrepFaction, Faction.None);   // append-only: old saves default 0 == Faction.None
         r.CheckpointUsed = dto.CheckpointUsed;      // append-only: old saves default false
         r.Contract = EnumOr(dto.Contract, Contract.None);        // append-only: old saves default 0 == Contract.None
@@ -1045,6 +1049,7 @@ public static partial class SaveGame
         public int HeatLevel;   // append-only: chosen Heat/Ascension level (old saves default 0)
         public List<int> ActiveBoons = new();   // schema 0/1 only: Boon ordinals. Written empty since; never reuse.
         public List<int> Doctrines;             // append-only: UpId keys. Null = an older save: read ActiveBoons.
+        public List<int> Stores;                // append-only: UpId keys of gear nobody wears, duplicates allowed (old saves null)
         public int PrepFaction;   // append-only: faction COUNTER-PREP bought (old saves default 0 == None)
         public bool CheckpointUsed;   // append-only: the one-time REINFORCEMENTS redeploy spent (old saves default false)
         public int Contract;   // append-only: W6 run contract (old saves default 0 == Contract.None)
@@ -1086,6 +1091,8 @@ public static partial class SaveGame
         public List<int> WeaponMods = new();
         /// Append-only: every upgrade the soldier has (UpId), in the order taken. Null = an older save.
         public List<int> Ups;
+        /// Append-only: the two utility slots (UpId, 0 = the free issue). Mods and the rig are in Ups.
+        public List<int> Gear;
         public List<int> Traits = new();
         public List<string> Bonds = new();
         public int Spec;   // append-only: class specialization fork (old saves default 0 == Spec.None)
@@ -1363,7 +1370,7 @@ public static partial class SaveGame
         (typeof(Spec),          0xD1E12AEDu),
         (typeof(Scar),          0xB165F9D9u),
         (typeof(Contract),      0x9EC11430u),
-        (typeof(UpId),          0xD71CFBECu),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
+        (typeof(UpId),          0xA1192084u),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
         (typeof(MetaUnlock),    0xE19D7A3Au),   // P18: +CombatTrials,DeepReserve,DeepStores (appended at the END)
         (typeof(RewardKind),    0x388AFEA8u),   // persisted as CardDto.Reward (raw int)
     };

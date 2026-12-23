@@ -33,9 +33,12 @@ public enum UpId : ushort
     Headhunter = 306, AreaDenial = 307, Anchor = 308, FieldSurgeon = 309, CombatMedic = 310,
     // from here on a row belongs to no old enum: a talent reads as (Perk)(id - 1) and is listed by kind
     Brace = 400,
+    // gear (Gear.cs)
+    Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
+    Plating = 430, StimRig = 431, UtilityRig = 432,
 }
 
-public enum UpKind { Talent, Spec, Mod, Doctrine }
+public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig }
 
 /// What a Mod adds to. Each is read in exactly one rule.
 public enum Stat
@@ -44,7 +47,7 @@ public enum Stat
     Armor, CritArmor,                                 // HardenedReduce
     MaxHp, Mobility,                                  // once, when the upgrade is taken
     WeaponAim, WeaponCrit, Damage, Clip, Range,       // Weapon.ApplyMods
-    Grenades, ItemCharges, DeploySlots,               // the kit at deploy
+    Grenades, ItemCharges, Charges, DeploySlots,      // the kit at deploy (Charges: each utility slot)
     GrappleReach, PinRadius, PatchReach, PatchHeal, SlipCost, SlipCooldown,   // the signature verbs
     RoutTurns, FieldCraft, FireTurns,
 }
@@ -217,6 +220,17 @@ public static class Upgrades
             Mods: new[] { Q(Stat.ItemCharges, 1) }),
         new(UpId.Reclaimer, UpKind.Doctrine, "RCL", "RECLAIMER", "A kill inside a focused-overwatch cone re-arms the watch", Tag.Watch | Tag.Kill,
             Hook: Hook.Reaction, On: Game.UpReclaimer),
+
+        // ---- utilities: one charge a mission. What each does lives where it lands (Game.IssueItem, IssueGrenade).
+        new(UpId.Frag, UpKind.Utility, "FRG", "FRAG", "Always hits: a 3x3 blast on both teams. Breaks low cover", Tag.Blast, Cost: 8, Rule: "GrenadeAnim"),
+        new(UpId.Smoke, UpKind.Utility, "SMK", "SMOKE", "A cloud nobody can see or fire through", Tag.Move | Tag.Stealth, Cost: 8, Rule: "SmokeAnim"),
+        new(UpId.Flash, UpKind.Utility, "FLH", "FLASH", "Everyone in the blast loses aim and overwatch", Tag.Close | Tag.Blast, Cost: 8, Rule: "FlashAnim"),
+        new(UpId.Incendiary, UpKind.Utility, "INC", "INCENDIARY", "Sets a 3x3 on fire: denies ground, burns foes", Tag.Burn | Tag.Blast, Cost: 8, Rule: "IncendiaryAnim"),
+        new(UpId.Barricade, UpKind.Utility, "BAR", "BARRICADE", "Puts low cover on an empty tile", Tag.Still | Tag.Armor, Cost: 8, Rule: "Game.IssueItem"),
+        // ---- rigs
+        new(UpId.Plating, UpKind.Rig, "PLT", "BALLISTIC PLATING", "+1 armor: every hit does 1 less", Tag.Armor, Cost: 8, Mods: new[] { M(Stat.Armor, 1) }),
+        new(UpId.StimRig, UpKind.Rig, "STM", "STIM RIG", "+3 max HP", Tag.Armor | Tag.Heal, Cost: 8, Mods: new[] { M(Stat.MaxHp, 3) }),
+        new(UpId.UtilityRig, UpKind.Rig, "UTL", "UTILITY RIG", "+1 charge in both utility slots", Tag.Blast, Cost: 10, Mods: new[] { M(Stat.Charges, 1) }),
     };
 
     static readonly Up[] _byId = Index();
@@ -321,7 +335,14 @@ public static class Upgrades
     }
 
     /// Grenades a soldier deploys with, and the most a resupply gives back.
-    public static int Grenades(Unit u) => 1 + u.BonusGrenades + Sum(u, Stat.Grenades);
+    public static int Grenades(Unit u)
+    {
+        int slots = (u.UtilityIn(0) == ItemKind.Frag ? 1 : 0) + (u.UtilityIn(1) == ItemKind.Frag ? 1 : 0);
+        return slots == 0 ? 0 : slots * (1 + Sum(u, Stat.Charges)) + u.BonusGrenades + Sum(u, Stat.Grenades);
+    }
+    /// Uses of whatever else is in a utility slot.
+    public static int ItemUses(Unit u, int slot)
+        => u.UtilityIn(slot) is ItemKind.None or ItemKind.Frag ? 0 : 1 + Sum(u, Stat.Charges) + Sum(u, Stat.ItemCharges);
 
     // ---- events ----
     /// Something happened: run the doctrine's handlers, then the soldier's own.

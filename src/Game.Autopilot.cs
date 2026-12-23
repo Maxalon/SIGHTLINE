@@ -205,7 +205,7 @@ public partial class Game
         // happens on the march/hold routes the combat brain never sees (R4: ITEM ~1/20
         // campaigns with the probe buried in step 2b). A likely kill still comes first; the
         // 1-charge/mission budget bounds the verb no matter which route probes it.
-        if (u.Item == ItemKind.Smoke && u.ItemCharge > 0 && !HasStrongShot(u) && TrySmokeCover(u)) return;
+        if (EachPocket(u, () => u.Item == ItemKind.Smoke && u.ItemCharge > 0 && !HasStrongShot(u) && TrySmokeCover(u))) return;
 
         if (BotSearch && SearchStep()) return;   // the reference player (Game.Reference.cs)
 
@@ -631,7 +631,17 @@ public partial class Game
         return true;
     }
 
-    bool TrySmartItem(Unit u)
+    /// Try a bot rule on each utility slot in turn; Item and ItemCharge speak of the one in hand.
+    static bool EachPocket(Unit u, Func<bool> rule)
+    {
+        if (rule()) return true;
+        if (!Gear.Slots) return false;
+        u.ItemSlot = 0;
+        try { return rule(); } finally { u.ItemSlot = 1; }
+    }
+
+    bool TrySmartItem(Unit u) => EachPocket(u, () => TrySmartPocket(u));
+    bool TrySmartPocket(Unit u)
     {
         if (!CanUseItem(u)) return false;
         Selected = u;   // IssueItem acts on Selected (already set by SmartStep, set again defensively)
@@ -2190,24 +2200,24 @@ public partial class Game
         if (u.Ammo == 0) { DoReload(); return; }
 
         // (test) deploy the class utility item to keep its path covered
-        if (u.ItemCharge > 0 && Util.Roll(30))
+        if (EachPocket(u, () =>
         {
+            if (u.Item == ItemKind.None || u.ItemCharge <= 0 || !Util.Roll(30)) return false;
             if (u.Item == ItemKind.Barricade)
             {
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dy = -1; dy <= 1; dy++)
                     {
                         int nx = u.X + dx, ny = u.Y + dy;
-                        if ((dx != 0 || dy != 0) && ItemTargetOk(u, nx, ny)) { IssueItem(nx, ny); return; }
+                        if ((dx != 0 || dy != 0) && ItemTargetOk(u, nx, ny)) { IssueItem(nx, ny); return true; }
                     }
+                return false;
             }
-            else
-            {
-                var near = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ItemRange)
-                                         .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
-                if (near != null) { IssueItem(near.X, near.Y); return; }
-            }
-        }
+            var at = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ItemRange)
+                                   .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
+            if (at != null) IssueItem(at.X, at.Y);
+            return at != null;
+        })) return;
 
         // lob a grenade at any hostile in range (exercises the AoE path)
         if (CanThrowFrag(u))

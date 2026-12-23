@@ -154,6 +154,7 @@ echo -n "AITEST     : "; verdict "$(SIGHTLINE_AITEST=1 run | grep -oE "AITEST: (
 echo -n "REFBOTTEST : "; verdict "$(SIGHTLINE_REFBOTTEST=1 run | grep -oE "REFBOTTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOTVERBTEST: "; verdict "$(SIGHTLINE_BOTVERBTEST=1 run | grep -oE "BOTVERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "VERBTEST : "; verdict "$(SIGHTLINE_VERBTEST=1 run | grep -oE "VERBTEST: (PASS|FAIL)" | head -1)"
+echo -n "GEARTEST : "; verdict "$(SIGHTLINE_GEARTEST=1 run | grep -oE "GEARTEST: (PASS|FAIL)" | head -1)"
 echo -n "WAYOUTTEST: "; verdict "$(SIGHTLINE_WAYOUTTEST=1 run | grep -oE "WAYOUTTEST: (PASS|FAIL)" | head -1)"
 echo -n "XPTEST : "; verdict "$(SIGHTLINE_XPTEST=1 run | grep -oE "XPTEST: (PASS|FAIL)" | head -1)"
 echo -n "RANKTEST : "; verdict "$(SIGHTLINE_RANKTEST=1 run | grep -oE "RANKTEST: (PASS|FAIL)" | head -1)"

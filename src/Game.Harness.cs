@@ -2322,6 +2322,23 @@ public partial class Game
 
     /// Harness hook (screenshot): the REQUISITION screen with the ARMORY sub-panel open,
     /// a soldier selected so the weapon picker shows.
+    /// SIGHTLINE_LOADOUTSHOT=move|buy|heal: the loadout board on a run that has some gear, with a piece in hand.
+    public void DebugLoadout(string how)
+    {
+        DebugShop();
+        _run.Intel = 40; var q = _run.Squad;
+        for (int i = 0; i < q.Count; i++) q[i].Rank = new[] { 5, 3, 2, 0, 1, 4 }[i % 6];
+        void Wear(int i, params (GearSlot, UpId)[] g) { if (i < q.Count) foreach (var (s, id) in g) Gear.Put(q[i], s, id); }
+        Wear(0, (GearSlot.ModA, UpId.Scope), (GearSlot.ModB, UpId.Bipod), (GearSlot.Rig, UpId.Plating));
+        Wear(1, (GearSlot.ModA, UpId.HollowPoint), (GearSlot.UtilA, UpId.Incendiary));
+        Wear(2, (GearSlot.UtilB, UpId.Frag), (GearSlot.Rig, UpId.UtilityRig));
+        _run.Stores.AddRange(new[] { UpId.Suppressor, UpId.Smoke });
+        ArmoryMode = how != "shop"; ArmorySoldier = null;
+        if (how == "move") PickUp(q[0], GearSlot.Rig);
+        else if (how == "buy") { _shopOfferCache.Add(ModBase + 1); StartPurchase(ModBase + 1); }
+        else if (how == "heal") StartPurchase(0);
+    }
+
     public void DebugArmory()
     {
         DebugShop();
@@ -6519,6 +6536,7 @@ public partial class Game
             pa.X = 5; pa.Y = 4; pa.SyncPos(); pa.ActionsLeft = 2;
             tg.DebugSetTutFlag("over");
             if (!Fires("ONE LANE")) fails.Add("tipUnreachable:ONE LANE");
+            pa.Rank = Math.Max(pa.Rank, Gear.UtilRank); pa.RefillItems();
             if (!Fires("ITEM")) fails.Add("tipUnreachable:ITEM");
             // TEND and CARRY: a bleeding-out ally, then one on a shoulder
             pb.Downed = true;
@@ -14353,7 +14371,7 @@ public partial class Game
                         break;
                     }
                 case "item":
-                    sol.ItemCharge = 1;
+                    sol.Rank = Gear.UtilRank; sol.ItemCharge = 1;
                     arm = () => g.DoAction("item"); mode = () => g.Armed("item");
                     commit = () => g.IssueItem(8, 5); fired = () => sol.ItemCharge == 0; break;
                 case "shove":

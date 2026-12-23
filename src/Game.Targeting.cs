@@ -63,6 +63,18 @@ public partial class Game
         Arming = v;
     }
 
+    /// [4] and [6]: whatever the soldier carries in that utility slot.
+    void ArmUtility(int slot)
+    {
+        var u = Selected; if (u == null) return;
+        var k = u.UtilityIn(slot);
+        if (k == ItemKind.None) return;
+        if (k == ItemKind.Frag) { ArmVerb("grenade"); return; }
+        if (Armed("item") && u.ItemSlot != slot) ClearModes();
+        u.ItemSlot = slot;
+        ArmVerb("item");
+    }
+
     /// The pointer moved: what is it on, and would the armed verb take it?
     void AimVerbAt(int x, int y, bool valid)
     {

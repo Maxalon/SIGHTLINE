@@ -135,11 +135,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static Rectangle HeatMinus, HeatPlus;   // intro Heat/Ascension +/- selector
     public static Rectangle[] MissionCards = new Rectangle[3];
     public static System.Collections.Generic.List<(int Id, Rectangle Rect)> NodeBtns = new();
-    public static Rectangle[] ShopBtns = new Rectangle[Game.ShopName.Length];
+    public static Rectangle[] ShopBtns = new Rectangle[Game.ShopName.Length + 1];
     public static Rectangle ShopProceed;
     public static Rectangle[] EventBtns = new Rectangle[3];   // W4: FIELD EVENT choice buttons
     // ARMORY sub-screen (re-arm a soldier): a toggle button + per-soldier rows + per-weapon rows.
-    public static Rectangle ArmoryToggle;
+    public static Rectangle ArmoryToggle, LoadoutBtn;
     public static System.Collections.Generic.List<Rectangle> ArmorySoldierBtns = new();
     public static System.Collections.Generic.List<Rectangle> ArmoryWeaponBtns = new();
     // bench mechanic (S3-A): toggled in the barracks debrief for wounded soldiers
@@ -1436,8 +1436,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Raylib.DrawRectangleRounded(pip, 0.5f, 4, on ? Pal.Accent : Pal.RGBA(28, 39, 51));
         }
         // grenade count
-        string gren = $"FRAG x{u.Grenades}";
-        Cfg.Text(gren, new Vector2(x + 72, y + 60), 12, 1f, u.Grenades > 0 ? Pal.Accent : Pal.TxtDim);
+        string gren = u.UtilityIn(0) == ItemKind.Frag || u.Grenades > 0 ? $"FRAG x{u.Grenades}" : $"{Unit.ItemNameOf(u.UtilityIn(0))} x{u.ChargeIn(0)}";
+        bool grenLeft = u.Grenades + (u.UtilityIn(0) == ItemKind.Frag ? 0 : u.ChargeIn(0)) > 0;
+        Cfg.Text(gren, new Vector2(x + 72, y + 60), 12, 1f, grenLeft ? Pal.Accent : Pal.TxtDim);
         // ammo
         string ammo = $"AMMO {u.Ammo}/{u.Weapon.Clip}";
         Cfg.Text(ammo, new Vector2(x + 250 - (int)Cfg.Measure(ammo, 12, 1f).X - 14, y + 60), 12, 1f, u.Ammo == 0 ? Pal.Foe : Pal.TxtDim);
@@ -1514,7 +1515,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("EVERYWHERE", "F2", "cycle animation speed"),
         ("MAIN MENU", "Left / Right, A / D, Kp- / Kp+", "dial the DIFFICULTY card (RECRUIT, STANDARD, HEAT 1-8 as earned)"),
         ("OTHER SCREENS", "DRAFT: Enter / R / Esc", "deploy the founding squad / re-roll the pool / back"),
-        ("OTHER SCREENS", "BARRACKS: Enter / A / Esc / K", "proceed to deployment / open or close the ARMORY / SETTINGS (or back out of the ARMORY) / FIELD MANUAL"),
+        ("OTHER SCREENS", "BARRACKS: Enter / A / Esc / K", "proceed to deployment / open or close the LOADOUT / SETTINGS (or back out of the LOADOUT) / FIELD MANUAL"),
         ("OTHER SCREENS", "END CARD: Enter / W / Esc", "new run (after TRAINING OP: run the drill again) / WAR ROOM / main menu"),
         ("OTHER SCREENS", "FIELD MANUAL: Up / Down (W / S), hold Left / Right (A / D), Esc / K", "change tab / scroll / back"),
         // P12 (C6): the [TAB] faction cycler was live on the screen and in its own legend, and in
@@ -1632,17 +1633,25 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool gun = can && u.Ammo > 0, watch = interactive && Game.CanWatch(u);
         var ab = u != null ? u.Ability : AbilityKind.None;
         string Charges(string name, int n) => n > 1 ? $"{name} x{n}" : name;
+        // a utility slot; two frags are one button with two uses
+        (string, string, string, bool, bool) Pocket(int slot, string id, string key)
+        {
+            var k = u?.UtilityIn(slot) ?? (slot == 0 ? ItemKind.Frag : ItemKind.None);
+            if (k == ItemKind.None || (slot == 1 && k == ItemKind.Frag && u.UtilityIn(0) == ItemKind.Frag)) return default;
+            if (k == ItemKind.Frag) return (id, Charges("FRAG", u?.Grenades ?? 0), key, interactive && g.CanThrowFrag(u), g.Armed("grenade"));
+            return (id, Charges(Unit.ItemNameOf(k), u.ChargeIn(slot)), key, interactive && g.CanUseItem(u, slot), g.Armed("item") && u.ItemSlot == slot);
+        }
         var cells = new (string id, string label, string key, bool enabled, bool sel)[]
         {
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
             ("shoot", "FIRE", "1", gun && hasTargets && !g.AttackSpent(u), g.AimMode),
             ("overwatch", "OVERWATCH", "2", watch, g.Armed("watch") || (u != null && u.OnOverwatch)),
             ("hunker", "HUNKER", "3", can, u != null && u.Hunkered),
-            ("grenade", Charges("FRAG", u?.Grenades ?? 0), "4", interactive && g.CanThrowFrag(u), g.Armed("grenade")),
+            Pocket(0, "grenade", "4"),
             ("reload", "RELOAD", "R", can && u.Ammo < u.Weapon.Clip, false),
             ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, "5",
                 interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
-            u == null || u.Item == ItemKind.None ? default : ("item", Charges(u.ItemName, u.ItemCharge), "6", interactive && g.CanUseItem(u), g.Armed("item")),
+            Pocket(1, "item", "6"),
         };
         const int slots = 9, basics = 5;
         const float bh = 40, gapX = 6, gapY = 6, groupGap = 14, slotH = 68;
@@ -1821,7 +1830,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Rlgl.PushMatrix();
             Rlgl.Translatef(cx, r.Y + r.Height * 0.38f, 0f);
             Rlgl.Scalef(1.9f, 1.9f, 1f);
-            DrawActionIcon(b.Id, 0f, 0f, enabled && !selected ? Raylib.Fade(Pal.Mix(accent, Color.White, 0.25f), a) : ic);
+            DrawActionIcon(IconFor(b), 0f, 0f, enabled && !selected ? Raylib.Fade(Pal.Mix(accent, Color.White, 0.25f), a) : ic);
             Rlgl.PopMatrix();
             int pf = ActionLabelFs;
             while (pf > 11 && Cfg.Measure(label, pf, 1f).X > r.Width - 10) pf--;     // a long ability name on a large text setting
@@ -1835,7 +1844,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(key, new Vector2(kb.X + 3, kb.Y + 2), 12, 1f, Raylib.Fade(tc, 0.7f * dim));
             return;
         }
-        DrawActionIcon(b.Id, ix, iy, ic);
+        DrawActionIcon(IconFor(b), ix, iy, ic);
 
         // Label + key: the button was SIZED to this content (DrawActionButtons W10), so the full
         // word always fits — no shrink loop, no ellipsis, one consistent label size bar-wide.
@@ -1868,6 +1877,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     ///   hack     — two interlocked squares (circuitry)
     ///   ability  — a four-point star (spark)
     ///   item     — a small canister (rect + cap line)
+    static string IconFor(UiButton b) => b.Id is "grenade" or "item" ? (b.Label.StartsWith("FRAG") ? "grenade" : "item") : b.Id;
+
     static void DrawActionIcon(string id, float cx, float cy, Color c)
     {
         switch (id)
@@ -2251,12 +2262,17 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // rather than authored twice, so a verb's help text and its manual entry can never drift.
     // `g` may be NULL — the codex has no live game — and the four situational entries below fall
     // back to a generic sentence when it is.
+    /// What the selected soldier has under a utility button.
+    static ItemKind Pocketed(Game g, string id) => id == "item" || id == "grenade" ? g?.Selected?.UtilityIn(id == "item" ? 1 : 0) ?? ItemKind.None : ItemKind.None;
+
     static string ActionDesc(Game g, string id)
     {
         switch (id)
         {
             case "shoot": return "Aimed shot at a target in range + line of sight. Full aim, costs 1 action and does NOT end the turn — keep your other action to reposition (one shot/turn).";
-            case "grenade": return $"Throw a frag: always hits, a 3x3 blast on both teams, and it breaks low cover. One a mission. "
+            case "grenade" or "item" when Pocketed(g, id) is var k && k != ItemKind.None && k != ItemKind.Frag:
+                return Unit.ItemDescOf(k) + ". " + (Game.IsAttack(k) ? "1 action; it is this turn's attack." : "1 action.") + " One use a mission, more with a rig.";
+            case "grenade" or "item" when id == "grenade" || Pocketed(g, id) == ItemKind.Frag: return $"Throw a frag: always hits, a 3x3 blast on both teams, and it breaks low cover. One a mission. "
                 + (Game.ThrowIsAction ? "1 action; it is this turn's attack, so shoot OR throw - then move." : "Ends the turn.");
             case "shove": return "Shove an adjacent enemy 1 tile back (breaks its overwatch + exposes it). Blocked = collision damage. 1 action, won't end your turn, once/turn.";
             case "stabilize" when Game.Carry:
@@ -2298,10 +2314,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                         : $"  (cooldown {Unit.AbilityCooldownFor(g.Selected.Ability)} turn{(Unit.AbilityCooldownFor(g.Selected.Ability) == 1 ? "" : "s")})")
                     : "";
             case "item":
-                if (g == null) return "Your class's utility throwable, ONE charge per mission. SMOKE blocks line of sight and overwatch through it; FLASH disorients everyone in the blast; BARRICADE drops low cover on an empty tile; INCENDIARY sets a 3x3 fire field.";
-                return g.Selected != null && g.Selected.Item != ItemKind.None
-                    ? g.Selected.ItemDesc + "  (1 charge/mission)"
-                    : "";
+                if (g == null) return "The second utility, from rank 2: your class's own unless you fit another. ONE charge per mission. SMOKE blocks line of sight and overwatch through it; FLASH disorients everyone in the blast; BARRICADE drops low cover on an empty tile; INCENDIARY sets a 3x3 fire field.";
+                return "";
             default: return "";
         }
     }
@@ -5338,6 +5352,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(modLine, new Vector2(x + w / 2 - (int)Cfg.Measure(modLine, 12, 1f).X / 2, y + 86), 12, 1f, Pal.TxtDim);
         }
 
+        if (Gear.Slots)      // the bench decides who goes, so the gear can still move here
+        {
+            LoadoutBtn = new Rectangle(x + w - 148, y + 24, 118, 30);
+            bool lh = Raylib.CheckCollisionPointRec(Mouse(), LoadoutBtn);
+            Raylib.DrawRectangleRounded(LoadoutBtn, 0.3f, 6, lh ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
+            Raylib.DrawRectangleLinesEx(LoadoutBtn, 1.4f, lh ? Pal.Accent : Pal.PanelBd);
+            CenterText("LOADOUT [A]", LoadoutBtn, 13, Pal.Txt);
+        }
+
         // DEPLOY-PICKER header: how many soldiers field next mission vs the cap (which GROWS
         // as the campaign deepens: 4 -> 5 (m3) -> 6 (m5)). Click a row's pill to deploy/bench.
         int ry = y + 100;
@@ -5363,7 +5386,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         foreach (var line in run.Report)
         {
             if (shown++ >= 5) break;
-            Cfg.Text("- " + line, new Vector2(x + 36, ry), 13, 1f, Pal.TxtDim);
+            Cfg.Text("- " + line, new Vector2(x + 36, ry), 13, 1f, line.StartsWith("KIA") || line.StartsWith("LOST WITH") ? Pal.Foe : Pal.TxtDim);
             ry += 22;
         }
         if (run.Fallen.Count > 0)
@@ -5787,6 +5810,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         if (Game.IsModItem(item)) return "mod";
         if (item == Game.PrepItem) return "prep";
+        if (item >= Game.UtilBase) return Game.GearOf(item) == UpId.Frag ? "frag" : "util";
+        if (Game.GearOf(item) == UpId.UtilityRig) return "util";
         return item switch { 0 => "med", 1 => "stim", 2 => "train", 3 => "frag", 4 => "armor", _ => "mod" };
     }
 
@@ -5814,6 +5839,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawCircleLines((int)cx, (int)(cy + 2f), 6f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 4f), new Vector2(cx, cy - 8f), 1.8f, c);
                 Raylib.DrawLineEx(new Vector2(cx - 2.5f, cy - 8f), new Vector2(cx + 2.5f, cy - 8f), 1.6f, c);
+                break;
+            case "util":    // the action bar's canister
+                DrawActionIcon("item", cx, cy, c);
                 break;
             case "armor":   // a plated shield
                 DrawShieldOutline(cx, cy, 8f, 2f, c);
@@ -5907,18 +5935,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int shopH = chrome + rowsPerCol * (ih + gap);
         // The armory sub-screen is a single shorter column, so size the card to the active view —
         // otherwise the taller shop card clips off the top/bottom of the screen.
-        int armoryH = 104 + 28 + Run.RosterMax * 52 + 64;
+        bool board = Gear.Slots && g.ArmorySoldier == null;
+        int armoryH = board ? LoadoutH(run) : 104 + 28 + Run.RosterMax * 52 + 64;
         // P1: the slate card widens 760 -> 808 to pay for the 24px icon gutter added to every
         // row, so the TEXT column keeps exactly the width it had (366 - 28 - 24 == 342 - 28).
         // Verified against the pre-P1 shot: no desc/effect line reflows or clips.
-        int w = g.ArmoryMode ? ArmoryPanelW() : 808, h = g.ArmoryMode ? armoryH : shopH;
+        int w = g.ArmoryMode ? board ? LoadoutW : ArmoryPanelW() : 808, h = g.ArmoryMode ? armoryH : shopH;
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("requisition", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
         Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
 
-        string title = "REQUISITION";
+        string title = g.ArmoryMode && Gear.Slots ? "LOADOUT" : "REQUISITION";
         Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 36, 1f).X / 2, y + 24), 36, 1f, Pal.Accent);
         // W9: the salvage bank shares the header — the slate re-roll below spends it (not Intel)
         string intel = $"INTEL AVAILABLE: {run.Intel}   |   SALVAGE: {g.BarracksSalvage}";
@@ -5929,8 +5958,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool ath = Raylib.CheckCollisionPointRec(Mouse(), ArmoryToggle);
         Raylib.DrawRectangleRounded(ArmoryToggle, 0.3f, 6, g.ArmoryMode ? Pal.Accent : (ath ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28)));
         Raylib.DrawRectangleLinesEx(ArmoryToggle, 1.4f, g.ArmoryMode ? Pal.Accent : Pal.PanelBd);
-        CenterText(g.ArmoryMode ? "< SHOP" : "ARMORY [A]", ArmoryToggle, 13, g.ArmoryMode ? Pal.RGBA(3, 18, 26) : Pal.Txt);
+        CenterText(g.ArmoryMode ? "< SHOP" : Gear.Slots ? "LOADOUT [A]" : "ARMORY [A]", ArmoryToggle, 13, g.ArmoryMode ? Pal.RGBA(3, 18, 26) : Pal.Txt);
 
+        if (g.ArmoryMode && board) { DrawLoadout(g, x, y, w, h); return; }
         if (g.ArmoryMode) { DrawArmory(g, x, y, w, h); return; }
 
         // squad HP strip so the player can judge whether a heal/stim is worth it
@@ -6321,7 +6351,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // installed weapon upgrades read right next to the weapon name (e.g. "Rifle [SCP MAG]")
         string wpn = u.Weapon.Name + (u.WeaponMods.Count > 0
             ? " [" + string.Join(" ", u.WeaponMods.ConvertAll(WeaponModDef.Code)) + "]" : "");
-        string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}    {wpn}    GREN {1 + u.BonusGrenades}/mission    {(u.HasSignature ? u.AbilityName : "")}";
+        string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}    {wpn}    FRAG {Upgrades.Grenades(u)}/mission    {(u.HasSignature ? u.AbilityName : "")}";
         Cfg.Text(stats, new Vector2(x, y), 13, 1f, Pal.Txt);
         string perks = u.Perks.Count == 0 ? "Perks: none yet"
             : "Perks: " + string.Join(", ", u.Perks.ConvertAll(PerkDef.Name));

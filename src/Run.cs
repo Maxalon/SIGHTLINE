@@ -669,6 +669,7 @@ public partial class Run
     public int StartHeat;
 
     public List<Unit> Squad = new();
+    public List<UpId> Stores = new();         // gear nobody wears (Gear.cs)
     public int Mission;                       // current mission number (1-based)
     public int Intel;                         // requisition currency spent in the barracks shop
     // ---- one-time mid-run checkpoint ("REINFORCEMENTS") ----
@@ -1234,11 +1235,12 @@ public partial class Run
     /// keeping it is what makes this change free of RNG-stream drift (the headless paths never open
     /// the picker, so they see exactly the pre-P18 draw sequence). The player then re-targets it in
     /// the chooser through RetargetBonusPerk, which spends no draws at all.
-    public bool TryQueueBonusPerk(string reason)
+    public bool TryQueueBonusPerk(string reason, Unit to = null)
     {
         var eligible = BonusPerkCandidates();
         if (eligible.Count == 0) return false;
-        var u = eligible[Util.RandInt(0, eligible.Count - 1)];
+        if (to != null && !eligible.Contains(to)) return false;
+        var u = to ?? eligible[Util.RandInt(0, eligible.Count - 1)];
         var avail = new List<Perk>();
         foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) avail.Add(p);
         PickPerkPair(avail, out Perk a, out Perk b);

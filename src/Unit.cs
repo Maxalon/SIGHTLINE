@@ -14,7 +14,7 @@ public enum WeaponKind { Rifle, Shotgun, Sniper, Lmg, Smg }
 public enum AbilityKind { None, RunGun, Blitz, Steady, Suppress, Heal, Mark, Grapple, Slipstream, Pin }
 
 /// Utility-item slot (3.4): a second throwable beyond grenades, assigned by class.
-public enum ItemKind { None, Smoke, Flash, Barricade, Incendiary }
+public enum ItemKind { None, Smoke, Flash, Barricade, Incendiary, Frag }   // never saved
 
 /// Persistent weapon upgrades bought with Intel at the barracks requisition shop — the
 /// run's real reward sink, so kills compound into permanent firepower and a leveled squad
@@ -493,18 +493,35 @@ public class Unit
     };
 
     // ---- utility item (3.4): a second throwable slot, 1 charge/mission, by class ----
-    public int ItemCharge;                       // remaining uses this mission (refilled in Mission.Build)
-    public ItemKind Item => ItemKindFor(Cls);    // derived from class (never persisted)
-    public ItemKind EnemyItem;                   // explicit item for enemy units (set in SpawnEnemies, None for players)
-    public string ItemName => Item switch
+    // TWO UTILITY SLOTS: [4] and [6]. Frags in either are counted together in Grenades; anything else has its own
+    // charges. Item/ItemCharge speak of the slot in hand (ItemSlot), which is the second one unless a verb says so.
+    public readonly UpId[] UtilGear = new UpId[2];   // bought utilities; None = the free issue
+    public int ItemSlot = 1;
+    int _chargeA, _chargeB;
+    public int ItemCharge { get => ItemSlot == 0 ? _chargeA : _chargeB; set { if (ItemSlot == 0) _chargeA = value; else _chargeB = value; } }
+    public int ChargeIn(int slot) => slot == 0 ? _chargeA : _chargeB;
+    public void RefillItems() { _chargeA = Upgrades.ItemUses(this, 0); _chargeB = Upgrades.ItemUses(this, 1); ItemSlot = 1; }
+    /// What a slot holds. The second opens at rank 2, issued with the class's own.
+    public ItemKind UtilityIn(int slot)
     {
+        if (!Gear.Slots) return slot == 0 ? ItemKind.Frag : ItemKindFor(Cls);
+        if (UtilGear[slot] != UpId.None) return Gear.ItemOf(UtilGear[slot]);
+        return slot == 0 ? ItemKind.Frag : Rank >= Gear.UtilRank ? ItemKindFor(Cls) : ItemKind.None;
+    }
+    public ItemKind Item => UtilityIn(ItemSlot) is var k && k == ItemKind.Frag ? ItemKind.None : k;
+    public ItemKind EnemyItem;                   // explicit item for enemy units (set in SpawnEnemies, None for players)
+    public string ItemName => ItemNameOf(Item);
+    public static string ItemNameOf(ItemKind k) => k switch
+    {
+        ItemKind.Frag      => "FRAG",
         ItemKind.Smoke     => "SMOKE",
         ItemKind.Flash     => "FLASH",
         ItemKind.Barricade => "BARRICADE",
         ItemKind.Incendiary => "INCENDIARY",
         _ => "ITEM",
     };
-    public string ItemDesc => Item switch
+    public string ItemDesc => ItemDescOf(Item);
+    public static string ItemDescOf(ItemKind k) => k switch
     {
         ItemKind.Smoke     => "Lob a smoke cloud: blocks line of sight + overwatch through it for a few turns",
         ItemKind.Flash     => "Lob a flashbang: disorients everyone in the blast (-aim, no overwatch next turn)",

@@ -36,6 +36,7 @@ public partial class Game
 
     bool MayThrow(Unit u, bool attack) => u != null && u.CanAct && (!attack || (u.Carrying == null && (!ThrowIsAction || !(u.FiredThisTurn || u.ThrewThisTurn))));
     public bool CanThrowFrag(Unit u) => u != null && u.Grenades > 0 && MayThrow(u, true);
+    public bool CanUseItem(Unit u, int slot) => u != null && u.UtilityIn(slot) is var k && k != ItemKind.None && k != ItemKind.Frag && u.ChargeIn(slot) > 0 && MayThrow(u, IsAttack(k));
     public bool CanUseItem(Unit u) => u != null && u.Item != ItemKind.None && u.ItemCharge > 0 && MayThrow(u, IsAttack(u.Item));
 
     void SpendThrow(Unit u, bool attack)

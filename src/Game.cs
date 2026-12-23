@@ -234,7 +234,7 @@ public partial class Game
     public const int ArmoryCost = 7;
     public bool ArmoryMode;          // true = the requisition screen shows the armory picker
     public Unit ArmorySoldier;       // the soldier being re-armed (null = pick one)
-    public void ToggleArmory() { ArmoryMode = !ArmoryMode; ArmorySoldier = null; Audio.Play("select"); }
+    public void ToggleArmory() { ArmoryMode = !ArmoryMode; ArmorySoldier = null; Hand = null; LoadoutNote = null; Audio.Play("select"); }
     public List<Unit> ArmoryRoster => _run.Squad.Where(u => !u.IsVip).ToList();
 
     /// Can this soldier be re-armed to weapon kind k right now? (different from current, affordable,
@@ -343,6 +343,9 @@ public partial class Game
                      ? MetaProg.DeepStoresSlots : 0);
         for (int i = 0; i < pool.Count && offer.Count < slate; i++) offer.Add(pool[i]);
 
+        // one utility a barracks, on top of the slate: the kinds would crowd the mods out of the pool
+        if (Gear.Slots) offer.Add(UtilBase + rng.Next(ShopUtils.Length));
+
         // (3) COUNTER-PREP: a situational extra slot, only when a faction is actually telegraphed
         // next (otherwise it's a dead, greyed row). It's an ADD-ON, not a slate slot it could crowd out.
         if (PrepFactionOffered != Faction.None) offer.Add(PrepItem);
@@ -395,14 +398,18 @@ public partial class Game
     public string ShopNameAt(int item)
     {
         if (IsPrepItem(item)) return "COUNTER-PREP: " + Run.FactionName(PrepFactionOffered);
+        if (GearOf(item) is var id && id != UpId.None) return (IsModItem(item) ? "WPN: " : "") + Upgrades.Of(id).Name;
         return (item >= 0 && item < ShopName.Length) ? ShopName[item] : "";
     }
     public string ShopDescAt(int item)
     {
         if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered);
+        if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
+        if (Gear.Slots && item == 0) return "Heal one soldier to full and cure the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
     }
-    public int ShopCostAt(int item) => (item >= 0 && item < ShopCost.Length) ? ShopCost[item] : 0;
+    public int ShopCostAt(int item) => GearOf(item) is var id && id != UpId.None ? Upgrades.Of(id).Cost
+        : (item >= 0 && item < ShopCost.Length) ? ShopCost[item] : 0;
 
     // The faction the COUNTER-PREP item targets this barracks (the upcoming reachable threat). None
     // if every reachable node is mixed-force -> the prep row is unavailable/greyed.
@@ -1364,6 +1371,7 @@ public partial class Game
     bool  _autoCamManual;   // true = player manually moved camera; suppresses auto-follow until C-reset
     public float DeathFlash;                 // 0..1 red full-screen pulse on a soldier's death
     readonly List<string> _missionKia = new(); // soldiers KIA this mission (for the debrief)
+    readonly List<string> _lostGear = new();   // what they wore; kept through a redeploy until a debrief says it
     // UNDERTOW W3 — pod MORALE: a pod that drops to <= half its original strength ROUTS its survivors.
     // _podOrig snapshots each pod's spawn size at mission start; the break/threshold logic is BreakPodMorale.
     readonly Dictionary<int, int> _podOrig = new();
@@ -2850,6 +2858,8 @@ public partial class Game
             _run.Report.Insert(0, $"{p.Name} recovered from the field - gravely wounded");
 
         // surface this mission's fallen at the top of the debrief (3.11)
+        foreach (var line in _lostGear) _run.Report.Insert(0, line);
+        _lostGear.Clear();
         foreach (var name in _missionKia) _run.Report.Insert(0, $"KIA  {name}");
 
         if (!finished && _run.CurrentCard != null && _run.CurrentCard.Reward == RewardKind.BonusPerk)
@@ -2932,7 +2942,7 @@ public partial class Game
         // pending, which is normally 0 here: the previous SetupMission committed it).
         BarracksSalvage = NoPersist ? 0 : Math.Max(0, SaveGame.LoadSalvage() - PendingSalvage);
         RefreshShopOffer();                         // roll this barracks' rotating requisition slate
-        ArmoryMode = false; ArmorySoldier = null;   // open requisition in the shop view, not armory
+        ArmoryMode = false; ArmorySoldier = null; Hand = null;   // open requisition in the shop view, not armory
         Phase = Phase.Barracks;
         // Both ways in roll field events off the same seed, so a quit cannot re-roll a gamble.
         if (!NoPersist && Mode == GameMode.Campaign) Util.Reseed(BoardSeed(_run) ^ 0x2bd1e994);
@@ -3672,6 +3682,7 @@ public partial class Game
         {
             Fx.Stamp(d.Pos + new Vector2(0, -34), "KIA  " + d.FullName, Pal.Foe, 30f, 2.4f);
             _missionKia.Add(d.FullName);
+            if (Gear.Slots && Gear.WornBy(d) is { Count: > 0 } worn) _lostGear.Add($"LOST WITH {d.Name}:  {string.Join(", ", worn.ConvertAll(i => Upgrades.Of(i).Name))}");
             DeathFlash = 1f;
             Fx.AddShake(9f);
             // C1 VOICE: the same two beats as the DOWN path — a bonded mate reacting, and the
@@ -4536,6 +4547,9 @@ public partial class Game
                 else
                 {
                     // debrief screen: bench toggles are available before choosing a node/card
+                    if (!AutoPlay && Gear.Slots && (Raylib.IsKeyPressed(KeyboardKey.A)
+                        || (Raylib.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.LoadoutBtn))))
+                    { _shopDone = false; ToggleArmory(); break; }        // back to the loadout; the promotions are done and stay done
                     if (!AutoPlay) HandleBenchClick();
                     if (_run.NextNodes().Count > 0)      // pick the next node on the campaign map
                     {
@@ -5352,9 +5366,9 @@ public partial class Game
         if (Raylib.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
         if (Raylib.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
         if (Raylib.IsKeyPressed(KeyboardKey.Three)) DoHunker();
-        if (Raylib.IsKeyPressed(KeyboardKey.Four)) ArmVerb("grenade");
+        if (Raylib.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
         if (Raylib.IsKeyPressed(KeyboardKey.Five)) DoAbility();
-        if (Raylib.IsKeyPressed(KeyboardKey.Six)) ArmVerb("item");
+        if (Raylib.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
         if (Raylib.IsKeyPressed(KeyboardKey.Eight)) DoAction("shove");
         if (Raylib.IsKeyPressed(KeyboardKey.Seven)) DoAction("drag");
         if (Raylib.IsKeyPressed(KeyboardKey.Nine)) DoAction("vault");
@@ -5755,8 +5769,8 @@ public partial class Game
         switch (id)
         {
             case "shoot": ToggleAim(); break;
-            case "grenade": ArmVerb("grenade"); break;
-            case "item": ArmVerb("item"); break;
+            case "grenade": ArmUtility(0); break;
+            case "item": ArmUtility(1); break;
             case "shove": ArmVerb("shove"); break;
             case "drag": ArmVerb("drag"); break;
             case "vault": ArmVerb("vault"); break;
@@ -8280,7 +8294,8 @@ public partial class Game
     /// True if item i can currently be bought (affordable + has an effect).
     public bool CanBuy(int item)
     {
-        if (item < 0 || item >= ShopCost.Length || _run.Intel < ShopCost[item]) return false;
+        if (item < 0 || item >= ShopRows || _run.Intel < ShopCostAt(item)) return false;
+        if (AsksWho(item)) return Crew.Any(u => ShopTakes(item, u));
         if (IsModItem(item)) return ModTarget(ModForItem(item)) != null;   // a soldier who lacks this mod
         // COUNTER-PREP: only buyable when a faction is actually telegraphed next, and not already bought.
         if (IsPrepItem(item)) return PrepFactionOffered != Faction.None && _run.PrepFaction == Faction.None;
@@ -8339,6 +8354,13 @@ public partial class Game
             return PrepFactionOffered == Faction.None
                 ? "no faction telegraphed next"
                 : $"vs {Run.FactionName(PrepFactionOffered)}, next mission";   // C1: fits at 12px at 120%
+        }
+        if (AsksWho(item))
+        {
+            if (!Crew.Any(u => ShopTakes(item, u))) return item == 0 ? "no one is hurt or wounded" : "nobody can take one";
+            if (item == 0) { int n = Crew.Count(u => ShopTakes(item, u)); return n == 1 ? "1 soldier needs it" : $"{n} soldiers need it"; }
+            var id = GearOf(item);
+            return id == UpId.None ? "you choose who trains" : Gear.RoomFor(Crew, id);
         }
         var t = ShopTarget(item);
         if (IsModItem(item))
@@ -8423,7 +8445,7 @@ public partial class Game
     /// requisition once ShopDone, so a still-set ArmoryMode was invisible — and OnEscape, which
     /// yields Escape to an open armory, kept yielding it for the rest of the barracks visit. Public
     /// so SETTINGSTEST can leave the shop the way the player does.
-    public void ProceedFromShop() { _shopDone = true; ArmoryMode = false; ArmorySoldier = null; Audio.Cue(Audio.GameEvent.Turn); }
+    public void ProceedFromShop() { _shopDone = true; ArmoryMode = false; ArmorySoldier = null; Hand = null; Audio.Cue(Audio.GameEvent.Turn); }
 
     void HandleShopClick()
     {
@@ -8432,6 +8454,7 @@ public partial class Game
         if (Raylib.IsKeyPressed(KeyboardKey.A)) { ToggleArmory(); return; }
         if (ArmoryMode && Raylib.IsKeyPressed(KeyboardKey.Escape))
         {
+            if (LoadoutBack()) return;
             if (ArmorySoldier != null) ArmorySoldier = null; else ArmoryMode = false;
             Audio.Play("select"); return;
         }
@@ -8443,7 +8466,11 @@ public partial class Game
 
         if (ArmoryMode)
         {
-            if (ArmorySoldier == null)
+            if (ArmorySoldier == null && Gear.Slots)
+            {
+                if (Raylib.CheckCollisionPointRec(m, Hud.ShopProceed)) ProceedFromShop(); else ClickLoadout(m);
+            }
+            else if (ArmorySoldier == null)
             {
                 // pick a soldier to re-arm
                 var roster = ArmoryRoster;
@@ -8467,7 +8494,7 @@ public partial class Game
         // slot back to its underlying item id before purchasing.
         var offer = ShopOffer();
         for (int i = 0; i < Hud.ShopBtns.Length && i < offer.Count; i++)
-            if (Raylib.CheckCollisionPointRec(m, Hud.ShopBtns[i])) { DoPurchase(offer[i]); return; }
+            if (Raylib.CheckCollisionPointRec(m, Hud.ShopBtns[i])) { StartPurchase(offer[i]); return; }
         if (Raylib.CheckCollisionPointRec(m, Hud.ShopProceed)) ProceedFromShop();
     }
 
@@ -8483,7 +8510,8 @@ public partial class Game
     // fires reduces Intel by a positive cost, and the iteration cap bounds the loop defensively.
     void AutoShop()
     {
-        if (!LegacyBuild) { BuildShop(); return; }
+        BotDressSquad();
+        if (!LegacyBuild) { BuildShop(); BotDressSquad(); return; }
         var offer = ShopOffer();        // buy only from this barracks' rotating slate
 
         // W2: ARMORY exposure — the re-arm sink was 0 buys in 140 measured runs because only the
@@ -8508,7 +8536,7 @@ public partial class Game
         {
             var buyable = new List<int>();
             foreach (int i in offer)
-                if (CanBuy(i)) buyable.Add(i);   // FUL-5: PREP now competes (was excluded — 0 buys ever)
+                if (CanBuy(i) && (!Gear.Slots || BotWants(i))) buyable.Add(i);   // FUL-5: PREP now competes (was excluded — 0 buys ever)
             if (buyable.Count == 0) break;      // nothing useful/affordable left
 
             // value prior (competent-play proxy, mirrors SmartPerkValue's role): healing a hurt
@@ -8527,7 +8555,7 @@ public partial class Game
             }
 
             int before = _run.Intel;
-            DoPurchase(pick);
+            BotBuy(pick);
             if (_run.Intel >= before) break;   // safety: never spin on a no-op purchase
         }
         _shopDone = true;
@@ -8543,6 +8571,7 @@ public partial class Game
         // the cheap rows stay buyable after the good rows drain the intel). Rank by what a
         // competent player installs first: the universal always-on rows (damage, aim) over
         // the conditional/situational ones. The 30% off-pick keeps every row exposed anyway.
+        if (GearOf(item) is var gear && gear != UpId.None) return GearValue(gear);
         if (IsModItem(item))
             return ModForItem(item) switch
             {
