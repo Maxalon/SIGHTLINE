@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Raylib_cs;
+
+namespace Sightline;
+
+/// SIGHTLINE_MARKERTEST — three claims about unit markers.
+/// (A) unit state maps to the marker the manual describes, and no two states share one.
+/// (B) a pointer anywhere on a marker picks that unit, where the ground picker alone gives the tile behind.
+/// (C) nothing about a hostile out of sight reaches the frame or the picker; a last-seen mark stays
+///     where the hostile was seen, does not move or vanish with it, and goes when the tile is looked at.
+public static partial class View3D
+{
+    public static string MarkerSelfTest()
+    {
+        var fails = new List<string>();
+        var detail = new System.Text.StringBuilder();
+        double rt = Renderer.TimePin, ht = Hud.TimePin; var mp = Hud.MousePin;
+        try
+        {
+            Renderer.TimePin = Hud.TimePin = 12.0; Hud.MousePin = new Vector2(-9999, -9999);
+            var game = new Game { NoPersist = true };
+            game.StartMission(1);
+            game.Phase = Phase.PlayerTurn;
+            var grid = game.Grid;
+            for (int x = 0; x < grid.W; x++) for (int y = 0; y < grid.H; y++)
+            { grid.Tiles[x, y] = TileType.Floor; grid.Height[x, y] = 0; if (grid.Ground != null) grid.Ground[x, y] = GroundKind.None; }
+            grid.ClearEdges(); grid.ClearHazards();
+            var pal = game.Players.First(p => p.Alive && !p.IsVip); var foe = game.Enemies.First(e => e.Alive);
+            foreach (var p in game.Players) if (p != pal) p.Alive = false;
+            foreach (var e in game.Enemies) if (e != foe) e.Alive = false;
+
+            // (A)
+            void Is(string what, Mark want, Unit u, Unit sel = null)
+            { var got = MarkOf(u, sel); if (got != want) fails.Add($"(A) {what} draws as {got}, want {want}"); }
+            Unit Foe(AlertLevel a, string cls = "GRUNT", bool boss = false) => new() { Team = Team.Enemy, Cls = cls, Alert = a, IsBoss = boss, Hp = 5, Alive = true };
+            Unit Pal_(int actions, bool vip = false, bool down = false) => new() { Team = Team.Player, Cls = "ASSAULT", ActionsLeft = actions, IsVip = vip, Downed = down, Hp = 5, Alive = true };
+            Is("an unaware hostile", Mark.Dormant, Foe(AlertLevel.Unaware));
+            Is("an unaware boss", Mark.Dormant, Foe(AlertLevel.Unaware, "ELITE", true));     // no peek at what sleeps
+            Is("a suspicious hostile", Mark.Suspicious, Foe(AlertLevel.Suspicious));
+            Is("an alert hostile", Mark.Alert, Foe(AlertLevel.Alert));
+            Is("an alert elite", Mark.Boss, Foe(AlertLevel.Alert, "ELITE"));
+            Is("a soldier with actions", Mark.Soldier, Pal_(2));
+            Is("a soldier without", Mark.Spent, Pal_(0));
+            var s = Pal_(2); Is("the selected soldier", Mark.Selected, s, s);
+            Is("a downed soldier", Mark.Downed, Pal_(0, down: true));
+            Is("the asset", Mark.Asset, Pal_(1, vip: true));
+            if (Sides(Foe(AlertLevel.Alert)) == Sides(Pal_(2)) || Sides(Pal_(2)) == Sides(Pal_(1, vip: true))) fails.Add("(A) two teams share a shape");
+
+            // (B)
+            Vision.Enabled = false;
+            foe.Alert = AlertLevel.Alert; foe.X = 9; foe.Y = 6; foe.SyncPos(); pal.X = 3; pal.Y = 3; pal.SyncPos();
+            int asked = 0, behind = 0;
+            foreach (var (p, y, z) in new[] { (DefaultPitch, DefaultYaw, 1f), (30f, 15f, 1f), (60f, 45f, 2f), (46f, 200f, 1f) })
+            {
+                PitchDeg = p; YawDeg = y; Zoom = z; Pan = Vector2.Zero; ClampPan(grid);
+                foreach (var u in new[] { foe, pal })
+                {
+                    var b = MarkerAt(grid, u, game.Cam3D);
+                    foreach (var at in new[] { b.Plate, b.Plate - new Vector2(0, b.R * 0.8f), b.Plate + new Vector2(b.R * 0.7f, 0), new Vector2(b.Hp.X + 3, b.Hp.Y + 3), b.Ground })
+                    {
+                        asked++;
+                        if (!game.PickTile(at, out int tx, out int ty) || tx != u.X || ty != u.Y) fails.Add($"(B) p{p:0}/y{y:0}: a pointer on {u.Cls} at {at.X - b.Ground.X:0},{at.Y - b.Ground.Y:0} from its base picked {tx},{ty}, not {u.X},{u.Y}");
+                        if (!PickTile(grid, at, game.Cam3D, out tx, out ty) || tx != u.X || ty != u.Y) behind++;
+                    }
+                }
+            }
+            detail.Append($"{asked} points on markers, {behind} over another tile; ");
+            if (behind < 8) fails.Add($"(B) only {behind} probes lie over another tile — the leg cannot tell the pickers apart");
+            game.VaultMode = true;
+            var fb = MarkerAt(grid, foe, game.Cam3D);
+            if (game.PickTile(fb.Plate, out int vx, out int vy) && vx == foe.X && vy == foe.Y) fails.Add("(B) a vault, which wants ground, picked the unit");
+            game.VaultMode = false;
+
+            // (C)
+            PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = 1f; Pan = Vector2.Zero;
+            Vision.Enabled = true; Vision.Reset(grid); Vision.Stamp = 1;
+            for (int y = 0; y < grid.H; y++) grid.SetEdgeV(12, y, EdgeKind.High);
+            pal.Weapon = Weapon.Make(WeaponKind.Shotgun);
+            void Look() { Vision.Refresh(grid, AllUnits(game)); game.RefreshContacts(); TrackSightings(game.Enemies); }
+            Image Frame()
+            {
+                var cam = game.Cam3D; _live = game;
+                Raylib.BeginDrawing(); Raylib.ClearBackground(Pal.Bg);
+                Raylib.BeginMode3D(cam); DrawChips(grid, AllUnits(game)); Raylib.EndMode3D();
+                DrawMarkers(grid, AllUnits(game), cam); DrawUnitState(game, AllUnits(game), cam);
+                Raylib.EndDrawing(); return Raylib.LoadImageFromScreen();
+            }
+            int Diff(Image a, Image b)
+            {
+                int n = 0;
+                for (int y = 0; y < a.Height; y += 2) for (int x = 0; x < a.Width; x += 2)
+                { var p = Raylib.GetImageColor(a, x, y); var q = Raylib.GetImageColor(b, x, y); if (p.R != q.R || p.G != q.G || p.B != q.B) n++; }
+                Raylib.UnloadImage(a); Raylib.UnloadImage(b); return n;
+            }
+            foe.X = 15; foe.Y = 6; foe.SyncPos(); Look();
+            if (Vision.Shows(foe)) fails.Add("(C) the probe hostile is in sight behind a wall — the leg tests nothing");
+            var with = Frame(); foe.Alive = false; var without = Frame(); foe.Alive = true;
+            int leak = Diff(with, without);
+            if (leak > 0) fails.Add($"(C) a hostile nobody can see changed {leak} pixels");
+            var hb = MarkerAt(grid, foe, game.Cam3D);
+            if (PickUnit(grid, AllUnits(game), hb.Plate, game.Cam3D) != null) fails.Add("(C) the pointer found a hostile nobody can see");
+            if (LastSeen().Count != 0) fails.Add("(C) a last-seen mark for a hostile never seen");
+
+            foe.X = 8; foe.Y = 6; foe.SyncPos(); Look();
+            if (!Vision.Shows(foe) || LastSeen().Count != 0) fails.Add("(C) a hostile in sight has a last-seen mark, or is not shown");
+            foe.X = 15; foe.SyncPos(); pal.X = 15; pal.Y = 0; pal.SyncPos();            // both leave; the wall hides tile 8,6
+            foe.X = 1; foe.Y = 10; foe.SyncPos(); Vision.Stamp = 3; Look();
+            bool At86() { var l = LastSeen(); return l.Count == 1 && l[0] == (8, 6); }
+            if (!At86()) fails.Add("(C) no last-seen mark where the hostile was last seen");
+            foe.X = 2; foe.SyncPos(); Look(); if (!At86()) fails.Add("(C) the mark followed a hostile nobody can see");
+            foe.Alive = false; Look(); if (!At86()) fails.Add("(C) an unseen death took the mark away");
+            pal.X = 6; pal.Y = 6; pal.SyncPos(); Look();
+            if (LastSeen().Count != 0) fails.Add("(C) the mark outlived a look at its empty tile");
+            detail.Append("hidden hostile 0 px;");
+        }
+        finally
+        {
+            Renderer.TimePin = rt; Hud.TimePin = ht; Hud.MousePin = mp; Vision.Enabled = false; Vision.Stamp = 0; _live = null; ResetCamera();
+        }
+        return (fails.Count == 0
+            ? "MARKERTEST: PASS (state maps to one marker each and team to a shape; a pointer on any part of a marker picks its unit; a hostile out of sight touches neither frame nor picker; a last-seen mark stays put until its tile is looked at)"
+            : "MARKERTEST: FAIL (" + string.Join(" | ", fails.Distinct()) + ")") + " [" + detail.ToString().TrimEnd() + "]";
+    }
+}

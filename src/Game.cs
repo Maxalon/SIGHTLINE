@@ -5167,7 +5167,14 @@ public partial class Game
 
     /// THE ONE PICKING SEAM: a screen pixel becomes a board tile. Every caller that needs a tile
     /// under a pointer comes through here (UpdateHoverAndAim plus the threat and enemy hover cards).
-    public bool PickTile(Vector2 screen, out int tx, out int ty) => View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
+    /// A unit's marker stands up in front of the tiles behind it, so a pointer on a marker means that
+    /// unit's tile; every other pixel means the ground under it. A vault only ever wants the ground.
+    public bool PickTile(Vector2 screen, out int tx, out int ty)
+    {
+        var u = VaultMode ? null : View3D.PickUnit(Grid, View3D.AllUnitsPublic(this), screen, Cam3D);
+        if (u != null) { tx = u.X; ty = u.Y; return true; }
+        return View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
+    }
 
     /// The camera for this board. Rebuilt per call: it depends only on the grid and View3D's camera
     /// terms, all of which are cheap, and caching it would need invalidating on every one.

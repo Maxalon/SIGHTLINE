@@ -74,16 +74,6 @@ public static class Renderer
         }
     }
 
-    // W8: the WAVERING mark's shape — a jagged vertical CRACK (lightning zigzag), the "about to
-    // break" cue beside the WVR code. Same doctrine as DrawStatusGlyph: meaning rides on the
-    // SHAPE, the amber hue is reinforcement only, so the tag reads in the colorblind palette.
-    static void DrawCrackGlyph(Vector2 c, Color col)
-    {
-        Raylib.DrawLineEx(new Vector2(c.X + 2.5f, c.Y - 6f), new Vector2(c.X - 2f, c.Y - 1f), 1.6f, col);
-        Raylib.DrawLineEx(new Vector2(c.X - 2f, c.Y - 1f), new Vector2(c.X + 2f, c.Y + 1f), 1.6f, col);
-        Raylib.DrawLineEx(new Vector2(c.X + 2f, c.Y + 1f), new Vector2(c.X - 2.5f, c.Y + 6f), 1.6f, col);
-    }
-
     // tile draw rect/centre offset up onto the plateau top when elevated (per height tier)
     static Rectangle ElevRect(Game g, int x, int y)
     {
@@ -1290,6 +1280,32 @@ public static class Renderer
         DrawSilhouette(_codexGlyphStub, p, c, 1f, scale, ang);
     }
 
+    /// The bare class glyph, upright, centred and fitted inside radius `r`: the board marker's.
+    /// The shapes are drawn off their own centre (a nose, a barrel), so each states where its middle
+    /// is along the facing and how far it reaches from there.
+    public static void DrawClassGlyph(string cls, Vector2 p, Color c, float r)
+    {
+        if (cls == null) return;
+        (float mid, float reach) = cls switch
+        {
+            "ASSAULT" => (3.5f, 9f), "RANGER" => (3f, 7f), "SHARPSHOOTER" or "SNIPER" => (5.5f, 12f),
+            "GUNNER" => (3f, 10f), "GRUNT" => (1.2f, 8f), "SCOUT" => (1.8f, 8f), "BRUISER" or "TURRET" => (2f, 10f),
+            "HOUND" => (3.5f, 8.5f), "HUNTER" => (4f, 7f), "LANCER" => (4f, 12f), "SCREENER" => (3f, 9f),
+            "CORPSMAN" or "MEDIC" => (0f, 6.5f), "SAPPER" => (0f, 7.5f), "SHIELD" => (0f, 9f), _ => (0f, 10f),
+        };
+        float s = r / reach;
+        p -= new Vector2(mid * s, 0);
+        _codexGlyphStub.Cls = cls;
+        DrawSilhouette(_codexGlyphStub, p, c with { A = 255 }, c.A / 255f, s, 0f);
+        if (cls == "SHIELD") Raylib.DrawRing(p - new Vector2(3f * s, 0), 9f * s, 11.5f * s, -60, 60, 16, c);
+        if (cls is "MEDIC" or "CORPSMAN")
+        {   // the cross is cut out of the body: its own ink on a light one, light on a dark one
+            var x = c.R + c.G + c.B > 200 ? Raylib.Fade(Pal.Bg, c.A / 255f) : Raylib.Fade(Color.White, c.A / 255f);
+            Raylib.DrawRectangleRec(new Rectangle(p.X - 1.1f * s, p.Y - 3.8f * s, 2.2f * s, 7.6f * s), x);
+            Raylib.DrawRectangleRec(new Rectangle(p.X - 3.8f * s, p.Y - 1.1f * s, 7.6f * s, 2.2f * s), x);
+        }
+    }
+
     // A filled triangle that is robust to vertex winding: Raylib's DrawTriangle backface-culls by
     // winding order, so we compute the signed area and swap two verts if needed. Lets the oriented
     // silhouette wedges fill correctly no matter which way a unit is facing.
@@ -1401,92 +1417,6 @@ public static class Renderer
         }
     }
 
-    /// P46 — a unit's own state, drawn around a screen ANCHOR: HP pips, the overwatch/brace badge,
-    /// the hunker mark, enemy ammo pips, the stance/suppression/rout/wavering tags, the elite name
-    /// and the VIP diamond. `View3D` passes the unit projected into
-    /// screen space.
-    ///
-    /// It does NOT include the status CHIP row — that is a deliberately LATE, opaque pass over all
-    /// figures (`DrawUnitStatusChips`), because a chip pill buried under a vertically adjacent body
-    /// is decision-critical state lost.
-    public static void DrawUnitBadges(Game g, Unit u, Vector2 p, bool elite, bool vip)
-    {
-        // hp pips
-        // FUL-7: the HP bar hides while DOWNED — a 0-HP bar under a countdown pill would lie
-        // twice (the pill row below owns the read: DOWN n / STABLE).
-        if (!u.Downed) DrawHpPips(u, p);
-
-        // status icons — W5: lifted to clear the enlarged (24px) body + the raised HP pips.
-        float ix = p.X - 10, iy = p.Y - 35;
-        if (u.OnOverwatch)
-        {
-            // UNDERTOW W2 — a BRACED watcher reads distinctly (green "BRC") from a lethal watch (accent "OW"):
-            // it disrupts rather than kills, so its badge shouldn't imply a kill-lane.
-            Color owc = u.OwBrace ? Pal.Good : Pal.Accent;
-            Raylib.DrawCircle((int)p.X, (int)(p.Y - 34), 6f, Raylib.Fade(owc, 0.25f));
-            Cfg.Text(u.OwBrace ? "BRC" : "OW", new Vector2((int)(p.X - (u.OwBrace ? 11 : 9)), (int)(p.Y - 39)), 10, 1f, owc);
-        }
-        if (u.Hunkered)
-            Raylib.DrawPoly(new Vector2(p.X, p.Y - 35), 4, 6f, 45f, Pal.Good);
-        // W2 THE OPPONENT ACTS — the enemy AMMO read. Running a hostile dry is a real tempo window
-        // (it spends its next action changing the mag instead of shooting), so it has to be BAITABLE
-        // rather than invisible: enemy ammo appeared nowhere in Hud.cs or Renderer.cs before this
-        // wave. The COUNT is a thin pip row tucked directly under the HP pips, in the only free band
-        // on the token (see ShowEnemyAmmo); the DRY state itself is a chip in DrawUnitStatusChips,
-        // because that is the late, opaque pass and the first version of this — a hand-rolled pill
-        // below the body — was silently overpainted by the chip row on any hostile carrying a status
-        // effect. Gated on Game.AiIdleFix: docs/DESIGN.md §5.1 makes the reload verb and its read ONE
-        // decision, so the dial must revert both or the claim is false.
-        if (ShowEnemyAmmo(u)) DrawEnemyAmmoPips(u, p);
-
-        // active ability stance tag (friendly) / suppression tag (enemy) — pushed out past the wider body
-        if (u.RunGun) Cfg.Text("R&G", new Vector2((int)(p.X + 18), (int)(p.Y - 34)), 11, 1f, Pal.Accent);
-        else if (u.Blitz) Cfg.Text("BLZ", new Vector2((int)(p.X + 18), (int)(p.Y - 34)), 11, 1f, Pal.Accent);
-        else if (u.Steady) Cfg.Text("AIM", new Vector2((int)(p.X + 18), (int)(p.Y - 34)), 11, 1f, Pal.Good);
-        if (u.Team == Team.Enemy && u.Suppress > 0)
-            Cfg.Text("SUPP", new Vector2((int)(p.X + 17), (int)(p.Y - 34)), 11, 1f, Pal.Foe);
-        // UNDERTOW W3 — a ROUTED (broken) enemy reads clearly: it's fleeing + shooting wild, so the
-        // player knows this threat is temporarily neutralized (the earned comeback beat).
-        if (u.Team == Team.Enemy && u.Routed > 0)
-            Cfg.Text("ROUT", new Vector2((int)(p.X + 17), (int)(p.Y - 34)), 11, 1f, Pal.Good);
-        // SIGNAL W8 — WAVERING: this pod is ONE KILL from breaking (Game.PodWavering — banner-held
-        // members are excluded so the mark never lies). Amber "WVR" + a jagged CRACK glyph on the
-        // figure's left (mutually exclusive with ROUT by definition; shape carries the meaning
-        // without hue per DESIGN.md 3.H, same doctrine as DrawStatusGlyph). The comeback lever,
-        // telegraphed: the player can PLAN the breaking kill instead of being surprised by it.
-        else if (u.Team == Team.Enemy && g.PodWavering(u))
-        {
-            Cfg.Text("WVR", new Vector2((int)(p.X - 39), (int)(p.Y - 39)), 11, 1f, Pal.Suspect);
-            DrawCrackGlyph(new Vector2(p.X - 46f, p.Y - 33f), Pal.Suspect);
-        }
-
-        // combat status effects: drawn in DrawUnitStatusChips as a LATE pass over all figures
-        // (SIGNAL W3 review) — an opaque chip pill must never be buried under an adjacent body.
-
-        // elite boss name / rage tag (uses the unit's actual name so mid-bosses read right).
-        // W5: a FRENZIED (second rage tier) breaker outranks the plain ENRAGED tag.
-        if (elite)
-        {
-            string tag = u.Frenzied ? u.Name + " FRENZIED" : (u.Enraged ? u.Name + " ENRAGED" : u.Name);
-            Cfg.Text(tag, new Vector2((int)(p.X - (int)Cfg.Measure(tag, 11, 1f).X / 2), (int)(p.Y - 42)), 11, 1f, Pal.Elite);
-        }
-
-        // VIP / captive marker: diamond + tag above the asset
-        if (vip)
-        {
-            bool caged = g.CaptiveLocked && u == g.Vip;
-            Color vc = caged ? Pal.RGBA(180, 184, 194) : Pal.VipGold;
-            Raylib.DrawPoly(new Vector2(p.X, p.Y - 39), 4, 5.5f, 45f, vc);
-            Raylib.DrawPolyLinesEx(new Vector2(p.X, p.Y - 39), 4, 5.5f, 45f, 1.5f, Pal.Txt);
-            string vtag = caged ? "CAPTIVE" : (u.Name == "CAPTIVE" ? "FREED" : "VIP");
-            Cfg.Text(vtag, new Vector2((int)(p.X - (int)Cfg.Measure(vtag, 12, 1f).X / 2), (int)(p.Y - 53)), 12, 1f, vc);
-            if (caged)   // cage bars over the figure
-                for (int i = -1; i <= 1; i++)
-                    Raylib.DrawLineEx(new Vector2(p.X + i * 6, p.Y - 12), new Vector2(p.X + i * 6, p.Y + 12),
-                                      1.5f, Raylib.Fade(Pal.Txt, 0.6f));
-        }
-    }
-
     /// W2: is the enemy AMMO read live for this unit? Hostiles only, real magazine, already in
     /// CONTACT (a dormant "?" pod must give nothing away), not a corpse — and only while
     /// `Game.AiIdleFix` is on, because docs/DESIGN.md §5.1 binds the read and the reload verb into a
@@ -1495,45 +1425,6 @@ public static class Renderer
     public static bool ShowEnemyAmmo(Unit u)
         => Game.AiIdleFix && u != null && u.Team == Team.Enemy && u.Weapon != null
            && u.Weapon.Clip > 0 && u.Alert == AlertLevel.Alert && !u.Downed;
-
-    /// W2: the hostile's remaining rounds, as a thin pip row in the 4px band between the HP pips
-    /// (which end at p.Y-26) and the top of the 24px body disc — HP above, ammo below, the same
-    /// stacking the player's own bottom bar uses. This band is the ONLY space on the token that
-    /// nothing else paints: below the body is `DrawUnitStatusChips`, which owns p.Y+24..+42 and
-    /// paints LATE (the first version of this row sat at p.Y+29 and was entirely inside that band),
-    /// and everything above p.Y-28 belongs to the overwatch badge, the hunker diamond and the
-    /// elite/VIP tags. Deliberately small — a supporting read, not a second HP bar. The ACTIONABLE
-    /// state (empty) is not here at all; it is the DRY chip, which cannot be overpainted.
-    static void DrawEnemyAmmoPips(Unit u, Vector2 p)
-    {
-        int clip = Math.Min(u.Weapon.Clip, 8);                    // a deep mag caps the row's width
-        int have = Math.Min(Math.Max(u.Ammo, 0), clip);
-        float totalW = clip * 5f - 2f;
-        float sx = p.X - totalW / 2f;
-        for (int i = 0; i < clip; i++)
-            Raylib.DrawRectangle((int)(sx + i * 5f), (int)(p.Y - 25f), 3, 3,
-                                 i < have ? Raylib.Fade(Pal.Foe, 0.95f) : Pal.RGBA(96, 106, 122));
-    }
-
-    static void DrawHpPips(Unit u, Vector2 p)
-    {
-        int max = u.MaxHp;
-        int per = max > 10 ? 2 : 1; // group hp if large
-        int segs = (int)MathF.Ceiling(max / (float)per);
-        float totalW = segs * 6f - 2f;
-        float sx = p.X - totalW / 2f;
-        float y = p.Y - 30f;   // W5: lifted to clear the enlarged (24px) body disc
-        for (int i = 0; i < segs; i++)
-        {
-            int hpAtSeg = (i + 1) * per;
-            bool full = u.Hp >= hpAtSeg;
-            bool partial = !full && u.Hp > i * per;
-            Color c = full || partial
-                ? (u.Team == Team.Player ? Pal.Good : Pal.Foe)
-                : Pal.RGBA(40, 48, 60);
-            Raylib.DrawRectangle((int)(sx + i * 6f), (int)y, 4, 4, c);
-        }
-    }
 
     static void DrawGrenade(Game g)
     {

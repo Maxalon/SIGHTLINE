@@ -1018,6 +1018,16 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
+        // SIGHTLINE_MARKERTEST=1 : unit markers — state to look, picking, and nothing leaking past the scan.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARKERTEST") == "1")
+        {
+            Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "markertest");
+            LoadGameFonts();
+            Console.WriteLine(View3D.MarkerSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         // SIGHTLINE_UNITSTATETEST=1 : P46 — a unit's own state, at the unit, in the projected view.
         // A framebuffer differential on every leg, so it needs a window and real frames.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_UNITSTATETEST") == "1")
