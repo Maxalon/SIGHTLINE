@@ -207,6 +207,7 @@ public partial class Game
         // 1-charge/mission budget bounds the verb no matter which route probes it.
         if (EachPocket(u, () => u.Item == ItemKind.Smoke && u.ItemCharge > 0 && !HasStrongShot(u) && TrySmokeCover(u))) return;
 
+        if (!BotSearch && !SmartSloppy && GreedyClassVerb(u)) return;
         if (BotSearch && SearchStep()) return;   // the reference player (Game.Reference.cs)
 
         // ── OBJECTIVE ROUTING (preserved from AutoStep, with smart combat layered in) ──

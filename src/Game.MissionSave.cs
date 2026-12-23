@@ -23,7 +23,7 @@ public partial class Game
     {
         var h = new HashCode();
         foreach (var u in Players)
-        { h.Add(u.X); h.Add(u.Y); h.Add(u.Hp); h.Add(u.ActionsLeft); h.Add(u.Ammo); h.Add(u.Grenades); h.Add(u.ChargeIn(0)); h.Add(u.ChargeIn(1)); h.Add(u.Carrying != null); h.Add(u.AbilityCd); h.Add(u.Hunkered); h.Add(u.OnOverwatch); }
+        { h.Add(u.X); h.Add(u.Y); h.Add(u.Hp); h.Add(u.ActionsLeft); h.Add(u.Ammo); h.Add(u.Grenades); h.Add(u.ChargeIn(0)); h.Add(u.ChargeIn(1)); h.Add(u.Carrying != null); h.Add(u.AbilityCd); h.Add(u.Hunkered); h.Add(u.OnOverwatch); h.Add(u.VerbCd); h.Add(u.CapUsed); }
         h.Add(Aboard.Count); h.Add(HackProgress); h.Add(SabotageBlown.Count);
         return h.ToHashCode();
     }

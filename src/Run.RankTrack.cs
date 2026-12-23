@@ -9,12 +9,13 @@ namespace Sightline;
 ///   SQUADDIE   the class's signature verb        CORPORAL   the specialization fork
 ///   LIEUTENANT, MAJOR, COLONEL   a perk, one of three
 ///
-/// SERGEANT (second verb) and CAPTAIN (capstone) hand out nothing until those exist, and no screen
-/// promises them. `SIGHTLINE_RANKTRACK=0` restores a perk on every rank and the verb from the start.
+///   SERGEANT   a second verb, one of two     CAPTAIN    the class's capstone
+///
+/// `SIGHTLINE_RANKTRACK=0` restores a perk on every rank and the verb from the start.
 public partial class Run
 {
     public static bool RankTrack = true;
-    public const int SignatureRank = 1;
+    public const int SignatureRank = 1, VerbRank = 3, CapstoneRank = 5;
     /// Perks a soldier can hold: three from ranks and one from an elite node or a card.
     public const int TalentCap = 4;
 
@@ -22,13 +23,19 @@ public partial class Run
     bool TalentsFull(Unit u, PerkOffer held = null) => RankTrack && u.Perks.Count + PendingPerks.Count(o => o.Unit == u && o != held) >= TalentCap;
 
     /// What reaching `rank` gives, in a word for the player; null = nothing.
-    public static string RankGift(int rank) =>
-        !RankTrack ? "perk" : rank switch { SignatureRank => "signature", Unit.SpecRank => "fork", 4 or 6 or 7 => "perk", _ => null };
+    public static string RankGift(int rank, string cls) =>
+        !RankTrack ? "perk" : rank switch
+        {
+            SignatureRank => "signature", Unit.SpecRank => "fork", 4 or 6 or 7 => "perk",
+            VerbRank when Upgrades.ForClass(UpKind.Verb, cls).Length == 2 => "second verb",
+            CapstoneRank when Upgrades.ForClass(UpKind.Capstone, cls).Length > 0 => "capstone",
+            _ => null,
+        };
 
     /// The next rank that gives something (the last rank if none does).
     public static int NextGiftRank(Unit u)
     {
-        for (int r = u.Rank + 1; r < Ranks.Length; r++) if (RankGift(r) != null) return r;
+        for (int r = u.Rank + 1; r < Ranks.Length; r++) if (RankGift(r, u.Cls) != null) return r;
         return Ranks.Length - 1;
     }
 
@@ -36,9 +43,10 @@ public partial class Run
     void TakeRank(Unit u)
     {
         string line = $"{u.Name} promoted to {Ranks[u.Rank]}";
-        switch (RankGift(u.Rank))
+        switch (RankGift(u.Rank, u.Cls))
         {
             case "signature": line += $"  (learned {u.AbilityName})"; break;
+            case "capstone": line += $"  (learned {Upgrades.Of(Upgrades.ForClass(UpKind.Capstone, u.Cls)[0]).Name})"; break;
             case "perk":
                 var offer = MakeTalentOffer(u);
                 if (offer != null) { PendingPerks.Add(offer); line += "  (choose a perk)"; }
@@ -46,6 +54,19 @@ public partial class Run
                 break;
         }
         Report.Add(line);
+    }
+
+    /// What SERGEANT and CAPTAIN owe a soldier who does not have it yet (a promotion, a recruit, an older save).
+    void OweVerbs(Unit u)
+    {
+        if (!RankTrack) return;
+        if (u.Rank >= VerbRank && u.Verb2 == UpId.None && !PendingSpecs.Any(o => o.Unit == u && o.IsVerb)
+            && Upgrades.ForClass(UpKind.Verb, u.Cls) is { Length: 2 } two)
+        {
+            PendingSpecs.Add(new SpecOffer { Unit = u, VA = two[0], VB = two[1] });
+            Report.Add($"{u.Name} can learn a SECOND VERB  (choose one)");
+        }
+        if (u.Rank >= CapstoneRank && u.Capstone == UpId.None && Upgrades.ForClass(UpKind.Capstone, u.Cls) is { Length: > 0 } cap) u.Ups.Add(cap[0]);
     }
 
     /// A recruit's backlog comes in rank order: the fork (CORPORAL) before the perks that build on it.
@@ -63,7 +84,7 @@ public partial class Run
     public static Tag OwnedTags(Unit u)
     {
         var t = Tags.OfClass(u.Cls);
-        foreach (var id in u.Ups) t |= Tags.Of(id);
+        foreach (var id in u.Ups) if ((int)id < 440 || Upgrades.Works(id)) t |= Tags.Of(id);
         return t;
     }
 

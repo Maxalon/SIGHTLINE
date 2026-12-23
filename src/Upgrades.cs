@@ -36,9 +36,11 @@ public enum UpId : ushort
     // gear (Gear.cs)
     Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
     Plating = 430, StimRig = 431, UtilityRig = 432,
+    // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
+    Breach = 440, RunAndGun = 441,
 }
 
-public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig }
+public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
 
 /// What a Mod adds to. Each is read in exactly one rule.
 public enum Stat
@@ -70,7 +72,7 @@ public readonly record struct UpCtx(Game G, Unit Actor, Unit Target);
 
 public sealed record Up(UpId Id, UpKind Kind, string Code, string Name, string Text, Tag Tags,
     string Classes = null, string Flavour = "", int Cost = 0, bool Retired = false, Mod[] Mods = null,
-    Hook Hook = Hook.None, Action<UpCtx> On = null, string Rule = null);
+    Hook Hook = Hook.None, Action<UpCtx> On = null, string Rule = null, int Cd = 0);
 
 /// The shot a condition is asked about.
 public struct ShotCtx { public Unit A, D; public float Dist; public bool HighGround, Flanked; }
@@ -231,7 +233,16 @@ public static class Upgrades
         new(UpId.Plating, UpKind.Rig, "PLT", "BALLISTIC PLATING", "+1 armor: every hit does 1 less", Tag.Armor, Cost: 8, Mods: new[] { M(Stat.Armor, 1) }),
         new(UpId.StimRig, UpKind.Rig, "STM", "STIM RIG", "+3 max HP", Tag.Armor | Tag.Heal, Cost: 8, Mods: new[] { M(Stat.MaxHp, 3) }),
         new(UpId.UtilityRig, UpKind.Rig, "UTL", "UTILITY RIG", "+1 charge in both utility slots", Tag.Blast, Cost: 10, Mods: new[] { M(Stat.Charges, 1) }),
+
+        // second verbs: SERGEANT picks one of the class's two
+        new(UpId.Breach, UpKind.Verb, "BRE", "BREACH", "blow open cover or a walled tile within 4; foes beside it are dazed. 1 action", Tag.Blast | Tag.Close,
+            Classes: "ASSAULT", Flavour: "Doors are for guests.", Cd: 2, Rule: "Game.IssueBreach"),
+        new(UpId.RunAndGun, UpKind.Verb, "RNG", "RUN & GUN", "one more action this turn, for one shot at most. Free", Tag.Move | Tag.Kill,
+            Classes: "ASSAULT", Flavour: "Across the street, through the window.", Cd: 3, Rule: "Game.IssueRunAndGun"),
     };
+
+    /// The rows of one kind a class can be offered, in table order.
+    public static UpId[] ForClass(UpKind kind, string cls) => All.Where(u => u.Kind == kind && u.Classes == cls && !u.Retired).Select(u => u.Id).ToArray();
 
     static readonly Up[] _byId = Index();
     static Up[] Index() { var t = new Up[512]; foreach (var u in All) t[(int)u.Id] = u; return t; }

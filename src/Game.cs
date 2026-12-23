@@ -3852,7 +3852,7 @@ public partial class Game
                                                  // survivor earns the scar track too (recovery forced it,
                                                  // the revive path didn't)
         d.OnOverwatch = false; d.OwFocused = false; d.OwBrace = false; d.Hunkered = false;
-        d.RunGun = false; d.Blitz = false; d.Steady = false; d.Slipstreaming = false;
+        d.RunGun = false; d.Blitz = false; d.Steady = false; d.Slipstreaming = false; d.ClearVerbStances();
         d.ActionsLeft = 0;
         PurgeAnimsFor(d);                        // queued moves + surplus reactions at the falling body
         if (Selected == d) Selected = null;
@@ -5387,8 +5387,8 @@ public partial class Game
         if (Raylib.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
         if (Raylib.IsKeyPressed(KeyboardKey.Five)) DoAbility();
         if (Raylib.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
-        if (Raylib.IsKeyPressed(KeyboardKey.Eight)) DoAction("shove");
-        if (Raylib.IsKeyPressed(KeyboardKey.Seven)) DoAction("drag");
+        if (Raylib.IsKeyPressed(KeyboardKey.Seven)) DoAction(VerbCut("drag") ? "verb2" : "drag");
+        if (Raylib.IsKeyPressed(KeyboardKey.Eight)) DoAction(VerbCut("shove") ? "capstone" : "shove");
         if (Raylib.IsKeyPressed(KeyboardKey.Nine)) DoAction("vault");
         if (Raylib.IsKeyPressed(KeyboardKey.H)) DoHack();
         if (Raylib.IsKeyPressed(KeyboardKey.E)) DoAction("stabilize");
@@ -5795,6 +5795,8 @@ public partial class Game
             case "drag": ArmVerb("drag"); break;
             case "vault": ArmVerb("vault"); break;
             case "ability": DoAbility(); break;
+            case "verb2": ArmUp(Selected?.Verb2 ?? UpId.None); break;
+            case "capstone": ArmUp(Selected?.Capstone ?? UpId.None); break;
             case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
             case "focusow": DoFocusOverwatch(); break;
             case "brace": DoBrace(); break;
@@ -8267,6 +8269,7 @@ public partial class Game
     {
         if (_run.PendingSpecs.Count == 0) return;
         var off = _run.PendingSpecs[0];
+        if (off.IsVerb) { LearnVerb(off, which); return; }
         // balance flywheel: randomize so both forks of each pair are exercised; smoke-test stays at `which`.
         if (AutoPlay && !LegacyBuild)
         {

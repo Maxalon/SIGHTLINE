@@ -1736,6 +1736,7 @@ public partial class Game
         var bits = spec.Split(':');
         foreach (var p in Players.Where(p => !p.IsVip)) if (bits.Length > 1 && int.TryParse(bits[1], out int r)) { p.Rank = r; p.RefillItems(); }
         var v = VerbRow(bits[0]);
+        if (v != null && v.Up != UpId.None) { DebugClassVerb(v); return; }
         var u = Players.FirstOrDefault(p => p.Alive && !p.IsVip && (bits[0] != "grapple" || p.Cls == "ASSAULT"));
         Selected = u; if (u == null || v == null) return;
         if (v.At == Aimed.Foe)
@@ -1747,6 +1748,42 @@ public partial class Game
         RecomputeMoveCost();
         ArmAt(v.Id, v.At == Aimed.Foe ? u.X + 1 : Math.Min(Grid.W - 1, u.X + 4), u.Y + (v.At == Aimed.Lane ? 1 : 0));
     }
+
+    /// The same for a second verb or a capstone: a soldier of its class, hostiles in front of them, and the
+    /// legal tile that touches the most. SIGHTLINE_ARMSHOT=<row>:<rank>:use also gives the order (ShotUse).
+    void DebugClassVerb(TargetVerb v)
+    {
+        var row = Upgrades.Of(v.Up); SquadConcealed = false; DebugWakeAll();
+        var live = Players.Where(p => p.Alive && !p.IsVip).ToList();
+        var u = live.Find(p => p.Cls == row.Classes) ?? live[0];
+        if (u.Cls != row.Classes) { u.Cls = row.Classes; u.Weapon = Weapon.Make(Weapon.ArmoryOptions(u.Cls)[0]); u.Ammo = u.Weapon.Clip; }
+        u.Ups.RemoveAll(i => Upgrades.Of(i).Kind == row.Kind); u.Ups.Add(v.Up);
+        int cx = Grid.W / 2, cy = Grid.H / 2, best = -1; (int x, int y) at = (u.X, u.Y);
+        // the squad forward, by cover, with the hostiles four to seven tiles off
+        for (int x = 4; x < Grid.W - 8; x++) for (int y = 3; y < Grid.H - 3; y++)
+        {
+            if (!Grid.IsFloor(x, y) || UnitAt(x, y) != null) continue;
+            int near = 0; for (int dx = 1; dx <= 3; dx++) for (int dy = -1; dy <= 1; dy++) if (Grid.IsCover(x + dx, y + dy)) near++;
+            int s = near * 3 - Math.Abs(x - cx) - Math.Abs(y - cy) + 60; if (s > best) { best = s; at = (x, y); }
+        }
+        void Move(Unit m, int x, int y)
+        {
+            for (int r = 0; r < 5; r++) for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++)
+                if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && Grid.IsFloor(x + dx, y + dy) && !IsOccupiedByOther(x + dx, y + dy, m) && Grid.HasLineOfSight(at.x, at.y, x + dx, y + dy)) { (m.X, m.Y) = (x + dx, y + dy); m.SyncPos(); return; }
+        }
+        (u.X, u.Y) = at; u.SyncPos();
+        int k = 0; foreach (var p in live) if (p != u) { Move(p, at.x - 1 - k % 2, at.y - 2 + 2 * k); k++; }
+        k = 0; foreach (var e in Enemies.Where(e => e.Alive && e != Vip).Take(4)) { Move(e, at.x + 4 + k % 2, at.y - 3 + 2 * k); k++; }
+        Vision.Refresh(Grid, Players); RefreshContacts(); Selected = u; RecomputeMoveCost();
+        best = -1; (int x, int y) aim = at;
+        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+            if (VerbTakes(v, u, x, y) && (v.Marks?.Invoke(this, u, x, y).Count() ?? 0) is int n && n > best) { best = n; aim = (x, y); }
+        if (v.At == Aimed.Self) aim = at;
+        ArmAt(v.Id, aim.x, aim.y);
+        View3D.Pan = new Vector2(at.x + 2.5f - Grid.W * 0.5f, at.y + 0.5f - Grid.H * 0.5f);
+    }
+
+    public void ShotUse() { if (Arming != null) CommitVerb(HoverX, HoverY); }
 
     /// Harness hook (screenshot only): show the MARK verb in use — one foe already designated
     /// (always-on indicator) + the sharpshooter arming MARK designating a second one (preview line).
@@ -14331,6 +14368,7 @@ public partial class Game
         {
             if (v.Id == "ability") foreach (var c in abilityClasses) plan.Add((v.Id, "ABILITY:" + Unit.AbilityKindFor(c).ToString().ToUpperInvariant(), c));
             else if (v.Id == "item") foreach (var c in itemClasses) plan.Add((v.Id, "ITEM:" + Unit.ItemKindFor(c).ToString().ToUpperInvariant(), c));
+            else if (v.Id is "verb2" or "capstone") foreach (var r in Upgrades.All.Where(r => r.Kind == (v.Id == "verb2" ? UpKind.Verb : UpKind.Capstone))) plan.Add((v.Id, r.Name, r.Classes));
             else plan.Add((v.Id, v.Label, null));
         }
         int vi = 0;
@@ -14388,6 +14426,14 @@ public partial class Game
                     sol.Rank = Gear.UtilRank; sol.ItemCharge = 1;
                     arm = () => g.DoAction("item"); mode = () => g.Armed("item");
                     commit = () => g.IssueItem(8, 5); fired = () => sol.ItemCharge == 0; break;
+                case "verb2" or "capstone":
+                {
+                    var id = Upgrades.All.First(r => r.Name == row.Label && r.Kind is UpKind.Verb or UpKind.Capstone).Id;
+                    sol.Ups.Add(id); g.RecomputeMoveCost(); var (tx, ty) = StageVerb(g, sol, id); g.RecomputeMoveCost();
+                    watch.AddRange(g.Enemies); watch.AddRange(g.Players.Where(p => p != sol));
+                    arm = () => g.DoAction(row.Id); mode = () => g.Arming?.Up == id;
+                    commit = () => g.CommitVerb(tx, ty); fired = () => sol.VerbCd > 0 || sol.CapUsed; break;
+                }
                 case "shove":
                     foe = MkU(Team.Enemy, 6, 5, 30); g.Enemies.Add(foe); watch.Add(foe);
                     arm = () => g.DoAction("shove"); mode = () => g.Armed("shove");
@@ -14461,7 +14507,7 @@ public partial class Game
                         + (modal ? $"  [arm: {armState} seen {armed.Seen} heard {armed.Heard} cues {armed.Ids}]" : ""));
         }
         ExtractionForceForTest = false;
-        foreach (var v in Hud.VerbTable) if (!covered.Contains(v.Id)) fails.Add($"verbNotStaged({v.Id})");
+        foreach (var v in Hud.VerbTable) if (!covered.Contains(v.Id) && !(v.Id == "capstone" && !Upgrades.All.Any(r => r.Kind == UpKind.Capstone))) fails.Add($"verbNotStaged({v.Id})");
         // MOVE is not on the action bar (it is the default board act) and is the most frequent
         // action in the game, so the census would be a lie without it.
         {

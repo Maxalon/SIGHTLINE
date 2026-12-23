@@ -300,6 +300,17 @@ public class Unit
     public int  Suppress;       // gunner debuff currently ON this unit (aim penalty)
     public bool Marked;         // sharpshooter MARK: this FOE is designated -> whole squad +aim/+crit vs it
                                 // (per-mission, set on an enemy by DoAbility(Mark), cleared at the marker's next turn)
+    // the second verb (from SERGEANT) and the capstone (from CAPTAIN): Game.ClassVerbs.cs
+    public int VerbCd;          // turns until the second verb is ready
+    public bool CapUsed;        // the capstone's one use this mission is gone
+    public bool OneShot;        // RUN & GUN: one shot this turn, the bought action is for moving
+    UpId InUps(int from, int to) { foreach (var id in Ups) if ((int)id >= from && (int)id < to) return id; return UpId.None; }
+    public UpId Verb2 => InUps(440, 460);
+    public UpId Capstone => InUps(460, 480);
+    /// Everything a second verb or capstone leaves on a soldier that does not outlive the turn or the soldier's legs.
+    public void ClearVerbStances() { OneShot = false; }
+    public void ResetVerbs() { VerbCd = 0; CapUsed = false; ClearVerbStances(); }
+
     public bool Slipstreaming;  // ranger SLIPSTREAM: this soldier's current free move is silent (no overwatch
                                 // provoked) — set by DoAbility(Slipstream), consumed/cleared by the move it covers
     public Unit Carrying, CarriedBy;   // TEND: a downed squadmate on the shoulder (Game.Verbs.cs); never persisted
@@ -819,6 +830,8 @@ public class Unit
     public void BeginTurn()
     {
         if (AbilityCd > 0) AbilityCd--;   // signature ability cools down one of THIS unit's turns
+        if (VerbCd > 0) VerbCd--;
+        OneShot = false;
         if (Routed > 0) Routed--;         // UNDERTOW W3: a routed pod rallies one turn at a time
         ActionsLeft = 2;
         OnOverwatch = false;

@@ -487,7 +487,7 @@ public partial class Game
                 $"{g.Phase} m{g._run.Mission}@{g._run.MapPos} intel {g._run.Intel} salvage {g.BarracksSalvage}",
                 "squad " + string.Join(";", g._run.Squad.Select(u => $"{u.Name} {u.Hp}/{u.MaxHp} r{u.Rank} k{u.Kills} x{u.Xp}={string.Join("+", u.XpLast ?? new int[0])} w{u.Wound} b{u.Benched} {string.Join("+", u.Perks)}")),
                 "perks " + string.Join(";", g._run.PendingPerks.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}/{(o.HasC ? o.C.ToString() : "-")} {o.Bonus} {o.Seed}")),
-                "specs " + string.Join(";", g._run.PendingSpecs.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}")),
+                "specs " + string.Join(";", g._run.PendingSpecs.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}/{o.VA}/{o.VB}")),
                 "boons " + string.Join(",", g._run.BoonOffer) + " shop " + string.Join(",", g.ShopOffer()) + " next " + string.Join(",", g._run.NextNodes().Select(x => x.Id)),
                 "report " + string.Join("|", g._run.Report) });
             int offers = 0, forks = 0;

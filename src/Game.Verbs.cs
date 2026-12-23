@@ -32,7 +32,7 @@ public partial class Game
     /// No shot left: hands full, or the soldier threw this turn. Only the squad's own turn asks: a watch set after a
     /// throw still fires.
     public bool AttackSpent(Unit u)
-        => u != null && (u.Carrying != null || (u.ThrewThisTurn && !u.RunGun && u.Team == Team.Player && Phase == Phase.PlayerTurn));
+        => u != null && (u.Carrying != null || (u.OneShot && u.FiredThisTurn && u.Team == Team.Player && Phase == Phase.PlayerTurn) || (u.ThrewThisTurn && !u.RunGun && u.Team == Team.Player && Phase == Phase.PlayerTurn));
 
     bool MayThrow(Unit u, bool attack) => u != null && u.CanAct && (!attack || (u.Carrying == null && (!ThrowIsAction || !(u.FiredThisTurn || u.ThrewThisTurn))));
     public bool CanThrowFrag(Unit u) => u != null && u.Grenades > 0 && MayThrow(u, true);

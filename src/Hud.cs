@@ -1462,6 +1462,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("reload",    "RELOAD",     "R"),
         ("ability",   "SIGNATURE",  "5"),
         ("item",      "UTILITY",    "6"),
+        ("verb2",     "SECOND VERB", "7"),
+        ("capstone",  "CAPSTONE",   "8"),
         ("hack",      "USE: HACK / PLANT / GRAB", "H"),
         ("stabilize", Game.Carry ? "TEND" : "STABILIZE", "E"),
         ("board",     "BOARD",      "J"),
@@ -1623,8 +1625,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         //
         //   [ FIRE ][ OVERWATCH ][ HUNKER ][ FRAG ][ RELOAD ] | [ SIGNATURE ][ UTILITY ][ 7 ][ 8 ]
         //
-        // A rookie has the first five; each later rank fills the next cell and moves nobody. 7 and 8 are
-        // for the second verb and the capstone.
+        // A rookie has the first five; each later rank fills the next cell and moves nobody. 7 is the
+        // SERGEANT's second verb, 8 the CAPTAIN's capstone.
         //
         // Verbs the SITUATION offers stand in their own row above, and only while they can be used:
         // the objective's, the way out, a squadmate bleeding out. Each keeps its own column there, so
@@ -1641,6 +1643,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (k == ItemKind.Frag) return (id, Charges("FRAG", u?.Grenades ?? 0), key, interactive && g.CanThrowFrag(u), g.Armed("grenade"));
             return (id, Charges(Unit.ItemNameOf(k), u.ChargeIn(slot)), key, interactive && g.CanUseItem(u, slot), g.Armed("item") && u.ItemSlot == slot);
         }
+        (string, string, string, bool, bool) Taught(UpId up, string id, string key)
+        {
+            if (Game.VerbOf(up) is not { } v) return default;
+            string name = Upgrades.Of(up).Name;
+            if (id == "verb2" && u.VerbCd > 0) name += $" ({u.VerbCd})"; else if (id == "capstone" && u.CapUsed) name += " (USED)";
+            return (id, name, key, interactive && v.Can(g, u), g.Armed(v.Id));
+        }
         var cells = new (string id, string label, string key, bool enabled, bool sel)[]
         {
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
@@ -1652,6 +1661,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, "5",
                 interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
             Pocket(1, "item", "6"),
+            Taught(u?.Verb2 ?? UpId.None, "verb2", "7"),
+            Taught(u?.Capstone ?? UpId.None, "capstone", "8"),
         };
         const int slots = 9, basics = 5;
         const float bh = 40, gapX = 6, gapY = 6, groupGap = 14, slotH = 68;
@@ -1877,10 +1888,18 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     ///   hack     — two interlocked squares (circuitry)
     ///   ability  — a four-point star (spark)
     ///   item     — a small canister (rect + cap line)
-    static string IconFor(UiButton b) => b.Id is "grenade" or "item" ? (b.Label.StartsWith("FRAG") ? "grenade" : "item") : b.Id;
+    static string IconFor(UiButton b) => b.Id is "grenade" or "item" ? (b.Label.StartsWith("FRAG") ? "grenade" : "item") : b.Id is "verb2" or "capstone" ? VerbIcon(b.Label) : b.Id;
+
+    /// The icon of a taught verb, by the name on its button (a cooldown may follow it).
+    static string VerbIcon(string label)
+    {
+        foreach (var v in Game.TargetVerbs) if (v.Up != UpId.None && label.StartsWith(Upgrades.Of(v.Up).Name)) return v.Id;
+        return "ability";
+    }
 
     static void DrawActionIcon(string id, float cx, float cy, Color c)
     {
+        void L(float x0, float y0, float x1, float y1, float w = 1.7f) => Raylib.DrawLineEx(new Vector2(cx + x0, cy + y0), new Vector2(cx + x1, cy + y1), w, c);
         switch (id)
         {
             case "shoot":
@@ -1970,6 +1989,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawLineEx(new Vector2(cx - 2.5f, cy), new Vector2(cx + 2.5f, cy), 2.2f, c);
                 break;
             }
+            case "breach":       // a wall with a hole blown in it
+                L(-7, -6, -2, -6); L(3, -6, 7, -6); L(-7, 6, -3, 6); L(2, 6, 7, 6); L(-7, -6, -7, 6); L(7, -6, 7, 6);
+                L(-3, 0, 3, 0); L(0, -3, 0, 3); L(-2, -2, 2, 2); L(-2, 2, 2, -2);
+                break;
+            case "rungun":       // two chevrons and the shot after them
+                L(-7, -5, -3, 0); L(-3, 0, -7, 5); L(-2, -5, 2, 0); L(2, 0, -2, 5); L(4, 0, 8, 0, 2.4f);
+                break;
             case "hunker":
             {
                 // Downward-pointing chevron (duck-down arrow)
@@ -2313,6 +2339,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                         ? $"  (cooldown: {g.Selected.AbilityCd} turn{(g.Selected.AbilityCd == 1 ? "" : "s")})"
                         : $"  (cooldown {Unit.AbilityCooldownFor(g.Selected.Ability)} turn{(Unit.AbilityCooldownFor(g.Selected.Ability) == 1 ? "" : "s")})")
                     : "";
+            case "verb2" or "capstone" when g?.Selected is { } s && Upgrades.Of(id == "verb2" ? s.Verb2 : s.Capstone) is { } row:
+                return char.ToUpperInvariant(row.Text[0]) + row.Text[1..] + "."
+                     + (id == "capstone" ? s.CapUsed ? "  (used: one a mission)" : "  (one a mission)"
+                        : s.VerbCd > 0 ? $"  (cooldown: {s.VerbCd} turn{(s.VerbCd == 1 ? "" : "s")})" : $"  (cooldown {row.Cd} turns)");
+            case "verb2": return "Learned at SERGEANT: one of the class's two second verbs, on a cooldown. Press it to see what it would do; it again, a click or Space does it.";
+            case "capstone": return "Learned at CAPTAIN: the class's capstone, one use a mission.";
             case "item":
                 if (g == null) return "The second utility, from rank 2: your class's own unless you fit another. ONE charge per mission. SMOKE blocks line of sight and overwatch through it; FLASH disorients everyone in the blast; BARRICADE drops low cover on an empty tile; INCENDIARY sets a 3x3 fire field.";
                 return "";
@@ -6522,13 +6554,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.Accent);
 
-        string title = "SPECIALIZE";
+        string title = off.IsVerb ? "SECOND VERB" : "SPECIALIZE";
         int stw = (int)Cfg.TitleMeasure(title, 36, 1f).X;
         Cfg.TitleText(title, new Vector2(x + w / 2 - stw / 2, y + 22), 36, 1f, Pal.Accent);
         // W12: class silhouette flanking the header — same treatment as PROMOTION (left mirrored).
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f - stw / 2f - 36, y + 42), Pal.Friend, 1.5f, MathF.PI);
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f + stw / 2f + 36, y + 42), Pal.Friend, 1.5f);
-        string sub = $"{off.Unit.FullName}  -  {off.Unit.Cls}  -  CHOOSE A PERMANENT FORK";
+        string sub = $"{off.Unit.FullName}  -  {off.Unit.Cls}  -  {(off.IsVerb ? "ONE NEW BUTTON, [7]" : "CHOOSE A PERMANENT FORK")}";
         Cfg.Text(sub, new Vector2(x + w / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y + 64), 14, 1f, Pal.TxtDim);
 
         // dossier so the fork can be picked for the soldier's build
@@ -6540,24 +6572,25 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int cw = (w - 60) / 2, ch = 178, cy = y + 196, gap = 20;
         SpecBtnA = new Rectangle(x + 20, cy, cw, ch);
         SpecBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
-        DrawSpecCard(SpecBtnA, off.A);
-        DrawSpecCard(SpecBtnB, off.B);
+        DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A));
+        DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B));
 
         string foot = "This choice is permanent for this soldier";
         Cfg.Text(foot, new Vector2(x + w / 2 - (int)Cfg.Measure(foot, 12, 1f).X / 2, y + h - 26), 12, 1f, Pal.TxtDim);
     }
 
-    static void DrawSpecCard(Rectangle r, Spec s)
+    static void DrawSpecCard(Rectangle r, UpId id)
     {
+        var row = Upgrades.Of(id);
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
         Raylib.DrawRectangleRounded(r, 0.08f, 8, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
         Raylib.DrawRectangleLinesEx(r, 1.5f, hover ? Pal.Accent : Pal.PanelBd);
         Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, hover ? Pal.Accent : Pal.Friend);
 
-        string name = SpecDef.Name(s);
+        string name = row.Name;
         Cfg.Text(name, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(name, 22, 1f).X / 2), (int)r.Y + 18), 22, 1f, hover ? Pal.Accent : Pal.Txt);
         // flavour line (italic-feel via dim accent), then the mechanical description word-wrapped.
-        string fant = SpecDef.Fantasy(s);
+        string fant = row.Flavour;
         var flines = WrapText(fant, 12, (int)r.Width - 24);
         int fy = (int)r.Y + 50;
         for (int li = 0; li < flines.Count; li++)
@@ -6565,7 +6598,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(flines[li], 12, 1f).X / 2), fy + li * 16),
                 12, 1f, hover ? Pal.Accent : Pal.VipGold);
 
-        string desc = SpecDef.Desc(s);
+        string desc = row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text;
         var dlines = WrapText(desc, 13, (int)r.Width - 24);
         int dy0 = fy + flines.Count * 16 + 10;
         for (int li = 0; li < dlines.Count; li++)
@@ -6580,7 +6613,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static string NextRankLine(Unit u)
     {
         int r = Run.NextGiftRank(u);
-        return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.Ranks[r]}" + (Run.RankTrack && Run.RankGift(r) is { } gift ? $" ({gift})" : "");
+        return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.Ranks[r]}" + (Run.RankTrack && Run.RankGift(r, u.Cls) is { } gift ? $" ({gift})" : "");
     }
 
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)

@@ -1275,10 +1275,10 @@ public static partial class Renderer
         if (v.Range > 0)
             Raylib.DrawRing(u.Pos, v.Range * Cfg.Tile - 2f, v.Range * Cfg.Tile + 2f, 0f, 360f, 96, Raylib.Fade(v.Ink(), 0.8f));
         if (v.At == Aimed.Ground)
-            for (int x = u.X - 3; x <= u.X + 3; x++)
-                for (int y = u.Y - 3; y <= u.Y + 3; y++)
-                    if (g.VerbTakes(v, u, x, y)) Raylib.DrawRectangleLinesEx(Util.TileRect(x, y), 2f, Raylib.Fade(v.Ink(), 0.7f));
-        if (!g.HoverValid) return;
+            for (int x = u.X - 4; x <= u.X + 4; x++)
+                for (int y = u.Y - 4; y <= u.Y + 4; y++)
+                    if (g.VerbTakes(v, u, x, y)) Raylib.DrawRectangleLinesEx(Util.TileRect(x, y), 2f, Raylib.Fade(v.Ink(), v.Walls != null ? 0.4f : 0.7f));
+        if (!g.HoverValid && v.At != Aimed.Self) return;
         bool onUnit = v.At is Aimed.Foe or Aimed.Ally;
         if (onUnit && g.TgtUnit == null) return;
         Color col = g.TgtOk ? v.Ink() : Pal.TxtDim;
@@ -1319,7 +1319,7 @@ public static partial class Renderer
                 if (!e.Alive || (e.Team == Team.Enemy && !Vision.Shows(e)) || !g.VerbTakes(v, u, e.X, e.Y)) continue;
                 Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, 21f + MathF.Sin(t * 6f) * 2.5f, Raylib.Fade(v.Ink(), 0.7f));
             }
-        if (!g.HoverValid) return;
+        if (!g.HoverValid && v.At != Aimed.Self) return;
         bool onUnit = v.At is Aimed.Foe or Aimed.Ally;
         if (onUnit && g.TgtUnit == null) return;
         Color col = g.TgtOk ? v.Ink() : Pal.TxtDim;

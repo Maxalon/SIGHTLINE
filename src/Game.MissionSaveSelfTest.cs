@@ -29,6 +29,7 @@ public partial class Game
     sealed class TwinCase
     {
         public string Name, Policy = "greedy"; public Objective Obj; public int Mission = 4, W = 18, H = 11, Seed = 1, Tough = 4;
+        public int Taught;                         // 1, 2: everybody has their class's first or second verb, and the capstone
         public bool Orders; public int Cap = 80;   // a snapshot after every order, not only every turn
         public Action<Game, int> Stage;            // at a settled checkpoint, before it is recorded (turn)
     }
@@ -56,6 +57,7 @@ public partial class Game
         S("siege", g.Enemies.Any(e => e.ChargeTurns > 0));
         S("enemy-phase", g.Phase == Phase.EnemyTurn); S("carrying", g.Players.Any(p => p.Carrying is { } b && b.CarriedBy == p && g.Players.Contains(b))); S("dead", g.Players.Any(p => !p.Alive));
         S("scanned", Vision.Enabled);
+        S("verb-cd", g.Players.Any(p => p.Alive && p.VerbCd > 0)); S("one-shot", g.Players.Any(p => p.OneShot));
         S("mid-turn", g.Phase == Phase.PlayerTurn && g.Players.Any(p => p.Alive && !p.IsVip && p.ActionsLeft < 2) && g.Players.Any(p => p.CanAct));
         return l;
     }
@@ -79,6 +81,9 @@ public partial class Game
             l.Add(new TwinCase { Name = o + " search 40x24", Policy = "search", Obj = o, Mission = 6, W = 40, H = 24, Seed = 500 + (int)o, Tough = 10 });
         foreach (Objective o in Enum.GetValues<Objective>())
             l.Add(new TwinCase { Name = $"{o} orders 40x24", Obj = o, Mission = 6, W = 40, H = 24, Seed = 700 + (int)o, Tough = 8, Orders = true, Cap = 160 });
+        // second verbs and capstones, in the hands of the player that uses them
+        for (int i = 0; i < 2; i++) foreach (Objective o in new[] { Objective.Eliminate, Objective.Hack, Objective.Rescue })
+            l.Add(new TwinCase { Name = $"{o} taught {i}", Policy = "search", Obj = o, Mission = 6, W = 40, H = 24, Seed = 800 + (int)o + 20 * i, Tough = 10, Orders = true, Cap = 160, Taught = i + 1 });
         // things a bot rarely has on the board as a turn begins
         l.Add(new TwinCase { Name = "burning", Obj = Objective.Eliminate, Mission = 5, W = 40, H = 24, Seed = 600, Tough = 12, Stage = (g, turn) =>
         {
@@ -104,6 +109,7 @@ public partial class Game
         var g = new Game { NoPersist = true, AutoPlay = true, ForcedObjective = c.Obj };
         g.SetPolicy(c.Policy); g.StartMission(c.Mission);
         foreach (var u in g.Players) { u.MaxHp += c.Tough; u.Hp += c.Tough; }
+        if (c.Taught > 0) foreach (var u in g.Players) foreach (var k in new[] { Upgrades.ForClass(UpKind.Verb, u.Cls), Upgrades.ForClass(UpKind.Capstone, u.Cls) }) if (k.Length > 0) u.Ups.Add(k[Math.Min(k.Length, c.Taught) - 1]);
         return g;
     }
 
@@ -176,7 +182,8 @@ public partial class Game
             if (loads < 100 && only == null) fails.Add($"vacuous: {loads} loads");
             if (only == null)
                 foreach (var want in new[] { "aboard", "downed", "smoke", "fire", "broken-cover", "doors", "reinforced", "wave-due", "patrol", "hunting", "concealed", "captive-freed",
-                                             "loot-carried", "evac-open", "finale-1", "finale-2", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying" })
+                                             "loot-carried", "evac-open", "finale-1", "finale-2", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying",
+                                             "verb-cd", "one-shot" })
                     if (!seen.ContainsKey(want)) fails.Add("vacuous: no snapshot was loaded with " + want);
         }
         catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message + ex.StackTrace); }

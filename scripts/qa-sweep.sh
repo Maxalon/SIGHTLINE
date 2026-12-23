@@ -160,6 +160,7 @@ echo -n "BOTVERBTEST: "; verdict "$(SIGHTLINE_BOTVERBTEST=1 run | grep -oE "BOTV
 echo -n "VERBTEST : "; verdict "$(SIGHTLINE_VERBTEST=1 run | grep -oE "VERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "GEARTEST : "; verdict "$(SIGHTLINE_GEARTEST=1 run | grep -oE "GEARTEST: (PASS|FAIL)" | head -1)"
 echo -n "WAYOUTTEST: "; verdict "$(SIGHTLINE_WAYOUTTEST=1 run | grep -oE "WAYOUTTEST: (PASS|FAIL)" | head -1)"
+echo -n "CLASSVERBTEST: "; verdict "$(SIGHTLINE_CLASSVERBTEST=1 run | grep -oE "CLASSVERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "XPTEST : "; verdict "$(SIGHTLINE_XPTEST=1 run | grep -oE "XPTEST: (PASS|FAIL)" | head -1)"
 echo -n "RANKTEST : "; verdict "$(SIGHTLINE_RANKTEST=1 run | grep -oE "RANKTEST: (PASS|FAIL)" | head -1)"
 echo -n "UPTEST : "; verdict "$(SIGHTLINE_UPTEST=1 run | grep -oE "UPTEST: (PASS|FAIL)" | head -1)"

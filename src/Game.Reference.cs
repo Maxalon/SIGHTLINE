@@ -325,9 +325,10 @@ public partial class Game
                 void Weigh(float v, int k, int x, int y, Unit t) { v -= baseV; if (v > vv) { vv = v; va = (k, x, y, t); } }
                 SearchVerbs(u, squad, tiles, duck, Weigh);
                 if (ThrowIsAction) SearchThrows(u, tiles, duck, Weigh);
+                PriceClassVerbs(u, squad, tiles, duck, Weigh);
                 if (vv > ownV)
                 {
-                    if (va.k == 6 && u.Ability != AbilityKind.Heal && vv > setupV) { setupV = vv; su = u; setup = va; }
+                    if ((va.k == 6 && u.Ability != AbilityKind.Heal || va.k == KVerb2 && IsSetupVerb(u.Verb2)) && vv > setupV) { setupV = vv; su = u; setup = va; }
                     if (vv > bestV) { bestV = vv; bu = u; act = va; }
                 }
             }
@@ -353,6 +354,7 @@ public partial class Game
                 return true;
             case 5: DoReload(); return true;
             case 8: { int c = bu.Grenades; IssueGrenade(act.x, act.y); return bu.Grenades != c; }
+            case KVerb2: case KCap: return IssueClassVerb(bu, act.k, act.x, act.y);
             case 6: case 7: return IssueSearchVerb(bu, act.k, act.x, act.y, act.t);
             default:
                 if (CanThrowFrag(bu) && SmartGrenade(bu)) return true;

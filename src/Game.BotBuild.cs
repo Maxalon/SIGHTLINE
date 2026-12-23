@@ -44,6 +44,7 @@ public partial class Game
             foreach (var p in u.Perks) Add(Tags.Of(p), 1f);
             foreach (var m in u.WeaponMods) Add(Tags.Of(m), 1f);
             Add(Tags.Of(u.Spec), 1f);
+            foreach (var id in new[] { u.Verb2, u.Capstone }) if (Upgrades.Works(id)) Add(Tags.Of(id), 1f);
         }
         if (_run != null) foreach (var b in _run.ActiveBoons) Add(Tags.Of(b), 0.75f);
         return w;
@@ -91,6 +92,25 @@ public partial class Game
     {
         var w = TagWeights(off.Unit);
         return BuildPick(2, i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)));
+    }
+
+    /// SIGHTLINE_BOTVERB=CODE,CODE: the bots take these second verbs whenever they are offered.
+    public static readonly HashSet<string> ForcedVerbs = new(StringComparer.OrdinalIgnoreCase);
+
+    /// The autopilot's second verb: 0, 1, or -1 to decline. Not one draw from Util.Rng or the build dice,
+    /// so a leg with the rows switched off is the leg without them.
+    int BuildVerbSlot(SpecOffer off)
+    {
+        if (ForcedVerbs.Contains(Upgrades.Of(off.VA).Code)) return 0;
+        if (ForcedVerbs.Contains(Upgrades.Of(off.VB).Code)) return 1;
+        if (BuildPolicy == "none") return -1;
+        if (BuildPolicy == "focus")
+        {
+            var w = TagWeights(off.Unit);
+            return SharedTags(w, Tags.Of(off.VB)) > SharedTags(w, Tags.Of(off.VA)) ? 1 : 0;
+        }
+        int h = _run.MapSeed; foreach (char c in off.Unit.Name) h = unchecked(h * 31 + c);
+        return (int)((uint)unchecked(h * 0x5bd1e995) >> 31);
     }
 
     void AutoBoon()

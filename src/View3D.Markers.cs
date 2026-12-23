@@ -317,6 +317,7 @@ public static partial class View3D
             Renderer.DrawUnitStatusChips(g, u, new Vector2(b.Ground.X, b.Ground.Y + b.Px * 0.26f - 20f));
         }
         DrawShot(g, cam);
+        DrawVerbMarks(g, cam);
     }
 
     /// The shot being weighed: who fires, at whom, and the chance, at the target where the eye already
@@ -351,6 +352,29 @@ public static partial class View3D
         Color band = hit >= 70 ? Pal.Good : hit >= 40 ? Pal.Accent : Pal.Foe;
         Raylib.DrawRectangleRec(new Rectangle(at.X - 7f, at.Y + m.Y + 1f, m.X + 14f, 2f), band);
         Cfg.Text(t, at, 24, 1f, band);
+    }
+
+    /// Whom the armed verb would touch, and the word for what happens to them.
+    static void DrawVerbMarks(Game g, Camera3D cam)
+    {
+        if (g.Arming is not { Marks: { } marks } v || g.Selected is not { } u || !g.TgtOk) return;
+        foreach (var (who, say) in marks(g, u, g.TgtX, g.TgtY))
+        {
+            if (!who.Alive || !Vision.Shows(who)) continue;
+            var b = MarkerAt(g.Grid, who, cam);
+            Brackets(b.Plate, b.R + 7f, v.Ink());
+            if (say != null) WordOver(b, say, v.Ink());
+        }
+    }
+
+    static void WordOver(MarkerBox b, string say, Color ink)
+    {
+        var m = Cfg.Measure(say, 15, 1f);
+        float y = b.Plate.Y - b.R - 12f - m.Y; if (y < Cfg.HudTopInset + 4f) y = b.Ground.Y + b.Px * 0.3f + 6f;
+        var at = new Vector2(MathF.Round(b.Plate.X - m.X * 0.5f), MathF.Round(y));
+        Raylib.DrawRectangleRec(new Rectangle(at.X - 6f, at.Y - 2f, m.X + 12f, m.Y + 4f), Pal.RGBA(7, 11, 16, 240));
+        Raylib.DrawRectangleRec(new Rectangle(at.X - 6f, at.Y + m.Y + 1f, m.X + 12f, 2f), ink);
+        Cfg.Text(say, at, 15, 1f, ink);
     }
 
     static void HpBar(Unit u, MarkerBox b)

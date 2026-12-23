@@ -130,6 +130,35 @@ public static partial class View3D
             if (g.PathPreview.Count > 0) GroundQuad(g.HoverX, g.HoverY, Top(g.HoverX, g.HoverY), 0.05f, Fade(Pal.Friend, 0.16f));
         }
         else if (g.HoverValid && g.KbCursor) Corners(g.HoverX, g.HoverY, Top(g.HoverX, g.HoverY) + 0.012f, 0.03f, 0.28f, 3f, Pal.Accent);
+        if (live) DrawDoomed(g);
+    }
+
+    /// The cover and walls an armed verb would take down, drawn as the solids they are about to stop being.
+    static void DrawDoomed(Game g)
+    {
+        if (g.Arming is not { } v || g.Selected is not { } u || !g.TgtOk) return;
+        var c = Pal.Mix(v.Ink(), Color.White, 0.55f);
+        void Frame(Vector3 a, Vector3 b, Vector3 d, Vector3 e, float h)      // four feet and a roof
+        {
+            var up = new Vector3(0, h, 0); var p = new[] { a, b, d, e };
+            for (int i = 0; i < 4; i++)
+            {
+                Wire.Stroke(p[i], p[(i + 1) % 4], 4.5f, c); Wire.Stroke(p[i] + up, p[(i + 1) % 4] + up, 4.5f, c); Wire.Stroke(p[i], p[i] + up, 4.5f, c);
+            }
+            Wire.Stroke(a, d + up, 3f, c); Wire.Stroke(b, e + up, 3f, c);    // struck through
+        }
+        void Box(float x0, float z0, float x1, float z1, float y, float h) => Frame(new(x0, y, z0), new(x1, y, z0), new(x1, y, z1), new(x0, y, z1), h);
+        if (v.Tiles != null) foreach (var (x, y) in v.Tiles(g, u, g.TgtX, g.TgtY))
+        {
+            float lo = TierH * g.Grid.HeightAt(x, y) + 0.03f;
+            if (!g.Grid.IsCover(x, y)) Corners(x, y, lo + 0.03f, 0.05f, 0.9f, 2.4f, c);
+            else Box(x + 0.02f, y + 0.02f, x + 0.98f, y + 0.98f, lo, (g.Grid.Tiles[x, y] == TileType.HighCover ? HighH : LowH) + 0.05f);
+        }
+        if (v.Walls != null) foreach (var e in v.Walls(g, u, g.TgtX, g.TgtY))
+        {
+            float lo = TierH * g.Grid.HeightAt(g.TgtX, g.TgtY) + 0.03f, h = (g.Grid.KindOf(e) == EdgeKind.High ? HighH : LowH) + 0.05f;
+            if (e.Vertical) Box(e.X - 0.09f, e.Y, e.X + 0.09f, e.Y + 1f, lo, h); else Box(e.X, e.Y - 0.09f, e.X + 1f, e.Y + 0.09f, lo, h);
+        }
     }
 
     static void Corners(int x, int y, float h, float inset, float len, float px, Color c)

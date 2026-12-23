@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+public partial class Game
+{
+    /// SIGHTLINE_CLASSVERBTEST: second verbs and capstones. The rules every one of them obeys (button, key
+    /// twice, Esc, cooldown or charge, nothing in the fog given away, SIGHTLINE_UPOFF), then what each does.
+    public static string ClassVerbSelfTest()
+    {
+        var fails = new List<string>(); int legs = 0;
+        void Must(bool ok, string what) { legs++; if (!ok) fails.Add(what); }
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled;
+        Game g = null; Unit u = null;
+        Unit Foe(int x, int y, int hp = 30, bool active = true)
+        {
+            var e = new Unit { Name = "F" + g.Enemies.Count, Cls = "SOLDIER", Team = Team.Enemy, X = x, Y = y, Hp = hp, MaxHp = hp, Aim = 65, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Rifle), Ammo = 4, PodId = active ? 1 : 2,
+                                Alert = active ? AlertLevel.Alert : AlertLevel.Unaware };
+            e.SyncPos(); g.Enemies.Add(e); return e;
+        }
+        Unit Mate(string cls, int x, int y, UpId up = UpId.None)
+        {
+            var p = new Unit { Name = "P" + g.Players.Count, Cls = cls, Team = Team.Player, X = x, Y = y, Hp = 9, MaxHp = 9, Aim = 70, Mobility = 6, Weapon = Weapon.Make(Weapon.ArmoryOptions(cls)[0]), Rank = 7 };
+            p.Ammo = p.Weapon.Clip; p.SyncPos(); if (up != UpId.None) p.Ups.Add(up);
+            p.BeginTurn(); g.Players.Add(p); return p;
+        }
+        // a bare 18x11 floor, one soldier of the class at (5,5)
+        void Scene(UpId up)
+        {
+            Upgrades.ClearOff(); Vision.Enabled = false; Util.Reseed(4242);
+            g = new Game { NoPersist = true }; g.StartMission(3);
+            g._anims.Clear(); g.Players.Clear(); g.Enemies.Clear(); g.EvacZone.Clear(); g.Objective = Objective.Eliminate; g.Vip = null; g.TutStep = -1; g._tutPending = false;
+            g.SquadConcealed = false; g.CachePresent = false; g._refundedThisTurn.Clear();
+            for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) { g.Grid.Tiles[x, y] = TileType.Floor; g.Grid.CoverHp[x, y] = 0; g.Grid.Height[x, y] = 0; g.Grid.Barrel[x, y] = false; g.Grid.Fire[x, y] = 0; g.Grid.Smoke[x, y] = 0; }
+            g.Grid.ClearGround(); g.Grid.ClearEdges();
+            u = Mate(Upgrades.Of(up).Classes, 5, 5, up); g.Selected = u; g.Phase = Phase.PlayerTurn;
+            Combat.AllUnits = new Both(g); g.RecomputeMoveCost();
+        }
+        void Play() { for (int i = 0; i < 4000 && g._anims.Count > 0; i++) { var a = g._anims[0]; if (!a.Started) { a.Started = true; a.OnStart(g); } if (a.Update(g, 1f / 60f) && g._anims.Count > 0 && g._anims[0] == a) g._anims.RemoveAt(0); } g._anims.Clear(); }
+        string Slot() => Upgrades.Of(u.Verb2 != UpId.None ? u.Verb2 : u.Capstone).Kind == UpKind.Verb ? "verb2" : "capstone";
+        void Use(int x, int y) { g.ClearModes(); g.DoAction(Slot()); if (g.Arming == null) return; g.CommitVerb(x, y); Play(); }
+        // something each verb takes, at a tile returned; the general legs below need one of each
+        (int x, int y) Stage(UpId id) { Scene(id); return StageVerb(g, u, id); }
+        try
+        {
+            BoardCurve = false; Cfg.SetBoard(18, 11, Cfg.HomeTile);
+            foreach (var row in Upgrades.All.Where(r => r.Kind is UpKind.Verb or UpKind.Capstone))
+            {
+                string n = row.Name; bool cap = row.Kind == UpKind.Capstone;
+                var v = VerbOf(row.Id);
+                if (v == null || (cap ? row.Cd != 0 : row.Cd < 1)) { fails.Add($"{n}: no button, or a bad cooldown"); continue; }
+                var (tx, ty) = Stage(row.Id);
+                Must(g.VerbTakes(v, u, tx, ty), $"{n}: the stage has no target");
+                Must(Hud.ProbeActionBar(g).Any(b => b.Id == v.Slot && b.Enabled), $"{n}: no live button");
+                // armed and put away again costs nothing
+                string before = Dump(g); g.DoAction(v.Slot); g.AimVerbAt(tx, ty, true);
+                Must(g.Arming == v && g.TgtOk, $"{n}: its key does not arm it");
+                Must(v.Hint(g, u).Length is > 20 and < 150, $"{n}: hint of {v.Hint(g, u).Length}");
+                v.Marks?.Invoke(g, u, tx, ty).ToList(); v.Tiles?.Invoke(g, u, tx, ty).ToList(); v.Walls?.Invoke(g, u, tx, ty).ToList();
+                g.ClearModes(); Must(Dump(g) == before, $"{n}: looking at it changed the board: {Differs(before, Dump(g))}");
+                // the order, once
+                int acts = u.ActionsLeft; Use(tx, ty);
+                Must(cap ? u.CapUsed : u.VerbCd == row.Cd, $"{n}: used and not spent");
+                Must(!g.VerbReady(u, row.Id) && !v.Can(g, u), $"{n}: can be used twice");
+                Must(!Hud.ProbeActionBar(g).Any(b => b.Id == v.Slot && b.Enabled), $"{n}: a spent button is live");
+                if (!cap) { for (int i = 1; i < row.Cd; i++) u.BeginTurn(); Must(u.VerbCd == 1, $"{n}: cooldown {u.VerbCd} a turn early"); u.BeginTurn(); Must(g.VerbReady(u, row.Id), $"{n}: never ready again"); }
+                else { u.BeginTurn(); Must(!g.VerbReady(u, row.Id), $"{n}: a capstone came back"); u.ResetVerbs(); Must(g.VerbReady(u, row.Id), $"{n}: not back for the next mission"); }
+                // switched off it is owned, shown and dead
+                (tx, ty) = Stage(row.Id); Upgrades.SetOff($"{row.Kind}:{row.Code}"); before = Dump(g); Use(tx, ty);
+                Must(Dump(g) == before && !v.Can(g, u), $"{n}: works while switched off"); Upgrades.ClearOff();
+                // a bot's price is a read
+                (tx, ty) = Stage(row.Id); if (g.Enemies.Count == 0) Foe(9, 5); Mate("GUNNER", 5, 7); before = Dump(g); int priced = 0;
+                g.PriceClassVerb(row.Id, u, g.Players.ToList(), g.BotTiles(u, out float duck), duck, (_, _, _, _, _) => priced++);
+                Must(Dump(g) == before, $"{n}: pricing it changed the board: {Differs(before, Dump(g))}");
+                // no hostile the picture hides may change what the verb says
+                (tx, ty) = Stage(row.Id); Vision.Enabled = true; Vision.Refresh(g.Grid, g.Players); g.RefreshContacts();
+                string Says() { g.Selected = u; return $"{v.Can(g, u)} {v.Hint(g, u)} " + string.Join(";", Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(i => (x: i % g.Grid.W, y: i / g.Grid.W)).Select(t => !g.VerbTakes(v, u, t.x, t.y) ? "-"
+                    : string.Join(",", v.Marks?.Invoke(g, u, t.x, t.y).Select(m => m.who.Name + m.say) ?? Array.Empty<string>()))); }
+                string open = Says(); Unit ghost = null;
+                foreach (var (hx, hy) in new[] { (7, 6), (6, 6), (8, 5) })
+                {
+                    if (!g.Grid.IsFloor(hx, hy) || g.UnitAt(hx, hy) != null) continue;
+                    ghost = Foe(hx, hy); Vision.Contacts.Remove(ghost); ghost.X = hx; Vision.Tile = new byte[g.Grid.W, g.Grid.H];
+                    Must(!Vision.Shows(ghost), $"{n}: the stage shows the hidden foe");
+                    var shown = g.Enemies.Where(e => e != ghost).ToList(); foreach (var e in shown) Vision.Contacts.Add(e);
+                    string with = Says(); g.Enemies.Remove(ghost); string without = Says();
+                    Must(with == without, $"{n}: a hidden foe at {hx},{hy} shows in its preview");
+                }
+                Vision.Enabled = false;
+            }
+            // ── BREACH ──
+            Scene(UpId.Breach); g.Grid.SetEdgeV(7, 5, EdgeKind.High); g.Grid.SetEdgeH(7, 5, EdgeKind.Low); g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.ResetCoverHp(); g.Grid.ResetEdgeHp();
+            var f1 = Foe(8, 5); f1.OnOverwatch = true; var f2 = Foe(9, 5); f2.OnOverwatch = true; var far = Mate("GUNNER", 5, 7);
+            Must(g.BreachOk(u, 7, 5) && !g.BreachOk(u, 6, 6) && !g.BreachOk(u, 10, 5), "BREACH: reach or target rule");
+            Use(7, 5);
+            Must(g.Grid.IsFloor(7, 5) && g.Grid.EdgeVAt(7, 5) == EdgeKind.None && g.Grid.EdgeHAt(7, 5) == EdgeKind.None, "BREACH: something still stands");
+            Must(!f1.OnOverwatch && f1.HasStatus(StatusKind.Disoriented) && f2.OnOverwatch && !f2.HasStatus(StatusKind.Disoriented), "BREACH: dazed the wrong hostiles");
+            Must(u.ActionsLeft == 1 && !u.FiredThisTurn && g.Grid.HasLineOfSight(5, 5, 9, 5), "BREACH: cost, or no way through");
+            // ── RUN & GUN ──
+            Scene(UpId.RunAndGun); f1 = Foe(9, 5); Use(5, 5);
+            Must(u.ActionsLeft == 3 && g.CanTarget(u, f1), "RUN & GUN: no third action");
+            g.IssueShoot(f1); Play(); Must(u.ActionsLeft == 2 && !g.CanTarget(u, f1) && u.CanAct, "RUN & GUN: a second shot");
+            Must(!RefundKill(g, u), "RUN & GUN: a second bonus action in one turn");
+        }
+        catch (Exception ex) { fails.Add("threw " + ex); }
+        finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
+        return fails.Count == 0 ? $"CLASSVERBTEST: PASS [{legs} checks]" : "CLASSVERBTEST: FAIL\n  " + string.Join("\n  ", fails.Take(25));
+    }
+
+    /// Both rosters, read live.
+    sealed class Both : IReadOnlyList<Unit>
+    {
+        readonly Game _g; public Both(Game g) => _g = g;
+        public int Count => _g.Players.Count + _g.Enemies.Count;
+        public Unit this[int i] => i < _g.Players.Count ? _g.Players[i] : _g.Enemies[i - _g.Players.Count];
+        public IEnumerator<Unit> GetEnumerator() { for (int i = 0; i < Count; i++) yield return this[i]; }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    /// On a bare board, with `u` at (5,5): what the verb needs in front of it. Returns the tile to click. JUICETEST stages from here too.
+    public static (int x, int y) StageVerb(Game g, Unit u, UpId id)
+    {
+        Unit Put(Unit n, int x, int y)
+        {
+            (n.X, n.Y) = (x, y); n.Ammo = n.Weapon.Clip; n.SyncPos(); n.BeginTurn(); (n.Team == Team.Enemy ? g.Enemies : g.Players).Add(n); return n;
+        }
+        Unit Foe(int x, int y) => Put(new Unit { Name = "STAGED", Cls = "SOLDIER", Team = Team.Enemy, Hp = 30, MaxHp = 30, Aim = 65, Mobility = 6, PodId = -1, Alert = AlertLevel.Alert, Weapon = Weapon.Make(WeaponKind.Rifle) }, x, y);
+        switch (id)
+        {
+            case UpId.Breach: g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.SetCoverHp(7, 5); Foe(8, 5); return (7, 5);
+            default: return (u.X, u.Y);
+        }
+    }
+
+    static string Differs(string a, string b)
+    {
+        var x = a.Split(';'); var y = b.Split(';'); int i = 0; while (i < x.Length && i < y.Length && x[i] == y[i]) i++;
+        return $"'{(i < x.Length ? x[i] : "-")}' to '{(i < y.Length ? y[i] : "-")}'";
+    }
+
+    /// Everything a verb could touch, as text.
+    static string Dump(Game g) => string.Join(";", g.RulesTrace().Where(l => !l.Contains("Selected") && !l.StartsWith("Tgt")));
+}
