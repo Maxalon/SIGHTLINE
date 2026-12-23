@@ -138,6 +138,7 @@ public partial class Game
                     e.Marked = true; e.MarkedByHeadhunter = u.HasSpec(Spec.Headhunter);
                     var gains = mates.Select((p, i) => FollowShot(p, out _) - before[i]).ToList();
                     float v = Discounted(gains) + Rest(here.inc + here.g, true);
+                    if (BotSynergy && HasBoon(UpIds.PackHunt) && mates.Count > 0) v += mates.Max(p => KillOdds(p, e) * (GoAgain(u, e) + GoAgain(p, e)));
                     e.Marked = false; e.MarkedByHeadhunter = hh;
                     consider(v - hold, 6, ox, oy, e);
                 }

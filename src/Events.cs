@@ -516,7 +516,7 @@ public static class EventCatalog
             case EventOutcomeKind.GrantBoon:
             {
                 var avail = new List<Boon>();
-                foreach (var b in BoonDef.All) if (!run.ActiveBoons.Contains(b)) avail.Add(b);
+                foreach (var b in BoonDef.All) if (!run.ActiveBoons.Contains(b) && run.BoonWorks(b)) avail.Add(b);
                 if (avail.Count == 0) return "no new boon to claim";
                 var pick = avail[Util.RandInt(0, avail.Count - 1)];
                 run.ActiveBoons.Add(pick);

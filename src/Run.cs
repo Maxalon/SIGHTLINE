@@ -159,6 +159,7 @@ public static class BoonDef
         Boon.Scavenger, Boon.Adrenaline, Boon.Venom, Boon.Ghost, Boon.RapidDeploy,
         Boon.ShockDoctrine, Boon.Terror, Boon.FieldDrills, Boon.Pyromaniacs,
         Boon.FieldStores, Boon.Reclaimer,   // W10: the verb-boon expansion
+        UpIds.Wildfire, UpIds.PackHunt, UpIds.KillBox, UpIds.Volley,
     };
 
     public static string Name(Boon b) => Upgrades.Of(UpIds.Of(b))?.Name ?? "BOON";
@@ -1245,7 +1246,7 @@ public partial class Run
         if (to != null && !eligible.Contains(to)) return false;
         var u = to ?? eligible[Util.RandInt(0, eligible.Count - 1)];
         var avail = new List<Perk>();
-        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) avail.Add(p);
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) avail.Add(p);
         PickPerkPair(avail, out Perk a, out Perk b);
         var off = new PerkOffer { Unit = u, A = a, B = b, Bonus = true };
         AddThirdOption(off, u);
@@ -1263,7 +1264,7 @@ public partial class Run
     {
         if (PerkOfferWidth < 3 || off == null || u == null) return;
         var rest = new List<Perk>();
-        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && p != off.A && p != off.B) rest.Add(p);
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && p != off.A && p != off.B && Upgrades.Offered(UpIds.Of(p))) rest.Add(p);
         if (rest.Count == 0) return;
         off.C = rest[Util.RandInt(0, rest.Count - 1)];
         off.HasC = true;
@@ -1312,10 +1313,10 @@ public partial class Run
             return true;
         }
         var avail = new List<Perk>();
-        foreach (var p in PerkDef.All) if (!to.Perks.Contains(p)) avail.Add(p);
+        foreach (var p in PerkDef.All) if (!to.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) avail.Add(p);
         if (avail.Count < 2) return false;
         var line = new List<Perk>();
-        foreach (var p in ClassLine(to.Cls)) if (!to.Perks.Contains(p)) line.Add(p);
+        foreach (var p in ClassLine(to.Cls)) if (!to.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) line.Add(p);
         var aPool = line.Count > 0 ? line : avail;
         Perk na = aPool[Mix(off.Seed, StrHash(to.Name) ^ 0x51) % aPool.Count];
         var other = avail.FindAll(p => p != na);
@@ -1362,7 +1363,7 @@ public partial class Run
     static int CountAvail(Unit u)
     {
         int c = 0;
-        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) c++;
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) c++;
         return c;
     }
 
@@ -1521,6 +1522,8 @@ public partial class Run
     }
 
     // ---- boon offers ----
+    public static int BoonEvery = 1;      // SIGHTLINE_BOONEVERY=2: a doctrine after every second mission only
+
     /// Build a fresh pick-1-of-3 boon offer from the boons not yet taken this run (fewer if the
     /// pool is nearly exhausted; empty if all are owned). Deterministic-friendly (Util.RandInt).
     /// `endless` (W1 mode-seam) drops GHOST and RAPID DEPLOY from the pool — both are structurally
@@ -1529,10 +1532,13 @@ public partial class Run
     public void GenerateBoonOffer(bool endless = false)
     {
         BoonOffer.Clear();
+        var led = new List<Boon>();
+        if (!endless && BoonEvery > 1 && Mission % BoonEvery != 0) return;
         var pool = new List<Boon>();
         foreach (var b in BoonDef.All)
         {
             if (ActiveBoons.Contains(b) || !BoonLive(b, Squad)) continue;
+            if (UpIds.Of(b) >= UpId.IncRounds) { if (BoonWorks(b)) led.Add(b); continue; }
             // W10: FIELD STORES stays excluded mid-stand (utility items are granted once by
             // Mission.Build at stand setup; a mid-stand pick would refill nothing). FUL-6: TERROR
             // LEAVES the exclusion list — wave hostiles now land in real morale sub-pods
@@ -1544,13 +1550,25 @@ public partial class Run
                             || b == Boon.FieldStores)) continue;
             pool.Add(b);
         }
+        // a doctrine that needs a partner is dealt to a squad that has one, in place of the third card: in the common
+        // pool it would push out the plain strong ones (docs/measurements/power-step8-2026-12)
+        if (!Synergy.Lead) pool.AddRange(led);
         for (int i = pool.Count - 1; i > 0; i--) { int j = Util.RandInt(0, i); (pool[i], pool[j]) = (pool[j], pool[i]); }
         for (int i = 0; i < pool.Count && i < 3; i++) BoonOffer.Add(pool[i]);
+        pool.AddRange(led);
+        if (Synergy.Live)
+        {
+            var owned = Synergy.Owned(this);
+            Synergy.LeadPick(BoonOffer, pool, b => Synergy.Partners(owned, UpIds.Of(b), null).Count > 0, n => Util.RandInt(0, n - 1));
+        }
     }
+
+    /// May a doctrine of Synergy.cs be given: does it work with anything the squad has? The older ones always may.
+    public bool BoonWorks(Boon b) => Upgrades.Offered(UpIds.Of(b)) && (UpIds.Of(b) < UpId.IncRounds || Synergy.Partners(Synergy.Owned(this), UpIds.Of(b), null).Count > 0);
 
     /// SHOCK DOCTRINE lifts BRACE's damage cut, so it is offered once somebody braces.
     static bool BoonLive(Boon b, List<Unit> squad) =>
-        !Game.VerbMerge || b != Boon.ShockDoctrine || (squad != null && squad.Any(u => u.HasUp(UpId.Brace)));
+        Upgrades.Offered(UpIds.Of(b)) && (!Game.VerbMerge || b != Boon.ShockDoctrine || (squad != null && squad.Any(u => u.HasUp(UpId.Brace))));
 
     /// Adopt a boon from the current offer (no-op if not on offer or already owned).
     public void ChooseBoon(Boon b)
@@ -1673,7 +1691,7 @@ public partial class Run
     /// full pool — a fresh run owns none yet). Returned as a list; the draft single-selects one.
     public static List<Boon> GenerateDraftBoonOffer()
     {
-        var pool = BoonDef.All.Where(b => BoonLive(b, null)).ToList();
+        var pool = BoonDef.All.Where(b => UpIds.Of(b) < UpId.IncRounds && BoonLive(b, null)).ToList();      // nobody owns a partner yet
         for (int i = pool.Count - 1; i > 0; i--) { int j = Util.RandInt(0, i); (pool[i], pool[j]) = (pool[j], pool[i]); }
         var offer = new List<Boon>();
         for (int i = 0; i < pool.Count && i < 3; i++) offer.Add(pool[i]);
@@ -2027,27 +2045,27 @@ public partial class Run
     // Vantage -> SHARPSHOOTER (the perch class) + GUNNER (BIPOD/planted overlap); Breaker -> ASSAULT
     // (closes to punish the pin — the gunner's own turn ends on the pin, the follow-up owns the
     // payoff) + SHARPSHOOTER; Siegebreaker -> RANGER (the flanker digs campers out) + ASSAULT.
-    static Perk[] ClassLine(string cls) => (cls ?? "").ToUpperInvariant() switch
+    internal static Perk[] ClassLine(string cls) => (cls ?? "").ToUpperInvariant() switch
     {
         // Precision marksmen: long-range aim + crit + a defensive overwatch lean + double-tap.
         "SHARPSHOOTER" => new[] { Perk.Marksman, Perk.LockOn, Perk.Executioner,
                                   Perk.Guardian, Perk.Reflexes, Perk.Gunslinger,
-                                  Perk.Vantage, Perk.Breaker },
+                                  Perk.Vantage, Perk.Breaker, UpIds.Relay, UpIds.Vanish },
         // Close-range bruisers: alpha-strike finisher + mobility to close + shoot-then-slip.
         "ASSAULT"      => new[] { Perk.CloseQuarters, Perk.GiantSlayer, Perk.Sprinter,
                                   Perk.Bandolier, Perk.Adrenal, Perk.Skirmisher,
-                                  Perk.Breaker, Perk.Siegebreaker },
+                                  Perk.Breaker, Perk.Siegebreaker, UpIds.Pyre },
         // Heavy weapons: durability + reaction-fire control to anchor the line + double-tap.
         "GUNNER"       => new[] { Perk.Tank, Perk.Bulwark, Perk.Hardened, Perk.Reflexes,
                                   Perk.Guardian, Perk.LockOn, Perk.CoolHeaded, Perk.Gunslinger,
-                                  Perk.Vantage }.Concat(Game.VerbMerge ? new[] { UpIds.Brace } : Array.Empty<Perk>()).ToArray(),
+                                  Perk.Vantage, UpIds.LeadStorm }.Concat(Game.VerbMerge ? new[] { UpIds.Brace } : Array.Empty<Perk>()).ToArray(),
         // Skirmishers: speed + first-contact alpha + closing aim + shoot-then-slip.
         "RANGER"       => new[] { Perk.Sprinter, Perk.GiantSlayer, Perk.CloseQuarters,
                                   Perk.LockOn, Perk.Adrenal, Perk.Skirmisher,
-                                  Perk.Siegebreaker },
+                                  Perk.Siegebreaker, UpIds.Vanish, UpIds.Pyre },
         // Field medics: stay alive + keep the kit topped up to support the squad.
         "CORPSMAN"     => new[] { Perk.Hardened, Perk.Tank, Perk.CoolHeaded, Perk.Bandolier,
-                                  Perk.Adrenal },
+                                  Perk.Adrenal, UpIds.Relay },
         _              => System.Array.Empty<Perk>(),
     };
 
@@ -2071,12 +2089,12 @@ public partial class Run
     static PerkOffer MakePerkOffer(Unit u)
     {
         var avail = new List<Perk>();
-        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) avail.Add(p);
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) avail.Add(p);
         if (avail.Count < 2) return null;
 
         // A = a still-available perk from this soldier's class line (the on-archetype option).
         var line = new List<Perk>();
-        foreach (var p in ClassLine(u.Cls)) if (!u.Perks.Contains(p)) line.Add(p);
+        foreach (var p in ClassLine(u.Cls)) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) line.Add(p);
         if (line.Count == 0)
         {
             // class line exhausted / unknown -> keep the original flat, lightly-curated behaviour.
@@ -2153,7 +2171,7 @@ public partial class Run
             if (o.Unit != u) continue;
             bool a = o.A == taken, b = o.B == taken, c = o.HasC && o.C == taken;
             if (!a && !b && !c) continue;
-            bool Free(Perk p) => !u.Perks.Contains(p) && p != o.A && p != o.B && !(o.HasC && p == o.C);
+            bool Free(Perk p) => !u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p)) && p != o.A && p != o.B && !(o.HasC && p == o.C);
             var pool = ClassLine(u.Cls).Where(Free).ToList();
             if (pool.Count == 0) pool = PerkDef.All.Where(Free).ToList();
             if (pool.Count == 0) continue;

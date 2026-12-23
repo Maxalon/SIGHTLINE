@@ -25,12 +25,14 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       PLACES"). Left for wave 7: h4/h8 are too steep, DEFEND and RESCUE above all, and the finale is short for
       a strong squad. Left for the board: only 22% of shots meet cover; a DEFEND guarded by turrets alone is
       not contested before the first wave. CAD props continue as a standing item (objectives, NEON, ARID, MAGMA).
-- [ ] 5. **THE POWER CURVE.** Spec: `docs/POWER-CURVE.md`. Steps 0-7 are in (upgrade table, mission XP, rank track,
-      rookie bar, gear slots, second abilities, capstones; DEVLOG "WAVE 5", "THE ROOKIE BAR AND THE LOADOUT",
-      "SECOND ABILITIES AND CAPSTONES"). Next: 8 content, 9 enemy answers, 10 POWERTEST. The gate that matters is not
-      met: focused builds beat random ones no more with the 15 abilities than without (heat 4, 320 slots: +6.2 against
-      +5.0). Content in step 8 must make pieces work TOGETHER, not add numbers. Capstones come too late to move a
-      campaign; FLUSH, SURGE and SCAN PULSE are rarely used by the bots (the abilities or their prices, unknown).
+- [ ] 5. **THE POWER CURVE.** Spec: `docs/POWER-CURVE.md`. Steps 0-8 are in (upgrade table, mission XP, rank track, rookie
+      bar, gear slots, second abilities, capstones, five named synergies; DEVLOG "WAVE 5" to "PIECES THAT WORK
+      TOGETHER"). Next: 9 enemy answers, 10 POWERTEST. The gate that matters is still not met: focused builds beat random
+      ones by +7.7 with the synergies and +9.6 without (heat 4, 480 slots). More content is not the lever. What the
+      evidence points at: (a) a foe dies in one or two hits, so no state on it lasts long enough to use; (b) FORTIFIED
+      (+19) and RAPID DEPLOY (+16) as a gift outweigh any plan, cut them in item 7; (c) protection needs no partner.
+      Capstones come too late to move a campaign; FLUSH, SURGE and SCAN PULSE are rarely used by the bots.
+      Left: RECLAIMER has no once-a-round cap and armour caps at 4, both against the spec's table.
 - [ ] 6. **HEIGHT.** In: the mid-mission save; levels 0-3 with ramps, ladders, hills and roofs (DESIGN 6.7; DEVLOG
       "THE BOARD GOES UP"); a second floor on the main place of about one big board in three (DESIGN 6.8; DEVLOG
       "STOREYS"). `Grid.CanSee` and `Grid.Near` are the rules, `Grid.LevelAt` the height, `Atlas.Dx` the distance.

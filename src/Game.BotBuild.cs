@@ -68,18 +68,25 @@ public partial class Game
         return best;
     }
 
-    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagWeight * SharedTags(TagWeights(u), Tags.Of(p));
+    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagWeight * SharedTags(TagWeights(u), Tags.Of(p)) + SynGain(UpIds.Of(p), u);
 
+    public static bool MeasuredPriors = true;
     float FocusBoon(Boon b)
     {
         float sum = 0; int n = 0;
         foreach (var u in _run.Squad) if (!u.IsVip) { sum += SharedTags(TagWeights(u), Tags.Of(b)); n++; }
-        float prior = b switch
+        // MEASURED: what each is worth as a gift at the start of a run (heat 4, 160 campaigns: RAPID DEPLOY +16 and
+        // FORTIFIED +15..19 points, SCAVENGER +9, GRENADIER +6, ADRENALINE +5, EXECUTIONERS +4). SIGHTLINE_BOTPRIOR=0: the older guess.
+        float prior = MeasuredPriors ? b switch
+        {
+            Boon.Fortified or Boon.RapidDeploy => 12f, Boon.Scavenger => 8f, Boon.Grenadier or Boon.Adrenaline => 6f,
+            Boon.Marksmen or Boon.Venom or Boon.Executioners => 5f, Boon.FieldDrills or Boon.Terror or Boon.Pyromaniacs => 3f, _ => 4f,
+        } : b switch
         {
             Boon.Adrenaline or Boon.RapidDeploy => 8f, Boon.Fortified => 7f, Boon.Scavenger or Boon.Executioners => 6f,
             Boon.Marksmen or Boon.Venom or Boon.Grenadier => 5f, Boon.FieldDrills or Boon.Terror => 3f, _ => 4f,
         };
-        return prior + TagWeight * (n == 0 ? 0 : sum / n);
+        return prior + TagWeight * (n == 0 ? 0 : sum / n) + SynGain(UpIds.Of(b), null);
     }
 
     bool LegacyBuild => BuildPolicy == "legacy";
@@ -91,7 +98,7 @@ public partial class Game
     int BuildSpecSlot(SpecOffer off)
     {
         var w = TagWeights(off.Unit);
-        return BuildPick(2, i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)));
+        return BuildPick(2, i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)) + SynGain(UpIds.Of(i == 0 ? off.A : off.B), off.Unit));
     }
 
     /// SIGHTLINE_BOTVERB=CODE,CODE: the bots take these second verbs whenever they are offered.
@@ -107,7 +114,7 @@ public partial class Game
         if (BuildPolicy == "focus")
         {
             var w = TagWeights(off.Unit);
-            return SharedTags(w, Tags.Of(off.VB)) > SharedTags(w, Tags.Of(off.VA)) ? 1 : 0;
+            return SharedTags(w, Tags.Of(off.VB)) + SynGain(off.VB, off.Unit) > SharedTags(w, Tags.Of(off.VA)) + SynGain(off.VA, off.Unit) ? 1 : 0;
         }
         int h = _run.MapSeed; foreach (char c in off.Unit.Name) h = unchecked(h * 31 + c);
         return (int)((uint)unchecked(h * 0x5bd1e995) >> 31);

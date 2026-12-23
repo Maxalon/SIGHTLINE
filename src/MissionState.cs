@@ -38,7 +38,8 @@ public static class MissionState
         (typeof(Game), "barracks only; OpenBarracks builds it",
             "_shopDone ArmoryMode ArmorySoldier _shopOfferCache _shopReroll _activeEvent _eventNode"),
         (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed _paused _volDrag EditingTag TagBuffer TagTarget KbCursor _showAllLocal ThreatPref Arming Hand"),
-        (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner"),
+        (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner _fires _spreading"),
+        (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
             "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual DeathFlash _postFxBloom"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
@@ -65,13 +66,13 @@ public static class MissionState
     static readonly (Type T, string Why, string Names)[] NotSaved =
     {
         (typeof(Game), "lever, set from the environment or by a test",
-            "ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+            "BotSynergy MeasuredPriors SynWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
             + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
         (typeof(Game), "table",
-            "TargetVerbs ForcedVerbs ShopUtils BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
+            "TargetVerbs ForcedVerbs ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass "
@@ -85,7 +86,7 @@ public static class MissionState
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
         (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
         (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
-            "MaxMissions SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst RankTrack"),
+            "BoonEvery MaxMissions SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst RankTrack"),
         (typeof(Run), "table", "Ranks RankShort KillReq FreePool"),
         (typeof(Vision), "the scan layer's switch, set at launch", "Enabled"),
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
@@ -96,6 +97,7 @@ public static class MissionState
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(Upgrades), "table or lever", "All _byId _off Off"),
         (typeof(Gear), "table or lever", "All Slots"),
+        (typeof(Synergy), "table or lever", "All Lead"),
         (typeof(Grid), "table", "Dirs8"),
         (typeof(Biome), "table", "All"),
         (typeof(Util), "presentation dice, and where board pixels go while the decal sheet is drawn", "FxRng OnSheet"),

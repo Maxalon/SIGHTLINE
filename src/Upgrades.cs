@@ -38,6 +38,8 @@ public enum UpId : ushort
     Plating = 430, StimRig = 431, UtilityRig = 432,
     // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
     Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447, Surge = 448, ScanPulse = 449, Fury = 460, Scythe = 461, CertainShot = 462, FinalFire = 463, MassTriage = 464,
+    // pieces that work together (Synergy.cs)
+    IncRounds = 480, Tracer = 481, Pyre = 482, Relay = 483, LeadStorm = 484, Vanish = 485, Wildfire = 486, PackHunt = 487, KillBox = 488, Volley = 489,
 }
 
 public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
@@ -52,13 +54,14 @@ public enum Stat
     Grenades, ItemCharges, Charges, DeploySlots,      // the kit at deploy (Charges: each utility slot)
     GrappleReach, PinRadius, PatchReach, PatchHeal, SlipCost, SlipCooldown,   // the signature verbs
     RoutTurns, FieldCraft, FireTurns,
+    ShotDamage,                                       // a shot, after its odds: both ends of the damage band
 }
 
 /// When a Mod counts. Evaluated in one place (Upgrades.Met).
 public enum Cond
 {
     Always, Close, Long, HighGround, Flanking, Reaction, Unmoved, SelfSturdy,
-    TargetHurt, TargetFull, TargetPinned, TargetHunkered,
+    TargetHurt, TargetFull, TargetPinned, TargetHunkered, TargetBurning,
 }
 
 public enum Scope { Self, Squad }
@@ -83,7 +86,7 @@ public readonly record struct ShotLine(string Label, int Aim, int Crit, string N
 /// Adds up a shot. The lines are optional: the AI prices thousands of shots a turn and needs only the sums.
 public struct ShotSum
 {
-    public int Aim, Crit;
+    public int Aim, Crit, Damage;
     public bool NoCrit;                 // a hunkered target: crit reads 0, so no line may promise any
     public List<ShotLine> Lines;
     public void Add(string label, int aim, int crit = 0, string note = null, bool isBase = false)
@@ -92,6 +95,7 @@ public struct ShotSum
         Aim += aim; Crit += crit;
         if (Lines != null && (aim != 0 || crit != 0 || note != null)) Lines.Add(new ShotLine(label, aim, crit, note, isBase));
     }
+    public void AddDamage(string label, int n) { if (n == 0) return; Damage += n; Lines?.Add(new ShotLine(label, 0, 0, $"+{n} damage", false)); }
 }
 
 public static class Upgrades
@@ -267,7 +271,32 @@ public static class Upgrades
             Classes: "GUNNER", Flavour: "Nobody crosses.", Rule: "Game.IssueFinalFire"),
         new(UpId.MassTriage, UpKind.Capstone, "TRI", "MASS TRIAGE", "everyone within 4 heals 3, you too, and the downed stand up at 3 HP and act next turn. 1 action", Tag.Heal,
             Classes: "CORPSMAN", Flavour: "Up. All of you. Up.", Rule: "Game.IssueTriage"),
+
+        // pieces that make or use a state on the target. Which works with which: Synergy.All. The rules: Game.Synergies.cs
+        new(UpId.IncRounds, UpKind.Mod, "IRD", "INCENDIARY ROUNDS", "Your hits set the foe on fire: 2 damage at the start of its turn", Tag.Burn,
+            Cost: 14, Hook: Hook.Hit, On: Game.UpIncRounds),
+        new(UpId.Tracer, UpKind.Mod, "TRC", "TRACER ROUNDS", "Your hits mark the foe for the whole squad until your next turn", Tag.Mark,
+            Cost: 12, Hook: Hook.Hit, On: Game.UpTracer),
+        new(UpId.Pyre, UpKind.Talent, "PYE", "PYRE", "+2 damage to a burning foe", Tag.Burn | Tag.Kill,
+            Mods: new[] { M(Stat.ShotDamage, 2, Cond.TargetBurning) }),
+        new(UpId.Relay, UpKind.Talent, "RLY", "RELAY", "when a marked foe dies, the mark jumps to the nearest foe this soldier sees", Tag.Mark,
+            Rule: "Game.RelayMark"),
+        new(UpId.LeadStorm, UpKind.Talent, "LDS", "LEAD STORM", "your hits pin the foe and every foe within 2 tiles of it: -30 aim, no dash", Tag.Pin,
+            Hook: Hook.Hit, On: Game.UpLeadStorm),
+        new(UpId.Vanish, UpKind.Talent, "VNS", "VANISH", "a kill from ambush or from a flank hides you, and your next shot is an ambush", Tag.Stealth | Tag.Kill,
+            Hook: Hook.Kill, On: Game.UpVanish),
+        new(UpId.Wildfire, UpKind.Doctrine, "WLD", "WILDFIRE", "Burning foes have -20 aim. When one dies, every foe within 3 tiles takes 3 damage and burns too", Tag.Burn,
+            Rule: "Game.SpreadFire"),
+        new(UpId.PackHunt, UpKind.Doctrine, "PKH", "PACK HUNT", "The first foe you wound each turn is marked. When a marked foe dies, each soldier who helped gets an action back and may attack again (once a turn each)", Tag.Mark,
+            Rule: "Game.PackKill"),
+        new(UpId.KillBox, UpKind.Doctrine, "KBX", "KILL BOX", "When a foe dies, every foe within 3 tiles is pinned: -30 aim, no dash. Cover does not help a pinned foe", Tag.Pin,
+            Rule: "Combat.ComputeOdds"),
+        new(UpId.Volley, UpKind.Doctrine, "VLY", "VOLLEY", "Twice a round, when a soldier on overwatch fires, the squadmate with the best shot fires too, at full aim and for no ammo", Tag.Watch,
+            Rule: "Game.Volley"),
     };
+
+    /// Can a player come across it at all? A piece of Synergy.cs that is switched off is not offered (older rows still are).
+    public static bool Offered(UpId id) => id < UpId.IncRounds || Works(id);
 
     /// The rows of one kind a class can be offered, in table order.
     public static UpId[] ForClass(UpKind kind, string cls) => All.Where(u => u.Kind == kind && u.Classes == cls && !u.Retired).Select(u => u.Id).ToArray();
@@ -313,6 +342,7 @@ public static class Upgrades
         Cond.TargetFull => x.D is { MaxHp: > 0 } t && t.Hp >= t.MaxHp,
         Cond.TargetPinned => x.D is { } t && (t.Suppress > 0 || t.Pinned > 0),
         Cond.TargetHunkered => x.D is { Hunkered: true },
+        Cond.TargetBurning => x.D is { } t && t.HasStatus(StatusKind.Burning),
         _ => false,
     };
 
@@ -330,14 +360,14 @@ public static class Upgrades
     static void Lines(UpId id, Unit self, in ShotCtx x, Scope scope, ref ShotSum sum)
     {
         if (!Works(id) || Of(id)?.Mods is not { } mods) return;
-        int aim = 0, crit = 0;
+        int aim = 0, crit = 0, dmg = 0;
         foreach (var m in mods)
         {
-            if (m.Scope != scope || (m.Stat != Stat.Aim && m.Stat != Stat.Crit)) continue;
+            if (m.Scope != scope || (m.Stat != Stat.Aim && m.Stat != Stat.Crit && m.Stat != Stat.ShotDamage)) continue;
             if (!Met(m.When, self, x) || (m.Unless != UpId.None && self.HasUp(m.Unless))) continue;
-            if (m.Stat == Stat.Aim) aim += m.Amount; else crit += m.Amount;
+            if (m.Stat == Stat.Aim) aim += m.Amount; else if (m.Stat == Stat.Crit) crit += m.Amount; else dmg += m.Amount;
         }
-        sum.Add(Of(id).Name, aim, crit);
+        sum.Add(Of(id).Name, aim, crit); sum.AddDamage(Of(id).Name, dmg);
     }
 
     /// One stat of one soldier: its own upgrades and, for the squad, the doctrine.
@@ -396,7 +426,9 @@ public static class Upgrades
 public static class UpIds
 {
     public const int PerkBase = 1, BoonBase = 100, ModBase = 200, SpecBase = 300;
-    public const Perk Brace = (Perk)(UpId.Brace - PerkBase);
+    public const Perk Brace = (Perk)(UpId.Brace - PerkBase), Pyre = (Perk)(UpId.Pyre - PerkBase), Relay = (Perk)(UpId.Relay - PerkBase),
+        LeadStorm = (Perk)(UpId.LeadStorm - PerkBase), Vanish = (Perk)(UpId.Vanish - PerkBase);
+    public const Boon Wildfire = (Boon)(UpId.Wildfire - BoonBase), PackHunt = (Boon)(UpId.PackHunt - BoonBase), KillBox = (Boon)(UpId.KillBox - BoonBase), Volley = (Boon)(UpId.Volley - BoonBase);
     /// Is `v` a talent this build has? The Perk enum is frozen, so it cannot answer.
     public static bool IsPerk(int v) => v >= 0 && Upgrades.Of((UpId)(PerkBase + v))?.Kind == UpKind.Talent;
     public static UpId Of(Perk p) => (UpId)(PerkBase + (int)p);

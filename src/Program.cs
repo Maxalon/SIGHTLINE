@@ -252,6 +252,14 @@ public static class Program
         }
         // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
+        // SIGHTLINE_LEAD=0: offers do not lean towards a started synergy. SIGHTLINE_BOTSYNERGY=0: the bots do not price one.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LEAD") == "0") Synergy.Lead = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSYNERGY") == "0") Game.BotSynergy = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTPRIOR") == "0") Game.MeasuredPriors = false;
+        if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SYNWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float synW)) Game.SynWeight = synW;
+        // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
+        Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOONEVERY"), out int boonEvery) && boonEvery > 0) Run.BoonEvery = boonEvery;
         // SIGHTLINE_GEARSLOTS=0: no slots; purchases pick their own soldier, plating and stims stack for good.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GEARSLOTS") == "0") Gear.Slots = false;
         // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.
@@ -2251,6 +2259,9 @@ public static class Program
         int fxShotFrame = Math.Max(1, shotFrame - 6);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ELEV") == "1") game.DebugElevation();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOP") == "1") game.DebugShop();
+        var synShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_SYNSHOT")?.Split(':') : null;
+        int synLead = synShot?.Length > 1 && int.TryParse(synShot[1], out int sl) ? sl : 40;
+        if (synShot?[0] is "perk" or "spec" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0]); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();
@@ -2461,6 +2472,7 @@ public static class Program
             // W5 THE DOORS: the player asked to leave.
             if (game.QuitRequested) break;
             if (shot || autoplay) frame++;
+            if (synShot != null && frame == shotFrame - synLead) game.DebugSynergyBoard(synShot[0]);
             if (lateArm != null && frame == shotFrame - (lateArm.StartsWith("scythe:") ? 78 : 44)) game.DebugArm(lateArm);      // late: the opening mouse move would take the aim away
             if (lateArm != null && lateArm.EndsWith(":use") && frame == shotFrame - (lateArm.StartsWith("scythe") ? 72 : lateArm.StartsWith("flush") ? 38 : 14)) game.ShotUse();
             // W5: dump the filmed unit's tweened board position every frame, so "positions advance
@@ -2883,6 +2895,7 @@ public static class Program
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),
+            ("SIGHTLINE_SYNERGYTEST", Game.SynergySelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),

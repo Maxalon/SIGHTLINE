@@ -90,9 +90,9 @@ public partial class Run
 
     /// One of three: two from the class line, and one from anywhere that shares a tag with what the
     /// soldier already is. Null = nothing left to teach (or the soldier is full).
-    PerkOffer MakeTalentOffer(Unit u)
+    public PerkOffer MakeTalentOffer(Unit u)
     {
-        var avail = PerkDef.All.Where(p => !u.Perks.Contains(p)).ToList();
+        var avail = PerkDef.All.Where(p => !u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))).ToList();
         if (avail.Count < 3 || TalentsFull(u)) return null;
         var hand = new List<Perk>();
         Perk Draw(IEnumerable<Perk> from)
@@ -106,6 +106,12 @@ public partial class Run
         var line = ClassLine(u.Cls); var own = OwnedTags(u);
         // the related one is drawn first: a short class line would otherwise use up everything it could be
         var related = Draw(avail.Where(p => (Tags.Of(p) & own) != 0));
-        return new PerkOffer { Unit = u, A = Draw(line), B = Draw(line), C = related, HasC = true };
+        var deal = new List<Perk> { Draw(line), Draw(line), related };
+        if (Synergy.Live)
+        {
+            var owned = Synergy.Owned(this);
+            Synergy.LeadPick(deal, avail, p => Synergy.Partners(owned, UpIds.Of(p), u).Count > 0, n => Util.RandInt(0, n - 1));
+        }
+        return new PerkOffer { Unit = u, A = deal[0], B = deal[1], C = deal[2], HasC = true };
     }
 }

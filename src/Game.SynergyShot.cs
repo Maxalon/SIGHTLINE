@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace Sightline;
+
+public partial class Game
+{
+    /// Harness hook (screenshot only). SIGHTLINE_SYNSHOT=<what>[:<frames>]: an offer screen (perk, spec, boon, shop) with a
+    /// started synergy on it, or a payoff on the board, given <frames> before the picture: fire, pack, relay, box, volley, vanish; aim = PACK HUNT and KILL BOX on the aim card.
+    public void DebugSynergyOffer(string what)
+    {
+        var squad = _run.Squad; Unit Of(string cls) { var u = squad.Find(p => p.Cls == cls) ?? squad[0]; u.Cls = cls; return u; }
+        foreach (var p in squad) p.Rank = Math.Max(p.Rank, 4);
+        _run.Doctrines.Clear();
+        if (what == "shop") { DebugShop(); _run.Doctrines.AddRange(new[] { UpId.PackHunt, UpId.Wildfire }); var o = ShopOffer(); o[^1] = UtilBase + ShopUtils.Length; o[^2] = UtilBase + ShopUtils.Length + 1; return; }
+        _run.Mission = 2; _run.DebriefSurvivors(); _run.PendingPerks.Clear(); _run.PendingSpecs.Clear(); _run.BoonOffer.Clear(); _shopDone = true;
+        var a = Of(what == "perk" ? "SHARPSHOOTER" : "RANGER"); a.Ups.RemoveAll(i => Synergy.Knows(i));
+        if (what == "perk") { _run.Doctrines.AddRange(new[] { UpId.PackHunt, UpId.Wildfire }); a.Ups.Add(UpId.Shadow); squad.First(p => p != a).Ups.Add(UpId.Tracer); _run.PendingPerks.Add(new PerkOffer { Unit = a, A = UpIds.Relay, B = UpIds.Vanish, C = Perk.Marksman, HasC = true }); }
+        if (what == "spec") { _run.Doctrines.Add(UpId.Volley); _run.Doctrines.Add(UpId.Fervor); _run.PendingSpecs.Add(new SpecOffer { Unit = a, VA = UpId.Flush, VB = UpId.Shadow }); }
+        if (what == "boon") { a.Ups.Add(UpId.IncRounds); a.Ups.Add(UpId.LeadStorm); Of("GUNNER"); Of("SHARPSHOOTER"); _run.BoonOffer.AddRange(new[] { UpIds.PackHunt, UpIds.Wildfire, UpIds.KillBox }); }
+        Phase = Phase.Barracks;
+    }
+
+    public void DebugSynergyBoard(string what)
+    {
+        DebugArm("flush:4"); ClearModes();
+        var u = Selected; var mates = Players.Where(p => p.Alive && !p.IsVip && p != u).ToList(); var foes = Enemies.Where(e => e.Alive).ToList(); var f = foes[0]; var next = foes[1];
+        _run.Doctrines.Clear(); _run.Doctrines.AddRange(new[] { UpId.Wildfire, UpId.PackHunt, UpId.KillBox, UpId.Volley }); Combat.RefreshRunBoons(_run.ActiveBoons);
+        (f.X, f.Y) = (u.X + 4, u.Y); (next.X, next.Y) = (u.X + 5, u.Y + 1); foreach (var e in new[] { f, next }) { e.MaxHp = e.Hp = 9; e.SyncPos(); }
+        if (what is "pack" or "relay") { f.Marked = true; foreach (var m in mates) XpTouch(m, f); }
+        if (what == "pack") { f.Hp = 1; foreach (var m in mates) m.ActionsLeft = 0; }
+        if (what is "box" or "aim") { f.Pinned = 1; Grid.Tiles[f.X - 1, f.Y] = TileType.LowCover; Grid.ResetCoverHp(); }
+        if (what == "fire") { f.Hp = 1; f.AddStatus(StatusKind.Burning, 1); }
+        if (what == "relay") { f.Hp = 1; mates[0].Ups.Add(UpId.Relay); }
+        if (what == "vanish") { f.Hp = 1; u.Ups.Add(UpId.Vanish); u.FiredFromConcealment = true; }
+        foreach (var e in foes.Skip(2)) { e.X = Math.Min(Grid.W - 1, u.X + 8); e.SyncPos(); }
+        Vision.Refresh(Grid, Players); RefreshContacts(); RecomputeMoveCost();
+        if (what == "aim") { KbCursor = true; CurX = HoverX = f.X; CurY = HoverY = f.Y; HoverValid = true; return; }
+        ShotResult r; int n = 0; do r = Combat.Resolve(Grid, u, f, 60); while (!r.Hit && n++ < 200);
+        if (what == "vanish") r.Odds.Ambush = true;
+        if (what == "volley") { r.Damage = 2; foreach (var m in mates) m.Aim = 300; }
+        Enqueue(new ShotAnim(u, f, r, what == "volley"), Team.Player);
+    }
+}

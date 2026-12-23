@@ -2505,6 +2505,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             static int Weight(string v)
             {
+                if (v.EndsWith(" damage")) return 40;      // PYRE, PACK HUNT: a point of damage outweighs a point of aim
                 int best = -1, n = 0; bool any = false;
                 foreach (char ch in v + " ") { if (char.IsDigit(ch)) { n = n * 10 + (ch - '0'); any = true; } else { if (any) best = Math.Max(best, n); n = 0; any = false; } }
                 return best < 0 ? 30 : best;
@@ -4591,6 +4592,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int bLines = 1;
         foreach (var b0 in run.BoonOffer) bLines = Math.Max(bLines, BoonOfferLineCount(b0));
         int ch = BoonOfferCardH(bLines);
+        bool anyWorks = run.BoonOffer.Any(b => Synergy.WorksWith(run, UpIds.Of(b)) != null);
+        if (anyWorks) ch += WorksRows * WorksRow + 6;
         int totalW = n * cw + (n - 1) * gap;
         int x0 = Cfg.ScreenW / 2 - totalW / 2;
         int y0 = Cfg.ScreenH / 2 - ch / 2 - 10;
@@ -4616,6 +4619,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // description (word-wrapped)
             foreach (var (line, dy) in WrapLines(BoonDef.Desc(boon), BoonOfferBodyW, BoonOfferFs, 0))
                 Cfg.Text(line, new Vector2((int)r.X + 18, (int)r.Y + BoonOfferBodyTop + dy), BoonOfferFs, 1f, Pal.TxtDim);
+            DrawWorksWith(Synergy.WorksWith(run, UpIds.Of(boon)), r.X + 18, BoonOfferBodyW, r.Y + ch - BoonOfferChooseUp - 6, false);
             Cfg.Text("[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
         }
@@ -5888,7 +5892,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// then the weapon mods, then the dynamic COUNTER-PREP slot).
     static string ShopIconId(int item)
     {
-        if (Game.IsModItem(item)) return "mod";
+        if (Game.IsModItem(item) || Upgrades.Of(Game.GearOf(item))?.Kind == UpKind.Mod) return "mod";
         if (item == Game.PrepItem) return "prep";
         if (item >= Game.UtilBase) return Game.GearOf(item) == UpId.Frag ? "frag" : "util";
         if (Game.GearOf(item) == UpId.UtilityRig) return "util";
@@ -6416,9 +6420,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         PerkBtnA = new Rectangle(x + 20, cy, cw, ch);
         PerkBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
         PerkBtnC = off.HasC ? new Rectangle(x + 20 + (cw + gap) * 2, cy, cw, ch) : default;
-        DrawPerkCard(PerkBtnA, off.A, off.Unit);
-        DrawPerkCard(PerkBtnB, off.B, off.Unit);
-        if (off.HasC) DrawPerkCard(PerkBtnC, off.C, off.Unit);
+        DrawPerkCard(PerkBtnA, off.A, off.Unit, g.RunState);
+        DrawPerkCard(PerkBtnB, off.B, off.Unit, g.RunState);
+        if (off.HasC) DrawPerkCard(PerkBtnC, off.C, off.Unit, g.RunState);
 
         int left = g.RunState.PendingPerks.Count - 1;
         string foot = left > 0 ? $"{left} more promotion(s) to assign" : "Click a perk to continue";
@@ -6519,7 +6523,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
     }
 
-    static void DrawPerkCard(Rectangle r, Perk p, Unit u = null)
+    // ---- WORKS WITH: the line on every upgrade card that has a partner in the squad (Synergy.WorksWith) ----
+    public const int WorksFs = 12, WorksRow = 15, WorksRows = 2;
+    /// Drawn upwards from `bottom`: the last row sits just above it.
+    static void DrawWorksWith(string text, float x, float w, float bottom, bool centre)
+    {
+        if (text == null) return;
+        var rows = WrapText(text, WorksFs, (int)w);
+        if (rows.Count > WorksRows) { rows[WorksRows - 1] = Clip(rows[WorksRows - 1] + " " + rows[WorksRows], WorksFs, (int)w); rows.RemoveRange(WorksRows, rows.Count - WorksRows); }
+        for (int i = 0; i < rows.Count; i++)
+            Cfg.Text(rows[i], new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(rows[i], WorksFs, 1f).X / 2) : (int)x, (int)bottom - (rows.Count - i) * WorksRow), WorksFs, 1f, Pal.VipGold);
+    }
+
+    static void DrawPerkCard(Rectangle r, Perk p, Unit u = null, Run run = null)
     {
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
         Raylib.DrawRectangleRounded(r, 0.08f, 8, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
@@ -6545,7 +6561,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // what the card has in common with the soldier: the reason to take it over the other two
         Tag shared = u != null && Run.RankTrack ? Tags.Of(p) & Run.OwnedTags(u) : Tag.None;
-        if (shared != Tag.None)
+        string works = u != null ? Synergy.WorksWith(run, UpIds.Of(p), u) : null;
+        if (works != null) DrawWorksWith(works, r.X + 10, r.Width - 20, r.Y + r.Height - 38, true);
+        else if (shared != Tag.None)
         {
             string fits = Clip("FITS: " + shared.ToString().ToUpperInvariant(), 12, (int)r.Width - 20);
             Cfg.Text(fits, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(fits, 12, 1f).X / 2), (int)(r.Y + r.Height - 54)), 12, 1f, Pal.VipGold);
@@ -6593,7 +6611,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawSpecChooser(Game g, SpecOffer off)
     {
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        int w = 680, h = 452;
+        int w = 680, h = 496;
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("specchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6618,19 +6636,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int cw = SpecCardW, ch = SpecCardH, cy = y + 196, gap = 20;
         SpecBtnA = new Rectangle(x + 20, cy, cw, ch);
         SpecBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
-        DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A));
-        DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B));
+        DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A), off.Unit, g.RunState);
+        DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B), off.Unit, g.RunState);
 
         string foot = "This choice is permanent for this soldier";
         Cfg.Text(foot, new Vector2(x + w / 2 - (int)Cfg.Measure(foot, 12, 1f).X / 2, y + h - 26), 12, 1f, Pal.TxtDim);
     }
 
-    const int SpecCardW = 310, SpecCardH = 208;
+    const int SpecCardW = 310, SpecCardH = 252;
     static string SpecCardText(Up row) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text;
     /// The words end above the SELECT line.
-    public static bool SpecCardFits(Up row) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row), 13, SpecCardW - 24) * 17 <= SpecCardH - 30;
+    public static bool SpecCardFits(Up row) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row), 13, SpecCardW - 24) * 17 <= SpecCardH - 34 - WorksRows * WorksRow;
 
-    static void DrawSpecCard(Rectangle r, UpId id)
+    static void DrawSpecCard(Rectangle r, UpId id, Unit u = null, Run run = null)
     {
         var row = Upgrades.Of(id);
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
@@ -6657,6 +6675,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 13, 1f).X / 2), dy0 + li * 17),
                 13, 1f, Pal.TxtDim);
 
+        DrawWorksWith(Synergy.WorksWith(run, id, u), r.X + 12, r.Width - 24, r.Y + r.Height - 32, true);
         Cfg.Text("SELECT", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("SELECT", 13, 1f).X / 2), (int)(r.Y + r.Height - 28)), 13, 1f, hover ? Pal.Accent : Pal.TxtDim);
     }
 

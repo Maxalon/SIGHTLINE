@@ -415,7 +415,7 @@ public static class Codex
     static List<CodexEntry> BoonEntries()
     {
         var e = new List<CodexEntry>();
-        foreach (Boon b in Enum.GetValues(typeof(Boon)))
+        foreach (var b in BoonDef.All)
             e.Add(new CodexEntry { Title = BoonDef.Name(b), Code = BoonDef.Code(b), Desc = BoonDef.Desc(b) });
         return e;
     }
@@ -463,6 +463,7 @@ public static class Codex
         var e = new List<CodexEntry>();
         foreach (WeaponMod m in Enum.GetValues(typeof(WeaponMod)))
             e.Add(new CodexEntry { Title = WeaponModDef.Name(m), Code = Gear.Slots ? "MOD" : WeaponModDef.Code(m), Desc = WeaponModDef.Desc(m) });
+        foreach (var row in Upgrades.All.Where(u => u.Kind == UpKind.Mod && u.Id >= UpId.IncRounds)) e.Add(new CodexEntry { Title = row.Name, Code = "MOD", Desc = row.Text });
         if (!Gear.Slots) return e;
         e.Insert(0, new CodexEntry { Title = "SLOTS", Code = "WHO WEARS WHAT", Desc =
             $"A soldier has a MOD slot (a second from rank {Gear.ModRank}), two UTILITY slots (the second from rank {Gear.UtilRank}) and a RIG slot. You choose " +
@@ -588,7 +589,7 @@ public static class Codex
             if (!PerkDef.IsOffered(p) && !marked) fails.Add($"PERK:{p} unofferable but not marked retired");
             if (PerkDef.IsOffered(p) && marked)   fails.Add($"PERK:{p} offered but marked retired");
         }
-        foreach (Boon b in Enum.GetValues(typeof(Boon)))       Chk("BOON", b.ToString(), BoonDef.Name(b), BoonDef.Desc(b));
+        foreach (var b in BoonDef.All)                         Chk("BOON", b.ToString(), BoonDef.Name(b), BoonDef.Desc(b));
         foreach (Contract c in Enum.GetValues(typeof(Contract))) Chk("CONTRACT", c.ToString(), ContractDef.Name(c), ContractDef.Desc(c));
         foreach (Spec s in Enum.GetValues(typeof(Spec)))
         {
@@ -598,6 +599,7 @@ public static class Codex
         foreach (Scar s in Enum.GetValues(typeof(Scar)))       Chk("SCAR", s.ToString(), ScarDef.Name(s), ScarDef.Desc(s));
         foreach (Trait t in Enum.GetValues(typeof(Trait)))     Chk("TRAIT", t.ToString(), TraitDef.Name(t), TraitDef.Desc(t));
         foreach (WeaponMod m in Enum.GetValues(typeof(WeaponMod))) Chk("WEAPONMOD", m.ToString(), WeaponModDef.Name(m), WeaponModDef.Desc(m));
+        foreach (var row in Upgrades.All.Where(u => u.Kind == UpKind.Mod)) Chk("MOD", row.Code, row.Name, row.Text);
         foreach (StatusKind k in Enum.GetValues(typeof(StatusKind))) Chk("STATUS", k.ToString(), StatusDef.Name(k), StatusDesc(k));
         foreach (Objective o in Enum.GetValues(typeof(Objective))) Chk("OBJECTIVE", o.ToString(), ObjectiveName(o), ObjectiveDesc(o));
 
