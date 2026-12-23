@@ -20889,3 +20889,23 @@ CLASSVERBTEST has a drawn house now, seen red first. PIERCE goes through walls b
 
 **A test that depended on luck.** HOLOTEST (C) looked at the unscanned lattice of whichever biome the dice gave, and
 STEEL and TUNDRA were over its limit (113 of 110). The lattice is dimmer, and the leg looks at all eight.
+
+## PIECES THAT WORK TOGETHER (2026-12-23, power curve step 8, base `0f32e415`)
+
+Ten rows instead of the spec's long list: INCENDIARY and TRACER ROUNDS; PYRE, RELAY, LEAD STORM, VANISH; the doctrines
+WILDFIRE, PACK HUNT, KILL BOX, VOLLEY. They form five named synergies (`Synergy.cs`, `Game.Synergies.cs`): WOLF PACK,
+WILDFIRE, KILL BOX, HAMMER AND ANVIL, GHOST. Offer cards say WORKS WITH what the squad owns, offers lean toward a
+partner, and each payoff is named on the board. A doctrine that needs a partner is dealt only to a squad that has one.
+
+**It did not make builds matter more.** Focus minus random is +7.7 points with the content and +9.6 without (heat 4, 480
+slots, difference -1.9 ± 3.6). Matched starting kits beat mismatched ones by only 0.28 missions (p .037). The total effect
+at heat 4 is -3.5 (random, p .20) and -5.4 (focus, p .056); at heat 0 nothing measurable. Three designs were tried. The
+first paid with damage on the target and cost the focused build 20 points, because a foe dies in one or two hits. The
+shipped one pays on the next foe, with actions and pins. The larger cause is displacement: as a gift at the start
+FORTIFIED is worth +19 and RAPID DEPLOY +16, and every new doctrine takes such a pick.
+
+**Shipped anyway**, for the choices and the moments on the board, not for a number: no row is worth more than 8 points, and
+the difficulty is re-tuned in program item 7. `SIGHTLINE_UPOFF=IRD,TRC,PYE,RLY,LDS,VNS,WLD,PKH,KBX,VLY` turns it off.
+
+The gate caught a save bug: a new doctrine on offer vanished when the window was closed in the barracks, because the loader
+knew only the frozen enum. Test: `SIGHTLINE_SYNERGYTEST`. Tables: `docs/measurements/power-step8-2026-12/README.md`.
