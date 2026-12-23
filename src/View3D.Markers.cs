@@ -31,7 +31,7 @@ public static partial class View3D
         return u.IsBoss || u.Cls == "ELITE" ? Mark.Boss : Mark.Alert;
     }
 
-    static readonly Color DormantInk = Pal.RGBA(150, 166, 186);
+    static readonly Color DormantInk = Pal.RGBA(172, 187, 206);
 
     static Color MarkInk(Mark m) => m switch
     {

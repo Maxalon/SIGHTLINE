@@ -431,44 +431,10 @@ public static class Renderer
                 // case — a single covered gun at poor odds — is still fully reported by the hover
                 // card, so nothing is hidden from a player who asks; it is only kept off the board.
                 if (!c.Exposed && c.Guns < 2 && c.BestHit < 50) continue;
-                // A DANGER METER, not a scatter of ticks: 1-3 bottom-aligned bars of rising height
-                // in the tile's top-right corner, read exactly like signal strength. The first
-                // draft stacked 1-3 separate triangles down the tile edge and, across 80+ reachable
-                // tiles, that read as speckled TEXTURE rather than as a number (own squint test).
-                // One compact glyph per tile whose SILHOUETTE grows with the count keeps the count
-                // legible at a squint, survives greyscale/SIGHTLINE_CB, and leaves the board calm.
-                // TWO CHANNELS, because count alone is not danger. The BAR COUNT is the honest
-                // number of guns (that is the blind spot T2 exists to fix); the INTENSITY is how
-                // hard the best of them actually shoots, straight off the forecast's BestHit. So a
-                // tile in cover from two distant rifles sits at the bottom of the range and a tile
-                // three flankers can hit at 90% burns — which is what the eye needs at a squint.
-                // A first draft keyed intensity to the count and the whole reachable set read as
-                // one uniform red speckle (own squint test on the mission-2 capture).
-                //
-                // STATIC alpha (no Raylib.GetTime pulse): standing information about the ground,
-                // not an alarm — ~50 breathing glyphs is exactly the motion noise 3.C warns about,
-                // and it keeps one more clock read out of the renderer. SIMPLE keeps its pulse.
+                // One plate per dangerous tile, hotter the harder the best gun shoots. The count and the
+                // odds are on the hover card; on the board this only has to say "not there".
                 float heat = Util.Clamp((c.BestHit - 15) / 65f, 0f, 1f);   // ~15% -> floor, ~80%+ -> full
-                float a = 0.16f + 0.60f * heat;
-                Color fill = Raylib.Fade(Pal.Foe, a);
-                Color line = Raylib.Fade(Pal.FoeDk, Math.Min(0.9f, a + 0.20f));
-                const float bw = 3.5f, gap = 1.5f;
-                float baseY = r.Y + 18f, rx = r.X + r.Width - 6f;
-                for (int i = 0; i < tier; i++)
-                {
-                    float hgt = 4f + i * 4f;                                // 4 / 8 / 12 px
-                    var bar = new Rectangle(rx - (tier - i) * (bw + gap) + gap, baseY - hgt, bw, hgt);
-                    Raylib.DrawRectangleRec(bar, fill);
-                    Raylib.DrawRectangleLinesEx(bar, 0.8f, line);
-                }
-                // FLANK: a foot-rule the bars stand on — "your cover does nothing on this tile".
-                // A second, non-hue channel welded to the same glyph, so it can't read as a 4th bar.
-                if (c.Flanked)
-                {
-                    float wdt = tier * (bw + gap) + 1f;
-                    Raylib.DrawRectangleRec(new Rectangle(rx - wdt, baseY + 1.2f, wdt, 1.8f),
-                                            Raylib.Fade(Pal.Foe, Math.Min(0.95f, a + 0.25f)));
-                }
+                Raylib.DrawRectangleRec(new Rectangle(r.X + 5, r.Y + 5, r.Width - 10, r.Height - 10), Raylib.Fade(Pal.Foe, 0.04f + 0.17f * heat));
             }
     }
 

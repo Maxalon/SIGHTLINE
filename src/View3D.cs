@@ -1220,55 +1220,6 @@ public static partial class View3D
         Raylib.DrawTriangle3D(new(a, h, p), new(a, h, q), new(b, h, q), c);
         Raylib.DrawTriangle3D(new(a, h, p), new(b, h, q), new(b, h, p), c);
     }
-    static void GroundOutline(int x, int y, float h, float inset, Color c)
-    {
-        float a = x + inset, b = x + 1 - inset, p = y + inset, q = y + 1 - inset;
-        Raylib.DrawLine3D(new(a, h, p), new(b, h, p), c); Raylib.DrawLine3D(new(b, h, p), new(b, h, q), c);
-        Raylib.DrawLine3D(new(b, h, q), new(a, h, q), c); Raylib.DrawLine3D(new(a, h, q), new(a, h, p), c);
-    }
-
-    /// The interactive feedback a tactics game cannot be played without: where can I go, what will
-    /// I walk, what am I pointing at. Deliberately NOT a port of Renderer.cs's ~480 2D draw calls —
-    /// this is the short list that turns "a picture of a board" into "a board you can act on", and
-    /// everything else (roster, action bar, cards, numbers) is screen-space HUD that already works
-    /// unchanged because it never knew about the board's projection in the first place.
-    static void DrawOverlays(Game g)
-    {
-        float Top(int x, int y) => TierH * g.Grid.HeightAt(x, y) + 0.03f;
-
-        // MOVE RANGE — every tile the selected soldier can reach this turn.
-        if (g.MoveCost != null && g.Selected != null)
-            for (int y = 0; y < g.Grid.H; y++)
-                for (int x = 0; x < g.Grid.W; x++)
-                {
-                    if (g.MoveCost[x, y] < 0) continue;
-                    if (Vision.At(x, y) == Vision.Unseen) continue;
-                    bool dash = g.MoveCost[x, y] > g.Selected.MoveBudget;   // second-action reach
-                    // Quiet FILL, legible EDGE. The move overlay is a plate lying on lit geometry,
-                    // so a heavy alpha buries the terrain this view exists to show. Carry the
-                    // information in the outline and let the fill only group it.
-                    var c = dash ? Fade(Pal.Accent, 0.07f) : Fade(Pal.Friend, 0.09f);
-                    GroundQuad(x, y, Top(x, y), 0.08f, c);
-                    GroundOutline(x, y, Top(x, y) + 0.002f, 0.08f, Fade(dash ? Pal.Accent : Pal.Friend, 0.30f));
-                }
-
-        // PATH PREVIEW — the actual walk, not a straight line to the cursor.
-        if (g.PathPreview.Count > 0)
-        {
-            Vector3 prev = default; bool have = false;
-            foreach (var (px, py) in g.PathPreview)
-            {
-                var pt = new Vector3(px + 0.5f, Top(px, py) + 0.04f, py + 0.5f);
-                if (have) Raylib.DrawLine3D(prev, pt, Pal.Accent);
-                Raylib.DrawCube(pt, 0.10f, 0.02f, 0.10f, Pal.Accent);
-                prev = pt; have = true;
-            }
-        }
-
-        // HOVER — the tile under the cursor, always drawn last so it wins.
-        if (g.HoverValid)
-            GroundOutline(g.HoverX, g.HoverY, Top(g.HoverX, g.HoverY) + 0.006f, 0.02f, Pal.Txt);
-    }
 
     // ══════════════════ P34 — THE BOARD-PIXEL BRIDGE ══════════════════
     /// The whole `Fx` layer and every `Anim` draw in this game work in BOARD-PIXEL space: the 2D
@@ -1388,6 +1339,8 @@ public static partial class View3D
         Raylib.EndMode3D();
         DrawMarkers(g.Grid, AllUnits(g), cam);
         DrawUnitState(g, AllUnits(g), cam);
+        DrawSightLines(g, cam);
+        DrawShields(g, cam);
         DrawFxLayer(g, cam);
     }
 
