@@ -430,6 +430,7 @@ public class ShotAnim : Anim
         {
             _impact = D.Pos;
             D.Hp -= Res.Damage;
+            g.XpTouch(A, D);
 
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
             if (A.Team == Team.Player && D.Team == Team.Enemy) Upgrades.Fire(Hook.Hit, new UpCtx(g, A, D));
@@ -760,6 +761,7 @@ public class GrenadeAnim : Anim
             // (losing a soldier/VIP from full to one frag); enemies are not protected.
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);
             u.Hp -= dmg;
+            g.XpTouch(Thrower, u);
             u.Flash = 1f;
             u.FlinchAnim = 1f;       // the blast rocks them (Renderer hit-flinch); decays in Game.Update
             var kick = u.Pos - _to;

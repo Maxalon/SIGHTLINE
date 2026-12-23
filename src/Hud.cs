@@ -5274,7 +5274,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var squad = run.Squad;
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.85f));
 
-        int w = 700;
+        int w = Xp.ByKills ? 700 : 900;
         int rows = squad.Count;
         const int rowPitch = 44;   // tightened so a full 6-soldier roster + debrief + map fits 800px tall
         // W12 — the campaign map is SIZED TO FIT: the fixed content above it is measured, and the
@@ -6223,7 +6223,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
                     ? g.RunState.BonusPerkCandidates() : new System.Collections.Generic.List<Unit>();
         bool pickWho = whoList.Count > 1;
-        string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}  -  {off.Unit.Cls}  -  "
+        string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}{(off.Bonus || Xp.ByKills ? "" : $" ({off.Unit.Xp} XP)")}  -  {off.Unit.Cls}  -  "
                    + (pickWho ? "CHOOSE THE SOLDIER, THEN THE PERK" : "CHOOSE A PERK");
         Cfg.Text(sub, new Vector2(x + w / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y + 64), 14, 1f, Pal.TxtDim);
 
@@ -6531,7 +6531,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Renderer.DrawCodexGlyph(u.Cls, new Vector2(x + 21, y + 20), benched ? Raylib.Fade(Pal.Friend, 0.45f) : Pal.Friend, 0.95f);
         Cfg.Text(u.Name, new Vector2(x + 40, y + 5), 18, 1f, benched ? Pal.TxtDim : Pal.Txt);
         // class is always on the row so benching is an informed choice; WOUND is flagged in red.
-        string rankLine = $"{u.RankName}  -  {u.Cls}";
+        string rankLine = $"{u.RankName} - {u.Cls}";
         if (u.Wound > 0) rankLine += $"  WOUNDED({u.Wound})";
         Cfg.Text(rankLine, new Vector2(x + 40, y + 23), 12, 1f, u.Wound > 0 ? Pal.Foe : (benched ? Pal.TxtDim : Pal.Accent));
         // earned perks (compact 3-letter codes) trail the rank line on the same baseline so they
@@ -6542,13 +6542,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string codes = string.Join(" ", u.Perks.ConvertAll(PerkDef.Code));
             // W9: 9px -> 11px floor. Budget re-fit: the left block runs from x+40 (past the W12
             // glyph) to the HP lane at x+w-400 (w=640 rows), so the codes get what remains.
-            codes = Clip(codes, 12, Math.Max(0, 182 - rlw));
+            codes = Clip(codes, 12, Math.Max(0, Xp.ByKills ? 182 - rlw : w - 516 - 56 - rlw));
             Cfg.Text(codes, new Vector2(x + 40 + rlw + 8, y + 24), 12, 1f, benched ? Pal.RGBA(60, 92, 70) : Pal.Good);
         }
 
         // ---- three clean stat lanes on the right (HP | KILLS | STATUS+PILL) ----
         // lane anchors are defined relative to the pill on the far right so they can't drift into it.
-        const int pillW = 76, statusW = 64, killsW = 96, hpW = 132;
+        const int pillW = 76, statusW = 64; int killsW = Xp.ByKills ? 96 : 252, hpW = Xp.ByKills ? 132 : 100;
         int pillX   = x + w - pillW - 8;
         int statusX = pillX - statusW - 8;
         int killsX  = statusX - killsW - 8;
@@ -6566,11 +6566,21 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         Cfg.Text($"{u.Hp}/{u.MaxHp} HP", new Vector2(hpX, y + 23), 12, 1f, Pal.TxtDim);
 
-        // KILLS lane: kills count over rank progress, stacked with proper line spacing.
-        Cfg.Text($"{u.Kills} kills", new Vector2(killsX, y + 6), 12, 1f, benched ? Pal.TxtDim : Pal.Txt);
-        int toNext = g.RunState.KillsToNext(u);
-        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : $"{toNext} to rank up";
-        Cfg.Text(prog, new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+        // XP lane: what the mission paid and how far the next rank is, over WHERE it came from.
+        int toNext = Xp.ToNext(u);
+        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : Xp.ByKills ? $"{toNext} to rank up" : $"{toNext} to {Run.Ranks[u.Rank + 1]}";
+        if (Xp.ByKills)
+        {
+            Cfg.Text($"{u.Kills} kills", new Vector2(killsX, y + 6), 12, 1f, benched ? Pal.TxtDim : Pal.Txt);
+            Cfg.Text(prog, new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+        }
+        else
+        {
+            string got = u.XpLast == null ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
+            Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, u.XpLast == null ? Pal.Txt : Pal.Good);
+            Cfg.Text(prog, new Vector2(killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, y + 7), 12, 1f, Pal.Txt);
+            Cfg.Text(u.XpLast == null ? "new to the squad" : Xp.Sources(u), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+        }
 
         // STATUS lane: DEPLOYED green / BENCHED grey, vertically centered next to the pill.
         // W9: a SCARRED soldier's lane shows the REHAB chip instead (buy one scar off for salvage) —

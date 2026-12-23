@@ -2191,7 +2191,7 @@ public static partial class Mission
             3 => MakeSoldier(name, "CORPSMAN", WeaponKind.Smg, 7, 62, 8),
             _ => MakeSoldier(name, "GUNNER", WeaponKind.Lmg, 10, 58, 6),
         };
-        u.Kills = Math.Max(0, (Run.Pace(mission) - 1) / 2);   // C1: paced
+        if (Xp.ByKills) u.Kills = Math.Max(0, (Run.Pace(mission) - 1) / 2);   // else Run.CatchUp. C1: paced
         return u;
     }
 

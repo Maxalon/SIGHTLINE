@@ -730,6 +730,7 @@ public static partial class SaveGame
         Scars = u.Scars.ConvertAll(s => (int)s),
         VendettaFaction = (int)u.VendettaFaction,
         NearDeathCount = u.NearDeathCount,
+        Xp = u.Xp, XpLast = u.XpLast?.ToList(),
     };
 
     /// Rebuild a Unit from a persisted UnitDto (Team.Player, Alive, weapon mods re-baked, ammo seeded).
@@ -778,6 +779,9 @@ public static partial class SaveGame
         AddDefined(u.Scars, d.Scars);
         u.VendettaFaction = EnumOr(d.VendettaFaction, Faction.None);
         u.NearDeathCount = Math.Max(0, d.NearDeathCount);
+        // a rank from before XP is worth what that rank costs
+        u.Xp = Math.Max(Math.Clamp(d.Xp, 0, 9999), Sightline.Xp.Need[u.Rank]);
+        if (d.XpLast?.Count == Sightline.Xp.Source.Length) u.XpLast = d.XpLast.ConvertAll(v => Math.Clamp(v, 0, 999)).ToArray();
         return u;
     }
 
@@ -1088,6 +1092,8 @@ public static partial class SaveGame
         public List<int> Scars = new();   // append-only: W5 trauma scars (old saves default empty)
         public int VendettaFaction;       // append-only: faction that scarred this soldier (old saves default 0 == None)
         public int NearDeathCount;        // append-only: survived near-deaths (old saves default 0)
+        public int Xp;                    // append-only: rank currency; a save without it is lifted to its rank's cost
+        public List<int> XpLast;          // append-only: the last mission's XP by source
     }
 
     internal class CardDto
@@ -1118,7 +1124,7 @@ public static partial class SaveGame
             {
                 Name = "VEGA", Cls = "ASSAULT", Team = Team.Player,
                 Hp = 4, MaxHp = 11, Aim = 78, Mobility = 8,
-                Weapon = Weapon.Make(WeaponKind.Rifle), Kills = 7, Rank = 3, BonusGrenades = 2,
+                Weapon = Weapon.Make(WeaponKind.Rifle), Kills = 7, Rank = 3, Xp = 61, XpLast = new[] { 15, 3, 2, 4 }, BonusGrenades = 2,
                 CustomTag = "BREACHER", Wound = 2,
             };
             a.Benched = true;
@@ -1183,7 +1189,7 @@ public static partial class SaveGame
             if (got.Fallen.Count != 1 || got.Fallen[0] != "DOWNED-GUY") fails.Add("fallen");
             var g0 = got.Squad[0];
             if (g0.Name != a.Name || g0.Cls != a.Cls || g0.Hp != a.Hp || g0.MaxHp != a.MaxHp ||
-                g0.Aim != a.Aim || g0.Mobility != a.Mobility || g0.Kills != a.Kills || g0.Rank != a.Rank)
+                g0.Aim != a.Aim || g0.Mobility != a.Mobility || g0.Kills != a.Kills || g0.Rank != a.Rank || g0.Xp != a.Xp || g0.XpLast?.Sum() != 24)
                 fails.Add("unit0Stats");
             if (g0.Weapon.Kind != WeaponKind.Shotgun) fails.Add("weapon");   // ARMORY re-arm persists
             if (g0.BonusGrenades != 2) fails.Add("bonusGrenades");

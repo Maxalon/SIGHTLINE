@@ -149,6 +149,7 @@ echo -n "SAVETEST   : "; verdict "$(SIGHTLINE_SAVETEST=1 run | grep -oE "SAVETES
 echo -n "AITEST     : "; verdict "$(SIGHTLINE_AITEST=1 run | grep -oE "AITEST: (PASS|FAIL)" | head -1)"
 echo -n "REFBOTTEST : "; verdict "$(SIGHTLINE_REFBOTTEST=1 run | grep -oE "REFBOTTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOTVERBTEST: "; verdict "$(SIGHTLINE_BOTVERBTEST=1 run | grep -oE "BOTVERBTEST: (PASS|FAIL)" | head -1)"
+echo -n "XPTEST : "; verdict "$(SIGHTLINE_XPTEST=1 run | grep -oE "XPTEST: (PASS|FAIL)" | head -1)"
 echo -n "UPTEST : "; verdict "$(SIGHTLINE_UPTEST=1 run | grep -oE "UPTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIGUNSTEST : "; verdict "$(SIGHTLINE_AIGUNSTEST=1 run | grep -oE "AIGUNSTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIMARCHTEST: "; verdict "$(SIGHTLINE_AIMARCHTEST=1 run | grep -oE "AIMARCHTEST: (PASS|FAIL)" | head -1)"

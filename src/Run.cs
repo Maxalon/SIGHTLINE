@@ -1677,8 +1677,8 @@ public class Run
     /// screen shows them; the endless heartbeat clears Report per beat).
     public void PromoteEligible(Unit u)
     {
-        // promotions: advance rank while kills clear the next threshold
-        while (u.Rank < Ranks.Length - 1 && u.Kills >= KillReq[u.Rank + 1])
+        // promotions: advance rank while the soldier's XP clears the next threshold
+        while (Xp.RankDue(u))
         {
             u.Rank++;
             var offer = MakePerkOffer(u);
@@ -1817,10 +1817,11 @@ public class Run
 
             u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false;
 
-            // CONTRACT "IRON VETERANS": the few grow fast. Each surviving soldier banks +1 bonus
+            // CONTRACT "IRON VETERANS" under SIGHTLINE_XP=kills (the XP is paid by Game.PayMissionXp):
+            // the few grow fast. Each surviving soldier banks +1 bonus
             // promotion-kill credit per mission cleared (the recruit backfill below is also disabled
             // under this contract), so a small squad ranks up quicker. Inert as None.
-            if (Contract == Contract.IronVeterans) u.Kills += 1;
+            if (Contract == Contract.IronVeterans && Xp.ByKills) u.Kills += 1;
 
             // promotions + the one-time SPECIALIZE fork (extracted to PromoteEligible so
             // LAST STAND's mid-stand FIELD PROMOTION heartbeat shares the exact same beat).
@@ -1863,6 +1864,7 @@ public class Run
         // Heat "RELENTLESS" (rung 7) turns OFF all reinforcements — casualties permanently shrink
         // the roster for the run. CONTRACT "IRON VETERANS" does the same (no backfill at all): a wipe
         // genuinely shrinks the squad, the survivors are stronger (faster ranks above). Inert as None.
+        int bestXp = BestXp(Mission);
         bool noBackfill = Heat.NoReinforcements(HeatLevel) || Contract == Contract.IronVeterans;
         if (noBackfill)
         {
@@ -1881,8 +1883,8 @@ public class Run
                     // the conscript ranks (and its perk offer lands) in THIS barracks visit — the
                     // deepest failure path must not hand a late squad a 0-kill ROOKIE wall.
                     var rec = Sightline.Mission.MakeRecruit(TakenCallsigns(), Mission);
-                    Squad.Add(rec);
-                    Report.Add($"{rec.Name} conscripted  (ROOKIE {rec.Cls})");
+                    CatchUp(rec, bestXp); Squad.Add(rec);
+                    Report.Add($"{rec.Name} conscripted  ({Joined(rec)})");
                     PromoteEligible(rec);
                 }
             }
@@ -1901,8 +1903,8 @@ public class Run
             while (Squad.Count < AttritionFloor)
             {
                 var rec = Sightline.Mission.MakeRecruit(TakenCallsigns(), Mission);
-                Squad.Add(rec);
-                Report.Add($"{rec.Name} drafted to fill the ranks  (ROOKIE {rec.Cls})");
+                CatchUp(rec, bestXp); Squad.Add(rec);
+                Report.Add($"{rec.Name} drafted to fill the ranks  ({Joined(rec)})");
                 PromoteEligible(rec);
             }
             // 2) normal trickle: above the floor, at most RecruitsPerBarracks rookie joins per
@@ -1911,8 +1913,8 @@ public class Run
             while (Squad.Count < RosterMax && added < RecruitsPerBarracks)
             {
                 var rec = Sightline.Mission.MakeRecruit(TakenCallsigns(), Mission);
-                Squad.Add(rec);
-                Report.Add($"{rec.Name} joins the roster  (ROOKIE {rec.Cls})");
+                CatchUp(rec, bestXp); Squad.Add(rec);
+                Report.Add($"{rec.Name} joins the roster  ({Joined(rec)})");
                 PromoteEligible(rec);
                 added++;
             }
@@ -2103,7 +2105,7 @@ public class Run
             if (made >= n) break;
             if (u.IsVip) continue;
             u.Rank = Math.Max(u.Rank, 3);
-            u.Kills = Math.Max(u.Kills, KillReq[3]);
+            Xp.Bank(u, 3);
             int granted = 0;
             foreach (var p in ClassLine(u.Cls))   // deterministic: the line's first two perks
             {
@@ -2126,6 +2128,26 @@ public class Run
         u.Mobility += Upgrades.Flat(UpIds.Of(p), Stat.Mobility);
     }
 
+    /// A soldier who ranks up twice in one visit holds two offers dealt from the same hand. Once `taken`
+    /// is learned it is worth nothing in the second one, so that card is dealt again: by Mix(), never by
+    /// Util.Rng, and the same card on every visit.
+    public void RefreshOffers(Unit u, Perk taken)
+    {
+        if (Xp.ByKills) return;
+        foreach (var o in PendingPerks)
+        {
+            if (o.Unit != u) continue;
+            bool a = o.A == taken, b = o.B == taken, c = o.HasC && o.C == taken;
+            if (!a && !b && !c) continue;
+            bool Free(Perk p) => !u.Perks.Contains(p) && p != o.A && p != o.B && !(o.HasC && p == o.C);
+            var pool = ClassLine(u.Cls).Where(Free).ToList();
+            if (pool.Count == 0) pool = PerkDef.All.Where(Free).ToList();
+            if (pool.Count == 0) continue;
+            var fresh = pool[Mix(StrHash(u.Name), (int)taken * 131 + u.Perks.Count) % pool.Count];
+            if (a) o.A = fresh; else if (b) o.B = fresh; else o.C = fresh;
+        }
+    }
+
     // fallback when a maxed-out soldier ranks up with no perks left to offer
     static string ApplyStatBoost(Unit u, int rank)
     {
@@ -2137,10 +2159,23 @@ public class Run
         }
     }
 
-    public int KillsToNext(Unit u)
+    static string Joined(Unit rec) => Xp.ByKills ? $"ROOKIE {rec.Cls}" : $"{rec.Cls}, {rec.Xp} XP";
+
+    /// The best XP on the roster; with nobody left to measure by, what the cleared missions alone paid.
+    public int BestXp(int cleared)
     {
-        if (u.Rank >= Ranks.Length - 1) return 0;
-        return Math.Max(0, KillReq[u.Rank + 1] - u.Kills);
+        int best = 0;
+        foreach (var u in Squad) if (!u.IsVip && u.Xp > best) best = u.Xp;
+        return best > 0 ? best : Xp.Mission * Math.Max(0, cleared);
+    }
+
+    /// RECRUIT CATCH-UP: a replacement joins with half the XP of the squad's best soldier and picks its
+    /// backlog in this same barracks. Late losses hurt for a mission, not for the rest of the run.
+    /// `best` is read BEFORE the first of several recruits joins.
+    public static void CatchUp(Unit rec, int best)
+    {
+        if (Xp.ByKills) return;   // Mission.MakeRecruit seeded kills instead
+        rec.Xp = Math.Max(rec.Xp, best / 2);
     }
 
     /// A short ASCII intel hint for a mission node — shown on the campaign map so the

@@ -2438,6 +2438,7 @@ public partial class Game
         { u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false; u.BondAura = false; u.ConsecutiveMisses = 0; u.Statuses.Clear(); u.LastDotSource = null;
           u.Downed = u.Stabilized = u.WasDownedThisMission = false; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
         _missionKia.Clear();
+        ClearXpLedger();
         _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
         Scorches.Clear();            // death decals don't carry between missions
         _refundedThisTurn.Clear();   // flank-kill refund is per-turn; clear it for the mission's first turn too (review #2)
@@ -2867,7 +2868,6 @@ public partial class Game
         // balance telemetry: this mission was just cleared (a win). A finished run also ends here.
         TeleMissionWon();
         Stats.EndMission(true, _turnCount, survivors, Enemies.Count(e => !e.Alive), "");
-        if (finished) Stats.EndRun(true, _run.Mission, "", _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
 
         // reward for clearing the chosen deployment.
         // THE FORK PAYS: this used to be `foreach (var u in _run.Squad) u.Hp = u.MaxHp;` RIGHT HERE,
@@ -2881,7 +2881,10 @@ public partial class Game
         // backfills the roster, then calls AutoDeploy() to set the DEFAULT deployment for next
         // mission (best healthy DeployCap; wounded benched). So Benched is now meaningful coming
         // out of the debrief — the player tunes it in the barracks; we must NOT clear it here.
+        PayMissionXp();
         _run.DebriefSurvivors(cardFullHeal);
+        Stats.RecordRoster(_run.Squad, _run.Mission);
+        if (finished) Stats.EndRun(true, _run.Mission, "", _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
 
         // secondary objective (3.9): award bonus intel if the optional goal was met
         if (Secondary != SecondaryKind.None)
@@ -3676,6 +3679,7 @@ public partial class Game
             if (!d.IsVip)
                 foreach (var p in Players) if (p.Alive && p != d && !p.IsVip) p.AllyDown = true;
         }
+        XpFoeDown(d);
         TryFlankKillRefund(d);   // "press the advantage": a player flank-kill refunds an action
         Color c = d.Team == Team.Player ? Pal.Friend : Pal.Foe;
         // team-colored SHATTER: an expanding ring + a radial spark spray + ember clouds, so a
@@ -3929,6 +3933,7 @@ public partial class Game
         if (t == null) return;
         Selected.ActionsLeft -= 1;               // a support action — never ends the turn
         t.Stabilized = true;
+        XpAct(Selected);
         Stats.RecordAction("STABILIZE");         // W2 verb telemetry chokepoint
         Fx.PopText(t.Pos + new Vector2(0, -30), "STABILIZED", Pal.Good, 20f);
         Fx.Burst(t.Pos, Pal.Good, 12, 120f, 0.45f, 3f);
@@ -3962,7 +3967,7 @@ public partial class Game
         // FUL-10 LGD: kills count DOUBLE toward rank — a second credit, the same contract-gated
         // kill-credit family as IronVeterans' debrief bonus. Feats stay single (KillsThisTurn
         // below is untouched). Inert at Contract.None.
-        if (_run != null && _run.Contract == Contract.LivingLegends) killer.Kills++;
+        if (_run != null && _run.Contract == Contract.LivingLegends && Xp.ByKills) killer.Kills++;   // XP: Game.XpFoeDown
         killer.KillsThisTurn++;
         if (killer.KillsThisTurn >= 2 && !killer.FeatMultiKill)
         { killer.FeatMultiKill = true; FeatBanner(killer, "MULTI-KILL"); }
@@ -4253,6 +4258,7 @@ public partial class Game
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
             u.LastDotSource = "BARREL";   // W2: attribution fallback (BarrelShotAnim isn't a Shot/GrenadeAnim, so killer is anim-less)
             u.Hp -= dmg; u.Flash = 1f; u.FlinchAnim = 1f;
+            if (_barrelCreditTeam == Team.Player) XpTouch(_barrelCreditUnit, u);
             var kick = u.Pos - center;
             if (kick.LengthSquared() > 0.01f) u.Recoil = Vector2.Normalize(kick) * 8f;
             Color c = u.Team == Team.Player ? Pal.Friend : Pal.Foe;
@@ -4703,12 +4709,14 @@ public partial class Game
         // only fills the seats that are empty. Nobody aboard (every wipe off a big board) = the
         // unchanged path.
         var kept = Aboard.Where(a => a.Alive && !a.IsVip).ToList();
+        int bestXp = _run.BestXp(_run.Mission - 1);
         _run.Squad = new List<Unit>(kept);
         var cadreNames = new HashSet<string>(kept.Select(k => k.Name));
         for (int i = kept.Count; i < cap; i++)
         {
             var rec = Mission.MakeRecruit(cadreNames, _run.Mission);
             cadreNames.Add(rec.Name);
+            Run.CatchUp(rec, bestXp);
             _run.Squad.Add(rec);
             _run.PromoteEligible(rec);
         }
@@ -4942,6 +4950,7 @@ public partial class Game
             if (p.Alive && !p.IsVip && Util.ChebyDist(p.X, p.Y, Vip.X, Vip.Y) <= 1)
             {
                 CaptiveLocked = false;
+                XpAct(p);
                 Vip.Mobility = 6;                       // can move now
                 Vip.BeginTurn();                        // give it actions this turn
                 ShowBanner("CAPTIVE FREED", false, Audio.CueFor(Audio.GameEvent.Objective));
@@ -6073,6 +6082,7 @@ public partial class Game
         target.Marked = true;
         // HEADHUNTER fork: this marker ALSO paints squad-wide +crit (only a Headhunter's mark does).
         target.MarkedByHeadhunter = u.HasSpec(Spec.Headhunter);
+        XpTouch(u, target);
         _markedBy = u;                              // remember who marked, to clear it on their next turn
         u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);
         Stats.RecordAction("MARK");   // W2 verb telemetry
@@ -6130,6 +6140,7 @@ public partial class Game
         if (SquadConcealed) BreakConcealment(u);   // a grapple is aggression
         if (!target.Active) ActivatePod(target.PodId);
         Fx.PopText(target.Pos + new Vector2(0, -34), "GRAPPLED", Pal.Friend, 18f);
+        XpTouch(u, target);
         Enqueue(new ShoveAnim(u, target, dx, dy), Team.Player);
         // BREACHER fork: the grapple also STAGGERS — the yanked foe loses overwatch + hunker and takes
         // chip damage (the ShoveAnim already clears OnOverwatch/Hunkered on a successful slide, but
@@ -6157,6 +6168,7 @@ public partial class Game
         Stats.RecordAction("SHOVE");                      // W2 verb telemetry (review fix: no invisible verbs)
         // shoving a dormant pod is aggression -> it wakes (mirrors a shot revealing a pod).
         if (!target.Active) ActivatePod(target.PodId);
+        XpTouch(u, target);
         Enqueue(new ShoveAnim(u, target, dx, dy), Team.Player);
         ShoveMode = false; MarkMode = false; GrappleMode = false; PinMode = false; DragMode = false; VaultMode = false;
     }
@@ -6577,6 +6589,7 @@ public partial class Game
         Selected.ActionsLeft -= 1;
         AimMode = false;
         Stats.RecordAction(HasSabotage ? "PLANT" : "HACK");   // W2 verb telemetry
+        XpAct(Selected);
         if (HasSabotage)
         {
             int i = NearestSabotageSite(Selected);
@@ -6907,6 +6920,7 @@ public partial class Game
             if (Util.ChebyDist(target.X, target.Y, e.X, e.Y) > pinRadius) continue;
             if (e.IsVip && CaptiveLocked) continue;
             e.Pinned = PinTurns;
+            XpTouch(u, e);
             if (!e.Active) ActivatePod(e.PodId);   // suppressing a dormant foe wakes its pod
             Fx.PopText(e.Pos + new Vector2(0, -34), "PINNED", Pal.Foe, 16f);
             Fx.Burst(e.Pos, Pal.Foe, 8, 110f, 0.4f, 3f);
@@ -7004,6 +7018,7 @@ public partial class Game
                     u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft -= 1;
                     Stats.RecordAction("PATCH");                // the FUL-5 PATCH counter
                     Stats.RecordDownRevived();                  // FUL-7 telemetry: a save, not a KIA
+                    XpAct(u);
                     if (u.HasSpec(Spec.FieldSurgeon))
                     {
                         ally.Wound = 0; ally.Statuses.Clear();
@@ -7299,6 +7314,7 @@ public partial class Game
         TickHazards();                    // fire cooks off barrels + reignites units, then decays
         _refundedThisTurn.Clear();        // flank-kill refund is one per soldier per turn
         HackedThisTurn = false;           // the terminal accepts one breach cycle per turn (hold)
+        _hands.Clear();                   // who had a hand in a kill is counted by the round (Game.Xp.cs)
         ClearMarks();                     // a sharpshooter's MARK lasts until the marker's next turn
         ClearPins();                      // a gunner's SUPPRESSING FIRE pin lasts through one enemy turn, then lifts
         UpdateHvtGuard();                 // DECAPITATE: refresh the HVT's guarded state at the boundary (a guard may have moved)
@@ -8338,6 +8354,7 @@ public partial class Game
         Stats.RecordPerk(PerkDef.Code(p));   // balance telemetry (no-op unless Stats.Enabled)
         _run.Report.Add($"{off.Unit.Name} gains {PerkDef.Name(p)}");
         _run.PendingPerks.RemoveAt(0);
+        _run.RefreshOffers(off.Unit, p);
         Audio.Play("select");
     }
 

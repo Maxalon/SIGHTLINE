@@ -616,7 +616,10 @@ public class Unit
     public int ChargeX, ChargeY;     // center tile of the charged 3x3 danger zone
 
     // meta / campaign progression (persists across missions)
-    public int Kills;
+    public int Kills;           // the record; it ranks nobody unless SIGHTLINE_XP=kills
+    public int Xp;              // what ranks are earned with (src/Game.Xp.cs)
+    public int[] XpLast;        // where the last mission's XP came from, by Xp.Source; null = nothing yet
+    public int Missions;        // missions fought and survived (telemetry; not saved)
     public int Rank;            // index into Run.Ranks
     public string RankName => Run.Ranks[Util.Clamp(Rank, 0, Run.Ranks.Length - 1)];
 

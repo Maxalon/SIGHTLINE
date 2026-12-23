@@ -230,6 +230,7 @@ public partial class Game
             // and the guard at the TOP of the Barracks case in Game.Update returns here and spawns
             // the next wave the moment every offer is resolved (it can never fall through to the
             // campaign shop/event/node branches).
+            PayWaveXp();
             bool beatPromote = Wave % 3 == 0;
             bool beatBoon = Wave % 5 == 0;
             if (beatPromote || beatBoon) _run.Report.Clear();   // fresh mid-stand report (no stale debrief)
@@ -442,7 +443,7 @@ public partial class Game
             // fall-through would ChooseNode into a campaign mission from inside the stand).
             foreach (var e in Enemies) { e.Hp = 0; e.Alive = false; }   // wave "cleared"
             var vet = _run.Squad[0];                    // VEGA (ASSAULT): 2-fork spec table
-            vet.Kills = 3;                              // banks ROOKIE -> CORPORAL (KillReq 1, 3)
+            Xp.Bank(vet, 2);                            // banks ROOKIE -> CORPORAL
             vet.Hp = 1;
             int rank0 = vet.Rank, mission0 = _run.Mission;
             int expectHp = Math.Min(vet.MaxHp, 1 + Math.Max(3, vet.MaxHp / 4));   // one sustain, full pre-saturation heal

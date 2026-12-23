@@ -35,7 +35,7 @@ public enum EventOutcomeKind
     CureScar,         // remove the most-scarred soldier's NEWEST scar (BurnScarred's +MaxHp reverts)
     Salvage,          // +Amount META salvage, pended in Run.PendingSalvageReward and paid at run end
     GrantPrep,        // stage counter-prep vs the telegraphed upcoming faction (None -> report line only)
-    RankKills,        // +Amount promotion-kill credit on the greenest soldier (barracks ranks it)
+    RankKills,        // +Amount x Xp.PerOldKill XP on the greenest soldier
     ReleaseSoldier,   // remove the highest-rank soldier (a roster SLOT traded to the economy)
 }
 
@@ -238,7 +238,7 @@ public static class EventCatalog
             Choices = new[]
             {
                 C2("Pay it", "-15 intel; +25 salvage at run end", O(EventOutcomeKind.Intel, -15), O(EventOutcomeKind.Salvage, 25)),
-                C2("Press them back into service", "Greenest soldier +2 kill credit, but SHELL-SHOCKED",
+                C2("Press them back into service", "Greenest soldier +8 XP, but SHELL-SHOCKED",
                    O(EventOutcomeKind.RankKills, 2), O(EventOutcomeKind.GrantScar, sc: Scar.ShellShocked)),
                 C("Refuse", "Walk away - nothing", O(EventOutcomeKind.Nothing)),
             },
@@ -475,7 +475,10 @@ public static class EventCatalog
                     // a free perk: install the first perk the recruit doesn't have
                     foreach (var p in PerkDef.All) if (!rec.Perks.Contains(p)) { rec.Perks.Add(p); break; }
                 }
+                Run.CatchUp(rec, run.BestXp(run.Mission));
+                rec.Xp = Math.Max(rec.Xp, Xp.Need[rec.Rank]);
                 run.Squad.Add(rec);
+                if (!Xp.ByKills) run.PromoteEligible(rec);
                 return $"{rec.Name} ({rec.Cls}) joins the squad" + (o.Veteran ? " as a veteran" : "");
             }
             case EventOutcomeKind.GrantTrait:
@@ -565,8 +568,10 @@ public static class EventCatalog
                 var u = Greenest(run);
                 if (u == null) return "no soldier to press";
                 int amt = Math.Max(1, o.Amount);
-                u.Kills += amt;
-                return $"{u.Name} banks +{amt} kill credit";
+                if (Xp.ByKills) { u.Kills += amt; return $"{u.Name} banks +{amt} kill credit"; }
+                u.Xp += amt * Xp.PerOldKill;
+                run.PromoteEligible(u);
+                return $"{u.Name} earns +{amt * Xp.PerOldKill} XP";
             }
             case EventOutcomeKind.ReleaseSoldier:
             {
@@ -791,7 +796,7 @@ public static class EventCatalog
         // RankKills + GrantScar land on the SAME greenest soldier (the warpension coupling)
         var green = fr.Squad[0];
         Apply(fr, new EventOutcome { Kind = EventOutcomeKind.RankKills, Amount = 2 });
-        if (green.Kills != 2) fails.Add("rankKills");
+        if ((Xp.ByKills ? green.Kills : green.Xp) != (Xp.ByKills ? 2 : 2 * Xp.PerOldKill)) fails.Add("rankKills");
         Apply(fr, new EventOutcome { Kind = EventOutcomeKind.GrantScar, Sc = Scar.ShellShocked });
         if (!green.HasScar(Scar.ShellShocked)) fails.Add("grantScar");
         Apply(fr, new EventOutcome { Kind = EventOutcomeKind.GrantScar, Sc = Scar.ShellShocked });
