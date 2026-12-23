@@ -36,9 +36,11 @@ public enum UpId : ushort
     // gear (Gear.cs)
     Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
     Plating = 430, StimRig = 431, UtilityRig = 432,
+    // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
+    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447, Surge = 448, ScanPulse = 449, Fury = 460, Scythe = 461, CertainShot = 462, FinalFire = 463, MassTriage = 464,
 }
 
-public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig }
+public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
 
 /// What a Mod adds to. Each is read in exactly one rule.
 public enum Stat
@@ -70,7 +72,7 @@ public readonly record struct UpCtx(Game G, Unit Actor, Unit Target);
 
 public sealed record Up(UpId Id, UpKind Kind, string Code, string Name, string Text, Tag Tags,
     string Classes = null, string Flavour = "", int Cost = 0, bool Retired = false, Mod[] Mods = null,
-    Hook Hook = Hook.None, Action<UpCtx> On = null, string Rule = null);
+    Hook Hook = Hook.None, Action<UpCtx> On = null, string Rule = null, int Cd = 0);
 
 /// The shot a condition is asked about.
 public struct ShotCtx { public Unit A, D; public float Dist; public bool HighGround, Flanked; }
@@ -231,7 +233,44 @@ public static class Upgrades
         new(UpId.Plating, UpKind.Rig, "PLT", "BALLISTIC PLATING", "+1 armor: every hit does 1 less", Tag.Armor, Cost: 8, Mods: new[] { M(Stat.Armor, 1) }),
         new(UpId.StimRig, UpKind.Rig, "STM", "STIM RIG", "+3 max HP", Tag.Armor | Tag.Heal, Cost: 8, Mods: new[] { M(Stat.MaxHp, 3) }),
         new(UpId.UtilityRig, UpKind.Rig, "UTL", "UTILITY RIG", "+1 charge in both utility slots", Tag.Blast, Cost: 10, Mods: new[] { M(Stat.Charges, 1) }),
+
+        // second verbs: SERGEANT picks one of the class's two
+        new(UpId.Breach, UpKind.Verb, "BRE", "BREACH", "blow open cover or a walled tile within 4; foes beside it are dazed. 1 action", Tag.Blast | Tag.Close,
+            Classes: "ASSAULT", Flavour: "Doors are for guests.", Cd: 2, Rule: "Game.IssueBreach"),
+        new(UpId.RunAndGun, UpKind.Verb, "RNG", "RUN & GUN", "one more action this turn, for one shot at most. Free", Tag.Move | Tag.Kill,
+            Classes: "ASSAULT", Flavour: "Across the street, through the window.", Cd: 3, Rule: "Game.IssueRunAndGun"),
+        new(UpId.Flush, UpKind.Verb, "FLU", "FLUSH", "a burst that does no harm: a foe within 6 runs 2 tiles away from you, through your squad's overwatch. 1 action, 1 round", Tag.Watch | Tag.Flank,
+            Classes: "RANGER", Flavour: "Make them pick a worse place.", Cd: 2, Rule: "Game.IssueFlush"),
+        new(UpId.Shadow, UpKind.Verb, "SHD", "SHADOW", "unseen for 2 turns by anyone over 3 tiles away; your next shot is an ambush and ends it. 1 action", Tag.Stealth | Tag.Move,
+            Classes: "RANGER", Flavour: "They will swear nobody was there.", Cd: 4, Rule: "Game.HiddenFrom"),
+        new(UpId.Pierce, UpKind.Verb, "PRC", "PIERCE", "one round rolls against everyone on a line, through cover, walls and bodies. Only a hill stops it. 1 action, 1 round", Tag.Long | Tag.Kill,
+            Classes: "SHARPSHOOTER", Flavour: "The wall was only ever a suggestion.", Cd: 3, Rule: "Game.IssuePierce"),
+        new(UpId.KillLane, UpKind.Verb, "KLN", "KILL LANE", "watch one way and fire at the first two moves in it, at full aim. Ends the turn", Tag.Watch | Tag.Still,
+            Classes: "SHARPSHOOTER", Flavour: "Pick a street. Own it.", Cd: 2, Rule: "Game.IssueKillLane"),
+        new(UpId.Sweep, UpKind.Verb, "SWP", "SWEEP", "one shot at each of the nearest 4 foes in a cone 12 long, at -10 aim. 1 action, 2 rounds", Tag.Pin | Tag.Kill,
+            Classes: "GUNNER", Flavour: "Everybody gets one.", Cd: 3, Rule: "Game.IssueSweep"),
+        new(UpId.DigIn, UpKind.Verb, "DIG", "DIG IN", "dig in and watch. Until you move: 2 less damage a hit, and low cover on every side for you and squadmates beside you. Ends the turn", Tag.Still | Tag.Watch,
+            Classes: "GUNNER", Flavour: "This is the wall now.", Cd: 3, Rule: "Combat.DugCover"),
+        new(UpId.Surge, UpKind.Verb, "SUR", "SURGE", "a squadmate beside you gets one more action this turn, and may attack again. 1 action", Tag.Heal | Tag.Kill,
+            Classes: "CORPSMAN", Flavour: "You can sleep when it is quiet.", Cd: 3, Rule: "Game.IssueSurge"),
+        new(UpId.ScanPulse, UpKind.Verb, "SCN", "SCAN PULSE", "for 2 turns the squad sees every hostile within 9 through walls, at +15 aim; their overwatch breaks. Silent. 1 action", Tag.Mark | Tag.Stealth,
+            Classes: "CORPSMAN", Flavour: "Nobody hides from a heartbeat.", Cd: 4, Rule: "Combat.ScanAim"),
+
+        // capstones: CAPTAIN's gift, one use a mission
+        new(UpId.Fury, UpKind.Capstone, "FUR", "FURY", "this turn, each of your next 3 kills gives the action back and lets you attack again. Free", Tag.Kill | Tag.Close,
+            Classes: "ASSAULT", Flavour: "Do not stand between them and the next one.", Rule: "Game.CreditKill"),
+        new(UpId.Scythe, UpKind.Capstone, "SCY", "SCYTHE", "dash, and fire once at each of the first 3 foes you pass within 2 tiles, at full aim from the nearest point. 2 actions, 1 round each", Tag.Move | Tag.Flank,
+            Classes: "RANGER", Flavour: "One street, one breath.", Rule: "Game.RunShots"),
+        new(UpId.CertainShot, UpKind.Capstone, "CRT", "CERTAIN SHOT", "one round at any foe the squad can see, at any range and through anything: it hits, and it crits. 2 actions, 1 round", Tag.Long | Tag.Kill,
+            Classes: "SHARPSHOOTER", Flavour: "It was over before the trigger.", Rule: "Game.CertainDamage"),
+        new(UpId.FinalFire, UpKind.Capstone, "FPF", "FINAL FIRE", "reload, then fire at every move you see on the enemy's turn until the clip is empty. Ends the turn", Tag.Watch | Tag.Still,
+            Classes: "GUNNER", Flavour: "Nobody crosses.", Rule: "Game.IssueFinalFire"),
+        new(UpId.MassTriage, UpKind.Capstone, "TRI", "MASS TRIAGE", "everyone within 4 heals 3, you too, and the downed stand up at 3 HP and act next turn. 1 action", Tag.Heal,
+            Classes: "CORPSMAN", Flavour: "Up. All of you. Up.", Rule: "Game.IssueTriage"),
     };
+
+    /// The rows of one kind a class can be offered, in table order.
+    public static UpId[] ForClass(UpKind kind, string cls) => All.Where(u => u.Kind == kind && u.Classes == cls && !u.Retired).Select(u => u.Id).ToArray();
 
     static readonly Up[] _byId = Index();
     static Up[] Index() { var t = new Up[512]; foreach (var u in All) t[(int)u.Id] = u; return t; }

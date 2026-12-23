@@ -63,7 +63,7 @@ public partial class Game
             for (int k = 0; k < 2; k++)
             {
                 (int x, int y) pick = (-1, -1); uint best = 0;
-                for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+                for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
                 {
                     if (walk[x, y] < BeatMin * 2 || Grid.IsFire(x, y) || Grid.IsVent(x, y)) continue;
                     if (_landing is { } l && Util.TileDist(x, y, l.x, l.y) < LandingClear) continue;
@@ -108,7 +108,7 @@ public partial class Game
         foreach (var p in Players)
         {
             if (!p.Alive) continue;
-            int drop = Grid.HeightAt(p.X, p.Y) - Grid.HeightAt(x, y); float d = Util.TileDist(p.X, p.Y, x, y);
+            int drop = Grid.LevelAt(p.X, p.Y) - Grid.LevelAt(x, y); float d = Util.TileDist(p.X, p.Y, x, y);
             if (d <= Math.Max(Vision.BaseSight + Math.Max(0, drop), p.Weapon.MaxRange) && Grid.CanSee(p.X, p.Y, x, y)) return true;
         }
         return false;
@@ -155,7 +155,7 @@ public partial class Game
                 int budget = b.Noise != null ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
                 var cost = Grid.CostMap(e.X, e.Y, (x, y) => Taken(x, y, e) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);
                 (int x, int y) best = (e.X, e.Y); float bs = map[e.X, e.Y] < 0 ? float.MaxValue : map[e.X, e.Y] + 1;
-                for (int x = Math.Max(0, e.X - budget); x <= Math.Min(Grid.W - 1, e.X + budget); x++) for (int y = Math.Max(0, e.Y - budget); y <= Math.Min(Grid.H - 1, e.Y + budget); y++)
+                for (int x = Grid.Slab != null ? 0 : Math.Max(0, e.X - budget); x <= (Grid.Slab != null ? Grid.AW - 1 : Math.Min(Grid.W - 1, e.X + budget)); x++) for (int y = Math.Max(0, e.Y - budget); y <= Math.Min(Grid.H - 1, e.Y + budget); y++)
                 {
                     if (cost[x, y] <= 0 || map[x, y] < 0 || claimed.Contains((x, y))) continue;
                     // the lead walks the beat, the rest keep loose company and off each other's heels

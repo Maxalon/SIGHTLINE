@@ -51,8 +51,8 @@ public partial class Game
                     u.Xp = Xp.Need[r]; run.Report.Clear(); run.PendingPerks.Clear(); run.PendingSpecs.Clear();
                     run.PromoteEligible(u);
                     if (u.Rank != r) { fails.Add($"C:{cls} rank {u.Rank} at {u.Xp} xp"); break; }
-                    string gift = Run.RankGift(r);
-                    if ((run.PendingPerks.Count == 1) != (gift == "perk") || (run.PendingSpecs.Count == 1) != (gift == "fork")) fails.Add($"C:{cls} at {Run.Ranks[r]}: {run.PendingPerks.Count} perks, {run.PendingSpecs.Count} forks");
+                    string gift = Run.RankGift(r, cls);
+                    if ((run.PendingPerks.Count == 1) != (gift == "perk") || (run.PendingSpecs.Count == 1) != (gift is "fork" or "second ability") || run.PendingSpecs.Any(o => o.IsVerb) != (gift == "second ability")) fails.Add($"C:{cls} at {Run.Ranks[r]}: {run.PendingPerks.Count} perks, {run.PendingSpecs.Count} forks");
                     if (gift == null && (run.Report.Count != 1 || run.Report[0].Contains('('))) fails.Add($"C:{Run.Ranks[r]} promises something: {string.Join("/", run.Report)}");
                     if (gift == "signature" && !run.Report[0].Contains(u.AbilityName)) fails.Add("C:the new verb is not named");
                     if (gift == "perk")
@@ -63,6 +63,9 @@ public partial class Game
                         Run.ApplyPerk(u, o.C);
                     }
                     if (gift == "fork") u.Spec = run.PendingSpecs[0].A;
+                    if (gift == "second ability") u.Ups.Add(run.PendingSpecs[0].VB);
+                    if (gift == "capstone" && (u.Capstone == UpId.None || !run.Report[0].Contains(Upgrades.Of(u.Capstone).Name))) fails.Add($"C:{cls} has no capstone at {Run.Ranks[r]}");
+                    if (u.Verb2 != UpId.None && r < Run.VerbRank || u.Capstone != UpId.None && r < Run.CapstoneRank) fails.Add($"C:{cls} is ahead of the track at {Run.Ranks[r]}");
                 }
                 if (u.Perks.Count != 3) fails.Add($"C:{cls} ends with {u.Perks.Count} perks");
                 // the cap: one more from a bonus, then the soldier is out of every offer
@@ -75,16 +78,16 @@ public partial class Game
                 Run.ApplyPerk(u, PerkDef.All.First(p => !u.Perks.Contains(p)));
                 if (run.BonusPerkCandidates().Contains(u) || run.TryQueueBonusPerk("t")) fails.Add("C:a fifth perk was offered");
             }
-            // (D) the barracks name the next rank that gives something, never SERGEANT or CAPTAIN
+            // (D) the barracks name the next rank that gives something
             foreach (int r in new[] { 0, 1, 2, 3, 4, 5, 6 })
-                if (Run.RankGift(Run.NextGiftRank(Mk("GUNNER", 0, r))) == null) fails.Add($"D:from {Run.Ranks[r]} the next rank is an empty one");
+                if (Run.RankGift(Run.NextGiftRank(Mk("GUNNER", 0, r)), "GUNNER") == null) fails.Add($"D:from {Run.Ranks[r]} the next rank is an empty one");
             // (E) a recruit with a backlog picks the fork first, then a perk
             {
                 var run = new Run { Mission = 9 }; run.Squad.Clear(); run.Squad.Add(Mk("GUNNER", 190, 6)); run.Squad.Add(Mk("ASSAULT", 60, 3)); run.Squad.Add(Mk("RANGER", 60, 3));
                 run.Squad[0].Spec = Spec.AreaDenial; run.Squad[1].Spec = Spec.Breacher; run.Squad[2].Spec = SpecDef.OptionsFor("RANGER")[0];
                 run.DebriefSurvivors();
                 var rec = run.Squad.Find(u => u.Name[0] != 'T');
-                if (rec == null || rec.Rank != 4 || run.PendingPerks.Count != 1 || run.PendingSpecs.Count != 1 || !run.ForkFirst) fails.Add($"E:recruit rank {rec?.Rank}, {run.PendingPerks.Count} perks, {run.PendingSpecs.Count} forks");
+                if (rec == null || rec.Rank != 4 || run.PendingPerks.Count != 1 || run.PendingSpecs.Count(o => o.Unit == rec && !o.IsVerb) != 1 || run.PendingSpecs.Count(o => o.Unit == rec && o.IsVerb) != (Upgrades.ForClass(UpKind.Verb, rec.Cls).Length == 2 ? 1 : 0) || run.PendingSpecs.Find(o => o.Unit == rec).IsVerb || !run.ForkFirst) fails.Add($"E:recruit rank {rec?.Rank}, {run.PendingPerks.Count} perks, {run.PendingSpecs.Count} forks");
             }
         }
         catch (Exception ex) { fails.Add("threw " + ex); }

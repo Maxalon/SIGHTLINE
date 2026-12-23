@@ -3,6 +3,11 @@
 Design only, against the tree at `a8cb4e5a`. Facts are cited `file:line`; where a doc and the code disagree
 the code is quoted. Numbers marked (target) are design intent to be measured, not results.
 
+
+> **As built (steps 6 and 7):** PIERCE (a round through everyone on a line) replaced STEADY; STIM is called SURGE and
+> CLEAN SWEEP is called SCYTHE; SWEEP is 12 tiles, -10 aim, 1 action, 2 rounds; FINAL FIRE ends the turn; MASS TRIAGE
+> costs 1 action. The rows in `src/Upgrades.cs` are the truth, the text below is the plan.
+
 ## 0. Core idea, and what the code says today
 
 **A rank is a verb, gear is a decision with a name on it, and doctrine is the rule the squad plays by.**

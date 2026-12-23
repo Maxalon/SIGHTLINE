@@ -447,10 +447,20 @@ public static class Util
     public static int   Clamp(int v, int a, int b)       => Math.Max(a, Math.Min(b, v));
     public static float Lerp(float a, float b, float t)  => a + (b - a) * t;
     public static int   Sign(int v) => v > 0 ? 1 : (v < 0 ? -1 : 0);
-    public static int   ChebyDist(int ax, int ay, int bx, int by) =>
-        Math.Max(Math.Abs(ax - bx), Math.Abs(ay - by));
-    public static float TileDist(int ax, int ay, int bx, int by) =>
-        MathF.Sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
+    /// Which way tile column b lies from a in the world: -1, 0 or 1.
+    public static int Dir(int a, int b) => Math.Sign(Atlas.Dx(a, b));
+
+    /// Every distance in tiles is one of these two: measured on the map, and never under 2 between floors.
+    public static int   ChebyDist(int ax, int ay, int bx, int by)
+    {
+        int dx = Atlas.Dx(ax, bx), d = Math.Max(Math.Abs(dx), Math.Abs(ay - by));
+        return Atlas.Floor(ax) == Atlas.Floor(bx) ? d : Math.Max(2, d);
+    }
+    public static float TileDist(int ax, int ay, int bx, int by)
+    {
+        int dx = Atlas.Dx(ax, bx); float d = MathF.Sqrt(dx * dx + (ay - by) * (ay - by));
+        return Atlas.Floor(ax) == Atlas.Floor(bx) ? d : MathF.Max(2f, d);
+    }
 
     // easings
     public static float EaseOutQuad(float t)  => 1f - (1f - t) * (1f - t);
@@ -461,12 +471,16 @@ public static class Util
         return 1f + (c + 1f) * MathF.Pow(t - 1f, 3f) + c * MathF.Pow(t - 1f, 2f);
     }
 
+    /// Board pixels are places in the WORLD: a tile of an upper floor is over the ground it stands on, so nothing
+    /// that moves between floors crosses the atlas. Only the decal sheet has a page per floor (`OnSheet`).
+    public static bool OnSheet;
+    static int Col(int x) => OnSheet ? x : Atlas.X(x);
     public static Vector2 TileCenter(int x, int y) =>
-        new(Cfg.OriginX + x * Cfg.Tile + Cfg.Tile / 2f,
+        new(Cfg.OriginX + Col(x) * Cfg.Tile + Cfg.Tile / 2f,
             Cfg.OriginY + y * Cfg.Tile + Cfg.Tile / 2f);
 
     public static Rectangle TileRect(int x, int y) =>
-        new(Cfg.OriginX + x * Cfg.Tile, Cfg.OriginY + y * Cfg.Tile, Cfg.Tile, Cfg.Tile);
+        new(Cfg.OriginX + Col(x) * Cfg.Tile, Cfg.OriginY + y * Cfg.Tile, Cfg.Tile, Cfg.Tile);
 
     // shared rng. Reseedable so a SEEDED mode (PROGRAM HORIZON W4 DAILY) can make the whole
     // procedural board (arena sprinkles / barrels / pod scatter) reproducible for a given day.

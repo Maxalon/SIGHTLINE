@@ -20848,3 +20848,44 @@ and one reach rule (`Grid.Near`) replaced the scattered height checks first, as 
   case for each rule and went red with each one removed. Balance was NOT re-measured on the merged tree.
 - **Not seen:** drops, falls and climbs in motion; the LEVELS field tip on screen; frame rate on a real GPU.
 - **Restore:** `SIGHTLINE_HEIGHT=0`. Tables: `docs/measurements/height-2026-12/`.
+
+## SECOND ABILITIES AND CAPSTONES (2026-12-23, program wave 5 steps 6 and 7, base `dc088ac7`)
+
+A SERGEANT picks one of two second abilities on [7]; a CAPTAIN gets a capstone on [8], one use a mission. Fifteen rows
+of the upgrade table (`Game.ClassVerbs.cs`), each switched off by `SIGHTLINE_UPOFF=CODE`. PIERCE replaced the plan's
+STEADY, which was only a bigger number; STIM became SURGE and CLEAN SWEEP became SCYTHE over name clashes. All follow
+the height rules: a hill stops PIERCE, fire from above ignores DIG IN.
+
+**Measured** (search bot, n=160 paired per cell; `docs/measurements/power-steps67-2026-12/`). Before the height merge,
+pooled over 320 slots, the set is worth +6.9 at heat 4 (18:40, p .005) and +4.1 at heat 0 (p .085); on the merged tree
++3.1 at both, not significant. PIERCE alone +5.0 (p .017); every other ability alone is noise, and the capstones move
+no win rate. Focused minus random builds at heat 4: +11.2 on the first 160 slots, +1.2 on the next 160, and +8.1 and
++1.9 with all fifteen off. **Builds are still not shown to matter.** The measurements predate the merge fix below.
+
+**Merge fix.** SURGE on a soldier who had set KILL LANE let the next plain overwatch keep the lane's second shot and
+full aim; `SetWatch` now starts clean (CLASSVERBTEST, seen red). Players read "second ability", not "second verb".
+
+**Lessons.** A +11 at p .015 vanished on fresh slots: repeat before believing. Look at the choice card, not only the
+board (DIG IN's text ran into SELECT). `AICOVTEST` at N=6 was a coin toss for the sapper (11 or 20 of 11300 acts
+against a floor of 0.10%); the sweep runs N=18 at the same threshold, where this tree and main agree at 0.20%.
+Not seen by a person: the abilities in motion, and their sounds.
+
+## STOREYS (2026-12-23, program wave 6 part 3, base `dc088ac7`)
+
+From mission 3 to 9 the main place of about one big board in three has a second floor: a stair inside, one or two
+ladders outside, windows, an open balcony, and sometimes the objective. A floor is an extra rectangle of the same 2D
+grid behind an out-of-bounds column (`Atlas`), not a z axis. `CanSee` and `Near` know about floors; every other distance
+goes through `Util.ChebyDist/TileDist` or `Atlas.Dx`. An upper floor is level 2 and §6.7 holds for it; the slab stops
+sight and blasts except at the stairwell. One floor is in view, the rest is cut away to an outline; PageUp/PageDown,
+Shift+wheel or the switch choose it. The guards split over both floors and nobody is added. `SIGHTLINE_STOREYS=0` gives
+JSON identical to dc088ac7. Paired n=320: search h0 61.2 -> 60.6, greedy h0 20.6 -> 20.3, search h4 28.1 -> 27.8,
+greedy h4 3.1 -> 1.3 (1 gained, 7 lost). STOREYTEST is new; PICKTEST and HOLOTEST have floor legs. Not built: a third
+floor. DESIGN §6.8, `docs/measurements/storeys-2026-12/` (measured WITHOUT the second abilities).
+
+**Merged with the second abilities.** Their code subtracted raw columns, so five of them did nothing or looked the wrong
+way at a window or upstairs (BREACH, FLUSH, SWEEP, KILL LANE, PIERCE), and the greedy bot priced no tile up there.
+CLASSVERBTEST has a drawn house now, seen red first. PIERCE goes through walls but not through a floor.
+`SIGHTLINE_ARMSHOT=<row>:<rank>:up` photographs an ability upstairs.
+
+**A test that depended on luck.** HOLOTEST (C) looked at the unscanned lattice of whichever biome the dice gave, and
+STEEL and TUNDRA were over its limit (113 of 110). The lattice is dimmer, and the leg looks at all eight.

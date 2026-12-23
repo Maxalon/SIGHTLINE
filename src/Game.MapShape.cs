@@ -53,16 +53,16 @@ public partial class Game
         var squad = Players.Where(p => p.Alive && !p.IsVip).ToList();
         var foes = Enemies.Where(e => e.Alive).ToList();
         if (squad.Count == 0) return $"{obj,-10} (no squad)";
-        double sx = squad.Average(p => p.X), sy = squad.Average(p => p.Y);
+        double sx = squad.Average(p => p.WX), sy = squad.Average(p => p.Y);
         int mob = Math.Max(1, (int)Math.Round(squad.Average(p => p.Mobility)));
         int ax = (int)Math.Round(sx), ay = (int)Math.Round(sy);
         // nearest walkable tile to the squad centroid, so the flood starts on the floor
-        var start = squad.OrderBy(p => Math.Abs(p.X - sx) + Math.Abs(p.Y - sy)).First();
+        var start = squad.OrderBy(p => Math.Abs(p.WX - sx) + Math.Abs(p.Y - sy)).First();
         var cost = Grid.CostMap(start.X, start.Y, null, out _, 99999);
 
         double Turns(int x, int y)
         {
-            if (x < 0 || y < 0 || x >= Grid.W || y >= Grid.H || cost[x, y] < 0) return double.NaN;
+            if (x < 0 || y < 0 || x >= Grid.AW || y >= Grid.H || cost[x, y] < 0) return double.NaN;
             return cost[x, y] / 2.0 / (2.0 * mob);     // half-tiles -> tiles -> turns
         }
         double TurnsTo(IEnumerable<(int x, int y)> tiles)
@@ -80,7 +80,7 @@ public partial class Game
             _ => new(),
         };
         if (obj == Objective.Eliminate && foes.Count > 0)
-            site = new() { ((int)Math.Round(foes.Average(f => f.X)), (int)Math.Round(foes.Average(f => f.Y))) };
+            site = new() { ((int)Math.Round(foes.Average(f => f.WX)), (int)Math.Round(foes.Average(f => f.Y))) };
 
         // pods: hostiles chained by Chebyshev <= 2
         int pods = 0; var seen = new HashSet<Unit>();

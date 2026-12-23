@@ -136,11 +136,11 @@ public partial class Game
             _scoutGoal = null;
             var d = Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
             float best = float.PositiveInfinity;
-            for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
             {
                 if (d[x, y] <= 0 || !Stale(x, y)) continue;
                 // hostiles deploy across the board from the squad, so unseen ground on that side first
-                float s = d[x, y] - x * 0.8f + (Vision.At(x, y) == Vision.Unseen ? 0 : 12);
+                float s = d[x, y] - Atlas.X(x) * 0.8f + (Vision.At(x, y) == Vision.Unseen ? 0 : 12);
                 if (s < best) { best = s; _scoutGoal = (x, y); }
             }
             if (_scoutGoal == null) return false;
@@ -148,7 +148,7 @@ public partial class Game
         var goal = _scoutGoal.Value;
         var gm = GoalMap(goal.x, goal.y);
         int bx = -1, by = -1; float bs = float.PositiveInfinity, here = gm[u.X, u.Y];
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
         {
             int c = MoveCost[x, y]; if (c <= 0 || c > u.MoveBudget || gm[x, y] < 0 || Grid.IsFire(x, y) || Grid.IsVent(x, y)) continue;
             if (gm[x, y] >= here) continue;
@@ -168,7 +168,7 @@ public partial class Game
     int[,] GoalMap(int gx, int gy)
     {
         int k = gy * 1000 + gx;
-        if (_goalKey != k || _goalMap == null || _goalTurn != _turnCount || !ReferenceEquals(_goalGrid, Grid) || _goalMap.GetLength(0) != Grid.W)
+        if (_goalKey != k || _goalMap == null || _goalTurn != _turnCount || !ReferenceEquals(_goalGrid, Grid) || _goalMap.GetLength(0) != Grid.AW)
         { _goalKey = k; _goalGrid = Grid; _goalTurn = _turnCount; _goalMap = Grid.CostMap(gx, gy, null, out _, 99999, toward: true); }
         return _goalMap;
     }
@@ -177,12 +177,13 @@ public partial class Game
     /// the current list. Each foe is priced from where it stands and from eight points of its move.
     float Incoming(Unit u, int x, int y, bool fired, bool hunk, Unit deadFoe)
     {
-        int ox = u.X, oy = u.Y; bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered;
+        int ox = u.X, oy = u.Y; bool od = u.DugIn; if ((x, y) != (ox, oy)) u.DugIn = false; bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered;
         u.X = x; u.Y = y; u.FiredThisTurn = fired; u.MovedAfterFire = false; u.Hunkered = hunk;
         float sum = 0;
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || e == deadFoe || e.Cls == "MEDIC") continue;
+            float unseen = HiddenFrom(u, e) ? 0.2f : 1f;       // it may still walk into them
             float d = Util.TileDist(x, y, e.X, e.Y); float best = 0;
             if (d <= e.Weapon.MaxRange && Grid.HasLineOfSight(e.X, e.Y, x, y))
                 best = Combat.ExpectedDamage(u, Combat.ComputeOdds(Grid, e, u));
@@ -195,9 +196,9 @@ public partial class Game
                 float v = Combat.ExpectedDamage(u, Combat.ComputeOdds(Grid, e, u)) * 0.8f;
                 e.X = ex; e.Y = ey; if (v > best) best = v;
             }
-            sum += best;
+            sum += best * unseen;
         }
-        u.X = ox; u.Y = oy; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
+        u.X = ox; u.Y = oy; u.DugIn = od; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
         // several bodies share the incoming fire; being near death makes each point dearer
         int bodies = Math.Max(1, Players.Count(p => p.Alive && !p.Downed));
         float share = sum * (0.35f + 0.65f / bodies);
@@ -211,9 +212,10 @@ public partial class Game
     }
 
     /// What a shot at `e` from (x,y) is worth: damage, progress towards removing the gun, the kill.
-    float SearchShotValue(Unit u, int x, int y, Unit e, bool rushed)
+    float SearchShotValue(Unit u, int x, int y, Unit e, bool rushed, int mod = 0)
     {
         var o = SmartOdds(u, x, y, e);
+        if (mod != 0) o.HitChance = Util.Clamp(o.HitChance + mod, 1, 95);
         if (rushed && !u.HasPerk(Perk.Gunslinger)) o.HitChance = Util.Clamp(o.HitChance + SnapAim, 1, 95);
         float ed = Math.Min(Combat.ExpectedDamage(e, o), e.Hp);
         float pk = e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : e.Hp <= o.DmgMaxEff * 1.5f ? 0.25f * o.CritChance / 100f + 0.05f : 0f;
@@ -270,7 +272,7 @@ public partial class Game
             float ownV = float.NegativeInfinity;
             float duck = float.NegativeInfinity;   // the safest one-move refuge, for shoot-then-duck
             var tiles = new List<(int x, int y, int n, float inc, float g)>();
-            for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
             {
                 int c = cm[x, y]; if (c < 0) continue;
                 int n = c == 0 ? 0 : c <= u.MoveBudget ? 1 : 2; if (u.Blitz && n > 0) n--;
@@ -285,7 +287,7 @@ public partial class Game
                         if (d <= SightRange && Util.TileDist(u.X, u.Y, e.X, e.Y) > d && Grid.HasLineOfSight(x, y, e.X, e.Y)) { g -= WWake; break; }
                     }
                     // next turn's shots from up there: the high ground is worth holding, not only shooting from
-                    if (Grid.Levels && Grid.Height[x, y] > 0 && foes.Any(e => Grid.HeightAt(e.X, e.Y) < Grid.Height[x, y]
+                    if (Grid.Levels && Grid.LevelAt(x, y) > 0 && foes.Any(e => Grid.LevelAt(e.X, e.Y) < Grid.LevelAt(x, y)
                         && Util.TileDist(x, y, e.X, e.Y) <= u.Weapon.MaxRange && Grid.CanSee(x, y, e.X, e.Y))) g += WHigh;
                     // walking back to a tile left in the last three turns is how a soldier paces
                     if (_wasAt.TryGetValue((u, x, y), out int left) && _turnCount - left <= 3) g -= WReturn;
@@ -328,9 +330,10 @@ public partial class Game
                 void Weigh(float v, int k, int x, int y, Unit t) { v -= baseV; if (v > vv) { vv = v; va = (k, x, y, t); } }
                 SearchVerbs(u, squad, tiles, duck, Weigh);
                 if (ThrowIsAction) SearchThrows(u, tiles, duck, Weigh);
+                PriceClassVerbs(u, squad, tiles, duck, Weigh);
                 if (vv > ownV)
                 {
-                    if (va.k == 6 && u.Ability != AbilityKind.Heal && vv > setupV) { setupV = vv; su = u; setup = va; }
+                    if ((va.k == 6 && u.Ability != AbilityKind.Heal || va.k == KVerb2 && IsSetupVerb(u.Verb2)) && vv > setupV) { setupV = vv; su = u; setup = va; }
                     if (vv > bestV) { bestV = vv; bu = u; act = va; }
                 }
             }
@@ -356,6 +359,7 @@ public partial class Game
                 return true;
             case 5: DoReload(); return true;
             case 8: { int c = bu.Grenades; IssueGrenade(act.x, act.y); return bu.Grenades != c; }
+            case KVerb2: case KCap: return IssueClassVerb(bu, act.k, act.x, act.y);
             case 6: case 7: return IssueSearchVerb(bu, act.k, act.x, act.y, act.t);
             default:
                 if (CanThrowFrag(bu) && SmartGrenade(bu)) return true;

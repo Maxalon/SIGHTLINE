@@ -775,7 +775,7 @@ public static partial class SaveGame
             Nickname = d.Nickname, Benched = d.Benched,
             FromReserve = fromReserve,
         };
-        if (d.Ups != null) AddUps(u.Ups, d.Ups, UpKind.Talent, UpKind.Spec, UpKind.Mod, UpKind.Rig);
+        if (d.Ups != null) AddUps(u.Ups, d.Ups, UpKind.Talent, UpKind.Spec, UpKind.Mod, UpKind.Rig, UpKind.Verb, UpKind.Capstone);
         else
         {
             // a soldier from before the upgrade table (schema 0 and 1): three lists, mapped by arithmetic
@@ -897,7 +897,7 @@ public static partial class SaveGame
             foreach (var o in r.PendingPerks)
                 b.Perks.Add(new PerkOfferDto { Unit = r.Squad.IndexOf(o.Unit), A = (int)o.A, B = (int)o.B, C = (int)o.C, HasC = o.HasC, Bonus = o.Bonus, Seed = o.Seed });
             foreach (var o in r.PendingSpecs)
-                b.Specs.Add(new SpecOfferDto { Unit = r.Squad.IndexOf(o.Unit), A = (int)o.A, B = (int)o.B });
+                b.Specs.Add(new SpecOfferDto { Unit = r.Squad.IndexOf(o.Unit), A = (int)o.A, B = (int)o.B, VA = (int)o.VA, VB = (int)o.VB });
         }
         return dto;
     }
@@ -923,8 +923,10 @@ public static partial class SaveGame
                 RolledUnit = At(o.Unit), RolledA = (Perk)o.A, RolledB = (Perk)o.B, RolledC = c, RolledHasC = hasC,
             });
         }
+        bool Verb(int v) => v is > 0 and <= ushort.MaxValue && Upgrades.Of((UpId)v)?.Kind == UpKind.Verb;
         foreach (var o in b.Specs ?? new())
-            if (o != null && At(o.Unit) != null && Known<Spec>(o.A) && Known<Spec>(o.B))
+            if (o != null && At(o.Unit) != null && Verb(o.VA) && Verb(o.VB)) r.PendingSpecs.Add(new SpecOffer { Unit = At(o.Unit), VA = (UpId)o.VA, VB = (UpId)o.VB });
+            else if (o != null && o.VA == 0 && At(o.Unit) != null && Known<Spec>(o.A) && Known<Spec>(o.B))
                 r.PendingSpecs.Add(new SpecOffer { Unit = At(o.Unit), A = (Spec)o.A, B = (Spec)o.B });
     }
 
@@ -946,14 +948,14 @@ public static partial class SaveGame
     }
 
     /// Upgrade keys from a file: only rows this build has, of the kinds that belong there, once each,
-    /// and at most one class fork.
+    /// and at most one class fork, second verb and capstone.
     static void AddUps(List<UpId> into, List<int> raw, params UpKind[] kinds)
     {
         if (raw == null) return;
         foreach (int v in raw)
         {
             if (v <= 0 || v > ushort.MaxValue || Upgrades.Of((UpId)v) is not { } row || Array.IndexOf(kinds, row.Kind) < 0) continue;
-            if (into.Contains(row.Id) || (row.Kind == UpKind.Spec && into.Exists(i => Upgrades.Of(i).Kind == UpKind.Spec))) continue;
+            if (into.Contains(row.Id) || (row.Kind is UpKind.Spec or UpKind.Verb or UpKind.Capstone && into.Exists(i => Upgrades.Of(i).Kind == row.Kind))) continue;
             into.Add(row.Id);
         }
     }
@@ -1090,7 +1092,7 @@ public static partial class SaveGame
         public int Unit, A, B, C, Seed;
         public bool HasC, Bonus;
     }
-    internal class SpecOfferDto { public int Unit, A, B; }
+    internal class SpecOfferDto { public int Unit, A, B, VA, VB; }   // VA, VB append-only: a second verb
 
     internal class UnitDto
     {
@@ -1381,7 +1383,7 @@ public static partial class SaveGame
         (typeof(Spec),          0xD1E12AEDu),
         (typeof(Scar),          0xB165F9D9u),
         (typeof(Contract),      0x9EC11430u),
-        (typeof(UpId),          0xA1192084u),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
+        (typeof(UpId),          0x32D4971Au),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
         (typeof(MetaUnlock),    0xE19D7A3Au),   // P18: +CombatTrials,DeepReserve,DeepStores (appended at the END)
         (typeof(RewardKind),    0x388AFEA8u),   // persisted as CardDto.Reward (raw int)
     };

@@ -22,7 +22,7 @@ public static class Heights
     /// above is not.
     public static float Worth(Grid g, int x, int y)
     {
-        int h = g.HeightAt(x, y);
+        int h = g.LevelAt(x, y);
         return !g.Levels || h == 0 ? h : 0.85f + 0.15f * h;
     }
 }
@@ -40,7 +40,7 @@ public partial class Grid
     public static (int dx, int dy) WayDir(WayUp w) => w == WayUp.None ? (0, 0)
         : (((int)w - 1) % 4) switch { 0 => (1, 0), 1 => (-1, 0), 2 => (0, 1), _ => (0, -1) };
     /// Where the figure stands, in levels: half way up on a ramp. For drawing; the rules use HeightAt.
-    public float Elev(int x, int y) => HeightAt(x, y) + (IsRamp(x, y) ? 0.5f : 0f);
+    public float Elev(int x, int y) => LevelAt(x, y) + (IsRamp(x, y) ? 0.5f : 0f);
 
     public void ClearLevels()
     {
@@ -52,11 +52,11 @@ public partial class Grid
     public int LevelStep(int x0, int y0, int x1, int y1)
     {
         if (!Levels) return 0;
-        int d = Height[x1, y1] - Height[x0, y0];
+        int d = LevelAt(x1, y1) - LevelAt(x0, y0);
         if (d == 0) return 0;
         var (lx, ly) = d > 0 ? (x0, y0) : (x1, y1);
         var w = Ways[lx, ly]; var (wx, wy) = WayDir(w);
-        bool linked = w != WayUp.None && lx + wx == (d > 0 ? x1 : x0) && ly + wy == (d > 0 ? y1 : y0);
+        bool linked = w != WayUp.None && Atlas.X(lx) + wx == Atlas.X(d > 0 ? x1 : x0) && ly + wy == (d > 0 ? y1 : y0);
         if (linked && w <= WayUp.RampN && Math.Abs(d) == 1) return d > 0 ? Heights.RampCost : 0;
         if (d < 0) return Heights.DropCost;
         return linked && w >= WayUp.LadderE ? Heights.LadderCost : -1;
@@ -68,10 +68,19 @@ public partial class Grid
         return Height[x + dx, y + dy] == h && Height[x + dx, y] == h && Height[x, y + dy] == h;
     }
 
-    /// Can a body be pushed or pulled one tile this way, and how many levels does it drop?
-    public bool Push(int x, int y, int dx, int dy, out int fall)
+    /// Can a body be pushed or pulled one tile this way, how many levels does it drop, and where does it land?
+    public bool Push(int x, int y, int dx, int dy, out int fall) => Push(x, y, dx, dy, out fall, out _, out _);
+    public bool Push(int x, int y, int dx, int dy, out int fall, out int nx, out int ny)
     {
-        fall = 0;
+        fall = 0; nx = x + dx; ny = y + dy;
+        // off the rim of a floor: only where no wall stands, and not round a corner
+        if (Slab != null && !InBounds(nx, ny) && dx * dy == 0 && Across(x, y, dx, dy) is { x: >= 0 } t)
+        {
+            (nx, ny) = t;
+            if (!IsFloor(nx, ny) || Edges.BlocksMove(RimEdge(x, y, nx, ny))) return false;
+            fall = LevelStep(x, y, nx, ny) == 0 ? 0 : LevelAt(x, y) - LevelAt(nx, ny);
+            return true;
+        }
         if (!IsFloor(x + dx, y + dy)) return false;
         if (!Levels) return true;
         int d = Height[x + dx, y + dy] - Height[x, y];
@@ -81,10 +90,13 @@ public partial class Grid
     }
 
     /// The one sight rule on a board with levels. It is walked from the upper end, so it is the same both ways.
-    bool LevelSight(int x0, int y0, int x1, int y1)
+    internal bool LevelSight(int x0, int y0, int x1, int y1)
     {
+        // a line that starts, ends or runs as high as a floor asks the floors too
+        if (Slab != null && (x0 >= W || x1 >= W || Math.Min(HeightAt(x0, y0), HeightAt(x1, y1)) >= Storeys.LevelsPerFloor)) return FloorSight(x0, y0, x1, y1);
         int h0 = HeightAt(x0, y0), h1 = HeightAt(x1, y1);
         if (h1 > h0 || h1 == h0 && (x1 < x0 || x1 == x0 && y1 < y0)) (x0, y0, x1, y1, h0, h1) = (x1, y1, x0, y0, h1, h0);
+        if (Slab != null && h0 - h1 >= 2 && Up[x1, y1] > 0) return false;                  // under a floor
         int wall = h0 - h1 >= 2 ? h0 : h0 + 2;               // ground this high hides what is behind it
         bool Stops(int x, int y) => InBounds(x, y)
             && (Height[x, y] >= wall || Tiles[x, y] == TileType.HighCover && h0 < Height[x, y] + 2 || IsVapor(x, y));
@@ -113,14 +125,14 @@ public partial class Grid
 
     /// The best cover this side of a tile can give anybody: what the shields on the board show.
     public int SideCover(int x, int y, int nx, int ny, int level) =>
-        Levels ? LevelCover(x, y, nx, ny, Math.Min(Height[x, y], Height[nx, ny]), level)
+        Levels ? LevelCover(x, y, nx, ny, Math.Min(LevelAt(x, y), LevelAt(nx, ny)), level)
                : Math.Max(level, Tiles[nx, ny] == TileType.HighCover ? 2 : Tiles[nx, ny] == TileType.LowCover ? 1 : 0);
 
     /// What the ground itself, and cover standing on another level, does for somebody on (tx,ty) shot at
     /// from level `from`. `level` is the edge wall's own cover.
     int LevelCover(int tx, int ty, int nx, int ny, int from, int level)
     {
-        int h = Height[tx, ty], d = Height[nx, ny] - h;
+        int h = LevelAt(tx, ty), d = LevelAt(nx, ny) - h;
         int block = Tiles[nx, ny] == TileType.HighCover ? 2 : Tiles[nx, ny] == TileType.LowCover ? 1 : 0;
         level = Math.Max(level, d >= 0 ? block : block + d);
         if (d > 0 && from < h + d) level = Math.Max(level, Math.Min(2, d));

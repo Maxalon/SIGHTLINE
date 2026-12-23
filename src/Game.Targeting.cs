@@ -6,7 +6,8 @@ using Raylib_cs;
 namespace Sightline;
 
 /// What a verb is pointed at.
-public enum Aimed { Foe, Ally, Tile, Ground, Lane }
+/// Self: nothing to point at. The key shows what would happen; the key again, a click or Space does it.
+public enum Aimed { Foe, Ally, Tile, Ground, Lane, Self }
 
 /// One verb that needs a target: a row of data and its handlers. Arming it, hovering, clicking, cancelling, the
 /// hint over the bar and the preview on the board all read the row, so a new verb adds no state to Game.
@@ -24,8 +25,24 @@ public sealed class TargetVerb
     public Func<Color> Ink;
     public int Range;                                          // throw ring in tiles, 0 = none
     public Func<Game, Unit, int> Radius;                       // footprint round the target; null = none
+    /// The footprint's own rule; null = hands and blasts (Grid.Near).
+    public Func<Game, Unit, int, int, bool> Covers;
     public Func<Game, Unit, Unit, (int dx, int dy)> Push;      // which way it moves the target
     public bool Arc, Line;
+    /// The tiles the order changes (walls and cover it takes down, ground it opens).
+    public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Tiles;
+    /// The way it sends its target, or its owner.
+    public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Path;
+    /// It goes on past its target, in tiles: draws the whole line.
+    public Func<Game, Unit, float> Through;
+    /// How far a lane reaches, 0 = the weapon's range.
+    public int Reach;
+    /// Walls it takes down.
+    public Func<Game, Unit, int, int, IEnumerable<Grid.EdgeRef>> Walls;
+    /// Everybody it touches that the operator can see, and what happens to them, in a word.
+    public Func<Game, Unit, int, int, IEnumerable<(Unit who, string say)>> Marks;
+    /// The upgrade that teaches it (a second verb or a capstone).
+    public UpId Up;
 }
 
 public partial class Game
@@ -55,12 +72,14 @@ public partial class Game
         if (Arming == v)
         {
             ClearModes();
+            if (v.At == Aimed.Self && VerbTakes(v, u, u.X, u.Y)) v.Do(this, u, u.X, u.Y);
             v.Again?.Invoke(this, u);
             return;
         }
         if (!v.Can(this, u)) return;
         ClearModes();
         Arming = v;
+        AimVerbAt(HoverX, HoverY, HoverValid);
     }
 
     /// [4] and [6]: whatever the soldier carries in that utility slot.
@@ -78,6 +97,7 @@ public partial class Game
     /// The pointer moved: what is it on, and would the armed verb take it?
     void AimVerbAt(int x, int y, bool valid)
     {
+        if (Arming.At == Aimed.Self) (x, y, valid) = (Selected?.X ?? 0, Selected?.Y ?? 0, true);
         TgtX = x; TgtY = y;
         TgtUnit = valid ? SeenUnitAt(x, y) : null;
         TgtOk = valid && VerbTakes(Arming, Selected, x, y);
@@ -94,6 +114,7 @@ public partial class Game
     void CommitVerb(int x, int y)
     {
         var v = Arming; var u = Selected;
+        if (v.At == Aimed.Self && u != null) (x, y) = (u.X, u.Y);
         if (!VerbTakes(v, u, x, y)) { ClearModes(); return; }
         v.Do(this, u, x, y);
         ClearModes();
@@ -110,15 +131,16 @@ public partial class Game
 
     static bool InReach(Unit u, int x, int y, int range) => Util.TileDist(u.X, u.Y, x, y) <= range;
 
-    // THE TABLE. A second verb or a capstone is one more row here.
-    public static readonly TargetVerb[] TargetVerbs =
+    // THE TABLE. Second verbs and capstones are the rows of Game.ClassVerbs.cs.
+    public static readonly TargetVerb[] TargetVerbs = BaseVerbs().Concat(ClassVerbs()).ToArray();
+    static TargetVerb[] BaseVerbs() => new TargetVerb[]
     {
         new()
         {
             Id = "watch", Slot = "overwatch", At = Aimed.Lane, Ink = () => Pal.VipGold,
             Can = (g, u) => g.MayWatch(u),
             Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
-            Do = (g, u, x, y) => g.IssueFocusWatch(u, x - u.X, y - u.Y),
+            Do = (g, u, x, y) => g.IssueFocusWatch(u, Atlas.Dx(u.X, x), y - u.Y),
             Again = (g, u) => g.DoOverwatch(),
             Hint = (g, u) => $"OVERWATCH: [2] again to watch all round, or click a tile to watch that way (+{Combat.FocusOwAim} aim)",
         },
@@ -172,7 +194,7 @@ public partial class Game
             Can = (g, u) => g.CanShove(u),
             Ok = (g, u, x, y) => g.ShoveTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueShove(u, g.SeenUnitAt(x, y)),
-            Push = (g, u, t) => (Math.Sign(t.X - u.X), Math.Sign(t.Y - u.Y)),
+            Push = (g, u, t) => (Util.Dir(u.X, t.X), Math.Sign(t.Y - u.Y)),
             Hint = (g, u) => "SHOVE: pick a foe in reach",
         },
         new()
@@ -181,7 +203,7 @@ public partial class Game
             Can = (g, u) => g.CanDrag(u),
             Ok = (g, u, x, y) => g.DragTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueDrag(g.SeenUnitAt(x, y)),
-            Push = (g, u, t) => (Math.Sign(u.X - t.X), Math.Sign(u.Y - t.Y)),
+            Push = (g, u, t) => (Util.Dir(t.X, u.X), Math.Sign(u.Y - t.Y)),
             Hint = (g, u) => "DRAG: pick a squadmate",
         },
         new()

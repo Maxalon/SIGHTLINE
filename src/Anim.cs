@@ -105,7 +105,9 @@ public class MoveStepAnim : Anim
         StackProbe?.Invoke(g, this);
         _from = Unit.Pos;
         _to = Util.TileCenter(Tx, Ty);
-        bool diag = Tx != Unit.X && Ty != Unit.Y;
+        bool diag = Atlas.Dx(Unit.X, Tx) != 0 && Ty != Unit.Y;
+        int f0 = Atlas.Floor(Unit.X), f1 = Atlas.Floor(Tx);       // the figure trails its tile: the last step counts too
+        Unit.DrawFloor = Math.Max(Math.Max(f0, f1), Path != null && Seg is StepSeg.Mid or StepSeg.Last ? Unit.LastFloor : 0); Unit.LastFloor = f0;
         _dur = diag ? 0.155f : 0.12f;
         bool walk = Path != null && Seg != StepSeg.Single;
         if (walk)
@@ -219,8 +221,7 @@ public class ShoveAnim : Anim
 
         if (!Target.Alive) { _moves = false; _from = _to = Target.Pos; return; }
 
-        _tx = Target.X + Dx; _ty = Target.Y + Dy;
-        _moves = g.Grid.Push(Target.X, Target.Y, Dx, Dy, out _fall) && !g.IsOccupiedByOther(_tx, _ty, Target);
+        _moves = g.Grid.Push(Target.X, Target.Y, Dx, Dy, out _fall, out _tx, out _ty) && !g.IsOccupiedByOther(_tx, _ty, Target);
 
         // being shoved always breaks the target's set stance (it's caught off balance).
         Target.OnOverwatch = false;
@@ -229,6 +230,7 @@ public class ShoveAnim : Anim
 
         _from = Target.Pos;
         _to = _moves ? Util.TileCenter(_tx, _ty) : Target.Pos;
+        Target.DrawFloor = Math.Max(Atlas.Floor(Target.X), _moves ? Atlas.Floor(_tx) : 0);
 
         Audio.Play("hunker");
         g.Fx.AddShake(3f);
@@ -300,6 +302,8 @@ public class ShotAnim : Anim
     // UNDERTOW W2: a BRACE reaction. On a hit this shot STAGGERS the target (zeroes its remaining
     // actions this turn) instead of trying to kill it — set when the reacting soldier was braced.
     public bool Stagger;
+    /// One round of several from the same order: no wind-up, and the next follows at once.
+    public bool Quick;
 
     // A shot reads as a 3-beat: a brief WIND-UP (anticipation — reticle snaps in, muzzle
     // charges) -> FIRE (muzzle/tracer/impact land) -> SETTLE. The wind-up is kept short so
@@ -318,8 +322,8 @@ public class ShotAnim : Anim
     // the beam and the settle are laid out FROM the fire beat, so a longer wind-up shifts them
     // instead of eating them: plain 0.14 -> 0.34 -> 0.52 exactly as before; reaction 0.30 -> 0.50
     // -> 0.68. Windless keeps Total so the harness's frame counts do not move.
-    float BeamEndAt => FireAt + 0.20f;
-    float TotalAt => _windless ? Total : FireAt + 0.38f;
+    float BeamEndAt => FireAt + (Quick ? 0.14f : 0.20f);
+    float TotalAt => _windless ? Total : FireAt + (Quick ? 0.14f : 0.38f);
     float _t;
     bool _applied;
     Vector2 _impact;
@@ -330,7 +334,7 @@ public class ShotAnim : Anim
 
     // effective fire time — under AutoPlay the wind-up anticipation is dropped so headless
     // runs don't slow (the visual beat is purely for a human watching).
-    float FireAt => _windless ? 0.04f : Fire;
+    float FireAt => _windless || Quick ? 0.04f : Fire;
     /// THE BEAT — harness reads (FEELTEST leg e): when the round leaves and when the anim ends,
     /// as this instance will actually play them (OnStart decides windless / reaction).
     public float FireAtSecs => FireAt;

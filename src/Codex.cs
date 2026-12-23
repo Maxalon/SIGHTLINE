@@ -44,6 +44,7 @@ public static class Codex
             Category("FACTIONS",    FactionEntries()),      // C1 (VOICE): who you are actually fighting
             Classes(),
             Category("PERKS",       PerkEntries()),
+            Category("RANK VERBS",  RankVerbEntries()),
             Category("BOONS",       BoonEntries()),
             Category("CONTRACTS",   ContractEntries()),
             Category("SPECS",       SpecEntries()),
@@ -235,6 +236,10 @@ public static class Codex
             Add("FALLS", "1 A LEVEL",
                 "Shove or grapple a body over an edge: 1 damage a level, never the last hit point, and it loses its overwatch. " +
                 "Hands and blasts reach one level up or down, no further.");
+            if (Storeys.Enabled) Add("UPSTAIRS", "A FLOOR",
+                "Some buildings have a second floor. It counts as level 2, with everything that height gives. UP by the stair inside or a ladder outside; DOWN the same way, or over " +
+                "the open side of the balcony. The floor stops sight, blasts and hands: windows and the balcony look out on the street, the stairwell looks down the stairs, nothing else sees through. " +
+                "[PageUp] / [PageDown] choose the floor you look at.");
         }
         Add("CONCEALMENT", "AMBUSH",
             $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +
@@ -401,6 +406,11 @@ public static class Codex
         }
         return e;
     }
+
+    /// Second verbs and capstones, class by class.
+    static List<CodexEntry> RankVerbEntries() => Upgrades.All.Where(u => u.Kind is UpKind.Verb or UpKind.Capstone && !u.Retired).OrderBy(u => Array.IndexOf(ClassOrder, u.Classes)).ThenBy(u => u.Kind)
+        .Select(u => new CodexEntry { Title = u.Name, Code = $"{u.Classes} - {(u.Kind == UpKind.Verb ? $"SERGEANT [7], EVERY {u.Cd} TURNS" : "CAPTAIN [8], ONCE A MISSION")}", Desc = u.Text + "." }).ToList();
+    static readonly string[] ClassOrder = { "ASSAULT", "RANGER", "SHARPSHOOTER", "GUNNER", "CORPSMAN" };
 
     static List<CodexEntry> BoonEntries()
     {

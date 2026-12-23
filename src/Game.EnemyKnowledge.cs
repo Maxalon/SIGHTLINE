@@ -46,10 +46,18 @@ public partial class Game
 
     bool EnemySeesTile(Unit e, int x, int y)
     {
-        int drop = Grid.HeightAt(e.X, e.Y) - Grid.HeightAt(x, y);
+        int drop = Grid.LevelAt(e.X, e.Y) - Grid.LevelAt(x, y);
         float d = Util.TileDist(e.X, e.Y, x, y);
         if (d <= Vision.BaseSight + Math.Max(0, drop) && Grid.HasLineOfSight(e.X, e.Y, x, y)) return true;
         return d <= e.Weapon.MaxRange && Grid.CanSee(e.X, e.Y, x, y);   // what it can shoot, it can see
+    }
+    // SHADOW: only somebody this close makes the soldier out. Hounds smell, drones look from above.
+    public static int ShadowSight(Unit e) => e.Cls is "HOUND" or "DRONE" ? 5 : 3;
+    public static bool HiddenFrom(Unit p, Unit e) => p.Shadowed > 0 && Util.TileDist(p.X, p.Y, e.X, e.Y) > ShadowSight(e);
+    void Unshadow(Unit u, string why = null)
+    {
+        if (u.Shadowed == 0) return;
+        u.Shadowed = 0; if (why != null) Fx.PopText(u.Pos + new Vector2(0, -34), why, Pal.Foe, 18f);
     }
     bool PodSeesTile(int pod, int x, int y)
     {
@@ -59,7 +67,7 @@ public partial class Game
 
     Unit Belief(Unit p, int x, int y)
     {
-        var g = p.Ghost(); g.X = x; g.Y = y; _beliefs.Add(g); return g;
+        var g = p.Ghost(); g.Shadowed = 0; g.X = x; g.Y = y; _beliefs.Add(g); return g;
     }
     void Learn(int pod, Unit p, int x, int y)
     {
@@ -82,7 +90,8 @@ public partial class Game
             foreach (var p in Players)
             {
                 if (!p.Alive) { m.Seen.Remove(p); continue; }
-                if (!SquadConcealed && !(p == Vip && CaptiveLocked) && PodSeesTile(pod, p.X, p.Y)) { Learn(pod, p, p.X, p.Y); m.InSight.Add(p); }
+                if (!SquadConcealed && !(p == Vip && CaptiveLocked) && (p.Shadowed > 0 ? Enemies.Any(e => e.Alive && e.Active && e.PodId == pod && !HiddenFrom(p, e) && EnemySeesTile(e, p.X, p.Y)) : PodSeesTile(pod, p.X, p.Y)))
+                { Unshadow(p, "SPOTTED"); Learn(pod, p, p.X, p.Y); m.InSight.Add(p); }
                 else if (m.Seen.TryGetValue(p, out var b) && (_turnCount - b.turn > BeliefTtl || PodSeesTile(pod, b.ghost.X, b.ghost.Y)))
                 { m.Seen.Remove(p); _beliefs.Remove(b.ghost); }   // too old, or the place is empty
             }
@@ -93,6 +102,7 @@ public partial class Game
     /// soldier who made it. `only` narrows a suppressed shot to the pod it was fired at.
     void EnemyHear(Unit by, int x, int y, int only = int.MinValue, int target = int.MinValue)
     {
+        if (by != null) Unshadow(by);
         if (only == int.MinValue) PatrolHear(x, y);
         if (!AiFog || by == null) return;
         _loud = (by, x, y, _turnCount, only != int.MinValue ? only : target, only != int.MinValue);
@@ -158,7 +168,7 @@ public partial class Game
         var reach = Grid.CostMap(e.X, e.Y, null, out _, 99999);
         int r = _garrison.Contains(pod) ? SearchRadius : SearchRadius + 4 * m.Searched;
         (int x, int y) best = around; float bs = float.NegativeInfinity;
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
         {
             if (reach[x, y] < 0 || Util.TileDist(x, y, around.x, around.y) > r || PodSeesTile(pod, x, y)) continue;
             // near ground first, and which of the near spots is settled by a hash, never by the squad

@@ -94,6 +94,8 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | **R** / RELOAD | Reload your weapon to full. |
 | **5** / SIGNATURE | Your class's signature ability, on a cooldown. PATCH / GRAPPLE / MARK / SLIPSTREAM / SUPPR. FIRE - see the CLASSES tab for which soldier carries which. |
 | **6** / UTILITY | The second utility, from rank 2: your class's own unless you fit another. ONE charge per mission. SMOKE blocks line of sight and overwatch through it; FLASH disorients everyone in the blast; BARRICADE drops low cover on an empty tile; INCENDIARY sets a 3x3 fire field. |
+| **7** / SECOND ABILITY | Learned at SERGEANT: one of the class's two second abilities, on a cooldown. Press it to see what it would do; press it again, click or hit Space to do it. |
+| **8** / CAPSTONE | Learned at CAPTAIN: the class's capstone, one use a mission. |
 | **H** / USE: HACK / PLANT / GRAB | Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action. |
 | **E** / TEND | Pick up a DOWNED squadmate beside you. The bleeding stops and nothing can hurt them while you carry them - but you move at half speed and cannot attack. 1 action. [E] again sets them down. |
 | **J** / BOARD | Board the extraction from inside the zone. The soldier leaves the field and is safe. Ends their turn. |
@@ -118,6 +120,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Input | Action |
 |-------|--------|
 | **Wheel** | zoom |
+| **PageUp / PageDown, Shift + wheel** | look at the next floor of a building up / down (or click the floor switch, top right) |
 | **Middle-drag, Shift + arrows** | pan (in fullscreen, so does pushing the pointer against an edge) |
 | **C** | reset the camera (AUTO-CAM on the pause card follows the action on its own) |
 | **[ / ]** | orbit the board 15 degrees |

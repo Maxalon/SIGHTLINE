@@ -79,7 +79,7 @@ public static class Vision
 
     public static void Reset(Grid g)
     {
-        _w = g.W; _h = g.H;
+        _w = g.AW; _h = g.H;
         Tile = new byte[_w, _h];
         FaceV = new byte[_w + 1, _h, 2];
         FaceH = new byte[_w, _h + 1, 2];
@@ -151,7 +151,7 @@ public static class Vision
     public static void Refresh(Grid g, List<Unit> units)
     {
         if (!Enabled) return;
-        if (Tile == null || _w != g.W || _h != g.H) Reset(g);
+        if (Tile == null || _w != g.AW || _h != g.H) Reset(g);
 
         for (int x = 0; x < _w; x++) for (int y = 0; y < _h; y++)
             if (Tile[x, y] == Visible) Tile[x, y] = Remembered;
@@ -163,12 +163,13 @@ public static class Vision
         foreach (var u in units)
         {
             if (u == null || !u.Alive || u.NoScan || u.Team != Team.Player) continue;
-            int eye = g.HeightAt(u.X, u.Y);
+            int eye = g.LevelAt(u.X, u.Y);
             for (int y = 0; y < _h; y++)
                 for (int x = 0; x < _w; x++)
                 {
+                    if (x >= g.W && !g.InBounds(x, y)) continue;
                     // Looking DOWN buys range: +1 per level below the viewer, per the owner's rule.
-                    int drop = Math.Max(0, eye - g.HeightAt(x, y));
+                    int drop = Math.Max(0, eye - g.LevelAt(x, y));
                     float d = Util.TileDist(u.X, u.Y, x, y);
                     if (d > BaseSight + drop) continue;
                     if (!g.HasLineOfSight(u.X, u.Y, x, y)) continue;

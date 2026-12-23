@@ -25,17 +25,17 @@ public static partial class View3D
     static byte[,] Reach(Game g)
     {
         var gr = g.Grid; var s = g.Selected;
-        var r = new byte[gr.W, gr.H];
+        var r = new byte[gr.AW, gr.H];
         int max = s.ActionsLeft >= 2 ? s.MoveBudget * 2 : s.MoveBudget;
-        for (int x = 0; x < gr.W; x++) for (int y = 0; y < gr.H; y++)
+        for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++)
         {
             int c = g.MoveCost[x, y];
             if (c >= 0 && c <= max && Vision.At(x, y) != Vision.Unseen) r[x, y] = c <= s.MoveBudget ? Move : Dash;
         }
-        var done = new bool[gr.W, gr.H]; var part = new List<(int x, int y)>();
-        for (int x = 0; x < gr.W; x++) for (int y = 0; y < gr.H; y++)
+        var done = new bool[gr.AW, gr.H]; var part = new List<(int x, int y)>();
+        for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++)
         {
-            if (done[x, y] || r[x, y] != Out) continue;
+            if (done[x, y] || r[x, y] != Out || !gr.InBounds(x, y)) continue;
             part.Clear(); part.Add((x, y)); done[x, y] = true;
             bool objects = true, onlyMove = true;
             for (int i = 0; i < part.Count; i++)
@@ -60,7 +60,7 @@ public static partial class View3D
     /// The outline of a set of tiles, `inset` inside it, with proper corners.
     static void Contour(Grid g, Func<int, int, bool> has, Func<int, int, bool> skip, float inset, float px, Color c, bool dashed)
     {
-        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
+        for (int x = _x0; x < _x1; x++) for (int y = 0; y < g.H; y++)
         {
             if (!has(x, y)) continue;
             foreach (var (dx, dy) in Side)
@@ -98,20 +98,29 @@ public static partial class View3D
         {
             var r = _reach = Reach(g);
             float dim = Targeting(g) ? 0.35f : 1f;
-            byte R(int x, int y) => g.Grid.InBounds(x, y) ? r[x, y] : Out;
+            byte R(int x, int y) => g.Grid.InBounds(x, y) && !Covered(g.Grid, x, y) ? r[x, y] : Out;
             var ink = Pal.Mix(Pal.Friend, Color.White, 0.15f);
-            for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++)
-                if (r[x, y] == Move && g.Grid.IsFloor(x, y)) SurfaceQuad(g.Grid, x, y, 0.033f, 0f, Fade(Pal.Friend, 0.055f * dim));
+            Pages(g.Grid, () =>
+            {
+            for (int x = _x0; x < _x1; x++) for (int y = 0; y < g.Grid.H; y++)
+                if (R(x, y) == Move && g.Grid.IsFloor(x, y)) SurfaceQuad(g.Grid, x, y, 0.033f, 0f, Fade(Pal.Friend, 0.055f * dim));
             Contour(g.Grid, (x, y) => R(x, y) != Out, (x, y) => R(x, y) == Move, 0.07f, 2.4f, Fade(ink, 0.70f * dim), dashed: true);
             Contour(g.Grid, (x, y) => R(x, y) == Move, null, 0.07f, 3.0f, Fade(ink, 0.95f * dim), dashed: false);
+            });
         }
 
         // The walk itself, from the soldier's feet: solid for the first action, dashed for the second.
         if (g.PathPreview.Count > 0 && g.Selected != null)
         {
             var c = Pal.Mix(Pal.Friend, Color.White, 0.55f);
-            Vector3 P(int x, int y) => new(x + 0.5f, Top(x, y) + 0.03f, y + 0.5f);
+            Vector3 P(int x, int y) => new(Wx(x) + 0.5f, Top(x, y) + 0.03f, y + 0.5f);
             Vector3 prev = P(g.Selected.X, g.Selected.Y);
+            if (g.Grid.Slab != null)            // the stretch under or over the floor in view, faintly through it
+            {
+                Rlgl.DrawRenderBatchActive(); Rlgl.DisableDepthTest();
+                var q = prev; foreach (var (px, py) in g.PathPreview) { var pt = P(px, py); Wire.Stroke(Vector3.Lerp(q, pt, 0.2f), Vector3.Lerp(q, pt, 0.8f), 2f, Fade(c, 0.45f)); q = pt; }
+                Rlgl.DrawRenderBatchActive(); Rlgl.EnableDepthTest();
+            }
             foreach (var (px, py) in g.PathPreview)
             {
                 var pt = P(px, py);
@@ -130,6 +139,85 @@ public static partial class View3D
             if (g.PathPreview.Count > 0) SurfaceQuad(g.Grid, g.HoverX, g.HoverY, 0.045f, 0.05f, Fade(Pal.Friend, 0.16f));
         }
         else if (g.HoverValid && g.KbCursor) Corners(g.Grid, g.HoverX, g.HoverY, 0.057f, 0.03f, 0.28f, 3f, Pal.Accent);
+        if (live) DrawDoomed(g);
+        foreach (var u in g.Players) if (u.DugIn && u.Alive && !CutAway(g.Grid, u.X)) DrawParapet(g, u);
+    }
+
+    /// DIG IN: a knee-high bank round the ground it covers.
+    static void DrawParapet(Game g, Unit u)
+    {
+        const float h = 0.20f, cut = 0.42f, back = 0.05f;
+        var up = new Vector3(0, h, 0);
+        bool In(int x, int y) => g.Grid.InBounds(x, y) && g.Grid.Near(u.X, u.Y, x, y, 1);
+        for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++)
+        {
+            if (!In(x, y)) continue;
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                if (In(x + dx, y + dy)) continue;
+                // open at the corners
+                float lo = In(x - dy, y - dx) ? 0f : cut, hi = In(x + dy, y + dx) ? 1f : 1f - cut;
+                if (dx + dy < 0) (lo, hi) = (1f - hi, 1f - lo);
+                float ox = dx > 0 ? 1f - back : back, oz = dy > 0 ? 1f - back : back;
+                Vector3 P(float k) { float px = Wx(x) + (dx != 0 ? ox : k), pz = y + (dy != 0 ? oz : k); return new(px, SurfaceY(g.Grid, x, y, px, pz) + 0.04f, pz); }
+                Vector3 a = P(lo), b = P(hi);
+                Wire.Stroke(a, b, 3f, Fade(Pal.Good, 0.85f)); Wire.Stroke(a + up, b + up, 3f, Pal.Good);
+                if (lo > 0f) Wire.Stroke(a, a + up, 3f, Pal.Good); if (hi < 1f) Wire.Stroke(b, b + up, 3f, Pal.Good);
+                for (float k = 0.25f; k < 1f; k += 0.5f) if (k > lo && k < hi) { var p = P(k); Wire.Stroke(p, p + up, 1.6f, Fade(Pal.Good, 0.6f)); }
+            }
+        }
+    }
+
+    /// The cover and walls an armed verb would take down, drawn as the solids they are about to stop being.
+    static void DrawDoomed(Game g)
+    {
+        if (g.Arming is not { } v || g.Selected is not { } u || !g.TgtOk) return;
+        var c = Pal.Mix(v.Ink(), Color.White, 0.55f);
+        void Frame(Vector3 a, Vector3 b, Vector3 d, Vector3 e, float h)      // four feet and a roof
+        {
+            var up = new Vector3(0, h, 0); var p = new[] { a, b, d, e };
+            for (int i = 0; i < 4; i++)
+            {
+                Wire.Stroke(p[i], p[(i + 1) % 4], 4.5f, c); Wire.Stroke(p[i] + up, p[(i + 1) % 4] + up, 4.5f, c); Wire.Stroke(p[i], p[i] + up, 4.5f, c);
+            }
+            Wire.Stroke(a, d + up, 3f, c); Wire.Stroke(b, e + up, 3f, c);    // struck through
+        }
+        void Box(float x0, float z0, float x1, float z1, float y, float h) => Frame(new(x0, y, z0), new(x1, y, z0), new(x1, y, z1), new(x0, y, z1), h);
+        if (v.Tiles != null) foreach (var (x, y) in v.Tiles(g, u, g.TgtX, g.TgtY))
+        {
+            float lo = GroundY(g.Grid, x, y) + 0.03f;
+            if (!g.Grid.IsCover(x, y)) Corners(g.Grid, x, y, 0.06f, 0.05f, 0.9f, 2.4f, c);
+            else Box(Wx(x) + 0.02f, y + 0.02f, Wx(x) + 0.98f, y + 0.98f, lo, (g.Grid.Tiles[x, y] == TileType.HighCover ? HighH : LowH) + 0.05f);
+        }
+        if (v.Through != null && g.TgtUnit is { } hit)
+        {
+            // through the wall and out of the other side, at the height of a chest
+            Vector3 a = new(u.WX + 0.5f, GroundY(g.Grid, u.X, u.Y) + 0.5f, u.Y + 0.5f), m = new(hit.WX + 0.5f, GroundY(g.Grid, hit.X, hit.Y) + 0.5f, hit.Y + 0.5f);
+            var flat = new Vector3(m.X - a.X, 0, m.Z - a.Z); var b = m + Vector3.Normalize(flat) * MathF.Max(0f, v.Through(g, u) - flat.Length());
+            foreach (var (p, q) in new[] { (a, m), (m, b) }) { Wire.Stroke(p, q, 9f, Fade(v.Ink(), 0.30f)); Wire.Stroke(p, q, 3f, c); }
+        }
+        if (v.Path != null)
+        {
+            var who = g.TgtUnit ?? u; Vector3 At(int x, int y) => new(Wx(x) + 0.5f, GroundY(g.Grid, x, y) + 0.10f, y + 0.5f);
+            var from = At(who.X, who.Y); var way = Vector3.Zero; (int x, int y) end = (who.X, who.Y);
+            foreach (var (x, y) in v.Path(g, u, g.TgtX, g.TgtY))
+            {
+                var to = At(x, y); way = Vector3.Normalize(to - from); end = (x, y);
+                Wire.Stroke(from, to, 7f, v.Ink()); from = to;
+            }
+            if (end != (who.X, who.Y))
+            {
+                var side = new Vector3(-way.Z, 0, way.X);
+                Wire.Stroke(from, from - way * 0.34f + side * 0.26f, 7f, v.Ink()); Wire.Stroke(from, from - way * 0.34f - side * 0.26f, 7f, v.Ink());
+                Corners(g.Grid, end.x, end.y, 0.05f, 0.05f, 0.3f, 4f, c);
+            }
+        }
+        if (v.Walls != null) foreach (var e in v.Walls(g, u, g.TgtX, g.TgtY))
+        {
+            float lo = GroundY(g.Grid, g.TgtX, g.TgtY) + 0.03f, h = (g.Grid.KindOf(e) == EdgeKind.High ? HighH : LowH) + 0.05f;
+            float ex = Wx(g.TgtX) + e.X - g.TgtX;
+            if (e.Vertical) Box(ex - 0.09f, e.Y, ex + 0.09f, e.Y + 1f, lo, h); else Box(ex, e.Y - 0.09f, ex + 1f, e.Y + 0.09f, lo, h);
+        }
     }
 
     static void Corners(Grid g, int x, int y, float h, float inset, float len, float px, Color c)
@@ -137,7 +225,7 @@ public static partial class View3D
         for (int k = 0; k < 4; k++)
         {
             float sx = (k & 1) == 0 ? 1 : -1, sz = (k & 2) == 0 ? 1 : -1;
-            var p = new Vector3(x + 0.5f - sx * (0.5f - inset), 0f, y + 0.5f - sz * (0.5f - inset));
+            var p = new Vector3(Wx(x) + 0.5f - sx * (0.5f - inset), 0f, y + 0.5f - sz * (0.5f - inset));
             Vector3 On(Vector3 q) => q with { Y = SurfaceY(g, x, y, q.X, q.Z) + h };
             Wire.Stroke(On(p), On(p + new Vector3(sx * len, 0, 0)), px, c); Wire.Stroke(On(p), On(p + new Vector3(0, 0, sz * len)), px, c);
         }
@@ -200,7 +288,7 @@ public static partial class View3D
             int lvl = Edges.CoverLevel(g.Grid.EdgeBetween(x, y, nx, ny));
             if (g.Grid.InBounds(nx, ny)) lvl = g.Grid.SideCover(x, y, nx, ny, lvl);
             if (lvl == 0) continue;
-            var c = ToScreen(new Vector3(x + 0.5f + dx * 0.46f, GroundY(g.Grid, x, y) + 0.28f, y + 0.5f + dy * 0.46f), cam);
+            var c = ToScreen(new Vector3(Wx(x) + 0.5f + dx * 0.46f, GroundY(g.Grid, x, y) + 0.28f, y + 0.5f + dy * 0.46f), cam);
             Shield(c, Util.Clamp(px * 0.17f, 7f, 11f), lvl == 2, Fade(red ? Pal.Foe : Pal.Txt, here ? 0.75f : 1f));
         }
     }

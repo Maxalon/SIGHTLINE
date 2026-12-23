@@ -1309,6 +1309,50 @@ both on 768 boards. The number of hills follows the area; nobody is added for th
 **Fog.** Unscanned ground is drawn, picked and pointed at as flat. A pocket whose whole rim is known, all of one
 raised level, is drawn dark at that level; that is read off the rim, never off the pocket.
 
+## 6.8 STOREYS: a floor you walk into (decided 2026-12-23, wave 6, second half)
+
+From mission 3 to 9 the main place of about one big board in three has a second floor over its rooms: the same
+walls, windows on most sides, a stair inside, one or two ladders outside up to an open balcony. What the squad came for
+is up there about one time in three. The goal: the same house is a fight inside, a fight for the windows, and a fight
+over who gets upstairs first. Code: `src/Storeys.cs` (the grid), `src/Mission.Storeys.cs` (content),
+`src/View3D.Floors.cs` (the picture), `SIGHTLINE_STOREYS=0` (the old board).
+
+**One principle: an upper floor is LEVEL 2, and every rule of §6.7 holds.** Only these lines are new:
+
+| rule | what the player is told | why this and not something else |
+|---|---|---|
+| UP | by the stair inside or a ladder outside | always two ways, one hidden from the street and one in full view of it |
+| DOWN | the same way, or over the open side of the balcony, unhurt | going up commits, it never traps |
+| SIGHT | windows and the balcony look out; the floor stops everything else, except down the stairwell | the room under you is the one place you cannot watch. Whoever holds the windows must also mind the stair |
+| STAND BACK | from the street only whoever is AT a window is seen, and only they see down | §6.7's edge rule, unchanged |
+| REACH | hands and blasts stay on their floor, except at the head of the stair | a grenade downstairs does not empty the room above |
+| FALL | pushed off the balcony: 2 damage, never the last hit point | §6.7's fall, unchanged |
+| DISTANCE | is measured on the map; two floors are never nearer than 2 | range, hearing and overwatch mean the same everywhere |
+
+Walls and windows upstairs are ordinary edges: a wall is high cover, a window low, and both can be broken.
+
+**The atlas.** A floor is an extra rectangle of the same 2D grid, right of the board behind one out-of-bounds column. A
+tile (x, y) of it stands over world tile (`Atlas.X(x)`, y); with no floor that is the identity, and `Grid.AW == Grid.W`.
+Every array, search, save field and hash works on it unchanged. Two seams know about floors: `Grid.CanSee` and `Grid.Near`.
+Every other distance or direction between two tiles goes through `Util.ChebyDist/TileDist` or `Atlas.Dx`; **never subtract
+two raw columns.** Board pixels are world positions, so a step up a stair or a tracer out of a window cannot jump.
+A real z axis was refused: it touches every array, loop and save field to say what one extra rectangle says.
+
+**The picture.** One floor is looked at at a time. Below it the building is whole; above it everything is cut away to
+an outline, so that nothing hides the room being fought over. The picture follows the selected soldier, or the hostile that acts,
+when it goes in or changes floor; in between the choice is the player's: PageUp / PageDown, Shift + wheel, or the
+switch at the top right. Units are never cut away: a marker on another floor is dimmed and says UPSTAIRS or BELOW, and a beacon does too.
+
+**Who holds it.** The pod that guards the place splits: half at the windows, the larger half where the objective is,
+the shooters first. No body is added.
+
+**Nothing depends on the floor.** It is planned only where there is room for a stair and a ladder; the finished board is walked to
+every tile up there and back, once with the stair closed, and if that fails the furniture goes and then the floor. STOREYTEST checks it
+on 800 boards. Not on missions 1 and 2, the finale, or a DEFEND.
+
+**Two floors, not three.** A third would sit three ladders and two stairs from the street, in a house of about sixty tiles, and the
+switch would have to be used every turn. The grid, the picture and the switch take any number; the content stops at one until play asks for more.
+
 ## 7. Do's & Don'ts — quick reference
 
 **Loops**

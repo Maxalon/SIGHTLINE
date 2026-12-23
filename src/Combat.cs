@@ -269,11 +269,11 @@ public static class Combat
     {
         float dist = Util.TileDist(a.X, a.Y, d.X, d.Y);
         var cover = grid.GetCover(d.X, d.Y, a.X, a.Y);
-        int heightAdv = grid.HeightAt(a.X, a.Y) - grid.HeightAt(d.X, d.Y);
+        int heightAdv = grid.LevelAt(a.X, a.Y) - grid.LevelAt(d.X, d.Y);
         bool highGround = heightAdv > 0;
 
         // a DRONE attacks from above: it ignores the target's cover entirely (3.7)
-        bool ignoresCover = a.Cls == "DRONE";
+        bool ignoresCover = a.Cls == "DRONE" || a.Piercing;
 
         // SYNDICATE faction (enemy attacker only): "cover won't save you" — a Syndicate enemy
         // attacker sees over the target's LOW cover exactly as high ground does (negate it; HIGH
@@ -301,6 +301,10 @@ public static class Combat
             coverLevel = 2; coverDef = 40; flanked = false; partial = false;
         }
 
+        // DIG IN: low cover from every side, for the gunner and whoever kneels beside them
+        bool dug = coverLevel == 0 && !a.Piercing && !highGround && DugCover(grid, d);
+        if (dug) { coverLevel = 1; coverDef = 20; flanked = false; partial = false; seesOver = false; }
+
         var sum = new ShotSum { Lines = lines, NoCrit = d.Hunkered };   // hunkered can't be crit
         sum.Add("AIM", a.Aim, isBase: true);
         sum.Add(a.Weapon.Name.ToUpperInvariant(), a.Weapon.AimBonus, a.Weapon.CritBase, isBase: true);   // with its installed mods
@@ -310,7 +314,7 @@ public static class Combat
         if (flanked) sum.Add("FLANKED", 0, 0, "no cover");
         if (d.Hunkered) sum.Add("HUNKERED", -25, 0, "no crit");
         if (coverDef != 0)
-            sum.Add(cover.Foliage && coverLevel == 1 ? "UNDERGROWTH" : (partial ? "PARTIAL " : "") + (coverLevel == 2 ? "HIGH COVER" : "LOW COVER"),
+            sum.Add(dug ? "DUG IN" : cover.Foliage && coverLevel == 1 ? "UNDERGROWTH" : (partial ? "PARTIAL " : "") + (coverLevel == 2 ? "HIGH COVER" : "LOW COVER"),
                     -coverDef, 0, cover.Foliage && coverLevel == 1 ? $"past {Terrain.FoliageMinDist} tiles" : null);
         if (coverLevel == 0) sum.Add("EXPOSED", 0, ExposedCrit);
         if (highGround) sum.Add("HIGH GROUND", HighGroundAim, HighGroundCrit, grid.Levels && lines != null ? $"{heightAdv} up" : null);
@@ -319,7 +323,7 @@ public static class Combat
 
         // the shooter's stance and state
         if (a.Steady) sum.Add("STEADY", SteadyAim, SteadyCrit);
-        if (a.FiredFromConcealment) sum.Add("AMBUSH", AmbushAim, AmbushCrit);
+        if (a.FiredFromConcealment || a.Shadowed > 0) sum.Add("AMBUSH", AmbushAim, AmbushCrit);
         if (a.Suppress > 0) sum.Add("SUPPRESSED", -a.Suppress);
         if (a.Pinned > 0) sum.Add("PINNED", -SuppressAim);
         if (a.Wound > 0) sum.Add("WOUNDED", -Unit.WoundAim);
@@ -349,6 +353,7 @@ public static class Combat
         // stayed put is easier to hit until it moves (cleared by OnUnitEnteredTile).
         bool exposedByFire = a.Team != d.Team && d.FiredThisTurn && !d.MovedAfterFire;
         if (exposedByFire) sum.Add("EXPOSED BY FIRE", ExposedFireAim, ExposedFireCrit);
+        if (a.Team == Team.Player && d.Scanned > 0) sum.Add("SCANNED", ScanAim);
         // MARK: the whole squad's shots at the designated target land easier
         bool marked = a.Team == Team.Player && d.Marked;
         if (marked) sum.Add("MARKED", MarkAim, MarkCrit);
@@ -390,7 +395,7 @@ public static class Combat
             SeesOver = seesOver,
             Partial = partial,
             Steady = a.Steady,
-            Ambush = a.FiredFromConcealment,
+            Ambush = a.FiredFromConcealment || a.Shadowed > 0,
             ExposedFire = exposedByFire,
             Crossfire = crossfire,
             Marked = marked,
@@ -451,7 +456,7 @@ public static class Combat
         if (all == null || all.Count == 0) return false;
 
         // v1 = the attacker's firing vector toward the target (target - attacker).
-        float v1x = d.X - a.X, v1y = d.Y - a.Y;
+        float v1x = Atlas.Dx(a.X, d.X), v1y = d.Y - a.Y;
         float len1Sq = v1x * v1x + v1y * v1y;
         if (len1Sq <= 0f) return false;                    // attacker is on the target's tile
         float len1 = MathF.Sqrt(len1Sq);
@@ -465,7 +470,7 @@ public static class Combat
             if (ally.Cls == "VIP") continue;                // non-combatant asset (VIP / caged captive)
 
             // v2 = the ally's firing vector toward the same target.
-            float v2x = d.X - ally.X, v2y = d.Y - ally.Y;
+            float v2x = Atlas.Dx(ally.X, d.X), v2y = d.Y - ally.Y;
             float len2Sq = v2x * v2x + v2y * v2y;
             if (len2Sq <= 0f) continue;                     // ally is on the target's tile
 
@@ -485,7 +490,7 @@ public static class Combat
     static bool ShieldedFrom(Unit d, int ax, int ay)
     {
         if (d.ShieldDx == 0 && d.ShieldDy == 0) return false;
-        int dx = ax - d.X, dy = ay - d.Y;
+        int dx = Atlas.Dx(d.X, ax), dy = ay - d.Y;
         if (Math.Abs(dx) >= Math.Abs(dy)) return d.ShieldDx != 0 && Util.Sign(dx) == d.ShieldDx;
         return d.ShieldDy != 0 && Util.Sign(dy) == d.ShieldDy;
     }
@@ -519,9 +524,22 @@ public static class Combat
     /// field that promises "a single float when a hit was actually softened (not spammy)". Worse, a
     /// read with side effects breaks the purity ExpectedDamage's contract and Game.ComputeThreat
     /// (which calls ComputeOdds W*H*foes times per rebuild) both assume.
+    public const int ScanAim = 15;      // SCAN PULSE, on whoever it found
+    // DIG IN stacks with bought armour only up to a cap: three points on top of plates would be nobody's problem.
+    public const int DugArmor = 2, DugArmorCap = 4;
+    /// Dug in, or beside a squadmate who is.
+    public static bool DugCover(Grid grid, Unit d)
+    {
+        if (d.Team != Team.Player) return false;
+        if (d.DugIn) return true;
+        foreach (var p in AllUnits) if (p != d && p.DugIn && p.Alive && !p.Downed && p.Team == d.Team && grid.Near(p.X, p.Y, d.X, d.Y, 1)) return true;
+        return false;
+    }
+
     public static int HardenedReduce(Unit d, int dmg, bool crit, bool telegraph = true)
     {
         int reduce = d.Armor + Upgrades.Sum(d, Stat.Armor);     // shop armor + perks, fork and doctrine
+        if (d.DugIn) reduce = Math.Max(reduce, Math.Min(DugArmorCap, reduce + DugArmor));
         if (crit) reduce += Upgrades.Sum(d, Stat.CritArmor);
         // COUNTER-PREP vs LEGION (REACTIVE PLATING): squad-wide damage reduction this mission to
         // weather the close-range alpha (only when MissionFaction matches the prep — an honest bet).

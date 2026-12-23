@@ -1462,6 +1462,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("reload",    "RELOAD",     "R"),
         ("ability",   "SIGNATURE",  "5"),
         ("item",      "UTILITY",    "6"),
+        ("verb2",     "SECOND ABILITY", "7"),
+        ("capstone",  "CAPSTONE",   "8"),
         ("hack",      "USE: HACK / PLANT / GRAB", "H"),
         ("stabilize", Game.Carry ? "TEND" : "STABILIZE", "E"),
         ("board",     "BOARD",      "J"),
@@ -1500,6 +1502,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("SELECTING & MOVING", "Enter", "end the turn"),
         ("SELECTING & MOVING", "Esc / Right-click", "cancel an aim or targeting mode; Esc again opens the pause card"),
         ("CAMERA", "Wheel", "zoom"),
+        ("CAMERA", "PageUp / PageDown, Shift + wheel", "look at the next floor of a building up / down (or click the floor switch, top right)"),
         ("CAMERA", "Middle-drag, Shift + arrows", "pan (in fullscreen, so does pushing the pointer against an edge)"),
         ("CAMERA", "C", "reset the camera (AUTO-CAM on the pause card follows the action on its own)"),
         ("CAMERA", "[ / ]", "orbit the board 15 degrees"),
@@ -1623,8 +1626,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         //
         //   [ FIRE ][ OVERWATCH ][ HUNKER ][ FRAG ][ RELOAD ] | [ SIGNATURE ][ UTILITY ][ 7 ][ 8 ]
         //
-        // A rookie has the first five; each later rank fills the next cell and moves nobody. 7 and 8 are
-        // for the second verb and the capstone.
+        // A rookie has the first five; each later rank fills the next cell and moves nobody. 7 is the
+        // SERGEANT's second verb, 8 the CAPTAIN's capstone.
         //
         // Verbs the SITUATION offers stand in their own row above, and only while they can be used:
         // the objective's, the way out, a squadmate bleeding out. Each keeps its own column there, so
@@ -1641,6 +1644,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (k == ItemKind.Frag) return (id, Charges("FRAG", u?.Grenades ?? 0), key, interactive && g.CanThrowFrag(u), g.Armed("grenade"));
             return (id, Charges(Unit.ItemNameOf(k), u.ChargeIn(slot)), key, interactive && g.CanUseItem(u, slot), g.Armed("item") && u.ItemSlot == slot);
         }
+        (string, string, string, bool, bool) Taught(UpId up, string id, string key)
+        {
+            if (Game.VerbOf(up) is not { } v) return default;
+            string name = Upgrades.Of(up).Name;
+            if (id == "verb2" && u.VerbCd > 0) name += $" ({u.VerbCd})"; else if (id == "capstone" && u.CapUsed) name += " (USED)";
+            return (id, name, key, interactive && v.Can(g, u), g.Armed(v.Id));
+        }
         var cells = new (string id, string label, string key, bool enabled, bool sel)[]
         {
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
@@ -1652,6 +1662,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, "5",
                 interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
             Pocket(1, "item", "6"),
+            Taught(u?.Verb2 ?? UpId.None, "verb2", "7"),
+            Taught(u?.Capstone ?? UpId.None, "capstone", "8"),
         };
         const int slots = 9, basics = 5;
         const float bh = 40, gapX = 6, gapY = 6, groupGap = 14, slotH = 68;
@@ -1877,10 +1889,18 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     ///   hack     — two interlocked squares (circuitry)
     ///   ability  — a four-point star (spark)
     ///   item     — a small canister (rect + cap line)
-    static string IconFor(UiButton b) => b.Id is "grenade" or "item" ? (b.Label.StartsWith("FRAG") ? "grenade" : "item") : b.Id;
+    static string IconFor(UiButton b) => b.Id is "grenade" or "item" ? (b.Label.StartsWith("FRAG") ? "grenade" : "item") : b.Id is "verb2" or "capstone" ? VerbIcon(b.Label) : b.Id;
+
+    /// The icon of a taught verb, by the name on its button (a cooldown may follow it).
+    static string VerbIcon(string label)
+    {
+        foreach (var v in Game.TargetVerbs) if (v.Up != UpId.None && label.StartsWith(Upgrades.Of(v.Up).Name)) return v.Id;
+        return "ability";
+    }
 
     static void DrawActionIcon(string id, float cx, float cy, Color c)
     {
+        void L(float x0, float y0, float x1, float y1, float w = 1.7f) => Raylib.DrawLineEx(new Vector2(cx + x0, cy + y0), new Vector2(cx + x1, cy + y1), w, c);
         switch (id)
         {
             case "shoot":
@@ -1970,6 +1990,54 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawLineEx(new Vector2(cx - 2.5f, cy), new Vector2(cx + 2.5f, cy), 2.2f, c);
                 break;
             }
+            case "breach":       // a wall with a hole blown in it
+                L(-7, -6, -2, -6); L(3, -6, 7, -6); L(-7, 6, -3, 6); L(2, 6, 7, 6); L(-7, -6, -7, 6); L(7, -6, 7, 6);
+                L(-3, 0, 3, 0); L(0, -3, 0, 3); L(-2, -2, 2, 2); L(-2, 2, 2, -2);
+                break;
+            case "flush":        // a foe leaving to the right, two rounds behind it
+                L(-8, -4, -3, -4); L(-8, 4, -3, 4); L(1, -5, 6, 0, 2.2f); L(6, 0, 1, 5, 2.2f); L(-1, 0, 6, 0);
+                break;
+            case "shadow":       // a head and shoulders that are mostly not there
+                Raylib.DrawRing(new Vector2(cx, cy - 4), 2.6f, 4.2f, 200, 340, 12, c); L(-6, 7, -4, 2); L(6, 7, 4, 2); L(-2, 2, 2, 2); L(-7, -7, 7, 7, 1.2f);
+                break;
+            case "pierce":       // a round out of the far side of a wall
+                L(-9, 0, 9, 0, 2.2f); L(9, 0, 5, -3); L(9, 0, 5, 3); L(-1, -8, -1, -2); L(-1, 2, -1, 8); L(3, -8, 3, -2); L(3, 2, 3, 8);
+                break;
+            case "killlane":     // a lane with two rounds in it
+                L(-7, 7, -3, -8); L(7, 7, 3, -8); L(0, 6, 0, 2, 2.4f); L(0, -1, 0, -5, 2.4f);
+                break;
+            case "sweep":        // a fan of fire
+                L(-7, 6, 8, -6); L(-7, 6, 9, 0); L(-7, 6, 9, 6); L(-7, 6, 2, -8); L(-8, 7, -5, 4, 3f);
+                break;
+            case "digin":        // a head over a bank
+                Raylib.DrawCircleV(new Vector2(cx, cy - 4), 2.8f, c); L(-8, 1, 8, 1, 2.4f); L(-8, 1, -8, 7); L(8, 1, 8, 7); L(-4, 1, -4, 6, 1.2f); L(0, 1, 0, 6, 1.2f); L(4, 1, 4, 6, 1.2f);
+                break;
+            case "surge":         // a syringe
+                L(-7, 7, -3, 3, 1.4f); L(-4, 0, 0, 4); L(-4, 0, 3, -7); L(0, 4, 7, -3); L(3, -7, 7, -3); L(4, -4, 8, -8); L(6, -9, 9, -6);
+                break;
+            case "scan":         // rings from a point
+                Raylib.DrawCircleV(new Vector2(cx, cy + 6), 2f, c);
+                for (int i = 1; i <= 3; i++) Raylib.DrawRing(new Vector2(cx, cy + 6), i * 4.4f - 0.8f, i * 4.4f + 0.6f, 215, 325, 14, c);
+                break;
+            case "fury":         // three teeth
+                L(-8, 6, -5, -8); L(-5, -8, -2, 6); L(-2, 6, 1, -8); L(1, -8, 4, 6); L(4, 6, 8, -8); L(-9, 8, 9, 8, 2.4f);
+                break;
+            case "scythe":       // a run with three cuts
+                L(-9, 7, 7, -5, 2.6f); L(7, -5, 2, -5); L(7, -5, 6, 0); L(-6, -2, -3, 6); L(-2, -5, 1, 3); L(4, 6, 7, 2);
+                break;
+            case "certain":      // a ring and a dead centre
+                Raylib.DrawRing(new Vector2(cx, cy), 6.6f, 8.2f, 0, 360, 24, c); Raylib.DrawCircleV(new Vector2(cx, cy), 2.8f, c); L(-10, 0, -5, 0); L(5, 0, 10, 0); L(0, -10, 0, -5); L(0, 5, 0, 10);
+                break;
+            case "finalfire":    // fire all round
+                for (int i = 0; i < 8; i++) { float a = i * MathF.PI / 4; float cs = MathF.Cos(a), sn = MathF.Sin(a); L(cs * 4, sn * 4, cs * 9, sn * 9, i % 2 == 0 ? 2.6f : 1.4f); }
+                Raylib.DrawCircleV(new Vector2(cx, cy), 2.4f, c);
+                break;
+            case "triage":       // a cross in a ring
+                Raylib.DrawRing(new Vector2(cx, cy), 7.8f, 9.4f, 0, 360, 24, c); L(-5, 0, 5, 0, 3.4f); L(0, -5, 0, 5, 3.4f);
+                break;
+            case "rungun":       // two chevrons and the shot after them
+                L(-7, -5, -3, 0); L(-3, 0, -7, 5); L(-2, -5, 2, 0); L(2, 0, -2, 5); L(4, 0, 8, 0, 2.4f);
+                break;
             case "hunker":
             {
                 // Downward-pointing chevron (duck-down arrow)
@@ -2313,6 +2381,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                         ? $"  (cooldown: {g.Selected.AbilityCd} turn{(g.Selected.AbilityCd == 1 ? "" : "s")})"
                         : $"  (cooldown {Unit.AbilityCooldownFor(g.Selected.Ability)} turn{(Unit.AbilityCooldownFor(g.Selected.Ability) == 1 ? "" : "s")})")
                     : "";
+            case "verb2" or "capstone" when g?.Selected is { } s && Upgrades.Of(id == "verb2" ? s.Verb2 : s.Capstone) is { } row:
+                return char.ToUpperInvariant(row.Text[0]) + row.Text[1..] + "."
+                     + (id == "capstone" ? s.CapUsed ? "  (used: one a mission)" : "  (one a mission)"
+                        : s.VerbCd > 0 ? $"  (cooldown: {s.VerbCd} turn{(s.VerbCd == 1 ? "" : "s")})" : $"  (cooldown {row.Cd} turns)");
+            case "verb2": return "Learned at SERGEANT: one of the class's two second abilities, on a cooldown. Press it to see what it would do; press it again, click or hit Space to do it.";
+            case "capstone": return "Learned at CAPTAIN: the class's capstone, one use a mission.";
             case "item":
                 if (g == null) return "The second utility, from rank 2: your class's own unless you fit another. ONE charge per mission. SMOKE blocks line of sight and overwatch through it; FLASH disorients everyone in the blast; BARRICADE drops low cover on an empty tile; INCENDIARY sets a 3x3 fire field.";
                 return "";
@@ -2594,9 +2668,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             ? $"{d.Name} — {d.Cls}" : $"{Codex.NameFor(d.Cls)} — {d.Cls}";
         var lines = WrapText(clause, 12, 300);
         // two levels apart, only the edge sees and is seen: say so instead of leaving a missing shot unexplained
-        if (g.Grid.Levels && g.Selected is { Team: Team.Player } me && Math.Abs(g.Grid.HeightAt(me.X, me.Y) - g.Grid.HeightAt(d.X, d.Y)) >= 2
+        if (g.Grid.Levels && g.Selected is { Team: Team.Player } me && Math.Abs(g.Grid.LevelAt(me.X, me.Y) - g.Grid.LevelAt(d.X, d.Y)) >= 2
             && Vision.Shows(d) && !g.Grid.CanSee(me.X, me.Y, d.X, d.Y))
-            lines.Add(g.Grid.HeightAt(me.X, me.Y) > g.Grid.HeightAt(d.X, d.Y) ? "NO SHOT: step up to the edge to see down" : "NO SHOT: it stands back from the edge");
+            lines.Add(g.Grid.LevelAt(me.X, me.Y) > g.Grid.LevelAt(d.X, d.Y) ? "NO SHOT: step up to the edge to see down" : "NO SHOT: it stands back from the edge");
         // the alert-state line mirrors the real awareness tiers (4.3) + rout, worst-first
         (string txt, Color col) state =
               d.Routed > 0                        ? ("BROKEN — routed and fleeing", Pal.Suspect)
@@ -5818,7 +5892,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (item == Game.PrepItem) return "prep";
         if (item >= Game.UtilBase) return Game.GearOf(item) == UpId.Frag ? "frag" : "util";
         if (Game.GearOf(item) == UpId.UtilityRig) return "util";
-        return item switch { 0 => "med", 1 => "stim", 2 => "train", 3 => "frag", 4 => "armor", _ => "mod" };
+        return item switch { 0 => "med", 1 => "surge", 2 => "train", 3 => "frag", 4 => "armor", _ => "mod" };
     }
 
     static void DrawShopIcon(string id, float cx, float cy, Color c)
@@ -5830,7 +5904,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawLineEx(new Vector2(cx - 4.5f, cy), new Vector2(cx + 4.5f, cy), 2.2f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 4.5f), new Vector2(cx, cy + 4.5f), 2.2f, c);
                 break;
-            case "stim":    // an ampoule: a body with a plunger, and an up-tick (a boost)
+            case "surge":    // an ampoule: a body with a plunger, and an up-tick (a boost)
                 Raylib.DrawRectangleLinesEx(new Rectangle(cx - 3.5f, cy - 4f, 7f, 11f), 1.6f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 9f), new Vector2(cx, cy - 4f), 2f, c);
                 Raylib.DrawLineEx(new Vector2(cx - 3.5f, cy - 6.5f), new Vector2(cx + 3.5f, cy - 6.5f), 1.6f, c);
@@ -6526,13 +6600,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.Accent);
 
-        string title = "SPECIALIZE";
+        string title = off.IsVerb ? "SECOND ABILITY" : "SPECIALIZE";
         int stw = (int)Cfg.TitleMeasure(title, 36, 1f).X;
         Cfg.TitleText(title, new Vector2(x + w / 2 - stw / 2, y + 22), 36, 1f, Pal.Accent);
         // W12: class silhouette flanking the header — same treatment as PROMOTION (left mirrored).
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f - stw / 2f - 36, y + 42), Pal.Friend, 1.5f, MathF.PI);
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f + stw / 2f + 36, y + 42), Pal.Friend, 1.5f);
-        string sub = $"{off.Unit.FullName}  -  {off.Unit.Cls}  -  CHOOSE A PERMANENT FORK";
+        string sub = $"{off.Unit.FullName}  -  {off.Unit.Cls}  -  {(off.IsVerb ? "ONE NEW BUTTON, [7]" : "CHOOSE A PERMANENT FORK")}";
         Cfg.Text(sub, new Vector2(x + w / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y + 64), 14, 1f, Pal.TxtDim);
 
         // dossier so the fork can be picked for the soldier's build
@@ -6541,27 +6615,33 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleLinesEx(dossier, 1f, Pal.PanelBd);
         DrawDossier(off.Unit, x + 34, y + 98, w - 68);
 
-        int cw = (w - 60) / 2, ch = 178, cy = y + 196, gap = 20;
+        int cw = SpecCardW, ch = SpecCardH, cy = y + 196, gap = 20;
         SpecBtnA = new Rectangle(x + 20, cy, cw, ch);
         SpecBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
-        DrawSpecCard(SpecBtnA, off.A);
-        DrawSpecCard(SpecBtnB, off.B);
+        DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A));
+        DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B));
 
         string foot = "This choice is permanent for this soldier";
         Cfg.Text(foot, new Vector2(x + w / 2 - (int)Cfg.Measure(foot, 12, 1f).X / 2, y + h - 26), 12, 1f, Pal.TxtDim);
     }
 
-    static void DrawSpecCard(Rectangle r, Spec s)
+    const int SpecCardW = 310, SpecCardH = 208;
+    static string SpecCardText(Up row) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text;
+    /// The words end above the SELECT line.
+    public static bool SpecCardFits(Up row) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row), 13, SpecCardW - 24) * 17 <= SpecCardH - 30;
+
+    static void DrawSpecCard(Rectangle r, UpId id)
     {
+        var row = Upgrades.Of(id);
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
         Raylib.DrawRectangleRounded(r, 0.08f, 8, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
         Raylib.DrawRectangleLinesEx(r, 1.5f, hover ? Pal.Accent : Pal.PanelBd);
         Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, hover ? Pal.Accent : Pal.Friend);
 
-        string name = SpecDef.Name(s);
+        string name = row.Name;
         Cfg.Text(name, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(name, 22, 1f).X / 2), (int)r.Y + 18), 22, 1f, hover ? Pal.Accent : Pal.Txt);
         // flavour line (italic-feel via dim accent), then the mechanical description word-wrapped.
-        string fant = SpecDef.Fantasy(s);
+        string fant = row.Flavour;
         var flines = WrapText(fant, 12, (int)r.Width - 24);
         int fy = (int)r.Y + 50;
         for (int li = 0; li < flines.Count; li++)
@@ -6569,7 +6649,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(flines[li], 12, 1f).X / 2), fy + li * 16),
                 12, 1f, hover ? Pal.Accent : Pal.VipGold);
 
-        string desc = SpecDef.Desc(s);
+        string desc = SpecCardText(row);
         var dlines = WrapText(desc, 13, (int)r.Width - 24);
         int dy0 = fy + flines.Count * 16 + 10;
         for (int li = 0; li < dlines.Count; li++)
@@ -6584,7 +6664,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static string NextRankLine(Unit u)
     {
         int r = Run.NextGiftRank(u);
-        return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.Ranks[r]}" + (Run.RankTrack && Run.RankGift(r) is { } gift ? $" ({gift})" : "");
+        return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.Ranks[r]}" + (Run.RankTrack && Run.RankGift(r, u.Cls) is { } gift ? $" ({gift})" : "");
     }
 
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)

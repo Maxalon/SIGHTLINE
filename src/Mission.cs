@@ -292,7 +292,7 @@ public static partial class Mission
             if (d < bestD) { bestD = d; near = f; }
         }
         if (near == null) return (1, 0);
-        int dx = near.X - u.X, dy = near.Y - u.Y;
+        int dx = Atlas.Dx(u.X, near.X), dy = near.Y - u.Y;
         if (Math.Abs(dx) >= Math.Abs(dy)) return (dx >= 0 ? 1 : -1, 0);
         return (0, dy >= 0 ? 1 : -1);
     }
@@ -470,6 +470,7 @@ public static partial class Mission
                              SitePlan plan = default)
     {
         enemies.Clear();
+        grid.ClearFloors();         // the floors of the last building go first: everything below is about the board
         grid.ClearSmoke();
         // P20 THE STALE GROUND — the ground layer belongs to the PREVIOUS mission here, and this
         // build must not read it. Tiles, Height and Smoke are wiped above/below; Ground was not,
@@ -531,6 +532,7 @@ public static partial class Mission
             u.Ammo = u.Weapon.Clip;
             u.Grenades = Upgrades.Grenades(u);  // refill (+cache +Bandolier)
             u.AbilityCd = 0;                                       // signature ability ready (off cooldown)
+            u.ResetVerbs();
             // utility item: 1 charge/mission — 2 under the FIELD STORES boon (W10; read via the
             // per-mission Combat.RunBoons static, published by Game.SetupMission BEFORE Build runs.
             // This loop seats PLAYERS only, so enemy items are never doubled).

@@ -261,6 +261,9 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_VERBMERGE") == "0") Game.VerbMerge = false;
         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
         if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
+        // SIGHTLINE_BOTVERB=CODE,CODE: the bots take these second verbs whenever they are offered.
+        foreach (var c in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTVERB") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (Upgrades.All.Any(u => u.Kind == UpKind.Verb && u.Code == c)) Game.ForcedVerbs.Add(c); else RefuseBatch($"SIGHTLINE_BOTVERB: '{c}' is no second verb");
         // P39 — the confidence shader. =0 draws the same lines with no program bound, which is also
         // the path a driver that refuses the program falls back to. SIGHTLINE_WIREGAIN=<0..1> dials
         // the scan planes and the sweep; 0 binds the shader as a mathematical identity, which is how
@@ -479,6 +482,10 @@ public static class Program
         // (src/Levels.cs, src/Mission.Levels.cs). =0 restores the board and the rules without them.
         string heightEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHT");
         if (heightEnv == "1") Heights.Enabled = true; else if (heightEnv == "0") Heights.Enabled = false;
+        // SIGHTLINE_STOREYS=0/1: buildings with a floor over their rooms (src/Storeys.cs, src/Mission.Storeys.cs).
+        // =0 restores the board without them, exactly. They need SIGHTLINE_HEIGHT.
+        string storeysEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STOREYS");
+        if (storeysEnv == "1") Storeys.Enabled = true; else if (storeysEnv == "0") Storeys.Enabled = false;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
         // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
         // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.
@@ -1217,6 +1224,12 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHTTEST") == "1")
         {
             Console.WriteLine(Game.HeightSelfTest());
+            return;
+        }
+        // SIGHTLINE_STOREYTEST=1 : the rules of a floor over a room, then every board that has one.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_STOREYTEST") == "1")
+        {
+            Console.WriteLine(Game.StoreySelfTest());
             return;
         }
 
@@ -2219,7 +2232,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ITEM") == "1") game.DebugItem();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOVE") == "1") game.DebugShove();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_MARK") == "1") game.DebugMark();
-        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMSHOT") is { Length: > 0 } armShot) game.DebugArm(armShot);
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMSHOT") is { Length: > 0 } armShot && Game.VerbRow(armShot.Split(':')[0])?.Up is null or UpId.None) game.DebugArm(armShot);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_VERB2") == "1") game.DebugVerbs();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_COVER") == "1") game.DebugCover();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_UNITFX") == "1") game.DebugUnitFx();
@@ -2234,6 +2247,7 @@ public static class Program
         // nothing at all: this layer is transient by definition, and at SIGHTLINE_SHOT=760 every
         // particle it spawns has been dead for eleven seconds.
         bool fxShot = shot && Environment.GetEnvironmentVariable("SIGHTLINE_FXSHOT") == "1";
+        string lateArm = shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMSHOT") is { Length: > 0 } la && Game.VerbRow(la.Split(':')[0])?.Up is { } lu && lu != UpId.None ? la : null;
         int fxShotFrame = Math.Max(1, shotFrame - 6);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ELEV") == "1") game.DebugElevation();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOP") == "1") game.DebugShop();
@@ -2447,6 +2461,8 @@ public static class Program
             // W5 THE DOORS: the player asked to leave.
             if (game.QuitRequested) break;
             if (shot || autoplay) frame++;
+            if (lateArm != null && frame == shotFrame - (lateArm.StartsWith("scythe:") ? 78 : 44)) game.DebugArm(lateArm);      // late: the opening mouse move would take the aim away
+            if (lateArm != null && lateArm.EndsWith(":use") && frame == shotFrame - (lateArm.StartsWith("scythe") ? 72 : lateArm.StartsWith("flush") ? 38 : 14)) game.ShotUse();
             // W5: dump the filmed unit's tweened board position every frame, so "positions advance
             // monotonically, no backwards step" is a MEASURED claim rather than an eyeball on PNGs.
             if (longMove && game.DebugFilmUnit != null)
@@ -2866,6 +2882,7 @@ public static class Program
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
+            ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),

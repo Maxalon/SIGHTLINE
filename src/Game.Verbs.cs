@@ -32,7 +32,7 @@ public partial class Game
     /// No shot left: hands full, or the soldier threw this turn. Only the squad's own turn asks: a watch set after a
     /// throw still fires.
     public bool AttackSpent(Unit u)
-        => u != null && (u.Carrying != null || (u.ThrewThisTurn && !u.RunGun && u.Team == Team.Player && Phase == Phase.PlayerTurn));
+        => u != null && (u.Carrying != null || (u.OneShot && u.FiredThisTurn && u.Team == Team.Player && Phase == Phase.PlayerTurn) || (u.ThrewThisTurn && !u.RunGun && u.Team == Team.Player && Phase == Phase.PlayerTurn));
 
     bool MayThrow(Unit u, bool attack) => u != null && u.CanAct && (!attack || (u.Carrying == null && (!ThrowIsAction || !(u.FiredThisTurn || u.ThrewThisTurn))));
     public bool CanThrowFrag(Unit u) => u != null && u.Grenades > 0 && MayThrow(u, true);
@@ -53,7 +53,7 @@ public partial class Game
         && (u.Cls == "RANGER" || Combat.HasRunBoon(Boon.FieldDrills));
 
     bool IsHop(int x0, int y0, int x1, int y1) => Util.ChebyDist(x0, y0, x1, y1) > 1
-        || ((x0 == x1 || y0 == y1) && Grid.AnyEdges && Edges.Enabled && Grid.EdgeBetween(x0, y0, x1, y1) == EdgeKind.Low);
+        || (Atlas.Floor(x0) == Atlas.Floor(x1) && (x0 == x1 || y0 == y1) && Grid.AnyEdges && Edges.Enabled && Grid.EdgeBetween(x0, y0, x1, y1) == EdgeKind.Low);
 
     // ── TEND ─────────────────────────────────────────────────────────────────────────────
     /// Who [E] would lift: a downed soldier next to `u`, one still bleeding first.

@@ -250,13 +250,14 @@ public static partial class View3D
 
         int sides = Sides(u);
         float a = b.Hidden ? 0.60f : m is Mark.Spent ? 0.62f : m == Mark.Dormant ? 0.85f : 1f;
-        bool solid = !b.Hidden && (m is Mark.Selected or Mark.Alert or Mark.Boss);
+        if (u.Shadowed > 0) a *= 0.7f;
+        bool solid = !b.Hidden && u.Shadowed == 0 && (m is Mark.Selected or Mark.Alert or Mark.Boss);
 
         Raylib.DrawLineEx(c + new Vector2(0, r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
         Disc(Map, sides, r + 2.5f, Fade(Pal.Bg, 0.55f * a), 1f);                                    // a dark seat: off any floor
         var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, 0.42f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
         Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), m == Mark.Dormant ? 0.55f : 0.90f * a));
-        Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || b.Hidden ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant);
+        Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || b.Hidden ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
         if (m == Mark.Boss) Band(Map, sides, r + 3.5f, r + 5.5f, 0.9f, Fade(ink, a));
         if (_live != null && _live.HoverValid && _live.HoverX == u.X && _live.HoverY == u.Y && _live.IsPlayerInteractive())
             Band(Map, sides, r + 1.5f, r + 3f, 0.9f, Fade(Color.White, 0.9f));
@@ -317,6 +318,7 @@ public static partial class View3D
             Renderer.DrawUnitStatusChips(g, u, new Vector2(b.Ground.X, b.Ground.Y + b.Px * 0.26f - 20f));
         }
         DrawShot(g, cam);
+        DrawVerbMarks(g, cam);
     }
 
     /// The shot being weighed: who fires, at whom, and the chance, at the target where the eye already
@@ -353,6 +355,29 @@ public static partial class View3D
         Cfg.Text(t, at, 24, 1f, band);
     }
 
+    /// Whom the armed verb would touch, and the word for what happens to them.
+    static void DrawVerbMarks(Game g, Camera3D cam)
+    {
+        if (g.Arming is not { Marks: { } marks } v || g.Selected is not { } u || !g.TgtOk) return;
+        foreach (var (who, say) in marks(g, u, g.TgtX, g.TgtY))
+        {
+            if (!who.Alive || !Vision.Shows(who)) continue;
+            var b = MarkerAt(g.Grid, who, cam);
+            Brackets(b.Plate, b.R + 7f, v.Ink());
+            if (say != null) WordOver(b, say, v.Ink());
+        }
+    }
+
+    static void WordOver(MarkerBox b, string say, Color ink)
+    {
+        var m = Cfg.Measure(say, 15, 1f);
+        float y = b.Plate.Y - b.R - 12f - m.Y; if (y < Cfg.HudTopInset + 4f) y = b.Ground.Y + b.Px * 0.3f + 6f;
+        var at = new Vector2(MathF.Round(b.Plate.X - m.X * 0.5f), MathF.Round(y));
+        Raylib.DrawRectangleRec(new Rectangle(at.X - 6f, at.Y - 2f, m.X + 12f, m.Y + 4f), Pal.RGBA(7, 11, 16, 240));
+        Raylib.DrawRectangleRec(new Rectangle(at.X - 6f, at.Y + m.Y + 1f, m.X + 12f, 2f), ink);
+        Cfg.Text(say, at, 15, 1f, ink);
+    }
+
     static void HpBar(Unit u, MarkerBox b)
     {
         var r = b.Hp;
@@ -382,12 +407,17 @@ public static partial class View3D
     {
         var at = new Vector2(b.Plate.X + b.R + 9f, b.Plate.Y - b.R + 1f);
         void Tag(string s, Color c) => at.Y += Pill(s, at, c);
-        if (u.OnOverwatch) Tag(u.OwBrace ? "BRC" : "OW", u.Team == Team.Enemy ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent);
+        if (FloorTag(g.Grid, u) is { } floor) Tag(floor, Pal.Txt);
+        if (u.OnOverwatch) Tag((u.OwBrace ? "BRC" : "OW") + (u.ExtraReacts > 0 ? $" x{Math.Min(u.Ammo, 1 + u.ExtraReacts)}" : ""), u.Team == Team.Enemy ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent);
+        if (u.Shadowed > 0) Tag($"SHADOW {u.Shadowed}", Pal.Friend);
+        if (u.Fury > 0) Tag($"FURY {u.Fury}", Pal.Accent);
+        if (u.DugIn) Tag("DUG IN", Pal.Good);
         if (u.Carrying != null) Tag("CARRY", Pal.Good);
         if (u.Hunkered) Tag("HUNKER", u.Team == Team.Enemy ? Pal.Foe : Pal.Good);
         if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
         if (u.Team == Team.Enemy)
         {
+            if (u.Scanned > 0) Tag("SCANNED", Pal.Friend);
             if (u.Suppress > 0) Tag("SUPP", Pal.Good);
             if (u.Routed > 0) Tag("ROUT", Pal.Good);
             else if (g.PodWavering(u)) Tag("WVR", Pal.Suspect);      // one kill from breaking

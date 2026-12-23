@@ -56,7 +56,7 @@ and 18x11 instruments (`SIGHTLINE_BOARDCURVE=0 SIGHTLINE_RUNLENGTH=6` is the old
 ## Map
 `src/`: `Program.cs` entry + env hooks · `Game*.cs` state, input, turns, modes (`Game.Harness.cs`,
 `Game.Autopilot.cs` are headless only) · `Mission.cs` the one enemy funnel and board build · `Grid`,
-`Edges`, `Terrain`, `Vision` rules · `Combat`, `Ai`, `Unit`, `Run`, `Meta`, `Events`, `SaveGame` ·
+`Edges`, `Levels`, `Storeys`, `Terrain`, `Vision` rules · `Combat`, `Ai`, `Unit`, `Run`, `Meta`, `Events`, `SaveGame` ·
 `View3D*.cs` the board · `Renderer` ground decals, unit badges, glyphs · `Hud*` · `Display` post-FX/settings · `Maps` arenas.
 
 ## Gotchas that bite
@@ -66,6 +66,8 @@ and 18x11 instruments (`SIGHTLINE_BOARDCURVE=0 SIGHTLINE_RUNLENGTH=6` is the old
   `NoPersist`/Display gates. PAIRTEST is the determinism gate; screenshots are not byte-stable.
 - A gameplay dial must be read in `Program.cs` ABOVE the `SIGHTLINE_BALANCE` entry point.
 - Gameplay changes that a future measurement must isolate get a restore flag in the same commit.
+- An upper floor is extra columns right of the board (DESIGN §6.8): loop to `Grid.AW`, never subtract two raw
+  columns (`Util.ChebyDist`/`TileDist`, `Atlas.Dx`), ask `Grid.LevelAt` for height.
 - `Cfg.SetBoard` is global: a test that resizes must restore it.
 - Start animations in `OnStart` only (not in `Enqueue`); queue walks only through `Game.EnqueuePath`.
 - Text goes through `Cfg.Text`/`Cfg.Measure`; assets through `Cfg.AssetPath`, and also into the

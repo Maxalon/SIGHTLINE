@@ -27,18 +27,18 @@ public static partial class View3D
     static void DrawClouds(Game g)
     {
         var gr = g.Grid;
-        if (_cloud == null || _cloud.GetLength(0) != gr.W || _cloud.GetLength(1) != gr.H) _cloud = new bool[gr.W, gr.H];
+        if (_cloud == null || _cloud.GetLength(0) != gr.AW || _cloud.GetLength(1) != gr.H) _cloud = new bool[gr.AW, gr.H];
         bool Collect(int[,] src)
         {
             bool any = false;
-            for (int x = 0; x < gr.W; x++) for (int y = 0; y < gr.H; y++)
-                any |= _cloud[x, y] = src[x, y] > 0 && CloudKnown(x, y);
+            for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++)
+                any |= _cloud[x, y] = src[x, y] > 0 && CloudKnown(x, y) && !Covered(gr, x, y);
             return any;
         }
         Rlgl.DrawRenderBatchActive();
         Rlgl.DisableDepthMask();
-        if (Collect(gr.Fire)) Fire(gr);
-        if (Collect(gr.Smoke)) Smoke(gr);
+        if (Collect(gr.Fire)) Pages(gr, () => Fire(gr));
+        if (Collect(gr.Smoke)) Pages(gr, () => Smoke(gr));
         Rlgl.DrawRenderBatchActive();
         Rlgl.EnableDepthMask();
     }
@@ -52,7 +52,7 @@ public static partial class View3D
         const float cut = 0.30f;
         Vector3 W(float x, float z, float y0) => new(x + wobble * MathF.Sin(x * 2.1f + z * 3.3f + phase), y0 + h,
                                                      z + wobble * MathF.Cos(z * 2.4f - x * 2.9f + phase * 0.8f));
-        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
+        for (int x = _x0; x < _x1; x++) for (int y = 0; y < g.H; y++)
         {
             if (!InCloud(x, y)) continue;
             float y0 = GroundY(g, x, y); var c = ink(x, y);
@@ -82,7 +82,7 @@ public static partial class View3D
         float t = (float)Renderer.NowPublic;
         float Life(int x, int y) => Util.Clamp(g.Smoke[x, y] / (float)SmokeAnim.Turns, 0.4f, 1f);
         // the body: thin sheets, so three of them never add up to a lid
-        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
+        for (int x = _x0; x < _x1; x++) for (int y = 0; y < g.H; y++)
         {
             if (!InCloud(x, y)) continue;
             float y0 = GroundY(g, x, y), a = Life(x, y);
@@ -96,7 +96,7 @@ public static partial class View3D
         }
         // what drifts inside: one small ring a tile, rising
         float px = Wire.PerPx;
-        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
+        for (int x = _x0; x < _x1; x++) for (int y = 0; y < g.H; y++)
         {
             if (!InCloud(x, y)) continue;
             float ph = Hu(x, y, 5), u = (t * 0.16f + ph) % 1f, y0 = GroundY(g, x, y);
@@ -110,14 +110,14 @@ public static partial class View3D
     {
         float t = (float)Renderer.NowPublic;
         float Life(int x, int y) => Util.Clamp(g.Fire[x, y] / (float)Grid.FireTurns, 0.35f, 1f);
-        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
+        for (int x = _x0; x < _x1; x++) for (int y = 0; y < g.H; y++)
             if (InCloud(x, y))
                 SurfaceQuad(g, x, y, 0.05f, 0f, Fade(FlameInk, (0.15f + 0.04f * MathF.Sin(t * 5f + Hu(x, y, 1) * 9f)) * Life(x, y)));
         Slice(g, 0.06f, 0.05f, 0.02f, 2.8f, t * 2f, (x, y) => Fade(FlameInk, 0.9f * Life(x, y)));
         // tongues, upright and turned to the camera, near the tile's corners: the middle is for whoever stands there
         var eye = ToCam; var side = Vector3.Normalize(new Vector3(eye.Z, 0, -eye.X));
         Rlgl.Begin(DrawMode.Triangles);
-        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
+        for (int x = _x0; x < _x1; x++) for (int y = 0; y < g.H; y++)
         {
             if (!InCloud(x, y)) continue;
             float life = Life(x, y);

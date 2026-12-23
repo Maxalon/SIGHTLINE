@@ -23,7 +23,7 @@ public static partial class Mission
     /// SIGHTLINE_ROOMOBJ=0: the objective stands on its old literal tile and the rooms make way for it.
     public static bool RoomObjectives = true;
 
-    public sealed class Site
+    public sealed partial class Site
     {
         public bool Main;
         public bool Roof;                                                      // a solid block to fight on, not a room (Mission.Levels.cs)
@@ -224,6 +224,7 @@ public static partial class Mission
             if (t != null) sites.Add(t);
         }
         if (Heights.Enabled) ChooseRoofs(sites, key, obj, finale, holdOut);
+        PlanStorey(sites, gw, gh, mission, key, obj, finale, holdOut);
         return sites;
     }
 
@@ -246,6 +247,7 @@ public static partial class Mission
         {
             foreach (var (v, x, y, k) in s.Edges) if (v) g.SetEdgeV(x, y, k); else g.SetEdgeH(x, y, k);
             Furnish(g, s, occupied);
+            StampStorey(g, s, occupied);
             foreach (var (x, y) in s.Tiles)
                 for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) occupied.Add((x + dx, y + dy));
             foreach (var d in s.Doors) occupied.Add((d.ox * 2 - d.x, d.oy * 2 - d.y));     // the step beyond the threshold
@@ -263,6 +265,11 @@ public static partial class Mission
             keep.Add((x, y)); keep.Add(v ? (x - 1, y) : (x, y - 1));
         }
         if (s.Roof) foreach (var d in s.Doors) keep.Add((d.x, d.y));
+        if (s.Upper != null)
+        {
+            keep.Add(s.Foot); keep.Add(s.Low); keep.Add(s.High); keep.Add((s.High.x + s.Dir.x, s.High.y + s.Dir.y));
+            foreach (var l in s.Ladders) { keep.Add((l.x, l.y)); keep.Add((l.x - l.dx, l.y - l.dy)); }
+        }
         bool Free((int x, int y) t) => !keep.Contains(t) && !occupied.Contains(t);
         var tpl = Maps.ArenaAt(s.Arena).Tiles;
         int th = tpl.Length, tw = tpl[0].Length;
@@ -293,9 +300,9 @@ public static partial class Mission
                 var (x, y) = q.Dequeue();
                 foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
                     if (s.Contains(x + dx, y + dy) && g.Tiles[x + dx, y + dy] == TileType.Floor
-                        && !g.EdgeStopsMove(x, y, x + dx, y + dy) && seen.Add((x + dx, y + dy))) q.Enqueue((x + dx, y + dy));
+                        && !g.EdgeStopsMove(x, y, x + dx, y + dy) && !(s.Upper != null && (x + dx, y + dy) == s.High) && seen.Add((x + dx, y + dy))) q.Enqueue((x + dx, y + dy));
             }
-            var shut = s.Tiles.Where(t => g.Tiles[t.x, t.y] == TileType.Floor && !seen.Contains(t)).OrderBy(t => t.x * 100 + t.y).ToList();
+            var shut = s.Tiles.Where(t => g.Tiles[t.x, t.y] == TileType.Floor && !seen.Contains(t) && !(s.Upper != null && t == s.High)).OrderBy(t => t.x * 100 + t.y).ToList();
             if (shut.Count == 0) break;
             bool opened = false;
             foreach (var t in s.Tiles.Where(t => g.Tiles[t.x, t.y] != TileType.Floor).OrderBy(t => t.x * 100 + t.y))
