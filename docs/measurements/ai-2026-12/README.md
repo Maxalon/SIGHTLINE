@@ -62,5 +62,5 @@ cheating: under D those moves go to a last known position, a noise or the landin
 | 30-39 | 0.26 | 0.37 |
 | 40-48 | 0.32 | 0.58 |
 
-Worst single plan 65 ms, against 57 ms in A: that is machine load, not the planner. The patrol step
-for a whole board took 13 ms at worst.
+Worst single plan 65 ms, against 57 ms in A; with averages under 1 ms these spikes are probably load
+from other work on the machine. The patrol step for a whole board took 13 ms at worst.
