@@ -446,6 +446,7 @@ public class ShotAnim : Anim
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
             if (A.Team == Team.Player && D.Team == Team.Enemy) Upgrades.Fire(Hook.Hit, new UpCtx(g, A, D));
             g.ShowPayoffs(this);
+            g.BoxIn(A, D);
 
             if (Res.Graze)
             {
@@ -570,6 +571,8 @@ public class ShotAnim : Anim
             g.Fx.DirSparks(_impact, dir, Pal.RGBA(170, 180, 195), 4, 150f, 0.9f, 2f);
             g.Fx.PopText(D.Pos + new Vector2(0, -26), "MISS", Pal.TxtDim, 24f);
         }
+
+        g.Volley(this);
 
         // tracer WAKE: drop a few dim, fading glow dots along the beam so the round leaves a brief
         // vapour trail rather than a clean instant beam (deterministic; skipped under AutoPlay).

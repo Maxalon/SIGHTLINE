@@ -285,14 +285,14 @@ public static class Upgrades
             Hook: Hook.Hit, On: Game.UpLeadStorm),
         new(UpId.Vanish, UpKind.Talent, "VNS", "VANISH", "a kill from ambush hides you again, so your next shot is an ambush too", Tag.Stealth | Tag.Kill,
             Hook: Hook.Kill, On: Game.UpVanish),
-        new(UpId.Wildfire, UpKind.Doctrine, "WLD", "WILDFIRE", "A burning foe that dies does 2 damage to every foe within 2 tiles and sets them on fire", Tag.Burn,
+        new(UpId.Wildfire, UpKind.Doctrine, "WLD", "WILDFIRE", "A burning foe that dies does 3 damage to every foe within 3 tiles and sets them on fire", Tag.Burn,
             Rule: "Game.SpreadFire"),
-        new(UpId.PackHunt, UpKind.Doctrine, "PKH", "PACK HUNT", "Shots at a marked foe do +1 damage for each other soldier who already helped against it this turn, up to +3", Tag.Mark,
+        new(UpId.PackHunt, UpKind.Doctrine, "PKH", "PACK HUNT", "Shots do +1 damage to a foe a squadmate already hurt or marked this turn. On a marked foe: +1 for each of them, up to +3", Tag.Mark,
             Rule: "Combat.PackBonus"),
-        new(UpId.KillBox, UpKind.Doctrine, "KBX", "KILL BOX", "Cover does not help a pinned foe", Tag.Pin,
+        new(UpId.KillBox, UpKind.Doctrine, "KBX", "KILL BOX", "A foe two soldiers hit in one turn is pinned: -30 aim, no dash. Cover does not help a pinned foe", Tag.Pin,
             Rule: "Combat.ComputeOdds"),
-        new(UpId.Volley, UpKind.Doctrine, "VLY", "VOLLEY", "Once a round, when an overwatch shot hits, a squadmate who sees the foe fires too", Tag.Watch,
-            Hook: Hook.Hit, On: Game.UpVolley),
+        new(UpId.Volley, UpKind.Doctrine, "VLY", "VOLLEY", "Once a round, when a soldier on overwatch fires, the squadmate with the best shot fires too, at full aim", Tag.Watch,
+            Rule: "Game.Volley"),
     };
 
     /// Can a player come across it at all? A piece of Synergy.cs that is switched off is not offered (older rows still are).

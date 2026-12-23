@@ -1866,6 +1866,7 @@ public partial class Game
         // balance-batch log so per-seed kit reachability is countable. No-op outside the flywheel.
         if (Stats.Enabled && _run.Map.Count > 0)
             Console.WriteLine($"FINALE-KIT: {_run.Map[_run.Map.Count - 1].Faction}");
+        GiveStartKit();
         Players = _run.Squad;
         int n = Util.Clamp(startAt, 1, Run.MaxMissions);
         if (n > 1) { _run.JumpTo(n); _run.Enlist(); }   // harness: advance along the map to the requested op

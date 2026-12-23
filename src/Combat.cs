@@ -269,11 +269,11 @@ public static class Combat
     /// Who already hurt, marked, pinned or moved which hostile this turn: Game's ledger, set with the mission.
     public static System.Collections.Generic.Dictionary<Unit, System.Collections.Generic.HashSet<Unit>> Hands;
     public const int PackCap = 3;
-    /// PACK HUNT: a point of damage for each other soldier already on this mark.
+    /// PACK HUNT: a point of damage on what a squadmate already works on; on a mark, one for each of them.
     static int PackBonus(Unit a, Unit d)
     {
         if (Hands == null || !HasRunBoon(UpIds.PackHunt) || !Hands.TryGetValue(d, out var who)) return 0;
-        return Math.Min(PackCap, who.Count - (who.Contains(a) ? 1 : 0));
+        return Math.Min(d.Marked ? PackCap : 1, who.Count - (who.Contains(a) ? 1 : 0));
     }
 
     /// The odds of `a` shooting at `d`. Everything that moves the hit or the crit goes through `sum.Add`,
@@ -376,7 +376,8 @@ public static class Combat
         bool marked = a.Team == Team.Player && d.Marked;
         if (marked) sum.Add("MARKED", MarkAim, MarkCrit);
         if (marked && d.MarkedByHeadhunter && Upgrades.Works(UpId.Headhunter)) sum.Add("HEADHUNTER", 0, HeadhunterMarkCrit);
-        if (marked && PackBonus(a, d) is > 0 and var pack) sum.AddDamage("PACK HUNT", pack);
+        int pack = a.Team == Team.Player && d.Team == Team.Enemy ? PackBonus(a, d) : 0;
+        if (pack > 0) sum.AddDamage("PACK HUNT", pack);
         // CROSSFIRE (symmetric): converged on from two diverging angles
         bool crossfire = InCrossfire(grid, a, d);
         if (crossfire) sum.Add("CROSSFIRE", CrossfireAim, CrossfireCrit);
@@ -403,7 +404,7 @@ public static class Combat
             CritChance = crit,
             DmgMin = a.Weapon.DmgMin + sum.Damage,
             DmgMax = a.Weapon.DmgMax + sum.Damage,
-            Boxed = boxed, Pack = marked ? PackBonus(a, d) : 0, Pyre = d.HasStatus(StatusKind.Burning) && a.HasUp(UpId.Pyre),
+            Boxed = boxed, Pack = pack, Pyre = d.HasStatus(StatusKind.Burning) && a.HasUp(UpId.Pyre),
             CoverLevel = coverLevel,
             CoverDef = coverDef,          // C2: the exact subtraction above — see AsIfExposed
             // C4: only true when the cover the defender is ACTUALLY getting is the fern mat — a

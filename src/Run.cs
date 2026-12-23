@@ -1522,12 +1522,13 @@ public partial class Run
     }
 
     // ---- boon offers ----
+    public static int BoonEvery = 1;      // SIGHTLINE_BOONEVERY=2: a doctrine after every second mission only
+
     /// Build a fresh pick-1-of-3 boon offer from the boons not yet taken this run (fewer if the
     /// pool is nearly exhausted; empty if all are owned). Deterministic-friendly (Util.RandInt).
     /// `endless` (W1 mode-seam) drops GHOST and RAPID DEPLOY from the pool — both are structurally
     /// inert in LAST STAND (the stand is never concealed; NextDeployCap is never read mid-stand),
     /// so a mid-stand offer must never present a dead pick.
-    public static int BoonEvery = 1;      // SIGHTLINE_BOONEVERY=2: a doctrine after every second mission only
     public void GenerateBoonOffer(bool endless = false)
     {
         BoonOffer.Clear();
@@ -2035,7 +2036,7 @@ public partial class Run
     // Vantage -> SHARPSHOOTER (the perch class) + GUNNER (BIPOD/planted overlap); Breaker -> ASSAULT
     // (closes to punish the pin — the gunner's own turn ends on the pin, the follow-up owns the
     // payoff) + SHARPSHOOTER; Siegebreaker -> RANGER (the flanker digs campers out) + ASSAULT.
-    static Perk[] ClassLine(string cls) => (cls ?? "").ToUpperInvariant() switch
+    internal static Perk[] ClassLine(string cls) => (cls ?? "").ToUpperInvariant() switch
     {
         // Precision marksmen: long-range aim + crit + a defensive overwatch lean + double-tap.
         "SHARPSHOOTER" => new[] { Perk.Marksman, Perk.LockOn, Perk.Executioner,

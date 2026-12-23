@@ -26,11 +26,18 @@ public partial class Game
         if (c.Target.Hp > 0) c.G.Fx.PopText(c.Target.Pos + new Vector2(0, -44), "MARKED", Pal.Foe, 16f);
     }
 
-    public static void UpLeadStorm(UpCtx c)
+    public static void UpLeadStorm(UpCtx c) => c.G.PinBy(c.Target);
+    void PinBy(Unit e)
     {
-        if (c.Target.Hp <= 0 || c.Target.Pinned > 0) return;
-        c.Target.Pinned = 1;
-        c.G.Fx.PopText(c.Target.Pos + new Vector2(0, -44), "PINNED", Pal.Good, 16f);
+        if (e.Hp <= 0 || e.Pinned > 0) return;
+        e.Pinned = 1;
+        Fx.PopText(e.Pos + new Vector2(0, -44), "PINNED", Pal.Good, 16f);
+    }
+
+    /// KILL BOX makes a pin of its own: the second soldier's round into the same foe.
+    public void BoxIn(Unit a, Unit d)
+    {
+        if (a.Team == Team.Player && d.Team == Team.Enemy && HasBoon(UpIds.KillBox) && _hands.TryGetValue(d, out var who) && who.Count >= 2) PinBy(d);
     }
 
     // ---- payoffs ----
@@ -81,7 +88,7 @@ public partial class Game
     }
 
     // ---- WILDFIRE ----
-    public const int FireReach = 2, FireDamage = 2;
+    public const int FireReach = 3, FireDamage = 3;
     /// Bodies that died burning and have not spread it yet, with who had a hand in them.
     readonly Queue<(Unit Body, List<Unit> Hands)> _fires = new();
     bool _spreading;
@@ -128,15 +135,12 @@ public partial class Game
     // ---- VOLLEY ----
     bool _volleyed;      // once a round, cleared when the squad's turn starts
 
-    /// A watcher's round hit: the squadmate with the best shot at the same foe adds one. It costs a round, takes the
-    /// reaction penalty, spends nobody's watch, and calls no further volley.
-    public static void UpVolley(UpCtx c)
+    /// A watcher fired: the squadmate with the best shot at the same foe adds a round. It costs that round, spends
+    /// nobody's watch, and calls no further volley.
+    public void Volley(ShotAnim s)
     {
-        if (c.G.ActiveAnim is ShotAnim { Reaction: true, Volley: false } s && s.A == c.Actor && c.Target.Hp > 0) c.G.VolleyShot(c.Actor, c.Target);
-    }
-    void VolleyShot(Unit first, Unit d)
-    {
-        if (_volleyed) return;
+        if (_volleyed || !s.Reaction || s.Volley || s.A.Team != Team.Player || s.D.Team != Team.Enemy || !s.D.Alive || !HasBoon(UpIds.Volley)) return;
+        Unit first = s.A, d = s.D;
         Unit best = null; float bv = 0;
         foreach (var p in Players)
         {
@@ -148,7 +152,7 @@ public partial class Game
         _volleyed = true;
         best.Ammo--;
         best.ReactedThisTurn = true;       // what adds to a reaction adds to this one
-        var res = Combat.Resolve(Grid, best, d, -10);
+        var res = Combat.Resolve(Grid, best, d);
         best.ReactedThisTurn = false;
         _anims.Insert(Math.Min(1, _anims.Count), new ShotAnim(best, d, res, reaction: true) { Volley = true });
         Stats.RecordProc("VLY");

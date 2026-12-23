@@ -24,7 +24,7 @@ public partial class Game
     {
         _afterHit.Clear(); _afterKill.Clear();
         if (!BotSynergy || !VerbSearch || !Synergy.Live) return;
-        bool pack = HasBoon(UpIds.PackHunt), fire = HasBoon(UpIds.Wildfire);
+        bool pack = HasBoon(UpIds.PackHunt), box = HasBoon(UpIds.KillBox), fire = HasBoon(UpIds.Wildfire);
         _pricingAfter = true;
         try
         {
@@ -32,14 +32,14 @@ public partial class Game
             {
                 bool tracer = u.HasUp(UpId.Tracer), storm = u.HasUp(UpId.LeadStorm), rounds = u.HasUp(UpId.IncRounds);
                 bool ghost = u.HasUp(UpId.Vanish) && (u.Shadowed > 0 || u.FiredFromConcealment);
-                if (!pack && !fire && !tracer && !storm && !rounds && !ghost && !Players.Any(p => p.HasUp(UpId.Relay))) continue;
+                if (!pack && !box && !fire && !tracer && !storm && !rounds && !ghost && !Players.Any(p => p.HasUp(UpId.Relay))) continue;
                 var mates = squad.Where(p => p != u && p.CanAct).ToList();
                 List<float> before = null; float fire0 = 0;
                 foreach (var e in Enemies.ToList())
                 {
                     if (!e.Alive || !RealFoe(e) || (!e.Active && e != Hvt) || Util.TileDist(u.X, u.Y, e.X, e.Y) > u.Weapon.MaxRange + 2 * u.Mobility) continue;
                     bool burning = e.HasStatus(StatusKind.Burning), known = _hands.TryGetValue(e, out var who) && who.Contains(u);
-                    bool marks = tracer && !e.Marked, pins = storm && e.Pinned == 0, joins = pack && !known && (e.Marked || marks);
+                    bool marks = tracer && !e.Marked, pins = e.Pinned == 0 && (storm || (box && (known ? who.Count > 1 : who?.Count > 0))), joins = (pack || box) && !known;
                     float v = 0;
                     if (rounds && !burning) v += 0.8f * HitValue(e, Unit.BurnDamage) * MathF.Min(2f, RoundBurn(_run));
                     if ((marks || pins || joins || (rounds && !burning && mates.Any(m => m.HasUp(UpId.Pyre)))) && mates.Count > 0)
@@ -97,13 +97,31 @@ public partial class Game
             {
                 if (p == u || !p.Alive || p.Downed || p.IsVip || p.Ammo <= 0) continue;
                 bool was = p.ReactedThisTurn; p.ReactedThisTurn = true;
-                best = MathF.Max(best, 0.6f * WatchLane(p, p.X, p.Y, 1, -10));       // the watcher has to hit first
+                best = MathF.Max(best, 0.8f * WatchLane(p, p.X, p.Y, 1, 0));
                 p.ReactedThisTurn = was;
             }
             v += best;
         }
         u.X = ox; u.Y = oy; u.ReactedThisTurn = react;
         return MathF.Max(flat, v);
+    }
+
+    // ---- measuring ----
+    public static string StartKit = "";      // SIGHTLINE_STARTKIT
+    /// Doctrines to the squad, everything else to the first soldier it fits (a class ability to its class). Draws nothing.
+    void GiveStartKit()
+    {
+        foreach (var code in StartKit.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var row = Upgrades.All.First(r => r.Code == code);
+            if (row.Kind == UpKind.Doctrine) { _run.Doctrines.Add(row.Id); continue; }
+            foreach (var u in _run.Squad)
+            {
+                if (row.Kind == UpKind.Mod) { if (u.HasUp(row.Id) || Gear.Worn(u, GearSlot.ModA) != UpId.None) continue; Fit(u, GearSlot.ModA, row.Id); break; }
+                if (u.HasUp(row.Id) || (row.Classes != null ? row.Classes != u.Cls : !Run.ClassLine(u.Cls).Any(p => UpIds.Of(p) == row.Id))) continue;
+                u.Ups.Add(row.Id); break;
+            }
+        }
     }
 
     // ---- the build ----
