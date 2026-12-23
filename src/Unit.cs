@@ -594,6 +594,7 @@ public class Unit
     public bool Enraged;        // elite boss: one-time low-HP rage trigger
     /// The world column this unit stands on: a floor lies elsewhere on the grid (src/Storeys.cs).
     public int WX => Atlas.X(X);
+    public int DrawFloor, LastFloor;    // cosmetic: the floor it is drawn on while it moves between two
     public int ShieldDx, ShieldDy;  // SHIELD archetype: facing dir its frontal shield blocks (3.7)
 
     // SIGNAL W5 — BOSS CAPABILITY FLAGS. Transient per-mission state, never persisted (enemies

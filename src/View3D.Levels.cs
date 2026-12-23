@@ -10,7 +10,7 @@ namespace Sightline;
 /// and pointed at as if it were flat: `KnownH` is the only way anything here asks how high a tile is.
 public static partial class View3D
 {
-    static int KnownH(Grid g, int x, int y) => !g.InBounds(x, y) ? 0 : Vision.At(x, y) != Vision.Unseen ? g.Height[x, y] : ReferenceEquals(_capOf, g) ? _cap[x, y] : 0;
+    static int KnownH(Grid g, int x, int y) => !g.InBounds(x, y) ? 0 : x >= g.W ? g.LevelAt(x, y) : Vision.At(x, y) != Vision.Unseen ? g.Height[x, y] : ReferenceEquals(_capOf, g) ? _cap[x, y] : 0;
 
     /// The middle of a roof seen only by its edge is not a pit. An unscanned pocket whose whole rim is known,
     /// and raised to one level, is drawn as dark ground at that level: read off the rim, never off the pocket.
@@ -27,7 +27,7 @@ public static partial class View3D
             for (int i = 0; i < part.Count; i++) foreach (var (dx, dy) in Side)
             {
                 int nx = part[i].x + dx, ny = part[i].y + dy;
-                if (!g.InBounds(nx, ny)) rim = 0;
+                if (nx >= g.W || !g.InBounds(nx, ny)) rim = 0;
                 else if (Vision.At(nx, ny) != Vision.Unseen) { int h = g.Height[nx, ny]; rim = rim == -1 || rim == h ? h : 0; }
                 else if (!done[nx, ny]) { done[nx, ny] = true; part.Add((nx, ny)); }
             }
@@ -43,7 +43,7 @@ public static partial class View3D
         float h = TierH * KnownH(g, x, y);
         if (!KnownRamp(g, x, y)) return h;
         var (dx, dy) = Grid.WayDir(g.Ways[x, y]);
-        return h + TierH * Util.Clamp(0.5f + (wx - x - 0.5f) * dx + (wz - y - 0.5f) * dy, 0f, 1f);
+        return h + TierH * Util.Clamp(0.5f + (wx - Wx(x) - 0.5f) * dx + (wz - y - 0.5f) * dy, 0f, 1f);
     }
 
     /// The surface at the middle of a tile: where things standing on it stand.
@@ -54,23 +54,28 @@ public static partial class View3D
     {
         if (!KnownRamp(g, x, y)) { GroundQuad(x, y, TierH * KnownH(g, x, y) + lift, inset, c); return; }
         Vector3 P(float px, float pz) => new(px, SurfaceY(g, x, y, px, pz) + lift, pz);
-        float a = x + inset, b = x + 1 - inset, p = y + inset, q = y + 1 - inset;
+        float a = Wx(x) + inset, b = a + 1 - 2 * inset, p = y + inset, q = y + 1 - inset;
         Raylib.DrawTriangle3D(P(a, p), P(a, q), P(b, q), c);
         Raylib.DrawTriangle3D(P(a, p), P(b, q), P(b, p), c);
     }
 
     /// Where a piece in motion is: level on its tile, and through a step it takes the edge in a short slope
     /// (up a ladder, off a ledge) instead of jumping at the boundary.
-    static float StandY(Grid g, float wx, float wz)
+    /// `floor` is the highest floor the piece may stand on: past the rim, and over a stairwell, it is lower.
+    static float StandY(Grid g, float wx, float wz, int floor = 0)
     {
         int x = Util.Clamp((int)MathF.Floor(wx), 0, g.W - 1), y = Util.Clamp((int)MathF.Floor(wz), 0, g.H - 1);
-        float At(int tx, int ty) => TierH * g.Height[tx, ty] + (g.IsRamp(tx, ty) ? SlopeAt(tx, ty) : 0f);
+        float At(int tx, int ty)
+        {
+            if (floor > 0 && g.Under(tx, ty, floor) is var t && t.x >= g.W) return TierH * g.LevelAt(t.x, ty);
+            return TierH * g.Height[tx, ty] + (g.IsRamp(tx, ty) ? SlopeAt(tx, ty) : 0f);
+        }
         float SlopeAt(int tx, int ty) { var (dx, dy) = Grid.WayDir(g.Ways[tx, ty]); return TierH * Util.Clamp(0.5f + (wx - tx - 0.5f) * dx + (wz - ty - 0.5f) * dy, 0f, 1f); }
         float h = At(x, y); if (!g.Levels) return h;
         const float Ease = 0.28f;
         float fx = wx - x, fz = wz - y; int nx = x + (fx < 0.5f ? -1 : 1), ny = y + (fz < 0.5f ? -1 : 1);
         float ex = MathF.Min(fx, 1f - fx), ez = MathF.Min(fz, 1f - fz);
-        if (ex < Ease && ex <= ez && g.InBounds(nx, y)) h += (At(nx, y) - h) * 0.5f * (1f - ex / Ease);
+        if (ex < Ease && ex <= ez && nx < g.W && g.InBounds(nx, y)) h += (At(nx, y) - h) * 0.5f * (1f - ex / Ease);
         else if (ez < Ease && g.InBounds(x, ny)) h += (At(x, ny) - h) * 0.5f * (1f - ez / Ease);
         return h;
     }
@@ -83,10 +88,31 @@ public static partial class View3D
     {
         if (_liftOn == null) return Vector2.Zero;
         float wx = (px.X - Cfg.OriginX) / Cfg.Tile, wz = (px.Y - Cfg.OriginY) / Cfg.Tile;
-        if (!_liftOn.InBounds((int)MathF.Floor(wx), (int)MathF.Floor(wz))) return Vector2.Zero;
-        float h = StandY(_liftOn, wx, wz); if (h == 0f) return Vector2.Zero;
+        int tx = (int)MathF.Floor(wx), tz = (int)MathF.Floor(wz);
+        if (tx >= _liftOn.W || !_liftOn.InBounds(tx, tz)) return Vector2.Zero;
+        float h = StandY(_liftOn, wx, wz, FloorOver(px, tx, tz)); if (h == 0f) return Vector2.Zero;
         var e = ToCam;
         return new Vector2(-e.X, -e.Z) * (h * Cfg.Tile / e.Y);
+    }
+
+    /// Which floor something in the air layer belongs to, where there is more than one: that of whoever stands
+    /// there, and the one in view when that is nobody or two.
+    static int FloorOver(Vector2 px, int tx, int tz)
+    {
+        if (_liftOn.Slab == null) return 0;
+        if (_liftOn.Up[tx, tz] == 0) return TopFloor;
+        int f = -1;
+        if (_live != null && _live.Grid == _liftOn)
+            foreach (var l in new[] { _live.Players, _live.Enemies }) foreach (var u in l)
+                if (Vision.Shows(u) && Vector2.DistanceSquared(u.Pos, px) < Cfg.Tile * Cfg.Tile * 0.3f) { int k = FloorOf(_liftOn, u); f = f < 0 || f == k ? k : Floor; }
+        return f < 0 ? Floor : f;
+    }
+
+    /// The floor a piece is drawn on. Through a step between two it is the upper one, until it stands.
+    static int FloorOf(Grid g, Unit u)
+    {
+        int f = g.FloorAt(u.X);
+        return g.Slab == null || Vector2.DistanceSquared(u.Pos, Util.TileCenter(u.X, u.Y)) < 1f ? f : Math.Max(f, u.DrawFloor);
     }
 
     /// Harness read: how far (px) the air layer misses the ground it should lie on, worst tile, over a few angles.
@@ -114,7 +140,7 @@ public static partial class View3D
     /// with every level.
     static void SolidGround(Grid g, int x, int y, Color plate)
     {
-        bool ramp = g.IsRamp(x, y); int h = g.Height[x, y];
+        bool ramp = g.IsRamp(x, y); int h = g.LevelAt(x, y);
         float lv = h + (ramp ? 0.5f : 0f);
         var ink = LevelInk(Math.Max(1, h));
         Color top = Pal.Mix(plate, ink, 0.05f + 0.065f * lv), face = Pal.Mix(Pal.Mix(plate, Pal.Bg, 0.45f), ink, 0.07f);
@@ -124,7 +150,7 @@ public static partial class View3D
             float cx = x + 0.5f + dx * 0.5f, cz = y + 0.5f + dy * 0.5f;
             Vector3 a = new(cx - dy * 0.5f, 0, cz - dx * 0.5f), b = new(cx + dy * 0.5f, 0, cz + dx * 0.5f);
             // a neighbour nobody has scanned counts as level with this one: no cliff is claimed
-            float lo = g.InBounds(x + dx, y + dy) ? Vision.At(x + dx, y + dy) == Vision.Unseen ? TierH * h : TierH * g.Height[x + dx, y + dy] : 0f;
+            float lo = g.InBounds(x + dx, y + dy) ? Vision.At(x + dx, y + dy) == Vision.Unseen ? TierH * h : TierH * g.LevelAt(x + dx, y + dy) : _pageFloor > 0 ? TierH * h - SlabT : 0f;
             float ha = SurfaceY(g, x, y, a.X, a.Z) - 0.004f, hb = SurfaceY(g, x, y, b.X, b.Z) - 0.004f;
             if (MathF.Max(ha, hb) <= lo) continue;
             Quad(a with { Y = MathF.Min(lo, ha) }, a with { Y = ha }, b with { Y = hb }, b with { Y = MathF.Min(lo, hb) }, dx != 0 ? face : Pal.Mix(face, Pal.Bg, 0.35f));
@@ -171,8 +197,10 @@ public static partial class View3D
     {
         var w = g.WayAt(x, y); if (w < WayUp.LadderE) return;
         var (dx, dy) = Grid.WayDir(w);
-        if (!g.InBounds(x + dx, y + dy) || Vision.At(x + dx, y + dy) == Vision.Unseen) return;
-        float lo = TierH * g.Height[x, y], hi = TierH * g.Height[x + dx, y + dy];
+        if (!g.InBounds(x + dx, y + dy)) return;
+        int up = g.Slab == null ? 0 : g.Up[x + dx, y + dy];            // to a floor: the building shows how high it is
+        if (up == 0 && Vision.At(x + dx, y + dy) == Vision.Unseen) return;
+        float lo = TierH * g.LevelAt(x, y), hi = TierH * (up > 0 ? g.LevelAt(up, y + dy) : g.LevelAt(x + dx, y + dy));
         Vector3 P(float across, float h) => new(x + 0.5f + dx * 0.40f - dy * across, h, y + 0.5f + dy * 0.40f + dx * across);
         var bright = Fade(Pal.Mix(col, Color.White, 0.45f), col.A / 255f);
         for (int s = -1; s <= 1; s += 2) Wire.Stroke(P(0.20f * s, lo), P(0.20f * s, hi + 0.26f), 3f, bright);
@@ -188,14 +216,14 @@ public static partial class View3D
     {
         var gr = g.Grid;
         if (!gr.Levels || !gr.InBounds(x, y) || Vision.At(x, y) == Vision.Unseen || !gr.IsFloor(x, y)) return null;
-        int h = gr.Height[x, y]; var s = g.Selected;
-        if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : $"LEVEL {h}";
-        int from = gr.HeightAt(s.X, s.Y);
+        int h = gr.LevelAt(x, y); var s = g.Selected;
+        if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? "UPSTAIRS" : $"LEVEL {h}";
+        int from = gr.LevelAt(s.X, s.Y);
         bool ramp = false, ladder = false; int drop = 0;
         var at = (x: s.X, y: s.Y);
         foreach (var (px, py) in g.PathPreview)
         {
-            int d = gr.HeightAt(px, py) - gr.HeightAt(at.x, at.y);
+            int d = gr.LevelAt(px, py) - gr.LevelAt(at.x, at.y);
             if (d != 0)
             {
                 int c = gr.LevelStep(at.x, at.y, px, py);
@@ -205,10 +233,17 @@ public static partial class View3D
             at = (px, py);
         }
         string how = ladder ? "LADDER +2 TILES" : ramp ? "RAMP +1 TILE" : drop > 0 ? "DROP +1 TILE" : null;
-        if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = "TAKE A RAMP OR LADDER";
+        if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = gr.FloorAt(x) > 0 ? "TAKE THE STAIR OR A LADDER" : "TAKE A RAMP OR LADDER";
+        if (g.PathPreview.Count == 0 && s != null && (x, y) == (s.X, s.Y)) how = null;
+        // the foot of a way to a floor that is not in view: say where it goes and how to look
+        var (wdx, wdy) = Grid.WayDir(gr.WayAt(x, y));
+        if (gr.Slab != null && gr.WayAt(x, y) != WayUp.None && gr.InBounds(x + wdx, y + wdy) && Floor == 0 && gr.FloorAt(x) == 0
+            && (gr.Up[x + wdx, y + wdy] > 0 || gr.Up[x, y] == 0 && StairOf(g, x, y))) return (gr.IsRamp(x, y) ? "STAIR" : "LADDER") + " TO UPSTAIRS  [PAGE UP] TO LOOK";
         if (h == 0 && how == null) return null;
-        return (h == 0 ? "GROUND" : $"LEVEL {h}") + (how == null ? "" : "  " + how);
+        return (h == 0 ? "GROUND" : gr.FloorAt(x) > 0 ? "UPSTAIRS" : $"LEVEL {h}") + (how == null ? "" : "  " + how);
     }
+
+    static bool StairOf(Game g, int x, int y) => g.SiteAt(x, y) is { } b && b.OnStair(x, y);
 
     static void DrawLevelLine(Game g, Camera3D cam)
     {

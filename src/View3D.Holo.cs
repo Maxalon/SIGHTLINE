@@ -160,11 +160,12 @@ public static partial class View3D
     /// claim a cliff it has not seen.
     static void PlateauTile(Grid g, int x, int y, Color col, bool wire)
     {
-        int h = g.Height[x, y];
+        int h = g.LevelAt(x, y);
         float top = TierH * h;
         // the near edge of a tile a ramp comes up to is open: the ramp draws that step
         bool Ramped(int tx, int ty) => KnownRamp(g, tx, ty) && Grid.WayDir(g.Ways[tx, ty]) == (x - tx, y - ty) && g.Height[tx, ty] == h - 1;
-        int H(int tx, int ty) => !g.InBounds(tx, ty) ? 0 : Vision.At(tx, ty) == Vision.Unseen ? h : g.Height[tx, ty];
+        int H(int tx, int ty) => !g.InBounds(tx, ty) ? _pageFloor > 0 ? h - 1 : 0 : Vision.At(tx, ty) == Vision.Unseen ? h : g.LevelAt(tx, ty);
+        float Lo(int nh) => _pageFloor > 0 ? top - SlabT : TierH * nh;             // a floor is a slab, not a block
         var e = ToCam;
         var sides = new (int dx, int dy, Vector3 a, Vector3 b, bool seen, float tone)[]
         {
@@ -181,7 +182,7 @@ public static partial class View3D
             {
                 int nh = H(x + s.dx, y + s.dy);
                 if (nh >= h || !s.seen) continue;
-                float lo = TierH * nh;
+                float lo = Lo(nh);
                 Quad(s.a with { Y = lo }, s.a, s.b, s.b with { Y = lo }, F(s.tone));
             }
             return;
@@ -195,7 +196,7 @@ public static partial class View3D
             if (Ramped(x + s.dx, y + s.dy)) { Wire.Stroke(s.a, s.b, Wire.CreasePx, Fade(col, 0.5f * col.A / 255f)); continue; }
             Wire.Stroke(s.a, s.b, Wire.OutlinePx, col);
             if (!s.seen) continue;
-            float lo = TierH * nh;
+            float lo = Lo(nh);
             // one line across the face for every level it rises: count them
             for (int k = nh + 1; k < h; k++) Wire.Stroke(s.a with { Y = TierH * k }, s.b with { Y = TierH * k }, Wire.CreasePx, Fade(col, 0.55f * col.A / 255f));
             Wire.Stroke(s.a with { Y = lo }, s.b with { Y = lo }, Wire.CreasePx, Fade(col, 0.6f * col.A / 255f));
@@ -233,29 +234,27 @@ public static partial class View3D
     static void HoloPlate(Grid g)
     {
         var hs = HS;
-        HoloBackdrop(g);
         Color plateHot = Pal.Mix(Pal.Bg, hs.Ground, 0.30f), plateCold = Pal.Mix(Pal.Bg, hs.Ground, 0.12f);
-        CapUnknown(g);
         for (int y = 0; y < g.H; y++)
-            for (int x = 0; x < g.W; x++)
+            for (int x = _x0; x < _x1; x++)
             {
                 byte st = Vision.At(x, y);
                 if (st == Vision.Unseen)
                 {
-                    if (KnownH(g, x, y) is int cap && cap > 0) { GroundQuad(x, y, TierH * cap - 0.004f, 0.02f, Pal.Mix(Pal.Bg, hs.Ground, 0.22f)); }
+                    if (KnownH(g, x, y) is int cap && cap > 0) { GroundQuad(x, y, TierH * cap - 0.004f, _pageFloor > 0 ? 0f : 0.02f, _pageFloor > 0 ? Pal.Mix(Pal.Bg, LevelInk(2), 0.19f) : Pal.Mix(Pal.Bg, hs.Ground, 0.22f)); }
                     continue;
                 }
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) { GroundQuad(x, y, -0.01f, 0f, Pal.Bg); continue; }
                 float conf = Vision.Confidence(x, y);
                 var c = st == Vision.Visible ? Pal.Mix(plateCold, plateHot, conf) : plateCold;
-                if (g.Levels && (g.Height[x, y] > 0 || g.IsRamp(x, y))) { SolidGround(g, x, y, c); continue; }
+                if (g.Levels && (g.LevelAt(x, y) > 0 || g.IsRamp(x, y))) { SolidGround(g, x, y, c); continue; }
                 GroundQuad(x, y, 0f, 0f, c);
             }
 
         bool bound = Wire.Begin(g.W, Renderer.NowPublic);
         Color grid = Pal.Mix(hs.Ground, hs.Key, 0.25f);
         for (int y = 0; y < g.H; y++)
-            for (int x = 0; x < g.W; x++)
+            for (int x = _x0; x < _x1; x++)
             {
                 byte st = Vision.At(x, y);
                 if (st == Vision.Unseen)
@@ -271,11 +270,11 @@ public static partial class View3D
                 bool vis = st == Vision.Visible;
                 float conf = Vision.Confidence(x, y);
                 if (g.Levels && KnownRamp(g, x, y)) continue;
-                float y0 = (g.Levels ? TierH * g.Height[x, y] : 0f) + 0.004f;
+                float y0 = (g.Levels ? TierH * g.LevelAt(x, y) : 0f) + 0.004f;
                 var gc = Raylib.Fade(grid, vis ? 0.30f + 0.35f * conf : 0.16f);
                 Raylib.DrawLine3D(new Vector3(x, y0, y), new Vector3(x + 1, y0, y), gc);
                 Raylib.DrawLine3D(new Vector3(x, y0, y), new Vector3(x, y0, y + 1), gc);
-                if (x == g.W - 1) Raylib.DrawLine3D(new Vector3(x + 1, y0, y), new Vector3(x + 1, y0, y + 1), gc);
+                if (x == _x1 - 1) Raylib.DrawLine3D(new Vector3(x + 1, y0, y), new Vector3(x + 1, y0, y + 1), gc);
                 if (y == g.H - 1) Raylib.DrawLine3D(new Vector3(x, y0, y + 1), new Vector3(x + 1, y0, y + 1), gc);
 
                 // Returns. More of them where the look was close: that is what range costs a scan.
@@ -284,7 +283,7 @@ public static partial class View3D
                 int n = vis ? 1 + (int)(conf * 2.5f) : 1;
                 var rc = Raylib.Fade(Pal.Mix(hs.Ground, hs.Glow, vis ? 0.20f + 0.25f * conf : 0.10f),
                                      vis ? 0.30f + 0.25f * conf : 0.16f);
-                float hgt = g.Height[x, y] > 0 ? TierH * g.Height[x, y] + 0.006f : 0.008f;
+                float hgt = g.LevelAt(x, y) > 0 ? TierH * g.LevelAt(x, y) + 0.006f : 0.008f;
                 for (int i = 0; i < n; i++)
                 {
                     float px = x + 0.1f + Hu(x, y, i * 2 + 1) * 0.8f, pz = y + 0.1f + Hu(x, y, i * 2 + 2) * 0.8f;
@@ -326,15 +325,15 @@ public static partial class View3D
     {
         var hs = HS;
         int maxH = 1;
-        for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++) maxH = Math.Max(maxH, KnownH(g, x, y));
+        for (int y = 0; y < g.H; y++) for (int x = _x0; x < _x1; x++) maxH = Math.Max(maxH, KnownH(g, x, y));
         for (int y = 0; y < g.H; y++)
-            for (int x = 0; x < g.W; x++)
+            for (int x = _x0; x < _x1; x++)
             {
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) continue;
-                if (Vision.At(x, y) != Vision.Visible) continue;
+                if (Vision.At(x, y) != Vision.Visible || Covered(g, x, y)) continue;
                 float conf = Vision.Confidence(x, y);
                 _holoPass = pass;
-                int h = g.Height[x, y];
+                int h = g.LevelAt(x, y);
                 float baseY = 0f;
                 if (h > 0)
                 {
@@ -376,10 +375,10 @@ public static partial class View3D
     {
         if (!Terrain.Enabled || g.Ground == null) return;
         for (int y = 0; y < g.H; y++)
-            for (int x = 0; x < g.W; x++)
+            for (int x = _x0; x < _x1; x++)
             {
                 byte st = Vision.At(x, y); if (st == Vision.Unseen) continue;
-                if (g.Height[x, y] > 0) continue;
+                if (g.LevelAt(x, y) > 0) continue;
                 float a = st == Vision.Visible ? 0.55f + 0.4f * Vision.Confidence(x, y) : 0.25f;
                 switch (g.Ground[x, y])
                 {
@@ -432,13 +431,15 @@ public static partial class View3D
     /// The REMEMBERED tier has outlines and no body: nobody has eyes on it, so it hides nothing.
     static void DrawTerrainHolo(Grid g)
     {
-        HoloPlate(g);
-        HoloGround(g);
+        HoloBackdrop(g);
+        CapUnknown(g);
+        Pages(g, () => { HoloPlate(g); HoloGround(g); });
 
+        bool OnShow(BoardObject o) => !Covered(g, o.X, o.Y) && !CutAway(g, o.X);
         void Bodies(int pass)
         {
-            HoloObjects(g, pass);
-            if (pass != HoloLines) foreach (var ob in _objects) if (ob.Seen) ObjectProp(ob, g, pass);
+            Pages(g, () => HoloObjects(g, pass));
+            if (pass != HoloLines) foreach (var ob in _objects) if (ob.Seen && OnShow(ob)) ObjectProp(ob, g, pass);
             if (g.AnyEdges && Edges.Enabled) { _holoPass = pass; DrawEdgePass(g, false); _holoPass = HoloOff; }
         }
 
@@ -457,9 +458,9 @@ public static partial class View3D
         {
             bool bound = Wire.Begin(g.W, Renderer.NowPublic);
             Bodies(HoloLines);
-            foreach (var ob in _objects) if (ob.Seen) ObjectProp(ob, g, HoloLines);
+            foreach (var ob in _objects) if (ob.Seen && OnShow(ob)) ObjectProp(ob, g, HoloLines);
             if (bound) Wire.End();
-            if (Vision.Enabled) WirePass(g, () => { DrawObjects(g, true); foreach (var ob in _objects) if (!ob.Seen) ObjectProp(ob, g, HoloOff); });
+            if (Vision.Enabled) WirePass(g, () => { Pages(g, () => DrawObjects(g, true)); foreach (var ob in _objects) if (!ob.Seen && OnShow(ob)) ObjectProp(ob, g, HoloOff); });
             if (Vision.Enabled && g.AnyEdges && Edges.Enabled) WirePass(g, () => DrawEdgePass(g, true));
         });
 

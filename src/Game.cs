@@ -3687,7 +3687,7 @@ public partial class Game
         Fx.Burst(d.Pos, c, 30, 280f, 0.7f, 4f, true);
         Fx.Burst(d.Pos, Pal.RGBA(20, 25, 33), 16, 150f, 0.8f, 5f);
         // lingering scorch decal on the tile (drawn under units, fades over ScorchLife)
-        AddScorch(d.Pos, c);
+        AddScorch(d.Pos + new Vector2((d.X - d.WX) * Cfg.Tile, 0f), c);      // on its own floor's page of the sheet
         // FUL-7 vocabulary honesty: a soldier's true death pops "KIA" (DOWN now means the
         // bleeding-out state); enemies keep the generic "DOWN" (they have no bleed-out).
         Fx.PopText(d.Pos + new Vector2(0, -10), d.IsVip ? "VIP DOWN" : (d.Team == Team.Player ? "KIA" : "DOWN"), c, 22f);
@@ -5436,6 +5436,7 @@ public partial class Game
             // coordinates for the flat placement and console coordinates for the table one. One
             // call converts; the hit-test below is unchanged and does not know which it got.
             var mBar = Surface.PointerIn(Surface.Slot.ActionBar, m);
+            if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
             foreach (var c in Hud.RosterChips)
@@ -5477,8 +5478,23 @@ public partial class Game
             CurX = Selected?.X ?? Grid.W / 2;
             CurY = Selected?.Y ?? Grid.H / 2;
         }
-        CurX = Util.Clamp(CurX + dx, 0, Grid.W - 1);
-        CurY = Util.Clamp(CurY + dy, 0, Grid.H - 1);
+        CursorTo(Util.Clamp(Atlas.X(CurX) + dx, 0, Grid.W - 1), Util.Clamp(CurY + dy, 0, Grid.H - 1));
+    }
+
+    /// The cursor walks over the picture: the floor in view, and what lies round it.
+    void CursorTo(int wx, int y) => (CurX, CurY) = Grid.Under(wx, y, View3D.Floor);
+
+    void ChangeFloor(int by, bool wrap = false)
+    {
+        View3D.StepFloor(by, wrap);
+        if (KbCursor) CursorTo(Atlas.X(CurX), CurY);
+    }
+
+    /// Whose floor the picture is on: the selected soldier's, or that of the hostile that acts, if it is seen.
+    public Unit FloorFocus()
+    {
+        var u = Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : Selected;
+        return u != null && u.Alive && Vision.Shows(u) ? u : null;
     }
 
     // ---------------- camera + pause ----------------
@@ -5502,8 +5518,12 @@ public partial class Game
             View3D.PitchDeg = Util.Clamp(View3D.PitchDeg + tilt * 60f * Raylib.GetFrameTime(),
                                          View3D.PitchMin, View3D.PitchMax);
 
+        // a building with floors: PageUp / PageDown, or the wheel with Shift, looks at the next one
+        if (Raylib.IsKeyPressed(KeyboardKey.PageUp)) ChangeFloor(1);
+        if (Raylib.IsKeyPressed(KeyboardKey.PageDown)) ChangeFloor(-1);
         float wheel = Raylib.GetMouseWheelMove();
-        if (wheel != 0f)
+        if (wheel != 0f && ShiftHeld && View3D.TopFloor > 0) ChangeFloor(Math.Sign(wheel));
+        else if (wheel != 0f)
         {
             _autoCamManual = true;
             View3D.Zoom = Util.Clamp(View3D.Zoom + wheel * 0.18f, View3D.ZoomMin, View3D.ZoomMax);
@@ -9175,7 +9195,7 @@ public partial class Game
         Hud.Draw(this);
         // P33 — the camera's state chip. In the chrome pass on purpose (see its header), silent
         // unless the camera has been moved, and only over a board: a menu has no camera to report.
-        if (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) View3D.DrawCameraChip();
+        if (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) { View3D.DrawCameraChip(); View3D.DrawFloorChip(this); }
     }
 
     /// Single-pass draw, kept for callers that don't split (and as the definition of the order).

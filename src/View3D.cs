@@ -72,7 +72,7 @@ public static partial class View3D
         Zoom = _openZoom = Util.Clamp(g.W / 20f, ZoomMin, 2.4f);
         int n = 0; float sx = 0f, sz = 0f;
         if (squad != null)
-            foreach (var u in squad) if (u.Alive) { sx += u.X + 0.5f; sz += u.Y + 0.5f; n++; }
+            foreach (var u in squad) if (u.Alive) { sx += u.WX + 0.5f; sz += u.Y + 0.5f; n++; }
         if (n > 0)
         {
             var at = new Vector2(sx / n, sz / n);
@@ -196,7 +196,7 @@ public static partial class View3D
     const float ChipFloat = 0.30f;  // how far the chip hovers above its tile — the GAP is what
                                     // makes it read as a piece resting on the projection
 
-    public static Vector3 TileWorld(int x, int y, float h = 0f) => new Vector3(x + 0.5f, h, y + 0.5f);
+    public static Vector3 TileWorld(int x, int y, float h = 0f) => new Vector3(Wx(x) + 0.5f, h, y + 0.5f);
 
     // ── P45 THE PIECE WALKS ──────────────────────────────────────────────────────────────────
     /// A unit's DRAWN position, in world units.
@@ -224,7 +224,7 @@ public static partial class View3D
         float wz = (p.Y + u.HopLift - Cfg.OriginY) / Cfg.Tile;      // undo the fake vertical
         int tx = Util.Clamp((int)MathF.Floor(wx), 0, g.W - 1);
         int tz = Util.Clamp((int)MathF.Floor(wz), 0, g.H - 1);
-        return new Vector3(wx, (g.Levels ? StandY(g, wx, wz) : TierH * g.Height[tx, tz]) + u.HopLift / Cfg.Tile, wz);
+        return new Vector3(wx, (g.Levels ? StandY(g, wx, wz, FloorOf(g, u)) : TierH * g.Height[tx, tz]) + u.HopLift / Cfg.Tile, wz);
     }
 
     /// Frame the whole board for the current pitch/yaw. Orthographic FovY is the VERTICAL extent in
@@ -532,7 +532,7 @@ public static partial class View3D
 
     static void DrawEdgePass(Grid g, bool wantWire)
     {
-        if (Holo) { HoloWalls(g, wantWire); return; }      // View3D.Walls.cs; the rest is the lit board
+        if (Holo) { Pages(g, () => HoloWalls(g, wantWire)); return; }      // View3D.Walls.cs; the rest is the lit board
         float T = 0.16f;
         // P48 — A WALL GETS A SIDE COLOUR AND A TOP COLOUR, like every other solid on this board.
         // It was drawn with `CoverHiTop` on BOTH — the bright CAP colour on its flanks as well —
@@ -650,7 +650,7 @@ public static partial class View3D
         Raylib.DrawLine3D(new Vector3(g.W, 0.03f, g.H), new Vector3(0, 0.03f, g.H), e);
         Raylib.DrawLine3D(new Vector3(0, 0.03f, g.H), new Vector3(0, 0.03f, 0), e);
 
-        DrawObjects(g, false);                 // everything in sight, lit
+        Pages(g, () => DrawObjects(g, false));                 // everything in sight, lit
         // P39 — THE WIREFRAME IS ITS OWN PASS, and that is what the shader costs. A bind per tile
         // would flush rlgl's batch 1,120 times a frame to change nothing between them, so the
         // remembered tier is drawn in one group with the program bound once around it. The second
@@ -659,7 +659,7 @@ public static partial class View3D
         // With discovery OFF — the shipped default — `Vision.At` answers VISIBLE everywhere, so
         // there is no remembered tier at all and the whole second pass is skipped rather than run
         // to draw nothing.
-        if (Vision.Enabled) WirePass(g, () => DrawObjects(g, true));
+        if (Vision.Enabled) WirePass(g, () => Pages(g, () => DrawObjects(g, true)));
 
         DrawEdges(g);      // P30: the walls P28 put between tiles, finally visible in 3D
     }
@@ -669,10 +669,10 @@ public static partial class View3D
     static void DrawObjects(Grid g, bool wantWire)
     {
         for (int y = 0; y < g.H; y++)
-            for (int x = 0; x < g.W; x++)
+            for (int x = _x0; x < _x1; x++)
             {
                 byte tier = Vision.At(x, y);
-                if (tier == Vision.Unseen) continue;             // P30: not known, not drawn
+                if (tier == Vision.Unseen || Covered(g, x, y)) continue;             // P30: not known, not drawn
 
                 // A RIFT is impassable but TRANSPARENT and gives no cover (P16), so it must read as
                 // ABSENCE, never as an obstacle — a hole cut clean through the plate.
@@ -691,7 +691,7 @@ public static partial class View3D
                 // the THINGS on it, so the things are what go to lines.
                 _wire = tier == Vision.Remembered;
                 _wireDim = _wire ? Vision.Confidence(x, y) : vf;
-                int h = g.Height[x, y];
+                int h = g.LevelAt(x, y);
                 float baseY = 0f;
                 if (h > 0)
                 {
@@ -800,8 +800,8 @@ public static partial class View3D
         {
             Vector3 q = p + toCamera * t;
             int tx = (int)MathF.Floor(q.X), tz = (int)MathF.Floor(q.Z);
-            if (!g.InBounds(tx, tz)) return true;          // ray left the board — nothing left to hide it
-            if (q.Y < SolidTop(g, tx, tz) - 0.03f) return false;
+            if (tx >= g.W || !g.InBounds(tx, tz)) return true;          // ray left the board — nothing left to hide it
+            if (q.Y < SolidTop(g, Shown(g, tx, tz).x, tz) - 0.03f) return false;
         }
         return true;
     }
@@ -1004,9 +1004,10 @@ public static partial class View3D
         if (PitchDeg != DefaultPitch || YawDeg != DefaultYaw || Zoom != 1f || Pan != Vector2.Zero)
             fails.Add($"reset: left p{PitchDeg:0}/y{YawDeg:0}/z{Zoom:0.0}/pan{Pan.X:0.0},{Pan.Y:0.0}");
 
+        int floorTiles = Game.FloorViewLegs(fails);
         PitchDeg = savedP; YawDeg = savedY; Zoom = savedZ; Pan = savedPan;
         return fails.Count == 0
-            ? $"PICKTEST: PASS ({checkedTiles} tile round-trips over {states.Length} camera states, {raisedTiles} of them raised and {hiddenTiles} hidden behind a plateau; window-size/pan/clamp/reset legs OK)"
+            ? $"PICKTEST: PASS ({floorTiles} over a house with two floors, {checkedTiles} tile round-trips over {states.Length} camera states, {raisedTiles} of them raised and {hiddenTiles} hidden behind a plateau; window-size/pan/clamp/reset legs OK)"
             : "PICKTEST: FAIL\n  " + string.Join("\n  ", fails);
     }
 
@@ -1230,11 +1231,12 @@ public static partial class View3D
         if (d.Y > -1e-6f) return false;
 
         int maxTier = 0;
-        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++) maxTier = Math.Max(maxTier, KnownH(g, x, y) + (KnownRamp(g, x, y) ? 1 : 0));
+        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++) maxTier = Math.Max(maxTier, KnownH(g, Shown(g, x, y).x, y) + (KnownRamp(g, x, y) ? 1 : 0));
 
         float t = (TierH * maxTier - r.Position.Y) / d.Y, tFloor = -r.Position.Y / d.Y;
         var p = r.Position + d * t;
         int cx = (int)MathF.Floor(p.X), cy = (int)MathF.Floor(p.Z);
+        bool Board(int x, int y) => x >= 0 && x < g.W && y >= 0 && y < g.H;
         int sx = d.X >= 0f ? 1 : -1, sy = d.Z >= 0f ? 1 : -1; float enter = t;
         while (true)
         {
@@ -1242,11 +1244,11 @@ public static partial class View3D
             float ex = MathF.Abs(d.X) < 1e-6f ? float.MaxValue : (cx + (sx > 0 ? 1 : 0) - r.Position.X) / d.X;
             float ey = MathF.Abs(d.Z) < 1e-6f ? float.MaxValue : (cy + (sy > 0 ? 1 : 0) - r.Position.Z) / d.Z;
             float exit = MathF.Min(ex, ey);
-            bool under(float at) { var q = r.Position + d * at; return g.InBounds(cx, cy) && q.Y <= SurfaceY(g, cx, cy, q.X, q.Z); }
+            bool under(float at) { var q = r.Position + d * at; return Board(cx, cy) && q.Y <= SurfaceY(g, Shown(g, cx, cy).x, cy, q.X, q.Z); }
             if (exit >= tFloor || under(exit) || KnownRamp(g, cx, cy) && under(enter))
             {
                 // Off the board there is no column: keep walking until the floor plane.
-                if (g.InBounds(cx, cy) || exit >= tFloor) break;
+                if (Board(cx, cy) || exit >= tFloor) break;
             }
             // Through a corner (every diagonal ray at a 45 degree orbit does it) the next tile is the
             // one opposite; stepping one axis at a time would test a tile the ray only grazes.
@@ -1255,8 +1257,9 @@ public static partial class View3D
             if (corner || ex < ey) cx += sx;
             if (corner || ey < ex) cy += sy;
         }
-        tx = cx; ty = cy;
-        return g.InBounds(tx, ty);
+        if (!Board(cx, cy)) { tx = cx; ty = cy; return false; }
+        (tx, ty) = Shown(g, cx, cy);
+        return true;
     }
 
     /// A flat quad on the ground plane. Overlays are drawn as REAL GEOMETRY rather than projected
@@ -1267,6 +1270,7 @@ public static partial class View3D
 
     static void GroundQuad(int x, int y, float h, float inset, Color c)
     {
+        x = Wx(x);
         float a = x + inset, b = x + 1 - inset, p = y + inset, q = y + 1 - inset;
         Raylib.DrawTriangle3D(new(a, h, p), new(a, h, q), new(b, h, q), c);
         Raylib.DrawTriangle3D(new(a, h, p), new(b, h, q), new(b, h, p), c);
@@ -1383,6 +1387,7 @@ public static partial class View3D
         Raylib.ClearBackground(Pal.Bg);
         Observe(g);
         _live = g;
+        FollowFloor(g);
         // Give cover that appeared since the last frame (a barricade, a wall shot down to rubble)
         // its visual identity. Idempotent, so no stamping site has to remember; `Variant` reads it.
         g.Grid.SeedCoverVolumes();
@@ -1393,6 +1398,7 @@ public static partial class View3D
         BakeDecals(g);              // binds its own framebuffer — before BeginMode3D
         Raylib.BeginMode3D(cam);
         DrawTerrain(g.Grid);
+        DrawCutAway(g.Grid);
         DrawDecalLayer(g.Grid);     // P44: the REGION half, as real ground geometry
         DrawOverlays(g);
         DrawClouds(g);
@@ -1447,7 +1453,7 @@ public static partial class View3D
 
     static void EnsureDecalTarget(Grid g)
     {
-        int w = g.W * Cfg.Tile, h = g.H * Cfg.Tile;
+        int w = g.AW * Cfg.Tile, h = g.H * Cfg.Tile;
         if (_decal.Id != 0 && _decalW == w && _decalH == h) return;
         if (_decal.Id != 0) Raylib.UnloadRenderTexture(_decal);
         _decal = Raylib.LoadRenderTexture(w, h);
@@ -1483,6 +1489,7 @@ public static partial class View3D
         Rlgl.PushMatrix();
         Rlgl.Translatef(-Cfg.OriginX, -Cfg.OriginY, 0f);
         _decalText.Clear();
+        Util.OnSheet = true;                // a floor has its own page: tile coordinates, not places
         Cfg.TextSink = _decalText;          // labels are replayed upright by the AIR pass, not baked
         try
         {
@@ -1497,7 +1504,7 @@ public static partial class View3D
             // A LEAKED SINK IS WORSE THAN A LEAKED TRANSFORM: `TextProject` misplaces type, this
             // would make every string in the game disappear until the next bake. It is the one
             // global in this file worth a finally.
-            Cfg.TextSink = null;
+            Cfg.TextSink = null; Util.OnSheet = false;
         }
         Rlgl.PopMatrix();
         Raylib.EndBlendMode();
@@ -1512,9 +1519,18 @@ public static partial class View3D
     /// they land upright at exactly the board position they occupied before P44.
     static void DrawDecalText()
     {
-        foreach (var (t, pos, size, spacing, tint, title) in _decalText)
+        foreach (var (t, at, size, spacing, tint, title) in _decalText)
+        {
+            var pos = at; int col = (int)((at.X - Cfg.OriginX) / Cfg.Tile);
+            if (Atlas.Floor(col) is > 0 and var f)              // off a floor's page: over its building, at its height
+            {
+                if (f > Floor) continue;
+                pos.X -= (col - Atlas.X(col)) * Cfg.Tile;
+                pos += new Vector2(-ToCam.X, -ToCam.Z) * (FloorH * f * Cfg.Tile / ToCam.Y);
+            }
             if (title) Cfg.TitleText(t, pos, size, spacing, tint);
             else Cfg.Text(t, pos, size, spacing, tint);
+        }
     }
 
     /// The baked sheet, as one textured quad per tile at that tile's top.
@@ -1540,13 +1556,15 @@ public static partial class View3D
         Rlgl.SetTexture(tex.Id);
         Rlgl.Begin(DrawMode.Quads);
         Rlgl.Color4ub(255, 255, 255, 255);
+        Pages(g, () =>
+        {
         for (int y = 0; y < g.H; y++)
-            for (int x = 0; x < g.W; x++)
+            for (int x = _x0; x < _x1; x++)
             {
-                if (Vision.At(x, y) == Vision.Unseen) continue;
+                if (Vision.At(x, y) == Vision.Unseen || Covered(g, x, y)) continue;
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) continue;
                 float H(int cx, int cz) => SurfaceY(g, x, y, cx, cz) + DecalLift;
-                float u0 = x / (float)g.W, u1 = (x + 1) / (float)g.W;
+                float u0 = x / (float)g.AW, u1 = (x + 1) / (float)g.AW;
                 float v0 = 1f - y / (float)g.H, v1 = 1f - (y + 1) / (float)g.H;
                 // Same winding as GroundQuad, which is the one known-good ground facing here.
                 Rlgl.TexCoord2f(u0, v0); Rlgl.Vertex3f(x,     H(x, y), y);
@@ -1554,6 +1572,7 @@ public static partial class View3D
                 Rlgl.TexCoord2f(u1, v1); Rlgl.Vertex3f(x + 1, H(x + 1, y + 1), y + 1);
                 Rlgl.TexCoord2f(u1, v0); Rlgl.Vertex3f(x + 1, H(x + 1, y), y);
             }
+        });
         Rlgl.End();
         Rlgl.SetTexture(0);
         // AND THE FLUSH IS PART OF THE FIX, NOT TIDINESS. `Rlgl.End()` does not draw anything —

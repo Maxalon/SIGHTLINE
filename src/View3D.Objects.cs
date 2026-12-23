@@ -44,7 +44,7 @@ public static partial class View3D
 
     static void ObjectProp(BoardObject o, Grid g, int pass)
     {
-        var at = new Vector3(o.X + o.Ox, GroundY(g, o.X, o.Y), o.Y + o.Oz);
+        var at = new Vector3(Wx(o.X) + o.Ox, GroundY(g, o.X, o.Y), o.Y + o.Oz);
         if (!Props) return;
         var m = _kit[o.Model];
         if (pass == HoloLines || pass == HoloOff)

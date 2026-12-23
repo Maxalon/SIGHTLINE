@@ -86,6 +86,30 @@ public static partial class Renderer
     /// A board position in the air pass, on top of the ground it is over.
     static Vector2 Up(Vector2 p) => p + View3D.Lift(p);
     static Rectangle UpRect(int x, int y) { var r = Util.TileRect(x, y); var d = View3D.Lift(Util.TileCenter(x, y)); r.X += d.X; r.Y += d.Y; return r; }
+    /// Paint that belongs to a place and not to a tile (a ring, a ray, a line to a target): `draw` runs once per
+    /// page of the decal sheet, in world pixels, cut to that page, and is told which floor the page is.
+    static void OnPages(Game g, Action<int> draw)
+    {
+        if (g.Grid.Slab == null || !Util.OnSheet) { draw(0); return; }
+        Util.OnSheet = false;
+        foreach (var (x0, x1, shift, floor) in g.Grid.Pages())
+        {
+            Raylib.BeginScissorMode(x0 * Cfg.Tile, 0, (x1 - x0) * Cfg.Tile, g.Grid.H * Cfg.Tile);
+            Rlgl.PushMatrix(); Rlgl.Translatef(shift * Cfg.Tile, 0f, 0f);
+            draw(floor);
+            Rlgl.PopMatrix();
+            Raylib.EndScissorMode();
+        }
+        Util.OnSheet = true;
+    }
+    /// A line from tile to tile, on the pages of the floors it joins.
+    static void Joined(Game g, int ax, int ay, int bx, int by, Action<Vector2, Vector2> line) => OnPages(g, f =>
+    {
+        if (f == Atlas.Floor(ax) || f == Atlas.Floor(bx)) line(ElevCenter(g, ax, ay), ElevCenter(g, bx, by));
+    });
+    /// Where a unit is drawn, on its own floor's page when the sheet is being painted.
+    static Vector2 Spot(Unit u) => Util.OnSheet ? u.Pos + new Vector2((u.X - u.WX) * Cfg.Tile, 0f) : u.Pos;
+
     static Vector2 ElevCenter(Game g, int x, int y)
     {
         var c = Util.TileCenter(x, y);
@@ -329,7 +353,7 @@ public static partial class Renderer
 
         bool full = g.ThreatPref >= Game.ThreatFull;
         float pulse = 0.6f + 0.4f * MathF.Sin((float)Now() * 4f);
-        for (int x = 0; x < g.Grid.W; x++)
+        for (int x = 0; x < g.Grid.AW; x++)
             for (int y = 0; y < g.Grid.H; y++)
             {
                 var c = g.Threat[x, y];
@@ -389,7 +413,7 @@ public static partial class Renderer
             // a rotating warning triangle at the center (non-color shape cue) + a dashed line gun->zone
             var cc = ElevCenter(g, e.ChargeX, e.ChargeY);
             Raylib.DrawPoly(cc, 3, 9f, -90f + t * 40f, Raylib.Fade(Pal.Foe, 0.7f));
-            if (Vision.Shows(e)) DashedLine(e.Pos, cc, 2.4f, Raylib.Fade(Pal.Foe, 0.8f), (t * 30f) % 14f, 8f, 6f);
+            if (Vision.Shows(e)) Joined(g, e.X, e.Y, e.ChargeX, e.ChargeY, (a, b) => DashedLine(a, b, 2.4f, Raylib.Fade(Pal.Foe, 0.8f), (t * 30f) % 14f, 8f, 6f));
         }
     }
 
@@ -407,8 +431,10 @@ public static partial class Renderer
         {
             if (!e.Alive || !e.Active || !e.HasBanner) continue;
             if (!Vision.Shows(e)) continue;   // P70
-            int x0 = Math.Max(0, e.X - Game.BannerRange), x1 = Math.Min(g.Grid.W - 1, e.X + Game.BannerRange);
+            int x0 = Math.Max(0, e.WX - Game.BannerRange), x1 = Math.Min(g.Grid.W - 1, e.WX + Game.BannerRange);
             int y0 = Math.Max(0, e.Y - Game.BannerRange), y1 = Math.Min(g.Grid.H - 1, e.Y + Game.BannerRange);
+            OnPages(g, _ =>
+            {
             var tl = Util.TileRect(x0, y0);
             var br = Util.TileRect(x1, y1);
             var rect = new Rectangle(tl.X + 2, tl.Y + 2, br.X + br.Width - tl.X - 4, br.Y + br.Height - tl.Y - 4);
@@ -417,6 +443,7 @@ public static partial class Renderer
             foreach (var c in new[] { new Vector2(rect.X, rect.Y), new Vector2(rect.X + rect.Width, rect.Y),
                                       new Vector2(rect.X, rect.Y + rect.Height), new Vector2(rect.X + rect.Width, rect.Y + rect.Height) })
                 Raylib.DrawPoly(c, 4, 5.5f, 0f, Raylib.Fade(Pal.Suspect, 0.60f * pulse));
+            });
         }
     }
 
@@ -457,7 +484,7 @@ public static partial class Renderer
         // (DrawOverwatchThreat runs 0.07-0.12): a friendly braced lane is a plan the player made
         // and must read at a glance, while staying under the objective/selection signal tier.
         Color wash = Raylib.Fade(Pal.VipGold, 0.14f + 0.07f * pulse);
-        for (int x = 0; x < g.Grid.W; x++)
+        for (int x = 0; x < g.Grid.AW; x++)
             for (int y = 0; y < g.Grid.H; y++)
             {
                 if (!g.Grid.IsFloor(x, y)) continue;
@@ -471,7 +498,7 @@ public static partial class Renderer
             }
         // cone-edge rays + a braced direction chevron at the soldier
         foreach (var w in watchers)
-            DrawConeRays(g, w, Pal.VipGold, pulse);
+            OnPages(g, _ => DrawConeRays(g, w, Pal.VipGold, pulse));
         if (plan != null) { plan.OwFocused = false; plan.OwDirX = plan.OwDirY = 0; }
     }
 
@@ -534,7 +561,7 @@ public static partial class Renderer
 
         // wash every watched tile (a tile may be watched by more than one enemy — the
         // overlapping fills naturally read as a denser, more dangerous kill-zone)
-        for (int x = 0; x < g.Grid.W; x++)
+        for (int x = 0; x < g.Grid.AW; x++)
             for (int y = 0; y < g.Grid.H; y++)
             {
                 if (!g.Grid.IsFloor(x, y)) continue;   // only walkable tiles can be moved into
@@ -560,7 +587,7 @@ public static partial class Renderer
         // the verbs: DrawUnitBadges paints "BRC" (Pal.Good) for a brace and "OW" (Pal.Accent) for a
         // watch, which is where the stagger-vs-kill distinction belongs.
         foreach (var w in watchers)
-            if (w.OwFocused) DrawConeRays(g, w, Pal.Foe, pulse);
+            if (w.OwFocused) OnPages(g, _ => DrawConeRays(g, w, Pal.Foe, pulse));
 
         // mark each overwatcher with a danger reticle so the SOURCE of the kill-zone reads, plus a
         // slow expanding "watching" pulse ring that draws the eye to the threat without occluding it.
@@ -568,7 +595,7 @@ public static partial class Renderer
         foreach (var w in watchers)
         {
             float hlift = g.Grid.IsHigh(w.X, w.Y) ? Elev(g) : 0f;
-            var c = w.Pos - new Vector2(0, hlift + 30f);   // float the reticle just above the figure
+            var c = Spot(w) - new Vector2(0, hlift + 30f);   // float the reticle just above the figure
             Color rc = Raylib.Fade(Pal.Foe, 0.5f + 0.4f * pulse);
             // expanding sweep ring (the "actively watching" cue)
             float sweep = (t * 0.9f + w.Bob) % 1f;
@@ -619,7 +646,7 @@ public static partial class Renderer
         {
             Color wash = Raylib.Fade(danger, 0.05f + 0.04f * pulse);
             int maxR = e.Weapon.MaxRange;
-            for (int x = 0; x < g.Grid.W; x++)
+            for (int x = 0; x < g.Grid.AW; x++)
                 for (int y = 0; y < g.Grid.H; y++)
                 {
                     if (!g.Grid.IsFloor(x, y)) continue;
@@ -634,13 +661,12 @@ public static partial class Renderer
         // motion/intent. Only drawn when the unit actually moves.
         if (plan.Path.Count > 0)
         {
-            Vector2 prev = ElevCenter(g, e.X, e.Y);
+            var prev = (x: e.X, y: e.Y);
             float phase = (t * 26f) % 16f;        // scrolling dash offset
             foreach (var (px, py) in plan.Path)
             {
-                Vector2 cur = ElevCenter(g, px, py);
-                DashedLine(prev, cur, 3f, Raylib.Fade(danger, 0.85f), phase, 9f, 7f);
-                prev = cur;
+                Joined(g, prev.x, prev.y, px, py, (a, b) => DashedLine(a, b, 3f, Raylib.Fade(danger, 0.85f), phase, 9f, 7f));
+                prev = (px, py);
             }
             // destination marker: a bold pulsing double-ring footprint where the unit ends up, so
             // the "it moves to HERE" read is unmistakable amid the cover.
@@ -651,15 +677,15 @@ public static partial class Renderer
         }
 
         // 3) TARGET MARKER — the most important read: WHO/WHERE the attack lands.
-        bool haveTarget = false; Vector2 tc = default; float reach = 0f;
+        bool haveTarget = false; Vector2 tc = default; float reach = 0f; var mark = (x: 0, y: 0);
         if (plan.ShootTarget != null && plan.ShootTarget.Alive)
         {
-            tc = ElevCenter(g, plan.ShootTarget.X, plan.ShootTarget.Y);
+            mark = (plan.ShootTarget.X, plan.ShootTarget.Y); tc = ElevCenter(g, mark.x, mark.y);
             reach = 17f; haveTarget = true;
         }
         else if (plan.Grenade)
         {
-            tc = ElevCenter(g, plan.GrenX, plan.GrenY);
+            mark = (plan.GrenX, plan.GrenY); tc = ElevCenter(g, mark.x, mark.y);
             reach = 19f; haveTarget = true;
             // grenade blast footprint (Chebyshev radius 1) so the player sees the splash
             for (int ox = -1; ox <= 1; ox++)
@@ -672,7 +698,7 @@ public static partial class Renderer
         }
         else if (plan.UseItem && g.Grid.InBounds(plan.ItemTx, plan.ItemTy))
         {
-            tc = ElevCenter(g, plan.ItemTx, plan.ItemTy);
+            mark = (plan.ItemTx, plan.ItemTy); tc = ElevCenter(g, mark.x, mark.y);
             reach = 17f; haveTarget = true;
         }
 
@@ -681,9 +707,11 @@ public static partial class Renderer
             // aim-line from the firer's post-move position to the mark — a bold animated dashed red
             // beam (the dashes flow toward the target so "fire travels THIS way at THAT unit" reads
             // instantly), backed by a faint solid underlay so it never breaks up against dark tiles.
-            Vector2 from = ElevCenter(g, dx, dy);
-            Raylib.DrawLineEx(from, tc, 1.8f, Raylib.Fade(danger, 0.28f));                 // faint continuous underlay
-            DashedLine(from, tc, 3.0f, Raylib.Fade(danger, 0.95f), (t * 34f) % 14f, 8f, 6f); // flowing dashed beam
+            Joined(g, dx, dy, mark.x, mark.y, (from, to) =>
+            {
+            Raylib.DrawLineEx(from, to, 1.8f, Raylib.Fade(danger, 0.28f));                 // faint continuous underlay
+            DashedLine(from, to, 3.0f, Raylib.Fade(danger, 0.95f), (t * 34f) % 14f, 8f, 6f); // flowing dashed beam
+            });
             // W6 Task 3 — BOLD reticle so the mark snaps out during the enemy beat. Bigger base
             // radius + a heavier crisp ring + brighter X, plus an ENTRANCE POP: on appear the ring
             // flares out ~10px and the whole mark brightens, then eases back to the settled size.
@@ -715,7 +743,7 @@ public static partial class Renderer
                     : plan.Overwatch ? "OVERWATCH"
                     : plan.Path.Count > 0 ? "MOVING"
                     : plan.Hunker ? "HUNKER" : "HOLD";
-        Vector2 cap = e.Pos - new Vector2(0, (g.Grid.IsHigh(e.X, e.Y) ? Elev(g) : 0f) + 44f);
+        Vector2 cap = Spot(e) - new Vector2(0, (g.Grid.IsHigh(e.X, e.Y) ? Elev(g) : 0f) + 44f);
         var sz = Cfg.Measure(verb, 14f, 1f);
         // a definitive bordered pill (opaque dark fill + thin danger outline) so the verb reads as a
         // hard label, not a wash — the player can name the threat at a glance.
@@ -779,7 +807,7 @@ public static partial class Renderer
     static void DrawVentSteam(Game g, float t)
     {
         if (!Terrain.Enabled || !g.Grid.AnyVent) return;
-        for (int x = 0; x < g.Grid.W; x++)
+        for (int x = 0; x < g.Grid.AW; x++)
             for (int y = 0; y < g.Grid.H; y++)
             {
                 if (g.Grid.Ground[x, y] != GroundKind.Vent) continue;
@@ -1278,7 +1306,7 @@ public static partial class Renderer
         var v = g.Arming; var u = g.Selected;
         if (v == null || u == null) return;
         if (v.Range > 0)
-            Raylib.DrawRing(u.Pos, v.Range * Cfg.Tile - 2f, v.Range * Cfg.Tile + 2f, 0f, 360f, 96, Raylib.Fade(v.Ink(), 0.8f));
+            OnPages(g, _ => Raylib.DrawRing(u.Pos, v.Range * Cfg.Tile - 2f, v.Range * Cfg.Tile + 2f, 0f, 360f, 96, Raylib.Fade(v.Ink(), 0.8f)));
         if (v.At == Aimed.Ground)
             for (int x = u.X - 3; x <= u.X + 3; x++)
                 for (int y = u.Y - 3; y <= u.Y + 3; y++)
@@ -1301,16 +1329,15 @@ public static partial class Renderer
         if (v.Push != null && g.TgtOk)
         {
             var (dx, dy) = v.Push(g, u, g.TgtUnit);
-            int nx = g.TgtX + dx, ny = g.TgtY + dy;
-            if (!PushClear(g, g.TgtUnit, nx, ny)) return;
+            if (!PushClear(g, g.TgtUnit, dx, dy, out int nx, out int ny)) return;
             Raylib.DrawRectangleRec(Util.TileRect(nx, ny), Raylib.Fade(col, 0.25f));
             Raylib.DrawRectangleLinesEx(Util.TileRect(nx, ny), 2f, col);
         }
     }
 
     /// As far as the squad can see: a hostile nobody has found must not show up as a blocked slide.
-    static bool PushClear(Game g, Unit who, int x, int y)
-        => g.Grid.InBounds(x, y) && g.Grid.Push(who.X, who.Y, x - who.X, y - who.Y, out _) && (g.SeenUnitAt(x, y) is not Unit o || o == who);
+    static bool PushClear(Game g, Unit who, int dx, int dy, out int x, out int y)
+        => g.Grid.Push(who.X, who.Y, dx, dy, out _, out x, out y) && (g.SeenUnitAt(x, y) is not Unit o || o == who);
 
     // Air half: who can be picked, and the line, arc or push that joins them to the soldier.
     static void DrawTargetingAir(Game g)
@@ -1354,7 +1381,7 @@ public static partial class Renderer
         }
         if (v.Push == null || !g.TgtOk) return;
         var (dx, dy) = v.Push(g, u, g.TgtUnit);
-        bool clear = PushClear(g, g.TgtUnit, g.TgtX + dx, g.TgtY + dy);
+        bool clear = PushClear(g, g.TgtUnit, dx, dy, out _, out _);
         if (!clear) col = Pal.Foe;
         var dir = new Vector2(dx, dy); var perp = new Vector2(-dy, dx);
         var tip = c + dir * (Cfg.Tile * (clear ? 0.95f : 0.55f));

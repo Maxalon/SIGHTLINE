@@ -98,7 +98,7 @@ public static class MissionState
         (typeof(Gear), "table or lever", "All Slots"),
         (typeof(Grid), "table", "Dirs8"),
         (typeof(Biome), "table", "All"),
-        (typeof(Util), "presentation dice", "FxRng"),
+        (typeof(Util), "presentation dice, and where board pixels go while the decal sheet is drawn", "FxRng OnSheet"),
         (typeof(Cfg), "window, fonts and text probes", "HomeW HomeH HomeTile Font FontUi FontTitle UiScale CaptureText InkProbe TextProject TextUnmap TextScale TextSink"),
         (typeof(Voice), "bark wording and tables; draws no rule", "_rng Regions Arenas Lines _epiKey _epiLines"),
         (typeof(MissionSave), "the snapshot file's own switches", "Enabled _peekKey _peek"),
@@ -116,7 +116,7 @@ public static class MissionState
 
     static readonly (Type T, string Names)[] Cosmetic =
     {
-        (typeof(Unit), "Pos Recoil Facing Flash Bob RecoilAnim FlinchAnim WalkLean StrideTau HopLift"),
+        (typeof(Unit), "Pos Recoil Facing Flash Bob RecoilAnim FlinchAnim WalkLean StrideTau HopLift DrawFloor LastFloor"),
         (typeof(Game), "Scorches BannerText BannerTimer BannerMax BannerEnemy BannerSub BriefLines BriefHead BriefTimer _briefHold CalloutText CalloutHead CalloutTimer _tipCooldown _tutDoneTimer "
             + "_autoIdleSig _autoIdleFrames _enemyStallSig _enemyStallFrames"),
         (typeof(Voice), "_fired _lastSpeaker _lastBarkTurn"),

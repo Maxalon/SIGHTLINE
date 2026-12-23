@@ -75,6 +75,19 @@ public partial class Grid
         return rx;
     }
 
+    /// The board, then every floor: its columns, how far they lie from the world's, and which floor it is.
+    public IEnumerable<(int x0, int x1, int shift, int floor)> Pages()
+    {
+        yield return (0, W, 0, 0);
+        for (int a = W; a < AW; )
+        {
+            int f = _floorOf[a], b = a + 1;
+            while (b < AW && _shift[b] == _shift[a] && _floorOf[b] == f) b++;
+            if (f > 0) yield return (a, b, _shift[a], f);
+            a = b;
+        }
+    }
+
     void Resize(int aw)
     {
         T[,] Fit<T>(T[,] a, int w)

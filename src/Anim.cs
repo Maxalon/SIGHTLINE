@@ -105,7 +105,9 @@ public class MoveStepAnim : Anim
         StackProbe?.Invoke(g, this);
         _from = Unit.Pos;
         _to = Util.TileCenter(Tx, Ty);
-        bool diag = Tx != Unit.X && Ty != Unit.Y;
+        bool diag = Atlas.Dx(Unit.X, Tx) != 0 && Ty != Unit.Y;
+        int f0 = Atlas.Floor(Unit.X), f1 = Atlas.Floor(Tx);       // the figure trails its tile: the last step counts too
+        Unit.DrawFloor = Math.Max(Math.Max(f0, f1), Path != null && Seg is StepSeg.Mid or StepSeg.Last ? Unit.LastFloor : 0); Unit.LastFloor = f0;
         _dur = diag ? 0.155f : 0.12f;
         bool walk = Path != null && Seg != StepSeg.Single;
         if (walk)
@@ -228,6 +230,7 @@ public class ShoveAnim : Anim
 
         _from = Target.Pos;
         _to = _moves ? Util.TileCenter(_tx, _ty) : Target.Pos;
+        Target.DrawFloor = Math.Max(Atlas.Floor(Target.X), _moves ? Atlas.Floor(_tx) : 0);
 
         Audio.Play("hunker");
         g.Fx.AddShake(3f);

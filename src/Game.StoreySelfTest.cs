@@ -77,7 +77,7 @@ public partial class Game
 
     /// The drawn house, 6 x 5 at (6,3): a door in the west wall, a stair going east in the middle, windows
     /// upstairs, one open tile in the east wall and a ladder under it. `R` is the first column upstairs.
-    static Grid House(out int R)
+    internal static Grid House(out int R)
     {
         var g = new Grid { Levels = true };
         for (int y = 3; y < 8; y++) { g.SetEdgeV(6, y, y == 5 ? EdgeKind.Door : EdgeKind.High); g.SetEdgeV(12, y, EdgeKind.High); }
@@ -177,5 +177,72 @@ public partial class Game
 
         // back to a bare board
         h.ClearFloors(); Is(h.AW == 18 && !h.InBounds(20, 5) && Atlas.X(20) == 20 && h.Tiles.GetLength(0) == 18, "a floor is left behind when the board is cleared");
+    }
+
+    /// PICKTEST's half about floors: the drawn house, both floors in view, pointed at, walked through and stepped
+    /// over with the cursor. What a pixel shows is decided by a march along the ray, never by the picker.
+    internal static int FloorViewLegs(List<string> fails)
+    {
+        var (w0, h0, t0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile); int seen = 0; bool scan = Vision.Enabled; Vision.Enabled = false;
+        Cfg.SetBoard(18, 11, 64);
+        try
+        {
+            var g = StageBoard(1, 1, Objective.Eliminate); g.Grid = House(out int R); var gr = g.Grid;
+            foreach (var o in g.Players.Concat(g.Enemies)) o.Alive = false;
+            var me = g.Players[0]; me.Alive = true; (me.X, me.Y) = (4, 5); me.SyncPos(); g.Selected = me; g.Phase = Phase.PlayerTurn;
+            View3D.FloorPin = 0; View3D.Observe(g); View3D.CheckFloors(g);
+            if (View3D.TopFloor != 1) fails.Add($"(F) the picture knows of {View3D.TopFloor} floors over the house");
+            foreach (int floor in new[] { 0, 1 }) foreach (var (pd, yd, z) in new[] { (40f, 15f, 1f), (52f, 0f, 2.2f), (22f, 135f, 1.4f), (40f, 210f, 1f), (30f, 303f, 1f), (33f, 77f, 1f), (82f, 90f, 1f) })
+            {
+                View3D.FloorPin = floor; View3D.CheckFloors(g);
+                View3D.PitchDeg = pd; View3D.YawDeg = yd; View3D.Zoom = z; View3D.Pan = System.Numerics.Vector2.Zero; var cam = g.Cam3D; int bad = 0;
+                (int x, int y) On(int x, int y) => floor == 1 && gr.InBounds(x, y) && gr.Up[x, y] > 0 ? (gr.Up[x, y], y) : (x, y);
+                float Top(int x, int y, float wx) { var t = On(x, y); return View3D.TierHPublic * (gr.LevelAt(t.x, t.y) + (gr.IsRamp(t.x, t.y) ? Util.Clamp(wx - x, 0f, 1f) : 0f)); }
+                var eye = System.Numerics.Vector3.Normalize(cam.Position - cam.Target);
+                for (int x = 0; x < 18; x++) for (int y = 0; y < 11; y++)
+                {
+                    var from = new System.Numerics.Vector3(x + 0.5f, Top(x, y, x + 0.5f), y + 0.5f); var want = On(x, y);
+                    for (float t = 0.002f; from.Y + eye.Y * t < 1.6f; t += 0.002f)
+                    {
+                        var q = from + eye * t; int qx = (int)MathF.Floor(q.X), qy = (int)MathF.Floor(q.Z);
+                        if ((qx, qy) != (x, y) && qx < 18 && gr.InBounds(qx, qy) && q.Y < Top(qx, qy, q.X)) want = On(qx, qy);
+                    }
+                    seen++;
+                    if ((!View3D.PickTile(gr, View3D.ToScreen(from, cam), cam, out int px, out int py) || (px, py) != want) && ++bad <= 2)
+                        fails.Add($"(F) floor {floor}, p{pd:0}/y{yd:0}: over {x},{y} the picture shows {want} and the pointer finds {px},{py}");
+                }
+            }
+
+            // a walk from the street up the stair, off the balcony and up the ladder: no jump on any frame
+            foreach (var (to, name) in new[] { ((R + 5, 5), "up the stair"), ((14, 5), "over the edge"), ((R + 4, 3), "up the ladder"), ((7, 4), "down the stair") })
+            {
+                g.RecomputeMoveCost(); gr.CostMap(me.X, me.Y, null, out var from, 999);
+                var path = gr.ReconstructPath(from, me.X, me.Y, to.Item1, to.Item2); g.EnqueuePath(me, path, Team.Player);
+                var at = View3D.ChipWorld(gr, me); float slide = 0, jump = 0; int n = 0;
+                for (; n < 900 && (g.ActiveAnim != null || n < 5); n++)
+                {
+                    if (g._anims.Count > 0) { var a = g._anims[0]; if (!a.Started) { a.Started = true; a.OnStart(g); } if (a.Update(g, 1 / 60f)) g._anims.Remove(a); } var now = View3D.ChipWorld(gr, me);
+                    slide = MathF.Max(slide, System.Numerics.Vector2.Distance(new(at.X, at.Z), new(now.X, now.Z))); jump = MathF.Max(jump, MathF.Abs(now.Y - at.Y)); at = now;
+                }
+                if ((me.X, me.Y) != to) fails.Add($"(G) {name}: ended at ({me.X},{me.Y}), not {to}");
+                if (slide > 0.35f) fails.Add($"(G) {name}: the figure slid {slide:0.00} tiles in one frame");
+                if (jump > 0.42f) fails.Add($"(G) {name}: the figure jumped {jump:0.00} up or down in one frame");
+                if (MathF.Abs(at.Y - View3D.TierHPublic * gr.LevelAt(me.X, me.Y)) > 0.001f) fails.Add($"(G) {name}: the figure stands at height {at.Y:0.00}");
+            }
+
+            // the cursor: over the floor in view, off its rim, and onto the other floor when that is looked at
+            View3D.FloorPin = -1; (me.X, me.Y) = (R + 4, 4); me.SyncPos(); View3D.CheckFloors(g); g.KbCursor = false;
+            if (View3D.Floor != 1) fails.Add("(H) the picture did not follow the soldier upstairs");
+            g.MoveCursor(1, 0); if ((g.CurX, g.CurY) != (R + 5, 4)) fails.Add($"(H) the cursor went to ({g.CurX},{g.CurY})");
+            g.MoveCursor(1, 0); if ((g.CurX, g.CurY) != (12, 4)) fails.Add($"(H) off the rim the cursor is at ({g.CurX},{g.CurY})");
+            g.MoveCursor(-1, 0); g.ChangeFloor(-1);
+            if (View3D.Floor != 0 || (g.CurX, g.CurY) != (11, 4)) fails.Add($"(H) looking down left the cursor at ({g.CurX},{g.CurY})");
+            View3D.CheckFloors(g); if (View3D.Floor != 0) fails.Add("(H) the picture took the floor back from the player");
+            g.ChangeFloor(1); g.ChangeFloor(1); if (View3D.Floor != 1) fails.Add("(H) PageUp went past the top"); g.ChangeFloor(1, wrap: true); if (View3D.Floor != 0) fails.Add("(H) the switch does not come round to the ground");
+            (me.X, me.Y) = (3, 3); me.SyncPos(); g.ChangeFloor(1); View3D.CheckFloors(g); if (View3D.Floor != 0) fails.Add("(H) the picture stays upstairs when the soldier is outside");
+        }
+        catch (Exception e) { fails.Add("(F) threw: " + e); }
+        finally { View3D.FloorPin = -1; Cfg.SetBoard(w0, h0, t0); Atlas.Clear(); Vision.Enabled = scan; View3D.ForgetFloors(); }
+        return seen;
     }
 }
