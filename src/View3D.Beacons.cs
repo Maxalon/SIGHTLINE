@@ -60,6 +60,9 @@ public static partial class View3D
         var view = BoardView;
         float px = PixelsPerUnit(cam), t = (float)Renderer.NowPublic, pulse = 0.5f + 0.5f * MathF.Sin(t * 3f);
         _plates.Clear();
+        foreach (var list in new[] { g.Players, g.Enemies })
+            foreach (var u in list)
+                if (u.Alive && Vision.Shows(u)) { var k = MarkerAt(g.Grid, u, cam); _plates.Add(new Rectangle(k.Plate.X - k.R, k.Plate.Y - k.R, k.R * 2f, k.R * 2f + 8f)); }
         foreach (var b in Beacons(g))
         {
             int tx = (int)b.At.X, ty = (int)b.At.Y;
@@ -95,6 +98,15 @@ public static partial class View3D
 
     static readonly List<Rectangle> _plates = new();   // this frame's, so two masts close together do not share a line
 
+    /// The first height at or above `y` where a plate covers no other plate and no unit's marker.
+    static float Settle(float x, float y, float wd, float h)
+    {
+        for (int i = 0; i < _plates.Count; i++)
+            if (Raylib.CheckCollisionRecs(_plates[i], new Rectangle(x - 3, y, wd + 6, h + 3))) { y = _plates[i].Y - h - 4; i = -1; }
+        _plates.Add(new Rectangle(x, y, wd, h));
+        return y;
+    }
+
     /// A name plate whose bottom centre is `foot`, or higher when another plate has that spot. Returns
     /// the height it took.
     static float Flag(string label, string note, Vector2 foot, Color ink, bool minor)
@@ -103,9 +115,7 @@ public static partial class View3D
         var m = Cfg.Measure(label, fs, 1f); var n = note == null ? Vector2.Zero : Cfg.Measure(note, 12, 1f);
         float wd = MathF.Max(m.X, n.X) + 14f, h = m.Y + (note == null ? 0 : n.Y) + 6f;
         float x = MathF.Round(foot.X - wd * 0.5f), y = MathF.Round(foot.Y - h);
-        for (int i = 0; i < _plates.Count; i++)
-            if (Raylib.CheckCollisionRecs(_plates[i], new Rectangle(x - 3, y, wd + 6, h + 3))) { y = _plates[i].Y - h - 4; i = -1; }
-        _plates.Add(new Rectangle(x, y, wd, h));
+        y = Settle(x, y, wd, h);
         Raylib.DrawRectangleRec(new Rectangle(x, y, wd, h), Pal.RGBA(7, 11, 16, 225));
         Raylib.DrawRectangleRec(new Rectangle(x, y + h - 2, wd, 2), ink);
         Cfg.Text(label, new Vector2(MathF.Round(foot.X - m.X * 0.5f), y + 3), fs, 1f, ink);
@@ -136,6 +146,7 @@ public static partial class View3D
         var m = Cfg.Measure(b.Label, 13, 1f); var n = Cfg.Measure(note, 12, 1f);
         float wd = MathF.Max(m.X, n.X), h = m.Y + n.Y;
         var o = at - dir * (18f + MathF.Abs(dir.X) * wd * 0.5f + MathF.Abs(dir.Y) * h * 0.5f);
+        o.Y = Settle(MathF.Round(o.X - wd * 0.5f) - 6, MathF.Round(o.Y - h * 0.5f) - 2, wd + 12, h + 4) + 2 + h * 0.5f;
         Raylib.DrawRectangleRec(new Rectangle(MathF.Round(o.X - wd * 0.5f) - 6, MathF.Round(o.Y - h * 0.5f) - 2, wd + 12, h + 4), Pal.RGBA(7, 11, 16, 215));
         Cfg.Text(b.Label, new Vector2(MathF.Round(o.X - m.X * 0.5f), MathF.Round(o.Y - h * 0.5f)), 13, 1f, b.Ink);
         Cfg.Text(note, new Vector2(MathF.Round(o.X - n.X * 0.5f), MathF.Round(o.Y - h * 0.5f + m.Y)), 12, 1f, Pal.Txt);
