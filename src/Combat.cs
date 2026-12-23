@@ -54,6 +54,9 @@ public struct ShotOdds
     // The HUD prints THESE. Against a guarded HVT the tooltip used to advertise "DMG 3-5" for a shot
     // that deals 1-2, with its own "GRAZE 1" row directly beneath disagreeing by 3x.
     public int DmgMinEff, DmgMaxEff;
+    public bool Boxed;      // KILL BOX took the cover away
+    public bool Pyre;
+    public int Pack;        // PACK HUNT's share of the damage
 }
 
 /// The resolved outcome of a shot.
@@ -263,6 +266,16 @@ public static class Combat
     // swallow the whole roll space at high hit chance (review M1: keep true misses alive).
     public const int GrazeMinMiss = 3;
 
+    /// Who already hurt, marked, pinned or moved which hostile this turn: Game's ledger, set with the mission.
+    public static System.Collections.Generic.Dictionary<Unit, System.Collections.Generic.HashSet<Unit>> Hands;
+    public const int PackCap = 3;
+    /// PACK HUNT: a point of damage for each other soldier already on this mark.
+    static int PackBonus(Unit a, Unit d)
+    {
+        if (Hands == null || !HasRunBoon(UpIds.PackHunt) || !Hands.TryGetValue(d, out var who)) return 0;
+        return Math.Min(PackCap, who.Count - (who.Contains(a) ? 1 : 0));
+    }
+
     /// The odds of `a` shooting at `d`. Everything that moves the hit or the crit goes through `sum.Add`,
     /// so with a `lines` list the caller gets the very terms that were summed: the shot tooltip prints them.
     public static ShotOdds ComputeOdds(Grid grid, Unit a, Unit d, System.Collections.Generic.List<ShotLine> lines = null)
@@ -305,6 +318,10 @@ public static class Combat
         bool dug = coverLevel == 0 && !a.Piercing && !highGround && DugCover(grid, d);
         if (dug) { coverLevel = 1; coverDef = 20; flanked = false; partial = false; seesOver = false; }
 
+        // KILL BOX: a pinned foe has no use of its cover
+        bool boxed = a.Team == Team.Player && d.Team == Team.Enemy && coverLevel > 0 && (d.Pinned > 0 || d.Suppress > 0) && HasRunBoon(UpIds.KillBox);
+        if (boxed) { coverLevel = 0; coverDef = 0; partial = false; }
+
         var sum = new ShotSum { Lines = lines, NoCrit = d.Hunkered };   // hunkered can't be crit
         sum.Add("AIM", a.Aim, isBase: true);
         sum.Add(a.Weapon.Name.ToUpperInvariant(), a.Weapon.AimBonus, a.Weapon.CritBase, isBase: true);   // with its installed mods
@@ -316,6 +333,7 @@ public static class Combat
         if (coverDef != 0)
             sum.Add(dug ? "DUG IN" : cover.Foliage && coverLevel == 1 ? "UNDERGROWTH" : (partial ? "PARTIAL " : "") + (coverLevel == 2 ? "HIGH COVER" : "LOW COVER"),
                     -coverDef, 0, cover.Foliage && coverLevel == 1 ? $"past {Terrain.FoliageMinDist} tiles" : null);
+        if (boxed) sum.Add("KILL BOX", 0, 0, "ignores cover");
         if (coverLevel == 0) sum.Add("EXPOSED", 0, ExposedCrit);
         if (highGround) sum.Add("HIGH GROUND", HighGroundAim, HighGroundCrit, grid.Levels && lines != null ? $"{heightAdv} up" : null);
         else if (heightAdv < 0 && grid.Levels) sum.Add("TARGET IS ABOVE", 0, 0, "no height bonus");
@@ -358,6 +376,7 @@ public static class Combat
         bool marked = a.Team == Team.Player && d.Marked;
         if (marked) sum.Add("MARKED", MarkAim, MarkCrit);
         if (marked && d.MarkedByHeadhunter && Upgrades.Works(UpId.Headhunter)) sum.Add("HEADHUNTER", 0, HeadhunterMarkCrit);
+        if (marked && PackBonus(a, d) is > 0 and var pack) sum.AddDamage("PACK HUNT", pack);
         // CROSSFIRE (symmetric): converged on from two diverging angles
         bool crossfire = InCrossfire(grid, a, d);
         if (crossfire) sum.Add("CROSSFIRE", CrossfireAim, CrossfireCrit);
@@ -382,8 +401,9 @@ public static class Combat
         {
             HitChance = hit,
             CritChance = crit,
-            DmgMin = a.Weapon.DmgMin,
-            DmgMax = a.Weapon.DmgMax,
+            DmgMin = a.Weapon.DmgMin + sum.Damage,
+            DmgMax = a.Weapon.DmgMax + sum.Damage,
+            Boxed = boxed, Pack = marked ? PackBonus(a, d) : 0, Pyre = d.HasStatus(StatusKind.Burning) && a.HasUp(UpId.Pyre),
             CoverLevel = coverLevel,
             CoverDef = coverDef,          // C2: the exact subtraction above — see AsIfExposed
             // C4: only true when the cover the defender is ACTUALLY getting is the fern mat — a
@@ -409,9 +429,9 @@ public static class Combat
             StreakBonus = steadying,
             // telegraph:false — ComputeOdds is a READ (the HUD calls it every frame on hover, and
             // Game.ComputeThreat calls it W*H*foes times per rebuild). See HardenedReduce.
-            GrazeFloor = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMin, crit: false, telegraph: false)),
-            DmgMinEff  = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMin, crit: false, telegraph: false)),
-            DmgMaxEff  = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMax, crit: false, telegraph: false)),
+            GrazeFloor = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false)),
+            DmgMinEff  = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false)),
+            DmgMaxEff  = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMax + sum.Damage, crit: false, telegraph: false)),
         };
     }
 

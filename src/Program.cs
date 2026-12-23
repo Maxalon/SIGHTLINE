@@ -252,6 +252,10 @@ public static class Program
         }
         // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
+        // SIGHTLINE_LEAD=0: offers do not lean towards a started synergy. SIGHTLINE_BOTSYNERGY=0: the bots do not price one.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LEAD") == "0") Synergy.Lead = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSYNERGY") == "0") Game.BotSynergy = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOONEVERY"), out int boonEvery) && boonEvery > 0) Run.BoonEvery = boonEvery;
         // SIGHTLINE_GEARSLOTS=0: no slots; purchases pick their own soldier, plating and stims stack for good.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GEARSLOTS") == "0") Gear.Slots = false;
         // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.

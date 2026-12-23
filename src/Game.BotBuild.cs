@@ -68,7 +68,7 @@ public partial class Game
         return best;
     }
 
-    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagWeight * SharedTags(TagWeights(u), Tags.Of(p));
+    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagWeight * SharedTags(TagWeights(u), Tags.Of(p)) + SynGain(UpIds.Of(p), u);
 
     float FocusBoon(Boon b)
     {
@@ -79,7 +79,7 @@ public partial class Game
             Boon.Adrenaline or Boon.RapidDeploy => 8f, Boon.Fortified => 7f, Boon.Scavenger or Boon.Executioners => 6f,
             Boon.Marksmen or Boon.Venom or Boon.Grenadier => 5f, Boon.FieldDrills or Boon.Terror => 3f, _ => 4f,
         };
-        return prior + TagWeight * (n == 0 ? 0 : sum / n);
+        return prior + TagWeight * (n == 0 ? 0 : sum / n) + SynGain(UpIds.Of(b), null);
     }
 
     bool LegacyBuild => BuildPolicy == "legacy";
@@ -91,7 +91,7 @@ public partial class Game
     int BuildSpecSlot(SpecOffer off)
     {
         var w = TagWeights(off.Unit);
-        return BuildPick(2, i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)));
+        return BuildPick(2, i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)) + SynGain(UpIds.Of(i == 0 ? off.A : off.B), off.Unit));
     }
 
     /// SIGHTLINE_BOTVERB=CODE,CODE: the bots take these second verbs whenever they are offered.
@@ -107,7 +107,7 @@ public partial class Game
         if (BuildPolicy == "focus")
         {
             var w = TagWeights(off.Unit);
-            return SharedTags(w, Tags.Of(off.VB)) > SharedTags(w, Tags.Of(off.VA)) ? 1 : 0;
+            return SharedTags(w, Tags.Of(off.VB)) + SynGain(off.VB, off.Unit) > SharedTags(w, Tags.Of(off.VA)) + SynGain(off.VA, off.Unit) ? 1 : 0;
         }
         int h = _run.MapSeed; foreach (char c in off.Unit.Name) h = unchecked(h * 31 + c);
         return (int)((uint)unchecked(h * 0x5bd1e995) >> 31);

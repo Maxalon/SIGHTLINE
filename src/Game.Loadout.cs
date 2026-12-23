@@ -15,13 +15,15 @@ public partial class Game
     // ---- shop rows that are gear ----
     public static readonly int UtilBase = PrepItem + 1;
     static readonly UpId[] ShopUtils = { UpId.Frag, UpId.Smoke, UpId.Flash, UpId.Incendiary, UpId.Barricade };
-    public static int ShopRows => Gear.Slots ? UtilBase + ShopUtils.Length : UtilBase;
+    static readonly UpId[] ShopMods = { UpId.IncRounds, UpId.Tracer };       // after the utilities: a row's number is part of a barracks save
+    public static int ShopRows => Gear.Slots ? UtilBase + ShopUtils.Length + ShopMods.Length : UtilBase;
     /// The piece a shop row sells, None for treatment, training and counter-prep.
     public static UpId GearOf(int item)
     {
         if (!Gear.Slots) return UpId.None;
         if (IsModItem(item)) return UpIds.Of(ModForItem(item));
         if (item >= UtilBase && item < UtilBase + ShopUtils.Length) return ShopUtils[item - UtilBase];
+        if (item >= UtilBase + ShopUtils.Length && item < ShopRows) return ShopMods[item - UtilBase - ShopUtils.Length];
         return item switch { 1 => UpId.StimRig, 3 => UpId.UtilityRig, 4 => UpId.Plating, _ => UpId.None };
     }
     /// Rows the player gives to somebody: all but the counter-prep.
@@ -154,13 +156,14 @@ public partial class Game
     // ---- what the bots give to whom ----
     static float GearValue(UpId id) => id switch
     {
+        UpId.IncRounds => 7f, UpId.Tracer => 6f,
         UpId.HollowPoint or UpId.Scope => 7f, UpId.Stabilizer => 6f, UpId.ExtendedMag or UpId.Bipod => 5f, UpId.Suppressor => 3f,
         UpId.Plating => 6f, UpId.StimRig => 5f, UpId.UtilityRig => 4f,
         UpId.Frag => 6f, UpId.Incendiary => 4f, UpId.Flash => 3.5f, UpId.Smoke => 3f, UpId.Barricade => 2f,
         _ => 0f,
     };
     float GearFit(Unit u, UpId id) => id == UpId.None ? 0f
-        : GearValue(id) + (BuildPolicy == "focus" ? TagWeight * SharedTags(TagWeights(u), Upgrades.Of(id).Tags) : 0f);
+        : GearValue(id) + (BuildPolicy == "focus" ? TagWeight * SharedTags(TagWeights(u), Upgrades.Of(id).Tags) + SynGain(id, u) : 0f);
 
     /// Who gets `id` and where. `gain` is how much better the slot becomes, by this policy's own lights.
     (Unit u, GearSlot s, float gain) BotRecipient(UpId id)

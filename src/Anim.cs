@@ -302,6 +302,8 @@ public class ShotAnim : Anim
     // UNDERTOW W2: a BRACE reaction. On a hit this shot STAGGERS the target (zeroes its remaining
     // actions this turn) instead of trying to kill it — set when the reacting soldier was braced.
     public bool Stagger;
+    /// VOLLEY: the round a squadmate adds to somebody else's reaction.
+    public bool Volley;
     /// One round of several from the same order: no wind-up, and the next follows at once.
     public bool Quick;
 
@@ -358,8 +360,8 @@ public class ShotAnim : Anim
         // an audio call is a no-op with no device, so the cue accounting stays the same in both.
         if (Reaction)
         {
-            g.Fx.PopText(A.Pos + new Vector2(0, -30), Stagger ? "BRACE" : "OVERWATCH",
-                         Stagger ? Pal.Good : Pal.Accent, 18f);
+            g.Fx.PopText(A.Pos + new Vector2(0, -30), Volley ? "VOLLEY" : Stagger ? "BRACE" : "OVERWATCH",
+                         Volley ? Pal.VipGold : Stagger ? Pal.Good : Pal.Accent, 18f);
             Audio.Cue(Audio.GameEvent.OverwatchFires,
                       panX: Util.Clamp(A.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
         }
@@ -443,6 +445,7 @@ public class ShotAnim : Anim
 
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
             if (A.Team == Team.Player && D.Team == Team.Enemy) Upgrades.Fire(Hook.Hit, new UpCtx(g, A, D));
+            g.ShowPayoffs(this);
 
             if (Res.Graze)
             {

@@ -221,7 +221,8 @@ public partial class Game
         float pk = e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : e.Hp <= o.DmgMaxEff * 1.5f ? 0.25f * o.CritChance / 100f + 0.05f : 0f;
         float threat = 0.7f + PriorityWeight(e) / 30f;
         if (e == Hvt) threat += Objective == Objective.Decapitate ? 2.5f : 0.3f;
-        return ed * 0.6f * threat + ed / Math.Max(1, e.Hp) * 3f * threat + pk * (o.HitChance / 100f) * WKill * threat;
+        return ed * 0.6f * threat + ed / Math.Max(1, e.Hp) * 3f * threat + pk * (o.HitChance / 100f) * WKill * threat
+             + LeftBehind(u, e, o.HitChance / 100f, pk * o.HitChance / 100f);
     }
 
     /// Pick the best (soldier, tile, action) and issue it. False hands the step to the greedy
@@ -256,6 +257,7 @@ public partial class Game
         }
         int[,] gm = goal != null ? GoalMap(goal.Value.x, goal.Value.y) : null;
         if (gm != null && gm[squad[0].X, squad[0].Y] < 0) gm = null;
+        PriceLeftBehind(squad);
         float bestV = float.NegativeInfinity; Unit bu = null; (int k, int x, int y, Unit t) act = default;
         float setupV = float.NegativeInfinity; Unit su = null; (int k, int x, int y, Unit t) setup = default;
         foreach (var u in squad)
@@ -315,7 +317,7 @@ public partial class Game
                     }
                 if (u.Ammo > 0 && !u.HasStatus(StatusKind.Disoriented))
                 {
-                    float ow = foes.Any(e => Util.TileDist(x, y, e.X, e.Y) <= u.Weapon.MaxRange + e.Mobility) ? 1.6f : 0f;
+                    float ow = foes.Any(e => Util.TileDist(x, y, e.X, e.Y) <= u.Weapon.MaxRange + e.Mobility) ? WatchWorth(u, x, y) : 0f;
                     Try(inc + g + ow - 0.4f * n, moved ? 1 : 3, null);
                 }
                 Try(-WExposure * Incoming(u, x, y, false, true, null) + g - 0.4f * n, moved ? 1 : 4, null);

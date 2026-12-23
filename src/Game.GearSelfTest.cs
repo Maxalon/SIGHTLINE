@@ -134,7 +134,7 @@ public partial class Game
             for (int seed = 0; seed < 40; seed++)
             {
                 var g = Shop(200); g._run.MapSeed = seed * 977; g.RefreshShopOffer();
-                Is(g.ShopOffer().Count(i => i >= UtilBase) == 1 && g.ShopOffer().Distinct().Count() == g.ShopOffer().Count, $"G:slate {seed}");
+                Is(g.ShopOffer().Count(i => Upgrades.Of(GearOf(i))?.Kind == UpKind.Utility) == 1 && g.ShopOffer().Distinct().Count() == g.ShopOffer().Count, $"G:slate {seed}");
                 foreach (int i in g.ShopOffer()) if (AsksWho(i) && g.CanBuy(i)) Is(g.Crew.Any(u => g.ShopTakes(i, u)), $"G:{g.ShopNameAt(i)} for nobody");
             }
         }

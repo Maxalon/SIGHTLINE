@@ -55,6 +55,7 @@ public partial class Game
             Perk.Vantage => 3f,                                          // conditional-crit tail
             Perk.Breaker => 3f,
             Perk.Siegebreaker => 3f,
+            UpIds.LeadStorm => anchor ? 7f : 6f, UpIds.Relay => 4f, UpIds.Vanish => 4f, UpIds.Pyre => 3f,
             _ => 3f,                                                     // cut/unknown (never offered)
         };
         // support survivability: the medic-adjacent class buys durability over damage

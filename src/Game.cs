@@ -324,6 +324,7 @@ public partial class Game
         // (2) the rotating pool: everything else except prep (which is conditional + appended last).
         var pool = new List<int> { 1, 2, 3, 4 };              // stims / training / frag cache / BALLISTIC PLATING
         for (int i = 0; i < WeaponModDef.All.Length; i++) pool.Add(ModBase + i);  // weapon mods
+        if (Gear.Slots) for (int i = 0; i < ShopMods.Length; i++) if (Upgrades.Offered(ShopMods[i])) pool.Add(UtilBase + ShopUtils.Length + i);
 
         // deterministic shuffle off MapSeed+Mission so the slate is fixed per barracks + round-trips.
         // W9: a paid RE-ROLL bumps _shopReroll, perturbing the seed — still deterministic per
@@ -345,6 +346,13 @@ public partial class Game
 
         // one utility a barracks, on top of the slate: the kinds would crowd the mods out of the pool
         if (Gear.Slots) offer.Add(UtilBase + rng.Next(ShopUtils.Length));
+
+        // a slate that has nothing for what the squad has started usually gets one piece that does
+        if (Gear.Slots && _run != null && Synergy.Live)
+        {
+            var owned = Synergy.Owned(_run); var hand = offer.Skip(1).Take(slate - 1).ToList();
+            if (Synergy.LeadPick(hand, pool, i => GearOf(i) is var id && id != UpId.None && Synergy.Partners(owned, id, null).Count > 0, rng.Next) is >= 0 and var at) offer[1 + at] = hand[at];
+        }
 
         // (3) COUNTER-PREP: a situational extra slot, only when a faction is actually telegraphed
         // next (otherwise it's a dead, greyed row). It's an ADD-ON, not a slate slot it could crowd out.
@@ -398,7 +406,7 @@ public partial class Game
     public string ShopNameAt(int item)
     {
         if (IsPrepItem(item)) return "COUNTER-PREP: " + Run.FactionName(PrepFactionOffered);
-        if (GearOf(item) is var id && id != UpId.None) return (IsModItem(item) ? "WPN: " : "") + Upgrades.Of(id).Name;
+        if (GearOf(item) is var id && id != UpId.None) return (Upgrades.Of(id).Kind == UpKind.Mod ? "WPN: " : "") + Upgrades.Of(id).Name;
         return (item >= 0 && item < ShopName.Length) ? ShopName[item] : "";
     }
     public string ShopDescAt(int item)
@@ -1888,7 +1896,7 @@ public partial class Game
         {
             // grant one random boon not already active this run (a fresh run owns none).
             var pool = new List<Boon>();
-            foreach (var b in BoonDef.All) if (!_run.ActiveBoons.Contains(b)) pool.Add(b);
+            foreach (var b in BoonDef.All) if (!_run.ActiveBoons.Contains(b) && Upgrades.Offered(UpIds.Of(b))) pool.Add(b);
             if (pool.Count > 0)
             {
                 var pick = pool[Util.RandInt(0, pool.Count - 1)];
@@ -2436,6 +2444,7 @@ public partial class Game
         ClearXpLedger();
         _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
         Scorches.Clear();            // death decals don't carry between missions
+        _volleyed = false; _fires.Clear();
         _refundedThisTurn.Clear();   // flank-kill refund is per-turn; clear it for the mission's first turn too (review #2)
         _smartConcealTurns = 0;      // SmartStep: concealed-turn counter (hard anti-TIMEOUT cap)
         DeathFlash = 0;
@@ -2593,6 +2602,7 @@ public partial class Game
                            // carried, so a rung can be split by ROOM. Pure reads; no draw.
                            Biome != null ? Biome.Name : "", CountGroundTiles());
         TeleMissionBegin();
+        Stats.RecordSynergies(_run);
         // FUL-7: the PATCH per-presence denominator (corpsman enters via backfill only)
         if (Players.Any(p => p.Alive && !p.IsVip && p.Ability == AbilityKind.Heal))
             Stats.RecordCorpsmanFielded();
@@ -3639,7 +3649,7 @@ public partial class Game
         // the active REACTION ShotAnim — the watcher's OwFocused/OwDir survive the arming (only
         // OnOverwatch was dropped when the reaction queued in OnUnitEnteredTile), so InOwCone still
         // describes the braced lane. Makes a focused kill-lane a genuine mow-them-down build.
-        if (ActiveAnim is ShotAnim rsa && rsa.Reaction && rsa.A != null && rsa.A.Alive
+        if (ActiveAnim is ShotAnim rsa && rsa.Reaction && !rsa.Volley && rsa.A != null && rsa.A.Alive
             && rsa.A.Team == Team.Player && d.Team == Team.Enemy
             && rsa.A.OwFocused && InOwCone(rsa.A, d.X, d.Y)
             && !rsa.A.OnOverwatch && rsa.A.Ammo > 0)
@@ -3687,6 +3697,8 @@ public partial class Game
             if (!d.IsVip)
                 foreach (var p in Players) if (p.Alive && p != d && !p.IsVip) p.AllyDown = true;
         }
+        QueueFire(d);
+        RelayMark(d);
         XpFoeDown(d);
         TryFlankKillRefund(d);   // "press the advantage": a player flank-kill refunds an action
         Color c = d.Team == Team.Player ? Pal.Friend : Pal.Foe;
@@ -3754,6 +3766,7 @@ public partial class Game
         UpdateHvtGuard();
         // UNDERTOW W3: a hostile's death may break its pod's morale (rout the survivors).
         if (d.Team == Team.Enemy && d.PodId >= 0) BreakPodMorale(d);
+        SpreadFire();
     }
 
     /// UNDERTOW W3 — pod ROUT: when a pod is chewed down to <= half its spawn strength (a lone survivor
@@ -7138,8 +7151,11 @@ public partial class Game
     /// CROSSFIRE wiring: re-snapshot the full live roster into Combat.AllUnits so ComputeOdds'
     /// converging-fire check sees every unit (both teams). Called per mission and whenever the
     /// roster grows mid-mission (Defend waves). Cheap; the list is tiny.
-    void RefreshCombatRoster() =>
+    void RefreshCombatRoster()
+    {
         Combat.AllUnits = new List<Unit>(Players.Where(u => u != null).Concat(Enemies.Where(u => u != null)));
+        Combat.Hands = _hands;
+    }
 
     /// AEGIS shields re-face toward the nearest soldier each enemy turn, so the squad
     /// must keep moving to flank the barrier rather than parking on one open side.
@@ -7231,6 +7247,7 @@ public partial class Game
         TickHazards();                    // fire cooks off barrels + reignites units, then decays
         _refundedThisTurn.Clear();        // flank-kill refund is one per soldier per turn
         HackedThisTurn = false;           // the terminal accepts one breach cycle per turn (hold)
+        _volleyed = false;
         _hands.Clear();                   // who had a hand in a kill is counted by the round (Game.Xp.cs)
         ClearMarks();                     // a sharpshooter's MARK lasts until the marker's next turn
         TickScans();
@@ -8407,7 +8424,7 @@ public partial class Game
     static int CountPerksLeft(Unit u)
     {
         int c = 0;
-        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) c++;
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) c++;
         return c;
     }
 
@@ -8448,7 +8465,7 @@ public partial class Game
             if (!Crew.Any(u => ShopTakes(item, u))) return item == 0 ? "no one is hurt or wounded" : "nobody can take one";
             if (item == 0) { int n = Crew.Count(u => ShopTakes(item, u)); return n == 1 ? "1 soldier needs it" : $"{n} soldiers need it"; }
             var id = GearOf(item);
-            return id == UpId.None ? "you choose who trains" : Gear.RoomFor(Crew, id);
+            return id == UpId.None ? "you choose who trains" : Synergy.WorksWith(_run, id) ?? Gear.RoomFor(Crew, id);
         }
         var t = ShopTarget(item);
         if (IsModItem(item))

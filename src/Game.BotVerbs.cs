@@ -136,9 +136,10 @@ public partial class Game
                     if (!MarkTargetOk(u, e) || !real(e) || (!e.Active && e != Hvt)) continue;
                     bool hh = e.MarkedByHeadhunter;
                     e.Marked = true; e.MarkedByHeadhunter = u.HasSpec(Spec.Headhunter);
+                    bool joins = !(_hands.TryGetValue(e, out var who) && who.Contains(u)); if (joins) XpTouch(u, e);      // PACK HUNT counts the marker
                     var gains = mates.Select((p, i) => FollowShot(p, out _) - before[i]).ToList();
                     float v = Discounted(gains) + Rest(here.inc + here.g, true);
-                    e.Marked = false; e.MarkedByHeadhunter = hh;
+                    e.Marked = false; e.MarkedByHeadhunter = hh; if (joins) UnTouch(u, e);
                     consider(v - hold, 6, ox, oy, e);
                 }
                 return;

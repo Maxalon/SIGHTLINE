@@ -65,6 +65,7 @@ public static class Stats
         // (X2 caught Escort reading 8.03t purely because sick runs died before mission 4).
         // These two fields are what let byObjectiveByBucket hold survivorship still.
         public string NodeKind = "";
+        public Dictionary<string, int> Syn, Procs;      // synergies the deployed squad had both halves of (pieces), and payoffs that fired
         public int SquadHpPct = 100;
         // C4 "EIGHT BIOMES ARE PAINT": the biome this mission was FOUGHT IN, and how many tiles
         // of mechanical ground (fern / drift / vent) were stamped on it. Until C4 the biome was
@@ -298,6 +299,7 @@ public static class Stats
     // second verbs and capstones: missions a soldier had one, missions it was used in, by policy and name
     static readonly Dictionary<string, Dictionary<string, int[]>> _verbMissions = new();
     static readonly HashSet<(Unit, string)> _verbUsed = new();
+    public static void RecordSynergies(Run run) { if (Enabled && _mission != null) foreach (var (y, n) in Synergy.Reached(run)) (_mission.Syn ??= new())[y.Key] = n; }
     public static void RecordVerbUse(Unit u, string name) { if (Enabled) _verbUsed.Add((u, name)); }
     public static void EndVerbMission(IEnumerable<Unit> squad)
     {
@@ -366,11 +368,12 @@ public static class Stats
     // table for a picked code IS the finding FUL-5/FUL-6 consume. Batch-global (procs are
     // aggregate texture, same rationale as the action mix); '-' rows = not instrumented.
     static readonly Dictionary<string, int> _boonProcs = new();
-    public static readonly string[] ProcInstrumented = { "SHK", "TRR", "FDR", "PYR", "FST", "RCL" };
+    public static readonly string[] ProcInstrumented = { "SHK", "TRR", "FDR", "PYR", "FST", "RCL", "WLD", "PKH", "KBX", "VLY", "PYE", "RLY", "VNS" };
     public static void RecordProc(string code)
     {
         if (!Enabled || string.IsNullOrEmpty(code)) return;
         Bump(_boonProcs, code);
+        if (_mission != null) Bump(_mission.Procs ??= new(), code);
     }
     /// FUL-6 PODTEST read hook: current proc tally for a code (0 if never fired). Test-only read;
     /// the balance report keeps printing from the dictionary directly.
@@ -1641,6 +1644,9 @@ public static class Stats
                 verbMerge = Sightline.Game.VerbMerge,
                 upOff = string.Join(",", Sightline.Upgrades.Off),
                 botVerbs = Sightline.Game.BotVerbs,
+                botSynergy = Sightline.Game.BotSynergy,
+                lead = Synergy.Lead,
+                boonEvery = Sightline.Run.BoonEvery,
                 botBuild = Sightline.Game.BuildOverride ?? "policy",
             },
             // P15 THE UNVERIFIED: what this batch was ASKED for (see BatchEnv). null outside a
@@ -1710,7 +1716,7 @@ public static class Stats
                 endObjective = LastMission(r)?.Objective ?? "", heatRaisingPicks = HeatRaisingPicks(r),
                 // the last debrief's roster, and per mission what a deployed soldier was paid
                 roster = r.Roster,
-                missions = r.Missions.Select(m => new { m = m.Mission, win = m.Win, turns = m.Turns, foes = m.EnemiesStart, killed = m.EnemiesKilled, xp = m.Xp })
+                missions = r.Missions.Select(m => new { m = m.Mission, win = m.Win, turns = m.Turns, foes = m.EnemiesStart, killed = m.EnemiesKilled, xp = m.Xp, obj = m.Objective, syn = m.Syn, procs = m.Procs })
             }).ToList(),
             // W1: the machine the batch actually ran on (see ReadLoadAvg). Excluded from any
             // before/after byte-diff by construction — it is the one block that MUST vary.
