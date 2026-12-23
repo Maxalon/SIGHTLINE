@@ -1110,6 +1110,15 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_RESUMETEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "resumetest");
+            LoadGameFonts();
+            Console.WriteLine(Game.ResumeSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SPREADTEST") == "1")
         {
             Console.WriteLine(Game.SpreadSelfTest());

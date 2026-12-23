@@ -439,4 +439,57 @@ public partial class Game
         finally { SaveGame.RestoreForSelfTest(st); SaveGame.RestoreForSelfTest(sb); SaveGame.InvalidateExistsCachePublic(); }
         return fails.Count == 0 ? "OLDSAVETEST: PASS" : "OLDSAVETEST: FAIL\n  " + string.Join("\n  ", fails);
     }
+
+    /// CONTINUE puts the player back where the save says: the same mission, not a re-rolled one.
+    public static string ResumeSelfTest()
+    {
+        var fails = new List<string>(); int boards = 0, bonuses = 0;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve;
+        string sp = SaveGame.SavePathPublic, mp = SaveGame.MetaPathPublic;
+        var ss = SaveGame.StashForSelfTest(sp); var sm = SaveGame.StashForSelfTest(mp);
+        string Sig(Game g) => string.Join("\n", new[] {
+            $"m{g._run.Mission} {g.Objective} {Cfg.GridW}x{Cfg.GridH} bonus {g.Secondary}/{g.BountyTarget?.Name} cache {g.CachePresent}:{g.CacheX},{g.CacheY} prep {Combat.PrepFaction}",
+            "board " + g.BoardSignature(),
+            "squad " + string.Join(";", g.Players.Select(u => $"{u.Name}@{u.X},{u.Y} {u.Hp}/{u.MaxHp}")),
+            "force " + string.Join(";", g.Enemies.Select(u => $"{u.Cls} {u.Name}@{u.X},{u.Y} {u.Hp}/{u.MaxHp} a{u.Aim} p{u.PodId}")) });
+        string Diff(string a, string b)
+        {
+            var x = a.Split('\n'); var y = b.Split('\n');
+            for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return $"'{x[i][..Math.Min(90, x[i].Length)]}' came back '{y[i][..Math.Min(90, y[i].Length)]}'";
+            return null;
+        }
+        try
+        {
+            BoardCurve = true;
+            for (int m = 1; m <= Run.MaxMissions; m++)
+            {
+                var g = new Game(); g.StartMission(m); boards++;
+                if (g.Secondary != SecondaryKind.None) bonuses++;
+                string was = Sig(g);
+                var c = new Game();
+                if (!c.ContinueRun()) { fails.Add($"m{m}: CONTINUE refused"); continue; }
+                string d = Diff(was, Sig(c));
+                if (d != null) fails.Add($"m{m}: {d}");
+                // the fight itself is not on rails: two resumes do not share their dice
+                int a1 = Util.RandInt(0, int.MaxValue - 2); new Game().ContinueRun(); int a2 = Util.RandInt(0, int.MaxValue - 2);
+                if (a1 == a2) fails.Add($"m{m}: the dice after a resume are fixed too");
+            }
+            // a counter-prep that was paid for is still there after a CONTINUE
+            {
+                var g = new Game(); g.StartMission(4);
+                g._run.PrepFaction = Faction.Wardens; g.SetupMission(4);
+                var c = new Game(); c.ContinueRun();
+                if (Combat.PrepFaction != Faction.Wardens) fails.Add("the bought counter-prep is gone after CONTINUE");
+                if (c._run.PrepFaction != Faction.None) fails.Add("the counter-prep would carry into the next mission");
+            }
+        }
+        catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message + ex.StackTrace); }
+        finally
+        {
+            SaveGame.RestoreForSelfTest(ss); SaveGame.RestoreForSelfTest(sm); SaveGame.InvalidateExistsCachePublic();
+            BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null);
+        }
+        return fails.Count == 0 ? $"RESUMETEST: PASS [{boards} missions, {bonuses} with a bonus goal, rebuilt identically]"
+                                : "RESUMETEST: FAIL\n  " + string.Join("\n  ", fails);
+    }
 }

@@ -135,6 +135,7 @@ echo -n "FOGLEAKTEST: "; verdict "$(SIGHTLINE_FOGLEAKTEST=1 run | grep -oE "FOGL
 echo -n "FOGMOVETEST: "; verdict "$(SIGHTLINE_FOGMOVETEST=1 run | grep -oE "FOGMOVETEST: (PASS|FAIL)" | head -1)"
 echo -n "SPREADTEST: "; verdict "$(SIGHTLINE_SPREADTEST=1 run | grep -oE "SPREADTEST: (PASS|FAIL)" | head -1)"
 echo -n "OLDSAVETEST: "; verdict "$(SIGHTLINE_OLDSAVETEST=1 run | grep -oE "OLDSAVETEST: (PASS|FAIL)" | head -1)"
+echo -n "RESUMETEST: "; verdict "$(SIGHTLINE_RESUMETEST=1 run | grep -oE "RESUMETEST: (PASS|FAIL)" | head -1)"
 echo -n "PACETEST: "; verdict "$(SIGHTLINE_PACETEST=1 run | grep -oE "PACETEST: (PASS|FAIL)" | head -1)"
 # P30: the DISCOVERY layer -- what HQ knows vs what is there. Pure grid logic, no window.
 echo -n "VISIONTEST : "; verdict "$(SIGHTLINE_VISIONTEST=1 run | grep -oE "VISIONTEST: (PASS|FAIL)" | head -1)"

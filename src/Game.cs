@@ -2062,9 +2062,19 @@ public partial class Game
         Terrain.Stamp(Grid, BiomeIndex, _run != null ? _run.MapSeed : 0, n, reserved);
     }
 
+    /// Never 0 (Util.Reseed's "unseeded"). The spent redeploy is in the key: the second attempt at a
+    /// mission is a new board, as before.
+    static int BoardSeed(Run r) =>
+        (int)(Util.Hash3(r.MapSeed, r.MapPos * 64 + r.Mission, r.CheckpointUsed ? 1 : 0) & 0x7fffffff) | 1;
+
     void SetupMission(int n)
     {
         _run.Mission = n;
+        // A live campaign mission is built from its own seed, a pure function of what save.json already
+        // holds, so CONTINUE rebuilds the same board, force and bonus goal instead of re-rolling them.
+        // Handed back to an unseeded stream at the save below: only the SETUP is fixed, not the dice.
+        // The harness (NoPersist) seeds itself and is untouched.
+        if (!NoPersist && Mode == GameMode.Campaign) Util.Reseed(BoardSeed(_run));
         // P14 THE UNVERIFIED — PUBLISH THIS FIGHT'S DEPTH FIRST, because four things below read it.
         // P4 THE MODES GET THE BESTIARY threaded this same dial into Mission.Build as `rosterTier`
         // (see the roster note further down) for the ARCHETYPE gates and stopped there. Everything
@@ -2089,6 +2099,7 @@ public partial class Game
         // exactly as before; this is the whole seam, and ResetModeState clears it at every mode entry.
         Faction missionFac = Mode == GameMode.Skirmish ? ModeFaction : (_run.CurrentNode?.Faction ?? Faction.None);
         Combat.BeginMission(_run.ActiveBoons, missionFac, _run.PrepFaction);
+        Faction boughtPrep = _run.PrepFaction;   // still owed to a CONTINUE of this mission (saved below)
         _run.PrepFaction = Faction.None;   // counter-prep is one mission only — consume it
         Stats.ClearLog();   // fresh combat-log ledger each mission
         // reset camera to identity each new mission (auto-cam will gently ease in if enabled)
@@ -2570,7 +2581,10 @@ public partial class Game
         if (!NoPersist && Mode == GameMode.Campaign)
         {
             CommitPendingSalvage();
+            _run.PrepFaction = boughtPrep;
             SaveGame.Save(_run);
+            _run.PrepFaction = Faction.None;
+            Util.Reseed(0);   // the board is built: the fight rolls on an unseeded stream
         }
 
         // balance telemetry (no-op unless Stats.Enabled): record the encounter we just built.
