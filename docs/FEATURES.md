@@ -569,7 +569,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   `Upgrades.All`, buttons and previews in `Game.ClassVerbs.cs`, bot prices in `Game.BotClassVerbs.cs`, `SIGHTLINE_UPOFF=CODE` each.
   ASSAULT: BREACH opens cover or a wall and dazes whoever is beside it, RUN & GUN is one more action for one shot; FURY makes three
   kills pay their action back. RANGER: FLUSH sends a foe running through the squad's overwatch, SHADOW is two turns unseen and an
-  ambush; SCYTHE is a dash that shoots three foes it passes. SHARPSHOOTER: PIERCE goes through everything on the line, KILL LANE
+  ambush; SCYTHE is a dash that shoots three foes it passes. SHARPSHOOTER: PIERCE goes through everything on the line but a hill, KILL LANE
   reacts twice; CERTAIN SHOT hits and crits any foe in view. GUNNER: SWEEP shoots four in a cone, DIG IN is a watch, armour and
   cover for the neighbours; FINAL FIRE reacts until the clip is empty. CORPSMAN: SURGE gives a mate an action and an attack, SCAN
   PULSE shows nine tiles through walls; MASS TRIAGE heals four tiles round and stands the downed up. Test: `SIGHTLINE_CLASSVERBTEST`.
