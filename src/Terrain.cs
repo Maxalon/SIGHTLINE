@@ -213,8 +213,7 @@ public static class Terrain
             if (!grid.IsFloor(x, y)) return false;                  // floor only; barrels excluded
             // C4 REVIEW (M1) — NEVER stamp onto RAISED terrain. `IsFloor` is `Tiles==Floor &&
             // !Barrel` and has never looked at `Height`, so the layer used to land on plateaus —
-            // where `Renderer.DrawElevation` paints the plateau top with a FULLY OPAQUE rect,
-            // offset by -lift, AFTER `DrawGround`. Fern and ice on a plateau therefore rendered as
+            // where the board renderer of the day painted the plateau top over it. Fern and ice on a plateau therefore rendered as
             // literally ZERO pixels: a soldier could stand on raised undergrowth and take
             // omnidirectional low cover with NO mark on the board. That is the invisible
             // unfairness this whole wave exists to avoid, and it is worse than no mechanic.

@@ -127,8 +127,7 @@ echo -n "ARENAEDGETEST: "; verdict "$(SIGHTLINE_ARENAEDGETEST=1 run | grep -oE "
 echo -n "VIPHEATTEST: "; verdict "$(SIGHTLINE_VIPHEATTEST=1 run | grep -oE "VIPHEATTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOARDNEUTRALTEST: "; verdict "$(SIGHTLINE_BOARDNEUTRALTEST=1 run | grep -oE "BOARDNEUTRALTEST: (PASS|FAIL)" | head -1)"
 echo -n "DEPTHSPREADTEST: "; verdict "$(SIGHTLINE_DEPTHSPREADTEST=1 run | grep -oE "DEPTHSPREADTEST: (PASS|FAIL)" | head -1)"
-echo -n "FLATZOOMTEST: "; verdict "$(SIGHTLINE_FLATZOOMTEST=1 run | grep -oE "FLATZOOMTEST: (PASS|FAIL)" | head -1)"
-echo -n "VIEWDEFAULTTEST: "; verdict "$(SIGHTLINE_VIEWDEFAULTTEST=1 run | grep -oE "VIEWDEFAULTTEST: (PASS|FAIL)" | head -1)"
+echo -n "CAMERATEST: "; verdict "$(SIGHTLINE_CAMERATEST=1 run | grep -oE "CAMERATEST: (PASS|FAIL)" | head -1)"
 echo -n "EXTRACTIONTEST: "; verdict "$(SIGHTLINE_EXTRACTIONTEST=1 run | grep -oE "EXTRACTIONTEST: (PASS|FAIL)" | head -1)"
 echo -n "PACETEST: "; verdict "$(SIGHTLINE_PACETEST=1 run | grep -oE "PACETEST: (PASS|FAIL)" | head -1)"
 # P30: the DISCOVERY layer -- what HQ knows vs what is there. Pure grid logic, no window.
@@ -342,9 +341,8 @@ echo -n "FXSTREAM   : "; if [ -n "$_fxhits" ]; then
   echo "FXSTREAM: FAIL (src/Fx.cs draws from the shared gameplay Util.Rng — use Util.FxRand*)"
   echo "$_fxhits" | sed 's/^/     /'; _fail=1
 else echo "FXSTREAM: PASS"; fi
-# W4 THE BOARD BECOMES A PLACE: the only self-test that measures RENDERED PIXELS — the squint
-# value hierarchy (selected soldier > live hostile > dormant pod on mean AND peak luminance),
-# the cover-volume merge, and the move overlay's contour + palette. Needs the full-size window.
+# A wall keeps its material when part of it is shot away. Reads RENDERED PIXELS, so it needs the
+# full-size window.
 echo -n "BOARDTEST  : "; verdict "$(SIGHTLINE_BOARDTEST=1 run | grep -oE "BOARDTEST: (PASS|FAIL)" | head -1)"
 
 if [ "$FULL" = 1 ]; then

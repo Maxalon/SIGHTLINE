@@ -588,8 +588,7 @@ public class Unit
     public bool RagesTwice;
     public bool Frenzied;
     // FUL-11 CEREMONY — the m6 FINALE boss (set only by Mission.MakeFinaleBoss). Presentation
-    // key ONLY: the champion ground ring/aura (Renderer.DrawUnit) + the one-shot HVT SIGHTED
-    // banner (Game.CheckNewContact) hang off it — no combat/AI read, so stats stay kit-tuned.
+    // key ONLY: the one-shot HVT SIGHTED banner (Game.CheckNewContact) hangs off it — no combat/AI read, so stats stay kit-tuned.
     // Transient like the capability flags above (enemies aren't saved).
     public bool IsBoss;
 
@@ -644,8 +643,8 @@ public class Unit
     public float Bob;           // idle bob phase
 
     // ---- procedural unit animation (transient render-only state; decays in Game.Update) ----
-    // These drive small body+silhouette deformations in Renderer.DrawUnit so a unit reads as
-    // alive (idle breathing already rides Bob): a recoil KICK when it fires, a FLINCH when it
+    // The pose signals a drawn figure reads. View3D's chip does not use them yet (the class
+    // glyph in the field manual does, at rest): a recoil KICK when it fires, a FLINCH when it
     // takes a hit, and a forward LEAN while it walks. All are render-only (never affect the sim
     // or determinism — they decay deterministically and are seeded only from animation events +
     // the per-unit Bob phase), so the headless SIGHTLINE_SHOT harness stays reproducible.
@@ -667,11 +666,11 @@ public class Unit
     public Unit()
     {
         // W1 TRUE INSTRUMENT: the idle-bob phase is PRESENTATION (all twelve read sites are
-        // cosmetic phase terms in Renderer.DrawUnit / DrawSilhouette), so it draws from
+        // cosmetic phase terms in the figure's drawing), so it draws from
         // Util.FxRng, not the shared gameplay stream. It is NOT a frame-coupled draw — it fires
         // once per unit construction, a deterministic gameplay event — but it was worse in a
         // subtler way: Renderer holds `static readonly Unit _codexGlyphStub = new Unit()`, whose
-        // initializer fires lazily on the first DrawBoard. So a process that RENDERS took one
+        // initializer fires lazily on the first drawn frame. So a process that RENDERS took one
         // gameplay draw that a process that does not render never took, and after W1/1 and W1/4
         // the flywheel, PAIRTEST, autoplay and RNGFRAMETEST render nothing at all. A fixed
         // one-draw offset between the instrument and the shipped game is exactly the class of

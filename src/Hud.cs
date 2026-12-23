@@ -199,7 +199,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // and un-staged TOOLTIP-HOVER on ~1 run in 6 (`screenNotStaged ... identical frame to
     // TOOLTIP-AIM`). Real play: MousePin is NaN, so both read the live pointer exactly as before.
     // P43 THE SURFACE: the pointer is reported in the coordinates of whatever UI SURFACE is bound.
-    // Outside a bind — every chrome draw site, and the whole flat game — `Surface.MapPointer` is
+    // Outside a bind — every chrome draw site — `Surface.MapPointer` is
     // the identity and this line is exactly what it always was. Inside one (the action bar on the
     // console) it is the panel's own coordinates, which is the space `UiButton.Rect` is in, so
     // every hover test below works on a surface without knowing there is one.
@@ -646,16 +646,17 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     /// W9: true when any alive unit's on-screen figure overlaps `chip` — the roster strip
     /// covers board column 0 (and grazes col 1), so a soldier standing there used to vanish
-    /// under the HUD. The camera transform (pan/zoom, no shake — same as mouse picking) maps
-    /// the unit's tweened world pos to screen space; the half-extent approximates the figure.
+    /// under the HUD. The unit is projected through the board camera (no shake — same as mouse
+    /// picking) from where its chip is DRAWN; the half-extent approximates the figure. A hostile
+    /// nobody has scanned is not on the picture, so it covers nothing and moves no card.
     static bool ChipOccluded(Game g, Rectangle chip, bool ignoreDormant = false)
     {
-        var cam = g.ViewCamera(false);
-        float half = 26f * cam.Zoom;
+        var cam = g.Cam3D;
+        float half = View3D.ChipHalfExtent * View3D.PixelsPerUnit(cam);
         bool Hits(Unit v)
         {
-            if (!v.Alive) return false;
-            var sp = Raylib.GetWorldToScreen2D(v.Pos, cam);
+            if (!v.Alive || !Vision.Shows(v)) return false;
+            var sp = View3D.ChipScreen(g.Grid, v, cam);
             return Raylib.CheckCollisionRecs(chip, new Rectangle(sp.X - half, sp.Y - half, half * 2, half * 2));
         }
         foreach (var v in g.Players) if (Hits(v)) return true;
@@ -1479,9 +1480,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static readonly (string Group, string Input, string Action)[] KeyTable =
     {
         ("SELECTING & MOVING", "Left-click a soldier", "select it"),
-        ("SELECTING & MOVING", "Left-click a tile", "move there - inside the cyan outline is one action, the dashed outer ring is a dash (both actions)"),
+        ("SELECTING & MOVING", "Left-click a tile", "move there - a cyan tile is one action, a gold tile is a dash (both actions)"),
         ("SELECTING & MOVING", "Left-click a hostile", "fire on it"),
-        ("SELECTING & MOVING", "hold Shift", "reveal the dash / sprint region in the move overlay"),
         ("SELECTING & MOVING", "Tab", "cycle to the next soldier"),
         ("SELECTING & MOVING", "Arrows / WASD", "drive the keyboard cursor"),
         ("SELECTING & MOVING", "Space", "act on the cursor tile (move, fire, or the armed verb)"),
@@ -1490,12 +1490,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("CAMERA", "Wheel", "zoom"),
         ("CAMERA", "Middle-drag", "pan"),
         ("CAMERA", "C", "reset the camera (AUTO-CAM on the pause card follows the action on its own)"),
-        // P33: I shipped in P32 with no row here, so the FIELD MANUAL and the generated README
-        // both told a player the game had one view. The three that follow only do anything in
-        // the projected view, and the row says so rather than listing them as dead keys.
-        ("CAMERA", "I", "switch between the FLAT and PROJECTED views of the board"),
-        ("CAMERA", "[ / ]", "PROJECTED VIEW: orbit the board 15 degrees"),
-        ("CAMERA", ", / .", "PROJECTED VIEW: tilt the camera down / up"),
+        ("CAMERA", "[ / ]", "orbit the board 15 degrees"),
+        ("CAMERA", ", / .", "tilt the camera down / up"),
         ("IN A MISSION", "T", "write a custom tag on the selected soldier (Enter confirms, Backspace edits, Esc cancels)"),
         ("IN A MISSION", "V", "show every verb while the onboarding is still staging the action bar"),
         ("IN A MISSION", "P", "restart the drill (TRAINING OP only)"),
@@ -2602,7 +2598,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int h = 27 + lines.Count * 14 + 6 + 18 + 8;
 
         // anchor: above the cursor in live play; above the unit itself for the forced headless shot
-        Vector2 a = forced ? Raylib.GetWorldToScreen2D(d.Pos, g.ViewCamera(false)) : Mouse();
+        Vector2 a = forced ? View3D.ChipScreen(g.Grid, d, g.Cam3D) : Mouse();
         int x = Util.Clamp((int)a.X - w / 2, 8, Cfg.ScreenW - w - 8);
         int y = Util.Clamp((int)a.Y - h - (forced ? 42 : 18), 64, Cfg.ScreenH - h - 8);
 

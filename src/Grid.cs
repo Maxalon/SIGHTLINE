@@ -104,22 +104,17 @@ public class Grid
     }
 
     // ---- PURELY VISUAL: stable cover-volume identity (W4 review fix) -------------------------
-    // src/Renderer.cs draws 4-connected same-type cover as ONE merged volume and hashes the
-    // volume's MATERIAL FORM and its footprint jitter off the volume's identity. That identity
-    // used to be recomputed from the LIVE tile set every frame (union-find, min linear index as
-    // root), which meant destroying or downgrading a wall's north/west-most tile moved the root
-    // and RE-ROLLED the material for every surviving tile — a wall visibly turned from crates
-    // into rock mid-mission, reading as a rendering glitch rather than as damage. Grenades,
-    // barrels and sustained fire all triggered it.
+    // `View3D.Variant` picks each cover tile's prop and turn from the identity of the 4-connected run
+    // of cover it belongs to. Recomputing that identity from the LIVE tiles meant destroying a
+    // wall's north/west-most tile re-rolled every surviving one: the wall changed material
+    // mid-mission, which reads as a rendering glitch rather than as damage.
     //
     // The identity is therefore assigned ONCE, when a cover tile first exists, and never
     // re-derived from the live set. A tile keeps its seed for as long as it holds cover; a tile
     // destroyed to Floor drops its seed so a barricade later deployed there starts a new volume.
-    // Two adjacent tiles draw as one volume only when type, elevation tier AND seed all match,
-    // so a High tile downgraded to rubble splits off from its run instead of dragging a
-    // mismatched jitter into it.
+    // Two adjacent tiles share a volume only when type and elevation tier match.
     //
-    // Gameplay-inert by construction: nothing outside Renderer.cs reads CoverSeed, it takes no
+    // Gameplay-inert by construction: nothing outside View3D.cs reads CoverSeed, it takes no
     // draws from Util.Rng, and it is derived from the tile layout alone.
     public const int NoSeed = -1;
     const int Pending = -2;        // in-flight marker used only inside SeedCoverVolumes

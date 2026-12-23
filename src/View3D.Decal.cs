@@ -27,7 +27,7 @@ public static partial class View3D
 
         float savedP = PitchDeg, savedY = YawDeg, savedZ = Zoom;
         var savedPan = Pan;
-        bool savedLayer = DecalLayer, savedVision = Vision.Enabled, savedEnabled = Enabled;
+        bool savedVision = Vision.Enabled;
         int savedPx = DecalProbeX, savedPy = DecalProbeY;
         float aspect = (float)Cfg.ScreenW / Cfg.ScreenH;
 
@@ -79,7 +79,7 @@ public static partial class View3D
 
         try
         {
-            Enabled = true; DecalLayer = true; Vision.Enabled = false;
+            Vision.Enabled = false;
             DecalProbeX = PX; DecalProbeY = PY;
             PitchDeg = 24f; YawDeg = 0f; Zoom = 1f; Pan = Vector2.Zero; ClampPan(grid);
 
@@ -101,13 +101,13 @@ public static partial class View3D
                 fails.Add($"(B) only {flat.count} probe pixels reached the screen — the decal layer drew nothing to measure");
             else
             {
-                var want = Raylib.GetWorldToScreen(TileWorld(PX, PY, DecalLiftPublic), MakeCamera(grid, aspect));
+                var want = ToScreen(TileWorld(PX, PY, DecalLiftPublic), MakeCamera(grid, aspect));
                 float off = Vector2.Distance(flat.centroid, want);
                 if (off > 4f)
                     fails.Add($"(B) the sheet landed at {flat.centroid.X:0},{flat.centroid.Y:0}; tile {PX},{PY} projects to {want.X:0},{want.Y:0} ({off:0.0}px out)");
                 // and it is CONFINED to that tile: nothing outside the tile's own projected box.
-                var c0 = Raylib.GetWorldToScreen(new Vector3(PX, DecalLiftPublic, PY), MakeCamera(grid, aspect));
-                var c1 = Raylib.GetWorldToScreen(new Vector3(PX + 1, DecalLiftPublic, PY + 1), MakeCamera(grid, aspect));
+                var c0 = ToScreen(new Vector3(PX, DecalLiftPublic, PY), MakeCamera(grid, aspect));
+                var c1 = ToScreen(new Vector3(PX + 1, DecalLiftPublic, PY + 1), MakeCamera(grid, aspect));
                 float w = MathF.Abs(c1.X - c0.X), h = MathF.Abs(c1.Y - c0.Y);
                 if (flat.count > (w + 4f) * (h + 4f))
                     fails.Add($"(B) {flat.count} probe pixels for a tile that projects to {w:0}x{h:0} — the sheet is bleeding past its tile");
@@ -140,8 +140,8 @@ public static partial class View3D
             if (flat.count >= 400 && raised.count >= 400)
             {
                 var camD = MakeCamera(grid, aspect);
-                var wantFlat = Raylib.GetWorldToScreen(TileWorld(PX, PY, DecalLiftPublic), camD);
-                var wantUp = Raylib.GetWorldToScreen(TileWorld(PX, PY, TierH + DecalLiftPublic), camD);
+                var wantFlat = ToScreen(TileWorld(PX, PY, DecalLiftPublic), camD);
+                var wantUp = ToScreen(TileWorld(PX, PY, TierH + DecalLiftPublic), camD);
                 var moved = raised.centroid - flat.centroid;
                 var expect = wantUp - wantFlat;
                 if (expect.Length() < 4f)
@@ -234,7 +234,7 @@ public static partial class View3D
         finally
         {
             DecalProbeX = savedPx; DecalProbeY = savedPy;
-            DecalLayer = savedLayer; Vision.Enabled = savedVision; Enabled = savedEnabled;
+            Vision.Enabled = savedVision;
             PitchDeg = savedP; YawDeg = savedY; Zoom = savedZ; Pan = savedPan;
         }
 

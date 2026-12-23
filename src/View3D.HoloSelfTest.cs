@@ -14,9 +14,9 @@ namespace Sightline;
 ///     objective's gold. The owner asked for a lot of colour; this is what keeps a lot of colour
 ///     from turning into noise. MAGMA's key is exempt by name: ember IS that room.
 /// (B) THE PASS IS LIVE: the same staged frame with `Holo` on and off differs substantially.
-/// (C) UNSCANNED GROUND DRAWS NOTHING, IN BOTH VIEWS. With the layer on and nothing scanned, the
-///     projected board is the bare backing bar its boundary, and the flat board is blanked by the
-///     veil — against controls with the layer off, so neither leg can pass by drawing nothing.
+/// (C) UNSCANNED GROUND DRAWS NOTHING. With the layer on and nothing scanned, the board is the bare
+///     backing, bar its boundary — against a control with the layer off, so the leg cannot pass by
+///     drawing nothing.
 /// (D) WHAT YOU CAN SHOOT, YOU CAN SEE. A hostile 15 tiles out on open ground is past the scan but
 ///     inside a sniper's reach: it is a contact. Behind a high wall it is not. Out of everyone's
 ///     reach it is not.
@@ -52,20 +52,18 @@ public static partial class View3D
 
         // ── render legs ───────────────────────────────────────────────────────────────────────
         float savedP = PitchDeg, savedY = YawDeg, savedZ = Zoom; var savedPan = Pan;
-        bool savedEnabled = Enabled, savedHolo = Holo, savedVision = Vision.Enabled, savedPinned = CameraPinned,
-             savedDecal = DecalLayer;
+        bool savedHolo = Holo, savedVision = Vision.Enabled, savedPinned = CameraPinned;
         double savedRT = Renderer.TimePin, savedHT = Hud.TimePin;
         var savedMouse = Hud.MousePin;
         try
         {
             Renderer.TimePin = 12.0; Hud.TimePin = 12.0; Hud.MousePin = new Vector2(-9999, -9999);
-            Vision.Enabled = false; Enabled = false; CameraPinned = false;
+            Vision.Enabled = false; CameraPinned = false;
             var game = new Game { NoPersist = true };
             game.StartMission(1);
             var grid = game.Grid;
             Scene = game.Biome;
             float aspect = (float)Cfg.ScreenW / Cfg.ScreenH;
-            DecalLayer = false;
             ResetCamera();
 
             Image Frame3D()
@@ -76,14 +74,6 @@ public static partial class View3D
                 Raylib.BeginMode3D(cam);
                 DrawTerrain(grid);
                 Raylib.EndMode3D();
-                Raylib.EndDrawing();
-                return Raylib.LoadImageFromScreen();
-            }
-            Image FrameFlat()
-            {
-                Raylib.BeginDrawing();
-                Raylib.ClearBackground(Pal.Bg);
-                Renderer.DrawBoard(game);
                 Raylib.EndDrawing();
                 return Raylib.LoadImageFromScreen();
             }
@@ -98,10 +88,10 @@ public static partial class View3D
                     }
                 return n;
             }
-            // share of the BOARD rectangle left at the backing colour (sampled). `tol` is per view:
-            // the hologram's plate is deliberately only a shade off the backing, so the 3D legs use
-            // a tolerance tight enough to tell a dark plate from no plate.
-            float BlankShare(Image a, Rectangle r, int tol = 12)
+            // share of the BOARD rectangle left at the backing colour (sampled). The
+            // hologram's plate is deliberately only a shade off the backing, so `tol` has to be tight
+            // enough to tell a dark plate from no plate.
+            float BlankShare(Image a, Rectangle r, int tol)
             {
                 int n = 0, tot = 0;
                 for (int y = (int)r.Y; y < r.Y + r.Height; y += 3)
@@ -124,7 +114,11 @@ public static partial class View3D
             detail.Append($"holo vs lit {100f * moved / total:0}% px; ");
             if (moved < total * 0.05f) fails.Add($"(B) the hologram changed only {100f * moved / total:0.0}% of the frame");
 
-            // (C) unscanned draws nothing — 3D
+            // (C) unscanned draws nothing. A plateau, a barrel, a wall and a rift are stamped, so the
+            // leg does not depend on the board dealt: rifts drew their rim on unscanned ground, and
+            // the leg only saw it on the boards that had them.
+            grid.Height[8, 4] = 2; grid.Barrel[9, 6] = true; grid.Tiles[10, 5] = TileType.HighCover;
+            for (int x = 6; x < 12; x++) for (int y = 2; y < 4; y++) grid.Ground[x, y] = GroundKind.Rift;
             var boardRect = new Rectangle(Cfg.ScreenW * 0.15f, Cfg.HudTopInset + 10, Cfg.ScreenW * 0.7f, Cfg.ScreenH - Cfg.HudTopInset - Cfg.HudBotInset - 20);
             Vision.Enabled = false;
             var known = Frame3D();
@@ -138,17 +132,6 @@ public static partial class View3D
             float inkKnown = 1f - kb, inkDark = 1f - db;
             if (inkKnown < 0.2f) fails.Add($"(C) the control drew ink on only {100 * inkKnown:0}% of the board area — the leg cannot tell");
             if (inkDark > inkKnown * 0.05f) fails.Add($"(C) with nothing scanned the projected board still drew {100 * inkDark:0.0}% ink (control {100 * inkKnown:0}%)");
-
-            // (C) unscanned draws nothing — flat (the veil). DrawBoard does not refresh, so the reset
-            // state is what it sees; the squad's figures still draw, hence a lower bar than 3D.
-            var flatRect = new Rectangle(Cfg.OriginX, Cfg.OriginY, Cfg.BoardW, Cfg.BoardH);
-            Vision.Enabled = false; var fKnown = FrameFlat();
-            Vision.Enabled = true; Vision.Reset(grid); var fDark = FrameFlat();
-            float fkb = BlankShare(fKnown, flatRect), fdb = BlankShare(fDark, flatRect);
-            Raylib.UnloadImage(fKnown); Raylib.UnloadImage(fDark);
-            detail.Append($"flat blank {100 * fkb:0}%->{100 * fdb:0}%; ");
-            if (fdb < 0.70f) fails.Add($"(C) with nothing scanned the flat board is only {100 * fdb:0}% blank — the veil is not drawing");
-            if (fkb > 0.3f) fails.Add($"(C) the flat control is already {100 * fkb:0}% blank");
 
             // ── (D) contacts ────────────────────────────────────────────────────────────────
             {
@@ -227,15 +210,15 @@ public static partial class View3D
         finally
         {
             PitchDeg = savedP; YawDeg = savedY; Zoom = savedZ; Pan = savedPan;
-            Enabled = savedEnabled; Holo = savedHolo; Vision.Enabled = savedVision; CameraPinned = savedPinned;
-            DecalLayer = savedDecal; Vision.Contacts.Clear();
+            Holo = savedHolo; Vision.Enabled = savedVision; CameraPinned = savedPinned;
+            Vision.Contacts.Clear();
             Renderer.TimePin = savedRT; Hud.TimePin = savedHT; Hud.MousePin = savedMouse;
         }
 
         return fails.Count == 0
             ? "HOLOTEST: PASS (eight biome hologram sets with distinct keys, no terrain colour near the squad / hostile / "
-              + "boss / objective colours bar MAGMA's own ember; the pass is live; unscanned ground draws nothing in either "
-              + "view; a hostile under a line of fire is shown and one behind a wall or out of reach is not; a new mission "
+              + "boss / objective colours bar MAGMA's own ember; the pass is live; unscanned ground draws nothing; "
+              + "a hostile under a line of fire is shown and one behind a wall or out of reach is not; a new mission "
               + "starts unscanned; the camera opens angled, whole on the home board and on the squad on a big one) ["
               + detail.ToString().TrimEnd() + "]"
             : "HOLOTEST: FAIL (" + string.Join(" | ", fails.Distinct()) + ") [" + detail.ToString().TrimEnd() + "]";

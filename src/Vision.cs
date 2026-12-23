@@ -38,16 +38,8 @@ public static class Vision
 
     public static byte[,] Tile;           // [W, H]
     public static byte[,,] FaceV, FaceH;  // [W+1, H, 2] / [W, H+1, 2] — per EDGE FACE
-    /// ═══ DEFAULT OFF, AND THE REASON IS COHERENCE, NOT DOUBT ═════════════════════════════════
-    /// P32 made the projected view PLAYABLE and toggleable with one key. Only `View3D` consults
-    /// this layer, so with it on, pressing that key HID OR REVEALED PARTS OF THE BOARD: a
-    /// RENDERING toggle would have changed what the player knows. That is incoherent in any game
-    /// and especially in this one, whose architecture is that both teams read one truth.
-    ///
-    /// So discovery is opt-in (`SIGHTLINE_DISCOVERY=1`) until it applies to BOTH renderers — which
-    /// means teaching `Renderer.cs` about it, or accepting it as a real fog-of-war rule that the
-    /// AI and targeting honour too. Either is a decision with balance consequences and neither is
-    /// a side effect of choosing a camera. docs/ROADMAP.md carries it.
+    /// False in the process: only the real launch (`LaunchEnabled`) and `SIGHTLINE_DISCOVERY=1` set
+    /// it, so every harness path draws the whole board.
     public static bool Enabled;
 
     static int _w, _h;
@@ -136,8 +128,8 @@ public static class Vision
     /// see. What you can shoot, you can see. `Game.RefreshContacts` fills it after each refresh.
     public static readonly HashSet<Unit> Contacts = new();
 
-    /// P70 — the scan layer is ON for a player and OFF for every harness path, the same split as
-    /// the projected view (`View3D.LaunchEnabled`). `SIGHTLINE_DISCOVERY=0` turns it off for one
+    /// P70 — the scan layer is ON for a player and OFF for every harness path.
+    /// `SIGHTLINE_DISCOVERY=0` turns it off for one
     /// launch; `=1` turns it on for a harness run.
     public static bool LaunchEnabled(string env) => env != "0";
 

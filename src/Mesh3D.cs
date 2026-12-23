@@ -23,8 +23,7 @@ namespace Sightline;
 /// real form, zero shader files.
 public static class Mesh3D
 {
-    /// Fixed key light. Above, slightly to the viewer's left — the same direction the 2D board's
-    /// faux-3D cover has always been lit from, so the projected view agrees with the flat one.
+    /// Fixed key light. Above, slightly to the viewer's left.
     /// P30 — THE Z SIGN WAS WRONG AND IT LIT THE BACK OF THE BOARD.
     /// `View3D.MakeCamera` puts the camera at +Z (dir = (cos p sin y, sin p, cos p cos y), and the
     /// position is target + dir * 40), so the faces a player SEES are the +Z ones. A key with

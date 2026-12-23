@@ -642,7 +642,7 @@ public partial class Game
         // describes as ~0.6% of a tile's area — measured at a 5/255 modal inner lift, a ~2% luma
         // change. The visual was right; the copy was never updated with it, so the very first
         // sentence of instruction in the game pointed at a cue that had been reduced to a whisper.
-        "Click inside the CYAN OUTLINE to MOVE the selected soldier - the corner ticks mark each tile you can reach, and the DASHED outer ring costs both actions. Cover (the raised blocks) shields you from fire: end your move beside one.",
+        "Click a CYAN tile to MOVE the selected soldier there. The GOLD tiles farther out cost both actions. Cover (the raised blocks) shields you from fire: end your move beside one.",
         "Now set OVERWATCH: press [2] (or the button). That soldier will fire on the first enemy that moves into its line of sight.",
         "Click a hostile to FIRE. A shot costs 1 action and does NOT end the turn - keep the other action to reposition (one shot per turn). Attacking from a side a foe has no cover on FLANKS it - far deadlier.",
         "That's the basics: move into cover, flank, overwatch, fire - then END TURN. Press [K] anytime for the FIELD MANUAL - every enemy, verb and rule lives there. Good hunting.",
@@ -806,7 +806,7 @@ public partial class Game
             Reveal = new string[0],
             // W5 (audit newplayer-5): same repair as the campaign strip's MOVE card — name the
             // outline and the corner ticks the board actually draws, not a glow it does not.
-            Text = "TRAINING OP. Two recruits, four dormant targets, no consequences - nothing here touches your campaign. Select a soldier and click inside the CYAN OUTLINE to MOVE; the corner ticks mark each reachable tile. Move costs 1 of 2 actions; a tile in the DASHED outer ring costs both.",
+            Text = "TRAINING OP. Two recruits, four dormant targets, no consequences - nothing here touches your campaign. Select a soldier and click a CYAN tile to MOVE there. Move costs 1 of 2 actions; a GOLD tile costs both.",
             Done = g => g._tutMoved },
         new Lesson { Code = "COVER", Patience = 4,
             Reveal = new string[0],
@@ -1316,11 +1316,6 @@ public partial class Game
     // end-turn confirmation when soldiers still have actions
     public bool EndTurnArmed;
     int _lastSig = -1;
-
-    // camera: player-controlled zoom/pan for readability (identity by default,
-    // so default mouse picking + the headless harness are unaffected)
-    public float CamZoom = 1f;
-    public Vector2 CamPan = Vector2.Zero;
 
     // keyboard tile cursor (mouse-free play): arrows/WASD move it, Space acts
     public bool KbCursor;
@@ -2090,8 +2085,7 @@ public partial class Game
         Combat.BeginMission(_run.ActiveBoons, missionFac, _run.PrepFaction);
         _run.PrepFaction = Faction.None;   // counter-prep is one mission only — consume it
         Stats.ClearLog();   // fresh combat-log ledger each mission
-        // reset camera to identity each new mission (auto-cam will gently ease in if enabled)
-        CamZoom = 1f; CamPan = Vector2.Zero; _autoCamManual = false;
+        _autoCamManual = false;   // each mission opens on the squad (View3D.FrameOnSquad, below)
         // per-mission roster: a copy of the persistent squad (+ an optional VIP),
         // so adding the escort asset never pollutes the campaign squad.
         // Benched soldiers sit this mission out (deploy short-handed). They get accelerated
@@ -2494,14 +2488,7 @@ public partial class Game
         // P70: a new mission starts with nothing scanned. Without this the scan memory carried over
         // from the previous mission whenever the two boards were the same size.
         if (Vision.Enabled) Vision.Reset(Grid);
-        FrameCameraOnSquad();   // P29: a board bigger than the screen must open ON the squad
-        if (View3D.Enabled) View3D.FrameOnSquad(Grid, Players);   // P70: the projected camera too
-        if (ShotFlatZoom > 0f)   // P58 harness (+ 0d's edge pan)
-        {
-            CamZoom = MathF.Max(FlatZoomFloor, ShotFlatZoom); _autoCamManual = true;
-            if (ShotFlatPanEdge != 0) CamPan = new Vector2(CamPan.X, ShotFlatPanEdge * 99999f);
-            ClampCamPan();
-        }
+        View3D.FrameOnSquad(Grid, Players);   // the opening framing: a big board opens ON the squad
         if (Mode == GameMode.Campaign)
         {
             string facTag = Combat.MissionFaction != Faction.None ? $" - {Run.FactionName(Combat.MissionFaction)}" : "";
@@ -5178,18 +5165,12 @@ public partial class Game
         ThreatMs = _threatClock.Elapsed.TotalMilliseconds;
     }
 
-    /// P32 — THE ONE PICKING SEAM: a screen pixel becomes a board tile, in whichever projection is
-    /// live. Three call sites used to do this inline (UpdateHoverAndAim plus two in Hud.cs for the
-    /// threat card and the enemy hover card), each hard-wired to GetScreenToWorld2D — so a second
-    /// projection would have had to be added in three places and would have rotted in two of them.
-    public bool PickTile(Vector2 screen, out int tx, out int ty)
-    {
-        if (View3D.Enabled) return View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
-        return Util.ScreenToTile(Raylib.GetScreenToWorld2D(screen, ViewCamera(false)), out tx, out ty);
-    }
+    /// THE ONE PICKING SEAM: a screen pixel becomes a board tile. Every caller that needs a tile
+    /// under a pointer comes through here (UpdateHoverAndAim plus the threat and enemy hover cards).
+    public bool PickTile(Vector2 screen, out int tx, out int ty) => View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
 
-    /// The projected camera for this board. Rebuilt per call: it depends only on the grid and the
-    /// pitch/yaw, both of which are cheap, and caching it would need invalidating on every one.
+    /// The camera for this board. Rebuilt per call: it depends only on the grid and View3D's camera
+    /// terms, all of which are cheap, and caching it would need invalidating on every one.
     public Camera3D Cam3D => View3D.MakeCamera(Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
 
     void UpdateHoverAndAim()
@@ -5449,96 +5430,15 @@ public partial class Game
     }
 
     // ---------------- camera + pause ----------------
-    void HandleCamera()
-    {
-        // P33 — in the PROJECTED view the same three gestures drive a different camera. The flat
-        // camera's pan/zoom are meaningless there (they pan a render that no longer exists), so
-        // the branch is total rather than additive: one of the two cameras takes the input, never
-        // both. I and the pause keys below are shared.
-        if (View3D.Enabled) { HandleCamera3D(); return; }
-
-        float wheel = Raylib.GetMouseWheelMove();
-        if (wheel != 0)
-        {
-            _autoCamManual = true;
-            var mouse = Raylib.GetMousePosition();
-            var before = Raylib.GetScreenToWorld2D(mouse, ViewCamera(false));
-            CamZoom = Util.Clamp(CamZoom + wheel * 0.12f, FlatZoomFloor, 2.4f);   // P58: floor fits a big board
-            var after = Raylib.GetScreenToWorld2D(mouse, ViewCamera(false));
-            CamPan += before - after;                 // keep the point under the cursor anchored
-        }
-        if (Raylib.IsMouseButtonDown(MouseButton.Middle))
-        {
-            _autoCamManual = true;
-            CamPan -= Raylib.GetMouseDelta() / CamZoom;
-        }
-        if (Raylib.IsKeyPressed(KeyboardKey.C)) { CamZoom = 1f; CamPan = Vector2.Zero; _autoCamManual = false; }
-        ToggleViewKey();
-
-        // P58: the old line was `if (CamZoom <= 1.001f) CamZoom = 1f` — an anti-drift snap that,
-        // with a floor below 1, would have snapped every zoomed-out value straight back to 1 and
-        // made the new floor unreachable. It now snaps only NEAR 1 and enforces the floor. On the
-        // shipped 18x11 board the floor IS 1, so the two lines reduce to the original exactly.
-        ApplyZoomLimits();
-    }
-
-    /// The zoom snap + floor + pan clamp, as ONE method so `SIGHTLINE_FLATZOOMTEST` exercises the
-    /// code the input handler runs rather than a copy of it.
-    void ApplyZoomLimits()
-    {
-        if (MathF.Abs(CamZoom - 1f) <= 0.001f) CamZoom = 1f;
-        if (CamZoom < FlatZoomFloor) CamZoom = FlatZoomFloor;
-        ClampCamPan();
-    }
-
-    /// P58 — THE FLAT CAMERA CAN ZOOM OUT FAR ENOUGH TO SEE THE WHOLE BOARD.
-    ///
-    /// It zoomed IN only (1.0-2.4), which was correct for as long as the board fitted the screen at
-    /// zoom 1. On a big board it meant the default view could never show more than one screen of
-    /// the map — P57 needed a hand-picked 30px tile just to photograph a 36x22 board whole. The
-    /// projected view already frames the whole board at its zoom 1 by construction; this gives the
-    /// DEFAULT view the same reach.
-    ///
-    /// The floor is the zoom at which the whole board fits the screen (with a 4% margin so it does
-    /// not butt against the edge), CAPPED AT 1 — so on any board that already fits, including the
-    /// shipped 18x11 at 64px, it is exactly 1 and nothing changes. Presentation only: no RNG draw,
-    /// no CRN stream, no flag. `SIGHTLINE_FLATZOOMTEST` asserts the no-op, the fit, the centring
-    /// and that mouse picking still lands on the right tile at the floor.
-    public static float FlatZoomFloor
-        => MathF.Min(1f, 0.96f * MathF.Min((float)Cfg.ScreenW / Cfg.BoardW, (float)Cfg.ScreenH / Cfg.BoardH));
-
-    /// Harness-only: a flat zoom applied after the opening frame, so a SHOT can photograph a big
-    /// board zoomed out. -1 = off. Clamped to the real floor, so it cannot show a zoom a player
-    /// could not reach.
-    public static float ShotFlatZoom = -1f;
-    /// Harness-only (0d): +1 pans that opening view fully to the bottom edge, -1 to the top, 0 = leave it.
-    public static int ShotFlatPanEdge = 0;
-
-    /// P32 — I toggles the PROJECTED view. Derived free-letter check at the time of binding
-    /// (grep KeyboardKey. over src/) said I, J and Z were the only unclaimed letters.
-    /// BOTH cameras are reset on the way in and out: neither one's framing means anything to the
-    /// other, and a stale pan left the board off-centre on the way back.
-    void ToggleViewKey()
-    {
-        if (!Raylib.IsKeyPressed(KeyboardKey.I)) return;
-        View3D.Enabled = !View3D.Enabled;
-        // A: remember the choice — the projected view is the default, so this is how a player opts
-        // out of it for good. Never from the harness (NoPersist), which must not touch disk.
-        if (!NoPersist) Display.SetFlatView(!View3D.Enabled);
-        CamZoom = 1f; CamPan = Vector2.Zero; _autoCamManual = false;
-        View3D.ResetCamera();
-        ShowBanner(View3D.Enabled ? "PROJECTED VIEW" : "FLAT VIEW", false);
-    }
-
-    /// P33 — the projected view's camera. Three gestures, all of them the ones the flat camera
-    /// already trained the player on: wheel zooms, middle-drag pans, C reframes. The two that are
-    /// NEW to a 3D camera get the keys instead, because there is no second mouse axis left:
-    /// [ / ] orbit and , / . tilt.
+    /// Wheel zooms, middle-drag pans, C reframes, [ / ] orbit and , / . tilt.
     ///
     /// Orbit is stepped to 15 degrees rather than continuous ON PURPOSE. A free orbit makes every
     /// screenshot a different board and makes "north" a thing the player has to re-find; 24 stops
     /// keep the cardinal read while still letting a wall be looked behind.
-    void HandleCamera3D()
+    ///
+    /// Wheel and drag set `_autoCamManual`: the player has taken the camera, and auto-cam keeps its
+    /// hands off until C gives it back.
+    void HandleCamera()
     {
         if (Raylib.IsKeyPressed(KeyboardKey.LeftBracket))  View3D.YawDeg = Util.Wrap360(View3D.YawDeg - 15f);
         if (Raylib.IsKeyPressed(KeyboardKey.RightBracket)) View3D.YawDeg = Util.Wrap360(View3D.YawDeg + 15f);
@@ -5553,125 +5453,46 @@ public partial class Game
         float wheel = Raylib.GetMouseWheelMove();
         if (wheel != 0f)
         {
+            _autoCamManual = true;
             View3D.Zoom = Util.Clamp(View3D.Zoom + wheel * 0.18f, View3D.ZoomMin, View3D.ZoomMax);
             View3D.ClampPan(Grid);
         }
 
         if (Raylib.IsMouseButtonDown(MouseButton.Middle))
-            View3D.DragPan(Grid, Raylib.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
-
-        if (Raylib.IsKeyPressed(KeyboardKey.C)) View3D.ResetCamera();
-        ToggleViewKey();
-    }
-
-    /// P29 — OPEN THE MISSION ON THE SQUAD, not on the middle of the map.
-    ///
-    /// The camera is reset to identity at every mission start, which on an 18x11 board means "the
-    /// whole board, centred" and is exactly right. On a board larger than the viewport it means
-    /// "the middle of a map the squad is not standing in" — measured on a 40x28 board, the squad
-    /// deploys at an edge and is entirely off screen on turn 1, which is not a framing choice, it
-    /// is a broken opening.
-    ///
-    /// Only fires when the board actually overflows, so the shipped 18x11 game is untouched by
-    /// construction. ClampCamPan does the rest: the framing can never expose void beyond the
-    /// board edge, so a squad deploying in a corner still gets a legal view.
-    void FrameCameraOnSquad()
-    {
-        if (Cfg.BoardW <= Cfg.ScreenW && Cfg.BoardH <= Cfg.ScreenH) return;
-        int n = 0; float sx = 0f, sy = 0f;
-        foreach (var u in Players)
         {
-            if (!u.Alive) continue;
-            var c = Util.TileCenter(u.X, u.Y);
-            sx += c.X; sy += c.Y; n++;
+            _autoCamManual = true;
+            View3D.DragPan(Grid, Raylib.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
         }
-        if (n == 0) return;
-        CamPan = new Vector2(sx / n, sy / n) - BoardCenter;
-        ClampCamPan();
+
+        if (Raylib.IsKeyPressed(KeyboardKey.C)) ReframeCamera();
     }
 
-    /// P29 — PAN IS ALLOWED WHENEVER THE BOARD IS BIGGER THAN THE VIEW, at any zoom.
-    ///
-    /// This used to read `if (CamZoom <= 1.001f) CamPan = Vector2.Zero` — "no pan when fully out"
-    /// — which was correct for exactly as long as the board was guaranteed to fit on screen. On a
-    /// board larger than 1280x800 that line makes most of the map permanently unreachable, and it
-    /// is the single blocker docs/ROADMAP.md named for the bigger board.
-    ///
-    /// The replacement is derived, not tuned. `ViewCamera` uses Offset = BoardCenter and
-    /// Target = BoardCenter + CamPan, so a world point W lands at screen (W - bc - pan) * zoom + bc.
-    /// Solving "the visible rectangle stays inside the board" for pan gives the bounds below.
-    /// When the board is SMALLER than the view on an axis the range comes out empty — the old
-    /// behaviour, reached by arithmetic rather than by a special case — and pan is zero there.
-    ///
-    /// It is also TIGHTER than the ±BoardW/2 it replaces, which let a zoomed-in player drag the
-    /// board halfway off the screen and stare into the void beside it.
-    void ClampCamPan() => CamPan = ClampPan(CamPan, BoardCenter, CamZoom);
-
-    /// The bounds themselves: static and PURE so SIGHTLINE_BOARDTESTS can assert them without
-    /// standing up a Game, a window or a mission. A camera rule nothing can check is how the old
-    /// "no pan when fully out" line survived long enough to become the bigger board's only blocker.
-    ///
-    /// 0d — THE HUD BANDS. On a board that OVERFLOWS the screen the vertical bounds are solved for
-    /// the band BETWEEN the top bar and the action bar rather than for the whole screen, so the
-    /// first and last rows can be panned out from under the two plates instead of living there.
-    /// At P58's zoom floor that is the difference between "the whole board fits" and "the whole
-    /// board can be READ". It is keyed on the BOARD (`Cfg.BoardOverflows`), not on the zoom, so the
-    /// bounds never jump as the wheel turns; and the shipped 18x11 board fits, so it keeps the
-    /// screen bounds exactly — BOARDSIZETEST (B) still holds it at zero pan at zoom 1, and its
-    /// bottom row stays under the translucent bar as it always has.
-    public static Vector2 ClampPan(Vector2 pan, Vector2 bc, float zoom)
+    /// C, "show me the board again": the whole board at the opening angle. With AUTO-CAM on it is
+    /// the mission's opening framing instead, because C is also what hands the camera back to
+    /// auto-cam, and at the whole-board zoom of a big map there is nothing for it to pan.
+    void ReframeCamera()
     {
-        float z = MathF.Max(0.01f, zoom);
-        float top = Cfg.BoardOverflows ? Cfg.HudTopInset : 0f;
-        float bot = Cfg.BoardOverflows ? Cfg.HudBotInset : 0f;
-        float loX = Cfg.OriginX - bc.X + bc.X / z;
-        float hiX = Cfg.OriginX + Cfg.BoardW - bc.X - (Cfg.ScreenW - bc.X) / z;
-        float loY = Cfg.OriginY - bc.Y + (bc.Y - top) / z;
-        float hiY = Cfg.OriginY + Cfg.BoardH - bc.Y - (Cfg.ScreenH - bot - bc.Y) / z;
-        return new Vector2(loX <= hiX ? Util.Clamp(pan.X, loX, hiX) : 0f,
-                           loY <= hiY ? Util.Clamp(pan.Y, loY, hiY) : 0f);
+        _autoCamManual = false;
+        if (Display.AutoCam) View3D.FrameOnSquad(Grid, Players);
+        else View3D.ResetCamera();
     }
 
-    /// Auto-cam's zoom: a modest 1.35x so the board edge is still visible.
-    public const float AutoCamZoom = 1.35f;
+    /// Who auto-cam follows: the selected soldier on the player's turn, the acting hostile on the
+    /// enemy's. Null when it should not move at all: the setting is off, the autopilot is playing,
+    /// the player took the camera (wheel / drag, until C), or the focus is a contact nobody has
+    /// (P70, `Vision.Shows`) — a camera that follows an unseen hostile gives its position away.
+    Unit AutoCamFocus()
+    {
+        if (!Display.AutoCam || AutoPlay || _autoCamManual) return null;
+        Unit focus = Phase == Phase.PlayerTurn ? Selected
+                   : Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : null;
+        return focus != null && focus.Alive && Vision.Shows(focus) ? focus : null;
+    }
 
-    /// Where auto-cam wants the pan for a focus tile: centred on it (CamPan is added to
-    /// BoardCenter as the camera Target, so centring TileCenter(focus) means CamPan =
-    /// TileCenter(focus) - BoardCenter), then clamped by THE SAME RULE the manual camera obeys.
-    ///
-    /// 0d: it used to clamp with its own pre-P29 formula, `±Board*0.5*(1 - 1/zoom)` — derived for a
-    /// board that fits the screen. On a board that does not it is the WRONG SHAPE, not merely a
-    /// loose one: on 36x22 it held auto-cam to ±247px of a ±480px range, so a soldier at the map's
-    /// edge could never be followed to the edge. Two clamps for one camera is how that survived.
-    public static Vector2 AutoCamPan(int tx, int ty, Vector2 bc)
-        => ClampPan(Util.TileCenter(tx, ty) - bc, bc, AutoCamZoom);
-
-    // Auto-cam: gently lerps CamZoom/CamPan toward the focus unit each frame.
-    // Focus = Selected on player turn; the currently-acting enemy on enemy turn.
-    // Only runs when Display.AutoCam is on, we are NOT in autoplay, and the player
-    // hasn't manually overridden (wheel/middle-drag). C-reset re-enables it.
     void UpdateAutoCam(float dt)
     {
-        if (!Display.AutoCam || AutoPlay || _autoCamManual) return;
-        if (Phase != Phase.PlayerTurn && Phase != Phase.EnemyTurn) return;
-
-        // Determine the focus unit.
-        Unit focus = null;
-        if (Phase == Phase.PlayerTurn)
-            focus = Selected;
-        else if (Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count)
-            focus = _aiUnits[_aiIdx];
-
-        if (focus == null || !focus.Alive) return;
-        if (!Vision.Shows(focus)) return;   // P70: the camera does not follow a contact nobody has
-
-        var targetPan = AutoCamPan(focus.X, focus.Y, BoardCenter);
-
-        // Frame-rate-aware lerp (exp decay): ~6 units/s feel — smooth glide.
-        float alpha = 1f - MathF.Exp(-dt * 6f);
-        CamZoom = CamZoom + (AutoCamZoom - CamZoom) * alpha;
-        CamPan.X = CamPan.X + (targetPan.X - CamPan.X) * alpha;
-        CamPan.Y = CamPan.Y + (targetPan.Y - CamPan.Y) * alpha;
+        var focus = AutoCamFocus();
+        if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
     }
 
     /// Where along a fader's track a mouse-x lands, 0..1 (the track is inset 8px each side —
@@ -5813,7 +5634,7 @@ public partial class Game
             case "bright":     Display.CycleBrightness(); break;
             case "gamma":      Display.CycleGamma(); break;   // W9: true gamma (post-FX pass)
             case "colorblind": Display.ToggleColorblind(); break;
-            case "autocam":    Display.ToggleAutoCam(); if (!Display.AutoCam) { CamZoom = 1f; CamPan = Vector2.Zero; } break;
+            case "autocam":    Display.ToggleAutoCam(); _autoCamManual = false; break;
             case "animspeed":  CycleAnimSpeed(); break;   // W5 comfort: playback pacing
             case "uiscale":    Display.CycleUiScale(); break;  // W5 comfort: UI text size
             case "codex":      BeginCodex(); break;   // W6: open the field manual (remembers this phase for BACK)
@@ -9189,20 +9010,6 @@ public partial class Game
     // ---------------- draw ----------------
     Vector2 BoardCenter => new(Cfg.OriginX + Cfg.BoardW / 2f, Cfg.OriginY + Cfg.BoardH / 2f);
 
-    /// The board camera. withShake folds in the transient screen-shake + zoom-punch
-    /// (visual only); the picking variant omits them so mouse->tile stays stable.
-    public Camera2D ViewCamera(bool withShake)
-    {
-        var bc = BoardCenter;
-        return new Camera2D
-        {
-            Target = bc + CamPan,
-            Offset = bc + (withShake ? Fx.ShakeOffset : Vector2.Zero),
-            Rotation = 0f,
-            Zoom = CamZoom * (withShake ? (1f + _camPulse) : 1f),
-        };
-    }
-
     // W5 THE FIRST HOUR: the frame is drawn in TWO passes so `Display.RenderFrame` can build the
     // BLOOM from the board alone and NOT from the type (audit visual-2 — a saturated UI plate was
     // flooding its own label; TRAINING OP measured 2.19:1 with post-FX on against 8.67:1 with it
@@ -9218,29 +9025,8 @@ public partial class Game
     /// Pass 1 — the bloom source. Board, death-flash, overlay-screen atmosphere.
     public void DrawBoardLayer()
     {
-        // P32 — the board is drawn in ONE of two projections. The HUD pass after this is
-        // untouched either way: it is screen-space and never knew the board had a projection.
-        if (View3D.Enabled)
-        {
-            View3D.Scene = Biome;
-            View3D.DrawPlayable(this);
-        }
-        else
-        {
-            Raylib.ClearBackground(Pal.Bg);
-            // P70: the flat board reads the scan layer too, so it must keep it current (the
-            // projected view refreshes inside DrawPlayable).
-            if (Vision.Enabled)
-            {
-                Vision.Stamp = Turn;
-                var all = new List<Unit>(Players); all.AddRange(Enemies);
-                Vision.Refresh(Grid, all);
-                RefreshContacts();
-            }
-            Raylib.BeginMode2D(ViewCamera(true));
-            Renderer.DrawBoard(this);
-            Raylib.EndMode2D();
-        }
+        View3D.Scene = Biome;
+        View3D.DrawPlayable(this);
 
         // red death-flash over the board (under the HUD) when a soldier falls
         if (DeathFlash > 0)
@@ -9253,9 +9039,9 @@ public partial class Game
     public void DrawHudLayer()
     {
         Hud.Draw(this);
-        // P33 — the projected camera's state chip. In the chrome pass on purpose (see its header),
-        // and silent unless the camera has actually been moved off its opening framing.
-        if (View3D.Enabled) View3D.DrawCameraChip();
+        // P33 — the camera's state chip. In the chrome pass on purpose (see its header), silent
+        // unless the camera has been moved, and only over a board: a menu has no camera to report.
+        if (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) View3D.DrawCameraChip();
     }
 
     /// Single-pass draw, kept for callers that don't split (and as the definition of the order).

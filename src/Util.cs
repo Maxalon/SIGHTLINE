@@ -40,16 +40,15 @@ public static class Cfg
     }
 
     // 0d: the screen bands the HUD's two plates sit in, as ONE source of truth for the draw
-    // (Hud.DrawTopBar / Hud.DrawBottomBar) and for the camera clamp (Game.ClampPan), which lets a
-    // board that OVERFLOWS the screen pan its edge rows out from under them.
+    // (Hud.DrawTopBar / Hud.DrawBottomBar) and for the camera (View3D.MakeCamera), which frames the
+    // board between them.
     public const int HudTopInset = 64;    // the top bar's plate
     // The action bar is anchored at ScreenH-106 (Hud.DrawBottomBar) with its FIRST button row at
     // y 720, and each overflow row stacks 46px above (bh 40 + gapY 6). A full squad's verbs wrap to
     // TWO rows — measured at a 760 board shot, the top row starts at y 674 — so the band ends there,
-    // with a 6px gap. Fixed rather than read live off the bar, so the clamp does not jump when the
+    // with a 6px gap. Fixed rather than read live off the bar, so the framing does not jump when the
     // selection changes the verb count; a unit with a THIRD row overlaps the bottom row by 46px.
     public const int HudBotInset = 132;
-    public static bool BoardOverflows => BoardW > ScreenW || BoardH > ScreenH;
 
     /// C2: the board every non-campaign mission returns to (18x11@64, or whatever
     /// SIGHTLINE_BIGMAP pinned at launch). The campaign's board curve departs from it per mission.
@@ -61,7 +60,8 @@ public static class Cfg
     // P29: 40 while the board FITS under it (the shipped layout — board floats near the top,
     // translucent HUD overlays its edges). Once the board is taller than the screen there is no
     // "near the top" to float at, and leaving it pinned put the board's centre 228px below the
-    // screen's, so CamPan = 0 was not a centred view. Centre it then, exactly as OriginX does.
+    // screen's. Centre it then, exactly as OriginX does. (These are the board-PIXEL coordinates
+    // Fx, Anim and the decals are authored in; View3D's bridge maps them onto the 3D board.)
     public static int OriginY => BoardH + 40 <= ScreenH ? 40 : (ScreenH - BoardH) / 2;
 
     // ---- Type (Phase 5.3 font; RESONANCE V1 two-atlas + display face) --------------------
@@ -156,13 +156,12 @@ public static class Cfg
     // Every drawn string in this game already goes through the four methods below — that is a
     // house rule, and this is what it is worth. Set `TextProject` while the matrix is pushed and
     // text steps outside it: the position is projected, the glyphs are drawn upright at
-    // `TextScale`, and the transform is restored. Null is the identity, so the flat view is
-    // untouched by construction.
+    // `TextScale`, and the transform is restored. Null is the identity: the HUD and
+    // the menus draw at their own screen positions.
     //
     // `TextUnmap` is the half that makes CENTRED text exact rather than approximately right, and
     // it is worth understanding before touching it. Call sites centre by measuring and then
-    // subtracting: `pos.X -= Measure(...).X / 2`. Under the flat camera board pixels ARE screen
-    // pixels and that is correct. Under the bridge the subtraction happens in BOARD space and the
+    // subtracting: `pos.X -= Measure(...).X / 2`. With no bridge pushed that is correct. Under the bridge the subtraction happens in BOARD space and the
     // projection is affine, so `project(p - u) = project(p) - A*u` — which means if `Measure`
     // returns `A-inverse * screenSize`, the sheared offset lands as EXACTLY the screen-space
     // offset the call site meant. Not an approximation: an identity. Get it wrong and every
@@ -269,7 +268,6 @@ public static class Pal
     public static readonly Color GridLine  = RGBA(33, 43, 56);
     public static readonly Color CoverHi   = RGBA(54, 66, 84);
     public static readonly Color CoverHiTop= RGBA(78, 94, 116);
-    public static readonly Color CoverLo   = RGBA(40, 50, 64);
     public static readonly Color CoverLoTop= RGBA(58, 72, 90);
 
     // high-ground plateaus (raised, walkable floor)
@@ -287,7 +285,6 @@ public static class Pal
     public static readonly Color EliteDk    = RGBA(120, 50, 20);
     // 4.3 awareness tiers: amber middle state between dormant grey and alert red ("!")
     public static readonly Color Suspect   = RGBA(245, 184, 64);
-    public static readonly Color SuspectDk  = RGBA(110, 78, 22);
     public static readonly Color Accent    = RGBA(251, 191, 36);
     public static Color Good      = RGBA(74, 222, 128);
 
@@ -314,38 +311,6 @@ public static class Pal
     public static readonly Color TxtDim    = RGBA(124, 138, 160);
     public static readonly Color Panel     = RGBA(16, 22, 30, 235);
     public static readonly Color PanelBd   = RGBA(38, 49, 63);
-
-    // RESONANCE V2 — the MOVE RANGE is a BOUNDARY, not a wash.
-    // These used to be per-tile FILLS at alpha 60/55, painted over every reachable tile: on an
-    // 18x11 board with a 6-10 tile budget that is 60-120 tiles of flat colour, on screen for the
-    // whole player turn. Measured, it collapsed all eight biomes into one cyan family, smeared
-    // the friendly-reserved hue across half the room (DESIGN 3.H: one job per accent), and made
-    // dash-yellow indistinguishable from a warm-biome plateau top. Now the region is drawn as an
-    // OUTLINE + corner lattice + a whisper of inner tint, so the same information costs a
-    // fraction of the pixels and the room keeps its own colour.
-    //   MoveBlue / MoveDash    — the region STROKE (walk solid, dash dashed)
-    //   MoveWalkTint / MoveDashTint — the whisper-level inner lift (see DrawMoveOverlay)
-    //   MoveTick               — the per-tile corner lattice (walk only)
-    // The inner lift is WHITE, not cyan, and that is deliberate. Mixing white into a colour
-    // preserves its HUE exactly and only drops saturation, so the region can be marked without
-    // moving one degree of the biome's hue — measured, an alpha-22 CYAN tint still flipped ASH
-    // (a near-neutral grey biome, saturation ~0.1) a full 170 degrees to cyan, because on an
-    // almost-colourless floor even a whisper of blue decides the hue. A value lift is also the
-    // channel DESIGN 3.H asks for: value carries, hue does not. The friendly-cyan identity of
-    // the affordance rides on the stroke and the tick lattice, which are lines and points.
-    // W4 THE BOARD BECOMES A PLACE — the DASH boundary is no longer painted in the objective gold.
-    // Pal.MoveYellow was RGBA(251,191,36) — BYTE-IDENTICAL to Pal.Accent, the goal hue DESIGN.md
-    // §3.H reserves for terminals/evac/sites/VIP and which already carries 18 separate jobs in
-    // Renderer.cs alone. On the opening frame that put dashed GOLD rectangles on the far side of
-    // the board, next to enemies, which reads as "objective" or "enemy zone", not "where I could
-    // sprint". The dash region is a FRIENDLY affordance, so it now rides the friendly cyan and is
-    // separated from the walk stroke on VALUE + stroke STYLE (paler + dashed vs saturated + solid)
-    // rather than on hue. Renamed, not just re-valued, so nothing can quietly reintroduce the gold.
-    public static readonly Color MoveBlue     = RGBA(56, 189, 248, 205);
-    public static readonly Color MoveDash     = RGBA(148, 221, 252, 180);
-    public static readonly Color MoveWalkTint = RGBA(255, 255, 255, 15);
-    public static readonly Color MoveDashTint = RGBA(255, 255, 255, 6);
-    public static readonly Color MoveTick     = RGBA(120, 210, 250, 150);
 }
 
 /// The kind of ambient atmosphere a biome breathes — a small library of motions the
@@ -388,7 +353,7 @@ public class Biome
         // HORIZON W6 — LAND THE BIOME. FloorA/FloorB pushed apart (wider value gap = a checker the
         // eye can still see after the mean is pulled toward Tint) and each Tint driven further into
         // its own hue corner so the 8 rooms read as DISTINCT PLACES at a glance. Kept DARK (mean
-        // stays a low base after DrawBoard's darken) so units/objectives/cover keep the hierarchy.
+        // stays a low base) so units/objectives/cover keep the hierarchy.
         // AmbAlpha bumped a touch (Fx multiplies ×1.5, clamps ≤0.34) so motion is a FELT secondary cue.
         // STEEL — cold steel-blue.
         new Biome { Name = "STEEL",   FloorA = Pal.RGBA(20, 28, 39), FloorB = Pal.RGBA(30, 41, 54), Grid = Pal.RGBA(33, 43, 56), Edge = Pal.RGBA(30, 39, 51), Tint = Pal.RGBA(50, 74, 104),
@@ -496,13 +461,6 @@ public static class Util
 
     public static Rectangle TileRect(int x, int y) =>
         new(Cfg.OriginX + x * Cfg.Tile, Cfg.OriginY + y * Cfg.Tile, Cfg.Tile, Cfg.Tile);
-
-    public static bool ScreenToTile(Vector2 m, out int tx, out int ty)
-    {
-        tx = (int)MathF.Floor((m.X - Cfg.OriginX) / Cfg.Tile);
-        ty = (int)MathF.Floor((m.Y - Cfg.OriginY) / Cfg.Tile);
-        return tx >= 0 && ty >= 0 && tx < Cfg.GridW && ty < Cfg.GridH;
-    }
 
     // shared rng. Reseedable so a SEEDED mode (PROGRAM HORIZON W4 DAILY) can make the whole
     // procedural board (arena sprinkles / barrels / pod scatter) reproducible for a given day.

@@ -26,7 +26,7 @@ public static partial class View3D
 
         float savedP = PitchDeg, savedY = YawDeg, savedZ = Zoom;
         var savedPan = Pan;
-        bool savedEnabled = Enabled, savedState = UnitState, savedDecal = DecalLayer;
+        
         double savedRT = Renderer.TimePin, savedHT = Hud.TimePin;
         var savedMouse = Hud.MousePin;
 
@@ -37,7 +37,6 @@ public static partial class View3D
 
         try
         {
-            Enabled = true; UnitState = true; DecalLayer = false;   // the decal sheet is P44's leg, not this one
             Renderer.TimePin = 12.0; Hud.TimePin = 12.0;
             Hud.MousePin = new Vector2(-9999, -9999);               // no hover state anywhere near a unit
             PitchDeg = 46f; YawDeg = 0f; Zoom = 1f; Pan = Vector2.Zero; ClampPan(grid);
@@ -55,10 +54,11 @@ public static partial class View3D
             Vector2 AnchorOf(Unit u)
             {
                 var cw = ChipWorld(grid, u);
-                return Raylib.GetWorldToScreen(cw with { Y = cw.Y + ChipFloat + ChipHPublic + 0.05f }, Cam());
+                return ToScreen(cw with { Y = cw.Y + ChipFloat + ChipHPublic + 0.05f }, Cam());
             }
 
-            Image Frame()
+            // `badges: false` is the control on every leg: the same frame without the pass under test.
+            Image Frame(bool badges = true)
             {
                 var cam = Cam();
                 Raylib.BeginDrawing();
@@ -68,7 +68,7 @@ public static partial class View3D
                 DrawChips(grid, AllUnitsPublic(game));
                 Raylib.EndMode3D();
                 DrawMarkers(grid, AllUnitsPublic(game), cam);
-                DrawUnitState(game, AllUnitsPublic(game), cam);
+                if (badges) DrawUnitState(game, AllUnitsPublic(game), cam);
                 Raylib.EndDrawing();
                 return Raylib.LoadImageFromScreen();
             }
@@ -94,7 +94,6 @@ public static partial class View3D
             {
                 var anchor = AnchorOf(u);
 
-                UnitState = true;
                 var before = Frame();
                 apply();
                 var after = Frame();
@@ -102,22 +101,20 @@ public static partial class View3D
                 int on = DiffNear(before, after, anchor);
                 Raylib.UnloadImage(before); Raylib.UnloadImage(after);
 
-                UnitState = false;
-                var cBefore = Frame();
+                var cBefore = Frame(badges: false);
                 apply();
-                var cAfter = Frame();
+                var cAfter = Frame(badges: false);
                 undo();
                 int off = DiffNear(cBefore, cAfter, anchor);
                 Raylib.UnloadImage(cBefore); Raylib.UnloadImage(cAfter);
-                UnitState = true;
 
                 detail.Append($"{tag} {on}/{off}px; ");
                 if (on < floorPx) fails.Add($"({tag}) the state moved only {on}px near the unit — it is not reaching the screen");
-                if (off >= on) fails.Add($"({tag}) the pre-P46 arm moved {off}px too — this leg is measuring something other than the badges");
+                if (off >= on) fails.Add($"({tag}) the control frame, drawn without the badge pass, moved {off}px too — this leg is measuring something other than the badges");
             }
 
             // ── (A) A HOSTILE'S HEALTH. The headline: before P46 an enemy had no HP anywhere on
-            // screen, in either view, because the roster strip is friendlies only.
+            // screen, because the roster strip is friendlies only.
             int fhp = foe.Hp;
             Leg("foeHp", foe, () => foe.Hp = 1, () => foe.Hp = fhp, 12);
 
@@ -126,7 +123,7 @@ public static partial class View3D
             int php = pal.Hp;
             Leg("palHp", pal, () => pal.Hp = 1, () => pal.Hp = php, 12);
 
-            // ── (C) THE STANCE BADGES, one per state the flat view distinguishes.
+            // ── (C) THE STANCE BADGES, one per state DrawUnitBadges distinguishes.
             Leg("overwatch", pal, () => pal.OnOverwatch = true, () => pal.OnOverwatch = false, 20);
             Leg("hunker", pal, () => pal.Hunkered = true, () => pal.Hunkered = false, 20);
             Leg("suppress", foe, () => foe.Suppress = 2, () => foe.Suppress = 0, 20);
@@ -167,7 +164,6 @@ public static partial class View3D
         }
         finally
         {
-            UnitState = savedState; DecalLayer = savedDecal; Enabled = savedEnabled;
             Renderer.TimePin = savedRT; Hud.TimePin = savedHT; Hud.MousePin = savedMouse;
             PitchDeg = savedP; YawDeg = savedY; Zoom = savedZ; Pan = savedPan;
         }

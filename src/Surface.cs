@@ -9,7 +9,7 @@ namespace Sightline;
 ///
 /// WHERE A UI PANEL LIVES IS A POLICY, NOT A HARDCODE.
 ///
-/// The question this answers is the one a hybrid flat/VR build forces: in the flat game the action
+/// The question this answers is the one a hybrid desktop/VR build forces: on a monitor the action
 /// bar is a strip of screen pixels the player points a mouse at, and in a headset there is no
 /// screen to point at — there is a room, a ray from a hand, and whatever physical thing that ray
 /// lands on. Those look like two different UI systems. They are not. They are the SAME panel on
@@ -58,9 +58,7 @@ public static partial class Surface
     const int SlotCount = 2;
 
     /// THE POLICY. `SIGHTLINE_UISURFACE=table` moves the action bar onto the console; the default
-    /// is the flat game, unchanged byte-for-byte (leg A asserts the identity rather than assuming
-    /// it). It only ever applies in the projected view — there is no world to put a plane in when
-    /// the flat renderer is drawing.
+    /// is the screen (leg A asserts the identity rather than assuming it).
     public static Kind ActionBarPlacement = Kind.Screen;
 
     /// The console's world height. The board's floor is Y=0, so this puts the table top in the
@@ -113,7 +111,7 @@ public static partial class Surface
         if (!(ppu > 0f)) return false;
 
         // The pivot, solved rather than assumed: where the plane actually is under that screen row.
-        var r = Raylib.GetScreenToWorldRay(new Vector2(0f, pivotY), cam);
+        var r = View3D.ToRay(new Vector2(0f, pivotY), cam);
         if (MathF.Abs(r.Direction.Y) < 1e-4f) return false;
         float t = (ConsoleY - r.Position.Y) / r.Direction.Y;
         if (t < 0f || t > 1e5f || float.IsNaN(t)) return false;
@@ -148,9 +146,9 @@ public static partial class Surface
 
     public static void Axes(Panel p, Camera3D cam, out Vector2 ax, out Vector2 ay, out Vector2 t)
     {
-        var p0 = Raylib.GetWorldToScreen(p.Origin, cam);
-        ax = (Raylib.GetWorldToScreen(p.Origin + p.U * AxisBaseline, cam) - p0) / AxisBaseline;
-        ay = (Raylib.GetWorldToScreen(p.Origin + p.V * AxisBaseline, cam) - p0) / AxisBaseline;
+        var p0 = View3D.ToScreen(p.Origin, cam);
+        ax = (View3D.ToScreen(p.Origin + p.U * AxisBaseline, cam) - p0) / AxisBaseline;
+        ay = (View3D.ToScreen(p.Origin + p.V * AxisBaseline, cam) - p0) / AxisBaseline;
         t = p0;
     }
 
@@ -205,7 +203,7 @@ public static partial class Surface
     public static bool IsPlaced(Slot s) => _placed[(int)s];
 
     public static Kind PlacementOf(Slot s)
-        => s == Slot.ActionBar && View3D.Enabled ? ActionBarPlacement : Kind.Screen;
+        => s == Slot.ActionBar ? ActionBarPlacement : Kind.Screen;
 
     /// Push the slot's surface. Returns false when the slot is on the screen (the common case and
     /// the default), in which case NOTHING has been pushed and the caller draws exactly as before.
@@ -232,7 +230,7 @@ public static partial class Surface
     }
 
     /// The pointer in the coordinates of whatever is currently bound. Outside a bind — which is
-    /// every chrome draw site and the whole flat game — this is the identity.
+    /// every chrome draw site — this is the identity.
     public static Vector2 MapPointer(Vector2 screen)
         => _active ? PointerIn(_current, screen) : screen;
 
