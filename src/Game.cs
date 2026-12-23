@@ -2126,6 +2126,7 @@ public partial class Game
         if (EvacIsSteal && Objective == Objective.Evac) Objective = Objective.Steal;
         EvacZone.Clear();
         Fx.Hidden = FogHides;
+        _bumped.Clear(); _walkContact = null;
         Aboard.Clear(); LeftBehindLastMission = 0;   // B1: nobody is aboard at the start of a mission
         WithdrawalSpawned = 0;                        // B3
         PendingEvac.Clear(); EvacOpen = false;        // B2
@@ -3200,6 +3201,52 @@ public partial class Game
         return false;
     }
 
+    /// The player is choosing from a picture with holes in it (a human turn with the scan layer on; the
+    /// autopilot plans on the truth, as it always has).
+    bool FogOfMove => Vision.Enabled && !AutoPlay;
+
+    /// `IsOccupiedByOther` as the OPERATOR knows it. The move range, the path preview and the vault /
+    /// barricade landings are built on this, because a tile that cannot be entered for no visible reason
+    /// is a hostile's position. What is really there is settled when the order is given: `StoppedShort`.
+    bool KnownOccupied(int x, int y, Unit except)
+    {
+        if (!FogOfMove) return IsOccupiedByOther(x, y, except);
+        foreach (var u in Players) if (u.Alive && u != except && u.X == x && u.Y == y) return true;
+        foreach (var u in Enemies) if (u.Alive && u != except && u.X == x && u.Y == y && Vision.Shows(u)) return true;
+        return false;
+    }
+
+    /// CONTACT made by walking into it: hostiles that stopped a move or a landing this turn. They stay
+    /// on the picture until the turn ends even if smoke hides them again.
+    readonly HashSet<Unit> _bumped = new();
+    /// A walk that was cut short at the order: who stands in the way, and where the walk ends. The
+    /// announcement waits for the arrival.
+    (Unit mover, Unit foe, int x, int y)? _walkContact;
+
+    /// The first hostile actually standing on `path`, and the path cut back to the last free tile before
+    /// it. Null (path untouched) when the way is clear, which is every order given with the scan off.
+    Unit StoppedShort(List<(int x, int y)> path)
+    {
+        if (!FogOfMove) return null;
+        for (int i = 0; i < path.Count; i++)
+        {
+            var foe = Enemies.FirstOrDefault(e => e.Alive && e.X == path[i].x && e.Y == path[i].y);
+            if (foe == null) continue;
+            path.RemoveRange(i, path.Count - i);
+            return foe;
+        }
+        return null;
+    }
+
+    void MakeContact(Unit foe, string sub)
+    {
+        _bumped.Add(foe);
+        Vision.Contacts.Add(foe);
+        Fx.PopText(foe.Pos + new Vector2(0, -30), "CONTACT", Pal.Foe, 22f);
+        ShowBanner("CONTACT", true, Audio.CueFor(Audio.GameEvent.Contact));
+        BannerSub = sub;
+    }
+
     public Unit UnitAt(int x, int y)
     {
         foreach (var u in Players) if (u.Alive && u.X == x && u.Y == y) return u;
@@ -3213,6 +3260,7 @@ public partial class Game
     {
         Vision.Contacts.Clear();
         if (!Vision.Enabled) return;
+        foreach (var b in _bumped) if (b.Alive) Vision.Contacts.Add(b);
         foreach (var e in Enemies)
         {
             if (!e.Alive) continue;
@@ -3363,6 +3411,12 @@ public partial class Game
             // walking through collects too; the detour is the cost, not pixel-perfect stopping).
             if (CachePresent && !mover.IsVip && mover.X == CacheX && mover.Y == CacheY)
                 CollectIntelCache(mover);
+            // the walk that was cut short has arrived: say what stopped it
+            if (_walkContact is var (cm, cf, cx, cy) && mover == cm && mover.X == cx && mover.Y == cy)
+            {
+                _walkContact = null;
+                if (cf.Alive) MakeContact(cf, "a hostile blocks the way - move cut short");
+            }
         }
         // FUL-7: a DOWNED body being DRAGGED/EXTRACTed is a tile entry, but never a reaction
         // target — enemies do not direct-fire the downed (the same rule as Ai.Plan's filter; the
@@ -5076,7 +5130,7 @@ public partial class Game
     {
         if (Selected != null && Selected.Team == Team.Player && Selected.CanAct)
         {
-            Func<int, int, bool> blocked = (x, y) => IsOccupiedByOther(x, y, Selected);
+            Func<int, int, bool> blocked = (x, y) => KnownOccupied(x, y, Selected);
             MoveCost = Grid.CostMap(Selected.X, Selected.Y, blocked, out _cameFrom, Selected.MoveBudget * 2);
             ComputeThreat();
         }
@@ -6023,7 +6077,7 @@ public partial class Game
     bool ItemTargetOk(Unit u, int tx, int ty)
     {
         if (u.Item == ItemKind.Barricade)
-            return Grid.IsFloor(tx, ty) && !IsOccupiedByOther(tx, ty, u) && !EvacZone.Contains((tx, ty))
+            return Grid.IsFloor(tx, ty) && !KnownOccupied(tx, ty, u) && !EvacZone.Contains((tx, ty))
                    && !(HasTerminal && Terminal.x == tx && Terminal.y == ty)
                    && !(HasSabotage && SabotageSites.Contains((tx, ty)));
         return true;
@@ -6034,6 +6088,8 @@ public partial class Game
         var u = Selected;
         if (u == null || !u.CanAct || u.ItemCharge <= 0 || u.Item == ItemKind.None) return;
         if (Util.TileDist(u.X, u.Y, tx, ty) > ItemRange || !ItemTargetOk(u, tx, ty)) return;
+        if (u.Item == ItemKind.Barricade && StoppedShort(new List<(int x, int y)> { (tx, ty) }) is Unit there)
+        { ItemMode = false; MakeContact(there, "a hostile holds that tile - item kept"); return; }
         u.ItemCharge--;
         u.ActionsLeft = 0;            // a thrown item ends the turn, like a grenade
         Stats.RecordAction("ITEM:" + u.Item.ToString().ToUpperInvariant());   // W2 verb telemetry
@@ -6064,7 +6120,7 @@ public partial class Game
     {
         if (u == null || u.Team != Team.Player || !u.CanAct || u.ShovedThisTurn) return false;
         foreach (var e in Enemies)
-            if (e.Alive && Util.ChebyDist(u.X, u.Y, e.X, e.Y) <= ShoveReach) return true;
+            if (e.Alive && Util.ChebyDist(u.X, u.Y, e.X, e.Y) <= ShoveReach && (AutoPlay || Vision.Shows(e))) return true;
         return false;
     }
 
@@ -6311,7 +6367,7 @@ public partial class Game
         if (!straight) return false;
         int mx = u.X + Math.Sign(dx), my = u.Y + Math.Sign(dy);          // the tile we vault over
         if (!Grid.IsCover(mx, my)) return false;                         // must clear an actual cover tile
-        return Grid.IsFloor(tx, ty) && !IsOccupiedByOther(tx, ty, u);
+        return Grid.IsFloor(tx, ty) && !KnownOccupied(tx, ty, u);
     }
 
     void ToggleVault()
@@ -6329,6 +6385,8 @@ public partial class Game
     {
         if (!VaultTargetOk(Selected, tx, ty)) { VaultMode = false; return; }
         var u = Selected;
+        if (StoppedShort(new List<(int x, int y)> { (tx, ty) }) is Unit behind)
+        { VaultMode = false; MakeContact(behind, "a hostile behind the cover - no action spent"); return; }
         u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);   // 1 action; never ends the turn
         u.VaultsThisTurn++;                               // counted vs Combat.FieldCraftLimit (anti-loop)
         GrantFieldDrill(u);                               // FUL-6: FIELD DRILLS +1-move drill (proc at grant)
@@ -6357,6 +6415,18 @@ public partial class Game
         if (cost > Selected.ActionsLeft) return;
         var path = Grid.ReconstructPath(_cameFrom, Selected.X, Selected.Y, tx, ty);
         if (path.Count == 0) return;
+        // A hostile the scan never showed stands on the way. The walk ends on the last free tile before
+        // it (decided HERE, so the stride, the slipstream's end and a waking pod's claims all know the
+        // real destination, and nobody is ever stacked), and only the distance walked is charged.
+        var foe = StoppedShort(path);
+        if (foe != null)
+        {
+            if (path.Count == 0) { MakeContact(foe, "a hostile holds that tile - no action spent"); return; }
+            (tx, ty) = path[^1];
+            need = MoveCost[tx, ty] <= Selected.MoveBudget ? 1 : 2;
+            cost = slip ? slipCost : (blitz ? Math.Max(0, need - 1) : need);
+        }
+        _walkContact = foe != null ? (Selected, foe, tx, ty) : null;
         Selected.ActionsLeft -= cost;
         if (blitz) Selected.Blitz = false;
         if (slip) _slipDest = (tx, ty);                     // mark the silent move's destination (cleared on arrival)
@@ -7252,6 +7322,7 @@ public partial class Game
         ShoveMode = false; MarkMode = false; GrappleMode = false; PinMode = false; DragMode = false; VaultMode = false;
         Selected = null;
         MoveCost = null;
+        _bumped.Clear(); _walkContact = null;
         Phase = Phase.EnemyTurn;
         TickSiegeStrikes();                                      // charged artillery lands BEFORE any enemy acts / before reinforcements
         if (Objective == Objective.Defend) SpawnDefendWave();    // reinforcements assault the holdout

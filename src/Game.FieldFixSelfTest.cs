@@ -206,4 +206,130 @@ public partial class Game
         return (fails.Count == 0 ? $"FOGLEAKTEST: PASS [{perUnit} unit labels in 4 fought missions, none over an unseen hostile]"
                                  : "FOGLEAKTEST: FAIL\n  " + string.Join("\n  ", fails));
     }
+
+    /// A corridor one tile wide, walled with high cover, entered from its foot at (9,17). The mover
+    /// stands outside at (7,15) and cannot see in; `foe` stands inside on (9,foeY).
+    static (Game g, Unit u, Unit foe) FixCorridor(int foeY, bool scan)
+    {
+        Vision.Enabled = false;
+        var g = FixStage(36, 22, Objective.Eliminate, 41, 4);
+        g.Grid.ClearHazards();
+        for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++)
+        { g.Grid.Tiles[x, y] = TileType.Floor; g.Grid.Height[x, y] = 0; g.Grid.Smoke[x, y] = 0; }
+        for (int y = 5; y <= 16; y++) { g.Grid.Tiles[8, y] = TileType.HighCover; g.Grid.Tiles[10, y] = TileType.HighCover; }
+        g.Grid.Tiles[9, 4] = TileType.HighCover;
+        g.Grid.ResetCoverHp();
+        var u = g.Players[0]; u.X = 7; u.Y = 15; u.SyncPos(); u.ActionsLeft = 2; u.Mobility = 7;
+        for (int i = 1; i < g.Players.Count; i++) { g.Players[i].X = 0; g.Players[i].Y = i; g.Players[i].SyncPos(); }
+        var foe = g.Enemies[0]; foe.X = 9; foe.Y = foeY; foe.SyncPos(); foe.PodId = -1; foe.Alert = AlertLevel.Alert; foe.Hp = foe.MaxHp = 90;
+        g.Enemies.RemoveRange(1, g.Enemies.Count - 1);
+        g.SquadConcealed = false; g.Selected = u;
+        Vision.Enabled = scan; Vision.Reset(g.Grid);
+        FixLook(g);
+        g.RecomputeMoveCost();
+        return (g, u, foe);
+    }
+
+    static void FixLook(Game g) { Vision.Refresh(g.Grid, g.Players.Concat(g.Enemies).Where(x => x.Alive).ToList()); g.RefreshContacts(); }
+
+    /// Run the queue dry; returns how many frames two living units shared a tile.
+    static int FixPump(Game g)
+    {
+        int stacked = 0;
+        for (int i = 0; i < 3000 && g._anims.Count > 0; i++)
+        {
+            Raylib_cs.Raylib.PollInputEvents();
+            FixLook(g); g.Update(1 / 60f);
+            var live = g.Players.Concat(g.Enemies).Where(x => x.Alive).ToList();
+            if (live.Select(x => (x.X, x.Y)).Distinct().Count() != live.Count) stacked++;
+        }
+        return stacked;
+    }
+
+    /// The move range does not draw the hostiles you cannot see, and walking into one is a stop, not a stack.
+    public static string FogMoveSelfTest()
+    {
+        var fails = new List<string>();
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile;
+        bool v0 = Vision.Enabled;
+        int cut = 0, spent = 0;
+        try
+        {
+            // (A) the preview is the same board whether or not something is hiding in it
+            var (g, u, foe) = FixCorridor(13, scan: true);
+            if (Vision.Shows(foe)) fails.Add("(stage) the hostile in the corridor is visible");
+            if (g.MoveCost[9, 13] < 0) fails.Add("(A) a hole in the move range marks the hidden hostile's tile");
+            if (g.MoveCost[9, 12] < 0) fails.Add("(A) the tiles behind the hidden hostile are cut off");
+            // control: once it is on the picture it blocks, as ever
+            Vision.Contacts.Add(foe); g.RecomputeMoveCost();
+            if (g.MoveCost[9, 13] >= 0 || g.MoveCost[9, 12] >= 0) fails.Add("(A) a VISIBLE hostile no longer blocks the way");
+            Vision.Contacts.Clear(); g.RecomputeMoveCost();
+
+            // (B) walk past it: last free tile, nobody stacked, AP for the distance walked, CONTACT
+            int full = g.MoveCost[9, 11], atStop = g.MoveCost[9, 14], budget = u.MoveBudget;
+            g.IssueMove(9, 11);
+            int st = FixPump(g);
+            cut = 2 - u.ActionsLeft; spent = atStop;
+            if (st > 0) fails.Add($"(B) two units shared a tile for {st} frames");
+            if ((u.X, u.Y) != (9, 14)) fails.Add($"(B) the walk ended on ({u.X},{u.Y}), not on the last free tile (9,14)");
+            if (u.ActionsLeft != 2 - (atStop <= budget ? 1 : 2)) fails.Add($"(B) charged {2 - u.ActionsLeft} actions for {atStop} of a {full} move (budget {budget})");
+            if (g.BannerText != "CONTACT" || string.IsNullOrEmpty(g.BannerSub)) fails.Add($"(B) the player is told '{g.BannerText}' / '{g.BannerSub}'");
+            FixLook(g);
+            if (!Vision.Shows(foe)) fails.Add("(B) the hostile that stopped the walk is not on the picture");
+            if (g._slipDest != null) fails.Add("(B) a slipstream destination was left behind");
+
+            // (C) a dash cut down to a single move costs a single move
+            (g, u, foe) = FixCorridor(16, scan: true);
+            u.Mobility = 4; g.RecomputeMoveCost();
+            if (g.MoveCost[9, 14] > u.MoveBudget)
+            {
+                g.IssueMove(9, 14); FixPump(g);
+                if (u.ActionsLeft != 1) fails.Add($"(C) a dash stopped inside one move charged {2 - u.ActionsLeft}");
+            }
+            else fails.Add("(C) stage: the order is not a dash");
+
+            // (D) a silent move stays silent and still ends; an overwatching blocker still gets its shot
+            (g, u, foe) = FixCorridor(13, scan: true);
+            u.Slipstreaming = true; foe.OnOverwatch = true; foe.Ammo = 3;
+            g.IssueMove(9, 11); FixPump(g);
+            if (u.Slipstreaming || (u.X, u.Y) != (9, 14)) fails.Add($"(D) slipstream after a cut walk: still on={u.Slipstreaming} at ({u.X},{u.Y})");
+            if (!foe.OnOverwatch) fails.Add("(D) the slipstream drew fire");
+            (g, u, foe) = FixCorridor(13, scan: true);
+            u.Hp = u.MaxHp = 90; foe.OnOverwatch = true; foe.Ammo = 3;
+            g.IssueMove(9, 11); st = FixPump(g);
+            if (foe.OnOverwatch) fails.Add("(D) the hidden watcher never fired on the walk");
+            if (st > 0 || (u.X, u.Y) != (9, 14)) fails.Add($"(D) under overwatch the walk ended at ({u.X},{u.Y}), stacked={st}");
+
+            // (E) blocked on the first step: contact, and nothing spent
+            (g, u, foe) = FixCorridor(13, scan: true);
+            u.X = 9; u.Y = 14; u.SyncPos(); Vision.Contacts.Clear();
+            for (int y = 12; y <= 15; y++) g.Grid.Smoke[9, y] = 3;
+            Vision.Reset(g.Grid); FixLook(g); g.RecomputeMoveCost();
+            if (!Vision.Shows(foe))
+            {
+                g.IssueMove(9, 12); st = FixPump(g);
+                if (u.ActionsLeft != 2 || (u.X, u.Y) != (9, 14) || g.BannerText != "CONTACT") fails.Add($"(E) actions={u.ActionsLeft} at ({u.X},{u.Y}) banner='{g.BannerText}'");
+                FixLook(g); g.RecomputeMoveCost();
+                if (g.MoveCost[9, 13] >= 0) fails.Add("(E) the same blocked order is offered again");
+            }
+
+            // (F) a vault over cover onto a hidden hostile
+            (g, u, foe) = FixCorridor(15, scan: true);
+            if (!g.VaultTargetOk(u, 9, 15)) fails.Add("(F) the vault verb refuses the landing and so names the hostile behind the wall");
+            g.IssueVault(9, 15); st = FixPump(g);
+            if (st > 0 || (u.X, u.Y) != (7, 15) || u.ActionsLeft != 2 || u.VaultsThisTurn != 0) fails.Add($"(F) vault onto a hidden hostile: at ({u.X},{u.Y}) actions={u.ActionsLeft} stacked={st}");
+            if (g.BannerText != "CONTACT") fails.Add($"(F) the player is told '{g.BannerText}'");
+
+            // (G) the autopilot and the scan-off game plan on the truth, exactly as before
+            foreach (bool scan in new[] { false, true })
+            {
+                (g, u, foe) = FixCorridor(13, scan);
+                g.AutoPlay = scan; g.RecomputeMoveCost();
+                if (g.MoveCost[9, 13] >= 0 || g.MoveCost[9, 12] >= 0) fails.Add($"(G) scan={scan} autopilot={scan}: the hostile no longer blocks");
+            }
+        }
+        finally { Vision.Enabled = v0; Vision.Contacts.Clear(); Cfg.SetBoard(w0, h0, t0); }
+        return (fails.Count == 0 ? $"FOGMOVETEST: PASS [walk cut at cost {spent}, {cut} action charged]"
+                                 : "FOGMOVETEST: FAIL\n  " + string.Join("\n  ", fails));
+    }
 }

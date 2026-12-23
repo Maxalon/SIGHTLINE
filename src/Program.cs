@@ -1090,6 +1090,14 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FOGMOVETEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "fogmovetest");
+            Console.WriteLine(Game.FogMoveSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EXTRACTIONTEST") == "1")
         {
             Console.WriteLine(Game.ExtractionSelfTest());
