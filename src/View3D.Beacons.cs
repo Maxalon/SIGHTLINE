@@ -78,7 +78,7 @@ public static partial class View3D
         foreach (var b in Beacons(g))
         {
             int tx = (int)b.At.X, ty = (int)b.At.Y;
-            var w = new Vector3(b.At.X, TierH * g.Grid.HeightAt(tx, ty) + 0.05f, b.At.Y);
+            var w = new Vector3(b.At.X, GroundY(g.Grid, tx, ty) + 0.05f, b.At.Y);
             var p = ToScreen(w, cam);
             if (!Raylib.CheckCollisionPointRec(p, view)) { if (!(b.Minor && b.Ink.Equals(Pal.Good))) EdgeArrow(g, b, p, view); continue; }     // done: nowhere to go
             if (b.ArrowOnly) continue;

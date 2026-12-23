@@ -239,6 +239,8 @@ public abstract class MissionCodec
         public override void Fill(object into, object from) { var l = (List<T>)into; l.Clear(); if (from != null) l.AddRange((List<T>)from); }
     }
 
+    // Sets and maps are rebuilt as they are written, the empty ones too: one that was emptied by Remove still hands
+    // its old slots out last first, and would then walk in another order than its loaded copy.
     sealed class Set<T> : MissionCodec
     {
         MissionCodec _c;
@@ -246,7 +248,7 @@ public abstract class MissionCodec
         public override void Write(Enc e, object v)
         {
             if (!e.Fresh(v)) return;
-            var s = (HashSet<T>)v; if (!e.RulesOnly && s.Count > 0) { var all = s.ToArray(); s.Clear(); foreach (var x in all) s.Add(x); }
+            var s = (HashSet<T>)v; if (!e.RulesOnly) { var all = s.ToArray(); s.Clear(); foreach (var x in all) s.Add(x); }
             e.W.Write(s.Count); string p = e.Path; int i = 0;
             foreach (var x in s) { if (e.Trace != null) e.Path = $"{p}{{{i++}}}"; _c.Write(e, x); }
             e.Path = p;
@@ -268,7 +270,7 @@ public abstract class MissionCodec
         public override void Write(Enc e, object v)
         {
             if (!e.Fresh(v)) return;
-            var m = (Dictionary<K, V>)v; if (!e.RulesOnly && m.Count > 0) { var all = m.ToArray(); m.Clear(); foreach (var kv in all) m[kv.Key] = kv.Value; }
+            var m = (Dictionary<K, V>)v; if (!e.RulesOnly) { var all = m.ToArray(); m.Clear(); foreach (var kv in all) m[kv.Key] = kv.Value; }
             e.W.Write(m.Count); string p = e.Path; int i = 0;
             foreach (var kv in m)
             {

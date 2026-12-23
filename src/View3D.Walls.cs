@@ -29,22 +29,22 @@ public static partial class View3D
         {
             int tx = (int)MathF.Floor(x), tz = (int)MathF.Floor(z), sx = tx, sz = tz;
             if (!gr.InBounds(tx, tz)) return;
-            for (float s = 0.04f; h + s * rise < HighH; s += 0.04f)
+            for (float s = 0.04f; h + s * rise < HighH + (gr.Levels ? TierH * Heights.Max : 0f); s += 0.04f)
             {
                 int nx = (int)MathF.Floor(x + dx * s), nz = (int)MathF.Floor(z + dz * s);
-                if (nx != tx && gr.EdgeV[Math.Max(nx, tx), tz] != EdgeKind.None) _glassEdge.Add((true, Math.Max(nx, tx), tz));
+                if (nx != tx && gr.EdgeV[Math.Max(nx, tx), tz] != EdgeKind.None && h + s * rise < HighH) _glassEdge.Add((true, Math.Max(nx, tx), tz));
                 if (!gr.InBounds(nx, tz)) return;
-                if (nz != tz && gr.EdgeH[nx, Math.Max(nz, tz)] != EdgeKind.None) _glassEdge.Add((false, nx, Math.Max(nz, tz)));
+                if (nz != tz && gr.EdgeH[nx, Math.Max(nz, tz)] != EdgeKind.None && h + s * rise < HighH) _glassEdge.Add((false, nx, Math.Max(nz, tz)));
                 if (!gr.InBounds(nx, nz)) return;
                 tx = nx; tz = nz;
-                if ((tx, tz) != (sx, sz) && gr.Tiles[tx, tz] == TileType.HighCover) _glassTile.Add((tx, tz));
+                if ((tx, tz) != (sx, sz) && gr.Tiles[tx, tz] == TileType.HighCover && h + s * rise < HighH + TierH * KnownH(gr, tx, tz)) _glassTile.Add((tx, tz));
             }
         }
         void Look(float cx, float cz, float h)
         {
             From(cx, cz, h); From(cx - 0.33f, cz, h); From(cx + 0.33f, cz, h); From(cx, cz - 0.33f, h); From(cx, cz + 0.33f, h);
         }
-        void Tile(int x, int y) { if (gr.InBounds(x, y)) Look(x + 0.5f, y + 0.5f, TierH * gr.HeightAt(x, y)); }
+        void Tile(int x, int y) { if (gr.InBounds(x, y)) Look(x + 0.5f, y + 0.5f, GroundY(gr, x, y)); }
         foreach (var u in AllUnits(g))
             if (u.Alive && Vision.Shows(u)) { var w = ChipWorld(gr, u); Look(w.X, w.Z, w.Y); }
         if (g.HoverValid && Vision.At(g.HoverX, g.HoverY) != Vision.Unseen) Tile(g.HoverX, g.HoverY);

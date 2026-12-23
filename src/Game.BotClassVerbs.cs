@@ -75,7 +75,7 @@ public partial class Game
                 var before = mates.Select(p => FollowShot(p, out _)).ToList(); float fire0 = Fire();
                 foreach (var (sx, sy) in spots)
                 {
-                    var hit = Enemies.Where(e => e.Alive && e.Active && Util.ChebyDist(e.X, e.Y, sx, sy) <= BreachRadius).Select(e => (e, ow: e.OnOverwatch, hk: e.Hunkered, daz: e.HasStatus(StatusKind.Disoriented))).ToList();
+                    var hit = Enemies.Where(e => e.Alive && e.Active && Grid.Near(sx, sy, e.X, e.Y, BreachRadius)).Select(e => (e, ow: e.OnOverwatch, hk: e.Hunkered, daz: e.HasStatus(StatusKind.Disoriented))).ToList();
                     if (hit.Count == 0) continue;
                     var undo = SaveTile(sx, sy); BlowOpen(sx, sy);
                     float v = 0;
@@ -369,7 +369,7 @@ public partial class Game
         {
             if (!e.Alive || !e.Active || e.Pinned > 0 || (dx != 0 || dy != 0) && !InConeDir(u.X, u.Y, dx, dy, e.X, e.Y)) continue;
             float d = Util.TileDist(u.X, u.Y, e.X, e.Y); if (d > u.Weapon.MaxRange + e.Mobility) continue;
-            bool seen = d <= u.Weapon.MaxRange && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y);
+            bool seen = d <= u.Weapon.MaxRange && Grid.CanSee(u.X, u.Y, e.X, e.Y);
             float s = SearchShotValue(u, u.X, u.Y, e, false, mod) * (seen ? 0.45f : 0.25f);      // it may stay put, or come another way
             for (int k = 0; k <= again; k++) { v.Add(s); s *= 0.75f; }                           // and be shot at again on its next tile
         }

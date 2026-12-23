@@ -78,7 +78,7 @@ public partial class Game
     {
         foreach (var p in Players)
             if (p.Alive && Util.TileDist(p.X, p.Y, g.X, g.Y) <= p.Weapon.MaxRange
-                && Grid.HasLineOfSight(p.X, p.Y, g.X, g.Y, Grid.HeightAt(p.X, p.Y) - Grid.HeightAt(g.X, g.Y) >= 2)) return true;
+                && Grid.CanSee(p.X, p.Y, g.X, g.Y)) return true;
         return false;
     }
 
@@ -161,7 +161,7 @@ public partial class Game
     }
 
     // ══════════════════ the one-step search ══════════════════
-    const float WExposure = 1.6f, WGoal = 0.35f, WKill = 7f, WWake = 6f, WReturn = 2.5f;
+    const float WExposure = 1.6f, WGoal = 0.35f, WKill = 7f, WWake = 6f, WReturn = 2.5f, WHigh = 1.5f;
     readonly Dictionary<(Unit, int, int), int> _wasAt = new();   // tile -> the turn a soldier left it
 
     int _goalKey = -1; Grid _goalGrid; int _goalTurn; int[,] _goalMap;
@@ -169,7 +169,7 @@ public partial class Game
     {
         int k = gy * 1000 + gx;
         if (_goalKey != k || _goalMap == null || _goalTurn != _turnCount || !ReferenceEquals(_goalGrid, Grid) || _goalMap.GetLength(0) != Grid.W)
-        { _goalKey = k; _goalGrid = Grid; _goalTurn = _turnCount; _goalMap = Grid.CostMap(gx, gy, null, out _, 99999); }
+        { _goalKey = k; _goalGrid = Grid; _goalTurn = _turnCount; _goalMap = Grid.CostMap(gx, gy, null, out _, 99999, toward: true); }
         return _goalMap;
     }
 
@@ -286,6 +286,9 @@ public partial class Game
                         float d = Util.TileDist(x, y, e.X, e.Y);
                         if (d <= SightRange && Util.TileDist(u.X, u.Y, e.X, e.Y) > d && Grid.HasLineOfSight(x, y, e.X, e.Y)) { g -= WWake; break; }
                     }
+                    // next turn's shots from up there: the high ground is worth holding, not only shooting from
+                    if (Grid.Levels && Grid.Height[x, y] > 0 && foes.Any(e => Grid.HeightAt(e.X, e.Y) < Grid.Height[x, y]
+                        && Util.TileDist(x, y, e.X, e.Y) <= u.Weapon.MaxRange && Grid.CanSee(x, y, e.X, e.Y))) g += WHigh;
                     // walking back to a tile left in the last three turns is how a soldier paces
                     if (_wasAt.TryGetValue((u, x, y), out int left) && _turnCount - left <= 3) g -= WReturn;
                 }
@@ -304,7 +307,7 @@ public partial class Game
                     foreach (var e in Enemies)
                     {
                         if (!e.Alive || Warded(e) || (!e.Active && e != Hvt) || Util.TileDist(x, y, e.X, e.Y) > u.Weapon.MaxRange) continue;
-                        if (!Grid.HasLineOfSight(x, y, e.X, e.Y, Grid.HeightAt(x, y) - Grid.HeightAt(e.X, e.Y) >= 2)) continue;
+                        if (!Grid.CanSee(x, y, e.X, e.Y)) continue;
                         float sv = SearchShotValue(u, x, y, e, u.FiredThisTurn && !u.RunGun);
                         float end = -WExposure * Incoming(u, x, y, true, false, sv > 6 && e.Hp <= u.Weapon.DmgMin ? e : null) + g;
                         if (left >= 2) end = Math.Max(end, duck);

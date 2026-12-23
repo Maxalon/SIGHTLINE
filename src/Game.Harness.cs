@@ -11909,8 +11909,7 @@ public partial class Game
                 {
                     if (!e.Alive) continue;
                     if (Util.TileDist(u.X, u.Y, e.X, e.Y) > u.Weapon.MaxRange) continue;
-                    bool commanding = Grid.HeightAt(u.X, u.Y) - Grid.HeightAt(e.X, e.Y) >= 2;
-                    if (!Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y, commanding)) continue;
+                    if (!Grid.CanSee(u.X, u.Y, e.X, e.Y)) continue;
                     float v = ShotValue(Combat.ComputeOdds(Grid, u, e), e);
                     shotVals++;
                     if (v <= 0f) fails.Add($"shotValueNotPositive:{v}");
@@ -12046,8 +12045,7 @@ public partial class Game
             {
                 if (!e.Alive || (e == Vip && CaptiveLocked)) continue;
                 if (Util.TileDist(u.X, u.Y, e.X, e.Y) > u.Weapon.MaxRange) continue;
-                bool commanding = Grid.HeightAt(u.X, u.Y) - Grid.HeightAt(e.X, e.Y) >= 2;
-                if (!Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y, commanding)) continue;
+                if (!Grid.CanSee(u.X, u.Y, e.X, e.Y)) continue;
                 float v = ShotValue(Combat.ComputeOdds(Grid, u, e), e);
                 vals.Add(v);
                 if (v > best) best = v;

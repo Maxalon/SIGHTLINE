@@ -20828,3 +20828,23 @@ wears it on the LOADOUT board, and it is lost with its owner.
   being carried (43 of 356). Balance was not re-measured on the merged tree; the save draws no dice.
 - **Restore:** `SIGHTLINE_THROWCOST`, `_CARRY`, `_TRAVERSE`, `_VERBMERGE`, `_GEARSLOTS` `=0`. The identity checks predate the
   asset fix. Tables: `docs/measurements/power-steps45-2026-12/`.
+
+## THE BOARD GOES UP (2026-12-23, program wave 6 part 2, base `c60a38da`)
+
+Missions 3-10 have ground on four levels: hills, terraces and solid blocks with a roof you fight on, reached only by
+ramps and ladders and left over any edge. Rules and reasons: DESIGN 6.7, `src/Levels.cs`. One sight rule (`Grid.CanSee`)
+and one reach rule (`Grid.Near`) replaced the scattered height checks first, as a proven no-op. Missions 1-2 are unchanged.
+
+- **Measured on its own base, n=160 paired, height off to on:** campaign wins flat (search h0 55.6 to 54.4, held-out slots
+  48.1 to 51.9, h4 22.5 to 21.2; greedy 16.2 and 0.6 both ways). Shots meeting cover rose from 21-24% to 30-34%; the extra
+  is LOW cover. The search bot's weight for standing above a target was tuned on slots 0-119, so only the held-out row is
+  out of sample. At its first weight height cost it 56.7 to 45.0 (n=120): a player who ignores height may find it harder.
+- **Found on the way:** a write rebuilds every set and map so that the live game and its loaded copy walk them in one order,
+  but it skipped empty ones, and one emptied by Remove still hands out its old slots last first. The new boards made that
+  show in two places. Fixed in `MissionCodec.cs`, for all of them.
+- **At the merge with the rookie bar:** the newer verbs did not know about levels. A TRAVERSE hop now stays on one level;
+  GRAPPLE still never pulls up, but its shove half works on somebody a step below; TEND lifts and lays down within one
+  level; the targeting preview draws on raised ground and leaves out tiles the blast does not reach. HEIGHTTEST has a
+  case for each rule and went red with each one removed. Balance was NOT re-measured on the merged tree.
+- **Not seen:** drops, falls and climbs in motion; the LEVELS field tip on screen; frame rate on a real GPU.
+- **Restore:** `SIGHTLINE_HEIGHT=0`. Tables: `docs/measurements/height-2026-12/`.

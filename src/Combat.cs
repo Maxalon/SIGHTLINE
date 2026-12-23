@@ -286,7 +286,7 @@ public static class Combat
 
         // high ground sees over LOW cover; a commanding 2-tier advantage sees over HIGH
         // cover too (firing down negates the target's cover; it reads as fully exposed).
-        bool seesOver = ignoresCover || syndicateLowSee || (highGround && (cover.Level == 1 || heightAdv >= 2));
+        bool seesOver = ignoresCover || syndicateLowSee || (highGround && (cover.Level == 1 || heightAdv >= 2 && !grid.Levels));
         int coverLevel = seesOver ? 0 : cover.Level;
         int coverDef = seesOver ? 0 : cover.Defense;   // cover.Defense is already halved when partial
         bool flanked = cover.Flanked && !seesOver;
@@ -302,7 +302,7 @@ public static class Combat
         }
 
         // DIG IN: low cover from every side, for the gunner and whoever kneels beside them
-        bool dug = coverLevel == 0 && !a.Piercing && DugCover(d);
+        bool dug = coverLevel == 0 && !a.Piercing && !highGround && DugCover(grid, d);
         if (dug) { coverLevel = 1; coverDef = 20; flanked = false; partial = false; seesOver = false; }
 
         var sum = new ShotSum { Lines = lines, NoCrit = d.Hunkered };   // hunkered can't be crit
@@ -317,7 +317,8 @@ public static class Combat
             sum.Add(dug ? "DUG IN" : cover.Foliage && coverLevel == 1 ? "UNDERGROWTH" : (partial ? "PARTIAL " : "") + (coverLevel == 2 ? "HIGH COVER" : "LOW COVER"),
                     -coverDef, 0, cover.Foliage && coverLevel == 1 ? $"past {Terrain.FoliageMinDist} tiles" : null);
         if (coverLevel == 0) sum.Add("EXPOSED", 0, ExposedCrit);
-        if (highGround) sum.Add("HIGH GROUND", HighGroundAim, HighGroundCrit);
+        if (highGround) sum.Add("HIGH GROUND", HighGroundAim, HighGroundCrit, grid.Levels && lines != null ? $"{heightAdv} up" : null);
+        else if (heightAdv < 0 && grid.Levels) sum.Add("TARGET IS ABOVE", 0, 0, "no height bonus");
         if (seesOver) sum.Add("OVER COVER", 0, 0, cover.Level == 0 ? null : "ignores it");
 
         // the shooter's stance and state
@@ -527,11 +528,11 @@ public static class Combat
     // DIG IN stacks with bought armour only up to a cap: three points on top of plates would be nobody's problem.
     public const int DugArmor = 2, DugArmorCap = 4;
     /// Dug in, or beside a squadmate who is.
-    public static bool DugCover(Unit d)
+    public static bool DugCover(Grid grid, Unit d)
     {
         if (d.Team != Team.Player) return false;
         if (d.DugIn) return true;
-        foreach (var p in AllUnits) if (p != d && p.DugIn && p.Alive && !p.Downed && p.Team == d.Team && Util.ChebyDist(p.X, p.Y, d.X, d.Y) <= 1) return true;
+        foreach (var p in AllUnits) if (p != d && p.DugIn && p.Alive && !p.Downed && p.Team == d.Team && grid.Near(p.X, p.Y, d.X, d.Y, 1)) return true;
         return false;
     }
 

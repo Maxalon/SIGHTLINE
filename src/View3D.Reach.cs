@@ -63,7 +63,6 @@ public static partial class View3D
         for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
         {
             if (!has(x, y)) continue;
-            float h = TierH * g.HeightAt(x, y) + 0.055f;
             foreach (var (dx, dy) in Side)
             {
                 if (has(x + dx, y + dy) || skip != null && skip(x, y)) continue;
@@ -73,14 +72,15 @@ public static partial class View3D
                     if (!has(x + ax * s, y + ay * s)) return 0.5f - inset;           // the outline turns away
                     return has(x + ax * s + dx, y + ay * s + dy) ? 0.5f + inset : 0.5f;   // turns out / runs on
                 }
-                var o = new Vector3(x + 0.5f + dx * (0.5f - inset), h, y + 0.5f + dy * (0.5f - inset));
+                var o = new Vector3(x + 0.5f + dx * (0.5f - inset), 0f, y + 0.5f + dy * (0.5f - inset));
                 var along = new Vector3(ax, 0, ay);
                 Vector3 a = o - along * End(-1), b = o + along * End(1);
-                if (!dashed) { Wire.Stroke(a, b, px, c); continue; }
+                Vector3 On(Vector3 p) => p with { Y = SurfaceY(g, x, y, p.X, p.Z) + 0.055f };
+                if (!dashed) { Wire.Stroke(On(a), On(b), px, c); continue; }
                 for (float t = -0.5f; t < 0.5f; t += 1f / 3f)                        // in step from tile to tile
                 {
                     float s0 = MathF.Max(t + 0.06f, -End(-1)), s1 = MathF.Min(t + 0.27f, End(1));
-                    if (s1 > s0) Wire.Stroke(o + along * s0, o + along * s1, px, c);
+                    if (s1 > s0) Wire.Stroke(On(o + along * s0), On(o + along * s1), px, c);
                 }
             }
         }
@@ -91,7 +91,7 @@ public static partial class View3D
     /// The ground half, inside BeginMode3D and under the units.
     static void DrawOverlays(Game g)
     {
-        float Top(int x, int y) => TierH * g.Grid.HeightAt(x, y) + 0.045f;
+        float Top(int x, int y) => GroundY(g.Grid, x, y) + 0.045f;
         _reach = null;
         bool live = g.IsPlayerInteractive();
         if (live && Reaching(g))
@@ -101,7 +101,7 @@ public static partial class View3D
             byte R(int x, int y) => g.Grid.InBounds(x, y) ? r[x, y] : Out;
             var ink = Pal.Mix(Pal.Friend, Color.White, 0.15f);
             for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++)
-                if (r[x, y] == Move && g.Grid.IsFloor(x, y)) GroundQuad(x, y, Top(x, y) - 0.012f, 0f, Fade(Pal.Friend, 0.055f * dim));
+                if (r[x, y] == Move && g.Grid.IsFloor(x, y)) SurfaceQuad(g.Grid, x, y, 0.033f, 0f, Fade(Pal.Friend, 0.055f * dim));
             Contour(g.Grid, (x, y) => R(x, y) != Out, (x, y) => R(x, y) == Move, 0.07f, 2.4f, Fade(ink, 0.70f * dim), dashed: true);
             Contour(g.Grid, (x, y) => R(x, y) == Move, null, 0.07f, 3.0f, Fade(ink, 0.95f * dim), dashed: false);
         }
@@ -126,26 +126,37 @@ public static partial class View3D
         if (g.HoverValid && Vision.At(g.HoverX, g.HoverY) != Vision.Unseen && g.SeenUnitAt(g.HoverX, g.HoverY) == null)
         {
             var c = g.KbCursor ? Pal.Accent : Pal.Txt;
-            Corners(g.HoverX, g.HoverY, Top(g.HoverX, g.HoverY) + 0.012f, 0.03f, 0.28f, 3f, c);
-            if (g.PathPreview.Count > 0) GroundQuad(g.HoverX, g.HoverY, Top(g.HoverX, g.HoverY), 0.05f, Fade(Pal.Friend, 0.16f));
+            Corners(g.Grid, g.HoverX, g.HoverY, 0.057f, 0.03f, 0.28f, 3f, c);
+            if (g.PathPreview.Count > 0) SurfaceQuad(g.Grid, g.HoverX, g.HoverY, 0.045f, 0.05f, Fade(Pal.Friend, 0.16f));
         }
-        else if (g.HoverValid && g.KbCursor) Corners(g.HoverX, g.HoverY, Top(g.HoverX, g.HoverY) + 0.012f, 0.03f, 0.28f, 3f, Pal.Accent);
+        else if (g.HoverValid && g.KbCursor) Corners(g.Grid, g.HoverX, g.HoverY, 0.057f, 0.03f, 0.28f, 3f, Pal.Accent);
         if (live) DrawDoomed(g);
         foreach (var u in g.Players) if (u.DugIn && u.Alive) DrawParapet(g, u);
     }
 
-    /// DIG IN: a knee-high bank round the square it covers, open at the corners.
+    /// DIG IN: a knee-high bank round the ground it covers.
     static void DrawParapet(Game g, Unit u)
     {
-        float y = TierH * g.Grid.HeightAt(u.X, u.Y) + 0.04f, x0 = u.X - 0.95f, x1 = u.X + 1.95f, z0 = u.Y - 0.95f, z1 = u.Y + 1.95f, c = 0.55f, h = 0.20f;
-        void Bank(Vector3 a, Vector3 b)
+        const float h = 0.20f, cut = 0.42f, back = 0.05f;
+        var up = new Vector3(0, h, 0);
+        bool In(int x, int y) => g.Grid.InBounds(x, y) && g.Grid.Near(u.X, u.Y, x, y, 1);
+        for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++)
         {
-            var up = new Vector3(0, h, 0);
-            Wire.Stroke(a, b, 3f, Fade(Pal.Good, 0.85f)); Wire.Stroke(a + up, b + up, 3f, Pal.Good); Wire.Stroke(a, a + up, 3f, Pal.Good); Wire.Stroke(b, b + up, 3f, Pal.Good);
-            for (int i = 1; i < 4; i++) { var p = Vector3.Lerp(a, b, i / 4f); Wire.Stroke(p, p + up, 1.6f, Fade(Pal.Good, 0.6f)); }
+            if (!In(x, y)) continue;
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                if (In(x + dx, y + dy)) continue;
+                // open at the corners
+                float lo = In(x - dy, y - dx) ? 0f : cut, hi = In(x + dy, y + dx) ? 1f : 1f - cut;
+                if (dx + dy < 0) (lo, hi) = (1f - hi, 1f - lo);
+                float ox = dx > 0 ? 1f - back : back, oz = dy > 0 ? 1f - back : back;
+                Vector3 P(float k) { float px = x + (dx != 0 ? ox : k), pz = y + (dy != 0 ? oz : k); return new(px, SurfaceY(g.Grid, x, y, px, pz) + 0.04f, pz); }
+                Vector3 a = P(lo), b = P(hi);
+                Wire.Stroke(a, b, 3f, Fade(Pal.Good, 0.85f)); Wire.Stroke(a + up, b + up, 3f, Pal.Good);
+                if (lo > 0f) Wire.Stroke(a, a + up, 3f, Pal.Good); if (hi < 1f) Wire.Stroke(b, b + up, 3f, Pal.Good);
+                for (float k = 0.25f; k < 1f; k += 0.5f) if (k > lo && k < hi) { var p = P(k); Wire.Stroke(p, p + up, 1.6f, Fade(Pal.Good, 0.6f)); }
+            }
         }
-        Bank(new(x0 + c, y, z0), new(x1 - c, y, z0)); Bank(new(x0 + c, y, z1), new(x1 - c, y, z1));
-        Bank(new(x0, y, z0 + c), new(x0, y, z1 - c)); Bank(new(x1, y, z0 + c), new(x1, y, z1 - c));
     }
 
     /// The cover and walls an armed verb would take down, drawn as the solids they are about to stop being.
@@ -165,20 +176,20 @@ public static partial class View3D
         void Box(float x0, float z0, float x1, float z1, float y, float h) => Frame(new(x0, y, z0), new(x1, y, z0), new(x1, y, z1), new(x0, y, z1), h);
         if (v.Tiles != null) foreach (var (x, y) in v.Tiles(g, u, g.TgtX, g.TgtY))
         {
-            float lo = TierH * g.Grid.HeightAt(x, y) + 0.03f;
-            if (!g.Grid.IsCover(x, y)) Corners(x, y, lo + 0.03f, 0.05f, 0.9f, 2.4f, c);
+            float lo = GroundY(g.Grid, x, y) + 0.03f;
+            if (!g.Grid.IsCover(x, y)) Corners(g.Grid, x, y, 0.06f, 0.05f, 0.9f, 2.4f, c);
             else Box(x + 0.02f, y + 0.02f, x + 0.98f, y + 0.98f, lo, (g.Grid.Tiles[x, y] == TileType.HighCover ? HighH : LowH) + 0.05f);
         }
         if (v.Through != null && g.TgtUnit is { } hit)
         {
             // through the wall and out of the other side, at the height of a chest
-            Vector3 a = new(u.X + 0.5f, TierH * g.Grid.HeightAt(u.X, u.Y) + 0.5f, u.Y + 0.5f), way = Vector3.Normalize(new Vector3(hit.X - u.X, 0, hit.Y - u.Y));
-            var b = a + way * v.Through(g, u);
-            Wire.Stroke(a, b, 9f, Fade(v.Ink(), 0.30f)); Wire.Stroke(a, b, 3f, c);
+            Vector3 a = new(u.X + 0.5f, GroundY(g.Grid, u.X, u.Y) + 0.5f, u.Y + 0.5f), m = new(hit.X + 0.5f, GroundY(g.Grid, hit.X, hit.Y) + 0.5f, hit.Y + 0.5f);
+            var flat = new Vector3(m.X - a.X, 0, m.Z - a.Z); var b = m + Vector3.Normalize(flat) * MathF.Max(0f, v.Through(g, u) - flat.Length());
+            foreach (var (p, q) in new[] { (a, m), (m, b) }) { Wire.Stroke(p, q, 9f, Fade(v.Ink(), 0.30f)); Wire.Stroke(p, q, 3f, c); }
         }
         if (v.Path != null)
         {
-            var who = g.TgtUnit ?? u; Vector3 At(int x, int y) => new(x + 0.5f, TierH * g.Grid.HeightAt(x, y) + 0.10f, y + 0.5f);
+            var who = g.TgtUnit ?? u; Vector3 At(int x, int y) => new(x + 0.5f, GroundY(g.Grid, x, y) + 0.10f, y + 0.5f);
             var from = At(who.X, who.Y); var way = Vector3.Zero; (int x, int y) end = (who.X, who.Y);
             foreach (var (x, y) in v.Path(g, u, g.TgtX, g.TgtY))
             {
@@ -189,23 +200,24 @@ public static partial class View3D
             {
                 var side = new Vector3(-way.Z, 0, way.X);
                 Wire.Stroke(from, from - way * 0.34f + side * 0.26f, 7f, v.Ink()); Wire.Stroke(from, from - way * 0.34f - side * 0.26f, 7f, v.Ink());
-                Corners(end.x, end.y, TierH * g.Grid.HeightAt(end.x, end.y) + 0.05f, 0.05f, 0.3f, 4f, c);
+                Corners(g.Grid, end.x, end.y, 0.05f, 0.05f, 0.3f, 4f, c);
             }
         }
         if (v.Walls != null) foreach (var e in v.Walls(g, u, g.TgtX, g.TgtY))
         {
-            float lo = TierH * g.Grid.HeightAt(g.TgtX, g.TgtY) + 0.03f, h = (g.Grid.KindOf(e) == EdgeKind.High ? HighH : LowH) + 0.05f;
+            float lo = GroundY(g.Grid, g.TgtX, g.TgtY) + 0.03f, h = (g.Grid.KindOf(e) == EdgeKind.High ? HighH : LowH) + 0.05f;
             if (e.Vertical) Box(e.X - 0.09f, e.Y, e.X + 0.09f, e.Y + 1f, lo, h); else Box(e.X, e.Y - 0.09f, e.X + 1f, e.Y + 0.09f, lo, h);
         }
     }
 
-    static void Corners(int x, int y, float h, float inset, float len, float px, Color c)
+    static void Corners(Grid g, int x, int y, float h, float inset, float len, float px, Color c)
     {
         for (int k = 0; k < 4; k++)
         {
             float sx = (k & 1) == 0 ? 1 : -1, sz = (k & 2) == 0 ? 1 : -1;
-            var p = new Vector3(x + 0.5f - sx * (0.5f - inset), h, y + 0.5f - sz * (0.5f - inset));
-            Wire.Stroke(p, p + new Vector3(sx * len, 0, 0), px, c); Wire.Stroke(p, p + new Vector3(0, 0, sz * len), px, c);
+            var p = new Vector3(x + 0.5f - sx * (0.5f - inset), 0f, y + 0.5f - sz * (0.5f - inset));
+            Vector3 On(Vector3 q) => q with { Y = SurfaceY(g, x, y, q.X, q.Z) + h };
+            Wire.Stroke(On(p), On(p + new Vector3(sx * len, 0, 0)), px, c); Wire.Stroke(On(p), On(p + new Vector3(0, 0, sz * len)), px, c);
         }
     }
 
@@ -220,7 +232,7 @@ public static partial class View3D
         return true;
     }
 
-    static bool Sees(Grid g, int x, int y, int tx, int ty) => g.HasLineOfSight(x, y, tx, ty, g.HeightAt(x, y) - g.HeightAt(tx, ty) >= 2);
+    static bool Sees(Grid g, int x, int y, int tx, int ty) => g.CanSee(x, y, tx, ty);
 
     /// Hostiles the selected soldier could fire on from a tile, by the rule `CanTarget` uses. Harness-readable.
     public static List<(Unit foe, bool flanked)> TargetsFrom(Game g, int x, int y)
@@ -237,7 +249,7 @@ public static partial class View3D
     static void DrawSightLines(Game g, Camera3D cam)
     {
         if (!Weighed(g, out int x, out int y) || g.PathPreview.Count == 0) return;
-        var a = ToScreen(TileWorld(x, y, TierH * g.Grid.HeightAt(x, y) + 0.5f), cam);
+        var a = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y) + 0.5f), cam);
         foreach (var (e, flanked) in TargetsFrom(g, x, y))
         {
             var m = MarkerAt(g.Grid, e, cam);
@@ -264,9 +276,9 @@ public static partial class View3D
         {
             int nx = x + dx, ny = y + dy;
             int lvl = Edges.CoverLevel(g.Grid.EdgeBetween(x, y, nx, ny));
-            if (g.Grid.InBounds(nx, ny)) lvl = Math.Max(lvl, g.Grid.Tiles[nx, ny] == TileType.HighCover ? 2 : g.Grid.Tiles[nx, ny] == TileType.LowCover ? 1 : 0);
+            if (g.Grid.InBounds(nx, ny)) lvl = g.Grid.SideCover(x, y, nx, ny, lvl);
             if (lvl == 0) continue;
-            var c = ToScreen(new Vector3(x + 0.5f + dx * 0.46f, TierH * g.Grid.HeightAt(x, y) + 0.28f, y + 0.5f + dy * 0.46f), cam);
+            var c = ToScreen(new Vector3(x + 0.5f + dx * 0.46f, GroundY(g.Grid, x, y) + 0.28f, y + 0.5f + dy * 0.46f), cam);
             Shield(c, Util.Clamp(px * 0.17f, 7f, 11f), lvl == 2, Fade(red ? Pal.Foe : Pal.Txt, here ? 0.75f : 1f));
         }
     }

@@ -44,7 +44,7 @@ public partial class Game
     // ── second ply: the follow-up of the soldiers still to act ─────────────────────────────────
     bool SearchCanShoot(Unit u, Unit e) =>
         e.Alive && (e.Active || e == Hvt) && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange
-        && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y, Grid.HeightAt(u.X, u.Y) - Grid.HeightAt(e.X, e.Y) >= 2);
+        && Grid.CanSee(u.X, u.Y, e.X, e.Y);
 
     /// The best shot `u` has from where it stands, 0 without one.
     float FollowShot(Unit u, out Unit at)
@@ -156,14 +156,15 @@ public partial class Game
                         int cd = Util.ChebyDist(t.x, t.y, e.X, e.Y);
                         if (cd == 0 || cd > reach || t.n > u.ActionsLeft - 1) continue;
                         bool stay = (t.x, t.y) == (ox, oy);
-                        if (stay && !GrappleTargetOk(u, e)) continue;
+                        if (stay && !GrappleTargetOk(u, e) || !GrappleReaches(t.x, t.y, e.X, e.Y, reach)) continue;
                         int ex = e.X, ey = e.Y, hp = e.Hp; bool ow = e.OnOverwatch, hk = e.Hunkered;
                         var (gx, gy) = GrappleDir(t.x, t.y, ex, ey); int nx = ex + gx, ny = ey + gy;
-                        bool slides = Grid.IsFloor(nx, ny) && (nx, ny) != (t.x, t.y)
+                        bool slides = Grid.Push(ex, ey, gx, gy, out int fall) && (nx, ny) != (t.x, t.y)
                                       && !Players.Any(p => p != u && p.Alive && p.X == nx && p.Y == ny)
                                       && !Enemies.Any(o => o != e && o.Alive && o.X == nx && o.Y == ny);
                         int dmg = (slides ? 0 : Combat.ShoveCollisionDamage) + (u.HasSpec(Spec.Breacher) ? Combat.ShoveCollisionDamage : 0);
                         float v = dmg > 0 ? HitValue(e, dmg) : 0;
+                        if (slides && fall > 0) v += HitValue(e, Math.Min(fall, hp - 1));
                         if (ow) v += 1.6f;                                    // the mirror of what holding a watch is worth
                         if (slides && Grid.IsFire(nx, ny)) v += HitValue(e, Unit.BurnDamage);
                         u.X = t.x; u.Y = t.y;
@@ -190,7 +191,7 @@ public partial class Game
                 foreach (var e in Enemies.ToList())
                 {
                     if (!PinTargetOk(u, e) || !real(e) || (!e.Active && e != Hvt)) continue;
-                    var hit = Enemies.Where(o => o.Alive && Util.ChebyDist(o.X, o.Y, e.X, e.Y) <= radius).Select(o => (o, was: o.Pinned)).ToList();
+                    var hit = Enemies.Where(o => o.Alive && Grid.Near(o.X, o.Y, e.X, e.Y, radius)).Select(o => (o, was: o.Pinned)).ToList();
                     foreach (var (o, _) in hit) o.Pinned = Math.Max(1, o.Pinned);
                     float v = WExposure * (fire0 - Fire())
                               + Discounted(mates.Select((p, i) => FollowShot(p, out _) - before[i]).ToList())
@@ -264,7 +265,7 @@ public partial class Game
                 if (!Grid.InBounds(x, y) || spots.ContainsKey((x, y))) continue;
                 float v = 0;
                 foreach (var e in Enemies)
-                    if (e.Alive && !Warded(e) && !(e == Vip && CaptiveLocked) && Util.ChebyDist(x, y, e.X, e.Y) <= GrenadeAnim.Radius)
+                    if (e.Alive && !Warded(e) && !(e == Vip && CaptiveLocked) && Grid.Near(x, y, e.X, e.Y, GrenadeAnim.Radius))
                         v += (HitValue(e, Combat.HardenedReduce(e, 3, false, telegraph: false)) + HitValue(e, Combat.HardenedReduce(e, 4, false, telegraph: false)) + HitValue(e, Combat.HardenedReduce(e, 5, false, telegraph: false))) / 3f;
                 spots[(x, y)] = v;
             }
@@ -277,8 +278,8 @@ public partial class Game
             foreach (var (s, v) in spots)
             {
                 if (v <= best || Util.TileDist(t.x, t.y, s.Item1, s.Item2) > GrenadeRange || !Grid.HasLineOfSight(t.x, t.y, s.Item1, s.Item2)) continue;
-                if (Util.ChebyDist(t.x, t.y, s.Item1, s.Item2) <= GrenadeAnim.Radius
-                    || Players.Any(p => p != u && p.Alive && Util.ChebyDist(p.X, p.Y, s.Item1, s.Item2) <= GrenadeAnim.Radius)) continue;
+                if (Grid.Near(t.x, t.y, s.Item1, s.Item2, GrenadeAnim.Radius)
+                    || Players.Any(p => p != u && p.Alive && Grid.Near(p.X, p.Y, s.Item1, s.Item2, GrenadeAnim.Radius))) continue;
                 best = v; at = s;
             }
             if (best <= 0) continue;

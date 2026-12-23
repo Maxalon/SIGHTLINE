@@ -224,7 +224,19 @@ public static class Codex
             "(blocks on BOTH facing sides) holds full cover. Adjacent, a diagonal slips a single corner entirely: a flank.");
         Add("HIGH GROUND", $"+{Combat.HighGroundAim}/+{Combat.HighGroundCrit}",
             $"Fire from raised terrain for +{Combat.HighGroundAim} aim and +{Combat.HighGroundCrit} crit — and you see OVER " +
-            "the target's LOW cover. A commanding two-tier drop sees over HIGH cover too.");
+            "the target's LOW cover." + (Heights.Enabled ? " One level up or three, the bonus is the same." : " A commanding two-tier drop sees over HIGH cover too."));
+        if (Heights.Enabled)
+        {
+            Add("LEVELS", "0 TO 3",
+                "Big boards have hills, terraces and roofs. UP is by a RAMP (one level, +1 tile) or a LADDER (any, +2 tiles) and nowhere else. " +
+                "DOWN is over any edge for +1 tile, unhurt. The pointer names the level and the way.");
+            Add("THE EDGE", "ROOFS",
+                "The edge you stand at is LOW cover against anyone below. Two levels up, only the edge sees down and only the edge is seen: step back and " +
+                "you are out of sight. A one-level step beside you is LOW cover, a two-level wall HIGH.");
+            Add("FALLS", "1 A LEVEL",
+                "Shove or grapple a body over an edge: 1 damage a level, never the last hit point, and it loses its overwatch. " +
+                "Hands and blasts reach one level up or down, no further.");
+        }
         Add("CONCEALMENT", "AMBUSH",
             $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +
             $"Stepping within {Game.BaseRevealRange} tiles of an alert foe (heat's SHORT FUSE tightens this by one) — or any loud act — breaks stealth. " +

@@ -34,7 +34,7 @@ public partial class Game
             g._anims.Clear(); g.Players.Clear(); g.Enemies.Clear(); g.EvacZone.Clear(); g.Objective = Objective.Eliminate; g.Vip = null; g.TutStep = -1; g._tutPending = false;
             g.SquadConcealed = false; g.CachePresent = false; g._refundedThisTurn.Clear();
             for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) { g.Grid.Tiles[x, y] = TileType.Floor; g.Grid.CoverHp[x, y] = 0; g.Grid.Height[x, y] = 0; g.Grid.Barrel[x, y] = false; g.Grid.Fire[x, y] = 0; g.Grid.Smoke[x, y] = 0; }
-            g.Grid.ClearGround(); g.Grid.ClearEdges();
+            g.Grid.ClearGround(); g.Grid.ClearLevels(); g.Grid.ClearEdges();
             u = Mate(Upgrades.Of(up).Classes, 5, 5, up); g.Selected = u; g.Phase = Phase.PlayerTurn;
             Combat.AllUnits = new Both(g); g.RecomputeMoveCost();
         }
@@ -184,6 +184,30 @@ public partial class Game
             Must(u.Hp == 9 && by.Hp == 5 && far.Hp == 2, $"MASS TRIAGE: healed to {u.Hp}, {by.Hp}, {far.Hp}");
             Must(!body.Downed && body.Hp == 3 && body.ActionsLeft == 0 && body.Alive && u.ActionsLeft == 1, "MASS TRIAGE: the downed stay down, or act at once");
             Scene(UpId.MassTriage); Mate("RANGER", 7, 5); Must(!VerbRow("triage").Can(g, u), "MASS TRIAGE: offered to a healthy squad");
+            // ── RAISED GROUND (docs/DESIGN.md §6.7) ──
+            void Hill(int x0, int x1, int y0, int y1, int h) { g.Grid.Levels = true; for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) g.Grid.Height[x, y] = h; g.RecomputeMoveCost(); }
+            Scene(UpId.Breach); Hill(8, 17, 0, 10, 2); f1 = Foe(8, 5); f2 = Foe(7, 6); g.Grid.Tiles[8, 4] = g.Grid.Tiles[7, 5] = TileType.LowCover; g.Grid.ResetCoverHp();
+            Must(!g.BreachOk(u, 8, 4) && g.BreachOk(u, 7, 5), "BREACH: thrown up two levels"); Must(!VerbRow("breach").Marks(g, u, 7, 5).Any(m => m.who == f1), "BREACH: marks a foe two levels up");
+            Use(7, 5); Must(f2.HasStatus(StatusKind.Disoriented) && !f1.HasStatus(StatusKind.Disoriented), "BREACH: the blast climbs two levels");
+            Scene(UpId.Flush); Hill(9, 17, 0, 10, 1); f1 = Foe(8, 5); way = g.FleePath(5, 5, f1, true); Must(way.All(t => t.x <= 8), "FLUSH: runs up a step without a ramp");
+            g.Grid.Ways[8, 5] = WayUp.RampE; way = g.FleePath(5, 5, f1, true); Must(way.Count > 0 && way[^1].x >= 9, "FLUSH: will not take the ramp"); Use(8, 5); Must((f1.X, f1.Y) == way[^1], "FLUSH: runs another way than shown");
+            Scene(UpId.Flush); Hill(8, 17, 0, 10, 2); f1 = Foe(9, 5); Must(!g.FlushOk(u, f1), "FLUSH: takes a foe back from the edge");
+            Scene(UpId.Shadow); Hill(7, 17, 0, 10, 2); Must(VerbRow("shadow").Covers(g, u, 7, 5) && !VerbRow("shadow").Covers(g, u, 8, 5), "SHADOW: the square and the sight differ");
+            Scene(UpId.Pierce); u.Aim = 300; Hill(8, 9, 0, 10, 2); f1 = Foe(12, 5); Must(!g.PierceOk(u, f1), "PIERCE: goes through a hill");
+            Scene(UpId.Pierce); u.Aim = 300; Hill(5, 17, 0, 10, 2); Hill(9, 17, 0, 10, 0); g.Grid.Height[5, 5] = 2; f1 = Foe(9, 5); f2 = Foe(7, 5); Must(g.PierceOk(u, f2) && !g.OnLine(u, 7, 5).Contains(f1), "PIERCE: hits a foe far under the line");
+            Scene(UpId.Sweep); u.Aim = 300; Hill(10, 17, 0, 10, 2); f1 = Foe(12, 5); f2 = Foe(10, 5); Use(9, 5); Must(f1.Hp == 30 && f2.Hp < 30, "SWEEP: hits back from the edge, or not the edge");
+            Scene(UpId.Sweep); Hill(0, 5, 0, 10, 2); g.Grid.Tiles[7, 5] = TileType.HighCover; f1 = Foe(9, 5); Must(g.InSweep(u, 1, 0).Contains(f1), "SWEEP: high cover two levels down blocks it");
+            Scene(UpId.KillLane); u.Aim = 300; Hill(9, 17, 0, 10, 2); f1 = Foe(12, 5, 60); am = u.Ammo; Use(12, 5); g.Phase = Phase.EnemyTurn;
+            g.EnqueuePath(f1, new List<(int, int)> { (12, 6) }, Team.Enemy); Play(); Must(u.Ammo == am, "KILL LANE: fires back from the edge");
+            Scene(UpId.DigIn); Hill(6, 17, 0, 10, 2); f1 = Foe(5, 9); by = Mate("RANGER", 6, 5); far = Mate("RANGER", 4, 5); Must(!VerbRow("digin").Marks(g, u, 5, 5).Any(m => m.who == by), "DIG IN: promises cover two levels up"); Use(5, 5);
+            Must(Combat.DugCover(g.Grid, far) && !Combat.DugCover(g.Grid, by), "DIG IN: covers a mate two levels up");
+            Scene(UpId.DigIn); Hill(8, 17, 0, 10, 1); f1 = Foe(8, 5); Use(5, 5); Must(O(u).CoverLevel == 0, "DIG IN: a low bank stops fire from above"); f1.X = 7; Must(O(u).CoverLevel == 1, "DIG IN: vacuous");
+            Scene(UpId.Surge); Hill(6, 17, 0, 10, 2); by = Mate("RANGER", 6, 5); by.ActionsLeft = 0; Must(!g.SurgeOk(u, by), "SURGE: reaches two levels up"); Hill(6, 17, 0, 10, 1); Must(g.SurgeOk(u, by), "SURGE: does not reach one level up");
+            Scene(UpId.Scythe); u.Ammo = 4; Hill(9, 17, 0, 10, 1); f1 = Foe(11, 5); Must(g.ScythePath(u, 10, 5).Count == 0, "SCYTHE: climbs a step without a ramp");
+            g.Grid.Ways[8, 5] = WayUp.RampE; g.RecomputeMoveCost(); Use(10, 5); Must((u.X, u.Y) == (10, 5) && u.Ammo == 3, $"SCYTHE: up the ramp to {u.X},{u.Y} with {u.Ammo}");
+            Scene(UpId.Scythe); u.Ammo = 4; Hill(7, 17, 7, 10, 2); f1 = Foe(9, 8); Must(!g.RunShots(u, g.ScythePath(u, 9, 6)).Any(), "SCYTHE: aims back from the edge");
+            Scene(UpId.FinalFire); Hill(9, 17, 0, 10, 2); f1 = Foe(12, 5); f2 = Foe(9, 5); var may = VerbRow("finalfire").Marks(g, u, 5, 5).Select(m => m.who).ToList(); Must(may.Contains(f2) && !may.Contains(f1), "FINAL FIRE: preview and sight differ");
+            Scene(UpId.MassTriage); Hill(6, 17, 0, 10, 2); by = Mate("RANGER", 7, 5); far = Mate("RANGER", 4, 5); by.Hp = far.Hp = 2; Use(5, 5); Must(by.Hp == 2 && far.Hp == 5, "MASS TRIAGE: reaches two levels up");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }

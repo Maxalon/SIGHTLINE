@@ -62,7 +62,7 @@ public partial class Game
             Radius = (g, u) => BreachRadius,
             Tiles = (g, u, x, y) => g.Grid.IsCover(x, y) ? new[] { (x, y) } : Array.Empty<(int, int)>(),
             Walls = (g, u, x, y) => g.WallsOf(x, y),
-            Marks = (g, u, x, y) => g.SeenFoes.Where(e => Util.ChebyDist(e.X, e.Y, x, y) <= BreachRadius).Select(e => (e, "DAZED")),
+            Marks = (g, u, x, y) => g.SeenFoes.Where(e => g.Grid.Near(x, y, e.X, e.Y, BreachRadius)).Select(e => (e, "DAZED")),
             Hint = (g, u) => $"BREACH: click cover or a walled tile. What is outlined goes; foes in the square are dazed.",
         },
         new()
@@ -90,7 +90,7 @@ public partial class Game
             Can = (g, u) => g.VerbReady(u, UpId.Shadow) && u.Shadowed == 0 && !g.ShadowSpoilers(u).Any(),
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.Shadow) && u.Shadowed == 0 && !g.ShadowSpoilers(u).Any(),
             Do = (g, u, x, y) => g.IssueShadow(u),
-            Radius = (g, u) => 3,
+            Radius = (g, u) => 3, Covers = (g, u, x, y) => Util.TileDist(u.X, u.Y, x, y) <= 3 && g.Grid.CanSee(x, y, u.X, u.Y),
             Marks = (g, u, x, y) => new[] { (u, "UNSEEN, 2 TURNS") }.Concat(g.SeenFoes.Where(e => e.Active && g.EnemySeesTile(e, u.X, u.Y)).Select(e => (e, "LOSES YOU"))),
             Hint = (g, u) => "SHADOW: [7] again or click. Unseen for 2 turns, unless you attack or a foe gets within 3.",
         },
@@ -129,7 +129,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.DigIn) && !u.DugIn && g.WatchFree(u),
             Do = (g, u, x, y) => g.IssueDigIn(u),
             Radius = (g, u) => 1,
-            Marks = (g, u, x, y) => new[] { (u, "-2 DAMAGE") }.Concat(g.Players.Where(p => p != u && p.Alive && !p.Downed && Util.ChebyDist(p.X, p.Y, u.X, u.Y) <= 1).Select(p => (p, "COVERED"))),
+            Marks = (g, u, x, y) => new[] { (u, "-2 DAMAGE") }.Concat(g.Players.Where(p => p != u && p.Alive && !p.Downed && g.Grid.Near(u.X, u.Y, p.X, p.Y, 1)).Select(p => (p, "COVERED"))),
             Hint = (g, u) => "DIG IN: [7] again or click. You watch; the green square is low cover until you move.",
         },
         new()
@@ -184,7 +184,7 @@ public partial class Game
             Can = (g, u) => g.FinalFireOk(u),
             Ok = (g, u, x, y) => g.FinalFireOk(u),
             Do = (g, u, x, y) => g.IssueFinalFire(u),
-            Marks = (g, u, x, y) => new[] { (u, $"{u.Weapon.Clip} SHOTS, ALL ROUND") }.Concat(g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)).Select(e => (e, "IF IT MOVES"))),
+            Marks = (g, u, x, y) => new[] { (u, $"{u.Weapon.Clip} SHOTS, ALL ROUND") }.Concat(g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && g.Grid.CanSee(u.X, u.Y, e.X, e.Y)).Select(e => (e, "IF IT MOVES"))),
             Hint = (g, u) => "FINAL FIRE: [8] again or click. Reloads, then fires at every tile moved in sight.",
         },
         new()
@@ -219,11 +219,10 @@ public partial class Game
     /// In reach, and the tile or the far side of one of its walls is in view.
     bool BreachFrom(int ux, int uy, int x, int y)
     {
-        int d = Util.ChebyDist(ux, uy, x, y);
-        return d <= BreachReach && (d <= 1 || Grid.HasLineOfSight(ux, uy, x, y) || WallsOf(x, y).Any(e =>
+        return Grid.Near(ux, uy, x, y, BreachReach) && (Util.ChebyDist(ux, uy, x, y) <= 1 || Grid.CanSee(ux, uy, x, y) || WallsOf(x, y).Any(e =>
         {
             var (nx, ny) = e.Vertical ? (e.X == x ? x - 1 : x + 1, y) : (x, e.Y == y ? y - 1 : y + 1);
-            return Grid.HasLineOfSight(ux, uy, nx, ny);
+            return Grid.CanSee(ux, uy, nx, ny);
         }));
     }
 
@@ -264,7 +263,7 @@ public partial class Game
         var woke = new HashSet<int>();
         foreach (var e in Enemies)
         {
-            if (!e.Alive || Util.ChebyDist(e.X, e.Y, x, y) > BreachRadius || (e == Vip && CaptiveLocked)) continue;
+            if (!e.Alive || !Grid.Near(x, y, e.X, e.Y, BreachRadius) || (e == Vip && CaptiveLocked)) continue;
             if (!e.Active) woke.Add(e.PodId);
             e.AddStatus(StatusKind.Disoriented, FlashAnim.DisorientTurns);
             e.OnOverwatch = e.OwFocused = e.OwBrace = e.Hunkered = false; e.Flash = 1f;
@@ -291,7 +290,7 @@ public partial class Game
 
     bool FlushOk(Unit u, Unit e) => VerbReady(u, UpId.Flush) && u.Ammo > 0 && !AttackSpent(u)
         && e.Alive && e.Team == Team.Enemy && e.Active && !e.IsVip && !e.IsBoss && !Warded(e) && e.Pinned <= 0 && e.Mobility > 0
-        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= Math.Min(FlushRange, u.Weapon.MaxRange) && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)
+        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= Math.Min(FlushRange, u.Weapon.MaxRange) && Grid.CanSee(u.X, u.Y, e.X, e.Y)
         && FleePath(u.X, u.Y, e, seen: true).Count > 0;
 
     /// Where `e` runs from fire at (fx,fy): the tile furthest from it in two steps. `seen` leaves out bodies the
@@ -378,14 +377,27 @@ public partial class Game
 
     // ══════════════════ SHARPSHOOTER ══════════════════
     bool PierceOk(Unit u, Unit e) => VerbReady(u, UpId.Pierce) && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e)
-        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange;
+        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && (!Grid.Levels || OnLine(u, e.X, e.Y).Contains(e));
     bool Hostile(Unit e) => e.Alive && e.Team == Team.Enemy && !(e == Vip && CaptiveLocked);
 
-    /// How far the line from `u` through (tx,ty) runs before it leaves the board or the weapon's range.
+    /// The level the round is at after `r` tiles: down or up to its target, then on at that level.
+    float LineLevel(Unit u, int tx, int ty, float r)
+    {
+        float a = Grid.HeightAt(u.X, u.Y); return a + (Grid.HeightAt(tx, ty) - a) * MathF.Min(1f, r / MathF.Max(0.5f, Util.TileDist(u.X, u.Y, tx, ty)));
+    }
+    /// Cover and walls do not stop it, a hill does: ground more than a level over the line. Unseen ground says nothing.
+    bool HillStops(Unit u, int tx, int ty, int x, int y, float r)
+        => Grid.Levels && Vision.At(x, y) != Vision.Unseen && Grid.HeightAt(x, y) > LineLevel(u, tx, ty, r) + 1f;
+
+    /// How far the line from `u` through (tx,ty) runs before a hill, the board's rim or the weapon's range ends it.
     float LineEnd(Unit u, int tx, int ty)
     {
         var d = Vector2.Normalize(new Vector2(tx - u.X, ty - u.Y) + new Vector2(0.0001f, 0)); float r = 0;
-        while (r < u.Weapon.MaxRange && Grid.InBounds((int)MathF.Round(u.X + d.X * (r + 0.5f)), (int)MathF.Round(u.Y + d.Y * (r + 0.5f)))) r += 0.5f;
+        for (; r < u.Weapon.MaxRange; r += 0.5f)
+        {
+            int x = (int)MathF.Round(u.X + d.X * (r + 0.5f)), y = (int)MathF.Round(u.Y + d.Y * (r + 0.5f));
+            if (!Grid.InBounds(x, y) || HillStops(u, tx, ty, x, y, r + 0.5f)) break;
+        }
         return r;
     }
 
@@ -394,8 +406,10 @@ public partial class Game
     {
         var d = Vector2.Normalize(new Vector2(tx - u.X, ty - u.Y) + new Vector2(0.0001f, 0));
         float Along(Unit e) => (e.X - u.X) * d.X + (e.Y - u.Y) * d.Y;
+        float end = Grid.Levels ? LineEnd(u, tx, ty) + 0.5f : 0;
+        bool AtLevel(Unit e) => !Grid.Levels || Along(e) <= end && MathF.Abs(Grid.HeightAt(e.X, e.Y) - LineLevel(u, tx, ty, Along(e))) <= 1f;
         return Enemies.Where(e => Hostile(e) && !Warded(e) && Along(e) > 0.5f && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange
-            && MathF.Abs((e.X - u.X) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f).OrderBy(Along).ToList();
+            && MathF.Abs((e.X - u.X) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f && AtLevel(e)).OrderBy(Along).ToList();
     }
 
     ShotOdds PierceOdds(Unit u, Unit e) { u.Piercing = true; try { return RushedOdds(u, Combat.ComputeOdds(Grid, u, e)); } finally { u.Piercing = false; } }
@@ -423,7 +437,7 @@ public partial class Game
     void IssuePierce(Unit u, Unit e)
     {
         using var _t = Truth();
-        if (!PierceOk(u, e)) return;
+        if (!PierceOk(u, e)) { Fx.PopText(u.Pos + new Vector2(0, -60), "GROUND IN THE WAY", Pal.TxtDim, 18f); return; }
         var line = OnLine(u, e.X, e.Y); int tx = e.X, ty = e.Y;
         int mod = OpenFire(u, e, 1);
         u.Piercing = true;
@@ -477,7 +491,7 @@ public partial class Game
     /// Hostiles in the cone the gunner can see, nearest first.
     IEnumerable<Unit> InSweep(Unit u, int dx, int dy) => Enemies.Where(e => Hostile(e) && !Warded(e)
         && Util.TileDist(u.X, u.Y, e.X, e.Y) <= Math.Min(SweepReach, u.Weapon.MaxRange) && InConeDir(u.X, u.Y, dx, dy, e.X, e.Y)
-        && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y, Grid.HeightAt(u.X, u.Y) - Grid.HeightAt(e.X, e.Y) >= 2)).OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y));
+        && Grid.CanSee(u.X, u.Y, e.X, e.Y)).OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y));
 
     int SweepHit(Unit u, Unit e) => Util.Clamp(RushedOdds(u, Combat.ComputeOdds(Grid, u, e)).HitChance + SweepAim, 1, 95);
 
@@ -523,7 +537,7 @@ public partial class Game
     public const int ScanReach = 9;
 
     bool SurgeOk(Unit u, Unit p) => VerbReady(u, UpId.Surge) && p != u && p.Team == Team.Player && p.Alive && !p.Downed && !p.IsVip && p.Carrying == null
-        && !_refundedThisTurn.Contains(p) && Util.ChebyDist(u.X, u.Y, p.X, p.Y) <= 1 + Upgrades.Sum(u, Stat.PatchReach);
+        && !_refundedThisTurn.Contains(p) && Grid.Near(u.X, u.Y, p.X, p.Y, 1 + Upgrades.Sum(u, Stat.PatchReach));
 
     void IssueSurge(Unit u, Unit p)
     {
@@ -598,7 +612,7 @@ public partial class Game
             for (int i = 0; i < way.Count; i++)
             {
                 var (x, y) = way[i]; float d = Util.TileDist(x, y, e.X, e.Y);
-                if (d < best && Util.ChebyDist(x, y, e.X, e.Y) <= ScytheReach && Grid.HasLineOfSight(x, y, e.X, e.Y)) { best = d; at = i; }
+                if (d < best && Util.ChebyDist(x, y, e.X, e.Y) <= ScytheReach && Grid.CanSee(x, y, e.X, e.Y)) { best = d; at = i; }
             }
             if (at >= 0) l.Add((e, at));
         }
@@ -637,7 +651,7 @@ public partial class Game
     void ScytheShot(Unit u, Unit e, int mod)
     {
         using var _t = Truth();
-        if (!u.Alive || u.Downed || !e.Alive || u.Ammo <= 0 || !Hostile(e) || Warded(e) || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > ScytheReach || !Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) return;
+        if (!u.Alive || u.Downed || !e.Alive || u.Ammo <= 0 || !Hostile(e) || Warded(e) || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > ScytheReach || !Grid.CanSee(u.X, u.Y, e.X, e.Y)) return;
         OpenFire(u, e, 1);
         var res = Combat.Resolve(Grid, u, e, mod);
         Fx.TracerWake(u.Pos, e.Pos, Pal.Accent, 8, 4f, 0.5f);
@@ -692,7 +706,7 @@ public partial class Game
     }
 
     const int TriageReach = 4, TriageHeal = 3;
-    IEnumerable<Unit> TriageFor(Unit u) => Players.Where(p => p.Alive && !p.IsVip && p.Hp < p.MaxHp && Util.TileDist(u.X, u.Y, p.X, p.Y) <= TriageReach
+    IEnumerable<Unit> TriageFor(Unit u) => Players.Where(p => p.Alive && !p.IsVip && p.Hp < p.MaxHp && Util.TileDist(u.X, u.Y, p.X, p.Y) <= TriageReach && Grid.Near(u.X, u.Y, p.X, p.Y, TriageReach)
         && (p.CarriedBy == null || LayTile(p.CarriedBy, p) != null));
 
     /// A downed soldier on their feet again. They act next turn.

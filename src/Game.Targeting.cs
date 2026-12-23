@@ -25,6 +25,8 @@ public sealed class TargetVerb
     public Func<Color> Ink;
     public int Range;                                          // throw ring in tiles, 0 = none
     public Func<Game, Unit, int> Radius;                       // footprint round the target; null = none
+    /// The footprint's own rule; null = hands and blasts (Grid.Near).
+    public Func<Game, Unit, int, int, bool> Covers;
     public Func<Game, Unit, Unit, (int dx, int dy)> Push;      // which way it moves the target
     public bool Arc, Line;
     /// The tiles the order changes (walls and cover it takes down, ground it opens).
