@@ -117,7 +117,6 @@ public partial class Game
     }
 
     float SquadFire() => Players.Where(p => p.Alive && !p.Downed).Sum(p => Incoming(p, p.X, p.Y, p.FiredThisTurn && !p.MovedAfterFire, p.Hunkered, null));
-    void UnTouch(Unit u, Unit e) { if (_hands.TryGetValue(e, out var who) && who.Remove(u) && who.Count == 0) _hands.Remove(e); }
 
     /// A watch from (x,y). The flat price is what a watch was always worth to them; pieces that make the reaction better,
     /// or bring a second gun to it, raise it by the same share.

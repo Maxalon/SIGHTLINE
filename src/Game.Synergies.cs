@@ -134,7 +134,8 @@ public partial class Game
                 var (d, hands) = _fires.Dequeue();
                 var to = FireTakes(d).ToList();
                 if (to.Count == 0) continue;
-                Payoff("WLD", d.Pos, "WILDFIRE");
+                Stats.RecordProc("WLD");
+                if (to.Any(Vision.Shows)) Fx.PopText(d.Pos + new Vector2(0, -48), "WILDFIRE", Pal.VipGold, 20f);      // the word would give a hidden one away
                 Fx.Shockwave(d.Pos, FireInk, 10f, (FireReach + 0.5f) * Cfg.Tile, 5f, 0.9f, 0.45f);
                 foreach (var e in to)
                 {
@@ -155,7 +156,7 @@ public partial class Game
     int _volleys;      // this round's, cleared when the squad's turn starts
     public const int VolleyCap = 2;
 
-    /// A watcher fired: the squadmate with the best shot at the same foe adds a round. It costs that round, spends
+    /// A watcher fired: the squadmate with the best shot at the same foe adds a round. It costs no ammo, spends
     /// nobody's watch, and calls no further volley.
     public void Volley(ShotAnim s)
     {

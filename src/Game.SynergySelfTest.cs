@@ -132,6 +132,11 @@ public partial class Game
             Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5, 1); var row = Enumerable.Range(1, 3).Select(i => Foe(9 + 2 * i, 5, 2)).ToList(); f.AddStatus(StatusKind.Burning, 1); Hit(u, f); Must(row.All(e => !e.Alive) && g._fires.Count == 0, "WILDFIRE: does not run down a line");
             Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5, 2); near = Foe(10, 5); f.AddStatus(StatusKind.Burning, 1); g.TickStatuses(f); Must(!f.Alive && near.Hp == 27, "WILDFIRE: not from a foe the fire itself killed");
             Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5, 1); near = Foe(10, 5, 30, false); f.AddStatus(StatusKind.Burning, 1); Hit(u, f); Must(near.Hp == 27 && near.Active, "WILDFIRE: a patrol burns and sleeps on");
+            foreach (bool fog in new[] { true, false })
+            {
+                Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5, 1); near = Foe(11, 5); f.AddStatus(StatusKind.Burning, 1); Vision.Enabled = true; Vision.Refresh(g.Grid, g.Players); Vision.Contacts.Clear(); for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) Vision.Tile[x, y] = fog && x >= 10 ? Vision.Unseen : Vision.Visible;
+                g.QueueFire(f); f.Hp = 0; f.Alive = false; g.SpreadFire(); bool said = g.Fx.Texts.Any(t => t.Text == "WILDFIRE"); Vision.Enabled = false; Must(near.Hp == 27 && said == !fog, $"WILDFIRE: the word shows {said} with the only foe near {(fog ? "hidden" : "in sight")}");
+            }
             Scene(); Doctrine(UpId.Wildfire); f = Foe(9, 5, 1); near = Foe(10, 5); f.AddStatus(StatusKind.Burning, 1); Upgrades.SetOff("WLD"); Hit(u, f); Must(near.Hp == 30, "WILDFIRE: works while off");
             Scene(); g.Grid = House(out int R); Doctrine(UpId.Wildfire); (u.X, u.Y) = (R, 4); f = Foe(R + 2, 4, 1); near = Foe(R + 3, 4); far = Foe(9, 4); f.AddStatus(StatusKind.Burning, 1); Hit(u, f); Must(near.Hp == 27 && far.Hp == 30, $"WILDFIRE upstairs: beside {30 - near.Hp}, under the floor {30 - far.Hp}");
             // ── VOLLEY ──
@@ -206,7 +211,7 @@ public partial class Game
             int vanish = 0; for (int i = 0; i < 200; i++) { kress.Ups.Clear(); kress.Ups.Add(UpId.Shadow); g._run.PendingPerks.Clear(); g._run.Doctrines.Clear(); var o = g._run.MakeTalentOffer(kress); if (o.A == o.B || o.B == o.C || o.A == o.C) fails.Add("talent hand repeats"); if (new[] { o.A, o.B, o.C }.Any(p => p is UpIds.Vanish or Perk.GiantSlayer)) vanish++; }
             Must(vanish is > 100 and < 200, $"a ranger with SHADOW is shown a partner {vanish} times in 200");
             // ── THE FOCUSED BUILD ──
-            BuildOverride = "focus"; kress.Ups.Clear(); Must(g.SynGain(UpId.PackHunt, null) > g.SynGain(UpId.Volley, null) + 1f, "focus does not see the pack"); BuildOverride = "random"; Must(g.SynGain(UpId.PackHunt, null) == 0, "random builds on purpose");
+            BuildOverride = "focus"; kress.Ups.Clear(); Must(g.SynGain(UpId.PackHunt, null) > g.SynGain(UpId.Volley, null) + 0.4f * SynWeight, "focus does not see the pack"); BuildOverride = "random"; Must(g.SynGain(UpId.PackHunt, null) == 0, "random builds on purpose");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); Upgrades.SetOff(off0); BuildOverride = build0; Synergy.Lead = lead0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
