@@ -7,6 +7,30 @@
 
 ## ROADMAP — pick up here (ordered by impact)
 
+## THE PROGRAM (2026-12-23) - this is the queue. Everything below it is history and rationale.
+
+Built from six independent reviews (`docs/review-2026-12/`). The owner left the order to us. Keep this
+list to open work; write what happened in `docs/DEVLOG.md`.
+
+- [x] 0. **3D ONLY.** The flat view, its camera and its switch are deleted.
+- [ ] 1. **THE BOARD SPEAKS IN 3D.** Unit markers (class glyph, team by shape, selected / dormant /
+      suspicious / alert / spent / downed, facing), reach and dash contours, cover shields, sight lines,
+      objective beacons with off-screen arrows, readable world text, hidden-line cleanup, tutorial copy.
+- [ ] 2. **NOTHING STEALS A RUN.** RESCUE/STEAL boarding traps, fog leaks, vanished old saves, reload
+      determinism (`bugs.md`).
+- [ ] 3. **THE ENEMY PLAYS.** A fog-honest search bot as the reference player; hostiles weigh every gun,
+      march instead of freezing, see only what they see, patrol and hunt (`combat.md`).
+- [ ] 4. **ROOMS IN THE BIG BOARD.** Missions 3-10 currently get no authored arena, wall or door. Arenas
+      become rooms with garrisons and required sites; authored pod templates; DEFEND gets ground to hold;
+      the finale gets stages. CAD-built hard-surface props (objective set first, then NEON, ARID, MAGMA).
+- [ ] 5. **THE POWER CURVE.** Upgrades as data rows, active verbs by rank, gear and synergies chosen by the
+      player, objective XP, and a smaller rookie verb bar.
+- [ ] 6. **SAVE MID-MISSION, THEN HEIGHT.** Turn-start save; terraces 0..3 with ramps and roofs. Full
+      storeys after that, as an atlas of linked floor regions, not a z axis (`arch.md`).
+- [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2.
+- [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
+      Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.
+
 ## ⚑ OWNER DIRECTION (2026-10-01) — WHAT THE GAME CAN BECOME. This is the top of the list.
 
 **Rationale: `docs/DESIGN.md` §6.6.** About 90% of missions on BIG boards (18x11 only for the tutorial
