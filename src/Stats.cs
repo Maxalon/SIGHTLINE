@@ -1596,6 +1596,8 @@ public static class Stats
                 patrols = Sightline.Game.Patrols,
                 rooms = Sightline.Mission.Rooms,
                 roomObjectives = Sightline.Mission.RoomObjectives,
+                garrison = Sightline.Mission.Garrisons,
+                assetAlarm = Sightline.Game.AssetAlarm,
                 botFog = Sightline.Game.BotFogHonest,
             },
             // P15 THE UNVERIFIED: what this batch was ASKED for (see BatchEnv). null outside a

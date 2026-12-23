@@ -83,6 +83,7 @@ public partial class Game
             Audio.Cue(Audio.GameEvent.Objective);
             ShowBanner("LOOT SECURED - GET IT TO THE EVAC", true);
             BannerSub = "a carrier who goes down drops it";
+            if (AssetAlarm && Sites.Count > 0) HackNoise(LootTile.x, LootTile.y);
             return;
         }
         var to = PassTarget(u);

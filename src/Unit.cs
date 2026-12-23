@@ -558,6 +558,7 @@ public class Unit
                                 // rallies at 0). While >0 the unit flees + won't overwatch + shoots wild. Transient.
 
     public bool IsVip;          // escort objective: the asset to extract (mission-only, never persists)
+    public bool NoScan;         // the caged captive of a guarded room: gives the squad no eyes in there
     public bool FromReserve;    // COUNTERPLAY: a returning VETERAN recalled from the cross-run reserve
                                 // (draft-screen display flag; transient, never persisted)
     public bool Enraged;        // elite boss: one-time low-HP rage trigger

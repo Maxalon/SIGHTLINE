@@ -591,8 +591,20 @@ public static partial class Mission
 
         if (rooms.Count > 0)
         {
-            ClearSeats(grid, rooms, enemies, occupied);
-            StampRooms(grid, rooms, occupied, enemies);
+            PodJobs.Clear();
+            if (Garrisons)
+            {
+                foreach (var u in enemies) occupied.Remove((u.X, u.Y));
+                var walls = new HashSet<(int, int)>(occupied);
+                StampRooms(grid, rooms, occupied, enemies);
+                SeatGarrison(grid, rooms, enemies, players, walls, evacSet, missionNum, shape);
+                foreach (var u in enemies) occupied.Add((u.X, u.Y));
+            }
+            else
+            {
+                ClearSeats(grid, rooms, enemies, occupied);
+                StampRooms(grid, rooms, occupied, enemies);
+            }
         }
 
         // Either lay down a hand-authored arena (with a connectivity guard) or fall

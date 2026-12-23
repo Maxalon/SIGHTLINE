@@ -448,6 +448,13 @@ public static class Program
         if (roomsEnv == "1") Mission.Rooms = true; else if (roomsEnv == "0") Mission.Rooms = false;
         string roomObjEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ROOMOBJ");
         if (roomObjEnv == "1") Mission.RoomObjectives = true; else if (roomObjEnv == "0") Mission.RoomObjectives = false;
+        // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
+        // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
+        // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.
+        string garrisonEnv = Environment.GetEnvironmentVariable("SIGHTLINE_GARRISON");
+        if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
+        string alarmEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ASSETALARM");
+        if (alarmEnv == "1") Game.AssetAlarm = true; else if (alarmEnv == "0") Game.AssetAlarm = false;
         // P10, PRICED AND NOT SPENT — SIGHTLINE_DECLINEWATCH=<ratio> overrides Ai.DeclineWatchRatio
         // (shipped 0.45), the bar a hostile's marginal shot must clear before it drops the shot for
         // a watch. ROADMAP's standing claim was that a real lane would justify raising it. Unset =
@@ -1138,6 +1145,12 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ROOMTEST") == "1")
         {
             Console.WriteLine(Game.RoomSelfTest());
+            return;
+        }
+        // SIGHTLINE_GARRISONTEST=1 : the pods' jobs on real boards. No window. Red with SIGHTLINE_GARRISON=0.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_GARRISONTEST") == "1")
+        {
+            Console.WriteLine(Game.GarrisonSelfTest());
             return;
         }
         // SIGHTLINE_BOARDNEUTRALTEST=1 : P56 — board size is NOT a difficulty lever. Builds real

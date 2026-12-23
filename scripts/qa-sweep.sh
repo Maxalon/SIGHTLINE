@@ -126,6 +126,7 @@ echo -n "HOLOTEST: "; verdict "$(SIGHTLINE_HOLOTEST=1 run | grep -oE "HOLOTEST: 
 echo -n "ARENAEDGETEST: "; verdict "$(SIGHTLINE_ARENAEDGETEST=1 run | grep -oE "ARENAEDGETEST: (PASS|FAIL)" | head -1)"
 echo -n "VIPHEATTEST: "; verdict "$(SIGHTLINE_VIPHEATTEST=1 run | grep -oE "VIPHEATTEST: (PASS|FAIL)" | head -1)"
 echo -n "ROOMTEST: "; verdict "$(SIGHTLINE_ROOMTEST=1 run | grep -oE "ROOMTEST: (PASS|FAIL)" | head -1)"
+echo -n "GARRISONTEST: "; verdict "$(SIGHTLINE_GARRISONTEST=1 run | grep -oE "GARRISONTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOARDNEUTRALTEST: "; verdict "$(SIGHTLINE_BOARDNEUTRALTEST=1 run | grep -oE "BOARDNEUTRALTEST: (PASS|FAIL)" | head -1)"
 echo -n "DEPTHSPREADTEST: "; verdict "$(SIGHTLINE_DEPTHSPREADTEST=1 run | grep -oE "DEPTHSPREADTEST: (PASS|FAIL)" | head -1)"
 echo -n "CAMERATEST: "; verdict "$(SIGHTLINE_CAMERATEST=1 run | grep -oE "CAMERATEST: (PASS|FAIL)" | head -1)"

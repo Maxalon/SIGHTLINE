@@ -208,6 +208,13 @@ public static partial class Mission
         int lesser = finale || gw >= 36 ? 2 : 1;
         var near = holdOut ? (x: gw * 0.80f, y: cy + up * gh * 0.2f) : (x: start.Item1 + (cx - start.Item1) * 0.5f, y: cy + up * gh * 0.28f);
         var far = (x: MathF.Min(gw - 8, cx + gw * 0.18f), y: cy - up * gh * 0.32f);
+        if (exits)
+        {
+            // on the way out: extraction is the north-east corner, a task's is whichever east corner is further
+            bool south = (obj is Objective.Hack or Objective.Sabotage) && cy < gh / 2;
+            far = ((cx + gw) / 2f + 1, south ? (cy + gh) / 2f + 2 : cy / 2f - 1);
+            near.y = cy + (south ? -1 : 1) * gh * 0.28f;
+        }
         if (finale) { near = (gw * 0.40f, gh * 0.22f); far = (gw * 0.44f, gh * 0.80f); }
         for (int i = 0; i < lesser; i++)
         {

@@ -20,13 +20,13 @@ public partial class Game
     /// categories the rooms own, so Build keeps their furniture instead of clearing a 3x3 around the site.
     Mission.SitePlan PlanSites(int n, Mission.SitePlan plan)
     {
-        Sites = new(); Mission.PendingRooms = null;
+        Sites = new(); Mission.PendingRooms = null; Mission.PodJobs.Clear();
         if (!RoomsLive) return plan;
         bool envelop = Objective is Objective.Eliminate or Objective.Decapitate or Objective.Defend;
         Sites = Mission.PlanRooms(_run.MapSeed, n, Objective, Grid.W, Grid.H, BiomeIndex,
                                   Mission.DeployFor(Mission.DeckSeed, n, envelop), FinaleHunt, _run.CheckpointUsed);
         if (Sites.Count == 0) return plan;
-        Mission.PendingRooms = Sites;
+        Mission.PendingRooms = Sites; Mission.PendingObjective = Objective;
         if (!Mission.RoomObjectives || plan.Valid) return plan;
         plan.Valid = true;
         plan.Terminal = null; plan.Captive = null; plan.Sabotage = new();
@@ -42,6 +42,49 @@ public partial class Game
             default: plan.Valid = false; break;
         }
         return plan;
+    }
+
+    // ── garrisons (src/Mission.Garrison.cs) ──
+    /// SIGHTLINE_ASSETALARM=0: freeing the captive or lifting the drive makes no noise.
+    public static bool AssetAlarm = true;
+    readonly Dictionary<int, Mission.PodJob> _jobs = new();
+    readonly Dictionary<Unit, (int x, int y)> _posts = new();
+    const int ReactHear = 26;
+    (int x, int y) _dropped;            // where the squad was put down: no patrol is routed past it
+
+    void TakeJobs()
+    {
+        _jobs.Clear(); _posts.Clear();
+        if (Players.FirstOrDefault(p => !p.IsVip) is { } lead) _dropped = (lead.X, lead.Y);
+        if (Sites.Count == 0) return;
+        foreach (var (k, v) in Mission.PodJobs) _jobs[k] = v;
+        foreach (var e in Enemies) if (Job(e.PodId) == Mission.PodRole.Guard) _posts[e] = (e.X, e.Y);
+        if (Vip != null) Vip.NoScan = CaptiveLocked && GarrisonLive;
+    }
+    Mission.PodRole Job(int pod) => _jobs.TryGetValue(pod, out var j) ? j.Role : Mission.PodRole.None;
+    bool GarrisonLive => _jobs.Count > 0;
+
+    /// The beat of a pod with a job. False for one without: it walks the old three points.
+    bool JobBeat(int pod, Beat b, (int x, int y) home)
+    {
+        var role = Job(pod);
+        if (role == Mission.PodRole.None) return false;
+        if (role == Mission.PodRole.Patrol)
+        {
+            // door to door: one entrance of every place, the ones facing the next leg
+            var walk = Grid.CostMap(home.x, home.y, null, out _, 99999);
+            var from = home;
+            foreach (var s in Sites.OrderBy(s => Util.TileDist(s.Centre.x, s.Centre.y, home.x, home.y)))
+            {
+                var d = s.Doors.Where(q => Grid.IsFloor(q.ox, q.oy) && walk[q.ox, q.oy] >= 0
+                                           && Util.TileDist(q.ox, q.oy, _dropped.x, _dropped.y) >= LandingClear - 2)
+                    .OrderBy(q => Util.TileDist(q.ox, q.oy, from.x, from.y)).ThenBy(q => q.ox * 100 + q.oy).Select(q => ((int x, int y, int ox, int oy)?)q).FirstOrDefault();
+                if (d is { } at) { b.Points.Add((at.ox, at.oy)); from = (at.ox, at.oy); }
+            }
+        }
+        if (b.Points.Count < 2) { b.Points.Clear(); b.Points.Add(home); }
+        b.Holds = role == Mission.PodRole.Guard;
+        return true;
     }
 
     /// Everything this mission needs the squad to be able to walk to.

@@ -102,4 +102,89 @@ public partial class Game
             + $" ({boards} boards, {sizes.Count} sizes, {two} with 2+ places, {three}/{want3} with 3; {walls / Math.Max(1, boards)} walls and {doors / (float)Math.Max(1, boards):0.0} doors a board; "
             + $"{opened} opened up, {seatless} objectives outside)" + (fails.Count > 0 ? "\n  " + string.Join("\n  ", fails) : "");
     }
+
+    /// SIGHTLINE_GARRISONTEST — the same bodies, with jobs: guards sit inside the places and stay there,
+    /// patrols walk from one to the next, a reaction pod comes to a fight guards ignore.
+    public static string GarrisonSelfTest()
+    {
+        var fails = new List<string>();
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, lever = Mission.Garrisons, vis0 = Vision.Enabled;
+        int boards = 0, sameForce = 0, held = 0, holdable = 0, guards = 0, inside = 0, covered = 0, stacked = 0, close = 0;
+        double depthWas = 0, depth = 0; int deep = 0; int captives = 0, tipped = 0, lit = 0; int patrols = 0, link = 0, strayed = 0, reacts = 0, came = 0, walkedOff = 0;
+        try
+        {
+            BoardCurve = true;
+            void Walk(Game g) { g._patrolled = false; g.PatrolStep(); while (g._anims.Count > 0) { var a = (MoveStepAnim)g._anims[0]; g._anims.RemoveAt(0); a.Unit.X = a.Tx; a.Unit.Y = a.Ty; a.Unit.SyncPos(); } g.PatrolStep(); }
+            string Force(Game g) => string.Join(",", g.Enemies.Select(e => e.Cls + e.MaxHp + "/" + e.PodId));
+            for (int seed = 0; seed < 10; seed++)
+                foreach (var obj in RoomTestObjectives)
+                    for (int m = 3; m <= Run.MaxMissions; m += 2)
+                    {
+                        int k = 5000 + seed * 100 + m;
+                        Mission.Garrisons = false; var old = StageBoard(k, m, obj, seed % 3 * 4); string was = Force(old);
+                        Mission.Garrisons = lever; var g = StageBoard(k, m, obj, seed % 3 * 4);
+                        boards++; if (Force(g) == was) sameForce++;
+                        double Span(Game q) => (q.Enemies.Max(e => e.X) - q.Enemies.Min(e => e.X)) / (double)q.Grid.W;
+                        if (Mission.AppliedDeploy != Mission.DeployEnvelop) { deep++; depthWas += Span(old); depth += Span(g); }
+                        if (g.Enemies.Select(e => (e.X, e.Y)).Distinct().Count() != g.Enemies.Count) stacked++;
+                        bool ring = Mission.AppliedDeploy == Mission.DeployEnvelop;
+                        if (!ring && obj != Objective.Defend) { holdable++; if (g.Enemies.Any(e => g.MainSite.Contains(e.X, e.Y) && g.Job(e.PodId) == Mission.PodRole.Guard)) held++; }
+                        foreach (var e in g.Enemies.Where(e => g.Job(e.PodId) == Mission.PodRole.Guard))
+                        {
+                            guards++; if (g.SiteAt(e.X, e.Y) is { } s) { inside++; if (s.Doors.Any(d => g.Grid.GetCover(e.X, e.Y, d.x, d.y).Level > 0)) covered++; }
+                            if (g.Players.Any(p => !p.IsVip && Util.TileDist(p.X, p.Y, e.X, e.Y) < 7)) close++;
+                        }
+                        if (g.CaptiveLocked && g.GarrisonLive && g.Players.All(p => p.IsVip || Util.TileDist(p.X, p.Y, g.Vip.X, g.Vip.Y) > 14))
+                        {
+                            // the prisoner neither alarms the guards nor shows the squad their room
+                            captives++; Vision.Enabled = true;
+                            HashSet<Unit> Shown() { Vision.Refresh(g.Grid, g.Players); g.RefreshContacts(); return g.Enemies.Where(Vision.Shows).ToHashSet(); }
+                            var all = Shown();
+                            var cap = g.Vip; g.Players.Remove(cap); Vision.Reset(g.Grid); var soldiers = Shown(); g.Players.Add(cap);
+                            if (!all.SetEquals(soldiers)) lit++;         // the picture is the soldiers' own, captive or not
+                            Vision.Contacts.Clear(); Vision.Enabled = vis0;
+                            if (g.Enemies.Any(e => g.MainSite.Contains(e.X, e.Y) && g.ClosestSightedDist(e) >= 0)) tipped++;
+                        }
+                        g.NoteGarrison(); g.SquadConcealed = true; g.PlanBeats();
+                        var posts = g._posts.ToDictionary(q => q.Key, q => q.Value);
+                        var touched = new Dictionary<int, HashSet<string>>();
+                        for (int t = 0; t < 14; t++)
+                        {
+                            Walk(g);
+                            foreach (var e in g.Enemies.Where(e => g.Job(e.PodId) == Mission.PodRole.Patrol))
+                                foreach (var s in g.Sites) if (s.Tiles.Any(q => Util.ChebyDist(q.x, q.y, e.X, e.Y) <= 3))
+                                { if (!touched.TryGetValue(e.PodId, out var set)) touched[e.PodId] = set = new(); set.Add(s.X + "," + s.Y); }
+                            foreach (var e in g.Enemies) if (e.Alert == AlertLevel.Suspicious) e.Alert = AlertLevel.Unaware;
+                        }
+                        foreach (var pod in g._jobs.Where(j => j.Value.Role == Mission.PodRole.Patrol)) { patrols++; if (touched.TryGetValue(pod.Key, out var set) && set.Count >= 2) link++; }
+                        foreach (var (e, q) in posts) if ((e.X, e.Y) != q) strayed++;
+                        // a fight in earshot of the reaction pod only
+                        var far = g._jobs.Where(j => j.Value.Role == Mission.PodRole.Reaction).Select(j => (int?)j.Key).FirstOrDefault();
+                        if (far is { } rp && g.Enemies.FirstOrDefault(e => e.PodId == rp && e.Mobility > 0) is { } lead)
+                        {
+                            var m0 = g.Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
+                            var at = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(q => (x: q % g.Grid.W, y: q / g.Grid.W))
+                                .Where(q => m0[q.x, q.y] >= 24 && Util.TileDist(q.x, q.y, lead.X, lead.Y) is > HearShot and <= ReactHear).OrderBy(q => Util.Hash3(q.x, q.y, k)).FirstOrDefault();
+                            if (at == default) continue;
+                            reacts++; g.PatrolHear(at.x, at.y); Walk(g); Walk(g);
+                            if (g.Grid.CostMap(lead.X, lead.Y, null, out _, 99999)[at.x, at.y] <= m0[at.x, at.y] - 8) came++;
+                            foreach (var (e, q) in posts) if ((e.X, e.Y) != q) walkedOff++;
+                        }
+                    }
+        }
+        catch (Exception e) { fails.Add($"threw: {e}"); }
+        finally { Vision.Enabled = vis0; Mission.Garrisons = lever; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; }
+        if (sameForce != boards) fails.Add($"the force changed on {boards - sameForce} of {boards} boards");
+        if (stacked > 0) fails.Add($"{stacked} boards seat two hostiles on one tile");
+        if (held < holdable * 0.95) fails.Add($"the main place is held on {held} of {holdable} boards (SIGHTLINE_GARRISON)");
+        if (inside < guards || covered < guards * 0.9) fails.Add($"{inside} of {guards} guards are inside a place, {covered} in cover against a door");
+        if (close > 0) fails.Add($"{close} guards stand within 7 tiles of the landing");
+        if (patrols < 30 || link < patrols * 0.8) fails.Add($"{link} of {patrols} patrols connect two places");
+        if (depth < deep * 0.36) fails.Add($"the force stands in {depth / Math.Max(1, deep):0.00} of the board's depth");
+        if (captives < 10 || tipped + lit > 0) fails.Add($"{captives} captives: {tipped} alarm their guards from afar, {lit} show the squad what no soldier sees");
+        if (strayed + walkedOff > 0) fails.Add($"{strayed + walkedOff} guards left their posts for nothing");
+        if (reacts < 20 || came < reacts * 0.8) fails.Add($"{came} of {reacts} reaction pods came to the fight");
+        return (fails.Count == 0 ? "GARRISONTEST: PASS" : "GARRISONTEST: FAIL " + string.Join(" | ", fails))
+            + $" ({boards} boards, held {held}/{holdable}, {guards} guards, {covered} in cover, patrols {link}/{patrols}, reactions {came}/{reacts}, captives {captives}, depth {depthWas / Math.Max(1, deep):0.00} -> {depth / Math.Max(1, deep):0.00} of the board)";
+    }
 }

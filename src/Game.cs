@@ -2396,6 +2396,7 @@ public partial class Game
         if (Objective == Objective.Steal) SeatLoot();   // B4: the loot sits mid-board, reachable
         else { Carrier = null; LootAboard = false; }
         if (Objective == Objective.Decapitate) DesignateHvt();
+        TakeJobs();
         // CROSSFIRE (Wave 2): expose the full live roster to Combat.ComputeOdds so it can see an
         // attacker's squadmates (the converging-fire bonus) without threading the list through every
         // call — the same static-state pattern as Combat.RunBoons. Rebuilt per mission here; InCrossfire
@@ -3324,7 +3325,7 @@ public partial class Game
             if (!e.Alive) continue;
             foreach (var p in Players)
             {
-                if (!p.Alive || Util.TileDist(p.X, p.Y, e.X, e.Y) > p.Weapon.MaxRange) continue;
+                if (!p.Alive || p.NoScan || Util.TileDist(p.X, p.Y, e.X, e.Y) > p.Weapon.MaxRange) continue;
                 bool commanding = Grid.HeightAt(p.X, p.Y) - Grid.HeightAt(e.X, e.Y) >= 2;
                 if (Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y, commanding)) { Vision.Contacts.Add(e); break; }
             }
@@ -4912,7 +4913,7 @@ public partial class Game
         float best = -1f;
         foreach (var p in Players)
         {
-            if (!p.Alive) continue;
+            if (!p.Alive || p == Vip && CaptiveLocked && GarrisonLive) continue;      // guards are not alarmed by their own prisoner
             float d = Util.TileDist(p.X, p.Y, e.X, e.Y);
             if (d > SightRange || (best >= 0 && d >= best)) continue;
             if (!Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)) continue;
@@ -4964,6 +4965,8 @@ public partial class Game
     /// contact was broken. So lingering in view wakes them; retreating keeps them dormant.
     void ResolveSuspicion()
     {
+        // a pod split by a wall is still one pod: if one of them is sure, they all are
+        var sure = GarrisonLive ? Enemies.Where(e => e.Alive && e.Alert == AlertLevel.Suspicious && ClosestSightedDist(e) >= 0).Select(e => e.PodId).ToHashSet() : null;
         foreach (var e in Enemies)
         {
             if (!e.Alive || e.Alert != AlertLevel.Suspicious) continue;
@@ -4971,7 +4974,7 @@ public partial class Game
             // wake (_linkedPods) confirms to Alert even when UNSEEN — the sound was enough.
             // NO scatter either way (the telegraphed path, exactly like the sighted confirm),
             // and never a chain: this pass never calls ActivatePod.
-            if (ClosestSightedDist(e) >= 0 || _linkedPods.Contains(e.PodId))
+            if (ClosestSightedDist(e) >= 0 || _linkedPods.Contains(e.PodId) || (sure != null && sure.Contains(e.PodId)))
             {
                 e.Alert = AlertLevel.Alert;
                 Fx.PopText(e.Pos + new Vector2(0, -32), "ALERT", Pal.Foe, 18f);
@@ -4990,12 +4993,13 @@ public partial class Game
         foreach (var p in Players)
             if (p.Alive && !p.IsVip && Util.ChebyDist(p.X, p.Y, Vip.X, Vip.Y) <= 1)
             {
-                CaptiveLocked = false;
+                CaptiveLocked = false; Vip.NoScan = false;
                 Vip.Mobility = 6;                       // can move now
                 Vip.BeginTurn();                        // give it actions this turn
                 ShowBanner("CAPTIVE FREED", false, Audio.CueFor(Audio.GameEvent.Objective));
                 Fx.PopText(Vip.Pos + new Vector2(0, -30), "FREED", Pal.VipGold, 22f);
                 Fx.Burst(Vip.Pos, Pal.VipGold, 20, 200f, 0.6f, 4f, true);
+                if (AssetAlarm && Sites.Count > 0) HackNoise(Vip.X, Vip.Y);
                 return;
             }
     }
