@@ -856,9 +856,9 @@ public static partial class View3D
         }
 
         // The nearest column between this tile's top centre and the camera, or the tile itself.
-        (int x, int y) Seen(int x, int y, Vector3 toCam)
+        (int x, int y) Seen(int x, int y, Vector3 toCam, float fx = 0.5f, float fz = 0.5f)
         {
-            var from = TileWorld(x, y, Top(x, y, x + 0.5f, y + 0.5f));
+            var from = new Vector3(x + fx, Top(x, y, x + fx, y + fz), y + fz);
             var hit = (x, y);
             for (float t = 0.002f; from.Y + toCam.Y * t <= TierH * Heights.Max + 0.01f; t += 0.002f)
             {
@@ -909,6 +909,16 @@ public static partial class View3D
                         if (++bad <= 2) fails.Add($"{tag}: tile {x},{y} (tier {g.Height[x, y]}) picked as {px},{py}, the picture shows {ex},{ey}");
                 }
             if (bad > 2) fails.Add($"{tag}: {bad} tiles mis-picked in total");
+            // near a tile's rim, from a camera flatter than a ramp: the ray can enter a slope and come out above it
+            if (pd == PitchMin && yd % 90f == 0f)
+                for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++)
+                    foreach (var (fx, fz) in new[] { (0.06f, 0.5f), (0.94f, 0.5f), (0.5f, 0.06f), (0.5f, 0.94f) })
+                    {
+                        var want = Seen(x, y, Vector3.Normalize(cam.Position - cam.Target), fx, fz);
+                        var at = ToScreen(new Vector3(x + fx, Top(x, y, x + fx, y + fz), y + fz), cam);
+                        if (!PickTile(g, at, cam, out int px, out int py) || (px, py) != want)
+                            if (++bad <= 2) fails.Add($"{tag}: the rim of {x},{y} picked as {px},{py}, the picture shows {want}");
+                    }
 
             // A pixel well outside the board must be refused, not clamped to an edge tile — a
             // picker that clamps makes the whole HUD margin act like a live board click.
