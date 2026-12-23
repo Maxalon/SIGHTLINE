@@ -100,6 +100,9 @@ public partial class Game
             Pack(); Must(!f.Alive && u.ActionsLeft == 1 && by.ActionsLeft == 1 && !by.FiredThisTurn && idle.ActionsLeft == 0 && gun.ActionsLeft == 2, $"PACK HUNT: {u.ActionsLeft}/{by.ActionsLeft}/{idle.ActionsLeft}/{gun.ActionsLeft}, not 1/1/0/2");
             f = Foe(9, 5, 1); f.Marked = true; g.XpTouch(by, f); u.ActionsLeft = by.ActionsLeft = 0; Hit(u, f); Must(!f.Alive && u.ActionsLeft == 0 && by.ActionsLeft == 0, "PACK HUNT: twice in a turn");
             Pack(mark: false); Must(u.ActionsLeft == 0 && by.ActionsLeft == 0, "PACK HUNT: without a mark"); Pack(offs: "PKH"); Must(u.ActionsLeft == 0 && by.ActionsLeft == 0, "PACK HUNT: works while off");
+            Scene(); Doctrine(UpId.PackHunt); f = Foe(9, 5); near = Foe(9, 7); Hit(u, f); Hit(u, near); Must(f.Marked && !near.Marked, $"PACK HUNT: marks {f.Marked}, {near.Marked}, not the first only"); g.StartPlayerTurn(); Hit(u, near); Must(near.Marked, "PACK HUNT: marks once a mission");
+            Scene(); Doctrine(UpId.PackHunt); f = Foe(9, 5); g.Phase = Phase.EnemyTurn; Hit(u, f, 0, true); Must(!f.Marked, "PACK HUNT: marks on the enemy's turn"); Scene(); f = Foe(9, 5); Hit(u, f); Must(!f.Marked, "PACK HUNT: marks without the doctrine");
+            Scene(); Doctrine(UpId.PackHunt); f = Foe(9, 5, 1); u.ActionsLeft = 0; Hit(u, f); Must(!f.Alive && u.ActionsLeft == 0, "PACK HUNT: a kill in one shot pays");
             Scene(); Doctrine(UpId.PackHunt); f = Foe(9, 5, 1); f.Marked = true; u.ActionsLeft = 0; g.Phase = Phase.EnemyTurn; Hit(u, f); Must(u.ActionsLeft == 0, "PACK HUNT: pays on the enemy's turn");
             // ── RELAY ──
             Scene(UpId.Relay); f = Foe(9, 5, 1); near = Foe(11, 5); far = Foe(9, 10); f.Marked = f.MarkedByHeadhunter = true; Hit(u, f); Must(near.Marked && near.MarkedByHeadhunter && !far.Marked, "RELAY: the mark goes elsewhere");
@@ -134,11 +137,11 @@ public partial class Game
             // ── VOLLEY ──
             void Watch(Unit w) { w.OnOverwatch = true; w.ReactedThisTurn = false; w.Aim = 300; }
             void Walk(Unit e, params (int, int)[] way) { g.Phase = Phase.EnemyTurn; g.EnqueuePath(e, way.ToList(), Team.Enemy); Play(); }
-            Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); by.Aim = 300; f = Foe(12, 5, 90); Watch(u); int am = by.Ammo; for (int i = 0; i < 6 && by.Ammo == am; i++) { Watch(u); u.Ammo = 4; Walk(f, (12 + (i & 1), 6)); }
-            Must(by.Ammo == am - 1 && g._volleys == 1 && !by.ReactedThisTurn, $"VOLLEY: the mate fired {am - by.Ammo} rounds"); for (int i = 0; i < 4; i++) { Watch(u); u.Ammo = 4; by.Ammo = am; Walk(f, (12, 7 - i % 2)); } Must(g._volleys == VolleyCap && by.Ammo == am, $"VOLLEY: {g._volleys} in a round");
+            Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); by.Aim = 300; f = Foe(12, 5, 90); Watch(u); int am = by.Ammo; for (int i = 0; i < 6 && g._volleys == 0; i++) { Watch(u); u.Ammo = 4; Walk(f, (12 + (i & 1), 6)); }
+            Must(by.Ammo == am && g._volleys == 1 && !by.ReactedThisTurn, $"VOLLEY: the mate fired {am - by.Ammo} rounds"); for (int i = 0; i < 4; i++) { Watch(u); u.Ammo = 4; by.Ammo = am; Walk(f, (12, 7 - i % 2)); } Must(g._volleys == VolleyCap && by.Ammo == am, $"VOLLEY: {g._volleys} in a round");
             g.StartPlayerTurn(); Must(g._volleys == 0, "VOLLEY: twice a mission");
-            Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); f = Foe(12, 5, 90); am = by.Ammo; g._anims.Add(new ShotAnim(u, f, new ShotResult(), true)); Play(); Must(by.Ammo == am - 1, "VOLLEY: only after a hit");
-            int Volleys(Action<Unit> setup) { Scene(); Doctrine(UpId.Volley); var m = Mate("GUNNER", 5, 7); m.Aim = 300; f = Foe(12, 5, 90); setup(m); int was = m.Ammo; for (int i = 0; i < 6; i++) { Watch(u); u.Ammo = 4; Walk(f, (12 + (i & 1), 6)); } return was - m.Ammo; }
+            Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); f = Foe(12, 5, 90); am = by.Ammo; g._anims.Add(new ShotAnim(u, f, new ShotResult(), true)); Play(); Must(g._volleys == 1 && by.Ammo == am, "VOLLEY: only after a hit");
+            int Volleys(Action<Unit> setup) { Scene(); Doctrine(UpId.Volley); var m = Mate("GUNNER", 5, 7); m.Aim = 300; f = Foe(12, 5, 90); setup(m); for (int i = 0; i < 6; i++) { Watch(u); u.Ammo = 4; Walk(f, (12 + (i & 1), 6)); } return g._volleys; }
             Must(Volleys(_ => { }) == VolleyCap, "VOLLEY: vacuous"); Must(Volleys(m => m.Ammo = 0) == 0, "VOLLEY: out of an empty gun"); Must(Volleys(m => m.Shadowed = 2) == 0, "VOLLEY: gives a hidden soldier away");
             Must(Volleys(m => m.Downed = true) == 0, "VOLLEY: the downed fire"); Must(Volleys(m => { m.Y = 9; for (int x = 0; x < 18; x++) g.Grid.SetEdgeH(x, 8, EdgeKind.High); }) == 0, "VOLLEY: through a wall");
             Must(Volleys(m => { m.OnOverwatch = false; Upgrades.SetOff("VLY"); }) == 0, "VOLLEY: works while off");

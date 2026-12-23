@@ -55,6 +55,7 @@ public partial class Game
     public void ShowPayoffs(ShotAnim s)
     {
         if (s.A.Team != Team.Player || s.D.Team != Team.Enemy) return;
+        if (PackMarks(s.D) && s.D.Hp > 0) { _packMarked = true; UpTracer(new UpCtx(this, s.A, s.D)); }
         if (s.Res.Odds.Pyre) Payoff("PYE", s.D.Pos + new Vector2(0, -18), "PYRE +2");
         if (s.Res.Odds.Boxed) Payoff("KBX", s.D.Pos + new Vector2(0, -18), "KILL BOX");
     }
@@ -89,6 +90,10 @@ public partial class Game
         var way = to.Pos - d.Pos;
         if (way.LengthSquared() > 1f) Fx.ImpactStreak(to.Pos, -Vector2.Normalize(way), Pal.VipGold, way.Length(), 3.5f, 0.9f, 0.5f);
     }
+
+    /// PACK HUNT marks the first foe a turn that lives through a hit, so a pack can start without any other piece.
+    bool _packMarked;
+    bool PackMarks(Unit d) => !_packMarked && !d.Marked && Phase == Phase.PlayerTurn && HasBoon(UpIds.PackHunt);
 
     /// PACK HUNT: everyone who had a hand in a marked foe goes again. The guard is the one every refund goes through.
     void PackKill(Unit d)
@@ -165,7 +170,6 @@ public partial class Game
         }
         if (best == null) return;
         _volleys++;
-        best.Ammo--;
         best.ReactedThisTurn = true;       // what adds to a reaction adds to this one
         var res = Combat.Resolve(Grid, best, d);
         best.ReactedThisTurn = false;

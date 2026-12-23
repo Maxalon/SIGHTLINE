@@ -64,7 +64,7 @@ public partial class Game
                         if (fire0 == 0) fire0 = SquadFire();
                         e.AddStatus(StatusKind.Burning, 1); v += WExposure * MathF.Max(0, fire0 - SquadFire()); e.Statuses.RemoveAll(s => s.Kind == StatusKind.Burning);
                     }
-                    if (pack && (e.Marked || marks) && !known) v += mates.Count == 0 ? 0 : mates.Max(p => KillOdds(p, e)) * GoAgain(u, e);      // a mate may finish it
+                    if (pack && (e.Marked || marks || PackMarks(e)) && !known) v += mates.Count == 0 ? 0 : mates.Max(p => KillOdds(p, e)) * GoAgain(u, e);      // a mate may finish it
                     if (v > 0) _afterHit[(u, e)] = v;
 
                     float k = 0;

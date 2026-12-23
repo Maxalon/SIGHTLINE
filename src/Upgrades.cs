@@ -287,11 +287,11 @@ public static class Upgrades
             Hook: Hook.Kill, On: Game.UpVanish),
         new(UpId.Wildfire, UpKind.Doctrine, "WLD", "WILDFIRE", "Burning foes have -20 aim. When one dies, every foe within 3 tiles takes 3 damage and burns too", Tag.Burn,
             Rule: "Game.SpreadFire"),
-        new(UpId.PackHunt, UpKind.Doctrine, "PKH", "PACK HUNT", "When a marked foe dies on your turn, each soldier who helped gets an action back and may attack again (once a turn each)", Tag.Mark,
+        new(UpId.PackHunt, UpKind.Doctrine, "PKH", "PACK HUNT", "The first foe you wound each turn is marked. When a marked foe dies, each soldier who helped gets an action back and may attack again (once a turn each)", Tag.Mark,
             Rule: "Game.PackKill"),
         new(UpId.KillBox, UpKind.Doctrine, "KBX", "KILL BOX", "When a foe dies, every foe within 3 tiles is pinned: -30 aim, no dash. Cover does not help a pinned foe", Tag.Pin,
             Rule: "Combat.ComputeOdds"),
-        new(UpId.Volley, UpKind.Doctrine, "VLY", "VOLLEY", "Twice a round, when a soldier on overwatch fires, the squadmate with the best shot fires too, at full aim", Tag.Watch,
+        new(UpId.Volley, UpKind.Doctrine, "VLY", "VOLLEY", "Twice a round, when a soldier on overwatch fires, the squadmate with the best shot fires too, at full aim and for no ammo", Tag.Watch,
             Rule: "Game.Volley"),
     };
 

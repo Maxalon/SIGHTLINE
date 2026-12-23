@@ -324,7 +324,6 @@ public partial class Game
         // (2) the rotating pool: everything else except prep (which is conditional + appended last).
         var pool = new List<int> { 1, 2, 3, 4 };              // stims / training / frag cache / BALLISTIC PLATING
         for (int i = 0; i < WeaponModDef.All.Length; i++) pool.Add(ModBase + i);  // weapon mods
-        if (Gear.Slots) for (int i = 0; i < ShopMods.Length; i++) if (Upgrades.Offered(ShopMods[i])) pool.Add(UtilBase + ShopUtils.Length + i);
 
         // deterministic shuffle off MapSeed+Mission so the slate is fixed per barracks + round-trips.
         // W9: a paid RE-ROLL bumps _shopReroll, perturbing the seed — still deterministic per
@@ -344,14 +343,18 @@ public partial class Game
                      ? MetaProg.DeepStoresSlots : 0);
         for (int i = 0; i < pool.Count && offer.Count < slate; i++) offer.Add(pool[i]);
 
-        // one utility a barracks, on top of the slate: the kinds would crowd the mods out of the pool
-        if (Gear.Slots) offer.Add(UtilBase + rng.Next(ShopUtils.Length));
-
-        // a slate that has nothing for what the squad has started usually gets one piece that does
-        if (Gear.Slots && _run != null && Synergy.Live)
+        // one piece of gear a barracks, on top of the slate: a utility or one of the rounds. In the pool they would crowd
+        // out training and the plain mods. A barracks with nothing for what the squad has started usually gets a piece that has.
+        if (Gear.Slots)
         {
-            var owned = Synergy.Owned(_run); var hand = offer.Skip(1).Take(slate - 1).ToList();
-            if (Synergy.LeadPick(hand, pool, i => GearOf(i) is var id && id != UpId.None && Synergy.Partners(owned, id, null).Count > 0, rng.Next) is >= 0 and var at) offer[1 + at] = hand[at];
+            var seat = Enumerable.Range(UtilBase, ShopUtils.Length).ToList();
+            for (int i = 0; i < ShopMods.Length; i++) if (Upgrades.Offered(ShopMods[i])) seat.Add(UtilBase + ShopUtils.Length + i);
+            offer.Add(seat[rng.Next(seat.Count)]);
+            if (_run != null && Synergy.Live)
+            {
+                var owned = Synergy.Owned(_run);
+                Synergy.LeadPick(offer, seat, i => GearOf(i) is var id && id != UpId.None && Synergy.Partners(owned, id, null).Count > 0, rng.Next);
+            }
         }
 
         // (3) COUNTER-PREP: a situational extra slot, only when a faction is actually telegraphed
@@ -2445,7 +2448,7 @@ public partial class Game
         ClearXpLedger();
         _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
         Scorches.Clear();            // death decals don't carry between missions
-        _volleys = 0; _fires.Clear();
+        _volleys = 0; _packMarked = false; _fires.Clear();
         _refundedThisTurn.Clear();   // flank-kill refund is per-turn; clear it for the mission's first turn too (review #2)
         _smartConcealTurns = 0;      // SmartStep: concealed-turn counter (hard anti-TIMEOUT cap)
         DeathFlash = 0;
@@ -7249,7 +7252,7 @@ public partial class Game
         TickHazards();                    // fire cooks off barrels + reignites units, then decays
         _refundedThisTurn.Clear();        // flank-kill refund is one per soldier per turn
         HackedThisTurn = false;           // the terminal accepts one breach cycle per turn (hold)
-        _volleys = 0;
+        _volleys = 0; _packMarked = false;
         _hands.Clear();                   // who had a hand in a kill is counted by the round (Game.Xp.cs)
         ClearMarks();                     // a sharpshooter's MARK lasts until the marker's next turn
         TickScans();
