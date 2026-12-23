@@ -172,7 +172,7 @@ public partial class Game
         if (u.ActionsLeft > 0 && !u.IsVip)
         {
             var downAdj = Players.FirstOrDefault(p => p.Alive && p.Downed && p != u
-                                && Util.ChebyDist(u.X, u.Y, p.X, p.Y) <= 1);
+                                && Grid.Near(u.X, u.Y, p.X, p.Y, 1));
             if (downAdj != null)
             {
                 if (u.Ability == AbilityKind.Heal && CanAbility(u)
@@ -266,7 +266,7 @@ public partial class Game
         }
         // RESCUE escort: rush to spring the still-caged captive (concealed → safe approach).
         if (Objective == Objective.Rescue && CaptiveLocked && Vip != null
-            && Util.ChebyDist(u.X, u.Y, Vip.X, Vip.Y) > 1)
+            && !Grid.Near(u.X, u.Y, Vip.X, Vip.Y, 1))
             return TryMoveTowardTile(u, Vip.X, Vip.Y);
         // EVAC (concealed): drop the forward beacon at a mid-field staging point WHILE STILL HIDDEN —
         // DoBeacon is silent (it doesn't break concealment), so the squad opens a near extraction zone and
@@ -484,8 +484,7 @@ public partial class Game
             {
                 if (!e.Alive || (e == Vip && CaptiveLocked)) continue;
                 if (Util.TileDist(u.X, u.Y, e.X, e.Y) > u.Weapon.MaxRange) continue;
-                bool commanding = Grid.HeightAt(u.X, u.Y) - Grid.HeightAt(e.X, e.Y) >= 2;
-                if (!Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y, commanding)) continue;
+                if (!Grid.CanSee(u.X, u.Y, e.X, e.Y)) continue;
                 float v = ShotValue(Combat.ComputeOdds(Grid, u, e), e);
                 vals.Add(v);
                 if (v > best) best = v;
@@ -662,8 +661,8 @@ public partial class Game
                     if (!e.Alive || !e.Active) continue;
                     if (Util.TileDist(u.X, u.Y, e.X, e.Y) > ItemRange || !ItemTargetOk(u, e.X, e.Y)) continue;
                     if (!Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
-                    int foes = Enemies.Count(o => o.Alive && o.Active && Util.ChebyDist(e.X, e.Y, o.X, o.Y) <= 1);
-                    bool ally = Players.Any(p => p.Alive && Util.ChebyDist(e.X, e.Y, p.X, p.Y) <= 1);
+                    int foes = Enemies.Count(o => o.Alive && o.Active && Grid.Near(e.X, e.Y, o.X, o.Y, 1));
+                    bool ally = Players.Any(p => p.Alive && Grid.Near(e.X, e.Y, p.X, p.Y, 1));
                     if (ally || foes < 2) continue;
                     if (foes > best) { best = foes; bx = e.X; by = e.Y; }
                 }
@@ -740,7 +739,7 @@ public partial class Game
     /// True if NO living soldier sits within a grenade's blast (Chebyshev GrenadeAnim.Radius)
     /// of (tx,ty) — the friendly-fire safety check shared by every SmartStep grenade path.
     bool NoAllyInBlast(int tx, int ty)
-        => !AlivePlayers().Any(f => Util.ChebyDist(tx, ty, f.X, f.Y) <= GrenadeAnim.Radius);
+        => !AlivePlayers().Any(f => Grid.Near(tx, ty, f.X, f.Y, GrenadeAnim.Radius));
 
     /// Chebyshev distance from (x,y) to the nearest extraction tile (0 inside the zone).
     int DistToEvac(int x, int y)
@@ -934,7 +933,7 @@ public partial class Game
         // an adjacent non-zone floor) so the leash walks the asset in next turn — the win follows
         // immediately, so this can never loop.
         if (Vip != null && Vip.Alive && !EvacZone.Contains((Vip.X, Vip.Y))
-            && Util.ChebyDist(u.X, u.Y, Vip.X, Vip.Y) <= 2
+            && Grid.Near(u.X, u.Y, Vip.X, Vip.Y, 2)
             && NearestFreeEvac(Vip.X, Vip.Y, Vip, 2) == null && u.ActionsLeft > 0)
         {
             for (int dx = -1; dx <= 1; dx++)
@@ -974,7 +973,7 @@ public partial class Game
         // PHASE 1 — spring the captive ASAP: the WHOLE squad converges on the cage (the
         // dumb baseline does this and it's right — the captive sits mid-board, so dawdling
         // in cover just lets the enemies mass). Take a free finisher en route, else beeline.
-        if (Vip != null && Util.ChebyDist(u.X, u.Y, Vip.X, Vip.Y) > 1)
+        if (Vip != null && !Grid.Near(u.X, u.Y, Vip.X, Vip.Y, 1))
         {
             if (HasStrongShot(u) && TakeBestShot(u)) return true;     // a sure kill on the way is fine
             if (TryMoveTowardTile(u, Vip.X, Vip.Y)) return true;      // otherwise rush the cage
@@ -1070,7 +1069,7 @@ public partial class Game
             }
             if (u.Ammo == 0) { DoReload(); return true; }
             if (u.Grenades > 0 && CanGrenade(u, Hvt.X, Hvt.Y)
-                && !Players.Any(f => f.Alive && Util.ChebyDist(f.X, f.Y, Hvt.X, Hvt.Y) <= 1))
+                && !Players.Any(f => f.Alive && Grid.Near(f.X, f.Y, Hvt.X, Hvt.Y, 1)))
             { IssueGrenade(Hvt.X, Hvt.Y); return true; }       // flush it out of cover
             // can't reach it: drop a close blocker, else maneuver onto the HVT.
             var blk = FirstTargetFor(u);
@@ -1238,8 +1237,7 @@ public partial class Game
         {
             if (e == null || !e.Alive || (e == Vip && CaptiveLocked)) return false;
             if (Util.TileDist(ax, ay, e.X, e.Y) > u.Weapon.MaxRange) return false;
-            bool commanding = Grid.HeightAt(ax, ay) - Grid.HeightAt(e.X, e.Y) >= 2;
-            return Grid.HasLineOfSight(ax, ay, e.X, e.Y, commanding);
+            return Grid.CanSee(ax, ay, e.X, e.Y);
         }
         foreach (var e in Enemies)
         {
@@ -1263,8 +1261,7 @@ public partial class Game
         {
             if (!e.Alive || (e == Vip && CaptiveLocked)) continue;
             if (Util.TileDist(u.X, u.Y, e.X, e.Y) > u.Weapon.MaxRange) continue;
-            bool commanding = Grid.HeightAt(u.X, u.Y) - Grid.HeightAt(e.X, e.Y) >= 2;
-            if (!Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y, commanding)) continue;
+            if (!Grid.CanSee(u.X, u.Y, e.X, e.Y)) continue;
             float v = ShotValue(Combat.ComputeOdds(Grid, u, e), e);
             if (v > bv) { sv = bv; second = best; bv = v; best = e; }
             else if (v > sv) { sv = v; second = e; }
@@ -1287,8 +1284,8 @@ public partial class Game
             {
                 if (!Grid.IsBarrel(x, y)) continue;
                 if (!CanShootBarrel(u, x, y)) continue;
-                int foes = Enemies.Count(e => e.Alive && Util.ChebyDist(e.X, e.Y, x, y) <= BarrelRadius);
-                bool allyHit = Players.Any(p => p.Alive && Util.ChebyDist(p.X, p.Y, x, y) <= BarrelRadius);
+                int foes = Enemies.Count(e => e.Alive && Grid.Near(e.X, e.Y, x, y, BarrelRadius));
+                bool allyHit = Players.Any(p => p.Alive && Grid.Near(p.X, p.Y, x, y, BarrelRadius));
                 if (allyHit || foes < 2) continue;
                 if (foes > best) { best = foes; bx = x; by = y; }
             }
@@ -1502,7 +1499,7 @@ public partial class Game
                 if (tgt == null) return false;
                 int cluster = 0;
                 foreach (var o in Enemies)
-                    if (o.Alive && o.Team == Team.Enemy && Util.ChebyDist(tgt.X, tgt.Y, o.X, o.Y) <= 1) cluster++;
+                    if (o.Alive && o.Team == Team.Enemy && Grid.Near(tgt.X, tgt.Y, o.X, o.Y, 1)) cluster++;
                 var odds = Combat.ComputeOdds(Grid, u, tgt);
                 bool cleanKill = tgt.Hp <= odds.DmgMax && odds.HitChance >= 55;
                 if (cleanKill) return false;                  // just take the kill
@@ -1586,7 +1583,7 @@ public partial class Game
             if (!CanGrenade(u, e.X, e.Y)) continue;                 // in range + LoS from here
             if (!NoAllyInBlast(e.X, e.Y)) continue;                 // never frag our own
             int hits = 0;
-            foreach (var q in AliveEnemies()) if (Util.ChebyDist(e.X, e.Y, q.X, q.Y) <= GrenadeAnim.Radius) hits++;
+            foreach (var q in AliveEnemies()) if (Grid.Near(e.X, e.Y, q.X, q.Y, GrenadeAnim.Radius)) hits++;
             // is the aim foe well-covered from us (so our bullets are weak)?
             var odds = SmartOdds(u, u.X, u.Y, e);
             bool covered = odds.CoverLevel >= 1 || odds.HitChance < 45;
@@ -2084,7 +2081,7 @@ public partial class Game
         if (Objective == Objective.Rescue)
         {
             if (u.IsVip) { DoHunker(); return; }               // can't move while caged
-            if (Vip != null && Util.ChebyDist(u.X, u.Y, Vip.X, Vip.Y) > 1
+            if (Vip != null && !Grid.Near(u.X, u.Y, Vip.X, Vip.Y, 1)
                 && TryMoveTowardTile(u, Vip.X, Vip.Y)) return;   // go spring the captive
             var rt = FirstTargetFor(u);
             if (rt != null && u.Ammo > 0) { IssueShoot(rt); return; }
@@ -2127,7 +2124,7 @@ public partial class Game
                 if (u.Ammo > 0 && CanTarget(u, Hvt)) { AutoShoot(u, Hvt); return; }     // kill the target
                 if (u.Ammo == 0) { DoReload(); return; }
                 if (u.Grenades > 0 && Util.TileDist(u.X, u.Y, Hvt.X, Hvt.Y) <= GrenadeRange
-                    && !Players.Any(f => f.Alive && Util.ChebyDist(f.X, f.Y, Hvt.X, Hvt.Y) <= 1))
+                    && !Players.Any(f => f.Alive && Grid.Near(f.X, f.Y, Hvt.X, Hvt.Y, 1)))
                 { IssueGrenade(Hvt.X, Hvt.Y); return; }                                  // flush it out
                 // can't hit it yet: shoot anything blocking the path, else close on the HVT
                 var blk = FirstTargetFor(u);

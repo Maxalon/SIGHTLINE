@@ -614,8 +614,7 @@ public static partial class Renderer
                 {
                     if (!g.Grid.IsFloor(x, y)) continue;
                     if (Util.TileDist(dx, dy, x, y) > maxR) continue;
-                    bool commanding = g.Grid.HeightAt(dx, dy) - g.Grid.HeightAt(x, y) >= 2;
-                    if (!g.Grid.HasLineOfSight(dx, dy, x, y, commanding)) continue;
+                    if (!g.Grid.CanSee(dx, dy, x, y)) continue;
                     Raylib.DrawRectangleRec(ElevRect(g, x, y), wash);
                 }
         }
@@ -1339,7 +1338,7 @@ public static partial class Renderer
         // ring all valid (adjacent, alive) enemy targets so the player sees what's shovable.
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > 1) continue;
+            if (!e.Alive || !g.Grid.Near(u.X, u.Y, e.X, e.Y, 1)) continue;
             float pulse = 20f + MathF.Sin(t * 6f) * 2.5f;
             Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
         }
@@ -1446,7 +1445,7 @@ public static partial class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || !Vision.Shows(e) || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > g.GrappleReachFor(u)) continue;   // JUGGERNAUT: reach 1
+            if (!e.Alive || !Vision.Shows(e) || !g.Grid.Near(u.X, u.Y, e.X, e.Y, g.GrappleReachFor(u))) continue;   // JUGGERNAUT: reach 1
             float pulse = 20f + MathF.Sin(t * 6f) * 2.5f;
             Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
         }

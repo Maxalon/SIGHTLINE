@@ -109,7 +109,7 @@ public partial class Game
         {
             if (!p.Alive) continue;
             int drop = Grid.HeightAt(p.X, p.Y) - Grid.HeightAt(x, y); float d = Util.TileDist(p.X, p.Y, x, y);
-            if (d <= Math.Max(Vision.BaseSight + Math.Max(0, drop), p.Weapon.MaxRange) && Grid.HasLineOfSight(p.X, p.Y, x, y, drop >= 2)) return true;
+            if (d <= Math.Max(Vision.BaseSight + Math.Max(0, drop), p.Weapon.MaxRange) && Grid.CanSee(p.X, p.Y, x, y)) return true;
         }
         return false;
     }

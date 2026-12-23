@@ -153,7 +153,7 @@ public static partial class View3D
         return true;
     }
 
-    static bool Sees(Grid g, int x, int y, int tx, int ty) => g.HasLineOfSight(x, y, tx, ty, g.HeightAt(x, y) - g.HeightAt(tx, ty) >= 2);
+    static bool Sees(Grid g, int x, int y, int tx, int ty) => g.CanSee(x, y, tx, ty);
 
     /// Hostiles the selected soldier could fire on from a tile, by the rule `CanTarget` uses. Harness-readable.
     public static List<(Unit foe, bool flanked)> TargetsFrom(Game g, int x, int y)

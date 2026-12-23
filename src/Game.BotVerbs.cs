@@ -44,7 +44,7 @@ public partial class Game
     // ── second ply: the follow-up of the soldiers still to act ─────────────────────────────────
     bool SearchCanShoot(Unit u, Unit e) =>
         e.Alive && (e.Active || e == Hvt) && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange
-        && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y, Grid.HeightAt(u.X, u.Y) - Grid.HeightAt(e.X, e.Y) >= 2);
+        && Grid.CanSee(u.X, u.Y, e.X, e.Y);
 
     /// The best shot `u` has from where it stands, 0 without one.
     float FollowShot(Unit u, out Unit at)
@@ -190,7 +190,7 @@ public partial class Game
                 foreach (var e in Enemies.ToList())
                 {
                     if (!PinTargetOk(u, e) || !real(e) || (!e.Active && e != Hvt)) continue;
-                    var hit = Enemies.Where(o => o.Alive && Util.ChebyDist(o.X, o.Y, e.X, e.Y) <= radius).Select(o => (o, was: o.Pinned)).ToList();
+                    var hit = Enemies.Where(o => o.Alive && Grid.Near(o.X, o.Y, e.X, e.Y, radius)).Select(o => (o, was: o.Pinned)).ToList();
                     foreach (var (o, _) in hit) o.Pinned = Math.Max(1, o.Pinned);
                     float v = WExposure * (fire0 - Fire())
                               + Discounted(mates.Select((p, i) => FollowShot(p, out _) - before[i]).ToList())

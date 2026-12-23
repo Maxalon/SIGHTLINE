@@ -753,7 +753,7 @@ public class GrenadeAnim : Anim
         {
             if (!u.Alive) continue;
             if (u == g.Vip && g.CaptiveLocked) continue;   // the caged captive is invulnerable
-            if (Util.ChebyDist(u.X, u.Y, Tx, Ty) > Radius) continue;
+            if (!g.Grid.Near(u.X, u.Y, Tx, Ty, Radius)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             if (g.WardStops(u)) continue;
             int dmg = Util.RandInt(3, 5);
@@ -967,7 +967,7 @@ public class FlashAnim : LobAnim
         var wokePods = new System.Collections.Generic.HashSet<int>();
         foreach (var u in all)
         {
-            if (!u.Alive || Util.ChebyDist(u.X, u.Y, Tx, Ty) > Radius) continue;
+            if (!u.Alive || !g.Grid.Near(u.X, u.Y, Tx, Ty, Radius)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             u.AddStatus(StatusKind.Disoriented, DisorientTurns);
             u.OnOverwatch = false;             // the flash breaks any held overwatch
@@ -1007,7 +1007,7 @@ public class IncendiaryAnim : LobAnim
         // field then handles step-in / standing damage via the normal hazard tick.
         foreach (var u in g.Players.Concat(g.Enemies).ToList())
         {
-            if (!u.Alive || Util.ChebyDist(u.X, u.Y, Tx, Ty) > Radius) continue;
+            if (!u.Alive || !g.Grid.Near(u.X, u.Y, Tx, Ty, Radius)) continue;
             if (u == g.Vip && g.CaptiveLocked) continue;
             u.AddStatus(StatusKind.Burning, 2);
         }

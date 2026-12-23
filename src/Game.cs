@@ -1305,7 +1305,7 @@ public partial class Game
         // terminal: one breach cycle per turn (HackedThisTurn) so it's a multi-turn hold, not a
         // stack-and-finish — the autopilot/HUD then route the other soldiers to defend instead.
         if (HasTerminal) return !HackedThisTurn && HackProgress < HackRequired
-                              && Util.ChebyDist(u.X, u.Y, Terminal.x, Terminal.y) <= 1;
+                              && Grid.Near(u.X, u.Y, Terminal.x, Terminal.y, 1);
         if (HasSabotage) return NearestSabotageSite(u) >= 0;
         if (HasLoot) return CanGrab(u) || CanPass(u);   // B4
         return false;
@@ -1314,7 +1314,7 @@ public partial class Game
     int NearestSabotageSite(Unit u)
     {
         for (int i = 0; i < SabotageSites.Count; i++)
-            if (!SabotageBlown.Contains(i) && Util.ChebyDist(u.X, u.Y, SabotageSites[i].x, SabotageSites[i].y) <= 1) return i;
+            if (!SabotageBlown.Contains(i) && Grid.Near(u.X, u.Y, SabotageSites[i].x, SabotageSites[i].y, 1)) return i;
         return -1;
     }
 
@@ -3348,8 +3348,7 @@ public partial class Game
             foreach (var p in Players)
             {
                 if (!p.Alive || p.NoScan || Util.TileDist(p.X, p.Y, e.X, e.Y) > p.Weapon.MaxRange) continue;
-                bool commanding = Grid.HeightAt(p.X, p.Y) - Grid.HeightAt(e.X, e.Y) >= 2;
-                if (Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y, commanding)) { Vision.Contacts.Add(e); break; }
+                if (Grid.CanSee(p.X, p.Y, e.X, e.Y)) { Vision.Contacts.Add(e); break; }
             }
         }
     }
@@ -3396,8 +3395,7 @@ public partial class Game
         if (Warded(d)) return false;
         if (Util.TileDist(a.X, a.Y, d.X, d.Y) > a.Weapon.MaxRange) return false;
         // a commanding 2-tier height advantage lets the shooter see over high cover
-        bool commanding = Grid.HeightAt(a.X, a.Y) - Grid.HeightAt(d.X, d.Y) >= 2;
-        return Grid.HasLineOfSight(a.X, a.Y, d.X, d.Y, commanding);
+        return Grid.CanSee(a.X, a.Y, d.X, d.Y);
     }
 
     public bool HasAnyTarget(Unit u)
@@ -3946,7 +3944,7 @@ public partial class Game
         foreach (var p in Players)
         {
             if (p == u || !p.Alive || !p.Downed || p.Stabilized) continue;
-            if (Util.ChebyDist(u.X, u.Y, p.X, p.Y) <= 1) return p;
+            if (Grid.Near(u.X, u.Y, p.X, p.Y, 1)) return p;
         }
         return null;
     }
@@ -4148,7 +4146,7 @@ public partial class Game
     {
         foreach (var e in Enemies)
             if (e.Alive && e.HasSiege && e.ChargeTurns > 0
-                && Util.ChebyDist(x, y, e.ChargeX, e.ChargeY) <= SiegeRadius) return true;
+                && Grid.Near(x, y, e.ChargeX, e.ChargeY, SiegeRadius)) return true;
         return false;
     }
 
@@ -4211,7 +4209,7 @@ public partial class Game
             if (!u.Alive) continue;
             if (u == src) continue;                              // the firing artillery never catches itself in its own strike
             if (u == Vip && CaptiveLocked) continue;             // the caged captive is invulnerable
-            if (Util.ChebyDist(u.X, u.Y, cx, cy) > SiegeRadius) continue;
+            if (!Grid.Near(u.X, u.Y, cx, cy, SiegeRadius)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             int dmg = SiegeDmg + Util.RandInt(0, 2);
             dmg = Combat.HardenedReduce(u, dmg, crit: false);
@@ -4227,7 +4225,7 @@ public partial class Game
     public bool BarrelNearFoesOf(int x, int y, Team victims, int radius = BarrelRadius)
     {
         var list = victims == Team.Player ? Players : Enemies;
-        return list.Count(u => u.Alive && Util.ChebyDist(u.X, u.Y, x, y) <= radius) >= 1;
+        return list.Count(u => u.Alive && Grid.Near(u.X, u.Y, x, y, radius)) >= 1;
     }
 
     /// Detonate the barrel at (bx,by): cover-ignoring AoE to both teams, cover demolition, a
@@ -4278,7 +4276,7 @@ public partial class Game
         {
             if (!u.Alive) continue;
             if (u == Vip && CaptiveLocked) continue;             // the caged captive is invulnerable
-            if (Util.ChebyDist(u.X, u.Y, bx, by) > BarrelRadius) continue;
+            if (!Grid.Near(u.X, u.Y, bx, by, BarrelRadius)) continue;
             if (WardStops(u)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             int dmg = BarrelDmg + Util.RandInt(0, 2);
@@ -4981,7 +4979,7 @@ public partial class Game
         using var _t = Truth();
         if (!CaptiveLocked || Vip == null || !Vip.Alive) return;
         foreach (var p in Players)
-            if (p.Alive && !p.IsVip && Util.ChebyDist(p.X, p.Y, Vip.X, Vip.Y) <= 1)
+            if (p.Alive && !p.IsVip && Grid.Near(p.X, p.Y, Vip.X, Vip.Y, 1))
             {
                 CaptiveLocked = false; Vip.NoScan = false;
                 XpAct(p);
@@ -5296,8 +5294,7 @@ public partial class Game
                     {
                         var e = foes[i];
                         if (Util.TileDist(x, y, e.X, e.Y) > e.Weapon.MaxRange) continue;
-                        bool commanding = Grid.HeightAt(e.X, e.Y) - Grid.HeightAt(x, y) >= 2;   // CanTarget's rule
-                        if (!Grid.HasLineOfSight(e.X, e.Y, x, y, commanding)) continue;
+                        if (!Grid.CanSee(e.X, e.Y, x, y)) continue;
 
                         var o = Combat.ComputeOdds(Grid, e, Selected);
                         if (c.Guns < 255) c.Guns++;
@@ -6065,7 +6062,7 @@ public partial class Game
     {
         if (u == null || u.Team != Team.Player || !u.CanAct || u.ShovedThisTurn) return false;
         foreach (var e in Enemies)
-            if (e.Alive && Util.ChebyDist(u.X, u.Y, e.X, e.Y) <= ShoveReach && (AutoPlay || Vision.Shows(e))) return true;
+            if (e.Alive && Grid.Near(u.X, u.Y, e.X, e.Y, ShoveReach) && (AutoPlay || Vision.Shows(e))) return true;
         return false;
     }
 
@@ -6565,8 +6562,7 @@ public partial class Game
     {
         if (w == null || w.Weapon == null) return false;
         if (Util.TileDist(w.X, w.Y, x, y) > w.Weapon.MaxRange) return false;
-        bool commanding = Grid.HeightAt(w.X, w.Y) - Grid.HeightAt(x, y) >= 2;
-        if (!Grid.HasLineOfSight(w.X, w.Y, x, y, commanding)) return false;
+        if (!Grid.CanSee(w.X, w.Y, x, y)) return false;
         if (w.OwFocused && !InOwCone(w, x, y)) return false;
         return true;
     }
@@ -6670,7 +6666,7 @@ public partial class Game
     /// mission already ended) or a blown sabotage charge. Mirrors the player's CanHack gating.
     bool CanRelock(Unit e, (int x, int y) site)
     {
-        if (e == null || !e.Alive || Util.ChebyDist(e.X, e.Y, site.x, site.y) > 1) return false;
+        if (e == null || !e.Alive || !Grid.Near(e.X, e.Y, site.x, site.y, 1)) return false;
         if (HasTerminal && site == Terminal) return HackProgress > 0 && HackProgress < HackRequired;
         // W8 review: mirror the hack arm's completed-objective guard — all charges blown means the
         // mission is already won (the plant path ends it same-tick today, but a future deferred-end
@@ -6765,7 +6761,7 @@ public partial class Game
         {
             if (c == u || !c.Alive) continue;
             if (EvacZone.Contains((c.X, c.Y))) continue;             // already secured
-            if (Util.ChebyDist(u.X, u.Y, c.X, c.Y) > 1) continue;    // must be adjacent to the puller
+            if (!Grid.Near(u.X, u.Y, c.X, c.Y, 1)) continue;    // must be adjacent to the puller
             if (c.IsVip && CaptiveLocked) continue;                  // a still-caged captive can't be hauled
             if (NearestFreeEvac(c.X, c.Y, c, 2) == null) continue;   // need a free zone tile to pull them to
             // priority: the VIP/captive (the win-critical asset) over an ordinary soldier
@@ -6847,7 +6843,7 @@ public partial class Game
         foreach (var p in AlivePlayers())
         {
             if ((p == medic && !allowSelf) || p.IsVip || p.Hp >= p.MaxHp || p.MaxHp <= 0) continue;
-            if (Util.ChebyDist(medic.X, medic.Y, p.X, p.Y) > reach) continue;
+            if (!Grid.Near(medic.X, medic.Y, p.X, p.Y, reach)) continue;
             float frac = (float)p.Hp / p.MaxHp;
             if (best == null || frac < worst) { best = p; worst = frac; }
         }
@@ -6922,7 +6918,7 @@ public partial class Game
             if (!PinTargetOk(u, e)) continue;
             int cluster = 0;
             foreach (var o in Enemies)
-                if (o.Alive && o.Team == Team.Enemy && Util.ChebyDist(e.X, e.Y, o.X, o.Y) <= 1) cluster++;
+                if (o.Alive && o.Team == Team.Enemy && Grid.Near(e.X, e.Y, o.X, o.Y, 1)) cluster++;
             float w = PriorityWeight(e);
             if (cluster > bestCluster || (cluster == bestCluster && w > bestW))
             { bestCluster = cluster; bestW = w; best = e; }
@@ -6955,7 +6951,7 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!e.Alive || e.Team != Team.Enemy) continue;
-            if (Util.ChebyDist(target.X, target.Y, e.X, e.Y) > pinRadius) continue;
+            if (!Grid.Near(target.X, target.Y, e.X, e.Y, pinRadius)) continue;
             if (e.IsVip && CaptiveLocked) continue;
             e.Pinned = PinTurns;
             XpTouch(u, e);
@@ -7596,7 +7592,7 @@ public partial class Game
     {
         if (e.Cls == "SAPPER" || e.Cls == "STRIKER") return true;
         foreach (var p in Players)
-            if (p.Alive && !p.IsVip && Util.ChebyDist(e.X, e.Y, p.X, p.Y) == 1
+            if (p.Alive && !p.IsVip && Grid.Near(e.X, e.Y, p.X, p.Y, 1)
                 && Grid.GetCover(p.X, p.Y, e.X, e.Y).Level > 0) return true;
         return false;
     }
@@ -7948,7 +7944,7 @@ public partial class Game
                 }
                 else if (_aiPlan.SapTile != null && e.ActionsLeft > 0 &&
                     SapStillStands(_aiPlan) &&
-                    Util.ChebyDist(e.X, e.Y, _aiPlan.SapTile.Value.x, _aiPlan.SapTile.Value.y) <= 1)
+                    Grid.Near(e.X, e.Y, _aiPlan.SapTile.Value.x, _aiPlan.SapTile.Value.y, 1))
                 {
                     _actBranch = "sap";
                     e.ActionsLeft = 0;
@@ -8018,7 +8014,7 @@ public partial class Game
                 }
                 else if (_aiPlan.ShoveTarget != null && _aiPlan.ShoveTarget.Alive && e.ActionsLeft > 0 &&
                     !_aiPlan.ShoveTarget.IsVip &&
-                    Util.ChebyDist(e.X, e.Y, _aiPlan.ShoveTarget.X, _aiPlan.ShoveTarget.Y) == 1)
+                    Grid.Near(e.X, e.Y, _aiPlan.ShoveTarget.X, _aiPlan.ShoveTarget.Y, 1))
                 {
                     _actBranch = "shove";
                     // AI SHOVE (Wave 5): slam an adjacent covered soldier 1 tile to expose it (or deal

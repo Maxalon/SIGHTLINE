@@ -469,7 +469,12 @@ public class Grid
     // Supercover line between tile centres; blocked by any intermediate HighCover tile
     // (or smoke). `overHighCover` lets a commanding (tier-2) shooter see over high
     // cover — smoke still blocks either way.
+    /// THE sight rule for anything that aims, watches or lists contacts: what CanSee says, CanTarget says.
+    /// Two levels up sees over high cover.
+    public bool CanSee(int x0, int y0, int x1, int y1) => HasLineOfSight(x0, y0, x1, y1, HeightAt(x0, y0) - HeightAt(x1, y1) >= 2);
     public bool HasLineOfSight(int x0, int y0, int x1, int y1) => HasLineOfSight(x0, y0, x1, y1, false);
+    /// THE rule for hands and blasts: is (x,y) within `r` tiles of (cx,cy) for a grenade, a shove, a terminal?
+    public bool Near(int cx, int cy, int x, int y, int r) => Util.ChebyDist(cx, cy, x, y) <= r;
     public bool HasLineOfSight(int x0, int y0, int x1, int y1, bool overHighCover)
     {
         int dx = Math.Abs(x1 - x0), dy = Math.Abs(y1 - y0);

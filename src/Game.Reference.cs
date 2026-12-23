@@ -78,7 +78,7 @@ public partial class Game
     {
         foreach (var p in Players)
             if (p.Alive && Util.TileDist(p.X, p.Y, g.X, g.Y) <= p.Weapon.MaxRange
-                && Grid.HasLineOfSight(p.X, p.Y, g.X, g.Y, Grid.HeightAt(p.X, p.Y) - Grid.HeightAt(g.X, g.Y) >= 2)) return true;
+                && Grid.CanSee(p.X, p.Y, g.X, g.Y)) return true;
         return false;
     }
 
@@ -302,7 +302,7 @@ public partial class Game
                     foreach (var e in Enemies)
                     {
                         if (!e.Alive || Warded(e) || (!e.Active && e != Hvt) || Util.TileDist(x, y, e.X, e.Y) > u.Weapon.MaxRange) continue;
-                        if (!Grid.HasLineOfSight(x, y, e.X, e.Y, Grid.HeightAt(x, y) - Grid.HeightAt(e.X, e.Y) >= 2)) continue;
+                        if (!Grid.CanSee(x, y, e.X, e.Y)) continue;
                         float sv = SearchShotValue(u, x, y, e, u.FiredThisTurn && !u.RunGun);
                         float end = -WExposure * Incoming(u, x, y, true, false, sv > 6 && e.Hp <= u.Weapon.DmgMin ? e : null) + g;
                         if (left >= 2) end = Math.Max(end, duck);

@@ -26,7 +26,7 @@ public static partial class Ai
         {
             if (p == nearest || p.Ammo <= 0 || Util.TileDist(p.X, p.Y, tx, ty) > p.Weapon.MaxRange) continue;
             if (g.Grid.GetCover(tx, ty, p.X, p.Y).Level > 0) continue;
-            if (g.Grid.HasLineOfSight(p.X, p.Y, tx, ty, g.Grid.HeightAt(p.X, p.Y) - g.Grid.HeightAt(tx, ty) >= 2)) open++;
+            if (g.Grid.CanSee(p.X, p.Y, tx, ty)) open++;
         }
         return open * GunPrice;
     }
