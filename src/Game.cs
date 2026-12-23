@@ -978,7 +978,7 @@ public partial class Game
         new FieldTip { Bit = 9, Prio = 9, Code = "ITEM",
             Text = "UTILITY [6]: each class carries a second throwable beyond the grenade - SMOKE to blind a lane, FLASH to disorient a pod, BARRICADE to build cover, INCENDIARY to deny ground. One charge a mission; it is not a grenade, it is a tool.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Item != ItemKind.None && p.ItemCharge > 0) },
-        new FieldTip { Bit = 10, Prio = 10, Code = "LEVELS",
+        new FieldTip { Bit = 15, Prio = 10, Code = "LEVELS",
             Text = "HIGH GROUND: climb by a ramp (arrows) or a ladder, drop over any edge. From above you aim better and shoot over low cover, and the edge itself covers you from below. Step back from a roof's edge and nobody below sees you.",
             When = g => g.Grid.Levels && Soldiers(g).Any(p => g.MoveCost != null && g.Selected == p && g.HighGroundNear()) },
     };

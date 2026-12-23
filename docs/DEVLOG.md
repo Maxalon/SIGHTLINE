@@ -20839,7 +20839,9 @@ and one reach rule (`Grid.Near`) replaced the scattered height checks first, as 
   48.1 to 51.9, h4 22.5 to 21.2; greedy 16.2 and 0.6 both ways). Shots meeting cover rose from 21-24% to 30-34%; the extra
   is LOW cover. The search bot's weight for standing above a target was tuned on slots 0-119, so only the held-out row is
   out of sample. At its first weight height cost it 56.7 to 45.0 (n=120): a player who ignores height may find it harder.
-- **Found on the way:** the order of an enemy pod's memory could differ after a load (`Game.EnemyKnowledge.cs`). Fixed.
+- **Found on the way:** a write rebuilds every set and map so that the live game and its loaded copy walk them in one order,
+  but it skipped empty ones, and one emptied by Remove still hands out its old slots last first. The new boards made that
+  show in two places. Fixed in `MissionCodec.cs`, for all of them.
 - **At the merge with the rookie bar:** the newer verbs did not know about levels. A TRAVERSE hop now stays on one level;
   GRAPPLE still never pulls up, but its shove half works on somebody a step below; TEND lifts and lays down within one
   level; the targeting preview draws on raised ground and leaves out tiles the blast does not reach. HEIGHTTEST has a

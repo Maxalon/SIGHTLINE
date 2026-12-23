@@ -38,13 +38,6 @@ public partial class Game
     readonly HashSet<int> _garrison = new();     // pods that were here, dormant, before the alarm
     PodMind Mind(int pod) { if (!_minds.TryGetValue(pod, out var m)) _minds[pod] = m = new PodMind(); return m; }
 
-    /// Remove, and close the gap: a dictionary hands a freed slot to the next key, which a loaded copy would put last.
-    static void Forget<K, V>(Dictionary<K, V> d, K key)
-    {
-        if (!d.Remove(key)) return;
-        var rest = d.ToList(); d.Clear(); foreach (var (k, v) in rest) d[k] = v;
-    }
-
     void ResetEnemyKnowledge() { _minds.Clear(); _beliefs.Clear(); _garrison.Clear(); _loud.turn = -1; _landing = null; }
     (int x, int y)? _landing;                    // where the squad came down: reinforcements are sent there
     void NoteGarrison() { if (_landing == null) NoteLanding(); foreach (var e in Enemies) if (e.Alive && !e.Active && e.PodId >= 0) _garrison.Add(e.PodId); }
@@ -85,13 +78,13 @@ public partial class Game
         foreach (int pod in Enemies.Where(e => e.Alive && e.Active).Select(e => e.PodId).Distinct().ToList())
         {
             var m = Mind(pod); m.InSight.Clear();
-            foreach (var gone in m.Seen.Keys.Where(p => !Players.Contains(p)).ToList()) Forget(m.Seen, gone);   // aboard the evac
+            foreach (var gone in m.Seen.Keys.Where(p => !Players.Contains(p)).ToList()) m.Seen.Remove(gone);   // aboard the evac
             foreach (var p in Players)
             {
-                if (!p.Alive) { Forget(m.Seen, p); continue; }
+                if (!p.Alive) { m.Seen.Remove(p); continue; }
                 if (!SquadConcealed && !(p == Vip && CaptiveLocked) && PodSeesTile(pod, p.X, p.Y)) { Learn(pod, p, p.X, p.Y); m.InSight.Add(p); }
                 else if (m.Seen.TryGetValue(p, out var b) && (_turnCount - b.turn > BeliefTtl || PodSeesTile(pod, b.ghost.X, b.ghost.Y)))
-                { Forget(m.Seen, p); _beliefs.Remove(b.ghost); }   // too old, or the place is empty
+                { m.Seen.Remove(p); _beliefs.Remove(b.ghost); }   // too old, or the place is empty
             }
         }
     }
@@ -147,7 +140,7 @@ public partial class Game
                 e.Alert = AlertLevel.Unaware; e.OnOverwatch = false; e.OwFocused = false; e.OwBrace = false;
                 if (Vision.Shows(e)) Fx.PopText(e.Pos + new Vector2(0, -30), "LOST THEM", Pal.TxtDim, 15f);
             }
-            Forget(_minds, pod); AiTele.Add("know.standdown");
+            _minds.Remove(pod); AiTele.Add("know.standdown");
         }
     }
 
