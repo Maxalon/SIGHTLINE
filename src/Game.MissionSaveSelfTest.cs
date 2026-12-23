@@ -57,7 +57,7 @@ public partial class Game
         S("siege", g.Enemies.Any(e => e.ChargeTurns > 0));
         S("enemy-phase", g.Phase == Phase.EnemyTurn); S("carrying", g.Players.Any(p => p.Carrying is { } b && b.CarriedBy == p && g.Players.Contains(b))); S("dead", g.Players.Any(p => !p.Alive));
         S("scanned", Vision.Enabled);
-        S("verb-cd", g.Players.Any(p => p.Alive && p.VerbCd > 0)); S("one-shot", g.Players.Any(p => p.OneShot)); S("two-shots", g.Players.Any(p => p.OnOverwatch && p.ExtraReacts > 0)); S("dug-in", g.Players.Any(p => p.Alive && p.DugIn)); S("scanned-foe", g.Enemies.Any(e => e.Alive && e.Scanned > 0)); S("cap-used", g.Players.Any(p => p.Alive && p.CapUsed)); S("shadowed", g.Players.Any(p => p.Alive && p.Shadowed > 0));
+        S("verb-cd", g.Players.Any(p => p.Alive && p.VerbCd > 0)); S("one-shot", g.Players.Any(p => p.OneShot)); S("two-shots", g.Players.Any(p => p.OnOverwatch && p.ExtraReacts > 0)); S("dug-in", g.Players.Any(p => p.Alive && p.DugIn)); S("scanned-foe", g.Enemies.Any(e => e.Alive && e.Scanned > 0)); S("cap-used", g.Players.Any(p => p.Alive && p.CapUsed)); S("fury", g.Players.Any(p => p.Alive && p.Fury > 0)); S("shadowed", g.Players.Any(p => p.Alive && p.Shadowed > 0));
         S("mid-turn", g.Phase == Phase.PlayerTurn && g.Players.Any(p => p.Alive && !p.IsVip && p.ActionsLeft < 2) && g.Players.Any(p => p.CanAct));
         return l;
     }
@@ -98,6 +98,14 @@ public partial class Game
                 }
             var hurt = g.Players.Last(u => u.Alive && !u.IsVip && u != p);
             hurt.Hp = 1; hurt.Downed = hurt.WasDownedThisMission = true; hurt.DownedTurns = 3; hurt.ActionsLeft = 0;
+        } });
+        for (int i = 0; i < 3; i++) l.Add(new TwinCase { Name = "stances " + i, Obj = Objective.Eliminate, Mission = 5, W = 40, H = 24, Seed = 620 + i, Tough = 12, Taught = 1 + i % 2, Stage = (g, turn) =>
+        {
+            if (turn < 2 || turn > 5) return;
+            var up = g.Players.Where(u => u.Alive && !u.Downed && !u.IsVip).ToList(); if (up.Count == 0) return;
+            up[0].Shadowed = 2; up[^1].Fury = 2; up[^1].OneShot = true; up[^1].FiredThisTurn = true;
+            if (up.Count > 2) { up[1].DugIn = true; up[1].ExtraReacts = 3; up[1].OnOverwatch = true; }
+            foreach (var e in g.Enemies.Where(e => e.Alive).Take(3)) e.Scanned = 2;
         } });
         return l;
     }
@@ -183,7 +191,7 @@ public partial class Game
             if (only == null)
                 foreach (var want in new[] { "aboard", "downed", "smoke", "fire", "broken-cover", "doors", "reinforced", "wave-due", "patrol", "hunting", "concealed", "captive-freed",
                                              "loot-carried", "evac-open", "finale-1", "finale-2", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying",
-                                             "verb-cd", "one-shot", "shadowed", "two-shots", "dug-in", "scanned-foe", "cap-used" })
+                                             "verb-cd", "one-shot", "shadowed", "two-shots", "dug-in", "scanned-foe", "cap-used", "fury" })
                     if (!seen.ContainsKey(want)) fails.Add("vacuous: no snapshot was loaded with " + want);
         }
         catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message + ex.StackTrace); }
