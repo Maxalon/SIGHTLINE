@@ -40,7 +40,9 @@ public partial class Game
 
     void ResetEnemyKnowledge() { _minds.Clear(); _beliefs.Clear(); _garrison.Clear(); _loud.turn = -1; _landing = null; }
     (int x, int y)? _landing;                    // where the squad came down: reinforcements are sent there
-    void NoteGarrison() { if (AiFog && _landing == null) EnemyObserve(); foreach (var e in Enemies) if (e.Alive && !e.Active && e.PodId >= 0) _garrison.Add(e.PodId); }
+    void NoteGarrison() { if (_landing == null) NoteLanding(); foreach (var e in Enemies) if (e.Alive && !e.Active && e.PodId >= 0) _garrison.Add(e.PodId); }
+
+    void NoteLanding() { if (Players.FirstOrDefault(p => p.Alive && !p.IsVip) is { } lead) _landing = (lead.X, lead.Y); }
 
     bool EnemySeesTile(Unit e, int x, int y)
     {
@@ -72,7 +74,7 @@ public partial class Game
     void EnemyObserve()
     {
         if (!AiFog) return;
-        if (_landing == null && Players.FirstOrDefault(p => p.Alive && !p.IsVip) is { } lead) _landing = (lead.X, lead.Y);
+        if (_landing == null) NoteLanding();
         foreach (int pod in Enemies.Where(e => e.Alive && e.Active).Select(e => e.PodId).Distinct().ToList())
         {
             var m = Mind(pod); m.InSight.Clear();
@@ -91,6 +93,7 @@ public partial class Game
     /// soldier who made it. `only` narrows a suppressed shot to the pod it was fired at.
     void EnemyHear(Unit by, int x, int y, int only = int.MinValue, int target = int.MinValue)
     {
+        if (only == int.MinValue) PatrolHear(x, y);
         if (!AiFog || by == null) return;
         _loud = (by, x, y, _turnCount, only != int.MinValue ? only : target, only != int.MinValue);
         foreach (int pod in Enemies.Where(e => e.Alive && e.Active && (only == int.MinValue ? Util.TileDist(e.X, e.Y, x, y) <= HearShot : e.PodId == only))

@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace Sightline;
+
+// PATROLS — on a big board a dormant pod walks a beat instead of standing where it was dropped, and
+// goes to look when it hears a fight. SIGHTLINE_PATROL=0 restores the standing pods.
+//
+// What it never does, because a dormant pod knows nothing about the squad:
+//   * the beat is three points near the pod's own post, chosen by a hash of the board. The squad's
+//     position is not an input, and points near its landing zone are left out;
+//   * the only thing that turns a pod toward the squad is a NOISE it could hear, and it walks to where
+//     the noise was;
+//   * a patrol that comes into view stops there and is only SUSPICIOUS. The player has a whole turn
+//     before it confirms, exactly as if a soldier had spotted it;
+//   * a concealed squad is not noticed by a pod walking past, the same as before.
+// The pod standing closest to the mission's objective stays put, and so do turrets.
+public partial class Game
+{
+    public static bool Patrols = true;
+    bool PatrolsLive => Patrols && BigBoard && Mode == GameMode.Campaign;
+
+    const int BeatMin = 5, BeatMax = 11, LandingClear = 11, LookTurns = 4;
+
+    sealed class Beat
+    {
+        public readonly List<(int x, int y)> Points = new();
+        public int Next, LookLeft;
+        public bool Holds;
+        public (int x, int y)? Noise;
+        public (int x, int y) Goal => Noise ?? Points[Next];
+    }
+    readonly Dictionary<int, Beat> _beats = new();
+    readonly List<int> _patrolSpotted = new();
+    bool _patrolled;
+
+    void ResetPatrols() { _beats.Clear(); _patrolSpotted.Clear(); _patrolled = false; }
+
+    IEnumerable<(int x, int y)> PostsToHold()
+    {
+        if (HasTerminal) yield return Terminal;
+        foreach (var s in SabotageSites) yield return s;
+        if (HasLoot) yield return LootTile;
+        if (Vip != null && CaptiveLocked) yield return (Vip.X, Vip.Y);
+        if (Hvt != null && Hvt.Alive) yield return (Hvt.X, Hvt.Y);
+    }
+
+    void PlanBeats()
+    {
+        var pods = Enemies.Where(e => e.Alive && !e.Active && e.PodId >= 0).GroupBy(e => e.PodId).Where(g => !_beats.ContainsKey(g.Key)).ToList();
+        if (pods.Count == 0) return;
+        bool first = _beats.Count == 0;
+        foreach (var g in pods)
+        {
+            var b = _beats[g.Key] = new Beat();
+            var home = (x: g.First().X, y: g.First().Y);
+            var walk = Grid.CostMap(home.x, home.y, null, out _, BeatMax * 2);
+            b.Points.Add(home);
+            for (int k = 0; k < 2; k++)
+            {
+                (int x, int y) pick = (-1, -1); uint best = 0;
+                for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+                {
+                    if (walk[x, y] < BeatMin * 2 || Grid.IsFire(x, y) || Grid.IsVent(x, y)) continue;
+                    if (_landing is { } l && Util.TileDist(x, y, l.x, l.y) < LandingClear) continue;
+                    if (b.Points.Any(p => Util.TileDist(p.x, p.y, x, y) < BeatMin)) continue;
+                    uint h = Util.Hash3(x * 131 + y, g.Key * 7 + k, _run.Mission * 977 + home.x * 53 + home.y);
+                    if (h > best) { best = h; pick = (x, y); }
+                }
+                if (pick.x >= 0) b.Points.Add(pick);
+            }
+            b.Next = b.Points.Count > 1 ? 1 : 0;
+            b.Holds = b.Points.Count < 2;
+        }
+        if (first)
+            foreach (var post in PostsToHold())
+            {
+                var near = pods.Select(g => (g.Key, d: g.Min(e => Util.TileDist(e.X, e.Y, post.x, post.y)))).OrderBy(t => t.d).First();
+                if (near.d <= 8) _beats[near.Key].Holds = true;
+            }
+    }
+
+    /// A loud event: dormant pods in earshot go and look. The pod standing guard stays on its post.
+    void PatrolHear(int x, int y)
+    {
+        if (!PatrolsLive) return;
+        PlanBeats();
+        foreach (var (pod, b) in _beats)
+        {
+            if (b.Holds || !Enemies.Any(e => e.Alive && !e.Active && e.PodId == pod && Util.TileDist(e.X, e.Y, x, y) <= HearShot)) continue;
+            if (b.Noise == null)
+            {
+                AiTele.Add("patrol.heard");
+                var e = Enemies.First(q => q.Alive && q.PodId == pod);
+                if (Vision.Shows(e)) Fx.PopText(e.Pos + new Vector2(0, -30), "HEARD SOMETHING", Pal.Suspect, 15f);
+            }
+            b.Noise = (x, y); b.LookLeft = LookTurns;
+        }
+    }
+
+    bool SquadSeesTile(int x, int y)
+    {
+        foreach (var p in Players)
+        {
+            if (!p.Alive) continue;
+            int drop = Grid.HeightAt(p.X, p.Y) - Grid.HeightAt(x, y); float d = Util.TileDist(p.X, p.Y, x, y);
+            if (d <= Math.Max(Vision.BaseSight + Math.Max(0, drop), p.Weapon.MaxRange) && Grid.HasLineOfSight(p.X, p.Y, x, y, drop >= 2)) return true;
+        }
+        return false;
+    }
+    bool Sighted(int x, int y) => !SquadConcealed && Players.Any(p => p.Alive && Util.TileDist(p.X, p.Y, x, y) <= SightRange && Grid.HasLineOfSight(p.X, p.Y, x, y));
+
+    /// The end of the enemy turn. True while there is something to watch.
+    bool PatrolStep()
+    {
+        if (!PatrolsLive) return false;
+        if (_patrolled)
+        {
+            foreach (int pod in _patrolSpotted) SetPodSuspicious(pod);
+            _patrolSpotted.Clear(); return false;
+        }
+        _patrolled = true;
+        PlanBeats();
+        var claimed = new HashSet<(int x, int y)>();
+        foreach (var (pod, b) in _beats)
+        {
+            var units = Enemies.Where(e => e.Alive && e.PodId == pod).ToList();
+            if (b.Holds || units.Count == 0 || units.Any(e => e.Alert != AlertLevel.Unaware)) { b.Noise = null; continue; }
+            var lead = units[0];
+            if (Util.TileDist(lead.X, lead.Y, b.Goal.x, b.Goal.y) <= 2) { if (b.Noise == null) b.Next = (b.Next + 1) % b.Points.Count; }
+            if (b.Noise != null && --b.LookLeft < 0) b.Noise = null;
+            var goal = b.Goal; var map = Grid.CostMap(goal.x, goal.y, null, out _, 99999);
+            var plans = new List<(Unit e, List<(int x, int y)> path)>(); bool spotted = false;
+            foreach (var e in units)
+            {
+                if (e.Mobility <= 0 || e.Cls == "TURRET" || e.Pinned > 0) continue;
+                int budget = b.Noise != null ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
+                var cost = Grid.CostMap(e.X, e.Y, (x, y) => IsOccupiedByOther(x, y, e) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);
+                (int x, int y) best = (e.X, e.Y); float bs = map[e.X, e.Y] < 0 ? float.MaxValue : map[e.X, e.Y] + 1;
+                for (int x = Math.Max(0, e.X - budget); x <= Math.Min(Grid.W - 1, e.X + budget); x++) for (int y = Math.Max(0, e.Y - budget); y <= Math.Min(Grid.H - 1, e.Y + budget); y++)
+                {
+                    if (cost[x, y] <= 0 || map[x, y] < 0 || claimed.Contains((x, y))) continue;
+                    // the lead walks the beat, the rest keep loose company and off each other's heels
+                    float s = map[x, y] + (e == lead ? 0 : Math.Max(0, Util.TileDist(x, y, lead.X, lead.Y) - 4) * 2)
+                              + claimed.Count(c => Util.ChebyDist(c.x, c.y, x, y) <= 1);
+                    if (s < bs) { bs = s; best = (x, y); }
+                }
+                claimed.Add(best);
+                if (best == (e.X, e.Y)) continue;
+                var path = Grid.ReconstructPath(from, e.X, e.Y, best.x, best.y);
+                int stop = path.FindIndex(t => Sighted(t.x, t.y));
+                if (stop >= 0)
+                {
+                    spotted = true;
+                    while (stop >= 0 && claimed.Contains(path[stop]) && path[stop] != best) stop--;
+                    path = path.GetRange(0, stop + 1); if (path.Count > 0) claimed.Add(path[^1]);
+                }
+                if (path.Count > 0) plans.Add((e, path));
+            }
+            if (spotted) { _patrolSpotted.Add(pod); b.Noise = null; AiTele.Add("patrol.contact"); }
+            foreach (var (e, path) in plans)
+            {
+                AiTele.Add("patrol.moves");
+                // a patrol nobody can see is moved without spending the player's time on it
+                if (path.Any(t => SquadSeesTile(t.x, t.y)) || SquadSeesTile(e.X, e.Y)) EnqueuePath(e, path, Team.Enemy);
+                else { (e.X, e.Y) = path[^1]; e.SyncPos(); }
+            }
+        }
+        return _anims.Count > 0 || _patrolSpotted.Count > 0;
+    }
+
+    /// For the hover card.
+    public string DormantDoing(Unit e) => !PatrolsLive || !_beats.TryGetValue(e.PodId, out var b) || b.Holds ? null
+        : b.Noise != null ? "INVESTIGATING — heard a noise" : "ON PATROL — hasn't noticed the squad";
+}

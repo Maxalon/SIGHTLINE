@@ -272,4 +272,69 @@ public partial class Game
         finally { BoardCurve = curve; Vision.Enabled = vis; Util.Reseed(0); }
         return fails.Count == 0 ? "AIFOGTEST: PASS" : "AIFOGTEST: FAIL " + string.Join(" | ", fails.Take(6));
     }
+
+    /// SIGHTLINE_PATROLTEST — dormant pods walk a beat that does not depend on the squad, hold the
+    /// objective, look into noise, stop when they come into view, and stand still on a small board.
+    public static string PatrolSelfTest()
+    {
+        bool curve = BoardCurve, vis = Vision.Enabled; var fails = new List<string>();
+        try
+        {
+            void Walk(Game g) { g._patrolled = false; g.PatrolStep(); while (g._anims.Count > 0) { var a = (MoveStepAnim)g._anims[0]; g._anims.RemoveAt(0); a.Unit.X = a.Tx; a.Unit.Y = a.Ty; a.Unit.SyncPos(); } g.PatrolStep(); }
+            string Where(Game g) => string.Join(";", g.Enemies.Select(e => $"{e.X},{e.Y}"));
+            int boards = 0, walked = 0, differ = 0, holds = 0, looked = 0, looks = 0, sightings = 0, bad = 0, stacked = 0;
+            for (int s = 0; s < 20; s++)
+            {
+                (string trail, Game g) Run(bool top, int turns)
+                {
+                    var g = StageMission("greedy", 5, 90000 + s, Objective.Decapitate);
+                    g.ResetEnemyKnowledge(); g.ResetPatrols(); g.NoteGarrison(); g.SquadConcealed = true;   // unseen either way
+                    if (!g.HideSquad(1, top ? 0 : g.Grid.H - 1)) return (null, g);
+                    var sb = new System.Text.StringBuilder(); for (int t = 0; t < turns; t++) { Walk(g); sb.Append(Where(g)).Append('|'); }
+                    return (sb.ToString(), g);
+                }
+                var a = Run(true, 5); var b = Run(false, 5);
+                if (a.trail == null || b.trail == null) continue;
+                boards++;
+                if (a.trail != b.trail) differ++;
+                if (a.trail.Split('|').Distinct().Count() > 3) walked++;
+                if (a.g.Enemies.Where(e => e.Alive).GroupBy(e => (e.X, e.Y)).Any(k => k.Count() > 1)) stacked++;
+                if (a.g._beats.Values.Any(q => q.Holds)) holds++;
+                // noise: the pod that hears it ends nearer to it
+                var pod = a.g._beats.FirstOrDefault(k => !k.Value.Holds && a.g.Enemies.Any(e => e.PodId == k.Key && !e.Active));
+                if (pod.Value != null)
+                {
+                    var lead = a.g.Enemies.First(e => e.PodId == pod.Key);
+                    var m = a.g.Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
+                    var at = Enumerable.Range(0, a.g.Grid.W * a.g.Grid.H).Select(k => (x: k % a.g.Grid.W, y: k / a.g.Grid.W))
+                        .Where(t => m[t.x, t.y] >= 16 && Util.TileDist(t.x, t.y, lead.X, lead.Y) <= HearShot - 2).OrderBy(t => Util.Hash3(t.x, t.y, s)).FirstOrDefault();
+                    if (at != default)
+                    {
+                        a.g.PatrolHear(at.x, at.y); Walk(a.g); Walk(a.g); looks++;
+                        if (a.g.Grid.CostMap(lead.X, lead.Y, null, out _, 99999)[at.x, at.y] <= m[at.x, at.y] - 6) looked++;
+                    }
+                }
+                // sight: unconcealed soldiers in the open; a pod that walks into view stops, suspicious
+                var c = StageMission("greedy", 5, 90000 + s, Objective.Decapitate); c.SquadConcealed = false; c.NoteGarrison();
+                for (int t = 0; t < 8; t++)
+                {
+                    foreach (var e in c.Enemies) if (e.Alert == AlertLevel.Suspicious) e.Alert = AlertLevel.Unaware;
+                    var before = c.Enemies.Where(e => e.Alive && c.ClosestSightedDist(e) >= 0).ToHashSet();
+                    Walk(c);
+                    foreach (var e in c.Enemies.Where(e => e.Alive && !before.Contains(e) && c.ClosestSightedDist(e) >= 0)) { sightings++; if (e.Alert != AlertLevel.Suspicious) bad++; }
+                }
+            }
+            if (boards < 8 || looks < 6) fails.Add($"vacuous: {boards} boards, {looks} noises");
+            if (walked < boards * 0.9) fails.Add($"A: pods walked on {walked}/{boards} boards (SIGHTLINE_PATROL)");
+            if (differ > 0) fails.Add($"B: {differ}/{boards} beats changed with the squad's position");
+            if (holds < boards * 0.9 && Patrols) fails.Add($"C: a pod held the objective on {holds}/{boards} boards");
+            if (looked < looks * 0.7) fails.Add($"D: {looked}/{looks} pods went to a noise");
+            if (sightings == 0 || bad > 0) fails.Add($"E: {bad}/{sightings} hostiles walked into view without turning suspicious");
+            if (stacked > 0) fails.Add($"F: two hostiles on one tile on {stacked} boards");
+            var small = StageMission("greedy", 1, 90100, Objective.Eliminate); string was = Where(small); Walk(small); Walk(small);
+            if (Where(small) != was) fails.Add("G: pods patrolled an 18x11 board");
+        }
+        finally { BoardCurve = curve; Vision.Enabled = vis; Util.Reseed(0); }
+        return fails.Count == 0 ? "PATROLTEST: PASS" : "PATROLTEST: FAIL " + string.Join(" | ", fails);
+    }
 }

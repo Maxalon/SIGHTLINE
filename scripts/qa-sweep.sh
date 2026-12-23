@@ -145,6 +145,7 @@ echo -n "REFBOTTEST : "; verdict "$(SIGHTLINE_REFBOTTEST=1 run | grep -oE "REFBO
 echo -n "AIGUNSTEST : "; verdict "$(SIGHTLINE_AIGUNSTEST=1 run | grep -oE "AIGUNSTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIMARCHTEST: "; verdict "$(SIGHTLINE_AIMARCHTEST=1 run | grep -oE "AIMARCHTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIFOGTEST  : "; verdict "$(SIGHTLINE_AIFOGTEST=1 run | grep -oE "AIFOGTEST: (PASS|FAIL)" | head -1)"
+echo -n "PATROLTEST : "; verdict "$(SIGHTLINE_PATROLTEST=1 run | grep -oE "PATROLTEST: (PASS|FAIL)" | head -1)"
 echo -n "DECLINETEST: "; verdict "$(SIGHTLINE_DECLINETEST=1 run | grep -oE "DECLINETEST: (PASS|FAIL)" | head -1)"
 echo -n "BANDTEST   : "; verdict "$(SIGHTLINE_BANDTEST=1 run | grep -oE "BANDTEST: (PASS|FAIL)" | head -1)"
 echo -n "ITEMTEST   : "; verdict "$(SIGHTLINE_ITEMTEST=1 run | grep -oE "ITEMTEST: (PASS|FAIL)" | head -1)"

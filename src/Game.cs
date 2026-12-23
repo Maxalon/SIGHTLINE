@@ -7272,6 +7272,7 @@ public partial class Game
         _aiUnits = _aiUnits.OrderBy(e => IsSetupUnit(e) ? 0 : 1).ToList();
         PlanEnemySquad();                                        // shared focus + overwatch map (advisory)
         _aiIdx = 0;
+        _patrolled = false;
         _aiStage = AiStage.PickNext;
         _aiPlan = null;
         ClearIntent();
@@ -7773,7 +7774,7 @@ public partial class Game
         if (_aiStage == AiStage.PickNext)
         {
             while (_aiIdx < _aiUnits.Count && !_aiUnits[_aiIdx].Alive) _aiIdx++;
-            if (_aiIdx >= _aiUnits.Count) { StartPlayerTurn(); return; }
+            if (_aiIdx >= _aiUnits.Count) { if (PatrolStep()) return; StartPlayerTurn(); return; }
 
             var e = _aiUnits[_aiIdx];
             // elite boss: enrage once when first acting below half HP

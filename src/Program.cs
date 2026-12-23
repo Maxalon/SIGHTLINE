@@ -464,6 +464,10 @@ public static class Program
         // every soldier's true position. =0 restores. src/Game.EnemyKnowledge.cs.
         string aiFogEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIFOG");
         if (aiFogEnv == "1") Game.AiFog = true; else if (aiFogEnv == "0") Game.AiFog = false;
+        // SIGHTLINE_PATROL=0/1: dormant pods on a big board walk a beat and investigate noise. =0 restores
+        // the standing pods. src/Game.Patrol.cs.
+        string patrolEnv = Environment.GetEnvironmentVariable("SIGHTLINE_PATROL");
+        if (patrolEnv == "1") Game.Patrols = true; else if (patrolEnv == "0") Game.Patrols = false;
         // P10, PRICED AND NOT SPENT — SIGHTLINE_DECLINEWATCH=<ratio> overrides Ai.DeclineWatchRatio
         // (shipped 0.45), the bar a hostile's marginal shot must clear before it drops the shot for
         // a watch. ROADMAP's standing claim was that a real lane would justify raising it. Unset =
@@ -2736,6 +2740,7 @@ public static class Program
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
             ("SIGHTLINE_AIFOGTEST", Game.AiFogSelfTest),
+            ("SIGHTLINE_PATROLTEST", Game.PatrolSelfTest),
         })
         {
             if (Environment.GetEnvironmentVariable(hook) != "1") continue;

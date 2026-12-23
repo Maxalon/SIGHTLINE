@@ -52,7 +52,7 @@ public partial class Game
     List<Unit> _viewEnemies; Unit _viewHvt;
 
     /// Called from SetupMission: last-seen positions never carry to another board.
-    void ResetFogMemory() { ResetEnemyKnowledge(); _seenFoes.Clear(); _wasAt.Clear(); _scoutGoal = null; }
+    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _scoutGoal = null; }
 
     /// Refresh the scan and the last-seen memory from what the squad can see right now.
     void FogObserve()
