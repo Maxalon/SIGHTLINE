@@ -540,6 +540,12 @@ seeds (mix of WIN/LOSE, no exceptions):
   at all, because FITTEST audits draw calls and not pixels.
 - **Recruits:** the barracks backfills empty squad slots with fresh rookies
   (`Mission.MakeRecruit`, `Run.DebriefSurvivors`) so casualties don't death-spiral.
+- **THE RANK TRACK (December 2026, `docs/POWER-CURVE.md`):** ranks are earned with XP for the mission, not for kills
+  (`Xp` in `Game.Xp.cs`; `SIGHTLINE_XP=kills` restores kills), and each rank gives one thing (`Run.RankTrack.cs`):
+  SQUADDIE the class's signature verb, CORPORAL the fork (chosen before any perk), LIEUTENANT, MAJOR and COLONEL a perk,
+  one of three; at most four perks a soldier. SERGEANT and CAPTAIN give nothing yet. `SIGHTLINE_RANKTRACK=0` restores a
+  perk on every rank. `SIGHTLINE_XPTEST`, `SIGHTLINE_RANKTEST`, screenshot hook `SIGHTLINE_DEBRIEFSHOT=<mission>[:shop|pick]`.
+  The next entry describes the old track.
 - **Perk-based promotions:** each rank-up is a pick-1-of-2 perk choice in the
   barracks (`Perk`/`Unit.Perks`/`PerkDef`, `Run.PendingPerks`, `Hud.DrawPerkChooser`).
   13 perks (LockOn/Hardened/Reflexes/Bandolier/CloseQuarters/Marksman/Deadeye/Tank/

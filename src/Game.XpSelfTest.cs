@@ -9,7 +9,7 @@ public partial class Game
     /// SIGHTLINE_XPTEST: who is paid, for what, and once. Red: SIGHTLINE_XP=kills.
     public static string XpSelfTest()
     {
-        var fails = new List<string>();
+        var fails = new List<string>(); bool track = Run.RankTrack;
         try
         {
             Game Stage(Objective o, int m = 4) => StageMission("greedy", m, 88000 + m, o);
@@ -64,7 +64,9 @@ public partial class Game
                 if (men.Any(u => u.Rank < 1) || bench.Rank != 0) fails.Add("C:one cleared mission is a rank for whoever was there");
             }
             // (D) a replacement joins at half the best, ranks at once, and no pick of its backlog is wasted
+            // (on the old track, where a backlog is several perk offers dealt at once)
             {
+                Run.RankTrack = false;
                 var run = new Run { Mission = 6 }; run.Squad.Clear();
                 foreach (int x in new[] { 118, 60 }) run.Squad.Add(new Unit { Name = "S" + x, Cls = "GUNNER", Team = Team.Player, Alive = true, Hp = 9, MaxHp = 9, Xp = x, Rank = x > 100 ? 5 : 3, Weapon = Weapon.Make(WeaponKind.Lmg) });
                 run.DebriefSurvivors();
@@ -83,6 +85,7 @@ public partial class Game
             }
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
+        finally { Run.RankTrack = track; }
         return fails.Count == 0 ? "XPTEST: PASS" : "XPTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(12));
     }
 

@@ -430,8 +430,11 @@ public class Unit
     // a fresh unit starts at 0, and a connect always clears it.
     public int ConsecutiveMisses;
 
-    public AbilityKind Ability => AbilityKindFor(Cls);
-    public string AbilityName => Ability switch
+    /// The signature verb, once the soldier has it (Run.RankTrack: at SQUADDIE). None until then, so no
+    /// button, hotkey, tooltip or bot can reach it. The name and the text below are the class's.
+    public AbilityKind Ability => HasSignature ? AbilityKindFor(Cls) : AbilityKind.None;
+    public bool HasSignature => !Run.RankTrack || Rank >= Run.SignatureRank || Team != Team.Player;
+    public string AbilityName => AbilityKindFor(Cls) switch
     {
         AbilityKind.RunGun  => "RUN&GUN",
         AbilityKind.Blitz   => "BLITZ",
@@ -444,7 +447,7 @@ public class Unit
         AbilityKind.Pin     => "SUPPR. FIRE",
         _ => "ABILITY",
     };
-    public string AbilityDesc => Ability switch
+    public string AbilityDesc => AbilityKindFor(Cls) switch
     {
         AbilityKind.RunGun   => "Next shot costs 1 action (won't end your turn)",
         AbilityKind.Blitz    => "Next move costs one action less",

@@ -1605,6 +1605,7 @@ public static class Stats
                 patrols = Sightline.Game.Patrols,
                 botFog = Sightline.Game.BotFogHonest,
                 xp = Sightline.Xp.ByKills ? "kills" : "objective",
+                rankTrack = Sightline.Run.RankTrack,
                 upOff = string.Join(",", Sightline.Upgrades.Off),
                 botVerbs = Sightline.Game.BotVerbs,
                 botBuild = Sightline.Game.BuildOverride ?? "policy",

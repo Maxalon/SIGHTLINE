@@ -1873,7 +1873,7 @@ public partial class Game
             Console.WriteLine($"FINALE-KIT: {_run.Map[_run.Map.Count - 1].Faction}");
         Players = _run.Squad;
         int n = Util.Clamp(startAt, 1, Run.MaxMissions);
-        if (n > 1) _run.JumpTo(n);           // harness: advance along the map to the requested op
+        if (n > 1) { _run.JumpTo(n); _run.Enlist(); }   // harness: advance along the map to the requested op
         SetupMission(n);
     }
 
@@ -2111,6 +2111,7 @@ public partial class Game
         // C5: a run that has soldiers must field one. See Run.EnsureFieldable — the UI guards the
         // click, nothing guarded the persisted flag, and an all-benched roster set up a mission
         // with an empty board.
+        if (Mode != GameMode.Campaign) _run.Enlist();   // one-off fights are not a rookie's first day
         _run.EnsureFieldable();
         Players = new List<Unit>(_run.Squad.Where(u => !u.Benched));
 
@@ -4552,7 +4553,7 @@ public partial class Game
                 {
                     if (AutoPlay) AutoShop(); else HandleShopClick();
                 }
-                else if (_run.PendingPerks.Count > 0)    // then resolve rank-up perk picks
+                else if (_run.PendingPerks.Count > 0 && !_run.ForkFirst)    // then resolve rank-up perk picks
                 {
                     if (AutoPlay) ChoosePerk(0); else HandlePerkClick();
                 }
@@ -8335,6 +8336,13 @@ public partial class Game
             which = BuildPerkSlot(off);
             if (which < 0) { _run.PendingPerks.RemoveAt(0); return; }
         }
+        else if (SmartPlay && off.HasC && Run.RankTrack && !off.Bonus)
+        {
+            // the same 70/30 over a hand of three
+            var v = new[] { off.A, off.B, off.C }.Select(q => SmartPerkValue(off.Unit, q)).ToArray();
+            int better = Array.IndexOf(v, v.Max());
+            which = Util.Roll(70f) ? better : (better + (Util.Roll(50f) ? 1 : 2)) % 3;
+        }
         else if (SmartPlay && (which == 0 || which == 1))
         {
             int better = SmartPerkValue(off.Unit, off.A) >= SmartPerkValue(off.Unit, off.B) ? 0 : 1;
@@ -8346,6 +8354,7 @@ public partial class Game
         {
             if (off.A == ForcedPerk.Value) which = 0;
             else if (off.B == ForcedPerk.Value) which = 1;
+            else if (off.HasC && off.C == ForcedPerk.Value) which = 2;
         }
         // P18 COMBAT TRIALS: slot 2 exists only when the offer was widened (HasC). Anything out of
         // range falls back to A, so a stale click can never apply a default(Perk).

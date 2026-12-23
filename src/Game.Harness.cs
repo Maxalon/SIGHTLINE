@@ -954,6 +954,7 @@ public partial class Game
         {
             var u = new Unit { Name = "S", Cls = "ASSAULT", Team = Team.Player, X = x, Y = y,
                                Hp = 8, MaxHp = 8, Aim = 65, Mobility = 4, Spec = spec,
+                               Rank = Run.SignatureRank,
                                Weapon = Weapon.Make(WeaponKind.Rifle) };   // Cls ASSAULT => Ability GRAPPLE
             u.Ammo = u.Weapon.Clip; u.SyncPos(); u.BeginTurn(); return u;
         }
@@ -3559,7 +3560,7 @@ public partial class Game
 
         // ---- (d) REVIVE: the corpsman PATCH gets a downed soldier back up ----
         Scene();
-        var med = MkP("MED", 5, 5, "CORPSMAN");
+        var med = MkP("MED", 5, 5, "CORPSMAN"); med.Rank = Run.SignatureRank;
         var pat = MkP("PAT", 6, 5);
         Players.Add(med); Players.Add(pat);
         pat.Hp = 0; KillUnit(pat);
@@ -4021,7 +4022,7 @@ public partial class Game
 
         // helper to make a fresh, ready player unit at (x,y)
         Unit Make(string cls, int x, int y) {
-            var u = new Unit { Name = cls, Cls = cls, Team = Team.Player, Hp = 10, MaxHp = 10,
+            var u = new Unit { Name = cls, Cls = cls, Team = Team.Player, Hp = 10, MaxHp = 10, Rank = Run.SignatureRank,
                                Aim = 70, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Rifle), X = x, Y = y };
             u.Ammo = u.Weapon.Clip; u.AbilityCd = 0; u.ActionsLeft = 2; u.SyncPos();
             return u;
@@ -14125,7 +14126,7 @@ public partial class Game
         {
             var u = new Unit { Name = t == Team.Player ? "SOL" : "FOE",
                                Cls = cls ?? (t == Team.Player ? "ASSAULT" : "GRUNT"),
-                               Team = t, X = x, Y = y, Hp = hp, MaxHp = hp, Aim = 65, Mobility = 4,
+                               Team = t, X = x, Y = y, Hp = hp, MaxHp = hp, Aim = 65, Mobility = 4, Rank = Run.SignatureRank,
                                PodId = -1, Weapon = Weapon.Make(WeaponKind.Rifle) };
             u.Ammo = u.Weapon.Clip; u.SyncPos(); u.BeginTurn(); return u;
         }

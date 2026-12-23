@@ -443,7 +443,7 @@ public partial class Game
             // fall-through would ChooseNode into a campaign mission from inside the stand).
             foreach (var e in Enemies) { e.Hp = 0; e.Alive = false; }   // wave "cleared"
             var vet = _run.Squad[0];                    // VEGA (ASSAULT): 2-fork spec table
-            Xp.Bank(vet, 2);                            // banks ROOKIE -> CORPORAL
+            Xp.Bank(vet, 4);                            // banks up to LIEUTENANT: the fork and a perk
             vet.Hp = 1;
             int rank0 = vet.Rank, mission0 = _run.Mission;
             int expectHp = Math.Min(vet.MaxHp, 1 + Math.Max(3, vet.MaxHp / 4));   // one sustain, full pre-saturation heal

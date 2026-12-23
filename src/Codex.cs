@@ -363,7 +363,7 @@ public static class Codex
             var stub = new Unit { Cls = c.Cls };
             string verb = stub.AbilityName;
             string vdesc = stub.AbilityDesc;
-            string desc = c.Role + "\nSIGNATURE: " + verb + " — " + vdesc;
+            string desc = c.Role + (Run.RankTrack ? "\nSIGNATURE, FROM SQUADDIE: " : "\nSIGNATURE: ") + verb + " — " + vdesc;
             e.Add(new CodexEntry { Title = c.Cls, Code = verb, Desc = desc, Glyph = c.Cls });
         }
         return Category("CLASSES", e, glyph: true);

@@ -54,3 +54,61 @@ Base: the step 0 commit `2f6560ad`. The old and the new path lived side by side 
 | balance JSON, greedy + search, heat 0 | n=40 | identical but for `harness` and the new lever `upOff` |
 | balance JSON, greedy + search, heat 4 | n=40 | identical but for `harness` and the new lever `upOff` |
 | a schema 1 save written by `a8cb4e5a` | 4 soldiers, 3 shots each way | same odds after loading and after saving again (SAVETEST) |
+
+## Step 2: XP for the mission, not the killing blow
+
+Base: the step 1 commit `108fc972`; baseline the same binary with `SIGHTLINE_XP=kills` (its JSON equals the step 1
+binary's, greedy and search, heat 0, n=40). n=160 a cell, slots 0-159.
+
+| player | heat | kills | xp | delta | discordant | p |
+|---|---|---|---|---|---|---|
+| greedy | 0 | 41.9% (6.44m) | 49.4% (6.88m) | +7.5 | 23:35 | .15 |
+| search, focus | 0 | 76.9% (8.26m) | 80.6% (8.46m) | +3.8 | 14:20 | .39 |
+| greedy | 4 | 14.4% (4.84m) | 25.6% (5.50m) | **+11.2** | 10:28 | .005 |
+| search, focus | 4 | 52.5% (6.63m) | 66.2% (7.54m) | **+13.8** | 14:36 | .003 |
+
+Focus minus random (search): heat 0 80.6 - 75.6 = **+5.0** (13:21, p .23); heat 4 66.2 - 62.5 = **+3.8** (21:27, p .47).
+
+Mean rank of a soldier alive at mission 10, by missions fought (search; soldiers in brackets):
+
+| arm | heat | 0-2 | 3-5 | 6-8 | 9-10 | top soldier's share of the squad's kills |
+|---|---|---|---|---|---|---|
+| kills | 0 | 1.7 (116) | 2.3 (183) | 3.1 (319) | 3.8 (110) | 32% |
+| xp | 0 | 3.5 (113) | 4.7 (176) | 5.3 (313) | 6.0 (166) | 35% |
+| kills | 4 | 1.7 (125) | 2.8 (141) | 3.6 (155) | 4.5 (69) | 33% |
+| xp | 4 | 3.5 (146) | 4.7 (177) | 5.3 (198) | 6.0 (102) | 36% |
+
+XP a mission for the whole squad's average fighter, missions won with at most half the enemy dead against at least
+90% dead: search 18.1 against 19.3 (heat 0), 18.4 against 19.4 (heat 4); greedy 18.1 against 18.0, 18.3 against
+18.1. A rush pays within 6% of a clear (gate: 20%).
+
+The win rate rises because this step hands out more ranks, and here every rank is still a perk: 5.7 picks a soldier
+at mission 10 for search at heat 0, against 3.5.
+
+## Step 3: the rank track on existing content
+
+Base: the step 2 commit; baseline the same tree with `SIGHTLINE_RANKTRACK=0` (campaigns equal to step 2's xp arm,
+160 of 160 in every cell; the committed binary 40 of 40 for greedy and search at heat 0). n=160 a cell, slots 0-159.
+
+| player | heat | track off | track on | delta | discordant | p | against step 1 (kills) |
+|---|---|---|---|---|---|---|---|
+| greedy | 0 | 49.4% (6.88m) | 37.5% (6.29m) | **-11.9** | 42:23 | .025 | -4.4 (34:27, p .44) |
+| search, focus | 0 | 80.6% (8.46m) | 72.5% (8.04m) | -8.1 | 26:13 | .053 | -4.4 (24:17, p .35) |
+| greedy | 4 | 25.6% (5.50m) | 12.5% (4.63m) | **-13.1** | 34:13 | .003 | -1.9 (17:14, p .72) |
+| search, focus | 4 | 66.2% (7.54m) | 45.0% (6.07m) | **-21.2** | 51:17 | <.001 | -7.5 (36:24, p .16) |
+
+Focus minus random (search): heat 0 72.5 - 73.8 = **-1.2** (19:17, p .87); heat 4 45.0 - 47.5 = **-2.5** (30:26, p .69).
+
+Picks (perks + fork) and win rate by mission, track off / on:
+
+| player | heat | picks, all at m10 | picks, 6+ missions fought | m1 | m2 | m3 | m5 | m8 |
+|---|---|---|---|---|---|---|---|---|
+| greedy | 0 | 4.7 / 1.5 | 6.3 / 2.5 | 94 / 94 | 83 / 86 | 84 / 77 | 88 / 87 | 85 / 89 |
+| search | 0 | 5.7 / 2.0 | 6.5 / 2.5 | 96 / 95 | 90 / 89 | 93 / 89 | 95 / 94 | 97 / 94 |
+| greedy | 4 | 4.7 / 1.2 | 6.5 / 2.5 | 95 / 95 | 80 / 78 | 70 / 61 | 78 / 70 | 73 / 73 |
+| search | 4 | 5.5 / 2.1 | 6.7 / 2.7 | 94 / 94 | 89 / 83 | 85 / 68 | 93 / 82 | 96 / 86 |
+
+The spec's gate, "4+ picks a soldier", is **not met**: 2.5 for a soldier with six missions, because the track holds a
+fork and three perks until second verbs, capstones and utility slots ship. The loss begins at mission 3, where the
+old track had already dealt two perks. A rookie without the signature verb costs nothing measurable on mission 1.
+Builds are still decoration: focus is not ahead of random at either heat.

@@ -557,7 +557,7 @@ public static class Heat
 }
 
 /// Holds the persistent squad across a campaign run, plus XP/rank progression.
-public class Run
+public partial class Run
 {
     /// C1 (owner, 2026-10-01): a run is TEN missions — nine upgrade stops instead of five.
     /// `SIGHTLINE_RUNLENGTH=6` restores the six-mission run (and with it `Pace` == identity).
@@ -618,6 +618,8 @@ public class Run
 
     public static readonly string[] Ranks =
         { "ROOKIE", "SQUADDIE", "CORPORAL", "SERGEANT", "LIEUTENANT", "CAPTAIN", "MAJOR", "COLONEL" };
+
+    public static readonly string[] RankShort = { "ROOKIE", "SQD", "CPL", "SGT", "LT", "CPT", "MAJ", "COL" };
 
     // cumulative kills required to REACH each rank index
     public static readonly int[] KillReq = { 0, 1, 3, 6, 10, 15, 21, 28 };
@@ -1222,7 +1224,8 @@ public class Run
 
     /// The soldiers a BONUS perk may be given to — the SAME predicate the random roll below uses,
     /// so the picker can never offer a recipient the roll would not have chosen (or hide one it would).
-    public List<Unit> BonusPerkCandidates() => Squad.FindAll(u => CountAvail(u) >= 2);
+    /// `held` is an offer already queued and now being moved: it does not count against its own recipient.
+    public List<Unit> BonusPerkCandidates(PerkOffer held = null) => Squad.FindAll(u => CountAvail(u) >= 2 && !TalentsFull(u, held));
 
     /// Queue a bonus perk for an eligible survivor (>=2 perks left).
     /// Returns false (and queues nothing) if no soldier is eligible.
@@ -1296,7 +1299,7 @@ public class Run
     public bool RetargetBonusPerk(PerkOffer off, Unit to)
     {
         if (off == null || to == null || !off.Bonus || !BonusPerkPick) return false;
-        if (CountAvail(to) < 2) return false;
+        if (CountAvail(to) < 2 || TalentsFull(to, off)) return false;
         if (ReferenceEquals(to, off.Unit)) return true;   // already there
         if (ReferenceEquals(to, off.RolledUnit))
         {
@@ -1681,6 +1684,7 @@ public class Run
         while (Xp.RankDue(u))
         {
             u.Rank++;
+            if (RankTrack) { TakeRank(u); continue; }
             var offer = MakePerkOffer(u);
             if (offer != null)
             {

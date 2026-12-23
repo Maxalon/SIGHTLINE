@@ -250,6 +250,8 @@ public static class Program
             if (xpMode == "kills") Xp.ByKills = true;
             else if (xpMode != "objective") RefuseBatch($"SIGHTLINE_XP='{xpMode}' must be objective or kills");
         }
+        // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
         if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
         // P39 — the confidence shader. =0 draws the same lines with no program bound, which is also
@@ -2759,6 +2761,7 @@ public static class Program
             ("SIGHTLINE_BOTVERBTEST", Game.BotVerbsSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
+            ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
             ("SIGHTLINE_AIFOGTEST", Game.AiFogSelfTest),

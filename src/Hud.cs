@@ -784,7 +784,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 bool on = i < u.ActionsLeft;
                 Raylib.DrawRectangleRounded(pip, 0.5f, 4, Raylib.Fade(on ? Pal.Accent : Pal.RGBA(28, 39, 51), txtA));
             }
-            Cfg.Text(u.IsVip ? "ASSET" : u.RankName, new Vector2((int)r.X + 58, (int)r.Y + 33), 12, 1f, Raylib.Fade(u.IsVip ? Pal.VipGold : Pal.TxtDim, txtA));
+            // the short form: SQUADDIE and longer ran into the class glyph, and half the squad is one by mission 2
+            Cfg.Text(u.IsVip ? "ASSET" : Run.RankShort[Util.Clamp(u.Rank, 0, Run.RankShort.Length - 1)], new Vector2((int)r.X + 58, (int)r.Y + 33), 12, 1f, Raylib.Fade(u.IsVip ? Pal.VipGold : Pal.TxtDim, txtA));
             // W12: the class silhouette in the chip's lower-right corner — the same shape the board
             // draws, so chip -> soldier matching is instant even before names are learned.
             Renderer.DrawCodexGlyph(u.Cls, new Vector2(r.X + 118, r.Y + 39),
@@ -1660,7 +1661,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             var c = cells[i];
             if (c.id == null || !g.VerbRevealed(c.id)) continue;
             Rectangle r;
-            if (i < primaries) r = new Rectangle(bx0 + i * (bigW + gapX), yTop, bigW, bh * 2 + gapY);
+            // with no signature verb there is no cell for one: FIRE takes the room, and nobody else moves
+            if (i < primaries) r = new Rectangle(bx0 + i * (bigW + gapX), yTop, i == 0 && ab == AbilityKind.None ? bigW * 2 + gapX : bigW, bh * 2 + gapY);
             else
             {
                 int col = (i - primaries) % cols, row = (i - primaries) / cols;
@@ -5067,7 +5069,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             else
                 Cfg.Text(Clip(ClassBlurb(u.Cls), 12, cw - 32), new Vector2(px, py + 76), 12, 1f, Raylib.Fade(Pal.TxtDim, a));
             // signature ability
-            Cfg.Text(Clip("ABILITY: " + u.AbilityName, 12, cw - 16 - glyphInset),
+            Cfg.Text(Clip((u.HasSignature ? "ABILITY: " : "AT SQUADDIE: ") + u.AbilityName, 12, cw - 16 - glyphInset),
                      new Vector2(px, py + 96), 12, 1f, Raylib.Fade(Pal.Accent, a));
             // pick state line
             string tag = sel ? "[ SELECTED ]" : (full ? "TEAM FULL" : "[ SELECT ]");
@@ -5267,7 +5269,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         BoonBtns.Clear();
         RehabBtns.Clear();   // W9: scar buy-off chips are re-published per frame by DrawSquadRow
         if (!g.ShopDone) { DrawRequisition(g); return; }
-        if (run.PendingPerks.Count > 0) { DrawPerkChooser(g, run.PendingPerks[0]); return; }
+        if (run.PendingPerks.Count > 0 && !run.ForkFirst) { DrawPerkChooser(g, run.PendingPerks[0]); return; }
         if (run.PendingSpecs.Count > 0) { DrawSpecChooser(g, run.PendingSpecs[0]); return; }   // W2: fork pick
         if (run.BoonOffer.Count > 0) { DrawBoonOffer(g, run); return; }
         if (g.EventPending) { DrawEventScreen(g); return; }   // W4: a "?" FIELD EVENT takes over the barracks frame
@@ -6202,7 +6204,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawPerkChooser(Game g, PerkOffer off)
     {
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        int w = 660, h = 440;
+        int w = off.HasC ? 840 : 660, h = 440;   // three cards need the room for their numbers
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("perkchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6221,7 +6223,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f - titW / 2f - 36, y + 42), Pal.Friend, 1.5f, MathF.PI);
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f + titW / 2f + 36, y + 42), Pal.Friend, 1.5f);
         var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
-                    ? g.RunState.BonusPerkCandidates() : new System.Collections.Generic.List<Unit>();
+                    ? g.RunState.BonusPerkCandidates(off) : new System.Collections.Generic.List<Unit>();
         bool pickWho = whoList.Count > 1;
         string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}{(off.Bonus || Xp.ByKills ? "" : $" ({off.Unit.Xp} XP)")}  -  {off.Unit.Cls}  -  "
                    + (pickWho ? "CHOOSE THE SOLDIER, THEN THE PERK" : "CHOOSE A PERK");
@@ -6302,7 +6304,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // installed weapon upgrades read right next to the weapon name (e.g. "Rifle [SCP MAG]")
         string wpn = u.Weapon.Name + (u.WeaponMods.Count > 0
             ? " [" + string.Join(" ", u.WeaponMods.ConvertAll(WeaponModDef.Code)) + "]" : "");
-        string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}    {wpn}    GREN {1 + u.BonusGrenades}/mission    {u.AbilityName}";
+        string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}    {wpn}    GREN {1 + u.BonusGrenades}/mission    {(u.HasSignature ? u.AbilityName : "")}";
         Cfg.Text(stats, new Vector2(x, y), 13, 1f, Pal.Txt);
         string perks = u.Perks.Count == 0 ? "Perks: none yet"
             : "Perks: " + string.Join(", ", u.Perks.ConvertAll(PerkDef.Name));
@@ -6353,7 +6355,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (t.Count == 0)   // class-role fallback so every soldier reads with a strength
             t.Add(u.Cls switch
             {
-                "GUNNER" => "SUPPRESS",
+                "GUNNER" => u.HasSignature ? "SUPPRESS" : "HEAVY",
                 "ASSAULT" => "ASSAULT",
                 "RANGER" => "CLOSE",
                 "SHARPSHOOTER" => "SHARP",
@@ -6414,6 +6416,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 14, 1f).X / 2), (int)r.Y + 72 + li * 18),
                 14, 1f, Pal.TxtDim);
 
+        // what the card has in common with the soldier: the reason to take it over the other two
+        Tag shared = u != null && Run.RankTrack ? Tags.Of(p) & Run.OwnedTags(u) : Tag.None;
+        if (shared != Tag.None)
+        {
+            string fits = Clip("FITS: " + shared.ToString().ToUpperInvariant(), 12, (int)r.Width - 20);
+            Cfg.Text(fits, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(fits, 12, 1f).X / 2), (int)(r.Y + r.Height - 54)), 12, 1f, Pal.VipGold);
+        }
         Cfg.Text("SELECT", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("SELECT", 13, 1f).X / 2), (int)(r.Y + r.Height - 32)), 13, 1f, hover ? Pal.Accent : Pal.TxtDim);
     }
 
@@ -6518,6 +6527,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text("SELECT", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("SELECT", 13, 1f).X / 2), (int)(r.Y + r.Height - 28)), 13, 1f, hover ? Pal.Accent : Pal.TxtDim);
     }
 
+    /// "12 to LIEUTENANT (perk)": the next rank that hands something out, and what.
+    static string NextRankLine(Unit u)
+    {
+        int r = Run.NextGiftRank(u);
+        return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.Ranks[r]}" + (Run.RankTrack && Run.RankGift(r) is { } gift ? $" ({gift})" : "");
+    }
+
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)
     {
         // benched soldiers read as "on the bench": dimmer plate + a grey accent stripe.
@@ -6530,6 +6546,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // reads by SHAPE before text — same silhouette the battlefield draws, never a new icon.
         Renderer.DrawCodexGlyph(u.Cls, new Vector2(x + 21, y + 20), benched ? Raylib.Fade(Pal.Friend, 0.45f) : Pal.Friend, 0.95f);
         Cfg.Text(u.Name, new Vector2(x + 40, y + 5), 18, 1f, benched ? Pal.TxtDim : Pal.Txt);
+        // the verb a soldier just learned is the one promotion with no screen of its own
+        if (Run.RankTrack && u.HasSignature && u.XpLast != null && u.Xp - u.XpLast.Sum() < Xp.Need[Run.SignatureRank])
+            Cfg.Text($"NEW: {u.AbilityName} [5]", new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.VipGold);
         // class is always on the row so benching is an informed choice; WOUND is flagged in red.
         string rankLine = $"{u.RankName} - {u.Cls}";
         if (u.Wound > 0) rankLine += $"  WOUNDED({u.Wound})";
@@ -6568,7 +6587,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // XP lane: what the mission paid and how far the next rank is, over WHERE it came from.
         int toNext = Xp.ToNext(u);
-        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : Xp.ByKills ? $"{toNext} to rank up" : $"{toNext} to {Run.Ranks[u.Rank + 1]}";
+        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : Xp.ByKills ? $"{toNext} to rank up" : NextRankLine(u);
         if (Xp.ByKills)
         {
             Cfg.Text($"{u.Kills} kills", new Vector2(killsX, y + 6), 12, 1f, benched ? Pal.TxtDim : Pal.Txt);
