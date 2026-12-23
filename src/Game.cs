@@ -4599,7 +4599,7 @@ public partial class Game
                 }
                 else if (_run.BoonOffer.Count > 0)       // then pick a run-scoped boon
                 {
-                    if (AutoPlay) _run.ChooseBoon(_run.BoonOffer[0]); else HandleBoonClick();
+                    if (AutoPlay) AutoBoon(); else HandleBoonClick();
                 }
                 else if (EventPending)                   // W4: resolve a "?" FIELD EVENT before the node pick
                 {
@@ -8348,7 +8348,12 @@ public partial class Game
         // proxy) while BOTH slots keep real exposure, so win-rate-by-perk stays interpretable.
         // The dumb AutoPlay smoke test (SmartPlay off) keeps its deterministic slot-0 pick, and
         // interactive play is untouched (a human click always passes an explicit slot).
-        if (SmartPlay && (which == 0 || which == 1))
+        if (AutoPlay && !LegacyBuild)   // the build policies (Game.BotBuild.cs)
+        {
+            which = BuildPerkSlot(off);
+            if (which < 0) { _run.PendingPerks.RemoveAt(0); return; }
+        }
+        else if (SmartPlay && (which == 0 || which == 1))
         {
             int better = SmartPerkValue(off.Unit, off.A) >= SmartPerkValue(off.Unit, off.B) ? 0 : 1;
             which = Util.Roll(70f) ? better : 1 - better;
@@ -8400,7 +8405,12 @@ public partial class Game
         if (_run.PendingSpecs.Count == 0) return;
         var off = _run.PendingSpecs[0];
         // balance flywheel: randomize so both forks of each pair are exercised; smoke-test stays at `which`.
-        if (SmartPlay && (which == 0 || which == 1)) which = Util.Roll(50f) ? 0 : 1;
+        if (AutoPlay && !LegacyBuild)
+        {
+            which = BuildSpecSlot(off);
+            if (which < 0) { _run.PendingSpecs.RemoveAt(0); return; }
+        }
+        else if (SmartPlay && (which == 0 || which == 1)) which = Util.Roll(50f) ? 0 : 1;
         Spec s = which == 0 ? off.A : off.B;
         off.Unit.Spec = s;
         Stats.RecordSpec(SpecDef.Code(s));   // balance telemetry (no-op unless Stats.Enabled)
@@ -8656,6 +8666,7 @@ public partial class Game
     // fires reduces Intel by a positive cost, and the iteration cap bounds the loop defensively.
     void AutoShop()
     {
+        if (!LegacyBuild) { BuildShop(); return; }
         var offer = ShopOffer();        // buy only from this barracks' rotating slate
 
         // W2: ARMORY exposure — the re-arm sink was 0 buys in 140 measured runs because only the

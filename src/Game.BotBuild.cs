@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+// THE BOT'S BUILD POLICY: what the headless player picks and buys.
+//
+//   legacy   the value-biased dice the greedy and sloppy policies have always used.
+//   focus    the option that shares the most tags with what the soldier (or squad) already has.
+//   random   uniform over the legal options.
+//   none     takes no pick and buys nothing.
+//
+// focus minus random is the health metric of the whole upgrade system: when it is near zero, builds
+// do not matter. The three new policies draw nothing from Util.Rng, so their legs stay paired.
+// `search` plays focus by default; SIGHTLINE_BOTBUILD=<name> sets one policy for every leg.
+public partial class Game
+{
+    public static readonly string[] BuildPolicies = { "legacy", "focus", "random", "none" };
+    /// SIGHTLINE_BOTBUILD; null = each playing policy's own default.
+    public static string BuildOverride;
+    string BuildPolicy => BuildOverride ?? (VerbSearch ? "focus" : "legacy");
+
+    Random _buildRng; int _buildRngKey;
+    int BuildRoll(int n)
+    {
+        int key = _run?.MapSeed ?? 0;
+        if (_buildRng == null || _buildRngKey != key) { _buildRng = new Random(unchecked(key * 31 + 17)); _buildRngKey = key; }
+        return _buildRng.Next(n);
+    }
+
+    /// How often each tag already occurs in this soldier's kit (class, gun, perks, fork, mods) and in the doctrine.
+    float[] TagWeights(Unit u)
+    {
+        var w = new float[Tags.Count];
+        void Add(Tag t, float v) { for (int i = 0; i < Tags.Count; i++) if (((int)t & (1 << i)) != 0) w[i] += v; }
+        if (u != null)
+        {
+            Add(Tags.OfClass(u.Cls), 1f);
+            if (u.Weapon != null) Add(u.Weapon.Kind switch
+            {
+                WeaponKind.Shotgun or WeaponKind.Smg => Tag.Close, WeaponKind.Sniper => Tag.Long,
+                WeaponKind.Lmg => Tag.Watch, _ => Tag.None }, 0.5f);
+            foreach (var p in u.Perks) Add(Tags.Of(p), 1f);
+            foreach (var m in u.WeaponMods) Add(Tags.Of(m), 1f);
+            Add(Tags.Of(u.Spec), 1f);
+        }
+        if (_run != null) foreach (var b in _run.ActiveBoons) Add(Tags.Of(b), 0.75f);
+        return w;
+    }
+
+    static float SharedTags(float[] w, Tag t)
+    {
+        if (t == Tag.None) return 0;
+        float s = 0; for (int i = 0; i < Tags.Count; i++) if (((int)t & (1 << i)) != 0) s += MathF.Min(w[i], 4f);
+        return s / MathF.Sqrt(Tags.CountOf(t));   // an upgrade with two tags is not twice as focused
+    }
+    const float TagWeight = 1.5f;
+
+    /// Index of the best (focus) or a uniform (random) option; -1 = take nothing.
+    int BuildPick(int n, Func<int, float> focus)
+    {
+        if (n <= 0 || BuildPolicy == "none") return -1;
+        if (BuildPolicy == "random") return BuildRoll(n);
+        int best = 0; float bv = float.NegativeInfinity;
+        for (int i = 0; i < n; i++) { float v = focus(i); if (v > bv) { bv = v; best = i; } }
+        return best;
+    }
+
+    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagWeight * SharedTags(TagWeights(u), Tags.Of(p));
+
+    float FocusBoon(Boon b)
+    {
+        float sum = 0; int n = 0;
+        foreach (var u in _run.Squad) if (!u.IsVip) { sum += SharedTags(TagWeights(u), Tags.Of(b)); n++; }
+        float prior = b switch
+        {
+            Boon.Adrenaline or Boon.RapidDeploy => 8f, Boon.Fortified => 7f, Boon.Scavenger or Boon.Executioners => 6f,
+            Boon.Marksmen or Boon.Venom or Boon.Grenadier => 5f, Boon.FieldDrills or Boon.Terror => 3f, _ => 4f,
+        };
+        return prior + TagWeight * (n == 0 ? 0 : sum / n);
+    }
+
+    bool LegacyBuild => BuildPolicy == "legacy";
+
+    /// The autopilot's perk pick under a build policy: the slot, or -1 to decline.
+    int BuildPerkSlot(PerkOffer off) =>
+        BuildPick(off.HasC ? 3 : 2, i => FocusPerk(off.Unit, i == 0 ? off.A : i == 1 ? off.B : off.C));
+
+    int BuildSpecSlot(SpecOffer off)
+    {
+        var w = TagWeights(off.Unit);
+        return BuildPick(2, i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)));
+    }
+
+    void AutoBoon()
+    {
+        if (LegacyBuild) { _run.ChooseBoon(_run.BoonOffer[0]); return; }
+        int i = BuildPick(_run.BoonOffer.Count, k => FocusBoon(_run.BoonOffer[k]));
+        if (i < 0) _run.BoonOffer.Clear(); else _run.ChooseBoon(_run.BoonOffer[i]);
+    }
+
+    /// The requisition under a build policy: buy while something affordable is wanted.
+    void BuildShop()
+    {
+        var offer = ShopOffer();
+        for (int guard = 0; guard < 40; guard++)
+        {
+            var buyable = offer.Where(CanBuy).ToList();
+            int k = BuildPick(buyable.Count, i =>
+            {
+                int item = buyable[i]; float v = ShopValue(item);
+                if (IsModItem(item)) v += TagWeight * SharedTags(TagWeights(ShopTarget(item)), Tags.Of(ModForItem(item)));
+                return v;
+            });
+            if (k < 0) break;
+            int before = _run.Intel;
+            DoPurchase(buyable[k]);
+            if (_run.Intel >= before) break;   // never spin on a refused purchase
+        }
+        _shopDone = true;
+    }
+}

@@ -234,6 +234,16 @@ public static class Program
         // SIGHTLINE_BOTFOG=0: the reference player's fog view lets every hostile through (the red
         // arm of REFBOTTEST leg B). SIGHTLINE_BALANCE_POLICY=search-omni is the measurement arm.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFOG") == "0") Game.BotFogHonest = false;
+        // SIGHTLINE_BOTVERBS=0: the search cannot price a signature verb and picks its builds by dice
+        // (the player before wave 5). SIGHTLINE_BOTBUILD=legacy|focus|random|none: one build policy for every leg.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTVERBS") == "0") Game.BotVerbs = false;
+        string botBuild = Environment.GetEnvironmentVariable("SIGHTLINE_BOTBUILD");
+        if (!string.IsNullOrEmpty(botBuild))
+        {
+            if (!Game.BuildPolicies.Contains(botBuild))
+                RefuseBatch($"SIGHTLINE_BOTBUILD='{botBuild}' must be one of {string.Join("|", Game.BuildPolicies)}");
+            Game.BuildOverride = botBuild;
+        }
         // P39 — the confidence shader. =0 draws the same lines with no program bound, which is also
         // the path a driver that refuses the program falls back to. SIGHTLINE_WIREGAIN=<0..1> dials
         // the scan planes and the sweep; 0 binds the shader as a mathematical identity, which is how
@@ -2737,6 +2747,7 @@ public static class Program
         foreach (var (hook, run) in new (string, Func<string>)[]
         {
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
+            ("SIGHTLINE_BOTVERBTEST", Game.BotVerbsSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
             ("SIGHTLINE_AIFOGTEST", Game.AiFogSelfTest),

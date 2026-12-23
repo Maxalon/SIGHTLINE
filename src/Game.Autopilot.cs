@@ -192,7 +192,8 @@ public partial class Game
         // approach step (TryMoveToPatch) now also closes on DOWNED allies — for EVERY soldier,
         // not just the corpsman (the founding squad has no corpsman and would otherwise have no
         // bot response to a down at all).
-        if (u.Ability == AbilityKind.Heal)
+        if (VerbSearch && u.Ability == AbilityKind.Heal && SearchEngaged()) { }   // the search prices PATCH itself
+        else if (u.Ability == AbilityKind.Heal)
         {
             if (PrepAbility(u)) return;        // adjacent ally missing >=3 -> heal it now
             if (TryMoveToPatch(u)) return;     // hurt/downed ally at Cheby 2-3 -> step adjacent for next pass

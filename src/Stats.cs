@@ -1590,6 +1590,8 @@ public static class Stats
                 aiFog = Sightline.Game.AiFog,
                 patrols = Sightline.Game.Patrols,
                 botFog = Sightline.Game.BotFogHonest,
+                botVerbs = Sightline.Game.BotVerbs,
+                botBuild = Sightline.Game.BuildOverride ?? "policy",
             },
             // P15 THE UNVERIFIED: what this batch was ASKED for (see BatchEnv). null outside a
             // SIGHTLINE_BALANCE batch — an older archive has no `batch` key at all, which is how a
