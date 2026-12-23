@@ -1361,7 +1361,7 @@ public static partial class Renderer
         var v = g.Arming; var u = g.Selected;
         if (v == null || u == null) return;
         if (v.Range > 0)
-            Raylib.DrawCircleLines((int)u.Pos.X, (int)u.Pos.Y, v.Range * Cfg.Tile, Raylib.Fade(v.Ink(), 0.35f));
+            Raylib.DrawRing(u.Pos, v.Range * Cfg.Tile - 2f, v.Range * Cfg.Tile + 2f, 0f, 360f, 96, Raylib.Fade(v.Ink(), 0.8f));
         if (v.At == Aimed.Ground)
             for (int x = u.X - 3; x <= u.X + 3; x++)
                 for (int y = u.Y - 3; y <= u.Y + 3; y++)
