@@ -231,7 +231,10 @@ public static class Program
         // and the sapper can only ever demolish a cover TILE. It is the arm AICOVTEST's
         // buildings-on measurement is read against.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DESTRUCTEDGE") == "0") Edges.Destructible = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_DISCOVERY") == "1") Vision.Enabled = true;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_DISCOVERY") == "1") Vision.Enabled = Game.HarnessDiscovery = true;
+        // SIGHTLINE_BOTFOG=0: the reference player's fog view lets every hostile through (the red
+        // arm of REFBOTTEST leg B). SIGHTLINE_BALANCE_POLICY=search-omni is the measurement arm.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFOG") == "0") Game.BotFogHonest = false;
         // P39 — the confidence shader. =0 draws the same lines with no program bound, which is also
         // the path a driver that refuses the program falls back to. SIGHTLINE_WIREGAIN=<0..1> dials
         // the scan planes and the sweep; 0 binds the shader as a mathematical identity, which is how
@@ -1513,6 +1516,7 @@ public static class Program
         // so `SIGHTLINE_AILANE=0 SIGHTLINE_LANETEST=1` FAILS — that is the proof it can.
         // Walks real campaigns for its (b3)/(e) legs, so it needs the full window (Renderer's
         // tile->px math and the headless frame pump).
+        if (AiSenseTests()) return;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LANETEST") == "1")
         {
             Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint);
@@ -1976,6 +1980,9 @@ public static class Program
         bool daily = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_DAILY"), out int _dailyStamp) && _dailyStamp > 0;
         if (autoplay) game.AutoPlay = true;
         if (smartplay) game.SmartPlay = true;
+        // SIGHTLINE_BOT=<policy>: which player the autoplay run uses (needs SIGHTLINE_AUTOPLAY=1).
+        string botEnv = Environment.GetEnvironmentVariable("SIGHTLINE_BOT");
+        if (autoplay && Array.IndexOf(Game.BotPolicies, botEnv) >= 0) game.SetPolicy(botEnv);
         if ((shot || autoplay) && !introShot)
         {
             if (daily) game.BeginDaily();
@@ -2507,11 +2514,23 @@ public static class Program
         bool dumb = Environment.GetEnvironmentVariable("SIGHTLINE_BALANCE_DUMB") == "1";
         bool sloppyOnly = Environment.GetEnvironmentVariable("SIGHTLINE_BALANCE_SLOPPY") == "1";
         string policies = dumb ? "dumb" : sloppyOnly ? "sloppy" : "greedy+sloppy";
+        // SIGHTLINE_BALANCE_POLICY=<comma list of Game.BotPolicies>: the exact legs to play per slot.
+        // Unset = the pre-existing pair. An unknown name REFUSES like every other mis-parsed request.
+        string policyEnv = Environment.GetEnvironmentVariable("SIGHTLINE_BALANCE_POLICY");
+        string[] policyLegs = string.IsNullOrWhiteSpace(policyEnv) ? null
+            : policyEnv.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (policyLegs != null)
+        {
+            var bad = policyLegs.Where(x => Array.IndexOf(Game.BotPolicies, x) < 0).ToArray();
+            if (bad.Length > 0 || policyLegs.Length == 0 || dumb || sloppyOnly)
+                RefuseBatch($"SIGHTLINE_BALANCE_POLICY='{policyEnv}' must list only {string.Join("|", Game.BotPolicies)}, without _DUMB or _SLOPPY");
+            policies = string.Join("+", policyLegs);
+        }
         var batch = Stats.ParseBatchEnv(
             Environment.GetEnvironmentVariable(endless ? "SIGHTLINE_BALANCE_ENDLESS" : "SIGHTLINE_BALANCE"),
             Environment.GetEnvironmentVariable("SIGHTLINE_BALANCE_HEAT"),
             Environment.GetEnvironmentVariable("SIGHTLINE_BALANCE_BASE"),
-            endless ? "endless" : "campaign", policies, (dumb || sloppyOnly) ? 1 : 2,
+            endless ? "endless" : "campaign", policies, policyLegs?.Length ?? ((dumb || sloppyOnly) ? 1 : 2),
             EventCatalog.HeatPinned);
         if (batch.EnvErrors.Count > 0) RefuseBatch(batch.EnvErrors.ToArray());
         Stats.Batch = batch;
@@ -2587,7 +2606,7 @@ public static class Program
         // to a decision. Returns false if the window closed mid-match (abort the batch). Depth
         // for the defensive EndRun closes is MODE-AWARE: game.Wave for endless (Mission stays 1
         // there), missions-cleared for the campaign.
-        bool RunOne(int heat, bool sloppy, int slot)
+        bool RunOne(int heat, bool sloppy, int slot, string policy)
         {
             // StartMission/BeginEndless read SIGHTLINE_HEAT when NoPersist is set — dial it in first.
             Environment.SetEnvironmentVariable("SIGHTLINE_HEAT", heat.ToString());
@@ -2604,6 +2623,7 @@ public static class Program
             var game = new Game { NoPersist = true, AutoPlay = true, SmartPlay = !dumb, SmartSloppy = !dumb && sloppy,
                                   ForcedObjective = forcedObj, ForcedPerk = forcedPerk };
             game.SeedSloppy(1000 + slot);   // reproducible per-run perturbation (no-op unless sloppy)
+            if (policy != null) game.SetPolicy(policy);
             // both entries fire Stats.BeginRun internally (tagging policy + mode)
             if (endless) game.BeginEndless(); else game.StartMission(1);
 
@@ -2650,16 +2670,17 @@ public static class Program
             return false;
         }
 
-        int done = 0, totalMatches = runs * sloppyModes.Length;
+        int done = 0, totalMatches = runs * (policyLegs?.Length ?? sloppyModes.Length);
         for (int i = 0; i < runs && !aborted && !Raylib.WindowShouldClose(); i++)
         {
             int heat = pinHeat ? Sightline.Heat.Clamp(fixedHeat) : heatCycle[i % heatCycle.Length];
-            foreach (bool sloppy in sloppyModes)
+            for (int leg = 0; leg < (policyLegs?.Length ?? sloppyModes.Length); leg++)
             {
+                bool sloppy = policyLegs == null && sloppyModes[leg];
                 if (aborted || Raylib.WindowShouldClose()) break;
                 // W2: the slot index seeds BOTH streams inside RunOne (Util.Reseed pairs the
                 // world across the policy legs; SeedSloppy makes the perturbation reproducible).
-                if (!RunOne(heat, sloppy, slotBase + i)) { aborted = true; break; }
+                if (!RunOne(heat, sloppy, slotBase + i, policyLegs?[leg])) { aborted = true; break; }
                 done++;
                 if (done % 5 == 0 || done == totalMatches)
                     Console.WriteLine(endless
@@ -2675,10 +2696,11 @@ public static class Program
         Stats.Slot = -1;
         Console.WriteLine();
         Console.WriteLine(Stats.Report());
+        AiTele.Dump();
         if (ChoiceProbe.On) Console.WriteLine(ChoiceProbe.Report());
         Console.WriteLine(endless
-            ? $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} stands across {runs} slots × {sloppyModes.Length} policy, wave-cap hits: {waveCapped}, frame-cap hits: {capped})"
-            : $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} matches across {runs} campaigns × {sloppyModes.Length} policy, frame-cap hits: {capped})");
+            ? $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} stands across {runs} slots × {policyLegs?.Length ?? sloppyModes.Length} policy, wave-cap hits: {waveCapped}, frame-cap hits: {capped})"
+            : $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} matches across {runs} campaigns × {policyLegs?.Length ?? sloppyModes.Length} policy, frame-cap hits: {capped})");
 
         // Optional machine-readable aggregate alongside the printed report. The path honours
         // SIGHTLINE_BALANCE_JSON if set, else lands in the system temp dir (a stable, always-
@@ -2692,6 +2714,31 @@ public static class Program
         Display.Shutdown();
         Renderer.UnloadNoise();
         Raylib.CloseWindow();
+    }
+
+    /// The reference player's and the opponent's field-sense self-tests: same window, same exit.
+    static bool AiSenseTests()
+    {
+        foreach (var (hook, run) in new (string, Func<string>)[]
+        {
+            ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
+        })
+        {
+            if (Environment.GetEnvironmentVariable(hook) != "1") continue;
+            Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, hook);
+            RequireWindow(hook);
+            Raylib.SetExitKey(KeyboardKey.Null);
+            Cfg.Font = Raylib.GetFontDefault();
+            Display.Init(false);
+            Raylib.SetTargetFPS(0);
+            Console.WriteLine(run());
+            Display.Shutdown();
+            Renderer.UnloadNoise();
+            Raylib.CloseWindow();
+            return true;
+        }
+        return false;
     }
 
     // ── W2: the A/A CRN-pairing identity test (SIGHTLINE_PAIRTEST=1) ────────────────────

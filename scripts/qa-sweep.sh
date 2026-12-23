@@ -141,6 +141,7 @@ echo -n "BUILDINGTEST: "; verdict "$(SIGHTLINE_BUILDINGTEST=1 run | grep -oE "BU
 echo -n "DENSITYTEST: "; verdict "$(SIGHTLINE_DENSITYTEST=1 run | grep -oE "DENSITYTEST: (PASS|FAIL)" | head -1)"
 echo -n "SAVETEST   : "; verdict "$(SIGHTLINE_SAVETEST=1 run | grep -oE "SAVETEST: (PASS|FAIL)" | head -1)"
 echo -n "AITEST     : "; verdict "$(SIGHTLINE_AITEST=1 run | grep -oE "AITEST: (PASS|FAIL)" | head -1)"
+echo -n "REFBOTTEST : "; verdict "$(SIGHTLINE_REFBOTTEST=1 run | grep -oE "REFBOTTEST: (PASS|FAIL)" | head -1)"
 echo -n "DECLINETEST: "; verdict "$(SIGHTLINE_DECLINETEST=1 run | grep -oE "DECLINETEST: (PASS|FAIL)" | head -1)"
 echo -n "BANDTEST   : "; verdict "$(SIGHTLINE_BANDTEST=1 run | grep -oE "BANDTEST: (PASS|FAIL)" | head -1)"
 echo -n "ITEMTEST   : "; verdict "$(SIGHTLINE_ITEMTEST=1 run | grep -oE "ITEMTEST: (PASS|FAIL)" | head -1)"

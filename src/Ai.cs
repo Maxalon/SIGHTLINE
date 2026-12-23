@@ -55,7 +55,7 @@ public class EnemyPlan
 
 /// Tactical decision-making for a single enemy. Greedy, but reads as competent:
 /// seek cover + line of fire, prefer flanking/finishing, advance when blind.
-public static class Ai
+public static partial class Ai
 {
     public const int HealRange = 4;    // tiles a medic can mend across
     public const int HealAmount = 4;   // HP restored per heal

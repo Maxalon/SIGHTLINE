@@ -68,6 +68,7 @@ public partial class Game
 
     void DoGrabOrPass()
     {
+        using var _t = Truth();
         var u = Selected;
         if (CanGrab(u))
         {

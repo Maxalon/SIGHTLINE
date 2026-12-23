@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+
+namespace Sightline;
+
+// How the enemy planner BEHAVES, as opposed to whether it wins. Harness-only, off by default,
+// read-only: no Util.Rng draw and no state a rule reads.
+//   SIGHTLINE_AITELE=1  counters, printed as "AITELE <key> <value>" lines after the batch report
+//   SIGHTLINE_AILOG=1   one line per enemy act and per turn, for reading a fight
+public static class AiTele
+{
+    public static readonly bool On = Environment.GetEnvironmentVariable("SIGHTLINE_AITELE") == "1";
+    public static readonly bool Log = Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1";
+    static readonly SortedDictionary<string, double> C = new(StringComparer.Ordinal);
+    public static void Add(string k, double v = 1) { C.TryGetValue(k, out var o); C[k] = o + v; }
+    public static void Max(string k, double v) { C.TryGetValue(k, out var o); C[k] = Math.Max(o, v); }
+    public static void Dump() { if (On) foreach (var kv in C) Console.WriteLine($"AITELE {kv.Key} {kv.Value:0.###}"); }
+}
+
+public partial class Game
+{
+    readonly HashSet<Unit> _teleEngaged = new();   // hostiles that took at least one act this mission
+    int _teleTurn = -1;
+
+    /// The planner, timed when the telemetry asks for it.
+    EnemyPlan PlanEnemy(Unit e)
+    {
+        long t0 = AiTele.On ? Stopwatch.GetTimestamp() : 0;
+        var plan = Ai.Plan(this, e);
+        if (AiTele.On)
+        {
+            double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            string b = Grid.W >= 40 ? "40+" : Grid.W >= 30 ? "30-39" : "18";
+            AiTele.Add($"cost.{b}.n"); AiTele.Add($"cost.{b}.ms", ms); AiTele.Max($"cost.{b}.max", ms);
+        }
+        if (BotFog)
+        {
+            FogObserve();
+            var (x, y) = plan.Path.Count > 0 ? plan.Path[^1] : (e.X, e.Y);
+            if (plan.ShootTarget != null) FogMuzzleFlash(e, x, y);
+        }
+        if (AiTele.On || AiTele.Log) TeleAct(e, plan);
+        return plan;
+    }
+
+    void TeleMissionWon()
+    {
+        if (!AiTele.On || Mode != GameMode.Campaign) return;
+        string k = Run.IsKillObjective(Objective) ? "win.kill" : "win.task";
+        if (Enemies.Count == 0) return;
+        AiTele.Add(k + ".n"); AiTele.Add(k + ".engaged", _teleEngaged.Count(e => Enemies.Contains(e)) / (double)Enemies.Count);
+        AiTele.Add(k + ".killed", Enemies.Count(e => !e.Alive) / (double)Enemies.Count);
+    }
+
+    void TeleAct(Unit e, EnemyPlan p)
+    {
+        if (_teleTurn != _turnCount * 100 + _run.Mission)
+        {
+            _teleTurn = _turnCount * 100 + _run.Mission;
+            if (_turnCount <= 1) _teleEngaged.Clear();
+            if (AiTele.Log)
+                Console.WriteLine($"-- m{_run.Mission} {Objective} t{_turnCount} {Grid.W}x{Grid.H} obj {TeleGoal()} | squad "
+                    + string.Join(" ", Players.Where(q => q.Alive).Select(q => $"{q.Cls[..Math.Min(4, q.Cls.Length)]}@{q.X},{q.Y}:{q.Hp}{(q.Downed ? "DOWN" : "")}"))
+                    + $" | dormant {Enemies.Count(q => q.Alive && !q.Active)}");
+        }
+        _teleEngaged.Add(e);
+        var ps = AlivePlayers().Where(q => !q.Downed && !(q.IsVip && CaptiveLocked)).ToList(); if (ps.Count == 0) return;
+        bool Los(Unit s, Unit q) => Util.TileDist(s.X, s.Y, q.X, q.Y) <= 12 && Grid.HasLineOfSight(s.X, s.Y, q.X, q.Y);
+        bool teamSees = Enemies.Any(s => s.Alive && s.Active && ps.Any(q => Los(s, q)));
+        var (dx, dy) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
+        int nd = ps.Min(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)), nd2 = ps.Min(q => Util.ChebyDist(dx, dy, q.X, q.Y));
+        if (AiTele.Log)
+            Console.WriteLine($"   {e.Cls}#{Enemies.IndexOf(e)} {e.Hp}/{e.MaxHp} {e.X},{e.Y}->{dx},{dy} near {nd}->{nd2} "
+                + $"{(p.ShootTarget != null ? $"SHOOT {p.ShootTarget.Cls}" : p.Hunker ? "hunker" : p.Overwatch ? "watch" : "-")}{(teamSees ? "" : " BLIND")}{TeleKnow(e)}");
+        if (!AiTele.On) return;
+        AiTele.Add("act.n");
+        if (!teamSees) { AiTele.Add("act.blind"); if (nd2 < nd) AiTele.Add("act.blind.closes"); }
+        if (p.ShootTarget != null) AiTele.Add("act.shoots");
+        if (p.ShootTarget == null && nd > 8 && !Ai.HoldsDistance(e))
+        {
+            AiTele.Add("far.n"); if (p.Path.Count == 0) AiTele.Add("far.frozen");
+        }
+        (int guns, int open) Exp(int x, int y)
+        {
+            int g = 0, o = 0;
+            foreach (var q in ps)
+            {
+                if (Util.TileDist(q.X, q.Y, x, y) > q.Weapon.MaxRange || !Grid.HasLineOfSight(q.X, q.Y, x, y)) continue;
+                g++; if (Grid.GetCover(x, y, q.X, q.Y).Level == 0) o++;
+            }
+            return (g, o);
+        }
+        var (g0, o0) = Exp(dx, dy);
+        AiTele.Add("dest.openguns", o0); if (o0 >= 2) AiTele.Add("dest.open2+");
+        int near = Enemies.Count(q => q != e && q.Alive && q.Active && Util.ChebyDist(q.X, q.Y, dx, dy) <= 1);
+        if (near >= 2) AiTele.Add("dest.clump");
+        if (p.ShootTarget == null || p.MoveActions > 1) return;
+        int Hit(int x, int y)
+        {
+            var q = p.ShootTarget;
+            if (Util.TileDist(x, y, q.X, q.Y) > e.Weapon.MaxRange || !Grid.HasLineOfSight(x, y, q.X, q.Y)) return -1;
+            int ox = e.X, oy = e.Y; e.X = x; e.Y = y; int h = Combat.ComputeOdds(Grid, e, q).HitChance; e.X = ox; e.Y = oy; return h;
+        }
+        int h0 = Hit(dx, dy); bool dom = false;
+        var cm = Grid.CostMap(e.X, e.Y, (x, y) => IsOccupiedByOther(x, y, e), out _, e.MoveBudget);
+        for (int x = 0; x < Grid.W && !dom; x++) for (int y = 0; y < Grid.H && !dom; y++)
+        {
+            if (cm[x, y] < 0 || Grid.IsFire(x, y) || Grid.IsVent(x, y)) continue;
+            var (g, o) = Exp(x, y); dom = o < o0 && g <= g0 && Hit(x, y) >= h0;
+        }
+        AiTele.Add("shot.moves"); if (dom) AiTele.Add("shot.dominated");
+    }
+
+    string TeleGoal() => Objective switch
+    {
+        Objective.Hack when !EvacOpen => $"{Terminal.x},{Terminal.y}",
+        Objective.Sabotage when !EvacOpen => string.Join("/", SabotageSites.Select(s => $"{s.x},{s.y}")),
+        Objective.Rescue when CaptiveLocked && Vip != null => $"{Vip.X},{Vip.Y}",
+        Objective.Decapitate when Hvt != null => $"{Hvt.X},{Hvt.Y}",
+        _ => EvacZone.Count > 0 ? $"evac {EvacZone.First().x},{EvacZone.First().y}" : "-",
+    };
+    string TeleKnow(Unit e) => "";
+}
