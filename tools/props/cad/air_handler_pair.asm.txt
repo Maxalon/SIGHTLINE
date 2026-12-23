@@ -1,0 +1,7 @@
+partdown 2
+assembly "SIGHTLINE rooftop air handler" {
+  use high = part("air_handler.part")
+  use low = part("air_handler.part", top_z: 370, fan_rise: 90, intake: 150, slope: 60)
+  // Side by side for comparison: tall cover, and cover to see over
+  joint beside = fixed(high.seat, low.seat, same_way: true, offset_a: place(origin: [0, -1200, 0], z: [0, 0, 1], x: [1, 0, 0]))
+}

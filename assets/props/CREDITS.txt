@@ -48,3 +48,11 @@ THE BAKE IS NOT BYTE-REPRODUCIBLE. Cycles' AO pass is stochastic at 48 samples, 
 kit rewrites files whose GEOMETRY has not changed (the printed tri counts are the thing to compare,
 and they are stable). If a regeneration shows unrelated .glb files as modified with identical tri
 counts, that is this and not a change — revert them and keep the diff to what you meant.
+
+THE SECOND ROUTE: CAD SOLIDS
+  ahu_high.glb  180 tris   STEEL's high cover: a rooftop air handler
+  ahu_low.glb   180 tris   STEEL's low cover: the same unit, lower cabinet
+These two come from tools/props/cad/*.stl through  python3 tools/props/stl2glb.py  (standard library
+only, no Blender), and that step IS byte-reproducible. The STLs were exported from
+tools/props/cad/air_handler.part.txt (Partdown, the 3D Builds CAD language; needs that tool's kernel,
+which is not in this repository). Originated here, same licence position as the rest of the kit.

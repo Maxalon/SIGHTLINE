@@ -374,7 +374,7 @@ public static partial class View3D
     // bare relative path. If any mesh fails to resolve the whole kit is declared absent and every
     // call site falls back to the bevelled block — a missing asset must degrade the LOOK, never
     // drop terrain the player is standing behind.
-    static Model _tree, _crate, _wallHi, _wallLo, _wallDoor, _rock, _slag, _sign;
+    static Model _tree, _crate, _wallHi, _wallLo, _wallDoor, _rock, _slag, _sign, _ahuHi, _ahuLo;
     static bool _propsTried, _propsOk;
 
     static bool Props
@@ -387,9 +387,11 @@ public static partial class View3D
             _tree = L("tree"); _crate = L("crate");
             _wallHi = L("wall_high"); _wallLo = L("wall_low"); _wallDoor = L("wall_door");
             _rock = L("rock"); _slag = L("slag"); _sign = L("sign");   // P36 — the biome species
+            _ahuHi = L("ahu_high"); _ahuLo = L("ahu_low");   // STEEL, from the CAD route (tools/props/stl2glb.py)
             _propsOk = _tree.MeshCount > 0 && _crate.MeshCount > 0 && _wallHi.MeshCount > 0
                     && _wallLo.MeshCount > 0 && _wallDoor.MeshCount > 0
-                    && _rock.MeshCount > 0 && _slag.MeshCount > 0 && _sign.MeshCount > 0;
+                    && _rock.MeshCount > 0 && _slag.MeshCount > 0 && _sign.MeshCount > 0
+                    && _ahuHi.MeshCount > 0 && _ahuLo.MeshCount > 0;
             if (!_propsOk)
                 Console.Error.WriteLine("VIEW3D: assets/props/*.glb did not load - falling back to blocks.");
             return _propsOk;
@@ -402,8 +404,8 @@ public static partial class View3D
     /// a different hat.
     ///
     /// Returns the biome's species and the scale it wants, or a null model for "no species, use the
-    /// kit default". Only the biomes with an obvious vocabulary get one — STEEL is a depot, ASH is a
-    /// burn scar and TUNDRA is a snowfield, and a crate is the right answer in all three.
+    /// kit default". Only the biomes with an obvious vocabulary get one — ASH is a
+    /// burn scar and TUNDRA is a snowfield, and a crate is the right answer in both.
     ///
     /// **A SPECIES IS A CHANGE OF MATERIAL, NOT OF WHAT THE TILE DOES.** Every one of these is built
     /// to the crate's envelope and swapped in on the same scale factors, so the silhouette a player
@@ -418,6 +420,7 @@ public static partial class View3D
     {
         switch (Scene?.Name)
         {
+            case "STEEL":   return high ? "ahu_high" : "ahu_low";
             case "VERDANT": return high ? "tree" : "crate";
             case "ARID":    return "rock";
             case "MAGMA":   return "slag";
@@ -426,11 +429,16 @@ public static partial class View3D
         }
     }
 
+    /// The yaw a prop stands at. Built plant stands square to the room; everything else keeps the
+    /// per-tile scatter it always had.
+    static float PropYaw(int v) => Scene?.Name == "STEEL" ? (v % 4) * 90f : (v * 37) % 360;
+
     static Model BiomeSpecies(bool high, out float scale)
     {
         scale = high ? 1.45f : 0.95f;
         switch (Scene?.Name)
         {
+            case "STEEL":   scale = 1f; return high ? _ahuHi : _ahuLo;   // modelled at size, one mesh per height
             case "VERDANT": if (!high) return default; scale = 1.25f; return _tree;
             case "ARID":    scale = high ? 1.55f : 1.10f; return _rock;
             case "MAGMA":   scale = high ? 1.30f : 0.92f; return _slag;
@@ -472,14 +480,14 @@ public static partial class View3D
                          high ? 0.92f : 0.86f, high ? HighH : LowH, high ? 0.92f : 0.86f, tint, tint); return; }
             if (_holoPass == HoloLines)
             {
-                Wire.DrawFacing(SpeciesKey(high), m, TileWorld(x, y, baseY), (v * 37) % 360, sc, ToCam,
+                Wire.DrawFacing(SpeciesKey(high), m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
                                 _holoCol, Fade(_holoCol, CreaseProp));
                 return;
             }
             if (_holoPass == HoloFill || _holoPass == HoloDepth)
             {
                 Rlgl.DrawRenderBatchActive();
-                Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, (v * 37) % 360,
+                Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, PropYaw(v),
                                    Vector3.One * sc, Fade(_holoCol, FillA * 1.7f));
                 Rlgl.DrawRenderBatchActive();
                 return;
@@ -490,12 +498,12 @@ public static partial class View3D
                 // hoarding are all arbitrary meshes, and none of them was authored with a wireframe
                 // in mind. `Wire.For` turns any of them into a line set once, on first sight.
                 var wt = WireTint(_wireDim);
-                Wire.DrawFacing(SpeciesKey(high), m, TileWorld(x, y, baseY), (v * 37) % 360, sc, ToCam,
+                Wire.DrawFacing(SpeciesKey(high), m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
                                 wt, Fade(wt, CreaseProp * wt.A / 255f));
                 return;
             }
             Rlgl.DrawRenderBatchActive();
-            Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, (v * 37) % 360,
+            Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, PropYaw(v),
                                Vector3.One * sc, propTint);
             Rlgl.DrawRenderBatchActive();
             return;

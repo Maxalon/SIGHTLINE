@@ -89,6 +89,8 @@ public static class Ship
         "assets/props/rock.glb",
         "assets/props/slag.glb",
         "assets/props/sign.glb",
+        "assets/props/ahu_high.glb",
+        "assets/props/ahu_low.glb",
         "assets/props/CREDITS.txt",
         "assets/sfx/CREDITS.txt",
         "assets/music/CREDITS.txt",

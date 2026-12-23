@@ -546,7 +546,7 @@ void main()
 
         // ── (B) the shipped kit
         var report = new System.Text.StringBuilder();
-        foreach (string name in new[] { "wall_high", "wall_low", "wall_door", "tree", "crate", "car", "rock", "slag", "sign" })
+        foreach (string name in new[] { "wall_high", "wall_low", "wall_door", "tree", "crate", "car", "rock", "slag", "sign", "ahu_high", "ahu_low" })
         {
             var m = Raylib.LoadModel(Cfg.AssetPath($"assets/props/{name}.glb"));
             if (m.MeshCount == 0) { fails.Add($"(B) {name}.glb did not load"); continue; }
