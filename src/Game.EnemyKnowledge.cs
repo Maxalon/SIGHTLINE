@@ -218,6 +218,7 @@ public partial class Game
 
     EnemyPlan PlanKnown(Unit e, HashSet<(int x, int y)> reserved = null) => WithKnown(e, () =>
     {
+        if (LockPlan(e) is { } sure && Mind(e.PodId).InSight.Contains(e.LockOn)) return sure;
         var plan = Ai.Plan(this, e, reserved);
         plan.Searching = AiFog && !Mind(e.PodId).InSight.Any(p => !p.Downed) && !Mind(e.PodId).Seen.Keys.Any(p => !p.Downed);
         if (plan.ShoveTarget != null && _beliefs.Contains(plan.ShoveTarget)) plan.ShoveTarget = null;

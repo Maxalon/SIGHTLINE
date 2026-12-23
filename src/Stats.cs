@@ -340,10 +340,10 @@ public static class Stats
     // land before Stats.BeginMission, and the reachability question is aggregate anyway.
     static readonly Dictionary<string, int> _spawnsFactionByClass = new();
     static readonly Dictionary<string, int> _spawnsDefaultByClass = new();
-    public static void RecordSpawn(string cls, bool factionRoster)
+    public static void RecordSpawn(string cls, bool factionRoster, int n = 1)
     {
         if (!Enabled) return;
-        Bump(factionRoster ? _spawnsFactionByClass : _spawnsDefaultByClass, cls);
+        Bump(factionRoster ? _spawnsFactionByClass : _spawnsDefaultByClass, cls, n);
     }
 
     // ── C3 THE TWO GAMES: mid-mission REINFORCEMENTS + the anti-turtle rung ──────

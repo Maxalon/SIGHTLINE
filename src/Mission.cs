@@ -558,6 +558,7 @@ public static partial class Mission
         SpawnEnemies(grid, enemies, missionNum, evacSet, enemyDelta, statDelta, sabotageObj, dmgDelta, defend, defendKeep, shape,
                      rosterTier, midBossSlot, eliteNode, finalApproach, heatStat,
                      ArenaAnchors && plan.Anchors != null && plan.Anchors.Length > 0 ? plan.Anchors : null);
+        Answers.Compose(enemies, LastStatBump, dmgDelta, PendingRooms != null && PendingObjective == Objective.Decapitate);
         // ROOMS: the sites Game.SetupMission planned for THIS build, laid down before anything random.
         var rooms = PendingRooms ?? new List<Site>(); PendingRooms = null;
 
@@ -1565,7 +1566,7 @@ public static partial class Mission
         // multi-tier adaptive assist — still bottoms out at -1, so no archetype can be trivialised).
         // Heats 1-8 are bit-for-bit unchanged by construction: there statDelta = card.StatDelta +
         // heatStat is never negative, so (n-1)+statDelta >= 0 and the new floor is unreachable.
-        int bump = Math.Max(-1, (pace - 1) + statDelta);        // stat growth per mission +/- card (relief floor -1)
+        int bump = Math.Max(-1, Answers.Growth(pace) + statDelta);        // stat growth per mission +/- card (relief floor -1)
         // X2 TRUE NORTH II — THE COLD OPENER. Game.SetupMission already ramps HEAT's escalation in
         // over m1-2 ("the measured ~20% mission-1 loss, which hard-caps run completion"), but that
         // grace is gated on heat > 0, so the BASE force meets the coldest squad in the game with no
@@ -1654,8 +1655,8 @@ public static partial class Mission
             // arriving on its own parameter precisely so this line can separate it from the sum in
             // `statDelta`. Every other caller passes 0, so nothing but the campaign finale moves.
             bump = FinaleHeatStat
-                 ? Math.Max(0, (pace - 1) + heatStat)           // drop the card's/assist's stat, KEEP heat's
-                 : Math.Max(0, pace - 1);                       // pre-P23: drop the boss-card AND heat StatDelta
+                 ? Math.Max(0, Answers.Growth(pace) + heatStat)           // drop the card's/assist's stat, KEEP heat's
+                 : Math.Max(0, Answers.Growth(pace));                       // pre-P23: drop the boss-card AND heat StatDelta
         }
         var rows = new List<int>();
         for (int y = 0; y < grid.H; y++) rows.Add(y);
@@ -2413,6 +2414,7 @@ public static partial class Mission
         _                                          => Weapon.SmgStandard,
     };
 
+    internal static Unit Hostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y) => MakeHostile(name, cls, w, hp, aim, mob, x, y);
     static Unit MakeHostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y)
     {
         int thp = hp + HostileToughness;
@@ -2546,12 +2548,12 @@ public static partial class Mission
     ///     artillery telegraph the player never saw spawn is unfair).
     public static Unit MakeWaveHostile(int n, int x, int y, bool rich = false, int heatStat = 0)
     {
-        int bump = Math.Max(0, n - 1);
+        int bump = Math.Max(0, Answers.Growth(n));
         if (rich)
         {
-            var h = MakeEndlessHostile(n, x, y);
+            var h = MakeEndlessHostile(n, x, y, Answers.Growth(n + 1));
             int guard = 0;
-            while (h.Cls == "TURRET" && guard++ < 400) h = MakeEndlessHostile(n, x, y);
+            while (h.Cls == "TURRET" && guard++ < 400) h = MakeEndlessHostile(n, x, y, Answers.Growth(n + 1));
             if (h.Cls != "TURRET" && h.Cls != "BOMBARD") return HeatWave(h, heatStat, 88);   // MakeEndlessHostile already clamps aim (88)
             // fall through: demote BOMBARD (or a pathological all-TURRET streak) to a plain wave grunt
         }
@@ -2586,10 +2588,10 @@ public static partial class Mission
     /// not just grunts. `tier` is Game.EndlessWaveScale(wave) (= 1 + wave/4 + softened Heat —
     /// see that method's tuning note) for LAST STAND waves, or the raw mission number for
     /// DEFEND's rich campaign waves (MakeWaveHostile), which never see the endless curve.
-    public static Unit MakeEndlessHostile(int tier, int x, int y)
+    public static Unit MakeEndlessHostile(int tier, int x, int y, int most = 12)
     {
         int n = Math.Clamp(tier, 1, 6);           // roster depth: n>=3 opens the full cascade in SelectArchetype
-        int bump = Math.Min(tier, 12);            // HP/aim bump rises with the tier (capped so it stays killable)
+        int bump = Math.Min(tier, Math.Min(12, most));            // HP/aim bump rises with the tier (capped so it stays killable)
         var e = SelectArchetype(n, Util.RandF(), bump, x, y);
         e.Aim = Math.Min(88, e.Aim);              // clamp: escalation comes from numbers + toughness, not auto-hits
         return e;

@@ -2338,6 +2338,9 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
+        ResetAnswers();
+        Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
+            : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,
                       enemyDelta, statDelta, HasSabotage ? SabotageSites : null, heatDmg,
                       Objective == Objective.Defend,    // FUL-4: trim the opener — waves are the force
@@ -2625,7 +2628,7 @@ public partial class Game
         HvtBuffed = false;
         if (pool.Count == 0) { Hvt = null; return; }
         bool IsSpecial(Unit e) => e.Cls == "TURRET" || e.Cls == "MEDIC" || e.Cls == "SAPPER"
-                               || e.Cls == "SHIELD" || e.Cls == "DRONE" || e.Cls == "MORTAR";
+                               || e.Cls == "SHIELD" || e.Cls == "DRONE" || e.Cls == "MORTAR" || e.Answer != AnswerKind.None;
         // prefer a non-special, toughest body; fall back to any toughest; then pod leader.
         Hvt = pool.Where(e => !IsSpecial(e)).OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault()
            ?? pool.OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault();
@@ -3232,6 +3235,7 @@ public partial class Game
                 BannerSub = Run.FinaleKitClause(Combat.MissionFaction);
                 return;
             }
+        if (MeetAnswer()) return;
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || _seenArchetypes.Contains(e.Cls) || !Vision.Shows(e)) continue;
@@ -3625,6 +3629,7 @@ public partial class Game
         // enemies never go down (morale/rout is their drama), and the second lethal event on a
         // soldier this mission — including ANY damage reaching a body already down (AoE/fire:
         // the telegraphed-weapons honesty valve) — falls through and kills outright.
+        if (d.Team == Team.Enemy && KeepUp(d)) return;
         if (CanGoDown(d)) { EnterDowned(d); SetDown(d, falling: true); return; }
         // SIEGE interrupt: killing a charging artillery piece cancels its strike (the zone reads
         // off live enemies, so it clears automatically; this is a cosmetic confirmation of the
@@ -4302,6 +4307,7 @@ public partial class Game
                 bool wasLast = u.Team == Team.Enemy && AliveEnemies().Count <= 1;
                 bool byPlayer = u.Team == Team.Enemy && _barrelCreditTeam == Team.Player;
                 KillUnit(u);
+                byPlayer &= !u.Alive;
                 if (byPlayer && _barrelCreditUnit != null && _barrelCreditUnit.Alive) CreditKill(_barrelCreditUnit);
                 if (byPlayer) Audio.PlayStinger(wasLast ? "lastkill" : "kill");
             }
@@ -5038,7 +5044,7 @@ public partial class Game
             any = true;
             // free scatter toward cover/line of fire (move only, no shot); 4.2 caps it to a
             // SINGLE move — no free dash on reveal (an immobile turret gets none).
-            var plan = PlanKnown(e, claimed);
+            var plan = Ai.Anchors(e) ? new EnemyPlan() : PlanKnown(e, claimed);      // the shield and the medic stand, the others come to them
             int cap = Math.Max(0, e.Mobility) * 2, spent = 0, lx = e.X, ly = e.Y;
             var scatter = new List<(int x, int y)>();
             foreach (var (px, py) in StopShort(e, plan.Path, claimed))
@@ -5912,7 +5918,7 @@ public partial class Game
         if (SquadConcealed) BreakConcealment(Selected);  // 4.4: a thrown grenade breaks stealth
         Selected.Grenades--;
         SpendThrow(Selected, attack: true);
-        EnemyHear(Selected, Selected.X, Selected.Y);
+        EnemyHear(Selected, Selected.X, Selected.Y); SayLoud(Selected);
         Enqueue(new GrenadeAnim(Selected, tx, ty), Team.Player);
         Stats.RecordAction("GRENADE");   // W2 verb telemetry
         _tutGrenade = true;              // T1: the drill's GRENADE lesson watches this
@@ -6333,6 +6339,7 @@ public partial class Game
         using var _t = Truth();
         if (!CanShootBarrel(Selected, bx, by)) return;
         if (SquadConcealed) BreakConcealment(Selected);   // shooting a barrel is going loud
+        GoLoud(Selected, bx, by);
         Selected.Ammo--;
         // TEMPO: 1 action, no end-turn (mirrors IssueShoot). A 2nd shot/turn is a rushed follow-up.
         if (Selected.RunGun) { Selected.RunGun = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1); }
@@ -7211,7 +7218,7 @@ public partial class Game
         // STRIKER/adjacent shove EXPOSES a soldier; ordering those units first lets the incremental focus
         // recompute in PickNext collapse the pod onto the freshly-exposed target THIS SAME turn. Stable
         // OrderBy — every unit still acts exactly once, so it's TIMEOUT-safe (only reorders a bounded list).
-        _aiUnits = _aiUnits.OrderBy(e => IsSetupUnit(e) ? 0 : 1).ToList();
+        _aiUnits = _aiUnits.OrderBy(e => e.Answer == AnswerKind.Aid && e.Cls == "MEDIC" ? 2 : IsSetupUnit(e) ? 0 : 1).ToList();
         PlanEnemySquad();                                        // shared focus + overwatch map (advisory)
         _aiIdx = 0;
         _patrolled = false;
@@ -7235,6 +7242,7 @@ public partial class Game
 
     void StartPlayerTurn()
     {
+        foreach (var e in Enemies) if (e.Answer == AnswerKind.Nest && e.Alive && e.Active) TakeLock(e);
         _turnCount++;
         RunTurns++;      // W9: run-scoped, never reset by SetupMission — see the field
         Phase = Phase.PlayerTurn;
@@ -7499,7 +7507,7 @@ public partial class Game
     /// out. These are ordered to act BEFORE the finishers so the pod collapses on the opening they create.
     bool IsSetupUnit(Unit e)
     {
-        if (e.Cls == "SAPPER" || e.Cls == "STRIKER") return true;
+        if (e.Cls == "SAPPER" || e.Cls == "STRIKER" || e.Answer == AnswerKind.Wall && e.HasShieldArc) return true;
         foreach (var p in Players)
             if (p.Alive && !p.IsVip && Grid.Near(e.X, e.Y, p.X, p.Y, 1)
                 && Grid.GetCover(p.X, p.Y, e.X, e.Y).Level > 0) return true;
@@ -7848,6 +7856,7 @@ public partial class Game
                     Fx.PopText(e.Pos + new Vector2(0, -30), "CHARGING STRIKE", Pal.Foe, 16f);
                     // THE CUE MAP: the banner now carries the ALARM (on the SFX fader), so the
                     // borrowed overwatch chime that stood in for a charge whine is gone.
+                    if (e.Answer == AnswerKind.Battery) AnswerUsed(AnswerKind.Battery);
                     ShowBanner("ARTILLERY INCOMING", true, Audio.CueFor(Audio.GameEvent.Reinforce));
                     Enqueue(new WaitAnim(0.25f), Team.Enemy);
                 }
@@ -7964,10 +7973,11 @@ public partial class Game
                     e.FiredThisTurn = true;
                     e.MovedAfterFire = false;   // HORIZON: fired-and-stationary => exposed until it moves
                     e.ActionsLeft = Math.Max(0, e.ActionsLeft - 1);
-                    var res = Combat.Resolve(Grid, e, _aiPlan.ShootTarget);
+                    bool locked = LockHolds(e, _aiPlan.ShootTarget); if (locked) AnswerUsed(AnswerKind.Nest);
+                    var res = Combat.Resolve(Grid, e, _aiPlan.ShootTarget, locked ? LockAim : 0);
                     Enqueue(new WaitAnim(0.2f), Team.Enemy);
                     Enqueue(new ShotAnim(e, _aiPlan.ShootTarget, res), Team.Enemy);
-                    TryEnemyReposition(e);   // shoot-then-reposition: duck to cover / advance with the spare action
+                    if (e.Answer != AnswerKind.Nest || e.Cls != "SNIPER") TryEnemyReposition(e);   // shoot-then-reposition: duck to cover / advance with the spare action
                 }
                 else if (_aiPlan.Overwatch && e.ActionsLeft > 0 && e.Ammo > 0 && !e.HasStatus(StatusKind.Disoriented))
                 {

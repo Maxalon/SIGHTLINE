@@ -30,7 +30,7 @@ public static partial class Mission
     /// Who the HVT will be (Game.DesignateHvt picks by the same rule).
     public static Unit HvtPick(IEnumerable<Unit> force)
     {
-        static bool Special(Unit e) => e.Cls is "TURRET" or "MEDIC" or "SAPPER" or "SHIELD" or "DRONE" or "MORTAR";
+        static bool Special(Unit e) => e.Cls is "TURRET" or "MEDIC" or "SAPPER" or "SHIELD" or "DRONE" or "MORTAR" || e.Answer != AnswerKind.None;
         var pool = force.Where(e => e.Alive).ToList();
         return pool.Where(e => !Special(e)).OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault()
             ?? pool.OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault();
@@ -101,7 +101,13 @@ public static partial class Mission
     /// where the objective is. Shooters go up first. Reorders `units` to match the seats.
     static List<(int, int)> Shared(Grid g, Site s, ref List<Unit> units, bool hvt, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom, int off)
     {
-        int n = units.Count;
+        int n = units.Count, near = Answers.Reach(units[0].Answer);
+        if (units.Find(e => e.Answer == AnswerKind.Nest && e.Cls == "SNIPER") is { } gun && !hvt && Overlook(g, s, occupied, farFrom, off) is { } eyrie)
+        {
+            var guard = Posts(g, s, n - 1, occupied.Append(eyrie).ToHashSet(), farFrom, off);
+            if (guard.Count == n - 1) { units = units.OrderByDescending(e => e == gun).ToList(); guard.Remove(eyrie); guard.Insert(0, eyrie); if (guard.Count == n) return guard; }
+        }
+        if (near < 99) { units = units.OrderByDescending(e => e.Cls is "SHIELD" or "MEDIC").ToList(); return Posts(g, s, n, occupied, farFrom, off, near); }
         if (s.Upper != null)
         {
             var up = UpperPosts(g, s, s.GoalUp ? (n + 1) / 2 : n / 2);
@@ -147,9 +153,36 @@ public static partial class Mission
         return pick.Select(t => (t.x, t.y)).ToList();
     }
 
+    /// SNIPER NEST: the tile in or round a site with the most ground under it at a sniper's distance. Behind something,
+    /// and up high if there is a way. Null when nothing there sees far.
+    static (int, int)? Overlook(Grid g, Site s, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom, int off)
+    {
+        const int round = 5;
+        var step = new HashSet<(int, int)>(s.Doors.Select(d => (d.x, d.y))) { s.Seat };
+        var spots = new List<(int x, int y)>();
+        for (int x = s.X - round; x < s.X + s.W + round; x++) for (int y = s.Y - round; y < s.Y + s.H + round; y++) spots.Add((x, y));
+        if (s.Upper != null) spots.AddRange(s.Upper.Tiles.Select(t => (t.x, t.y)));
+        (int, int)? best = null; float bv = 9;
+        foreach (var (x, y) in spots)
+        {
+            if (!g.InBounds(x, y) || !g.IsFloor(x, y) || step.Contains((x, y)) || occupied.Contains((x, y)) || !farFrom(x, y, off)) continue;
+            bool cover = Four.Any(f => g.InBounds(x + f.dx, y + f.dy) && (g.Tiles[x + f.dx, y + f.dy] is TileType.LowCover or TileType.HighCover || g.EdgeBetween(x, y, x + f.dx, y + f.dy) != EdgeKind.None));
+            if (!cover) continue;
+            int sees = 0, wx = Atlas.X(x);
+            for (int dx = -14; dx <= 14; dx += 2) for (int dy = -14; dy <= 14; dy += 2)
+            {
+                float d = MathF.Sqrt(dx * dx + dy * dy); if (d < 5 || d > 14) continue;
+                if (wx + dx >= 0 && wx + dx < g.W && g.InBounds(wx + dx, y + dy) && g.IsFloor(wx + dx, y + dy) && g.CanSee(x, y, wx + dx, y + dy)) sees++;
+            }
+            float v = sees + g.LevelAt(x, y) * 4f + (Util.Hash3(x, y, 77) & 255) / 512f;
+            if (v > bv) { bv = v; best = (x, y); }
+        }
+        return best;
+    }
+
     /// Guard posts inside a site, best first: cover against the ways in, a line on at least one of them,
     /// near the seat, and not shoulder to shoulder.
-    static List<(int, int)> Posts(Grid g, Site s, int n, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom, int off)
+    static List<(int, int)> Posts(Grid g, Site s, int n, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom, int off, int near = 99)
     {
         var step = new HashSet<(int, int)>(s.Doors.Select(d => (d.x, d.y))) { s.Seat };
         if (s.Upper != null) { step.Add(s.Foot); step.Add(s.Low); step.Add(s.High); }
@@ -167,9 +200,14 @@ public static partial class Mission
                 return (t, v);
             }).OrderByDescending(p => p.v).ThenBy(p => p.t.x * 100 + p.t.y).Select(p => p.t).ToList();
         var pick = new List<(int x, int y)>();
-        for (int gap = 3; gap >= 1 && pick.Count < n; gap--)
+        // a pod whose rule is one body looking after the others is seated round that body: the shield at the best
+        // post, the medic where the fewest ways in look at it
+        if (near == Answers.Reach(AnswerKind.Aid) && ranked.Count > 0)
+            pick.Add(ranked.OrderBy(t => s.Doors.Count(d => g.HasLineOfSight(t.x, t.y, d.x, d.y) || g.HasLineOfSight(t.x, t.y, d.ox, d.oy))).ThenBy(t => ranked.IndexOf(t)).First());
+        for (int gap = near < 99 ? 2 : 3; gap >= 1 && pick.Count < n; gap--)
             foreach (var t in ranked)
-                if (pick.Count < n && !pick.Contains(t) && pick.All(q => Util.ChebyDist(q.x, q.y, t.x, t.y) >= gap)) pick.Add(t);
+                if (pick.Count < n && (pick.Count == 0 || near == 99 || Util.ChebyDist(pick[0].x, pick[0].y, t.x, t.y) <= near && g.CanSee(pick[0].x, pick[0].y, t.x, t.y)) && !pick.Contains(t) && pick.All(q => Util.ChebyDist(q.x, q.y, t.x, t.y) >= gap)) pick.Add(t);
+        if (pick.Count < n && near < 99) return Posts(g, s, n, occupied, farFrom, off);
         return pick.Select(t => (t.x, t.y)).ToList();
     }
 

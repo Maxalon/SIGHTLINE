@@ -531,7 +531,7 @@ public class ShotAnim : Anim
                 D.Hp = 0;
                 bool wasLastFoe = D.Team == Team.Enemy && g.AliveEnemies().Count <= 1;   // this blow clears the field (D still counts as alive here)
                 g.KillUnit(D);
-                if (A.Team == Team.Player && D.Team == Team.Enemy)
+                if (A.Team == Team.Player && D.Team == Team.Enemy && !D.Alive)
                 {
                     g.CreditKill(A);
                     Audio.PlayStinger(wasLastFoe ? "lastkill" : "kill");   // takedown / field-clear flourish
@@ -539,6 +539,7 @@ public class ShotAnim : Anim
             }
             else g.MarkPlayerHurt(D);   // a survivor at death's door earns a feat if it lives
 
+            g.PackBite(A, D);
             // UNDERTOW W2 — BRACE stagger: a disrupting reaction that connects INTERRUPTS a surviving
             // target — it loses its remaining actions this turn (its post-move shot/grenade is denied,
             // since ActAfterMove gates every action on ActionsLeft>0). The felt comeback lever: trade a
@@ -789,7 +790,7 @@ public class GrenadeAnim : Anim
                 u.Hp = 0;
                 bool wasLastFoe = u.Team == Team.Enemy && g.AliveEnemies().Count <= 1;
                 g.KillUnit(u);
-                if (Thrower.Team == Team.Player && u.Team == Team.Enemy)
+                if (Thrower.Team == Team.Player && u.Team == Team.Enemy && !u.Alive)
                 {
                     g.CreditKill(Thrower);
                     Audio.PlayStinger(wasLastFoe ? "lastkill" : "kill");

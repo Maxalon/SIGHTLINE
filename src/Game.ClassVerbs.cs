@@ -242,7 +242,7 @@ public partial class Game
         if (!BreachOk(u, x, y)) return;
         if (SquadConcealed) BreakConcealment();     // loud, and no shot: nobody gets the ambush bonus
         SpendVerb(u, UpId.Breach, 1);
-        EnemyHear(u, x, y);
+        EnemyHear(u, x, y); SayLoud(u);
         Enqueue(new VerbAnim(g => g.DoBlast(u, x, y), 0.45f), Team.Player);
     }
 
@@ -558,7 +558,7 @@ public partial class Game
     {
         using var _t = Truth();
         if (!VerbReady(u, UpId.ScanPulse)) return;
-        SpendVerb(u, UpId.ScanPulse, 1);
+        SpendVerb(u, UpId.ScanPulse, 1); GoLoud(u, u.X, u.Y);
         int found = 0;
         foreach (var e in Enemies)
         {

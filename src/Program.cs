@@ -501,6 +501,15 @@ public static class Program
         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
         string alarmEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ASSETALARM");
         if (alarmEnv == "1") Game.AssetAlarm = true; else if (alarmEnv == "0") Game.AssetAlarm = false;
+        // SIGHTLINE_ANSWERS=0/1: from mission 3 one or two pods fight by a rule of their own, and frags, scans and
+        // barrels say that they are loud. SIGHTLINE_STATBUMP=1: hostiles grow with the mission number without the cap.
+        // SIGHTLINE_ANSWER=<kind>: every campaign mission holds this one. src/Mission.Answers.cs, src/Game.Answers.cs.
+        string answersEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERS");
+        if (answersEnv == "1") Answers.On = true; else if (answersEnv == "0") Answers.On = false;
+        Answers.StatBump = Environment.GetEnvironmentVariable("SIGHTLINE_STATBUMP") == "1";
+        string answerEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWER");
+        if (!string.IsNullOrEmpty(answerEnv) && !Enum.TryParse(answerEnv, true, out Answers.Forced))
+            RefuseBatch($"SIGHTLINE_ANSWER='{answerEnv}' must be one of {string.Join("|", Answers.Kinds)}");
         // SIGHTLINE_HOLDGROUND=0/1: DEFEND on a big board is a zone to hold, not a clock. src/Game.Hold.cs.
         string holdEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HOLDGROUND");
         if (holdEnv == "1") Game.HoldGround = true; else if (holdEnv == "0") Game.HoldGround = false;

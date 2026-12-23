@@ -305,6 +305,10 @@ public static class Combat
             coverLevel = 2; coverDef = 40; flanked = false; partial = false;
         }
 
+        // SHIELD WALL: the shield covers whoever stands by it
+        bool wall = d.Answer == AnswerKind.Wall && coverLevel < 2 && !a.Piercing && a.Cls != "DRONE" && Game.WallFor(grid, d, a.X, a.Y) != null;
+        if (wall) { coverLevel = 2; coverDef = 40; flanked = false; partial = false; seesOver = false; }
+
         // DIG IN: low cover from every side, for the gunner and whoever kneels beside them
         bool dug = coverLevel == 0 && !a.Piercing && !highGround && DugCover(grid, d);
         if (dug) { coverLevel = 1; coverDef = 20; flanked = false; partial = false; seesOver = false; }
@@ -322,7 +326,7 @@ public static class Combat
         if (flanked) sum.Add("FLANKED", 0, 0, "no cover");
         if (d.Hunkered) sum.Add("HUNKERED", -25, 0, "no crit");
         if (coverDef != 0)
-            sum.Add(dug ? "DUG IN" : cover.Foliage && coverLevel == 1 ? "UNDERGROWTH" : (partial ? "PARTIAL " : "") + (coverLevel == 2 ? "HIGH COVER" : "LOW COVER"),
+            sum.Add(dug ? "DUG IN" : wall ? "SHIELD WALL" : cover.Foliage && coverLevel == 1 ? "UNDERGROWTH" : (partial ? "PARTIAL " : "") + (coverLevel == 2 ? "HIGH COVER" : "LOW COVER"),
                     -coverDef, 0, cover.Foliage && coverLevel == 1 ? $"past {Terrain.FoliageMinDist} tiles" : null);
         if (boxed) sum.Add("KILL BOX", 0, 0, "ignores cover");
         if (coverLevel == 0) sum.Add("EXPOSED", 0, ExposedCrit);
@@ -498,7 +502,7 @@ public static class Combat
     }
 
     /// True when an attack from (ax,ay) lands on a SHIELD unit's barred (front) side.
-    static bool ShieldedFrom(Unit d, int ax, int ay)
+    internal static bool ShieldedFrom(Unit d, int ax, int ay)
     {
         if (d.ShieldDx == 0 && d.ShieldDy == 0) return false;
         int dx = Atlas.Dx(d.X, ax), dy = ay - d.Y;
