@@ -1897,7 +1897,7 @@ public partial class Game
         {
             // grant one random boon not already active this run (a fresh run owns none).
             var pool = new List<Boon>();
-            foreach (var b in BoonDef.All) if (!_run.ActiveBoons.Contains(b) && Upgrades.Offered(UpIds.Of(b))) pool.Add(b);
+            foreach (var b in BoonDef.All) if (!_run.ActiveBoons.Contains(b) && _run.BoonWorks(b)) pool.Add(b);
             if (pool.Count > 0)
             {
                 var pick = pool[Util.RandInt(0, pool.Count - 1)];

@@ -97,8 +97,7 @@ public partial class Game
         foreach (var p in Players)
         {
             if (!who.Contains(p) || !p.Alive || p.Downed || p.ActionsLeft > 1 || !RefundKill(this, p)) continue;
-            Payoff("PKH", p.Pos, "PACK HUNT");
-            Fx.PopText(p.Pos + new Vector2(0, -26), "+1 ACTION", Pal.Accent, 16f);
+            Payoff("PKH", p.Pos + new Vector2(0, -30), "PACK HUNT +1 ACTION");
         }
     }
 

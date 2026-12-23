@@ -190,7 +190,8 @@ public partial class Game
                 }
                 return (hits, n);
             }
-            kress.Ups.Clear(); var with = Offers(true, ""); var without = Offers(false, ""); Must(with.hits > without.hits + 60 && with.hits < with.all, $"doctrine offers lead {with.hits} of {with.all}, without {without.hits}");
+            { var sq = g._run.Squad.ToList(); g._run.Squad.Clear(); g._run.Doctrines.Clear(); for (int i = 0; i < 60; i++) { g._run.GenerateBoonOffer(); if (g._run.BoonOffer.Any(b => UpIds.Of(b) >= UpId.IncRounds)) fails.Add("a doctrine without a partner is offered"); } Must(!g._run.BoonWorks(UpIds.PackHunt) && g._run.BoonWorks(Boon.Venom), "BoonWorks"); g._run.Squad.AddRange(sq); }
+            kress.Ups.Clear(); var with = Offers(true, ""); var without = Offers(false, ""); Must(with.hits > without.hits + 25 && with.hits < with.all * 9 / 10, $"doctrine offers lead {with.hits} of {with.all}, without {without.hits}");
             { Synergy.Lead = true; var hand = new List<int> { 1, 2, 3 }; Must(Synergy.LeadPick(hand, new[] { 1, 2, 3, 4 }, i => i is 2 or 4, n => 0) == -1 && hand[2] == 3, "a hand that leads already is changed");
               Must(Synergy.LeadPick(hand, new[] { 1, 2, 3, 4 }, i => i == 4, n => 0) == 2 && hand[2] == 4, "a hand that could lead is not"); }
             kress.Ups.Add(UpId.Flush);      // FERVOR, older than this wave, has a partner now

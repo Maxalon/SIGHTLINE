@@ -1646,6 +1646,7 @@ public static class Stats
                 botVerbs = Sightline.Game.BotVerbs,
                 botSynergy = Sightline.Game.BotSynergy,
                 lead = Synergy.Lead,
+                botPrior = Sightline.Game.MeasuredPriors,
                 synWeight = Sightline.Game.SynWeight,
                 startKit = Sightline.Game.StartKit,
                 boonEvery = Sightline.Run.BoonEvery,

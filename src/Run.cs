@@ -1532,11 +1532,13 @@ public partial class Run
     public void GenerateBoonOffer(bool endless = false)
     {
         BoonOffer.Clear();
+        var led = new List<Boon>();
         if (!endless && BoonEvery > 1 && Mission % BoonEvery != 0) return;
         var pool = new List<Boon>();
         foreach (var b in BoonDef.All)
         {
             if (ActiveBoons.Contains(b) || !BoonLive(b, Squad)) continue;
+            if (UpIds.Of(b) >= UpId.IncRounds) { if (BoonWorks(b)) led.Add(b); continue; }
             // W10: FIELD STORES stays excluded mid-stand (utility items are granted once by
             // Mission.Build at stand setup; a mid-stand pick would refill nothing). FUL-6: TERROR
             // LEAVES the exclusion list — wave hostiles now land in real morale sub-pods
@@ -1548,14 +1550,21 @@ public partial class Run
                             || b == Boon.FieldStores)) continue;
             pool.Add(b);
         }
+        // a doctrine that needs a partner is dealt to a squad that has one, in place of the third card: in the common
+        // pool it would push out the plain strong ones (docs/measurements/power-step8-2026-12)
+        if (!Synergy.Lead) pool.AddRange(led);
         for (int i = pool.Count - 1; i > 0; i--) { int j = Util.RandInt(0, i); (pool[i], pool[j]) = (pool[j], pool[i]); }
         for (int i = 0; i < pool.Count && i < 3; i++) BoonOffer.Add(pool[i]);
+        pool.AddRange(led);
         if (Synergy.Live)
         {
             var owned = Synergy.Owned(this);
             Synergy.LeadPick(BoonOffer, pool, b => Synergy.Partners(owned, UpIds.Of(b), null).Count > 0, n => Util.RandInt(0, n - 1));
         }
     }
+
+    /// May a doctrine of Synergy.cs be given: does it work with anything the squad has? The older ones always may.
+    public bool BoonWorks(Boon b) => Upgrades.Offered(UpIds.Of(b)) && (UpIds.Of(b) < UpId.IncRounds || Synergy.Partners(Synergy.Owned(this), UpIds.Of(b), null).Count > 0);
 
     /// SHOCK DOCTRINE lifts BRACE's damage cut, so it is offered once somebody braces.
     static bool BoonLive(Boon b, List<Unit> squad) =>
