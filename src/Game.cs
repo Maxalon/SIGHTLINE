@@ -645,7 +645,7 @@ public partial class Game
         // describes as ~0.6% of a tile's area — measured at a 5/255 modal inner lift, a ~2% luma
         // change. The visual was right; the copy was never updated with it, so the very first
         // sentence of instruction in the game pointed at a cue that had been reduced to a whisper.
-        "Click a CYAN tile to MOVE the selected soldier there. The GOLD tiles farther out cost both actions. Cover (the raised blocks) shields you from fire: end your move beside one.",
+        "Click inside the SOLID BLUE line to MOVE the selected soldier there. Out to the DASHED line costs both actions. Point at a tile first: SHIELDS on its edges are the cover it gives. End your move behind one.",
         "Now set OVERWATCH: press [2] (or the button). That soldier will fire on the first enemy that moves into its line of sight.",
         "Click a hostile to FIRE. A shot costs 1 action and does NOT end the turn - keep the other action to reposition (one shot per turn). Attacking from a side a foe has no cover on FLANKS it - far deadlier.",
         "That's the basics: move into cover, flank, overwatch, fire - then END TURN. Press [K] anytime for the FIELD MANUAL - every enemy, verb and rule lives there. Good hunting.",
@@ -809,11 +809,11 @@ public partial class Game
             Reveal = new string[0],
             // W5 (audit newplayer-5): same repair as the campaign strip's MOVE card — name the
             // outline and the corner ticks the board actually draws, not a glow it does not.
-            Text = "TRAINING OP. Two recruits, four dormant targets, no consequences - nothing here touches your campaign. Select a soldier and click a CYAN tile to MOVE there. Move costs 1 of 2 actions; a GOLD tile costs both.",
+            Text = "TRAINING OP. Two recruits, four dormant targets, no consequences - nothing here touches your campaign. Select a soldier and click inside the SOLID BLUE line to MOVE. That costs 1 of 2 actions; out to the DASHED line costs both.",
             Done = g => g._tutMoved },
         new Lesson { Code = "COVER", Patience = 4,
             Reveal = new string[0],
-            Text = "TAKE COVER. The raised blocks are cover: low blocks cut enemy aim by 20, high blocks by 40 - but only from the side they sit on. End a move with a soldier BESIDE one of the blocks ahead of you.",
+            Text = "TAKE COVER. The raised blocks are cover: low blocks cut enemy aim by 20, high blocks by 40 - but only from the side they sit on. SHIELDS on the tile you point at show which sides are covered. End a move with a soldier BESIDE one of the blocks ahead of you.",
             Done = g => g.AnySoldierBesideCover() },
         new Lesson { Code = "FLANK", Patience = 6,
             Reveal = new string[0],
@@ -2506,7 +2506,7 @@ public partial class Game
         // P70: a new mission starts with nothing scanned. Without this the scan memory carried over
         // from the previous mission whenever the two boards were the same size.
         if (Vision.Enabled) Vision.Reset(Grid);
-        View3D.FrameOnSquad(Grid, Players);   // the opening framing: a big board opens ON the squad
+        View3D.FrameOnSquad(Grid, Players, View3D.Toward(this));   // a big board opens on the squad and the way to go
         ResetFogMemory();
         if (Mode == GameMode.Campaign)
         {
@@ -5332,7 +5332,14 @@ public partial class Game
 
     /// THE ONE PICKING SEAM: a screen pixel becomes a board tile. Every caller that needs a tile
     /// under a pointer comes through here (UpdateHoverAndAim plus the threat and enemy hover cards).
-    public bool PickTile(Vector2 screen, out int tx, out int ty) => View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
+    /// A unit's marker stands up in front of the tiles behind it, so a pointer on a marker means that
+    /// unit's tile; every other pixel means the ground under it. A vault only ever wants the ground.
+    public bool PickTile(Vector2 screen, out int tx, out int ty)
+    {
+        var u = VaultMode ? null : View3D.PickUnit(Grid, View3D.AllUnitsPublic(this), screen, Cam3D);
+        if (u != null) { tx = u.X; ty = u.Y; return true; }
+        return View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
+    }
 
     /// The camera for this board. Rebuilt per call: it depends only on the grid and View3D's camera
     /// terms, all of which are cheap, and caching it would need invalidating on every one.
@@ -5482,7 +5489,8 @@ public partial class Game
 
         // keyboard tile cursor: arrows / WASD move it, Space acts on it
         int cdx = 0, cdy = 0;
-        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W)) cdy = -1;
+        if (ShiftHeld) { }   // slides the view (HandleCamera)
+        else if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W)) cdy = -1;
         else if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S)) cdy = 1;
         else if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A)) cdx = -1;
         else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D)) cdx = 1;
@@ -5505,7 +5513,7 @@ public partial class Game
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
             foreach (var c in Hud.RosterChips)
-                if (Raylib.CheckCollisionPointRec(m, c.rect)) { SelectUnit(c.unit); return; }
+                if (Raylib.CheckCollisionPointRec(m, c.rect)) { _autoCamManual = false; SelectUnit(c.unit); return; }
 
             if (!HoverValid) return;
             BoardAct(HoverX, HoverY);
@@ -5602,7 +5610,7 @@ public partial class Game
     /// keep the cardinal read while still letting a wall be looked behind.
     ///
     /// Wheel and drag set `_autoCamManual`: the player has taken the camera, and auto-cam keeps its
-    /// hands off until C gives it back.
+    /// hands off until C, Tab or a roster card gives it back.
     void HandleCamera()
     {
         if (Raylib.IsKeyPressed(KeyboardKey.LeftBracket))  View3D.YawDeg = Util.Wrap360(View3D.YawDeg - 15f);
@@ -5629,8 +5637,32 @@ public partial class Game
             View3D.DragPan(Grid, Raylib.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
         }
 
+        // Shift+arrows, or the pointer pushed against the edge of a fullscreen window, slides the view.
+        // Not in a window: there the edge is where the pointer leaves for something else.
+        Vector2 slide = Vector2.Zero;
+        if (ShiftHeld)
+        {
+            if (Raylib.IsKeyDown(KeyboardKey.Left)) slide.X -= 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Right)) slide.X += 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Up)) slide.Y -= 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Down)) slide.Y += 1f;
+        }
+        if (slide == Vector2.Zero && Display.Fullscreen && Raylib.IsWindowFocused() && View3D.Zoom > 1.01f)
+        {
+            var m = Raylib.GetMousePosition();
+            if (m.X <= 1f) slide.X -= 1f; else if (m.X >= Raylib.GetScreenWidth() - 2f) slide.X += 1f;
+            if (m.Y <= 1f) slide.Y -= 1f; else if (m.Y >= Raylib.GetScreenHeight() - 2f) slide.Y += 1f;
+        }
+        if (slide != Vector2.Zero)
+        {
+            _autoCamManual = true;
+            View3D.DragPan(Grid, Vector2.Normalize(slide) * (-900f * Raylib.GetFrameTime()), View3D.PixelsPerUnit(Cam3D));
+        }
+
         if (Raylib.IsKeyPressed(KeyboardKey.C)) ReframeCamera();
     }
+
+    static bool ShiftHeld => Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
 
     /// C, "show me the board again": the whole board at the opening angle. With AUTO-CAM on it is
     /// the mission's opening framing instead, because C is also what hands the camera back to
@@ -5638,7 +5670,7 @@ public partial class Game
     void ReframeCamera()
     {
         _autoCamManual = false;
-        if (Display.AutoCam) View3D.FrameOnSquad(Grid, Players);
+        if (Display.AutoCam) View3D.FrameOnSquad(Grid, Players, View3D.Toward(this));
         else View3D.ResetCamera();
     }
 
@@ -5656,6 +5688,9 @@ public partial class Game
 
     void UpdateAutoCam(float dt)
     {
+        // The tile cursor is useless off screen, so it carries the view whatever the setting says.
+        if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
+        { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
         var focus = AutoCamFocus();
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
     }
@@ -5911,6 +5946,7 @@ public partial class Game
         if (actable.Count == 0) return;
         int idx = Selected != null ? actable.IndexOf(Selected) : -1;
         Selected = actable[(idx + 1) % actable.Count];
+        _autoCamManual = false;      // asking for the next soldier is asking to see them
         AimMode = false;
         SnapShot = false;
         GrenadeMode = false;

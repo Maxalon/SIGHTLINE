@@ -1,0 +1,474 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Raylib_cs;
+
+namespace Sightline;
+
+/// ════════════════════ UNIT MARKERS ════════════════════
+/// A unit on the board is an abstract token in two parts:
+///   * the BASE, a flat ring on its tile, real geometry, so walls hide it like anything else;
+///   * the PLATE, an upright badge just above it, drawn over the board so it never disappears.
+/// TEAM IS A SHAPE before it is a colour: squad round, hostile diamond, asset hexagon, on both parts.
+/// STATE IS HOW THE PLATE IS FILLED: a solid plate is a unit that acts now (an alert hostile, the
+/// selected soldier), a dark plate one that waits, a hollow one something not awake or not there.
+public static partial class View3D
+{
+    public enum Mark { Soldier, Selected, Spent, Downed, Asset, Dormant, Suspicious, Alert, Boss }
+
+    /// The one place unit state becomes a look. MARKERTEST pins it.
+    public static Mark MarkOf(Unit u, Unit selected)
+    {
+        if (u.Team == Team.Player)
+        {
+            if (u.Downed) return Mark.Downed;
+            if (u.IsVip) return Mark.Asset;
+            if (u == selected) return Mark.Selected;
+            return u.CanAct ? Mark.Soldier : Mark.Spent;
+        }
+        if (u.Alert == AlertLevel.Unaware) return Mark.Dormant;
+        if (u.Alert == AlertLevel.Suspicious) return Mark.Suspicious;
+        return u.IsBoss || u.Cls == "ELITE" ? Mark.Boss : Mark.Alert;
+    }
+
+    static readonly Color DormantInk = Pal.RGBA(172, 187, 206);
+
+    static Color MarkInk(Mark m) => m switch
+    {
+        Mark.Soldier or Mark.Selected or Mark.Spent => Pal.Friend,
+        Mark.Asset => Pal.VipGold,
+        Mark.Dormant => DormantInk,
+        Mark.Suspicious => Pal.Suspect,
+        Mark.Boss => Pal.Elite,
+        _ => Pal.Foe,                                  // alert hostiles, and a soldier bleeding out
+    };
+
+    static int Sides(Unit u) => u.Team == Team.Enemy ? 4 : u.IsVip ? 6 : 0;    // 0 = round
+
+    /// The game behind the frame being drawn. Null in harness frames that stage bare units.
+    static Game _live;
+
+    // ── Shapes ───────────────────────────────────────────────────────────────────────────────
+    /// The outline of a unit shape at parameter k/n of its perimeter; polygons keep straight sides
+    /// and stand on a corner (diamond) or a flat (hexagon).
+    static Vector2 Rim(int sides, float t)
+    {
+        if (sides == 0) { float a = t * MathF.PI * 2f; return new Vector2(MathF.Cos(a), MathF.Sin(a)); }
+        float s = t * sides; int i = (int)MathF.Floor(s); float f = s - i;
+        Vector2 C(int k) { float a = k * MathF.PI * 2f / sides; return new Vector2(MathF.Cos(a), MathF.Sin(a)); }
+        return Vector2.Lerp(C(i), C(i + 1), f);
+    }
+
+    static void Vtx(Vector3 p, Color c, float a) { Rlgl.Color4ub(c.R, c.G, c.B, (byte)(c.A * a)); Rlgl.Vertex3f(p.X, p.Y, p.Z); }
+    static void Band4(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col, float inA, float outA)
+    {   // a,b inner edge; c,d outer edge (c beyond b). Both windings: a mapping may mirror.
+        Vtx(a, col, inA); Vtx(b, col, inA); Vtx(c, col, outA); Vtx(a, col, inA); Vtx(c, col, outA); Vtx(d, col, outA);
+        Vtx(a, col, inA); Vtx(c, col, outA); Vtx(b, col, inA); Vtx(a, col, inA); Vtx(d, col, outA); Vtx(c, col, outA);
+    }
+
+    /// A band between two radii with soft edges (`soft` in the map's own units; the board target has
+    /// no multisampling). `dash` leaves out every third segment.
+    static void Band(Func<Vector2, Vector3> map, int sides, float r0, float r1, float soft, Color col, bool dash = false)
+    {
+        if (col.A == 0) return;
+        int n = sides == 0 ? 36 : sides * 6;
+        float k = sides == 0 ? 1f : 1f / MathF.Cos(MathF.PI / sides);
+        float w = (r1 - r0) * k, inn = r1 - w; soft *= k;
+        Rlgl.Begin(DrawMode.Triangles);
+        for (int i = 0; i < n; i++)
+        {
+            if (dash && i % 3 == 2) continue;
+            Vector2 a = Rim(sides, i / (float)n), b = Rim(sides, (i + 1) / (float)n);
+            float lo = MathF.Max(0f, inn - soft);
+            Band4(map(a * lo), map(b * lo), map(b * inn), map(a * inn), col, 0f, 1f);
+            Band4(map(a * inn), map(b * inn), map(b * r1), map(a * r1), col, 1f, 1f);
+            Band4(map(a * r1), map(b * r1), map(b * (r1 + soft)), map(a * (r1 + soft)), col, 1f, 0f);
+        }
+        Rlgl.End();
+    }
+
+    static void Disc(Func<Vector2, Vector3> map, int sides, float r, Color col, float rimA = 1f)
+    {
+        if (col.A == 0) return;
+        int n = sides == 0 ? 36 : sides;
+        var c = map(Vector2.Zero);
+        Rlgl.Begin(DrawMode.Triangles);
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 a = map(Rim(sides, i / (float)n) * r), b = map(Rim(sides, (i + 1) / (float)n) * r);
+            Vtx(c, col, 1f); Vtx(a, col, rimA); Vtx(b, col, rimA);
+            Vtx(c, col, 1f); Vtx(b, col, rimA); Vtx(a, col, rimA);
+        }
+        Rlgl.End();
+    }
+
+    static Func<Vector2, Vector3> Flat(Vector3 w, float lift) => v => new Vector3(w.X + v.X, w.Y + lift, w.Z + v.Y);
+
+    // ── The base ─────────────────────────────────────────────────────────────────────────────
+    const float BaseR = 0.36f;
+
+    /// Inside BeginMode3D. First what stands behind something, as two thin rings with the depth test
+    /// off; then the bases themselves with it on, which cover those rings wherever they are in view.
+    public static void DrawChips(Grid g, List<Unit> units)
+    {
+        float px = Wire.PerPx;
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.DisableDepthTest();
+        Rlgl.DisableDepthMask();
+        foreach (var u in units)
+        {
+            if (!u.Alive || !Vision.Shows(u)) continue;
+            Band(Flat(ChipWorld(g, u), 0.05f), Sides(u), BaseR - 0.025f, BaseR, px,
+                 Fade(MarkInk(MarkOf(u, _live?.Selected)), 0.40f), dash: true);
+        }
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.EnableDepthTest();
+        foreach (var u in units) if (u.Alive && Vision.Shows(u)) Base(g, u, px);
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.EnableDepthMask();
+    }
+
+    static void Base(Grid g, Unit u, float px)
+    {
+        var m = MarkOf(u, _live?.Selected);
+        var ink = MarkInk(m);
+        var w = ChipWorld(g, u);
+        int sides = Sides(u);
+        float t = (float)Renderer.NowPublic, pulse = 0.5f + 0.5f * MathF.Sin(t * 4f);
+        float lift = 0.05f;                                            // clear of the floor plate and its lines
+        if (m == Mark.Downed)
+        {
+            Band(Flat(w, lift), sides, BaseR - 0.08f, BaseR, px, Fade(ink, 0.55f + 0.4f * pulse), dash: true);
+            return;
+        }
+        // a hop leaves its shadow where the feet will land
+        if (u.HopLift > 0f) Disc(Flat(w with { Y = w.Y - u.HopLift / Cfg.Tile }, lift), sides, BaseR * 0.8f, Fade(Pal.Bg, 0.6f));
+
+        bool quiet = m is Mark.Dormant or Mark.Spent;
+        Disc(Flat(w, lift), sides, BaseR + 0.02f, Fade(Pal.Bg, 0.85f));                       // knock the floor back
+        Disc(Flat(w, lift + 0.004f), sides, BaseR, Fade(ink, quiet ? 0.10f : 0.38f), 0.55f);
+        Band(Flat(w, lift + 0.008f), sides, BaseR - (quiet ? 0.03f : 0.055f), BaseR, px, Fade(ink, quiet ? 0.55f : 1f), dash: m == Mark.Dormant);
+        if (m == Mark.Selected)
+        {
+            Band(Flat(w, lift), 0, 0.44f, 0.485f, px, Fade(Pal.Accent, 0.65f + 0.35f * pulse));
+            Band(Flat(w, lift), 0, 0.44f, 0.485f, 0.10f, Fade(Pal.Accent, 0.12f + 0.12f * pulse));
+        }
+        if (m == Mark.Boss)
+            Band(Flat(w, lift), sides, 0.47f, 0.50f, u.IsBoss ? 0.06f + 0.05f * pulse : px, Fade(ink, 0.8f));
+        if (_live != null && _live.HasHvt && u == _live.Hvt)
+            Band(Flat(w, lift), 0, 0.54f, 0.58f, px, Fade(Pal.VipGold, 0.55f + 0.35f * pulse));
+        if (_live != null && u.Team == Team.Player && !u.IsVip && _live.SquadConcealed && m != Mark.Selected)
+            Band(Flat(w, lift), 0, 0.45f, 0.47f, px, Fade(Pal.Friend, 0.35f + 0.3f * pulse), dash: true);
+
+        // Facing: a dart just off the base. A hostile that has not noticed anyone shows none.
+        if (m is Mark.Dormant or Mark.Asset) return;
+        var f = new Vector3(MathF.Cos(u.Facing), 0, MathF.Sin(u.Facing)); var s = new Vector3(-f.Z, 0, f.X);
+        var o = w with { Y = w.Y + lift + 0.008f };
+        float r = m == Mark.Selected ? 0.50f : BaseR * (sides == 4 ? 0.98f : 1.08f);
+        Vector3 tip = o + f * (r + 0.21f), l = o + f * r + s * 0.15f, b = o + f * (r + 0.05f), k = o + f * r - s * 0.15f;
+        var dart = Fade(m == Mark.Selected ? Pal.Accent : ink, quiet ? 0.5f : 1f);
+        Quad(tip, l, b, k, dart);
+    }
+
+    // ── The plate ────────────────────────────────────────────────────────────────────────────
+    /// Where a marker is on screen. One layout for the draw, the picker and everything that has to
+    /// keep clear of it.
+    public struct MarkerBox
+    {
+        public Vector2 Ground, Plate;       // the base's centre and the plate's centre
+        public float R, Px;                 // plate radius; pixels per tile
+        public Rectangle Hp;
+        public bool Hidden;                 // something stands in front of it
+        public Rectangle Bounds => new(Plate.X - R * 1.25f, Plate.Y - R * 1.25f, R * 2.5f, Ground.Y - Plate.Y + R * 1.25f + Px * 0.3f);
+    }
+
+    public static MarkerBox MarkerAt(Grid g, Unit u, Camera3D cam)
+    {
+        var w = ChipWorld(g, u);
+        var b = new MarkerBox { Px = PixelsPerUnit(cam), Ground = ToScreen(w with { Y = w.Y + 0.05f }, cam) };
+        b.R = Util.Clamp(b.Px * 0.33f, 12f, 24f);
+        if (u.Team == Team.Enemy) b.R *= 1.24f;                       // a diamond holds less than a disc
+        if (u.IsBoss || u.Cls == "ELITE") b.R *= 1.15f;
+        b.Plate = b.Ground - new Vector2(0, b.R + 11f + b.Px * 0.14f);
+        float hw = MathF.Max(28f, b.R * 1.7f);
+        b.Hp = new Rectangle(MathF.Round(b.Ground.X - hw * 0.5f), MathF.Round(b.Plate.Y + b.R + 2f), MathF.Round(hw), 6f);
+        b.Hidden = !VisibleFrom(g, w with { Y = w.Y + 0.55f }, Vector3.Normalize(cam.Position - cam.Target));
+        return b;
+    }
+
+    static List<Unit> FarToNear(Grid g, List<Unit> units, Camera3D cam)
+    {
+        var o = units.FindAll(u => u.Alive && Vision.Shows(u));
+        o.Sort((a, b) => Vector3.Distance(cam.Position, ChipWorld(g, b)).CompareTo(Vector3.Distance(cam.Position, ChipWorld(g, a))));
+        return o;
+    }
+
+    /// The marker under a screen point, nearest the camera first, or null. The whole token is the
+    /// target: plate, health bar, stem and base.
+    public static Unit PickUnit(Grid g, List<Unit> units, Vector2 at, Camera3D cam)
+    {
+        var o = FarToNear(g, units, cam);
+        for (int i = o.Count - 1; i >= 0; i--)
+        {
+            var b = MarkerAt(g, o[i], cam);
+            var d = at - b.Plate;
+            bool plate = !o[i].Downed && (o[i].Team == Team.Enemy ? MathF.Abs(d.X) + MathF.Abs(d.Y) <= b.R + 4f : d.Length() <= b.R + 2f);
+            bool stem = !o[i].Downed && MathF.Abs(d.X) <= 7f && at.Y > b.Plate.Y && at.Y < b.Ground.Y;
+            if (plate || stem || Raylib.CheckCollisionPointRec(at, b.Hp)) return o[i];
+            var ray = ToRay(at, cam); var w = ChipWorld(g, o[i]);
+            var p = ray.Position + ray.Direction * ((w.Y + 0.05f - ray.Position.Y) / ray.Direction.Y);
+            if (Vector2.Distance(new Vector2(p.X, p.Z), new Vector2(w.X, w.Z)) <= BaseR + 0.04f) return o[i];
+        }
+        return null;
+    }
+
+    public static void DrawMarkers(Grid g, List<Unit> units, Camera3D cam)
+    {
+        DrawLastSeen(g, cam);
+        foreach (var u in FarToNear(g, units, cam)) Plate(g, u, cam);
+    }
+
+    static void Plate(Grid g, Unit u, Camera3D cam)
+    {
+        var m = MarkOf(u, _live?.Selected);
+        if (m == Mark.Downed) return;                                 // lies flat: the ring and the DOWN pill say it
+        var b = MarkerAt(g, u, cam);
+        var ink = Pal.Mix(MarkInk(m), Color.White, Util.Clamp(u.Flash, 0f, 1f) * 0.8f);
+        float t = (float)Renderer.NowPublic;
+
+        // The kick. All of it is data the animations already write: recoil rocks the plate back along
+        // the facing, a hit shoves and swells it, a walk leans it into the step.
+        var w = ChipWorld(g, u);
+        var fwd = (ToScreen(w + new Vector3(MathF.Cos(u.Facing), 0, MathF.Sin(u.Facing)), cam) - ToScreen(w, cam)) / b.Px;
+        var side = new Vector2(-fwd.Y, fwd.X);
+        var c = b.Plate + (fwd * (u.WalkLean * 0.10f - u.RecoilAnim * 0.26f - u.FlinchAnim * 0.18f)
+                         + side * (MathF.Sin(u.FlinchAnim * 22f) * u.FlinchAnim * 0.09f)) * b.Px;
+        float lean = fwd.X * (u.WalkLean * 0.30f - u.RecoilAnim * 0.35f - u.FlinchAnim * 0.30f);
+        float r = b.R * (1f + u.FlinchAnim * 0.16f) * (m == Mark.Selected ? 1.08f : 1f);
+        if (u.Cls == "DRONE") c.Y -= 3f + MathF.Sin(t * 3f + u.Bob) * 2f;
+        Vector3 Map(Vector2 v) => new(c.X + v.X - v.Y * lean, c.Y + v.Y, 0f);
+
+        int sides = Sides(u);
+        float a = b.Hidden ? 0.60f : m is Mark.Spent ? 0.62f : m == Mark.Dormant ? 0.85f : 1f;
+        bool solid = !b.Hidden && (m is Mark.Selected or Mark.Alert or Mark.Boss);
+
+        Raylib.DrawLineEx(c + new Vector2(0, r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
+        Disc(Map, sides, r + 2.5f, Fade(Pal.Bg, 0.55f * a), 1f);                                    // a dark seat: off any floor
+        var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, 0.42f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
+        Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), m == Mark.Dormant ? 0.55f : 0.90f * a));
+        Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || b.Hidden ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant);
+        if (m == Mark.Boss) Band(Map, sides, r + 3.5f, r + 5.5f, 0.9f, Fade(ink, a));
+        if (_live != null && _live.HoverValid && _live.HoverX == u.X && _live.HoverY == u.Y && _live.IsPlayerInteractive())
+            Band(Map, sides, r + 1.5f, r + 3f, 0.9f, Fade(Color.White, 0.9f));
+
+        var mark = Fade(solid ? Pal.Bg : ink, a);
+        if (m is Mark.Dormant or Mark.Suspicious) BigText(m == Mark.Dormant ? "?" : "!", c, r * 1.35f, mark);
+        else if (m == Mark.Asset)
+        {
+            bool caged = _live != null && _live.CaptiveLocked && u == _live.Vip;
+            Disc(v => new Vector3(c.X + v.X, c.Y + v.Y, 0), 4, r * 0.55f, mark);
+            if (caged) for (int i = -1; i <= 1; i++) Raylib.DrawLineEx(c + new Vector2(i * r * 0.5f, -r * 0.8f), c + new Vector2(i * r * 0.5f, r * 0.8f), 2f, Fade(Pal.Txt, 0.9f));
+        }
+        else Renderer.DrawClassGlyph(u.Cls, c, mark, r * (sides == 4 ? 0.52f : 0.66f));
+
+        if (_live != null && _live.HasHvt && u == _live.Hvt) Brackets(c, r + 7f, Fade(Pal.VipGold, 0.75f + 0.25f * MathF.Sin(t * 4.2f)));
+    }
+
+    static void BigText(string s, Vector2 c, float size, Color col)
+    {
+        int fs = (int)MathF.Max(13f, size);
+        var m = Cfg.Measure(s, fs, 1f);
+        Cfg.Text(s, new Vector2(MathF.Round(c.X - m.X * 0.5f), MathF.Round(c.Y - m.Y * 0.5f)), fs, 1f, col);
+    }
+
+    static void Brackets(Vector2 c, float r, Color col)
+    {
+        float l = r * 0.45f;
+        for (int k = 0; k < 4; k++)
+        {
+            float sx = (k & 1) == 0 ? -1 : 1, sy = (k & 2) == 0 ? -1 : 1;
+            var p = c + new Vector2(sx, sy) * r;
+            Raylib.DrawLineEx(p, p - new Vector2(sx * l, 0), 2.5f, col); Raylib.DrawLineEx(p, p - new Vector2(0, sy * l), 2.5f, col);
+        }
+    }
+
+    // ── What a marker carries ────────────────────────────────────────────────────────────────
+    /// Health under the plate, rounds under that, stances to its right, names above. The status row is
+    /// a second pass over everyone: an opaque pill must not end up under the neighbour's plate.
+    public static void DrawUnitState(Game g, List<Unit> units, Camera3D cam)
+    {
+        var order = FarToNear(g.Grid, units, cam);
+        DrawGuardLinks(g, cam);
+        foreach (var u in order)
+        {
+            var b = MarkerAt(g.Grid, u, cam);
+            if (!u.Downed) HpBar(u, b);
+            if (Renderer.ShowEnemyAmmo(u))
+            {
+                int clip = Math.Min(u.Weapon.Clip, 8), have = Math.Min(Math.Max(u.Ammo, 0), clip);
+                for (int i = 0; i < clip; i++)
+                    Raylib.DrawRectangle((int)(b.Ground.X - (clip * 5 - 2) * 0.5f + i * 5), (int)(b.Hp.Y + b.Hp.Height + 1), 3, 3, i < have ? Pal.Txt : Pal.RGBA(74, 84, 100));
+            }
+            Tags(g, u, b);
+        }
+        foreach (var u in order)
+        {
+            var b = MarkerAt(g.Grid, u, cam);
+            Renderer.DrawUnitStatusChips(g, u, new Vector2(b.Ground.X, b.Ground.Y + b.Px * 0.26f - 20f));
+        }
+        DrawShot(g, cam);
+    }
+
+    /// The shot being weighed: who fires, at whom, and the chance, at the target where the eye already
+    /// is. The card beside it explains the number.
+    static void DrawShot(Game g, Camera3D cam)
+    {
+        var a = g.Selected;
+        var d = g.AimMode ? g.AimTarget : g.ShowOdds ? g.SeenUnitAt(g.HoverX, g.HoverY) : null;
+        if (a == null || d == null || !a.Alive || !d.Alive || !Vision.Shows(d)) return;
+        bool ok = g.ShowOdds && (!g.AimMode || g.AimValid);
+        Color ink = ok ? Pal.Txt : Pal.TxtDim;
+        MarkerBox from = MarkerAt(g.Grid, a, cam), to = MarkerAt(g.Grid, d, cam);
+        var dir = Vector2.Normalize(to.Plate - from.Plate + new Vector2(0.001f, 0));
+        Vector2 p0 = from.Plate + dir * (from.R + 5f), p1 = to.Plate - dir * (to.R * 1.1f + 9f);
+        if (Vector2.Dot(p1 - p0, dir) > 6f)
+        {
+            Raylib.DrawLineEx(p0, p1, 5f, Fade(Pal.Bg, 0.55f));
+            Dashes(p0, p1, 2.2f, Fade(ink, ok ? 0.95f : 0.6f), 9f, 6f, ok ? (float)Renderer.NowPublic * 1.6f : 0f);
+            var s = new Vector2(-dir.Y, dir.X);
+            Raylib.DrawLineEx(p1, p1 - dir * 9f + s * 6f, 2.2f, ink); Raylib.DrawLineEx(p1, p1 - dir * 9f - s * 6f, 2.2f, ink);
+        }
+        Brackets(to.Plate, to.R + 8f, ink);
+        if (!g.ShowOdds) return;
+        int hit = g.HoverOdds.HitChance;
+        string t = hit + "%";
+        var m = Cfg.Measure(t, 24, 1f);
+        // over the plate, or under the base when the top bar is in the way
+        float y = to.Plate.Y - to.R - 18f - m.Y;
+        if (y < Cfg.HudTopInset + 4f) y = to.Ground.Y + to.Px * 0.3f + 6f;
+        var at = new Vector2(MathF.Round(to.Plate.X - m.X * 0.5f), MathF.Round(y));
+        Raylib.DrawRectangleRec(new Rectangle(at.X - 7f, at.Y - 1f, m.X + 14f, m.Y + 2f), Pal.RGBA(7, 11, 16, 235));
+        Color band = hit >= 70 ? Pal.Good : hit >= 40 ? Pal.Accent : Pal.Foe;
+        Raylib.DrawRectangleRec(new Rectangle(at.X - 7f, at.Y + m.Y + 1f, m.X + 14f, 2f), band);
+        Cfg.Text(t, at, 24, 1f, band);
+    }
+
+    static void HpBar(Unit u, MarkerBox b)
+    {
+        var r = b.Hp;
+        int per = u.MaxHp > 24 ? 4 : u.MaxHp > 10 ? 2 : 1, segs = Math.Max(1, (u.MaxHp + per - 1) / per);
+        Color full = u.Team == Team.Enemy ? Pal.Foe : u.Hp * 3 <= u.MaxHp ? Pal.Suspect : Pal.Good;
+        if (u.Team == Team.Enemy && u.Alert == AlertLevel.Unaware) full = DormantInk;
+        Raylib.DrawRectangleRec(new Rectangle(r.X - 1.5f, r.Y - 1.5f, r.Width + 3f, r.Height + 3f), Pal.RGBA(6, 9, 13, 235));
+        for (int i = 0; i < segs; i++)
+        {
+            float x0 = MathF.Round(r.X + r.Width * i / segs), x1 = MathF.Round(r.X + r.Width * (i + 1) / segs) - 1f;
+            Raylib.DrawRectangleRec(new Rectangle(x0, r.Y, MathF.Max(1f, x1 - x0), r.Height), u.Hp > i * per ? full : Pal.RGBA(46, 54, 68));
+        }
+    }
+
+    /// A word on a dark pill. Returns its height.
+    static float Pill(string s, Vector2 topLeft, Color col, bool centre = false)
+    {
+        var m = Cfg.Measure(s, 12, 1f);
+        float x = MathF.Round(centre ? topLeft.X - m.X * 0.5f : topLeft.X), y = MathF.Round(topLeft.Y);
+        Raylib.DrawRectangleRec(new Rectangle(x - 4, y - 1, m.X + 8, m.Y + 2), Pal.RGBA(7, 11, 16, 220));
+        Raylib.DrawRectangleRec(new Rectangle(x - 4, y - 1, 2, m.Y + 2), col);
+        Cfg.Text(s, new Vector2(x + 1, y), 12, 1f, col);
+        return m.Y + 4;
+    }
+
+    static void Tags(Game g, Unit u, MarkerBox b)
+    {
+        var at = new Vector2(b.Plate.X + b.R + 9f, b.Plate.Y - b.R + 1f);
+        void Tag(string s, Color c) => at.Y += Pill(s, at, c);
+        if (u.OnOverwatch) Tag(u.OwBrace ? "BRC" : "OW", u.Team == Team.Enemy ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent);
+        if (u.Hunkered) Tag("HUNKER", u.Team == Team.Enemy ? Pal.Foe : Pal.Good);
+        if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
+        if (u.Team == Team.Enemy)
+        {
+            if (u.Suppress > 0) Tag("SUPP", Pal.Good);
+            if (u.Routed > 0) Tag("ROUT", Pal.Good);
+            else if (g.PodWavering(u)) Tag("WVR", Pal.Suspect);      // one kill from breaking
+            if (u.IsHvtGuard && g.HasHvt && g.Hvt.HvtGuarded) Tag("GUARD", Pal.VipGold);
+        }
+        var top = new Vector2(b.Plate.X, b.Plate.Y - b.R - 21f);
+        if (g.HasHvt && u == g.Hvt) { Pill("TARGET", top - new Vector2(0, 5f), Pal.VipGold, centre: true); top.Y -= 22f; }
+        if (u.Team == Team.Enemy && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)
+            Pill(u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), top - new Vector2(0, 4f), Pal.Elite, centre: true);
+        if (u.IsVip) Pill(g.CaptiveLocked && u == g.Vip ? "CAPTIVE" : u.Name == "CAPTIVE" ? "FREED" : "VIP", top, Pal.VipGold, centre: true);
+    }
+
+    /// Who is keeping the target alive: a dashed line from it to each guard in range that is in sight.
+    static void DrawGuardLinks(Game g, Camera3D cam)
+    {
+        if (!g.HasHvt || !g.Hvt.Alive || !g.Hvt.HvtGuarded || !Vision.Shows(g.Hvt)) return;
+        var a = ToScreen(ChipWorld(g.Grid, g.Hvt), cam);
+        foreach (var e in g.Enemies)
+        {
+            if (!e.Alive || !e.IsHvtGuard || !Vision.Shows(e) || Util.ChebyDist(e.X, e.Y, g.Hvt.X, g.Hvt.Y) > Combat.HvtGuardRange) continue;
+            Dashes(a, ToScreen(ChipWorld(g.Grid, e), cam), 2f, Fade(Pal.VipGold, 0.8f));
+        }
+    }
+
+    static void Dashes(Vector2 a, Vector2 b, float w, Color c, float on = 7f, float off = 5f, float phase = 0f)
+    {
+        float len = Vector2.Distance(a, b); if (len < 1f) return;
+        var d = (b - a) / len;
+        for (float s = -((on + off) * (1f - phase % 1f)); s < len; s += on + off)
+        {
+            float s0 = MathF.Max(0f, s), s1 = MathF.Min(len, s + on);
+            if (s1 > s0) Raylib.DrawLineEx(a + d * s0, a + d * s1, w, c);
+        }
+    }
+
+    // ── Last seen ────────────────────────────────────────────────────────────────────────────
+    /// A contact that left the picture stays on it as a memory: hollow, dashed, no plate standing up,
+    /// and the number of turns since. It is where the hostile WAS. The record is written only while it
+    /// is in sight, so the mark says nothing about what happened since, a death included; it goes once
+    /// a soldier looks at that tile and finds nobody there.
+    struct Sighting { public int X, Y, Turn; public string Cls; public AlertLevel Alert; }
+    static readonly Dictionary<Unit, Sighting> _seen = new();
+    static byte[,] _seenFor;             // the scan these belong to; a new mission starts a new one
+
+    public static void TrackSightings(List<Unit> hostiles)
+    {
+        if (!Vision.Enabled || Vision.Tile != _seenFor) { _seen.Clear(); _seenFor = Vision.Tile; }
+        if (!Vision.Enabled) return;
+        foreach (var e in hostiles)
+        {
+            if (!Vision.Shows(e)) continue;
+            if (e.Alive) _seen[e] = new Sighting { X = e.X, Y = e.Y, Turn = Vision.Stamp, Cls = e.Cls, Alert = e.Alert };
+            else _seen.Remove(e);
+        }
+        foreach (var kv in new List<KeyValuePair<Unit, Sighting>>(_seen))
+            if (!(kv.Key.Alive && Vision.Shows(kv.Key)) && Vision.At(kv.Value.X, kv.Value.Y) == Vision.Visible) _seen.Remove(kv.Key);
+    }
+
+    /// Harness read: the tiles that carry a last-seen mark now.
+    public static List<(int x, int y)> LastSeen()
+    {
+        var l = new List<(int, int)>();
+        foreach (var (u, s) in _seen) if (!(u.Alive && Vision.Shows(u))) l.Add((s.X, s.Y));
+        return l;
+    }
+
+    static void DrawLastSeen(Grid g, Camera3D cam)
+    {
+        foreach (var (u, s) in _seen)
+        {
+            if (u.Alive && Vision.Shows(u)) continue;
+            var w = TileWorld(s.X, s.Y, TierH * g.HeightAt(s.X, s.Y) + 0.05f);
+            var ink = Pal.Mix(s.Alert == AlertLevel.Alert ? Pal.Foe : DormantInk, Pal.TxtDim, 0.35f);
+            Vector3 Map(Vector2 v) { var p = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(p.X, p.Y, 0); }
+            float px = 1f / PixelsPerUnit(cam);
+            Band(Map, 4, 0.40f - 1.6f * px, 0.40f, 0.9f * px, Fade(ink, 0.75f), dash: true);
+            var c = ToScreen(w, cam);
+            Renderer.DrawClassGlyph(s.Alert == AlertLevel.Alert ? s.Cls : null, c, Fade(ink, 0.55f), PixelsPerUnit(cam) * 0.15f);
+            int ago = Math.Max(0, Vision.Stamp - s.Turn);
+            string label = ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
+            var ms = Cfg.Measure(label, 12, 1f);
+            Cfg.Text(label, new Vector2(MathF.Round(c.X - ms.X * 0.5f), MathF.Round(c.Y + PixelsPerUnit(cam) * 0.24f)), 12, 1f, Fade(ink, 0.85f));
+        }
+    }
+}

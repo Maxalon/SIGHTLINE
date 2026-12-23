@@ -192,9 +192,15 @@ public static class Cfg
         if (TextProject != null) { DrawEscaped(FontFor(size), t, pos, size, spacing, tint); return; }
         Raylib.DrawTextEx(FontFor(size), t, pos, Scaled(size), spacing, tint);
     }
+    /// Type on the board follows the zoom down to 12 px and no further. One function for the draw and
+    /// the measure, or a centred label drifts.
+    public const float WorldTextMin = 12f;
+    static float WorldSize(float size) =>
+        TextUnmap == null ? Scaled(size) * TextScale : MathF.Max(WorldTextMin, Scaled(size) * TextScale);
+
     public static Vector2 Measure(string t, float size, float spacing)
     {
-        var m = Raylib.MeasureTextEx(FontFor(size), t, Scaled(size) * TextScale, spacing);
+        var m = Raylib.MeasureTextEx(FontFor(size), t, WorldSize(size), spacing);
         return TextUnmap != null ? TextUnmap(m) : m;
     }
 
@@ -210,7 +216,7 @@ public static class Cfg
     }
     public static Vector2 TitleMeasure(string t, float size, float spacing)
     {
-        var m = Raylib.MeasureTextEx(TitleFontFor(size), t, Scaled(size) * TextScale, spacing);
+        var m = Raylib.MeasureTextEx(TitleFontFor(size), t, WorldSize(size), spacing);
         return TextUnmap != null ? TextUnmap(m) : m;
     }
 
@@ -221,7 +227,7 @@ public static class Cfg
     {
         Rlgl.PushMatrix();
         Rlgl.LoadIdentity();
-        Raylib.DrawTextEx(f, t, TextProject(pos), Scaled(size) * TextScale, spacing, tint);
+        Raylib.DrawTextEx(f, t, TextProject(pos), WorldSize(size), spacing, tint);
         Rlgl.PopMatrix();
     }
 
@@ -292,8 +298,8 @@ public static class Pal
     // (blue friend vs vermillion-orange foe vs blue-green good — distinguishable across
     // common colour-blindness types). Toggled in the pause menu, persisted in display.json.
     public static bool Colorblind;
-    static readonly Color FoeNorm = RGBA(248, 113, 113), FoeCb = RGBA(238, 138, 40);
-    static readonly Color FoeDkNorm = RGBA(120, 30, 30), FoeDkCb = RGBA(122, 66, 14);
+    static readonly Color FoeNorm = RGBA(248, 113, 113), FoeCb = RGBA(228, 96, 36);
+    static readonly Color FoeDkNorm = RGBA(120, 30, 30), FoeDkCb = RGBA(116, 44, 12);
     static readonly Color GoodNorm = RGBA(74, 222, 128), GoodCb = RGBA(40, 200, 168);
     public static void SetColorblind(bool on)
     {

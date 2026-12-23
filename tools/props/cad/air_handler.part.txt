@@ -1,0 +1,46 @@
+partdown 2
+part "Rooftop air handler" {
+  material "1018 steel"
+  color "#9aa7b0"
+  made by laser then bend then weld
+
+  param length: length = 780 in 500..900 "Cabinet length"
+  param width: length = 640 in 400..800 "Cabinet width"
+  param top_z: length = 960 in 280..1200 "Height of the cabinet roof"
+  param fan_rise: length = 150 in 60..200 "Fan shroud height"
+  param intake: length = 420 in 80..600 "Height of the intake recess"
+  param slope: length = 90 in 30..140 "Roof edge slope"
+  let skid = 70
+  let intake_mid = top_z - slope - 30 - intake / 2
+
+  // Two runners keep the cabinet off the roof, so it reads as set down, not grown
+  sketch runner_plan on xy { runners = rect(length + 100, 90, center: [0, width / 2 - 75]) + rect(length + 100, 90, center: [0, 75 - width / 2]) }
+  runners = extrude(runner_plan, skid)
+
+  // The cabinet, with a sloped roof edge along both long sides
+  sketch end_view on yz {
+    shell = polygon([[-width / 2, skid], [width / 2, skid], [width / 2, top_z - slope], [width / 2 - slope, top_z], [slope - width / 2, top_z], [-width / 2, top_z - slope]])
+  }
+  cabinet = extrude(end_view, length, both: true)
+
+  // why: one recess per side, not louvres. The hologram draws every edge, hidden ones too, and slats turn to noise
+  // Intake recess, cut into both long sides
+  sketch intake_front_view on xz(width / 2) { recess = rect(400, intake, center: [-130, intake_mid]) }
+  intake_front = cut(intake_front_view, depth: 45)
+  sketch intake_back_view on xz(45 - width / 2) { recess = rect(400, intake, center: [130, intake_mid]) }
+  intake_back = cut(intake_back_view, depth: 45)
+
+  // An eight-sided fan shroud on the roof, open at the top
+  sketch shroud_plan on xy(top_z) { shroud = move(ngon(8, across: 420), by: [-130, 0]) }
+  shroud = extrude(shroud_plan, fan_rise)
+  sketch throat_plan on xy(top_z + fan_rise) { throat = move(ngon(8, across: 320), by: [-130, 0]) }
+  throat = cut(throat_plan, depth: 40)
+
+  // The discharge hood at one end, sloped to shed rain
+  sketch hood_view on xz {
+    hood = polygon([[length / 2 - 5, top_z - slope - 160], [length / 2 + 80, top_z - slope - 160], [length / 2 + 80, top_z - slope - 90], [length / 2 - 5, top_z - slope]])
+  }
+  hood = extrude(hood_view, width * 0.6, both: true)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

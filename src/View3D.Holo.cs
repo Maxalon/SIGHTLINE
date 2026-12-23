@@ -25,7 +25,7 @@ namespace Sightline;
 ///   GLOW    the highest thing on the board; plateaus ramp from GROUND toward it by tier, so height
 ///           reads as a colour gradient as well as a shape (the storeys item will lean on this).
 /// Red/orange stay the HOSTILE's, gold stays the OBJECTIVE's and cyan the SQUAD's — terrain sets
-/// are picked around those, except where a biome's identity IS that hue (MAGMA).
+/// are picked around those: MAGMA keeps its ember in the ground, and its structures glow rose.
 ///
 /// The tiers keep their meaning: VISIBLE is this set at full strength, scaled by how close the
 /// observer stood (`Vision.Confidence`); REMEMBERED keeps P38/P39's line pass, recoloured from a
@@ -49,30 +49,155 @@ public static partial class View3D
     /// One set per biome, by NAME so a reorder of `Biome.All` cannot swap two rooms' identities.
     public static HoloSet HoloFor(Biome b) => b?.Name switch
     {
+        "ARID" when Pal.Colorblind => AridCb,
+        "VERDANT" when Pal.Colorblind => VerdantCb,
         "STEEL"   => new HoloSet(Pal.RGBA(118, 182, 255), Pal.RGBA(176, 150, 255), Pal.RGBA(52, 92, 150),  Pal.RGBA(214, 236, 255)),
-        "ARID"    => new HoloSet(Pal.RGBA(255, 182, 140), Pal.RGBA(140, 214, 196), Pal.RGBA(136, 98, 50),  Pal.RGBA(255, 236, 190)),
+        "ARID"    => new HoloSet(Pal.RGBA(242, 198, 164), Pal.RGBA(140, 214, 196), Pal.RGBA(136, 98, 50),  Pal.RGBA(255, 236, 190)),
         "TUNDRA"  => new HoloSet(Pal.RGBA(196, 238, 255), Pal.RGBA(126, 160, 255), Pal.RGBA(70, 116, 150), Pal.RGBA(240, 250, 255)),
         "VERDANT" => new HoloSet(Pal.RGBA(118, 236, 140), Pal.RGBA(110, 200, 255), Pal.RGBA(44, 112, 66),  Pal.RGBA(206, 255, 196)),
         "ASH"     => new HoloSet(Pal.RGBA(224, 212, 204), Pal.RGBA(130, 200, 210), Pal.RGBA(96, 84, 80),   Pal.RGBA(255, 240, 228)),
         "VOID"    => new HoloSet(Pal.RGBA(196, 140, 255), Pal.RGBA(110, 226, 236), Pal.RGBA(84, 56, 136), Pal.RGBA(236, 210, 255)),
         "NEON"    => new HoloSet(Pal.RGBA(76, 244, 232),  Pal.RGBA(255, 108, 204), Pal.RGBA(30, 104, 116), Pal.RGBA(206, 255, 250)),
-        "MAGMA"   => new HoloSet(Pal.RGBA(255, 140, 70),  Pal.RGBA(196, 160, 255), Pal.RGBA(128, 52, 30), Pal.RGBA(255, 236, 200)),
+        "MAGMA"   => new HoloSet(Pal.RGBA(216, 134, 186), Pal.RGBA(150, 176, 255), Pal.RGBA(128, 52, 30), Pal.RGBA(255, 236, 200)),
         _         => new HoloSet(Pal.RGBA(118, 182, 255), Pal.RGBA(176, 150, 255), Pal.RGBA(52, 92, 150),  Pal.RGBA(214, 236, 255)),
     };
+
+    // Colourblind mode moves the hostile to vermillion and the good news to teal, which peach sand and
+    // leaf green both read close to; those two rooms go paler and leave the hue to the units.
+    static readonly HoloSet AridCb = new(Pal.RGBA(238, 226, 196), Pal.RGBA(140, 190, 236), Pal.RGBA(120, 100, 66), Pal.RGBA(255, 244, 214)),
+                            VerdantCb = new(Pal.RGBA(196, 240, 206), Pal.RGBA(132, 176, 255), Pal.RGBA(56, 104, 84), Pal.RGBA(230, 255, 232));
 
     static HoloSet HS => HoloFor(Scene);
 
     // ── The pass a primitive is being drawn in ──────────────────────────────────────────────
     /// `Solid` and `CoverProp` read this, the same one-seam discipline as `_wire`: every site that
     /// sets it clears it on the same straight line.
-    const int HoloOff = 0, HoloLines = 1, HoloFill = 2;
+    const int HoloOff = 0, HoloLines = 1, HoloFill = 2, HoloDepth = 3;
     static int _holoPass;
     static Color _holoCol;
 
-    /// How opaque a structure's body is. Low: the body is there so a wall reads as a surface and
-    /// not a cage, but what is behind it must still read through, because that is what a
-    /// projection does and what an operator needs.
-    const float FillA = 0.16f;
+    /// How opaque a structure's body is, before the per-face tone below. The body makes a wall read
+    /// as a surface and not a cage; the ground behind it still reads through.
+    const float FillA = 0.20f;
+    /// The three faces a box shows, by how much of the beam they return: the top most, then the two
+    /// sides at different strengths. Equal faces draw a flat hexagon; unequal ones draw a volume.
+    const float ToneTop = 1.45f, ToneX = 1.05f, ToneZ = 0.60f;
+    /// Creases (near-side edges inside the outline) against the outline. A box has three of them and
+    /// they are its shape; a boulder has thirty and they are its texture.
+    const float CreaseBox = 0.70f, CreaseProp = 0.34f;
+
+    /// The direction from the board to the camera, for facing tests. Orthographic: one for the frame.
+    static Vector3 ToCam
+    {
+        get
+        {
+            float p = PitchDeg * MathF.PI / 180f, y = YawDeg * MathF.PI / 180f;
+            return new Vector3(MathF.Cos(p) * MathF.Sin(y), MathF.Sin(p), MathF.Cos(p) * MathF.Cos(y));
+        }
+    }
+
+    /// Draw `body`'s lines a hair nearer the camera than the surfaces they belong to. In an
+    /// orthographic view a shift along the view axis moves nothing on screen, only in depth, so an
+    /// edge always beats its own face and never the face of something in front of it.
+    static void LinesOver(Action body)
+    {
+        var d = ToCam * 0.03f;
+        Rlgl.PushMatrix();
+        Rlgl.Translatef(d.X, d.Y, d.Z);
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.DisableDepthMask();          // a stroke's transparent rim must not hide its neighbour
+        body();
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.EnableDepthMask();
+        Rlgl.PopMatrix();
+    }
+
+    static void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col)
+    {
+        Raylib.DrawTriangle3D(a, b, c, col); Raylib.DrawTriangle3D(a, c, d, col);
+        Raylib.DrawTriangle3D(a, c, b, col); Raylib.DrawTriangle3D(a, d, c, col);   // winding-proof
+    }
+
+    /// A box as outline plus near creases; its three hidden edges are not drawn.
+    static void BoxLines(Vector3 c, float w, float h, float d, Color outline, Color crease)
+    {
+        var e = ToCam;
+        bool px = e.X > 0.001f, nx = e.X < -0.001f, pz = e.Z > 0.001f, nz = e.Z < -0.001f;
+        float x0 = c.X - w * 0.5f, x1 = c.X + w * 0.5f, y0 = c.Y - h * 0.5f, y1 = c.Y + h * 0.5f, z0 = c.Z - d * 0.5f, z1 = c.Z + d * 0.5f;
+        void L(bool f, bool g, float ax, float ay, float az, float bx, float by, float bz)
+        {
+            if (!f && !g) return;
+            Wire.Stroke(new Vector3(ax, ay, az), new Vector3(bx, by, bz), f != g ? Wire.OutlinePx : Wire.CreasePx, f != g ? outline : crease);
+        }
+        L(true, nz, x0, y1, z0, x1, y1, z0); L(true, pz, x0, y1, z1, x1, y1, z1);
+        L(true, nx, x0, y1, z0, x0, y1, z1); L(true, px, x1, y1, z0, x1, y1, z1);
+        L(nz, false, x0, y0, z0, x1, y0, z0); L(pz, false, x0, y0, z1, x1, y0, z1);
+        L(nx, false, x0, y0, z0, x0, y0, z1); L(px, false, x1, y0, z0, x1, y0, z1);
+        L(nx, nz, x0, y0, z0, x0, y1, z0); L(px, nz, x1, y0, z0, x1, y1, z0);
+        L(px, pz, x1, y0, z1, x1, y1, z1); L(nx, pz, x0, y0, z1, x0, y1, z1);
+    }
+
+    /// The faces of a box the camera can see, each at its own tone.
+    static void BoxFill(Vector3 c, float w, float h, float d, Color col, float a)
+    {
+        var e = ToCam;
+        float x0 = c.X - w * 0.5f, x1 = c.X + w * 0.5f, y0 = c.Y - h * 0.5f, y1 = c.Y + h * 0.5f, z0 = c.Z - d * 0.5f, z1 = c.Z + d * 0.5f;
+        float x = e.X >= 0f ? x1 : x0, z = e.Z >= 0f ? z1 : z0;
+        Quad(new(x0, y1, z0), new(x0, y1, z1), new(x1, y1, z1), new(x1, y1, z0), Fade(col, a * ToneTop));
+        if (MathF.Abs(e.X) > 0.001f) Quad(new(x, y0, z0), new(x, y1, z0), new(x, y1, z1), new(x, y0, z1), Fade(col, a * ToneX));
+        if (MathF.Abs(e.Z) > 0.001f) Quad(new(x0, y0, z), new(x0, y1, z), new(x1, y1, z), new(x1, y0, z), Fade(col, a * ToneZ));
+    }
+
+    /// One tile of raised ground, drawn as part of its PLATEAU: faces and edges only where the
+    /// ground actually steps, so a six-tile redoubt is one block with a faint tile grid on top and
+    /// not six stacked boxes. A neighbour nobody has scanned counts as level: the instrument does not
+    /// claim a cliff it has not seen.
+    static void PlateauTile(Grid g, int x, int y, Color col, bool wire)
+    {
+        int h = g.Height[x, y];
+        float top = TierH * h;
+        int H(int tx, int ty) => !g.InBounds(tx, ty) ? 0 : Vision.At(tx, ty) == Vision.Unseen ? h : g.Height[tx, ty];
+        var e = ToCam;
+        var sides = new (int dx, int dy, Vector3 a, Vector3 b, bool seen, float tone)[]
+        {
+            (0, -1, new(x, top, y), new(x + 1, top, y), e.Z < -0.001f, ToneZ),
+            (0, 1, new(x, top, y + 1), new(x + 1, top, y + 1), e.Z > 0.001f, ToneZ),
+            (-1, 0, new(x, top, y), new(x, top, y + 1), e.X < -0.001f, ToneX),
+            (1, 0, new(x + 1, top, y), new(x + 1, top, y + 1), e.X > 0.001f, ToneX),
+        };
+        if (!wire && _holoPass != HoloLines)
+        {
+            Color F(float t) => _holoPass == HoloDepth ? col : Fade(col, FillA * t);
+            Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * 0.8f));
+            foreach (var s in sides)
+            {
+                int nh = H(x + s.dx, y + s.dy);
+                if (nh >= h || !s.seen) continue;
+                float lo = TierH * nh;
+                Quad(s.a with { Y = lo }, s.a, s.b, s.b with { Y = lo }, F(s.tone));
+            }
+            return;
+        }
+        var faint = Fade(col, 0.22f * col.A / 255f);
+        foreach (var s in sides)
+        {
+            int nh = H(x + s.dx, y + s.dy);
+            if (nh == h) { if (s.dx + s.dy > 0) Wire.Stroke(s.a, s.b, Wire.CreasePx, faint); continue; }
+            if (nh > h) continue;                                   // the higher tile draws the step
+            Wire.Stroke(s.a, s.b, Wire.OutlinePx, col);
+            if (!s.seen) continue;
+            float lo = TierH * nh;
+            Wire.Stroke(s.a with { Y = lo }, s.b with { Y = lo }, Wire.CreasePx, Fade(col, 0.6f * col.A / 255f));
+            // uprights where the cliff ends: the next tile along is lower too, or steps out
+            var along = new Vector3(MathF.Abs(s.dy), 0, MathF.Abs(s.dx));
+            foreach (var (p, dir) in new[] { (s.a, -1), (s.b, 1) })
+            {
+                int ax = x + (int)along.X * dir, ay = y + (int)along.Z * dir;
+                bool goesOn = H(ax, ay) == h && H(ax + s.dx, ay + s.dy) == nh;
+                if (!goesOn) Wire.Stroke(p, p with { Y = lo }, Wire.OutlinePx, col);
+            }
+        }
+    }
 
     /// A colour at the strength the scan supports. Visible terrain is never drawn below 55%:
     /// the far edge of sight is still IN sight, and must not be mistaken for memory.
@@ -105,7 +230,7 @@ public static partial class View3D
                 byte st = Vision.At(x, y); if (st == Vision.Unseen) continue;
                 float conf = Vision.Confidence(x, y);
                 var c = st == Vision.Visible ? Pal.Mix(plateCold, plateHot, conf) : plateCold;
-                Raylib.DrawCube(TileWorld(x, y, -0.05f), 1f, 0.1f, 1f, c);
+                GroundQuad(x, y, 0f, 0f, c);
             }
 
         bool bound = Wire.Begin(g.W, Renderer.NowPublic);
@@ -125,14 +250,16 @@ public static partial class View3D
                 if (y == g.H - 1) Raylib.DrawLine3D(new Vector3(x, y0, y + 1), new Vector3(x + 1, y0, y + 1), gc);
 
                 // Returns. More of them where the look was close: that is what range costs a scan.
-                int n = vis ? 3 + (int)(conf * 5f) : 2;
-                var rc = Raylib.Fade(Pal.Mix(hs.Ground, hs.Glow, vis ? 0.35f + 0.35f * conf : 0.15f),
-                                     vis ? 0.45f + 0.45f * conf : 0.22f);
+                // Quiet on purpose: they are the texture of the floor, and everything the player acts
+                // on is drawn over them.
+                int n = vis ? 1 + (int)(conf * 2.5f) : 1;
+                var rc = Raylib.Fade(Pal.Mix(hs.Ground, hs.Glow, vis ? 0.20f + 0.25f * conf : 0.10f),
+                                     vis ? 0.30f + 0.25f * conf : 0.16f);
                 float hgt = g.Height[x, y] > 0 ? TierH * g.Height[x, y] + 0.006f : 0.008f;
                 for (int i = 0; i < n; i++)
                 {
                     float px = x + 0.1f + Hu(x, y, i * 2 + 1) * 0.8f, pz = y + 0.1f + Hu(x, y, i * 2 + 2) * 0.8f;
-                    const float s = 0.035f;
+                    const float s = 0.03f;
                     Raylib.DrawLine3D(new Vector3(px - s, hgt, pz), new Vector3(px + s, hgt, pz), rc);
                     Raylib.DrawLine3D(new Vector3(px, hgt, pz - s), new Vector3(px, hgt, pz + s), rc);
                 }
@@ -150,9 +277,7 @@ public static partial class View3D
         (Util.Hash3(x * 73856093, y * 19349663, salt + 0x4011) & 0xFFFFu) / 65536f;
 
     // ── THE STRUCTURES ───────────────────────────────────────────────────────────────────────
-    /// The VISIBLE tier's objects in one of the two hologram passes. Called once for LINES (under
-    /// the scan shader, depth-tested) and once for FILL (translucent, depth writes off), so the
-    /// bodies never hide the edges behind them.
+    /// The VISIBLE tier's objects in one hologram pass: DEPTH, FILL or LINES. See `DrawTerrainHolo`.
     static void HoloObjects(Grid g, int pass)
     {
         var hs = HS;
@@ -173,7 +298,7 @@ public static partial class View3D
                     float t = maxH <= 1 ? 0.55f : 0.30f + 0.70f * (h - 1) / (float)(maxH - 1);
                     _holoCol = HoloStrength(Pal.Mix(Pal.Mix(hs.Ground, hs.Key, 0.6f), hs.Glow, t * 0.6f), conf);
                     float ht = TierH * h;
-                    Solid(TileWorld(x, y, ht * 0.5f), 1f, ht, 1f, _holoCol, _holoCol);
+                    PlateauTile(g, x, y, _holoCol, wire: false);
                     baseY = ht;
                 }
                 var tt = g.Tiles[x, y];
@@ -243,21 +368,43 @@ public static partial class View3D
             }
     }
 
-    /// The whole terrain under the hologram. Order: plate, ground, LINES (scan shader on), the
-    /// remembered tier's lines, then every translucent BODY last with depth writes off — a body
-    /// that wrote depth would swallow the edges behind it, and the edges are the information.
+    /// The whole terrain under the hologram. Order: plate, ground, every visible BODY into the depth
+    /// buffer only, the same bodies translucent (depth-tested against themselves, so only the nearest
+    /// surface shows), then LINES. The depth pass is what turns a tangle of see-through cages into
+    /// objects standing in front of one another, and it also teaches the depth buffer where the
+    /// bodies are for everything drawn later: floor paint and unit bases hide behind a wall.
+    ///
+    /// The REMEMBERED tier has outlines and no body: nobody has eyes on it, so it hides nothing.
     static void DrawTerrainHolo(Grid g)
     {
         HoloPlate(g);
         HoloGround(g);
 
-        bool bound = Wire.Begin(g.W, Renderer.NowPublic);
-        HoloObjects(g, HoloLines);
-        if (g.AnyEdges && Edges.Enabled) { _holoPass = HoloLines; DrawEdgePass(g, false); _holoPass = HoloOff; }
-        if (bound) Wire.End();
+        void Bodies(int pass)
+        {
+            HoloObjects(g, pass);
+            if (g.AnyEdges && Edges.Enabled) { _holoPass = pass; DrawEdgePass(g, false); _holoPass = HoloOff; }
+        }
 
-        if (Vision.Enabled) WirePass(g, () => DrawObjects(g, true));
-        if (Vision.Enabled && g.AnyEdges && Edges.Enabled) WirePass(g, () => DrawEdgePass(g, true));
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.ColorMask(false, false, false, false);
+        Bodies(HoloDepth);
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.ColorMask(true, true, true, true);
+
+        Rlgl.DisableDepthMask();
+        Bodies(HoloFill);
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.EnableDepthMask();
+
+        LinesOver(() =>
+        {
+            bool bound = Wire.Begin(g.W, Renderer.NowPublic);
+            Bodies(HoloLines);
+            if (bound) Wire.End();
+            if (Vision.Enabled) WirePass(g, () => DrawObjects(g, true));
+            if (Vision.Enabled && g.AnyEdges && Edges.Enabled) WirePass(g, () => DrawEdgePass(g, true));
+        });
 
         // rifts: a cut through the plate, drawn as its rim
         if (Terrain.Enabled && g.Ground != null)
@@ -265,27 +412,5 @@ public static partial class View3D
                 for (int x = 0; x < g.W; x++)
                     if (g.Ground[x, y] == GroundKind.Rift && Vision.At(x, y) != Vision.Unseen)
                         Raylib.DrawCubeWires(TileWorld(x, y, -0.05f), 0.98f, 0.02f, 0.98f, Raylib.Fade(HS.Second, 0.35f));
-
-        Rlgl.DrawRenderBatchActive();
-        Rlgl.DisableDepthMask();
-        HoloFill_();
-        Rlgl.DrawRenderBatchActive();
-        Rlgl.EnableDepthMask();
-
-        // ...and then the same bodies again into DEPTH ONLY. A projection is see-through to the
-        // eye, but what stands on the floor must still hide the PAINT on the floor behind it (P44:
-        // a threat zone must not draw over the wall in front of it) and the chips behind it. The
-        // bodies blend freely with one another above; this pass only teaches the depth buffer
-        // where they are, for everything drawn after the terrain.
-        Rlgl.ColorMask(false, false, false, false);
-        HoloFill_();
-        Rlgl.DrawRenderBatchActive();
-        Rlgl.ColorMask(true, true, true, true);
-
-        void HoloFill_()
-        {
-            HoloObjects(g, HoloFill);
-            if (g.AnyEdges && Edges.Enabled) { _holoPass = HoloFill; DrawEdgePass(g, false); _holoPass = HoloOff; }
-        }
     }
 }

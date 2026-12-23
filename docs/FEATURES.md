@@ -635,9 +635,27 @@ seeds (mix of WIN/LOSE, no exceptions):
   - a per-biome hologram colour set (KEY/SECOND/GROUND/GLOW) with a height ramp.
 
   The scan layer is on for the player: unscanned ground is not drawn, hostiles appear
-  only on scanned ground or under a soldier's line of fire, and the scan resets per mission. The
-  camera opens angled (40/30) and on the squad. `SIGHTLINE_HOLO=0` / `SIGHTLINE_DISCOVERY=0`;
-  `SIGHTLINE_HOLOTEST`.
+  only on scanned ground or under a soldier's line of fire, and the scan resets per mission.
+  `SIGHTLINE_HOLO=0` / `SIGHTLINE_DISCOVERY=0`; `SIGHTLINE_HOLOTEST`.
+- **What the board draws (V1):**
+  - *Structures* show their near edges only, over bodies that hide what is behind them. Each biome has
+    its own high and low cover prop (`tools/props/kit.py`; STEEL's air handlers came from CAD through
+    `tools/props/stl2glb.py`).
+  - *Units* are a base on the tile and a plate standing over it (`View3D.Markers.cs`): squad round,
+    hostile diamond, asset hexagon, class glyph inside, "?" dormant, "!" suspicious, filled when alert,
+    double orange edge for a boss, gold brackets on a target. Recoil, flinch and lean move the plate. A
+    click anywhere on a marker selects its unit. Contacts that left the picture leave a dashed last-seen
+    mark. `SIGHTLINE_MARKERTEST`.
+  - *Reach* is one solid contour (one action) and one dashed (both). The tile pointed at shows cover
+    shields, red where a visible hostile flanks, and lines to the visible hostiles it could shoot
+    (`View3D.Reach.cs`). Ground under fire is a red plate.
+  - *Objectives* are masts with a name, on a dashed ring over unscanned ground, and an arrow with the
+    distance past the edge of the view (`View3D.Beacons.cs`). Type on the board is never under 12 px.
+  - *A shot* draws its line, its brackets and its hit chance at the target; the card beside it stays
+    clear of shooter, target and line, and shows the three largest modifiers (Shift: all).
+- **Camera:** opens at 40/15 degrees, on the squad with the frame pulled toward the objective; zoomed in
+  it can centre any tile. Middle-drag, Shift+arrows or (fullscreen) the screen edge pan; the tile cursor
+  carries it; Tab, a roster card or C hands it back to AUTO-CAM.
 - **A ten-mission run on a board curve (P67 + P68):** a campaign is 10 missions walking the tuned
   depth curve in finer steps (`Run.Pace`). Missions 1-2 are on 18x11; 3-10 are big boards sized per
   mission type (kill 30-36 wide, HACK/SABOTAGE 36-42, extraction/asset missions 40-48).
@@ -942,10 +960,10 @@ branch point.
   `SaveGame.LoadRunTotals`) dials the intro to rung −1 and rewrites level 0's hint; "< RECRUIT"
   names the rung below zero on every profile. A default, not a rung — no measured heat number
   moves, and the harness sets heat explicitly under `NoPersist`.
-- **A fixed-slot action bar with one backing plate.** Verbs whose PRESENCE can change between two
-  turns of one mission (BEACON, STABILIZE, SHOW ALL) live at the tail, where the greedy
-  bottom-row-first wrap means appending cannot move anything already placed; the ability slot
-  reserves its " (N)" cooldown suffix. A single quiet plate under the whole bar.
+- **A fixed-slot action bar with one backing plate.** FIRE, the class ability, OVERWATCH and HUNKER are
+  four large cells; the rest is a 4x2 tray; every verb keeps its cell for the mission. What the situation
+  offers (STABILIZE, HACK/PLANT/GRAB, EXTRACT, BEACON, BOARD, CALL EVAC, SHOW ALL) stands in a row above,
+  in reserved columns, only while it applies. `SIGHTLINE_CHROMETEST`.
 - **The CONCEALED pill breathes 0.56–1.00** instead of 0.10–1.00 (`Hud.ConcealPulse`, read by both
   the renderer and the test).
 - **Doctrine cards size to their content** (`Hud.DraftBoonCardHeight`) and the operator blurb's row
@@ -973,8 +991,8 @@ branch point.
   builder paints a backdrop of its own, then checks the registry and the switch are the same set,
   then that the modal scrim doubles only where the composite runs. (`SIGHTLINE_AUDBACKDROP=1`
   restores the AUDIO CHECK defect and turns it red.)
-- **Teaching layer:** both "glowing tile" prompts rewritten to name the CYAN OUTLINE, the corner
-  ticks and the DASHED outer ring; **FIELD CRAFT** gains **SHOVE** and **UTILITY ITEMS** rows (the
+- **Teaching layer:** the move prompts name the SOLID and the DASHED line and the shields; FIELD CRAFT opens with THE BOARD
+  and THE LINES; **FIELD CRAFT** gains **SHOVE** and **UTILITY ITEMS** rows (the
   two verbs whose only explanation was a one-shot 9-second tip); and a new **VERBS & KEYS** codex
   tab lists 16 verbs with hotkeys plus selection/camera/global bindings — generated from
   `Hud.VerbTable` + `Hud.VerbHelp`, i.e. the same `ActionDesc` switch the action bar's hover

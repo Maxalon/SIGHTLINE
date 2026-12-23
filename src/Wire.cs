@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Raylib_cs;
 
@@ -37,7 +38,10 @@ public static class Wire
     public readonly struct Edge
     {
         public readonly Vector3 A, B;
-        public Edge(Vector3 a, Vector3 b) { A = a; B = b; }
+        /// The normals of the two faces that meet here (equal on a boundary edge). `DrawFacing` reads
+        /// them to tell an outline from a crease from the back of the object.
+        public readonly Vector3 N0, N1;
+        public Edge(Vector3 a, Vector3 b, Vector3 n0, Vector3 n1) { A = a; B = b; N0 = n0; N1 = n1; }
     }
 
     /// The angle two faces must differ by for their shared edge to be a CREASE worth drawing.
@@ -137,7 +141,7 @@ public static class Wire
             // have the SAME normal and their dot is 1.
             bool keep = count < 2 || Vector3.Dot(n0, n1) < cosLimit;
             if (count > 2) keep = true;                   // non-manifold: a real feature, keep it
-            if (keep) outEdges.Add(new Edge(welded[kv.Key.Item1], welded[kv.Key.Item2]));
+            if (keep) outEdges.Add(new Edge(welded[kv.Key.Item1], welded[kv.Key.Item2], n0, n1));
         }
         return outEdges.ToArray();
     }
@@ -169,6 +173,61 @@ public static class Wire
         var xf = Transform(position, rotationAxis, rotationAngle, scale);
         foreach (var e in edges)
             Raylib.DrawLine3D(Vector3.Transform(e.A, xf), Vector3.Transform(e.B, xf), tint);
+    }
+
+    /// The same edges as a TECHNICAL DRAWING: the outline at full strength, creases on the near side
+    /// quieter, edges on the far side not at all. A see-through line set of a boulder is forty lines
+    /// that say "scribble"; its outline plus a few creases says "boulder". Orthographic, so one
+    /// `toCam` direction serves the whole board, and the culled half is half the line cost.
+    public static void DrawFacing(string key, Model model, Vector3 position, float yawDeg, float scale,
+                                  Vector3 toCam, Color outline, Color crease)
+    {
+        var edges = For(key, model);
+        if (edges.Length == 0) return;
+        float a = yawDeg * MathF.PI / 180f, cs = MathF.Cos(a), sn = MathF.Sin(a);
+        // The model only turns about Y and scales evenly, so the camera can be turned into MODEL space
+        // once instead of turning two normals per edge.
+        var eye = new Vector3(cs * toCam.X - sn * toCam.Z, toCam.Y, sn * toCam.X + cs * toCam.Z);
+        Vector3 W(Vector3 p) => new(position.X + (cs * p.X + sn * p.Z) * scale, position.Y + p.Y * scale,
+                                    position.Z + (cs * p.Z - sn * p.X) * scale);
+        foreach (var e in edges)
+        {
+            bool f0 = Vector3.Dot(e.N0, eye) > 0.001f, f1 = Vector3.Dot(e.N1, eye) > 0.001f;
+            if (!f0 && !f1) continue;
+            if (f0 != f1) Stroke(W(e.A), W(e.B), OutlinePx, outline); else Stroke(W(e.A), W(e.B), CreasePx, crease);
+        }
+    }
+
+    // ── The stroke ────────────────────────────────────────────────────────────────────────────
+    /// GL lines are one hard pixel wide on every core-profile driver, and the board is drawn into a
+    /// texture with no multisampling, so a line drawing made of them is a staircase. A stroke is a
+    /// ribbon turned to the camera with full strength down its middle and nothing at its rims, which
+    /// is anti-aliasing for the price of four triangles and lets an outline be heavier than a crease.
+    public const float OutlinePx = 2.6f, CreasePx = 1.9f;
+
+    /// The frame's view direction and the size of a pixel in world units. `View3D.MakeCamera` sets them.
+    public static Vector3 Eye = Vector3.UnitY;
+    public static float PerPx = 0.02f;
+
+    /// Must be called inside `BeginMode3D`. `px` is the full width including the soft rims.
+    public static void Stroke(Vector3 a, Vector3 b, float px, Color c)
+    {
+        var o = Vector3.Cross(Eye, b - a);
+        float len = o.Length();
+        if (len < 1e-6f || c.A == 0) return;                      // end-on: nothing to see
+        o *= px * 0.5f * PerPx / len;
+        Rlgl.Begin(DrawMode.Triangles);
+        Rim(a - o, b - o, a, b, c);
+        Rim(a, b, a + o, b + o, c, outer: true);
+        Rlgl.End();
+    }
+
+    static void Rim(Vector3 a0, Vector3 b0, Vector3 a1, Vector3 b1, Color c, bool outer = false)
+    {
+        byte lo = outer ? c.A : (byte)0, hi = outer ? (byte)0 : c.A;
+        void V(Vector3 p, byte al) { Rlgl.Color4ub(c.R, c.G, c.B, al); Rlgl.Vertex3f(p.X, p.Y, p.Z); }
+        V(a0, lo); V(b0, lo); V(b1, hi);
+        V(a0, lo); V(b1, hi); V(a1, hi);
     }
 
     /// The model->world transform, in `DrawModelEx`'s order: scale, then rotate about the axis,
@@ -237,8 +296,8 @@ void main()
     float sweep = 1.0 - smoothstep(0.0, max(uSweepW, 0.001), abs(fragWorld.x - uSweepX));
     sweep *= sweep;
 
-    vec3 rgb = fragColor.rgb * mix(1.0, planes, uGain) + fragColor.rgb * sweep * 0.55 * uGain;
-    float a  = clamp(fragColor.a * mix(1.0, planes, uGain) + sweep * 0.22 * uGain, 0.0, 1.0);
+    vec3 rgb = fragColor.rgb * mix(1.0, planes, uGain) + fragColor.rgb * sweep * 0.25 * uGain;
+    float a  = clamp(fragColor.a * mix(1.0, planes, uGain) + sweep * 0.12 * uGain, 0.0, 1.0);
     finalColor = vec4(rgb, a);
 }";
 
@@ -488,7 +547,7 @@ void main()
 
         // ── (B) the shipped kit
         var report = new System.Text.StringBuilder();
-        foreach (string name in new[] { "wall_high", "wall_low", "wall_door", "tree", "crate", "car", "rock", "slag", "sign" })
+        foreach (string name in Ship.RequiredFiles.Where(f => f.EndsWith(".glb")).Select(System.IO.Path.GetFileNameWithoutExtension))
         {
             var m = Raylib.LoadModel(Cfg.AssetPath($"assets/props/{name}.glb"));
             if (m.MeshCount == 0) { fails.Add($"(B) {name}.glb did not load"); continue; }

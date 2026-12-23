@@ -59,7 +59,7 @@ public partial class Game
                     var p = At(who);
                     var pan = View3D.Pan; View3D.ClampPan(grid);
                     if (View3D.Pan != pan) fails.Add($"(B) {tag}: auto-cam left the pan outside the clamp");
-                    float lx = grid.W * 0.5f * (1f - 1f / zoom), ly = grid.H * 0.5f * (1f - 1f / zoom);
+                    float lx = grid.W * 0.5f * View3D.PanReach, ly = grid.H * 0.5f * View3D.PanReach;
                     bool atClamp = MathF.Abs(MathF.Abs(pan.X) - lx) < 0.06f || MathF.Abs(MathF.Abs(pan.Y) - ly) < 0.06f;
                     if (atClamp) clamped++;
                     if (!Comfy(p) && !atClamp) fails.Add($"(B) {tag}: settled with the focus at {p.X:0},{p.Y:0}, outside the comfortable area");

@@ -14,6 +14,7 @@ public struct UiButton
     public bool Enabled;
     public bool Selected;
     public Color Accent;
+    public bool Primary, Context;   // the four big verbs; a verb the situation offers right now
 }
 
 /// All on-screen UI: top/bottom bars, action buttons, shot tooltip, overlays.
@@ -60,6 +61,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static float LogPanelX => Cfg.ScreenW - LogPanelW - LogPanelMarginX;   // 970 at 100%
     /// Shared width of the FIELD TIP / TRAINING lesson / briefing card chrome.
     public const int TipCardW = 760;
+    /// Where the combat log's panel starts, for whatever else wants that corner. Far below when it is empty.
+    public static float LogTop = float.MaxValue;
     /// Clear air kept between the tip card's right edge and the log panel's left edge.
     public const float TipCardGap = 8f;
     /// Minimum left margin for the tip card once it has been shifted off the log.
@@ -1238,6 +1241,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // panel is simply hidden until the first shot lands. The chrome height also tracks the
         // actual entry count (capped) so early in a mission it's a small 1-2 line strip, not a
         // tall dark box with one line at the top.
+        LogTop = float.MaxValue;
         if (log.Count == 0) return;
         const int cap = 6;
         float w = LogPanelW;
@@ -1251,6 +1255,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // rows that grow upward; _barTop tracks it) and clear of the unit card (x 20..270)
         float x = LogPanelX;               // one source of truth — Hud.TipCardBox keeps clear of it
         float y = MathF.Min(712f, _barTop - 8f) - h;
+        LogTop = y;
         var panel = new Rectangle(x, y, w, h);
 
         // low-alpha frame so the board reads through it
@@ -1379,7 +1384,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // hint — pinned to the strip BELOW the bar's bottom row (the bar grows upward, so this
         // baseline never collides with buttons at any row count)
-        string hint = "MOVE / FIRE by click  -  [Tab] next  -  [5] ability  -  [T] tag  -  [Esc] menu";
+        string hint = "click to move or fire  -  [Tab] next soldier  -  [C] camera  -  [Esc] menu";
         int hw = (int)Cfg.Measure(hint, 13, 1f).X;
         Cfg.Text(hint, new Vector2(Cfg.ScreenW - hw - 24, Cfg.ScreenH - 26), 13, 1f, Pal.TxtDim);
     }
@@ -1476,15 +1481,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static readonly (string Group, string Input, string Action)[] KeyTable =
     {
         ("SELECTING & MOVING", "Left-click a soldier", "select it"),
-        ("SELECTING & MOVING", "Left-click a tile", "move there - a cyan tile is one action, a gold tile is a dash (both actions)"),
+        ("SELECTING & MOVING", "Left-click a tile", "move there - inside the solid line is one action, out to the dashed line is a dash (both actions)"),
         ("SELECTING & MOVING", "Left-click a hostile", "fire on it"),
         ("SELECTING & MOVING", "Tab", "cycle to the next soldier"),
+        ("SELECTING & MOVING", "Hold Shift", "list every modifier on the hit card"),
         ("SELECTING & MOVING", "Arrows / WASD", "drive the keyboard cursor"),
         ("SELECTING & MOVING", "Space", "act on the cursor tile (move, fire, or the armed verb)"),
         ("SELECTING & MOVING", "Enter", "end the turn"),
         ("SELECTING & MOVING", "Esc / Right-click", "cancel an aim or targeting mode; Esc again opens the pause card"),
         ("CAMERA", "Wheel", "zoom"),
-        ("CAMERA", "Middle-drag", "pan"),
+        ("CAMERA", "Middle-drag, Shift + arrows", "pan (in fullscreen, so does pushing the pointer against an edge)"),
         ("CAMERA", "C", "reset the camera (AUTO-CAM on the pause card follows the action on its own)"),
         ("CAMERA", "[ / ]", "orbit the board 15 degrees"),
         ("CAMERA", ", / .", "tilt the camera down / up"),
@@ -1603,151 +1609,93 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool interactive = g.IsPlayerInteractive() && u != null && u.Team == Team.Player;
         bool hasTargets = interactive && g.HasAnyTarget(u);
 
-        // Collect the button specs first, then size them to fit the bar (the count varies:
-        // base 6, +ability/+item per class, +hack on hack/sabotage objectives, +snap = up to 9).
-        var specs = new System.Collections.Generic.List<(string id, string label, string key, bool enabled, bool sel)>();
-        void Add(string id, string label, string key, bool enabled, bool sel)
-            => specs.Add((id, label, key, enabled, sel));
-
-        // TEMPO: FIRE is 1 action and does NOT end the turn. The soldier keeps its second action to
-        // reposition, take a rushed FOLLOW-UP shot (at -aim), or a support act. SNAP is retired (the
-        // default full-aim non-ending shot replaces it; the 2nd shot/turn carries the penalty).
-        Add("shoot", "FIRE", "1", interactive && u != null && u.CanAct && u.Ammo > 0 && hasTargets, g.AimMode);
-        Add("grenade", "GRENADE", "4", interactive && u != null && u.CanAct && u.Grenades > 0, g.GrenadeMode);
-        if (u != null && u.Ability != AbilityKind.None)
-        {
-            string abLabel = u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName;   // append remaining cooldown
-            Add("ability", abLabel, "5", interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.MarkMode || g.GrappleMode || g.PinMode);
-        }
-        if (u != null && u.Item != ItemKind.None)
-            Add("item", u.ItemName, "6", interactive && u.CanAct && u.ItemCharge > 0, g.ItemMode);
-        // SHOVE: forced-movement verb (1 action, no end-turn, 1/turn). Enabled only when an
-        // enemy is adjacent (CanShove), so it surfaces exactly when it's usable.
-        Add("shove", "SHOVE", "8", interactive && g.CanShove(u), g.ShoveMode);
-        // FIELD CRAFT (W1): two universal positioning verbs. DRAG pulls an adjacent ally toward you;
-        // VAULT leaps an adjacent cover tile. Both surface only when usable (CanDrag/CanVault).
-        Add("drag", "DRAG", "7", interactive && g.CanDrag(u), g.DragMode);
-        Add("vault", "VAULT", "9", interactive && g.CanVault(u), g.VaultMode);
-        Add("overwatch", "OVERWATCH", "2", interactive && u != null && u.CanAct && u.Ammo > 0, false);
-        Add("focusow", "FOCUS", "F", interactive && u != null && u.CanAct && u.Ammo > 0, false);   // braced cone watch
-        Add("brace", "BRACE", "B", interactive && u != null && u.CanAct && u.Ammo > 0, false);      // UNDERTOW W2: disrupting interrupt watch
-        Add("hunker", "HUNKER", "3", interactive && u != null && u.CanAct, u != null && u.Hunkered);
-        if (g.HasHackAction)
-            Add("hack", g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "H", interactive && g.CanHack(u), false);
-        if (g.HasExtractAction)
-            Add("extract", "EXTRACT", "X", interactive && g.CanExtract(u), false);
-        Add("reload", "RELOAD", "R", interactive && u != null && u.CanAct && u.Ammo < u.Weapon.Clip, false);
-
-        // ── W5 THE FIXED SLOT MAP (audit visual-7) ────────────────────────────────────────────
-        // The bar re-flowed between turns, so no verb had a stable position: the auditor measured
-        // OVERWATCH moving from bottom-row slot 8 to TOP-row slot 1 purely because a squadmate
-        // went down and STABILIZE appeared ahead of it in the list. A player cannot build muscle
-        // memory for a verb whose cell moves.
+        // THE SLOT MAP. Every verb has one cell for the whole mission, so a hand can learn it:
         //
-        // The layout below is a greedy wrap that fills row 0 first and stacks later rows ABOVE it,
-        // so APPENDING never moves anything already placed. That makes the rule simple and cheap:
-        // everything whose PRESENCE can change between two turns of the same mission lives at the
-        // TAIL, in a fixed order; everything ahead of it is per-mission / per-soldier constant
-        // (FIRE, GRENADE, the class ability + item, SHOVE/DRAG/VAULT — all three of which are
-        // always present and merely disabled when unusable — the three watches, HUNKER, the
-        // objective verbs and RELOAD). No empty ghost cells, no permanently dead buttons.
+        //   [ FIRE ][ ABILITY ][ OVERWATCH ][ HUNKER ]   GRENADE   ITEM    SHOVE   DRAG
+        //                                                FOCUS     BRACE   VAULT   RELOAD
         //
-        //   TAIL 1  BEACON     — one-way: vanishes for good the moment it is planted
-        //   TAIL 2  STABILIZE  — appears and vanishes with a downed squadmate
-        //   TAIL 3  SHOW ALL   — appears and vanishes with the onboarding (added below)
-        if (g.HasBeaconAction && !g.BeaconPlanted)
-            Add("beacon", "BEACON", "G", interactive && g.CanBeacon(u), false);
-        // FUL-7: STABILIZE — the universal rescue verb. Surfaces only while a squadmate is DOWN
-        // (exactly the moment it matters); enabled when one lies adjacent and un-stabilized.
-        //   TAIL 2b BOARD / CALL EVAC — B1, big-board extraction only; present for the whole mission
-        if (g.ExtractionLive)
-        {
-            Add("board", "BOARD", "J", interactive && g.CanBoard(u), false);
-            Add("callevac", g.Aboard.Count > 0 ? $"CALL EVAC ({g.Aboard.Count})" : "CALL EVAC", "Z", interactive && g.CanCallEvac, false);
-        }
-        if (g.Players.Any(p => p.Alive && p.Downed))
-        {
-            if (OldChrome) specs.Insert(Math.Min(7, specs.Count), ("stabilize", "STABILIZE", "E", interactive && g.CanStabilize(u), false));
-            else Add("stabilize", "STABILIZE", "E", interactive && g.CanStabilize(u), false);
-        }
-
-        // ── RESONANCE T1 (Part B) — VERB STAGING ──────────────────────────────────────────────
-        // Before T1 the bar showed TWELVE verbs during tutorial card 1 of 5 and FUL-12 dimmed the
-        // eleven that weren't the lesson. Dimming is not staging: every verb was still introduced,
-        // all at once, by being present. Now, during the TRAINING OP and campaign mission 1, the
-        // bar carries only what has actually been taught, and grows as each lesson lands.
+        // The four big ones are what most turns are made of; the tray holds the rest. A cell a soldier
+        // cannot fill, or a lesson has not reached, stays empty and its neighbours stay put.
         //
-        // Three guarantees, in this order:
-        //   * the SHOW ALL escape ([V]) is ALWAYS on the bar while onboarding runs, so a returning
-        //     player is one click from the whole verb set and can never be locked out;
-        //   * staging is CAPPED to the drill + mission 1 (Game.OnboardingActive) — from mission 2
-        //     the bar is always whole;
-        //   * emergency verbs are exempt (Game.VerbRevealed): STABILIZE only exists while someone
-        //     is bleeding out, and hiding the answer to that would be the failure this guards against.
-        if (g.OnboardingActive)
+        // Verbs the SITUATION offers stand in their own row above, and only while they can be used:
+        // the objective's, the way out, a squadmate bleeding out. Each keeps its own column there, so
+        // one arriving never moves another.
+        bool can = interactive && u.CanAct;
+        bool gun = can && u.Ammo > 0;
+        var ab = u != null ? u.Ability : AbilityKind.None;
+        var cells = new (string id, string label, string widest, string key, bool enabled, bool sel)[]
         {
-            if (g.VerbStagingActive) specs.RemoveAll(sp => !g.VerbRevealed(sp.id));
-            Add("showall", g.ShowAllVerbs ? "ALL VERBS" : "SHOW ALL", "V", true, g.ShowAllVerbs);
-        }
+            // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
+            ("shoot", "FIRE", null, "1", gun && hasTargets, g.AimMode),
+            ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, u.AbilityName + " (9)", "5",
+                interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.MarkMode || g.GrappleMode || g.PinMode),
+            ("overwatch", "OVERWATCH", null, "2", gun, false),
+            ("hunker", "HUNKER", null, "3", can, u != null && u.Hunkered),
+            ("grenade", "GRENADE", null, "4", can && u.Grenades > 0, g.GrenadeMode),
+            u == null || u.Item == ItemKind.None ? default : ("item", u.ItemName, "INCENDIARY", "6", can && u.ItemCharge > 0, g.ItemMode),
+            ("shove", "SHOVE", null, "8", interactive && g.CanShove(u), g.ShoveMode),
+            ("drag", "DRAG", null, "7", interactive && g.CanDrag(u), g.DragMode),
+            ("focusow", "FOCUS", null, "F", gun, false),          // braced cone watch
+            ("brace", "BRACE", null, "B", gun, false),            // disrupting interrupt watch
+            ("vault", "VAULT", null, "9", interactive && g.CanVault(u), g.VaultMode),
+            ("reload", "RELOAD", null, "R", can && u.Ammo < u.Weapon.Clip, false),
+        };
+        const int primaries = 4, cols = 4;
+        const float bh = 40, gapX = 6, gapY = 6, groupGap = 14;
+        const float bx0 = 300;
+        float right = Cfg.ScreenW - 20;
+        float NeedW(string label, string key) => ActionIconZone + Cfg.Measure(label, ActionLabelFs, 1f).X + Cfg.Measure(key, 12, 1f).X + 14 + 10;
 
-        // W10 (owner feedback): every button sizes to its RENDERED content (icon zone + measured
-        // label + hotkey tag), and the row WRAPS into extra rows that grow UPWARD when the sum
-        // overflows the bar span — an ellipsized verb is impossible by construction at any count.
-        const float bh = 40, gapX = 6, gapY = 6;
-        const int iconZone = ActionIconZone, rightPad = 10;
-        float bx0 = 300;
-        float right = Cfg.ScreenW - 20;                      // small right margin
+        var colW = new float[cols];
+        for (int i = primaries; i < cells.Length; i++)
+            if (cells[i].id != null) colW[(i - primaries) % cols] = MathF.Max(colW[(i - primaries) % cols], NeedW(cells[i].widest ?? cells[i].label, cells[i].key));
+        colW[1] = MathF.Max(colW[1], NeedW("INCENDIARY", "6"));   // the item column is as wide for a soldier without one
+        float trayW = colW.Sum() + gapX * (cols - 1);
+        float bigW = MathF.Min(132f, (right - bx0 - groupGap - trayW - gapX * (primaries - 1)) / primaries);
 
-        var widths = new float[specs.Count];
-        for (int i = 0; i < specs.Count; i++)
-        {
-            float lw = Cfg.Measure(specs[i].label, ActionLabelFs, 1f).X;
-            // W5 FIXED SLOTS: the ability's label grows a " (N)" cooldown suffix mid-mission, and a
-            // slot that changes WIDTH shifts every verb after it just as surely as one that appears.
-            // Reserve the widest form up front so arming the ability never moves RELOAD.
-            if (!OldChrome && specs[i].id == "ability" && u != null && u.Ability != AbilityKind.None)
-                lw = MathF.Max(lw, Cfg.Measure(u.AbilityName + " (9)", ActionLabelFs, 1f).X);
-            float kw = string.IsNullOrEmpty(specs[i].key)
-                ? 0
-                : Cfg.Measure(specs[i].key, 12, 1f).X + 6 + 8;   // tag box + gap
-            widths[i] = iconZone + lw + kw + rightPad;
-        }
-
-        // Greedy wrap into rows. The FIRST row (fire/strike verbs) stays anchored at the classic
-        // bar y — so FIRE/GRENADE/OVERWATCH never jump vertically as the verb count changes
-        // between units — and each overflow row becomes a tray stacked ABOVE it (bar grows upward).
-        var rowOf = new int[specs.Count];
-        int rows = 0;
-        {
-            float bx = bx0;
-            for (int i = 0; i < specs.Count; i++)
-            {
-                if (bx > bx0 && bx + widths[i] > right) { rows++; bx = bx0; }
-                rowOf[i] = rows;
-                bx += widths[i] + gapX;
-            }
-            rows++;
-        }
-
-        float yBase = y + 26;                                // bottom row (same y the bar always had)
-        _barTop = yBase - (rows - 1) * (bh + gapY);          // combat log anchors above this
-
+        float yBase = y + 26, yTop = yBase - bh - gapY;
         var btns = new System.Collections.Generic.List<UiButton>();
+        for (int i = 0; i < cells.Length; i++)
         {
-            float bx = bx0; int row = 0;
-            for (int i = 0; i < specs.Count; i++)
+            var c = cells[i];
+            if (c.id == null || !g.VerbRevealed(c.id)) continue;
+            Rectangle r;
+            if (i < primaries) r = new Rectangle(bx0 + i * (bigW + gapX), yTop, bigW, bh * 2 + gapY);
+            else
             {
-                if (rowOf[i] != row) { row = rowOf[i]; bx = bx0; }
-                float by = yBase - row * (bh + gapY);
-                btns.Add(new UiButton
-                {
-                    Rect = new Rectangle(bx, by, widths[i], bh),
-                    Id = specs[i].id, Label = specs[i].label, Key = specs[i].key,
-                    Enabled = specs[i].enabled, Selected = specs[i].sel,
-                    Accent = Pal.Friend,
-                });
-                bx += widths[i] + gapX;
+                int col = (i - primaries) % cols, row = (i - primaries) / cols;
+                float x = right - trayW;
+                for (int k = 0; k < col; k++) x += colW[k] + gapX;
+                r = new Rectangle(x, row == 0 ? yTop : yBase, colW[col], bh);
             }
+            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = i < primaries });
+        }
+
+        // The situation's row. `slot` is whether this mission can ever offer the verb (its column is
+        // reserved), `now` whether it does at this moment.
+        _barTop = yTop;
+        {
+            float x = bx0;
+            void Offer(bool slot, bool now, string id, string label, string widest, string key, Color ink, bool enabled = true)
+            {
+                if (!slot) return;
+                float w = NeedW(widest ?? label, key);
+                if (now && (id == "showall" || g.VerbRevealed(id)))
+                {
+                    btns.Add(new UiButton { Rect = new Rectangle(x, yTop - bh - gapY, w, bh), Id = id, Label = label, Key = key, Enabled = enabled, Accent = ink, Context = enabled });
+                    _barTop = yTop - bh - gapY;
+                }
+                x += w + gapX;
+            }
+            // STABILIZE shows, dark, from the moment somebody is down: that there is an answer is news.
+            Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
+            Offer(g.HasHackAction, interactive && g.CanHack(u), "hack", g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold);
+            Offer(g.HasExtractAction, interactive && g.CanExtract(u), "extract", "EXTRACT", null, "X", Pal.VipGold);
+            Offer(g.HasBeaconAction, !g.BeaconPlanted && interactive && g.CanBeacon(u), "beacon", "BEACON", null, "G", Pal.VipGold);
+            Offer(g.ExtractionLive, interactive && g.CanBoard(u), "board", "BOARD", null, "J", Pal.Good);
+            Offer(g.ExtractionLive, interactive && g.CanCallEvac, "callevac", g.Aboard.Count > 0 ? $"CALL EVAC ({g.Aboard.Count})" : "CALL EVAC", "CALL EVAC (9)", "Z", Pal.Good);
+            // The way out of the staged onboarding bar is always there while the staging is.
+            Offer(g.OnboardingActive, true, "showall", g.ShowAllVerbs ? "ALL VERBS" : "SHOW ALL", "ALL VERBS", "V", Pal.PanelBd);
         }
 
         ActionButtons = btns.ToArray();
@@ -1758,7 +1706,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // dim is truly per-button, the floor is 0.45 (labels stay legible), and dormant pods
         // don't count as cover-worthy. Mousing over the bar restores it instantly — it never
         // stops being interactive; it just yields visually while the board needs the pixels.
-        var barRect = new Rectangle(bx0, _barTop, right - bx0, (yBase + bh) - _barTop);
+        var barRect = new Rectangle(bx0, yTop, right - bx0, (yBase + bh) - yTop);
         bool mouseOnBar = Raylib.CheckCollisionPointRec(Mouse(), barRect);
         // W5 (audit visual-7): ONE backing plate under the whole bar. Twelve chips floating over
         // the battlefield with board texture and gold overlay lines running between them was the
@@ -1837,8 +1785,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         bool hover = enabled && Raylib.CheckCollisionPointRec(Mouse(), r);
         Color bg = selected ? Pal.RGBA(40, 34, 12) : (hover ? Pal.RGBA(22, 32, 44) : Pal.Panel);
-        Raylib.DrawRectangleRounded(r, 0.22f, 6, Raylib.Fade(bg, (enabled ? 1f : 0.4f) * dim));
-        Color bd = selected ? Pal.Accent : (hover ? accent : Pal.PanelBd);
+        if (enabled && !selected && (b.Primary || b.Context)) bg = Pal.Mix(bg, accent, hover ? 0.24f : b.Context ? 0.16f : 0.10f);
+        Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(bg, (enabled ? 1f : 0.4f) * dim));
+        Color bd = selected ? Pal.Accent : (hover || b.Context ? accent : b.Primary && enabled ? Pal.Mix(Pal.PanelBd, accent, 0.55f) : Pal.PanelBd);
         Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(bd, (enabled ? 1f : 0.35f) * dim));
 
         // Text color (same as DrawButtonRect).
@@ -1853,6 +1802,27 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float ix = r.X + 9f;
         float iy = r.Y + r.Height / 2f;
 
+        if (b.Primary)
+        {
+            // Glyph over name, key in the corner: big enough to find without reading.
+            float cx = r.X + r.Width * 0.5f;
+            Rlgl.PushMatrix();
+            Rlgl.Translatef(cx, r.Y + r.Height * 0.38f, 0f);
+            Rlgl.Scalef(1.9f, 1.9f, 1f);
+            DrawActionIcon(b.Id, 0f, 0f, enabled && !selected ? Raylib.Fade(Pal.Mix(accent, Color.White, 0.25f), a) : ic);
+            Rlgl.PopMatrix();
+            int pf = ActionLabelFs;
+            while (pf > 11 && Cfg.Measure(label, pf, 1f).X > r.Width - 10) pf--;     // a long ability name on a large text setting
+            var lm = Cfg.Measure(label, pf, 1f);
+            var lp = new Vector2(MathF.Round(cx - lm.X * 0.5f), MathF.Round(r.Y + r.Height - lm.Y - 9f));
+            Plate(label, r, lp, lm);
+            Cfg.Text(label, lp, pf, 1f, Raylib.Fade(tc, a));
+            var km = Cfg.Measure(key, 12, 1f);
+            var kb = new Rectangle(r.X + r.Width - km.X - 13, r.Y + 7, km.X + 6, 16);
+            Raylib.DrawRectangleLinesEx(kb, 1f, Raylib.Fade(tc, 0.4f * dim));
+            Cfg.Text(key, new Vector2(kb.X + 3, kb.Y + 2), 12, 1f, Raylib.Fade(tc, 0.7f * dim));
+            return;
+        }
         DrawActionIcon(b.Id, ix, iy, ic);
 
         // Label + key: the button was SIZED to this content (DrawActionButtons W10), so the full
@@ -1951,6 +1921,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 }
                 // pupil dot
                 Raylib.DrawCircleV(new Vector2(cx, cy), r2, c);
+                break;
+            }
+            case "focusow":
+            {
+                // The kill lane: a narrow wedge opening from the eye
+                var o = new Vector2(cx - 7f, cy); Vector2 e0 = new(cx + 6f, cy - 6f), e1 = new(cx + 6f, cy + 6f);
+                Raylib.DrawLineEx(o, e0, 1.8f, c); Raylib.DrawLineEx(o, e1, 1.8f, c);
+                Raylib.DrawLineEx(new Vector2(cx + 1f, cy), new Vector2(cx + 6f, cy), 1.8f, c);
                 break;
             }
             case "brace":
@@ -2325,6 +2303,44 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// which is what lets the test park the cursor on a real node and re-draw for the tooltip.
     public static void DebugDrawCampaignMap(Run run, Rectangle region) => DrawCampaignMap(run, region);
 
+    /// Where a `w` x `h` card about a shot goes: beside the target, on whichever side covers neither
+    /// the target, the shooter, the line between them nor anyone else worth looking at. It follows the
+    /// TARGET and not the cursor, so it is the same for the mouse, Tab and the keyboard.
+    public static Vector2 CardClearOfShot(Game g, Unit shooter, Unit target, int w, int h)
+    {
+        float top = Cfg.HudTopInset + 6, bottom = MathF.Min(_barTop, Cfg.ScreenH - 126) - 8 - h;
+        Vector2 Fit(Vector2 p) => new(Util.Clamp(p.X, 150, Cfg.ScreenW - w - 8), Util.Clamp(p.Y, top, MathF.Max(top, bottom)));
+        if (target == null) { var m = Mouse(); return Fit(new Vector2(m.X - w / 2, m.Y - h - 18)); }
+        var cam = g.Cam3D;
+        var t = View3D.MarkerAt(g.Grid, target, cam).Bounds;
+        var from = shooter != null ? View3D.MarkerAt(g.Grid, shooter, cam).Bounds : t;
+        Vector2 a = new(from.X + from.Width / 2, from.Y + from.Height / 2), b = new(t.X + t.Width / 2, t.Y + t.Height / 2);
+        // clear of the words a stance hangs at the marker's shoulder
+        float gap = target.Hunkered || target.OnOverwatch || target.Suppress > 0 || target.Routed > 0 || g.PodWavering(target) ? 86f : 34f;
+        var spots = new[]
+        {
+            new Vector2(t.X + t.Width + gap, b.Y - h * 0.5f), new Vector2(t.X - gap - w, b.Y - h * 0.5f),
+            new Vector2(b.X - w * 0.5f, t.Y - gap - h),       new Vector2(b.X - w * 0.5f, t.Y + t.Height + gap),
+            new Vector2(t.X + t.Width + gap, top),            new Vector2(t.X - gap - w, top),
+            new Vector2(Cfg.ScreenW - w - 8, top),            new Vector2(150, bottom),
+        };
+        Vector2 best = Fit(spots[0]); float bestCost = float.MaxValue;
+        for (int i = 0; i < spots.Length; i++)
+        {
+            var p = Fit(spots[i]);
+            var card = new Rectangle(p.X, p.Y, w, h);
+            float cost = i * 8f;                             // the order above is a preference
+            if (Raylib.CheckCollisionRecs(card, t)) cost += 2000f;
+            if (Raylib.CheckCollisionRecs(card, from)) cost += 700f;
+            for (int k = 1; k < 24; k++) if (Raylib.CheckCollisionPointRec(Vector2.Lerp(a, b, k / 24f), card)) cost += 30f;
+            foreach (var list in new[] { g.Players, g.Enemies })
+                foreach (var o in list)
+                    if (o.Alive && o != target && o != shooter && Vision.Shows(o) && Raylib.CheckCollisionRecs(card, View3D.MarkerAt(g.Grid, o, cam).Bounds)) cost += 60f;
+            if (cost < bestCost) { bestCost = cost; best = p; }
+        }
+        return best;
+    }
+
     static void DrawTooltip(Game g)
     {
         if (!g.ShowOdds) { DrawHoverIdCard(g); return; }
@@ -2429,6 +2445,23 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
         }
 
+        // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
+        // as FLANKED, counts as large) in the order above, and Shift opens the rest.
+        int more = 0;
+        if (flags.Count > 4 && !(Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift)))
+        {
+            static int Weight(string v)
+            {
+                int best = -1, n = 0; bool any = false;
+                foreach (char ch in v + " ") { if (char.IsDigit(ch)) { n = n * 10 + (ch - '0'); any = true; } else { if (any) best = Math.Max(best, n); n = 0; any = false; } }
+                return best < 0 ? 30 : best;
+            }
+            var keep = flags.OrderByDescending(f => Weight(f.val)).Take(3).ToHashSet();
+            more = flags.Count - 3;
+            flags.RemoveAll(f => !keep.Contains(f));
+            flags.Add(($"{more} more", "hold Shift", Pal.TxtDim));
+        }
+
         // Layout (W10, owner feedback): ONE modifier per line at a legible 13px with real line
         // spacing; labels left in plain text, signed values right-aligned in one consistent
         // column. The panel grows to honestly fit its content (placement logic unchanged).
@@ -2474,11 +2507,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         int h = idH + hdr + flags.Count * lineH + (flags.Count > 0 ? 10 : 4);
 
-        var m = Mouse();
-        int x = (int)m.X - w / 2;
-        int y = (int)m.Y - h - 18;
-        x = Util.Clamp(x, 8, Cfg.ScreenW - w - 8);
-        y = Util.Clamp(y, 64, Cfg.ScreenH - h - 8);
+        var at = CardClearOfShot(g, a, d, w, h);
+        int x = (int)at.X, y = (int)at.Y;
 
         var box = new Rectangle(x, y, w, h);
         Raylib.DrawRectangleRounded(box, 0.12f, 8, Pal.RGBA(10, 14, 19, 251));
@@ -2599,10 +2629,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         w = Math.Max(w, (int)Cfg.Measure(state.txt, 12, 1f).X) + pad * 2;
         int h = 27 + lines.Count * 14 + 6 + 18 + 8;
 
-        // anchor: above the cursor in live play; above the unit itself for the forced headless shot
-        Vector2 a = forced ? View3D.ChipScreen(g.Grid, d, g.Cam3D) : Mouse();
-        int x = Util.Clamp((int)a.X - w / 2, 8, Cfg.ScreenW - w - 8);
-        int y = Util.Clamp((int)a.Y - h - (forced ? 42 : 18), 64, Cfg.ScreenH - h - 8);
+        var at = CardClearOfShot(g, null, d, w, h);
+        int x = (int)at.X, y = (int)at.Y;
 
         var box = new Rectangle(x, y, w, h);
         Raylib.DrawRectangleRounded(box, 0.12f, 8, Pal.RGBA(10, 14, 19, 251));
@@ -2721,22 +2749,20 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float a = Util.Clamp(g.BannerTimer / 0.5f, 0f, 1f);
         if (g.BannerTimer > g.BannerMax - 0.3f) a = Util.Clamp((g.BannerMax - g.BannerTimer) / 0.3f, 0f, 1f);
         Color c = g.BannerEnemy ? Pal.Foe : Pal.Friend;
-        int bandY = Cfg.ScreenH / 2 - 46;
-        Raylib.DrawRectangle(0, bandY, Cfg.ScreenW, 92, Raylib.Fade(Pal.RGBA(8, 12, 17), a * 0.72f));
-        Raylib.DrawRectangle(0, bandY, Cfg.ScreenW, 3, Raylib.Fade(c, a));
-        Raylib.DrawRectangle(0, bandY + 89, Cfg.ScreenW, 3, Raylib.Fade(c, a));
-        int fs = 44;
-        int tw = (int)Cfg.Measure(g.BannerText, fs, 1f).X;
-        // W11: a banner with a sub-line (NEW CONTACT's archetype + behaviour clause) lifts the main
-        // text a touch and sets the ID line beneath it; ordinary banners are unchanged (null sub).
-        bool hasSub = !string.IsNullOrEmpty(g.BannerSub);
-        int mainY = bandY + (hasSub ? 14 : 24);
-        Cfg.Text(g.BannerText, new Vector2(Cfg.ScreenW / 2 - tw / 2, mainY), fs, 1f, Raylib.Fade(c, a));
-        if (hasSub)
-        {
-            int sw = (int)Cfg.Measure(g.BannerSub, 15, 1f).X;
-            Cfg.Text(g.BannerSub, new Vector2(Cfg.ScreenW / 2 - sw / 2, mainY + fs + 4), 15, 1f, Raylib.Fade(Pal.Txt, a * 0.92f));
-        }
+        // A strip under the top bar and not a band across the fight: the turn changing is news, but
+        // what it is about is on the board.
+        const int fs = 24;
+        bool hasSub = !string.IsNullOrEmpty(g.BannerSub);     // NEW CONTACT's behaviour clause
+        var tm = Cfg.Measure(g.BannerText, fs, 1f);
+        var sm = hasSub ? Cfg.Measure(g.BannerSub, 14, 1f) : Vector2.Zero;
+        float w = MathF.Max(260f, MathF.Max(tm.X, sm.X) + 56f), h = tm.Y + 16f + (hasSub ? sm.Y + 4f : 0f);
+        float x = MathF.Round((Cfg.ScreenW - w) * 0.5f), y = MathF.Round(Cfg.HudTopInset + 12f - (1f - a) * 10f);
+        Raylib.DrawRectangleRec(new Rectangle(x, y, w, h), Raylib.Fade(Pal.RGBA(8, 12, 17), a * 0.92f));
+        Raylib.DrawRectangleRec(new Rectangle(x, y + h - 2f, w, 2f), Raylib.Fade(c, a));
+        Raylib.DrawRectangleRec(new Rectangle(x, y, 4f, h), Raylib.Fade(c, a));
+        Raylib.DrawRectangleRec(new Rectangle(x + w - 4f, y, 4f, h), Raylib.Fade(c, a));
+        Cfg.Text(g.BannerText, new Vector2(MathF.Round((Cfg.ScreenW - tm.X) * 0.5f), y + 8f), fs, 1f, Raylib.Fade(c, a));
+        if (hasSub) Cfg.Text(g.BannerSub, new Vector2(MathF.Round((Cfg.ScreenW - sm.X) * 0.5f), y + 10f + tm.Y), 14, 1f, Raylib.Fade(Pal.Txt, a * 0.92f));
     }
 
     // ---------------- overlays ----------------
@@ -2781,7 +2807,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// plate, its chip, the key the dispatch reads and the controls table cannot drift apart.
     public static readonly (string Id, string Label, string Caption)[] IntroDoors =
     {
-        ("deploy",   "DEPLOY SQUAD", "NEW CAMPAIGN - draft a squad, pick a doctrine, survive 6 operations"),
+        ("deploy",   "DEPLOY SQUAD", $"NEW CAMPAIGN - draft a squad, pick a doctrine, survive {Run.MaxMissions} operations"),
         ("continue", "CONTINUE RUN", "CONTINUE - resume your saved campaign run"),
         ("training", "TRAINING OP",  "TRAINING OP - a short live-fire drill; nothing is saved, restart it any time"),
         ("endless",  "LAST STAND",   "LAST STAND - endless horde survival; how many waves can you hold?"),
@@ -3004,7 +3030,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int bestWave = g.EndlessBestWave;
         string caption; Color capCol = Pal.TxtDim;
         if (Raylib.CheckCollisionPointRec(introMouse, OverlayBtn))
-            caption = "NEW CAMPAIGN - draft a squad, pick a doctrine, survive 6 operations";
+            caption = $"NEW CAMPAIGN - draft a squad, pick a doctrine, survive {Run.MaxMissions} operations";
         else if (secondBtn != null && Raylib.CheckCollisionPointRec(introMouse, OverlayBtn2))
             caption = "CONTINUE - resume your saved campaign run";
         else if (Raylib.CheckCollisionPointRec(introMouse, OverlayBtn3))
@@ -3876,8 +3902,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 if (glyph && !string.IsNullOrEmpty(en.Glyph))
                 {
                     var gp = new Vector2(contentX + glyphCol / 2f - 4f, rowY + rowH / 2f - 6f);
-                    // team-tinted: classes friendly-blue, enemies foe-red (ELITE gold).
-                    Color gc = cat.Name == "CLASSES" ? Pal.Friend : (en.Glyph == "ELITE" ? Pal.VipGold : Pal.Foe);
+                    // team-tinted: classes friendly-blue, enemies foe-red (ELITE the boss orange).
+                    Color gc = cat.Name == "CLASSES" ? Pal.Friend : (en.Glyph == "ELITE" ? Pal.Elite : Pal.Foe);
                     Renderer.DrawCodexGlyph(en.Glyph, gp, gc, 1.4f, 0f);
                 }
                 // thin divider under the row

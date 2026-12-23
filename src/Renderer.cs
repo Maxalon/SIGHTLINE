@@ -74,16 +74,6 @@ public static class Renderer
         }
     }
 
-    // W8: the WAVERING mark's shape — a jagged vertical CRACK (lightning zigzag), the "about to
-    // break" cue beside the WVR code. Same doctrine as DrawStatusGlyph: meaning rides on the
-    // SHAPE, the amber hue is reinforcement only, so the tag reads in the colorblind palette.
-    static void DrawCrackGlyph(Vector2 c, Color col)
-    {
-        Raylib.DrawLineEx(new Vector2(c.X + 2.5f, c.Y - 6f), new Vector2(c.X - 2f, c.Y - 1f), 1.6f, col);
-        Raylib.DrawLineEx(new Vector2(c.X - 2f, c.Y - 1f), new Vector2(c.X + 2f, c.Y + 1f), 1.6f, col);
-        Raylib.DrawLineEx(new Vector2(c.X + 2f, c.Y + 1f), new Vector2(c.X - 2.5f, c.Y + 6f), 1.6f, col);
-    }
-
     // tile draw rect/centre offset up onto the plateau top when elevated (per height tier)
     static Rectangle ElevRect(Game g, int x, int y)
     {
@@ -156,7 +146,6 @@ public static class Renderer
 
         DrawSmoke(g);
         DrawVentSteam(g, t);
-        DrawAim(g);
         DrawBarrelAimReticle(g);
         DrawCrossfire(g);
         DrawBountyMark(g);
@@ -173,11 +162,6 @@ public static class Renderer
         // the WIN-CONDITION must be the 2nd-most-salient thing on the board: a strong animated
         // pulsing fill + a chevron sweep, not a thin outline. Uses the friendly Good role colour.
         float pulse = 0.5f + 0.5f * MathF.Sin((float)Now() * 3f);
-        // SIGNAL W3: the label anchors to ACTUAL member tiles of the zone's topmost row — the old
-        // (minx,miny) bounding-box corner may not be a zone tile on L-shaped beacon-extended zones.
-        int minY = int.MaxValue;
-        foreach (var (_, y) in g.EvacZone) if (y < minY) minY = y;
-        float lxSum = 0f; int lxCnt = 0;
         foreach (var (x, y) in g.EvacZone)
         {
             var r = Util.TileRect(x, y);
@@ -195,32 +179,7 @@ public static class Renderer
             }
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4),
                                         2.5f, Raylib.Fade(Pal.Good, 0.6f + 0.4f * pulse));
-            if (y == minY)
-            {
-                lxSum += r.X + r.Width * 0.5f; lxCnt++;
-            }
         }
-        // SIGNAL W3: the label sits VERTICALLY CENTRED in the topmost zone row on a dark pill —
-        // the old placement (4px below the tile top) was occluded by the translucent top-bar HUD,
-        // which fades out over the board's first ~24px (Cfg.OriginY=40 < the bar's 64px fade).
-        // The x-anchor is the MEMBER tile nearest the row's mean x (a min/max midpoint can land
-        // over non-zone tiles when a forward beacon splits the top row into two clusters).
-        {
-            float lxMean = lxSum / Math.Max(1, lxCnt), lax = lxMean, best = float.MaxValue;
-            foreach (var (x, y) in g.EvacZone)
-            {
-                if (y != minY) continue;
-                float cx0 = Cfg.OriginX + x * Cfg.Tile + Cfg.Tile * 0.5f;
-                float d = Math.Abs(cx0 - lxMean);
-                if (d < best) { best = d; lax = cx0; }
-            }
-            float lay = Cfg.OriginY + minY * Cfg.Tile + Cfg.Tile * 0.5f;
-            float tw = Cfg.Measure("EVAC", 14, 1f).X;
-            Raylib.DrawRectangleRounded(new Rectangle(lax - tw / 2f - 8f, lay - 11f, tw + 16f, 22f),
-                                        0.5f, 8, Pal.RGBA(9, 13, 18, 210));
-            Cfg.Text("EVAC", new Vector2((int)(lax - tw / 2f), (int)(lay - 7f)), 14, 1f, Pal.Good);
-        }
-
         // Forward BEACON marker: a raised mast + pulsing broadcast rings on its centre tile, so the
         // player-planted extraction point reads as a distinct, deliberate object (not just more zone).
         if (g.BeaconPlanted)
@@ -236,7 +195,6 @@ public static class Renderer
             // the mast + emitter
             Raylib.DrawLineEx(new Vector2(bc.X, bc.Y + 8f), new Vector2(bc.X, bc.Y - 10f), 2.4f, Pal.Good);
             Raylib.DrawCircleV(new Vector2(bc.X, bc.Y - 11f), 3f + 1.5f * bp, Raylib.Fade(Pal.Good, 0.6f + 0.4f * bp));
-            Cfg.Text("BEACON", new Vector2((int)bc.X - 20, (int)(bc.Y + Cfg.Tile / 2 - 6)), 12, 1f, Pal.Good);
         }
     }
 
@@ -271,9 +229,6 @@ public static class Renderer
         Raylib.DrawRectangleLinesEx(new Rectangle(c.X - 9, c.Y - 11, 18, 22), 1.5f, col);
         Raylib.DrawRectangleRec(new Rectangle(c.X - 5, c.Y - 7, 10, 6), Raylib.Fade(col, 0.6f + 0.4f * pulse));
 
-        // FUL-3: a row-0 marker label would sit under the top bar — flip it below the tile.
-        float tly = r.Y - 13 < 30 ? r.Y + r.Height + 2 : r.Y - 13;
-        Cfg.Text("TERMINAL", new Vector2((int)c.X - 26, (int)tly), 11, 1f, col);
     }
 
     // SABOTAGE charge sites: a blinking demolition console per site; armed once planted.
@@ -302,9 +257,6 @@ public static class Renderer
             Raylib.DrawRectangleLinesEx(new Rectangle(c.X - 8, c.Y - 9, 16, 18), 1.5f, col);
             Raylib.DrawCircleV(new Vector2(c.X, c.Y), 3.8f, Raylib.Fade(col, blown ? 0.9f : 0.55f + 0.45f * pulse));
 
-            // FUL-3: a row-0 marker label would sit under the top bar — flip it below the tile.
-            float cly = r.Y - 13 < 30 ? r.Y + r.Height + 2 : r.Y - 13;
-            Cfg.Text(blown ? "ARMED" : "CHARGE", new Vector2((int)c.X - 18, (int)cly), 10, 1f, col);
         }
     }
 
@@ -331,16 +283,6 @@ public static class Renderer
         Raylib.DrawPoly(c, 4, rad, 45f, Raylib.Fade(col, 0.85f));
         Raylib.DrawPoly(c, 4, rad * 0.45f, 45f, Pal.RGBA(255, 250, 230));
         Raylib.DrawPolyLinesEx(c, 4, rad + 3f, 45f, 1.6f, Raylib.Fade(col, 0.45f + 0.4f * pulse));
-
-        // label + the remaining-turns clock (the expiry is a promise, so print it)
-        // FUL-3: a row-0 label would sit under the top bar — flip it below the tile (the turns
-        // clock steps down with it). Placement now avoids row 0, but stay robust to old saves.
-        bool flip = r.Y - 13 < 30;
-        Cfg.Text("INTEL", new Vector2((int)c.X - 15, (int)(flip ? r.Y + r.Height + 2 : r.Y - 13)), 11, 1f, col);
-        string tt = $"{g.CacheTurnsLeft}T";
-        float tw = Cfg.Measure(tt, 10, 1f).X;
-        Cfg.Text(tt, new Vector2((int)(c.X - tw / 2), (int)(r.Y + r.Height + (flip ? 15 : 1))), 10, 1f,
-                          expiring ? Pal.Foe : Raylib.Fade(col, 0.8f));
     }
 
     // B4 STEAL: the loot. On the ground, a pulsing gold drive on its tile (objective salience, like the
@@ -364,8 +306,6 @@ public static class Renderer
             Raylib.DrawRectangleRec(new Rectangle(c.X + 4, c.Y - 3, 4, 6), Raylib.Fade(col, 0.6f + 0.4f * pulse));
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), 2f,
                                         Raylib.Fade(col, 0.45f + 0.4f * pulse));
-            bool flip = r.Y - 14 < 30;
-            Cfg.Text("DRIVE", new Vector2((int)c.X - 17, (int)(flip ? r.Y + r.Height + 2 : r.Y - 14)), 12, 1f, col);
         }
         else if (g.Carrier != null && g.Carrier.Alive)
         {
@@ -441,44 +381,10 @@ public static class Renderer
                 // case — a single covered gun at poor odds — is still fully reported by the hover
                 // card, so nothing is hidden from a player who asks; it is only kept off the board.
                 if (!c.Exposed && c.Guns < 2 && c.BestHit < 50) continue;
-                // A DANGER METER, not a scatter of ticks: 1-3 bottom-aligned bars of rising height
-                // in the tile's top-right corner, read exactly like signal strength. The first
-                // draft stacked 1-3 separate triangles down the tile edge and, across 80+ reachable
-                // tiles, that read as speckled TEXTURE rather than as a number (own squint test).
-                // One compact glyph per tile whose SILHOUETTE grows with the count keeps the count
-                // legible at a squint, survives greyscale/SIGHTLINE_CB, and leaves the board calm.
-                // TWO CHANNELS, because count alone is not danger. The BAR COUNT is the honest
-                // number of guns (that is the blind spot T2 exists to fix); the INTENSITY is how
-                // hard the best of them actually shoots, straight off the forecast's BestHit. So a
-                // tile in cover from two distant rifles sits at the bottom of the range and a tile
-                // three flankers can hit at 90% burns — which is what the eye needs at a squint.
-                // A first draft keyed intensity to the count and the whole reachable set read as
-                // one uniform red speckle (own squint test on the mission-2 capture).
-                //
-                // STATIC alpha (no Raylib.GetTime pulse): standing information about the ground,
-                // not an alarm — ~50 breathing glyphs is exactly the motion noise 3.C warns about,
-                // and it keeps one more clock read out of the renderer. SIMPLE keeps its pulse.
+                // One plate per dangerous tile, hotter the harder the best gun shoots. The count and the
+                // odds are on the hover card; on the board this only has to say "not there".
                 float heat = Util.Clamp((c.BestHit - 15) / 65f, 0f, 1f);   // ~15% -> floor, ~80%+ -> full
-                float a = 0.16f + 0.60f * heat;
-                Color fill = Raylib.Fade(Pal.Foe, a);
-                Color line = Raylib.Fade(Pal.FoeDk, Math.Min(0.9f, a + 0.20f));
-                const float bw = 3.5f, gap = 1.5f;
-                float baseY = r.Y + 18f, rx = r.X + r.Width - 6f;
-                for (int i = 0; i < tier; i++)
-                {
-                    float hgt = 4f + i * 4f;                                // 4 / 8 / 12 px
-                    var bar = new Rectangle(rx - (tier - i) * (bw + gap) + gap, baseY - hgt, bw, hgt);
-                    Raylib.DrawRectangleRec(bar, fill);
-                    Raylib.DrawRectangleLinesEx(bar, 0.8f, line);
-                }
-                // FLANK: a foot-rule the bars stand on — "your cover does nothing on this tile".
-                // A second, non-hue channel welded to the same glyph, so it can't read as a 4th bar.
-                if (c.Flanked)
-                {
-                    float wdt = tier * (bw + gap) + 1f;
-                    Raylib.DrawRectangleRec(new Rectangle(rx - wdt, baseY + 1.2f, wdt, 1.8f),
-                                            Raylib.Fade(Pal.Foe, Math.Min(0.95f, a + 0.25f)));
-                }
+                Raylib.DrawRectangleRec(new Rectangle(r.X + 5, r.Y + 5, r.Width - 10, r.Height - 10), Raylib.Fade(Pal.Foe, 0.04f + 0.17f * heat));
             }
     }
 
@@ -884,6 +790,9 @@ public static class Renderer
     /// The vent's STEAM, drawn above the figures beside DrawSmoke — because the thing it is
     /// telling you is exactly what smoke tells you: nothing sees through this tile. Same visual
     /// family on purpose (soft grey puffs), warmed a touch so it reads as steam off hot rock.
+    /// Thin rings over a faint column, the way the hologram draws everything else: a filled puff read
+    /// as a grey blob lying on the board. Ground the squad has never scanned shows nothing at all, and
+    /// a remembered vent keeps its still column, because it still blocks sight.
     static void DrawVentSteam(Game g, float t)
     {
         if (!Terrain.Enabled || !g.Grid.AnyVent) return;
@@ -891,18 +800,22 @@ public static class Renderer
             for (int y = 0; y < g.Grid.H; y++)
             {
                 if (g.Grid.Ground[x, y] != GroundKind.Vent) continue;
+                byte known = Vision.At(x, y);
+                if (known == Vision.Unseen) continue;
+                float k = known == Vision.Visible ? 1f : 0.45f;
                 var c = Util.TileCenter(x, y);
+                var ink = Pal.RGBA(226, 200, 188);
+                for (int i = 0; i < 4; i++)   // the column: opaque enough to say "nothing sees through here"
+                    Raylib.DrawCircleV(c + new Vector2(0, 4f - i * 8f), Cfg.Tile * (0.30f - i * 0.035f), Raylib.Fade(ink, 0.07f * k));
+                if (known != Vision.Visible) continue;
                 float ph = (x * 3 + y) * 0.83f;
-                float rise = (t * 13f + ph * 7f) % 30f;
-                float fade = 1f - rise / 30f;
-                float drift = MathF.Sin(t * 0.9f + ph) * 3.5f;
-                Raylib.DrawCircleV(c + new Vector2(drift, 2f - rise * 0.5f), Cfg.Tile * 0.40f,
-                                   Raylib.Fade(Pal.RGBA(198, 190, 184), 0.30f * fade));
-                Raylib.DrawCircleV(c + new Vector2(-drift * 0.7f, 8f - rise * 0.8f), Cfg.Tile * 0.30f,
-                                   Raylib.Fade(Pal.RGBA(176, 168, 164), 0.26f * fade));
-                // a low, always-present haze so the sight-blocker never disappears between puffs
-                Raylib.DrawCircleV(c + new Vector2(0, -2f), Cfg.Tile * 0.44f,
-                                   Raylib.Fade(Pal.RGBA(186, 178, 174), 0.20f));
+                for (int i = 0; i < 3; i++)   // and what rises through it
+                {
+                    float u = (t * 0.32f + ph + i / 3f) % 1f;
+                    var p = c + new Vector2(MathF.Sin(t * 0.9f + ph + i * 2.1f) * 3.5f, 6f - u * 32f);
+                    float r = Cfg.Tile * (0.13f + 0.15f * u);
+                    Raylib.DrawRing(p, r - 1.3f, r, 0, 360, 24, Raylib.Fade(ink, 0.55f * MathF.Sin(u * MathF.PI)));
+                }
             }
     }
 
@@ -918,7 +831,7 @@ public static class Renderer
             for (int y = 0; y < g.Grid.H; y++)
             {
                 int turns = g.Grid.Fire[x, y];
-                if (turns <= 0) continue;
+                if (turns <= 0 || Vision.At(x, y) == Vision.Unseen) continue;
                 var c = Util.TileCenter(x, y);
                 // life 0..1 from remaining turns: near 0 = guttering/dimmer/shorter
                 float life = Util.Clamp(turns / (float)Grid.FireTurns, 0.0f, 1f);
@@ -1266,7 +1179,7 @@ public static class Renderer
     }
     public static void DrawCodexGlyph(string cls, Vector2 p, Color c, float scale, float ang = 0f)
     {
-        // V3: the board now says TEAM with a chassis ring (closed+doubled friendly / broken
+        // V3: the board now says TEAM with a chassis ring (round friendly / diamond
         // hostile), so the field manual has to wear the same ring or the two drift apart —
         // which is the exact bug the HUNTER chevrons had. Only the LARGE presentation glyphs
         // (bestiary cards, class cards, offer cards) get it: the tiny 0.8-0.95 row glyphs sit
@@ -1281,13 +1194,39 @@ public static class Renderer
             }
             else
             {
-                for (int k = 0; k < 3; k++)
-                    Raylib.DrawRing(p, r - 1.8f, r + 0.6f, k * 120f + 16f, k * 120f + 104f, 18,
-                                    Raylib.Fade(c, 0.85f));
+                Raylib.DrawPolyLinesEx(p, 4, r + 4f, 0f, 2.2f, Raylib.Fade(c, 0.9f));
+                DrawClassGlyph(cls, p, c, r * 0.6f);
+                return;
             }
         }
         _codexGlyphStub.Cls = cls;
         DrawSilhouette(_codexGlyphStub, p, c, 1f, scale, ang);
+    }
+
+    /// The bare class glyph, upright, centred and fitted inside radius `r`: the board marker's.
+    /// The shapes are drawn off their own centre (a nose, a barrel), so each states where its middle
+    /// is along the facing and how far it reaches from there.
+    public static void DrawClassGlyph(string cls, Vector2 p, Color c, float r)
+    {
+        if (cls == null) return;
+        (float mid, float reach) = cls switch
+        {
+            "ASSAULT" => (3.5f, 9f), "RANGER" => (3f, 7f), "SHARPSHOOTER" or "SNIPER" => (5.5f, 12f),
+            "GUNNER" => (3f, 10f), "GRUNT" => (1.2f, 8f), "SCOUT" => (1.8f, 8f), "BRUISER" or "TURRET" => (2f, 10f),
+            "HOUND" => (3.5f, 8.5f), "HUNTER" => (4f, 7f), "LANCER" => (4f, 12f), "SCREENER" => (3f, 9f),
+            "CORPSMAN" or "MEDIC" => (0f, 6.5f), "SAPPER" => (0f, 7.5f), "SHIELD" => (0f, 9f), _ => (0f, 10f),
+        };
+        float s = r / reach;
+        p -= new Vector2(mid * s, 0);
+        _codexGlyphStub.Cls = cls;
+        DrawSilhouette(_codexGlyphStub, p, c with { A = 255 }, c.A / 255f, s, 0f);
+        if (cls == "SHIELD") Raylib.DrawRing(p - new Vector2(3f * s, 0), 9f * s, 11.5f * s, -60, 60, 16, c);
+        if (cls is "MEDIC" or "CORPSMAN")
+        {   // the cross is cut out of the body: its own ink on a light one, light on a dark one
+            var x = c.R + c.G + c.B > 200 ? Raylib.Fade(Pal.Bg, c.A / 255f) : Raylib.Fade(Color.White, c.A / 255f);
+            Raylib.DrawRectangleRec(new Rectangle(p.X - 1.1f * s, p.Y - 3.8f * s, 2.2f * s, 7.6f * s), x);
+            Raylib.DrawRectangleRec(new Rectangle(p.X - 3.8f * s, p.Y - 1.1f * s, 7.6f * s, 2.2f * s), x);
+        }
     }
 
     // A filled triangle that is robust to vertex winding: Raylib's DrawTriangle backface-culls by
@@ -1401,92 +1340,6 @@ public static class Renderer
         }
     }
 
-    /// P46 — a unit's own state, drawn around a screen ANCHOR: HP pips, the overwatch/brace badge,
-    /// the hunker mark, enemy ammo pips, the stance/suppression/rout/wavering tags, the elite name
-    /// and the VIP diamond. `View3D` passes the unit projected into
-    /// screen space.
-    ///
-    /// It does NOT include the status CHIP row — that is a deliberately LATE, opaque pass over all
-    /// figures (`DrawUnitStatusChips`), because a chip pill buried under a vertically adjacent body
-    /// is decision-critical state lost.
-    public static void DrawUnitBadges(Game g, Unit u, Vector2 p, bool elite, bool vip)
-    {
-        // hp pips
-        // FUL-7: the HP bar hides while DOWNED — a 0-HP bar under a countdown pill would lie
-        // twice (the pill row below owns the read: DOWN n / STABLE).
-        if (!u.Downed) DrawHpPips(u, p);
-
-        // status icons — W5: lifted to clear the enlarged (24px) body + the raised HP pips.
-        float ix = p.X - 10, iy = p.Y - 35;
-        if (u.OnOverwatch)
-        {
-            // UNDERTOW W2 — a BRACED watcher reads distinctly (green "BRC") from a lethal watch (accent "OW"):
-            // it disrupts rather than kills, so its badge shouldn't imply a kill-lane.
-            Color owc = u.OwBrace ? Pal.Good : Pal.Accent;
-            Raylib.DrawCircle((int)p.X, (int)(p.Y - 34), 6f, Raylib.Fade(owc, 0.25f));
-            Cfg.Text(u.OwBrace ? "BRC" : "OW", new Vector2((int)(p.X - (u.OwBrace ? 11 : 9)), (int)(p.Y - 39)), 10, 1f, owc);
-        }
-        if (u.Hunkered)
-            Raylib.DrawPoly(new Vector2(p.X, p.Y - 35), 4, 6f, 45f, Pal.Good);
-        // W2 THE OPPONENT ACTS — the enemy AMMO read. Running a hostile dry is a real tempo window
-        // (it spends its next action changing the mag instead of shooting), so it has to be BAITABLE
-        // rather than invisible: enemy ammo appeared nowhere in Hud.cs or Renderer.cs before this
-        // wave. The COUNT is a thin pip row tucked directly under the HP pips, in the only free band
-        // on the token (see ShowEnemyAmmo); the DRY state itself is a chip in DrawUnitStatusChips,
-        // because that is the late, opaque pass and the first version of this — a hand-rolled pill
-        // below the body — was silently overpainted by the chip row on any hostile carrying a status
-        // effect. Gated on Game.AiIdleFix: docs/DESIGN.md §5.1 makes the reload verb and its read ONE
-        // decision, so the dial must revert both or the claim is false.
-        if (ShowEnemyAmmo(u)) DrawEnemyAmmoPips(u, p);
-
-        // active ability stance tag (friendly) / suppression tag (enemy) — pushed out past the wider body
-        if (u.RunGun) Cfg.Text("R&G", new Vector2((int)(p.X + 18), (int)(p.Y - 34)), 11, 1f, Pal.Accent);
-        else if (u.Blitz) Cfg.Text("BLZ", new Vector2((int)(p.X + 18), (int)(p.Y - 34)), 11, 1f, Pal.Accent);
-        else if (u.Steady) Cfg.Text("AIM", new Vector2((int)(p.X + 18), (int)(p.Y - 34)), 11, 1f, Pal.Good);
-        if (u.Team == Team.Enemy && u.Suppress > 0)
-            Cfg.Text("SUPP", new Vector2((int)(p.X + 17), (int)(p.Y - 34)), 11, 1f, Pal.Foe);
-        // UNDERTOW W3 — a ROUTED (broken) enemy reads clearly: it's fleeing + shooting wild, so the
-        // player knows this threat is temporarily neutralized (the earned comeback beat).
-        if (u.Team == Team.Enemy && u.Routed > 0)
-            Cfg.Text("ROUT", new Vector2((int)(p.X + 17), (int)(p.Y - 34)), 11, 1f, Pal.Good);
-        // SIGNAL W8 — WAVERING: this pod is ONE KILL from breaking (Game.PodWavering — banner-held
-        // members are excluded so the mark never lies). Amber "WVR" + a jagged CRACK glyph on the
-        // figure's left (mutually exclusive with ROUT by definition; shape carries the meaning
-        // without hue per DESIGN.md 3.H, same doctrine as DrawStatusGlyph). The comeback lever,
-        // telegraphed: the player can PLAN the breaking kill instead of being surprised by it.
-        else if (u.Team == Team.Enemy && g.PodWavering(u))
-        {
-            Cfg.Text("WVR", new Vector2((int)(p.X - 39), (int)(p.Y - 39)), 11, 1f, Pal.Suspect);
-            DrawCrackGlyph(new Vector2(p.X - 46f, p.Y - 33f), Pal.Suspect);
-        }
-
-        // combat status effects: drawn in DrawUnitStatusChips as a LATE pass over all figures
-        // (SIGNAL W3 review) — an opaque chip pill must never be buried under an adjacent body.
-
-        // elite boss name / rage tag (uses the unit's actual name so mid-bosses read right).
-        // W5: a FRENZIED (second rage tier) breaker outranks the plain ENRAGED tag.
-        if (elite)
-        {
-            string tag = u.Frenzied ? u.Name + " FRENZIED" : (u.Enraged ? u.Name + " ENRAGED" : u.Name);
-            Cfg.Text(tag, new Vector2((int)(p.X - (int)Cfg.Measure(tag, 11, 1f).X / 2), (int)(p.Y - 42)), 11, 1f, Pal.Elite);
-        }
-
-        // VIP / captive marker: diamond + tag above the asset
-        if (vip)
-        {
-            bool caged = g.CaptiveLocked && u == g.Vip;
-            Color vc = caged ? Pal.RGBA(180, 184, 194) : Pal.VipGold;
-            Raylib.DrawPoly(new Vector2(p.X, p.Y - 39), 4, 5.5f, 45f, vc);
-            Raylib.DrawPolyLinesEx(new Vector2(p.X, p.Y - 39), 4, 5.5f, 45f, 1.5f, Pal.Txt);
-            string vtag = caged ? "CAPTIVE" : (u.Name == "CAPTIVE" ? "FREED" : "VIP");
-            Cfg.Text(vtag, new Vector2((int)(p.X - (int)Cfg.Measure(vtag, 12, 1f).X / 2), (int)(p.Y - 53)), 12, 1f, vc);
-            if (caged)   // cage bars over the figure
-                for (int i = -1; i <= 1; i++)
-                    Raylib.DrawLineEx(new Vector2(p.X + i * 6, p.Y - 12), new Vector2(p.X + i * 6, p.Y + 12),
-                                      1.5f, Raylib.Fade(Pal.Txt, 0.6f));
-        }
-    }
-
     /// W2: is the enemy AMMO read live for this unit? Hostiles only, real magazine, already in
     /// CONTACT (a dormant "?" pod must give nothing away), not a corpse — and only while
     /// `Game.AiIdleFix` is on, because docs/DESIGN.md §5.1 binds the read and the reload verb into a
@@ -1495,45 +1348,6 @@ public static class Renderer
     public static bool ShowEnemyAmmo(Unit u)
         => Game.AiIdleFix && u != null && u.Team == Team.Enemy && u.Weapon != null
            && u.Weapon.Clip > 0 && u.Alert == AlertLevel.Alert && !u.Downed;
-
-    /// W2: the hostile's remaining rounds, as a thin pip row in the 4px band between the HP pips
-    /// (which end at p.Y-26) and the top of the 24px body disc — HP above, ammo below, the same
-    /// stacking the player's own bottom bar uses. This band is the ONLY space on the token that
-    /// nothing else paints: below the body is `DrawUnitStatusChips`, which owns p.Y+24..+42 and
-    /// paints LATE (the first version of this row sat at p.Y+29 and was entirely inside that band),
-    /// and everything above p.Y-28 belongs to the overwatch badge, the hunker diamond and the
-    /// elite/VIP tags. Deliberately small — a supporting read, not a second HP bar. The ACTIONABLE
-    /// state (empty) is not here at all; it is the DRY chip, which cannot be overpainted.
-    static void DrawEnemyAmmoPips(Unit u, Vector2 p)
-    {
-        int clip = Math.Min(u.Weapon.Clip, 8);                    // a deep mag caps the row's width
-        int have = Math.Min(Math.Max(u.Ammo, 0), clip);
-        float totalW = clip * 5f - 2f;
-        float sx = p.X - totalW / 2f;
-        for (int i = 0; i < clip; i++)
-            Raylib.DrawRectangle((int)(sx + i * 5f), (int)(p.Y - 25f), 3, 3,
-                                 i < have ? Raylib.Fade(Pal.Foe, 0.95f) : Pal.RGBA(96, 106, 122));
-    }
-
-    static void DrawHpPips(Unit u, Vector2 p)
-    {
-        int max = u.MaxHp;
-        int per = max > 10 ? 2 : 1; // group hp if large
-        int segs = (int)MathF.Ceiling(max / (float)per);
-        float totalW = segs * 6f - 2f;
-        float sx = p.X - totalW / 2f;
-        float y = p.Y - 30f;   // W5: lifted to clear the enlarged (24px) body disc
-        for (int i = 0; i < segs; i++)
-        {
-            int hpAtSeg = (i + 1) * per;
-            bool full = u.Hp >= hpAtSeg;
-            bool partial = !full && u.Hp > i * per;
-            Color c = full || partial
-                ? (u.Team == Team.Player ? Pal.Good : Pal.Foe)
-                : Pal.RGBA(40, 48, 60);
-            Raylib.DrawRectangle((int)(sx + i * 6f), (int)y, 4, 4, c);
-        }
-    }
 
     static void DrawGrenade(Game g)
     {
@@ -1810,22 +1624,6 @@ public static class Renderer
             Raylib.DrawRectangleRec(Util.TileRect(zx, zy), Raylib.Fade(col, 0.16f));
             Raylib.DrawRectangleLinesEx(Util.TileRect(zx, zy), 1.4f, Raylib.Fade(col, 0.55f));
         }
-    }
-
-    static void DrawAim(Game g)
-    {
-        if (!g.AimMode || g.AimTarget == null || g.Selected == null) return;
-        var a = g.Selected.Pos;
-        var d = g.AimTarget.Pos;
-        Color col = g.AimValid ? Pal.Foe : Pal.TxtDim;
-        Raylib.DrawLineEx(a, d, 1.6f, Raylib.Fade(col, 0.55f));
-
-        float t = (float)Now();
-        float ang = t * 90f;
-        Raylib.DrawRing(d, 18, 21, ang, ang + 60, 16, col);
-        Raylib.DrawRing(d, 18, 21, ang + 120, ang + 180, 16, col);
-        Raylib.DrawRing(d, 18, 21, ang + 240, ang + 300, 16, col);
-        Raylib.DrawCircleLines((int)d.X, (int)d.Y, 24, Raylib.Fade(col, 0.6f));
     }
 
     // CROSSFIRE telegraph (Wave 2 mechanic made visible). The crossfire bonus (+aim/+crit when a

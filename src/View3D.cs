@@ -46,13 +46,15 @@ public static partial class View3D
     public const float PitchMin = 18f, PitchMax = 82f;
 
     /// The whole board at the opening angle. Bound to C (Game.ReframeCamera).
-    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = 1f; Pan = Vector2.Zero; _following = false; }
+    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = _openZoom = 1f; Pan = Vector2.Zero; _following = false; }
+    static float _openZoom = 1f;
 
     /// P70 — THE OPENING ANGLE. It was 52 degrees of tilt and NO orbit, and square-on to the grid an
     /// orthographic box shows its top and ONE face, so the board read as a plan drawing at any zoom
-    /// that fits a big map. 40 and 30 show a box's top and TWO faces, which is what makes a volume
-    /// read as a volume; 30 is two of the 15-degree orbit stops, so the orbit keys still land on it.
-    public const float DefaultPitch = 40f, DefaultYaw = 30f;
+    /// that fits a big map. An orbit shows a box's top and TWO faces, which is what makes a volume read
+    /// as a volume. It is one 15-degree stop and not two: a board is wide, so is the screen, and each
+    /// further stop turns more of that width into depth and shrinks every tile.
+    public const float DefaultPitch = 40f, DefaultYaw = 15f;
 
     /// Set by the harness (`SIGHTLINE_VIEW3DCAM`) so a staged camera survives mission setup.
     public static bool CameraPinned;
@@ -60,29 +62,37 @@ public static partial class View3D
     /// P70 — OPEN ON THE SQUAD. On the home board the whole board still fits at
     /// zoom 1; on a big one the camera comes in to roughly a home board's width of ground around
     /// the squad, because a whole 40-wide board at fit zoom is a map, not a place.
-    public static void FrameOnSquad(Grid g, List<Unit> squad)
+    /// `toward` (tile space) pulls the frame off the squad toward what the mission wants, as far as
+    /// leaves the squad comfortably in view: the first frame says where they are and which way to go.
+    public static void FrameOnSquad(Grid g, List<Unit> squad, Vector2? toward = null)
     {
         if (CameraPinned || g == null) return;
         ResetCamera();
         if (g.W <= 18 && g.H <= 11) return;
-        Zoom = Util.Clamp(g.W / 20f, ZoomMin, 2.4f);
+        Zoom = _openZoom = Util.Clamp(g.W / 20f, ZoomMin, 2.4f);
         int n = 0; float sx = 0f, sz = 0f;
         if (squad != null)
             foreach (var u in squad) if (u.Alive) { sx += u.X + 0.5f; sz += u.Y + 0.5f; n++; }
-        if (n > 0) Pan = new Vector2(sx / n - g.W * 0.5f, sz / n - g.H * 0.5f);
+        if (n > 0)
+        {
+            var at = new Vector2(sx / n, sz / n);
+            if (toward is Vector2 goal && goal != at)
+            {
+                float far = Vector2.Distance(goal, at);
+                at += (goal - at) / far * MathF.Min(far * 0.5f, 6f);
+            }
+            Pan = at - new Vector2(g.W, g.H) * 0.5f;
+        }
         ClampPan(g);
     }
 
-    /// How far the target may stray and still leave the view full of board.
-    ///
-    /// At zoom z the camera sees 1/z of the fitted extent, so the target can range over
-    /// (span - span/z) / 2 on each axis — EXACT at yaw 0 and a close approximation as the board
-    /// rotates under it. At zoom 1 it collapses to zero, which is correct rather than a special
-    /// case: the whole board is already on screen and there is nothing to pan to.
+    /// How far the target may stray. At zoom 1 the whole board is on screen and the answer is nowhere;
+    /// from about 1.45 on it may be any point of the board, so a squad in a corner can be looked at
+    /// square on, with its surroundings round it instead of the HUD.
+    public static float PanReach => Util.Clamp((Zoom - 1f) * 2.2f, 0f, 1f);
     public static void ClampPan(Grid g)
     {
-        float sx = MathF.Max(0f, g.W * 0.5f * (1f - 1f / MathF.Max(Zoom, 0.01f)));
-        float sz = MathF.Max(0f, g.H * 0.5f * (1f - 1f / MathF.Max(Zoom, 0.01f)));
+        float sx = g.W * 0.5f * PanReach, sz = g.H * 0.5f * PanReach;
         Pan = new Vector2(Util.Clamp(Pan.X, -sx, sx), Util.Clamp(Pan.Y, -sz, sz));
     }
 
@@ -252,6 +262,8 @@ public static partial class View3D
             float bandMidPx = Cfg.HudTopInset + band * 0.5f - Cfg.ScreenH * 0.5f;   // < 0: above centre
             target += screenUp * (bandMidPx * fovY / Cfg.ScreenH);
         }
+        Wire.Eye = dir;
+        Wire.PerPx = fovY / Cfg.ScreenH;
         return new Camera3D
         {
             Position = target + dir * 40f,   // ortho: distance affects only clipping/depth precision
@@ -294,10 +306,16 @@ public static partial class View3D
         // and reads as a doubled line rather than a scanned box. The box's twelve edges are what a
         // scan of a box actually tells you, so this primitive states them directly instead of
         // extracting them from a mesh whose chamfer is a lighting device.
-        if (_wire) { Wire.Box(centre, w, h, d, WireTint(_wireDim)); return; }
+        if (_wire)
+        {
+            var t = WireTint(_wireDim);
+            if (Holo) BoxLines(centre, w, h, d, t, Fade(t, CreaseBox * t.A / 255f)); else Wire.Box(centre, w, h, d, t);
+            return;
+        }
         // P70 — the hologram's two passes: bright edges, then a translucent body.
-        if (_holoPass == HoloLines) { Wire.Box(centre, w, h, d, _holoCol); return; }
-        if (_holoPass == HoloFill) { Raylib.DrawCube(centre, w, h, d, Fade(_holoCol, FillA)); return; }
+        if (_holoPass == HoloLines) { BoxLines(centre, w, h, d, _holoCol, Fade(_holoCol, CreaseBox)); return; }
+        if (_holoPass == HoloFill) { BoxFill(centre, w, h, d, _holoCol, FillA); return; }
+        if (_holoPass == HoloDepth) { BoxFill(centre, w, h, d, _holoCol, 1f); return; }
         // The bake only ever darkens, so tint with a LIFT: the lit top face then lands where the
         // old flat cap sat instead of a third under it.
         var tint = Pal.RGBA(Math.Min(255, top.R * 5 / 4), Math.Min(255, top.G * 5 / 4),
@@ -366,7 +384,8 @@ public static partial class View3D
     // bare relative path. If any mesh fails to resolve the whole kit is declared absent and every
     // call site falls back to the bevelled block — a missing asset must degrade the LOOK, never
     // drop terrain the player is standing behind.
-    static Model _tree, _crate, _wallHi, _wallLo, _wallDoor, _rock, _slag, _sign;
+    static Model _wallHi, _wallLo, _wallDoor;
+    static readonly Dictionary<string, Model> _kit = new();
     static bool _propsTried, _propsOk;
 
     static bool Props
@@ -375,61 +394,45 @@ public static partial class View3D
         {
             if (_propsTried) return _propsOk;
             _propsTried = true;
-            Model L(string n) => Raylib.LoadModel(Cfg.AssetPath($"assets/props/{n}.glb"));
-            _tree = L("tree"); _crate = L("crate");
+            _propsOk = true;
+            Model L(string n)
+            {
+                var m = Raylib.LoadModel(Cfg.AssetPath($"assets/props/{n}.glb"));
+                if (m.MeshCount == 0) _propsOk = false;
+                return m;
+            }
             _wallHi = L("wall_high"); _wallLo = L("wall_low"); _wallDoor = L("wall_door");
-            _rock = L("rock"); _slag = L("slag"); _sign = L("sign");   // P36 — the biome species
-            _propsOk = _tree.MeshCount > 0 && _crate.MeshCount > 0 && _wallHi.MeshCount > 0
-                    && _wallLo.MeshCount > 0 && _wallDoor.MeshCount > 0
-                    && _rock.MeshCount > 0 && _slag.MeshCount > 0 && _sign.MeshCount > 0;
+            foreach (var b in Biome.All)
+                foreach (bool high in new[] { true, false })
+                {
+                    string n = CoverModel(b.Name, high);
+                    if (!_kit.ContainsKey(n)) _kit[n] = L(n);
+                }
             if (!_propsOk)
                 Console.Error.WriteLine("VIEW3D: assets/props/*.glb did not load - falling back to blocks.");
             return _propsOk;
         }
     }
 
-    /// P36 — THE BIOME'S OWN COVER. C4 and P16 made five biomes MECHANICAL and P31 gave them a
-    /// ground layer, but every biome's COVER was the same crate: the room recoloured and the things
-    /// in it did not, which is RESONANCE V3's "forty-five grey widgets in a coloured room" wearing
-    /// a different hat.
-    ///
-    /// Returns the biome's species and the scale it wants, or a null model for "no species, use the
-    /// kit default". Only the biomes with an obvious vocabulary get one — STEEL is a depot, ASH is a
-    /// burn scar and TUNDRA is a snowfield, and a crate is the right answer in all three.
-    ///
-    /// **A SPECIES IS A CHANGE OF MATERIAL, NOT OF WHAT THE TILE DOES.** Every one of these is built
-    /// to the crate's envelope and swapped in on the same scale factors, so the silhouette a player
-    /// reads as "waist-high thing I can shoot over" is the same in every room. Nothing here is read
-    /// by `Grid`, `Ai` or `Combat`; `Grid.CoverSeed`, which picks the variant, is documented as
-    /// purely visual and is ignored by every rule.
-    /// The `Wire` cache key for whatever `BiomeSpecies` + the crate fallback just chose. It must
-    /// track that routing exactly: two different meshes under one key would hand the second one the
-    /// first one's edges, and the result — a boulder drawn with a tree's silhouette — is a bug that
-    /// looks like a style.
-    static string SpeciesKey(bool high)
+    /// The room's own cover: one prop per biome and height, so a player learns "in here, that shape is
+    /// what I hide behind" once. Every one of them fills about 0.86 of its tile and stands at the same
+    /// high or low height, so the SILHOUETTE RULE (over my head / at my waist) is the same in all
+    /// eight. Purely visual: nothing here is read by `Grid`, `Ai` or `Combat`.
+    public static string CoverModel(string biome, bool high) => biome switch
     {
-        switch (Scene?.Name)
-        {
-            case "VERDANT": return high ? "tree" : "crate";
-            case "ARID":    return "rock";
-            case "MAGMA":   return "slag";
-            case "NEON":    return "sign";
-            default:        return "crate";
-        }
-    }
+        "ARID"    => high ? "tank_high" : "bags_low",
+        "TUNDRA"  => high ? "hut_high" : "bladder_low",
+        "VERDANT" => high ? "tree" : "logs_low",
+        "ASH"     => high ? "ruin_high" : "slab_low",
+        "VOID"    => high ? "monolith_high" : "stump_low",
+        "NEON"    => high ? "kiosk_high" : "planter_low",
+        "MAGMA"   => high ? "cooler_high" : "crucible_low",
+        _         => high ? "ahu_high" : "ahu_low",
+    };
 
-    static Model BiomeSpecies(bool high, out float scale)
-    {
-        scale = high ? 1.45f : 0.95f;
-        switch (Scene?.Name)
-        {
-            case "VERDANT": if (!high) return default; scale = 1.25f; return _tree;
-            case "ARID":    scale = high ? 1.55f : 1.10f; return _rock;
-            case "MAGMA":   scale = high ? 1.30f : 0.92f; return _slag;
-            case "NEON":    scale = high ? 1.35f : 1.00f; return _sign;
-            default:        return default;
-        }
-    }
+    /// The yaw a prop stands at: grown and fallen things lie anyhow, built things stand square to the
+    /// room, in one of four directions.
+    static float PropYaw(int v) => Scene?.Name is "VERDANT" or "VOID" ? (v * 37) % 360 : (v % 4) * 90f;
 
     /// A stable, per-tile variant roll. `Grid.CoverSeed` is documented as "PURELY VISUAL: stable
     /// per-tile identity of the drawn cover VOLUME" — exactly the slot a prop choice belongs in,
@@ -437,9 +440,7 @@ public static partial class View3D
     static int Variant(Grid g, int x, int y) =>
         Math.Abs(g.CoverSeed[x, y] == Grid.NoSeed ? (x * 31 + y * 17) : g.CoverSeed[x, y]);
 
-    /// Cover, as an OBJECT rather than a cuboid. A tree IS high cover in a forest, so VERDANT's
-    /// blocks become trees; elsewhere a crate stack alternates with the plain block so a line of
-    /// cover stops reading as extruded wallpaper.
+    /// Cover, as an OBJECT rather than a cuboid. The block is only the fallback for a missing kit.
     static void CoverProp(Grid g, int x, int y, float baseY, bool high, float vf)
     {
         Color tint = Known(Biomed(high ? Pal.CoverHiTop : Pal.CoverLoTop), vf);
@@ -453,26 +454,20 @@ public static partial class View3D
         if (Props)
         {
             int v = Variant(g, x, y);
-            Model m; float sc;
-            var species = BiomeSpecies(high, out float speciesScale);
-            // The species is the ROOM's answer and wins where it exists; VERDANT's tree has always
-            // taken every high-cover tile and the other three do the same, because a landscape whose
-            // boulders are half crates reads as a landscape with crates in it.
-            if (species.MeshCount > 0) { m = species; sc = speciesScale; }
-            else if ((v & 1) == 0) { m = _crate; sc = high ? 1.45f : 0.95f; }
-            else { Solid(TileWorld(x, y, baseY + (high ? HighH : LowH) * 0.5f),
-                         high ? 0.92f : 0.86f, high ? HighH : LowH, high ? 0.92f : 0.86f, tint, tint); return; }
+            string key = CoverModel(Scene?.Name, high);
+            var m = _kit[key];
+            float sc = key == "tree" ? 1.25f : 1f;      // everything else is modelled at size
             if (_holoPass == HoloLines)
             {
-                Wire.Draw(SpeciesKey(high), m, TileWorld(x, y, baseY), Vector3.UnitY,
-                          (v * 37) % 360, Vector3.One * sc, _holoCol);
+                Wire.DrawFacing(key, m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
+                                _holoCol, Fade(_holoCol, CreaseProp));
                 return;
             }
-            if (_holoPass == HoloFill)
+            if (_holoPass == HoloFill || _holoPass == HoloDepth)
             {
                 Rlgl.DrawRenderBatchActive();
-                Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, (v * 37) % 360,
-                                   Vector3.One * sc, Fade(_holoCol, FillA * 1.4f));
+                Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, PropYaw(v),
+                                   Vector3.One * sc, Fade(_holoCol, FillA * 1.7f));
                 Rlgl.DrawRenderBatchActive();
                 return;
             }
@@ -481,12 +476,13 @@ public static partial class View3D
                 // THIS is where the extractor earns its keep: a tree, a boulder, a slag heap and a
                 // hoarding are all arbitrary meshes, and none of them was authored with a wireframe
                 // in mind. `Wire.For` turns any of them into a line set once, on first sight.
-                Wire.Draw(SpeciesKey(high), m, TileWorld(x, y, baseY), Vector3.UnitY,
-                          (v * 37) % 360, Vector3.One * sc, WireTint(_wireDim));
+                var wt = WireTint(_wireDim);
+                Wire.DrawFacing(key, m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
+                                wt, Fade(wt, CreaseProp * wt.A / 255f));
                 return;
             }
             Rlgl.DrawRenderBatchActive();
-            Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, (v * 37) % 360,
+            Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, PropYaw(v),
                                Vector3.One * sc, propTint);
             Rlgl.DrawRenderBatchActive();
             return;
@@ -698,7 +694,8 @@ public static partial class View3D
                 if (h > 0)
                 {
                     float ht = TierH * h;
-                    Solid(TileWorld(x, y, ht * 0.5f), 1f, ht, 1f,
+                    if (_wire && Holo) PlateauTile(g, x, y, WireTint(_wireDim), wire: true);
+                    else Solid(TileWorld(x, y, ht * 0.5f), 1f, ht, 1f,
                           Known(Biomed(Pal.HighSide), vf), Known(Biomed(((x + y) & 1) == 0 ? Pal.HighA : Pal.HighB), vf));
                     baseY = ht;
                 }
@@ -802,202 +799,6 @@ public static partial class View3D
             if (q.Y < SolidTop(g, tx, tz) - 0.03f) return false;
         }
         return true;
-    }
-
-    /// A soldier reads as a CHIP resting on the projection — a translucent disc floating just above
-    /// its tile with a light pooled underneath and its marker on the top face. Not a map pin: a pin
-    /// says "a location on a diagram", a chip says "a piece on a table", and the second is the thing
-    /// a hologram operator is looking at.
-    /// One soldier chip. Modelled as a shallow CUP, not a plain disc: an outer wall rising a little
-    /// above a recessed inner face. That lip is what makes it read as a machined token rather than a
-    /// coloured circle, and it is the shape that catches an edge highlight.
-    static void Chip(Grid g, Unit u, bool ghost)
-    {
-        bool friend = u.Team == Team.Player;
-        Color ring = u.IsVip ? Pal.VipGold : (friend ? Pal.Friend : Pal.Elite);
-        Color dk = u.IsVip ? Pal.VipDk : (friend ? Pal.FriendDk : Pal.EliteDk);
-
-        var w = ChipWorld(g, u);
-        float baseY = w.Y;
-        float cx = w.X, cz = w.Z;
-        float y = baseY + ChipFloat;
-
-        // A ring, made by overdraw: Raylib has no annulus, and DrawCylinderWires is not one either
-        // — it draws a vertical line per slice, which reads as gear teeth. That hatching WAS the
-        // prominent-lines artifact on the chip edges.
-        void Ring(float atY, float rad, float thick, Color c, float a, Color inner, float innerA)
-        {
-            Raylib.DrawCylinder(new Vector3(cx, atY, cz), rad, rad, 0.004f, 44, Fade(c, a));
-            Raylib.DrawCylinder(new Vector3(cx, atY + 0.003f, cz), rad - thick, rad - thick, 0.004f, 44, Fade(inner, innerA));
-        }
-
-        if (ghost)
-        {
-            // OUTLINES, NOT A FILLED FORM — and no hatching. Two clean rings and a whisper of fill
-            // say "someone is there, behind this" without competing with the chips you can see.
-            // Drawn a hair SMALLER than the solid: at identical size the ghost's silhouette survived
-            // around the rim of every VISIBLE chip too, which is the other half of the same artifact.
-            const float G = 0.94f;
-            float gr = ChipR * G;
-            Raylib.DrawCylinder(new Vector3(cx, y + 0.012f, cz), gr, gr, ChipH * G, 44, Fade(dk, 0.10f));
-            Ring(y + 0.012f, gr, 0.030f, ring, 0.50f, Pal.Bg, 0f);
-            Ring(y + ChipH * G, gr, 0.034f, ring, 0.62f, Pal.Bg, 0f);
-            Ring(y + ChipH * G + 0.006f, gr * 0.72f, 0.022f, ring, 0.30f, Pal.Bg, 0f);
-            return;
-        }
-
-        // light pooled on the tile: three stacked discs rather than one, so it falls off toward the
-        // edge instead of reading as a flat sticker
-        Raylib.DrawCylinder(new Vector3(cx, baseY + 0.055f, cz), 0.48f, 0.48f, 0.004f, 32, Fade(ring, 0.16f));
-        Raylib.DrawCylinder(new Vector3(cx, baseY + 0.060f, cz), 0.38f, 0.38f, 0.004f, 32, Fade(ring, 0.26f));
-        Raylib.DrawCylinder(new Vector3(cx, baseY + 0.065f, cz), 0.24f, 0.24f, 0.004f, 32, Fade(ring, 0.40f));
-
-        // The lip stays a drawn RING rather than lathed geometry: it is a highlight, and it is what
-        // keeps the chip legible at full-board zoom where the whole mesh is a few pixels tall.
-        Ring(y + 0.135f, ChipR * 0.885f, 0.048f, ring, 0.9f, dk, 0.95f);
-    }
-
-    static Model _chipModel;
-    static bool _chipReady;
-
-    /// Lazy because a mesh upload needs a live GL context, which does not exist at type init.
-    /// LoadModelFromMesh rather than a bare Mesh + Material: DrawModel sets up the material,
-    /// transform and shader state itself, where hand-rolled DrawMesh calls interleaved with rlgl's
-    /// batched primitives left state the batch then drew under — visible as huge coloured wedges at
-    /// exactly the yaws where more chips were occluded (so more batched ghost geometry preceded the
-    /// mesh draws). The mesh data was never wrong: 1728/1728 verts, bbox +-0.38, counts correct.
-    static void EnsureChipMesh()
-    {
-        if (_chipReady) return;
-        _chipModel = Raylib.LoadModelFromMesh(Mesh3D.Lathe(Mesh3D.ChipProfile, 48));
-        _chipReady = true;
-    }
-
-    /// THE 3D HALF — must be called INSIDE BeginMode3D. (It was not, the first time: the cylinder
-    /// calls landed outside the 3D pass and every chip silently vanished, leaving only the 2D
-    /// glyphs floating on an empty board. Raylib does not complain; it just draws nothing.)
-    ///
-    /// THE X-RAY PASS, and why it needs no shader. The obvious idea — a shader making the BLOCKS
-    /// translucent — is the wrong lever: it would mean you always see through walls, which throws
-    /// away the occlusion the view exists to give. The effect belongs on the CHIP.
-    ///
-    /// Two passes, ordered, and the result is exact PER PIXEL:
-    ///   1. GHOST with the depth test OFF, so it paints over whatever is in front of it.
-    ///   2. SOLID with the depth test ON, which covers the ghost everywhere the chip is genuinely
-    ///      visible and leaves it standing everywhere the chip is not.
-    /// So a chip half behind a wall is half solid and half x-ray, on the exact pixel boundary, with
-    /// no depth-function control (which Raylib does not expose) and no shader.
-    ///
-    /// Rlgl.DrawRenderBatchActive() before each state change is NOT optional: Raylib batches draw
-    /// calls, so flipping depth state without flushing applies it to geometry already queued.
-    /// P30 — A HOSTILE IS ONLY DRAWN WHERE THE SQUAD CAN SEE IT.
-    ///
-    /// The first build of the discovery layer gated TERRAIN and forgot the units, so on a big
-    /// board the enemy chips sat out in the black, plainly visible on ground nobody had scanned.
-    /// That does not merely leak information, it defeats the entire mechanic: an operator who can
-    /// see every hostile has no reason to care what the terrain memory says.
-    ///
-    /// VISIBLE only, never REMEMBERED: terrain that was seen an hour ago is still where it was,
-    /// but a soldier who was seen an hour ago has moved. Drawing a stale hostile at a stale tile
-    /// would be an outright lie rather than an honest memory. Friendlies are always drawn — HQ
-    /// knows where it sent its own people.
-    static bool Shown(Unit u) => Vision.Shows(u);
-
-    public static void DrawChips(Grid g, List<Unit> units)
-    {
-        Rlgl.DrawRenderBatchActive();
-        Rlgl.DisableDepthTest();
-        Rlgl.DisableDepthMask();     // the ghost must not write depth or it occludes the solid pass
-        foreach (var u in units) if (u.Alive && Shown(u)) Chip(g, u, ghost: true);
-        Rlgl.DrawRenderBatchActive();
-        Rlgl.EnableDepthMask();
-        Rlgl.EnableDepthTest();
-
-        foreach (var u in units) if (u.Alive && Shown(u)) Chip(g, u, ghost: false);
-
-        // MESH DRAWS GO TOGETHER, ONCE — never interleaved with batched primitives.
-        // Raylib has two drawing paths that do not mix freely: DrawCube/DrawCylinder queue into
-        // rlgl's vertex batch under the default shader, while DrawMesh binds its own VAO and shader
-        // and draws immediately. Interleaving them per-unit left the batch drawing under the mesh's
-        // shader state and painted huge garbage wedges across the frame. One flush, every mesh, one
-        // flush back is both correct and cheaper than 2N context switches.
-        EnsureChipMesh();
-        Rlgl.DrawRenderBatchActive();
-        foreach (var u in units)
-        {
-            if (!u.Alive || !Shown(u)) continue;
-            bool friend = u.Team == Team.Player;
-            Color dk = u.IsVip ? Pal.VipDk : (friend ? Pal.FriendDk : Pal.EliteDk);
-            var cw = ChipWorld(g, u);
-            Raylib.DrawModel(_chipModel, cw with { Y = cw.Y + ChipFloat }, 1f, Fade(dk, 0.97f));
-        }
-        Rlgl.DrawRenderBatchActive();
-    }
-
-    /// THE 2D HALF — the marker on each chip's top face, drawn after EndMode3D and therefore not
-    /// depth-tested, so it carries the occlusion test itself.
-    public static void DrawMarkers(Grid g, List<Unit> units, Camera3D cam)
-    {
-        Vector3 toCam = Vector3.Normalize(cam.Position - cam.Target);
-        var order = new List<Unit>(units);
-        order.Sort((a, b) => Vector3.Distance(cam.Position, ChipWorld(g, b))
-                            .CompareTo(Vector3.Distance(cam.Position, ChipWorld(g, a))));
-        Vector2 o = ToScreen(new Vector3(0, 0, 0), cam);
-        float px = Vector2.Distance(o, ToScreen(new Vector3(1, 0, 0), cam));
-
-        foreach (var u in order)
-        {
-            if (!u.Alive || !Shown(u)) continue;   // P30: no glyph for a hostile nobody can see
-            var cw = ChipWorld(g, u);
-            var top = cw with { Y = cw.Y + ChipFloat + ChipH + 0.05f };
-            // Paired with the x-ray pass below the glyph: an occluded chip keeps its identity but
-            // drops out of the foreground read, so you can see WHO is behind the wall without them
-            // competing with the units you actually have eyes on.
-            bool vis = VisibleFrom(g, top, toCam);
-            float a = vis ? 1f : 0.45f;
-
-            bool friend = u.Team == Team.Player;
-            Color ring = u.IsVip ? Pal.VipGold : (friend ? Pal.Friend : Pal.Elite);
-            Vector2 sp = ToScreen(top, cam);
-            string ini = string.IsNullOrEmpty(u.Name) ? "?" : u.Name.Substring(0, 1);
-            int fs = (int)MathF.Max(13f, px * 0.52f);
-            Vector2 m = Cfg.Measure(ini, fs, 1f);
-            Cfg.Text(ini, sp - m * 0.5f, fs, 1f, Fade(ring, a));
-        }
-    }
-
-    // ── P46 THE PIECE CARRIES ITS STATE ──────────────────────────────────────────────────────
-    /// A unit's own state — HP, ammo, stance, statuses — at the unit. For a hostile this is the only
-    /// place on screen that says any of it: the roster strip is friendlies only.
-    ///
-    /// TWO PASSES, and the second one is not tidiness: the status CHIP row is opaque, and an opaque
-    /// pill buried under a vertically adjacent body is decision-critical state lost. Both run
-    /// over a list sorted back-to-front.
-    public static void DrawUnitState(Game g, List<Unit> units, Camera3D cam)
-    {
-        var grid = g.Grid;
-        var order = new List<Unit>(units);
-        order.Sort((a, b) => Vector3.Distance(cam.Position, ChipWorld(grid, b))
-                            .CompareTo(Vector3.Distance(cam.Position, ChipWorld(grid, a))));
-
-        Vector2 Anchor(Unit u)
-        {
-            var cw = ChipWorld(grid, u);
-            return ToScreen(cw with { Y = cw.Y + ChipFloat + ChipH + 0.05f }, cam);
-        }
-
-        foreach (var u in order)
-        {
-            if (!u.Alive || !Shown(u)) continue;
-            bool friend = u.Team == Team.Player;
-            Renderer.DrawUnitBadges(g, u, Anchor(u),
-                                    u.Team == Team.Enemy && u.Cls == "ELITE", friend && u.IsVip);
-        }
-        foreach (var u in order)
-        {
-            if (!u.Alive || !Shown(u)) continue;
-            Renderer.DrawUnitStatusChips(g, u, Anchor(u));
-        }
     }
 
     /// One full projected frame. Caller owns BeginDrawing/EndDrawing.
@@ -1153,7 +954,7 @@ public static partial class View3D
         Zoom = 1f; Pan = new Vector2(9f, -9f); ClampPan(g);
         if (Pan != Vector2.Zero) fails.Add($"clamp: zoom 1 left pan at {Pan.X:0.0},{Pan.Y:0.0}");
         Zoom = 3f; Pan = new Vector2(999f, -999f); ClampPan(g);
-        float limX = g.W * 0.5f * (1f - 1f / 3f), limY = g.H * 0.5f * (1f - 1f / 3f);
+        float limX = g.W * 0.5f, limY = g.H * 0.5f;
         if (MathF.Abs(Pan.X - limX) > 0.01f || MathF.Abs(Pan.Y + limY) > 0.01f)
             fails.Add($"clamp: zoom 3 let pan reach {Pan.X:0.00},{Pan.Y:0.00} (limit {limX:0.00},{limY:0.00})");
 
@@ -1429,55 +1230,6 @@ public static partial class View3D
         Raylib.DrawTriangle3D(new(a, h, p), new(a, h, q), new(b, h, q), c);
         Raylib.DrawTriangle3D(new(a, h, p), new(b, h, q), new(b, h, p), c);
     }
-    static void GroundOutline(int x, int y, float h, float inset, Color c)
-    {
-        float a = x + inset, b = x + 1 - inset, p = y + inset, q = y + 1 - inset;
-        Raylib.DrawLine3D(new(a, h, p), new(b, h, p), c); Raylib.DrawLine3D(new(b, h, p), new(b, h, q), c);
-        Raylib.DrawLine3D(new(b, h, q), new(a, h, q), c); Raylib.DrawLine3D(new(a, h, q), new(a, h, p), c);
-    }
-
-    /// The interactive feedback a tactics game cannot be played without: where can I go, what will
-    /// I walk, what am I pointing at. Deliberately NOT a port of Renderer.cs's ~480 2D draw calls —
-    /// this is the short list that turns "a picture of a board" into "a board you can act on", and
-    /// everything else (roster, action bar, cards, numbers) is screen-space HUD that already works
-    /// unchanged because it never knew about the board's projection in the first place.
-    static void DrawOverlays(Game g)
-    {
-        float Top(int x, int y) => TierH * g.Grid.HeightAt(x, y) + 0.03f;
-
-        // MOVE RANGE — every tile the selected soldier can reach this turn.
-        if (g.MoveCost != null && g.Selected != null)
-            for (int y = 0; y < g.Grid.H; y++)
-                for (int x = 0; x < g.Grid.W; x++)
-                {
-                    if (g.MoveCost[x, y] < 0) continue;
-                    if (Vision.At(x, y) == Vision.Unseen) continue;
-                    bool dash = g.MoveCost[x, y] > g.Selected.MoveBudget;   // second-action reach
-                    // Quiet FILL, legible EDGE. The move overlay is a plate lying on lit geometry,
-                    // so a heavy alpha buries the terrain this view exists to show. Carry the
-                    // information in the outline and let the fill only group it.
-                    var c = dash ? Fade(Pal.Accent, 0.07f) : Fade(Pal.Friend, 0.09f);
-                    GroundQuad(x, y, Top(x, y), 0.08f, c);
-                    GroundOutline(x, y, Top(x, y) + 0.002f, 0.08f, Fade(dash ? Pal.Accent : Pal.Friend, 0.30f));
-                }
-
-        // PATH PREVIEW — the actual walk, not a straight line to the cursor.
-        if (g.PathPreview.Count > 0)
-        {
-            Vector3 prev = default; bool have = false;
-            foreach (var (px, py) in g.PathPreview)
-            {
-                var pt = new Vector3(px + 0.5f, Top(px, py) + 0.04f, py + 0.5f);
-                if (have) Raylib.DrawLine3D(prev, pt, Pal.Accent);
-                Raylib.DrawCube(pt, 0.10f, 0.02f, 0.10f, Pal.Accent);
-                prev = pt; have = true;
-            }
-        }
-
-        // HOVER — the tile under the cursor, always drawn last so it wins.
-        if (g.HoverValid)
-            GroundOutline(g.HoverX, g.HoverY, Top(g.HoverX, g.HoverY) + 0.006f, 0.02f, Pal.Txt);
-    }
 
     // ══════════════════ P34 — THE BOARD-PIXEL BRIDGE ══════════════════
     /// The whole `Fx` layer and every `Anim` draw in this game work in BOARD-PIXEL space: the 2D
@@ -1581,6 +1333,8 @@ public static partial class View3D
         Vision.Stamp = g.Turn;          // P39: the clock a memory's AGE is measured against
         Vision.Refresh(g.Grid, AllUnits(g));
         g.RefreshContacts();            // P70: what a soldier can shoot is on the picture
+        TrackSightings(g.Enemies);
+        _live = g;
         // Give cover that appeared since the last frame (a barricade, a wall shot down to rubble)
         // its visual identity. Idempotent, so no stamping site has to remember; `Variant` reads it.
         g.Grid.SeedCoverVolumes();
@@ -1595,6 +1349,9 @@ public static partial class View3D
         Raylib.EndMode3D();
         DrawMarkers(g.Grid, AllUnits(g), cam);
         DrawUnitState(g, AllUnits(g), cam);
+        DrawBeacons(g, cam);
+        DrawSightLines(g, cam);
+        DrawShields(g, cam);
         DrawFxLayer(g, cam);
     }
 
@@ -1827,7 +1584,7 @@ public static partial class View3D
         // every glyph in the game for one cosmetic character.
         if (MathF.Abs(YawDeg - DefaultYaw) > 0.5f) parts.Add($"YAW {YawDeg:0} DEG");
         if (MathF.Abs(PitchDeg - DefaultPitch) > 0.5f) parts.Add($"TILT {PitchDeg:0} DEG");
-        if (Zoom > 1.01f) parts.Add($"x{Zoom:0.0}");
+        if (MathF.Abs(Zoom - _openZoom) > 0.01f) parts.Add($"x{Zoom:0.0}");
         if (parts.Count == 0) return;
 
         string line = string.Join("   ", parts) + "   [C] RESET";

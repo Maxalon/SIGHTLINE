@@ -13,7 +13,8 @@ Built from six independent reviews (`docs/review-2026-12/`). The owner left the 
 list to open work; write what happened in `docs/DEVLOG.md`.
 
 - [x] 0. **3D ONLY.** The flat view, its camera and its switch are deleted.
-- [ ] 1. **THE BOARD SPEAKS IN 3D.** Unit markers (class glyph, team by shape, selected / dormant /
+- [x] 1. **THE BOARD SPEAKS IN 3D.** (DEVLOG V1. Left: much of a big board's opening frame is dark; ARID high
+      cover is close to barrel amber; MAGMA threat plates are weak; an autoplay that DRAWS belongs in the sweep.) Unit markers (class glyph, team by shape, selected / dormant /
       suspicious / alert / spent / downed, facing), reach and dash contours, cover shields, sight lines,
       objective beacons with off-screen arrows, readable world text, hidden-line cleanup, tutorial copy.
 - [x] 2. **NOTHING STEALS A RUN.** RESCUE/STEAL boarding traps, fog leaks, vanished old saves, reload
