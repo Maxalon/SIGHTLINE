@@ -6943,6 +6943,7 @@ public partial class Game
             {
                 Cfg.UiScale = ui;
                 scaleIdx = Array.IndexOf(Display.UiScaleLevels, ui);
+                foreach (var row in Upgrades.All) if (row.Kind is UpKind.Verb or UpKind.Spec && !Hud.SpecCardFits(row)) fails.Add($"choice card at x{ui}: {row.Name} runs into SELECT");
                 string S = $"@{(int)(ui * 100)}%";
 
                 // ---- (A) the MID-RUN FIELD DOCTRINE card ------------------------------------

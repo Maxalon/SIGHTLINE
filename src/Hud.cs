@@ -6614,7 +6614,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleLinesEx(dossier, 1f, Pal.PanelBd);
         DrawDossier(off.Unit, x + 34, y + 98, w - 68);
 
-        int cw = (w - 60) / 2, ch = 178, cy = y + 196, gap = 20;
+        int cw = SpecCardW, ch = SpecCardH, cy = y + 196, gap = 20;
         SpecBtnA = new Rectangle(x + 20, cy, cw, ch);
         SpecBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
         DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A));
@@ -6623,6 +6623,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string foot = "This choice is permanent for this soldier";
         Cfg.Text(foot, new Vector2(x + w / 2 - (int)Cfg.Measure(foot, 12, 1f).X / 2, y + h - 26), 12, 1f, Pal.TxtDim);
     }
+
+    const int SpecCardW = 310, SpecCardH = 208;
+    static string SpecCardText(Up row) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text;
+    /// The words end above the SELECT line.
+    public static bool SpecCardFits(Up row) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row), 13, SpecCardW - 24) * 17 <= SpecCardH - 30;
 
     static void DrawSpecCard(Rectangle r, UpId id)
     {
@@ -6643,7 +6648,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(flines[li], 12, 1f).X / 2), fy + li * 16),
                 12, 1f, hover ? Pal.Accent : Pal.VipGold);
 
-        string desc = row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text;
+        string desc = SpecCardText(row);
         var dlines = WrapText(desc, 13, (int)r.Width - 24);
         int dy0 = fy + flines.Count * 16 + 10;
         for (int li = 0; li < dlines.Count; li++)
