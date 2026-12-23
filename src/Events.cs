@@ -473,7 +473,7 @@ public static class EventCatalog
                 {
                     rec.Rank = 2;
                     // a free perk: install the first perk the recruit doesn't have
-                    foreach (var p in PerkDef.All) if (!rec.HasPerk(p)) { rec.Perks.Add(p); break; }
+                    foreach (var p in PerkDef.All) if (!rec.Perks.Contains(p)) { rec.Perks.Add(p); break; }
                 }
                 run.Squad.Add(rec);
                 return $"{rec.Name} ({rec.Cls}) joins the squad" + (o.Veteran ? " as a veteran" : "");
@@ -609,7 +609,7 @@ public static class EventCatalog
     }
     static Unit SoldierLackingMod(Run run, WeaponMod m)
     {
-        foreach (var u in run.Squad) if (!u.HasMod(m)) return u;
+        foreach (var u in run.Squad) if (!u.WeaponMods.Contains(m)) return u;
         return null;
     }
     static Unit SoldierLackingTrait(Run run, Trait t)

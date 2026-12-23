@@ -205,7 +205,7 @@ public partial class Game
                 if (!u.Alive) continue;
                 u.Ammo = u.Weapon.Clip;
                 // grenade resupply every 3rd wave (a breather between escalations)
-                if ((Wave + 1) % 3 == 0) u.Grenades = Math.Max(u.Grenades, 1 + u.BonusGrenades + (u.HasPerk(Perk.Bandolier) ? 1 : 0));
+                if ((Wave + 1) % 3 == 0) u.Grenades = Math.Max(u.Grenades, Upgrades.Grenades(u));
                 // FUL-7: the breather gets DOWNED survivors back up at the mend value (floored at
                 // 1 — deep-stand mend decay must never revive at 0), and the once-per-battle down
                 // budget resets with the wave (each wave is a fresh battle; the in-wave anti-

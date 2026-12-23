@@ -182,7 +182,7 @@ public partial class Game
             case AbilityKind.Pin:
             {
                 if (!CanAbility(u)) return;
-                int radius = u.HasSpec(Spec.AreaDenial) ? 2 : u.HasSpec(Spec.Bulwark) ? 0 : 1;
+                int radius = 1 + Upgrades.Sum(u, Stat.PinRadius);
                 var body = Players.Where(p => p.Alive && !p.Downed && p != u).ToList();
                 float Fire() => body.Sum(p => Incoming(p, p.X, p.Y, p.FiredThisTurn && !p.MovedAfterFire, p.Hunkered, null));
                 float fire0 = Fire();
@@ -203,7 +203,7 @@ public partial class Game
             case AbilityKind.Slipstream:
             {
                 if (!CanAbility(u)) return;
-                int left = u.ActionsLeft - (u.HasSpec(Spec.Pathfinder) ? 0 : 1);
+                int left = u.ActionsLeft - (1 + Upgrades.Sum(u, Stat.SlipCost));
                 bool amb = u.FiredFromConcealment;
                 foreach (var t in tiles)
                 {
@@ -232,7 +232,7 @@ public partial class Game
                     if (p.Downed) { v = 14f; h = 0; }          // a soldier back is a soldier kept
                     else
                     {
-                        int amount = Math.Min(u.HasSpec(Spec.CombatMedic) ? Unit.PatchHeal - 1 : Unit.PatchHeal, p.MaxHp - p.Hp);
+                        int amount = Math.Min(Unit.PatchHeal + Upgrades.Sum(u, Stat.PatchHeal), p.MaxHp - p.Hp);
                         float before = Incoming(p, p.X, p.Y, p.FiredThisTurn && !p.MovedAfterFire, p.Hunkered, null);
                         int hp = p.Hp; p.Hp += amount;
                         float after = Incoming(p, p.X, p.Y, p.FiredThisTurn && !p.MovedAfterFire, p.Hunkered, null);

@@ -201,17 +201,13 @@ public class Weapon
         RangeBonus = 0; Scoped = false;
         if (mods == null) return;
         foreach (var m in mods)
-            switch (m)
-            {
-                case WeaponMod.Scope:
-                    AimBonus += WeaponModDef.ScopeAim; Scoped = true; break;
-                case WeaponMod.ExtendedMag:
-                    Clip += WeaponModDef.MagClip; break;
-                case WeaponMod.HollowPoint:
-                    CritBase += WeaponModDef.HollowCrit; DmgMin += WeaponModDef.HollowDmg; DmgMax += WeaponModDef.HollowDmg; break;
-                case WeaponMod.Stabilizer:
-                    AimBonus += WeaponModDef.StabilizerAim; RangeBonus += WeaponModDef.StabilizerRange; break;
-            }
+        {
+            var id = UpIds.Of(m); int dmg = Upgrades.Flat(id, Stat.Damage);
+            AimBonus += Upgrades.Flat(id, Stat.WeaponAim); CritBase += Upgrades.Flat(id, Stat.WeaponCrit);
+            DmgMin += dmg; DmgMax += dmg;
+            Clip += Upgrades.Flat(id, Stat.Clip); RangeBonus += Upgrades.Flat(id, Stat.Range);
+            if (m == WeaponMod.Scope && Upgrades.Works(id)) Scoped = true;
+        }
     }
 
     static Weapon New(string name, WeaponKind k, int dmgMin, int dmgMax, int aimBonus, int critBase, int clip)
@@ -313,14 +309,23 @@ public class Unit
     public string CustomTag;
 
     // promotion perks (persist across the run); pick one per rank-up
-    public System.Collections.Generic.List<Perk> Perks = new();
-    public bool HasPerk(Perk p) => Perks.Contains(p);
+    /// Everything this soldier has been given, in order: talents, the fork, weapon mods. Persisted.
+    /// Perks, WeaponMods and Spec below are the old enums' views of it.
+    public System.Collections.Generic.List<UpId> Ups = new();
+    /// Owned AND working: SIGHTLINE_UPOFF switches rows off here. "Is it owned" asks the list.
+    public bool HasUp(UpId id) => Ups.Count > 0 && Ups.Contains(id) && Upgrades.Works(id);
+    public UpView<Perk> Perks => new(Ups);
+    public bool HasPerk(Perk p) => HasUp(UpIds.Of(p));
 
     // CLASS SPECIALIZATION FORK (W2): the soldier's chosen fork (persists across the run; one-time
     // pick at SpecRank). Spec.None = not yet specialized (rookies + old saves). Every fork read gates
     // on HasSpec(Spec.X) and is inert on None.
-    public Spec Spec = Spec.None;
-    public bool HasSpec(Spec s) => Spec == s;
+    public Spec Spec
+    {
+        get { foreach (var id in Ups) if ((int)id is > UpIds.SpecBase and < 400) return (Spec)((int)id - UpIds.SpecBase); return Spec.None; }
+        set { Ups.RemoveAll(id => (int)id is > UpIds.SpecBase and < 400); if (value != Spec.None) Ups.Add(UpIds.Of(value)); }
+    }
+    public bool HasSpec(Spec s) => s == Spec.None ? Spec == Spec.None : HasUp(UpIds.Of(s));
     public bool IsSpecialized => Spec != Spec.None;
     public const int SpecRank = 2;          // Run.Ranks[2] == "CORPORAL" — the first real promotion (KillReq[2]=3)
     // HEADHUNTER (Sharpshooter fork): a foe MARKED by a Headhunter takes squad-wide +crit (only this
@@ -331,8 +336,8 @@ public class Unit
     // Bought at the barracks shop; baked into Weapon.ApplyMods so the effect flows through
     // every combat read. Persisted by SaveGame (as a list of ints). Each mod is one-per-soldier
     // (a soldier can own each upgrade once); HasMod gates re-purchase + the shop affordability.
-    public System.Collections.Generic.List<WeaponMod> WeaponMods = new();
-    public bool HasMod(WeaponMod m) => WeaponMods.Contains(m);
+    public UpView<WeaponMod> WeaponMods => new(Ups);
+    public bool HasMod(WeaponMod m) => HasUp(UpIds.Of(m));
     /// Install a weapon mod (no-op if already owned) and re-bake the weapon's effective stats.
     public void InstallMod(WeaponMod m)
     {
@@ -383,7 +388,7 @@ public class Unit
         // per-mission Combat.RunBoons static (this is the ONE chokepoint every ignition path routes
         // through: fire step-in, TickHazards re-ignition, incendiary splash, grenade/barrel burns).
         // Team-gated so a burning ENEMY is never spared.
-        if (k == StatusKind.Burning && Team == Team.Player && Combat.RunBoons.Contains(Boon.Pyromaniacs)) return;
+        if (k == StatusKind.Burning && Team == Team.Player && Combat.HasRunBoon(Boon.Pyromaniacs)) return;
         foreach (var s in Statuses) if (s.Kind == k) { s.Turns = Math.Max(s.Turns, turns); return; }
         Statuses.Add(new Status { Kind = k, Turns = turns });
     }
@@ -700,12 +705,9 @@ public class Unit
     // shot Guardian (a) negates the -10 reaction aim penalty (GuardianReactAim, applied in Resolve
     // since the penalty lives in Game's aimMod) and (b) lands a big crit bonus (GuardianReactCrit,
     // applied in ComputeOdds) — so Reflexes makes overwatch HIT, Guardian makes it HURT.
+    public const int ReflexesReactAim  = 75;  // Reflexes: a reaction rarely misses
     public const int GuardianReactAim  = 10;  // cancels the standard -10 overwatch reaction penalty
     public const int GuardianReactCrit = 30;  // overwatch reactions crit hard (caught mid-move, exposed)
-    // GuardianAim is read by Game's overwatch path (reactMod). It's kept at 0 now: Guardian's whole
-    // effect lives in Combat (Resolve cancels the penalty, ComputeOdds adds the crit) so there's one
-    // source of truth and no double-counted aim. Don't drop it — Game.cs still references the symbol.
-    public const int GuardianAim = 0;
     // HARDENED (reworked): a real TANK durability perk. The old flat "-1 damage" was a dead pick (the
     // graze floor already caps grazes at 1 and the fragile-floor already stops full-HP one-shots, so it
     // saved ~1). New effect: -1 off every hit AND an extra cut vs CRITS — crits are the spiky shots that
@@ -822,16 +824,9 @@ public static class PerkDef
     // and mutually exclusive: EXECUTIONER (finisher, +crit vs sub-half-HP) vs FIRST STRIKE
     // (opener, +crit vs full-HP). Cut perks keep their enum members + Name/Code/Desc so any
     // already-saved soldier that owns one still loads and reads correctly.
-    public static readonly Perk[] All =
-    {
-        Perk.LockOn, Perk.Hardened, Perk.Reflexes, Perk.Bandolier, Perk.CloseQuarters,
-        Perk.Marksman, Perk.Tank, Perk.Sprinter, Perk.Adrenal,
-        Perk.Executioner, Perk.Guardian, Perk.CoolHeaded,
-        Perk.GiantSlayer,
-        Perk.Bulwark,
-        Perk.Skirmisher, Perk.Gunslinger,   // TEMPO wave 5: the two ways to spend the post-shot action
-        Perk.Vantage, Perk.Breaker, Perk.Siegebreaker,  // HORIZON wave 6: elevation / pin-punish / anti-turtle
-    };
+    // (Derived: the talent rows that are not Retired, in table order. The draw order depends on it.)
+    public static readonly Perk[] All = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(
+        System.Linq.Enumerable.Where(Upgrades.All, u => u.Kind == UpKind.Talent && !u.Retired && (int)u.Id < UpIds.BoonBase), u => (Perk)((int)u.Id - UpIds.PerkBase)));
 
     /// P26: is this perk still OFFERED, i.e. can a soldier ever acquire it? DERIVED from All rather
     /// than written down a second time — the retired crit cluster (Deadeye / Opportunist /
@@ -846,61 +841,9 @@ public static class PerkDef
     /// The label the FIELD MANUAL appends to a perk it can no longer offer.
     public const string RetiredTag = "[RETIRED - no longer offered]";
 
-    public static string Name(Perk p) => p switch
-    {
-        Perk.LockOn => "LOCK-ON",
-        Perk.Hardened => "HARDENED",
-        Perk.Reflexes => "REFLEXES",
-        Perk.Bandolier => "BANDOLIER",
-        Perk.CloseQuarters => "CLOSE QUARTERS",
-        Perk.Marksman => "MARKSMAN",
-        Perk.Deadeye => "DEADEYE",
-        Perk.Tank => "TANK",
-        Perk.Sprinter => "OUTRUNNER",
-        Perk.Adrenal => "MOMENTUM",
-        Perk.Executioner => "EXECUTIONER",
-        Perk.Guardian => "GUARDIAN",
-        Perk.CoolHeaded => "COOL-HEADED",
-        Perk.Opportunist => "OPPORTUNIST",
-        Perk.PointBlank => "POINT BLANK",
-        Perk.GiantSlayer => "FIRST STRIKE",
-        Perk.Bulwark => "PLATING",
-        Perk.Vanguard => "VANGUARD",
-        Perk.Skirmisher => "SKIRMISHER",
-        Perk.Gunslinger => "GUNSLINGER",
-        Perk.Vantage => "VANTAGE",
-        Perk.Breaker => "BREAKER",
-        Perk.Siegebreaker => "SIEGEBREAKER",
-        _ => "PERK",
-    };
+    public static string Name(Perk p) => Upgrades.Of(UpIds.Of(p))?.Name ?? "PERK";
 
-    public static string Code(Perk p) => p switch
-    {
-        Perk.LockOn => "LCK",
-        Perk.Hardened => "HRD",
-        Perk.Reflexes => "RFX",
-        Perk.Bandolier => "BND",
-        Perk.CloseQuarters => "CQB",
-        Perk.Marksman => "MRK",
-        Perk.Deadeye => "DDE",
-        Perk.Tank => "TNK",
-        Perk.Sprinter => "OUT",
-        Perk.Adrenal => "MOM",
-        Perk.Executioner => "EXC",
-        Perk.Guardian => "GRD",
-        Perk.CoolHeaded => "CLH",
-        Perk.Opportunist => "OPP",
-        Perk.PointBlank => "PBK",
-        Perk.GiantSlayer => "FST",
-        Perk.Bulwark => "PLT",
-        Perk.Vanguard => "VAN",
-        Perk.Skirmisher => "SKR",
-        Perk.Gunslinger => "GUN",
-        Perk.Vantage => "VNT",
-        Perk.Breaker => "BRK",
-        Perk.Siegebreaker => "SGE",
-        _ => "?",
-    };
+    public static string Code(Perk p) => Upgrades.Of(UpIds.Of(p))?.Code ?? "?";
 
     /// FUL-1: parse a SIGHTLINE_PERK env value (case-insensitive telemetry CODE, e.g. "RFX")
     /// to a Perk; unknown/null => null. Mirrors ContractDef.Parse so the Program.cs probe
@@ -915,33 +858,7 @@ public static class PerkDef
         return null;
     }
 
-    public static string Desc(Perk p) => p switch
-    {
-        Perk.LockOn => "+15 aim vs flanked targets",   // FUL-3: was "exposed" — stale since the UNDERTOW W5 de-superset (Combat gates on flanked)
-        Perk.Hardened => "-1 damage taken, and -3 more from crits (tank)",
-        Perk.Reflexes => "overwatch shots rarely miss",
-        Perk.Bandolier => "+1 grenade each mission",
-        Perk.CloseQuarters => "+15 aim within 4 tiles",
-        Perk.Marksman => "+15 aim beyond 7 tiles",
-        Perk.Deadeye => "+15 crit chance",
-        Perk.Tank => "+3 max HP",
-        Perk.Sprinter => "+1 mobility, and moving never draws overwatch fire",
-        Perk.Adrenal => "a kill on your turn refunds +1 action (once per turn)",
-        Perk.Executioner => "+25 crit vs targets below half HP (finisher)",
-        Perk.Guardian => "overwatch reactions ignore the aim penalty + crit hard",
-        Perk.CoolHeaded => "enemies shooting you take -8 aim; immune to Disoriented",
-        Perk.Opportunist => "+18 crit vs flanked targets (out-positioned their cover)",
-        Perk.PointBlank => "+20 crit within 2 tiles",
-        Perk.GiantSlayer => "+15 crit vs full-HP targets (alpha strike on a fresh foe)",
-        Perk.Bulwark => "-2 damage from every hit while at/above half HP (ablative plating)",
-        Perk.Vanguard => "+28 crit vs adjacent flanked targets (breach and finish)",
-        Perk.Skirmisher => "after you fire, your move this turn draws no overwatch (shoot, then slip away)",
-        Perk.Gunslinger => "your rushed second shot each turn fires at full aim (double-tap)",
-        Perk.Vantage => "+15 crit while firing from high ground (hold the vantage)",
-        Perk.Breaker => "+20 crit vs a suppressed or pinned target (punish the pinned)",
-        Perk.Siegebreaker => "+15 aim vs a hunkered target (dig them out)",
-        _ => "",
-    };
+    public static string Desc(Perk p) => Upgrades.Of(UpIds.Of(p))?.Text ?? "";
 }
 
 /// Names + codes + descriptions for CLASS SPECIALIZATION FORKS (W2), and the per-class option pairs.
@@ -949,76 +866,17 @@ public static class PerkDef
 public static class SpecDef
 {
     /// The 2 forks offered to a soldier of class `cls` (empty if the class has no fork table).
-    public static Spec[] OptionsFor(string cls) => cls switch
-    {
-        "ASSAULT"      => new[] { Spec.Breacher,    Spec.Juggernaut },
-        "RANGER"       => new[] { Spec.Phantom,     Spec.Pathfinder },
-        "SHARPSHOOTER" => new[] { Spec.Sentinel,    Spec.Headhunter },
-        "GUNNER"       => new[] { Spec.AreaDenial,  Spec.Bulwark    },
-        "CORPSMAN"     => new[] { Spec.FieldSurgeon, Spec.CombatMedic },
-        _ => System.Array.Empty<Spec>(),
-    };
+    public static Spec[] OptionsFor(string cls) => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(
+        System.Linq.Enumerable.Where(Upgrades.All, u => u.Kind == UpKind.Spec && u.Classes == cls), u => (Spec)((int)u.Id - UpIds.SpecBase)));
 
-    public static string Name(Spec s) => s switch
-    {
-        Spec.Breacher     => "BREACHER",
-        Spec.Juggernaut   => "JUGGERNAUT",
-        Spec.Phantom      => "PHANTOM",
-        Spec.Pathfinder   => "PATHFINDER",
-        Spec.Sentinel     => "SENTINEL",
-        Spec.Headhunter   => "HEADHUNTER",
-        Spec.AreaDenial   => "AREA DENIAL",
-        Spec.Bulwark      => "ANCHOR",            // distinct display name from Perk.Bulwark ("PLATING")
-        Spec.FieldSurgeon => "FIELD SURGEON",
-        Spec.CombatMedic  => "COMBAT MEDIC",
-        _ => "SPEC",
-    };
+    public static string Name(Spec s) => Upgrades.Of(UpIds.Of(s))?.Name ?? "SPEC";
 
-    public static string Code(Spec s) => s switch
-    {
-        Spec.Breacher     => "BRC",
-        Spec.Juggernaut   => "JUG",
-        Spec.Phantom      => "PHN",
-        Spec.Pathfinder   => "PTH",
-        Spec.Sentinel     => "SNT",
-        Spec.Headhunter   => "HHT",
-        Spec.AreaDenial   => "ADN",
-        Spec.Bulwark      => "ANC",
-        Spec.FieldSurgeon => "SRG",
-        Spec.CombatMedic  => "MED",
-        _ => "?",
-    };
+    public static string Code(Spec s) => Upgrades.Of(UpIds.Of(s))?.Code ?? "?";
 
-    public static string Desc(Spec s) => s switch
-    {
-        Spec.Breacher     => "GRAPPLE also staggers: the foe loses overwatch + hunker and takes chip damage",
-        Spec.Juggernaut   => "+2 innate armor, but GRAPPLE reach drops to adjacent only (must close in)",
-        Spec.Phantom      => "after a SLIPSTREAM, your next shot strikes from ambush (+aim/+crit)",
-        Spec.Pathfinder   => "SLIPSTREAM is truly free (0 actions) and cools down faster (3 -> 2)",
-        Spec.Sentinel     => "your overwatch reactions ignore the aim penalty and crit hard (built-in Guardian)",
-        Spec.Headhunter   => "your MARK also paints the foe for squad-wide +crit (not just +aim)",
-        Spec.AreaDenial   => "SUPPRESSING FIRE pins a wider 5x5 footprint (denies a whole zone)",
-        Spec.Bulwark      => "+2 innate armor, but SUPPRESSING FIRE pins only the single target (no splash)",
-        Spec.FieldSurgeon => "PATCH also clears the patient's wound and all status effects (triage)",
-        Spec.CombatMedic  => "PATCH reaches farther (2 tiles), can target yourself, but heals 1 less",
-        _ => "",
-    };
+    public static string Desc(Spec s) => Upgrades.Of(UpIds.Of(s))?.Text ?? "";
 
     /// A one-line evocative fantasy blurb for the chooser card (flavour above the mechanical Desc).
-    public static string Fantasy(Spec s) => s switch
-    {
-        Spec.Breacher     => "Hit first, hit hard — leave them reeling.",
-        Spec.Juggernaut   => "An armored wall that drags the fight to itself.",
-        Spec.Phantom      => "Slip the lines, then strike from nowhere.",
-        Spec.Pathfinder   => "Always moving. Never caught.",
-        Spec.Sentinel     => "Nothing crosses your lane and lives.",
-        Spec.Headhunter   => "Paint the target. The squad does the rest.",
-        Spec.AreaDenial   => "Own the ground. Make them flinch.",
-        Spec.Bulwark      => "The anchor that doesn't break.",
-        Spec.FieldSurgeon => "Back in the fight, whole again.",
-        Spec.CombatMedic  => "A medic who keeps shooting — and keeps everyone up.",
-        _ => "",
-    };
+    public static string Fantasy(Spec s) => Upgrades.Of(UpIds.Of(s))?.Flavour ?? "";
 }
 
 /// Names + descriptions + tuning + cost for persistent weapon upgrades (the Intel reward
@@ -1050,50 +908,14 @@ public static class WeaponModDef
     public const int BipodCost = 10;
     public const int SuppressorCost = 12;
 
-    public static int Cost(WeaponMod m) => m switch
-    {
-        WeaponMod.Scope => ScopeCost,
-        WeaponMod.ExtendedMag => MagCost,
-        WeaponMod.HollowPoint => HollowCost,
-        WeaponMod.Stabilizer => StabilizerCost,
-        WeaponMod.Bipod => BipodCost,
-        WeaponMod.Suppressor => SuppressorCost,
-        _ => 99,
-    };
+    public static int Cost(WeaponMod m) => Upgrades.Of(UpIds.Of(m))?.Cost ?? 99;
 
-    public static string Name(WeaponMod m) => m switch
-    {
-        WeaponMod.Scope => "SCOPE",
-        WeaponMod.ExtendedMag => "EXTENDED MAG",
-        WeaponMod.HollowPoint => "HOLLOW POINT",
-        WeaponMod.Stabilizer => "STABILIZER",
-        WeaponMod.Bipod => "BIPOD",
-        WeaponMod.Suppressor => "SUPPRESSOR",
-        _ => "MOD",
-    };
+    public static string Name(WeaponMod m) => Upgrades.Of(UpIds.Of(m))?.Name ?? "MOD";
 
     // short tag for the dossier / roster
-    public static string Code(WeaponMod m) => m switch
-    {
-        WeaponMod.Scope => "SCP",
-        WeaponMod.ExtendedMag => "MAG",
-        WeaponMod.HollowPoint => "HP",
-        WeaponMod.Stabilizer => "STB",
-        WeaponMod.Bipod => "BPD",
-        WeaponMod.Suppressor => "SUP",
-        _ => "?",
-    };
+    public static string Code(WeaponMod m) => Upgrades.Of(UpIds.Of(m))?.Code ?? "?";
 
-    public static string Desc(WeaponMod m) => m switch
-    {
-        WeaponMod.Scope => $"+{ScopeAim} aim; holds accuracy at long range",
-        WeaponMod.ExtendedMag => $"+{MagClip} clip (fewer reloads)",
-        WeaponMod.HollowPoint => $"+{HollowCrit} crit, +{HollowDmg} damage",
-        WeaponMod.Stabilizer => $"+{StabilizerAim} aim, +{StabilizerRange} range",
-        WeaponMod.Bipod => $"+{BipodAim} aim while this soldier hasn't moved this turn",
-        WeaponMod.Suppressor => "Ambush shots wake only the target's pod, not every pod in sight",
-        _ => "",
-    };
+    public static string Desc(WeaponMod m) => Upgrades.Of(UpIds.Of(m))?.Text ?? "";
 }
 
 /// Names + descriptions for earned traits, and the feat that grants each.

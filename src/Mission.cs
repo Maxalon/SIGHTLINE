@@ -526,13 +526,13 @@ public static partial class Mission
             u.X = sp.x;
             u.Y = sp.y;
             u.Ammo = u.Weapon.Clip;
-            u.Grenades = 1 + u.BonusGrenades + (u.HasPerk(Perk.Bandolier) ? 1 : 0);  // refill (+cache +Bandolier)
+            u.Grenades = Upgrades.Grenades(u);  // refill (+cache +Bandolier)
             u.AbilityCd = 0;                                       // signature ability ready (off cooldown)
             // utility item: 1 charge/mission — 2 under the FIELD STORES boon (W10; read via the
             // per-mission Combat.RunBoons static, published by Game.SetupMission BEFORE Build runs.
             // This loop seats PLAYERS only, so enemy items are never doubled).
             u.ItemCharge = u.Item != ItemKind.None
-                ? (Combat.RunBoons.Contains(Boon.FieldStores) ? 2 : 1) : 0;
+                ? 1 + Upgrades.Sum(u, Stat.ItemCharges) : 0;
             // FUL-1 PROC: FIELD STORES actually granted a double charge (per soldier-item, the
             // grant IS the effect — the boon has no in-mission fire site of its own)
             if (u.ItemCharge == 2) Stats.RecordProc("FST");

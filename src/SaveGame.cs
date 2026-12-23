@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Text.Json;
 
@@ -47,7 +48,7 @@ public static partial class SaveGame
     /// same commit as any change that DEFAULTS CANNOT RESCUE -- a field whose type or meaning
     /// changed -- and branch on the stored value in FromDto / LoadMetaDto. Purely additive fields
     /// still need no bump: they default inert on their own.
-    public const int CurrentSchema = 1;
+    public const int CurrentSchema = 2;
 
     // Serialization goes through a SOURCE-GENERATED context, not reflection. Reflection-based
     // System.Text.Json needs type metadata that `dotnet publish -p:PublishTrimmed=true` strips:
@@ -722,12 +723,10 @@ public static partial class SaveGame
         Wound = u.Wound,
         Armor = u.Armor,
         Benched = u.Benched,
-        Perks = u.Perks.ConvertAll(p => (int)p),
-        WeaponMods = u.WeaponMods.ConvertAll(m => (int)m),
+        Ups = u.Ups.ConvertAll(id => (int)id),
         Nickname = u.Nickname,
         Traits = u.Traits.ConvertAll(t => (int)t),
         Bonds = new List<string>(u.Bonds),
-        Spec = (int)u.Spec,
         Scars = u.Scars.ConvertAll(s => (int)s),
         VendettaFaction = (int)u.VendettaFaction,
         NearDeathCount = u.NearDeathCount,
@@ -762,11 +761,16 @@ public static partial class SaveGame
             Wound = Math.Clamp(d.Wound, 0, WoundCap),
             Armor = Math.Clamp(d.Armor, 0, ArmorCap),
             Nickname = d.Nickname, Benched = d.Benched,
-            Spec = EnumOr(d.Spec, Spec.None),
             FromReserve = fromReserve,
         };
-        AddDefined(u.Perks, d.Perks);
-        AddDefined(u.WeaponMods, d.WeaponMods);
+        if (d.Ups != null) AddUps(u.Ups, d.Ups, UpKind.Talent, UpKind.Spec, UpKind.Mod);
+        else
+        {
+            // a soldier from before the upgrade table (schema 0 and 1): three lists, mapped by arithmetic
+            AddUps(u.Ups, d.Perks?.ConvertAll(p => UpIds.PerkBase + p), UpKind.Talent);
+            AddUps(u.Ups, d.WeaponMods?.ConvertAll(m => UpIds.ModBase + m), UpKind.Mod);
+            u.Spec = EnumOr(d.Spec, Spec.None);
+        }
         u.RefreshWeaponMods();
         u.Ammo = u.Weapon.Clip;
         AddDefined(u.Traits, d.Traits);
@@ -852,7 +856,7 @@ public static partial class SaveGame
             BondTally = new Dictionary<string, int>(r.BondTally),
             MapSeed = r.MapSeed, MapPos = r.MapPos,
             HeatLevel = r.HeatLevel,
-            ActiveBoons = r.ActiveBoons.ConvertAll(b => (int)b),
+            Doctrines = r.Doctrines.ConvertAll(id => (int)id),
             PrepFaction = (int)r.PrepFaction,
             CheckpointUsed = r.CheckpointUsed,
             Contract = (int)r.Contract,
@@ -923,12 +927,25 @@ public static partial class SaveGame
         foreach (int v in raw) if (Enum.IsDefined(typeof(T), v)) into.Add((T)(object)v);
     }
 
+    /// Upgrade keys from a file: only rows this build has, of the kinds that belong there, once each,
+    /// and at most one class fork.
+    static void AddUps(List<UpId> into, List<int> raw, params UpKind[] kinds)
+    {
+        if (raw == null) return;
+        foreach (int v in raw)
+        {
+            if (v <= 0 || v > ushort.MaxValue || Upgrades.Of((UpId)v) is not { } row || Array.IndexOf(kinds, row.Kind) < 0) continue;
+            if (into.Contains(row.Id) || (row.Kind == UpKind.Spec && into.Exists(i => Upgrades.Of(i).Kind == UpKind.Spec))) continue;
+            into.Add(row.Id);
+        }
+    }
+
     static Run FromDto(RunDto dto)
     {
         var r = new Run { Mission = dto.Mission, Intel = dto.Intel, Squad = new List<Unit>(), HeatLevel = Heat.Clamp(dto.HeatLevel) };
         if (dto.Fallen != null) r.Fallen = new List<string>(dto.Fallen);
         if (dto.BondTally != null) r.BondTally = new Dictionary<string, int>(dto.BondTally);
-        AddDefined(r.ActiveBoons, dto.ActiveBoons);
+        AddUps(r.Doctrines, dto.Doctrines ?? dto.ActiveBoons?.ConvertAll(b => UpIds.BoonBase + b), UpKind.Doctrine);
         r.PrepFaction = EnumOr(dto.PrepFaction, Faction.None);   // append-only: old saves default 0 == Faction.None
         r.CheckpointUsed = dto.CheckpointUsed;      // append-only: old saves default false
         r.Contract = EnumOr(dto.Contract, Contract.None);        // append-only: old saves default 0 == Contract.None
@@ -1022,7 +1039,8 @@ public static partial class SaveGame
         public int MapSeed;
         public int MapPos;
         public int HeatLevel;   // append-only: chosen Heat/Ascension level (old saves default 0)
-        public List<int> ActiveBoons = new();   // append-only: run-scoped boons (old saves default empty)
+        public List<int> ActiveBoons = new();   // schema 0/1 only: Boon ordinals. Written empty since; never reuse.
+        public List<int> Doctrines;             // append-only: UpId keys. Null = an older save: read ActiveBoons.
         public int PrepFaction;   // append-only: faction COUNTER-PREP bought (old saves default 0 == None)
         public bool CheckpointUsed;   // append-only: the one-time REINFORCEMENTS redeploy spent (old saves default false)
         public int Contract;   // append-only: W6 run contract (old saves default 0 == Contract.None)
@@ -1059,8 +1077,11 @@ public static partial class SaveGame
         public string Name, Cls, CustomTag, Nickname;
         public int Hp, MaxHp, Aim, Mobility, Weapon, Kills, Rank, BonusGrenades, Wound, Armor;
         public bool Benched;
+        // Schema 0/1 only: Perk and WeaponMod ordinals, and Spec below. Written empty since; never reuse.
         public List<int> Perks = new();
-        public List<int> WeaponMods = new();   // append-only: persisted weapon upgrades (old saves default empty)
+        public List<int> WeaponMods = new();
+        /// Append-only: every upgrade the soldier has (UpId), in the order taken. Null = an older save.
+        public List<int> Ups;
         public List<int> Traits = new();
         public List<string> Bonds = new();
         public int Spec;   // append-only: class specialization fork (old saves default 0 == Spec.None)
@@ -1281,6 +1302,9 @@ public static partial class SaveGame
             string metaStruct = MetaStructureSelfTest();
             if (metaStruct != null) fails.Add(metaStruct);
 
+            string old = OldSaveSelfTest();
+            if (old != null) fails.Add(old);
+
             // D2/D5: structurally-valid-but-unusable saves, and out-of-range enum ordinals on read
             string structure = StructureSelfTest();
             if (structure != null) fails.Add(structure);
@@ -1333,6 +1357,7 @@ public static partial class SaveGame
         (typeof(Spec),          0xD1E12AEDu),
         (typeof(Scar),          0xB165F9D9u),
         (typeof(Contract),      0x9EC11430u),
+        (typeof(UpId),          0x2461AA06u),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
         (typeof(MetaUnlock),    0xE19D7A3Au),   // P18: +CombatTrials,DeepReserve,DeepStores (appended at the END)
         (typeof(RewardKind),    0x388AFEA8u),   // persisted as CardDto.Reward (raw int)
     };
@@ -1481,6 +1506,8 @@ public static partial class SaveGame
             doc.Card.Objective = 99;                 // no such objective in ANY build
             doc.Card.Reward = -5;
             doc.Squad[0].Weapon = 999;
+            // the lists of an older save, then (below) the same junk in today's one list
+            doc.Squad[0].Ups = null; doc.Doctrines = null;
             doc.Squad[0].Spec = -1;
             doc.Squad[0].Perks = new List<int> { 0, 999, -5 };
             doc.Squad[0].Traits = new List<int> { 12345 };
@@ -1503,6 +1530,15 @@ public static partial class SaveGame
                 return "junkRunEnumsNotClamped";
             if (back.ActiveBoons.Count != 1 || back.ActiveBoons[0] != Boon.Marksmen)
                 return "junkBoonsNotFiltered";
+            // unknown, negative, doubled, a doctrine on a soldier, a second fork, a soldier's perk as a doctrine
+            doc.Squad[0].Ups = new List<int> { 1, 9999, -5, 1, 100, 301, 302, 70000 };
+            doc.Doctrines = new List<int> { 1, 100, 4242 };
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(doc, SaveJson.Default.RunDto));
+            InvalidateExistsCache();
+            back = Load();
+            if (back == null) return "junkUpsRejectedWholeSave";
+            if (!back.Squad[0].Ups.SequenceEqual(new[] { UpId.LockOn, UpId.Breacher })) return "junkUps:" + string.Join("/", back.Squad[0].Ups);
+            if (!back.Doctrines.SequenceEqual(new[] { UpId.Marksmen })) return "junkDoctrines";
             return null;
         }
         catch (Exception e) { return "structureException:" + e.GetType().Name; }

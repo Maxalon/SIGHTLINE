@@ -42,3 +42,15 @@ Build policy of the new search (slots 0-159):
 
 Upgrades carry half the win rate; which ones carries almost none of it. Focus minus random is under the
 spec's 5-point line at both heats: on today's content, builds are decoration.
+
+## Step 1: the `Up` table (identity)
+
+Base: the step 0 commit `2f6560ad`. The old and the new path lived side by side for this proof; the old one is gone.
+
+| check | size | result |
+|---|---|---|
+| old against new `ComputeOdds`, `HardenedReduce` and reaction arithmetic on random boards, builds, doctrines, scars and statuses | 222,862 pairs, 160,077 of them not clamped | 0 differences; one `<=` changed to `<` gave 323 |
+| tooltip lines against the odds | the same pairs | every list sums to the shot |
+| balance JSON, greedy + search, heat 0 | n=40 | identical but for `harness` and the new lever `upOff` |
+| balance JSON, greedy + search, heat 4 | n=40 | identical but for `harness` and the new lever `upOff` |
+| a schema 1 save written by `a8cb4e5a` | 4 soldiers, 3 shots each way | same odds after loading and after saving again (SAVETEST) |

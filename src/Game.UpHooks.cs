@@ -1,0 +1,61 @@
+using System;
+using System.Numerics;
+
+namespace Sightline;
+
+// What triggered upgrades do. Each is the On of one row in Upgrades.All; Upgrades.Fire calls them.
+public partial class Game
+{
+    /// One extra action on a kill, once per soldier per turn. Every refund (the flank kill's too) goes
+    /// through this guard, so they never add up to a chain and the autopilot's loop stays bounded.
+    static bool RefundKill(Game g, Unit u)
+    {
+        if (g.Phase != Phase.PlayerTurn || !g._refundedThisTurn.Add(u)) return false;
+        u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1);
+        u.FiredThisTurn = false;   // a refund re-enables firing
+        return true;
+    }
+
+    public static void UpGrenadier(UpCtx c)
+    {
+        if (c.Actor.Grenades < Upgrades.Grenades(c.Actor)) c.Actor.Grenades++;
+    }
+
+    public static void UpScavenger(UpCtx c)
+    {
+        int before = c.Actor.Hp;
+        if (before >= c.Actor.MaxHp) return;
+        c.Actor.Hp = Math.Min(c.Actor.MaxHp, before + 2);
+        c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -16), $"+{c.Actor.Hp - before}", Pal.Good, 18f);
+    }
+
+    public static void UpAdrenaline(UpCtx c)
+    {
+        if (RefundKill(c.G, c.Actor)) c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -16), "ADRENALINE", Pal.Accent, 18f);
+    }
+
+    /// MOMENTUM. Unlike the universal flank-kill refund it asks for no flank.
+    public static void UpMomentum(UpCtx c)
+    {
+        if (!Combat.KillRefundsAction(c.Actor) || !RefundKill(c.G, c.Actor)) return;
+        c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -40), "+1 ACTION", Pal.Accent, 22f);
+        c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -22), "MOMENTUM", Pal.Good, 16f);
+        c.G.Fx.Burst(c.Actor.Pos, Pal.Accent, 10, 140f, 0.42f, 3f, true);
+        Audio.Cue(Audio.GameEvent.Ability);
+    }
+
+    public static void UpVenom(UpCtx c)
+    {
+        if (c.Target.Hp > 0) c.Target.AddStatus(StatusKind.Bleed, 2);
+    }
+
+    /// RECLAIMER: a kill inside a focused cone re-arms the watch. The spent round stays spent.
+    public static void UpReclaimer(UpCtx c)
+    {
+        c.Actor.OnOverwatch = true;
+        c.Actor.ReactedThisTurn = false;
+        Stats.RecordProc("RCL");
+        c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -30), "RECLAIMED", Pal.Accent, 17f);
+        c.G.Fx.Flash(c.Actor.Pos, Pal.Accent, 18f, 0.14f, 0.45f);
+    }
+}

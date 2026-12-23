@@ -1102,7 +1102,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawBoonStrip(Game g)
     {
         _boonChips.Clear();   // W11: republished every frame for the hover tooltip (DrawHudHovers)
-        var boons = g.RunState?.ActiveBoons;
+        var boons = g.RunState?.ActiveBoons.ConvertAll(b => b);
         if (boons == null || boons.Count == 0) return;
 
         const float size = 12f, padX = 7f, h = 18f, gap = 5f, y = 46f;
@@ -2341,6 +2341,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         return best;
     }
 
+    /// Harness: draw the shot card as with Shift held.
+    public static bool TooltipFull;
+
     static void DrawTooltip(Game g)
     {
         if (!g.ShowOdds) { DrawHoverIdCard(g); return; }
@@ -2352,82 +2355,24 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Unit a = g.Selected;
         Unit d = g.AimMode ? g.AimTarget : g.UnitAt(g.HoverX, g.HoverY);
 
-        // Build the badge list. Order: target-cover/state, then attacker buffs, then
-        // attacker penalties — so advantages and warnings stay visually grouped.
-        // W10 (owner feedback — "penalties and bonuses are basically unreadable"): each badge is
-        // a (label, value) PAIR. The label draws in plain Pal.Txt; only the signed value draws in
-        // its role color (Foe = penalty, Good = bonus), right-aligned in one consistent column.
+        // The reasons are the terms the odds were summed from (Combat.ComputeOdds with a list), not a
+        // second reading of the rules. Each is a (label, value) pair: the label in plain text, the
+        // signed value in its role color, right-aligned in one column.
+        bool full = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift) || TooltipFull;
         var flags = new System.Collections.Generic.List<(string label, string val, Color col)>();
-        // — already in the odds struct —
-        // Every badge shows its SIGNED MAGNITUDE from the real Combat/Unit constants (now exact:
-        // crit is summed flat, no damping), so the player can read WHY the odds are what they are.
-        // Cover shows the HIT penalty it imposes (cover.Defense): LOW -20 / HIGH -40, halved when
-        // PARTIAL. EXPOSED (no cover) shows the +18 situational crit it grants the attacker.
-        if (o.Flanked)   flags.Add(("FLANKED", "no cover", Pal.Accent));       // cover negated + EXPOSED crit (below)
-        if (o.Hunkered)  flags.Add(("HUNKERED", "-25 aim, no crit", Pal.Foe)); // target dug in
-        if (o.CoverLevel == 2 && !o.Partial) flags.Add(("HIGH COVER", "-40 aim", Pal.Foe));
-        else if (o.CoverLevel == 2 && o.Partial) flags.Add(("PARTIAL HIGH COVER", "-20 aim", Pal.Foe));
-        // C4/VERDANT: name the fern for what it is. "LOW COVER" on a tile with no block beside it
-        // reads as a bug; UNDERGROWTH plus the distance clause is the whole rule in one badge, and
-        // it tells the player the counter (close inside 2 tiles and it is worth nothing).
-        else if (o.CoverLevel == 1 && !o.Partial && o.Foliage)
-            flags.Add(("UNDERGROWTH", $"-20 aim past {Terrain.FoliageMinDist}", Pal.Foe));
-        else if (o.CoverLevel == 1 && !o.Partial) flags.Add(("LOW COVER", "-20 aim", Pal.Foe));
-        else if (o.CoverLevel == 1 && o.Partial)  flags.Add(("PARTIAL LOW COVER", "-10 aim", Pal.Foe));
-        if (o.CoverLevel == 0 && !o.Hunkered) flags.Add(("EXPOSED", "+18 crit", Pal.Good));
-        if (o.HighGround) flags.Add(("HIGH GROUND", $"+{Combat.HighGroundAim} aim, +{Combat.HighGroundCrit} crit", Pal.Good));
-        if (o.SeesOver)  flags.Add(("OVER LOW COVER", "ignores low", Pal.Good));
-        if (o.Steady)    flags.Add(("STEADY", $"+{Combat.SteadyAim} aim, +{Combat.SteadyCrit} crit", Pal.Good));
-        if (o.Ambush)    flags.Add(("AMBUSH", $"+{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit", Pal.Good));
-        if (o.ExposedFire) flags.Add(("EXPOSED BY FIRE", $"+{Combat.ExposedFireAim} aim, +{Combat.ExposedFireCrit} crit", Pal.Good));   // HORIZON: target fired last turn + stayed put
-        // STEADYING (the streak-breaker): after consecutive misses this soldier aims truer.
-        // Q1 D3 — the bonus is now INSIDE the HIT% above (Combat.ComputeOdds), so this badge is
-        // the EXPLANATION of why the number is higher, not the disclosure of a hidden one.
-        if (o.StreakBonus > 0) flags.Add(("STEADYING", $"+{o.StreakBonus} aim", Pal.Good));
-        // TEMPO: a SECOND shot in the same turn is a rushed follow-up at the SnapAim penalty (the
-        // HitChance shown already reflects it). RUN&GUN's bonus shot + the GUNSLINGER perk are full
-        // aim — GUNSLINGER instead gets a "DOUBLE-TAP" confirmation badge.
-        // Q1 D4 — NOT gated on AimMode. BOTH odds paths apply the penalty to the displayed hit%
-        // (Game.UpdateHoverAndAim does it in the AimMode branch AND in the plain hover-an-enemy
-        // branch), and this tooltip renders on both, so gating the badge on aim mode meant a plain
-        // hover showed a number 15 points lower than the first shot with no reason given.
-        if (a != null && a.FiredThisTurn && !a.RunGun)
-            flags.Add(a.HasPerk(Perk.Gunslinger) ? ("DOUBLE-TAP", "full aim", Pal.Good) : ("RUSHED 2ND SHOT", $"{Game.SnapAim} aim", Pal.Foe));
+        foreach (var l in g.HoverLines)
+        {
+            if (l.Base && !full) continue;
+            string S(int n, string what) => n == 0 ? null : l.Base && l.Label == "AIM" ? $"{n} {what}" : $"{(n > 0 ? "+" : "")}{n} {what}";
+            string val = string.Join(", ", new[] { S(l.Aim, "aim"), S(l.Crit, "crit"), l.Note }.Where(x => x != null));
+            var col = l.Base ? Pal.Txt : l.Aim < 0 || l.Crit < 0 ? Pal.Foe : l.Aim > 0 || l.Crit > 0 ? Pal.Good : Pal.Accent;
+            flags.Add((l.Label, val, col));
+        }
 
-        // — modifiers that read live attacker/target state (mirror Combat.ComputeOdds) —
+        // — not part of the odds, but worth knowing before the shot —
         if (a != null && d != null)
         {
-            float dist = Util.TileDist(a.X, a.Y, d.X, d.Y);
-            bool tgtHurt    = d.MaxHp > 0 && d.Hp * 2 <= d.MaxHp;   // at/below half HP (Killer)
-            bool tgtSubHalf = d.MaxHp > 0 && d.Hp * 2 <  d.MaxHp;   // strictly below half (Executioner)
-            bool selfHurt   = a.MaxHp > 0 && a.Hp * 2 <= a.MaxHp;   // attacker bloodied (Cold Blood)
-
-            // attacker advantages (green) — each shown only when its condition holds THIS shot, with
-            // its real signed magnitude. NOTE: the redundant crit perks (Deadeye/Opportunist/Point
-            // Blank/Vanguard) are no longer offered AND no longer read by ComputeOdds, so they're
-            // intentionally absent here — only the kept Executioner / First Strike crit pair shows.
-            if (a.BondAura)                                   flags.Add(("BOND", $"+{Unit.BondAim} aim", Pal.Good));
-            if (a.HasTrait(Trait.Killer) && tgtHurt)          flags.Add(("KILLER", $"+{Unit.KillerAim} aim", Pal.Good));
-            if (a.HasTrait(Trait.Vengeful) && a.AllyDown)     flags.Add(("VENGEFUL", $"+{Unit.VengefulAim} aim", Pal.Good));
-            if (a.HasTrait(Trait.ColdBlood) && selfHurt)      flags.Add(("COLD BLOOD", $"+{Unit.ColdBloodCrit} crit", Pal.Good));
-            // W9: read the SAME predicate ComputeOdds adds to the hit%, not a second copy of the rule.
-            // The copy here still gated on CoverLevel==0 — a strict superset of Flanked — four waves
-            // after UNDERTOW W5 de-supersetted the perk, so the badge promised "+15 aim" on any
-            // uncovered target (the modal targeting state) for a shot whose hit% moved by 0.
-            int lockOnAim = Combat.LockOnAim(a, o.Flanked);
-            if (lockOnAim > 0)                                flags.Add(("LOCK-ON", $"+{lockOnAim} aim", Pal.Good));
-            if (a.HasPerk(Perk.CloseQuarters) && dist <= Unit.CloseRange) flags.Add(("CLOSE QUARTERS", $"+{Unit.PerkAim} aim", Pal.Good));
-            if (a.HasPerk(Perk.Marksman) && dist >= Unit.LongRange)       flags.Add(("MARKSMAN", $"+{Unit.PerkAim} aim", Pal.Good));
-            if (a.HasPerk(Perk.Executioner) && tgtSubHalf)    flags.Add(("EXECUTIONER", $"+{Unit.ExecutionerCrit} crit", Pal.Good));
-            if (a.HasPerk(Perk.GiantSlayer) && d.MaxHp > 0 && d.Hp >= d.MaxHp) flags.Add(("FIRST STRIKE", $"+{Unit.FirstStrikeCrit} crit", Pal.Good));
-            if (o.Crossfire)                                  flags.Add(("CROSSFIRE", $"+{Combat.CrossfireAim} aim, +{Combat.CrossfireCrit} crit", Pal.Good));   // a squadmate threatens this target from a converging angle
-            if (o.Marked)                                     flags.Add(("MARKED", $"+{Combat.MarkAim} aim", Pal.Good));      // a sharpshooter has designated this foe (squad-wide focus-fire bonus)
             if (d.Pinned > 0)                                 flags.Add(("TARGET SUPPRESSED", "shoots wild", Pal.Good));  // a gunner has pinned this foe (it shoots wild + can't dash)
-
-            // attacker penalties (red) — these quietly drag the hit% down (signed magnitudes)
-            if (a.Suppress > 0)                               flags.Add(("SUPPRESSED", $"-{a.Suppress} aim", Pal.Foe));
-            if (a.Wound > 0)                                  flags.Add(("WOUNDED", $"-{Unit.WoundAim} aim", Pal.Foe));
-            if (a.HasStatus(StatusKind.Disoriented))          flags.Add(("DISORIENTED", $"-{Unit.DisorientAim} aim", Pal.Foe));
 
             // target obscured in smoke (it's shootable — LoS clears the endpoint tile —
             // but harder to make out). Neutral tag: smoke is not in the hit% math.
@@ -2448,7 +2393,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
         // as FLANKED, counts as large) in the order above, and Shift opens the rest.
         int more = 0;
-        if (flags.Count > 4 && !(Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift)))
+        if (flags.Count > 4 && !full)
         {
             static int Weight(string v)
             {

@@ -244,6 +244,8 @@ public static class Program
                 RefuseBatch($"SIGHTLINE_BOTBUILD='{botBuild}' must be one of {string.Join("|", Game.BuildPolicies)}");
             Game.BuildOverride = botBuild;
         }
+        // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
+        if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
         // P39 — the confidence shader. =0 draws the same lines with no program bound, which is also
         // the path a driver that refuses the program falls back to. SIGHTLINE_WIREGAIN=<0..1> dials
         // the scan planes and the sweep; 0 binds the shader as a mathematical identity, which is how
@@ -2748,6 +2750,7 @@ public static class Program
         {
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
             ("SIGHTLINE_BOTVERBTEST", Game.BotVerbsSelfTest),
+            ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
             ("SIGHTLINE_AIFOGTEST", Game.AiFogSelfTest),

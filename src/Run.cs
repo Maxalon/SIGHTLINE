@@ -158,49 +158,12 @@ public static class BoonDef
         Boon.FieldStores, Boon.Reclaimer,   // W10: the verb-boon expansion
     };
 
-    public static string Name(Boon b) => b switch
-    {
-        Boon.Marksmen => "MARKSMEN", Boon.Fervor => "FERVOR", Boon.Executioners => "EXECUTIONERS",
-        Boon.Fortified => "FORTIFIED", Boon.Grenadier => "GRENADIER", Boon.Scavenger => "SCAVENGER",
-        Boon.Adrenaline => "ADRENALINE", Boon.Venom => "VENOM", Boon.Ghost => "GHOST",
-        Boon.RapidDeploy => "RAPID DEPLOY",
-        Boon.ShockDoctrine => "SHOCK DOCTRINE", Boon.Terror => "TERROR",
-        Boon.FieldDrills => "FIELD DRILLS", Boon.Pyromaniacs => "PYROMANIACS",
-        Boon.FieldStores => "FIELD STORES", Boon.Reclaimer => "RECLAIMER",
-        _ => "BOON",
-    };
+    public static string Name(Boon b) => Upgrades.Of(UpIds.Of(b))?.Name ?? "BOON";
 
-    public static string Desc(Boon b) => b switch
-    {
-        Boon.Marksmen => "Squad +12 aim at long range",
-        Boon.Fervor => "Overwatch reaction shots crit",
-        Boon.Executioners => "Squad +20 crit vs targets below half HP",
-        Boon.Fortified => "Whole squad gains +1 armor (-1 damage/hit)",
-        Boon.Grenadier => "A kill refreshes the killer's grenade",
-        Boon.Scavenger => "A kill heals the killer +2 HP",
-        Boon.Adrenaline => "A kill grants the killer +1 action (once/turn)",
-        Boon.Venom => "Your hits make the target bleed",
-        Boon.Ghost => "Moving near foes never breaks concealment",
-        Boon.RapidDeploy => "Deploy one extra soldier all run",
-        Boon.ShockDoctrine => "BRACE reactions deal full damage",
-        Boon.Terror => "Broken enemies stay broken 2 turns longer",
-        Boon.FieldDrills => "A DRAG or VAULT drills the soldier: +1 tile of movement that turn (and DRAG/VAULT twice per turn)",
-        Boon.Pyromaniacs => "Your fire burns 2 turns longer; the squad never catches fire",
-        Boon.FieldStores => "Utility items carry 2 charges per mission",
-        Boon.Reclaimer => "A kill inside a focused-overwatch cone re-arms the watch",
-        _ => "",
-    };
+    public static string Desc(Boon b) => Upgrades.Of(UpIds.Of(b))?.Text ?? "";
 
     // short tag for the active-boons strip
-    public static string Code(Boon b) => b switch
-    {
-        Boon.Marksmen => "MRK", Boon.Fervor => "FVR", Boon.Executioners => "EXE", Boon.Fortified => "FRT",
-        Boon.Grenadier => "GRN", Boon.Scavenger => "SCV", Boon.Adrenaline => "ADR", Boon.Venom => "VNM",
-        Boon.Ghost => "GHO", Boon.RapidDeploy => "RPD",
-        Boon.ShockDoctrine => "SHK", Boon.Terror => "TRR", Boon.FieldDrills => "FDR",
-        Boon.Pyromaniacs => "PYR", Boon.FieldStores => "FST", Boon.Reclaimer => "RCL",
-        _ => "?",
-    };
+    public static string Code(Boon b) => Upgrades.Of(UpIds.Of(b))?.Code ?? "?";
 }
 
 /// A pickable next-mission deployment: objective + a risk/reward modifier.
@@ -765,9 +728,10 @@ public class Run
     }
 
     // ---- run-scoped boons (Wave 3 variance) ----
-    public List<Boon> ActiveBoons = new();    // boons chosen this run (persisted within the run)
+    public List<UpId> Doctrines = new();      // the table keys of the same, persisted
+    public UpView<Boon> ActiveBoons => new(Doctrines);    // boons chosen this run (persisted within the run)
     public List<Boon> BoonOffer = new();      // the current pick-1-of-3 awaiting the player
-    public bool HasBoon(Boon b) => ActiveBoons.Contains(b);
+    public bool HasBoon(Boon b) => Doctrines.Contains(UpIds.Of(b)) && Upgrades.Works(UpIds.Of(b));
 
     // ---- run CONTRACT (W6): an opt-in run-long ruleset trade-off chosen at the draft ----
     // Default None == STANDARD (no ruleset change). Persisted in the run save (RunDto.Contract,
@@ -1273,7 +1237,7 @@ public class Run
         if (eligible.Count == 0) return false;
         var u = eligible[Util.RandInt(0, eligible.Count - 1)];
         var avail = new List<Perk>();
-        foreach (var p in PerkDef.All) if (!u.HasPerk(p)) avail.Add(p);
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) avail.Add(p);
         PickPerkPair(avail, out Perk a, out Perk b);
         var off = new PerkOffer { Unit = u, A = a, B = b, Bonus = true };
         AddThirdOption(off, u);
@@ -1291,7 +1255,7 @@ public class Run
     {
         if (PerkOfferWidth < 3 || off == null || u == null) return;
         var rest = new List<Perk>();
-        foreach (var p in PerkDef.All) if (!u.HasPerk(p) && p != off.A && p != off.B) rest.Add(p);
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && p != off.A && p != off.B) rest.Add(p);
         if (rest.Count == 0) return;
         off.C = rest[Util.RandInt(0, rest.Count - 1)];
         off.HasC = true;
@@ -1340,10 +1304,10 @@ public class Run
             return true;
         }
         var avail = new List<Perk>();
-        foreach (var p in PerkDef.All) if (!to.HasPerk(p)) avail.Add(p);
+        foreach (var p in PerkDef.All) if (!to.Perks.Contains(p)) avail.Add(p);
         if (avail.Count < 2) return false;
         var line = new List<Perk>();
-        foreach (var p in ClassLine(to.Cls)) if (!to.HasPerk(p)) line.Add(p);
+        foreach (var p in ClassLine(to.Cls)) if (!to.Perks.Contains(p)) line.Add(p);
         var aPool = line.Count > 0 ? line : avail;
         Perk na = aPool[Mix(off.Seed, StrHash(to.Name) ^ 0x51) % aPool.Count];
         var other = avail.FindAll(p => p != na);
@@ -1390,7 +1354,7 @@ public class Run
     static int CountAvail(Unit u)
     {
         int c = 0;
-        foreach (var p in PerkDef.All) if (!u.HasPerk(p)) c++;
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) c++;
         return c;
     }
 
@@ -1460,7 +1424,7 @@ public class Run
     /// The deploy cap for the NEXT mission (the one the barracks is preparing for). The RapidDeploy
     /// boon adds a body, capped at DeployCapMax (= the battlefield spawn capacity), so it boosts the
     /// early/mid game without ever overflowing PlayerSpawns.
-    public int NextDeployCap => Math.Min(DeployCapMax, DeployCapFor(Mission + 1) + (HasBoon(Boon.RapidDeploy) ? 1 : 0));
+    public int NextDeployCap => Math.Min(DeployCapMax, DeployCapFor(Mission + 1) + Upgrades.SumSquad(this, Stat.DeploySlots));
 
     /// Choose the DEFAULT deployment for the next mission: field the best NextDeployCap soldiers
     /// (healthy + senior first; the wounded sink to the bench when there are healthy alternatives),
@@ -1499,7 +1463,7 @@ public class Run
         // for the mission about to be played is four. Field to THIS mission's cap, by the same
         // preference order AutoDeploy uses (healthy + senior first), so the recovery lands on the
         // squad the game would have fielded anyway.
-        int cap = Math.Min(DeployCapMax, DeployCapFor(Math.Max(1, Mission)) + (HasBoon(Boon.RapidDeploy) ? 1 : 0));
+        int cap = Math.Min(DeployCapMax, DeployCapFor(Math.Max(1, Mission)) + Upgrades.SumSquad(this, Stat.DeploySlots));
         var ordered = new List<Unit>(Squad);
         ordered.Sort(DeployPreference);
         for (int i = 0; i < ordered.Count; i++) ordered[i].Benched = i >= cap;
@@ -1560,7 +1524,7 @@ public class Run
         var pool = new List<Boon>();
         foreach (var b in BoonDef.All)
         {
-            if (HasBoon(b)) continue;
+            if (ActiveBoons.Contains(b)) continue;
             // W10: FIELD STORES stays excluded mid-stand (utility items are granted once by
             // Mission.Build at stand setup; a mid-stand pick would refill nothing). FUL-6: TERROR
             // LEAVES the exclusion list — wave hostiles now land in real morale sub-pods
@@ -1579,7 +1543,7 @@ public class Run
     /// Adopt a boon from the current offer (no-op if not on offer or already owned).
     public void ChooseBoon(Boon b)
     {
-        if (!BoonOffer.Contains(b) || HasBoon(b)) return;
+        if (!BoonOffer.Contains(b) || ActiveBoons.Contains(b)) return;
         ActiveBoons.Add(b);
         BoonOffer.Clear();
         Sightline.Stats.RecordBoon(BoonDef.Code(b));
@@ -2091,12 +2055,12 @@ public class Run
     static PerkOffer MakePerkOffer(Unit u)
     {
         var avail = new List<Perk>();
-        foreach (var p in PerkDef.All) if (!u.HasPerk(p)) avail.Add(p);
+        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) avail.Add(p);
         if (avail.Count < 2) return null;
 
         // A = a still-available perk from this soldier's class line (the on-archetype option).
         var line = new List<Perk>();
-        foreach (var p in ClassLine(u.Cls)) if (!u.HasPerk(p)) line.Add(p);
+        foreach (var p in ClassLine(u.Cls)) if (!u.Perks.Contains(p)) line.Add(p);
         if (line.Count == 0)
         {
             // class line exhausted / unknown -> keep the original flat, lightly-curated behaviour.
@@ -2144,7 +2108,7 @@ public class Run
             foreach (var p in ClassLine(u.Cls))   // deterministic: the line's first two perks
             {
                 if (granted >= 2) break;
-                if (!u.HasPerk(p)) { ApplyPerk(u, p); granted++; }
+                if (!u.Perks.Contains(p)) { ApplyPerk(u, p); granted++; }
             }
             u.Armor += 1;
             made++;
@@ -2155,14 +2119,11 @@ public class Run
     /// Grant a chosen perk, applying any immediate stat effect.
     public static void ApplyPerk(Unit u, Perk p)
     {
-        if (u.HasPerk(p)) return;
+        if (u.Perks.Contains(p)) return;
         u.Perks.Add(p);
-        switch (p)
-        {
-            case Perk.Tank: u.MaxHp += Unit.TankHp; u.Hp += Unit.TankHp; break;
-            case Perk.Sprinter: u.Mobility += Unit.SprinterMob; break;
-            // the rest are passive modifiers read at combat/refill time
-        }
+        int hp = Upgrades.Flat(UpIds.Of(p), Stat.MaxHp);
+        u.MaxHp += hp; u.Hp += hp;
+        u.Mobility += Upgrades.Flat(UpIds.Of(p), Stat.Mobility);
     }
 
     // fallback when a maxed-out soldier ranks up with no perks left to offer

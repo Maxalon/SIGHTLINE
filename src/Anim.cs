@@ -432,8 +432,7 @@ public class ShotAnim : Anim
             D.Hp -= Res.Damage;
 
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
-            if (A.Team == Team.Player && D.Team == Team.Enemy && D.Hp > 0 && g.HasBoon(Sightline.Boon.Venom))
-                D.AddStatus(StatusKind.Bleed, 2);
+            if (A.Team == Team.Player && D.Team == Team.Enemy) Upgrades.Fire(Hook.Hit, new UpCtx(g, A, D));
 
             if (Res.Graze)
             {
@@ -998,7 +997,7 @@ public class IncendiaryAnim : LobAnim
         if (Thrower != null && Thrower.Team == Team.Player && g.HasBoon(Sightline.Boon.Pyromaniacs))
             Stats.RecordProc("PYR");
         g.Grid.AddFire(Tx, Ty, Radius, Grid.FireTurns
-            + (Thrower != null && Thrower.Team == Team.Player && g.HasBoon(Sightline.Boon.Pyromaniacs) ? 2 : 0));
+            + (Thrower != null && Thrower.Team == Team.Player ? Upgrades.SumSquad(g.RunState, Stat.FireTurns) : 0));
 
         // ignite + sear any unit caught in the initial burst (both teams); the lingering Fire
         // field then handles step-in / standing damage via the normal hazard tick.

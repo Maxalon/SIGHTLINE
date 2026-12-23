@@ -1590,6 +1590,7 @@ public static class Stats
                 aiFog = Sightline.Game.AiFog,
                 patrols = Sightline.Game.Patrols,
                 botFog = Sightline.Game.BotFogHonest,
+                upOff = string.Join(",", Sightline.Upgrades.Off),
                 botVerbs = Sightline.Game.BotVerbs,
                 botBuild = Sightline.Game.BuildOverride ?? "policy",
             },

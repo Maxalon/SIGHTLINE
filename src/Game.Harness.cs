@@ -600,6 +600,31 @@ public partial class Game
                 }
             }
 
+            // ============ (2b) every term of the shot is painted, and the painted terms add up ====
+            // Shift opens the whole list. A shot loaded with things the panel used to leave out.
+            {
+                Scene();
+                var a = MkP(4, 5); var d = MkE(13, 5);
+                a.Aim = 40; a.Perks.Add(Perk.Vantage); a.Perks.Add(Perk.Breaker); a.InstallMod(WeaponMod.Bipod);
+                a.Scars.Add(Scar.HardBitten); a.Pinned = 1; Combat.RunBoons.Add(Boon.Marksmen);
+                Grid.Height[4, 5] = 1; d.Suppress = 5; a.FiredThisTurn = true;
+                Players.Add(a); Enemies.Add(d);
+                Hud.TooltipFull = true;
+                var cap = PaintTooltip(a, d);
+                Hud.TooltipFull = false;
+                int aim = 0, crit = 0;
+                foreach (var l in HoverLines)
+                {
+                    string row = RowAfter(cap, l.Label);
+                    if (row == null) { fails.Add("uiTermNotPainted:" + l.Label); continue; }
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(row, @"([+-]?\d+) (aim|crit)"))
+                        if (m.Groups[2].Value == "aim") aim += int.Parse(m.Groups[1].Value); else crit += int.Parse(m.Groups[1].Value);
+                }
+                if (HoverLines.Count < 9) fails.Add($"uiTermsMissing={HoverLines.Count}");
+                if ($"{aim}%" != RowAfter(cap, "HIT") || $"{crit}%" != RowAfter(cap, "CRIT"))
+                    fails.Add($"uiTermsDoNotAddUp {aim}/{crit} vs {RowAfter(cap, "HIT")}/{RowAfter(cap, "CRIT")}");
+            }
+
             // ============ (3) the panel obeys the 12px small-text floor ===========================
             // Cheap, and captured at the DRAW CALL, so it covers every string the tooltip paints at
             // whatever size the fitters settled on.
