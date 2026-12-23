@@ -885,8 +885,9 @@ public static partial class View3D
             (DefaultPitch, DefaultYaw, 1f, 0f, 0f),   // what every mission opens on
             (DefaultPitch, 120f, 1.5f, 1f, -1f), (DefaultPitch, 210f, 1f, 0f, 0f), (DefaultPitch, 300f, 1f, 0f, 0f),
             (PitchMin, 45f, 1f, 0f, 0f), (PitchMax, 90f, 1f, 0f, 0f),
-            // flatter than a ramp: the ray meets its tall end and would come out above its foot
+            // flatter than a ramp: a ray can enter its side below the slope and come out above its foot
             (PitchMin, 0f, 1f, 0f, 0f), (PitchMin, 90f, 1f, 0f, 0f), (PitchMin, 180f, 1f, 0f, 0f), (PitchMin, 270f, 1f, 0f, 0f),
+            (PitchMin, 28f, 1f, 0f, 0f), (PitchMin, 118f, 1f, 0f, 0f), (PitchMin, 208f, 1f, 0f, 0f), (PitchMin, 298f, 1f, 0f, 0f),
         };
 
         foreach (var (pd, yd, z, panX, panY) in states)
@@ -910,7 +911,7 @@ public static partial class View3D
                 }
             if (bad > 2) fails.Add($"{tag}: {bad} tiles mis-picked in total");
             // near a tile's rim, from a camera flatter than a ramp: the ray can enter a slope and come out above it
-            if (pd == PitchMin && yd % 90f == 0f)
+            if (pd == PitchMin && yd != 45f)
                 for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++)
                     foreach (var (fx, fz) in new[] { (0.06f, 0.5f), (0.94f, 0.5f), (0.5f, 0.06f), (0.5f, 0.94f) })
                     {
