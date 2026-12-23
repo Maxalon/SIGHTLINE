@@ -287,6 +287,17 @@ public partial class Game
                 }
                 return;
             }
+            case UpId.CertainShot:
+            {
+                float end = -WExposure * Incoming(u, u.X, u.Y, true, false, null) + here.g;
+                foreach (var e in Enemies)
+                    if (e.Active && RealFoe(e) && Vision.Shows(e) && CertainOk(u, e))
+                    {
+                        int d = CertainDamage(u, e);
+                        consider(HitValue(e, d) + (d >= e.Hp ? -WExposure * Incoming(u, u.X, u.Y, true, false, e) + here.g : end) - hold, KCap, e.X, e.Y, null);
+                    }
+                return;
+            }
             case UpId.RunAndGun:
             {
                 if (_refundedThisTurn.Contains(u) || u.Ammo <= 0 || u.FiredThisTurn) return;

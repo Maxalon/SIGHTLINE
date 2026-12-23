@@ -169,6 +169,11 @@ public partial class Game
             Must(f1.Hp < 30 && f2.Hp < 30 && f4.Hp < 30 && off.Hp == 30 && f5.Hp == 30, "SCYTHE: hit the wrong foes");
             Scene(UpId.Scythe); u.Ammo = 4; f1 = Foe(10, 5); f1.OnOverwatch = true; f1.Aim = 300; u.Hp = 1; f2 = Foe(11, 7); g.RecomputeMoveCost(); Use(13, 5);
             Must(u.X < 13 && f2.Hp == 30, $"SCYTHE: a felled runner runs on to {u.X}");
+            // ── CERTAIN SHOT ──
+            Scene(UpId.CertainShot); u.Aim = -200; g.Grid.SetEdgeV(8, 5, EdgeKind.High); f1 = Foe(17, 5, 60); f1.Armor = 2; u.Weapon = Weapon.Make(WeaponKind.Shotgun); u.Ammo = 7; int sure = g.CertainDamage(u, f1); am = u.Ammo;
+            Must(Util.TileDist(5, 5, 17, 5) > u.Weapon.MaxRange && !g.CanTarget(u, f1) && g.CertainOk(u, f1) && sure == (int)MathF.Ceiling(Combat.ComputeOdds(g.Grid, u, f1).DmgMax * 1.5f) - 1, $"CERTAIN SHOT: {sure} through armour 2");
+            for (int i = 0; i < 6; i++) { f1.Hp = 60; u.ResetVerbs(); u.BeginTurn(); Util.Reseed(50 + i); Use(17, 5); Must(f1.Hp == 60 - sure, $"CERTAIN SHOT: did {60 - f1.Hp}, said {sure}"); }
+            Must(u.ActionsLeft == 0 && u.Ammo == am - 6, "CERTAIN SHOT: cost");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -206,6 +211,7 @@ public partial class Game
             case UpId.ScanPulse: Foe(10, 5); return (u.X, u.Y);
             case UpId.Fury: Foe(9, 5); return (u.X, u.Y);
             case UpId.Scythe: Foe(8, 6); Foe(9, 4); g.Selected = u; g.RecomputeMoveCost(); return (12, 5);
+            case UpId.CertainShot: g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.SetCoverHp(7, 5); Foe(9, 5); return (9, 5);
             default: return (u.X, u.Y);
         }
     }

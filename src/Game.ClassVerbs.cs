@@ -169,6 +169,15 @@ public partial class Game
             Marks = (g, u, x, y) => { var way = g.ScythePath(u, x, y); return g.RunShots(u, way).Select(s => (s.e, $"{g.OddsFrom(u, way[s.at], s.e).HitChance}%")).ToList(); },
             Hint = (g, u) => "SCYTHE: click where the dash ends. Fires at the first 3 foes it passes within 2 tiles; their overwatch still counts.",
         },
+        new()
+        {
+            Id = "certain", Up = UpId.CertainShot, Slot = "capstone", At = Aimed.Foe, Line = true, Ink = () => Pal.VipGold,
+            Can = (g, u) => g.VerbReady(u, UpId.CertainShot) && u.ActionsLeft >= 2 && u.Ammo > 0 && !g.AttackSpent(u),
+            Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.CertainOk(u, e),
+            Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssueCertain(u, e); },
+            Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && d >= e.Hp ? $"{d} DAMAGE: DIES" : $"{d} OF {e.Hp} HP") } : Array.Empty<(Unit, string)>(),
+            Hint = (g, u) => "CERTAIN SHOT: click any foe on the board. It hits and crits, whatever stands between. Ends the turn.",
+        },
     };
 
     // ══════════════════ ASSAULT ══════════════════
@@ -615,6 +624,37 @@ public partial class Game
         var res = Combat.Resolve(Grid, u, e, mod);
         Fx.TracerWake(u.Pos, e.Pos, Pal.Accent, 8, 4f, 0.5f);
         _anims.Insert(Math.Min(1, _anims.Count), new ShotAnim(u, e, res) { Quick = true });
+        CloseFire(u, new[] { e });
+    }
+
+    bool CertainOk(Unit u, Unit e) => VerbReady(u, UpId.CertainShot) && u.ActionsLeft >= 2 && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e);
+
+    /// The number on the board is the number it does: the weapon's best hit, as a crit, less armour.
+    int CertainDamage(Unit u, Unit e, bool real = false)
+    {
+        u.Piercing = true; var o = Combat.ComputeOdds(Grid, u, e); u.Piercing = false;
+        return Math.Max(1, Combat.HardenedReduce(e, (int)MathF.Ceiling(o.DmgMax * 1.5f) + 1, true, telegraph: real));
+    }
+
+    void IssueCertain(Unit u, Unit e)
+    {
+        using var _t = Truth();
+        if (!CertainOk(u, e)) return;
+        u.Piercing = true; var odds = Combat.ComputeOdds(Grid, u, e); u.Piercing = false;
+        odds.HitChance = odds.CritChance = 100;
+        var res = new ShotResult { Odds = odds, Hit = true, Crit = true, Damage = CertainDamage(u, e, real: true) };
+        OpenFire(u, e, 1);
+        SpendVerb(u, UpId.CertainShot, u.ActionsLeft);
+        Enqueue(new VerbAnim(g =>
+        {
+            var d = Vector2.Normalize(e.Pos - u.Pos + new Vector2(0.001f, 0)); float len = Vector2.Distance(u.Pos, e.Pos);
+            u.Facing = MathF.Atan2(d.Y, d.X); u.RecoilAnim = 1f;
+            g.Fx.PopText(u.Pos + new Vector2(0, -60), "CERTAIN SHOT", Pal.VipGold, 24f);
+            g.Fx.AtPlace(() => { g.Fx.ImpactStreak(e.Pos, d, Pal.VipGold, len, 9f, 0.95f, 0.6f); g.Fx.TracerWake(u.Pos + d * 16f, e.Pos, Color.White, 16, 3.4f, 0.6f); g.Fx.Shockwave(e.Pos, Pal.VipGold, 70f, 6f, 5f, 0.95f, 0.45f); });
+            g.Fx.AddShake(8f); g.AddHitStop(0.08f);
+            Audio.Play("v_certain", panX: PanOf(u.Pos));
+        }, 0.25f), Team.Player);
+        Enqueue(new ShotAnim(u, e, res) { Quick = true }, Team.Player);
         CloseFire(u, new[] { e });
     }
 }
