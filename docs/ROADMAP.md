@@ -22,9 +22,10 @@ list to open work; write what happened in `docs/DEVLOG.md`.
 - [x] 3. **THE ENEMY PLAYS.** A fog-honest search bot as the reference player; hostiles weigh every gun,
       march instead of freezing, see only what they see, patrol and hunt (DEVLOG "THE ENEMY STOPS CHEATING").
       Left for wave 7: heat 4 is steep. Left for the board: show where the enemy thinks the squad is.
-- [ ] 4. **ROOMS IN THE BIG BOARD.** Missions 3-10 currently get no authored arena, wall or door. Arenas
-      become rooms with garrisons and required sites; authored pod templates; DEFEND gets ground to hold;
-      the finale gets stages. CAD-built hard-surface props (objective set first, then NEON, ARID, MAGMA).
+- [x] 4. **ROOMS IN THE BIG BOARD.** Places, garrisons, held ground, a two-stage finale (DEVLOG "WAVE 4:
+      PLACES"). Left for wave 7: h4/h8 are too steep, DEFEND and RESCUE above all, and the finale is short for
+      a strong squad. Left for the board: only 22% of shots meet cover; a DEFEND guarded by turrets alone is
+      not contested before the first wave. CAD props continue as a standing item (objectives, NEON, ARID, MAGMA).
 - [ ] 5. **THE POWER CURVE.** Upgrades as data rows, active verbs by rank, gear and synergies chosen by the
       player, objective XP, and a smaller rookie verb bar.
 - [ ] 6. **SAVE MID-MISSION, THEN HEIGHT.** Turn-start save; terraces 0..3 with ramps and roofs. Full
