@@ -1597,6 +1597,7 @@ public static class Stats
                 rooms = Sightline.Mission.Rooms,
                 roomObjectives = Sightline.Mission.RoomObjectives,
                 garrison = Sightline.Mission.Garrisons,
+                holdGround = Sightline.Game.HoldGround,
                 assetAlarm = Sightline.Game.AssetAlarm,
                 botFog = Sightline.Game.BotFogHonest,
             },

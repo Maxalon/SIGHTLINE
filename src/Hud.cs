@@ -977,6 +977,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 case Objective.Escort: objTxt = "ESCORT VIP"; objCol = Pal.VipGold; break;
                 case Objective.Rescue: objTxt = g.CaptiveLocked ? "RESCUE CAPTIVE" : "EXTRACT CAPTIVE"; objCol = Pal.VipGold; break;
                 case Objective.Steal: objTxt = g.LootOnGround ? "STEAL THE DRIVE" : "EXTRACT THE DRIVE"; objCol = Pal.VipGold; break;
+                case Objective.Defend when g.HoldLive:
+                    var hold = g.HoldNow();
+                    objTxt = $"HOLD {g.HeldRounds}/{Game.HoldNeed}  GROUND {Math.Max(0, g.GroundLeft)}/{Game.GroundMax}" + (hold == Game.HoldState.Contested ? "  CONTESTED" : hold == Game.HoldState.Taken ? "  LOSING IT" : hold == Game.HoldState.Empty ? "  ENTER THE ZONE" : "");
+                    objCol = hold == Game.HoldState.Taken ? Pal.Foe : hold == Game.HoldState.Contested ? Pal.Suspect : Pal.Accent; break;
                 case Objective.Defend: objTxt = $"DEFEND {Math.Min(g.Turn, Game.DefendTurns)}/{Game.DefendTurns}"; objCol = Pal.Accent; break;
                 case Objective.Decapitate:
                     // W4 GUARDED HVT: read the guarded state at a glance — danger-red "HVT GUARDED"

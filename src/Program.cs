@@ -455,6 +455,9 @@ public static class Program
         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
         string alarmEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ASSETALARM");
         if (alarmEnv == "1") Game.AssetAlarm = true; else if (alarmEnv == "0") Game.AssetAlarm = false;
+        // SIGHTLINE_HOLDGROUND=0/1: DEFEND on a big board is a zone to hold, not a clock. src/Game.Hold.cs.
+        string holdEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HOLDGROUND");
+        if (holdEnv == "1") Game.HoldGround = true; else if (holdEnv == "0") Game.HoldGround = false;
         // P10, PRICED AND NOT SPENT — SIGHTLINE_DECLINEWATCH=<ratio> overrides Ai.DeclineWatchRatio
         // (shipped 0.45), the bar a hostile's marginal shot must clear before it drops the shot for
         // a watch. ROADMAP's standing claim was that a real lane would justify raising it. Unset =
@@ -1151,6 +1154,12 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GARRISONTEST") == "1")
         {
             Console.WriteLine(Game.GarrisonSelfTest());
+            return;
+        }
+        // SIGHTLINE_HOLDTEST=1 : DEFEND's zone. No window. Red with SIGHTLINE_HOLDGROUND=0.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDTEST") == "1")
+        {
+            Console.WriteLine(Game.HoldSelfTest());
             return;
         }
         // SIGHTLINE_BOARDNEUTRALTEST=1 : P56 — board size is NOT a difficulty lever. Builds real

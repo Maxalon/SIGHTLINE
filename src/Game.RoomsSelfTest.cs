@@ -187,4 +187,66 @@ public partial class Game
         return (fails.Count == 0 ? "GARRISONTEST: PASS" : "GARRISONTEST: FAIL " + string.Join(" | ", fails))
             + $" ({boards} boards, held {held}/{holdable}, {guards} guards, {covered} in cover, patrols {link}/{patrols}, reactions {came}/{reacts}, captives {captives}, depth {depthWas / Math.Max(1, deep):0.00} -> {depth / Math.Max(1, deep):0.00} of the board)";
     }
+
+    /// SIGHTLINE_HOLDTEST — DEFEND's ground: a zone on every big board, each of the four counts, the win, the
+    /// loss, hostiles who walk into an empty zone, and waves that do not shrink when the board is crowded.
+    public static string HoldSelfTest()
+    {
+        var fails = new List<string>();
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve;
+        int boards = 0, zones = 0, reach = 0, took = 0, tried = 0;
+        try
+        {
+            BoardCurve = true;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                int m = 3 + seed % 8; var g = StageBoard(7000 + seed, m, Objective.Defend, seed % 3 * 4); boards++;
+                if (g.HoldLive) zones++; else continue;
+                var lead = g.Players.First(p => !p.IsVip); var walk = g.Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
+                if (g.HoldZone.Count >= 9 && g.HoldZone.All(t => walk[t.x, t.y] >= 0)) reach++;
+                // the counts, on a cleared zone with one of each to place
+                var a = g.HoldZone.OrderBy(t => t.x * 100 + t.y).First(); var b = g.HoldZone.OrderBy(t => t.x * 100 + t.y).Last();
+                foreach (var u in g.Players.Concat(g.Enemies).Where(u => g.InHold(u.X, u.Y))) (u.X, u.Y) = (0, 0);
+                var foe = g.Enemies.First(); foe.Alert = AlertLevel.Alert;
+                g.CountHold(); if (g.HeldRounds != 0 || g.GroundLeft != GroundMax) fails.Add($"seed {seed}: an empty zone was counted");
+                (lead.X, lead.Y) = a; g.CountHold(); if (g.HeldRounds != 1) fails.Add($"seed {seed}: a held round was not counted");
+                (foe.X, foe.Y) = b; g.CountHold(); if (g.HeldRounds != 1 || g.GroundLeft != GroundMax) fails.Add($"seed {seed}: a contested round moved the count");
+                lead.Downed = true; g.CountHold(); if (g.GroundLeft != GroundMax - 1) fails.Add($"seed {seed}: a downed soldier held the ground");
+                lead.Downed = false;
+                g.HeldRounds = HoldNeed; g._anims.Clear(); if (!g.CheckHoldEnd() || g.Phase == Phase.Lose) fails.Add($"seed {seed}: a full hold did not win");
+            }
+            // hostiles take a zone nobody stands in; the squad is parked out of sight
+            for (int seed = 0; seed < 16; seed++)
+            {
+                var g = StageBoard(7100 + seed, 5, Objective.Defend, 0); if (!g.HoldLive || g.Enemies.All(e => e.Mobility <= 0)) continue;      // turrets wait for a wave
+                g.SquadConcealed = false; g.ResetEnemyKnowledge(); if (!g.HideSquad(1, seed % 2 * (g.Grid.H - 1))) continue;
+                foreach (var e in g.Enemies) { e.Alert = AlertLevel.Alert; g._garrison.Add(e.PodId); }
+                tried++;
+                for (int t = 0; t < 9 && g.HoldNow() != HoldState.Taken; t++)
+                {
+                    g._turnCount++; g.EnemyThink(); g.PlanEnemySquad();
+                    foreach (var e in g.Enemies.Where(e => e.Alive)) { var p = g.PlanEnemy(e); if (p.Path.Count > 0) { (e.X, e.Y) = p.Path[^1]; e.SyncPos(); } }
+                }
+                if (g.HoldNow() == HoldState.Taken) took++;
+            }
+            // the crowd limit owes, it does not cancel
+            var c = StageBoard(7200, 9, Objective.Defend, 8);
+            if (c.HoldLive)
+            {
+                while (c.Enemies.Count(e => e.Alive) < HoldCrowd) c.SpawnReinforcements(4, HoldCrowd, "WAVE");
+                c._turnCount = 3; c.SpawnDefendWave(); int owed = c._waveOwed;
+                foreach (var e in c.Enemies.Take(12)) e.Hp = 0;
+                foreach (var e in c.Enemies.Take(12)) e.Alive = false;
+                int n0 = c.Enemies.Count; c._turnCount = 5; c.SpawnDefendWave();
+                if (owed < 2 || c.Enemies.Count - n0 != 2 * owed) fails.Add($"a crowded board owed {owed} and the next wave brought {c.Enemies.Count - n0}");
+            }
+        }
+        catch (Exception e) { fails.Add($"threw: {e}"); }
+        finally { BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Util.Reseed(0); }
+        if (zones < boards) fails.Add($"{zones} of {boards} boards have a zone (SIGHTLINE_HOLDGROUND)");
+        if (reach < zones) fails.Add($"{reach} of {zones} zones are whole and reachable");
+        if (tried < 10 || took < tried * 0.9) fails.Add($"hostiles took {took} of {tried} empty zones");
+        return (fails.Count == 0 ? "HOLDTEST: PASS" : "HOLDTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(8)))
+            + $" ({boards} boards, {zones} zones, empty zones taken {took}/{tried})";
+    }
 }

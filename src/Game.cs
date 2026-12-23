@@ -2397,6 +2397,7 @@ public partial class Game
         else { Carrier = null; LootAboard = false; }
         if (Objective == Objective.Decapitate) DesignateHvt();
         TakeJobs();
+        SetHold();
         // CROSSFIRE (Wave 2): expose the full live roster to Combat.ComputeOdds so it can see an
         // attacker's squadmates (the converging-fire bonus) without threading the list through every
         // call — the same static-state pattern as Combat.RunBoons. Rebuilt per mission here; InCrossfire
@@ -4706,7 +4707,8 @@ public partial class Game
         }
         else if (Objective == Objective.Defend) // hold out for DefendTurns player turns
         {
-            if (_turnCount > DefendTurns) EnterBarracks();
+            if (HoldLive) CheckHoldEnd();
+            else if (_turnCount > DefendTurns) EnterBarracks();
         }
         else if (Objective == Objective.Decapitate) // kill the marked HVT; the rest don't matter
         {
@@ -7084,8 +7086,10 @@ public partial class Game
         int waveHeatStat = Sightline.Heat.StatDelta(_run.HeatLevel);
         if (waveDepth <= 1) waveHeatStat = 0;
         else if (waveDepth == 2) waveHeatStat /= 2;
-        SpawnReinforcements(1 + waveDepth / 2, 12, "WAVE", rich: true, podded: true,
+        int want = 1 + waveDepth / 2 + (HoldLive ? _waveOwed : 0);
+        int came = SpawnReinforcements(want, HoldLive ? HoldCrowd : 12, "WAVE", rich: true, podded: true,
                             heatStat: waveHeatStat);   // FUL-13: waves were heat-blind
+        _waveOwed = want - came;
     }
 
     /// FUL-4: the DEFEND wave schedule — ONE shared read for the spawner and the start-of-turn
@@ -7093,7 +7097,7 @@ public partial class Game
     /// (first wave graced past t1 — a rich wave on a squad with ZERO player turns to set a line
     /// was a coin-flip opener), never on the timer's final turn.
     bool DefendWaveTurn(int turn) =>
-        Objective == Objective.Defend && turn >= 3 && turn % 2 == 1 && turn < DefendTurns;
+        Objective == Objective.Defend && turn >= 3 && turn % 2 == 1 && (HoldLive ? turn <= HoldWaveLast : turn < DefendTurns);
 
     /// Shared reinforcement spawner: drops up to `want` active wave-hostiles in from the right
     /// board edge (already engaged), honoring a live-enemy `cap`. Used by both the DEFEND objective
@@ -7345,6 +7349,7 @@ public partial class Game
         ShoveMode = false; MarkMode = false; GrappleMode = false; PinMode = false; DragMode = false; VaultMode = false;
         ShowBanner("PLAYER TURN", false);
         MaybeWaveTelegraph();
+        CountHold();
         MaybeWithdrawalTrickle();   // B3: the withdrawal is opposed once the asset is reached
     }
 

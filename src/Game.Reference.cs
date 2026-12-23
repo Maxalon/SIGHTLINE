@@ -246,6 +246,8 @@ public partial class Game
                     .OrderBy(s => squad.Min(p => Util.TileDist(p.X, p.Y, s.x, s.y))).FirstOrDefault(); break;
             case Objective.Steal: goal = LootOnGround ? LootTile : EvacZone.First(); break;
             case Objective.Rescue: goal = CaptiveLocked ? (Vip.X, Vip.Y) : EvacZone.First(); break;
+            case Objective.Defend when HoldLive:
+                goal = MainSite.Seat; break;
             case Objective.Evac: case Objective.Escort: goal = EvacZone.First(); break;
         }
         int[,] gm = goal != null ? GoalMap(goal.Value.x, goal.Value.y) : null;
@@ -266,7 +268,7 @@ public partial class Game
                 int n = c == 0 ? 0 : c <= u.MoveBudget ? 1 : 2; if (u.Blitz && n > 0) n--;
                 if (n > u.ActionsLeft) continue;
                 float inc = -WExposure * Incoming(u, x, y, false, false, null), g = 0;
-                if (gm != null && gm[x, y] >= 0) g = wg * Math.Clamp((gm[u.X, u.Y] - gm[x, y]) / 2f, -8f, 14f);
+                if (gm != null && gm[x, y] >= 0 && !(HoldLive && InHold(u.X, u.Y) && InHold(x, y))) g = wg * Math.Clamp((gm[u.X, u.Y] - gm[x, y]) / 2f, -8f, 14f);
                 if ((x, y) != (u.X, u.Y))
                 {
                     foreach (var e in Enemies) if (e.Alive && !e.Active)

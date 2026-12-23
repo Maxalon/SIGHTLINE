@@ -5,7 +5,7 @@ using Raylib_cs;
 namespace Sightline;
 
 /// Draws the battlefield, units and tactical overlays.
-public static class Renderer
+public static partial class Renderer
 {
     // ---- the animation clock, with a harness-only PIN ----------------------------------------
     // Every pulsing/rotating/drifting element in this file reads the wall clock through Now().
@@ -135,6 +135,7 @@ public static class Renderer
         DrawSiegeZones(g);
         DrawBannerAuras(g);
         DrawEvac(g);
+        DrawHold(g);
         DrawTerminal(g);
         DrawSabotage(g);
         DrawIntelCache(g);
