@@ -199,7 +199,7 @@ public partial class Game
                 }
                 return (hits, n);
             }
-            { var sq = g._run.Squad.ToList(); g._run.Squad.Clear(); g._run.Doctrines.Clear(); for (int i = 0; i < 60; i++) { g._run.GenerateBoonOffer(); if (g._run.BoonOffer.Any(b => UpIds.Of(b) >= UpId.IncRounds)) fails.Add("a doctrine without a partner is offered"); } Must(!g._run.BoonWorks(UpIds.PackHunt) && g._run.BoonWorks(Boon.Venom), "BoonWorks"); g._run.Squad.AddRange(sq); }
+            { var sq = g._run.Squad.ToList(); g._run.Squad.Clear(); g._run.Doctrines.Clear(); for (int i = 0; i < 60; i++) { Synergy.Lead = i % 2 == 0; g._run.GenerateBoonOffer(); if (g._run.BoonOffer.Any(b => UpIds.Of(b) >= UpId.IncRounds)) fails.Add("a doctrine without a partner is offered"); } Synergy.Lead = true; Upgrades.SetOff("IRD,TRC,PYE,RLY,LDS,VNS,WLD,PKH,KBX,VLY"); int rolls = 0; Must(Synergy.LeadPick(new List<int> { 1 }, new[] { 2 }, k => k == 2, n => { rolls++; return 0; }) == -1 && rolls == 0, "offers lead while every piece is off"); Upgrades.ClearOff(); Must(!g._run.BoonWorks(UpIds.PackHunt) && g._run.BoonWorks(Boon.Venom), "BoonWorks"); g._run.Squad.AddRange(sq); }
             kress.Ups.Clear(); var with = Offers(true, ""); var without = Offers(false, ""); Must(with.hits > without.hits + 25 && with.hits < with.all * 9 / 10, $"doctrine offers lead {with.hits} of {with.all}, without {without.hits}");
             { Synergy.Lead = true; var hand = new List<int> { 1, 2, 3 }; Must(Synergy.LeadPick(hand, new[] { 1, 2, 3, 4 }, i => i is 2 or 4, n => 0) == -1 && hand[2] == 3, "a hand that leads already is changed");
               Must(Synergy.LeadPick(hand, new[] { 1, 2, 3, 4 }, i => i == 4, n => 0) == 2 && hand[2] == 4, "a hand that could lead is not"); }
