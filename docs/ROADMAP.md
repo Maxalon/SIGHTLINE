@@ -17,6 +17,18 @@ block re-orders it and adds to it.
 
 ### The order of work, and why this order
 
+- [x] **THE FLAT BOARD IS GONE (owner, 2026-12-23).** The 3D board is the only view; items below that
+      mention the flat view, `I`, `Display.FlatView` or `SIGHTLINE_VIEW3D` are history. AUTO-CAM now
+      drives the 3D camera, clicks pick raised tiles correctly, and picking no longer depends on the
+      window size (`SIGHTLINE_CAMERATEST`, `SIGHTLINE_PICKTEST`).
+      **Open: cues the flat board had and 3D does not:**
+      - [ ] the selected soldier's highlight, and dormant hostiles dimmed below live ones;
+      - [ ] class silhouette and facing on the unit, `?`/`!` awareness marks, the boss and HVT-guard
+            rings, a downed soldier's pose, recoil, flinch and walk-lean;
+      - [ ] cover shields on the hovered tile;
+      - [ ] one move-range outline with the dash region separate, and a dash colour that is not the
+            objective gold (3D paints both the dash tiles and the path in `Pal.Accent`).
+
 - [x] **A. THE PROJECTED VIEW IS THE DEFAULT — P61.** The real launch opens in the projected view
       (`View3D.LaunchEnabled`); `I` flips it and the choice persists (`Display.FlatView`, absent in an
       old settings file = projected); `SIGHTLINE_VIEW3D=0` forces flat for one launch. Every harness

@@ -1191,7 +1191,10 @@ behind it instead. Four decisions, in the owner's order of emphasis:
    squad flattens a small board, and only a big one gives late-run power something to spend itself
    on. **A fresh run with basic soldiers must still feel unique**, through a big library of missions
    and maps and, later, upgrade synergies.
-4. **THE PROJECTED (3D) VIEW BECOMES THE DEFAULT.** Flat stays on `I`.
+4. **THE PROJECTED (3D) VIEW IS THE ONLY BOARD VIEW** (owner, 2026-12-23; this replaces "3D becomes
+   the default, flat stays on `I`"). The flat board is deleted, with no key, setting or flag that
+   brings it back; git history is the archive. Visual work goes into the 3D board, and a level only
+   has to read there. The HUD, menus and cards stay 2D in screen space.
 
 ### The owner's answers on extraction, the veterans and the objectives (2026-10-01, same day)
 

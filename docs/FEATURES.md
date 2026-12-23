@@ -629,12 +629,12 @@ seeds (mix of WIN/LOSE, no exceptions):
   it to an adjacent soldier, a carrier who goes down drops it, and it must leave through the
   extraction (the CALL is refused without it). On a big board EVAC nodes play as STEAL;
   `SIGHTLINE_OBJ=steal` forces it anywhere.
-- **The hologram + the scan layer (P70):** the projected view draws a LiDAR reconstruction:
+- **The hologram + the scan layer (P70):** the board is drawn as a LiDAR reconstruction:
   - a scan plate with returns;
   - emissive edges over translucent bodies;
   - a per-biome hologram colour set (KEY/SECOND/GROUND/GLOW) with a height ramp.
 
-  The scan layer is on for the player in both views: unscanned ground is not drawn, hostiles appear
+  The scan layer is on for the player: unscanned ground is not drawn, hostiles appear
   only on scanned ground or under a soldier's line of fire, and the scan resets per mission. The
   camera opens angled (40/30) and on the squad. `SIGHTLINE_HOLO=0` / `SIGHTLINE_DISCOVERY=0`;
   `SIGHTLINE_HOLOTEST`.
@@ -647,21 +647,6 @@ seeds (mix of WIN/LOSE, no exceptions):
   mid-field spot and extracts there instead of a 14-tile stroll (Evac ~10.9t → ~7.8t). The ESCORT VIP now auto-follows
   the squad's forward element (`LeashVip`) — no more hand-shuffling the asset. (`Game.DoBeacon`/`BeaconZone`;
   `SIGHTLINE_BEACONTEST`.)
-- **Board-space depth (presentation):** a deterministic board key-light + restored cover legibility + contact-shadow
-  AO so the arena reads as a lit, dimensional space instead of a flat checkerboard, units still dominant
-  (colorblind-safe, byte-stable). (`Renderer` FloorLight/KeyLit/DrawCover/DrawEvac.)
-- **Move range as a BOUNDARY (RESONANCE V2):** the reachable/dash regions are drawn as a marching-squares
-  outline (**solid** walk / **dashed** dash — stroke style, so the two never read as one another or as a
-  plateau, in either palette), a per-tile corner-tick lattice, and a whisper of **white** inner lift (hue-
-  preserving). It replaced a flat per-tile alpha-60/55 cyan+gold fill that covered 60-120 tiles for the whole
-  player turn and collapsed all eight biomes into one cyan family. (`Renderer.DrawMoveOverlay`; QA hook
-  `SIGHTLINE_NOMOVE=1`; measurement `scripts/board-metrics.py`.)
-- **The board grade (RESONANCE V2):** one coordinated value pass — floor mean un-darkened and pulled harder
-  toward the biome tint, key-light throw widened to x0.32 lit / x0.45 shadow, cover tops +16 / walls -8 with a
-  raised rim, plateau tops +64 with a darker front wall and a stronger lit lip, and a per-biome AO vignette on
-  the board rect (under terrain, so it never dims a unit). Board median luma 75 -> 67 with the p50->p95 span
-  more than doubled; luma >180 stays reserved for units/objectives/FX. (`Renderer.DrawBoard`/`DrawElevation`/
-  `DrawCover`/`DrawBoardVignette`.)
 - **Balance roots:** LockOn narrowed to a FLANK reward (was any-exposed, a superset that killed the situational
   perks); BALLISTIC PLATING de-throned from the autopilot's always-buy slot so requisition purchases spread (PLATING
   369→203 buys; dead perks Hardened/Tank 2/4 → 11/11). Plus a double-kill correctness fix that makes the
@@ -874,48 +859,14 @@ seeds (mix of WIN/LOSE, no exceptions):
 Rendering only; provably gameplay-inert (`PAIRTEST` byte-identical + a pinned-slot balance chunk
 field-for-field identical to the branch point). Details + every number in `docs/DEVLOG.md`.
 
-- **Cover is drawn as MERGED VOLUMES.** A union-find pass groups 4-connected tiles of the same
-  `TileType` at the same elevation tier and drops the inset, the corner rounding and every edge
-  decoration (cast shadow, contact AO, front-face gradient, top-edge highlight, structural rim,
-  corner chip) on any side that is a group seam; the top face extends over the wall band on an
-  interior south edge, so a north-south run reads as one slab with one wall face. Footprint
-  jitter/lift/radius are per VOLUME, not per tile. 19.0 drawn boxes/map → 10.6 volumes/map.
-- **A per-biome FORM vocabulary.** Each merged volume takes one of CRATE (per-tile cross-brace +
-  strap — a strapped stack), WALL (masonry courses in running bond across the run), BOULDER (dome
-  catch + hashed pits, no chip) or WRECK (diagonal shear, torn lip, a strut past the outer edge),
-  hashed off the volume's root tile from a three-form table per biome. 4–6 object types per map.
+- **A wall keeps its look.** The prop on a cover tile and its turn come from the run it belongs to.
   The root is a **stable identity** (`Grid.CoverSeed`), assigned when a cover tile first exists and
   never re-derived from the live tile set, so shooting part of a wall away cannot re-roll the
   material or the footprint of what is still standing. New cover adopts the identity of a volume it
   is touching, so a deployed barricade joins the wall it is built against.
-- **The archetype form IS the token.** The 25 hand-designed silhouettes are drawn as the opaque
-  high-value figure with their own dark outline; the enclosing ring is demoted to a 2px state
-  indicator that keeps its full topology (closed-doubled friendly / broken hostile / square TURRET
-  / hex BRUISER / dashed SCOUT / diamond banner-bearer). 0% → 87% of a token's brightest pixels
-  now lie in the figure rather than the ring.
-- **The squint value ladder is stated as numbers** (`Renderer.ToLuma`): selected soldier 202 > VIP
-  196 > other soldier 190 > boss 184 > live hostile 172 > suspicious 162 > dormant 150, each ring
-  one step below its own figure. Because the rungs are target luminances rather than mix fractions,
-  the ordering is identical in the colourblind palette.
-- **Dormant contacts read by outline, not brightness.** Body at roughly floor+20, a crisp cold
-  rotating dashed ring, and the `?` glyph moved off the body into the same marker slot the
-  SUSPICIOUS `!` uses, so the pod's chassis is no longer obscured by its own label. That slot is
-  clamped to the board's top edge and drops into the pod's own tile (on a dark lozenge) when a unit
-  stands on the tile above — the two cases where "above the token" is off screen or under someone
-  else's feet.
-- **The move overlay is one region and one contour.** The DASH region draws only on demand (hold
-  SHIFT, or hover a tile outside walk range — the dash *action* is unchanged); the boundary is
-  stitched by marching squares into closed loops stroked as single polylines with welded joints and
-  a continuous dash phase; the dash stroke moved off `Pal.Accent`'s bytes (the reserved objective
-  gold) onto `Pal.MoveDash`, a value variant of the friendly cyan.
-- **`SIGHTLINE_BOARDTEST`** — the project's only self-test that measures rendered pixels: it draws
-  real frames on a **pinned animation clock** (`Renderer.TimePin`) and asserts the value ladder in
-  **both palettes** (mean and peak, ≥8 luma margin), the absence of a floor gutter inside a cover
-  volume, that destroying one tile of a volume leaves a surviving tile byte-identical, the dash
-  palette and the boundary's edges-per-stroke ratio. In `scripts/qa-sweep.sh`.
-- **A/B dials:** `SIGHTLINE_COVERMERGE=0`, `SIGHTLINE_TOKENSTYLE=0`, `SIGHTLINE_MOVESTYLE=0`,
-  `SIGHTLINE_MOVEDASH=1`, `SIGHTLINE_COVERSEED=0` (re-derive the volume identity every frame — the
-  pre-review behaviour), `SIGHTLINE_COVER=1 [+SIGHTLINE_COVERKILL=1]` (the cover-destruction A/B),
+- **`SIGHTLINE_BOARDTEST`** — destroying one tile of a wall leaves a surviving tile byte-identical, on
+  real frames with a pinned animation clock.
+- **Shot hooks:** `SIGHTLINE_COVER=1 [+SIGHTLINE_COVERKILL=1]` (the cover-destruction A/B),
   `SIGHTLINE_MARKERS=1` (the occluded awareness-marker cases).
 
 ## PROGRAM RESONANCE — WAVE W5 "THE FIRST HOUR AND THE FRONT DOOR"
