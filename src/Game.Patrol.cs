@@ -122,6 +122,7 @@ public partial class Game
             _patrolSpotted.Clear(); return false;
         }
         _patrolled = true;
+        long t0 = AiTele.On ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         PlanBeats();
         var claimed = new HashSet<(int x, int y)>();
         foreach (var (pod, b) in _beats)
@@ -168,6 +169,7 @@ public partial class Game
                 else { (e.X, e.Y) = path[^1]; e.SyncPos(); }
             }
         }
+        if (AiTele.On) AiTele.Max("cost.patrolstep.max", System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
         return _anims.Count > 0 || _patrolSpotted.Count > 0;
     }
 
