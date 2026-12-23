@@ -9,6 +9,7 @@ The board is a hologram, so what a prop IS on screen is its outline plus a few c
   * high cover stands 1.05-1.15 tiles, low cover 0.38-0.52, in every biome;
   * the plan fills about 0.86 of the tile whichever way it is turned, so a row of cover does not look
     like it has gaps the rules do not have, and nothing is a thin plane;
+  * nothing here is a weapon, part of one or a military vehicle: scenery and civilian plant only;
   * chunky parts, few of them. Detail smaller than 0.08 of a tile is noise at board zoom.
 Units: tiles, Y up, standing on y = 0.
 """
@@ -99,6 +100,57 @@ KIT = {
                            + box(.10, .16, .665, .80, .31, 0),
     "crucible_low": lambda: drum(8, .28, 0, .30, top=.41) + drum(8, .44, .305, .42) + box(.88, .16, .16, .28),
 }
+
+def tilt(w, d, y0, front, back, cx=0, cz=0):
+    """A box whose top slopes: `front` high on the +z side, `back` high on the -z side."""
+    x, z = w / 2, d / 2
+    return solid([[(cx + x, y0, cz + z), (cx - x, y0, cz + z), (cx - x, y0, cz - z), (cx + x, y0, cz - z)],
+                  [(cx + x, front, cz + z), (cx - x, front, cz + z), (cx - x, back, cz - z), (cx + x, back, cz - z)]])
+
+def pipe(r, length, y, z, cx=0):
+    return turn(solid([ngon(8, r, -length / 2, turn=22.5), ngon(8, r, length / 2, turn=22.5)]), rz=90, move=(cx, y, z))
+
+# WHAT THE MISSIONS ARE ABOUT. Civilian machinery and fittings only. A soldier stands beside these or, on
+# the evac pad, among them, so all but the cage and the relay stay under 0.75 of a tile.
+OBJECTIVE = {
+    # A control-room console. Parts: cabinet, sloped keyboard desk, screen housing leaning back, screen
+    # glass, equipment tower at its side with a cap.
+    "obj_terminal": lambda: box(.62, .40, 0, .34, -.08, -.02) + tilt(.66, .30, .345, .37, .45, -.08, .12)
+                            + turn(box(.58, .08, .46, .84, -.08, -.10), rx=-14, at=(0, .46, -.10))
+                            + turn(box(.46, .03, .52, .79, -.08, -.035), rx=-14, at=(0, .46, -.10))
+                            + box(.18, .44, 0, .62, .36, -.02) + box(.14, .30, .625, .66, .36, -.02),
+    # An electrical substation unit. Parts: concrete plinth, transformer tank with a cooling-fin bank on two
+    # sides, tank lid, three ribbed ceramic insulators, control box at the front.
+    "obj_relay": lambda: box(.84, .72, 0, .10, cut=.08) + box(.44, .40, .105, .60)
+                         + sum((box(.07, .32, .15, .54, s * (.265 + .09 * i), 0) for s in (-1, 1) for i in (0, 1)), [])
+                         + box(.50, .46, .605, .66)
+                         + sum((drum(6, .065, .665, .80, x, -.06) + drum(6, .09, .805, .85, x, -.06) + drum(6, .04, .855, 1.0, x, -.06)
+                                for x in (-.16, 0, .16)), [])
+                         + box(.18, .06, .20, .46, 0, .235),
+    # A diesel generator set, the plant a sabotage job switches off. Parts: skid, engine block, round
+    # alternator, radiator, exhaust stack, fuel cap.
+    "obj_genset": lambda: box(.86, .46, 0, .09) + box(.36, .32, .095, .46, -.04, 0) + pipe(.15, .24, .27, 0, .27)
+                          + box(.10, .40, .095, .52, -.31, 0) + drum(6, .045, .465, .70, -.10, -.07) + drum(6, .05, .465, .51, .04, .07),
+    # A holding cell. Parts: floor plate, roof frame of four beams, corner posts, two bars a side.
+    "obj_cage": lambda: box(.90, .90, 0, .05) + sum((box(.06, .06, .055, .985, x, z) for x in (-.42, .42) for z in (-.42, .42)), [])
+                        + sum((box(.03, .03, .055, .985, a, z) for a in (-.14, .14) for z in (-.42, .42)), [])
+                        + sum((box(.03, .03, .055, .985, x, a) for a in (-.14, .14) for x in (-.42, .42)), [])
+                        + box(.90, .07, .99, 1.05, 0, .415) + box(.90, .07, .99, 1.05, 0, -.415)
+                        + box(.07, .75, .99, 1.05, .415, 0) + box(.07, .75, .99, 1.05, -.415, 0),
+    # A data drive in its dock. Parts: dock foot, drive body, three cooling ribs, carry handle.
+    "obj_drive": lambda: box(.56, .44, 0, .12, cut=.06) + box(.42, .28, .125, .40)
+                         + sum((box(.05, .30, .405, .44, x, 0) for x in (-.13, 0, .13)), [])
+                         + box(.04, .05, .445, .54, -.17, 0) + box(.04, .05, .445, .54, .17, 0) + box(.38, .05, .545, .58),
+    # A document case. Parts: two shells with the seam between them, grip on two studs.
+    "obj_case": lambda: box(.54, .16, 0, .17) + box(.54, .16, .18, .36) + box(.03, .05, .365, .42, -.09) + box(.03, .05, .365, .42, .09)
+                        + box(.21, .05, .425, .455),
+    # A helipad edge light. Parts: weighted foot, stem, lamp head, cap.
+    "obj_padlight": lambda: drum(6, .13, 0, .05) + drum(6, .035, .055, .26) + drum(6, .085, .265, .38, top=.10) + drum(6, .06, .385, .42),
+    # A steel fuel drum. Parts: three body sections with two rolling hoops between them, filler cap.
+    "drum_fuel": lambda: drum(10, .25, 0, .20) + drum(10, .28, .205, .245) + drum(10, .25, .25, .42) + drum(10, .28, .425, .465)
+                         + drum(10, .25, .47, .64) + drum(6, .06, .645, .68, .11, .05),
+}
+KIT.update(OBJECTIVE)
 
 if __name__ == "__main__":
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "props")
