@@ -1585,6 +1585,11 @@ public static class Stats
                 // P50: whether the arena's 'A' anchors seat a pod. The lever under test in P50's
                 // own round, and until P50 it was a flag with no consumer at all.
                 arenaAnchors = Sightline.Mission.ArenaAnchors,
+                aiGuns = Ai.AllGuns,
+                aiMarch = Ai.March,
+                aiFog = Sightline.Game.AiFog,
+                patrols = Sightline.Game.Patrols,
+                botFog = Sightline.Game.BotFogHonest,
             },
             // P15 THE UNVERIFIED: what this batch was ASKED for (see BatchEnv). null outside a
             // SIGHTLINE_BALANCE batch — an older archive has no `batch` key at all, which is how a

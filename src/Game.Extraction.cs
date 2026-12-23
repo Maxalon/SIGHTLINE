@@ -162,6 +162,7 @@ public partial class Game
 
     void DoBoard()
     {
+        using var _t = Truth();
         var u = Selected;
         if (!CanBoard(u))
         {
@@ -190,6 +191,7 @@ public partial class Game
 
     void DoCallEvac()
     {
+        using var _t = Truth();
         if (!CanCallEvac) return;
         Stats.RecordAction("CALLEVAC");
         var ground = Players.Where(p => p.Alive).ToList();

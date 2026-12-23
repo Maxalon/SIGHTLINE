@@ -13244,7 +13244,9 @@ public partial class Game
             if (!AiLane) { wideSeen++; if (u.OwFocused) focusedWithDialOff++; return; }
             lanesSeen++;
             if (!u.OwFocused || (u.OwDirX == 0 && u.OwDirY == 0)) { laneBad++; return; }
-            var live = wg.AlivePlayers(); live.RemoveAll(q => q.Downed);
+            // the invariant is about the squad as the watcher KNOWS it: a lane held on a soldier's
+            // last known position is right even when the soldier has since left (SIGHTLINE_AIFOG)
+            var live = wg.WithKnown(u, wg.AlivePlayers); live.RemoveAll(q => q.Downed);
             if (live.Count == 0) return;
             float best = 0f;
             foreach (var (ax, ay) in new[] { (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1) })

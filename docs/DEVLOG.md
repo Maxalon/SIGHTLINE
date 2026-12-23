@@ -20671,3 +20671,25 @@ Nine confirmed bugs, each with a check that is red without its fix (`src/Game.Fi
 With the restore flag set, 99 of 100 paired campaigns match the base; the one that moved is the STEAL trap itself.
 OLDSAVETEST and RESUMETEST write the player-data directory (stash and restore): set `XDG_CONFIG_HOME` first.
 Open: the captive's death still ends the run; the fallen memorial is not saved across a CONTINUE.
+
+## THE ENEMY STOPS CHEATING, AND STARTS WALKING (2026-12-23, program wave 3, base `7200d9f`)
+
+The planner read every soldier's true position, priced cover against the nearest gun only, and froze when it woke
+far away. Four levers, each with a restore flag read above the balance entry point:
+
+- `SIGHTLINE_AIGUNS`: it weighs every gun, not the nearest. AIGUNSTEST.
+- `SIGHTLINE_AIMARCH`: it marches along the real path when out of contact. AIMARCHTEST.
+- `SIGHTLINE_AIFOG`: a pod acts only on what it has seen, heard (14 tiles) or been told (12 tiles). It goes to the last
+  known position, searches four turns, then stands down. AIFOGTEST: plans are identical for two hidden squads.
+- `SIGHTLINE_PATROL`: dormant pods on big boards walk a hashed beat and investigate noise. A patrol that comes into
+  view stops and turns suspicious, so the player always gets a turn. Found at the merge: a patrol steered around a
+  concealed soldier it had not seen. It now walks its beat, stops in front of them and turns suspicious. PATROLTEST.
+
+New reference player: `SIGHTLINE_BALANCE_POLICY=search`, a one-step search that is honest under the fog. On the old
+enemy it won 62.5 / 48.1% at h0 / h4 against greedy's 55.0 / 21.2. Honest fog is worth +12.7 points to the player and
+patrols -13.4, both resolved over 640 pairs; the other two are not. Shipped: search 70.0 / 40.6, greedy 44.4 / 16.2
+(n=160 a cell). Far hostiles standing still fell from 48% to 9%. No stat was retuned.
+
+The lesson: an enemy that loses its cheat gets easier, so ship its replacement information (noise, reports, patrols)
+with the fog. These numbers predate the field fixes merged alongside; old rounds compare only with all four flags
+off. LANETEST now judges a watched lane by what the watcher knows. Round: `docs/measurements/ai-2026-12/`.
