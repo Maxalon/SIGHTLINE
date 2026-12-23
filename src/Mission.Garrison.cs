@@ -75,7 +75,7 @@ public static partial class Mission
                 : left.OrderBy(k => Hold(pods[k])).ThenBy(k => k).First();
             left.Remove(pod);
             var units = pods[pod].OrderByDescending(e => pod == hvtPod && e == HvtPick(enemies)).ToList();
-            var seats = job.Role == PodRole.Guard ? Posts(g, sites[job.Site], units.Count, occupied, FarFrom, off)
+            var seats = job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, FarFrom, off)
                                                   : Camp(g, sites, job, j, units.Count, occupied, exit, FarFrom);
             if (seats.Count < units.Count) continue;                       // no room: it stays where it was dropped
             PodJobs[pod] = job;
@@ -97,11 +97,62 @@ public static partial class Mission
         }
     }
 
+    /// A place with a floor upstairs is held on both: half of its guards at the windows up there, the bigger half
+    /// where the objective is. Shooters go up first. Reorders `units` to match the seats.
+    static List<(int, int)> Shared(Grid g, Site s, ref List<Unit> units, bool hvt, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom, int off)
+    {
+        int n = units.Count;
+        if (s.Upper != null)
+        {
+            var up = UpperPosts(g, s, s.GoalUp ? (n + 1) / 2 : n / 2);
+            var down = Posts(g, s, n - up.Count, occupied, farFrom, off);
+            if (up.Count > 0 && up.Count + down.Count == n && up.All(t => farFrom(t.Item1, t.Item2, off)))
+            {
+                var first = hvt ? units[0] : null;
+                var order = units.OrderByDescending(e => e == first ? s.GoalUp ? 9 : -9 : (Ai.HoldsDistance(e) ? 2 : 0) + (e.Weapon.MaxRange >= 8 ? 1 : 0)).ToList();
+                units = order; up.AddRange(down);
+                return up;
+            }
+        }
+        return Posts(g, s, n, occupied, farFrom, off);
+    }
+
+    /// Posts upstairs, best first: at a window or behind something, with a lot of street under it, and a line on
+    /// one of the ways up.
+    static List<(int, int)> UpperPosts(Grid g, Site s, int n)
+    {
+        var u = s.Upper;
+        var step = new HashSet<(int, int)>(u.Doors.Select(d => (d.x, d.y))) { u.Seat };
+        var ranked = u.Tiles.Where(t => g.IsFloor(t.x, t.y) && !step.Contains(t)).Select(t =>
+        {
+            int street = 0, cover = 0, sees = 0;
+            for (int dx = -12; dx <= 12; dx += 2) for (int dy = -12; dy <= 12; dy += 2)
+            {
+                int wx = Atlas.X(t.x) + dx, wy = t.y + dy;
+                if (wx >= 0 && wx < g.W && g.InBounds(wx, wy) && !s.Contains(wx, wy) && g.CanSee(t.x, t.y, wx, wy)) street++;
+            }
+            foreach (var d in u.Doors)
+            {
+                cover += g.GetCover(t.x, t.y, d.x, d.y).Level;
+                if (g.CanSee(t.x, t.y, d.x, d.y)) sees++;
+            }
+            bool rail = Four.Any(f => !g.InBounds(t.x + f.dx, t.y + f.dy) && g.EdgeBetween(t.x, t.y, t.x + f.dx, t.y + f.dy) == EdgeKind.Low);
+            float v = street * 0.08f + (rail ? 2.5f : 0f) + (cover > 0 ? 4f : 0f) + Math.Min(1, sees) * 1.2f + (Util.Hash3(t.x, t.y, s.X * 40 + s.Y) & 255) / 255f;
+            return (t, v);
+        }).OrderByDescending(p => p.v).ThenBy(p => p.t.x * 100 + p.t.y).Select(p => p.t).ToList();
+        var pick = new List<(int x, int y)>();
+        for (int gap = 4; gap >= 1 && pick.Count < n; gap--)
+            foreach (var t in ranked)
+                if (pick.Count < n && !pick.Contains(t) && pick.All(q => Util.ChebyDist(q.x, q.y, t.x, t.y) >= gap)) pick.Add(t);
+        return pick.Select(t => (t.x, t.y)).ToList();
+    }
+
     /// Guard posts inside a site, best first: cover against the ways in, a line on at least one of them,
     /// near the seat, and not shoulder to shoulder.
     static List<(int, int)> Posts(Grid g, Site s, int n, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom, int off)
     {
         var step = new HashSet<(int, int)>(s.Doors.Select(d => (d.x, d.y))) { s.Seat };
+        if (s.Upper != null) { step.Add(s.Foot); step.Add(s.Low); step.Add(s.High); }
         var ranked = s.Tiles.Where(t => g.IsFloor(t.x, t.y) && !step.Contains(t) && farFrom(t.x, t.y, off))
             .Select(t =>
             {

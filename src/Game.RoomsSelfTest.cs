@@ -124,14 +124,14 @@ public partial class Game
                         Mission.Garrisons = false; var old = StageBoard(k, m, obj, seed % 3 * 4); string was = Force(old);
                         Mission.Garrisons = lever; var g = StageBoard(k, m, obj, seed % 3 * 4);
                         boards++; if (Force(g) == was) sameForce++;
-                        double Span(Game q) => (q.Enemies.Max(e => e.X) - q.Enemies.Min(e => e.X)) / (double)q.Grid.W;
+                        double Span(Game q) => (q.Enemies.Max(e => Atlas.X(e.X)) - q.Enemies.Min(e => Atlas.X(e.X))) / (double)q.Grid.W;
                         if (Mission.AppliedDeploy != Mission.DeployEnvelop) { deep++; depthWas += Span(old); depth += Span(g); }
                         if (g.Enemies.Select(e => (e.X, e.Y)).Distinct().Count() != g.Enemies.Count) stacked++;
                         bool ring = Mission.AppliedDeploy == Mission.DeployEnvelop;
-                        if (!ring && obj != Objective.Defend) { holdable++; if (g.Enemies.Any(e => g.MainSite.Contains(e.X, e.Y) && g.Job(e.PodId) == Mission.PodRole.Guard)) held++; }
+                        if (!ring && obj != Objective.Defend) { holdable++; if (g.Enemies.Any(e => g.SiteAt(e.X, e.Y) == g.MainSite && g.Job(e.PodId) == Mission.PodRole.Guard)) held++; }
                         foreach (var e in g.Enemies.Where(e => g.Job(e.PodId) == Mission.PodRole.Guard))
                         {
-                            guards++; if (g.SiteAt(e.X, e.Y) is { } s) { inside++; if (s.Doors.Any(d => g.Grid.GetCover(e.X, e.Y, d.x, d.y).Level > 0)) covered++; }
+                            guards++; if (g.SiteAt(e.X, e.Y) is { } s) { inside++; if ((g.Grid.FloorAt(e.X) > 0 ? s.Upper : s).Doors.Any(d => g.Grid.GetCover(e.X, e.Y, d.x, d.y).Level > 0)) covered++; }
                             if (g.Players.Any(p => !p.IsVip && Util.TileDist(p.X, p.Y, e.X, e.Y) < 7)) close++;
                         }
                         if (g.CaptiveLocked && g.GarrisonLive && g.Players.All(p => p.IsVip || Util.TileDist(p.X, p.Y, g.Vip.X, g.Vip.Y) > 14))
@@ -143,7 +143,7 @@ public partial class Game
                             var cap = g.Vip; g.Players.Remove(cap); Vision.Reset(g.Grid); var soldiers = Shown(); g.Players.Add(cap);
                             if (!all.SetEquals(soldiers)) lit++;         // the picture is the soldiers' own, captive or not
                             Vision.Contacts.Clear(); Vision.Enabled = vis0;
-                            if (g.Enemies.Any(e => g.MainSite.Contains(e.X, e.Y) && g.ClosestSightedDist(e) >= 0)) tipped++;
+                            if (g.Enemies.Any(e => g.SiteAt(e.X, e.Y) == g.MainSite && g.ClosestSightedDist(e) >= 0)) tipped++;
                         }
                         g.NoteGarrison(); g.SquadConcealed = true; g.PlanBeats();
                         var posts = g._posts.ToDictionary(q => q.Key, q => q.Value);
