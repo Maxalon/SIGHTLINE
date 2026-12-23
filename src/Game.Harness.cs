@@ -1615,7 +1615,7 @@ public partial class Game
     /// differ by exactly one tile. Before the fix the volume's identity was the LIVE minimum tile
     /// index, so losing the end of a wall re-rolled the material FORM and the footprint jitter of
     /// every surviving tile — a wall turned from crates into rock mid-mission. After it the
-    /// survivors are pixel-identical. Gate E of SIGHTLINE_BOARDTEST asserts the same in-process.
+    /// survivors are pixel-identical. SIGHTLINE_BOARDTEST asserts the same in-process.
     public void DebugCover()
     {
         int chipped = 0;
@@ -1779,8 +1779,7 @@ public partial class Game
     /// autoplay happens to be firing on is not verification; it is luck with a filename.
     ///
     /// Everything here is spawned at BOARD-PIXEL coordinates off real tiles, which is precisely
-    /// what the P34 bridge has to carry. Pair with SIGHTLINE_VIEW3D=1 to see it projected and
-    /// without it to see the flat original — the two shots are the before/after of the whole wave.
+    /// what the P34 bridge has to carry.
     public void DebugFxShot()
     {
         var live = Players.Where(p => p.Alive).ToList();
@@ -1817,8 +1816,7 @@ public partial class Game
         AddScorch(Util.TileCenter(Util.Clamp(shooter.X + 2, 0, Grid.W - 1),
                                   Util.Clamp(shooter.Y + 1, 0, Grid.H - 1)), Pal.Foe);
 
-        // and the two camera terms the flat view gets from Camera2D and the projected one has to
-        // fold into the camera itself
+        // and the two camera terms, which View3D.ApplyShake folds into the camera
         Fx.AddShake(7f);
         AddZoomPunch(0.05f);
     }
@@ -4407,8 +4405,8 @@ public partial class Game
         }
 
         // ═══ 1b. M1 — RAISED TERRAIN CARRIES NO GROUND ════════════════════════════════════════
-        // `DrawElevation` paints a plateau top with a FULLY OPAQUE rect AFTER `DrawGround`, so any
-        // mechanical ground on a raised tile is a rule with ZERO pixels behind it. The stamper
+        // A plateau's cost and cover rules are its own; mechanical ground on top of one shipped as a
+        // rule with ZERO pixels behind it once. The stamper
         // excludes Height > 0 at the source; this pins it. It is deliberately a DIRECT leg as well
         // as a real-board one, because the open-grid helper sets Height = 0 everywhere and could
         // never have caught this — the reason the defect shipped.
@@ -10863,7 +10861,7 @@ public partial class Game
     /// hand-made soldier, one Update per frame at 1/60), sampling `View3D.ChipWorld` instead of
     /// `Unit.Pos`, because the claim is about what the 3D view DRAWS.
     ///
-    /// The leg that matters most is (C). The flat renderer fakes a vault's height by SUBTRACTING it
+    /// The leg that matters most is (C). `MoveStepAnim` fakes a vault's height by SUBTRACTING it
     /// from `Pos.Y`, and `Pos.Y` maps to world Z — so the naive conversion turns a leap over a wall
     /// into a slide northward, and it looks almost right, which is the worst kind of wrong. `HopLift`
     /// is the term that unpicks it and this leg is the only thing that can see it.
@@ -10873,7 +10871,6 @@ public partial class Game
         NoPersist = true;
         var fails = new List<string>();
         var detail = new System.Text.StringBuilder();
-        bool savedTween = View3D.ChipTween;
 
         void Stage()
         {
@@ -10888,7 +10885,7 @@ public partial class Game
                                Hp = 8, MaxHp = 8, Aim = 65, Mobility = 4, Weapon = Weapon.Make(WeaponKind.Rifle) };
             u.Ammo = u.Weapon.Clip; u.SyncPos(); u.BeginTurn(); return u;
         }
-        int Pump(Unit u, List<Vector3> trace)
+        int Pump(Unit u, List<Vector3> trace, Action onFrame = null)
         {
             int frames = 0;
             while (_anims.Count > 0 && frames < 600)
@@ -10898,129 +10895,121 @@ public partial class Game
                 bool done = a.Update(this, 1f / 60f);
                 if (done && _anims.Count > 0 && _anims[0] == a) _anims.RemoveAt(0);
                 trace.Add(View3D.ChipWorld(Grid, u));
+                onFrame?.Invoke();
                 frames++;
             }
             return frames;
         }
 
-        try
+        // ---- (A) A STATIONARY PIECE DOES NOT MOVE ----------------------------------------
+        // The whole wave is a coordinate change, so the first thing to prove is that it is the
+        // IDENTITY where it has to be: the world point a resting unit occupies must be the one
+        // the pre-P45 code computed, to the float, at several tiles and elevations.
+        Stage();
         {
-            View3D.ChipTween = true;
-
-            // ---- (A) A STATIONARY PIECE DOES NOT MOVE ----------------------------------------
-            // The whole wave is a coordinate change, so the first thing to prove is that it is the
-            // IDENTITY where it has to be: the world point a resting unit occupies must be the one
-            // the pre-P45 code computed, to the float, at several tiles and elevations.
-            Stage();
-            {
-                float worst = 0f; string wtag = "";
-                for (int x = 0; x < Grid.W; x += 3)
-                    for (int y = 0; y < Grid.H; y += 2)
-                    {
-                        Grid.Height[x, y] = (x + y) % 3;
-                        var u = MkP(x, y);
-                        var got = View3D.ChipWorld(Grid, u);
-                        var want = new Vector3(x + 0.5f, View3D.TierHPublic * Grid.Height[x, y], y + 0.5f);
-                        float d = Vector3.Distance(got, want);
-                        if (d > worst) { worst = d; wtag = $"{x},{y}"; }
-                    }
-                if (worst > 0.0005f) fails.Add($"(A) a resting piece moved by {worst:0.0000} world units at tile {wtag}");
-            }
-
-            // ---- (B) THE WALK IS CONTINUOUS --------------------------------------------------
-            Stage();
-            const int N = 6;
-            var w = MkP(3, 5); Players.Add(w); Selected = w;
-            var path = new List<(int x, int y)>();
-            for (int i = 1; i <= N; i++) path.Add((3 + i, 5));
-            EnqueuePath(w, path, Team.Player);
-            var trace = new List<Vector3> { View3D.ChipWorld(Grid, w) };
-            int frames = Pump(w, trace);
-
-            if (w.X != 3 + N) fails.Add($"(B) the walk did not land ({w.X},{w.Y})");
-            float biggest = 0f; int back = 0; int distinct = 0;
-            for (int i = 1; i < trace.Count; i++)
-            {
-                float step = trace[i].X - trace[i - 1].X;
-                if (step < -1e-4f) back++;
-                if (MathF.Abs(step) > 1e-4f) distinct++;
-                biggest = MathF.Max(biggest, MathF.Abs(step));
-                if (MathF.Abs(trace[i].Z - trace[0].Z) > 1e-3f)
-                { fails.Add($"(B) the walk drifted off its row by {trace[i].Z - trace[0].Z:0.000}"); break; }
-            }
-            detail.Append($"walk: {frames} frames, {distinct} moved, largest single-frame step {biggest:0.000} tiles");
-            // A TELEPORTING piece takes N steps of exactly 1.0 tile and stands still in between.
-            // A walking one moves on nearly every frame and never by a whole tile at once.
-            if (biggest > 0.35f) fails.Add($"(B) a single frame moved the piece {biggest:0.00} tiles — it is still jumping tile to tile");
-            if (distinct < frames - 4) fails.Add($"(B) the piece was stationary on {frames - distinct} of {frames} frames");
-            if (back > 0) fails.Add($"(B) {back} frames moved the piece backwards");
-
-            // and the pre-P45 arm must FAIL that same measurement, or the leg proves nothing.
-            {
-                View3D.ChipTween = false;
-                Stage();
-                var w2 = MkP(3, 5); Players.Add(w2); Selected = w2;
-                var p2 = new List<(int x, int y)>();
-                for (int i = 1; i <= N; i++) p2.Add((3 + i, 5));
-                EnqueuePath(w2, p2, Team.Player);
-                var t2 = new List<Vector3> { View3D.ChipWorld(Grid, w2) };
-                Pump(w2, t2);
-                float big2 = 0f; int moved2 = 0;
-                for (int i = 1; i < t2.Count; i++)
+            float worst = 0f; string wtag = "";
+            for (int x = 0; x < Grid.W; x += 3)
+                for (int y = 0; y < Grid.H; y += 2)
                 {
-                    float st = MathF.Abs(t2[i].X - t2[i - 1].X);
-                    if (st > 1e-4f) moved2++;
-                    big2 = MathF.Max(big2, st);
+                    Grid.Height[x, y] = (x + y) % 3;
+                    var u = MkP(x, y);
+                    var got = View3D.ChipWorld(Grid, u);
+                    var want = new Vector3(x + 0.5f, View3D.TierHPublic * Grid.Height[x, y], y + 0.5f);
+                    float d = Vector3.Distance(got, want);
+                    if (d > worst) { worst = d; wtag = $"{x},{y}"; }
                 }
-                detail.Append($"; pre-P45 arm: {moved2} moved frames, largest step {big2:0.000} tiles");
-                if (big2 < 0.9f || moved2 > N + 1)
-                    fails.Add($"(B) the CONTROL did not teleport (largest step {big2:0.00}, {moved2} moved frames) — this leg cannot discriminate");
-                View3D.ChipTween = true;
-            }
-
-            // ---- (C) A VAULT GOES UP, NOT NORTH ----------------------------------------------
-            Stage();
-            var v = MkP(5, 5); Players.Add(v); Selected = v;
-            Grid.Tiles[6, 5] = TileType.HighCover; Grid.SetCoverHp(6, 5);
-            if (!VaultTargetOk(v, 7, 5)) fails.Add("(C) the vault could not be staged");
-            else
-            {
-                IssueVault(7, 5);
-                var vt = new List<Vector3> { View3D.ChipWorld(Grid, v) };
-                int vf = Pump(v, vt);
-                float z0 = vt[0].Z;
-                float lift = 0f, zDrift = 0f; int peak = 0;
-                for (int i = 0; i < vt.Count; i++)
-                {
-                    if (vt[i].Y > lift) { lift = vt[i].Y; peak = i; }
-                    zDrift = MathF.Max(zDrift, MathF.Abs(vt[i].Z - z0));
-                }
-                detail.Append($"; vault: {vf} frames, peak world Y {lift:0.000} at x={vt[peak].X:0.00}, worst Z drift {zDrift:0.000}");
-                if (lift < 0.15f)
-                    fails.Add($"(C) the vault's peak world height was {lift:0.000} — the lift never reached the third axis");
-                if (zDrift > 0.01f)
-                    fails.Add($"(C) the vault slid {zDrift:0.000} tiles NORTH — the fake vertical leaked onto the ground plane");
-                if (vt[peak].X < 6f || vt[peak].X > 7f)
-                    fails.Add($"(C) the vault peaked at x={vt[peak].X:0.00}, not over the cover at 6..7");
-                if (MathF.Abs(vt[^1].Y) > 1e-3f)
-                    fails.Add($"(C) the piece landed {vt[^1].Y:0.000} above the floor");
-            }
-
-            // ---- (D) RECOIL IS A GROUND-PLANE DISPLACEMENT -----------------------------------
-            Stage();
-            {
-                var r = MkP(4, 4); Players.Add(r);
-                var rest = View3D.ChipWorld(Grid, r);
-                r.Recoil = new Vector2(Cfg.Tile * 0.5f, Cfg.Tile * 0.25f);
-                var kicked = View3D.ChipWorld(Grid, r);
-                var moved = kicked - rest;
-                if (MathF.Abs(moved.X - 0.5f) > 0.001f || MathF.Abs(moved.Z - 0.25f) > 0.001f)
-                    fails.Add($"(D) a half-tile recoil moved the piece {moved.X:0.000},{moved.Z:0.000} on the ground plane");
-                if (MathF.Abs(moved.Y) > 0.001f)
-                    fails.Add($"(D) recoil moved the piece {moved.Y:0.000} VERTICALLY");
-            }
+            if (worst > 0.0005f) fails.Add($"(A) a resting piece moved by {worst:0.0000} world units at tile {wtag}");
         }
-        finally { View3D.ChipTween = savedTween; }
+
+        // ---- (B) THE WALK IS CONTINUOUS --------------------------------------------------
+        Stage();
+        const int N = 6;
+        var w = MkP(3, 5); Players.Add(w); Selected = w;
+        var path = new List<(int x, int y)>();
+        for (int i = 1; i <= N; i++) path.Add((3 + i, 5));
+        EnqueuePath(w, path, Team.Player);
+        var trace = new List<Vector3> { View3D.ChipWorld(Grid, w) };
+        int frames = Pump(w, trace);
+
+        if (w.X != 3 + N) fails.Add($"(B) the walk did not land ({w.X},{w.Y})");
+        float biggest = 0f; int back = 0; int distinct = 0;
+        for (int i = 1; i < trace.Count; i++)
+        {
+            float step = trace[i].X - trace[i - 1].X;
+            if (step < -1e-4f) back++;
+            if (MathF.Abs(step) > 1e-4f) distinct++;
+            biggest = MathF.Max(biggest, MathF.Abs(step));
+            if (MathF.Abs(trace[i].Z - trace[0].Z) > 1e-3f)
+            { fails.Add($"(B) the walk drifted off its row by {trace[i].Z - trace[0].Z:0.000}"); break; }
+        }
+        detail.Append($"walk: {frames} frames, {distinct} moved, largest single-frame step {biggest:0.000} tiles");
+        // A TELEPORTING piece takes N steps of exactly 1.0 tile and stands still in between.
+        // A walking one moves on nearly every frame and never by a whole tile at once.
+        if (biggest > 0.35f) fails.Add($"(B) a single frame moved the piece {biggest:0.00} tiles — it is still jumping tile to tile");
+        if (distinct < frames - 4) fails.Add($"(B) the piece was stationary on {frames - distinct} of {frames} frames");
+        if (back > 0) fails.Add($"(B) {back} frames moved the piece backwards");
+
+        // and a piece drawn at its TILE INDEX (the pre-P45 placement, computed here) must FAIL
+        // that same measurement on the same walk, or the leg proves nothing.
+        {
+            Stage();
+            var w2 = MkP(3, 5); Players.Add(w2); Selected = w2;
+            var p2 = new List<(int x, int y)>();
+            for (int i = 1; i <= N; i++) p2.Add((3 + i, 5));
+            EnqueuePath(w2, p2, Team.Player);
+            float last = w2.X, big2 = 0f; int moved2 = 0;
+            Pump(w2, new List<Vector3>(), () =>
+            {
+                float st = MathF.Abs(w2.X - last); last = w2.X;
+                if (st > 1e-4f) moved2++;
+                big2 = MathF.Max(big2, st);
+            });
+            detail.Append($"; tile-index control: {moved2} moved frames, largest step {big2:0.000} tiles");
+            if (big2 < 0.9f || moved2 > N + 1)
+                fails.Add($"(B) the CONTROL did not teleport (largest step {big2:0.00}, {moved2} moved frames) — this leg cannot discriminate");
+        }
+
+        // ---- (C) A VAULT GOES UP, NOT NORTH ----------------------------------------------
+        Stage();
+        var v = MkP(5, 5); Players.Add(v); Selected = v;
+        Grid.Tiles[6, 5] = TileType.HighCover; Grid.SetCoverHp(6, 5);
+        if (!VaultTargetOk(v, 7, 5)) fails.Add("(C) the vault could not be staged");
+        else
+        {
+            IssueVault(7, 5);
+            var vt = new List<Vector3> { View3D.ChipWorld(Grid, v) };
+            int vf = Pump(v, vt);
+            float z0 = vt[0].Z;
+            float lift = 0f, zDrift = 0f; int peak = 0;
+            for (int i = 0; i < vt.Count; i++)
+            {
+                if (vt[i].Y > lift) { lift = vt[i].Y; peak = i; }
+                zDrift = MathF.Max(zDrift, MathF.Abs(vt[i].Z - z0));
+            }
+            detail.Append($"; vault: {vf} frames, peak world Y {lift:0.000} at x={vt[peak].X:0.00}, worst Z drift {zDrift:0.000}");
+            if (lift < 0.15f)
+                fails.Add($"(C) the vault's peak world height was {lift:0.000} — the lift never reached the third axis");
+            if (zDrift > 0.01f)
+                fails.Add($"(C) the vault slid {zDrift:0.000} tiles NORTH — the fake vertical leaked onto the ground plane");
+            if (vt[peak].X < 6f || vt[peak].X > 7f)
+                fails.Add($"(C) the vault peaked at x={vt[peak].X:0.00}, not over the cover at 6..7");
+            if (MathF.Abs(vt[^1].Y) > 1e-3f)
+                fails.Add($"(C) the piece landed {vt[^1].Y:0.000} above the floor");
+        }
+
+        // ---- (D) RECOIL IS A GROUND-PLANE DISPLACEMENT -----------------------------------
+        Stage();
+        {
+            var r = MkP(4, 4); Players.Add(r);
+            var rest = View3D.ChipWorld(Grid, r);
+            r.Recoil = new Vector2(Cfg.Tile * 0.5f, Cfg.Tile * 0.25f);
+            var kicked = View3D.ChipWorld(Grid, r);
+            var moved = kicked - rest;
+            if (MathF.Abs(moved.X - 0.5f) > 0.001f || MathF.Abs(moved.Z - 0.25f) > 0.001f)
+                fails.Add($"(D) a half-tile recoil moved the piece {moved.X:0.000},{moved.Z:0.000} on the ground plane");
+            if (MathF.Abs(moved.Y) > 0.001f)
+                fails.Add($"(D) recoil moved the piece {moved.Y:0.000} VERTICALLY");
+        }
 
         return fails.Count == 0
             ? "WALKTEST: PASS (a resting piece lands on the pre-P45 world point exactly; a six-tile walk moves on "
@@ -11555,369 +11544,76 @@ public partial class Game
     }
 
 
-    // ================= W4 "THE BOARD BECOMES A PLACE" — BOARDTEST ================================
-    // The one self-test in this project that measures RENDERED PIXELS rather than game state, and
-    // it exists because the defect it guards is a rendering defect that no state test can see: at
-    // base commit d350416 a DORMANT POD measured peak luminance 219.9 while the SELECTED SOLDIER
-    // measured 188.1 and a LIVE HOSTILE 211.1 — the squint hierarchy in docs/DESIGN.md 3.H
-    // ("the focal element is the brightest"; "neutral/inactive is dimmed toward the background")
-    // was running exactly backwards, and nine programs of balance work could not see it.
-    //
-    // The test stages a fixed three-token scene on a real mission board, draws ONE real frame
-    // through the shipped Game.Draw path, screenshots it, and probes the pixels:
-    //   GATE A (value hierarchy): peak AND mean luminance of a 14px patch on each token must run
-    //           SELECTED SOLDIER > LIVE HOSTILE > DORMANT POD, with >= 8 luma of margin so the
-    //           move overlay's alpha-15 whisper tint cannot flip a verdict.
-    //   GATE B (cover merge): on a horizontally adjacent same-type cover pair, the scanline from
-    //           one tile centre to the other must contain no FLOOR-coloured gutter. Pre-wave (and
-    //           under SIGHTLINE_COVERMERGE=0) that scanline crosses ~10px of visible floor,
-    //           because DrawCover inset every tile on all four sides with no neighbour test.
-    //   GATE C (the reserved objective gold): Pal.MoveDash must not share Pal.Accent's RGB bytes.
-    //   GATE D (dash on demand): the default interactive frame draws the WALK contour and NOT the
-    //           dash region.
-    //   GATE E (the cover volume's identity survives damage): a stamped four-tile HighCover run is
-    //           drawn, its NW-most tile is then destroyed through the real Grid.DamageCover path,
-    //           and the run's FAR tile must come back BYTE-IDENTICAL. Before the W4 review fix the
-    //           volume's identity was the live minimum tile index, so losing the end of a wall
-    //           re-rolled the material form and the footprint jitter of every surviving tile.
-    //
-    // THE CLOCK IS PINNED (Renderer.TimePin) for the whole test. A pixel probe cannot sample an
-    // unpinned animation phase and call the number a result: ten runs of the LEGACY path on one
-    // binary gave a bimodal SELECTED peak of 166.8 (x3) / 188.1 (x7), because the selection halo
-    // pulses 0.55 + 0.40*sin(t*5) on Pal.Accent. The pin is set to the phase where that halo is at
-    // its DIMMEST (sin = -1), which is the hardest moment for the gate that protects the selected
-    // soldier's primacy, and it makes gate E's byte-identity comparison possible at all.
-    //
-    // GATE A runs TWICE: once in the normal palette and once through Pal.SetColorblind(true). The
-    // value rungs are stated as target LUMINANCE rather than as mix fractions precisely so the
-    // ordering survives the colourblind remap (Pal.Foe changes hue AND luma), and until this the
-    // claim had no coverage at all — SIGHTLINE_CB is read far below this hook in Program.cs.
-    //
-    // FAILS on the pre-wave tree: run it with SIGHTLINE_TOKENSTYLE=0 (gate A), SIGHTLINE_COVERMERGE=0
-    // (gate B) or SIGHTLINE_MOVESTYLE=0 (gate D) and it reports the pre-wave numbers and FAILs.
+    // ─── SIGHTLINE_BOARDTEST — a wall keeps its material when part of it is shot away ─────────
+    /// Cover is destructible, and which prop stands on a tile (and which way it is turned) is picked
+    /// from `Grid.CoverSeed`, the drawn identity of the whole run of cover it belongs to. That
+    /// identity used to be recomputed from the LIVE tiles, so losing the end of a wall re-rolled
+    /// every tile still standing and the wall changed material mid-mission.
+    ///
+    /// Stamp a four-tile run, photograph its FAR tile through the shipped draw path, destroy the
+    /// run's first tile through the real `Grid.DamageCover`, photograph again: with the clock pinned
+    /// the far tile must come back BYTE-IDENTICAL. The control re-rolls that tile's seed by hand and
+    /// must change it, or the leg is looking at the wrong pixels. SIGHTLINE_COVER=1 [+ COVERKILL=1]
+    /// is the visual A/B.
     public string BoardSelfTest()
     {
-        var sb = new System.Text.StringBuilder();
         var fails = new List<string>();
         NoPersist = true;
-        // Pin the CLOCK as well as the world: 45 wall-clock reads in Renderer.cs drive animation,
-        // and the legacy path's headline number swung 21 luma between runs of one binary because
-        // of it. t = 3*pi/10 puts the selection halo's 5 rad/s pulse at its minimum; that is a
-        // stated constant, not a claim about which element owned the swing. Under it the legacy
-        // path prints ONE number, 188.1, ten runs out of ten, and the shipped path's 201.7 is
-        // phase-independent (measured across seven pins, 0..12s).
-        bool cbWas = Pal.Colorblind;
-        Renderer.TimePin = 3.0 * Math.PI / 10.0;
-        // Pin the world. This test reads PIXELS, so it has to be looking at the same board every
-        // time or its numbers are not comparable run to run — and the cover-merge gate needs a
-        // board that actually contains an adjacent same-type cover pair, which a clock-seeded
-        // arena does not guarantee (measured: one draw in three had none).
         Util.Reseed(90210);
         StartMission(1);
         for (int i = 0; i < 12; i++) Update(1f / 60f);   // settle the opening anims
-        BriefLines = null;                                // the briefing card sits over the probes
-        CalloutText = null; TutStep = -1;                  // and so would a field tip / a lesson card
-
-        // ---- stage: three tokens on clean floor, well clear of the HUD and of each other -------
-        // The roster strip occupies board column 0 and the action bar the bottom two rows, so the
-        // probe window is columns 3..W-4, rows 1..H-4. Facings and bob phases are pinned so the
-        // three patches differ ONLY in the thing under test.
-        var spots = new List<(int, int)>();
-        for (int x = 3; x < Grid.W - 3 && spots.Count < 3; x++)
-            for (int y = 1; y < Grid.H - 3 && spots.Count < 3; y++)
-            {
-                if (!Grid.IsFloor(x, y)) continue;
-                bool clear = true;
-                foreach (var (sx, sy) in spots) if (Util.ChebyDist(x, y, sx, sy) < 3) clear = false;
-                if (clear) spots.Add((x, y));
-            }
-        if (spots.Count < 3) { Renderer.TimePin = -1.0; return "BOARDTEST: FAIL (could not stage three clear tiles)"; }
-
-        Enemies.Clear();
-        Unit Stage(string cls, Team team, AlertLevel a, int x, int y)
+        Players.Clear(); Enemies.Clear(); Selected = null; Fx = new Fx(); _anims.Clear();
+        double savedPin = Renderer.TimePin; bool savedVision = Vision.Enabled;
+        try
         {
-            var u = new Unit { Name = "PROBE", Cls = cls, Team = team, X = x, Y = y,
-                               Hp = 6, MaxHp = 6, Aim = 60, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Rifle) };
-            u.Ammo = u.Weapon.Clip; u.Alert = a; u.PodId = -1; u.Bob = 0f; u.Facing = 0f;
-            u.SyncPos();
-            return u;
-        }
-        // ---- stamp a KNOWN two-tile cover volume for the merge gate ---------------------------
-        // The gate must not depend on the arena roll handing it an adjacent same-type pair (one
-        // board in three does not). Stamp one: two ground-level HighCover tiles side by side on
-        // clean floor, well away from the three probe tokens. This is a throwaway harness Game,
-        // and DrawCover reads the grid every frame, so the merge logic gets exercised exactly as
-        // it would on an authored wall.
-        // P49 — SIX POSITIONS, NOT ONE, AND THAT IS THE FIX RATHER THAN A WIDER THRESHOLD.
-        //
-        // This gate used to take the FIRST valid pair the scan found, which made its number a
-        // property of the board the seed happened to deal. A cover volume's procedural material is
-        // keyed on its root tile INDEX, so moving the pair changes the material — and some
-        // materials carry a deeper hairline at an internal seam than others. Measured: the pair sat
-        // at (9,7) and read a 1px trough for four programs; P49's site glyphs changed how many
-        // draws `StartMission` spends, the pair moved to (13,7), and the SAME merged volume read
-        // 4px. Nothing about the merge changed.
-        //
-        // So the gate now measures every candidate it can reach and reports the WORST. That makes
-        // it a statement about the MERGE rather than about one material at one board position, and
-        // it cannot be moved again by an upstream change that re-deals the world.
-        var cvSpots = new List<(int x, int y)>();
-        for (int y = Grid.H - 4; y >= 1 && cvSpots.Count < 6; y--)
-            for (int x = Grid.W - 5; x >= 3 && cvSpots.Count < 6; x--)
-            {
-                if (!Grid.IsFloor(x, y) || !Grid.IsFloor(x + 1, y)) continue;
-                if (Grid.HeightAt(x, y) != 0 || Grid.HeightAt(x + 1, y) != 0) continue;
-                bool nearProbe = false;
-                foreach (var (sx, sy) in spots)
-                    if (Util.ChebyDist(x, y, sx, sy) < 2 || Util.ChebyDist(x + 1, y, sx, sy) < 2) nearProbe = true;
-                if (nearProbe) continue;
-                bool nearPicked = false;
-                foreach (var (px2, py2) in cvSpots)
-                    if (Math.Abs(py2 - y) < 2 && Math.Abs(px2 - x) < 3) nearPicked = true;
-                if (nearPicked) continue;
-                cvSpots.Add((x, y));
-            }
-        int cvx = cvSpots.Count > 0 ? cvSpots[0].x : -1, cvy = cvSpots.Count > 0 ? cvSpots[0].y : -1;
-        foreach (var (px0, py0) in cvSpots)
-        {
-            int cvx0 = px0, cvy0 = py0;
-            Grid.Tiles[cvx0, cvy0] = TileType.HighCover;
-            Grid.Tiles[cvx0 + 1, cvy0] = TileType.HighCover;
-            Grid.SetCoverHp(cvx0, cvy0); Grid.SetCoverHp(cvx0 + 1, cvy0);   // undamaged: no crack overlay
-            // P49 — AND CLEAR THE BIOME GROUND AROUND THE PAIR. Gate B asks one question: do two
-            // cover tiles render as ONE VOLUME? The ground layer draws per-tile detail that can put
-            // dark pixels exactly on the seam, so a change that re-DEALS the biome moves this
-            // number without touching the merge at all. Measured: the trough read 1px for four
-            // programs and 4px the day P49's site glyphs changed how many draws `StartMission`
-            // spends before the board is dealt — same renderer, same stamp, different ground.
-            // The pin above is a SEED, and a seed pins a board only while nothing upstream re-deals
-            // it: W1's lesson, one layer down. The gate stamps its own cover; it must stamp its own
-            // ground too, or it is measuring the arena.
-            if (Grid.Ground != null)
-                for (int gy = cvy0 - 1; gy <= cvy0 + 1; gy++)
-                    for (int gx = cvx0 - 1; gx <= cvx0 + 2; gx++)
-                        if (Grid.InBounds(gx, gy)) Grid.Ground[gx, gy] = GroundKind.None;
-        }
-
-        var foe = Stage("GRUNT", Team.Enemy, AlertLevel.Alert, spots[1].Item1, spots[1].Item2);
-        var pod = Stage("GRUNT", Team.Enemy, AlertLevel.Unaware, spots[2].Item1, spots[2].Item2);
-        Enemies.Add(foe); Enemies.Add(pod);
-        // put every soldier but one off the probe window, and stand the survivor on spots[0]
-        var hero = Players[0];
-        for (int i = Players.Count - 1; i >= 1; i--) Players.RemoveAt(i);
-        hero.X = spots[0].Item1; hero.Y = spots[0].Item2; hero.Bob = 0f; hero.Facing = 0f; hero.SyncPos();
-        Selected = hero;
-        RecomputeMoveCost();
-
-        // ---- draw one real frame and read it back ----------------------------------------------
-        const string shotPath = "sightline_boardtest.png";
-        Display.RenderFrame(Draw);
-        Raylib.TakeScreenshot(shotPath);
-        var img = Raylib.LoadImage(shotPath);
-        float Lum(int px, int py)
-        {
-            var c = Raylib.GetImageColor(img, px, py);
-            return 0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B;
-        }
-        (float mean, float peak) Patch(int cx, int cy, int r)
-        {
-            float sum = 0, pk = 0; int n = 0;
-            for (int px = cx - r; px <= cx + r; px++)
-                for (int py = cy - r; py <= cy + r; py++)
+            Renderer.TimePin = 3.0; Vision.Enabled = false;
+            View3D.ResetCamera();
+            const int wx = 7, wy = 5;
+            for (int x = wx - 2; x <= wx + 5; x++)
+                for (int y = wy - 2; y <= wy + 2; y++)
                 {
-                    float l = Lum(px, py); sum += l; if (l > pk) pk = l; n++;
+                    Grid.Tiles[x, y] = TileType.Floor; Grid.Height[x, y] = 0;
+                    Grid.Barrel[x, y] = false; Grid.Ground[x, y] = GroundKind.None;
                 }
-            return (sum / n, pk);
-        }
-        Vector2 Cen(int tx, int ty) => Util.TileCenter(tx, ty);
-        var pHero = Patch((int)Cen(hero.X, hero.Y).X, (int)Cen(hero.X, hero.Y).Y, 14);
-        var pFoe = Patch((int)Cen(foe.X, foe.Y).X, (int)Cen(foe.X, foe.Y).Y, 14);
-        var pPod = Patch((int)Cen(pod.X, pod.Y).X, (int)Cen(pod.X, pod.Y).Y, 14);
-        int walkLoops = Renderer.LastWalkLoops, walkEdges = Renderer.LastWalkEdges;
-        bool dashShown = Renderer.LastDashShown;
-
-        sb.AppendLine($"BOARDTEST value hierarchy (14px patches, Rec.709 luma):");
-        sb.AppendLine($"  SELECTED soldier  mean {pHero.mean,6:0.0}  PEAK {pHero.peak,6:0.0}");
-        sb.AppendLine($"  ACTIVE hostile    mean {pFoe.mean,6:0.0}  PEAK {pFoe.peak,6:0.0}");
-        sb.AppendLine($"  DORMANT pod       mean {pPod.mean,6:0.0}  PEAK {pPod.peak,6:0.0}");
-        const float margin = 8f;
-        if (pHero.peak < pFoe.peak + margin) fails.Add($"peak: selected {pHero.peak:0.0} !> hostile {pFoe.peak:0.0}");
-        if (pFoe.peak < pPod.peak + margin) fails.Add($"peak: hostile {pFoe.peak:0.0} !> dormant {pPod.peak:0.0}");
-        if (pHero.mean < pFoe.mean + margin) fails.Add($"mean: selected {pHero.mean:0.0} !> hostile {pFoe.mean:0.0}");
-        if (pFoe.mean < pPod.mean + margin) fails.Add($"mean: hostile {pFoe.mean:0.0} !> dormant {pPod.mean:0.0}");
-
-        // ---- GATE A, AGAIN, IN THE COLOURBLIND PALETTE ----------------------------------------
-        // The rungs are stated as target LUMINANCE (Renderer.ToLuma) instead of as mix fractions
-        // exactly so the ordering survives Pal.SetColorblind, where Pal.Foe changes hue AND luma
-        // (248,113,113 lum 153 -> 238,138,40 lum 152) and a fixed mix would land somewhere
-        // different in each palette. That was the wave's most load-bearing robustness claim and it
-        // had ZERO self-test coverage: SIGHTLINE_CB is read ~600 lines below this hook's early
-        // return in Program.cs, so it could never reach a BOARDTEST run.
-        Pal.SetColorblind(true);
-        Display.RenderFrame(Draw);
-        Raylib.TakeScreenshot(shotPath);
-        Raylib.UnloadImage(img);
-        img = Raylib.LoadImage(shotPath);
-        var qHero = Patch((int)Cen(hero.X, hero.Y).X, (int)Cen(hero.X, hero.Y).Y, 14);
-        var qFoe = Patch((int)Cen(foe.X, foe.Y).X, (int)Cen(foe.X, foe.Y).Y, 14);
-        var qPod = Patch((int)Cen(pod.X, pod.Y).X, (int)Cen(pod.X, pod.Y).Y, 14);
-        Pal.SetColorblind(cbWas);
-        sb.AppendLine($"BOARDTEST value hierarchy, COLORBLIND palette (SIGHTLINE_CB's remap):");
-        sb.AppendLine($"  SELECTED soldier  mean {qHero.mean,6:0.0}  PEAK {qHero.peak,6:0.0}");
-        sb.AppendLine($"  ACTIVE hostile    mean {qFoe.mean,6:0.0}  PEAK {qFoe.peak,6:0.0}");
-        sb.AppendLine($"  DORMANT pod       mean {qPod.mean,6:0.0}  PEAK {qPod.peak,6:0.0}");
-        if (qHero.peak < qFoe.peak + margin) fails.Add($"CB peak: selected {qHero.peak:0.0} !> hostile {qFoe.peak:0.0}");
-        if (qFoe.peak < qPod.peak + margin) fails.Add($"CB peak: hostile {qFoe.peak:0.0} !> dormant {qPod.peak:0.0}");
-        if (qHero.mean < qFoe.mean + margin) fails.Add($"CB mean: selected {qHero.mean:0.0} !> hostile {qFoe.mean:0.0}");
-        if (qFoe.mean < qPod.mean + margin) fails.Add($"CB mean: hostile {qFoe.mean:0.0} !> dormant {qPod.mean:0.0}");
-
-        // ---- GATE B: no floor gutter between two tiles of the same cover volume ----------------
-        // Redraw with nothing selected first: the move overlay strokes tile EDGES, and a cyan
-        // stroke sitting exactly on the seam under test would mask an unmerged gutter.
-        Selected = null;
-        Display.RenderFrame(Draw);
-        Raylib.TakeScreenshot(shotPath);
-        Raylib.UnloadImage(img);
-        img = Raylib.LoadImage(shotPath);
-        // The discriminator is NOT "is the seam floor-coloured" — a cover top standing in the key
-        // light's far corner can measure darker than a lit floor tile, so an absolute threshold
-        // reads the wrong answer at one end of the board. It is the TROUGH: an unmerged pair puts
-        // a gutter of floor PLUS both blocks' hairline edges and contact shadows between the two
-        // top faces, which is a deep, wide dip relative to the SAME MATERIAL a few pixels either
-        // side. A merged volume has continuous top face across the seam.
-        int gapPx = -1; string pairDesc = "none"; float topRef = 0f, seamMin = 0f;
-        var perSpot = new List<string>();
-        var spotGaps = new List<int>();
-        foreach (var (px0, py0) in cvSpots)
-        {
-            var a = Cen(px0, py0); var b = Cen(px0 + 1, py0);
-            int yy = (int)a.Y - 6;                       // inside the merged top face
-            int seamX = (int)((a.X + b.X) * 0.5f);       // the shared tile edge
-            var interior = new List<float>();
-            for (int px = (int)a.X - 14; px <= (int)a.X + 6; px++) interior.Add(Lum(px, yy));
-            for (int px = (int)b.X - 6; px <= (int)b.X + 14; px++) interior.Add(Lum(px, yy));
-            interior.Sort();
-            float tRef = interior[interior.Count / 2];
-            float sMin = float.MaxValue; int g = 0;
-            for (int px = seamX - 12; px <= seamX + 12; px++)
-            {
-                float l = Lum(px, yy);
-                if (l < sMin) sMin = l;
-                if (l < 0.78f * tRef) g++;
-            }
-            perSpot.Add($"({px0},{py0}):{g}");
-            spotGaps.Add(g);
-            if (g > gapPx) { gapPx = g; topRef = tRef; seamMin = sMin; pairDesc = $"({px0},{py0})-({px0 + 1},{py0}) HighCover"; }
-        }
-        // THE VERDICT IS THE MEDIAN, NOT THE WORST, AND THE CONTROL IS WHY.
-        //
-        // The predicate is "pixels below 78% of the top face's own median", and that median is a
-        // RATIO of a number that moves with the biome's palette: the same merged volume reads a
-        // median of 89.2 luma on one board and 54.7 on another, and on the dark one ordinary
-        // material noise crosses the threshold. Measured over six positions on one frame:
-        //
-        //     merged, bright board    1  1  1  1  1  1          median 1
-        //     merged, dark board      4  1  5  1  2  1          median 1.5
-        //     SIGHTLINE_COVERMERGE=0 10 12  3  7  7 15          median 7
-        //
-        // The WORST is not a usable statistic in either direction: a merged volume reaches 5 and
-        // the UNMERGED control reaches 3 — the control can look merged at one position. The MEDIAN
-        // separates them by a factor of four and is what this gate now reads.
-        spotGaps.Sort();
-        int gapMedian = spotGaps.Count == 0 ? -1 : spotGaps[spotGaps.Count / 2];
-        sb.AppendLine($"BOARDTEST cover merge: {cvSpots.Count} stamped pairs [{string.Join(" ", perSpot)}]; "
-                      + $"MEDIAN trough {gapMedian}px (merged expects <= 3; SIGHTLINE_COVERMERGE=0 measures ~7); "
-                      + $"worst {pairDesc} top-face median {topRef:0.0} luma, seam minimum {seamMin:0.0}, {gapPx}px");
-        if (gapMedian < 0) fails.Add("could not stamp a two-tile cover volume — the merge gate could not run");
-        else if (gapMedian > 3) fails.Add($"cover seams show a {gapMedian}px median dark trough — the volume is not merged");
-
-        // ---- GATE E: damage must not RE-ROLL the surviving tiles of a volume -------------------
-        // The wave keyed the volume's material FORM and its footprint jitter off a union-find root
-        // recomputed from the LIVE tile set every frame, with the minimum linear index as root.
-        // Cover is destructible, so shooting the north/west-most tile off a wall moved the root and
-        // re-rolled the material for every tile that was still standing — the wall turned from
-        // crates into rock mid-mission, which reads as a rendering glitch and not as damage.
-        // Stamp a four-tile run, photograph its FAR tile, destroy the run's NW-most tile through
-        // the real Grid.DamageCover path (High -> rubble -> gone), photograph the far tile again:
-        // with the clock pinned the two frames differ by exactly one tile, so the far tile must
-        // come back byte-identical. The visual A/B is SIGHTLINE_COVER=1 [+ SIGHTLINE_COVERKILL=1].
-        int wallX = -1, wallY = -1;
-        for (int wy = 1; wy < Grid.H - 3 && wallX < 0; wy++)
-            for (int wx = 3; wx <= Grid.W - 8 && wallX < 0; wx++)
-            {
-                if (wy == cvy) continue;                        // keep clear of gate B's stamped pair
-                bool flat = true;
-                for (int i = 0; i < 4; i++) if (Grid.HeightAt(wx + i, wy) != 0) flat = false;
-                if (flat) { wallX = wx; wallY = wy; }
-            }
-        int morphPx = -1, morphTot = 0;
-        if (wallX >= 0)
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                if (Grid.InBounds(wallX + i, wallY - 1)) Grid.Tiles[wallX + i, wallY - 1] = TileType.Floor;
-                if (Grid.InBounds(wallX + i, wallY + 1)) Grid.Tiles[wallX + i, wallY + 1] = TileType.Floor;
-                Grid.Tiles[wallX + i, wallY] = TileType.HighCover;
-                Grid.SetCoverHp(wallX + i, wallY);
-            }
+            for (int i = 0; i < 4; i++) { Grid.Tiles[wx + i, wy] = TileType.HighCover; Grid.SetCoverHp(wx + i, wy); }
             Grid.ClearCoverSeeds(); Grid.SeedCoverVolumes();    // the wall EXISTS before it is shot
-            var farC = Cen(wallX + 3, wallY);
-            int fx0 = (int)farC.X - 28, fy0 = (int)farC.Y - 34, fw = 56, fh = 60;
-            int[] Grab()
+
+            var cam = Cam3D;
+            var at = View3D.ToScreen(View3D.TileWorld(wx + 3, wy, 0.5f), cam);
+            int r = (int)(View3D.PixelsPerUnit(cam) * 0.6f);
+            int[] Shoot()
             {
-                var buf = new int[fw * fh];
-                for (int py = 0; py < fh; py++)
-                    for (int px = 0; px < fw; px++)
+                Display.RenderFrame(DrawBoardLayer);
+                var img = Raylib.LoadImageFromScreen();
+                var buf = new int[(2 * r + 1) * (2 * r + 1)];
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++)
                     {
-                        var c = Raylib.GetImageColor(img, fx0 + px, fy0 + py);
-                        buf[py * fw + px] = (c.R << 16) | (c.G << 8) | c.B;
+                        var c = Raylib.GetImageColor(img, (int)at.X + dx, (int)at.Y + dy);
+                        buf[(dy + r) * (2 * r + 1) + dx + r] = (c.R << 16) | (c.G << 8) | c.B;
                     }
+                Raylib.UnloadImage(img);
                 return buf;
             }
-            void Reshoot()
-            {
-                Display.RenderFrame(Draw);
-                Raylib.TakeScreenshot(shotPath);
-                Raylib.UnloadImage(img);
-                img = Raylib.LoadImage(shotPath);
-            }
-            Reshoot(); var farBefore = Grab();
-            Grid.DamageCover(wallX, wallY, 99); Grid.DamageCover(wallX, wallY, 99);
-            Reshoot(); var farAfter = Grab();
-            morphTot = farBefore.Length; morphPx = 0;
-            for (int i = 0; i < farBefore.Length; i++) if (farBefore[i] != farAfter[i]) morphPx++;
-            if (Grid.Tiles[wallX, wallY] != TileType.Floor)
-                fails.Add("gate E could not destroy the run's NW tile — the probe did not run");
+            int Differs(int[] a, int[] b) { int n = 0; for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) n++; return n; }
+
+            var before = Shoot();
+            Grid.DamageCover(wx, wy, 99); Grid.DamageCover(wx, wy, 99);     // High -> rubble -> gone
+            if (Grid.Tiles[wx, wy] != TileType.Floor) fails.Add("the run's first tile could not be destroyed");
+            int changed = Differs(before, Shoot());
+            if (changed > 0) fails.Add($"destroying one tile changed {changed}px of a SURVIVING tile — the wall's material re-rolled");
+
+            int seed = Grid.CoverSeed[wx + 3, wy];
+            Grid.CoverSeed[wx + 3, wy] = seed + 1;
+            int rolled = Differs(before, Shoot());
+            Grid.CoverSeed[wx + 3, wy] = seed;
+            if (rolled < before.Length / 20) fails.Add($"the control re-rolled the tile by hand and only {rolled} of {before.Length}px moved — the probe is not looking at the wall");
+
+            return fails.Count == 0
+                ? $"BOARDTEST: PASS (a wall's surviving tile is byte-identical after its neighbour is destroyed; re-rolling it by hand moves {rolled} of {before.Length}px)"
+                : "BOARDTEST: FAIL (" + string.Join(" | ", fails) + ")";
         }
-        sb.AppendLine($"BOARDTEST volume identity: stamped run ({wallX},{wallY})..({wallX + 3},{wallY}) HighCover; "
-                      + $"NW tile destroyed; far tile re-render differs in {morphPx} of {morphTot} px "
-                      + "(a re-rolled form/jitter measures thousands)");
-        if (morphPx < 0) fails.Add("could not stamp a four-tile cover run — the volume-identity gate could not run");
-        else if (morphPx > 0) fails.Add($"destroying one tile changed {morphPx}px of a SURVIVING tile — the volume's material re-rolled");
-
-        Raylib.UnloadImage(img);
-        try { System.IO.File.Delete(shotPath); } catch { }
-
-        // ---- GATE C: the dash stroke is off the reserved objective gold ------------------------
-        bool goldClash = Pal.MoveDash.R == Pal.Accent.R && Pal.MoveDash.G == Pal.Accent.G
-                         && Pal.MoveDash.B == Pal.Accent.B;
-        float stitch = walkLoops > 0 ? walkEdges / (float)walkLoops : 0f;
-        sb.AppendLine($"BOARDTEST move overlay: dash RGB ({Pal.MoveDash.R},{Pal.MoveDash.G},{Pal.MoveDash.B}) "
-                      + $"vs objective gold ({Pal.Accent.R},{Pal.Accent.G},{Pal.Accent.B}); "
-                      + $"walk region {walkEdges} boundary edges stroked as {walkLoops} closed contour(s) "
-                      + $"= {stitch:0.0} edges/stroke (pre-wave 1.0); dash region shown {dashShown}");
-        if (goldClash) fails.Add("the dash stroke is painted in Pal.Accent, the reserved objective gold");
-        // ---- GATE D: the boundary is STITCHED, the dash region is off by default ---------------
-        if (walkLoops < 1) fails.Add("the walk region drew nothing — the overlay never ran, so gates C/D are untested");
-        else if (stitch < 4f) fails.Add($"the walk boundary is stroked at {stitch:0.0} edges per primitive — it is per-tile edges, not a contour");
-        else if (dashShown) fails.Add("the dash region drew unasked on a default interactive frame");
-
-        foreach (var f in fails) sb.AppendLine($"  !! {f}");
-        sb.Append(fails.Count == 0
-            ? "BOARDTEST: PASS (selected > hostile > dormant on mean and peak in BOTH palettes; cover volumes merged and their material survives damage; dash on demand, off the objective gold)"
-            : $"BOARDTEST: FAIL ({fails.Count} violations)");
-        Renderer.TimePin = -1.0;
-        return sb.ToString();
+        finally { Renderer.TimePin = savedPin; Vision.Enabled = savedVision; }
     }
 
     /// The unit the filmstrip is following (the one DebugLongMove staged), for the per-frame

@@ -23,7 +23,6 @@ public static partial class Surface
 
         float savedP = View3D.PitchDeg, savedY = View3D.YawDeg, savedZ = View3D.Zoom;
         var savedPan = View3D.Pan;
-        bool savedEnabled = View3D.Enabled;
         Kind savedPlacement = ActionBarPlacement;
         float aspect = (float)Cfg.ScreenW / Cfg.ScreenH;
         const float PivotY = 690f;
@@ -51,24 +50,19 @@ public static partial class Surface
         try
         {
             // ── (A) THE DEFAULT IS THE IDENTITY, AND THAT IS AN ASSERTION ────────────────────
-            // Two ways the bar stays flat: the placement says Screen, or the flat renderer is
-            // drawing. In BOTH, Begin must push nothing and the pointer must be untouched — that
-            // is what makes "the flat game is unchanged" a checked claim rather than a hope.
-            foreach (var (placement, enabled, tag) in new[]
-                     { (Kind.Screen, true, "screen/3d"), (Kind.Screen, false, "screen/flat"),
-                       (Kind.Table, false, "table/flat") })
+            // With the placement on Screen, Begin must push nothing and the pointer must be untouched.
             {
                 Reset();
-                ActionBarPlacement = placement; View3D.Enabled = enabled;
+                ActionBarPlacement = Kind.Screen;
                 var cam = Cam(52f, 0f, 1f, 0f, 0f);
-                if (Begin(Slot.ActionBar, cam, PivotY)) { End(); fails.Add($"(A) {tag}: Begin pushed a surface"); }
-                if (Active) fails.Add($"(A) {tag}: Active after a refused Begin");
+                if (Begin(Slot.ActionBar, cam, PivotY)) { End(); fails.Add("(A) Begin pushed a surface"); }
+                if (Active) fails.Add("(A) Active after a refused Begin");
                 var probe = new Vector2(412f, 701f);
-                if (PointerIn(Slot.ActionBar, probe) != probe) fails.Add($"(A) {tag}: the pointer was remapped");
-                if (MapPointer(probe) != probe) fails.Add($"(A) {tag}: MapPointer was not the identity");
+                if (PointerIn(Slot.ActionBar, probe) != probe) fails.Add("(A) the pointer was remapped");
+                if (MapPointer(probe) != probe) fails.Add("(A) MapPointer was not the identity");
             }
 
-            ActionBarPlacement = Kind.Table; View3D.Enabled = true;
+            ActionBarPlacement = Kind.Table;
 
             foreach (var (pd, yd, z, px, pz) in states)
             {
@@ -86,7 +80,7 @@ public static partial class Surface
                     {
                         var local = new Vector2(lx, ly);
                         float d = Vector2.Distance(Project(p, cam, local),
-                                                   Raylib.GetWorldToScreen(p.World(local), cam));
+                                                   View3D.ToScreen(p.World(local), cam));
                         if (d > worst) { worst = d; wl = local; }
                     }
                 if (worst > 0.05f)
@@ -114,7 +108,7 @@ public static partial class Surface
                     for (float lx = 60f; lx <= Cfg.ScreenW - 60f; lx += 90f)
                     {
                         var screen = Project(p, cam, new Vector2(lx, ly));
-                        var r = Raylib.GetScreenToWorldRay(screen, cam);
+                        var r = View3D.ToRay(screen, cam);
                         var n = p.Normal;
                         float denom = Vector3.Dot(r.Direction, n);
                         if (MathF.Abs(denom) < 1e-6f) { fails.Add($"(D) {tag}: a ray ran parallel to the console"); continue; }
@@ -287,7 +281,6 @@ public static partial class Surface
         {
             Reset();
             ActionBarPlacement = savedPlacement;
-            View3D.Enabled = savedEnabled;
             View3D.PitchDeg = savedP; View3D.YawDeg = savedY; View3D.Zoom = savedZ; View3D.Pan = savedPan;
         }
 

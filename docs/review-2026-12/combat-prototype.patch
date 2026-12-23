@@ -1,0 +1,290 @@
+diff --git a/src/Ai.cs b/src/Ai.cs
+index b32c56f..5c403fe 100644
+--- a/src/Ai.cs
++++ b/src/Ai.cs
+@@ -649,6 +649,7 @@ public static class Ai
+         var activeAllies = new List<Unit>();
+         foreach (var a in g.AliveEnemies()) if (a != e && a.Active) activeAllies.Add(a);
+ 
++        int[,] pathMap = Proto.E1 && nd > 6 ? g.Grid.CostMap(nearest.X, nearest.Y, null, out _, 99999) : null;
+         foreach (var (tx, ty, c) in reach)
+         {
+             int actionsToReach = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
+@@ -802,7 +803,12 @@ public static class Ai
+             // ranks targets by `val` exactly as before.
+             if (shoot != null)
+                 score += routing ? bestHit * 0.25f : ShotTileValue(bestHit, shootHit);
+-            score += cover.Level * 18;                           // value cover
++            bool march = pathMap != null && shoot == null && !retreatMode && distNearest > e.Weapon.MaxRange - 1;
++            score += cover.Level * (march ? 5 : 18);                           // value cover
++            if (Proto.E2 && !routing && e.Cls != "BERSERKER" && e.Cls != "HOUND" && e.Cls != "DRONE" && !e.RagesTwice)
++                foreach (var p in players)
++                    if (p != nearest && p.Ammo > 0 && Util.TileDist(p.X, p.Y, tx, ty) <= p.Weapon.MaxRange && g.Grid.HasLineOfSight(p.X, p.Y, tx, ty)
++                        && g.Grid.GetCover(tx, ty, p.X, p.Y).Level == 0) score -= Proto.WE2;
+             score += g.Grid.HeightAt(tx, ty) * 14;               // seize the high ground
+             if (cover.Flanked) score -= 25;
+             score -= actionsToReach * 6;                         // prefer cheaper moves slightly
+@@ -931,7 +937,7 @@ public static class Ai
+                 if (e.Cls == "HOUND" && prey != null)
+                     score -= Util.ChebyDist(tx, ty, prey.X, prey.Y) * advW;
+                 else
+-                    score -= nd > 0 ? distNearest * advW : 0;
++                    score -= nd > 0 ? (pathMap != null && pathMap[tx, ty] >= 0 && shoot == null ? pathMap[tx, ty] / 2f * Math.Max(advW, 3f) : distNearest * advW) : 0;
+             }
+ 
+             // HUNTER — FLANK SEEKER: actively reward ending on a tile from which the nearest
+diff --git a/src/Combat.cs b/src/Combat.cs
+index 633a634..40a70da 100644
+--- a/src/Combat.cs
++++ b/src/Combat.cs
+@@ -695,7 +695,8 @@ public static class Combat
+     public const int MaxStreakBonus     = 12;  // capped at +12 (after 2+ misses)
+ 
+     /// Roll a shot. aimMod lets overwatch apply a reaction penalty.
+-    public static ShotResult Resolve(Grid grid, Unit a, Unit d, int aimMod = 0)
++    public static ShotResult Resolve(Grid grid, Unit a, Unit d, int aimMod = 0) { var r = ResolveCore(grid, a, d, aimMod); Proto.Shot(grid, a, d, r); return r; }
++    static ShotResult ResolveCore(Grid grid, Unit a, Unit d, int aimMod = 0)
+     {
+         var odds = ComputeOdds(grid, a, d);
+         // Streak-breaker (S4-C): a small aim bonus after consecutive clean misses, max +12,
+diff --git a/src/Game.Autopilot.cs b/src/Game.Autopilot.cs
+index e731ef0..f09c0ee 100644
+--- a/src/Game.Autopilot.cs
++++ b/src/Game.Autopilot.cs
+@@ -205,6 +205,7 @@ public partial class Game
+         // 1-charge/mission budget bounds the verb no matter which route probes it.
+         if (u.Item == ItemKind.Smoke && u.ItemCharge > 0 && !HasStrongShot(u) && TrySmokeCover(u)) return;
+ 
++        if (Proto.Search && SearchStep()) return;
+         // ── OBJECTIVE ROUTING (preserved from AutoStep, with smart combat layered in) ──
+         switch (Objective)
+         {
+diff --git a/src/Game.Extraction.cs b/src/Game.Extraction.cs
+index 7f4a5f6..b68b187 100644
+--- a/src/Game.Extraction.cs
++++ b/src/Game.Extraction.cs
+@@ -171,7 +171,7 @@ public partial class Game
+         int left = 0;
+         foreach (var p in ground)
+         {
+-            if (EvacZone.Contains((p.X, p.Y)) && !(p.IsVip && CaptiveLocked))
++            if ((EvacZone.Contains((p.X, p.Y)) || (Proto.Carry && p.Downed)) && !(p.IsVip && CaptiveLocked))
+             {
+                 Players.Remove(p); Aboard.Add(p);       // in the zone: out with the rest
+                 if (p == Carrier) LootAboard = true;
+diff --git a/src/Game.cs b/src/Game.cs
+index 8838869..643ac32 100644
+--- a/src/Game.cs
++++ b/src/Game.cs
+@@ -7763,7 +7763,7 @@ public partial class Game
+             // that never saw the setup. Advisory only (Ai.Plan reads focus as a bias), so no unit is ever
+             // forced into a no-progress choice; the stall/TIMEOUT invariants hold.
+             PlanEnemySquad();
+-            _aiPlan = Ai.Plan(this, e);
++            _aiPlan = Ai.Plan(this, e); ProtoPlan(e, _aiPlan);
+ 
+             // TELEGRAPH (non-autoplay only): before the unit moves/acts, hold a brief beat and
+             // show its INTENT (move path + target + threatened tiles). The telegraph uses the SAME
+diff --git a/src/Program.cs b/src/Program.cs
+index 7d98da9..06dde9d 100644
+--- a/src/Program.cs
++++ b/src/Program.cs
+@@ -2675,6 +2675,7 @@ public static class Program
+         Stats.Slot = -1;
+         Console.WriteLine();
+         Console.WriteLine(Stats.Report());
++        Proto.Dump();
+         if (ChoiceProbe.On) Console.WriteLine(ChoiceProbe.Report());
+         Console.WriteLine(endless
+             ? $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} stands across {runs} slots × {sloppyModes.Length} policy, wave-cap hits: {waveCapped}, frame-cap hits: {capped})"
+diff --git a/src/Proto.cs b/src/Proto.cs
+new file mode 100644
+index 0000000..32faf55
+--- /dev/null
++++ b/src/Proto.cs
+@@ -0,0 +1,185 @@
++using System; using System.Collections.Generic; using System.Linq; using System.Text;
++namespace Sightline;
++public static class Proto
++{
++    public static readonly bool Search = Environment.GetEnvironmentVariable("PROTO_SEARCH") == "1";
++    public static readonly bool Tele = Environment.GetEnvironmentVariable("PROTO_TELE") == "1";
++    static float F(string n, float d) => float.TryParse(Environment.GetEnvironmentVariable(n), out var v) ? v : d;
++    public static readonly float WExp = F("PROTO_WEXP", 1.6f), WGoal = F("PROTO_WGOAL", 0.35f), WKill = F("PROTO_WKILL", 7f), WWake = F("PROTO_WWAKE", 6f);
++    public static readonly bool E1 = Environment.GetEnvironmentVariable("PROTO_E1") == "1", E2 = Environment.GetEnvironmentVariable("PROTO_E2") == "1";
++    public static readonly bool Carry = Environment.GetEnvironmentVariable("PROTO_CARRY") == "1", Ex = Environment.GetEnvironmentVariable("PROTO_EX") == "1";
++    public static readonly float WE2 = F("PROTO_WE2", 9f);
++    public static readonly bool NoCheat = Environment.GetEnvironmentVariable("PROTO_FOG") == "1";
++    public static SortedDictionary<string, double> C = new();
++    public static void Add(string k, double v = 1) { if (Tele) { C.TryGetValue(k, out var o); C[k] = o + v; } }
++    public static void Dump() { if (!Tele) return; foreach (var kv in C) Console.WriteLine($"PROTO {kv.Key} {kv.Value:0.##}"); }
++    public static void Shot(Grid g, Unit a, Unit d, ShotResult r)
++    {
++        if (!Tele) return;
++        string t = a.Team == Team.Player ? "P" : "E"; var o = r.Odds;
++        int dealt = r.Hit ? Math.Min(r.Damage, d.Hp) : 0; bool kill = r.Hit && r.Damage >= d.Hp;
++        void L(string b) { Add($"shot.{t}.{b}.n"); Add($"shot.{t}.{b}.odds", o.HitChance); Add($"shot.{t}.{b}.hit", r.Hit && !r.Graze ? 1 : 0); Add($"shot.{t}.{b}.graze", r.Graze ? 1 : 0); Add($"shot.{t}.{b}.crit", r.Crit ? 1 : 0); Add($"shot.{t}.{b}.dmg", dealt); Add($"shot.{t}.{b}.kill", kill ? 1 : 0); }
++        L("all"); if (kill) Add($"victimMaxHp.{t}", d.MaxHp);
++        var cov = g.GetCover(d.X, d.Y, a.X, a.Y);
++        L(o.Flanked ? "cov.flanked" : o.SeesOver ? "cov.seesover" : o.CoverLevel == 0 ? "cov.open" : o.Partial ? "cov.partial" : o.CoverLevel == 1 ? "cov.low" : "cov.high");
++        if (o.HighGround) L("height"); if (o.Crossfire) L("crossfire"); if (o.ExposedFire) L("exposedfire"); if (o.Ambush) L("ambush"); if (d.Hunkered) L("hunkered");
++        L("dist" + (Util.TileDist(a.X, a.Y, d.X, d.Y) is var q && q < 3 ? "0-3" : q < 6 ? "3-6" : q < 9 ? "6-9" : "9+"));
++        if (a.Team == Team.Enemy) L("cls." + a.Cls);
++        if (a.ReactedThisTurn) L("reaction");
++    }
++}
++public partial class Game
++{
++    // ---- telemetry on the enemy planner ------------------------------------------------
++    void ProtoPlan(Unit e, EnemyPlan p)
++    {
++        if (!Proto.Tele) return;
++        var ps = AlivePlayers().Where(q => !q.Downed && !(q.IsVip && CaptiveLocked)).ToList(); if (ps.Count == 0) return;
++        Proto.Add("act.n"); if (BigBoard) Proto.Add("act.big");
++        bool Los(Unit s, Unit q) => Util.TileDist(s.X, s.Y, q.X, q.Y) <= 12 && Grid.HasLineOfSight(s.X, s.Y, q.X, q.Y);
++        bool selfSees = ps.Any(q => Los(e, q));
++        bool teamSees = selfSees || Enemies.Any(s => s.Alive && s.Active && ps.Any(q => Los(s, q)));
++        var (dx, dy) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
++        int nd = ps.Min(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)), nd2 = ps.Min(q => Util.ChebyDist(dx, dy, q.X, q.Y));
++        if (!selfSees) Proto.Add("act.selfblind");
++        if (!teamSees) { Proto.Add("act.teamblind"); if (nd2 < nd) Proto.Add("act.teamblind.closes"); if (p.Path.Count == 0) Proto.Add("act.teamblind.stays"); }
++        if (p.ShootTarget != null) Proto.Add("act.shoots");
++        // stranded: no shot, far away, does not close along the real path
++        if (p.ShootTarget == null && nd > 8 && e.Cls != "TURRET" && e.Cls != "BOMBARD")
++        {
++            Proto.Add("far.n"); Proto.Add("far.cls." + e.Cls);
++            var nq = ps.OrderBy(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)).First();
++            var m = Grid.CostMap(nq.X, nq.Y, null, out _, 9999);
++            int a = m[e.X, e.Y], b = m[dx, dy];
++            if (b >= a) Proto.Add("far.noprogress"); if (p.Path.Count == 0) { if (Proto.Ex) Console.WriteLine($"EX m{_run.Mission} {Objective} t{_turnCount} {e.Cls} at {e.X},{e.Y} hp{e.Hp}/{e.MaxHp} highcover, nearest soldier {nq.Cls} {nq.X},{nq.Y} cheby{nd} path{a/2} teamSees={teamSees} plan={(p.Hunker?"hunker":p.Overwatch?"ow":"?")} board{Grid.W}x{Grid.H}"); Proto.Add("far.stays"); Proto.Add("far.stays.cls." + e.Cls); Proto.Add("far.stays.cov" + Grid.GetCover(e.X, e.Y, nq.X, nq.Y).Level); if (!teamSees) Proto.Add("far.stays.teamblind"); }
++            Proto.Add("far.closed_halfsteps", a - b); Proto.Add("far.budget", e.MoveBudget * 2);
++        }
++        // exposure of the chosen tile
++        (int guns, int open) Exp(int x, int y) { int g = 0, o = 0; foreach (var q in ps) { if (Util.TileDist(q.X, q.Y, x, y) > q.Weapon.MaxRange || !Grid.HasLineOfSight(q.X, q.Y, x, y)) continue; g++; var c = Grid.GetCover(x, y, q.X, q.Y); if (c.Level == 0) o++; } return (g, o); }
++        int Hit(int x, int y, Unit q) { if (Util.TileDist(x, y, q.X, q.Y) > e.Weapon.MaxRange || !Grid.HasLineOfSight(x, y, q.X, q.Y)) return -1; int ox = e.X, oy = e.Y; e.X = x; e.Y = y; int h = Combat.ComputeOdds(Grid, e, q).HitChance; e.X = ox; e.Y = oy; return h; }
++        var (g0, o0) = Exp(dx, dy); Proto.Add("dest.guns", g0); Proto.Add("dest.openguns", o0);
++        if (o0 >= 1) Proto.Add("dest.open1+"); if (o0 >= 2) Proto.Add("dest.open2+"); if (o0 >= 3) Proto.Add("dest.open3+");
++        if (p.ShootTarget != null && p.MoveActions <= 1)
++        {
++            int h0 = Hit(dx, dy, p.ShootTarget);
++            var cm = Grid.CostMap(e.X, e.Y, (x, y) => IsOccupiedByOther(x, y, e), out _, e.MoveBudget);
++            bool dom = false; 
++            for (int x = 0; x < Grid.W && !dom; x++) for (int y = 0; y < Grid.H; y++)
++            { if (cm[x, y] < 0) continue; if (Grid.IsFire(x, y)||Grid.IsVent(x,y)) continue; var (g, o) = Exp(x, y); if (o < o0 && g <= g0 && Hit(x, y, p.ShootTarget) >= h0) { dom = true; break; } }
++            Proto.Add("dest.shotmoves"); if (dom) Proto.Add("dest.dominated");
++        }
++    }
++    // ---- one-ply expected-value squad search ------------------------------------------
++    int _goalKey = -1; int[,] _goalMap;
++    int[,] GoalMap(int gx, int gy) { int k = gy * 1000 + gx; if (_goalKey != k || _goalMap == null || _goalMap.GetLength(0) != Grid.W) { _goalKey = k; _goalMap = Grid.CostMap(gx, gy, null, out _, 99999); } return _goalMap; }
++    // expected HP lost by u standing at (x,y) through the coming enemy turn
++    float Incoming(Unit u, int x, int y, bool fired, bool hunk, Unit deadFoe)
++    {
++        int ox = u.X, oy = u.Y; bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered; u.X = x; u.Y = y; u.FiredThisTurn = fired; u.MovedAfterFire = false; u.Hunkered = hunk;
++        float sum = 0;
++        foreach (var e in Enemies)
++        {
++            if (!e.Alive || !e.Active || e == deadFoe || e.Cls == "MEDIC") continue;
++            float d = Util.TileDist(x, y, e.X, e.Y); float best = 0;
++            if (d <= e.Weapon.MaxRange && Grid.HasLineOfSight(e.X, e.Y, x, y)) best = Combat.ExpectedDamage(u, Combat.ComputeOdds(Grid, e, u));
++            // can it walk to an angle? sample the 8 compass points of its move disc
++            int r = Math.Max(1, e.Mobility); 
++            if (d <= e.Weapon.MaxRange + r) for (int i = 0; i < 8; i++)
++            {
++                int nx = e.X + (int)MathF.Round(MathF.Cos(i * MathF.PI / 4) * r * 0.8f), ny = e.Y + (int)MathF.Round(MathF.Sin(i * MathF.PI / 4) * r * 0.8f);
++                if (!Grid.InBounds(nx, ny) || !Grid.IsFloor(nx, ny) || Util.TileDist(nx, ny, x, y) > e.Weapon.MaxRange || !Grid.HasLineOfSight(nx, ny, x, y)) continue;
++                int ex = e.X, ey = e.Y; e.X = nx; e.Y = ny; float v = Combat.ExpectedDamage(u, Combat.ComputeOdds(Grid, e, u)) * 0.8f; e.X = ex; e.Y = ey; if (v > best) best = v;
++            }
++            sum += best;
++        }
++        u.X = ox; u.Y = oy; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
++        // several bodies share the incoming fire; being near death makes each point dearer
++        int bodies = Math.Max(1, Players.Count(p => p.Alive && !p.Downed));
++        float share = sum * (0.35f + 0.65f / bodies);
++        float v2 = share * (1f + 0.8f * Math.Max(0, 1f - (float)u.Hp / Math.Max(1, u.MaxHp)));
++        if (share >= u.Hp * 0.8f) v2 += 6f * Math.Min(1f, share / u.Hp);
++        if (InSiegeZone(x, y)) v2 += 8; if (Grid.IsFire(x, y)) v2 += 5; if (Grid.IsVent(x, y)) v2 += 2; if (!Combat.IgnoresOverwatch(u) && (x, y) != (ox, oy) && InEnemyBraceLane(x, y)) v2 += 3;
++        return v2;
++    }
++    float ProtoShot(Unit u, int x, int y, Unit e, bool rushed)
++    {
++        var o = SmartOdds(u, x, y, e); if (rushed && !u.HasPerk(Perk.Gunslinger)) o.HitChance = Util.Clamp(o.HitChance + SnapAim, 1, 95);
++        float ed = Math.Min(Combat.ExpectedDamage(e, o), e.Hp); float pk = e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : e.Hp <= o.DmgMaxEff * 1.5f ? 0.25f * o.CritChance / 100f + 0.05f : 0f;
++        float threat = 0.7f + PriorityWeight(e) / 30f; if (e == Hvt) threat += Objective == Objective.Decapitate ? 2.5f : 0.3f;
++        float frac = ed / Math.Max(1, e.Hp);                 // progress towards removing the gun
++        return ed * 0.6f * threat + frac * 3f * threat + pk * (o.HitChance / 100f) * Proto.WKill * threat;
++    }
++    bool SearchStep()
++    {
++        if (_turnCount > 16) return false; if (Objective == Objective.Rescue && !CaptiveLocked && _turnCount > 12) return false;
++        var foes = Enemies.Where(e => e.Alive && e.Active).ToList(); if (foes.Count == 0) return false;
++        var squad = Players.Where(p => p.CanAct && !p.IsVip).ToList(); if (squad.Count == 0) return false;
++        if (!foes.Any(e => squad.Any(p => Util.TileDist(e.X, e.Y, p.X, p.Y) <= e.Weapon.MaxRange + e.Mobility + 2))) return false;
++        (int x, int y)? goal = null; float wg = Proto.WGoal;
++        switch (Objective)
++        {
++            case Objective.Eliminate: case Objective.Decapitate: { var t = Objective == Objective.Decapitate && Hvt != null && Hvt.Alive ? Hvt : foes.OrderBy(e => squad.Min(p => Util.TileDist(e.X, e.Y, p.X, p.Y))).First(); goal = (t.X, t.Y); wg *= Objective == Objective.Decapitate ? 0.6f : 0.35f; break; }
++            case Objective.Hack: goal = EvacOpen ? EvacZone.First() : Terminal; break;
++            case Objective.Sabotage: goal = EvacOpen ? EvacZone.First() : SabotageSites.Where((s, i) => !SabotageBlown.Contains(i)).OrderBy(s => squad.Min(p => Util.TileDist(p.X, p.Y, s.x, s.y))).FirstOrDefault(); break;
++            case Objective.Steal: goal = LootOnGround ? LootTile : EvacZone.First(); break;
++            case Objective.Rescue: goal = CaptiveLocked ? (Vip.X, Vip.Y) : EvacZone.First(); break;
++            case Objective.Evac: case Objective.Escort: goal = EvacZone.First(); break;
++        }
++        int[,] gm = goal != null ? GoalMap(goal.Value.x, goal.Value.y) : null;
++        if (goal != null && gm[squad[0].X, squad[0].Y] < 0) gm = null;
++        float bestV = float.NegativeInfinity; Unit bu = null; (int k, int x, int y, Unit t) act = default;
++        foreach (var u in squad)
++        {
++            if (Objective == Objective.Hack && CanHack(u) || Objective == Objective.Sabotage && CanHack(u)) { Selected = u; DoHack(); return true; }
++            if (CanGrab(u)) { Selected = u; DoGrabOrPass(); return true; }
++            var cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2);
++            
++            float baseV = -Proto.WExp * Incoming(u, u.X, u.Y, u.FiredThisTurn && !u.MovedAfterFire, false, null);
++            // safest one-move refuge (for shoot-then-duck)
++            float duck = float.NegativeInfinity; 
++            var tiles = new List<(int x, int y, int n, float inc, float g)>();
++            for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
++            {
++                int c = cm[x, y]; if (c < 0) continue; int n = c == 0 ? 0 : c <= u.MoveBudget ? 1 : 2; if (u.Blitz && n > 0) n--; if (n > u.ActionsLeft) continue;
++                float inc = -Proto.WExp * Incoming(u, x, y, false, false, null); float g = 0;
++                if (gm != null && gm[x, y] >= 0) g = wg * Math.Clamp((gm[u.X, u.Y] - gm[x, y]) / 2f, -8f, 14f);
++                if ((x, y) != (u.X, u.Y)) foreach (var e in Enemies) if (e.Alive && !e.Active) { float d = Util.TileDist(x, y, e.X, e.Y); if (d <= SightRange && Util.TileDist(u.X, u.Y, e.X, e.Y) > d && Grid.HasLineOfSight(x, y, e.X, e.Y)) { g -= Proto.WWake; break; } }
++                tiles.Add((x, y, n, inc, g)); if (n <= 1 && inc + g > duck) duck = inc + g;
++            }
++            foreach (var (x, y, n, inc, g) in tiles)
++            {
++                int left = u.ActionsLeft - n; bool moved = (x, y) != (u.X, u.Y);
++                void Try(float v, int k, Unit t) { v -= baseV; if (v > bestV) { bestV = v; bu = u; act = (k, x, y, t); } }
++                if (moved) Try(inc + g - 0.4f * n, 1, null);
++                if (left >= 1)
++                {
++                    if (u.Ammo > 0)
++                        foreach (var e in Enemies)
++                        {
++                            if (!e.Alive || Util.TileDist(x, y, e.X, e.Y) > u.Weapon.MaxRange) continue; bool cmd = Grid.HeightAt(x, y) - Grid.HeightAt(e.X, e.Y) >= 2; if (!Grid.HasLineOfSight(x, y, e.X, e.Y, cmd)) continue;
++                            if (!e.Active && e != Hvt) continue;
++                            bool rushed = u.FiredThisTurn && !u.RunGun; float sv = ProtoShot(u, x, y, e, rushed);
++                            float end = -Proto.WExp * Incoming(u, x, y, true, false, sv > 6 && e.Hp <= u.Weapon.DmgMin ? e : null) + g;
++                            if (left >= 2) end = Math.Max(end, duck);
++                            Try(sv + end - 0.3f * n, moved ? 1 : 2, e);
++                        }
++                    if (u.Ammo > 0 && !u.HasStatus(StatusKind.Disoriented)) { float ow = 0; foreach (var e in foes) if (e.Alive && Util.TileDist(x, y, e.X, e.Y) <= u.Weapon.MaxRange + e.Mobility) ow = 1.6f; Try(inc + g + ow - 0.4f * n, moved ? 1 : 3, null); }
++                    Try(-Proto.WExp * Incoming(u, x, y, false, true, null) + g - 0.4f * n, moved ? 1 : 4, null);
++                    if (!moved && u.Ammo == 0) Try(inc + g + 5f, 5, null);
++                    else if (!moved && u.Ammo == 1 && u.Weapon.Clip > 2) Try(inc + g + 1.2f, 5, null);
++                }
++            }
++        }
++        if (bu == null) return false;
++        Selected = bu; RecomputeMoveCost();
++        switch (act.k)
++        {
++            case 1: int bx = bu.X, a0 = bu.ActionsLeft; IssueMove(act.x, act.y); if (_anims.Count > 0 || bu.ActionsLeft != a0) return true; DoHunker(); return true;
++            case 2: if (PrepAbilityFor(bu, act.t)) return true; if (!CanTarget(bu, act.t) || bu.ActionsLeft <= 0) return true;
++                    if (bu.Grenades > 0 && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true; IssueShoot(act.t); return true;
++            case 3: if (!TryBraceRushers(bu) && !HoldOverwatch(bu)) DoOverwatch(); if (bu.ActionsLeft > 0) DoHunker(); return true;
++            case 5: DoReload(); return true;
++            default: if (bu.Grenades > 0 && SmartGrenade(bu)) return true; DoHunker(); return true;
++        }
++    }
++}

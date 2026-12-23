@@ -265,34 +265,35 @@ public static class BoardSize
         Is(Cfg.BoardW <= Cfg.ScreenW && Cfg.BoardH + 40 <= Cfg.ScreenH,
            "A: the default board no longer fits the screen");
 
-        // (B) A board that FITS must not pan at zoom 1 — the pre-P29 behaviour, which the new
-        //     bounds have to reproduce by arithmetic rather than by a special case.
-        var bc = new Vector2(Cfg.OriginX + Cfg.BoardW / 2f, Cfg.OriginY + Cfg.BoardH / 2f);
-        var p = Game.ClampPan(new Vector2(500f, 500f), bc, 1f);
-        Is(p.X == 0f && p.Y == 0f, $"B: default board panned at zoom 1 to {p.X},{p.Y}");
-
-        // (C) ...and must still pan when zoomed IN, or the existing zoom feature dies.
-        var p2 = Game.ClampPan(new Vector2(9999f, 0f), bc, 2f);
-        Is(p2.X > 0f, "C: no pan available at zoom 2 on the default board");
-
-        // (D) A BIG board pans at zoom 1, and by exactly the overflow: the visible rectangle may
-        //     reach the board's edge and not one pixel further.
-        Cfg.SetBoard(40, 28);
-        Is(Cfg.GridW == 40 && Cfg.GridH == 28, "D: SetBoard did not take");
-        Is(Cfg.Tile >= 16 && Cfg.Tile <= 64, $"D: derived tile {Cfg.Tile} out of range");
-        Is(Cfg.BoardW > Cfg.ScreenW, "D: 40x28 did not overflow the screen width");
-        Is(!Mission.ArenasFitBoard, "D: 18x11 arenas claimed to fit a 40x28 board");
-        var bcB = new Vector2(Cfg.OriginX + Cfg.BoardW / 2f, Cfg.OriginY + Cfg.BoardH / 2f);
-        var pb = Game.ClampPan(new Vector2(99999f, 0f), bcB, 1f);
-        float wantX = (Cfg.BoardW - Cfg.ScreenW) / 2f;
-        Is(MathF.Abs(pb.X - wantX) < 0.5f, $"D: max pan {pb.X:F1}, overflow/2 is {wantX:F1}");
-        var pbn = Game.ClampPan(new Vector2(-99999f, 0f), bcB, 1f);
-        Is(MathF.Abs(pbn.X + wantX) < 0.5f, $"D: min pan {pbn.X:F1}, want {-wantX:F1}");
-
-        // (E) A tall board CENTRES vertically, so CamPan = 0 is a centred view rather than one
-        //     pinned 188px low by a layout constant meant for a board that fits under the HUD.
-        Is(MathF.Abs(bcB.Y - Cfg.ScreenH / 2f) < 1f,
-           $"E: tall board centre Y is {bcB.Y:F0}, screen centre is {Cfg.ScreenH / 2}");
+        // (B) At zoom 1 the whole board is framed, whatever its size, so there is nowhere to pan and
+        //     the board's centre sits in the middle of the band between the HUD's two plates.
+        // (C) Zoomed in, the camera reaches the board's edge band and not one tile further: the
+        //     target may leave the centre by (span - span/zoom) / 2 on each axis.
+        // (D) SetBoard takes, the derived tile stays in range, the 18x11 arenas are refused.
+        float p0 = View3D.PitchDeg, y0 = View3D.YawDeg, z0 = View3D.Zoom; var pan0 = View3D.Pan;
+        foreach (var (bw, bh) in new[] { (w0, h0), (40, 28) })
+        {
+            if (bw != w0) Cfg.SetBoard(bw, bh);
+            Is(Cfg.GridW == bw && Cfg.GridH == bh, "D: SetBoard did not take");
+            Is(Cfg.Tile >= 16 && Cfg.Tile <= 64, $"D: derived tile {Cfg.Tile} out of range");
+            Is(Mission.ArenasFitBoard == (bw == w0), $"D: ArenasFitBoard is {Mission.ArenasFitBoard} on {bw}x{bh}");
+            var g = new Grid();
+            View3D.ResetCamera();
+            View3D.Pan = new Vector2(500f, -500f); View3D.ClampPan(g);
+            Is(View3D.Pan == Vector2.Zero, $"B: {bw}x{bh} panned to {View3D.Pan.X},{View3D.Pan.Y} at zoom 1");
+            var mid = View3D.ToScreen(new Vector3(bw / 2f, 0f, bh / 2f), View3D.MakeCamera(g, (float)Cfg.ScreenW / Cfg.ScreenH));
+            float band = (Cfg.HudTopInset + Cfg.ScreenH - Cfg.HudBotInset) / 2f;
+            Is(MathF.Abs(mid.X - Cfg.ScreenW / 2f) < 1f && MathF.Abs(mid.Y - band) < 40f,
+               $"B: the centre of a {bw}x{bh} board lands at {mid.X:F0},{mid.Y:F0}, the band's middle is {Cfg.ScreenW / 2},{band:F0}");
+            View3D.Zoom = 2f;
+            foreach (int sgn in new[] { 1, -1 })
+            {
+                View3D.Pan = new Vector2(9999f * sgn, 9999f * sgn); View3D.ClampPan(g);
+                Is(MathF.Abs(View3D.Pan.X - sgn * bw / 4f) < 0.01f && MathF.Abs(View3D.Pan.Y - sgn * bh / 4f) < 0.01f,
+                   $"C: {bw}x{bh} at zoom 2 pans to {View3D.Pan.X:F2},{View3D.Pan.Y:F2}, want {sgn * bw / 4f:F2},{sgn * bh / 4f:F2}");
+            }
+        }
+        View3D.PitchDeg = p0; View3D.YawDeg = y0; View3D.Zoom = z0; View3D.Pan = pan0;
 
         Cfg.SetBoard(w0, h0, t0);
         Is(Cfg.GridW == w0 && Cfg.GridH == h0 && Cfg.Tile == t0, "F: failed to restore the board");

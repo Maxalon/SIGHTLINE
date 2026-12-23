@@ -80,7 +80,7 @@ public static class Program
         //   SIGHTLINE_VIEW3DSHOT=25:0,40:0,55:0,90:0,40:45
         // Writes view3d_p<pitch>_y<yaw>.png per entry and exits. Pair with SIGHTLINE_SHOT=760
         // (the briefing card covers the board before ~700) and SIGHTLINE_SEED=<n> to hold the board
-        // fixed across a sweep. View3D.Enabled is set ONLY here, so no other path can reach it.
+        // fixed across a sweep.
         List<(float pitch, float yaw)> view3dSweep = null;
         {
             string v3 = Environment.GetEnvironmentVariable("SIGHTLINE_VIEW3DSHOT");
@@ -98,7 +98,6 @@ public static class Program
                                        System.Globalization.CultureInfo.InvariantCulture, out yd);
                     view3dSweep.Add((pd, yd));
                 }
-                if (view3dSweep.Count > 0) View3D.Enabled = true;
             }
         }
         // SIGHTLINE_SEED=<n> : pin Util.Rng so two harness runs stage the SAME arena/roster. The
@@ -241,10 +240,6 @@ public static class Program
                            System.Globalization.NumberStyles.Float,
                            System.Globalization.CultureInfo.InvariantCulture, out float wg))
             Wire.Gain = Util.Clamp(wg, 0f, 1f);
-        // P32 — start in the PROJECTED view. Unlike SIGHTLINE_VIEW3DSHOT (which photographs the
-        // board through a bypass path and exits), this sets the same flag the I key toggles, so the
-        // game runs normally: full HUD, full input, the 3D board underneath.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_VIEW3D") == "1") View3D.Enabled = true;
         // P70 — the projected view draws a HOLOGRAM (scan plate, emissive edges, per-biome colour
         // sets). `=0` restores the lit board. Presentation only.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLO") == "0") View3D.Holo = false;
@@ -284,20 +279,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_UISURFACE") == "table")
             Surface.ActionBarPlacement = Surface.Kind.Table;
 
-        // P44 — SIGHTLINE_DECALLAYER=0 restores the pre-P44 board-feedback layer: all 27 methods
-        // through the affine bridge in one pass AFTER the 3D draw, so a region decal paints over
-        // the wall in front of it and rides at chip height instead of on the floor.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_DECALLAYER") == "0") View3D.DecalLayer = false;
-
-        // P45 — SIGHTLINE_CHIPTWEEN=0 puts every piece in the projected view back on its TILE
-        // CENTRE, i.e. the pre-P45 behaviour in which the whole movement tween was invisible and a
-        // six-tile walk was six teleports. Presentation only.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_CHIPTWEEN") == "0") View3D.ChipTween = false;
-
-        // P46 — SIGHTLINE_UNITSTATE=0 restores the pre-P46 projected view, in which a unit is a
-        // coloured disc and one initial and its HP / ammo / stance / statuses appear nowhere.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_UNITSTATE") == "0") View3D.UnitState = false;
-
         // P48 — SIGHTLINE_EDGEARENAS=0 restores every arena to its pre-P48 single-resolution form,
         // i.e. CITADEL back to a solid block of 14 high-cover tiles with no inside. It is the arm
         // P48's measured round is read against.
@@ -328,16 +309,6 @@ public static class Program
         // 95.3/91.5/42.8). Provably inert at h0 and RECRUIT by construction — see
         // Mission.VipHeatBonus.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_VIPHEAT") == "0") Mission.VipHeat = false;
-
-        // P58 — harness-only: open the flat view at this zoom (clamped to the real floor), so a shot
-        // can photograph a big board zoomed out. Presentation only.
-        if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FLATZOOM"),
-                System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float fz))
-            Game.ShotFlatZoom = fz;
-        // 0d — harness-only: with SIGHTLINE_FLATZOOM, pan the opening view fully to the board's
-        // `bottom` or `top` edge, so a shot can show the edge row lifted out from under the HUD.
-        string fpan = Environment.GetEnvironmentVariable("SIGHTLINE_FLATPAN");
-        Game.ShotFlatPanEdge = fpan == "bottom" ? 1 : fpan == "top" ? -1 : 0;
 
         // P57 — THE DEPTH SPREAD. `=0` restores the far-edge deployment. A no-op on the shipped
         // 18x11 board by construction, so it only matters under SIGHTLINE_BIGMAP.
@@ -688,32 +659,22 @@ public static class Program
             return;
         }
 
-        // W4 "THE BOARD BECOMES A PLACE": SIGHTLINE_BOARDTEST=1 — the board's RENDERED value
-        // hierarchy and the cover merge, measured on real pixels rather than on game state. This
-        // is the only self-test in the project that draws a frame and reads it back, and it has to
-        // be: the defect it guards (a dormant pod out-shining the selected soldier) is invisible to
-        // every state assertion in the suite. Needs the FULL-SIZE window + the baked fonts +
-        // Display, because it photographs the shipped Game.Draw path.
+        // SIGHTLINE_BOARDTEST=1 — shooting one tile out of a wall must not change the look of the
+        // tiles still standing. Draws real frames and reads them back, so it needs the full-size
+        // window, the baked fonts and Display.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOARDTEST") == "1")
         {
             Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint);
             Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "boardtest");
             Raylib.SetExitKey(KeyboardKey.Null);
-            // W4 REVIEW FIX: SIGHTLINE_CB is read ~600 lines below, inside the SHOT path, so it
-            // could never reach a self-test that returns from up here — the wave's claim that the
-            // value rungs survive the colourblind palette had zero coverage. BOARDTEST now asserts
-            // the ladder in BOTH palettes on its own and restores whichever it started in, and
-            // this line makes SIGHTLINE_CB=1 pick which one that is.
-            if (Environment.GetEnvironmentVariable("SIGHTLINE_CB") == "1") Pal.SetColorblind(true);
             LoadGameFonts();
-            Display.Init(false);          // post-FX OFF: the rungs are authored values, not bloom
+            Display.Init(false);          // post-FX OFF: authored colours, no grain
             Raylib.SetTargetFPS(0);
             Audio.Init();
             var bt = new Game { NoPersist = true };
             Console.WriteLine(bt.BoardSelfTest());
             Display.Shutdown();
             Audio.Shutdown();
-            Renderer.UnloadNoise();
             Raylib.CloseWindow();
             return;
         }
@@ -974,7 +935,6 @@ public static class Program
             Console.WriteLine(Game.FitSelfTest());
             Display.Shutdown();
             Audio.Shutdown();
-            Renderer.UnloadNoise();
             Raylib.CloseWindow();
             return;
         }
@@ -1047,7 +1007,7 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
-        // SIGHTLINE_HOLOTEST=1 : P70 — the hologram's colour discipline, the scan layer in both views,
+        // SIGHTLINE_HOLOTEST=1 : P70 — the hologram's colour discipline, the scan layer,
         // line-of-fire contacts, the per-mission reset and the opening camera. Reads pixels.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLOTEST") == "1")
         {
@@ -1069,8 +1029,6 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
-        // SIGHTLINE_FLATZOOMTEST=1 : P58 — the flat camera zooms out to fit a big board; 18x11
-        // untouched; picking still lands on the right tile at the floor.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PACETEST") == "1")
         {
             Console.WriteLine(Game.PaceSelfTest());
@@ -1081,14 +1039,11 @@ public static class Program
             Console.WriteLine(Game.ExtractionSelfTest());
             return;
         }
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_VIEWDEFAULTTEST") == "1")
+        // SIGHTLINE_CAMERATEST=1 : the board is framed between the HUD's plates, auto-cam follows
+        // what it should and nothing else, and an old settings file still loads. No window.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CAMERATEST") == "1")
         {
-            Console.WriteLine(View3D.ViewDefaultSelfTest());
-            return;
-        }
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_FLATZOOMTEST") == "1")
-        {
-            Console.WriteLine(Game.FlatZoomSelfTest());
+            Console.WriteLine(View3D.CameraSelfTest());
             return;
         }
         // SIGHTLINE_DEPTHSPREADTEST=1 : P57 — pods spread through a big board's depth; 18x11
@@ -1524,7 +1479,6 @@ public static class Program
             Raylib.SetTargetFPS(0);
             Console.WriteLine(new Game().LaneSelfTest());
             Display.Shutdown();
-            Renderer.UnloadNoise();
             Raylib.CloseWindow();
             return;
         }
@@ -1697,7 +1651,6 @@ public static class Program
             Raylib.SetTargetFPS(0);
             Console.WriteLine(Run.OnTunedScale(() => Game.SaveEdgeSelfTest()));   // C1: pins the tuned depth model
             Display.Shutdown();
-            Renderer.UnloadNoise();
             Raylib.CloseWindow();
             return;
         }
@@ -1719,7 +1672,6 @@ public static class Program
             Raylib.SetTargetFPS(0);
             Console.WriteLine(Game.AiCoverageSelfTest(covN));
             Display.Shutdown();
-            Renderer.UnloadNoise();
             Raylib.CloseWindow();
             return;
         }
@@ -1738,7 +1690,6 @@ public static class Program
             Raylib.SetTargetFPS(0);
             Console.WriteLine(Game.EnemyStallSelfTest());
             Display.Shutdown();
-            Renderer.UnloadNoise();
             Raylib.CloseWindow();
             return;
         }
@@ -1901,15 +1852,7 @@ public static class Program
         // Display is normally OFF in the headless harness (byte-identical screenshots).
         // SIGHTLINE_POSTFX=1 forces it ON (+ the post-FX demo bloom) for verification.
         Display.Init(!(shot || autoplay) || postFxShot);
-        // A (2026-10-01) — THE PROJECTED VIEW IS THE PLAYER'S DEFAULT. Only on the real launch, after
-        // Display.Init has read the player's settings: a player who pressed I for the flat view keeps
-        // it. Every harness path (SHOT / AUTOPLAY / the self-tests, which exit long before this line)
-        // keeps the view it asks for explicitly, so no gate changes meaning. SIGHTLINE_VIEW3D=0
-        // forces flat for one launch.
-        if (!(shot || autoplay))
-            View3D.Enabled = View3D.LaunchEnabled(Environment.GetEnvironmentVariable("SIGHTLINE_VIEW3D"), Display.FlatView);
-        // P70 — the scan layer is the player's default too, in BOTH views (the flat board honours it
-        // since P70, which is what made this safe). Harness paths keep SIGHTLINE_DISCOVERY's opt-in.
+        // P70 — the scan layer is the player's default. Harness paths keep SIGHTLINE_DISCOVERY's opt-in.
         if (!(shot || autoplay))
             Vision.Enabled = Vision.LaunchEnabled(Environment.GetEnvironmentVariable("SIGHTLINE_DISCOVERY"));
         Raylib.SetTargetFPS(autoplay ? 0 : 60);   // uncapped during the smoke test
@@ -2015,7 +1958,6 @@ public static class Program
             Console.WriteLine($"HARNESS: unknown SIGHTLINE_OBJ '{objEnvMain}' — running unpinned");
         // screenshot-only hooks for verifying the camera + pause overlay
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_BEACON") == "1") game.DebugBeacon();
-        if (shot && float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ZOOM"), out float z)) game.CamZoom = z;
         // SETTINGS EVERYWHERE: the card now has a home on the INTRO and in the BARRACKS, so this
         // composes with SIGHTLINE_INTRO=1 / SIGHTLINE_SHOP=1 to photograph the card opened there
         // (SIGHTLINE_SETTINGS=1 is the same switch under the name a reader will grep for).
@@ -2097,12 +2039,11 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_VERB2") == "1") game.DebugVerbs();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_COVER") == "1") game.DebugCover();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_UNITFX") == "1") game.DebugUnitFx();
-        // P38: the REMEMBERED tier, staged. Walks the squad forward, looks, walks it back — pair
-        // with SIGHTLINE_VIEW3D=1 to photograph the wireframe. Turns discovery on itself, so one
+        // P38: the REMEMBERED tier, staged. Walks the squad forward, looks, walks it back. Turns discovery on itself, so one
         // variable gives the picture.
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_WIRESHOT") == "1") game.DebugWireShot();
         // P41: a building with half its High walls chipped — intact and damaged side by side, which
-        // is the only comparison that says whether the cue reads. Works in both views.
+        // is the only comparison that says whether the cue reads.
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_WALLDMG") == "1") game.DebugWallDamage();
         // P34: SIGHTLINE_FXSHOT is staged INSIDE the loop, a few frames before the capture — see
         // the fxShot branch below. Staging it here (as every other *SHOT hook does) photographs
@@ -2349,7 +2290,6 @@ public static class Program
         }
         Display.Shutdown();
         Audio.Shutdown();
-        Renderer.UnloadNoise();   // 5.4: free the procedural noise texture
         if (Cfg.Font.Texture.Id != 0 && Cfg.Font.Texture.Id != Raylib.GetFontDefault().Texture.Id)
             Raylib.UnloadFont(Cfg.Font);
         Raylib.CloseWindow();
@@ -2690,7 +2630,6 @@ public static class Program
         Console.WriteLine($"aggregate JSON -> {jsonPath}");
 
         Display.Shutdown();
-        Renderer.UnloadNoise();
         Raylib.CloseWindow();
     }
 
@@ -2761,7 +2700,6 @@ public static class Program
         Stats.Slot = -1;
         Stats.Enabled = false;
         Display.Shutdown();
-        Renderer.UnloadNoise();
         Raylib.CloseWindow();
     }
 
@@ -2867,7 +2805,7 @@ public static class Program
         // Phase 1 certifies FRAME-COUNT invariance, and it is honest about exactly that. It could
         // not, and did not, catch the defect the W1 review found: Unit()'s idle-bob phase drew
         // from the shared gameplay stream, and Renderer holds a `static readonly Unit` stub whose
-        // initializer fires on the first DrawBoard. That is NOT a frame-count coupling — it is a
+        // initializer fires on the first drawn frame. That is NOT a frame-count coupling — it is a
         // FIXED ONE-DRAW OFFSET between a process that renders and one that does not, and after
         // W1/1 and W1/4 the whole measurement harness is a process that does not render. Phase 1
         // runs every leg through the same non-rendering path, so all four legs agreed.
@@ -2918,7 +2856,6 @@ public static class Program
         // restore the harness environment exactly as found (house stash-and-restore)
         Environment.SetEnvironmentVariable("SIGHTLINE_HEAT", savedHeat);
         Display.Shutdown();
-        Renderer.UnloadNoise();
         Raylib.CloseWindow();
     }
 
@@ -3076,7 +3013,6 @@ public static class Program
         MoveStepAnim.StackProbe = null;
         Util.Reseed(0);
         Display.Shutdown();
-        Renderer.UnloadNoise();
         Raylib.CloseWindow();
 
         Console.WriteLine($"STACKTEST: mode={(wide ? "wide" : "narrow")} missions={missionsSeen} moveSteps={steps} " +
@@ -3224,7 +3160,6 @@ public static class Program
         Game.AiIdleFix = shipped;
         Util.Reseed(0);
         Display.Shutdown();
-        Renderer.UnloadNoise();
         Raylib.CloseWindow();
 
         string Row(string tag, (long acts, long actsDry, long idle, long idleDry, long noTgt,

@@ -5,43 +5,25 @@ using Raylib_cs;
 
 namespace Sightline;
 
-/// ════════════════════ P27 PROTOTYPE — THE PROJECTED VIEW ════════════════════
-/// A 3D camera over the EXISTING flat board. This is the cheap half of the "should SIGHTLINE
-/// become a 3D tactics game?" question, built to be looked at and thrown away if it does not
-/// convince: it changes NO data model, NO gameplay, and nothing outside this file.
+/// THE BOARD VIEW: a 3D camera over the tile grid.
 ///
-/// THE ARCHITECTURE THAT MAKES IT CHEAP. The frame splits in two:
-///   * TERRAIN goes 3D — floor grid, cover, plateaus and barrels as extruded boxes inside a
-///     Camera3D pass. That is the ~30 draw sites below.
-///   * EVERYTHING ELSE STAYS 2D — units, glyphs, rings, labels — drawn AFTER EndMode3D at a
-///     screen position from Raylib.GetWorldToScreen. Renderer.cs has ~480 raw 2D draw calls and
-///     they survive a move to 3D unchanged; only the ~52 tile->pixel conversion sites become
-///     world->screen ones. That is why this is a view change and not a renderer rewrite.
+/// The frame splits in two:
+///   * TERRAIN, cover, chips and REGION feedback (threat zones, scorch, objective pads — see
+///     View3D.Decal.cs) are geometry inside a Camera3D pass.
+///   * Everything else stays 2D: badges, labels, reticles, particles and the action's own animation,
+///     drawn after EndMode3D, at a projected screen position or through the affine bridge below.
 ///
-/// AND THE ART DIRECTION PAYS FOR THE HARD PART. 2D drawn after a 3D pass is not depth-tested, so
-/// a unit behind a building draws THROUGH it. Under any other art direction that is a bug needing
-/// manual occlusion. For a HOLOGRAM — a tactical projection of the mission ground — a contact
-/// reading faintly through a wall is what the thing would actually do. The stalk under each marker
-/// (DrawOverlay) exists for the same reason: on a projected view you cannot tell a unit standing
-/// ON a plateau from one standing BEHIND it, and a vertical tether to the floor resolves it
-/// instantly. That is the readability question this prototype is FOR.
+/// 2D drawn after a 3D pass is not depth-tested, so a badge behind a building shows through it. For
+/// a HOLOGRAM that is what the thing would do; the stalk under each marker says which tile it is on.
 ///
 /// ORTHOGRAPHIC, not perspective: a tactics grid wants every tile the same size wherever it is.
-///
-/// Nothing here runs unless View3D.Enabled is set (the real launch sets it by default; see Enabled).
 public static partial class View3D
 {
-    /// Master gate. Default FALSE in the process, so every self-test, screenshot and balance run
-    /// keeps the view it asks for explicitly. Item A (2026-10-01) made the projected view the
-    /// PLAYER's default: the real launch in Program.RealMain sets it from `Display.FlatView`
-    /// (persisted, default false), and the I key flips and remembers it.
-    public static bool Enabled;
-
-    /// Camera elevation above the horizon, degrees. 90 = straight down (today's game), 0 = ground
-    /// level. The whole point of the prototype is that we do not know what this should be.
+    /// Camera elevation above the horizon, degrees. 90 = straight down, 0 = ground
+    /// level.
     public static float PitchDeg = DefaultPitch;
 
-    /// Rotation around the board's vertical axis, degrees. 0 = today's orientation (north up).
+    /// Rotation around the board's vertical axis, degrees. 0 = north up.
     public static float YawDeg = DefaultYaw;
 
     /// Framing slack. 1.0 fits the board's rotated bounding box exactly; >1 pulls back.
@@ -63,9 +45,8 @@ public static partial class View3D
 
     public const float PitchMin = 18f, PitchMax = 82f;
 
-    /// Back to the framing every mission opens on. Bound to the same C the flat camera resets with,
-    /// so one key means "show me the board again" in either projection.
-    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = 1f; Pan = Vector2.Zero; }
+    /// The whole board at the opening angle. Bound to C (Game.ReframeCamera).
+    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = 1f; Pan = Vector2.Zero; _following = false; }
 
     /// P70 — THE OPENING ANGLE. It was 52 degrees of tilt and NO orbit, and square-on to the grid an
     /// orthographic box shows its top and ONE face, so the board read as a plan drawing at any zoom
@@ -76,8 +57,7 @@ public static partial class View3D
     /// Set by the harness (`SIGHTLINE_VIEW3DCAM`) so a staged camera survives mission setup.
     public static bool CameraPinned;
 
-    /// P70 — OPEN ON THE SQUAD. The flat camera has done this since P29; the projected one kept
-    /// whatever framing the last mission left. On the home board the whole board still fits at
+    /// P70 — OPEN ON THE SQUAD. On the home board the whole board still fits at
     /// zoom 1; on a big one the camera comes in to roughly a home board's width of ground around
     /// the squad, because a whole 40-wide board at fit zoom is a map, not a place.
     public static void FrameOnSquad(Grid g, List<Unit> squad)
@@ -119,14 +99,72 @@ public static partial class View3D
     /// why PICKTEST leg (B) drags at four yaws and not at one.
     public static void DragPan(Grid g, Vector2 screenDelta, float pxPerUnit)
     {
+        Pan += PanFor(screenDelta, pxPerUnit);
+        ClampPan(g);
+    }
+
+    /// The change in Pan that slides the picture by `screenDelta` pixels.
+    static Vector2 PanFor(Vector2 screenDelta, float pxPerUnit)
+    {
         float yaw = YawDeg * MathF.PI / 180f;
         float pitch = MathF.Max(0.2f, PitchDeg * MathF.PI / 180f);
         float dx = -screenDelta.X / pxPerUnit;
         float dz = -screenDelta.Y / pxPerUnit / MathF.Sin(pitch);
-        Pan += new Vector2( dx * MathF.Cos(yaw) + dz * MathF.Sin(yaw),
+        return new Vector2( dx * MathF.Cos(yaw) + dz * MathF.Sin(yaw),
                            -dx * MathF.Sin(yaw) + dz * MathF.Cos(yaw));
-        ClampPan(g);
     }
+
+    // ── AUTO-CAM ─────────────────────────────────────────────────────────────────────────────
+    /// Where a unit can stand without the camera needing to move: the band between the HUD's two
+    /// plates, clear of the roster strip and soldier card on the left (they end at x 270) and of
+    /// the combat log on the right (`Hud.LogPanelX`, 970), with about one tile of air on every side.
+    public static Rectangle ComfortRect =>
+        new(290f, Cfg.HudTopInset + 50f, 660f, Cfg.ScreenH - Cfg.HudBotInset - Cfg.HudTopInset - 100f);
+
+    static bool _following;
+
+    /// Follow one point: nothing happens while it is inside `ComfortRect`; once it leaves, the
+    /// camera glides until the point is back at the rectangle's centre (or the pan clamp stops it),
+    /// then rests again. Moving on every step instead would keep the board sliding under a player
+    /// who is trying to read it.
+    ///
+    /// Only Pan moves. Zoom, tilt and orbit are the player's, and at zoom 1 the clamp is zero, so
+    /// on a board that is already whole on screen this does nothing by construction.
+    public static void Follow(Grid g, Vector3 focus, float dt)
+    {
+        var cam = MakeCamera(g, (float)Cfg.ScreenW / Cfg.ScreenH);
+        var at = ToScreen(focus, cam);
+        var r = ComfortRect;
+        if (!_following && Raylib.CheckCollisionPointRec(at, r)) return;
+
+        var from = Pan;
+        Pan += PanFor(new Vector2(r.X + r.Width * 0.5f, r.Y + r.Height * 0.5f) - at, PixelsPerUnit(cam));
+        ClampPan(g);
+        var want = Pan;
+        _following = Vector2.Distance(from, want) > 0.05f;
+        Pan = _following ? from + (want - from) * (1f - MathF.Exp(-dt * 6f)) : from;   // ~6/s: a smooth glide
+    }
+
+    // ── Projection ───────────────────────────────────────────────────────────────────────────
+    /// World -> screen and screen -> ray, in the game's OWN 1280x800 coordinates.
+    ///
+    /// Raylib's short forms read the live WINDOW size. This game draws into a Cfg.ScreenW x
+    /// Cfg.ScreenH target and scales that to the window, and the mouse is mapped back into the same
+    /// coordinates (`Display.UpdateMouse`), so in any other window size, fullscreen included, the
+    /// short forms put every glyph beside its chip and every click on the wrong tile. Nothing in
+    /// `src/` may call them directly.
+    public static Vector2 ToScreen(Vector3 world, Camera3D cam) => Raylib.GetWorldToScreenEx(world, cam, Cfg.ScreenW, Cfg.ScreenH);
+    public static Ray ToRay(Vector2 screen, Camera3D cam) => Raylib.GetScreenToWorldRayEx(screen, cam, Cfg.ScreenW, Cfg.ScreenH);
+
+    /// The centre of a unit's drawn chip, in the world and on screen, and half the figure's width in
+    /// tiles.
+    public static Vector3 ChipCentre(Grid g, Unit u)
+    {
+        var cw = ChipWorld(g, u);
+        return cw with { Y = cw.Y + ChipFloat + ChipH };
+    }
+    public static Vector2 ChipScreen(Grid g, Unit u, Camera3D cam) => ToScreen(ChipCentre(g, u), cam);
+    public const float ChipHalfExtent = 0.41f;
 
     /// Screen pixels per world unit at the camera's current framing. Orthographic FovY IS the
     /// vertical extent in world units, so this is one division — but it has to be taken from the
@@ -153,31 +191,24 @@ public static partial class View3D
     // ── P45 THE PIECE WALKS ──────────────────────────────────────────────────────────────────
     /// A unit's DRAWN position, in world units.
     ///
-    /// The projected view placed every piece at `(u.X + 0.5, u.Y + 0.5)` — the TILE INDEX — so the
-    /// entire movement tween was invisible in it: a soldier crossing six tiles was six teleports.
-    /// `Unit.Pos` is the tweened board-pixel centre THE STRIDE writes (W1), and it is the only
-    /// honest source for where a piece IS; the flat renderer has always drawn from it.
+    /// `Unit.Pos` is the tweened board-pixel centre `MoveStepAnim` writes, and it is the only honest
+    /// source for where a piece IS; the tile index would turn a six-tile walk into six teleports.
     ///
     /// The conversion is exactly the inverse of `Util.TileCenter`, which is why a stationary unit
-    /// lands on the same world point the old code computed, to the float — WALKTEST leg (A) asserts
+    /// lands on its tile's centre, to the float — WALKTEST leg (A) asserts
     /// that rather than trusting it.
     ///
-    /// TWO TRANSIENTS HAVE TO BE UNPICKED, because the flat view fakes verticality inside a 2D
-    /// vector and this view has a real third axis:
+    /// TWO TRANSIENTS HAVE TO BE UNPICKED, because `Pos` is a 2D vector and fakes verticality
+    /// inside it, and this view has a real third axis:
     ///   * `Unit.HopLift` — the vault's lift, which `MoveStepAnim` SUBTRACTS from `Pos.Y`. Mapped
     ///     naively, a leap over a wall becomes a slide NORTHWARD. It is added back on the ground
     ///     plane and spent on world Y instead, which is what a leap is.
     ///   * `Unit.Recoil` — a real ground-plane displacement (knockback, muzzle kick), so it stays
     ///     on the ground plane.
     /// Elevation is sampled at the tile the piece is currently OVER, so a step onto a plateau pops
-    /// at the tile boundary exactly as the flat view's `ElevLift` does.
-    ///
-    /// `SIGHTLINE_CHIPTWEEN=0` puts every piece back on its tile centre.
-    public static bool ChipTween = true;
-
+    /// at the tile boundary.
     public static Vector3 ChipWorld(Grid g, Unit u)
     {
-        if (!ChipTween) return new Vector3(u.X + 0.5f, TierH * g.Height[u.X, u.Y], u.Y + 0.5f);
         var p = u.Pos + u.Recoil;
         float wx = (p.X - Cfg.OriginX) / Cfg.Tile;
         float wz = (p.Y + u.HopLift - Cfg.OriginY) / Cfg.Tile;      // undo the fake vertical
@@ -321,9 +352,7 @@ public static partial class View3D
     /// FRAME (1,120 of them on a big board, 67k a second at 60fps) in the hottest loop the renderer
     /// has, to buy safety against a shape this code does not contain.
 
-    /// Cover and plateaus take the room's hue, with the same 0.55 pull and shade mix
-    /// Renderer.DrawCover uses — one number honoured by two renderers, so the board looks like the
-    /// same place whichever way you are looking at it.
+    /// Cover and plateaus take the room's hue, so eight biomes read as eight places.
     static Color Biomed(Color c, float pull = 0.55f) =>
         Pal.Mix(Pal.Mix(c, Scene.Tint, pull), Pal.RGBA(8, 11, 15), 0.10f);
 
@@ -517,10 +546,10 @@ public static partial class View3D
         void Slab(Vector3 baseCentre, float w, float h, float d, Color side, Color top) =>
             Solid(baseCentre with { Y = baseCentre.Y + h * 0.5f }, w, h, d, side, top);
 
-        // P41 — the projected view's version of the flat board's fissures. A chipped wall is drawn
+        // P41 — a chipped wall is drawn
         // SHORTER and darker rather than cracked: at this scale a crack on a 0.16-wide slab is a
         // couple of pixels and says nothing, while a wall visibly sagging toward its next tier is
-        // legible from any camera angle. Same FACT, read the way this projection can carry it.
+        // legible from any camera angle.
         float Hurt(int[,] hp, int ex, int ey, EdgeKind k)
         {
             if (hp == null || k == EdgeKind.Door) return 1f;
@@ -591,7 +620,7 @@ public static partial class View3D
     {
         if (Holo) { DrawTerrainHolo(g); return; }   // P70
         // Floor: a slab per tile in the board's own checker, so the ground reads as TILES rather
-        // than as a void with things standing in it. Same FloorA/FloorB alternation as the 2D board.
+        // than as a void with things standing in it.
         for (int y = 0; y < g.H; y++)
             for (int x = 0; x < g.W; x++)
             {
@@ -601,7 +630,7 @@ public static partial class View3D
                 Raylib.DrawCube(TileWorld(x, y, -0.05f), 1f, 0.1f, 1f,
                                 Known(((x + y) & 1) == 0 ? Scene.FloorA : Scene.FloorB, f));
             }
-        DrawGround(g);     // P31: the biome's mechanical ground layer, which 3D had ignored entirely
+        DrawGround(g);     // P31: the biome's mechanical ground layer
 
         // Per-TILE outlines rather than board-spanning lines: a line drawn across the whole board
         // would run through ground nobody has looked at, which is the one thing this layer exists
@@ -644,6 +673,9 @@ public static partial class View3D
         for (int y = 0; y < g.H; y++)
             for (int x = 0; x < g.W; x++)
             {
+                byte tier = Vision.At(x, y);
+                if (tier == Vision.Unseen) continue;             // P30: not known, not drawn
+
                 // A RIFT is impassable but TRANSPARENT and gives no cover (P16), so it must read as
                 // ABSENCE, never as an obstacle — a hole cut clean through the plate.
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift)
@@ -653,8 +685,6 @@ public static partial class View3D
                     continue;
                 }
 
-                byte tier = Vision.At(x, y);
-                if (tier == Vision.Unseen) continue;             // P30: not known, not drawn
                 if ((tier == Vision.Remembered) != wantWire) continue;   // P39: one tier per pass
                 float vf = Vision.Dim(tier);
                 // P38 — the object tier. THE FLOOR STAYS A SLAB whichever tier it is on, and that
@@ -685,11 +715,8 @@ public static partial class View3D
     }
 
     /// ── P31: THE GROUND LAYER, IN THREE DIMENSIONS ──────────────────────────────────────────
-    /// C4 and P16 made five biomes MECHANICAL on five axes, and the 2D board draws every one of
-    /// them. The projected view drew none: it skipped the RIFT (so a hole read as absence, which
-    /// was correct) and was blind to undergrowth, ice, vents and sand. A player looking at the 3D
-    /// board could not see the fern that is giving them cover, the drift that is halving their
-    /// step, or the fissure that is about to set them alight — rules with no picture attached.
+    /// Five biomes are MECHANICAL (undergrowth covers, ice speeds, vents burn, sand drags, a rift
+    /// cannot be crossed), so each of those tiles has to show it: a rule with no picture is unfair.
     ///
     /// Deterministic scatter from `Util.Hash3`, never `Util.Rng`: this runs inside the draw, and a
     /// clock- or stream-seeded shape here would make the ground crawl between frames AND spend
@@ -915,8 +942,8 @@ public static partial class View3D
         var order = new List<Unit>(units);
         order.Sort((a, b) => Vector3.Distance(cam.Position, ChipWorld(g, b))
                             .CompareTo(Vector3.Distance(cam.Position, ChipWorld(g, a))));
-        Vector2 o = Raylib.GetWorldToScreen(new Vector3(0, 0, 0), cam);
-        float px = Vector2.Distance(o, Raylib.GetWorldToScreen(new Vector3(1, 0, 0), cam));
+        Vector2 o = ToScreen(new Vector3(0, 0, 0), cam);
+        float px = Vector2.Distance(o, ToScreen(new Vector3(1, 0, 0), cam));
 
         foreach (var u in order)
         {
@@ -931,7 +958,7 @@ public static partial class View3D
 
             bool friend = u.Team == Team.Player;
             Color ring = u.IsVip ? Pal.VipGold : (friend ? Pal.Friend : Pal.Elite);
-            Vector2 sp = Raylib.GetWorldToScreen(top, cam);
+            Vector2 sp = ToScreen(top, cam);
             string ini = string.IsNullOrEmpty(u.Name) ? "?" : u.Name.Substring(0, 1);
             int fs = (int)MathF.Max(13f, px * 0.52f);
             Vector2 m = Cfg.Measure(ini, fs, 1f);
@@ -940,30 +967,14 @@ public static partial class View3D
     }
 
     // ── P46 THE PIECE CARRIES ITS STATE ──────────────────────────────────────────────────────
-    /// A unit's own state — HP, ammo, stance, statuses — at the unit, in the projected view.
-    ///
-    /// It was NOWHERE. The flat renderer draws HP pips, the overwatch badge, the hunker mark, enemy
-    /// ammo pips, the stance/suppression/rout/wavering tags and the status chip row around every
-    /// figure; the projected view drew a coloured disc and one initial. So a player read their own
-    /// squad's health off the roster strip and **a hostile had no HP, no ammo and no status anywhere
-    /// on screen** — in the view that is now the game.
-    ///
-    /// The fix is the decal layer's argument for the third time: REUSE, DO NOT RE-AUTHOR. Every one
-    /// of those draws already takes (or now takes) a screen ANCHOR, and this pass already runs in
-    /// screen space with the unit's projected point in hand. `Renderer.DrawUnitBadges` is the flat
-    /// view's own block, extracted verbatim, so the two views cannot drift.
+    /// A unit's own state — HP, ammo, stance, statuses — at the unit. For a hostile this is the only
+    /// place on screen that says any of it: the roster strip is friendlies only.
     ///
     /// TWO PASSES, and the second one is not tidiness: the status CHIP row is opaque, and an opaque
-    /// pill buried under a vertically adjacent body is decision-critical state lost. `DrawUnits`
-    /// learned that in SIGNAL W3 and draws chips after every figure; this does the same, over a list
-    /// already sorted back-to-front.
-    ///
-    /// `SIGHTLINE_UNITSTATE=0` restores the pre-P46 projected view (disc and initial only).
-    public static bool UnitState = true;
-
+    /// pill buried under a vertically adjacent body is decision-critical state lost. Both run
+    /// over a list sorted back-to-front.
     public static void DrawUnitState(Game g, List<Unit> units, Camera3D cam)
     {
-        if (!UnitState) return;
         var grid = g.Grid;
         var order = new List<Unit>(units);
         order.Sort((a, b) => Vector3.Distance(cam.Position, ChipWorld(grid, b))
@@ -972,7 +983,7 @@ public static partial class View3D
         Vector2 Anchor(Unit u)
         {
             var cw = ChipWorld(grid, u);
-            return Raylib.GetWorldToScreen(cw with { Y = cw.Y + ChipFloat + ChipH + 0.05f }, cam);
+            return ToScreen(cw with { Y = cw.Y + ChipFloat + ChipH + 0.05f }, cam);
         }
 
         foreach (var u in order)
@@ -990,11 +1001,7 @@ public static partial class View3D
     }
 
     /// One full projected frame. Caller owns BeginDrawing/EndDrawing.
-    /// P31 — the room this board is IN. The 2D renderer pulls cover and plateaus 0.55 toward the
-    /// biome's hue and takes its floor checker from it, which is most of why eight biomes read as
-    /// eight PLACES. The projected view ignored all of it and painted one grey for every room —
-    /// "forty-five grey widgets in a coloured room read as a whitebox level" was RESONANCE V3's
-    /// finding about the 2D board, and the 3D view had quietly reintroduced exactly that.
+    /// P31 — the room this board is IN: cover, plateaus and floor take their hue from it.
     public static Biome Scene = Biome.All[0];
 
 
@@ -1004,13 +1011,17 @@ public static partial class View3D
     /// is not playable, and nothing else in this repository can tell the difference — every other
     /// check looks at pixels or at rules, and this is the seam BETWEEN them.
     ///
-    /// The claim is a ROUND TRIP: project a tile's centre to a screen pixel with the same camera
-    /// the frame is drawn with, hand that pixel back to the picker, and get the same tile. Run over
-    /// every tile of the board, at several pitch/yaw pairs, because the failure mode that matters
-    /// (an axis flipped, a half-tile offset, a yaw the inverse does not undo) is invisible at one
-    /// angle and obvious at another.
+    /// (A) A ROUND TRIP over every tile of a board WITH PLATEAUS: project the centre of a tile's own
+    /// top to a pixel with the camera the frame is drawn with, hand that pixel back to the picker,
+    /// and get the same tile. Run at many camera states, because the failures that matter (an axis
+    /// flipped, a half-tile offset, a height ignored) are invisible at one angle and obvious at
+    /// another. At a shallow tilt a plateau genuinely hides the floor behind it; which tile a pixel
+    /// should give is therefore decided by an independent fine march along the ray, never by the
+    /// picker, and a hidden centre must give the tile that hides it.
+    /// (E) THE WINDOW SIZE DOES NOT MATTER: the game draws at 1280x800 and scales, so the same game
+    /// pixel gives the same tile, and the same tile the same pixel, in any window.
     ///
-    /// Needs a real window: Raylib.GetWorldToScreen reads the live framebuffer size.
+    /// Needs a real window, for (E).
     public static string PickSelfTest()
     {
         var fails = new System.Collections.Generic.List<string>();
@@ -1018,7 +1029,29 @@ public static partial class View3D
         for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++) g.Tiles[x, y] = TileType.Floor;
         float savedP = PitchDeg, savedY = YawDeg, savedZ = Zoom;
         var savedPan = Pan;
-        int checkedTiles = 0;
+        int checkedTiles = 0, raisedTiles = 0, hiddenTiles = 0;
+
+        // Plateaus of both tiers: a block, a tier-2 redoubt inside a tier-1 step, lone pillars, and
+        // raised tiles on all four edges and in two corners.
+        for (int x = 3; x <= 6; x++) for (int y = 2; y <= 4; y++) g.Height[x, y] = 1;
+        for (int x = 10; x <= 14; x++) for (int y = 5; y <= 8; y++) g.Height[x, y] = 1;
+        for (int x = 11; x <= 13; x++) for (int y = 6; y <= 7; y++) g.Height[x, y] = 2;
+        g.Height[8, 2] = 2; g.Height[8, 9] = 1; g.Height[0, 5] = 1; g.Height[g.W - 1, 3] = 2;
+        g.Height[5, 0] = 2; g.Height[9, g.H - 1] = 2; g.Height[0, 0] = 1; g.Height[g.W - 1, g.H - 1] = 1;
+
+        // The nearest column between this tile's top centre and the camera, or the tile itself.
+        (int x, int y) Seen(int x, int y, Vector3 toCam)
+        {
+            var from = TileWorld(x, y, TierH * g.Height[x, y]);
+            var hit = (x, y);
+            for (float t = 0.002f; from.Y + toCam.Y * t <= TierH * 2f + 0.01f; t += 0.002f)
+            {
+                var q = from + toCam * t;
+                int qx = (int)MathF.Floor(q.X), qy = (int)MathF.Floor(q.Z);
+                if ((qx, qy) != (x, y) && g.InBounds(qx, qy) && q.Y < TierH * g.Height[qx, qy]) hit = (qx, qy);
+            }
+            return hit;
+        }
 
         // P33 added ZOOM and PAN, and they are exactly the states a round-trip can break in a way
         // four fixed angles cannot see: both move the camera TARGET, which is the term the inverse
@@ -1033,6 +1066,9 @@ public static partial class View3D
             (52f,   0f, 2.2f, 3.5f, -2.5f),      // zoomed and panned, no yaw
             (44f,  30f, 3.5f, -4f,  3f),         // zoomed, panned and rotated — all three at once
             (22f, 135f, 1.8f, 2f,   2f),         // a shallow tilt past the pitch the board opens on
+            (DefaultPitch, DefaultYaw, 1f, 0f, 0f),   // what every mission opens on
+            (DefaultPitch, 120f, 1.5f, 1f, -1f), (DefaultPitch, 210f, 1f, 0f, 0f), (DefaultPitch, 300f, 1f, 0f, 0f),
+            (PitchMin, 45f, 1f, 0f, 0f), (PitchMax, 90f, 1f, 0f, 0f),
         };
 
         foreach (var (pd, yd, z, panX, panY) in states)
@@ -1046,18 +1082,51 @@ public static partial class View3D
             for (int y = 0; y < g.H; y++)
                 for (int x = 0; x < g.W; x++)
                 {
-                    var screen = Raylib.GetWorldToScreen(TileWorld(x, y), cam);
+                    var screen = ToScreen(TileWorld(x, y, TierH * g.Height[x, y]), cam);
+                    var (ex, ey) = Seen(x, y, Vector3.Normalize(cam.Position - cam.Target));
                     checkedTiles++;
-                    if (!PickTile(g, screen, cam, out int px, out int py) || px != x || py != y)
-                        if (++bad <= 2) fails.Add($"{tag}: tile {x},{y} picked as {px},{py}");
+                    if (g.Height[x, y] > 0) raisedTiles++;
+                    if ((ex, ey) != (x, y)) hiddenTiles++;
+                    if (!PickTile(g, screen, cam, out int px, out int py) || px != ex || py != ey)
+                        if (++bad <= 2) fails.Add($"{tag}: tile {x},{y} (tier {g.Height[x, y]}) picked as {px},{py}, the picture shows {ex},{ey}");
                 }
             if (bad > 2) fails.Add($"{tag}: {bad} tiles mis-picked in total");
 
             // A pixel well outside the board must be refused, not clamped to an edge tile — a
             // picker that clamps makes the whole HUD margin act like a live board click.
-            var far = Raylib.GetWorldToScreen(new Vector3(g.W + 25f, 0f, g.H + 25f), cam);
+            var far = ToScreen(new Vector3(g.W + 25f, 0f, g.H + 25f), cam);
             if (PickTile(g, far, cam, out _, out _)) fails.Add($"{tag}: a point off the board picked a tile");
         }
+
+        if (hiddenTiles == 0) fails.Add("no camera state hid a tile behind a plateau — the occlusion half tests nothing");
+        if (hiddenTiles > checkedTiles / 4) fails.Add($"{hiddenTiles} of {checkedTiles} tiles are hidden — the round trip is mostly occluders");
+
+        // ── Leg (E): the window size.
+        {
+            PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = 1.4f; Pan = Vector2.Zero;
+            var cam = MakeCamera(g, (float)Cfg.ScreenW / Cfg.ScreenH);
+            var ask = new[] { new Vector2(420f, 260f), new Vector2(640f, 366f), new Vector2(810f, 470f) };
+            List<(Vector2 s, int x, int y)> Read()
+            {
+                var o = new List<(Vector2, int, int)>();
+                foreach (var a in ask) { PickTile(g, a, cam, out int x, out int y); o.Add((ProjectBoardPx(Util.TileCenter(4, 4), cam), x, y)); }
+                return o;
+            }
+            var native = Read();
+            Raylib.SetWindowSize(960, 700);
+            for (int i = 0; i < 5; i++) { Raylib.BeginDrawing(); Raylib.EndDrawing(); }
+            if (Raylib.GetScreenWidth() == Cfg.ScreenW) fails.Add("(E) the window did not resize — the leg tests nothing");
+            var resized = Read();
+            Raylib.SetWindowSize(Cfg.ScreenW, Cfg.ScreenH);
+            for (int i = 0; i < 5; i++) { Raylib.BeginDrawing(); Raylib.EndDrawing(); }
+            for (int i = 0; i < ask.Length; i++)
+                if (native[i] != resized[i])
+                    fails.Add($"(E) in a 960x700 window pixel {ask[i].X:0},{ask[i].Y:0} picks {resized[i].x},{resized[i].y} (natively {native[i].x},{native[i].y}) and tile 4,4 projects to {resized[i].s.X:0},{resized[i].s.Y:0} (natively {native[i].s.X:0},{native[i].s.Y:0})");
+        }
+
+        // The pan legs ask whether the ground moved with the hand, which is only one question on
+        // flat ground: over a step the same drag legitimately uncovers a different tile.
+        Array.Clear(g.Height);
 
         // ── Leg (B): the PAN CONTRACT. A drag has to move the BOARD under the hand, so the tile
         // under a pixel before the drag must be the tile under pixel+delta after it. This is what
@@ -1097,7 +1166,7 @@ public static partial class View3D
 
         PitchDeg = savedP; YawDeg = savedY; Zoom = savedZ; Pan = savedPan;
         return fails.Count == 0
-            ? $"PICKTEST: PASS ({checkedTiles} tile round-trips over {states.Length} camera states; pan/clamp/reset legs OK)"
+            ? $"PICKTEST: PASS ({checkedTiles} tile round-trips over {states.Length} camera states, {raisedTiles} of them raised and {hiddenTiles} hidden behind a plateau; window-size/pan/clamp/reset legs OK)"
             : "PICKTEST: FAIL\n  " + string.Join("\n  ", fails);
     }
 
@@ -1112,7 +1181,7 @@ public static partial class View3D
     ///     DRAWS A PIXEL THROUGH THE REAL STACK and reads the framebuffer back, rather than
     ///     asserting arithmetic that would agree with itself either way.
     /// (B) THE MAP IS THE CAMERA'S. `ProjectBoardPx(TileCenter(x,y))` must equal
-    ///     `GetWorldToScreen(TileWorld(x,y, FxPlaneY))` for every tile — i.e. the affine shortcut
+    ///     `ToScreen(TileWorld(x,y, FxPlaneY))` for every tile — i.e. the affine shortcut
     ///     agrees with Raylib's own projection, at every camera state, or a tracer lands one tile
     ///     off at yaw 45 and nowhere else.
     /// (C) SHAKE MOVES THE IMAGE BY THE SHAKE. `ApplyShake` folds a pixel offset into a 3D camera
@@ -1166,7 +1235,7 @@ public static partial class View3D
                 for (int x = 0; x < g.W; x++)
                 {
                     var viaBridge = ProjectBoardPx(Util.TileCenter(x, y), cam);
-                    var viaRaylib = Raylib.GetWorldToScreen(TileWorld(x, y, FxPlaneY), cam);
+                    var viaRaylib = ToScreen(TileWorld(x, y, FxPlaneY), cam);
                     float d = Vector2.Distance(viaBridge, viaRaylib);
                     if (d > worst) { worst = d; wx = x; wy = y; }
                 }
@@ -1180,13 +1249,13 @@ public static partial class View3D
             var probeWorld = TileWorld(g.W / 2, g.H / 2, FxPlaneY);
             var probePx = Util.TileCenter(g.W / 2, g.H / 2);
             var calm = MakeCamera(g, (float)Cfg.ScreenW / Cfg.ScreenH);
-            var calmScreen = Raylib.GetWorldToScreen(probeWorld, calm);
+            var calmScreen = ToScreen(probeWorld, calm);
             var calmBridge = ProjectBoardPx(probePx, calm);
 
             var shake = new Vector2(9f, -5f);
             var shook = MakeCamera(g, (float)Cfg.ScreenW / Cfg.ScreenH);
             ApplyShake(ref shook, shake, 0f);
-            var moved = Raylib.GetWorldToScreen(probeWorld, shook) - calmScreen;
+            var moved = ToScreen(probeWorld, shook) - calmScreen;
             if (Vector2.Distance(moved, shake) > 0.2f)
                 fails.Add($"(C) shake {shake.X:0},{shake.Y:0} moved the image by {moved.X:0.0},{moved.Y:0.0}");
 
@@ -1302,21 +1371,49 @@ public static partial class View3D
     }
 
     // ══════════════════ P32 — PLAYABLE: PICKING AND OVERLAYS ══════════════════
-    /// Screen pixel -> board tile, through the projected camera. The ground is the y = 0 plane, so
-    /// this is one ray/plane intersection and nothing more; the camera being ORTHOGRAPHIC means the
-    /// ray direction is the same everywhere and the result is exact rather than perspective-warped.
+    /// Screen pixel -> board tile, through the camera: the first tile COLUMN the view ray enters on
+    /// its way down.
     ///
-    /// This is the half that makes a VIEW into a GAME. Everything the projected camera drew was
-    /// output; until the mouse can be turned back into a tile there is nothing to click.
+    /// A tile's surface is at TierH * Height, and one screen pixel lies over a different tile at each
+    /// height, so the answer depends on what is standing there. The ray is walked tile by tile from
+    /// the board's highest tier to the floor, and the first tile whose top it reaches wins — which is
+    /// the one drawn nearest the camera. A plateau's side wall picks the plateau. Orthographic: the
+    /// direction is the same for every pixel, so there is no perspective term and no epsilon.
+    ///
+    /// Cover, barrels and chips do not take part: a tile is picked by its FLOOR, so ground behind a
+    /// high wall stays clickable.
     public static bool PickTile(Grid g, Vector2 screen, Camera3D cam, out int tx, out int ty)
     {
         tx = ty = -1;
-        var r = Raylib.GetScreenToWorldRay(screen, cam);
-        if (MathF.Abs(r.Direction.Y) < 1e-6f) return false;
-        float t = -r.Position.Y / r.Direction.Y;
-        if (t < 0f) return false;
-        var hit = r.Position + r.Direction * t;
-        tx = (int)MathF.Floor(hit.X); ty = (int)MathF.Floor(hit.Z);
+        var r = ToRay(screen, cam);
+        var d = r.Direction;
+        if (d.Y > -1e-6f) return false;
+
+        int maxTier = 0;
+        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++) maxTier = Math.Max(maxTier, g.Height[x, y]);
+
+        float t = (TierH * maxTier - r.Position.Y) / d.Y, tFloor = -r.Position.Y / d.Y;
+        var p = r.Position + d * t;
+        int cx = (int)MathF.Floor(p.X), cy = (int)MathF.Floor(p.Z);
+        int sx = d.X >= 0f ? 1 : -1, sy = d.Z >= 0f ? 1 : -1;
+        while (true)
+        {
+            // where the ray leaves this tile, and how low it has got by then
+            float ex = MathF.Abs(d.X) < 1e-6f ? float.MaxValue : (cx + (sx > 0 ? 1 : 0) - r.Position.X) / d.X;
+            float ey = MathF.Abs(d.Z) < 1e-6f ? float.MaxValue : (cy + (sy > 0 ? 1 : 0) - r.Position.Z) / d.Z;
+            float exit = MathF.Min(ex, ey);
+            if (exit >= tFloor || r.Position.Y + d.Y * exit <= TierH * g.HeightAt(cx, cy))
+            {
+                // Off the board there is no column: keep walking until the floor plane.
+                if (g.InBounds(cx, cy) || exit >= tFloor) break;
+            }
+            // Through a corner (every diagonal ray at a 45 degree orbit does it) the next tile is the
+            // one opposite; stepping one axis at a time would test a tile the ray only grazes.
+            bool corner = MathF.Abs(ex - ey) < 1e-3f;
+            if (corner || ex < ey) cx += sx;
+            if (corner || ey < ex) cy += sy;
+        }
+        tx = cx; ty = cy;
         return g.InBounds(tx, ty);
     }
 
@@ -1356,9 +1453,8 @@ public static partial class View3D
                     if (g.MoveCost[x, y] < 0) continue;
                     if (Vision.At(x, y) == Vision.Unseen) continue;
                     bool dash = g.MoveCost[x, y] > g.Selected.MoveBudget;   // second-action reach
-                    // Quiet FILL, legible EDGE. On the flat board the move overlay is a tint on a
-                    // tile; here it is a plate lying on lit geometry, so the same alpha reads far
-                    // heavier and buries the terrain the 3D view exists to show. Carry the
+                    // Quiet FILL, legible EDGE. The move overlay is a plate lying on lit geometry,
+                    // so a heavy alpha buries the terrain this view exists to show. Carry the
                     // information in the outline and let the fill only group it.
                     var c = dash ? Fade(Pal.Accent, 0.07f) : Fade(Pal.Friend, 0.09f);
                     GroundQuad(x, y, Top(x, y), 0.08f, c);
@@ -1428,9 +1524,9 @@ public static partial class View3D
     /// The affine map, as its parts: screen = ax * boardPx.X + az * boardPx.Y + t.
     public static void BoardPxAxes(Camera3D cam, float worldY, out Vector2 ax, out Vector2 az, out Vector2 t)
     {
-        var p0 = Raylib.GetWorldToScreen(new Vector3(0f, worldY, 0f), cam);
-        ax = (Raylib.GetWorldToScreen(new Vector3(1f, worldY, 0f), cam) - p0) / Cfg.Tile;
-        az = (Raylib.GetWorldToScreen(new Vector3(0f, worldY, 1f), cam) - p0) / Cfg.Tile;
+        var p0 = ToScreen(new Vector3(0f, worldY, 0f), cam);
+        ax = (ToScreen(new Vector3(1f, worldY, 0f), cam) - p0) / Cfg.Tile;
+        az = (ToScreen(new Vector3(0f, worldY, 1f), cam) - p0) / Cfg.Tile;
         t  = p0 - ax * Cfg.OriginX - az * Cfg.OriginY;
     }
 
@@ -1453,10 +1549,9 @@ public static partial class View3D
         return MathF.Sqrt(MathF.Max(area, 1e-6f));
     }
 
-    /// Screen shake and the hit-stop zoom punch, applied to the PROJECTED camera.
+    /// Screen shake and the hit-stop zoom punch, applied to the board camera.
     ///
-    /// The flat view gets both from `Camera2D` (an Offset and a Zoom multiplier) and there is no
-    /// such field on a 3D camera, so they are folded into the camera itself: the punch scales the
+    /// A 3D camera has no offset or zoom field, so both are folded into the camera itself: the punch scales the
     /// orthographic extent, and the shake slides BOTH position and target along the camera's own
     /// screen-right and screen-up axes, which is the only offset that moves the image without
     /// turning the camera. `ppu` converts the shake's PIXELS into the world units those axes are in.
@@ -1479,19 +1574,22 @@ public static partial class View3D
     }
 
     /// The PLAYABLE frame: the same board the screenshot hook draws, plus the interaction layer.
-    /// Called from Game.DrawBoardLayer in place of the 2D board; Hud.Draw runs after it untouched.
+    /// Called from Game.DrawBoardLayer; Hud.Draw runs after it.
     public static void DrawPlayable(Game g)
     {
         Raylib.ClearBackground(Pal.Bg);
         Vision.Stamp = g.Turn;          // P39: the clock a memory's AGE is measured against
         Vision.Refresh(g.Grid, AllUnits(g));
         g.RefreshContacts();            // P70: what a soldier can shoot is on the picture
+        // Give cover that appeared since the last frame (a barricade, a wall shot down to rubble)
+        // its visual identity. Idempotent, so no stamping site has to remember; `Variant` reads it.
+        g.Grid.SeedCoverVolumes();
         var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
         ApplyShake(ref cam, g.Fx.ShakeOffset, g.CamPulse);
-        if (DecalLayer) BakeDecals(g);              // binds its own framebuffer — before BeginMode3D
+        BakeDecals(g);              // binds its own framebuffer — before BeginMode3D
         Raylib.BeginMode3D(cam);
         DrawTerrain(g.Grid);
-        if (DecalLayer) DrawDecalLayer(g.Grid);     // P44: the REGION half, as real ground geometry
+        DrawDecalLayer(g.Grid);     // P44: the REGION half, as real ground geometry
         DrawOverlays(g);
         DrawChips(g.Grid, AllUnits(g));
         Raylib.EndMode3D();
@@ -1517,8 +1615,6 @@ public static partial class View3D
     /// and down the plateaus with the floor, and not one `Renderer` call site changed.
     ///
     /// `Renderer.DrawGroundDecals` / `DrawAirOverlays` is where the split itself is argued.
-    /// `SIGHTLINE_DECALLAYER=0` restores the pre-P44 single bridged pass exactly.
-    public static bool DecalLayer = true;
 
     static RenderTexture2D _decal;
     static int _decalW, _decalH;
@@ -1665,8 +1761,7 @@ public static partial class View3D
 
     /// P34 — the 2D feedback layer, over the projected board, through the bridge.
     ///
-    /// Drawn AFTER the 3D pass and therefore over everything, which is a deliberate difference
-    /// from the flat view (where ambient sits under the units). There is nowhere else to put it:
+    /// Drawn AFTER the 3D pass and therefore over everything, on purpose. There is nowhere else to put it:
     /// these are screen-space primitives with no depth, and the ground plane is opaque, so
     /// "under the board" means "invisible". Over reads as atmosphere between the operator and the
     /// hologram, which is what this view is supposed to be anyway.
@@ -1674,10 +1769,9 @@ public static partial class View3D
     {
         BeginBridge(cam);
         // P44: the REGION half has already been drawn as ground geometry inside the 3D pass, so
-        // only the things genuinely ABOVE the board come through the bridge. With the layer off
-        // this is the whole pre-P44 list, in its pre-P44 order.
-        if (DecalLayer) { DrawDecalText(); Renderer.DrawAirOverlays(g); }
-        else Renderer.DrawGroundOverlays(g);
+        // only the things genuinely ABOVE the board come through the bridge.
+        DrawDecalText();
+        Renderer.DrawAirOverlays(g);
         g.Fx.DrawAmbient();
         g.ActiveAnim?.Draw(g);
         g.Fx.Draw();
@@ -1731,8 +1825,8 @@ public static partial class View3D
         // No degree sign: the baked atlases carry ASCII plus nine punctuation codepoints and U+00B0
         // is not one of them, so it paints as '?'. Adding it would repack both atlases and move
         // every glyph in the game for one cosmetic character.
-        if (MathF.Abs(YawDeg) > 0.5f && MathF.Abs(YawDeg - 360f) > 0.5f) parts.Add($"YAW {YawDeg:0} DEG");
-        if (MathF.Abs(PitchDeg - 52f) > 0.5f) parts.Add($"TILT {PitchDeg:0} DEG");
+        if (MathF.Abs(YawDeg - DefaultYaw) > 0.5f) parts.Add($"YAW {YawDeg:0} DEG");
+        if (MathF.Abs(PitchDeg - DefaultPitch) > 0.5f) parts.Add($"TILT {PitchDeg:0} DEG");
         if (Zoom > 1.01f) parts.Add($"x{Zoom:0.0}");
         if (parts.Count == 0) return;
 

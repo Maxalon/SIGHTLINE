@@ -110,9 +110,8 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Input | Action |
 |-------|--------|
 | **Left-click a soldier** | select it |
-| **Left-click a tile** | move there - inside the cyan outline is one action, the dashed outer ring is a dash (both actions) |
+| **Left-click a tile** | move there - a cyan tile is one action, a gold tile is a dash (both actions) |
 | **Left-click a hostile** | fire on it |
-| **hold Shift** | reveal the dash / sprint region in the move overlay |
 | **Tab** | cycle to the next soldier |
 | **Arrows / WASD** | drive the keyboard cursor |
 | **Space** | act on the cursor tile (move, fire, or the armed verb) |
@@ -126,9 +125,8 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | **Wheel** | zoom |
 | **Middle-drag** | pan |
 | **C** | reset the camera (AUTO-CAM on the pause card follows the action on its own) |
-| **I** | switch between the FLAT and PROJECTED views of the board |
-| **[ / ]** | PROJECTED VIEW: orbit the board 15 degrees |
-| **, / .** | PROJECTED VIEW: tilt the camera down / up |
+| **[ / ]** | orbit the board 15 degrees |
+| **, / .** | tilt the camera down / up |
 
 **In a Mission**
 

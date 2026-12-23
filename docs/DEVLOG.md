@@ -19712,6 +19712,30 @@ The next lever is that geometry — a second site, a second door, or the room's 
 of the mission's headcount rather than out of it — not the fight inside the room, which this round
 says is now good.
 
+## THE FLAT BOARD IS REMOVED
+
+Base `7200d9f`. Owner decision, 2026-12-23: the 3D board is the only view (`docs/DESIGN.md` §6.6,
+decision 4). `Renderer.DrawBoard` and everything reachable only from it were found by a reachability
+pass over the class, not by reading, and deleted with the flat camera and its flags.
+
+What the removal turned up:
+
+- **Clicks and badges were wrong in any window that is not 1280x800.** `Raylib.GetWorldToScreen` and
+  `GetScreenToWorldRay` use the live window size; the game draws at 1280x800 and scales. Everything
+  goes through `View3D.ToScreen` / `ToRay` now.
+- **`View3D.PickTile` assumed height 0**, so it missed raised tiles. It walks the ray tile by tile.
+- **`Renderer.DrawCover` was the only caller of `Grid.SeedCoverVolumes`.** The 3D board reads that
+  seed, and only had it because of the flat one. `View3D.DrawPlayable` calls it.
+- **Unscanned rifts drew their rim.** HOLOTEST caught it only on boards that had one, which made it
+  fail about one run in four; the test now stamps them.
+- **AUTO-CAM did nothing in 3D.** `View3D.Follow` glides when the focus leaves `ComfortRect` and
+  rests otherwise. On a board that is whole on screen at zoom 1 there is nothing to pan.
+
+Tests: FLATZOOMTEST deleted. VIEWDEFAULTTEST's framing leg moved into CAMERATEST. BOARDTEST kept its
+cover-identity leg on the 3D board; its other legs measured flat-only drawing (token brightness,
+merged cover, the stitched move outline), and the cues they guarded are open items in the ROADMAP.
+The balance batch at heats 0 and 4 is identical field for field.
+
 ## P70. THE HOLOGRAM (items H1 + H2)
 
 Base `56ef0cf`. The owner asked "why is it 2d?" of a C2 screenshot, and then restated the direction:
