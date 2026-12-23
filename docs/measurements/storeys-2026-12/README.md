@@ -1,6 +1,6 @@
 # STOREYS: a floor upstairs (2026-12-23)
 
-Base commit dc088ac7, measured binary fca30839 (later commits touch only documents and this file).
+Base commit dc088ac7, measured binary fca30839 (later: one redundant clause removed, search h0 n=160 re-run with identical JSON; a test leg; documents).
 Paired slots, same binary, off = `SIGHTLINE_STOREYS=0`, which gives JSON identical to the base's (greedy and search, h0 and h4, n=40 each).
 n = campaigns. "gained/lost" are the discordant pairs. The tables count missions 3-10; `t` is mean turns. "floor" groups the
 on arm's missions by whether the main place had a floor: 0 none, 1 a floor, 2 a floor with the objective on it.
