@@ -927,9 +927,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // Wave 4: a faction mission names its enemy by FACTION (a persistent reminder of who
         // you're fighting + which positional rule is in effect); otherwise the generic HOSTILES.
         int friends = g.AlivePlayers().Count(p => !p.IsVip);
-        int foes = g.AliveEnemies().Count;
-        string foeLabel = Combat.MissionFaction != Faction.None ? Run.FactionName(Combat.MissionFaction) : "HOSTILES";
-        rx -= DrawCounterR(rx, cy, Pal.Foe, $"{foes}  {foeLabel}") + 18;
+        rx -= DrawCounterR(rx, cy, Pal.Foe, g.FoeCountHud) + 18;
         rx -= DrawCounterR(rx, cy, Pal.Friend, $"{friends}  SQUAD") + 18;
         float rightStart = rx + 2;
 
@@ -963,7 +961,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             preTxt = "TRAINING OP"; preCol = Raylib.Fade(Pal.Good, 0.85f);
             objTxt = g.TrainStep >= 0
                 ? $"{Game.TrainLessons[g.TrainStep].Code}   {g.TrainStep + 1}/{Game.TrainLessons.Length}"
-                : "CLEAR THE FIELD";
+                : "CLEAR THE FIELD" + g.FoesLeftTag;
             objCol = Pal.Good;
         }
         else
@@ -986,11 +984,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     // W4 GUARDED HVT: read the guarded state at a glance — danger-red "HVT GUARDED"
                     // while a bodyguard shields it (peel the guards first), gold "HVT EXPOSED" once
                     // it's open to a kill. Falls back to plain "KILL HVT" if the HVT is somehow null.
-                    if (g.HasHvt && g.Hvt.HvtGuarded) { objTxt = "HVT GUARDED"; objCol = Pal.Foe; }
+                    if (g.HasHvt && !Vision.Shows(g.Hvt)) { objTxt = "KILL HVT"; objCol = Pal.VipGold; }   // its guard state is not known yet
+                    else if (g.HasHvt && g.Hvt.HvtGuarded) { objTxt = "HVT GUARDED"; objCol = Pal.Foe; }
                     else if (g.HasHvt)                { objTxt = "HVT EXPOSED"; objCol = Pal.VipGold; }
                     else                              { objTxt = "KILL HVT"; objCol = Pal.VipGold; }
                     break;
-                default: objTxt = "ELIMINATE"; objCol = Pal.Accent; break;
+                default: objTxt = "ELIMINATE" + g.FoesLeftTag; objCol = Pal.Accent; break;
             }
         }
         // measure the group: [prefix]  [glyph] OBJECTIVE — centered on the screen, clamped into

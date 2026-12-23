@@ -2744,12 +2744,30 @@ public partial class Game
         _ => "",
     };
 
+    /// The top bar's hostile counter. With the scan layer on it counts what the operator has on the
+    /// picture and says so: the true number told the player exactly how many were still hiding.
+    public string FoeCountHud
+    {
+        get
+        {
+            string faction = Combat.MissionFaction != Faction.None ? Run.FactionName(Combat.MissionFaction) : null;
+            if (!Vision.Enabled) return $"{AliveEnemies().Count}  {faction ?? "HOSTILES"}";
+            int n = Enemies.Count(e => e.Alive && Vision.Shows(e));
+            return faction != null ? $"{n}  {faction} SEEN" : $"{n}  CONTACTS";
+        }
+    }
+
+    /// The strength still on the field, for the goals that ARE "none left" (ELIMINATE, a LAST STAND
+    /// wave, the CLEAN SWEEP bonus). Briefing intel: the player cannot plan "kill them all" without it.
+    /// Empty with the scan off, where the counter above already is the total.
+    public string FoesLeftTag => Vision.Enabled ? $"  {AliveEnemies().Count} LEFT" : "";
+
     /// Compact top-bar label (shows the live turn count for SWIFT).
     public string SecondaryHud => Secondary switch
     {
         SecondaryKind.NoLosses  => "BONUS  NO LOSSES",
         SecondaryKind.Swift     => $"BONUS  SWIFT {_turnCount}/{SwiftTurns}",
-        SecondaryKind.CleanSweep => "BONUS  CLEAN SWEEP",
+        SecondaryKind.CleanSweep => "BONUS  CLEAN SWEEP" + FoesLeftTag,
         SecondaryKind.Ghost      => $"BONUS  GHOST {Math.Min(_turnCount, GhostTurns)}/{GhostTurns}",
         SecondaryKind.Demolition => $"BONUS  DEMO {Math.Min(DemoProgress, DemoRequired)}/{DemoRequired}",
         SecondaryKind.Bounty     => $"BONUS  BOUNTY {BountyName}",

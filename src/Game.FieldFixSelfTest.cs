@@ -171,6 +171,18 @@ public partial class Game
             Clear(g); g.Fx.PopText(p0.Pos + new Vector2(0, -30), "RELOAD", Pal.TxtDim, 18f);
             if (g.Fx.Texts.Count != 1) fails.Add("(C) a soldier's own text was hidden");
 
+            // (E) the counter counts the picture; only a goal that means "none left" states the strength
+            {
+                var c = FixStage(42, 26, Objective.Eliminate, 77, 4); Look(c);
+                int alive = c.AliveEnemies().Count, shown = c.Enemies.Count(e => e.Alive && Vision.Shows(e));
+                if (shown == alive) fails.Add("(E) stage: nothing is hidden");
+                if (!c.FoeCountHud.StartsWith($"{shown}  ")) fails.Add($"(E) {shown} of {alive} hostiles are on the picture and the top bar reads '{c.FoeCountHud}'");
+                if (c.FoesLeftTag != $"  {alive} LEFT") fails.Add($"(E) ELIMINATE does not say how many are left: '{c.FoesLeftTag}'");
+                Vision.Enabled = false;
+                if (!c.FoeCountHud.StartsWith($"{alive}  ") || c.FoesLeftTag != "") fails.Add($"(E) with the scan off the counter reads '{c.FoeCountHud}'{c.FoesLeftTag}");
+                Vision.Enabled = true;
+            }
+
             // (D) whole enemy turns under the scan layer: every per-unit label is over someone shown
             var labels = new HashSet<string> { "!", "ALERT", "OVERWATCH", "RELOADING", "HUNKERED", "CHARGING STRIKE", "HEARD THE GUNS",
                                                "MEDIC", "FRAG OUT", "BRACED", "PINNED", "ENRAGED", "BREACH", "BROKEN", "HELD BY BANNER" };
