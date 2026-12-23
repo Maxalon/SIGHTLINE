@@ -239,15 +239,25 @@ public partial class Game
             float v = Combat.ExpectedDamage(q, Combat.ComputeOdds(Grid, e, q));
             if (v > bv) { bv = v; best = q; }
         }
-        if (best == null) return;
+        if (best == null)
+        {
+            // still nobody to shoot: hold the lane that fits what it knows now, not before the walk
+            if (AiLane && p.Overwatch) WithKnown(e, () =>
+            {
+                var known = AlivePlayers(); known.RemoveAll(q => q.Downed); if (known.Count == 0) return 0;
+                (p.OwDirX, p.OwDirY) = Ai.ChooseLane(this, e, e.X, e.Y, known, known.OrderBy(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)).First());
+                return 0;
+            });
+            return;
+        }
         p.ShootTarget = best; p.Overwatch = p.Hunker = false; AiTele.Add("know.arrivalshot");
     }
 
     /// A step onto a soldier nobody had seen: the walk ends in front of them.
-    List<(int x, int y)> StopShort(Unit e, List<(int x, int y)> path)
+    List<(int x, int y)> StopShort(Unit e, List<(int x, int y)> path, HashSet<(int x, int y)> claimed = null)
     {
         if (!AiFog) return path;
-        int i = path.FindIndex(t => IsOccupiedByOther(t.x, t.y, e));
+        int i = path.FindIndex(t => IsOccupiedByOther(t.x, t.y, e) || (claimed != null && claimed.Contains(t)));
         return i < 0 ? path : path.GetRange(0, i);
     }
 

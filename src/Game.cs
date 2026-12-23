@@ -4895,7 +4895,7 @@ public partial class Game
             var plan = PlanKnown(e, claimed);
             int cap = Math.Max(0, e.Mobility) * 2, spent = 0, lx = e.X, ly = e.Y;
             var scatter = new List<(int x, int y)>();
-            foreach (var (px, py) in plan.Path)
+            foreach (var (px, py) in StopShort(e, plan.Path, claimed))
             {
                 int step = (px != lx && py != ly) ? 3 : 2;   // diag costs 3, ortho 2 (matches CostMap)
                 if (spent + step > cap) break;
@@ -7560,7 +7560,9 @@ public partial class Game
         // is collapsible THIS turn). Perfect-information: we only read public live state.
         EnemyFocus = null;
         EnemyObserve();
-        bool Known(Unit p) => !AiFog || (p == Vip && CaptiveLocked) || _minds.Values.Any(m => m.InSight.Contains(p));
+        // the hostile about to act: focus and watched lanes are only what ITS pod has in sight
+        var acting = AiFog && _aiIdx >= 0 && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : null;
+        bool Known(Unit p) => acting == null || (p == Vip && CaptiveLocked) || Mind(acting.PodId).InSight.Contains(p);
         var soldiers = AlivePlayers().Where(Known).ToList();
         // shooters that actually contribute to a focus-fire collapse (MEDIC heals, SAPPER
         // demolishes — neither converges fire, so they don't define the priority target).
