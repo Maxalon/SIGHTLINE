@@ -95,23 +95,6 @@ public static partial class View3D
                     }
                 return n;
             }
-            // share of the BOARD rectangle left at the backing colour (sampled). The
-            // hologram's plate is deliberately only a shade off the backing, so `tol` has to be tight
-            // enough to tell a dark plate from no plate.
-            float BlankShare(Image a, Rectangle r, int tol)
-            {
-                int n = 0, tot = 0;
-                for (int y = (int)r.Y; y < r.Y + r.Height; y += 3)
-                    for (int x = (int)r.X; x < r.X + r.Width; x += 3)
-                    {
-                        if (x < 0 || y < 0 || x >= a.Width || y >= a.Height) continue;
-                        var c = Raylib.GetImageColor(a, x, y); tot++;
-                        if (Math.Abs(c.R - Pal.Bg.R) + Math.Abs(c.G - Pal.Bg.G) + Math.Abs(c.B - Pal.Bg.B) <= tol
-                            || Math.Abs(c.R - 7) + Math.Abs(c.G - 10) + Math.Abs(c.B - 14) <= 6) n++;
-                    }
-                return tot == 0 ? 0f : n / (float)tot;
-            }
-
             // (B) live
             Holo = true;  var on = Frame3D();
             Holo = false; var off = Frame3D();
@@ -121,24 +104,42 @@ public static partial class View3D
             detail.Append($"holo vs lit {100f * moved / total:0}% px; ");
             if (moved < total * 0.05f) fails.Add($"(B) the hologram changed only {100f * moved / total:0.0}% of the frame");
 
-            // (C) unscanned draws nothing. A plateau, a barrel, a wall and a rift are stamped, so the
-            // leg does not depend on the board dealt: rifts drew their rim on unscanned ground, and
-            // the leg only saw it on the boards that had them.
-            grid.Height[8, 4] = 2; grid.Barrel[9, 6] = true; grid.Tiles[10, 5] = TileType.HighCover;
-            for (int x = 6; x < 12; x++) for (int y = 2; y < 4; y++) grid.Ground[x, y] = GroundKind.Rift;
-            var boardRect = new Rectangle(Cfg.ScreenW * 0.15f, Cfg.HudTopInset + 10, Cfg.ScreenW * 0.7f, Cfg.ScreenH - Cfg.HudTopInset - Cfg.HudBotInset - 20);
-            Vision.Enabled = false;
-            var known = Frame3D();
-            Vision.Enabled = true; Vision.Reset(grid);
-            var dark = Frame3D();
-            float kb = BlankShare(known, boardRect, 3), db = BlankShare(dark, boardRect, 3);
-            Raylib.UnloadImage(known); Raylib.UnloadImage(dark);
-            detail.Append($"3D blank {100 * kb:0}%->{100 * db:0}%; ");
-            // Compared as INK, not as a share of the rectangle: the board is a rotated parallelogram,
-            // so a fixed share of the screen rectangle is backing whatever is drawn.
-            float inkKnown = 1f - kb, inkDark = 1f - db;
-            if (inkKnown < 0.2f) fails.Add($"(C) the control drew ink on only {100 * inkKnown:0}% of the board area — the leg cannot tell");
-            if (inkDark > inkKnown * 0.05f) fails.Add($"(C) with nothing scanned the projected board still drew {100 * inkDark:0.0}% ink (control {100 * inkKnown:0}%)");
+            // (C) unscanned ground is the same picture whatever is on it: only the board's size and the biome
+            // may show. Everything a board can carry is stamped on the second one. The same change on a
+            // scanned board is the control.
+            {
+                void Clear()
+                {
+                    for (int x = 0; x < grid.W; x++) for (int y = 0; y < grid.H; y++)
+                    { grid.Tiles[x, y] = TileType.Floor; grid.Height[x, y] = 0; grid.Barrel[x, y] = false; grid.Ground[x, y] = GroundKind.None; }
+                    grid.ClearEdges();
+                }
+                void Stamp()
+                {
+                    grid.Height[8, 4] = 2; grid.Barrel[9, 6] = true; grid.Tiles[10, 5] = TileType.HighCover; grid.Tiles[11, 7] = TileType.LowCover;
+                    for (int x = 6; x < 12; x++) for (int y = 2; y < 4; y++) grid.Ground[x, y] = GroundKind.Rift;
+                    for (int y = 4; y < 9; y++) grid.SetEdgeV(5, y, y == 5 ? EdgeKind.Door : y == 7 ? EdgeKind.Low : EdgeKind.High);
+                }
+                int[] px = new int[2];
+                for (int scanned = 0; scanned < 2; scanned++)
+                {
+                    Vision.Enabled = scanned == 0; if (Vision.Enabled) Vision.Reset(grid);
+                    Clear(); var a = Frame3D(); Stamp(); var b = Frame3D();
+                    px[scanned] = Diff(a, b);
+                    if (scanned == 0)
+                    {
+                        int hot = 0;                                      // the middle of the board stays near black
+                        for (int y = (int)(Cfg.ScreenH * 0.4f); y < Cfg.ScreenH * 0.55f; y++) for (int x = (int)(Cfg.ScreenW * 0.4f); x < Cfg.ScreenW * 0.6f; x++)
+                        { var c = Raylib.GetImageColor(b, x, y); hot = Math.Max(hot, Math.Max(c.R, Math.Max(c.G, c.B))); }
+                        if (hot > 110) fails.Add($"(C) unscanned ground is as bright as {hot}/255");
+                        if (hot < 20) fails.Add($"(C) unscanned ground shows no lattice (brightest {hot}/255)");
+                    }
+                    Raylib.UnloadImage(a); Raylib.UnloadImage(b);
+                }
+                detail.Append($"terrain moved {px[0]} px unscanned, {px[1]} scanned; ");
+                if (px[0] != 0) fails.Add($"(C) terrain nobody has scanned changed {px[0]} pixels");
+                if (px[1] < 2000) fails.Add($"(C) the control moved only {px[1]} pixels - the leg cannot tell");
+            }
 
             // ── (D) contacts ────────────────────────────────────────────────────────────────
             {
@@ -224,7 +225,7 @@ public static partial class View3D
 
         return fails.Count == 0
             ? "HOLOTEST: PASS (eight biome hologram sets with distinct keys, no terrain colour near the squad / hostile / "
-              + "boss / objective colours; the pass is live; unscanned ground draws nothing; "
+              + "boss / objective colours; the pass is live; unscanned ground looks the same whatever is on it; "
               + "a hostile under a line of fire is shown and one behind a wall or out of reach is not; a new mission "
               + "starts unscanned; the camera opens angled, whole on the home board and on the squad on a big one) ["
               + detail.ToString().TrimEnd() + "]"

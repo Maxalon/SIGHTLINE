@@ -110,10 +110,8 @@ public static partial class Renderer
     /// flat on it.
     ///
     /// Borderline calls and why they went where they did:
-    ///   * FIRE is ground — the flames are drawn inside a tile's footprint, and a burning tile is
-    ///     a region you must not walk into.
-    ///   * SMOKE and VENT STEAM are air — both are volumes that rise out of a tile, and a cloud
-    ///     baked flat onto the floor stops being a cloud.
+    ///   * SMOKE and FIRE are neither: they are volumes, drawn in the 3D pass under the units
+    ///     (View3D.Clouds.cs). VENT STEAM is air.
     ///   * GRENADE / ITEM / SHOVE previews are ground — every one of them is "these tiles".
     ///   * ENEMY INTENT is ground — it is a path across the floor.
     ///   * The MARK / PIN / BOUNTY indicators are air — they belong to a UNIT, not to a tile.
@@ -134,7 +132,6 @@ public static partial class Renderer
         // Barrels are not here: `View3D.DrawTerrain` builds them as solids.
         DrawEnemyIntent(g);
         DrawScorch(g);
-        DrawFire(g);
         DrawGrenade(g);
         DrawItem(g);
         DrawShove(g);
@@ -146,7 +143,6 @@ public static partial class Renderer
     {
         float t = (float)Now();
 
-        DrawSmoke(g);
         DrawVentSteam(g, t);
         DrawBarrelAimReticle(g);
         DrawCrossfire(g);
@@ -225,12 +221,6 @@ public static partial class Renderer
             Raylib.DrawRing(c, 15, 19, -90 + i * seg + 5, -90 + (i + 1) * seg - 5, 14,
                             Raylib.Fade(col, filled ? 0.95f : 0.18f));
         }
-
-        // console box + screen blip
-        Raylib.DrawRectangleRec(new Rectangle(c.X - 9, c.Y - 11, 18, 22), Pal.RGBA(14, 20, 28));
-        Raylib.DrawRectangleLinesEx(new Rectangle(c.X - 9, c.Y - 11, 18, 22), 1.5f, col);
-        Raylib.DrawRectangleRec(new Rectangle(c.X - 5, c.Y - 7, 10, 6), Raylib.Fade(col, 0.6f + 0.4f * pulse));
-
     }
 
     // SABOTAGE charge sites: a blinking demolition console per site; armed once planted.
@@ -254,11 +244,6 @@ public static partial class Renderer
             if (!blown) Raylib.DrawCircleV(c, 22f, Raylib.Fade(col, 0.06f + 0.07f * pulse));
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6),
                                         2.5f, Raylib.Fade(col, blown ? 0.4f : 0.5f + 0.4f * pulse));
-            // charge box + light
-            Raylib.DrawRectangleRec(new Rectangle(c.X - 8, c.Y - 9, 16, 18), Pal.RGBA(14, 20, 28));
-            Raylib.DrawRectangleLinesEx(new Rectangle(c.X - 8, c.Y - 9, 16, 18), 1.5f, col);
-            Raylib.DrawCircleV(new Vector2(c.X, c.Y), 3.8f, Raylib.Fade(col, blown ? 0.9f : 0.55f + 0.45f * pulse));
-
         }
     }
 
@@ -280,16 +265,13 @@ public static partial class Renderer
         Raylib.DrawRectangleRec(r, Raylib.Fade(col, 0.10f + 0.10f * pulse));
         Raylib.DrawCircleV(c, 20f, Raylib.Fade(col, 0.05f + 0.06f * pulse));
 
-        // the gold diamond: a filled 4-gon (45-degree square) + a bright core + a thin outline ring
+        // the gold diamond round the case that stands here
         float rad = 9f + 1.5f * pulse;
-        Raylib.DrawPoly(c, 4, rad, 45f, Raylib.Fade(col, 0.85f));
-        Raylib.DrawPoly(c, 4, rad * 0.45f, 45f, Pal.RGBA(255, 250, 230));
-        Raylib.DrawPolyLinesEx(c, 4, rad + 3f, 45f, 1.6f, Raylib.Fade(col, 0.45f + 0.4f * pulse));
+        Raylib.DrawPolyLinesEx(c, 4, rad + 8f, 45f, 2f, Raylib.Fade(col, 0.45f + 0.4f * pulse));
     }
 
     // B4 STEAL: the loot. On the ground, a pulsing gold drive on its tile (objective salience, like the
-    // terminal); in someone's hands, a small gold chip riding over the carrier so the player always
-    // knows who must not go down.
+    // terminal). In someone's hands it is the DRIVE tag over the carrier (View3D.Tags).
     static void DrawLoot(Game g)
     {
         if (!g.HasLoot || g.LootAboard) return;
@@ -302,18 +284,8 @@ public static partial class Renderer
             var c = ElevCenter(g, g.LootTile.x, g.LootTile.y);
             Raylib.DrawRectangleRec(r, Raylib.Fade(col, 0.12f + 0.12f * pulse));
             Raylib.DrawCircleV(c, 22f, Raylib.Fade(col, 0.06f + 0.07f * pulse));
-            var body = new Rectangle(c.X - 10, c.Y - 6, 20, 12);
-            Raylib.DrawRectangleRec(body, Pal.RGBA(14, 20, 28));
-            Raylib.DrawRectangleLinesEx(body, 1.6f, col);
-            Raylib.DrawRectangleRec(new Rectangle(c.X + 4, c.Y - 3, 4, 6), Raylib.Fade(col, 0.6f + 0.4f * pulse));
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), 2f,
                                         Raylib.Fade(col, 0.45f + 0.4f * pulse));
-        }
-        else if (g.Carrier != null && g.Carrier.Alive)
-        {
-            var p = g.Carrier.Pos + new Vector2(0, -Cfg.Tile * 0.46f);
-            Raylib.DrawPoly(p, 4, 6f + pulse, 45f, Raylib.Fade(col, 0.9f));
-            Raylib.DrawPolyLinesEx(p, 4, 9f + pulse, 45f, 1.4f, Raylib.Fade(col, 0.5f + 0.4f * pulse));
         }
     }
 
@@ -789,7 +761,7 @@ public static partial class Renderer
     // geometric aesthetic and tinted to a warning hue so the squint test flags them as
     // "dangerous / interactable" — they must never read as ordinary cover or floor.
 
-    /// The vent's STEAM, drawn above the figures beside DrawSmoke — because the thing it is
+    /// The vent's STEAM, drawn above the figures in the cloud's place — because the thing it is
     /// telling you is exactly what smoke tells you: nothing sees through this tile. Same visual
     /// family on purpose (soft grey puffs), warmed a touch so it reads as steam off hot rock.
     /// Thin rings over a faint column, the way the hologram draws everything else: a filled puff read
@@ -817,66 +789,6 @@ public static partial class Renderer
                     var p = c + new Vector2(MathF.Sin(t * 0.9f + ph + i * 2.1f) * 3.5f, 6f - u * 32f);
                     float r = Cfg.Tile * (0.13f + 0.15f * u);
                     Raylib.DrawRing(p, r - 1.3f, r, 0, 360, 24, Raylib.Fade(ink, 0.55f * MathF.Sin(u * MathF.PI)));
-                }
-            }
-    }
-
-    static void DrawFire(Game g)
-    {
-        float t = (float)Now();
-        Color core  = Pal.RGBA(255, 224, 120);   // hot inner
-        Color flame = Pal.RGBA(244, 132, 40);    // main tongue
-        Color deep  = Pal.RGBA(176, 52, 20);     // outer/cooler
-        Color smoke = Pal.RGBA(40, 32, 30);
-
-        for (int x = 0; x < g.Grid.W; x++)
-            for (int y = 0; y < g.Grid.H; y++)
-            {
-                int turns = g.Grid.Fire[x, y];
-                if (turns <= 0 || Vision.At(x, y) == Vision.Unseen) continue;
-                var c = Util.TileCenter(x, y);
-                // life 0..1 from remaining turns: near 0 = guttering/dimmer/shorter
-                float life = Util.Clamp(turns / (float)Grid.FireTurns, 0.0f, 1f);
-                float a = 0.45f + 0.45f * life;
-
-                // a warm glow wash on the tile so the deny-ground reads even at a glance
-                Raylib.DrawCircleV(c + new Vector2(0, 6f), Cfg.Tile * 0.5f, Raylib.Fade(deep, 0.10f * a));
-
-                // deterministic-ish per-tile phase so adjacent tiles flicker out of sync
-                float phase = (x * 7 + y * 13) * 0.7f;
-                // base of the flames sits a touch below tile centre
-                float baseY = c.Y + Cfg.Tile * 0.22f;
-                float h0 = Cfg.Tile * (0.42f + 0.18f * life);   // tongue height scaled by life
-
-                // 3 layered tongues: outer deep, mid flame, inner core — each a flickering triangle
-                for (int layer = 0; layer < 3; layer++)
-                {
-                    float lf = 1f - layer * 0.30f;                          // inner layers shorter
-                    float flick = 0.78f + 0.22f * MathF.Sin(t * (7f + layer * 2.3f) + phase + layer);
-                    float sway  = MathF.Sin(t * 4f + phase + layer * 1.7f) * (3f - layer);
-                    float hh = h0 * lf * flick;
-                    float hw = Cfg.Tile * (0.20f - layer * 0.045f);
-                    Color col = layer == 0 ? deep : (layer == 1 ? flame : core);
-                    var tip = new Vector2(c.X + sway, baseY - hh);
-                    var bL  = new Vector2(c.X - hw,   baseY);
-                    var bR  = new Vector2(c.X + hw,   baseY);
-                    // Raylib back-face-culls clockwise triangles in screen space (y-down), so the
-                    // winding MUST be counter-clockwise: bottom-left -> bottom-right -> tip. (See the
-                    // CLAUDE.md DrawTriangle gotcha.) The earlier bL->tip->bR order was culled.
-                    Raylib.DrawTriangle(bL, bR, tip, Raylib.Fade(col, a));
-                }
-
-                // a rising smoke puff above the flame, fading out
-                float sUp = (t * 16f + phase * 9f) % 26f;
-                Raylib.DrawCircleV(new Vector2(c.X + MathF.Sin(t * 2f + phase) * 4f, baseY - h0 - sUp),
-                                   3f + sUp * 0.10f, Raylib.Fade(smoke, 0.22f * a * (1f - sUp / 26f)));
-
-                // tiny ember sparks flicking off the top
-                for (int s = 0; s < 2; s++)
-                {
-                    float sp = (t * 1.4f + phase + s * 3.1f) % 1f;
-                    var ep = new Vector2(c.X + MathF.Sin((phase + s) * 2.3f + t) * 6f, baseY - h0 * (0.6f + sp));
-                    Raylib.DrawCircleV(ep, 1.3f, Raylib.Fade(core, (1f - sp) * 0.7f * a));
                 }
             }
     }
@@ -1387,24 +1299,6 @@ public static partial class Renderer
         }
         Raylib.DrawCircleLines((int)target.X, (int)target.Y, 14, col);
         Raylib.DrawCircleLines((int)target.X, (int)target.Y, 4, col);
-    }
-
-    // Smoke clouds: a drifting translucent haze drawn over the board (and units).
-    static void DrawSmoke(Game g)
-    {
-        float t = (float)Now();
-        for (int x = 0; x < g.Grid.W; x++)
-            for (int y = 0; y < g.Grid.H; y++)
-            {
-                if (g.Grid.Smoke[x, y] <= 0) continue;
-                var c = Util.TileCenter(x, y);
-                // a couple of offset puffs per tile, gently drifting, fading as it expires
-                float life = Util.Clamp(g.Grid.Smoke[x, y] / (float)SmokeAnim.Turns, 0.35f, 1f);
-                float a = 0.55f * life;
-                float drift = MathF.Sin(t * 0.8f + (x * 3 + y)) * 3f;
-                Raylib.DrawCircleV(c + new Vector2(drift, -2), Cfg.Tile * 0.62f, Raylib.Fade(Pal.RGBA(176, 184, 194), a));
-                Raylib.DrawCircleV(c + new Vector2(-drift, 4), Cfg.Tile * 0.5f, Raylib.Fade(Pal.RGBA(150, 158, 168), a * 0.9f));
-            }
     }
 
     // Utility-item targeting preview: range ring + a per-kind footprint.

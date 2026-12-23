@@ -408,6 +408,7 @@ public static partial class View3D
                     string n = CoverModel(b.Name, high);
                     if (!_kit.ContainsKey(n)) _kit[n] = L(n);
                 }
+            foreach (var n in ObjectModels) _kit[n] = L(n);
             if (!_propsOk)
                 Console.Error.WriteLine("VIEW3D: assets/props/*.glb did not load - falling back to blocks.");
             return _propsOk;
@@ -460,14 +461,14 @@ public static partial class View3D
             if (_holoPass == HoloLines)
             {
                 Wire.DrawFacing(key, m, TileWorld(x, y, baseY), PropYaw(v), sc, ToCam,
-                                _holoCol, Fade(_holoCol, CreaseProp));
+                                _holoGlass ? Fade(_holoCol, 0.6f) : _holoCol, Fade(_holoCol, _holoGlass ? 0.15f : CreaseProp));
                 return;
             }
             if (_holoPass == HoloFill || _holoPass == HoloDepth)
             {
                 Rlgl.DrawRenderBatchActive();
                 Raylib.DrawModelEx(m, TileWorld(x, y, baseY), Vector3.UnitY, PropYaw(v),
-                                   Vector3.One * sc, Fade(_holoCol, FillA * 1.7f));
+                                   Vector3.One * sc, Fade(_holoCol, FillA * (_holoGlass ? 0.4f : 1.7f)));
                 Rlgl.DrawRenderBatchActive();
                 return;
             }
@@ -531,6 +532,7 @@ public static partial class View3D
 
     static void DrawEdgePass(Grid g, bool wantWire)
     {
+        if (Holo) { HoloWalls(g, wantWire); return; }      // View3D.Walls.cs; the rest is the lit board
         float T = 0.16f;
         // P48 — A WALL GETS A SIDE COLOUR AND A TOP COLOUR, like every other solid on this board.
         // It was drawn with `CoverHiTop` on BOTH — the bright CAP colour on its flanks as well —
@@ -704,7 +706,8 @@ public static partial class View3D
                 if (t == TileType.LowCover) CoverProp(g, x, y, baseY, false, vf);
                 else if (t == TileType.HighCover) CoverProp(g, x, y, baseY, true, vf);
 
-                if (g.Barrel[x, y])
+                if (g.Barrel[x, y] && _wire && Holo) Drum(TileWorld(x, y, baseY));
+                else if (g.Barrel[x, y])
                     Solid(TileWorld(x, y, baseY + 0.32f), 0.52f, 0.64f, 0.52f,
                           Known(Pal.RGBA(110, 82, 24), vf), Known(Pal.VipGold, vf));
                 _wire = false; _wireDim = 1f;
@@ -1325,28 +1328,40 @@ public static partial class View3D
         cam.Target += d;
     }
 
+    /// What the squad's scan learns from the board as it stands: every drawn frame starts with this.
+    public static void Observe(Game g)
+    {
+        Vision.Stamp = g.Turn;          // P39: the clock a memory's AGE is measured against
+        Vision.Refresh(g.Grid, AllUnits(g));
+        g.RefreshContacts();            // P70: what a soldier can shoot is on the picture
+        TrackSightings(g.Enemies);
+        TrackBeliefs(g);
+    }
+
     /// The PLAYABLE frame: the same board the screenshot hook draws, plus the interaction layer.
     /// Called from Game.DrawBoardLayer; Hud.Draw runs after it.
     public static void DrawPlayable(Game g)
     {
         Raylib.ClearBackground(Pal.Bg);
-        Vision.Stamp = g.Turn;          // P39: the clock a memory's AGE is measured against
-        Vision.Refresh(g.Grid, AllUnits(g));
-        g.RefreshContacts();            // P70: what a soldier can shoot is on the picture
-        TrackSightings(g.Enemies);
+        Observe(g);
         _live = g;
         // Give cover that appeared since the last frame (a barricade, a wall shot down to rubble)
         // its visual identity. Idempotent, so no stamping site has to remember; `Variant` reads it.
         g.Grid.SeedCoverVolumes();
         var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
         ApplyShake(ref cam, g.Fx.ShakeOffset, g.CamPulse);
+        ListObjects(g);
+        FindGlass(g);
         BakeDecals(g);              // binds its own framebuffer — before BeginMode3D
         Raylib.BeginMode3D(cam);
         DrawTerrain(g.Grid);
         DrawDecalLayer(g.Grid);     // P44: the REGION half, as real ground geometry
         DrawOverlays(g);
+        DrawClouds(g);
         DrawChips(g.Grid, AllUnits(g));
         Raylib.EndMode3D();
+        _objects.Clear(); _glassEdge.Clear(); _glassTile.Clear();     // staged frames draw the bare board
+        DrawSuspicions(g, cam);
         DrawMarkers(g.Grid, AllUnits(g), cam);
         DrawUnitState(g, AllUnits(g), cam);
         DrawBeacons(g, cam);

@@ -114,6 +114,20 @@ public static partial class View3D
             foe.Alive = false; Look(); if (!At86()) fails.Add("(C) an unseen death took the mark away");
             pal.X = 6; pal.Y = 6; pal.SyncPos(); Look();
             if (LastSeen().Count != 0) fails.Add("(C) the mark outlived a look at its empty tile");
+
+            // (D) where they expect the squad: from what was on screen when the pod was, never from now
+            {
+                foe.Alive = true; foe.PodId = 77; foe.Alert = AlertLevel.Alert; foe.X = 8; foe.Y = 6; foe.SyncPos(); Vision.Reset(grid); _seen.Clear();
+                void See() { Look(); TrackBeliefs(game); }
+                game.DebugLearn(77, pal, 6, 6); See();
+                pal.X = 15; pal.Y = 0; pal.SyncPos(); foe.X = 1; foe.Y = 10; foe.SyncPos(); See();
+                bool Only(int x, int y) { var l = SuspectedTiles(game); return l.Count == 1 && l[0] == (x, y); }
+                if (Vision.Shows(foe) || !Only(6, 6)) fails.Add("(D) no mark where a pod that is out of sight last knew a soldier");
+                game.DebugLearn(77, pal, 3, 3); See();
+                if (!Only(6, 6)) fails.Add("(D) the mark followed what a pod out of sight has learned since");
+                Vision.Stamp += BeliefShown + 1; See();
+                if (SuspectedTiles(game).Count != 0) fails.Add("(D) the mark never goes stale");
+            }
             detail.Append("hidden hostile 0 px;");
         }
         finally
@@ -121,7 +135,7 @@ public static partial class View3D
             Renderer.TimePin = rt; Hud.TimePin = ht; Hud.MousePin = mp; Vision.Enabled = false; Vision.Stamp = 0; _live = null; ResetCamera();
         }
         return (fails.Count == 0
-            ? "MARKERTEST: PASS (state maps to one marker each and team to a shape; a pointer on any part of a marker picks its unit; a hostile out of sight touches neither frame nor picker; a last-seen mark stays put until its tile is looked at)"
+            ? "MARKERTEST: PASS (state maps to one marker each and team to a shape; a pointer on any part of a marker picks its unit; a hostile out of sight touches neither frame nor picker; a last-seen mark stays put until its tile is looked at; so does the mark where a lost pod expects the squad)"
             : "MARKERTEST: FAIL (" + string.Join(" | ", fails.Distinct()) + ")") + " [" + detail.ToString().TrimEnd() + "]";
     }
 }

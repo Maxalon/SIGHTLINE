@@ -13,15 +13,14 @@ Built from six independent reviews (`docs/review-2026-12/`). The owner left the 
 list to open work; write what happened in `docs/DEVLOG.md`.
 
 - [x] 0. **3D ONLY.** The flat view, its camera and its switch are deleted.
-- [x] 1. **THE BOARD SPEAKS IN 3D.** (DEVLOG V1. Left: much of a big board's opening frame is dark; ARID high
-      cover is close to barrel amber; MAGMA threat plates are weak; an autoplay that DRAWS belongs in the sweep.) Unit markers (class glyph, team by shape, selected / dormant /
+- [x] 1. **THE BOARD SPEAKS IN 3D.** (DEVLOG V1 and "BOARD READABILITY, SECOND PASS".) Unit markers (class glyph, team by shape, selected / dormant /
       suspicious / alert / spent / downed, facing), reach and dash contours, cover shields, sight lines,
       objective beacons with off-screen arrows, readable world text, hidden-line cleanup, tutorial copy.
 - [x] 2. **NOTHING STEALS A RUN.** RESCUE/STEAL boarding traps, fog leaks, vanished old saves, reload
       determinism, the barracks save (DEVLOG "THE FIELD FIXES").
 - [x] 3. **THE ENEMY PLAYS.** A fog-honest search bot as the reference player; hostiles weigh every gun,
       march instead of freezing, see only what they see, patrol and hunt (DEVLOG "THE ENEMY STOPS CHEATING").
-      Left for wave 7: heat 4 is steep. Left for the board: show where the enemy thinks the squad is.
+      Left for wave 7: heat 4 is steep.
 - [x] 4. **ROOMS IN THE BIG BOARD.** Places, garrisons, held ground, a two-stage finale (DEVLOG "WAVE 4:
       PLACES"). Left for wave 7: h4/h8 are too steep, DEFEND and RESCUE above all, and the finale is short for
       a strong squad. Left for the board: only 22% of shots meet cover; a DEFEND guarded by turrets alone is
@@ -34,7 +33,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
 - [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2.
 - [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
       Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.
-      Smoke puffs hide the units standing in them: draw them as MAGMA steam is drawn.
+      Board: cage and captive marker are both gold; pad lights are small; belief ring and SEARCHING tag crowd a melee.
 
 ## ⚑ OWNER DIRECTION (2026-10-01) — WHAT THE GAME CAN BECOME. This is the top of the list.
 

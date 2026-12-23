@@ -2153,6 +2153,7 @@ public static class Program
             if (shot && !string.IsNullOrEmpty(bs)) game.DebugBonusPerk(bs == "wide");
         }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_WAKE") == "1") game.DebugWakeAll();
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_STAGE") is { Length: > 0 } stage) game.DebugStage(stage);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_CONTENT") == "1") Mission.DebugContentShowcase(game);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ALERT") == "1") game.DebugAlertTiers();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_MARKERS") == "1") game.DebugMarkers();
@@ -2274,6 +2275,10 @@ public static class Program
         if (shotOnBark) shotFrame = int.MaxValue;
         // SIGHTLINE_SHOTFAST=1: simulate the frames before a shot without rendering them (the last 45 are
         // drawn, so hover, entrances and post-FX have settled). A frame-760 board shot costs seconds.
+        // SIGHTLINE_AUTOPLAY=1 SIGHTLINE_DRAWNPLAY=1: an autoplay that really draws, across one change of mission.
+        // The plain autoplay draws nothing, so a crash in a frame only a player sees passes it.
+        bool drawPlay = autoplay && Environment.GetEnvironmentVariable("SIGHTLINE_DRAWNPLAY") == "1";
+        int drawMission = 0, drawChanges = 0, drawAll = 0, drawn = 0; var drawPhase = game.Phase;
         bool shotFast = shot && !shotOnBark && Environment.GetEnvironmentVariable("SIGHTLINE_SHOTFAST") == "1";
         int frame = 0;
         // W1 derived this cap from measurement rather than guesswork; W9 then RE-derived it
@@ -2381,7 +2386,22 @@ public static class Program
             // their rise, the shake at most of its amplitude. Six frames is a tenth of a second,
             // which is where this layer actually lives.
             if (fxShot && frame == fxShotFrame) game.DebugFxShot();
-            if ((autoplay && !shot) || (shotFast && frame < shotFrame - 45)) BatchPump();
+            if (drawPlay)
+            {
+                // the frames after a change of mission or phase, and one in eight of the rest
+                if (game.RunState?.Mission is int dm && dm != drawMission) { if (drawMission > 0 && dm > drawMission) drawChanges++; drawMission = dm; drawAll = frame + 90; }
+                if (game.Phase != drawPhase) { drawPhase = game.Phase; drawAll = Math.Max(drawAll, frame + 12); }
+                if (frame < drawAll || frame % 8 == 0) { drawn++; Display.RenderFrame(game.DrawBoardLayer, game.DrawHudLayer); }
+                else { BatchPump(); View3D.Observe(game); }
+                bool over = game.Phase is Phase.Win or Phase.Lose || frame >= autoCap;
+                if (over || drawChanges > 0 && frame > drawAll + 600)
+                { Console.WriteLine($"DRAWNPLAY: changes={drawChanges} drawn={drawn} frame={frame} mission={drawMission}"); break; }
+            }
+            else if ((autoplay && !shot) || (shotFast && frame < shotFrame - 45))
+            {
+                BatchPump();
+                if (shotFast && Vision.Enabled) View3D.Observe(game);   // the scan keeps its memory while nothing is drawn
+            }
             else Display.RenderFrame(game.DrawBoardLayer, game.DrawHudLayer);
 
             // W5 THE DOORS: the player asked to leave. Nothing to flush — the quit path writes
