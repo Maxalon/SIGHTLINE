@@ -19736,6 +19736,31 @@ cover-identity leg on the 3D board; its other legs measured flat-only drawing (t
 merged cover, the stitched move outline), and the cues they guarded are open items in the ROADMAP.
 The balance batch at heats 0 and 4 is identical field for field.
 
+## V1. THE BOARD SAYS IT AT A GLANCE
+
+Base `2e9db9f2`. Spec: `docs/review-2026-12/visual.md`. What the board draws now is in FEATURES ("What
+the board draws"); this is what the work turned up.
+
+- **Hidden lines were the noise.** Only edges facing the camera are drawn, over a depth pass, so detail
+  adds shape and not clutter. That is what made a real prop kit possible: `tools/props/kit.py` builds a
+  high and a low prop per biome from code. The CAD route works and stays (`stl2glb.py`), but a prop must
+  fill about 0.88 of its tile or a line of cover looks like it has gaps.
+- **The verb bar's situational verbs now appear only when usable**, in reserved columns. The first cut
+  dropped SHOW ALL from the staged onboarding bar and every test passed; CHROMETEST checks it now.
+- **A crash older than this work.** `MoveCost` and `Threat` outlived a change of board size by one
+  frame, and the first frame of mission 3 indexed the old 18x11 arrays. An autoplay drawn on screen hits
+  it; the batch pump draws nothing, so no autoplay gate ever could. `ApplyBoardCurve` clears both.
+- **The odds card is placed from the target, not the cursor**, so FITTEST's TOOLTIP-HOVER became the same
+  frame as TOOLTIP-AIM. It stages the identity card instead.
+- MAGMA's key left the hostile's hue, so HOLOTEST has no exemption left and also runs in colourblind mode.
+- `SIGHTLINE_SHOTFAST=1` skips drawing until shortly before the captured frame.
+
+Cost, 48x30 under llvmpipe, CPU ms per frame, two runs each: scanned as played 89.9 / 87.8 before, 90.8 /
+87.0 after; whole board visible 138 / 157 before, 129 after (one run). The balance batch (n 10, base 0)
+at heats 0 and 4 is identical field for field.
+
+Open: steam from vents still draws over ground nobody has scanned.
+
 ## P70. THE HOLOGRAM (items H1 + H2)
 
 Base `56ef0cf`. The owner asked "why is it 2d?" of a C2 screenshot, and then restated the direction:
