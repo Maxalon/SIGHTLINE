@@ -980,7 +980,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 case Objective.Escort: objTxt = "ESCORT VIP"; objCol = Pal.VipGold; break;
                 case Objective.Rescue: objTxt = g.CaptiveLocked ? "RESCUE CAPTIVE" : "EXTRACT CAPTIVE"; objCol = Pal.VipGold; break;
                 case Objective.Steal: objTxt = g.LootOnGround ? "STEAL THE DRIVE" : "EXTRACT THE DRIVE"; objCol = Pal.VipGold; break;
+                case Objective.Defend when g.HoldLive:
+                    var hold = g.HoldNow();
+                    objTxt = $"HOLD {g.HeldRounds}/{Game.HoldNeed}  GROUND {Math.Max(0, g.GroundLeft)}/{Game.GroundMax}" + (hold == Game.HoldState.Contested ? "  CONTESTED" : hold == Game.HoldState.Taken ? "  LOSING IT" : hold == Game.HoldState.Empty ? "  ENTER THE ZONE" : "");
+                    objCol = hold == Game.HoldState.Taken ? Pal.Foe : hold == Game.HoldState.Contested ? Pal.Suspect : Pal.Accent; break;
                 case Objective.Defend: objTxt = $"DEFEND {Math.Min(g.Turn, Game.DefendTurns)}/{Game.DefendTurns}"; objCol = Pal.Accent; break;
+                case Objective.Decapitate when g.RelayStage:
+                    objTxt = g.WardFailing ? "WARD FAILING - GET READY" : $"1/2  CUT THE RELAYS {g.SabotageBlown.Count}/{g.SabotageSites.Count}"; objCol = Pal.Accent; break;
                 case Objective.Decapitate:
                     // W4 GUARDED HVT: read the guarded state at a glance — danger-red "HVT GUARDED"
                     // while a bodyguard shields it (peel the guards first), gold "HVT EXPOSED" once
@@ -1149,7 +1155,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (g.Mode != GameMode.Endless
             && (Raylib.CheckCollisionPointRec(m, _objectiveRect) || (g.NoPersist && _forcedHover == "obj")))
         {
-            DrawHoverCard(Codex.ObjectiveName(g.Objective), Codex.ObjectiveDesc(g.Objective),
+            DrawHoverCard(Codex.ObjectiveName(g.Objective), (g.ZoneRule ?? Codex.ObjectiveDesc(g.Objective)),
                           _objectiveRect.X, _objectiveRect.Y + _objectiveRect.Height + 6, Pal.Accent);
             return;
         }
@@ -1689,7 +1695,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
             // STABILIZE shows, dark, from the moment somebody is down: that there is an answer is news.
             Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
-            Offer(g.HasHackAction, interactive && g.CanHack(u), "hack", g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold);
+            Offer(g.HasHackAction, interactive && g.CanHack(u), "hack", g.RelayStage ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold);
             Offer(g.HasExtractAction, interactive && g.CanExtract(u), "extract", "EXTRACT", null, "X", Pal.VipGold);
             Offer(g.HasBeaconAction, !g.BeaconPlanted && interactive && g.CanBeacon(u), "beacon", "BEACON", null, "G", Pal.VipGold);
             Offer(g.ExtractionLive, interactive && g.CanBoard(u), "board", "BOARD", null, "J", Pal.Good);
@@ -2255,7 +2261,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "hunker": return "Hunker down for extra cover defense; you can't be crit.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
                 : g.HasSabotage
-                ? $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.SabotageSites.Count} set). Costs 1 action."
+                ? g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls. Costs 1 action."
+                : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.SabotageSites.Count} set). Costs 1 action."
                 : $"Work the terminal ({g.HackProgress}/{Game.HackRequired} done). Costs 1 action.";
             case "beacon": return g == null ? "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn."
                 : g.Objective == Objective.Escort

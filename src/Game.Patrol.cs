@@ -57,6 +57,7 @@ public partial class Game
         {
             var b = _beats[g.Key] = new Beat();
             var home = (x: g.First().X, y: g.First().Y);
+            if (JobBeat(g.Key, b, home)) continue;
             var walk = Grid.CostMap(home.x, home.y, null, out _, BeatMax * 2);
             b.Points.Add(home);
             for (int k = 0; k < 2; k++)
@@ -75,7 +76,7 @@ public partial class Game
             b.Next = b.Points.Count > 1 ? 1 : 0;
             b.Holds = b.Points.Count < 2;
         }
-        if (first)
+        if (first && !GarrisonLive)
             foreach (var post in PostsToHold())
             {
                 var near = pods.Select(g => (g.Key, d: g.Min(e => Util.TileDist(e.X, e.Y, post.x, post.y)))).OrderBy(t => t.d).First();
@@ -90,14 +91,15 @@ public partial class Game
         PlanBeats();
         foreach (var (pod, b) in _beats)
         {
-            if (b.Holds || !Enemies.Any(e => e.Alive && !e.Active && e.PodId == pod && Util.TileDist(e.X, e.Y, x, y) <= HearShot)) continue;
+            int ear = Job(pod) == Mission.PodRole.Reaction ? ReactHear : HearShot;
+            if (b.Holds || !Enemies.Any(e => e.Alive && !e.Active && e.PodId == pod && Util.TileDist(e.X, e.Y, x, y) <= ear)) continue;
             if (b.Noise == null)
             {
                 AiTele.Add("patrol.heard");
                 var e = Enemies.First(q => q.Alive && q.PodId == pod);
                 if (Vision.Shows(e)) Fx.PopText(e.Pos + new Vector2(0, -30), "HEARD SOMETHING", Pal.Suspect, 15f);
             }
-            b.Noise = (x, y); b.LookLeft = LookTurns;
+            b.Noise = (x, y); b.LookLeft = ear > HearShot ? LookTurns * 2 : LookTurns;
         }
     }
 
@@ -127,20 +129,31 @@ public partial class Game
         long t0 = AiTele.On ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         PlanBeats();
         var claimed = new HashSet<(int x, int y)>();
+        // everybody plans against where the others stood when the step began: a pod that is watched moves
+        // when its animation runs and one that is not moves at once, and the route must not tell which
+        var stood = GarrisonLive ? Enemies.Where(o => o.Alive).Select(o => (o.X, o.Y)).ToHashSet() : null;
+        bool Taken(int x, int y, Unit e) => stood == null ? HostileOn(x, y, e) : (x, y) != (e.X, e.Y) && stood.Contains((x, y));
         foreach (var (pod, b) in _beats)
         {
             var units = Enemies.Where(e => e.Alive && e.PodId == pod).ToList();
-            if (b.Holds || units.Count == 0 || units.Any(e => e.Alert != AlertLevel.Unaware)) { b.Noise = null; continue; }
+            bool guard = b.Holds && Job(pod) == Mission.PodRole.Guard;      // back to its post after a chase, nothing else
+            if (b.Holds && !guard || units.Count == 0 || units.Any(e => e.Alert != AlertLevel.Unaware)) { b.Noise = null; continue; }
             var lead = units[0];
             if (Util.TileDist(lead.X, lead.Y, b.Goal.x, b.Goal.y) <= 2) { if (b.Noise == null) b.Next = (b.Next + 1) % b.Points.Count; }
             if (b.Noise != null && --b.LookLeft < 0) b.Noise = null;
+            if (guard && units.All(e => !_posts.TryGetValue(e, out var q) || Util.ChebyDist(e.X, e.Y, q.x, q.y) <= 1)) continue;
             var goal = b.Goal; var map = Grid.CostMap(goal.x, goal.y, null, out _, 99999);
             var plans = new List<(Unit e, List<(int x, int y)> path)>(); bool spotted = false;
             foreach (var e in units)
             {
                 if (e.Mobility <= 0 || e.Cls == "TURRET" || e.Pinned > 0) continue;
+                if (guard)
+                {
+                    if (!_posts.TryGetValue(e, out var post) || Util.ChebyDist(e.X, e.Y, post.x, post.y) <= 1) { claimed.Add((e.X, e.Y)); continue; }
+                    map = Grid.CostMap(post.x, post.y, null, out _, 99999); lead = e;
+                }
                 int budget = b.Noise != null ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
-                var cost = Grid.CostMap(e.X, e.Y, (x, y) => HostileOn(x, y, e) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);
+                var cost = Grid.CostMap(e.X, e.Y, (x, y) => Taken(x, y, e) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);
                 (int x, int y) best = (e.X, e.Y); float bs = map[e.X, e.Y] < 0 ? float.MaxValue : map[e.X, e.Y] + 1;
                 for (int x = Math.Max(0, e.X - budget); x <= Math.Min(Grid.W - 1, e.X + budget); x++) for (int y = Math.Max(0, e.Y - budget); y <= Math.Min(Grid.H - 1, e.Y + budget); y++)
                 {

@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+// DEFEND on a big board holds GROUND. SIGHTLINE_HOLDGROUND=0 restores "survive eight turns".
+//
+// The zone is the middle of the main place. It is counted once a round, when the hostiles have moved:
+//   soldiers in it, no hostile      the hold advances
+//   both                            contested, nothing moves
+//   hostiles in it, no soldier      a piece of the ground is lost, and three lost pieces lose the mission
+//   nobody                          nothing moves
+// Waves come every other round until it is decided. What the crowd limit keeps off the board is owed to
+// the next wave, so a higher heat never sends fewer.
+public partial class Game
+{
+    public static bool HoldGround = true;
+    public const int HoldNeed = 5, GroundMax = 3;
+    const int HoldWaveLast = 15, HoldCrowd = 16;
+
+    public readonly HashSet<(int x, int y)> HoldZone = new();
+    public int HeldRounds, GroundLeft = GroundMax;
+    int _waveOwed;
+    public enum HoldState { Empty, Held, Contested, Taken }
+
+    public bool HoldLive => HoldZone.Count > 0;
+    public bool HoldLost => HoldLive && GroundLeft <= 0;
+    public bool InHold(int x, int y) => HoldZone.Contains((x, y));
+
+    /// The objective's hover text where a zone or a stage has changed the rule; null for the codex line.
+    public string ZoneRule =>
+        HoldLive ? $"Keep a soldier in the zone. A round with no hostile in it counts; {HoldNeed} win. A round with only hostiles in it costs ground; {GroundMax} lose."
+        : RelayStage ? "Cut both relays with the CUT action. The target cannot be hurt until the round after the second one."
+        : null;
+
+    void SetHold()
+    {
+        HoldZone.Clear(); HeldRounds = 0; GroundLeft = GroundMax; _waveOwed = 0;
+        if (!HoldGround || Objective != Objective.Defend || MainSite == null) return;
+        var (sx, sy) = MainSite.Seat;
+        // the seat's own room only, reaching further where the room is narrow: a wall never runs through the zone
+        var room = MainSite.Tiles.Where(t => MainSite.RegionAt(t.x, t.y) == MainSite.RegionAt(sx, sy) && Grid.IsFloor(t.x, t.y)).ToList();
+        for (int r = 2; r <= 4 && HoldZone.Count < 14; r++)
+            foreach (var t in room) if (Util.ChebyDist(t.x, t.y, sx, sy) <= r) HoldZone.Add(t);
+    }
+
+    /// What the zone looks like now. A downed soldier holds nothing; a routed or dormant hostile takes nothing.
+    public HoldState HoldNow()
+    {
+        bool ours = Players.Any(p => p.Alive && !p.Downed && !p.IsVip && InHold(p.X, p.Y));
+        bool theirs = Enemies.Any(e => e.Alive && e.Active && e.Routed <= 0 && InHold(e.X, e.Y));
+        return ours ? theirs ? HoldState.Contested : HoldState.Held : theirs ? HoldState.Taken : HoldState.Empty;
+    }
+
+    /// Once a round, as the player's turn begins.
+    void CountHold()
+    {
+        if (!HoldLive) return;
+        var (sx, sy) = MainSite.Seat; var at = Util.TileCenter(sx, sy) + new System.Numerics.Vector2(0, -30);
+        switch (HoldNow())
+        {
+            case HoldState.Held:
+                HeldRounds++;
+                if (HeldRounds == 1) HackNoise(sx, sy);          // the first count is what tells them
+                Fx.AtPlace(() => Fx.PopText(at, $"HELD {HeldRounds}/{HoldNeed}", Pal.Good, 20f));
+                break;
+            case HoldState.Contested:
+                Fx.AtPlace(() => Fx.PopText(at, "CONTESTED", Pal.Suspect, 20f));
+                break;
+            case HoldState.Taken:
+                GroundLeft--;
+                Fx.AtPlace(() => Fx.PopText(at, "GROUND LOST", Pal.Foe, 20f));
+                ShowBanner($"THEY HOLD THE GROUND - {Math.Max(0, GroundLeft)} OF {GroundMax} LEFT", true, Audio.CueFor(Audio.GameEvent.Reinforce));
+                BannerSub = "get a soldier back into the zone";
+                break;
+        }
+    }
+
+    /// The end of a hold. False while it is undecided.
+    bool CheckHoldEnd()
+    {
+        if (HeldRounds >= HoldNeed) { EnterBarracks(); return true; }
+        if (!HoldLost) return false;
+        if (!TryReinforcements()) LoseRun("GROUND LOST", $"The position was overrun on mission {_run.Mission}.");
+        return true;
+    }
+
+    /// The autopilot's part: somebody stands in the zone, and nobody leaves it empty.
+    bool SmartHold(Unit u)
+    {
+        if (!HoldLive || InHold(u.X, u.Y)) return false;
+        int inside = Players.Count(p => p.Alive && !p.Downed && !p.IsVip && InHold(p.X, p.Y));
+        if (inside >= 2 && Util.ChebyDist(u.X, u.Y, MainSite.Seat.x, MainSite.Seat.y) <= 5) return false;
+        if (inside >= 1 && HasStrongShot(u) && TakeBestShot(u)) return true;
+        var free = HoldZone.Where(t => UnitAt(t.x, t.y) == null).OrderBy(t => Util.TileDist(u.X, u.Y, t.x, t.y)).ThenBy(t => t.x * 100 + t.y).ToList();
+        return free.Count > 0 && TryMoveTowardTile(u, free[0].x, free[0].y);
+    }
+}

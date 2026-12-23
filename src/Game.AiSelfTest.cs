@@ -189,7 +189,8 @@ public partial class Game
             (int n, int still, double closed, string held) Far(bool on)
             {
                 Ai.March = on; int n = 0, still = 0; double closed = 0; var held = new System.Text.StringBuilder();
-                PlanCensus(24, false, (g, e, p) =>
+                // 40 boards, was 24: guards hold their distance or start nearer, so fewer acts are far ones
+                PlanCensus(40, false, (g, e, p) =>
                 {
                     var (x, y) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
                     if (Ai.HoldsDistance(e)) { held.Append($"{x},{y};"); return; }

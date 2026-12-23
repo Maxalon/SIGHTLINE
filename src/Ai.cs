@@ -307,6 +307,8 @@ public static partial class Ai
             for (int y = 0; y < g.Grid.H; y++)
                 if (cost[x, y] > 0) reach.Add((x, y, cost[x, y]));
 
+        // a class that keeps its distance walks in only while nobody is there to keep it from
+        float holdPull = !g.HoldLive ? 0 : !HoldsDistance(e) ? HoldPull : g.SeenPlayers().Count == 0 ? HoldPull * 3 : 0;
         (int x, int y) bestTile = (e.X, e.Y);
         int bestCost = 0;
         float bestScore = float.NegativeInfinity;
@@ -808,6 +810,8 @@ public static partial class Ai
             bool marching = marchMap != null && shoot == null && marchMap[tx, ty] >= 0;
             score += cover.Level * (marching && distNearest > e.Weapon.MaxRange - 1 ? MarchCover : 18);   // value cover
             if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
+            if (holdPull > 0 && g.InHold(tx, ty)) score += holdPull;      // stand on the ground they came to take
+            if (holdPull > HoldPull) score -= Util.TileDist(tx, ty, g.MainSite.Seat.x, g.MainSite.Seat.y) * 4f;   // against its own urge to back off
             score += g.Grid.HeightAt(tx, ty) * 14;               // seize the high ground
             if (cover.Flanked) score -= 25;
             score -= actionsToReach * 6;                         // prefer cheaper moves slightly

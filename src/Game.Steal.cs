@@ -83,6 +83,7 @@ public partial class Game
             Audio.Cue(Audio.GameEvent.Objective);
             ShowBanner("LOOT SECURED - GET IT TO THE EVAC", true);
             BannerSub = "a carrier who goes down drops it";
+            if (AssetAlarm && Sites.Count > 0) HackNoise(LootTile.x, LootTile.y);
             return;
         }
         var to = PassTarget(u);
@@ -109,6 +110,7 @@ public partial class Game
     {
         LootTile = (Grid.W / 2, Grid.H / 2);
         Carrier = null; LootAboard = false;
+        if (Mission.RoomObjectives && MainSite != null) { LootTile = MainSite.Seat; return; }   // furnished around it
         for (int dx = -1; dx <= 1; dx++)
             for (int dy = -1; dy <= 1; dy++)
             {

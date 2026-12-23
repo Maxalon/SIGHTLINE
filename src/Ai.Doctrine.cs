@@ -37,6 +37,7 @@ public static partial class Ai
     /// Out of contact it now closes along the real path, and takes cover on the way only when it is
     /// nearly free.
     public static bool March = true;
+    const float HoldPull = 24f;      // a tile of the zone a DEFEND squad holds: worth more than one level of cover
     const int MarchFrom = 6;              // straight-line distance beyond which a unit marches
     const float MarchPull = 3f, MarchCover = 5f;
 

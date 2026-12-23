@@ -160,8 +160,10 @@ public static class Voice
         => layout >= 0 && layout < Arenas.Length ? Arenas[layout].Name : "OPEN GROUND";
 
     /// One clause describing what the ground does. Always a complete, capitalised fragment.
+    public const int RoomsLayout = -2;      // a big board with authored places on it (Mission.Rooms.cs)
     public static string ArenaClause(int layout)
-        => layout >= 0 && layout < Arenas.Length ? Arenas[layout].Clause : "Open ground with scattered cover";
+        => layout == RoomsLayout ? "Open ground around a few walled places"
+         : layout >= 0 && layout < Arenas.Length ? Arenas[layout].Clause : "Open ground with scattered cover";
 
     // ─────────────────────────────────────────────────────────────────────────────────────
     //  FACTIONS — three opponents that finally have a face.

@@ -162,7 +162,7 @@ public static class Vision
 
         foreach (var u in units)
         {
-            if (u == null || !u.Alive || u.Team != Team.Player) continue;
+            if (u == null || !u.Alive || u.NoScan || u.Team != Team.Player) continue;
             int eye = g.HeightAt(u.X, u.Y);
             for (int y = 0; y < _h; y++)
                 for (int x = 0; x < _w; x++)
