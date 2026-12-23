@@ -189,7 +189,7 @@ public partial class Game
     }
     /// The second copy of a half is worth half the first, the third a quarter.
     static float Fade(int n) => 2f - 2f * MathF.Pow(0.5f, n);
-    public static float SynWeight = 2f;      // SIGHTLINE_SYNWEIGHT: how much the focused build bends towards a synergy
+    public static float SynWeight = 0.8f;      // SIGHTLINE_SYNWEIGHT: how much the focused build bends towards a synergy
 
     /// What a piece adds to the squad's synergies in the hands of `who`; 0 for every policy but focus.
     float SynGain(UpId id, Unit who)
