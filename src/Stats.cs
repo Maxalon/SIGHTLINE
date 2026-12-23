@@ -265,6 +265,9 @@ public static class Stats
     /// mission was recorded outside any run, which is a defect in the caller, not in the game.
     public static int MissionsDroppedNoRun;
 
+    /// SIGHTLINE_AITELE's per-mission line (Game.TeleMissionBegin). Null outside the telemetry.
+    public static Action<MissionRec> OnMissionEnd;
+
     static void FlushOpenMission(string cause)
     {
         if (_mission == null) return;
@@ -274,6 +277,7 @@ public static class Stats
         if (_mission.Turns == 0) _mission.Turns = _mission.PlayerTurns;
         _mission.SquadSurvived = 0;
         _mission.LossCause = cause;
+        OnMissionEnd?.Invoke(_mission);
         if (_run != null) _run.Missions.Add(_mission); else MissionsDroppedNoRun++;
         _mission = null;
     }
@@ -646,6 +650,7 @@ public static class Stats
         _mission.SquadSurvived = survivors;
         if (enemiesKilled > _mission.EnemiesKilled) _mission.EnemiesKilled = enemiesKilled;
         _mission.LossCause = lossCause ?? "";
+        OnMissionEnd?.Invoke(_mission);
         _run?.Missions.Add(_mission);
         _mission = null;
     }
@@ -1589,6 +1594,12 @@ public static class Stats
                 aiMarch = Ai.March,
                 aiFog = Sightline.Game.AiFog,
                 patrols = Sightline.Game.Patrols,
+                rooms = Sightline.Mission.Rooms,
+                roomObjectives = Sightline.Mission.RoomObjectives,
+                garrison = Sightline.Mission.Garrisons,
+                holdGround = Sightline.Game.HoldGround,
+                finaleStages = Sightline.Game.FinaleStages,
+                assetAlarm = Sightline.Game.AssetAlarm,
                 botFog = Sightline.Game.BotFogHonest,
             },
             // P15 THE UNVERIFIED: what this batch was ASKED for (see BatchEnv). null outside a

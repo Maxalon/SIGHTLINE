@@ -35,7 +35,8 @@ public static partial class View3D
         if (g.HasTerminal && g.HackProgress < Game.HackRequired) Add(g.Terminal.x, g.Terminal.y, "TERMINAL", $"{g.HackProgress}/{Game.HackRequired}", Pal.VipGold);
         if (g.HasSabotage)
             for (int i = 0; i < g.SabotageSites.Count; i++)
-                if (!g.SabotageBlown.Contains(i)) Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, "PLANT CHARGE", null, Pal.VipGold);
+                if (!g.SabotageBlown.Contains(i)) Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, g.RelayStage ? "RELAY" : "PLANT CHARGE", null, Pal.VipGold);
+        if (g.HoldLive) Add(g.MainSite.Seat.x, g.MainSite.Seat.y, "HOLD", $"{g.HeldRounds}/{Game.HoldNeed}", Renderer.HoldInk(g));
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", null, Pal.VipGold);
         if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: true);
         if (g.HasHvt && g.Hvt.Alive && Vision.Shows(g.Hvt)) Add(g.Hvt.X, g.Hvt.Y, "TARGET", null, Pal.VipGold, arrow: true);

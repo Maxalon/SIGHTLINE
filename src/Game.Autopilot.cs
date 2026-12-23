@@ -217,7 +217,7 @@ public partial class Game
             case Objective.Rescue:  if (SmartRescue(u))  return; break;
             case Objective.Steal:   if (SmartSteal(u))   return; break;   // B4
             case Objective.Defend:  if (SmartDefend(u))  return; break;
-            case Objective.Decapitate: if (SmartDecapitate(u)) return; break;
+            case Objective.Decapitate: if (RelayStage && !WardFailing ? SmartSabotage(u) : !RelayStage && SmartDecapitate(u)) return; break;
         }
 
         // ELIMINATE (and the combat-clearing fall-through for every other objective):
@@ -240,7 +240,7 @@ public partial class Game
             if (CanHack(u)) { DoHack(); return true; }
             return TryMoveTowardTile(u, Terminal.x, Terminal.y);
         }
-        if (Objective == Objective.Sabotage)
+        if (HasSabotage)
         {
             if (CanHack(u)) { DoHack(); return true; }     // plants the nearest adjacent charge
             var site = SabotageSites.Where((s, i) => !SabotageBlown.Contains(i))
@@ -990,6 +990,7 @@ public partial class Game
         // risk and there's nowhere to "go"). Prep a steady shot, fire the best target, then
         // overwatch the approach unconditionally (waves keep coming — a held lane is never
         // wasted), and hunker as the floor.
+        if (SmartHold(u)) return true;
         if (PrepAbility(u)) return true;
         // FUL-5 R7: waves ARRIVE clustered and dig into cover on approach — the covered-pair
         // frag is textbook defend play, and this routine never reached SmartCombatStep's 2a.
@@ -1000,7 +1001,8 @@ public partial class Game
         // flanked by (or naked to) a live attacker falls BACK to better cover before watching.
         // SmartReposition has no advance pull, so this never wanders off the holdout; without
         // it the measured Defend number was partly the bot refusing to leave a burning tile.
-        if (DefendPostureBad(u) && SmartReposition(u)) return true;
+        bool last = InHold(u.X, u.Y) && Players.Count(p => p.Alive && !p.Downed && InHold(p.X, p.Y)) == 1;   // never the one who empties the zone
+        if (!last && DefendPostureBad(u) && SmartReposition(u)) return true;
         // FUL-5 R7: route the watch through HoldOverwatch FIRST — the defend is where its
         // brace-vs-charger and one-lane FOCUS reads matter most, and the direct DoOverwatch
         // here bypassed both probes. Its pushers-empty early-out falls to the unconditional

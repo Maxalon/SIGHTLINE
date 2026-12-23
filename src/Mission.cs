@@ -507,7 +507,9 @@ public static partial class Mission
         // W4 THE SECOND AXIS — pick this mission's deployment SHAPE first: it decides both the
         // squad footprint (below) and every pod's bearing (SpawnEnemies). Pure derivation from
         // (DeckSeed, missionNum): zero RNG draws, so the shared stream is untouched.
-        int shape = DeployFor(DeckSeed, missionNum, EnvelopLegal(evac, terminal, sabotage));
+        // the finale's relays are charge sites, but the mission is still a hunt: same shape, same bodies
+        bool relays = PendingRooms != null && PendingObjective == Objective.Decapitate;
+        int shape = DeployFor(DeckSeed, missionNum, EnvelopLegal(evac, terminal, relays ? null : sabotage));
         AppliedDeploy = shape;
         // P26: the ARENA owns where the squad STANDS when it declared a 'P' table; the deployment
         // SHAPE still owns where the force comes from (AppliedDeploy stays published, so pod
@@ -550,10 +552,12 @@ public static partial class Mission
         // breaks stealth). That triple tax compounds with the full force, so we ease the ENCOUNTER:
         // a lighter hostile force (the loud-tempo IS the difficulty) + covered fighting positions
         // at each site (below) so the split squad can hold.
-        bool sabotageObj = sabotage != null && sabotage.Count > 0;
+        bool sabotageObj = sabotage != null && sabotage.Count > 0 && !relays;
         SpawnEnemies(grid, enemies, missionNum, evacSet, enemyDelta, statDelta, sabotageObj, dmgDelta, defend, defendKeep, shape,
                      rosterTier, midBossSlot, eliteNode, finalApproach, heatStat,
                      ArenaAnchors && plan.Anchors != null && plan.Anchors.Length > 0 ? plan.Anchors : null);
+        // ROOMS: the sites Game.SetupMission planned for THIS build, laid down before anything random.
+        var rooms = PendingRooms ?? new List<Site>(); PendingRooms = null;
 
         var occupied = new HashSet<(int, int)>();
         foreach (var u in players) occupied.Add((u.X, u.Y));
@@ -586,6 +590,24 @@ public static partial class Mission
                             occupied.Add((s.x + dx, s.y + dy));
                 else occupied.Add((s.x, s.y));
             }
+
+        if (rooms.Count > 0)
+        {
+            PodJobs.Clear();
+            if (Garrisons)
+            {
+                foreach (var u in enemies) occupied.Remove((u.X, u.Y));
+                var walls = new HashSet<(int, int)>(occupied);
+                StampRooms(grid, rooms, occupied, enemies);
+                SeatGarrison(grid, rooms, enemies, players, walls, evacSet, missionNum, shape);
+                foreach (var u in enemies) occupied.Add((u.X, u.Y));
+            }
+            else
+            {
+                ClearSeats(grid, rooms, enemies, occupied);
+                StampRooms(grid, rooms, occupied, enemies);
+            }
+        }
 
         // Either lay down a hand-authored arena (with a connectivity guard) or fall
         // back to the procedural generator. Both keep reserved tiles open.
@@ -633,7 +655,11 @@ public static partial class Mission
             if (authored) AppliedLayout = pick;
         }
         if (!authored)
-            BuildProcedural(grid, occupied, evacSet, missionNum);
+        {
+            var flat = evacSet;                       // where no plateau is raised: the exit, and no floor plan
+            if (rooms.Count > 0) { flat = new(evacSet); foreach (var r in rooms) foreach (var t in r.Tiles) flat.Add(t); }
+            BuildProcedural(grid, occupied, flat, missionNum);
+        }
         LastPlan = plan;   // P26 telemetry: which categories this build took from the arena
         // FUL-1 ARENA FUNNEL (telemetry only, no-op unless Stats.Enabled): the three exits sum
         // to 100% of builds — a guard REJECT was previously indistinguishable from a lost roll.

@@ -20722,3 +20722,29 @@ off. LANETEST now judges a watched lane by what the watcher knows. Round: `docs/
 **Added at the V1 merge:** MAGMA vent steam drew filled grey puffs over ground nobody had scanned, which gave the
 terrain away. It is now thin rising rings over a faint column, only on scanned vents; a remembered vent keeps the
 still column because it still blocks sight. Fire on unscanned ground is hidden by the same rule.
+
+## WAVE 4: PLACES (2026-12-23, program wave 4, base `dfe186b9`)
+
+Every campaign board from mission 3 carried no wall, door or arena. It now has one main place and one or two
+lesser ones: 14 authored floor plans on the edge layer, furnished with crops of the 35 arenas. 18x11 boards and
+skirmishes are unchanged. Nothing here draws from `Util.Rng` and no body was added.
+
+- `SIGHTLINE_ROOMS`, `SIGHTLINE_ROOMOBJ`: the places, and objectives standing inside them. ROOMTEST (1,152 boards).
+- `SIGHTLINE_GARRISON`: the pods get jobs (guard a place, patrol door to door, react). GARRISONTEST.
+- `SIGHTLINE_ASSETALARM`: freeing the captive or lifting the drive is loud.
+- `SIGHTLINE_HOLDGROUND`: DEFEND is a zone. Five held rounds win, three lost rounds lose. HOLDTEST.
+- `SIGHTLINE_FINALESTAGES`: cut two relays, then the boss comes out. FINALETEST.
+
+Each set to 0 restores the old rule. Rooms alone made campaigns easier (search h0 65 -> 74%); garrisons turned that
+round. Shipped, before -> after: search 65.0/42.5/5.0 -> 42.5/14.4/1.2% at h0/h4/h8, greedy 41.9/14.4/2.5 ->
+15.6/1.9/0%. DEFEND was won 98% at h4 because nothing had to be held; it is now 75/49/19% (search). Greedy at h0 is
+where the owner wants a first run; h4 and above are too steep, left alone because wave 5 adds player power and
+wave 7 re-baselines. No stat was retuned.
+
+Two bugs on the way: a caged captive alarmed its own guards on 70 of 80 boards and showed the squad their room
+through the fog; relays placed as charge sites triggered SABOTAGE's two-body trim, so the staged finale first fought
+a smaller force. Do not bisect onto `f7225978`: AIMARCHTEST is red there. Known: a sharpshooter bot and the captive
+can wait for each other forever (one RESCUE at h4). Round: `docs/measurements/rooms-2026-12/`.
+
+At the merge the relay, zone and ward labels moved onto the 3D beacons and unit plates, and the briefing stopped
+calling a board with rooms open ground.

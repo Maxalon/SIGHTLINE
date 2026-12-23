@@ -393,7 +393,7 @@ public static partial class View3D
             if (u.IsHvtGuard && g.HasHvt && g.Hvt.HvtGuarded) Tag("GUARD", Pal.VipGold);
         }
         var top = new Vector2(b.Plate.X, b.Plate.Y - b.R - 21f);
-        if (g.HasHvt && u == g.Hvt) { Pill("TARGET", top - new Vector2(0, 5f), Pal.VipGold, centre: true); top.Y -= 22f; }
+        if (g.HasHvt && u == g.Hvt) { Pill(g.Warded(u) ? "WARDED" : "TARGET", top - new Vector2(0, 5f), g.Warded(u) ? Pal.Suspect : Pal.VipGold, centre: true); top.Y -= 22f; }
         if (u.Team == Team.Enemy && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)
             Pill(u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), top - new Vector2(0, 4f), Pal.Elite, centre: true);
         if (u.IsVip) Pill(g.CaptiveLocked && u == g.Vip ? "CAPTIVE" : u.Name == "CAPTIVE" ? "FREED" : "VIP", top, Pal.VipGold, centre: true);

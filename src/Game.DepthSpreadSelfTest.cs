@@ -29,6 +29,8 @@ public partial class Game
         var detail = new System.Text.StringBuilder();
         int savedW = Cfg.GridW, savedH = Cfg.GridH, savedTile = Cfg.Tile;
         bool savedSpread = Mission.DepthSpread;
+        // the dial under test is the one a board WITHOUT a garrison uses; GARRISONTEST has the depth of the other
+        bool savedGarrison = Mission.Garrisons; Mission.Garrisons = false;
         int savedDeploy = Mission.ForcedDeploy;
         var shapes = new[] { Mission.DeployFrontal, Mission.DeployPincer, Mission.DeployCrossfire, Mission.DeployEnvelop };
         string[] shapeName = { "FRONTAL", "PINCER", "CROSSFIRE", "ENVELOP" };
@@ -231,6 +233,7 @@ public partial class Game
         catch (Exception e) { fails.Add($"threw: {e.Message}"); }
         finally
         {
+            Mission.Garrisons = savedGarrison;
             Mission.DepthSpread = savedSpread; Mission.ForcedDeploy = savedDeploy;
             Cfg.SetBoard(savedW, savedH, savedTile);
         }

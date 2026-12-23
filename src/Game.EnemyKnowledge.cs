@@ -132,7 +132,7 @@ public partial class Game
         foreach (var (pod, units) in pods)
         {
             var m = Mind(pod);
-            if (m.Seen.Count > 0) continue;
+            if (m.Seen.Count > 0 || HoldLive) continue;          // a hold is what they came for: nobody gives up
             if (m.LostTurn < 0) { m.LostTurn = _turnCount; AiTele.Add("know.lost"); }
             if (_turnCount - m.LostTurn < SearchTurns || !_garrison.Contains(pod)) continue;
             foreach (var e in units)
@@ -149,6 +149,7 @@ public partial class Game
     /// from the ground the mission is about.
     (int x, int y) SearchGoal(int pod, Unit e)
     {
+        if (HoldLive) return MainSite.Seat;
         var m = Mind(pod);
         if (m.Goal is { } g0 && !PodSeesTile(pod, g0.x, g0.y)) return g0;
         var around = m.LastKnown ?? MissionGround();
@@ -169,6 +170,7 @@ public partial class Game
     (int x, int y) MissionGround()
     {
         if (Vip != null && Vip.Alive && CaptiveLocked) return (Vip.X, Vip.Y);
+        if (HoldLive) return MainSite.Seat;
         if (EvacZone.Count > 0) return EvacZone.First();
         if (Objective == Objective.Hack) return Terminal;
         if (SabotageSites.Count > 0) return SabotageSites.First();
