@@ -37,7 +37,7 @@ public enum UpId : ushort
     Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
     Plating = 430, StimRig = 431, UtilityRig = 432,
     // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
-    Breach = 440, RunAndGun = 441,
+    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443,
 }
 
 public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
@@ -239,6 +239,10 @@ public static class Upgrades
             Classes: "ASSAULT", Flavour: "Doors are for guests.", Cd: 2, Rule: "Game.IssueBreach"),
         new(UpId.RunAndGun, UpKind.Verb, "RNG", "RUN & GUN", "one more action this turn, for one shot at most. Free", Tag.Move | Tag.Kill,
             Classes: "ASSAULT", Flavour: "Across the street, through the window.", Cd: 3, Rule: "Game.IssueRunAndGun"),
+        new(UpId.Flush, UpKind.Verb, "FLU", "FLUSH", "a burst that does no harm: a foe within 6 runs 2 tiles away from you, through your squad's overwatch. 1 action, 1 round", Tag.Watch | Tag.Flank,
+            Classes: "RANGER", Flavour: "Make them pick a worse place.", Cd: 2, Rule: "Game.IssueFlush"),
+        new(UpId.Shadow, UpKind.Verb, "SHD", "SHADOW", "unseen for 2 turns by anyone over 3 tiles away; your next shot is an ambush and ends it. 1 action", Tag.Stealth | Tag.Move,
+            Classes: "RANGER", Flavour: "They will swear nobody was there.", Cd: 4, Rule: "Game.HiddenFrom"),
     };
 
     /// The rows of one kind a class can be offered, in table order.

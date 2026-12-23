@@ -183,6 +183,7 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || e == deadFoe || e.Cls == "MEDIC") continue;
+            float unseen = HiddenFrom(u, e) ? 0.2f : 1f;       // it may still walk into them
             float d = Util.TileDist(x, y, e.X, e.Y); float best = 0;
             if (d <= e.Weapon.MaxRange && Grid.HasLineOfSight(e.X, e.Y, x, y))
                 best = Combat.ExpectedDamage(u, Combat.ComputeOdds(Grid, e, u));
@@ -195,7 +196,7 @@ public partial class Game
                 float v = Combat.ExpectedDamage(u, Combat.ComputeOdds(Grid, e, u)) * 0.8f;
                 e.X = ex; e.Y = ey; if (v > best) best = v;
             }
-            sum += best;
+            sum += best * unseen;
         }
         u.X = ox; u.Y = oy; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
         // several bodies share the incoming fire; being near death makes each point dearer

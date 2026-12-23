@@ -386,6 +386,20 @@ public static partial class Audio
                 Tone(b, 330 * (1 + i * 0.25f), i * 0.06f, 0.07f, Wv.Saw, 0.22f, atk: 0.002f, dec: 5f, tilt: 2400f);
             }
         });
+        // a ripped burst that walks past somebody: five dry cracks, no body behind them
+        Reg("v_flush", 0.40f, -9f, b => {
+            for (int i = 0; i < 5; i++)
+            {
+                Click(b, i * 0.055f, 0.24f, tone: 1900 + i * 130, bright: 8000, len: 0.0026f);
+                Noise(b, i * 0.055f, 0.05f, 0.36f, fc: 3200, poles: 2, bodyHz: 950, bodyQ: 1.6f, bodyMix: 0.9f, dec: 8f);
+            }
+        });
+        // the air closing behind someone
+        Reg("v_shadow", 0.55f, -13f, b => {
+            Noise(b, 0, 0.42f, 0.24f, fc: 900, poles: 3, bodyHz: 260, bodyQ: 1.1f, bodyMix: 1f, dec: 2.6f);
+            Tone(b, 392, 0, 0.40f, Wv.Sine, 0.26f, slideTo: 147, atk: 0.02f, dec: 2.8f, tilt: 1200f);
+            Tone(b, 588, 0.04f, 0.30f, Wv.Sine, 0.10f, slideTo: 220, atk: 0.02f, dec: 3f, tilt: 1200f);
+        });
         // TICK — objective progress (HACK +1 / CHARGE SET / BEACON SET / INTEL). Was `reload`.
         // A clean data blip: one high sine, almost no body, nothing that could be mistaken for a
         // weapon or a footfall. It is the sound of a number going up.
@@ -1109,7 +1123,7 @@ public static partial class Audio
                                  "miss", "over", "death", "turn", "win", "lose",
                                  "react", "boom", "flash", "heal", "smoke",     // THE BEAT
                                  "alert", "alarm", "ambush", "ability", "tick",
-                                 "v_breach", "v_rungun",
+                                 "v_breach", "v_rungun", "v_flush", "v_shadow",
                                  "ui_ok", "ui_no", "turn_enemy" };             // THE CUE MAP
             foreach (var id in gameIds)
                 if (!_recipes.ContainsKey(id)) return $"AUDIOTEST: FAIL missing game cue '{id}'";
@@ -1180,7 +1194,7 @@ public static partial class Audio
         "boom","flash","smoke","heal",                       // THE BEAT: ordnance + aid
         "alert","alarm","ambush",                            // THE CUE MAP: threat beats
         "select","move","reload","hunker","turn","turn_enemy","win","lose",
-        "v_breach","v_rungun",                              // second verbs and capstones
+        "v_breach","v_rungun","v_flush","v_shadow",                              // second verbs and capstones
         "ability","tick","ui_ok","ui_no",                    // THE CUE MAP: verbs, progress, the shop
 
         "st_kill","st_lastkill","st_victory","st_lose","st_squadwipe",
@@ -1547,7 +1561,7 @@ public static partial class Audio
         ("WEAPONS",  new[] { "w_rifle", "w_shotgun", "w_sniper", "w_lmg", "w_smg", "shoot" }),
         ("COMBAT",   new[] { "hit", "crit", "miss", "over", "react", "death" }),
         ("FIELD",    new[] { "boom", "flash", "smoke", "heal" }),   // THE BEAT: ordnance + aid
-        ("VERBS",    new[] { "v_breach", "v_rungun" }),
+        ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow" }),
         ("THREAT",   new[] { "alert", "alarm", "ambush", "turn_enemy" }),   // THE CUE MAP: the opponent's tells
         ("UI",       new[] { "select", "move", "reload", "hunker", "ability", "tick",
                              "ui_ok", "ui_no", "turn", "win", "lose" }),
@@ -1591,6 +1605,8 @@ public static partial class Audio
         "tick"        => "objective progress, +1",
         "v_breach"    => "a charge opens a wall",
         "v_rungun"    => "one more action",
+        "v_flush"     => "a burst to make one run",
+        "v_shadow"    => "a ranger drops out of sight",
         "ui_ok"       => "a purchase goes through",
         "ui_no"       => "a purchase is refused",
         "select"      => "unit picked up",

@@ -3339,6 +3339,7 @@ public partial class Game
         if (a == null || d == null || !a.Alive || !d.Alive || a.Ammo <= 0) return false;
         if (a.Team == d.Team || AttackSpent(a)) return false;
         if (d == Vip && CaptiveLocked) return false;   // the caged captive is invulnerable until freed
+        if (d.Shadowed > 0 && HiddenFrom(d, a)) return false;
         if (Warded(d)) return false;
         if (Util.TileDist(a.X, a.Y, d.X, d.Y) > a.Weapon.MaxRange) return false;
         // a commanding 2-tier height advantage lets the shooter see over high cover
@@ -3497,6 +3498,7 @@ public partial class Game
             // shot's target so a suppressed watcher's break wakes only the mover's own pod.
             if (w.Team == Team.Player && SquadConcealed)
                 BreakConcealment(target: mover, suppressed: w.HasMod(WeaponMod.Suppressor));
+            Unshadow(w);
             w.OnOverwatch = false;
             w.ReactedThisTurn = true;
             w.Ammo--;
@@ -4868,7 +4870,7 @@ public partial class Game
         float best = -1f;
         foreach (var p in Players)
         {
-            if (!p.Alive || p == Vip && CaptiveLocked && GarrisonLive) continue;      // guards are not alarmed by their own prisoner
+            if (!p.Alive || HiddenFrom(p, e) || p == Vip && CaptiveLocked && GarrisonLive) continue;      // guards are not alarmed by their own prisoner
             float d = Util.TileDist(p.X, p.Y, e.X, e.Y);
             if (d > SightRange || (best >= 0 && d >= best)) continue;
             if (!Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)) continue;
@@ -5194,7 +5196,7 @@ public partial class Game
                 Mix(e.OwDirX * 7 + e.OwDirY);
                 Mix(Vision.Shows(e) ? 1 : 0);   // P70: a contact appearing changes the forecast
             }
-            foreach (var p in Players) { if (!p.Alive) continue; Mix(p.X * 31 + p.Y); Mix(p.Hp); }   // crossfire reads squadmates
+            foreach (var p in Players) { if (!p.Alive) continue; Mix(p.X * 31 + p.Y); Mix(p.Hp); Mix(p.Shadowed); }   // crossfire reads squadmates
             // mutable terrain layers (cover can be chipped, smoke/fire tick, barrels blow up)
             for (int x = 0; x < Grid.W; x++)
                 for (int y = 0; y < Grid.H; y++)
@@ -5260,7 +5262,7 @@ public partial class Game
                     for (int i = 0; i < foes.Count; i++)
                     {
                         var e = foes[i];
-                        if (Util.TileDist(x, y, e.X, e.Y) > e.Weapon.MaxRange) continue;
+                        if (Util.TileDist(x, y, e.X, e.Y) > e.Weapon.MaxRange || HiddenFrom(Selected, e)) continue;
                         bool commanding = Grid.HeightAt(e.X, e.Y) - Grid.HeightAt(x, y) >= 2;   // CanTarget's rule
                         if (!Grid.HasLineOfSight(e.X, e.Y, x, y, commanding)) continue;
 

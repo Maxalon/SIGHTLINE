@@ -318,7 +318,7 @@ public static class Combat
 
         // the shooter's stance and state
         if (a.Steady) sum.Add("STEADY", SteadyAim, SteadyCrit);
-        if (a.FiredFromConcealment) sum.Add("AMBUSH", AmbushAim, AmbushCrit);
+        if (a.FiredFromConcealment || a.Shadowed > 0) sum.Add("AMBUSH", AmbushAim, AmbushCrit);
         if (a.Suppress > 0) sum.Add("SUPPRESSED", -a.Suppress);
         if (a.Pinned > 0) sum.Add("PINNED", -SuppressAim);
         if (a.Wound > 0) sum.Add("WOUNDED", -Unit.WoundAim);
@@ -389,7 +389,7 @@ public static class Combat
             SeesOver = seesOver,
             Partial = partial,
             Steady = a.Steady,
-            Ambush = a.FiredFromConcealment,
+            Ambush = a.FiredFromConcealment || a.Shadowed > 0,
             ExposedFire = exposedByFire,
             Crossfire = crossfire,
             Marked = marked,

@@ -154,6 +154,22 @@ public static partial class View3D
             if (!g.Grid.IsCover(x, y)) Corners(x, y, lo + 0.03f, 0.05f, 0.9f, 2.4f, c);
             else Box(x + 0.02f, y + 0.02f, x + 0.98f, y + 0.98f, lo, (g.Grid.Tiles[x, y] == TileType.HighCover ? HighH : LowH) + 0.05f);
         }
+        if (v.Path != null)
+        {
+            var who = g.TgtUnit ?? u; Vector3 At(int x, int y) => new(x + 0.5f, TierH * g.Grid.HeightAt(x, y) + 0.10f, y + 0.5f);
+            var from = At(who.X, who.Y); var way = Vector3.Zero; (int x, int y) end = (who.X, who.Y);
+            foreach (var (x, y) in v.Path(g, u, g.TgtX, g.TgtY))
+            {
+                var to = At(x, y); way = Vector3.Normalize(to - from); end = (x, y);
+                Wire.Stroke(from, to, 7f, v.Ink()); from = to;
+            }
+            if (end != (who.X, who.Y))
+            {
+                var side = new Vector3(-way.Z, 0, way.X);
+                Wire.Stroke(from, from - way * 0.34f + side * 0.26f, 7f, v.Ink()); Wire.Stroke(from, from - way * 0.34f - side * 0.26f, 7f, v.Ink());
+                Corners(end.x, end.y, TierH * g.Grid.HeightAt(end.x, end.y) + 0.05f, 0.05f, 0.3f, 4f, c);
+            }
+        }
         if (v.Walls != null) foreach (var e in v.Walls(g, u, g.TgtX, g.TgtY))
         {
             float lo = TierH * g.Grid.HeightAt(g.TgtX, g.TgtY) + 0.03f, h = (g.Grid.KindOf(e) == EdgeKind.High ? HighH : LowH) + 0.05f;

@@ -13,10 +13,10 @@ public partial class Game
     const int KVerb2 = 9, KCap = 10;
 
     /// The gain a verb must show before its cooldown is worth starting.
-    static float VerbHold(UpId id) => id switch { UpId.Breach => 0.5f, UpId.RunAndGun => 0.6f, _ => 0.5f };
+    static float VerbHold(UpId id) => id switch { UpId.Breach => 0.5f, UpId.RunAndGun => 0.6f, UpId.Shadow => 0.4f, _ => 0.5f };
 
     /// Worth its price only while the others still have their shots.
-    static bool IsSetupVerb(UpId id) => id is UpId.Breach;
+    static bool IsSetupVerb(UpId id) => id is UpId.Breach or UpId.Flush;
 
     bool RealFoe(Unit t) => _trueEnemies == null || _trueEnemies.Contains(t);
 
@@ -35,6 +35,21 @@ public partial class Game
     {
         foreach (var id in new[] { u.Verb2, u.Capstone })
             if (VerbReady(u, id)) PriceClassVerb(id, u, squad, tiles, duck, consider);
+        // a ranger about to send somebody running: a soldier without a good shot covers the run first
+        if (!u.OnOverwatch && u.Ammo > 0 && !u.HasStatus(StatusKind.Disoriented) && !AttackSpent(u))
+            foreach (var r in squad)
+            {
+                if (r == u || !VerbReady(r, UpId.Flush) || r.Ammo <= 0) continue;
+                float best = 0;
+                foreach (var e in Enemies.ToList())
+                {
+                    if (!RealFoe(e) || !FlushOk(r, e)) continue;
+                    int ex = e.X, ey = e.Y;
+                    foreach (var (x, y) in FleePath(r.X, r.Y, e, seen: true)) { e.X = x; e.Y = y; if (CanTarget(u, e)) best = MathF.Max(best, SearchShotValue(u, u.X, u.Y, e, false)); }
+                    e.X = ex; e.Y = ey;
+                }
+                if (best > 0) consider(0.65f * best + tiles.Find(t => t.x == u.X && t.y == u.Y).inc, 3, u.X, u.Y, null);
+            }
     }
 
     void PriceClassVerb(UpId id, Unit u, List<Unit> squad, List<(int x, int y, int n, float inc, float g)> tiles, float duck, Action<float, int, int, int, Unit> consider)
@@ -73,6 +88,58 @@ public partial class Game
                         if (t.n == 1 && u.ActionsLeft >= 2 && BreachFrom(t.x, t.y, sx, sy))
                             consider(v + t.inc + t.g - hold - 0.4f, 1, t.x, t.y, null);
                 }
+                return;
+            }
+            case UpId.Flush:
+            {
+                if (u.Ammo <= 0 || AttackSpent(u)) return;
+                float fire0 = Fire(); var before = mates.Select(p => FollowShot(p, out _)).ToList();
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
+                    bool stay = (t.x, t.y) == (u.X, u.Y); int ox = u.X, oy = u.Y;
+                    foreach (var e in Enemies.ToList())
+                    {
+                        if (!RealFoe(e) || Util.TileDist(t.x, t.y, e.X, e.Y) > FlushRange) continue;
+                        u.X = t.x; u.Y = t.y;
+                        var way = FlushOk(u, e) ? FleePath(t.x, t.y, e, seen: true) : null;
+                        if (way == null || way.Count == 0) { u.X = ox; u.Y = oy; continue; }
+                        // reaction fire on the way, then what the rest can do about it where it stops
+                        float v = 0; int ex = e.X, ey = e.Y; bool ow = e.OnOverwatch, hk = e.Hunkered;
+                        foreach (var w in RunWatchers(e, way).ToList())
+                        {
+                            float s = 0;
+                            foreach (var (x, y) in way) { e.X = x; e.Y = y; if (CanTarget(w, e)) s = MathF.Max(s, SearchShotValue(w, w.X, w.Y, e, false)); }
+                            e.X = ex; e.Y = ey; v += 0.8f * s;
+                        }
+                        (e.X, e.Y) = way[^1]; e.OnOverwatch = e.Hunkered = false;
+                        v += (ow ? 1.6f : 0) + WExposure * (fire0 - Fire()) + Discounted(mates.Select((p, i) => FollowShot(p, out _) - before[i]).ToList());
+                        float end = -WExposure * Incoming(u, t.x, t.y, true, false, null) + t.g;
+                        if (stay && u.ActionsLeft >= 2)
+                        {
+                            bool fired = u.FiredThisTurn; u.FiredThisTurn = true; u.Ammo--;
+                            v += FollowShot(u, out _); u.FiredThisTurn = fired; u.Ammo++;
+                        }
+                        e.X = ex; e.Y = ey; e.OnOverwatch = ow; e.Hunkered = hk; u.X = ox; u.Y = oy;
+                        if (stay && u.ActionsLeft >= 2) end = MathF.Max(end, duck);
+                        consider(v + end - hold - 0.4f * t.n, stay ? KVerb2 : 1, stay ? ex : t.x, stay ? ey : t.y, null);
+                    }
+                }
+                return;
+            }
+            case UpId.Shadow:
+            {
+                if (u.Shadowed > 0 || ShadowSpoilers(u).Any()) return;
+                float amb = 0, best = float.NegativeInfinity;
+                u.Shadowed = 2;
+                if (u.ActionsLeft >= 2) amb = FollowShot(u, out _);
+                foreach (var t in tiles)
+                    if (t.n <= u.ActionsLeft - 1 && t.n <= 1) best = MathF.Max(best, -WExposure * Incoming(u, t.x, t.y, false, false, null) + t.g - 0.4f * t.n);
+                u.Shadowed = 0;
+                if (amb > 0) best = MathF.Max(best, amb - WExposure * Incoming(u, u.X, u.Y, true, false, null) + here.g);
+                // the ambush that comes with it is next turn's
+                if (Enemies.Any(e => e.Alive && e.Active && Util.TileDist(e.X, e.Y, u.X, u.Y) <= u.Weapon.MaxRange + u.Mobility)) best += 1.6f;
+                consider(best - hold, KVerb2, u.X, u.Y, null);
                 return;
             }
             case UpId.RunAndGun:

@@ -74,6 +74,26 @@ public partial class Game
             Marks = (g, u, x, y) => new[] { (u, $"{u.ActionsLeft} > {Math.Min(3, u.ActionsLeft + 1)} ACTIONS") },
             Hint = (g, u) => "RUN & GUN: [7] again or click for one more action. One shot this turn.",
         },
+        new()
+        {
+            Id = "flush", Up = UpId.Flush, Slot = "verb2", At = Aimed.Foe, Range = FlushRange, Line = true, Ink = () => Pal.Accent,
+            Can = (g, u) => g.VerbReady(u, UpId.Flush) && u.Ammo > 0 && !g.AttackSpent(u),
+            Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.FlushOk(u, e),
+            Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssueFlush(u, e); },
+            Path = (g, u, x, y) => g.TgtUnit is { } e ? g.FleePath(u.X, u.Y, e, seen: true) : new(),
+            Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? g.FlushMarks(u, e) : Array.Empty<(Unit, string)>(),
+            Hint = (g, u) => "FLUSH: click a foe within 6. It runs along the line; soldiers on overwatch fire as it goes.",
+        },
+        new()
+        {
+            Id = "shadow", Up = UpId.Shadow, Slot = "verb2", At = Aimed.Self, Ink = () => Pal.Friend,
+            Can = (g, u) => g.VerbReady(u, UpId.Shadow) && u.Shadowed == 0 && !g.ShadowSpoilers(u).Any(),
+            Ok = (g, u, x, y) => g.VerbReady(u, UpId.Shadow) && u.Shadowed == 0 && !g.ShadowSpoilers(u).Any(),
+            Do = (g, u, x, y) => g.IssueShadow(u),
+            Radius = (g, u) => 3,
+            Marks = (g, u, x, y) => new[] { (u, "UNSEEN, 2 TURNS") }.Concat(g.SeenFoes.Where(e => e.Active && g.EnemySeesTile(e, u.X, u.Y)).Select(e => (e, "LOSES YOU"))),
+            Hint = (g, u) => "SHADOW: [7] again or click. Unseen for 2 turns unless a foe comes within 3 or you attack.",
+        },
     };
 
     // ══════════════════ ASSAULT ══════════════════
@@ -162,5 +182,95 @@ public partial class Game
         Fx.Shockwave(u.Pos, Pal.Accent, 26f, 8f, 3f, 0.8f, 0.3f);      // drawn inward: wound up
         Fx.Dust(u.Pos, 8);
         Audio.Play("v_rungun", panX: PanOf(u.Pos));
+    }
+
+    // ══════════════════ RANGER ══════════════════
+    public const int FlushRange = 6, FlushSteps = 2;
+
+    bool FlushOk(Unit u, Unit e) => VerbReady(u, UpId.Flush) && u.Ammo > 0 && !AttackSpent(u)
+        && e.Alive && e.Team == Team.Enemy && e.Active && !e.IsVip && !e.IsBoss && !Warded(e) && e.Pinned <= 0 && e.Mobility > 0
+        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= Math.Min(FlushRange, u.Weapon.MaxRange) && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)
+        && FleePath(u.X, u.Y, e, seen: true).Count > 0;
+
+    /// Where `e` runs from fire at (fx,fy): the tile furthest from it in two steps. `seen` leaves out bodies the
+    /// operator cannot see, for the preview; the run itself goes by who is there.
+    List<(int x, int y)> FleePath(int fx, int fy, Unit e, bool seen)
+    {
+        var cost = Grid.CostMap(e.X, e.Y, (x, y) => (seen ? SeenUnitAt(x, y) : UnitAt(x, y)) is { } o && o != e, out var from, 6);
+        float now = Util.TileDist(fx, fy, e.X, e.Y), best = now + 0.9f; var way = new List<(int x, int y)>();
+        for (int x = Math.Max(0, e.X - FlushSteps); x <= Math.Min(Grid.W - 1, e.X + FlushSteps); x++)
+            for (int y = Math.Max(0, e.Y - FlushSteps); y <= Math.Min(Grid.H - 1, e.Y + FlushSteps); y++)
+            {
+                if (cost[x, y] <= 0) continue;
+                float d = Util.TileDist(fx, fy, x, y) - cost[x, y] * 0.001f;
+                if (d <= best) continue;
+                var p = Grid.ReconstructPath(from, e.X, e.Y, x, y);
+                if (p.Count is > 0 and <= FlushSteps) { best = d; way = p; }
+            }
+        return way;
+    }
+
+    /// Mates whose overwatch covers a tile of the run.
+    IEnumerable<Unit> RunWatchers(Unit e, List<(int x, int y)> way)
+    {
+        int ox = e.X, oy = e.Y;
+        foreach (var w in Players)
+        {
+            if (!w.Alive || !w.OnOverwatch || w.ReactedThisTurn) continue;
+            bool sees = false;
+            foreach (var (x, y) in way) { e.X = x; e.Y = y; sees |= CanTarget(w, e) && (!w.OwFocused || InOwCone(w, x, y)); }
+            e.X = ox; e.Y = oy;
+            if (sees) yield return w;
+        }
+    }
+    IEnumerable<(Unit, string)> FlushMarks(Unit u, Unit e)
+    {
+        yield return (e, "RUNS");
+        foreach (var w in RunWatchers(e, FleePath(u.X, u.Y, e, seen: true)).ToList()) yield return (w, "FIRES");
+    }
+
+    void IssueFlush(Unit u, Unit e)
+    {
+        using var _t = Truth();
+        if (!FlushOk(u, e)) return;
+        if (SquadConcealed) BreakConcealment();
+        u.Ammo--; u.FiredThisTurn = true; u.MovedAfterFire = false; u.Steady = false;
+        SpendVerb(u, UpId.Flush, 1);
+        EnemyHear(u, u.X, u.Y);
+        Enqueue(new VerbAnim(g => g.DoFlush(u, e), 0.4f), Team.Player);
+    }
+
+    void DoFlush(Unit u, Unit e)
+    {
+        if (!e.Alive) return;
+        var dir = Vector2.Normalize(e.Pos - u.Pos + new Vector2(0.001f, 0)); var side = new Vector2(-dir.Y, dir.X);
+        u.Facing = MathF.Atan2(dir.Y, dir.X); u.RecoilAnim = 0.8f;
+        Fx.Muzzle(u.Pos, dir, Pal.Accent);
+        for (int i = -2; i <= 2; i++)       // round it, not into it
+        {
+            var hit = e.Pos + side * (i * 11f) - dir * 8f;
+            Fx.TracerWake(u.Pos + dir * 16f, hit, Raylib.Fade(Pal.Accent, 0.7f), 4, 2.2f, 0.16f); Fx.DirSparks(hit, -dir, Pal.Accent, 4, 170f, 0.7f, 2.2f);
+        }
+        Fx.AddShake(3f); Audio.Play("v_flush", panX: PanOf(u.Pos));
+        e.OnOverwatch = e.OwFocused = e.OwBrace = e.Hunkered = false; e.FlinchAnim = 1f;
+        XpTouch(u, e);
+        var way = FleePath(u.X, u.Y, e, seen: false);
+        Fx.PopText(e.Pos + new Vector2(0, -28), way.Count > 0 ? "FLUSHED" : "BOXED IN", Pal.Accent, 18f);
+        if (way.Count > 0) EnqueuePath(e, way, Team.Player);
+    }
+
+    /// Hostiles on the picture too close for the ranger to vanish from.
+    IEnumerable<Unit> ShadowSpoilers(Unit u) => SeenFoes.Where(e => e.Active && Util.TileDist(u.X, u.Y, e.X, e.Y) <= ShadowSight(e) && EnemySeesTile(e, u.X, u.Y));
+
+    void IssueShadow(Unit u)
+    {
+        if (!VerbReady(u, UpId.Shadow) || u.Shadowed > 0 || ShadowSpoilers(u).Any()) return;
+        SpendVerb(u, UpId.Shadow, 1);
+        u.Shadowed = 2;
+        Fx.PopText(u.Pos + new Vector2(0, -34), "SHADOW", Pal.Friend, 20f);
+        Fx.Shockwave(u.Pos, Pal.Friend, 40f, 4f, 3f, 0.7f, 0.45f);
+        Fx.Burst(u.Pos, Pal.Friend, 16, 60f, 0.8f, 2.4f, true);
+        Audio.Play("v_shadow", panX: PanOf(u.Pos));
+        EnemyObserve();
     }
 }

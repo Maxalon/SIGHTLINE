@@ -1993,6 +1993,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 L(-7, -6, -2, -6); L(3, -6, 7, -6); L(-7, 6, -3, 6); L(2, 6, 7, 6); L(-7, -6, -7, 6); L(7, -6, 7, 6);
                 L(-3, 0, 3, 0); L(0, -3, 0, 3); L(-2, -2, 2, 2); L(-2, 2, 2, -2);
                 break;
+            case "flush":        // a foe leaving to the right, two rounds behind it
+                L(-8, -4, -3, -4); L(-8, 4, -3, 4); L(1, -5, 6, 0, 2.2f); L(6, 0, 1, 5, 2.2f); L(-1, 0, 6, 0);
+                break;
+            case "shadow":       // a head and shoulders that are mostly not there
+                Raylib.DrawRing(new Vector2(cx, cy - 4), 2.6f, 4.2f, 200, 340, 12, c); L(-6, 7, -4, 2); L(6, 7, 4, 2); L(-2, 2, 2, 2); L(-7, -7, 7, 7, 1.2f);
+                break;
             case "rungun":       // two chevrons and the shot after them
                 L(-7, -5, -3, 0); L(-3, 0, -7, 5); L(-2, -5, 2, 0); L(2, 0, -2, 5); L(4, 0, 8, 0, 2.4f);
                 break;

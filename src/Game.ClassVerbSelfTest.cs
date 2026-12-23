@@ -103,6 +103,23 @@ public partial class Game
             Must(u.ActionsLeft == 3 && g.CanTarget(u, f1), "RUN & GUN: no third action");
             g.IssueShoot(f1); Play(); Must(u.ActionsLeft == 2 && !g.CanTarget(u, f1) && u.CanAct, "RUN & GUN: a second shot");
             Must(!RefundKill(g, u), "RUN & GUN: a second bonus action in one turn");
+            // ── FLUSH ──
+            Scene(UpId.Flush); f1 = Foe(8, 5); f1.OnOverwatch = true; far = Mate("GUNNER", 10, 9); far.OnOverwatch = true; int hp0 = f1.Hp, am = u.Ammo, wam = far.Ammo;
+            Must(g.FlushMarks(u, f1).Any(m => m.Item1 == far && m.Item2 == "FIRES"), "FLUSH: the preview does not name the watcher");
+            var way = g.FleePath(5, 5, f1, true); Use(8, 5);
+            Must((f1.X, f1.Y) == way[^1] && Util.TileDist(5, 5, f1.X, f1.Y) > 4.5f, $"FLUSH: it ran to {f1.X},{f1.Y}");
+            Must(!f1.OnOverwatch && u.Ammo == am - 1 && u.FiredThisTurn && u.ActionsLeft == 1, "FLUSH: cost, or its watch held");
+            Must(far.Ammo == wam - 1 && far.ReactedThisTurn && f1.Hp <= hp0, "FLUSH: no reaction fire on the run");
+            Scene(UpId.Flush); f1 = Foe(8, 5); hp0 = f1.Hp; Use(8, 5); Must(f1.Hp == hp0, "FLUSH: the burst itself hurt");
+            f1 = Foe(6, 5, active: false); u.ResetVerbs(); u.BeginTurn(); Must(!g.FlushOk(u, f1), "FLUSH: takes a hostile that does not know yet");
+            // ── SHADOW ──
+            Scene(UpId.Shadow); f1 = Foe(10, 5); f2 = Foe(5, 9); Must(g.CanTarget(f1, u), "SHADOW: vacuous"); Use(5, 5);
+            Must(u.Shadowed == 2 && !g.CanTarget(f1, u) && !g.CanTarget(f2, u), "SHADOW: still a target");
+            g.EnemyObserve(); Must(!g.Mind(1).InSight.Contains(u), "SHADOW: still in sight");
+            Must(Combat.ComputeOdds(g.Grid, u, f1).Ambush, "SHADOW: no ambush");
+            f2.Y = 7; Must(g.CanTarget(f2, u), "SHADOW: unseen at two tiles"); g.EnemyObserve(); Must(u.Shadowed == 0 && g.Mind(1).InSight.Contains(u), "SHADOW: walked past");
+            g.Enemies.Remove(f2); u.Shadowed = 2; u.BeginTurn(); Must(u.Shadowed == 1, "SHADOW: gone after a turn"); g.IssueShoot(f1); Play(); Must(u.Shadowed == 0, "SHADOW: a shot keeps it");
+            u.Shadowed = 2; u.BeginTurn(); u.BeginTurn(); Must(u.Shadowed == 0, "SHADOW: for ever");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -130,6 +147,8 @@ public partial class Game
         switch (id)
         {
             case UpId.Breach: g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.SetCoverHp(7, 5); Foe(8, 5); return (7, 5);
+            case UpId.Flush: Foe(8, 5); return (8, 5);
+            case UpId.Shadow: Foe(10, 5); return (u.X, u.Y);
             default: return (u.X, u.Y);
         }
     }

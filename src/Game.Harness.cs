@@ -1773,7 +1773,7 @@ public partial class Game
         }
         (u.X, u.Y) = at; u.SyncPos();
         int k = 0; foreach (var p in live) if (p != u) { Move(p, at.x - 1 - k % 2, at.y - 2 + 2 * k); k++; }
-        k = 0; foreach (var e in Enemies.Where(e => e.Alive && e != Vip).Take(4)) { Move(e, at.x + 4 + k % 2, at.y - 3 + 2 * k); k++; }
+        k = 0; foreach (var e in Enemies.Where(e => e.Alive && e != Vip).Take(4)) { Move(e, at.x + 4 + 2 * (k % 2), at.y - 4 + 3 * k); k++; }
         Vision.Refresh(Grid, Players); RefreshContacts(); Selected = u; RecomputeMoveCost();
         best = -1; (int x, int y) aim = at;
         for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)

@@ -29,6 +29,8 @@ public sealed class TargetVerb
     public bool Arc, Line;
     /// The tiles the order changes (walls and cover it takes down, ground it opens).
     public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Tiles;
+    /// The way it sends its target, or its owner.
+    public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Path;
     /// Walls it takes down.
     public Func<Game, Unit, int, int, IEnumerable<Grid.EdgeRef>> Walls;
     /// Everybody it touches that the operator can see, and what happens to them, in a word.
