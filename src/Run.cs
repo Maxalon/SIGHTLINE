@@ -1691,7 +1691,7 @@ public partial class Run
     /// full pool — a fresh run owns none yet). Returned as a list; the draft single-selects one.
     public static List<Boon> GenerateDraftBoonOffer()
     {
-        var pool = BoonDef.All.Where(b => BoonLive(b, null)).ToList();
+        var pool = BoonDef.All.Where(b => UpIds.Of(b) < UpId.IncRounds && BoonLive(b, null)).ToList();      // nobody owns a partner yet
         for (int i = pool.Count - 1; i > 0; i--) { int j = Util.RandInt(0, i); (pool[i], pool[j]) = (pool[j], pool[i]); }
         var offer = new List<Boon>();
         for (int i = 0; i < pool.Count && i < 3; i++) offer.Add(pool[i]);

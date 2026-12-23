@@ -907,7 +907,7 @@ public static partial class SaveGame
         if (b == null) return;
         r.AtBarracks = true;
         if (b.Report != null) r.Report = b.Report.FindAll(x => x != null);
-        AddDefined(r.BoonOffer, b.Boons);
+        foreach (int v in b.Boons ?? new()) if (Array.IndexOf(BoonDef.All, (Boon)v) >= 0) r.BoonOffer.Add((Boon)v);      // the enum is frozen: newer doctrines are rows only
         Unit At(int i) => i >= 0 && i < r.Squad.Count ? r.Squad[i] : null;
         bool Known<T>(int v) where T : struct, Enum => Enum.IsDefined(typeof(T), v);
         // an offer naming a soldier or a perk this build does not have is dropped, like every other list
@@ -959,6 +959,9 @@ public static partial class SaveGame
             into.Add(row.Id);
         }
     }
+
+    /// The run as a save would bring it back.
+    internal static Run Copy(Run r) => FromDto(ToDto(r));
 
     static Run FromDto(RunDto dto)
     {
