@@ -1018,7 +1018,18 @@ public partial class Game
         new FieldTip { Bit = 9, Prio = 9, Code = "ITEM",
             Text = "UTILITY [6]: each class carries a second throwable beyond the grenade - SMOKE to blind a lane, FLASH to disorient a pod, BARRICADE to build cover, INCENDIARY to deny ground. One charge a mission; it is not a grenade, it is a tool.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Item != ItemKind.None && p.ItemCharge > 0) },
+        new FieldTip { Bit = 10, Prio = 10, Code = "LEVELS",
+            Text = "HIGH GROUND: climb by a ramp (arrows) or a ladder, drop over any edge. From above you aim better and shoot over low cover, and the edge itself covers you from below. Step back from a roof's edge and nobody below sees you.",
+            When = g => g.Grid.Levels && Soldiers(g).Any(p => g.MoveCost != null && g.Selected == p && g.HighGroundNear()) },
     };
+
+    /// Raised ground the selected soldier can reach now.
+    bool HighGroundNear()
+    {
+        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+            if (MoveCost[x, y] > 0 && Grid.Height[x, y] > Grid.HeightAt(Selected.X, Selected.Y) && Vision.At(x, y) != Vision.Unseen) return true;
+        return false;
+    }
 
     public string CalloutText;      // non-null => Hud draws the FIELD TIP card
     public string CalloutHead = "FIELD TIP";

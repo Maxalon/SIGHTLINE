@@ -144,7 +144,7 @@ public partial class Game
         Stats.OnMissionEnd = Mode != GameMode.Campaign ? null : m => Console.WriteLine(
             $"MTELE slot {Stats.Slot} pol {m.Policy} heat {m.Heat} m {m.Mission} obj {m.Objective} win {(m.Win ? 1 : 0)} turns {m.Turns} force {force} added {m.EnemiesAdded} "
             + $"all {Enemies.Count} engaged {_teleEngaged.Count(e => Enemies.Contains(e))} killed {Enemies.Count(e => !e.Alive)} pturns {m.PlayerTurns} armed {m.ArmedTurns} "
-            + $"choices {m.MeaningfulChoiceSum} pos {m.PosChoiceSum} shots {_mtShots} cover {_mtShotsCover} high {_mtShotsHigh} in {_mtIn} incover {_mtInCover} up {_mtUp} inup {_mtInUp} bodies {_mtBody} bodiesup {_mtBodyUp} foes {_mtFoe} foesup {_mtFoeUp} "
+            + $"choices {m.MeaningfulChoiceSum} pos {m.PosChoiceSum} shots {_mtShots} cover {_mtShotsCover} high {_mtShotsHigh} in {_mtIn} incover {_mtInCover} up {_mtUp} inup {_mtInUp} bodies {_mtBody} bodiesup {_mtBodyUp} foes {_mtFoe} foesup {_mtFoeUp} top {(MainSite is { Roof: true } ? 1 : 0)} "
             + $"start {m.SquadStart} alive {m.SquadSurvived} board {board} cause {m.LossCause.Replace(' ', '_')}");
     }
 
