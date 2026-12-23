@@ -234,6 +234,14 @@ public static partial class Mission
     /// squad" is not one axis. It gets its own rule — see `EnvelopCentre` (0d+1).
     public static bool DepthSpread = true;
 
+    /// Barrels and the intel cache are drawn from the mid / far field: columns 6-15 of an 18-wide board.
+    /// Those were absolute columns, so on a 36-48 wide board both piled up near the squad and the far
+    /// half never had either. The band now scales with the board. Still one draw, and exactly 6-15 at
+    /// 18 wide, so the reference board is byte-identical. `SIGHTLINE_HAZARDSPREAD=0` restores the
+    /// absolute columns.
+    public static bool HazardSpread = true;
+    static int FieldColumn(int w) => HazardSpread ? Util.RandInt(6 * w / RefW, 16 * w / RefW - 1) : Util.RandInt(6, 15);
+
     /// P57 telemetry (harness-only; two int stores, read by no live path, like `LastForceCount`):
     /// how many bodies the collision relocate moved during the LAST Build, and how many of those
     /// belonged to a pod the spread had shifted. `DEPTHSPREADTEST` leg (E) needs the second one to
@@ -2710,8 +2718,8 @@ public static partial class Mission
         int placed = 0, guard = 0;
         while (placed < target && guard++ < 400)
         {
-            // bias toward the contested mid-field / enemy half (cols 6-15), all rows.
-            int x = Util.RandInt(6, 15);
+            // bias toward the contested mid-field / enemy half (FieldColumn: 6-15 of 18), all rows.
+            int x = FieldColumn(g.W);
             int y = Util.RandInt(0, g.H - 1);
 
             // only an unreserved, currently-empty FLOOR tile is a candidate (never on cover,
@@ -2764,8 +2772,8 @@ public static partial class Mission
         var cost = g.CostMap(from.X, from.Y, (x, y) => false, out _, 9999);
         for (int guard = 0; guard < 400; guard++)
         {
-            // mid/far-field bias (cols 6-15, like the barrels): the detour must cost real steps.
-            int x = Util.RandInt(6, 15);
+            // mid/far-field bias (FieldColumn, like the barrels): the detour must cost real steps.
+            int x = FieldColumn(g.W);
             // FUL-3: rows 0 and H-1 sit in HUD shadow (top-bar clip / action-bar cover), so the
             // gold diamond was born half-hidden there. Clamp the draw — never re-roll — so the
             // RNG draw count stays identical and paired seeds keep building identical worlds.

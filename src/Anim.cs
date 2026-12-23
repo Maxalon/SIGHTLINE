@@ -131,7 +131,9 @@ public class MoveStepAnim : Anim
         // This belongs in OnStart and NOWHERE else: OnStart runs when an anim becomes ACTIVE
         // (Game.cs's single `a.Started` site), never at Enqueue — enqueue-time OnStart is the
         // old movement-jitter bug, and it would also fire a whole path's footfalls at once.
-        Audio.Play("move", pitchVar: diag ? 0.085f : 0.07f,
+        // (A hostile off the operator's picture makes neither puff nor sound: panned, it is a position.)
+        if (Vision.Shows(Unit))
+            Audio.Play("move", pitchVar: diag ? 0.085f : 0.07f,
                    panX: Util.Clamp(_from.X / Cfg.ScreenW, 0f, 1f));
     }
 
@@ -183,7 +185,7 @@ public class MoveStepAnim : Anim
             // touchdown: exactly on the centre, shadow back under the feet, a puff and a heavier footfall
             Unit.Pos = _to; Unit.HopLift = 0f;
             g.Fx.Dust(_to + new Vector2(0, 8f), 5);
-            Audio.Play("move", pitchVar: 0.10f, panX: Util.Clamp(_to.X / Cfg.ScreenW, 0f, 1f));
+            if (Vision.Shows(Unit)) Audio.Play("move", pitchVar: 0.10f, panX: Util.Clamp(_to.X / Cfg.ScreenW, 0f, 1f));
         }
         return true;
     }
@@ -704,6 +706,7 @@ public class GrenadeAnim : Anim
         float pan = Util.Clamp(_to.X / (float)Cfg.ScreenW, 0f, 1f);
         Audio.Play(Audio.CueFor(Audio.GameEvent.Explosion), 0f, pan);   // THE BEAT: a real explosion cue (was "crit"+"death" stacked)
         // a brief additive flash of LIGHT at the detonation core (the bloom haloes it)
+        g.Fx.PlaceFx++;   // the blast is at a PLACE: it shows whoever is standing in it
         g.Fx.Flash(_to, Pal.RGBA(255, 226, 180), (Radius + 0.5f) * Cfg.Tile * 0.5f, 0.16f, 0.6f);
         g.Fx.AddShake(12f);
         g.AddHitStop(0.07f);
@@ -724,6 +727,7 @@ public class GrenadeAnim : Anim
         g.Fx.Impact(_to, Pal.Accent, blastR * 0.42f, 0.9f, 0.14f);
         // dirt/debris flung outward (a chunkier, slower-fading complement to the spark burst)
         g.Fx.DirSparks(_to, new Vector2(1f, -0.3f), Pal.RGBA(150, 120, 84), 14, 240f, MathF.PI, 3.5f);
+        g.Fx.PlaceFx--;
 
         // chew up cover in the blast: a frag cracks high->low and clears low cover (3.6)
         for (int x = Tx - Radius; x <= Tx + Radius; x++)
@@ -934,7 +938,7 @@ public class SmokeAnim : LobAnim
         for (int x = Tx - Radius; x <= Tx + Radius; x++)
             for (int y = Ty - Radius; y <= Ty + Radius; y++)
                 if (g.Grid.InBounds(x, y))
-                    g.Fx.Burst(Util.TileCenter(x, y), Pal.RGBA(160, 168, 178), 9, 70f, 1.1f, 6f);
+                { var c = Util.TileCenter(x, y); g.Fx.AtPlace(() => g.Fx.Burst(c, Pal.RGBA(160, 168, 178), 9, 70f, 1.1f, 6f)); }
     }
 }
 
@@ -953,7 +957,7 @@ public class FlashAnim : LobAnim
         Audio.Play("flash", panX: Util.Clamp(Util.TileCenter(Tx, Ty).X / (float)Cfg.ScreenW, 0f, 1f));
         g.Fx.AddShake(7f);
         g.AddHitStop(0.04f);
-        g.Fx.Burst(Util.TileCenter(Tx, Ty), Pal.RGBA(255, 250, 230), 34, 320f, 0.4f, 5f, true);
+        g.Fx.AtPlace(() => g.Fx.Burst(Util.TileCenter(Tx, Ty), Pal.RGBA(255, 250, 230), 34, 320f, 0.4f, 5f, true));
 
         var all = new System.Collections.Generic.List<Unit>();
         all.AddRange(g.Players); all.AddRange(g.Enemies);
@@ -987,7 +991,7 @@ public class IncendiaryAnim : LobAnim
         Audio.Cue(Audio.GameEvent.Explosion,
                   panX: Util.Clamp(Util.TileCenter(Tx, Ty).X / (float)Cfg.ScreenW, 0f, 1f), gainDb: -6f);
         g.Fx.AddShake(6f);
-        g.Fx.Burst(Util.TileCenter(Tx, Ty), Pal.RGBA(255, 160, 70), 30, 300f, 0.5f, 5f, true);
+        g.Fx.AtPlace(() => g.Fx.Burst(Util.TileCenter(Tx, Ty), Pal.RGBA(255, 160, 70), 30, 300f, 0.5f, 5f, true));
         // lay the fire field. W10 PYROMANIACS boon: a SQUAD-thrown incendiary burns +2 turns
         // (team-gated so a hostile fire-starter never inherits the player's boon).
         // FUL-1 PROC: once per squad-thrown incendiary whose field got the extension
@@ -1048,7 +1052,7 @@ public class HealAnim : Anim
                 g.Fx.Burst(Patient.Pos, Pal.Good, 14, 150f, 0.6f, 3.5f, true);
                 g.Fx.PopText(Patient.Pos + new Vector2(0, -26), "+" + gained, Pal.Good, 24f);
                 // THE BEAT: a mend sounds like a mend (was "reload"). P14: panned to the patient.
-                Audio.Cue(Audio.GameEvent.Mend,
+                if (Vision.Shows(Patient)) Audio.Cue(Audio.GameEvent.Mend,
                           panX: Util.Clamp(Patient.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
             }
         }

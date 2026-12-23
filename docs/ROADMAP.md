@@ -16,8 +16,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
 - [ ] 1. **THE BOARD SPEAKS IN 3D.** Unit markers (class glyph, team by shape, selected / dormant /
       suspicious / alert / spent / downed, facing), reach and dash contours, cover shields, sight lines,
       objective beacons with off-screen arrows, readable world text, hidden-line cleanup, tutorial copy.
-- [ ] 2. **NOTHING STEALS A RUN.** RESCUE/STEAL boarding traps, fog leaks, vanished old saves, reload
-      determinism (`bugs.md`).
+- [x] 2. **NOTHING STEALS A RUN.** RESCUE/STEAL boarding traps, fog leaks, vanished old saves, reload
+      determinism, the barracks save (DEVLOG "THE FIELD FIXES").
 - [ ] 3. **THE ENEMY PLAYS.** A fog-honest search bot as the reference player; hostiles weigh every gun,
       march instead of freezing, see only what they see, patrol and hunt (`combat.md`).
 - [ ] 4. **ROOMS IN THE BIG BOARD.** Missions 3-10 currently get no authored arena, wall or door. Arenas

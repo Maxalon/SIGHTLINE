@@ -362,7 +362,7 @@ public partial class Game
         get
         {
             int best = EndlessBestWave;
-            return best > 0 ? $"WAVE {Wave}   BEST {best}" : $"WAVE {Wave}";
+            return (best > 0 ? $"WAVE {Wave}   BEST {best}" : $"WAVE {Wave}") + FoesLeftTag;
         }
     }
 

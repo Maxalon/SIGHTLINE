@@ -277,6 +277,11 @@ public static partial class SaveGame
         catch { /* a failed save must never crash the game */ }
     }
 
+    /// Set when Load retired a healthy save written under another run length; the menu's caption line
+    /// shows it until the player starts something. Null otherwise. Never persisted: the save is moved
+    /// aside in the same step, so the next launch has nothing to report.
+    public static string RetiredSaveNotice;
+
     /// Load the saved run, or null if there is none / it is unreadable (an unreadable
     /// file is moved aside to save.json.bak — evidence preserved, and the intro stops
     /// offering a broken CONTINUE because save.json itself is gone).
@@ -310,7 +315,14 @@ public static partial class SaveGame
             // before the field, or any version up to ours) still load: every change so far has been
             // additive, which is exactly what CurrentSchema's contract says a bump is NOT for.
             if (dto.SchemaVersion > CurrentSchema) { StashCorruptSave(); return null; }
-            if ((dto.RunLength > 0 ? dto.RunLength : 6) != Run.MaxMissions) { StashCorruptSave(); return null; }   // C1
+            int savedLength = dto.RunLength > 0 ? dto.RunLength : 6;
+            if (savedLength != Run.MaxMissions)   // C1
+            {
+                // the file is moved aside below, so this is the only moment that knows a run was lost
+                RetiredSaveNotice = $"YOUR SAVED {savedLength}-MISSION CAMPAIGN CANNOT CONTINUE - A RUN IS NOW {Run.MaxMissions} MISSIONS (KEPT AS save.json.bak)";
+                StashCorruptSave();
+                return null;
+            }
             return FromDto(dto);
         }
         catch
@@ -857,7 +869,41 @@ public static partial class SaveGame
                 EnemyDelta = c.EnemyDelta, StatDelta = c.StatDelta,
                 Reward = (int)c.Reward, RewardText = c.RewardText,
             };
+        if (r.AtBarracks)
+        {
+            var b = dto.Barracks = new BarracksDto { Report = new List<string>(r.Report), Boons = r.BoonOffer.ConvertAll(x => (int)x) };
+            foreach (var o in r.PendingPerks)
+                b.Perks.Add(new PerkOfferDto { Unit = r.Squad.IndexOf(o.Unit), A = (int)o.A, B = (int)o.B, C = (int)o.C, HasC = o.HasC, Bonus = o.Bonus, Seed = o.Seed });
+            foreach (var o in r.PendingSpecs)
+                b.Specs.Add(new SpecOfferDto { Unit = r.Squad.IndexOf(o.Unit), A = (int)o.A, B = (int)o.B });
+        }
         return dto;
+    }
+
+    static void ReadBarracks(Run r, BarracksDto b)
+    {
+        if (b == null) return;
+        r.AtBarracks = true;
+        if (b.Report != null) r.Report = b.Report.FindAll(x => x != null);
+        AddDefined(r.BoonOffer, b.Boons);
+        Unit At(int i) => i >= 0 && i < r.Squad.Count ? r.Squad[i] : null;
+        bool Known<T>(int v) where T : struct, Enum => Enum.IsDefined(typeof(T), v);
+        // an offer naming a soldier or a perk this build does not have is dropped, like every other list
+        foreach (var o in b.Perks ?? new())
+        {
+            if (o == null || At(o.Unit) == null || !Known<Perk>(o.A) || !Known<Perk>(o.B)) continue;
+            bool hasC = o.HasC && Known<Perk>(o.C);
+            Perk c = hasC ? (Perk)o.C : default;
+            // saved on arrival, before any retarget: what is on offer IS what was dealt
+            r.PendingPerks.Add(new PerkOffer
+            {
+                Unit = At(o.Unit), A = (Perk)o.A, B = (Perk)o.B, C = c, HasC = hasC, Bonus = o.Bonus, Seed = o.Seed,
+                RolledUnit = At(o.Unit), RolledA = (Perk)o.A, RolledB = (Perk)o.B, RolledC = c, RolledHasC = hasC,
+            });
+        }
+        foreach (var o in b.Specs ?? new())
+            if (o != null && At(o.Unit) != null && Known<Spec>(o.A) && Known<Spec>(o.B))
+                r.PendingSpecs.Add(new SpecOffer { Unit = At(o.Unit), A = (Spec)o.A, B = (Spec)o.B });
     }
 
     // ---- D5: defensive enum reads --------------------------------------------------------
@@ -951,6 +997,7 @@ public static partial class SaveGame
                 EnemyDelta = cd.EnemyDelta, StatDelta = cd.StatDelta,
                 Reward = EnumOr(cd.Reward, RewardKind.None), RewardText = cd.RewardText,
             };
+        ReadBarracks(r, dto.Barracks);
         return r;
     }
 
@@ -987,7 +1034,25 @@ public static partial class SaveGame
         // mid-run heat leak — and that one only costs the assist it would already have lost.
         // Append-only like every field above; no schema bump (a default RESCUES this one).
         public int StartHeatEnc;
+        /// Append-only: the squad is in the barracks AFTER `Mission` (Run.AtBarracks), with what the
+        /// debrief put on the table. Null = saved at a mission start, which every older save was.
+        public BarracksDto Barracks;
     }
+
+    /// The offers of one barracks visit, as they stood on arrival. Units are squad indices.
+    internal class BarracksDto
+    {
+        public List<string> Report = new();
+        public List<PerkOfferDto> Perks = new();
+        public List<SpecOfferDto> Specs = new();
+        public List<int> Boons = new();
+    }
+    internal class PerkOfferDto
+    {
+        public int Unit, A, B, C, Seed;
+        public bool HasC, Bonus;
+    }
+    internal class SpecOfferDto { public int Unit, A, B; }
 
     internal class UnitDto
     {
