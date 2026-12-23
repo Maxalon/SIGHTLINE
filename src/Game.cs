@@ -2501,6 +2501,7 @@ public partial class Game
         // zero draws is the invariant, not board-identity across ambient streams.
         StampBiomeGround(n);
         Mission.SettleRooms(Grid, Sites, Players, MustReach());
+        Mission.SettleLevels(Grid, Sites, Players, MustReach());
 
         // ══ P28 — BUILDINGS, after the ground layer and before anything reads the board ═══════
         // TWO EXCLUSIONS, both earned rather than chosen:
@@ -4260,7 +4261,7 @@ public partial class Game
         for (int x = bx - BarrelRadius; x <= bx + BarrelRadius; x++)
             for (int y = by - BarrelRadius; y <= by + BarrelRadius; y++)
             {
-                if (!Grid.InBounds(x, y)) continue;
+                if (!Grid.InBounds(x, y) || !Grid.Near(bx, by, x, y, BarrelRadius)) continue;
                 var ch = Grid.DamageCover(x, y, Grid.HighCoverHp);
                 if (ch != Grid.CoverHit.None) CoverHitFx(x, y, ch);
                 // W10 DEMOLITION secondary: cover levelled by a player-credited blast counts too.
@@ -6074,7 +6075,7 @@ public partial class Game
         if (!target.Alive || target.Team != Team.Enemy) return false;
         int dx = target.X - u.X, dy = target.Y - u.Y;
         if (dx == 0 && dy == 0) return false;
-        return Math.Abs(dx) <= ShoveReach && Math.Abs(dy) <= ShoveReach;   // within shove reach
+        return Grid.Near(u.X, u.Y, target.X, target.Y, ShoveReach);
     }
 
     void ToggleShove()
@@ -6149,7 +6150,8 @@ public partial class Game
         int dx = target.X - u.X, dy = target.Y - u.Y;
         if (dx == 0 && dy == 0) return false;
         int reach = GrappleReachFor(u);   // JUGGERNAUT fork: adjacent-only (1); else GrappleReach (2)
-        return Math.Abs(dx) <= reach && Math.Abs(dy) <= reach;
+        // a grapple pulls level or down, never up
+        return Grid.Near(u.X, u.Y, target.X, target.Y, reach) && !(Grid.Levels && Grid.HeightAt(u.X, u.Y) > Grid.HeightAt(target.X, target.Y));
     }
 
     void ToggleGrapple()
@@ -6251,10 +6253,10 @@ public partial class Game
         if (ally.IsVip && CaptiveLocked) return false;          // caged captive is immovable until freed (mirrors Mark/Grapple/Pin/Extract)
         int dx = ally.X - u.X, dy = ally.Y - u.Y;
         if (dx == 0 && dy == 0) return false;
-        if (Math.Abs(dx) > DragReach || Math.Abs(dy) > DragReach) return false;   // within drag reach (Chebyshev<=2)
+        if (!Grid.Near(u.X, u.Y, ally.X, ally.Y, DragReach)) return false;
         int lx = ally.X + Math.Sign(u.X - ally.X), ly = ally.Y + Math.Sign(u.Y - ally.Y);   // one step toward the dragger
         if (lx == u.X && ly == u.Y) return false;                        // never onto the dragger's own tile (a Chebyshev-1 ally hits this)
-        return Grid.IsFloor(lx, ly) && !IsOccupiedByOther(lx, ly, ally);
+        return Grid.Push(ally.X, ally.Y, Math.Sign(u.X - ally.X), Math.Sign(u.Y - ally.Y), out _) && !IsOccupiedByOther(lx, ly, ally);
     }
 
     void ToggleDrag()
@@ -6316,6 +6318,7 @@ public partial class Game
         if (!straight) return false;
         int mx = u.X + Math.Sign(dx), my = u.Y + Math.Sign(dy);          // the tile we vault over
         if (!Grid.IsCover(mx, my)) return false;                         // must clear an actual cover tile
+        if (Grid.Levels && Grid.HeightAt(tx, ty) != Grid.HeightAt(u.X, u.Y)) return false;
         return Grid.IsFloor(tx, ty) && !KnownOccupied(tx, ty, u);
     }
 
@@ -7487,7 +7490,7 @@ public partial class Game
             // Measure progress by the ACTUAL walkable path distance to the anchor (a Dijkstra field FROM
             // it, under the SAME passability rule), not Chebyshev — so the VIP steps correctly AROUND
             // walls/screens/fire toward the squad instead of stalling when the straight line is blocked.
-            var goalField = Grid.CostMap(anchor.X, anchor.Y, blocked, out _, 9999);
+            var goalField = Grid.CostMap(anchor.X, anchor.Y, blocked, out _, 9999, toward: true);
             int hereDist = goalField[Vip.X, Vip.Y];
             int bx = -1, by = -1; float bestScore = float.NegativeInfinity;
             for (int x = 0; x < Grid.W; x++)

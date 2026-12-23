@@ -202,6 +202,7 @@ public class ShoveAnim : Anim
     public int Dx, Dy;          // shove direction (one of the 8 dirs, normalized to -1/0/1)
     bool _moves;                // destination is clear -> the target slides
     int _tx, _ty;               // destination tile (only used when _moves)
+    int _fall;                  // levels it drops on the way (src/Levels.cs)
     Vector2 _from, _to;
     float _t;
     const float Dur = 0.16f;    // a quick, punchy slam
@@ -219,7 +220,7 @@ public class ShoveAnim : Anim
         if (!Target.Alive) { _moves = false; _from = _to = Target.Pos; return; }
 
         _tx = Target.X + Dx; _ty = Target.Y + Dy;
-        _moves = g.Grid.IsFloor(_tx, _ty) && !g.IsOccupiedByOther(_tx, _ty, Target);
+        _moves = g.Grid.Push(Target.X, Target.Y, Dx, Dy, out _fall) && !g.IsOccupiedByOther(_tx, _ty, Target);
 
         // being shoved always breaks the target's set stance (it's caught off balance).
         Target.OnOverwatch = false;
@@ -280,6 +281,9 @@ public class ShoveAnim : Anim
         {
             Target.X = _tx; Target.Y = _ty;
             Target.Pos = _to;
+            // a squadmate is let down by hand; anybody else lands, and a fall alone never kills
+            if (_fall > 0 && Shover.Team != Target.Team && Target.Hp > 1)
+                g.EnvDamage(Target, Math.Min(_fall, Target.Hp - 1), "FALL", Pal.RGBA(255, 210, 150));
             g.OnUnitEnteredTile(Target);     // bleed/overwatch checks fire on the new tile, like any move
             return true;
         }
@@ -734,7 +738,7 @@ public class GrenadeAnim : Anim
         for (int x = Tx - Radius; x <= Tx + Radius; x++)
             for (int y = Ty - Radius; y <= Ty + Radius; y++)
             {
-                if (!g.Grid.InBounds(x, y)) continue;
+                if (!g.Grid.InBounds(x, y) || !g.Grid.Near(Tx, Ty, x, y, Radius)) continue;
                 var ch = g.Grid.DamageCover(x, y, Grid.HighCoverHp);   // 2 dmg: high->low, low->gone
                 if (ch != Grid.CoverHit.None)
                 {

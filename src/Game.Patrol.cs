@@ -142,7 +142,7 @@ public partial class Game
             if (Util.TileDist(lead.X, lead.Y, b.Goal.x, b.Goal.y) <= 2) { if (b.Noise == null) b.Next = (b.Next + 1) % b.Points.Count; }
             if (b.Noise != null && --b.LookLeft < 0) b.Noise = null;
             if (guard && units.All(e => !_posts.TryGetValue(e, out var q) || Util.ChebyDist(e.X, e.Y, q.x, q.y) <= 1)) continue;
-            var goal = b.Goal; var map = Grid.CostMap(goal.x, goal.y, null, out _, 99999);
+            var goal = b.Goal; var map = Grid.CostMap(goal.x, goal.y, null, out _, 99999, toward: true);
             var plans = new List<(Unit e, List<(int x, int y)> path)>(); bool spotted = false;
             foreach (var e in units)
             {
@@ -150,7 +150,7 @@ public partial class Game
                 if (guard)
                 {
                     if (!_posts.TryGetValue(e, out var post) || Util.ChebyDist(e.X, e.Y, post.x, post.y) <= 1) { claimed.Add((e.X, e.Y)); continue; }
-                    map = Grid.CostMap(post.x, post.y, null, out _, 99999); lead = e;
+                    map = Grid.CostMap(post.x, post.y, null, out _, 99999, toward: true); lead = e;
                 }
                 int budget = b.Noise != null ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
                 var cost = Grid.CostMap(e.X, e.Y, (x, y) => Taken(x, y, e) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);

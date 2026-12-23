@@ -50,7 +50,7 @@ public static partial class Ai
         int h = 17; foreach (var t in g.Grid.Tiles) h = unchecked(h * 31 + (int)t);
         var key = (g.Grid, g.TurnNumber, h);
         if (key != _marchKey) { _marchMaps.Clear(); _marchKey = key; }
-        if (!_marchMaps.TryGetValue((x, y), out var m)) _marchMaps[(x, y)] = m = g.Grid.CostMap(x, y, null, out _, 99999);
+        if (!_marchMaps.TryGetValue((x, y), out var m)) _marchMaps[(x, y)] = m = g.Grid.CostMap(x, y, null, out _, 99999, toward: true);
         return m;
     }
 

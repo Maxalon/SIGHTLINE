@@ -2231,7 +2231,7 @@ public partial class Game
     bool TryMoveTowardTile(Unit u, int gx, int gy)
     {
         if (MoveCost == null) return false;
-        var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999);
+        var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999, toward: true);
         int my = gd[u.X, u.Y];
         int bx = -1, by = -1, best = int.MaxValue;
         var reachable = new List<(int, int)>();

@@ -486,6 +486,7 @@ public static partial class Mission
         // layer without exception. A wall left over from the previous mission would move this
         // board through exactly the predicates P20's stale ground did.
         grid.ClearEdges();
+        grid.ClearLevels();
         // P21 BUILD OWNS THE BOARD — and the same argument for the other two layers L6 found.
         // `Grid.IsFloor` is `InBounds && Tiles==Floor && !Barrel[x,y] && !rift`: a BARREL sits in
         // the same predicate the rift was added to, so every connectivity flood inside Build reads
@@ -704,7 +705,7 @@ public static partial class Mission
         // 4.2 safety net: the denser mid-field cover (+ sprinkles + protective cover + barrels)
         // must never wall a hostile or objective off from the squad — carve a lane if it did.
         EnsureConnectivity(grid, players, enemies, evacSet, terminal, sabotage);
-
+        RaiseGround(grid, rooms, players, enemies, evacSet, terminal, sabotage, missionNum);
 
         grid.ResetCoverHp();   // charge every cover tile to full now the terrain is final (3.6)
 
