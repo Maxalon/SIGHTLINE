@@ -228,7 +228,8 @@ public partial class Game
             }
 
             MissionSave.Enabled = true; BoardCurve = true;
-            Game Live(int mission, int seed) { Util.Reseed(seed); var g = new Game { AutoPlay = true }; g.SetPolicy("greedy"); g.StartMission(mission); return g; }
+            // a live game reseeds from the clock on its own: the seed has to be the clock's
+            Game Live(int mission, int seed) { Util.ClockPin = 1000 * seed; var g = new Game { AutoPlay = true }; g.SetPolicy("greedy"); g.StartMission(mission); return g; }
             // play the live game until it has WRITTEN the turn it stands in; its hash as written
             ulong Written(Game g, int turn, bool enemy)
             {
@@ -244,7 +245,7 @@ public partial class Game
 
             // QUIT AND CONTINUE, on the path the menu takes
             var live = Live(5, 21);
-            ulong h1 = Written(live, 1, false);
+            ulong h1 = Written(live, 1, false); string stage = $"m5 map {live._run.MapSeed} {live.Objective} {h1:x8}";
             Must(File.Exists(ms), "no snapshot at the first turn");
             byte[] run0 = File.ReadAllBytes(sp);
             foreach (var (turn, enemy) in new[] { (1, false), (1, true), (3, false), (3, true) })
@@ -354,7 +355,7 @@ public partial class Game
             Must(MissionSave.Peek() is { Mission: 7, Turn: 1 }, "the 48x30 snapshot does not read back");
             Must(!File.Exists(ms + ".tmp"), "a .tmp was left behind");
             note = $"{MissionState.Fields(typeof(Game)).Length} Game, {MissionState.Fields(typeof(Unit)).Length} Unit and {MissionState.StaticFields().Length} static fields saved, {bads} bad files refused, "
-                 + $"48x30: {size / 1024} KB, {ms1[12]:0.0} ms a write, {ms1[^1]:0.0} worst, {first:0.0} first";
+                 + $"48x30: {size / 1024} KB, {ms1[12]:0.0} ms a write, {ms1[^1]:0.0} worst, {first:0.0} first; stage {stage}";
         }
         catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message + ex.StackTrace); }
         finally
@@ -362,7 +363,7 @@ public partial class Game
             foreach (var s in stash) SaveGame.RestoreForSelfTest(s);
             try { if (File.Exists(ms)) File.Delete(ms); if (msStash != null) File.Move(msStash, ms, true); } catch { }
             SaveGame.InvalidateExistsCachePublic();
-            MissionSave.Enabled = en0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0);
+            MissionSave.Enabled = en0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.ClockPin = 0; Util.Reseed(0);
         }
         return fails.Count == 0 ? $"MISSIONSAVETEST: PASS [{note}]" : "MISSIONSAVETEST: FAIL\n  " + string.Join("\n  ", fails) + "\n  " + note;
     }
