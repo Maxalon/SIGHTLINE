@@ -1135,6 +1135,24 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MISSIONSAVETEST") == "1")   // the mission snapshot (src/MissionState.cs)
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "missionsavetest");
+            LoadGameFonts();
+            Console.WriteLine(Game.MissionSaveSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TWINTEST") == "1")   // the mission snapshot (src/MissionState.cs)
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "twintest");
+            LoadGameFonts();
+            Console.WriteLine(new Game { NoPersist = true }.TwinSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RESUMETEST") == "1")
         {
             Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
