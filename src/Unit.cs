@@ -310,11 +310,12 @@ public class Unit
     public bool LaneAim;        // KILL LANE: no reaction penalty
     public bool DugIn;          // DIG IN: until this soldier leaves the tile (Combat.DugCover)
     public int Scanned;         // SCAN PULSE, on a hostile: turns left in which the squad sees it through anything
+    public int Fury;            // FURY: kills left this turn that give the action back
     UpId InUps(int from, int to) { foreach (var id in Ups) if ((int)id >= from && (int)id < to) return id; return UpId.None; }
     public UpId Verb2 => InUps(440, 460);
     public UpId Capstone => InUps(460, 480);
     /// Everything a second verb or capstone leaves on a soldier that does not outlive the turn or the soldier's legs.
-    public void ClearVerbStances() { OneShot = false; Shadowed = 0; ExtraReacts = 0; LaneAim = false; DugIn = false; }
+    public void ClearVerbStances() { OneShot = false; Fury = 0; Shadowed = 0; ExtraReacts = 0; LaneAim = false; DugIn = false; }
     public void ResetVerbs() { VerbCd = 0; CapUsed = false; ClearVerbStances(); }
 
     public bool Slipstreaming;  // ranger SLIPSTREAM: this soldier's current free move is silent (no overwatch
@@ -837,7 +838,7 @@ public class Unit
     {
         if (AbilityCd > 0) AbilityCd--;   // signature ability cools down one of THIS unit's turns
         if (VerbCd > 0) VerbCd--;
-        OneShot = LaneAim = false; ExtraReacts = 0; if (Shadowed > 0) Shadowed--;
+        OneShot = LaneAim = false; Fury = ExtraReacts = 0; if (Shadowed > 0) Shadowed--;
         if (Routed > 0) Routed--;         // UNDERTOW W3: a routed pod rallies one turn at a time
         ActionsLeft = 2;
         OnOverwatch = false;

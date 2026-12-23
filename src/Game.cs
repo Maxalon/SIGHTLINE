@@ -3982,6 +3982,7 @@ public partial class Game
             if (!spoke) Bark(Voice.Beat.FirstBlood, killer);
         }
 
+        if (killer.Fury > 0 && Phase == Phase.PlayerTurn) FuryKill(killer);
         // what the doctrine and the killer's own upgrades do on a kill (Game.UpHooks.cs)
         Upgrades.Fire(Hook.Kill, new UpCtx(this, killer, null));
     }

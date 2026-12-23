@@ -37,7 +37,7 @@ public enum UpId : ushort
     Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
     Plating = 430, StimRig = 431, UtilityRig = 432,
     // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
-    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447, Surge = 448, ScanPulse = 449,
+    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447, Surge = 448, ScanPulse = 449, Fury = 460,
 }
 
 public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
@@ -255,6 +255,10 @@ public static class Upgrades
             Classes: "CORPSMAN", Flavour: "You can sleep when it is quiet.", Cd: 3, Rule: "Game.IssueSurge"),
         new(UpId.ScanPulse, UpKind.Verb, "SCN", "SCAN PULSE", "for 2 turns the squad sees every hostile within 9 through walls, at +15 aim; their overwatch breaks. Silent. 1 action", Tag.Mark | Tag.Stealth,
             Classes: "CORPSMAN", Flavour: "Nobody hides from a heartbeat.", Cd: 4, Rule: "Combat.ScanAim"),
+
+        // capstones: CAPTAIN's gift, one use a mission
+        new(UpId.Fury, UpKind.Capstone, "FUR", "FURY", "this turn, each of your next 3 kills gives the action back and lets you attack again. Free", Tag.Kill | Tag.Close,
+            Classes: "ASSAULT", Flavour: "Do not stand between them and the next one.", Rule: "Game.CreditKill"),
     };
 
     /// The rows of one kind a class can be offered, in table order.

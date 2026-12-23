@@ -155,6 +155,12 @@ public partial class Game
             Must(Vision.Shows(f1) && !f1.OnOverwatch && f2.OnOverwatch && g.SquadConcealed, "SCAN PULSE: did not find it, or found too much");
             Must(Combat.ComputeOdds(g.Grid, u, f1).HitChance == aim0 + Combat.ScanAim, "SCAN PULSE: aim"); Vision.Enabled = false; g.SquadConcealed = false;
             g.TickScans(); Must(f1.Scanned == 1, "SCAN PULSE: one turn"); g.TickScans(); Must(f1.Scanned == 0, "SCAN PULSE: for ever");
+            // ── FURY ──
+            Scene(UpId.Fury); u.Aim = 300; u.Ammo = 9; for (int i = 0; i < 5; i++) Foe(8, 3 + i, 1); var row5 = g.Enemies.ToList(); Use(5, 5);
+            Must(u.Fury == 3 && u.ActionsLeft == 2 && !RefundKill(g, u), "FURY: not free, or it stacks with a refund");
+            for (int i = 0; i < 5; i++) { while (row5[i].Alive && g.CanTarget(u, row5[i]) && u.CanAct) { int sd = 0; do Util.Reseed(++sd); while (Util.Rng.NextDouble() > 0.5); Util.Reseed(sd); g.IssueShoot(row5[i]); Play(); } if (i == 2) Must(u.ActionsLeft == 2 && u.Fury == 0 && !u.FiredThisTurn, $"FURY: after three kills {u.ActionsLeft} actions, {u.Fury} left"); }
+            Must(u.ActionsLeft == 0 && !row5[4].Alive, $"FURY: after five kills {u.ActionsLeft} actions");
+            u.Fury = 2; u.BeginTurn(); Must(u.Fury == 0, "FURY: carries over");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -190,6 +196,7 @@ public partial class Game
             case UpId.DigIn: Foe(10, 5); return (u.X, u.Y);
             case UpId.Surge: { var p = Put(new Unit { Name = "MATE", Cls = "RANGER", Team = Team.Player, Hp = 8, MaxHp = 8, Aim = 70, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Smg) }, 6, 5); p.ActionsLeft = 0; p.FiredThisTurn = true; Foe(9, 5); return (6, 5); }
             case UpId.ScanPulse: Foe(10, 5); return (u.X, u.Y);
+            case UpId.Fury: Foe(9, 5); return (u.X, u.Y);
             default: return (u.X, u.Y);
         }
     }

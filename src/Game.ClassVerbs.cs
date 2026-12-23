@@ -107,7 +107,7 @@ public partial class Game
         new()
         {
             Id = "killlane", Up = UpId.KillLane, Slot = "verb2", At = Aimed.Lane, Ink = () => Pal.VipGold,
-            Can = (g, u) => g.VerbReady(u, UpId.KillLane) && g.MayWatch(u),
+            Can = (g, u) => g.VerbReady(u, UpId.KillLane) && g.WatchFree(u),
             Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
             Do = (g, u, x, y) => g.IssueKillLane(u, x - u.X, y - u.Y),
             Marks = (g, u, x, y) => new[] { (u, u.Ammo > 1 ? "2 SHOTS" : "1 SHOT: RELOAD FIRST") },
@@ -125,8 +125,8 @@ public partial class Game
         new()
         {
             Id = "digin", Up = UpId.DigIn, Slot = "verb2", At = Aimed.Self, Ink = () => Pal.Good,
-            Can = (g, u) => g.VerbReady(u, UpId.DigIn) && !u.DugIn && g.MayWatch(u),
-            Ok = (g, u, x, y) => g.VerbReady(u, UpId.DigIn) && !u.DugIn && g.MayWatch(u),
+            Can = (g, u) => g.VerbReady(u, UpId.DigIn) && !u.DugIn && g.WatchFree(u),
+            Ok = (g, u, x, y) => g.VerbReady(u, UpId.DigIn) && !u.DugIn && g.WatchFree(u),
             Do = (g, u, x, y) => g.IssueDigIn(u),
             Radius = (g, u) => 1,
             Marks = (g, u, x, y) => new[] { (u, "-2 DAMAGE") }.Concat(g.Players.Where(p => p != u && p.Alive && !p.Downed && Util.ChebyDist(p.X, p.Y, u.X, u.Y) <= 1).Select(p => (p, "COVERED"))),
@@ -149,6 +149,15 @@ public partial class Game
             Do = (g, u, x, y) => g.IssueScan(u),
             Marks = (g, u, x, y) => g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ScanReach).Select(e => (e, e.OnOverwatch ? "WATCH BROKEN" : $"+{Combat.ScanAim} AIM")),
             Hint = (g, u) => $"SCAN PULSE: [7] again or click. Everyone hostile inside the ring shows for 2 turns, walls or not.",
+        },
+        new()
+        {
+            Id = "fury", Up = UpId.Fury, Slot = "capstone", At = Aimed.Self, Ink = () => Pal.Accent,
+            Can = (g, u) => g.VerbReady(u, UpId.Fury) && u.Ammo > 0,
+            Ok = (g, u, x, y) => g.VerbReady(u, UpId.Fury) && u.Ammo > 0,
+            Do = (g, u, x, y) => g.IssueFury(u),
+            Marks = (g, u, x, y) => new[] { (u, "KILLS PAY BACK") }.Concat(g.SeenFoes.Where(e => g.CanTarget(u, e) && Combat.ComputeOdds(g.Grid, u, e).DmgMinEff >= e.Hp).Select(e => (e, "ONE HIT"))),
+            Hint = (g, u) => "FURY: [8] again or click. Each of the next 3 kills this turn gives the action back. No other bonus action.",
         },
     };
 
@@ -510,5 +519,28 @@ public partial class Game
         foreach (var e in Enemies) if (e.Alive && e.Scanned > 0) { Fx.Shockwave(e.Pos, Pal.Friend, 34f, 12f, 3f, 0.9f, 0.6f); e.Flash = 0.7f; }
         Fx.PopText(u.Pos + new Vector2(0, -60), found > 0 ? $"SCAN: {found} FOUND" : "SCAN PULSE", Pal.Friend, 20f);
         Audio.Play("v_scan", panX: PanOf(u.Pos));
+    }
+
+    /// MayWatch without the pop-up: the bar asks every frame.
+    bool WatchFree(Unit u) => CanWatch(u) && !u.HasStatus(StatusKind.Disoriented);
+
+    // ══════════════════ CAPSTONES ══════════════════
+    void IssueFury(Unit u)
+    {
+        if (!VerbReady(u, UpId.Fury) || u.Ammo <= 0) return;
+        u.Fury = 3; _refundedThisTurn.Add(u);       // grants do not add up: no flank refund, no SURGE on top
+        SpendVerb(u, UpId.Fury, 0);
+        Fx.PopText(u.Pos + new Vector2(0, -60), "FURY", Pal.Accent, 24f);
+        Fx.Shockwave(u.Pos, Pal.Accent, 60f, 6f, 5f, 0.9f, 0.4f); Fx.Burst(u.Pos, Pal.Accent, 24, 210f, 0.7f, 3.6f, true);
+        u.Flash = 1f; Fx.AddShake(4f);
+        Audio.Play("v_fury", panX: PanOf(u.Pos));
+    }
+
+    void FuryKill(Unit u)
+    {
+        u.Fury--; u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1);
+        u.FiredThisTurn = u.ThrewThisTurn = u.OneShot = false;
+        Fx.PopText(u.Pos + new Vector2(0, -60), u.Fury > 0 ? $"AGAIN: {u.Fury} LEFT" : "LAST ONE", Pal.Accent, 20f);
+        Fx.Shockwave(u.Pos, Pal.Accent, 40f, 6f, 4f, 0.8f, 0.3f);
     }
 }

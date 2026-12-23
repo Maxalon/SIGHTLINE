@@ -2018,6 +2018,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawCircleV(new Vector2(cx, cy + 6), 2f, c);
                 for (int i = 1; i <= 3; i++) Raylib.DrawRing(new Vector2(cx, cy + 6), i * 4.4f - 0.8f, i * 4.4f + 0.6f, 215, 325, 14, c);
                 break;
+            case "fury":         // three teeth
+                L(-8, 6, -5, -8); L(-5, -8, -2, 6); L(-2, 6, 1, -8); L(1, -8, 4, 6); L(4, 6, 8, -8); L(-9, 8, 9, 8, 2.4f);
+                break;
             case "rungun":       // two chevrons and the shot after them
                 L(-7, -5, -3, 0); L(-3, 0, -7, 5); L(-2, -5, 2, 0); L(2, 0, -2, 5); L(4, 0, 8, 0, 2.4f);
                 break;

@@ -15,6 +15,9 @@ public partial class Game
     /// The gain a verb must show before its cooldown is worth starting.
     static float VerbHold(UpId id) => id switch { UpId.Breach => 0.5f, UpId.RunAndGun => 0.6f, UpId.Shadow => 0.4f, UpId.DigIn => 0f, _ => 0.5f };
 
+    /// One use: a good moment early on, any fair one later.
+    float CapHold => MathF.Max(0.5f, 3.5f - 0.5f * _turnCount);
+
     /// Worth its price only while the others still have their shots.
     static bool IsSetupVerb(UpId id) => id is UpId.Breach or UpId.Flush or UpId.ScanPulse;
 
@@ -54,7 +57,7 @@ public partial class Game
 
     void PriceClassVerb(UpId id, Unit u, List<Unit> squad, List<(int x, int y, int n, float inc, float g)> tiles, float duck, Action<float, int, int, int, Unit> consider)
     {
-        float hold = VerbHold(id);
+        float hold = Upgrades.Of(id).Kind == UpKind.Capstone ? CapHold : VerbHold(id);
         var here = tiles.Find(t => t.x == u.X && t.y == u.Y);
         var mates = squad.Where(p => p != u && p.CanAct).ToList();
         var body = Players.Where(p => p.Alive && !p.Downed && p != u).ToList();
@@ -166,7 +169,7 @@ public partial class Game
             }
             case UpId.KillLane:
             {
-                if (!MayWatch(u) || u.HasStatus(StatusKind.Disoriented)) return;
+                if (!WatchFree(u)) return;
                 foreach (var t in tiles)
                 {
                     if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
@@ -202,7 +205,7 @@ public partial class Game
             }
             case UpId.DigIn:
             {
-                if (u.DugIn || !MayWatch(u)) return;
+                if (u.DugIn || !WatchFree(u)) return;
                 if (u.ActionsLeft >= 2 && FollowShot(u, out _) > 0) return;       // shoot first, dig after
                 float fire0 = Fire(); int ox = u.X, oy = u.Y;
                 foreach (var t in tiles)
@@ -251,6 +254,19 @@ public partial class Game
                 consider(v - hold, KVerb2, u.X, u.Y, null);
                 return;
             }
+            case UpId.Fury:
+            {
+                if (u.Ammo <= 0 || AttackSpent(u)) return;
+                // the odds that each kill hands over the next shot
+                var hits = Enemies.Where(e => SearchCanShoot(u, e)).Select(e => (v: SearchShotValue(u, u.X, u.Y, e, false), k: KillChance(u, e))).OrderByDescending(h => h.k).ToList();
+                if (hits.Count == 0) return;
+                float p = 1, extra = 0;
+                for (int i = 0; i < Math.Min(3, u.Ammo); i++) { if (i >= hits.Count) break; p *= hits[i].k; extra += p * (i + 1 < hits.Count && i + 1 < u.Ammo ? hits[i + 1].v : 1.6f); }
+                float now = FollowShot(u, out _), end = -WExposure * Incoming(u, u.X, u.Y, true, false, null) + here.g;
+                if (u.ActionsLeft >= 2) end = MathF.Max(end, duck);
+                consider(now + end + extra - hold, KCap, u.X, u.Y, null);
+                return;
+            }
             case UpId.RunAndGun:
             {
                 if (_refundedThisTurn.Contains(u) || u.Ammo <= 0 || u.FiredThisTurn) return;
@@ -268,6 +284,13 @@ public partial class Game
                 return;
             }
         }
+    }
+
+    float KillChance(Unit u, Unit e)
+    {
+        var o = SmartOdds(u, u.X, u.Y, e);
+        float pk = e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : e.Hp <= o.DmgMaxEff * 1.5f ? 0.25f * o.CritChance / 100f + 0.05f : 0f;
+        return pk * o.HitChance / 100f;
     }
 
     /// What a watch from where `u` stands is worth: up to `shots` hostiles that are likely to move in it.

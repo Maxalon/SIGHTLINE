@@ -409,6 +409,7 @@ public static partial class View3D
         void Tag(string s, Color c) => at.Y += Pill(s, at, c);
         if (u.OnOverwatch) Tag((u.OwBrace ? "BRC" : "OW") + (u.ExtraReacts > 0 ? $" x{Math.Min(u.Ammo, 1 + u.ExtraReacts)}" : ""), u.Team == Team.Enemy ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent);
         if (u.Shadowed > 0) Tag($"SHADOW {u.Shadowed}", Pal.Friend);
+        if (u.Fury > 0) Tag($"FURY {u.Fury}", Pal.Accent);
         if (u.DugIn) Tag("DUG IN", Pal.Good);
         if (u.Carrying != null) Tag("CARRY", Pal.Good);
         if (u.Hunkered) Tag("HUNKER", u.Team == Team.Enemy ? Pal.Foe : Pal.Good);
