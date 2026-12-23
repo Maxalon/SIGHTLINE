@@ -40,6 +40,6 @@ public static partial class Renderer
         Raylib.DrawCircleV(c, r, Raylib.Fade(Pal.Suspect, 0.14f));
         for (int k = 0; k < 6; k++) Raylib.DrawRing(c, r - 2, r + 2, k * 60 + t * 40, k * 60 + 42 + t * 40, 10, Raylib.Fade(Pal.Suspect, 0.9f));
         float w = Cfg.Measure("WARDED", 12, 1f).X;
-        Cfg.Text("WARDED", new Vector2((int)(c.X - w / 2), (int)(c.Y + r + 3)), 12, 1f, Pal.Suspect);
+        Cfg.Text("WARDED", new Vector2((int)(c.X - w / 2), (int)(c.Y + r + 12)), 12, 1f, Pal.Suspect);
     }
 }

@@ -203,7 +203,7 @@ public partial class Game
                 int m = 3 + seed % 8; var g = StageBoard(7000 + seed, m, Objective.Defend, seed % 3 * 4); boards++;
                 if (g.HoldLive) zones++; else continue;
                 var lead = g.Players.First(p => !p.IsVip); var walk = g.Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
-                if (g.HoldZone.Count >= 9 && g.HoldZone.All(t => walk[t.x, t.y] >= 0)) reach++;
+                if (g.HoldZone.Count >= 9 && g.HoldZone.All(t => walk[t.x, t.y] >= 0 && g.MainSite.RegionAt(t.x, t.y) == g.MainSite.RegionAt(g.MainSite.Seat.x, g.MainSite.Seat.y))) reach++;
                 // the counts, on a cleared zone with one of each to place
                 var a = g.HoldZone.OrderBy(t => t.x * 100 + t.y).First(); var b = g.HoldZone.OrderBy(t => t.x * 100 + t.y).Last();
                 foreach (var u in g.Players.Concat(g.Enemies).Where(u => g.InHold(u.X, u.Y))) (u.X, u.Y) = (0, 0);

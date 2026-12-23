@@ -33,8 +33,10 @@ public partial class Game
         HoldZone.Clear(); HeldRounds = 0; GroundLeft = GroundMax; _waveOwed = 0;
         if (!HoldGround || Objective != Objective.Defend || MainSite == null) return;
         var (sx, sy) = MainSite.Seat;
-        foreach (var (x, y) in MainSite.Tiles)
-            if (Util.ChebyDist(x, y, sx, sy) <= 2 && Grid.IsFloor(x, y)) HoldZone.Add((x, y));
+        // the seat's own room only, reaching further where the room is narrow: a wall never runs through the zone
+        var room = MainSite.Tiles.Where(t => MainSite.RegionAt(t.x, t.y) == MainSite.RegionAt(sx, sy) && Grid.IsFloor(t.x, t.y)).ToList();
+        for (int r = 2; r <= 4 && HoldZone.Count < 14; r++)
+            foreach (var t in room) if (Util.ChebyDist(t.x, t.y, sx, sy) <= r) HoldZone.Add(t);
     }
 
     /// What the zone looks like now. A downed soldier holds nothing; a routed or dormant hostile takes nothing.
