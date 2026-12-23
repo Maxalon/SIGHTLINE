@@ -200,6 +200,7 @@ public partial class Game
             _waveClearHandled = true;   // exactly once per cleared wave (see the field's comment)
             // BETWEEN-WAVE SUSTAIN: refill ammo + grenades and heal each survivor a chunk, so a
             // long stand is about attrition/positioning, not a slow bleed to zero.
+            foreach (var u in Players) if (u.Alive && u.Carrying != null) SetDown(u);    // everybody up on their own tile
             foreach (var u in Players)
             {
                 if (!u.Alive) continue;
@@ -234,7 +235,12 @@ public partial class Game
             bool beatPromote = Wave % 3 == 0;
             bool beatBoon = Wave % 5 == 0;
             if (beatPromote || beatBoon) _run.Report.Clear();   // fresh mid-stand report (no stale debrief)
-            if (beatPromote) _run.PromoteEligible();
+            if (beatPromote)
+            {
+                var green = Players.Where(u => u.UtilityIn(1) == ItemKind.None).ToList();
+                _run.PromoteEligible();
+                foreach (var u in green) if (u.UtilityIn(1) != ItemKind.None) u.RefillItems();     // the second pocket just opened
+            }
             if (beatBoon) _run.GenerateBoonOffer(endless: true);   // W1: no structurally-inert picks mid-stand
             if (_run.PendingPerks.Count > 0 || _run.PendingSpecs.Count > 0 || _run.BoonOffer.Count > 0)
             {
