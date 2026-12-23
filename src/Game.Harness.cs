@@ -1778,7 +1778,7 @@ public partial class Game
         best = -1; (int x, int y) aim = at;
         for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
             if (VerbTakes(v, u, x, y) && (v.Marks?.Invoke(this, u, x, y).Count() ?? 0) is int n && n > best) { best = n; aim = (x, y); }
-        if (v.At == Aimed.Self) aim = at;
+        if (v.At == Aimed.Self) aim = at; else if (v.At == Aimed.Lane) aim = (at.x + 5, at.y);
         ArmAt(v.Id, aim.x, aim.y);
         View3D.Pan = new Vector2(at.x + 2.5f - Grid.W * 0.5f, at.y + 0.5f - Grid.H * 0.5f);
     }

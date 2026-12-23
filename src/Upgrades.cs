@@ -37,7 +37,7 @@ public enum UpId : ushort
     Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
     Plating = 430, StimRig = 431, UtilityRig = 432,
     // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
-    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443,
+    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445,
 }
 
 public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
@@ -243,6 +243,10 @@ public static class Upgrades
             Classes: "RANGER", Flavour: "Make them pick a worse place.", Cd: 2, Rule: "Game.IssueFlush"),
         new(UpId.Shadow, UpKind.Verb, "SHD", "SHADOW", "unseen for 2 turns by anyone over 3 tiles away; your next shot is an ambush and ends it. 1 action", Tag.Stealth | Tag.Move,
             Classes: "RANGER", Flavour: "They will swear nobody was there.", Cd: 4, Rule: "Game.HiddenFrom"),
+        new(UpId.Pierce, UpKind.Verb, "PRC", "PIERCE", "one round through cover, walls and bodies: rolls to hit everyone on the line, and cover does not count. 1 action, 1 round", Tag.Long | Tag.Kill,
+            Classes: "SHARPSHOOTER", Flavour: "The wall was only ever a suggestion.", Cd: 3, Rule: "Game.IssuePierce"),
+        new(UpId.KillLane, UpKind.Verb, "KLN", "KILL LANE", "watch one way and fire at the first two moves in it, at full aim. Ends the turn", Tag.Watch | Tag.Still,
+            Classes: "SHARPSHOOTER", Flavour: "Pick a street. Own it.", Cd: 2, Rule: "Game.IssueKillLane"),
     };
 
     /// The rows of one kind a class can be offered, in table order.

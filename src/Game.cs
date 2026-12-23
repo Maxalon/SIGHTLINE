@@ -3506,7 +3506,7 @@ public partial class Game
             if (w.Team == Team.Enemy) Stats.RecordEnemyReaction();
             // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
             // is Stat.ReactAim, added in Combat.Resolve.
-            int reactMod = -10 + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
+            int reactMod = (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
             var res = Combat.Resolve(Grid, w, mover, reactMod);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
@@ -3530,6 +3530,7 @@ public partial class Game
             // by which point the mover has settled on the reacted-to tile.
             _anims.Insert(Math.Min(insertAt, _anims.Count), shot);
             insertAt++;
+            if (w.ExtraReacts > 0 && w.Ammo > 0) { w.ExtraReacts--; w.OnOverwatch = true; w.ReactedThisTurn = false; }   // one a tile: the loop is past this watcher
             if (res.Hit) predHp -= res.Damage;
             if (predHp <= 0) break;   // predicted dead: stop before another watcher spends its reaction
         }

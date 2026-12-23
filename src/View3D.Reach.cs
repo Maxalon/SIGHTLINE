@@ -154,6 +154,13 @@ public static partial class View3D
             if (!g.Grid.IsCover(x, y)) Corners(x, y, lo + 0.03f, 0.05f, 0.9f, 2.4f, c);
             else Box(x + 0.02f, y + 0.02f, x + 0.98f, y + 0.98f, lo, (g.Grid.Tiles[x, y] == TileType.HighCover ? HighH : LowH) + 0.05f);
         }
+        if (v.Through != null && g.TgtUnit is { } hit)
+        {
+            // through the wall and out of the other side, at the height of a chest
+            Vector3 a = new(u.X + 0.5f, TierH * g.Grid.HeightAt(u.X, u.Y) + 0.5f, u.Y + 0.5f), way = Vector3.Normalize(new Vector3(hit.X - u.X, 0, hit.Y - u.Y));
+            var b = a + way * v.Through(g, u);
+            Wire.Stroke(a, b, 9f, Fade(v.Ink(), 0.30f)); Wire.Stroke(a, b, 3f, c);
+        }
         if (v.Path != null)
         {
             var who = g.TgtUnit ?? u; Vector3 At(int x, int y) => new(x + 0.5f, TierH * g.Grid.HeightAt(x, y) + 0.10f, y + 0.5f);

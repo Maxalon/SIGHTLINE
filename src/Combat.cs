@@ -273,7 +273,7 @@ public static class Combat
         bool highGround = heightAdv > 0;
 
         // a DRONE attacks from above: it ignores the target's cover entirely (3.7)
-        bool ignoresCover = a.Cls == "DRONE";
+        bool ignoresCover = a.Cls == "DRONE" || a.Piercing;
 
         // SYNDICATE faction (enemy attacker only): "cover won't save you" — a Syndicate enemy
         // attacker sees over the target's LOW cover exactly as high ground does (negate it; HIGH

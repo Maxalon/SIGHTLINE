@@ -458,26 +458,26 @@ public static partial class Renderer
                 foreach (var w in watchers)
                 {
                     // P10: through the SHARED Game.WatchCovers (range + commanding LoS + cone).
-                    if (!g.WatchCovers(w, x, y)) continue;
+                    if (!g.WatchCovers(w, x, y) || w == plan && g.Arming.Reach > 0 && Util.TileDist(w.X, w.Y, x, y) > g.Arming.Reach) continue;
                     Raylib.DrawRectangleRec(ElevRect(g, x, y), wash);
                     break;
                 }
             }
         // cone-edge rays + a braced direction chevron at the soldier
         foreach (var w in watchers)
-            DrawConeRays(g, w, Pal.VipGold, pulse);
+            DrawConeRays(g, w, Pal.VipGold, pulse, w == plan ? g.Arming.Reach : 0);
         if (plan != null) { plan.OwFocused = false; plan.OwDirX = plan.OwDirY = 0; }
     }
 
     /// FUL-8: the cone-edge rays + direction chevron for a FOCUSED watcher — factored out of
     /// DrawFocusCones so the enemy PIKEMAN's foe-red lane draws the SAME vocabulary as the player's
     /// gold brace (it IS the same verb) and the two reads can never drift.
-    static void DrawConeRays(Game g, Unit w, Color baseCol, float pulse)
+    static void DrawConeRays(Game g, Unit w, Color baseCol, float pulse, int reach = 0)
     {
         float hlift = g.Grid.IsHigh(w.X, w.Y) ? ElevLift : 0f;
         var c = w.Pos - new Vector2(0, hlift);
         float ang = MathF.Atan2(w.OwDirY, w.OwDirX);
-        float len = w.Weapon.MaxRange * Cfg.Tile;
+        float len = (reach > 0 ? reach : w.Weapon.MaxRange) * Cfg.Tile;
         Color edge = Raylib.Fade(baseCol, 0.30f + 0.15f * pulse);
         for (int s = -1; s <= 1; s += 2)
         {

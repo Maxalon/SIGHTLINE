@@ -305,11 +305,14 @@ public class Unit
     public bool CapUsed;        // the capstone's one use this mission is gone
     public bool OneShot;        // RUN & GUN: one shot this turn, the bought action is for moving
     public int Shadowed;        // SHADOW: turns left in which nobody further than Game.ShadowSight sees this soldier
+    public bool Piercing;       // true only while a PIERCE shot is weighed or rolled: cover does not count
+    public int ExtraReacts;     // reactions left after the next one (KILL LANE, FINAL FIRE); each still costs a round
+    public bool LaneAim;        // KILL LANE: no reaction penalty
     UpId InUps(int from, int to) { foreach (var id in Ups) if ((int)id >= from && (int)id < to) return id; return UpId.None; }
     public UpId Verb2 => InUps(440, 460);
     public UpId Capstone => InUps(460, 480);
     /// Everything a second verb or capstone leaves on a soldier that does not outlive the turn or the soldier's legs.
-    public void ClearVerbStances() { OneShot = false; Shadowed = 0; }
+    public void ClearVerbStances() { OneShot = false; Shadowed = 0; ExtraReacts = 0; LaneAim = false; }
     public void ResetVerbs() { VerbCd = 0; CapUsed = false; ClearVerbStances(); }
 
     public bool Slipstreaming;  // ranger SLIPSTREAM: this soldier's current free move is silent (no overwatch
@@ -832,7 +835,7 @@ public class Unit
     {
         if (AbilityCd > 0) AbilityCd--;   // signature ability cools down one of THIS unit's turns
         if (VerbCd > 0) VerbCd--;
-        OneShot = false; if (Shadowed > 0) Shadowed--;
+        OneShot = LaneAim = false; ExtraReacts = 0; if (Shadowed > 0) Shadowed--;
         if (Routed > 0) Routed--;         // UNDERTOW W3: a routed pod rallies one turn at a time
         ActionsLeft = 2;
         OnOverwatch = false;

@@ -120,6 +120,18 @@ public partial class Game
             f2.Y = 7; Must(g.CanTarget(f2, u), "SHADOW: unseen at two tiles"); g.EnemyObserve(); Must(u.Shadowed == 0 && g.Mind(1).InSight.Contains(u), "SHADOW: walked past");
             g.Enemies.Remove(f2); u.Shadowed = 2; u.BeginTurn(); Must(u.Shadowed == 1, "SHADOW: gone after a turn"); g.IssueShoot(f1); Play(); Must(u.Shadowed == 0, "SHADOW: a shot keeps it");
             u.Shadowed = 2; u.BeginTurn(); u.BeginTurn(); Must(u.Shadowed == 0, "SHADOW: for ever");
+            // ── PIERCE ──
+            Scene(UpId.Pierce); g.Grid.SetEdgeV(8, 5, EdgeKind.High); f1 = Foe(9, 5); f2 = Foe(12, 5); var off = Foe(12, 7); u.Aim = 300; am = u.Ammo;
+            Must(!g.CanTarget(u, f1) && g.PierceOk(u, f1), "PIERCE: the wall stops it");
+            Must(VerbRow("pierce").Marks(g, u, 9, 5).Count() == 2 && g.PierceOdds(u, f1).CoverLevel == 0, "PIERCE: preview");
+            Use(9, 5); Must(f1.Hp < 30 && f2.Hp < 30 && off.Hp == 30 && u.Ammo == am - 1 && u.ActionsLeft == 1 && u.FiredThisTurn && !u.Piercing, $"PIERCE: {f1.Hp} {f2.Hp} {off.Hp}");
+            // ── KILL LANE ──
+            Scene(UpId.KillLane); u.Aim = 300; f1 = Foe(10, 5, 60); am = u.Ammo; Use(10, 5);
+            Must(u.OnOverwatch && u.OwFocused && u.ActionsLeft == 0, "KILL LANE: no watch"); g.Phase = Phase.EnemyTurn;
+            g.EnqueuePath(f1, new List<(int, int)> { (10, 4), (10, 5), (10, 6) }, Team.Enemy); Play();
+            Must(u.Ammo == am - 2 && !u.OnOverwatch, $"KILL LANE: fired {am - u.Ammo} times");
+            Scene(UpId.KillLane); u.Aim = 300; f1 = Foe(5, 9, 60); am = u.Ammo; Use(10, 5); g.Phase = Phase.EnemyTurn; g.EnqueuePath(f1, new List<(int, int)> { (5, 10), (4, 10) }, Team.Enemy); Play();
+            Must(u.Ammo == am, "KILL LANE: fired outside the lane"); u.BeginTurn(); Must(u.ExtraReacts == 0 && !u.LaneAim, "KILL LANE: carries over");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -149,6 +161,8 @@ public partial class Game
             case UpId.Breach: g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.SetCoverHp(7, 5); Foe(8, 5); return (7, 5);
             case UpId.Flush: Foe(8, 5); return (8, 5);
             case UpId.Shadow: Foe(10, 5); return (u.X, u.Y);
+            case UpId.Pierce: g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.SetCoverHp(7, 5); Foe(9, 5); Foe(12, 5); return (9, 5);
+            case UpId.KillLane: Foe(10, 5); return (10, 5);
             default: return (u.X, u.Y);
         }
     }

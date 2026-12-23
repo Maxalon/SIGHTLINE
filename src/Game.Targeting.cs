@@ -31,6 +31,10 @@ public sealed class TargetVerb
     public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Tiles;
     /// The way it sends its target, or its owner.
     public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Path;
+    /// It goes on past its target, in tiles: draws the whole line.
+    public Func<Game, Unit, float> Through;
+    /// How far a lane reaches, 0 = the weapon's range.
+    public int Reach;
     /// Walls it takes down.
     public Func<Game, Unit, int, int, IEnumerable<Grid.EdgeRef>> Walls;
     /// Everybody it touches that the operator can see, and what happens to them, in a word.

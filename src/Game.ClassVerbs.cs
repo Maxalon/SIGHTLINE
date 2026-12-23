@@ -94,6 +94,25 @@ public partial class Game
             Marks = (g, u, x, y) => new[] { (u, "UNSEEN, 2 TURNS") }.Concat(g.SeenFoes.Where(e => e.Active && g.EnemySeesTile(e, u.X, u.Y)).Select(e => (e, "LOSES YOU"))),
             Hint = (g, u) => "SHADOW: [7] again or click. Unseen for 2 turns unless a foe comes within 3 or you attack.",
         },
+        new()
+        {
+            Id = "pierce", Up = UpId.Pierce, Slot = "verb2", At = Aimed.Foe, Ink = () => Pal.VipGold,
+            Can = (g, u) => g.VerbReady(u, UpId.Pierce) && u.Ammo > 0 && !g.AttackSpent(u),
+            Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.PierceOk(u, e),
+            Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssuePierce(u, e); },
+            Through = (g, u) => g.LineEnd(u, g.TgtX, g.TgtY),
+            Marks = (g, u, x, y) => g.OnLine(u, x, y).Where(Vision.Shows).Select(e => (e, $"{g.PierceOdds(u, e).HitChance}%")),
+            Hint = (g, u) => "PIERCE: click a foe. The round goes through everything on the line; cover does not count.",
+        },
+        new()
+        {
+            Id = "killlane", Up = UpId.KillLane, Slot = "verb2", At = Aimed.Lane, Ink = () => Pal.VipGold,
+            Can = (g, u) => g.VerbReady(u, UpId.KillLane) && g.MayWatch(u),
+            Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
+            Do = (g, u, x, y) => g.IssueKillLane(u, x - u.X, y - u.Y),
+            Marks = (g, u, x, y) => new[] { (u, u.Ammo > 1 ? "2 SHOTS" : "1 SHOT: RELOAD FIRST") },
+            Hint = (g, u) => $"KILL LANE: click the way to watch. Fires at the first two moves in the lane, +{Combat.FocusOwAim} aim. Ends the turn.",
+        },
     };
 
     // ══════════════════ ASSAULT ══════════════════
@@ -272,5 +291,100 @@ public partial class Game
         Fx.Burst(u.Pos, Pal.Friend, 16, 60f, 0.8f, 2.4f, true);
         Audio.Play("v_shadow", panX: PanOf(u.Pos));
         EnemyObserve();
+    }
+
+    // ══════════════════ SHARPSHOOTER ══════════════════
+    bool PierceOk(Unit u, Unit e) => VerbReady(u, UpId.Pierce) && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e)
+        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange;
+    bool Hostile(Unit e) => e.Alive && e.Team == Team.Enemy && !(e == Vip && CaptiveLocked);
+
+    /// How far the line from `u` through (tx,ty) runs before it leaves the board or the weapon's range.
+    float LineEnd(Unit u, int tx, int ty)
+    {
+        var d = Vector2.Normalize(new Vector2(tx - u.X, ty - u.Y) + new Vector2(0.0001f, 0)); float r = 0;
+        while (r < u.Weapon.MaxRange && Grid.InBounds((int)MathF.Round(u.X + d.X * (r + 0.5f)), (int)MathF.Round(u.Y + d.Y * (r + 0.5f)))) r += 0.5f;
+        return r;
+    }
+
+    /// Hostiles within half a tile of that line, nearest first.
+    List<Unit> OnLine(Unit u, int tx, int ty)
+    {
+        var d = Vector2.Normalize(new Vector2(tx - u.X, ty - u.Y) + new Vector2(0.0001f, 0));
+        float Along(Unit e) => (e.X - u.X) * d.X + (e.Y - u.Y) * d.Y;
+        return Enemies.Where(e => Hostile(e) && !Warded(e) && Along(e) > 0.5f && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange
+            && MathF.Abs((e.X - u.X) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f).OrderBy(Along).ToList();
+    }
+
+    ShotOdds PierceOdds(Unit u, Unit e) { u.Piercing = true; try { return RushedOdds(u, Combat.ComputeOdds(Grid, u, e)); } finally { u.Piercing = false; } }
+    static ShotOdds RushedOdds(Unit u, ShotOdds o)
+    {
+        if (u.FiredThisTurn && !u.HasPerk(Perk.Gunslinger)) o.HitChance = Util.Clamp(o.HitChance + SnapAim, 1, 95);
+        return o;
+    }
+
+    /// The part of every shot-like verb that is the same: the round, the noise, and who it wakes. Returns the aim a rushed shot loses.
+    int OpenFire(Unit u, Unit at, int rounds)
+    {
+        if (SquadConcealed) BreakConcealment(u, at, u.HasMod(WeaponMod.Suppressor));
+        int mod = u.FiredThisTurn && !u.HasPerk(Perk.Gunslinger) ? SnapAim : 0;
+        u.Ammo = Math.Max(0, u.Ammo - rounds); u.FiredThisTurn = true; u.MovedAfterFire = false;
+        return mod;
+    }
+    void CloseFire(Unit u, IEnumerable<Unit> hit)
+    {
+        u.Steady = false; u.FiredFromConcealment = false;
+        EnemyHear(u, u.X, u.Y);
+        foreach (int pod in hit.Where(e => !e.Active).Select(e => e.PodId).Distinct().ToList()) ActivatePod(pod);
+    }
+
+    void IssuePierce(Unit u, Unit e)
+    {
+        using var _t = Truth();
+        if (!PierceOk(u, e)) return;
+        var line = OnLine(u, e.X, e.Y); int tx = e.X, ty = e.Y;
+        int mod = OpenFire(u, e, 1);
+        u.Piercing = true;
+        var shots = line.Select(d => (d, res: Combat.Resolve(Grid, u, d, mod))).ToList();
+        u.Piercing = false;
+        SpendVerb(u, UpId.Pierce, 1);
+        Enqueue(new VerbAnim(g => g.PierceFx(u, tx, ty), 0.16f), Team.Player);
+        foreach (var (d, res) in shots) Enqueue(new ShotAnim(u, d, res) { Quick = true }, Team.Player);
+        CloseFire(u, line);
+    }
+
+    void PierceFx(Unit u, int tx, int ty)
+    {
+        var d = Vector2.Normalize(new Vector2(tx - u.X, ty - u.Y) + new Vector2(0.0001f, 0)); float len = LineEnd(u, tx, ty) * Cfg.Tile;
+        u.Facing = MathF.Atan2(d.Y, d.X); u.RecoilAnim = 1f;
+        Fx.Muzzle(u.Pos, d, Pal.VipGold);
+        Fx.AtPlace(() =>
+        {
+            Fx.ImpactStreak(u.Pos + d * len, d, Pal.VipGold, len, 7f, 0.9f, 0.45f);
+            Fx.TracerWake(u.Pos + d * 16f, u.Pos + d * len, Pal.VipGold, 14, 3.2f, 0.5f);
+            // where it goes through something solid
+            int px = u.X, py = u.Y;
+            for (float r = 0.5f; r < len / Cfg.Tile; r += 0.5f)
+            {
+                int x = (int)MathF.Round(u.X + d.X * r), y = (int)MathF.Round(u.Y + d.Y * r);
+                if ((x, y) == (px, py) || !Grid.InBounds(x, y)) continue;
+                if (Grid.IsCover(x, y) || Grid.EdgeBetween(px, py, x, y) != EdgeKind.None) { var at = Util.TileCenter(x, y); Fx.DirSparks(at, d, Pal.VipGold, 9, 260f, 0.5f, 3f); Fx.Burst(at, Pal.RGBA(150, 160, 175), 6, 120f, 0.5f, 3f); }
+                (px, py) = (x, y);
+            }
+        });
+        Fx.AddShake(7f); AddHitStop(0.04f);
+        Audio.Play("v_pierce", panX: PanOf(u.Pos));
+    }
+
+    void IssueKillLane(Unit u, int dx, int dy)
+    {
+        using var _t = Truth();
+        if (!VerbReady(u, UpId.KillLane) || !MayWatch(u) || dx == 0 && dy == 0) return;
+        SetWatch(u); u.OwFocused = true; u.OwDirX = dx; u.OwDirY = dy; u.ExtraReacts = 1; u.LaneAim = true;
+        SpendVerb(u, UpId.KillLane, u.ActionsLeft);
+        u.Facing = MathF.Atan2(dy, dx);
+        Fx.PopText(u.Pos + new Vector2(0, -30), "KILL LANE", Pal.VipGold, 20f);
+        var d = Vector2.Normalize(new Vector2(dx, dy));
+        for (int i = 1; i <= 3; i++) Fx.Shockwave(u.Pos + d * (i * 26f), Pal.VipGold, 4f, 13f, 2.4f, 0.7f, 0.25f + i * 0.08f);
+        Audio.Play("v_lane", panX: PanOf(u.Pos));
     }
 }

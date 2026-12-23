@@ -212,9 +212,10 @@ public partial class Game
     }
 
     /// What a shot at `e` from (x,y) is worth: damage, progress towards removing the gun, the kill.
-    float SearchShotValue(Unit u, int x, int y, Unit e, bool rushed)
+    float SearchShotValue(Unit u, int x, int y, Unit e, bool rushed, int mod = 0)
     {
         var o = SmartOdds(u, x, y, e);
+        if (mod != 0) o.HitChance = Util.Clamp(o.HitChance + mod, 1, 95);
         if (rushed && !u.HasPerk(Perk.Gunslinger)) o.HitChance = Util.Clamp(o.HitChance + SnapAim, 1, 95);
         float ed = Math.Min(Combat.ExpectedDamage(e, o), e.Hp);
         float pk = e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : e.Hp <= o.DmgMaxEff * 1.5f ? 0.25f * o.CritChance / 100f + 0.05f : 0f;

@@ -296,6 +296,8 @@ public class ShotAnim : Anim
     // UNDERTOW W2: a BRACE reaction. On a hit this shot STAGGERS the target (zeroes its remaining
     // actions this turn) instead of trying to kill it — set when the reacting soldier was braced.
     public bool Stagger;
+    /// One round of several from the same order: no wind-up, and the next follows at once.
+    public bool Quick;
 
     // A shot reads as a 3-beat: a brief WIND-UP (anticipation — reticle snaps in, muzzle
     // charges) -> FIRE (muzzle/tracer/impact land) -> SETTLE. The wind-up is kept short so
@@ -314,8 +316,8 @@ public class ShotAnim : Anim
     // the beam and the settle are laid out FROM the fire beat, so a longer wind-up shifts them
     // instead of eating them: plain 0.14 -> 0.34 -> 0.52 exactly as before; reaction 0.30 -> 0.50
     // -> 0.68. Windless keeps Total so the harness's frame counts do not move.
-    float BeamEndAt => FireAt + 0.20f;
-    float TotalAt => _windless ? Total : FireAt + 0.38f;
+    float BeamEndAt => FireAt + (Quick ? 0.14f : 0.20f);
+    float TotalAt => _windless ? Total : FireAt + (Quick ? 0.14f : 0.38f);
     float _t;
     bool _applied;
     Vector2 _impact;
@@ -326,7 +328,7 @@ public class ShotAnim : Anim
 
     // effective fire time — under AutoPlay the wind-up anticipation is dropped so headless
     // runs don't slow (the visual beat is purely for a human watching).
-    float FireAt => _windless ? 0.04f : Fire;
+    float FireAt => _windless || Quick ? 0.04f : Fire;
     /// THE BEAT — harness reads (FEELTEST leg e): when the round leaves and when the anim ends,
     /// as this instance will actually play them (OnStart decides windless / reaction).
     public float FireAtSecs => FireAt;

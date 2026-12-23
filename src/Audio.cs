@@ -400,6 +400,20 @@ public static partial class Audio
             Tone(b, 392, 0, 0.40f, Wv.Sine, 0.26f, slideTo: 147, atk: 0.02f, dec: 2.8f, tilt: 1200f);
             Tone(b, 588, 0.04f, 0.30f, Wv.Sine, 0.10f, slideTo: 220, atk: 0.02f, dec: 3f, tilt: 1200f);
         });
+        // the long rifle with nothing in its way: a hard crack, then the note of what it went through
+        Reg("v_pierce", 0.62f, -6f, b => {
+            Click(b, 0, 0.40f, tone: 2900, bright: 12000, len: 0.0022f);
+            Noise(b, 0, 0.12f, 0.46f, fc: 4200, poles: 2, bodyHz: 820, bodyQ: 1.6f, bodyMix: 1f, dec: 6f);
+            Tone(b, 165, 0, 0.18f, Wv.Saw, 0.30f, slideTo: 70, atk: 0.001f, dec: 4.5f, tilt: 1700f);
+            Tone(b, 1245, 0.05f, 0.46f, Wv.Sine, 0.10f, slideTo: 1175, atk: 0.004f, dec: 2.8f);
+        });
+        // a bolt home, then the bipod
+        Reg("v_lane", 0.40f, -10f, b => {
+            Click(b, 0, 0.34f, tone: 1500, bright: 7000, len: 0.0034f);
+            Noise(b, 0.10f, 0.06f, 0.30f, fc: 2100, poles: 2, bodyHz: 620, bodyQ: 2.0f, bodyMix: 1.1f, dec: 7f);
+            Click(b, 0.18f, 0.40f, tone: 1050, bright: 5200, len: 0.0040f);
+            Tone(b, 220, 0.18f, 0.18f, Wv.Saw, 0.16f, atk: 0.002f, dec: 4f, tilt: 1300f);
+        });
         // TICK — objective progress (HACK +1 / CHARGE SET / BEACON SET / INTEL). Was `reload`.
         // A clean data blip: one high sine, almost no body, nothing that could be mistaken for a
         // weapon or a footfall. It is the sound of a number going up.
@@ -1123,7 +1137,7 @@ public static partial class Audio
                                  "miss", "over", "death", "turn", "win", "lose",
                                  "react", "boom", "flash", "heal", "smoke",     // THE BEAT
                                  "alert", "alarm", "ambush", "ability", "tick",
-                                 "v_breach", "v_rungun", "v_flush", "v_shadow",
+                                 "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane",
                                  "ui_ok", "ui_no", "turn_enemy" };             // THE CUE MAP
             foreach (var id in gameIds)
                 if (!_recipes.ContainsKey(id)) return $"AUDIOTEST: FAIL missing game cue '{id}'";
@@ -1194,7 +1208,7 @@ public static partial class Audio
         "boom","flash","smoke","heal",                       // THE BEAT: ordnance + aid
         "alert","alarm","ambush",                            // THE CUE MAP: threat beats
         "select","move","reload","hunker","turn","turn_enemy","win","lose",
-        "v_breach","v_rungun","v_flush","v_shadow",                              // second verbs and capstones
+        "v_breach","v_rungun","v_flush","v_shadow","v_pierce","v_lane",                              // second verbs and capstones
         "ability","tick","ui_ok","ui_no",                    // THE CUE MAP: verbs, progress, the shop
 
         "st_kill","st_lastkill","st_victory","st_lose","st_squadwipe",
@@ -1561,7 +1575,7 @@ public static partial class Audio
         ("WEAPONS",  new[] { "w_rifle", "w_shotgun", "w_sniper", "w_lmg", "w_smg", "shoot" }),
         ("COMBAT",   new[] { "hit", "crit", "miss", "over", "react", "death" }),
         ("FIELD",    new[] { "boom", "flash", "smoke", "heal" }),   // THE BEAT: ordnance + aid
-        ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow" }),
+        ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane" }),
         ("THREAT",   new[] { "alert", "alarm", "ambush", "turn_enemy" }),   // THE CUE MAP: the opponent's tells
         ("UI",       new[] { "select", "move", "reload", "hunker", "ability", "tick",
                              "ui_ok", "ui_no", "turn", "win", "lose" }),
@@ -1606,6 +1620,8 @@ public static partial class Audio
         "v_breach"    => "a charge opens a wall",
         "v_rungun"    => "one more action",
         "v_flush"     => "a burst to make one run",
+        "v_pierce"    => "one round through everything",
+        "v_lane"      => "a lane held twice",
         "v_shadow"    => "a ranger drops out of sight",
         "ui_ok"       => "a purchase goes through",
         "ui_no"       => "a purchase is refused",

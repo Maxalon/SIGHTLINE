@@ -142,6 +142,43 @@ public partial class Game
                 consider(best - hold, KVerb2, u.X, u.Y, null);
                 return;
             }
+            case UpId.Pierce:
+            {
+                if (u.Ammo <= 0 || AttackSpent(u)) return;
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
+                    bool stay = (t.x, t.y) == (u.X, u.Y); int ox = u.X, oy = u.Y; float best = 0; Unit at = null;
+                    u.X = t.x; u.Y = t.y; u.Piercing = true;
+                    foreach (var e in Enemies)
+                    {
+                        if (!RealFoe(e) || !e.Active && e != Hvt || !PierceOk(u, e)) continue;
+                        float v = OnLine(u, e.X, e.Y).Where(o => o.Active).Sum(o => SearchShotValue(u, t.x, t.y, o, u.FiredThisTurn));
+                        if (v > best) { best = v; at = e; }
+                    }
+                    u.Piercing = false; u.X = ox; u.Y = oy;
+                    if (at == null) continue;
+                    float end = -WExposure * Incoming(u, t.x, t.y, true, false, null) + t.g;
+                    if (u.ActionsLeft - t.n >= 2) end = MathF.Max(end, duck);
+                    consider(best + end - hold - 0.3f * t.n, stay ? KVerb2 : 1, stay ? at.X : t.x, stay ? at.Y : t.y, null);
+                }
+                return;
+            }
+            case UpId.KillLane:
+            {
+                if (!MayWatch(u) || u.HasStatus(StatusKind.Disoriented)) return;
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
+                    bool stay = (t.x, t.y) == (u.X, u.Y); int ox = u.X, oy = u.Y; u.X = t.x; u.Y = t.y;
+                    float best = 0; Unit at = null;
+                    foreach (var e in Enemies)
+                        if (e.Alive && e.Active && WatchLane(u, e.X, e.Y, 2, 0) is var v && v > best) { best = v; at = e; }
+                    u.X = ox; u.Y = oy;
+                    if (at != null) consider(best + t.inc + t.g - hold - 0.4f * t.n, stay ? KVerb2 : 1, stay ? at.X : t.x, stay ? at.Y : t.y, null);
+                }
+                return;
+            }
             case UpId.RunAndGun:
             {
                 if (_refundedThisTurn.Contains(u) || u.Ammo <= 0 || u.FiredThisTurn) return;
@@ -159,6 +196,21 @@ public partial class Game
                 return;
             }
         }
+    }
+
+    /// What a watch from where `u` stands is worth: up to `shots` hostiles that are likely to move in it.
+    float WatchLane(Unit u, int tx, int ty, int shots, int mod)
+    {
+        var v = new List<float>(); int dx = tx - u.X, dy = ty - u.Y;
+        foreach (var e in Enemies)
+        {
+            if (!e.Alive || !e.Active || e.Pinned > 0 || (dx != 0 || dy != 0) && !InConeDir(u.X, u.Y, dx, dy, e.X, e.Y)) continue;
+            float d = Util.TileDist(u.X, u.Y, e.X, e.Y); if (d > u.Weapon.MaxRange + e.Mobility) continue;
+            bool seen = d <= u.Weapon.MaxRange && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y);
+            v.Add(SearchShotValue(u, u.X, u.Y, e, false, mod) * (seen ? 0.45f : 0.25f));      // it may stay put, or come another way
+        }
+        v.Sort((a, b) => b.CompareTo(a));
+        return v.Take(Math.Min(shots, u.Ammo)).Sum();
     }
 
     float ShotFrom(Unit u, int x, int y, out Unit at)
