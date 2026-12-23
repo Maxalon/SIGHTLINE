@@ -38,10 +38,11 @@ public partial class Game
                     tiles++; share[Math.Clamp(gr.Height[x, y], 0, 3)]++; if (gr.Height[x, y] > 0) raised++;
                     if (gr.IsFloor(x, y) && (to[x, y] < 0 || back[x, y] < 0) && gr.Height[x, y] > 0) Fail($"{at}: ({x},{y}) is up there and nobody can get to it or away");
                     var w = gr.Ways[x, y]; if (w == WayUp.None) continue;
-                    var (dx, dy) = Grid.WayDir(w); int rise = gr.HeightAt(x + dx, y + dy) - gr.Height[x, y];
+                    var (dx, dy) = Grid.WayDir(w); var top = gr.Slab != null && gr.InBounds(x + dx, y + dy) && gr.Up[x + dx, y + dy] > 0 ? (x: gr.Up[x + dx, y + dy], y: y + dy) : (x: x + dx, y: y + dy);   // a stair or a ladder may lead onto a floor
+                    int rise = gr.LevelAt(top.x, top.y) - gr.Height[x, y];
                     if (w >= WayUp.LadderE) ladders++; else ramps++;
                     if (rise < 1 || w <= WayUp.RampN && rise != 1) Fail($"{at}: the way at ({x},{y}) goes nowhere");
-                    if (!gr.IsFloor(x, y) || !gr.IsFloor(x + dx, y + dy)) Fail($"{at}: the way at ({x},{y}) is blocked");
+                    if (!gr.IsFloor(x, y) || !gr.IsFloor(top.x, top.y)) Fail($"{at}: the way at ({x},{y}) is blocked");
                 }
                 if (raised == 0) Fail($"{at}: nothing is raised");
                 // two ways up: with any one closed, the top of every piece can still be walked to

@@ -1736,7 +1736,7 @@ public partial class Game
         var bits = spec.Split(':');
         foreach (var p in Players.Where(p => !p.IsVip)) if (bits.Length > 1 && int.TryParse(bits[1], out int r)) { p.Rank = r; p.RefillItems(); }
         var v = VerbRow(bits[0]);
-        if (v != null && v.Up != UpId.None) { DebugClassVerb(v); return; }
+        if (v != null && v.Up != UpId.None) { DebugClassVerb(v, bits.Contains("up")); return; }
         var u = Players.FirstOrDefault(p => p.Alive && !p.IsVip && (bits[0] != "grapple" || p.Cls == "ASSAULT"));
         Selected = u; if (u == null || v == null) return;
         if (v.At == Aimed.Foe)
@@ -1750,8 +1750,8 @@ public partial class Game
     }
 
     /// The same for a second verb or a capstone: a soldier of its class, hostiles in front of them, and the
-    /// legal tile that touches the most. SIGHTLINE_ARMSHOT=<row>:<rank>:use also gives the order (ShotUse).
-    void DebugClassVerb(TargetVerb v)
+    /// legal tile that touches the most. SIGHTLINE_ARMSHOT=<row>:<rank>:use also gives the order (ShotUse); :up stands them on an upper floor.
+    void DebugClassVerb(TargetVerb v, bool upstairs)
     {
         var row = Upgrades.Of(v.Up); SquadConcealed = false; DebugWakeAll();
         var live = Players.Where(p => p.Alive && !p.IsVip).ToList();
@@ -1767,6 +1767,9 @@ public partial class Game
             int near = 0; for (int dx = 1; dx <= 3; dx++) for (int dy = -1; dy <= 1; dy++) if (Grid.IsCover(x + dx, y + dy)) near++;
             int s = near * 3 - Math.Abs(x - cx) - Math.Abs(y - cy) + 60; if (s > best) { best = s; at = (x, y); }
         }
+        if (upstairs && Sites.FirstOrDefault(b => b.Upper != null)?.Upper is { } up)
+            at = up.Tiles.Where(t => Grid.IsFloor(t.x, t.y)).OrderByDescending(t => up.Tiles.Count(q => q.y == t.y && q.x > t.x && q.x <= t.x + 6 && Grid.IsFloor(q.x, q.y))).First();
+        else if (upstairs) Console.WriteLine("ARMSHOT no floor here");
         void Move(Unit m, int x, int y)
         {
             for (int r = 0; r < 5; r++) for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++)
@@ -1782,11 +1785,11 @@ public partial class Game
         }
         Vision.Refresh(Grid, Players); RefreshContacts(); Selected = u; RecomputeMoveCost();
         best = -1; (int x, int y) aim = at;
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
             if (VerbTakes(v, u, x, y) && (v.Marks?.Invoke(this, u, x, y).Count() ?? 0) is int n && n > best) { best = n; aim = (x, y); }
         if (v.At == Aimed.Self) aim = at; else if (v.At == Aimed.Lane) aim = (at.x + 5, at.y);
         ArmAt(v.Id, aim.x, aim.y);
-        View3D.Pan = new Vector2(at.x + 2.5f - Grid.W * 0.5f, at.y + 0.5f - Grid.H * 0.5f);
+        View3D.Pan = new Vector2(Atlas.X(at.x) + 2.5f - Grid.W * 0.5f, at.y + 0.5f - Grid.H * 0.5f);
     }
 
     public void ShotUse() { if (Arming != null) CommitVerb(HoverX, HoverY); }

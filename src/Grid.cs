@@ -53,6 +53,7 @@ public partial class Grid
         EdgeV = new EdgeKind[W + 1, H];
         EdgeH = new EdgeKind[W, H + 1];
         Ways = new WayUp[W, H];
+        Atlas.Clear();
         ClearCoverSeeds();
     }
 
@@ -92,7 +93,7 @@ public partial class Grid
     public void RefreshGroundFlags()
     {
         AnyFoliage = AnyIce = AnyVent = AnyRift = AnySand = false;
-        for (int x = 0; x < W; x++)
+        for (int x = 0; x < AW; x++)
             for (int y = 0; y < H; y++)
                 switch (Ground[x, y])
                 {
@@ -122,7 +123,7 @@ public partial class Grid
 
     public void ClearCoverSeeds()
     {
-        for (int x = 0; x < W; x++)
+        for (int x = 0; x < AW; x++)
             for (int y = 0; y < H; y++) CoverSeed[x, y] = NoSeed;
     }
 
@@ -135,11 +136,11 @@ public partial class Grid
         var run = new List<int>(32);
         var frontier = new List<int>(32);
         for (int y0 = 0; y0 < H; y0++)                 // scan in linear-index order, so the first
-            for (int x0 = 0; x0 < W; x0++)             // tile of a run IS the run's minimum index
+            for (int x0 = 0; x0 < AW; x0++)             // tile of a run IS the run's minimum index
             {
                 if (Tiles[x0, y0] == TileType.Floor || CoverSeed[x0, y0] != NoSeed) continue;
                 var tt = Tiles[x0, y0]; int hh = Height[x0, y0];
-                int seed = y0 * W + x0;
+                int seed = y0 * AW + x0;
                 int adopt = int.MaxValue;
                 run.Clear(); frontier.Clear();
                 CoverSeed[x0, y0] = Pending;           // marked, so the walk terminates — and so a
@@ -148,7 +149,7 @@ public partial class Grid
                 while (frontier.Count > 0)
                 {
                     int cur = frontier[frontier.Count - 1]; frontier.RemoveAt(frontier.Count - 1);
-                    int cx = cur % W, cy = cur / W;
+                    int cx = cur % AW, cy = cur / AW;
                     for (int d = 0; d < 4; d++)
                     {
                         int nx = cx + (d == 0 ? -1 : d == 1 ? 1 : 0);
@@ -160,7 +161,7 @@ public partial class Grid
                         if (ns == NoSeed)
                         {
                             CoverSeed[nx, ny] = Pending;
-                            run.Add(ny * W + nx); frontier.Add(ny * W + nx);
+                            run.Add(ny * AW + nx); frontier.Add(ny * AW + nx);
                             continue;
                         }
                         // ADOPT: a tile that appears mid-mission JOINS the volume it is touching
@@ -176,7 +177,7 @@ public partial class Grid
                     }
                 }
                 int final = adopt != int.MaxValue ? adopt : seed;
-                foreach (int i in run) CoverSeed[i % W, i / W] = final;
+                foreach (int i in run) CoverSeed[i % AW, i / AW] = final;
             }
     }
 
@@ -195,7 +196,7 @@ public partial class Grid
     /// wall stood would otherwise inherit mission 1's identity.
     public void ResetCoverHp()
     {
-        for (int x = 0; x < W; x++)
+        for (int x = 0; x < AW; x++)
             for (int y = 0; y < H; y++) CoverHp[x, y] = MaxCoverHp(x, y);
         ResetEdgeHp();          // P40: walls charge with the blocks, by the same call
         ClearCoverSeeds();
@@ -224,7 +225,7 @@ public partial class Grid
     /// dominant-side pick so heavy fire chips the right frontal block.
     public (int x, int y)? CoverTile(int tx, int ty, int fx, int fy)
     {
-        int dx = fx - tx, dy = fy - ty;
+        int dx = Atlas.Dx(tx, fx), dy = fy - ty;
         bool diagonal = dx != 0 && dy != 0 && Math.Abs(dx) == Math.Abs(dy);
         (int, int)? pick = null; int best = 0;
         void Consider(int sx, int sy)
@@ -244,9 +245,9 @@ public partial class Grid
     // Every accessor gates on Edges.Enabled AND AnyEdges, so SIGHTLINE_EDGES=0 restores the
     // pre-P28 board exactly and a board with no walls never pays for the check.
     public EdgeKind EdgeVAt(int x, int y) =>
-        (!Edges.Enabled || !AnyEdges || x < 0 || x > W || y < 0 || y >= H) ? EdgeKind.None : EdgeV[x, y];
+        (!Edges.Enabled || !AnyEdges || x < 0 || x > AW || y < 0 || y >= H) ? EdgeKind.None : EdgeV[x, y];
     public EdgeKind EdgeHAt(int x, int y) =>
-        (!Edges.Enabled || !AnyEdges || x < 0 || x >= W || y < 0 || y > H) ? EdgeKind.None : EdgeH[x, y];
+        (!Edges.Enabled || !AnyEdges || x < 0 || x >= AW || y < 0 || y > H) ? EdgeKind.None : EdgeH[x, y];
 
     /// The edge between two ORTHOGONALLY adjacent tiles. A diagonal pair shares no single edge,
     /// so it answers None by design — callers must decompose a diagonal into its two L-routes
@@ -301,9 +302,9 @@ public partial class Grid
     /// charged by the same call and neither can be forgotten independently of the other.
     public void ResetEdgeHp()
     {
-        if (EdgeVHp == null) { EdgeVHp = new int[W + 1, H]; EdgeHHp = new int[W, H + 1]; }
-        for (int x = 0; x <= W; x++) for (int y = 0; y < H; y++) EdgeVHp[x, y] = MaxEdgeHp(EdgeV[x, y]);
-        for (int x = 0; x < W; x++) for (int y = 0; y <= H; y++) EdgeHHp[x, y] = MaxEdgeHp(EdgeH[x, y]);
+        if (EdgeVHp == null) { EdgeVHp = new int[AW + 1, H]; EdgeHHp = new int[AW, H + 1]; }
+        for (int x = 0; x <= AW; x++) for (int y = 0; y < H; y++) EdgeVHp[x, y] = MaxEdgeHp(EdgeV[x, y]);
+        for (int x = 0; x < AW; x++) for (int y = 0; y <= H; y++) EdgeHHp[x, y] = MaxEdgeHp(EdgeH[x, y]);
     }
 
     /// Apply `dmg` to one boundary, degrading High -> Low -> None. Returns what happened, in the
@@ -319,7 +320,7 @@ public partial class Grid
         if (!Edges.Enabled || !Edges.Destructible || dmg <= 0) return CoverHit.None;
         if (EdgeVHp == null) ResetEdgeHp();
         bool v = e.Vertical;
-        if (v ? (e.X < 0 || e.X > W || e.Y < 0 || e.Y >= H) : (e.X < 0 || e.X >= W || e.Y < 0 || e.Y > H))
+        if (v ? (e.X < 0 || e.X > AW || e.Y < 0 || e.Y >= H) : (e.X < 0 || e.X >= AW || e.Y < 0 || e.Y > H))
             return CoverHit.None;
 
         EdgeKind k = v ? EdgeV[e.X, e.Y] : EdgeH[e.X, e.Y];
@@ -344,7 +345,7 @@ public partial class Grid
     /// the shooter is actually being stopped by rather than the nearest wall.
     public EdgeRef? CoverEdge(int tx, int ty, int fx, int fy)
     {
-        int dx = fx - tx, dy = fy - ty;
+        int dx = Atlas.Dx(tx, fx), dy = fy - ty;
         bool diagonal = dx != 0 && dy != 0 && Math.Abs(dx) == Math.Abs(dy);
         EdgeRef? pick = null; int best = 0;
         void Consider(int sx, int sy)
@@ -365,9 +366,9 @@ public partial class Grid
     public bool EdgeStopsSight(int x0, int y0, int x1, int y1) => Edges.BlocksSight(EdgeBetween(x0, y0, x1, y1));
 
     public void SetEdgeV(int x, int y, EdgeKind k)
-    { if (x >= 0 && x <= W && y >= 0 && y < H) { EdgeV[x, y] = k; if (k != EdgeKind.None) AnyEdges = true; } }
+    { if (x >= 0 && x <= AW && y >= 0 && y < H) { EdgeV[x, y] = k; if (k != EdgeKind.None) AnyEdges = true; } }
     public void SetEdgeH(int x, int y, EdgeKind k)
-    { if (x >= 0 && x < W && y >= 0 && y <= H) { EdgeH[x, y] = k; if (k != EdgeKind.None) AnyEdges = true; } }
+    { if (x >= 0 && x < AW && y >= 0 && y <= H) { EdgeH[x, y] = k; if (k != EdgeKind.None) AnyEdges = true; } }
 
     /// P20/P21's rule extended: `Mission.Build` owns EVERY per-tile layer, and the edge layer is
     /// no exception. A stale wall from the previous mission would move this board exactly as the
@@ -379,7 +380,7 @@ public partial class Grid
         AnyEdges = false;
     }
 
-    public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < W && y < H;
+    public bool InBounds(int x, int y) => x >= 0 && y >= 0 && y < H && (x < W || Slab != null && x < AW && Slab[x, y]);
     public TileType At(int x, int y) => Tiles[x, y];
     public bool IsCover(int x, int y) => InBounds(x, y) && Tiles[x, y] != TileType.Floor;
     // High cover OR an opaque VAPOUR (smoke cloud / MAGMA steam vent) blocks line of sight
@@ -399,7 +400,7 @@ public partial class Grid
     /// Decay every smoke cloud by one turn (called once per player turn).
     public void TickSmoke()
     {
-        for (int x = 0; x < W; x++)
+        for (int x = 0; x < AW; x++)
             for (int y = 0; y < H; y++)
                 if (Smoke[x, y] > 0) Smoke[x, y]--;
     }
@@ -441,7 +442,7 @@ public partial class Grid
     public int TickFire()
     {
         int lit = 0;
-        for (int x = 0; x < W; x++)
+        for (int x = 0; x < AW; x++)
             for (int y = 0; y < H; y++)
                 if (Fire[x, y] > 0) { Fire[x, y]--; if (Fire[x, y] > 0) lit++; }
         return lit;
@@ -472,12 +473,14 @@ public partial class Grid
     // cover — smoke still blocks either way.
     /// THE sight rule for anything that aims, watches or lists contacts: what CanSee says, CanTarget says.
     /// Two levels up sees over high cover.
-    public bool CanSee(int x0, int y0, int x1, int y1) => HasLineOfSight(x0, y0, x1, y1, HeightAt(x0, y0) - HeightAt(x1, y1) >= 2);
+    public bool CanSee(int x0, int y0, int x1, int y1) => HasLineOfSight(x0, y0, x1, y1, LevelAt(x0, y0) - LevelAt(x1, y1) >= 2);
     public bool HasLineOfSight(int x0, int y0, int x1, int y1) => HasLineOfSight(x0, y0, x1, y1, false);
     /// THE rule for hands and blasts: is (x,y) within `r` tiles of (cx,cy) for a grenade, a shove, a terminal?
     /// One level up or down, no further.
-    public bool Near(int cx, int cy, int x, int y, int r) => Util.ChebyDist(cx, cy, x, y) <= r
-        && (!Levels || Math.Abs(HeightAt(cx, cy) - HeightAt(x, y)) <= 1);
+    /// Through a floor nothing is near; at the head of the stairs it is, one step away.
+    public bool Near(int cx, int cy, int x, int y, int r) =>
+        Slab != null && FloorAt(cx) != FloorAt(x) ? Math.Max(Math.Abs(Atlas.Dx(cx, x)), Math.Abs(cy - y)) <= 1 && Math.Abs(LevelAt(cx, cy) - LevelAt(x, y)) <= 1
+        : Util.ChebyDist(cx, cy, x, y) <= r && (!Levels || Math.Abs(HeightAt(cx, cy) - HeightAt(x, y)) <= 1);
     public bool HasLineOfSight(int x0, int y0, int x1, int y1, bool overHighCover)
     {
         if (Levels) return LevelSight(x0, y0, x1, y1);
@@ -551,7 +554,7 @@ public partial class Grid
     /// Cover that a unit standing on (tx,ty) gets against fire coming from (fx,fy).
     public CoverInfo GetCover(int tx, int ty, int fx, int fy)
     {
-        int dx = fx - tx, dy = fy - ty;
+        int dx = Atlas.Dx(tx, fx), dy = fy - ty;
 
         // P28: the facing side of a tile is sheltered by EITHER a wall on that edge OR a cover
         // tile beyond it, whichever is stronger. That is the whole of the edge layer's effect on
@@ -559,12 +562,13 @@ public partial class Grid
         // floor, high ground seeing over LOW cover, Ai's tile scoring, the HUD pip) is untouched,
         // because they all consume this one number. A cover TILE is simply an object that blocks
         // all four of its own edges, which is why the two sources max together rather than fight.
-        int LevelAt(int sx, int sy)
+        int Side(int sx, int sy)
         {
             int nx = tx + sx, ny = ty + sy;
             int lvl = Edges.CoverLevel(EdgeBetween(tx, ty, nx, ny));
+            if (Slab != null) (nx, ny) = Beside(tx, ty, sx, sy);        // past the rim of a floor: the drop
             if (!InBounds(nx, ny)) return lvl;
-            if (Levels) return LevelCover(tx, ty, nx, ny, HeightAt(fx, fy), lvl);
+            if (Levels) return LevelCover(tx, ty, nx, ny, LevelAt(fx, fy), lvl);
             if (Tiles[nx, ny] == TileType.HighCover) return Math.Max(lvl, 2);
             if (Tiles[nx, ny] == TileType.LowCover) return Math.Max(lvl, 1);
             return lvl;
@@ -578,8 +582,8 @@ public partial class Grid
         bool partial = false;
         if (diagonal)
         {
-            int h = LevelAt(Util.Sign(dx), 0);
-            int v = LevelAt(0, Util.Sign(dy));
+            int h = Side(Util.Sign(dx), 0);
+            int v = Side(0, Util.Sign(dy));
             if (h > 0 && v > 0)
             {
                 best = Math.Min(h, v);            // a true corner (both facing sides) -> full cover
@@ -601,7 +605,7 @@ public partial class Grid
         else
         {
             // attack is dominantly along one axis: the facing side on that axis covers
-            best = horiz ? LevelAt(Util.Sign(dx), 0) : (vert ? LevelAt(0, Util.Sign(dy)) : 0);
+            best = horiz ? Side(Util.Sign(dx), 0) : (vert ? Side(0, Util.Sign(dy)) : 0);
         }
 
         // C4 / VERDANT — UNDERGROWTH. Standing in the ferns is LOW cover from EVERY angle, but
@@ -657,9 +661,9 @@ public partial class Grid
     public int[,] CostMap(int sx, int sy, Func<int, int, bool> blocked,
                           out (int, int)[,] cameFrom, int maxCost, bool traverse = false, bool toward = false)
     {
-        var cost = new int[W, H];
-        cameFrom = new (int, int)[W, H];
-        for (int x = 0; x < W; x++)
+        var cost = new int[AW, H];
+        cameFrom = new (int, int)[AW, H];
+        for (int x = 0; x < AW; x++)
             for (int y = 0; y < H; y++) { cost[x, y] = -1; cameFrom[x, y] = (-1, -1); }
 
         var pq = new SortedSet<(int c, int x, int y)>();
@@ -746,6 +750,17 @@ public partial class Grid
                     cameFrom[nx, ny] = (cx, cy);
                     pq.Add((nc, nx, ny));
                 }
+            }
+
+            // up the last step of a way, or off the rim of a floor
+            if (Slab != null) for (int i = 0; i < 4; i++)
+            {
+                var (nx, ny) = Across(cx, cy, Dirs8[i, 0], Dirs8[i, 1]);
+                if (nx < 0 || !IsFloor(nx, ny) || blocked != null && blocked(nx, ny) || Edges.BlocksMove(RimEdge(cx, cy, nx, ny))) continue;
+                int climb = toward ? LevelStep(nx, ny, cx, cy) : LevelStep(cx, cy, nx, ny), nc = cc + 2 + climb;
+                if (climb < 0 || nc > maxCost || cost[nx, ny] != -1 && nc >= cost[nx, ny]) continue;
+                if (cost[nx, ny] != -1) pq.Remove((cost[nx, ny], nx, ny));
+                cost[nx, ny] = nc; cameFrom[nx, ny] = (cx, cy); pq.Add((nc, nx, ny));
             }
         }
         return cost;

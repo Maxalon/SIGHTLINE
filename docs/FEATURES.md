@@ -1186,3 +1186,14 @@ photographed.
 - **New harness hooks:** `SIGHTLINE_REWARDTEST` (the perk-offer surface: recipient, width,
   determinism), `SIGHTLINE_BONUSSHOT=1|wide` (the bonus-perk card, with and without COMBAT TRIALS'
   third option), and two FITTEST screens — `BONUSPERK` / `BONUSPERK-WIDE`.
+
+## STOREYS — buildings with a floor upstairs
+
+- **A second floor over the main place** on about one big board in three, missions 3 to 9 (never a DEFEND or the finale):
+  a stair inside, one or two ladders outside, windows and an open balcony, sometimes the objective itself. An upper floor is level 2 and every
+  rule of height holds for it; the floor stops sight and blasts except at the stairwell. `src/Storeys.cs`,
+  `src/Mission.Storeys.cs`, DESIGN §6.8. `SIGHTLINE_STOREYS=0` restores the old board.
+- **One floor in view.** The picture follows the acting unit; PageUp / PageDown, Shift + wheel or the switch at the top right choose it.
+  What is above is cut away to an outline, units on another floor keep a dimmed marker with UPSTAIRS or BELOW on it. `src/View3D.Floors.cs`.
+- **Hooks:** `SIGHTLINE_STOREYTEST`; legs in PICKTEST (pointing, walking and the cursor across floors) and HOLOTEST (nothing cut away or unscanned is drawn);
+  screenshot stages `up`, `inside`, `stair`, `ladder`, `street`, `floor0`, `floor1`.

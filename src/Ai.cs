@@ -227,7 +227,7 @@ public static partial class Ai
         }
         if (best.dx != 0 || best.dy != 0) return best;
         if (nearest == null) return (0, 0);
-        return (Math.Sign(nearest.X - ox), Math.Sign(nearest.Y - oy));
+        return (Util.Dir(ox, nearest.X), Math.Sign(nearest.Y - oy));
     }
 
     /// C2: the archetypes that never decline, because declining is not what they ARE. The
@@ -303,7 +303,7 @@ public static partial class Ai
         // gather reachable tiles incl. current position
         var reach = new List<(int x, int y, int c)>();
         reach.Add((e.X, e.Y, 0));
-        for (int x = 0; x < g.Grid.W; x++)
+        for (int x = 0; x < g.Grid.AW; x++)
             for (int y = 0; y < g.Grid.H; y++)
                 if (cost[x, y] > 0) reach.Add((x, y, cost[x, y]));
 
@@ -547,7 +547,7 @@ public static partial class Ai
                     var bp = new EnemyPlan
                     {
                         Brace = true,
-                        BraceDirX = Math.Sign(anchor.X - pt.x),
+                        BraceDirX = Util.Dir(pt.x, anchor.X),
                         BraceDirY = Math.Sign(anchor.Y - pt.y),
                     };
                     if (pt != (e.X, e.Y))
@@ -1228,8 +1228,8 @@ public static partial class Ai
                     if (p.Cls == "VIP") continue;                                  // never shove the asset
                     if (!g.Grid.Near(bestTile.x, bestTile.y, p.X, p.Y, 1)) continue;   // adjacent only
                     var cur = g.Grid.GetCover(p.X, p.Y, bestTile.x, bestTile.y);
-                    int sdx = Math.Sign(p.X - bestTile.x), sdy = Math.Sign(p.Y - bestTile.y);
-                    int nx = p.X + sdx, ny = p.Y + sdy;
+                    int sdx = Util.Dir(bestTile.x, p.X), sdy = Math.Sign(p.Y - bestTile.y);
+                    var (nx, ny) = g.Grid.Beside(p.X, p.Y, sdx, sdy);
                     // off a roof or down a bluff: two damage, its watch and its ground, whatever its cover
                     if (g.Grid.Levels && g.Grid.Push(p.X, p.Y, sdx, sdy, out int fall) && fall >= 2 && !g.IsOccupiedByOther(nx, ny, p))
                     { plan.ShoveTarget = p; plan.ShootTarget = null; break; }
@@ -1412,8 +1412,7 @@ public static partial class Ai
             if (!p.OnOverwatch) continue;
             if (!g.Grid.HasLineOfSight(p.X, p.Y, fx, fy)) continue;
             // aim halfway between the enemy's post-move tile and the overwatcher
-            int tx = (fx + p.X) / 2;
-            int ty = (fy + p.Y) / 2;
+            var (tx, ty) = g.Grid.Midway(fx, fy, p.X, p.Y);
             if (!g.Grid.InBounds(tx, ty)) { tx = fx; ty = fy; }
             if (Util.TileDist(fx, fy, tx, ty) > Game.ItemRange) { tx = fx; ty = fy; }
             // don't land smoke in a tile occupied by a friendly
@@ -1566,7 +1565,7 @@ public static partial class Ai
     // Internal (not private) so the AITEST harness can pin planner==resolver agreement directly.
     internal static bool CrossfireWith(Game g, Unit self, int cx, int cy, Unit tgt)
     {
-        float v1x = tgt.X - cx, v1y = tgt.Y - cy;
+        float v1x = Atlas.Dx(cx, tgt.X), v1y = tgt.Y - cy;
         float m1 = MathF.Sqrt(v1x * v1x + v1y * v1y);
         if (m1 < 0.001f) return false;                       // candidate on the target: no angle
         foreach (var e2 in g.AliveEnemies())
@@ -1574,7 +1573,7 @@ public static partial class Ai
             if (e2 == self) continue;
             if (Util.TileDist(e2.X, e2.Y, tgt.X, tgt.Y) > Combat.CrossfireAllyRange) continue;
             if (!g.Grid.HasLineOfSight(e2.X, e2.Y, tgt.X, tgt.Y)) continue;
-            float v2x = tgt.X - e2.X, v2y = tgt.Y - e2.Y;
+            float v2x = Atlas.Dx(e2.X, tgt.X), v2y = tgt.Y - e2.Y;
             float m2 = MathF.Sqrt(v2x * v2x + v2y * v2y);
             if (m2 < 0.001f) continue;                       // ally on the target: no angle
             float cos = (v1x * v2x + v1y * v2y) / (m1 * m2);

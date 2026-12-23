@@ -474,7 +474,7 @@ public partial class Game
     ///       plant beside a sleeping pod and leash-win before it ever wakes. A ROUTED survivor is
     ///       fleeing, not holding ground, so it doesn't veto the plant.
     bool EscortBeaconOk(Unit u)
-        => u.X >= Grid.W * 2 / 3
+        => u.WX >= Grid.W * 2 / 3
            && !Enemies.Any(e => e.Alive && e.Routed == 0
                                 && Util.ChebyDist(u.X, u.Y, e.X, e.Y) <= 3);
 
@@ -981,13 +981,16 @@ public partial class Game
         new FieldTip { Bit = 15, Prio = 10, Code = "LEVELS",
             Text = "HIGH GROUND: climb by a ramp (arrows) or a ladder, drop over any edge. From above you aim better and shoot over low cover, and the edge itself covers you from below. Step back from a roof's edge and nobody below sees you.",
             When = g => g.Grid.Levels && Soldiers(g).Any(p => g.MoveCost != null && g.Selected == p && g.HighGroundNear()) },
+        new FieldTip { Bit = 16, Prio = 11, Code = "UPSTAIRS",
+            Text = "THIS BUILDING HAS A FLOOR UPSTAIRS. [PageUp] and [PageDown], or a click on the floor switch at the top right, choose the floor you look at and move on. The stair inside and the ladder outside both lead up; the windows look down on the street.",
+            When = g => View3D.TopFloor > 0 && g.Selected != null && g.Sites.Any(s => s.Upper != null && s.Tiles.Any(t => Util.ChebyDist(t.x, t.y, g.Selected.X, g.Selected.Y) <= 6)) },
     };
 
     /// Raised ground the selected soldier can reach now.
     bool HighGroundNear()
     {
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
-            if (MoveCost[x, y] > 0 && Grid.Height[x, y] > Grid.HeightAt(Selected.X, Selected.Y) && Vision.At(x, y) != Vision.Unseen) return true;
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
+            if (MoveCost[x, y] > 0 && Grid.LevelAt(x, y) > Grid.LevelAt(Selected.X, Selected.Y) && Vision.At(x, y) != Vision.Unseen) return true;
         return false;
     }
 
@@ -1985,7 +1988,7 @@ public partial class Game
     {
         if (Grid == null || !Terrain.Enabled) return 0;
         int n = 0;
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++) if (Grid.Ground[x, y] != GroundKind.None) n++;
         return n;
     }
@@ -2481,6 +2484,7 @@ public partial class Game
         StampBiomeGround(n);
         Mission.SettleRooms(Grid, Sites, Players, MustReach());
         Mission.SettleLevels(Grid, Sites, Players, MustReach());
+        SettleStorey();
 
         // ══ P28 — BUILDINGS, after the ground layer and before anything reads the board ═══════
         // TWO EXCLUSIONS, both earned rather than chosen:
@@ -3693,7 +3697,7 @@ public partial class Game
         Fx.Burst(d.Pos, c, 30, 280f, 0.7f, 4f, true);
         Fx.Burst(d.Pos, Pal.RGBA(20, 25, 33), 16, 150f, 0.8f, 5f);
         // lingering scorch decal on the tile (drawn under units, fades over ScorchLife)
-        AddScorch(d.Pos, c);
+        AddScorch(d.Pos + new Vector2((d.X - d.WX) * Cfg.Tile, 0f), c);      // on its own floor's page of the sheet
         // FUL-7 vocabulary honesty: a soldier's true death pops "KIA" (DOWN now means the
         // bleeding-out state); enemies keep the generic "DOWN" (they have no bleed-out).
         Fx.PopText(d.Pos + new Vector2(0, -10), d.IsVip ? "VIP DOWN" : (d.Team == Team.Player ? "KIA" : "DOWN"), c, 22f);
@@ -4299,7 +4303,7 @@ public partial class Game
     {
         // a barrel whose tile (or a neighbour) is on fire cooks off
         var cook = new List<(int x, int y)>();
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
                 if (!Grid.IsBarrel(x, y)) continue;
@@ -5215,7 +5219,7 @@ public partial class Game
             }
             foreach (var p in Players) { if (!p.Alive) continue; Mix(p.X * 31 + p.Y); Mix(p.Hp); Mix(p.Shadowed); Mix(p.DugIn ? 1 : 0); }   // crossfire reads squadmates
             // mutable terrain layers (cover can be chipped, smoke/fire tick, barrels blow up)
-            for (int x = 0; x < Grid.W; x++)
+            for (int x = 0; x < Grid.AW; x++)
                 for (int y = 0; y < Grid.H; y++)
                     Mix((long)Grid.Tiles[x, y] | ((long)Grid.Height[x, y] << 3) | ((long)(Grid.Smoke[x, y] > 0 ? 1 : 0) << 6)
                         | ((long)(Grid.Fire[x, y] > 0 ? 1 : 0) << 7) | ((long)(Grid.Barrel[x, y] ? 1 : 0) << 8));
@@ -5241,7 +5245,7 @@ public partial class Game
         _threatSig = sig;
         _threatClock.Restart();
 
-        var cells = new ThreatCell[Grid.W, Grid.H];
+        var cells = new ThreatCell[Grid.AW, Grid.H];
         Threat = cells;
         ThreatRebuilds++;
 
@@ -5263,7 +5267,7 @@ public partial class Game
         bool oDug = Selected.DugIn, oHunk = Selected.Hunkered, oMaf = Selected.MovedAfterFire;
         try
         {
-            for (int x = 0; x < Grid.W; x++)
+            for (int x = 0; x < Grid.AW; x++)
                 for (int y = 0; y < Grid.H; y++)
                 {
                     bool here = x == ox && y == oy;
@@ -5444,6 +5448,7 @@ public partial class Game
             // coordinates for the flat placement and console coordinates for the table one. One
             // call converts; the hit-test below is unchanged and does not know which it got.
             var mBar = Surface.PointerIn(Surface.Slot.ActionBar, m);
+            if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
             foreach (var c in Hud.RosterChips)
@@ -5485,8 +5490,23 @@ public partial class Game
             CurX = Selected?.X ?? Grid.W / 2;
             CurY = Selected?.Y ?? Grid.H / 2;
         }
-        CurX = Util.Clamp(CurX + dx, 0, Grid.W - 1);
-        CurY = Util.Clamp(CurY + dy, 0, Grid.H - 1);
+        CursorTo(Util.Clamp(Atlas.X(CurX) + dx, 0, Grid.W - 1), Util.Clamp(CurY + dy, 0, Grid.H - 1));
+    }
+
+    /// The cursor walks over the picture: the floor in view, and what lies round it.
+    void CursorTo(int wx, int y) => (CurX, CurY) = Grid.Under(wx, y, View3D.Floor);
+
+    void ChangeFloor(int by, bool wrap = false)
+    {
+        View3D.StepFloor(by, wrap);
+        if (KbCursor) CursorTo(Atlas.X(CurX), CurY);
+    }
+
+    /// Whose floor the picture is on: the selected soldier's, or that of the hostile that acts, if it is seen.
+    public Unit FloorFocus()
+    {
+        var u = Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : Selected;
+        return u != null && u.Alive && Vision.Shows(u) ? u : null;
     }
 
     // ---------------- camera + pause ----------------
@@ -5510,8 +5530,12 @@ public partial class Game
             View3D.PitchDeg = Util.Clamp(View3D.PitchDeg + tilt * 60f * Raylib.GetFrameTime(),
                                          View3D.PitchMin, View3D.PitchMax);
 
+        // a building with floors: PageUp / PageDown, or the wheel with Shift, looks at the next one
+        if (Raylib.IsKeyPressed(KeyboardKey.PageUp)) ChangeFloor(1);
+        if (Raylib.IsKeyPressed(KeyboardKey.PageDown)) ChangeFloor(-1);
         float wheel = Raylib.GetMouseWheelMove();
-        if (wheel != 0f)
+        if (wheel != 0f && ShiftHeld && View3D.TopFloor > 0) ChangeFloor(Math.Sign(wheel));
+        else if (wheel != 0f)
         {
             _autoCamManual = true;
             View3D.Zoom = Util.Clamp(View3D.Zoom + wheel * 0.18f, View3D.ZoomMin, View3D.ZoomMax);
@@ -5935,7 +5959,7 @@ public partial class Game
     {
         if (u == null || target == null || !u.CanAct || u.ShovedThisTurn || u.Carrying != null) return false;
         if (!target.Alive || target.Team != Team.Enemy) return false;
-        int dx = target.X - u.X, dy = target.Y - u.Y;
+        int dx = Atlas.Dx(u.X, target.X), dy = target.Y - u.Y;
         if (dx == 0 && dy == 0) return false;
         return Grid.Near(u.X, u.Y, target.X, target.Y, ShoveReach);
     }
@@ -5997,7 +6021,7 @@ public partial class Game
         if (u == null || target == null || !u.CanAct || u.ShovedThisTurn || u.AbilityCd > 0 || u.Carrying != null) return false;
         if (!target.Alive || target.Team != Team.Enemy) return false;
         if (target.IsVip && CaptiveLocked) return false;
-        int dx = target.X - u.X, dy = target.Y - u.Y;
+        int dx = Atlas.Dx(u.X, target.X), dy = target.Y - u.Y;
         if (dx == 0 && dy == 0) return false;
         int reach = GrappleReachFor(u);   // JUGGERNAUT fork: adjacent-only (1); else GrappleReach (2)
         return GrappleReaches(u.X, u.Y, target.X, target.Y, reach);
@@ -6005,14 +6029,14 @@ public partial class Game
 
     /// A grapple pulls level or down, never up; the shove that is its other half goes away from the soldier.
     bool GrappleReaches(int ux, int uy, int tx, int ty, int reach) => Grid.Near(ux, uy, tx, ty, reach)
-        && (!Grid.Levels || (VerbMerge && Util.ChebyDist(ux, uy, tx, ty) == 1) || Grid.HeightAt(ux, uy) <= Grid.HeightAt(tx, ty));
+        && (!Grid.Levels || (VerbMerge && Util.ChebyDist(ux, uy, tx, ty) == 1) || Grid.LevelAt(ux, uy) <= Grid.LevelAt(tx, ty));
 
     /// Which way a grapple moves `t`: one tile toward the soldier, or away if it already stands beside them.
     (int dx, int dy) GrappleDir(Unit u, Unit t) => GrappleDir(u.X, u.Y, t.X, t.Y);
     static (int dx, int dy) GrappleDir(int ux, int uy, int tx, int ty)
     {
         int s = VerbMerge && Util.ChebyDist(ux, uy, tx, ty) == 1 ? -1 : 1;
-        return (s * Math.Sign(ux - tx), s * Math.Sign(uy - ty));
+        return (s * Util.Dir(tx, ux), s * Math.Sign(uy - ty));
     }
 
     /// Yank `target` ONE tile TOWARD the assault (pull direction = sign(u - target)), reusing
@@ -6052,7 +6076,7 @@ public partial class Game
     {
         using var _t = Truth();
         if (!ShoveTargetOk(u, target)) { ClearModes(); return; }
-        int dx = Math.Sign(target.X - u.X), dy = Math.Sign(target.Y - u.Y);
+        int dx = Util.Dir(u.X, target.X), dy = Math.Sign(target.Y - u.Y);
         u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);   // 1 action; never ends the turn
         u.ShovedThisTurn = true;                          // one shove per soldier per turn (anti-loop)
         Stats.RecordAction("SHOVE");                      // W2 verb telemetry (review fix: no invisible verbs)
@@ -6105,12 +6129,12 @@ public partial class Game
             || u.DragsThisTurn >= Combat.FieldCraftLimit(u)) return false;
         if (ally == u || !ally.Alive || ally.Team != Team.Player) return false;
         if (ally.IsVip && CaptiveLocked) return false;          // caged captive is immovable until freed (mirrors Mark/Grapple/Pin/Extract)
-        int dx = ally.X - u.X, dy = ally.Y - u.Y;
+        int dx = Atlas.Dx(u.X, ally.X), dy = ally.Y - u.Y;
         if (dx == 0 && dy == 0) return false;
         if (!Grid.Near(u.X, u.Y, ally.X, ally.Y, DragReach)) return false;
-        int lx = ally.X + Math.Sign(u.X - ally.X), ly = ally.Y + Math.Sign(u.Y - ally.Y);   // one step toward the dragger
+        var (lx, ly) = Grid.Beside(ally.X, ally.Y, Util.Dir(ally.X, u.X), Math.Sign(u.Y - ally.Y));   // one step toward the dragger
         if (lx == u.X && ly == u.Y) return false;                        // never onto the dragger's own tile (a Chebyshev-1 ally hits this)
-        return Grid.Push(ally.X, ally.Y, Math.Sign(u.X - ally.X), Math.Sign(u.Y - ally.Y), out _) && !IsOccupiedByOther(lx, ly, ally);
+        return Grid.Push(ally.X, ally.Y, Util.Dir(ally.X, u.X), Math.Sign(u.Y - ally.Y), out _) && !IsOccupiedByOther(lx, ly, ally);
     }
 
     /// Pull `ally` ONE tile toward the dragger (move dir = sign(u - ally)), reusing ShoveAnim with the
@@ -6123,7 +6147,7 @@ public partial class Game
         using var _t = Truth();
         if (!DragTargetOk(Selected, ally)) { ClearModes(); return; }
         var u = Selected;
-        int dx = Math.Sign(u.X - ally.X), dy = Math.Sign(u.Y - ally.Y);   // direction the ally MOVES (toward us)
+        int dx = Util.Dir(ally.X, u.X), dy = Math.Sign(u.Y - ally.Y);   // direction the ally MOVES (toward us)
         u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);   // 1 action; never ends the turn
         u.DragsThisTurn++;                                // counted vs Combat.FieldCraftLimit (anti-loop)
         GrantFieldDrill(u);                               // FUL-6: FIELD DRILLS +1-move drill (proc at grant)
@@ -6160,13 +6184,14 @@ public partial class Game
     {
         if (u == null || !u.CanAct || u.ActionsLeft < 1
             || u.VaultsThisTurn >= Combat.FieldCraftLimit(u)) return false;
+        if (Grid.FloorAt(tx) != Grid.FloorAt(u.X)) return false;
         int dx = tx - u.X, dy = ty - u.Y;
         // must be a straight 2-tile hop (ortho: (±2,0)/(0,±2); diag: (±2,±2))
         bool straight = (Math.Abs(dx) == 2 && dy == 0) || (dx == 0 && Math.Abs(dy) == 2) || (Math.Abs(dx) == 2 && Math.Abs(dy) == 2);
         if (!straight) return false;
         int mx = u.X + Math.Sign(dx), my = u.Y + Math.Sign(dy);          // the tile we vault over
         if (!Grid.IsCover(mx, my)) return false;                         // must clear an actual cover tile
-        if (Grid.Levels && Grid.HeightAt(tx, ty) != Grid.HeightAt(u.X, u.Y)) return false;
+        if (Grid.Levels && Grid.LevelAt(tx, ty) != Grid.LevelAt(u.X, u.Y)) return false;
         return Grid.IsFloor(tx, ty) && !KnownOccupied(tx, ty, u);
     }
 
@@ -6348,7 +6373,7 @@ public partial class Game
 
         int dx = 0, dy = 0;
         if (HoverValid && (HoverX != Selected.X || HoverY != Selected.Y))
-        { dx = HoverX - Selected.X; dy = HoverY - Selected.Y; }
+        { dx = Atlas.Dx(Selected.X, HoverX); dy = HoverY - Selected.Y; }
         else
         {
             // no aimed tile -> orient toward the nearest visible enemy
@@ -6359,7 +6384,7 @@ public partial class Game
                 int d = Util.ChebyDist(Selected.X, Selected.Y, e.X, e.Y);
                 if (d < nd && Grid.HasLineOfSight(Selected.X, Selected.Y, e.X, e.Y)) { nd = d; near = e; }
             }
-            if (near != null) { dx = near.X - Selected.X; dy = near.Y - Selected.Y; }
+            if (near != null) { dx = Atlas.Dx(Selected.X, near.X); dy = near.Y - Selected.Y; }
         }
 
         Selected.OnOverwatch = true;
@@ -6435,7 +6460,7 @@ public partial class Game
     /// autopilot's FOCUS probe, which must test a candidate cone BEFORE committing OwDir).
     public static bool InConeDir(int ox, int oy, int dirX, int dirY, int tx, int ty)
     {
-        int tox = tx - ox, toy = ty - oy;
+        int tox = Atlas.Dx(ox, tx), toy = ty - oy;
         if (tox == 0 && toy == 0) return true;
         float dl = MathF.Sqrt(dirX * (float)dirX + dirY * (float)dirY);
         if (dl < 0.01f) return true;   // no direction (defensive) -> behave as a wide watch
@@ -7129,7 +7154,7 @@ public partial class Game
             if (AiFog && !e.Active) continue;
             var p = WithKnown(e, () => AlivePlayers().Where(q => !q.Downed).OrderBy(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)).FirstOrDefault());
             if (p == null) continue;
-            int dx = p.X - e.X, dy = p.Y - e.Y;
+            int dx = Atlas.Dx(e.X, p.X), dy = p.Y - e.Y;
             if (Math.Abs(dx) >= Math.Abs(dy)) { e.ShieldDx = Math.Sign(dx); e.ShieldDy = 0; }
             else { e.ShieldDx = 0; e.ShieldDy = Math.Sign(dy); }
             if (e.ShieldDx == 0 && e.ShieldDy == 0) e.ShieldDx = -1;   // degenerate (same tile): keep a facing
@@ -7307,7 +7332,7 @@ public partial class Game
         // the win-condition asset. Hoisted "is any tile burning" gates the whole two-pass machinery —
         // the common fire-free board runs exactly one pass on the plain occupancy map.
         bool anyFire = false;
-        for (int x = 0; x < Grid.W && !anyFire; x++)
+        for (int x = 0; x < Grid.AW && !anyFire; x++)
             for (int y = 0; y < Grid.H && !anyFire; y++)
                 if (Grid.Fire[x, y] > 0) anyFire = true;
         var foes = Enemies.Where(e => e.Alive && e.Active && e.Ammo > 0).ToList();   // active shooters (hoisted)
@@ -7352,7 +7377,7 @@ public partial class Game
             var goalField = Grid.CostMap(anchor.X, anchor.Y, blocked, out _, 9999, toward: true);
             int hereDist = goalField[Vip.X, Vip.Y];
             int bx = -1, by = -1; float bestScore = float.NegativeInfinity;
-            for (int x = 0; x < Grid.W; x++)
+            for (int x = 0; x < Grid.AW; x++)
                 for (int y = 0; y < Grid.H; y++)
                 {
                     if (cost[x, y] < 0) continue;                  // unreachable this turn
@@ -7530,9 +7555,10 @@ public partial class Game
                                        && w.Ammo > 0).ToList();
         if (watchers.Count > 0)
         {
-            for (int x = 0; x < Grid.W; x++)
+            for (int x = 0; x < Grid.AW; x++)
                 for (int y = 0; y < Grid.H; y++)
                 {
+                    if (x >= Grid.W && !Grid.InBounds(x, y)) continue;
                     foreach (var w in watchers)
                     {
                         if (w.X == x && w.Y == y) continue;
@@ -7884,7 +7910,7 @@ public partial class Game
                     _actBranch = "shove";
                     e.ActionsLeft = 0;
                     var t = _aiPlan.ShoveTarget;
-                    int sdx = Math.Sign(t.X - e.X), sdy = Math.Sign(t.Y - e.Y);
+                    int sdx = Util.Dir(e.X, t.X), sdy = Math.Sign(t.Y - e.Y);
                     Fx.PopText(e.Pos + new Vector2(0, -30), "SHOVE", Pal.Foe, 16f);
                     Enqueue(new WaitAnim(0.15f), Team.Enemy);
                     Enqueue(new ShoveAnim(e, t, sdx, sdy), Team.Enemy);
@@ -8197,7 +8223,7 @@ public partial class Game
         var cost = Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
 
         (int x, int y) best = (e.X, e.Y); float bestScore = 0.01f; bool found = false;
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
                 int c = cost[x, y];
@@ -9188,7 +9214,7 @@ public partial class Game
         Hud.Draw(this);
         // P33 — the camera's state chip. In the chrome pass on purpose (see its header), silent
         // unless the camera has been moved, and only over a board: a menu has no camera to report.
-        if (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) View3D.DrawCameraChip();
+        if (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) { View3D.DrawCameraChip(); View3D.DrawFloorChip(this); }
     }
 
     /// Single-pass draw, kept for callers that don't split (and as the definition of the order).

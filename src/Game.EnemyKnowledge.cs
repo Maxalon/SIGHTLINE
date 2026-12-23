@@ -46,7 +46,7 @@ public partial class Game
 
     bool EnemySeesTile(Unit e, int x, int y)
     {
-        int drop = Grid.HeightAt(e.X, e.Y) - Grid.HeightAt(x, y);
+        int drop = Grid.LevelAt(e.X, e.Y) - Grid.LevelAt(x, y);
         float d = Util.TileDist(e.X, e.Y, x, y);
         if (d <= Vision.BaseSight + Math.Max(0, drop) && Grid.HasLineOfSight(e.X, e.Y, x, y)) return true;
         return d <= e.Weapon.MaxRange && Grid.CanSee(e.X, e.Y, x, y);   // what it can shoot, it can see
@@ -168,7 +168,7 @@ public partial class Game
         var reach = Grid.CostMap(e.X, e.Y, null, out _, 99999);
         int r = _garrison.Contains(pod) ? SearchRadius : SearchRadius + 4 * m.Searched;
         (int x, int y) best = around; float bs = float.NegativeInfinity;
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
         {
             if (reach[x, y] < 0 || Util.TileDist(x, y, around.x, around.y) > r || PodSeesTile(pod, x, y)) continue;
             // near ground first, and which of the near spots is settled by a hash, never by the squad

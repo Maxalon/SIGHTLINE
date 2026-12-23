@@ -280,7 +280,7 @@ public partial class Game
         // additionally enforces the cold-LZ gate, which counts DORMANT pods — a concealed squad can't
         // stage a leash-win beside a sleeping pod).
         if (CanBeacon(u) && DistToEvac(u.X, u.Y) > 2
-            && u.X >= (Objective == Objective.Evac ? Grid.W / 2 : Grid.W * 2 / 3))
+            && u.WX >= (Objective == Objective.Evac ? Grid.W / 2 : Grid.W * 2 / 3))
         { DoBeacon(); return true; }
         // APEX W8 (Escort, still hidden): the strict cold-LZ gate means a plant beside the pod-dense
         // lanes never opens — so CREEP TO A COLD POCKET of the far third and plant there, instead of
@@ -540,7 +540,7 @@ public partial class Game
                 }
                 var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2, CanTraverse(u));
                 float pbest = SafetyAt(u.X, u.Y); var pvals = new List<float> { pbest };
-                for (int x = 0; x < Grid.W; x++)
+                for (int x = 0; x < Grid.AW; x++)
                     for (int y = 0; y < Grid.H; y++)
                     {
                         if (pcost[x, y] <= 0 || pcost[x, y] > u.MoveBudget) continue;  // 1-action steps only
@@ -690,8 +690,8 @@ public partial class Game
                 if (tgt != null) return false;
                 var foe = AliveEnemies().OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
                 if (foe == null) return false;
-                int dx = Math.Sign(foe.X - u.X), dy = Math.Sign(foe.Y - u.Y);
-                int tx = u.X + dx, ty = u.Y + dy;
+                int dx = Util.Dir(u.X, foe.X), dy = Math.Sign(foe.Y - u.Y);
+                var (tx, ty) = Grid.Beside(u.X, u.Y, dx, dy);
                 if (Util.TileDist(u.X, u.Y, tx, ty) > ItemRange || !ItemTargetOk(u, tx, ty)) return false;
                 IssueItem(tx, ty); return true;
             }
@@ -712,7 +712,7 @@ public partial class Game
         // half-way line (a forward, defensible spot), which collapses the long empty walk. CanBeacon
         // already gates it (Evac-only, once/mission, on walkable floor not already an evac tile), and the
         // fixed corner remains as the fallback, so this can never soft-lock the mission.
-        if (CanBeacon(u) && u.X >= Grid.W / 2 && DistToEvac(u.X, u.Y) > 2)
+        if (CanBeacon(u) && u.WX >= Grid.W / 2 && DistToEvac(u.X, u.Y) > 2)
         { DoBeacon(); return true; }
         // EXTRACTION IS A RACE: the longer the squad lingers the more pods wake and grind it
         // down (smart positioning that adds turns LOSES Evac). So beeline to the zone FIRST;
@@ -799,7 +799,8 @@ public partial class Game
             if (!DragTargetOk(u, a)) continue;
             int allyDist = DistToEvac(a.X, a.Y);
             if (allyDist <= myDist) continue;                 // only pull a straggler that's BEHIND us
-            int landDist = DistToEvac(a.X + Math.Sign(u.X - a.X), a.Y + Math.Sign(u.Y - a.Y));
+            var land = Grid.Beside(a.X, a.Y, Util.Dir(a.X, u.X), Math.Sign(u.Y - a.Y));
+            int landDist = DistToEvac(land.x, land.y);
             int gain = allyDist - landDist;                   // how much closer the pull lands the ally
             if (gain > bestGain) { bestGain = gain; best = a; }
         }
@@ -819,7 +820,7 @@ public partial class Game
             if (a == u || a.IsVip) continue;               // the VIP is handled by the escort brain
             if (a.Hp * 3 > a.MaxHp) continue;              // only genuinely-wounded allies (≤ 1/3 HP)
             if (!DragTargetOk(u, a)) continue;
-            int lx = a.X + Math.Sign(u.X - a.X), ly = a.Y + Math.Sign(u.Y - a.Y);
+            var (lx, ly) = Grid.Beside(a.X, a.Y, Util.Dir(a.X, u.X), Math.Sign(u.Y - a.Y));
             float drop = TileExposure(a, a.X, a.Y) - TileExposure(a, lx, ly);   // positive = safer landing
             if (drop > bestDrop) { bestDrop = drop; best = a; }
         }
@@ -891,7 +892,7 @@ public partial class Game
         // leashed VIP then converges on the beacon instead of dragging the squad across the whole board
         // to the far corner (the flagged ~14-turn Escort drag). Mirrors SmartEvac's plant verb;
         // DistToEvac > 2 keeps the one-per-mission plant from being wasted beside the existing zone.
-        if (CanBeacon(u) && u.X >= Grid.W * 2 / 3 && DistToEvac(u.X, u.Y) > 2
+        if (CanBeacon(u) && u.WX >= Grid.W * 2 / 3 && DistToEvac(u.X, u.Y) > 2
             && Vip != null && Vip.Alive) { DoBeacon(); return true; }
         bool inZone = EvacZone.Contains((u.X, u.Y));
         // Take a FREE finisher on a threat first (a strong shot doesn't cost the advance materially).
@@ -1291,7 +1292,7 @@ public partial class Game
     {
         if (u.Ammo <= 0 || !u.CanAct || AttackSpent(u)) return false;
         int bx = -1, by = -1, best = 0;
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
                 if (!Grid.IsBarrel(x, y)) continue;
@@ -1392,7 +1393,7 @@ public partial class Game
 
         var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2, CanTraverse(u));
         int bx = -1, by = -1; float bestSafety = Safety(u.X, u.Y); float bestExp = curExp;
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
                 int c = pcost[x, y];
@@ -1724,7 +1725,7 @@ public partial class Game
         float stayScore = ScoreDestTile(u, u.X, u.Y, 0, nearest, advance);
         int bx = -1, by = -1; float bestScore = stayScore;
         var cands = SmartSloppy ? new List<(int x, int y, float s)>() : null;
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
                 int c = MoveCost[x, y];
@@ -1801,7 +1802,7 @@ public partial class Game
         var nearest = AliveEnemies().OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
         (int x, int y)? adv = nearest != null ? (nearest.X, nearest.Y) : ((int, int)?)null;
         int bx = -1, by = -1; float best = float.NegativeInfinity;
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
                 int c = MoveCost[x, y]; if (c <= 0) continue;
@@ -1899,7 +1900,7 @@ public partial class Game
         // no other lane exists to leave blind). Multi-lane threats keep the wide watch: a cone
         // there would trade a flank's coverage for aim. This finally exercises the COUNTERPLAY
         // cone verb in the flywheel (FOCUS was invisible to measurement before this wave).
-        int coneDx = pusher.X - u.X, coneDy = pusher.Y - u.Y;
+        int coneDx = Atlas.Dx(u.X, pusher.X), coneDy = pusher.Y - u.Y;
         bool oneLane = (coneDx != 0 || coneDy != 0)
             && pushers.All(e => InConeDir(u.X, u.Y, coneDx, coneDy, e.X, e.Y));
         if (oneLane) IssueFocusWatch(u, coneDx, coneDy); else DoOverwatch();
@@ -2016,7 +2017,7 @@ public partial class Game
         if (Objective == Objective.Evac || EvacOpen)   // B2: an opened task evac routes the same way
         {
             // drop the forward beacon once the point man is past mid-field (cuts the march to the corner)
-            if (CanBeacon(u) && u.X >= Grid.W / 2 && DistToEvac(u.X, u.Y) > 2) { DoBeacon(); return; }
+            if (CanBeacon(u) && u.WX >= Grid.W / 2 && DistToEvac(u.X, u.Y) > 2) { DoBeacon(); return; }
             if (!EvacZone.Contains((u.X, u.Y)))
             {
                 var cand = EvacZone.Where(t => !IsOccupiedByOther(t.x, t.y, u))
@@ -2079,7 +2080,7 @@ public partial class Game
             }
             // APEX W8: drop the forward beacon once a screener has pushed into the far third with a
             // cold LZ (CanBeacon's Escort gate) — the leashed VIP then extracts here, not the far corner.
-            if (CanBeacon(u) && u.X >= Grid.W * 2 / 3 && DistToEvac(u.X, u.Y) > 2) { DoBeacon(); return; }
+            if (CanBeacon(u) && u.WX >= Grid.W * 2 / 3 && DistToEvac(u.X, u.Y) > 2) { DoBeacon(); return; }
             var st = FirstTargetFor(u);
             if (st != null && u.Ammo > 0) { IssueShoot(st); return; }
             if (u.Ammo == 0) { DoReload(); return; }
@@ -2253,7 +2254,7 @@ public partial class Game
         int my = gd[u.X, u.Y];
         int bx = -1, by = -1, best = int.MaxValue;
         var reachable = new List<(int, int)>();
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
                 int c = MoveCost[x, y];

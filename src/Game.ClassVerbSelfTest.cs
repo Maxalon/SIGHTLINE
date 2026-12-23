@@ -209,6 +209,20 @@ public partial class Game
             Scene(UpId.Scythe); u.Ammo = 4; Hill(7, 17, 7, 10, 2); f1 = Foe(9, 8); Must(!g.RunShots(u, g.ScythePath(u, 9, 6)).Any(), "SCYTHE: aims back from the edge");
             Scene(UpId.FinalFire); Hill(9, 17, 0, 10, 2); f1 = Foe(12, 5); f2 = Foe(9, 5); var may = VerbRow("finalfire").Marks(g, u, 5, 5).Select(m => m.who).ToList(); Must(may.Contains(f2) && !may.Contains(f1), "FINAL FIRE: preview and sight differ");
             Scene(UpId.MassTriage); Hill(6, 17, 0, 10, 2); by = Mate("RANGER", 7, 5); far = Mate("RANGER", 4, 5); by.Hp = far.Hp = 2; Use(5, 5); Must(by.Hp == 2 && far.Hp == 5, "MASS TRIAGE: reaches two levels up");
+            // ── A HOUSE WITH A FLOOR (§6.8): drawn by StoreySelfTest.House, `R` is its first column upstairs ──
+            int R = 0; void In(UpId id, int x, int y) { Scene(id); g.Grid = House(out R); if (x < 0) x = R - 1 - x; (u.X, u.Y) = (x, y); u.SyncPos(); u.Aim = 300; g.RecomputeMoveCost(); }
+            In(UpId.Breach, -5, 4); f1 = Foe(R + 5, 5); Must(g.BreachOk(u, R + 5, 4), "BREACH: no window can be blown out upstairs"); Use(R + 5, 4);
+            Must(g.Grid.EdgeV[R + 6, 4] == EdgeKind.None && f1.HasStatus(StatusKind.Disoriented), "BREACH: the window upstairs stands");
+            In(UpId.Flush, -1, 4); f1 = Foe(R + 2, 4); Must(g.FlushOk(u, f1), "FLUSH: nobody upstairs runs"); Use(R + 2, 4); Must(f1.X > R + 2 && f1.X < R + 6, $"FLUSH: ran from upstairs to {f1.X},{f1.Y}");
+            In(UpId.Sweep, 15, 4); f1 = Foe(R + 5, 4); f2 = Foe(11, 4); Use(R + 5, 4); Must(f1.Hp < 30 && f2.Hp == 30, "SWEEP: from the street misses the window, or goes under the floor");
+            In(UpId.KillLane, 15, 4); f1 = Foe(R + 5, 3, 60); am = u.Ammo; Use(R + 5, 4); Must(u.OwFocused && u.OwDirX == -4 && u.OwDirY == 0, $"KILL LANE: at a window looks along {u.OwDirX},{u.OwDirY}");
+            In(UpId.Pierce, 15, 4); f1 = Foe(R + 5, 4); f2 = Foe(11, 4); off = Foe(R + 3, 4); am = u.Ammo; Must(g.PierceOk(u, f1), "PIERCE: no shot at a window"); Use(R + 5, 4);
+            Must(f1.Hp < 30 && f2.Hp == 30 && off.Hp == 30, "PIERCE: from the street hits under the floor, or back from the window");
+            Must(!g.PierceOk(u, off), "PIERCE: up through the floor");
+            In(UpId.Pierce, -1, 4); f1 = Foe(R + 2, 4); f2 = Foe(R + 4, 4); off = Foe(9, 4); Use(R + 2, 4); Must(f1.Hp < 30 && f2.Hp < 30 && off.Hp == 30, "PIERCE: along an upper floor");
+            In(UpId.DigIn, -2, 4); by = Mate("RANGER", 7, 4); far = Mate("RANGER", R + 2, 4); Use(R + 1, 4); Must(Combat.DugCover(g.Grid, far) && !Combat.DugCover(g.Grid, by), "DIG IN: covers a mate under the floor");
+            In(UpId.Scythe, -6, 4); u.Ammo = 4; f1 = Foe(14, 5); g.RecomputeMoveCost(); Use(12, 5); Must((u.X, u.Y) == (12, 5) && f1.Hp < 30, $"SCYTHE: off the balcony to {u.X},{u.Y}");
+            In(UpId.Scythe, -1, 4); g.RecomputeMoveCost(); Must(g.BotTiles(u, out _).Any(t => t.x >= R), "the bots price no tile upstairs");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }

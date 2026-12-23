@@ -548,7 +548,7 @@ public partial class Game
     {
         uint h = 2166136261u;
         void Mix(int v) { unchecked { h ^= (uint)v; h *= 16777619u; } }
-        for (int x = 0; x < Grid.W; x++)
+        for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
                 Mix((int)Grid.Tiles[x, y]);      Mix(Grid.Height[x, y]);    Mix(Grid.Smoke[x, y]);
@@ -557,8 +557,8 @@ public partial class Game
             }
         // P28: and the EDGE layer. L6 caught this hash blind to six of eight layers; a tenth
         // one that Grid.CostMap and HasLineOfSight both read must not be added without it.
-        for (int x = 0; x <= Grid.W; x++) for (int y = 0; y < Grid.H; y++) Mix((int)Grid.EdgeV[x, y]);
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y <= Grid.H; y++) Mix((int)Grid.EdgeH[x, y]);
+        for (int x = 0; x <= Grid.AW; x++) for (int y = 0; y < Grid.H; y++) Mix((int)Grid.EdgeV[x, y]);
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y <= Grid.H; y++) Mix((int)Grid.EdgeH[x, y]);
         foreach (var u in Players) { Mix(u.X); Mix(u.Y); }
         foreach (var e in Enemies) { Mix(e.X); Mix(e.Y); }
         return h.ToString("x8");

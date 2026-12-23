@@ -54,6 +54,7 @@ public static class MissionState
         (typeof(Ai), "Tier"),
         (typeof(Mission), "ModeDepth DeckSeed AppliedLayout AppliedDeploy"),
         (typeof(Cfg), "Tile GridW GridH"),
+        (typeof(Atlas), "From Shift FloorOf"),
         (typeof(Run), "ReserveNames"),
         (typeof(Vision), "Tile FaceV FaceH _w _h SeenAt SeenDist FaceVAtT FaceHAtT FaceVDist FaceHDist Stamp Contacts"),
         (typeof(View3D), "_seen _seenFor _belief _beliefFor"),      // the last-seen marks of hostiles that walked out of sight, and where they expect the squad
@@ -77,7 +78,7 @@ public static class MissionState
             + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim RosterIdentity Garrisons Rooms RoomObjectives"),
         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms"),
         (typeof(Mission), "build telemetry",
-            "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened"),
+            "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped"),
         (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four"),
         (typeof(Combat), "lever", "HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
         (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March"),
@@ -90,13 +91,14 @@ public static class MissionState
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
         (typeof(Heights), "lever", "Enabled"),
+        (typeof(Storeys), "lever", "Enabled"),
         (typeof(Heat), "table", "RecruitMod <MidTooth>k__BackingField <Mods>k__BackingField"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(Upgrades), "table or lever", "All _byId _off Off"),
         (typeof(Gear), "table or lever", "All Slots"),
         (typeof(Grid), "table", "Dirs8"),
         (typeof(Biome), "table", "All"),
-        (typeof(Util), "presentation dice", "FxRng"),
+        (typeof(Util), "presentation dice, and where board pixels go while the decal sheet is drawn", "FxRng OnSheet"),
         (typeof(Cfg), "window, fonts and text probes", "HomeW HomeH HomeTile Font FontUi FontTitle UiScale CaptureText InkProbe TextProject TextUnmap TextScale TextSink"),
         (typeof(Voice), "bark wording and tables; draws no rule", "_rng Regions Arenas Lines _epiKey _epiLines"),
         (typeof(MissionSave), "the snapshot file's own switches", "Enabled _peekKey _peek"),
@@ -114,7 +116,7 @@ public static class MissionState
 
     static readonly (Type T, string Names)[] Cosmetic =
     {
-        (typeof(Unit), "Pos Recoil Facing Flash Bob RecoilAnim FlinchAnim WalkLean StrideTau HopLift"),
+        (typeof(Unit), "Pos Recoil Facing Flash Bob RecoilAnim FlinchAnim WalkLean StrideTau HopLift DrawFloor LastFloor"),
         (typeof(Game), "Scorches BannerText BannerTimer BannerMax BannerEnemy BannerSub BriefLines BriefHead BriefTimer _briefHold CalloutText CalloutHead CalloutTimer _tipCooldown _tutDoneTimer "
             + "_autoIdleSig _autoIdleFrames _enemyStallSig _enemyStallFrames"),
         (typeof(Voice), "_fired _lastSpeaker _lastBarkTurn"),

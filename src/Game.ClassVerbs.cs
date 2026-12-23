@@ -109,7 +109,7 @@ public partial class Game
             Id = "killlane", Up = UpId.KillLane, Slot = "verb2", At = Aimed.Lane, Ink = () => Pal.VipGold,
             Can = (g, u) => g.VerbReady(u, UpId.KillLane) && g.WatchFree(u),
             Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
-            Do = (g, u, x, y) => g.IssueKillLane(u, x - u.X, y - u.Y),
+            Do = (g, u, x, y) => g.IssueKillLane(u, Atlas.Dx(u.X, x), y - u.Y),
             Marks = (g, u, x, y) => new[] { (u, u.Ammo > 1 ? "2 SHOTS" : "1 SHOT: RELOAD FIRST") },
             Hint = (g, u) => $"KILL LANE: click the way to watch. Fires at the first two moves in it. Ends the turn.",
         },
@@ -117,9 +117,9 @@ public partial class Game
         {
             Id = "sweep", Up = UpId.Sweep, Slot = "verb2", At = Aimed.Lane, Ink = () => Pal.VipGold, Reach = SweepReach,
             Can = (g, u) => g.VerbReady(u, UpId.Sweep) && u.Ammo >= SweepRounds && !g.AttackSpent(u),
-            Ok = (g, u, x, y) => (x, y) != (u.X, u.Y) && g.InSweep(u, x - u.X, y - u.Y).Any(Vision.Shows),
-            Do = (g, u, x, y) => g.IssueSweep(u, x - u.X, y - u.Y),
-            Marks = (g, u, x, y) => g.InSweep(u, x - u.X, y - u.Y).Where(Vision.Shows).Take(SweepShots).Select(e => (e, $"{g.SweepHit(u, e)}%")),
+            Ok = (g, u, x, y) => (x, y) != (u.X, u.Y) && g.InSweep(u, Atlas.Dx(u.X, x), y - u.Y).Any(Vision.Shows),
+            Do = (g, u, x, y) => g.IssueSweep(u, Atlas.Dx(u.X, x), y - u.Y),
+            Marks = (g, u, x, y) => g.InSweep(u, Atlas.Dx(u.X, x), y - u.Y).Where(Vision.Shows).Take(SweepShots).Select(e => (e, $"{g.SweepHit(u, e)}%")),
             Hint = (g, u) => $"SWEEP: click the way to fire. One shot at each of the nearest {SweepShots} foes in the cone.",
         },
         new()
@@ -206,7 +206,7 @@ public partial class Game
     {
         if (!Edges.Enabled || !Edges.Destructible || !Grid.AnyEdges) yield break;
         foreach (var e in new[] { new Grid.EdgeRef(true, x, y), new Grid.EdgeRef(true, x + 1, y), new Grid.EdgeRef(false, x, y), new Grid.EdgeRef(false, x, y + 1) })
-            if ((e.Vertical ? e.X > 0 && e.X < Grid.W : e.Y > 0 && e.Y < Grid.H) && Edges.BlocksMove(Grid.KindOf(e))) yield return e;
+            if ((e.Vertical ? e.X > 0 && e.X != Grid.W : e.Y > 0 && e.Y < Grid.H) && Edges.BlocksMove(Grid.KindOf(e))) yield return e;
     }
 
     /// Asks the terrain only, so a refusal can say nothing about who is there.
@@ -221,8 +221,8 @@ public partial class Game
     {
         return Grid.Near(ux, uy, x, y, BreachReach) && (Util.ChebyDist(ux, uy, x, y) <= 1 || Grid.CanSee(ux, uy, x, y) || WallsOf(x, y).Any(e =>
         {
-            var (nx, ny) = e.Vertical ? (e.X == x ? x - 1 : x + 1, y) : (x, e.Y == y ? y - 1 : y + 1);
-            return Grid.CanSee(ux, uy, nx, ny);
+            var (nx, ny) = e.Vertical ? Grid.Beside(x, y, e.X == x ? -1 : 1, 0) : Grid.Beside(x, y, 0, e.Y == y ? -1 : 1);
+            return Grid.InBounds(nx, ny) && Grid.CanSee(ux, uy, nx, ny);
         }));
     }
 
@@ -299,8 +299,9 @@ public partial class Game
     {
         var cost = Grid.CostMap(e.X, e.Y, (x, y) => (seen ? SeenUnitAt(x, y) : UnitAt(x, y)) is { } o && o != e, out var from, 6);
         float now = Util.TileDist(fx, fy, e.X, e.Y), best = now + 0.9f; var way = new List<(int x, int y)>();
-        for (int x = Math.Max(0, e.X - FlushSteps); x <= Math.Min(Grid.W - 1, e.X + FlushSteps); x++)
+        for (int wx = Math.Max(0, e.WX - FlushSteps); wx <= Math.Min(Grid.W - 1, e.WX + FlushSteps); wx++)
             for (int y = Math.Max(0, e.Y - FlushSteps); y <= Math.Min(Grid.H - 1, e.Y + FlushSteps); y++)
+            for (int x = wx; x >= 0; x = Grid.Slab != null && Grid.Up[x, y] > 0 ? Grid.Up[x, y] : -1)       // the ground, then each floor over it
             {
                 if (cost[x, y] <= 0) continue;
                 float d = Util.TileDist(fx, fy, x, y) - cost[x, y] * 0.001f;
@@ -383,7 +384,7 @@ public partial class Game
     /// The level the round is at after `r` tiles: down or up to its target, then on at that level.
     float LineLevel(Unit u, int tx, int ty, float r)
     {
-        float a = Grid.HeightAt(u.X, u.Y); return a + (Grid.HeightAt(tx, ty) - a) * MathF.Min(1f, r / MathF.Max(0.5f, Util.TileDist(u.X, u.Y, tx, ty)));
+        float a = Grid.LevelAt(u.X, u.Y); return a + (Grid.LevelAt(tx, ty) - a) * MathF.Min(1f, r / MathF.Max(0.5f, Util.TileDist(u.X, u.Y, tx, ty)));
     }
     /// Cover and walls do not stop it, a hill does: ground more than a level over the line. Unseen ground says nothing.
     bool HillStops(Unit u, int tx, int ty, int x, int y, float r)
@@ -392,24 +393,24 @@ public partial class Game
     /// How far the line from `u` through (tx,ty) runs before a hill, the board's rim or the weapon's range ends it.
     float LineEnd(Unit u, int tx, int ty)
     {
-        var d = Vector2.Normalize(new Vector2(tx - u.X, ty - u.Y) + new Vector2(0.0001f, 0)); float r = 0;
+        var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, tx), ty - u.Y) + new Vector2(0.0001f, 0)); float r = 0;
         for (; r < u.Weapon.MaxRange; r += 0.5f)
         {
-            int x = (int)MathF.Round(u.X + d.X * (r + 0.5f)), y = (int)MathF.Round(u.Y + d.Y * (r + 0.5f));
-            if (!Grid.InBounds(x, y) || HillStops(u, tx, ty, x, y, r + 0.5f)) break;
+            int x = (int)MathF.Round(u.WX + d.X * (r + 0.5f)), y = (int)MathF.Round(u.Y + d.Y * (r + 0.5f));
+            if (x >= Grid.W || !Grid.InBounds(x, y) || HillStops(u, tx, ty, x, y, r + 0.5f)) break;
         }
         return r;
     }
 
-    /// Hostiles within half a tile of that line, nearest first.
+    /// Hostiles within half a tile of that line, nearest first. Walls do not stop the round, the floor of a storey does.
     List<Unit> OnLine(Unit u, int tx, int ty)
     {
-        var d = Vector2.Normalize(new Vector2(tx - u.X, ty - u.Y) + new Vector2(0.0001f, 0));
-        float Along(Unit e) => (e.X - u.X) * d.X + (e.Y - u.Y) * d.Y;
+        var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, tx), ty - u.Y) + new Vector2(0.0001f, 0));
+        float Along(Unit e) => (e.WX - u.WX) * d.X + (e.Y - u.Y) * d.Y;
         float end = Grid.Levels ? LineEnd(u, tx, ty) + 0.5f : 0;
-        bool AtLevel(Unit e) => !Grid.Levels || Along(e) <= end && MathF.Abs(Grid.HeightAt(e.X, e.Y) - LineLevel(u, tx, ty, Along(e))) <= 1f;
+        bool AtLevel(Unit e) => !Grid.Levels || Along(e) <= end && (Grid.FloorAt(e.X) == Grid.FloorAt(u.X) || Grid.CanSee(u.X, u.Y, e.X, e.Y)) && MathF.Abs(Grid.LevelAt(e.X, e.Y) - LineLevel(u, tx, ty, Along(e))) <= 1f;
         return Enemies.Where(e => Hostile(e) && !Warded(e) && Along(e) > 0.5f && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange
-            && MathF.Abs((e.X - u.X) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f && AtLevel(e)).OrderBy(Along).ToList();
+            && MathF.Abs((e.WX - u.WX) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f && AtLevel(e)).OrderBy(Along).ToList();
     }
 
     ShotOdds PierceOdds(Unit u, Unit e) { u.Piercing = true; try { return RushedOdds(u, Combat.ComputeOdds(Grid, u, e)); } finally { u.Piercing = false; } }
@@ -451,7 +452,7 @@ public partial class Game
 
     void PierceFx(Unit u, int tx, int ty)
     {
-        var d = Vector2.Normalize(new Vector2(tx - u.X, ty - u.Y) + new Vector2(0.0001f, 0)); float len = LineEnd(u, tx, ty) * Cfg.Tile;
+        var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, tx), ty - u.Y) + new Vector2(0.0001f, 0)); float len = LineEnd(u, tx, ty) * Cfg.Tile;
         u.Facing = MathF.Atan2(d.Y, d.X); u.RecoilAnim = 1f;
         Fx.Muzzle(u.Pos, d, Pal.VipGold);
         Fx.AtPlace(() =>
@@ -459,10 +460,10 @@ public partial class Game
             Fx.ImpactStreak(u.Pos + d * len, d, Pal.VipGold, len, 7f, 0.9f, 0.45f);
             Fx.TracerWake(u.Pos + d * 16f, u.Pos + d * len, Pal.VipGold, 14, 3.2f, 0.5f);
             // where it goes through something solid
-            int px = u.X, py = u.Y;
+            int px = u.X, py = u.Y, floor = Grid.FloorAt(u.X);
             for (float r = 0.5f; r < len / Cfg.Tile; r += 0.5f)
             {
-                int x = (int)MathF.Round(u.X + d.X * r), y = (int)MathF.Round(u.Y + d.Y * r);
+                var (x, y) = Grid.Under((int)MathF.Round(u.WX + d.X * r), (int)MathF.Round(u.Y + d.Y * r), floor);
                 if ((x, y) == (px, py) || !Grid.InBounds(x, y)) continue;
                 if (Grid.IsCover(x, y) || Grid.EdgeBetween(px, py, x, y) != EdgeKind.None) { var at = Util.TileCenter(x, y); Fx.DirSparks(at, d, Pal.VipGold, 9, 260f, 0.5f, 3f); Fx.Burst(at, Pal.RGBA(150, 160, 175), 6, 120f, 0.5f, 3f); }
                 (px, py) = (x, y);
@@ -503,7 +504,7 @@ public partial class Game
         if (hit.Count == 0) return;
         int mod = OpenFire(u, hit[0], SweepRounds) + SweepAim;
         // left to right, as the barrel travels
-        float a0 = MathF.Atan2(dy, dx); float Side(Unit e) { float a = MathF.Atan2(e.Y - u.Y, e.X - u.X) - a0; return MathF.Atan2(MathF.Sin(a), MathF.Cos(a)); }
+        float a0 = MathF.Atan2(dy, dx); float Side(Unit e) { float a = MathF.Atan2(e.Y - u.Y, e.WX - u.WX) - a0; return MathF.Atan2(MathF.Sin(a), MathF.Cos(a)); }
         var shots = hit.OrderBy(Side).Select(d => (d, res: Combat.Resolve(Grid, u, d, mod))).ToList();
         SpendVerb(u, UpId.Sweep, 1);
         Enqueue(new VerbAnim(g => g.SweepFx(u, a0), 0.12f), Team.Player);

@@ -122,7 +122,7 @@ public static partial class View3D
                     for (int x = 6; x < 12; x++) for (int y = 2; y < 4; y++) grid.Ground[x, y] = GroundKind.Rift;
                     for (int y = 4; y < 9; y++) grid.SetEdgeV(5, y, y == 5 ? EdgeKind.Door : y == 7 ? EdgeKind.Low : EdgeKind.High);
                 }
-                int[] px = new int[2];
+                int[] px = new int[2]; var lattice = new List<string>();
                 for (int scanned = 0; scanned < 2; scanned++)
                 {
                     Vision.Enabled = scanned == 0; if (Vision.Enabled) Vision.Reset(grid);
@@ -130,17 +130,62 @@ public static partial class View3D
                     px[scanned] = Diff(a, b);
                     if (scanned == 0)
                     {
-                        int hot = 0;                                      // the middle of the board stays near black
-                        for (int y = (int)(Cfg.ScreenH * 0.4f); y < Cfg.ScreenH * 0.55f; y++) for (int x = (int)(Cfg.ScreenW * 0.4f); x < Cfg.ScreenW * 0.6f; x++)
-                        { var c = Raylib.GetImageColor(b, x, y); hot = Math.Max(hot, Math.Max(c.R, Math.Max(c.G, c.B))); }
-                        if (hot > 110) fails.Add($"(C) unscanned ground is as bright as {hot}/255");
-                        if (hot < 20) fails.Add($"(C) unscanned ground shows no lattice (brightest {hot}/255)");
+                        // the middle of the board stays near black, whichever place this is
+                        var was = Scene;
+                        foreach (var place in Biome.All)
+                        {
+                            Scene = place; var c0 = Frame3D(); int hot = 0;
+                            for (int y = (int)(Cfg.ScreenH * 0.4f); y < Cfg.ScreenH * 0.55f; y++) for (int x = (int)(Cfg.ScreenW * 0.4f); x < Cfg.ScreenW * 0.6f; x++)
+                            { var c = Raylib.GetImageColor(c0, x, y); hot = Math.Max(hot, Math.Max(c.R, Math.Max(c.G, c.B))); }
+                            Raylib.UnloadImage(c0); lattice.Add($"{place.Name} {hot}");
+                            if (hot > 110) fails.Add($"(C) unscanned ground is as bright as {hot}/255 in {place.Name}");
+                            if (hot < 20) fails.Add($"(C) unscanned ground shows no lattice (brightest {hot}/255) in {place.Name}");
+                        }
+                        Scene = was;
                     }
                     Raylib.UnloadImage(a); Raylib.UnloadImage(b);
                 }
-                detail.Append($"terrain moved {px[0]} px unscanned, {px[1]} scanned; ");
+                detail.Append($"terrain moved {px[0]} px unscanned, {px[1]} scanned; unscanned brightness {string.Join(", ", lattice)}; ");
                 if (px[0] != 0) fails.Add($"(C) terrain nobody has scanned changed {px[0]} pixels");
                 if (px[1] < 2000) fails.Add($"(C) the control moved only {px[1]} pixels - the leg cannot tell");
+            }
+
+            // (G) a house with two floors: what is cut away, or under the slab, or not scanned, is not drawn; the
+            // floor in view is; and paint on it lands on it.
+            {
+                var (keep, w0, h0, t0) = (game.Grid, Cfg.GridW, Cfg.GridH, Cfg.Tile); var mine = grid;
+                try
+                {
+                    int Moved(int floor, bool scan, bool upstairs)
+                    {
+                        Image Shot(bool stuff)
+                        {
+                            grid = game.Grid = Game.House(out int R); int x = upstairs ? R + 3 : 9;
+                            if (stuff) { grid.Tiles[x, 3] = TileType.HighCover; grid.Barrel[x + 1, 3] = true; grid.Tiles[x, 7] = TileType.LowCover; }
+                            Vision.Enabled = scan; if (scan) Vision.Reset(grid);
+                            KnowFloors(game); TopFloor = 1; _floor = floor;
+                            return Frame3D();
+                        }
+                        var a = Shot(false); var b = Shot(true); int n = Diff(a, b); Raylib.UnloadImage(a); Raylib.UnloadImage(b); return n;
+                    }
+                    int cut = Moved(0, false, true), shown = Moved(1, false, true), under = Moved(1, false, false), below = Moved(0, false, false), dark = Moved(1, true, true);
+                    detail.Append($"floors: furniture upstairs moves {shown} px in view, {cut} cut away, {dark} unscanned, downstairs {below} and {under} under the slab; ");
+                    if (cut != 0) fails.Add($"(G) a floor that is cut away still draws its furniture ({cut} px)");
+                    if (under != 0) fails.Add($"(G) furniture under the slab is drawn through it ({under} px)");
+                    if (dark != 0) fails.Add($"(G) an unscanned floor gives away what stands on it ({dark} px)");
+                    if (shown < 300 || below < 300) fails.Add($"(G) the floor in view shows {shown} px of its furniture, the ground {below}");
+
+                    grid = game.Grid = Game.House(out int r0); Vision.Enabled = false; TopFloor = 1; (DecalProbeX, DecalProbeY) = (r0 + 4, 4);
+                    foreach (int floor in new[] { 1, 0 })
+                    {
+                        _floor = floor; var cam = MakeCamera(grid, aspect);
+                        Raylib.BeginDrawing(); Raylib.ClearBackground(Pal.RGBA(0, 0, 0)); BakeDecals(game);
+                        Raylib.BeginMode3D(cam); DrawTerrain(grid); DrawDecalLayer(grid); Raylib.EndMode3D(); Raylib.EndDrawing();
+                        var img = Raylib.LoadImageFromScreen(); var at = ToScreen(TileWorld(r0 + 4, 4, FloorH), cam); var c = Raylib.GetImageColor(img, (int)at.X, (int)at.Y); Raylib.UnloadImage(img);
+                        if ((c.R > 180 && c.G < 90 && c.B > 180) != (floor == 1)) fails.Add($"(G) paint on a tile upstairs, looking at floor {floor}: the pixel is {c.R},{c.G},{c.B}");
+                    }
+                }
+                finally { DecalProbeX = DecalProbeY = -1; grid = game.Grid = mine; Atlas.Clear(); ForgetFloors(); Vision.Enabled = false; Cfg.SetBoard(w0, h0, t0); }
             }
 
             // ── (D) contacts ────────────────────────────────────────────────────────────────

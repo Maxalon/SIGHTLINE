@@ -16,6 +16,9 @@ public partial class Game
     ///   hover aim  points at a hostile in sight that cannot / can be shot                    carry  the drive in hand
     ///   roof       the first soldier at the edge of a roof, one below it, one behind it, a hostile down in the open
     ///   lookup     the first soldier on the ground, that hostile at the edge      climb  points at a tile up there
+    ///   up         the first soldier on the balcony of a floor, one under it, a hostile up there and one outside
+    ///   inside     the squad on the ground of that building, that hostile over it    street  outside, a hostile on the balcony
+    ///   stair ladder   points at a tile upstairs from the foot of either    floor0 floor1   holds the picture on that floor
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -24,7 +27,7 @@ public partial class Game
         RecomputeMoveCost();
         View3D.FrameOnSquad(Grid, Players.Where(p => p.Alive && !p.IsVip).ToList());
         if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate;
-        if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.TierHPublic * Grid.Elev(t.x, t.y)), Cam3D);
+        if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.TierHPublic * Grid.LevelAt(t.x, t.y)), Cam3D);
     }
     Unit _stageHover; (int x, int y)? _stageTile;
 
@@ -48,7 +51,7 @@ public partial class Game
     List<(int x, int y)> StageNear((int x, int y) at, int stop, int n, int[,] map)
     {
         var l = new List<(int x, int y)>();
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
             if (map[x, y] >= 0 && Grid.IsFloor(x, y) && Util.ChebyDist(x, y, at.x, at.y) >= stop && UnitAt(x, y) == null) l.Add((x, y));
         return l.OrderBy(t => Util.TileDist(t.x, t.y, at.x, at.y)).ThenBy(t => t.x * 100 + t.y).Take(n).ToList();
     }
@@ -155,6 +158,40 @@ public partial class Game
                 View3D.Observe(this); _stageHover = pod[0];
                 break;
             }
+            case "up": case "inside": case "stair": case "street": case "ladder":
+            {
+                if (Sites.FirstOrDefault(q => q.Upper != null) is not { } b) { Console.WriteLine("STAGE no floor here"); break; }
+                var u = b.Upper; var used = new HashSet<(int, int)>();
+                (int x, int y) Near(IEnumerable<(int x, int y)> of, (int x, int y) at)
+                {
+                    var t = of.Where(q => Grid.IsFloor(q.x, q.y) && !b.OnStair(q.x, q.y) && UnitAt(q.x, q.y) == null).OrderBy(q => Util.TileDist(q.x, q.y, at.x, at.y)).ThenBy(q => q.x * 100 + q.y).First();
+                    return t;
+                }
+                var street = from tx in Enumerable.Range(1, Grid.W - 2) from ty in Enumerable.Range(1, Grid.H - 2) where SiteAt(tx, ty) == null && Grid.Height[tx, ty] == 0 select (tx, ty);
+                var l0 = b.Ladders[0]; var land = b.Over(l0.x + l0.dx, l0.y + l0.dy); var head = (b.High.x + b.Dir.x, b.High.y + b.Dir.y);
+                StageWalk(b.Foot, 0); View3D.Observe(this);
+                if (s != "street") { StagePut(squad[0], b.Over(head.Item1, head.Item2).x, head.Item2); View3D.Observe(this); }
+                var pod = Pod(); foreach (var e in pod) e.Alert = AlertLevel.Alert;
+                var far = Near(u.Tiles, (u.X + (b.Seat.x < b.X + b.W / 2 ? b.W : 0), b.Y));
+                var foot = (l0.x - l0.dx * 3, l0.y - l0.dy * 3);
+                if (s == "up")
+                {
+                    var at = Near(u.Tiles, land); StagePut(squad[0], at.x, at.y); StagePut(squad[1], b.Foot.x, b.Foot.y);
+                    if (squad.Count > 2) { var o = Near(street, foot); StagePut(squad[2], o.x, o.y); }
+                    StagePut(pod[0], far.x, far.y); if (pod.Count > 1) { var o = Near(street, (l0.x - l0.dx * 5, l0.y - l0.dy * 5 + 2)); StagePut(pod[1], o.x, o.y); }
+                }
+                else
+                {
+                    var spots = s == "ladder" || s == "street" ? street : b.Tiles; var at = s == "ladder" ? (l0.x - l0.dx, l0.y - l0.dy) : s == "street" ? foot : b.Foot;
+                    foreach (var p in squad) { var o = Near(spots, at); StagePut(p, o.x, o.y); }
+                    if (s == "inside") StagePut(pod[0], far.x, far.y);
+                    if (s == "street") { var w = Near(u.Tiles, land); StagePut(pod[0], w.x, w.y); }
+                    if (s is "stair" or "ladder") _stageTile = Near(u.Tiles.Where(q => Util.ChebyDist(q.x, q.y, squad[0].X, squad[0].Y) >= 2 && q != land), s == "stair" ? (u.Doors[0].x, u.Doors[0].y) : land);
+                }
+                View3D.Observe(this);
+                break;
+            }
+            case "floor0": case "floor1": View3D.FloorPin = s[^1] - '0'; break;
             case "carry": if (HasLoot) Carrier = squad[0]; break;
         }
     }

@@ -31,11 +31,14 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       met: focused builds beat random ones no more with the 15 abilities than without (heat 4, 320 slots: +6.2 against
       +5.0). Content in step 8 must make pieces work TOGETHER, not add numbers. Capstones come too late to move a
       campaign; FLUSH, SURGE and SCAN PULSE are rarely used by the bots (the abilities or their prices, unknown).
-- [ ] 6. **HEIGHT.** In: the mid-mission save, levels 0-3 with ramps, ladders, hills and roofs (DESIGN 6.7; DEVLOG
-      "THE BOARD GOES UP"). Next: full storeys, as an atlas of linked floor regions, not a z axis (`arch.md`).
-      `Grid.CanSee` and `Grid.Near` are the two places that must learn about regions; `HeightAt` stays terrain inside one.
-      Left: enemies hold high ground nearly twice as often as the squad; greedy wins less when the main place is a roof;
-      the level pill can cover a unit's plate; level-3 hills are busy; "NO SHOT" blames the edge even behind a wall.
+- [ ] 6. **HEIGHT.** In: the mid-mission save; levels 0-3 with ramps, ladders, hills and roofs (DESIGN 6.7; DEVLOG
+      "THE BOARD GOES UP"); a second floor on the main place of about one big board in three (DESIGN 6.8; DEVLOG
+      "STOREYS"). `Grid.CanSee` and `Grid.Near` are the rules, `Grid.LevelAt` the height, `Atlas.Dx` the distance.
+      Next, with bigger boards or act 2: a third floor and up (a tall tower needs a bigger footprint or a better switch).
+      Left: BELOW tags stack on a bunched squad; two of 179 boards with a floor deal other hostile classes than without
+      (same count, untraced); no picture yet of an enemy turn between floors; enemies hold high ground nearly twice as
+      often as the squad; greedy wins less when the main place is a roof; the level pill can cover a unit's plate;
+      level-3 hills are busy; "NO SHOT" blames the edge even behind a wall.
 - [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2.
 - [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
       Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.

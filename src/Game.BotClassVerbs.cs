@@ -193,7 +193,7 @@ public partial class Game
                     foreach (var e in Enemies)
                     {
                         if (!RealFoe(e) || !e.Alive || !e.Active || Util.TileDist(t.x, t.y, e.X, e.Y) > SweepReach) continue;
-                        float v = InSweep(u, e.X - t.x, e.Y - t.y).Where(o => o.Active).Take(SweepShots).Sum(o => SearchShotValue(u, t.x, t.y, o, u.FiredThisTurn, SweepAim));
+                        float v = InSweep(u, Atlas.Dx(t.x, e.X), e.Y - t.y).Where(o => o.Active).Take(SweepShots).Sum(o => SearchShotValue(u, t.x, t.y, o, u.FiredThisTurn, SweepAim));
                         if (v > best) { best = v; at = e; }
                     }
                     u.X = ox; u.Y = oy;
@@ -364,7 +364,7 @@ public partial class Game
     /// What a watch from where `u` stands is worth: up to `shots` hostiles that are likely to move in it.
     float WatchLane(Unit u, int tx, int ty, int shots, int mod, int again = 0)
     {
-        var v = new List<float>(); int dx = tx - u.X, dy = ty - u.Y;
+        var v = new List<float>(); int dx = Atlas.Dx(u.X, tx), dy = ty - u.Y;
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || e.Pinned > 0 || (dx != 0 || dy != 0) && !InConeDir(u.X, u.Y, dx, dy, e.X, e.Y)) continue;
@@ -413,7 +413,7 @@ public partial class Game
     List<(int x, int y, int n, float inc, float g)> BotTiles(Unit u, out float duck)
     {
         var tiles = new List<(int x, int y, int n, float inc, float g)>(); duck = float.NegativeInfinity;
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
         {
             int c = (x, y) == (u.X, u.Y) ? 0 : MoveCost[x, y]; if (c < 0 || c == 0 && (x, y) != (u.X, u.Y)) continue;
             int n = c == 0 ? 0 : c <= u.MoveBudget ? 1 : 2; if (n > u.ActionsLeft) continue;
