@@ -651,7 +651,7 @@ and readability?* Until that bar is cleared, we do not pay its price.
 
 ---
 
-### 5.1 AMENDMENT — the mid-mission checkpoint (considered, deferred; PROGRAM RESONANCE wave W5, 2026-08-29)
+### 5.1 AMENDMENT — the mid-mission checkpoint (deferred in wave W5, 2026-08-29; SHIPPED 2026-12-23, see the end)
 
 Same contract as §5: **on the record and reversible with eyes open.**
 
@@ -710,6 +710,22 @@ break the argument above rests on. If it ships, it ships with the save-scum ques
 answered first — most likely as a **suspend-and-close** (the file is consumed on resume,
 so it restores a session rather than banking a reload point), which keeps the stakes and
 buys the convenience.
+
+**SHIPPED 2026-12-23.** Missions on big boards outgrew the coffee break. The save-scum question, answered:
+
+- **One slot, written by the game, never by the player.** `mission.sav` is written as each player turn
+  begins and again the moment that turn is ENDED. So an ended turn stays ended: quitting while the
+  enemy acts resumes in the enemy's turn, with the enemy's dice.
+- **The dice are in the file.** The same orders give the same results, however often it is loaded.
+  Reloading to re-roll a missed shot is not possible.
+- **It dies with what it belongs to.** Any write or removal of `save.json` (a mission won, a run lost,
+  the emergency redeploy, a new run) drops it, and it names the `save.json` it was made beside, so
+  a copy put back later is refused.
+- **Not consumed on load**, against the guess above. Then a crash or a power cut after CONTINUE would cost
+  the mission, and it would close nothing the dice do not already close.
+- **What stays open:** inside a turn that is not ended yet, a player can quit and give *different* orders,
+  knowing how the first ones went. Before this, quitting gave back the whole mission with new dice, so
+  this is less undo than there was, not more. Closing it means writing after every action.
 
 ## 5.1 The enemy ammo economy (decided 2026-08-29, wave W2 "THE OPPONENT ACTS")
 
