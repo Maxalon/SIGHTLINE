@@ -573,6 +573,13 @@ seeds (mix of WIN/LOSE, no exceptions):
   reacts twice; CERTAIN SHOT hits and crits any foe in view. GUNNER: SWEEP shoots four in a cone, DIG IN is a watch, armour and
   cover for the neighbours; FINAL FIRE reacts until the clip is empty. CORPSMAN: SURGE gives a mate an action and an attack, SCAN
   PULSE shows nine tiles through walls; MASS TRIAGE heals four tiles round and stands the downed up. Test: `SIGHTLINE_CLASSVERBTEST`.
+- **Pieces that work together (`Synergy.All`, rules in `Game.Synergies.cs`):** WILDFIRE (INCENDIARY ROUNDS or the INCENDIARY utility
+  burn; PYRE, WILDFIRE, PYROMANIACS pay), WOLF PACK (MARK, TRACER ROUNDS mark; PACK HUNT, RELAY, HEADHUNTER pay), KILL BOX (SUPPRESS,
+  LEAD STORM pin; KILL BOX, BREAKER pay), HAMMER AND ANVIL (watches and FLUSH; VOLLEY, FERVOR, RECLAIMER pay), GHOST (SHADOW,
+  PHANTOM, SUPPRESSOR and VANISH, FIRST STRIKE on one soldier). An offer card says WORKS WITH what the squad owns; talents, doctrines and the
+  shop's gear seat lean towards a partner (`SIGHTLINE_LEAD=0` = off) and a doctrine of this set is only offered to a squad that has
+  one. `SIGHTLINE_UPOFF=IRD,TRC,PYE,RLY,LDS,VNS,WLD,PKH,KBX,VLY` = all off. Test `SIGHTLINE_SYNERGYTEST`, pictures
+  `SIGHTLINE_SYNSHOT=perk|spec|boon|shop|aim|fire|pack|relay|box|volley|vanish[:frames]`, a run that starts with pieces `SIGHTLINE_STARTKIT=PKH,TRC`.
 - **Class signature abilities:** each class has one self-cast signature (key **5**,
   1 charge/mission, refilled like grenades): Assault **RUN&GUN** (next shot costs 1
   action instead of ending the turn), Ranger **BLITZ** (next move costs one action

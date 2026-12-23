@@ -88,6 +88,7 @@ public partial class Game
             Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5, 1); near = Foe(10, 5); far = Foe(9, 6); Hill(10, 17, 2); Hit(u, f); Must(near.Pinned == 0 && far.Pinned > 0, "KILL BOX: pins two levels up");
             Scene(); g.Grid = House(out int R0); Doctrine(UpId.KillBox); (u.X, u.Y) = (R0, 4); f = Foe(R0 + 2, 4, 1); near = Foe(R0 + 3, 4); far = Foe(9, 4); Hit(u, f); Must(near.Pinned > 0 && far.Pinned == 0, "KILL BOX: pins under the floor");
             Scene(); f = Foe(9, 5, 1); near = Foe(11, 5); Hit(u, f); Must(near.Pinned == 0, "KILL BOX: pins without the doctrine");
+            Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5); by = Mate("GUNNER", 10, 5); g.BoxIn(by); Must(f.Pinned == 0, "KILL BOX: the squad's own dead pin");
             Scene(); Doctrine(UpId.KillBox); f = Foe(9, 5, 1); near = Foe(11, 5); Vision.Enabled = true; Vision.Refresh(g.Grid, g.Players); Vision.Contacts.Clear(); for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) Vision.Tile[x, y] = x >= 10 ? Vision.Unseen : Vision.Visible;
             g.BoxIn(f); Must(near.Pinned == 0, "KILL BOX: gives away a foe in the fog"); Vision.Enabled = false;
             // ── PACK HUNT ──

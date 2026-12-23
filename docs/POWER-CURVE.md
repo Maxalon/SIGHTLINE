@@ -7,6 +7,11 @@ the code is quoted. Numbers marked (target) are design intent to be measured, no
 > **As built (steps 6 and 7):** PIERCE (a round through everyone on a line) replaced STEADY; STIM is called SURGE and
 > CLEAN SWEEP is called SCYTHE; SWEEP is 12 tiles, -10 aim, 1 action, 2 rounds; FINAL FIRE ends the turn; MASS TRIAGE
 > costs 1 action. The rows in `src/Upgrades.cs` are the truth, the text below is the plan.
+>
+> **As built (step 8):** ten rows, not the list of section 4: two rounds (INCENDIARY, TRACER), four talents (PYRE, RELAY,
+> LEAD STORM, VANISH), four doctrines (WILDFIRE, PACK HUNT, KILL BOX, VOLLEY), and five named synergies (`src/Synergy.cs`).
+> Rules and effects: `Game.Synergies.cs`. They do not make a planned build worth more; numbers and reasons in
+> `docs/measurements/power-step8-2026-12/README.md`.
 
 ## 0. Core idea, and what the code says today
 
