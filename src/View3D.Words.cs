@@ -1,0 +1,277 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Raylib_cs;
+
+namespace Sightline;
+
+/// ════════════════════ THE WORDS ON THE BOARD ════════════════════
+/// One rule for everything that is written over the board, and one place that writes it.
+///   * WHAT JUST HAPPENED stands over the marker, WHAT A UNIT IS beside it, WHAT IT SUFFERS under it.
+///   * The OUTCOME of a shot is said first, always, and in full. Nothing moves it; whatever it needs to
+///     cover is quiet until it is gone.
+///   * Any other word needs free room: over its unit or a little higher, two lines to a unit. No room, not said.
+///   * The same word on neighbours is said once, with a count; one that its unit already wears is not said.
+///   * A unit wears its two most pressing tags, all of them while it is pointed at. A tag that would lie on
+///     another word or another marker goes to the other side or stays away.
+/// Nothing slides: a word keeps the place it was given. No two boxes share a pixel (WORDTEST).
+/// Everything asks here during the frame and is placed and drawn last, so what is said does not depend on who
+/// was drawn first. Only what is on the picture may ask or be in the way: a hidden hostile bends no word.
+public static partial class View3D
+{
+    // ── Asking ───────────────────────────────────────────────────────────────────────────────
+    /// What gives way to what. Up to Status it is there whatever happens; the rest is quiet under an outcome.
+    enum Say { Odds, Status, Pointer, Urgent, Flag, State, Floor, Guess, Memory }
+
+    sealed class Asked
+    {
+        public Say Rank; public Unit Who; public Vector2 Size; public Vector2[] Spots;
+        public int Climb;                       // never dropped: from the first spot on up (-1) or down (1)
+        public string Once;                     // said once among neighbours
+        public string Word;
+        public bool Tag;                        // counts toward the two a unit wears
+        public Action<Rectangle, bool> Draw;    // (where, quiet)
+        public Rectangle At; public bool Quiet;
+    }
+
+    static readonly List<Asked> _asked = new();
+    static readonly List<Rectangle> _said = new(), _loud = new();
+    static readonly List<(Unit who, Rectangle r)> _bodies = new();
+    static bool _wordsHeld;                     // inside DrawPlayable: everything asks before anything is written
+    const int TagsWorn = 2;
+    const float WordGap = 2f, TagRow = 17f;
+
+    static Vector2 PillSize(string s) { var m = Cfg.Measure(s, 12, 1f); return new Vector2(MathF.Ceiling(m.X) + 8f, MathF.Ceiling(m.Y) + 2f); }
+
+    /// A word on a dark pill; `x` of a spot is the middle when `centre`.
+    static void AskPill(Say rank, Unit who, string s, Color ink, bool centre, bool tag, string once, int climb, params Vector2[] spots)
+    {
+        var z = PillSize(s);
+        if (centre) for (int i = 0; i < spots.Length; i++) spots[i].X -= z.X * 0.5f;
+        _asked.Add(new Asked { Rank = rank, Who = who, Size = z, Spots = spots, Climb = climb, Tag = tag, Once = once, Word = s, Draw = (r, quiet) =>
+        {
+            if (quiet) return;
+            Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 220));
+            Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y, 2, r.Height), ink);
+            Cfg.Text(s, new Vector2(r.X + 5, r.Y + 1), 12, 1f, ink);
+        } });
+    }
+
+    /// A state of a unit: at its right shoulder, else at its left.
+    static void AskTag(Say rank, Unit u, MarkerBox b, string s, Color ink, string once = null)
+    {
+        float w = PillSize(s).X, right = b.Plate.X + b.R + 5f, left = b.Plate.X - b.R - (_live != null && FloorTag(_live.Grid, u) != null ? 20f : 5f) - w,      // clear of its floor arrow
+              y = b.Plate.Y - b.R;
+        int rows = Pointed(u) ? 6 : TagsWorn; var spots = new Vector2[rows * 2];
+        for (int i = 0; i < rows; i++) { spots[i] = new Vector2(right, y + TagRow * i); spots[rows + i] = new Vector2(left, y + TagRow * i); }
+        AskPill(rank, u, s, ink, false, true, once, 0, spots);
+    }
+
+    /// The same for a mark that is painted elsewhere and only names itself here.
+    public static void AskTag(Game g, Unit u, string s, Color ink) => FromPaint(g, u, b => AskTag(Say.State, u, b, s, ink));
+    public static void AskOver(Game g, Unit u, string s, Color ink) => FromPaint(g, u, b => AskOver(Say.Pointer, u, b, s, ink));
+    /// The painters draw through the bridge or onto the sheet, where a word would be measured in board pixels.
+    static void FromPaint(Game g, Unit u, Action<MarkerBox> ask)
+    {
+        if (!_wordsHeld || !u.Alive || !Vision.Shows(u)) return;
+        var (un, scale) = (Cfg.TextUnmap, Cfg.TextScale); (Cfg.TextUnmap, Cfg.TextScale) = (null, 1f);
+        ask(MarkerAt(g.Grid, u, _wordCam));
+        (Cfg.TextUnmap, Cfg.TextScale) = (un, scale);
+    }
+    static Camera3D _wordCam;
+
+    /// A name over the marker, else beside it: one of them, the first asked.
+    static void AskOver(Say rank, Unit u, MarkerBox b, string s, Color ink)
+    {
+        if (_asked.Exists(a => a.Who == u && a.Once == "over")) return;
+        float y = b.Plate.Y - b.R - 25f;
+        float beside = b.R + 5f + PillSize(s).X * 0.5f;
+        AskPill(rank, u, s, ink, true, false, "over", 0, new Vector2(b.Plate.X, y),
+                new Vector2(b.Plate.X + beside, b.Plate.Y - b.R), new Vector2(b.Plate.X - beside, b.Plate.Y - b.R), new Vector2(b.Plate.X, y - TagRow));
+    }
+
+    static bool Pointed(Unit u) => _live is { HoverValid: true } g && g.HoverX == u.X && g.HoverY == u.Y;
+
+    // ── Placing ──────────────────────────────────────────────────────────────────────────────
+    static bool Meets(Rectangle a, Rectangle b) =>
+        a.X < b.X + b.Width + WordGap && b.X < a.X + a.Width + WordGap && a.Y < b.Y + b.Height + WordGap && b.Y < a.Y + a.Height + WordGap;
+    static bool Clear(Rectangle r, List<Rectangle> of) { foreach (var o in of) if (Meets(r, o)) return false; return true; }
+    static bool OffBodies(Rectangle r, Unit own)
+    { foreach (var (who, o) in _bodies) if (who != own && Raylib.CheckCollisionRecs(r, o)) return false; return true; }
+    static bool OnBoard(Rectangle r) => r.Y >= Cfg.HudTopInset + 2f && r.X >= 0f && r.X + r.Width <= Cfg.ScreenW;
+
+    static bool Home(Asked a)
+    {
+        Rectangle Box(Vector2 p) => new(MathF.Round(Util.Clamp(p.X, 4f, Cfg.ScreenW - a.Size.X - 4f)), MathF.Round(p.Y), a.Size.X, a.Size.Y);
+        foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said) && OffBodies(r, a.Who)) { a.At = r; return true; } }
+        // what has to be known may lie on a marker, never on a word
+        if (a.Rank <= Say.Urgent)
+            foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said)) { a.At = r; return true; } }
+        if (a.Climb == 0) return false;
+        var q = Box(a.Spots[0]); int way = a.Climb;
+        for (int k = 0; k < 400; k++, q.Y += 3f * way)
+        {
+            if (q.Y < Cfg.HudTopInset + 2f) { q.Y = MathF.Max(a.Spots[0].Y, Cfg.HudTopInset + 2f); way = 1; }
+            if (Clear(q, _said) && (a.Rank != Say.Flag || OffBodies(q, null))) break;
+        }
+        a.At = q; return true;
+    }
+
+    /// Everything asked for since the frame began, and every floating word: placed, then written.
+    static void DrawWords(Game g, Camera3D cam)
+    {
+        _said.Clear(); _loud.Clear(); _bodies.Clear();
+        if (TopFloor > 0) _said.Add(FloorChip);
+        foreach (var u in AllUnits(g))
+        {
+            if (!u.Alive || u.Downed || !Vision.Shows(u)) continue;
+            var b = MarkerAt(g.Grid, u, cam); float r = b.R * (u.Team == Team.Enemy ? 0.72f : 0.9f);       // a diamond's box is half empty
+            _bodies.Add((u, new Rectangle(b.Plate.X - r, b.Plate.Y - r, r * 2f, r * 2f))); _bodies.Add((u, b.Hp));
+        }
+        var order = _asked.OrderBy(a => a.Rank).ToList(); _asked.Clear();
+        int i = 0;
+        for (; i < order.Count && order[i].Rank <= Say.Status; i++) if (Home(order[i])) _said.Add(order[i].At);
+        var shown = order.GetRange(0, i); var firm = new List<Rectangle>(_said);
+
+        _liftOn = g.Grid.Levels ? g.Grid : null;
+        BoardPxAxes(cam, FxPlaneY, out _ax, out _az, out _at0); _scale = BoardPxScale(cam); _ppu = PixelsPerUnit(cam);
+        foreach (var t in g.Fx.Texts) if (t.Told == Told.New) Whose(g, t);
+        PlaceOutcomes(g.Fx.Texts, firm);
+
+        // what stands: laid out as if nobody spoke, so that it does not hop about; then quiet where somebody does
+        var worn = new Dictionary<Unit, int>(); var once = new List<(string s, Vector2 at)>();
+        for (; i < order.Count; i++)
+        {
+            var a = order[i];
+            if (a.Tag && !Pointed(a.Who) && worn.GetValueOrDefault(a.Who) >= TagsWorn) continue;
+            var mid = a.Spots[0] + a.Size * 0.5f;
+            if (a.Rank == Say.Floor && once.Exists(o => o.s == a.Once && Vector2.Distance(o.at, mid) < 60f + 2f * _ppu)) continue;
+            if (!Home(a)) continue;
+            if (a.Tag) worn[a.Who] = worn.GetValueOrDefault(a.Who) + 1;
+            if (a.Once != null) once.Add((a.Once, mid));
+            _said.Add(a.At); a.Quiet = !Clear(a.At, _loud); shown.Add(a);
+            if (!a.Quiet) firm.Add(a.At);
+        }
+        // a word that has just become the tag beside it needs no saying
+        foreach (var t in g.Fx.Texts) if (t.Told == Told.New && !t.Outcome && shown.Exists(a => a.Tag && !a.Quiet && a.Who == t.Who && a.Word == t.Text)) t.Told = Told.Dropped;
+        PlaceWords(g.Fx.Texts, firm);
+        _liftOn = null;
+
+        foreach (var a in shown) a.Draw(a.At, a.Quiet);
+        foreach (var t in g.Fx.Texts) if (t.Told == Told.Said) DrawFloat(t);
+    }
+
+    // ── What just happened ───────────────────────────────────────────────────────────────────
+    static Vector2 _ax, _az, _at0; static float _scale = 1f, _ppu = 40f;
+
+    /// Whom a word was asked for: it hangs over that unit's marker, or over the place when it is nobody's.
+    static void Whose(Game g, FloatText t)
+    {
+        t.Foot = t.Anchor + new Vector2(0, 26f); t.Who = null;
+        foreach (var u in AllUnits(g))
+        {
+            float dy = u.Pos.Y - t.Anchor.Y;
+            if (MathF.Abs(u.Pos.X - t.Anchor.X) > 2f || dy < 8f || dy > 80f || !Vision.Shows(u)) continue;
+            if (t.Who == null || MathF.Abs(dy - 34f) < MathF.Abs(t.Foot.Y - t.Anchor.Y - 34f)) (t.Who, t.Foot) = (u, u.Pos);
+        }
+    }
+
+    /// The glass over that marker, where the first line of its words ends.
+    static Vector2 HeadOf(FloatText t)
+    {
+        var p = t.Foot + Lift(t.Foot); p = _ax * p.X + _az * p.Y + _at0;
+        return new Vector2(p.X, p.Y - (t.Who != null ? 2.5f * Util.Clamp(_ppu * 0.33f, 12f, 24f) + 13f + _ppu * 0.14f : _ppu * 0.3f));
+    }
+
+    /// Type size on the glass: it follows the zoom, an outcome only so far.
+    static float FloatPx(FloatText t) => MathF.Max(12f, t.Size * MathF.Max(_scale, t.Outcome ? 0.72f : 0f));
+    static string FloatSay(FloatText t) => t.Count > 1 ? $"{t.Text}  x{t.Count}" : t.Text;
+    static Rectangle FloatBox(FloatText t)
+    {
+        var m = Cfg.Measure(FloatSay(t), FloatPx(t), 1f); var h = HeadOf(t) + t.Off * _ppu;
+        float w = MathF.Ceiling(m.X) + 8f, tall = MathF.Ceiling(m.Y) + 1f;
+        return new Rectangle(MathF.Round(Util.Clamp(h.X - w * 0.5f, 4f, Cfg.ScreenW - w - 4f)), MathF.Round(h.Y - tall), w, tall);
+    }
+
+    static readonly float[] Sidestep = { 0f, 14f, -14f, 28f, -28f };
+    /// The nearest free place over the marker, up to `climb` px higher; under it only when the top bar is in the way.
+    /// An outcome that finds nothing above goes under too.
+    static bool Settle(FloatText t, float climb, Func<Rectangle, bool> free)
+    {
+        t.Off = default; int side = FloatBox(t).Y < Cfg.HudTopInset + 2f ? 1 : 0;
+        for (int below = side; below < (t.Outcome ? 2 : side + 1); below++)
+            for (float y = 0f; y <= climb; y += 3f)
+                foreach (float x in Sidestep)
+                {
+                    t.Off = new Vector2(x, below == 0 ? -y : y) / _ppu;
+                    if (below == 1) t.Off.Y += (2.5f * Util.Clamp(_ppu * 0.33f, 12f, 24f) + 40f) / _ppu;
+                    var r = FloatBox(t);
+                    if (OnBoard(r) && free(r)) return true;
+                }
+        return false;
+    }
+
+    static void PlaceOutcomes(List<FloatText> all, List<Rectangle> firm)
+    {
+        bool Free(Rectangle r) => Clear(r, _loud) && Clear(r, firm);
+        foreach (var t in all)                                         // the ones already there stay
+            if (t.Outcome && t.Told == Told.Said) { if (!Free(FloatBox(t))) Settle(t, 600f, Free); _loud.Add(FloatBox(t)); }
+        foreach (var t in all.Where(t => t.Outcome && t.Told == Told.New).OrderByDescending(t => t.Size).ToList())
+        {
+            var mine = all.FindAll(o => o.Outcome && o.Told == Told.Said && o.Foot == t.Foot);
+            if (mine.Count >= 3) { _loud.Remove(FloatBox(mine[0])); mine[0].Told = Told.Dropped; }
+            Settle(t, 600f, Free); t.Told = Told.Said; _loud.Add(FloatBox(t));
+        }
+        foreach (var t in all)                                         // a word keeps its place until an outcome wants it
+        {
+            if (t.Outcome || t.Told != Told.Said) continue;
+            if (Free(FloatBox(t))) _loud.Add(FloatBox(t)); else t.Told = Told.Dropped;
+        }
+    }
+
+    static void PlaceWords(List<FloatText> all, List<Rectangle> firm)
+    {
+        var fresh = all.Where(t => !t.Outcome && t.Told == Told.New).OrderByDescending(t => t.Size).ToList();     // the size says how much it matters
+        if (fresh.Count == 0) return;
+        // the same word on neighbours, said at the same time, is one word
+        for (int i = 0; i < fresh.Count; i++)
+        {
+            var t = fresh[i]; var r = FloatBox(t); r = new Rectangle(r.X - 6f, r.Y - _ppu, r.Width + 12f, r.Height + 2f * _ppu);
+            var same = all.Find(o => o != t && o.Text == t.Text && !o.Outcome && MathF.Abs(o.Life - t.Life) < 0.5f
+                                     && (o.Told == Told.Said || fresh.IndexOf(o) is >= 0 and var k && k < i && o.Told == Told.New) && Raylib.CheckCollisionRecs(FloatBox(o), r));
+            if (same == null) continue;
+            same.Count++; t.Told = Told.Dropped;
+        }
+        foreach (var t in fresh)
+        {
+            if (t.Told != Told.New) continue;
+            var mine = all.FindAll(o => o.Told == Told.Said && o.Foot == t.Foot);
+            if (mine.Count >= 2)
+            {
+                var old = mine.Find(o => !o.Outcome && o.Life < o.MaxLife - 0.45f);       // the newer word is the news
+                if (old == null) { t.Told = Told.Dropped; continue; }
+                _loud.Remove(FloatBox(old)); old.Told = Told.Dropped;
+            }
+            bool ok = Settle(t, t.Count > 1 ? 90f : 60f, r => Clear(r, _loud) && Clear(r, firm) && OffBodies(r, null));
+            t.Told = ok ? Told.Said : Told.Dropped;
+            if (ok) _loud.Add(FloatBox(t));
+        }
+    }
+
+    static void DrawFloat(FloatText t)
+    {
+        var r = FloatBox(t); string s = FloatSay(t); float px = FloatPx(t), age = t.MaxLife - t.Life;
+        float k = Util.Clamp(t.Life / (t.MaxLife * 0.4f), 0f, 1f);
+        // big hits snap up from small with a longer spring, small words barely
+        float popDur = 0.12f + 0.10f * t.Pop, pop = age < popDur ? Util.EaseOutBack(age / popDur) : 1f, min = 0.6f - 0.25f * t.Pop;
+        px = MathF.Max(6f, px * MathF.Min(min + (1f - min) * pop, 1.08f));
+        var m = Cfg.Measure(s, px, 1f);
+        var at = new Vector2(MathF.Round(r.X + (r.Width - m.X) * 0.5f), MathF.Round(r.Y + (r.Height - m.Y) * 0.5f));
+        Raylib.DrawRectangleRounded(r, 0.35f, 4, Fade(Pal.RGBA(7, 11, 16), (t.Outcome ? 0.55f : 0.72f) * k));
+        Cfg.Text(s, at + new Vector2(1.5f, 1.5f), px, 1f, Fade(Pal.RGBA(0, 0, 0), k * 0.7f));
+        // the first frames of a big number are white: a flash of damage
+        var c = t.Pop > 0.4f ? Pal.Mix(Pal.RGBA(255, 255, 255), t.Color, Util.Clamp(age / 0.05f, 0f, 1f)) : t.Color;
+        Cfg.Text(s, at, px, 1f, Fade(c, k));
+    }
+}

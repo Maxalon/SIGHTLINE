@@ -340,7 +340,8 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **THE STRIDE (2026-09-02):** a multi-tile walk is ONE motion — push-off, constant stride, brake
   (`MoveStepAnim.Seg` + a path polyline from `Game.EnqueuePath`, drawn on the predicted commit period
   so no tile boundary stalls); VAULT draws a 26 px arc over the cover with the shadow left on the
-  deck; floating text climbs a ladder clear of live text and twin numbers arc apart.
+  deck; words on the board follow one rule (`View3D.Words`): the outcome of a shot is
+  always said, everything else only where there is free room, neighbours' equal words once with a count.
   `SIGHTLINE_FEELTEST` gates all three; the commit clock is untouched.
 - **P25 "NOBODY HAS LOOKED" (2026-09-04) — the juice is MEASURED.** `SIGHTLINE_JUICETEST` records the
   FEEDBACK FOOTPRINT of an event on four channel classes (SEEN / HEARD / FELT / READ) plus latency,

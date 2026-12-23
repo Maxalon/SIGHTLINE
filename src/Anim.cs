@@ -463,7 +463,7 @@ public class ShotAnim : Anim
                 g.Fx.Flash(_impact, Pal.RGBA(210, 220, 235), 9f, 0.09f, 0.32f);   // a faint impact spark light
                 g.Fx.DirSparks(_impact, dir, grazeTint, 5, 150f, 0.55f, 2.2f);
                 g.Fx.ImpactStreak(_impact, dir, Pal.RGBA(210, 218, 230), 16f, 2.2f, 0.5f, 0.08f);
-                g.Fx.PopText(D.Pos + new Vector2(0, -26), "GRAZE", Pal.RGBA(190, 200, 215), 20f);
+                g.Fx.PopText(D.Pos + new Vector2(0, -26), "GRAZE", Pal.RGBA(190, 200, 215), 20f, outcome: true);
             }
             else
             {
@@ -523,7 +523,7 @@ public class ShotAnim : Anim
                 // crits + the killing blow get a bigger, brighter number on the impact frame.
                 float numSize = willKill ? (Res.Crit ? 36f : 32f) : (Res.Crit ? 32f : 26f);
                 Color numCol = Res.Crit ? Pal.Accent : (willKill ? Pal.RGBA(255, 252, 245) : Pal.RGBA(255, 235, 235));
-                g.Fx.PopText(D.Pos + new Vector2(0, -26), txt, numCol, numSize);
+                g.Fx.PopText(D.Pos + new Vector2(0, -26), txt, numCol, numSize, outcome: true);
             }
 
             if (D.Hp <= 0)
@@ -568,7 +568,7 @@ public class ShotAnim : Anim
             g.Fx.Burst(_impact, Pal.RGBA(150, 160, 175), 5, 130f, 0.35f, 2f, true);
             // a faint ricochet spit where the round strikes air/terrain (small — it whiffed)
             g.Fx.DirSparks(_impact, dir, Pal.RGBA(170, 180, 195), 4, 150f, 0.9f, 2f);
-            g.Fx.PopText(D.Pos + new Vector2(0, -26), "MISS", Pal.TxtDim, 24f);
+            g.Fx.PopText(D.Pos + new Vector2(0, -26), "MISS", Pal.Mix(Pal.TxtDim, Pal.Txt, 0.6f), 24f, outcome: true);
         }
 
         g.Volley(this);
@@ -783,7 +783,7 @@ public class GrenadeAnim : Anim
             if (kick.LengthSquared() > 0.01f) u.Recoil = Vector2.Normalize(kick) * 7f;
             Color c = u.Team == Team.Player ? Pal.Friend : Pal.Foe;
             g.Fx.Burst(u.Pos, c, 12, 200f, 0.5f, 3.5f, true);
-            g.Fx.PopText(u.Pos + new Vector2(0, -26), dmg.ToString(), Pal.RGBA(255, 220, 180), 26f);
+            g.Fx.PopText(u.Pos + new Vector2(0, -26), dmg.ToString(), Pal.RGBA(255, 220, 180), 26f, outcome: true);
             if (u.Hp <= 0)
             {
                 u.Hp = 0;
@@ -1066,7 +1066,7 @@ public class HealAnim : Anim
                 Patient.Hp = Math.Min(Patient.MaxHp, Patient.Hp + Ai.HealAmount);
                 int gained = Patient.Hp - before;
                 g.Fx.Burst(Patient.Pos, Pal.Good, 14, 150f, 0.6f, 3.5f, true);
-                g.Fx.PopText(Patient.Pos + new Vector2(0, -26), "+" + gained, Pal.Good, 24f);
+                g.Fx.PopText(Patient.Pos + new Vector2(0, -26), "+" + gained, Pal.Good, 24f, outcome: true);
                 // THE BEAT: a mend sounds like a mend (was "reload"). P14: panned to the patient.
                 if (Vision.Shows(Patient)) Audio.Cue(Audio.GameEvent.Mend,
                           panX: Util.Clamp(Patient.Pos.X / (float)Cfg.ScreenW, 0f, 1f));

@@ -122,6 +122,8 @@ echo -n "WALKTEST   : "; verdict "$(SIGHTLINE_WALKTEST=1 run | grep -oE "WALKTES
 # P46: a unit's own state, at the unit, in the projected view. Framebuffer differential; window.
 echo -n "UNITSTATETEST: "; verdict "$(SIGHTLINE_UNITSTATETEST=1 run | grep -oE "UNITSTATETEST: (PASS|FAIL)" | head -1)"
 echo -n "MARKERTEST: "; verdict "$(SIGHTLINE_MARKERTEST=1 run | grep -oE "MARKERTEST: (PASS|FAIL)" | head -1)"
+# The words on the board: no two overprint, the outcome of a shot always stands. Reads the ink of whole frames.
+echo -n "WORDTEST: "; verdict "$(SIGHTLINE_WORDTEST=1 run | grep -oE "WORDTEST: (PASS|FAIL)" | head -1)"
 echo -n "HOLOTEST: "; verdict "$(SIGHTLINE_HOLOTEST=1 run | grep -oE "HOLOTEST: (PASS|FAIL)" | head -1)"
 # P47: the double-resolution template format -- walls on tile boundaries. Pure parsing, no window.
 echo -n "ARENAEDGETEST: "; verdict "$(SIGHTLINE_ARENAEDGETEST=1 run | grep -oE "ARENAEDGETEST: (PASS|FAIL)" | head -1)"
