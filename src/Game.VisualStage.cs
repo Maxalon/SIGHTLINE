@@ -16,6 +16,7 @@ public partial class Game
     ///   hover aim  points at a hostile in sight that cannot / can be shot                    carry  the drive in hand
     ///   roof       the first soldier at the edge of a roof, one below it, one behind it, a hostile down in the open
     ///   lookup     the first soldier on the ground, that hostile at the edge      climb  points at a tile up there
+    ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
         foreach (var s in spec.Split(',', StringSplitOptions.RemoveEmptyEntries)) StageOne(s.Trim());
@@ -126,7 +127,14 @@ public partial class Game
                     if (s == "noise") b.Noise = c;
                 }
                 break;
-            case "roof": case "lookup": case "climb":
+            case "peak":     // the first soldier on the highest ground there is
+            {
+                var top = (from tx in Enumerable.Range(0, Grid.W) from ty in Enumerable.Range(0, Grid.H)
+                    where Grid.IsFloor(tx, ty) && map[tx, ty] >= 0 && UnitAt(tx, ty) == null orderby -Grid.Height[tx, ty] select (tx, ty)).First();
+                StageWalk(top, 0); View3D.FrameOnSquad(Grid, new() { squad[0] }); Console.WriteLine($"STAGE peak level {Grid.Height[top.tx, top.ty]}");
+                break;
+            }
+            case "roof": case "lookup": case "climb": case "setback":
             {
                 if (!Grid.Levels) break;
                 var site = Sites.FirstOrDefault(q => q.Roof); if (site == null) break;
@@ -137,7 +145,8 @@ public partial class Game
                 StageWalk((mx, y1 + 2), 0); foreach (var (x, y) in new[] { (x1 + 2, y1), (x1 + 2, y0 - 1), (mx, y0 - 2), (x0 - 2, y0), (x0 - 2, y1 + 1) }) { var w = Free(x, y, 0); StagePut(squad[^1], w.x, w.y); View3D.Observe(this); }
                 var pod = Pod(); foreach (var e in pod) e.Alert = AlertLevel.Alert;
                 if (s == "climb") { var t = Free(mx, y1, 2); _stageTile = t; var q = Free(mx, y1 + 3, 0); StagePut(squad[0], q.x, q.y); View3D.Observe(this); break; }
-                var top = Free(mx, y1, 2); Unit up = s == "roof" ? squad[0] : pod[0], down = s == "roof" ? pod[0] : squad[0];
+                var top = Free(mx, y1, 2); if (s == "setback") top = Free(mx, (y0 + y1) / 2, 2);
+                Unit up = s != "lookup" ? squad[0] : pod[0], down = s != "lookup" ? pod[0] : squad[0];
                 StagePut(up, top.x, top.y);
                 var d = Free(mx + 1, y1 + 4, 0); StagePut(down, d.x, d.y);
                 var bk = Free(mx, y0 - 1, 0); StagePut(squad[1], bk.x, bk.y);
