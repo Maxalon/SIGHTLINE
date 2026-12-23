@@ -21,9 +21,9 @@ namespace Sightline;
 /// home, so "the two tiles disagree about the wall between them" is not a bug that can be
 /// written — it is a state that cannot be represented.
 ///
-/// NOT A SAVE-FORMAT BREAK. `EdgeKind` is NOT one of the thirteen persisted-by-ordinal enums:
-/// `Grid` never enters `SaveGame` (a mission is rebuilt from the map seed), so this enum may be
-/// reordered freely. Verified by grep, not assumed.
+/// NOT A SAVE-FORMAT BREAK. `EdgeKind` is NOT one of the thirteen persisted-by-ordinal enums: save.json
+/// holds no board, and mission.sav refuses a snapshot whose enums differ (MissionState.Shape), so this
+/// enum may be reordered freely.
 public enum EdgeKind : byte
 {
     None = 0,   // open boundary

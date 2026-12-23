@@ -1135,6 +1135,24 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MISSIONSAVETEST") == "1")   // the mission snapshot (src/MissionState.cs)
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "missionsavetest");
+            LoadGameFonts();
+            Console.WriteLine(Game.MissionSaveSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TWINTEST") == "1")   // the mission snapshot (src/MissionState.cs)
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "twintest");
+            LoadGameFonts();
+            Console.WriteLine(new Game { NoPersist = true }.TwinSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RESUMETEST") == "1")
         {
             Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
@@ -1996,6 +2014,7 @@ public static class Program
         // P70 — the scan layer is the player's default. Harness paths keep SIGHTLINE_DISCOVERY's opt-in.
         if (!(shot || autoplay))
             Vision.Enabled = Vision.LaunchEnabled(Environment.GetEnvironmentVariable("SIGHTLINE_DISCOVERY"));
+        MissionSave.Enabled = !(shot || autoplay);   // the player's launch, and nothing else, keeps a mission snapshot
         Raylib.SetTargetFPS(autoplay ? 0 : 60);   // uncapped during the smoke test
         Audio.Init();
 
@@ -2404,9 +2423,7 @@ public static class Program
             }
             else Display.RenderFrame(game.DrawBoardLayer, game.DrawHudLayer);
 
-            // W5 THE DOORS: the player asked to leave. Nothing to flush — the quit path writes
-            // nothing (the campaign checkpoint was written at mission start), so break straight
-            // into the normal shutdown below.
+            // W5 THE DOORS: the player asked to leave.
             if (game.QuitRequested) break;
             if (shot || autoplay) frame++;
             // W5: dump the filmed unit's tweened board position every frame, so "positions advance
@@ -2447,6 +2464,7 @@ public static class Program
             }
         }
 
+        game.SettleForQuit();   // QUIT, Alt-F4 and the window's cross alike
         if (introStaged)   // FUL-2: hand the player back exactly the save they had (or none)
         {
             try
