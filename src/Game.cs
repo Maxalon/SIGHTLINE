@@ -4771,16 +4771,16 @@ public partial class Game
     // play. The perturbation RNG (_sloppyRng) is seeded deterministically per run (SeedSloppy)
     // so a batch is reproducible. A coin-flip helper that's a no-op unless sloppy is on.
     public bool SmartSloppy;
-    System.Random _sloppyRng;
+    Dice _sloppyRng;
     /// Seed the sloppy-policy RNG from the campaign index so runs are reproducible. Called by
     /// the balance batch right after constructing the Game; harmless if SmartSloppy is off.
-    public void SeedSloppy(int seed) => _sloppyRng = new System.Random(seed);
+    public void SeedSloppy(int seed) => _sloppyRng = new Dice(seed);
     /// True with probability pct ONLY when the sloppy policy is active — the single gate every
     /// SmartStep perturbation routes through (so greedy play is byte-for-byte the optimal path).
     bool Slip(int pct)
     {
         if (!SmartSloppy) return false;
-        _sloppyRng ??= new System.Random(12345);
+        _sloppyRng ??= new Dice(12345);
         return _sloppyRng.Next(100) < pct;
     }
     /// W2: a sloppy-only index draw (0..n-1) off the SAME deterministic perturbation stream as
@@ -4788,7 +4788,7 @@ public partial class Game
     /// after a Slip() returned true, so the greedy policy never touches the stream.
     int SlipPick(int n)
     {
-        _sloppyRng ??= new System.Random(12345);
+        _sloppyRng ??= new Dice(12345);
         return n <= 1 ? 0 : _sloppyRng.Next(n);
     }
 

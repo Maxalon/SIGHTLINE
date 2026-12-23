@@ -21,11 +21,11 @@ public partial class Game
     public static string BuildOverride;
     string BuildPolicy => BuildOverride ?? (VerbSearch ? "focus" : "legacy");
 
-    Random _buildRng; int _buildRngKey;
+    Dice _buildRng; int _buildRngKey;
     int BuildRoll(int n)
     {
         int key = _run?.MapSeed ?? 0;
-        if (_buildRng == null || _buildRngKey != key) { _buildRng = new Random(unchecked(key * 31 + 17)); _buildRngKey = key; }
+        if (_buildRng == null || _buildRngKey != key) { _buildRng = new Dice(unchecked(key * 31 + 17)); _buildRngKey = key; }
         return _buildRng.Next(n);
     }
 
