@@ -192,9 +192,15 @@ public static class Cfg
         if (TextProject != null) { DrawEscaped(FontFor(size), t, pos, size, spacing, tint); return; }
         Raylib.DrawTextEx(FontFor(size), t, pos, Scaled(size), spacing, tint);
     }
+    /// Type on the board follows the zoom down to 12 px and no further. One function for the draw and
+    /// the measure, or a centred label drifts.
+    public const float WorldTextMin = 12f;
+    static float WorldSize(float size) =>
+        TextUnmap == null ? Scaled(size) * TextScale : MathF.Max(WorldTextMin, Scaled(size) * TextScale);
+
     public static Vector2 Measure(string t, float size, float spacing)
     {
-        var m = Raylib.MeasureTextEx(FontFor(size), t, Scaled(size) * TextScale, spacing);
+        var m = Raylib.MeasureTextEx(FontFor(size), t, WorldSize(size), spacing);
         return TextUnmap != null ? TextUnmap(m) : m;
     }
 
@@ -210,7 +216,7 @@ public static class Cfg
     }
     public static Vector2 TitleMeasure(string t, float size, float spacing)
     {
-        var m = Raylib.MeasureTextEx(TitleFontFor(size), t, Scaled(size) * TextScale, spacing);
+        var m = Raylib.MeasureTextEx(TitleFontFor(size), t, WorldSize(size), spacing);
         return TextUnmap != null ? TextUnmap(m) : m;
     }
 
@@ -221,7 +227,7 @@ public static class Cfg
     {
         Rlgl.PushMatrix();
         Rlgl.LoadIdentity();
-        Raylib.DrawTextEx(f, t, TextProject(pos), Scaled(size) * TextScale, spacing, tint);
+        Raylib.DrawTextEx(f, t, TextProject(pos), WorldSize(size), spacing, tint);
         Rlgl.PopMatrix();
     }
 

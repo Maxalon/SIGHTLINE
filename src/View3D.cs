@@ -1339,6 +1339,7 @@ public static partial class View3D
         Raylib.EndMode3D();
         DrawMarkers(g.Grid, AllUnits(g), cam);
         DrawUnitState(g, AllUnits(g), cam);
+        DrawBeacons(g, cam);
         DrawSightLines(g, cam);
         DrawShields(g, cam);
         DrawFxLayer(g, cam);

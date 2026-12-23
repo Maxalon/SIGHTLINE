@@ -163,11 +163,6 @@ public static class Renderer
         // the WIN-CONDITION must be the 2nd-most-salient thing on the board: a strong animated
         // pulsing fill + a chevron sweep, not a thin outline. Uses the friendly Good role colour.
         float pulse = 0.5f + 0.5f * MathF.Sin((float)Now() * 3f);
-        // SIGNAL W3: the label anchors to ACTUAL member tiles of the zone's topmost row — the old
-        // (minx,miny) bounding-box corner may not be a zone tile on L-shaped beacon-extended zones.
-        int minY = int.MaxValue;
-        foreach (var (_, y) in g.EvacZone) if (y < minY) minY = y;
-        float lxSum = 0f; int lxCnt = 0;
         foreach (var (x, y) in g.EvacZone)
         {
             var r = Util.TileRect(x, y);
@@ -185,32 +180,7 @@ public static class Renderer
             }
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4),
                                         2.5f, Raylib.Fade(Pal.Good, 0.6f + 0.4f * pulse));
-            if (y == minY)
-            {
-                lxSum += r.X + r.Width * 0.5f; lxCnt++;
-            }
         }
-        // SIGNAL W3: the label sits VERTICALLY CENTRED in the topmost zone row on a dark pill —
-        // the old placement (4px below the tile top) was occluded by the translucent top-bar HUD,
-        // which fades out over the board's first ~24px (Cfg.OriginY=40 < the bar's 64px fade).
-        // The x-anchor is the MEMBER tile nearest the row's mean x (a min/max midpoint can land
-        // over non-zone tiles when a forward beacon splits the top row into two clusters).
-        {
-            float lxMean = lxSum / Math.Max(1, lxCnt), lax = lxMean, best = float.MaxValue;
-            foreach (var (x, y) in g.EvacZone)
-            {
-                if (y != minY) continue;
-                float cx0 = Cfg.OriginX + x * Cfg.Tile + Cfg.Tile * 0.5f;
-                float d = Math.Abs(cx0 - lxMean);
-                if (d < best) { best = d; lax = cx0; }
-            }
-            float lay = Cfg.OriginY + minY * Cfg.Tile + Cfg.Tile * 0.5f;
-            float tw = Cfg.Measure("EVAC", 14, 1f).X;
-            Raylib.DrawRectangleRounded(new Rectangle(lax - tw / 2f - 8f, lay - 11f, tw + 16f, 22f),
-                                        0.5f, 8, Pal.RGBA(9, 13, 18, 210));
-            Cfg.Text("EVAC", new Vector2((int)(lax - tw / 2f), (int)(lay - 7f)), 14, 1f, Pal.Good);
-        }
-
         // Forward BEACON marker: a raised mast + pulsing broadcast rings on its centre tile, so the
         // player-planted extraction point reads as a distinct, deliberate object (not just more zone).
         if (g.BeaconPlanted)
@@ -226,7 +196,6 @@ public static class Renderer
             // the mast + emitter
             Raylib.DrawLineEx(new Vector2(bc.X, bc.Y + 8f), new Vector2(bc.X, bc.Y - 10f), 2.4f, Pal.Good);
             Raylib.DrawCircleV(new Vector2(bc.X, bc.Y - 11f), 3f + 1.5f * bp, Raylib.Fade(Pal.Good, 0.6f + 0.4f * bp));
-            Cfg.Text("BEACON", new Vector2((int)bc.X - 20, (int)(bc.Y + Cfg.Tile / 2 - 6)), 12, 1f, Pal.Good);
         }
     }
 
@@ -261,9 +230,6 @@ public static class Renderer
         Raylib.DrawRectangleLinesEx(new Rectangle(c.X - 9, c.Y - 11, 18, 22), 1.5f, col);
         Raylib.DrawRectangleRec(new Rectangle(c.X - 5, c.Y - 7, 10, 6), Raylib.Fade(col, 0.6f + 0.4f * pulse));
 
-        // FUL-3: a row-0 marker label would sit under the top bar — flip it below the tile.
-        float tly = r.Y - 13 < 30 ? r.Y + r.Height + 2 : r.Y - 13;
-        Cfg.Text("TERMINAL", new Vector2((int)c.X - 26, (int)tly), 11, 1f, col);
     }
 
     // SABOTAGE charge sites: a blinking demolition console per site; armed once planted.
@@ -292,9 +258,6 @@ public static class Renderer
             Raylib.DrawRectangleLinesEx(new Rectangle(c.X - 8, c.Y - 9, 16, 18), 1.5f, col);
             Raylib.DrawCircleV(new Vector2(c.X, c.Y), 3.8f, Raylib.Fade(col, blown ? 0.9f : 0.55f + 0.45f * pulse));
 
-            // FUL-3: a row-0 marker label would sit under the top bar — flip it below the tile.
-            float cly = r.Y - 13 < 30 ? r.Y + r.Height + 2 : r.Y - 13;
-            Cfg.Text(blown ? "ARMED" : "CHARGE", new Vector2((int)c.X - 18, (int)cly), 10, 1f, col);
         }
     }
 
@@ -321,16 +284,6 @@ public static class Renderer
         Raylib.DrawPoly(c, 4, rad, 45f, Raylib.Fade(col, 0.85f));
         Raylib.DrawPoly(c, 4, rad * 0.45f, 45f, Pal.RGBA(255, 250, 230));
         Raylib.DrawPolyLinesEx(c, 4, rad + 3f, 45f, 1.6f, Raylib.Fade(col, 0.45f + 0.4f * pulse));
-
-        // label + the remaining-turns clock (the expiry is a promise, so print it)
-        // FUL-3: a row-0 label would sit under the top bar — flip it below the tile (the turns
-        // clock steps down with it). Placement now avoids row 0, but stay robust to old saves.
-        bool flip = r.Y - 13 < 30;
-        Cfg.Text("INTEL", new Vector2((int)c.X - 15, (int)(flip ? r.Y + r.Height + 2 : r.Y - 13)), 11, 1f, col);
-        string tt = $"{g.CacheTurnsLeft}T";
-        float tw = Cfg.Measure(tt, 10, 1f).X;
-        Cfg.Text(tt, new Vector2((int)(c.X - tw / 2), (int)(r.Y + r.Height + (flip ? 15 : 1))), 10, 1f,
-                          expiring ? Pal.Foe : Raylib.Fade(col, 0.8f));
     }
 
     // B4 STEAL: the loot. On the ground, a pulsing gold drive on its tile (objective salience, like the
@@ -354,8 +307,6 @@ public static class Renderer
             Raylib.DrawRectangleRec(new Rectangle(c.X + 4, c.Y - 3, 4, 6), Raylib.Fade(col, 0.6f + 0.4f * pulse));
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), 2f,
                                         Raylib.Fade(col, 0.45f + 0.4f * pulse));
-            bool flip = r.Y - 14 < 30;
-            Cfg.Text("DRIVE", new Vector2((int)c.X - 17, (int)(flip ? r.Y + r.Height + 2 : r.Y - 14)), 12, 1f, col);
         }
         else if (g.Carrier != null && g.Carrier.Alive)
         {
