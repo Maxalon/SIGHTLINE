@@ -162,7 +162,7 @@ public partial class Grid
             return Under(wx, y, low);
         }
         bool Stops((int x, int y) t) => InBounds(t.x, t.y)
-            && (steep && top > 0 && FloorAt(t.x) == top || LevelAt(t.x, t.y) >= wall || Tiles[t.x, t.y] == TileType.HighCover && h0 < LevelAt(t.x, t.y) + 2 || IsVapor(t.x, t.y));
+            && (LevelAt(t.x, t.y) >= wall || Tiles[t.x, t.y] == TileType.HighCover && h0 < LevelAt(t.x, t.y) + 2 || IsVapor(t.x, t.y));
         bool edges = AnyEdges && Edges.Enabled;
         bool Shut((int x, int y) a, (int x, int y) b) => edges && Edges.BlocksSight(FloorAt(a.x) == FloorAt(b.x) ? EdgeBetween(a.x, a.y, b.x, b.y) : RimEdge(a.x, a.y, b.x, b.y));
         int dx = Math.Abs(w1 - w0), dy = Math.Abs(y1 - y0), sx = w0 < w1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx - dy;

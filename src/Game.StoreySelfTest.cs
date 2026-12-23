@@ -56,6 +56,10 @@ public partial class Game
                     street++; if (u.Tiles.Any(t => gr.IsFloor(t.x, t.y) && Util.TileDist(t.x, t.y, x, y) <= Vision.BaseSight && gr.CanSee(t.x, t.y, x, y))) seen++;
                 }
                 if (seen * 3 >= street) outlook++;
+                int rim = 0, windows = 0;
+                foreach (var t in u.Tiles) foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    if (!u.Contains(t.x + dx, t.y + dy) && !s.OnStair(t.x - u.X + s.X + dx, t.y + dy)) { rim++; if (gr.EdgeBetween(t.x, t.y, t.x + dx, t.y + dy) == EdgeKind.Low) windows++; }
+                if (windows * 100 < rim * 35 || windows * 100 > rim * 85) Fail($"{at}: {windows} windows in {rim} tiles of outer wall upstairs");
                 int gu = g.Enemies.Count(e => gr.FloorAt(e.X) > 0); guards += gu; if (gu > 0) posted++;
                 Storeys.Enabled = false; var flat = StageBoard(seed * 100 + m + 7000, m, obj, seed % 3 * 4); Storeys.Enabled = true;
                 if (flat.Enemies.Count != g.Enemies.Count) Fail($"{at}: the floor changed how many hostiles there are, {flat.Enemies.Count} to {g.Enemies.Count}");
