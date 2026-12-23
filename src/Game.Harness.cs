@@ -1757,7 +1757,8 @@ public partial class Game
         var live = Players.Where(p => p.Alive && !p.IsVip).ToList();
         var u = live.Find(p => p.Cls == row.Classes) ?? live[0];
         if (u.Cls != row.Classes) { u.Cls = row.Classes; u.Weapon = Weapon.Make(Weapon.ArmoryOptions(u.Cls)[0]); u.Ammo = u.Weapon.Clip; }
-        u.Ups.RemoveAll(i => Upgrades.Of(i).Kind == row.Kind); u.Ups.Add(v.Up);
+        u.Ups.RemoveAll(i => Upgrades.Of(i).Kind is UpKind.Verb or UpKind.Capstone); u.Ups.Add(v.Up);
+        if (row.Kind == UpKind.Capstone) u.Ups.Add(Upgrades.ForClass(UpKind.Verb, row.Classes)[0]);      // the fullest bar there is
         int cx = Grid.W / 2, cy = Grid.H / 2, best = -1; (int x, int y) at = (u.X, u.Y);
         // the squad forward, by cover, with the hostiles four to seven tiles off
         for (int x = 4; x < Grid.W - 8; x++) for (int y = 3; y < Grid.H - 3; y++)

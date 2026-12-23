@@ -57,7 +57,7 @@ public partial class Game
                 // armed and put away again costs nothing
                 string before = Dump(g); g.DoAction(v.Slot); g.AimVerbAt(tx, ty, true);
                 Must(g.Arming == v && g.TgtOk, $"{n}: its key does not arm it");
-                Must(v.Hint(g, u).Length is > 20 and < 150, $"{n}: hint of {v.Hint(g, u).Length}");
+                Must(v.Hint(g, u).Length is > 20 and <= 92, $"{n}: hint of {v.Hint(g, u).Length}");
                 v.Marks?.Invoke(g, u, tx, ty).ToList(); v.Tiles?.Invoke(g, u, tx, ty).ToList(); v.Walls?.Invoke(g, u, tx, ty).ToList();
                 g.ClearModes(); Must(Dump(g) == before, $"{n}: looking at it changed the board: {Differs(before, Dump(g))}");
                 // the order, once
@@ -167,8 +167,8 @@ public partial class Game
             Must(run.Count == 3 && run.Select(s => s.e).SequenceEqual(new[] { f1, f2, f4 }), $"SCYTHE: aims at {string.Join(",", run.Select(s => s.e.Name))}");
             Use(13, 5); Must((u.X, u.Y) == (13, 5) && u.ActionsLeft == 0 && u.Ammo == 1, $"SCYTHE: ended at {u.X},{u.Y} with {u.Ammo}");
             Must(f1.Hp < 30 && f2.Hp < 30 && f4.Hp < 30 && off.Hp == 30 && f5.Hp == 30, "SCYTHE: hit the wrong foes");
-            Scene(UpId.Scythe); u.Ammo = 4; f1 = Foe(10, 5); f1.OnOverwatch = true; f1.Aim = 300; u.Hp = 1; f2 = Foe(11, 7); g.RecomputeMoveCost(); Use(13, 5);
-            Must(u.X < 13 && f2.Hp == 30, $"SCYTHE: a felled runner runs on to {u.X}");
+            Scene(UpId.Scythe); u.Ammo = 4; f1 = Foe(10, 5); f1.OnOverwatch = true; f1.Aim = u.Aim = 300; u.Hp = 1; f2 = Foe(8, 6); g.RecomputeMoveCost(); Use(13, 5);
+            Must(u.X < 13 && f2.Hp == 30 && u.Ammo == 4, $"SCYTHE: a felled runner at {u.X} fired {4 - u.Ammo}");
             // ── CERTAIN SHOT ──
             Scene(UpId.CertainShot); u.Aim = -200; g.Grid.SetEdgeV(8, 5, EdgeKind.High); f1 = Foe(17, 5, 60); f1.Armor = 2; u.Weapon = Weapon.Make(WeaponKind.Shotgun); u.Ammo = 7; int sure = g.CertainDamage(u, f1); am = u.Ammo;
             Must(Util.TileDist(5, 5, 17, 5) > u.Weapon.MaxRange && !g.CanTarget(u, f1) && g.CertainOk(u, f1) && sure == (int)MathF.Ceiling(Combat.ComputeOdds(g.Grid, u, f1).DmgMax * 1.5f) - 1, $"CERTAIN SHOT: {sure} through armour 2");

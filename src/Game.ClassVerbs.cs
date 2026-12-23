@@ -63,7 +63,7 @@ public partial class Game
             Tiles = (g, u, x, y) => g.Grid.IsCover(x, y) ? new[] { (x, y) } : Array.Empty<(int, int)>(),
             Walls = (g, u, x, y) => g.WallsOf(x, y),
             Marks = (g, u, x, y) => g.SeenFoes.Where(e => Util.ChebyDist(e.X, e.Y, x, y) <= BreachRadius).Select(e => (e, "DAZED")),
-            Hint = (g, u) => $"BREACH: click cover or a walled tile within {BreachReach}. The outlined cover goes; foes in the square are dazed.",
+            Hint = (g, u) => $"BREACH: click cover or a walled tile. What is outlined goes; foes in the square are dazed.",
         },
         new()
         {
@@ -82,7 +82,7 @@ public partial class Game
             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssueFlush(u, e); },
             Path = (g, u, x, y) => g.TgtUnit is { } e ? g.FleePath(u.X, u.Y, e, seen: true) : new(),
             Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? g.FlushMarks(u, e) : Array.Empty<(Unit, string)>(),
-            Hint = (g, u) => "FLUSH: click a foe within 6. It runs along the line; soldiers on overwatch fire as it goes.",
+            Hint = (g, u) => "FLUSH: click a foe. It runs along the line, and soldiers on overwatch fire as it goes.",
         },
         new()
         {
@@ -92,7 +92,7 @@ public partial class Game
             Do = (g, u, x, y) => g.IssueShadow(u),
             Radius = (g, u) => 3,
             Marks = (g, u, x, y) => new[] { (u, "UNSEEN, 2 TURNS") }.Concat(g.SeenFoes.Where(e => e.Active && g.EnemySeesTile(e, u.X, u.Y)).Select(e => (e, "LOSES YOU"))),
-            Hint = (g, u) => "SHADOW: [7] again or click. Unseen for 2 turns unless a foe comes within 3 or you attack.",
+            Hint = (g, u) => "SHADOW: [7] again or click. Unseen for 2 turns, unless you attack or a foe gets within 3.",
         },
         new()
         {
@@ -102,7 +102,7 @@ public partial class Game
             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssuePierce(u, e); },
             Through = (g, u) => g.LineEnd(u, g.TgtX, g.TgtY),
             Marks = (g, u, x, y) => g.OnLine(u, x, y).Where(Vision.Shows).Select(e => (e, $"{g.PierceOdds(u, e).HitChance}%")),
-            Hint = (g, u) => "PIERCE: click a foe. The round goes through everything on the line; cover does not count.",
+            Hint = (g, u) => "PIERCE: click a foe. The round goes through everything on the line. Cover does not count.",
         },
         new()
         {
@@ -111,7 +111,7 @@ public partial class Game
             Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
             Do = (g, u, x, y) => g.IssueKillLane(u, x - u.X, y - u.Y),
             Marks = (g, u, x, y) => new[] { (u, u.Ammo > 1 ? "2 SHOTS" : "1 SHOT: RELOAD FIRST") },
-            Hint = (g, u) => $"KILL LANE: click the way to watch. Fires at the first two moves in the lane, +{Combat.FocusOwAim} aim. Ends the turn.",
+            Hint = (g, u) => $"KILL LANE: click the way to watch. Fires at the first two moves in it. Ends the turn.",
         },
         new()
         {
@@ -130,7 +130,7 @@ public partial class Game
             Do = (g, u, x, y) => g.IssueDigIn(u),
             Radius = (g, u) => 1,
             Marks = (g, u, x, y) => new[] { (u, "-2 DAMAGE") }.Concat(g.Players.Where(p => p != u && p.Alive && !p.Downed && Util.ChebyDist(p.X, p.Y, u.X, u.Y) <= 1).Select(p => (p, "COVERED"))),
-            Hint = (g, u) => "DIG IN: [7] again or click. You watch, and until you move the green square is low cover on every side.",
+            Hint = (g, u) => "DIG IN: [7] again or click. You watch; the green square is low cover until you move.",
         },
         new()
         {
@@ -139,7 +139,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.UnitAt(x, y) is { } p && g.SurgeOk(u, p),
             Do = (g, u, x, y) => { if (g.UnitAt(x, y) is { } p) g.IssueSurge(u, p); },
             Marks = (g, u, x, y) => g.TgtUnit is { } p ? new[] { (p, $"{p.ActionsLeft} > {Math.Min(3, p.ActionsLeft + 1)} ACTIONS") } : Array.Empty<(Unit, string)>(),
-            Hint = (g, u) => "SURGE: click a squadmate beside you. One more action for them this turn, and they may attack again.",
+            Hint = (g, u) => "SURGE: click a squadmate beside you. One more action for them, and another attack.",
         },
         new()
         {
@@ -148,7 +148,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.ScanPulse),
             Do = (g, u, x, y) => g.IssueScan(u),
             Marks = (g, u, x, y) => g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ScanReach).Select(e => (e, e.OnOverwatch ? "WATCH BROKEN" : $"+{Combat.ScanAim} AIM")),
-            Hint = (g, u) => $"SCAN PULSE: [7] again or click. Everyone hostile inside the ring shows for 2 turns, walls or not.",
+            Hint = (g, u) => $"SCAN PULSE: [7] again or click. Every hostile inside the ring shows for 2 turns.",
         },
         new()
         {
@@ -157,7 +157,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.Fury) && u.Ammo > 0,
             Do = (g, u, x, y) => g.IssueFury(u),
             Marks = (g, u, x, y) => new[] { (u, "KILLS PAY BACK") }.Concat(g.SeenFoes.Where(e => g.CanTarget(u, e) && Combat.ComputeOdds(g.Grid, u, e).DmgMinEff >= e.Hp).Select(e => (e, "ONE HIT"))),
-            Hint = (g, u) => "FURY: [8] again or click. Each of the next 3 kills this turn gives the action back. No other bonus action.",
+            Hint = (g, u) => "FURY: [8] again or click. Each of the next 3 kills this turn gives the action back.",
         },
         new()
         {
@@ -167,7 +167,7 @@ public partial class Game
             Do = (g, u, x, y) => g.IssueScythe(u, x, y),
             Path = (g, u, x, y) => g.ScythePath(u, x, y),
             Marks = (g, u, x, y) => { var way = g.ScythePath(u, x, y); return g.RunShots(u, way).Select(s => (s.e, $"{g.OddsFrom(u, way[s.at], s.e).HitChance}%")).ToList(); },
-            Hint = (g, u) => "SCYTHE: click where the dash ends. Fires at the first 3 foes it passes within 2 tiles; their overwatch still counts.",
+            Hint = (g, u) => "SCYTHE: click where the dash ends. Fires at the first 3 foes it passes within 2 tiles.",
         },
         new()
         {
@@ -176,7 +176,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.CertainOk(u, e),
             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssueCertain(u, e); },
             Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && d >= e.Hp ? $"{d} DAMAGE: DIES" : $"{d} OF {e.Hp} HP") } : Array.Empty<(Unit, string)>(),
-            Hint = (g, u) => "CERTAIN SHOT: click any foe on the board. It hits and crits, whatever stands between. Ends the turn.",
+            Hint = (g, u) => "CERTAIN SHOT: click any foe you can see. It hits and it crits. Ends the turn.",
         },
         new()
         {
@@ -185,7 +185,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.FinalFireOk(u),
             Do = (g, u, x, y) => g.IssueFinalFire(u),
             Marks = (g, u, x, y) => new[] { (u, $"{u.Weapon.Clip} SHOTS, ALL ROUND") }.Concat(g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)).Select(e => (e, "IF IT MOVES"))),
-            Hint = (g, u) => "FINAL FIRE: [8] again or click. Reloads, then a shot at every tile a foe moves in sight, on their turn.",
+            Hint = (g, u) => "FINAL FIRE: [8] again or click. Reloads, then fires at every tile moved in sight.",
         },
         new()
         {
@@ -194,7 +194,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.MassTriage) && g.TriageFor(u).Any(),
             Do = (g, u, x, y) => g.IssueTriage(u),
             Marks = (g, u, x, y) => g.TriageFor(u).Select(p => (p, p.Downed ? "STANDS UP" : $"+{Math.Min(TriageHeal, p.MaxHp - p.Hp)} HP")),
-            Hint = (g, u) => $"MASS TRIAGE: [8] again or click. Everyone hurt inside the ring heals {TriageHeal}; the downed stand up.",
+            Hint = (g, u) => $"MASS TRIAGE: [8] again or click. Everyone in the ring heals {TriageHeal}; the downed stand up.",
         },
     };
 
