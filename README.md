@@ -62,8 +62,9 @@ A run is **six escalating missions** played with a single, persistent squad:
 | Gunner | LMG | Tanky, big magazine — suppresses and denies zones | SUPPR. FIRE — area-denial pin |
 | Corpsman | SMG | Field medic — the squad's only in-combat sustain | PATCH — heal an adjacent squadmate |
 
-The ARMORY offers each class a small thematic weapon pool (the default leads it), and every
-class carries a one-charge **utility item** — smoke, flashbang, barricade or incendiary, by class.
+The LOADOUT screen shows who carries what: weapon mods, two utilities and a rig a soldier. You choose who gets
+each piece, moving it is free, and it is lost with whoever wears it. Its weapon column offers each class a small thematic weapon pool (the default leads it), and every
+class is issued a one-charge **utility** at rank 2 — smoke, flashbang, barricade or incendiary, by class.
 Each weapon has its own range curve, crit rate, and clip size, so positioning
 and reloads matter.
 
@@ -87,23 +88,16 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Key / verb | What it does |
 |------------|--------------|
 | **1** / FIRE | Aimed shot at a target in range + line of sight. Full aim, costs 1 action and does NOT end the turn — keep your other action to reposition (one shot/turn). |
-| **4** / GRENADE | Lob a grenade: AoE that ignores cover, hits both teams, clears low cover. |
-| **5** / ABILITY | Your class's signature ability, on a cooldown. PATCH / GRAPPLE / MARK / SLIPSTREAM / SUPPR. FIRE - see the CLASSES tab for which soldier carries which. |
-| **6** / UTILITY ITEM | Your class's utility throwable, ONE charge per mission. SMOKE blocks line of sight and overwatch through it; FLASH disorients everyone in the blast; BARRICADE drops low cover on an empty tile; INCENDIARY sets a 3x3 fire field. |
-| **8** / SHOVE | Shove an adjacent enemy 1 tile back (breaks its overwatch + exposes it). Blocked = collision damage. 1 action, won't end your turn, once/turn. |
-| **7** / DRAG | Pull an adjacent ally 1 tile toward you (saves wounded, carries the downed, speeds the march to evac). 1 action, won't end your turn, once/turn. |
-| **9** / VAULT | Leap an adjacent cover tile to the open floor beyond it - cross an impassable screen to flank or escape. 1 action, won't end your turn, once/turn. |
-| **2** / OVERWATCH | Watch: fire a reaction shot at the first foe that moves in sight. |
-| **F** / FOCUS | Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone. |
-| **B** / BRACE | Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill. |
+| **2** / OVERWATCH | Fire at the first foe that moves in sight, on their turn. Press again to watch all round, or click a tile to watch only that way at +15 aim. Ends the turn. |
 | **3** / HUNKER | Hunker down for extra cover defense; you can't be crit. |
-| **H** / HACK / PLANT | Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action. |
-| **G** / BEACON | Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn. |
-| **X** / EXTRACT | Haul an adjacent ally / asset aboard - pulls them into the extraction zone. Costs 1 action. |
+| **4** / FRAG | Throw a frag: always hits, a 3x3 blast on both teams, and it breaks low cover. One a mission. 1 action; it is this turn's attack, so shoot OR throw - then move. |
+| **R** / RELOAD | Reload your weapon to full. |
+| **5** / SIGNATURE | Your class's signature ability, on a cooldown. PATCH / GRAPPLE / MARK / SLIPSTREAM / SUPPR. FIRE - see the CLASSES tab for which soldier carries which. |
+| **6** / UTILITY | The second utility, from rank 2: your class's own unless you fit another. ONE charge per mission. SMOKE blocks line of sight and overwatch through it; FLASH disorients everyone in the blast; BARRICADE drops low cover on an empty tile; INCENDIARY sets a 3x3 fire field. |
+| **H** / USE: HACK / PLANT / GRAB | Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action. |
+| **E** / TEND | Pick up a DOWNED squadmate beside you. The bleeding stops and nothing can hurt them while you carry them - but you move at half speed and cannot attack. 1 action. [E] again sets them down. |
 | **J** / BOARD | Board the extraction from inside the zone. The soldier leaves the field and is safe. Ends their turn. |
 | **Z** / CALL EVAC | Call the extraction in. Everyone aboard or in the zone gets out - anyone else is LEFT BEHIND and dies. |
-| **E** / STABILIZE | Stop an adjacent DOWNED soldier's bleed-out - the timer freezes and they hold on (still down: drag them, or win the field and they recover). A corpsman's PATCH gets them back up. 1 action, won't end your turn. |
-| **R** / RELOAD | Reload your weapon to full. |
 
 **Selecting & Moving**
 
@@ -170,7 +164,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Input | Action |
 |-------|--------|
 | **DRAFT: Enter / R / Esc** | deploy the founding squad / re-roll the pool / back |
-| **BARRACKS: Enter / A / Esc / K** | proceed to deployment / open or close the ARMORY / SETTINGS (or back out of the ARMORY) / FIELD MANUAL |
+| **BARRACKS: Enter / A / Esc / K** | proceed to deployment / open or close the LOADOUT / SETTINGS (or back out of the LOADOUT) / FIELD MANUAL |
 | **END CARD: Enter / W / Esc** | new run (after TRAINING OP: run the drill again) / WAR ROOM / main menu |
 | **FIELD MANUAL: Up / Down (W / S), hold Left / Right (A / D), Esc / K** | change tab / scroll / back |
 | **SKIRMISH SETUP: Left / Right (A / D), Tab (Shift-Tab reverses), Up / Down (W / S, + / -), Enter, Esc** | objective / opposition / heat / deploy / back |

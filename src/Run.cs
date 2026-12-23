@@ -669,6 +669,7 @@ public partial class Run
     public int StartHeat;
 
     public List<Unit> Squad = new();
+    public List<UpId> Stores = new();         // gear nobody wears (Gear.cs)
     public int Mission;                       // current mission number (1-based)
     public int Intel;                         // requisition currency spent in the barracks shop
     // ---- one-time mid-run checkpoint ("REINFORCEMENTS") ----
@@ -1234,11 +1235,12 @@ public partial class Run
     /// keeping it is what makes this change free of RNG-stream drift (the headless paths never open
     /// the picker, so they see exactly the pre-P18 draw sequence). The player then re-targets it in
     /// the chooser through RetargetBonusPerk, which spends no draws at all.
-    public bool TryQueueBonusPerk(string reason)
+    public bool TryQueueBonusPerk(string reason, Unit to = null)
     {
         var eligible = BonusPerkCandidates();
         if (eligible.Count == 0) return false;
-        var u = eligible[Util.RandInt(0, eligible.Count - 1)];
+        if (to != null && !eligible.Contains(to)) return false;
+        var u = to ?? eligible[Util.RandInt(0, eligible.Count - 1)];
         var avail = new List<Perk>();
         foreach (var p in PerkDef.All) if (!u.Perks.Contains(p)) avail.Add(p);
         PickPerkPair(avail, out Perk a, out Perk b);
@@ -1527,7 +1529,7 @@ public partial class Run
         var pool = new List<Boon>();
         foreach (var b in BoonDef.All)
         {
-            if (ActiveBoons.Contains(b)) continue;
+            if (ActiveBoons.Contains(b) || !BoonLive(b, Squad)) continue;
             // W10: FIELD STORES stays excluded mid-stand (utility items are granted once by
             // Mission.Build at stand setup; a mid-stand pick would refill nothing). FUL-6: TERROR
             // LEAVES the exclusion list — wave hostiles now land in real morale sub-pods
@@ -1542,6 +1544,10 @@ public partial class Run
         for (int i = pool.Count - 1; i > 0; i--) { int j = Util.RandInt(0, i); (pool[i], pool[j]) = (pool[j], pool[i]); }
         for (int i = 0; i < pool.Count && i < 3; i++) BoonOffer.Add(pool[i]);
     }
+
+    /// SHOCK DOCTRINE lifts BRACE's damage cut, so it is offered once somebody braces.
+    static bool BoonLive(Boon b, List<Unit> squad) =>
+        !Game.VerbMerge || b != Boon.ShockDoctrine || (squad != null && squad.Any(u => u.HasUp(UpId.Brace)));
 
     /// Adopt a boon from the current offer (no-op if not on offer or already owned).
     public void ChooseBoon(Boon b)
@@ -1664,7 +1670,7 @@ public partial class Run
     /// full pool — a fresh run owns none yet). Returned as a list; the draft single-selects one.
     public static List<Boon> GenerateDraftBoonOffer()
     {
-        var pool = new List<Boon>(BoonDef.All);
+        var pool = BoonDef.All.Where(b => BoonLive(b, null)).ToList();
         for (int i = pool.Count - 1; i > 0; i--) { int j = Util.RandInt(0, i); (pool[i], pool[j]) = (pool[j], pool[i]); }
         var offer = new List<Boon>();
         for (int i = 0; i < pool.Count && i < 3; i++) offer.Add(pool[i]);
@@ -2030,7 +2036,7 @@ public partial class Run
         // Heavy weapons: durability + reaction-fire control to anchor the line + double-tap.
         "GUNNER"       => new[] { Perk.Tank, Perk.Bulwark, Perk.Hardened, Perk.Reflexes,
                                   Perk.Guardian, Perk.LockOn, Perk.CoolHeaded, Perk.Gunslinger,
-                                  Perk.Vantage },
+                                  Perk.Vantage }.Concat(Game.VerbMerge ? new[] { UpIds.Brace } : Array.Empty<Perk>()).ToArray(),
         // Skirmishers: speed + first-contact alpha + closing aim + shoot-then-slip.
         "RANGER"       => new[] { Perk.Sprinter, Perk.GiantSlayer, Perk.CloseQuarters,
                                   Perk.LockOn, Perk.Adrenal, Perk.Skirmisher,

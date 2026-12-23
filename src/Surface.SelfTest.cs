@@ -199,7 +199,7 @@ public static partial class Surface
                 if (u == null) fails.Add("(H) no squad to build a bar from");
                 else
                 {
-                    game.Selected = u;
+                    u.Rank = 5; game.Selected = u;       // a rookie has five verbs; this is about the full bar
                     var cam = Cam(52f, 0f, 1f, 0f, 0f);
                     Raylib.BeginDrawing();
                     bool placed = Begin(Slot.ActionBar, cam, PivotY);
@@ -208,7 +208,7 @@ public static partial class Surface
                     Raylib.EndDrawing();
 
                     if (!placed) fails.Add("(H) the bar drew on the screen with the table placement set");
-                    else if (bar.Length < 8) fails.Add($"(H) only {bar.Length} verbs on the bar");
+                    else if (bar.Length < 7) fails.Add($"(H) only {bar.Length} verbs on the bar");
                     else
                     {
                         int miss = 0, cross = 0;

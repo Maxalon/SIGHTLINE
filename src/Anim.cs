@@ -751,7 +751,7 @@ public class GrenadeAnim : Anim
         var wokePods = new System.Collections.Generic.HashSet<int>();
         foreach (var u in hit)
         {
-            if (!u.Alive) continue;
+            if (!u.Alive || u.CarriedBy != null) continue;
             if (u == g.Vip && g.CaptiveLocked) continue;   // the caged captive is invulnerable
             if (Util.ChebyDist(u.X, u.Y, Tx, Ty) > Radius) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
@@ -1007,7 +1007,7 @@ public class IncendiaryAnim : LobAnim
         // field then handles step-in / standing damage via the normal hazard tick.
         foreach (var u in g.Players.Concat(g.Enemies).ToList())
         {
-            if (!u.Alive || Util.ChebyDist(u.X, u.Y, Tx, Ty) > Radius) continue;
+            if (!u.Alive || u.CarriedBy != null || Util.ChebyDist(u.X, u.Y, Tx, Ty) > Radius) continue;
             if (u == g.Vip && g.CaptiveLocked) continue;
             u.AddStatus(StatusKind.Burning, 2);
         }

@@ -20,8 +20,8 @@ public partial class Game
             string State(Game g) => string.Join(";", g.Players.Concat(g.Enemies).Select(u =>
                 $"{u.X},{u.Y},{u.Hp},{u.Ammo},{u.ActionsLeft},{u.AbilityCd},{u.Pinned},{u.Marked},{u.MarkedByHeadhunter},{u.OnOverwatch},{u.Hunkered},{u.FiredFromConcealment},{u.FiredThisTurn},{u.MovedAfterFire}"));
             string[] classes = { "ASSAULT", "RANGER", "SHARPSHOOTER", "GUNNER", "CORPSMAN" };
-            // ten missions, then on until every verb was seen: MARK is a rare pick (about 1 mission in 15 with rooms)
-            for (int s = 0; s < 60 && (s < 10 || classes.Any(c => !used.ContainsKey(Unit.AbilityKindFor(c)))); s++)
+            // twenty missions, then on until every verb was seen: MARK is a rare pick (about 1 mission in 15 with rooms)
+            for (int s = 0; s < 60 && (s < 20 || classes.Any(c => !used.ContainsKey(Unit.AbilityKindFor(c)))); s++)
             {
                 var g = StageMission("search", 4, 71000 + s, Objective.Eliminate);
                 var men = g.Players.Where(p => !p.IsVip).ToList();

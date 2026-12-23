@@ -109,9 +109,16 @@ public partial class Game
         SetupMission(m);
         Work(); Secondary = SecondaryKind.NoLosses;
         if (Players.Count > 0) Players[0].Hp = 2;
+        bool loss = part.Length > 1 && part[1] == "loss";      // ":loss" = somebody fell with their gear on
+        if (loss)
+        {
+            var u = Players[1];
+            Gear.Put(u, GearSlot.ModA, UpId.Scope); Gear.Put(u, GearSlot.Rig, UpId.Plating); Gear.Put(u, GearSlot.UtilA, UpId.Smoke);
+            u.WasDownedThisMission = true; u.Hp = 0; KillUnit(u);
+        }
         foreach (var e in Enemies) { e.Hp = 0; e.Alive = false; }
         EnterBarracks();
         _shopDone = part.Length < 2 || part[1] != "shop";
-        if (part.Length < 2) { Resolve(); _run.BoonOffer.Clear(); }
+        if (part.Length < 2 || loss) { Resolve(); _run.BoonOffer.Clear(); }
     }
 }

@@ -226,7 +226,7 @@ public static class Voice
             "spends bodies to close, then breaks you at arm's length.\n" +
             $"FIELD RULE: inside {Unit.CloseRange} tiles a Legion attacker gains +{Combat.LegionCloseAim} aim and " +
             $"+{Combat.LegionCloseCrit} crit. The danger is entirely a function of range.\n" +
-            "COUNTER: overwatch the approach, BRACE the runner, and keep the distance you were given. REACTIVE " +
+            "COUNTER: overwatch the approach, hold a FRAG for the pack, and keep the distance you were given. REACTIVE " +
             "PLATING blunts the alpha when you know they are coming. Their capstone is the SIEGELORD: telegraphed " +
             "strikes force relocation — keep moving and kill it fast.",
         Faction.Wardens =>

@@ -112,7 +112,7 @@ public static partial class Renderer
     /// Borderline calls and why they went where they did:
     ///   * SMOKE and FIRE are neither: they are volumes, drawn in the 3D pass under the units
     ///     (View3D.Clouds.cs). VENT STEAM is air.
-    ///   * GRENADE / ITEM / SHOVE previews are ground — every one of them is "these tiles".
+    ///   * A targeting FOOTPRINT is ground ("these tiles"); its rings, line and arc are air.
     ///   * ENEMY INTENT is ground — it is a path across the floor.
     ///   * The MARK / PIN / BOUNTY indicators are air — they belong to a UNIT, not to a tile.
     public static void DrawGroundDecals(Game g)
@@ -132,9 +132,7 @@ public static partial class Renderer
         // Barrels are not here: `View3D.DrawTerrain` builds them as solids.
         DrawEnemyIntent(g);
         DrawScorch(g);
-        DrawGrenade(g);
-        DrawItem(g);
-        DrawShove(g);
+        DrawTargetingGround(g);
     }
 
     /// The other half: things that are above the board, drawn through the affine bridge exactly as
@@ -148,10 +146,8 @@ public static partial class Renderer
         DrawCrossfire(g);
         DrawBountyMark(g);
         DrawMarkIndicators(g);
-        DrawMark(g);
-        DrawGrapple(g);
         DrawPinIndicators(g);
-        DrawPin(g);
+        DrawTargetingAir(g);
     }
 
     static void DrawEvac(Game g)
@@ -321,7 +317,7 @@ public static partial class Renderer
     // high-ground see-over, the DRONE's cover-ignoring attack and SHIELD arcs.
     static void DrawThreat(Game g)
     {
-        if (g.Selected == null || !g.IsPlayerInteractive() || g.AimMode || g.GrenadeMode) return;
+        if (g.Selected == null || !g.IsPlayerInteractive() || g.AimMode || g.Armed("grenade")) return;
         if (g.Selected.Team != Team.Player || !g.Selected.CanAct) return;
         if (g.Threat == null || g.MoveCost == null) return;
 
@@ -440,6 +436,13 @@ public static partial class Renderer
         foreach (var p in g.Players)
             if (p.Alive && p.OnOverwatch && p.OwFocused && p.Ammo > 0)
                 (watchers ??= new System.Collections.Generic.List<Unit>()).Add(p);
+        // OVERWATCH armed: the lane it would watch follows the pointer
+        Unit plan = g.Arming?.At == Aimed.Lane && g.HoverValid && g.TgtOk ? g.Selected : null;
+        if (plan != null)
+        {
+            (watchers ??= new System.Collections.Generic.List<Unit>()).Add(plan);
+            plan.OwFocused = true; plan.OwDirX = g.TgtX - plan.X; plan.OwDirY = g.TgtY - plan.Y;
+        }
         if (watchers == null) return;
 
         float pulse = 0.5f + 0.5f * MathF.Sin((float)Now() * 3.0f);
@@ -463,6 +466,7 @@ public static partial class Renderer
         // cone-edge rays + a braced direction chevron at the soldier
         foreach (var w in watchers)
             DrawConeRays(g, w, Pal.VipGold, pulse);
+        if (plan != null) { plan.OwFocused = false; plan.OwDirX = plan.OwDirY = 0; }
     }
 
     /// FUL-8: the cone-edge rays + direction chevron for a FOCUSED watcher — factored out of
@@ -1263,120 +1267,99 @@ public static partial class Renderer
         => Game.AiIdleFix && u != null && u.Team == Team.Enemy && u.Weapon != null
            && u.Weapon.Clip > 0 && u.Alert == AlertLevel.Alert && !u.Downed;
 
-    static void DrawGrenade(Game g)
+    // THE TARGETING PREVIEW, one for every verb in Game.TargetVerbs. Ground half: what the order covers.
+    static void DrawTargetingGround(Game g)
     {
-        if (!g.GrenadeMode || g.Selected == null) return;
-        var origin = g.Selected.Pos;
-
-        // throw-range ring
-        Raylib.DrawCircleLines((int)origin.X, (int)origin.Y, Game.GrenadeRange * Cfg.Tile,
-                               Raylib.Fade(Pal.Accent, 0.35f));
-
+        var v = g.Arming; var u = g.Selected;
+        if (v == null || u == null) return;
+        if (v.Range > 0)
+            Raylib.DrawRing(u.Pos, v.Range * Cfg.Tile - 2f, v.Range * Cfg.Tile + 2f, 0f, 360f, 96, Raylib.Fade(v.Ink(), 0.8f));
+        if (v.At == Aimed.Ground)
+            for (int x = u.X - 3; x <= u.X + 3; x++)
+                for (int y = u.Y - 3; y <= u.Y + 3; y++)
+                    if (g.VerbTakes(v, u, x, y)) Raylib.DrawRectangleLinesEx(Util.TileRect(x, y), 2f, Raylib.Fade(v.Ink(), 0.7f));
         if (!g.HoverValid) return;
-        Color col = g.GrenValid ? Pal.Accent : Pal.TxtDim;
-
-        // blast preview (Chebyshev radius 1)
-        for (int x = g.GrenTx - GrenadeAnim.Radius; x <= g.GrenTx + GrenadeAnim.Radius; x++)
-            for (int y = g.GrenTy - GrenadeAnim.Radius; y <= g.GrenTy + GrenadeAnim.Radius; y++)
-            {
-                if (!g.Grid.InBounds(x, y)) continue;
-                Raylib.DrawRectangleRec(Util.TileRect(x, y), Raylib.Fade(col, 0.22f));
-            }
-
-        var target = Util.TileCenter(g.GrenTx, g.GrenTy);
-        // arc preview
-        if (g.GrenValid)
+        bool onUnit = v.At is Aimed.Foe or Aimed.Ally;
+        if (onUnit && g.TgtUnit == null) return;
+        Color col = g.TgtOk ? v.Ink() : Pal.TxtDim;
+        if (v.Radius != null)
         {
-            Vector2 prev = origin;
-            for (int i = 1; i <= 12; i++)
-            {
-                float k = i / 12f;
-                var p = Vector2.Lerp(origin, target, k);
-                p.Y -= MathF.Sin(k * MathF.PI) * 60f;
-                Raylib.DrawLineEx(prev, p, 2f, Raylib.Fade(Pal.Accent, 0.5f));
-                prev = p;
-            }
+            int rad = v.Radius(g, u);
+            for (int x = g.TgtX - rad; x <= g.TgtX + rad; x++)
+                for (int y = g.TgtY - rad; y <= g.TgtY + rad; y++)
+                {
+                    if (!g.Grid.InBounds(x, y)) continue;
+                    Raylib.DrawRectangleRec(Util.TileRect(x, y), Raylib.Fade(col, 0.22f));
+                    if (rad == 0 || onUnit) Raylib.DrawRectangleLinesEx(Util.TileRect(x, y), 1.6f, Raylib.Fade(col, 0.6f));
+                }
         }
-        Raylib.DrawCircleLines((int)target.X, (int)target.Y, 14, col);
-        Raylib.DrawCircleLines((int)target.X, (int)target.Y, 4, col);
-    }
-
-    // Utility-item targeting preview: range ring + a per-kind footprint.
-    static void DrawItem(Game g)
-    {
-        if (!g.ItemMode || g.Selected == null) return;
-        var origin = g.Selected.Pos;
-        var kind = g.Selected.Item;
-        Raylib.DrawCircleLines((int)origin.X, (int)origin.Y, Game.ItemRange * Cfg.Tile, Raylib.Fade(Pal.Friend, 0.35f));
-        if (!g.HoverValid) return;
-        Color col = g.ItemValid ? Pal.Friend : Pal.TxtDim;
-
-        if (kind == ItemKind.Barricade)
+        if (v.Push != null && g.TgtOk)
         {
-            Raylib.DrawRectangleRec(Util.TileRect(g.ItemTx, g.ItemTy), Raylib.Fade(col, 0.3f));
-            Raylib.DrawRectangleLinesEx(Util.TileRect(g.ItemTx, g.ItemTy), 2f, col);
-        }
-        else  // smoke / flash: 3x3 blast footprint
-        {
-            int rad = SmokeAnim.Radius;
-            for (int x = g.ItemTx - rad; x <= g.ItemTx + rad; x++)
-                for (int y = g.ItemTy - rad; y <= g.ItemTy + rad; y++)
-                    if (g.Grid.InBounds(x, y))
-                        Raylib.DrawRectangleRec(Util.TileRect(x, y), Raylib.Fade(col, 0.2f));
-            var tc = Util.TileCenter(g.ItemTx, g.ItemTy);
-            Raylib.DrawCircleLines((int)tc.X, (int)tc.Y, 14, col);
+            var (dx, dy) = v.Push(g, u, g.TgtUnit);
+            int nx = g.TgtX + dx, ny = g.TgtY + dy;
+            if (!PushClear(g, g.TgtUnit, nx, ny)) return;
+            Raylib.DrawRectangleRec(Util.TileRect(nx, ny), Raylib.Fade(col, 0.25f));
+            Raylib.DrawRectangleLinesEx(Util.TileRect(nx, ny), 2f, col);
         }
     }
 
-    // SHOVE targeting preview: ring every shovable adjacent enemy, and for the hovered valid
-    // target draw the push direction + destination (or a collision indicator if it's blocked).
-    static void DrawShove(Game g)
+    /// As far as the squad can see: a hostile nobody has found must not show up as a blocked slide.
+    static bool PushClear(Game g, Unit who, int x, int y)
+        => g.Grid.IsFloor(x, y) && (g.SeenUnitAt(x, y) is not Unit o || o == who);
+
+    // Air half: who can be picked, and the line, arc or push that joins them to the soldier.
+    static void DrawTargetingAir(Game g)
     {
-        if (!g.ShoveMode || g.Selected == null) return;
-        var u = g.Selected;
+        var v = g.Arming; var u = g.Selected;
+        if (v == null || u == null) return;
         float t = (float)Now();
-
-        // ring all valid (adjacent, alive) enemy targets so the player sees what's shovable.
-        foreach (var e in g.Enemies)
+        if (v.At is Aimed.Foe or Aimed.Ally)
+            foreach (var e in v.At == Aimed.Foe ? g.Enemies : g.Players)
+            {
+                if (!e.Alive || (e.Team == Team.Enemy && !Vision.Shows(e)) || !g.VerbTakes(v, u, e.X, e.Y)) continue;
+                Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, 21f + MathF.Sin(t * 6f) * 2.5f, Raylib.Fade(v.Ink(), 0.7f));
+            }
+        if (!g.HoverValid) return;
+        bool onUnit = v.At is Aimed.Foe or Aimed.Ally;
+        if (onUnit && g.TgtUnit == null) return;
+        Color col = g.TgtOk ? v.Ink() : Pal.TxtDim;
+        var c = onUnit ? g.TgtUnit.Pos : Util.TileCenter(g.TgtX, g.TgtY);
+        if (v.Arc)
         {
-            if (!e.Alive || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > 1) continue;
-            float pulse = 20f + MathF.Sin(t * 6f) * 2.5f;
-            Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
+            if (g.TgtOk)
+            {
+                Vector2 prev = u.Pos;
+                for (int i = 1; i <= 12; i++)
+                {
+                    float k = i / 12f;
+                    var p = Vector2.Lerp(u.Pos, c, k);
+                    p.Y -= MathF.Sin(k * MathF.PI) * 60f;
+                    Raylib.DrawLineEx(prev, p, 2f, Raylib.Fade(col, 0.5f));
+                    prev = p;
+                }
+            }
+            Raylib.DrawCircleLines((int)c.X, (int)c.Y, 14, col);
         }
-
-        var tgt = g.ShoveTarget;
-        if (tgt == null || !g.ShoveValid) return;
-
-        int dx = Util.Sign(tgt.X - u.X), dy = Util.Sign(tgt.Y - u.Y);
-        int destX = tgt.X + dx, destY = tgt.Y + dy;
-        bool clear = g.Grid.IsFloor(destX, destY) && !g.IsOccupiedByOther(destX, destY, tgt);
-
-        var from = tgt.Pos;
-        var arrowEnd = from + new Vector2(dx, dy) * (Cfg.Tile * (clear ? 0.95f : 0.55f));
-        Color col = clear ? Pal.Friend : Pal.Foe;
-
-        // push arrow from the target toward the destination
-        Raylib.DrawLineEx(from, arrowEnd, 2.4f, Raylib.Fade(col, 0.9f));
-        var perp = new Vector2(-dy, dx);
-        Raylib.DrawLineEx(arrowEnd, arrowEnd - new Vector2(dx, dy) * 8f + perp * 6f, 2.2f, Raylib.Fade(col, 0.9f));
-        Raylib.DrawLineEx(arrowEnd, arrowEnd - new Vector2(dx, dy) * 8f - perp * 6f, 2.2f, Raylib.Fade(col, 0.9f));
-
-        if (clear)
+        if (v.Line)
         {
-            // destination tile highlight
-            Raylib.DrawRectangleRec(Util.TileRect(destX, destY), Raylib.Fade(Pal.Friend, 0.25f));
-            Raylib.DrawRectangleLinesEx(Util.TileRect(destX, destY), 2f, Pal.Friend);
+            Raylib.DrawLineEx(u.Pos, c, 1.8f, Raylib.Fade(col, 0.7f));
+            float ang = t * 90f;
+            Raylib.DrawRing(c, 20, 23, ang, ang + 70, 16, col);
+            Raylib.DrawRing(c, 20, 23, ang + 180, ang + 250, 16, col);
         }
-        else
-        {
-            // collision indicator: a red burst marker where it would slam (off the target edge)
-            var slam = from + new Vector2(dx, dy) * (Cfg.Tile * 0.55f);
-            float r = 9f + MathF.Sin(t * 9f) * 2f;
-            Raylib.DrawCircleLines((int)slam.X, (int)slam.Y, r, Pal.Foe);
-            // a small "X" to read as "blocked / impact"
-            Raylib.DrawLineEx(slam + new Vector2(-5, -5), slam + new Vector2(5, 5), 2f, Pal.Foe);
-            Raylib.DrawLineEx(slam + new Vector2(-5, 5), slam + new Vector2(5, -5), 2f, Pal.Foe);
-        }
+        if (v.Push == null || !g.TgtOk) return;
+        var (dx, dy) = v.Push(g, u, g.TgtUnit);
+        bool clear = PushClear(g, g.TgtUnit, g.TgtX + dx, g.TgtY + dy);
+        if (!clear) col = Pal.Foe;
+        var dir = new Vector2(dx, dy); var perp = new Vector2(-dy, dx);
+        var tip = c + dir * (Cfg.Tile * (clear ? 0.95f : 0.55f));
+        Raylib.DrawLineEx(c, tip, 2.4f, Raylib.Fade(col, 0.9f));
+        Raylib.DrawLineEx(tip, tip - dir * 8f + perp * 6f, 2.2f, Raylib.Fade(col, 0.9f));
+        Raylib.DrawLineEx(tip, tip - dir * 8f - perp * 6f, 2.2f, Raylib.Fade(col, 0.9f));
+        if (clear) return;
+        Raylib.DrawCircleLines((int)tip.X, (int)tip.Y, 9f + MathF.Sin(t * 9f) * 2f, Pal.Foe);
+        Raylib.DrawLineEx(tip + new Vector2(-5, -5), tip + new Vector2(5, 5), 2f, Pal.Foe);
+        Raylib.DrawLineEx(tip + new Vector2(-5, 5), tip + new Vector2(5, -5), 2f, Pal.Foe);
     }
 
     // Always-on MARK indicator: a rotating diamond reticle + "MARKED" tag over every designated
@@ -1413,61 +1396,6 @@ public static partial class Renderer
 
     static Vector2 AngVec(float deg) { float r = deg * MathF.PI / 180f; return new Vector2(MathF.Cos(r), MathF.Sin(r)); }
 
-    // MARK targeting preview: while the sharpshooter is in MarkMode, ring every legal target and
-    // draw a designator line from the soldier to the hovered foe (green=valid, dim=invalid).
-    static void DrawMark(Game g)
-    {
-        if (!g.MarkMode || g.Selected == null) return;
-        var u = g.Selected;
-        float t = (float)Now();
-        foreach (var e in g.Enemies)
-        {
-            if (!e.Alive || e.Marked || !Vision.Shows(e)) continue;
-            if (!g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
-            float pulse = 22f + MathF.Sin(t * 6f) * 2.5f;
-            Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Good, 0.6f));
-        }
-        var tgt = g.MarkTarget;
-        if (tgt == null) return;
-        Color col = g.MarkValid ? Pal.Good : Pal.TxtDim;
-        Raylib.DrawLineEx(u.Pos, tgt.Pos, 1.8f, Raylib.Fade(col, 0.7f));
-        float ang = t * 90f;
-        Raylib.DrawRing(tgt.Pos, 20, 23, ang, ang + 70, 16, col);
-        Raylib.DrawRing(tgt.Pos, 20, 23, ang + 180, ang + 250, 16, col);
-        Raylib.DrawCircleLines((int)tgt.Pos.X, (int)tgt.Pos.Y, 26, Raylib.Fade(col, 0.6f));
-    }
-
-    // GRAPPLE targeting preview: ring every foe in reach, and on the hovered target draw a pull
-    // arrow from the foe TOWARD the assault (the tile it'll be yanked to), green=valid.
-    static void DrawGrapple(Game g)
-    {
-        if (!g.GrappleMode || g.Selected == null) return;
-        var u = g.Selected;
-        float t = (float)Now();
-        foreach (var e in g.Enemies)
-        {
-            if (!e.Alive || !Vision.Shows(e) || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > g.GrappleReachFor(u)) continue;   // JUGGERNAUT: reach 1
-            float pulse = 20f + MathF.Sin(t * 6f) * 2.5f;
-            Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
-        }
-        var tgt = g.GrappleTarget;
-        if (tgt == null || !g.GrappleValid) return;
-
-        int dx = Util.Sign(u.X - tgt.X), dy = Util.Sign(u.Y - tgt.Y);   // pull direction = toward the assault
-        int destX = tgt.X + dx, destY = tgt.Y + dy;
-        var from = tgt.Pos;
-        var arrowEnd = from + new Vector2(dx, dy) * (Cfg.Tile * 0.9f);
-        Raylib.DrawLineEx(from, arrowEnd, 2.4f, Raylib.Fade(Pal.Friend, 0.9f));
-        var perp = new Vector2(-dy, dx);
-        Raylib.DrawLineEx(arrowEnd, arrowEnd - new Vector2(dx, dy) * 8f + perp * 6f, 2.2f, Raylib.Fade(Pal.Friend, 0.9f));
-        Raylib.DrawLineEx(arrowEnd, arrowEnd - new Vector2(dx, dy) * 8f - perp * 6f, 2.2f, Raylib.Fade(Pal.Friend, 0.9f));
-        if (g.Grid.IsFloor(destX, destY) && !g.IsOccupiedByOther(destX, destY, tgt))
-        {
-            Raylib.DrawRectangleRec(Util.TileRect(destX, destY), Raylib.Fade(Pal.Friend, 0.25f));
-            Raylib.DrawRectangleLinesEx(Util.TileRect(destX, destY), 2f, Pal.Friend);
-        }
-    }
-
     // Always-on SUPPRESSED indicator (gunner SUPPRESSING FIRE): a downward "pinned" bracket cage over
     // every pinned foe, so area denial reads on the board (shape-redundant — it's a distinct cage glyph,
     // not just a colour). Drawn for every pinned enemy regardless of mode (the pin holds through the enemy
@@ -1490,35 +1418,6 @@ public static partial class Renderer
                 Raylib.DrawLineEx(corner, corner - new Vector2(0, sy * 8f), 2.2f, col);
             }
             Cfg.Text("PINNED", new Vector2(c.X - 22, c.Y - r - 16), 11, 1f, Pal.Foe);
-        }
-    }
-
-    // SUPPRESSING FIRE targeting preview: while the gunner is in PinMode, ring every legal target and
-    // paint the 3x3 zone footprint under the hovered foe (everyone in it gets pinned).
-    static void DrawPin(Game g)
-    {
-        if (!g.PinMode || g.Selected == null) return;
-        var u = g.Selected;
-        float t = (float)Now();
-        foreach (var e in g.Enemies)
-        {
-            if (!e.Alive || !Vision.Shows(e) || Util.TileDist(u.X, u.Y, e.X, e.Y) > Game.PinRange) continue;
-            if (!g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
-            float pulse = 22f + MathF.Sin(t * 6f) * 2.5f;
-            Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Foe, 0.55f));
-        }
-        var tgt = g.PinTarget;
-        if (tgt == null) return;
-        Color col = g.PinValid ? Pal.Foe : Pal.TxtDim;
-        Raylib.DrawLineEx(u.Pos, tgt.Pos, 1.8f, Raylib.Fade(col, 0.6f));
-        // 3x3 zone footprint (the suppression area)
-        for (int oy = -1; oy <= 1; oy++)
-        for (int ox = -1; ox <= 1; ox++)
-        {
-            int zx = tgt.X + ox, zy = tgt.Y + oy;
-            if (!g.Grid.InBounds(zx, zy)) continue;
-            Raylib.DrawRectangleRec(Util.TileRect(zx, zy), Raylib.Fade(col, 0.16f));
-            Raylib.DrawRectangleLinesEx(Util.TileRect(zx, zy), 1.4f, Raylib.Fade(col, 0.55f));
         }
     }
 

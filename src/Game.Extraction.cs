@@ -189,6 +189,13 @@ public partial class Game
         Players.Remove(u);
         Aboard.Add(u);
         if (u == Carrier) LootAboard = true;     // B4: the loot leaves with its carrier
+        if (u.Carrying is { } body) { Players.Remove(body); Aboard.Add(body); }
+        else if (Carry && VipMission && !u.IsVip && Vip != null && Vip.Alive && !CaptiveLocked && Players.Contains(Vip)
+                 && EvacZone.Contains((Vip.X, Vip.Y)) && Util.ChebyDist(u.X, u.Y, Vip.X, Vip.Y) <= 1)
+        {
+            Players.Remove(Vip); Aboard.Add(Vip);    // the asset at your elbow gets in with you
+            Fx.PopText(Vip.Pos + new Vector2(0, -28), "ABOARD", Pal.VipGold, 22f);
+        }
         Selected = Players.FirstOrDefault(p => p.Alive && p.CanAct && !p.IsVip)
                 ?? Players.FirstOrDefault(p => p.Alive);
         AimMode = false;
@@ -200,6 +207,7 @@ public partial class Game
         using var _t = Truth();
         if (!CanCallEvac) return;
         Stats.RecordAction("CALLEVAC");
+        foreach (var p in Players) p.Carrying = p.CarriedBy = null;   // a body leaves, or stays, where its bearer stands
         var ground = Players.Where(p => p.Alive).ToList();
         int left = 0;
         foreach (var p in ground)
@@ -373,8 +381,9 @@ public partial class Game
         // boards early leaves the asset to walk the last tiles alone
         if (AssetSecured)
             foreach (var p in Players.ToList())
-                if (CanBoard(p)) { Selected = p; DoBoard(); return true; }
-        if (CanCallEvac && Players.Where(p => p.Alive).All(p => EvacZone.Contains((p.X, p.Y)) || p.Downed))
+                if (CanBoard(p) && !Fetching(p)) { Selected = p; DoBoard(); return true; }
+        if (CanCallEvac && Players.Where(p => p.Alive).All(p => EvacZone.Contains((p.X, p.Y)) || (p.Downed && p.CarriedBy == null))
+            && !Players.Any(Fetching))
         { DoCallEvac(); return true; }
         return false;
     }

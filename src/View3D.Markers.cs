@@ -383,6 +383,7 @@ public static partial class View3D
         var at = new Vector2(b.Plate.X + b.R + 9f, b.Plate.Y - b.R + 1f);
         void Tag(string s, Color c) => at.Y += Pill(s, at, c);
         if (u.OnOverwatch) Tag(u.OwBrace ? "BRC" : "OW", u.Team == Team.Enemy ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent);
+        if (u.Carrying != null) Tag("CARRY", Pal.Good);
         if (u.Hunkered) Tag("HUNKER", u.Team == Team.Enemy ? Pal.Foe : Pal.Good);
         if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
         if (u.Team == Team.Enemy)

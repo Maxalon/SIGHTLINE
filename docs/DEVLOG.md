@@ -20808,3 +20808,23 @@ save nothing, as before.
 
 Balance at h0 (n=40, greedy and search) is identical to the base. The trimmed publish was tested before the per-order
 write was added at the merge. Not tested: Windows, macOS, a slow disk, and a build that changes numbers but not layout.
+
+## THE ROOKIE BAR AND THE LOADOUT (2026-12-23, program wave 5 steps 4 and 5, base `13d8dbab`)
+
+A rookie has five verbs: FIRE, OVERWATCH, HUNKER, FRAG, RELOAD. SHOVE went into GRAPPLE, STABILIZE and DRAG into TEND,
+VAULT and CLIMB into TRAVERSE, FOCUS into OVERWATCH; BRACE is a talent; BEACON and EXTRACT are gone. Every aimed verb is a
+row in `Game.TargetVerbs`. Gear has slots (mod x1, x2 from R4; utility x1, x2 from R2; rig x1), the player picks who
+wears it on the LOADOUT board, and it is lost with its owner.
+
+- **Lesson:** cutting EXTRACT exposed a deadlock. Soldiers lined the front of the zone and the freed captive waited beside
+  them: 40 of 329 rescues ran into the bot's turn cap (3 with the old verbs), at a cost of 9.4 points on two separate slot
+  sets (pooled 84:54, p .013). The asset now slips past squadmates in the zone and the cost is gone. "Winnable without it"
+  was the wrong gate for cutting a verb; compare win rates per objective.
+- **Step 4 against base, n=160 a cell:** search h0 55.6 to 60.6, h4 22.5 to 29.4; greedy h0 16.2 to 21.2, h4 0.6 to 3.1.
+  **Step 5 against step 4:** search -1.2 / +1.9, greedy -5.6 / -2.5. No cell is significant alone. The search bot also
+  learned to price frags in step 4, so rule and better play are not separated.
+- **Focus minus random (search):** 0.0 at h0, +8.1 (p .09) at h4. Bots buy frags and little else among the utilities.
+- **At the merge:** the mid-mission save's audit named each new field, and TWINTEST now needs a load made while a soldier is
+  being carried (43 of 356). Balance was not re-measured on the merged tree; the save draws no dice.
+- **Restore:** `SIGHTLINE_THROWCOST`, `_CARRY`, `_TRAVERSE`, `_VERBMERGE`, `_GEARSLOTS` `=0`. The identity checks predate the
+  asset fix. Tables: `docs/measurements/power-steps45-2026-12/`.

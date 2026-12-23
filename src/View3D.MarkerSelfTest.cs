@@ -69,10 +69,10 @@ public static partial class View3D
             }
             detail.Append($"{asked} points on markers, {behind} over another tile; ");
             if (behind < 8) fails.Add($"(B) only {behind} probes lie over another tile — the leg cannot tell the pickers apart");
-            game.VaultMode = true;
+            game.Arming = Game.VerbRow("vault");
             var fb = MarkerAt(grid, foe, game.Cam3D);
             if (game.PickTile(fb.Plate, out int vx, out int vy) && vx == foe.X && vy == foe.Y) fails.Add("(B) a vault, which wants ground, picked the unit");
-            game.VaultMode = false;
+            game.Arming = null;
 
             // (C)
             PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = 1f; Pan = Vector2.Zero;

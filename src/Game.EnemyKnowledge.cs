@@ -209,6 +209,7 @@ public partial class Game
     EnemyPlan PlanKnown(Unit e, HashSet<(int x, int y)> reserved = null) => WithKnown(e, () =>
     {
         var plan = Ai.Plan(this, e, reserved);
+        plan.Searching = AiFog && !Mind(e.PodId).InSight.Any(p => !p.Downed) && !Mind(e.PodId).Seen.Keys.Any(p => !p.Downed);
         if (plan.ShoveTarget != null && _beliefs.Contains(plan.ShoveTarget)) plan.ShoveTarget = null;
         if (AiFog && plan.ShootTarget != null && _beliefs.Contains(plan.ShootTarget))
         {

@@ -10,6 +10,7 @@ public class EnemyPlan
     public int MoveActions;       // 0,1,2
     public Unit ShootTarget;      // null if no shot planned
     public bool Overwatch;
+    public bool Searching;        // made knowing of nobody (LANETEST reads it)
     public bool Hunker;
     public bool Grenade;          // lob a grenade instead of shooting
     public int GrenX, GrenY;      // grenade aim tile

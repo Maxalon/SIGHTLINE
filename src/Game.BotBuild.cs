@@ -106,16 +106,17 @@ public partial class Game
         var offer = ShopOffer();
         for (int guard = 0; guard < 40; guard++)
         {
-            var buyable = offer.Where(CanBuy).ToList();
+            var buyable = offer.Where(i => CanBuy(i) && (!Gear.Slots || BotWants(i))).ToList();
             int k = BuildPick(buyable.Count, i =>
             {
                 int item = buyable[i]; float v = ShopValue(item);
+                if (GearOf(item) is var id && id != UpId.None) return BotRecipient(id).gain;
                 if (IsModItem(item)) v += TagWeight * SharedTags(TagWeights(ShopTarget(item)), Tags.Of(ModForItem(item)));
                 return v;
             });
             if (k < 0) break;
             int before = _run.Intel;
-            DoPurchase(buyable[k]);
+            BotBuy(buyable[k]);
             if (_run.Intel >= before) break;   // never spin on a refused purchase
         }
         _shopDone = true;

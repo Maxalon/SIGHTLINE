@@ -23,7 +23,7 @@ public partial class Game
     {
         var h = new HashCode();
         foreach (var u in Players)
-        { h.Add(u.X); h.Add(u.Y); h.Add(u.Hp); h.Add(u.ActionsLeft); h.Add(u.Ammo); h.Add(u.Grenades); h.Add(u.ItemCharge); h.Add(u.AbilityCd); h.Add(u.Hunkered); h.Add(u.OnOverwatch); }
+        { h.Add(u.X); h.Add(u.Y); h.Add(u.Hp); h.Add(u.ActionsLeft); h.Add(u.Ammo); h.Add(u.Grenades); h.Add(u.ChargeIn(0)); h.Add(u.ChargeIn(1)); h.Add(u.Carrying != null); h.Add(u.AbilityCd); h.Add(u.Hunkered); h.Add(u.OnOverwatch); }
         h.Add(Aboard.Count); h.Add(HackProgress); h.Add(SabotageBlown.Count);
         return h.ToHashCode();
     }
@@ -103,7 +103,7 @@ public partial class Game
             if (f.IsStatic && f.IsInitOnly) MissionCodec.For(f.FieldType).Fill(f.GetValue(null), v);
             else f.SetValue(f.IsStatic ? null : this, v);
         _anims.Clear();
-        MoveCost = null; _cameFrom = null; Threat = null; _threatSig = 0; _lastSig = -1;
+        Arming = null; MoveCost = null; _cameFrom = null; Threat = null; _threatSig = 0; _lastSig = -1;
         PathPreview?.Clear();
         Biome = Biome.For(_run.Mission, _run.MapSeed);
         if (Vision.Enabled && Vision.Tile == null) Vision.Reset(Grid);

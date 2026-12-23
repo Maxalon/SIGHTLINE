@@ -228,7 +228,7 @@ public partial class Game
     {
         if (_turnCount > 16 || (Objective == Objective.Rescue && !CaptiveLocked && _turnCount > 12)) return false;
         var foes = Enemies.Where(e => e.Alive && e.Active).ToList(); if (foes.Count == 0) return false;
-        var squad = Players.Where(p => p.CanAct && !p.IsVip).ToList(); if (squad.Count == 0) return false;
+        var squad = Players.Where(p => p.CanAct && !p.IsVip && p.Carrying == null).ToList(); if (squad.Count == 0) return false;
         if (!foes.Any(e => squad.Any(p => Util.TileDist(e.X, e.Y, p.X, p.Y) <= e.Weapon.MaxRange + e.Mobility + 2))) return false;
         (int x, int y)? goal = null; float wg = WGoal;
         switch (Objective)
@@ -262,7 +262,7 @@ public partial class Game
             if (CanGrab(u)) { Selected = u; DoGrabOrPass(); return true; }
             int[,] cm;   // the reachable set the game itself shows a player, so the real blockers
             (int, int)[,] from;
-            using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out from, u.MoveBudget * 2);
+            using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out from, u.MoveBudget * 2, CanTraverse(u));
             // the slipstream dashes for one action, so its whole reach is a candidate even on the last one
             bool slip = VerbSearch && u.Ability == AbilityKind.Slipstream && u.AbilityCd <= 0;
             var watchers = VerbSearch ? KnownWatchers(u) : null;
@@ -298,7 +298,7 @@ public partial class Game
                 void Try(float v, int k, Unit t) { v -= baseV + lane; if (v > ownV) ownV = v; if (v > bestV) { bestV = v; bu = u; act = (k, x, y, t); } }
                 if (moved) Try(inc + g - 0.4f * n, 1, null);
                 if (left < 1) continue;
-                if (u.Ammo > 0)
+                if (u.Ammo > 0 && !AttackSpent(u))
                     foreach (var e in Enemies)
                     {
                         if (!e.Alive || Warded(e) || (!e.Active && e != Hvt) || Util.TileDist(x, y, e.X, e.Y) > u.Weapon.MaxRange) continue;
@@ -322,7 +322,9 @@ public partial class Game
                 // A setup is worth its gain only while the others still have their shots, so a soldier
                 // whose own best act is a setup goes before a mate with a better-looking shot.
                 float vv = float.NegativeInfinity; (int k, int x, int y, Unit t) va = default;
-                SearchVerbs(u, squad, tiles, duck, (v, k, x, y, t) => { v -= baseV; if (v > vv) { vv = v; va = (k, x, y, t); } });
+                void Weigh(float v, int k, int x, int y, Unit t) { v -= baseV; if (v > vv) { vv = v; va = (k, x, y, t); } }
+                SearchVerbs(u, squad, tiles, duck, Weigh);
+                if (ThrowIsAction) SearchThrows(u, tiles, duck, Weigh);
                 if (vv > ownV)
                 {
                     if (va.k == 6 && u.Ability != AbilityKind.Heal && vv > setupV) { setupV = vv; su = u; setup = va; }
@@ -343,16 +345,17 @@ public partial class Game
             case 2:
                 if (!VerbSearch && PrepAbilityFor(bu, act.t)) return true;
                 if (!CanTarget(bu, act.t) || bu.ActionsLeft <= 0) return false;
-                if (bu.Grenades > 0 && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true;
+                if (!(VerbSearch && ThrowIsAction) && CanThrowFrag(bu) && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true;
                 IssueShoot(act.t); return true;
             case 3:
                 if (!TryBraceRushers(bu) && !HoldOverwatch(bu)) DoOverwatch();
                 if (bu.ActionsLeft > 0) DoHunker();
                 return true;
             case 5: DoReload(); return true;
+            case 8: { int c = bu.Grenades; IssueGrenade(act.x, act.y); return bu.Grenades != c; }
             case 6: case 7: return IssueSearchVerb(bu, act.k, act.x, act.y, act.t);
             default:
-                if (bu.Grenades > 0 && SmartGrenade(bu)) return true;
+                if (CanThrowFrag(bu) && SmartGrenade(bu)) return true;
                 DoHunker(); return true;
         }
     }

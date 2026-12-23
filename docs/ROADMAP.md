@@ -25,9 +25,10 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       PLACES"). Left for wave 7: h4/h8 are too steep, DEFEND and RESCUE above all, and the finale is short for
       a strong squad. Left for the board: only 22% of shots meet cover; a DEFEND guarded by turrets alone is
       not contested before the first wave. CAD props continue as a standing item (objectives, NEON, ARID, MAGMA).
-- [ ] 5. **THE POWER CURVE.** Spec: `docs/POWER-CURVE.md`. Steps 0-3 are in (upgrade table, mission XP, rank
-      track; DEVLOG "WAVE 5"). Next: 4 bar and gear, 5 second verbs, 6-8 capstones, synergies and content. The gate
-      that matters: focus minus random builds is about 0 today, so builds are still decoration.
+- [ ] 5. **THE POWER CURVE.** Spec: `docs/POWER-CURVE.md`. Steps 0-5 are in (upgrade table, mission XP, rank track,
+      rookie bar, gear slots; DEVLOG "WAVE 5", "THE ROOKIE BAR AND THE LOADOUT"). Next: 6 second verbs, 7 capstones,
+      8 content, 9 enemy answers, 10 POWERTEST. The gate that matters: focus minus random builds is 0 at heat 0 and
+      +8 (p .09) at heat 4, so builds are still mostly decoration.
 - [ ] 6. **HEIGHT.** The mid-mission save is in (DEVLOG "MID-MISSION SAVE"). Next: terraces 0..3 with ramps and
       roofs. Full storeys after that, as an atlas of linked floor regions, not a z axis (`arch.md`).
 - [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2.
