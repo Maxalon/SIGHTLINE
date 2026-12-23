@@ -7284,6 +7284,16 @@ public partial class Game
                 if (c > 0 && c < reachEvacCost) { reachEvacCost = c; reachEvac = t; }
             }
             if (reachEvac != null) { EnqueueLeashMove(cameFrom, reachEvac.Value.x, reachEvac.Value.y); return true; }
+            // The squad can stand in the doorway of its own zone with the back of it empty. There is no EXTRACT to pull
+            // the asset in any more, so it slips past them. Not under a hostile watch: a hit could stop it on their tile.
+            if (VerbMerge && !Enemies.Any(e => e.Alive && e.OnOverwatch))
+            {
+                bool Past(int x, int y) => EvacZone.Contains((x, y)) && Players.Any(p => p.Alive && p.X == x && p.Y == y) && !(avoidFire && Grid.IsFire(x, y));
+                var slip = Grid.CostMap(Vip.X, Vip.Y, (x, y) => blocked(x, y) && !Past(x, y), out var slipFrom, Vip.MoveBudget);
+                foreach (var t in EvacZone)
+                    if (slip[t.x, t.y] is > 0 and var c && c < reachEvacCost && !IsOccupiedByOther(t.x, t.y, Vip)) { reachEvacCost = c; reachEvac = t; }
+                if (reachEvac != null) { EnqueueLeashMove(slipFrom, reachEvac.Value.x, reachEvac.Value.y); return true; }
+            }
             if (besideForward) return true;                    // tucked beside the SPEARHEAD, zone not yet in reach
             // Measure progress by the ACTUAL walkable path distance to the anchor (a Dijkstra field FROM
             // it, under the SAME passability rule), not Chebyshev — so the VIP steps correctly AROUND

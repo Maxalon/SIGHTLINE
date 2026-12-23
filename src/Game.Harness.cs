@@ -2733,6 +2733,20 @@ public partial class Game
         LeashVip(); Pump();
         if (Util.ChebyDist(Vip.X, Vip.Y, walker.X, walker.Y) >= leash0) fails.Add("freedCaptiveNotLeashed");
 
+        // (2c) four soldiers plug the front of a corner zone: the captive slips past them to the empty back of it
+        Players.Remove(walker);
+        for (int y = 0; y < 4; y++)
+        {
+            EvacZone.Add((Grid.W - 2, y)); EvacZone.Add((Grid.W - 1, y));
+            var plug = new Unit { Name = "P" + y, Cls = "ASSAULT", Team = Team.Player, X = Grid.W - 2, Y = y, Hp = 8, MaxHp = 8, Mobility = 4, Weapon = Weapon.Make(WeaponKind.Rifle) };
+            plug.SyncPos(); plug.BeginTurn(); Players.Add(plug);
+        }
+        Grid.Tiles[Grid.W - 2, 4] = Grid.Tiles[Grid.W - 1, 4] = TileType.HighCover;
+        Vip.X = Grid.W - 3; Vip.Y = 2; Vip.SyncPos(); Vip.BeginTurn();
+        LeashVip(); Pump();
+        if (Vip.X != Grid.W - 1 || Players.Any(p => p != Vip && (p.X, p.Y) == (Vip.X, Vip.Y))) fails.Add($"assetStuckBehindSquad@{Vip.X},{Vip.Y}");
+        EvacZone.Clear();
+
         // (3a) campaign, mission 1: all soldiers dead while STILL caged -> immediate loss (the
         // checkpoint valve needs mission >= 3), with the distinct CAPTIVE ABANDONED cause.
         _run = new Run(); _run.Start();
