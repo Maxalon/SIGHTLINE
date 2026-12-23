@@ -78,7 +78,7 @@ public static class MissionState
             + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim RosterIdentity Garrisons Rooms RoomObjectives"),
         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms"),
         (typeof(Mission), "build telemetry",
-            "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened"),
+            "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped"),
         (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four"),
         (typeof(Combat), "lever", "HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
         (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March"),

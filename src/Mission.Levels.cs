@@ -68,7 +68,7 @@ public static partial class Mission
         var taken = new HashSet<(int x, int y)>();
         void Take(int x, int y, int r) { for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++) taken.Add((x + dx, y + dy)); }
         foreach (var s in sites) foreach (var (x, y) in s.Tiles) Take(x, y, 1);
-        foreach (var s in sites) if (s.Roof) RaiseRoof(g, s, sites, taken); else foreach (var d in s.Doors) Take(d.ox * 2 - d.x, d.oy * 2 - d.y, 0);
+        foreach (var s in sites) if (s.Roof) RaiseRoof(g, s, sites, taken); else { foreach (var d in s.Doors) Take(d.ox * 2 - d.x, d.oy * 2 - d.y, 0); RaiseStair(g, s, taken); }
         foreach (var p in players) Take(p.X, p.Y, 2);
         foreach (var (x, y) in evac) Take(x, y, 1);
         if (terminal is { } t) Take(t.x, t.y, 1);
@@ -224,7 +224,7 @@ public static partial class Mission
             for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
             {
                 var (dx, dy) = Grid.WayDir(g.Ways[x, y]);
-                if (g.Ways[x, y] != WayUp.None && g.HeightAt(x + dx, y + dy) <= g.Height[x, y]) g.Ways[x, y] = WayUp.None;
+                if (g.Ways[x, y] != WayUp.None && g.HeightAt(x + dx, y + dy) <= g.Height[x, y] && !(g.Slab != null && g.InBounds(x + dx, y + dy) && g.Up[x + dx, y + dy] > 0)) g.Ways[x, y] = WayUp.None;
             }
         }
     }

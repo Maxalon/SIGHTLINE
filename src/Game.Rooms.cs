@@ -11,7 +11,7 @@ public partial class Game
     /// This mission's sites, main first. Empty on 18x11, outside the campaign, and with the lever off.
     public List<Mission.Site> Sites = new();
     public Mission.Site MainSite => Sites.Count > 0 ? Sites[0] : null;
-    public Mission.Site SiteAt(int x, int y) => Sites.FirstOrDefault(s => s.Contains(x, y));
+    public Mission.Site SiteAt(int x, int y) => Sites.FirstOrDefault(s => s.Contains(x, y) || s.Upper != null && s.Upper.Contains(x, y));
 
     bool RoomsLive => Mission.Rooms && Edges.Enabled && BigBoard && Mode == GameMode.Campaign;
     bool FinaleHunt => Mode == GameMode.Campaign && _run.Mission >= Run.MaxMissions && Objective == Objective.Decapitate;
@@ -35,10 +35,10 @@ public partial class Game
         var main = Sites[0];
         switch (Objective)
         {
-            case Objective.Hack: plan.Terminal = main.Seat; plan.ArenaTerminal = true; break;
-            case Objective.Rescue: case Objective.Steal: plan.Captive = main.Seat; plan.ArenaCaptive = true; break;
+            case Objective.Hack: plan.Terminal = main.Goal; plan.ArenaTerminal = true; break;
+            case Objective.Rescue: case Objective.Steal: plan.Captive = main.Goal; plan.ArenaCaptive = true; break;
             case Objective.Sabotage when Sites.Count >= 3:
-                foreach (var s in Sites) plan.Sabotage.Add(s.Seat);      // one charge in each place
+                foreach (var s in Sites) plan.Sabotage.Add(s.Goal);      // one charge in each place
                 plan.ArenaSabotage = true; break;
             case Objective.Decapitate when FinaleHunt && FinaleStages && Sites.Count >= 3:
                 _relays = true; plan.Sabotage.Add(Sites[1].Seat); plan.Sabotage.Add(Sites[2].Seat);
@@ -91,6 +91,30 @@ public partial class Game
         return true;
     }
 
+    /// A floor that could not be made to work is gone, and what stood on it stands under it (never seen in
+    /// STOREYTEST's boards; the check is there so that nothing can be stranded).
+    void SettleStorey()
+    {
+        if (!Mission.SettleStorey(Grid, Sites, Players)) return;
+        var s = Sites.First(q => q.Upper != null);
+        var used = new HashSet<(int, int)>();
+        (int x, int y) Down((int x, int y) t)
+        {
+            if (t.x < Grid.W) return t;
+            var to = s.Tiles.Where(q => Grid.IsFloor(q.x, q.y) && !s.OnStair(q.x, q.y) && !IsOccupiedByOther(q.x, q.y, null) && !used.Contains(q))
+                .OrderBy(q => Util.TileDist(q.x, q.y, Atlas.X(t.x), t.y)).ThenBy(q => q.x * 100 + q.y).First();
+            used.Add(to); return to;
+        }
+        foreach (var e in Players.Concat(Enemies)) { (e.X, e.Y) = Down((e.X, e.Y)); e.SyncPos(); }
+        if (HasTerminal) Terminal = Down(Terminal);
+        for (int i = 0; i < SabotageSites.Count; i++) SabotageSites[i] = Down(SabotageSites[i]);
+        if (HasLoot) LootTile = Down(LootTile);
+        foreach (var e in _posts.Keys.ToList()) _posts[e] = (e.X, e.Y);
+        Grid.ClearFloors(); Grid.Height[s.High.x, s.High.y] = 0;
+        foreach (var (x, y) in s.Ladders.Select(l => (l.x, l.y)).Append(s.Low).Append(s.High)) Grid.Ways[x, y] = WayUp.None;
+        s.Upper = null; s.GoalUp = false;
+    }
+
     /// Everything this mission needs the squad to be able to walk to.
     IEnumerable<(int x, int y)> MustReach()
     {
@@ -131,9 +155,9 @@ public partial class Game
         }
         for (int y = 0; y <= Grid.H; y++)
         {
-            for (int x = 0; x < Grid.W; x++) sb.Append(' ').Append(EH(Grid.EdgeHAt(x, y)));
+            for (int x = 0; x < Grid.AW; x++) sb.Append(' ').Append(EH(Grid.EdgeHAt(x, y)));
             sb.Append('\n'); if (y == Grid.H) break;
-            for (int x = 0; x < Grid.W; x++) sb.Append(EV(Grid.EdgeVAt(x, y))).Append(Tile(x, y) is ' ' ? (SiteAt(x, y) != null ? ',' : ' ') : Tile(x, y));
+            for (int x = 0; x < Grid.AW; x++) sb.Append(EV(Grid.EdgeVAt(x, y))).Append(Tile(x, y) is ' ' ? (SiteAt(x, y) != null ? ',' : ' ') : Tile(x, y));
             sb.Append($"  {y}\n");
         }
         return sb.ToString();

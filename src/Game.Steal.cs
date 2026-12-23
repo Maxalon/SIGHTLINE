@@ -111,7 +111,7 @@ public partial class Game
     {
         LootTile = (Grid.W / 2, Grid.H / 2);
         Carrier = null; LootAboard = false;
-        if (Mission.RoomObjectives && MainSite != null) { LootTile = MainSite.Seat; return; }   // furnished around it
+        if (Mission.RoomObjectives && MainSite != null) { LootTile = MainSite.Goal; return; }   // furnished around it
         for (int dx = -1; dx <= 1; dx++)
             for (int dy = -1; dy <= 1; dy++)
             {

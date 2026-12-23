@@ -2481,6 +2481,7 @@ public partial class Game
         StampBiomeGround(n);
         Mission.SettleRooms(Grid, Sites, Players, MustReach());
         Mission.SettleLevels(Grid, Sites, Players, MustReach());
+        SettleStorey();
 
         // ══ P28 — BUILDINGS, after the ground layer and before anything reads the board ═══════
         // TWO EXCLUSIONS, both earned rather than chosen:
