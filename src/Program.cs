@@ -1996,6 +1996,7 @@ public static class Program
         // P70 — the scan layer is the player's default. Harness paths keep SIGHTLINE_DISCOVERY's opt-in.
         if (!(shot || autoplay))
             Vision.Enabled = Vision.LaunchEnabled(Environment.GetEnvironmentVariable("SIGHTLINE_DISCOVERY"));
+        MissionSave.Enabled = !(shot || autoplay);   // the player's launch, and nothing else, keeps a mission snapshot
         Raylib.SetTargetFPS(autoplay ? 0 : 60);   // uncapped during the smoke test
         Audio.Init();
 
