@@ -161,7 +161,7 @@ public partial class Game
     }
 
     // ══════════════════ the one-step search ══════════════════
-    const float WExposure = 1.6f, WGoal = 0.35f, WKill = 7f, WWake = 6f, WReturn = 2.5f, WHigh = 0.6f;
+    const float WExposure = 1.6f, WGoal = 0.35f, WKill = 7f, WWake = 6f, WReturn = 2.5f, WHigh = 1.5f;
     readonly Dictionary<(Unit, int, int), int> _wasAt = new();   // tile -> the turn a soldier left it
 
     int _goalKey = -1; Grid _goalGrid; int _goalTurn; int[,] _goalMap;

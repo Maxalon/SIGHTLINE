@@ -176,7 +176,7 @@ public static partial class View3D
         if (!wire && _holoPass != HoloLines)
         {
             Color F(float t) => _holoPass == HoloDepth ? col : Fade(col, FillA * t);
-            if (!KnownRamp(g, x, y)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.65f + 0.35f * h : 0.8f)));
+            if (!KnownRamp(g, x, y)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.62f + 0.17f * h : 0.8f)));
             foreach (var s in sides)
             {
                 int nh = H(x + s.dx, y + s.dy);

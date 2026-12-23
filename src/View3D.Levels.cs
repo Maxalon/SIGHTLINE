@@ -89,6 +89,23 @@ public static partial class View3D
         return new Vector2(-e.X, -e.Z) * (h * Cfg.Tile / e.Y);
     }
 
+    /// Harness read: how far (px) the air layer misses the ground it should lie on, worst tile, over a few angles.
+    public static float LiftError(Grid g)
+    {
+        float p0 = PitchDeg, y0 = YawDeg, worst = 0f; var on = _liftOn; _liftOn = g;
+        foreach (var (p, y) in new[] { (DefaultPitch, DefaultYaw), (55f, 130f), (PitchMin, 250f) })
+        {
+            PitchDeg = p; YawDeg = y; var cam = MakeCamera(g, (float)Cfg.ScreenW / Cfg.ScreenH);
+            for (int x = 0; x < g.W; x++) for (int z = 0; z < g.H; z++)
+            {
+                var c = Util.TileCenter(x, z);
+                worst = MathF.Max(worst, Vector2.Distance(ProjectBoardPx(c + Lift(c), cam), ToScreen(TileWorld(x, z, FxPlaneY + TierH * g.Elev(x, z)), cam)));
+            }
+        }
+        (PitchDeg, YawDeg, _liftOn) = (p0, y0, on);
+        return worst;
+    }
+
     // ── Ramps and ladders ────────────────────────────────────────────────────────────────────
     /// How strongly a level glows. Absolute, so nothing about the board's highest ground shows anywhere else.
     static Color LevelInk(int h) => Pal.Mix(Pal.Mix(HS.Ground, HS.Key, h >= 2 ? 0.85f : 0.62f), HS.Glow, h switch { 1 => 0.08f, 2 => 0.55f, _ => 0.95f });
@@ -100,7 +117,7 @@ public static partial class View3D
         bool ramp = g.IsRamp(x, y); int h = g.Height[x, y];
         float lv = h + (ramp ? 0.5f : 0f);
         var ink = LevelInk(Math.Max(1, h));
-        Color top = Pal.Mix(plate, ink, 0.05f + 0.085f * lv), face = Pal.Mix(Pal.Mix(plate, Pal.Bg, 0.45f), ink, 0.07f);
+        Color top = Pal.Mix(plate, ink, 0.05f + 0.065f * lv), face = Pal.Mix(Pal.Mix(plate, Pal.Bg, 0.45f), ink, 0.07f);
         SurfaceQuad(g, x, y, -0.004f, 0f, top);
         foreach (var (dx, dy) in Side)
         {

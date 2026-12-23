@@ -159,6 +159,10 @@ public partial class Game
         Is(Hit(1, TileType.LowCover) == Hit(1, TileType.Floor), "low cover holds against somebody above");
         Is(Hit(3, TileType.HighCover) == Hit(1, TileType.HighCover) && Hit(3, TileType.HighCover) < Hit(3, TileType.Floor), "high cover does not hold against height");
 
+        // tracers, numbers and rings lie on the ground they belong to
+        b = Board((8, 11, 0, 10, 3), (12, 17, 0, 10, 1)); b.Ways[7, 5] = WayUp.RampE;
+        Is(View3D.LiftError(b) < 0.5f, $"the effects layer misses raised ground by {View3D.LiftError(b):0} px");
+
         // hands and blasts, pushes and falls
         b = Board((8, 11, 0, 10, 1), (12, 17, 0, 10, 3));
         Is(b.Near(7, 5, 8, 5, 1) && !b.Near(11, 5, 12, 5, 1), "a blast reaches two levels, or not one");
