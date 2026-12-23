@@ -2125,6 +2125,7 @@ public partial class Game
         // B4: on a big board EVAC ("walk to the exit") plays as STEAL — the exit, with something to take out.
         if (EvacIsSteal && Objective == Objective.Evac) Objective = Objective.Steal;
         EvacZone.Clear();
+        Fx.Hidden = FogHides;
         Aboard.Clear(); LeftBehindLastMission = 0;   // B1: nobody is aboard at the start of a mission
         WithdrawalSpawned = 0;                        // B3
         PendingEvac.Clear(); EvacOpen = false;        // B2
@@ -3164,7 +3165,7 @@ public partial class Game
         if (!_bossSighted)
             foreach (var e in Enemies)
             {
-                if (!e.Alive || !e.Active || !e.IsBoss) continue;
+                if (!e.Alive || !e.Active || !e.IsBoss || !Vision.Shows(e)) continue;
                 _bossSighted = true;
                 _seenArchetypes.Add(e.Cls);
                 ShowBanner($"HVT SIGHTED: {e.Name}", true, Audio.CueFor(Audio.GameEvent.Contact));
@@ -3173,7 +3174,7 @@ public partial class Game
             }
         foreach (var e in Enemies)
         {
-            if (!e.Alive || !e.Active || _seenArchetypes.Contains(e.Cls)) continue;
+            if (!e.Alive || !e.Active || _seenArchetypes.Contains(e.Cls) || !Vision.Shows(e)) continue;
             _seenArchetypes.Add(e.Cls);
             string blurb = Codex.BlurbClause(e.Cls);
             if (string.IsNullOrEmpty(blurb)) continue;   // unknown archetype: no half-empty banner
@@ -3223,6 +3224,31 @@ public partial class Game
             }
         }
     }
+
+    /// `Fx.Hidden`: true when the ONLY units an effect at `at` could belong to are hostiles that are not
+    /// on the operator's picture. A text is matched to the unit it floats over (same column, 8-52 px
+    /// up: every per-unit label in the game sits in that window and the tile above does not), anything
+    /// else to the unit it is on. A shown unit at the same spot wins, and an effect that belongs to
+    /// nobody (an objective, a door, a zone) is never hidden.
+    bool FogHides(Vector2 at, bool text)
+    {
+        if (!Vision.Enabled) return false;
+        bool Mine(Unit u)
+        {
+            float dx = MathF.Abs(u.Pos.X - at.X), dy = u.Pos.Y - at.Y;
+            return text ? dx <= 2f && dy >= 8f && dy <= 52f
+                        : dx * dx + dy * dy < Cfg.Tile * Cfg.Tile * 0.36f;
+        }
+        foreach (var p in Players) if (Mine(p)) return false;
+        bool hidden = false;
+        foreach (var e in Enemies)
+            if (Mine(e)) { if (Vision.Shows(e)) return false; hidden = true; }
+        return hidden;
+    }
+
+    /// A hostile's own action sound (reload, watch, dig in): panned and named, so it is only heard
+    /// from one the operator can see.
+    void FoeActCue(Unit e, Audio.GameEvent ev) { if (Vision.Shows(e)) Audio.Cue(ev, foe: true); }
 
     /// The unit the operator can SEE on a tile: `UnitAt`, minus hostiles the scan has not shown.
     /// Every cursor read goes through this, so hovering an empty-looking tile never names a
@@ -3573,7 +3599,7 @@ public partial class Game
         AddHitStop(0.1f);
         AddZoomPunch(0.05f);
         AddBloom(0.1f);
-        Audio.Cue(Audio.GameEvent.Casualty, panX: Util.Clamp(d.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
+        if (Vision.Shows(d)) Audio.Cue(Audio.GameEvent.Casualty, panX: Util.Clamp(d.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
 
         // KIA feedback (3.11): a fallen soldier gets a prominent stamp with their
         // name/nickname, a red screen-flash, and is logged for the debrief.
@@ -3750,7 +3776,7 @@ public partial class Game
         Fx.Burst(d.Pos, c, 18, 200f, 0.6f, 3.5f, true);
         Fx.AddShake(5f);                         // softer than the kill's 7+9
         AddHitStop(0.08f);
-        Audio.Cue(Audio.GameEvent.Casualty, panX: Util.Clamp(d.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
+        if (Vision.Shows(d)) Audio.Cue(Audio.GameEvent.Casualty, panX: Util.Clamp(d.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
         // review F3 (honesty): the pill counts 3->2->1 and death lands when it would hit 0, so
         // the player ACTS on pills 2 and 1 — say the truthful count instead of promising three.
         // P14: was `Reinforce`, the reinforcement alarm — see the VIP DOWN note in KillUnit. The
@@ -4076,9 +4102,11 @@ public partial class Game
         Audio.Cue(Audio.GameEvent.Explosion, panX: Util.Clamp(center.X / (float)Cfg.ScreenW, 0f, 1f));   // THE BEAT: a real explosion cue (was "crit"+"death")
         Fx.AddShake(13f); AddHitStop(0.06f); AddZoomPunch(0.06f); AddBloom(0.4f);
         float blastR = (SiegeRadius + 0.5f) * Cfg.Tile;
+        Fx.PlaceFx++;
         Fx.Burst(center, Pal.RGBA(255, 140, 90), 38, 360f, 0.6f, 5f, true);
         Fx.Shockwave(center, Pal.RGBA(255, 180, 130), 10f, blastR, 5f, 0.95f, 0.30f);
         Fx.Impact(center, Pal.RGBA(255, 130, 70), blastR * 0.5f, 0.95f, 0.16f);
+        Fx.PlaceFx--;
 
         var wokePods = new HashSet<int>();
         foreach (var u in Players.Concat(Enemies).ToList())
@@ -4121,10 +4149,12 @@ public partial class Game
         Audio.Cue(Audio.GameEvent.Explosion, panX: Util.Clamp(center.X / (float)Cfg.ScreenW, 0f, 1f));   // THE BEAT: a real explosion cue (was "crit"+"death")
         Fx.AddShake(14f); AddHitStop(0.06f); AddZoomPunch(0.07f); AddBloom(0.5f);
         float blastR = (BarrelRadius + 0.5f) * Cfg.Tile;
+        Fx.PlaceFx++;
         Fx.Burst(center, Pal.RGBA(255, 170, 70), 40, 380f, 0.6f, 5f, true);
         Fx.Burst(center, Pal.RGBA(120, 70, 40), 22, 210f, 0.85f, 5f);
         Fx.Shockwave(center, Pal.RGBA(255, 210, 150), 10f, blastR, 5f, 0.95f, 0.30f);
         Fx.Impact(center, Pal.RGBA(255, 150, 60), blastR * 0.5f, 0.95f, 0.16f);
+        Fx.PlaceFx--;
 
         // cover demolition + lay fire on the floor tiles in the blast
         var chain = new List<(int x, int y)>();
@@ -6623,7 +6653,7 @@ public partial class Game
         if (HasTerminal && site == Terminal && HackProgress > 0)
         {
             HackProgress--;
-            Fx.PopText(at + new Vector2(0, -30), "RE-LOCKED", Pal.Foe, 20f);
+            Fx.AtPlace(() => Fx.PopText(at + new Vector2(0, -30), "RE-LOCKED", Pal.Foe, 20f));
             ShowBanner("CUSTODIAN RE-LOCKS THE TERMINAL", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         }
         else if (HasSabotage)
@@ -6631,11 +6661,11 @@ public partial class Game
             int i = BlownSiteAt(site);
             if (i < 0) return;
             SabotageBlown.Remove(i);
-            Fx.PopText(at + new Vector2(0, -30), "RE-ARMED", Pal.Foe, 20f);
+            Fx.AtPlace(() => Fx.PopText(at + new Vector2(0, -30), "RE-ARMED", Pal.Foe, 20f));
             ShowBanner("CUSTODIAN RE-ARMS THE CHARGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         }
         else return;
-        Fx.Burst(at, Pal.Foe, 14, 160f, 0.5f, 3f);
+        Fx.AtPlace(() => Fx.Burst(at, Pal.Foe, 14, 160f, 0.5f, 3f));
         Audio.Cue(Audio.GameEvent.Objective, foe: true);   // the opponent moved the objective backwards
     }
 
@@ -7127,7 +7157,7 @@ public partial class Game
         // FUL-4: seal the wave's morale snapshot (the _podOrig pattern SetupMission uses for the
         // initial force) — one pod per wave, sized to what ACTUALLY landed under the cap.
         if (podded && added > 0) { _podOrig[_nextWavePod] = added; _nextWavePod++; }
-        if (added > 0) { Fx.PopText(Util.TileCenter(Grid.W - 2, 0) + new Vector2(0, -10), label, Pal.Foe, 20f); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); }
+        if (added > 0) { Fx.AtPlace(() => Fx.PopText(Util.TileCenter(Grid.W - 2, 0) + new Vector2(0, -10), label, Pal.Foe, 20f)); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); }
         // C3: every mid-mission body, whatever spawned it, lands on this one counter. EnemiesStart
         // is the DEPLOY force only, so without this the report cannot tell a mission that beat six
         // hostiles from one that beat six and then six more.
@@ -7265,7 +7295,7 @@ public partial class Game
         if (CachePresent && --CacheTurnsLeft <= 0)
         {
             CachePresent = false;
-            Fx.PopText(Util.TileCenter(CacheX, CacheY) + new Vector2(0, -20), "CACHE LOST", Pal.TxtDim, 18f);
+            Fx.AtPlace(() => Fx.PopText(Util.TileCenter(CacheX, CacheY) + new Vector2(0, -20), "CACHE LOST", Pal.TxtDim, 18f));
             ShowBanner("INTEL CACHE WENT DARK", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         }
         LeashVip();                       // ESCORT / freed-RESCUE: the asset tags along with the squad (no hand-walking)
@@ -7746,8 +7776,8 @@ public partial class Game
                 e.Enraged = true;
                 e.Aim += 15; e.Mobility += 2;
                 Fx.PopText(e.Pos + new Vector2(0, -34), "ENRAGED", Pal.Foe, 20f);
-                Fx.AddShake(8f);
-                ShowBanner(e.Name + " ENRAGED", true, Audio.CueFor(Audio.GameEvent.Contact));
+                if (Vision.Shows(e)) Fx.AddShake(8f);
+                if (Vision.Shows(e)) ShowBanner(e.Name + " ENRAGED", true, Audio.CueFor(Audio.GameEvent.Contact));
             }
             // SIGNAL W5 — the Legion BREAKER's SECOND rage tier: an already-enraged RagesTwice
             // elite FRENZIES once when first acting at <=25% HP (+aim/+mob again, and Ai.Plan
@@ -7761,8 +7791,8 @@ public partial class Game
                 e.Frenzied = true;
                 e.Aim += 10; e.Mobility += 2;
                 Fx.PopText(e.Pos + new Vector2(0, -34), "FRENZY", Pal.Foe, 22f);
-                Fx.AddShake(11f);
-                ShowBanner(e.Name + " FRENZIES", true, Audio.CueFor(Audio.GameEvent.Contact));
+                if (Vision.Shows(e)) Fx.AddShake(11f);
+                if (Vision.Shows(e)) ShowBanner(e.Name + " FRENZIES", true, Audio.CueFor(Audio.GameEvent.Contact));
             }
             // UNDERTOW W4 — incremental coordination: recompute the shared focus against the CURRENT board
             // right before this unit plans, so a shove/breach an EARLIER unit just landed (exposing a
@@ -7958,7 +7988,7 @@ public partial class Game
                     e.Facing = MathF.Atan2(e.OwDirY, e.OwDirX);
                     e.ActionsLeft = 0;
                     Fx.PopText(e.Pos + new Vector2(0, -30), "BRACED", Pal.Foe, 16f);
-                    Audio.Cue(Audio.GameEvent.OverwatchSet, foe: true);
+                    FoeActCue(e, Audio.GameEvent.OverwatchSet);
                 }
                 else if (_aiPlan.ShootTarget != null && _aiPlan.ShootTarget.Alive &&
                     e.ActionsLeft > 0 && e.Ammo > 0 && CanTarget(e, _aiPlan.ShootTarget))
@@ -7993,7 +8023,7 @@ public partial class Game
                         e.Facing = MathF.Atan2(e.OwDirY, e.OwDirX);
                     }
                     Fx.PopText(e.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 16f);
-                    Audio.Cue(Audio.GameEvent.OverwatchSet, foe: true);
+                    FoeActCue(e, Audio.GameEvent.OverwatchSet);
                 }
                 else if (_aiPlan.Reload && e.ActionsLeft > 0 && e.Ammo < e.Weapon.Clip)
                 {
@@ -8012,7 +8042,7 @@ public partial class Game
                     e.Ammo = e.Weapon.Clip;
                     e.ActionsLeft = Math.Max(0, e.ActionsLeft - 1);
                     Fx.PopText(e.Pos + new Vector2(0, -30), "RELOADING", Pal.TxtDim, 16f);
-                    Audio.Cue(Audio.GameEvent.Reload, foe: true);
+                    FoeActCue(e, Audio.GameEvent.Reload);
                     Enqueue(new WaitAnim(0.2f), Team.Enemy);
                     // a spare action after the mag change digs in behind it (never a free extra shot —
                     // choosing what to do with a fresh clip is W3's question, not this wave's).
@@ -8030,7 +8060,7 @@ public partial class Game
                     if (AiIdleFix && standing > 0)
                     {
                         Fx.PopText(e.Pos + new Vector2(0, -30), "HUNKERED", Pal.Foe, 16f);
-                        Audio.Play("hunker");
+                        if (Vision.Shows(e)) Audio.Play("hunker");
                     }
                 }
                 // W2 TERMINAL GUARANTEE: no branch fired and the unit still holds an action. Every
@@ -8060,12 +8090,12 @@ public partial class Game
                     {
                         e.Ammo = e.Weapon.Clip;
                         Fx.PopText(e.Pos + new Vector2(0, -30), "RELOADING", Pal.TxtDim, 16f);
-                        Audio.Cue(Audio.GameEvent.Reload, foe: true);
+                        FoeActCue(e, Audio.GameEvent.Reload);
                     }
                     else
                     {
                         Fx.PopText(e.Pos + new Vector2(0, -30), "HUNKERED", Pal.Foe, 16f);
-                        Audio.Play("hunker");
+                        if (Vision.Shows(e)) Audio.Play("hunker");
                     }
                     e.Hunkered = true;
                     e.ActionsLeft = 0;

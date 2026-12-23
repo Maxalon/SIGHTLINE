@@ -1082,6 +1082,14 @@ public static class Program
             Console.WriteLine(Game.BoardTrapSelfTest());
             return;
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FOGLEAKTEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "fogleaktest");   // the sweep leg runs real frames
+            Console.WriteLine(Game.FogLeakSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EXTRACTIONTEST") == "1")
         {
             Console.WriteLine(Game.ExtractionSelfTest());

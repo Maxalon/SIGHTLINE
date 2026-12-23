@@ -102,4 +102,108 @@ public partial class Game
         finally { Cfg.SetBoard(w0, h0, t0); }
         return (fails.Count == 0 ? "BOARDTRAPTEST: PASS" : "BOARDTRAPTEST: FAIL\n  " + string.Join("\n  ", fails));
     }
+
+    /// The fog keeps its mouth shut: nothing that floats over, puffs under or sounds from a hostile the
+    /// operator cannot see, and nothing goes missing for one they can.
+    public static string FogLeakSelfTest()
+    {
+        var fails = new List<string>();
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile;
+        bool v0 = Vision.Enabled, bc0 = BoardCurve; var spy0 = Audio.Spy;
+        int perUnit = 0, leaked = 0;
+        var what = new Dictionary<string, int>();
+        void Look(Game g) { Vision.Refresh(g.Grid, g.Players.Concat(g.Enemies).ToList()); g.RefreshContacts(); }
+        int Seen(Game g) => g.Fx.Particles.Count + g.Fx.Texts.Count + g.Fx.Rings.Count + g.Fx.Lights.Count;
+        void Clear(Game g) { g.Fx.Particles.Clear(); g.Fx.Texts.Clear(); g.Fx.Rings.Clear(); g.Fx.Lights.Clear(); }
+        try
+        {
+            Vision.Enabled = true;
+            var g = FixStage(42, 26, Objective.Rescue, 77, 4);
+            var foe = g.Enemies.OrderByDescending(e => g.Players.Min(p => Util.TileDist(p.X, p.Y, e.X, e.Y))).First();
+            Look(g);
+            if (Vision.Shows(foe)) fails.Add("(stage) the far hostile is already visible");
+
+            // (A) everything a hidden hostile does at its own tile
+            void Beats(Unit e)
+            {
+                g.Fx.PopText(e.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 16f);
+                g.Fx.PopText(e.Pos + new Vector2(0, -44), "SUPPRESSED SHOT", Pal.TxtDim, 15f);
+                g.Fx.PopText(e.Pos + new Vector2(0, -10), "KIA", Pal.Foe, 24f);
+                g.Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
+                g.Fx.Dust(e.Pos + new Vector2(0, 8f), 3);
+            }
+            Clear(g); Beats(foe);
+            if (Seen(g) > 0) fails.Add($"(A) {g.Fx.Texts.Count} texts and {g.Fx.Particles.Count} particles over an unseen hostile");
+            Clear(g); g.SetPodSuspicious(foe.PodId);
+            if (g.Fx.Texts.Any(t => t.Text == "!")) fails.Add("(A) a '!' over an unseen pod");
+            // its footsteps
+            Clear(g); Audio.Spy = new();
+            var step = new MoveStepAnim(foe, foe.X, foe.Y); step.OnStart(g);
+            if (Audio.Spy.Count > 0 || Seen(g) > 0) fails.Add($"(A) an unseen step made {Audio.Spy.Count} sounds and {Seen(g)} puffs");
+            // the first-sighting card
+            foe.Alert = AlertLevel.Alert;
+            foreach (var e in g.Enemies) if (e != foe && !Vision.Shows(e)) e.Alert = AlertLevel.Unaware;
+            Environment.SetEnvironmentVariable("SIGHTLINE_NEWCONTACT", "1");
+            g.BannerText = ""; g.BannerTimer = 0f; g.CheckNewContact();
+            if (g.BannerText != "") fails.Add($"(A) '{g.BannerText}' for an unseen hostile");
+
+            // (B) control: the same beats on a hostile in plain sight all land
+            var p0 = g.Players.First(p => !p.IsVip);
+            var spot = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(i => (x: i % g.Grid.W, y: i / g.Grid.W))
+                .Where(t => g.Grid.IsFloor(t.x, t.y) && !g.IsOccupiedByOther(t.x, t.y, null) && Util.ChebyDist(t.x, t.y, p0.X, p0.Y) is >= 3 and <= 5
+                            && g.Grid.HasLineOfSight(p0.X, p0.Y, t.x, t.y)).First();
+            foe.X = spot.x; foe.Y = spot.y; foe.SyncPos(); Look(g);
+            Clear(g); Beats(foe);
+            if (g.Fx.Texts.Count != 3 || g.Fx.Particles.Count < 17) fails.Add($"(B) a visible hostile lost feedback: {g.Fx.Texts.Count} texts, {g.Fx.Particles.Count} particles");
+            Audio.Spy = new(); step = new MoveStepAnim(foe, foe.X, foe.Y); step.OnStart(g);
+            if (Audio.Spy.Count != 1) fails.Add("(B) a visible hostile walks silently");
+            g.BannerText = ""; g.BannerTimer = 0f; g.CheckNewContact();
+            if (string.IsNullOrEmpty(g.BannerText)) fails.Add("(B) no NEW CONTACT for a visible hostile");
+            Environment.SetEnvironmentVariable("SIGHTLINE_NEWCONTACT", null);
+
+            // (C) a place is not a unit: smoke on top of a hidden hostile is drawn whole, and a text
+            // over an empty tile or a soldier is never touched
+            var far = g.Enemies.First(e => e != foe && !Vision.Shows(e));
+            Clear(g);
+            var smoke = new SmokeAnim(p0, far.X, far.Y); smoke.OnStart(g); smoke.Update(g, 0.6f);
+            int tiles = 0; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) if (g.Grid.InBounds(far.X + x, far.Y + y)) tiles++;
+            if (g.Fx.Particles.Count != tiles * 9) fails.Add($"(C) smoke over a hidden hostile drew {g.Fx.Particles.Count}/{tiles * 9} puffs - the gap is the tell");
+            Clear(g); g.Fx.PopText(p0.Pos + new Vector2(0, -30), "RELOAD", Pal.TxtDim, 18f);
+            if (g.Fx.Texts.Count != 1) fails.Add("(C) a soldier's own text was hidden");
+
+            // (D) whole enemy turns under the scan layer: every per-unit label is over someone shown
+            var labels = new HashSet<string> { "!", "ALERT", "OVERWATCH", "RELOADING", "HUNKERED", "CHARGING STRIKE", "HEARD THE GUNS",
+                                               "MEDIC", "FRAG OUT", "BRACED", "PINNED", "ENRAGED", "BREACH", "BROKEN", "HELD BY BANNER" };
+            BoardCurve = true;
+            for (int run = 0; run < 4; run++)
+            {
+                Cfg.SetBoard(18, 11, 64); Util.Reseed(300 + run);
+                var r = new Game { NoPersist = true, AutoPlay = true, SmartPlay = true };
+                r._run = new Run(); r._run.Start(); r._run.Mission = 5; r.SetupMission(5);
+                var known = new HashSet<FloatText>();
+                for (int fr = 0; fr < 6000 && (r.Phase == Phase.PlayerTurn || r.Phase == Phase.EnemyTurn) && r._run.Mission == 5; fr++)
+                {
+                    Raylib_cs.Raylib.PollInputEvents();
+                    Look(r); r.Update(1 / 30f);
+                    foreach (var t in r.Fx.Texts)
+                    {
+                        if (!known.Add(t) || !labels.Contains(t.Text)) continue;
+                        var at = t.Pos + new Vector2(0, 30);
+                        var near = r.Players.Concat(r.Enemies).Where(u => u.Alive).OrderBy(u => Vector2.Distance(u.Pos, at)).First();
+                        perUnit++;
+                        if (!Vision.Shows(near)) { leaked++; what[t.Text] = what.GetValueOrDefault(t.Text) + 1; }
+                    }
+                }
+            }
+            if (perUnit == 0) fails.Add("(D) the sweep saw no labels at all");
+            if (leaked > 0) fails.Add($"(D) {leaked} of {perUnit} unit labels floated over unseen hostiles: " + string.Join(", ", what.Select(k => $"{k.Value}x {k.Key}")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SIGHTLINE_NEWCONTACT", null);
+            Vision.Enabled = v0; Vision.Contacts.Clear(); BoardCurve = bc0; Audio.Spy = spy0; Cfg.SetBoard(w0, h0, t0);
+        }
+        return (fails.Count == 0 ? $"FOGLEAKTEST: PASS [{perUnit} unit labels in 4 fought missions, none over an unseen hostile]"
+                                 : "FOGLEAKTEST: FAIL\n  " + string.Join("\n  ", fails));
+    }
 }

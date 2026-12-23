@@ -1399,7 +1399,7 @@ public static class Renderer
     // target reads on the board, not just in the top bar. Gold (asset/objective), never red.
     static void DrawBountyMark(Game g)
     {
-        if (g.Secondary != SecondaryKind.Bounty || g.BountyTarget == null || !g.BountyTarget.Alive) return;
+        if (g.Secondary != SecondaryKind.Bounty || g.BountyTarget == null || !g.BountyTarget.Alive || !Vision.Shows(g.BountyTarget)) return;
         var u = g.BountyTarget;
         float t = (float)Now();
         float bob = 2f * MathF.Sin(t * 4f);
@@ -1860,7 +1860,7 @@ public static class Renderer
             // a rotating warning triangle at the center (non-color shape cue) + a dashed line gun->zone
             var cc = ElevCenter(g, e.ChargeX, e.ChargeY);
             Raylib.DrawPoly(cc, 3, 9f, -90f + t * 40f, Raylib.Fade(Pal.Foe, 0.7f));
-            DashedLine(e.Pos, cc, 2.4f, Raylib.Fade(Pal.Foe, 0.8f), (t * 30f) % 14f, 8f, 6f);
+            if (Vision.Shows(e)) DashedLine(e.Pos, cc, 2.4f, Raylib.Fade(Pal.Foe, 0.8f), (t * 30f) % 14f, 8f, 6f);
         }
     }
 
@@ -3955,7 +3955,7 @@ public static class Renderer
                 Raylib.DrawRing(p, 26f, 28.5f, 200, 340, 28, Raylib.Fade(Pal.Foe, 0.18f + 0.18f * gp));
                 foreach (var gd in g.Enemies)
                 {
-                    if (gd == null || !gd.Alive || !gd.IsHvtGuard) continue;
+                    if (gd == null || !gd.Alive || !gd.IsHvtGuard || !Vision.Shows(gd)) continue;
                     if (Util.ChebyDist(gd.X, gd.Y, u.X, u.Y) > Combat.HvtGuardRange) continue;
                     Raylib.DrawLineEx(p, gd.Pos, 1.8f, Raylib.Fade(Pal.Foe, 0.38f + 0.28f * gp));   // guard link
                     // W6 Task 3 — a BOLDER downward guard caret: "kill me to peel the screen". Bigger,
@@ -4641,7 +4641,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || !e.Marked) continue;
+            if (!e.Alive || !e.Marked || !Vision.Shows(e)) continue;
             var c = e.Pos;
             float ang = t * 70f;
             float r = 26f + MathF.Sin(t * 5f) * 2.5f;
@@ -4676,7 +4676,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || e.Marked) continue;
+            if (!e.Alive || e.Marked || !Vision.Shows(e)) continue;
             if (!g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
             float pulse = 22f + MathF.Sin(t * 6f) * 2.5f;
             Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Good, 0.6f));
@@ -4700,7 +4700,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > g.GrappleReachFor(u)) continue;   // JUGGERNAUT: reach 1
+            if (!e.Alive || !Vision.Shows(e) || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > g.GrappleReachFor(u)) continue;   // JUGGERNAUT: reach 1
             float pulse = 20f + MathF.Sin(t * 6f) * 2.5f;
             Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
         }
@@ -4731,7 +4731,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || e.Pinned <= 0) continue;
+            if (!e.Alive || e.Pinned <= 0 || !Vision.Shows(e)) continue;
             var c = e.Pos;
             float r = 22f, jit = MathF.Sin(t * 7f) * 1.5f;
             Color col = Raylib.Fade(Pal.Foe, 0.85f);
@@ -4756,7 +4756,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || Util.TileDist(u.X, u.Y, e.X, e.Y) > Game.PinRange) continue;
+            if (!e.Alive || !Vision.Shows(e) || Util.TileDist(u.X, u.Y, e.X, e.Y) > Game.PinRange) continue;
             if (!g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
             float pulse = 22f + MathF.Sin(t * 6f) * 2.5f;
             Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Foe, 0.55f));
