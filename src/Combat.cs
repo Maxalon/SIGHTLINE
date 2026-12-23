@@ -97,6 +97,7 @@ public static class Combat
     // HEADHUNTER (Sharpshooter spec fork): when this sharpshooter MARKs a foe it also paints it for
     // squad-wide +crit (only a Headhunter's marker grants the crit — read via Unit.MarkedByHeadhunter).
     public const int HeadhunterMarkCrit = 15;
+    public const int ExposedCrit = 18;   // +crit against a target without cover from this angle
     // W2 SPEC FORKS: innate armor granted by JUGGERNAUT (Assault) and ANCHOR (Gunner Spec.Bulwark),
     // each folded into HardenedReduce (a SEPARATE read from the shop d.Armor). Paired with a verb nerf.
     public const int SpecArmor = 2;
@@ -115,7 +116,7 @@ public static class Combat
     // static combat reads can see them without threading run state through every ComputeOdds call.
     // Player-only: each read gates on the relevant unit's Team so an enemy never gets a player boon.
     public static System.Collections.Generic.HashSet<Boon> RunBoons = new();
-    static bool HasRunBoon(Boon b) => RunBoons.Contains(b);
+    public static bool HasRunBoon(Boon b) => RunBoons.Contains(b) && Upgrades.Works(UpIds.Of(b));
     public const int BoonMarksAim  = 12;   // MARKSMEN: +aim at long range
     public const int BoonFervorCrit = 30;  // FERVOR: +crit on overwatch reactions
     public const int BoonExecCrit  = 20;   // EXECUTIONERS: +crit vs sub-half-HP targets
@@ -262,7 +263,9 @@ public static class Combat
     // swallow the whole roll space at high hit chance (review M1: keep true misses alive).
     public const int GrazeMinMiss = 3;
 
-    public static ShotOdds ComputeOdds(Grid grid, Unit a, Unit d)
+    /// The odds of `a` shooting at `d`. Everything that moves the hit or the crit goes through `sum.Add`,
+    /// so with a `lines` list the caller gets the very terms that were summed: the shot tooltip prints them.
+    public static ShotOdds ComputeOdds(Grid grid, Unit a, Unit d, System.Collections.Generic.List<ShotLine> lines = null)
     {
         float dist = Util.TileDist(a.X, a.Y, d.X, d.Y);
         var cover = grid.GetCover(d.X, d.Y, a.X, a.Y);
@@ -298,167 +301,76 @@ public static class Combat
             coverLevel = 2; coverDef = 40; flanked = false; partial = false;
         }
 
-        int hit = a.Aim + a.Weapon.AimBonus + a.Weapon.RangeMod(dist) - coverDef;
-        if (d.Hunkered) hit -= 25;
-        if (highGround) hit += HighGroundAim;
-        if (a.Steady) hit += SteadyAim;          // sharpshooter: braced shot
-        if (a.Suppress > 0) hit -= a.Suppress;   // gunner: suppressed shooter
-        if (a.Pinned > 0) hit -= SuppressAim;    // gunner SUPPRESSING FIRE: pinned foe shoots wild (area denial)
-        if (a.Wound > 0) hit -= Unit.WoundAim;   // attrition: a wounded shooter is shakier
-        if (a.HasStatus(StatusKind.Disoriented)) hit -= Unit.DisorientAim;  // dazed: can't aim straight
-        if (a.Routed > 0) hit -= Unit.RoutAim;   // UNDERTOW W3: a broken/routing unit shoots wild
-        // promotion perks (attacker)
-        // UNDERTOW W5 — LockOn de-superset: fires only vs a FLANKED target (its cover doesn't protect from
-        // this angle), not vs ANY exposed target. "coverLevel==0" was the MODAL combat state, so LockOn was
-        // a strict superset of the range/state-gated aim perks (CloseQuarters/Marksman) and dominated picks
-        // (34 vs ~2-4). As a FLANK reward it's now a positional perk that rewards out-positioning — a real
-        // build choice, not the biggest always-on number. (flanked already accounts for seesOver.)
-        hit += LockOnAim(a, flanked);   // W9: via the shared predicate — the tooltip badge reads the SAME one
-        if (a.HasPerk(Perk.CloseQuarters) && dist <= Unit.CloseRange) hit += Unit.PerkAim;
-        if (a.HasPerk(Perk.Marksman) && dist >= Unit.LongRange) hit += Unit.PerkAim;
-        // SIEGEBREAKER (anti-turtle): +aim vs a HUNKERED target — claws back part of the -25 hunker
-        // penalty applied above, so a camped/hunkered foe can still be dug out. Inert vs any active
-        // (non-hunkered) enemy, so it's a situational pick, not a flat aim upgrade like LockOn.
-        if (a.HasPerk(Perk.Siegebreaker) && d.Hunkered) hit += Unit.SiegebreakerAim;
-        // W10 BIPOD (weapon mod): +aim while the shooter is PLANTED (hasn't entered a tile this turn —
-        // Unit.MovedThisTurn, set by Game.OnUnitEnteredTile on every kind of movement). Deliberate
-        // anti-synergy with EXPOSED BY FIRE below: the same stand-still that arms the bipod leaves the
-        // shooter exposed after firing. Mods live on players only (HasMod reads the persisted
-        // WeaponMods list, always empty on enemies), so no team gate is needed.
-        if (a.HasMod(WeaponMod.Bipod) && !a.MovedThisTurn) hit += WeaponModDef.BipodAim;
-        // CoolHeaded (composure) is a DEFENDER perk now: a CoolHeaded TARGET is hard to rattle, so any
-        // attacker firing at it loses CoolHeadedEvade aim (its daze-immunity half lives in Unit.AddStatus).
-        // A survivability pick, distinct from the attacker-side aim line (LockOn/CloseQuarters/Marksman).
-        if (d.HasPerk(Perk.CoolHeaded)) hit -= Unit.CoolHeadedEvade;
+        var sum = new ShotSum { Lines = lines, NoCrit = d.Hunkered };   // hunkered can't be crit
+        sum.Add("AIM", a.Aim, isBase: true);
+        sum.Add(a.Weapon.Name.ToUpperInvariant(), a.Weapon.AimBonus, a.Weapon.CritBase, isBase: true);   // with its installed mods
+        sum.Add("RANGE", a.Weapon.RangeMod(dist), isBase: true);
 
-        // earned traits + bonds (attacker)
-        if (a.HasTrait(Trait.Killer) && d.MaxHp > 0 && d.Hp * 2 <= d.MaxHp) hit += Unit.KillerAim;
-        if (a.HasTrait(Trait.Vengeful) && a.AllyDown) hit += Unit.VengefulAim;
-        if (a.BondAura) hit += Unit.BondAim;     // a bonded squadmate stands adjacent
+        // the target: where it stands and how. EXPOSED is a situational crit, not a free reward: +18.
+        if (flanked) sum.Add("FLANKED", 0, 0, "no cover");
+        if (d.Hunkered) sum.Add("HUNKERED", -25, 0, "no crit");
+        if (coverDef != 0)
+            sum.Add(cover.Foliage && coverLevel == 1 ? "UNDERGROWTH" : (partial ? "PARTIAL " : "") + (coverLevel == 2 ? "HIGH COVER" : "LOW COVER"),
+                    -coverDef, 0, cover.Foliage && coverLevel == 1 ? $"past {Terrain.FoliageMinDist} tiles" : null);
+        if (coverLevel == 0) sum.Add("EXPOSED", 0, ExposedCrit);
+        if (highGround) sum.Add("HIGH GROUND", HighGroundAim, HighGroundCrit);
+        if (seesOver) sum.Add("OVER COVER", 0, 0, cover.Level == 0 ? null : "ignores it");
 
-        // SCARS — aim reads (attacker; each gates on HasScar, inert otherwise):
-        //  BURN-SCARRED: fire-shy — loses aim while on fire. (Simplification: gated on a.HasStatus(Burning)
-        //  alone, NOT board-fire adjacency — see the W5 report. ComputeOdds is static with no live Grid.Fire
-        //  context for the ATTACKER's tile, and threading that in for one scar isn't worth fragile plumbing;
-        //  Burning is the dominant, correct trigger.)
-        if (a.HasScar(Scar.BurnScarred) && a.HasStatus(StatusKind.Burning)) hit -= Unit.BurnShyAim;
-        //  HARD-BITTEN: only fights well when it's grim — penalised at FULL HP (the +crit-while-bloodied
-        //  upside lives in the crit block below).
-        if (a.HasScar(Scar.HardBitten) && a.MaxHp > 0 && a.Hp >= a.MaxHp) hit -= Unit.HardBittenFullAim;
-        //  VENDETTA: a grudge — sharper vs the faction that scarred this soldier (gated on the mission's
-        //  faction matching, mirroring the PrepFaction/MissionFaction gate). Inert when None/mismatched.
-        bool vendetta = a.HasScar(Scar.Vendetta) && a.VendettaFaction != Faction.None && MissionFaction == a.VendettaFaction;
-        if (vendetta) hit += Unit.VendettaAim;
+        // the shooter's stance and state
+        if (a.Steady) sum.Add("STEADY", SteadyAim, SteadyCrit);
+        if (a.FiredFromConcealment) sum.Add("AMBUSH", AmbushAim, AmbushCrit);
+        if (a.Suppress > 0) sum.Add("SUPPRESSED", -a.Suppress);
+        if (a.Pinned > 0) sum.Add("PINNED", -SuppressAim);
+        if (a.Wound > 0) sum.Add("WOUNDED", -Unit.WoundAim);
+        if (a.HasStatus(StatusKind.Disoriented)) sum.Add("DISORIENTED", -Unit.DisorientAim);
+        if (a.Routed > 0) sum.Add("ROUTED", -Unit.RoutAim);
 
-        if (a.FiredFromConcealment) hit += AmbushAim;
+        // everything bought, promoted into or adopted: Upgrades.All
+        Upgrades.Collect(new ShotCtx { A = a, D = d, Dist = dist, HighGround = highGround, Flanked = flanked }, ref sum);
+
+        // earned traits, bonds and scars
+        bool bloodied = a.MaxHp > 0 && a.Hp * 2 <= a.MaxHp;
+        if (a.HasTrait(Trait.Killer) && d.MaxHp > 0 && d.Hp * 2 <= d.MaxHp) sum.Add("KILLER", Unit.KillerAim);
+        if (a.HasTrait(Trait.Vengeful) && a.AllyDown) sum.Add("VENGEFUL", Unit.VengefulAim);
+        if (a.HasTrait(Trait.ColdBlood) && bloodied) sum.Add("COLD BLOOD", 0, Unit.ColdBloodCrit);
+        if (a.BondAura) sum.Add("BOND", Unit.BondAim);
+        // BURN-SCARRED reads the Burning status only, not a fire next door: this is a static read with no board fire.
+        if (a.HasScar(Scar.BurnScarred) && a.HasStatus(StatusKind.Burning)) sum.Add("FIRE-SHY", -Unit.BurnShyAim);
+        if (a.HasScar(Scar.HardBitten))
+        {
+            if (a.MaxHp > 0 && a.Hp >= a.MaxHp) sum.Add("HARD-BITTEN", -Unit.HardBittenFullAim);
+            if (bloodied) sum.Add("HARD-BITTEN", 0, Unit.HardBittenCrit);
+        }
+        if (a.HasScar(Scar.Vendetta) && a.VendettaFaction != Faction.None && MissionFaction == a.VendettaFaction)
+            sum.Add("VENDETTA", Unit.VendettaAim, Unit.VendettaCrit);
+
         // HORIZON W1 — EXPOSED BY FIRE (symmetric, BOTH teams): a defender that fired this turn and
-        // stayed put is easier to hit until it moves. The a.Team != d.Team guard is the only team gate
-        // (do NOT restrict to one team). Cleared by OnUnitEnteredTile on any tile entry after firing.
+        // stayed put is easier to hit until it moves (cleared by OnUnitEnteredTile).
         bool exposedByFire = a.Team != d.Team && d.FiredThisTurn && !d.MovedAfterFire;
-        if (exposedByFire) hit += ExposedFireAim;
-        // MARK (sharpshooter focus-fire designator, player attacker vs a marked foe): the whole
-        // squad's shots vs the designated target land easier. Flat (a situational squad rule, like
-        // crossfire), so it composes cleanly with everything else.
+        if (exposedByFire) sum.Add("EXPOSED BY FIRE", ExposedFireAim, ExposedFireCrit);
+        // MARK: the whole squad's shots at the designated target land easier
         bool marked = a.Team == Team.Player && d.Marked;
-        if (marked) hit += MarkAim;
-        // run boon (player attacker): MARKSMEN sharpens the squad's long shots
-        if (a.Team == Team.Player && RunBoons.Count > 0 && HasRunBoon(Sightline.Boon.Marksmen) && dist >= Unit.LongRange) hit += BoonMarksAim;
-        // CROSSFIRE (symmetric, both teams): a target converged on from two diverging angles can't use
-        // cover/position against both and is pinned/distracted -> the attacker's shot lands easier.
+        if (marked) sum.Add("MARKED", MarkAim, MarkCrit);
+        if (marked && d.MarkedByHeadhunter && Upgrades.Works(UpId.Headhunter)) sum.Add("HEADHUNTER", 0, HeadhunterMarkCrit);
+        // CROSSFIRE (symmetric): converged on from two diverging angles
         bool crossfire = InCrossfire(grid, a, d);
-        if (crossfire) hit += CrossfireAim;
-        // enemy FACTION aim rules (enemy attacker only; None = no-op): LEGION rewards closing in,
-        // WARDENS rewards holding the back line. Applied before the hit clamp.
+        if (crossfire) sum.Add("CROSSFIRE", CrossfireAim, CrossfireCrit);
+
+        // enemy FACTION rules (None = no-op): LEGION closes in, WARDENS hold the back line unless the
+        // squad bought FIELD SMOKE against them. Then the anti-turtle clock.
         if (a.Team == Team.Enemy)
         {
-            if (MissionFaction == Faction.Legion  && dist <= Unit.CloseRange) hit += LegionCloseAim;
-            // COUNTER-PREP vs WARDENS (FIELD SMOKE): the opening smoke screen breaks the long
-            // sightline, so the Wardens long-range aim bonus is denied this mission (gated so it's
-            // a no-op unless the matching prep was bought).
-            if (MissionFaction == Faction.Wardens && dist >= Unit.LongRange && PrepFaction != Faction.Wardens) hit += WardenLongAim;
-            hit += PressureAim;   // anti-turtle pressure clock: escalating enemy accuracy on camp-friendly objectives
+            if (MissionFaction == Faction.Legion && dist <= Unit.CloseRange) sum.Add("LEGION RUSH", LegionCloseAim, LegionCloseCrit);
+            if (MissionFaction == Faction.Wardens && dist >= Unit.LongRange && PrepFaction != Faction.Wardens) sum.Add("WARDEN OPTICS", WardenLongAim);
+            sum.Add("PRESSURE", PressureAim);
         }
-        // Q1 D3 — STEADYING (the streak-breaker) is part of the DISPLAYED number.
-        // It used to be added only inside Resolve, so a soldier on a 2-miss streak rolled at up
-        // to +12 over the HIT% the tooltip printed (measured: displayed 69, real 81). SIGHTLINE's
-        // stated identity is perfect-information tactics (DESIGN.md 7) — a headline % that isn't
-        // the real probability is the worst legibility bug this game can have, and "derivable
-        // from a separate badge" is not the same as true. Folded in here, so ComputeOdds is the
-        // single source of truth and Resolve just rolls against it; the STEADYING badge stays as
-        // the EXPLANATION of why the number is higher. Player-only, for the same reason as
-        // before: the net exists to curb the player's miss-streak frustration.
-        // Consequence, deliberately kept: the bonus now respects the 3..95 clamp like every other
-        // aim source, instead of riding Resolve's wider 1..99 clamp past the "never certain" cap.
+        // STEADYING, the streak-breaker (player only): part of the displayed number, inside the clamp.
+        // Resolve must not add it a second time.
         int steadying = a.Team == Team.Player ? Math.Min(StreakBonusPerMiss * a.ConsecutiveMisses, MaxStreakBonus) : 0;
-        hit += steadying;
-        hit = Util.Clamp(hit, 3, 95);
+        if (steadying > 0) sum.Add("STEADYING", steadying);
 
-        // BASE crit: the weapon's intrinsic crit + the exposed situational bonus. Every OPTIONAL crit
-        // source (ambush / high-ground / braced + the crit PERKS / traits / boons) is summed FLAT below
-        // — no diminishing-returns curve — so the displayed crit% is a predictable sum the player can
-        // reason about (the legibility fix; the old DampedCritStack made the number unpredictable).
-        // The exposed bonus is +18 (was +35): a smaller, still-meaningful punish for an out-of-cover
-        // foe. Cutting it shifts the reward for positioning toward HIT% (cover defense lowers their
-        // hit) and away from a rote expose-then-crit dominant strategy — crit becomes a build payoff,
-        // not a free reward for any uncovered shot.
-        int crit = a.Weapon.CritBase;
-        if (coverLevel == 0) crit += 18;        // exposed / flanked target (base situational)
-
-        var critBonuses = new System.Collections.Generic.List<int>();
-        void AddCrit(int v) { if (v > 0) critBonuses.Add(v); }
-
-        if (a.FiredFromConcealment) AddCrit(AmbushCrit);  // ambush bonus: caught off-guard
-        if (exposedByFire) AddCrit(ExposedFireCrit);      // HORIZON: fired-and-stationary foe is exposed
-        if (highGround) AddCrit(HighGroundCrit);  // shooting down rewards crits
-        if (a.Steady) AddCrit(SteadyCrit);        // braced shot also crits harder
-        // Executioner: a FINISHER — +crit only vs sub-half-HP prey (the opposite end from First Strike).
-        if (a.HasPerk(Perk.Executioner) && d.MaxHp > 0 && d.Hp * 2 < d.MaxHp) AddCrit(Unit.ExecutionerCrit);
-        // First Strike (enum member GiantSlayer, reworked): an ALPHA-STRIKE/OPENER — +crit vs a target
-        // still at FULL HP. Rewards focus-firing a FRESH enemy (the first shot that connects); it stops
-        // helping the instant the target is chipped, so it pairs with picking targets, not finishing them
-        // (the opposite end from Executioner's sub-half-HP crit). Executioner vs First Strike is the
-        // kept, build-defining, mutually-exclusive crit PAIR — a real choice, not a redundant stack.
-        if (a.HasPerk(Perk.GiantSlayer) && d.MaxHp > 0 && d.Hp >= d.MaxHp) AddCrit(Unit.FirstStrikeCrit);
-        // VANTAGE (elevation specialist): +crit while this attacker fires from HIGH GROUND — an earned,
-        // positional crit payoff (inert on flat ground). Stacks additively with the always-on
-        // HighGroundCrit situational bonus, turning "hold the vantage" into a real build axis.
-        if (a.HasPerk(Perk.Vantage) && highGround) AddCrit(Unit.VantageCrit);
-        // BREAKER (combined-arms punish): +crit vs a target the squad has SUPPRESSED or PINNED (both set
-        // by a gunner's verb). Rewards the follow-up shot after a foe is locked down; inert vs an
-        // unrattled enemy. A pin-punisher axis, orthogonal to the HP-based (Executioner/First Strike)
-        // and cover-based (LockOn) crit perks.
-        if (a.HasPerk(Perk.Breaker) && (d.Suppress > 0 || d.Pinned > 0)) AddCrit(Unit.BreakerCrit);
-        // Guardian: overwatch LETHALITY. A reaction shot (ReactedThisTurn is set by Game right before
-        // it Resolves this shot) crits hard — Reflexes makes overwatch reliable, Guardian makes it lethal.
-        // SENTINEL (Sharpshooter spec fork) grants the SAME built-in. The || means perk+spec add the
-        // bonus ONCE (no double-count, R2) — a Sentinel who also owns Guardian crits no harder.
-        if ((a.HasPerk(Perk.Guardian) || a.HasSpec(Spec.Sentinel)) && IsOverwatchReaction(a)) AddCrit(Unit.GuardianReactCrit);
-        if (a.HasTrait(Trait.ColdBlood) && a.MaxHp > 0 && a.Hp * 2 <= a.MaxHp) AddCrit(Unit.ColdBloodCrit);
-        // SCARS — crit reads (attacker; flat sum, gated on HasScar):
-        //  HARD-BITTEN: +crit while bloodied (<= half HP) — the defiant upside of the full-HP aim penalty.
-        if (a.HasScar(Scar.HardBitten) && a.MaxHp > 0 && a.Hp * 2 <= a.MaxHp) AddCrit(Unit.HardBittenCrit);
-        //  VENDETTA: the grudge also crits harder vs the scarring faction (same gate as the aim bonus above).
-        if (vendetta) AddCrit(Unit.VendettaCrit);
-        // run boons (player attacker): FERVOR makes overwatch lethal; EXECUTIONERS finishes the wounded
-        if (a.Team == Team.Player && RunBoons.Count > 0)
-        {
-            if (HasRunBoon(Sightline.Boon.Fervor) && IsOverwatchReaction(a)) AddCrit(BoonFervorCrit);
-            if (HasRunBoon(Sightline.Boon.Executioners) && d.MaxHp > 0 && d.Hp * 2 < d.MaxHp) AddCrit(BoonExecCrit);
-        }
-        foreach (var b in critBonuses) crit += b;   // FLAT sum: crit% is a predictable total
-
-        // Crossfire + faction crit stay FLAT (outside the damped stack): they're symmetric/enemy
-        // situational rules whose self-tests assert an exact +CrossfireCrit / +LegionCloseCrit delta.
-        if (crossfire) crit += CrossfireCrit;   // converging fire also crits harder (target distracted/exposed)
-        if (marked) crit += MarkCrit;           // designated foe (TEMPO wave 2: MarkCrit now 0 — MARK is an aim-only designator; kept as a single source so re-enabling it is a one-const change)
-        // HEADHUNTER (Sharpshooter spec fork): a foe marked specifically by a Headhunter ALSO grants
-        // squad-wide +crit (gated to that marker only, inert on a plain MARK / no spec). Flat, like crossfire.
-        if (marked && d.MarkedByHeadhunter) crit += HeadhunterMarkCrit;
-        // enemy FACTION crit rule (enemy attacker only; None = no-op): LEGION's closing rush also
-        // crits harder within close range. Applied before the crit clamp (and before the hunker zero).
-        if (a.Team == Team.Enemy && MissionFaction == Faction.Legion && dist <= Unit.CloseRange) crit += LegionCloseCrit;
-        if (d.Hunkered) crit = 0;               // hunkered can't be crit
-        crit = Util.Clamp(crit, 0, 100);
+        int hit = Util.Clamp(sum.Aim, 3, 95);
+        int crit = d.Hunkered ? 0 : Util.Clamp(sum.Crit, 0, 100);   // a flat sum: the shown crit is one the player can add up
 
         return new ShotOdds
         {
@@ -608,18 +520,8 @@ public static class Combat
     /// (which calls ComputeOdds W*H*foes times per rebuild) both assume.
     public static int HardenedReduce(Unit d, int dmg, bool crit, bool telegraph = true)
     {
-        int reduce = d.Armor;                                   // persistent shop armor (flat, always)
-        if (d.HasPerk(Perk.Hardened))
-            reduce += Unit.HardenedFlat + (crit ? Unit.HardenedCrit : 0);  // tank perk: flat + extra vs crit
-        if (d.HasPerk(Perk.Bulwark) && d.MaxHp > 0 && d.Hp * 2 >= d.MaxHp)
-            reduce += Unit.BulwarkFlat;                         // PLATING: ablative armor while at/above half HP
-        // W2 SPEC FORKS: JUGGERNAUT (Assault) + ANCHOR (Gunner Spec.Bulwark) carry +2 innate armor —
-        // paid for by a real verb nerf (GRAPPLE reach / PIN footprint), so it's not free stats. Read
-        // SEPARATELY from the shop d.Armor (don't mutate it). Inert on Spec.None.
-        if (d.HasSpec(Spec.Juggernaut)) reduce += SpecArmor;    // JUGGERNAUT: armored bruiser (reach 2->1)
-        if (d.HasSpec(Spec.Bulwark))    reduce += SpecArmor;    // ANCHOR: immovable wall (PIN footprint -> single)
-        if (d.Team == Team.Player && RunBoons.Count > 0 && HasRunBoon(Sightline.Boon.Fortified))
-            reduce += 1;                                        // FORTIFIED boon: squad-wide +1 armor
+        int reduce = d.Armor + Upgrades.Sum(d, Stat.Armor);     // shop armor + perks, fork and doctrine
+        if (crit) reduce += Upgrades.Sum(d, Stat.CritArmor);
         // COUNTER-PREP vs LEGION (REACTIVE PLATING): squad-wide damage reduction this mission to
         // weather the close-range alpha (only when MissionFaction matches the prep — an honest bet).
         if (d.Team == Team.Player && PrepFaction == Faction.Legion && MissionFaction == Faction.Legion)
@@ -653,7 +555,7 @@ public static class Combat
     /// promises "each badge's condition mirrors ComputeOdds EXACTLY"; now it cannot drift, because
     /// there is only one condition. COMBATTEST pins it; TRUTHTEST pins the badge against it.
     public static int LockOnAim(Unit a, bool flanked)
-        => a != null && a.HasPerk(Perk.LockOn) && flanked ? Unit.PerkAim : 0;
+        => a != null && a.HasPerk(Perk.LockOn) && flanked ? Upgrades.Flat(UpId.LockOn, Stat.Aim) : 0;
 
     /// MOMENTUM (perk Adrenal, reworked): a KILL on the player's own turn refunds the killer +1
     /// action — capped at once per soldier per turn (Game enforces the per-turn cap via the same
@@ -679,13 +581,13 @@ public static class Combat
     /// / VaultsThisTurn) against this — the single source of truth, so COMBATTEST can pin the rule
     /// without duplicating the Game-side gate logic (the MOMENTUM/IgnoresOverwatch pattern).
     public static int FieldCraftLimit(Unit u)
-        => u != null && u.Team == Team.Player && RunBoons.Contains(Sightline.Boon.FieldDrills) ? 2 : 1;
+        => 1 + Upgrades.Sum(u, Stat.FieldCraft);
 
     /// W10 SHOCK DOCTRINE boon: a player's BRACE reaction deals FULL damage — Game.OnUnitEnteredTile
     /// skips its halving/no-crit block when this is true; the stagger identity is unchanged.
     /// Predicate only (the damage math stays at the one Game call site); player-gated like every boon.
     public static bool BraceFullDamage(Unit watcher)
-        => watcher != null && watcher.Team == Team.Player && RunBoons.Contains(Sightline.Boon.ShockDoctrine);
+        => watcher != null && watcher.Team == Team.Player && HasRunBoon(Sightline.Boon.ShockDoctrine);
 
     // Streak-breaker constants (S4-C): per clean-miss aim bonus, capped at MaxStreakBonus.
     // Q1 D3: applied inside ComputeOdds (so the DISPLAYED HitChance is the real probability) and
@@ -704,13 +606,12 @@ public static class Combat
         // it. The player-only gate lives in ComputeOdds for the same reason it always did (the
         // net curbs the PLAYER's miss-streak frustration; a quiet enemy aim nudge would only
         // raise difficulty invisibly).
-        // Guardian: cancel the standard -10 overwatch reaction penalty (which Game folds into aimMod,
+        // Stat.ReactAim (REFLEXES, GUARDIAN, SENTINEL): on a reaction only. GUARDIAN cancels the standard -10 (which Game folds into aimMod,
         // invisible to ComputeOdds) so its reactions fire at full accuracy. Applied here, not in
         // ComputeOdds, because the penalty it offsets isn't part of the displayed HitChance either
         // (an overwatch reaction never shows a tooltip, so there is no number to contradict).
         // SENTINEL (spec fork) grants the same penalty-cancel as Guardian. || => once only (R2 no double).
-        int guardianBonus = ((a.HasPerk(Perk.Guardian) || a.HasSpec(Spec.Sentinel)) && IsOverwatchReaction(a)) ? Unit.GuardianReactAim : 0;
-        int effHit = Util.Clamp(odds.HitChance + aimMod + guardianBonus, 1, 99);
+        int effHit = Util.Clamp(odds.HitChance + aimMod + Upgrades.Sum(a, Stat.ReactAim), 1, 99);
 
         var res = new ShotResult { Odds = odds };
 

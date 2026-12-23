@@ -57,6 +57,7 @@ public static class Stats
         // win rate and decision density by opening geometry.
         public int Deploy = Sightline.Mission.DeployFrontal;
         public int SquadStart, SquadSurvived, EnemiesStart, EnemiesKilled;
+        public double Xp;   // average paid to a deployed survivor
         // W1 TRUE INSTRUMENT: the SURVIVORSHIP coordinates of this mission — the campaign-map
         // node kind that produced it, and the squad's HP as a percentage of its own maximum at
         // deploy. An objective's cross-rung row mixes two effects that pull the same direction:
@@ -148,6 +149,8 @@ public static class Stats
         // when the caller did not stamp it); EndMissionNo / EndObjective are the LAST mission the
         // run played (derived from Missions), so a STALEMATE row says WHERE the bot stalled.
         public int HeatEnd = -1, RunTurns = -1;
+        /// Everyone alive at the last debrief (what a rank track hands out can only be read off the soldiers).
+        public object Roster;
         // "greedy" (optimal smart policy) or "sloppy" (smart policy + human-like error).
         // Lets the report split win-rate by policy and surface the optimal-vs-sloppy GAP.
         public string Policy = "greedy";
@@ -704,6 +707,17 @@ public static class Stats
         if (heatEnd >= 0) _run.HeatEnd = heatEnd;
         if (runTurns >= 0) _run.RunTurns = runTurns;
         _run = null;
+    }
+
+    /// The debrief as the rank track sees it: called after the promotions, so the mission it belongs to is
+    /// the last one filed.
+    public static void RecordRoster(List<Unit> squad, int mission)
+    {
+        if (!Enabled || _run == null) return;
+        var men = squad.Where(u => !u.IsVip).ToList();
+        _run.Roster = men.Select(u => new { cls = u.Cls, at = mission, fought = u.Missions, rank = u.Rank, xp = u.Xp, kills = u.Kills, perks = u.Perks.Count, spec = u.IsSpecialized }).ToList();
+        var paid = men.Where(u => u.XpLast != null && u.XpLast[0] == Sightline.Xp.Mission).ToList();
+        if (paid.Count > 0 && _run.Missions.Count > 0) _run.Missions[^1].Xp = Math.Round(paid.Average(u => (double)u.XpLast.Sum()), 2);
     }
 
     /// The last mission a run played, or null. Where a STALEMATE row stalled; what a leaked run
@@ -1601,6 +1615,11 @@ public static class Stats
                 finaleStages = Sightline.Game.FinaleStages,
                 assetAlarm = Sightline.Game.AssetAlarm,
                 botFog = Sightline.Game.BotFogHonest,
+                xp = Sightline.Xp.ByKills ? "kills" : "objective",
+                rankTrack = Sightline.Run.RankTrack,
+                upOff = string.Join(",", Sightline.Upgrades.Off),
+                botVerbs = Sightline.Game.BotVerbs,
+                botBuild = Sightline.Game.BuildOverride ?? "policy",
             },
             // P15 THE UNVERIFIED: what this batch was ASKED for (see BatchEnv). null outside a
             // SIGHTLINE_BALANCE batch — an older archive has no `batch` key at all, which is how a
@@ -1666,7 +1685,10 @@ public static class Stats
                 slot = r.Slot, policy = r.Policy, mode = r.Mode, heat = r.Heat, heatEnd = r.HeatEnd,
                 win = r.Win, missionsCleared = r.MissionsCleared, lossCause = r.LossCause,
                 runTurns = r.RunTurns, endMission = LastMission(r)?.Mission ?? 0,
-                endObjective = LastMission(r)?.Objective ?? "", heatRaisingPicks = HeatRaisingPicks(r)
+                endObjective = LastMission(r)?.Objective ?? "", heatRaisingPicks = HeatRaisingPicks(r),
+                // the last debrief's roster, and per mission what a deployed soldier was paid
+                roster = r.Roster,
+                missions = r.Missions.Select(m => new { m = m.Mission, win = m.Win, turns = m.Turns, foes = m.EnemiesStart, killed = m.EnemiesKilled, xp = m.Xp })
             }).ToList(),
             // W1: the machine the batch actually ran on (see ReadLoadAvg). Excluded from any
             // before/after byte-diff by construction — it is the one block that MUST vary.

@@ -158,7 +158,7 @@ public static class MetaProg
         MetaUnlock.CrossTraining   => "Draft recruits may carry an alternate class-legal weapon.",
         MetaUnlock.Quartermaster   => "The requisition slate offers one extra item each barracks.",
         MetaUnlock.StandingReserve => "The draft can recall a third veteran from the reserve.",
-        MetaUnlock.CombatTrials    => "Every perk offer puts THREE perks on the table, not two.",
+        MetaUnlock.CombatTrials    => Run.RankTrack ? "Bonus perks are offered three at a time, not two." : "Every perk offer puts THREE perks on the table, not two.",
         MetaUnlock.DeepReserve     => $"The veteran reserve keeps {DeepReserveCap} records instead of {SaveGame.MaxVeterans}.",
         MetaUnlock.DeepStores      => "The barracks requisition slate offers one more item.",
         _ => "",

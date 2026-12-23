@@ -485,7 +485,7 @@ public partial class Game
             // THE BARRACKS: the won mission is on disk the moment the debrief opens, exactly once
             string Debrief(Game g) => string.Join("\n", new[] {
                 $"{g.Phase} m{g._run.Mission}@{g._run.MapPos} intel {g._run.Intel} salvage {g.BarracksSalvage}",
-                "squad " + string.Join(";", g._run.Squad.Select(u => $"{u.Name} {u.Hp}/{u.MaxHp} r{u.Rank} k{u.Kills} w{u.Wound} b{u.Benched} {string.Join("+", u.Perks)}")),
+                "squad " + string.Join(";", g._run.Squad.Select(u => $"{u.Name} {u.Hp}/{u.MaxHp} r{u.Rank} k{u.Kills} x{u.Xp}={string.Join("+", u.XpLast ?? new int[0])} w{u.Wound} b{u.Benched} {string.Join("+", u.Perks)}")),
                 "perks " + string.Join(";", g._run.PendingPerks.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}/{(o.HasC ? o.C.ToString() : "-")} {o.Bonus} {o.Seed}")),
                 "specs " + string.Join(";", g._run.PendingSpecs.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}")),
                 "boons " + string.Join(",", g._run.BoonOffer) + " shop " + string.Join(",", g.ShopOffer()) + " next " + string.Join(",", g._run.NextNodes().Select(x => x.Id)),
@@ -494,7 +494,7 @@ public partial class Game
             foreach (int m in new[] { 1, 2, 4, 6, 9 })
             {
                 var g = new Game(); g.StartMission(m);
-                foreach (var u in g._run.Squad) u.Kills += 2 * m;
+                foreach (var u in g._run.Squad) { u.Kills += 2 * m; u.Xp += 17 * m; }
                 g.Players[0].Hp = 1;
                 g._run.CurrentCard.Reward = RewardKind.BonusPerk;
                 foreach (var e in g.Enemies) { e.Hp = 0; e.Alive = false; }

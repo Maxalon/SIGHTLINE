@@ -26,13 +26,15 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       PLACES"). Left for wave 7: h4/h8 are too steep, DEFEND and RESCUE above all, and the finale is short for
       a strong squad. Left for the board: only 22% of shots meet cover; a DEFEND guarded by turrets alone is
       not contested before the first wave. CAD props continue as a standing item (objectives, NEON, ARID, MAGMA).
-- [ ] 5. **THE POWER CURVE.** Upgrades as data rows, active verbs by rank, gear and synergies chosen by the
-      player, objective XP, and a smaller rookie verb bar.
+- [ ] 5. **THE POWER CURVE.** Spec: `docs/POWER-CURVE.md`. Steps 0-3 are in (upgrade table, mission XP, rank
+      track; DEVLOG "WAVE 5"). Next: 4 bar and gear, 5 second verbs, 6-8 capstones, synergies and content. The gate
+      that matters: focus minus random builds is about 0 today, so builds are still decoration.
 - [ ] 6. **SAVE MID-MISSION, THEN HEIGHT.** Turn-start save; terraces 0..3 with ramps and roofs. Full
       storeys after that, as an atlas of linked floor regions, not a z axis (`arch.md`).
 - [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2.
 - [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
       Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.
+      Smoke puffs hide the units standing in them: draw them as MAGMA steam is drawn.
 
 ## ⚑ OWNER DIRECTION (2026-10-01) — WHAT THE GAME CAN BECOME. This is the top of the list.
 

@@ -205,7 +205,7 @@ public partial class Game
                 if (!u.Alive) continue;
                 u.Ammo = u.Weapon.Clip;
                 // grenade resupply every 3rd wave (a breather between escalations)
-                if ((Wave + 1) % 3 == 0) u.Grenades = Math.Max(u.Grenades, 1 + u.BonusGrenades + (u.HasPerk(Perk.Bandolier) ? 1 : 0));
+                if ((Wave + 1) % 3 == 0) u.Grenades = Math.Max(u.Grenades, Upgrades.Grenades(u));
                 // FUL-7: the breather gets DOWNED survivors back up at the mend value (floored at
                 // 1 — deep-stand mend decay must never revive at 0), and the once-per-battle down
                 // budget resets with the wave (each wave is a fresh battle; the in-wave anti-
@@ -230,6 +230,7 @@ public partial class Game
             // and the guard at the TOP of the Barracks case in Game.Update returns here and spawns
             // the next wave the moment every offer is resolved (it can never fall through to the
             // campaign shop/event/node branches).
+            PayWaveXp();
             bool beatPromote = Wave % 3 == 0;
             bool beatBoon = Wave % 5 == 0;
             if (beatPromote || beatBoon) _run.Report.Clear();   // fresh mid-stand report (no stale debrief)
@@ -442,7 +443,7 @@ public partial class Game
             // fall-through would ChooseNode into a campaign mission from inside the stand).
             foreach (var e in Enemies) { e.Hp = 0; e.Alive = false; }   // wave "cleared"
             var vet = _run.Squad[0];                    // VEGA (ASSAULT): 2-fork spec table
-            vet.Kills = 3;                              // banks ROOKIE -> CORPORAL (KillReq 1, 3)
+            Xp.Bank(vet, 4);                            // banks up to LIEUTENANT: the fork and a perk
             vet.Hp = 1;
             int rank0 = vet.Rank, mission0 = _run.Mission;
             int expectHp = Math.Min(vet.MaxHp, 1 + Math.Max(3, vet.MaxHp / 4));   // one sustain, full pre-saturation heal
