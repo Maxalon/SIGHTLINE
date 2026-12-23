@@ -187,6 +187,15 @@ public partial class Game
             Marks = (g, u, x, y) => new[] { (u, $"{u.Weapon.Clip} SHOTS, ALL ROUND") }.Concat(g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)).Select(e => (e, "IF IT MOVES"))),
             Hint = (g, u) => "FINAL FIRE: [8] again or click. Reloads, then a shot at every tile a foe moves in sight, on their turn.",
         },
+        new()
+        {
+            Id = "triage", Up = UpId.MassTriage, Slot = "capstone", At = Aimed.Self, Range = TriageReach, Ink = () => Pal.Good,
+            Can = (g, u) => g.VerbReady(u, UpId.MassTriage) && g.TriageFor(u).Any(),
+            Ok = (g, u, x, y) => g.VerbReady(u, UpId.MassTriage) && g.TriageFor(u).Any(),
+            Do = (g, u, x, y) => g.IssueTriage(u),
+            Marks = (g, u, x, y) => g.TriageFor(u).Select(p => (p, p.Downed ? "STANDS UP" : $"+{Math.Min(TriageHeal, p.MaxHp - p.Hp)} HP")),
+            Hint = (g, u) => $"MASS TRIAGE: [8] again or click. Everyone hurt inside the ring heals {TriageHeal}; the downed stand up.",
+        },
     };
 
     // ══════════════════ ASSAULT ══════════════════
@@ -667,7 +676,7 @@ public partial class Game
         CloseFire(u, new[] { e });
     }
 
-    bool FinalFireOk(Unit u) => VerbReady(u, UpId.FinalFire) && u.ActionsLeft >= 2 && !u.HasStatus(StatusKind.Disoriented);
+    bool FinalFireOk(Unit u) => VerbReady(u, UpId.FinalFire) && !u.HasStatus(StatusKind.Disoriented);
 
     void IssueFinalFire(Unit u)
     {
@@ -680,5 +689,37 @@ public partial class Game
         for (int i = 0; i < 8; i++) { float a = i * MathF.PI / 4; var d = new Vector2(MathF.Cos(a), MathF.Sin(a)); Fx.TracerWake(u.Pos + d * 20f, u.Pos + d * 120f, Pal.VipGold, 5, 3f, 0.5f); }
         Fx.Shockwave(u.Pos, Pal.VipGold, 14f, 130f, 5f, 0.9f, 0.5f); Fx.AddShake(4f);
         Audio.Play("v_finalfire", panX: PanOf(u.Pos));
+    }
+
+    const int TriageReach = 4, TriageHeal = 3;
+    IEnumerable<Unit> TriageFor(Unit u) => Players.Where(p => p.Alive && !p.IsVip && p.Hp < p.MaxHp && Util.TileDist(u.X, u.Y, p.X, p.Y) <= TriageReach
+        && (p.CarriedBy == null || LayTile(p.CarriedBy, p) != null));
+
+    /// A downed soldier on their feet again. They act next turn.
+    void StandUp(Unit p, int hp)
+    {
+        if (p.CarriedBy is { } bearer) SetDown(bearer);
+        p.Downed = false; p.Stabilized = false; p.DownedTurns = 0; p.Hp = Math.Min(p.MaxHp, Math.Max(1, hp)); p.ActionsLeft = 0;
+        Stats.RecordDownRevived();
+    }
+
+    void IssueTriage(Unit u)
+    {
+        using var _t = Truth();
+        if (!VerbReady(u, UpId.MassTriage)) return;
+        var all = TriageFor(u).ToList(); if (all.Count == 0) return;
+        SpendVerb(u, UpId.MassTriage, 1);
+        Fx.PopText(u.Pos + new Vector2(0, -78), "MASS TRIAGE", Pal.Good, 24f);
+        Fx.Shockwave(u.Pos, Pal.Good, 12f, TriageReach * Cfg.Tile, 6f, 0.9f, 0.6f); Fx.Shockwave(u.Pos, Pal.Good, 4f, TriageReach * Cfg.Tile * 0.7f, 3f, 0.7f, 0.7f);
+        foreach (var p in all)
+        {
+            int was = p.Hp;
+            if (p.Downed) { StandUp(p, TriageHeal); Fx.PopText(p.Pos + new Vector2(0, -52), "ON YOUR FEET", Pal.Good, 20f); }
+            else { p.Hp = Math.Min(p.MaxHp, p.Hp + TriageHeal); Fx.PopText(p.Pos + new Vector2(0, -52), $"+{p.Hp - was}", Pal.Good, 20f); }
+            Fx.TracerWake(u.Pos, p.Pos, Pal.Good, 6, 3f, 0.5f); Fx.Burst(p.Pos, Pal.Good, 14, 130f, 0.5f, 3f, true); p.Flash = 0.7f;
+            if (p != u) XpAct(u);
+        }
+        Audio.Play("v_triage", panX: PanOf(u.Pos));
+        RecomputeMoveCost();
     }
 }

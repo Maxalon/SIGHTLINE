@@ -57,7 +57,7 @@ public partial class Game
 
     void PriceClassVerb(UpId id, Unit u, List<Unit> squad, List<(int x, int y, int n, float inc, float g)> tiles, float duck, Action<float, int, int, int, Unit> consider)
     {
-        float hold = Upgrades.Of(id).Kind == UpKind.Capstone ? CapHold : VerbHold(id);
+        float hold = Upgrades.Of(id).Kind == UpKind.Capstone ? (id switch { UpId.Fury => 0.4f, UpId.Scythe or UpId.MassTriage => 0.6f, _ => 1f }) * CapHold : VerbHold(id);
         var here = tiles.Find(t => t.x == u.X && t.y == u.Y);
         var mates = squad.Where(p => p != u && p.CanAct).ToList();
         var body = Players.Where(p => p.Alive && !p.Downed && p != u).ToList();
@@ -257,14 +257,20 @@ public partial class Game
             case UpId.Fury:
             {
                 if (u.Ammo <= 0 || AttackSpent(u)) return;
-                // the odds that each kill hands over the next shot
-                var hits = Enemies.Where(e => SearchCanShoot(u, e)).Select(e => (v: SearchShotValue(u, u.X, u.Y, e, false), k: KillChance(u, e))).OrderByDescending(h => h.k).ToList();
-                if (hits.Count == 0) return;
-                float p = 1, extra = 0;
-                for (int i = 0; i < Math.Min(3, u.Ammo); i++) { if (i >= hits.Count) break; p *= hits[i].k; extra += p * (i + 1 < hits.Count && i + 1 < u.Ammo ? hits[i + 1].v : 1.6f); }
-                float now = FollowShot(u, out _), end = -WExposure * Incoming(u, u.X, u.Y, true, false, null) + here.g;
-                if (u.ActionsLeft >= 2) end = MathF.Max(end, duck);
-                consider(now + end + extra - hold, KCap, u.X, u.Y, null);
+                // the odds that each kill hands over the next shot, from here or from a step away
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1) continue;
+                    int ox = u.X, oy = u.Y; u.X = t.x; u.Y = t.y;
+                    var hits = Enemies.Where(e => SearchCanShoot(u, e)).Select(e => (v: SearchShotValue(u, u.X, u.Y, e, u.FiredThisTurn), k: KillChance(u, e))).OrderByDescending(h => h.k).ToList();
+                    u.X = ox; u.Y = oy;
+                    if (hits.Count == 0) continue;
+                    float p = 1, extra = 0;
+                    for (int i = 0; i < Math.Min(3, u.Ammo); i++) { if (i >= hits.Count) break; p *= hits[i].k; extra += p * (i + 1 < hits.Count && i + 1 < u.Ammo ? hits[i + 1].v : 1.6f); }
+                    float end = -WExposure * Incoming(u, t.x, t.y, true, false, null) + t.g;
+                    if (u.ActionsLeft - t.n >= 2) end = MathF.Max(end, duck);
+                    consider(hits.Max(h => h.v) + end + extra - hold - 0.3f * t.n, KCap, u.X, u.Y, null);
+                }
                 return;
             }
             case UpId.Scythe:
@@ -301,10 +307,32 @@ public partial class Game
             case UpId.FinalFire:
             {
                 if (!FinalFireOk(u)) return;
-                int was = u.Ammo; u.Ammo = u.Weapon.Clip;
-                float v = WatchLane(u, u.X, u.Y, u.Weapon.Clip, -10) * 1.25f;         // a dash through the sector is shot at more than once
-                u.Ammo = was;
-                consider(v + (was == 0 ? 5f : 1.2f * (u.Weapon.Clip - was) / u.Weapon.Clip) + here.inc + here.g - hold, KCap, u.X, u.Y, null);
+                if (u.ActionsLeft >= 2 && FollowShot(u, out _) > 0) return;       // shoot first: it reloads
+                int was = u.Ammo;
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
+                    bool stay = (t.x, t.y) == (u.X, u.Y); int ox = u.X, oy = u.Y;
+                    u.X = t.x; u.Y = t.y; u.Ammo = u.Weapon.Clip;
+                    float v = WatchLane(u, u.X, u.Y, u.Weapon.Clip, -10, again: 2);
+                    u.X = ox; u.Y = oy; u.Ammo = was;
+                    if (v <= 0) continue;
+                    float inc = stay && u.FiredThisTurn && !u.MovedAfterFire ? -WExposure * Incoming(u, ox, oy, true, false, null) : t.inc;
+                    consider(v + (was == 0 ? 5f : 1.2f * (u.Weapon.Clip - was) / u.Weapon.Clip) + inc + t.g - hold - 0.4f * t.n, stay ? KCap : 1, t.x, t.y, null);
+                }
+                return;
+            }
+            case UpId.MassTriage:
+            {
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
+                    bool stay = (t.x, t.y) == (u.X, u.Y); int ox = u.X, oy = u.Y; float v = 0;
+                    u.X = t.x; u.Y = t.y;
+                    foreach (var p in TriageFor(u)) v += p.Downed ? 12f : Math.Min(TriageHeal, p.MaxHp - p.Hp) * (0.7f + 1.5f * (1 - p.Hp / (float)p.MaxHp));
+                    u.X = ox; u.Y = oy;
+                    if (v > 0) consider(v + (stay ? RestValue(u, t.inc, t.g, duck) : t.inc + t.g) - hold - 0.4f * t.n, stay ? KCap : 1, t.x, t.y, null);
+                }
                 return;
             }
             case UpId.RunAndGun:
@@ -334,7 +362,7 @@ public partial class Game
     }
 
     /// What a watch from where `u` stands is worth: up to `shots` hostiles that are likely to move in it.
-    float WatchLane(Unit u, int tx, int ty, int shots, int mod)
+    float WatchLane(Unit u, int tx, int ty, int shots, int mod, int again = 0)
     {
         var v = new List<float>(); int dx = tx - u.X, dy = ty - u.Y;
         foreach (var e in Enemies)
@@ -342,7 +370,8 @@ public partial class Game
             if (!e.Alive || !e.Active || e.Pinned > 0 || (dx != 0 || dy != 0) && !InConeDir(u.X, u.Y, dx, dy, e.X, e.Y)) continue;
             float d = Util.TileDist(u.X, u.Y, e.X, e.Y); if (d > u.Weapon.MaxRange + e.Mobility) continue;
             bool seen = d <= u.Weapon.MaxRange && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y);
-            v.Add(SearchShotValue(u, u.X, u.Y, e, false, mod) * (seen ? 0.45f : 0.25f));      // it may stay put, or come another way
+            float s = SearchShotValue(u, u.X, u.Y, e, false, mod) * (seen ? 0.45f : 0.25f);      // it may stay put, or come another way
+            for (int k = 0; k <= again; k++) { v.Add(s); s *= 0.75f; }                           // and be shot at again on its next tile
         }
         v.Sort((a, b) => b.CompareTo(a));
         return v.Take(Math.Min(shots, u.Ammo)).Sum();

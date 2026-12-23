@@ -1774,6 +1774,11 @@ public partial class Game
         (u.X, u.Y) = at; u.SyncPos();
         int k = 0; foreach (var p in live) if (p != u) { if (v.At == Aimed.Ally && k == 1) Move(p, at.x, at.y + 1); else Move(p, at.x - 1 - k % 2, at.y - 2 + 2 * k); k++; }
         k = 0; foreach (var e in Enemies.Where(e => e.Alive && e != Vip).Take(4)) { Move(e, at.x + 4 + 2 * (k % 2), at.y - 4 + 3 * k); k++; }
+        if (v.Id == "triage")        // somebody to heal, and somebody to stand up
+        {
+            var hurt = live.Where(p => p != u).ToList(); foreach (var p in hurt) p.Hp = Math.Max(1, p.MaxHp / 2);
+            var low = hurt[0]; low.Hp = 0; low.Downed = true; low.DownedTurns = 3; low.ActionsLeft = 0;
+        }
         Vision.Refresh(Grid, Players); RefreshContacts(); Selected = u; RecomputeMoveCost();
         best = -1; (int x, int y) aim = at;
         for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)

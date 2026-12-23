@@ -179,6 +179,11 @@ public partial class Game
             Must(u.Ammo == clip && u.OnOverwatch && u.ExtraReacts == clip - 1 && u.ActionsLeft == 0, "FINAL FIRE: not loaded, or no watch"); g.Phase = Phase.EnemyTurn;
             for (int i = 0; i < clip + 2; i++) { var m = i % 2 == 0 ? f1 : f2; m.X = m.X == 10 ? 9 : 10; g.OnUnitEnteredTile(m); Play(); if (i < clip) Must(u.Ammo == clip - 1 - i, $"FINAL FIRE: {u.Ammo} rounds after move {i + 1}"); }
             Must(u.Ammo == 0 && !u.OnOverwatch, "FINAL FIRE: fires on an empty clip"); u.BeginTurn(); Must(u.ExtraReacts == 0, "FINAL FIRE: carries over");
+            // ── MASS TRIAGE ──
+            Scene(UpId.MassTriage); by = Mate("RANGER", 7, 5); far = Mate("GUNNER", 11, 5); var body = Mate("ASSAULT", 5, 8); u.Hp = 8; by.Hp = 2; far.Hp = 2; body.Hp = 0; body.Downed = true; body.DownedTurns = 1; Use(5, 5);
+            Must(u.Hp == 9 && by.Hp == 5 && far.Hp == 2, $"MASS TRIAGE: healed to {u.Hp}, {by.Hp}, {far.Hp}");
+            Must(!body.Downed && body.Hp == 3 && body.ActionsLeft == 0 && body.Alive && u.ActionsLeft == 1, "MASS TRIAGE: the downed stay down, or act at once");
+            Scene(UpId.MassTriage); Mate("RANGER", 7, 5); Must(!VerbRow("triage").Can(g, u), "MASS TRIAGE: offered to a healthy squad");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -218,6 +223,7 @@ public partial class Game
             case UpId.Scythe: Foe(8, 6); Foe(9, 4); g.Selected = u; g.RecomputeMoveCost(); return (12, 5);
             case UpId.CertainShot: g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.SetCoverHp(7, 5); Foe(9, 5); return (9, 5);
             case UpId.FinalFire: Foe(10, 5); return (u.X, u.Y);
+            case UpId.MassTriage: { var p = Put(new Unit { Name = "MATE", Cls = "RANGER", Team = Team.Player, Hp = 3, MaxHp = 8, Aim = 70, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Smg) }, 7, 6); p.Hp = 3; return (u.X, u.Y); }
             default: return (u.X, u.Y);
         }
     }

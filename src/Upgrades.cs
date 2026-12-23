@@ -37,7 +37,7 @@ public enum UpId : ushort
     Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
     Plating = 430, StimRig = 431, UtilityRig = 432,
     // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
-    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447, Surge = 448, ScanPulse = 449, Fury = 460, Scythe = 461, CertainShot = 462, FinalFire = 463,
+    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447, Surge = 448, ScanPulse = 449, Fury = 460, Scythe = 461, CertainShot = 462, FinalFire = 463, MassTriage = 464,
 }
 
 public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
@@ -263,8 +263,10 @@ public static class Upgrades
             Classes: "RANGER", Flavour: "One street, one breath.", Rule: "Game.RunShots"),
         new(UpId.CertainShot, UpKind.Capstone, "CRT", "CERTAIN SHOT", "one round at any foe the squad can see, at any range and through anything: it hits, and it crits. 2 actions, 1 round", Tag.Long | Tag.Kill,
             Classes: "SHARPSHOOTER", Flavour: "It was over before the trigger.", Rule: "Game.CertainDamage"),
-        new(UpId.FinalFire, UpKind.Capstone, "FPF", "FINAL FIRE", "reload, then fire at every move you see on the enemy's turn until the clip is empty. 2 actions", Tag.Watch | Tag.Still,
+        new(UpId.FinalFire, UpKind.Capstone, "FPF", "FINAL FIRE", "reload, then fire at every move you see on the enemy's turn until the clip is empty. Ends the turn", Tag.Watch | Tag.Still,
             Classes: "GUNNER", Flavour: "Nobody crosses.", Rule: "Game.IssueFinalFire"),
+        new(UpId.MassTriage, UpKind.Capstone, "TRI", "MASS TRIAGE", "everyone within 4 heals 3, you too, and the downed stand up at 3 HP and act next turn. 1 action", Tag.Heal,
+            Classes: "CORPSMAN", Flavour: "Up. All of you. Up.", Rule: "Game.IssueTriage"),
     };
 
     /// The rows of one kind a class can be offered, in table order.
