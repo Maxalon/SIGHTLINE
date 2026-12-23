@@ -263,6 +263,8 @@ public class Weapon
 
 public class Unit
 {
+    /// A frozen copy at the current position (the reference player's last-seen memory).
+    public Unit Ghost() => (Unit)MemberwiseClone();
     public string Name;
     public string Cls;          // class label, e.g. "ASSAULT"
     public Team Team;

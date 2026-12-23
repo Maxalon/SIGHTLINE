@@ -108,6 +108,20 @@ public class Fx
     // print MATCH — the test would be certifying an invariance it never varied. Presentation-
     // side counter only; nothing reads it but the harness.
     public int ShakeApplied;
+
+    /// THE FOG FUNNEL. `Game.FogHides` answers "is this effect anchored to a hostile the operator
+    /// cannot see?" (`Vision.Shows` is the only rule it reads), and every positional emitter below asks
+    /// it here instead of at ~100 call sites. `(position, isText)`: a text floats above its unit, a
+    /// burst sits on it. Null = nothing is ever hidden. Two emitters are deliberately not asked:
+    /// `Muzzle` and `TracerWake`, because a shot betrays its shooter (the tracer is drawn regardless).
+    public Func<Vector2, bool, bool> Hidden;
+    /// > 0 while an effect belongs to a PLACE rather than to a unit (a blast, a smoke cloud, an
+    /// objective site). It draws whoever is standing there; suppressing it would be the tell.
+    public int PlaceFx;
+    /// One effect in PLACE scope.
+    public void AtPlace(Action emit) { PlaceFx++; try { emit(); } finally { PlaceFx--; } }
+    bool Fogged(Vector2 at, bool text = false) => PlaceFx == 0 && Hidden != null && Hidden(at, text);
+
     public void AddShake(float amt) { if (ShakeOn) { Shake = MathF.Min(18f, Shake + amt); ShakeApplied++; } }
 
     public void Update(float dt)
@@ -166,6 +180,7 @@ public class Fx
 
     public void Burst(Vector2 at, Color col, int count, float speed, float life, float size = 3f, bool spark = false)
     {
+        if (Fogged(at)) return;
         for (int i = 0; i < count; i++)
         {
             float a = Util.FxRandF() * MathF.PI * 2f;
@@ -225,6 +240,7 @@ public class Fx
     /// big/hot) so the punch is proportional. Lands with the hit-stop in Game.
     public void Impact(Vector2 at, Color col, float r, float alpha = 0.9f, float life = 0.12f)
     {
+        if (Fogged(at)) return;
         Rings.Add(new Ring
         {
             Pos = at, Life = life, MaxLife = life,
@@ -242,6 +258,7 @@ public class Fx
     public void Shockwave(Vector2 at, Color col, float r0, float r1, float thick = 4f,
                           float alpha = 0.9f, float life = 0.26f, bool doubleRing = true)
     {
+        if (Fogged(at)) return;
         Rings.Add(new Ring
         {
             Pos = at, Life = life, MaxLife = life,
@@ -263,6 +280,7 @@ public class Fx
     public void DirSparks(Vector2 at, Vector2 dir, Color col, int count, float speed,
                           float spread = 0.7f, float size = 3f)
     {
+        if (Fogged(at)) return;
         var n = dir.LengthSquared() > 0.0001f ? Vector2.Normalize(dir) : new Vector2(1f, 0f);
         for (int i = 0; i < count; i++)
         {
@@ -289,6 +307,7 @@ public class Fx
     public void ImpactStreak(Vector2 at, Vector2 dir, Color col, float len, float width,
                              float alpha = 0.8f, float life = 0.10f)
     {
+        if (Fogged(at)) return;
         var n = dir.LengthSquared() > 0.0001f ? Vector2.Normalize(dir) : new Vector2(1f, 0f);
         Streaks.Add(new Streak
         {
@@ -303,6 +322,7 @@ public class Fx
     /// (~0.5) so it lights the moment without blinding. Kill/crit pass a bigger radius + peak.
     public void Flash(Vector2 pos, Color col, float radius, float life = 0.12f, float peak = 0.5f)
     {
+        if (Fogged(pos)) return;
         Lights.Add(new FxLight
         {
             Pos = pos, Life = life, MaxLife = life,
@@ -343,6 +363,7 @@ public class Fx
     public void ReticleSnap(Vector2 at, Color col, float r0 = 26f, float r1 = 13f,
                             float alpha = 0.7f, float life = 0.11f)
     {
+        if (Fogged(at)) return;
         Reticles.Add(new Reticle
         {
             Pos = at, Life = life, MaxLife = life,
@@ -354,6 +375,7 @@ public class Fx
     /// movement gets a touch of grounding without cluttering the board.
     public void Dust(Vector2 at, int count = 4)
     {
+        if (Fogged(at)) return;
         for (int i = 0; i < count; i++)
         {
             float a = Util.FxRandRange(-2.55f, -0.6f);    // bias the cone upward-out (a kicked-up puff)
@@ -426,6 +448,7 @@ public class Fx
 
     public void PopText(Vector2 at, string text, Color col, float size = 26f)
     {
+        if (Fogged(at, text: true)) return;
         // Big hits/crits/kills (they pass a larger `size`) get extra JUICE: a sideways arc +
         // a harder scale-punch + a brief spawn brightness flash. Small hits stay subtle.
         // The arc DIRECTION is a frozen per-text hash (deterministic — no RNG drift), so the
@@ -464,6 +487,7 @@ public class Fx
     /// A prominent, slow-fading, barely-rising stamp (e.g. a KIA marker on death).
     public void Stamp(Vector2 at, string text, Color col, float size, float life)
     {
+        if (Fogged(at, text: true)) return;
         _textSerial++;
         TextRung(at, text, size, (_textSerial & 1) == 0 ? 1f : -1f, out var pos);   // THE STRIDE: clear of live text
         Texts.Add(new FloatText

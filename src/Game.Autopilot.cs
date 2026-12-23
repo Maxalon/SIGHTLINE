@@ -205,6 +205,8 @@ public partial class Game
         // 1-charge/mission budget bounds the verb no matter which route probes it.
         if (u.Item == ItemKind.Smoke && u.ItemCharge > 0 && !HasStrongShot(u) && TrySmokeCover(u)) return;
 
+        if (BotSearch && SearchStep()) return;   // the reference player (Game.Reference.cs)
+
         // ── OBJECTIVE ROUTING (preserved from AutoStep, with smart combat layered in) ──
         switch (Objective)
         {
@@ -1680,7 +1682,7 @@ public partial class Game
     bool SmartApproach(Unit u)
     {
         var foe = AliveEnemies().OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
-        if (foe == null) return false;
+        if (foe == null) return BotFog && ScoutStep(u);   // nothing KNOWN to approach: go and look
         return MoveToBestTile(u, foe, (foe.X, foe.Y));
     }
 

@@ -186,7 +186,7 @@ public partial class Game
         // SetupMission — we call it once below with everything staged).
         _run.CurrentCard = new MissionCard { Objective = obj, ModName = "SKIRMISH", Reward = RewardKind.None };
         // APEX W4: mode goes in RunRec.Mode (policy slot stays a real policy) — see BeginEndless.
-        Stats.BeginRun(_run.HeatLevel, SmartPlay && SmartSloppy ? "sloppy" : "greedy", "skirmish");
+        Stats.BeginRun(_run.HeatLevel, PolicyName, "skirmish");
         Players = _run.Squad;
         Wave = 0;
         SetupMission(1);
@@ -231,7 +231,7 @@ public partial class Game
         // and harness — the daily's determinism is the point). It is cleared when leaving skirmish.
         Mission.ForcedLayout = arena;
         // APEX W4: mode goes in RunRec.Mode (policy slot stays a real policy) — see BeginEndless.
-        Stats.BeginRun(_run.HeatLevel, SmartPlay && SmartSloppy ? "sloppy" : "greedy", "daily");
+        Stats.BeginRun(_run.HeatLevel, PolicyName, "daily");
         Players = _run.Squad;
         Wave = 0;
         // SEEDED DAILY: reseed the shared RNG from the day's seed so the WHOLE procedural board (arena
@@ -506,12 +506,13 @@ public partial class Game
             // THE MODES GET THE BESTIARY: the readout names the force too — the top bar is the
             // one line that outlives the banner, and a player mid-fight should not have to guess
             // which faction rule (Legion close-range, Warden long-range, Syndicate low-cover) is on.
+            string left = Objective == Objective.Eliminate ? FoesLeftTag : "";
             if (DailyMode)
             {
                 int b = DailyBest;
-                return b > 0 ? $"DAILY {DailyStamp} — {ModeForceName}   BEST {b}" : $"DAILY {DailyStamp} — {ModeForceName}";
+                return b > 0 ? $"DAILY {DailyStamp} — {ModeForceName}   BEST {b}{left}" : $"DAILY {DailyStamp} — {ModeForceName}{left}";
             }
-            return $"SKIRMISH — {SkirmishObjectiveLabel(Objective)} — {ModeForceName}";
+            return $"SKIRMISH — {SkirmishObjectiveLabel(Objective)} — {ModeForceName}{left}";
         }
     }
 

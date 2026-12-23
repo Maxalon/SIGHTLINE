@@ -145,15 +145,41 @@ public partial class Game
 
     public bool CanBoard(Unit u) =>
         ExtractionLive && u != null && u.Team == Team.Player && u.Alive && !u.Downed && u.CanAct
-        && !(u.IsVip && CaptiveLocked) && EvacZone.Contains((u.X, u.Y)) && Players.Contains(u);
+        && !(u.IsVip && CaptiveLocked) && EvacZone.Contains((u.X, u.Y)) && Players.Contains(u)
+        && !BoardStrands(u);
+
+    /// THE STRANDED TASK. An asset mission (RESCUE / ESCORT / STEAL) whose asset is not out needs hands
+    /// on the ground: once the last able soldier has boarded, nobody can free the captive or carry the
+    /// drive, and the mission can only be lost. So that one boarding is refused, with the reason
+    /// (`BoardRefusal`). Whoever can still finish the job does not count as the last one: the loot's
+    /// carrier takes it aboard, and a freed asset walks and boards on its own.
+    public bool BoardStrands(Unit u) =>
+        AssetMission && !AssetSecured && u != null && !u.IsVip && u != Carrier
+        && !(VipMission && AssetReached)
+        && !Players.Any(p => p != u && p.Alive && !p.Downed && !p.IsVip);
+
+    /// Why BOARD is refused for a soldier who is standing in the zone and could otherwise go. Null =
+    /// not refused.
+    public string BoardRefusal(Unit u) => !BoardStrands(u) ? null
+        : Objective == Objective.Steal ? "THE DRIVE IS STILL OUT THERE" : "THE CAPTIVE IS STILL CAGED";
 
     public bool CanCallEvac => ExtractionLive && Aboard.Any(a => !a.IsVip) && AssetSecured
                                && Phase == Phase.PlayerTurn;
 
     void DoBoard()
     {
+        using var _t = Truth();
         var u = Selected;
-        if (!CanBoard(u)) return;
+        if (!CanBoard(u))
+        {
+            // refused only because the task would be stranded: say so, a dead key explains nothing
+            if (ExtractionLive && u != null && u.CanAct && EvacZone.Contains((u.X, u.Y)) && BoardRefusal(u) is string why)
+            {
+                ShowBanner(why, true, Audio.CueFor(Audio.GameEvent.ShopNo));
+                BannerSub = "the last soldier on the ground can't board yet";
+            }
+            return;
+        }
         Stats.RecordAction("BOARD");
         Fx.Burst(u.Pos, u.IsVip ? Pal.VipGold : Pal.Friend, 18, 240f, 0.5f, 4f, true);
         Fx.PopText(u.Pos + new Vector2(0, -28), "ABOARD", u.IsVip ? Pal.VipGold : Pal.Friend, 22f);
@@ -171,6 +197,7 @@ public partial class Game
 
     void DoCallEvac()
     {
+        using var _t = Truth();
         if (!CanCallEvac) return;
         Stats.RecordAction("CALLEVAC");
         var ground = Players.Where(p => p.Alive).ToList();
@@ -214,6 +241,16 @@ public partial class Game
         EnterBarracks();
     }
 
+    /// The run is lost with soldiers aboard: they got out, so they are back on the roster before the
+    /// loss is booked (survivor count, stinger, war-room record) and the card says so.
+    void LoseWithSurvivors(string title, string left)
+    {
+        int out_ = Aboard.Count(a => !a.IsVip);
+        foreach (var a in Aboard) if (!Players.Contains(a)) Players.Add(a);
+        Aboard.Clear();
+        LoseRun(title, $"{(out_ == 1 ? "1 soldier" : $"{out_} soldiers")} got out, {left} on mission {_run.Mission}.");
+    }
+
     /// CheckEnd's extraction branch. Returns true when it decided the mission (or decided that
     /// nothing may end it yet); false hands control back to the normal checks (a wipe, a lost asset).
     bool CheckExtractionEnd(List<Unit> alivePlayers)
@@ -237,9 +274,12 @@ public partial class Game
             if (Aboard.Count == 0) return false;               // a true wipe: the normal valve/loss
             if (!AssetSecured)
             {
-                LoseRun(Objective == Objective.Rescue ? "CAPTIVE ABANDONED"
-                        : Objective == Objective.Steal ? "LOOT ABANDONED" : "VIP ABANDONED",
-                        $"The squad pulled out without the asset on mission {_run.Mission}.");
+                // nobody left to finish the job. Spend the checkpoint exactly as a wipe would, and keep
+                // whoever is aboard (TryReinforcements); without one the run ends, and says why.
+                if (TryReinforcements()) return true;
+                string left = Objective == Objective.Steal ? "the drive still out there" : "the captive left behind";
+                LoseWithSurvivors(Objective == Objective.Rescue ? "CAPTIVE ABANDONED"
+                        : Objective == Objective.Steal ? "LOOT ABANDONED" : "VIP ABANDONED", left);
                 return true;
             }
             FinishExtraction();                                // everyone alive is aboard

@@ -62,7 +62,7 @@ public partial class Game
         // in RunRec.Mode, not the policy slot — so endless stands split greedy/sloppy exactly like
         // the campaign batch AND are excluded from campaign policy-gap/completion math by an
         // explicit Mode filter in Stats, not by tag-string accident.
-        Stats.BeginRun(_run.HeatLevel, SmartPlay && SmartSloppy ? "sloppy" : "greedy", "endless");
+        Stats.BeginRun(_run.HeatLevel, PolicyName, "endless");
         Players = _run.Squad;
         Wave = 0;
         // Build the arena + spawn wave 1. SetupMission branches on Mode==Endless: it forces
@@ -362,7 +362,7 @@ public partial class Game
         get
         {
             int best = EndlessBestWave;
-            return best > 0 ? $"WAVE {Wave}   BEST {best}" : $"WAVE {Wave}";
+            return (best > 0 ? $"WAVE {Wave}   BEST {best}" : $"WAVE {Wave}") + FoesLeftTag;
         }
     }
 

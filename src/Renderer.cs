@@ -319,7 +319,7 @@ public static class Renderer
     // target reads on the board, not just in the top bar. Gold (asset/objective), never red.
     static void DrawBountyMark(Game g)
     {
-        if (g.Secondary != SecondaryKind.Bounty || g.BountyTarget == null || !g.BountyTarget.Alive) return;
+        if (g.Secondary != SecondaryKind.Bounty || g.BountyTarget == null || !g.BountyTarget.Alive || !Vision.Shows(g.BountyTarget)) return;
         var u = g.BountyTarget;
         float t = (float)Now();
         float bob = 2f * MathF.Sin(t * 4f);
@@ -413,7 +413,7 @@ public static class Renderer
             // a rotating warning triangle at the center (non-color shape cue) + a dashed line gun->zone
             var cc = ElevCenter(g, e.ChargeX, e.ChargeY);
             Raylib.DrawPoly(cc, 3, 9f, -90f + t * 40f, Raylib.Fade(Pal.Foe, 0.7f));
-            DashedLine(e.Pos, cc, 2.4f, Raylib.Fade(Pal.Foe, 0.8f), (t * 30f) % 14f, 8f, 6f);
+            if (Vision.Shows(e)) DashedLine(e.Pos, cc, 2.4f, Raylib.Fade(Pal.Foe, 0.8f), (t * 30f) % 14f, 8f, 6f);
         }
     }
 
@@ -790,6 +790,9 @@ public static class Renderer
     /// The vent's STEAM, drawn above the figures beside DrawSmoke — because the thing it is
     /// telling you is exactly what smoke tells you: nothing sees through this tile. Same visual
     /// family on purpose (soft grey puffs), warmed a touch so it reads as steam off hot rock.
+    /// Thin rings over a faint column, the way the hologram draws everything else: a filled puff read
+    /// as a grey blob lying on the board. Ground the squad has never scanned shows nothing at all, and
+    /// a remembered vent keeps its still column, because it still blocks sight.
     static void DrawVentSteam(Game g, float t)
     {
         if (!Terrain.Enabled || !g.Grid.AnyVent) return;
@@ -797,18 +800,22 @@ public static class Renderer
             for (int y = 0; y < g.Grid.H; y++)
             {
                 if (g.Grid.Ground[x, y] != GroundKind.Vent) continue;
+                byte known = Vision.At(x, y);
+                if (known == Vision.Unseen) continue;
+                float k = known == Vision.Visible ? 1f : 0.45f;
                 var c = Util.TileCenter(x, y);
+                var ink = Pal.RGBA(226, 200, 188);
+                for (int i = 0; i < 4; i++)   // the column: opaque enough to say "nothing sees through here"
+                    Raylib.DrawCircleV(c + new Vector2(0, 4f - i * 8f), Cfg.Tile * (0.30f - i * 0.035f), Raylib.Fade(ink, 0.07f * k));
+                if (known != Vision.Visible) continue;
                 float ph = (x * 3 + y) * 0.83f;
-                float rise = (t * 13f + ph * 7f) % 30f;
-                float fade = 1f - rise / 30f;
-                float drift = MathF.Sin(t * 0.9f + ph) * 3.5f;
-                Raylib.DrawCircleV(c + new Vector2(drift, 2f - rise * 0.5f), Cfg.Tile * 0.40f,
-                                   Raylib.Fade(Pal.RGBA(198, 190, 184), 0.30f * fade));
-                Raylib.DrawCircleV(c + new Vector2(-drift * 0.7f, 8f - rise * 0.8f), Cfg.Tile * 0.30f,
-                                   Raylib.Fade(Pal.RGBA(176, 168, 164), 0.26f * fade));
-                // a low, always-present haze so the sight-blocker never disappears between puffs
-                Raylib.DrawCircleV(c + new Vector2(0, -2f), Cfg.Tile * 0.44f,
-                                   Raylib.Fade(Pal.RGBA(186, 178, 174), 0.20f));
+                for (int i = 0; i < 3; i++)   // and what rises through it
+                {
+                    float u = (t * 0.32f + ph + i / 3f) % 1f;
+                    var p = c + new Vector2(MathF.Sin(t * 0.9f + ph + i * 2.1f) * 3.5f, 6f - u * 32f);
+                    float r = Cfg.Tile * (0.13f + 0.15f * u);
+                    Raylib.DrawRing(p, r - 1.3f, r, 0, 360, 24, Raylib.Fade(ink, 0.55f * MathF.Sin(u * MathF.PI)));
+                }
             }
     }
 
@@ -824,7 +831,7 @@ public static class Renderer
             for (int y = 0; y < g.Grid.H; y++)
             {
                 int turns = g.Grid.Fire[x, y];
-                if (turns <= 0) continue;
+                if (turns <= 0 || Vision.At(x, y) == Vision.Unseen) continue;
                 var c = Util.TileCenter(x, y);
                 // life 0..1 from remaining turns: near 0 = guttering/dimmer/shorter
                 float life = Util.Clamp(turns / (float)Grid.FireTurns, 0.0f, 1f);
@@ -1484,7 +1491,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || !e.Marked) continue;
+            if (!e.Alive || !e.Marked || !Vision.Shows(e)) continue;
             var c = e.Pos;
             float ang = t * 70f;
             float r = 26f + MathF.Sin(t * 5f) * 2.5f;
@@ -1519,7 +1526,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || e.Marked) continue;
+            if (!e.Alive || e.Marked || !Vision.Shows(e)) continue;
             if (!g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
             float pulse = 22f + MathF.Sin(t * 6f) * 2.5f;
             Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Good, 0.6f));
@@ -1543,7 +1550,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > g.GrappleReachFor(u)) continue;   // JUGGERNAUT: reach 1
+            if (!e.Alive || !Vision.Shows(e) || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > g.GrappleReachFor(u)) continue;   // JUGGERNAUT: reach 1
             float pulse = 20f + MathF.Sin(t * 6f) * 2.5f;
             Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
         }
@@ -1574,7 +1581,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || e.Pinned <= 0) continue;
+            if (!e.Alive || e.Pinned <= 0 || !Vision.Shows(e)) continue;
             var c = e.Pos;
             float r = 22f, jit = MathF.Sin(t * 7f) * 1.5f;
             Color col = Raylib.Fade(Pal.Foe, 0.85f);
@@ -1599,7 +1606,7 @@ public static class Renderer
         float t = (float)Now();
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || Util.TileDist(u.X, u.Y, e.X, e.Y) > Game.PinRange) continue;
+            if (!e.Alive || !Vision.Shows(e) || Util.TileDist(u.X, u.Y, e.X, e.Y) > Game.PinRange) continue;
             if (!g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
             float pulse = 22f + MathF.Sin(t * 6f) * 2.5f;
             Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Foe, 0.55f));

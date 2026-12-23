@@ -55,7 +55,7 @@ public class EnemyPlan
 
 /// Tactical decision-making for a single enemy. Greedy, but reads as competent:
 /// seek cover + line of fire, prefer flanking/finishing, advance when blind.
-public static class Ai
+public static partial class Ai
 {
     public const int HealRange = 4;    // tiles a medic can mend across
     public const int HealAmount = 4;   // HP restored per heal
@@ -649,6 +649,9 @@ public static class Ai
         var activeAllies = new List<Unit>();
         foreach (var a in g.AliveEnemies()) if (a != e && a.Active) activeAllies.Add(a);
 
+        var marchMap = retreatMode ? null : MarchTo(g, e, players, nearest, prey, nd);   // C
+        bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
+
         foreach (var (tx, ty, c) in reach)
         {
             int actionsToReach = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
@@ -802,7 +805,9 @@ public static class Ai
             // ranks targets by `val` exactly as before.
             if (shoot != null)
                 score += routing ? bestHit * 0.25f : ShotTileValue(bestHit, shootHit);
-            score += cover.Level * 18;                           // value cover
+            bool marching = marchMap != null && shoot == null && marchMap[tx, ty] >= 0;
+            score += cover.Level * (marching && distNearest > e.Weapon.MaxRange - 1 ? MarchCover : 18);   // value cover
+            if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
             score += g.Grid.HeightAt(tx, ty) * 14;               // seize the high ground
             if (cover.Flanked) score -= 25;
             score -= actionsToReach * 6;                         // prefer cheaper moves slightly
@@ -928,7 +933,9 @@ public static class Ai
                            : (e.Cls == "LANCER") ? 2.4f                 // formation trooper: advances in lockstep with the line
                            : (e.Cls == "SHIELD") ? 2.2f : 1.4f;         // shield pushes the line behind its barrier
                 // a HOUND beelines its PREY (the isolated soldier), not the generic nearest target.
-                if (e.Cls == "HOUND" && prey != null)
+                if (marching)
+                    score -= marchMap[tx, ty] / 2f * Math.Max(advW, MarchPull);
+                else if (e.Cls == "HOUND" && prey != null)
                     score -= Util.ChebyDist(tx, ty, prey.X, prey.Y) * advW;
                 else
                     score -= nd > 0 ? distNearest * advW : 0;
@@ -1399,7 +1406,7 @@ public static class Ai
     static (int x, int y, bool good) BestSmoke(Game g, Unit e, int fx, int fy)
     {
         // primary: find an overwatching player who can see the post-move tile
-        foreach (var p in g.AlivePlayers())
+        foreach (var p in g.SeenPlayers())
         {
             if (!p.OnOverwatch) continue;
             if (!g.Grid.HasLineOfSight(p.X, p.Y, fx, fy)) continue;
@@ -1417,8 +1424,8 @@ public static class Ai
         // secondary: the enemy is flanked/exposed — smoke its own forward tile to
         // cover its current spot (useful when retreating or holding a thin position).
         var eCover = g.Grid.GetCover(fx, fy,
-            g.AlivePlayers().Count > 0 ? g.AlivePlayers()[0].X : 0,
-            g.AlivePlayers().Count > 0 ? g.AlivePlayers()[0].Y : 0);
+            g.SeenPlayers().Count > 0 ? g.SeenPlayers()[0].X : 0,
+            g.SeenPlayers().Count > 0 ? g.SeenPlayers()[0].Y : 0);
         if (eCover.Flanked)   // smoke lands on the unit's own tile, so range is trivially ok
             return (fx, fy, true);
         return (0, 0, false);
@@ -1437,7 +1444,7 @@ public static class Ai
     static (int x, int y, bool good) BestScreen(Game g, Unit e, int fx, int fy)
     {
         int bx = -1, by = -1, best = 0;
-        foreach (var p in g.AlivePlayers())
+        foreach (var p in g.SeenPlayers())
         {
             if (p.IsVip || p.Downed) continue;   // FUL-7: a downed body holds no lane to screen
             if (Util.TileDist(fx, fy, p.X, p.Y) > Game.ItemRange) continue;
@@ -1458,7 +1465,7 @@ public static class Ai
             if (screensAllyShot) continue;
             // score: how many soldiers this radius-1 cloud would blind (a lane through a cluster is best)
             int hits = 0;
-            foreach (var q in g.AlivePlayers())
+            foreach (var q in g.SeenPlayers())
                 if (!q.IsVip && !q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= SmokeAnim.Radius) hits++;
             if (hits > best) { best = hits; bx = p.X; by = p.Y; }
         }
@@ -1470,12 +1477,12 @@ public static class Ai
     static (int x, int y, int hits, int allies) BestFlash(Game g, Unit e, int fx, int fy)
     {
         int bx = -1, by = -1, bestHits = 0, bestAllies = 99;
-        foreach (var p in g.AlivePlayers())
+        foreach (var p in g.SeenPlayers())
         {
             if (p.Downed) continue;   // FUL-7: never AIM at a downed body (AoE stays blind, not deliberate)
             if (Util.TileDist(fx, fy, p.X, p.Y) > Game.ItemRange) continue;
             int hits = 0, allies = 0;
-            foreach (var q in g.AlivePlayers()) if (!q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= FlashAnim.Radius) hits++;
+            foreach (var q in g.SeenPlayers()) if (!q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= FlashAnim.Radius) hits++;
             // count the THROWER too (review Mi4): a flash that lands adjacent to e would
             // disorient e itself - that's self-harm, so it must veto the throw.
             foreach (var a in g.AliveEnemies()) if (Util.ChebyDist(p.X, p.Y, a.X, a.Y) <= FlashAnim.Radius) allies++;
@@ -1494,11 +1501,11 @@ public static class Ai
     static (int x, int y, int hits) BestSiege(Game g, Unit e)
     {
         int bx = -1, by = -1, best = 0;
-        foreach (var p in g.AlivePlayers())
+        foreach (var p in g.SeenPlayers())
         {
             if (p.IsVip || p.Downed) continue;                   // don't waste the shell on the asset / a downed body (FUL-7)
             int hits = 0, allies = 0;
-            foreach (var q in g.AlivePlayers())
+            foreach (var q in g.SeenPlayers())
                 if (!q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= Game.SiegeRadius) hits++;
             foreach (var a in g.AliveEnemies())
                 if (a != e && a.Active && Util.ChebyDist(p.X, p.Y, a.X, a.Y) <= Game.SiegeRadius) allies++;
@@ -1520,14 +1527,14 @@ public static class Ai
     static (int x, int y, int hits, int allies) BestGrenade(Game g, Unit e, int fx, int fy)
     {
         int bx = -1, by = -1, bestHits = 0, bestAllies = 99;
-        foreach (var p in g.AlivePlayers())
+        foreach (var p in g.SeenPlayers())
         {
             if (p.Downed) continue;   // FUL-7: never AIM at a downed body (a blast aimed at standing soldiers still catches it — AoE stays blind)
             if (Util.TileDist(fx, fy, p.X, p.Y) > Game.GrenadeRange) continue;
             if (!g.Grid.HasLineOfSight(fx, fy, p.X, p.Y)) continue;   // can't blind-lob over walls / through smoke
             if (Util.ChebyDist(fx, fy, p.X, p.Y) <= GrenadeAnim.Radius) continue;  // don't catch the thrower in its own blast
             int hits = 0, allies = 0;
-            foreach (var q in g.AlivePlayers()) if (!q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= GrenadeAnim.Radius) hits++;
+            foreach (var q in g.SeenPlayers()) if (!q.Downed && Util.ChebyDist(p.X, p.Y, q.X, q.Y) <= GrenadeAnim.Radius) hits++;
             foreach (var a in g.AliveEnemies()) if (a != e && Util.ChebyDist(p.X, p.Y, a.X, a.Y) <= GrenadeAnim.Radius) allies++;
             if (hits > bestHits || (hits == bestHits && allies < bestAllies))
             { bestHits = hits; bestAllies = allies; bx = p.X; by = p.Y; }
