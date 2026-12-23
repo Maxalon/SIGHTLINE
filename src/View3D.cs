@@ -848,7 +848,7 @@ public static partial class View3D
         g.Levels = true;
         for (int x = 14; x <= 16; x++) for (int y = 1; y <= 3; y++) g.Height[x, y] = 3;
         g.Height[13, 2] = 2; g.Ways[13, 2] = WayUp.RampE; g.Ways[12, 2] = WayUp.None;
-        g.Ways[2, 3] = WayUp.RampE; g.Ways[7, 3] = WayUp.RampW; g.Ways[4, 1] = WayUp.RampS; g.Ways[4, 5] = WayUp.RampN;
+        g.Ways[2, 2] = WayUp.RampE; g.Ways[2, 3] = WayUp.RampE; g.Ways[2, 4] = WayUp.RampE; g.Ways[7, 3] = WayUp.RampW; g.Ways[4, 1] = WayUp.RampS; g.Ways[4, 5] = WayUp.RampN;
         float Top(int x, int y, float px, float pz)
         {
             var (dx, dy) = Grid.WayDir(g.WayAt(x, y));
