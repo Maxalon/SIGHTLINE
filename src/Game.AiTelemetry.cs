@@ -24,6 +24,8 @@ public partial class Game
     readonly HashSet<Unit> _teleEngaged = new();   // hostiles that took at least one act this mission
     int _teleTurn = -1;
 
+    internal int TurnNumber => _turnCount;
+
     /// The planner, timed when the telemetry asks for it.
     EnemyPlan PlanEnemy(Unit e)
     {

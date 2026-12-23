@@ -453,6 +453,10 @@ public static class Program
         // See docs/measurements/p10/ for the CRN round and docs/DEVLOG.md §THE HELD LANE.
         string aiLaneEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AILANE");
         if (aiLaneEnv == "1") Game.AiLane = true; else if (aiLaneEnv == "0") Game.AiLane = false;
+        // SIGHTLINE_AIGUNS=0/1: the planner prices a tile's exposure to EVERY soldier's gun, not only
+        // the nearest one's. =0 restores. src/Ai.Doctrine.cs.
+        string aiGunsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIGUNS");
+        if (aiGunsEnv == "1") Ai.AllGuns = true; else if (aiGunsEnv == "0") Ai.AllGuns = false;
         // P10, PRICED AND NOT SPENT — SIGHTLINE_DECLINEWATCH=<ratio> overrides Ai.DeclineWatchRatio
         // (shipped 0.45), the bar a hostile's marginal shot must clear before it drops the shot for
         // a watch. ROADMAP's standing claim was that a real lane would justify raising it. Unset =
@@ -2722,6 +2726,7 @@ public static class Program
         foreach (var (hook, run) in new (string, Func<string>)[]
         {
             ("SIGHTLINE_REFBOTTEST", Game.RefBotSelfTest),
+            ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
         })
         {
             if (Environment.GetEnvironmentVariable(hook) != "1") continue;

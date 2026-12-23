@@ -649,6 +649,8 @@ public static partial class Ai
         var activeAllies = new List<Unit>();
         foreach (var a in g.AliveEnemies()) if (a != e && a.Active) activeAllies.Add(a);
 
+        bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
+
         foreach (var (tx, ty, c) in reach)
         {
             int actionsToReach = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
@@ -802,7 +804,8 @@ public static partial class Ai
             // ranks targets by `val` exactly as before.
             if (shoot != null)
                 score += routing ? bestHit * 0.25f : ShotTileValue(bestHit, shootHit);
-            score += cover.Level * 18;                           // value cover
+            score += cover.Level * 18;   // value cover
+            if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
             score += g.Grid.HeightAt(tx, ty) * 14;               // seize the high ground
             if (cover.Flanked) score -= 25;
             score -= actionsToReach * 6;                         // prefer cheaper moves slightly

@@ -122,4 +122,60 @@ public partial class Game
         finally { BoardCurve = savedCurve; Vision.Enabled = savedVision; Util.Reseed(0); }
         return fails.Count == 0 ? "REFBOTTEST: PASS" : "REFBOTTEST: FAIL " + string.Join(" | ", fails);
     }
+
+    // ══════════════════ planner censuses on real boards ══════════════════
+    /// Stage real mid-run boards, put the squad `gap` columns short of the hostiles, wake everybody
+    /// and hand each hostile's plan to `read`.
+    static int PlanCensus(int boards, bool near, Action<Game, Unit, EnemyPlan> read)
+    {
+        int n = 0;
+        for (int s = 0; s < boards; s++)
+        {
+            var g = StageMission("greedy", 4, 70000 + s, Objective.Eliminate);
+            foreach (var e in g.Enemies) { e.Alert = AlertLevel.Alert; e.ActionsLeft = 2; }
+            if (near)   // the squad spread out in the middle of the board, under the hostiles' guns
+            {
+                int i = 0; var lead = g.Enemies.First(e => e.Alive);
+                foreach (var p in g.Players)
+                {
+                    int wx = Math.Max(1, lead.X - 7 + i % 2), wy = Math.Clamp(lead.Y - 6 + 4 * i, 0, g.Grid.H - 1); i++;
+                    var spot = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(k => (x: k % g.Grid.W, y: k / g.Grid.W))
+                        .Where(t => g.Grid.IsFloor(t.x, t.y) && !g.IsOccupiedByOther(t.x, t.y, p))
+                        .OrderBy(t => Util.TileDist(t.x, t.y, wx, wy)).First();
+                    p.X = spot.x; p.Y = spot.y; p.SyncPos();
+                }
+            }
+            g.SquadConcealed = false;
+            g.PlanEnemySquad();
+            foreach (var e in g.Enemies) if (e.Alive) { Util.Reseed(9000 + n++); read(g, e, Ai.Plan(g, e)); }
+        }
+        return n;
+    }
+
+    /// SIGHTLINE_AIGUNSTEST — hostiles stop standing in the open to guns other than the nearest.
+    public static string AiGunsSelfTest()
+    {
+        bool curve = BoardCurve, vis = Vision.Enabled, lever = Ai.AllGuns; var fails = new List<string>();
+        try
+        {
+            int Open(bool on)
+            {
+                Ai.AllGuns = on; int open = 0;
+                PlanCensus(30, true, (g, e, p) =>
+                {
+                    if (Ai.AcceptsFire(e)) return;   // rushers trade safety for reach on purpose
+                    var (x, y) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
+                    var near = g.Players.OrderBy(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)).First();
+                    open += g.Players.Count(q => q != near && Util.TileDist(q.X, q.Y, x, y) <= q.Weapon.MaxRange
+                        && g.Grid.HasLineOfSight(q.X, q.Y, x, y) && g.Grid.GetCover(x, y, q.X, q.Y).Level == 0);
+                });
+                return open;
+            }
+            int was = Open(false), now = Open(lever);
+            if (was < 40) fails.Add($"vacuous: only {was} open guns in the control");
+            if (now > was * 0.75) fails.Add($"open guns {was} -> {now}, want at least a quarter fewer (SIGHTLINE_AIGUNS)");
+        }
+        finally { BoardCurve = curve; Vision.Enabled = vis; Ai.AllGuns = lever; Util.Reseed(0); }
+        return fails.Count == 0 ? "AIGUNSTEST: PASS" : "AIGUNSTEST: FAIL " + string.Join(" | ", fails);
+    }
 }
