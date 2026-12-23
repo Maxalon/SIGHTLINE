@@ -20769,3 +20769,22 @@ Focus minus random is -1.2 (h0) and -2.5 (h4), so builds are still decoration.
 
 At the merge with wave 4: soldiers standing in a held DEFEND zone and whoever cuts a relay earn objective XP. The two
 waves were measured apart; expect both drops together until steps 4 and 5.
+
+## BOARD READABILITY, SECOND PASS (2026-12-23, base `13d8dbab`)
+
+- **Smoke and fire** were opaque ellipses over the units. They are contours in the 3D pass, drawn under the units. Smoke
+  is fog-gated now, which it was not.
+- **Unscanned ground** shows the board's outline and a faint lattice that reads only size and biome. HOLOTEST (C) stamps
+  cover, walls, a door, a barrel and a rift under the fog and demands 0 changed pixels.
+- **Doors** are open frames over a lit threshold; a low wall in line with a high one is a window. A wall or high cover in
+  front of a unit, the pointed tile, the path or an objective keeps only its outline.
+- **Colour:** ARID is paler, MAGMA's floor is cooled basalt so threat plates show, barrels are fuel drums.
+- **Eight objective models** from `tools/props/kit.py`, civilian machinery only.
+- **"THEY EXPECT YOU HERE":** a dashed ring where a pod believes the squad to be. For a pod out of sight it is frozen at
+  what the pod knew when last on screen and expires after 3 rounds (MARKERTEST D).
+- **Zones:** contested is striped, taken is cross-hatched; the ward ring breaks up while failing. Decided: the zone's
+  state is known to the player even when the hostile inside is unseen, because it is the rule being scored.
+
+New hooks: `SIGHTLINE_STAGE` stages a board state for a shot; `SIGHTLINE_DRAWNPLAY=1` with autoplay draws across a change
+of mission and is in the sweep. Frame cost on llvmpipe 97 -> 102 CPU ms (n=6 each), inside the noise. Not seen on a
+real GPU.

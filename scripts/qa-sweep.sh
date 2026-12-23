@@ -417,6 +417,21 @@ if [ "$_autofail" = 1 ]; then
   echo "   (Game.AutoMaxRunTurns + the within-turn idle guard) says this is unreachable;"
   echo "   if it fired, something regressed. DO NOT MERGE."
 fi
+# The three above draw nothing, so a crash in a frame only a player sees passes them. This one draws, as
+# the player has it (scan layer, post-FX), across a change of mission. Half a minute on llvmpipe. Seeds are
+# tried until one gets past its first mission; the balance decides which, and any crash fails at once.
+echo -n "drawn: "
+_drawn=""
+for _s in 7 3 5 11; do
+  _r=$(SIGHTLINE_SEED=$_s SIGHTLINE_DISCOVERY=1 SIGHTLINE_POSTFX=1 SIGHTLINE_AUTOPLAY=1 SIGHTLINE_DRAWNPLAY=1 run | grep -oE "DRAWNPLAY: changes=[0-9]+ drawn=[0-9]+ frame=[0-9]+ mission=[0-9]+" | head -1)
+  echo "${_r:-<no DRAWNPLAY line, seed $_s>}"
+  [ -n "$_r" ] || break
+  case "$_r" in *changes=0*) ;; *) _drawn=1; break ;; esac
+done
+if [ -z "$_drawn" ]; then
+  echo "!! DRAWN AUTOPLAY FAILED - it threw, hung, or no seed reached a second mission. DO NOT MERGE."
+  _autofail=1
+fi
 echo "=== DONE ===   (full per-hook outputs kept under $SWEEP_LOGDIR)"
 # DERIVED, not typed. This footer's number has now been wrong SIX times (41 / 46 / 49 / 51 / 53
 # claimed while a different count ran, and then TWO successive "derivations" that were themselves

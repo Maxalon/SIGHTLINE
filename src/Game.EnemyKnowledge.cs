@@ -263,6 +263,27 @@ public partial class Game
         return i < 0 ? path : path.GetRange(0, i);
     }
 
+    /// Where the hostiles in sight believe somebody to be: one entry a pod, with its members the player can
+    /// see. Only positions the player was there for (a soldier's own last seen or heard place, a noise). It
+    /// ends when the pod has looked there and moved on, since where it goes next is its own business.
+    public IEnumerable<(int x, int y, bool noise, List<Unit> who)> Suspicions()
+    {
+        foreach (var pod in Enemies.Where(e => e.Alive && e.PodId >= 0 && e.Routed <= 0).GroupBy(e => e.PodId))
+        {
+            var seen = pod.Where(Vision.Shows).ToList();
+            if (seen.Count == 0) continue;
+            var hunting = seen.Where(e => e.Active).ToList();
+            if (AiFog && hunting.Count > 0 && _minds.TryGetValue(pod.Key, out var m) && m.InSight.Count == 0 && m.LastKnown is { } at
+                && (m.Seen.Count > 0 || !HoldLive && m.Searched == 0))
+                yield return (at.x, at.y, false, hunting);
+            else if (hunting.Count == 0 && PatrolsLive && _beats.TryGetValue(pod.Key, out var b) && b.Noise is { } n)
+                yield return (n.x, n.y, true, seen);
+        }
+    }
+
+    /// Where this alerted pod has a soldier in mind, for the picture's own memory of it.
+    public (int x, int y)? PodExpects(int pod) => AiFog && _minds.TryGetValue(pod, out var m) && m.Seen.Count > 0 ? m.LastKnown : null;
+
     /// For the hover card: what this alerted hostile actually knows.
     public bool EnemyIsSearching(Unit e) => AiFog && e.Active && _minds.TryGetValue(e.PodId, out var m) && m.InSight.Count == 0;
 }

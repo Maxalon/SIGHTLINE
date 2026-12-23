@@ -25,7 +25,8 @@ namespace Sightline;
 ///   GLOW    the highest thing on the board; plateaus ramp from GROUND toward it by tier, so height
 ///           reads as a colour gradient as well as a shape (the storeys item will lean on this).
 /// Red/orange stay the HOSTILE's, gold stays the OBJECTIVE's and cyan the SQUAD's — terrain sets
-/// are picked around those: MAGMA keeps its ember in the ground, and its structures glow rose.
+/// are picked around those: MAGMA's ground is cooled basalt, because on a red floor the red threat
+/// plates vanished; its heat is in the vents, and its structures glow rose.
 ///
 /// The tiers keep their meaning: VISIBLE is this set at full strength, scaled by how close the
 /// observer stood (`Vision.Confidence`); REMEMBERED keeps P38/P39's line pass, recoloured from a
@@ -52,13 +53,13 @@ public static partial class View3D
         "ARID" when Pal.Colorblind => AridCb,
         "VERDANT" when Pal.Colorblind => VerdantCb,
         "STEEL"   => new HoloSet(Pal.RGBA(118, 182, 255), Pal.RGBA(176, 150, 255), Pal.RGBA(52, 92, 150),  Pal.RGBA(214, 236, 255)),
-        "ARID"    => new HoloSet(Pal.RGBA(242, 198, 164), Pal.RGBA(140, 214, 196), Pal.RGBA(136, 98, 50),  Pal.RGBA(255, 236, 190)),
+        "ARID"    => new HoloSet(Pal.RGBA(240, 218, 172), Pal.RGBA(140, 214, 196), Pal.RGBA(118, 98, 70),  Pal.RGBA(255, 236, 190)),
         "TUNDRA"  => new HoloSet(Pal.RGBA(196, 238, 255), Pal.RGBA(126, 160, 255), Pal.RGBA(70, 116, 150), Pal.RGBA(240, 250, 255)),
         "VERDANT" => new HoloSet(Pal.RGBA(118, 236, 140), Pal.RGBA(110, 200, 255), Pal.RGBA(44, 112, 66),  Pal.RGBA(206, 255, 196)),
-        "ASH"     => new HoloSet(Pal.RGBA(224, 212, 204), Pal.RGBA(130, 200, 210), Pal.RGBA(96, 84, 80),   Pal.RGBA(255, 240, 228)),
+        "ASH"     => new HoloSet(Pal.RGBA(198, 198, 206), Pal.RGBA(130, 200, 210), Pal.RGBA(96, 84, 80),   Pal.RGBA(255, 240, 228)),
         "VOID"    => new HoloSet(Pal.RGBA(196, 140, 255), Pal.RGBA(110, 226, 236), Pal.RGBA(84, 56, 136), Pal.RGBA(236, 210, 255)),
         "NEON"    => new HoloSet(Pal.RGBA(76, 244, 232),  Pal.RGBA(255, 108, 204), Pal.RGBA(30, 104, 116), Pal.RGBA(206, 255, 250)),
-        "MAGMA"   => new HoloSet(Pal.RGBA(216, 134, 186), Pal.RGBA(150, 176, 255), Pal.RGBA(128, 52, 30), Pal.RGBA(255, 236, 200)),
+        "MAGMA"   => new HoloSet(Pal.RGBA(216, 134, 186), Pal.RGBA(150, 176, 255), Pal.RGBA(84, 62, 82), Pal.RGBA(255, 236, 200)),
         _         => new HoloSet(Pal.RGBA(118, 182, 255), Pal.RGBA(176, 150, 255), Pal.RGBA(52, 92, 150),  Pal.RGBA(214, 236, 255)),
     };
 
@@ -74,6 +75,7 @@ public static partial class View3D
     /// sets it clears it on the same straight line.
     const int HoloOff = 0, HoloLines = 1, HoloFill = 2, HoloDepth = 3;
     static int _holoPass;
+    static bool _holoGlass;             // this prop stands in front of something: outline only
     static Color _holoCol;
 
     /// How opaque a structure's body is, before the per-face tone below. The body makes a wall read
@@ -119,7 +121,9 @@ public static partial class View3D
     }
 
     /// A box as outline plus near creases; its three hidden edges are not drawn.
-    static void BoxLines(Vector3 c, float w, float h, float d, Color outline, Color crease)
+    /// `cut` leaves out end faces that touch the next piece of the same wall.
+    const int CutX0 = 1, CutX1 = 2, CutZ0 = 4, CutZ1 = 8;
+    static void BoxLines(Vector3 c, float w, float h, float d, Color outline, Color crease, int cut = 0)
     {
         var e = ToCam;
         bool px = e.X > 0.001f, nx = e.X < -0.001f, pz = e.Z > 0.001f, nz = e.Z < -0.001f;
@@ -127,6 +131,8 @@ public static partial class View3D
         void L(bool f, bool g, float ax, float ay, float az, float bx, float by, float bz)
         {
             if (!f && !g) return;
+            if ((cut & CutX0) != 0 && ax == x0 && bx == x0 || (cut & CutX1) != 0 && ax == x1 && bx == x1
+                || (cut & CutZ0) != 0 && az == z0 && bz == z0 || (cut & CutZ1) != 0 && az == z1 && bz == z1) return;
             Wire.Stroke(new Vector3(ax, ay, az), new Vector3(bx, by, bz), f != g ? Wire.OutlinePx : Wire.CreasePx, f != g ? outline : crease);
         }
         L(true, nz, x0, y1, z0, x1, y1, z0); L(true, pz, x0, y1, z1, x1, y1, z1);
@@ -138,14 +144,14 @@ public static partial class View3D
     }
 
     /// The faces of a box the camera can see, each at its own tone.
-    static void BoxFill(Vector3 c, float w, float h, float d, Color col, float a)
+    static void BoxFill(Vector3 c, float w, float h, float d, Color col, float a, int cut = 0)
     {
         var e = ToCam;
         float x0 = c.X - w * 0.5f, x1 = c.X + w * 0.5f, y0 = c.Y - h * 0.5f, y1 = c.Y + h * 0.5f, z0 = c.Z - d * 0.5f, z1 = c.Z + d * 0.5f;
         float x = e.X >= 0f ? x1 : x0, z = e.Z >= 0f ? z1 : z0;
         Quad(new(x0, y1, z0), new(x0, y1, z1), new(x1, y1, z1), new(x1, y1, z0), Fade(col, a * ToneTop));
-        if (MathF.Abs(e.X) > 0.001f) Quad(new(x, y0, z0), new(x, y1, z0), new(x, y1, z1), new(x, y0, z1), Fade(col, a * ToneX));
-        if (MathF.Abs(e.Z) > 0.001f) Quad(new(x0, y0, z), new(x0, y1, z), new(x1, y1, z), new(x1, y0, z), Fade(col, a * ToneZ));
+        if (MathF.Abs(e.X) > 0.001f && (cut & (e.X > 0f ? CutX1 : CutX0)) == 0) Quad(new(x, y0, z0), new(x, y1, z0), new(x, y1, z1), new(x, y0, z1), Fade(col, a * ToneX));
+        if (MathF.Abs(e.Z) > 0.001f && (cut & (e.Z > 0f ? CutZ1 : CutZ0)) == 0) Quad(new(x0, y0, z), new(x0, y1, z), new(x1, y1, z), new(x1, y0, z), Fade(col, a * ToneZ));
     }
 
     /// One tile of raised ground, drawn as part of its PLATEAU: faces and edges only where the
@@ -222,12 +228,13 @@ public static partial class View3D
     static void HoloPlate(Grid g)
     {
         var hs = HS;
+        HoloBackdrop(g);
         Color plateHot = Pal.Mix(Pal.Bg, hs.Ground, 0.30f), plateCold = Pal.Mix(Pal.Bg, hs.Ground, 0.12f);
         for (int y = 0; y < g.H; y++)
             for (int x = 0; x < g.W; x++)
             {
-                if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) continue;
                 byte st = Vision.At(x, y); if (st == Vision.Unseen) continue;
+                if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) { GroundQuad(x, y, -0.01f, 0f, Pal.Bg); continue; }
                 float conf = Vision.Confidence(x, y);
                 var c = st == Vision.Visible ? Pal.Mix(plateCold, plateHot, conf) : plateCold;
                 GroundQuad(x, y, 0f, 0f, c);
@@ -264,13 +271,28 @@ public static partial class View3D
                     Raylib.DrawLine3D(new Vector3(px, hgt, pz - s), new Vector3(px, hgt, pz + s), rc);
                 }
             }
-        // the plate's own boundary, in the room's key — the projection has an edge
-        var e = Raylib.Fade(hs.Key, 0.26f);
-        Raylib.DrawLine3D(new Vector3(0, 0.03f, 0), new Vector3(g.W, 0.03f, 0), e);
-        Raylib.DrawLine3D(new Vector3(g.W, 0.03f, 0), new Vector3(g.W, 0.03f, g.H), e);
-        Raylib.DrawLine3D(new Vector3(g.W, 0.03f, g.H), new Vector3(0, 0.03f, g.H), e);
-        Raylib.DrawLine3D(new Vector3(0, 0.03f, g.H), new Vector3(0, 0.03f, 0), e);
         if (bound) Wire.End();
+    }
+
+    /// The whole board before anybody has looked at it: where it ends, and an empty lattice to measure
+    /// distance by. It reads the board's SIZE and the biome and nothing else, so it cannot leak; HOLOTEST
+    /// (C) compares it over two different boards. Known ground is drawn over it.
+    static void HoloBackdrop(Grid g)
+    {
+        var hs = HS;
+        const float y = -0.02f;
+        Quad(new(0, y, 0), new(0, y, g.H), new(g.W, y, g.H), new(g.W, y, 0), Pal.Mix(Pal.Bg, hs.Ground, 0.10f));
+        var ink = Pal.Mix(hs.Ground, hs.Key, 0.35f);
+        for (int x = 1; x < g.W; x++) Raylib.DrawLine3D(new(x, y + 0.004f, 0), new(x, y + 0.004f, g.H), Raylib.Fade(ink, x % 5 == 0 ? 0.42f : 0.19f));
+        for (int z = 1; z < g.H; z++) Raylib.DrawLine3D(new(0, y + 0.004f, z), new(g.W, y + 0.004f, z), Raylib.Fade(ink, z % 5 == 0 ? 0.42f : 0.19f));
+        // the rim, heavier at the corners: the projection has an edge
+        var e = Raylib.Fade(hs.Key, 0.34f); var hot = Raylib.Fade(hs.Key, 0.75f);
+        Vector3[] c = { new(0, 0.03f, 0), new(g.W, 0.03f, 0), new(g.W, 0.03f, g.H), new(0, 0.03f, g.H) };
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 a = c[i], b = c[(i + 1) % 4], d = Vector3.Normalize(b - a) * 1.5f;
+            Wire.Stroke(a, b, 2f, e); Wire.Stroke(a, a + d, 3f, hot); Wire.Stroke(b, b - d, 3f, hot);
+        }
     }
 
     static float Hu(int x, int y, int salt) =>
@@ -302,12 +324,18 @@ public static partial class View3D
                     baseY = ht;
                 }
                 var tt = g.Tiles[x, y];
-                if (tt == TileType.HighCover) { _holoCol = HoloStrength(hs.Key, conf); CoverProp(g, x, y, baseY, true, 1f); }
+                if (tt == TileType.HighCover)
+                {
+                    _holoCol = HoloStrength(hs.Key, conf);
+                    _holoGlass = _glassTile.Contains((x, y));
+                    if (!(_holoGlass && pass == HoloDepth)) CoverProp(g, x, y, baseY, true, 1f);
+                    _holoGlass = false;
+                }
                 else if (tt == TileType.LowCover) { _holoCol = HoloStrength(hs.Second, conf); CoverProp(g, x, y, baseY, false, 1f); }
                 if (g.Barrel[x, y])
                 {
-                    _holoCol = HoloStrength(Pal.RGBA(255, 186, 64), conf);   // explosive: hazard amber everywhere
-                    Solid(TileWorld(x, y, baseY + 0.32f), 0.52f, 0.64f, 0.52f, _holoCol, _holoCol);
+                    _holoCol = HoloStrength(BarrelInk, conf);   // explosive: hazard amber everywhere
+                    Drum(TileWorld(x, y, baseY));
                 }
                 _holoPass = HoloOff;
             }
@@ -383,6 +411,7 @@ public static partial class View3D
         void Bodies(int pass)
         {
             HoloObjects(g, pass);
+            if (pass != HoloLines) foreach (var ob in _objects) if (ob.Seen) ObjectProp(ob, g, pass);
             if (g.AnyEdges && Edges.Enabled) { _holoPass = pass; DrawEdgePass(g, false); _holoPass = HoloOff; }
         }
 
@@ -401,8 +430,9 @@ public static partial class View3D
         {
             bool bound = Wire.Begin(g.W, Renderer.NowPublic);
             Bodies(HoloLines);
+            foreach (var ob in _objects) if (ob.Seen) ObjectProp(ob, g, HoloLines);
             if (bound) Wire.End();
-            if (Vision.Enabled) WirePass(g, () => DrawObjects(g, true));
+            if (Vision.Enabled) WirePass(g, () => { DrawObjects(g, true); foreach (var ob in _objects) if (!ob.Seen) ObjectProp(ob, g, HoloOff); });
             if (Vision.Enabled && g.AnyEdges && Edges.Enabled) WirePass(g, () => DrawEdgePass(g, true));
         });
 

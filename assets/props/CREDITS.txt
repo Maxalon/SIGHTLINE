@@ -54,6 +54,14 @@ THE COVER KIT (kit.py): one high and one low prop per biome, 32-132 tris each
   kiosk_high planter_low    NEON       vending kiosk / planter
   cooler_high crucible_low  MAGMA      cooling tower / crucible
 
+THE OBJECTIVE KIT (kit.py, OBJECTIVE): what the missions are about, 60-292 tris each. Civilian plant and
+fittings only; the script names every part.
+  obj_terminal   control-room console       obj_relay      substation transformer (the finale's relays)
+  obj_genset     diesel generator set       obj_cage       holding cell round the captive
+  obj_drive      data drive in its dock     obj_case       document case (the intel cache)
+  obj_padlight   landing-pad edge light     drum_fuel      steel fuel drum (the explosive barrel)
+Originated here, same licence position as the rest of the kit; kit.py's output is byte-reproducible.
+
 CAD SOLIDS (stl2glb.py)
   ahu_high.glb  180 tris   STEEL's high cover: a rooftop air handler
   ahu_low.glb   180 tris   STEEL's low cover: the same unit, lower cabinet

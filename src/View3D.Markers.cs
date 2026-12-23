@@ -390,14 +390,20 @@ public static partial class View3D
             if (u.Suppress > 0) Tag("SUPP", Pal.Good);
             if (u.Routed > 0) Tag("ROUT", Pal.Good);
             else if (g.PodWavering(u)) Tag("WVR", Pal.Suspect);      // one kill from breaking
+            // pointed at: what it is doing. The shot card has no room for it, and it covers the one that says so
+            if (g.HoverValid && g.HoverX == u.X && g.HoverY == u.Y && u.Routed <= 0 && DoingTag(g, u) is { } doing) Tag(doing, u.Active ? Pal.Suspect : Pal.Txt);
             if (u.IsHvtGuard && g.HasHvt && g.Hvt.HvtGuarded) Tag("GUARD", Pal.VipGold);
         }
         var top = new Vector2(b.Plate.X, b.Plate.Y - b.R - 21f);
-        if (g.HasHvt && u == g.Hvt) { Pill(g.Warded(u) ? "WARDED" : "TARGET", top - new Vector2(0, 5f), g.Warded(u) ? Pal.Suspect : Pal.VipGold, centre: true); top.Y -= 22f; }
+        if (g.HasHvt && u == g.Hvt) { Pill(g.Warded(u) ? g.WardFailing ? "WARD FAILING" : "WARDED" : "TARGET", top - new Vector2(0, 5f), g.Warded(u) ? Pal.Suspect : Pal.VipGold, centre: true); top.Y -= 22f; }
         if (u.Team == Team.Enemy && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)
             Pill(u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), top - new Vector2(0, 4f), Pal.Elite, centre: true);
+        if (g.HasLoot && u == g.Carrier) Pill("DRIVE", top, Pal.VipGold, centre: true);
         if (u.IsVip) Pill(g.CaptiveLocked && u == g.Vip ? "CAPTIVE" : u.Name == "CAPTIVE" ? "FREED" : "VIP", top, Pal.VipGold, centre: true);
     }
+
+    static string DoingTag(Game g, Unit u) =>
+        g.EnemyIsSearching(u) ? "SEARCHING" : u.Active || g.DormantDoing(u) is not { } d ? null : d.StartsWith("INV") ? "INVESTIGATING" : "ON PATROL";
 
     /// Who is keeping the target alive: a dashed line from it to each guard in range that is in sight.
     static void DrawGuardLinks(Game g, Camera3D cam)
