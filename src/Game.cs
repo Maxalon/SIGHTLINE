@@ -1125,6 +1125,7 @@ public partial class Game
         BriefLines = Voice.Brief(n, _run.MapSeed, Mission.AppliedLayout, Objective, kf, finale,
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null);
+        if (finale && RelayStage) BriefLines[^1] = "Cut the two relays that feed its ward. Then it comes out, and you kill it.";
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
         // (brief C4 / DESIGN.md 3.B "don't spring state changes with no warning"), so the one card
@@ -1273,7 +1274,7 @@ public partial class Game
     // SABOTAGE: K charge sites, each demolished by one PLANT action (3.8)
     public List<(int x, int y)> SabotageSites = new();
     public HashSet<int> SabotageBlown = new();
-    public bool HasSabotage => Objective == Objective.Sabotage;
+    public bool HasSabotage => Objective == Objective.Sabotage || RelayStage;
     public bool HasHackAction => HasTerminal || HasSabotage || HasLoot;   // B4: GRAB / PASS share the slot
     // EXTRACT (lift-out): on the zone-based extraction objectives, a soldier standing in the
     // evac zone can haul an adjacent ally / VIP / freed captive aboard — pulling them the last
@@ -2192,7 +2193,7 @@ public partial class Game
         }
         if (Objective == Objective.Hack)
             Terminal = plan.Valid && plan.ArenaTerminal ? plan.Terminal.Value : (Grid.W / 2 + 1, Grid.H / 2);
-        if (Objective == Objective.Sabotage)
+        if (HasSabotage)
         {
             if (plan.Valid && plan.ArenaSabotage)
                 foreach (var t in plan.Sabotage) SabotageSites.Add(t);
@@ -2526,7 +2527,7 @@ public partial class Game
             {
                 var kf = Combat.MissionFaction;
                 ShowBanner($"FINALE - KILL THE {Run.FinaleBossName(kf).ToUpperInvariant()}{BiomeMechTag()}", true, Audio.CueFor(Audio.GameEvent.Contact));
-                BannerSub = Run.FinaleKitClause(kf);
+                BannerSub = RelayStage ? "it is warded: cut both relays, then it can be hurt" : Run.FinaleKitClause(kf);
             }
             else ShowBanner($"MISSION {n} - {Biome.Name}{BiomeMechTag()}{facTag}", false);
             StartTutorialMaybe();   // first-run onboarding is a campaign-only feature
@@ -3372,6 +3373,7 @@ public partial class Game
         if (a == null || d == null || !a.Alive || !d.Alive || a.Ammo <= 0) return false;
         if (a.Team == d.Team) return false;
         if (d == Vip && CaptiveLocked) return false;   // the caged captive is invulnerable until freed
+        if (Warded(d)) return false;
         if (Util.TileDist(a.X, a.Y, d.X, d.Y) > a.Weapon.MaxRange) return false;
         // a commanding 2-tier height advantage lets the shooter see over high cover
         bool commanding = Grid.HeightAt(a.X, a.Y) - Grid.HeightAt(d.X, d.Y) >= 2;
@@ -4120,7 +4122,7 @@ public partial class Game
         // but the source-less paths (Burning DoT, shove SLAM/STAGGER collisions) funnel HERE and
         // had no guard: fire or a shove could kill the caged captive, and CheckEnd's Rescue loss
         // requires !CaptiveLocked — an unwinnable, unlosable soft-lock. Guard the funnel itself.
-        if (u == Vip && CaptiveLocked) return;
+        if (u == Vip && CaptiveLocked || WardStops(u)) return;
         u.LastDotSource = label;   // W2: KillUnit's attribution fallback (a DoT death buckets under its cause, not "?")
         u.Hp -= dmg;
         u.Flash = 1f;
@@ -4298,6 +4300,7 @@ public partial class Game
             if (!u.Alive) continue;
             if (u == Vip && CaptiveLocked) continue;             // the caged captive is invulnerable
             if (Util.ChebyDist(u.X, u.Y, bx, by) > BarrelRadius) continue;
+            if (WardStops(u)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             int dmg = BarrelDmg + Util.RandInt(0, 2);
             dmg = Combat.HardenedReduce(u, dmg, crit: false);
@@ -6596,10 +6599,11 @@ public partial class Game
             // site (no free, uncontested sabotage; the squad must hold while it plants all 3).
             HackNoise(SabotageSites[i].x, SabotageSites[i].y);
             var sat = Util.TileCenter(SabotageSites[i].x, SabotageSites[i].y);
-            Fx.PopText(sat + new Vector2(0, -30), "CHARGE SET", Pal.Foe, 20f);
+            Fx.PopText(sat + new Vector2(0, -30), RelayStage ? "RELAY CUT" : "CHARGE SET", Pal.Foe, 20f);
             Fx.Burst(sat, Pal.Accent, 22, 240f, 0.6f, 4.5f, true);
             Fx.AddShake(6f);
             Audio.Cue(Audio.GameEvent.Objective);
+            RelayCut();
             return;
         }
         HackProgress++;
@@ -7180,7 +7184,7 @@ public partial class Game
     void UpdatePressure()
     {
         if (!PressureClockObjective()) { Pressure = 0; Combat.PressureAim = 0; return; }
-        int rung = PressureRungFor(_turnCount);
+        int rung = PressureRungFor(PressureTurn);
         // scale the aim bias up a touch with Heat so the clock keeps teeth on harder rungs
         int heatBump = _run != null && _run.HeatLevel >= 4 ? 1 : 0;
         Combat.PressureAim = rung * (PressureAimPerRung + heatBump);
@@ -7266,7 +7270,7 @@ public partial class Game
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
         foreach (var e in Enemies) if (e.Alive) { BeginEnemyUnitTurn(e); TickStatuses(e); }
-        _aiUnits = AliveEnemies().Where(e => e.Active).ToList();  // dormant/suspicious pods don't act
+        _aiUnits = AliveEnemies().Where(e => e.Active && !Warded(e)).ToList();  // dormant/suspicious pods don't act
         // UNDERTOW W4 — sequenced coordination: act SETUP verbs before FINISHERS. A SAPPER breach or a
         // STRIKER/adjacent shove EXPOSES a soldier; ordering those units first lets the incremental focus
         // recompute in PickNext collapse the pod onto the freshly-exposed target THIS SAME turn. Stable
@@ -7350,6 +7354,7 @@ public partial class Game
         ShowBanner("PLAYER TURN", false);
         MaybeWaveTelegraph();
         CountHold();
+        WardFalls();
         MaybeWithdrawalTrickle();   // B3: the withdrawal is opposed once the asset is reached
     }
 

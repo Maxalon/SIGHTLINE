@@ -458,6 +458,9 @@ public static class Program
         // SIGHTLINE_HOLDGROUND=0/1: DEFEND on a big board is a zone to hold, not a clock. src/Game.Hold.cs.
         string holdEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HOLDGROUND");
         if (holdEnv == "1") Game.HoldGround = true; else if (holdEnv == "0") Game.HoldGround = false;
+        // SIGHTLINE_FINALESTAGES=0/1: two relays to cut before the finale's boss can be hurt. src/Game.Finale.cs.
+        string stagesEnv = Environment.GetEnvironmentVariable("SIGHTLINE_FINALESTAGES");
+        if (stagesEnv == "1") Game.FinaleStages = true; else if (stagesEnv == "0") Game.FinaleStages = false;
         // P10, PRICED AND NOT SPENT — SIGHTLINE_DECLINEWATCH=<ratio> overrides Ai.DeclineWatchRatio
         // (shipped 0.45), the bar a hostile's marginal shot must clear before it drops the shot for
         // a watch. ROADMAP's standing claim was that a real lane would justify raising it. Unset =
@@ -1160,6 +1163,12 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDTEST") == "1")
         {
             Console.WriteLine(Game.HoldSelfTest());
+            return;
+        }
+        // SIGHTLINE_FINALETEST=1 : the finale's two stages. No window. Red with SIGHTLINE_FINALESTAGES=0.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FINALETEST") == "1")
+        {
+            Console.WriteLine(Game.FinaleSelfTest());
             return;
         }
         // SIGHTLINE_BOARDNEUTRALTEST=1 : P56 — board size is NOT a difficulty lever. Builds real

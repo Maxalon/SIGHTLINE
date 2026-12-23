@@ -507,7 +507,9 @@ public static partial class Mission
         // W4 THE SECOND AXIS — pick this mission's deployment SHAPE first: it decides both the
         // squad footprint (below) and every pod's bearing (SpawnEnemies). Pure derivation from
         // (DeckSeed, missionNum): zero RNG draws, so the shared stream is untouched.
-        int shape = DeployFor(DeckSeed, missionNum, EnvelopLegal(evac, terminal, sabotage));
+        // the finale's relays are charge sites, but the mission is still a hunt: same shape, same bodies
+        bool relays = PendingRooms != null && PendingObjective == Objective.Decapitate;
+        int shape = DeployFor(DeckSeed, missionNum, EnvelopLegal(evac, terminal, relays ? null : sabotage));
         AppliedDeploy = shape;
         // P26: the ARENA owns where the squad STANDS when it declared a 'P' table; the deployment
         // SHAPE still owns where the force comes from (AppliedDeploy stays published, so pod
@@ -550,7 +552,7 @@ public static partial class Mission
         // breaks stealth). That triple tax compounds with the full force, so we ease the ENCOUNTER:
         // a lighter hostile force (the loud-tempo IS the difficulty) + covered fighting positions
         // at each site (below) so the split squad can hold.
-        bool sabotageObj = sabotage != null && sabotage.Count > 0;
+        bool sabotageObj = sabotage != null && sabotage.Count > 0 && !relays;
         SpawnEnemies(grid, enemies, missionNum, evacSet, enemyDelta, statDelta, sabotageObj, dmgDelta, defend, defendKeep, shape,
                      rosterTier, midBossSlot, eliteNode, finalApproach, heatStat,
                      ArenaAnchors && plan.Anchors != null && plan.Anchors.Length > 0 ? plan.Anchors : null);

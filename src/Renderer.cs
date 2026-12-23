@@ -136,6 +136,7 @@ public static partial class Renderer
         DrawBannerAuras(g);
         DrawEvac(g);
         DrawHold(g);
+        DrawWard(g);
         DrawTerminal(g);
         DrawSabotage(g);
         DrawIntelCache(g);
@@ -305,7 +306,7 @@ public static partial class Renderer
 
             // FUL-3: a row-0 marker label would sit under the top bar — flip it below the tile.
             float cly = r.Y - 13 < 30 ? r.Y + r.Height + 2 : r.Y - 13;
-            Cfg.Text(blown ? "ARMED" : "CHARGE", new Vector2((int)c.X - 18, (int)cly), 10, 1f, col);
+            Cfg.Text(g.RelayStage ? blown ? "CUT" : "RELAY" : blown ? "ARMED" : "CHARGE", new Vector2((int)c.X - 18, (int)cly), 10, 1f, col);
         }
     }
 

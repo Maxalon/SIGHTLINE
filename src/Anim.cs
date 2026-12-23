@@ -755,6 +755,7 @@ public class GrenadeAnim : Anim
             if (u == g.Vip && g.CaptiveLocked) continue;   // the caged captive is invulnerable
             if (Util.ChebyDist(u.X, u.Y, Tx, Ty) > Radius) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
+            if (g.WardStops(u)) continue;
             int dmg = Util.RandInt(3, 5);
             dmg = Combat.HardenedReduce(u, dmg, crit: false);   // tank: -1 (a blast can't "crit")
             // fragile-unit floor (mirrors Combat.Resolve): a FULL-HP player/VIP can't be deleted

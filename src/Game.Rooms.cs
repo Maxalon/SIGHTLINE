@@ -21,6 +21,7 @@ public partial class Game
     Mission.SitePlan PlanSites(int n, Mission.SitePlan plan)
     {
         Sites = new(); Mission.PendingRooms = null; Mission.PodJobs.Clear();
+        _relays = false; _wardFell = 0; _failing = false;
         if (!RoomsLive) return plan;
         bool envelop = Objective is Objective.Eliminate or Objective.Decapitate or Objective.Defend;
         Sites = Mission.PlanRooms(_run.MapSeed, n, Objective, Grid.W, Grid.H, BiomeIndex,
@@ -38,6 +39,9 @@ public partial class Game
             case Objective.Rescue: case Objective.Steal: plan.Captive = main.Seat; plan.ArenaCaptive = true; break;
             case Objective.Sabotage when Sites.Count >= 3:
                 foreach (var s in Sites) plan.Sabotage.Add(s.Seat);      // one charge in each place
+                plan.ArenaSabotage = true; break;
+            case Objective.Decapitate when FinaleHunt && FinaleStages && Sites.Count >= 3:
+                _relays = true; plan.Sabotage.Add(Sites[1].Seat); plan.Sabotage.Add(Sites[2].Seat);
                 plan.ArenaSabotage = true; break;
             default: plan.Valid = false; break;
         }

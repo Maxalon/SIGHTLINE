@@ -249,4 +249,55 @@ public partial class Game
         return (fails.Count == 0 ? "HOLDTEST: PASS" : "HOLDTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(8)))
             + $" ({boards} boards, {zones} zones, empty zones taken {took}/{tried})";
     }
+
+    /// SIGHTLINE_FINALETEST — two stages on every finale board: reachable relays away from the boss, a boss
+    /// nothing hurts and that does nothing until both are cut, and one that is awake and killable after.
+    public static string FinaleSelfTest()
+    {
+        var fails = new List<string>();
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, lever = FinaleStages; int boards = 0, staged = 0, cuts = 0, near = 0;
+        try
+        {
+            BoardCurve = true;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                int heat = seed % 3 * 4;
+                string Force(Game q) => string.Join(",", q.Enemies.Select(e => e.Cls + e.MaxHp));
+                FinaleStages = false; string was = Force(StageBoard(8000 + seed, Run.MaxMissions, Objective.Decapitate, heat));
+                FinaleStages = lever; var g = StageBoard(8000 + seed, Run.MaxMissions, Objective.Decapitate, heat); boards++;
+                string at = $"seed {seed}";
+                if (!g.RelayStage) continue; staged++;
+                if (Force(g) != was) fails.Add($"{at}: the stages changed the force");
+                var lead = g.Players.First(p => !p.IsVip); var boss = g.Hvt; int hp = boss.Hp;
+                var walk = g.Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
+                if (g.SabotageSites.Count != 2 || g.SabotageSites.Any(t => g.MainSite.Contains(t.x, t.y) || walk[t.x, t.y] < 0)) fails.Add($"{at}: a relay is unreachable or in the boss's place");
+                if (g.SabotageSites.Any(t => Util.TileDist(t.x, t.y, boss.X, boss.Y) < 7)) near++;
+                if (!g.MainSite.Contains(boss.X, boss.Y)) fails.Add($"{at}: the boss is not in the main place");
+                // every road to its hit points, with a soldier standing next to it
+                var spot = g.MainSite.Tiles.FirstOrDefault(t => g.UnitAt(t.x, t.y) == null && Util.ChebyDist(t.x, t.y, boss.X, boss.Y) == 1);
+                lead.Ammo = 4; (lead.X, lead.Y) = spot;
+                if (g.CanTarget(lead, boss)) fails.Add($"{at}: the warded boss can be shot");
+                g.EnvDamage(boss, 5, "BURN", Pal.Foe); g.DetonateBarrel(boss.X, boss.Y);
+                var frag = new GrenadeAnim(lead, boss.X, boss.Y); frag.OnStart(g); for (int k = 0; k < 200 && !frag.Update(g, 0.05f); k++) { }
+                if (boss.Hp != hp || !boss.Alive) fails.Add($"{at}: the warded boss lost {hp - boss.Hp}");
+                foreach (var p in g.Players) { p.Alive = true; p.Downed = false; p.Hp = p.MaxHp; }
+                g._anims.Clear(); if (g.PressureTurn != 0) fails.Add($"{at}: the pressure clock runs in stage 1");
+                foreach (var t in g.SabotageSites.ToList())
+                {
+                    if (!g.RelayStage) { fails.Add($"{at}: one relay was enough"); break; }
+                    (lead.X, lead.Y) = t; lead.ActionsLeft = 2; g.Selected = lead; if (!g.CanHack(lead)) { fails.Add($"{at}: a relay cannot be cut"); break; }
+                    g.DoHack(); g._anims.Clear(); cuts++;
+                }
+                if (g.Warded(boss) != g.WardFailing) fails.Add($"{at}: the ward did not last the round");
+                g.WardFalls(); g._anims.Clear();
+                if (g.RelayStage || !boss.Active) fails.Add($"{at}: the ward did not fall or the boss sleeps on");
+                g.EnvDamage(boss, 1, "BURN", Pal.Foe); if (boss.Hp >= hp && boss.Alive) fails.Add($"{at}: the boss cannot be hurt in stage 2");
+            }
+        }
+        catch (Exception e) { fails.Add($"threw: {e}"); }
+        finally { FinaleStages = lever; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Util.Reseed(0); }
+        if (staged < boards) fails.Add($"{staged} of {boards} finales have two stages (SIGHTLINE_FINALESTAGES)");
+        if (near > boards * 0.1) fails.Add($"{near} boards put a relay within 7 tiles of the boss");
+        return (fails.Count == 0 ? "FINALETEST: PASS" : "FINALETEST: FAIL " + string.Join(" | ", fails.Distinct().Take(8))) + $" ({boards} finales, {staged} staged, {cuts} relays cut, {near} close)";
+    }
 }

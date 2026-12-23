@@ -217,7 +217,7 @@ public partial class Game
             case Objective.Rescue:  if (SmartRescue(u))  return; break;
             case Objective.Steal:   if (SmartSteal(u))   return; break;   // B4
             case Objective.Defend:  if (SmartDefend(u))  return; break;
-            case Objective.Decapitate: if (SmartDecapitate(u)) return; break;
+            case Objective.Decapitate: if (RelayStage && !WardFailing ? SmartSabotage(u) : !RelayStage && SmartDecapitate(u)) return; break;
         }
 
         // ELIMINATE (and the combat-clearing fall-through for every other objective):
@@ -240,7 +240,7 @@ public partial class Game
             if (CanHack(u)) { DoHack(); return true; }
             return TryMoveTowardTile(u, Terminal.x, Terminal.y);
         }
-        if (Objective == Objective.Sabotage)
+        if (HasSabotage)
         {
             if (CanHack(u)) { DoHack(); return true; }     // plants the nearest adjacent charge
             var site = SabotageSites.Where((s, i) => !SabotageBlown.Contains(i))

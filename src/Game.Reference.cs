@@ -233,6 +233,8 @@ public partial class Game
         (int x, int y)? goal = null; float wg = WGoal;
         switch (Objective)
         {
+            case Objective.Decapitate when RelayStage && !WardFailing:
+                goal = SabotageSites.Where((s, i) => !SabotageBlown.Contains(i)).OrderBy(s => squad.Min(p => Util.TileDist(p.X, p.Y, s.x, s.y))).First(); break;
             case Objective.Eliminate:
             case Objective.Decapitate:
             {
@@ -255,7 +257,7 @@ public partial class Game
         float bestV = float.NegativeInfinity; Unit bu = null; (int k, int x, int y, Unit t) act = default;
         foreach (var u in squad)
         {
-            if ((Objective == Objective.Hack || Objective == Objective.Sabotage) && CanHack(u)) { Selected = u; DoHack(); return true; }
+            if ((Objective == Objective.Hack || HasSabotage) && CanHack(u)) { Selected = u; DoHack(); return true; }
             if (CanGrab(u)) { Selected = u; DoGrabOrPass(); return true; }
             int[,] cm;   // the reachable set the game itself shows a player, so the real blockers
             using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2);
@@ -291,7 +293,7 @@ public partial class Game
                 if (u.Ammo > 0)
                     foreach (var e in Enemies)
                     {
-                        if (!e.Alive || (!e.Active && e != Hvt) || Util.TileDist(x, y, e.X, e.Y) > u.Weapon.MaxRange) continue;
+                        if (!e.Alive || Warded(e) || (!e.Active && e != Hvt) || Util.TileDist(x, y, e.X, e.Y) > u.Weapon.MaxRange) continue;
                         if (!Grid.HasLineOfSight(x, y, e.X, e.Y, Grid.HeightAt(x, y) - Grid.HeightAt(e.X, e.Y) >= 2)) continue;
                         float sv = SearchShotValue(u, x, y, e, u.FiredThisTurn && !u.RunGun);
                         float end = -WExposure * Incoming(u, x, y, true, false, sv > 6 && e.Hp <= u.Weapon.DmgMin ? e : null) + g;
