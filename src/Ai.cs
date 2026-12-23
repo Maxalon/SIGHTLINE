@@ -404,7 +404,7 @@ public static partial class Ai
                     if (Util.TileDist(tx, ty, patient.X, patient.Y) > HealRange) continue;
                     if (!g.Grid.HasLineOfSight(tx, ty, patient.X, patient.Y)) continue;
                     var cov = g.Grid.GetCover(tx, ty, nearest.X, nearest.Y);
-                    float s = cov.Level * 18 + g.Grid.HeightAt(tx, ty) * 6 - acts * 6
+                    float s = cov.Level * 18 + Heights.Worth(g.Grid, tx, ty) * 6 - acts * 6
                               + Util.ChebyDist(tx, ty, nearest.X, nearest.Y) * 0.6f  // hang back from the front
                               + Util.RandRange(0f, 3f);
                     if (s > htScore) { htScore = s; ht = (tx, ty); htCost = c; }
@@ -535,7 +535,7 @@ public static partial class Ai
                     if (!g.Grid.CanSee(tx, ty, anchor.X, anchor.Y)) continue;
                     var cov = g.Grid.GetCover(tx, ty, anchor.X, anchor.Y);
                     int dn = Util.ChebyDist(tx, ty, anchor.X, anchor.Y);
-                    float s = cov.Level * 16 + g.Grid.HeightAt(tx, ty) * 8
+                    float s = cov.Level * 16 + Heights.Worth(g.Grid, tx, ty) * 8
                               - Math.Abs(dn - 4) * 1.4f            // a lane is held at a short standoff
                               + Util.RandRange(0f, 2f);
                     if (dn <= 2) s -= 22;                          // never plant in shove/point-blank reach
@@ -807,7 +807,7 @@ public static partial class Ai
             if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
             if (holdPull > 0 && g.InHold(tx, ty)) score += holdPull;      // stand on the ground they came to take
             if (holdPull > HoldPull) score -= Util.TileDist(tx, ty, g.MainSite.Seat.x, g.MainSite.Seat.y) * 4f;   // against its own urge to back off
-            score += g.Grid.HeightAt(tx, ty) * 14;               // seize the high ground
+            score += Heights.Worth(g.Grid, tx, ty) * 14;               // seize the high ground
             if (cover.Flanked) score -= 25;
             score -= actionsToReach * 6;                         // prefer cheaper moves slightly
             if (g.Grid.IsFire(tx, ty)) score -= 60;              // never voluntarily stand in fire (hazards)
@@ -872,7 +872,7 @@ public static partial class Ai
             else if (e.Cls == "SNIPER")                          // kite: hold distance, love height
             {
                 score += Math.Min(distNearest, e.Weapon.MaxRange) * 2.0f;
-                score += g.Grid.HeightAt(tx, ty) * 12;
+                score += Heights.Worth(g.Grid, tx, ty) * 12;
             }
             else if (e.Cls == "MORTAR" && e.Grenades > 0)       // back-line grenadier: hold off, lob frags
             {
@@ -887,7 +887,7 @@ public static partial class Ai
                 // fighting range and uses its gun).
                 int want = Math.Max(3, Game.GrenadeRange - 1);   // ideal standoff ~ grenade range
                 score -= Math.Abs(distNearest - want) * 1.6f;    // settle around the standoff band
-                score += g.Grid.HeightAt(tx, ty) * 8;
+                score += Heights.Worth(g.Grid, tx, ty) * 8;
             }
             else if (e.Cls == "SPOTTER")                        // designator: hang back in cover, stay in contact
             {
@@ -898,7 +898,7 @@ public static partial class Ai
                 int want = 6;                                    // a comfortable observation standoff
                 score -= Math.Abs(distNearest - want) * 1.4f;    // settle around the standoff band
                 score += cover.Level * 16;                       // value cover heavily (it's frail)
-                score += g.Grid.HeightAt(tx, ty) * 10;           // a vantage point reads the field
+                score += Heights.Worth(g.Grid, tx, ty) * 10;           // a vantage point reads the field
                 if (nearest != null && g.Grid.HasLineOfSight(tx, ty, nearest.X, nearest.Y))
                     score += 10;                                 // stay in contact to keep painting
                 if (distNearest <= 2) score -= 24;               // never let the squad close on it
@@ -916,7 +916,7 @@ public static partial class Ai
                 int want = Math.Max(3, Game.ItemRange - 2);      // sit within throwing range of the squad's lane
                 score -= Math.Abs(distNearest - want) * 1.4f;    // settle around the standoff band
                 score += cover.Level * 16;                       // value cover heavily (it's frail)
-                score += g.Grid.HeightAt(tx, ty) * 8;
+                score += Heights.Worth(g.Grid, tx, ty) * 8;
                 if (nearest != null && g.Grid.HasLineOfSight(tx, ty, nearest.X, nearest.Y))
                     score += 10;                                 // must SEE the lane it means to screen
                 if (distNearest <= 2) score -= 22;               // never let the squad close on it
@@ -1227,13 +1227,16 @@ public static partial class Ai
                     if (p.Cls == "VIP") continue;                                  // never shove the asset
                     if (!g.Grid.Near(bestTile.x, bestTile.y, p.X, p.Y, 1)) continue;   // adjacent only
                     var cur = g.Grid.GetCover(p.X, p.Y, bestTile.x, bestTile.y);
-                    if (cur.Level == 0) continue;                                  // already exposed -> just shoot it
                     int sdx = Math.Sign(p.X - bestTile.x), sdy = Math.Sign(p.Y - bestTile.y);
                     int nx = p.X + sdx, ny = p.Y + sdy;
+                    // off a roof or down a bluff: two damage, its watch and its ground, whatever its cover
+                    if (g.Grid.Levels && g.Grid.Push(p.X, p.Y, sdx, sdy, out int fall) && fall >= 2 && !g.IsOccupiedByOther(nx, ny, p))
+                    { plan.ShoveTarget = p; plan.ShootTarget = null; break; }
+                    if (cur.Level == 0) continue;                                  // already exposed -> just shoot it
                     bool inb = g.Grid.InBounds(nx, ny);
-                    bool slides = inb && g.Grid.IsFloor(nx, ny)
+                    bool slides = inb && g.Grid.Push(p.X, p.Y, sdx, sdy, out _)
                                   && g.Grid.GetCover(nx, ny, bestTile.x, bestTile.y).Level < cur.Level;  // shove exposes it
-                    bool pinned = !inb || !g.Grid.IsFloor(nx, ny);                                        // pinned -> collision
+                    bool pinned = !inb || !g.Grid.Push(p.X, p.Y, sdx, sdy, out _);                                      // pinned -> collision
                     if (slides || pinned)
                     {
                         plan.ShoveTarget = p;

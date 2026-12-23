@@ -112,7 +112,7 @@ public static partial class Mission
                     if (g.HasLineOfSight(t.x, t.y, d.x, d.y)) sees++;
                 }
                 float v = cover / Math.Max(1, s.Doors.Count) * 3f + (cover > 0 ? 2.5f : 0f) + Math.Min(2, sees) * 1.6f - Util.TileDist(t.x, t.y, s.Seat.x, s.Seat.y) * 0.45f
-                          + g.HeightAt(t.x, t.y) * 0.6f + (Util.Hash3(t.x, t.y, s.X * 40 + s.Y) & 255) / 255f * 0.8f;
+                          + g.HeightAt(t.x, t.y) * 0.6f + (s.Roof && Four.Any(f => g.InBounds(t.x + f.dx, t.y + f.dy) && g.HeightAt(t.x + f.dx, t.y + f.dy) < g.HeightAt(t.x, t.y)) ? 2.5f : 0f) + (Util.Hash3(t.x, t.y, s.X * 40 + s.Y) & 255) / 255f * 0.8f;
                 return (t, v);
             }).OrderByDescending(p => p.v).ThenBy(p => p.t.x * 100 + p.t.y).Select(p => p.t).ToList();
         var pick = new List<(int x, int y)>();

@@ -592,7 +592,7 @@ public class ShotAnim : Anim
         {
             float w = Util.Clamp(_t / fireAt, 0f, 1f);           // 0 -> 1 across the wind-up
             var dir0 = Vector2.Normalize(D.Pos - A.Pos + new Vector2(0.001f, 0f));
-            Vector2 mouth = A.Pos + dir0 * 16f;
+            Vector2 mouth = A.Pos + dir0 * 16f + View3D.Lift(A.Pos);
             float gr = 1.5f + 4.5f * w * w;                      // accelerates as fire nears
             Raylib.DrawCircleV(mouth, gr, Raylib.Fade(Pal.Accent, 0.10f + 0.35f * w));
             Raylib.DrawCircleV(mouth, gr * 0.45f, Raylib.Fade(Pal.RGBA(255, 250, 235), 0.20f + 0.5f * w));
@@ -603,7 +603,7 @@ public class ShotAnim : Anim
         {
             float k = 1f - (_t - fireAt) / (beamEnd - fireAt);
             var dir = Vector2.Normalize(D.Pos - A.Pos + new Vector2(0.001f, 0f));
-            Vector2 start = A.Pos + dir * 16f;
+            Vector2 start = A.Pos + dir * 16f + View3D.Lift(A.Pos), end = _impact + View3D.Lift(_impact);
             // graze fires a dimmer beam than a solid hit (reinforces the lighter "GRAZE" read);
             // a crit's tracer runs a touch hotter/thicker.
             Color beam = Res.Hit ? (Res.Graze ? Pal.RGBA(165, 175, 195) : Pal.Accent) : Pal.RGBA(170, 180, 195);
@@ -613,9 +613,9 @@ public class ShotAnim : Anim
             // a wide outer glow (fades along the beam) -> a bright saturated core -> a hot,
             // now-thicker white centre held at full alpha for the length of the beam so the
             // luma stays above the (lowered) knee end-to-end, not just at the muzzle.
-            Raylib.DrawLineEx(start, _impact, (7f * k + 1.2f) * wide, Raylib.Fade(beam, k * 0.34f));
-            Raylib.DrawLineEx(start, _impact, (4f * k + 0.8f) * wide, Raylib.Fade(beam, k));
-            Raylib.DrawLineEx(start, _impact, (2.2f * k + 0.9f) * wide, Raylib.Fade(Pal.RGBA(255, 255, 255), 0.55f + k * 0.45f));
+            Raylib.DrawLineEx(start, end, (7f * k + 1.2f) * wide, Raylib.Fade(beam, k * 0.34f));
+            Raylib.DrawLineEx(start, end, (4f * k + 0.8f) * wide, Raylib.Fade(beam, k));
+            Raylib.DrawLineEx(start, end, (2.2f * k + 0.9f) * wide, Raylib.Fade(Pal.RGBA(255, 255, 255), 0.55f + k * 0.45f));
             // muzzle snap: a quick bright flash-disc at the barrel, biggest at the instant of fire.
             // W5: a bigger, hotter crack (the bloom haloes it) so the shot lands with weight.
             float snap = k * k;       // front-loaded so it cracks then vanishes
@@ -667,9 +667,9 @@ public class BarrelShotAnim : Anim
         {
             float k = 1f - (_t - Fire) / (BeamEnd - Fire);
             var dir = Vector2.Normalize(_to - A.Pos + new Vector2(0.001f, 0f));
-            Vector2 start = A.Pos + dir * 16f;
-            Raylib.DrawLineEx(start, _to, 5.5f * k + 0.8f, Raylib.Fade(Pal.Accent, k * 0.30f));
-            Raylib.DrawLineEx(start, _to, 3.2f * k + 0.6f, Raylib.Fade(Pal.Accent, k));
+            Vector2 start = A.Pos + dir * 16f + View3D.Lift(A.Pos), end = _to + View3D.Lift(_to);
+            Raylib.DrawLineEx(start, end, 5.5f * k + 0.8f, Raylib.Fade(Pal.Accent, k * 0.30f));
+            Raylib.DrawLineEx(start, end, 3.2f * k + 0.6f, Raylib.Fade(Pal.Accent, k));
             float snap = k * k;
             Raylib.DrawCircleV(start, 9f * snap + 2f, Raylib.Fade(Pal.Accent, snap * 0.85f));
         }
@@ -820,15 +820,15 @@ public class GrenadeAnim : Anim
         {
             float k = (_t - Flight) / (Total - Flight);
             float rad = Util.Lerp(8f, (Radius + 0.5f) * Cfg.Tile, Util.EaseOutQuad(k));
-            Raylib.DrawCircleV(_to, rad, Raylib.Fade(Pal.Accent, (1f - k) * 0.4f));
-            Raylib.DrawRing(_to, rad - 4, rad, 0, 360, 40, Raylib.Fade(Pal.RGBA(255, 230, 190), 1f - k));
+            Raylib.DrawCircleV(_to + View3D.Lift(_to), rad, Raylib.Fade(Pal.Accent, (1f - k) * 0.4f));
+            Raylib.DrawRing(_to + View3D.Lift(_to), rad - 4, rad, 0, 360, 40, Raylib.Fade(Pal.RGBA(255, 230, 190), 1f - k));
         }
     }
 
     // position on the parabolic arc at normalised flight progress k in [0,1].
     Vector2 ArcAt(float k)
     {
-        Vector2 p = Vector2.Lerp(_from, _to, k);
+        Vector2 p = Vector2.Lerp(_from + View3D.Lift(_from), _to + View3D.Lift(_to), k);
         p.Y -= MathF.Sin(k * MathF.PI) * 70f;
         return p;
     }
@@ -899,13 +899,13 @@ public abstract class LobAnim : Anim
         {
             float k = (_t - Flight) / (Total - Flight);
             float rad = Util.Lerp(8f, (BlastRadius + 0.5f) * Cfg.Tile, Util.EaseOutQuad(k));
-            Raylib.DrawCircleV(_to, rad, Raylib.Fade(Tint, (1f - k) * 0.4f));
+            Raylib.DrawCircleV(_to + View3D.Lift(_to), rad, Raylib.Fade(Tint, (1f - k) * 0.4f));
         }
     }
 
     Vector2 ArcAt(float k)
     {
-        Vector2 p = Vector2.Lerp(_from, _to, k);
+        Vector2 p = Vector2.Lerp(_from + View3D.Lift(_from), _to + View3D.Lift(_to), k);
         p.Y -= MathF.Sin(k * MathF.PI) * 64f;
         return p;
     }
@@ -1070,7 +1070,7 @@ public class HealAnim : Anim
     {
         float k = 1f - Util.Clamp(_t / (Apply + 0.18f), 0f, 1f);
         if (k > 0f)
-            Raylib.DrawLineEx(Medic.Pos, Patient.Pos, 2.5f, Raylib.Fade(Pal.Good, 0.2f + 0.6f * k));
+            Raylib.DrawLineEx(Medic.Pos + View3D.Lift(Medic.Pos), Patient.Pos + View3D.Lift(Patient.Pos), 2.5f, Raylib.Fade(Pal.Good, 0.2f + 0.6f * k));
     }
 }
 

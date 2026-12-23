@@ -7283,6 +7283,7 @@ public partial class Game
 
     void EndPlayerTurn()
     {
+        TeleHigh();
         using var _t = Truth();
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.

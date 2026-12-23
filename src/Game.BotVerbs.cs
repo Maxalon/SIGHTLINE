@@ -156,14 +156,15 @@ public partial class Game
                         int cd = Util.ChebyDist(t.x, t.y, e.X, e.Y);
                         if (cd == 0 || cd > reach || t.n > u.ActionsLeft - 1) continue;
                         bool stay = (t.x, t.y) == (ox, oy);
-                        if (stay && !GrappleTargetOk(u, e)) continue;
+                        if (stay && !GrappleTargetOk(u, e) || Grid.Levels && !Grid.Near(t.x, t.y, e.X, e.Y, reach)) continue;
                         int ex = e.X, ey = e.Y, hp = e.Hp; bool ow = e.OnOverwatch, hk = e.Hunkered;
                         int nx = ex + Math.Sign(t.x - ex), ny = ey + Math.Sign(t.y - ey);
-                        bool slides = Grid.IsFloor(nx, ny) && (nx, ny) != (t.x, t.y)
+                        bool slides = Grid.Push(ex, ey, nx - ex, ny - ey, out int fall) && (nx, ny) != (t.x, t.y)
                                       && !Players.Any(p => p != u && p.Alive && p.X == nx && p.Y == ny)
                                       && !Enemies.Any(o => o != e && o.Alive && o.X == nx && o.Y == ny);
                         int dmg = (slides ? 0 : Combat.ShoveCollisionDamage) + (u.HasSpec(Spec.Breacher) ? Combat.ShoveCollisionDamage : 0);
                         float v = dmg > 0 ? HitValue(e, dmg) : 0;
+                        if (slides && fall > 0) v += HitValue(e, Math.Min(fall, hp - 1));
                         if (ow) v += 1.6f;                                    // the mirror of what holding a watch is worth
                         if (slides && Grid.IsFire(nx, ny)) v += HitValue(e, Unit.BurnDamage);
                         u.X = t.x; u.Y = t.y;

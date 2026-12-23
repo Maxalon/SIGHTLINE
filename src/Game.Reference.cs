@@ -161,7 +161,7 @@ public partial class Game
     }
 
     // ══════════════════ the one-step search ══════════════════
-    const float WExposure = 1.6f, WGoal = 0.35f, WKill = 7f, WWake = 6f, WReturn = 2.5f;
+    const float WExposure = 1.6f, WGoal = 0.35f, WKill = 7f, WWake = 6f, WReturn = 2.5f, WHigh = 0.6f;
     readonly Dictionary<(Unit, int, int), int> _wasAt = new();   // tile -> the turn a soldier left it
 
     int _goalKey = -1; Grid _goalGrid; int _goalTurn; int[,] _goalMap;
@@ -284,6 +284,9 @@ public partial class Game
                         float d = Util.TileDist(x, y, e.X, e.Y);
                         if (d <= SightRange && Util.TileDist(u.X, u.Y, e.X, e.Y) > d && Grid.HasLineOfSight(x, y, e.X, e.Y)) { g -= WWake; break; }
                     }
+                    // next turn's shots from up there: the high ground is worth holding, not only shooting from
+                    if (Grid.Levels && Grid.Height[x, y] > 0 && foes.Any(e => Grid.HeightAt(e.X, e.Y) < Grid.Height[x, y]
+                        && Util.TileDist(x, y, e.X, e.Y) <= u.Weapon.MaxRange && Grid.CanSee(x, y, e.X, e.Y))) g += WHigh;
                     // walking back to a tile left in the last three turns is how a soldier paces
                     if (_wasAt.TryGetValue((u, x, y), out int left) && _turnCount - left <= 3) g -= WReturn;
                 }

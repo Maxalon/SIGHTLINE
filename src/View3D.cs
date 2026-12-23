@@ -224,7 +224,7 @@ public static partial class View3D
         float wz = (p.Y + u.HopLift - Cfg.OriginY) / Cfg.Tile;      // undo the fake vertical
         int tx = Util.Clamp((int)MathF.Floor(wx), 0, g.W - 1);
         int tz = Util.Clamp((int)MathF.Floor(wz), 0, g.H - 1);
-        return new Vector3(wx, TierH * g.Height[tx, tz] + u.HopLift / Cfg.Tile, wz);
+        return new Vector3(wx, (g.Levels ? StandY(g, wx, wz) : TierH * g.Height[tx, tz]) + u.HopLift / Cfg.Tile, wz);
     }
 
     /// Frame the whole board for the current pitch/yaw. Orthographic FovY is the VERTICAL extent in
@@ -240,7 +240,7 @@ public static partial class View3D
         float spanX = g.W * cs + g.H * sn;        // screen-horizontal footprint after rotation
         float spanZ = g.W * sn + g.H * cs;        // footprint running away from the camera
         // Depth compresses by sin(pitch) on screen; add headroom for the tallest geometry.
-        float needV = spanZ * MathF.Sin(pitch) + (HighH + TierH * 2f) * MathF.Cos(pitch) + 1.0f;
+        float needV = spanZ * MathF.Sin(pitch) + (HighH + TierH * (g.Levels ? Heights.Max : 2)) * MathF.Cos(pitch) + 1.0f;
         float needH = spanX + 1.0f;
         // A — THE HUD BAND. With the projected view as the default, "the whole board framed" has
         // to mean framed where it can be READ: between the top bar and the action bar, not under
@@ -701,6 +701,8 @@ public static partial class View3D
                           Known(Biomed(Pal.HighSide), vf), Known(Biomed(((x + y) & 1) == 0 ? Pal.HighA : Pal.HighB), vf));
                     baseY = ht;
                 }
+                if (_wire && Holo && g.WayAt(x, y) != WayUp.None)
+                { if (g.IsRamp(x, y)) RampTile(g, x, y, WireTint(_wireDim), wire: true); else Ladder(g, x, y, WireTint(_wireDim)); }
 
                 var t = g.Tiles[x, y];
                 if (t == TileType.LowCover) CoverProp(g, x, y, baseY, false, vf);
@@ -777,7 +779,7 @@ public static partial class View3D
     {
         if (!g.InBounds(x, y)) return 0f;
         if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) return 0f;
-        float h = TierH * g.Height[x, y];
+        float h = GroundY(g, x, y);
         var t = g.Tiles[x, y];
         if (t == TileType.LowCover) h += LowH;
         else if (t == TileType.HighCover) h += HighH;
@@ -842,17 +844,27 @@ public static partial class View3D
         for (int x = 11; x <= 13; x++) for (int y = 6; y <= 7; y++) g.Height[x, y] = 2;
         g.Height[8, 2] = 2; g.Height[8, 9] = 1; g.Height[0, 5] = 1; g.Height[g.W - 1, 3] = 2;
         g.Height[5, 0] = 2; g.Height[9, g.H - 1] = 2; g.Height[0, 0] = 1; g.Height[g.W - 1, g.H - 1] = 1;
+        // the third level and ramps running all four ways: a sloped top is picked where it is drawn
+        g.Levels = true;
+        for (int x = 14; x <= 16; x++) for (int y = 1; y <= 3; y++) g.Height[x, y] = 3;
+        g.Height[13, 2] = 2; g.Ways[13, 2] = WayUp.RampE; g.Ways[12, 2] = WayUp.None;
+        g.Ways[2, 3] = WayUp.RampE; g.Ways[7, 3] = WayUp.RampW; g.Ways[4, 1] = WayUp.RampS; g.Ways[4, 5] = WayUp.RampN;
+        float Top(int x, int y, float px, float pz)
+        {
+            var (dx, dy) = Grid.WayDir(g.WayAt(x, y));
+            return TierH * (g.Height[x, y] + (dx == 0 && dy == 0 ? 0f : 0.5f + (px - x - 0.5f) * dx + (pz - y - 0.5f) * dy));
+        }
 
         // The nearest column between this tile's top centre and the camera, or the tile itself.
         (int x, int y) Seen(int x, int y, Vector3 toCam)
         {
-            var from = TileWorld(x, y, TierH * g.Height[x, y]);
+            var from = TileWorld(x, y, Top(x, y, x + 0.5f, y + 0.5f));
             var hit = (x, y);
-            for (float t = 0.002f; from.Y + toCam.Y * t <= TierH * 2f + 0.01f; t += 0.002f)
+            for (float t = 0.002f; from.Y + toCam.Y * t <= TierH * Heights.Max + 0.01f; t += 0.002f)
             {
                 var q = from + toCam * t;
                 int qx = (int)MathF.Floor(q.X), qy = (int)MathF.Floor(q.Z);
-                if ((qx, qy) != (x, y) && g.InBounds(qx, qy) && q.Y < TierH * g.Height[qx, qy]) hit = (qx, qy);
+                if ((qx, qy) != (x, y) && g.InBounds(qx, qy) && q.Y < Top(qx, qy, q.X, q.Z)) hit = (qx, qy);
             }
             return hit;
         }
@@ -886,7 +898,7 @@ public static partial class View3D
             for (int y = 0; y < g.H; y++)
                 for (int x = 0; x < g.W; x++)
                 {
-                    var screen = ToScreen(TileWorld(x, y, TierH * g.Height[x, y]), cam);
+                    var screen = ToScreen(TileWorld(x, y, Top(x, y, x + 0.5f, y + 0.5f)), cam);
                     var (ex, ey) = Seen(x, y, Vector3.Normalize(cam.Position - cam.Target));
                     checkedTiles++;
                     if (g.Height[x, y] > 0) raisedTiles++;
@@ -900,6 +912,17 @@ public static partial class View3D
             // picker that clamps makes the whole HUD margin act like a live board click.
             var far = ToScreen(new Vector3(g.W + 25f, 0f, g.H + 25f), cam);
             if (PickTile(g, far, cam, out _, out _)) fails.Add($"{tag}: a point off the board picked a tile");
+        }
+
+        // ground nobody has scanned is picked as it is drawn: flat
+        {
+            bool on = Vision.Enabled; Vision.Enabled = true; Vision.Reset(g); _capOf = null;
+            PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = 1f; Pan = Vector2.Zero;
+            var cam = MakeCamera(g, (float)Cfg.ScreenW / Cfg.ScreenH); int bad = 0;
+            for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++)
+                if (!PickTile(g, ToScreen(TileWorld(x, y), cam), cam, out int px, out int py) || (px, py) != (x, y)) bad++;
+            if (bad > 0) fails.Add($"the pointer feels hidden hills: {bad} unscanned tiles are not picked as flat ground");
+            Vision.Enabled = on;
         }
 
         if (hiddenTiles == 0) fails.Add("no camera state hid a tile behind a plateau — the occlusion half tests nothing");
@@ -1194,19 +1217,20 @@ public static partial class View3D
         if (d.Y > -1e-6f) return false;
 
         int maxTier = 0;
-        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++) maxTier = Math.Max(maxTier, g.Height[x, y]);
+        for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++) maxTier = Math.Max(maxTier, KnownH(g, x, y) + (KnownRamp(g, x, y) ? 1 : 0));
 
         float t = (TierH * maxTier - r.Position.Y) / d.Y, tFloor = -r.Position.Y / d.Y;
         var p = r.Position + d * t;
         int cx = (int)MathF.Floor(p.X), cy = (int)MathF.Floor(p.Z);
-        int sx = d.X >= 0f ? 1 : -1, sy = d.Z >= 0f ? 1 : -1;
+        int sx = d.X >= 0f ? 1 : -1, sy = d.Z >= 0f ? 1 : -1; float enter = t;
         while (true)
         {
             // where the ray leaves this tile, and how low it has got by then
             float ex = MathF.Abs(d.X) < 1e-6f ? float.MaxValue : (cx + (sx > 0 ? 1 : 0) - r.Position.X) / d.X;
             float ey = MathF.Abs(d.Z) < 1e-6f ? float.MaxValue : (cy + (sy > 0 ? 1 : 0) - r.Position.Z) / d.Z;
             float exit = MathF.Min(ex, ey);
-            if (exit >= tFloor || r.Position.Y + d.Y * exit <= TierH * g.HeightAt(cx, cy))
+            bool under(float at) { var q = r.Position + d * at; return g.InBounds(cx, cy) && q.Y <= SurfaceY(g, cx, cy, q.X, q.Z); }
+            if (exit >= tFloor || under(exit) || KnownRamp(g, cx, cy) && under(enter))
             {
                 // Off the board there is no column: keep walking until the floor plane.
                 if (g.InBounds(cx, cy) || exit >= tFloor) break;
@@ -1214,6 +1238,7 @@ public static partial class View3D
             // Through a corner (every diagonal ray at a 45 degree orbit does it) the next tile is the
             // one opposite; stepping one axis at a time would test a tile the ray only grazes.
             bool corner = MathF.Abs(ex - ey) < 1e-3f;
+            enter = exit;
             if (corner || ex < ey) cx += sx;
             if (corner || ey < ex) cy += sy;
         }
@@ -1367,6 +1392,7 @@ public static partial class View3D
         DrawBeacons(g, cam);
         DrawSightLines(g, cam);
         DrawShields(g, cam);
+        DrawLevelLine(g, cam);
         DrawFxLayer(g, cam);
     }
 
@@ -1506,14 +1532,14 @@ public static partial class View3D
             {
                 if (Vision.At(x, y) == Vision.Unseen) continue;
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) continue;
-                float h = TierH * g.HeightAt(x, y) + DecalLift;
+                float H(int cx, int cz) => SurfaceY(g, x, y, cx, cz) + DecalLift;
                 float u0 = x / (float)g.W, u1 = (x + 1) / (float)g.W;
                 float v0 = 1f - y / (float)g.H, v1 = 1f - (y + 1) / (float)g.H;
                 // Same winding as GroundQuad, which is the one known-good ground facing here.
-                Rlgl.TexCoord2f(u0, v0); Rlgl.Vertex3f(x,     h, y);
-                Rlgl.TexCoord2f(u0, v1); Rlgl.Vertex3f(x,     h, y + 1);
-                Rlgl.TexCoord2f(u1, v1); Rlgl.Vertex3f(x + 1, h, y + 1);
-                Rlgl.TexCoord2f(u1, v0); Rlgl.Vertex3f(x + 1, h, y);
+                Rlgl.TexCoord2f(u0, v0); Rlgl.Vertex3f(x,     H(x, y), y);
+                Rlgl.TexCoord2f(u0, v1); Rlgl.Vertex3f(x,     H(x, y + 1), y + 1);
+                Rlgl.TexCoord2f(u1, v1); Rlgl.Vertex3f(x + 1, H(x + 1, y + 1), y + 1);
+                Rlgl.TexCoord2f(u1, v0); Rlgl.Vertex3f(x + 1, H(x + 1, y), y);
             }
         Rlgl.End();
         Rlgl.SetTexture(0);
@@ -1540,6 +1566,7 @@ public static partial class View3D
     static void DrawFxLayer(Game g, Camera3D cam)
     {
         BeginBridge(cam);
+        _liftOn = g.Grid.Levels ? g.Grid : null;
         // P44: the REGION half has already been drawn as ground geometry inside the 3D pass, so
         // only the things genuinely ABOVE the board come through the bridge.
         DrawDecalText();
@@ -1548,6 +1575,7 @@ public static partial class View3D
         g.ActiveAnim?.Draw(g);
         g.Fx.Draw();
         g.Fx.DrawText();
+        _liftOn = null;
         EndBridge();
     }
 

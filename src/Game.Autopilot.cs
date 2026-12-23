@@ -533,7 +533,7 @@ public partial class Game
                     float s = 24f - TileExposure(u, x, y);
                     var foe = AliveEnemies().OrderBy(en => Util.TileDist(x, y, en.X, en.Y)).FirstOrDefault();
                     if (foe != null) s += Grid.GetCover(x, y, foe.X, foe.Y).Level * 8f;
-                    s += Grid.HeightAt(x, y) * 5f;
+                    s += Heights.Worth(Grid, x, y) * 5f;
                     return s;
                 }
                 var pcost = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, u.MoveBudget * 2);
@@ -1374,7 +1374,7 @@ public partial class Game
         {
             float s = -TileExposure(u, x, y);
             if (nearest != null) s += Grid.GetCover(x, y, nearest.X, nearest.Y).Level * 8f;
-            s += Grid.HeightAt(x, y) * 5f;
+            s += Heights.Worth(Grid, x, y) * 5f;
             return s;
         }
 
@@ -1660,7 +1660,7 @@ public partial class Game
             score += cov.Level * 16f;
             if (cov.Flanked) score -= 18f;                         // our own cover useless from here
         }
-        score += Grid.HeightAt(x, y) * 12f;                        // seize high ground
+        score += Heights.Worth(Grid, x, y) * 12f;                        // seize high ground
 
         // exposure: avoid tiles a live enemy can shoot with no cover for us (the threat term).
         score -= TileExposure(u, x, y);
@@ -1669,7 +1669,11 @@ public partial class Game
 
         // mild pull toward the advance target so repositioning still closes the gap.
         if (advanceTarget != null)
-            score -= Util.ChebyDist(x, y, advanceTarget.Value.x, advanceTarget.Value.y) * 1.4f;
+        {
+            // on foot, where there are levels: the straight line ends under a wall
+            int walk = Grid.Levels ? GoalMap(advanceTarget.Value.x, advanceTarget.Value.y)[x, y] : -1;
+            score -= (walk >= 0 ? walk / 2f : Util.ChebyDist(x, y, advanceTarget.Value.x, advanceTarget.Value.y)) * 1.4f;
+        }
 
         score += Util.RandRange(0f, 2f);                           // tie-break jitter
         return score;

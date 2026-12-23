@@ -75,16 +75,22 @@ public static partial class Renderer
     }
 
     // tile draw rect/centre offset up onto the plateau top when elevated (per height tier)
+    /// On a board with levels the sheet already lies on the raised ground, so nothing is shifted on it.
+    static float Elev(Game g) => g.Grid.Levels ? 0f : ElevLift;
     static Rectangle ElevRect(Game g, int x, int y)
     {
         var r = Util.TileRect(x, y);
-        r.Y -= g.Grid.HeightAt(x, y) * ElevLift;
+        r.Y -= g.Grid.HeightAt(x, y) * Elev(g);
         return r;
     }
+    /// A board position in the air pass, on top of the ground it is over.
+    static Vector2 Up(Vector2 p) => p + View3D.Lift(p);
+    static Rectangle UpRect(int x, int y) { var r = Util.TileRect(x, y); var d = View3D.Lift(Util.TileCenter(x, y)); r.X += d.X; r.Y += d.Y; return r; }
     static Vector2 ElevCenter(Game g, int x, int y)
     {
         var c = Util.TileCenter(x, y);
-        c.Y -= g.Grid.HeightAt(x, y) * ElevLift;
+        c.Y -= g.Grid.HeightAt(x, y) * Elev(g);
+        c += View3D.Lift(c);
         return c;
     }
 
@@ -470,7 +476,7 @@ public static partial class Renderer
     /// gold brace (it IS the same verb) and the two reads can never drift.
     static void DrawConeRays(Game g, Unit w, Color baseCol, float pulse)
     {
-        float hlift = g.Grid.IsHigh(w.X, w.Y) ? ElevLift : 0f;
+        float hlift = g.Grid.IsHigh(w.X, w.Y) ? Elev(g) : 0f;
         var c = w.Pos - new Vector2(0, hlift);
         float ang = MathF.Atan2(w.OwDirY, w.OwDirX);
         float len = w.Weapon.MaxRange * Cfg.Tile;
@@ -557,7 +563,7 @@ public static partial class Renderer
         float t = (float)Now();
         foreach (var w in watchers)
         {
-            float hlift = g.Grid.IsHigh(w.X, w.Y) ? ElevLift : 0f;
+            float hlift = g.Grid.IsHigh(w.X, w.Y) ? Elev(g) : 0f;
             var c = w.Pos - new Vector2(0, hlift + 30f);   // float the reticle just above the figure
             Color rc = Raylib.Fade(Pal.Foe, 0.5f + 0.4f * pulse);
             // expanding sweep ring (the "actively watching" cue)
@@ -705,7 +711,7 @@ public static partial class Renderer
                     : plan.Overwatch ? "OVERWATCH"
                     : plan.Path.Count > 0 ? "MOVING"
                     : plan.Hunker ? "HUNKER" : "HOLD";
-        Vector2 cap = e.Pos - new Vector2(0, (g.Grid.IsHigh(e.X, e.Y) ? ElevLift : 0f) + 44f);
+        Vector2 cap = e.Pos - new Vector2(0, (g.Grid.IsHigh(e.X, e.Y) ? Elev(g) : 0f) + 44f);
         var sz = Cfg.Measure(verb, 14f, 1f);
         // a definitive bordered pill (opaque dark fill + thin danger outline) so the verb reads as a
         // hard label, not a wash — the player can name the threat at a glance.
@@ -776,7 +782,7 @@ public static partial class Renderer
                 byte known = Vision.At(x, y);
                 if (known == Vision.Unseen) continue;
                 float k = known == Vision.Visible ? 1f : 0.45f;
-                var c = Util.TileCenter(x, y);
+                var c = Up(Util.TileCenter(x, y));
                 var ink = Pal.RGBA(226, 200, 188);
                 for (int i = 0; i < 4; i++)   // the column: opaque enough to say "nothing sees through here"
                     Raylib.DrawCircleV(c + new Vector2(0, 4f - i * 8f), Cfg.Tile * (0.30f - i * 0.035f), Raylib.Fade(ink, 0.07f * k));
@@ -1166,7 +1172,7 @@ public static partial class Renderer
         // the one ammo state that changes what the player should do, so it gets the durable slot.
         bool dry = ShowEnemyAmmo(u) && u.Ammo <= 0;
         if (!u.Alive || (u.Statuses.Count == 0 && !u.Downed && !dry)) return;
-        float hlift = g.Grid.IsHigh(u.X, u.Y) ? ElevLift : 0f;
+        float hlift = g.Grid.IsHigh(u.X, u.Y) ? Elev(g) : 0f;
         bool drone = u.Team == Team.Enemy && u.Cls == "DRONE";
         float hover = drone ? 11f + MathF.Sin((float)Now() * 3f + u.Bob) * 2f : 0f;
         float bob = MathF.Sin((float)Now() * 2.2f + u.Bob) * 1.6f;
@@ -1340,7 +1346,7 @@ public static partial class Renderer
         {
             if (!e.Alive || !g.Grid.Near(u.X, u.Y, e.X, e.Y, 1)) continue;
             float pulse = 20f + MathF.Sin(t * 6f) * 2.5f;
-            Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
+            Raylib.DrawCircleLines((int)Up(e.Pos).X, (int)Up(e.Pos).Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
         }
 
         var tgt = g.ShoveTarget;
@@ -1348,9 +1354,9 @@ public static partial class Renderer
 
         int dx = Util.Sign(tgt.X - u.X), dy = Util.Sign(tgt.Y - u.Y);
         int destX = tgt.X + dx, destY = tgt.Y + dy;
-        bool clear = g.Grid.IsFloor(destX, destY) && !g.IsOccupiedByOther(destX, destY, tgt);
+        bool clear = g.Grid.InBounds(destX, destY) && g.Grid.Push(tgt.X, tgt.Y, dx, dy, out _) && !g.IsOccupiedByOther(destX, destY, tgt);
 
-        var from = tgt.Pos;
+        var from = Up(tgt.Pos);
         var arrowEnd = from + new Vector2(dx, dy) * (Cfg.Tile * (clear ? 0.95f : 0.55f));
         Color col = clear ? Pal.Friend : Pal.Foe;
 
@@ -1363,8 +1369,8 @@ public static partial class Renderer
         if (clear)
         {
             // destination tile highlight
-            Raylib.DrawRectangleRec(Util.TileRect(destX, destY), Raylib.Fade(Pal.Friend, 0.25f));
-            Raylib.DrawRectangleLinesEx(Util.TileRect(destX, destY), 2f, Pal.Friend);
+            Raylib.DrawRectangleRec(UpRect(destX, destY), Raylib.Fade(Pal.Friend, 0.25f));
+            Raylib.DrawRectangleLinesEx(UpRect(destX, destY), 2f, Pal.Friend);
         }
         else
         {
@@ -1387,7 +1393,7 @@ public static partial class Renderer
         foreach (var e in g.Enemies)
         {
             if (!e.Alive || !e.Marked || !Vision.Shows(e)) continue;
-            var c = e.Pos;
+            var c = Up(e.Pos);
             float ang = t * 70f;
             float r = 26f + MathF.Sin(t * 5f) * 2.5f;
             // a spinning open diamond reticle (focus-fire target)
@@ -1424,16 +1430,16 @@ public static partial class Renderer
             if (!e.Alive || e.Marked || !Vision.Shows(e)) continue;
             if (!g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
             float pulse = 22f + MathF.Sin(t * 6f) * 2.5f;
-            Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Good, 0.6f));
+            Raylib.DrawCircleLines((int)Up(e.Pos).X, (int)Up(e.Pos).Y, pulse, Raylib.Fade(Pal.Good, 0.6f));
         }
         var tgt = g.MarkTarget;
         if (tgt == null) return;
         Color col = g.MarkValid ? Pal.Good : Pal.TxtDim;
-        Raylib.DrawLineEx(u.Pos, tgt.Pos, 1.8f, Raylib.Fade(col, 0.7f));
+        Raylib.DrawLineEx(Up(u.Pos), Up(tgt.Pos), 1.8f, Raylib.Fade(col, 0.7f));
         float ang = t * 90f;
-        Raylib.DrawRing(tgt.Pos, 20, 23, ang, ang + 70, 16, col);
-        Raylib.DrawRing(tgt.Pos, 20, 23, ang + 180, ang + 250, 16, col);
-        Raylib.DrawCircleLines((int)tgt.Pos.X, (int)tgt.Pos.Y, 26, Raylib.Fade(col, 0.6f));
+        Raylib.DrawRing(Up(tgt.Pos), 20, 23, ang, ang + 70, 16, col);
+        Raylib.DrawRing(Up(tgt.Pos), 20, 23, ang + 180, ang + 250, 16, col);
+        Raylib.DrawCircleLines((int)Up(tgt.Pos).X, (int)Up(tgt.Pos).Y, 26, Raylib.Fade(col, 0.6f));
     }
 
     // GRAPPLE targeting preview: ring every foe in reach, and on the hovered target draw a pull
@@ -1447,23 +1453,23 @@ public static partial class Renderer
         {
             if (!e.Alive || !Vision.Shows(e) || !g.Grid.Near(u.X, u.Y, e.X, e.Y, g.GrappleReachFor(u))) continue;   // JUGGERNAUT: reach 1
             float pulse = 20f + MathF.Sin(t * 6f) * 2.5f;
-            Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
+            Raylib.DrawCircleLines((int)Up(e.Pos).X, (int)Up(e.Pos).Y, pulse, Raylib.Fade(Pal.Friend, 0.7f));
         }
         var tgt = g.GrappleTarget;
         if (tgt == null || !g.GrappleValid) return;
 
         int dx = Util.Sign(u.X - tgt.X), dy = Util.Sign(u.Y - tgt.Y);   // pull direction = toward the assault
         int destX = tgt.X + dx, destY = tgt.Y + dy;
-        var from = tgt.Pos;
+        var from = Up(tgt.Pos);
         var arrowEnd = from + new Vector2(dx, dy) * (Cfg.Tile * 0.9f);
         Raylib.DrawLineEx(from, arrowEnd, 2.4f, Raylib.Fade(Pal.Friend, 0.9f));
         var perp = new Vector2(-dy, dx);
         Raylib.DrawLineEx(arrowEnd, arrowEnd - new Vector2(dx, dy) * 8f + perp * 6f, 2.2f, Raylib.Fade(Pal.Friend, 0.9f));
         Raylib.DrawLineEx(arrowEnd, arrowEnd - new Vector2(dx, dy) * 8f - perp * 6f, 2.2f, Raylib.Fade(Pal.Friend, 0.9f));
-        if (g.Grid.IsFloor(destX, destY) && !g.IsOccupiedByOther(destX, destY, tgt))
+        if (g.Grid.InBounds(destX, destY) && g.Grid.Push(tgt.X, tgt.Y, dx, dy, out _) && !g.IsOccupiedByOther(destX, destY, tgt))
         {
-            Raylib.DrawRectangleRec(Util.TileRect(destX, destY), Raylib.Fade(Pal.Friend, 0.25f));
-            Raylib.DrawRectangleLinesEx(Util.TileRect(destX, destY), 2f, Pal.Friend);
+            Raylib.DrawRectangleRec(UpRect(destX, destY), Raylib.Fade(Pal.Friend, 0.25f));
+            Raylib.DrawRectangleLinesEx(UpRect(destX, destY), 2f, Pal.Friend);
         }
     }
 
@@ -1477,7 +1483,7 @@ public static partial class Renderer
         foreach (var e in g.Enemies)
         {
             if (!e.Alive || e.Pinned <= 0 || !Vision.Shows(e)) continue;
-            var c = e.Pos;
+            var c = Up(e.Pos);
             float r = 22f, jit = MathF.Sin(t * 7f) * 1.5f;
             Color col = Raylib.Fade(Pal.Foe, 0.85f);
             // four corner brackets pressing inward (a "held down" cage)
@@ -1504,20 +1510,20 @@ public static partial class Renderer
             if (!e.Alive || !Vision.Shows(e) || Util.TileDist(u.X, u.Y, e.X, e.Y) > Game.PinRange) continue;
             if (!g.Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y)) continue;
             float pulse = 22f + MathF.Sin(t * 6f) * 2.5f;
-            Raylib.DrawCircleLines((int)e.Pos.X, (int)e.Pos.Y, pulse, Raylib.Fade(Pal.Foe, 0.55f));
+            Raylib.DrawCircleLines((int)Up(e.Pos).X, (int)Up(e.Pos).Y, pulse, Raylib.Fade(Pal.Foe, 0.55f));
         }
         var tgt = g.PinTarget;
         if (tgt == null) return;
         Color col = g.PinValid ? Pal.Foe : Pal.TxtDim;
-        Raylib.DrawLineEx(u.Pos, tgt.Pos, 1.8f, Raylib.Fade(col, 0.6f));
+        Raylib.DrawLineEx(Up(u.Pos), Up(tgt.Pos), 1.8f, Raylib.Fade(col, 0.6f));
         // 3x3 zone footprint (the suppression area)
         for (int oy = -1; oy <= 1; oy++)
         for (int ox = -1; ox <= 1; ox++)
         {
             int zx = tgt.X + ox, zy = tgt.Y + oy;
             if (!g.Grid.InBounds(zx, zy)) continue;
-            Raylib.DrawRectangleRec(Util.TileRect(zx, zy), Raylib.Fade(col, 0.16f));
-            Raylib.DrawRectangleLinesEx(Util.TileRect(zx, zy), 1.4f, Raylib.Fade(col, 0.55f));
+            Raylib.DrawRectangleRec(UpRect(zx, zy), Raylib.Fade(col, 0.16f));
+            Raylib.DrawRectangleLinesEx(UpRect(zx, zy), 1.4f, Raylib.Fade(col, 0.55f));
         }
     }
 
@@ -1563,7 +1569,7 @@ public static partial class Renderer
         // drift from Combat's thresholds). Only light up when it's genuinely a pincer.
         if (!Combat.InCrossfire(g.Grid, aimer, target)) return;
 
-        var d = target.Pos;
+        var d = Up(target.Pos);
         float t = (float)Now();
         // gentle travelling dash so the converging fire reads as live/active without flashing.
         float phase = t * 2.2f;
@@ -1584,7 +1590,7 @@ public static partial class Renderer
                 // Combat.InCrossfire). Drawing only LoS allies keeps every prong an honest second gun.
                 if (!g.Grid.HasLineOfSight(ally.X, ally.Y, target.X, target.Y)) continue;
 
-                DrawCrossfireProng(ally.Pos, d, phase);
+                DrawCrossfireProng(Up(ally.Pos), d, phase);
                 prongs++;
             }
         }

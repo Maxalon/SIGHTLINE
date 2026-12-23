@@ -111,6 +111,11 @@ public partial class Grid
         return false;
     }
 
+    /// The best cover this side of a tile can give anybody: what the shields on the board show.
+    public int SideCover(int x, int y, int nx, int ny, int level) =>
+        Levels ? LevelCover(x, y, nx, ny, Math.Min(Height[x, y], Height[nx, ny]), level)
+               : Math.Max(level, Tiles[nx, ny] == TileType.HighCover ? 2 : Tiles[nx, ny] == TileType.LowCover ? 1 : 0);
+
     /// What the ground itself, and cover standing on another level, does for somebody on (tx,ty) shot at
     /// from level `from`. `level` is the edge wall's own cover.
     int LevelCover(int tx, int ty, int nx, int ny, int from, int level)

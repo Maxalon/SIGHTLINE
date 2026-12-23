@@ -162,6 +162,8 @@ public static partial class View3D
     {
         int h = g.Height[x, y];
         float top = TierH * h;
+        // the near edge of a tile a ramp comes up to is open: the ramp draws that step
+        bool Ramped(int tx, int ty) => KnownRamp(g, tx, ty) && Grid.WayDir(g.Ways[tx, ty]) == (x - tx, y - ty) && g.Height[tx, ty] == h - 1;
         int H(int tx, int ty) => !g.InBounds(tx, ty) ? 0 : Vision.At(tx, ty) == Vision.Unseen ? h : g.Height[tx, ty];
         var e = ToCam;
         var sides = new (int dx, int dy, Vector3 a, Vector3 b, bool seen, float tone)[]
@@ -174,7 +176,7 @@ public static partial class View3D
         if (!wire && _holoPass != HoloLines)
         {
             Color F(float t) => _holoPass == HoloDepth ? col : Fade(col, FillA * t);
-            Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * 0.8f));
+            if (!KnownRamp(g, x, y)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.65f + 0.35f * h : 0.8f)));
             foreach (var s in sides)
             {
                 int nh = H(x + s.dx, y + s.dy);
@@ -190,9 +192,12 @@ public static partial class View3D
             int nh = H(x + s.dx, y + s.dy);
             if (nh == h) { if (s.dx + s.dy > 0) Wire.Stroke(s.a, s.b, Wire.CreasePx, faint); continue; }
             if (nh > h) continue;                                   // the higher tile draws the step
+            if (Ramped(x + s.dx, y + s.dy)) { Wire.Stroke(s.a, s.b, Wire.CreasePx, Fade(col, 0.5f * col.A / 255f)); continue; }
             Wire.Stroke(s.a, s.b, Wire.OutlinePx, col);
             if (!s.seen) continue;
             float lo = TierH * nh;
+            // one line across the face for every level it rises: count them
+            for (int k = nh + 1; k < h; k++) Wire.Stroke(s.a with { Y = TierH * k }, s.b with { Y = TierH * k }, Wire.CreasePx, Fade(col, 0.55f * col.A / 255f));
             Wire.Stroke(s.a with { Y = lo }, s.b with { Y = lo }, Wire.CreasePx, Fade(col, 0.6f * col.A / 255f));
             // uprights where the cliff ends: the next tile along is lower too, or steps out
             var along = new Vector3(MathF.Abs(s.dy), 0, MathF.Abs(s.dx));
@@ -230,13 +235,20 @@ public static partial class View3D
         var hs = HS;
         HoloBackdrop(g);
         Color plateHot = Pal.Mix(Pal.Bg, hs.Ground, 0.30f), plateCold = Pal.Mix(Pal.Bg, hs.Ground, 0.12f);
+        CapUnknown(g);
         for (int y = 0; y < g.H; y++)
             for (int x = 0; x < g.W; x++)
             {
-                byte st = Vision.At(x, y); if (st == Vision.Unseen) continue;
+                byte st = Vision.At(x, y);
+                if (st == Vision.Unseen)
+                {
+                    if (KnownH(g, x, y) is int cap && cap > 0) { GroundQuad(x, y, TierH * cap - 0.004f, 0.02f, Pal.Mix(Pal.Bg, hs.Ground, 0.22f)); }
+                    continue;
+                }
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) { GroundQuad(x, y, -0.01f, 0f, Pal.Bg); continue; }
                 float conf = Vision.Confidence(x, y);
                 var c = st == Vision.Visible ? Pal.Mix(plateCold, plateHot, conf) : plateCold;
+                if (g.Levels && (g.Height[x, y] > 0 || g.IsRamp(x, y))) { SolidGround(g, x, y, c); continue; }
                 GroundQuad(x, y, 0f, 0f, c);
             }
 
@@ -245,11 +257,21 @@ public static partial class View3D
         for (int y = 0; y < g.H; y++)
             for (int x = 0; x < g.W; x++)
             {
-                byte st = Vision.At(x, y); if (st == Vision.Unseen) continue;
+                byte st = Vision.At(x, y);
+                if (st == Vision.Unseen)
+                {
+                    if (KnownH(g, x, y) is int cap && cap > 0)
+                    {
+                        float cy = TierH * cap + 0.004f; var cc = Fade(grid, 0.30f);
+                        Raylib.DrawLine3D(new(x, cy, y), new(x + 1, cy, y), cc); Raylib.DrawLine3D(new(x, cy, y), new(x, cy, y + 1), cc);
+                    }
+                    continue;
+                }
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) continue;
                 bool vis = st == Vision.Visible;
                 float conf = Vision.Confidence(x, y);
-                float y0 = 0.004f;
+                if (g.Levels && KnownRamp(g, x, y)) continue;
+                float y0 = (g.Levels ? TierH * g.Height[x, y] : 0f) + 0.004f;
                 var gc = Raylib.Fade(grid, vis ? 0.30f + 0.35f * conf : 0.16f);
                 Raylib.DrawLine3D(new Vector3(x, y0, y), new Vector3(x + 1, y0, y), gc);
                 Raylib.DrawLine3D(new Vector3(x, y0, y), new Vector3(x, y0, y + 1), gc);
@@ -304,7 +326,7 @@ public static partial class View3D
     {
         var hs = HS;
         int maxH = 1;
-        for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++) maxH = Math.Max(maxH, g.Height[x, y]);
+        for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++) maxH = Math.Max(maxH, KnownH(g, x, y));
         for (int y = 0; y < g.H; y++)
             for (int x = 0; x < g.W; x++)
             {
@@ -318,10 +340,15 @@ public static partial class View3D
                 {
                     // HEIGHT IS A COLOUR TOO: ground hue at the first tier, ramping to GLOW at the top.
                     float t = maxH <= 1 ? 0.55f : 0.30f + 0.70f * (h - 1) / (float)(maxH - 1);
-                    _holoCol = HoloStrength(Pal.Mix(Pal.Mix(hs.Ground, hs.Key, 0.6f), hs.Glow, t * 0.6f), conf);
+                    _holoCol = HoloStrength(g.Levels ? LevelInk(h) : Pal.Mix(Pal.Mix(hs.Ground, hs.Key, 0.6f), hs.Glow, t * 0.6f), conf);
                     float ht = TierH * h;
                     PlateauTile(g, x, y, _holoCol, wire: false);
                     baseY = ht;
+                }
+                if (g.WayAt(x, y) != WayUp.None)
+                {
+                    _holoCol = HoloStrength(LevelInk(h + 1), conf);
+                    if (g.IsRamp(x, y)) RampTile(g, x, y, _holoCol, wire: false); else if (pass == HoloLines) Ladder(g, x, y, _holoCol);
                 }
                 var tt = g.Tiles[x, y];
                 if (tt == TileType.HighCover)
