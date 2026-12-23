@@ -6635,6 +6635,15 @@ public partial class Game
             }
         }
 
+        // ---- (A2) the staged onboarding bar always offers the way out of the staging ---------
+        {
+            var g = new Game { NoPersist = true };
+            g.BeginTraining();
+            Raylib.BeginDrawing(); var bar = Hud.ProbeActionBar(g); Raylib.EndDrawing();
+            if (!g.VerbStagingActive) fails.Add("trainingDoesNotStage");
+            if (!bar.Any(b => b.Id == "showall" && b.Enabled)) fails.Add("noShowAllWhileStaging");
+        }
+
         // ---- (B) the CONCEALED pill's pulse envelope ------------------------------------------
         {
             // The exact expression Hud draws with, sampled at the four phases the audit used.

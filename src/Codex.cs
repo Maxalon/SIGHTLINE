@@ -152,6 +152,14 @@ public static class Codex
         void Add(string title, string code, string desc)
             => e.Add(new CodexEntry { Title = title, Code = code, Desc = desc });
 
+        Add("THE BOARD", "WHAT IS DRAWN",
+            "ROUND markers are yours, DIAMONDS hostile, the GOLD hexagon is who you protect. Hollow \"?\" has not noticed " +
+            "you, \"!\" is looking, filled is fighting; an ORANGE double edge is a boss. A dashed hollow mark is where a " +
+            "hostile was LAST SEEN, not where it is.");
+        Add("THE LINES", "POINT FIRST",
+            "SOLID line: one action. DASHED: both. Point at a tile to weigh it: SHIELDS on its edges are its cover - half " +
+            "for LOW, full for HIGH, RED if a hostile in view flanks it - and thin lines run to the hostiles you could " +
+            "shoot from there. RED ground is under fire.");
         Add("COVER", "-20/-40",
             "End every move beside a block. LOW cover costs the attacker 20 aim; HIGH costs 40. " +
             "In the open you read EXPOSED: +18 crit against you.");
@@ -174,7 +182,7 @@ public static class Codex
                 "The counter is to CLOSE: inside " + Terrain.FoliageMinDist + " tiles the ferns are worth nothing. Works for both sides.");
             Add("SLICK ICE", "TUNDRA",
                 "The frost drifts on a TUNDRA board are slick: stepping onto ice costs HALF a step, so a drift is a fast lane " +
-                "that reaches roughly twice as far. Watch the move overlay bulge along it - and remember the hostiles ride it too.");
+                "that reaches roughly twice as far. Watch the move line bulge along it - and remember the hostiles ride it too.");
             // C4 review: "costs extra movement" does not predict "you cannot cross on one walk".
             // Say the real number — 2 + VentStepExtra half-tiles against a Mobility-4 soldier's
             // budget of 8 — because that IS the decision the player is being asked to make.

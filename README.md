@@ -110,9 +110,10 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Input | Action |
 |-------|--------|
 | **Left-click a soldier** | select it |
-| **Left-click a tile** | move there - a cyan tile is one action, a gold tile is a dash (both actions) |
+| **Left-click a tile** | move there - inside the solid line is one action, out to the dashed line is a dash (both actions) |
 | **Left-click a hostile** | fire on it |
 | **Tab** | cycle to the next soldier |
+| **Hold Shift** | list every modifier on the hit card |
 | **Arrows / WASD** | drive the keyboard cursor |
 | **Space** | act on the cursor tile (move, fire, or the armed verb) |
 | **Enter** | end the turn |
@@ -123,7 +124,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Input | Action |
 |-------|--------|
 | **Wheel** | zoom |
-| **Middle-drag** | pan |
+| **Middle-drag, Shift + arrows** | pan (in fullscreen, so does pushing the pointer against an edge) |
 | **C** | reset the camera (AUTO-CAM on the pause card follows the action on its own) |
 | **[ / ]** | orbit the board 15 degrees |
 | **, / .** | tilt the camera down / up |
@@ -151,7 +152,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 
 | Input | Action |
 |-------|--------|
-| **ENTER** / DEPLOY SQUAD | NEW CAMPAIGN - draft a squad, pick a doctrine, survive 6 operations |
+| **ENTER** / DEPLOY SQUAD | NEW CAMPAIGN - draft a squad, pick a doctrine, survive 10 operations |
 | **C** / CONTINUE RUN | CONTINUE - resume your saved campaign run (only while a save exists) |
 | **N** / TRAINING OP | TRAINING OP - a short live-fire drill; nothing is saved, restart it any time |
 | **L** / LAST STAND | LAST STAND - endless horde survival; how many waves can you hold? |

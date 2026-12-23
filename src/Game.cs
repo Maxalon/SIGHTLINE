@@ -642,7 +642,7 @@ public partial class Game
         // describes as ~0.6% of a tile's area — measured at a 5/255 modal inner lift, a ~2% luma
         // change. The visual was right; the copy was never updated with it, so the very first
         // sentence of instruction in the game pointed at a cue that had been reduced to a whisper.
-        "Click a CYAN tile to MOVE the selected soldier there. The GOLD tiles farther out cost both actions. Cover (the raised blocks) shields you from fire: end your move beside one.",
+        "Click inside the SOLID BLUE line to MOVE the selected soldier there. Out to the DASHED line costs both actions. Point at a tile first: SHIELDS on its edges are the cover it gives. End your move behind one.",
         "Now set OVERWATCH: press [2] (or the button). That soldier will fire on the first enemy that moves into its line of sight.",
         "Click a hostile to FIRE. A shot costs 1 action and does NOT end the turn - keep the other action to reposition (one shot per turn). Attacking from a side a foe has no cover on FLANKS it - far deadlier.",
         "That's the basics: move into cover, flank, overwatch, fire - then END TURN. Press [K] anytime for the FIELD MANUAL - every enemy, verb and rule lives there. Good hunting.",
@@ -806,11 +806,11 @@ public partial class Game
             Reveal = new string[0],
             // W5 (audit newplayer-5): same repair as the campaign strip's MOVE card — name the
             // outline and the corner ticks the board actually draws, not a glow it does not.
-            Text = "TRAINING OP. Two recruits, four dormant targets, no consequences - nothing here touches your campaign. Select a soldier and click a CYAN tile to MOVE there. Move costs 1 of 2 actions; a GOLD tile costs both.",
+            Text = "TRAINING OP. Two recruits, four dormant targets, no consequences - nothing here touches your campaign. Select a soldier and click inside the SOLID BLUE line to MOVE. That costs 1 of 2 actions; out to the DASHED line costs both.",
             Done = g => g._tutMoved },
         new Lesson { Code = "COVER", Patience = 4,
             Reveal = new string[0],
-            Text = "TAKE COVER. The raised blocks are cover: low blocks cut enemy aim by 20, high blocks by 40 - but only from the side they sit on. End a move with a soldier BESIDE one of the blocks ahead of you.",
+            Text = "TAKE COVER. The raised blocks are cover: low blocks cut enemy aim by 20, high blocks by 40 - but only from the side they sit on. SHIELDS on the tile you point at show which sides are covered. End a move with a soldier BESIDE one of the blocks ahead of you.",
             Done = g => g.AnySoldierBesideCover() },
         new Lesson { Code = "FLANK", Patience = 6,
             Reveal = new string[0],

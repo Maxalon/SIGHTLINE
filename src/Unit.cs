@@ -643,8 +643,7 @@ public class Unit
     public float Bob;           // idle bob phase
 
     // ---- procedural unit animation (transient render-only state; decays in Game.Update) ----
-    // The pose signals a drawn figure reads. View3D's chip does not use them yet (the class
-    // glyph in the field manual does, at rest): a recoil KICK when it fires, a FLINCH when it
+    // The pose signals the board marker's plate reads (View3D.Plate): a recoil KICK when it fires, a FLINCH when it
     // takes a hit, and a forward LEAN while it walks. All are render-only (never affect the sim
     // or determinism — they decay deterministically and are seeded only from animation events +
     // the per-unit Bob phase), so the headless SIGHTLINE_SHOT harness stays reproducible.

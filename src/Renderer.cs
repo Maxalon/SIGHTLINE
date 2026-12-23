@@ -1172,7 +1172,7 @@ public static class Renderer
     }
     public static void DrawCodexGlyph(string cls, Vector2 p, Color c, float scale, float ang = 0f)
     {
-        // V3: the board now says TEAM with a chassis ring (closed+doubled friendly / broken
+        // V3: the board now says TEAM with a chassis ring (round friendly / diamond
         // hostile), so the field manual has to wear the same ring or the two drift apart —
         // which is the exact bug the HUNTER chevrons had. Only the LARGE presentation glyphs
         // (bestiary cards, class cards, offer cards) get it: the tiny 0.8-0.95 row glyphs sit
@@ -1187,9 +1187,9 @@ public static class Renderer
             }
             else
             {
-                for (int k = 0; k < 3; k++)
-                    Raylib.DrawRing(p, r - 1.8f, r + 0.6f, k * 120f + 16f, k * 120f + 104f, 18,
-                                    Raylib.Fade(c, 0.85f));
+                Raylib.DrawPolyLinesEx(p, 4, r + 4f, 0f, 2.2f, Raylib.Fade(c, 0.9f));
+                DrawClassGlyph(cls, p, c, r * 0.6f);
+                return;
             }
         }
         _codexGlyphStub.Cls = cls;

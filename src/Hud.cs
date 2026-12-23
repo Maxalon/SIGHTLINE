@@ -1485,15 +1485,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static readonly (string Group, string Input, string Action)[] KeyTable =
     {
         ("SELECTING & MOVING", "Left-click a soldier", "select it"),
-        ("SELECTING & MOVING", "Left-click a tile", "move there - a cyan tile is one action, a gold tile is a dash (both actions)"),
+        ("SELECTING & MOVING", "Left-click a tile", "move there - inside the solid line is one action, out to the dashed line is a dash (both actions)"),
         ("SELECTING & MOVING", "Left-click a hostile", "fire on it"),
         ("SELECTING & MOVING", "Tab", "cycle to the next soldier"),
+        ("SELECTING & MOVING", "Hold Shift", "list every modifier on the hit card"),
         ("SELECTING & MOVING", "Arrows / WASD", "drive the keyboard cursor"),
         ("SELECTING & MOVING", "Space", "act on the cursor tile (move, fire, or the armed verb)"),
         ("SELECTING & MOVING", "Enter", "end the turn"),
         ("SELECTING & MOVING", "Esc / Right-click", "cancel an aim or targeting mode; Esc again opens the pause card"),
         ("CAMERA", "Wheel", "zoom"),
-        ("CAMERA", "Middle-drag", "pan"),
+        ("CAMERA", "Middle-drag, Shift + arrows", "pan (in fullscreen, so does pushing the pointer against an edge)"),
         ("CAMERA", "C", "reset the camera (AUTO-CAM on the pause card follows the action on its own)"),
         ("CAMERA", "[ / ]", "orbit the board 15 degrees"),
         ("CAMERA", ", / .", "tilt the camera down / up"),
@@ -1683,7 +1684,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             {
                 if (!slot) return;
                 float w = NeedW(widest ?? label, key);
-                if (now && g.VerbRevealed(id))
+                if (now && (id == "showall" || g.VerbRevealed(id)))
                 {
                     btns.Add(new UiButton { Rect = new Rectangle(x, yTop - bh - gapY, w, bh), Id = id, Label = label, Key = key, Enabled = enabled, Accent = ink, Context = enabled });
                     _barTop = yTop - bh - gapY;
@@ -2804,7 +2805,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// plate, its chip, the key the dispatch reads and the controls table cannot drift apart.
     public static readonly (string Id, string Label, string Caption)[] IntroDoors =
     {
-        ("deploy",   "DEPLOY SQUAD", "NEW CAMPAIGN - draft a squad, pick a doctrine, survive 6 operations"),
+        ("deploy",   "DEPLOY SQUAD", $"NEW CAMPAIGN - draft a squad, pick a doctrine, survive {Run.MaxMissions} operations"),
         ("continue", "CONTINUE RUN", "CONTINUE - resume your saved campaign run"),
         ("training", "TRAINING OP",  "TRAINING OP - a short live-fire drill; nothing is saved, restart it any time"),
         ("endless",  "LAST STAND",   "LAST STAND - endless horde survival; how many waves can you hold?"),
@@ -3027,7 +3028,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int bestWave = g.EndlessBestWave;
         string caption; Color capCol = Pal.TxtDim;
         if (Raylib.CheckCollisionPointRec(introMouse, OverlayBtn))
-            caption = "NEW CAMPAIGN - draft a squad, pick a doctrine, survive 6 operations";
+            caption = $"NEW CAMPAIGN - draft a squad, pick a doctrine, survive {Run.MaxMissions} operations";
         else if (secondBtn != null && Raylib.CheckCollisionPointRec(introMouse, OverlayBtn2))
             caption = "CONTINUE - resume your saved campaign run";
         else if (Raylib.CheckCollisionPointRec(introMouse, OverlayBtn3))
@@ -3898,8 +3899,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 if (glyph && !string.IsNullOrEmpty(en.Glyph))
                 {
                     var gp = new Vector2(contentX + glyphCol / 2f - 4f, rowY + rowH / 2f - 6f);
-                    // team-tinted: classes friendly-blue, enemies foe-red (ELITE gold).
-                    Color gc = cat.Name == "CLASSES" ? Pal.Friend : (en.Glyph == "ELITE" ? Pal.VipGold : Pal.Foe);
+                    // team-tinted: classes friendly-blue, enemies foe-red (ELITE the boss orange).
+                    Color gc = cat.Name == "CLASSES" ? Pal.Friend : (en.Glyph == "ELITE" ? Pal.Elite : Pal.Foe);
                     Renderer.DrawCodexGlyph(en.Glyph, gp, gc, 1.4f, 0f);
                 }
                 // thin divider under the row
