@@ -506,12 +506,13 @@ public partial class Game
             // THE MODES GET THE BESTIARY: the readout names the force too — the top bar is the
             // one line that outlives the banner, and a player mid-fight should not have to guess
             // which faction rule (Legion close-range, Warden long-range, Syndicate low-cover) is on.
+            string left = Objective == Objective.Eliminate ? FoesLeftTag : "";
             if (DailyMode)
             {
                 int b = DailyBest;
-                return b > 0 ? $"DAILY {DailyStamp} — {ModeForceName}   BEST {b}" : $"DAILY {DailyStamp} — {ModeForceName}";
+                return b > 0 ? $"DAILY {DailyStamp} — {ModeForceName}   BEST {b}{left}" : $"DAILY {DailyStamp} — {ModeForceName}{left}";
             }
-            return $"SKIRMISH — {SkirmishObjectiveLabel(Objective)} — {ModeForceName}";
+            return $"SKIRMISH — {SkirmishObjectiveLabel(Objective)} — {ModeForceName}{left}";
         }
     }
 

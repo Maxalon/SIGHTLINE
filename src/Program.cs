@@ -313,6 +313,9 @@ public static class Program
         // P57 — THE DEPTH SPREAD. `=0` restores the far-edge deployment. A no-op on the shipped
         // 18x11 board by construction, so it only matters under SIGHTLINE_BIGMAP.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DEPTHSPREAD") == "0") Mission.DepthSpread = false;
+        // Barrels and the intel cache over the whole mid / far field of a wide board. `=0` restores the
+        // absolute columns 6-15. A no-op at 18 wide by construction.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HAZARDSPREAD") == "0") Mission.HazardSpread = false;
         // 0d+1 — ENVELOP ON A BIG BOARD. `=0` restores the absolute 18x11 squad table and rim
         // anchors. A no-op on the shipped board by construction.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ENVELOPCENTRE") == "0") Mission.EnvelopCentre = false;
@@ -1032,6 +1035,51 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PACETEST") == "1")
         {
             Console.WriteLine(Game.PaceSelfTest());
+            return;
+        }
+        // the confirmed field bugs, one hook per family (Game.FieldFixSelfTest.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOARDTRAPTEST") == "1")
+        {
+            Console.WriteLine(Game.BoardTrapSelfTest());
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FOGLEAKTEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "fogleaktest");   // the sweep leg runs real frames
+            Console.WriteLine(Game.FogLeakSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FOGMOVETEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "fogmovetest");
+            Console.WriteLine(Game.FogMoveSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_OLDSAVETEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "oldsavetest");
+            LoadGameFonts();
+            Console.WriteLine(Game.OldSaveSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_RESUMETEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "resumetest");
+            LoadGameFonts();
+            Console.WriteLine(Game.ResumeSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SPREADTEST") == "1")
+        {
+            Console.WriteLine(Game.SpreadSelfTest());
             return;
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EXTRACTIONTEST") == "1")

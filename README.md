@@ -161,7 +161,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | **Y** / DAILY | DAILY - today's seeded run, one attempt, ranked by turns |
 | **U** / AUDIO CHECK | AUDIO CHECK - hear every cue, sweep the music, move the mix; measured numbers beside each |
 | **O** / SETTINGS | SETTINGS - text size, colourblind palette, brightness, gamma, animation speed, the mix |
-| **Q** / QUIT | QUIT - close the game; a campaign in progress resumes from its last mission start |
+| **Q** / QUIT | QUIT - close the game; a campaign in progress resumes from its last save |
 | **Left / Right, A / D, Kp- / Kp+** | dial the DIFFICULTY card (RECRUIT, STANDARD, HEAT 1-8 as earned) |
 
 **Other Screens**

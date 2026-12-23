@@ -729,6 +729,10 @@ public class Run
     public List<SpecOffer> PendingSpecs = new(); // W2: one-time class-specialization forks awaiting the player
     public List<MissionCard> Offers = new();  // next-mission deployment choices (fallback)
     public MissionCard CurrentCard;           // the card the active mission was launched from
+    /// `Mission` is CLEARED and debriefed; the squad stands in the barracks after it. Set by
+    /// Game.EnterBarracks, dropped by the next SetupMission. A save carrying it resumes in the
+    /// barracks with the rewards already in this run, so nothing can be paid twice.
+    public bool AtBarracks;
 
     // ---- faction COUNTER-PREP (one-mission, bought at the barracks requisition) ----
     // The player can spend Intel to buy a one-mission counter to the faction they're about to

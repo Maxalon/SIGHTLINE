@@ -564,12 +564,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // bottom-align the two exits with the left column's last row, so the card reads as
         // two balanced columns rather than one long one next to a short one
         // SETTINGS EVERYWHERE: ABANDON is a row only over a FIGHT. On the intro there is no run to
-        // abandon. In the CAMPAIGN BARRACKS there is one, but AbandonRun's promise — "the checkpoint
-        // is kept, CONTINUE resumes it" — would be FALSE there: SetupMission is the only checkpoint
-        // writer, so in the debrief the file on disk is the START of the mission just cleared;
-        // CONTINUE would replay a won mission and drop every debrief pick, and AbandonRun would
-        // also close a mission Stats already closed. So the campaign barracks card offers BACK and
-        // QUIT TO DESKTOP (whose armed sentence names that same cost honestly) and no abandon row.
+        // abandon. In the CAMPAIGN BARRACKS there is one, but nothing is being fought: the won mission
+        // is saved on arrival (Game.EnterBarracks), QUIT says what it costs, and AbandonRun would close
+        // a mission Stats already closed. So that card offers BACK and QUIT TO DESKTOP only.
         // P12 (C5): that reasoning is about the CAMPAIGN CHECKPOINT and does NOT transfer to LAST
         // STAND, which never writes save.json. Endless reaches Phase.Barracks only through
         // CheckEndless's mid-stand offer detour, so a stand is ALWAYS live there and END STAND —
@@ -928,9 +925,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // Wave 4: a faction mission names its enemy by FACTION (a persistent reminder of who
         // you're fighting + which positional rule is in effect); otherwise the generic HOSTILES.
         int friends = g.AlivePlayers().Count(p => !p.IsVip);
-        int foes = g.AliveEnemies().Count;
-        string foeLabel = Combat.MissionFaction != Faction.None ? Run.FactionName(Combat.MissionFaction) : "HOSTILES";
-        rx -= DrawCounterR(rx, cy, Pal.Foe, $"{foes}  {foeLabel}") + 18;
+        rx -= DrawCounterR(rx, cy, Pal.Foe, g.FoeCountHud) + 18;
         rx -= DrawCounterR(rx, cy, Pal.Friend, $"{friends}  SQUAD") + 18;
         float rightStart = rx + 2;
 
@@ -964,7 +959,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             preTxt = "TRAINING OP"; preCol = Raylib.Fade(Pal.Good, 0.85f);
             objTxt = g.TrainStep >= 0
                 ? $"{Game.TrainLessons[g.TrainStep].Code}   {g.TrainStep + 1}/{Game.TrainLessons.Length}"
-                : "CLEAR THE FIELD";
+                : "CLEAR THE FIELD" + g.FoesLeftTag;
             objCol = Pal.Good;
         }
         else
@@ -987,11 +982,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     // W4 GUARDED HVT: read the guarded state at a glance — danger-red "HVT GUARDED"
                     // while a bodyguard shields it (peel the guards first), gold "HVT EXPOSED" once
                     // it's open to a kill. Falls back to plain "KILL HVT" if the HVT is somehow null.
-                    if (g.HasHvt && g.Hvt.HvtGuarded) { objTxt = "HVT GUARDED"; objCol = Pal.Foe; }
+                    if (g.HasHvt && !Vision.Shows(g.Hvt)) { objTxt = "KILL HVT"; objCol = Pal.VipGold; }   // its guard state is not known yet
+                    else if (g.HasHvt && g.Hvt.HvtGuarded) { objTxt = "HVT GUARDED"; objCol = Pal.Foe; }
                     else if (g.HasHvt)                { objTxt = "HVT EXPOSED"; objCol = Pal.VipGold; }
                     else                              { objTxt = "KILL HVT"; objCol = Pal.VipGold; }
                     break;
-                default: objTxt = "ELIMINATE"; objCol = Pal.Accent; break;
+                default: objTxt = "ELIMINATE" + g.FoesLeftTag; objCol = Pal.Accent; break;
             }
         }
         // measure the group: [prefix]  [glyph] OBJECTIVE — centered on the screen, clamped into
@@ -2288,6 +2284,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 ? "Deploy a forward evac beacon for the VIP: opens a 3x3 extraction zone right here (in addition to the far corner). ESCORT: needs the FAR THIRD of the map and a COLD LZ (no living enemy within 3 tiles - dormant counts). One per mission. Costs 1 action, won't end your turn."
                 : "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn.";
             case "extract": return "Haul an adjacent ally / asset aboard - pulls them into the extraction zone. Costs 1 action.";
+            case "board" when g != null && g.BoardStrands(g.Selected):
+                return g.Objective == Objective.Steal
+                    ? "The last soldier on the ground can't board while the drive is still out there. Grab it first."
+                    : "The last soldier on the ground can't board while the captive is still caged. Free them first.";
             case "board": return "Board the extraction from inside the zone. The soldier leaves the field and is safe. Ends their turn.";
             case "callevac": return "Call the extraction in. Everyone aboard or in the zone gets out - anyone else is LEFT BEHIND and dies.";
             case "reload": return "Reload your weapon to full.";
@@ -2789,7 +2789,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("daily",    "DAILY",        "DAILY - today's seeded run, one attempt, ranked by turns"),
         ("audio",    "AUDIO CHECK",  "AUDIO CHECK - hear every cue, sweep the music, move the mix; measured numbers beside each"),
         ("settings", "SETTINGS",     "SETTINGS - text size, colourblind palette, brightness, gamma, animation speed, the mix"),
-        ("quit",     "QUIT",         "QUIT - close the game; a campaign in progress resumes from its last mission start"),
+        ("quit",     "QUIT",         "QUIT - close the game; a campaign in progress resumes from its last save"),
     };
     public static string IntroDoorLabel(string id) { foreach (var d in IntroDoors) if (d.Id == id) return d.Label; return id; }
     public static string IntroDoorCaption(string id) { foreach (var d in IntroDoors) if (d.Id == id) return d.Caption; return ""; }
@@ -3022,7 +3022,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         else if (Raylib.CheckCollisionPointRec(introMouse, IntroSettingsBtn))
         { caption = "SETTINGS - text size, colourblind palette, brightness, gamma, animation speed, the mix"; capCol = Pal.Accent; }
         else if (Raylib.CheckCollisionPointRec(introMouse, IntroQuitBtn))
-        { caption = "QUIT - close the game; a campaign in progress resumes from its last mission start"; capCol = Pal.TxtDim; }
+        { caption = "QUIT - close the game; a campaign in progress resumes from its last save"; capCol = Pal.TxtDim; }
         else
         {
             caption = bestWave > 0 ? $"LAST STAND BEST: {bestWave} WAVE{(bestWave == 1 ? "" : "S")}" : "ENDLESS HORDE SURVIVAL";
@@ -3034,6 +3034,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // colour come off the IntroDoors table, so the eleven hand-written branches are gone.
         string hoverId = Raylib.CheckCollisionPointRec(introMouse, OverlayBtn) ? "deploy" : g.IntroHit(introMouse);
         if (hoverId != null) { caption = IntroDoorCaption(hoverId); capCol = IntroDoorColor(hoverId); }
+        else if (SaveGame.RetiredSaveNotice != null) { caption = SaveGame.RetiredSaveNotice; capCol = Pal.VipGold; }
         else if (bestWave > 0) { caption = $"LAST STAND BEST: {bestWave} WAVE{(bestWave == 1 ? "" : "S")}"; capCol = Pal.Foe; }
         // THE FRONT DOOR: on a COLD profile the one always-visible line of guidance used to name
         // the danger mode ("ENDLESS HORDE SURVIVAL") while TRAINING OP's explanation was hover-only.
