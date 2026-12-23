@@ -107,7 +107,7 @@ public partial class Game
         }
         int h0 = Hit(dx, dy); bool dom = false;
         var cm = Grid.CostMap(e.X, e.Y, (x, y) => IsOccupiedByOther(x, y, e), out _, e.MoveBudget);
-        for (int x = 0; x < Grid.W && !dom; x++) for (int y = 0; y < Grid.H && !dom; y++)
+        for (int x = 0; x < Grid.AW && !dom; x++) for (int y = 0; y < Grid.H && !dom; y++)
         {
             if (cm[x, y] < 0 || Grid.IsFire(x, y) || Grid.IsVent(x, y)) continue;
             var (g, o) = Exp(x, y); dom = o < o0 && g <= g0 && Hit(x, y) >= h0;
@@ -122,7 +122,7 @@ public partial class Game
     {
         if (!AiTele.On || Mode != GameMode.Campaign || a == null || d == null) return;
         int lv = Grid.GetCover(d.X, d.Y, a.X, a.Y).Level;
-        if (Grid.HeightAt(a.X, a.Y) > Grid.HeightAt(d.X, d.Y)) { if (a.Team == Team.Player) _mtUp++; else _mtInUp++; }
+        if (Grid.LevelAt(a.X, a.Y) > Grid.LevelAt(d.X, d.Y)) { if (a.Team == Team.Player) _mtUp++; else _mtInUp++; }
         if (a.Team == Team.Player) { _mtShots++; if (lv > 0) _mtShotsCover++; if (lv > 1) _mtShotsHigh++; }
         else { _mtIn++; if (lv > 0) _mtInCover++; }
     }
@@ -130,8 +130,8 @@ public partial class Game
     void TeleHigh()
     {
         if (!AiTele.On) return;
-        foreach (var p in Players) if (p.Alive && !p.Downed && !p.IsVip) { _mtBody++; if (Grid.HeightAt(p.X, p.Y) > 0) _mtBodyUp++; }
-        foreach (var e in Enemies) if (e.Alive && e.Active) { _mtFoe++; if (Grid.HeightAt(e.X, e.Y) > 0) _mtFoeUp++; }
+        foreach (var p in Players) if (p.Alive && !p.Downed && !p.IsVip) { _mtBody++; if (Grid.LevelAt(p.X, p.Y) > 0) _mtBodyUp++; }
+        foreach (var e in Enemies) if (e.Alive && e.Active) { _mtFoe++; if (Grid.LevelAt(e.X, e.Y) > 0) _mtFoeUp++; }
     }
     void TeleMissionBegin()
     {

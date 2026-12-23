@@ -118,7 +118,7 @@ public partial class Game
             Id = "watch", Slot = "overwatch", At = Aimed.Lane, Ink = () => Pal.VipGold,
             Can = (g, u) => g.MayWatch(u),
             Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
-            Do = (g, u, x, y) => g.IssueFocusWatch(u, x - u.X, y - u.Y),
+            Do = (g, u, x, y) => g.IssueFocusWatch(u, Atlas.Dx(u.X, x), y - u.Y),
             Again = (g, u) => g.DoOverwatch(),
             Hint = (g, u) => $"OVERWATCH: [2] again to watch all round, or click a tile to watch that way (+{Combat.FocusOwAim} aim)",
         },
@@ -172,7 +172,7 @@ public partial class Game
             Can = (g, u) => g.CanShove(u),
             Ok = (g, u, x, y) => g.ShoveTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueShove(u, g.SeenUnitAt(x, y)),
-            Push = (g, u, t) => (Math.Sign(t.X - u.X), Math.Sign(t.Y - u.Y)),
+            Push = (g, u, t) => (Util.Dir(u.X, t.X), Math.Sign(t.Y - u.Y)),
             Hint = (g, u) => "SHOVE: pick a foe in reach",
         },
         new()
@@ -181,7 +181,7 @@ public partial class Game
             Can = (g, u) => g.CanDrag(u),
             Ok = (g, u, x, y) => g.DragTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueDrag(g.SeenUnitAt(x, y)),
-            Push = (g, u, t) => (Math.Sign(u.X - t.X), Math.Sign(u.Y - t.Y)),
+            Push = (g, u, t) => (Util.Dir(t.X, u.X), Math.Sign(u.Y - t.Y)),
             Hint = (g, u) => "DRAG: pick a squadmate",
         },
         new()

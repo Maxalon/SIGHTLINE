@@ -53,7 +53,7 @@ public partial class Game
         && (u.Cls == "RANGER" || Combat.HasRunBoon(Boon.FieldDrills));
 
     bool IsHop(int x0, int y0, int x1, int y1) => Util.ChebyDist(x0, y0, x1, y1) > 1
-        || ((x0 == x1 || y0 == y1) && Grid.AnyEdges && Edges.Enabled && Grid.EdgeBetween(x0, y0, x1, y1) == EdgeKind.Low);
+        || (Atlas.Floor(x0) == Atlas.Floor(x1) && (x0 == x1 || y0 == y1) && Grid.AnyEdges && Edges.Enabled && Grid.EdgeBetween(x0, y0, x1, y1) == EdgeKind.Low);
 
     // ── TEND ─────────────────────────────────────────────────────────────────────────────
     /// Who [E] would lift: a downed soldier next to `u`, one still bleeding first.

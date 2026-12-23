@@ -219,8 +219,7 @@ public class ShoveAnim : Anim
 
         if (!Target.Alive) { _moves = false; _from = _to = Target.Pos; return; }
 
-        _tx = Target.X + Dx; _ty = Target.Y + Dy;
-        _moves = g.Grid.Push(Target.X, Target.Y, Dx, Dy, out _fall) && !g.IsOccupiedByOther(_tx, _ty, Target);
+        _moves = g.Grid.Push(Target.X, Target.Y, Dx, Dy, out _fall, out _tx, out _ty) && !g.IsOccupiedByOther(_tx, _ty, Target);
 
         // being shoved always breaks the target's set stance (it's caught off balance).
         Target.OnOverwatch = false;

@@ -136,11 +136,11 @@ public partial class Game
             _scoutGoal = null;
             var d = Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
             float best = float.PositiveInfinity;
-            for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
             {
                 if (d[x, y] <= 0 || !Stale(x, y)) continue;
                 // hostiles deploy across the board from the squad, so unseen ground on that side first
-                float s = d[x, y] - x * 0.8f + (Vision.At(x, y) == Vision.Unseen ? 0 : 12);
+                float s = d[x, y] - Atlas.X(x) * 0.8f + (Vision.At(x, y) == Vision.Unseen ? 0 : 12);
                 if (s < best) { best = s; _scoutGoal = (x, y); }
             }
             if (_scoutGoal == null) return false;
@@ -148,7 +148,7 @@ public partial class Game
         var goal = _scoutGoal.Value;
         var gm = GoalMap(goal.x, goal.y);
         int bx = -1, by = -1; float bs = float.PositiveInfinity, here = gm[u.X, u.Y];
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
         {
             int c = MoveCost[x, y]; if (c <= 0 || c > u.MoveBudget || gm[x, y] < 0 || Grid.IsFire(x, y) || Grid.IsVent(x, y)) continue;
             if (gm[x, y] >= here) continue;
@@ -168,7 +168,7 @@ public partial class Game
     int[,] GoalMap(int gx, int gy)
     {
         int k = gy * 1000 + gx;
-        if (_goalKey != k || _goalMap == null || _goalTurn != _turnCount || !ReferenceEquals(_goalGrid, Grid) || _goalMap.GetLength(0) != Grid.W)
+        if (_goalKey != k || _goalMap == null || _goalTurn != _turnCount || !ReferenceEquals(_goalGrid, Grid) || _goalMap.GetLength(0) != Grid.AW)
         { _goalKey = k; _goalGrid = Grid; _goalTurn = _turnCount; _goalMap = Grid.CostMap(gx, gy, null, out _, 99999, toward: true); }
         return _goalMap;
     }
@@ -270,7 +270,7 @@ public partial class Game
             float ownV = float.NegativeInfinity;
             float duck = float.NegativeInfinity;   // the safest one-move refuge, for shoot-then-duck
             var tiles = new List<(int x, int y, int n, float inc, float g)>();
-            for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+            for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
             {
                 int c = cm[x, y]; if (c < 0) continue;
                 int n = c == 0 ? 0 : c <= u.MoveBudget ? 1 : 2; if (u.Blitz && n > 0) n--;
@@ -285,7 +285,7 @@ public partial class Game
                         if (d <= SightRange && Util.TileDist(u.X, u.Y, e.X, e.Y) > d && Grid.HasLineOfSight(x, y, e.X, e.Y)) { g -= WWake; break; }
                     }
                     // next turn's shots from up there: the high ground is worth holding, not only shooting from
-                    if (Grid.Levels && Grid.Height[x, y] > 0 && foes.Any(e => Grid.HeightAt(e.X, e.Y) < Grid.Height[x, y]
+                    if (Grid.Levels && Grid.LevelAt(x, y) > 0 && foes.Any(e => Grid.LevelAt(e.X, e.Y) < Grid.LevelAt(x, y)
                         && Util.TileDist(x, y, e.X, e.Y) <= u.Weapon.MaxRange && Grid.CanSee(x, y, e.X, e.Y))) g += WHigh;
                     // walking back to a tile left in the last three turns is how a soldier paces
                     if (_wasAt.TryGetValue((u, x, y), out int left) && _turnCount - left <= 3) g -= WReturn;

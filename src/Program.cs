@@ -479,6 +479,10 @@ public static class Program
         // (src/Levels.cs, src/Mission.Levels.cs). =0 restores the board and the rules without them.
         string heightEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHT");
         if (heightEnv == "1") Heights.Enabled = true; else if (heightEnv == "0") Heights.Enabled = false;
+        // SIGHTLINE_STOREYS=0/1: buildings with a floor over their rooms (src/Storeys.cs).
+        // =0 restores the board without them, exactly. They need SIGHTLINE_HEIGHT.
+        string storeysEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STOREYS");
+        if (storeysEnv == "1") Storeys.Enabled = true; else if (storeysEnv == "0") Storeys.Enabled = false;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
         // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
         // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.

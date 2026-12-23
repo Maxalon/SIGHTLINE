@@ -54,6 +54,7 @@ public static class MissionState
         (typeof(Ai), "Tier"),
         (typeof(Mission), "ModeDepth DeckSeed AppliedLayout AppliedDeploy"),
         (typeof(Cfg), "Tile GridW GridH"),
+        (typeof(Atlas), "From Shift FloorOf"),
         (typeof(Run), "ReserveNames"),
         (typeof(Vision), "Tile FaceV FaceH _w _h SeenAt SeenDist FaceVAtT FaceHAtT FaceVDist FaceHDist Stamp Contacts"),
         (typeof(View3D), "_seen _seenFor _belief _beliefFor"),      // the last-seen marks of hostiles that walked out of sight, and where they expect the squad
@@ -90,6 +91,7 @@ public static class MissionState
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
         (typeof(Heights), "lever", "Enabled"),
+        (typeof(Storeys), "lever", "Enabled"),
         (typeof(Heat), "table", "RecruitMod <MidTooth>k__BackingField <Mods>k__BackingField"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(Upgrades), "table or lever", "All _byId _off Off"),

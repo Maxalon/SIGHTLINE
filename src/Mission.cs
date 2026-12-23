@@ -292,7 +292,7 @@ public static partial class Mission
             if (d < bestD) { bestD = d; near = f; }
         }
         if (near == null) return (1, 0);
-        int dx = near.X - u.X, dy = near.Y - u.Y;
+        int dx = Atlas.Dx(u.X, near.X), dy = near.Y - u.Y;
         if (Math.Abs(dx) >= Math.Abs(dy)) return (dx >= 0 ? 1 : -1, 0);
         return (0, dy >= 0 ? 1 : -1);
     }
@@ -470,6 +470,7 @@ public static partial class Mission
                              SitePlan plan = default)
     {
         enemies.Clear();
+        grid.ClearFloors();         // the floors of the last building go first: everything below is about the board
         grid.ClearSmoke();
         // P20 THE STALE GROUND — the ground layer belongs to the PREVIOUS mission here, and this
         // build must not read it. Tiles, Height and Smoke are wiped above/below; Ground was not,

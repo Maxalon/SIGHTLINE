@@ -269,7 +269,7 @@ public static class Combat
     {
         float dist = Util.TileDist(a.X, a.Y, d.X, d.Y);
         var cover = grid.GetCover(d.X, d.Y, a.X, a.Y);
-        int heightAdv = grid.HeightAt(a.X, a.Y) - grid.HeightAt(d.X, d.Y);
+        int heightAdv = grid.LevelAt(a.X, a.Y) - grid.LevelAt(d.X, d.Y);
         bool highGround = heightAdv > 0;
 
         // a DRONE attacks from above: it ignores the target's cover entirely (3.7)
@@ -451,7 +451,7 @@ public static class Combat
         if (all == null || all.Count == 0) return false;
 
         // v1 = the attacker's firing vector toward the target (target - attacker).
-        float v1x = d.X - a.X, v1y = d.Y - a.Y;
+        float v1x = Atlas.Dx(a.X, d.X), v1y = d.Y - a.Y;
         float len1Sq = v1x * v1x + v1y * v1y;
         if (len1Sq <= 0f) return false;                    // attacker is on the target's tile
         float len1 = MathF.Sqrt(len1Sq);
@@ -465,7 +465,7 @@ public static class Combat
             if (ally.Cls == "VIP") continue;                // non-combatant asset (VIP / caged captive)
 
             // v2 = the ally's firing vector toward the same target.
-            float v2x = d.X - ally.X, v2y = d.Y - ally.Y;
+            float v2x = Atlas.Dx(ally.X, d.X), v2y = d.Y - ally.Y;
             float len2Sq = v2x * v2x + v2y * v2y;
             if (len2Sq <= 0f) continue;                     // ally is on the target's tile
 
@@ -485,7 +485,7 @@ public static class Combat
     static bool ShieldedFrom(Unit d, int ax, int ay)
     {
         if (d.ShieldDx == 0 && d.ShieldDy == 0) return false;
-        int dx = ax - d.X, dy = ay - d.Y;
+        int dx = Atlas.Dx(d.X, ax), dy = ay - d.Y;
         if (Math.Abs(dx) >= Math.Abs(dy)) return d.ShieldDx != 0 && Util.Sign(dx) == d.ShieldDx;
         return d.ShieldDy != 0 && Util.Sign(dy) == d.ShieldDy;
     }
