@@ -2255,6 +2255,9 @@ public static class Program
         int fxShotFrame = Math.Max(1, shotFrame - 6);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ELEV") == "1") game.DebugElevation();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOP") == "1") game.DebugShop();
+        var synShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_SYNSHOT")?.Split(':') : null;
+        int synLead = synShot?.Length > 1 && int.TryParse(synShot[1], out int sl) ? sl : 40;
+        if (synShot?[0] is "perk" or "spec" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0]); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();
@@ -2465,6 +2468,7 @@ public static class Program
             // W5 THE DOORS: the player asked to leave.
             if (game.QuitRequested) break;
             if (shot || autoplay) frame++;
+            if (synShot != null && frame == shotFrame - synLead) game.DebugSynergyBoard(synShot[0]);
             if (lateArm != null && frame == shotFrame - (lateArm.StartsWith("scythe:") ? 78 : 44)) game.DebugArm(lateArm);      // late: the opening mouse move would take the aim away
             if (lateArm != null && lateArm.EndsWith(":use") && frame == shotFrame - (lateArm.StartsWith("scythe") ? 72 : lateArm.StartsWith("flush") ? 38 : 14)) game.ShotUse();
             // W5: dump the filmed unit's tweened board position every frame, so "positions advance

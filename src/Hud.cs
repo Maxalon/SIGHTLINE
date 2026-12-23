@@ -2505,6 +2505,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             static int Weight(string v)
             {
+                if (v.EndsWith(" damage")) return 40;      // PYRE, PACK HUNT: a point of damage outweighs a point of aim
                 int best = -1, n = 0; bool any = false;
                 foreach (char ch in v + " ") { if (char.IsDigit(ch)) { n = n * 10 + (ch - '0'); any = true; } else { if (any) best = Math.Max(best, n); n = 0; any = false; } }
                 return best < 0 ? 30 : best;
