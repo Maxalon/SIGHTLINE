@@ -12,7 +12,7 @@ namespace Sightline;
 ///     share a hue, and no terrain colour within reach of the four colours that already MEAN
 ///     something on this board — the squad's cyan, the hostile's red, the boss's orange and the
 ///     objective's gold. The owner asked for a lot of colour; this is what keeps a lot of colour
-///     from turning into noise. MAGMA's key is exempt by name: ember IS that room.
+///     from turning into noise. The reserved distances hold in colourblind mode too.
 /// (B) THE PASS IS LIVE: the same staged frame with `Holo` on and off differs substantially.
 /// (C) UNSCANNED GROUND DRAWS NOTHING. With the layer on and nothing scanned, the board is the bare
 ///     backing, bar its boundary — against a control with the layer off, so the leg cannot pass by
@@ -32,6 +32,10 @@ public static partial class View3D
 
         // ── (A) colour discipline ─────────────────────────────────────────────────────────────
         float D(Color a, Color b) => MathF.Sqrt((a.R - b.R) * (a.R - b.R) + (a.G - b.G) * (a.G - b.G) + (a.B - b.B) * (a.B - b.B));
+        bool cb0 = Pal.Colorblind; int nSets = 0;
+        foreach (bool cb in new[] { false, true })
+        {
+        Pal.SetColorblind(cb);
         var reserved = new (string n, Color c)[] { ("squad", Pal.Friend), ("hostile", Pal.Foe), ("boss", Pal.Elite),
                                                    ("objective", Pal.VipGold), ("accent", Pal.Accent) };
         const float MinReserved = 55f, MinKeys = 40f, MinPair = 60f;
@@ -39,16 +43,19 @@ public static partial class View3D
         for (int i = 0; i < sets.Length; i++)
         {
             var (n, hs) = sets[i];
-            if (D(hs.Key, hs.Second) < MinPair) fails.Add($"(A) {n}: KEY and SECOND are {D(hs.Key, hs.Second):0} apart");
+            if (D(hs.Key, hs.Second) < MinPair) fails.Add($"(A) {(cb ? "colourblind " : "")}{n}: KEY and SECOND are {D(hs.Key, hs.Second):0} apart");
             foreach (var (rn, rc) in reserved)
             {
-                if (D(hs.Second, rc) < MinReserved) fails.Add($"(A) {n}: SECOND is {D(hs.Second, rc):0} from the {rn} colour");
-                if (n != "MAGMA" && D(hs.Key, rc) < MinReserved) fails.Add($"(A) {n}: KEY is {D(hs.Key, rc):0} from the {rn} colour");
+                if (D(hs.Second, rc) < MinReserved) fails.Add($"(A) {(cb ? "colourblind " : "")}{n}: SECOND is {D(hs.Second, rc):0} from the {rn} colour");
+                if (D(hs.Key, rc) < MinReserved) fails.Add($"(A) {(cb ? "colourblind " : "")}{n}: KEY is {D(hs.Key, rc):0} from the {rn} colour");
             }
             for (int j = i + 1; j < sets.Length; j++)
-                if (D(hs.Key, sets[j].Item2.Key) < MinKeys) fails.Add($"(A) {n} and {sets[j].Name} share a key hue");
+                if (D(hs.Key, sets[j].Item2.Key) < MinKeys && !cb) fails.Add($"(A) {(cb ? "colourblind " : "")}{n} and {sets[j].Name} share a key hue");
         }
-        detail.Append($"{sets.Length} sets; ");
+        nSets = sets.Length;
+        }
+        Pal.SetColorblind(cb0);
+        detail.Append($"{nSets} sets; ");
 
         // ── render legs ───────────────────────────────────────────────────────────────────────
         float savedP = PitchDeg, savedY = YawDeg, savedZ = Zoom; var savedPan = Pan;
@@ -217,7 +224,7 @@ public static partial class View3D
 
         return fails.Count == 0
             ? "HOLOTEST: PASS (eight biome hologram sets with distinct keys, no terrain colour near the squad / hostile / "
-              + "boss / objective colours bar MAGMA's own ember; the pass is live; unscanned ground draws nothing; "
+              + "boss / objective colours; the pass is live; unscanned ground draws nothing; "
               + "a hostile under a line of fire is shown and one behind a wall or out of reach is not; a new mission "
               + "starts unscanned; the camera opens angled, whole on the home board and on the squad on a big one) ["
               + detail.ToString().TrimEnd() + "]"

@@ -316,6 +316,41 @@ public static partial class View3D
             var b = MarkerAt(g.Grid, u, cam);
             Renderer.DrawUnitStatusChips(g, u, new Vector2(b.Ground.X, b.Ground.Y + b.Px * 0.26f - 20f));
         }
+        DrawShot(g, cam);
+    }
+
+    /// The shot being weighed: who fires, at whom, and the chance, at the target where the eye already
+    /// is. The card beside it explains the number.
+    static void DrawShot(Game g, Camera3D cam)
+    {
+        var a = g.Selected;
+        var d = g.AimMode ? g.AimTarget : g.ShowOdds ? g.SeenUnitAt(g.HoverX, g.HoverY) : null;
+        if (a == null || d == null || !a.Alive || !d.Alive || !Vision.Shows(d)) return;
+        bool ok = g.ShowOdds && (!g.AimMode || g.AimValid);
+        Color ink = ok ? Pal.Txt : Pal.TxtDim;
+        MarkerBox from = MarkerAt(g.Grid, a, cam), to = MarkerAt(g.Grid, d, cam);
+        var dir = Vector2.Normalize(to.Plate - from.Plate + new Vector2(0.001f, 0));
+        Vector2 p0 = from.Plate + dir * (from.R + 5f), p1 = to.Plate - dir * (to.R * 1.1f + 9f);
+        if (Vector2.Dot(p1 - p0, dir) > 6f)
+        {
+            Raylib.DrawLineEx(p0, p1, 5f, Fade(Pal.Bg, 0.55f));
+            Dashes(p0, p1, 2.2f, Fade(ink, ok ? 0.95f : 0.6f), 9f, 6f, ok ? (float)Renderer.NowPublic * 1.6f : 0f);
+            var s = new Vector2(-dir.Y, dir.X);
+            Raylib.DrawLineEx(p1, p1 - dir * 9f + s * 6f, 2.2f, ink); Raylib.DrawLineEx(p1, p1 - dir * 9f - s * 6f, 2.2f, ink);
+        }
+        Brackets(to.Plate, to.R + 8f, ink);
+        if (!g.ShowOdds) return;
+        int hit = g.HoverOdds.HitChance;
+        string t = hit + "%";
+        var m = Cfg.Measure(t, 24, 1f);
+        // over the plate, or under the base when the top bar is in the way
+        float y = to.Plate.Y - to.R - 18f - m.Y;
+        if (y < Cfg.HudTopInset + 4f) y = to.Ground.Y + to.Px * 0.3f + 6f;
+        var at = new Vector2(MathF.Round(to.Plate.X - m.X * 0.5f), MathF.Round(y));
+        Raylib.DrawRectangleRec(new Rectangle(at.X - 7f, at.Y - 1f, m.X + 14f, m.Y + 2f), Pal.RGBA(7, 11, 16, 235));
+        Color band = hit >= 70 ? Pal.Good : hit >= 40 ? Pal.Accent : Pal.Foe;
+        Raylib.DrawRectangleRec(new Rectangle(at.X - 7f, at.Y + m.Y + 1f, m.X + 14f, 2f), band);
+        Cfg.Text(t, at, 24, 1f, band);
     }
 
     static void HpBar(Unit u, MarkerBox b)

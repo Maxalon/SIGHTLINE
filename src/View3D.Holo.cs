@@ -25,7 +25,7 @@ namespace Sightline;
 ///   GLOW    the highest thing on the board; plateaus ramp from GROUND toward it by tier, so height
 ///           reads as a colour gradient as well as a shape (the storeys item will lean on this).
 /// Red/orange stay the HOSTILE's, gold stays the OBJECTIVE's and cyan the SQUAD's — terrain sets
-/// are picked around those, except where a biome's identity IS that hue (MAGMA).
+/// are picked around those: MAGMA keeps its ember in the ground, and its structures glow rose.
 ///
 /// The tiers keep their meaning: VISIBLE is this set at full strength, scaled by how close the
 /// observer stood (`Vision.Confidence`); REMEMBERED keeps P38/P39's line pass, recoloured from a
@@ -49,16 +49,23 @@ public static partial class View3D
     /// One set per biome, by NAME so a reorder of `Biome.All` cannot swap two rooms' identities.
     public static HoloSet HoloFor(Biome b) => b?.Name switch
     {
+        "ARID" when Pal.Colorblind => AridCb,
+        "VERDANT" when Pal.Colorblind => VerdantCb,
         "STEEL"   => new HoloSet(Pal.RGBA(118, 182, 255), Pal.RGBA(176, 150, 255), Pal.RGBA(52, 92, 150),  Pal.RGBA(214, 236, 255)),
-        "ARID"    => new HoloSet(Pal.RGBA(255, 182, 140), Pal.RGBA(140, 214, 196), Pal.RGBA(136, 98, 50),  Pal.RGBA(255, 236, 190)),
+        "ARID"    => new HoloSet(Pal.RGBA(242, 198, 164), Pal.RGBA(140, 214, 196), Pal.RGBA(136, 98, 50),  Pal.RGBA(255, 236, 190)),
         "TUNDRA"  => new HoloSet(Pal.RGBA(196, 238, 255), Pal.RGBA(126, 160, 255), Pal.RGBA(70, 116, 150), Pal.RGBA(240, 250, 255)),
         "VERDANT" => new HoloSet(Pal.RGBA(118, 236, 140), Pal.RGBA(110, 200, 255), Pal.RGBA(44, 112, 66),  Pal.RGBA(206, 255, 196)),
         "ASH"     => new HoloSet(Pal.RGBA(224, 212, 204), Pal.RGBA(130, 200, 210), Pal.RGBA(96, 84, 80),   Pal.RGBA(255, 240, 228)),
         "VOID"    => new HoloSet(Pal.RGBA(196, 140, 255), Pal.RGBA(110, 226, 236), Pal.RGBA(84, 56, 136), Pal.RGBA(236, 210, 255)),
         "NEON"    => new HoloSet(Pal.RGBA(76, 244, 232),  Pal.RGBA(255, 108, 204), Pal.RGBA(30, 104, 116), Pal.RGBA(206, 255, 250)),
-        "MAGMA"   => new HoloSet(Pal.RGBA(255, 140, 70),  Pal.RGBA(196, 160, 255), Pal.RGBA(128, 52, 30), Pal.RGBA(255, 236, 200)),
+        "MAGMA"   => new HoloSet(Pal.RGBA(216, 134, 186), Pal.RGBA(150, 176, 255), Pal.RGBA(128, 52, 30), Pal.RGBA(255, 236, 200)),
         _         => new HoloSet(Pal.RGBA(118, 182, 255), Pal.RGBA(176, 150, 255), Pal.RGBA(52, 92, 150),  Pal.RGBA(214, 236, 255)),
     };
+
+    // Colourblind mode moves the hostile to vermillion and the good news to teal, which peach sand and
+    // leaf green both read close to; those two rooms go paler and leave the hue to the units.
+    static readonly HoloSet AridCb = new(Pal.RGBA(238, 226, 196), Pal.RGBA(140, 190, 236), Pal.RGBA(120, 100, 66), Pal.RGBA(255, 244, 214)),
+                            VerdantCb = new(Pal.RGBA(196, 240, 206), Pal.RGBA(132, 176, 255), Pal.RGBA(56, 104, 84), Pal.RGBA(230, 255, 232));
 
     static HoloSet HS => HoloFor(Scene);
 

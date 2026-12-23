@@ -146,7 +146,6 @@ public static class Renderer
 
         DrawSmoke(g);
         DrawVentSteam(g, t);
-        DrawAim(g);
         DrawBarrelAimReticle(g);
         DrawCrossfire(g);
         DrawBountyMark(g);
@@ -1618,22 +1617,6 @@ public static class Renderer
             Raylib.DrawRectangleRec(Util.TileRect(zx, zy), Raylib.Fade(col, 0.16f));
             Raylib.DrawRectangleLinesEx(Util.TileRect(zx, zy), 1.4f, Raylib.Fade(col, 0.55f));
         }
-    }
-
-    static void DrawAim(Game g)
-    {
-        if (!g.AimMode || g.AimTarget == null || g.Selected == null) return;
-        var a = g.Selected.Pos;
-        var d = g.AimTarget.Pos;
-        Color col = g.AimValid ? Pal.Foe : Pal.TxtDim;
-        Raylib.DrawLineEx(a, d, 1.6f, Raylib.Fade(col, 0.55f));
-
-        float t = (float)Now();
-        float ang = t * 90f;
-        Raylib.DrawRing(d, 18, 21, ang, ang + 60, 16, col);
-        Raylib.DrawRing(d, 18, 21, ang + 120, ang + 180, 16, col);
-        Raylib.DrawRing(d, 18, 21, ang + 240, ang + 300, 16, col);
-        Raylib.DrawCircleLines((int)d.X, (int)d.Y, 24, Raylib.Fade(col, 0.6f));
     }
 
     // CROSSFIRE telegraph (Wave 2 mechanic made visible). The crossfire bonus (+aim/+crit when a

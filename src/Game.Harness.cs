@@ -2117,7 +2117,7 @@ public partial class Game
             AimMode = false; KbCursor = true;
             var at = Enemies.FirstOrDefault(e => e.Alive) ?? s;
             CurX = at.X; CurY = at.Y;
-            Hud.MousePin = Util.TileCenter(at.X, at.Y);
+            Hud.MousePin = View3D.MarkerAt(Grid, at, Cam3D).Plate;
         }
     }
 
@@ -8157,7 +8157,8 @@ public partial class Game
         new ScreenCase("SETTINGS-SHOP-ARMED",  g => { g.DebugShop(); g.Paused = true; g.QuitArmed = true; }),
         new ScreenCase("PAUSE-ARMED",          g => { g.StartMission(1); g.Paused = true; g.QuitArmed = true; }),
         new ScreenCase("TOOLTIP-AIM",  g => { g.StartMission(1); g.DebugTooltip(false); }),
-        new ScreenCase("TOOLTIP-HOVER",g => { g.StartMission(1); g.DebugTooltip(true); }),
+        // the hover that has no shot to weigh: the identity card (the odds card is the same on hover and on aim)
+        new ScreenCase("TOOLTIP-HOVER",g => { g.StartMission(1); g.DebugTooltip(true); g.Selected.Ammo = 0; }),
         new ScreenCase("THREATCARD",   g => { g.StartMission(1); g.DebugThreatShot(); }),
         new ScreenCase("TUTORIAL",     g => { g.StartMission(1); g.ShowTutorialStep(0); }),
         new ScreenCase("TRAINING",     g => g.BeginTraining()),

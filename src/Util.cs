@@ -298,8 +298,8 @@ public static class Pal
     // (blue friend vs vermillion-orange foe vs blue-green good — distinguishable across
     // common colour-blindness types). Toggled in the pause menu, persisted in display.json.
     public static bool Colorblind;
-    static readonly Color FoeNorm = RGBA(248, 113, 113), FoeCb = RGBA(238, 138, 40);
-    static readonly Color FoeDkNorm = RGBA(120, 30, 30), FoeDkCb = RGBA(122, 66, 14);
+    static readonly Color FoeNorm = RGBA(248, 113, 113), FoeCb = RGBA(228, 96, 36);
+    static readonly Color FoeDkNorm = RGBA(120, 30, 30), FoeDkCb = RGBA(116, 44, 12);
     static readonly Color GoodNorm = RGBA(74, 222, 128), GoodCb = RGBA(40, 200, 168);
     public static void SetColorblind(bool on)
     {

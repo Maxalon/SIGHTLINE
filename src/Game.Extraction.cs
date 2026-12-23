@@ -45,7 +45,13 @@ public partial class Game
             int tile = (w == Cfg.HomeW && h == Cfg.HomeH) ? Cfg.HomeTile : 0;
             if (w != Cfg.GridW || h != Cfg.GridH) Cfg.SetBoard(w, h, tile);
         }
-        if (Grid.W != Cfg.GridW || Grid.H != Cfg.GridH) Grid = new Grid();
+        if (Grid.W != Cfg.GridW || Grid.H != Cfg.GridH)
+        {
+            Grid = new Grid();
+            // Both are sized to the board that just went away, and the first frame of the new mission
+            // draws them before anything recomputes them.
+            MoveCost = null; _cameFrom = null; Threat = null; _threatSig = 0;
+        }
     }
 
     /// `SIGHTLINE_EXTRACTION=0` restores the pre-B1 end conditions on a big board.

@@ -59,6 +59,7 @@ public static partial class View3D
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
         var view = BoardView;
         float px = PixelsPerUnit(cam), t = (float)Renderer.NowPublic, pulse = 0.5f + 0.5f * MathF.Sin(t * 3f);
+        _plates.Clear();
         foreach (var b in Beacons(g))
         {
             int tx = (int)b.At.X, ty = (int)b.At.Y;
@@ -70,6 +71,7 @@ public static partial class View3D
             bool scanned = Vision.At(tx, ty) != Vision.Unseen;
             float top = p.Y - px * (b.Minor ? 0.85f : 1.35f) - 10f;
             if (g.SeenUnitAt(tx, ty) != null) top -= 34f + px * 0.3f;              // over the head of whoever stands there
+            top = Flag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor);
             if (!scanned)
             {
                 Vector3 Map(Vector2 v) { var q = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(q.X, q.Y, 0); }
@@ -78,7 +80,6 @@ public static partial class View3D
                 Dashes(p, new Vector2(p.X, top), 2f, Fade(b.Ink, 0.7f), 5f, 4f);
             }
             else Raylib.DrawRectangleGradientV((int)p.X - 1, (int)top, b.Minor ? 2 : 3, (int)(p.Y - top), Fade(b.Ink, 0.9f), Fade(b.Ink, 0.35f));
-            Flag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor);
         }
 
         if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !Raylib.CheckCollisionPointRec(MarkerAt(g.Grid, me, cam).Plate, view))
@@ -92,17 +93,24 @@ public static partial class View3D
         }
     }
 
-    /// A name plate whose bottom centre is `foot`.
-    static void Flag(string label, string note, Vector2 foot, Color ink, bool minor)
+    static readonly List<Rectangle> _plates = new();   // this frame's, so two masts close together do not share a line
+
+    /// A name plate whose bottom centre is `foot`, or higher when another plate has that spot. Returns
+    /// the height it took.
+    static float Flag(string label, string note, Vector2 foot, Color ink, bool minor)
     {
         int fs = minor ? 12 : 14;
         var m = Cfg.Measure(label, fs, 1f); var n = note == null ? Vector2.Zero : Cfg.Measure(note, 12, 1f);
         float wd = MathF.Max(m.X, n.X) + 14f, h = m.Y + (note == null ? 0 : n.Y) + 6f;
         float x = MathF.Round(foot.X - wd * 0.5f), y = MathF.Round(foot.Y - h);
+        for (int i = 0; i < _plates.Count; i++)
+            if (Raylib.CheckCollisionRecs(_plates[i], new Rectangle(x - 3, y, wd + 6, h + 3))) { y = _plates[i].Y - h - 4; i = -1; }
+        _plates.Add(new Rectangle(x, y, wd, h));
         Raylib.DrawRectangleRec(new Rectangle(x, y, wd, h), Pal.RGBA(7, 11, 16, 225));
         Raylib.DrawRectangleRec(new Rectangle(x, y + h - 2, wd, 2), ink);
         Cfg.Text(label, new Vector2(MathF.Round(foot.X - m.X * 0.5f), y + 3), fs, 1f, ink);
         if (note != null) Cfg.Text(note, new Vector2(MathF.Round(foot.X - n.X * 0.5f), y + 3 + m.Y), 12, 1f, Pal.Txt);
+        return y + h;
     }
 
     /// An arrowhead on the edge of the view, toward a point outside it.
@@ -112,6 +120,7 @@ public static partial class View3D
         var d = to - c;
         float k = MathF.Min(v.Width * 0.5f / MathF.Max(1e-3f, MathF.Abs(d.X)), v.Height * 0.5f / MathF.Max(1e-3f, MathF.Abs(d.Y)));
         at = c + d * MathF.Min(1f, k); dir = Vector2.Normalize(d);
+        if (at.X > Hud.LogPanelX - 60f) at.Y = MathF.Min(at.Y, Hud.LogTop - 18f);
         Vector2 o = dir, s = new(-o.Y, o.X), a = at;
         void Tri(float r, Color col)
         { Vector2 x = a + o * r * 1.25f, y = a - o * r * 0.75f + s * r * 0.8f, z = a - o * r * 0.75f - s * r * 0.8f; Raylib.DrawTriangle(x, z, y, col); Raylib.DrawTriangle(x, y, z, col); }
