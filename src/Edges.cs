@@ -267,8 +267,7 @@ public static class BoardSize
 
         // (B) At zoom 1 the whole board is framed, whatever its size, so there is nowhere to pan and
         //     the board's centre sits in the middle of the band between the HUD's two plates.
-        // (C) Zoomed in, the camera reaches the board's edge band and not one tile further: the
-        //     target may leave the centre by (span - span/zoom) / 2 on each axis.
+        // (C) Zoomed in, the camera's target reaches the board's edge and not one tile further.
         // (D) SetBoard takes, the derived tile stays in range, the 18x11 arenas are refused.
         float p0 = View3D.PitchDeg, y0 = View3D.YawDeg, z0 = View3D.Zoom; var pan0 = View3D.Pan;
         foreach (var (bw, bh) in new[] { (w0, h0), (40, 28) })
@@ -289,8 +288,8 @@ public static class BoardSize
             foreach (int sgn in new[] { 1, -1 })
             {
                 View3D.Pan = new Vector2(9999f * sgn, 9999f * sgn); View3D.ClampPan(g);
-                Is(MathF.Abs(View3D.Pan.X - sgn * bw / 4f) < 0.01f && MathF.Abs(View3D.Pan.Y - sgn * bh / 4f) < 0.01f,
-                   $"C: {bw}x{bh} at zoom 2 pans to {View3D.Pan.X:F2},{View3D.Pan.Y:F2}, want {sgn * bw / 4f:F2},{sgn * bh / 4f:F2}");
+                Is(MathF.Abs(View3D.Pan.X - sgn * bw / 2f) < 0.01f && MathF.Abs(View3D.Pan.Y - sgn * bh / 2f) < 0.01f,
+                   $"C: {bw}x{bh} at zoom 2 pans to {View3D.Pan.X:F2},{View3D.Pan.Y:F2}, want {sgn * bw / 2f:F2},{sgn * bh / 2f:F2}");
             }
         }
         View3D.PitchDeg = p0; View3D.YawDeg = y0; View3D.Zoom = z0; View3D.Pan = pan0;

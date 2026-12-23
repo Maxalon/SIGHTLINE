@@ -2488,7 +2488,7 @@ public partial class Game
         // P70: a new mission starts with nothing scanned. Without this the scan memory carried over
         // from the previous mission whenever the two boards were the same size.
         if (Vision.Enabled) Vision.Reset(Grid);
-        View3D.FrameOnSquad(Grid, Players);   // the opening framing: a big board opens ON the squad
+        View3D.FrameOnSquad(Grid, Players, View3D.Toward(this));   // a big board opens on the squad and the way to go
         if (Mode == GameMode.Campaign)
         {
             string facTag = Combat.MissionFaction != Faction.None ? $" - {Run.FactionName(Combat.MissionFaction)}" : "";
@@ -5324,7 +5324,8 @@ public partial class Game
 
         // keyboard tile cursor: arrows / WASD move it, Space acts on it
         int cdx = 0, cdy = 0;
-        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W)) cdy = -1;
+        if (ShiftHeld) { }   // slides the view (HandleCamera)
+        else if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W)) cdy = -1;
         else if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S)) cdy = 1;
         else if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A)) cdx = -1;
         else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D)) cdx = 1;
@@ -5347,7 +5348,7 @@ public partial class Game
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
             foreach (var c in Hud.RosterChips)
-                if (Raylib.CheckCollisionPointRec(m, c.rect)) { SelectUnit(c.unit); return; }
+                if (Raylib.CheckCollisionPointRec(m, c.rect)) { _autoCamManual = false; SelectUnit(c.unit); return; }
 
             if (!HoverValid) return;
             BoardAct(HoverX, HoverY);
@@ -5444,7 +5445,7 @@ public partial class Game
     /// keep the cardinal read while still letting a wall be looked behind.
     ///
     /// Wheel and drag set `_autoCamManual`: the player has taken the camera, and auto-cam keeps its
-    /// hands off until C gives it back.
+    /// hands off until C, Tab or a roster card gives it back.
     void HandleCamera()
     {
         if (Raylib.IsKeyPressed(KeyboardKey.LeftBracket))  View3D.YawDeg = Util.Wrap360(View3D.YawDeg - 15f);
@@ -5471,8 +5472,32 @@ public partial class Game
             View3D.DragPan(Grid, Raylib.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
         }
 
+        // Shift+arrows, or the pointer pushed against the edge of a fullscreen window, slides the view.
+        // Not in a window: there the edge is where the pointer leaves for something else.
+        Vector2 slide = Vector2.Zero;
+        if (ShiftHeld)
+        {
+            if (Raylib.IsKeyDown(KeyboardKey.Left)) slide.X -= 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Right)) slide.X += 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Up)) slide.Y -= 1f;
+            if (Raylib.IsKeyDown(KeyboardKey.Down)) slide.Y += 1f;
+        }
+        if (slide == Vector2.Zero && Display.Fullscreen && Raylib.IsWindowFocused() && View3D.Zoom > 1.01f)
+        {
+            var m = Raylib.GetMousePosition();
+            if (m.X <= 1f) slide.X -= 1f; else if (m.X >= Raylib.GetScreenWidth() - 2f) slide.X += 1f;
+            if (m.Y <= 1f) slide.Y -= 1f; else if (m.Y >= Raylib.GetScreenHeight() - 2f) slide.Y += 1f;
+        }
+        if (slide != Vector2.Zero)
+        {
+            _autoCamManual = true;
+            View3D.DragPan(Grid, Vector2.Normalize(slide) * (-900f * Raylib.GetFrameTime()), View3D.PixelsPerUnit(Cam3D));
+        }
+
         if (Raylib.IsKeyPressed(KeyboardKey.C)) ReframeCamera();
     }
+
+    static bool ShiftHeld => Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
 
     /// C, "show me the board again": the whole board at the opening angle. With AUTO-CAM on it is
     /// the mission's opening framing instead, because C is also what hands the camera back to
@@ -5480,7 +5505,7 @@ public partial class Game
     void ReframeCamera()
     {
         _autoCamManual = false;
-        if (Display.AutoCam) View3D.FrameOnSquad(Grid, Players);
+        if (Display.AutoCam) View3D.FrameOnSquad(Grid, Players, View3D.Toward(this));
         else View3D.ResetCamera();
     }
 
@@ -5498,6 +5523,9 @@ public partial class Game
 
     void UpdateAutoCam(float dt)
     {
+        // The tile cursor is useless off screen, so it carries the view whatever the setting says.
+        if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
+        { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
         var focus = AutoCamFocus();
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
     }
@@ -5754,6 +5782,7 @@ public partial class Game
         if (actable.Count == 0) return;
         int idx = Selected != null ? actable.IndexOf(Selected) : -1;
         Selected = actable[(idx + 1) % actable.Count];
+        _autoCamManual = false;      // asking for the next soldier is asking to see them
         AimMode = false;
         SnapShot = false;
         GrenadeMode = false;

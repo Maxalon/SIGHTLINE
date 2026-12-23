@@ -43,6 +43,14 @@ public static partial class View3D
         return l;
     }
 
+    /// Where the mission wants the squad to go: its first objective, else the middle of the board.
+    public static Vector2 Toward(Game g)
+    {
+        foreach (var b in Beacons(g)) if (!b.Minor && b.Ink.Equals(Pal.VipGold)) return b.At;
+        foreach (var b in Beacons(g)) if (!b.Minor) return b.At;
+        return new Vector2(g.Grid.W, g.Grid.H) * 0.5f;
+    }
+
     /// The part of the frame the board owns: clear of the roster, the bars and the log.
     static Rectangle BoardView => new(196, Cfg.HudTopInset + 26, Cfg.ScreenW - 196 - 40, Cfg.ScreenH - Cfg.HudTopInset - Cfg.HudBotInset - 52);
 
@@ -73,6 +81,8 @@ public static partial class View3D
             Flag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor);
         }
 
+        if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !Raylib.CheckCollisionPointRec(MarkerAt(g.Grid, me, cam).Plate, view))
+            EdgeArrow(g, new Beacon { At = new Vector2(me.X + 0.5f, me.Y + 0.5f), Label = me.Name, Ink = Pal.Friend }, MarkerAt(g.Grid, me, cam).Plate, view);
         foreach (var e in g.Enemies)
         {
             if (!e.Alive || e.Alert != AlertLevel.Alert || !Vision.Shows(e) || g.HasHvt && e == g.Hvt) continue;
@@ -113,7 +123,7 @@ public static partial class View3D
         Arrow(p, view, b.Ink, b.Minor ? 8f : 11f, out var at, out var dir);
         var from = g.Selected ?? g.Players.Find(u => u.Alive);
         int far = from == null ? 0 : (int)MathF.Round(Util.TileDist(from.X, from.Y, (int)b.At.X, (int)b.At.Y));
-        string note = $"{far} TILES";
+        string note = far == 0 ? "OFF VIEW" : $"{far} TILES";
         var m = Cfg.Measure(b.Label, 13, 1f); var n = Cfg.Measure(note, 12, 1f);
         float wd = MathF.Max(m.X, n.X), h = m.Y + n.Y;
         var o = at - dir * (18f + MathF.Abs(dir.X) * wd * 0.5f + MathF.Abs(dir.Y) * h * 0.5f);

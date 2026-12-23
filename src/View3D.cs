@@ -46,13 +46,15 @@ public static partial class View3D
     public const float PitchMin = 18f, PitchMax = 82f;
 
     /// The whole board at the opening angle. Bound to C (Game.ReframeCamera).
-    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = 1f; Pan = Vector2.Zero; _following = false; }
+    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = _openZoom = 1f; Pan = Vector2.Zero; _following = false; }
+    static float _openZoom = 1f;
 
     /// P70 — THE OPENING ANGLE. It was 52 degrees of tilt and NO orbit, and square-on to the grid an
     /// orthographic box shows its top and ONE face, so the board read as a plan drawing at any zoom
-    /// that fits a big map. 40 and 30 show a box's top and TWO faces, which is what makes a volume
-    /// read as a volume; 30 is two of the 15-degree orbit stops, so the orbit keys still land on it.
-    public const float DefaultPitch = 40f, DefaultYaw = 30f;
+    /// that fits a big map. An orbit shows a box's top and TWO faces, which is what makes a volume read
+    /// as a volume. It is one 15-degree stop and not two: a board is wide, so is the screen, and each
+    /// further stop turns more of that width into depth and shrinks every tile.
+    public const float DefaultPitch = 40f, DefaultYaw = 15f;
 
     /// Set by the harness (`SIGHTLINE_VIEW3DCAM`) so a staged camera survives mission setup.
     public static bool CameraPinned;
@@ -60,29 +62,37 @@ public static partial class View3D
     /// P70 — OPEN ON THE SQUAD. On the home board the whole board still fits at
     /// zoom 1; on a big one the camera comes in to roughly a home board's width of ground around
     /// the squad, because a whole 40-wide board at fit zoom is a map, not a place.
-    public static void FrameOnSquad(Grid g, List<Unit> squad)
+    /// `toward` (tile space) pulls the frame off the squad toward what the mission wants, as far as
+    /// leaves the squad comfortably in view: the first frame says where they are and which way to go.
+    public static void FrameOnSquad(Grid g, List<Unit> squad, Vector2? toward = null)
     {
         if (CameraPinned || g == null) return;
         ResetCamera();
         if (g.W <= 18 && g.H <= 11) return;
-        Zoom = Util.Clamp(g.W / 20f, ZoomMin, 2.4f);
+        Zoom = _openZoom = Util.Clamp(g.W / 20f, ZoomMin, 2.4f);
         int n = 0; float sx = 0f, sz = 0f;
         if (squad != null)
             foreach (var u in squad) if (u.Alive) { sx += u.X + 0.5f; sz += u.Y + 0.5f; n++; }
-        if (n > 0) Pan = new Vector2(sx / n - g.W * 0.5f, sz / n - g.H * 0.5f);
+        if (n > 0)
+        {
+            var at = new Vector2(sx / n, sz / n);
+            if (toward is Vector2 goal && goal != at)
+            {
+                float far = Vector2.Distance(goal, at);
+                at += (goal - at) / far * MathF.Min(far * 0.5f, 6f);
+            }
+            Pan = at - new Vector2(g.W, g.H) * 0.5f;
+        }
         ClampPan(g);
     }
 
-    /// How far the target may stray and still leave the view full of board.
-    ///
-    /// At zoom z the camera sees 1/z of the fitted extent, so the target can range over
-    /// (span - span/z) / 2 on each axis — EXACT at yaw 0 and a close approximation as the board
-    /// rotates under it. At zoom 1 it collapses to zero, which is correct rather than a special
-    /// case: the whole board is already on screen and there is nothing to pan to.
+    /// How far the target may stray. At zoom 1 the whole board is on screen and the answer is nowhere;
+    /// from about 1.45 on it may be any point of the board, so a squad in a corner can be looked at
+    /// square on, with its surroundings round it instead of the HUD.
+    public static float PanReach => Util.Clamp((Zoom - 1f) * 2.2f, 0f, 1f);
     public static void ClampPan(Grid g)
     {
-        float sx = MathF.Max(0f, g.W * 0.5f * (1f - 1f / MathF.Max(Zoom, 0.01f)));
-        float sz = MathF.Max(0f, g.H * 0.5f * (1f - 1f / MathF.Max(Zoom, 0.01f)));
+        float sx = g.W * 0.5f * PanReach, sz = g.H * 0.5f * PanReach;
         Pan = new Vector2(Util.Clamp(Pan.X, -sx, sx), Util.Clamp(Pan.Y, -sz, sz));
     }
 
@@ -944,7 +954,7 @@ public static partial class View3D
         Zoom = 1f; Pan = new Vector2(9f, -9f); ClampPan(g);
         if (Pan != Vector2.Zero) fails.Add($"clamp: zoom 1 left pan at {Pan.X:0.0},{Pan.Y:0.0}");
         Zoom = 3f; Pan = new Vector2(999f, -999f); ClampPan(g);
-        float limX = g.W * 0.5f * (1f - 1f / 3f), limY = g.H * 0.5f * (1f - 1f / 3f);
+        float limX = g.W * 0.5f, limY = g.H * 0.5f;
         if (MathF.Abs(Pan.X - limX) > 0.01f || MathF.Abs(Pan.Y + limY) > 0.01f)
             fails.Add($"clamp: zoom 3 let pan reach {Pan.X:0.00},{Pan.Y:0.00} (limit {limX:0.00},{limY:0.00})");
 
@@ -1574,7 +1584,7 @@ public static partial class View3D
         // every glyph in the game for one cosmetic character.
         if (MathF.Abs(YawDeg - DefaultYaw) > 0.5f) parts.Add($"YAW {YawDeg:0} DEG");
         if (MathF.Abs(PitchDeg - DefaultPitch) > 0.5f) parts.Add($"TILT {PitchDeg:0} DEG");
-        if (Zoom > 1.01f) parts.Add($"x{Zoom:0.0}");
+        if (MathF.Abs(Zoom - _openZoom) > 0.01f) parts.Add($"x{Zoom:0.0}");
         if (parts.Count == 0) return;
 
         string line = string.Join("   ", parts) + "   [C] RESET";
