@@ -131,7 +131,7 @@ public static partial class View3D
                         int hot = 0;                                      // the middle of the board stays near black
                         for (int y = (int)(Cfg.ScreenH * 0.4f); y < Cfg.ScreenH * 0.55f; y++) for (int x = (int)(Cfg.ScreenW * 0.4f); x < Cfg.ScreenW * 0.6f; x++)
                         { var c = Raylib.GetImageColor(b, x, y); hot = Math.Max(hot, Math.Max(c.R, Math.Max(c.G, c.B))); }
-                        if (hot > 70) fails.Add($"(C) unscanned ground is as bright as {hot}/255");
+                        if (hot > 110) fails.Add($"(C) unscanned ground is as bright as {hot}/255");
                         if (hot < 20) fails.Add($"(C) unscanned ground shows no lattice (brightest {hot}/255)");
                     }
                     Raylib.UnloadImage(a); Raylib.UnloadImage(b);

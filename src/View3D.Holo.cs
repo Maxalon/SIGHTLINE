@@ -281,10 +281,10 @@ public static partial class View3D
     {
         var hs = HS;
         const float y = -0.02f;
-        Quad(new(0, y, 0), new(0, y, g.H), new(g.W, y, g.H), new(g.W, y, 0), Pal.Mix(Pal.Bg, hs.Ground, 0.055f));
+        Quad(new(0, y, 0), new(0, y, g.H), new(g.W, y, g.H), new(g.W, y, 0), Pal.Mix(Pal.Bg, hs.Ground, 0.10f));
         var ink = Pal.Mix(hs.Ground, hs.Key, 0.35f);
-        for (int x = 1; x < g.W; x++) Raylib.DrawLine3D(new(x, y + 0.004f, 0), new(x, y + 0.004f, g.H), Raylib.Fade(ink, x % 5 == 0 ? 0.20f : 0.09f));
-        for (int z = 1; z < g.H; z++) Raylib.DrawLine3D(new(0, y + 0.004f, z), new(g.W, y + 0.004f, z), Raylib.Fade(ink, z % 5 == 0 ? 0.20f : 0.09f));
+        for (int x = 1; x < g.W; x++) Raylib.DrawLine3D(new(x, y + 0.004f, 0), new(x, y + 0.004f, g.H), Raylib.Fade(ink, x % 5 == 0 ? 0.42f : 0.19f));
+        for (int z = 1; z < g.H; z++) Raylib.DrawLine3D(new(0, y + 0.004f, z), new(g.W, y + 0.004f, z), Raylib.Fade(ink, z % 5 == 0 ? 0.42f : 0.19f));
         // the rim, heavier at the corners: the projection has an edge
         var e = Raylib.Fade(hs.Key, 0.34f); var hot = Raylib.Fade(hs.Key, 0.75f);
         Vector3[] c = { new(0, 0.03f, 0), new(g.W, 0.03f, 0), new(g.W, 0.03f, g.H), new(0, 0.03f, g.H) };
