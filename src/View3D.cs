@@ -885,6 +885,8 @@ public static partial class View3D
             (DefaultPitch, DefaultYaw, 1f, 0f, 0f),   // what every mission opens on
             (DefaultPitch, 120f, 1.5f, 1f, -1f), (DefaultPitch, 210f, 1f, 0f, 0f), (DefaultPitch, 300f, 1f, 0f, 0f),
             (PitchMin, 45f, 1f, 0f, 0f), (PitchMax, 90f, 1f, 0f, 0f),
+            // flatter than a ramp: the ray meets its tall end and would come out above its foot
+            (PitchMin, 0f, 1f, 0f, 0f), (PitchMin, 90f, 1f, 0f, 0f), (PitchMin, 180f, 1f, 0f, 0f), (PitchMin, 270f, 1f, 0f, 0f),
         };
 
         foreach (var (pd, yd, z, panX, panY) in states)
