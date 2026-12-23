@@ -2005,6 +2005,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "killlane":     // a lane with two rounds in it
                 L(-7, 7, -3, -8); L(7, 7, 3, -8); L(0, 6, 0, 2, 2.4f); L(0, -1, 0, -5, 2.4f);
                 break;
+            case "sweep":        // a fan of fire
+                L(-7, 6, 8, -6); L(-7, 6, 9, 0); L(-7, 6, 9, 6); L(-7, 6, 2, -8); L(-8, 7, -5, 4, 3f);
+                break;
+            case "digin":        // a head over a bank
+                Raylib.DrawCircleV(new Vector2(cx, cy - 4), 2.8f, c); L(-8, 1, 8, 1, 2.4f); L(-8, 1, -8, 7); L(8, 1, 8, 7); L(-4, 1, -4, 6, 1.2f); L(0, 1, 0, 6, 1.2f); L(4, 1, 4, 6, 1.2f);
+                break;
             case "rungun":       // two chevrons and the shot after them
                 L(-7, -5, -3, 0); L(-3, 0, -7, 5); L(-2, -5, 2, 0); L(2, 0, -2, 5); L(4, 0, 8, 0, 2.4f);
                 break;
@@ -2355,7 +2361,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 return char.ToUpperInvariant(row.Text[0]) + row.Text[1..] + "."
                      + (id == "capstone" ? s.CapUsed ? "  (used: one a mission)" : "  (one a mission)"
                         : s.VerbCd > 0 ? $"  (cooldown: {s.VerbCd} turn{(s.VerbCd == 1 ? "" : "s")})" : $"  (cooldown {row.Cd} turns)");
-            case "verb2": return "Learned at SERGEANT: one of the class's two second verbs, on a cooldown. Press it to see what it would do; it again, a click or Space does it.";
+            case "verb2": return "Learned at SERGEANT: one of the class's two second verbs, on a cooldown. Press it to see what it would do; press it again, click or hit Space to do it.";
             case "capstone": return "Learned at CAPTAIN: the class's capstone, one use a mission.";
             case "item":
                 if (g == null) return "The second utility, from rank 2: your class's own unless you fit another. ONE charge per mission. SMOKE blocks line of sight and overwatch through it; FLASH disorients everyone in the blast; BARRICADE drops low cover on an empty tile; INCENDIARY sets a 3x3 fire field.";

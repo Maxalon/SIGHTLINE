@@ -37,7 +37,7 @@ public enum UpId : ushort
     Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
     Plating = 430, StimRig = 431, UtilityRig = 432,
     // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
-    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445,
+    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447,
 }
 
 public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
@@ -247,6 +247,10 @@ public static class Upgrades
             Classes: "SHARPSHOOTER", Flavour: "The wall was only ever a suggestion.", Cd: 3, Rule: "Game.IssuePierce"),
         new(UpId.KillLane, UpKind.Verb, "KLN", "KILL LANE", "watch one way and fire at the first two moves in it, at full aim. Ends the turn", Tag.Watch | Tag.Still,
             Classes: "SHARPSHOOTER", Flavour: "Pick a street. Own it.", Cd: 2, Rule: "Game.IssueKillLane"),
+        new(UpId.Sweep, UpKind.Verb, "SWP", "SWEEP", "one shot at each of the nearest 4 foes in a cone 12 long, at -10 aim. 1 action, 2 rounds", Tag.Pin | Tag.Kill,
+            Classes: "GUNNER", Flavour: "Everybody gets one.", Cd: 3, Rule: "Game.IssueSweep"),
+        new(UpId.DigIn, UpKind.Verb, "DIG", "DIG IN", "dig in and watch. Until you move: 2 less damage a hit, and low cover on every side for you and squadmates beside you. Ends the turn", Tag.Still | Tag.Watch,
+            Classes: "GUNNER", Flavour: "This is the wall now.", Cd: 3, Rule: "Combat.DugCover"),
     };
 
     /// The rows of one kind a class can be offered, in table order.

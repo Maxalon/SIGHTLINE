@@ -1383,7 +1383,7 @@ public static partial class SaveGame
         (typeof(Spec),          0xD1E12AEDu),
         (typeof(Scar),          0xB165F9D9u),
         (typeof(Contract),      0x9EC11430u),
-        (typeof(UpId),          0x166BE6EEu),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
+        (typeof(UpId),          0xB048AB9Au),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
         (typeof(MetaUnlock),    0xE19D7A3Au),   // P18: +CombatTrials,DeepReserve,DeepStores (appended at the END)
         (typeof(RewardKind),    0x388AFEA8u),   // persisted as CardDto.Reward (raw int)
     };

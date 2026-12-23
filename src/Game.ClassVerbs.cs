@@ -113,6 +113,25 @@ public partial class Game
             Marks = (g, u, x, y) => new[] { (u, u.Ammo > 1 ? "2 SHOTS" : "1 SHOT: RELOAD FIRST") },
             Hint = (g, u) => $"KILL LANE: click the way to watch. Fires at the first two moves in the lane, +{Combat.FocusOwAim} aim. Ends the turn.",
         },
+        new()
+        {
+            Id = "sweep", Up = UpId.Sweep, Slot = "verb2", At = Aimed.Lane, Ink = () => Pal.VipGold, Reach = SweepReach,
+            Can = (g, u) => g.VerbReady(u, UpId.Sweep) && u.Ammo >= SweepRounds && !g.AttackSpent(u),
+            Ok = (g, u, x, y) => (x, y) != (u.X, u.Y) && g.InSweep(u, x - u.X, y - u.Y).Any(Vision.Shows),
+            Do = (g, u, x, y) => g.IssueSweep(u, x - u.X, y - u.Y),
+            Marks = (g, u, x, y) => g.InSweep(u, x - u.X, y - u.Y).Where(Vision.Shows).Take(SweepShots).Select(e => (e, $"{g.SweepHit(u, e)}%")),
+            Hint = (g, u) => $"SWEEP: click the way to fire. One shot at each of the nearest {SweepShots} foes in the cone.",
+        },
+        new()
+        {
+            Id = "digin", Up = UpId.DigIn, Slot = "verb2", At = Aimed.Self, Ink = () => Pal.Good,
+            Can = (g, u) => g.VerbReady(u, UpId.DigIn) && !u.DugIn && g.MayWatch(u),
+            Ok = (g, u, x, y) => g.VerbReady(u, UpId.DigIn) && !u.DugIn && g.MayWatch(u),
+            Do = (g, u, x, y) => g.IssueDigIn(u),
+            Radius = (g, u) => 1,
+            Marks = (g, u, x, y) => new[] { (u, "-2 DAMAGE") }.Concat(g.Players.Where(p => p != u && p.Alive && !p.Downed && Util.ChebyDist(p.X, p.Y, u.X, u.Y) <= 1).Select(p => (p, "COVERED"))),
+            Hint = (g, u) => "DIG IN: [7] again or click. You watch, and until you move the green square is low cover on every side.",
+        },
     };
 
     // ══════════════════ ASSAULT ══════════════════
@@ -386,5 +405,53 @@ public partial class Game
         var d = Vector2.Normalize(new Vector2(dx, dy));
         for (int i = 1; i <= 3; i++) Fx.Shockwave(u.Pos + d * (i * 26f), Pal.VipGold, 4f, 13f, 2.4f, 0.7f, 0.25f + i * 0.08f);
         Audio.Play("v_lane", panX: PanOf(u.Pos));
+    }
+
+    // ══════════════════ GUNNER ══════════════════
+    public const int SweepReach = 12, SweepShots = 4, SweepRounds = 2, SweepAim = -10;
+
+    /// Hostiles in the cone the gunner can see, nearest first.
+    IEnumerable<Unit> InSweep(Unit u, int dx, int dy) => Enemies.Where(e => Hostile(e) && !Warded(e)
+        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= Math.Min(SweepReach, u.Weapon.MaxRange) && InConeDir(u.X, u.Y, dx, dy, e.X, e.Y)
+        && Grid.HasLineOfSight(u.X, u.Y, e.X, e.Y, Grid.HeightAt(u.X, u.Y) - Grid.HeightAt(e.X, e.Y) >= 2)).OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y));
+
+    int SweepHit(Unit u, Unit e) => Util.Clamp(RushedOdds(u, Combat.ComputeOdds(Grid, u, e)).HitChance + SweepAim, 1, 95);
+
+    void IssueSweep(Unit u, int dx, int dy)
+    {
+        using var _t = Truth();
+        if (!VerbReady(u, UpId.Sweep) || u.Ammo < SweepRounds || AttackSpent(u)) return;
+        var hit = InSweep(u, dx, dy).Take(SweepShots).ToList();
+        if (hit.Count == 0) return;
+        int mod = OpenFire(u, hit[0], SweepRounds) + SweepAim;
+        // left to right, as the barrel travels
+        float a0 = MathF.Atan2(dy, dx); float Side(Unit e) { float a = MathF.Atan2(e.Y - u.Y, e.X - u.X) - a0; return MathF.Atan2(MathF.Sin(a), MathF.Cos(a)); }
+        var shots = hit.OrderBy(Side).Select(d => (d, res: Combat.Resolve(Grid, u, d, mod))).ToList();
+        SpendVerb(u, UpId.Sweep, 1);
+        Enqueue(new VerbAnim(g => g.SweepFx(u, a0), 0.12f), Team.Player);
+        foreach (var (d, res) in shots) Enqueue(new ShotAnim(u, d, res) { Quick = true }, Team.Player);
+        CloseFire(u, hit);
+    }
+
+    void SweepFx(Unit u, float a0)
+    {
+        u.Facing = a0; u.RecoilAnim = 1f;
+        for (int i = -3; i <= 3; i++)
+        {
+            float a = a0 + i * 0.24f; var d = new Vector2(MathF.Cos(a), MathF.Sin(a));
+            Fx.TracerWake(u.Pos + d * 18f, u.Pos + d * SweepReach * Cfg.Tile * 0.9f, Raylib.Fade(Pal.VipGold, 0.8f), 9, 2.8f, 0.45f + i * 0.03f);
+        }
+        Fx.PopText(u.Pos + new Vector2(0, -34), "SWEEP", Pal.VipGold, 20f);
+        Fx.AddShake(6f); Audio.Play("v_sweep", panX: PanOf(u.Pos));
+    }
+
+    void IssueDigIn(Unit u)
+    {
+        if (!VerbReady(u, UpId.DigIn) || u.DugIn || !MayWatch(u)) return;
+        SpendVerb(u, UpId.DigIn, u.ActionsLeft);
+        u.DugIn = true; SetWatch(u);
+        Fx.PopText(u.Pos + new Vector2(0, -34), "DUG IN", Pal.Good, 20f);
+        Fx.Dust(u.Pos, 14); Fx.Shockwave(u.Pos, Pal.Good, 10f, Cfg.Tile * 1.5f, 4f, 0.8f, 0.35f); Fx.AddShake(2.5f);
+        Audio.Play("v_digin", panX: PanOf(u.Pos));
     }
 }

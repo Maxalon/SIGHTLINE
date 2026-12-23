@@ -433,7 +433,7 @@ public static partial class Audio
         // fader down is turning off menu blips — they must not thereby lose "you have been seen",
         // "more of them are coming" and "the trap just sprang".
         "alert" or "alarm" or "ambush" => "impact",
-        "v_breach" or "v_flush" or "v_pierce" => "impact",                     // second verbs and capstones: in-world, never chrome
+        "v_breach" or "v_flush" or "v_pierce" or "v_sweep" => "impact",                     // second verbs and capstones: in-world, never chrome
         _ when id.StartsWith("v_") => "world",
         "boom" => "blast",                          // THE BEAT: the loudest thing the field does; SFX bus, no detune
         // `turn_enemy` sits at UI loudness but on the SFX bus for the same reason: whose turn it

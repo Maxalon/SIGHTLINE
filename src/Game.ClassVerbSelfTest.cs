@@ -132,6 +132,17 @@ public partial class Game
             Must(u.Ammo == am - 2 && !u.OnOverwatch, $"KILL LANE: fired {am - u.Ammo} times");
             Scene(UpId.KillLane); u.Aim = 300; f1 = Foe(5, 9, 60); am = u.Ammo; Use(10, 5); g.Phase = Phase.EnemyTurn; g.EnqueuePath(f1, new List<(int, int)> { (5, 10), (4, 10) }, Team.Enemy); Play();
             Must(u.Ammo == am, "KILL LANE: fired outside the lane"); u.BeginTurn(); Must(u.ExtraReacts == 0 && !u.LaneAim, "KILL LANE: carries over");
+            // ── SWEEP ──
+            Scene(UpId.Sweep); u.Aim = 300; f1 = Foe(9, 5); f2 = Foe(10, 7); off = Foe(5, 9); var past = Foe(17, 8); am = u.Ammo;
+            Must(VerbRow("sweep").Marks(g, u, 9, 5).Select(m => m.who).ToHashSet().SetEquals(new[] { f1, f2 }), "SWEEP: preview"); Use(9, 5);
+            Must(f1.Hp < 30 && f2.Hp < 30 && off.Hp == 30 && past.Hp == 30 && u.Ammo == am - SweepRounds && u.ActionsLeft == 1 && u.FiredThisTurn, "SWEEP: hit the wrong people, or the wrong price");
+            Scene(UpId.Sweep); u.Aim = 300; for (int i = 0; i < 6; i++) Foe(9 + i % 2, 3 + i); Use(9, 5); Must(g.Enemies.Count(e => e.Hp < 30) == SweepShots, "SWEEP: more or fewer than four");
+            // ── DIG IN ──
+            Scene(UpId.DigIn); f1 = Foe(10, 5); var by = Mate("RANGER", 6, 6); far = Mate("RANGER", 8, 5); Use(5, 5);
+            ShotOdds O(Unit d) => Combat.ComputeOdds(g.Grid, f1, d);
+            Must(u.DugIn && u.OnOverwatch && u.ActionsLeft == 0 && O(u).CoverLevel == 1 && !O(u).Flanked && O(by).CoverLevel == 1 && O(far).CoverLevel == 0, "DIG IN: cover on the wrong people");
+            Must(Combat.HardenedReduce(u, 6, false, false) == 4 && Combat.HardenedReduce(by, 6, false, false) == 6, "DIG IN: armour"); u.Armor = 3; Must(Combat.HardenedReduce(u, 8, false, false) <= 4 && Combat.HardenedReduce(u, 9, false, false) == 5, "DIG IN: armour cap"); u.Armor = 0;
+            u.BeginTurn(); Must(u.DugIn, "DIG IN: gone by itself"); g.EnqueuePath(u, new List<(int, int)> { (5, 4) }, Team.Player); Play(); Must(!u.DugIn && O(by).CoverLevel == 0, "DIG IN: walks along");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -163,6 +174,8 @@ public partial class Game
             case UpId.Shadow: Foe(10, 5); return (u.X, u.Y);
             case UpId.Pierce: g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.SetCoverHp(7, 5); Foe(9, 5); Foe(12, 5); return (9, 5);
             case UpId.KillLane: Foe(10, 5); return (10, 5);
+            case UpId.Sweep: Foe(9, 5); Foe(10, 6); return (9, 5);
+            case UpId.DigIn: Foe(10, 5); return (u.X, u.Y);
             default: return (u.X, u.Y);
         }
     }

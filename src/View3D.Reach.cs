@@ -131,6 +131,21 @@ public static partial class View3D
         }
         else if (g.HoverValid && g.KbCursor) Corners(g.HoverX, g.HoverY, Top(g.HoverX, g.HoverY) + 0.012f, 0.03f, 0.28f, 3f, Pal.Accent);
         if (live) DrawDoomed(g);
+        foreach (var u in g.Players) if (u.DugIn && u.Alive) DrawParapet(g, u);
+    }
+
+    /// DIG IN: a knee-high bank round the square it covers, open at the corners.
+    static void DrawParapet(Game g, Unit u)
+    {
+        float y = TierH * g.Grid.HeightAt(u.X, u.Y) + 0.04f, x0 = u.X - 0.95f, x1 = u.X + 1.95f, z0 = u.Y - 0.95f, z1 = u.Y + 1.95f, c = 0.55f, h = 0.20f;
+        void Bank(Vector3 a, Vector3 b)
+        {
+            var up = new Vector3(0, h, 0);
+            Wire.Stroke(a, b, 3f, Fade(Pal.Good, 0.85f)); Wire.Stroke(a + up, b + up, 3f, Pal.Good); Wire.Stroke(a, a + up, 3f, Pal.Good); Wire.Stroke(b, b + up, 3f, Pal.Good);
+            for (int i = 1; i < 4; i++) { var p = Vector3.Lerp(a, b, i / 4f); Wire.Stroke(p, p + up, 1.6f, Fade(Pal.Good, 0.6f)); }
+        }
+        Bank(new(x0 + c, y, z0), new(x1 - c, y, z0)); Bank(new(x0 + c, y, z1), new(x1 - c, y, z1));
+        Bank(new(x0, y, z0 + c), new(x0, y, z1 - c)); Bank(new(x1, y, z0 + c), new(x1, y, z1 - c));
     }
 
     /// The cover and walls an armed verb would take down, drawn as the solids they are about to stop being.

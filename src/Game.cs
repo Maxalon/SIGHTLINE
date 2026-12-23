@@ -3410,6 +3410,7 @@ public partial class Game
     {
         SyncCarried(mover);
         if (mover.FiredThisTurn) mover.MovedAfterFire = true;   // HORIZON: any tile entry after firing clears exposed-by-fire
+        mover.DugIn = false;
         mover.MovedThisTurn = true;   // W10 BIPOD: ANY tile entry (walk/vault/drag/shove/grapple) disarms the planted bonus
         if (!mover.Alive) return;
         if (mover.HasStatus(StatusKind.Bleed))   // bleeding worsens with every step
@@ -5197,7 +5198,7 @@ public partial class Game
                 Mix(e.OwDirX * 7 + e.OwDirY);
                 Mix(Vision.Shows(e) ? 1 : 0);   // P70: a contact appearing changes the forecast
             }
-            foreach (var p in Players) { if (!p.Alive) continue; Mix(p.X * 31 + p.Y); Mix(p.Hp); Mix(p.Shadowed); }   // crossfire reads squadmates
+            foreach (var p in Players) { if (!p.Alive) continue; Mix(p.X * 31 + p.Y); Mix(p.Hp); Mix(p.Shadowed); Mix(p.DugIn ? 1 : 0); }   // crossfire reads squadmates
             // mutable terrain layers (cover can be chipped, smoke/fire tick, barrels blow up)
             for (int x = 0; x < Grid.W; x++)
                 for (int y = 0; y < Grid.H; y++)
@@ -5244,7 +5245,7 @@ public partial class Game
         // Moving CLEARS two defensive states (MoveStepAnim.OnStart drops Hunkered;
         // OnUnitEnteredTile sets MovedAfterFire, ending EXPOSED BY FIRE), so a forecast for any
         // tile the soldier has to WALK to must model the post-move soldier or it lies about both.
-        bool oHunk = Selected.Hunkered, oMaf = Selected.MovedAfterFire;
+        bool oDug = Selected.DugIn, oHunk = Selected.Hunkered, oMaf = Selected.MovedAfterFire;
         try
         {
             for (int x = 0; x < Grid.W; x++)
@@ -5255,7 +5256,7 @@ public partial class Game
 
                     // place the mover on the candidate tile so ComputeOdds sees the real geometry
                     Selected.X = x; Selected.Y = y;
-                    Selected.Hunkered = here && oHunk;
+                    Selected.Hunkered = here && oHunk; Selected.DugIn = here && oDug;
                     Selected.MovedAfterFire = here ? oMaf : true;
                     ref var c = ref cells[x, y];
                     int bestHit = 0; float bestScore = -1f;
@@ -5293,7 +5294,7 @@ public partial class Game
                     c.BestHit = (sbyte)Math.Min(bestHit, (int)sbyte.MaxValue);
                 }
         }
-        finally { Selected.X = ox; Selected.Y = oy; Selected.Hunkered = oHunk; Selected.MovedAfterFire = oMaf; }
+        finally { Selected.X = ox; Selected.Y = oy; Selected.Hunkered = oHunk; Selected.DugIn = oDug; Selected.MovedAfterFire = oMaf; }
 
         _threatClock.Stop();
         ThreatMs = _threatClock.Elapsed.TotalMilliseconds;

@@ -13,7 +13,7 @@ public partial class Game
     const int KVerb2 = 9, KCap = 10;
 
     /// The gain a verb must show before its cooldown is worth starting.
-    static float VerbHold(UpId id) => id switch { UpId.Breach => 0.5f, UpId.RunAndGun => 0.6f, UpId.Shadow => 0.4f, _ => 0.5f };
+    static float VerbHold(UpId id) => id switch { UpId.Breach => 0.5f, UpId.RunAndGun => 0.6f, UpId.Shadow => 0.4f, UpId.DigIn => 0f, _ => 0.5f };
 
     /// Worth its price only while the others still have their shots.
     static bool IsSetupVerb(UpId id) => id is UpId.Breach or UpId.Flush;
@@ -176,6 +176,44 @@ public partial class Game
                         if (e.Alive && e.Active && WatchLane(u, e.X, e.Y, 2, 0) is var v && v > best) { best = v; at = e; }
                     u.X = ox; u.Y = oy;
                     if (at != null) consider(best + t.inc + t.g - hold - 0.4f * t.n, stay ? KVerb2 : 1, stay ? at.X : t.x, stay ? at.Y : t.y, null);
+                }
+                return;
+            }
+            case UpId.Sweep:
+            {
+                if (u.Ammo < SweepRounds || AttackSpent(u)) return;
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
+                    bool stay = (t.x, t.y) == (u.X, u.Y); int ox = u.X, oy = u.Y; float best = 0; Unit at = null;
+                    u.X = t.x; u.Y = t.y;
+                    foreach (var e in Enemies)
+                    {
+                        if (!RealFoe(e) || !e.Alive || !e.Active || Util.TileDist(t.x, t.y, e.X, e.Y) > SweepReach) continue;
+                        float v = InSweep(u, e.X - t.x, e.Y - t.y).Where(o => o.Active).Take(SweepShots).Sum(o => SearchShotValue(u, t.x, t.y, o, u.FiredThisTurn, SweepAim));
+                        if (v > best) { best = v; at = e; }
+                    }
+                    u.X = ox; u.Y = oy;
+                    float end = -WExposure * Incoming(u, t.x, t.y, true, false, null) + t.g;
+                    if (u.ActionsLeft - t.n >= 2) end = MathF.Max(end, duck);
+                    if (at != null) consider(best + end - hold - 0.3f * t.n, stay ? KVerb2 : 1, stay ? at.X : t.x, stay ? at.Y : t.y, null);
+                }
+                return;
+            }
+            case UpId.DigIn:
+            {
+                if (u.DugIn || !MayWatch(u)) return;
+                if (u.ActionsLeft >= 2 && FollowShot(u, out _) > 0) return;       // shoot first, dig after
+                float fire0 = Fire(); int ox = u.X, oy = u.Y;
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
+                    bool stay = (t.x, t.y) == (ox, oy);
+                    u.X = t.x; u.Y = t.y; u.DugIn = true;
+                    float v = WExposure * (fire0 - Fire()) - WExposure * Incoming(u, t.x, t.y, stay && u.FiredThisTurn && !u.MovedAfterFire, false, null) + t.g;
+                    if (Enemies.Any(e => e.Alive && e.Active && Util.TileDist(t.x, t.y, e.X, e.Y) <= u.Weapon.MaxRange + e.Mobility)) v += 1.6f;
+                    u.X = ox; u.Y = oy; u.DugIn = false;
+                    consider(v - hold - 0.4f * t.n, stay ? KVerb2 : 1, t.x, t.y, null);
                 }
                 return;
             }

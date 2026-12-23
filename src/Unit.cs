@@ -308,11 +308,12 @@ public class Unit
     public bool Piercing;       // true only while a PIERCE shot is weighed or rolled: cover does not count
     public int ExtraReacts;     // reactions left after the next one (KILL LANE, FINAL FIRE); each still costs a round
     public bool LaneAim;        // KILL LANE: no reaction penalty
+    public bool DugIn;          // DIG IN: until this soldier leaves the tile (Combat.DugCover)
     UpId InUps(int from, int to) { foreach (var id in Ups) if ((int)id >= from && (int)id < to) return id; return UpId.None; }
     public UpId Verb2 => InUps(440, 460);
     public UpId Capstone => InUps(460, 480);
     /// Everything a second verb or capstone leaves on a soldier that does not outlive the turn or the soldier's legs.
-    public void ClearVerbStances() { OneShot = false; Shadowed = 0; ExtraReacts = 0; LaneAim = false; }
+    public void ClearVerbStances() { OneShot = false; Shadowed = 0; ExtraReacts = 0; LaneAim = false; DugIn = false; }
     public void ResetVerbs() { VerbCd = 0; CapUsed = false; ClearVerbStances(); }
 
     public bool Slipstreaming;  // ranger SLIPSTREAM: this soldier's current free move is silent (no overwatch

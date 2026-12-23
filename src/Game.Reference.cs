@@ -177,7 +177,7 @@ public partial class Game
     /// the current list. Each foe is priced from where it stands and from eight points of its move.
     float Incoming(Unit u, int x, int y, bool fired, bool hunk, Unit deadFoe)
     {
-        int ox = u.X, oy = u.Y; bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered;
+        int ox = u.X, oy = u.Y; bool od = u.DugIn; if ((x, y) != (ox, oy)) u.DugIn = false; bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered;
         u.X = x; u.Y = y; u.FiredThisTurn = fired; u.MovedAfterFire = false; u.Hunkered = hunk;
         float sum = 0;
         foreach (var e in Enemies)
@@ -198,7 +198,7 @@ public partial class Game
             }
             sum += best * unseen;
         }
-        u.X = ox; u.Y = oy; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
+        u.X = ox; u.Y = oy; u.DugIn = od; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
         // several bodies share the incoming fire; being near death makes each point dearer
         int bodies = Math.Max(1, Players.Count(p => p.Alive && !p.Downed));
         float share = sum * (0.35f + 0.65f / bodies);
