@@ -35,14 +35,25 @@ public static partial class View3D
         if (g.HasTerminal && g.HackProgress < Game.HackRequired) Add(g.Terminal.x, g.Terminal.y, "TERMINAL", $"{g.HackProgress}/{Game.HackRequired}", Pal.VipGold);
         if (g.HasSabotage)
             for (int i = 0; i < g.SabotageSites.Count; i++)
-                if (!g.SabotageBlown.Contains(i)) Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, g.RelayStage ? "RELAY" : "PLANT CHARGE", null, Pal.VipGold);
-        if (g.HoldLive) Add(g.MainSite.Seat.x, g.MainSite.Seat.y, "HOLD", $"{g.HeldRounds}/{Game.HoldNeed}", Renderer.HoldInk(g));
+                if (g.SabotageBlown.Contains(i))
+                { if (g.RelayStage) Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, "RELAY", g.WardFailing ? "CUT - WARD FAILING" : "CUT", Pal.Good, minor: true); }
+                else Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, g.RelayStage ? "RELAY" : "PLANT CHARGE", null, Pal.VipGold);
+        if (g.HoldLive) Add(g.MainSite.Seat.x, g.MainSite.Seat.y, "HOLD", HoldNote(g), Renderer.HoldInk(g));
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", null, Pal.VipGold);
         if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: true);
         if (g.HasHvt && g.Hvt.Alive && Vision.Shows(g.Hvt)) Add(g.Hvt.X, g.Hvt.Y, "TARGET", null, Pal.VipGold, arrow: true);
         if (g.CachePresent) Add(g.CacheX, g.CacheY, "INTEL", $"{g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
         return l;
     }
+
+    /// The zone's count, then what this round will do to it.
+    static string HoldNote(Game g) => $"{g.HeldRounds}/{Game.HoldNeed}" + g.HoldNow() switch
+    {
+        Game.HoldState.Contested => "  CONTESTED",
+        Game.HoldState.Taken => $"  LOSING IT {Math.Max(0, g.GroundLeft)}/{Game.GroundMax}",
+        Game.HoldState.Held => "  HELD",
+        _ => "  ENTER IT",
+    };
 
     /// Where the mission wants the squad to go: its first objective, else the middle of the board.
     public static Vector2 Toward(Game g)
@@ -69,7 +80,7 @@ public static partial class View3D
             int tx = (int)b.At.X, ty = (int)b.At.Y;
             var w = new Vector3(b.At.X, TierH * g.Grid.HeightAt(tx, ty) + 0.05f, b.At.Y);
             var p = ToScreen(w, cam);
-            if (!Raylib.CheckCollisionPointRec(p, view)) { EdgeArrow(g, b, p, view); continue; }
+            if (!Raylib.CheckCollisionPointRec(p, view)) { if (!(b.Minor && b.Ink.Equals(Pal.Good))) EdgeArrow(g, b, p, view); continue; }     // done: nowhere to go
             if (b.ArrowOnly) continue;
 
             bool scanned = Vision.At(tx, ty) != Vision.Unseen;
