@@ -1772,7 +1772,7 @@ public partial class Game
                 if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && Grid.IsFloor(x + dx, y + dy) && !IsOccupiedByOther(x + dx, y + dy, m) && Grid.HasLineOfSight(at.x, at.y, x + dx, y + dy)) { (m.X, m.Y) = (x + dx, y + dy); m.SyncPos(); return; }
         }
         (u.X, u.Y) = at; u.SyncPos();
-        int k = 0; foreach (var p in live) if (p != u) { Move(p, at.x - 1 - k % 2, at.y - 2 + 2 * k); k++; }
+        int k = 0; foreach (var p in live) if (p != u) { if (v.At == Aimed.Ally && k == 1) Move(p, at.x, at.y + 1); else Move(p, at.x - 1 - k % 2, at.y - 2 + 2 * k); k++; }
         k = 0; foreach (var e in Enemies.Where(e => e.Alive && e != Vip).Take(4)) { Move(e, at.x + 4 + 2 * (k % 2), at.y - 4 + 3 * k); k++; }
         Vision.Refresh(Grid, Players); RefreshContacts(); Selected = u; RecomputeMoveCost();
         best = -1; (int x, int y) aim = at;

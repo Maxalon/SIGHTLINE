@@ -16,7 +16,7 @@ public partial class Game
     static float VerbHold(UpId id) => id switch { UpId.Breach => 0.5f, UpId.RunAndGun => 0.6f, UpId.Shadow => 0.4f, UpId.DigIn => 0f, _ => 0.5f };
 
     /// Worth its price only while the others still have their shots.
-    static bool IsSetupVerb(UpId id) => id is UpId.Breach or UpId.Flush;
+    static bool IsSetupVerb(UpId id) => id is UpId.Breach or UpId.Flush or UpId.ScanPulse;
 
     bool RealFoe(Unit t) => _trueEnemies == null || _trueEnemies.Contains(t);
 
@@ -215,6 +215,40 @@ public partial class Game
                     u.X = ox; u.Y = oy; u.DugIn = false;
                     consider(v - hold - 0.4f * t.n, stay ? KVerb2 : 1, t.x, t.y, null);
                 }
+                return;
+            }
+            case UpId.Surge:
+            {
+                foreach (var t in tiles)
+                {
+                    if (t.n > u.ActionsLeft - 1 || t.n > 1) continue;
+                    bool stay = (t.x, t.y) == (u.X, u.Y); int ox = u.X, oy = u.Y;
+                    foreach (var p in Players)
+                    {
+                        u.X = t.x; u.Y = t.y; bool ok = SurgeOk(u, p); u.X = ox; u.Y = oy;
+                        if (!ok || p.Ammo <= 0) continue;
+                        // one more full-aim shot from where they stand. Somebody who has not acted yet has first claim on their own two
+                        var was = (p.ActionsLeft, p.FiredThisTurn, p.ThrewThisTurn, p.OneShot);
+                        p.ActionsLeft = 1; p.FiredThisTurn = p.ThrewThisTurn = p.OneShot = false;
+                        float s = FollowShot(p, out _) * (was.ActionsLeft >= 2 ? 0.6f : 0.9f);
+                        (p.ActionsLeft, p.FiredThisTurn, p.ThrewThisTurn, p.OneShot) = was;
+                        if (s <= 0) continue;
+                        float end = t.inc + t.g; if (stay) end = RestValue(u, t.inc, t.g, duck);
+                        consider(s + end - hold - 0.4f * t.n, stay ? KVerb2 : 1, stay ? p.X : t.x, stay ? p.Y : t.y, null);
+                    }
+                }
+                return;
+            }
+            case UpId.ScanPulse:
+            {
+                var near = Enemies.Where(e => e.Alive && e.Active && Util.TileDist(u.X, u.Y, e.X, e.Y) <= ScanReach && e.Scanned == 0).ToList();
+                if (near.Count == 0) return;
+                var before = mates.Select(p => FollowShot(p, out _)).ToList();
+                foreach (var e in near) e.Scanned = 2;
+                float v = 1.5f + 1.6f * near.Count(e => e.OnOverwatch) + 1.6f * Discounted(        // it lasts into the next turn
+                    mates.Select((p, i) => FollowShot(p, out _) - before[i]).ToList()) + RestValue(u, here.inc, here.g, duck);
+                foreach (var e in near) e.Scanned = 0;
+                consider(v - hold, KVerb2, u.X, u.Y, null);
                 return;
             }
             case UpId.RunAndGun:

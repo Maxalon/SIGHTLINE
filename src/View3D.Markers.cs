@@ -415,6 +415,7 @@ public static partial class View3D
         if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
         if (u.Team == Team.Enemy)
         {
+            if (u.Scanned > 0) Tag("SCANNED", Pal.Friend);
             if (u.Suppress > 0) Tag("SUPP", Pal.Good);
             if (u.Routed > 0) Tag("ROUT", Pal.Good);
             else if (g.PodWavering(u)) Tag("WVR", Pal.Suspect);      // one kill from breaking

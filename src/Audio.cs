@@ -430,6 +430,19 @@ public static partial class Audio
             Click(b, 0.29f, 0.34f, tone: 620, bright: 3400, len: 0.0060f);
             Tone(b, 98, 0.29f, 0.20f, Wv.Sine, 0.40f, slideTo: 72, atk: 0.002f, dec: 4f);
         });
+        // a pressure hiss, then a heart that picks up
+        Reg("v_surge", 0.50f, -9f, b => {
+            Noise(b, 0, 0.16f, 0.26f, fc: 5200, poles: 2, bodyHz: 1500, bodyQ: 1.2f, bodyMix: 0.7f, dec: 3.4f);
+            foreach (float at in new[] { 0.16f, 0.26f, 0.36f }) Tone(b, 82 + at * 60, at, 0.09f, Wv.Sine, 0.44f, slideTo: 60, atk: 0.003f, dec: 5f);
+            Tone(b, 523, 0.16f, 0.26f, Wv.Sine, 0.12f, slideTo: 784, atk: 0.01f, dec: 3f);
+        });
+        // a sonar ping and what comes back
+        Reg("v_scan", 0.85f, -11f, b => {
+            Tone(b, 988, 0, 0.60f, Wv.Sine, 0.34f, atk: 0.003f, dec: 3.6f);
+            Tone(b, 494, 0, 0.30f, Wv.Sine, 0.22f, atk: 0.003f, dec: 4f);
+            Tone(b, 988, 0.24f, 0.40f, Wv.Sine, 0.12f, atk: 0.006f, dec: 3.6f);
+            Tone(b, 1319, 0.42f, 0.34f, Wv.Sine, 0.07f, atk: 0.006f, dec: 3.8f);
+        });
         // TICK — objective progress (HACK +1 / CHARGE SET / BEACON SET / INTEL). Was `reload`.
         // A clean data blip: one high sine, almost no body, nothing that could be mistaken for a
         // weapon or a footfall. It is the sound of a number going up.
@@ -1153,7 +1166,7 @@ public static partial class Audio
                                  "miss", "over", "death", "turn", "win", "lose",
                                  "react", "boom", "flash", "heal", "smoke",     // THE BEAT
                                  "alert", "alarm", "ambush", "ability", "tick",
-                                 "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin",
+                                 "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan",
                                  "ui_ok", "ui_no", "turn_enemy" };             // THE CUE MAP
             foreach (var id in gameIds)
                 if (!_recipes.ContainsKey(id)) return $"AUDIOTEST: FAIL missing game cue '{id}'";
@@ -1224,7 +1237,7 @@ public static partial class Audio
         "boom","flash","smoke","heal",                       // THE BEAT: ordnance + aid
         "alert","alarm","ambush",                            // THE CUE MAP: threat beats
         "select","move","reload","hunker","turn","turn_enemy","win","lose",
-        "v_breach","v_rungun","v_flush","v_shadow","v_pierce","v_lane","v_sweep","v_digin",                              // second verbs and capstones
+        "v_breach","v_rungun","v_flush","v_shadow","v_pierce","v_lane","v_sweep","v_digin","v_surge","v_scan",                              // second verbs and capstones
         "ability","tick","ui_ok","ui_no",                    // THE CUE MAP: verbs, progress, the shop
 
         "st_kill","st_lastkill","st_victory","st_lose","st_squadwipe",
@@ -1591,7 +1604,7 @@ public static partial class Audio
         ("WEAPONS",  new[] { "w_rifle", "w_shotgun", "w_sniper", "w_lmg", "w_smg", "shoot" }),
         ("COMBAT",   new[] { "hit", "crit", "miss", "over", "react", "death" }),
         ("FIELD",    new[] { "boom", "flash", "smoke", "heal" }),   // THE BEAT: ordnance + aid
-        ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin" }),
+        ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan" }),
         ("THREAT",   new[] { "alert", "alarm", "ambush", "turn_enemy" }),   // THE CUE MAP: the opponent's tells
         ("UI",       new[] { "select", "move", "reload", "hunker", "ability", "tick",
                              "ui_ok", "ui_no", "turn", "win", "lose" }),
@@ -1636,10 +1649,12 @@ public static partial class Audio
         "v_breach"    => "a charge opens a wall",
         "v_rungun"    => "one more action",
         "v_flush"     => "a burst to make one run",
-        "v_pierce"    => "one round through everything",
+        "v_pierce"    => "through everything",
         "v_lane"      => "a lane held twice",
         "v_sweep"     => "a burst across a front",
         "v_digin"     => "a gunner digs in",
+        "v_surge"      => "a corpsman spurs a mate on",
+        "v_scan"      => "a pulse finds them",
         "v_shadow"    => "a ranger drops out of sight",
         "ui_ok"       => "a purchase goes through",
         "ui_no"       => "a purchase is refused",

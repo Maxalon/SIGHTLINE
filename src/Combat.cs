@@ -352,6 +352,7 @@ public static class Combat
         // stayed put is easier to hit until it moves (cleared by OnUnitEnteredTile).
         bool exposedByFire = a.Team != d.Team && d.FiredThisTurn && !d.MovedAfterFire;
         if (exposedByFire) sum.Add("EXPOSED BY FIRE", ExposedFireAim, ExposedFireCrit);
+        if (a.Team == Team.Player && d.Scanned > 0) sum.Add("SCANNED", ScanAim);
         // MARK: the whole squad's shots at the designated target land easier
         bool marked = a.Team == Team.Player && d.Marked;
         if (marked) sum.Add("MARKED", MarkAim, MarkCrit);
@@ -522,6 +523,7 @@ public static class Combat
     /// field that promises "a single float when a hit was actually softened (not spammy)". Worse, a
     /// read with side effects breaks the purity ExpectedDamage's contract and Game.ComputeThreat
     /// (which calls ComputeOdds W*H*foes times per rebuild) both assume.
+    public const int ScanAim = 15;      // SCAN PULSE, on whoever it found
     // DIG IN stacks with bought armour only up to a cap: three points on top of plates would be nobody's problem.
     public const int DugArmor = 2, DugArmorCap = 4;
     /// Dug in, or beside a squadmate who is.

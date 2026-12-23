@@ -2011,6 +2011,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "digin":        // a head over a bank
                 Raylib.DrawCircleV(new Vector2(cx, cy - 4), 2.8f, c); L(-8, 1, 8, 1, 2.4f); L(-8, 1, -8, 7); L(8, 1, 8, 7); L(-4, 1, -4, 6, 1.2f); L(0, 1, 0, 6, 1.2f); L(4, 1, 4, 6, 1.2f);
                 break;
+            case "surge":         // a syringe
+                L(-7, 7, -3, 3, 1.4f); L(-4, 0, 0, 4); L(-4, 0, 3, -7); L(0, 4, 7, -3); L(3, -7, 7, -3); L(4, -4, 8, -8); L(6, -9, 9, -6);
+                break;
+            case "scan":         // rings from a point
+                Raylib.DrawCircleV(new Vector2(cx, cy + 6), 2f, c);
+                for (int i = 1; i <= 3; i++) Raylib.DrawRing(new Vector2(cx, cy + 6), i * 4.4f - 0.8f, i * 4.4f + 0.6f, 215, 325, 14, c);
+                break;
             case "rungun":       // two chevrons and the shot after them
                 L(-7, -5, -3, 0); L(-3, 0, -7, 5); L(-2, -5, 2, 0); L(2, 0, -2, 5); L(4, 0, 8, 0, 2.4f);
                 break;
@@ -5864,7 +5871,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (item == Game.PrepItem) return "prep";
         if (item >= Game.UtilBase) return Game.GearOf(item) == UpId.Frag ? "frag" : "util";
         if (Game.GearOf(item) == UpId.UtilityRig) return "util";
-        return item switch { 0 => "med", 1 => "stim", 2 => "train", 3 => "frag", 4 => "armor", _ => "mod" };
+        return item switch { 0 => "med", 1 => "surge", 2 => "train", 3 => "frag", 4 => "armor", _ => "mod" };
     }
 
     static void DrawShopIcon(string id, float cx, float cy, Color c)
@@ -5876,7 +5883,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawLineEx(new Vector2(cx - 4.5f, cy), new Vector2(cx + 4.5f, cy), 2.2f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 4.5f), new Vector2(cx, cy + 4.5f), 2.2f, c);
                 break;
-            case "stim":    // an ampoule: a body with a plunger, and an up-tick (a boost)
+            case "surge":    // an ampoule: a body with a plunger, and an up-tick (a boost)
                 Raylib.DrawRectangleLinesEx(new Rectangle(cx - 3.5f, cy - 4f, 7f, 11f), 1.6f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 9f), new Vector2(cx, cy - 4f), 2f, c);
                 Raylib.DrawLineEx(new Vector2(cx - 3.5f, cy - 6.5f), new Vector2(cx + 3.5f, cy - 6.5f), 1.6f, c);

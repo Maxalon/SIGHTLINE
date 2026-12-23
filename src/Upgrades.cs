@@ -37,7 +37,7 @@ public enum UpId : ushort
     Frag = 420, Smoke = 421, Flash = 422, Incendiary = 423, Barricade = 424,
     Plating = 430, StimRig = 431, UtilityRig = 432,
     // second verbs 440-459, capstones 460-479 (Game.ClassVerbs.cs)
-    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447,
+    Breach = 440, RunAndGun = 441, Flush = 442, Shadow = 443, Pierce = 444, KillLane = 445, Sweep = 446, DigIn = 447, Surge = 448, ScanPulse = 449,
 }
 
 public enum UpKind { Talent, Spec, Mod, Doctrine, Utility, Rig, Verb, Capstone }
@@ -251,6 +251,10 @@ public static class Upgrades
             Classes: "GUNNER", Flavour: "Everybody gets one.", Cd: 3, Rule: "Game.IssueSweep"),
         new(UpId.DigIn, UpKind.Verb, "DIG", "DIG IN", "dig in and watch. Until you move: 2 less damage a hit, and low cover on every side for you and squadmates beside you. Ends the turn", Tag.Still | Tag.Watch,
             Classes: "GUNNER", Flavour: "This is the wall now.", Cd: 3, Rule: "Combat.DugCover"),
+        new(UpId.Surge, UpKind.Verb, "SUR", "SURGE", "a squadmate beside you gets one more action this turn, and may attack again. 1 action", Tag.Heal | Tag.Kill,
+            Classes: "CORPSMAN", Flavour: "You can sleep when it is quiet.", Cd: 3, Rule: "Game.IssueSurge"),
+        new(UpId.ScanPulse, UpKind.Verb, "SCN", "SCAN PULSE", "for 2 turns the squad sees every hostile within 9 through walls, at +15 aim; their overwatch breaks. Silent. 1 action", Tag.Mark | Tag.Stealth,
+            Classes: "CORPSMAN", Flavour: "Nobody hides from a heartbeat.", Cd: 4, Rule: "Combat.ScanAim"),
     };
 
     /// The rows of one kind a class can be offered, in table order.

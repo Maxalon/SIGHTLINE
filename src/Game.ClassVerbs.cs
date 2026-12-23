@@ -132,6 +132,24 @@ public partial class Game
             Marks = (g, u, x, y) => new[] { (u, "-2 DAMAGE") }.Concat(g.Players.Where(p => p != u && p.Alive && !p.Downed && Util.ChebyDist(p.X, p.Y, u.X, u.Y) <= 1).Select(p => (p, "COVERED"))),
             Hint = (g, u) => "DIG IN: [7] again or click. You watch, and until you move the green square is low cover on every side.",
         },
+        new()
+        {
+            Id = "surge", Up = UpId.Surge, Slot = "verb2", At = Aimed.Ally, Line = true, Ink = () => Pal.Good,
+            Can = (g, u) => g.VerbReady(u, UpId.Surge),
+            Ok = (g, u, x, y) => g.UnitAt(x, y) is { } p && g.SurgeOk(u, p),
+            Do = (g, u, x, y) => { if (g.UnitAt(x, y) is { } p) g.IssueSurge(u, p); },
+            Marks = (g, u, x, y) => g.TgtUnit is { } p ? new[] { (p, $"{p.ActionsLeft} > {Math.Min(3, p.ActionsLeft + 1)} ACTIONS") } : Array.Empty<(Unit, string)>(),
+            Hint = (g, u) => "SURGE: click a squadmate beside you. One more action for them this turn, and they may attack again.",
+        },
+        new()
+        {
+            Id = "scan", Up = UpId.ScanPulse, Slot = "verb2", At = Aimed.Self, Range = ScanReach, Ink = () => Pal.Friend,
+            Can = (g, u) => g.VerbReady(u, UpId.ScanPulse),
+            Ok = (g, u, x, y) => g.VerbReady(u, UpId.ScanPulse),
+            Do = (g, u, x, y) => g.IssueScan(u),
+            Marks = (g, u, x, y) => g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ScanReach).Select(e => (e, e.OnOverwatch ? "WATCH BROKEN" : $"+{Combat.ScanAim} AIM")),
+            Hint = (g, u) => $"SCAN PULSE: [7] again or click. Everyone hostile inside the ring shows for 2 turns, walls or not.",
+        },
     };
 
     // ══════════════════ ASSAULT ══════════════════
@@ -216,7 +234,7 @@ public partial class Game
         if (!VerbReady(u, UpId.RunAndGun) || !_refundedThisTurn.Add(u)) return;
         u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1); u.OneShot = true;
         SpendVerb(u, UpId.RunAndGun, 0);
-        Fx.PopText(u.Pos + new Vector2(0, -34), "RUN & GUN", Pal.Accent, 20f);
+        Fx.PopText(u.Pos + new Vector2(0, -60), "RUN & GUN", Pal.Accent, 20f);
         Fx.Shockwave(u.Pos, Pal.Accent, 26f, 8f, 3f, 0.8f, 0.3f);      // drawn inward: wound up
         Fx.Dust(u.Pos, 8);
         Audio.Play("v_rungun", panX: PanOf(u.Pos));
@@ -305,7 +323,7 @@ public partial class Game
         if (!VerbReady(u, UpId.Shadow) || u.Shadowed > 0 || ShadowSpoilers(u).Any()) return;
         SpendVerb(u, UpId.Shadow, 1);
         u.Shadowed = 2;
-        Fx.PopText(u.Pos + new Vector2(0, -34), "SHADOW", Pal.Friend, 20f);
+        Fx.PopText(u.Pos + new Vector2(0, -60), "SHADOW", Pal.Friend, 20f);
         Fx.Shockwave(u.Pos, Pal.Friend, 40f, 4f, 3f, 0.7f, 0.45f);
         Fx.Burst(u.Pos, Pal.Friend, 16, 60f, 0.8f, 2.4f, true);
         Audio.Play("v_shadow", panX: PanOf(u.Pos));
@@ -401,7 +419,7 @@ public partial class Game
         SetWatch(u); u.OwFocused = true; u.OwDirX = dx; u.OwDirY = dy; u.ExtraReacts = 1; u.LaneAim = true;
         SpendVerb(u, UpId.KillLane, u.ActionsLeft);
         u.Facing = MathF.Atan2(dy, dx);
-        Fx.PopText(u.Pos + new Vector2(0, -30), "KILL LANE", Pal.VipGold, 20f);
+        Fx.PopText(u.Pos + new Vector2(0, -60), "KILL LANE", Pal.VipGold, 20f);
         var d = Vector2.Normalize(new Vector2(dx, dy));
         for (int i = 1; i <= 3; i++) Fx.Shockwave(u.Pos + d * (i * 26f), Pal.VipGold, 4f, 13f, 2.4f, 0.7f, 0.25f + i * 0.08f);
         Audio.Play("v_lane", panX: PanOf(u.Pos));
@@ -441,7 +459,7 @@ public partial class Game
             float a = a0 + i * 0.24f; var d = new Vector2(MathF.Cos(a), MathF.Sin(a));
             Fx.TracerWake(u.Pos + d * 18f, u.Pos + d * SweepReach * Cfg.Tile * 0.9f, Raylib.Fade(Pal.VipGold, 0.8f), 9, 2.8f, 0.45f + i * 0.03f);
         }
-        Fx.PopText(u.Pos + new Vector2(0, -34), "SWEEP", Pal.VipGold, 20f);
+        Fx.PopText(u.Pos + new Vector2(0, -60), "SWEEP", Pal.VipGold, 20f);
         Fx.AddShake(6f); Audio.Play("v_sweep", panX: PanOf(u.Pos));
     }
 
@@ -450,8 +468,47 @@ public partial class Game
         if (!VerbReady(u, UpId.DigIn) || u.DugIn || !MayWatch(u)) return;
         SpendVerb(u, UpId.DigIn, u.ActionsLeft);
         u.DugIn = true; SetWatch(u);
-        Fx.PopText(u.Pos + new Vector2(0, -34), "DUG IN", Pal.Good, 20f);
+        Fx.PopText(u.Pos + new Vector2(0, -60), "DUG IN", Pal.Good, 20f);
         Fx.Dust(u.Pos, 14); Fx.Shockwave(u.Pos, Pal.Good, 10f, Cfg.Tile * 1.5f, 4f, 0.8f, 0.35f); Fx.AddShake(2.5f);
         Audio.Play("v_digin", panX: PanOf(u.Pos));
+    }
+
+    // ══════════════════ CORPSMAN ══════════════════
+    public const int ScanReach = 9;
+
+    bool SurgeOk(Unit u, Unit p) => VerbReady(u, UpId.Surge) && p != u && p.Team == Team.Player && p.Alive && !p.Downed && !p.IsVip && p.Carrying == null
+        && !_refundedThisTurn.Contains(p) && Util.ChebyDist(u.X, u.Y, p.X, p.Y) <= 1 + Upgrades.Sum(u, Stat.PatchReach);
+
+    void IssueSurge(Unit u, Unit p)
+    {
+        if (!SurgeOk(u, p)) return;
+        _refundedThisTurn.Add(p);               // it is their one bonus action of the turn
+        SpendVerb(u, UpId.Surge, 1);
+        p.ActionsLeft = Math.Min(3, p.ActionsLeft + 1);
+        p.FiredThisTurn = false; p.ThrewThisTurn = false; p.OneShot = false;
+        Fx.PopText(p.Pos + new Vector2(0, -60), "+1 ACTION", Pal.Good, 20f);
+        Fx.TracerWake(u.Pos, p.Pos, Pal.Good, 6, 3f, 0.4f); Fx.Burst(p.Pos, Pal.Good, 16, 150f, 0.5f, 3f, true); Fx.Shockwave(p.Pos, Pal.Good, 30f, 8f, 3f, 0.8f, 0.3f);
+        p.Flash = 0.8f;
+        Audio.Play("v_surge", panX: PanOf(p.Pos));
+        RecomputeMoveCost();
+    }
+
+    void IssueScan(Unit u)
+    {
+        using var _t = Truth();
+        if (!VerbReady(u, UpId.ScanPulse)) return;
+        SpendVerb(u, UpId.ScanPulse, 1);
+        int found = 0;
+        foreach (var e in Enemies)
+        {
+            if (!Hostile(e) || Util.TileDist(u.X, u.Y, e.X, e.Y) > ScanReach) continue;
+            if (!Vision.Shows(e)) found++;
+            e.Scanned = 2; e.OnOverwatch = e.OwFocused = e.OwBrace = false;
+        }
+        RefreshContacts();
+        Fx.AtPlace(() => { for (int i = 0; i < 3; i++) Fx.Shockwave(u.Pos, Pal.Friend, 10f + i * 60f, ScanReach * Cfg.Tile, 5f - i, 0.8f - i * 0.2f, 0.7f + i * 0.15f); });
+        foreach (var e in Enemies) if (e.Alive && e.Scanned > 0) { Fx.Shockwave(e.Pos, Pal.Friend, 34f, 12f, 3f, 0.9f, 0.6f); e.Flash = 0.7f; }
+        Fx.PopText(u.Pos + new Vector2(0, -60), found > 0 ? $"SCAN: {found} FOUND" : "SCAN PULSE", Pal.Friend, 20f);
+        Audio.Play("v_scan", panX: PanOf(u.Pos));
     }
 }

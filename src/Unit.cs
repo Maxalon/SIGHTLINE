@@ -309,6 +309,7 @@ public class Unit
     public int ExtraReacts;     // reactions left after the next one (KILL LANE, FINAL FIRE); each still costs a round
     public bool LaneAim;        // KILL LANE: no reaction penalty
     public bool DugIn;          // DIG IN: until this soldier leaves the tile (Combat.DugCover)
+    public int Scanned;         // SCAN PULSE, on a hostile: turns left in which the squad sees it through anything
     UpId InUps(int from, int to) { foreach (var id in Ups) if ((int)id >= from && (int)id < to) return id; return UpId.None; }
     public UpId Verb2 => InUps(440, 460);
     public UpId Capstone => InUps(460, 480);

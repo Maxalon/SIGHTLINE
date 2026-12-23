@@ -3291,6 +3291,7 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!e.Alive) continue;
+            if (e.Scanned > 0) { Vision.Contacts.Add(e); continue; }
             foreach (var p in Players)
             {
                 if (!p.Alive || p.NoScan || Util.TileDist(p.X, p.Y, e.X, e.Y) > p.Weapon.MaxRange) continue;
@@ -5963,6 +5964,8 @@ public partial class Game
         ClearModes();
     }
 
+    void TickScans() { foreach (var e in Enemies) if (e.Scanned > 0) e.Scanned--; RefreshContacts(); }
+
     /// Clear every MARK on the board (called at the marker's next player-turn start, so a mark
     /// lasts through the enemy turn — the focus-fire window — then expires).
     void ClearMarks()
@@ -7186,6 +7189,7 @@ public partial class Game
         HackedThisTurn = false;           // the terminal accepts one breach cycle per turn (hold)
         _hands.Clear();                   // who had a hand in a kill is counted by the round (Game.Xp.cs)
         ClearMarks();                     // a sharpshooter's MARK lasts until the marker's next turn
+        TickScans();
         ClearPins();                      // a gunner's SUPPRESSING FIRE pin lasts through one enemy turn, then lifts
         UpdateHvtGuard();                 // DECAPITATE: refresh the HVT's guarded state at the boundary (a guard may have moved)
         // P15: AutoStallCheck can FORCE-LOSE the run from here (the autopilot's turn caps). Everything

@@ -143,6 +143,18 @@ public partial class Game
             Must(u.DugIn && u.OnOverwatch && u.ActionsLeft == 0 && O(u).CoverLevel == 1 && !O(u).Flanked && O(by).CoverLevel == 1 && O(far).CoverLevel == 0, "DIG IN: cover on the wrong people");
             Must(Combat.HardenedReduce(u, 6, false, false) == 4 && Combat.HardenedReduce(by, 6, false, false) == 6, "DIG IN: armour"); u.Armor = 3; Must(Combat.HardenedReduce(u, 8, false, false) <= 4 && Combat.HardenedReduce(u, 9, false, false) == 5, "DIG IN: armour cap"); u.Armor = 0;
             u.BeginTurn(); Must(u.DugIn, "DIG IN: gone by itself"); g.EnqueuePath(u, new List<(int, int)> { (5, 4) }, Team.Player); Play(); Must(!u.DugIn && O(by).CoverLevel == 0, "DIG IN: walks along");
+            // ── SURGE ──
+            Scene(UpId.Surge); f1 = Foe(9, 5); by = Mate("RANGER", 6, 5); far = Mate("RANGER", 8, 8); by.ActionsLeft = 0; by.FiredThisTurn = true; by.ThrewThisTurn = true;
+            Must(!g.SurgeOk(u, far) && !g.SurgeOk(u, u), "SURGE: reach"); Use(6, 5);
+            Must(by.ActionsLeft == 1 && g.CanTarget(by, f1) && u.ActionsLeft == 1, "SURGE: no fresh action");
+            u.ResetVerbs(); Must(!g.SurgeOk(u, by) && !RefundKill(g, by), "SURGE: two bonus actions in one turn");
+            // ── SCAN PULSE ──
+            Scene(UpId.ScanPulse); f1 = Foe(12, 5); f2 = Foe(16, 5); f1.OnOverwatch = f2.OnOverwatch = true; g.Grid.Tiles[8, 5] = TileType.HighCover;
+            int aim0 = Combat.ComputeOdds(g.Grid, u, f1).HitChance; Vision.Enabled = true; Vision.Tile = new byte[g.Grid.W, g.Grid.H]; g.RefreshContacts(); Vision.Contacts.Remove(f1);
+            Must(!Vision.Shows(f1), "SCAN PULSE: vacuous"); g.SquadConcealed = true; Use(5, 5);
+            Must(Vision.Shows(f1) && !f1.OnOverwatch && f2.OnOverwatch && g.SquadConcealed, "SCAN PULSE: did not find it, or found too much");
+            Must(Combat.ComputeOdds(g.Grid, u, f1).HitChance == aim0 + Combat.ScanAim, "SCAN PULSE: aim"); Vision.Enabled = false; g.SquadConcealed = false;
+            g.TickScans(); Must(f1.Scanned == 1, "SCAN PULSE: one turn"); g.TickScans(); Must(f1.Scanned == 0, "SCAN PULSE: for ever");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Upgrades.ClearOff(); BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); Util.Reseed(0); }
@@ -176,6 +188,8 @@ public partial class Game
             case UpId.KillLane: Foe(10, 5); return (10, 5);
             case UpId.Sweep: Foe(9, 5); Foe(10, 6); return (9, 5);
             case UpId.DigIn: Foe(10, 5); return (u.X, u.Y);
+            case UpId.Surge: { var p = Put(new Unit { Name = "MATE", Cls = "RANGER", Team = Team.Player, Hp = 8, MaxHp = 8, Aim = 70, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Smg) }, 6, 5); p.ActionsLeft = 0; p.FiredThisTurn = true; Foe(9, 5); return (6, 5); }
+            case UpId.ScanPulse: Foe(10, 5); return (u.X, u.Y);
             default: return (u.X, u.Y);
         }
     }
