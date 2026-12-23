@@ -235,6 +235,10 @@ public static class Codex
             Add("FALLS", "1 A LEVEL",
                 "Shove or grapple a body over an edge: 1 damage a level, never the last hit point, and it loses its overwatch. " +
                 "Hands and blasts reach one level up or down, no further.");
+            if (Storeys.Enabled) Add("UPSTAIRS", "A FLOOR",
+                "Some buildings have a second floor. It counts as level 2, with everything that height gives. UP by the stair inside or a ladder outside; DOWN the same way, or over " +
+                "the open side of the balcony. The floor stops sight, blasts and hands: windows and the balcony look out on the street, the stairwell looks down the stairs, nothing else sees through. " +
+                "[PageUp] / [PageDown] choose the floor you look at.");
         }
         Add("CONCEALMENT", "AMBUSH",
             $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +

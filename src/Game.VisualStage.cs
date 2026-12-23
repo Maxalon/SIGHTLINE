@@ -51,7 +51,7 @@ public partial class Game
     List<(int x, int y)> StageNear((int x, int y) at, int stop, int n, int[,] map)
     {
         var l = new List<(int x, int y)>();
-        for (int x = 0; x < Grid.W; x++) for (int y = 0; y < Grid.H; y++)
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
             if (map[x, y] >= 0 && Grid.IsFloor(x, y) && Util.ChebyDist(x, y, at.x, at.y) >= stop && UnitAt(x, y) == null) l.Add((x, y));
         return l.OrderBy(t => Util.TileDist(t.x, t.y, at.x, at.y)).ThenBy(t => t.x * 100 + t.y).Take(n).ToList();
     }
@@ -182,11 +182,11 @@ public partial class Game
                 }
                 else
                 {
-                    var spots = s == "ladder" || s == "street" ? street : b.Tiles; var at = s is "ladder" or "street" ? foot : b.Foot;
+                    var spots = s == "ladder" || s == "street" ? street : b.Tiles; var at = s == "ladder" ? (l0.x - l0.dx, l0.y - l0.dy) : s == "street" ? foot : b.Foot;
                     foreach (var p in squad) { var o = Near(spots, at); StagePut(p, o.x, o.y); }
                     if (s == "inside") StagePut(pod[0], far.x, far.y);
                     if (s == "street") { var w = Near(u.Tiles, land); StagePut(pod[0], w.x, w.y); }
-                    if (s is "stair" or "ladder") _stageTile = far;
+                    if (s is "stair" or "ladder") _stageTile = Near(u.Tiles.Where(q => Util.ChebyDist(q.x, q.y, squad[0].X, squad[0].Y) >= 2 && q != land), s == "stair" ? (u.Doors[0].x, u.Doors[0].y) : land);
                 }
                 View3D.Observe(this);
                 break;
