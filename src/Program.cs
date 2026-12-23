@@ -475,6 +475,10 @@ public static class Program
         if (roomsEnv == "1") Mission.Rooms = true; else if (roomsEnv == "0") Mission.Rooms = false;
         string roomObjEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ROOMOBJ");
         if (roomObjEnv == "1") Mission.RoomObjectives = true; else if (roomObjEnv == "0") Mission.RoomObjectives = false;
+        // SIGHTLINE_HEIGHT=0/1: hills, terraces and roofs on a board with rooms, and the rules for them
+        // (src/Levels.cs, src/Mission.Levels.cs). =0 restores the board and the rules without them.
+        string heightEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHT");
+        if (heightEnv == "1") Heights.Enabled = true; else if (heightEnv == "0") Heights.Enabled = false;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
         // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
         // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.
@@ -1208,6 +1212,14 @@ public static class Program
             Console.WriteLine(Game.RoomSelfTest());
             return;
         }
+        // SIGHTLINE_HEIGHTTEST=1 : the height rules one by one, then every big board: two ways up every piece of
+        // high ground, everything reachable and leavable on foot. No window. Red with SIGHTLINE_HEIGHT=0.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHTTEST") == "1")
+        {
+            Console.WriteLine(Game.HeightSelfTest());
+            return;
+        }
+
         // SIGHTLINE_GARRISONTEST=1 : the pods' jobs on real boards. No window. Red with SIGHTLINE_GARRISON=0.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GARRISONTEST") == "1")
         {

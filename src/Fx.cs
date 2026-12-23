@@ -564,14 +564,15 @@ public class Fx
             Raylib.BeginBlendMode(BlendMode.Additive);
             foreach (var l in Lights)
             {
+                var at = l.Pos + View3D.Lift(l.Pos);
                 float k = Util.Clamp(l.Life / l.MaxLife, 0f, 1f);   // 1 birth -> 0 death
                 float age = 1f - k;
                 float env = age < 0.25f ? age / 0.25f : k / 0.75f;  // ramp in fast, fade out
                 float a = l.Peak * Util.Clamp(env, 0f, 1f);
                 if (a <= 0.01f) continue;
-                Raylib.DrawCircleV(l.Pos, l.Radius * 1.8f, Raylib.Fade(l.Color, a * 0.30f));
-                Raylib.DrawCircleV(l.Pos, l.Radius,        Raylib.Fade(l.Color, a * 0.65f));
-                Raylib.DrawCircleV(l.Pos, l.Radius * 0.45f,
+                Raylib.DrawCircleV(at, l.Radius * 1.8f, Raylib.Fade(l.Color, a * 0.30f));
+                Raylib.DrawCircleV(at, l.Radius,        Raylib.Fade(l.Color, a * 0.65f));
+                Raylib.DrawCircleV(at, l.Radius * 0.45f,
                                    Raylib.Fade(Pal.RGBA(255, 252, 245), a * 0.9f));
             }
             Raylib.EndBlendMode();
@@ -580,22 +581,23 @@ public class Fx
         // radial pulses first, so sparks/embers layer over the flash
         foreach (var r in Rings)
         {
+            var at = r.Pos + View3D.Lift(r.Pos);
             float k = Util.Clamp(r.Life / r.MaxLife, 0f, 1f);     // 1 at birth -> 0 at death
             float age = 1f - k;
             float rad = Util.Lerp(r.R0, r.R1, Util.EaseOutQuad(age));
             if (r.Thick <= 0f)
             {
                 // impact flash: soft halo + hot white-ish core, both shrinking & fading
-                Raylib.DrawCircleV(r.Pos, rad * 1.7f, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.30f));
-                Raylib.DrawCircleV(r.Pos, rad, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.8f));
-                Raylib.DrawCircleV(r.Pos, rad * 0.5f,
+                Raylib.DrawCircleV(at, rad * 1.7f, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.30f));
+                Raylib.DrawCircleV(at, rad, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.8f));
+                Raylib.DrawCircleV(at, rad * 0.5f,
                                    Raylib.Fade(Pal.RGBA(255, 252, 245), k * r.CoreAlpha));
             }
             else
             {
                 // shockwave: an expanding ring that thins as it fades
                 float t = MathF.Max(1f, r.Thick * (0.4f + 0.6f * k));
-                Raylib.DrawRing(r.Pos, MathF.Max(0f, rad - t), rad, 0, 360, 48,
+                Raylib.DrawRing(at, MathF.Max(0f, rad - t), rad, 0, 360, 48,
                                 Raylib.Fade(r.Color, k * r.RingAlpha));
             }
         }
@@ -604,30 +606,32 @@ public class Fx
         // raked back along the travel vector (centred on the impact so it reads both ways).
         foreach (var s in Streaks)
         {
+            var at = s.Pos + View3D.Lift(s.Pos);
             float k = Util.Clamp(s.Life / s.MaxLife, 0f, 1f);
             float ext = s.Len * (0.5f + 0.5f * k);                       // contracts slightly as it fades
-            Vector2 tail = s.Pos - s.Dir * ext;
-            Vector2 head = s.Pos + s.Dir * (ext * 0.35f);               // bias the smear "ahead" of impact
+            Vector2 tail = at - s.Dir * ext;
+            Vector2 head = at + s.Dir * (ext * 0.35f);               // bias the smear "ahead" of impact
             float w = MathF.Max(1f, s.Width * (0.4f + 0.6f * k));
             Raylib.DrawLineEx(tail, head, w * 1.8f, Raylib.Fade(s.Color, k * s.Alpha * 0.28f)); // soft halo
             Raylib.DrawLineEx(tail, head, w, Raylib.Fade(s.Color, k * s.Alpha));
-            Raylib.DrawLineEx(s.Pos - s.Dir * (ext * 0.5f), head, MathF.Max(0.8f, w * 0.45f),
+            Raylib.DrawLineEx(at - s.Dir * (ext * 0.5f), head, MathF.Max(0.8f, w * 0.45f),
                               Raylib.Fade(Pal.RGBA(255, 252, 245), k * s.Alpha * 0.85f));        // hot core
         }
 
         foreach (var p in Particles)
         {
+            var at = p.Pos + View3D.Lift(p.Pos);
             float k = Util.Clamp(p.Life / p.MaxLife, 0f, 1f);
             var c = Raylib.Fade(p.Color, k);
             if (p.Spark)
             {
-                Vector2 tail = p.Pos - Vector2.Normalize(p.Vel + new Vector2(0.001f, 0)) * p.Size * 2.5f;
-                Raylib.DrawLineEx(tail, p.Pos, MathF.Max(1f, p.Size * 0.6f), c);
+                Vector2 tail = at - Vector2.Normalize(p.Vel + new Vector2(0.001f, 0)) * p.Size * 2.5f;
+                Raylib.DrawLineEx(tail, at, MathF.Max(1f, p.Size * 0.6f), c);
                 // bright soft head: a faint halo + a hot white-ish core at the leading point so a
                 // dense burst (crit) glows noticeably hotter than a sparse one (graze) — the count
                 // does the weighting for free. Fades with the particle so it never lingers.
-                Raylib.DrawCircleV(p.Pos, MathF.Max(1f, p.Size * 0.5f) * 1.8f, Raylib.Fade(p.Color, k * 0.18f));
-                Raylib.DrawCircleV(p.Pos, MathF.Max(0.8f, p.Size * 0.4f),
+                Raylib.DrawCircleV(at, MathF.Max(1f, p.Size * 0.5f) * 1.8f, Raylib.Fade(p.Color, k * 0.18f));
+                Raylib.DrawCircleV(at, MathF.Max(0.8f, p.Size * 0.4f),
                                    Raylib.Fade(Pal.RGBA(255, 250, 240), k * 0.5f));
             }
             else
@@ -636,8 +640,8 @@ public class Fx
                 // Reads as a glowing ember rather than a hard opaque disc; cost is one extra
                 // DrawCircleV per non-spark particle — negligible given typical counts.
                 float coreR = p.Size * k;
-                Raylib.DrawCircleV(p.Pos, coreR * 2.2f, Raylib.Fade(p.Color, k * 0.22f));
-                Raylib.DrawCircleV(p.Pos, coreR, c);
+                Raylib.DrawCircleV(at, coreR * 2.2f, Raylib.Fade(p.Color, k * 0.22f));
+                Raylib.DrawCircleV(at, coreR, c);
             }
         }
 
@@ -645,6 +649,7 @@ public class Fx
         // over the wind-up beat (alpha eases IN then OUT so it blooms then resolves cleanly).
         foreach (var rt in Reticles)
         {
+            var at = rt.Pos + View3D.Lift(rt.Pos);
             float k = Util.Clamp(rt.Life / rt.MaxLife, 0f, 1f);     // 1 birth -> 0 death
             float age = 1f - k;
             float rad = Util.Lerp(rt.R0, rt.R1, Util.EaseOutQuad(age));
@@ -653,12 +658,12 @@ public class Fx
             float a = rt.Alpha * Util.Clamp(env, 0f, 1f);
             if (a <= 0.01f) continue;
             var col = Raylib.Fade(rt.Color, a);
-            Raylib.DrawRing(rt.Pos, MathF.Max(0f, rad - 1.4f), rad, 0, 360, 40, col);
+            Raylib.DrawRing(at, MathF.Max(0f, rad - 1.4f), rad, 0, 360, 40, col);
             for (int q = 0; q < 4; q++)
             {
                 float ang = q * (MathF.PI / 2f);
                 var dir = new Vector2(MathF.Cos(ang), MathF.Sin(ang));
-                Raylib.DrawLineEx(rt.Pos + dir * (rad + 2f), rt.Pos + dir * (rad + 6f), 1.6f, col);
+                Raylib.DrawLineEx(at + dir * (rad + 2f), at + dir * (rad + 6f), 1.6f, col);
             }
         }
     }
@@ -672,6 +677,7 @@ public class Fx
     {
         foreach (var t in Texts)
         {
+            var at = t.Pos + View3D.Lift(t.Pos);
             float k = Util.Clamp(t.Life / t.MaxLife, 0f, 1f);
             // big hits (t.Pop>0) get a longer, springier EaseOutBack pop and start smaller, so
             // the number SNAPS up to size; small hits keep the gentle original pop.
@@ -680,8 +686,8 @@ public class Fx
             float minScale = 0.6f - 0.25f * t.Pop;      // bigger hits start tinier -> harder punch
             int fs = (int)(t.Size * (minScale + (1f - minScale) * pop));
             int w = (int)Cfg.Measure(t.Text, fs, 1f).X;
-            int x = (int)(t.Pos.X - w / 2f);
-            int y = (int)t.Pos.Y;
+            int x = (int)(at.X - w / 2f);
+            int y = (int)at.Y;
             Cfg.Text(t.Text, new Vector2(x + 2, y + 2), fs, 1f, Raylib.Fade(Pal.RGBA(0, 0, 0), k * 0.6f));
             // 1-frame spawn brightness flash on big numbers: blow the colour toward white for the
             // first couple frames of life (front-loaded, decays instantly) so the hit "flashes".

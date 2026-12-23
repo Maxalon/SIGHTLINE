@@ -220,7 +220,7 @@ public static class Terrain
             // Excluded at the SOURCE rather than repaired in the renderer, because a plateau is
             // already a distinct tactical surface with its own rule (high ground sees over low
             // cover) and stacking a second ground rule on it is muddier than keeping them apart.
-            if (grid.HeightAt(x, y) > 0) return false;
+            if (grid.HeightAt(x, y) > 0 || grid.WayAt(x, y) != WayUp.None) return false;
             if (grid.Ground[x, y] != GroundKind.None) return false;
             if (reserved != null && reserved.Contains((x, y))) return false;
             return true;

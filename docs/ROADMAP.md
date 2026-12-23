@@ -29,8 +29,11 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       rookie bar, gear slots; DEVLOG "WAVE 5", "THE ROOKIE BAR AND THE LOADOUT"). Next: 6 second verbs, 7 capstones,
       8 content, 9 enemy answers, 10 POWERTEST. The gate that matters: focus minus random builds is 0 at heat 0 and
       +8 (p .09) at heat 4, so builds are still mostly decoration.
-- [ ] 6. **HEIGHT.** The mid-mission save is in (DEVLOG "MID-MISSION SAVE"). Next: terraces 0..3 with ramps and
-      roofs. Full storeys after that, as an atlas of linked floor regions, not a z axis (`arch.md`).
+- [ ] 6. **HEIGHT.** In: the mid-mission save, levels 0-3 with ramps, ladders, hills and roofs (DESIGN 6.7; DEVLOG
+      "THE BOARD GOES UP"). Next: full storeys, as an atlas of linked floor regions, not a z axis (`arch.md`).
+      `Grid.CanSee` and `Grid.Near` are the two places that must learn about regions; `HeightAt` stays terrain inside one.
+      Left: enemies hold high ground nearly twice as often as the squad; greedy wins less when the main place is a roof;
+      the level pill can cover a unit's plate; level-3 hills are busy; "NO SHOT" blames the edge even behind a wall.
 - [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2.
 - [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
       Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.

@@ -49,7 +49,7 @@ public partial class Game
         int drop = Grid.HeightAt(e.X, e.Y) - Grid.HeightAt(x, y);
         float d = Util.TileDist(e.X, e.Y, x, y);
         if (d <= Vision.BaseSight + Math.Max(0, drop) && Grid.HasLineOfSight(e.X, e.Y, x, y)) return true;
-        return d <= e.Weapon.MaxRange && Grid.HasLineOfSight(e.X, e.Y, x, y, drop >= 2);   // what it can shoot, it can see
+        return d <= e.Weapon.MaxRange && Grid.CanSee(e.X, e.Y, x, y);   // what it can shoot, it can see
     }
     bool PodSeesTile(int pod, int x, int y)
     {
