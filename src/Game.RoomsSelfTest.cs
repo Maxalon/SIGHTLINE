@@ -116,7 +116,7 @@ public partial class Game
             BoardCurve = true;
             void Walk(Game g) { g._patrolled = false; g.PatrolStep(); while (g._anims.Count > 0) { var a = (MoveStepAnim)g._anims[0]; g._anims.RemoveAt(0); a.Unit.X = a.Tx; a.Unit.Y = a.Ty; a.Unit.SyncPos(); } g.PatrolStep(); }
             string Force(Game g) => string.Join(",", g.Enemies.Select(e => e.Cls + e.MaxHp + "/" + e.PodId));
-            for (int seed = 0; seed < 10; seed++)
+            for (int seed = 0; seed < 30; seed++)
                 foreach (var obj in RoomTestObjectives)
                     for (int m = 3; m <= Run.MaxMissions; m += 2)
                     {
@@ -180,7 +180,7 @@ public partial class Game
         if (inside < guards || covered < guards * 0.9) fails.Add($"{inside} of {guards} guards are inside a place, {covered} in cover against a door");
         if (close > 0) fails.Add($"{close} guards stand within 7 tiles of the landing");
         if (patrols < 30 || link < patrols * 0.8) fails.Add($"{link} of {patrols} patrols connect two places");
-        if (depth < deep * 0.36) fails.Add($"the force stands in {depth / Math.Max(1, deep):0.00} of the board's depth");
+        if (depth < deep * 0.36) fails.Add($"the force stands in {depth / Math.Max(1, deep):0.0000} of the board's depth");
         if (captives < 10 || tipped + lit > 0) fails.Add($"{captives} captives: {tipped} alarm their guards from afar, {lit} show the squad what no soldier sees");
         if (strayed + walkedOff > 0) fails.Add($"{strayed + walkedOff} guards left their posts for nothing");
         if (reacts < 20 || came < reacts * 0.8) fails.Add($"{came} of {reacts} reaction pods came to the fight");

@@ -1548,21 +1548,15 @@ public partial class Game
             // rungs 4-7 hold tier 1 (Math.Max aggregation) and NO QUARTER stays the tier-2 apex.
             if (Sightline.Heat.AiTier(0) != 0 || Sightline.Heat.AiTier(3) != 0) fails.Add("aiTierLowHeatNot0");
             if (Sightline.Heat.AiTier(4) != 1 || Sightline.Heat.AiTier(5) != 1) fails.Add("aiTierEliteCadreNot1");
-            // C1 THE FLAT MIDDLE: tier 2 moved from NO QUARTER down to EXPOSED, so heats 6-7 are
-            // tier 2 now. The old tag here read "aiTierExposedNot1", which was ALREADY a misnomer
-            // before C1 — heat 6's tier came from rung 4, not from EXPOSED, and that dead rung-6
-            // declaration is the defect C1 found. Named for what it actually asserts now.
-            if (Sightline.Heat.AiTier(6) != 2 || Sightline.Heat.AiTier(7) != 2) fails.Add("aiTierExposedNot2");
-            if (Sightline.Heat.AiTier(8) != 2) fails.Add("aiTierNoQuarterNot2");
-            // W6c data pin, RE-AIMED BY C1 THE FLAT MIDDLE: the +1 enemy damage moved down from
-            // the rung-8 apex to EXPOSED (rung 6), so the "one rung below is clean" control moves
-            // with it — heat 5 now, heat 7 no longer. The pin that MATTERS is unchanged and is
-            // asserted here explicitly: the ladder carries the damage point exactly ONCE, so the
-            // apex cumulative is still 1 and never 2. (SIGHTLINE_MIDTOOTHTEST proves the same
-            // invariant across all eight modes of the dial, and that MIDTOOTH=0 restores 7 -> 0.)
-            if (Sightline.Heat.DmgDelta(5) != 0) fails.Add("dmgDeltaBelowExposedNot0");
-            if (Sightline.Heat.DmgDelta(6) != 1) fails.Add("dmgDeltaExposedNot1");
+            // The shipped ladder (src/Heat.cs) stays at tier 1: tier 2 cost a planner nothing (docs/measurements/ladder-2026-12).
+            // The ladder before it still reaches tier 2 at rung 6, and Ai still has it.
+            if (Sightline.Heat.AiTier(6) != 1 || Sightline.Heat.AiTier(8) != 1) fails.Add("aiTierAboveEliteCadreNot1");
+            // the damage point is carried exactly once, by NO QUARTER
+            if (Sightline.Heat.DmgDelta(7) != 0) fails.Add("dmgDeltaBelowNoQuarterNot0");
             if (Sightline.Heat.DmgDelta(8) != 1) fails.Add("dmgDeltaNoQuarterNot1");
+            bool ladder = Sightline.Heat.On; Sightline.Heat.On = false;
+            if (Sightline.Heat.AiTier(6) != 2 || Sightline.Heat.DmgDelta(5) != 0 || Sightline.Heat.DmgDelta(6) != 1 || Sightline.Heat.DmgDelta(8) != 1) fails.Add("oldLadderMoved");
+            Sightline.Heat.On = ladder;
 
             // (b) the smoke/flash damp read: tier 0 == the shipped constants EXACTLY; tier 2
             //     rises but is CAPPED at 75 (never certainty) and never lifts a roll already
