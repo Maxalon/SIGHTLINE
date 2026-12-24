@@ -989,6 +989,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 case Objective.Defend: objTxt = $"DEFEND {Math.Min(g.Turn, Game.DefendTurns)}/{Game.DefendTurns}"; objCol = Pal.Accent; break;
                 case Objective.Decapitate when g.RelayStage:
                     objTxt = g.WardFailing ? "WARD FAILING - GET READY" : $"1/2  CUT THE RELAYS {g.SabotageBlown.Count}/{g.SabotageSites.Count}"; objCol = Pal.Accent; break;
+                case Objective.Decapitate when g.LiftOn:
+                    objTxt = g.LiftText; objCol = g.LiftLeft <= 2 ? Pal.Foe : g.RelayLit ? Pal.Suspect : Pal.VipGold; break;
                 case Objective.Decapitate when g.WardIsBack: objTxt = "2/2  THE WARD IS BACK"; objCol = Pal.Suspect; break;
                 case Objective.Decapitate:
                     // W4 GUARDED HVT: read the guarded state at a glance — danger-red "HVT GUARDED"
@@ -1181,12 +1183,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (PillHover(g, m, _heatRect, "heat"))
         {
             var mods = new System.Collections.Generic.List<string>();
-            foreach (var hm in Sightline.Heat.Active(g.HeatLevel)) mods.Add($"{hm.Name}: {hm.Desc}");
+            foreach (var hm in Sightline.Heat.Active(g.HeatLevel)) mods.Add($"{hm.Name}: {Sightline.Heat.Card(hm, g.Mode)}");
             bool cardRecruit = Sightline.Heat.IsRecruit(g.HeatLevel);
             DrawHoverCard(Sightline.Heat.Label(g.HeatLevel),
                 cardRecruit
                     ? $"The on-ramp rung, below standard — {string.Join(".  ", mods)}.  Same objectives and roster; no intel bonus, and a win here does not raise the heat ceiling."
-                    : $"Self-chosen difficulty — {string.Join(".  ", mods)}.  Pays +{Sightline.Heat.IntelBonus(g.HeatLevel)} intel per mission.",
+                    : (g.DailyMode && Sightline.Heat.OwnCards ? "Set by the day — " : "Self-chosen difficulty — ") + $"{string.Join(".  ", mods)}." + (g.Mode == GameMode.Campaign || !Sightline.Heat.OwnCards ? $"  Pays +{Sightline.Heat.IntelBonus(g.HeatLevel)} intel per mission." : ""),
                 _heatRect.X, _heatRect.Y + _heatRect.Height + 6, cardRecruit ? Pal.Good : Pal.Foe);
             return;
         }
@@ -1708,7 +1710,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Offer(true, u?.Carrying != null || g.Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null), "stabilize", u?.Carrying != null ? "SET DOWN" : "TEND", "SET DOWN", "E", Pal.Good,
                     interactive && (g.CanSetDown(u) || g.TendTarget(u) != null));
             else Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
-            Offer(g.HasHackAction, interactive && g.CanHack(u), "hack", g.RelayStage ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold);
+            Offer(g.HasHackAction, interactive && g.CanHack(u), "hack", g.RelayStage || g.RelayLit ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold);
             Offer(g.ExtractionLive, interactive && g.CanBoard(u), "board", "BOARD", null, "J", Pal.Good);
             Offer(g.ExtractionLive, interactive && g.CanCallEvac, "callevac", g.Aboard.Count > 0 ? $"CALL EVAC ({g.Aboard.Count})" : "CALL EVAC", "CALL EVAC (9)", "Z", Pal.Good);
             // what a restore flag brings back
@@ -2360,7 +2362,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "hunker": return "Hunker down for extra cover defense; you can't be crit.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
                 : g.HasSabotage
-                ? g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls. Costs 1 action."
+                ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again. Costs 1 action."
+                : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls. Costs 1 action."
                 : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.SabotageSites.Count} set). Costs 1 action."
                 : $"Work the terminal ({g.HackProgress}/{Game.HackRequired} done). Costs 1 action.";
             case "beacon": return g == null ? "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn."
@@ -3018,9 +3021,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             int bw = 240, gap = 22;
             OverlayBtn2 = new Rectangle(W / 2 - bw - gap / 2, by, bw, 50);
             OverlayBtn  = new Rectangle(W / 2 + gap / 2, by, bw, 50);
-            DrawOverlayButton(OverlayBtn2, secondBtn, Pal.Friend, IntroDoorKey("continue"), btnIn);
-            string where = SaveGame.ResumeLine;   // "MISSION 5, TURN 7"
-            Cfg.Text(where, new Vector2((int)(OverlayBtn2.X + bw / 2 - Cfg.Measure(where, 12, 1f).X / 2), by + 34), 12, 1f, Raylib.Fade(Pal.RGBA(3, 18, 26), btnIn));
+            DrawOverlayButton(OverlayBtn2, secondBtn, Pal.Friend, IntroDoorKey("continue"), btnIn, SaveGame.ResumeLine);   // "MISSION 5, TURN 7"
             DrawOverlayButton(OverlayBtn, btn, Pal.Friend, IntroDoorKey("deploy"), btnIn);
         }
         else
@@ -3639,7 +3640,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // centred panel
         float pIn = PanelAnim("skPanel", 0.4f, 0.2f);
-        int pw = 460, ph = 350;   // THE MODES GET THE BESTIARY: +90 for the FACTION row
+        var heatSays = Sightline.Heat.OwnCards ? WrapText(g.SkirmishHeat == 0 ? "The designed fight, no modifiers." : Sightline.Heat.Together(g.SkirmishHeat, GameMode.Skirmish), 12, 404) : new();
+        int pw = 460, ph = 350 + (heatSays.Count == 0 ? 0 : heatSays.Count * TextRow(15) + 18);   // THE MODES GET THE BESTIARY: +90 for the FACTION row
         int px = W / 2 - pw / 2, py = (int)(ty + tfs + 40);
         var panel = new Rectangle(px, py, pw, ph);
         Raylib.DrawRectangleRounded(panel, 0.06f, 8, Raylib.Fade(Pal.Panel, 0.94f * pIn));
@@ -3702,6 +3704,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string cap = g.UnlockedHeat > 0 ? $"unlocked to {g.UnlockedHeat}" : "win at heat to unlock more";
         Cfg.Text(cap, new Vector2(px + 28 + 44 + 8 + 120 + 44 + 14, hy + 12), 12, 1f,
             Raylib.Fade(g.UnlockedHeat > 0 ? Pal.RGBA(164, 178, 198) : Pal.Accent, pIn));
+
+        // what that heat does to this one fight, and nothing that only a campaign has
+        int hinfoY = hy + hH + 10;
+        for (int i = 0; i < heatSays.Count; i++)
+            Cfg.Text(heatSays[i], new Vector2(px + 28, hinfoY + i * TextRow(15)), 12, 1f, Raylib.Fade(Pal.RGBA(164, 178, 198), pIn));
 
         // --- START / BACK ---
         // W12 one-button baseline: DEPLOY is the screen's single filled primary (Pal.Friend, the
@@ -4231,7 +4238,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             for (int li = 0; li < descLines.Count && li < CardBodyRows; li++)
                 Cfg.Text(descLines[li], new Vector2(card.X + 12, card.Y + 44 + li * TextRow(13)), nuFs, 1f, Raylib.Fade(Pal.TxtDim, anim));
             // salvage progress toward the price + the BUY chip
-            var bar = new Rectangle(card.X + 12, card.Y + 76, card.Width - 116, 8);
+            var bar = new Rectangle(card.X + 12, card.Y + 76 + 2 * (TextRow(13) - 13), card.Width - 116, 8);   // under the text rows, which grow with the text size
             Raylib.DrawRectangleRounded(bar, 0.5f, 4, Raylib.Fade(Pal.RGBA(10, 15, 21), anim));
             float bfrac = Util.Clamp(p.Salvage / (float)Math.Max(1, nextCost), 0f, 1f);
             if (bfrac > 0f)
@@ -7024,12 +7031,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// Game.TryReinforcements) — no vague "easier".
     // Body lines are held to ~37 characters: the card is 320px wide and the body column starts at
     // x+40, so anything longer paints past the panel border (measured — the first draft clipped).
-    static readonly (string head, string body)[] RecruitLines =
+    static (string head, string body)[] RecruitLines => new[]
     {
         ("LIGHTER OPPOSITION", Sightline.Heat.On ? $"To mission {Sightline.Heat.EasedTo}: one fewer hostile, each -1 HP and aim" : "One fewer hostile; each -1 HP and aim"),
         ("LONGER LAST LIGHT",  "A downed soldier holds 5 turns, not 3"),
         ("EARLY CHECKPOINT",   "The checkpoint is open from mission 1"),
-    };
+        ("A SLOWER LIFT",      $"The last target's lift takes {Game.LiftFor(Sightline.Heat.Min)} rounds, not {Game.LiftFor(0)}"),
+    }[..(Game.Relight ? 4 : 3)];
 
     static void DrawStepper(Rectangle r, string sym, bool enabled)
     {
@@ -7039,7 +7047,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         CenterText(sym, r, 22, Raylib.Fade(enabled ? Pal.Txt : Pal.TxtDim, enabled ? 1f : 0.5f));
     }
 
-    static void DrawOverlayButton(Rectangle r, string label, Color baseCol, string keyHint, float anim = 1f)
+    static void DrawOverlayButton(Rectangle r, string label, Color baseCol, string keyHint, float anim = 1f, string second = null)
     {
         if (keyHint == null && _introDrawing) IntroNullHintDraws++;
         float a = Util.EaseOutQuad(Util.Clamp(anim, 0f, 1f));
@@ -7054,6 +7062,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var lz = Cfg.Measure(label, 18, 1f);
         string kh = keyHint != null ? "[" + keyHint + "]" : null;
         float ly = (int)(rr.Y + rr.Height / 2 - 9);
+        if (!string.IsNullOrEmpty(second))
+        {
+            // two lines share the plate's middle by their measured heights, so neither text size makes them touch
+            var sz = Cfg.Measure(second, 12, 1f);
+            ly = (int)(rr.Y + (rr.Height - lz.Y - sz.Y) / 2);
+            float sy = (int)(ly + lz.Y);
+            Cfg.Text(second, new Vector2((int)LabelX(rr, sz, sy, kh, out _, out _), sy), 12, 1f, Raylib.Fade(Pal.RGBA(3, 18, 26), a));
+        }
         var lat = new Vector2((int)LabelX(rr, lz, ly, kh, out var kz, out var kat), ly);
         Plate(label, r, lat, lz);
         Cfg.Text(label, lat, 18, 1f, Raylib.Fade(Pal.RGBA(3, 18, 26), a));

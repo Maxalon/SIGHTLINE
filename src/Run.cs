@@ -84,7 +84,7 @@ public enum Contract
     None,          // STANDARD — no ruleset change (the default; the only headless value)
     IronVeterans,  // no recruit backfill, but survivors gain rank faster (fewer bodies ↔ stronger vets)
     HighStakes,    // +50% mission Intel, but no between-mission field-heal (richer ↔ riskier)
-    Spearhead,     // open unconcealed (no ambush), but every soldier gets +1 action on mission turn 1
+    Spearhead,     // open unconcealed (no ambush), but the first three soldiers get +1 action on mission turn 1
     // ---- FUL-10: two contracts that engage the W9 veteran economy ----
     MercenaryClause, // veteran recalls half price (round up), but survivors are never enshrined
     LivingLegends,   // kills count double + Rank>=2 survivors pension out, but a KIA erases their reserve record
@@ -101,6 +101,10 @@ public static class ContractDef
     public static readonly Contract[] All = { Contract.IronVeterans, Contract.HighStakes, Contract.Spearhead,
                                               Contract.MercenaryClause, Contract.LivingLegends,   // FUL-10
                                               Contract.SupplyLine, Contract.StandingOrders, Contract.IssuedPlating };
+    /// SIGHTLINE_CONTRACTS=old restores both. IRON VETERANS: how many recruits still join after the four founders, dead or alive
+    /// (it had none, so its squad stayed at four where every other grew to six). SPEARHEAD: how many soldiers get the action.
+    public static int IronRecruits = 3, SpearMen = 3;
+    public const int Founders = 4;
     public const int LoanIntel = 30, LoanBack = 4, OrdersSkip = 1, PlateArmor = 1, PlateSlow = 1;
 
     public static string Name(Contract c) => c switch
@@ -131,9 +135,9 @@ public static class ContractDef
 
     public static string Desc(Contract c) => c switch
     {
-        Contract.IronVeterans => "No replacement recruits, but survivors rank up faster",
+        Contract.IronVeterans => IronRecruits == 0 ? "No replacement recruits, but survivors rank up faster" : $"{IronRecruits} recruits, then no more; survivors rank up faster",
         Contract.HighStakes   => "+50% mission Intel, but no field-heal between missions",
-        Contract.Spearhead    => "Open unconcealed (no ambush), but +1 action on turn 1",
+        Contract.Spearhead    => SpearMen >= 6 ? "Open unconcealed (no ambush), but +1 action on turn 1" : $"No ambush; first {SpearMen} soldiers get +1 action on turn 1",
         Contract.MercenaryClause => "Veteran recalls cost half, but survivors never join the reserve",
         Contract.LivingLegends   => "Kills count double and veterans pay pensions, but a KIA erases their reserve record",
         Contract.SupplyLine      => $"+{LoanIntel} Intel now, but {LoanBack} less after every mission",
@@ -1935,6 +1939,14 @@ public partial class Run
         // the roster for the run. CONTRACT "IRON VETERANS" does the same (no backfill at all): a wipe
         // genuinely shrinks the squad, the survivors are stronger (faster ranks above). Inert as None.
         int bestXp = BestXp(Mission);
+        if (Contract == Contract.IronVeterans && ContractDef.IronRecruits > 0 && !Heat.NoReinforcements(HeatLevel) && Squad.Count < RosterMax && Squad.Count > 0
+            && Squad.Count + Fallen.Count < ContractDef.Founders + ContractDef.IronRecruits)
+        {
+            var rec = Sightline.Mission.MakeRecruit(TakenCallsigns(), Mission);
+            CatchUp(rec, bestXp); Squad.Add(rec);
+            Report.Add($"{rec.Name} joins the roster  ({Joined(rec)})");
+            PromoteEligible(rec);
+        }
         bool noBackfill = Heat.NoReinforcements(HeatLevel) || Contract == Contract.IronVeterans;
         if (noBackfill)
         {

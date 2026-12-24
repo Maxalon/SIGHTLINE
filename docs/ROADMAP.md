@@ -42,10 +42,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       - [x] (c) the ladder: eight steps of 3 to 11 points, planner 79% at heat 0 to 18% at heat 8, greedy 29% at heat 0 and 42%
             on RECRUIT (DEVLOG "THE LADDER, THE LOST MISSION, THE GIFTS"). This is the reference table from now on.
       - [x] (d) the three meta gifts are contracts with a price; a lost captive, drive or ground costs the mission, once a run.
-      - [ ] (c2) **the finale is a formality** for a strong squad (96-100% first try, goal 75-92). More HP or more ward only lengthens
-            it: give stage 2 a second threat, such as the retinue re-lighting a relay. STEAL from heat 6 is 13 points under the
-            mean: look at the guards on the drive. SKIRMISH and DAILY show heat cards that mean nothing there. Contracts
-            SPEARHEAD (+13) and IRON VETERANS (-21) are far from STANDARD.
+      - [x] (c2) the finale runs against a lift, and an escape gives the living squad one more try; STEAL, SPEARHEAD, IRON VETERANS,
+            heat cards per mode, DAILY heat (DEVLOG "THE FINALE RUNS AGAINST A LIFT"). Left: RESCUE holds most of the
+            51-turn stalemates; greedy wins 20% at heat 0, 43% on RECRUIT.
       - [ ] (e) act 2.
       Left: WATCH is a weak plan (teach the bots overwatch before judging it); RECLAIMER has no once-a-round cap; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card

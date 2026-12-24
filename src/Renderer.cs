@@ -253,7 +253,7 @@ public static partial class Renderer
     // SABOTAGE charge sites: a blinking demolition console per site; armed once planted.
     static void DrawSabotage(Game g)
     {
-        if (!g.HasSabotage) return;
+        if (!g.HasSabotage && !g.RelayLit) return;
         for (int i = 0; i < g.SabotageSites.Count; i++)
         {
             var (tx, ty) = g.SabotageSites[i];
@@ -262,8 +262,11 @@ public static partial class Renderer
             var c = ElevCenter(g, tx, ty);
             // OBJECTIVE accent (amber) — NOT red — so a charge site can never be misread as an
             // enemy. Armed (done) flips to the friendly Good colour.
-            Color col = blown ? Pal.Good : Pal.Accent;
-            float pulse = 0.5f + 0.5f * MathF.Sin((float)Now() * 3f + i);
+            bool burns = g.LitRelay == i;           // the finale's ward colour, joined to the target it feeds
+            Color col = burns ? Pal.Suspect : blown ? Pal.Good : Pal.Accent;
+            float pulse = 0.5f + 0.5f * MathF.Sin((float)Now() * (burns ? 7f : 3f) + i);
+            if (burns && g.Hvt is { Alive: true } t && Vision.Shows(t))
+                Joined(g, tx, ty, t.X, t.Y, (a, b) => DashedLine(a, b, 2.4f, Raylib.Fade(col, 0.8f), ((float)Now() * 30f) % 14f, 8f, 6f));
 
             // a strong pulsing glow fill so the win-condition site reads at 2nd-salience
             Raylib.DrawRectangleRec(r, Raylib.Fade(col, 0.12f + (blown ? 0f : 0.14f * pulse)));

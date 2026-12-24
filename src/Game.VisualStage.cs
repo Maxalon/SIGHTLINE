@@ -100,11 +100,24 @@ public partial class Game
                 squad[0].Downed = true; squad[0].DownedTurns = 3; CaptiveLocked = false;
                 if (Vip != null) { Vip.Hp = 0; Vip.Alive = false; }
                 CheckEnd(); break;
-            case "failing": case "stage2": case "wardback":
+            case "failing": case "stage2": case "wardback": case "burning": case "lastround": case "recut": case "called": case "gotaway": case "onemore":
                 for (int i = 0; i < SabotageSites.Count; i++) SabotageBlown.Add(i);
                 RelayCut();
+                if (s is not ("failing" or "stage2" or "called" or "gotaway" or "onemore") && Hvt != null)      // one at the relay that burns first, the rest at the boss
+                {
+                    SquadConcealed = false;
+                    var post = StageNear(SabotageSites[Math.Max(0, _firstCut)], 1, 30, map)[^1]; if (s == "wardback") post = StageNear(SabotageSites[Math.Max(0, _firstCut)], 4, 1, map)[0]; StagePut(squad[0], post.x, post.y);
+                    foreach (var p in squad.Skip(1)) { var t = StageNear((Hvt.X, Hvt.Y), 4, 60, map).First(q => UnitAt(q.x, q.y) == null && Grid.CanSee(q.x, q.y, Hvt.X, Hvt.Y)); StagePut(p, t.x, t.y); }
+                    View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList());
+                }
                 if (s != "failing") WardFalls();
-                if (s == "wardback") EnvDamage(Hvt, 99, "HIT", Pal.Foe);
+                if (s is "wardback" or "burning" or "lastround" or "recut") EnvDamage(Hvt, 99, "HIT", Pal.Foe);
+                if (s is "burning" or "lastround" or "recut") WardFalls();                       // the player's next turn
+                if (s == "lastround") { SabotageBlown.Add(LitRelay); RelayCut(); _lift = 2; WardFalls(); }
+                if (s == "recut") { SabotageBlown.Add(LitRelay); RelayCut(); }
+                if (s == "called") { _lift = CallFrom; HearCall(); }
+                if (s == "onemore") { squad[1].Hp = 2; squad[2].Hp = 0; KillUnit(squad[2]); _lift = 1; WardFalls(); CheckEnd(); }
+                if (s == "gotaway") { _lift = 1; WardFalls(); _run.CheckpointUsed = true; CheckEnd(); }
                 break;
             case "hunt":
             {

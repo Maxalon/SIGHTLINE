@@ -277,7 +277,8 @@ public partial class Game
 
     /// The day's HEAT, derived from the seed. A modest fixed challenge band (0..3) so the daily is
     /// tough-but-fair regardless of the player's unlocked ceiling; the seed decides it, not the player.
-    static int DailyHeat(int seed) => (int)(((uint)seed >> 16) % 4u);
+    /// The whole seed is stirred first: its upper bits alone are the same for every date of a decade of days.
+    static int DailyHeat(int seed) => (int)((uint)seed * 2654435761u >> 30);
 
     /// The day's FACTION (THE MODES GET THE BESTIARY), derived from the seed's next byte up. Always a
     /// NAMED faction — the daily's heat band (0..3) never reaches the mid-boss rung, so the faction is
@@ -733,6 +734,18 @@ public partial class Game
             if (DailySeed(20260701) == DailySeed(20260702) && DailySeed(20260701) == DailySeed(20261225))
                 fails.Add("seedNotScattering");
 
+            // sixty days in a row: every heat turns up, none rules, and none stays for long
+            for (int from = 0; from < 730; from += 30)
+            {
+                var heats = new int[4]; int run = 0, longest = 0, last = -1; var day0 = new DateTime(2026, 12, 24).AddDays(from);
+                for (int i = 0; i < 60; i++)
+                {
+                    var d = day0.AddDays(i); int h = DailyHeat(DailySeed(d.Year * 10000 + d.Month * 100 + d.Day));
+                    heats[h]++; run = h == last ? run + 1 : 1; last = h; longest = Math.Max(longest, run);
+                }
+                if (heats.Min() < 6 || heats.Max() > 27 || longest > 5) fails.Add($"dailyHeatSpread:{day0:yyyyMMdd}={string.Join("/", heats)} longest {longest}");
+            }
+
             // (2) SINGLE-MISSION END: begin a skirmish, kill every foe, and confirm CheckSkirmish
             //     drives Phase.Win — NOT Barracks (no campaign advance).
             NoPersist = true;
@@ -967,6 +980,18 @@ public partial class Game
             if (facA == Faction.None) fails.Add("dailyFactionNone");
             if (facA != facB) fails.Add($"dailyFactionNonDeterministic({facA}/{facB})");
             if (forceA != forceB) fails.Add("dailyForceNonDeterministic");
+            // any date, whatever was played in between: the same heat, board and force
+            string env0 = Environment.GetEnvironmentVariable("SIGHTLINE_DAILY");
+            try
+            {
+                foreach (int date in new[] { 20261224, 20261225, 20270103, 20270315 })
+                {
+                    string Fight() { Environment.SetEnvironmentVariable("SIGHTLINE_DAILY", date.ToString()); return DailySignatureLine() + "|" + _run.HeatLevel + "|" + (int)Objective; }
+                    string one = Fight(); BeginSkirmish(Objective.Hack, 5); string two = Fight();
+                    if (one != two || DailyStamp != date || _run.HeatLevel != DailyHeat(DailySeed(date))) fails.Add($"dailyNotTheSame:{date}");
+                }
+            }
+            finally { Environment.SetEnvironmentVariable("SIGHTLINE_DAILY", env0); }
             Console.WriteLine($"MODETEST daily {DailyStamp} faction={facA} force={forceA}  (must match across processes)");
 
             // (10) P12 THE CONFIRMED EIGHT (C1) — AN ENDED RUN'S MODE DIES AT *EVERY* END-CARD DOOR.

@@ -221,7 +221,7 @@ public partial class Game
         float ed = Math.Min(Combat.ExpectedDamage(e, o), e.Hp);
         float pk = e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : e.Hp <= o.DmgMaxEff * 1.5f ? 0.25f * o.CritChance / 100f + 0.05f : 0f;
         float threat = 0.7f + PriorityWeight(e) / 30f;
-        if (e == Hvt) threat += Objective == Objective.Decapitate ? 2.5f : 0.3f;
+        if (e == Hvt) threat += Objective == Objective.Decapitate ? 2.5f + LiftHaste : 0.3f;
         threat += AnswerThreat(e);
         if (Answers.On && pk > 0 && KeeperOf(e) != null) { ed = Math.Min(ed, e.Hp - 1); pk *= 0.15f; }      // it will be on 1 HP
         return ed * 0.6f * threat + ed / Math.Max(1, e.Hp) * 3f * threat + pk * (o.HitChance / 100f) * WKill * threat
@@ -246,7 +246,7 @@ public partial class Game
             {
                 var t = Objective == Objective.Decapitate && Hvt != null && Hvt.Alive ? Hvt
                       : foes.OrderBy(e => squad.Min(p => Util.TileDist(e.X, e.Y, p.X, p.Y))).First();
-                goal = (t.X, t.Y); wg *= Objective == Objective.Decapitate ? 0.6f : 0.35f; break;
+                goal = (t.X, t.Y); wg *= Objective == Objective.Decapitate ? 0.6f + LiftHaste : 0.35f; break;
             }
             case Objective.Hack: goal = EvacOpen ? EvacZone.First() : Terminal; break;
             case Objective.Sabotage:

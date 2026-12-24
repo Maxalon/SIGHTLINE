@@ -134,7 +134,8 @@ public partial class Game
     /// +1 dmg. Endless-only by construction: the sole callers are SpawnEndlessWave/
     /// SpawnEndlessElite — Defend's rich waves feed _run.Mission into MakeWaveHostile and
     /// never see this curve.
-    int EndlessWaveScale(int w) => 1 + w / 4 + (Sightline.Heat.StatDelta(_run?.HeatLevel ?? 0) + 1) / 2;
+    int EndlessWaveScale(int w) => 1 + w / 4 + WaveSteps(_run?.HeatLevel ?? 0);
+    internal static int WaveSteps(int heat) => (Sightline.Heat.StatDelta(heat) + 1) / 2;
 
     /// Drop up to `want` active wave-hostiles in from the board edges (already engaged), honoring
     /// the alive-cap. Modeled on SpawnReinforcements, but (a) spawns from BOTH the left and right

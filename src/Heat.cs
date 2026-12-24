@@ -30,6 +30,38 @@ public static partial class Heat
 
     static HeatModifier Rung(string name, HeatModifier m) { m.Name = name; m.Desc = Words(m); return m; }
 
+    /// SIGHTLINE_HEATCARDS=0: SKIRMISH, DAILY and LAST STAND quote the campaign's cards again.
+    public static bool OwnCards = true;
+
+    /// The part of a rung that is real in this mode, null when nothing is. A single fight has no barracks, no way out that is
+    /// chased and no mission 7; LAST STAND builds its own waves, opens loud and takes from heat only toughness, focus fire and sight.
+    public static HeatModifier In(HeatModifier m, GameMode mode) => !OwnCards || mode is not (GameMode.Skirmish or GameMode.Endless) ? m : new HeatModifier
+    {
+        Name = m.Name, AiTier = m.AiTier, Sight = m.Sight, StatDelta = mode == GameMode.Skirmish ? m.StatDelta : 0,
+        EnemyDelta = mode == GameMode.Skirmish ? m.EnemyDelta : 0, DmgDelta = mode == GameMode.Skirmish ? m.DmgDelta : 0, Exposed = mode == GameMode.Skirmish && m.Exposed,
+    };
+
+    /// One card a rung, as this mode plays it. A rung that does nothing here says so.
+    public static string Card(HeatModifier m, GameMode mode)
+    {
+        if (!OwnCards || !On || Row != null || mode is not (GameMode.Skirmish or GameMode.Endless) ) return m.Desc;
+        if (m.EnemyDelta < 0) return mode == GameMode.Endless ? "A downed soldier holds 5 turns, not 3" : m.Desc;
+        string s = Words(In(m, mode));
+        int at = System.Array.IndexOf(Mods, m);      // LAST STAND: two points of toughness are one step of the waves, the first one counts
+        if (mode == GameMode.Endless && at >= 0 && Game.WaveSteps(at + 1) > Game.WaveSteps(at)) s = "Tougher waves" + (s == "" ? "" : "; " + char.ToLowerInvariant(s[0]) + s[1..]);
+        return s == "" ? "Campaign only, nothing here" : s;
+    }
+
+    /// Everything a level does to one fight of this mode, in one line; "" at STANDARD.
+    public static string Together(int level, GameMode mode)
+    {
+        if (level < 0) return "One fewer hostile, each -1 HP and aim; a downed soldier holds 5 turns";
+        var all = new HeatModifier();
+        foreach (var m in Active(level).Select(m => In(m, mode)))
+        { all.EnemyDelta += m.EnemyDelta; all.StatDelta += m.StatDelta; all.DmgDelta += m.DmgDelta; all.Sight += m.Sight; all.AiTier = System.Math.Max(all.AiTier, m.AiTier); all.Exposed |= m.Exposed; }
+        return Words(all);
+    }
+
     static string Words(HeatModifier m)
     {
         var w = new List<string>();
@@ -46,6 +78,7 @@ public static partial class Heat
         if (m.NoReinforcements) w.Add("no replacement recruits");
         if (m.FewRecruits) w.Add("half the recruits");
         if (m.LastSquad) w.Add("no emergency squad");
+        if (w.Count == 0) return "";
         string s = string.Join("; ", w);
         return char.ToUpperInvariant(s[0]) + s[1..];
     }

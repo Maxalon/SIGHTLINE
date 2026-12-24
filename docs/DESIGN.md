@@ -1769,7 +1769,7 @@ beside it, and the pressure sits later in the run (HP from mission 7), where the
   promised that enemies spot you sooner and shortened their sight. Two things heat did from rung 4 without a card saying so are gone
   or named.
 - **Bodies are the last resort**: three over eight rungs, not four.
-- **STEAL is chased by single pursuers at every heat.** With pairs it was the one objective that decided runs.
+- **STEAL is chased by single pursuers at every heat**. With pairs it was the one objective that decided runs.
 
 - **RECRUIT eases missions 1 to 6 only.** It is there to learn the game in; to the end of the run it won three first runs in five.
 
@@ -1781,9 +1781,34 @@ Why: such a loss was one bad turn at the end of an otherwise good run, and the r
 try that. In honest runs a second lost mission was survived in at most 0.6% of campaigns, so the limit costs nothing.
 Rejected: paying half (then losing on purpose is a plan), and spending the emergency squad (it replaced living veterans with recruits).
 
-**The finale's ward comes back twice**, at two thirds and one third of the boss's health, until the player's next turn.
-The kill was one volley. More health would have been the same volley twice; this gives the boss and its retinue two turns
-to answer and the squad two to move.
+**The finale's ward comes back twice**, at two thirds and one third of the boss's health. It used to end by itself on the
+player's next turn; since the lift (below) it lasts until a relay is cut.
+
+**The finale runs against a lift.** Numbers: `docs/measurements/finale-2026-12/README.md`.
+When the ward falls the boss calls its lift: five rounds (eight on RECRUIT), and then it is gone. Each time the ward comes back a relay the
+squad has cut burns again, the first one first, and the ward holds until somebody cuts it. The round it lights is a warning: it cannot be cut and
+costs one round as always. After that every round that ends with it burning costs two. So the squad knows from the start which relay is
+next and at how many HP, and the question is who stays there and when to push the boss over the mark. A bot that sends nobody ahead wins
+about one finale in five; the same bot with one soldier posted wins about nine in ten.
+- **Why a clock and not a stronger boss.** Stage 2 lasts three to four rounds. In that time nothing wipes six veterans: 3x3 strikes, double turns
+  for the boss and guards seated inside the ward were each built and measured, and the planner still won 92 to 100%. All three are gone.
+  A finale that only threatens the squad has to threaten it for longer, and longer was the thing not wanted. So it threatens the goal.
+- **Why not a hostile who walks to the relay.** It is one more body to kill on the way, which is what the squad does anyway, and whether it
+  gets there depends on the map. The burning relay cannot be prevented, only answered.
+- **It cannot stall.** The count never stops or rises, so stage 2 is at most five rounds.
+- **An escape is a lost mission, not a wipe.** If the run's one second try is unspent, the finale starts again with everybody who stands and everybody who sat out,
+  patched up by the usual debrief: wounds stay, HP come back by half, no pay, no experience. The bleeding are left behind, recruits take empty seats. Sending recruits
+  instead, as after a wipe, deleted a living squad of veterans; the greedy bot won 3 such tries of 132, with its own squad kept 49. The next escape ends the run, and the briefing says so.
+  The price: a planner who escapes once at heat 0 wins the second try nine times in ten, so the lift costs it a try more often than the run.
+- **From three rounds left** the boss's tile is marked at the start of each round if nobody sees it. Losing to a boss you could not find is not a decision.
+
+**STEAL is chased by one hostile in the whole mission, not four.** The cause of its gap was the pursuit, not the garrison's alarm: on the same squads at heat 8 no alarm
+changed nothing and no pursuit closed most of it.
+
+**A contract has a price and a gain of about the same size.** IRON VETERANS never grew past its four founders while every other squad grew to six; that,
+and not the missing replacements, was its price. It takes three recruits now and then nobody. SPEARHEAD gives its extra action to three soldiers, not all.
+
+**A heat card says what heat does in the mode you are in.** SKIRMISH, DAILY and LAST STAND have no barracks, no captive chase and no mission 7.
 
 **Meta gives options, not strength.** Three WAR ROOM unlocks were plain gifts to every later run. They are now contracts
 at the draft with a price each, one a run, against STANDARD and the old contracts. Who owned one owns the contract.

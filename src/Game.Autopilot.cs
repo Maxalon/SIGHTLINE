@@ -80,6 +80,7 @@ public partial class Game
         if (AutoExtractStep()) return;          // B1: board / call the extraction on a big board
         var u = Players.FirstOrDefault(p => p.CanAct);
         if (u == null) { EndPlayerTurn(); return; }
+        if (RelayOrders()) return;
         Selected = u;
         RecomputeMoveCost();
 
@@ -221,7 +222,7 @@ public partial class Game
             case Objective.Rescue:  if (SmartRescue(u))  return; break;
             case Objective.Steal:   if (SmartSteal(u))   return; break;   // B4
             case Objective.Defend:  if (SmartDefend(u))  return; break;
-            case Objective.Decapitate: if (RelayStage && !WardFailing ? SmartSabotage(u) : !RelayStage && SmartDecapitate(u)) return; break;
+            case Objective.Decapitate: if (RelayStage && !WardFailing ? SmartSabotage(u) : !RelayStage && !RelayLit && SmartDecapitate(u)) return; break;
         }
 
         // ELIMINATE (and the combat-clearing fall-through for every other objective):
@@ -1250,6 +1251,7 @@ public partial class Game
         bool can(Unit e)                                  // CanTarget evaluated from (ax,ay)
         {
             if (e == null || !e.Alive || (e == Vip && CaptiveLocked)) return false;
+            if (Relight && Warded(e)) return false;      // aiming at a ward is refused, and the turn stands still
             if (Util.TileDist(ax, ay, e.X, e.Y) > u.Weapon.MaxRange) return false;
             return Grid.CanSee(ax, ay, e.X, e.Y);
         }
@@ -1273,7 +1275,7 @@ public partial class Game
         Unit best = null, second = null; float bv = float.NegativeInfinity, sv = float.NegativeInfinity;
         foreach (var e in Enemies)
         {
-            if (!e.Alive || (e == Vip && CaptiveLocked)) continue;
+            if (!e.Alive || (e == Vip && CaptiveLocked) || Relight && Warded(e)) continue;
             if (Util.TileDist(u.X, u.Y, e.X, e.Y) > u.Weapon.MaxRange) continue;
             if (!Grid.CanSee(u.X, u.Y, e.X, e.Y)) continue;
             float v = ShotValue(Combat.ComputeOdds(Grid, u, e), e);

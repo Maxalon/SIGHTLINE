@@ -963,6 +963,8 @@ public static partial class SaveGame
 
     /// The run as a save would bring it back.
     internal static Run Copy(Run r) => FromDto(ToDto(r));
+    internal static string Text(Run r) => JsonSerializer.Serialize(ToDto(r), SaveJson.Default.RunDto);
+    internal static Run FromText(string s) => FromDto(JsonSerializer.Deserialize(s, SaveJson.Default.RunDto));
 
     static Run FromDto(RunDto dto)
     {

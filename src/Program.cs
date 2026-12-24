@@ -282,6 +282,16 @@ public static class Program
         // ground ends the run), METAGIFTS=1 (three WAR ROOM unlocks are gifts again). HEATROW prices one lever: src/Heat.cs, ReadRow.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDER") == "0") Sightline.Heat.On = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDBACK"), out int wardBack)) Game.WardBack = Math.Clamp(wardBack, 0, 4);
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATCARDS") == "0") Sightline.Heat.OwnCards = false;
+        // RELIGHT=0: the finale's ward comes back for one round by itself and nothing is in a hurry (src/Game.Relight.cs).
+        // RELIGHT=rounds[,what a round under a burning relay costs[,0 for a planning bot that posts nobody at the relay[,rounds left when its place is marked]]] prices it.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_RELIGHT") is { Length: > 0 } relit)
+        {
+            var f = relit.Split(',');
+            if (!int.TryParse(f[0], out int rounds) || f.Length > 1 && !int.TryParse(f[1], out Game.LiftBurn)) { Console.WriteLine("SIGHTLINE_RELIGHT: rounds[,burn[,keeper[,marked]]]"); Environment.Exit(3); }
+            else if (rounds <= 0) Game.Relight = false; else Game.LiftRounds = rounds;
+            Game.BotKeeper = f.Length < 3 || f[2] != "0"; if (f.Length > 3) int.TryParse(f[3], out Game.CallFrom);
+        }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
@@ -395,6 +405,13 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EXTRACTION") == "0") Game.ExtractionModel = false;
         // B3 — the withdrawal trickle (asset missions on a big board). `=0` turns it off; the
         // ESCORT->RESCUE remap stays (that is SIGHTLINE_EXTRACTION's).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CONTRACTS") is { Length: > 0 } cons)
+        {
+            var c = (cons == "old" ? "0,6,0" : cons).Split(',');
+            ContractDef.IronRecruits = int.Parse(c[0]); ContractDef.SpearMen = int.Parse(c[1]);
+        }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_ESCAPEKEEPS") == "0") Game.EscapeKeeps = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STEALPURSUIT"), out int stealP)) Game.StealPursuit = Math.Clamp(stealP, 0, 12);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WITHDRAWAL") == "0") Game.WithdrawalWaves = false;
         // B4 — STEAL. `=0` keeps a big-board EVAC node a plain EVAC instead of a STEAL.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STEAL") == "0") Game.StealOnEvac = false;
@@ -537,6 +554,7 @@ public static class Program
         string answersEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERS");
         if (answersEnv == "1") Answers.On = true; else if (answersEnv == "0") Answers.On = false;
         Answers.StatBump = Environment.GetEnvironmentVariable("SIGHTLINE_STATBUMP") == "1";
+        Replay.SnapDir = Environment.GetEnvironmentVariable("SIGHTLINE_SNAPDIR") is { Length: > 0 } snapDir ? snapDir : null;
         PowerProbe.On = Environment.GetEnvironmentVariable("SIGHTLINE_POWERTEST") == "1";
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_POWERHP"), out int powHp) && powHp > 0) PowerProbe.Tougher = powHp;      // on a SIGHTLINE_BALANCE batch: src/Game.Power.cs
         string answerEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWER");
@@ -2908,6 +2926,10 @@ public static class Program
             return false;
         }
 
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_REPLAY") is { Length: > 0 } replay)
+        {
+            Replay.Play(replay, Sightline.Heat.Clamp(fixedHeat), slotBase, runs, policyLegs?[0] ?? "greedy"); Raylib.CloseWindow(); return;
+        }
         int done = 0, totalMatches = runs * (policyLegs?.Length ?? sloppyModes.Length);
         for (int i = 0; i < runs && !aborted && !Raylib.WindowShouldClose(); i++)
         {
