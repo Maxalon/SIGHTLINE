@@ -59,7 +59,8 @@ public partial class Game
                     {
                         var o = run.PendingPerks[0]; var hand = new[] { o.A, o.B, o.C };
                         if (!o.HasC || hand.Distinct().Count() != 3 || hand.Any(u.Perks.Contains)) fails.Add($"C:{cls} hand {string.Join("/", hand)}");
-                        if ((Tags.Of(o.C) & Run.OwnedTags(u)) == 0) fails.Add($"C:{cls}: {o.C} shares nothing");
+                        // or it is the partner that Synergy.LeadPick puts in its place
+                        if ((Tags.Of(o.C) & Run.OwnedTags(u)) == 0 && Synergy.Partners(Synergy.Owned(run), UpIds.Of(o.C), u).Count == 0) fails.Add($"C:{cls}: {o.C} shares nothing");
                         Run.ApplyPerk(u, o.C);
                     }
                     if (gift == "fork") u.Spec = run.PendingSpecs[0].A;
@@ -85,8 +86,9 @@ public partial class Game
             {
                 var run = new Run { Mission = 9 }; run.Squad.Clear(); run.Squad.Add(Mk("GUNNER", 190, 6)); run.Squad.Add(Mk("ASSAULT", 60, 3)); run.Squad.Add(Mk("RANGER", 60, 3));
                 run.Squad[0].Spec = Spec.AreaDenial; run.Squad[1].Spec = Spec.Breacher; run.Squad[2].Spec = SpecDef.OptionsFor("RANGER")[0];
+                var before = run.Squad.ToList();
                 run.DebriefSurvivors();
-                var rec = run.Squad.Find(u => u.Name[0] != 'T');
+                var rec = run.Squad.Find(u => !before.Contains(u));   // by name, a recruit called T... was missed
                 if (rec == null || rec.Rank != 4 || run.PendingPerks.Count != 1 || run.PendingSpecs.Count(o => o.Unit == rec && !o.IsVerb) != 1 || run.PendingSpecs.Count(o => o.Unit == rec && o.IsVerb) != (Upgrades.ForClass(UpKind.Verb, rec.Cls).Length == 2 ? 1 : 0) || run.PendingSpecs.Find(o => o.Unit == rec).IsVerb || !run.ForkFirst) fails.Add($"E:recruit rank {rec?.Rank}, {run.PendingPerks.Count} perks, {run.PendingSpecs.Count} forks");
             }
         }

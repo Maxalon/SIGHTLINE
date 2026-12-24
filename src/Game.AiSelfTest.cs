@@ -161,7 +161,7 @@ public partial class Game
             int Open(bool on)
             {
                 Ai.AllGuns = on; int open = 0;
-                PlanCensus(30, true, (g, e, p) =>
+                PlanCensus(120, true, (g, e, p) =>      // on 30 boards the share moved by four points with the seeds
                 {
                     if (Ai.AcceptsFire(e)) return;   // rushers trade safety for reach on purpose
                     var (x, y) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
@@ -284,7 +284,7 @@ public partial class Game
             void Walk(Game g) { g._patrolled = false; g.PatrolStep(); while (g._anims.Count > 0) { var a = (MoveStepAnim)g._anims[0]; g._anims.RemoveAt(0); a.Unit.X = a.Tx; a.Unit.Y = a.Ty; a.Unit.SyncPos(); } g.PatrolStep(); }
             string Where(Game g) => string.Join(";", g.Enemies.Select(e => $"{e.X},{e.Y}"));
             int met = 0, inWay = 0, inWayOk = 0; int boards = 0, walked = 0, differ = 0, holds = 0, looked = 0, looks = 0, sightings = 0, bad = 0, stacked = 0;
-            for (int s = 0; s < 20; s++)
+            for (int s = 0; s < 40; s++)      // two boards in 40 have no room for a guard; on the first 20 they were a tenth
             {
                 (string trail, Game g) Run(bool top, int turns)
                 {

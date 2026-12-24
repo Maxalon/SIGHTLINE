@@ -24,6 +24,8 @@ public static class PowerProbe
             .Select(s => { var r = Enumerable.Range(0, Boards).Select(b => Game.PowerRun(s.run, policy, b)).ToList();
                            return (s.slot, s.mission, n: s.run.Squad.Count(u => !u.Benched), rank: s.run.Squad.Average(u => u.Rank),
                                    tempo: r.Average(x => x.removed / (double)x.turns), turns: r.Average(x => x.turns), cleared: r.Count(x => x.cleared) / (double)Boards); }).ToList();
+        // the instrument itself: every squad hurts somebody, and the same squad plays the same fight twice
+        bool sound = rows.Count > 0 && rows.All(r => r.tempo > 0) && Game.PowerRun(_snaps[0].run, policy, 0) == Game.PowerRun(_snaps[0].run, policy, 0);
         _playing = false; _snaps.Clear();
         double one = rows.Where(r => r.mission == 1).Select(r => r.tempo).DefaultIfEmpty(1).Average();
         var o = new List<string> { "POWERTEST mission runs squad rank index se turns cleared" };
@@ -35,6 +37,7 @@ public static class PowerProbe
         // the gate of §1: the squads that reached mission 9, then and at mission 2
         var late = rows.Where(r => r.mission == 9).ToDictionary(r => r.slot); var early = rows.Where(r => r.mission == 2 && late.ContainsKey(r.slot)).ToList();
         if (early.Count > 0) o.Add(FormattableString.Invariant($"POWERTEST gate: {early.Count} squads, turns at mission 2 {early.Average(r => r.turns):0.00}, at mission 9 {early.Average(r => late[r.slot].turns):0.00}"));
+        o.Add("POWERTEST: " + (sound ? "PASS" : "FAIL a squad did nothing, or a fight did not repeat"));
         return string.Join("\n", o);
     }
 }
