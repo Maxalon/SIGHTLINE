@@ -1877,7 +1877,7 @@ public static partial class Mission
             // only for the m3/m5 named elites; the final boss is finalMission && i==0.
             if (e.Cls == "ELITE") e.Grenades = midBoss ? 2 : 1;
             else if (e.Cls == "MORTAR") { /* keep MORTAR's 2-3 grenades from SelectArchetype */ }
-            else if (rosterTier >= 2 && e.Cls != "MEDIC" && e.Cls != "SAPPER" && e.Cls != "BOMBARD" && (e.Cls == "BRUISER" || Util.Roll(22))) e.Grenades = 1;
+            else if (rosterTier >= 2 && e.Cls != "MEDIC" && e.Cls != "SAPPER" && e.Cls != "BOMBARD" && (e.Cls == "BRUISER" || Util.Roll(22 + CurveFrags))) e.Grenades = 1;
             // utility items (S2-B): snipers/scouts carry smoke to cover their movement;
             // some grunts get smoke from mission 3+. Flash given to berserkers (mission 3+)
             // to disorient the squad before charging. Never given to ELITE/MEDIC/TURRET/
@@ -2422,7 +2422,9 @@ public static partial class Mission
     public static int[] LateHp = { 7, 9, 12, 15 };                  // missions 7, 8, 9, 10
     /// The campaign mission being fought; 0 in every other mode, where the curve does not apply.
     public static int CurveMission;
-    public static int LateToughness => Run.MaxMissions >= 10 && CurveMission - 7 is var i && i >= 0 && i < LateHp.Length ? LateHp[i] : 0;
+    public static int LateToughness => Run.MaxMissions >= 10 && CurveMission - 7 is var i && i >= 0 && i < LateHp.Length ? LateHp[i] + CurveLate : 0;
+    /// What the heat adds to this mission (Heat.Late, Heat.Frags); Game.SetupMission sets both with CurveMission.
+    public static int CurveLate, CurveFrags;
     internal static Unit Hostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y) => MakeHostile(name, cls, w, hp, aim, mob, x, y);
     static Unit MakeHostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y)
     {

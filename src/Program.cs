@@ -278,6 +278,14 @@ public static class Program
         {
             var f = late.Split(':'); Mission.EarlyCut = int.Parse(f[0]); Mission.LateHp = f.Length > 1 ? f[1].Split(',').Select(int.Parse).ToArray() : new int[4];
         }
+        // THE LADDER, one restore flag each: LADDER=0 (the heat table and the late HP before it), FAILFORWARD=0 (a dead captive or lost
+        // ground ends the run), METAGIFTS=1 (three WAR ROOM unlocks are gifts again). HEATROW prices one lever: src/Heat.cs, ReadRow.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDER") == "0") Sightline.Heat.On = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDBACK"), out int wardBack)) Game.WardBack = Math.Clamp(wardBack, 0, 4);
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
+            RefuseBatch($"SIGHTLINE_HEATROW='{hrow}' is not thirteen numbers");
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTLINES"), System.Globalization.CultureInfo.InvariantCulture, out float lineW)) Game.LineWeight = lineW;
         // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
         Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";
@@ -1294,6 +1302,12 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDTEST") == "1")
         {
             Console.WriteLine(Game.HoldSelfTest());
+            return;
+        }
+        // SIGHTLINE_LADDERTEST=1 : a mission lost without the run, the ward's return, the heat cards, the order contracts. No window.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTEST") == "1")
+        {
+            Console.WriteLine(Game.LadderSelfTest());
             return;
         }
         // SIGHTLINE_FINALETEST=1 : the finale's two stages. No window. Red with SIGHTLINE_FINALESTAGES=0.
@@ -2844,6 +2858,7 @@ public static class Program
             Util.Reseed(50000 + slot);
             Stats.Slot = slot;       // stamp the pair id onto the RunRec (BeginRun reads it)
             var game = new Game { NoPersist = true, AutoPlay = true, SmartPlay = !dumb, SmartSloppy = !dumb && sloppy,
+                ForcedContract = ContractDef.Parse(Environment.GetEnvironmentVariable("SIGHTLINE_CONTRACT")),
                                   ForcedObjective = forcedObj, ForcedPerk = forcedPerk };
             game.SeedSloppy(1000 + slot);   // reproducible per-run perturbation (no-op unless sloppy)
             if (policy != null) game.SetPolicy(policy);

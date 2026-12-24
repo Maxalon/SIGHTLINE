@@ -893,7 +893,7 @@ public static partial class SaveGame
             };
         if (r.AtBarracks)
         {
-            var b = dto.Barracks = new BarracksDto { Report = new List<string>(r.Report), Boons = r.BoonOffer.ConvertAll(x => (int)x) };
+            var b = dto.Barracks = new BarracksDto { Failed = r.LastFailed, Report = new List<string>(r.Report), Boons = r.BoonOffer.ConvertAll(x => (int)x) };
             foreach (var o in r.PendingPerks)
                 b.Perks.Add(new PerkOfferDto { Unit = r.Squad.IndexOf(o.Unit), A = (int)o.A, B = (int)o.B, C = (int)o.C, HasC = o.HasC, Bonus = o.Bonus, Seed = o.Seed });
             foreach (var o in r.PendingSpecs)
@@ -905,7 +905,7 @@ public static partial class SaveGame
     static void ReadBarracks(Run r, BarracksDto b)
     {
         if (b == null) return;
-        r.AtBarracks = true;
+        r.AtBarracks = true; r.LastFailed = b.Failed;
         if (b.Report != null) r.Report = b.Report.FindAll(x => x != null);
         foreach (int v in b.Boons ?? new()) if (Array.IndexOf(BoonDef.All, (Boon)v) >= 0) r.BoonOffer.Add((Boon)v);      // the enum is frozen: newer doctrines are rows only
         Unit At(int i) => i >= 0 && i < r.Squad.Count ? r.Squad[i] : null;
@@ -1086,6 +1086,7 @@ public static partial class SaveGame
     internal class BarracksDto
     {
         public List<string> Report = new();
+        public bool Failed;                 // append-only: the mission was lost, the run was not
         public List<PerkOfferDto> Perks = new();
         public List<SpecOfferDto> Specs = new();
         public List<int> Boons = new();
@@ -1385,7 +1386,7 @@ public static partial class SaveGame
         (typeof(Faction),       0x4C8FFBCFu),
         (typeof(Spec),          0xD1E12AEDu),
         (typeof(Scar),          0xB165F9D9u),
-        (typeof(Contract),      0x9EC11430u),
+        (typeof(Contract),      0xDE2C70A4u),   // + SupplyLine StandingOrders IssuedPlating (appended at the END)
         (typeof(UpId),          0xB91027BEu),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
         (typeof(MetaUnlock),    0xE19D7A3Au),   // P18: +CombatTrials,DeepReserve,DeepStores (appended at the END)
         (typeof(RewardKind),    0x388AFEA8u),   // persisted as CardDto.Reward (raw int)

@@ -394,17 +394,24 @@ public partial class Game
             var (r1, w1, b1) = SaveGame.LoadRunTotals();
             if (r1 != r0 + 2 || w1 != w0 + 1 || b1 != Math.Max(b0, 6)) fails.Add("runTotals");
 
-            // (6) the byte-stability invariant: an owned StartIntel unlock adds +15 Intel to a fresh
-            //     campaign run ONLY when NoPersist=false; under NoPersist it must be inert.
-            //     StartIntel is owned from (3) above.
+            // (6) an old profile that owns StartIntel (from (3) above): no gift any more, the contract is on the draft's
+            //     table instead, only that one, and it pays when it is picked. With METAGIFTS the old gift is back.
             {
                 var gp = new Game { NoPersist = false };
                 gp.StartMission(1);   // applies unlocks (StartIntel -> +15 Intel)
                 var gh = new Game { NoPersist = true };
                 gh.StartMission(1);   // harness path: unlocks NEVER apply
                 // A fresh run's baseline Intel is 0 (Run.Start sets Intel=0); the persistent path gains +15.
-                if (gp.RunState.Intel != gh.RunState.Intel + 15) fails.Add("unlockAppliedPersist");
+                if (gp.RunState.Intel != 0) fails.Add("unlockStillAGift");
                 if (gh.RunState.Intel != 0) fails.Add("unlockLeakedHarness");
+                gp.BeginDraft();
+                if (!Hud.DraftContractCards.Contains(Contract.SupplyLine) || Hud.DraftOrders.Count != 1) fails.Add("unlockNotOnTheTable=" + string.Join("+", Hud.DraftOrders));
+                gp.DraftContract = Contract.SupplyLine; gp.StartMission(1);
+                if (gp.RunState.Intel != ContractDef.LoanIntel) fails.Add("orderDoesNotPay=" + gp.RunState.Intel);
+                gh.BeginDraft(); if (Hud.DraftOrders.Count != 0) fails.Add("ordersLeakedHarness");
+                bool gifts = MetaProg.Gifts; MetaProg.Gifts = true;
+                try { var go = new Game { NoPersist = false }; go.StartMission(1); if (go.RunState.Intel != 15) fails.Add("oldGift=" + go.RunState.Intel); }
+                finally { MetaProg.Gifts = gifts; }
             }
 
             // (6b) FUL-2: a run END refreshes the IN-SESSION assist cache. _metaLossStreak was only

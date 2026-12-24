@@ -2466,9 +2466,13 @@ public partial class Game
             if (Players.Count(p => p.Alive && !p.IsVip) == 0) fails.Add($"{tag}:emptyDeploy");
         }
 
-        LoneVipWin("heat8", 8, Contract.None, Objective.Escort);          // RELENTLESS via the heat ladder
-        LoneVipWin("iron", 0, Contract.IronVeterans, Objective.Escort);   // same regime via the contract
-        LoneVipWin("rescue", 8, Contract.None, Objective.Rescue);         // the lone-captive variant
+        // Of the two ways into the no-recruits regime the shipped ladder uses none (RELENTLESS takes the emergency squad
+        // instead), so the contract carries these legs, and the ladder before it keeps its own.
+        LoneVipWin("heat8", 8, Contract.IronVeterans, Objective.Escort);
+        LoneVipWin("iron", 0, Contract.IronVeterans, Objective.Escort);
+        LoneVipWin("rescue", 8, Contract.IronVeterans, Objective.Rescue);         // the lone-captive variant
+        bool ladder = Heat.On;
+        try { Heat.On = false; LoneVipWin("oldHeat8", 8, Contract.None, Objective.Escort); } finally { Heat.On = ladder; }
 
         // defense-in-depth: Mission.Build with an EMPTY deploy must refuse the authored layout
         // (players[0] flood) and fall through the guarded procedural path without throwing.
@@ -2506,11 +2510,7 @@ public partial class Game
             }
         }
         DmgAtHeat("noQuarterDmg", 8, 1);   // apex: every spawned weapon carries the +1
-        // C1 THE FLAT MIDDLE moved the +1 down to EXPOSED (rung 6), so heat 7 now carries it too
-        // and the "one rung below is untouched" control moves with it, to heat 5. Both legs are
-        // deliberately kept: the pair is what proves the damage arrives at exactly one rung.
-        DmgAtHeat("heat6Dmg", 6, 1);       // C1: the tooth's new home
-        DmgAtHeat("heat5Dmg", 5, 0);       // one rung below: untouched
+        DmgAtHeat("heat7Dmg", 7, 0);       // one rung below: untouched
 
         // ── W1 TRUE INSTRUMENT: the ladder's SHAPE, pinned ──────────────────────────────
         // Everything above proves heat's effects REACH the board. Nothing proved what the rungs
@@ -2528,8 +2528,8 @@ public partial class Game
         // of that dial and the structural invariants; this line stays the ladder's single
         // cumulative fingerprint.
         const string rungShapeGolden =
-            "-1:-1,-1,0,0|0:0,0,0,0|1:1,0,0,0|2:1,1,0,0|3:2,1,0,0|4:2,1,0,1|" +
-            "5:3,1,0,1|6:3,2,1,2|7:3,3,1,2|8:4,4,1,2";
+            "-1:-1,-1,0,0|0:0,0,0,0|1:1,0,0,0|2:1,1,0,0|3:1,2,0,0|4:1,2,0,1|" +
+            "5:1,2,0,1|6:2,2,0,1|7:3,2,0,1|8:3,2,1,1";      // src/Heat.cs, docs/measurements/ladder-2026-12
         {
             var sb = new System.Text.StringBuilder();
             for (int lv = Heat.Min; lv <= Heat.Max; lv++)
@@ -2545,7 +2545,7 @@ public partial class Game
         }
 
         return fails.Count == 0
-            ? "HEATLADDERTEST: PASS (lone-VIP wins at heat 8 / IRON VETERANS / Rescue conscript to the floor + next mission deploys; empty-deploy Build fails soft; the heat +1 dmg on every m3 weapon at heats 6 and 8, none at heat 5; rung shape (enemy,stat,dmg,aiTier) pinned for all 10 levels)"
+            ? "HEATLADDERTEST: PASS (lone-VIP wins at heat 8 / IRON VETERANS / Rescue conscript to the floor + next mission deploys; empty-deploy Build fails soft; the heat +1 dmg on every m3 weapon at heat 8, none at heat 7; rung shape (enemy,stat,dmg,aiTier) pinned for all 10 levels)"
             : "HEATLADDERTEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
@@ -3990,11 +3990,11 @@ public partial class Game
 
         // (a) ContractDef wiring + append-only ordinals. FUL-10: the tail advanced Spearhead ->
         // LivingLegends; Spearhead's ordinal POSITION [3] is pinned so a mid-enum insertion fails too.
-        if (ContractDef.All.Length != 5) fails.Add("allCount");
+        if (ContractDef.All.Length != 8) fails.Add("allCount");
         if (System.Array.IndexOf(ContractDef.All, Contract.None) >= 0) fails.Add("allHasNone");
         var cv = (Contract[])Enum.GetValues(typeof(Contract));
-        if (cv.Length < 6 || cv[0] != Contract.None || cv[3] != Contract.Spearhead
-            || cv[^1] != Contract.LivingLegends) fails.Add("ordinals");
+        if (cv.Length != 9 || cv[0] != Contract.None || cv[3] != Contract.Spearhead || cv[5] != Contract.LivingLegends
+            || cv[^1] != Contract.IssuedPlating) fails.Add("ordinals");
         if (ContractDef.Name(Contract.IronVeterans) != "IRON VETERANS") fails.Add("name");
         if (ContractDef.Code(Contract.HighStakes) != "HST") fails.Add("code");
         if (ContractDef.Name(Contract.MercenaryClause) != "MERCENARY CLAUSE"
@@ -6814,14 +6814,20 @@ public partial class Game
             float savedScale = Cfg.UiScale;
             try
             {
+                // with none, some and all of the WAR ROOM's contracts on the table: more cards are narrower ones
+                var orders = MetaProg.AllUnlocks.Select(MetaProg.OrderOf).Where(c => c != Contract.None).ToArray();
                 foreach (float ui in Display.UiScaleLevels)
+                for (int open = 0; open <= orders.Length; open++)
                 {
                     Cfg.UiScale = ui;
+                    Hud.DraftOrders.Clear(); Hud.DraftOrders.AddRange(orders.Take(open));
+                    foreach (var c in Hud.DraftContractCards)
+                        if (Cfg.Measure(ContractDef.Name(c), Hud.DraftContractNameFs(c), 1f).X > Hud.DraftContractCardW() - 14) fails.Add($"contractName:{ContractDef.Code(c)}@{(int)(ui * 100)}%x{open}");
                     int conH = Hud.DraftContractH();
                     foreach (var b in BoonDef.All)
                     {
                         var st = Hud.DraftLayout(Hud.DraftBoonLineCount(b), conH);
-                        string tag = $"{BoonDef.Code(b)}@{(int)(ui * 100)}%";
+                        string tag = $"{BoonDef.Code(b)}@{(int)(ui * 100)}%x{open}";
                         int margin = Cfg.ScreenH - Hud.DraftBottomPad - st.Bottom;
                         if (margin < _draftWorstMargin) { _draftWorstMargin = margin; _draftWorstTag = tag; }
                         _draftWorstSqueeze = Math.Max(_draftWorstSqueeze, st.Squeeze);
@@ -6841,7 +6847,7 @@ public partial class Game
                             fails.Add($"blurbEllipsizes@{(int)(ui * 100)}%:" + bl);
                 }
             }
-            finally { Cfg.UiScale = savedScale; }
+            finally { Cfg.UiScale = savedScale; Hud.DraftOrders.Clear(); }
             // ...and the operator blurb must clear the class-glyph disc VERTICALLY (the disc
             // dropped into the corner).
             if (Hud.DraftGlyphTop() < Hud.DraftBlurbBottom())
@@ -9827,6 +9833,9 @@ public partial class Game
         NoPersist = true;
         var fails = new List<string>();
         int shipped = Heat.MidTooth;
+        // This is the test of the dial on the ladder BEFORE src/Heat.cs (SIGHTLINE_LADDER=0), so it reads that one.
+        // The same questions about the shipped ladder (no silent rung, no dead tier, damage on the board) are LADDERTEST's.
+        bool on = Heat.On; Heat.On = false;
 
         // The cumulative state of the ladder at one level, as a comparable tuple. The flag byte
         // folds the four booleans in so leg (B) also sees a rung whose only contribution is a
@@ -10006,7 +10015,7 @@ public partial class Game
             Heat.SetMidTooth(99);
             if (Heat.MidTooth != 7 || Heat.Mods.Length != 8) fails.Add("clampHigh=" + Heat.MidTooth);
         }
-        finally { Heat.SetMidTooth(shipped); }
+        finally { Heat.SetMidTooth(shipped); Heat.On = on; }
 
         return fails.Count == 0
             ? "MIDTOOTHTEST: PASS (no dead AiTier declaration and no silent rung on the shipped table; "
@@ -10251,7 +10260,9 @@ public partial class Game
             // The pre-P23 finale, transcribed from L7's artifact measurement rather than derived:
             // `Math.Max(5, Math.Clamp(base + n + enemyDelta, 3, ceiling) - cut)` and `bump = n-1`.
             // `bump = n-1` is also from before the cap on it (SIGHTLINE_STATBUMP=1).
-            bool bumpWas = Answers.StatBump; Answers.StatBump = true;
+            // Lever A only shows with more bodies than the ceiling has room for, and the ladder of src/Heat.cs never adds
+            // that many. The leg compares with a pre-P23 table, so it reads the ladder that table was built on.
+            bool bumpWas = Answers.StatBump, ladderWas = Heat.On; Answers.StatBump = true; Heat.On = false;
             foreach (int seed in seeds)
             {
                 var baseline = new (int c, int b)[Heat.Max + 2];
@@ -10293,6 +10304,7 @@ public partial class Game
                 if (apexOn.count <= apexOff.c || apexOn.bump <= apexOff.b)
                     fails.Add($"apexStillToothless s{seed} {apexOff.c}/{apexOff.b} -> {apexOn.count}/{apexOn.bump}");
             }
+            Heat.On = ladderWas;
             // under the cap the mission number brings two at the most, and heat still comes on top of it
             Answers.StatBump = false; Sightline.Mission.ClampLast = true; Sightline.Mission.FinaleHeatStat = true;
             foreach (int seed in seeds)

@@ -284,10 +284,11 @@ public partial class Game
             {
                 // nobody left to finish the job. Spend the checkpoint exactly as a wipe would, and keep
                 // whoever is aboard (TryReinforcements); without one the run ends, and says why.
+                string title = Objective == Objective.Rescue ? "CAPTIVE ABANDONED" : Objective == Objective.Steal ? FailForward ? "DRIVE ABANDONED" : "LOOT ABANDONED" : "VIP ABANDONED";
+                if (CanPullOut) { PullOut(title); return true; }
                 if (TryReinforcements()) return true;
                 string left = Objective == Objective.Steal ? "the drive still out there" : "the captive left behind";
-                LoseWithSurvivors(Objective == Objective.Rescue ? "CAPTIVE ABANDONED"
-                        : Objective == Objective.Steal ? "LOOT ABANDONED" : "VIP ABANDONED", left);
+                LoseWithSurvivors(title, left);
                 return true;
             }
             FinishExtraction();                                // everyone alive is aboard
@@ -339,13 +340,16 @@ public partial class Game
 
     /// The per-mission ceiling on withdrawal arrivals: it grows with heat, so the curve stays the
     /// ladder's, not the board's (§6.5: board size is not a difficulty lever).
-    public int WithdrawalCap => 4 + (_run?.HeatLevel ?? 0) / 2;
+    public int WithdrawalCap => 4 + (Heat.On ? 2 * Pairs : (_run?.HeatLevel ?? 0) / 2);
+    /// How many more come at a time, by heat. A freed captive only: with pairs STEAL, the longest mission,
+    /// was lost about twice as often as any other on the upper half of the ladder (docs/measurements/ladder-2026-12).
+    int Pairs => Objective == Objective.Steal ? 0 : Heat.Pursuit(_run?.HeatLevel ?? 0);
 
     void MaybeWithdrawalTrickle()
     {
         if (!WithdrawalLive || WithdrawalSpawned >= WithdrawalCap) return;
         int heat = _run?.HeatLevel ?? 0;
-        int want = Math.Min(1 + (heat >= 4 ? 1 : 0), WithdrawalCap - WithdrawalSpawned);
+        int want = Math.Min(1 + (Heat.On ? Pairs : heat >= 4 ? 1 : 0), WithdrawalCap - WithdrawalSpawned);
         var tiles = WithdrawalTiles();
         int depth = Mission.DepthFor(_run?.Mission ?? 1);
         int got = 0;
