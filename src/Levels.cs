@@ -123,6 +123,35 @@ public partial class Grid
         return false;
     }
 
+    /// Why (x0,y0) has no line to (x1,y1), for the card; null when it has one. It asks the sight rule itself, with
+    /// one kind of obstacle taken away at a time, so it cannot blame what is not in the way. Cold: a card's worth.
+    public string WhyNoSight(int x0, int y0, int x1, int y1)
+    {
+        if (CanSee(x0, y0, x1, y1)) return null;
+        var (edges, smoke, vent, tiles) = (AnyEdges, Smoke, AnyVent, Tiles);
+        bool Without(bool walls, bool vapor, bool blocks = false)
+        {
+            try { if (walls) AnyEdges = false; if (vapor) { Smoke = new int[AW, H]; AnyVent = false; }
+                if (blocks) { Tiles = (TileType[,])tiles.Clone(); for (int x = 0; x < AW; x++) for (int y = 0; y < H; y++) if (Tiles[x, y] == TileType.HighCover) Tiles[x, y] = TileType.Floor; }
+                return CanSee(x0, y0, x1, y1); }
+            finally { (AnyEdges, Smoke, AnyVent, Tiles) = (edges, smoke, vent, tiles); }
+        }
+        if (Without(true, false)) return "a wall is in the way";
+        if (Without(false, true)) return "smoke is in the way";
+        if (Without(false, false, true)) return "high cover is in the way";
+        if (Without(true, true)) return "a wall and smoke are in the way";
+        if (Without(true, true, true)) return "too much is in the way";
+        // two levels apart only the edge sees and is seen: is the upper one standing at it?
+        int d = LevelAt(x0, y0) - LevelAt(x1, y1);
+        string ground = Slab != null && FloorAt(x0) != FloorAt(x1) ? "the floor is in the way" : "higher ground is in the way";
+        if (Math.Abs(d) < 2) return ground;
+        var (ux, uy, lx, ly) = d > 0 ? (x0, y0, x1, y1) : (x1, y1, x0, y0);
+        int dx = Atlas.Dx(ux, lx), dy = ly - uy, ax = Math.Abs(dx), ay = Math.Abs(dy);
+        int nx = ux + (2 * ax > ay ? Math.Sign(dx) : 0), ny = uy + (2 * ay > ax ? Math.Sign(dy) : 0);      // the line's first step
+        if (!InBounds(nx, ny) || LevelAt(nx, ny) < LevelAt(ux, uy) || Slab != null && FloorAt(ux) > 0 && !Slab[nx, ny]) return ground;
+        return d > 0 ? "step up to the edge to see down" : "it stands back from the edge";
+    }
+
     /// The best cover this side of a tile can give anybody: what the shields on the board show.
     public int SideCover(int x, int y, int nx, int ny, int level) =>
         Levels ? LevelCover(x, y, nx, ny, Math.Min(LevelAt(x, y), LevelAt(nx, ny)), level)

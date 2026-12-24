@@ -250,6 +250,6 @@ public static partial class View3D
         if (!g.HoverValid || !g.IsPlayerInteractive() || Targeting(g) || g.SeenUnitAt(g.HoverX, g.HoverY) != null) return;
         var s = LevelLine(g, g.HoverX, g.HoverY); if (s == null) return;
         var p = ToScreen(TileWorld(g.HoverX, g.HoverY, GroundY(g.Grid, g.HoverX, g.HoverY)), cam);
-        Pill(s, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f), g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, centre: true);
+        AskPill(Say.Pointer, null, s, g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f));
     }
 }

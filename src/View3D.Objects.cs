@@ -31,14 +31,14 @@ public static partial class View3D
                     g.SabotageBlown.Contains(i) ? Pal.Good : Pal.VipGold);
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Put("obj_drive", g.LootTile.x, g.LootTile.y, Pal.VipGold, 1.15f);
         if (g.CachePresent) Put("obj_case", g.CacheX, g.CacheY, Pal.VipGold, 1.1f);
-        if (g.Vip is { Alive: true } && g.CaptiveLocked) Put("obj_cage", g.Vip.X, g.Vip.Y, Pal.VipGold, round: true);
+        if (g.Vip is { Alive: true } && g.CaptiveLocked) Put("obj_cage", g.Vip.X, g.Vip.Y, DormantInk, round: true);      // steel round a gold marker
         // a light on each outer corner of the landing pad
         foreach (var (x, y) in g.EvacZone)
             for (int k = 0; k < 4; k++)
             {
                 int dx = (k & 1) == 0 ? -1 : 1, dy = (k & 2) == 0 ? -1 : 1;
                 if (!g.EvacZone.Contains((x + dx, y)) && !g.EvacZone.Contains((x, y + dy)))
-                    Put("obj_padlight", x, y, Pal.Good, 1f, 0.5f + dx * 0.36f, 0.5f + dy * 0.36f, round: true);
+                    Put("obj_padlight", x, y, Pal.Good, 1.7f, 0.5f + dx * 0.36f, 0.5f + dy * 0.36f, round: true);
             }
     }
 
@@ -147,7 +147,7 @@ public static partial class View3D
             Disc(Map, 0, 0.36f, Fade(ink, 0.10f + 0.06f * pulse), 1f);
             Band(Map, 0, 0.36f - 2f * px, 0.36f, px, Fade(ink, 0.95f), dash: true);
             if (g.SeenUnitAt(s.X, s.Y) == null) BigText("?", c, ppu * 0.42f, ink);
-            Pill(s.Label, new Vector2(c.X, c.Y + ppu * 0.27f), ink, centre: true);
+            AskPill(Say.Guess, null, s.Label, ink, true, false, null, 0, new Vector2(c.X, c.Y + ppu * 0.27f), new Vector2(c.X, c.Y - ppu * 0.32f - 18f));
         }
     }
 

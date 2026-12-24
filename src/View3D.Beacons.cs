@@ -73,10 +73,6 @@ public static partial class View3D
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
         var view = BoardView;
         float px = PixelsPerUnit(cam), t = (float)Renderer.NowPublic, pulse = 0.5f + 0.5f * MathF.Sin(t * 3f);
-        _plates.Clear();
-        foreach (var list in new[] { g.Players, g.Enemies })
-            foreach (var u in list)
-                if (u.Alive && Vision.Shows(u)) { var k = MarkerAt(g.Grid, u, cam); _plates.Add(new Rectangle(k.Plate.X - k.R, k.Plate.Y - k.R, k.R * 2f, k.R * 2f + 8f)); }
         foreach (var b in Beacons(g))
         {
             int tx = b.X, ty = b.Y;
@@ -88,15 +84,18 @@ public static partial class View3D
             bool scanned = Vision.At(tx, ty) != Vision.Unseen;
             float top = p.Y - px * (b.Minor ? 0.85f : 1.35f) - 10f;
             if (g.SeenUnitAt(tx, ty) != null) top -= 34f + px * 0.3f;              // over the head of whoever stands there
-            top = Flag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor);
-            if (!scanned)
+            void Mast(float to)
             {
-                Vector3 Map(Vector2 v) { var q = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(q.X, q.Y, 0); }
-                Disc(Map, 0, 0.40f, Fade(b.Ink, 0.10f + 0.06f * pulse), 0.4f);
-                Band(Map, 0, 0.38f - 2f / px, 0.38f, 1f / px, Fade(b.Ink, 0.85f), dash: true);
-                Dashes(p, new Vector2(p.X, top), 2f, Fade(b.Ink, 0.7f), 5f, 4f);
+                if (!scanned)
+                {
+                    Vector3 Map(Vector2 v) { var q = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(q.X, q.Y, 0); }
+                    Disc(Map, 0, 0.40f, Fade(b.Ink, 0.10f + 0.06f * pulse), 0.4f);
+                    Band(Map, 0, 0.38f - 2f / px, 0.38f, 1f / px, Fade(b.Ink, 0.85f), dash: true);
+                    Dashes(p, new Vector2(p.X, to), 2f, Fade(b.Ink, 0.7f), 5f, 4f);
+                }
+                else Raylib.DrawRectangleGradientV((int)p.X - 1, (int)to, b.Minor ? 2 : 3, (int)(p.Y - to), Fade(b.Ink, 0.9f), Fade(b.Ink, 0.35f));
             }
-            else Raylib.DrawRectangleGradientV((int)p.X - 1, (int)top, b.Minor ? 2 : 3, (int)(p.Y - top), Fade(b.Ink, 0.9f), Fade(b.Ink, 0.35f));
+            AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast);
         }
 
         if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !Raylib.CheckCollisionPointRec(MarkerAt(g.Grid, me, cam).Plate, view))
@@ -110,32 +109,21 @@ public static partial class View3D
         }
     }
 
-    static readonly List<Rectangle> _plates = new();   // this frame's, so two masts close together do not share a line
-
-    /// The first height at or above `y` where a plate covers no other plate and no unit's marker.
-    static float Settle(float x, float y, float wd, float h)
-    {
-        if (TopFloor > 0 && Raylib.CheckCollisionRecs(FloorChip, new Rectangle(x - 3, y - 3, wd + 6, h + 6))) y = FloorChip.Y + FloorChip.Height + 6;
-        for (int i = 0; i < _plates.Count; i++)
-            if (Raylib.CheckCollisionRecs(_plates[i], new Rectangle(x - 3, y, wd + 6, h + 3))) { y = _plates[i].Y - h - 4; i = -1; }
-        _plates.Add(new Rectangle(x, y, wd, h));
-        return y;
-    }
-
-    /// A name plate whose bottom centre is `foot`, or higher when another plate has that spot. Returns
-    /// the height it took.
-    static float Flag(string label, string note, Vector2 foot, Color ink, bool minor)
+    /// A name plate whose bottom centre is `foot`, or higher when a word or a marker has that spot.
+    static void AskFlag(string label, string note, Vector2 foot, Color ink, bool minor, Action<float> mast)
     {
         int fs = minor ? 12 : 14;
         var m = Cfg.Measure(label, fs, 1f); var n = note == null ? Vector2.Zero : Cfg.Measure(note, 12, 1f);
         float wd = MathF.Max(m.X, n.X) + 14f, h = m.Y + (note == null ? 0 : n.Y) + 6f;
-        float x = MathF.Round(foot.X - wd * 0.5f), y = MathF.Round(foot.Y - h);
-        y = Settle(x, y, wd, h);
-        Raylib.DrawRectangleRec(new Rectangle(x, y, wd, h), Pal.RGBA(7, 11, 16, 225));
-        Raylib.DrawRectangleRec(new Rectangle(x, y + h - 2, wd, 2), ink);
-        Cfg.Text(label, new Vector2(MathF.Round(foot.X - m.X * 0.5f), y + 3), fs, 1f, ink);
-        if (note != null) Cfg.Text(note, new Vector2(MathF.Round(foot.X - n.X * 0.5f), y + 3 + m.Y), 12, 1f, Pal.Txt);
-        return y + h;
+        _asked.Add(new Asked { Rank = Say.Flag, Size = new Vector2(wd, h), Climb = -1, Spots = new[] { new Vector2(foot.X - wd * 0.5f, foot.Y - h) }, Draw = (r, quiet) =>
+        {
+            mast(r.Y + r.Height);
+            if (quiet) return;
+            Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 225));
+            Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2, r.Width, 2), ink);
+            Cfg.Text(label, new Vector2(MathF.Round(r.X + (wd - m.X) * 0.5f), r.Y + 3), fs, 1f, ink);
+            if (note != null) Cfg.Text(note, new Vector2(MathF.Round(r.X + (wd - n.X) * 0.5f), r.Y + 3 + m.Y), 12, 1f, Pal.Txt);
+        } });
     }
 
     /// An arrowhead on the edge of the view, toward a point outside it.
@@ -161,9 +149,12 @@ public static partial class View3D
         var m = Cfg.Measure(b.Label, 13, 1f); var n = Cfg.Measure(note, 12, 1f);
         float wd = MathF.Max(m.X, n.X), h = m.Y + n.Y;
         var o = at - dir * (18f + MathF.Abs(dir.X) * wd * 0.5f + MathF.Abs(dir.Y) * h * 0.5f);
-        o.Y = Settle(MathF.Round(o.X - wd * 0.5f) - 6, MathF.Round(o.Y - h * 0.5f) - 2, wd + 12, h + 4) + 2 + h * 0.5f;
-        Raylib.DrawRectangleRec(new Rectangle(MathF.Round(o.X - wd * 0.5f) - 6, MathF.Round(o.Y - h * 0.5f) - 2, wd + 12, h + 4), Pal.RGBA(7, 11, 16, 215));
-        Cfg.Text(b.Label, new Vector2(MathF.Round(o.X - m.X * 0.5f), MathF.Round(o.Y - h * 0.5f)), 13, 1f, b.Ink);
-        Cfg.Text(note, new Vector2(MathF.Round(o.X - n.X * 0.5f), MathF.Round(o.Y - h * 0.5f + m.Y)), 12, 1f, Pal.Txt);
+        _asked.Add(new Asked { Rank = Say.Flag, Size = new Vector2(wd + 12f, h + 4f), Climb = -1, Spots = new[] { new Vector2(o.X - wd * 0.5f - 6f, o.Y - h * 0.5f - 2f) }, Draw = (r, quiet) =>
+        {
+            if (quiet) return;
+            Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 215));
+            Cfg.Text(b.Label, new Vector2(MathF.Round(r.X + (r.Width - m.X) * 0.5f), r.Y + 2), 13, 1f, b.Ink);
+            Cfg.Text(note, new Vector2(MathF.Round(r.X + (r.Width - n.X) * 0.5f), r.Y + 2 + m.Y), 12, 1f, Pal.Txt);
+        } });
     }
 }

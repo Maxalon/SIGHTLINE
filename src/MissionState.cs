@@ -101,6 +101,8 @@ public static class MissionState
         (typeof(Grid), "table", "Dirs8"),
         (typeof(Biome), "table", "All"),
         (typeof(Util), "presentation dice, and where board pixels go while the decal sheet is drawn", "FxRng OnSheet"),
+        (typeof(Util), "a self-test's clock", "ClockPin"),
+        (typeof(Game), "a self-test's stage", "WordsSaid"),
         (typeof(Cfg), "window, fonts and text probes", "HomeW HomeH HomeTile Font FontUi FontTitle UiScale CaptureText InkProbe TextProject TextUnmap TextScale TextSink"),
         (typeof(Voice), "bark wording and tables; draws no rule", "_rng Regions Arenas Lines _epiKey _epiLines"),
         (typeof(MissionSave), "the snapshot file's own switches", "Enabled _peekKey _peek"),

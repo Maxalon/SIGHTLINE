@@ -129,7 +129,17 @@ public static partial class View3D
 
     // ── The switch ──
     /// On the frame when there is more than one floor to look at: which one it is, and a click for the next.
-    public static Rectangle FloorChip => TopFloor > 0 ? new Rectangle(Cfg.ScreenW - 176, 82, 156, 26) : default;
+    public static Rectangle FloorChip => TopFloor > 0 ? new Rectangle(Cfg.ScreenW - 176, _chipY, 156, 26) : default;
+    const float ChipTop = 82f; static float _chipY = ChipTop;
+    /// It hangs over the board, so it steps down when a marker is under it; never from under the pointer.
+    static void PlaceFloorChip(Game g, Camera3D cam)
+    {
+        if (TopFloor == 0 || Raylib.CheckCollisionPointRec(Hud.Mouse(), FloorChip)) return;
+        bool Free() => !AllUnits(g).Exists(u => u.Alive && Vision.Shows(u) && Raylib.CheckCollisionRecs(FloorChip, MarkerAt(g.Grid, u, cam).Bounds));
+        if (Free()) return;
+        for (_chipY = ChipTop; _chipY < ChipTop + 34f * 6; _chipY += 34f) if (Free()) return;
+        _chipY = ChipTop;
+    }
 
     public static void DrawFloorChip(Game g)
     {

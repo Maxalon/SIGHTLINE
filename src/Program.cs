@@ -1114,6 +1114,16 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
+        // SIGHTLINE_WORDTEST=1 : the words on the board — no two overprint, the outcome is always there.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_WORDTEST") == "1")
+        {
+            Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "wordtest");
+            LoadGameFonts();
+            Console.WriteLine(View3D.WordSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         // SIGHTLINE_UNITSTATETEST=1 : P46 — a unit's own state, at the unit, in the projected view.
         // A framebuffer differential on every leg, so it needs a window and real frames.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_UNITSTATETEST") == "1")
@@ -2260,6 +2270,8 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ELEV") == "1") game.DebugElevation();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOP") == "1") game.DebugShop();
         var synShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_SYNSHOT")?.Split(':') : null;
+        var wordShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_WORDSHOT")?.Split(':') : null;
+        int wordLead = wordShot != null && int.TryParse(wordShot[0], out int wl) ? wl : 0;
         int synLead = synShot?.Length > 1 && int.TryParse(synShot[1], out int sl) ? sl : 40;
         if (synShot?[0] is "perk" or "spec" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0]); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
@@ -2472,6 +2484,12 @@ public static class Program
             // W5 THE DOORS: the player asked to leave.
             if (game.QuitRequested) break;
             if (shot || autoplay) frame++;
+            if (wordShot != null && frame == shotFrame - wordLead)
+            {
+                game.DebugWords();
+                View3D.FrameOnSquad(game.Grid, game.Players);
+                if (wordShot.Length > 1 && float.TryParse(wordShot[1], System.Globalization.CultureInfo.InvariantCulture, out float wz)) { View3D.Zoom = wz; View3D.ClampPan(game.Grid); }
+            }
             if (synShot != null && frame == shotFrame - synLead) game.DebugSynergyBoard(synShot[0]);
             if (lateArm != null && frame == shotFrame - (lateArm.StartsWith("scythe:") ? 78 : 44)) game.DebugArm(lateArm);      // late: the opening mouse move would take the aim away
             if (lateArm != null && lateArm.EndsWith(":use") && frame == shotFrame - (lateArm.StartsWith("scythe") ? 72 : lateArm.StartsWith("flush") ? 38 : 14)) game.ShotUse();

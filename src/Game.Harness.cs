@@ -1888,11 +1888,11 @@ public partial class Game
         Fx.Shockwave(to, Pal.Foe, 6f, 34f);
         Fx.Burst(to, Pal.Foe, 14, 190f, 0.5f);
 
-        // the numbers: one big crit and two ordinary hits, so the pop curve and the stacking rungs
+        // the numbers: one big crit and two ordinary hits, so the pop curve and the stacking
         // both appear, and so a projected frame shows text that is UPRIGHT over a sheared board
-        Fx.PopText(to, "7", Pal.Accent, 34f);
-        if (foes.Count > 1) Fx.PopText(Util.TileCenter(foes[1].X, foes[1].Y), "3", Pal.Foe);
-        if (live.Count > 1) Fx.PopText(Util.TileCenter(live[1].X, live[1].Y), "2", Pal.Suspect);
+        Fx.PopText(to, "7", Pal.Accent, 34f, true);
+        if (foes.Count > 1) Fx.PopText(Util.TileCenter(foes[1].X, foes[1].Y), "3", Pal.Foe, outcome: true);
+        if (live.Count > 1) Fx.PopText(Util.TileCenter(live[1].X, live[1].Y), "2", Pal.Suspect, outcome: true);
         Fx.Stamp(Util.TileCenter(target.X, target.Y) - new Vector2(0f, 34f), "CRIT", Pal.Accent, 18f, 1.2f);
 
         // ground-level dust under a couple of soldiers, and a scorch where something fell
@@ -10985,11 +10985,7 @@ public partial class Game
     ///   (b) a VAULT via IssueVault: the figure must LIFT at least FeelVaultLiftMin px, the peak
     ///       must sit over the cover tile it clears, X never reverses, and it lands EXACTLY on
     ///       the tile centre (the commit is still `Unit.Pos = _to`).
-    ///   (c) floating text stacked at one anchor — the kill trio (impact number + KIA + name
-    ///       stamp), the BRACE pair (number + STAGGERED) and two identical overwatch numbers —
-    ///       after one Fx.Update: every pairwise anchor distance >= Fx.TextSep, and the twins arc
-    ///       in OPPOSITE directions.
-    /// PRESENTATION ONLY: it reads Unit.Pos and Fx.Texts, never the sim; it consumes no Util.Rng
+    /// PRESENTATION ONLY: it reads Unit.Pos, never the sim; it consumes no Util.Rng
     /// beyond its own reseed.
     // ─── P45 THE PIECE WALKS — SIGHTLINE_WALKTEST ─────────────────────────────────────────────
     /// The projected view drew every piece at its TILE INDEX, so W1's stride — the tween FEELTEST
@@ -11246,60 +11242,7 @@ public partial class Game
         if (v.X != 7 || v.Y != 5 || v.Pos != Util.TileCenter(7, 5)) fails.Add("vaultDidNotLandOnCentre");
         if (vback > 0) fails.Add($"vaultBackSteps({vback})");
 
-        // ---- (c) floating text at one anchor ----
-        Fx = new Fx();
-        Vector2 A = new(400, 400), B = new(600, 400), C = new(800, 400);
-        var num = Pal.RGBA(255, 252, 245);
-        Fx.PopText(A + new Vector2(0, -26), "7", num, 32f);                       // ShotAnim: the killing number
-        Fx.PopText(A + new Vector2(0, -10), "KIA", Pal.Foe, 22f);                 // Game.KillUnit: the pop
-        Fx.Stamp(A + new Vector2(0, -34), "KIA  DOE", Pal.Foe, 30f, 2.4f);        // Game.KillUnit: the name stamp
-        Fx.PopText(B + new Vector2(0, -26), "3", num, 26f);                       // ShotAnim: BRACE hit number
-        Fx.PopText(B + new Vector2(0, -30), "STAGGERED", Pal.Good, 20f);          // ShotAnim: the stagger word
-        Fx.PopText(C + new Vector2(0, -26), "4", num, 32f);                       // two overwatch hits, equal damage
-        Fx.PopText(C + new Vector2(0, -26), "4", num, 32f);
-        Fx.Update(1f / 60f);
-        float MinSep(List<FloatText> g)
-        {
-            float best = float.MaxValue;
-            for (int i = 0; i < g.Count; i++) for (int j = i + 1; j < g.Count; j++)
-                best = MathF.Min(best, Vector2.Distance(g[i].Pos, g[j].Pos));
-            return best;
-        }
-        List<FloatText> Near(Vector2 a) => Fx.Texts.Where(t => MathF.Abs(t.Pos.X - a.X) < 60f).ToList();
-        var gA = Near(A); var gB = Near(B); var gC = Near(C);
-        float sA = MinSep(gA), sB = MinSep(gB), sC = MinSep(gC);
-        bool twinsDiverge = gC.Count == 2 && gC[0].Drift != 0f && Math.Sign(gC[0].Drift) != Math.Sign(gC[1].Drift);
-        detail.Append($"; text: kill-trio min sep {sA:0.0}px, brace-pair {sB:0.0}px, twin numbers {sC:0.0}px, twins diverge {twinsDiverge}");
-        if (gA.Count != 3 || gB.Count != 2 || gC.Count != 2) fails.Add("textGroupsMissing");
-        if (sA < Fx.TextSep) fails.Add($"killTrioOverprint({sA:0.0}px)");
-        if (sB < Fx.TextSep) fails.Add($"bracePairOverprint({sB:0.0}px)");
-        if (sC < Fx.TextSep) fails.Add($"twinNumbersOverprint({sC:0.0}px)");
-        if (!twinsDiverge) fails.Add("twinNumbersSameArc");
-
-        // ---- (c2) P12 THE CONFIRMED EIGHT (C7): THE RUNG LADDER HAS A CEILING ----
-        // THE STRIDE's ladder only ever CLIMBED and nothing bounded it. Board row 0 sits at
-        // Util.TileCenter(x,0).Y == Cfg.OriginY + Tile/2 == 72, so the kill trio's three anchors
-        // are y = 46 / 62 / 38; the number took rung 0, "KIA" rung 3 (-54px) and the 30px name
-        // stamp rung 4 (-72px) => y = -34, a glyph box entirely ABOVE the window, with "KIA" at
-        // y = 8 buried under Hud's 64px top plate. Row 0 is open floor in every arena template
-        // and three of the four deployment shapes seat a pod lead there, so this is the ordinary
-        // case, not a corner. Same three call sites as leg (c), moved to row 0.
-        {
-            Fx = new Fx();
-            var top = Util.TileCenter(4, 0);
-            Fx.PopText(top + new Vector2(0, -26), "7", num, 32f);                 // ShotAnim: the killing number
-            Fx.PopText(top + new Vector2(0, -10), "KIA", Pal.Foe, 22f);           // Game.KillUnit: the pop
-            Fx.Stamp(top + new Vector2(0, -34), "KIA  DOE", Pal.Foe, 30f, 2.4f);  // Game.KillUnit: the name stamp
-            float highest = float.MaxValue; string highWho = "-";
-            foreach (var t in Fx.Texts) if (t.Pos.Y < highest) { highest = t.Pos.Y; highWho = t.Text; }
-            Fx.Update(1f / 60f);
-            float sep0 = MinSep(Fx.Texts.ToList());
-            detail.Append($"; row-0 kill trio: highest ink y={highest:0.0} ('{highWho}'), min sep {sep0:0.0}px, ceiling {Fx.TextTopY:0}px");
-            if (Fx.Texts.Count != 3) fails.Add($"rowZeroTrioMissing({Fx.Texts.Count})");
-            if (highest < 0f) fails.Add($"killTextOffTopOfWindow({highest:0.0}px)");
-            else if (highest < Fx.TextTopY - 0.01f) fails.Add($"killTextUnderTheTopPlate({highest:0.0}px<{Fx.TextTopY:0}px)");
-            if (sep0 < Fx.TextSep) fails.Add($"rowZeroTrioOverprint({sep0:0.0}px)");
-        }
+        // (c), stacked floating text, is WORDTEST's: it measures the ink and not the anchors.
 
         // ---- (d) THE BEAT: the mission-ending KILL-CAM is slow-mo, not a freeze ----
         // A REAL mission (StartMission: the kill-cam reads the objective and the live roster), the
@@ -11428,8 +11371,8 @@ public partial class Game
         return fails.Count == 0
             ? "FEELTEST: PASS (6-tile walk: mid-path speed never dips under " + MoveStepAnim.FeelMinSpeedRatio.ToString("0.00") +
               "x its max, zero stall frames, one lean kick, 48-frame cadence pinned; VAULT lifts >= " + MoveStepAnim.FeelVaultLiftMin.ToString("0") +
-              "px over the cover and lands on the tile centre; stacked floating text keeps >= " + Fx.TextSep.ToString("0") + "px separation and twin numbers arc apart; " +
-              "kill-cam: no still frame in the " + Game.KillCamWindow.ToString("0.00") + "s window, FX at ~x" + Game.KillCamScale.ToString("0.00") + " with the zoom held, and neither the window nor the held zoom drains behind the pause card; text ladder bounded at y=" + Fx.TextTopY.ToString("0") + " so a row-0 kill stamps on screen; " +
+              "px over the cover and lands on the tile centre; " +
+              "kill-cam: no still frame in the " + Game.KillCamWindow.ToString("0.00") + "s window, FX at ~x" + Game.KillCamScale.ToString("0.00") + " with the zoom held, and neither the window nor the held zoom drains behind the pause card; " +
               "a reaction shot winds up ~0.30s with its own hit-stop while a plain shot and the autoplay path are unchanged; react/boom/flash/heal/smoke are registered cues)"
             : "FEELTEST: FAIL (" + string.Join(",", fails) + ")";
     }
