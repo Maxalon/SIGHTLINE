@@ -85,6 +85,15 @@ public partial class Game
                 foreach (var u in sq.Take(2)) { g.Selected = u; g.RecomputeMoveCost(); g.MakeRoom(u); Drain(g); }
                 return g.WayOut(sq[2]);
             });
+            Both("a zone with one tile left, not the one it was sent to", v => BotUnstick = v, bot0, () =>
+            {
+                var g = Open(Objective.Evac); g.EvacZone.RemoveAll(t => t.y > 1);
+                var sq = g.Players.Where(p => !p.IsVip).ToList(); Put(sq[0], 40, 0); Put(sq[1], 41, 0); Put(sq[2], 41, 1); Put(sq[3], 39, 0);
+                Util.Reseed(5); g.Selected = sq[3]; g.RecomputeMoveCost();
+                var near = new List<(int x, int y)>(); for (int x = 0; x < g.Grid.AW; x++) for (int y = 0; y < g.Grid.H; y++) if (g.MoveCost[x, y] > 0 && g.MoveCost[x, y] <= sq[3].MoveBudget) near.Add((x, y));
+                if (g.CloseUpBehind(sq[3], 40, 0, near) != true) return false;
+                Drain(g); return (sq[3].X, sq[3].Y) == (40, 1);
+            });
             Both("a march that comes no closer", v => BotUnstick = v, bot0, () =>
             {
                 var g = Open(Objective.Evac); var s = g.Players[0]; bool early = g.Dawdling(s, 40, 0);
@@ -94,7 +103,7 @@ public partial class Game
             });
         }
         finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
-        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, watcher near and far, a hidden defender, the squad in the entrance, a pacing march; each stands still without its rule)"
+        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, watcher near and far, a hidden defender, the squad in the entrance, the last free tile, a pacing march; each stands still without its rule)"
                                 : "UNSTICKTEST: FAIL " + string.Join(" | ", fails);
     }
 }

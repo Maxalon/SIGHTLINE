@@ -123,7 +123,9 @@ public partial class Game
     bool? CloseUpBehind(Unit u, int gx, int gy, List<(int x, int y)> reachable)
     {
         if (!BotUnstick || !EvacZone.Contains((gx, gy))) return null;
-        var gd = Grid.CostMap(gx, gy, (x, y) => Enemies.Any(e => e.Alive && e.X == x && e.Y == y), out _, 9999, CanTraverse(u), toward: true);
+        // the tile it was sent to is taken, but another one of the zone is free and has a way to it
+        var free = WayOutMap(u, null, out _); if (free is { } f) (gx, gy) = f;
+        var gd = Grid.CostMap(gx, gy, (x, y) => free != null ? IsOccupiedByOther(x, y, u) : Enemies.Any(e => e.Alive && e.X == x && e.Y == y), out _, 9999, CanTraverse(u), toward: true);
         int here = gd[u.X, u.Y]; if (here < 0) return null;
         var near = reachable.Where(t => gd[t.x, t.y] >= 0 && gd[t.x, t.y] < here).OrderBy(t => gd[t.x, t.y]).ThenBy(t => t.x * 1000 + t.y).ToList();
         if (near.Count == 0) return false;
