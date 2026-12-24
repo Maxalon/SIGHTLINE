@@ -167,6 +167,7 @@ echo -n "GEARTEST : "; verdict "$(SIGHTLINE_GEARTEST=1 run | grep -oE "GEARTEST:
 echo -n "WAYOUTTEST: "; verdict "$(SIGHTLINE_WAYOUTTEST=1 run | grep -oE "WAYOUTTEST: (PASS|FAIL)" | head -1)"
 echo -n "CLASSVERBTEST: "; verdict "$(SIGHTLINE_CLASSVERBTEST=1 run | grep -oE "CLASSVERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "SYNERGYTEST: "; verdict "$(SIGHTLINE_SYNERGYTEST=1 run | grep -oE "SYNERGYTEST: (PASS|FAIL)" | head -1)"
+echo -n "SPECIALISTTEST: "; verdict "$(SIGHTLINE_SPECIALISTTEST=1 run | grep -oE "SPECIALISTTEST: (PASS|FAIL)" | head -1)"
 echo -n "POWERTEST: "; verdict "$(SIGHTLINE_POWERTEST=1 SIGHTLINE_BALANCE=2 SIGHTLINE_BALANCE_HEAT=0 SIGHTLINE_BALANCE_POLICY=search SIGHTLINE_BALANCE_JSON="$SWEEP_LOGDIR/power.json" run | grep -oE "POWERTEST: (PASS|FAIL)" | head -1)"
 echo -n "ANSWERTEST: "; verdict "$(SIGHTLINE_ANSWERTEST=1 run | grep -oE "ANSWERTEST: (PASS|FAIL)" | head -1)"
 echo -n "XPTEST : "; verdict "$(SIGHTLINE_XPTEST=1 run | grep -oE "XPTEST: (PASS|FAIL)" | head -1)"

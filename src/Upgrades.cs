@@ -296,7 +296,24 @@ public static class Upgrades
     };
 
     /// Can a player come across it at all? A piece of Synergy.cs that is switched off is not offered (older rows still are).
-    public static bool Offered(UpId id) => id < UpId.IncRounds || Works(id);
+    public static bool Offered(UpId id) => !Out.Contains(id) && (id < UpId.IncRounds || Works(id));
+    /// Rows no offer and no shop deals; whoever owns one keeps it, and it works. FORTIFIED and RAPID DEPLOY help every squad
+    /// the same, and as a first pick were worth more than any plan: SIGHTLINE_GIFTS=1 deals them again. SIGHTLINE_OUT=CODE,CODE adds rows.
+    public static readonly HashSet<UpId> Out = new() { UpId.Fortified, UpId.RapidDeploy };
+    /// Rows by code, as SetOff reads them. Null `bad` = all found.
+    public static List<UpId> Read(string list, out string bad)
+    {
+        var l = new List<UpId>(); bad = null;
+        foreach (var raw in (list ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int k = raw.IndexOf(':'); string code = raw[(k + 1)..], kind = k < 0 ? null : raw[..k];
+            var hit = All.Where(u => string.Equals(u.Code, code, StringComparison.OrdinalIgnoreCase)
+                                  && (kind == null || string.Equals(u.Kind.ToString(), kind, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (hit.Count != 1) { bad = $"'{raw}' names {hit.Count} upgrades"; return l; }
+            l.Add(hit[0].Id);
+        }
+        return l;
+    }
 
     /// The rows of one kind a class can be offered, in table order.
     public static UpId[] ForClass(UpKind kind, string cls) => All.Where(u => u.Kind == kind && u.Classes == cls && !u.Retired).Select(u => u.Id).ToArray();
@@ -351,6 +368,7 @@ public static class Upgrades
     {
         foreach (var id in x.A.Ups) Lines(id, x.A, x, Scope.Self, ref sum);
         if (x.A.Team == Team.Player) foreach (var b in Combat.RunBoons) Lines(UpIds.Of(b), x.A, x, Scope.Squad, ref sum);
+        if (Specialist.Level(x.A) is > 0 and var lv) sum.AddDamage(sum.Lines == null ? null : Specialist.Label(x.A), lv * Specialist.Damage);
         foreach (var id in x.D.Ups)
         {
             if (!Works(id) || Of(id)?.Mods is not { } mods) continue;

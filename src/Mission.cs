@@ -1691,6 +1691,7 @@ public static partial class Mission
         // budget allows. m1-2 and the finale are untouched (no pod stack there); floored at 3
         // like the sabotage/defend trims above.
         if (podsOf3) count = Floor(count - 1, 3);
+        if (n == CurveMission && n is >= 3 and <= 6 && Run.MaxMissions >= 10) count = Floor(count - (int)MathF.Round(count * EarlyCut / 100f), 3);
         // P23 LEVER A — the seating ceiling, applied to the force that is actually seated. This is
         // the LAST thing that touches `count`; nothing below it may subtract again without moving
         // this line down with it.
@@ -2414,10 +2415,18 @@ public static partial class Mission
         _                                          => Weapon.SmgStandard,
     };
 
+    // THE LATE GAME ASKS FOR THE BUILD. A run used to be lost in missions 3 to 6, before a squad had anything to build with,
+    // and then grew easier with every mission. The first big boards field a quarter fewer hostiles; from mission 7 on
+    // every hostile has more HP, so a squad that hits harder is a squad that chose to. SIGHTLINE_LATE=0 restores the old shape.
+    public static int EarlyCut = 25;                                // percent of the force, missions 3 to 6
+    public static int[] LateHp = { 7, 9, 12, 15 };                  // missions 7, 8, 9, 10
+    /// The campaign mission being fought; 0 in every other mode, where the curve does not apply.
+    public static int CurveMission;
+    public static int LateToughness => Run.MaxMissions >= 10 && CurveMission - 7 is var i && i >= 0 && i < LateHp.Length ? LateHp[i] : 0;
     internal static Unit Hostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y) => MakeHostile(name, cls, w, hp, aim, mob, x, y);
     static Unit MakeHostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y)
     {
-        int thp = hp + HostileToughness;
+        int thp = Math.Max(1, hp + HostileToughness + LateToughness);
         if (HostileAimTrim > 0) aim = Math.Max(20, aim - HostileAimTrim);   // P24 ships 5; AIMTRIM=0 is the identity
         var u = new Unit { Name = name, Cls = cls, Team = Team.Enemy, X = x, Y = y, Hp = thp, MaxHp = thp, Aim = aim, Mobility = mob, Weapon = Weapon.Make(w) };
         if (RosterIdentity && w == WeaponKind.Smg) u.Weapon.SmgProfile = SmgProfileFor(cls);

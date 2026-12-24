@@ -41,7 +41,8 @@ public static partial class View3D
             Hud.MousePin = new Vector2(-9999, -9999);               // no hover state anywhere near a unit
             PitchDeg = 46f; YawDeg = 0f; Zoom = 1f; Pan = Vector2.Zero; ClampPan(grid);
 
-            var foe = game.Enemies.FirstOrDefault(e => e.Alive);
+            // the one with the most room: next to a mate the chips give way to its marker and land outside the box measured below
+            var foe = game.Enemies.Where(e => e.Alive).OrderByDescending(e => game.Enemies.Concat(game.Players).Where(o => o != e).Min(o => Util.ChebyDist(e.X, e.Y, o.X, o.Y))).FirstOrDefault();
             var pal = game.Players.FirstOrDefault(p => p.Alive && !p.IsVip);
             if (foe == null || pal == null) { fails.Add("no units to stage"); goto done; }
 

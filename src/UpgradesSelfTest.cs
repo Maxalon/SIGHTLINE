@@ -20,6 +20,7 @@ public static partial class SaveGame
         var run = Load();
         if (run == null) return "oldSaveRefused";
         var boons = Combat.RunBoons;
+        using var plain = new PlainForce(specialists: false);     // the string was measured before four of a line meant anything and before armor had a limit
         try
         {
             string Odds(Run r)

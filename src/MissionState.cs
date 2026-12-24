@@ -53,7 +53,7 @@ public static class MissionState
         (typeof(Util), "Rng"),
         (typeof(Combat), "RunBoons AllUnits MissionFaction PrepFaction PressureAim HvtGuardReducePending"),
         (typeof(Ai), "Tier"),
-        (typeof(Mission), "ModeDepth DeckSeed AppliedLayout AppliedDeploy"),
+        (typeof(Mission), "ModeDepth CurveMission DeckSeed AppliedLayout AppliedDeploy"),
         (typeof(Cfg), "Tile GridW GridH"),
         (typeof(Atlas), "From Shift FloorOf"),
         (typeof(Run), "ReserveNames"),
@@ -66,22 +66,22 @@ public static class MissionState
     static readonly (Type T, string Why, string Names)[] NotSaved =
     {
         (typeof(Game), "lever, set from the environment or by a test",
-            "BotSynergy MeasuredPriors SynWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+            "BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
             + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
         (typeof(Game), "table",
-            "TargetVerbs ForcedVerbs ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
+            "TargetVerbs ForcedVerbs Plan ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass "
-            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim RosterIdentity Garrisons Rooms RoomObjectives"),
+            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp RosterIdentity Garrisons Rooms RoomObjectives"),
         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms"),
         (typeof(Mission), "build telemetry",
             "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped"),
         (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four"),
-        (typeof(Combat), "lever", "HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
+        (typeof(Combat), "lever", "ArmorCap HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
         (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March"),
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
         (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
@@ -95,11 +95,12 @@ public static class MissionState
         (typeof(Storeys), "lever", "Enabled"),
         (typeof(Heat), "table", "RecruitMod <MidTooth>k__BackingField <Mods>k__BackingField"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
-        (typeof(PowerProbe), "measurement", "On _snaps _playing"),
+        (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"),
         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
-        (typeof(Upgrades), "table or lever", "All _byId _off Off"),
+        (typeof(Upgrades), "table or lever", "All _byId _off Off Out"),
         (typeof(Gear), "table or lever", "All Slots"),
         (typeof(Synergy), "table or lever", "All Lead"),
+        (typeof(Specialist), "lever or table", "On Need Damage Armor Title _spread"),
         (typeof(Grid), "table", "Dirs8"),
         (typeof(Biome), "table", "All"),
         (typeof(Util), "presentation dice, and where board pixels go while the decal sheet is drawn", "FxRng OnSheet"),

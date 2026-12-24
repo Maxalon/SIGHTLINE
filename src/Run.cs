@@ -1576,7 +1576,9 @@ public partial class Run
     public void ChooseBoon(Boon b)
     {
         if (!BoonOffer.Contains(b) || ActiveBoons.Contains(b)) return;
+        var before = Specialist.Levels(this);
         ActiveBoons.Add(b);
+        Report.AddRange(Specialist.News(this, before));
         BoonOffer.Clear();
         Sightline.Stats.RecordBoon(BoonDef.Code(b));
         Report.Insert(0, $"BOON: {BoonDef.Name(b)}  ({BoonDef.Desc(b)})");

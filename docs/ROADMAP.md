@@ -26,7 +26,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       a strong squad. Left for the board: only 22% of shots meet cover; a DEFEND guarded by turrets alone is
       not contested before the first wave. CAD props continue as a standing item (objectives, NEON, ARID, MAGMA).
 - [x] 5. **THE POWER CURVE, CONTENT.** Spec: `docs/POWER-CURVE.md`. Steps 0-10 are built (DEVLOG "WAVE 5" to "ENEMIES THAT
-      ASK A QUESTION"). **Both of its gates are open and move to item 7:** builds do not matter enough (focus minus random
+      ASK A QUESTION"). **Both of its gates were open and moved to item 7:** builds do not matter enough (focus minus random
       did not move with synergies or with answer pods), and squad power reaches 225 of 400 at mission 10, nearly all of it
       gained in missions 3-6. More content is not the lever.
 - [ ] 6. **HEIGHT.** In: the mid-mission save; levels 0-3 with ramps, ladders, hills and roofs (DESIGN 6.7; DEVLOG
@@ -36,15 +36,18 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       Left: two of 179 boards with a floor deal other hostile classes than without
       (same count, untraced); no picture yet of an enemy turn between floors; enemies hold high ground nearly twice as
       often as the squad; greedy wins less when the main place is a roof; level-3 hills are busy.
-- [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2. In this order:
-      (a) make builds matter: foes die in one or two hits, so no state on them lasts long enough to use; FORTIFIED (+19) and
-      RAPID DEPLOY (+16) as a gift outweigh any plan, cut them; protection needs no partner; capstones come too late;
-      (b) growth after mission 6, read with POWERTEST; (c) the ladder: heat 0 reads 72% for the search bot (goal 60) and 26%
-      for greedy, heat 4 37%, DEFEND, RESCUE and STEAL steep, the finale short; (d) meta `StartIntel/StartBoon/StartArmor`
-      contradict the owner's rule; the captive's death ends the run (revisit).
-      Left from item 5: RECLAIMER has no once-a-round cap and armour caps at 4, both against the spec; bots rarely use FLUSH,
-      SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card is wide
-      with two pods; AIGUNSTEST's margin is thin.
+- [ ] 7. **RE-BASELINE, THEN ACTS.**
+      - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign
+            (DEVLOG "A PLAN BEATS LUCK"). Focus minus random +20 at heat 4, +10 at heat 0, part of it a better bot.
+      - [ ] (c) **the ladder, next.** Search bot now: heat 0 69% random / 79% focus, heat 4 35% / 55%; greedy 36% at heat 0.
+            Goals: an inexperienced first run usually loses but can win; each heat step harder than the last. The late HP
+            (`Mission.LateHp`) is the same at every heat and should be set per heat; a random build at heat 0 takes 17-18% longer
+            in missions 7-8. DEFEND, RESCUE and STEAL are steep, the finale short.
+      - [ ] (d) meta `StartIntel/StartBoon/StartArmor` contradict the owner's rule; the captive's death ends the run (revisit).
+      - [ ] (e) act 2.
+      Left: WATCH is a weak plan (teach the bots overwatch before judging it); RECLAIMER has no once-a-round cap; bots rarely
+      use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card
+      is wide with two pods; AIGUNSTEST's margin is thin; POWERTEST needs `SIGHTLINE_POWERHP=12` to show late growth.
 - [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
       Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.
       Board: HUD cards can cover board words. Tests that play a live mission are still seeded by the clock

@@ -52,6 +52,8 @@ public static partial class Hud
             string state = u.Wound > 0 ? "  WOUNDED" : u.Benched ? "  BENCHED" : "";
             Cfg.Text(Clip($"R{u.Rank}  {u.Hp}/{u.MaxHp}{state}", 12, LoName - 44), new Vector2(row.X + 42, row.Y + 29), 12, 1f, Raylib.Fade(u.Wound > 0 ? Pal.Foe : Pal.TxtDim, dim));
 
+            if (hand == null && Hot(new Rectangle(row.X, row.Y, LoName, row.Height)) && Specialist.Standing(run, u) is { } line) tip = $"{u.Name}: {line}";
+
             var gun = new Rectangle(cx0, ry + 4, LoCell, LoRow - 14);
             LoadoutGuns.Add((gun, u));
             Cell(gun, u.Weapon?.Name ?? "-", hand == null ? Pal.Txt : Pal.TxtDim, hand == null && Hot(gun) ? Pal.Accent : Pal.PanelBd);
@@ -69,7 +71,7 @@ public static partial class Hud
                 if (hand != null && !takes && !held) ink = Raylib.Fade(ink, 0.45f);
                 Cell(c, label, ink, held ? Pal.VipGold : takes ? (hot ? Pal.Accent : Pal.Good) : hand == null && hot && id != UpId.None ? Pal.Accent : Raylib.Fade(Pal.PanelBd, open ? 1f : 0.4f), takes && hot);
                 if (!hot || g.LoadoutNote != null) continue;
-                if (takes) tip = id == UpId.None ? $"{u.Name}: {Upgrades.Of(hand.Id).Text}" : $"Replaces {Upgrades.Of(id).Name}, which goes {(hand.From != null && Gear.Takes(hand.From, hand.Slot, id) ? "to " + hand.From.Name : "to the stores")}";
+                if (takes) tip = id == UpId.None ? $"{u.Name}: {Upgrades.Of(hand.Id).Text}{(Specialist.Card(run, hand.Id, u) is { } ln ? "  -  " + ln : "")}" : $"Replaces {Upgrades.Of(id).Name}, which goes {(hand.From != null && Gear.Takes(hand.From, hand.Slot, id) ? "to " + hand.From.Name : "to the stores")}";
                 else if (hand == null) tip = !open ? $"This slot opens at rank {Gear.RankFor(s)}" : worn == UpId.None ? $"Empty {Gear.SlotName(s).ToLowerInvariant()} slot" : Upgrades.Of(worn).Text + (id == UpId.None ? ". Free issue" : "");
             }
             ry += LoRow;

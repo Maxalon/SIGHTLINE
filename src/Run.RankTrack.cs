@@ -46,7 +46,7 @@ public partial class Run
         switch (RankGift(u.Rank, u.Cls))
         {
             case "signature": line += $"  (learned {u.AbilityName})"; break;
-            case "capstone": line += $"  (learned {Upgrades.Of(Upgrades.ForClass(UpKind.Capstone, u.Cls)[0]).Name})"; break;
+            case "capstone" when u.Capstone == UpId.None: line += $"  (learned {Upgrades.Of(Upgrades.ForClass(UpKind.Capstone, u.Cls)[0]).Name})"; break;
             case "perk":
                 var offer = MakeTalentOffer(u);
                 if (offer != null) { PendingPerks.Add(offer); line += "  (choose a perk)"; }

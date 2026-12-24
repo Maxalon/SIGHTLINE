@@ -154,6 +154,7 @@ public partial class Game
     }
 
     // ---- what the bots give to whom ----
+    bool ShopByDice => BuildPolicy == "random" || ByDice.Contains("shop");
     static float GearValue(UpId id) => id switch
     {
         UpId.IncRounds => 5f, UpId.Tracer => 4f,
@@ -163,14 +164,14 @@ public partial class Game
         _ => 0f,
     };
     float GearFit(Unit u, UpId id) => id == UpId.None ? 0f
-        : GearValue(id) + (BuildPolicy == "focus" ? TagWeight * SharedTags(TagWeights(u), Upgrades.Of(id).Tags) + SynGain(id, u) : 0f);
+        : GearValue(id) + (BuildPolicy == "focus" ? TagW * SharedTags(TagWeights(u), Upgrades.Of(id).Tags) + SynGain(id, u) + LineGain(id, u) + Planned(id) : 0f);
 
     /// Who gets `id` and where. `gain` is how much better the slot becomes, by this policy's own lights.
     (Unit u, GearSlot s, float gain) BotRecipient(UpId id)
     {
         var all = new List<(Unit u, GearSlot s)>();
         foreach (var u in Crew) foreach (var s in Gear.All) if (Gear.Takes(u, s, id)) all.Add((u, s));
-        if (BuildPolicy == "random")
+        if (ShopByDice)
         {
             all.RemoveAll(c => Gear.At(c.u, c.s) != UpId.None);
             if (all.Count == 0) return default;
@@ -194,7 +195,7 @@ public partial class Game
         var can = Crew.Where(u => ShopTakes(item, u)).ToList();
         if (can.Count == 0) return null;
         if (item == 0) return can.OrderByDescending(u => u.Wound).ThenBy(u => u.Hp).First();
-        return BuildPolicy == "random" ? can[BuildRoll(can.Count)] : can.OrderByDescending(u => u.Rank).ThenByDescending(u => u.Kills).First();
+        return ShopByDice ? can[BuildRoll(can.Count)] : can.OrderByDescending(u => u.Rank).ThenByDescending(u => u.Kills).First();
     }
     void BotBuy(int item)
     {
