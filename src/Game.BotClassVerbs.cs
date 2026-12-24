@@ -364,7 +364,9 @@ public partial class Game
     /// What a watch from where `u` stands is worth: up to `shots` hostiles that are likely to move in it.
     float WatchLane(Unit u, int tx, int ty, int shots, int mod, int again = 0)
     {
-        var v = new List<float>(); int dx = Atlas.Dx(u.X, tx), dy = ty - u.Y;
+        int dx = Atlas.Dx(u.X, tx), dy = ty - u.Y;
+        if (BotWatch > 0 && VerbSearch) return WatchValue(u, u.X, u.Y, dx, dy, shots, mod, again);
+        var v = new List<float>();
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || e.Pinned > 0 || (dx != 0 || dy != 0) && !InConeDir(u.X, u.Y, dx, dy, e.X, e.Y)) continue;

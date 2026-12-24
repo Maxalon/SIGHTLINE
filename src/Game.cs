@@ -3579,7 +3579,7 @@ public partial class Game
             // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
             // is Stat.ReactAim, added in Combat.Resolve.
             int reactMod = (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
-            var res = Combat.Resolve(Grid, w, mover, reactMod);
+            var res = Combat.Resolve(Grid, w, mover, reactMod); LogReaction(w, res.Hit);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
             // lethal overwatch (deny tempo instead of going for the kill), not a strict upgrade.
@@ -6432,7 +6432,7 @@ public partial class Game
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
         SetWatch(Selected);
-        Selected.ActionsLeft = 0;
+        Selected.ActionsLeft = 0; LogWatch(Selected);
         Stats.RecordAction("OVERWATCH");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 18f);
         Audio.Cue(Audio.GameEvent.OverwatchSet);
@@ -6563,7 +6563,7 @@ public partial class Game
         SetWatch(u);
         u.OwFocused = true;
         u.OwDirX = dx; u.OwDirY = dy;
-        u.ActionsLeft = 0;
+        u.ActionsLeft = 0; LogWatch(u);
         Stats.RecordAction("FOCUS");   // W2 verb telemetry
         Fx.PopText(u.Pos + new Vector2(0, -30), VerbMerge ? "WATCHING THIS LANE" : "FOCUS", Pal.VipGold, 18f);
         Audio.Cue(Audio.GameEvent.OverwatchSet);

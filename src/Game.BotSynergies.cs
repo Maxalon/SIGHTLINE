@@ -122,6 +122,7 @@ public partial class Game
     /// or bring a second gun to it, raise it by the same share.
     float WatchWorth(Unit u, int x, int y)
     {
+        if (BotWatch > 0 && VerbSearch) return BestWatch(u, x, y, out _, out _);
         const float flat = 1.6f;
         if (!BotSynergy || !VerbSearch || !Synergy.Live) return flat;
         bool volley = HasBoon(UpIds.Volley) && _volleys < VolleyCap;

@@ -53,6 +53,7 @@ public static class Program
             Ship.SecondLaunchChild();
             return;
         }
+        Util.PinTests();      // a self-test asks a counter, not the clock, for its seeds
 
         // TRUE BAND (review fix): SIGHTLINE_CHOICEBAND selects the DECISION-DENSITY INSTRUMENT,
         // and a typo used to select the new rule silently — a batch a shell history calls "mult"
@@ -292,6 +293,9 @@ public static class Program
             else if (rounds <= 0) Game.Relight = false; else Game.LiftRounds = rounds;
             Game.BotKeeper = f.Length < 3 || f[2] != "0"; if (f.Length > 3) int.TryParse(f[3], out Game.CallFrom);
         }
+        // BOTWATCH=0: the search player prices every watch the same (src/Game.BotWatch.cs); any other number scales the price.
+        if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTWATCH"), System.Globalization.CultureInfo.InvariantCulture, out float botW)) Game.BotWatch = botW;
+        Game.WatchLog = Environment.GetEnvironmentVariable("SIGHTLINE_WATCHLOG") == "1";
         // UNSTICK, one restore flag each: src/Game.Unstick.cs.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHROOM") == "0") Game.LeashRoom = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDSEARCH") == "0") Game.HoldSearch = false;
@@ -2962,6 +2966,7 @@ public static class Program
         Console.WriteLine();
         Console.WriteLine(Stats.Report());
         AiTele.Dump();
+        if (Game.WatchLog) Console.WriteLine(Game.WatchReport());
         if (ChoiceProbe.On) Console.WriteLine(ChoiceProbe.Report());
         if (PowerProbe.On) Console.WriteLine(PowerProbe.Report(policyLegs?[0] ?? "search"));
         Console.WriteLine(endless
@@ -3003,6 +3008,7 @@ public static class Program
             ("SIGHTLINE_AIFOGTEST", Game.AiFogSelfTest),
             ("SIGHTLINE_PATROLTEST", Game.PatrolSelfTest),
             ("SIGHTLINE_UNSTICKTEST", Game.UnstickSelfTest),
+            ("SIGHTLINE_BOTWATCHTEST", Game.BotWatchSelfTest),
         })
         {
             if (Environment.GetEnvironmentVariable(hook) != "1") continue;
