@@ -24,6 +24,10 @@ public static partial class Heat
         Rung("NO QUARTER",       new() { DmgDelta = 1 }),
     };
 
+    /// RECRUIT's lighter opposition is for learning the game, so it ends here. To the end of the run it won most first runs.
+    public const int EasedTo = 6;
+    public static bool Eased(int level, int mission) => level < 0 && (!On || mission <= EasedTo);
+
     static HeatModifier Rung(string name, HeatModifier m) { m.Name = name; m.Desc = Words(m); return m; }
 
     static string Words(HeatModifier m)

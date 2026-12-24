@@ -314,7 +314,7 @@ public static partial class Heat
     public static readonly HeatModifier RecruitMod = new HeatModifier
     {
         Name = "RECRUIT",
-        Desc = "One fewer hostile; enemies -1 HP & aim; 5-turn bleed-out; checkpoint from mission 1",
+        Desc = "One fewer hostile and enemies -1 HP & aim to mission 6; 5-turn bleed-out; checkpoint from mission 1",
         EnemyDelta = -1,
         StatDelta = -1,
     };

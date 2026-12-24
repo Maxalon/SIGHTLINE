@@ -1235,7 +1235,7 @@ photographed.
 - **Eight rungs, each a little harder** (`src/Heat.cs`): REINFORCED +1 enemy; HARDENED +1 HP and aim, +2 HP from mission 7; SHORT FUSE +1 HP and
   aim, spotted 2 tiles sooner; ELITE CADRE focus fire, captives chased in pairs, +3 HP from mission 7; LINGERING WOUNDS wounds linger, half the recruits,
   +1 HP from mission 7; EXPOSED +1 enemy, no ambush opener; RELENTLESS +1 enemy, no emergency squad; NO QUARTER +1 damage.
-  The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATROW` prices one lever.
+  RECRUIT's lighter opposition ends after mission 6. The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATROW` prices one lever.
 - **A mission can be lost without the run** (`src/Game.Failed.cs`): captive dead or abandoned, drive abandoned, or DEFEND's ground lost, with somebody
   still standing. No intel, experience, doctrine or card reward; the bleeding are left behind; the barracks says MISSION n FAILED.
   Not the last mission. `SIGHTLINE_FAILFORWARD=0`.

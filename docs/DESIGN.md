@@ -1771,6 +1771,8 @@ beside it, and the pressure sits later in the run (HP from mission 7), where the
 - **Bodies are the last resort**: three over eight rungs, not four.
 - **STEAL is chased by single pursuers at every heat.** With pairs it was the one objective that decided runs.
 
+- **RECRUIT eases missions 1 to 6 only.** It is there to learn the game in; to the end of the run it won three first runs in five.
+
 **A mission can be lost without the run.** The captive dies, everyone leaves without the captive or the drive, or the
 ground of a DEFEND falls, and somebody still stands: the squad pulls out, the bleeding are left behind, and there is no
 intel, no experience, no doctrine. A wipe is still a wipe, with one emergency squad, and the last mission has to be won.

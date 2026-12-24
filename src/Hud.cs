@@ -7026,7 +7026,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // x+40, so anything longer paints past the panel border (measured — the first draft clipped).
     static readonly (string head, string body)[] RecruitLines =
     {
-        ("LIGHTER OPPOSITION", "One fewer hostile; each -1 HP and aim"),
+        ("LIGHTER OPPOSITION", Sightline.Heat.On ? $"To mission {Sightline.Heat.EasedTo}: one fewer hostile, each -1 HP and aim" : "One fewer hostile; each -1 HP and aim"),
         ("LONGER LAST LIGHT",  "A downed soldier holds 5 turns, not 3"),
         ("EARLY CHECKPOINT",   "The checkpoint is open from mission 1"),
     };

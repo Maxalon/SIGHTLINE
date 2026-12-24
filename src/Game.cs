@@ -2312,6 +2312,7 @@ public partial class Game
             if (n <= 1)      { heatEnemy = 0; heatStat = 0; heatDmg = 0; }
             else if (n == 2) { heatEnemy /= 2; heatStat /= 2; heatDmg /= 2; }   // W6c: +1 dmg graces to 0 on m1-2 like the other deltas
         }
+        if (!Sightline.Heat.Eased(heat, n) && heat < 0) { heatEnemy = 0; heatStat = 0; }
         int enemyDelta = card.EnemyDelta + heatEnemy;
         // adaptive assist eases the force-wide enemy stat bump (base Heat only; 0 otherwise).
         int statDelta = card.StatDelta + heatStat - _run.AssistStatRelief;
@@ -7068,7 +7069,7 @@ public partial class Game
         // heat stat was hard-zeroed on all nine rungs. Reading the DEPTH restores the campaign's
         // behaviour exactly (DepthFor(n) == n there) and gives the modes the dial they asked for.
         int waveDepth = Mission.DepthFor(_run.Mission);
-        int waveHeatStat = Sightline.Heat.StatDelta(_run.HeatLevel);
+        int waveHeatStat = _run.HeatLevel < 0 && !Sightline.Heat.Eased(_run.HeatLevel, _run.Mission) ? 0 : Sightline.Heat.StatDelta(_run.HeatLevel);
         if (waveDepth <= 1) waveHeatStat = 0;
         else if (waveDepth == 2) waveHeatStat /= 2;
         int want = 1 + waveDepth / 2 + (HoldLive ? _waveOwed : 0);

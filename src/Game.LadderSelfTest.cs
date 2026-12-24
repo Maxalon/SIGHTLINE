@@ -94,6 +94,12 @@ public partial class Game
                 Is(o.WithdrawalCap == 4 + 2 * Heat.Pursuit(h) && st.WithdrawalCap == 4, $"heat {h}: {o.WithdrawalCap} chase a captive and {st.WithdrawalCap} the drive");
             }
 
+            foreach (int m in new[] { Heat.EasedTo, Heat.EasedTo + 1 })
+            {
+                var std0 = StageBoard(4300, m, Objective.Eliminate, 0); int plain = std0.Enemies.Count; int less = plain - StageBoard(4300, m, Objective.Eliminate, -1).Enemies.Count;
+                Is(less == (m <= Heat.EasedTo ? 1 : 0), $"RECRUIT mission {m}: {less} fewer hostiles");
+            }
+
             // ---- the contracts ----
             Game With(Contract c) { Util.Reseed(77); var g = new Game { NoPersist = true, ForcedContract = c }; g.StartMission(1); return g; }
             var std = With(Contract.None); var sup = With(Contract.SupplyLine); var ord = With(Contract.StandingOrders); var ipl = With(Contract.IssuedPlating);
