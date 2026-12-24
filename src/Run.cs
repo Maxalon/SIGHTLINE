@@ -88,6 +88,10 @@ public enum Contract
     // ---- FUL-10: two contracts that engage the W9 veteran economy ----
     MercenaryClause, // veteran recalls half price (round up), but survivors are never enshrined
     LivingLegends,   // kills count double + Rank>=2 survivors pension out, but a KIA erases their reserve record
+    // ---- the three WAR ROOM gifts, now a choice with a price (MetaProg.OrderOf; Game.TakeOrder) ----
+    SupplyLine,      // Intel up front, less after every mission
+    StandingOrders,  // a random doctrine up front, none after the first mission
+    IssuedPlating,   // the founders are armored and slower
 }
 
 /// Names / codes / descriptions for the run contracts (mirrors BoonDef). `All` excludes None
@@ -95,7 +99,9 @@ public enum Contract
 public static class ContractDef
 {
     public static readonly Contract[] All = { Contract.IronVeterans, Contract.HighStakes, Contract.Spearhead,
-                                              Contract.MercenaryClause, Contract.LivingLegends };   // FUL-10
+                                              Contract.MercenaryClause, Contract.LivingLegends,   // FUL-10
+                                              Contract.SupplyLine, Contract.StandingOrders, Contract.IssuedPlating };
+    public const int LoanIntel = 30, LoanBack = 4, OrdersSkip = 1, PlateArmor = 1, PlateSlow = 1;
 
     public static string Name(Contract c) => c switch
     {
@@ -104,6 +110,9 @@ public static class ContractDef
         Contract.Spearhead    => "SPEARHEAD",
         Contract.MercenaryClause => "MERCENARY CLAUSE",
         Contract.LivingLegends   => "LIVING LEGENDS",
+        Contract.SupplyLine      => "SUPPLY LINE",
+        Contract.StandingOrders  => "STANDING ORDERS",
+        Contract.IssuedPlating   => "ISSUED PLATING",
         _ => "STANDARD",
     };
 
@@ -114,6 +123,9 @@ public static class ContractDef
         Contract.Spearhead    => "SPR",
         Contract.MercenaryClause => "MRC",
         Contract.LivingLegends   => "LGD",
+        Contract.SupplyLine      => "SUP",
+        Contract.StandingOrders  => "ORD",
+        Contract.IssuedPlating   => "IPL",
         _ => "STD",
     };
 
@@ -124,6 +136,9 @@ public static class ContractDef
         Contract.Spearhead    => "Open unconcealed (no ambush), but +1 action on turn 1",
         Contract.MercenaryClause => "Veteran recalls cost half, but survivors never join the reserve",
         Contract.LivingLegends   => "Kills count double and veterans pay pensions, but a KIA erases their reserve record",
+        Contract.SupplyLine      => $"+{LoanIntel} Intel now, but {LoanBack} less after every mission",
+        Contract.StandingOrders  => $"A second doctrine now, at random; none after mission {OrdersSkip}",
+        Contract.IssuedPlating   => $"The founding squad has +{PlateArmor} armor, but moves {PlateSlow} tile less",
         _ => "No ruleset change",
     };
 
@@ -134,6 +149,9 @@ public static class ContractDef
         Contract.Spearhead    => "Hit first. Hit hard.",
         Contract.MercenaryClause => "Paid up front. Owed nothing after.",
         Contract.LivingLegends   => "Legends are written in ink. And blood.",
+        Contract.SupplyLine      => "Spend it now. Owe it later.",
+        Contract.StandingOrders  => "The orders came early. There will be no others.",
+        Contract.IssuedPlating   => "Nobody outruns a bullet anyway.",
         _ => "Standard rules of engagement.",
     };
 
@@ -147,6 +165,9 @@ public static class ContractDef
         "spearhead"    or "spr" => Contract.Spearhead,
         "mercenaryclause" or "mercenary" or "mrc" => Contract.MercenaryClause,   // FUL-10
         "livinglegends"   or "legends"   or "lgd" => Contract.LivingLegends,     // FUL-10
+        "supplyline" or "sup" => Contract.SupplyLine,
+        "standingorders" or "ord" => Contract.StandingOrders,
+        "issuedplating" or "ipl" => Contract.IssuedPlating,
         _ => Contract.None,
     };
 }
@@ -236,13 +257,19 @@ public class HeatModifier
     public bool HarshAttrition;  // wounds last +1 mission and field-heal is halved
     public bool NoReinforcements; // the barracks stops backfilling fallen soldiers — losses shrink the squad
     public int AiTier;           // W6b: AI coordination tier this rung demands (0..2; MAX over active rungs -> Ai.Tier)
+    public int Sight;            // tiles further a hostile notices the squad from
+    public int Late;             // HP each hostile gains from mission 7 on, on top of Mission.LateHp
+    public int Pursuit;          // how many more arrive at a time on the way out of RESCUE and STEAL, and 2 more in all
+    public bool FewRecruits;     // a recruit joins after every second mission only
+    public bool LastSquad;       // no emergency squad: a wipe ends the run
+    public int Frags;            // percent more of the rank and file carry a frag grenade
     public int DmgDelta;         // W6c: extra enemy weapon damage this rung adds (per-unit DmgMin/DmgMax bump in SpawnEnemies)
 }
 
 /// The Heat ladder: a static data table + cumulative-effect accessors. The MAX selectable
 /// level grows as the player wins runs at their current cap (persisted as meta, separate
 /// from the deletable run save).
-public static class Heat
+public static partial class Heat
 {
     // W5 ON-RAMP: the ladder now extends BELOW standard. Rung -1 is RECRUIT — a real, honest
     // difficulty setting for a first campaign (see Recruit below), not a hidden cheat. Only the
@@ -287,7 +314,7 @@ public static class Heat
     public static readonly HeatModifier RecruitMod = new HeatModifier
     {
         Name = "RECRUIT",
-        Desc = "One fewer hostile; enemies -1 HP & aim; 5-turn bleed-out; checkpoint from mission 1",
+        Desc = "One fewer hostile and enemies -1 HP & aim to mission 6; 5-turn bleed-out; checkpoint from mission 1",
         EnemyDelta = -1,
         StatDelta = -1,
     };
@@ -458,7 +485,8 @@ public static class Heat
         return c.Length == 0 ? "; the ceiling" : c;
     }
 
-    public static HeatModifier[] Mods { get; private set; } = BuildMods(ShippedMidTooth);
+    static HeatModifier[] _before = BuildMods(ShippedMidTooth);
+    public static HeatModifier[] Mods { get => On ? Ladder : _before; private set => _before = value; }
 
     static HeatModifier[] BuildMods(int mt) => new[]
     {
@@ -521,6 +549,7 @@ public static class Heat
         // one). Every accessor below iterates Active, so they all pick up its negative deltas
         // without a second code path.
         if (n < 0) { yield return RecruitMod; yield break; }
+        if (Row != null) { yield return Row; yield break; }
         for (int i = 0; i < n && i < Mods.Length; i++) yield return Mods[i];
     }
 
@@ -704,6 +733,10 @@ public partial class Run
     /// Game.EnterBarracks, dropped by the next SetupMission. A save carrying it resumes in the
     /// barracks with the rewards already in this run, so nothing can be paid twice.
     public bool AtBarracks;
+    /// The mission just played was lost and the run went on (Game.Failed.cs). Saved with the barracks.
+    public bool LastFailed;
+    /// How many missions this run has lost and survived; Game.FailLimit is the most.
+    public int MissionsLost;
 
     // ---- faction COUNTER-PREP (one-mission, bought at the barracks requisition) ----
     // The player can spend Intel to buy a one-mission counter to the faction they're about to
@@ -1377,6 +1410,7 @@ public partial class Run
         Squad = drafted ?? Sightline.Mission.NewRunSquad();
         Mission = 0;
         Intel = 0;
+        LastFailed = false; MissionsLost = 0;
         CheckpointUsed = false;   // the one-time REINFORCEMENTS redeploy is fresh each run
         Fallen.Clear();
         Report.Clear();
@@ -1946,7 +1980,7 @@ public partial class Run
             // 2) normal trickle: above the floor, at most RecruitsPerBarracks rookie joins per
             //    barracks, so the roster rebuilds gradually toward RosterMax (losses still bite).
             int added = 0;
-            while (Squad.Count < RosterMax && added < RecruitsPerBarracks)
+            while (Squad.Count < RosterMax && added < RecruitsPerBarracks && !(Heat.FewRecruits(HeatLevel) && Mission % 2 == 1))
             {
                 var rec = Sightline.Mission.MakeRecruit(TakenCallsigns(), Mission);
                 CatchUp(rec, bestXp); Squad.Add(rec);

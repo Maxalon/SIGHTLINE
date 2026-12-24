@@ -20997,3 +20997,38 @@ Also: the debrief's XP line no longer runs into DEPLOYED.
 Open: nobody has felt the doubled late HP by hand; WATCH is a weak plan, or the bots use overwatch badly.
 Off: `SIGHTLINE_SPECIALIST=0 SIGHTLINE_GIFTS=1 SIGHTLINE_ARMORCAP=99 SIGHTLINE_LATE=0`, bot `SIGHTLINE_BOTLINES=0`.
 Tables: `docs/measurements/builds-2026-12/README.md`.
+
+## THE LADDER, THE LOST MISSION, THE GIFTS (2026-12-24, program item 7 c and d, base `7829307a`)
+
+**Found.** The old ladder had a rung that cost nothing (4), cliffs at 3, 6 and 7, and a top nobody won (planner 2.5% at heat 8).
+Priced singly, a body or a damage point costs a planning bot 12-16 points, a stat point 6, no recruits 33; AI tier, sight,
+wounds and the lost ambush nothing measurable. SHORT FUSE promised "they spot you sooner" and shortened their sight; two
+effects from heat 4 stood on no card.
+
+**The new ladder** (`src/Heat.cs`): one row a rung, its card written from its numbers, three added bodies instead of four.
+Wins in %, search bot focused / random and greedy, before (n = 160) and after (n = 320, fresh slots):
+
+| heat | focus | random | greedy |
+|---|---|---|---|
+| RECRUIT | 96 to 90 | 88 to 81 | 60 to 42 |
+| 0 | 80 to 79 | 65 to 67 | 34 to 29 |
+| 4 | 51 to 67 | 34 to 37 | 4 to 7 |
+| 6 | 33 to 46 | 11 to 19 | 1 to 2 |
+| 8 | 2.5 to 18 | 0 to 5 | 0 to 0 |
+
+Each step now costs 3 to 11 points (it was 2 to 18). Focus minus random +12.5 +- 2.8 at heat 0, +30.6 +- 3.2 at heat 4.
+RECRUIT is easier in missions 1-6 only.
+
+**A captive's death, an abandoned drive or lost ground costs the mission and its pay, not the run** (`src/Game.Failed.cs`), if
+somebody still stands. On review it was limited to **once a run**: a strong squad could have stood aside in every DEFEND,
+three rounds each, and walked into the finale. Bots never do that, so no batch shows it. In the confirmation batches
+0 to 0.6% of campaigns won after losing two missions, so the limit does not move the table.
+
+**The finale's ward comes back twice**: 5 turns became 7 to 8. **Three WAR ROOM gifts became contracts** with a price, within
+5 points of STANDARD (+-3.3, on the slots that tuned them, heat 2 only); owners keep the contract.
+
+**Missed:** the planner still wins the finale first try 96 to 100% of the time (goal 75-92); STEAL is 13 points under the
+mean at heat 8 (was 23); step 3 costs 3.3 +- 2.2 (goal 4). Not measured: SKIRMISH and DAILY, where some of the cards mean nothing.
+**Tests:** LADDERTEST is new, with the save round trip and the limit seen red. Pinned numbers moved to the new ladder in five
+tests; MIDTOOTHTEST and a leg of FORCETEST read the old ladder on purpose; GARRISONTEST reads 960 boards and passes narrowly.
+Off: `SIGHTLINE_LADDER=0 SIGHTLINE_FAILFORWARD=0 SIGHTLINE_WARDBACK=0 SIGHTLINE_METAGIFTS=1`. Tables: `docs/measurements/ladder-2026-12/`.

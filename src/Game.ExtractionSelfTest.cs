@@ -114,7 +114,7 @@ public partial class Game
                 detail.Append($"all-aboard ends it ({n} kept); ");
             }
 
-            // ── (E) ESCORT: the asset gates the CALL; a lost asset still loses ───────────────
+            // ── (E) ESCORT: the asset gates the CALL; a lost asset loses the mission ───────────────
             {
                 var g = Stage(36, 22, Objective.Escort, 909);
                 if (g.Vip == null) fails.Add("(E) ESCORT staged no asset");
@@ -128,7 +128,8 @@ public partial class Game
                     if (g.Phase != Phase.PlayerTurn) fails.Add($"(E) the mission ended with the asset on the ground ({g.Phase})");
                     g.Vip.Hp = 0; g.Vip.Alive = false;
                     g.CheckEnd();
-                    if (g.Phase != Phase.Lose) fails.Add($"(E) a dead asset that never got out did not lose the run ({g.Phase})");
+                    // it loses the mission, and the run too under the rule before src/Game.Failed.cs
+                    if (g.Phase != (FailForward ? Phase.Barracks : Phase.Lose) || FailForward && !g._run.LastFailed) fails.Add($"(E) a dead asset that never got out did not lose the mission ({g.Phase})");
                 }
             }
 
@@ -279,7 +280,7 @@ public partial class Game
                 foreach (var d in g.Players.Where(p => p.Alive).ToList()) { d.Hp = 0; d.Alive = false; }
                 g._anims.Clear();          // the drop leg's death beats are still queued; CheckEnd waits on them
                 g.CheckEnd();
-                if (g.Phase != Phase.Lose) fails.Add($"(R) the squad left without the loot and the run did not end ({g.Phase})");
+                if (g.Phase != (FailForward ? Phase.Barracks : Phase.Lose) || FailForward && !g._run.LastFailed) fails.Add($"(R) the squad left without the loot and the mission was not lost ({g.Phase})");
             }
             {
                 var g = Stage(36, 22, Objective.Evac, 1302);
@@ -320,7 +321,7 @@ public partial class Game
             ? "EXTRACTIONTEST: PASS (18x11 keeps today's rules; on a big board the squad standing in the zone does not end "
               + "an EVAC (the flag-off control does), BOARD takes a soldier off the field, CALL EVAC wins with the boarded and "
               + "the in-zone and leaves the soldier outside behind dead and off the roster, boarding everyone ends the mission "
-              + "on its own, ESCORT will not call the bird with the asset on the ground, and a lost asset still loses; B2: a "
+              + "on its own, ESCORT will not call the bird with the asset on the ground, and a lost asset loses the mission; B2: a "
               + "big-board HACK hides a clear evac far from the terminal and opens it on completion instead of ending, a cleared "
               + "field wins a SABOTAGE outright, the clock fields no respawns there, and 18x11 HACK still ends on the task; B3: a "
               + "big-board ESCORT plays and reads as RESCUE with the asset well out from the squad, nothing arrives while it is "
@@ -329,7 +330,7 @@ public partial class Game
               + "forward beacon, and SIGHTLINE_WITHDRAWAL=0 turns the trickle off; B4: a big-board EVAC plays and reads as "
               + "STEAL with the drive on reachable floor mid-board, GRAB through the objective verb starts the withdrawal, PASS "
               + "hands it on, a carrier going down drops it where they fell, the CALL is refused without it, leaving without "
-              + "it loses the run, and calling with the carrier in the zone gets it out) [" + detail + "]"
+              + "it loses the mission, and calling with the carrier in the zone gets it out) [" + detail + "]"
             : "EXTRACTIONTEST: FAIL (" + string.Join(" | ", fails.Distinct()) + ") [" + detail + "]";
     }
 }

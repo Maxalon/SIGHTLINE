@@ -54,25 +54,39 @@ public partial class Game
                 else if (g.BannerText == null || !g.BannerText.StartsWith("THE "))
                     fails.Add($"(A) {at}: the refusal says '{g.BannerText}'");
 
-                // (B) everyone aboard but one, who then falls: the boarded come back
+                // (B) everyone aboard but one, who then falls: the boarded come back. The mission is lost and nothing else
+                // (src/Game.Failed.cs); (B0) is the rule before that, which spent the emergency squad or ended the run.
+                bool lever = FailForward;
+                foreach (bool forward in new[] { true, false })
+                {
+                if (forward && !lever) continue;
+                FailForward = forward;
+                try {
                 g = FixStage(42, 26, obj, seed + 1, m);
                 squad = g.Players.Where(p => !p.IsVip).ToList();
                 var names = squad.Take(squad.Count - 1).Select(u => u.Name).ToList();
                 foreach (var s in squad.Take(squad.Count - 1)) { FixIntoZone(g, s); g.DoBoard(); }
                 FixKill(g, squad[^1]); g.CheckEnd();
                 bool back = squad.Take(squad.Count - 1).All(g._run.Squad.Contains) && names.All(n => g._run.Squad.Count(u => u.Name == n) == 1);
-                if (m >= 3)
+                if (forward)
                 {
-                    if (g.Phase != Phase.PlayerTurn || !g._run.CheckpointUsed) fails.Add($"(B) {at}: the unused checkpoint was not spent (phase={g.Phase})");
-                    if (!back) fails.Add($"(B) {at}: boarded [{string.Join(",", names)}] but the redeployed squad is [{string.Join(",", g._run.Squad.Select(u => u.Name))}]");
-                    if (g._run.Squad.Contains(squad[^1])) fails.Add($"(B) {at}: the dead soldier redeployed");
-                    if (g._run.Squad.Count != Math.Max(Run.AttritionFloor, Run.DeployCapFor(m))) fails.Add($"(B) {at}: redeployed {g._run.Squad.Count}");
+                    if (g.Phase != Phase.Barracks || !g._run.LastFailed || g._run.CheckpointUsed) fails.Add($"(B) {at}: phase={g.Phase} failed={g._run.LastFailed} checkpoint={g._run.CheckpointUsed}");
+                    if (!back || g._run.Squad.Contains(squad[^1])) fails.Add($"(B) {at}: boarded [{string.Join(",", names)}] but the squad is [{string.Join(",", g._run.Squad.Select(u => u.Name))}]");
+                }
+                else if (m >= 3)
+                {
+                    if (g.Phase != Phase.PlayerTurn || !g._run.CheckpointUsed) fails.Add($"(B0) {at}: the unused checkpoint was not spent (phase={g.Phase})");
+                    if (!back) fails.Add($"(B0) {at}: boarded [{string.Join(",", names)}] but the redeployed squad is [{string.Join(",", g._run.Squad.Select(u => u.Name))}]");
+                    if (g._run.Squad.Contains(squad[^1])) fails.Add($"(B0) {at}: the dead soldier redeployed");
+                    if (g._run.Squad.Count != Math.Max(Run.AttritionFloor, Run.DeployCapFor(m))) fails.Add($"(B0) {at}: redeployed {g._run.Squad.Count}");
                 }
                 else
                 {
-                    if (g.Phase != Phase.Lose) fails.Add($"(B) {at}: no checkpoint this early, phase={g.Phase}");
-                    if (!back || g.AlivePlayers().Count(p => !p.IsVip) != names.Count) fails.Add($"(B) {at}: the survivors are not on the books of the loss");
-                    if (g.LoseReason.Contains("Every soldier fell")) fails.Add($"(B) {at}: '{g.LoseReason}'");
+                    if (g.Phase != Phase.Lose) fails.Add($"(B0) {at}: no checkpoint this early, phase={g.Phase}");
+                    if (!back || g.AlivePlayers().Count(p => !p.IsVip) != names.Count) fails.Add($"(B0) {at}: the survivors are not on the books of the loss");
+                    if (g.LoseReason.Contains("Every soldier fell")) fails.Add($"(B0) {at}: '{g.LoseReason}'");
+                }
+                } finally { FailForward = lever; }
                 }
 
                 // (C) control: a true wipe is what it was

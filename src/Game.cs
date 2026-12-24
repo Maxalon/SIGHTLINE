@@ -1122,7 +1122,7 @@ public partial class Game
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null);
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
-        if (finale && RelayStage) BriefLines[^1] = "Cut the two relays that feed its ward. Then it comes out, and you kill it.";
+        if (finale && RelayStage) BriefLines[^1] = "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
         // (brief C4 / DESIGN.md 3.B "don't spring state changes with no warning"), so the one card
@@ -1144,6 +1144,7 @@ public partial class Game
             BriefLines = withRule;
         }
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
+        if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefTimer = BriefShowSeconds;
     }
 
@@ -1646,6 +1647,10 @@ public partial class Game
         // +1 with STANDING RESERVE). Under NoPersist (harness) no disk is read -> an all-fresh pool.
         DraftPool = BuildDraftPool();
         DraftSalvage = NoPersist ? 0 : SaveGame.LoadSalvage();
+        Hud.DraftOrders.Clear();
+        foreach (var o in MetaProg.AllUnlocks)
+            if (MetaProg.OrderOf(o) is var c && c != Contract.None
+                && (NoPersist ? Environment.GetEnvironmentVariable("SIGHTLINE_ORDERS") == "1" : SaveGame.HasUnlock((int)o))) Hud.DraftOrders.Add(c);
         DraftBoonOffer = Run.GenerateDraftBoonOffer();
         DraftPicked = new HashSet<Unit>();
         DraftSelectedBoon = null;
@@ -1895,23 +1900,40 @@ public partial class Game
     void ApplyMetaUnlocks()
     {
         RefreshMetaWidths();
-        if (NoPersist) return;
+        TakeOrder();
+        if (NoPersist || !MetaProg.Gifts) return;
         if (SaveGame.HasUnlock((int)MetaUnlock.StartIntel))
             _run.Intel += 15;
         if (SaveGame.HasUnlock((int)MetaUnlock.StartBoon))
         {
-            // grant one random boon not already active this run (a fresh run owns none).
-            var pool = new List<Boon>();
-            foreach (var b in BoonDef.All) if (!_run.ActiveBoons.Contains(b) && _run.BoonWorks(b)) pool.Add(b);
-            if (pool.Count > 0)
-            {
-                var pick = pool[Util.RandInt(0, pool.Count - 1)];
-                _run.ActiveBoons.Add(pick);
-                Stats.RecordBoon(BoonDef.Code(pick));
-            }
+            RandomDoctrine();
         }
         if (SaveGame.HasUnlock((int)MetaUnlock.StartArmor))
             foreach (var u in _run.Squad) u.Armor += 1;
+    }
+
+    /// One random doctrine the squad does not have yet.
+    void RandomDoctrine()
+    {
+        var pool = new List<Boon>();
+        foreach (var b in BoonDef.All) if (!_run.ActiveBoons.Contains(b) && _run.BoonWorks(b)) pool.Add(b);
+        if (pool.Count == 0) return;
+        var pick = pool[Util.RandInt(0, pool.Count - 1)];
+        _run.ActiveBoons.Add(pick);
+        Stats.RecordBoon(BoonDef.Code(pick));
+    }
+
+    /// The front half of the contracts that pay at the start. Their price is taken in EnterBarracks, or stays on the soldier.
+    void TakeOrder()
+    {
+        switch (_run.Contract)
+        {
+            case Contract.SupplyLine: _run.Intel += ContractDef.LoanIntel; break;
+            case Contract.StandingOrders: RandomDoctrine(); break;
+            case Contract.IssuedPlating:
+                foreach (var u in _run.Squad) { u.Armor += ContractDef.PlateArmor; u.Mobility = Math.Max(1, u.Mobility - ContractDef.PlateSlow); }
+                break;
+        }
     }
 
     // Lazily load the persisted unlocked-max Heat once (gated by NoPersist like all save I/O,
@@ -2136,6 +2158,7 @@ public partial class Game
         // C2: THE BOARD CURVE — decided from the CARD's objective, before the big-board remaps below
         // read the board size. Off in self-tests (they keep the board they set) and under BIGMAP.
         Mission.CurveMission = Mode == GameMode.Campaign ? n : 0;
+        (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
         if (EscortIsRescue && Objective == Objective.Escort) Objective = Objective.Rescue;
@@ -2290,6 +2313,7 @@ public partial class Game
             if (n <= 1)      { heatEnemy = 0; heatStat = 0; heatDmg = 0; }
             else if (n == 2) { heatEnemy /= 2; heatStat /= 2; heatDmg /= 2; }   // W6c: +1 dmg graces to 0 on m1-2 like the other deltas
         }
+        if (!Sightline.Heat.Eased(heat, n) && heat < 0) { heatEnemy = 0; heatStat = 0; }
         int enemyDelta = card.EnemyDelta + heatEnemy;
         // adaptive assist eases the force-wide enemy stat bump (base Heat only; 0 otherwise).
         int statDelta = card.StatDelta + heatStat - _run.AssistStatRelief;
@@ -2824,7 +2848,7 @@ public partial class Game
         _ => false,
     };
 
-    void EnterBarracks()
+    void EnterBarracks(string failed = null)      // failed: why the mission was lost while the run goes on (src/Game.Failed.cs)
     {
         // APEX W2: tutorial completion fallback — the first mission ended with steps still pending
         // (e.g. the player never set overwatch), so close it out and mark it seen (NoPersist-gated
@@ -2854,6 +2878,7 @@ public partial class Game
         {
             p.Carrying = p.CarriedBy = null;
             if (!p.Alive || !p.Downed || p.IsVip) continue;
+            if (failed != null) { LeaveBehind(p); continue; }      // nobody holds the field for the wounded
             p.Downed = false; p.Stabilized = false; p.DownedTurns = 0;
             p.Hp = 1;
             p.Wound = 3;
@@ -2871,9 +2896,9 @@ public partial class Game
         bool finished = _run.Mission >= Run.MaxMissions;
 
         // balance telemetry: this mission was just cleared (a win). A finished run also ends here.
-        TeleMissionWon();
+        if (failed == null) TeleMissionWon();
         Stats.EndVerbMission(Players);
-        Stats.EndMission(true, _turnCount, survivors, Enemies.Count(e => !e.Alive), "");
+        Stats.EndMission(failed == null, _turnCount, survivors, Enemies.Count(e => !e.Alive), failed ?? "");
 
         // reward for clearing the chosen deployment.
         // THE FORK PAYS: this used to be `foreach (var u in _run.Squad) u.Hp = u.MaxHp;` RIGHT HERE,
@@ -2881,19 +2906,20 @@ public partial class Game
         // `u.Hp`, so a full heal applied first meant a cleared SUPPLY node could not wound anybody
         // who walked off the field. The heal is now handed to the debrief, which applies it AFTER
         // the gauge. Same reward, one fewer hidden subsidy.
-        bool cardFullHeal = !finished && _run.CurrentCard != null && _run.CurrentCard.Reward == RewardKind.Heal;
+        bool cardFullHeal = failed == null && !finished && _run.CurrentCard != null && _run.CurrentCard.Reward == RewardKind.Heal;
 
         // DebriefSurvivors reads the just-played bench state (benched soldiers recover faster),
         // backfills the roster, then calls AutoDeploy() to set the DEFAULT deployment for next
         // mission (best healthy DeployCap; wounded benched). So Benched is now meaningful coming
         // out of the debrief — the player tunes it in the barracks; we must NOT clear it here.
-        PayMissionXp();
+        if (failed == null) PayMissionXp(); else PayNothing();
+        _run.LastFailed = failed != null;
         _run.DebriefSurvivors(cardFullHeal);
         Stats.RecordRoster(_run.Squad, _run.Mission);
         if (finished) Stats.EndRun(true, _run.Mission, "", _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
 
         // secondary objective (3.9): award bonus intel if the optional goal was met
-        if (Secondary != SecondaryKind.None)
+        if (failed == null && Secondary != SecondaryKind.None)
         {
             if (SecondaryAchieved())
             {
@@ -2913,7 +2939,7 @@ public partial class Game
         _lostGear.Clear();
         foreach (var name in _missionKia) _run.Report.Insert(0, $"KIA  {name}");
 
-        if (!finished && _run.CurrentCard != null && _run.CurrentCard.Reward == RewardKind.BonusPerk)
+        if (failed == null && !finished && _run.CurrentCard != null && _run.CurrentCard.Reward == RewardKind.BonusPerk)
             _run.AddBonusPerk();
 
         if (finished)
@@ -2953,25 +2979,31 @@ public partial class Game
             var clearedNode = _run.CurrentNode;
             int nodeIntel = clearedNode != null ? clearedNode.Intel : Run.OfferIntel(_run.CurrentCard, _run.Mission);
             int gained = nodeIntel + survivors;
-            if (_run.CurrentCard != null && _run.CurrentCard.ModName == "ONSLAUGHT") gained += 6;
-            int heatBonus = Sightline.Heat.IntelBonus(_run.HeatLevel);
-            gained += heatBonus;
-            // CONTRACT "HIGH STAKES": +50% mission Intel (the reward side of "no field-heal" above).
-            // Applied to the whole grant. Inert as None.
-            string stakesNote = "";
-            if (_run.Contract == Contract.HighStakes)
+            if (failed != null) _run.Report.Insert(0, $"{failed}: no pay, no XP. One more lost ends the run");
+            else
             {
-                int bonus = gained / 2;       // +50%, integer (floor) so it's deterministic
-                gained += bonus;
-                stakesNote = $"  (+{bonus} STAKES)";
+                if (_run.CurrentCard != null && _run.CurrentCard.ModName == "ONSLAUGHT") gained += 6;
+                int heatBonus = Sightline.Heat.IntelBonus(_run.HeatLevel);
+                gained += heatBonus;
+                // CONTRACT "HIGH STAKES": +50% mission Intel (the reward side of "no field-heal" above).
+                // Applied to the whole grant. Inert as None.
+                string stakesNote = "";
+                if (_run.Contract == Contract.HighStakes)
+                {
+                    int bonus = gained / 2;       // +50%, integer (floor) so it's deterministic
+                    gained += bonus;
+                    stakesNote = $"  (+{bonus} STAKES)";
+                }
+                if (_run.Contract == Contract.SupplyLine) { gained = Math.Max(0, gained - ContractDef.LoanBack); stakesNote = $"  (-{ContractDef.LoanBack} SUPPLY LINE)"; }
+                _run.Intel += gained;
+                Stats.RecordIntel(gained, heatBonus);   // FUL-13 intel cash-flow (+ the heat-bonus share)
+                string heatNote = heatBonus > 0 ? $"  (+{heatBonus} HEAT {_run.HeatLevel})" : "";
+                heatNote += stakesNote;
+                _run.Report.Insert(0, $"Recovered {gained} intel{heatNote}  (total {_run.Intel})");
             }
-            _run.Intel += gained;
-            Stats.RecordIntel(gained, heatBonus);   // FUL-13 intel cash-flow (+ the heat-bonus share)
-            string heatNote = heatBonus > 0 ? $"  (+{heatBonus} HEAT {_run.HeatLevel})" : "";
-            heatNote += stakesNote;
-            _run.Report.Insert(0, $"Recovered {gained} intel{heatNote}  (total {_run.Intel})");
             _run.GenerateOffers(_run.Mission + 1);
-            _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
+            if (failed == null && !(_run.Contract == Contract.StandingOrders && _run.Mission <= ContractDef.OrdersSkip)) _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
+            else _run.BoonOffer.Clear();
             OpenBarracks();
             // The mission is won and paid for in `_run`, so it goes on disk NOW. This used to wait for the
             // next mission start, and closing the window over the shop cost the player the whole mission.
@@ -2982,7 +3014,7 @@ public partial class Game
                 _run.AtBarracks = true;
                 SaveGame.Save(_run);
             }
-            Audio.Play("win");
+            Audio.Play(failed == null ? "win" : "lose");
         }
     }
 
@@ -4117,6 +4149,7 @@ public partial class Game
         // requires !CaptiveLocked — an unwinnable, unlosable soft-lock. Guard the funnel itself.
         if (u == Vip && CaptiveLocked || WardStops(u)) return;
         u.LastDotSource = label;   // W2: KillUnit's attribution fallback (a DoT death buckets under its cause, not "?")
+        dmg = WardHolds(u, dmg);
         u.Hp -= dmg;
         u.Flash = 1f;
         Fx.Burst(u.Pos, col, 8, 130f, 0.4f, 3f, true);
@@ -4299,7 +4332,7 @@ public partial class Game
             dmg = Combat.HardenedReduce(u, dmg, crit: false);
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
             u.LastDotSource = "BARREL";   // W2: attribution fallback (BarrelShotAnim isn't a Shot/GrenadeAnim, so killer is anim-less)
-            u.Hp -= dmg; u.Flash = 1f; u.FlinchAnim = 1f;
+            dmg = WardHolds(u, dmg); u.Hp -= dmg; u.Flash = 1f; u.FlinchAnim = 1f;
             if (_barrelCreditTeam == Team.Player) XpTouch(_barrelCreditUnit, u);
             var kick = u.Pos - center;
             if (kick.LengthSquared() > 0.01f) u.Recoil = Vector2.Normalize(kick) * 8f;
@@ -4666,6 +4699,7 @@ public partial class Game
         // intentional VIP-solo win (pinned by DEATHTEST).
         if (Objective == Objective.Rescue && CaptiveLocked && !alivePlayers.Any(p => !p.IsVip))
         {
+            if (CanPullOut) { PullOut("CAPTIVE ABANDONED"); return; }
             if (TryReinforcements()) return;
             if (Aboard.Count > 0) { LoseWithSurvivors("CAPTIVE ABANDONED", "the captive left behind"); return; }
             LoseRun("CAPTIVE ABANDONED", $"Every soldier fell with the captive still caged on mission {_run.Mission}."); return;
@@ -4695,7 +4729,7 @@ public partial class Game
         }
         else if (Objective == Objective.Escort) // get the VIP to extraction; losing it is a wipe
         {
-            if (Vip == null || !Vip.Alive) { LoseRun("VIP LOST", $"The asset was lost on mission {_run.Mission}."); return; }
+            if (Vip == null || !Vip.Alive) { AssetDied("VIP LOST", "asset"); return; }
             if (EvacZone.Contains((Vip.X, Vip.Y))) EnterBarracks();
         }
         else if (Objective == Objective.Rescue) // free the captive, then walk it to extraction
@@ -4705,7 +4739,7 @@ public partial class Game
             // (every damage path is guarded now, but guards can regress) left the mission with no
             // reachable win OR loss — the soft-lock. Never let a dead asset stall the run.
             if (Vip == null || !Vip.Alive)
-            { LoseRun("CAPTIVE LOST", $"The captive died on mission {_run.Mission}."); return; }
+            { AssetDied("CAPTIVE LOST", "captive"); return; }
             // (no Vip null-check: the guard above returns on a null/dead captive)
             if (!CaptiveLocked && EvacZone.Contains((Vip.X, Vip.Y))) EnterBarracks();
         }
@@ -4743,7 +4777,7 @@ public partial class Game
         // for a first-time player it is the single most run-ending moment in the game, so RECRUIT
         // spends the one-time checkpoint there instead.
         int ckMin = _run != null && Sightline.Heat.IsRecruit(_run.HeatLevel) ? 1 : 3;
-        if (_run == null || _run.CheckpointUsed || _run.Mission < ckMin) return false;
+        if (_run == null || _run.CheckpointUsed || _run.Mission < ckMin || Sightline.Heat.LastSquad(_run.HeatLevel)) return false;
         _run.CheckpointUsed = true;
 
         // fresh emergency squad: deploy as many rookies as this mission fields (fall back to the
@@ -4896,7 +4930,7 @@ public partial class Game
     public const int BaseSightRange = 9;   // spotted at range -> Suspicious (4.2: down from 12)
     public const int BaseAlertRange = 4;   // spotted up close -> straight to Alert (no grace turn)
     public const int BaseRevealRange = 3;  // 4.4: stepping this close to an ACTIVE foe auto-breaks concealment
-    int ContactTighten => Heat.TighterContact(_run?.HeatLevel ?? 0) ? 1 : 0;
+    int ContactTighten => Heat.TighterContact(_run?.HeatLevel ?? 0) ? 1 : -Heat.Sight(_run?.HeatLevel ?? 0);
     public int SightRange  => Math.Max(1, BaseSightRange  - ContactTighten);
     public int AlertRange  => Math.Max(1, BaseAlertRange  - ContactTighten);
     public int RevealRange => Math.Max(1, BaseRevealRange - ContactTighten);
@@ -7036,7 +7070,7 @@ public partial class Game
         // heat stat was hard-zeroed on all nine rungs. Reading the DEPTH restores the campaign's
         // behaviour exactly (DepthFor(n) == n there) and gives the modes the dial they asked for.
         int waveDepth = Mission.DepthFor(_run.Mission);
-        int waveHeatStat = Sightline.Heat.StatDelta(_run.HeatLevel);
+        int waveHeatStat = _run.HeatLevel < 0 && !Sightline.Heat.Eased(_run.HeatLevel, _run.Mission) ? 0 : Sightline.Heat.StatDelta(_run.HeatLevel);
         if (waveDepth <= 1) waveHeatStat = 0;
         else if (waveDepth == 2) waveHeatStat /= 2;
         int want = 1 + waveDepth / 2 + (HoldLive ? _waveOwed : 0);
@@ -7135,7 +7169,7 @@ public partial class Game
         if (!PressureClockObjective()) { Pressure = 0; Combat.PressureAim = 0; return; }
         int rung = PressureRungFor(PressureTurn);
         // scale the aim bias up a touch with Heat so the clock keeps teeth on harder rungs
-        int heatBump = _run != null && _run.HeatLevel >= 4 ? 1 : 0;
+        int heatBump = !Heat.On && _run != null && _run.HeatLevel >= 4 ? 1 : 0;      // no card ever named it
         Combat.PressureAim = rung * (PressureAimPerRung + heatBump);
         if (rung > Pressure)
         {
@@ -7218,7 +7252,7 @@ public partial class Game
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
         foreach (var e in Enemies) if (e.Alive) { BeginEnemyUnitTurn(e); TickStatuses(e); }
-        _aiUnits = AliveEnemies().Where(e => e.Active && !Warded(e)).ToList();  // dormant/suspicious pods don't act
+        _aiUnits = AliveEnemies().Where(e => e.Active && !(RelayStage && e == Hvt)).ToList();  // dormant/suspicious pods don't act
         // UNDERTOW W4 — sequenced coordination: act SETUP verbs before FINISHERS. A SAPPER breach or a
         // STRIKER/adjacent shove EXPOSES a soldier; ordering those units first lets the incremental focus
         // recompute in PickNext collapse the pod onto the freshly-exposed target THIS SAME turn. Stable

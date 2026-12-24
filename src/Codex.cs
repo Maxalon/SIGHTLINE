@@ -246,7 +246,7 @@ public static class Codex
         }
         Add("CONCEALMENT", "AMBUSH",
             $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +
-            $"Stepping within {Game.BaseRevealRange} tiles of an alert foe (heat's SHORT FUSE tightens this by one) — or any loud act — breaks stealth. " +
+            $"Stepping within {Game.BaseRevealRange} tiles of an alert foe ({Heat.SightNote}) — or any loud act — breaks stealth. " +
             $"The first shot from hiding is an AMBUSH: +{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit.");
         Add("REACTIONS", "OVERWATCH",
             $"OVERWATCH fires on the first mover in sight, at -10 aim. Press it twice to watch all round, or click a tile to " +
@@ -257,7 +257,7 @@ public static class Codex
             "drop overwatch and shoot wild, then rally. Finishing one pod beats winging two.");
         Add("PRESSURE", "CLOCK",
             $"On camp-friendly objectives (Eliminate / Hack / Decapitate) turtling is taxed: {Game.PressureGrace} grace turns, " +
-            $"then enemy aim climbs +{Game.PressureAimPerRung} per rung (+{Game.PressureAimPerRung + 1} at heat 4+) every {Game.PressureStep} turns " +
+            $"then enemy aim climbs +{Game.PressureAimPerRung} per rung{(Heat.On ? "" : $" (+{Game.PressureAimPerRung + 1} at heat 4+)")} every {Game.PressureStep} turns " +
             $"(max {Game.PressureMax} rungs), with reinforcements from rung 2. Advance.");
         Add("GRAZE", "SAFETY NET",
             $"A shot that misses by {Combat.GrazeBand} or less GRAZES: minimum damage, no crit — never nothing. " +
@@ -517,7 +517,7 @@ public static class Codex
         e.Add(new CodexEntry { Title = "MARKED", Code = $"+{Combat.MarkAim} AIM",
             Desc = $"Painted by a sharpshooter: every squad member gains +{Combat.MarkAim} aim against this foe until the marker's next turn (a HEADHUNTER's mark adds +{Combat.HeadhunterMarkCrit} crit)." });
         e.Add(new CodexEntry { Title = "CONCEALED", Code = "HIDDEN",
-            Desc = $"The squad is unseen; pods cannot escalate by sight. Broken by any loud act or stepping within {Game.BaseRevealRange} tiles (one less under heat's SHORT FUSE) of an alert foe — the breaking shot is an AMBUSH (+{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit)." });
+            Desc = $"The squad is unseen; pods cannot escalate by sight. Broken by any loud act or stepping within {Game.BaseRevealRange} tiles ({Heat.SightNote}) of an alert foe — the breaking shot is an AMBUSH (+{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit)." });
         return e;
     }
 
@@ -549,7 +549,7 @@ public static class Codex
         Objective.Hack       => "Reach the terminal and hold it to hack it down (goes loud).",
         Objective.Escort     => "Walk a fragile VIP to extraction alive — losing it fails the mission.",
         Objective.Sabotage   => "Plant demolition charges on all three sites (goes loud).",
-        Objective.Rescue     => "Free the caged captive, then escort it to extraction.",
+        Objective.Rescue     => Game.FailForward ? "Free the caged captive, then escort it to extraction. If it dies the mission fails: no pay, no doctrine. A second lost mission ends the run." : "Free the caged captive, then escort it to extraction.",
         Objective.Defend     => "Hold out for a set number of turns as reinforcement waves spawn.",
         Objective.Decapitate => "Kill the marked high-value target; peel its bodyguards first.",
         Objective.Steal      => "Grab the loot mid-field and carry it out through the extraction - pass it if you must.",

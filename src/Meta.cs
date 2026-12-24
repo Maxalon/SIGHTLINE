@@ -34,6 +34,16 @@ public enum MetaUnlock
 /// Pure data + helpers — no disk I/O (that's SaveGame) and no game state.
 public static class MetaProg
 {
+    /// SIGHTLINE_METAGIFTS=1: SUPPLY LINE, STANDING ORDERS and ISSUED PLATING are given to every run for nothing, as before.
+    public static bool Gifts;
+    /// The contract an unlock puts on the draft's table (None: the unlock does something else).
+    public static Contract OrderOf(MetaUnlock u) => Gifts ? Contract.None : u switch
+    {
+        MetaUnlock.StartIntel => Contract.SupplyLine, MetaUnlock.StartBoon => Contract.StandingOrders,
+        MetaUnlock.StartArmor => Contract.IssuedPlating, _ => Contract.None,
+    };
+    static string OrderDesc(MetaUnlock u) => ContractDef.Desc(OrderOf(u)) is var d ? $"New contract: {char.ToLowerInvariant(d[0])}{d[1..]}." : "";
+
     // The full unlock list, in display order (== ordinal order).
     public static readonly MetaUnlock[] AllUnlocks =
     {
@@ -152,9 +162,9 @@ public static class MetaProg
 
     public static string UnlockDesc(MetaUnlock u) => u switch
     {
-        MetaUnlock.StartIntel => "Every campaign run starts with +15 Intel.",
-        MetaUnlock.StartBoon  => "Start each campaign run with one random boon active.",
-        MetaUnlock.StartArmor => "Every founding-squad soldier starts with +1 Armor.",
+        MetaUnlock.StartIntel => !Gifts ? OrderDesc(u) : "Every campaign run starts with +15 Intel.",
+        MetaUnlock.StartBoon  => !Gifts ? OrderDesc(u) : "Start each campaign run with one random boon active.",
+        MetaUnlock.StartArmor => !Gifts ? OrderDesc(u) : "Every founding-squad soldier starts with +1 Armor.",
         MetaUnlock.CrossTraining   => "Draft recruits may carry an alternate class-legal weapon.",
         MetaUnlock.Quartermaster   => "The requisition slate offers one extra item each barracks.",
         MetaUnlock.StandingReserve => "The draft can recall a third veteran from the reserve.",
@@ -166,9 +176,9 @@ public static class MetaProg
 
     public static int UnlockCost(MetaUnlock u) => u switch
     {
-        MetaUnlock.StartIntel => 40,
-        MetaUnlock.StartBoon  => 70,
-        MetaUnlock.StartArmor => 90,
+        MetaUnlock.StartIntel => Gifts ? 40 : 50,
+        MetaUnlock.StartBoon  => Gifts ? 70 : 50,
+        MetaUnlock.StartArmor => Gifts ? 90 : 50,
         MetaUnlock.CrossTraining   => 50,
         MetaUnlock.Quartermaster   => 35,
         MetaUnlock.StandingReserve => 45,

@@ -10,6 +10,9 @@ namespace Sightline;
 //      the ward, one in each lesser place, and each has to be cut with the charge verb.
 //   2  With the second relay the ward falls. The boss and its retinue wake and come out.
 //
+//      The ward comes back WardBack times on the way down, for one round each: no blow takes more than that share,
+//      and until the player's next turn nothing hurts the boss, which goes on fighting. SIGHTLINE_WARDBACK=0: never.
+//
 // The force is the one the finale always had. The relays reuse SABOTAGE's sites, so the verb, its key, its
 // noise, its markers and a CUSTODIAN's re-arm all work unchanged. Needs three places, else one stage.
 public partial class Game
@@ -21,7 +24,25 @@ public partial class Game
     int _wardFell;           // the turn stage 2 began, 0 while the ward holds
     public bool RelayStage => _relays && _wardFell == 0;
     public bool StagedFinale => _relays;
-    public bool Warded(Unit u) => u != null && RelayStage && u == Hvt;
+    public static int WardBack = 2;
+    int _wardBacks;          // how often it has come back
+    bool _shell;             // it is back, until the player's next turn
+    public bool WardIsBack => _shell;
+    static string WardBackLine => WardBack > 0 ? $" Its ward comes back {(WardBack == 1 ? "once" : WardBack == 2 ? "twice" : WardBack + " times")} on the way down, for a round." : "";
+    public bool Warded(Unit u) => u != null && (RelayStage || _shell) && u == Hvt;
+
+    /// What `dmg` really takes from this unit, and the ward coming back when it reaches the next mark.
+    internal int WardHolds(Unit u, int dmg)
+    {
+        if (!_relays || RelayStage || _shell || u != Hvt || _wardBacks >= WardBack || dmg <= 0) return dmg;
+        int mark = Math.Max(1, u.MaxHp * (WardBack - _wardBacks) / (WardBack + 1));
+        if (u.Hp - dmg > mark || u.Hp < mark) return dmg;
+        _shell = true; _wardBacks++;
+        ShowBanner("THE WARD IS BACK", true, Audio.CueFor(Audio.GameEvent.Contact));
+        BannerSub = "nothing hurts it until your next turn";
+        Fx.Burst(u.Pos, Pal.Suspect, 24, 220f, 0.6f, 4f, true);
+        return u.Hp - mark;
+    }
 
     /// The pressure clock taxes sitting still. Walking to the relays is not that: it starts with stage 2.
     int PressureTurn => !_relays ? _turnCount : RelayStage ? 0 : _turnCount - _wardFell;
@@ -45,6 +66,7 @@ public partial class Game
     /// The round after the second relay, as the player's turn begins.
     void WardFalls()
     {
+        _shell = false;
         if (!RelayStage || !_failing) return;
         _failing = false; _wardFell = Math.Max(1, _turnCount);
         ShowBanner($"THE WARD IS DOWN - KILL THE {Run.FinaleBossName(Combat.MissionFaction).ToUpperInvariant()}", true, Audio.CueFor(Audio.GameEvent.Contact));

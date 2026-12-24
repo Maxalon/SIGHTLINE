@@ -46,7 +46,7 @@ public static partial class Renderer
     /// The ward around the finale's boss while its relays stand, once a soldier can see it.
     static void DrawWard(Game g)
     {
-        if (!g.RelayStage || g.Hvt == null || !g.Hvt.Alive || !Vision.Shows(g.Hvt)) return;
+        if (g.Hvt == null || !g.Warded(g.Hvt) || !g.Hvt.Alive || !Vision.Shows(g.Hvt)) return;
         var c = Util.TileCenter(g.Hvt.X, g.Hvt.Y); float t = (float)Now(), r = Cfg.Tile * 0.62f;
         // failing: the ring comes apart, short pieces flickering out of step
         bool fails = g.WardFailing; float arc = fails ? 20 : 42;

@@ -947,7 +947,8 @@ public partial class Game
             // escalation. It also removes the finding that sent this wave here: at 3 bodies the force
             // was ONE pod 40/40 builds and ONE archetype 38/40 (SIGHTLINE_MODEFORCEPROBE); at 4 it is
             // 0/40 and 4/40.
-            if (b0 != 4 || b4 != 6 || b8 != 8) fails.Add($"skirmishHeadcountMoved({b0}/{b4}/{b8}, expected 4/6/8)");
+            // December 2026: the ladder of src/Heat.cs adds one body by rung 4 and three by rung 8 (it was two and four), so 4/5/7.
+            if (b0 != 4 || b4 != 5 || b8 != 7) fails.Add($"skirmishHeadcountMoved({b0}/{b4}/{b8}, expected 4/5/7)");
             Console.WriteLine($"MODETEST skirmish h0 roster over 50 builds: {string.Join("/", seen.OrderBy(c => c))}  pods-of-3 in {podOf3Builds}/50  bodies h0={b0} h4={b4} h8={b8}");
 
             // (9) THE DAILY HAS A FACTION, AND THE SAME STAMP DEALS THE SAME FORCE.

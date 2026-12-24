@@ -989,6 +989,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 case Objective.Defend: objTxt = $"DEFEND {Math.Min(g.Turn, Game.DefendTurns)}/{Game.DefendTurns}"; objCol = Pal.Accent; break;
                 case Objective.Decapitate when g.RelayStage:
                     objTxt = g.WardFailing ? "WARD FAILING - GET READY" : $"1/2  CUT THE RELAYS {g.SabotageBlown.Count}/{g.SabotageSites.Count}"; objCol = Pal.Accent; break;
+                case Objective.Decapitate when g.WardIsBack: objTxt = "2/2  THE WARD IS BACK"; objCol = Pal.Suspect; break;
                 case Objective.Decapitate:
                     // W4 GUARDED HVT: read the guarded state at a glance — danger-red "HVT GUARDED"
                     // while a bodyguard shields it (peel the guards first), gold "HVT EXPOSED" once
@@ -4818,7 +4819,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // all upside. They are not offered until item F redesigns them. The enum is append-only.
     static readonly Contract[] RetiredDraftContractCards =
         { Contract.None, Contract.IronVeterans, Contract.HighStakes, Contract.Spearhead };
-    public static Contract[] DraftContractCards => MetaProg.VeteranReserve ? AllDraftContractCards : RetiredDraftContractCards;
+    /// The contracts this profile's WAR ROOM has opened (MetaProg.OrderOf), dealt after the others. Game.BeginDraft fills it.
+    public static readonly System.Collections.Generic.List<Contract> DraftOrders = new();
+    public static Contract[] DraftContractCards => (MetaProg.VeteranReserve ? AllDraftContractCards : RetiredDraftContractCards).Concat(DraftOrders).ToArray();
 
     /// The contract card's width and the row's content height, measured through the real font at
     /// the live UI scale. Shared by the renderer and by CHROMETEST — the stack needs the height
@@ -4827,6 +4830,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static int DraftContractCardW()
         => Math.Min(222, (Cfg.ScreenW - 48 - (DraftContractCards.Length - 1) * DraftContractGap)
                          / DraftContractCards.Length);
+    /// Seven cards on the row leave 15 letters too little room at 120% text.
+    public static int DraftContractNameFs(Contract c)
+    {
+        int fs = 16;
+        while (fs > 12 && Cfg.Measure(ContractDef.Name(c), fs, 1f).X > DraftContractCardW() - 22) fs--;
+        return fs;
+    }
     public static int DraftContractH()
     {
         int ccw = DraftContractCardW();
@@ -5293,7 +5303,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             PanelShadow(r, 1f);
             Raylib.DrawRectangleRounded(r, 0.10f, 8, sel ? Pal.RGBA(14, 34, 44) : (hover ? Pal.RGBA(24, 34, 46) : Pal.Panel));
             Raylib.DrawRectangleLinesEx(r, sel ? 3f : 1.5f, sel ? Pal.Accent : (hover ? Pal.Friend : Pal.PanelBd));
-            Cfg.Text(ContractDef.Name(c), new Vector2((int)r.X + 12, (int)r.Y + 8), 16, 1f, sel ? Pal.Accent : Pal.Txt);
+            Cfg.Text(ContractDef.Name(c), new Vector2((int)r.X + 12, (int)r.Y + 8), DraftContractNameFs(c), 1f, sel ? Pal.Accent : Pal.Txt);
             foreach (var (line, dy) in WrapLines(ContractDef.Desc(c), ccw - 22, 12, 0))
                 Cfg.Text(line, new Vector2((int)r.X + 12, (int)r.Y + 30 + dy), 12, 1f, Pal.TxtDim);
             // STANDARD card is the implicit opt-out: still clickable (deselects back to None), but
@@ -5425,8 +5435,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
 
-        string title = $"MISSION {run.Mission} COMPLETE";
-        Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 38, 1f).X / 2, y + 26), 38, 1f, Pal.Good);
+        string title = $"MISSION {run.Mission} {(run.LastFailed ? "FAILED" : "COMPLETE")}";
+        Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 38, 1f).X / 2, y + 26), 38, 1f, run.LastFailed ? Pal.Foe : Pal.Good);
         bool bRecruit = Sightline.Heat.IsRecruit(run.HeatLevel);
         string sub = run.HeatLevel > 0 || bRecruit
             ? $"BARRACKS - SQUAD DEBRIEF   |   INTEL {run.Intel}   |   {Sightline.Heat.Label(run.HeatLevel)}"
@@ -6044,6 +6054,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         string title = g.ArmoryMode && Gear.Slots ? "LOADOUT" : "REQUISITION";
         Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 36, 1f).X / 2, y + 24), 36, 1f, Pal.Accent);
+        if (run.LastFailed && run.Report.Count > 0)      // the first screen after a lost mission says so (Game.EnterBarracks puts the line on top)
+        {
+            string lost = $"MISSION {run.Mission} FAILED  -  {run.Report[0]}";
+            Cfg.Text(lost, new Vector2(x + w / 2 - (int)Cfg.Measure(lost, 13, 1f).X / 2, y + 7), 13, 1f, Pal.Foe);
+        }
         // W9: the salvage bank shares the header — the slate re-roll below spends it (not Intel)
         string intel = $"INTEL AVAILABLE: {run.Intel}   |   SALVAGE: {g.BarracksSalvage}";
         Cfg.Text(intel, new Vector2(x + w / 2 - (int)Cfg.Measure(intel, 16, 1f).X / 2, y + 66), 16, 1f, Pal.Good);
@@ -7011,7 +7026,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // x+40, so anything longer paints past the panel border (measured — the first draft clipped).
     static readonly (string head, string body)[] RecruitLines =
     {
-        ("LIGHTER OPPOSITION", "One fewer hostile; each -1 HP and aim"),
+        ("LIGHTER OPPOSITION", Sightline.Heat.On ? $"To mission {Sightline.Heat.EasedTo}: one fewer hostile, each -1 HP and aim" : "One fewer hostile; each -1 HP and aim"),
         ("LONGER LAST LIGHT",  "A downed soldier holds 5 turns, not 3"),
         ("EARLY CHECKPOINT",   "The checkpoint is open from mission 1"),
     };

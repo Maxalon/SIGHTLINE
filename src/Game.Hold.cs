@@ -32,6 +32,7 @@ public partial class Game
     public string ZoneRule =>
         HoldLive ? $"Keep a soldier in the zone. A round with no hostile in it counts; {HoldNeed} win. A round with only hostiles in it costs ground; {GroundMax} lose."
         : RelayStage ? "Cut both relays with the CUT action. The target cannot be hurt until the round after the second one."
+        : StagedFinale && WardBack > 0 ? "Kill it." + WardBackLine
         : null;
 
     void SetHold()
@@ -83,7 +84,8 @@ public partial class Game
     {
         if (HeldRounds >= HoldNeed) { EnterBarracks(); return true; }
         if (!HoldLost) return false;
-        if (!TryReinforcements()) LoseRun("GROUND LOST", $"The position was overrun on mission {_run.Mission}.");
+        if (CanPullOut) PullOut("GROUND LOST");
+        else if (!TryReinforcements()) LoseRun("GROUND LOST", $"The position was overrun on mission {_run.Mission}.");
         return true;
     }
 

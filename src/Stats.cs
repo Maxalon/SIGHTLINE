@@ -1654,6 +1654,7 @@ public static class Stats
                 rowsOut = string.Join(",", Sightline.Upgrades.Out.OrderBy(i => i)),
                 armorCap = Sightline.Combat.ArmorCap,
                 late = $"{Sightline.Mission.EarlyCut}:{string.Join(",", Sightline.Mission.LateHp)}",
+                contract = Environment.GetEnvironmentVariable("SIGHTLINE_CONTRACT") ?? "", ladder = Sightline.Heat.On, metaGifts = MetaProg.Gifts, heatRow = Sightline.Heat.Row?.Desc ?? "", failForward = Sightline.Game.FailForward, wardBack = Sightline.Game.WardBack,
                 botPlan = string.Join(",", Sightline.Game.Plan),
                 botRandom = string.Join(",", Sightline.Game.ByDice),
                 botTagWeight = Sightline.Game.TagWeight,

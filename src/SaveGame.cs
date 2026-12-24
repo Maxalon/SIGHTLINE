@@ -877,6 +877,7 @@ public static partial class SaveGame
             Stores = r.Stores.Count > 0 ? r.Stores.ConvertAll(id => (int)id) : null,
             PrepFaction = (int)r.PrepFaction,
             CheckpointUsed = r.CheckpointUsed,
+            MissionsLost = r.MissionsLost,
             Contract = (int)r.Contract,
             PendingSalvageReward = r.PendingSalvageReward,
             StartHeatEnc = Heat.Clamp(r.StartHeat) + 2,   // P18: +2 so 0 == "absent" (Recruit is -1)
@@ -893,7 +894,7 @@ public static partial class SaveGame
             };
         if (r.AtBarracks)
         {
-            var b = dto.Barracks = new BarracksDto { Report = new List<string>(r.Report), Boons = r.BoonOffer.ConvertAll(x => (int)x) };
+            var b = dto.Barracks = new BarracksDto { Failed = r.LastFailed, Report = new List<string>(r.Report), Boons = r.BoonOffer.ConvertAll(x => (int)x) };
             foreach (var o in r.PendingPerks)
                 b.Perks.Add(new PerkOfferDto { Unit = r.Squad.IndexOf(o.Unit), A = (int)o.A, B = (int)o.B, C = (int)o.C, HasC = o.HasC, Bonus = o.Bonus, Seed = o.Seed });
             foreach (var o in r.PendingSpecs)
@@ -905,7 +906,7 @@ public static partial class SaveGame
     static void ReadBarracks(Run r, BarracksDto b)
     {
         if (b == null) return;
-        r.AtBarracks = true;
+        r.AtBarracks = true; r.LastFailed = b.Failed;
         if (b.Report != null) r.Report = b.Report.FindAll(x => x != null);
         foreach (int v in b.Boons ?? new()) if (Array.IndexOf(BoonDef.All, (Boon)v) >= 0) r.BoonOffer.Add((Boon)v);      // the enum is frozen: newer doctrines are rows only
         Unit At(int i) => i >= 0 && i < r.Squad.Count ? r.Squad[i] : null;
@@ -971,6 +972,7 @@ public static partial class SaveGame
         AddUps(r.Doctrines, dto.Doctrines ?? dto.ActiveBoons?.ConvertAll(b => UpIds.BoonBase + b), UpKind.Doctrine);
         foreach (int v in dto.Stores ?? new()) if (v > 0 && v <= ushort.MaxValue && Gear.Is((UpId)v)) r.Stores.Add((UpId)v);
         r.PrepFaction = EnumOr(dto.PrepFaction, Faction.None);   // append-only: old saves default 0 == Faction.None
+        r.MissionsLost = Math.Max(0, dto.MissionsLost);      // append-only: old saves default 0
         r.CheckpointUsed = dto.CheckpointUsed;      // append-only: old saves default false
         r.Contract = EnumOr(dto.Contract, Contract.None);        // append-only: old saves default 0 == Contract.None
         r.PendingSalvageReward = dto.PendingSalvageReward;   // append-only: FUL-10 event salvage claim (old saves default 0)
@@ -1067,6 +1069,7 @@ public static partial class SaveGame
         public List<int> Doctrines;             // append-only: UpId keys. Null = an older save: read ActiveBoons.
         public List<int> Stores;                // append-only: UpId keys of gear nobody wears, duplicates allowed (old saves null)
         public int PrepFaction;   // append-only: faction COUNTER-PREP bought (old saves default 0 == None)
+        public int MissionsLost;      // append-only: missions lost with the run going on (old saves default 0)
         public bool CheckpointUsed;   // append-only: the one-time REINFORCEMENTS redeploy spent (old saves default false)
         public int Contract;   // append-only: W6 run contract (old saves default 0 == Contract.None)
         public int PendingSalvageReward;   // append-only: FUL-10 event salvage awaiting the run-end commit (old saves default 0)
@@ -1086,6 +1089,7 @@ public static partial class SaveGame
     internal class BarracksDto
     {
         public List<string> Report = new();
+        public bool Failed;                 // append-only: the mission was lost, the run was not
         public List<PerkOfferDto> Perks = new();
         public List<SpecOfferDto> Specs = new();
         public List<int> Boons = new();
@@ -1385,7 +1389,7 @@ public static partial class SaveGame
         (typeof(Faction),       0x4C8FFBCFu),
         (typeof(Spec),          0xD1E12AEDu),
         (typeof(Scar),          0xB165F9D9u),
-        (typeof(Contract),      0x9EC11430u),
+        (typeof(Contract),      0xDE2C70A4u),   // + SupplyLine StandingOrders IssuedPlating (appended at the END)
         (typeof(UpId),          0xB91027BEu),   // the one upgrade key; Perk, Boon, WeaponMod and Spec above are frozen
         (typeof(MetaUnlock),    0xE19D7A3Au),   // P18: +CombatTrials,DeepReserve,DeepStores (appended at the END)
         (typeof(RewardKind),    0x388AFEA8u),   // persisted as CardDto.Reward (raw int)

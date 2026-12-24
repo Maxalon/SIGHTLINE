@@ -1581,6 +1581,9 @@ ELITE node — and once more, unavoidably, on the way to the boss.**
 
 ## 5.6 What a RUNG promises (decided 2026-09-04, PARALLAX wave P23 "THE APEX BITES")
 
+> The rungs themselves changed in December 2026: §5.8. What this section decides about them still holds; its
+> numbers belong to the old table (`SIGHTLINE_LADDER=0`).
+
 Same contract as §5, §5.2, §5.3, §5.4 and §5.5: on the record, alternatives named, cost stated.
 
 **The finding.** The heat selector renders a ladder of ten rungs and, beside each, the sentence it
@@ -1750,3 +1753,37 @@ tree rather than inherited:**
 a 96/96-chunk 1,920/1,920-leg reproduction of P23's own archive — and `SIGHTLINE_FORCETEST` leg (H)
 goes red when any part of the trim fails to reach the board. Round: `docs/measurements/p24/`; detail
 `docs/DEVLOG.md` §P24.
+
+## 5.8 The ladder, the lost mission and the meta (decided 2026-12-24)
+
+Numbers, method and what missed its target: `docs/measurements/ladder-2026-12/README.md`.
+
+**A rung has one job: to be a little harder than the one below, for the same player.** The old ladder had a rung that
+cost nothing (4), two cliffs (3 and 6), and a top nobody won, because eight rungs together put four bodies, four stat
+points, a damage point and "no recruits" on missions 2 to 4. Priced one at a time, a body or a damage point costs a
+planning player 12 to 16 wins in 100, a stat point 6, "no recruits" 33. A higher AI tier, a longer enemy sight, no
+ambush, longer wounds and more grenades cost nothing measurable. So the rungs that only had a rule now carry a price
+beside it, and the pressure sits later in the run (HP from mission 7), where the squad has the tools to answer.
+
+- **The card is written from the numbers** (`Heat.Words`), so a rung cannot say one thing and do another. SHORT FUSE
+  promised that enemies spot you sooner and shortened their sight. Two things heat did from rung 4 without a card saying so are gone
+  or named.
+- **Bodies are the last resort**: three over eight rungs, not four.
+- **STEAL is chased by single pursuers at every heat.** With pairs it was the one objective that decided runs.
+
+- **RECRUIT eases missions 1 to 6 only.** It is there to learn the game in; to the end of the run it won three first runs in five.
+
+**A mission can be lost without the run.** The captive dies, everyone leaves without the captive or the drive, or the
+ground of a DEFEND falls, and somebody still stands: the squad pulls out, the bleeding are left behind, and there is no
+intel, no experience, no doctrine. A wipe is still a wipe, with one emergency squad, and the last mission has to be won.
+Why: such a loss was one bad turn at the end of an otherwise good run, and the run ended with a full squad alive.
+**Once a run.** Without a limit a strong squad could stand aside in every DEFEND and walk into the finale; the bots never
+try that. In honest runs a second lost mission was survived in at most 0.6% of campaigns, so the limit costs nothing.
+Rejected: paying half (then losing on purpose is a plan), and spending the emergency squad (it replaced living veterans with recruits).
+
+**The finale's ward comes back twice**, at two thirds and one third of the boss's health, until the player's next turn.
+The kill was one volley. More health would have been the same volley twice; this gives the boss and its retinue two turns
+to answer and the squad two to move.
+
+**Meta gives options, not strength.** Three WAR ROOM unlocks were plain gifts to every later run. They are now contracts
+at the draft with a price each, one a run, against STANDARD and the old contracts. Who owned one owns the contract.

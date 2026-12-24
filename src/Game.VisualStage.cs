@@ -9,7 +9,8 @@ public partial class Game
     /// SIGHTLINE_STAGE=<a,b,...> (screenshots only): put a big board into the states that need looking at.
     ///   place      the squad walks to the main place, scanning on the way      goal   to the first objective
     ///   foes       the nearest pod, awake, a few tiles from the squad          smoke / fire   clouds on both
-    ///   held contested taken      the DEFEND zone                              failing stage2   the finale's ward
+    ///   held contested taken      the DEFEND zone                              failing stage2 wardback   the finale's ward
+    ///   lost       the captive dies: the barracks after a mission that failed
     ///   hunt       a pod that has lost the squad and is after its last known position
     ///   search     that pod, awake and in sight, with the wrong idea        empty  the first soldier has no shot
     ///   patrol noise   the nearest pod, unaware, walking its beat or after a sound
@@ -95,10 +96,15 @@ public partial class Game
                 HeldRounds = 2; GroundLeft = s == "taken" ? 1 : 2;
                 break;
             }
-            case "failing": case "stage2":
+            case "lost":       // the captive dies with the first soldier down: MISSION FAILED, the run goes on
+                squad[0].Downed = true; squad[0].DownedTurns = 3; CaptiveLocked = false;
+                if (Vip != null) { Vip.Hp = 0; Vip.Alive = false; }
+                CheckEnd(); break;
+            case "failing": case "stage2": case "wardback":
                 for (int i = 0; i < SabotageSites.Count; i++) SabotageBlown.Add(i);
                 RelayCut();
-                if (s == "stage2") WardFalls();
+                if (s != "failing") WardFalls();
+                if (s == "wardback") EnvDamage(Hvt, 99, "HIT", Pal.Foe);
                 break;
             case "hunt":
             {
