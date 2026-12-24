@@ -12,6 +12,7 @@ namespace Sightline;
 /// and whole, from its first frames; (C) the same word on three neighbours is said once; (D) a hostile nobody
 /// sees moves no word; (E) drawing rolls no gameplay dice;
 /// (F) three, two and two equal outcomes on one unit all stand, whole, on the board's top row too;
+/// (H) no word is printed under a card or a line of the HUD, wherever on the board the crowd stands and at every text size;
 /// (G) the card's NO SHOT names what really is in the way.
 public static partial class View3D
 {
@@ -47,7 +48,7 @@ public static partial class View3D
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile;
         try
         {
-            Hud.MousePin = new Vector2(-9999, -9999); Game.BoardCurve = false;
+            Hud.MousePin = new Vector2(-9999, -9999); Game.BoardCurve = false; Hud.Cards.Clear();
             Game Stage(int w, int h, float zoom, out Unit[] who)
             {
                 Cfg.SetBoard(w, h, w == 18 ? Cfg.HomeTile : 0); Vision.Enabled = false; Util.Reseed(11);
@@ -89,6 +90,41 @@ public static partial class View3D
                 if (pack == 1 && !shown.Keys.Any(t => t.StartsWith("PACK HUNT") && t.EndsWith("x3"))) fails.Add($"(C) {name}: PACK HUNT is not counted for all three");
                 if (pack > 1 || pack == 0 && zoom == 0f) fails.Add($"(C) {name}: PACK HUNT is said {pack} times to three neighbours");
             }
+            // (H) the same crowd behind the roster, the soldier's card, the action bar, the log and the banner, with a card at the
+            // pointer. What the HUD prints is caught on its own, so a card that forgot to say where it lies is found too.
+            int hidden = 0, said = 0; string first = null; float ui0 = Cfg.UiScale;
+            try
+            {
+                foreach (int ui in new[] { 0, 1, 3 })
+                    foreach (var (px, py, what) in new[] { (70f, 200f, "roster"), (140f, 730f, "soldier's card"), (620f, 720f, "action bar"), (1130f, 600f, "log"), (640f, 100f, "banner"), (1200f, 110f, "camera chip"), (380f, 660f, "TEND button") })
+                    {
+                        var g = Stage(40, 24, 0f, out var who); Zoom += 0.1f; Cfg.UiScale = Display.UiScaleLevels[ui];
+                        for (int i = 0; i < 12; i++) Stats.Log(1, 0, "VEGA fires at a GRUNT", "HIT 4");
+                        (g.BannerText, g.BannerSub, g.BannerEnemy, g.BannerMax, g.BannerTimer) = ("ENEMY TURN", null, true, 2f, 1f);
+                        for (int i = 0; i < 3; i++) { var c = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH); DragPan(g.Grid, new Vector2(px, py) - ChipScreen(g.Grid, who[1], c), PixelsPerUnit(c)); }
+                        var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
+                        Hud.MousePin = ChipScreen(g.Grid, who[^2], cam); (g.HoverX, g.HoverY, g.HoverValid) = (who[^2].X, who[^2].Y, true);
+                        var hud = new List<Ink>();
+                        for (int fr = 0; fr < 4; fr++)
+                        {
+                            var ink = WordsDrawn(g).FindAll(k => k.A > 0.3f); hud.Clear();
+                            Cfg.InkProbe = (t, pos, box, size, a) => { if (a > 0.1f && t.Trim().Length > 0) hud.Add(new Ink { T = t, R = new Rectangle(pos.X, pos.Y, box.X, box.Y) }); };
+                            Raylib.BeginDrawing(); try { g.DrawHudLayer(); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); }
+                            if (fr == 0) continue;                         // the cards of this frame are what the next one keeps off
+                            foreach (var k in ink)
+                            {
+                                said++; bool Under(Rectangle r) => Raylib.GetCollisionRec(k.R, r) is { Width: > 1f, Height: > 1f };
+                                if (k.R.Y > Cfg.ScreenH) continue;
+                                if (k.R.Y + k.R.Height <= Cfg.ScreenH - 26f && !Hud.Cards.Exists(Under) && !hud.Exists(o => Under(o.R))) continue;
+                                hidden++; first ??= $"'{k.T}' at {k.R.X:0},{k.R.Y:0} by the {what}, text size {ui}, under {(hud.Exists(o => Under(o.R)) ? "'" + hud.Find(o => Under(o.R)).T + "'" : Hud.Cards.Exists(Under) ? "a card" : "the bar")}";
+                            }
+                        }
+                    }
+            }
+            finally { Cfg.UiScale = ui0; Hud.MousePin = new Vector2(-9999, -9999); Hud.Cards.Clear(); Stats.ClearLog(); }
+            detail.Add($"behind the HUD: {said} words printed, {hidden} of them hidden");
+            if (hidden > 0) fails.Add($"(H) {hidden} of {said} words lie under the HUD, the first {first}");
+            if (said < 300) fails.Add($"(H) vacuous: {said} words");
             // (D) and (E): a hostile out of sight, with everything a crowd carries, in the middle of it
             {
                 var g = Stage(18, 11, 0f, out var who);

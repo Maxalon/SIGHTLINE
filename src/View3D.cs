@@ -1672,6 +1672,7 @@ public static partial class View3D
         // short of it.
         var sz = Cfg.Measure(line, 14, 1f);
         int x = Cfg.ScreenW - (int)sz.X - 20, y = 52;
+        Hud.Cards.Add(new Rectangle(x - 8, y - 5, (int)sz.X + 16, (int)sz.Y + 10));
         Raylib.DrawRectangle(x - 8, y - 5, (int)sz.X + 16, (int)sz.Y + 10, Pal.RGBA(8, 12, 17, 170));
         Raylib.DrawRectangleLinesEx(new Rectangle(x - 8, y - 5, (int)sz.X + 16, (int)sz.Y + 10), 1f,
                                     Pal.RGBA(90, 130, 160, 110));
