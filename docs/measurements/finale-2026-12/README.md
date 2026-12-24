@@ -1,22 +1,41 @@
 # The finale, STEAL and two contracts (December 2026)
 
 Program item 7 (c2). Big-board campaign of 10 missions, `SIGHTLINE_BALANCE`, slots paired by number, base `0acac842`. `+-` is one standard error.
-"Before" is the same binary with `SIGHTLINE_RELIGHT=0 SIGHTLINE_STEALPURSUIT=4 SIGHTLINE_CONTRACTS=old SIGHTLINE_HEATCARDS=0`; on slots 6000 to 6079 (greedy at
-RECRUIT, random at 0, focus at 8) that JSON equals the base tree's apart from `harness` and the three new lever fields.
+"Before" is the same binary with `SIGHTLINE_RELIGHT=0 SIGHTLINE_STEALPURSUIT=4 SIGHTLINE_CONTRACTS=old SIGHTLINE_HEATCARDS=0 SIGHTLINE_ESCAPEKEEPS=0`; on slots 6000 to 6079 (greedy at
+RECRUIT, random at 0, focus at 8) that JSON equals the base tree's apart from `harness` and the new lever fields.
 
 ## The whole run, wins in %, slots 8000 to 8319 (n = 320 a cell, used for nothing else)
 
 | heat | greedy before | after | random before | after | focus before | after |
 |---|---|---|---|---|---|---|
-| RECRUIT | 43.1 +-2.8 | 37.8 +-2.7 | | | | |
-| 0 | 39.4 +-2.7 | 13.4 +-1.9 | 72.8 +-2.5 | 67.2 +-2.6 | 84.1 +-2.0 | 80.0 +-2.2 |
-| 2 | | 7.8 +-1.5 | | 46.9 +-2.8 | | 70.3 +-2.6 |
-| 4 | 10.0 +-1.7 | 4.1 +-1.1 | 34.7 +-2.7 | 28.4 +-2.5 | 61.9 +-2.7 | 53.1 +-2.8 |
-| 6 | | 0.9 +-0.5 | | 14.7 +-2.0 | | 34.4 +-2.7 |
+| RECRUIT | 43.1 +-2.8 | 43.1 +-2.8 | | | | |
+| 0 | 39.4 +-2.7 | 20.3 +-2.2 | 72.8 +-2.5 | 71.6 +-2.5 | 84.1 +-2.0 | 85.6 +-2.0 |
+| 2 | | 7.8 +-1.5 * | | 46.9 +-2.8 * | | 70.3 +-2.6 * |
+| 4 | 10.0 +-1.7 | 6.2 +-1.4 | 34.7 +-2.7 | 30.3 +-2.6 | 61.9 +-2.7 | 59.7 +-2.7 |
+| 6 | | 0.9 +-0.5 * | | 14.7 +-2.0 * | | 34.4 +-2.7 * |
 | 8 | | 0.0 | 8.1 +-1.5 | 5.9 +-1.3 | 25.6 +-2.4 | 17.5 +-2.1 |
 
-Paired change: greedy -5.3 +-2.4 at RECRUIT, -25.9 +-2.8 at 0, -5.9 +-1.6 at 4; random -5.6, -6.2, -2.2; focus -4.1 +-1.8, -8.8 +-2.2, -8.1 +-1.9 (0, 4, 8).
-All levers together: STEAL gives some back.
+Paired change, after minus before: greedy 0.0 +-2.3 at RECRUIT, -19.1 +-2.6 at 0, -3.8 +-1.6 at 4; random -1.2 +-1.9 and -4.4 +-2.1 at 0 and 4; focus +1.6 +-1.4 and
+-2.2 +-1.8; at 8 random -2.2, focus -8.1 +-1.9. All levers together: STEAL gives some back.
+
+`*` measured before the second try below kept the squad, so a little low. Heats 7 and 8 have no second try and cannot change.
+
+## The second try after an escape
+
+At first an escape redeployed recruits, like a wipe, and the living squad was gone. Now it keeps who stands and who sat out (`SIGHTLINE_ESCAPEKEEPS=0` is the old way).
+Same slots, paired; every run without such an escape is identical in both.
+
+| | run, recruits | run, squad kept | paired | escaped with the try left | won on it | with recruits |
+|---|---|---|---|---|---|---|
+| greedy RECRUIT | 37.8 | 43.1 | +5.3 +-1.3 | 33 of 320 | 18 (55%) | 1 |
+| greedy 0 | 13.4 | 20.3 | +6.9 +-1.5 | 75 | 24 (32%) | 2 |
+| greedy 4 | 4.1 | 6.2 | +2.2 +-0.8 | 24 | 7 (29%) | 0 |
+| random 0 | 67.2 | 71.6 | +4.4 +-1.2 | 34 | 29 (85%) | 15 |
+| random 4 | 28.4 | 30.3 | +1.9 +-0.9 | 18 | 7 (39%) | 1 |
+| focus 0 | 80.0 | 85.6 | +5.6 +-1.4 | 33 | 29 (88%) | 11 |
+| focus 4 | 53.1 | 59.7 | +6.6 +-1.5 | 33 | 23 (70%) | 2 |
+
+With it the planner's run at heat 0 is no harder than before the lift (85.6 against 84.1): the finale costs it a try, not the run.
 
 ## The finale at the first try, same runs
 
@@ -29,7 +48,7 @@ All levers together: STEAL gives some back.
 | 6 | | 15.0 +-8.0 | | 52.2 +-5.3 | | 73.0 +-3.7 (n 148) | 8.3 |
 | 8 | | | 74.3 +-7.4 | 57.6 +-8.6 | 96.5 +-2.0 | 65.1 +-5.1 (n 86) | 8.9, was 8.9 |
 
-No finale after the change reached the 51-turn cap of the batch (before: 2 of greedy's). In other missions 13 of 3200 runs did after, 15 of 2880 before.
+The second try does not touch these. No finale after the change reached the 51-turn cap of the batch (before: 2 of greedy's). In other missions 13 of 3200 runs did after, 15 of 2880 before.
 
 ## What moved the finale and what did not
 
@@ -68,6 +87,8 @@ Cause, forced on the same 480 squads at heat 8 (slots 6000 to 6319), all other o
 | no pursuit | 76.5 | | | |
 
 ## Contracts against STANDARD, heat 2, both planners
+
+Measured before the second try kept the squad; both arms of every pair alike.
 
 | contract | before | after, slots that tuned it (6000 to 6159, n 320) | after, fresh (7000 to 7319, n 640) |
 |---|---|---|---|

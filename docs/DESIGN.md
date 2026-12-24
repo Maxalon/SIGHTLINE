@@ -1785,7 +1785,7 @@ Rejected: paying half (then losing on purpose is a plan), and spending the emerg
 player's next turn; since the lift (below) it lasts until a relay is cut.
 
 **The finale runs against a lift.** Numbers: `docs/measurements/finale-2026-12/README.md`.
-When the ward falls the boss calls its lift: five rounds (eight on RECRUIT), and then the run is lost. Each time the ward comes back a relay the
+When the ward falls the boss calls its lift: five rounds (eight on RECRUIT), and then it is gone. Each time the ward comes back a relay the
 squad has cut burns again, the first one first, and the ward holds until somebody cuts it. The round it lights is a warning: it cannot be cut and
 costs one round as always. After that every round that ends with it burning costs two. So the squad knows from the start which relay is
 next and at how many HP, and the question is who stays there and when to push the boss over the mark. A bot that sends nobody ahead wins
@@ -1796,6 +1796,10 @@ about one finale in five; the same bot with one soldier posted wins about nine i
 - **Why not a hostile who walks to the relay.** It is one more body to kill on the way, which is what the squad does anyway, and whether it
   gets there depends on the map. The burning relay cannot be prevented, only answered.
 - **It cannot stall.** The count never stops or rises, so stage 2 is at most five rounds.
+- **An escape is a lost mission, not a wipe.** If the run's one second try is unspent, the finale starts again with everybody who stands and everybody who sat out,
+  patched up by the usual debrief: wounds stay, HP come back by half, no pay, no experience. The bleeding are left behind, recruits take empty seats. Sending recruits
+  instead, as after a wipe, deleted a living squad of veterans; the greedy bot won 3 such tries of 132, with its own squad kept 49. The next escape ends the run, and the briefing says so.
+  The price: a planner who escapes once at heat 0 wins the second try nine times in ten, so the lift costs it a try more often than the run.
 - **From three rounds left** the boss's tile is marked at the start of each round if nobody sees it. Losing to a boss you could not find is not a decision.
 
 **STEAL is chased by one hostile in the whole mission, not four.** The cause of its gap was the pursuit, not the garrison's alarm: on the same squads at heat 8 no alarm

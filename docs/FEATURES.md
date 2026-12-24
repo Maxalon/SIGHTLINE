@@ -1239,13 +1239,16 @@ photographed.
 - **A mission can be lost without the run** (`src/Game.Failed.cs`): captive dead or abandoned, drive abandoned, or DEFEND's ground lost, with somebody
   still standing. No intel, experience, doctrine or card reward; the bleeding are left behind; the barracks says MISSION n FAILED.
   Once a run (the briefing says LAST CHANCE after that), and not the last mission. `SIGHTLINE_FAILFORWARD=0`.
-- **The finale's lift** (`src/Game.Relight.cs`): with the ward down the boss calls a lift, 5 rounds away (RECRUIT 8); when it is here the run is lost (IT GOT AWAY).
+- **The finale's lift** (`src/Game.Relight.cs`): with the ward down the boss calls a lift, 5 rounds away (RECRUIT 8); when it is here the target is gone (IT GOT AWAY).
   At two thirds and one third of its health the ward comes back and a relay you cut burns again, first the one you cut first. Cut it from your next turn on; until then
   nothing hurts the boss and each round counts two. The relay that is next carries its name and the HP mark on the board, the bar shows LIFT IN n, and from 3 rounds left the
   boss's place is marked. `SIGHTLINE_RELIGHT=0` gives back the ward that returned for one round; `=rounds,burn,keeper,marked` prices it. `SIGHTLINE_WARDBACK=0`: it never returns.
+- **One more try**: the first escape restarts the finale with the soldiers who stand and the bench, after the usual debrief; the bleeding stay behind, recruits fill the
+  seats. It spends the run's emergency squad (none at heat 7 and 8, or once spent: then the first escape ends the run, and the briefing says "This is the last try"). `SIGHTLINE_ESCAPEKEEPS=0`.
+- **DAILY's heat** (0 to 3) is drawn anew each day; it used to stay the same for ten days on end.
 - **STEAL** is chased by one hostile in the whole mission (was four). `SIGHTLINE_STEALPURSUIT=4`.
 - **IRON VETERANS** takes three recruits a run, then nobody; **SPEARHEAD** gives the extra action to the first three soldiers. `SIGHTLINE_CONTRACTS=old`.
 - **Heat cards per mode** (`Heat.Card`, `Heat.Together`): SKIRMISH, DAILY and LAST STAND list only what is real there, the SKIRMISH setup shows the sum under the dial. `SIGHTLINE_HEATCARDS=0`.
 - **Contracts from the WAR ROOM**, 50 salvage each: SUPPLY LINE (+30 intel, 4 less after every mission), STANDING ORDERS (a second doctrine at
   random, none after mission 1), ISSUED PLATING (founders +1 armor, 1 tile slower).
-- **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
+- **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
