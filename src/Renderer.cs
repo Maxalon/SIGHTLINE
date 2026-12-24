@@ -744,15 +744,7 @@ public static partial class Renderer
                     : plan.Overwatch ? "OVERWATCH"
                     : plan.Path.Count > 0 ? "MOVING"
                     : plan.Hunker ? "HUNKER" : "HOLD";
-        Vector2 cap = Spot(e) - new Vector2(0, (g.Grid.IsHigh(e.X, e.Y) ? Elev(g) : 0f) + 44f);
-        var sz = Cfg.Measure(verb, 14f, 1f);
-        // a definitive bordered pill (opaque dark fill + thin danger outline) so the verb reads as a
-        // hard label, not a wash — the player can name the threat at a glance.
-        var pill = new Rectangle(cap.X - sz.X / 2f - 5, cap.Y - 2, sz.X + 10, sz.Y + 4);
-        Raylib.DrawRectangleRounded(pill, 0.5f, 6, Raylib.Fade(Pal.RGBA(24, 6, 6), 0.92f));
-        Raylib.DrawRectangleLinesEx(pill, 1f, Raylib.Fade(danger, 0.7f + 0.25f * pulse));   // square outline (RoundedLines is version-volatile)
-        Cfg.Text(verb, new Vector2(cap.X - sz.X / 2f, cap.Y), 14f, 1f,
-                          Raylib.Fade(Pal.RGBA(255, 215, 215), 1f));
+        View3D.AskOver(g, e, verb, Pal.RGBA(255, 215, 215));
     }
 
     // A scrolling dashed line between two points (used by the intent telegraph's move path).
@@ -1191,6 +1183,20 @@ public static partial class Renderer
         else           Raylib.DrawTriangle(a, cc, b, col);
     }
 
+    static string DownCode(Game g, Unit u) =>
+        !u.Stabilized ? $"DOWN {u.DownedTurns}" : g.Players.Any(q => q.Alive && !q.Downed && !q.IsVip) ? "STABLE" : $"STABLE {u.DownedTurns}";
+
+    /// How big the row below is; nothing to say = zero.
+    public static Vector2 StatusRowSize(Game g, Unit u)
+    {
+        float w = 0f; void Chip(string s) => w += 17f + Cfg.Measure(s, 13, 1f).X + 8f + 3f;
+        if (!u.Alive) return default;
+        if (ShowEnemyAmmo(u) && u.Ammo <= 0) Chip("DRY");
+        if (u.Downed) Chip(DownCode(g, u));
+        foreach (var s in u.Statuses) if (s.Turns > 0) Chip(StatusDef.Code(s.Kind));
+        return w > 0f ? new Vector2(w - 3f, 18f) : default;
+    }
+
     // combat status effects (3.5): stacked chips below the figure — W5: dropped to clear the
     // bigger body. SIGNAL W3: decision-critical codes grew 10 -> 13px and sit on a dark pill
     // backing (with a faint status-coloured rim) so BRN/BLD/STN/DAZ read at play distance over
@@ -1216,21 +1222,10 @@ public static partial class Renderer
         // the state without hue per DESIGN 3.H — a falling chevron vs a level bar). Review F4:
         // with NO soldier left standing the freeze fails (the orphan tick runs even stabilized)
         // — the pill shows that countdown too, never a lying steady "STABLE".
-        bool downAnyUp = u.Downed && g.Players.Any(q => q.Alive && !q.Downed && !q.IsVip);
-        string downCode = u.Downed
-            ? (u.Stabilized ? (downAnyUp ? "STABLE" : $"STABLE {u.DownedTurns}") : $"DOWN {u.DownedTurns}")
-            : null;
+        string downCode = u.Downed ? DownCode(g, u) : null;
         Color downCol = u.Stabilized ? Pal.Suspect : Pal.Foe;
-        float rowW = 0f;
-        if (dry)
-            rowW += 17f + Cfg.Measure("DRY", 13, 1f).X + 8f + 3f;
-        if (downCode != null)
-            rowW += 17f + Cfg.Measure(downCode, 13, 1f).X + 8f + 3f;
-        foreach (var s in u.Statuses)
-            if (s.Turns > 0)
-                rowW += 17f + Cfg.Measure(StatusDef.Code(s.Kind), 13, 1f).X + 8f + 3f;
-        if (rowW <= 0f) return;
-        float cxs = p.X - (rowW - 3f) / 2f;
+        float rowW = StatusRowSize(g, u).X; if (rowW <= 0f) return;
+        float cxs = p.X - rowW / 2f;
         float cys = p.Y + 24f;
         if (dry)
         {
@@ -1423,7 +1418,7 @@ public static partial class Renderer
                 var pb = c + AngVec(a0) * (r + 5f);
                 Raylib.DrawLineEx(pa, pb, 2f, Raylib.Fade(Pal.Foe, 0.85f));
             }
-            Cfg.Text("MARKED", new Vector2(c.X - 22, c.Y - r - 16), 12, 1f, Pal.Foe);
+            View3D.AskTag(g, e, "MARKED", Pal.Foe);
         }
     }
 
@@ -1450,7 +1445,7 @@ public static partial class Renderer
                 Raylib.DrawLineEx(corner, corner - new Vector2(sx * 8f, 0), 2.2f, col);
                 Raylib.DrawLineEx(corner, corner - new Vector2(0, sy * 8f), 2.2f, col);
             }
-            Cfg.Text("PINNED", new Vector2(c.X - 22, c.Y - r - 16), 11, 1f, Pal.Foe);
+            View3D.AskTag(g, e, "PINNED", Pal.Foe);
         }
     }
 
@@ -1531,8 +1526,7 @@ public static partial class Renderer
         Raylib.DrawLineEx(new Vector2(d.X - 16, d.Y + 6), new Vector2(d.X - 9, d.Y), 1.8f, lab);
         Raylib.DrawLineEx(new Vector2(d.X + 16, d.Y - 6), new Vector2(d.X + 9, d.Y), 1.8f, lab);
         Raylib.DrawLineEx(new Vector2(d.X + 16, d.Y + 6), new Vector2(d.X + 9, d.Y), 1.8f, lab);
-        var lp = new Vector2((int)d.X - 30, (int)(d.Y + 22));
-        Cfg.Text("CROSSFIRE", lp, 11, 1f, lab);
+        View3D.AskTag(g, target, "CROSSFIRE", Pal.Good);
     }
 
     // One converging-fire prong: a thin low-alpha line from a squadmate to the target, with a short

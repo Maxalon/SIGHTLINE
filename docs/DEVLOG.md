@@ -20909,3 +20909,20 @@ the difficulty is re-tuned in program item 7. `SIGHTLINE_UPOFF=IRD,TRC,PYE,RLY,L
 
 The gate caught a save bug: a new doctrine on offer vanished when the window was closed in the barracks, because the loader
 knew only the frozen enum. Test: `SIGHTLINE_SYNERGYTEST`. Tables: `docs/measurements/power-step8-2026-12/README.md`.
+
+## WORDS ON THE BOARD (2026-12-24, base `b906d62a`)
+
+Floating words, unit tags, flags and odds were each laid out by their own code and printed over each other. They now ask
+during the frame and are placed together at its end (`View3D.Words`), by one rule: the outcome of a shot is always said,
+over its unit; any other word needs free room or is not said; the same word on neighbours is said once with a count; a
+unit wears two tags, all of them while pointed at. A hidden hostile neither speaks nor is in the way. WORDTEST reads the
+drawn boxes of a crowded melee on 18x11 and 40x24, near and far: 494/230/411/1130 overprinting pairs in 22 frames before,
+0 after; seven mutations seen red. The floating-text ladder is gone and FEELTEST's text legs moved to WORDTEST.
+
+Also: NO SHOT names what is in the way (wall, smoke, high cover, higher ground, floor, edge), BELOW/UPSTAIRS is one word
+for a group plus an arrow on each marker, the floor chip steps off a marker and lies under a card, the cage is steel round
+a gold captive, pad lights are 1.7x. Not covered: the floor chip stepping aside has no test and no picture.
+
+**MISSIONSAVETEST's flake** (2 of 80 runs, "mission over before turn 3") was the test's: a live game reseeds from the clock
+when a mission is built, so its seed pinned nothing and every run staged another campaign. `Util.ClockPin` (self-tests only)
+pins that clock; 26 of 26 runs since pass on the identical stage. Seeded headless campaigns never took that path.

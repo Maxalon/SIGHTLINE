@@ -272,6 +272,17 @@ public static partial class View3D
         }
         else Renderer.DrawClassGlyph(u.Cls, c, mark, r * (sides == 4 ? 0.52f : 0.66f));
 
+        // on another floor than the one in view: an arrow to it. The word stands beside one of a group (Say.Floor)
+        if (FloorTag(g, u) != null)
+        {
+            var q = new Vector2(c.X - r - 8f, c.Y); float up = CutAway(g, u.X) ? 1f : -1f;
+            Raylib.DrawCircleV(q, 8f, Fade(Pal.Bg, 0.85f));
+            for (int i = 0; i < 2; i++)
+            {
+                var tip = q + new Vector2(0, (i * 5f - 5f) * up);
+                Raylib.DrawLineEx(tip, tip + new Vector2(-4.5f, 4.5f * up), 2f, Pal.Txt); Raylib.DrawLineEx(tip, tip + new Vector2(4.5f, 4.5f * up), 2f, Pal.Txt);
+            }
+        }
         if (_live != null && _live.HasHvt && u == _live.Hvt) Brackets(c, r + 7f, Fade(Pal.VipGold, 0.75f + 0.25f * MathF.Sin(t * 4.2f)));
     }
 
@@ -294,8 +305,7 @@ public static partial class View3D
     }
 
     // ── What a marker carries ────────────────────────────────────────────────────────────────
-    /// Health under the plate, rounds under that, stances to its right, names above. The status row is
-    /// a second pass over everyone: an opaque pill must not end up under the neighbour's plate.
+    /// Health under the plate, rounds under that, stances to its right, names above.
     public static void DrawUnitState(Game g, List<Unit> units, Camera3D cam)
     {
         var order = FarToNear(g.Grid, units, cam);
@@ -314,11 +324,14 @@ public static partial class View3D
         }
         foreach (var u in order)
         {
-            var b = MarkerAt(g.Grid, u, cam);
-            Renderer.DrawUnitStatusChips(g, u, new Vector2(b.Ground.X, b.Ground.Y + b.Px * 0.26f - 20f));
+            if (Renderer.StatusRowSize(g, u) is not { X: > 0f } size) continue;
+            var b = MarkerAt(g.Grid, u, cam); var at = new Vector2(b.Ground.X - size.X * 0.5f, b.Ground.Y + b.Px * 0.26f + 4f);
+            _asked.Add(new Asked { Rank = Say.Status, Who = u, Size = size, Climb = 1, Spots = new[] { at, at + new Vector2(0, size.Y + 3f), at + new Vector2(0, 2f * size.Y + 6f) },
+                                   Draw = (r, _) => Renderer.DrawUnitStatusChips(g, u, new Vector2(r.X + r.Width * 0.5f, r.Y - 24f)) });
         }
         DrawShot(g, cam);
         DrawVerbMarks(g, cam);
+        if (!_wordsHeld) DrawWords(g, cam);                            // a staged frame of nothing but units
     }
 
     /// The shot being weighed: who fires, at whom, and the chance, at the target where the eye already
@@ -346,13 +359,14 @@ public static partial class View3D
         string t = hit + "%";
         var m = Cfg.Measure(t, 24, 1f);
         // over the plate, or under the base when the top bar is in the way
-        float y = to.Plate.Y - to.R - 18f - m.Y;
-        if (y < Cfg.HudTopInset + 4f) y = to.Ground.Y + to.Px * 0.3f + 6f;
-        var at = new Vector2(MathF.Round(to.Plate.X - m.X * 0.5f), MathF.Round(y));
-        Raylib.DrawRectangleRec(new Rectangle(at.X - 7f, at.Y - 1f, m.X + 14f, m.Y + 2f), Pal.RGBA(7, 11, 16, 235));
         Color band = hit >= 70 ? Pal.Good : hit >= 40 ? Pal.Accent : Pal.Foe;
-        Raylib.DrawRectangleRec(new Rectangle(at.X - 7f, at.Y + m.Y + 1f, m.X + 14f, 2f), band);
-        Cfg.Text(t, at, 24, 1f, band);
+        float x = to.Plate.X - m.X * 0.5f - 7f, up = to.Plate.Y - to.R - 19f - m.Y;
+        _asked.Add(new Asked { Rank = Say.Odds, Who = d, Size = new Vector2(m.X + 14f, m.Y + 4f), Climb = -1, Spots = new[] { new Vector2(x, up), new Vector2(x, to.Ground.Y + to.Px * 0.3f + 5f) }, Draw = (r, _) =>
+        {
+            Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 235));
+            Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2f, r.Width, 2f), band);
+            Cfg.Text(t, new Vector2(r.X + 7f, r.Y + 1f), 24, 1f, band);
+        } });
     }
 
     /// Whom the armed verb would touch, and the word for what happens to them.
@@ -364,18 +378,19 @@ public static partial class View3D
             if (!who.Alive || !Vision.Shows(who)) continue;
             var b = MarkerAt(g.Grid, who, cam);
             Brackets(b.Plate, b.R + 7f, v.Ink());
-            if (say != null) WordOver(b, say, v.Ink());
+            if (say != null) WordOver(who, b, say, v.Ink());
         }
     }
 
-    static void WordOver(MarkerBox b, string say, Color ink)
+    static void WordOver(Unit u, MarkerBox b, string say, Color ink)
     {
-        var m = Cfg.Measure(say, 15, 1f);
-        float y = b.Plate.Y - b.R - 12f - m.Y; if (y < Cfg.HudTopInset + 4f) y = b.Ground.Y + b.Px * 0.3f + 6f;
-        var at = new Vector2(MathF.Round(b.Plate.X - m.X * 0.5f), MathF.Round(y));
-        Raylib.DrawRectangleRec(new Rectangle(at.X - 6f, at.Y - 2f, m.X + 12f, m.Y + 4f), Pal.RGBA(7, 11, 16, 240));
-        Raylib.DrawRectangleRec(new Rectangle(at.X - 6f, at.Y + m.Y + 1f, m.X + 12f, 2f), ink);
-        Cfg.Text(say, at, 15, 1f, ink);
+        var m = Cfg.Measure(say, 15, 1f); float x = b.Plate.X - m.X * 0.5f - 6f;
+        _asked.Add(new Asked { Rank = Say.Odds, Who = u, Size = new Vector2(m.X + 12f, m.Y + 5f), Climb = -1, Spots = new[] { new Vector2(x, b.Plate.Y - b.R - 14f - m.Y), new Vector2(x, b.Ground.Y + b.Px * 0.3f + 4f) }, Draw = (r, _) =>
+        {
+            Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 240));
+            Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2f, r.Width, 2f), ink);
+            Cfg.Text(say, new Vector2(r.X + 6f, r.Y + 2f), 15, 1f, ink);
+        } });
     }
 
     static void HpBar(Unit u, MarkerBox b)
@@ -392,45 +407,35 @@ public static partial class View3D
         }
     }
 
-    /// A word on a dark pill. Returns its height.
-    static float Pill(string s, Vector2 topLeft, Color col, bool centre = false)
-    {
-        var m = Cfg.Measure(s, 12, 1f);
-        float x = MathF.Round(centre ? topLeft.X - m.X * 0.5f : topLeft.X), y = MathF.Round(topLeft.Y);
-        Raylib.DrawRectangleRec(new Rectangle(x - 4, y - 1, m.X + 8, m.Y + 2), Pal.RGBA(7, 11, 16, 220));
-        Raylib.DrawRectangleRec(new Rectangle(x - 4, y - 1, 2, m.Y + 2), col);
-        Cfg.Text(s, new Vector2(x + 1, y), 12, 1f, col);
-        return m.Y + 4;
-    }
-
     static void Tags(Game g, Unit u, MarkerBox b)
     {
-        var at = new Vector2(b.Plate.X + b.R + 9f, b.Plate.Y - b.R + 1f);
-        void Tag(string s, Color c) => at.Y += Pill(s, at, c);
-        if (FloorTag(g.Grid, u) is { } floor) Tag(floor, Pal.Txt);
-        if (u.OnOverwatch) Tag((u.OwBrace ? "BRC" : "OW") + (u.ExtraReacts > 0 ? $" x{Math.Min(u.Ammo, 1 + u.ExtraReacts)}" : ""), u.Team == Team.Enemy ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent);
+        // in the order of what the next decision needs: what shoots back, what it cannot do, what it hides behind
+        void Tag(string s, Color c, bool urgent = false) => AskTag(urgent ? Say.Urgent : Say.State, u, b, s, c);
+        bool foe = u.Team == Team.Enemy;
+        if (u.OnOverwatch) Tag((u.OwBrace ? "BRC" : "OW") + (u.ExtraReacts > 0 ? $" x{Math.Min(u.Ammo, 1 + u.ExtraReacts)}" : ""), foe ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent, urgent: true);
+        // pointed at: what it is doing. The shot card has no room for it, and it covers the one that says so
+        if (foe && Pointed(u) && u.Routed <= 0 && DoingTag(g, u) is { } doing) Tag(doing, u.Active ? Pal.Suspect : Pal.Txt);
+        if (u.Carrying != null) Tag("CARRY", Pal.Good);
         if (u.Shadowed > 0) Tag($"SHADOW {u.Shadowed}", Pal.Friend);
         if (u.Fury > 0) Tag($"FURY {u.Fury}", Pal.Accent);
-        if (u.DugIn) Tag("DUG IN", Pal.Good);
-        if (u.Carrying != null) Tag("CARRY", Pal.Good);
-        if (u.Hunkered) Tag("HUNKER", u.Team == Team.Enemy ? Pal.Foe : Pal.Good);
-        if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
-        if (u.Team == Team.Enemy)
+        if (foe)
         {
-            if (u.Scanned > 0) Tag("SCANNED", Pal.Friend);
-            if (u.Suppress > 0) Tag("SUPP", Pal.Good);
             if (u.Routed > 0) Tag("ROUT", Pal.Good);
             else if (g.PodWavering(u)) Tag("WVR", Pal.Suspect);      // one kill from breaking
-            // pointed at: what it is doing. The shot card has no room for it, and it covers the one that says so
-            if (g.HoverValid && g.HoverX == u.X && g.HoverY == u.Y && u.Routed <= 0 && DoingTag(g, u) is { } doing) Tag(doing, u.Active ? Pal.Suspect : Pal.Txt);
             if (u.IsHvtGuard && g.HasHvt && g.Hvt.HvtGuarded) Tag("GUARD", Pal.VipGold);
+            if (u.Suppress > 0) Tag("SUPP", Pal.Good);
         }
-        var top = new Vector2(b.Plate.X, b.Plate.Y - b.R - 21f);
-        if (g.HasHvt && u == g.Hvt) { Pill(g.Warded(u) ? g.WardFailing ? "WARD FAILING" : "WARDED" : "TARGET", top - new Vector2(0, 5f), g.Warded(u) ? Pal.Suspect : Pal.VipGold, centre: true); top.Y -= 22f; }
-        if (u.Team == Team.Enemy && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)
-            Pill(u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), top - new Vector2(0, 4f), Pal.Elite, centre: true);
-        if (g.HasLoot && u == g.Carrier) Pill("DRIVE", top, Pal.VipGold, centre: true);
-        if (u.IsVip) Pill(g.CaptiveLocked && u == g.Vip ? "CAPTIVE" : u.Name == "CAPTIVE" ? "FREED" : "VIP", top, Pal.VipGold, centre: true);
+        if (u.DugIn) Tag("DUG IN", Pal.Good); else if (u.Hunkered) Tag("HUNKER", foe ? Pal.Foe : Pal.Good);
+        if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
+        if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);
+        if (FloorTag(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
+
+        if (g.HasHvt && u == g.Hvt && g.Warded(u)) AskOver(Say.Urgent, u, b, g.WardFailing ? "WARD FAILING" : "WARDED", Pal.Suspect);
+        if (foe && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)
+            AskOver(Say.Urgent, u, b, u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), Pal.Elite);
+        if (g.HasHvt && u == g.Hvt) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
+        if (g.HasLoot && u == g.Carrier) AskOver(Say.Urgent, u, b, "DRIVE", Pal.VipGold);
+        if (u.IsVip) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? "CAPTIVE" : u.Name == "CAPTIVE" ? "FREED" : "VIP", Pal.VipGold);
     }
 
     static string DoingTag(Game g, Unit u) =>
@@ -504,8 +509,9 @@ public static partial class View3D
             Renderer.DrawClassGlyph(s.Alert == AlertLevel.Alert ? s.Cls : null, c, Fade(ink, 0.55f), PixelsPerUnit(cam) * 0.15f);
             int ago = Math.Max(0, Vision.Stamp - s.Turn);
             string label = ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
-            var ms = Cfg.Measure(label, 12, 1f);
-            Cfg.Text(label, new Vector2(MathF.Round(c.X - ms.X * 0.5f), MathF.Round(c.Y + PixelsPerUnit(cam) * 0.24f)), 12, 1f, Fade(ink, 0.85f));
+            var ms = Cfg.Measure(label, 12, 1f); var tone = Fade(ink, 0.85f);
+            _asked.Add(new Asked { Rank = Say.Memory, Size = ms, Spots = new[] { new Vector2(c.X - ms.X * 0.5f, c.Y + PixelsPerUnit(cam) * 0.24f) },
+                                   Draw = (r, quiet) => { if (!quiet) Cfg.Text(label, new Vector2(r.X, r.Y), 12, 1f, tone); } });
         }
     }
 }

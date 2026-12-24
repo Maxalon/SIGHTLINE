@@ -37,14 +37,14 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       "THE BOARD GOES UP"); a second floor on the main place of about one big board in three (DESIGN 6.8; DEVLOG
       "STOREYS"). `Grid.CanSee` and `Grid.Near` are the rules, `Grid.LevelAt` the height, `Atlas.Dx` the distance.
       Next, with bigger boards or act 2: a third floor and up (a tall tower needs a bigger footprint or a better switch).
-      Left: BELOW tags stack on a bunched squad; two of 179 boards with a floor deal other hostile classes than without
+      Left: two of 179 boards with a floor deal other hostile classes than without
       (same count, untraced); no picture yet of an enemy turn between floors; enemies hold high ground nearly twice as
-      often as the squad; greedy wins less when the main place is a roof; the level pill can cover a unit's plate;
-      level-3 hills are busy; "NO SHOT" blames the edge even behind a wall.
+      often as the squad; greedy wins less when the main place is a roof; level-3 hills are busy.
 - [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2.
 - [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
       Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.
-      Board: cage and captive marker are both gold; pad lights are small; belief ring and SEARCHING tag crowd a melee.
+      Board: HUD cards can cover board words. Tests that play a live mission are still seeded by the clock
+      (`Util.ClockPin` pins it; only MISSIONSAVETEST does).
 
 ## ⚑ OWNER DIRECTION (2026-10-01) — WHAT THE GAME CAN BECOME. This is the top of the list.
 

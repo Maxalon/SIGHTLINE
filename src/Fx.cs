@@ -15,14 +15,17 @@ public class Particle
 
 public class FloatText
 {
-    public Vector2 Anchor;         // where it was asked for, before a stacked label moved it up a rung
-    public Vector2 Pos;
+    public Vector2 Anchor;         // board pixels: where it was asked for, over a unit or a place
     public string Text;
     public Color Color;
-    public float Life, MaxLife, Size, Rise;
-    public float Drift;     // horizontal arc velocity (px/s); 0 = pure vertical rise (small hits)
-    public float Pop;       // scale-punch weight: 0 = subtle, 1 = hard EaseOutBack pop (big hits/crits/kills)
+    public float Life, MaxLife, Size;
+    public float Pop;              // scale-punch weight: 0 = subtle, 1 = hard EaseOutBack pop (big hits/crits/kills)
+    public bool Outcome;           // what a shot came to: said first and never dropped (View3D.Words)
+    // where View3D.Words put it, for as long as it lives
+    public Told Told; public Vector2 Foot, Off; public Unit Who; public int Count = 1;
+    public void Forget() { Told = Told.New; Count = 1; Off = default; }
 }
+public enum Told { New, Said, Dropped }
 
 /// A transient additive "light": a soft radial glow disc that flares bright then decays
 /// over a short life (~0.12s). Drawn additively so overlaps build up and the post-FX
@@ -140,13 +143,6 @@ public class Fx
             var t = Texts[i];
             t.Life -= dt;
             if (t.Life <= 0) { Texts.RemoveAt(i); continue; }
-            t.Pos.Y -= t.Rise * dt;
-            // big hits arc sideways as they rise; the drift decays so the number settles.
-            if (t.Drift != 0f)
-            {
-                t.Pos.X += t.Drift * dt;
-                t.Drift *= 1f - 2.2f * dt;
-            }
         }
         for (int i = Lights.Count - 1; i >= 0; i--)
         {
@@ -395,112 +391,23 @@ public class Fx
         }
     }
 
-    /// THE STRIDE — minimum pairwise anchor distance (px) between live floating texts at one
-    /// anchor (SIGHTLINE_FEELTEST asserts it on the kill trio, the BRACE pair and twin numbers).
-    public const float TextSep = 14f;
-    const float TextPitch = 18f, TextLateral = 18f;   // the ladder: one rung up per blocked slot; odd rungs sit to one side
-    /// P12 THE CONFIRMED EIGHT (C7) — THE LADDER'S CEILING, in board/world y (== screen y at the
-    /// default camera; the board draws inside a Camera2D whose Target == Offset at zoom 1).
-    /// Hud paints a 64px opaque plate across the top of the window AFTER the board, so anything
-    /// above this line is either occluded by chrome or off the window entirely. `TextRung` never
-    /// places a text above it: with no room to climb, the ladder climbs DOWNWARD instead.
-    /// SIGHTLINE_FEELTEST leg (c2) is the gate.
-    public const float TextTopY = 70f;
-    int _textSerial;   // a plain counter (NOT Util.Rng): salts the arc hash so a repeated number does not always arc the same way
-
-    static float EstTextW(string text, float size) => 0.6f * size * (text?.Length ?? 0);   // NotoMono advance ~0.6 em (no font needed headless)
-
-    /// THE STRIDE: a kill used to print its three strings (the number, KIA, the name stamp) inside
-    /// 24 px of one anchor, and two equal overwatch hits printed one number on top of the other.
-    /// This finds the first rung of a ladder above `at` whose text box is clear of every LIVE text
-    /// — tested where they ARE now, not where they spawned, so a number that has already risen out
-    /// of the way costs nothing and one that has not is stepped over. Returns the rung (0 = unmoved).
-    int TextRung(Vector2 at, string text, float size, float side, out Vector2 pos)
-    {
-        float w = EstTextW(text, size);
-        // P12 (C7): the ladder is BOUNDED ABOVE. The anchor itself is lifted to the ceiling first,
-        // then each rung that would still breach it is MIRRORED downward — so a kill on the board's
-        // top row stacks its trio DOWN the screen instead of walking off the top of the window. The
-        // rung's clearance test is unchanged and runs on whichever side of the anchor the rung
-        // landed, so mirroring cannot re-introduce the overprint the ladder exists to prevent.
-        // Inert away from the top edge: with at.Y - TextPitch*7 >= TextTopY (any anchor below
-        // y=196) every rung is exactly where it was.
-        float baseY = MathF.Max(at.Y, TextTopY);
-        for (int r = 0; r < 8; r++)
-        {
-            float lat = (r & 1) == 1 ? side * TextLateral : 0f;
-            float up = baseY - TextPitch * r;
-            pos = new Vector2(at.X + lat, up < TextTopY ? baseY + TextPitch * r : up);
-            bool clear = true;
-            foreach (var t in Texts)
-            {
-                float dx = MathF.Abs(pos.X - t.Pos.X), dy = pos.Y - t.Pos.Y;   // Pos.Y is the TOP of a text
-                bool apart = dx >= (w + EstTextW(t.Text, t.Size)) * 0.5f + 2f  // beside it
-                          || dy >= t.Size + 2f                                   // under it
-                          || dy <= -(size + 2f);                                 // over it
-                if (!apart) { clear = false; break; }
-            }
-            if (clear) return r;
-        }
-        float up8 = baseY - TextPitch * 8;
-        pos = new Vector2(at.X, up8 < TextTopY ? baseY + TextPitch * 8 : up8);
-        return 8;
-    }
-
-    public void PopText(Vector2 at, string text, Color col, float size = 26f)
+    /// A word over a unit or a place; where it goes, and whether there is room for it, is View3D.Words' to say.
+    /// `outcome`: what a shot, a burn or a heal came to. It is always said; anything else only when there is room.
+    /// A bigger `size` (crits, kills) snaps up harder.
+    public void PopText(Vector2 at, string text, Color col, float size = 26f, bool outcome = false)
     {
         if (Fogged(at, text: true)) return;
-        // Big hits/crits/kills (they pass a larger `size`) get extra JUICE: a sideways arc +
-        // a harder scale-punch + a brief spawn brightness flash. Small hits stay subtle.
-        // The arc DIRECTION is a frozen per-text hash (deterministic — no RNG drift), so the
-        // headless shot reproduces. Threshold ~30 matches the crit/kill number sizes in Anim.
         float weight = Util.Clamp((size - 26f) / 10f, 0f, 1f);   // 0 at 26 (normal) -> 1 at 36 (kill-crit)
-        float drift = 0f, dir = 0f;
-        _textSerial++;
-        if (weight > 0.01f)
-        {
-            uint h = HashStr(text) ^ (uint)((int)at.X * 73856093) ^ (uint)((int)at.Y * 19349663)
-                   ^ (uint)(_textSerial * 0x9E3779B1);              // THE STRIDE: salted per call, still deterministic
-            dir = (Hash01(h) < 0.5f) ? -1f : 1f;                  // arc left or right, frozen per number
-            // THE STRIDE: a number popping onto a live arcing number arcs the OTHER way, so two equal
-            // overwatch hits read as two hits and not one bold one
-            foreach (var t in Texts) if (t.Drift != 0f && Vector2.Distance(t.Pos, at) < 48f) dir = -MathF.Sign(t.Drift);
-            drift = dir * (26f + 22f * weight) * weight;          // bigger hits arc wider
-        }
-        float side = dir != 0f ? dir : ((_textSerial & 1) == 0 ? 1f : -1f);   // odd rungs lean the way the number arcs
-        TextRung(at, text, size, side, out var pos);
-        Texts.Add(new FloatText
-        {
-            Pos = pos, Anchor = at,
-            Text = text,
-            Color = col,
-            Life = 1.1f,
-            MaxLife = 1.1f,
-            Size = size,
-            Rise = 46f + 18f * weight,                            // big hits launch a touch faster
-            Drift = drift,
-            Pop = weight,
-        });
+        Texts.Add(new FloatText { Anchor = at, Text = text, Color = col, Life = 1.1f, MaxLife = 1.1f, Size = size, Pop = weight, Outcome = outcome });
         // a brief additive light under a big number so the impact reads as a flash of damage.
         if (weight > 0.4f) Flash(at + new Vector2(0, 12), col, 22f + 14f * weight, 0.10f, 0.30f * weight);
     }
 
-    /// A prominent, slow-fading, barely-rising stamp (e.g. a KIA marker on death).
+    /// The same, slow to go: a soldier's fall, by name.
     public void Stamp(Vector2 at, string text, Color col, float size, float life)
     {
         if (Fogged(at, text: true)) return;
-        _textSerial++;
-        TextRung(at, text, size, (_textSerial & 1) == 0 ? 1f : -1f, out var pos);   // THE STRIDE: clear of live text
-        Texts.Add(new FloatText
-        {
-            Pos = pos,
-            Text = text,
-            Color = col,
-            Life = life,
-            MaxLife = life,
-            Size = size,
-            Rise = 7f,
-        });
+        Texts.Add(new FloatText { Anchor = at, Text = text, Color = col, Life = life, MaxLife = life, Size = size, Outcome = true });
     }
 
     // ── run-end / objective VICTORY FLOURISH ─────────────────────────────────────────────
@@ -665,39 +572,6 @@ public class Fx
                 var dir = new Vector2(MathF.Cos(ang), MathF.Sin(ang));
                 Raylib.DrawLineEx(at + dir * (rad + 2f), at + dir * (rad + 6f), 1.6f, col);
             }
-        }
-    }
-
-    /// Floating combat text. NOTE for the projected view: this runs INSIDE the bridge transform
-    /// like everything else here, and the glyphs come out upright anyway — `Cfg.Text` escapes the
-    /// matrix and `Cfg.Measure` reports widths in board space, so the centring below is exact at
-    /// every yaw. P34 gave this method its own projection hook; P35 deleted it, because the escape
-    /// belongs at the one funnel every string in this game already goes through.
-    public void DrawText()
-    {
-        foreach (var t in Texts)
-        {
-            var at = t.Pos + View3D.Lift(t.Pos);
-            float k = Util.Clamp(t.Life / t.MaxLife, 0f, 1f);
-            // big hits (t.Pop>0) get a longer, springier EaseOutBack pop and start smaller, so
-            // the number SNAPS up to size; small hits keep the gentle original pop.
-            float popDur = 0.12f + 0.10f * t.Pop;
-            float pop = t.Life > t.MaxLife - popDur ? Util.EaseOutBack((t.MaxLife - t.Life) / popDur) : 1f;
-            float minScale = 0.6f - 0.25f * t.Pop;      // bigger hits start tinier -> harder punch
-            int fs = (int)(t.Size * (minScale + (1f - minScale) * pop));
-            int w = (int)Cfg.Measure(t.Text, fs, 1f).X;
-            int x = (int)(at.X - w / 2f);
-            int y = (int)at.Y;
-            Cfg.Text(t.Text, new Vector2(x + 2, y + 2), fs, 1f, Raylib.Fade(Pal.RGBA(0, 0, 0), k * 0.6f));
-            // 1-frame spawn brightness flash on big numbers: blow the colour toward white for the
-            // first couple frames of life (front-loaded, decays instantly) so the hit "flashes".
-            Color c = t.Color;
-            if (t.Pop > 0.4f)
-            {
-                float fl = Util.Clamp((t.MaxLife - t.Life) / 0.05f, 0f, 1f);   // 0 at spawn -> 1 after ~3 frames
-                c = Pal.Mix(Pal.RGBA(255, 255, 255), t.Color, fl);
-            }
-            Cfg.Text(t.Text, new Vector2(x, y), fs, 1f, Raylib.Fade(c, k));
         }
     }
 

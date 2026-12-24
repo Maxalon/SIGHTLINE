@@ -1296,7 +1296,7 @@ public static partial class View3D
     ///
     /// THE ONE THING THAT MUST NOT GO THROUGH IT IS TEXT. A floating damage number sheared into the
     /// ground plane is unreadable, and at yaw 45 it is a parallelogram. `Fx.ProjectText` gets the
-    /// anchor projected and the glyphs drawn upright — see `Fx.DrawText`.
+    /// anchor projected and the glyphs drawn upright — see `View3D.Words`.
     ///
     /// Everything here rides at CHIP HEIGHT rather than at the floor, because the layer is almost
     /// all combat feedback (muzzles, tracers, impacts, blood) and combat happens at the height of
@@ -1395,6 +1395,7 @@ public static partial class View3D
         ApplyShake(ref cam, g.Fx.ShakeOffset, g.CamPulse);
         ListObjects(g);
         FindGlass(g);
+        _asked.Clear(); _wordsHeld = true; _wordCam = cam;
         BakeDecals(g);              // binds its own framebuffer — before BeginMode3D
         Raylib.BeginMode3D(cam);
         DrawTerrain(g.Grid);
@@ -1413,6 +1414,8 @@ public static partial class View3D
         DrawShields(g, cam);
         DrawLevelLine(g, cam);
         DrawFxLayer(g, cam);
+        PlaceFloorChip(g, cam);
+        _wordsHeld = false; DrawWords(g, cam);
     }
 
     // ── P44 THE DECAL LAYER ──────────────────────────────────────────────────────────────────
@@ -1606,7 +1609,6 @@ public static partial class View3D
         g.Fx.DrawAmbient();
         g.ActiveAnim?.Draw(g);
         g.Fx.Draw();
-        g.Fx.DrawText();
         _liftOn = null;
         EndBridge();
     }

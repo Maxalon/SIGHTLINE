@@ -487,7 +487,11 @@ public static class Util
     // Default construction seeds from the system clock (unchanged for every other mode).
     public static Dice Rng = new();
     /// Reseed the shared RNG deterministically (SEEDED DAILY). Pass 0 to return to a clock seed.
-    public static void Reseed(int seed) => Rng = seed == 0 ? new Dice() : new Dice(seed);
+    public static void Reseed(int seed) => Rng = seed != 0 ? new Dice(seed) : ClockPin != 0 ? new Dice(ClockPin++) : new Dice();
+    /// Self-tests only, 0 in play: what the clock says when a seed is asked of it, one more each time.
+    /// A LIVE game asks at every mode entry and once a mission is built, so `Reseed(n)` before its
+    /// StartMission pins nothing at all; this does.
+    public static int ClockPin;
     public static int   RandInt(int aIncl, int bIncl) => Rng.Next(aIncl, bIncl + 1);
     public static float RandF() => (float)Rng.NextDouble();
     public static bool  Roll(float pct) => Rng.NextDouble() * 100.0 < pct;

@@ -268,7 +268,7 @@ public static partial class View3D
             if (flanked) Raylib.DrawLineEx(a, b, 2f, Fade(c, 0.85f)); else Dashes(a, b, 1.6f, Fade(c, 0.60f), 5f, 5f);
             var s = new Vector2(-d.Y, d.X);
             Raylib.DrawLineEx(b, b - d * 9f + s * 5f, 2f, c); Raylib.DrawLineEx(b, b - d * 9f - s * 5f, 2f, c);
-            if (flanked) Pill("FLANK", new Vector2(m.Plate.X, m.Plate.Y - m.R - 21f), c, centre: true);
+            if (flanked) AskOver(Say.Pointer, e, m, "FLANK", c);
         }
     }
 

@@ -46,7 +46,7 @@ public partial class Game
         }
         if (m == null) return false;
         d.Hp = 1; d.Kept = true; AnswerUsed(AnswerKind.Aid);
-        if (Vision.Shows(d)) Fx.PopText(d.Pos + new Vector2(0, -46), "KEPT UP", Pal.Suspect, 20f);
+        if (Vision.Shows(d)) Fx.PopText(d.Pos + new Vector2(0, -46), "KEPT UP", Pal.Suspect, 20f, outcome: true);
         if (Vision.Shows(m)) Fx.Shockwave(m.Pos, Pal.Suspect, 8f, 60f, 3f, 0.8f, 0.35f);
         return true;
     }
@@ -70,7 +70,7 @@ public partial class Game
         d.AddStatus(StatusKind.Stun, 1);
         if (!d.HasStatus(StatusKind.Stun)) return;
         AnswerUsed(AnswerKind.Pack);
-        Fx.PopText(d.Pos + new Vector2(0, -46), "HIT ALONE: -1 ACTION", Pal.Foe, 18f);
+        Fx.PopText(d.Pos + new Vector2(0, -46), "HIT ALONE: -1 ACTION", Pal.Foe, 18f, outcome: true);
     }
 
     // ── SNIPER NEST ──
@@ -162,6 +162,7 @@ public partial class Game
         if (!Answers.On || !PatrolsLive || _loudSaid == _turnCount || u == null) return;
         _loudSaid = _turnCount;
         Fx.PopText(u.Pos + new Vector2(0, -76), "LOUD: PATROLS WILL COME", Pal.Suspect, 16f);
+        Stats.Log(_turnCount, (int)Team.Player, u.Name + " was loud: patrols will come");      // the word may find no room
     }
 
     // ── what the bots make of it ──

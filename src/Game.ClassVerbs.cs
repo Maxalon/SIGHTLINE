@@ -729,8 +729,8 @@ public partial class Game
         foreach (var p in all)
         {
             int was = p.Hp;
-            if (p.Downed) { StandUp(p, TriageHeal); Fx.PopText(p.Pos + new Vector2(0, -52), "ON YOUR FEET", Pal.Good, 20f); }
-            else { p.Hp = Math.Min(p.MaxHp, p.Hp + TriageHeal); Fx.PopText(p.Pos + new Vector2(0, -52), $"+{p.Hp - was}", Pal.Good, 20f); }
+            if (p.Downed) { StandUp(p, TriageHeal); Fx.PopText(p.Pos + new Vector2(0, -52), "ON YOUR FEET", Pal.Good, 20f, outcome: true); }
+            else { p.Hp = Math.Min(p.MaxHp, p.Hp + TriageHeal); Fx.PopText(p.Pos + new Vector2(0, -52), $"+{p.Hp - was}", Pal.Good, 20f, outcome: true); }
             Fx.TracerWake(u.Pos, p.Pos, Pal.Good, 6, 3f, 0.5f); Fx.Burst(p.Pos, Pal.Good, 14, 130f, 0.5f, 3f, true); p.Flash = 0.7f;
             if (p != u) XpAct(u);
         }

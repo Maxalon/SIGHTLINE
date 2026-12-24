@@ -3725,7 +3725,8 @@ public partial class Game
         AddScorch(d.Pos + new Vector2((d.X - d.WX) * Cfg.Tile, 0f), c);      // on its own floor's page of the sheet
         // FUL-7 vocabulary honesty: a soldier's true death pops "KIA" (DOWN now means the
         // bleeding-out state); enemies keep the generic "DOWN" (they have no bleed-out).
-        Fx.PopText(d.Pos + new Vector2(0, -10), d.IsVip ? "VIP DOWN" : (d.Team == Team.Player ? "KIA" : "DOWN"), c, 22f);
+        // A soldier's own is the stamp with the name, below.
+        if (d.Team == Team.Enemy || d.IsVip) Fx.PopText(d.Pos + new Vector2(0, -10), d.IsVip ? "VIP DOWN" : "DOWN", c, 22f, outcome: true);
         // P14 THE UNVERIFIED: this banner used to fire `Reinforce` — the REINFORCEMENT ALARM, whose
         // meaning is "more of them are coming". Losing the asset the mission is about is not that.
         // It is silent now because the beat it announces already speaks: the Casualty cue fires
@@ -3940,7 +3941,7 @@ public partial class Game
     {
         d.LastDotSource = d.DownedByCls;         // flywheel threat ranking: the downing cause owns the KIA
         d.Hp = 0;
-        Fx.PopText(d.Pos + new Vector2(0, -26), "BLED OUT", Pal.Foe, 20f);
+        Fx.PopText(d.Pos + new Vector2(0, -26), "BLED OUT", Pal.Foe, 20f, outcome: true);
         Stats.RecordDownExpired();
         _expiringDown = true;
         KillUnit(d);                             // KillUnit closes the down state on the corpse (review F2)
@@ -3971,7 +3972,7 @@ public partial class Game
         t.Stabilized = true;
         XpAct(Selected);
         Stats.RecordAction("STABILIZE");         // W2 verb telemetry chokepoint
-        Fx.PopText(t.Pos + new Vector2(0, -30), "STABILIZED", Pal.Good, 20f);
+        Fx.PopText(t.Pos + new Vector2(0, -30), "STABILIZED", Pal.Good, 20f, outcome: true);
         Fx.Burst(t.Pos, Pal.Good, 12, 120f, 0.45f, 3f);
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "STABILIZE", Pal.Good, 15f);
         // THE BEAT: a mend sounds like a mend (was the "reload" cha-chk). P14: panned to the patient.
@@ -4117,7 +4118,7 @@ public partial class Game
         u.Hp -= dmg;
         u.Flash = 1f;
         Fx.Burst(u.Pos, col, 8, 130f, 0.4f, 3f, true);
-        Fx.PopText(u.Pos + new Vector2(0, -26), $"-{dmg} {label}", col, 20f);
+        Fx.PopText(u.Pos + new Vector2(0, -26), $"-{dmg} {label}", col, 20f, outcome: true);
         if (u.Hp <= 0) { u.Hp = 0; KillUnit(u); }
         else
         {
@@ -4302,7 +4303,7 @@ public partial class Game
             if (kick.LengthSquared() > 0.01f) u.Recoil = Vector2.Normalize(kick) * 8f;
             Color c = u.Team == Team.Player ? Pal.Friend : Pal.Foe;
             Fx.Burst(u.Pos, c, 12, 200f, 0.5f, 3.5f, true);
-            Fx.PopText(u.Pos + new Vector2(0, -26), dmg.ToString(), Pal.RGBA(255, 200, 140), 26f);
+            Fx.PopText(u.Pos + new Vector2(0, -26), dmg.ToString(), Pal.RGBA(255, 200, 140), 26f, outcome: true);
             if (u.Hp <= 0)
             {
                 u.Hp = 0;
@@ -6973,7 +6974,7 @@ public partial class Game
                         ally.Wound = 0; ally.Statuses.Clear();
                         Fx.PopText(ally.Pos + new Vector2(0, -50), "TRIAGE", Pal.Good, 16f);
                     }
-                    Fx.PopText(ally.Pos + new Vector2(0, -34), "REVIVED", Pal.Good, 22f);
+                    Fx.PopText(ally.Pos + new Vector2(0, -34), "REVIVED", Pal.Good, 22f, outcome: true);
                     Fx.Burst(ally.Pos, Pal.Good, 16, 160f, 0.5f, 3.5f, true);
                     Fx.Flash(ally.Pos, Pal.Good, 22f, 0.16f, 0.5f);
                     Fx.PopText(at, "PATCH", Pal.Good, 16f);
@@ -6993,7 +6994,7 @@ public partial class Game
                     ally.Wound = 0; ally.Statuses.Clear();
                     Fx.PopText(ally.Pos + new Vector2(0, -50), "TRIAGE", Pal.Good, 16f);
                 }
-                Fx.PopText(ally.Pos + new Vector2(0, -34), $"+{healed}", Pal.Good, 20f);
+                Fx.PopText(ally.Pos + new Vector2(0, -34), $"+{healed}", Pal.Good, 20f, outcome: true);
                 Fx.Burst(ally.Pos, Pal.Good, 12, 120f, 0.45f, 3f);
                 Fx.PopText(at, "PATCH", Pal.Good, 16f);
                 ally.Flash = 0.6f;                          // a brief restorative flash on the patient
@@ -9245,10 +9246,12 @@ public partial class Game
     /// Pass 2 — the chrome. Every plate, label and number, drawn after the bright pass has run.
     public void DrawHudLayer()
     {
+        bool board = Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn;
+        if (board) View3D.DrawFloorChip(this);       // under a card that docks there
         Hud.Draw(this);
         // P33 — the camera's state chip. In the chrome pass on purpose (see its header), silent
         // unless the camera has been moved, and only over a board: a menu has no camera to report.
-        if (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) { View3D.DrawCameraChip(); View3D.DrawFloorChip(this); }
+        if (board) View3D.DrawCameraChip();
     }
 
     /// Single-pass draw, kept for callers that don't split (and as the definition of the order).
