@@ -20926,3 +20926,39 @@ a gold captive, pad lights are 1.7x. Not covered: the floor chip stepping aside 
 **MISSIONSAVETEST's flake** (2 of 80 runs, "mission over before turn 3") was the test's: a live game reseeds from the clock
 when a mission is built, so its seed pinned nothing and every run staged another campaign. `Util.ClockPin` (self-tests only)
 pins that clock; 26 of 26 runs since pass on the identical stage. Seeded headless campaigns never took that path.
+
+## ENEMIES THAT ASK A QUESTION (2026-12-24, power curve steps 9 and 10, base `0578bad2`)
+
+From mission 3 one pod, from mission 7 two, on every BATTLE and ELITE node before the finale is recast as SHIELD WALL, GUN
+BATTERY, HOUND PACK, AID STATION or SNIPER NEST: same headcount, one rule each, a different best response each, named on the
+node card, in the briefing, at first sight and on the hover card (`src/Mission.Answers.cs`, `src/Game.Answers.cs`). Frags,
+barrels, scans and the scythe say that patrols will come. The HP and aim that hostiles gain with the mission number is
+capped at 2. Not built: PATROL PAIR and SAPPERS (patrols and garrisons exist since wave 4).
+
+**The goal was not met.** Measured on `0b2730a0`, search bot, 320 paired slots, both flags on against both off:
+
+| heat, picks | off | on | delta | p |
+|---|---|---|---|---|
+| 0, focus | 68.4% | 72.5% | +4.1 | .15 |
+| 0, random | 63.4% | 69.4% | +5.9 | .04 |
+| 4, focus | 33.4% | 37.2% | +3.8 | .26 |
+| 4, random | 27.5% | 30.3% | +2.8 | .38 |
+
+At heat 4 the cap alone gives +6.6 (p .003) and the pods on top -2.8 (p .44). Focus minus random moved by +0.9 +- 4.1 at
+heat 4 and -1.9 +- 3.6 at heat 0. Four starting kits did no differently against different pods (interaction p .20; a wall
+effect at p .002 on slots 0-79, picked after seeing the table, was gone on the fresh slots 80-159). The nest fires a
+locked shot in 2-3% of its missions: the sniper dies or loses its line first. The bots do not route by the pods, so what
+a person who plans gains from them is unmeasured.
+
+**POWERTEST** (`SIGHTLINE_POWERTEST=1` on a batch) replays each squad against one fixed fight, mission 1 = 100: about 225
+at mission 10 against a target of 400, nearly all of it gained between missions 3 and 6. The gate (mission-9 squads need
+under half the turns of mission 2) fails: 10.2 to 5.6 turns at heat 0, 10.2 to 5.9 at heat 4 (17 and 12 squads). Late rows
+are pressed down by walking time, by an unknown amount. In the sweep it checks the instrument only, not the target.
+
+**Shipped anyway**, for the variety and the decision, not for a number; difficulty is re-tuned in program item 7.
+Off: `SIGHTLINE_ANSWERS=0 SIGHTLINE_STATBUMP=1`, identical to `b906d62a` at heat 0 and 4.
+
+Four older tests went red at the first gate and were edited; no threshold moved. FORCETEST asserted the uncapped bump and now
+checks both. PATROLTEST reads 40 boards instead of 20 and AIGUNSTEST 120 instead of 30 (27% against a floor of 25%; 31% with
+the pods off, so the margin is thin). RANKTEST failed one run in three before this work: it missed recruits called T... and
+did not know that a synergy partner may replace the related card. Tables: `docs/measurements/power-step9-2026-12/README.md`.
