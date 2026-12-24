@@ -89,10 +89,48 @@ public partial class Game
         ShowBanner($"THE {name} IS CUT", false, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = "the ward is down: it can be hurt";
     }
 
+    // ── it got away ──
+
+    /// SIGHTLINE_ESCAPEKEEPS=0: the second try after an escape is flown by recruits only, as after a wipe.
+    public static bool EscapeKeeps = true;
+
+    /// The lift took the target and the run's one second try is left. Nobody was beaten, so it is a lost mission by the
+    /// rules of Game.Failed.cs, without the barracks: the bleeding are left behind, the rest go through the usual debrief
+    /// (wounds, field medicine, no pay, no XP) with the bench, recruits take the empty seats, and the finale starts again.
+    /// With nobody on their feet it is a wipe, by the wipe's rules.
+    bool TryAgain()
+    {
+        if (!EscapeKeeps) return TryReinforcements();
+        if (!SecondTryLeft) return false;
+        foreach (var p in Players) p.Carrying = p.CarriedBy = null;
+        var bleeding = Players.Where(p => p.Alive && p.Downed && !p.IsVip).ToList();
+        foreach (var p in bleeding) LeaveBehind(p);
+        if (!SomebodyStands) return TryReinforcements();
+        _run.CheckpointUsed = true;
+        _run.LastMissionFaction = Combat.MissionFaction;
+        Combat.EndMission(_run.ActiveBoons);
+        var bench = _run.Squad.Where(u => u.Benched && u.Alive).ToList();
+        _run.Squad = Players.Where(p => p.Alive && !p.IsVip).ToList();
+        foreach (var b in bench) if (!_run.Squad.Contains(b)) _run.Squad.Add(b);
+        Stats.EndVerbMission(Players);
+        Stats.EndMission(false, _turnCount, _run.Squad.Count, Enemies.Count(e => !e.Alive), Stats.MissionRedeployed);
+        int bestXp = _run.BestXp(_run.Mission - 1), kept = _run.Squad.Count;
+        PayNothing();
+        _run.DebriefSurvivors();
+        FillSeats(_run.Deployed.Count, _run.TakenCallsigns(), bestXp);
+        SetupMission(_run.Mission);
+        ShowBanner("IT GOT AWAY - ONE MORE TRY", true, Audio.CueFor(Audio.GameEvent.Reinforce));
+        BannerSub = $"{(kept == 1 ? "1 soldier is" : kept + " soldiers are")} still with you" + (bleeding.Count > 0 ? $", {bleeding.Count} left behind" : "") + ". The next time it gets away the run is over";
+        return true;
+    }
+
     // ── words ──
 
+    /// Nothing is left to try again with, and the player should know before the lift comes.
+    string LastTry => SecondTryLeft ? "" : " This is the last try.";
+
     /// The briefing's and the hover card's sentence about stage 2.
-    string LiftLine => $"Then it calls a lift: {LiftFor(_run?.HeatLevel ?? 0)} rounds to kill it." + (WardBack > 0 ? $" {(WardBack == 1 ? "Once" : WardBack == 2 ? "Twice" : WardBack + " times")} on the way down a relay burns again. Cut it: until then nothing hurts the target, and rounds count {(LiftBurn == 2 ? "double" : LiftBurn + " times")}." : "");
+    string LiftLine => $"Then it calls a lift: {LiftFor(_run?.HeatLevel ?? 0)} rounds to kill it." + (WardBack > 0 ? $" {(WardBack == 1 ? "Once" : WardBack == 2 ? "Twice" : WardBack + " times")} on the way down a relay burns again. Cut it: until then nothing hurts the target, and rounds count {(LiftBurn == 2 ? "double" : LiftBurn + " times")}." : "") + LastTry;
     /// The objective line of stage 2, null where the old one stands.
     public string LiftText => !LiftOn ? null : (RelayLit ? _litNew ? $"2/2  {RelayName(_lit)} BURNS" : $"2/2  CUT THE {RelayName(_lit)}" : "2/2  KILL IT") + (LiftLeft == 1 ? "  LAST ROUND" : $"  LIFT IN {LiftLeft}");
     public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : $"CUT IT - ROUNDS COUNT x{LiftBurn}" : i == NextRelay ? $"BURNS NEXT, AT {NextMark} HP" : null;

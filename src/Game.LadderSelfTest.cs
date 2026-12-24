@@ -111,6 +111,38 @@ public partial class Game
                 Is(g.Phase == Phase.Lose && g.LoseTitle == "IT GOT AWAY", $"lift: gone, and the run is at {g.Phase}");
             }
 
+            // ---- the second try after an escape: a lost mission, not a wipe ----
+            for (int k = 0; k < 6; k++)      // 0-2: an escape; 3: a wipe; 4: it gets away from a squad that is all bleeding; 5: heat 7, no second try
+            {
+                string at = $"retry {k}"; Util.Reseed(8100 + k);
+                var g = new Game { NoPersist = true, ForcedObjective = Objective.Decapitate }; var run = g._run = new Run(); run.Start(); run.HeatLevel = k == 5 ? 7 : 0; run.Mission = Run.MaxMissions;
+                while (run.Squad.Count < Run.RosterMax) run.Squad.Add(Mission.MakeRecruit(run.TakenCallsigns(), 9));
+                var all = run.Squad.ToList(); all[5].Benched = true; g.SetupMission(Run.MaxMissions); g._anims.Clear();
+                var hurt = all[0]; var fit = all[1]; var bled = all[2]; var dead = all[3]; int fallen = run.Fallen.Count;
+                hurt.Hp = 1; hurt.Ammo = 0; hurt.Grenades = 0; hurt.Suppress = 2; hurt.AbilityCd = 3; hurt.ActionsLeft = 0; hurt.Statuses.Add(new Status { Kind = StatusKind.Burning, Turns = 2 });
+                bled.Hp = 0; g.KillUnit(bled); hurt.Carrying = bled; bled.CarriedBy = hurt;
+                dead.WasDownedThisMission = true; dead.Hp = 0; g.KillUnit(dead);
+                Is(bled.Downed && !dead.Alive, $"{at}: the stage is wrong");
+                if (k == 4) foreach (var p in g.Players.Where(p => p.Alive && !p.Downed).ToList()) { p.Carrying = null; p.Hp = 0; g.KillUnit(p); }
+                if (k == 3) foreach (var p in g.Players.Where(p => p.Alive).ToList()) { p.Carrying = p.CarriedBy = null; p.WasDownedThisMission = true; p.Downed = false; p.Hp = 0; g.KillUnit(p); }
+                else g._lift = 0;
+                g._anims.Clear(); g.CheckEnd();
+                if (k == 5) { Is(g.Phase == Phase.Lose && run.Squad.Contains(fit), $"{at}: heat 7 has a second try ({g.Phase})"); continue; }
+                Is(g.Phase == Phase.PlayerTurn && run.CheckpointUsed && !g.LiftOn && g._turnCount == 1, $"{at}: no new start ({g.Phase})");
+                Is(run.Deployed.Count == Run.DeployCapFor(Run.MaxMissions) && run.Squad.Count == Run.RosterMax && run.Squad.Select(u => u.Name).Distinct().Count() == run.Squad.Count, $"{at}: {run.Deployed.Count} of {run.Squad.Count} deployed");
+                if (k >= 3) { Is(!run.Squad.Any(all.Contains), $"{at}: a wipe keeps {run.Squad.Count(all.Contains)} soldiers"); Is(run.Fallen.Count == fallen + 5, $"{at}: {run.Fallen.Count - fallen} fallen, not 5"); continue; }
+                Is(new[] { hurt, fit, all[4], all[5] }.All(run.Squad.Contains), $"{at}: kept {string.Join(",", all.Select(u => run.Squad.Contains(u) ? 1 : 0))}");
+                Is(run.Squad.Contains(all[5]) && !all[5].Benched, $"{at}: the bench does not get the try");
+                Is(!run.Squad.Contains(bled) && !bled.Alive && !run.Squad.Contains(dead) && run.Fallen.Count == fallen + 2 && run.Memorial.Any(m => m.Name == bled.FullName), $"{at}: the bleeding were not left behind ({run.Fallen.Count - fallen} fallen)");
+                int patched = Math.Min(hurt.MaxHp, 1 + (int)MathF.Ceiling(hurt.MaxHp * 0.55f));
+                Is(hurt.Hp == patched && patched < hurt.MaxHp && hurt.Wound == 2, $"{at}: one HP became {hurt.Hp} of {hurt.MaxHp}, wound {hurt.Wound}");
+                foreach (var u in g.Players)
+                    Is(u.Alive && !u.Downed && u.Hp > 0 && u.ActionsLeft == 2 && u.Ammo == u.Weapon.Clip && u.Grenades > 0 && u.AbilityCd == 0 && u.Suppress == 0 && u.Statuses.Count == 0 && u.Carrying == null && u.CarriedBy == null
+                       && g.Grid.CostMap(u.X, u.Y, null, out _, 9999)[g.SabotageSites[0].x, g.SabotageSites[0].y] < 9999 && g.Players.Count(o => (o.X, o.Y) == (u.X, u.Y)) == 1, $"{at}: {u.Name} starts broken: {u.Hp} HP, {u.ActionsLeft} actions, {u.Ammo} rounds, {u.Statuses.Count} statuses at {u.X},{u.Y}");
+                Is(g.BannerText.StartsWith("IT GOT AWAY - ONE MORE TRY") && g.BannerSub.Contains("4 soldiers") && g.BannerSub.Contains("1 left behind") && g.LiftLine.Contains("last try"), $"{at}: the banner says \"{g.BannerText}\", \"{g.BannerSub}\"");
+                g._lift = 0; g.CheckEnd(); Is(g.Phase == Phase.Lose && g.LoseTitle == "IT GOT AWAY", $"{at}: a third try ({g.Phase})");
+            }
+
             // ---- the cards ----
             for (int h = 1; h <= Heat.Max; h++)
             {

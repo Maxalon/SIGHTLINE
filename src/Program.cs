@@ -410,6 +410,7 @@ public static class Program
             var c = (cons == "old" ? "0,6,0" : cons).Split(',');
             ContractDef.IronRecruits = int.Parse(c[0]); ContractDef.SpearMen = int.Parse(c[1]);
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_ESCAPEKEEPS") == "0") Game.EscapeKeeps = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STEALPURSUIT"), out int stealP)) Game.StealPursuit = Math.Clamp(stealP, 0, 12);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WITHDRAWAL") == "0") Game.WithdrawalWaves = false;
         // B4 — STEAL. `=0` keeps a big-board EVAC node a plain EVAC instead of a STEAL.

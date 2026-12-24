@@ -4750,7 +4750,7 @@ public partial class Game
         }
         else if (Objective == Objective.Decapitate) // kill the marked HVT; the rest don't matter
         {
-            if (ItLeft && Hvt is { Alive: true }) { if (!TryReinforcements()) LoseRun("IT GOT AWAY", $"The {Run.FinaleBossName(Combat.MissionFaction)} reached its lift before you could kill it."); return; }
+            if (ItLeft && Hvt is { Alive: true }) { if (!TryAgain()) LoseRun("IT GOT AWAY", $"The {Run.FinaleBossName(Combat.MissionFaction)} reached its lift before you could kill it."); return; }
             if (Hvt == null || !Hvt.Alive) EnterBarracks();
         }
         else if (Objective == Objective.Steal) // B4 (18x11 / flag off): the carrier stands in the zone
@@ -4773,12 +4773,7 @@ public partial class Game
     /// survivable but costly, not run-ending. Can fire at most once per run, so there's no loop risk.
     bool TryReinforcements()
     {
-        // W5 ON-RAMP: the valve opens at mission 1 on the RECRUIT rung. On the standard ladder an
-        // m1-2 wipe still ends cleanly (a 4-rookie opener loss is a fast restart, not a tragedy);
-        // for a first-time player it is the single most run-ending moment in the game, so RECRUIT
-        // spends the one-time checkpoint there instead.
-        int ckMin = _run != null && Sightline.Heat.IsRecruit(_run.HeatLevel) ? 1 : 3;
-        if (_run == null || _run.CheckpointUsed || _run.Mission < ckMin || Sightline.Heat.LastSquad(_run.HeatLevel)) return false;
+        if (!SecondTryLeft) return false;
         _run.CheckpointUsed = true;
 
         // fresh emergency squad: deploy as many rookies as this mission fields (fall back to the
@@ -4789,22 +4784,13 @@ public partial class Game
         // wipe redeploying literal 0-kill rookies against the mission-5 force was the flagged
         // death-spiral. Distinct callsigns (APEX W5): the cadre is drawn with a taken-names set so
         // two "ROOK"s can't share (and silently merge) bond/memorial records.
-        int cap = Math.Max(Run.AttritionFloor, Run.DeployCapFor(_run.Mission));
         // Whoever BOARDED before the rest fell is alive and safe: they redeploy with the cadre, which
         // only fills the seats that are empty. Nobody aboard (every wipe off a big board) = the
         // unchanged path.
         var kept = Aboard.Where(a => a.Alive && !a.IsVip).ToList();
         int bestXp = _run.BestXp(_run.Mission - 1);
         _run.Squad = new List<Unit>(kept);
-        var cadreNames = new HashSet<string>(kept.Select(k => k.Name));
-        for (int i = kept.Count; i < cap; i++)
-        {
-            var rec = Mission.MakeRecruit(cadreNames, _run.Mission);
-            cadreNames.Add(rec.Name);
-            Run.CatchUp(rec, bestXp);
-            _run.Squad.Add(rec);
-            _run.PromoteEligible(rec);
-        }
+        FillSeats(kept.Count, new HashSet<string>(kept.Select(k => k.Name)), bestXp);
 
         // P15: CLOSE THE MISSION THAT WAS JUST LOST before staging its retry. SetupMission calls
         // Stats.BeginMission on the SAME mission number, which used to overwrite the open record
@@ -4822,6 +4808,34 @@ public partial class Game
         if (kept.Count > 0) BannerSub = kept.Count == 1 ? $"{kept[0].Name} got out and is back with them"
                                                         : $"{kept.Count} soldiers who got out are back with them";
         return true;
+    }
+
+    /// The one second try of a run is still there for this mission.
+    bool SecondTryLeft
+    {
+        get
+        {
+            // W5 ON-RAMP: the valve opens at mission 1 on the RECRUIT rung. On the standard ladder an
+            // m1-2 wipe still ends cleanly (a 4-rookie opener loss is a fast restart, not a tragedy);
+            // for a first-time player it is the single most run-ending moment in the game, so RECRUIT
+            // spends the one-time checkpoint there instead.
+            int ckMin = _run != null && Sightline.Heat.IsRecruit(_run.HeatLevel) ? 1 : 3;
+            return _run != null && !_run.CheckpointUsed && _run.Mission >= ckMin && !Sightline.Heat.LastSquad(_run.HeatLevel);
+        }
+    }
+
+    /// Recruits for the seats this mission has and nobody sits in.
+    void FillSeats(int seated, HashSet<string> names, int bestXp)
+    {
+        int cap = Math.Max(Run.AttritionFloor, Run.DeployCapFor(_run.Mission));
+        for (int i = seated; i < cap; i++)
+        {
+            var rec = Mission.MakeRecruit(names, _run.Mission);
+            names.Add(rec.Name);
+            Run.CatchUp(rec, bestXp);
+            _run.Squad.Add(rec);
+            _run.PromoteEligible(rec);
+        }
     }
 
     // ---------------- player turn ----------------
