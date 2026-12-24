@@ -6778,10 +6778,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string got = u.XpLast == null ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
             Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, u.XpLast == null ? Pal.Txt : Pal.Good);
             Cfg.Text(prog, new Vector2(killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, y + 7), 12, 1f, Pal.Txt);
-            Cfg.Text(u.XpLast == null ? "new to the squad" : Xp.Sources(u), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+            // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
+            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : Xp.Sources(u), 12, (int)((u.Scars.Count > 0 ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
         }
 
-        // STATUS lane: DEPLOYED green / BENCHED grey, vertically centered next to the pill.
+        // STATUS lane: DEPLOYED green / BENCHED grey, next to the pill.
         // W9: a SCARRED soldier's lane shows the REHAB chip instead (buy one scar off for salvage) —
         // the deploy/bench pill on the right already carries the deploy state as its action verb.
         if (u.Scars.Count > 0)
@@ -6800,7 +6801,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             string stTag = benched ? "BENCHED" : "DEPLOYED";
             Color stCol  = benched ? Pal.TxtDim : Pal.Good;
-            Cfg.Text(stTag, new Vector2(statusX, y + 14), 12, 1f, stCol);
+            Cfg.Text(stTag, new Vector2(statusX, Xp.ByKills ? y + 14 : y + 7), 12, 1f, stCol);
         }
 
         // DEPLOY/BENCH toggle — now on EVERY soldier (Game.ToggleBench enforces >=1 deployed and
