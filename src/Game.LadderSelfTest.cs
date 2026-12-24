@@ -174,8 +174,13 @@ public partial class Game
                 for (int m = 2; m <= 7; m++) { run.Mission = m; run.DebriefSurvivors(); }
                 return run.Squad.Count;
             }
+            {
+                Util.Reseed(79); var sp = new Game { NoPersist = true, ForcedContract = Contract.Spearhead }; sp.StartMission(1);
+                int keen = sp.Players.Count(p => p.ActionsLeft == 3), rest = sp.Players.Count(p => !p.IsVip) - keen;
+                Is(keen == 3 && rest == 1 && !sp.SquadConcealed, $"SPEARHEAD: {keen} soldiers with a third action, {rest} without, concealed {sp.SquadConcealed}");
+            }
             for (int dead = 0; dead < 3; dead++)
-                Is(Joins(Contract.IronVeterans, dead) == ContractDef.Founders + 2 - dead, $"IRON VETERANS: {Joins(Contract.IronVeterans, dead)} soldiers with {dead} fallen");
+                Is(Joins(Contract.IronVeterans, dead) == Math.Min(Run.RosterMax, 7 - dead), $"IRON VETERANS: {Joins(Contract.IronVeterans, dead)} soldiers with {dead} fallen");
             Game With(Contract c) { Util.Reseed(77); var g = new Game { NoPersist = true, ForcedContract = c }; g.StartMission(1); return g; }
             var std = With(Contract.None); var sup = With(Contract.SupplyLine); var ord = With(Contract.StandingOrders); var ipl = With(Contract.IssuedPlating);
             Is(sup._run.Intel == std._run.Intel + ContractDef.LoanIntel, $"SUPPLY LINE gave {sup._run.Intel - std._run.Intel}");

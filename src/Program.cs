@@ -408,7 +408,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CONTRACTS") is { Length: > 0 } cons)
         {
             var c = (cons == "old" ? "0,6,0" : cons).Split(',');
-            ContractDef.IronRecruits = int.Parse(c[0]); ContractDef.SpearMen = int.Parse(c[1]); if (c.Length > 2) ContractDef.SpearBack = int.Parse(c[2]);
+            ContractDef.IronRecruits = int.Parse(c[0]); ContractDef.SpearMen = int.Parse(c[1]);
         }
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STEALPURSUIT"), out int stealP)) Game.StealPursuit = Math.Clamp(stealP, 0, 12);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WITHDRAWAL") == "0") Game.WithdrawalWaves = false;

@@ -2459,7 +2459,7 @@ public partial class Game
         // walk itself (2 tiles/turn) toward the squad and self-trigger its own rescue while still
         // invulnerable. TryFreeCaptive re-grants via Vip.BeginTurn() the moment the cage is sprung.
         foreach (var u in Players) { u.BeginTurn(); if (u == Vip && CaptiveLocked) u.ActionsLeft = 0; }
-        // CONTRACT "SPEARHEAD": a turn-1 alpha — every soldier gets +1 action on the mission's first
+        // CONTRACT "SPEARHEAD": a turn-1 alpha — the first ContractDef.SpearMen soldiers get +1 action on the mission's first
         // player turn (this is it: SetupMission runs once/mission and BeginTurn just seated 2 actions).
         // Gated by _spearheadSurgeUsed so it fires EXACTLY once per mission and never stacks. The VIP
         // (added to Players for Escort/Rescue) is excluded — the asset has no kit. Inert as None.
@@ -7323,7 +7323,6 @@ public partial class Game
         foreach (var p in Players) if (p.Alive)
         {
             p.BeginTurn(); TickStatuses(p);
-            if (_turnCount == 2 && ContractDef.SpearBack > 0 && _run?.Contract == Contract.Spearhead && !p.IsVip) p.ActionsLeft = Math.Max(1, p.ActionsLeft - ContractDef.SpearBack);
             if (p == Vip && CaptiveLocked) p.ActionsLeft = 0;
             if (p.Downed)
             {

@@ -87,7 +87,7 @@ public static class MissionState
         (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
         (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
             "BoonEvery MaxMissions SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst RankTrack"),
-        (typeof(ContractDef), "table or lever", "All IronRecruits SpearMen SpearBack"),
+        (typeof(ContractDef), "table or lever", "All IronRecruits SpearMen"),
         (typeof(Run), "table", "Ranks RankShort KillReq FreePool"),
         (typeof(Vision), "the scan layer's switch, set at launch", "Enabled"),
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),

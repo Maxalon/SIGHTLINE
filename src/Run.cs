@@ -84,7 +84,7 @@ public enum Contract
     None,          // STANDARD — no ruleset change (the default; the only headless value)
     IronVeterans,  // no recruit backfill, but survivors gain rank faster (fewer bodies ↔ stronger vets)
     HighStakes,    // +50% mission Intel, but no between-mission field-heal (richer ↔ riskier)
-    Spearhead,     // open unconcealed (no ambush), but every soldier gets +1 action on mission turn 1
+    Spearhead,     // open unconcealed (no ambush), but the first three soldiers get +1 action on mission turn 1
     // ---- FUL-10: two contracts that engage the W9 veteran economy ----
     MercenaryClause, // veteran recalls half price (round up), but survivors are never enshrined
     LivingLegends,   // kills count double + Rank>=2 survivors pension out, but a KIA erases their reserve record
@@ -103,7 +103,7 @@ public static class ContractDef
                                               Contract.SupplyLine, Contract.StandingOrders, Contract.IssuedPlating };
     /// SIGHTLINE_CONTRACTS=old restores both. IRON VETERANS: how many recruits still join after the four founders, dead or alive
     /// (it had none, so its squad stayed at four where every other grew to six). SPEARHEAD: how many soldiers get the action.
-    public static int IronRecruits = 2, SpearMen = 6, SpearBack = 0;
+    public static int IronRecruits = 3, SpearMen = 3;
     public const int Founders = 4;
     public const int LoanIntel = 30, LoanBack = 4, OrdersSkip = 1, PlateArmor = 1, PlateSlow = 1;
 
@@ -135,9 +135,9 @@ public static class ContractDef
 
     public static string Desc(Contract c) => c switch
     {
-        Contract.IronVeterans => IronRecruits == 0 ? "No replacement recruits, but survivors rank up faster" : $"{(IronRecruits == 1 ? "One recruit" : "Two recruits")}, then no replacements; survivors rank up faster",
+        Contract.IronVeterans => IronRecruits == 0 ? "No replacement recruits, but survivors rank up faster" : $"{IronRecruits} recruits a run, then no replacements; survivors rank up faster",
         Contract.HighStakes   => "+50% mission Intel, but no field-heal between missions",
-        Contract.Spearhead    => "Open unconcealed (no ambush), but +1 action on turn 1",
+        Contract.Spearhead    => SpearMen >= 6 ? "Open unconcealed (no ambush), but +1 action on turn 1" : $"No ambush opener, but your first {SpearMen} soldiers get +1 action on turn 1",
         Contract.MercenaryClause => "Veteran recalls cost half, but survivors never join the reserve",
         Contract.LivingLegends   => "Kills count double and veterans pay pensions, but a KIA erases their reserve record",
         Contract.SupplyLine      => $"+{LoanIntel} Intel now, but {LoanBack} less after every mission",
