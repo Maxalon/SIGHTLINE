@@ -51,7 +51,7 @@ public partial class Game
         S("concealed", g.SquadConcealed);
         S("captive-freed", g.Vip != null && !g.CaptiveLocked);
         S("loot-carried", g.Carrier != null); S("evac-open", g.EvacOpen);
-        S("finale-1", g.RelayStage); S("finale-2", g.StagedFinale && !g.RelayStage);
+        S("finale-1", g.RelayStage); S("finale-2", g.StagedFinale && !g.RelayStage); S("lift", g.LiftOn && g._firstCut >= 0); S("relay-lights", g.LitWarning); S("relay-burns", g.RelayLit && !g.LitWarning); S("lift-heading", g._call.x >= 0);
         S("hold", g.HeldRounds > 0); S("hack", g.HackProgress > 0); S("charges", g.SabotageBlown.Count > 0);
         S("overwatch", all.Any(u => u.OnOverwatch)); S("status", all.Any(u => u.Statuses.Count > 0));
         S("siege", g.Enemies.Any(e => e.ChargeTurns > 0));
@@ -75,6 +75,14 @@ public partial class Game
         }
         for (int i = 0; i < 4; i++)
             l.Add(new TwinCase { Name = "finale " + i, Obj = Objective.Decapitate, Mission = Run.MaxMissions, W = 34, H = 21, Seed = 300 + i, Tough = 60 });
+        // the ward down on turn 2, a relay burning from turn 3, the boss on the way to its lift
+        for (int i = 0; i < 3; i++)
+            l.Add(new TwinCase { Name = "relay burns " + i, Obj = Objective.Decapitate, Mission = Run.MaxMissions, W = 34, H = 21, Seed = 320 + i, Tough = 60, Stage = (g, turn) =>
+            {
+                if (turn == 2 && g.RelayStage) { for (int k = 0; k < g.SabotageSites.Count; k++) g.SabotageBlown.Add(k); g.RelayCut(); g.WardFalls(); }
+                if (turn == 3 && !g.RelayLit && g.LiftOn && g.Hvt is { Alive: true }) g.EnvDamage(g.Hvt, 99, "BURN", Pal.Foe);
+                g._anims.Clear(); foreach (var u in g.Enemies) u.SyncPos();
+            } });
         l.Add(new TwinCase { Name = "Steal 48x30", Obj = Objective.Steal, Mission = 7, W = 48, H = 30, Seed = 400, Tough = 20 });
         l.Add(new TwinCase { Name = "Hack 48x30", Obj = Objective.Hack, Mission = 8, W = 48, H = 30, Seed = 401, Tough = 20 });
         foreach (Objective o in new[] { Objective.Eliminate, Objective.Rescue, Objective.Sabotage })
@@ -190,7 +198,7 @@ public partial class Game
             if (loads < 100 && only == null) fails.Add($"vacuous: {loads} loads");
             if (only == null)
                 foreach (var want in new[] { "aboard", "downed", "smoke", "fire", "broken-cover", "doors", "reinforced", "wave-due", "patrol", "hunting", "concealed", "captive-freed",
-                                             "loot-carried", "evac-open", "finale-1", "finale-2", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying",
+                                             "loot-carried", "evac-open", "finale-1", "finale-2", "lift", "relay-lights", "relay-burns", "lift-heading", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying",
                                              "verb-cd", "one-shot", "shadowed", "two-shots", "dug-in", "scanned-foe", "cap-used", "fury" })
                     if (!seen.ContainsKey(want)) fails.Add("vacuous: no snapshot was loaded with " + want);
         }

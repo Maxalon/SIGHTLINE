@@ -35,11 +35,12 @@ public partial class Game
     internal int WardHolds(Unit u, int dmg)
     {
         if (!_relays || RelayStage || _shell || u != Hvt || _wardBacks >= WardBack || dmg <= 0) return dmg;
-        int mark = Math.Max(1, u.MaxHp * (WardBack - _wardBacks) / (WardBack + 1));
+        int mark = NextMark;
         if (u.Hp - dmg > mark || u.Hp < mark) return dmg;
-        _shell = true; _wardBacks++;
         ShowBanner("THE WARD IS BACK", true, Audio.CueFor(Audio.GameEvent.Contact));
         BannerSub = "nothing hurts it until your next turn";
+        LightRelay();
+        _shell = true; _wardBacks++;
         Fx.Burst(u.Pos, Pal.Suspect, 24, 220f, 0.6f, 4f, true);
         return u.Hp - mark;
     }
@@ -57,6 +58,8 @@ public partial class Game
 
     void RelayCut()
     {
+        if (RelayLit) { DarkRelay(); return; }
+        if (_firstCut < 0 && SabotageBlown.Count > 0) _firstCut = SabotageBlown.First();
         if (!RelayStage || SabotageBlown.Count < SabotageSites.Count) return;
         _failing = true;
         ShowBanner("THE WARD IS FAILING", true, Audio.CueFor(Audio.GameEvent.Contact));
@@ -66,11 +69,12 @@ public partial class Game
     /// The round after the second relay, as the player's turn begins.
     void WardFalls()
     {
-        _shell = false;
+        if (!RelayLit) _shell = false;
+        LiftTurn();
         if (!RelayStage || !_failing) return;
-        _failing = false; _wardFell = Math.Max(1, _turnCount);
+        _failing = false; _wardFell = Math.Max(1, _turnCount); StartLift();
         ShowBanner($"THE WARD IS DOWN - KILL THE {Run.FinaleBossName(Combat.MissionFaction).ToUpperInvariant()}", true, Audio.CueFor(Audio.GameEvent.Contact));
-        BannerSub = "it knows where you are, and it is coming out";
+        BannerSub = LiftOn ? $"its lift is here in {LiftLeft} rounds, and it is coming out" : "it knows where you are, and it is coming out";
         if (Hvt == null || !Hvt.Alive) return;
         Fx.Burst(Hvt.Pos, Pal.Suspect, 30, 260f, 0.7f, 4.5f, true);
         ActivatePod(Hvt.PodId);

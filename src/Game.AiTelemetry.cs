@@ -130,6 +130,10 @@ public partial class Game
     /// Who ends a turn up high: every standing body on each side, once a turn.
     void TeleHigh()
     {
+        if (AiTele.Log && _relays)
+            Console.WriteLine($"== t{_turnCount} squad {string.Join(" ", Players.Where(p => p.Alive).Select(p => $"{p.Cls[..4]}@{p.X},{p.Y}:{p.Hp}{(p.Downed ? "DOWN" : "")}{(p.Hunkered ? "h" : "")}{(p.OnOverwatch ? "w" : "")}"))} | "
+                + $"foes {string.Join(" ", Enemies.Where(e => e.Alive).Select(e => $"{e.Cls}@{e.X},{e.Y}:{e.Hp}{(e.Active ? "" : "z")}{(Warded(e) ? "*" : "")}"))} | sites {string.Join(" ", SabotageSites.Select((s, i) => $"{s.x},{s.y}{(SabotageBlown.Contains(i) ? "cut" : "")}"))}"
+                + (RelayLit ? $" lit {_lit}" : "") + (LiftOn ? $" lift {_lift}" : ""));
         if (!AiTele.On) return;
         foreach (var p in Players) if (p.Alive && !p.Downed && !p.IsVip) { _mtBody++; if (Grid.FloorAt(p.X) > 0) _mtBodyFl++; if (Grid.LevelAt(p.X, p.Y) > 0) _mtBodyUp++; }
         foreach (var e in Enemies) if (e.Alive && e.Active) { _mtFoe++; if (Grid.FloorAt(e.X) > 0) _mtFoeFl++; if (Grid.LevelAt(e.X, e.Y) > 0) _mtFoeUp++; }

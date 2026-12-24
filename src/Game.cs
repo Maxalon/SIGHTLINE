@@ -1122,7 +1122,7 @@ public partial class Game
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null);
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
-        if (finale && RelayStage) BriefLines[^1] = "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
+        if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
         // (brief C4 / DESIGN.md 3.B "don't spring state changes with no warning"), so the one card
@@ -1273,7 +1273,7 @@ public partial class Game
     // SABOTAGE: K charge sites, each demolished by one PLANT action (3.8)
     public List<(int x, int y)> SabotageSites = new();
     public HashSet<int> SabotageBlown = new();
-    public bool HasSabotage => Objective == Objective.Sabotage || RelayStage;
+    public bool HasSabotage => Objective == Objective.Sabotage || RelayStage || RelayLit && !_litNew;
     public bool HasHackAction => HasTerminal || HasSabotage || HasLoot;   // B4: GRAB / PASS share the slot
     // EXTRACT (lift-out): on the zone-based extraction objectives, a soldier standing in the
     // evac zone can haul an adjacent ally / VIP / freed captive aboard — pulling them the last
@@ -2093,7 +2093,7 @@ public partial class Game
 
     void SetupMission(int n)
     {
-        PowerProbe.Snap(_run, n);
+        PowerProbe.Snap(_run, n); Replay.Snap(_run, n);
         _run.Mission = n;
         _run.AtBarracks = false;
         // A live campaign mission is built from its own seed, a pure function of what save.json already
@@ -2466,7 +2466,7 @@ public partial class Game
         if (_run.Contract == Contract.Spearhead && !_spearheadSurgeUsed)
         {
             _spearheadSurgeUsed = true;
-            foreach (var u in Players) if (u.Alive && !u.IsVip) u.ActionsLeft += 1;
+            foreach (var u in Players.Where(u => u.Alive && !u.IsVip).Take(ContractDef.SpearMen)) u.ActionsLeft += 1;
         }
         // per-mission feat tracking + status effects start clean each mission
         // (LastDotSource too — review fix: a BURN label from mission N must not mis-bucket an
@@ -4750,6 +4750,7 @@ public partial class Game
         }
         else if (Objective == Objective.Decapitate) // kill the marked HVT; the rest don't matter
         {
+            if (ItLeft && Hvt is { Alive: true }) { if (!TryReinforcements()) LoseRun("IT GOT AWAY", $"The {Run.FinaleBossName(Combat.MissionFaction)} reached its lift before you could kill it."); return; }
             if (Hvt == null || !Hvt.Alive) EnterBarracks();
         }
         else if (Objective == Objective.Steal) // B4 (18x11 / flag off): the carrier stands in the zone
@@ -5971,7 +5972,7 @@ public partial class Game
         if (u.Item == ItemKind.Barricade)
             return Grid.IsFloor(tx, ty) && !KnownOccupied(tx, ty, u) && !EvacZone.Contains((tx, ty))
                    && !(HasTerminal && Terminal.x == tx && Terminal.y == ty)
-                   && !(HasSabotage && SabotageSites.Contains((tx, ty)));
+                   && !((HasSabotage || StagedFinale) && SabotageSites.Contains((tx, ty)));
         return true;
     }
 
@@ -6586,7 +6587,7 @@ public partial class Game
             // site (no free, uncontested sabotage; the squad must hold while it plants all 3).
             HackNoise(SabotageSites[i].x, SabotageSites[i].y);
             var sat = Util.TileCenter(SabotageSites[i].x, SabotageSites[i].y);
-            Fx.PopText(sat + new Vector2(0, -30), RelayStage ? "RELAY CUT" : "CHARGE SET", Pal.Foe, 20f);
+            Fx.PopText(sat + new Vector2(0, -30), StagedFinale ? "RELAY CUT" : "CHARGE SET", Pal.Foe, 20f);
             Fx.Burst(sat, Pal.Accent, 22, 240f, 0.6f, 4.5f, true);
             Fx.AddShake(6f);
             Audio.Cue(Audio.GameEvent.Objective);
@@ -6625,7 +6626,7 @@ public partial class Game
         // W8 review: mirror the hack arm's completed-objective guard — all charges blown means the
         // mission is already won (the plant path ends it same-tick today, but a future deferred-end
         // path must never let a keeper re-arm a won mission).
-        if (HasSabotage) return SabotageBlown.Count < SabotageSites.Count && BlownSiteAt(site) >= 0;
+        if (HasSabotage && !RelayLit) return SabotageBlown.Count < SabotageSites.Count && BlownSiteAt(site) >= 0;
         return false;
     }
 
@@ -7322,6 +7323,7 @@ public partial class Game
         foreach (var p in Players) if (p.Alive)
         {
             p.BeginTurn(); TickStatuses(p);
+            if (_turnCount == 2 && ContractDef.SpearBack > 0 && _run?.Contract == Contract.Spearhead && !p.IsVip) p.ActionsLeft = Math.Max(1, p.ActionsLeft - ContractDef.SpearBack);
             if (p == Vip && CaptiveLocked) p.ActionsLeft = 0;
             if (p.Downed)
             {

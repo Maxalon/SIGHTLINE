@@ -442,7 +442,7 @@ public static partial class Ai
             (int x, int y)? site = null;
             if (g.HasTerminal && g.HackProgress > 0 && g.HackProgress < Game.HackRequired)
                 site = g.Terminal;
-            else if (g.HasSabotage)
+            else if (g.HasSabotage && !g.RelayLit)
             {
                 float bd = float.MaxValue;                        // nearest BLOWN charge (re-armable)
                 for (int i = 0; i < g.SabotageSites.Count; i++)

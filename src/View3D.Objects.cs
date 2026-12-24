@@ -28,7 +28,7 @@ public static partial class View3D
         if (g.HasSabotage || g.StagedFinale)
             for (int i = 0; i < g.SabotageSites.Count; i++)
                 Put(g.StagedFinale ? "obj_relay" : "obj_genset", g.SabotageSites[i].Item1, g.SabotageSites[i].Item2,
-                    g.SabotageBlown.Contains(i) ? Pal.Good : Pal.VipGold);
+                    g.LitRelay == i ? Pal.Suspect : g.SabotageBlown.Contains(i) ? Pal.Good : Pal.VipGold);
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Put("obj_drive", g.LootTile.x, g.LootTile.y, Pal.VipGold, 1.15f);
         if (g.CachePresent) Put("obj_case", g.CacheX, g.CacheY, Pal.VipGold, 1.1f);
         if (g.Vip is { Alive: true } && g.CaptiveLocked) Put("obj_cage", g.Vip.X, g.Vip.Y, DormantInk, round: true);      // steel round a gold marker

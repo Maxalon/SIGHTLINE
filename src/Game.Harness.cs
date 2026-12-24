@@ -4021,6 +4021,7 @@ public partial class Game
 
         // (c) IronVeterans: NO backfill (squad stays 2 even below the floor) + each survivor +1 kill.
         var rIron = MakeRun(Contract.IronVeterans);
+        for (int i = 0; i < 2 + ContractDef.IronRecruits; i++) rIron.Fallen.Add("D" + i);      // its recruits have come and gone: the dead are not replaced
         var gIron = new Game { NoPersist = true }; gIron.StartMission(1); gIron._run = rIron; gIron.PayMissionXp();
         int ironXp = rIron.Squad[0].Xp;
         rIron.DebriefSurvivors();
