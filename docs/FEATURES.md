@@ -63,7 +63,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   pre-C4 board exactly. Priced CRN-paired at n=160/rung/arm — see DEVLOG §C4 for the declared heat-0 move.
 - **CROSS-RUN META-PROGRESSION — WAR ROOM (HORIZON W3):** the game finally has LEGS beyond one sitting. A persistent
   profile (meta.json, append-only) banks SALVAGE currency, 7 ACHIEVEMENTS, a HALL OF FAME (fallen KIA + won-run
-  legends), lifetime totals, and 3 additive UNLOCKS (StartIntel/StartBoon/StartArmor) bought with salvage — all
+  legends), lifetime totals, and UNLOCKS bought with salvage. Three of them (StartIntel/StartBoon/StartArmor) open run contracts
+  (see THE LADDER at the end of this file; `SIGHTLINE_METAGIFTS=1` makes them gifts again) — all
   strictly gated behind `!NoPersist` so the flywheel/harness stay byte-stable. `src/Meta.cs`, `src/Game.Meta.cs`.
 - **ONBOARDING — TRAINING OP + STAGED VERBS + FIELD TIPS (PROGRAM RESONANCE T1):** three pieces, replacing a
   5-card strip that taught 3 of ~14 verbs. (A) **TRAINING OP** — a fixed, scripted, NON-PERSISTENT, restartable
@@ -95,7 +96,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   (default None = zero base-balance change) — IRON VETERANS (no recruit backfill, faster veterancy), HIGH STAKES
   (+50% Intel, no field-heal), SPEARHEAD (open unconcealed, turn-1 +1-action alpha), MERCENARY CLAUSE (veteran
   recalls half price, survivors never enshrine), LIVING LEGENDS (double kill credit + Rank>=2 run-end pensions,
-  but a KIA erases their reserve record). `Run.Contract` persisted (append-only, dual tail pins); `SIGHTLINE_CONTRACT`.
+  but a KIA erases their reserve record). SUPPLY LINE, STANDING ORDERS and ISSUED PLATING join the row once bought in the
+  WAR ROOM. `Run.Contract` persisted (append-only, dual tail pins); `SIGHTLINE_CONTRACT`.
 - **FIELD CRAFT positioning verbs (PROGRAM VANTAGE W1):** two UNIVERSAL "play the geometry" verbs — **DRAG**
   (key 7, reach-2: pull a lagging ally one tile toward you — rescue/accelerate the corner-march) + **VAULT**
   (key 9: leap an adjacent cover tile to the far floor in one action — cross an otherwise-impassable cover
@@ -677,7 +679,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   and the pressure clock sends no reinforcements on these missions.
 - **RESCUE = ESCORT, and an opposed withdrawal (P64, big boards only):** an ESCORT node plays as
   RESCUE (the asset is reached mid-board). Once it is freed, 1-2 alerted hostiles a turn arrive on
-  the board edge of the extraction's half (never within 6 of the exit), up to 4 + heat/2. No clock
+  the board edge of the extraction's half (never within 6 of the exit), up to 4; from heat 4 (ELITE CADRE) a freed captive draws
+  pairs, up to 6. No clock
   waves and no forward beacon there. `SIGHTLINE_WITHDRAWAL=0` turns the trickle off.
 - **STEAL (P66):** a ninth objective. A drive sits mid-board; GRAB [H] lifts it, the same key PASSes
   it to an adjacent soldier, a carrier who goes down drops it, and it must leave through the
@@ -725,6 +728,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   class-lethality telemetry honest (`SIGHTLINE_DKTEST`).
 
 ## PROGRAM APEX — the top end becomes real
+- (The rungs named here are the ladder before December 2026; the shipped one is THE LADDER at the end of this file.)
 - **The ladder's top exists:** the heat 7-8 / IRON VETERANS zero-roster crash is fixed (a shattered command
   drafts emergency conscripts to the AttritionFloor — the rung still shrinks a surviving roster, never zeroes
   it), and heat 8 has its first measured completion (~25%, a wall not a flat). **The +1 enemy weapon damage**
@@ -1225,3 +1229,17 @@ photographed.
   What is above is cut away to an outline, units on another floor keep a dimmed marker with UPSTAIRS or BELOW on it. `src/View3D.Floors.cs`.
 - **Hooks:** `SIGHTLINE_STOREYTEST`; legs in PICKTEST (pointing, walking and the cursor across floors) and HOLOTEST (nothing cut away or unscanned is drawn);
   screenshot stages `up`, `inside`, `stair`, `ladder`, `street`, `floor0`, `floor1`.
+
+## THE LADDER — heat, a lost mission, the finale's ward, contracts from the WAR ROOM
+
+- **Eight rungs, each a little harder** (`src/Heat.cs`): REINFORCED +1 enemy; HARDENED +1 HP and aim, +2 HP from mission 7; SHORT FUSE +1 HP and
+  aim, spotted 2 tiles sooner; ELITE CADRE focus fire, captives chased in pairs, +2 HP from mission 7; LINGERING WOUNDS wounds linger, half the recruits,
+  +2 HP from mission 7; EXPOSED +1 enemy, no ambush opener; RELENTLESS +1 enemy, no emergency squad; NO QUARTER +1 damage.
+  The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATROW` prices one lever.
+- **A mission can be lost without the run** (`src/Game.Failed.cs`): captive dead or abandoned, drive abandoned, or DEFEND's ground lost, with somebody
+  still standing. No intel, experience, doctrine or card reward; the bleeding are left behind; the barracks says MISSION n FAILED.
+  Not the last mission. `SIGHTLINE_FAILFORWARD=0`.
+- **The finale's ward comes back** at two thirds and one third of the boss's health, until your next turn. `SIGHTLINE_WARDBACK=0`.
+- **Contracts from the WAR ROOM**, 50 salvage each: SUPPLY LINE (+30 intel, 4 less after every mission), STANDING ORDERS (a second doctrine at
+  random, none after mission 1), ISSUED PLATING (founders +1 armor, 1 tile slower).
+- **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `wardback`; `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
