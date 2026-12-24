@@ -6709,7 +6709,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static string NextRankLine(Unit u)
     {
         int r = Run.NextGiftRank(u);
-        return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.Ranks[r]}" + (Run.RankTrack && Run.RankGift(r, u.Cls) is { } gift ? $" ({gift})" : "");
+        return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.RankShort[r]}" + (Run.RankTrack && Run.RankGift(r, u.Cls) is { } gift ? $" ({gift})" : "");
     }
 
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)

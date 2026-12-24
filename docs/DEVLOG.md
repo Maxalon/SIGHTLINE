@@ -20962,3 +20962,38 @@ Four older tests went red at the first gate and were edited; no threshold moved.
 checks both. PATROLTEST reads 40 boards instead of 20 and AIGUNSTEST 120 instead of 30 (27% against a floor of 25%; 31% with
 the pods off, so the margin is thin). RANKTEST failed one run in three before this work: it missed recruits called T... and
 did not know that a synergy partner may replace the related card. Tables: `docs/measurements/power-step9-2026-12/README.md`.
+
+## A PLAN BEATS LUCK (2026-12-24, program item 7 a and b, base `6061ebab`)
+
+**Diagnosis.** Nearly all of a good pick's worth came from two doctrines, FORTIFIED and RAPID DEPLOY: without them the bot that
+takes the best single piece leads random by -0.4 instead of +15.3. Runs were also decided in missions 3 to 6 (45% of heat 4
+runs ended there), before a squad had anything to build with. Tougher foes, early capstones, faster ranks and damage on
+talents did not move the gap alone.
+
+**Shipped, as one combination** (`src/Specialist.cs`, `Mission.LateHp`): four upgrades of one line make a SPECIALIST (+2 damage a
+shot, 1 less taken a hit), six a MASTER (twice that), and every card counts it; the two doctrines left the offers (saves keep
+them); armor takes at most 3 off a hit; missions 3-6 field a quarter fewer hostiles, missions 7-10 give each +7/+9/+12/+15 HP.
+
+Fresh slots 2000-2319, n = 320 paired, search bot, focus minus random:
+
+| heat | base | new, old bot | new, bot that follows the cards |
+|---|---|---|---|
+| 4 | +7.8 +- 3.2 | +14.1 +- 3.1 | +20.0 +- 3.3 |
+| 0 | +5.0 +- 2.9 | +7.5 +- 2.8 | +10.3 +- 2.7 |
+
+**How much is the game:** with the old bot in both trees the gap rose by +6.2 +- 4.4 (heat 4) and +2.5 +- 4.1 (heat 0), neither
+beyond noise. That a plan beats luck now is certain; how much of the rise is the bot reading the cards is not separated.
+Win rates: random about as before (heat 4 29 to 35%, heat 0 70 to 69%), planners 37 to 55% and 75 to 79%, greedy at heat 0
+31 to 36% (n = 160). Average mission length +2% at most; a random build at heat 0 takes 18% and 17% longer in missions 7 and 8.
+POWERTEST's eight hostiles are too soft to show late growth (332 at mission 10); with `SIGHTLINE_POWERHP=12` a planned
+squad reads 392, 645, 683 at missions 5, 8, 10 against 330, 500, 543 before.
+
+**Tests.** AIMARCHTEST and AIFOGTEST went red on the smaller force. On review they were moved back to the shipped force with
+more boards instead of the old force: 88 of 102 hostiles chase the last known place against 90 of 104 before, so 15 of 20 was
+luck. PACETEST does measure the old shape (SPECIALISTTEST has the new one). COMBATTEST knows the armor limit, SAVETEST's
+historic odds run without the new rules, FOGLEAKTEST and UNITSTATETEST stage their hostile better. No threshold moved.
+Also: the debrief's XP line no longer runs into DEPLOYED.
+
+Open: nobody has felt the doubled late HP by hand; WATCH is a weak plan, or the bots use overwatch badly.
+Off: `SIGHTLINE_SPECIALIST=0 SIGHTLINE_GIFTS=1 SIGHTLINE_ARMORCAP=99 SIGHTLINE_LATE=0`, bot `SIGHTLINE_BOTLINES=0`.
+Tables: `docs/measurements/builds-2026-12/README.md`.
