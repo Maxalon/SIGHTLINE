@@ -86,6 +86,7 @@ public static partial class View3D
                 foreach (var t in Game.WordsSaid.Where(x => x.outcome).Select(x => x.text).Distinct())
                     if (shown.GetValueOrDefault(t) < 10) fails.Add($"(B) {name}: '{t}' is readable in {shown.GetValueOrDefault(t)} of {frames} frames");
                 // no room is a reason to say nothing, never to say it three times
+                if (pack == 1 && !shown.Keys.Any(t => t.StartsWith("PACK HUNT") && t.EndsWith("x3"))) fails.Add($"(C) {name}: PACK HUNT is not counted for all three");
                 if (pack > 1 || pack == 0 && zoom == 0f) fails.Add($"(C) {name}: PACK HUNT is said {pack} times to three neighbours");
             }
             // (D) and (E): a hostile out of sight, with everything a crowd carries, in the middle of it

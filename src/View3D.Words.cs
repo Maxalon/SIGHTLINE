@@ -235,13 +235,19 @@ public static partial class View3D
         var fresh = all.Where(t => !t.Outcome && t.Told == Told.New).OrderByDescending(t => t.Size).ToList();     // the size says how much it matters
         if (fresh.Count == 0) return;
         // the same word on neighbours, said at the same time, is one word
+        var into = new Dictionary<FloatText, FloatText>();             // a row of neighbours hangs together
         for (int i = 0; i < fresh.Count; i++)
         {
-            var t = fresh[i]; var r = FloatBox(t); r = new Rectangle(r.X - 6f, r.Y - _ppu, r.Width + 12f, r.Height + 2f * _ppu);
+            var t = fresh[i]; var r = FloatBox(t); r = new Rectangle(r.X - _ppu, r.Y - 2f * _ppu, r.Width + 2f * _ppu, r.Height + 4f * _ppu);
             var same = all.Find(o => o != t && o.Text == t.Text && !o.Outcome && MathF.Abs(o.Life - t.Life) < 0.5f
-                                     && (o.Told == Told.Said || fresh.IndexOf(o) is >= 0 and var k && k < i && o.Told == Told.New) && Raylib.CheckCollisionRecs(FloatBox(o), r));
+                                     && (o.Told == Told.Said || fresh.IndexOf(o) is >= 0 and var k && k < i && (o.Told == Told.New || into.ContainsKey(o))) && Raylib.CheckCollisionRecs(FloatBox(o), r));
             if (same == null) continue;
-            same.Count++; t.Told = Told.Dropped;
+            same = into.GetValueOrDefault(same, same); into[t] = same;
+            t.Told = Told.Dropped;
+            if (same.Told != Told.Said) { same.Count++; continue; }
+            var was = FloatBox(same); _loud.Remove(was); same.Count++;        // already written: the count goes on if it fits
+            if (!OnBoard(FloatBox(same)) || !Clear(FloatBox(same), _loud) || !Clear(FloatBox(same), firm)) same.Count--;
+            _loud.Add(FloatBox(same));
         }
         foreach (var t in fresh)
         {
@@ -265,10 +271,10 @@ public static partial class View3D
         float k = Util.Clamp(t.Life / (t.MaxLife * 0.4f), 0f, 1f);
         // big hits snap up from small with a longer spring, small words barely
         float popDur = 0.12f + 0.10f * t.Pop, pop = age < popDur ? Util.EaseOutBack(age / popDur) : 1f, min = 0.6f - 0.25f * t.Pop;
-        px = MathF.Max(6f, px * MathF.Min(min + (1f - min) * pop, 1.08f));
+        float grown = MathF.Min(min + (1f - min) * pop, 1.08f), seat = MathF.Min(grown, 1f); px = MathF.Max(6f, px * grown);
         var m = Cfg.Measure(s, px, 1f);
         var at = new Vector2(MathF.Round(r.X + (r.Width - m.X) * 0.5f), MathF.Round(r.Y + (r.Height - m.Y) * 0.5f));
-        Raylib.DrawRectangleRounded(r, 0.35f, 4, Fade(Pal.RGBA(7, 11, 16), (t.Outcome ? 0.55f : 0.72f) * k));
+        Raylib.DrawRectangleRounded(new Rectangle(r.X + r.Width * (1f - seat) * 0.5f, r.Y + r.Height * (1f - seat) * 0.5f, r.Width * seat, r.Height * seat), 0.35f, 4, Fade(Pal.RGBA(7, 11, 16), (t.Outcome ? 0.55f : 0.72f) * k));
         Cfg.Text(s, at + new Vector2(1.5f, 1.5f), px, 1f, Fade(Pal.RGBA(0, 0, 0), k * 0.7f));
         // the first frames of a big number are white: a flash of damage
         var c = t.Pop > 0.4f ? Pal.Mix(Pal.RGBA(255, 255, 255), t.Color, Util.Clamp(age / 0.05f, 0f, 1f)) : t.Color;
