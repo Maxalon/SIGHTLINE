@@ -70,9 +70,12 @@ SWEEP_LOGDIR="$(mktemp -d /tmp/sightline-sweep.XXXXXX)"
 # assignments instead (with SIGHTLINE_BALANCE_JSON exported, 23 of the 78 names sort ahead of it),
 # and a call site that sets a SECOND SIGHTLINE_ var alongside the hook (order among temporaries is
 # hash order, not written order — verified). Keep the shebang, and keep one var per call.
+# THE BINARY UNDER TEST is the optimized one a player gets, the very file built below: not `dotnet run`, which used
+# to build and test a second, Debug one.
+BIN="bin/Release/net8.0/Sightline"
 run() {
   local hook; hook="$(env | grep -oE '^SIGHTLINE_[A-Z0-9_]+=' | head -1 | tr -d '=')"
-  xvfb-run -a -s "-screen 0 1280x800x24" dotnet run -c Debug 2>/dev/null | tee "$SWEEP_LOGDIR/${hook:-run}.out"
+  xvfb-run -a -s "-screen 0 1280x800x24" "$BIN" 2>/dev/null | tee "$SWEEP_LOGDIR/${hook:-run}.out"
 }
 
 # W9 REVIEW FIX — THE EXIT CODE IS THE GATE, so it has to mean the whole sweep.
@@ -97,7 +100,10 @@ verdict() {   # verdict <captured-text>
 }
 
 echo "=== BUILD (Release) ==="
-dotnet build -c Release 2>&1 | grep -E "error|Error|Warning\(s\)|Build succeeded" | head -20
+_build="$(dotnet build -c Release 2>&1)"; _rc=$?
+grep -E "error|Error|Warning\(s\)|Build succeeded" <<<"$_build" | head -20
+# a failed build leaves the old binary in place, and every line below would then speak for yesterday's code
+[ $_rc = 0 ] && [ -x "$BIN" ] || { echo "SWEEP: the Release build failed, nothing was tested"; exit 1; }
 
 echo "=== SELF-TESTS ==="
 echo -n "DKTEST     : "; verdict "$(SIGHTLINE_DKTEST=1 run | grep -oE "DKTEST: (PASS|FAIL)" | head -1)"
@@ -323,7 +329,7 @@ echo -n "GEOMTEST   : "; verdict "$(SIGHTLINE_GEOMTEST=1 run | grep -oE "GEOMTES
 # C6 SHIPS LIKE A PRODUCT: the DISTRIBUTABLE's own contract — the bundled-file manifest resolved
 # strictly next to the binary, the licence obligations, the player-data directory, the atomicity of
 # all three writers, trim-safe serialization, and the build stamp. HONEST SCOPE: run from HERE it
-# is testing bin/Debug/net8.0/, so its manifest leg proves the .csproj copies what it claims. The
+# is testing bin/Release/net8.0/, so its manifest leg proves the .csproj copies what it claims. The
 # leg that matters most — "is the artifact a player receives complete?" — can only be judged
 # against a published directory, and `bash scripts/publish.sh` runs SHIPTEST there on every publish.
 echo -n "SHIPTEST   : "; verdict "$(SIGHTLINE_SHIPTEST=1 run | grep -oE "SHIPTEST: (PASS|FAIL)" | head -1)"

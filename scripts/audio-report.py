@@ -2,7 +2,7 @@
 """SIGHTLINE — audio contact sheet (SANDBOX VERIFICATION TOOL ONLY).
 
 The game NEVER depends on Python. This script only consumes the WAV files that
-`SIGHTLINE_AUDIODUMP=1 dotnet run -c Debug` writes into audio_dump/, and renders a
+`SIGHTLINE_AUDIODUMP=1 dotnet run -c Release` writes into audio_dump/, and renders a
 spectrogram contact sheet so a human (or an agent with eyes) can SEE the mix that
 nobody has ever heard: where each cue puts its energy, how long its tail really is,
 and whether the music beds have any top end at all.

@@ -43,15 +43,15 @@ Setup complete. Quick reference:
 
   Headless screenshot (writes sightline_shot.png):
     export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe SIGHTLINE_SHOT=90
-    xvfb-run -a -s "-screen 0 1280x800x24" dotnet run -c Debug
+    xvfb-run -a -s "-screen 0 1280x800x24" dotnet run -c Release
 
   Headless full-match smoke test (prints RESULT: WIN/LOSE):
     export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe SIGHTLINE_AUTOPLAY=1
-    xvfb-run -a -s "-screen 0 1280x800x24" dotnet run -c Debug
+    xvfb-run -a -s "-screen 0 1280x800x24" dotnet run -c Release
 
   Audio (device-free; no window, no display needed):
-    SIGHTLINE_AUDIOGATE=1 dotnet run -c Debug        # PASS/FAIL vs the committed budget
-    SIGHTLINE_AUDIODUMP=1 dotnet run -c Debug        # measurement table + audio_dump/*.wav
+    SIGHTLINE_AUDIOGATE=1 dotnet run -c Release        # PASS/FAIL vs the committed budget
+    SIGHTLINE_AUDIODUMP=1 dotnet run -c Release        # measurement table + audio_dump/*.wav
     python3 scripts/audio-report.py                  # -> audio_dump/contact-sheet.png
 
 EOF
