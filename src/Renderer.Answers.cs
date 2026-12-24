@@ -37,7 +37,7 @@ public static partial class Renderer
         {
             if (!p.Alive || p.Downed || p.IsVip || p.CarriedBy != null) continue;
             if (pack && g.Alone(p, p.X, p.Y))
-                OnSpot(g, p.X, p.Y, c => { for (int i = 0; i < 8; i++) Raylib.DrawRing(c, Cfg.Tile * 0.50f, Cfg.Tile * 0.56f, i * 45f + t * 20f, i * 45f + 24f + t * 20f, 4, Raylib.Fade(Pal.Foe, 0.8f)); });
+                OnSpot(g, p.X, p.Y, c => { for (int i = 0; i < 8; i++) Raylib.DrawRing(c, Cfg.Tile * 0.64f, Cfg.Tile * 0.71f, i * 45f + t * 20f, i * 45f + 24f + t * 20f, 4, Raylib.Fade(Pal.Foe, 0.8f)); });
             foreach (var e in g.Enemies)
             {
                 if (e.LockOn != p || !g.LockHolds(e, p)) continue;

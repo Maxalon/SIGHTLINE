@@ -558,7 +558,7 @@ public static partial class Mission
         SpawnEnemies(grid, enemies, missionNum, evacSet, enemyDelta, statDelta, sabotageObj, dmgDelta, defend, defendKeep, shape,
                      rosterTier, midBossSlot, eliteNode, finalApproach, heatStat,
                      ArenaAnchors && plan.Anchors != null && plan.Anchors.Length > 0 ? plan.Anchors : null);
-        Answers.Compose(enemies, LastStatBump, dmgDelta, PendingRooms != null && PendingObjective == Objective.Decapitate);
+        Answers.Compose(enemies, LastStatBump, dmgDelta, PendingObjective == Objective.Decapitate);
         // ROOMS: the sites Game.SetupMission planned for THIS build, laid down before anything random.
         var rooms = PendingRooms ?? new List<Site>(); PendingRooms = null;
 

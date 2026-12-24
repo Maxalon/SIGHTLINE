@@ -48,7 +48,7 @@ public static class Answers
     };
 
     /// The kinds a node holds. Draw-free: a hash of the map deals the order, and column and row step through it so
-    /// that neighbours differ and no edge of the map leads from a kind to the same kind.
+    /// that neighbours differ and a road hardly ever leads from a kind to the same kind.
     public static AnswerKind[] For(int seed, MissionNode n)
     {
         if (!On || n == null) return Array.Empty<AnswerKind>();

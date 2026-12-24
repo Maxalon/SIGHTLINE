@@ -165,6 +165,7 @@ echo -n "GEARTEST : "; verdict "$(SIGHTLINE_GEARTEST=1 run | grep -oE "GEARTEST:
 echo -n "WAYOUTTEST: "; verdict "$(SIGHTLINE_WAYOUTTEST=1 run | grep -oE "WAYOUTTEST: (PASS|FAIL)" | head -1)"
 echo -n "CLASSVERBTEST: "; verdict "$(SIGHTLINE_CLASSVERBTEST=1 run | grep -oE "CLASSVERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "SYNERGYTEST: "; verdict "$(SIGHTLINE_SYNERGYTEST=1 run | grep -oE "SYNERGYTEST: (PASS|FAIL)" | head -1)"
+echo -n "ANSWERTEST: "; verdict "$(SIGHTLINE_ANSWERTEST=1 run | grep -oE "ANSWERTEST: (PASS|FAIL)" | head -1)"
 echo -n "XPTEST : "; verdict "$(SIGHTLINE_XPTEST=1 run | grep -oE "XPTEST: (PASS|FAIL)" | head -1)"
 echo -n "RANKTEST : "; verdict "$(SIGHTLINE_RANKTEST=1 run | grep -oE "RANKTEST: (PASS|FAIL)" | head -1)"
 echo -n "UPTEST : "; verdict "$(SIGHTLINE_UPTEST=1 run | grep -oE "UPTEST: (PASS|FAIL)" | head -1)"

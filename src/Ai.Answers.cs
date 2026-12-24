@@ -38,6 +38,8 @@ public static partial class Ai
         return plan;
     }
 
+    internal static (int x, int y, int hits) BestSiegeForTest(Game g, Unit e) => BestSiege(g, e);
+
     /// SNIPER NEST: it does not leave a tile it can shoot from. The best shot from here, or null.
     static EnemyPlan NestPlan(Game g, Unit e, List<Unit> players)
     {

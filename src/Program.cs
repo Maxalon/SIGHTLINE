@@ -2271,6 +2271,9 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOP") == "1") game.DebugShop();
         var synShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_SYNSHOT")?.Split(':') : null;
         int synLead = synShot?.Length > 1 && int.TryParse(synShot[1], out int sl) ? sl : 40;
+        var ansShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERSHOT")?.Split(':') : null;
+        int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
+        if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
         if (synShot?[0] is "perk" or "spec" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0]); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
@@ -2483,6 +2486,7 @@ public static class Program
             if (game.QuitRequested) break;
             if (shot || autoplay) frame++;
             if (synShot != null && frame == shotFrame - synLead) game.DebugSynergyBoard(synShot[0]);
+            if (ansShot != null && frame == shotFrame - ansLead) game.DebugAnswerShot(ansShot[0]);
             if (lateArm != null && frame == shotFrame - (lateArm.StartsWith("scythe:") ? 78 : 44)) game.DebugArm(lateArm);      // late: the opening mouse move would take the aim away
             if (lateArm != null && lateArm.EndsWith(":use") && frame == shotFrame - (lateArm.StartsWith("scythe") ? 72 : lateArm.StartsWith("flush") ? 38 : 14)) game.ShotUse();
             // W5: dump the filmed unit's tweened board position every frame, so "positions advance
@@ -2907,6 +2911,7 @@ public static class Program
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),
             ("SIGHTLINE_SYNERGYTEST", Game.SynergySelfTest),
+            ("SIGHTLINE_ANSWERTEST", Game.AnswersSelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),

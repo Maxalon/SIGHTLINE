@@ -645,7 +645,7 @@ public static class Combat
         // ComputeOdds, because the penalty it offsets isn't part of the displayed HitChance either
         // (an overwatch reaction never shows a tooltip, so there is no number to contradict).
         // SENTINEL (spec fork) grants the same penalty-cancel as Guardian. || => once only (R2 no double).
-        int effHit = Util.Clamp(odds.HitChance + aimMod + Upgrades.Sum(a, Stat.ReactAim), 1, 99);
+        int effHit = Util.Clamp(odds.HitChance + aimMod + Upgrades.Sum(a, Stat.ReactAim), 1, aimMod >= Game.LockAim ? 100 : 99);
 
         var res = new ShotResult { Odds = odds };
 

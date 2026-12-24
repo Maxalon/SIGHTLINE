@@ -77,8 +77,6 @@ public partial class Game
     /// Does the lock on `u` hold right now? Moving out of its line, smoke, any wound to it, a pin or a daze ends it.
     public bool LockHolds(Unit e, Unit u) => u != null && e.LockOn == u && u.Alive && !u.Downed && Able(e) && e.Hp >= e.LockHp
         && Util.TileDist(e.X, e.Y, u.X, u.Y) <= e.Weapon.MaxRange && Grid.CanSee(e.X, e.Y, u.X, u.Y);
-    /// Is somebody's lock on `u`? The soldier knows this; from where is another matter.
-    public bool LockedOn(Unit u) { foreach (var e in _trueEnemies ?? Enemies) if (e.LockOn == u && LockHolds(e, u)) return true; return false; }
 
     /// The shot at a locked target: the plan, or null when there is no lock to use.
     EnemyPlan LockPlan(Unit e)
@@ -100,7 +98,8 @@ public partial class Game
         e.LockOn = t; e.LockHp = e.Hp; AnswerTele("nest.lock");
         Fx.PopText(t.Pos + new Vector2(0, -46), "LOCKED ON", Pal.Foe, 20f);
     }
-    const int LockAim = 100;
+    /// On top of its aim: a locked shot is a hit, whatever the cover.
+    public const int LockAim = 100;
 
     // ── GUN BATTERY ──
     /// Whom the gun can shell: with its spotter up, everyone the pod sees; without, only those it sees itself.

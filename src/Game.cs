@@ -2340,7 +2340,7 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
-        ResetAnswers();
+        ResetAnswers(); Mission.PendingObjective = Objective;
         Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
             : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,
@@ -2633,7 +2633,7 @@ public partial class Game
                                || e.Cls == "SHIELD" || e.Cls == "DRONE" || e.Cls == "MORTAR" || e.Answer != AnswerKind.None;
         // prefer a non-special, toughest body; fall back to any toughest; then pod leader.
         Hvt = pool.Where(e => !IsSpecial(e)).OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault()
-           ?? pool.OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault();
+           ?? pool.OrderBy(e => e.Answer == AnswerKind.None ? 0 : 1).ThenByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault();
         if (Hvt == null) return;
         // buff a rank-and-file body into a worthwhile target: a meaningful HP bump + a small aim
         // edge. It is already an Enemy so every generic system (targeting/overwatch/FX/AI) treats
@@ -7976,7 +7976,7 @@ public partial class Game
                     e.MovedAfterFire = false;   // HORIZON: fired-and-stationary => exposed until it moves
                     e.ActionsLeft = Math.Max(0, e.ActionsLeft - 1);
                     bool locked = LockHolds(e, _aiPlan.ShootTarget); if (locked) AnswerUsed(AnswerKind.Nest);
-                    var res = Combat.Resolve(Grid, e, _aiPlan.ShootTarget, locked ? LockAim : 0);
+                    var res = Combat.Resolve(Grid, e, _aiPlan.ShootTarget, locked ? LockAim : 0); if (locked) res.Odds.HitChance = 100;
                     Enqueue(new WaitAnim(0.2f), Team.Enemy);
                     Enqueue(new ShotAnim(e, _aiPlan.ShootTarget, res), Team.Enemy);
                     if (e.Answer != AnswerKind.Nest || e.Cls != "SNIPER") TryEnemyReposition(e);   // shoot-then-reposition: duck to cover / advance with the spare action
