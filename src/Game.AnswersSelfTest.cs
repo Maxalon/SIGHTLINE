@@ -100,6 +100,8 @@ public partial class Game
             Scene(); gun = Foe("BOMBARD", AnswerKind.Battery, 15, 2); Foe("GRUNT", AnswerKind.Battery, 12, 8); for (int y = 0; y < 5; y++) g.Grid.SetEdgeV(13, y, EdgeKind.High); for (int x = 13; x < g.Grid.W; x++) g.Grid.SetEdgeH(x, 5, EdgeKind.High); g.EnemyObserve(); at = g.WithKnown(gun, () => Ai.BestSiegeForTest(g, gun)); Must(at.hits == 0, "BATTERY: shells what only a rifleman sees");
             // ── LOUD ──
             Scene(); g._loud.turn = -1; g.GoLoud(u, 5, 5); Must(g._loud.turn == g._turnCount, "LOUD: nobody hears"); Answers.On = false; g._loud.turn = -1; g.GoLoud(u, 5, 5); Must(g._loud.turn == -1, "LOUD: while off"); Answers.On = true;
+            Scene(); g.Grid.Barrel[8, 5] = true; g._loud.turn = -1; g.IssueShootBarrel(8, 5); Must(!u.CanAct || u.FiredThisTurn, "LOUD: the barrel shot is none"); Must(g._loud.turn == g._turnCount, "LOUD: nobody hears a barrel go");
+            Scene(); u.Ups.Add(UpId.ScanPulse); g._loud.turn = -1; g.IssueScan(u); Must(g._loud.turn == g._turnCount, "LOUD: nobody hears a scan");
             // ── what the player is told ──
             Scene(); s = Foe("SHIELD", AnswerKind.Wall, 10, 5); m = Foe("GRUNT", AnswerKind.Wall, 11, 6); Must(g.AnswerLine(m).Contains("behind the shield") && g.AnswerLine(s).StartsWith("SHIELD WALL"), "no words on the card"); (u.X, u.Y) = (15, 5); Must(g.AnswerLine(m).Contains("not behind"), "the card does not follow the soldier");
             Must(g.MeetAnswer() && g.BannerSub == Answers.Advice(AnswerKind.Wall) && !g.MeetAnswer(), "the first look: no banner, or two");
@@ -134,6 +136,9 @@ public partial class Game
                 if (pod.Count > 0 && kind == AnswerKind.Wall) { var sh = pod.Find(e => e.HasShieldArc); Must(pod.All(e => with.Grid.Near(sh.X, sh.Y, e.X, e.Y, WallReach)), $"seed {seed} m{n}: the wall is not by its shield"); }
             }
             Must(held >= asked - 2, $"{held} of {asked} missions hold what was asked");
+            Answers.On = true; Answers.Forced = AnswerKind.None; Unit Raw(int pod, int hp, int x) { var e = Mission.Hostile("R", "GRUNT", WeaponKind.Rifle, hp, 60, 6, x, 5); e.PodId = pod; return e; }
+            var small = new List<Unit> { Raw(0, 5, 1), Raw(1, 20, 2), Raw(1, 5, 3) }; Answers.Pending = new[] { AnswerKind.Pack }; Answers.Compose(small, 0, 0, true); Must(small.All(e => e.Answer == AnswerKind.None), "the HVT's own pod is recast when no other will do");
+            Answers.Pending = new[] { AnswerKind.Pack }; Answers.Compose(small, 0, 0, false); Must(small.Count(e => e.Answer == AnswerKind.Pack) == 2, "without an HVT it is not");
             // ── the bump ──
             Must(Answers.Growth(1) == 0 && Answers.Growth(2) == 1 && Answers.Growth(6) == 2, "the growth is not capped"); Answers.StatBump = true; Must(Answers.Growth(6) == 5, "SIGHTLINE_STATBUMP does not restore it"); Answers.StatBump = false;
         }
