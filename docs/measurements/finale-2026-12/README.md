@@ -37,7 +37,7 @@ Planner, single finales replayed from saved runs of slots 6000 to 6319 (`SIGHTLI
 
 | rule | heat 0 | 4 | 8 |
 |---|---|---|---|
-| more danger: 3x3 strikes, double turns for the boss, guards seated in the ward | 92 to 100 | | |
+| more danger: 3x3 strikes, double turns for the boss, guards seated in the ward (several settings, tuning runs) | 92 to 100 over all heats tried | | |
 | lift 5 rounds, burning counts x2, marked from 3 left (**shipped**) | 89.6 +-1.9 | 83.4 +-2.5 | 68.8 +-5.2 |
 | the same, the bot posts nobody at the relay | 23.0 | 17.1 | |
 | the same, boss always marked | 95 | 87 | 69 |
@@ -75,5 +75,5 @@ Cause, forced on the same 480 squads at heat 8 (slots 6000 to 6319), all other o
 | IRON VETERANS, three recruits | -26.6 +-3.4 | -5.0 +-3.2 (two recruits: -9.1) | -7.8 +-2.4 |
 
 The others, unchanged, slots 7000 to 7159, n = 320: SUPPLY LINE +2.2 +-3.3, STANDING ORDERS -5.0 +-3.5, ISSUED PLATING +4.4 +-3.4, HIGH STAKES +5.9 +-3.2.
-SPEARHEAD with no extra action at all also reads +4.1 on 6000: to the bots half of its worth is opening unconcealed, so a person may price it differently.
+SPEARHEAD with no extra action at all also reads +4.1 +-3.6 on 6000, so for the bots the action is not clearly what makes it better; a person may price it differently.
 STANDARD and SPEARHEAD on 6000 and 7000 ran on a build one step before the final contracts; neither rule differs in it.
