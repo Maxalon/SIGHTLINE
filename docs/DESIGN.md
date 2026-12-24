@@ -1777,6 +1777,8 @@ beside it, and the pressure sits later in the run (HP from mission 7), where the
 ground of a DEFEND falls, and somebody still stands: the squad pulls out, the bleeding are left behind, and there is no
 intel, no experience, no doctrine. A wipe is still a wipe, with one emergency squad, and the last mission has to be won.
 Why: such a loss was one bad turn at the end of an otherwise good run, and the run ended with a full squad alive.
+**Once a run.** Without a limit a strong squad could stand aside in every DEFEND and walk into the finale; the bots never
+try that. In honest runs a second lost mission was survived in at most 0.6% of campaigns, so the limit costs nothing.
 Rejected: paying half (then losing on purpose is a plan), and spending the emergency squad (it replaced living veterans with recruits).
 
 **The finale's ward comes back twice**, at two thirds and one third of the boss's health, until the player's next turn.

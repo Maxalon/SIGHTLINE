@@ -1238,7 +1238,7 @@ photographed.
   RECRUIT's lighter opposition ends after mission 6. The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATROW` prices one lever.
 - **A mission can be lost without the run** (`src/Game.Failed.cs`): captive dead or abandoned, drive abandoned, or DEFEND's ground lost, with somebody
   still standing. No intel, experience, doctrine or card reward; the bleeding are left behind; the barracks says MISSION n FAILED.
-  Not the last mission. `SIGHTLINE_FAILFORWARD=0`.
+  Once a run (the briefing says LAST CHANCE after that), and not the last mission. `SIGHTLINE_FAILFORWARD=0`.
 - **The finale's ward comes back** at two thirds and one third of the boss's health, until your next turn. `SIGHTLINE_WARDBACK=0`.
 - **Contracts from the WAR ROOM**, 50 salvage each: SUPPLY LINE (+30 intel, 4 less after every mission), STANDING ORDERS (a second doctrine at
   random, none after mission 1), ISSUED PLATING (founders +1 armor, 1 tile slower).

@@ -735,6 +735,8 @@ public partial class Run
     public bool AtBarracks;
     /// The mission just played was lost and the run went on (Game.Failed.cs). Saved with the barracks.
     public bool LastFailed;
+    /// How many missions this run has lost and survived; Game.FailLimit is the most.
+    public int MissionsLost;
 
     // ---- faction COUNTER-PREP (one-mission, bought at the barracks requisition) ----
     // The player can spend Intel to buy a one-mission counter to the faction they're about to
@@ -1408,6 +1410,7 @@ public partial class Run
         Squad = drafted ?? Sightline.Mission.NewRunSquad();
         Mission = 0;
         Intel = 0;
+        LastFailed = false; MissionsLost = 0;
         CheckpointUsed = false;   // the one-time REINFORCEMENTS redeploy is fresh each run
         Fallen.Clear();
         Report.Clear();

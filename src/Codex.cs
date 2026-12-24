@@ -549,7 +549,7 @@ public static class Codex
         Objective.Hack       => "Reach the terminal and hold it to hack it down (goes loud).",
         Objective.Escort     => "Walk a fragile VIP to extraction alive — losing it fails the mission.",
         Objective.Sabotage   => "Plant demolition charges on all three sites (goes loud).",
-        Objective.Rescue     => Game.FailForward ? "Free the caged captive, then escort it to extraction. If it dies the mission fails: no pay, no doctrine." : "Free the caged captive, then escort it to extraction.",
+        Objective.Rescue     => Game.FailForward ? "Free the caged captive, then escort it to extraction. If it dies the mission fails: no pay, no doctrine. A second lost mission ends the run." : "Free the caged captive, then escort it to extraction.",
         Objective.Defend     => "Hold out for a set number of turns as reinforcement waves spawn.",
         Objective.Decapitate => "Kill the marked high-value target; peel its bodyguards first.",
         Objective.Steal      => "Grab the loot mid-field and carry it out through the extraction - pass it if you must.",

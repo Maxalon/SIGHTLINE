@@ -34,7 +34,13 @@ public partial class Game
                     Is(g._run.Mission == m && !g._run.CheckpointUsed, $"{at}: the emergency squad was spent");
                     Is(!g._run.Squad.Contains(bleeds) && g._run.Squad.Contains(walks), $"{at}: the wrong soldiers came home");
                     Is(g._run.Intel == intel && walks.Xp == xp && g._run.BoonOffer.Count == 0, $"{at}: it paid");
-                    var back = new Run { }; Is(!back.LastFailed, "a fresh run starts failed");
+                    g._run.AtBarracks = true;      // EnterBarracks sets it where it writes the save, which a test never does
+                    var back = SaveGame.Copy(g._run); Is(back.LastFailed && back.MissionsLost == 1 && back.Report.Count > 0 && back.Report[0] == g._run.Report[0], $"{at}: the save forgot the lost mission");
+                    // once a run: the next one ends it, with the emergency squad still unspent for a captive's death
+                    var again = Live(300 + seed, m, o); again._run.MissionsLost = 1; again.BeginBriefing(m);
+                    Is(again.BriefLines?.Any(l => l.StartsWith("LAST CHANCE")) == true, $"{at}: the briefing does not warn");
+                    if (o == Objective.Rescue) { again.CaptiveLocked = false; again.Vip.Alive = false; } else { again._run.CheckpointUsed = true; again.GroundLeft = 0; }
+                    again.CheckEnd(); Is(again.Phase == Phase.Lose, $"{at}: a second lost mission went to {again.Phase}");
                 }
             foreach (bool last in new[] { true, false })
             {

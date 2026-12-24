@@ -1144,6 +1144,7 @@ public partial class Game
             BriefLines = withRule;
         }
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
+        if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefTimer = BriefShowSeconds;
     }
 
@@ -2978,7 +2979,7 @@ public partial class Game
             var clearedNode = _run.CurrentNode;
             int nodeIntel = clearedNode != null ? clearedNode.Intel : Run.OfferIntel(_run.CurrentCard, _run.Mission);
             int gained = nodeIntel + survivors;
-            if (failed != null) _run.Report.Insert(0, $"{failed}: no intel, no experience, no doctrine");
+            if (failed != null) _run.Report.Insert(0, $"{failed}: no pay, no experience, no doctrine. Lose another and the run is over");
             else
             {
                 if (_run.CurrentCard != null && _run.CurrentCard.ModName == "ONSLAUGHT") gained += 6;
