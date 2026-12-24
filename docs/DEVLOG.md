@@ -21032,3 +21032,37 @@ mean at heat 8 (was 23); step 3 costs 3.3 +- 2.2 (goal 4). Not measured: SKIRMIS
 **Tests:** LADDERTEST is new, with the save round trip and the limit seen red. Pinned numbers moved to the new ladder in five
 tests; MIDTOOTHTEST and a leg of FORCETEST read the old ladder on purpose; GARRISONTEST reads 960 boards and passes narrowly.
 Off: `SIGHTLINE_LADDER=0 SIGHTLINE_FAILFORWARD=0 SIGHTLINE_WARDBACK=0 SIGHTLINE_METAGIFTS=1`. Tables: `docs/measurements/ladder-2026-12/`.
+
+## THE FINALE RUNS AGAINST A LIFT (2026-12-24, program item 7 c2, base `0acac842`)
+
+**Why.** The planner won the finale 96-100% first try: stage 2 lasts three to four rounds and nothing wipes six veterans in that
+time. 3x3 strikes, double boss turns and guards inside the ward were built, measured (still 92-100%) and removed. The finale had
+to threaten the goal, not the squad.
+
+**Now** (`src/Game.Relight.cs`): when the ward falls the boss calls a lift, 5 rounds (RECRUIT 8). Each time the ward returns a cut
+relay burns; until somebody cuts it nothing hurts the boss, and a round counts double. The count never stops, so it cannot stall.
+
+**When it escapes, the squad gets the second try.** The first version sent recruits, as after a wipe, and silently deleted a
+living squad; found on review. Now whoever stands and whoever sat out goes again after the usual debrief, the bleeding are left
+behind, recruits fill empty seats, and the next escape ends the run. Heats 7 and 8 have no second try.
+
+Fresh slots 8000-8319, n = 320 a cell, standard error 1.4 to 2.8. Whole run, wins in %, before to after:
+
+| heat | greedy | random | planner |
+|---|---|---|---|
+| RECRUIT | 43.1 to 43.1 | | |
+| 0 | 39.4 to 20.3 | 72.8 to 71.6 | 84.1 to 85.6 |
+| 4 | 10.0 to 6.2 | 34.7 to 30.3 | 61.9 to 59.7 |
+| 8 | 0 | 8.1 to 5.9 | 25.6 to 17.5 |
+
+Finale first try, planner: 99.6 to 86.8 (heat 0), 95.2 to 80.4 (4), 96.5 to 65.1 (8). So for the planner at heats 0 and 4 the lift
+costs a try, not the run. Greedy loses most: it never posts anybody at the relay.
+
+**STEAL** at heat 8 was 12.8 points under its heat's mean, now 5.2. The cause was the pursuit, not the alarm: one pursuer, not four.
+**Contracts** against STANDARD at heat 2: SPEARHEAD +9.5 to +5.5 (the extra action goes to three soldiers), IRON VETERANS -26.6 to
+-7.8 +- 2.4 (three recruits a run; goal was 7). **Heat cards** in SKIRMISH, DAILY and LAST STAND name only what is real there.
+**Bugs:** DAILY kept one heat for ten days or more on end; bots froze aiming at a warded target.
+**Not checked:** nobody has played it by hand; heats 2 and 6 and the contracts were measured before the second-try fix. 13 of 3,200
+runs hit the 51-turn mission cap, mostly RESCUE (older; no finale).
+Off: `SIGHTLINE_RELIGHT=0 SIGHTLINE_ESCAPEKEEPS=0 SIGHTLINE_STEALPURSUIT=4 SIGHTLINE_CONTRACTS=old SIGHTLINE_HEATCARDS=0`.
+Tables: `docs/measurements/finale-2026-12/`. `SIGHTLINE_SNAPDIR` and `SIGHTLINE_REPLAY` replay single missions from saved runs.
