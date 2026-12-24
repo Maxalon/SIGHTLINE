@@ -25,7 +25,7 @@ public partial class Game
             var p = new Unit { Name = "P" + g.Players.Count, Cls = "RANGER", Team = Team.Player, X = x, Y = y, Hp = 20, MaxHp = 20, Aim = 70, Mobility = 6, Weapon = Weapon.Make(WeaponKind.Rifle), Rank = 3 };
             p.Ammo = p.Weapon.Clip; p.SyncPos(); p.BeginTurn(); g.Players.Add(p); return p;
         }
-        void Scene(Grid board = null)
+        int R = 0; void Scene(bool house = false)
         {
             Vision.Enabled = false; Util.Reseed(4242);
             g = new Game { NoPersist = true }; g.StartMission(3); g.ResetEnemyKnowledge();
@@ -33,7 +33,7 @@ public partial class Game
             g.SquadConcealed = false; g.CachePresent = false; g._refundedThisTurn.Clear();
             for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) { g.Grid.Tiles[x, y] = TileType.Floor; g.Grid.CoverHp[x, y] = 0; g.Grid.Height[x, y] = 0; g.Grid.Barrel[x, y] = false; g.Grid.Fire[x, y] = 0; g.Grid.Smoke[x, y] = 0; }
             g.Grid.ClearGround(); g.Grid.ClearLevels(); g.Grid.ClearEdges(); Combat.MissionFaction = Faction.None; g._run.Doctrines.Clear(); Combat.RefreshRunBoons(g._run.ActiveBoons);
-            if (board != null) g.Grid = board;
+            if (house) g.Grid = House(out R);      // last: a new mission clears the atlas
             u = Mate(5, 5); g.Selected = u; g.Phase = Phase.PlayerTurn;
             g.RefreshCombatRoster(); Combat.AllUnits = new Both(g); g.RecomputeMoveCost();
         }
@@ -56,26 +56,28 @@ public partial class Game
             s.Alive = false; Must(O(u, m).CoverLevel == 0, "WALL: a dead shield covers"); s.Alive = true;
             Hill(0, 6, 1); Must(O(u, m).CoverLevel < 2, "WALL: covers from above");
             Hill(0, 6, 0); Hill(8, 17, 1); Must(O(u, m).CoverLevel == 2, "WALL: uphill of the shooter it covers nobody");
-            Scene(House(out int R)); s = Foe("SHIELD", AnswerKind.Wall, R + 3, 3); m = Foe("GRUNT", AnswerKind.Wall, R + 4, 3); var below = Foe("GRUNT", AnswerKind.Wall, 10, 3); (u.X, u.Y) = (R, 3);
+            Scene(house: true); s = Foe("SHIELD", AnswerKind.Wall, R + 3, 3); m = Foe("GRUNT", AnswerKind.Wall, R + 4, 3); var below = Foe("GRUNT", AnswerKind.Wall, 10, 3); (u.X, u.Y) = (R, 3);
             Must(WallFor(g.Grid, m, u.X, u.Y) == s && WallFor(g.Grid, below, 7, 3) == null, "WALL: upstairs it covers nobody, or the floor below");
             // ── AID STATION ──
             Scene(); var med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5); Hit(u, m, 30);
             Must(m.Alive && m.Hp == 1 && m.Kept, "AID: a hit in the medic's sight kills"); int kills = u.Kills; Hit(u, m, 30); Must(!m.Alive, "AID: saved twice");
             Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5); kills = u.Kills; Hit(u, m, 30); Must(u.Kills == kills, "AID: a saved one counts as a kill"); Hit(u, med, 30); Must(!med.Alive, "AID: the medic saves itself");
+            Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("MEDIC", AnswerKind.Aid, 9, 5); Must(g.KeeperOf(m) == null, "AID: one medic saves another");
             foreach (var (what, act) in new (string, Action)[] { ("pinned", () => med.Pinned = 1), ("dazed", () => med.AddStatus(StatusKind.Disoriented, 1)), ("routed", () => med.Routed = 1), ("far", () => med.X = 14), ("other pod", () => med.PodId = 3),
                 ("behind a wall", () => { for (int y = 0; y < g.Grid.H; y++) g.Grid.SetEdgeV(10, y, EdgeKind.High); }), ("in smoke", () => { g.Grid.Smoke[10, 5] = 3; }) })
             { Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5); act(); Hit(u, m, 30); Must(!m.Alive, "AID: saves while " + what); }
             Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5, 2); m.Hp = 1; m.Kept = true; m.AddStatus(StatusKind.Burning, 2); g.TickStatuses(m); Must(!m.Alive, "AID: fire does not finish a saved one");
-            Scene(House(out R)); (u.X, u.Y) = (R, 3); med = Foe("MEDIC", AnswerKind.Aid, 10, 4); m = Foe("BRUISER", AnswerKind.Aid, R + 4, 4); Must(g.KeeperOf(m) == null, "AID: saves through the floor"); (med.X, med.Y) = (R + 3, 3); Must(g.KeeperOf(m) == med, "AID: not on its own floor upstairs");
+            Scene(house: true); (u.X, u.Y) = (R, 3); med = Foe("MEDIC", AnswerKind.Aid, 10, 4); m = Foe("BRUISER", AnswerKind.Aid, R + 4, 4); Must(g.KeeperOf(m) == null, "AID: saves through the floor"); (med.X, med.Y) = (R + 3, 3); Must(g.KeeperOf(m) == med, "AID: not on its own floor upstairs");
             Scene(); Hill(9, 17, 2); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 10, 6); Must(g.KeeperOf(m) == med, "AID: not on a hill");
             // the bot is not fooled by it
             Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5, 2); Must(g.AnswerThreat(med) > 0, "AID: the bot sees no worth in the medic"); m.Kept = true; Must(g.AnswerThreat(med) == 0, "AID: worth a medic with nobody to save");
             // ── HOUND PACK ──
             Scene(); mate = Mate(5, 8); var h = Foe("HOUND", AnswerKind.Pack, 9, 5); Hit(h, u, 1); Must(u.HasStatus(StatusKind.Stun), "PACK: a hit on one alone does nothing"); u.BeginTurn(); g.TickStatuses(u); Must(u.ActionsLeft == 1, $"PACK: {u.ActionsLeft} actions left");
             Scene(); mate = Mate(5, 7); h = Foe("HOUND", AnswerKind.Pack, 9, 5); Hit(h, u, 1); Must(!u.HasStatus(StatusKind.Stun), "PACK: a mate two tiles off does not help"); mate.Downed = true; Must(g.Alone(u, 5, 5) == false, "PACK: a downed mate leaves nobody to stand with");
+            mate.Downed = true; Mate(5, 10); Must(g.Alone(u, 5, 5), "PACK: a downed mate is company");
             Scene(); h = Foe("HOUND", AnswerKind.Pack, 9, 5); Hit(h, u, 1); Must(!u.HasStatus(StatusKind.Stun), "PACK: punishes the last soldier standing");
             Scene(); mate = Mate(5, 8); h = Foe("HOUND", AnswerKind.None, 9, 5); Hit(h, u, 1); Must(!u.HasStatus(StatusKind.Stun), "PACK: any hound does it");
-            Scene(House(out R)); (u.X, u.Y) = (R + 3, 4); mate = Mate(9, 4); Must(g.Alone(u, u.X, u.Y), "PACK: a mate a floor below is company"); mate.X = R + 4; Must(!g.Alone(u, u.X, u.Y), "PACK: a mate upstairs is none");
+            Scene(house: true); (u.X, u.Y) = (R + 3, 4); mate = Mate(9, 4); Must(g.Alone(u, u.X, u.Y), "PACK: a mate a floor below is company"); mate.X = R + 4; Must(!g.Alone(u, u.X, u.Y), "PACK: a mate upstairs is none");
             Scene(); mate = Mate(5, 9); h = Foe("HOUND", AnswerKind.Pack, 9, 5); Must(g.AnswerCost(u, 5, 5) > g.AnswerCost(u, 5, 8), "PACK: the bot does not mind being alone");
             // ── SNIPER NEST ──
             Unit sn = null; void Nest() { Scene(); sn = Foe("SNIPER", AnswerKind.Nest, 14, 5, 12); g.EnemyObserve(); g.TakeLock(sn); }
@@ -87,12 +89,15 @@ public partial class Game
             Nest(); u.Downed = true; Must(!g.LockHolds(sn, u), "NEST: holds on a downed soldier");
             Scene(); sn = Foe("SNIPER", AnswerKind.Nest, 14, 5); for (int y = 0; y < g.Grid.H; y++) g.Grid.SetEdgeV(10, y, EdgeKind.High); g.EnemyObserve(); g.TakeLock(sn); Must(sn.LockOn == null, "NEST: locks on through a wall");
             Scene(); sn = Foe("SNIPER", AnswerKind.Nest, 14, 5); u.Shadowed = 2; g.EnemyObserve(); g.TakeLock(sn); Must(sn.LockOn == null, "NEST: locks on to one in the shadows");
-            Scene(House(out R)); (u.X, u.Y) = (R + 1, 4); sn = Foe("SNIPER", AnswerKind.Nest, R + 5, 4); g.EnemyObserve(); g.TakeLock(sn); Must(sn.LockOn == u && g.LockHolds(sn, u), "NEST: takes no lock upstairs"); (u.X, u.Y) = (8, 4); Must(!g.LockHolds(sn, u), "NEST: holds through the floor");
-            Nest(); Must(g.AnswerCost(u, 5, 5) > 0, "NEST: the bot does not mind a lock"); g.StartPlayerTurn(); Must(sn.LockOn == u, "NEST: no lock at the start of the squad's turn");
+            Scene(house: true); (u.X, u.Y) = (R + 1, 4); sn = Foe("SNIPER", AnswerKind.Nest, R + 5, 4); g.EnemyObserve(); g.TakeLock(sn); Must(sn.LockOn == u && g.LockHolds(sn, u), "NEST: takes no lock upstairs"); (u.X, u.Y) = (8, 4); Must(!g.LockHolds(sn, u), "NEST: holds through the floor");
+            Scene(); sn = Foe("SNIPER", AnswerKind.Nest, 14, 2); Foe("GRUNT", AnswerKind.Nest, 14, 8); for (int y = 0; y < 5; y++) g.Grid.SetEdgeV(13, y, EdgeKind.High); g.Grid.SetEdgeH(14, 5, EdgeKind.High); for (int x = 13; x < g.Grid.W; x++) g.Grid.SetEdgeH(x, 5, EdgeKind.High); g.EnemyObserve(); Must(g.Mind(1).InSight.Contains(u), "NEST: the scene is wrong"); g.TakeLock(sn); Must(sn.LockOn == null, "NEST: locks on to one that only its mate sees");
+            Scene(); mate = Mate(5, 8); sn = Foe("SNIPER", AnswerKind.Nest, 14, 5); g.Grid.Tiles[6, 5] = TileType.LowCover; g.Grid.ResetCoverHp(); g.EnemyObserve(); sn.LockOn = u; sn.LockHp = sn.Hp; Must(g.PlanKnown(sn).ShootTarget == u, "NEST: leaves its lock for an easier shot"); sn.LockOn = null; Must(g.PlanKnown(sn).ShootTarget == mate, "NEST: the easier shot is none");
+            Nest(); Must(g.AnswerCost(u, 5, 5) > 0, "NEST: the bot does not mind a lock"); sn.LockOn = null; g.StartPlayerTurn(); Must(sn.LockOn == u, "NEST: no lock at the start of the squad's turn");
             // ── GUN BATTERY ──
             Scene(); var gun = Foe("BOMBARD", AnswerKind.Battery, 15, 2); var spot = Foe("SPOTTER", AnswerKind.Battery, 12, 8); for (int y = 0; y < 5; y++) g.Grid.SetEdgeV(13, y, EdgeKind.High); for (int x = 13; x < g.Grid.W; x++) g.Grid.SetEdgeH(x, 5, EdgeKind.High);
             Must(!g.Grid.CanSee(gun.X, gun.Y, 5, 5) && g.GunSees(gun, u), "BATTERY: the spotter does not see for the gun"); spot.Pinned = 1; Must(!g.GunSees(gun, u), "BATTERY: a pinned spotter still does"); spot.Pinned = 0; spot.Alive = false; Must(!g.GunSees(gun, u), "BATTERY: a dead spotter still does"); gun.Answer = AnswerKind.None; Must(g.GunSees(gun, u), "BATTERY: any other gun needs a spotter");
             Scene(); gun = Foe("BOMBARD", AnswerKind.Battery, 15, 2); mate = Mate(5, 9); mate.MovedThisTurn = true; g.EnemyObserve(); var at = g.WithKnown(gun, () => Ai.BestSiegeForTest(g, gun)); Must((at.x, at.y) == (5, 5), "BATTERY: shells the one who moved"); mate.MovedThisTurn = false; u.MovedThisTurn = true; at = g.WithKnown(gun, () => Ai.BestSiegeForTest(g, gun)); Must((at.x, at.y) == (5, 9), "BATTERY: shells the other who moved");
+            Scene(); gun = Foe("BOMBARD", AnswerKind.Battery, 15, 2); Foe("GRUNT", AnswerKind.Battery, 12, 8); for (int y = 0; y < 5; y++) g.Grid.SetEdgeV(13, y, EdgeKind.High); for (int x = 13; x < g.Grid.W; x++) g.Grid.SetEdgeH(x, 5, EdgeKind.High); g.EnemyObserve(); at = g.WithKnown(gun, () => Ai.BestSiegeForTest(g, gun)); Must(at.hits == 0, "BATTERY: shells what only a rifleman sees");
             // ── LOUD ──
             Scene(); g._loud.turn = -1; g.GoLoud(u, 5, 5); Must(g._loud.turn == g._turnCount, "LOUD: nobody hears"); Answers.On = false; g._loud.turn = -1; g.GoLoud(u, 5, 5); Must(g._loud.turn == -1, "LOUD: while off"); Answers.On = true;
             // ── what the player is told ──
@@ -121,10 +126,10 @@ public partial class Game
             for (int seed = 1; seed <= 24; seed++)
             {
                 var kind = Answers.Kinds[seed % 5]; int n = 3 + seed % 7;
-                Game Build(bool on) { Answers.On = on; Answers.Forced = on ? kind : AnswerKind.None; Util.Reseed(900 + seed); var b = new Game { NoPersist = true }; b.StartMission(n); return b; }
+                Game Build(bool on) { Answers.On = on; Answers.Forced = on ? kind : AnswerKind.None; Util.Reseed(900 + seed); var b = new Game { NoPersist = true, ForcedObjective = seed % 3 == 0 ? Sightline.Objective.Decapitate : null }; b.StartMission(n); return b; }
                 var off = Build(false); string Shape(Game b) => string.Join(",", b.Enemies.Select(e => e.PodId).OrderBy(p => p)); string plain = Shape(off); int elites = off.Enemies.Count(e => e.Cls == "ELITE");
                 var with = Build(true); var pod = with.Enemies.Where(e => e.Answer != AnswerKind.None).ToList(); asked++; if (pod.Count > 0) held++;
-                Must(Shape(with) == plain && with.Enemies.Count(e => e.Cls == "ELITE") == elites, $"seed {seed} m{n} {kind}: the pod changes the headcount");
+                Must(Shape(with) == plain && with.Enemies.Count(e => e.Cls == "ELITE") == elites, $"seed {seed} m{n} {kind}: the pod changes the headcount"); Must(with.Hvt?.Name == off.Hvt?.Name && with.Hvt?.PodId == off.Hvt?.PodId, $"seed {seed} m{n} {kind}: the HVT was {off.Hvt?.Name}, is {with.Hvt?.Name}");
                 if (pod.Count > 0) { Must(pod.Select(e => e.PodId).Distinct().Count() == 1 && pod.Count >= 2 && !pod.Contains(with.Hvt), $"seed {seed} m{n} {kind}: {pod.Count} in {pod.Select(e => e.PodId).Distinct().Count()} pods, hvt {with.Hvt?.Name} {with.Objective} of {with.Enemies.Count}"); Must(with.Enemies.Count(e => e.Cls == "BOMBARD") <= 1 || kind != AnswerKind.Battery, "two guns"); }
                 if (pod.Count > 0 && kind == AnswerKind.Wall) { var sh = pod.Find(e => e.HasShieldArc); Must(pod.All(e => with.Grid.Near(sh.X, sh.Y, e.X, e.Y, WallReach)), $"seed {seed} m{n}: the wall is not by its shield"); }
             }

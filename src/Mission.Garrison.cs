@@ -75,8 +75,9 @@ public static partial class Mission
                 : left.OrderBy(k => Hold(pods[k])).ThenBy(k => k).First();
             left.Remove(pod);
             var units = pods[pod].OrderByDescending(e => pod == hvtPod && e == HvtPick(enemies)).ToList();
+            if (Answers.Reach(units[0].Answer) < 99) units = units.OrderByDescending(e => e.Cls is "SHIELD" or "MEDIC").ToList();
             var seats = job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, FarFrom, off)
-                                                  : Camp(g, sites, job, j, units.Count, occupied, exit, FarFrom);
+                                                  : Camp(g, sites, job, j, units.Count, occupied, exit, FarFrom, Math.Min(4, Answers.Reach(units[0].Answer)));
             if (seats.Count < units.Count) continue;                       // no room: it stays where it was dropped
             PodJobs[pod] = job;
             for (int i = 0; i < units.Count; i++)
@@ -107,7 +108,7 @@ public static partial class Mission
             var guard = Posts(g, s, n - 1, occupied.Append(eyrie).ToHashSet(), farFrom, off);
             if (guard.Count == n - 1) { units = units.OrderByDescending(e => e == gun).ToList(); guard.Remove(eyrie); guard.Insert(0, eyrie); if (guard.Count == n) return guard; }
         }
-        if (near < 99) { units = units.OrderByDescending(e => e.Cls is "SHIELD" or "MEDIC").ToList(); return Posts(g, s, n, occupied, farFrom, off, near); }
+        if (near < 99) return Posts(g, s, n, occupied, farFrom, off, near);
         if (s.Upper != null)
         {
             var up = UpperPosts(g, s, s.GoalUp ? (n + 1) / 2 : n / 2);
@@ -204,17 +205,29 @@ public static partial class Mission
         // post, the medic where the fewest ways in look at it
         if (near == Answers.Reach(AnswerKind.Aid) && ranked.Count > 0)
             pick.Add(ranked.OrderBy(t => s.Doors.Count(d => g.HasLineOfSight(t.x, t.y, d.x, d.y) || g.HasLineOfSight(t.x, t.y, d.ox, d.oy))).ThenBy(t => ranked.IndexOf(t)).First());
-        for (int gap = near < 99 ? 2 : 3; gap >= 1 && pick.Count < n; gap--)
+        bool Spaced((int x, int y) t, int gap) => !pick.Contains(t) && pick.All(q => Util.ChebyDist(q.x, q.y, t.x, t.y) >= gap);
+        if (near < 99)
+        {
+            foreach (var a in pick.Concat(ranked).ToList())
+            {
+                pick = new() { a };
+                for (int gap = 2; gap >= 1 && pick.Count < n; gap--)
+                    foreach (var t in ranked)
+                        if (pick.Count < n && Spaced(t, gap) && Util.ChebyDist(a.x, a.y, t.x, t.y) <= near && g.CanSee(a.x, a.y, t.x, t.y)) pick.Add(t);
+                if (pick.Count == n) return pick.Select(t => (t.x, t.y)).ToList();
+            }
+            pick = new();
+        }
+        for (int gap = 3; gap >= 1 && pick.Count < n; gap--)
             foreach (var t in ranked)
-                if (pick.Count < n && (pick.Count == 0 || near == 99 || Util.ChebyDist(pick[0].x, pick[0].y, t.x, t.y) <= near && g.CanSee(pick[0].x, pick[0].y, t.x, t.y)) && !pick.Contains(t) && pick.All(q => Util.ChebyDist(q.x, q.y, t.x, t.y) >= gap)) pick.Add(t);
-        if (pick.Count < n && near < 99) return Posts(g, s, n, occupied, farFrom, off);
+                if (pick.Count < n && Spaced(t, gap)) pick.Add(t);
         return pick.Select(t => (t.x, t.y)).ToList();
     }
 
     /// Open ground for a pod that is not in a room: a patrol starts between two places, a reaction pod
     /// behind the main one.
     static List<(int, int)> Camp(Grid g, List<Site> sites, PodJob job, int salt, int n, HashSet<(int, int)> occupied,
-                                 HashSet<(int, int)> exit, Func<int, int, int, bool> farFrom)
+                                 HashSet<(int, int)> exit, Func<int, int, int, bool> farFrom, int most = 4)
     {
         var (mx, my) = sites[0].Centre; var (ox, oy) = sites[salt % 2 == 0 && sites.Count > 2 ? 2 : Math.Min(1, sites.Count - 1)].Centre;
         var (tx, ty) = job.Role == PodRole.Reaction ? (Math.Min(g.W - 4, sites[0].X + sites[0].W + 4), (my + oy) / 2) : ((mx + ox) / 2, (my + oy) / 2);
@@ -222,14 +235,14 @@ public static partial class Mission
                                    && !sites.Any(s => s.Contains(x, y));
         var spots = Enumerable.Range(0, g.W * g.H).Select(k => (x: k % g.W, y: k / g.W)).Where(t => Open(t.x, t.y))
             .OrderBy(t => Util.TileDist(t.x, t.y, tx, ty) + (Util.Hash3(t.x, t.y, salt) & 255) / 255f * 2f).ThenBy(t => t.x * 100 + t.y).ToList();
-        foreach (var a in spots.Take(60))
+        for (int gap = 2; gap >= (most < 4 ? 1 : 2); gap--) foreach (var a in spots.Take(60))
         {
             var pick = new List<(int x, int y)> { a };
             foreach (var t in spots)
             {
                 if (pick.Count >= n) break;
                 // two tiles apart, so the cover each one gets does not box in the next
-                if (Util.ChebyDist(t.x, t.y, a.x, a.y) <= 4 && pick.All(q => Util.ChebyDist(q.x, q.y, t.x, t.y) >= 2)) pick.Add(t);
+                if (Util.ChebyDist(t.x, t.y, a.x, a.y) <= most && pick.All(q => Util.ChebyDist(q.x, q.y, t.x, t.y) >= gap) && (most == 4 || g.CanSee(a.x, a.y, t.x, t.y))) pick.Add(t);
             }
             if (pick.Count == n) return pick.Select(t => (t.x, t.y)).ToList();
         }
