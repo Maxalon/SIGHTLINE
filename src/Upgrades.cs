@@ -61,7 +61,7 @@ public enum Stat
 public enum Cond
 {
     Always, Close, Long, HighGround, Flanking, Reaction, Unmoved, SelfSturdy,
-    TargetHurt, TargetFull, TargetPinned, TargetHunkered, TargetBurning,
+    TargetHurt, TargetFull, TargetPinned, TargetHunkered, TargetBurning, TargetMarked,
 }
 
 public enum Scope { Self, Squad }
@@ -295,8 +295,42 @@ public static class Upgrades
             Rule: "Game.Volley"),
     };
 
+    /// PROTOTYPE: rows whose aim or crit falls on shots that hit and kill anyway pay in damage as well.
+    public static void Pay(int k)
+    {
+        void Add(UpId id, Stat s, int n, Cond c, Scope sc = Scope.Self)
+        {
+            var r = Of(id) with { Mods = (Of(id).Mods ?? Array.Empty<Mod>()).Append(new Mod(s, n, c, sc)).ToArray() };
+            _byId[(int)id] = r; All[Array.FindIndex(All, u => u.Id == id)] = r;
+        }
+        Add(UpId.LockOn, Stat.ShotDamage, k, Cond.Flanking); Add(UpId.CloseQuarters, Stat.ShotDamage, k, Cond.Close);
+        Add(UpId.Marksman, Stat.ShotDamage, k, Cond.Long); Add(UpId.Executioner, Stat.ShotDamage, k, Cond.TargetHurt);
+        Add(UpId.Reflexes, Stat.ShotDamage, 2 * k, Cond.Reaction); Add(UpId.Guardian, Stat.ShotDamage, 2 * k, Cond.Reaction);
+        Add(UpId.GiantSlayer, Stat.ShotDamage, k, Cond.TargetFull); Add(UpId.Vantage, Stat.ShotDamage, k, Cond.HighGround);
+        Add(UpId.Breaker, Stat.ShotDamage, 2 * k, Cond.TargetPinned); Add(UpId.Siegebreaker, Stat.ShotDamage, 2 * k, Cond.TargetHunkered);
+        Add(UpId.Headhunter, Stat.ShotDamage, k, Cond.TargetMarked); Add(UpId.Relay, Stat.ShotDamage, k, Cond.TargetMarked);
+        Add(UpId.Marksmen, Stat.ShotDamage, k, Cond.Long, Scope.Squad); Add(UpId.Executioners, Stat.ShotDamage, k, Cond.TargetHurt, Scope.Squad);
+        Add(UpId.Fervor, Stat.ShotDamage, 2 * k, Cond.Reaction, Scope.Squad);
+    }
+
     /// Can a player come across it at all? A piece of Synergy.cs that is switched off is not offered (older rows still are).
-    public static bool Offered(UpId id) => id < UpId.IncRounds || Works(id);
+    public static bool Offered(UpId id) => !Out.Contains(id) && (id < UpId.IncRounds || Works(id));
+    /// Rows no offer and no shop deals; whoever owns one keeps it and it works. SIGHTLINE_OUT=CODE,CODE adds to it.
+    public static readonly HashSet<UpId> Out = new();
+    /// Rows by code, as SetOff reads them. Null `bad` = all found.
+    public static List<UpId> Read(string list, out string bad)
+    {
+        var l = new List<UpId>(); bad = null;
+        foreach (var raw in (list ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int k = raw.IndexOf(':'); string code = raw[(k + 1)..], kind = k < 0 ? null : raw[..k];
+            var hit = All.Where(u => string.Equals(u.Code, code, StringComparison.OrdinalIgnoreCase)
+                                  && (kind == null || string.Equals(u.Kind.ToString(), kind, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (hit.Count != 1) { bad = $"'{raw}' names {hit.Count} upgrades"; return l; }
+            l.Add(hit[0].Id);
+        }
+        return l;
+    }
 
     /// The rows of one kind a class can be offered, in table order.
     public static UpId[] ForClass(UpKind kind, string cls) => All.Where(u => u.Kind == kind && u.Classes == cls && !u.Retired).Select(u => u.Id).ToArray();
@@ -342,6 +376,7 @@ public static class Upgrades
         Cond.TargetFull => x.D is { MaxHp: > 0 } t && t.Hp >= t.MaxHp,
         Cond.TargetPinned => x.D is { } t && (t.Suppress > 0 || t.Pinned > 0),
         Cond.TargetHunkered => x.D is { Hunkered: true },
+        Cond.TargetMarked => x.D is { Marked: true },
         Cond.TargetBurning => x.D is { } t && t.HasStatus(StatusKind.Burning),
         _ => false,
     };
@@ -351,6 +386,7 @@ public static class Upgrades
     {
         foreach (var id in x.A.Ups) Lines(id, x.A, x, Scope.Self, ref sum);
         if (x.A.Team == Team.Player) foreach (var b in Combat.RunBoons) Lines(UpIds.Of(b), x.A, x, Scope.Squad, ref sum);
+        if (Mastery.Need.Length > 0 && Mastery.Level(x.A) is > 0 and var lv) sum.AddDamage("SPECIALIST", lv * Mastery.Damage);
         foreach (var id in x.D.Ups)
         {
             if (!Works(id) || Of(id)?.Mods is not { } mods) continue;

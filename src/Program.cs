@@ -257,6 +257,30 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSYNERGY") == "0") Game.BotSynergy = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTPRIOR") == "0") Game.MeasuredPriors = false;
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SYNWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float synW)) Game.SynWeight = synW;
+        // Measuring builds: TAGWEIGHT, BOTPLAN and BOTRANDOM steer the bots (Game.BotBuild.cs); OUT takes rows out of every offer.
+        if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TAGWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float tagW)) Game.TagWeight = tagW;
+        Game.Plan.AddRange(Upgrades.Read(Environment.GetEnvironmentVariable("SIGHTLINE_BOTPLAN"), out string planBad));
+        var outRows = Upgrades.Read(Environment.GetEnvironmentVariable("SIGHTLINE_OUT"), out string outBad); Upgrades.Out.UnionWith(outRows);
+        if ((planBad ?? outBad) != null) RefuseBatch(planBad ?? outBad);
+        foreach (var w in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRANDOM") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+            if (w is "doctrine" or "perk" or "fork" or "verb" or "shop") Game.ByDice.Add(w); else RefuseBatch($"SIGHTLINE_BOTRANDOM: '{w}'");
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_XPNEED") is { Length: > 0 } xpNeed)
+        {
+            var need = xpNeed.Split(',').Select(int.Parse).ToArray();
+            if (need.Length != Xp.Need.Length) RefuseBatch("SIGHTLINE_XPNEED wants " + Xp.Need.Length + " numbers");
+            need.CopyTo(Xp.Need, 0);
+        }
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_CAPRANK"), out int capRank) && capRank is >= 1 and <= 7) Run.CapstoneRank = capRank;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MASTERY") is { Length: > 0 } mast)      // need,need:damage:armor:doctrines
+        {
+            var f = mast.Split(':'); Mastery.Need = f[0].Split(',').Select(int.Parse).ToArray(); Mastery.Damage = int.Parse(f[1]); Mastery.Armor = int.Parse(f[2]); Mastery.Doctrines = f[3] == "1";
+        }
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_PAY"), out int pay) && pay > 0) Upgrades.Pay(pay);
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap)) Combat.ArmorCap = acap;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BUMPCAP"), out int bcap)) Answers.BumpCap = bcap;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BODIES") is { Length: > 0 } cb) Mission.CurveBodies = cb.Split(',').Select(int.Parse).ToArray();
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HPCURVE") is { Length: > 0 } ch) Mission.CurveHp = ch.Split(',').Select(int.Parse).ToArray();
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_EARLYCUT"), out int ecut)) Mission.EarlyCut = ecut;
         // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
         Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOONEVERY"), out int boonEvery) && boonEvery > 0) Run.BoonEvery = boonEvery;

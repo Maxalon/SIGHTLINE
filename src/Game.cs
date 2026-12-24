@@ -324,6 +324,7 @@ public partial class Game
         // (2) the rotating pool: everything else except prep (which is conditional + appended last).
         var pool = new List<int> { 1, 2, 3, 4 };              // stims / training / frag cache / BALLISTIC PLATING
         for (int i = 0; i < WeaponModDef.All.Length; i++) pool.Add(ModBase + i);  // weapon mods
+        pool.RemoveAll(i => GearOf(i) is var id && id != UpId.None && !Upgrades.Offered(id));
 
         // deterministic shuffle off MapSeed+Mission so the slate is fixed per barracks + round-trips.
         // W9: a paid RE-ROLL bumps _shopReroll, perturbing the seed — still deterministic per
@@ -2134,6 +2135,7 @@ public partial class Game
         if (Mode == GameMode.Training) Objective = Objective.Eliminate;
         // C2: THE BOARD CURVE — decided from the CARD's objective, before the big-board remaps below
         // read the board size. Off in self-tests (they keep the board they set) and under BIGMAP.
+        Mission.CurveMission = n;
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
         if (EscortIsRescue && Objective == Objective.Escort) Objective = Objective.Rescue;

@@ -551,9 +551,12 @@ public static class Combat
         return false;
     }
 
+    public static int ArmorCap = 99;
     public static int HardenedReduce(Unit d, int dmg, bool crit, bool telegraph = true)
     {
         int reduce = d.Armor + Upgrades.Sum(d, Stat.Armor);     // shop armor + perks, fork and doctrine
+        if (Mastery.Armor > 0) reduce += Mastery.Armor * Mastery.Level(d);
+        if (d.Team == Team.Player && reduce > ArmorCap) reduce = ArmorCap;
         if (d.DugIn) reduce = Math.Max(reduce, Math.Min(DugArmorCap, reduce + DugArmor));
         if (crit) reduce += Upgrades.Sum(d, Stat.CritArmor);
         // COUNTER-PREP vs LEGION (REACTIVE PLATING): squad-wide damage reduction this mission to

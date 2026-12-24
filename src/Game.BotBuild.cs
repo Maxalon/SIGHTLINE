@@ -56,19 +56,26 @@ public partial class Game
         float s = 0; for (int i = 0; i < Tags.Count; i++) if (((int)t & (1 << i)) != 0) s += MathF.Min(w[i], 4f);
         return s / MathF.Sqrt(Tags.CountOf(t));   // an upgrade with two tags is not twice as focused
     }
-    const float TagWeight = 1.5f;
+    public static float TagWeight = 1.5f;       // SIGHTLINE_TAGWEIGHT; 0 = the same bot, taking the best single piece and no thought of the rest
+
+    /// SIGHTLINE_BOTPLAN=CODE,CODE: a build written down before the run. The focused bot takes the first of these on offer,
+    /// whatever else is there, and plays on as usual when none is.
+    public static readonly List<UpId> Plan = new();
+    static float Planned(UpId id) => Plan.IndexOf(id) is var i && i >= 0 ? 1000f - i : 0f;
+    /// SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop: these decisions by dice, the rest as the policy says.
+    public static readonly HashSet<string> ByDice = new(StringComparer.OrdinalIgnoreCase);
 
     /// Index of the best (focus) or a uniform (random) option; -1 = take nothing.
-    int BuildPick(int n, Func<int, float> focus)
+    int BuildPick(int n, string what, Func<int, float> focus)
     {
         if (n <= 0 || BuildPolicy == "none") return -1;
-        if (BuildPolicy == "random") return BuildRoll(n);
+        if (BuildPolicy == "random" || ByDice.Contains(what)) return BuildRoll(n);
         int best = 0; float bv = float.NegativeInfinity;
         for (int i = 0; i < n; i++) { float v = focus(i); if (v > bv) { bv = v; best = i; } }
         return best;
     }
 
-    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagWeight * SharedTags(TagWeights(u), Tags.Of(p)) + SynGain(UpIds.Of(p), u);
+    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagWeight * SharedTags(TagWeights(u), Tags.Of(p)) + SynGain(UpIds.Of(p), u) + Planned(UpIds.Of(p));
 
     public static bool MeasuredPriors = true;
     float FocusBoon(Boon b)
@@ -86,19 +93,19 @@ public partial class Game
             Boon.Adrenaline or Boon.RapidDeploy => 8f, Boon.Fortified => 7f, Boon.Scavenger or Boon.Executioners => 6f,
             Boon.Marksmen or Boon.Venom or Boon.Grenadier => 5f, Boon.FieldDrills or Boon.Terror => 3f, _ => 4f,
         };
-        return prior + TagWeight * (n == 0 ? 0 : sum / n) + SynGain(UpIds.Of(b), null);
+        return prior + TagWeight * (n == 0 ? 0 : sum / n) + SynGain(UpIds.Of(b), null) + Planned(UpIds.Of(b));
     }
 
     bool LegacyBuild => BuildPolicy == "legacy";
 
     /// The autopilot's perk pick under a build policy: the slot, or -1 to decline.
     int BuildPerkSlot(PerkOffer off) =>
-        BuildPick(off.HasC ? 3 : 2, i => FocusPerk(off.Unit, i == 0 ? off.A : i == 1 ? off.B : off.C));
+        BuildPick(off.HasC ? 3 : 2, "perk", i => FocusPerk(off.Unit, i == 0 ? off.A : i == 1 ? off.B : off.C));
 
     int BuildSpecSlot(SpecOffer off)
     {
         var w = TagWeights(off.Unit);
-        return BuildPick(2, i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)) + SynGain(UpIds.Of(i == 0 ? off.A : off.B), off.Unit));
+        return BuildPick(2, "fork", i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)) + SynGain(UpIds.Of(i == 0 ? off.A : off.B), off.Unit) + Planned(UpIds.Of(i == 0 ? off.A : off.B)));
     }
 
     /// SIGHTLINE_BOTVERB=CODE,CODE: the bots take these second verbs whenever they are offered.
@@ -111,10 +118,10 @@ public partial class Game
         if (ForcedVerbs.Contains(Upgrades.Of(off.VA).Code)) return 0;
         if (ForcedVerbs.Contains(Upgrades.Of(off.VB).Code)) return 1;
         if (BuildPolicy == "none") return -1;
-        if (BuildPolicy == "focus")
+        if (BuildPolicy == "focus" && !ByDice.Contains("verb"))
         {
             var w = TagWeights(off.Unit);
-            return SharedTags(w, Tags.Of(off.VB)) + SynGain(off.VB, off.Unit) > SharedTags(w, Tags.Of(off.VA)) + SynGain(off.VA, off.Unit) ? 1 : 0;
+            return SharedTags(w, Tags.Of(off.VB)) + SynGain(off.VB, off.Unit) + Planned(off.VB) > SharedTags(w, Tags.Of(off.VA)) + SynGain(off.VA, off.Unit) + Planned(off.VA) ? 1 : 0;
         }
         int h = _run.MapSeed; foreach (char c in off.Unit.Name) h = unchecked(h * 31 + c);
         return (int)((uint)unchecked(h * 0x5bd1e995) >> 31);
@@ -123,7 +130,7 @@ public partial class Game
     void AutoBoon()
     {
         if (LegacyBuild) { _run.ChooseBoon(_run.BoonOffer[0]); return; }
-        int i = BuildPick(_run.BoonOffer.Count, k => FocusBoon(_run.BoonOffer[k]));
+        int i = BuildPick(_run.BoonOffer.Count, "doctrine", k => FocusBoon(_run.BoonOffer[k]));
         if (i < 0) _run.BoonOffer.Clear(); else _run.ChooseBoon(_run.BoonOffer[i]);
     }
 
@@ -134,7 +141,7 @@ public partial class Game
         for (int guard = 0; guard < 40; guard++)
         {
             var buyable = offer.Where(i => CanBuy(i) && (!Gear.Slots || BotWants(i))).ToList();
-            int k = BuildPick(buyable.Count, i =>
+            int k = BuildPick(buyable.Count, "shop", i =>
             {
                 int item = buyable[i]; float v = ShopValue(item);
                 if (GearOf(item) is var id && id != UpId.None) return BotRecipient(id).gain;

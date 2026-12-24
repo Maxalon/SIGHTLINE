@@ -22,17 +22,17 @@ public static class PowerProbe
         // the first try at a mission only: a second one is a smaller squad on the same rank
         var rows = _snaps.GroupBy(s => (s.slot, s.mission)).Select(g => g.First())
             .Select(s => { var r = Enumerable.Range(0, Boards).Select(b => Game.PowerRun(s.run, policy, b)).ToList();
-                           return (s.slot, s.mission, n: s.run.Squad.Count(u => !u.Benched), rank: s.run.Squad.Average(u => u.Rank),
+                           return (s.slot, s.mission, n: s.run.Squad.Count(u => !u.Benched), rank: s.run.Squad.Average(u => u.Rank), line: s.run.Squad.Where(u => !u.Benched && !u.IsVip).Select(u => Mastery.Of(u, s.run.Doctrines).Count).DefaultIfEmpty(0).Average(),
                                    tempo: r.Average(x => x.removed / (double)x.turns), turns: r.Average(x => x.turns), cleared: r.Count(x => x.cleared) / (double)Boards); }).ToList();
         // the instrument itself: every squad hurts somebody, and the same squad plays the same fight twice
         bool sound = rows.Count > 0 && rows.All(r => r.tempo > 0) && Game.PowerRun(_snaps[0].run, policy, 0) == Game.PowerRun(_snaps[0].run, policy, 0);
         _playing = false; _snaps.Clear();
         double one = rows.Where(r => r.mission == 1).Select(r => r.tempo).DefaultIfEmpty(1).Average();
-        var o = new List<string> { "POWERTEST mission runs squad rank index se turns cleared" };
+        var o = new List<string> { "POWERTEST mission runs squad rank line index se turns cleared" };
         foreach (var m in rows.GroupBy(r => r.mission).OrderBy(m => m.Key))
         {
             double mean = m.Average(r => r.tempo), sd = Math.Sqrt(m.Sum(r => (r.tempo - mean) * (r.tempo - mean)) / Math.Max(1, m.Count() - 1));
-            o.Add(FormattableString.Invariant($"POWERTEST {m.Key} {m.Count()} {m.Average(r => r.n):0.0} {m.Average(r => r.rank):0.0} {100 * mean / one:0} {100 * sd / Math.Sqrt(m.Count()) / one:0.0} {m.Average(r => r.turns):0.00} {m.Average(r => r.cleared):0.00}"));
+            o.Add(FormattableString.Invariant($"POWERTEST {m.Key} {m.Count()} {m.Average(r => r.n):0.0} {m.Average(r => r.rank):0.0} {m.Average(r => r.line):0.0} {100 * mean / one:0} {100 * sd / Math.Sqrt(m.Count()) / one:0.0} {m.Average(r => r.turns):0.00} {m.Average(r => r.cleared):0.00}"));
         }
         // the gate of §1: the squads that reached mission 9, then and at mission 2
         var late = rows.Where(r => r.mission == 9).ToDictionary(r => r.slot); var early = rows.Where(r => r.mission == 2 && late.ContainsKey(r.slot)).ToList();

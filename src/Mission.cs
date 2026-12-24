@@ -1551,7 +1551,7 @@ public static partial class Mission
         // rung's declared body was eaten on the one mission that decides a campaign. Under
         // `ClampLast` the clamp moves to the END of the pipeline (just before the telemetry), so it
         // bounds what is SEATED. The seated worst case is unchanged (still <= ForceCeiling).
-        int request = EnemyBaseCount + pace + enemyDelta;                     // deployment-card + Heat modifier
+        int request = EnemyBaseCount + pace + enemyDelta + At(CurveBodies, n);                     // deployment-card + Heat modifier
         int count = ClampLast ? request : Math.Clamp(request, 3, ForceCeiling);
         // Every trim below is floored. `Floor` is the same `Math.Max` with a witness attached, so
         // the harness can say "the force is at its minimum" without re-deriving the pipeline.
@@ -1691,6 +1691,7 @@ public static partial class Mission
         // budget allows. m1-2 and the finale are untouched (no pod stack there); floored at 3
         // like the sabotage/defend trims above.
         if (podsOf3) count = Floor(count - 1, 3);
+        if (EarlyCut > 0 && n is >= 3 and <= 6 && ModeDepth < 0) count = Floor(count - (int)MathF.Round(count * EarlyCut / 100f), 3);
         // P23 LEVER A — the seating ceiling, applied to the force that is actually seated. This is
         // the LAST thing that touches `count`; nothing below it may subtract again without moving
         // this line down with it.
@@ -2414,10 +2415,14 @@ public static partial class Mission
         _                                          => Weapon.SmgStandard,
     };
 
+    /// PROTOTYPE: what a mission adds to the headcount, and to every body's HP (index = mission - 1).
+    public static int[] CurveBodies = Array.Empty<int>(), CurveHp = Array.Empty<int>();
+    public static int CurveMission, EarlyCut;
+    static int At(int[] curve, int mission) => mission >= 1 && mission <= curve.Length ? curve[mission - 1] : 0;
     internal static Unit Hostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y) => MakeHostile(name, cls, w, hp, aim, mob, x, y);
     static Unit MakeHostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y)
     {
-        int thp = hp + HostileToughness;
+        int thp = Math.Max(1, hp + HostileToughness + At(CurveHp, CurveMission));
         if (HostileAimTrim > 0) aim = Math.Max(20, aim - HostileAimTrim);   // P24 ships 5; AIMTRIM=0 is the identity
         var u = new Unit { Name = name, Cls = cls, Team = Team.Enemy, X = x, Y = y, Hp = thp, MaxHp = thp, Aim = aim, Mobility = mob, Weapon = Weapon.Make(w) };
         if (RosterIdentity && w == WeaponKind.Smg) u.Weapon.SmgProfile = SmgProfileFor(cls);
