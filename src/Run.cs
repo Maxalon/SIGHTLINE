@@ -135,9 +135,9 @@ public static class ContractDef
 
     public static string Desc(Contract c) => c switch
     {
-        Contract.IronVeterans => IronRecruits == 0 ? "No replacement recruits, but survivors rank up faster" : $"{IronRecruits} recruits a run, then no replacements; survivors rank up faster",
+        Contract.IronVeterans => IronRecruits == 0 ? "No replacement recruits, but survivors rank up faster" : $"{IronRecruits} recruits, then no more; survivors rank up faster",
         Contract.HighStakes   => "+50% mission Intel, but no field-heal between missions",
-        Contract.Spearhead    => SpearMen >= 6 ? "Open unconcealed (no ambush), but +1 action on turn 1" : $"No ambush opener, but your first {SpearMen} soldiers get +1 action on turn 1",
+        Contract.Spearhead    => SpearMen >= 6 ? "Open unconcealed (no ambush), but +1 action on turn 1" : $"No ambush; first {SpearMen} soldiers get +1 action on turn 1",
         Contract.MercenaryClause => "Veteran recalls cost half, but survivors never join the reserve",
         Contract.LivingLegends   => "Kills count double and veterans pay pensions, but a KIA erases their reserve record",
         Contract.SupplyLine      => $"+{LoanIntel} Intel now, but {LoanBack} less after every mission",
