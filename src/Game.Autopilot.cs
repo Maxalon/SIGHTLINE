@@ -724,6 +724,7 @@ public partial class Game
         {
             // arrived: haul any adjacent straggler aboard (lift-out — cuts the drag), then hold it.
             if (CanExtract(u)) { DoExtract(); return true; }
+            if (MakeRoom(u)) return true;
             if (TrySmartDrag(u)) return true;   // pull a lagging ally one step closer to the zone
             if (TakeBestShot(u)) return true;
             if (u.Ammo == 0 && u.ActionsLeft > 0) { DoReload(); return true; }
@@ -897,6 +898,7 @@ public partial class Game
         if (CanBeacon(u) && u.WX >= Grid.W * 2 / 3 && DistToEvac(u.X, u.Y) > 2
             && Vip != null && Vip.Alive) { DoBeacon(); return true; }
         bool inZone = EvacZone.Contains((u.X, u.Y));
+        if (inZone && MakeRoom(u)) return true;
         // Take a FREE finisher on a threat first (a strong shot doesn't cost the advance materially).
         if (HasStrongShot(u) && TakeBestShot(u)) return true;
         // APEX W8 (Escort, engaged): route the advance to a COLD far-third pocket and plant there —
@@ -1828,7 +1830,7 @@ public partial class Game
         var nearest = AliveEnemies().OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
         // only bother with cover-aware routing when there's a live threat to avoid; with no
         // active enemies, march straight (faster to the objective, and TileExposure is 0).
-        if (nearest != null && Enemies.Any(e => e.Alive && e.Active))
+        if (nearest != null && Enemies.Any(e => e.Alive && e.Active) && !Dawdling(u, gx, gy))
         {
             if (MoveToBestTile(u, nearest, (gx, gy))) return true;
         }
@@ -1948,6 +1950,7 @@ public partial class Game
 
     void AutoStallCheck()
     {
+        DumpStall();
         // HARD no-TIMEOUT backstop: a match still going at AutoMaxTurns is effectively stalled (normal
         // matches resolve in ~5-15 turns; Defend caps at 8). Force-lose so the smoke test / balance
         // batch ALWAYS terminates well before the frame cap — never a RESULT: TIMEOUT. Only ever fires
@@ -2256,7 +2259,7 @@ public partial class Game
         var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999, CanTraverse(u), toward: true);
         int my = gd[u.X, u.Y];
         int bx = -1, by = -1, best = int.MaxValue;
-        var reachable = new List<(int, int)>();
+        var reachable = new List<(int x, int y)>();
         for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
@@ -2269,6 +2272,7 @@ public partial class Game
                 if (d >= 0 && d < best) { best = d; bx = x; by = y; }
             }
         if (bx >= 0 && (my < 0 || best < my)) { IssueMove(bx, by); return true; }
+        if (my < 0 && CloseUpBehind(u, gx, gy, reachable) is { } closed) return closed;
         if (reachable.Count > 0) { var (rx, ry) = Util.Choice(reachable); IssueMove(rx, ry); return true; }
         return false;
     }

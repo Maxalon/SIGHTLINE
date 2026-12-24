@@ -177,6 +177,8 @@ echo -n "UPTEST : "; verdict "$(SIGHTLINE_UPTEST=1 run | grep -oE "UPTEST: (PASS
 echo -n "AIGUNSTEST : "; verdict "$(SIGHTLINE_AIGUNSTEST=1 run | grep -oE "AIGUNSTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIMARCHTEST: "; verdict "$(SIGHTLINE_AIMARCHTEST=1 run | grep -oE "AIMARCHTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIFOGTEST  : "; verdict "$(SIGHTLINE_AIFOGTEST=1 run | grep -oE "AIFOGTEST: (PASS|FAIL)" | head -1)"
+# The states a mission used to stand still in: a captive in a doorway, a defender nobody looked for, a crowded entrance.
+echo -n "UNSTICKTEST: "; verdict "$(SIGHTLINE_UNSTICKTEST=1 run | grep -oE "UNSTICKTEST: (PASS|FAIL)" | head -1)"
 echo -n "PATROLTEST : "; verdict "$(SIGHTLINE_PATROLTEST=1 run | grep -oE "PATROLTEST: (PASS|FAIL)" | head -1)"
 echo -n "DECLINETEST: "; verdict "$(SIGHTLINE_DECLINETEST=1 run | grep -oE "DECLINETEST: (PASS|FAIL)" | head -1)"
 echo -n "BANDTEST   : "; verdict "$(SIGHTLINE_BANDTEST=1 run | grep -oE "BANDTEST: (PASS|FAIL)" | head -1)"

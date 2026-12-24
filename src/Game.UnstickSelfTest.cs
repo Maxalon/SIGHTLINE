@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+public partial class Game
+{
+    /// SIGHTLINE_UNSTICKTEST — the states in which a mission used to stand still (src/Game.Unstick.cs), each staged on an open
+    /// 42x26 board and played with its rule on and off: on it must resolve, off it must not, or the stage proves nothing.
+    public static string UnstickSelfTest()
+    {
+        var fails = new List<string>();
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, vis0 = Vision.Enabled;
+        Game Open(Objective obj)
+        {
+            var g = FixStage(42, 26, obj, 77, 4);
+            g.Grid = new Grid(); g.Enemies.RemoveRange(1, g.Enemies.Count - 1); g.SquadConcealed = false; g.CaptiveLocked = false; if (g.Vip != null) g.Vip.Mobility = 6;      // freed
+            g.EvacZone.Clear(); for (int y = 0; y < 4; y++) { g.EvacZone.Add((40, y)); g.EvacZone.Add((41, y)); }
+            var foe = g.Enemies[0]; foe.X = 1; foe.Y = 25; foe.Alert = AlertLevel.Alert; foe.Statuses.Clear(); foe.SyncPos();
+            int i = 0; foreach (var p in g.Players) { p.X = 2 + 2 * i++; p.Y = 12; p.ActionsLeft = 2; p.SyncPos(); }
+            return g;
+        }
+        static void Put(Unit u, int x, int y) { u.X = x; u.Y = y; u.SyncPos(); }
+        static void Drain(Game g) { for (int i = 0; i < 4000 && g._anims.Count > 0; i++) { var a = g._anims[0]; a.OnStart(g); for (int k = 0; k < 300 && !a.Update(g, 0.05f); k++) { } if (g._anims.Count > 0 && g._anims[0] == a) g._anims.RemoveAt(0); } }
+        static void Crate(Game g, int x, int y) => g.Grid.Tiles[x, y] = TileType.HighCover;
+        void Both(string what, Action<bool> set, bool lever, Func<bool> resolves)
+        {
+            set(lever); if (!resolves()) fails.Add($"{what}: still stands");
+            set(false); if (resolves()) fails.Add($"{what}: resolves without the rule, so the stage is vacuous");
+            set(lever);
+        }
+        try
+        {
+            Vision.Enabled = false;
+            // A: a soldier in a dead end, the captive in its only way out
+            Both("the captive in the doorway", v => LeashRoom = v, room0, () =>
+            {
+                var g = Open(Objective.Rescue); var s = g.Players.First(p => !p.IsVip);
+                Put(s, 20, 10); Put(g.Vip, 19, 10);
+                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if ((dx, dy) != (0, 0) && (dx, dy) != (-1, 0)) Crate(g, 20 + dx, 10 + dy);
+                if (g.WayOut(s)) fails.Add("A: the soldier is not shut in");
+                g.LeashVip(); Drain(g);
+                return g.WayOut(s);
+            });
+            // B: the squad in the front of the zone, the back of it free, somebody on watch far away; then the same watcher near
+            bool Slips(int wx, int wy)
+            {
+                var g = Open(Objective.Rescue); var sq = g.Players.Where(p => !p.IsVip).ToList(); int k = 0;
+                foreach (var t in new[] { (40, 0), (40, 1), (40, 2), (40, 3), (41, 3) }) if (k < sq.Count) Put(sq[k++], t.Item1, t.Item2);
+                if (sq.Count < 5) { Crate(g, 41, 4); Crate(g, 40, 4); }      // the side door, with one soldier short
+                Put(g.Vip, 39, 1);
+                var foe = g.Enemies[0]; Put(foe, wx, wy); foe.OnOverwatch = true; foe.Ammo = 4;
+                g.LeashVip(); Drain(g);
+                return g.EvacZone.Contains((g.Vip.X, g.Vip.Y));
+            }
+            Both("a watcher at the other end of the board", v => LeashRoom = v, room0, () => Slips(1, 25));
+            if (Slips(36, 1)) fails.Add("B: the captive slipped into the zone under a hostile's watch");
+            // C: a hold that a soldier contests from behind a wall of crates, hostiles on the ground in front of it
+            Both("the defender nobody looks for", v => HoldSearch = v, hold0, () =>
+            {
+                var g = Open(Objective.Eliminate); g.Objective = Objective.Defend;
+                var site = new Mission.Site { Main = true, X = 10, Y = 8, W = 9, H = 9, Seat = (14, 12) };
+                g.Sites.Clear(); g.Sites.Add(site); g.HoldZone.Clear();
+                for (int x = 12; x <= 17; x++) for (int y = 10; y <= 14; y++) g.HoldZone.Add((x, y));
+                for (int y = 8; y <= 16; y++) Crate(g, 16, y);
+                g.HoldZone.RemoveWhere(t => t.x == 16);
+                var s = g.Players.First(p => !p.IsVip); foreach (var p in g.Players) if (p != s) Put(p, 41, 25 - g.Players.IndexOf(p));
+                Put(s, 17, 12); s.Ammo = 0;
+                var foe = g.Enemies[0]; foe.Cls = "GRUNT"; foe.Mobility = 6; foe.Ammo = 4; Put(foe, 13, 12); g.ResetEnemyKnowledge();
+                for (int t = 0; t < 6; t++)
+                {
+                    g._turnCount++; foe.BeginTurn(); g.EnemyThink(); g.PlanEnemySquad(); var plan = g.PlanEnemy(foe);
+                    if (plan.Path.Count > 0) Put(foe, plan.Path[^1].x, plan.Path[^1].y);
+                    if (g.EnemySeesTile(foe, s.X, s.Y)) return true;
+                }
+                return false;
+            });
+            // D: the bots' own doorway, and the march that paces
+            Both("the squad in the entrance of the zone", v => BotUnstick = v, bot0, () =>
+            {
+                var g = Open(Objective.Evac); g.EvacZone.RemoveAll(t => t.y > 1); Crate(g, 40, 2); Crate(g, 41, 2);
+                var sq = g.Players.Where(p => !p.IsVip).ToList(); Put(sq[0], 40, 0); Put(sq[1], 40, 1); Put(sq[2], 38, 0);
+                if (g.WayOut(sq[2])) fails.Add("D: the entrance is not shut");
+                foreach (var u in sq.Take(2)) { g.Selected = u; g.RecomputeMoveCost(); g.MakeRoom(u); Drain(g); }
+                return g.WayOut(sq[2]);
+            });
+            Both("a march that comes no closer", v => BotUnstick = v, bot0, () =>
+            {
+                var g = Open(Objective.Evac); var s = g.Players[0]; bool early = g.Dawdling(s, 40, 0);
+                g._turnCount += 2; early |= g.Dawdling(s, 40, 0); Put(s, s.X + 1, s.Y); g._turnCount += 2; early |= g.Dawdling(s, 40, 0);
+                if (early) fails.Add("E: called dawdling while it came closer");
+                g._turnCount += 3; return g.Dawdling(s, 40, 0);
+            });
+        }
+        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
+        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, watcher near and far, a hidden defender, the squad in the entrance, a pacing march; each stands still without its rule)"
+                                : "UNSTICKTEST: FAIL " + string.Join(" | ", fails);
+    }
+}

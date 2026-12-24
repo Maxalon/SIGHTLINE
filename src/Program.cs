@@ -292,6 +292,10 @@ public static class Program
             else if (rounds <= 0) Game.Relight = false; else Game.LiftRounds = rounds;
             Game.BotKeeper = f.Length < 3 || f[2] != "0"; if (f.Length > 3) int.TryParse(f[3], out Game.CallFrom);
         }
+        // UNSTICK, one restore flag each: src/Game.Unstick.cs.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHROOM") == "0") Game.LeashRoom = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDSEARCH") == "0") Game.HoldSearch = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTUNSTICK") == "0") Game.BotUnstick = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
@@ -554,6 +558,7 @@ public static class Program
         string answersEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERS");
         if (answersEnv == "1") Answers.On = true; else if (answersEnv == "0") Answers.On = false;
         Answers.StatBump = Environment.GetEnvironmentVariable("SIGHTLINE_STATBUMP") == "1";
+        Game.StallDump = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STALLDUMP"), out int stallDump) ? stallDump : 0;
         Replay.SnapDir = Environment.GetEnvironmentVariable("SIGHTLINE_SNAPDIR") is { Length: > 0 } snapDir ? snapDir : null;
         PowerProbe.On = Environment.GetEnvironmentVariable("SIGHTLINE_POWERTEST") == "1";
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_POWERHP"), out int powHp) && powHp > 0) PowerProbe.Tougher = powHp;      // on a SIGHTLINE_BALANCE batch: src/Game.Power.cs
@@ -2997,6 +3002,7 @@ public static class Program
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
             ("SIGHTLINE_AIFOGTEST", Game.AiFogSelfTest),
             ("SIGHTLINE_PATROLTEST", Game.PatrolSelfTest),
+            ("SIGHTLINE_UNSTICKTEST", Game.UnstickSelfTest),
         })
         {
             if (Environment.GetEnvironmentVariable(hook) != "1") continue;

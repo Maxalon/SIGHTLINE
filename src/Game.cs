@@ -7389,6 +7389,7 @@ public partial class Game
         var soldiers = Players.Where(p => p.Alive && !p.IsVip && !p.Downed).ToList();
         if (soldiers.Count == 0) return;                       // nobody to follow (a wipe handles the loss)
         if (EvacZone.Contains((Vip.X, Vip.Y))) return;         // already extracted position — win check handles it
+        if (LeashMakesRoom()) return;
         // The asset FOLLOWS the squad toward evac. The leash anchor is the nearest soldier that is CLOSER to
         // evac than the VIP (the squad's forward element) — following the SPEARHEAD, not a straggler parked
         // beside the VIP at spawn (that mutual "VIP holds beside laggard, laggard waits by VIP" deadlock froze
@@ -7446,7 +7447,7 @@ public partial class Game
             if (reachEvac != null) { EnqueueLeashMove(cameFrom, reachEvac.Value.x, reachEvac.Value.y); return true; }
             // The squad can stand in the doorway of its own zone with the back of it empty. There is no EXTRACT to pull
             // the asset in any more, so it slips past them. Not under a hostile watch: a hit could stop it on their tile.
-            if (VerbMerge && !Enemies.Any(e => e.Alive && e.OnOverwatch))
+            if (VerbMerge && !ZoneWatched())
             {
                 bool Past(int x, int y) => EvacZone.Contains((x, y)) && Players.Any(p => p.Alive && p.X == x && p.Y == y) && !(avoidFire && Grid.IsFire(x, y));
                 var slip = Grid.CostMap(Vip.X, Vip.Y, (x, y) => blocked(x, y) && !Past(x, y), out var slipFrom, Vip.MoveBudget);
@@ -8141,6 +8142,7 @@ public partial class Game
             // separable, because `move` is a reported figure (~8.4%) and `idle` is a load-bearing
             // ZERO — its ABSENCE is the assertion. Resolving here satisfies both objections.
             string act = _actBranch == "none" ? (_aiPlan.Path.Count > 0 ? "move" : "idle") : _actBranch;
+            if (StallDump > 0) _stallDid[e] = act;
             LastActBranch = act;
             // Both consumers are called side by side at this ONE site. Stats is deliberately NOT
             // routed through BranchProbe: that is a single static delegate with one subscriber,
