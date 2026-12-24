@@ -5791,7 +5791,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                      Math.Max(lc != null ? (int)Cfg.Measure(lc, 12, 1f).X + 14 : 0,
                      Math.Max(l3 != null ? (int)Cfg.Measure(l3, 12, 1f).X : 0,
                               (int)Cfg.Measure(l4, 12, 1f).X)))) + 20;
-            int th = (l3 != null ? 76 : 60) + (lc != null ? 16 : 0);   // extra row for the hint / class
+            var pods = hov.Pods ?? Array.Empty<string>();
+            foreach (var p in pods) tw = Math.Max(tw, (int)Cfg.Measure(p, 12, 1f).X + 20);
+            int th = (l3 != null ? 76 : 60) + (lc != null ? 16 : 0) + pods.Length * 16;   // extra row for the hint / class
             float tx = Math.Min(mouse.X + 14, region.X + region.Width - tw);
             float ty = Math.Max(mouse.Y - th - 6, field.Y);   // C1: never ride up over the region labels
             var tip = new Rectangle(tx, ty, tw, th);
@@ -5809,6 +5811,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (l3 != null) Cfg.Text(l3, new Vector2((int)tx + 10, row + 16), 12, 1f, Pal.Accent);
             int hintY = l3 != null ? row + 32 : row + 16;
             Cfg.Text(l4, new Vector2((int)tx + 10, hintY), 12, 1f, hov.IsEvent ? Pal.Suspect : Pal.Foe);
+            foreach (var p in pods) Cfg.Text(p, new Vector2((int)tx + 10, hintY += 16), 12, 1f, Pal.Suspect);
         }
     }
 
@@ -5831,6 +5834,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         public string Body;     // resistance + payout (+ the class premium), or the Event no-fight line
         public string Reward;   // "+ Full squad heal", or null when the node pays no card reward
         public string Hint;     // Run.EnemyHint, or the Event's no-contact line
+        public string[] Pods;   // the answer pods it holds, by name and what to do about them
         public bool IsEvent;
     }
 
@@ -5866,6 +5870,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                                : $"{force}   +{n.Intel} intel",
             Reward  = c.Reward != RewardKind.None ? "+ " + c.RewardText : null,
             Hint    = Run.EnemyHint(n),
+            Pods    = n.Answers.Select(k => $"{Answers.Name(k)}: {Answers.Advice(k)}").ToArray(),
             IsEvent = false,
         };
     }
@@ -5880,6 +5885,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         lines.Add(h.Body);
         if (h.Reward != null) lines.Add(h.Reward);
         lines.Add(h.Hint);
+        if (h.Pods != null) lines.AddRange(h.Pods);
         return lines;
     }
 

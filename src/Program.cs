@@ -507,6 +507,7 @@ public static class Program
         string answersEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERS");
         if (answersEnv == "1") Answers.On = true; else if (answersEnv == "0") Answers.On = false;
         Answers.StatBump = Environment.GetEnvironmentVariable("SIGHTLINE_STATBUMP") == "1";
+        PowerProbe.On = Environment.GetEnvironmentVariable("SIGHTLINE_POWERTEST") == "1";      // on a SIGHTLINE_BALANCE batch: src/Game.Power.cs
         string answerEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWER");
         if (!string.IsNullOrEmpty(answerEnv) && !Enum.TryParse(answerEnv, true, out Answers.Forced))
             RefuseBatch($"SIGHTLINE_ANSWER='{answerEnv}' must be one of {string.Join("|", Answers.Kinds)}");
@@ -2875,6 +2876,7 @@ public static class Program
         Console.WriteLine(Stats.Report());
         AiTele.Dump();
         if (ChoiceProbe.On) Console.WriteLine(ChoiceProbe.Report());
+        if (PowerProbe.On) Console.WriteLine(PowerProbe.Report(policyLegs?[0] ?? "search"));
         Console.WriteLine(endless
             ? $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} stands across {runs} slots × {policyLegs?.Length ?? sloppyModes.Length} policy, wave-cap hits: {waveCapped}, frame-cap hits: {capped})"
             : $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} matches across {runs} campaigns × {policyLegs?.Length ?? sloppyModes.Length} policy, frame-cap hits: {capped})");

@@ -1142,6 +1142,7 @@ public partial class Game
             withRule[BriefLines.Length] = "GROUND — " + groundRule;
             BriefLines = withRule;
         }
+        if (BriefLines != null) BriefLines = BriefLines.Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
         BriefTimer = BriefShowSeconds;
     }
 
@@ -2069,6 +2070,7 @@ public partial class Game
 
     void SetupMission(int n)
     {
+        PowerProbe.Snap(_run, n);
         _run.Mission = n;
         _run.AtBarracks = false;
         // A live campaign mission is built from its own seed, a pure function of what save.json already

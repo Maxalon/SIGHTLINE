@@ -12,7 +12,7 @@ public partial class Game
 {
     public const int WallReach = 2, AidReach = 4, AloneReach = 2;
 
-    static bool Able(Unit e) => e.Alive && e.Pinned == 0 && e.Suppress == 0 && e.Routed == 0 && !e.HasStatus(StatusKind.Disoriented) && !e.HasStatus(StatusKind.Stun);
+    public static bool Able(Unit e) => e.Alive && e.Pinned == 0 && e.Suppress == 0 && e.Routed == 0 && !e.HasStatus(StatusKind.Disoriented) && !e.HasStatus(StatusKind.Stun);
 
     // ── SHIELD WALL ──
     /// The shield that covers `d` against a shot from (ax,ay). Not from above, and not while its bearer is held down.
@@ -46,7 +46,7 @@ public partial class Game
         }
         if (m == null) return false;
         d.Hp = 1; d.Kept = true; AnswerUsed(AnswerKind.Aid);
-        Fx.PopText(d.Pos + new Vector2(0, -46), "KEPT UP", Pal.Suspect, 20f);
+        if (Vision.Shows(d)) Fx.PopText(d.Pos + new Vector2(0, -46), "KEPT UP", Pal.Suspect, 20f);
         if (Vision.Shows(m)) Fx.Shockwave(m.Pos, Pal.Suspect, 8f, 60f, 3f, 0.8f, 0.35f);
         return true;
     }
@@ -138,8 +138,9 @@ public partial class Game
             AnswerKind.Wall when Selected is { Team: Team.Player } s && WallFor(Grid, e, s.X, s.Y) != null => "behind the shield from here: go round, go above, or blast it",
             AnswerKind.Wall => "not behind the shield from here",
             AnswerKind.Aid when e.Cls == "MEDIC" => Able(e) ? $"keeps its pod alive within {AidReach} tiles, once each" : "held down: saves nobody",
-            AnswerKind.Aid when KeeperOf(e) != null => "a killing hit leaves it on 1 HP while its medic sees it",
-            AnswerKind.Aid => e.Kept ? "already saved once: it can die" : "its medic cannot reach it: it can die",
+            AnswerKind.Aid when e.Kept => "already saved once: it can die",
+            AnswerKind.Aid when Enemies.Find(m => m.Cls == "MEDIC" && m.Answer == AnswerKind.Aid && m.PodId == e.PodId) is { } m => !m.Alive ? "its medic is down: it can die"
+                : !Vision.Shows(m) ? "its medic, wherever that is, may keep it on 1 HP" : KeeperOf(e) != null ? "a killing hit leaves it on 1 HP while its medic sees it" : "its medic cannot help it now: it can die",
             AnswerKind.Battery when e.Cls == "SPOTTER" => "sees for the gun: without it the gun shells only what it sees itself",
             AnswerKind.Battery when e.HasSiege => "shells those who stood still first",
             AnswerKind.Pack => "hits a soldier with no mate within 2 tiles: that soldier loses an action",
