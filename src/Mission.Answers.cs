@@ -66,7 +66,7 @@ public static class Answers
         "SHIELD" => ("AEGIS", cls, WeaponKind.Rifle, 10 + bump * 2, 56 + bump, 4),
         "BOMBARD" => ("SIEGE", cls, WeaponKind.Smg, 7 + bump, 48 + bump, 4),
         "SPOTTER" => ("BEACON", cls, WeaponKind.Smg, 5 + bump, 48 + bump, 6),
-        "HOUND" => ("FERAL", cls, WeaponKind.Smg, 3 + bump, 56 + bump, 9),
+        "HOUND" => ("FERAL", cls, WeaponKind.Smg, 4 + bump, 56 + bump, 9),
         "MEDIC" => ("ORDERLY", cls, WeaponKind.Smg, 6 + bump, 52 + bump, 6),
         "BRUISER" => ("OGRE", cls, WeaponKind.Lmg, 9 + bump, 56 + bump, 5),
         "SNIPER" => ("VIPER", cls, WeaponKind.Sniper, 4 + bump, 62 + bump, 5),
