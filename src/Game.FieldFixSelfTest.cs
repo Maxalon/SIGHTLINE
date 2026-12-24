@@ -120,8 +120,8 @@ public partial class Game
         {
             Vision.Enabled = true;
             var g = FixStage(42, 26, Objective.Rescue, 77, 4);
-            var foe = g.Enemies.OrderByDescending(e => g.Players.Min(p => Util.TileDist(p.X, p.Y, e.X, e.Y))).First();
-            Look(g);
+            Look(g);     // the farthest hostile of a pod nobody sees a member of: a '!' over a mate in plain sight is no leak
+            var foe = g.Enemies.Where(e => !g.Enemies.Any(m => m.PodId == e.PodId && Vision.Shows(m))).OrderByDescending(e => g.Players.Min(p => Util.TileDist(p.X, p.Y, e.X, e.Y))).First();
             if (Vision.Shows(foe)) fails.Add("(stage) the far hostile is already visible");
 
             // (A) everything a hidden hostile does at its own tile

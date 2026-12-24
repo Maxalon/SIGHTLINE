@@ -264,23 +264,21 @@ public static class Program
         if ((planBad ?? outBad) != null) RefuseBatch(planBad ?? outBad);
         foreach (var w in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRANDOM") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
             if (w is "doctrine" or "perk" or "fork" or "verb" or "shop") Game.ByDice.Add(w); else RefuseBatch($"SIGHTLINE_BOTRANDOM: '{w}'");
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_XPNEED") is { Length: > 0 } xpNeed)
+        // PLANNED BUILDS, one restore flag each: SPECIALIST=0 (four upgrades of one line are worth no more than four), GIFTS=1 (FORTIFIED
+        // and RAPID DEPLOY are dealt again), ARMORCAP=99 (armor adds up without limit), LATE=0 (no fewer hostiles in missions 3-6, no
+        // tougher ones from 7 on), BOTLINES=0 (the focused bot does not know what a specialist is).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SPECIALIST") is { Length: > 0 } spc)
         {
-            var need = xpNeed.Split(',').Select(int.Parse).ToArray();
-            if (need.Length != Xp.Need.Length) RefuseBatch("SIGHTLINE_XPNEED wants " + Xp.Need.Length + " numbers");
-            need.CopyTo(Xp.Need, 0);
+            if (spc == "0") Specialist.On = false;
+            else { var f = spc.Split(':'); Specialist.Need = f[0].Split(',').Select(int.Parse).ToArray(); Specialist.Damage = int.Parse(f[1]); Specialist.Armor = int.Parse(f[2]); }
         }
-        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_CAPRANK"), out int capRank) && capRank is >= 1 and <= 7) Run.CapstoneRank = capRank;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_MASTERY") is { Length: > 0 } mast)      // need,need:damage:armor:doctrines
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_GIFTS") == "1") { Upgrades.Out.Remove(UpId.Fortified); Upgrades.Out.Remove(UpId.RapidDeploy); }
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap) && acap >= 0) Combat.ArmorCap = acap;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LATE") is { Length: > 0 } late)      // or percent:hp,hp,hp,hp
         {
-            var f = mast.Split(':'); Mastery.Need = f[0].Split(',').Select(int.Parse).ToArray(); Mastery.Damage = int.Parse(f[1]); Mastery.Armor = int.Parse(f[2]); Mastery.Doctrines = f[3] == "1";
+            var f = late.Split(':'); Mission.EarlyCut = int.Parse(f[0]); Mission.LateHp = f.Length > 1 ? f[1].Split(',').Select(int.Parse).ToArray() : new int[4];
         }
-        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_PAY"), out int pay) && pay > 0) Upgrades.Pay(pay);
-        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap)) Combat.ArmorCap = acap;
-        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BUMPCAP"), out int bcap)) Answers.BumpCap = bcap;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BODIES") is { Length: > 0 } cb) Mission.CurveBodies = cb.Split(',').Select(int.Parse).ToArray();
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_HPCURVE") is { Length: > 0 } ch) Mission.CurveHp = ch.Split(',').Select(int.Parse).ToArray();
-        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_EARLYCUT"), out int ecut)) Mission.EarlyCut = ecut;
+        if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTLINES"), System.Globalization.CultureInfo.InvariantCulture, out float lineW)) Game.LineWeight = lineW;
         // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
         Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOONEVERY"), out int boonEvery) && boonEvery > 0) Run.BoonEvery = boonEvery;
@@ -531,7 +529,8 @@ public static class Program
         string answersEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERS");
         if (answersEnv == "1") Answers.On = true; else if (answersEnv == "0") Answers.On = false;
         Answers.StatBump = Environment.GetEnvironmentVariable("SIGHTLINE_STATBUMP") == "1";
-        PowerProbe.On = Environment.GetEnvironmentVariable("SIGHTLINE_POWERTEST") == "1";      // on a SIGHTLINE_BALANCE batch: src/Game.Power.cs
+        PowerProbe.On = Environment.GetEnvironmentVariable("SIGHTLINE_POWERTEST") == "1";
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_POWERHP"), out int powHp) && powHp > 0) PowerProbe.Tougher = powHp;      // on a SIGHTLINE_BALANCE batch: src/Game.Power.cs
         string answerEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWER");
         if (!string.IsNullOrEmpty(answerEnv) && !Enum.TryParse(answerEnv, true, out Answers.Forced))
             RefuseBatch($"SIGHTLINE_ANSWER='{answerEnv}' must be one of {string.Join("|", Answers.Kinds)}");
@@ -2310,7 +2309,7 @@ public static class Program
         var ansShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERSHOT")?.Split(':') : null;
         int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
         if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
-        if (synShot?[0] is "perk" or "spec" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0]); synShot = null; }
+        if (synShot?[0] is "perk" or "spec" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line")); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();
@@ -2953,6 +2952,7 @@ public static class Program
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),
             ("SIGHTLINE_SYNERGYTEST", Game.SynergySelfTest),
+            ("SIGHTLINE_SPECIALISTTEST", Game.SpecialistSelfTest),
             ("SIGHTLINE_ANSWERTEST", Game.AnswersSelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),

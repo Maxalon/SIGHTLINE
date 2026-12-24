@@ -396,6 +396,7 @@ public static class Codex
         // their old mechanical text as live copy — a promise the game cannot keep. The Hud dossier
         // already had this right (src/Hud.cs:6369, "Only OFFERED perks get an arm"); this is the
         // surface that did not. CODEXTEST leg (perkRetired) is the gate.
+        if (Specialist.On) e.Add(new CodexEntry { Title = "SPECIALIST", Code = "FOUR OF ONE LINE", Desc = Specialist.Rule });
         foreach (var row in Upgrades.All.Where(u => u.Kind == UpKind.Talent))
         {
             var p = (Perk)(row.Id - UpIds.PerkBase);
@@ -419,7 +420,7 @@ public static class Codex
     {
         var e = new List<CodexEntry>();
         foreach (var b in BoonDef.All)
-            e.Add(new CodexEntry { Title = BoonDef.Name(b), Code = BoonDef.Code(b), Desc = BoonDef.Desc(b) });
+            e.Add(new CodexEntry { Title = BoonDef.Name(b), Code = BoonDef.Code(b), Desc = Upgrades.Out.Contains(UpIds.Of(b)) ? $"{PerkDef.RetiredTag} {BoonDef.Desc(b)}" : BoonDef.Desc(b) });
         return e;
     }
 

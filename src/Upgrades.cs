@@ -61,7 +61,7 @@ public enum Stat
 public enum Cond
 {
     Always, Close, Long, HighGround, Flanking, Reaction, Unmoved, SelfSturdy,
-    TargetHurt, TargetFull, TargetPinned, TargetHunkered, TargetBurning, TargetMarked,
+    TargetHurt, TargetFull, TargetPinned, TargetHunkered, TargetBurning,
 }
 
 public enum Scope { Self, Squad }
@@ -295,28 +295,11 @@ public static class Upgrades
             Rule: "Game.Volley"),
     };
 
-    /// PROTOTYPE: rows whose aim or crit falls on shots that hit and kill anyway pay in damage as well.
-    public static void Pay(int k)
-    {
-        void Add(UpId id, Stat s, int n, Cond c, Scope sc = Scope.Self)
-        {
-            var r = Of(id) with { Mods = (Of(id).Mods ?? Array.Empty<Mod>()).Append(new Mod(s, n, c, sc)).ToArray() };
-            _byId[(int)id] = r; All[Array.FindIndex(All, u => u.Id == id)] = r;
-        }
-        Add(UpId.LockOn, Stat.ShotDamage, k, Cond.Flanking); Add(UpId.CloseQuarters, Stat.ShotDamage, k, Cond.Close);
-        Add(UpId.Marksman, Stat.ShotDamage, k, Cond.Long); Add(UpId.Executioner, Stat.ShotDamage, k, Cond.TargetHurt);
-        Add(UpId.Reflexes, Stat.ShotDamage, 2 * k, Cond.Reaction); Add(UpId.Guardian, Stat.ShotDamage, 2 * k, Cond.Reaction);
-        Add(UpId.GiantSlayer, Stat.ShotDamage, k, Cond.TargetFull); Add(UpId.Vantage, Stat.ShotDamage, k, Cond.HighGround);
-        Add(UpId.Breaker, Stat.ShotDamage, 2 * k, Cond.TargetPinned); Add(UpId.Siegebreaker, Stat.ShotDamage, 2 * k, Cond.TargetHunkered);
-        Add(UpId.Headhunter, Stat.ShotDamage, k, Cond.TargetMarked); Add(UpId.Relay, Stat.ShotDamage, k, Cond.TargetMarked);
-        Add(UpId.Marksmen, Stat.ShotDamage, k, Cond.Long, Scope.Squad); Add(UpId.Executioners, Stat.ShotDamage, k, Cond.TargetHurt, Scope.Squad);
-        Add(UpId.Fervor, Stat.ShotDamage, 2 * k, Cond.Reaction, Scope.Squad);
-    }
-
     /// Can a player come across it at all? A piece of Synergy.cs that is switched off is not offered (older rows still are).
     public static bool Offered(UpId id) => !Out.Contains(id) && (id < UpId.IncRounds || Works(id));
-    /// Rows no offer and no shop deals; whoever owns one keeps it and it works. SIGHTLINE_OUT=CODE,CODE adds to it.
-    public static readonly HashSet<UpId> Out = new();
+    /// Rows no offer and no shop deals; whoever owns one keeps it, and it works. FORTIFIED and RAPID DEPLOY help every squad
+    /// the same, and as a first pick were worth more than any plan: SIGHTLINE_GIFTS=1 deals them again. SIGHTLINE_OUT=CODE,CODE adds rows.
+    public static readonly HashSet<UpId> Out = new() { UpId.Fortified, UpId.RapidDeploy };
     /// Rows by code, as SetOff reads them. Null `bad` = all found.
     public static List<UpId> Read(string list, out string bad)
     {
@@ -376,7 +359,6 @@ public static class Upgrades
         Cond.TargetFull => x.D is { MaxHp: > 0 } t && t.Hp >= t.MaxHp,
         Cond.TargetPinned => x.D is { } t && (t.Suppress > 0 || t.Pinned > 0),
         Cond.TargetHunkered => x.D is { Hunkered: true },
-        Cond.TargetMarked => x.D is { Marked: true },
         Cond.TargetBurning => x.D is { } t && t.HasStatus(StatusKind.Burning),
         _ => false,
     };
@@ -386,7 +368,7 @@ public static class Upgrades
     {
         foreach (var id in x.A.Ups) Lines(id, x.A, x, Scope.Self, ref sum);
         if (x.A.Team == Team.Player) foreach (var b in Combat.RunBoons) Lines(UpIds.Of(b), x.A, x, Scope.Squad, ref sum);
-        if (Mastery.Need.Length > 0 && Mastery.Level(x.A) is > 0 and var lv) sum.AddDamage("SPECIALIST", lv * Mastery.Damage);
+        if (Specialist.Level(x.A) is > 0 and var lv) sum.AddDamage(sum.Lines == null ? null : Specialist.Label(x.A), lv * Specialist.Damage);
         foreach (var id in x.D.Ups)
         {
             if (!Works(id) || Of(id)?.Mods is not { } mods) continue;

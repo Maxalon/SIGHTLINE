@@ -462,6 +462,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static (string text, bool custom) DisplayTag(Unit u)
     {
         if (!string.IsNullOrEmpty(u.CustomTag)) return (u.CustomTag, true);
+        if (Specialist.Level(u) > 0) return (Specialist.Label(u), false);     // the roster strip holds one line
         var sp = Specialties(u);
         return sp.Count == 0 ? ("", false) : (string.Join(" ", sp.GetRange(0, Math.Min(2, sp.Count))), false);
     }
@@ -4594,13 +4595,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int ch = BoonOfferCardH(bLines);
         bool anyWorks = run.BoonOffer.Any(b => Synergy.WorksWith(run, UpIds.Of(b)) != null);
         if (anyWorks) ch += WorksRows * WorksRow + 6;
+        if (Specialist.On) ch += WorksRows * WorksRow + 6;
         int totalW = n * cw + (n - 1) * gap;
         int x0 = Cfg.ScreenW / 2 - totalW / 2;
         int y0 = Cfg.ScreenH / 2 - ch / 2 - 10;
 
         string title = "FIELD DOCTRINE";
         Cfg.TitleText(title, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.TitleMeasure(title, 34, 1f).X / 2, y0 - 92), 34, 1f, Pal.VipGold);
-        string sub = "CHOOSE A BOON  -  it lasts the whole run";
+        string sub = "CHOOSE A BOON  -  it lasts the whole run" + (Specialist.On ? "  -  " + Specialist.Short : "");
         Cfg.Text(sub, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y0 - 54), 14, 1f, Pal.TxtDim);
 
         var mouse = Mouse();
@@ -4619,7 +4621,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // description (word-wrapped)
             foreach (var (line, dy) in WrapLines(BoonDef.Desc(boon), BoonOfferBodyW, BoonOfferFs, 0))
                 Cfg.Text(line, new Vector2((int)r.X + 18, (int)r.Y + BoonOfferBodyTop + dy), BoonOfferFs, 1f, Pal.TxtDim);
-            DrawWorksWith(Synergy.WorksWith(run, UpIds.Of(boon)), r.X + 18, BoonOfferBodyW, r.Y + ch - BoonOfferChooseUp - 6, false);
+            float foot = r.Y + ch - BoonOfferChooseUp - 6;
+            string whose = Specialist.DoctrineCard(run, UpIds.Of(boon));
+            DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, whose != null && Specialist.Title.Skip(1).Any(t => whose.Contains(": " + t)) ? Pal.Good : Pal.Friend);
+            DrawWorksWith(Synergy.WorksWith(run, UpIds.Of(boon)), r.X + 18, BoonOfferBodyW, foot - (Specialist.On ? WorksRows * WorksRow : 0), false);
             Cfg.Text("[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
         }
@@ -6341,7 +6346,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawPerkChooser(Game g, PerkOffer off)
     {
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        int w = off.HasC ? 840 : 660, h = 440;   // three cards need the room for their numbers
+        int w = off.HasC ? 840 : 660, h = Specialist.On ? 470 : 440;   // three cards need the room for their numbers
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("perkchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6370,7 +6375,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var dossier = new Rectangle(x + 20, y + 88, w - 40, 96);
         Raylib.DrawRectangleRounded(dossier, 0.08f, 6, Pal.RGBA(13, 19, 27));
         Raylib.DrawRectangleLinesEx(dossier, 1f, Pal.PanelBd);
-        DrawDossier(off.Unit, x + 34, y + 98, w - 68);
+        DrawDossier(off.Unit, x + 34, y + 98, w - 68, g.RunState);
 
         // edit-tag affordance (also editable in-mission with key T)
         PerkTagBtn = new Rectangle(x + w - 20 - 120, y + 94, 120, 24);
@@ -6421,7 +6426,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int cw = (w - 40 - gap * (nCards - 1)) / nCards;
         // Keep the untouched two-card PROMOTION card pixel-identical to pre-P18; only a widened or
         // re-targetable offer re-flows its height off the space the recipient row left.
-        int ch = (off.HasC || pickWho) ? Math.Max(120, y + h - 44 - cardsTop) : 154;
+        int ch = (off.HasC || pickWho || Specialist.On) ? Math.Max(120, y + h - 44 - cardsTop) : 154;
         int cy = cardsTop;
         PerkBtnA = new Rectangle(x + 20, cy, cw, ch);
         PerkBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
@@ -6432,12 +6437,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         int left = g.RunState.PendingPerks.Count - 1;
         string foot = left > 0 ? $"{left} more promotion(s) to assign" : "Click a perk to continue";
+        if (Specialist.On) foot += "   -   " + Specialist.Short;
         Cfg.Text(foot, new Vector2(x + w / 2 - (int)Cfg.Measure(foot, 12, 1f).X / 2, y + h - 26), 12, 1f, Pal.TxtDim);
     }
 
     /// A soldier's stat line + current perks + derived strengths (for decision screens).
-    static void DrawDossier(Unit u, int x, int y, int w)
+    static void DrawDossier(Unit u, int x, int y, int w, Run run = null)
     {
+        if (Specialist.Standing(run, u) is { } line)
+            Cfg.Text(line, new Vector2(x + w - (int)Cfg.Measure(line, 13, 1f).X, y + 65), 13, 1f, Pal.Friend);
         // installed weapon upgrades read right next to the weapon name (e.g. "Rifle [SCP MAG]")
         string wpn = u.Weapon.Name + (u.WeaponMods.Count > 0
             ? " [" + string.Join(" ", u.WeaponMods.ConvertAll(WeaponModDef.Code)) + "]" : "");
@@ -6481,6 +6489,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static System.Collections.Generic.List<string> Specialties(Unit u)
     {
         var t = new System.Collections.Generic.List<string>();
+        if (Specialist.Level(u) > 0) t.Add(Specialist.Label(u));
         if (u.HasPerk(Perk.Reflexes) || u.HasPerk(Perk.Guardian)) t.Add("OVERWATCH");
         if (u.HasPerk(Perk.Deadeye) || u.Aim >= 72) t.Add("SHARP");
         if (u.HasPerk(Perk.LockOn)) t.Add("FLANKER");
@@ -6532,13 +6541,20 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // ---- WORKS WITH: the line on every upgrade card that has a partner in the squad (Synergy.WorksWith) ----
     public const int WorksFs = 12, WorksRow = 15, WorksRows = 2;
     /// Drawn upwards from `bottom`: the last row sits just above it.
-    static void DrawWorksWith(string text, float x, float w, float bottom, bool centre)
+    static void DrawWorksWith(string text, float x, float w, float bottom, bool centre, Color? ink = null)
     {
         if (text == null) return;
         var rows = WrapText(text, WorksFs, (int)w);
         if (rows.Count > WorksRows) { rows[WorksRows - 1] = Clip(rows[WorksRows - 1] + " " + rows[WorksRows], WorksFs, (int)w); rows.RemoveRange(WorksRows, rows.Count - WorksRows); }
         for (int i = 0; i < rows.Count; i++)
-            Cfg.Text(rows[i], new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(rows[i], WorksFs, 1f).X / 2) : (int)x, (int)bottom - (rows.Count - i) * WorksRow), WorksFs, 1f, Pal.VipGold);
+            Cfg.Text(rows[i], new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(rows[i], WorksFs, 1f).X / 2) : (int)x, (int)bottom - (rows.Count - i) * WorksRow), WorksFs, 1f, ink ?? Pal.VipGold);
+    }
+
+    /// SPECIALISTS: how far this card takes the soldier along a line; the piece that makes one is green.
+    static void DrawLineRow(string text, float x, float w, float bottom, bool centre)
+    {
+        string t = Clip(text, WorksFs, (int)w);
+        Cfg.Text(t, new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(t, WorksFs, 1f).X / 2) : (int)x, (int)bottom - WorksRow), WorksFs, 1f, text.Contains(": ") ? Pal.Good : Pal.Friend);
     }
 
     static void DrawPerkCard(Rectangle r, Perk p, Unit u = null, Run run = null)
@@ -6568,8 +6584,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // what the card has in common with the soldier: the reason to take it over the other two
         Tag shared = u != null && Run.RankTrack ? Tags.Of(p) & Run.OwnedTags(u) : Tag.None;
         string works = u != null ? Synergy.WorksWith(run, UpIds.Of(p), u) : null;
-        if (works != null) DrawWorksWith(works, r.X + 10, r.Width - 20, r.Y + r.Height - 38, true);
-        else if (shared != Tag.None)
+        string line = Specialist.Card(run, UpIds.Of(p), u);
+        if (line != null) DrawLineRow(line, r.X + 10, r.Width - 20, r.Y + r.Height - 38, true);
+        if (works != null) DrawWorksWith(works, r.X + 10, r.Width - 20, r.Y + r.Height - 38 - (line != null ? WorksRow : 0), true);
+        else if (line == null && shared != Tag.None)
         {
             string fits = Clip("FITS: " + shared.ToString().ToUpperInvariant(), 12, (int)r.Width - 20);
             Cfg.Text(fits, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(fits, 12, 1f).X / 2), (int)(r.Y + r.Height - 54)), 12, 1f, Pal.VipGold);
@@ -6617,7 +6635,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawSpecChooser(Game g, SpecOffer off)
     {
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        int w = 680, h = 496;
+        int w = 680, h = 512;
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("specchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6637,7 +6655,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var dossier = new Rectangle(x + 20, y + 88, w - 40, 96);
         Raylib.DrawRectangleRounded(dossier, 0.08f, 6, Pal.RGBA(13, 19, 27));
         Raylib.DrawRectangleLinesEx(dossier, 1f, Pal.PanelBd);
-        DrawDossier(off.Unit, x + 34, y + 98, w - 68);
+        DrawDossier(off.Unit, x + 34, y + 98, w - 68, g.RunState);
 
         int cw = SpecCardW, ch = SpecCardH, cy = y + 196, gap = 20;
         SpecBtnA = new Rectangle(x + 20, cy, cw, ch);
@@ -6645,14 +6663,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A), off.Unit, g.RunState);
         DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B), off.Unit, g.RunState);
 
-        string foot = "This choice is permanent for this soldier";
+        string foot = "This choice is permanent for this soldier" + (Specialist.On ? "   -   " + Specialist.Short : "");
         Cfg.Text(foot, new Vector2(x + w / 2 - (int)Cfg.Measure(foot, 12, 1f).X / 2, y + h - 26), 12, 1f, Pal.TxtDim);
     }
 
-    const int SpecCardW = 310, SpecCardH = 252;
+    const int SpecCardW = 310, SpecCardH = 268;
     static string SpecCardText(Up row) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text;
     /// The words end above the SELECT line.
-    public static bool SpecCardFits(Up row) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row), 13, SpecCardW - 24) * 17 <= SpecCardH - 34 - WorksRows * WorksRow;
+    public static bool SpecCardFits(Up row) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row), 13, SpecCardW - 24) * 17 <= SpecCardH - 34 - (WorksRows + 1) * WorksRow;
 
     static void DrawSpecCard(Rectangle r, UpId id, Unit u = null, Run run = null)
     {
@@ -6681,7 +6699,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 13, 1f).X / 2), dy0 + li * 17),
                 13, 1f, Pal.TxtDim);
 
-        DrawWorksWith(Synergy.WorksWith(run, id, u), r.X + 12, r.Width - 24, r.Y + r.Height - 32, true);
+        string line = Specialist.Card(run, id, u);
+        if (line != null) DrawLineRow(line, r.X + 12, r.Width - 24, r.Y + r.Height - 32, true);
+        DrawWorksWith(Synergy.WorksWith(run, id, u), r.X + 12, r.Width - 24, r.Y + r.Height - 32 - (line != null ? WorksRow : 0), true);
         Cfg.Text("SELECT", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("SELECT", 13, 1f).X / 2), (int)(r.Y + r.Height - 28)), 13, 1f, hover ? Pal.Accent : Pal.TxtDim);
     }
 
@@ -6707,6 +6727,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // the verb a soldier just learned is the one promotion with no screen of its own
         if (Run.RankTrack && u.HasSignature && u.XpLast != null && u.Xp - u.XpLast.Sum() < Xp.Need[Run.SignatureRank])
             Cfg.Text($"NEW: {u.AbilityName} [5]", new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.VipGold);
+        else if (Specialist.Standing(g.RunState, u) is { } standing)
+            Cfg.Text(standing, new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, benched ? Pal.TxtDim : Pal.Friend);
         // class is always on the row so benching is an informed choice; WOUND is flagged in red.
         string rankLine = $"{u.RankName} - {u.Cls}";
         if (u.Wound > 0) rankLine += $"  WOUNDED({u.Wound})";

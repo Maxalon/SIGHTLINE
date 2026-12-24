@@ -18,6 +18,12 @@ the code is quoted. Numbers marked (target) are design intent to be measured, no
 > mission 7, dealt by the map and named on the node card; not introduced on a schedule. PATROL PAIR and SAPPERS are left out. The bump is
 > capped at 2. They do not make a build matter more, and the power index reaches about 225 at mission 10, not 400:
 > `docs/measurements/power-step9-2026-12/README.md`.
+>
+> **As built (planned builds, program item 7 a and b):** what made a build matter was not another piece but a reward for the fourth and sixth piece of one
+> line (SPECIALIST, `src/Specialist.cs`), together with a campaign that is lost later: a quarter fewer hostiles in missions 3 to 6, more HP per
+> hostile from mission 7. FORTIFIED and RAPID DEPLOY left the offers and armor stops at 3. Section 0's "enemies answer in kind, not in HP" is
+> therefore no longer the whole truth. Doctrines come after every mission, not five a run (section 1). Numbers and the levers that did
+> nothing: `docs/measurements/builds-2026-12/README.md`.
 
 ## 0. Core idea, and what the code says today
 

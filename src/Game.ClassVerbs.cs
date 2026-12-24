@@ -46,8 +46,10 @@ public partial class Game
         _run.PendingSpecs.RemoveAt(0);
         if (which < 0) return;
         var id = which == 0 ? off.VA : off.VB;
+        var before = Specialist.Levels(_run);
         off.Unit.Ups.Add(id);
         _run.Report.Add($"{off.Unit.Name} learned {Upgrades.Of(id).Name}");
+        _run.Report.AddRange(Specialist.News(_run, before));
         Audio.Play("select");
     }
 

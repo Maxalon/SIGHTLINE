@@ -15,8 +15,7 @@ namespace Sightline;
 public partial class Run
 {
     public static bool RankTrack = true;
-    public const int SignatureRank = 1, VerbRank = 3;
-    public static int CapstoneRank = 5;
+    public const int SignatureRank = 1, VerbRank = 3, CapstoneRank = 5;
     /// Perks a soldier can hold: three from ranks and one from an elite node or a card.
     public const int TalentCap = 4;
 
@@ -29,7 +28,7 @@ public partial class Run
         {
             SignatureRank => "signature", Unit.SpecRank => "fork", 4 or 6 or 7 => "perk",
             VerbRank when Upgrades.ForClass(UpKind.Verb, cls).Length == 2 => "second ability",
-            _ when rank == CapstoneRank && Upgrades.ForClass(UpKind.Capstone, cls).Length > 0 => "capstone",
+            CapstoneRank when Upgrades.ForClass(UpKind.Capstone, cls).Length > 0 => "capstone",
             _ => null,
         };
 

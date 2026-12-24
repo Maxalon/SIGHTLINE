@@ -184,6 +184,7 @@ public partial class Game
     public static string AiMarchSelfTest()
     {
         bool curve = BoardCurve, vis = Vision.Enabled, lever = Ai.March; var fails = new List<string>();
+        using var plain = new PlainForce();     // the sample was sized for the full force of missions 3 to 6
         try
         {
             (int n, int still, double closed, string held) Far(bool on)
@@ -227,6 +228,7 @@ public partial class Game
     public static string AiFogSelfTest()
     {
         bool curve = BoardCurve, vis = Vision.Enabled; var fails = new List<string>();
+        using var plain = new PlainForce();     // the staged boards were picked with the full force on them
         try
         {
             int boards = 0, moved = 0, chased = 0, chases = 0;

@@ -551,12 +551,13 @@ public static class Combat
         return false;
     }
 
-    public static int ArmorCap = 99;
+    /// What a soldier's armor takes off a hit at most, from every source together. SIGHTLINE_ARMORCAP=99: no limit.
+    public static int ArmorCap = 3;
     public static int HardenedReduce(Unit d, int dmg, bool crit, bool telegraph = true)
     {
         int reduce = d.Armor + Upgrades.Sum(d, Stat.Armor);     // shop armor + perks, fork and doctrine
-        if (Mastery.Armor > 0) reduce += Mastery.Armor * Mastery.Level(d);
-        if (d.Team == Team.Player && reduce > ArmorCap) reduce = ArmorCap;
+        reduce += Specialist.Armor * Specialist.Level(d);
+        if (d.Team == Team.Player) reduce = Math.Min(reduce, ArmorCap);
         if (d.DugIn) reduce = Math.Max(reduce, Math.Min(DugArmorCap, reduce + DugArmor));
         if (crit) reduce += Upgrades.Sum(d, Stat.CritArmor);
         // COUNTER-PREP vs LEGION (REACTIVE PLATING): squad-wide damage reduction this mission to
@@ -1367,8 +1368,8 @@ public static class Combat
             if (HardenedReduce(blwFull, 7, false) != 7 - Unit.BulwarkFlat) fails.Add("bulwarkNoStanceNeeded");
             // Stacks with Armor while healthy, still floored at 1.
             var blwArm = new Unit { Team = Team.Player, Hp = 20, MaxHp = 20, Armor = 2 };
-            blwArm.Perks.Add(Perk.Bulwark);
-            if (HardenedReduce(blwArm, 9, false) != Math.Max(1, 9 - 2 - Unit.BulwarkFlat)) fails.Add("bulwarkStacksArmor");
+            blwArm.Perks.Add(Perk.Bulwark);     // up to the armor limit
+            if (HardenedReduce(blwArm, 9, false) != Math.Max(1, 9 - Math.Min(ArmorCap, 2 + Unit.BulwarkFlat))) fails.Add("bulwarkStacksArmor");
             if (HardenedReduce(blwArm, 1, false) < 1) fails.Add("bulwarkFloor");
         }
 
@@ -1623,7 +1624,7 @@ public static class Combat
             if (HardenedReduce(anc, 7, false) != 7 - SpecArmor) fails.Add("anchorArmor");
             // STACKS on top of the shop d.Armor (a separate read), and respects the >=1 floor.
             var jugArmored = new Unit { Team = Team.Player, Hp = 20, MaxHp = 20, Armor = 2, Spec = Spec.Juggernaut };
-            if (HardenedReduce(jugArmored, 7, false) != 7 - 2 - SpecArmor) fails.Add("juggernautStacksShopArmor");
+            if (HardenedReduce(jugArmored, 7, false) != 7 - Math.Min(ArmorCap, 2 + SpecArmor)) fails.Add("juggernautStacksShopArmor");
             if (HardenedReduce(jugArmored, 1, false) < 1) fails.Add("specArmorFloor");
         }
 

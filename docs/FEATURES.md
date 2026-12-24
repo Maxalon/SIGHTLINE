@@ -587,6 +587,20 @@ seeds (mix of WIN/LOSE, no exceptions):
   shop's gear seat lean towards a partner (`SIGHTLINE_LEAD=0` = off) and a doctrine of this set is only offered to a squad that has
   one. `SIGHTLINE_UPOFF=IRD,TRC,PYE,RLY,LDS,VNS,WLD,PKH,KBX,VLY` = all off. Test `SIGHTLINE_SYNERGYTEST`, pictures
   `SIGHTLINE_SYNSHOT=perk|spec|boon|shop|aim|fire|pack|relay|box|volley|vanish[:frames]`, a run that starts with pieces `SIGHTLINE_STARTKIT=PKH,TRC`.
+- **Specialists (`Specialist.cs`):** every upgrade belongs to one or two lines (its tags: KILL, ARMOR, WATCH, MARK...). Four of one line make
+  a soldier a SPECIALIST (+2 damage a shot, 1 less damage a hit), six a MASTER (twice that). Perks, fork, abilities, mods and rig count, the
+  two pockets do not; a doctrine counts for everyone who has something of its line. The offer cards count it (`KILL 3/4`, green on the card that
+  makes one), so do the debrief row, the dossier, the loadout tip, the aim card and the manual. Off: `SIGHTLINE_SPECIALIST=0`; test
+  `SIGHTLINE_SPECIALISTTEST`; pictures `SIGHTLINE_SYNSHOT=perk:line|boon:line|line`.
+- **Armor has a limit:** a soldier's armor takes at most 3 off a hit, all sources together (crit padding, DIG IN and counter-prep come on top).
+  Off: `SIGHTLINE_ARMORCAP=99`.
+- **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them. Back: `SIGHTLINE_GIFTS=1`.
+- **The campaign's shape:** missions 3 to 6 field a quarter fewer hostiles, and from mission 7 every hostile has more HP (+7, +9, +12, +15;
+  the briefing says so, "HARDENED"). Campaign only, same on every heat. Off: `SIGHTLINE_LATE=0`; other values `=percent:hp,hp,hp,hp`.
+- **Bots that plan:** `SIGHTLINE_BOTBUILD=focus` follows a soldier's longest line (`SIGHTLINE_BOTLINES=0` = the older bot, which weighs shared tags);
+  `SIGHTLINE_BOTPLAN=CODE,CODE` wants named pieces first; `SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop` rolls dice for those choices only;
+  `SIGHTLINE_OUT=CODE,CODE` takes rows out of every offer. `SIGHTLINE_POWERHP=12` gives POWERTEST's eight hostiles more HP,
+  which a late squad needs to show a difference.
 - **Class signature abilities:** each class has one self-cast signature (key **5**,
   1 charge/mission, refilled like grenades): Assault **RUN&GUN** (next shot costs 1
   action instead of ending the turn), Ranger **BLITZ** (next move costs one action

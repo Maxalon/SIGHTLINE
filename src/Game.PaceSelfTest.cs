@@ -29,6 +29,7 @@ public partial class Game
         var fails = new List<string>();
         var detail = new System.Text.StringBuilder();
         int mm0 = Run.MaxMissions;
+        using var plain = new PlainForce();     // the pace under the campaign's shape; SPECIALISTTEST measures the shape
         try
         {
             // ── (A) the table ─────────────────────────────────────────────────────────────────

@@ -21,8 +21,7 @@ public static class Answers
 {
     public static bool On = true;
     public static bool StatBump;            // SIGHTLINE_STATBUMP=1
-    public const int From = 3, TwoFrom = 7;
-    public static int BumpCap = 2;
+    public const int From = 3, TwoFrom = 7, BumpCap = 2;
     /// SIGHTLINE_ANSWER=wall|battery|pack|aid|nest: every campaign mission holds this one (tests, pictures, duels).
     public static AnswerKind Forced;
     /// What Game.SetupMission asks the next Build for.

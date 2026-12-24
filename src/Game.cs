@@ -1143,7 +1143,7 @@ public partial class Game
             withRule[BriefLines.Length] = "GROUND — " + groundRule;
             BriefLines = withRule;
         }
-        if (BriefLines != null) BriefLines = BriefLines.Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
+        if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
         BriefTimer = BriefShowSeconds;
     }
 
@@ -2135,7 +2135,7 @@ public partial class Game
         if (Mode == GameMode.Training) Objective = Objective.Eliminate;
         // C2: THE BOARD CURVE — decided from the CARD's objective, before the big-board remaps below
         // read the board size. Off in self-tests (they keep the board they set) and under BIGMAP.
-        Mission.CurveMission = n;
+        Mission.CurveMission = Mode == GameMode.Campaign ? n : 0;
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
         if (EscortIsRescue && Objective == Objective.Escort) Objective = Objective.Rescue;
@@ -8322,9 +8322,11 @@ public partial class Game
         // P18 COMBAT TRIALS: slot 2 exists only when the offer was widened (HasC). Anything out of
         // range falls back to A, so a stale click can never apply a default(Perk).
         Perk p = which == 2 && off.HasC ? off.C : (which == 1 ? off.B : off.A);
+        var before = Specialist.Levels(_run);
         Run.ApplyPerk(off.Unit, p);
         Stats.RecordPerk(PerkDef.Code(p));   // balance telemetry (no-op unless Stats.Enabled)
         _run.Report.Add($"{off.Unit.Name} gains {PerkDef.Name(p)}");
+        _run.Report.AddRange(Specialist.News(_run, before));
         _run.PendingPerks.RemoveAt(0);
         _run.RefreshOffers(off.Unit, p);
         Audio.Play("select");
@@ -8368,9 +8370,11 @@ public partial class Game
         }
         else if (SmartPlay && (which == 0 || which == 1)) which = Util.Roll(50f) ? 0 : 1;
         Spec s = which == 0 ? off.A : off.B;
+        var before = Specialist.Levels(_run);
         off.Unit.Spec = s;
         Stats.RecordSpec(SpecDef.Code(s));   // balance telemetry (no-op unless Stats.Enabled)
         _run.Report.Add($"{off.Unit.Name} specializes -> {SpecDef.Name(s)}");
+        _run.Report.AddRange(Specialist.News(_run, before));
         _run.PendingSpecs.RemoveAt(0);
         Audio.Play("select");
     }

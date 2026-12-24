@@ -164,7 +164,7 @@ public partial class Game
         _ => 0f,
     };
     float GearFit(Unit u, UpId id) => id == UpId.None ? 0f
-        : GearValue(id) + (BuildPolicy == "focus" ? TagWeight * SharedTags(TagWeights(u), Upgrades.Of(id).Tags) + SynGain(id, u) + Planned(id) : 0f);
+        : GearValue(id) + (BuildPolicy == "focus" ? TagW * SharedTags(TagWeights(u), Upgrades.Of(id).Tags) + SynGain(id, u) + LineGain(id, u) + Planned(id) : 0f);
 
     /// Who gets `id` and where. `gain` is how much better the slot becomes, by this policy's own lights.
     (Unit u, GearSlot s, float gain) BotRecipient(UpId id)

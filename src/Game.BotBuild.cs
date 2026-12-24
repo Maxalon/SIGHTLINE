@@ -58,6 +58,31 @@ public partial class Game
     }
     public static float TagWeight = 1.5f;       // SIGHTLINE_TAGWEIGHT; 0 = the same bot, taking the best single piece and no thought of the rest
 
+    /// SIGHTLINE_BOTLINES: what the focused bot gives for a step along a soldier's longest line (Specialist.cs).
+    public static float LineWeight = 2f;
+    /// It counts lines OR weighs shared tags: the tag weights pull it to whatever the soldier happens to have one of, which cost it the line.
+    static float TagW => Specialist.On && LineWeight > 0 ? 0f : TagWeight;
+    static float LineWorth(int n) => n + 3f * Specialist.LevelAt(n);
+    /// What `id` adds to the lines of `who`; a doctrine (null) adds to everybody's.
+    float LineGain(UpId id, Unit who)
+    {
+        if (LineWeight == 0 || !Specialist.On || BuildPolicy != "focus" || id == UpId.None) return 0;
+        float sum = 0;
+        if (who == null)
+        {
+            var with = _run.Doctrines.Append(id).ToList();
+            foreach (var u in Crew) sum += LineWorth(Specialist.Of(u, with).Count) - LineWorth(Specialist.Of(u, _run.Doctrines).Count);
+            return LineWeight * sum;
+        }
+        int at = who.Ups.IndexOf(id);                       // a piece already worn is worth what taking it off would cost
+        if (at >= 0) who.Ups.RemoveAt(at);
+        float without = LineWorth(Specialist.Of(who, _run.Doctrines).Count);
+        who.Ups.Insert(at >= 0 ? at : who.Ups.Count, id);
+        sum = LineWorth(Specialist.Of(who, _run.Doctrines).Count) - without;
+        if (at < 0) who.Ups.RemoveAt(who.Ups.Count - 1);
+        return LineWeight * sum;
+    }
+
     /// SIGHTLINE_BOTPLAN=CODE,CODE: a build written down before the run. The focused bot takes the first of these on offer,
     /// whatever else is there, and plays on as usual when none is.
     public static readonly List<UpId> Plan = new();
@@ -75,7 +100,7 @@ public partial class Game
         return best;
     }
 
-    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagWeight * SharedTags(TagWeights(u), Tags.Of(p)) + SynGain(UpIds.Of(p), u) + Planned(UpIds.Of(p));
+    float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagW * SharedTags(TagWeights(u), Tags.Of(p)) + SynGain(UpIds.Of(p), u) + LineGain(UpIds.Of(p), u) + Planned(UpIds.Of(p));
 
     public static bool MeasuredPriors = true;
     float FocusBoon(Boon b)
@@ -93,7 +118,7 @@ public partial class Game
             Boon.Adrenaline or Boon.RapidDeploy => 8f, Boon.Fortified => 7f, Boon.Scavenger or Boon.Executioners => 6f,
             Boon.Marksmen or Boon.Venom or Boon.Grenadier => 5f, Boon.FieldDrills or Boon.Terror => 3f, _ => 4f,
         };
-        return prior + TagWeight * (n == 0 ? 0 : sum / n) + SynGain(UpIds.Of(b), null) + Planned(UpIds.Of(b));
+        return prior + TagW * (n == 0 ? 0 : sum / n) + SynGain(UpIds.Of(b), null) + LineGain(UpIds.Of(b), null) + Planned(UpIds.Of(b));
     }
 
     bool LegacyBuild => BuildPolicy == "legacy";
@@ -105,7 +130,7 @@ public partial class Game
     int BuildSpecSlot(SpecOffer off)
     {
         var w = TagWeights(off.Unit);
-        return BuildPick(2, "fork", i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)) + SynGain(UpIds.Of(i == 0 ? off.A : off.B), off.Unit) + Planned(UpIds.Of(i == 0 ? off.A : off.B)));
+        return BuildPick(2, "fork", i => SharedTags(w, Tags.Of(i == 0 ? off.A : off.B)) + SynGain(UpIds.Of(i == 0 ? off.A : off.B), off.Unit) + LineGain(UpIds.Of(i == 0 ? off.A : off.B), off.Unit) + Planned(UpIds.Of(i == 0 ? off.A : off.B)));
     }
 
     /// SIGHTLINE_BOTVERB=CODE,CODE: the bots take these second verbs whenever they are offered.
@@ -121,7 +146,7 @@ public partial class Game
         if (BuildPolicy == "focus" && !ByDice.Contains("verb"))
         {
             var w = TagWeights(off.Unit);
-            return SharedTags(w, Tags.Of(off.VB)) + SynGain(off.VB, off.Unit) + Planned(off.VB) > SharedTags(w, Tags.Of(off.VA)) + SynGain(off.VA, off.Unit) + Planned(off.VA) ? 1 : 0;
+            return SharedTags(w, Tags.Of(off.VB)) + SynGain(off.VB, off.Unit) + LineGain(off.VB, off.Unit) + Planned(off.VB) > SharedTags(w, Tags.Of(off.VA)) + SynGain(off.VA, off.Unit) + LineGain(off.VA, off.Unit) + Planned(off.VA) ? 1 : 0;
         }
         int h = _run.MapSeed; foreach (char c in off.Unit.Name) h = unchecked(h * 31 + c);
         return (int)((uint)unchecked(h * 0x5bd1e995) >> 31);
@@ -145,7 +170,7 @@ public partial class Game
             {
                 int item = buyable[i]; float v = ShopValue(item);
                 if (GearOf(item) is var id && id != UpId.None) return BotRecipient(id).gain;
-                if (IsModItem(item)) v += TagWeight * SharedTags(TagWeights(ShopTarget(item)), Tags.Of(ModForItem(item)));
+                if (IsModItem(item)) v += TagW * SharedTags(TagWeights(ShopTarget(item)), Tags.Of(ModForItem(item)));
                 return v;
             });
             if (k < 0) break;
