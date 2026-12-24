@@ -10250,6 +10250,8 @@ public partial class Game
             // ---- (F) two levers, independently switchable ------------------------------------
             // The pre-P23 finale, transcribed from L7's artifact measurement rather than derived:
             // `Math.Max(5, Math.Clamp(base + n + enemyDelta, 3, ceiling) - cut)` and `bump = n-1`.
+            // `bump = n-1` is also from before the cap on it (SIGHTLINE_STATBUMP=1).
+            bool bumpWas = Answers.StatBump; Answers.StatBump = true;
             foreach (int seed in seeds)
             {
                 var baseline = new (int c, int b)[Heat.Max + 2];
@@ -10291,6 +10293,14 @@ public partial class Game
                 if (apexOn.count <= apexOff.c || apexOn.bump <= apexOff.b)
                     fails.Add($"apexStillToothless s{seed} {apexOff.c}/{apexOff.b} -> {apexOn.count}/{apexOn.bump}");
             }
+            // under the cap the mission number brings two at the most, and heat still comes on top of it
+            Answers.StatBump = false; Sightline.Mission.ClampLast = true; Sightline.Mission.FinaleHeatStat = true;
+            foreach (int seed in seeds)
+            {
+                int cool = BuildAt(Run.MaxMissions, 0, seed).bump, hot = BuildAt(Run.MaxMissions, Heat.Max, seed).bump;
+                if (cool != Answers.BumpCap || hot <= cool) fails.Add($"cappedFinale s{seed} heat0={cool} apex={hot}");
+            }
+            Answers.StatBump = bumpWas;
             Sightline.Mission.ClampLast = sClamp; Sightline.Mission.FinaleHeatStat = sStat;
 
             // ---- (A2) the ROUTED tree, with the real cards, and the ceiling's census ---------

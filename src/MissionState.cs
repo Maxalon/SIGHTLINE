@@ -95,6 +95,8 @@ public static class MissionState
         (typeof(Storeys), "lever", "Enabled"),
         (typeof(Heat), "table", "RecruitMod <MidTooth>k__BackingField <Mods>k__BackingField"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
+        (typeof(PowerProbe), "measurement", "On _snaps _playing"),
+        (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
         (typeof(Upgrades), "table or lever", "All _byId _off Off"),
         (typeof(Gear), "table or lever", "All Slots"),
         (typeof(Synergy), "table or lever", "All Lead"),

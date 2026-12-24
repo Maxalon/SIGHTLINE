@@ -25,14 +25,10 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       PLACES"). Left for wave 7: h4/h8 are too steep, DEFEND and RESCUE above all, and the finale is short for
       a strong squad. Left for the board: only 22% of shots meet cover; a DEFEND guarded by turrets alone is
       not contested before the first wave. CAD props continue as a standing item (objectives, NEON, ARID, MAGMA).
-- [ ] 5. **THE POWER CURVE.** Spec: `docs/POWER-CURVE.md`. Steps 0-8 are in (upgrade table, mission XP, rank track, rookie
-      bar, gear slots, second abilities, capstones, five named synergies; DEVLOG "WAVE 5" to "PIECES THAT WORK
-      TOGETHER"). Next: 9 enemy answers, 10 POWERTEST. The gate that matters is still not met: focused builds beat random
-      ones by +7.7 with the synergies and +9.6 without (heat 4, 480 slots). More content is not the lever. What the
-      evidence points at: (a) a foe dies in one or two hits, so no state on it lasts long enough to use; (b) FORTIFIED
-      (+19) and RAPID DEPLOY (+16) as a gift outweigh any plan, cut them in item 7; (c) protection needs no partner.
-      Capstones come too late to move a campaign; FLUSH, SURGE and SCAN PULSE are rarely used by the bots.
-      Left: RECLAIMER has no once-a-round cap and armour caps at 4, both against the spec's table.
+- [x] 5. **THE POWER CURVE, CONTENT.** Spec: `docs/POWER-CURVE.md`. Steps 0-10 are built (DEVLOG "WAVE 5" to "ENEMIES THAT
+      ASK A QUESTION"). **Both of its gates are open and move to item 7:** builds do not matter enough (focus minus random
+      did not move with synergies or with answer pods), and squad power reaches 225 of 400 at mission 10, nearly all of it
+      gained in missions 3-6. More content is not the lever.
 - [ ] 6. **HEIGHT.** In: the mid-mission save; levels 0-3 with ramps, ladders, hills and roofs (DESIGN 6.7; DEVLOG
       "THE BOARD GOES UP"); a second floor on the main place of about one big board in three (DESIGN 6.8; DEVLOG
       "STOREYS"). `Grid.CanSee` and `Grid.Near` are the rules, `Grid.LevelAt` the height, `Atlas.Dx` the distance.
@@ -40,7 +36,15 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       Left: two of 179 boards with a floor deal other hostile classes than without
       (same count, untraced); no picture yet of an enemy turn between floors; enemies hold high ground nearly twice as
       often as the squad; greedy wins less when the main place is a roof; level-3 hills are busy.
-- [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2.
+- [ ] 7. **RE-BASELINE, THEN ACTS.** New difficulty ladder on the reference player, first-run rung, act 2. In this order:
+      (a) make builds matter: foes die in one or two hits, so no state on them lasts long enough to use; FORTIFIED (+19) and
+      RAPID DEPLOY (+16) as a gift outweigh any plan, cut them; protection needs no partner; capstones come too late;
+      (b) growth after mission 6, read with POWERTEST; (c) the ladder: heat 0 reads 72% for the search bot (goal 60) and 26%
+      for greedy, heat 4 37%, DEFEND, RESCUE and STEAL steep, the finale short; (d) meta `StartIntel/StartBoon/StartArmor`
+      contradict the owner's rule; the captive's death ends the run (revisit).
+      Left from item 5: RECLAIMER has no once-a-round cap and armour caps at 4, both against the spec; bots rarely use FLUSH,
+      SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card is wide
+      with two pods; AIGUNSTEST's margin is thin.
 - [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
       Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.
       Board: HUD cards can cover board words. Tests that play a live mission are still seeded by the clock

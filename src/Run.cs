@@ -209,6 +209,7 @@ public class MissionNode
     public MissionCard Card;  // objective + deltas + reward derived from Kind
     public List<int> Next = new();  // outgoing edges (node ids in the next column)
     public bool Visited;
+    public AnswerKind[] Answers = Array.Empty<AnswerKind>();   // the pods with a rule of their own; a function of the seed, like the rest of the map
     public int Mission => Col + 1;
     // Intel paid for CLEARING this node -- the routing economy / opportunity cost. SUPPLY pays an
     // economy premium (rest stop that also banks intel), ELITE pays a risk-for-reward premium. Set
@@ -905,6 +906,7 @@ public partial class Run
         uint kh = (uint)seed;
         kh ^= kh >> 16; kh *= 0x45d9f3bu; kh ^= kh >> 16; kh *= 0x45d9f3bu; kh ^= kh >> 16;
         StampFinaleKit(facPool[kh % (uint)facPool.Length]);
+        foreach (var n in Map) n.Answers = Answers.For(seed, n);      // draw-free
     }
 
     /// SIGNAL W5 — stamp the campaign FINALE KIT: the single Boss node (always the map's last node,

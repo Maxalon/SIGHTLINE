@@ -651,6 +651,9 @@ public class Unit
     // HvtGuarded: set ONLY on the HVT, recomputed at every turn boundary + after any death by
     // Game.UpdateHvtGuard — true while any living guard is within Chebyshev HvtGuardRange of it.
     // Combat.HardenedReduce reads HvtGuarded to soften (never zero) incoming damage to the HVT.
+    public AnswerKind Answer;       // the answer pod it belongs to (src/Mission.Answers.cs)
+    public bool Kept;               // AID STATION: saved from a killing hit once already
+    public Unit LockOn; public int LockHp;      // SNIPER NEST: whom it will not miss, and its HP when it locked on
     public bool IsHvtGuard;
     public bool HvtGuarded;
 

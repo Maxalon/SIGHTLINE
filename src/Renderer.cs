@@ -152,6 +152,7 @@ public static partial class Renderer
         DrawThreat(g);
         DrawSiegeZones(g);
         DrawBannerAuras(g);
+        DrawAnswers(g);
         DrawEvac(g);
         DrawHold(g);
         DrawWard(g);

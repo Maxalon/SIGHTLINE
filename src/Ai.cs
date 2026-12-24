@@ -390,6 +390,8 @@ public static partial class Ai
         // contradicting the "routed units flee regardless of archetype" morale invariant.
         // (Same gate on the CUSTODIAN and BOMBARD branches.) A routed specialist falls
         // through to the generic loop, where retreatMode makes it flee like everyone else.
+        if (e.Cls == "SNIPER" && e.Answer == AnswerKind.Nest && e.Routed == 0 && e.Ammo > 0 && reserved == null && NestPlan(g, e, players) is { } nest) return nest;
+        if (e.Cls == "MEDIC" && e.Answer == AnswerKind.Aid && e.Routed == 0 && AidPlan(g, e, reach, cameFrom, players) is { } aid) return aid;
         if (e.Cls == "MEDIC" && e.Routed == 0)
         {
             Unit patient = null; int worst = 0;
@@ -649,6 +651,8 @@ public static partial class Ai
         foreach (var a in g.AliveEnemies()) if (a != e && a.Active) activeAllies.Add(a);
 
         var marchMap = retreatMode ? null : MarchTo(g, e, players, nearest, prey, nd);   // C
+        if (e.Answer == AnswerKind.Wall && !e.HasShieldArc && !routing) reach = ByTheShield(g, e, reach);
+        if (e.Answer == AnswerKind.Aid && e.Cls != "MEDIC" && reserved != null) reach = ByTheMedic(g, e, reach);
         bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
 
         foreach (var (tx, ty, c) in reach)
@@ -1500,9 +1504,10 @@ public static partial class Ai
     // nothing is worth shelling (the caller then falls through to the generic loop -> no dead turn).
     static (int x, int y, int hits) BestSiege(Game g, Unit e)
     {
-        int bx = -1, by = -1, best = 0;
+        int bx = -1, by = -1, best = 0; float top = 0;
         foreach (var p in g.SeenPlayers())
         {
+            if (!g.GunSees(e, p)) continue;
             if (p.IsVip || p.Downed) continue;                   // don't waste the shell on the asset / a downed body (FUL-7)
             int hits = 0, allies = 0;
             foreach (var q in g.SeenPlayers())
@@ -1510,7 +1515,7 @@ public static partial class Ai
             foreach (var a in g.AliveEnemies())
                 if (a != e && a.Active && g.Grid.Near(p.X, p.Y, a.X, a.Y, Game.SiegeRadius)) allies++;
             if (allies > 0) continue;                            // never shell our own
-            if (hits > best) { best = hits; bx = p.X; by = p.Y; }
+            if (hits + Game.ShellPull(e, p) > top) { top = hits + Game.ShellPull(e, p); best = hits; bx = p.X; by = p.Y; }
         }
         return (bx, by, best);
     }

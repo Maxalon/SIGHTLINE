@@ -161,6 +161,9 @@ public static class Codex
             "SOLID line: one action. DASHED: both. Point at a tile to weigh it: SHIELDS on its edges are its cover - half " +
             "for LOW, full for HIGH, RED if a hostile in view flanks it - and thin lines run to the hostiles you could " +
             "shoot from there. RED ground is under fire.");
+        Add("ANSWER PODS", "FROM MISSION 3",
+            "One pod, two from mission 7, fights by a rule of its own. The war map and the briefing name it, so pick the " +
+            "route and the gear for it. " + string.Join(" ", System.Linq.Enumerable.Select(Answers.Kinds, k => $"{Answers.Name(k)}: {Answers.Advice(k)}.")));
         Add("COVER", "-20/-40",
             "End every move beside a block. LOW cover costs the attacker 20 aim; HIGH costs 40. " +
             "In the open you read EXPOSED: +18 crit against you.");

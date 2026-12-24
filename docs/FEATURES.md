@@ -574,6 +574,12 @@ seeds (mix of WIN/LOSE, no exceptions):
   reacts twice; CERTAIN SHOT hits and crits any foe in view. GUNNER: SWEEP shoots four in a cone, DIG IN is a watch, armour and
   cover for the neighbours; FINAL FIRE reacts until the clip is empty. CORPSMAN: SURGE gives a mate an action and an attack, SCAN
   PULSE shows nine tiles through walls; MASS TRIAGE heals four tiles round and stands the downed up. Test: `SIGHTLINE_CLASSVERBTEST`.
+- **Answer pods (`Mission.Answers.cs`, rules in `Game.Answers.cs`):** from mission 3 one pod, from mission 7 two, on every BATTLE and
+  ELITE node before the finale. SHIELD WALL covers its pod from the front within 2 tiles; GUN BATTERY shells what its spotter sees, those who stood
+  still first; HOUND PACK takes an action from a soldier hit with no mate within 2 tiles; AID STATION keeps each body on 1 HP once
+  while its medic sees it; SNIPER NEST locks on and then does not miss. Named on the node card, in the briefing, at first sight and
+  on the hover card. Frags, scans and barrels say that they are loud. Off: `SIGHTLINE_ANSWERS=0`, `SIGHTLINE_STATBUMP=1`. One kind
+  everywhere: `SIGHTLINE_ANSWER=<kind>`. Test `SIGHTLINE_ANSWERTEST`, pictures `SIGHTLINE_ANSWERSHOT`, squad power `SIGHTLINE_POWERTEST=1` on a batch.
 - **Pieces that work together (`Synergy.All`, rules in `Game.Synergies.cs`):** WILDFIRE (INCENDIARY ROUNDS or the INCENDIARY utility
   burn; PYRE, WILDFIRE, PYROMANIACS pay), WOLF PACK (MARK, TRACER ROUNDS mark; PACK HUNT, RELAY, HEADHUNTER pay), KILL BOX (SUPPRESS,
   LEAD STORM pin; KILL BOX, BREAKER pay), HAMMER AND ANVIL (watches and FLUSH; VOLLEY, FERVOR, RECLAIMER pay), GHOST (SHADOW,

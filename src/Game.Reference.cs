@@ -205,6 +205,7 @@ public partial class Game
         float cost = share * (1f + 0.8f * Math.Max(0, 1f - (float)u.Hp / Math.Max(1, u.MaxHp)));
         if (share >= u.Hp * 0.8f) cost += 6f * Math.Min(1f, share / u.Hp);
         if (InSiegeZone(x, y)) cost += 8;
+        cost += AnswerCost(u, x, y);
         if (Grid.IsFire(x, y)) cost += 5;
         if (Grid.IsVent(x, y)) cost += 2;
         if (!Combat.IgnoresOverwatch(u) && (x, y) != (ox, oy) && InEnemyBraceLane(x, y)) cost += 3;
@@ -221,6 +222,8 @@ public partial class Game
         float pk = e.Hp <= o.DmgMinEff ? 1f : e.Hp <= o.DmgMaxEff ? 0.55f : e.Hp <= o.DmgMaxEff * 1.5f ? 0.25f * o.CritChance / 100f + 0.05f : 0f;
         float threat = 0.7f + PriorityWeight(e) / 30f;
         if (e == Hvt) threat += Objective == Objective.Decapitate ? 2.5f : 0.3f;
+        threat += AnswerThreat(e);
+        if (Answers.On && pk > 0 && KeeperOf(e) != null) { ed = Math.Min(ed, e.Hp - 1); pk *= 0.15f; }      // it will be on 1 HP
         return ed * 0.6f * threat + ed / Math.Max(1, e.Hp) * 3f * threat + pk * (o.HitChance / 100f) * WKill * threat
              + LeftBehind(u, e, o.HitChance / 100f, pk * o.HitChance / 100f);
     }

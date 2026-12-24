@@ -501,6 +501,16 @@ public static class Program
         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
         string alarmEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ASSETALARM");
         if (alarmEnv == "1") Game.AssetAlarm = true; else if (alarmEnv == "0") Game.AssetAlarm = false;
+        // SIGHTLINE_ANSWERS=0/1: from mission 3 one or two pods fight by a rule of their own, and frags, scans and
+        // barrels say that they are loud. SIGHTLINE_STATBUMP=1: hostiles grow with the mission number without the cap.
+        // SIGHTLINE_ANSWER=<kind>: every campaign mission holds this one. src/Mission.Answers.cs, src/Game.Answers.cs.
+        string answersEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERS");
+        if (answersEnv == "1") Answers.On = true; else if (answersEnv == "0") Answers.On = false;
+        Answers.StatBump = Environment.GetEnvironmentVariable("SIGHTLINE_STATBUMP") == "1";
+        PowerProbe.On = Environment.GetEnvironmentVariable("SIGHTLINE_POWERTEST") == "1";      // on a SIGHTLINE_BALANCE batch: src/Game.Power.cs
+        string answerEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWER");
+        if (!string.IsNullOrEmpty(answerEnv) && !Enum.TryParse(answerEnv, true, out Answers.Forced))
+            RefuseBatch($"SIGHTLINE_ANSWER='{answerEnv}' must be one of {string.Join("|", Answers.Kinds)}");
         // SIGHTLINE_HOLDGROUND=0/1: DEFEND on a big board is a zone to hold, not a clock. src/Game.Hold.cs.
         string holdEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HOLDGROUND");
         if (holdEnv == "1") Game.HoldGround = true; else if (holdEnv == "0") Game.HoldGround = false;
@@ -2273,6 +2283,9 @@ public static class Program
         var wordShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_WORDSHOT")?.Split(':') : null;
         int wordLead = wordShot != null && int.TryParse(wordShot[0], out int wl) ? wl : 0;
         int synLead = synShot?.Length > 1 && int.TryParse(synShot[1], out int sl) ? sl : 40;
+        var ansShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERSHOT")?.Split(':') : null;
+        int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
+        if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
         if (synShot?[0] is "perk" or "spec" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0]); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
@@ -2491,6 +2504,7 @@ public static class Program
                 if (wordShot.Length > 1 && float.TryParse(wordShot[1], System.Globalization.CultureInfo.InvariantCulture, out float wz)) { View3D.Zoom = wz; View3D.ClampPan(game.Grid); }
             }
             if (synShot != null && frame == shotFrame - synLead) game.DebugSynergyBoard(synShot[0]);
+            if (ansShot != null && frame == shotFrame - ansLead) game.DebugAnswerShot(ansShot[0]);
             if (lateArm != null && frame == shotFrame - (lateArm.StartsWith("scythe:") ? 78 : 44)) game.DebugArm(lateArm);      // late: the opening mouse move would take the aim away
             if (lateArm != null && lateArm.EndsWith(":use") && frame == shotFrame - (lateArm.StartsWith("scythe") ? 72 : lateArm.StartsWith("flush") ? 38 : 14)) game.ShotUse();
             // W5: dump the filmed unit's tweened board position every frame, so "positions advance
@@ -2884,6 +2898,7 @@ public static class Program
         Console.WriteLine(Stats.Report());
         AiTele.Dump();
         if (ChoiceProbe.On) Console.WriteLine(ChoiceProbe.Report());
+        if (PowerProbe.On) Console.WriteLine(PowerProbe.Report(policyLegs?[0] ?? "search"));
         Console.WriteLine(endless
             ? $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} stands across {runs} slots × {policyLegs?.Length ?? sloppyModes.Length} policy, wave-cap hits: {waveCapped}, frame-cap hits: {capped})"
             : $"batch wall-time: {sw.Elapsed.TotalSeconds:0.0}s  ({totalMatches} matches across {runs} campaigns × {policyLegs?.Length ?? sloppyModes.Length} policy, frame-cap hits: {capped})");
@@ -2914,6 +2929,7 @@ public static class Program
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),
             ("SIGHTLINE_SYNERGYTEST", Game.SynergySelfTest),
+            ("SIGHTLINE_ANSWERTEST", Game.AnswersSelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
