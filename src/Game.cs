@@ -2979,7 +2979,7 @@ public partial class Game
             var clearedNode = _run.CurrentNode;
             int nodeIntel = clearedNode != null ? clearedNode.Intel : Run.OfferIntel(_run.CurrentCard, _run.Mission);
             int gained = nodeIntel + survivors;
-            if (failed != null) _run.Report.Insert(0, $"{failed}: no pay, no experience, no doctrine. Lose another and the run is over");
+            if (failed != null) _run.Report.Insert(0, $"{failed}: no pay, no XP. One more lost ends the run");
             else
             {
                 if (_run.CurrentCard != null && _run.CurrentCard.ModName == "ONSLAUGHT") gained += 6;
