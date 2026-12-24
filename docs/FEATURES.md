@@ -344,6 +344,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   so no tile boundary stalls); VAULT draws a 26 px arc over the cover with the shadow left on the
   deck; words on the board follow one rule (`View3D.Words`): the outcome of a shot is
   always said, everything else only where there is free room, neighbours' equal words once with a count.
+  They also keep off every card, chip and button of the HUD (`Hud.Cards`, filled by whoever draws one) and above the line of keys; a flag with
+  no free room near it is not drawn until there is.
   `SIGHTLINE_FEELTEST` gates the first two, `SIGHTLINE_WORDTEST` the words; the commit clock is untouched.
 - **P25 "NOBODY HAS LOOKED" (2026-09-04) — the juice is MEASURED.** `SIGHTLINE_JUICETEST` records the
   FEEDBACK FOOTPRINT of an event on four channel classes (SEEN / HEARD / FELT / READ) plus latency,
@@ -720,7 +722,8 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Forward EVAC beacon + ESCORT leash (de-drag):** DEPLOY BEACON (key G) plants a forward extraction 3×3 that's
   unioned with the fixed far-corner FALLBACK (always present → no soft-lock), so the squad fights to a defensible
   mid-field spot and extracts there instead of a 14-tile stroll (Evac ~10.9t → ~7.8t). The ESCORT VIP now auto-follows
-  the squad's forward element (`LeashVip`) — no more hand-shuffling the asset. (`Game.DoBeacon`/`BeaconZone`;
+  the squad's forward element (`LeashVip`) — no more hand-shuffling the asset; it steps aside when it blocks a soldier's only way
+  out, and only a watch over its way keeps it out of the zone (`src/Game.Unstick.cs`). (`Game.DoBeacon`/`BeaconZone`;
   `SIGHTLINE_BEACONTEST`.)
 - **Balance roots:** LockOn narrowed to a FLANK reward (was any-exposed, a superset that killed the situational
   perks); BALLISTIC PLATING de-throned from the autopilot's always-buy slot so requisition purchases spread (PLATING
@@ -1150,6 +1153,13 @@ contract itself is `docs/DISTRIBUTION.md`.
   concurrent readers**; it is **not** proof of power-loss durability (no `fsync` of the tmp or the
   directory), and the probe that verifies it is **Unix-only** while the change itself applies to all
   platforms.
+
+### A sweep that can be repeated
+`scripts/qa-sweep.sh` builds and tests the Release binary. A self-test process takes the seeds of its live missions from `SIGHTLINE_TESTSEED`
+(1 by default, `clock` = the old way), and `--full` plays the tests that ask for one under 1, 2 and 3; the five autoplays use fixed seeds too.
+`SIGHTLINE_UNSTICKTEST`: the states a mission used to stand still in. `SIGHTLINE_BOTWATCHTEST`: what a watch is worth to the search
+player (`src/Game.BotWatch.cs`: the way each known hostile would come; `SIGHTLINE_BOTWATCH=0` = the old flat price, `SIGHTLINE_WATCHLOG=1` counts
+the watches that fired). `SIGHTLINE_STALLDUMP=n` prints the board of a batch mission that reaches turn n.
 
 ### `SIGHTLINE_SHIPTEST` — the distributable's self-test (in `qa-sweep.sh` and `publish.sh`)
 Six legs: the bundled manifest resolved **strictly** against `AppContext.BaseDirectory` (refusing

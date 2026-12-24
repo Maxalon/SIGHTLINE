@@ -1812,3 +1812,22 @@ and not the missing replacements, was its price. It takes three recruits now and
 
 **Meta gives options, not strength.** Three WAR ROOM unlocks were plain gifts to every later run. They are now contracts
 at the draft with a price each, one a run, against STANDARD and the old contracts. Who owned one owns the contract.
+
+## 5.9 A mission never stands still (decided 2026-12-24)
+
+Numbers and the thirteen cases: `docs/measurements/leftovers-2026-12/README.md`. Code: `src/Game.Unstick.cs`.
+
+**Ground that is fought over is looked over.** On a DEFEND a soldier hidden from every hostile could contest the ground for ever: hostiles
+that stood on it waited, because nobody told them a soldier was there. The game's own rule says it, the count stands still. Now a hostile on
+the ground searches the nearest part of it, or next to it, that no hostile sees. A player could have stalled there for nothing
+(`SIGHTLINE_HOLDSEARCH=0` restores it).
+
+**The asset is never the cork.** It follows the front of the squad and stops behind it, which in a dead end is the only way out. When a soldier with
+actions left has no way past it, it makes room. It also slipped into the evac zone only while no hostile anywhere on the board was on overwatch;
+now only a watch that covers the way there stops it (`SIGHTLINE_LEASHROOM=0`).
+
+**Not changed, because it is a question of pace and not a dead end:** with every hostile dead and no clock (EVAC, RESCUE, STEAL), a squad with a
+corpsman can wait and patch itself, 4 HP every third round, and take the HP to the next mission.
+
+**Why RECLAIMER has no cap.** Each kill costs a round and nothing gives rounds back during a hostile turn, so the chain ends with the clip.
+The added shots of VOLLEY arm nothing again. SYNERGYTEST plays it: five rounds, five kills, never six.
