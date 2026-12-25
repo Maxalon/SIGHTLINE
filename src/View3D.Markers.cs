@@ -182,6 +182,27 @@ public static partial class View3D
         public Rectangle Bounds => new(Plate.X - R * 1.25f, Plate.Y - R * 1.25f, R * 2.5f, Ground.Y - Plate.Y + R * 1.25f + Px * 0.3f);
     }
 
+    /// Markers of units that stand side by side step apart, so that each plate and each health bar can be read; the
+    /// stem still ends on the tile. Worked out once a frame for everything on the picture (a hidden hostile pushes
+    /// nobody), sideways only, and it grows with the overlap: nothing jumps while somebody walks past.
+    static readonly Dictionary<Unit, float> _aside = new();
+    static void StepAside(Grid g, List<Unit> units, Camera3D cam)
+    {
+        _aside.Clear();
+        var on = units.FindAll(u => u.Alive && !u.Downed && Vision.Shows(u)); int n = on.Count; if (n < 2) return;
+        var box = on.ConvertAll(u => MarkerAt(g, u, cam)); var x = new float[n]; for (int i = 0; i < n; i++) x[i] = box[i].Plate.X;
+        for (int pass = 0; pass < 8; pass++)
+            for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++)
+            {
+                float wide = MathF.Max(box[i].R + box[j].R, (box[i].Hp.Width + box[j].Hp.Width) * 0.5f) + 3f, tall = box[i].R + box[j].R + 8f;
+                float dx = x[j] - x[i], near = Util.Clamp((tall - MathF.Abs(box[j].Plate.Y - box[i].Plate.Y)) / (tall * 0.2f), 0f, 1f);
+                if (near <= 0f || MathF.Abs(dx) >= wide) continue;
+                float was = box[j].Plate.X - box[i].Plate.X, push = (wide - MathF.Abs(dx)) * 0.5f * near * (was < 0f ? -1f : 1f);
+                x[i] -= push; x[j] += push;
+            }
+        for (int i = 0; i < n; i++) { float most = box[i].R * 1.25f, d = Util.Clamp(x[i] - box[i].Plate.X, -most, most); if (MathF.Abs(d) > 0.5f) _aside[on[i]] = d; }
+    }
+
     public static MarkerBox MarkerAt(Grid g, Unit u, Camera3D cam)
     {
         var w = ChipWorld(g, u);
@@ -189,9 +210,11 @@ public static partial class View3D
         b.R = Util.Clamp(b.Px * 0.33f, 12f, 24f);
         if (u.Team == Team.Enemy) b.R *= 1.24f;                       // a diamond holds less than a disc
         if (u.IsBoss || u.Cls == "ELITE") b.R *= 1.15f;
-        b.Plate = b.Ground - new Vector2(0, b.R + 11f + b.Px * 0.14f);
-        float hw = MathF.Max(28f, b.R * 1.7f);
-        b.Hp = new Rectangle(MathF.Round(b.Ground.X - hw * 0.5f), MathF.Round(b.Plate.Y + b.R + 2f), MathF.Round(hw), 6f);
+        bool away = Atlas.Tall && u != _live?.Selected && FloorTag(g, u) != null;             // the floor in view comes first
+        if (away) b.R = MathF.Max(9f, b.R * 0.68f);
+        b.Plate = b.Ground - new Vector2(-_aside.GetValueOrDefault(u), b.R + 11f + b.Px * 0.14f);
+        float hw = MathF.Max(away ? 20f : 28f, b.R * 1.7f);
+        b.Hp = new Rectangle(MathF.Round(b.Plate.X - hw * 0.5f), MathF.Round(b.Plate.Y + b.R + 2f), MathF.Round(hw), away ? 4f : 6f);
         b.Hidden = !VisibleFrom(g, w with { Y = w.Y + 0.55f }, Vector3.Normalize(cam.Position - cam.Target));
         return b;
     }
@@ -253,7 +276,7 @@ public static partial class View3D
         if (u.Shadowed > 0) a *= 0.7f;
         bool solid = !b.Hidden && u.Shadowed == 0 && (m is Mark.Selected or Mark.Alert or Mark.Boss);
 
-        Raylib.DrawLineEx(c + new Vector2(0, r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
+        Raylib.DrawLineEx(c + Vector2.Normalize(b.Ground - c) * (r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
         Disc(Map, sides, r + 2.5f, Fade(Pal.Bg, 0.55f * a), 1f);                                    // a dark seat: off any floor
         var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, 0.42f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
         Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), m == Mark.Dormant ? 0.55f : 0.90f * a));
@@ -318,7 +341,7 @@ public static partial class View3D
             {
                 int clip = Math.Min(u.Weapon.Clip, 8), have = Math.Min(Math.Max(u.Ammo, 0), clip);
                 for (int i = 0; i < clip; i++)
-                    Raylib.DrawRectangle((int)(b.Ground.X - (clip * 5 - 2) * 0.5f + i * 5), (int)(b.Hp.Y + b.Hp.Height + 1), 3, 3, i < have ? Pal.Txt : Pal.RGBA(74, 84, 100));
+                    Raylib.DrawRectangle((int)(b.Hp.X + b.Hp.Width * 0.5f - (clip * 5 - 2) * 0.5f + i * 5), (int)(b.Hp.Y + b.Hp.Height + 1), 3, 3, i < have ? Pal.Txt : Pal.RGBA(74, 84, 100));
             }
             Tags(g, u, b);
         }
@@ -429,7 +452,7 @@ public static partial class View3D
         if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
         if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);
         if (g.AtLedge(u.X, u.Y)) Tag("LEDGE", Pal.Suspect, true);
-        if (FloorTag(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
+        if (!u.Downed && FloorTag(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
 
         if (g.HasHvt && u == g.Hvt && g.Warded(u)) AskOver(Say.Urgent, u, b, g.WardFailing ? "WARD FAILING" : "WARDED", Pal.Suspect);
         if (foe && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)

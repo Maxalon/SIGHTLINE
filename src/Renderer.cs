@@ -1194,7 +1194,8 @@ public static partial class Renderer
         else           Raylib.DrawTriangle(a, cc, b, col);
     }
 
-    static string DownCode(Game g, Unit u) =>
+    static string DownCode(Game g, Unit u) => DownWord(g, u) + (View3D.OtherFloor(g, u) is { } f ? $"  {f}" : "");
+    static string DownWord(Game g, Unit u) =>
         !u.Stabilized ? $"DOWN {u.DownedTurns}" : g.Players.Any(q => q.Alive && !q.Downed && !q.IsVip) ? "STABLE" : $"STABLE {u.DownedTurns}";
 
     /// How big the row below is; nothing to say = zero.

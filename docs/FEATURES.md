@@ -707,12 +707,13 @@ seeds (mix of WIN/LOSE, no exceptions):
     hostile diamond, asset hexagon, class glyph inside, "?" dormant, "!" suspicious, filled when alert,
     double orange edge for a boss, gold brackets on a target. Recoil, flinch and lean move the plate. A
     click anywhere on a marker selects its unit. Contacts that left the picture leave a dashed last-seen
-    mark. `SIGHTLINE_MARKERTEST`.
+    mark. Markers that would lie on each other step apart sideways, the stem stays on the tile. In a tower
+    units on another floor are smaller. `SIGHTLINE_MARKERTEST`.
   - *Reach* is one solid contour (one action) and one dashed (both). The tile pointed at shows cover
     shields, red where a visible hostile flanks, and lines to the visible hostiles it could shoot
-    (`View3D.Reach.cs`). Ground under fire is a red plate.
+    (`View3D.Reach.cs`). Ground under fire is a red plate. On scanned ground only, in a tower everywhere.
   - *Objectives* are masts with a name, on a dashed ring over unscanned ground, and an arrow with the
-    distance past the edge of the view (`View3D.Beacons.cs`). Type on the board is never under 12 px.
+    distance past the edge of the view, in a tower of the screen (`View3D.Beacons.cs`). Type on the board is never under 12 px.
   - *A shot* draws its line, its brackets and its hit chance at the target; the card beside it stays
     clear of shooter, target and line, and shows the three largest modifiers (Shift: all).
 - **Camera:** opens at 40/15 degrees, on the squad with the frame pulled toward the objective; zoomed in

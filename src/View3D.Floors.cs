@@ -126,6 +126,8 @@ public static partial class View3D
         Rlgl.DrawRenderBatchActive(); Rlgl.EnableDepthMask();
     }
 
+    /// A body on another floor wears it in its DOWN pill: it has no plate for the arrow.
+    public static string OtherFloor(Game g, Unit u) => FloorTag(g.Grid, u);
     /// The word on a unit that is not on the floor in view.
     static string FloorTag(Grid g, Unit u) => g.Slab == null ? null : CutAway(g, u.X) ? FloorName(g.FloorAt(u.X)) : Atlas.Tall && g.FloorAt(u.X) != Floor && (g.FloorAt(u.X) > 0 || Covered(g, u.X, u.Y)) ? FloorName(g.FloorAt(u.X)) : Covered(g, u.X, u.Y) ? "BELOW" : null;
 

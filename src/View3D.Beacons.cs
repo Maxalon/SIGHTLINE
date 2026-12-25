@@ -73,6 +73,12 @@ public static partial class View3D
     /// The part of the frame the board owns: clear of the roster, the bars and the log.
     static Rectangle BoardView => new(196, Cfg.HudTopInset + 26, Cfg.ScreenW - 196 - (Atlas.Tall ? 212 : 40), Cfg.ScreenH - Cfg.HudTopInset - Cfg.HudBotInset - 52);
 
+    /// Can a point be pointed at where it is? In a tower a place is in plain view well outside that part, between the
+    /// cards and beside the bar: an arrow at the edge, with a distance, would send the eye away from it.
+    static bool InPlainView(Vector2 p, Rectangle view) => Raylib.CheckCollisionPointRec(p, view)
+        || Atlas.Tall && p.X > 12f && p.X < Cfg.ScreenW - 12f && p.Y > Cfg.HudTopInset + 12f && p.Y < WordFloor - 12f
+           && !Hud.Cards.Exists(c => p.X > c.X - 10f && p.X < c.X + c.Width + 10f && p.Y > c.Y - 10f && p.Y < c.Y + c.Height + 10f);
+
     static void DrawBeacons(Game g, Camera3D cam)
     {
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
@@ -84,7 +90,7 @@ public static partial class View3D
             if (b.Minor && Atlas.Tall && Atlas.Floor(tx) != Floor) continue;       // the section has it
             var w = new Vector3(b.At.X, GroundY(g.Grid, tx, ty) + 0.05f, b.At.Y);
             var p = ToScreen(w, cam);
-            if (!Raylib.CheckCollisionPointRec(p, view)) { if (!(b.Minor && b.Ink.Equals(Pal.Good))) EdgeArrow(g, b, p, view); continue; }     // done: nowhere to go
+            if (!InPlainView(p, view)) { if (!(b.Minor && b.Ink.Equals(Pal.Good))) EdgeArrow(g, b, p, view); continue; }     // done: nowhere to go
             if (b.ArrowOnly) continue;
 
             bool scanned = Vision.At(tx, ty) != Vision.Unseen;
@@ -110,13 +116,13 @@ public static partial class View3D
             AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast);
         }
 
-        if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !Raylib.CheckCollisionPointRec(MarkerAt(g.Grid, me, cam).Plate, view))
+        if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !InPlainView(MarkerAt(g.Grid, me, cam).Plate, view))
             EdgeArrow(g, new Beacon { At = new Vector2(me.WX + 0.5f, me.Y + 0.5f), X = me.X, Y = me.Y, Label = me.Name, Ink = Pal.Friend }, MarkerAt(g.Grid, me, cam).Plate, view);
         foreach (var e in g.Enemies)
         {
             if (!e.Alive || e.Alert != AlertLevel.Alert || !Vision.Shows(e) || g.HasHvt && e == g.Hvt) continue;
             var p = MarkerAt(g.Grid, e, cam).Plate;
-            if (Raylib.CheckCollisionPointRec(p, view)) continue;
+            if (InPlainView(p, view)) continue;
             Arrow(p, view, MarkInk(MarkOf(e, null)), 7f, out _, out _);
         }
     }
