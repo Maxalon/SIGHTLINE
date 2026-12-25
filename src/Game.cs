@@ -1105,6 +1105,7 @@ public partial class Game
     public string BriefHead;
     public float BriefTimer;          // seconds of card left
     float _briefHold;                 // seconds spent WAITING for the teaching layers to finish
+    bool _cardClick;                  // this click closed the briefing card: it is not an order to whoever is behind it
     public const float BriefShowSeconds = 11f;
     const float BriefHoldMax = 45f;   // give up waiting rather than ambush the player mid-fight
 
@@ -1129,7 +1130,7 @@ public partial class Game
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
         if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
         if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
-        if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); }
+        if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); if (FallBrief is { } edge) BriefLines = BriefLines.Append(edge).ToArray(); }
         else if (Acts.Of(Act).Towers && n < Mission.TowerFrom && !Storeys.Opening) BriefLines = BriefLines.Append($"No tower yet. They start at mission {Mission.TowerFrom}.").ToArray();
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
@@ -1162,6 +1163,7 @@ public partial class Game
     /// contract, and because the dismissal is a passive read the click still does its normal job.
     void UpdateBriefing(float dt)
     {
+        _cardClick = false;
         if (BriefLines == null) return;
         // The briefing is a PRE-FIGHT object. The moment real events start hitting the combat log
         // the card's job is over — and the log panel is the one piece of chrome the centred card
@@ -1176,7 +1178,10 @@ public partial class Game
         if (!AutoPlay && (Raylib.GetKeyPressed() != 0
                           || Raylib.IsMouseButtonPressed(MouseButton.Left)
                           || Raylib.IsMouseButtonPressed(MouseButton.Right)))
-        { BriefLines = null; return; }
+        {
+            _cardClick = Raylib.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.TipCard);
+            BriefLines = null; return;
+        }
         BriefTimer -= dt;
         if (BriefTimer <= 0) BriefLines = null;
     }
@@ -2571,7 +2576,7 @@ public partial class Game
             {
                 var kf = Combat.MissionFaction;
                 ShowBanner($"FINALE - KILL THE {Run.FinaleBossName(kf).ToUpperInvariant()}{BiomeMechTag()}", true, Audio.CueFor(Audio.GameEvent.Contact));
-                BannerSub = RoofFight ? "it is on the roof, and warded: cut both relays on the way up" : RelayStage ? "it is warded: cut both relays, then it can be hurt" : Run.FinaleKitClause(kf);
+                BannerSub = RoofFight ? RoofWardFires ? "it is on the roof, warded, and it shoots: cut both relays before you go up" : "it is on the roof, and warded: cut both relays on the way up" : RelayStage ? "it is warded: cut both relays, then it can be hurt" : Run.FinaleKitClause(kf);
             }
             else ShowBanner($"MISSION {n} - {Biome.Name}{BiomeMechTag()}{facTag}", false);
             StartTutorialMaybe();   // first-run onboarding is a campaign-only feature
@@ -3683,7 +3688,7 @@ public partial class Game
         // enemies never go down (morale/rout is their drama), and the second lethal event on a
         // soldier this mission — including ANY damage reaching a body already down (AoE/fire:
         // the telegraphed-weapons honesty valve) — falls through and kills outright.
-        if (d.Team == Team.Enemy && KeepUp(d)) return;
+        if (d.Team == Team.Enemy && !(d == _falling && Storeys.FallKills) && KeepUp(d)) return;      // no medic reaches somebody who fell floors
         if (CanGoDown(d)) { EnterDowned(d); SetDown(d, falling: true); return; }
         // SIEGE interrupt: killing a charging artillery piece cancels its strike (the zone reads
         // off live enemies, so it clears automatically; this is a cosmetic confirmation of the
@@ -4793,7 +4798,7 @@ public partial class Game
     bool TryReinforcements()
     {
         if (!SecondTryLeft) return false;
-        _run.CheckpointUsed = true;
+        RtKeep(); _run.CheckpointUsed = true;
 
         // fresh emergency squad: deploy as many rookies as this mission fields (fall back to the
         // attrition floor of 3). The cadre carries no bought mods/veteran history — that's the price
@@ -5554,6 +5559,8 @@ public partial class Game
             foreach (var c in Hud.RosterChips)
                 if (Raylib.CheckCollisionPointRec(m, c.rect)) { _autoCamManual = false; SelectUnit(c.unit); return; }
 
+            if (_cardClick) return;
+            if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
             if (!HoverValid) return;
             BoardAct(HoverX, HoverY);
         }
@@ -7301,7 +7308,7 @@ public partial class Game
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
         foreach (var e in Enemies) if (e.Alive) { BeginEnemyUnitTurn(e); TickStatuses(e); }
-        _aiUnits = AliveEnemies().Where(e => e.Active && !(RelayStage && e == Hvt)).ToList();  // dormant/suspicious pods don't act
+        _aiUnits = AliveEnemies().Where(e => e.Active && !WardIdles(e)).ToList();  // dormant/suspicious pods don't act
         // UNDERTOW W4 — sequenced coordination: act SETUP verbs before FINISHERS. A SAPPER breach or a
         // STRIKER/adjacent shove EXPOSES a soldier; ordering those units first lets the incremental focus
         // recompute in PickNext collapse the pod onto the freshly-exposed target THIS SAME turn. Stable

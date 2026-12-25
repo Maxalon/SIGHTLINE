@@ -218,16 +218,16 @@ public partial class Game
                 View3D.Observe(this);
                 break;
             }
-            case "ledge": case "ledgeboss":       // the finale's roof: an assault beside a hostile that stands at a gap, another soldier at the next one
+            case "ledge": case "ledgeboss":       // the finale's roof, or the floor of an ordinary tower that has such an edge: an assault beside a hostile that stands at a gap, another soldier at the next one
             {
-                if (!RoofFight || Ledges().Count == 0) { Console.WriteLine("STAGE no ledge here"); break; }
-                StageOne("at4"); SquadConcealed = false;
+                if (!Ledges().Any()) { Console.WriteLine("STAGE no ledge here"); break; }
+                int lf = RoofFight ? Atlas.Top : Ledges().Max(l => Grid.FloorAt(l.x)); StageOne("at" + lf); SquadConcealed = false;
                 var who = squad.FirstOrDefault(p => p.Ability == AbilityKind.Grapple) ?? squad[0]; who.AbilityCd = 0;
-                var foe = s == "ledge" ? Enemies.First(e => e.Alive && e != Hvt && Grid.FloorAt(e.X) == Atlas.Top) : Hvt;
+                var foe = s == "ledge" ? Enemies.Where(e => e.Alive && e != Hvt).OrderBy(e => Math.Abs(Grid.FloorAt(e.X) - lf)).First() : Hvt;
                 if (foe == Hvt) { for (int i = 0; i < SabotageSites.Count; i++) SabotageBlown.Add(i); RelayCut(); _failing = false; _wardFell = 1; StartLift(); }
                 bool Open(int x, int y) => Grid.IsFloor(x, y) && (UnitAt(x, y) is not { } o || o == who || o == foe);
-                var l1 = Ledges().OrderBy(l => l.dx == 0).ThenBy(l => s == "ledge" ? l.dx : -l.dx).First(l => Open(l.x, l.y) && Open(l.x - l.dx, l.y - l.dy)); var l2 = Ledges().Last(l => (l.x, l.y) != (l1.x, l1.y) && Open(l.x, l.y));
-                StagePut(foe, l1.x, l1.y); StagePut(who, l1.x - l1.dx, l1.y - l1.dy); StagePut(squad.First(p => p != who), l2.x, l2.y); foe.Alert = AlertLevel.Alert;
+                var at = Ledges(lf).ToList(); var l1 = at.OrderBy(l => l.dx == 0).ThenBy(l => s == "ledge" ? l.dx : -l.dx).First(l => Open(l.x, l.y) && Open(l.x - l.dx, l.y - l.dy)); var l2 = at.LastOrDefault(l => (l.x, l.y) != (l1.x, l1.y) && Open(l.x, l.y));
+                StagePut(foe, l1.x, l1.y); StagePut(who, l1.x - l1.dx, l1.y - l1.dy); if (l2 != default) StagePut(squad.First(p => p != who), l2.x, l2.y); foe.Alert = AlertLevel.Alert;
                 View3D.Observe(this); Selected = who; _stageHover = foe; BriefLines = null; _stageArm = who; break;
             }
             case "text": Console.WriteLine(BoardText()); break;

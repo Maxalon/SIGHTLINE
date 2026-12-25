@@ -4,15 +4,15 @@ using Raylib_cs;
 
 namespace Sightline;
 
-// THE EDGE OF THE FINALE'S ROOF (docs/TOWER.md section 11): what says, before anything happens, where a shove is the end.
+// THE EDGE (docs/TOWER.md sections 2 and 11): what says, before anything happens, where a shove is the end.
 public static partial class View3D
 {
-    /// Hazard stripes along every gap of the parapet, on the tile somebody can be pushed from, and arrows over the edge. The pattern says it
+    /// Hazard stripes along every edge with more than one floor under it, on the tile somebody can be pushed from, and arrows over the edge. The pattern says it
     /// without the colour.
     static void DrawLedges(Game g)
     {
-        if (!Atlas.Tall || Floor != Atlas.Top) return;
-        foreach (var (x, y, dx, dy) in g.Ledges())
+        if (!Atlas.Tall) return;
+        foreach (var (x, y, dx, dy) in g.Ledges(Floor))
         {
             float h = GroundY(g.Grid, x, y) + 0.05f; var c = Pal.Suspect;
             // a: along the gap, b: toward it

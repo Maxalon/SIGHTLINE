@@ -37,14 +37,14 @@ public partial class Game
     /// The squad has given its orders; the hostiles are about to act.
     void FtFoeTurn()
     {
-        if (!FightOn) return;
+        RtFoeTurn(); if (!FightOn) return;
         FtCount(false); FtWakes(); _ft.FoeTurn = true; _ft.Turns++; _ft.Now.Clear(); _ft.Seen = false;
         _ft.PodTurns += Enemies.Where(e => e.Alive && e.Active).Select(e => e.PodId).Distinct().Count();
         _ft.SquadFloors += Players.Where(p => p.Alive && !p.Downed && !p.IsVip).Select(p => Grid.FloorAt(p.X)).Distinct().Count();
     }
     void FtOwnTurn()
     {
-        if (!FightOn || !_ft.FoeTurn) return;
+        RtOwnTurn(); if (!FightOn || !_ft.FoeTurn) return;
         FtCount(true); FtWakes(); _ft.FoeTurn = false;
         if (_ft.Seen) _ft.Contact++;
         if (_ft.Now.Count == 1) _ft.One++; else if (_ft.Now.Count == 2) _ft.Two++; else if (_ft.Now.Count > 2) _ft.Three++;
@@ -53,7 +53,7 @@ public partial class Game
     void FtPlan(Unit e) { if (FightOn && e.Cls == "DOORMAN") _ftSaw = Players.Any(p => p.Alive && !p.Downed && !p.IsVip && CanTarget(e, p)); }
     void FtAct(Unit e, string act)
     {
-        if (!FightOn || !Players.Any(p => p.Alive && !p.Downed)) return;
+        RtAct(e, act); if (!FightOn || !Players.Any(p => p.Alive && !p.Downed)) return;
         _ft.Acts++; if (act is "shoot" or "grenade") _ft.Act_Shoot++; if (act == "grenade") { _ft.Frags++; _ft.Fought.Add(e); _ft.Now.Add(e.PodId); }
         if (AiFog && Mind(e.PodId).InSight.Count > 0) _ft.Seen = true; else _ft.Blind++;
         int off = Players.Where(p => p.Alive && !p.Downed && !p.IsVip).Select(p => Math.Abs(Grid.FloorAt(p.X) - Grid.FloorAt(e.X))).DefaultIfEmpty(0).Min();
@@ -62,15 +62,16 @@ public partial class Game
         _ft.PActs++; if (_ftSaw) _ft.PSaw++;
         if (act == "shoot") _ft.PShoot++; else if (act == "overwatch") _ft.PWatch++; else if (act == "wire") _ft.PRig++; else if (act is "hunker" or "terminal-hunker") _ft.PDug++;
     }
-    internal void FtShot(Unit a, Unit d, bool hit)
+    internal void FtShot(Unit a, Unit d, bool hit, int dmg)
     {
+        RtShot(a, d, hit, dmg);
         if (!FightOn || a.Team != Team.Enemy) return;
         _ft.Shots++; if (hit) _ft.Hits++; _ft.Fought.Add(a); _ft.Now.Add(a.PodId); if (!_ft.First.ContainsKey(a.PodId)) _ft.First[a.PodId] = $"{_turnCount}/{Job(a.PodId).ToString()[0]}{Grid.FloorAt(a.X)}";
     }
     /// A soldier goes down, or dies without that: turn, floor, how many still stand with them on it, how many elsewhere, pods awake, who did it.
     void FtDown(Unit d, string by)
     {
-        if (!FightOn || d.Team != Team.Player || d.IsVip) return;
+        RtDown(d); if (!FightOn || d.Team != Team.Player || d.IsVip) return;
         int f = Grid.FloorAt(d.X); var up = Players.Where(p => p != d && p.Alive && !p.Downed && !p.IsVip).ToList(); var foes = Enemies.Where(e => e.Alive && e.Active).ToList();
         _ft.Downs.Add($"{_turnCount}/{f}/{up.Count(p => Grid.FloorAt(p.X) == f)}/{up.Count}/{foes.Select(e => e.PodId).Distinct().Count()}/{foes.Count}/{by.Replace(' ', '_')}");
     }

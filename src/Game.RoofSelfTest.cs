@@ -10,7 +10,7 @@ public partial class Game
     /// force and what is held back of it; the edge, for both sides and for the boss; the boss's post; and a fight saved and loaded in its middle.
     static string RoofTests(Action<string> fail)
     {
-        bool flag = Storeys.RoofFinale, curve = BoardCurve; int boards = 0, ledges = 0, lost = 0, arrivals = 0; string twins = "";
+        bool flag = Storeys.RoofFinale, curve = BoardCurve; int boards = 0, ledges = 0, lost = 0, arrivals = 0, near = 0, far = 0, freed = 0; string twins = "";
         try
         {
             Storeys.Tower = 0; Storeys.Act2 = true;
@@ -35,18 +35,26 @@ public partial class Game
                 if (!g.Enemies.Any(e => gr.FloorAt(e.X) == top - 1)) fail($"{at}: nobody at the relay under the roof");
                 if (g.Enemies.Count(e => gr.FloorAt(e.X) == top) != 3) fail($"{at}: {g.Enemies.Count(e => gr.FloorAt(e.X) == top)} on the roof");
                 if (g.HeldBack == 0) fail($"{at}: nobody is held back");
+                // both relays have a guard before anybody is held back; the lower one stands by the ladder up; the ward does not stop the boss's gun
+                foreach (var s in g.SabotageSites) if (!g.Enemies.Any(e => gr.FloorAt(e.X) == gr.FloorAt(s.x))) fail($"{at}: nobody guards the relay on floor {gr.FloorAt(s.x)}");
+                int Way(Game q) { var cm = q.Grid.CostMap(q.SabotageSites[0].x, q.SabotageSites[0].y, null, out _, 99999, toward: true); var up = q.MainSite.Floors.ElementAt(gr.FloorAt(q.SabotageSites[0].x) + 1); return up.Tiles.Where(t => q.Grid.IsFloor(t.x, t.y)).Min(t => cm[t.x, t.y]); }
+                near += Way(g); if (g.WardIdles(g.Hvt)) fail($"{at}: the warded boss sits its turn out");
+                Storeys.RelayAtLadder = Storeys.BothGuarded = RoofWardFires = false;
+                try { var old = Stage(); far += Way(old); if (!old.WardIdles(old.Hvt)) fail($"{at}: SIGHTLINE_ROOFWARD=0 and it still shoots"); if (old.HeldBack < g.HeldBack) fail($"{at}: SIGHTLINE_ROOFGUARD=0 holds back {old.HeldBack}, not {g.HeldBack}"); if (old.HeldBack > g.HeldBack) freed++; }
+                finally { Storeys.RelayAtLadder = Storeys.BothGuarded = RoofWardFires = true; }
                 // the edge: gaps that fall all the way, and no other way down that far
-                var edge = g.Ledges(); ledges += edge.Count; if (edge.Count != 6) fail($"{at}: {edge.Count} gaps in the parapet");
+                var edge = g.Ledges(top).ToList(); ledges += edge.Count; if (edge.Count != 6) fail($"{at}: {edge.Count} gaps in the parapet");
                 foreach (var q in edge) if (!gr.Push(q.x, q.y, q.dx, q.dy, out int fall, out int lx, out int ly) || fall <= Heights.Max || gr.FloorAt(lx) != 0) fail($"{at}: the gap at ({q.x},{q.y}) falls {fall} levels");
                 Storeys.RoofFinale = false; Storeys.Tower = 0; Storeys.Act2 = false; var flat = Stage(); int force = flat.Enemies.Count; Storeys.RoofFinale = Storeys.Act2 = true; Storeys.Tower = floors;
-                g = Stage(); if (force != g.Enemies.Count + g.HeldBack) fail($"{at}: {g.Enemies.Count} hostiles and {g.HeldBack} held back, {force} in act 1's finale");
+                g = Stage(); if (!flat.WardIdles(flat.Hvt)) fail($"{at}: act 1's warded boss shoots"); if (force != g.Enemies.Count + g.HeldBack) fail($"{at}: {g.Enemies.Count} hostiles and {g.HeldBack} held back, {force} in act 1's finale");
                 if (seed < 3) { RoofEdge(Stage, at, fail, ref lost); RoofArrivals(Stage(), at, force, fail, ref arrivals); }
             }
             twins = RoofTwins(fail);
         }
         finally { Storeys.RoofFinale = flag; BoardCurve = curve; }
         if (lost == 0) fail("vacuous: nobody went over the edge"); if (arrivals == 0) fail("vacuous: nobody came up from below");
-        return $"{boards} roof finales, {ledges} gaps, {lost} over the edge, {arrivals} from below, {twins}";
+        if (near >= far || freed == 0) fail($"the lower relay is {near / 2} tiles from the way up over all boards, {far / 2} without the rule; {freed} boards with a guard more");
+        return $"{boards} roof finales (lower relay {near / 2 / Math.Max(1, boards)} tiles from the floor above, {far / 2 / Math.Max(1, boards)} before), {ledges} gaps, {lost} over the edge, {arrivals} from below, {twins}";
     }
 
     /// The queue run dry, and nothing else of the game with it.
@@ -56,7 +64,7 @@ public partial class Game
     {
         void Over(Game g, Unit by, Unit who)
         {
-            var q = g.Ledges().First(l => g.Grid.IsFloor(l.x - l.dx, l.y - l.dy)); (who.X, who.Y) = (q.x, q.y); who.SyncPos(); (by.X, by.Y) = (q.x - q.dx, q.y - q.dy); by.SyncPos();
+            var q = g.Ledges(Atlas.Top).First(l => g.Grid.IsFloor(l.x - l.dx, l.y - l.dy)); (who.X, who.Y) = (q.x, q.y); who.SyncPos(); (by.X, by.Y) = (q.x - q.dx, q.y - q.dy); by.SyncPos();
             g.Grid.Push(q.x, q.y, q.dx, q.dy, out int fall); if (g.LedgeWord(who, fall) == null) fail($"{at}: nothing says what the shove does");
             g.Enqueue(new ShoveAnim(by, who, q.dx, q.dy), by.Team); g.Settle();
         }
@@ -116,7 +124,7 @@ public partial class Game
                 bool off = i == 2; if (off) { Storeys.Tower = 0; Storeys.RoofFinale = false; }                  // opened without the switches
                 try { h.RestoreMission(snap, 2); } finally { Storeys.Tower = floors; Storeys.RoofFinale = true; }
                 loads++; if (h.RelayLit) burning++; if (h.HeldBack > 0 && !h.RelayStage) pending++; if (h.HeldBack == 0) came++;
-                if (!h.RoofFight || h.Ledges().Count < 4) { fail($"{at}: loaded without its roof"); break; }
+                if (!h.RoofFight || h.Ledges(Atlas.Top).Count() < 4) { fail($"{at}: loaded without its roof"); break; }
                 for (int k = i; k < snaps.Count; k++)
                 {
                     if (k > i) { if (!h.RunToCheckpoint(ref f2)) { fail($"{at}: loaded at {i} it ended early, at {k}"); break; } h.MarkWritten(); Stage(h); h.CaptureMission(); }
