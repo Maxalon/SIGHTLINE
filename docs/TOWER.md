@@ -21,6 +21,7 @@ Code: `src/Mission.Tower.cs` (the building), `src/Storeys.cs` (the grid of floor
 - A floor stops sight and shots. Only through a hole, or past the outside of the building, do floors see each other,
   and then from the edge.
 - A noise carries far along a floor and hardly through one.
+- In the finale the roof has striped gaps in its parapet: a shove through one kills, them and you (section 11).
 - Reinforcements come up behind you, from the floor below your lowest soldier. The label names the floor, not the tile.
 - The SECTION on the right shows all floors and who is on them. A click on a row, PageUp / PageDown or Shift + wheel looks there.
 
@@ -40,7 +41,7 @@ grew with the level until floor 3 was white, and the wall glass and the names kn
 | distance | the distance on the map, but at least 2 for every floor between | floor 1 is never "adjacent" to floor 3 |
 | sight | floors that lie next to each other: the old rule. Two or more apart: nothing if any floor lies on the line | through two holes above each other you see two floors down |
 | on foot | a step down is one floor at most (`Heights.Max`) | without this the outer edge was a lift from the roof to the street |
-| shoved or thrown over | the old fall rule: 1 damage a level, never the last hit point | an outside fall from the roof is therefore still survivable (open point 6) |
+| shoved or thrown over | the old fall rule: 1 damage a level, never the last hit point | nobody dies of a fall in missions 3 to 9, not even from the roof. In the finale a fall of more than one floor kills (section 11) |
 | noise, contact reports | distance plus 7 tiles for every floor between (`Atlas.Muffle`), towers only | in a 16x11 house every pod was in earshot of every shot |
 | the pressure clock | starts one turn later for every floor to climb, towers only | it taxes sitting still, and climbing is not that |
 | gun battery | its spotter cannot direct shells through a floor, towers only | |
@@ -81,7 +82,7 @@ The last switch also makes a freed captive measure the way to the pad on foot wh
 of the build before, line for line.
 
 **Objectives.** ELIMINATE, HACK, STEAL, RESCUE, SABOTAGE (three floors, one charge each) and DECAPITATE are towers.
-**DEFEND is not**: its ring and its waves need ground with several sides. The finale is not (section 7), nor are missions 1 and 2 (18x11).
+**DEFEND is not**: its ring and its waves need ground with several sides. Nor are missions 1 and 2 (18x11). The finale has its own building (section 11).
 A forward evac beacon can only be planted on the roof.
 
 ## 4. The picture
@@ -231,7 +232,8 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 3. **Tall from the street, less so in the fight.** On floor 1 only one storey lies below, and the floors above are thin lines so that they hide nothing.
 4. **The lowest corner of the building can lie under the action bar** on the upper floors. No tile of the floor in view does, as the camera frames it.
 5. **Crowded badges.** Soldiers side by side behind a wall overlap each other's badges, and the flag of the task can lie over them.
-6. **A fall from the roof into the street does not kill.** The rule says so; it will look wrong the first time.
+6. **A fall from the roof into the street kills in the finale and not in missions 3 to 9.** Those are still being balanced, so the rule was left out of
+   them; two rules for one sight is not a state to keep. `Game.Deadly` is the place.
 7. **The PORTER makes a tower easier** by about 5 points (section 9), and the choice he asks for is small.
 8. **Hardly anybody has played it.** One fight with real clicks, four floors, up to the kill of the PORTER on floor 1 and not to the end of the mission. It found a
    crash no bot could: a turn ended with the pointer over a path. The rest is judged from screenshots and bots, which obey neither the scan layer nor the camera.
@@ -243,8 +245,7 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
    `SIGHTLINE_OBJ` mission 5 may be a DEFEND, which is no tower. Nothing waits for it.
 2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way. Not tried in the round of 2026-12-25.
 3. Bodies the floors ask for: one is in, one was dropped (section 9). The PORTER needs teeth: with him a tower is easier.
-4. A finale on top: the boss on the roof and its ward's relays on two floors below, so that the squad splits or climbs twice.
-   It needs a larger roof with real cover, waves up both ways, and a rule for falling off the roof. The finale is locked out of towers today.
+4. The finale on the roof is built (section 11). Next there: a player who has not read it.
 5. DEFEND as "hold the stairs": one floor, two ways up, waves from below.
 
 ## 9. A body for floors
@@ -307,7 +308,7 @@ What is new is where things are. Code: `src/Mission.Roof.cs`, `src/Game.Roof.cs`
 
 **The place.** Five floors. The squad starts on floor 1: the street and the lobby are behind it. A relay stands on floor 2 and one on floor 3,
 the boss on the roof over them. The roof is larger than the house (20x13 and not 16x11, so it hangs over the street on three sides), with plant
-blocks, a raised pad and a skylight over the relay room of floor 3. Three ways lead up to it: the stair, the ladder, and the ladder under the skylight.
+blocks, a raised pad and a skylight over floor 3. Three ways lead up to it: the stair, the ladder, and the ladder under the skylight.
 
 **What it asks, turn by turn**
 
@@ -316,7 +317,7 @@ blocks, a raised pad and a skylight over the relay room of floor 3. Three ways l
 | 1 to 4 | cuts both relays on the way up, together or in two groups. Which one is cut FIRST is the first one to burn again | both relays in the section, floor by floor; the briefing says what the order means |
 | the next | one round between the last cut and the ward falling: choose who goes up and who stays | WARD FAILING, and `BURNS NEXT` on the relay of the first cut |
 | stage 2 | fights the boss on the roof under the lift's count. What was held back of the force comes up behind, by the stair AND by the ladder | the count, the pad where the lift comes down, a banner for the ones from below |
-| at 2/3 and 1/3 of its health | the ward is back, a relay one or two floors down burns, rounds count double until it is cut | the relay's name with its floor, a burning mark in the section |
+| at 2/3 and 1/3 of its health | the ward is back, a relay one or two floors down burns. The round after it can first be cut is free, then rounds count double | the relay's name with its floor, a burning mark in the section |
 | the end | the last third has no ward left: kill it, or put it over the edge | |
 
 **Two plans that can win.** *Split*: one soldier stays at each relay that will burn. A return of the ward then costs next to nothing, but the
@@ -334,5 +335,9 @@ The boss stays on the roof, keeps off the gaps, and uses them against the squad.
 
 **How it ends.** The boss dead: won. The lift there first: act 1's rule, one more try, then the run is over. Stage 1 has no clock.
 
-**Same number of hostiles as act 1's finale.** The boss's pod is on the roof, the next one is spread over the two relays, the third (and the fourth, where there is one) is the
-reserve that comes up later. The pressure clock sends nobody.
+**Same number of hostiles as act 1's finale.** The boss and two of its retinue are on the roof, the last two of the force are the reserve, whoever is left (one at
+heat 0, three at heat 4) guards the relays, the upper one first. The reserve is called the round the ward falls and is in the building a round later: from floor 1, or from under the
+lowest soldier if that is lower, one half by the stair and one by the ladder. The pressure clock sends nobody.
+
+**The levers against act 1:** the lift takes two rounds longer (`SIGHTLINE_ROOFLIFT`), a burning relay counts double a round later (`SIGHTLINE_ROOFGRACE`). Both
+pay for the way between a relay and the roof.

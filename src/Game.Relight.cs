@@ -133,7 +133,7 @@ public partial class Game
     string LastTry => SecondTryLeft ? "" : " This is the last try.";
 
     /// The briefing's and the hover card's sentence about stage 2.
-    string LiftLine => $"Then it calls a lift: {LiftHere} rounds to kill it." + (WardBack > 0 ? $" {(WardBack == 1 ? "Once" : WardBack == 2 ? "Twice" : WardBack + " times")} on the way down a relay burns again. Cut it: until then nothing hurts the target, and {(RoofFight && RoofGrace > 0 ? "after one round " : "")}rounds count {(LiftBurn == 2 ? "double" : LiftBurn + " times")}." : "") + LastTry;
+    string LiftLine => $"Then it calls a lift: {LiftHere} rounds to kill it." + (WardBack > 0 ? $" {(WardBack == 1 ? "Once" : WardBack == 2 ? "Twice" : WardBack + " times")} on the way down a relay burns again. Cut it: until then nothing hurts the target, and {(RoofFight && RoofGrace > 0 ? "from the second round on " : "")}rounds count {(LiftBurn == 2 ? "double" : LiftBurn + " times")}." : "") + LastTry;
     /// The objective line of stage 2, null where the old one stands.
     public string LiftText => !LiftOn ? null : (RelayLit ? _litNew ? $"2/2  {RelayName(_lit)} BURNS" : $"2/2  CUT THE {RelayName(_lit)}" : "2/2  KILL IT") + (LiftLeft == 0 ? "  ITS LIFT IS HERE" : LiftLeft == 1 ? "  LAST ROUND" : $"  LIFT IN {LiftLeft}");
     public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : _litGrace > 0 ? $"CUT IT - x{LiftBurn} FROM NEXT ROUND" : $"CUT IT - ROUNDS COUNT x{LiftBurn}" : i == NextRelay ? $"BURNS NEXT, AT {NextMark} HP" : null;

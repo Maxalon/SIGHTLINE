@@ -64,7 +64,7 @@ public partial class Game
         if (!RelayStage || SabotageBlown.Count < SabotageSites.Count) return;
         _failing = true;
         ShowBanner("THE WARD IS FAILING", true, Audio.CueFor(Audio.GameEvent.Contact));
-        BannerSub = "one round until it comes out: choose your ground";
+        BannerSub = RoofFight ? "one round until it can be hurt: who goes up, who stays at a relay?" : "one round until it comes out: choose your ground";
     }
 
     /// The round after the second relay, as the player's turn begins.
@@ -75,7 +75,7 @@ public partial class Game
         if (!RelayStage || !_failing) return;
         _failing = false; _wardFell = Math.Max(1, _turnCount); StartLift();
         ShowBanner($"THE WARD IS DOWN - KILL THE {Run.FinaleBossName(Combat.MissionFaction).ToUpperInvariant()}", true, Audio.CueFor(Audio.GameEvent.Contact));
-        BannerSub = LiftOn ? $"its lift is here in {LiftLeft} rounds, and it is coming out" : "it knows where you are, and it is coming out";
+        BannerSub = LiftOn ? $"its lift is here in {LiftLeft} rounds, and it {(RoofFight ? "holds the roof" : "is coming out")}" : "it knows where you are, and it is coming out";
         if (Hvt == null || !Hvt.Alive) return;
         Fx.Burst(Hvt.Pos, Pal.Suspect, 30, 260f, 0.7f, 4.5f, true);
         ActivatePod(Hvt.PodId);

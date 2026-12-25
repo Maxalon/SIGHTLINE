@@ -106,7 +106,7 @@ public partial class Game
                 q._anims.Clear(); foreach (var u in q.Enemies) u.SyncPos();
             }
             var snaps = new List<byte[]>(); var hashes = new List<ulong>(); int fr = 0;
-            while (snaps.Count < 40 && g.RunToCheckpoint(ref fr)) { g.MarkWritten(); Stage(g); snaps.Add(g.CaptureMission()); hashes.Add(g.RulesHash()); }
+            while (snaps.Count < 40 && g.RunToCheckpoint(ref fr)) { g.MarkWritten(); Stage(g); if (g.Hvt is { Alive: true } b && g.Grid.FloorAt(b.X) != Atlas.Top) { fail($"{at}: the boss is on floor {g.Grid.FloorAt(b.X)} on turn {g._turnCount}"); break; } snaps.Add(g.CaptureMission()); hashes.Add(g.RulesHash()); }
             if (snaps.Count < 4) { fail($"{at}: only {snaps.Count} turns"); continue; }
             foreach (int i in Enumerable.Range(0, Math.Min(6, snaps.Count)).Append(snaps.Count - 1).Distinct())
             {

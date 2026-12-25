@@ -80,7 +80,7 @@ public partial class Game
     }
 
     /// One half by the stair, the other by the ladder, from the floor the squad started on or from
-    /// under its lowest soldier, whichever is lower: they have the whole climb before them. Nobody sees where. The banner names the floor. The banner names the floor.
+    /// under its lowest soldier, whichever is lower: they have the whole climb before them. Nobody sees where. The banner names the floor.
     void ReserveArrives()
     {
         var at = TowerArrivals(Mission.RoofStart(Atlas.Top + 1));
@@ -115,7 +115,7 @@ public partial class Game
     string RoofBrief()
     {
         var f = SabotageSites.Select(s => Grid.FloorAt(s.x)).OrderBy(q => q).ToList();
-        return $"THE TOP — the relays are on floors {f[0]} and {f[1]}, the target on the roof. The one you cut FIRST burns first";
+        return $"THE TOP — relays on floors {f[0]} and {f[1]}, target on the roof. First cut, first to burn";
     }
     string[] EdgeBrief => HeldBack == 0 ? new[] { RoofEdgeLine } : new[] { RoofEdgeLine, $"BEHIND YOU — {HeldBack} more come up from below once the ward is down" };
     const string RoofEdgeLine = "THE EDGE — a shove through a striped gap in the parapet kills, them and you";
@@ -123,7 +123,10 @@ public partial class Game
     // ── the boss ──
     /// The boss has its roof and does not leave it: which tiles it may choose from, and where it goes when nobody is up there.
     internal bool KeepsRoof(Unit e) => RoofFight && e == Hvt;
-    internal int[,] RoofPost(Unit e) => !KeepsRoof(e) || Grid.FloorAt(e.X) == Atlas.Top && KnowsRoof(e.PodId) ? null
+    /// Every map a walk of its is planned on leaves the other floors out: a way down and up again could end down there. Only a shove brings it off.
+    internal bool OffRoof(int x) => Grid.FloorAt(x) != Atlas.Top;
+    internal bool OnItsRoof(Unit e) => KeepsRoof(e) && Grid.FloorAt(e.X) == Atlas.Top;
+    internal int[,] RoofPost(Unit e) => !KeepsRoof(e) || OnItsRoof(e) && KnowsRoof(e.PodId) ? null
         : Grid.CostMap(MainSite.Floors.Last().Seat.x, MainSite.Floors.Last().Seat.y, null, out _, 99999, toward: true);
 
     /// Does its pod see or remember somebody up there?

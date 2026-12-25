@@ -299,6 +299,7 @@ public static partial class Ai
         Func<int, int, bool> blocked = reserved == null
             ? (x, y) => g.IsOccupiedByOther(x, y, e)
             : (x, y) => g.IsOccupiedByOther(x, y, e) || reserved.Contains((x, y));
+        if (g.OnItsRoof(e)) { var free = blocked; blocked = (x, y) => g.OffRoof(x) || free(x, y); }     // no way of its goes down and up again
         var cost = g.Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
 
         // gather reachable tiles incl. current position
@@ -655,11 +656,7 @@ public static partial class Ai
         if (e.Answer == AnswerKind.Wall && !e.HasShieldArc && !routing) reach = ByTheShield(g, e, reach);
         if (e.Cls == "DOORMAN" && !routing && g.WireLive(e)) reach = ByTheWire(g, e, reach);
         if (e.Answer == AnswerKind.Aid && e.Cls != "MEDIC" && reserved != null) reach = ByTheMedic(g, e, reach);
-        if (g.KeepsRoof(e))                                                                  // the finale's boss: src/Game.Roof.cs
-        {
-            if (reach.Any(t => g.Grid.FloorAt(t.Item1) == Atlas.Top)) reach = reach.Where(t => g.Grid.FloorAt(t.Item1) == Atlas.Top).ToList();
-            if (g.RoofPost(e) is { } post) marchMap = post;
-        }
+        if (g.RoofPost(e) is { } post) marchMap = post;
         bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
 
         foreach (var (tx, ty, c) in reach)

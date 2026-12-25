@@ -8332,7 +8332,8 @@ public partial class Game
         // sloppy-play floor (3.5 was too forgiving at 75%, full-aggression too punishing at 50%).
         if (curExp < 2.0f) return;
 
-        Func<int, int, bool> blocked = (x, y) => IsOccupiedByOther(x, y, e);
+        bool home = OnItsRoof(e);
+        Func<int, int, bool> blocked = (x, y) => IsOccupiedByOther(x, y, e) || home && OffRoof(x) || AtLedge(x, y);
         var cost = Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
 
         (int x, int y) best = (e.X, e.Y); float bestScore = 0.01f; bool found = false;
