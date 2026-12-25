@@ -1,0 +1,488 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+// THE TOWER: act 2's place, a building of four to six floors on a small board. SIGHTLINE_ACT=2 or
+// SIGHTLINE_TOWER=<floors> turns it on; without them nothing in this file runs. The why: docs/TOWER.md. The
+// grid of floors: src/Storeys.cs.
+//
+// The ground floor is the board's main site, and every floor over it is the `Upper` of the one below, the last
+// one being the roof. A floor is an authored DECK: rooms, furniture, openings, and holes. The same 16x11 frame
+// holds all of them, and every other floor is mirrored, so what leads up always starts on the far side from
+// where it arrives: a floor is crossed, not passed.
+//   THE STAIR   inside, along the north wall, behind doors. Nobody sees who is on it.
+//   THE LADDER  outside, from balcony to balcony on the south front. The street sees it, and so does the floor.
+//   THE GAP     where a deck has a hole, a ladder under its edge: the short way, through the middle of the fight.
+//
+// Util.Hash3 only, never a draw from Util.Rng.
+public static partial class Mission
+{
+    public const int TowerW = 16, TowerD = 11;                          // a floor, without its balcony
+    public const int TowerBoardW = 28, TowerBoardH = 20, TowerX = 6, TowerY = 4;
+    public const int TowerLow = 4, TowerHigh = 6, TowerFrom = 3;        // floors with the roof; the first mission that may have one
+    public static int TowersCleared, TowersShut;                        // telemetry: SettleTower took furniture out / could not help
+
+    /// How many floors this mission's building has, roof included. 0: no tower.
+    public static int TowerFloors(int mission, Objective obj, int seed)
+    {
+        if (!Storeys.Act2 && Storeys.Tower == 0) return 0;
+        if (!Storeys.Enabled || !Heights.Enabled || !Rooms || !RoomObjectives || !Edges.Enabled) return 0;
+        if (mission < TowerFrom || mission >= Run.MaxMissions || obj == Objective.Defend) return 0;
+        if (Storeys.Tower > 0) return Math.Clamp(Storeys.Tower, 3, TowerHigh);
+        // taller later in the run, when there are the pods to be on the floors; it does not make a mission harder (docs/TOWER.md)
+        return TowerLow + (mission > 5 ? 1 : 0) + (int)(Util.Hash3(seed, 0x70E, mission) & 1);
+    }
+
+    public sealed partial class Site
+    {
+        /// More than one floor over the ground.
+        public bool Tower => Upper?.Upper != null;
+        /// This place, then every floor over it.
+        public IEnumerable<Site> Floors { get { for (var s = this; s != null; s = s.Upper) yield return s; } }
+        /// Where the exit is on a roof: a pad of two by four.
+        public IEnumerable<(int x, int y)> Pad()
+        {
+            foreach (var t in Tiles.Where(t => Plan[t.x - X, t.y - Y] == 'p').OrderBy(t => t.x * 100 + t.y)) yield return t;
+        }
+    }
+
+    // ── the decks ───────────────────────────────────────────────────────────────────────────────────────
+    // Rooms: capitals are rooms behind HIGH walls, 'r' and 'p' open roof, '~' a hole with a rail round it, ':' a
+    // hole without one. Stuff: o low, # high, B barrel. Openings as in a Shell. Glass: windows out of every four
+    // stretches of outside wall. What every deck has (stairwell, balcony, where the ways arrive) is added by Lay.
+    sealed record Deck(string Name, int Glass, (int x, int y) Seat, string[] Rooms, string[] Stuff, string Openings);
+
+    static readonly Deck Lobby = new("LOBBY", 2, (8, 5), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBAAAAAAAACCCC",
+        "BBBBAAAAAAAACCCC",
+        "BBBBAAAAAAAACCCC",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA" }, new[] {
+        "................",
+        "......o.........",
+        ".o...#....#...o.",
+        ".o.....oo.....o.",
+        "................",
+        "................",
+        "..o..#....#..o..",
+        "................",
+        "....oo....oo....",
+        ".#............#.",
+        "................" },
+        "3,3E+ 1,4S+ 12,3W+ 14,4S+ 0,6W+ 0,7W+ 15,6E+ 15,7E+ 7,10S+ 8,10S+ 6,0N+ 0,3Wo 15,3Eo 4,10So 11,10So");
+
+    static readonly Deck Roof = new("ROOF", 0, (9, 5), new[] {
+        "rrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrppr",
+        "rrrrrrrrrrrrrppr",
+        "rrrrrrrrrrrrrppr",
+        "rrrrrrrrrrrrrppr",
+        "rrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrr" }, new[] {
+        "................",
+        "......##....o...",
+        "......##........",
+        "..o........o....",
+        "..o..o..........",
+        "........##......",
+        "........##.o....",
+        "..##............",
+        "..##...o........",
+        "......o....##...",
+        "................" },
+        "");
+
+    /// The room a tower is climbed for: a strongroom in the middle, two doors, a corridor round it.
+    static readonly Deck Vault = new("VAULT", 1, (8, 5), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAVVVVVVVVAAAA",
+        "AAAAVVVVVVVVAAAA",
+        "AAAAVVVVVVVVAAAA",
+        "AAAAVVVVVVVVAAAA",
+        "AAAAVVVVVVVVAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA" }, new[] {
+        "................",
+        "................",
+        "..o....o....o...",
+        "......#.........",
+        "..........o.....",
+        ".o............o.",
+        ".....o..........",
+        ".........#......",
+        "..o.........o...",
+        ".......oo.......",
+        "................" },
+        "4,5W+ 11,4E+ 6,7S+ 9,3No");
+
+    static readonly Deck[] Middles =
+    {
+        new("OFFICES", 2, (8, 4), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBCCCCCCDDDDD",
+        "BBBBBCCCCCCDDDDD",
+        "BBBBBCCCCCCDDDDD",
+        "BBBBBCCCCCCDDDDD",
+        "AAAAAAAAAAAAAAAA",
+        "EEEEEEEEFFFFFFFF",
+        "EEEEEEEEFFFFFFFF",
+        "EEEEEEEEFFFFFFFF",
+        "EEEEEEEEFFFFFFFF" }, new[] {
+        "................",
+        "......o.........",
+        "................",
+        ".oo....o....oo..",
+        "......o.......o.",
+        "................",
+        "...o.......o....",
+        "................",
+        "..oo..#..#..oo..",
+        ".....o....o.....",
+        "................" },
+        "2,2N+ 3,5S+ 8,2N+ 6,5S+ 13,2N+ 12,5S+ 0,6Wo 15,6Eo 1,7N+ 6,7N+ 9,7N+ 14,7N+ 7,9E+ 4,4Eo 10,3Eo"),
+
+        new("OPEN PLAN", 4, (8, 5), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAGGGGA",
+        "AAAAAAAAAAAGGGGA",
+        "AAAAAAAAAAAGGGGA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA" }, new[] {
+        "................",
+        "................",
+        "..oo...oo.......",
+        "..oo...oo....o..",
+        "............oo..",
+        ".....#..........",
+        "..oo......#.....",
+        "..oo...oo....oo.",
+        ".......oo....oo.",
+        "................",
+        "................" },
+        "11,4W+ 14,5S+ 11,3Wo 11,5Wo 11,3No 12,3No 13,3No 14,3No 11,5So 12,5So 13,5So 14,3Eo 14,4Eo 14,5Eo"),
+
+        new("ATRIUM", 3, (3, 5), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAA~~~~~~AAAAA",
+        "AAAAA~~~~~~AAAAA",
+        "AAAAA~~~~~~AAAAA",
+        "AAAAA~~~~~~AAAAA",
+        "AAAAA~~~~~~AAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA" }, new[] {
+        "................",
+        "....#......#....",
+        ".......oo.......",
+        ".o............o.",
+        "................",
+        "................",
+        "................",
+        ".o............o.",
+        "................",
+        "....#..oo..#....",
+        "................" },
+        ""),
+
+        new("BROKEN FLOOR", 2, (4, 5), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBAAAAAAAAAA",
+        "BBBBBBAA:::AAAAA",
+        "BBBBBBA:::::::::",
+        "BBBBBBAA::::::::",
+        "BBBBBBAAA:::::::",
+        "AAAAAAAAAA::::AA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA" }, new[] {
+        "................",
+        "......o..#......",
+        "...........o....",
+        ".o...........#..",
+        ".o..............",
+        "................",
+        "................",
+        "....#..o......o.",
+        ".........o......",
+        "..o...o....#....",
+        "................" },
+        "5,3E. 5,4E+ 2,6S+ 3,2N+ 15,8E. 15,7E."),
+
+        new("PLANT", 1, (8, 8), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA" }, new[] {
+        "................",
+        "................",
+        "..###..##..###..",
+        "..###..##..###..",
+        "........B.......",
+        "................",
+        ".##..###...##.o.",
+        ".##..###...##...",
+        "..B..........B..",
+        ".....o...o......",
+        "................" },
+        ""),
+    };
+
+    /// Which decks a tower is made of, from the ground up.
+    static List<Deck> Decks(int key, int n)
+    {
+        var mid = Enumerable.Range(0, Middles.Length).OrderBy(i => Util.Hash3(key, 0x3DEC, i)).Take(Math.Max(1, n - 3)).Select(i => Middles[i]).ToList();
+        // a hole is worth something with a floor to look down on, so one with a hole goes over one without
+        for (int i = 1; i < mid.Count; i++) if (Holed(mid[i - 1]) && !Holed(mid[i])) (mid[i - 1], mid[i]) = (mid[i], mid[i - 1]);
+        var all = new List<Deck> { Lobby }; all.AddRange(mid); all.Add(Vault); all.Add(Roof);
+        return n < 4 ? new() { Lobby, Vault, Roof } : all;
+    }
+    /// What is wrong with the decks as they are written. For TOWERTEST.
+    public static IEnumerable<string> DeckTrouble()
+    {
+        foreach (var d in Middles.Append(Lobby).Append(Vault).Append(Roof))
+        {
+            if (d.Rooms.Length != TowerD || d.Stuff.Length != TowerD || d.Rooms.Concat(d.Stuff).Any(r => r.Length != TowerW)) yield return $"{d.Name} is not {TowerW}x{TowerD}";
+            else if (d.Rooms[d.Seat.y][d.Seat.x] is '~' or ':') yield return $"{d.Name}: the seat is over a hole";
+        }
+    }
+    static bool Holed(Deck d) => d.Rooms.Any(r => r.Contains('~') || r.Contains(':'));
+
+    /// The whole building: the ground floor, with every other floor hanging on it. Pure, so CONTINUE builds it again.
+    public static List<Site> PlanTower(int seed, int mission, Objective obj, int n, bool redeploy = false)
+    {
+        int key = (int)(Util.Hash3(seed, mission, redeploy ? 0x70B : 0x70A) & 0x7fffffff);
+        int turn = (int)(Util.Hash3(key, 0xF11B, 0) & 1);
+        var decks = Decks(key, n); n = decks.Count;
+        var floors = new List<Site>();
+        for (int f = 0; f < n; f++)
+        {
+            var s = Lay(decks[f], f, n, ((f + turn) & 1) != 0, key);
+            if (f > 0) floors[f - 1].Upper = s;
+            floors.Add(s);
+        }
+        for (int f = 0; f + 1 < n; f++)
+        {
+            var (s, u) = (floors[f], floors[f + 1]); bool flip = ((f + turn) & 1) != 0;
+            (int x, int y) At(int lx, int ly) => (s.X + (flip ? TowerW - 1 - lx : lx), s.Y + ly);
+            int dir = flip ? -1 : 1;
+            (s.Foot, s.Low, s.High, s.Dir) = (At(11, 0), At(12, 0), At(13, 0), (dir, 0));
+            var top = At(3, 11); s.Ladders.Add((top.x, top.y, 0, -1));
+            Gap(s, u, key + f);
+            var land = s.Over(s.High.x + s.Dir.x, s.High.y);
+            u.Doors.Add((land.x, land.y, s.High.x, s.High.y));
+            foreach (var l in s.Ladders) { var o = s.Over(l.x + l.dx, l.y + l.dy); u.Doors.Add((o.x, o.y, l.x, l.y)); }
+        }
+        for (int f = 0; f < n - 2; f++) floors[f].GoalUp = true;        // what the squad came for is under the roof
+        return new() { floors[0] };
+    }
+
+    /// One deck in its place: the authored rooms, and the parts every floor has.
+    static Site Lay(Deck d, int f, int n, bool flip, int key)
+    {
+        const int w = TowerW, h = TowerD + 1;
+        int x0 = f == 0 ? TowerX : TowerBoardW + 1 + (f - 1) * (w + 1), y0 = TowerY;
+        var s = new Site { Main = true, Name = d.Name, X = x0, Y = y0, W = w, H = h, Plan = new char[w, h] };
+        bool roof = f == n - 1, ground = f == 0; var raw = new char[w, h]; var stuff = new char[w, h];
+        for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) { raw[x, y] = y < TowerD ? d.Rooms[y][x] : ' '; stuff[x, y] = y < TowerD ? d.Stuff[y][x] : '.'; }
+        if (!ground) { raw[0, 0] = raw[1, 0] = 'S'; raw[2, 0] = raw[3, 0] = '!'; }
+        if (!roof) { raw[11, 0] = raw[12, 0] = raw[13, 0] = 'U'; if (!ground) raw[1, 11] = raw[2, 11] = raw[3, 11] = 'b'; }
+        int Fx(int x) => flip ? w - 1 - x : x;
+
+        char R(int x, int y) => x < 0 || y < 0 || x >= w || y >= h ? ' ' : raw[x, y];
+        static bool Hole(char c) => c is '~' or ':' or '!'; static bool Solid(char c) => c != ' ' && !Hole(c);
+        var kinds = new Dictionary<(bool v, int x, int y), EdgeKind>();       // unflipped, between (x-1,y)|(x,y) or (x,y-1)|(x,y)
+        void Wall(bool v, int x, int y, char a, char b)
+        {
+            if (a == b || !Solid(a) && !Solid(b) || a is 'r' or 'p' && b is 'r' or 'p') return;
+            EdgeKind k = a == '!' || b == '!' ? EdgeKind.High
+                : a == '~' || b == '~' ? EdgeKind.Low
+                : a == ':' || b == ':' ? EdgeKind.None
+                : char.IsUpper(a) || char.IsUpper(b) ? EdgeKind.High : EdgeKind.Low;
+            bool front = a == ' ' || b == ' ';
+            if (k == EdgeKind.High && front && a != 'S' && b != 'S' && a != 'U' && b != 'U'
+                && ((v ? y : x) + (int)(Util.Hash3(key, f, v ? 1 : 2) & 3)) % 4 < d.Glass) k = EdgeKind.Low;
+            kinds[(v, x, y)] = k;
+        }
+        for (int y = 0; y < h; y++) for (int x = 0; x <= w; x++) Wall(true, x, y, R(x - 1, y), R(x, y));
+        for (int x = 0; x < w; x++) for (int y = 0; y <= h; y++) Wall(false, x, y, R(x, y - 1), R(x, y));
+
+        string ways = (ground ? "" : " 1,0E. 1,0S+ 12,10S.") + (roof ? "" : " 11,0W+") + (ground || roof ? "" : " 2,10S+");
+        foreach (var o in (d.Openings + ways).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int comma = o.IndexOf(','); char side = o[^2], kind = o[^1];
+            int lx = int.Parse(o[..comma]), ly = int.Parse(o[(comma + 1)..^2]);
+            var at = side switch { 'E' => (true, lx + 1, ly), 'W' => (true, lx, ly), 'S' => (false, lx, ly + 1), _ => (false, lx, ly) };
+            kinds[at] = kind switch { '+' => EdgeKind.Door, 'o' => EdgeKind.Low, _ => EdgeKind.None };
+        }
+        foreach (var ((v, x, y), k) in kinds) s.Edges.Add((v, x0 + (v ? (flip ? w - x : x) : Fx(x)), y0 + y, k));
+
+        for (int x = 0; x < w; x++) for (int y = 0; y < h; y++)
+        {
+            char c = raw[x, y]; s.Plan[Fx(x), y] = Solid(c) ? c : ' ';
+            if (Solid(c)) s.Tiles.Add((x0 + Fx(x), y0 + y));
+        }
+        s.Seat = (x0 + Fx(d.Seat.x), y0 + d.Seat.y);
+        if (ground)
+            foreach (var ((v, x, y), k) in kinds)
+            {
+                if (k is not (EdgeKind.Door or EdgeKind.None)) continue;
+                var a = v ? (x: x - 1, y) : (x, y: y - 1); var b = (x, y);
+                bool ia = Solid(R(a.x, a.y)), ib = Solid(R(b.x, b.y)); if (ia == ib) continue;
+                var (i, u) = ia ? (a, b) : (b, a);
+                s.Doors.Add((x0 + Fx(i.x), y0 + i.y, x0 + (flip ? w - 1 - u.x : u.x), y0 + u.y));
+            }
+        // furniture stands clear of the seat, of every door and of the ways up and down
+        var keep = new HashSet<(int, int)> { d.Seat, (11, 0), (12, 0), (13, 0), (1, 0), (1, 1), (10, 0), (12, 10), (12, 9), (2, 10), (3, 10) };
+        foreach (var (dx, dy) in Four) keep.Add((d.Seat.x + dx, d.Seat.y + dy));
+        foreach (var ((v, x, y), k) in kinds) if (k is EdgeKind.Door or EdgeKind.None) { keep.Add((x, y)); keep.Add(v ? (x - 1, y) : (x, y - 1)); }
+        for (int x = 0; x < w; x++) for (int y = 0; y < h; y++)
+            if (stuff[x, y] != '.' && Solid(raw[x, y]) && raw[x, y] != 'p' && !keep.Contains((x, y)) && Util.Hash3(key + f, x * 16 + y, 0x0DD) % 100 >= 10)
+                _stuff[(x0 + Fx(x), y0 + y)] = stuff[x, y];
+        return s;
+    }
+    /// The furniture of the tower being planned, by atlas tile. Read by StampTower in the same build.
+    static readonly Dictionary<(int x, int y), char> _stuff = new();
+
+    /// The short way up: a ladder under the edge of a hole, and a gap in the rail over it.
+    static void Gap(Site s, Site u, int key)
+    {
+        var spots = new List<(int x, int y, int dx, int dy, uint h)>();
+        foreach (var t in s.Tiles)
+        {
+            var o = s.Over(t.x, t.y);
+            if (u.Contains(o.x, o.y) || t == s.Low || t == s.High || t.y >= s.Y + TowerD) continue;
+            foreach (var (dx, dy) in Four)
+            {
+                if (!u.Contains(o.x + dx, o.y + dy) || !s.Contains(t.x - dx, t.y - dy) || u.RegionAt(o.x + dx, o.y + dy) == 'b' || u.RegionAt(o.x + dx, o.y + dy) == 'S') continue;
+                if (s.RegionAt(t.x, t.y) is 'U' or 'S' || s.RegionAt(t.x - dx, t.y - dy) != s.RegionAt(t.x, t.y)) continue;
+                spots.Add((t.x, t.y, dx, dy, Util.Hash3(key, t.x * 64 + t.y, dx * 3 + dy)));
+            }
+        }
+        if (spots.Count == 0) return;
+        var p = spots.OrderBy(q => q.h).ThenBy(q => q.x * 100 + q.y).First();
+        s.Ladders.Add((p.x, p.y, p.dx, p.dy));
+        _stuff.Remove((p.x, p.y)); _stuff.Remove((p.x - p.dx, p.y - p.dy));
+        var up = s.Over(p.x + p.dx, p.y + p.dy); _stuff.Remove(up);
+        var e = p.dx != 0 ? (true, p.dx > 0 ? up.x : up.x + 1, up.y) : (false, up.x, p.dy > 0 ? up.y : up.y + 1);
+        u.Edges.RemoveAll(q => (q.vert, q.x, q.y) == e); u.Edges.Add((e.Item1, e.Item2, e.Item3, EdgeKind.None));
+    }
+
+    // ── laying it down ──────────────────────────────────────────────────────────────────────────────────
+
+    /// Every floor, its walls and its furniture, and the ladders' feet.
+    static void StampTower(Grid g, Site ground, HashSet<(int, int)> occupied)
+    {
+        foreach (var s in ground.Floors)
+        {
+            if (s != ground)
+            {
+                int rx = g.AddStorey(TowerX, TowerW, (wx, y) => s.Contains(wx - TowerX + s.X, y));
+                if (rx != s.X) throw new InvalidOperationException($"the floor lies at {rx}, planned at {s.X}");
+            }
+            foreach (var (v, x, y, k) in s.Edges) if (v) g.SetEdgeV(x, y, k); else g.SetEdgeH(x, y, k);
+            foreach (var t in s.Tiles)
+            {
+                if (!_stuff.TryGetValue(t, out char c) || occupied.Contains(t)) continue;
+                if (c == 'B') g.Barrel[t.x, t.y] = true; else g.Tiles[t.x, t.y] = c == 'o' ? TileType.LowCover : TileType.HighCover;
+            }
+            foreach (var l in s.Ladders) { occupied.Add((l.x, l.y)); occupied.Add((l.x - l.dx, l.y - l.dy)); }
+            foreach (var t in s.Tiles) occupied.Add(t);
+        }
+        _stuff.Clear();
+    }
+
+    /// The steps of every stair, and which way each ladder climbs.
+    static void RaiseTower(Grid g, Site ground, HashSet<(int x, int y)> taken)
+    {
+        foreach (var s in ground.Floors) RaiseStair(g, s, taken);
+    }
+
+    /// The last word on the finished building: every tile of it can be walked to and away from, and so it can with
+    /// the stairs shut and with the ladders shut. What stands beside a tile that is shut in goes; if that does not
+    /// help, what stands on its floor and the one below.
+    static void SettleTower(Grid g, Site ground, List<Unit> players)
+    {
+        if (players.Count == 0) return;
+        for (int pass = 0; pass < 8; pass++)
+        {
+            var bad = TowerTrouble(g, ground, players[0].X, players[0].Y, out var shut);
+            if (bad == null) return;
+            if (pass == 7) { TowersShut++; return; }
+            foreach (var s in ground.Floors)
+                foreach (var t in s.Tiles)
+                {
+                    if (pass < 4 ? !shut.Any(q => Math.Abs(q.x - t.x) + Math.Abs(q.y - t.y) == 1) : pass < 6 && s != bad && s.Upper != bad) continue;
+                    if (g.Tiles[t.x, t.y] is TileType.LowCover or TileType.HighCover || g.Barrel[t.x, t.y]) { g.Tiles[t.x, t.y] = TileType.Floor; g.Barrel[t.x, t.y] = false; g.SetCoverHp(t.x, t.y); }
+                }
+            TowersCleared++;
+        }
+    }
+
+    /// The first floor with a tile that cannot be reached or left, by all ways or without one kind. Null: none.
+    public static Site TowerTrouble(Grid g, Site ground, int fx, int fy, out List<(int x, int y)> tiles)
+    {
+        var steps = ground.Floors.Where(s => s.Upper != null).Select(s => s.High).ToHashSet();
+        var rungs = ground.Floors.SelectMany(s => s.Ladders).Select(l => (l.x, l.y, way: g.Ways[l.x, l.y])).ToList();
+        for (int leg = 0; leg < 3; leg++)                               // everything open, no stairs, no ladders
+        {
+            Func<int, int, bool> no = leg == 1 ? (x, y) => steps.Contains((x, y)) : null;
+            if (leg == 2) foreach (var r in rungs) g.Ways[r.x, r.y] = WayUp.None;      // the climb goes, the tile stays
+            var to = g.CostMap(fx, fy, no, out _, 99999); var back = g.CostMap(fx, fy, no, out _, 99999, toward: true);
+            if (leg == 2) foreach (var r in rungs) g.Ways[r.x, r.y] = r.way;
+            foreach (var s in ground.Floors)
+            {
+                tiles = s.Tiles.Where(t => g.IsFloor(t.x, t.y) && !(leg == 1 && steps.Contains(t)) && (to[t.x, t.y] < 0 || back[t.x, t.y] < 0)).ToList();
+                if (tiles.Count > 0) return s;
+            }
+        }
+        tiles = new(); return null;
+    }
+
+    // ── who stands where ────────────────────────────────────────────────────────────────────────────────
+
+    /// The jobs in a tower. `Site` is a floor here. The guard of what the squad came for first, then somebody on the
+    /// stairs, then the floors between, and whoever waits on the roof.
+    static List<PodJob> TowerJobs(Objective o, int n)
+    {
+        PodJob G(int f) => new(PodRole.Guard, f);
+        int top = n - 2, mid = Math.Max(1, (n - 1) / 2), low = 1;
+        var l = o == Objective.Sabotage
+            ? ChargeFloors(n).Select(G).Append(new(PodRole.Patrol, mid)).Append(new(PodRole.Reaction, n - 1)).ToList()
+            : new List<PodJob> { G(top), new(PodRole.Patrol, low), G(mid), new(PodRole.Reaction, n - 1), G(low), G(0) };
+        return l.Distinct().ToList();
+    }
+
+    /// The floors SABOTAGE puts its three charges on, the highest first.
+    public static int[] ChargeFloors(int n) => new[] { n - 2, (n - 1) / 2, n <= 4 ? 0 : 1 };
+}

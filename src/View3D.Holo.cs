@@ -163,7 +163,7 @@ public static partial class View3D
         int h = g.LevelAt(x, y);
         float top = TierH * h;
         // the near edge of a tile a ramp comes up to is open: the ramp draws that step
-        bool Ramped(int tx, int ty) => KnownRamp(g, tx, ty) && Grid.WayDir(g.Ways[tx, ty]) == (x - tx, y - ty) && g.Height[tx, ty] == h - 1;
+        bool Ramped(int tx, int ty) => KnownRamp(g, tx, ty) && Grid.WayDir(g.Ways[tx, ty]) == (x - tx, y - ty) && g.LevelAt(tx, ty) == h - 1;
         int H(int tx, int ty) => !g.InBounds(tx, ty) ? _pageFloor > 0 ? h - 1 : 0 : Vision.At(tx, ty) == Vision.Unseen ? h : g.LevelAt(tx, ty);
         float Lo(int nh) => _pageFloor > 0 ? top - SlabT : TierH * nh;             // a floor is a slab, not a block
         var e = ToCam;
@@ -177,7 +177,7 @@ public static partial class View3D
         if (!wire && _holoPass != HoloLines)
         {
             Color F(float t) => _holoPass == HoloDepth ? col : Fade(col, FillA * t);
-            if (!KnownRamp(g, x, y)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.62f + 0.17f * h : 0.8f)));
+            if (!KnownRamp(g, x, y)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.62f + 0.17f * Shade(h) : 0.8f)));
             foreach (var s in sides)
             {
                 int nh = H(x + s.dx, y + s.dy);

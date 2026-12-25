@@ -37,9 +37,10 @@ public partial class Game
     /// mode. The Grid is re-made when the size changes (its dimensions are read-only).
     void ApplyBoardCurve(int mission)
     {
+        bool tower = Mode == GameMode.Campaign && Mission.TowerFloors(mission, Objective, _run?.MapSeed ?? 0) > 0;
         if (BoardCurve)
         {
-            var (w, h) = Mode == GameMode.Campaign
+            var (w, h) = tower ? (Mission.TowerBoardW, Mission.TowerBoardH) : Mode == GameMode.Campaign
                 ? Run.BoardFor(mission, Objective, _run?.MapSeed ?? 0)
                 : (Cfg.HomeW, Cfg.HomeH);
             int tile = (w == Cfg.HomeW && h == Cfg.HomeH) ? Cfg.HomeTile : 0;
@@ -97,6 +98,7 @@ public partial class Game
         int sy = Objective == Objective.Sabotage && SabotageSites.Count > 0
             ? (int)Math.Round(SabotageSites.Average(t => t.y))
             : Terminal.y;
+        if (MainSite is { Tower: true }) { EvacZone.AddRange(MainSite.Floors.Last().Pad()); return; }
         bool bottom = sy < Grid.H / 2;          // objective in the top half -> extract bottom-right
         for (int k = 0; k < 4; k++)
         {
@@ -325,6 +327,7 @@ public partial class Game
     {
         var list = new List<(int x, int y)>();
         if (EvacZone.Count == 0) return list;
+        if (Atlas.Tall && MainSite is { Tower: true }) return TowerArrivals();
         bool east = EvacZone.Average(t => t.x) >= Grid.W / 2.0;
         for (int x = 0; x < Grid.W; x++)
             for (int y = 0; y < Grid.H; y++)
@@ -354,7 +357,7 @@ public partial class Game
         int want = Math.Min(1 + (Heat.On ? Pairs : heat >= 4 ? 1 : 0), WithdrawalCap - WithdrawalSpawned);
         var tiles = WithdrawalTiles();
         int depth = Mission.DepthFor(_run?.Mission ?? 1);
-        int got = 0;
+        int got = 0, came = 0;
         while (got < want && tiles.Count > 0 && AliveEnemies().Count < 12)
         {
             int i = Util.RandInt(0, tiles.Count - 1);
@@ -366,14 +369,15 @@ public partial class Game
             Stats.RecordSpawn(e.Cls, Combat.MissionFaction != Faction.None);
             Enemies.Add(e);
             Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
-            got++;
+            got++; came = Grid.FloorAt(x);
         }
         if (got == 0) return;
         WithdrawalSpawned += got;
         RefreshCombatRoster();
         Stats.RecordReinforce(got);
         Audio.Cue(Audio.GameEvent.Reinforce, foe: true);
-        ShowBanner(got == 1 ? "HOSTILE INBOUND - EXTRACTION SIDE" : $"{got} HOSTILES INBOUND - EXTRACTION SIDE", true,
+        string where = Atlas.Tall ? View3D.FloorName(came) : "EXTRACTION SIDE";
+        ShowBanner(got == 1 ? $"HOSTILE INBOUND - {where}" : $"{got} HOSTILES INBOUND - {where}", true,
                    Audio.CueFor(Audio.GameEvent.Reinforce));
         BannerSub = WithdrawalSpawned >= WithdrawalCap ? "that's all of them - get out" : "the longer the walk, the more of them";
     }

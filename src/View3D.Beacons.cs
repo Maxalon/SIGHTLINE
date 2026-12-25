@@ -23,7 +23,7 @@ public static partial class View3D
     static List<Beacon> Beacons(Game g)
     {
         var l = new List<Beacon>();
-        static string Upstairs(int x, string note) => Atlas.Floor(x) == 0 ? note : note == null ? "UPSTAIRS" : "UPSTAIRS  " + note;
+        static string Upstairs(int x, string note) => Atlas.Floor(x) == 0 ? note : note == null ? FloorName(Atlas.Floor(x)) : FloorName(Atlas.Floor(x)) + "  " + note;
         void Add(float x, float y, string s, string note, Color c, bool arrow = false, bool minor = false) =>
             l.Add(new Beacon { At = new Vector2(x + 0.5f - (int)x + Atlas.X((int)x), y + 0.5f), X = (int)x, Y = (int)y, Label = s, Note = Upstairs((int)x, note), Ink = c, ArrowOnly = arrow, Minor = minor });
 
@@ -71,7 +71,7 @@ public static partial class View3D
     }
 
     /// The part of the frame the board owns: clear of the roster, the bars and the log.
-    static Rectangle BoardView => new(196, Cfg.HudTopInset + 26, Cfg.ScreenW - 196 - 40, Cfg.ScreenH - Cfg.HudTopInset - Cfg.HudBotInset - 52);
+    static Rectangle BoardView => new(196, Cfg.HudTopInset + 26, Cfg.ScreenW - 196 - (Atlas.Tall ? 212 : 40), Cfg.ScreenH - Cfg.HudTopInset - Cfg.HudBotInset - 52);
 
     static void DrawBeacons(Game g, Camera3D cam)
     {
@@ -81,6 +81,7 @@ public static partial class View3D
         foreach (var b in Beacons(g))
         {
             int tx = b.X, ty = b.Y;
+            if (b.Minor && Atlas.Tall && Atlas.Floor(tx) != Floor) continue;       // the section has it
             var w = new Vector3(b.At.X, GroundY(g.Grid, tx, ty) + 0.05f, b.At.Y);
             var p = ToScreen(w, cam);
             if (!Raylib.CheckCollisionPointRec(p, view)) { if (!(b.Minor && b.Ink.Equals(Pal.Good))) EdgeArrow(g, b, p, view); continue; }     // done: nowhere to go
@@ -150,7 +151,7 @@ public static partial class View3D
         Arrow(p, view, b.Ink, b.Minor ? 8f : 11f, out var at, out var dir);
         var from = g.Selected ?? g.Players.Find(u => u.Alive);
         int far = from == null ? 0 : (int)MathF.Round(Util.TileDist(from.X, from.Y, b.X, b.Y));
-        string note = far == 0 ? "OFF VIEW" : $"{far} TILES" + (Atlas.Floor(b.X) > 0 && b.Label != from.Name ? "  UPSTAIRS" : "");
+        string note = far == 0 ? "OFF VIEW" : $"{far} TILES" + (Atlas.Floor(b.X) > 0 && b.Label != from.Name ? "  " + FloorName(Atlas.Floor(b.X)) : "");
         var m = Cfg.Measure(b.Label, 13, 1f); var n = Cfg.Measure(note, 12, 1f);
         float wd = MathF.Max(m.X, n.X), h = m.Y + n.Y;
         var o = at - dir * (18f + MathF.Abs(dir.X) * wd * 0.5f + MathF.Abs(dir.Y) * h * 0.5f);

@@ -59,7 +59,8 @@ public static partial class Mission
         if (shape == DeployEnvelop && PendingObjective != Objective.Decapitate) return;    // they are the ring around the squad
         var pods = enemies.Where(e => e.PodId >= 0).GroupBy(e => e.PodId).ToDictionary(k => k.Key, k => k.ToList());
         bool finale = missionNum >= Run.MaxMissions && PendingObjective == Objective.Decapitate;
-        var jobs = Jobs(PendingObjective, sites.Count, finale);
+        var tower = sites[0].Tower ? sites[0].Floors.ToList() : null;
+        var jobs = tower != null ? TowerJobs(PendingObjective, tower.Count) : Jobs(PendingObjective, sites.Count, finale);
         bool FarFrom(int x, int y, int d) => players.All(p => p.IsVip || Util.TileDist(p.X, p.Y, x, y) >= d);
         float Hold(List<Unit> pod) => pod.Average(e => (Ai.HoldsDistance(e) ? 4f : 0f) + (e.Mobility <= 0 ? 6f : 0f) - e.Mobility * 0.5f);
         int hvtPod = PendingObjective == Objective.Decapitate ? HvtPick(enemies)?.PodId ?? -1 : -1;
@@ -69,14 +70,15 @@ public static partial class Mission
         {
             var job = j < jobs.Count ? jobs[j] : new PodJob(PodRole.Patrol, 0);
             int off = job.Site == 0 ? GuardStandoff - 2 : GuardStandoff;
-            if (job.Role == PodRole.Guard && !FarFrom(sites[job.Site].Centre.x, sites[job.Site].Centre.y, off + 1)) job = new(PodRole.Patrol, job.Site);
+            if (tower == null && job.Role == PodRole.Guard && !FarFrom(sites[job.Site].Centre.x, sites[job.Site].Centre.y, off + 1)) job = new(PodRole.Patrol, job.Site);
             int pod = j == 0 && left.Contains(hvtPod) ? hvtPod
                 : job.Role == PodRole.Guard ? left.OrderByDescending(k => Hold(pods[k])).ThenBy(k => k).First()
                 : left.OrderBy(k => Hold(pods[k])).ThenBy(k => k).First();
             left.Remove(pod);
             var units = pods[pod].OrderByDescending(e => pod == hvtPod && e == HvtPick(enemies)).ToList();
             if (Answers.Reach(units[0].Answer) < 99) units = units.OrderByDescending(e => e.Cls is "SHIELD" or "MEDIC").ToList();
-            var seats = job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, FarFrom, off)
+            var seats = tower != null && j < jobs.Count ? Posts(g, tower[job.Site], units.Count, occupied, FarFrom, job.Site == 0 ? GuardStandoff : 0, Answers.Reach(units[0].Answer))
+                : job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, FarFrom, off)
                                                   : Camp(g, sites, job, j, units.Count, occupied, exit, FarFrom, Math.Min(4, Answers.Reach(units[0].Answer)));
             if (seats.Count < units.Count) continue;                       // no room: it stays where it was dropped
             PodJobs[pod] = job;

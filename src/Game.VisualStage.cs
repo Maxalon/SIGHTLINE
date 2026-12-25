@@ -20,6 +20,10 @@ public partial class Game
     ///   up         the first soldier on the balcony of a floor, one under it, a hostile up there and one outside
     ///   inside     the squad on the ground of that building, that hostile over it    street  outside, a hostile on the balcony
     ///   stair ladder   points at a tile upstairs from the foot of either    floor0 floor1   holds the picture on that floor
+    ///   at<n> foe<n>   a tower: the squad on that floor, the next pod on that floor    text   prints the board
+    ///   way<n>     a tower: the squad by the stair up from that floor, pointing at its foot
+    ///   peek<n>    a tower: the first soldier at the edge of a hole in that floor, a pod in sight on the floor below
+    ///   chase<n>   a tower: the squad on that floor, a pod that knows it at the foot of the stair below, and the enemy turn begins
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -210,7 +214,63 @@ public partial class Game
                 View3D.Observe(this);
                 break;
             }
-            case "floor0": case "floor1": View3D.FloorPin = s[^1] - '0'; break;
+            case "text": Console.WriteLine(BoardText()); break;
+            case ['f', 'l', 'o', 'o', 'r', _]: View3D.FloorPin = s[^1] - '0'; break;
+            case ['p', 'e', 'e', 'k', _]:
+            {
+                StageOne("at" + s[^1]); int n9 = s[^1] - '0';
+                if (MainSite is not { Tower: true } b || n9 < 1 || b.Floors.ElementAtOrDefault(n9) is not { } u) break;
+                var under = b.Floors.ElementAt(n9 - 1).Tiles.Where(q => Grid.IsFloor(q.x, q.y)).ToList();
+                List<(int x, int y)> Sees((int x, int y) q) => under.Where(t => Grid.CanSee(q.x, q.y, t.x, t.y) && Util.TileDist(q.x, q.y, t.x, t.y) <= Vision.BaseSight).ToList();
+                var rim = u.Tiles.Where(q => Grid.IsFloor(q.x, q.y) && q.y < u.Y + Mission.TowerD && UnitAt(q.x, q.y) == null).OrderByDescending(q => Sees(q).Count).ThenBy(q => q.x * 100 + q.y).First();
+                StagePut(squad[0], rim.x, rim.y); var at = Sees(rim).OrderBy(t => Util.TileDist(t.x, t.y, rim.x, rim.y)).ToList(); var pod = Pod();
+                for (int i = 0; i < pod.Count && at.Count > 0; i++) { var t = at[Math.Min(at.Count - 1, i * at.Count / pod.Count + 2)]; at.Remove(t); StagePut(pod[i], t.x, t.y); pod[i].Alert = AlertLevel.Alert; }
+                View3D.Observe(this); break;
+            }
+            case ['c', 'h', 'a', 's', 'e', _]:
+            {
+                StageOne("at" + s[^1]); int n9 = s[^1] - '0'; BriefLines = null;
+                if (MainSite is not { Tower: true } b || n9 < 1 || b.Floors.ElementAtOrDefault(n9 - 1) is not { } low) break;
+                var by = Grid.CostMap(low.Foot.x, low.Foot.y, null, out _, 99999); var pod = Pod();
+                var spots = low.Tiles.Where(q => Grid.IsFloor(q.x, q.y) && by[q.x, q.y] >= 0 && UnitAt(q.x, q.y) == null).OrderBy(q => by[q.x, q.y]).ThenBy(q => q.x * 100 + q.y).ToList();
+                for (int i = 0; i < pod.Count; i++) { StagePut(pod[i], spots[i].x, spots[i].y); pod[i].Alert = AlertLevel.Alert; }
+                SquadConcealed = false; foreach (var p in squad) Learn(pod[0].PodId, p, p.X, p.Y);
+                View3D.Observe(this); Selected = squad[0]; RecomputeMoveCost(); View3D.CheckFloors(this); EndPlayerTurn(); break;
+            }
+            case ['w', 'a', 'y', _]:
+            {
+                if (MainSite is not { Tower: true } b || b.Floors.ElementAtOrDefault(s[^1] - '0') is not { Upper: not null } u) { Console.WriteLine("STAGE no stair here"); break; }
+                StageOne("at" + s[^1]);
+                var by = Grid.CostMap(u.Foot.x, u.Foot.y, null, out _, 99999);
+                var spots = u.Tiles.Where(q => Grid.IsFloor(q.x, q.y) && by[q.x, q.y] >= 6).OrderBy(q => by[q.x, q.y]).ThenBy(q => q.x * 100 + q.y).ToList();
+                for (int i = 0; i < squad.Count; i++) StagePut(squad[i], spots[i * 2].x, spots[i * 2].y);
+                View3D.Observe(this); _stageTile = u.Foot;
+                break;
+            }
+            case ['a', 't', _] or ['f', 'o', 'e', _]:       // a tower: the squad where the stair arrives on that floor, or the next pod there, by its seat
+            {
+                if (MainSite is not { Tower: true } b) { Console.WriteLine("STAGE no tower here"); break; }
+                var u = b.Floors.ElementAtOrDefault(s[^1] - '0') ?? b.Floors.Last();
+                var used9 = new HashSet<(int x, int y)>();
+                if (s[0] == 'a')
+                {
+                    foreach (var q in b.Floors) { StageWalk(q == b ? q.Foot : (q.Doors[0].x, q.Doors[0].y), 0); if (q == u) break; }
+                    var reach = Grid.CostMap(squad[0].X, squad[0].Y, null, out _, 99999); used9.Clear();
+                    foreach (var p in squad)
+                    {
+                        var o = u.Tiles.Where(t => Grid.IsFloor(t.x, t.y) && reach[t.x, t.y] >= 0 && !u.OnStair(t.x, t.y) && UnitAt(t.x, t.y) == null && !used9.Contains(t) && Util.ChebyDist(t.x, t.y, u.Doors[0].x, u.Doors[0].y) >= 2)
+                            .OrderBy(t => reach[t.x, t.y]).ThenBy(t => t.x * 100 + t.y).ElementAtOrDefault(4 + used9.Count * 3); used9.Add(o); StagePut(p, o.x, o.y);
+                    }
+                }
+                else
+                {
+                    var pod = Enemies.Where(e => e.Alive && e.Alert != AlertLevel.Alert).GroupBy(e => e.PodId).FirstOrDefault()?.ToList(); if (pod == null) break;
+                    var spots = u.Tiles.Where(t => Grid.IsFloor(t.x, t.y) && UnitAt(t.x, t.y) == null && Util.ChebyDist(t.x, t.y, squad[0].X, squad[0].Y) >= 4)
+                        .OrderBy(t => Grid.FloorAt(t.x) == Grid.FloorAt(squad[0].X) || squad.Any(p => Grid.CanSee(p.X, p.Y, t.x, t.y)) ? 0 : 1).ThenBy(t => Util.TileDist(t.x, t.y, squad[0].X, squad[0].Y)).ThenBy(t => t.x * 100 + t.y).Where((_, i) => i % 5 == 0).ToList();
+                    for (int i = 0; i < pod.Count && i < spots.Count; i++) { pod[i].Alert = AlertLevel.Alert; StagePut(pod[i], spots[i].x, spots[i].y); }
+                }
+                View3D.Observe(this); break;
+            }
             case "carry": if (HasLoot) Carrier = squad[0]; break;
         }
     }

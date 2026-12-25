@@ -467,6 +467,7 @@ public partial class Game
     {
         using var _t = Truth();   // the button's own answer, never the bot's view
         return HasBeaconAction && !BeaconPlanted && u != null && u.Team == Team.Player && !u.IsVip
+           && !(Atlas.Tall && Grid.FloorAt(u.X) < Atlas.Top)       // a bird lands on a roof, not on a landing
            && u.CanAct && Grid.IsFloor(u.X, u.Y) && !EvacZone.Contains((u.X, u.Y))
            // the strict far-third + cold-LZ gate applies to BOTH asset-walk objectives (Escort, and
            // Rescue once freed — HasBeaconAction only admits Rescue in the freed state): their win
@@ -995,7 +996,10 @@ public partial class Game
             When = g => g.Grid.Levels && Soldiers(g).Any(p => g.MoveCost != null && g.Selected == p && g.HighGroundNear()) },
         new FieldTip { Bit = 16, Prio = 11, Code = "UPSTAIRS",
             Text = "THIS BUILDING HAS A FLOOR UPSTAIRS. [PageUp] and [PageDown], or a click on the floor switch at the top right, choose the floor you look at and move on. The stair inside and the ladder outside both lead up; the windows look down on the street.",
-            When = g => View3D.TopFloor > 0 && g.Selected != null && g.Sites.Any(s => s.Upper != null && s.Tiles.Any(t => Util.ChebyDist(t.x, t.y, g.Selected.X, g.Selected.Y) <= 6)) },
+            When = g => View3D.TopFloor == 1 && g.Selected != null && g.Sites.Any(s => s.Upper != null && s.Tiles.Any(t => Util.ChebyDist(t.x, t.y, g.Selected.X, g.Selected.Y) <= 6)) },
+        new FieldTip { Bit = 17, Prio = 12, Code = "TOWER",
+            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: the stair inside is hidden, the ladders on the south front are quick to find and in plain view. You see one floor at a time; through a hole in it, the next.",
+            When = g => Atlas.Tall && g.Selected != null },
     };
 
     /// Raised ground the selected soldier can reach now.
@@ -1123,6 +1127,7 @@ public partial class Game
                                  finale ? Run.FinaleKitClause(kf) : null);
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
         if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
+        if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); }
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
         // (brief C4 / DESIGN.md 3.B "don't spring state changes with no warning"), so the one card
@@ -5527,7 +5532,8 @@ public partial class Game
             // coordinates for the flat placement and console coordinates for the table one. One
             // call converts; the hit-test below is unchanged and does not know which it got.
             var mBar = Surface.PointerIn(Surface.Slot.ActionBar, m);
-            if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { ChangeFloor(1, wrap: true); return; }
+            if (View3D.SectionAt(m) is >= 0 and var row) { View3D.LookAt(row); return; }      // a tower: the row is the floor
+            if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { if (!Atlas.Tall) ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
             foreach (var c in Hud.RosterChips)
@@ -7130,6 +7136,8 @@ public partial class Game
         var lane = rim == 2 || rim == 3
             ? Enumerable.Range(0, Grid.W).OrderBy(_ => Util.RandF()).ToList()
             : rows;
+        var stairs = Atlas.Tall && MainSite is { Tower: true } ? new Queue<(int x, int y)>(TowerArrivals().OrderBy(_ => Util.RandF())) : null;
+        (int x, int y) sign = (Grid.W - 2, 0);
         foreach (int t in lane)
         {
             if (added >= want || AliveEnemies().Count >= cap) break;
@@ -7142,6 +7150,7 @@ public partial class Game
                 case 3:  x = t; y = Grid.H - 2; x2 = t; y2 = Grid.H - 1; break;        // south
                 default: x = Grid.W - 2; y = t; x2 = Grid.W - 1; y2 = t; break;        // east (today)
             }
+            if (stairs != null) { if (stairs.Count == 0) break; (x, y) = (x2, y2) = stairs.Dequeue(); if (added == 0) sign = (x, y); }
             if (!Grid.IsFloor(x, y) || IsOccupiedByOther(x, y, null))
             {
                 x = x2; y = y2;
@@ -7160,7 +7169,7 @@ public partial class Game
         // FUL-4: seal the wave's morale snapshot (the _podOrig pattern SetupMission uses for the
         // initial force) — one pod per wave, sized to what ACTUALLY landed under the cap.
         if (podded && added > 0) { _podOrig[_nextWavePod] = added; _nextWavePod++; }
-        if (added > 0) { Fx.AtPlace(() => Fx.PopText(Util.TileCenter(Grid.W - 2, 0) + new Vector2(0, -10), label, Pal.Foe, 20f)); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); }
+        if (added > 0) { Fx.AtPlace(() => Fx.PopText(Util.TileCenter(sign.x, sign.y) + new Vector2(0, -10), label, Pal.Foe, 20f)); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); }
         // C3: every mid-mission body, whatever spawned it, lands on this one counter. EnemiesStart
         // is the DEPLOY force only, so without this the report cannot tell a mission that beat six
         // hostiles from one that beat six and then six more.

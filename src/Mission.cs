@@ -512,6 +512,7 @@ public static partial class Mission
         // the finale's relays are charge sites, but the mission is still a hunt: same shape, same bodies
         bool relays = PendingRooms != null && PendingObjective == Objective.Decapitate;
         int shape = DeployFor(DeckSeed, missionNum, EnvelopLegal(evac, terminal, relays ? null : sabotage));
+        if (PendingRooms is { Count: > 0 } tall && tall[0].Tower) shape = 0;       // the squad comes up the street, always
         AppliedDeploy = shape;
         // P26: the ARENA owns where the squad STANDS when it declared a 'P' table; the deployment
         // SHAPE still owns where the force comes from (AppliedDeploy stays published, so pod

@@ -104,7 +104,8 @@ public partial class Game
     // ── GUN BATTERY ──
     /// Whom the gun can shell: with its spotter up, everyone the pod sees; without, only those it sees itself.
     public bool GunSees(Unit gun, Unit p) => gun.Answer != AnswerKind.Battery || Grid.CanSee(gun.X, gun.Y, p.X, p.Y)
-        || Enemies.Any(s => s.Answer == AnswerKind.Battery && s.Cls == "SPOTTER" && s.PodId == gun.PodId && Able(s));
+        || !(Atlas.Tall && Grid.FloorAt(gun.X) != Grid.FloorAt(p.X))          // no shell goes through a floor of a tower
+        && Enemies.Any(s => s.Answer == AnswerKind.Battery && s.Cls == "SPOTTER" && s.PodId == gun.PodId && Able(s));
     /// Shells look for those who stayed where they were.
     public static float ShellPull(Unit gun, Unit p) => gun.Answer == AnswerKind.Battery && !p.MovedThisTurn ? 1.5f : 0f;
 

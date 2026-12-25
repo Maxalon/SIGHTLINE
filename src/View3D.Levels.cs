@@ -67,10 +67,10 @@ public static partial class View3D
         int x = Util.Clamp((int)MathF.Floor(wx), 0, g.W - 1), y = Util.Clamp((int)MathF.Floor(wz), 0, g.H - 1);
         float At(int tx, int ty)
         {
-            if (floor > 0 && g.Under(tx, ty, floor) is var t && t.x >= g.W) return TierH * g.LevelAt(t.x, ty);
-            return TierH * g.Height[tx, ty] + (g.IsRamp(tx, ty) ? SlopeAt(tx, ty) : 0f);
+            if (floor > 0 && g.Under(tx, ty, floor) is var t && t.x >= g.W) return TierH * g.LevelAt(t.x, ty) + (g.IsRamp(t.x, ty) ? SlopeAt(t.x, tx, ty) : 0f);
+            return TierH * g.Height[tx, ty] + (g.IsRamp(tx, ty) ? SlopeAt(tx, tx, ty) : 0f);
         }
-        float SlopeAt(int tx, int ty) { var (dx, dy) = Grid.WayDir(g.Ways[tx, ty]); return TierH * Util.Clamp(0.5f + (wx - tx - 0.5f) * dx + (wz - ty - 0.5f) * dy, 0f, 1f); }
+        float SlopeAt(int c, int tx, int ty) { var (dx, dy) = Grid.WayDir(g.Ways[c, ty]); return TierH * Util.Clamp(0.5f + (wx - tx - 0.5f) * dx + (wz - ty - 0.5f) * dy, 0f, 1f); }
         float h = At(x, y); if (!g.Levels) return h;
         const float Ease = 0.28f;
         float fx = wx - x, fz = wz - y; int nx = x + (fx < 0.5f ? -1 : 1), ny = y + (fz < 0.5f ? -1 : 1);
@@ -134,14 +134,16 @@ public static partial class View3D
 
     // ── Ramps and ladders ────────────────────────────────────────────────────────────────────
     /// How strongly a level glows. Absolute, so nothing about the board's highest ground shows anywhere else.
-    static Color LevelInk(int h) => Pal.Mix(Pal.Mix(HS.Ground, HS.Key, h >= 2 ? 0.85f : 0.62f), HS.Glow, h switch { 1 => 0.08f, 2 => 0.55f, _ => 0.95f });
+    /// In a tower every floor has the ink of the first one: the picture shows one at a time.
+    static int Shade(int h) => Atlas.Tall && h >= 4 ? 2 + h % 2 : h;
+    static Color LevelInk(int h) => h != Shade(h) ? LevelInk(Shade(h)) : Pal.Mix(Pal.Mix(HS.Ground, HS.Key, h >= 2 ? 0.85f : 0.62f), HS.Glow, h switch { 1 => 0.08f, 2 => 0.55f, _ => 0.95f });
 
     /// The body of a raised tile: opaque, so a hill is ground and not a cage, remembered or in sight, and paler
     /// with every level.
     static void SolidGround(Grid g, int x, int y, Color plate)
     {
         bool ramp = g.IsRamp(x, y); int h = g.LevelAt(x, y);
-        float lv = h + (ramp ? 0.5f : 0f);
+        float lv = Shade(h) + (ramp ? 0.5f : 0f);
         var ink = LevelInk(Math.Max(1, h));
         Color top = Pal.Mix(plate, ink, 0.05f + 0.065f * lv), face = Pal.Mix(Pal.Mix(plate, Pal.Bg, 0.45f), ink, 0.07f);
         SurfaceQuad(g, x, y, -0.004f, 0f, top);
@@ -161,7 +163,7 @@ public static partial class View3D
     static void RampTile(Grid g, int x, int y, Color col, bool wire)
     {
         var (dx, dy) = Grid.WayDir(g.Ways[x, y]);
-        float lo = TierH * g.Height[x, y], hi = lo + TierH;
+        float lo = TierH * g.LevelAt(x, y), hi = lo + TierH;
         Vector3 P(float along, float across, float h) => new(x + 0.5f + dx * along - dy * across, h, y + 0.5f + dy * along + dx * across);
         float Y(float along) => lo + TierH * (along + 0.5f);
         bool Mate(int s) => g.InBounds(x - dy * s, y + dx * s) && g.Ways[x - dy * s, y + dx * s] == g.Ways[x, y] && g.Height[x - dy * s, y + dx * s] == g.Height[x, y] && Vision.At(x - dy * s, y + dx * s) != Vision.Unseen;
@@ -217,7 +219,7 @@ public static partial class View3D
         var gr = g.Grid;
         if (!gr.Levels || !gr.InBounds(x, y) || Vision.At(x, y) == Vision.Unseen || !gr.IsFloor(x, y)) return null;
         int h = gr.LevelAt(x, y); var s = g.Selected;
-        if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? "UPSTAIRS" : $"LEVEL {h}";
+        if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}";
         int from = gr.LevelAt(s.X, s.Y);
         bool ramp = false, ladder = false; int drop = 0;
         var at = (x: s.X, y: s.Y);
@@ -237,10 +239,10 @@ public static partial class View3D
         if (g.PathPreview.Count == 0 && s != null && (x, y) == (s.X, s.Y)) how = null;
         // the foot of a way to a floor that is not in view: say where it goes and how to look
         var (wdx, wdy) = Grid.WayDir(gr.WayAt(x, y));
-        if (gr.Slab != null && gr.WayAt(x, y) != WayUp.None && gr.InBounds(x + wdx, y + wdy) && Floor == 0 && gr.FloorAt(x) == 0
-            && (gr.Up[x + wdx, y + wdy] > 0 || gr.Up[x, y] == 0 && StairOf(g, x, y))) return (gr.IsRamp(x, y) ? "STAIR" : "LADDER") + " TO UPSTAIRS  [PAGE UP] TO LOOK";
+        if (gr.Slab != null && gr.WayAt(x, y) != WayUp.None && gr.InBounds(x + wdx, y + wdy) && (Floor == 0 && gr.FloorAt(x) == 0 || Atlas.Tall && gr.FloorAt(x) == Floor)
+            && (gr.Up[x + wdx, y + wdy] > 0 || gr.Up[x, y] == 0 && StairOf(g, x, y))) return (gr.IsRamp(x, y) ? "STAIR" : "LADDER") + $" TO {FloorName(gr.FloorAt(x) + 1)}  [PAGE UP] TO LOOK";
         if (h == 0 && how == null) return null;
-        return (h == 0 ? "GROUND" : gr.FloorAt(x) > 0 ? "UPSTAIRS" : $"LEVEL {h}") + (how == null ? "" : "  " + how);
+        return (h == 0 ? "GROUND" : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}") + (how == null ? "" : "  " + how);
     }
 
     static bool StairOf(Game g, int x, int y) => g.SiteAt(x, y) is { } b && b.OnStair(x, y);

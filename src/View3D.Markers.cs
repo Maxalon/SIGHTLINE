@@ -499,7 +499,7 @@ public static partial class View3D
     {
         foreach (var (u, s) in _seen)
         {
-            if (u.Alive && Vision.Shows(u)) continue;
+            if (u.Alive && Vision.Shows(u) || Atlas.Tall && g.FloorAt(s.X) != Floor) continue;      // the section has the other floors
             var w = TileWorld(s.X, s.Y, GroundY(g, s.X, s.Y) + 0.05f);
             var ink = Pal.Mix(s.Alert == AlertLevel.Alert ? Pal.Foe : DormantInk, Pal.TxtDim, 0.35f);
             Vector3 Map(Vector2 v) { var p = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(p.X, p.Y, 0); }

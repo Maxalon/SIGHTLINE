@@ -11,7 +11,7 @@ public partial class Game
     /// This mission's sites, main first. Empty on 18x11, outside the campaign, and with the lever off.
     public List<Mission.Site> Sites = new();
     public Mission.Site MainSite => Sites.Count > 0 ? Sites[0] : null;
-    public Mission.Site SiteAt(int x, int y) => Sites.FirstOrDefault(s => s.Contains(x, y) || s.Upper != null && s.Upper.Contains(x, y));
+    public Mission.Site SiteAt(int x, int y) => Sites.FirstOrDefault(s => s.Floors.Any(f => f.Contains(x, y)));
 
     bool RoomsLive => Mission.Rooms && Edges.Enabled && BigBoard && Mode == GameMode.Campaign;
     bool FinaleHunt => Mode == GameMode.Campaign && _run.Mission >= Run.MaxMissions && Objective == Objective.Decapitate;
@@ -23,6 +23,8 @@ public partial class Game
         Sites = new(); Mission.PendingRooms = null; Mission.PodJobs.Clear();
         _relays = false; _wardFell = 0; _failing = false; _shell = false; _wardBacks = 0; ClearRelight();
         if (!RoomsLive) return plan;
+        if (Mission.TowerFloors(n, Objective, _run.MapSeed) is var floors && floors > 0 && (Grid.W, Grid.H) == (Mission.TowerBoardW, Mission.TowerBoardH))
+            return PlanTower(n, floors);
         bool envelop = Objective is Objective.Eliminate or Objective.Decapitate or Objective.Defend;
         Sites = Mission.PlanRooms(_run.MapSeed, n, Objective, Grid.W, Grid.H, BiomeIndex,
                                   Mission.DeployFor(Mission.DeckSeed, n, envelop), FinaleHunt, _run.CheckpointUsed);
@@ -46,6 +48,50 @@ public partial class Game
             default: plan.Valid = false; break;
         }
         return plan;
+    }
+
+    /// The one place of this mission is a tower: the task high up, the way out on the roof.
+    Mission.SitePlan PlanTower(int n, int floors)
+    {
+        Sites = Mission.PlanTower(_run.MapSeed, n, Objective, floors, _run.CheckpointUsed);
+        Mission.PendingRooms = Sites; Mission.PendingObjective = Objective;
+        var all = MainSite.Floors.ToList(); var goal = MainSite.Goal;
+        var plan = new Mission.SitePlan { Layout = -1, GateSpent = true, Valid = true, Sabotage = new(), Evac = new(), Spawns = Array.Empty<(int, int)>(), Anchors = Array.Empty<(int, int)>() };
+        switch (Objective)
+        {
+            case Objective.Hack: plan.Terminal = goal; plan.ArenaTerminal = true; break;
+            case Objective.Rescue: case Objective.Steal: plan.Captive = goal; plan.ArenaCaptive = true; break;
+            case Objective.Sabotage: foreach (int f in Mission.ChargeFloors(all.Count)) plan.Sabotage.Add(all[f].Seat); plan.ArenaSabotage = true; break;
+        }
+        plan.Evac.AddRange(all[^1].Pad()); plan.ArenaEvac = true;
+        return plan;
+    }
+
+    /// What the briefing says about a tower: which floor, and where the way out is. Null without one.
+    string TowerBrief()
+    {
+        if (!Atlas.Tall || MainSite is not { Tower: true }) return null;
+        static string Name(int f) => f == 0 ? "the ground floor" : f == Atlas.Top ? "the roof" : $"floor {f}";
+        string On(int x) => Name(Grid.FloorAt(x));
+        string task = HasTerminal ? $"The terminal is on {On(Terminal.x)}" : HasLoot ? $"What you came for is on {On(LootTile.x)}" : HasHvt && Hvt != null ? $"The target is on {On(Hvt.X)}"
+            : Vip != null && Grid.FloorAt(Vip.X) > 0 ? $"The captive is on {On(Vip.X)}"
+            : HasSabotage ? "The charges go on " + string.Join(", ", SabotageSites.Select(s => Grid.FloorAt(s.x)).OrderBy(f => f).Select(Name)) : "They are spread over the floors";
+        return "THE TOWER — " + task + (EvacZone.Concat(PendingEvac).Any(t => Grid.FloorAt(t.x) == Atlas.Top) ? ", the way out is on the roof" : "") + ". Stairs are hidden, ladders are not";
+    }
+
+    /// Where hostiles who arrive later come into a tower: up behind the squad, a floor below its lowest soldier, on
+    /// ground nobody sees and a walk away. While somebody is still in the street or the lobby: up the street.
+    List<(int x, int y)> TowerArrivals()
+    {
+        var squad = Players.Where(p => p.Alive && !p.Downed && !p.IsVip).ToList(); if (squad.Count == 0) squad = Players.Where(p => p.Alive).ToList();
+        if (squad.Count == 0) return new();
+        int f = Math.Max(0, squad.Min(p => Grid.FloorAt(p.X)) - 1);
+        var walk = squad.Select(p => Grid.CostMap(p.X, p.Y, null, out _, 99999, toward: true)).ToList();
+        List<(int x, int y)> From(int floor) => Enumerable.Range(0, Grid.AW * Grid.H).Select(k => (x: k % Grid.AW, y: k / Grid.AW)).Where(t => Grid.FloorAt(t.x) == floor
+            && Grid.IsFloor(t.x, t.y) && (floor > 0 || t.x == 0 || t.y == 0 || t.x == Grid.W - 1 || t.y == Grid.H - 1)
+            && !IsOccupiedByOther(t.x, t.y, null) && walk.All(w => w[t.x, t.y] >= 16) && !SquadSeesTile(t.x, t.y)).ToList();
+        var at = From(f);
+        return at.Count > 0 || f == 0 ? at : From(0);
     }
 
     // ── garrisons (src/Mission.Garrison.cs) ──
@@ -75,6 +121,13 @@ public partial class Game
         if (role == Mission.PodRole.None) return false;
         if (role == Mission.PodRole.Patrol)
         {
+            if (MainSite.Tower)
+            {
+                // up through the floors and down again, by what each of them is about
+                var seats = MainSite.Floors.SkipLast(1).Skip(1).Select(s => s.Seat).ToList();
+                b.Points.AddRange(seats); for (int i = seats.Count - 2; i > 0; i--) b.Points.Add(seats[i]);
+                b.Holds = false; return true;
+            }
             // door to door: one entrance of every place, the ones facing the next leg
             var walk = Grid.CostMap(home.x, home.y, null, out _, 99999);
             var from = home;
@@ -153,11 +206,14 @@ public partial class Game
             if (Grid.WayAt(x, y) is var w && w != WayUp.None) return w >= WayUp.LadderE ? '=' : "><v^"[(int)w - 1];
             return Grid.Height[x, y] > 0 ? (char)('0' + Grid.Height[x, y]) : ' ';
         }
+        // a tower floor by floor, any other board in one piece
+        foreach (var (x0, x1) in Atlas.Tall ? Grid.Pages().Select(p => (p.x0, p.x1)) : new[] { (0, Grid.AW) })
         for (int y = 0; y <= Grid.H; y++)
         {
-            for (int x = 0; x < Grid.AW; x++) sb.Append(' ').Append(EH(Grid.EdgeHAt(x, y)));
+            if (x0 > 0 && (y < Mission.TowerY || y > Mission.TowerY + Mission.TowerD + 1)) continue;
+            for (int x = x0; x < x1; x++) sb.Append(' ').Append(EH(Grid.EdgeHAt(x, y)));
             sb.Append('\n'); if (y == Grid.H) break;
-            for (int x = 0; x < Grid.AW; x++) sb.Append(EV(Grid.EdgeVAt(x, y))).Append(Tile(x, y) is ' ' ? (SiteAt(x, y) != null ? ',' : ' ') : Tile(x, y));
+            for (int x = x0; x < x1; x++) sb.Append(EV(Grid.EdgeVAt(x, y))).Append(Tile(x, y) is ' ' ? (SiteAt(x, y) != null ? ',' : ' ') : Tile(x, y));
             sb.Append($"  {y}\n");
         }
         return sb.ToString();

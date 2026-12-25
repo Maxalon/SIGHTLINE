@@ -49,7 +49,7 @@ public static partial class View3D
     /// The tile that is on the picture over a place in the world.
     static (int x, int y) Shown(Grid g, int wx, int y) => g.Slab == null || !g.InBounds(wx, y) ? (wx, y) : g.Under(wx, y, Floor);
     /// Under a slab that is being shown.
-    static bool Covered(Grid g, int x, int y) => g.Slab != null && Floor > g.FloorAt(x) && g.InBounds(x, y) && g.Up[x, y] > 0;
+    static bool Covered(Grid g, int x, int y) => g.Slab != null && Floor > g.FloorAt(x) && g.InBounds(x, y) && g.Up[x, y] is var u && u > 0 && g.FloorAt(u) <= Floor;
     /// Standing on a floor that is cut away.
     public static bool CutAway(Grid g, int x) => g.FloorAt(x) > Floor;
 
@@ -57,6 +57,7 @@ public static partial class View3D
     {
         var gr = g.Grid; TopFloor = 0;
         if (gr.Slab == null) return;
+        if (Atlas.Tall) { TopFloor = Atlas.Top; return; }         // nobody needs a scan to see that a tower is one
         for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++)
         {
             int f = gr.FloorAt(x) + (gr.Up[x, y] > 0 ? 1 : 0);
@@ -86,8 +87,8 @@ public static partial class View3D
     }
 
     /// Harness: what a drawn frame does about floors, without the frame.
-    public static void CheckFloors(Game g) => FollowFloor(g);
-    public static void ForgetFloors() { TopFloor = _floor = 0; _floorFor = default; }
+    public static void CheckFloors(Game g) { FollowFloor(g); Rise(g.Grid); }
+    public static void ForgetFloors() { TopFloor = _floor = 0; _rise = 0f; _floorFor = default; }
 
     // ── What is above the cut ──
     /// The floors that are cut away, as a ghost round the rooms below: the line of the floor, and its outer
@@ -95,6 +96,7 @@ public static partial class View3D
     static void DrawCutAway(Grid g)
     {
         if (g.Slab == null || TopFloor <= Floor) return;
+        if (Atlas.Tall) { DrawTowerAbove(g); return; }
         Rlgl.DrawRenderBatchActive(); Rlgl.DisableDepthMask();
         var ink = LevelInk(2); Color rim = Fade(ink, 0.80f), wall = Fade(ink, 0.62f);
         for (int x = g.W; x < g.AW; x++) for (int y = 0; y < g.H; y++)
@@ -125,16 +127,16 @@ public static partial class View3D
     }
 
     /// The word on a unit that is not on the floor in view.
-    static string FloorTag(Grid g, Unit u) => g.Slab == null ? null : CutAway(g, u.X) ? "UPSTAIRS" : Covered(g, u.X, u.Y) ? "BELOW" : null;
+    static string FloorTag(Grid g, Unit u) => g.Slab == null ? null : CutAway(g, u.X) ? FloorName(g.FloorAt(u.X)) : Atlas.Tall && g.FloorAt(u.X) != Floor && (g.FloorAt(u.X) > 0 || Covered(g, u.X, u.Y)) ? FloorName(g.FloorAt(u.X)) : Covered(g, u.X, u.Y) ? "BELOW" : null;
 
     // ── The switch ──
     /// On the frame when there is more than one floor to look at: which one it is, and a click for the next.
-    public static Rectangle FloorChip => TopFloor > 0 ? new Rectangle(Cfg.ScreenW - 176, _chipY, 156, 26) : default;
+    public static Rectangle FloorChip => TopFloor > 0 && Atlas.Tall ? SectionRect : TopFloor > 0 ? new Rectangle(Cfg.ScreenW - 176, _chipY, 156, 26) : default;
     const float ChipTop = 82f; static float _chipY = ChipTop;
     /// It hangs over the board, so it steps down when a marker is under it; never from under the pointer.
     static void PlaceFloorChip(Game g, Camera3D cam)
     {
-        if (TopFloor == 0 || Raylib.CheckCollisionPointRec(Hud.Mouse(), FloorChip)) return;
+        if (TopFloor == 0 || Atlas.Tall || Raylib.CheckCollisionPointRec(Hud.Mouse(), FloorChip)) return;
         bool Free() => !AllUnits(g).Exists(u => u.Alive && Vision.Shows(u) && Raylib.CheckCollisionRecs(FloorChip, MarkerAt(g.Grid, u, cam).Bounds));
         if (Free()) return;
         for (_chipY = ChipTop; _chipY < ChipTop + 34f * 6; _chipY += 34f) if (Free()) return;
@@ -144,6 +146,7 @@ public static partial class View3D
     public static void DrawFloorChip(Game g)
     {
         if (TopFloor == 0) return;
+        if (Atlas.Tall) { DrawSection(g); return; }
         var r = FloorChip; bool hot = Raylib.CheckCollisionPointRec(Hud.Mouse(), r);
         Hud.Cards.Add(r);
         Raylib.DrawRectangleRec(r, Pal.RGBA(8, 12, 17, 215));
