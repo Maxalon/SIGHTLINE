@@ -298,3 +298,41 @@ The code is in the history before "ROPER dropped".
 **Considered and left out:** a gun over an atrium (only 7 of 10 towers with five floors have a hole, and it is a sniper with a different view);
 a watcher who carries noise through floors (you would have to be told about a hostile nobody has seen, and the only reply is "kill it first");
 one who cuts through the ceiling (the SIEGE's marked ground again).
+
+## 11. The finale on the roof
+
+Mission 10 of a tower campaign. `SIGHTLINE_ROOFFINALE=0` takes it back: the finale then plays on act 1's board, as before.
+The boss, the ward, its two returns, the burning relay and the lift are act 1's rules (`src/Game.Finale.cs`, `src/Game.Relight.cs`).
+What is new is where things are. Code: `src/Mission.Roof.cs`, `src/Game.Roof.cs`, `src/View3D.Roof.cs`.
+
+**The place.** Five floors. The squad starts on floor 1: the street and the lobby are behind it. A relay stands on floor 2 and one on floor 3,
+the boss on the roof over them. The roof is larger than the house (20x13 and not 16x11, so it hangs over the street on three sides), with plant
+blocks, a raised pad and a skylight over the relay room of floor 3. Three ways lead up to it: the stair, the ladder, and the ladder under the skylight.
+
+**What it asks, turn by turn**
+
+| turns | the squad | what the player sees |
+|---|---|---|
+| 1 to 4 | cuts both relays on the way up, together or in two groups. Which one is cut FIRST is the first one to burn again | both relays in the section, floor by floor; the briefing says what the order means |
+| the next | one round between the last cut and the ward falling: choose who goes up and who stays | WARD FAILING, and `BURNS NEXT` on the relay of the first cut |
+| stage 2 | fights the boss on the roof under the lift's count. What was held back of the force comes up behind, by the stair AND by the ladder | the count, the pad where the lift comes down, a banner for the ones from below |
+| at 2/3 and 1/3 of its health | the ward is back, a relay one or two floors down burns, rounds count double until it is cut | the relay's name with its floor, a burning mark in the section |
+| the end | the last third has no ward left: kill it, or put it over the edge | |
+
+**Two plans that can win.** *Split*: one soldier stays at each relay that will burn. A return of the ward then costs next to nothing, but the
+roof is taken with two guns fewer, and whoever waits below meets the ones who come up. *Together*: everybody goes up, and when a relay burns the
+nearest goes down for it, through the skylight or over the balcony, and climbs again. More guns, more rounds lost. Which is better depends on who is hurt, who
+is fast, and on which relay was cut first.
+
+**Why it is not act 1's finale with stairs.** There the relays lie beside the boss's place and somebody at one still has a shot. Here a floor lies between:
+whoever is at a relay is out of the fight. The ground of the fight has edges, and the way back is contested.
+
+**Falling off the roof.** The parapet has gaps, marked with stripes. A shove through one is a fall of four floors and kills, whoever it is: a soldier is dead,
+not down. The boss is no exception, but no blow passes a mark: while the ward can still come back it catches the boss at the edge, and that is one mark. In the
+last third nothing catches it. Nobody can walk over by mistake. The hover text and the aim of the shove say it before.
+The boss stays on the roof, keeps off the gaps, and uses them against the squad. A fall of one floor costs what it did.
+
+**How it ends.** The boss dead: won. The lift there first: act 1's rule, one more try, then the run is over. Stage 1 has no clock.
+
+**Same number of hostiles as act 1's finale.** The boss's pod is on the roof, the next one is spread over the two relays, the third (and the fourth, where there is one) is the
+reserve that comes up later. The pressure clock sends nobody.
