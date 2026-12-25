@@ -235,7 +235,8 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 
 ## 8. Next steps
 
-1. Play one by hand: `SIGHTLINE_TOWER=4` or `6` with `SIGHTLINE_MISSION=5`. Nothing waits for it.
+1. Play one by hand: `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal` starts it at once and leaves the saved run alone. Without
+   `SIGHTLINE_OBJ` mission 5 may be a DEFEND, which is no tower. Nothing waits for it.
 2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way. Not tried in the round of 2026-12-25.
 3. Bodies the floors ask for: one that **drops through holes** and climbs outside; one that **holds a stair** (a shield on the landing); one that
    **shoots up and down an atrium**; a **watcher** that ends the muffling between floors while it lives.

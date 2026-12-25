@@ -21159,4 +21159,7 @@ An alarm that sends everyone to the roof, guards a floor lower, less muffling an
 gone. Storeys beyond the neighbours of the floor in view are drawn twice as high (picture only; `View3D.Alt` is the one place that knows), the faces below
 are lit, and the camera frames the whole floor between roster and section. Tasks on other floors have a dashed mast and no ring.
 
-**Not checked:** by hand; on a real GPU (floor 3 costs roughly 8% more CPU a frame in software).
+**Try one:** `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal`. Without a shot or a bot `SIGHTLINE_MISSION` was ignored until now; it starts that
+mission for a hand on the mouse and writes no run. Driven once with `xdotool` under xvfb: PageUp/PageDown, a click on a section row, a move, END TURN.
+
+**Not checked:** a whole mission by hand; a real GPU (floor 3 costs roughly 8% more CPU a frame in software).
