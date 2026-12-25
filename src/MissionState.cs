@@ -94,7 +94,7 @@ public static class MissionState
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
         (typeof(Heights), "lever", "Enabled"),
-        (typeof(Storeys), "lever", "Enabled Act2 Tower LongLadder Held NearPad AtTheCorner Doorman Hold Gather LinkMuffled PorterShoots ClockWaves"),
+        (typeof(Storeys), "lever", "Enabled Act2 Tower LongLadder Held NearPad AtTheCorner Doorman PorterShoots PadPursuit"),
         (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir"),

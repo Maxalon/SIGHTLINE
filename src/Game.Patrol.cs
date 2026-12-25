@@ -99,7 +99,7 @@ public partial class Game
                 var e = Enemies.First(q => q.Alive && q.PodId == pod);
                 if (Vision.Shows(e)) Fx.PopText(e.Pos + new Vector2(0, -30), "HEARD SOMETHING", Pal.Suspect, 15f);
             }
-            b.Noise = GatherAt(pod, b, x) ?? (x, y); b.LookLeft = ear > HearShot ? LookTurns * 2 : LookTurns;
+            b.Noise = (x, y); b.LookLeft = ear > HearShot ? LookTurns * 2 : LookTurns;
         }
     }
 

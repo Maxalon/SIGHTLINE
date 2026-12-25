@@ -553,7 +553,6 @@ public partial class Game
     /// True when the anti-turtle clock's REINFORCEMENT arm may fire this mission. The aim arm is
     /// never gated by this — see UpdatePressure.
     bool ClockMayReinforce => (ClockWavesOnEliminate || Objective != Objective.Eliminate)
-                              && (Storeys.ClockWaves || !Atlas.Tall)      // docs/TOWER.md §10
                               && !TaskExtractRules    // B2: no respawns on a big-board HACK/SABOTAGE
                               && !(ExtractionLive && AssetMission && WithdrawalWaves);   // B3: the withdrawal trickle replaces it
 
@@ -5148,7 +5147,7 @@ public partial class Game
                     foreach (var o in Enemies)
                     {
                         if (!o.Alive || o.PodId < 0 || o.PodId == podId || o.Alert != AlertLevel.Unaware) continue;
-                        float d = Storeys.LinkMuffled ? Atlas.Ear(s.X, s.Y, o.X, o.Y) : Util.TileDist(s.X, s.Y, o.X, o.Y);
+                        float d = Util.TileDist(s.X, s.Y, o.X, o.Y);
                         if (d <= LinkRange && d < bestDist) { bestDist = d; bestPod = o.PodId; bestMember = o; }
                     }
                 }

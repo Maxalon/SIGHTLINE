@@ -34,9 +34,11 @@ public static class Storeys
     public static bool LongLadder = true, Held = true, NearPad = true, AtTheCorner = true;
     /// A body for floors (docs/TOWER.md §9): SIGHTLINE_DOORMAN=0 leaves him out.
     public static bool Doorman = true;
-    /// How the force plays the building (docs/TOWER.md §10), each with a switch: SIGHTLINE_TOWERHOLD, SIGHTLINE_TOWERGATHER,
-    /// SIGHTLINE_TOWERLINK, SIGHTLINE_PORTERSHOT, SIGHTLINE_TOWERWAVES.
-    public static bool Hold = false, Gather = false, LinkMuffled = false, PorterShoots = false, ClockWaves = true;
+    /// The PORTER's gun comes before his wire: SIGHTLINE_PORTERSHOT=0 is the one who always sees to the wire first (docs/TOWER.md §10).
+    public static bool PorterShoots = true;
+    /// Who comes after a freed captive comes from both sides, from below and at the pad in turn: SIGHTLINE_TOWERPURSUIT=0 is from
+    /// below only (docs/TOWER.md §10).
+    public static bool PadPursuit = true;
 }
 
 /// Where the columns of the live board's floors are. One board is live at a time; a Grid without floors never

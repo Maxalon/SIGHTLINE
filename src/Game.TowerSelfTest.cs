@@ -71,8 +71,8 @@ public partial class Game
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");
             if (Mission.TowersShut > shut) Fail($"{Mission.TowersShut - shut} towers could not be opened up");
             if ((Mission.TowersCleared - cleared) * 20 > boards) Fail($"{Mission.TowersCleared - cleared} floors had to be cleared on {boards} boards");
-            string wire = TowerWire(Fail), twins = TowerTwins(Fail);
-            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {twins}"; note += ", " + climb;
+            string force = TowerForce(Fail), wire = TowerWire(Fail), twins = TowerTwins(Fail);
+            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {force}, {twins}"; note += ", " + climb;
         }
         catch (Exception e) { Fail($"threw: {e}"); }
         finally { Storeys.Act2 = act0; Storeys.Tower = tower0; Vision.Enabled = scan0; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); View3D.FloorPin = -1; View3D.ForgetFloors(); }

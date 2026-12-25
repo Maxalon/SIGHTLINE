@@ -563,10 +563,8 @@ public static class Program
         Storeys.NearPad = Environment.GetEnvironmentVariable("SIGHTLINE_TOWEREXIT") != "0";
         // SIGHTLINE_DOORMAN=0: a tower without the body that wires a way between two floors.
         Storeys.Doorman = Environment.GetEnvironmentVariable("SIGHTLINE_DOORMAN") != "0";
-        static bool Dial(string name, bool was) => Environment.GetEnvironmentVariable(name) switch { "0" => false, "1" => true, _ => was };
-        Storeys.Hold = Dial("SIGHTLINE_TOWERHOLD", Storeys.Hold); Storeys.Gather = Dial("SIGHTLINE_TOWERGATHER", Storeys.Gather);
-        Storeys.LinkMuffled = Dial("SIGHTLINE_TOWERLINK", Storeys.LinkMuffled); Storeys.PorterShoots = Dial("SIGHTLINE_PORTERSHOT", Storeys.PorterShoots);
-        Storeys.ClockWaves = Dial("SIGHTLINE_TOWERWAVES", Storeys.ClockWaves);
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_PORTERSHOT") == "0") Storeys.PorterShoots = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPURSUIT") == "0") Storeys.PadPursuit = false;
         // SIGHTLINE_BOTDOOR: what a bot does about his wire (src/Game.BotTower.cs): plan, ignore, usual, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTDOOR"), true, out Game.BotWay botDoor)) Game.BotDoor = botDoor;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of

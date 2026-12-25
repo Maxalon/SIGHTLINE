@@ -327,7 +327,7 @@ public partial class Game
     {
         var list = new List<(int x, int y)>();
         if (EvacZone.Count == 0) return list;
-        if (Atlas.Tall && MainSite is { Tower: true }) return TowerArrivals();
+        if (Atlas.Tall && MainSite is { Tower: true }) return Storeys.PadPursuit && WithdrawalSpawned / WithdrawalWave % 2 == 1 && PadArrivals() is { Count: > 0 } ahead ? ahead : TowerArrivals();
         bool east = EvacZone.Average(t => t.x) >= Grid.W / 2.0;
         for (int x = 0; x < Grid.W; x++)
             for (int y = 0; y < Grid.H; y++)
@@ -348,13 +348,13 @@ public partial class Game
     /// was lost about twice as often as any other on the upper half of the ladder (docs/measurements/ladder-2026-12).
     /// SIGHTLINE_STEALPURSUIT=4 restores what STEAL had before 2026-12-24.
     public static int StealPursuit = 1;
+    int WithdrawalWave => 1 + (Heat.On ? Pairs : (_run?.HeatLevel ?? 0) >= 4 ? 1 : 0);
     int Pairs => Objective == Objective.Steal ? 0 : Heat.Pursuit(_run?.HeatLevel ?? 0);
 
     void MaybeWithdrawalTrickle()
     {
         if (!WithdrawalLive || WithdrawalSpawned >= WithdrawalCap) return;
-        int heat = _run?.HeatLevel ?? 0;
-        int want = Math.Min(1 + (Heat.On ? Pairs : heat >= 4 ? 1 : 0), WithdrawalCap - WithdrawalSpawned);
+        int want = Math.Min(WithdrawalWave, WithdrawalCap - WithdrawalSpawned);
         var tiles = WithdrawalTiles();
         int depth = Mission.DepthFor(_run?.Mission ?? 1);
         int got = 0, came = 0;
