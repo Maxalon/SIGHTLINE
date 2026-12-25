@@ -141,11 +141,13 @@ public static partial class View3D
         float HighH = capped ? Alt(2 * _pageFloor + 2) - Alt(2 * _pageFloor) - SlabT : View3D.HighH, DoorH = HighH - 0.17f, RailLo = HighH - 0.12f;
         bool glass = !wire && _glassEdge.Contains((v, x, y));
         if (glass && _holoPass == HoloDepth) return;
+        // a tower's rooms are small: three walls and two doors stand behind one another, and at a house's strength they
+        // add up to white
         bool tall = Atlas.Tall;
-        var body = HoloStrength(Pal.Mix(HS.Key, HS.Glow, 0.15f), kn.Conf);
+        var body = HoloStrength(Pal.Mix(HS.Key, HS.Glow, 0.15f), tall ? kn.Conf * 0.6f : kn.Conf);
         var line = wire ? WireTint(kn.Conf) : glass ? Fade(body, 0.60f) : body;
         if (capped && tall && wire) line = Fade(line, 0.55f * line.A / 255f);         // the facade below: Shell draws its mass
-        float fill = glass ? FillA * 0.22f : FillA, h = HurtScale(g, v, x, y, k);
+        float fill = (tall ? 0.7f : 1f) * (glass ? FillA * 0.22f : FillA), h = HurtScale(g, v, x, y, k);
         bool window = k == EdgeKind.Low && IsWindow(g, v, x, y);
 
         // the neighbour along the run carries straight on: no end face between the two
@@ -170,13 +172,13 @@ public static partial class View3D
 
         if (k == EdgeKind.Door)
         {
-            var lit = wire ? line : Fade(Pal.Mix(body, Color.White, 0.40f), line.A / 255f);
+            var lit = wire ? line : Fade(Pal.Mix(body, Color.White, tall ? 0.20f : 0.40f), line.A / 255f);
             Part(0f, JambW, 0f, HighH, kn.Th * 1.35f, false, false, lit, fill * 1.6f);
             Part(1f - JambW, 1f, 0f, HighH, kn.Th * 1.35f, false, false, lit, fill * 1.6f);
             Part(JambW, 1f - JambW, DoorH, HighH, kn.Th, true, true, lit, fill * 1.6f);
             // the threshold: a lit mat through the opening, which is what says "way through" from above
             if (!wire && _holoPass == HoloFill)
-                Quad(At(JambW, -0.24f, 0.02f), At(JambW, 0.24f, 0.02f), At(1f - JambW, 0.24f, 0.02f), At(1f - JambW, -0.24f, 0.02f), Fade(HS.Glow, 0.30f));
+                Quad(At(JambW, -0.24f, 0.02f), At(JambW, 0.24f, 0.02f), At(1f - JambW, 0.24f, 0.02f), At(1f - JambW, -0.24f, 0.02f), Fade(HS.Glow, tall ? 0.17f : 0.30f));
             if (wire || _holoPass == HoloLines)
                 for (int s = -1; s <= 1; s += 2)
                     Wire.Stroke(At(JambW, 0.24f * s, 0.025f), At(1f - JambW, 0.24f * s, 0.025f), Wire.CreasePx, Fade(lit, 0.75f * lit.A / 255f));

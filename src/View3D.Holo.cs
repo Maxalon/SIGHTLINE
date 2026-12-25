@@ -177,7 +177,7 @@ public static partial class View3D
         if (!wire && _holoPass != HoloLines)
         {
             Color F(float t) => _holoPass == HoloDepth ? col : Fade(col, FillA * t);
-            if (!KnownRamp(g, x, y)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.62f + 0.17f * Shade(h) : 0.8f)));
+            if (!KnownRamp(g, x, y) && !(Atlas.Tall && _holoPass == HoloFill)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.62f + 0.17f * Shade(h) : 0.8f)));
             foreach (var s in sides)
             {
                 int nh = H(x + s.dx, y + s.dy);
@@ -241,7 +241,7 @@ public static partial class View3D
                 byte st = Vision.At(x, y);
                 if (st == Vision.Unseen)
                 {
-                    if (KnownH(g, x, y) is int cap && cap > 0) { GroundQuad(x, y, Alt(cap) - 0.004f, _pageFloor > 0 ? 0f : 0.02f, _pageFloor > 0 ? Pal.Mix(Pal.Bg, LevelInk(2), 0.19f) : Pal.Mix(Pal.Bg, hs.Ground, 0.22f)); }
+                    if (KnownH(g, x, y) is int cap && cap > 0) { GroundQuad(x, y, Alt(cap) - 0.004f, _pageFloor > 0 ? 0f : 0.02f, _pageFloor > 0 ? Pal.Mix(Pal.Bg, LevelInk(2), Atlas.Tall ? 0.07f : 0.19f) : Pal.Mix(Pal.Bg, hs.Ground, 0.22f)); }
                     continue;
                 }
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) { GroundQuad(x, y, -0.01f, 0f, Pal.Bg); continue; }

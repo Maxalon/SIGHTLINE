@@ -145,7 +145,9 @@ public static partial class View3D
         bool ramp = g.IsRamp(x, y); int h = g.LevelAt(x, y);
         float lv = Shade(h) + (ramp ? 0.5f : 0f);
         var ink = LevelInk(Math.Max(1, h));
-        Color top = Pal.Mix(plate, ink, 0.05f + 0.065f * lv), face = Pal.Mix(Pal.Mix(plate, Pal.Bg, 0.45f), ink, 0.07f);
+        // on a hill the paler ground says "higher"; a tower's floors are looked at one at a time, and paint for that
+        // only takes the contrast from what stands on them (docs/TOWER.md, the picture)
+        Color top = Pal.Mix(plate, ink, Atlas.Tall ? !ramp && _pageFloor == Floor ? 0.06f : 0.02f : 0.05f + 0.065f * lv), face = Pal.Mix(Pal.Mix(plate, Pal.Bg, 0.45f), ink, 0.07f);
         SurfaceQuad(g, x, y, -0.004f, 0f, top);
         foreach (var (dx, dy) in Side)
         {
