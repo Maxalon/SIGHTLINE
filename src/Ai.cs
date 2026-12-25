@@ -653,7 +653,7 @@ public static partial class Ai
 
         var marchMap = retreatMode ? null : MarchTo(g, e, players, nearest, prey, nd);   // C
         if (e.Answer == AnswerKind.Wall && !e.HasShieldArc && !routing) reach = ByTheShield(g, e, reach);
-        if (e.Cls == "DOORMAN" && !routing && g.WireLive(e)) reach = ByTheWire(g, e, reach);
+        if (e.Cls == "DOORMAN" && !routing && g.WireLive(e)) reach = ByTheWire(g, e, reach, players);
         if (e.Answer == AnswerKind.Aid && e.Cls != "MEDIC" && reserved != null) reach = ByTheMedic(g, e, reach);
         bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
 

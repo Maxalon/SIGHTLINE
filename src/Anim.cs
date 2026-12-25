@@ -433,7 +433,7 @@ public class ShotAnim : Anim
         Audio.Play(Res.Hit ? (Res.Crit ? "crit" : "hit") : "miss", 0.05f, Util.Clamp(D.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
         // balance telemetry (no-op unless Stats.Enabled): one record per resolved shot, here
         // where the ShotResult is final. dmg counts only when the round connects.
-        g.TeleShot(A, D);
+        g.TeleShot(A, D); g.FtShot(A, D, Res.Hit);
         Stats.RecordShot(A.Cls, (int)A.Team, Res.Hit, Res.Crit, Res.Graze, Res.Hit ? Res.Damage : 0);
         A.Recoil = -dir * (A.Weapon.Kind == WeaponKind.Shotgun ? 9f : 6f); // kick back
         A.RecoilAnim = A.Weapon.Kind == WeaponKind.Shotgun ? 1f : 0.8f;    // fire-recoil POSE: body rocks back along -Facing (Renderer); decays in Game.Update

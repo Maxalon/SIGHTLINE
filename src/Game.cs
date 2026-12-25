@@ -553,6 +553,7 @@ public partial class Game
     /// True when the anti-turtle clock's REINFORCEMENT arm may fire this mission. The aim arm is
     /// never gated by this — see UpdatePressure.
     bool ClockMayReinforce => (ClockWavesOnEliminate || Objective != Objective.Eliminate)
+                              && (Storeys.ClockWaves || !Atlas.Tall)      // docs/TOWER.md §10
                               && !TaskExtractRules    // B2: no respawns on a big-board HACK/SABOTAGE
                               && !(ExtractionLive && AssetMission && WithdrawalWaves);   // B3: the withdrawal trickle replaces it
 
@@ -3935,6 +3936,7 @@ public partial class Game
         Unit downer = ActiveAnim switch { ShotAnim sa => sa.A, GrenadeAnim ga => ga.Thrower, _ => null };
         d.DownedByCls = downer != null ? downer.Cls
                       : (string.IsNullOrEmpty(d.LastDotSource) ? "?" : d.LastDotSource);
+        FtDown(d, d.DownedByCls);
         d.Statuses.Clear();                      // no double timers (ground fire still kills via the AoE rule)
         d.WasNearDeath = true;                   // review F6: going down IS a near-death — a PATCH-revived
                                                  // survivor earns the scar track too (recovery forced it,
@@ -5146,14 +5148,14 @@ public partial class Game
                     foreach (var o in Enemies)
                     {
                         if (!o.Alive || o.PodId < 0 || o.PodId == podId || o.Alert != AlertLevel.Unaware) continue;
-                        float d = Util.TileDist(s.X, s.Y, o.X, o.Y);
+                        float d = Storeys.LinkMuffled ? Atlas.Ear(s.X, s.Y, o.X, o.Y) : Util.TileDist(s.X, s.Y, o.X, o.Y);
                         if (d <= LinkRange && d < bestDist) { bestDist = d; bestPod = o.PodId; bestMember = o; }
                     }
                 }
                 if (bestPod >= 0)
                 {
                     SetPodSuspicious(bestPod);
-                    _linkedPods.Add(bestPod);
+                    _linkedPods.Add(bestPod); if (AiTele.On) { _ft.Links++; if (Enemies.Where(q => q.PodId == podId && q.Alive).All(q => Grid.FloorAt(q.X) != Grid.FloorAt(bestMember.X))) _ft.LinksThrough++; }
                     Fx.PopText(bestMember.Pos + new Vector2(0, -30), "HEARD THE GUNS", Pal.Suspect, 16f);
                     // SetPodSuspicious's CONTACT? banner must not mask the wake itself — restore
                     // the CONTACT! banner and hang the link telegraph under it as the sub-line.
@@ -7263,7 +7265,7 @@ public partial class Game
 
     void EndPlayerTurn()
     {
-        TeleHigh();
+        TeleHigh(); FtHvt(); FtFoeTurn();
         using var _t = Truth();
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.
@@ -7315,6 +7317,7 @@ public partial class Game
     void StartPlayerTurn()
     {
         foreach (var e in Enemies) if (e.Answer == AnswerKind.Nest && e.Alive && e.Active) TakeLock(e);
+        FtOwnTurn();
         _turnCount++;
         RunTurns++;      // W9: run-scoped, never reset by SetupMission — see the field
         Phase = Phase.PlayerTurn;
@@ -7848,7 +7851,7 @@ public partial class Game
             // that never saw the setup. Advisory only (Ai.Plan reads focus as a bias), so no unit is ever
             // forced into a no-progress choice; the stall/TIMEOUT invariants hold.
             PlanEnemySquad();
-            _aiPlan = PlanEnemy(e);
+            _aiPlan = PlanEnemy(e); FtPlan(e);
 
             // TELEGRAPH (non-autoplay only): before the unit moves/acts, hold a brief beat and
             // show its INTENT (move path + target + threatened tiles). The telegraph uses the SAME
@@ -8172,6 +8175,7 @@ public partial class Game
             // and the loser would record nothing — the very divergence this reconciliation exists
             // to prevent. RecordEnemyDecision is already a no-op when Stats is disabled.
             if (BranchProbe != null) BranchProbe(act, _aiPlan, standing);
+            FtAct(e, act);
             if (Stats.Enabled && e.Alive)
                 Stats.RecordEnemyDecision(StatsVerb(act), standing > 0,
                                           _aiPlan.ShotHit, _aiPlan.ShotExp, _aiPlan.Declined);
