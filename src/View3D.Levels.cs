@@ -243,6 +243,7 @@ public static partial class View3D
         var (wdx, wdy) = Grid.WayDir(gr.WayAt(x, y));
         if (gr.Slab != null && gr.WayAt(x, y) != WayUp.None && gr.InBounds(x + wdx, y + wdy) && (Floor == 0 && gr.FloorAt(x) == 0 || Atlas.Tall && gr.FloorAt(x) == Floor)
             && (gr.Up[x + wdx, y + wdy] > 0 || gr.Up[x, y] == 0 && StairOf(g, x, y))) return (gr.IsRamp(x, y) ? "STAIR" : "LADDER") + $" TO {FloorName(gr.FloorAt(x) + 1)}  [PAGE UP] TO LOOK";
+        if (g.ThroughWire(x, y)) how = (how == null ? "" : how + "  ") + $"LIVE WIRE -{Game.WireDmg}";
         if (h == 0 && how == null) return null;
         return (h == 0 ? "GROUND" : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}") + (how == null ? "" : "  " + how);
     }
@@ -254,6 +255,6 @@ public static partial class View3D
         if (!g.HoverValid || !g.IsPlayerInteractive() || Targeting(g) || g.SeenUnitAt(g.HoverX, g.HoverY) != null) return;
         var s = LevelLine(g, g.HoverX, g.HoverY); if (s == null) return;
         var p = ToScreen(TileWorld(g.HoverX, g.HoverY, GroundY(g.Grid, g.HoverX, g.HoverY)), cam);
-        AskPill(Say.Pointer, null, s, g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f));
+        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) ? Pal.Foe : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f));
     }
 }

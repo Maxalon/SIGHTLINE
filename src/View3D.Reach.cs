@@ -112,7 +112,7 @@ public static partial class View3D
         // The walk itself, from the soldier's feet: solid for the first action, dashed for the second.
         if (g.PathPreview.Count > 0 && g.Selected != null)
         {
-            var c = Pal.Mix(Pal.Friend, Color.White, 0.55f);
+            var c = Pal.Mix(g.ThroughWire(g.HoverX, g.HoverY) ? Pal.Foe : Pal.Friend, Color.White, 0.55f);
             Vector3 P(int x, int y) => new(Wx(x) + 0.5f, Top(x, y) + 0.03f, y + 0.5f);
             Vector3 prev = P(g.Selected.X, g.Selected.Y);
             if (g.Grid.Slab != null)            // the stretch under or over the floor in view, faintly through it
@@ -140,6 +140,7 @@ public static partial class View3D
         }
         else if (g.HoverValid && g.KbCursor) Corners(g.Grid, g.HoverX, g.HoverY, 0.057f, 0.03f, 0.28f, 3f, Pal.Accent);
         if (live) DrawDoomed(g);
+        DrawWires(g);
         foreach (var u in g.Players) if (u.DugIn && u.Alive && !CutAway(g.Grid, u.X)) DrawParapet(g, u);
     }
 

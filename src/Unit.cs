@@ -657,6 +657,7 @@ public class Unit
     public (int x, int y, int ox, int oy)? Wire;    // DOORMAN: the way he has on a live wire (src/Game.TowerBodies.cs)
     public (int x, int y, int dx, int dy)? Rope;    // ROPER: the window he comes in by next turn, and which way it looks
     public int RopeNext;                            // ROPER: the turn from which he may hang the next one
+    public int RopeHp;                              // ROPER: his health when he hung it; hit since, he takes nobody
     public bool IsHvtGuard;
     public bool HvtGuarded;
 

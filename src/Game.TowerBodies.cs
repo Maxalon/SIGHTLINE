@@ -219,7 +219,7 @@ public partial class Game
             var there = known.Where(p => Grid.FloorAt(p.X) == f).ToList(); if (there.Count == 0) continue;
             foreach (var o in Openings(floors[f]))
             {
-                var by = there.Where(p => Util.ChebyDist(p.X, p.Y, o.x, o.y) <= 3).ToList();
+                var by = there.Where(p => InRopeReach(p.X, p.Y, o.x, o.y)).ToList();
                 if (by.Count == 0 || Grid.IsFire(o.x, o.y)) continue;
                 float s = 0;
                 foreach (var p in by)
@@ -257,7 +257,7 @@ public partial class Game
         }
         if (p.Hang is { } h)
         {
-            e.Rope = h; e.ActionsLeft = 0; BodyTele("rope.hung"); _ropesHung++;
+            e.Rope = h; e.RopeHp = e.Hp; e.ActionsLeft = 0; BodyTele("rope.hung"); _ropesHung++;
             if (RopeShown(h.x, h.y))
             {
                 Fx.PopText(Util.TileCenter(h.x, h.y) + new Vector2(0, -30), "ROPE", Pal.Foe, 20f); Audio.Cue(Audio.GameEvent.Reinforce, foe: true);
@@ -272,6 +272,7 @@ public partial class Game
             if ((e.X, e.Y) != d && !IsOccupiedByOther(d.x, d.y, e)) return false;          // he never got there
             int Mates(Unit q) => Players.Count(o => o != q && Takeable(o) && Grid.FloorAt(o.X) == Grid.FloorAt(q.X) && Util.ChebyDist(o.X, o.Y, q.X, q.Y) <= 2);
             var t = Players.Where(q => Takeable(q) && InRopeReach(q.X, q.Y, d.x, d.y)).OrderBy(q => (q.X, q.Y) == d ? 0 : 1).ThenBy(Mates).ThenBy(q => q.Hp).ThenBy(q => Players.IndexOf(q)).FirstOrDefault();
+            if (e.Hp < e.RopeHp) { BodyTele("rope.shaken"); if (Vision.Shows(e)) Fx.PopText(e.Pos + new Vector2(0, -30), "LOST HIS GRIP", Pal.Suspect, 18f); return false; }      // hit since he hung it: he takes nobody
             if (t == null || Landing(d.x, d.y, out var a, out var b) == false) return false;
             e.ActionsLeft = 0; BodyTele("rope.took"); _ropesTook++;
             Enqueue(new RopeAnim(e, t, a, b), Team.Enemy);
@@ -351,6 +352,9 @@ public partial class Game
     public void Landed(Unit t, Unit e)
     {
         if (t.Hp > 1) EnvDamage(t, Math.Min(RopeDmg, t.Hp - 1), "FALL", Pal.RGBA(255, 210, 150));
+        t.AddStatus(StatusKind.Disoriented, FlashAnim.DisorientTurns);
         OnUnitEnteredTile(t); if (e.Alive) OnUnitEnteredTile(e);
+        // and his gun on the one he took, down there
+        if (Able(e) && t.Alive && !t.Downed && e.Ammo > 0 && CanTarget(e, t)) { e.Ammo--; Enqueue(new ShotAnim(e, t, Combat.Resolve(Grid, e, t)), Team.Enemy); BodyTele("rope.shot"); }
     }
 }
