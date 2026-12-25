@@ -75,7 +75,7 @@ public partial class Game
                                                  out int losTargets, out int tgtChoices, out int posChoices);
             Stats.RecordPlayerTurn(choices, CurrentLead(), actingSoldiers, armedSoldiers,
                                    losTargets, tgtChoices, posChoices);
-            TeleTurn(armedSoldiers); TeleBodies();
+            TeleTurn(armedSoldiers); TeleWire();
         }
         TryFreeCaptive();                       // free a captive a soldier already stands next to
         if (AutoExtractStep()) return;          // B1: board / call the extraction on a big board
@@ -97,7 +97,6 @@ public partial class Game
             // penned in (rare): fall through to normal routing -> always ends in DoHunker.
         }
 
-        if (!SquadConcealed && BotOnRope(u)) return;      // a tower: somebody is about to come in by the window
 
         // ── CONCEALMENT / AMBUSH (4.4): spend the opener deliberately ──────────────────
         // While concealed the squad can reposition freely AND pods can't wake by sight, so
@@ -1212,7 +1211,6 @@ public partial class Game
             case "BERSERKER": return 14f;   // rushes us; better dead before it arrives
             case "HUNTER":    return 13f;   // flanker
             case "DRONE":     return 11f;   // ignores cover; usually fragile, finish it
-            case "ROPER" when e.Rope != null && BotRope != BotWay.Ignore: return 20f;
             case "DOORMAN" when WireLive(e) && BotDoor != BotWay.Ignore: return 11f;
             case "TURRET":    return 8f;    // immobile but free overwatch
             default:          return 4f;    // grunt / scout / shield
@@ -1691,7 +1689,7 @@ public partial class Game
         score -= TileExposure(u, x, y);
 
         score -= actionsToReach * 5f;                              // prefer cheaper moves
-        if (Atlas.Tall && u == Selected) score -= TollTo(x, y) + RopePrice(u, x, y) * 5f;
+        if (Atlas.Tall && u == Selected) score -= TollTo(x, y);
 
         // mild pull toward the advance target so repositioning still closes the gap.
         if (advanceTarget != null)

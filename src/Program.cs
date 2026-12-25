@@ -561,12 +561,10 @@ public static class Program
         Storeys.AtTheCorner = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERSTART") != "0";
         // SIGHTLINE_TOWEREXIT=0: the pad at the far end of the roof, and a captive who measures the way there on the map.
         Storeys.NearPad = Environment.GetEnvironmentVariable("SIGHTLINE_TOWEREXIT") != "0";
-        // SIGHTLINE_DOORMAN=0, SIGHTLINE_ROPER=0: a tower without the body that wires a way, without the one that comes by rope.
+        // SIGHTLINE_DOORMAN=0: a tower without the body that wires a way between two floors.
         Storeys.Doorman = Environment.GetEnvironmentVariable("SIGHTLINE_DOORMAN") != "0";
-        Storeys.Roper = Environment.GetEnvironmentVariable("SIGHTLINE_ROPER") != "0";
         // SIGHTLINE_BOTDOOR, SIGHTLINE_BOTROPE: what a bot does about them (src/Game.BotTower.cs): plan, ignore, usual, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTDOOR"), true, out Game.BotWay botDoor)) Game.BotDoor = botDoor;
-        if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTROPE"), true, out Game.BotWay botRope)) Game.BotRope = botRope;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
         // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
         // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.

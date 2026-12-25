@@ -286,7 +286,6 @@ public partial class Game
                 float inc = -WExposure * Incoming(u, x, y, false, false, null), g = 0;
                 if (gm != null && gm[x, y] >= 0 && !(HoldLive && InHold(u.X, u.Y) && InHold(x, y))) g = wg * Math.Clamp((gm[u.X, u.Y] - gm[x, y]) / 2f, -8f, 14f);
                 if (thru != null && thru[x, y]) g -= WExposure * WirePrice;
-                if (Atlas.Tall) inc -= WExposure * RopePrice(u, x, y);
                 if ((x, y) != (u.X, u.Y))
                 {
                     foreach (var e in Enemies) if (e.Alive && !e.Active)

@@ -3,8 +3,8 @@ using System.Linq;
 
 namespace Sightline;
 
-// TWO BODIES FOR FLOORS (docs/TOWER.md §9). The force is rolled, answered and seated; here two of its bodies, the
-// plainest there are, get another class. Nobody is added, and gun, health, aim and pod stay as they were dealt. Nothing here draws from
+// A BODY FOR FLOORS (docs/TOWER.md §9). The force is rolled, answered and seated; here one of its bodies, the
+// plainest there is on the floor under the roof, gets another class. Nobody is added, and gun, health, aim and pod stay as they were dealt. Nothing here draws from
 // Util.Rng. Towers only.
 public static partial class Mission
 {
@@ -21,7 +21,7 @@ public static partial class Mission
 
     static void DealTowerBodies(Grid g, Site ground, List<Unit> enemies)
     {
-        if (!ground.Tower || !Storeys.Doorman && !Storeys.Roper) return;
+        if (!ground.Tower || !Storeys.Doorman) return;
         var floors = ground.Floors.ToList(); int n = floors.Count;
         // the one a DECAPITATE is about stays what it is
         var target = PendingObjective == Objective.Decapitate ? HvtPick(enemies) : null;
@@ -41,13 +41,6 @@ public static partial class Mission
                 if (seats.Count > 0) (e.X, e.Y) = seats.OrderByDescending(t => g.GetCover(t.x, t.y, w.x, w.y).Level * 3 + (g.CanSee(t.x, t.y, w.x, w.y) ? 2 : 0))
                     .ThenBy(t => Util.TileDist(t.x, t.y, w.x, w.y)).ThenBy(t => t.x * 100 + t.y).First();
             }
-        }
-        if (Storeys.Roper)
-        {
-            // not one of those who guard the task: he is the one who goes where the squad is
-            int Rank(Unit e) => !PodJobs.TryGetValue(e.PodId, out var j) ? 2 : j.Role == PodRole.Reaction ? 0 : j.Role == PodRole.Patrol ? 1 : 3;
-            var e = free.OrderBy(Rank).ThenBy(Spare).ThenBy(e => enemies.IndexOf(e)).FirstOrDefault();
-            if (e != null) Recast(e, "HOOK", "ROPER");
         }
     }
 }

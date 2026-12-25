@@ -7710,7 +7710,7 @@ public partial class Game
     // resolutions of the sentinel, not verbs the planner chose. `idle` in particular is expected to
     // read ZERO on a contested batch — C2 measured exactly 0 across ~53k contested acts — so a
     // non-zero idle means a branch LOST ITS LABEL, which is the acceptance oracle for this merge.
-    static readonly string[] AiCovBackstops = { "terminal-reload", "terminal-hunker", "none", "move", "idle", "wire", "hang", "rope" };      // the last three: towers only, TOWERTEST has them
+    static readonly string[] AiCovBackstops = { "terminal-reload", "terminal-hunker", "none", "move", "idle", "wire" };      // the last one: towers only, TOWERTEST has it
     /// The declared effectively-dead branches, with the rate measured at the base of this wave
     /// (8083 acts): overwatch 0.10%, relock 0.06%, shove 0.05%. Delete an entry when its verb
     /// climbs back above the rate — the PASS line will tell you which.
@@ -13856,7 +13856,7 @@ public partial class Game
                 ("DRONE", Weapon.SmgCqb), ("MORTAR", Weapon.SmgStandoff), ("BOMBARD", Weapon.SmgStandoff),
                 ("MEDIC", Weapon.SmgStandard), ("SPOTTER", Weapon.SmgStandard),
                 ("SCREENER", Weapon.SmgStandard), ("CUSTODIAN", Weapon.SmgStandard),
-                ("PIKEMAN", Weapon.SmgStandard), ("DOORMAN", Weapon.SmgStandard), ("ROPER", Weapon.SmgStandard), ("HUNTER", Weapon.SmgStandard),
+                ("PIKEMAN", Weapon.SmgStandard), ("DOORMAN", Weapon.SmgStandard), ("HUNTER", Weapon.SmgStandard),
                 ("GRUNT", Weapon.SmgStandard), ("ELITE", Weapon.SmgStandard),
             };
             foreach (var (cls, prof) in want)

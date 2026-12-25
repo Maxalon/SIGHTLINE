@@ -2661,7 +2661,7 @@ public partial class Game
         HvtBuffed = false;
         if (pool.Count == 0) { Hvt = null; return; }
         bool IsSpecial(Unit e) => e.Cls == "TURRET" || e.Cls == "MEDIC" || e.Cls == "SAPPER"
-                               || e.Cls == "SHIELD" || e.Cls == "DRONE" || e.Cls == "MORTAR" || e.Cls is "DOORMAN" or "ROPER" || e.Answer != AnswerKind.None;
+                               || e.Cls == "SHIELD" || e.Cls == "DRONE" || e.Cls == "MORTAR" || e.Cls == "DOORMAN" || e.Answer != AnswerKind.None;
         // prefer a non-special, toughest body; fall back to any toughest; then pod leader.
         Hvt = pool.Where(e => !IsSpecial(e)).OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault()
            ?? pool.OrderBy(e => e.Answer == AnswerKind.None ? 0 : 1).ThenByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault();
@@ -3276,7 +3276,7 @@ public partial class Game
                 BannerSub = Run.FinaleKitClause(Combat.MissionFaction);
                 return;
             }
-        if (MeetAnswer() || MeetTowerBody()) return;
+        if (MeetAnswer() || MeetWire()) return;
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || _seenArchetypes.Contains(e.Cls) || !Vision.Shows(e)) continue;
@@ -7917,7 +7917,7 @@ public partial class Game
             foreach (var p in Players) if (p.Alive && !p.Downed) standing++;
             if (e.Alive)
             {
-                if (TowerAct(e, _aiPlan)) _actBranch = _aiPlan.Rig != null ? "wire" : _aiPlan.Hang != null ? "hang" : "rope";
+                if (TowerAct(e, _aiPlan)) _actBranch = "wire";
                 else if (_aiPlan.SiegeCharge != null && e.HasSiege && e.ChargeTurns == 0 && e.ActionsLeft > 0)
                 {
                     _actBranch = "siege";
@@ -8262,7 +8262,7 @@ public partial class Game
         // sees "move" and "idle" instead of a bare "none". Both MUST be registered here —
         // AICOVTEST fails on an unregistered label, and that assertion is deliberate.
         "move", "idle",
-        "wire", "hang", "rope",      // towers only (src/Game.TowerBodies.cs)
+        "wire",      // towers only (src/Game.TowerBodies.cs)
     };
 
     // Enqueue the move steps for the just-planned enemy (shared by the AutoPlay fast path and

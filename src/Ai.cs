@@ -27,8 +27,6 @@ public class EnemyPlan
     public (int x, int y)? SiegeCharge; // BOMBARD: charge a telegraphed strike centered here (else null)
     public (int x, int y)? RelockTile;  // CUSTODIAN (W8): re-lock/re-arm the objective at this site (else null)
     public (int x, int y, int ox, int oy)? Rig;     // DOORMAN: put the wire on this way (src/Game.TowerBodies.cs)
-    public (int x, int y, int dx, int dy)? Hang;    // ROPER: hang a rope at this window
-    public (int x, int y)? Drop;                    // ROPER: come in by the rope that hangs here
     public bool Brace;                  // PIKEMAN (FUL-8): plant a braced focus cone over a movement lane
     public int BraceDirX, BraceDirY;    // FUL-8: cone axis = anchor - plant tile (Math.Sign per component)
     // ── P10 THE HELD LANE ────────────────────────────────────────────────────────────────
