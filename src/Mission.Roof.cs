@@ -94,7 +94,7 @@ public static partial class Mission
     /// Bodies of the force that are not on the board yet: they come up during the fight. Taken over by Game.TakeJobs.
     public static readonly List<Unit> PendingReserve = new();
 
-    /// Who stands where. The boss and its two of the retinue on the roof; the last two of the force are held back; whoever is left guards the
+    /// Who stands where. The boss and two of its retinue on the roof; the last two of the force are held back; whoever is left guards the
     /// relays, the upper one first. A small force leaves the lower one alone: it is the easy cut, and the one that lies two floors down when it burns.
     static void SeatRoof(Grid g, Site ground, List<Unit> players, List<Unit> enemies, HashSet<(int, int)> occupied)
     {

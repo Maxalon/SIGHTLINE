@@ -1128,7 +1128,7 @@ public partial class Game
                                  finale ? Run.FinaleKitClause(kf) : null);
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
         if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
-        if (finale && RoofFight) BriefLines = BriefLines.Append(EdgeBrief).ToArray();
+        if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
         if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); }
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness

@@ -85,7 +85,7 @@ public partial class Game
         if (g.HeldBack > 0) { fail($"{at}: {g.HeldBack} of {held} never came"); return; }
         if (g.Enemies.Count != force) fail($"{at}: {g.Enemies.Count} hostiles after they came, {force} in act 1's finale");
         int low = g.Players.Min(p => g.Grid.FloorAt(p.X));
-        foreach (var e in g.Enemies.TakeLast(held)) { arrivals++; if (g.SquadSeesTile(e.X, e.Y)) fail($"{at}: {e.Cls} appears in sight"); if (g.Grid.FloorAt(e.X) >= Math.Max(1, low)) fail($"{at}: {e.Cls} comes from floor {g.Grid.FloorAt(e.X)}, the squad is on {low}"); }
+        foreach (var e in g.Enemies.TakeLast(held)) { arrivals++; if (g.SquadSeesTile(e.X, e.Y)) fail($"{at}: {e.Cls} appears in sight"); if (g.Grid.FloorAt(e.X) >= Math.Max(1, low) || g.Grid.FloorAt(e.X) > Mission.RoofStart(Atlas.Top + 1)) fail($"{at}: {e.Cls} comes from floor {g.Grid.FloorAt(e.X)}, the squad is on {low}"); }
     }
 
     /// The fight saved at every turn, with the ward down from turn 3 on, a relay burning and the held back on their way; loaded into another

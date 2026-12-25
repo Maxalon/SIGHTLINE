@@ -16,7 +16,9 @@ public partial class Game
     public bool RoofFight => _relays && Atlas.Tall && MainSite is { Tower: true };
 
     /// Rounds the lift takes longer than in act 1: a floor lies between a relay and the boss.
-    public static int RoofLift = 3;
+    public static int RoofLift = 2;
+    /// Rounds a relay burns before it counts double, over act 1's. Whoever waits at one never needs it: it pays for the way down.
+    public static int RoofGrace = 1;
 
     // ── the edge ──
     /// Is a fall of this many levels deadly here? One floor is two levels, and nobody falls further by a normal shove.
@@ -77,10 +79,11 @@ public partial class Game
         ReserveArrives();
     }
 
-    /// One half by the stair, the other by the ladder, on the floor below the lowest soldier; nobody sees where. The banner names the floor.
+    /// One half by the stair, the other by the ladder, from the floor the squad started on or from
+    /// under its lowest soldier, whichever is lower: they have the whole climb before them. Nobody sees where. The banner names the floor. The banner names the floor.
     void ReserveArrives()
     {
-        var at = TowerArrivals();
+        var at = TowerArrivals(Mission.RoofStart(Atlas.Top + 1));
         // the squad sees the whole floor: from the floor under it, and so on down to the street
         if (at.Count == 0) { _reserveIn = 1; return; }
         int floor = Grid.FloorAt(at[0].x); var s = MainSite.Floors.ElementAt(floor); var mean = floor == Atlas.Top ? s : MainSite.Floors.ElementAt(Math.Min(floor, Atlas.Top - 1));
@@ -112,9 +115,10 @@ public partial class Game
     string RoofBrief()
     {
         var f = SabotageSites.Select(s => Grid.FloorAt(s.x)).OrderBy(q => q).ToList();
-        return $"THE TOP — you are on floor {Players.Where(p => p.Alive).Min(p => Grid.FloorAt(p.X))}, the relays on floors {f[0]} and {f[1]}, the target on the roof. The relay you cut FIRST burns first";
+        return $"THE TOP — the relays are on floors {f[0]} and {f[1]}, the target on the roof. The one you cut FIRST burns first";
     }
-    string EdgeBrief => $"THE EDGE — a shove through a striped gap in the roof's parapet kills, them and you. {(HeldBack > 0 ? $"{HeldBack} more come up behind you once the ward is down" : "")}".TrimEnd();
+    string[] EdgeBrief => HeldBack == 0 ? new[] { RoofEdgeLine } : new[] { RoofEdgeLine, $"BEHIND YOU — {HeldBack} more come up from below once the ward is down" };
+    const string RoofEdgeLine = "THE EDGE — a shove through a striped gap in the parapet kills, them and you";
 
     // ── the boss ──
     /// The boss has its roof and does not leave it: which tiles it may choose from, and where it goes when nobody is up there.

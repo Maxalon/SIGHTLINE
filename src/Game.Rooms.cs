@@ -85,11 +85,11 @@ public partial class Game
 
     /// Where hostiles who arrive later come into a tower: up behind the squad, a floor below its lowest soldier, on
     /// ground nobody sees and a walk away. While somebody is still in the street or the lobby: up the street.
-    List<(int x, int y)> TowerArrivals()
+    List<(int x, int y)> TowerArrivals(int most = 99)
     {
         var squad = Players.Where(p => p.Alive && !p.Downed && !p.IsVip).ToList(); if (squad.Count == 0) squad = Players.Where(p => p.Alive).ToList();
         if (squad.Count == 0) return new();
-        int f = Math.Max(0, squad.Min(p => Grid.FloorAt(p.X)) - 1);
+        int f = Math.Min(most, Math.Max(0, squad.Min(p => Grid.FloorAt(p.X)) - 1));
         var walk = squad.Select(p => Grid.CostMap(p.X, p.Y, null, out _, 99999, toward: true)).ToList();
         List<(int x, int y)> From(int floor) => Enumerable.Range(0, Grid.AW * Grid.H).Select(k => (x: k % Grid.AW, y: k / Grid.AW)).Where(t => Grid.FloorAt(t.x) == floor
             && Grid.IsFloor(t.x, t.y) && (floor > 0 || t.x == 0 || t.y == 0 || t.x == Grid.W - 1 || t.y == Grid.H - 1)

@@ -568,6 +568,7 @@ public static class Program
         // SIGHTLINE_BOTROOF: how a bot plays it: plan, split, together, charge, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTROOF"), true, out Game.RoofWay botRoof)) Game.BotRoof = botRoof;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFLIFT"), out int roofLift)) Game.RoofLift = roofLift;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFGRACE"), out int roofGrace)) Game.RoofGrace = roofGrace;
         // SIGHTLINE_BOTDOOR: what a bot does about his wire (src/Game.BotTower.cs): plan, ignore, usual, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTDOOR"), true, out Game.BotWay botDoor)) Game.BotDoor = botDoor;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
