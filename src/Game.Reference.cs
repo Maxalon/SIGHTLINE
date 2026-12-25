@@ -52,7 +52,7 @@ public partial class Game
     List<Unit> _viewEnemies; Unit _viewHvt;
 
     /// Called from SetupMission: last-seen positions never carry to another board.
-    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _closest.Clear(); _scoutGoal = null; }
+    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _closest.Clear(); _scoutGoal = null; ResetLastLook(); }
 
     /// Refresh the scan and the last-seen memory from what the squad can see right now.
     void FogObserve()
@@ -130,10 +130,14 @@ public partial class Game
     {
         if (MoveCost == null || Vision.SeenAt == null) return false;
         var lead = Players.FirstOrDefault(p => p.Alive && !p.Downed && !p.IsVip) ?? u;
-        bool Stale(int x, int y) => Vision.At(x, y) == Vision.Unseen || (Vision.At(x, y) != Vision.Visible && _turnCount - Vision.SeenAt[x, y] > 6);
-        if (_scoutGoal == null || !Stale(_scoutGoal.Value.x, _scoutGoal.Value.y))
+        bool climb = BotClimb && Atlas.Tall && MainSite is { Tower: true };
+        bool Stale(int x, int y) => climb ? Vision.At(x, y) != Vision.Visible : Vision.At(x, y) == Vision.Unseen || (Vision.At(x, y) != Vision.Visible && _turnCount - Vision.SeenAt[x, y] > 6);
+        if (_scoutGoal == null || !Stale(_scoutGoal.Value.x, _scoutGoal.Value.y) || climb && _heard.Count > 0 && !_heard.Contains(Grid.FloorAt(_scoutGoal.Value.x)))
         {
-            _scoutGoal = null;
+            _scoutGoal = ClimbGoal(lead);
+        }
+        if (_scoutGoal == null)
+        {
             var d = Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
             float best = float.PositiveInfinity;
             for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
@@ -155,7 +159,7 @@ public partial class Game
             float s = gm[x, y] - Grid.GetCover(x, y, goal.x, goal.y).Level * 2f;
             if (s < bs) { bs = s; bx = x; by = y; }
         }
-        if (bx < 0 || u.ActionsLeft < (SquadConcealed ? 1 : 2)) return false;
+        if (bx < 0 || u.ActionsLeft < (SquadConcealed || climb && _quiet >= 3 ? 1 : 2)) return false;
         IssueMove(bx, by);
         return _anims.Count > 0;
     }

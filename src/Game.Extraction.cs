@@ -312,7 +312,7 @@ public partial class Game
     /// Once the asset is reached, hostiles arrive one or two at a time from the extraction's half of
     /// the board, every player turn, until the squad is out — so the walk out gets harder the longer
     /// it takes. Replaces the pressure clock's reinforcements on these missions.
-    public bool WithdrawalLive => WithdrawalWaves && ExtractionLive && AssetMission && AssetReached;
+    public bool WithdrawalLive => WithdrawalWaves && !InOpening && ExtractionLive && AssetMission && AssetReached;
 
     /// Harness read: hostiles the withdrawal has fielded this mission.
     public int WithdrawalSpawned;

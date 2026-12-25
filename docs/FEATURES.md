@@ -374,7 +374,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   carries**: waking a pod puts the nearest dormant pod within 6 tiles on the telegraphed
   Suspicious track ("HEARD THE GUNS"), confirming to Alert one turn later even unseen —
   one link per wake, never chains, zero RNG. Codex LINKED ALERTS row; `SIGHTLINE_PODTEST`.
-- **Acts:** winning a run opens ACT 2, a fresh run of 10 missions, mostly in towers. Chosen on the title (ACT row, click or Up/Down);
+- **Acts:** winning a run opens ACT 2, a fresh run of 10 missions, mostly inside buildings: three floors in missions 1 and 2, then towers of 4 to 6. Chosen on the title (ACT row, click or Up/Down);
   heat, wins and best are kept per act, the act is saved with the run. SKIRMISH, DAILY and LAST STAND stay act 1. `src/Acts.cs`,
   `docs/ACTS.md` §4. Off: `SIGHTLINE_ACTDOOR=0`; bots: `SIGHTLINE_BOTACT=2`.
 - **Run save/load:** the campaign is checkpointed to the OS user-data dir at each

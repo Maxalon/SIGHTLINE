@@ -999,7 +999,7 @@ public partial class Game
             Text = "THIS BUILDING HAS A FLOOR UPSTAIRS. [PageUp] and [PageDown], or a click on the floor switch at the top right, choose the floor you look at and move on. The stair inside and the ladder outside both lead up; the windows look down on the street.",
             When = g => View3D.TopFloor == 1 && g.Selected != null && g.Sites.Any(s => s.Upper != null && s.Tiles.Any(t => Util.ChebyDist(t.x, t.y, g.Selected.X, g.Selected.Y) <= 6)) },
         new FieldTip { Bit = 17, Prio = 12, Code = "TOWER",
-            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: the stair inside is hidden, the ladders on the south front are in plain view, and on floor 1 the next one hangs beside the one you came up. You see one floor at a time; through a hole in it, the next.",
+            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: the stair inside is hidden, the ladders on the south front are in plain view, and in a tall one the next ladder on floor 1 hangs beside the one you came up. You see one floor at a time; through a hole in it, the next.",
             When = g => Atlas.Tall && g.Selected != null },
     };
 
@@ -1130,7 +1130,7 @@ public partial class Game
         if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
         if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
         if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); }
-        else if (Acts.Of(Act).Towers && n < Mission.TowerFrom) BriefLines = BriefLines.Append($"No tower yet. They start at mission {Mission.TowerFrom}.").ToArray();
+        else if (Acts.Of(Act).Towers && n < Mission.TowerFrom && !Storeys.Opening) BriefLines = BriefLines.Append($"No tower yet. They start at mission {Mission.TowerFrom}.").ToArray();
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
         // (brief C4 / DESIGN.md 3.B "don't spring state changes with no warning"), so the one card
@@ -1139,7 +1139,7 @@ public partial class Game
         // contract and its VOICETEST pre-measures its own three lines — this line is Game's, and the
         // card auto-sizes to its row count. Null on the five biomes that are still paint.
         string groundRule = BiomeMechRule();
-        if (groundRule != null && BriefLines != null && BriefLines.Length > 0)
+        if (groundRule != null && BriefLines != null && BriefLines.Length > 0 && (!Atlas.Tall || CountGroundTiles() > 0))
         {
             var withRule = new string[BriefLines.Length + 1];
             System.Array.Copy(BriefLines, withRule, BriefLines.Length);
@@ -7385,6 +7385,7 @@ public partial class Game
         MaybeWaveTelegraph();
         CountHold();
         WardFalls();
+        CountQuiet();
         MaybeWithdrawalTrickle();   // B3: the withdrawal is opposed once the asset is reached
         _checkpointDue = true;
     }

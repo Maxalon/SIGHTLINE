@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Sightline;
 
-// THE TOWER: act 2's place, a building of four to six floors on a small board. SIGHTLINE_ACT=2 or
+// THE TOWER: act 2's place, a building of four to six floors on a small board (three in the first two missions). SIGHTLINE_ACT=2 or
 // SIGHTLINE_TOWER=<floors> turns it on; without them nothing in this file runs. The why: docs/TOWER.md. The
 // grid of floors: src/Storeys.cs.
 //
@@ -23,7 +23,8 @@ public static partial class Mission
     public const int TowerW = 16, TowerD = 11;                          // a floor, without its balcony
     public const int TowerBoardW = 28, TowerBoardH = 20, TowerX = 6, TowerY = 4;
     const int TowerCorner = 6;                                          // the squad's landing, this much further south than on other boards
-    public const int TowerLow = 4, TowerHigh = 6, TowerFrom = 3;        // floors with the roof; the first mission that may have one
+    public const int TowerLow = 4, TowerHigh = 6, TowerFrom = 3;        // floors with the roof; the first mission that may have a tall one
+    public const int OpeningFloors = 3;                                 // the building of the missions before that: a lobby, a floor, the roof
     public static int TowersCleared, TowersShut;                        // telemetry: SettleTower took furniture out / could not help
 
     /// How many floors this mission's building has, roof included. 0: no tower.
@@ -33,7 +34,8 @@ public static partial class Mission
         if (!Acts.Of(act).Towers && Storeys.Tower == 0) return 0;
         if (!Storeys.Enabled || !Heights.Enabled || !Rooms || !RoomObjectives || !Edges.Enabled) return 0;
         if (mission >= Run.MaxMissions) return !Storeys.RoofFinale || !Game.FinaleStages || obj != Objective.Decapitate ? 0 : Storeys.Tower > 0 ? Math.Clamp(Storeys.Tower, TowerLow, TowerHigh) : RoofFloors;
-        if (mission < TowerFrom || obj == Objective.Defend) return 0;
+        if (mission < TowerFrom) return Storeys.Opening && Acts.Of(act).Towers && obj != Objective.Defend ? OpeningFloors : 0;
+        if (obj == Objective.Defend) return 0;
         if (Storeys.Tower > 0) return Math.Clamp(Storeys.Tower, 3, TowerHigh);
         // taller later in the run, when there are the pods to be on the floors; it does not make a mission harder (docs/TOWER.md)
         return TowerLow + (mission > 5 ? 1 : 0) + (int)(Util.Hash3(seed, 0x70E, mission) & 1);
@@ -272,13 +274,15 @@ public static partial class Mission
     };
 
     /// Which decks a tower is made of, from the ground up.
-    static List<Deck> Decks(int key, int n, bool finale = false)
+    static List<Deck> Decks(int key, int n, bool finale = false, bool task = true)
     {
+        // three floors: the strongroom if there is something to fetch, else one with a hole, where the lobby and the floor over it fight each other
+        if (n < 4) return new() { Lobby, task ? Vault : Middles.Where(Holed).OrderBy(d => Util.Hash3(key, 0x3DEC, d.Name.Length)).First(), Storeys.NearPad ? RoofPad : Roof };
         var mid = Enumerable.Range(0, Middles.Length).OrderBy(i => Util.Hash3(key, 0x3DEC, i)).Take(Math.Max(1, n - 3)).Select(i => Middles[i]).ToList();
         // a hole is worth something with a floor to look down on, so one with a hole goes over one without
         for (int i = 1; i < mid.Count; i++) if (Holed(mid[i - 1]) && !Holed(mid[i])) (mid[i - 1], mid[i]) = (mid[i], mid[i - 1]);
         var all = new List<Deck> { Lobby }; all.AddRange(mid); all.Add(Vault); all.Add(finale ? Helideck : Storeys.NearPad ? RoofPad : Roof);
-        return n < 4 ? new() { Lobby, Vault, all[^1] } : all;
+        return all;
     }
     /// What is wrong with the decks as they are written. For TOWERTEST.
     public static IEnumerable<string> DeckTrouble()
@@ -297,7 +301,7 @@ public static partial class Mission
     {
         int key = (int)(Util.Hash3(seed, mission, redeploy ? 0x70B : 0x70A) & 0x7fffffff);
         int turn = (int)(Util.Hash3(key, 0xF11B, 0) & 1);
-        var decks = Decks(key, n, mission >= Run.MaxMissions); n = decks.Count;
+        var decks = Decks(key, n, mission >= Run.MaxMissions, obj is not (Objective.Eliminate or Objective.Decapitate)); n = decks.Count;
         _raised.Clear(); var floors = new List<Site>(); var rungs = Rungs(n, turn);
         for (int f = 0; f < n; f++)
         {
@@ -524,5 +528,5 @@ public static partial class Mission
     }
 
     /// The floors SABOTAGE puts its three charges on, the highest first.
-    public static int[] ChargeFloors(int n) => new[] { n - 2, (n - 1) / 2, n <= 4 ? 0 : 1 };
+    public static int[] ChargeFloors(int n) => n < 4 ? new[] { 2, 1, 0 } : new[] { n - 2, (n - 1) / 2, n <= 4 ? 0 : 1 };
 }

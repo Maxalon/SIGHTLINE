@@ -551,11 +551,17 @@ public static class Program
         if (storeysEnv == "1") Storeys.Enabled = true; else if (storeysEnv == "0") Storeys.Enabled = false;
         // SIGHTLINE_ACTDOOR=0: no way into act 2 but the switch below (src/Acts.cs). SIGHTLINE_BOTACT=2, headless: a profile with act 2
         // open and chosen on the title, so the run gets its act the way a player's does.
+        // SIGHTLINE_LASTLOOK=0: in a tower the last hostiles stand at their posts until they are found (src/Game.LastLook.cs).
+        // SIGHTLINE_BOTCLIMB=0: the scouting bot of before, who circles the lower floors.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTLOOK") == "0") Game.LastLook = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLIMB") == "0") Game.BotClimb = false;
         Acts.Door = Environment.GetEnvironmentVariable("SIGHTLINE_ACTDOOR") != "0";
         Acts.BotAct = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTACT"), out int botAct) && Acts.Known(botAct) ? botAct : 0;
-        // SIGHTLINE_ACT=2: from mission 3 on every mission but DEFEND is a building of 4 to 6 floors
+        // SIGHTLINE_ACT=2: every mission but DEFEND is a building, of 3 floors in missions 1 and 2 and of 4 to 6 after them
         // (src/Mission.Tower.cs, docs/TOWER.md). SIGHTLINE_TOWER=<3..6>: the same, always with this many floors.
         Storeys.Act2 = Environment.GetEnvironmentVariable("SIGHTLINE_ACT") == "2";
+        // SIGHTLINE_ACT2OPENING=0: act 2's first two missions on act 1's small board, not in a building of three floors.
+        Storeys.Opening = Environment.GetEnvironmentVariable("SIGHTLINE_ACT2OPENING") != "0";
         Storeys.Tower = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TOWER"), out int towerFloors) && towerFloors > 0 ? towerFloors : 0;
         // Inside a tower only. SIGHTLINE_TOWERLADDER=0: the fire ladder crosses the whole front on every floor. SIGHTLINE_TOWERPODS=0:
         // the pods stand where they stood before 2026-12-25.
@@ -2281,6 +2287,8 @@ public static class Program
         }
         else if (!string.IsNullOrEmpty(objEnvMain))
             Console.WriteLine($"HARNESS: unknown SIGHTLINE_OBJ '{objEnvMain}' — running unpinned");
+        // SIGHTLINE_LASTPOD=1, by hand only: everybody is dead but one pod at the top, to try THE LAST ONES COME LOOKING (docs/TOWER.md section 13).
+        if (tryOut && Environment.GetEnvironmentVariable("SIGHTLINE_LASTPOD") == "1") game.StageLastPod();
         // screenshot-only hooks for verifying the camera + pause overlay
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_BEACON") == "1") game.DebugBeacon();
         // SETTINGS EVERYWHERE: the card now has a home on the INTRO and in the BARRACKS, so this

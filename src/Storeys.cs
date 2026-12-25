@@ -29,6 +29,8 @@ public static class Storeys
     /// SIGHTLINE_ACT=2, a developer's switch: every new run is act 2, whatever the profile has open; headless, every run is
     /// (Game.Act). Otherwise the act is the run's own (Run.Act). SIGHTLINE_TOWER=<n>: towers of this many floors in any act.
     public static bool Act2; public static int Tower;
+    /// The first two missions of a tower act are in a building of three floors (docs/TOWER.md section 12). SIGHTLINE_ACT2OPENING=0: on act 1's 18x11 board.
+    public static bool Opening = true;
     /// How a tower is climbed and held (docs/TOWER.md §3). Each has a switch that restores the tower without it:
     /// SIGHTLINE_TOWERLADDER=0, SIGHTLINE_TOWERPODS=0, SIGHTLINE_TOWEREXIT=0,
     /// SIGHTLINE_TOWERSTART=0.

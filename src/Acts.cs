@@ -23,7 +23,7 @@ public static class Acts
     public static readonly ActRow[] All =
     {
         new(1, "Streets, yards and houses", "Streets, yards and houses."),
-        new(2, "From mission 3, mostly towers", "A fresh run. From mission 3 on, most fights are inside a tower of 4 to 6 floors.", Towers: true),
+        new(2, "Up through buildings, floor by floor", "A fresh run. Most fights are inside a building: 3 floors at first, then towers of 4 to 6.", Towers: true),
     };
 
     public static bool Known(int n) => n >= 1 && n <= All.Length;

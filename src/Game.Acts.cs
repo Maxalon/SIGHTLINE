@@ -48,6 +48,9 @@ public partial class Game
         if (want > 1 && ActIsOpen(want)) SelectAct(want);
     }
 
+    /// In the building of three floors that a tower act opens with. It has act 1's force and nobody comes after a freed captive, as on the 18x11 board.
+    bool InOpening => Mode == GameMode.Campaign && _run != null && _run.Mission < Mission.TowerFrom && MainSite is { Tower: true };
+
     /// The act a new run gets.
     int ActForNewRun() => Storeys.Act2 ? 2 : ActIsOpen(PendingAct) ? PendingAct : 1;
 
@@ -56,6 +59,6 @@ public partial class Game
     {
         if (run == null || n.Kind == NodeKind.Event || n.Card == null || !Acts.Of(run.Act).Towers) return null;
         int floors = Mission.TowerFloors(n.Mission, n.Card.Objective, run.MapSeed, run.Act);
-        return floors > 0 ? $"TOWER OF {floors} FLOORS" : "NO TOWER HERE";
+        return floors == Mission.OpeningFloors ? $"BUILDING OF {floors} FLOORS" : floors > 0 ? $"TOWER OF {floors} FLOORS" : "NO TOWER HERE";
     }
 }

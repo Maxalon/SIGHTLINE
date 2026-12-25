@@ -1,11 +1,12 @@
 # THE TOWER: act 2's place
 
-A mission inside a building of four to six floors (the ground and the roof count). Act 2 is a campaign
+A mission inside a building of four to six floors (the ground and the roof count), three in the first two missions (section 12). Act 2 is a campaign
 of them (how a player gets there: `docs/ACTS.md` §4); `SIGHTLINE_ACT=2` forces it for headless runs; `SIGHTLINE_TOWER=n` forces the number of floors (3 to 6). Without either nothing here runs.
 Code: `src/Mission.Tower.cs` (the building), `src/Storeys.cs` (the grid of floors), `src/View3D.Tower.cs` (the picture),
-`src/Game.TowerSelfTest.cs`. Numbers: commit b144de4b (the climb, 2026-12-25 round), unless a table says otherwise.
+`src/Game.LastLook.cs` (the last ones), `src/Game.TowerSelfTest.cs`, `src/Game.OpeningSelfTest.cs`. Numbers: commit b144de4b (the climb, 2026-12-25 round), unless a table says otherwise.
 
-**Verdict.** Six floors read, and they play to the end without a stuck mission. With five floors a mission takes 11 to 12 turns
+**Verdict.** Six floors read, and they play to the end: 0 stuck missions in 640 act 2 campaigns (section 13; until 2026-12-25 this line said so and
+it was wrong, 50 of 640 ended stuck). With five floors a mission takes 11 to 12 turns
 (before: 12.5; big boards: 8), and somebody has a target in 0.58 to 0.60 of the turns, as often as on a big board (before: 0.46).
 
 ## 1. The rules, as the player is told them
@@ -21,6 +22,8 @@ Code: `src/Mission.Tower.cs` (the building), `src/Storeys.cs` (the grid of floor
 - A floor stops sight and shots. Only through a hole, or past the outside of the building, do floors see each other,
   and then from the edge.
 - A noise carries far along a floor and hardly through one.
+- **The last ones come looking**, where the task is to kill (ELIMINATE, DECAPITATE): with half of them dead and nobody in sight for 4 turns, those
+  left walk the building floor by floor, and the section marks the floors where somebody is HEARD. Never the tile (section 13).
 - In the finale the roof has striped gaps in its parapet: a shove through one kills, them and you (section 11).
 - Reinforcements come up behind you, from the floor below your lowest soldier. After a freed captive every second one lands on the
   pad's floor instead, off the pad and out of sight. The label names the floors, not the tiles.
@@ -83,7 +86,7 @@ The last switch also makes a freed captive measure the way to the pad on foot wh
 of the build before, line for line.
 
 **Objectives.** ELIMINATE, HACK, STEAL, RESCUE, SABOTAGE (three floors, one charge each) and DECAPITATE are towers.
-**DEFEND is not**: its ring and its waves need ground with several sides. Nor are missions 1 and 2 (18x11). The finale has its own building (section 11).
+**DEFEND is not**: its ring and its waves need ground with several sides. Missions 1 and 2 have a building of three floors (section 12). The finale has its own building (section 11).
 A forward evac beacon can only be planted on the roof.
 
 ## 4. The picture
@@ -158,6 +161,7 @@ and with all ladders shut. What is in the way is cleared. On the 294 towers of t
   alert range of the landing, the ladders as in section 3, a shorter way to the task, each switch takes back its own thing
 - the PORTER, 168 towers with and without him: the same bodies but one, none outside a tower, never the target; what the wire costs and whom, that it burns
   out, when it is dead; the move range round it and through it; an unseen one stops the walk and is not given away; never back to a way he gave up
+- the opening (section 12) and the last ones (section 13), each with its switch
 - six missions saved at every turn, 24 of the saves (nearly all with the squad upstairs) loaded into a game that had been playing something else,
   about 190 turns compared by rules hash; one save of each mission is loaded without the switch and plays on the same
 
@@ -235,7 +239,7 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 7. **The choice the PORTER asks for is small** (section 9). That he made a tower easier is settled (section 10).
 8. **Hardly anybody has played it.** One fight with real clicks, four floors, up to the kill of the PORTER on floor 1 and not to the end of the mission. It found a
    crash no bot could: a turn ended with the pointer over a path. The rest is judged from screenshots and bots, which obey neither the scan layer nor the camera.
-9. In act 2 a DEFEND node is still an ordinary big board.
+9. In act 2 a DEFEND node is still an ordinary big board, and at mission 2 act 1's 18x11 one.
 
 ## 8. Next steps
 
@@ -450,3 +454,60 @@ A frame on the roof costs no more than on floor 3 of an ordinary tower (85.7 and
 **What is tested** (`SIGHTLINE_TOWERTEST`): who gets a roof; both relays, the start and the boss where they belong; nobody shut in; six gaps that go all the way down; the force plus the reserve equals act 1's; a shove
 over the edge kills a soldier and a hostile, the ward holds or catches the boss, and without it the boss dies; the skylight kills nobody; the reserve comes unseen, once, from below; the boss stays up;
 and four fights saved at every turn and loaded at the first six and the last, some with a relay burning or the reserve on its way, each once without the switches, and played on to the same state at every turn.
+
+## 12. The opening: three floors
+
+Missions 1 and 2 of act 2 were act 1's 18x11 boards, so the act that goes up began on flat ground. Now both are in a building of three
+floors: lobby, one floor, roof (`Storeys.Opening`, `Mission.Tower.cs`). The street, the footprint and the ways up are those of the big towers.
+
+- The middle floor is a vault round the task, or, where the task is to kill, an open floor with a hole: the first climb can be through the fight.
+- Bodies are act 1's for missions 1 and 2. No bonus, no extra hostile. The PORTER may replace one.
+- After a freed captive nobody comes from below in these two missions, as in act 1. With the waves a RESCUE at mission 2 fell to 75 / 68% (heat 0 / 4); without them 96 / 96.
+- DEFEND has no tower and stays act 1's board.
+- `SIGHTLINE_ACT2OPENING=0` brings the 18x11 boards back.
+
+Mission 1 takes the bot 5 turns (act 1: 3.4). Win rates of missions 1, 2 and 3, bot *search*, 320 campaigns a cell (slots 110000 and 120000):
+
+| | heat 0 | heat 4 |
+|---|---|---|
+| act 1 | 97 / 90 / 95 | 98 / 90 / 86 |
+| act 2, opening on 18x11 | 98 / 90 / 94 | 98 / 90 / 86 |
+| act 2, opening in the building | 100 / 89 / 93 | 100 / 88 / 86 |
+
+Mission 3 is level with act 1, but not because of the opening: the stuck missions were what pulled it down (87 / 79 before section 13).
+A bot learns nothing from mission 1, so these numbers cannot show whether a person does.
+
+## 13. The last ones come looking
+
+**What was wrong.** In 50 of 640 act 2 campaigns the bot hit the cap of 51 turns a mission or 150 a run. Those of the first 320 that were
+replayed show nearly always the same: a pod that never saw anybody, or lost them and went home, stands at its post on floor 3 or 4,
+and the bot circles street, ground floor and floor 1, because it went for the nearest place it had not seen lately. In act 1 the autopilot wakes such a pod
+after ten idle turns (`AutoStallCheck`), in a tower that did not reach. **A person never had even that**: no rule for the last hostiles existed in the player's game, in either act.
+
+A person would not have been stuck, since the stairs are there and the floors can be counted, but bored: in 19% of the kill missions there were 8 or more turns in a row
+with half of them dead and nobody in sight, 15 at most.
+
+**The rule** (`Game.LastLook.cs`), in towers, ELIMINATE and DECAPITATE, not in the finale:
+
+- Half of the force dead and nobody in sight for 4 turns: those left walk the building, their own floor, down to the ground, up to the roof, and again.
+  They walk as a patrol does. They do not know where the squad is, and they fight, search and lose you by the ordinary rules.
+- The target of a DECAPITATE and its pod hold their floor. A turret cannot walk. Those are only heard.
+- The banner says THE LAST ONES COME LOOKING, or YOU HEAR THE LAST ONES when nobody can walk, and names the floors. The section marks them HEARD. No tile is given away.
+- Nothing ends the mission and nobody is removed. `SIGHTLINE_LASTLOOK=0` switches it off. `SIGHTLINE_LASTPOD=1` starts a mission with only one pod left, to try it by hand.
+
+It speaks up in just over half of those missions. Waits of 8 turns fell from 19% to 2 to 4%, and a kill mission at heat 0 from 11.1 to 9.9 turns, at heat 4 from 12.7 to 11.2.
+
+**The bot** (`BotClimb`, `SIGHTLINE_BOTCLIMB=0`) now looks at floors in order and goes to a heard one first. Carrying a body it waits at the foot of a ladder when
+its last action is not enough to climb; before, it wandered off, for 36 turns in one RESCUE.
+
+**Whole campaigns**, bot *search*, slots 110000 and 120000, 160 each, n = 320 a cell:
+
+| | heat 0: won | reach mission 10 | finale held | stuck | heat 4: won | reach mission 10 | finale held | stuck |
+|---|---|---|---|---|---|---|---|---|
+| act 1 | 81.9 ±2.2 | 86 | 95 | 1 | 64.7 ±2.7 | 71 | 92 | 1 |
+| act 2 before | 74.4 ±2.4 | 76 | 98 | 23 | 44.7 ±2.8 | 61 | 74 | 27 |
+| + this section | 82.5 ±2.1 | 85 | 97 | 1 | 56.2 ±2.8 | 72 | 78 | 1 |
+| + section 12 | 78.1 ±2.3 | 84 | 93 | 0 | 53.1 ±2.8 | 70 | 76 | 0 |
+
+At heat 4 this section is worth +11.6 ±2.6 points (same slots), the opening -3.1 ±3.4, which is noise. What is left, -11.6 ±3.5, is the finale: as many campaigns
+reach mission 10 as in act 1, and fewer hold it. The one stuck mission in rows 1 and 3 is the same one on both heats: act 1's mission 2, DECAPITATE on the 18x11 board, slot 120118.

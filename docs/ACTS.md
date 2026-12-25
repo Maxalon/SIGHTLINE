@@ -58,12 +58,13 @@ no migration. Each later act opens with a win in the act before it.
 | title | an ACT row above the DIFFICULTY card, by click or Up/Down. A locked act has a padlock and `ACT 2: win a run to open it`. Default: the last act played |
 | win card, first time | `ACT 2 IS OPEN`, one line about the act, and START ACT 2, which goes to its draft |
 | draft, barracks map, CONTINUE, end cards | the act is named |
-| map, pointing at a mission | `TOWER OF n FLOORS` or `NO TOWER HERE` (act 2) |
-| briefing | missions 1 and 2 of act 2 say that the towers start at mission 3 |
+| map, pointing at a mission | `BUILDING OF 3 FLOORS`, `TOWER OF n FLOORS` or `NO TOWER HERE` (act 2) |
+| briefing | mission 1 of act 2 opens with `THIS ACT GOES UP`, mission 2 with `THREE FLOORS`, then where the task and the way out are; from mission 3 on `THE TOWER` |
 | war room | wins, runs and best per act once a second act is open |
 | manual | THE TOWER and the PORTER are listed only when act 2 is open or being played |
 
-SKIRMISH, DAILY, LAST STAND and the training are always act 1. Missions 1 and 2 (18x11) and DEFEND (a big board) have no tower.
+SKIRMISH, DAILY, LAST STAND and the training are always act 1. Missions 1 and 2 of act 2 are in a building of three floors
+(`docs/TOWER.md` §12; `SIGHTLINE_ACT2OPENING=0` puts them back on 18x11). DEFEND has no tower: at mission 2 it is act 1's 18x11 board, later a big one.
 
 ### 4.2 The saves
 
