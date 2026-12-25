@@ -23,7 +23,7 @@ public partial class Game
         Sites = new(); Mission.PendingRooms = null; Mission.PodJobs.Clear();
         _relays = false; _wardFell = 0; _failing = false; _shell = false; _wardBacks = 0; ClearRelight();
         if (!RoomsLive) return plan;
-        if (Mission.TowerFloors(n, Objective, _run.MapSeed) is var floors && floors > 0 && (Grid.W, Grid.H) == (Mission.TowerBoardW, Mission.TowerBoardH))
+        if (Mission.TowerFloors(n, Objective, _run.MapSeed, Act) is var floors && floors > 0 && (Grid.W, Grid.H) == (Mission.TowerBoardW, Mission.TowerBoardH))
             return PlanTower(n, floors);
         bool envelop = Objective is Objective.Eliminate or Objective.Decapitate or Objective.Defend;
         Sites = Mission.PlanRooms(_run.MapSeed, n, Objective, Grid.W, Grid.H, BiomeIndex,

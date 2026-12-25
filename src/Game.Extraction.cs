@@ -37,7 +37,7 @@ public partial class Game
     /// mode. The Grid is re-made when the size changes (its dimensions are read-only).
     void ApplyBoardCurve(int mission)
     {
-        bool tower = Mode == GameMode.Campaign && Mission.TowerFloors(mission, Objective, _run?.MapSeed ?? 0) > 0;
+        bool tower = Mode == GameMode.Campaign && Mission.TowerFloors(mission, Objective, _run?.MapSeed ?? 0, Act) > 0;
         if (BoardCurve)
         {
             var (w, h) = tower ? (Mission.TowerBoardW, Mission.TowerBoardH) : Mode == GameMode.Campaign

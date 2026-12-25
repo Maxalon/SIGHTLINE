@@ -26,7 +26,8 @@ public static class Storeys
 {
     public static bool Enabled = true;
     public const int LevelsPerFloor = 2;
-    /// SIGHTLINE_ACT=2: missions are towers (src/Mission.Tower.cs). SIGHTLINE_TOWER=<n>: with this many floors.
+    /// SIGHTLINE_ACT=2, a developer's switch: every new run is act 2, whatever the profile has open; headless, every run is
+    /// (Game.Act). Otherwise the act is the run's own (Run.Act). SIGHTLINE_TOWER=<n>: towers of this many floors in any act.
     public static bool Act2; public static int Tower;
     /// How a tower is climbed and held (docs/TOWER.md §3). Each has a switch that restores the tower without it:
     /// SIGHTLINE_TOWERLADDER=0, SIGHTLINE_TOWERPODS=0, SIGHTLINE_TOWEREXIT=0,

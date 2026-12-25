@@ -1533,6 +1533,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("EVERYWHERE", "F11", "fullscreen"),
         ("EVERYWHERE", "F2", "cycle animation speed"),
         ("MAIN MENU", "Left / Right, A / D, Kp- / Kp+", "dial the DIFFICULTY card (RECRUIT, STANDARD, HEAT 1-8 as earned)"),
+        ("MAIN MENU", "Up / Down", "choose the ACT of the next run (once a second act is open)"),
         ("OTHER SCREENS", "DRAFT: Enter / R / Esc", "deploy the founding squad / re-roll the pool / back"),
         ("OTHER SCREENS", "BARRACKS: Enter / A / Esc / K", "proceed to deployment / open or close the LOADOUT / SETTINGS (or back out of the LOADOUT) / FIELD MANUAL"),
         ("OTHER SCREENS", "END CARD: Enter / W / Esc", "new run (after TRAINING OP: run the drill again) / WAR ROOM / main menu"),
@@ -2854,6 +2855,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (g.Phase == Phase.Intro)
         {
             DrawIntro(g);
+            DrawActRow(g);
             DrawHeatSelector(g);
         }
         else if (g.Phase == Phase.Barracks)
@@ -3034,7 +3036,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int by = ry0 + 46;
         by += (int)((1f - Util.EaseOutQuad(btnIn)) * 14f);
         string btn = IntroDoorLabel("deploy");
-        string secondBtn = SaveGame.Exists ? IntroDoorLabel("continue") : null;
+        string secondBtn = SaveGame.Exists ? (Acts.Tag(SaveGame.ResumeAct) is { } act ? $"CONTINUE {act}" : IntroDoorLabel("continue")) : null;
         if (secondBtn != null)
         {
             // THE FRONT DOOR: 240 wide (was 220). "[ENTER]" is the widest chip on the screen, and
@@ -3423,9 +3425,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             sub = win
                 ? $"Drill complete in {g.Turn} turn{(g.Turn == 1 ? "" : "s")}. Nothing was saved - now deploy for real."
                 : (string.IsNullOrEmpty(g.LoseReason) ? "Drill ended." : g.LoseReason);
-        else sub = win
-            ? $"All {Run.MaxMissions} missions cleared. The squad stands victorious."
-            : (string.IsNullOrEmpty(g.LoseReason) ? $"The squad fell on mission {mission}." : g.LoseReason);
+        else
+        {
+            sub = win
+                ? $"All {Run.MaxMissions} missions cleared. The squad stands victorious."
+                : (string.IsNullOrEmpty(g.LoseReason) ? $"The squad fell on mission {mission}." : g.LoseReason);
+            if (Acts.Tag(g.Act) is { } act) sub = $"{act}   ·   {sub}";
+        }
         Vector2 sm = Cfg.Measure(sub, 16, 1f);
         Cfg.Text(sub, new Vector2(W / 2f - sm.X / 2f, ty + tfs + 2), 16, 1f, Raylib.Fade(Pal.TxtDim, subIn));
 
@@ -3463,9 +3469,17 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // (the ladder opening is the headline), then one gold line per fresh achievement.
         {
             float metaY = ty + tfs + 24 + causeShift;
+            if (g.EndActOpened > 0)
+            {
+                var opened = Acts.Of(g.EndActOpened);
+                string al = $"{opened.Name} IS OPEN";
+                Cfg.Text(al, new Vector2((int)(W / 2f - Cfg.Measure(al, 22, 1f).X / 2f), (int)metaY), 22, 1f, Raylib.Fade(Pal.Good, subIn));
+                Cfg.Text(opened.Line, new Vector2((int)(W / 2f - Cfg.Measure(opened.Line, 14, 1f).X / 2f), (int)metaY + 28), 14, 1f, Raylib.Fade(Pal.Txt, subIn));
+                metaY += 52; causeShift += 52;
+            }
             if (g.EndHeatUnlocked > 0)
             {
-                string hl = $"HEAT {g.EndHeatUnlocked} UNLOCKED — a harder ladder rung is open";
+                string hl = $"HEAT {g.EndHeatUnlocked} UNLOCKED{(g.Act > 1 ? $" IN {Acts.Tag(g.Act)}" : "")} — a harder ladder rung is open";
                 float hw3 = Cfg.Measure(hl, 15, 1f).X;
                 Cfg.Text(hl, new Vector2((int)(W / 2f - hw3 / 2f), (int)metaY), 15, 1f, Raylib.Fade(Pal.Foe, subIn));
                 metaY += 21; causeShift += 21;
@@ -3619,7 +3633,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // disk read is NoPersist-gated so headless shots stay byte-stable (harness never touches disk).
         float btnIn = PanelAnim("endBtn", 0.3f, 0.85f);
         int by = dy + dh + epiH + endBtnGap;
-        string newRun = !g.NoPersist && SaveGame.Exists ? "NEW RUN (overwrites save)" : "NEW RUN";
+        string newRun = win && g.EndActOpened > 0 ? $"START {Acts.Tag(g.EndActOpened)}" : !g.NoPersist && SaveGame.Exists ? "NEW RUN (overwrites save)" : "NEW RUN";
         int bgap = 22;
         int bw1 = Math.Max(200, (int)Cfg.Measure(newRun, 18, 1f).X + 36);
         int bw2 = 200, bw3 = 172;
@@ -3828,6 +3842,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 ("VETERANS",     $"{p.Veterans}/{p.VeteranCap}", p.VeteranCap > SaveGame.MaxVeterans),
                 ("DAILY STREAK", p.DailyStreak.ToString(), p.DailyStreak > 0),
             };
+            // more than one act: each has its own record in place of the lifetime numbers
+            if (p.Acts.Count > 1)
+                cells = p.Acts.SelectMany(a => new (string, string, bool)[]
+                {
+                    ($"{Acts.Tag(a.Act)} WINS / RUNS", $"{a.Wins} / {a.Runs}", false),
+                    ($"{Acts.Tag(a.Act)} BEST", a.Runs == 0 || a.Wins == 0 && a.Best == 0 ? "-" : a.Wins > 0 ? Sightline.Heat.IsRecruit(a.HeatWon) ? "RECRUIT" : $"HEAT {a.HeatWon}" : $"MISSION {a.Best}", false),
+                }).Concat(cells.Skip(4)).ToArray();
             // B5: no reserve, no VETERANS cell (the restore arm keeps it)
             if (!MetaProg.VeteranReserve) cells = cells.Where(c => c.Item1 != "VETERANS").ToArray();
             float cellW = (foot.Width - 28) / cells.Length;
@@ -5103,7 +5124,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var mouse = Mouse();
 
         // ---- title ----
-        string title = "ASSEMBLE STRIKE TEAM";
+        string title = Acts.Tag(g.PendingAct) is { } act0 ? act0 + ": ASSEMBLE STRIKE TEAM" : "ASSEMBLE STRIKE TEAM";
         var tm = Cfg.TitleMeasure(title, 40, 2f);
         Cfg.TitleText(title, new Vector2(W / 2f - tm.X / 2f, 26), 40, 2f, Pal.Txt);
         // W12 first-run onboarding: when a RECOMMENDED loadout is pre-selected, the subtitle says
@@ -5342,6 +5363,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // ---- mission-1 + heat preview ----
         string m1 = $"FIRST OP: {ObjectiveLabel(Run.ObjectiveFor(1))}   ·   {Sightline.Heat.Label(g.PendingHeat)}";
+        if (g.PendingAct > 1) m1 = $"{Acts.Of(g.PendingAct).Card}   ·   {m1}";
         var m1m = Cfg.Measure(m1, 14, 1f);
         int infoY = st.InfoY;
         Cfg.Text(m1, new Vector2(W / 2f - m1m.X / 2f, infoY), 14, 1f, Pal.TxtDim);
@@ -5526,7 +5548,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int mapTop = y + contentH;
         if (hasMap)
         {
-            string pick = "CAMPAIGN MAP  >  SELECT NEXT OPERATION";
+            string pick = $"{(Acts.Tag(run.Act) is { } act ? act + " MAP" : "CAMPAIGN MAP")}  >  SELECT NEXT OPERATION";
             Cfg.Text(pick, new Vector2(x + w / 2 - (int)Cfg.Measure(pick, 15, 1f).X / 2, mapTop + 4), 15, 1f, Pal.Accent);
             DrawCampaignMap(run, new Rectangle(x + 24, mapTop + 26, w - 48, mapH));
             // W12: node-kind legend, one quiet centred row under the map (shape + colour redundant,
@@ -5825,7 +5847,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (hovered != null)
         {
             var c = hovered.Card;
-            var hov = NodeHoverCard(hovered);
+            var hov = NodeHoverCard(hovered, run);
             string l1 = hov.Title, lc = hov.Class, l2 = hov.Body, l3 = hov.Reward, l4 = hov.Hint;
             int tw = Math.Max((int)Cfg.Measure(l1, 13, 1f).X,
                      Math.Max((int)Cfg.Measure(l2, 12, 1f).X,
@@ -5833,6 +5855,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                      Math.Max(l3 != null ? (int)Cfg.Measure(l3, 12, 1f).X : 0,
                               (int)Cfg.Measure(l4, 12, 1f).X)))) + 20;
             var pods = hov.Pods ?? Array.Empty<string>();
+            if (hov.Tower != null) pods = pods.Prepend(hov.Tower).ToArray();
             foreach (var p in pods) tw = Math.Max(tw, (int)Cfg.Measure(p, 12, 1f).X + 20);
             int th = (l3 != null ? 76 : 60) + (lc != null ? 16 : 0) + pods.Length * 16;   // extra row for the hint / class
             float tx = Math.Min(mouse.X + 14, region.X + region.Width - tw);
@@ -5876,12 +5899,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         public string Reward;   // "+ Full squad heal", or null when the node pays no card reward
         public string Hint;     // Run.EnemyHint, or the Event's no-contact line
         public string[] Pods;   // the answer pods it holds, by name and what to do about them
+        public string Tower;    // act 2: how many floors, or that there is no tower here
         public bool IsEvent;
     }
 
-    /// Pure. `run` is accepted for call-site symmetry with the rest of the map surface (and so a
-    /// later premium can scale with run state) but nothing here reads it.
-    public static NodeHover NodeHoverCard(MissionNode n)
+    /// Pure. `run` is only asked for its act and its seed: whether the mission is a tower.
+    public static NodeHover NodeHoverCard(MissionNode n, Run run = null)
     {
         if (n.Kind == NodeKind.Event)
         {
@@ -5911,6 +5934,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                                : $"{force}   +{n.Intel} intel",
             Reward  = c.Reward != RewardKind.None ? "+ " + c.RewardText : null,
             Hint    = Run.EnemyHint(n),
+            Tower   = Game.TowerNote(run, n),
             Pods    = n.Answers.Select(k => $"{Answers.Name(k)}: {Answers.Advice(k)}").ToArray(),
             IsEvent = false,
         };
@@ -5920,12 +5944,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// shape FORKTEST asserts against.
     public static List<string> NodeHoverLines(Run run, MissionNode n)
     {
-        var h = NodeHoverCard(n);
+        var h = NodeHoverCard(n, run);
         var lines = new List<string> { h.Title };
         if (h.Class != null) lines.Add(h.Class);
         lines.Add(h.Body);
         if (h.Reward != null) lines.Add(h.Reward);
         lines.Add(h.Hint);
+        if (h.Tower != null) lines.Add(h.Tower);
         if (h.Pods != null) lines.AddRange(h.Pods);
         return lines;
     }
@@ -6893,6 +6918,44 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // WAR ROOM (W3): the BACK button + per-unlock BUY buttons, published by DrawWarRoom for hit-testing.
     public static Rectangle WarRoomBack;
     public static readonly System.Collections.Generic.List<(MetaUnlock unlock, Rectangle rect)> WarRoomBuyBtns = new();
+
+    /// The title's acts, as drawn this frame: a tab each, the locked one too (Game.ActAct refuses it).
+    public static readonly System.Collections.Generic.List<(int Act, Rectangle Rect)> ActTabs = new();
+
+    /// The ACT row over the DIFFICULTY card: which act the next run is, and what opens the one after it.
+    /// Shape carries the state, not colour: the chosen tab has a bar under it, a locked one a padlock.
+    static void DrawActRow(Game g)
+    {
+        ActTabs.Clear();
+        if (!Acts.Door) return;
+        const int w = 320, y = 88, tabH = 28; int x = Cfg.ScreenW - w - 40;
+        int open = 1; while (Acts.Known(open + 1) && g.ActIsOpen(open + 1)) open++;
+        var next = Acts.NextAfter(open);
+        int tabs = open + (next != null ? 1 : 0), tabW = Math.Min(96, (w - 8 * (tabs - 1)) / tabs);
+        string line = open == 1 && next != null ? next.Locked : Acts.Of(g.PendingAct).Card;
+        for (int n = 1; n <= tabs; n++)
+        {
+            var r = new Rectangle(x + (n - 1) * (tabW + 8), y, tabW, tabH);
+            bool on = n == g.PendingAct, locked = n > open, hover = Raylib.CheckCollisionPointRec(Mouse(), r);
+            Raylib.DrawRectangleRounded(r, 0.3f, 6, hover && !locked ? Pal.RGBA(24, 34, 46) : Raylib.Fade(Pal.Panel, locked ? 0.5f : 1f));
+            Raylib.DrawRectangleLinesEx(r, 1.4f, Raylib.Fade(on || hover && !locked ? Pal.Accent : Pal.PanelBd, locked ? 0.5f : 1f));
+            if (on) Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + tabH - 3, r.Width, 3), Pal.Accent);
+            CenterText(Acts.Of(n).Name, locked ? new Rectangle(r.X + 8, r.Y, r.Width - 8, r.Height) : r, 14, on ? Pal.Accent : locked ? Pal.TxtDim : Pal.Txt);
+            if (locked)
+            {
+                Raylib.DrawRectangle((int)r.X + 8, y + 13, 10, 8, Pal.TxtDim);
+                Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 10, y + 7, 6, 7), 1.5f, Pal.TxtDim);
+                if (hover) line = next.Locked;
+            }
+            ActTabs.Add((n, r));
+        }
+        if (open > 1)
+        {
+            const string keys = "Up / Down"; float kw = Cfg.Measure(keys, 12, 1f).X;
+            if (tabs * (tabW + 8) + kw <= w) Cfg.Text(keys, new Vector2(x + w - kw, y + 8), 12, 1f, Pal.TxtDim);
+        }
+        Cfg.Text(line, new Vector2(x, y + tabH + 8), 12, 1f, Pal.RGBA(164, 178, 198));
+    }
 
     /// Intro Heat/Ascension selector: a side panel with a HEAT dial (+/- buttons, arrows/A-D),
     /// the unlocked ceiling, and the live list of modifiers active at the dialled level. Heat

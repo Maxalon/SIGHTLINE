@@ -52,7 +52,7 @@ public partial class Game
         _run.Start();                       // default founding squad; builds a campaign map we ignore
         // adopt Heat exactly like StartMission (the harness can't touch the intro, so it reads
         // SIGHTLINE_HEAT here under NoPersist; default 0 keeps a plain run byte-stable).
-        int heat = PendingHeat;
+        int heat = FirstActDial.Pending;
         if (NoPersist && int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_HEAT"), out int hEnv)) heat = hEnv;
         _run.HeatLevel = Sightline.Heat.Clamp(heat);
         _run.StartHeat = _run.HeatLevel;   // P18: latch the DIALLED rung — see Run.AssistLevel

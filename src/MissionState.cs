@@ -32,7 +32,7 @@ public static class MissionState
         (typeof(Game), "which player, bot or test drives this process",
             "NoPersist AutoPlay SmartPlay SmartSloppy BotSearch BotFog PolicyTag ForcedContract ForcedPerk ForcedObjective DebugMousePark BiomeDensityNote _biomeShotCursor"),
         (typeof(Game), "the profile and the menus: read from meta.json or chosen on another screen",
-            "UnlockedHeat PendingHeat _metaLoaded _metaLossStreak FirstTimeProfile BarracksSalvage WarRoom _endlessBest _dailyBest SkirmishObjective SkirmishHeat SkirmishFaction "
+            "PendingAct ActsOpen _actDials UnlockedHeat PendingHeat _metaLoaded _metaLossStreak FirstTimeProfile BarracksSalvage WarRoom _endlessBest _dailyBest SkirmishObjective SkirmishHeat SkirmishFaction "
             + "DraftPool DraftBoonOffer DraftPicked DraftSelectedBoon DraftSelectedContract DraftedSquad DraftBoon DraftContract DraftSalvage DraftRecommended DraftRecommendedBoon "
             + "CodexCats CodexTab CodexScroll _codexPrior _codexFromPause AudClock _audQ AudFlash AudLast _audPrior _audFromPause _audVolDrag _audMusicDrag _audPriorIntensity _audWarm _audHoldFlash _audVolTouched AudScroll"),
         (typeof(Game), "barracks only; OpenBarracks builds it",
@@ -120,7 +120,7 @@ public static class MissionState
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
         ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
-        ("tables", "Maps Codex EventCatalog MetaProg WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),
+        ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),
     };
 
     static readonly (Type T, string Names)[] Cosmetic =

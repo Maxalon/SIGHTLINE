@@ -1,7 +1,7 @@
 # THE TOWER: act 2's place
 
-A mission inside a building of four to six floors (the ground and the roof count). `SIGHTLINE_ACT=2` gives a campaign
-of them; `SIGHTLINE_TOWER=n` forces the number of floors (3 to 6). Without either nothing here runs.
+A mission inside a building of four to six floors (the ground and the roof count). Act 2 is a campaign
+of them (how a player gets there: `docs/ACTS.md` §4); `SIGHTLINE_ACT=2` forces it for headless runs; `SIGHTLINE_TOWER=n` forces the number of floors (3 to 6). Without either nothing here runs.
 Code: `src/Mission.Tower.cs` (the building), `src/Storeys.cs` (the grid of floors), `src/View3D.Tower.cs` (the picture),
 `src/Game.TowerSelfTest.cs`. Numbers: commit b144de4b (the climb, 2026-12-25 round), unless a table says otherwise.
 
@@ -63,7 +63,7 @@ Board 28x20, footprint 16x11 plus a row of balconies: about 175 tiles a floor. A
 | VAULT | always under the roof: a strongroom with two doors and a corridor round it |
 | ROOF | always the top: open sky, little cover, the landing pad |
 
-With `SIGHTLINE_ACT=2`: 4 or 5 floors in missions 3 to 5, 5 or 6 in missions 6 to 9.
+In act 2: 4 or 5 floors in missions 3 to 5, 5 or 6 in missions 6 to 9.
 
 **Hostiles.** The same number as the mission has without a tower. Their jobs are floors, the same for every objective: the first pod
 guards the floor under the roof, the second starts in the lobby and walks the lower floors, the third waits on the roof and comes

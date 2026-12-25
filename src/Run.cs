@@ -708,6 +708,7 @@ public partial class Run
 
     public List<Unit> Squad = new();
     public List<UpId> Stores = new();         // gear nobody wears (Gear.cs)
+    public int Act = 1;                       // which act this run is (Acts.cs)
     public int Mission;                       // current mission number (1-based)
     public int Intel;                         // requisition currency spent in the barracks shop
     // ---- one-time mid-run checkpoint ("REINFORCEMENTS") ----

@@ -549,6 +549,10 @@ public static class Program
         // =0 restores the board without them, exactly. They need SIGHTLINE_HEIGHT.
         string storeysEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STOREYS");
         if (storeysEnv == "1") Storeys.Enabled = true; else if (storeysEnv == "0") Storeys.Enabled = false;
+        // SIGHTLINE_ACTDOOR=0: no way into act 2 but the switch below (src/Acts.cs). SIGHTLINE_BOTACT=2, headless: a profile with act 2
+        // open and chosen on the title, so the run gets its act the way a player's does.
+        Acts.Door = Environment.GetEnvironmentVariable("SIGHTLINE_ACTDOOR") != "0";
+        Acts.BotAct = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTACT"), out int botAct) && Acts.Known(botAct) ? botAct : 0;
         // SIGHTLINE_ACT=2: from mission 3 on every mission but DEFEND is a building of 4 to 6 floors
         // (src/Mission.Tower.cs, docs/TOWER.md). SIGHTLINE_TOWER=<3..6>: the same, always with this many floors.
         Storeys.Act2 = Environment.GetEnvironmentVariable("SIGHTLINE_ACT") == "2";

@@ -27,9 +27,10 @@ public static partial class Mission
     public static int TowersCleared, TowersShut;                        // telemetry: SettleTower took furniture out / could not help
 
     /// How many floors this mission's building has, roof included. 0: no tower.
-    public static int TowerFloors(int mission, Objective obj, int seed)
+    public static int TowerFloors(int mission, Objective obj, int seed) => TowerFloors(mission, obj, seed, Storeys.Act2 ? 2 : 1);
+    public static int TowerFloors(int mission, Objective obj, int seed, int act)
     {
-        if (!Storeys.Act2 && Storeys.Tower == 0) return 0;
+        if (!Acts.Of(act).Towers && Storeys.Tower == 0) return 0;
         if (!Storeys.Enabled || !Heights.Enabled || !Rooms || !RoomObjectives || !Edges.Enabled) return 0;
         if (mission >= Run.MaxMissions) return !Storeys.RoofFinale || !Game.FinaleStages || obj != Objective.Decapitate ? 0 : Storeys.Tower > 0 ? Math.Clamp(Storeys.Tower, TowerLow, TowerHigh) : RoofFloors;
         if (mission < TowerFrom || obj == Objective.Defend) return 0;

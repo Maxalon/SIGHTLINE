@@ -1,9 +1,9 @@
 # ACTS: act 2, the record of a rejected core rule
 
-**THE BAIT IS REJECTED. Do not build it.** Act 2 has no core rule. Two were found and measured (THE CHOIR, THE BAIT) and both failed. The recommendation is to build act 2 from content on
-act 1's rules: a new faction and its bodies, places, a boss. (§5 is gone; the other sections keep the numbers of the first spec.)
+**THE BAIT IS REJECTED. Do not build it.** Act 2 has no core rule. Two were found and measured (THE CHOIR, THE BAIT) and both failed. Act 2 was built from content on
+act 1's rules instead: the towers (`docs/TOWER.md`), reached as §4 says. (§5 is gone; the other sections keep the numbers of the first spec.)
 
-What still holds and can be used: §4 (unlocking, saves, screens), §6 (how to test a rule), §7 (what act 1's skills are worth), §8 (every arm).
+What still holds and can be used: §4 (the door, as built), §6 (how to test a rule), §7 (what act 1's skills are worth), §8 (every arm).
 
 Settled before this document (DESIGN §6.6): an act is a run of 10 missions, winning act 1 opens act 2 as a starting option, act 2 is a fresh run, soldiers retire, no bodies added.
 All numbers: throwaway prototypes on `d5459bc7`, never committed. ± is one standard error. **[probe]** = measured, **(guess)** = not, **[argument]** = an opinion about fun, which no bot can measure.
@@ -42,56 +42,56 @@ ROOTED makes the tile of the last shot matter, and there the pick is worth somet
 - ROOTED could serve as the trick of a single body or a boss phase, where one lesson is enough. (guess)
 - The first spec's faction, new bodies, finale, doctrines and texts hung on the rule and are gone from this file. They are in git at `691b64b8`.
 
-## 4. Unlocking, screens, saves, and one test rule
+## 4. The door: unlocking, screens, saves (built)
+
+Act 2 is act 1's factions, bosses and bodies plus the PORTER, in towers (`docs/TOWER.md`). It has no faction of its own, so no map is restamped.
+Code: `src/Acts.cs` (the table), `src/Game.Acts.cs` (the choice), `src/SaveGame.cs`, `Hud.DrawActRow`. `SIGHTLINE_ACTDOOR=0` takes the door away.
 
 ### 4.1 Unlocking
 
-`SaveGame.ActUnlocked(2)`: `TotalWins > 0`, or `LoadMetaHeat() > 0`, or the new `ActsWon` bit. Old profiles need no migration. **Not** `LoadBestHeatWon() >= 0`,
-as an earlier spec had it: that returns 0 for a profile that has never won (the field defaults to 0), so act 2 would be open to everybody.
-A win on any rung counts, RECRUIT included.
+`SaveGame.ActsOpen()`: act 2 is open when `TotalWins > 0` or the heat ceiling is above 0 (only a win raises it; it covers profiles older than `TotalWins`).
+**Not** by `LoadBestHeatWon() >= 0`: that is 0 for a profile that has never won. Any rung counts, RECRUIT included. Nothing is stored for it, so old profiles need
+no migration. Each later act opens with a win in the act before it.
 
-| screen | before | after |
-|---|---|---|
-| title | the DIFFICULTY card; under it one dim line, `ACT 2: win a run to open it` | an ACT row above it, by click or Up/Down (the title's own handler uses only Left/Right). Default: the last act played |
-| win screen, first time | | `ACT 2 IS OPEN.`, one line about the act, and a button to the draft with act 2 chosen |
-| draft, map, CONTINUE | as today | the act is named |
-| manual | listed as `???` | the page of the faction and its new bodies |
+| screen | what it shows |
+|---|---|
+| title | an ACT row above the DIFFICULTY card, by click or Up/Down. A locked act has a padlock and `ACT 2: win a run to open it`. Default: the last act played |
+| win card, first time | `ACT 2 IS OPEN`, one line about the act, and START ACT 2, which goes to its draft |
+| draft, barracks map, CONTINUE, end cards | the act is named |
+| map, pointing at a mission | `TOWER OF n FLOORS` or `NO TOWER HERE` (act 2) |
+| briefing | missions 1 and 2 of act 2 say that the towers start at mission 3 |
+| war room | wins, runs and best per act once a second act is open |
+| manual | THE TOWER and the PORTER are listed only when act 2 is open or being played |
 
-SKIRMISH, DAILY and LAST STAND read fixed faction arrays, so nothing leaks into them. The daily stays act 1.
+SKIRMISH, DAILY, LAST STAND and the training are always act 1. Missions 1 and 2 (18x11) and DEFEND (a big board) have no tower.
 
 ### 4.2 The saves
 
-`Run.GenerateMap(seed)` is **not touched**: its draws are the save format. After it, on a new run and in `SaveGame.FromDto`, a draw-free
-`Acts.Restamp(run)` gives Combat, Elite and Boss nodes the act's faction. For act 1 it returns at once: the three golden map hashes must not move, and
-three for act 2 are added.
+The act belongs to the run: `Run.Act`. `SIGHTLINE_ACT=2` is the developer override: headless it makes every fight act 2, in the
+player's game it only makes a new run act 2, locked or not. `Run.GenerateMap` is untouched.
 
-| what | change | old files |
+| what | how | old files and old builds |
 |---|---|---|
-| `RunDto` | append `int Act` (0 and 1 both mean act 1), read before the restamp | load as act 1 |
-| schema | an act 2 run is written as schema 3, an act 1 run still as 2; this build reads both | an older build refuses an act 2 file and does not play it as act 1 |
-| `MetaDto` | append `ActsWon` (bits), `MaxHeatActs`, `BestHeatWonActs` (lists, from act 2), `LastAct` | missing = nothing won in act 2 |
-| `Faction`, `UpId` | append the act's faction, its doctrines if any | new hashes in `PersistedEnums` |
-| mission snapshot | nothing, unless the act adds state to a fight. A new field changes the shape once: an older snapshot is dropped and the mission restarts, as designed | |
+| `RunDto` | appended `Act`, written only for act 2 and later | missing = act 1 |
+| schema of `save.json` | act 1 is still written as 2, with the same bytes; act 2 as 3 | a build from before the door moves an act 2 run to `save.json.bak` instead of playing it as act 1 |
+| a run from the future (schema above 3, or an unknown act) | moved to `save.json.bak`, and the title says so | |
+| `MetaDto` | appended `LastAct` and `Acts`, a row `{Act, Runs, Wins, Best, MaxHeat, HeatWonEnc}` for each later act played; not written before that. `TotalRuns` and `TotalWins` count all acts; `BestMissions`, `MaxHeat` and `BestHeatWon` are act 1's | an older build still reads the profile, after copying it to `meta.json.bak`, and drops the two new fields when it writes |
+| mission snapshot | `Run.Act` changed the data layout once | a mission saved by an older build starts over; the campaign is kept |
 
-### 4.3 Stalemates
+### 4.3 Heat
 
-The probes here ran on `d5459bc7`, where plain act 1 stalled too (2 of 480 campaigns at heat 4). Main has since fixed the causes it found there
-(`docs/measurements/leftovers-2026-12`). No arm in this file was run on the fixed tree, so the stalemate counts in §8 are the old bot's and
-win rates may not be compared with rounds measured after that merge.
+The same table (`src/Heat.cs`), a rung of its own per act, starting at 0; RECRUIT is always there. The loss streak is one number for all acts and helps as in act 1.
+War room unlocks that ask for a heat take the best of all acts.
 
-### 4.4 Hooks for acts 3 and 4
+### 4.4 Acts 3 and 4
 
-One table row per act: `Act(number, name, faction, bodies, boss, doctrines, unlock)`. Act 3 opens by the same bit mask. Act 4 is a row
-with `Hidden = true`, and no screen may show a count such as "2 of 4" before it is found. Nothing more is decided here.
+One row in `Acts.All`: number, title line, win card line, towers or not, `Hidden`. A hidden act is not named before it is open. No screen may show how many acts there are.
 
-### 4.5 Heat and the door
+### 4.5 Tests and bots
 
-- **Heat per act**, same table (`src/Heat.cs`). Act 2 has its own unlocked rung and starts at 0. RECRUIT is always selectable. `LossStreak` helps as in act 1.
-- **Build it as one step:** unlock, title row, win card, per-act heat, meta fields, schema 3. Restore flag `SIGHTLINE_ACTDOOR=0`. Tests: SAVETEST and METATEST: a fresh
-  profile stays locked, an old profile with a win opens, an old run loads, a run from the future is refused. Until then act 2 is reached only with `SIGHTLINE_ACT=2`, read
-  in `Program.cs` above the `SIGHTLINE_BALANCE` entry point.
-- The eight biomes of act 1 keep their places: a ninth in `Biome.All` would move the `% All.Length` in `Biome.For` and with it act 1's boards. New places for act 2 need a list of their own.
-- All appended enum members land in the first step that needs any.
+SAVETEST and METATEST hold the rules above (also two runs of different acts in one process); FITTEST stages the four new screens. `SIGHTLINE_BOTACT=2` gives a bot a profile
+with act 2 open and act 2 chosen on the title, so a balance round goes through the door and not through `SIGHTLINE_ACT`.
+The eight biomes of act 1 keep their places: a ninth in `Biome.All` would move the `% All.Length` in `Biome.For` and with it act 1's boards. New places need a list of their own.
 
 ## 6. How to test a rule: the lessons
 

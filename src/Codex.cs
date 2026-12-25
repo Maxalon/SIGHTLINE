@@ -96,11 +96,15 @@ public static class Codex
         ("WARLORD", "ELITE",     "Named boss / mid-boss — tough, carries grenades, and rages at low HP. Faction champions add a signature: a killing frenzy, a frontal shield arc, or telegraphed siege strikes."),
     };
 
+    /// Set by Game.BeginCodex: this player has act 2 open, or is in it. The tower's page and its body wait for that.
+    public static bool Towers;
+    static bool KnowsTowers => Towers || Storeys.Act2 || Storeys.Tower > 0;
+
     static CodexCategory Enemies()
     {
         var e = new List<CodexEntry>();
         foreach (var b in Bestiary)
-            e.Add(new CodexEntry { Title = b.Name, Code = b.Cls, Desc = b.Blurb, Glyph = b.Cls });
+            if (b.Cls != "DOORMAN" || !Acts.Door || KnowsTowers) e.Add(new CodexEntry { Title = b.Name, Code = b.Cls, Desc = b.Blurb, Glyph = b.Cls });
         return Category("ENEMIES", e, glyph: true);
     }
 
@@ -245,7 +249,7 @@ public static class Codex
                 "Some buildings have a second floor. It counts as level 2, with everything that height gives. UP by the stair inside or a ladder outside; DOWN the same way, or over " +
                 "the open side of the balcony. The floor stops sight, blasts and hands: windows and the balcony look out on the street, the stairwell looks down the stairs, nothing else sees through. " +
                 "[PageUp] / [PageDown] choose the floor you look at.");
-            if (Storeys.Enabled && (Storeys.Act2 || Storeys.Tower > 0)) Add("THE TOWER", "4-6 FLOORS",
+            if (Storeys.Enabled && KnowsTowers) Add("THE TOWER", "4-6 FLOORS",
                 "Every floor is two levels over the last. UP by the stair along the north wall (hidden), by the balcony ladder on the south front (exposed), or by a ladder under a hole in the floor above. " +
                 (Storeys.LongLadder ? "On floor 1 (and on floor 3 of six) the next balcony ladder hangs beside the one you came up: a few steps, and whoever is on that floor is then below you. " : "") +
                 (Storeys.Held ? "One pod holds the floor under the roof, one walks the lowest floors. " : "") +

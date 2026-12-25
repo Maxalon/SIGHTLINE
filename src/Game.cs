@@ -1130,6 +1130,7 @@ public partial class Game
         if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
         if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
         if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); }
+        else if (Acts.Of(Act).Towers && n < Mission.TowerFrom) BriefLines = BriefLines.Append($"No tower yet. They start at mission {Mission.TowerFrom}.").ToArray();
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
         // (brief C4 / DESIGN.md 3.B "don't spring state changes with no warning"), so the one card
@@ -1652,6 +1653,7 @@ public partial class Game
     {
         // COUNTERPLAY: recall the cross-run VETERAN reserve into the draft (up to Run.MaxDraftVeterans,
         // +1 with STANDING RESERVE). Under NoPersist (harness) no disk is read -> an all-fresh pool.
+        if (!ActIsOpen(PendingAct)) SelectAct(1);
         DraftPool = BuildDraftPool();
         DraftSalvage = NoPersist ? 0 : SaveGame.LoadSalvage();
         Hud.DraftOrders.Clear();
@@ -1794,7 +1796,7 @@ public partial class Game
         _tutPending = false;
         // FUL-12: the end-card meta payoff is per-RUN — a new mode entry must not inherit the
         // previous run's SALVAGE slab / HEAT UNLOCKED line / achievement roll.
-        EndSalvage = 0; EndReserve = 0; EndHeatUnlocked = 0; EndAchievements.Clear();
+        EndSalvage = 0; EndReserve = 0; EndHeatUnlocked = 0; EndActOpened = 0; EndAchievements.Clear();
         // Harness affordance (screenshot only, mirrors the SIGHTLINE_HEAT pattern): pre-seed the
         // cause-of-death tally, e.g. SIGHTLINE_DEATHS=SNIPER:2,GRUNT:1 — so the lose-card line can
         // be framed without playing a full losing run. Inert when unset -> plain shots byte-stable.
@@ -1817,7 +1819,9 @@ public partial class Game
     {
         ResetModeState();
         EnsureMetaLoaded();
-        _run = new Run();
+        _run = new Run { Act = ActForNewRun() };
+        if (_run.Act != PendingAct) SelectAct(_run.Act);
+        if (!NoPersist) SaveGame.SaveLastAct(_run.Act);
         _run.Start(DraftedSquad);           // builds the campaign map, seats at the START node (drafted squad if any)
         if (DraftBoon.HasValue) { _run.ActiveBoons.Add(DraftBoon.Value); Stats.RecordBoon(BoonDef.Code(DraftBoon.Value)); }   // adopt the chosen starting boon
         // W6 RUN CONTRACT: adopt the drafted contract (interactive path). The harness never runs the
@@ -1979,6 +1983,7 @@ public partial class Game
             // harness) also simulates a NEVER-PLAYED profile here, so the intro's on-ramp default
             // can be photographed headless. An explicit SIGHTLINE_HEAT below still overrides it.
             // Inert unless the variable is set -> plain shots and PAIRTEST stay byte-stable.
+            LoadActs();
             if (FirstRunShot) { FirstTimeProfile = true; PendingHeat = Sightline.Heat.Recruit; }
             // Harness/screenshot affordance only: SIGHTLINE_HEAT lets the headless intro shot
             // preview the dialled-in level + its unlocked ceiling. No disk I/O; default 0 keeps
@@ -2007,6 +2012,7 @@ public partial class Game
         if (FirstTimeProfile) PendingHeat = Sightline.Heat.Recruit;
         PendingHeat = Math.Min(PendingHeat, UnlockedHeat);
         _metaLossStreak = SaveGame.LoadMetaLossStreak();
+        LoadActs();
     }
 
     // ---- C4 "EIGHT BIOMES ARE PAINT": the biome GROUND layer -------------------------------
@@ -2722,6 +2728,7 @@ public partial class Game
         ResetModeState();     // W1 mode-seam: a resumed campaign inherits nothing from a prior mode
         EnsureMetaLoaded();   // so a resumed run that gets WON can still unlock the next Heat
         _run = run;
+        SelectAct(_run.Act);                 // its heat ladder is the one a win raises
         _run.LossStreak = _metaLossStreak;   // adaptive assist carries across a resumed run
         RefreshMetaWidths();                 // P18: a resumed run keeps the widths its profile owns
         // (no Players assignment here: SetupMission(n) below rebuilds Players as a fresh per-mission
@@ -3049,7 +3056,7 @@ public partial class Game
         if (_run.HeatLevel >= UnlockedHeat && UnlockedHeat < Sightline.Heat.Max)
         {
             UnlockedHeat++;
-            SaveGame.SaveMetaHeat(UnlockedHeat);
+            SaveGame.SaveMetaHeat(UnlockedHeat, _run.Act);
             _run.Report.Insert(0, $"HEAT {UnlockedHeat} UNLOCKED");
             EndHeatUnlocked = UnlockedHeat;   // FUL-12: the end card reads the field, not the report
         }
@@ -3057,7 +3064,7 @@ public partial class Game
         // ceiling moved. It is the currency of the heat-gated WAR ROOM column, and it must be
         // recorded OUTSIDE the block above — a heat-8 clear raises no ceiling (UnlockedHeat is
         // already at Heat.Max), and that is exactly the win DEEP STORES is gated on.
-        SaveGame.RecordBestHeatWon(_run.HeatLevel);
+        SaveGame.RecordBestHeatWon(_run.HeatLevel, _run.Act);
     }
 
     // ── W5 THE DOORS (audit wildcard-3) ───────────────────────────────────────────────────────
@@ -3184,7 +3191,10 @@ public partial class Game
         if (legends.Count > 0) SaveGame.AddLegends(legends);
 
         // 3) lifetime totals
-        SaveGame.RecordRunTotals(win, missions);
+        SaveGame.RecordRunTotals(win, missions, _run.Act);
+        int open = SaveGame.ActsOpen();
+        if (Acts.Door && open > ActsOpen) EndActOpened = open;
+        ActsOpen = open;
 
         // 3b) VETERAN reserve (COUNTERPLAY): promoted survivors of this run retire into the persistent
         // reserve, recallable by a future run's draft carrying their rank/perks/traits/spec/scars. Applies
@@ -9167,6 +9177,12 @@ public partial class Game
         if (Phase == Phase.Intro)
         {
             EnsureMetaLoaded();
+            if (!ActIsOpen(PendingAct)) SelectAct(1);
+            if (Raylib.IsKeyPressed(KeyboardKey.Up)) ActAct(PendingAct - 1);
+            else if (Raylib.IsKeyPressed(KeyboardKey.Down)) ActAct(PendingAct + 1);
+            else if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+                foreach (var (act, rect) in Hud.ActTabs)
+                    if (Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), rect)) { ActAct(act); break; }
             PendingHeat = Sightline.Heat.Clamp(Math.Min(PendingHeat, UnlockedHeat));
             int delta = 0;
             if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A) || Raylib.IsKeyPressed(KeyboardKey.KpSubtract)) delta = -1;
@@ -9297,6 +9313,7 @@ public partial class Game
         // PROGRAM HORIZON W2/W4: NEW RUN after a LAST STAND / SKIRMISH / DAILY returns to the CAMPAIGN —
         // reset the mode so the fresh run isn't left in a single-mission mode. Also clear any daily-forced
         // arena so the campaign picks arenas normally (interactive only — the harness keeps SIGHTLINE_MAP).
+        if (Phase == Phase.Win && EndActOpened > 0) SelectAct(EndActOpened);   // the win that opened an act leads straight into it
         ClearEndedRunMode();
         if (!NoPersist) BeginDraft(); else StartMission();
     }
