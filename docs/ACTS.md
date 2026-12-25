@@ -1,170 +1,55 @@
-# ACTS: the spec for act 2, THE BAIT
+# ACTS: act 2, the record of a rejected core rule
 
-Status: spec. Nothing here is built. Base `d5459bc7`. Settled before this document (DESIGN §6.6): an act is a run of 10
-missions, winning act 1 opens act 2 as a starting option, act 2 is a fresh run, soldiers retire, no bodies added.
+**THE BAIT IS REJECTED. Do not build it.** Act 2 has no core rule. Two were found and measured (THE CHOIR, THE BAIT) and both failed. The recommendation is to build act 2 from content on
+act 1's rules: a new faction and its bodies, places, a boss. (§5 is gone; the other sections keep the numbers of the first spec.)
 
-**[probe]** = measured with a throwaway prototype on that base, never committed (§8). **(guess)** = nobody measured it.
-**[argument]** = an opinion about fun, which no bot can measure.
+What still holds and can be used: §4 (unlocking, saves, screens), §6 (how to test a rule), §7 (what act 1's skills are worth), §8 (every arm).
+
+Settled before this document (DESIGN §6.6): an act is a run of 10 missions, winning act 1 opens act 2 as a starting option, act 2 is a fresh run, soldiers retire, no bodies added.
+All numbers: throwaway prototypes on `d5459bc7`, never committed. ± is one standard error. **[probe]** = measured, **(guess)** = not, **[argument]** = an opinion about fun, which no bot can measure.
 
 ## 0. The result, plainly
 
-**The bar was met, at heat 4, by a small margin.** Bar, fixed before testing: a bot that plans with the rule beats a bot that
-plays the same game with the same true prices and does not plan for it, by at least 20 points at heat 4, on exploration slots
-and again on fresh slots with n >= 320 pairs. The core rule with the numbers specified here (§1.1 rules 1 to 5): **+20.6 ±3.3** (n = 320 fresh pairs, 46.6
-against 25.9% wins). Its parts passed on exploration slots (+6: +21.2 ±4.5); the mission 1 and 2 ramp was first run on fresh slots.
-Not in the probe, so not covered by that number: rule 6 and all of §2. ± is one standard error everywhere, so the true value is likely between 14 and 27.
+1. **The first version failed a control.** It passed its bar: a bot that planned for the rule beat an honest one that did not by +20.6 ±3.3. But a bot that picks the last attacker **at random**
+   wins as often as the planner (planner minus random -0.9 ±3.5). Who attacks last is worth nothing.
+2. **One rework round was allowed and it failed too.** The best variant, a bait that cannot move until somebody else attacks, beat the unaware bot by +30.3 ±3.0, but the simple habit "the soldier
+   furthest away attacks last" by only +4.7 ±2.4 on fresh slots (n = 640). The bar was 8. At heat 0 random does as well as the plan.
+3. The search stopped there, as agreed beforehand.
 
-What is weak, before anything else:
+## 1. What THE BAIT was
 
-1. **At heat 0, where everybody starts act 2, the gap is +15.0 ±4.2** (n = 160), not 20.
-2. **A very simple plan gets most of it.** "The healthiest soldier attacks last" is only 4.5 ±2.4 points behind the full plan (n = 640).
-   The rule teaches one strong lesson; it is not a deep puzzle by itself. The new bodies in §2.1 are there to make the simple plan
-   wrong sometimes, and that is a (guess).
-3. **"No stalemates" was not met**: 1 of 320 in each arm. Act 1 on the same base has them too (§4.3). One traced case is a stand-off
-   that the rule may help cause, so §1.1 has a rule against it, which was not measured.
+Every awake hostile fights only the soldier who made the squad's last attack, wherever they stand, until another soldier attacks. A hit on that soldier, the bait, does 6 more damage (2 in mission 1, 4 in mission 2).
+Overwatch already set and blasts still hit anybody.
 
-## 1. The concept
+## 2. Why it looked good and was not
 
-**In player words.** *There is one mind behind all of them, and it can only look at one of you. It looks at whoever attacked last.
-Every gun on the board turns to that soldier, and the rest of the squad could walk across the open. So the question every turn is
-not who shoots, it is who shoots LAST, and where they will be standing when the turn ends.*
+The first spec said that the question every turn is who attacks last, and where they stand. **The control disproves that.** The rule asks for one habit: hold one attacker back, any one, and everybody else is
+free. That habit is worth about 20 points, is learned once and is never a decision again. The first round had seen the sign, "healthiest last" within 4.5 ±2.4 points of the planner, and explained it as a
+weak point instead of running the random control.
 
-The act 1 habit it breaks: take the best shot first, then everybody ducks. In act 2 the best shot first leaves the worst-placed
-soldier holding the bill, and ducking is worth nothing for five of the six.
+ROOTED makes the tile of the last shot matter, and there the pick is worth something at heat 4. It also makes the unaware bot lose much more (16.2% wins, down from 25.9 on other slots): the rule grew harsher faster than it grew deeper.
 
-### 1.1 The rule, complete
+## 3. What this means for act 2
 
-1. The soldier who made the squad's **last attack** is the **BAIT**. A shot, an offensive throw and an attacking verb are attacks. A
-   shot on overwatch is not: only what you do on your own turn moves the bait.
-2. While there is a bait, every **awake** hostile knows where they stand and **aims only at them**. It moves for a shot at them. It
-   ignores everybody else, the captive included.
-3. **A hit on the bait does 6 more damage** (2 more in mission 1, 4 in mission 2). Armor works after that.
-4. The bait stays the bait, turn after turn, **until another soldier attacks**. If they go down, are carried or board, there is no
-   bait, and until the next attack the hostiles fight as in act 1.
-5. **Two things do not ask who the bait is:** a hostile already on overwatch fires at anybody who crosses its lane, and a blast hurts
-   everybody it reaches (the 6 is for the bait only).
-6. **Three rounds without an attack and the mind loses interest**: no bait. This ends a stand-off in which nobody dares to fire. *Not in the probe.*
-
-Sleeping pods know nothing. There is no exception for bosses, crits or grenades beyond rule 5.
-
-**Why it cannot be sidestepped.** Killing needs attacks and every attack names a bait. In the probe somebody was the bait in 73% of all turns,
-walking turns included. THE CHOIR's beams existed on 15 to 35% of turns and could be shot around.
-
-**Why 6.** With no extra damage planning is worth nothing (+3.8 ±4.0): being hit once more is an inconvenience. Results for +3, +5, +6, +8, double
-and triple are all in §8. From +5 up the gap is 19 to 27 whatever the exact dial, so it is no lucky number.
-
-### 1.2 What a good player does with it [argument]
-
-- Picks the last attacker first: somebody healthy who can shoot and then get out of sight. Plans the turn backwards from there.
-- Uses the freedom: the others flank, run for the objective and carry the wounded while the guns look elsewhere.
-- Moves the enemy: hostiles walk to the bait, so next turn's bait on the other side pulls them back through your guns.
-- Sometimes does not attack at all, because the last bait is safely out of sight.
-
-It turns movement into the squad's reward. In act 1 that is missing: a bot that never moves when it already has a shot wins as often
-as one that does (§7). Fun, tension and whether a person reads the board this way are not measured.
-
-### 1.3 How the player sees it
-
-- **The mark.** A ring of `Foe` red ticks around the bait and one thin line from every awake, shown hostile to them. Shape carries it as
-  well as colour: a closed ring means now, an open dashed ring means "would be". `Vision.Shows` is asked before any line is drawn.
-- **Before the click.** Aiming with a soldier puts the dashed ring on them and takes it off the bait. The odds card gets one row:
-  `YOU WILL BE THE BAIT`.
-- **The forecast tells the truth.** `Game.ComputeThreat` and the tile card read the same function as the AI: for the bait all guns and
-  the extra damage, for the others `not aimed at`, with overwatch lanes still shown. A wrong number here kills the act.
-- **End of turn.** The END TURN button says `BAIT: VEGA  ~7 dmg`. No pop-up.
-- First sight, once: banner `THEY ALL LOOK AT ONE OF YOU` / `whoever attacks last`.
-
-### 1.4 How missions 1 and 2 teach it
-
-| | mission 1 (18x11) | mission 2 (18x11) | from mission 3 |
-|---|---|---|---|
-| extra damage on the bait | 2 | 4 | 6 |
-| help | after the first attack a line on the briefing strip: `Attack last with somebody who can hide` | when the turn ends with the bait in the open, the mark flashes once | none |
-| the player leaves with | they only shoot at one of us, and I choose who | the others can move | |
-
-The ramp was measured, the help lines were not. The aware bot lost 4 of 320 runs in mission 1 and 20 in mission 2; the unaware one 6 and 33.
-In act 1 mission 2 is the early hurdle as well (17 of 160).
-
-## 2. What changes
-
-### 2.1 The enemies
-
-A new `Faction.Argus`, appended; act 2 fields only it. Bodies are today's, plus two new ones. All of this section is a (guess) until measured.
-
-| body | from | question | rule | telegraph and counter |
-|---|---|---|---|---|
-| **STRAY** | m4 | are the others really free? | it is outside the mind: it aims at whoever it sees, as in act 1, without the extra damage | no line to the bait, broken outline; kill or avoid it before the others run |
-| **LATCH** | m6 | what if I cannot hand it over? | after it hits the bait, the next attack does not move the bait. Once a round | its line is drawn double; pin, daze or kill it |
-| MORTAR, BOMBARD (exist) | as today | who stands next to the bait? | rule 5 | their zone markers, as today |
-
-At most one STRAY to a pod and two to a board; one LATCH to a board. They replace bodies already rolled. No bodies are added, at any
-point. The two bodies exist to break "healthiest last" (§0.2). **If a round shows they do not, drop them** rather than keep two more things to learn.
-
-The five ANSWER pods of act 1 stay: the measured version has them. SNIPER NEST needs care: its lock-on names a target of its own.
-In act 2 it may only lock on to the bait.
-
-### 2.2 The AI
-
-One change: the squad a hostile plans against (`Game.WithKnown`) is cut to the bait. `Ai.Plan` itself is untouched. Every awake pod
-learns the bait's position at the start of the enemy turn (`Learn`). STRAY skips both. `WithKnown` returns early when `Game.AiFog` is off, so the cut must stand before that line. Reaction shots do not go through that view, which is rule 5.
-
-### 2.3 Objectives, places, finale
-
-- The same objectives, extraction, boards, biomes, fog and height. Board size is not a lever.
-- RESCUE gets easier in one respect, since nobody shoots at the captive while there is a bait. Watch it in the first round.
-- One upper floor, as today. A bait indoors pulls hostiles through doors and stairs, which existing boards already allow.
-- **Mid-boss:** the `ELITE` frame with a LATCH's rule.
-- **Finale, THE EYE.** `Game.Finale.cs` keeps its shape. While at least one relay burns, the **last two** attackers are bait, so the first
-  stage asks the question twice; with both cut there is one. When the ward comes back a relay burns again, and so does the second bait.
-  The lift clock and the second try stay. (guess)
-
-### 2.4 The squad, doctrines, rewards
-
-Same draft, classes, ranks, gear, barracks and shop. **Three doctrines**, dealt only in act 2 (guess):
-
-| doctrine | does | for whom |
-|---|---|---|
-| **THICK SKIN** | the first hit on the bait each round does not get the extra damage | the squad with one strong bait |
-| **BLINDSIDE** | +20 crit for an attack by a soldier who is not the bait | the squad that passes it round |
-| **OPEN GROUND** | soldiers who are not the bait move 2 tiles further | the squad that runs for the objective |
-
-One row in `Synergy.All`, `THE LURE`: make = THICK SKIN, OPEN GROUND, SMOKE; pay = BLINDSIDE. Rewards for winning act 2: act 3 when it exists,
-the faction on the SKIRMISH list, an achievement. No stat, no carry-over.
-
-### 2.5 What stays the same on purpose
-
-Two actions, cover and flank numbers, class verbs, map, pace of headcount, late HP, extraction. The player relearns one thing.
-
-## 3. Difficulty
-
-- **Act 1's curve unchanged**, `Mission.LateHp` and the answers included. The first idea was to trade them away for the rule. That passed at heat 4 as well, but at
-  heat 0 it left +1.2 ±3.4: the game was so easy that the rule did not matter. Keeping them is also less to build.
-- **Heat per act**, same table (`src/Heat.cs`). Act 2 has its own unlocked rung and starts at 0. RECRUIT is always selectable. `LossStreak` helps as in act 1.
-- First dial if it is too hard: the extra damage. Do not go under 5: the rule fades. Second dial: late HP.
-
-| wins in percent, search bot, focused build | aware | unaware | act 1 |
-|---|---|---|---|
-| heat 0 [probe], n = 160, act 1 on other slots | 85.6 | 70.6 | 81.2 |
-| heat 4 [probe], n = 160 on the act 1 slots | 50.6 | 26.9 | 63.1 |
-| **target heat 0** | 75 to 88 | at least 15 below | |
-| **target heat 4** | 45 to 60 | at least 20 below | |
-
-For a player who has the idea, act 2 is harder than act 1 at heat 4 and about the same at heat 0. Heat 2, 6 and 8 were not run.
+- Build it from content: bodies that ask new questions, places, a boss, with act 1's rules and curve.
+- Nothing in this file shows that content will feel different. It has to be judged by playing.
+- ROOTED could serve as the trick of a single body or a boss phase, where one lesson is enough. (guess)
+- The first spec's faction, new bodies, finale, doctrines and texts hung on the rule and are gone from this file. They are in git at `691b64b8`.
 
 ## 4. Unlocking, screens, saves, and one test rule
 
 ### 4.1 Unlocking
 
 `SaveGame.ActUnlocked(2)`: `TotalWins > 0`, or `LoadMetaHeat() > 0`, or the new `ActsWon` bit. Old profiles need no migration. **Not** `LoadBestHeatWon() >= 0`,
-as the rejected spec had it: that returns 0 for a profile that has never won (the field defaults to 0), so act 2 would be open to everybody.
+as an earlier spec had it: that returns 0 for a profile that has never won (the field defaults to 0), so act 2 would be open to everybody.
 A win on any rung counts, RECRUIT included.
 
 | screen | before | after |
 |---|---|---|
 | title | the DIFFICULTY card; under it one dim line, `ACT 2: win a run to open it` | an ACT row above it, by click or Up/Down (the title's own handler uses only Left/Right). Default: the last act played |
-| win screen, first time | | `ACT 2 IS OPEN. They only look at one of you.` and a button to the draft with act 2 chosen |
+| win screen, first time | | `ACT 2 IS OPEN.`, one line about the act, and a button to the draft with act 2 chosen |
 | draft, map, CONTINUE | as today | the act is named |
-| manual | listed as `???` | the page of the faction and its two bodies |
+| manual | listed as `???` | the page of the faction and its new bodies |
 
 SKIRMISH, DAILY and LAST STAND read fixed faction arrays, so nothing leaks into them. The daily stays act 1.
 
@@ -179,51 +64,36 @@ three for act 2 are added.
 | `RunDto` | append `int Act` (0 and 1 both mean act 1), read before the restamp | load as act 1 |
 | schema | an act 2 run is written as schema 3, an act 1 run still as 2; this build reads both | an older build refuses an act 2 file and does not play it as act 1 |
 | `MetaDto` | append `ActsWon` (bits), `MaxHeatActs`, `BestHeatWonActs` (lists, from act 2), `LastAct` | missing = nothing won in act 2 |
-| `Faction`, `UpId` | append `Argus`, three doctrines | new hashes in `PersistedEnums` |
-| mission snapshot | the bait, as an index into the squad and never a name, and the rounds since the last attack | the shape changes once: an older snapshot is dropped and the mission restarts, as designed |
+| `Faction`, `UpId` | append the act's faction, its doctrines if any | new hashes in `PersistedEnums` |
+| mission snapshot | nothing, unless the act adds state to a fight. A new field changes the shape once: an older snapshot is dropped and the mission restarts, as designed | |
 
 ### 4.3 Stalemates
 
-On this base the act 1 autopilot already stalls: 2 of 480 campaigns at heat 4. Four stalls were traced. In two (EVAC with act 2, RESCUE in plain act 1)
-every hostile is dead and the bot paces instead of boarding. In the third a lone sleeping hostile is never looked for. The fourth is the
-stand-off: four soldiers and one GRUNT, both waiting. Rule 6 is for that one. Fix the pacing in step 2 for both acts, or the "no stalemate" gate can never be passed.
+The probes here ran on `d5459bc7`, where plain act 1 stalled too (2 of 480 campaigns at heat 4). Main has since fixed the causes it found there
+(`docs/measurements/leftovers-2026-12`). No arm in this file was run on the fixed tree, so the stalemate counts in §8 are the old bot's and
+win rates may not be compared with rounds measured after that merge.
 
 ### 4.4 Hooks for acts 3 and 4
 
-One table row per act: `Act(number, name, faction, bodies, boss, doctrines, rule, unlock)`. Act 3 opens by the same bit mask. Act 4 is a row
+One table row per act: `Act(number, name, faction, bodies, boss, doctrines, unlock)`. Act 3 opens by the same bit mask. Act 4 is a row
 with `Hidden = true`, and no screen may show a count such as "2 of 4" before it is found. Nothing more is decided here.
 
-## 5. Text and look
+### 4.5 Heat and the door
 
-- Names: act 2 THE BAIT, faction ARGUS, boss THE EYE, state BAIT. Not "hunted" (HUNTER is a hostile), not "marked" (MARK is the squad's verb).
-- Tone: calm, singular, one voice from many mouths. `I SEE YOU.` · on a change of bait `YOU, THEN.` · when it loses interest `...`
-- Sound, synth only: one held note, panned to where the bait stands; it steps up when the bait changes. No assets.
-- The eight biomes unchanged: a ninth would move the `% All.Length` in `Biome.For` and with it act 1's boards.
+- **Heat per act**, same table (`src/Heat.cs`). Act 2 has its own unlocked rung and starts at 0. RECRUIT is always selectable. `LossStreak` helps as in act 1.
+- **Build it as one step:** unlock, title row, win card, per-act heat, meta fields, schema 3. Restore flag `SIGHTLINE_ACTDOOR=0`. Tests: SAVETEST and METATEST: a fresh
+  profile stays locked, an old profile with a win opens, an old run loads, a run from the future is refused. Until then act 2 is reached only with `SIGHTLINE_ACT=2`, read
+  in `Program.cs` above the `SIGHTLINE_BALANCE` entry point.
+- The eight biomes of act 1 keep their places: a ninth in `Biome.All` would move the `% All.Length` in `Biome.For` and with it act 1's boards. New places for act 2 need a list of their own.
+- All appended enum members land in the first step that needs any.
 
-## 6. Build order
+## 6. How to test a rule: the lessons
 
-Every step ends merged, green on `qa-sweep.sh --full`, with a screenshot for anything visible. Until step 6 act 2 is reachable only with
-`SIGHTLINE_ACT=2`. Hooks are read in `Program.cs` above the `SIGHTLINE_BALANCE` entry point.
-
-| # | step | size | restore flag | test |
-|---|---|---|---|---|
-| 1 | **The rule and its picture.** `Act` on the run, `Faction.Argus` with old bodies, bait, extra damage, view cut, mark, forecast, odds row, END TURN text | L | `SIGHTLINE_BAIT=0` | new BAITTEST: each clause of §1.1, card equals result, forecast equals AI, a save in mid-turn. SAVETEST: act 1 goldens unmoved. PAIRTEST |
-| 2 | **The bot and the first round.** Ordering plan and strict unaware arm in `Game.Reference.cs`; the pacing fix; telemetry line | M | `SIGHTLINE_BOTBAIT=0` | n = 320 fresh, heat 4: **aware beats strict unaware by 20, or stop**. No stalemate in 320 |
-| 3 | **The first two missions.** Ramp, help lines | S | `SIGHTLINE_BAITRAMP=0` | BAITTEST legs; screenshots of missions 1 and 2 as the player sees them |
-| 4 | **STRAY and LATCH** | M | `SIGHTLINE_ARGUSBODIES=0` | BAITTEST legs; round: aware minus healthiest-last at least +10 (now +4.5), else drop them |
-| 5 | **Finale and mid-boss** | M | `SIGHTLINE_TWOEYES=0` | LADDERTEST's finale legs for act 2 |
-| 6 | **The door.** Unlock, title row, win card, per-act heat, meta fields, schema 3 | M | `SIGHTLINE_ACTDOOR=0` | SAVETEST, METATEST: fresh profile stays locked, old profile with a win opens, old run, future run |
-| 7 | **Doctrines** | S | `SIGHTLINE_BAITDOCTRINES=0` | UPTEST, SYNERGYTEST |
-| 8 | **Voice and note** | S | none, presentation | VOICETEST; PAIRTEST unmoved |
-| 9 | **The ladder**, heat 0, 2, 4, 6, 8 | M | the act row's old values | §3 |
-
-1, 2, 3 in that order: 2 is the last cheap place to stop. Then two lanes: 4, 5 (mission, AI) and 6, 7 (screens, saves). 8 and 9 last. All appended enum members land in step 1.
-
-**Risks.** (a) The margin over the bar is under one standard error; step 2 repeats it on the real code. (b) Players may feel cheated when one hit takes
-9 HP: the forecast must be right and visible before END TURN. (c) If "healthiest last" always works, the act is solved after three missions: step 4 is the test. (d) The GUNNER
-and other tough classes gain, the SHARPSHOOTER loses, so the draft may narrow; nobody measured classes.
-
-**Left out on purpose:** three floors, a second new faction, new objectives, a "taunt" button (it would make the choice for free), carry-over.
+1. **Always run a random-choice control.** Same code, same habit, only the choice drawn at random. If it wins as often as the planner, the rule holds a lesson and no decision.
+2. **Then run every simple habit a player would fall into**, played competently, and compare the planner with the best of them.
+3. **Price every action truthfully for the comparison bot.** Three gaps here came from a bot kept from a true price: +31.9 (THE CHOIR), +20.0 (THE BAIT at +3), +41.9 (THE RISEN).
+4. **A large gap over an unaware bot measures how much the rule punishes**, not how much there is to think about.
+5. **Confirm on fresh slots.** A pick among several variants flatters the winner. ROOTED's lead over random was +13.1 on the first 160 slots, +8.1 on 320 and +4.8 ±2.5 on 640 fresh ones.
 
 ## 7. The yardstick: what act 1's own skills are worth
 
@@ -245,8 +115,7 @@ Act 1, heat 4, search bot, focused build, slots 20000 to 20159, n = 160 pairs. O
 | everything: the greedy bot | 10.0 | -51.9 ±4.5 |
 | everything: march and shoot | 0.0 | -61.9 ±3.9 |
 
-Read: **20 points is more than any single act 1 skill tested is worth**, so the bar is high, and a rule that reaches it matters more to the
-result than cover or flanking does. Skills cover for one another, so single differences understate them. Limits: only the search is blinded, the greedy routines
+Read: **20 points is more than any single act 1 skill tested is worth**, so the bar is high, and a gap of that size is not proof of depth (§8.0). Skills cover for one another, so single differences understate them. Limits: only the search is blinded, the greedy routines
 it falls back on are not; and the bot blind to ducking still fears the return fire, so part of its loss is timidity.
 
 ## 8. The concepts and every arm
@@ -255,7 +124,7 @@ Six concepts were written down. The shares marked [probe] are measured, the othe
 
 | concept | act 1 habit it breaks | why it cannot be sidestepped | bites on | fate |
 |---|---|---|---|---|
-| **THE BAIT**: they fight only the last attacker | best shot first, then all duck | every attack names one | 73% of turns [probe] | **chosen** |
+| **THE BAIT**: they fight only the last attacker | best shot first, then all duck | every attack names one | 73% of turns [probe] | prototyped twice, **rejected**: §8.0 |
 | THE RISEN: the fallen get up unless a soldier reaches the body | kill from cover and stay there | every kill leaves a body | 18 to 31% of turns for the aware bot, 39 to 58% for one that ignores it [probe] | prototyped, rejected: a chore |
 | THE HEIR: a dying hostile passes its strength to the nearest one that sees it | focus fire, one at a time | somebody always dies first | most kills | not prototyped: ends as more health |
 | THE ECHO: every tile a soldier ends a turn on is shelled a round later | one good piece of cover | everybody ends somewhere | every turn | not prototyped: a bot with true prices steps off by itself, so little planning |
@@ -263,9 +132,63 @@ Six concepts were written down. The shares marked [probe] are measured, the othe
 | THE RETURN SHOT: each attack is answered at once by one hostile that sees it | a free turn for the whole squad | every attack | most turns | not prototyped: the whole cost sits in the price of the shot |
 
 **Three bots.** *Aware* plans with the rule. *Strict unaware* sees the true price of each action as if the turn ended there, including what an
-attack takes off the others, and does not plan the order. *Loose unaware* (THE RISEN only) reaches bodies by accident and gives that no value. The bar is judged on the strict one.
+attack takes off the others, and does not plan the order. *Loose unaware* (THE RISEN only) reaches bodies by accident and gives that no value. The 20-point bar is judged on the strict one.
 
-### 8.1 THE BAIT, all arms, heat 4 unless named
+### 8.0 The control and the rework: every arm
+
+**Control on the first spec** (+2/+4/+6, no trade; fresh slots 70000 to 70319, heat 4, n = 320). Each habit uses the same code for tiles, shots and ducking as the planner. Only the pick of the
+last attacker differs.
+
+| who attacks last | wins | planner minus this |
+|---|---|---|
+| the planner's pick | 46.6 | |
+| **anybody, at random** | 47.5 | **-0.9 ±3.5** |
+| the healthiest | 47.5 | -0.9 ±3.6 |
+| the frailest | 41.2 | +5.3 ±3.5 |
+| nobody is held back: strict unaware | 25.9 | +20.6 ±3.3 |
+
+Random minus strict unaware: +21.6 ±3.3. The whole gap is the habit of holding one attacker back.
+
+**The rework.** Bar, fixed before testing, heat 4, fresh slots, both needed: (A) planner minus strict unaware at least 20, n >= 320; (B) planner minus the **best simple habit** at least 8, n >= 640.
+The core stayed: they fight only the last attacker. A second planner was written for it. For every soldier it compares the full value of their best shot and end tile as the bait
+with the same as a free soldier, and picks the one who loses least.
+
+Exploration, slots 20000 on, wins in percent:
+
+| variant | planner | unaware | random | healthiest | other habits | n |
+|---|---|---|---|---|---|---|
+| unchanged rule, second planner | 46.9 | | 46.2 | 43.8 | | 160 |
+| ROOTED for the turn: the bait cannot move for the rest of its turn | 43.1 | 9.4 | 40.0 | 38.1 | | 160 |
+| **ROOTED until somebody else attacks** (freed after 3 rounds without an attack, or when nobody is awake) | 46.2 | 12.8 | 38.1 | 35.3 | furthest 39.7, least exposed 35.9 | 320 |
+| the same, first half of those slots | 48.8 | 12.5 | 35.6 | 36.2 | weakest gun 44.4, not last turn's bait: healthiest 39.4, random 36.2; always the same 38.1, frailest 34.4, nearest 31.2 | 160 |
+| the same, planner fears exposure 1.6 times as much | 40.6 | | | | | 320 |
+| STARE: +3 damage for each round in a row on one soldier | 46.6 | 28.8 | 41.6 | 42.2 | not last turn's bait 42.8; first half only (planner 50.6): least exposed 46.2, furthest 43.8 | 320 |
+| the same, planner fears exposure 1.6 times as much | 47.5 | | | | | 320 |
+| STARE with +6 | 46.9 | | 40.0 | | not last turn's bait 41.2 | 160 |
+| ROOTED until somebody else attacks, and STARE +3 | 38.8 | 15.6 | 35.0 | 32.5 | | 160 |
+| LATCH: after a hit on the bait the next attack does not move it | 48.1 | 25.0 | 43.8 | 48.8 | | 160 |
+
+One standard error of a difference is 4 to 5 points at n = 160 and 3 to 3.6 at n = 320. No variant reached +8 over its best habit even here: ROOTED +6.6 over the furthest
+(n = 320) and +4.4 over the weakest gun (n = 160), STARE +3.8 over the rotation.
+
+**ROOTED until somebody else attacks was the one finalist**, frozen and run once on slots never used before:
+
+| fresh slots | planner | against | difference | n |
+|---|---|---|---|---|
+| heat 4 (90000) | 46.6 | strict unaware 16.2 | **A: +30.3 ±3.0, passed** | 320 |
+| heat 4 (90000) | 44.5 | furthest away 39.8 | **B: +4.7 ±2.4, failed** | 640 |
+| heat 4 (90000) | 44.5 | weakest gun 38.0 | +6.6 ±2.4 | 640 |
+| heat 4 (90000) | 44.5 | random 39.7 | +4.8 ±2.5 | 640 |
+| heat 0 (92000), target 70 to 90 | 77.5 | strict unaware 46.2 | +31.2 ±4.7 | 160 |
+| heat 0 (92000) | 77.5 | random 78.8 | -1.2 ±4.1 | 160 |
+| heat 0 (92000) | 77.5 | weakest gun 76.2 | +1.2 ±4.2 | 160 |
+
+Stalemates at heat 4: planner 1 of 640, furthest 4, weakest gun 4, unaware 3 of 320. Turns per mission: planner 7.2. The other habits were not run on the fresh slots: one habit within 8 points is enough to fail.
+There is a small real choice in ROOTED at heat 4. At heat 0, where everybody would start the act, there is none.
+
+### 8.1 THE BAIT, first round, all arms, heat 4 unless named
+
+"Aware" here is the first planner: it leaves the attack to the soldier with the least exposed place to end the turn. "As specified" means the first spec: +2/+4/+6, no trade.
 
 "Trade" = late HP and answers off. Pairs by slot. Exploration = slots 20000 on; fresh = slots used by no earlier arm.
 
@@ -290,12 +213,12 @@ attack takes off the others, and does not plan the order. *Loose unaware* (THE R
 | the same, heat 0 | 87.5 | 86.2 | +1.2 ±3.4 | 160 |
 | fresh 60000: +6, no trade, heat 0 | 83.8 | 66.2 | +17.5 ±4.5 | 160 |
 | fresh 60000: **as specified (+2/+4/+6, no trade)**, heat 0 | 85.6 | 70.6 | +15.0 ±4.2 | 160 |
-| **fresh 70000: as specified (+2/+4/+6, no trade)** | 46.6 | 25.9 | **+20.6 ±3.3** | 320 |
+| **fresh 70000: as specified** | 46.6 | 25.9 | **+20.6 ±3.3** | 320 |
 
-Three versions were confirmed on fresh slots because the spec changed twice, after the heat 0 results; all three passed.
+Three versions were confirmed on fresh slots because the spec changed twice, after the heat 0 results; all three passed that bar. None had been tested against a random pick.
 
-"Healthiest last" against strict unaware, fresh: +15.9 ±3.5 (40000, n = 320), +27.5 ±4.9 (50000, n = 160), +21.2 ±4.9 (70000, n = 160). Exploration: +3 +3.8 (n = 80,
-before the last price fixes), double +10.0 ±4.7, +6 +15.6 ±4.3, +6 with trade +25.0 ±5.2 (n = 160 each). Aware against healthiest last: +9.7 ±3.3, -3.8 ±4.3 and +2.5 ±5.3; pooled +4.5 ±2.4.
+"Healthiest last" against strict unaware, fresh: +15.9 ±3.5 (40000, n = 320), +27.5 ±4.9 (50000, n = 160), +21.6 (70000, n = 320). Exploration: +3 +3.8 (n = 80,
+before the last price fixes), double +10.0 ±4.7, +6 +15.6 ±4.3, +6 with trade +25.0 ±5.2 (n = 160 each). Aware against healthiest last: +9.7 ±3.3, -3.8 ±4.3 and, with all 320 slots, -0.9 ±3.6 for the spec's own numbers.
 
 - **The rule changes the chosen action** in 32% of decisions and on 53% of turns (40 campaigns, +6 with trade).
 - **Turns per mission**: aware 7.1, unaware 7.7, act 1 7.4.
@@ -327,13 +250,13 @@ of not doing a chore. Best gap against the strict bot: +16.2 ±5.2, and +7.5 ±6
 |---|---|---|
 | **THE CHOIR**: hostiles joined by beams take 1 damage, a runner snaps the beam | heat 0 +7.8 ±2.5 (n = 320), heat 4 +10.0 ±4.2 (n = 160). Reach 9 and 14 at heat 4: +8.1 and +12.5 ±4.4 to 4.9. +2/+3 damage on snapped hostiles: no gain. The first claim, +31.9, compared with a bot that believed it did full damage | beams on 15% (heat 0) to 35% of turns, and the squad shoots the unjoined ones |
 | THE RISEN | §8.2 | upkeep, not a decision |
+| **THE BAIT** and its rework | §8.0 | choosing who is worth nothing in the first version, 4.7 points in the best rework |
 | THE BAIT at +0 and +3 | +3.8 ±4.0, +1.2 ±5.8 | the stakes must hurt |
 | THE BAIT with the trade | passed at heat 4, +1.2 ±3.4 at heat 0 | too easy where players start |
 
-THE CHOIR's row was measured by an earlier session and is quoted, not repeated. **The lesson for the next act:** price every action truthfully for the comparison bot and add a reflex bot. Both
-false alarms, +31.9 and +20.0, came from a bot with a wrong price.
+THE CHOIR's row was measured by an earlier session and is quoted, not repeated. The lessons are in §6.
 
 ### 8.4 Not checked
 
-Fun, and whether a person reads the mark. Heat 2, 6 and 8, RECRUIT, random builds, single classes. Rule 6, STRAY, LATCH, the finale, the doctrines, the nest's lock. The probe
-kept the bait by name, so two soldiers with one name would both have counted. The bots are one-step planners: a person may find a trick, such as a bait who can never be reached, that they do not.
+Fun. Heat 2, 6 and 8, RECRUIT, random builds, single classes. Anything on the tree after `d5459bc7`. The probe kept the bait by name, so two soldiers with one name would both have counted. The planners look one
+step ahead: a person may find more in ROOTED than they do, and nothing here shows it.
