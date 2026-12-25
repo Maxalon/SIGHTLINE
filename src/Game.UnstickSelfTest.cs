@@ -43,6 +43,24 @@ public partial class Game
                 g.LeashVip(); Drain(g);
                 return g.WayOut(s);
             });
+            // the same with a hostile in the gap of a wall further on: he must get out to shoot it
+            Both("the captive in the doorway, a hostile in the next one", v => LeashRoom = v, room0, () =>
+            {
+                var g = Open(Objective.Rescue); var s = g.Players.First(p => !p.IsVip); g.Players.RemoveAll(p => p != s && !p.IsVip);
+                Put(s, 20, 10); Put(g.Vip, 19, 10); for (int y = 0; y < g.Grid.H; y++) if (y != 20) Crate(g, 30, y); Put(g.Enemies[0], 30, 20);
+                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if ((dx, dy) != (0, 0) && (dx, dy) != (-1, 0)) Crate(g, 20 + dx, 10 + dy);
+                g.LeashVip(); Drain(g);
+                return g.WayOutMap(s, null, out _, foes: false) != null;
+            });
+            // the front soldier in the corner of the zone, his squad on every tile round him: the captive has nobody to walk to
+            Both("the spearhead walled in by its squad", v => LeashRoom = v, room0, () =>
+            {
+                var g = Open(Objective.Rescue); var sq = g.Players.Where(p => !p.IsVip).ToList(); int k = 0;
+                Crate(g, 39, 0); Crate(g, 39, 1); foreach (var t in new[] { (40, 0), (41, 0), (41, 1), (40, 1) }) if (k < sq.Count) Put(sq[k++], t.Item1, t.Item2);
+                while (k < sq.Count) { Put(sq[k], 10 + k, 20); k++; }
+                Put(g.Vip, 20, 12); int was = g.DistToEvac(20, 12); g.LeashVip(); Drain(g);
+                return g.DistToEvac(g.Vip.X, g.Vip.Y) < was;
+            });
             // B: the squad in the front of the zone, the back of it free, somebody on watch far away; then the same watcher near
             bool Slips(int wx, int wy)
             {
@@ -109,7 +127,7 @@ public partial class Game
             });
         }
         finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
-        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, watcher near and far, a hidden defender, the squad in the entrance, the last free tile, a scout who turns back, a pacing march; each stands still without its rule)"
+        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, the squad in the entrance, the last free tile, a scout who turns back, a pacing march; each stands still without its rule)"
                                 : "UNSTICKTEST: FAIL " + string.Join(" | ", fails);
     }
 }

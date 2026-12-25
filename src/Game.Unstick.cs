@@ -22,11 +22,11 @@ public partial class Game
     /// Can this unit walk to a free tile of the zone, with everybody else in the way as they stand? `ghost` is let through.
     bool WayOut(Unit u, Func<Unit, bool> ghost = null) => WayOutMap(u, ghost, out _) != null;
 
-    (int x, int y)? WayOutMap(Unit u, Func<Unit, bool> ghost, out (int, int)[,] from)
+    (int x, int y)? WayOutMap(Unit u, Func<Unit, bool> ghost, out (int, int)[,] from, bool foes = true)
     {
         var wall = new HashSet<(int, int)>();
         foreach (var o in Players) if (o.Alive && o != u && o.CarriedBy == null && !(ghost != null && ghost(o))) wall.Add((o.X, o.Y));
-        foreach (var o in Enemies) if (o.Alive) wall.Add((o.X, o.Y));
+        if (foes) foreach (var o in Enemies) if (o.Alive) wall.Add((o.X, o.Y));
         var cost = Grid.CostMap(u.X, u.Y, (x, y) => wall.Contains((x, y)), out from, 99999, CanTraverse(u));
         (int x, int y)? best = null; int bc = int.MaxValue;
         foreach (var t in EvacZone.OrderBy(t => t.x * 1000 + t.y))
@@ -39,12 +39,12 @@ public partial class Game
         && EvacZone.Any(t => Util.TileDist(e.X, e.Y, t.x, t.y) <= e.Weapon.MaxRange && Grid.CanSee(e.X, e.Y, t.x, t.y))));
 
     /// The captive has followed a soldier into a dead end and is the cork in it. It takes the nearest quiet tile that opens
-    /// the way. True when it moved.
+    /// the way. A hostile further on does not count as a wall: the soldier has to get out to deal with it. True when it moved.
     bool LeashMakesRoom()
     {
         if (!LeashRoom) return false;
         var shut = Players.FirstOrDefault(p => p.Alive && !p.Downed && !p.IsVip && !EvacZone.Contains((p.X, p.Y)) && Grid.Near(p.X, p.Y, Vip.X, Vip.Y, 1)
-            && WayOutMap(p, null, out _) == null && WayOutMap(p, o => o == Vip, out _) != null);
+            && WayOutMap(p, null, out _, foes: false) == null && WayOutMap(p, o => o == Vip, out _, foes: false) != null);
         if (shut == null) return false;
         var cost = Grid.CostMap(Vip.X, Vip.Y, (x, y) => IsOccupiedByOther(x, y, Vip) || Grid.IsFire(x, y), out var from, Vip.MoveBudget);
         var foes = Enemies.Where(e => e.Alive && e.Active && e.Ammo > 0).ToList();
@@ -61,7 +61,7 @@ public partial class Game
         foreach (var (_, x, y) in spots.OrderBy(t => t.s).ThenBy(t => t.x * 1000 + t.y).Take(40))
         {
             Vip.X = x; Vip.Y = y;
-            bool open = WayOut(shut);
+            bool open = WayOutMap(shut, null, out _, foes: false) != null;
             Vip.X = ox; Vip.Y = oy;
             if (open) { EnqueueLeashMove(from, x, y); return true; }
         }

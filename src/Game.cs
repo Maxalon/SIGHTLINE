@@ -7461,6 +7461,9 @@ public partial class Game
             // walls/screens/fire toward the squad instead of stalling when the straight line is blocked.
             var goalField = Grid.CostMap(anchor.X, anchor.Y, blocked, out _, 9999, toward: true);
             int hereDist = goalField[Vip.X, Vip.Y];
+            // the spearhead stands behind its own squad, with no free tile beside it: then toward the zone itself
+            if (hereDist < 0 && LeashRoom && WayOutMap(Vip, null, out _) is { } free)
+            { goalField = Grid.CostMap(free.x, free.y, blocked, out _, 9999, toward: true); hereDist = goalField[Vip.X, Vip.Y]; }
             int bx = -1, by = -1; float bestScore = float.NegativeInfinity;
             for (int x = 0; x < Grid.AW; x++)
                 for (int y = 0; y < Grid.H; y++)
