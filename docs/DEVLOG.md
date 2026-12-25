@@ -21122,3 +21122,21 @@ choice and the simple habits. No single skill of act 1 that was tested is worth 
 at a time), so a bot gap was a poor yardstick for whether an act is worth playing.
 
 **Decided.** The search for a rule is over. Act 2's identity is the place the owner asked for (DESIGN 6.6): tall buildings on a smaller footprint.
+
+## THE TOWER STANDS (2026-12-25, program item 7e, base `2f88cdad`)
+
+A building of four to six floors, behind `SIGHTLINE_ACT=2` or `SIGHTLINE_TOWER=n`; act 1 is unchanged (117 bot missions, identical telemetry).
+Rules, picture, tables and open problems: `docs/TOWER.md`.
+
+**The picture was the risk.** Three ways were shot side by side. A cutaway alone hides who is on which floor, floors spread apart cover the fight. Built:
+the cutaway plus a clickable SECTION of the whole building, and an arrow with a floor number on every way up and down.
+
+**"Takes any number of floors" (DESIGN 6.8) was false.** Holes, sight through floors in between, stairs upstairs, brightness and names all assumed one.
+
+**Bots** finish every tower: no TIMEOUT, exception or stalemate. Wins are near the big boards' (73 to 79% against 81% at heat 0, 60 to 68% against 63% at heat 4), but
+a mission takes 11 to 14 turns instead of 9, and somebody has a target in 0.42 to 0.47 of the turns instead of 0.57. That walking is the next problem to solve.
+
+**Found at review.** The reinforcement label stood on the very tile where an unseen hostile had arrived (`Fx.AtPlace` is not fogged); it now names the
+floor. A save made in a tower loads and plays on the same without the switch; TOWERTEST checks it.
+
+**Not checked:** a real hand on mouse and keys, windows other than 1280x800, the other factions in a tower.

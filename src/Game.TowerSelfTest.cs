@@ -148,14 +148,18 @@ public partial class Game
                 Cfg.SetBoard(26, 16); Util.Reseed(77 + i); int f2 = 0;
                 var h = new Game { NoPersist = true, AutoPlay = true }; h.SetPolicy(c.Policy); h.StartMission(2); h.RunToCheckpoint(ref f2); h.ForcedObjective = obj;
                 if (DecodeMission(DecOf(snaps[i])) is not { } snap) { fail($"{at}: the save of turn {i} does not read back"); break; }
-                h.RestoreMission(snap, 2); loads++; if (up[i]) inside++;
+                bool off = i == snaps.Count / 2; if (off) Storeys.Tower = 0;          // a save from a tower, opened without the switch
+                try { h.RestoreMission(snap, 2); } finally { Storeys.Tower = floors; }
+                loads++; if (up[i]) inside++;
                 if (h.MainSite?.Floors.Count() != floors || Atlas.Top != floors - 1) { fail($"{at}: loaded without its floors"); break; }
+                if (off) Storeys.Tower = 0;
                 for (int k = i; k < snaps.Count; k++)
                 {
                     if (k > i && !h.RunToCheckpoint(ref f2)) { fail($"{at}: loaded at {i} it ended early, at {k}"); break; }
                     h.MarkWritten(); turns++; if (k > i) h.CaptureMission();
                     if (h.RulesHash() != hashes[k]) { fail($"{at}: loaded at {i} it differs at {k}"); break; }
                 }
+                Storeys.Tower = floors;
             }
         }
         if (inside < 8) fail($"vacuous: {inside} saves were loaded with somebody upstairs");

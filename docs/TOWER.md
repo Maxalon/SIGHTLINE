@@ -18,7 +18,7 @@ takes a third to a half more turns than one on a big board, and in fewer of them
 - A floor stops sight and shots. Only through a hole, or past the outside of the building, do floors see each other,
   and then from the edge.
 - A noise carries far along a floor and hardly through one.
-- Reinforcements come up behind you, from the floor below your lowest soldier.
+- Reinforcements come up behind you, from the floor below your lowest soldier. The label names the floor, not the tile.
 - The SECTION on the right shows all floors and who is on them. A click on a row, PageUp / PageDown or Shift + wheel looks there.
 
 They are told by the briefing line `THE TOWER`, the field tip TOWER, the codex page THE TOWER and the pointer's line
@@ -114,7 +114,7 @@ and with all ladders shut. What is in the way is cleared. On the 294 towers of t
 - distance, both-ways sight, no sight through a floor between, no step of more than one floor, muffled noise
 - on every floor: the pointer finds the tile the picture shows; section rows; the building does not move on screen
 - six missions saved at every turn, 24 of the saves (all with the squad upstairs) loaded into a game that had been playing something else,
-  207 turns compared by rules hash
+  207 turns compared by rules hash; one save of each mission is loaded without the switch and plays on the same
 
 It does not click or press keys. The handlers were read; the section's click is one line in `Game.cs` before the action bar's.
 
@@ -161,7 +161,8 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 
 ## 8. Next steps
 
-1. Let the owner play two towers (`SIGHTLINE_TOWER=4` and `6`, `SIGHTLINE_MISSION=5`) before anything else is built on this.
+1. The picture: calm the bright middle floors, and a building that looks tall from the street. To see one: `SIGHTLINE_TOWER=4` or `6` with
+   `SIGHTLINE_MISSION=5`. Play by hand is welcome, nothing waits for it.
 2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way.
 3. Bodies the floors ask for: one that **drops through holes** and climbs outside; one that **holds a stair** (a shield on the landing); one that
    **shoots up and down an atrium**; a **watcher** that ends the muffling between floors while it lives.

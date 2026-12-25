@@ -1351,7 +1351,7 @@ every tile up there and back, once with the stair closed, and if that fails the 
 on 800 boards. Not on missions 1 and 2, the finale, or a DEFEND.
 
 **Two floors, not three.** A third would sit three ladders and two stairs from the street, in a house of about sixty tiles, and the
-switch would have to be used every turn. The grid, the picture and the switch take any number; the content stops at one until play asks for more.
+switch would have to be used every turn. The grid, the picture and the switch did not take more than one until the towers of act 2 (`docs/TOWER.md`), which run behind a switch.
 
 ## 7. Do's & Don'ts — quick reference
 

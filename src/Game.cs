@@ -7150,7 +7150,7 @@ public partial class Game
                 case 3:  x = t; y = Grid.H - 2; x2 = t; y2 = Grid.H - 1; break;        // south
                 default: x = Grid.W - 2; y = t; x2 = Grid.W - 1; y2 = t; break;        // east (today)
             }
-            if (stairs != null) { if (stairs.Count == 0) break; (x, y) = (x2, y2) = stairs.Dequeue(); if (added == 0) sign = (x, y); }
+            if (stairs != null) { if (stairs.Count == 0) break; (x, y) = (x2, y2) = stairs.Dequeue(); if (added == 0 && Grid.FloorAt(x) is var on && on > 0) sign = MainSite.Floors.ElementAt(on).Seat; }      // the floor, never the tile: nobody has seen them
             if (!Grid.IsFloor(x, y) || IsOccupiedByOther(x, y, null))
             {
                 x = x2; y = y2;
