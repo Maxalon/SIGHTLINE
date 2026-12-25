@@ -45,8 +45,10 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       - [x] (c2) the finale runs against a lift, and an escape gives the living squad one more try; STEAL, SPEARHEAD, IRON VETERANS,
             heat cards per mode, DAILY heat (DEVLOG "THE FINALE RUNS AGAINST A LIFT"). Left: greedy wins 20% at heat 0,
             43% on RECRUIT.
-      - [ ] (e) act 2. The first concept, THE CHOIR, was measured and dropped (DEVLOG "NOTHING STANDS STILL"). A core rule has to be
-            worth 20 points at heat 4 to a bot that plans for it, against one that sees the same true prices and does not.
+      - [ ] (e) act 2. Two core rules were measured and dropped (`docs/ACTS.md`). No third search. **Act 2 goes up:** tall buildings on a
+            smaller footprint, bodies that ask questions about floors, a boss on top; act 1's rules and curve. In order: a building of
+            four to six floors that can be read and played (the picture is the risk); its spec; bodies; finale; the door
+            (ACTS 4).
       Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
       squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card
