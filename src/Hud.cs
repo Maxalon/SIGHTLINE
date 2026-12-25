@@ -807,7 +807,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     // review F4: the freeze needs a standing squad — during the orphan tick the
                     // chip shows the countdown too, never a lying steady "HOLDING ON".
                     bool holdUp = g.Players.Any(q => q.Alive && !q.Downed && !q.IsVip);
-                    string dtag = u.CarriedBy != null ? $"CARRIED BY {u.CarriedBy.Name}" : u.Stabilized ? (holdUp ? "STABILIZED - HOLDING ON" : $"STABILIZED - FADING ({u.DownedTurns})")
+                    string dtag = u.CarriedBy != null ? $"CARRIED BY {u.CarriedBy.Name}" : u.Stabilized ? (holdUp ? "HOLDING ON" : $"FADING ({u.DownedTurns})")
                                                : $"BLEEDING OUT ({u.DownedTurns})";
                     Cfg.Text(dtag,
                         new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
@@ -5535,7 +5535,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         foreach (var line in run.Report)
         {
             if (shown++ >= 5) break;
-            Cfg.Text("- " + line, new Vector2(x + 36, ry), 13, 1f, line.StartsWith("KIA") || line.StartsWith("LOST WITH") ? Pal.Foe : Pal.TxtDim);
+            Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, line.StartsWith("KIA") || line.StartsWith("LOST WITH") ? Pal.Foe : Pal.TxtDim);
             ry += 22;
         }
         if (run.Fallen.Count > 0)
@@ -6311,6 +6311,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool ph = Raylib.CheckCollisionPointRec(mouse, ShopProceed);
         Raylib.DrawRectangleRounded(ShopProceed, 0.3f, 8, ph ? Pal.RGBA(92, 200, 251) : Pal.Friend);
         CenterText("PROCEED TO DEPLOYMENT", ShopProceed, 15, Pal.RGBA(3, 18, 26));
+    }
+
+    /// As much of a line as fits, cut between words.
+    static string OneLine(string s, int size, int wide)
+    {
+        if (Cfg.Measure(s, size, 1f).X <= wide) return s;
+        while (s.LastIndexOf(' ') is > 0 and var k && Cfg.Measure(s + "...", size, 1f).X > wide) s = s[..k].TrimEnd(',', '.', ' ');
+        return s + "...";
     }
 
     static string ObjName(Objective o) => o switch

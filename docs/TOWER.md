@@ -30,7 +30,8 @@ it was wrong, 50 of 640 ended stuck). With five floors a mission takes 11 to 12 
 - The SECTION on the right shows all floors and who is on them. A click on a row, PageUp / PageDown or Shift + wheel looks there.
 
 They are told by the briefing line `THE TOWER`, the field tip TOWER, the codex page THE TOWER and the pointer's line
-(`STAIR TO FLOOR 3  [PAGE UP] TO LOOK`).
+(`STAIR TO FLOOR 3  [PAGE UP] TO LOOK`, with `LIVE WIRE -3` where one is known). In a tower that line also says `BOTH ACTIONS` over a tile that
+takes the second action too, and `TOO FAR THIS TURN` or `TOO FAR FOR ONE ACTION` over one that is out of reach.
 
 ## 2. What height means with several floors
 
@@ -105,7 +106,12 @@ What came out of looking at the shots:
 - **Signs on the ways.** A stair behind a wall is a small dark wedge. Every way on or off the floor in view now carries an arrow and
   a number (`up 3`, `down 1`).
 - **The building stays where it is** when the floor changes: the camera rises with the floor (TOWERTEST checks it to 1.5 px).
-- **Units on another floor** than the one in view wear a double arrow and `FLOOR n`, also when seen through a hole.
+- **Units on another floor** than the one in view wear a double arrow and `FLOOR n`, also when seen through a hole, and are drawn a third smaller,
+  except the selected soldier. A body on another floor has the floor in its DOWN pill.
+- **Where the soldier can go is drawn on unscanned floors too** (`View3D.OnPlan`), towers only. The path always was; the outline was not, so a floor nobody
+  had been on looked closed. It knows no more than the move range does, and that knows nothing of hidden hostiles.
+- **Who is selected next** decides which floor is shown. After a soldier's last action it is somebody on the same floor if there is one, and a new turn starts
+  with the soldier who had the last order (`Game.NextToOrder`), not with the first of the roster three floors away.
 - **Last-seen marks** of other floors are only in the section. On the board they floated in the slabs.
 - **The first frame** shows the whole building and the squad from the street. When the last soldier is inside, the camera glides once
   to the floor, unless the player has moved it. `C` frames the floor again. Both frames lie between the roster and the section.
@@ -233,17 +239,16 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
    the bot plays it, walking at the target through everybody else (section 10). Nobody has checked it with a person.
 3. **Tall from the street, less so in the fight.** On floor 1 only one storey lies below, and the floors above are thin lines so that they hide nothing.
 4. **The lowest corner of the building can lie under the action bar** on the upper floors. No tile of the floor in view does, as the camera frames it.
-5. **Crowded badges.** Soldiers side by side behind a wall overlap each other's badges, and the flag of the task can lie over them.
+5. **Crowded badges, mostly solved** (section 14): markers side by side step apart. Four on four tiles can still touch, and the cover shields lie over the selected one.
 6. **A fall from the roof into the street kills in the finale and not in missions 3 to 9.** The rule was left out of
    them while they were being balanced; two rules for one sight is not a state to keep. `Game.Deadly` is the place.
 7. **The choice the PORTER asks for is small** (section 9). That he made a tower easier is settled (section 10).
-8. **Hardly anybody has played it.** One fight with real clicks, four floors, up to the kill of the PORTER on floor 1 and not to the end of the mission. It found a
-   crash no bot could: a turn ended with the pointer over a path. The rest is judged from screenshots and bots, which obey neither the scan layer nor the camera.
+8. **Few have played it.** Three missions to their end and one more in part, with real clicks (section 14), by somebody who knew the rules. No newcomer yet.
 9. In act 2 a DEFEND node is still an ordinary big board, and at mission 2 act 1's 18x11 one.
 
 ## 8. Next steps
 
-1. Play one by hand: `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal` starts it at once and leaves the saved run alone. Without
+1. Let somebody play it who has not read this: `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal` starts it at once and leaves the saved run alone. Without
    `SIGHTLINE_OBJ` mission 5 may be a DEFEND, which is no tower. Nothing waits for it.
 2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way. Not tried in the round of 2026-12-25.
 3. Bodies the floors ask for: one is in, one was dropped (section 9).
@@ -511,3 +516,28 @@ its last action is not enough to climb; before, it wandered off, for 36 turns in
 
 At heat 4 this section is worth +11.6 ±2.6 points (same slots), the opening -3.1 ±3.4, which is noise. What is left, -11.6 ±3.5, is the finale: as many campaigns
 reach mission 10 as in act 1, and fewer hold it. The one stuck mission in rows 1 and 3 is the same one on both heats: act 1's mission 2, DECAPITATE on the 18x11 board, slot 120118.
+
+## 14. Played by hand
+
+Through the real window, scan layer on, 2026-12-25: act 2 missions 1 and 2 from the title, a STEAL on five floors, all won (about turns 7, 11 and 14), and an
+ELIMINATE on five floors as far as turn 16, unfinished, two soldiers down.
+
+**What was good:** the ambush in the lobby, fights through the hole of the ATRIUM, the preview of a move, the reasons for NO SHOT, the wait for the last ones
+(HEARD on floor 3, then 2, then a PORTER at the edge of the hole over the squad). **What was dull:** six turns of climbing past two empty floors, and carrying a body
+to the roof at half pace when nobody is left near.
+
+**Repaired:** the outline on unscanned floors; the words `BOTH ACTIONS`, `TOO FAR THIS TURN` (it said TAKE THE STAIR to a soldier on the ladder); the jump to another
+floor after each soldier; badges on top of each other; a live wire in the log and in the line at its foot; an arrow with a distance to things in plain view.
+
+**The walk out was left as it is.** By hand it was tense for one or two turns and then empty. The bots say otherwise (200 slots from 62000, two policies,
+`SIGHTLINE_BOTACT=2`, towers; quiet = nobody has a target and no hostile awake within 8 tiles):
+
+| after the task | heat 0: missions | turns after it | quiet turns | wins ending in 3 quiet turns or more | heat 4: missions | turns after it | quiet turns | such wins |
+|---|---|---|---|---|---|---|---|---|
+| HACK | 215 | 4.0 | 16% | 4% | 172 | 4.2 | 14% | 2% |
+| SABOTAGE | 201 | 4.0 | 24% | 7% | 190 | 4.1 | 25% | 8% |
+| STEAL | 214 | 3.9 | 22% | 4% | 186 | 3.6 | 17% | 2% |
+| RESCUE | 345 | 9.2 | 19% | 22% | 361 | 8.5 | 13% | 15% |
+
+An empty field, which a rule "nobody left, everybody aboard" would cut short, comes up in RESCUE only: 20% of those missions at heat 0, 8% at heat 4. If anything is done
+here, it is there. The bots leave more hostiles alive and lose more soldiers on the way than a careful player does, so the truth lies between the two.

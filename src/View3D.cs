@@ -1398,6 +1398,7 @@ public static partial class View3D
         ListObjects(g);
         FindGlass(g);
         _asked.Clear(); _wordsHeld = true; _wordCam = cam;
+        StepAside(g.Grid, AllUnits(g), cam);
         BakeDecals(g);              // binds its own framebuffer — before BeginMode3D
         Raylib.BeginMode3D(cam);
         DrawTerrain(g.Grid);

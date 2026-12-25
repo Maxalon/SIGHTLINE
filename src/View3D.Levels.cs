@@ -219,7 +219,7 @@ public static partial class View3D
     public static string LevelLine(Game g, int x, int y)
     {
         var gr = g.Grid;
-        if (!gr.Levels || !gr.InBounds(x, y) || Vision.At(x, y) == Vision.Unseen || !gr.IsFloor(x, y)) return null;
+        if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return null;
         int h = gr.LevelAt(x, y); var s = g.Selected;
         if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}";
         int from = gr.LevelAt(s.X, s.Y);
@@ -237,16 +237,19 @@ public static partial class View3D
             at = (px, py);
         }
         string how = ladder ? "LADDER +2 TILES" : ramp ? "RAMP +1 TILE" : drop > 0 ? "DROP +1 TILE" : null;
-        if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = gr.FloorAt(x) > 0 ? "TAKE THE STAIR OR A LADDER" : "TAKE A RAMP OR LADDER";
+        if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = Atlas.Tall ? "TOO FAR THIS TURN" : gr.FloorAt(x) > 0 ? "TAKE THE STAIR OR A LADDER" : "TAKE A RAMP OR LADDER";
+        // the outline says it too, but a floor up it is easy to lose; and the second action is the one that shoots
+        if (Atlas.Tall && g.PathPreview.Count == 0 && g.MoveCost[x, y] > s.MoveBudget) how = "TOO FAR FOR ONE ACTION";
+        if (Atlas.Tall && g.PathPreview.Count > 0 && g.MoveCost[x, y] > s.MoveBudget) how = (how == null ? "" : how + "  ") + "BOTH ACTIONS";
         if (g.PathPreview.Count == 0 && s != null && (x, y) == (s.X, s.Y)) how = null;
         // the foot of a way to a floor that is not in view: say where it goes and how to look
         var (wdx, wdy) = Grid.WayDir(gr.WayAt(x, y));
         if (gr.Slab != null && gr.WayAt(x, y) != WayUp.None && gr.InBounds(x + wdx, y + wdy) && (Floor == 0 && gr.FloorAt(x) == 0 || Atlas.Tall && gr.FloorAt(x) == Floor)
-            && (gr.Up[x + wdx, y + wdy] > 0 || gr.Up[x, y] == 0 && StairOf(g, x, y))) return (gr.IsRamp(x, y) ? "STAIR" : "LADDER") + $" TO {FloorName(gr.FloorAt(x) + 1)}  [PAGE UP] TO LOOK";
+            && (gr.Up[x + wdx, y + wdy] > 0 || gr.Up[x, y] == 0 && StairOf(g, x, y))) return (gr.IsRamp(x, y) ? "STAIR" : "LADDER") + $" TO {FloorName(gr.FloorAt(x) + 1)}" + (g.MainSite is { Tower: true } && WireAt(g, x, y, true) ? $"  LIVE WIRE -{Game.WireDmg}" : "") + "  [PAGE UP] TO LOOK";
         if (g.ThroughWire(x, y)) how = (how == null ? "" : how + "  ") + $"LIVE WIRE -{Game.WireDmg}";
         if (g.AtLedge(x, y)) how = (how == null ? "" : how + "  ") + "LEDGE: A SHOVE OVER IT KILLS";
         if (h == 0 && how == null) return null;
-        return (h == 0 ? "GROUND" : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}") + (how == null ? "" : "  " + how);
+        return (h == 0 ? "GROUND" : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : Atlas.Tall ? "STAIR" : $"LEVEL {h}") + (how == null ? "" : "  " + how);
     }
 
     static bool StairOf(Game g, int x, int y) => g.SiteAt(x, y) is { } b && b.OnStair(x, y);
@@ -256,6 +259,6 @@ public static partial class View3D
         if (!g.HoverValid || !g.IsPlayerInteractive() || Targeting(g) || g.SeenUnitAt(g.HoverX, g.HoverY) != null) return;
         var s = LevelLine(g, g.HoverX, g.HoverY); if (s == null) return;
         var p = ToScreen(TileWorld(g.HoverX, g.HoverY, GroundY(g.Grid, g.HoverX, g.HoverY)), cam);
-        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f));
+        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
     }
 }
