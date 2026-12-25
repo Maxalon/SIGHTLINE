@@ -144,6 +144,7 @@ public partial class Game
     void TeleMissionBegin()
     {
         if (!AiTele.On) return;
+        RtBegin();
         _mtShots = _mtShotsCover = _mtShotsHigh = _mtIn = _mtInCover = _mtUp = _mtInUp = _mtBody = _mtBodyUp = _mtFoe = _mtFoeUp = _mtBodyFl = _mtFoeFl = _mtShotsFl = _mtBetween = 0; _mtFl = MainSite?.Upper == null ? 0 : MainSite.GoalUp ? 2 : 1; _teleEngaged.Clear(); _ft = new(); _ftHvt = 0; FtCount(false);
         int force = Enemies.Count, walls = 0, windows = 0, doors = 0;
         foreach (var k in Grid.EdgeV) { if (k == EdgeKind.High) walls++; else if (k == EdgeKind.Low) windows++; else if (k == EdgeKind.Door) doors++; }

@@ -257,7 +257,8 @@ public static class Codex
                 "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other. A shot is heard much further along a floor than through one. " +
                 "Reinforcements come up from the floor below you" + (Storeys.PadPursuit ? "; those who come after a freed captive land on the pad's floor too, in turn" : "") + ". The SECTION on the right shows all floors and who is on them: click a row to look there. " +
                 (Game.LastLook ? $"THE LAST ONES come looking where the task is to kill: with half of them dead and nobody in sight for {Game.QuietTurns} turns, those left walk the building floor by floor, and the section marks the floors where somebody is HEARD." : "") +
-                (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet: a shove through one is the whole fall, and it kills anybody." : ""));
+                (Storeys.FallKills ? " A shove over a STRIPED EDGE is a fall of more than one floor, and it kills anybody." : "") +
+                (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet" + (Storeys.FallKills ? "." : ": a shove through one is the whole fall, and it kills anybody.") : ""));
         }
         Add("CONCEALMENT", "AMBUSH",
             $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +

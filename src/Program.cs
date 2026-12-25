@@ -575,7 +575,14 @@ public static class Program
         Storeys.Doorman = Environment.GetEnvironmentVariable("SIGHTLINE_DOORMAN") != "0";
         // SIGHTLINE_ROOFFINALE=0: the last mission of a tower campaign is on act 1's board (src/Mission.Roof.cs, src/Game.Roof.cs).
         Storeys.RoofFinale = Environment.GetEnvironmentVariable("SIGHTLINE_ROOFFINALE") != "0";
-        // SIGHTLINE_BOTROOF: how a bot plays it: plan, split, together, charge, random.
+        // SIGHTLINE_TOWERFALL=0: a fall of more than one floor kills in the finale only, not in every tower (src/Game.Roof.cs).
+        Storeys.FallKills = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERFALL") != "0";
+        // SIGHTLINE_ROOFWARD=0: the boss does nothing while both relays are not cut. SIGHTLINE_ROOFRELAY=0: the lower relay in the middle of its floor.
+        Game.RoofWardFires = Environment.GetEnvironmentVariable("SIGHTLINE_ROOFWARD") != "0";
+        Storeys.RelayAtLadder = Environment.GetEnvironmentVariable("SIGHTLINE_ROOFRELAY") != "0";
+        // SIGHTLINE_ROOFGUARD=0: two are held back even if that leaves one guard for two relays.
+        Storeys.BothGuarded = Environment.GetEnvironmentVariable("SIGHTLINE_ROOFGUARD") != "0";
+        // SIGHTLINE_BOTROOF: how a bot plays it: plan, split, together, charge, random, blind.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTROOF"), true, out Game.RoofWay botRoof)) Game.BotRoof = botRoof;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFLIFT"), out int roofLift)) Game.RoofLift = roofLift;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFGRACE"), out int roofGrace)) Game.RoofGrace = roofGrace;

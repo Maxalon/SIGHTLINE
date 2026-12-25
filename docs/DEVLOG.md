@@ -21230,3 +21230,23 @@ It follows again once a soldier has passed it. Only the player's click sets this
 finale is won 63% against 78%, and it is tuned next.
 
 **Not checked:** either opening mission played to its end by hand, "ACT 2 IS OPEN" after a really won run, bots other than `search`, other heats.
+
+## THE ROOF FIGHT IS AS HARD AS ACT 1'S, AND ONE RULE FOR FALLING (2026-12-25, program item 7e, base `3133c6fe`, merged over the door)
+
+**Finding:** the roof finale is a race with the lift, not a fight; the warded boss never fired, and the lower relay lay 26 tiles from the roof.
+
+**Changed:** the boss shoots while it is warded (`SIGHTLINE_ROOFWARD=0`), the lower relay stands by the ladder (`SIGHTLINE_ROOFRELAY=0`), both relays have a guard
+before anybody is held back (`SIGHTLINE_ROOFGUARD=0`). No more bodies, hit points or damage. First tries on fresh saves, act 1's finale against the plans on the roof: heat 0
+83.3% and 86.9 to 89.4% (n 282 a cell), heat 4 79.6% and 73.3 to 76.3% (n 270). `docs/TOWER.md` §14.
+
+**Changed:** a fall of more than one floor kills in every tower, both sides (`SIGHTLINE_TOWERFALL=0`: in the finale only). The edge is striped and named before the shove. Missions 3 to 9
+do not move (+0.05 and -0.2 points).
+
+**Missed:** the plan does not matter to the bots. Charging the roof and a random plan win as often as a good one; charging costs blood and three turns.
+
+**Also for act 1:** a click on a field tip or on the briefing only closes the card. It used to move the soldier behind it too.
+
+**Whole campaigns of everything together** (n 320 a cell): heat 0 78.4%, heat 4 50.6%, before 78.1% and 53.1%. The gap to act 1 at heat 4 (65%) is mostly the *second* try: 71% of first tries
+are won against 82%, but 3 of 49 second tries against 14 of 19. The replays above count first tries only and could not show it. That is next.
+
+**Not checked:** a shove over an edge by hand, the finale by hand at heat 4, bots other than `search`.

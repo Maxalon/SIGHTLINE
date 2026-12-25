@@ -79,6 +79,16 @@ public static partial class Mission
     /// The floor the squad starts on: the one under the lower relay.
     public static int RoofStart(int n) => Math.Max(0, n - 4);
 
+    /// The lower relay stands inside the balcony door of the ladder that leads up from its floor: one way for whoever has to come down for it,
+    /// and the way the ones from below come up.
+    static (int x, int y) ByTheLadder(Site s, int rung)
+    {
+        var door = s.Edges.Where(e => !e.vert && e.y == s.Y + TowerD && e.kind == EdgeKind.Door).Select(e => (e.x, y: e.y - 1)).OrderBy(t => Math.Abs(t.x - rung)).First();
+        var at = s.Tiles.Where(t => s.RegionAt(t.x, t.y) == s.RegionAt(door.x, door.y) && Math.Abs(t.x - door.x) == 1 && t.y == door.y - 1).OrderBy(t => Math.Abs(t.x - s.X - TowerW / 2)).ThenBy(t => t.x).First();
+        foreach (var (dx, dy) in Four.Append((0, 0))) _stuff.Remove((at.x + dx, at.y + dy));
+        return at;
+    }
+
     /// Where the squad stands: round the place where the fire ladder brought it in. Null: in the street, like in any tower.
     static (int x, int y)[] RoofLanding(Site ground)
     {
@@ -94,8 +104,8 @@ public static partial class Mission
     /// Bodies of the force that are not on the board yet: they come up during the fight. Taken over by Game.TakeJobs.
     public static readonly List<Unit> PendingReserve = new();
 
-    /// Who stands where. The boss and two of its retinue on the roof; the last two of the force are held back; whoever is left guards the
-    /// relays, the upper one first. A small force leaves the lower one alone: it is the easy cut, and the one that lies two floors down when it burns.
+    /// Who stands where. The boss and two of its retinue on the roof; the last of the force are held back, two at most; whoever is left guards the
+    /// relays, the upper one first. Nobody is held back before both relays have a guard: a force of six keeps one back, a larger one two.
     static void SeatRoof(Grid g, Site ground, List<Unit> players, List<Unit> enemies, HashSet<(int, int)> occupied)
     {
         PodJobs.Clear(); PendingReserve.Clear();
@@ -128,7 +138,7 @@ public static partial class Mission
         }
         (force[0].X, force[0].Y) = all[roof].Seat; force[0].PodId = 0; occupied.Add(all[roof].Seat);        // the boss on its pad
         Seat(force.Skip(1).Take(2).ToList(), roof, 0);
-        var line = force.Skip(3).ToList(); int back = Math.Min(2, line.Count - 1);
+        var line = force.Skip(3).ToList(); int back = Math.Clamp(line.Count - (Storeys.BothGuarded ? 2 : 1), 1, 2);
         PendingReserve.AddRange(line.TakeLast(back)); line.RemoveRange(line.Count - back, back);
         int low = line.Count / 2;
         Seat(line.Skip(low).ToList(), relay[1], 1); Seat(line.Take(low).ToList(), relay[0], 2);
