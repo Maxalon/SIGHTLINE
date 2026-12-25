@@ -71,8 +71,8 @@ public partial class Game
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");
             if (Mission.TowersShut > shut) Fail($"{Mission.TowersShut - shut} towers could not be opened up");
             if ((Mission.TowersCleared - cleared) * 20 > boards) Fail($"{Mission.TowersCleared - cleared} floors had to be cleared on {boards} boards");
-            string twins = TowerTwins(Fail);
-            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {twins}"; note += ", " + climb;
+            string wire = TowerWire(Fail), twins = TowerTwins(Fail);
+            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {twins}"; note += ", " + climb;
         }
         catch (Exception e) { Fail($"threw: {e}"); }
         finally { Storeys.Act2 = act0; Storeys.Tower = tower0; Vision.Enabled = scan0; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); View3D.FloorPin = -1; View3D.ForgetFloors(); }
@@ -183,7 +183,7 @@ public partial class Game
     /// else, and played on: the same rules state at every turn, to the end.
     static string TowerTwins(Action<string> fail)
     {
-        int missions = 0, loads = 0, inside = 0, turns = 0;
+        int missions = 0, loads = 0, wires = 0, inside = 0, turns = 0;
         foreach (var (floors, obj, seed) in new[] { (4, Objective.Hack, 1), (6, Objective.Steal, 2), (5, Objective.Rescue, 3), (6, Objective.Sabotage, 4), (4, Objective.Eliminate, 5), (5, Objective.Decapitate, 6) })
         {
             Storeys.Tower = floors; BoardCurve = false; string at = $"twin {obj} x{floors}";
@@ -200,7 +200,7 @@ public partial class Game
                 if (DecodeMission(DecOf(snaps[i])) is not { } snap) { fail($"{at}: the save of turn {i} does not read back"); break; }
                 bool off = i == snaps.Count / 2; if (off) Storeys.Tower = 0;          // a save from a tower, opened without the switch
                 try { h.RestoreMission(snap, 2); } finally { Storeys.Tower = floors; }
-                loads++; if (up[i]) inside++;
+                loads++; if (up[i]) inside++; if (h.Enemies.Any(h.WireLive)) wires++;
                 if (h.MainSite?.Floors.Count() != floors || Atlas.Top != floors - 1) { fail($"{at}: loaded without its floors"); break; }
                 if (off) Storeys.Tower = 0;
                 for (int k = i; k < snaps.Count; k++)
@@ -213,6 +213,7 @@ public partial class Game
             }
         }
         if (inside < 8) fail($"vacuous: {inside} saves were loaded with somebody upstairs");
-        return $"{missions} missions saved, {loads} loads ({inside} with the squad upstairs), {turns} turns compared";
+        if (wires == 0) fail("vacuous: no save was loaded with a live wire");
+        return $"{missions} missions saved, {loads} loads ({inside} with the squad upstairs, {wires} with a live wire), {turns} turns compared";
     }
 }

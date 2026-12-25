@@ -46,11 +46,13 @@ public partial class Game
     public void NoteWires()
     {
         if (!Atlas.Tall) return;
+        bool news = false;
         foreach (var w in TowerWays)
         {
             if (Vision.Enabled && Vision.At(w.x, w.y) != Vision.Visible && Vision.At(w.ox, w.oy) != Vision.Visible) continue;
-            if (WireOn(w.x, w.y, w.ox, w.oy) != null) _wiresKnown.Add(w); else _wiresKnown.Remove(w);
+            news |= WireOn(w.x, w.y, w.ox, w.oy) != null ? _wiresKnown.Add(w) : _wiresKnown.Remove(w);
         }
+        if (news && FogOfMove && MoveCost != null && Phase == Phase.PlayerTurn) RecomputeMoveCost();      // the move range on show knows it at once
     }
     bool _metWire;
     /// The first wire of a mission is named, with what to do about it. True when the banner was taken.

@@ -6329,6 +6329,7 @@ public partial class Game
         if (wire)
         {
             ShowBanner("LIVE WIRE", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = "it was not on the picture: the walk ends in front of it";
+            RecomputeMoveCost();
             if (path.Count == 0) return;
         }
         var foe = StoppedShort(path);
