@@ -82,6 +82,8 @@ public static partial class View3D
                 at += (goal - at) / far * MathF.Min(far * 0.5f, 6f);
             }
             Pan = at - new Vector2(g.W, g.H) * 0.5f;
+            // a tower opens from the street, whole: what it is, and where the squad stands to it
+            if (Atlas.Tall && squad.TrueForAll(u => g.FloorAt(u.X) == 0)) { Zoom = _openZoom = 1.14f; Pan = new Vector2(0f, -1f); }
         }
         ClampPan(g);
     }
@@ -234,7 +236,7 @@ public static partial class View3D
     {
         float pitch = PitchDeg * MathF.PI / 180f;
         float yaw = YawDeg * MathF.PI / 180f;
-        var target = new Vector3(g.W * 0.5f + Pan.X, (HighH + TierH) * 0.35f, g.H * 0.5f + Pan.Y);
+        var target = new Vector3(g.W * 0.5f + Pan.X, (HighH + TierH) * 0.35f + _rise, g.H * 0.5f + Pan.Y);
 
         float cs = MathF.Abs(MathF.Cos(yaw)), sn = MathF.Abs(MathF.Sin(yaw));
         float spanX = g.W * cs + g.H * sn;        // screen-horizontal footprint after rotation
@@ -1387,7 +1389,7 @@ public static partial class View3D
         Raylib.ClearBackground(Pal.Bg);
         Observe(g);
         _live = g;
-        FollowFloor(g);
+        FollowFloor(g); Rise(g.Grid);
         // Give cover that appeared since the last frame (a barricade, a wall shot down to rubble)
         // its visual identity. Idempotent, so no stamping site has to remember; `Variant` reads it.
         g.Grid.SeedCoverVolumes();
@@ -1407,6 +1409,7 @@ public static partial class View3D
         Raylib.EndMode3D();
         _objects.Clear(); _glassEdge.Clear(); _glassTile.Clear();     // staged frames draw the bare board
         DrawSuspicions(g, cam);
+        DrawWays(g, cam);
         DrawMarkers(g.Grid, AllUnits(g), cam);
         DrawUnitState(g, AllUnits(g), cam);
         DrawBeacons(g, cam);

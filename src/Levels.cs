@@ -58,6 +58,7 @@ public partial class Grid
         var w = Ways[lx, ly]; var (wx, wy) = WayDir(w);
         bool linked = w != WayUp.None && Atlas.X(lx) + wx == Atlas.X(d > 0 ? x1 : x0) && ly + wy == (d > 0 ? y1 : y0);
         if (linked && w <= WayUp.RampN && Math.Abs(d) == 1) return d > 0 ? Heights.RampCost : 0;
+        if (d < -Heights.Max) return -1;            // two floors: that is a fall
         if (d < 0) return Heights.DropCost;
         return linked && w >= WayUp.LadderE ? Heights.LadderCost : -1;
     }

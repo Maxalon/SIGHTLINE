@@ -28,7 +28,7 @@ public static partial class Mission
         public readonly List<(int x, int y, int dx, int dy)> Ladders = new();
         public bool GoalUp;
         /// Where an objective stands: the seat, or the one upstairs.
-        public (int x, int y) Goal => GoalUp && Upper != null ? Upper.Seat : Seat;
+        public (int x, int y) Goal => GoalUp && Upper != null ? Upper.Goal : Seat;
         public bool OnStair(int x, int y) => Upper != null && ((x, y) == Low || (x, y) == High);
         /// The tile upstairs over one of this place's.
         public (int x, int y) Over(int x, int y) => (x - X + Upper.X, y);
@@ -159,6 +159,7 @@ public static partial class Mission
     public static bool SettleStorey(Grid g, List<Site> sites, List<Unit> players)
     {
         if (g.Slab == null || players.Count == 0) return false;
+        if (sites[0].Tower) { SettleTower(g, sites[0], players); return false; }
         var s = sites.First(q => q.Upper != null); var u = s.Upper;
         bool Good()
         {

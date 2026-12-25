@@ -46,9 +46,10 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             heat cards per mode, DAILY heat (DEVLOG "THE FINALE RUNS AGAINST A LIFT"). Left: greedy wins 20% at heat 0,
             43% on RECRUIT.
       - [ ] (e) act 2. Two core rules were measured and dropped (`docs/ACTS.md`). No third search. **Act 2 goes up:** tall buildings on a
-            smaller footprint, bodies that ask questions about floors, a boss on top; act 1's rules and curve. In order: a building of
-            four to six floors that can be read and played (the picture is the risk); its spec; bodies; finale; the door
-            (ACTS 4).
+            smaller footprint, bodies that ask questions about floors, a boss on top; act 1's rules and curve. The building of
+            four to six floors reads and plays, behind `SIGHTLINE_ACT=2` / `SIGHTLINE_TOWER=n` (`docs/TOWER.md`). In order: the picture
+            (bright middle floors, tall from the street); something to decide on floors without hostiles, and less walking; bodies
+            that ask questions about floors; the finale; the door (ACTS 4).
       Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
       squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card

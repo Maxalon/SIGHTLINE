@@ -1518,7 +1518,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("SELECTING & MOVING", "Enter", "end the turn"),
         ("SELECTING & MOVING", "Esc / Right-click", "cancel an aim or targeting mode; Esc again opens the pause card"),
         ("CAMERA", "Wheel", "zoom"),
-        ("CAMERA", "PageUp / PageDown, Shift + wheel", "look at the next floor of a building up / down (or click the floor switch, top right)"),
+        ("CAMERA", "PageUp / PageDown, Shift + wheel", "look at the next floor of a building up / down (or click the floor switch or the section, right)"),
         ("CAMERA", "Middle-drag, Shift + arrows", "pan (in fullscreen, so does pushing the pointer against an edge)"),
         ("CAMERA", "C", "reset the camera (AUTO-CAM on the pause card follows the action on its own)"),
         ("CAMERA", "[ / ]", "orbit the board 15 degrees"),

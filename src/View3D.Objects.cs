@@ -130,6 +130,7 @@ public static partial class View3D
         foreach (var s in Suspicions(g))
         {
             Vector2 At(int x, int y) => ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y) + 0.05f), cam);
+            if (Atlas.Tall && g.Grid.FloorAt(s.X) != Floor) continue;
             var w = TileWorld(s.X, s.Y, GroundY(g.Grid, s.X, s.Y) + 0.05f);
             Vector3 Map(Vector2 v) { var p = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(p.X, p.Y, 0); }
             var c = ToScreen(w, cam);

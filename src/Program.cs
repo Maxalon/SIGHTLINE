@@ -549,6 +549,10 @@ public static class Program
         // =0 restores the board without them, exactly. They need SIGHTLINE_HEIGHT.
         string storeysEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STOREYS");
         if (storeysEnv == "1") Storeys.Enabled = true; else if (storeysEnv == "0") Storeys.Enabled = false;
+        // SIGHTLINE_ACT=2: from mission 3 on every mission but DEFEND and the finale is a building of 4 to 6 floors
+        // (src/Mission.Tower.cs, docs/TOWER.md). SIGHTLINE_TOWER=<3..6>: the same, always with this many floors.
+        Storeys.Act2 = Environment.GetEnvironmentVariable("SIGHTLINE_ACT") == "2";
+        Storeys.Tower = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TOWER"), out int towerFloors) && towerFloors > 0 ? towerFloors : 0;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
         // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
         // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.
@@ -1316,6 +1320,13 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STOREYTEST") == "1")
         {
             Console.WriteLine(Game.StoreySelfTest());
+            return;
+        }
+
+        // SIGHTLINE_TOWERTEST=1 : act 2's towers: reach, sight and distance between floors, the picture, save and load.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TOWERTEST") == "1")
+        {
+            Console.WriteLine(Game.TowerSelfTest());
             return;
         }
 

@@ -68,7 +68,7 @@ public static partial class Mission
         var taken = new HashSet<(int x, int y)>();
         void Take(int x, int y, int r) { for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++) taken.Add((x + dx, y + dy)); }
         foreach (var s in sites) foreach (var (x, y) in s.Tiles) Take(x, y, 1);
-        foreach (var s in sites) if (s.Roof) RaiseRoof(g, s, sites, taken); else { foreach (var d in s.Doors) Take(d.ox * 2 - d.x, d.oy * 2 - d.y, 0); RaiseStair(g, s, taken); }
+        foreach (var s in sites) if (s.Roof) RaiseRoof(g, s, sites, taken); else { foreach (var d in s.Doors) Take(d.ox * 2 - d.x, d.oy * 2 - d.y, 0); if (s.Tower) { RaiseTower(g, s, taken); return; } RaiseStair(g, s, taken); }     // a tower stands on flat ground
         foreach (var p in players) Take(p.X, p.Y, 2);
         foreach (var (x, y) in evac) Take(x, y, 1);
         if (terminal is { } t) Take(t.x, t.y, 1);

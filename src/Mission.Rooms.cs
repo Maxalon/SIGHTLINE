@@ -245,9 +245,13 @@ public static partial class Mission
     {
         foreach (var s in sites)
         {
-            foreach (var (v, x, y, k) in s.Edges) if (v) g.SetEdgeV(x, y, k); else g.SetEdgeH(x, y, k);
-            Furnish(g, s, occupied);
-            StampStorey(g, s, occupied);
+            if (s.Tower) StampTower(g, s, occupied);
+            else
+            {
+                foreach (var (v, x, y, k) in s.Edges) if (v) g.SetEdgeV(x, y, k); else g.SetEdgeH(x, y, k);
+                Furnish(g, s, occupied);
+                StampStorey(g, s, occupied);
+            }
             foreach (var (x, y) in s.Tiles)
                 for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) occupied.Add((x + dx, y + dy));
             foreach (var d in s.Doors) occupied.Add((d.ox * 2 - d.x, d.oy * 2 - d.y));     // the step beyond the threshold

@@ -120,7 +120,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Input | Action |
 |-------|--------|
 | **Wheel** | zoom |
-| **PageUp / PageDown, Shift + wheel** | look at the next floor of a building up / down (or click the floor switch, top right) |
+| **PageUp / PageDown, Shift + wheel** | look at the next floor of a building up / down (or click the floor switch or the section, right) |
 | **Middle-drag, Shift + arrows** | pan (in fullscreen, so does pushing the pointer against an edge) |
 | **C** | reset the camera (AUTO-CAM on the pause card follows the action on its own) |
 | **[ / ]** | orbit the board 15 degrees |

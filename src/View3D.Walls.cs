@@ -29,12 +29,13 @@ public static partial class View3D
         void Edge(bool v, int tx, int tz, int ex, int ez, float at)
         {
             if (at < HighH && EdgeAt(gr, v, ex, ez) != EdgeKind.None) _glassEdge.Add((v, ex, ez));
-            if (Floor == 0 || at < FloorH || at >= FloorH + HighH) return;
+            int k = Atlas.Tall ? Math.Min(Floor, (int)(at / FloorH)) : 1;
+            if (Floor == 0 || k == 0 || at < FloorH * k || at >= FloorH * k + HighH) return;
             int up = 0;
             for (int d = 0; d <= 1 && up == 0; d++)
             {
                 int cx = v ? ex - d : ex, cz = v ? ez : ez - d;
-                if (cx < gr.W && gr.InBounds(cx, cz) && gr.Up[cx, cz] > 0) up = gr.Up[cx, cz] + ex - cx;
+                if (cx < gr.W && gr.InBounds(cx, cz) && gr.Up[cx, cz] > 0 && gr.Under(cx, cz, k).x is var c && gr.FloorAt(c) == k) up = c + ex - cx;
             }
             if (up > 0 && EdgeAt(gr, v, up, ez) != EdgeKind.None) _glassEdge.Add((v, up, ez));
         }
@@ -42,7 +43,7 @@ public static partial class View3D
         {
             int tx = (int)MathF.Floor(x), tz = (int)MathF.Floor(z), sx = tx, sz = tz;
             if (tx >= gr.W || !gr.InBounds(tx, tz)) return;
-            for (float s = 0.04f; h + s * rise < HighH + (gr.Levels ? TierH * Heights.Max : 0f); s += 0.04f)
+            for (float s = 0.04f; h + s * rise < HighH + (gr.Levels ? MathF.Max(TierH * Heights.Max, Atlas.Tall ? FloorH * Floor : 0f) : 0f); s += 0.04f)
             {
                 int nx = (int)MathF.Floor(x + dx * s), nz = (int)MathF.Floor(z + dz * s);
                 if (nx != tx) Edge(true, tx, tz, Math.Max(nx, tx), tz, h + s * rise);

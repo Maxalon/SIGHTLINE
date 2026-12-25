@@ -243,6 +243,10 @@ public static class Codex
                 "Some buildings have a second floor. It counts as level 2, with everything that height gives. UP by the stair inside or a ladder outside; DOWN the same way, or over " +
                 "the open side of the balcony. The floor stops sight, blasts and hands: windows and the balcony look out on the street, the stairwell looks down the stairs, nothing else sees through. " +
                 "[PageUp] / [PageDown] choose the floor you look at.");
+            if (Storeys.Enabled && (Storeys.Act2 || Storeys.Tower > 0)) Add("THE TOWER", "4-6 FLOORS",
+                "Every floor is two levels over the last. UP by the stair along the north wall (hidden), by the balcony ladder on the south front (exposed), or by a ladder under a hole in the floor above. " +
+                "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other. A shot is heard much further along a floor than through one. " +
+                "Reinforcements come up from the floor below you. The SECTION on the right shows all floors and who is on them: click a row to look there.");
         }
         Add("CONCEALMENT", "AMBUSH",
             $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +
