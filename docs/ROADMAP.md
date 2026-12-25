@@ -48,8 +48,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       - [ ] (e) act 2. Two core rules were measured and dropped (`docs/ACTS.md`). No third search. **Act 2 goes up:** tall buildings on a
             smaller footprint, bodies that ask questions about floors, a boss on top; act 1's rules and curve. The tower of
             four to six floors reads, looks tall and is held from the lobby up, behind `SIGHTLINE_ACT=2` / `SIGHTLINE_TOWER=n`
-            (`docs/TOWER.md`). In order: bodies that ask questions about floors; the finale on the roof; DECAPITATE in towers (lost to
-            whole-squad deaths) and wins at heat 0 (9 points over the big boards); the way out after the task (3 turns); the door (ACTS 4).
+            (`docs/TOWER.md`). One body for floors is in, the PORTER with his live wire (TOWER 9).
+            In order: towers as hard as the big boards (they are won 9 points more often, and the PORTER added 5: he costs his pod shots)
+            and DECAPITATE in them; the finale on the roof; the way out after the task (3 turns); the door (ACTS 4).
       Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
       squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card
