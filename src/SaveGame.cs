@@ -951,7 +951,7 @@ public static partial class SaveGame
             Doctrines = r.Doctrines.ConvertAll(id => (int)id),
             Stores = r.Stores.Count > 0 ? r.Stores.ConvertAll(id => (int)id) : null,
             PrepFaction = (int)r.PrepFaction,
-            CheckpointUsed = r.CheckpointUsed,
+            CheckpointUsed = r.CheckpointUsed, FinaleGuard = r.FinaleGuard,
             MissionsLost = r.MissionsLost,
             Contract = (int)r.Contract,
             PendingSalvageReward = r.PendingSalvageReward,
@@ -1051,6 +1051,7 @@ public static partial class SaveGame
         r.PrepFaction = EnumOr(dto.PrepFaction, Faction.None);   // append-only: old saves default 0 == Faction.None
         r.MissionsLost = Math.Max(0, dto.MissionsLost);      // append-only: old saves default 0
         r.CheckpointUsed = dto.CheckpointUsed;      // append-only: old saves default false
+        r.FinaleGuard = Math.Clamp(dto.FinaleGuard, 0, Sightline.Mission.SecondGuard + 1);      // append-only: old saves default 0, the whole force
         r.Contract = EnumOr(dto.Contract, Contract.None);        // append-only: old saves default 0 == Contract.None
         r.PendingSalvageReward = dto.PendingSalvageReward;   // append-only: FUL-10 event salvage claim (old saves default 0)
         // P18: 0 == a pre-P18 save with no latched start rung -> fall back to the live heat, which is
@@ -1148,6 +1149,10 @@ public static partial class SaveGame
         public int PrepFaction;   // append-only: faction COUNTER-PREP bought (old saves default 0 == None)
         public int MissionsLost;      // append-only: missions lost with the run going on (old saves default 0)
         public bool CheckpointUsed;   // append-only: the one-time REINFORCEMENTS redeploy spent (old saves default false)
+        /// Append-only, written only where it is not 0: 1 + the guards left on the second try of the roof finale. A build that
+        /// does not know it plays the second try against the whole force, as it always did.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int FinaleGuard;
         public int Contract;   // append-only: W6 run contract (old saves default 0 == Contract.None)
         public int PendingSalvageReward;   // append-only: FUL-10 event salvage awaiting the run-end commit (old saves default 0)
         // P18 "THE SECOND AXIS": the heat the run STARTED at (Run.StartHeat), ENCODED as value+2 so
@@ -1224,7 +1229,7 @@ public static partial class SaveGame
             var src = new Run { Mission = 4, Intel = 23, Squad = new List<Unit>(), HeatLevel = 5, StartHeat = 2 };
             src.Fallen.Add("DOWNED-GUY");
             src.PrepFaction = Faction.Legion;   // a staged faction counter-prep must round-trip
-            src.CheckpointUsed = true;          // the one-time REINFORCEMENTS flag must round-trip
+            src.CheckpointUsed = true; src.FinaleGuard = 2;        // the one-time REINFORCEMENTS flag must round-trip
             src.Contract = Contract.HighStakes; // a chosen run contract (W6) must round-trip
             src.PendingSalvageReward = 25;      // FUL-10: an event's pending salvage claim must round-trip
             var a = new Unit
@@ -1331,6 +1336,7 @@ public static partial class SaveGame
             if (got.HeatLevel != 5) fails.Add("heatLevel");
             if (got.PrepFaction != Faction.Legion) fails.Add("prepFaction");
             if (!got.CheckpointUsed) fails.Add("checkpointUsed");
+            if (got.FinaleGuard != 2) fails.Add("finaleGuard");
             if (got.Contract != Contract.HighStakes) fails.Add("contract");
             if (got.PendingSalvageReward != 25) fails.Add("pendingSalvageReward");   // FUL-10
 

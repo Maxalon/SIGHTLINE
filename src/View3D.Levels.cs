@@ -238,6 +238,7 @@ public static partial class View3D
         }
         string how = ladder ? "LADDER +2 TILES" : ramp ? "RAMP +1 TILE" : drop > 0 ? "DROP +1 TILE" : null;
         if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = Atlas.Tall ? "OUT OF REACH THIS TURN" : gr.FloorAt(x) > 0 ? "TAKE THE STAIR OR A LADDER" : "TAKE A RAMP OR LADDER";
+        if (g.PathPreview.Count == 0 && g.InTheWay(x, y) is { } mate) how = $"{mate.Name} {(g.BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         if (g.PathPreview.Count == 0 && s != null && (x, y) == (s.X, s.Y)) how = null;
         // the foot of a way to a floor that is not in view: say where it goes and how to look
         var (wdx, wdy) = Grid.WayDir(gr.WayAt(x, y));
@@ -256,6 +257,6 @@ public static partial class View3D
         if (!g.HoverValid || !g.IsPlayerInteractive() || Targeting(g) || g.SeenUnitAt(g.HoverX, g.HoverY) != null) return;
         var s = LevelLine(g, g.HoverX, g.HoverY); if (s == null) return;
         var p = ToScreen(TileWorld(g.HoverX, g.HoverY, GroundY(g.Grid, g.HoverX, g.HoverY)), cam);
-        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f));
+        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.InTheWay(g.HoverX, g.HoverY) != null ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f));
     }
 }

@@ -437,6 +437,9 @@ The boss stays on the roof, keeps off the gaps, and may use them against the squ
 
 **How it ends.** The boss dead: won. The lift there first: act 1's rule, one more try, then the run is over. Stage 1 has no clock.
 
+**The second try** (`Run.FinaleGuard`; `SIGHTLINE_ROOFSECOND=0`: the whole force again). What is left of the boss's guard has fallen back to the roof, two of them at most, fewer if the first try left fewer alive.
+Nobody holds the relays, nobody comes from below, the boss is whole. The banner says it when the try begins, the briefing also after a reload. Why: section 14.
+
 **The ward does not stop the boss's gun** (act 1's warded boss sits still). Who goes up before both relays are cut is shot at by somebody who cannot be hurt. The briefing, the banner and the objective say so.
 
 **Same number of hostiles as act 1's finale.** The boss and two of its retinue are on the roof. Of the rest both relays get a guard before anybody is held back: a force of six (heat 0) has one in
@@ -451,7 +454,7 @@ pay for the way between a relay and the roof.
 Before section 14: with four floors *plan* won 67 of 71 at heat 0 and *random* 44 of 54 at heat 4, with six 64 of 71 and 38 of 54; a tower of three is built with four. No timeout and no exception in 2,196 fights.
 A frame on the roof costs no more than on floor 3 of an ordinary tower (85.7 and 83.9 s of CPU for 800 frames, against 102.2 and 89.4; two runs each, before the last fix of the boss's movement).
 
-**What is tested** (`SIGHTLINE_TOWERTEST`): who gets a roof; both relays, their guards, the start and the boss where they belong; the shorter way from the lower relay; the warded boss does not sit out; each switch takes back its own thing; nobody shut in; six gaps that go all the way down; the force plus the reserve equals act 1's; a shove
+**What is tested** (`SIGHTLINE_TOWERTEST`): who gets a roof; both relays, their guards, the start and the boss where they belong; the shorter way from the lower relay; the warded boss does not sit out; each switch takes back its own thing; nobody shut in; the second try after an escape and after a wipe with none, all but one and all of the guard killed, again after a reload, and from a save without the field; six gaps that go all the way down; the force plus the reserve equals act 1's; a shove
 over the edge kills a soldier and a hostile, the ward holds or catches the boss, and without it the boss dies; the skylight kills nobody; the reserve comes unseen, once, from below; the boss stays up;
 and four fights saved at every turn and loaded at the first six and the last, some with a relay burning or the reserve on its way, each once without the switches, and played on to the same state at every turn.
 
@@ -571,10 +574,55 @@ D and F only spread the hostiles over more turns, which the squad likes.
 What was unclear or in the way:
 
 - *Fixed:* a click on a field tip or on the briefing went through it and sent a soldier onto the balcony. It only closes the card now. *Fixed:* a tile out of reach said `TAKE THE STAIR OR A LADDER` to somebody at the foot of the ladder; it says `OUT OF REACH THIS TURN`.
-- A soldier at the head of the skylight's ladder blocks it for everybody below, and nothing says so.
+- *Fixed:* a soldier on a ladder blocks it for everybody, and nothing said so. A tile that only a squadmate keeps out of reach now says who: `FROST BLOCKS THE LADDER`, or `IS IN THE WAY` (`Game.InTheWay`), on every board with heights.
 - On a floor nobody has seen the move range is not drawn, only the path under the pointer.
 - The badge of a soldier on the floor below takes the pointer from the tile above it.
-- FIRE pressed with nobody to shoot at does nothing, and the next click on the target is a move.
+- *Fixed:* FIRE pressed with nobody to shoot at did nothing, and the next click was a move. It says `NO TARGET FROM HERE` or `RELOAD FIRST`, and a click that would be a move in the three seconds after it is not one.
 
 **In whole campaigns** (everything merged, slots 110000 and 120000, n = 320 a cell) the act is won 78.4 ±2.3% at heat 0 and 50.6 ±2.8% at heat 4. The replays above count first tries only.
-At heat 4 a second try is won 3 times in 49, in act 1 14 times in 19: there the target mostly gets away from a squad that is still alive, here from one that has lost half its soldiers.
+There a second try was won 3 times in 49 at heat 4, in act 1 14 times in 19.
+
+**The second try, diagnosed.** `SIGHTLINE_SNAP2=dir` writes the run as every second try of a finale starts, and `SIGHTLINE_REPLAY=dir:10` plays those: the same second tries under every lever, three times each.
+Heat 4, 122 second tries of act 2 (slots 6000 to 6239) and 69 of act 1 (slots 6000 to 6159):
+
+| heat 4 | act 2, after an escape | act 2, after a wipe | act 1, after an escape | act 1, after a wipe |
+|---|---|---|---|---|
+| share of the second tries | 57% | 43% | 86% | 14% |
+| soldiers of the first try in it | 2.2 | 0 | 4.3 | 0 |
+| hostiles killed on the first try, the boss not counted | 3.5 of 7 | 1.3 of 7 | 5.9 of 7 | 1.3 of 7 |
+| hit points as it starts | 54 | 46 | 61 | 45 |
+| second tries won | 22% | 1% | 64% | 10% |
+| soldiers and hit points as the ward falls | 3.8 and 29 | 2.8 and 16 | 5.5 and 52 | 2.9 and 18 |
+| damage done to the boss, of about 43 | 22 | 2 | 43 | 10 |
+
+- **It is who is left.** With one soldier of the first try the second is won 5%, with two 17%, three 30%, four 43%. A wipe is nearly the end in act 1 too (10%). What differs most is that the roof takes more soldiers on the first try.
+- The recruits are not wounded, they are few hit points against a whole force: half of them are gone before the ward falls, and 0.3 of a soldier is on the roof in an average round after it.
+- It is not the bot's plan: *together* wins 23% where *plan* wins 25% and *charge* 28% (all with the dead gone, lever A).
+
+| lever, heat 4, the same 122 second tries, n = 366 | won | after an escape | after a wipe |
+|---|---|---|---|
+| the whole force again | 13% (8 to 19) | 22% | 1% |
+| A: the dead stay dead, the reserve first | 25% (17 to 34) | 43% | 1% |
+| A, and one relay stays cut | 20% | 34% | 1% |
+| A, and both stay cut | 19% | 33% | 0% |
+| A, and the lift 3 rounds later | 29% | 50% | 1% |
+| A, and the reserve does not come again | 38% (29 to 49) | 64% | 3% |
+| A, and at least 4 are gone | 28% | 46% | 3% |
+| **A, and at most 2 are left** | **38%** (30 to 48) | 60% | 10% |
+
+A alone helps whoever killed many, and those needed it least. Relays that stay cut make it worse: stage 1 has no clock, and it is where the guards are met one at a time.
+The last two winners are equal on average; the kept one gives a squad of recruits what act 1 gives it (10%) and is one sentence: two of its guard are left, on the roof.
+
+**Confirmed once** on second tries nothing was chosen on (slots from 8000, 140 at heat 4 and 67 at heat 0, three times each, intervals over campaigns):
+
+| | heat 0 | heat 4 |
+|---|---|---|
+| the whole force again | 37% (26 to 48) | 12% (8 to 18) |
+| two of the guard at most | 66% (54 to 79) | 37% (30 to 46), paired +25 (19 to 31) |
+| ... after an escape / after a wipe | 75% / 21% | 63% / 9% |
+| ... with 0, 1, 2, 3, 4 or more soldiers of the first try | 21, 41, 67, 92, 96% | 9, 40, 67, 87, 97% |
+
+So it is a chance for whoever brought one or two soldiers back, still long odds after a wipe, and near certain for a squad that is nearly whole, as in act 1.
+
+**In whole campaigns** the slots 110000 and 120000 (n = 320 a heat) with the rule: 80.6% ±4.3 at heat 0 (78.4 without, paired +2.2 ±1.6) and 53.8% ±5.5 at heat 4 (50.6, +3.1 ±1.9), 95% intervals. Act 1 has 82 and 65.
+Second tries there: 20 of 26 at heat 0 (13 before) and 13 of 49 at heat 4 (3 before). With 440 campaigns more on slots 8000 it is 25 of 36 and 33 of 91 (36%, 27 to 46). The two runs differ only in campaigns that came to a second finale; every first try is the same.

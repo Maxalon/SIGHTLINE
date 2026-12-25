@@ -10,7 +10,7 @@ public partial class Game
     /// force and what is held back of it; the edge, for both sides and for the boss; the boss's post; and a fight saved and loaded in its middle.
     static string RoofTests(Action<string> fail)
     {
-        bool flag = Storeys.RoofFinale, curve = BoardCurve; int boards = 0, ledges = 0, lost = 0, arrivals = 0, near = 0, far = 0, freed = 0; string twins = "";
+        bool flag = Storeys.RoofFinale, curve = BoardCurve; int boards = 0, ledges = 0, lost = 0, arrivals = 0, seconds = 0, near = 0, far = 0, freed = 0; string twins = "";
         try
         {
             Storeys.Tower = 0; Storeys.Act2 = true;
@@ -47,14 +47,14 @@ public partial class Game
                 foreach (var q in edge) if (!gr.Push(q.x, q.y, q.dx, q.dy, out int fall, out int lx, out int ly) || fall <= Heights.Max || gr.FloorAt(lx) != 0) fail($"{at}: the gap at ({q.x},{q.y}) falls {fall} levels");
                 Storeys.RoofFinale = false; Storeys.Tower = 0; Storeys.Act2 = false; var flat = Stage(); int force = flat.Enemies.Count; Storeys.RoofFinale = Storeys.Act2 = true; Storeys.Tower = floors;
                 g = Stage(); if (!flat.WardIdles(flat.Hvt)) fail($"{at}: act 1's warded boss shoots"); if (force != g.Enemies.Count + g.HeldBack) fail($"{at}: {g.Enemies.Count} hostiles and {g.HeldBack} held back, {force} in act 1's finale");
-                if (seed < 3) { RoofEdge(Stage, at, fail, ref lost); RoofArrivals(Stage(), at, force, fail, ref arrivals); }
+                if (seed < 3) { RoofEdge(Stage, at, fail, ref lost); RoofArrivals(Stage(), at, force, fail, ref arrivals); RoofSecond(Stage, at, force, seed, fail, ref seconds); }
             }
             twins = RoofTwins(fail);
         }
         finally { Storeys.RoofFinale = flag; BoardCurve = curve; }
-        if (lost == 0) fail("vacuous: nobody went over the edge"); if (arrivals == 0) fail("vacuous: nobody came up from below");
+        if (seconds == 0) fail("vacuous: no second try"); if (lost == 0) fail("vacuous: nobody went over the edge"); if (arrivals == 0) fail("vacuous: nobody came up from below");
         if (near >= far || freed == 0) fail($"the lower relay is {near / 2} tiles from the way up over all boards, {far / 2} without the rule; {freed} boards with a guard more");
-        return $"{boards} roof finales (lower relay {near / 2 / Math.Max(1, boards)} tiles from the floor above, {far / 2 / Math.Max(1, boards)} before), {ledges} gaps, {lost} over the edge, {arrivals} from below, {twins}";
+        return $"{boards} roof finales (lower relay {near / 2 / Math.Max(1, boards)} tiles from the floor above, {far / 2 / Math.Max(1, boards)} before), {ledges} gaps, {lost} over the edge, {arrivals} from below, {seconds} second tries, {twins}";
     }
 
     /// The queue run dry, and nothing else of the game with it.
@@ -84,6 +84,41 @@ public partial class Game
         var d = stage(); var t = d.Players[0]; var top = d.MainSite.Floors.Last(); var way = top.Doors[2]; int h0 = t.Hp;
         (t.X, t.Y) = (way.x, way.y); t.SyncPos(); foreach (var (dx, dy) in Around) if (!top.Contains(t.X + dx, t.Y + dy) && d.Grid.Push(t.X, t.Y, dx, dy, out int one))
         { if (d.Deadly(one)) fail($"{at}: the skylight is {one} levels deep"); d.Enqueue(new ShoveAnim(d.Hvt, t, dx, dy), Team.Enemy); d.Settle(); if (!t.Alive || t.Hp < h0 - 2) fail($"{at}: the skylight took {h0 - t.Hp}"); break; }
+    }
+
+    /// The second try, after an escape and after a wipe, with nobody, some and all of the guard killed on the first.
+    static void RoofSecond(Func<Game> stage, string at, int force, int seed, Action<string> fail, ref int seconds)
+    {
+        Game Lose(bool wipe, int kills)
+        {
+            var g = stage(); g._run.CheckpointUsed = false; g._run.FinaleGuard = 0; g.Phase = Phase.PlayerTurn;
+            foreach (var e in g._reserve.ToList()) { g._reserve.Remove(e); g.Enemies.Add(e); }
+            foreach (var e in g.Enemies.Where(e => e != g.Hvt).Take(kills).ToList()) { e.Hp = 0; e.Alive = false; }
+            if (wipe) foreach (var p in g.Players) { p.Hp = 0; p.Alive = false; } else { for (int i = 0; i < g.SabotageSites.Count; i++) g.SabotageBlown.Add(i); g.RelayCut(); g.WardFalls(); g._lift = 0; }
+            g._anims.Clear(); g.CheckEnd(); g._anims.Clear(); return g;
+        }
+        void Look(Game g, string what, int guard)
+        {
+            if (g.Phase != Phase.PlayerTurn || !g._run.CheckpointUsed || !g.RoofFight || !g.RelayStage) { fail($"{what}: no second try ({g.Phase})"); return; }
+            if (g.Enemies.Count != 1 + guard || g.HeldBack != 0) fail($"{what}: {g.Enemies.Count} hostiles and {g.HeldBack} held back, not 1 and {guard}");
+            if (g.Enemies.Any(e => g.Grid.FloorAt(e.X) != Atlas.Top)) fail($"{what}: somebody is not on the roof");
+            if (g.Hvt.Hp != g.Hvt.MaxHp) fail($"{what}: the boss has {g.Hvt.Hp} of {g.Hvt.MaxHp}");
+            if (g.BriefLines == null || !g.BriefLines.Any(l => l.StartsWith("SECOND TRY") && l.Contains(g.GuardLeft))) fail($"{what}: the briefing does not say it");
+        }
+        if (Heat.LastSquad(stage()._run.HeatLevel)) return;                  // no second try up there
+        foreach (bool wipe in new[] { false, true }) foreach (int kills in new[] { 0, force - 2, force - 1 })
+        {
+            string what = $"{at}, second try after {(wipe ? "a wipe" : "an escape")} with {kills} killed"; int guard = Math.Min(Mission.SecondGuard, force - 1 - kills);
+            var g = Lose(wipe, kills); Look(g, what, guard); seconds++;
+            if (g.BannerSub?.Contains(g.GuardLeft ?? "?") != true) fail($"{what}: the banner says '{g.BannerSub}'");
+            // closed and opened again before the first turn is over; then a file of an older version, which has the whole force
+            g._run = SaveGame.Copy(g._run); g.SetupMission(Run.MaxMissions); Look(g, what + ", loaded", guard);
+            g._run = SaveGame.FromText(System.Text.RegularExpressions.Regex.Replace(SaveGame.Text(g._run), "\"FinaleGuard\": *\\d+,", "")); g.SetupMission(Run.MaxMissions);
+            if (g._run.FinaleGuard != 0 || g.Enemies.Count + g.HeldBack <= 1 + Mission.SecondGuard || g.BriefLines?.Any(l => l.StartsWith("SECOND TRY")) == true) fail($"{what}: an older save has {g.Enemies.Count + g.HeldBack} hostiles");
+        }
+        Storeys.GuardFellBack = false;
+        try { var g = Lose(seed == 1, 1); if (g._run.FinaleGuard != 0 || g.Enemies.Count + g.HeldBack <= 1 + Mission.SecondGuard) fail($"{at}: SIGHTLINE_ROOFSECOND=0 and {g.Enemies.Count + g.HeldBack} hostiles on the second try"); }
+        finally { Storeys.GuardFellBack = true; }
     }
 
     static void RoofArrivals(Game g, string at, int force, Action<string> fail, ref int arrivals)

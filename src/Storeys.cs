@@ -45,6 +45,8 @@ public static class Storeys
     public static bool RelayAtLadder = true;
     /// The finale holds nobody back before both relays have a guard. Off: two are held back, whatever that leaves.
     public static bool BothGuarded = true;
+    /// The second try of the finale on the roof meets the boss and two of its guard at most (src/Mission.Roof.cs).
+    public static bool GuardFellBack = true;
     /// A fall of more than one floor kills in every tower, both sides. Off: in the finale only (Game.Deadly).
     public static bool FallKills = true;
     /// Who comes after a freed captive comes from both sides, from below and at the pad in turn: SIGHTLINE_TOWERPURSUIT=0 is from
