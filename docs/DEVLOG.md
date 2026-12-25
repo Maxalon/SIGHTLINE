@@ -21178,3 +21178,20 @@ the wire is seen in time, is about floors, and round or through is a real if sma
 move range and kept the path preview. No bot could find it: they do not hover. Found by driving the real window with `xdotool`.
 
 **Not checked:** the sounds; a whole mission by hand; 4 and 6 floors in numbers.
+
+## THE LAST FIGHT IS ON THE ROOF (2026-12-25, program item 7e, base `5b23b585`)
+
+**In:** mission 10 of a tower campaign is a tower: relays on the two floors under the roof, the boss on a wide roof with cover, a raised pad and gaps in the
+parapet. When a relay burns again somebody has to be down there, so the squad splits or climbs twice. A shove through a gap kills, for both sides;
+the ward catches the boss while it can still come back. Two of the force come up from below once the ward is down. Same number of hostiles as act 1's
+finale. Design and all numbers: `docs/TOWER.md` §11. `SIGHTLINE_ROOFFINALE=0` puts it back on act 1's board.
+
+**Missed bars, merged behind the act 2 switch anyway:** act 1's finale is won 82% at both heats; here *split* 94% and *together* 88% at heat 0, 85% and 74% at heat 4
+(n 213 and 162). A random keeper does nearly as well at heat 0, and charging the roof costs only time. Two reworks were spent. The squad that arrives here changes
+with the towers before it, and those are being tuned: this fight is tuned after them, not now.
+
+**Found by hand, not by bots:** the boss walked off its roof by a side step and by planning down one stair and up another. Fixed and in TOWERTEST.
+
+**Also for act 1, picture only:** damage words over raised ground were drawn too low.
+
+**Not checked:** a whole hand-played finale, sound, a real GPU.
