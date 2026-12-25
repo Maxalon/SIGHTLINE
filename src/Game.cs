@@ -5302,7 +5302,7 @@ public partial class Game
             }
         return _wayWho;
     }
-    (Unit, int, int, int, int, int, int) _wayKey; Unit _wayWho; public bool BlocksLadder { get; private set; }
+    (Unit, int, int, int, int, int, int) _wayKey; Unit _wayWho; public bool BlocksLadder;
 
     void RecomputeMoveCost()
     {
