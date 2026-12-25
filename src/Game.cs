@@ -5579,7 +5579,10 @@ public partial class Game
             Selected.CanAct && CanTarget(Selected, hovered)) { IssueShoot(hovered); return; }
         if (Selected != null && Selected.CanAct && MoveCost != null &&
             Grid.IsFloor(hx, hy) && MoveCost[hx, hy] > 0)
+        {
+            if (Selected.IsVip) _vipSentOn = true;
             IssueMove(hx, hy);
+        }
     }
 
     void MoveCursor(int dx, int dy)
@@ -7413,6 +7416,10 @@ public partial class Game
     /// W4 (SIGNAL): the FREED RESCUE captive rides the same leash — post-free, Rescue IS an escort
     /// (fragile asset to the zone), and hand-walking it was the same micro-chore. The caged state is
     /// untouched (the CaptiveLocked check below holds it in the cage until a soldier springs it).
+    /// The player has moved the asset by hand, and no soldier has been ahead of it since. It then stays where it was sent: the
+    /// leash is there to save walking, not to undo an order. Only BoardAct sets it, so no bot's mission changes.
+    bool _vipSentOn;
+
     void LeashVip()
     {
         if (Objective != Objective.Escort && Objective != Objective.Rescue) return;
@@ -7430,6 +7437,7 @@ public partial class Game
         // forward), tag along toward the plain nearest soldier and hold once beside it (don't charge alone).
         int vipEvac = DistToEvac(Vip.X, Vip.Y);
         var ahead = soldiers.Where(s => DistToEvac(s.X, s.Y) < vipEvac).ToList();
+        if (ahead.Count > 0) _vipSentOn = false;
         // APEX W8: the anchor is the MOST FORWARD ahead-soldier (min DistToEvac; nearest-to-VIP only
         // as the tie-break). The old nearest-to-VIP pick zigzagged: with the squad spread out, a
         // DIFFERENT barely-ahead soldier was "nearest" every turn and the VIP chased each in turn —
@@ -7488,7 +7496,7 @@ public partial class Game
                     if (slip[t.x, t.y] is > 0 and var c && c < reachEvacCost && !IsOccupiedByOther(t.x, t.y, Vip)) { reachEvacCost = c; reachEvac = t; }
                 if (reachEvac != null) { EnqueueLeashMove(slipFrom, reachEvac.Value.x, reachEvac.Value.y); return true; }
             }
-            if (besideForward) return true;                    // tucked beside the SPEARHEAD, zone not yet in reach
+            if (besideForward || _vipSentOn) return true;                    // tucked beside the SPEARHEAD, zone not yet in reach
             // Measure progress by the ACTUAL walkable path distance to the anchor (a Dijkstra field FROM
             // it, under the SAME passability rule), not Chebyshev — so the VIP steps correctly AROUND
             // walls/screens/fire toward the squad instead of stalling when the straight line is blocked.

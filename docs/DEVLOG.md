@@ -21208,3 +21208,25 @@ that were dropped: `docs/TOWER.md` §10.
 
 **Missed:** DECAPITATE is 18 and 23 points under the average. It is so on the big boards too (14 and 17), and it is the bot: it runs at the target. A bot that fights
 first is 5 and 6 under. The mission stays as it is.
+
+## THE WAY INTO ACT 2, AND THE LAST ONES COME LOOKING (2026-12-25, program item 7e, base `2040485a`)
+
+**In: the door.** The first won run opens act 2 on the title. The act belongs to the run; heat and records are kept per act. A run or a profile
+of act 2 is written as save schema 3, so an older build refuses it instead of playing it as act 1; act 1 stays on schema 2. A profile that goes
+back to an older build loses its act 2 record. `docs/ACTS.md` §4. `SIGHTLINE_ACTDOOR=0`.
+
+**Found by playing whole campaigns:** 23 of 320 act 2 campaigns never ended (27 more of 320 on fresh slots), act 1 had none on the same slots. The last hostiles stood
+at their posts on floor 2 or higher and the bot searched the lower floors. A person could have climbed up, but in 19% of kill missions half the force was dead and nobody was
+in sight for 8 turns or more. Now, after 4 such turns, those left walk the building floor by floor and the section marks the floors where somebody
+is HEARD (`docs/TOWER.md` §13, `SIGHTLINE_LASTLOOK=0`). No timer, nobody removed. The bot also learnt to climb (`SIGHTLINE_BOTCLIMB=0`). 0 of 640 stuck.
+
+**In: an opening.** Missions 1 and 2 are in a building of three floors with act 1's force (`docs/TOWER.md` §12, `SIGHTLINE_ACT2OPENING=0`). It is there because
+the act should be about floors from its first turn; the numbers show no gain (campaign wins -4.4 ±3.0 and -3.1 ±3.4).
+
+**In, both acts:** a captive the player has sent ahead stays there. The leash used to walk it back to the nearest soldier at the start of the next turn.
+It follows again once a soldier has passed it. Only the player's click sets this, so no measurement moves.
+
+**Result,** n 320 a cell, act 1 against act 2: heat 0 81.9% and 78.1%, heat 4 64.7% and 53.1%. As many campaigns reach mission 10 (70% and 71% at heat 4); the
+finale is won 63% against 78%, and it is tuned next.
+
+**Not checked:** either opening mission played to its end by hand, "ACT 2 IS OPEN" after a really won run, bots other than `search`, other heats.
