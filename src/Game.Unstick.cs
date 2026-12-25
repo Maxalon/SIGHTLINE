@@ -90,6 +90,9 @@ public partial class Game
 
     readonly Dictionary<Unit, (int d, int turn)> _closest = new();      // the nearest a soldier has come to the zone, and when
 
+    /// Late, and nobody known to be left: a scout who steps back to higher ground after every look looks at the same ground for ever.
+    bool Pacing => BotUnstick && BotFog && _turnCount > 16;
+
     /// Three turns on the march without coming closer to the zone.
     bool Dawdling(Unit u, int gx, int gy)
     {

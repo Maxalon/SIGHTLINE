@@ -1713,6 +1713,7 @@ public partial class Game
     bool SmartReposition(Unit u)
     {
         var foe = AliveEnemies().OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
+        if (foe == null && Pacing) return false;
         return MoveToBestTile(u, foe, null);
     }
 

@@ -94,6 +94,12 @@ public partial class Game
                 if (g.CloseUpBehind(sq[3], 40, 0, near) != true) return false;
                 Drain(g); return (sq[3].X, sq[3].Y) == (40, 1);
             });
+            Both("a lone scout who steps back up the hill after every look", v => BotUnstick = v, bot0, () =>
+            {
+                var g = Open(Objective.Eliminate); var s = g.Players[0]; g.Players.RemoveAll(p => p != s); g.Enemies.Clear(); g.BotFog = true; g._turnCount = 20;
+                Put(s, 20, 12); for (int y = 10; y < 15; y++) g.Grid.Height[18, y] = 1; s.ActionsLeft = 1; g.Selected = s; g.RecomputeMoveCost();
+                return !g.SmartReposition(s);
+            });
             Both("a march that comes no closer", v => BotUnstick = v, bot0, () =>
             {
                 var g = Open(Objective.Evac); var s = g.Players[0]; bool early = g.Dawdling(s, 40, 0);
@@ -103,7 +109,7 @@ public partial class Game
             });
         }
         finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
-        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, watcher near and far, a hidden defender, the squad in the entrance, the last free tile, a pacing march; each stands still without its rule)"
+        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, watcher near and far, a hidden defender, the squad in the entrance, the last free tile, a scout who turns back, a pacing march; each stands still without its rule)"
                                 : "UNSTICKTEST: FAIL " + string.Join(" | ", fails);
     }
 }
