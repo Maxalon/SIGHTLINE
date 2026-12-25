@@ -302,7 +302,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     public static void Draw(Game g)
     {
-        Cards.Clear();
         if (BackdropOwnsFrame(g))
         {
             DrawOverlays(g);

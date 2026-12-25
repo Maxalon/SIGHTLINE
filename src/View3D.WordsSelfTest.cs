@@ -92,11 +92,11 @@ public static partial class View3D
             }
             // (H) the same crowd behind the roster, the soldier's card, the action bar, the log and the banner, with a card at the
             // pointer. What the HUD prints is caught on its own, so a card that forgot to say where it lies is found too.
-            int hidden = 0, said = 0; string first = null; float ui0 = Cfg.UiScale;
+            int hidden = 0, said = 0, chips = 0, bare = 0; string first = null; float ui0 = Cfg.UiScale;
             try
             {
                 foreach (int ui in new[] { 0, 1, 3 })
-                    foreach (var (px, py, what) in new[] { (70f, 200f, "roster"), (140f, 730f, "soldier's card"), (620f, 720f, "action bar"), (1130f, 600f, "log"), (640f, 100f, "banner"), (1200f, 110f, "camera chip"), (380f, 660f, "TEND button") })
+                    foreach (var (px, py, what) in new[] { (70f, 200f, "roster"), (140f, 730f, "soldier's card"), (620f, 720f, "action bar"), (1130f, 600f, "log"), (640f, 100f, "banner"), (1200f, 110f, "camera chip"), (1180f, 150f, "camera chip"), (1180f, 190f, "camera chip"), (380f, 660f, "TEND button") })
                     {
                         var g = Stage(40, 24, 0f, out var who); Zoom += 0.1f; Cfg.UiScale = Display.UiScaleLevels[ui];
                         for (int i = 0; i < 12; i++) Stats.Log(1, 0, "VEGA fires at a GRUNT", "HIT 4");
@@ -109,7 +109,8 @@ public static partial class View3D
                         {
                             var ink = WordsDrawn(g).FindAll(k => k.A > 0.3f); hud.Clear();
                             Cfg.InkProbe = (t, pos, box, size, a) => { if (a > 0.1f && t.Trim().Length > 0) hud.Add(new Ink { T = t, R = new Rectangle(pos.X, pos.Y, box.X, box.Y) }); };
-                            Raylib.BeginDrawing(); try { g.DrawHudLayer(); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); }
+                            TopFloor = 1; Raylib.BeginDrawing(); try { g.DrawHudLayer(); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); }
+                            foreach (var o in hud) if (o.T.Contains("[C] RESET") || o.T == "GROUND FLOOR") { chips++; if (!Hud.Cards.Exists(c => Raylib.GetCollisionRec(c, o.R).Height >= o.R.Height - 1f && c.Width >= o.R.Width)) bare++; }
                             if (fr == 0) continue;                         // the cards of this frame are what the next one keeps off
                             foreach (var k in ink)
                             {
@@ -121,9 +122,10 @@ public static partial class View3D
                         }
                     }
             }
-            finally { Cfg.UiScale = ui0; Hud.MousePin = new Vector2(-9999, -9999); Hud.Cards.Clear(); Stats.ClearLog(); }
+            finally { ForgetFloors(); Cfg.UiScale = ui0; Hud.MousePin = new Vector2(-9999, -9999); Hud.Cards.Clear(); Stats.ClearLog(); }
             detail.Add($"behind the HUD: {said} words printed, {hidden} of them hidden");
             if (hidden > 0) fails.Add($"(H) {hidden} of {said} words lie under the HUD, the first {first}");
+            if (chips == 0 || bare > 0) fails.Add($"(H) the camera and floor chips say where they lie in {chips - bare} of {chips} frames");      // it ends 6 px into the words' room
             if (said < 300) fails.Add($"(H) vacuous: {said} words");
             // (D) and (E): a hostile out of sight, with everything a crowd carries, in the middle of it
             {

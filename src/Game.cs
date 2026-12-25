@@ -9304,6 +9304,7 @@ public partial class Game
     public void DrawHudLayer()
     {
         bool board = Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn;
+        Hud.Cards.Clear();
         if (board) View3D.DrawFloorChip(this);       // under a card that docks there
         Hud.Draw(this);
         // P33 — the camera's state chip. In the chrome pass on purpose (see its header), silent
