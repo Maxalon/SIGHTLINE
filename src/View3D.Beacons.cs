@@ -92,7 +92,13 @@ public static partial class View3D
             if (g.SeenUnitAt(tx, ty) != null) top -= 34f + px * 0.3f;              // over the head of whoever stands there
             void Mast(float to)
             {
-                if (!scanned)
+                if (Atlas.Tall && Atlas.Floor(tx) != Floor)             // over or under this floor: no ring, it would lie on the wrong one
+                {
+                    float d = Atlas.Floor(tx) > Floor ? -1f : 1f; var ink = Fade(b.Ink, 0.8f);
+                    Dashes(p, new Vector2(p.X, to), 2f, ink, 5f, 4f);
+                    Raylib.DrawLineEx(p + new Vector2(-6f, 0f), p + new Vector2(0f, 6f * d), 2f, ink); Raylib.DrawLineEx(p + new Vector2(6f, 0f), p + new Vector2(0f, 6f * d), 2f, ink);
+                }
+                else if (!scanned)
                 {
                     Vector3 Map(Vector2 v) { var q = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(q.X, q.Y, 0); }
                     Disc(Map, 0, 0.40f, Fade(b.Ink, 0.10f + 0.06f * pulse), 0.4f);

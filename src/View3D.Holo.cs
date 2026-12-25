@@ -161,11 +161,11 @@ public static partial class View3D
     static void PlateauTile(Grid g, int x, int y, Color col, bool wire)
     {
         int h = g.LevelAt(x, y);
-        float top = TierH * h;
+        float top = Alt(h);
         // the near edge of a tile a ramp comes up to is open: the ramp draws that step
         bool Ramped(int tx, int ty) => KnownRamp(g, tx, ty) && Grid.WayDir(g.Ways[tx, ty]) == (x - tx, y - ty) && g.LevelAt(tx, ty) == h - 1;
         int H(int tx, int ty) => !g.InBounds(tx, ty) ? _pageFloor > 0 ? h - 1 : 0 : Vision.At(tx, ty) == Vision.Unseen ? h : g.LevelAt(tx, ty);
-        float Lo(int nh) => _pageFloor > 0 ? top - SlabT : TierH * nh;             // a floor is a slab, not a block
+        float Lo(int nh) => _pageFloor > 0 ? top - SlabT : Alt(nh);             // a floor is a slab, not a block
         var e = ToCam;
         var sides = new (int dx, int dy, Vector3 a, Vector3 b, bool seen, float tone)[]
         {
@@ -177,7 +177,7 @@ public static partial class View3D
         if (!wire && _holoPass != HoloLines)
         {
             Color F(float t) => _holoPass == HoloDepth ? col : Fade(col, FillA * t);
-            if (!KnownRamp(g, x, y)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.62f + 0.17f * Shade(h) : 0.8f)));
+            if (!KnownRamp(g, x, y) && !(Atlas.Tall && _holoPass == HoloFill)) Quad(new(x, top, y), new(x, top, y + 1), new(x + 1, top, y + 1), new(x + 1, top, y), F(ToneTop * (g.Levels ? 0.62f + 0.17f * Shade(h) : 0.8f)));
             foreach (var s in sides)
             {
                 int nh = H(x + s.dx, y + s.dy);
@@ -198,7 +198,7 @@ public static partial class View3D
             if (!s.seen) continue;
             float lo = Lo(nh);
             // one line across the face for every level it rises: count them
-            for (int k = nh + 1; k < h; k++) Wire.Stroke(s.a with { Y = TierH * k }, s.b with { Y = TierH * k }, Wire.CreasePx, Fade(col, 0.55f * col.A / 255f));
+            for (int k = nh + 1; k < h; k++) Wire.Stroke(s.a with { Y = Alt(k) }, s.b with { Y = Alt(k) }, Wire.CreasePx, Fade(col, 0.55f * col.A / 255f));
             Wire.Stroke(s.a with { Y = lo }, s.b with { Y = lo }, Wire.CreasePx, Fade(col, 0.6f * col.A / 255f));
             // uprights where the cliff ends: the next tile along is lower too, or steps out
             var along = new Vector3(MathF.Abs(s.dy), 0, MathF.Abs(s.dx));
@@ -241,7 +241,7 @@ public static partial class View3D
                 byte st = Vision.At(x, y);
                 if (st == Vision.Unseen)
                 {
-                    if (KnownH(g, x, y) is int cap && cap > 0) { GroundQuad(x, y, TierH * cap - 0.004f, _pageFloor > 0 ? 0f : 0.02f, _pageFloor > 0 ? Pal.Mix(Pal.Bg, LevelInk(2), 0.19f) : Pal.Mix(Pal.Bg, hs.Ground, 0.22f)); }
+                    if (KnownH(g, x, y) is int cap && cap > 0) { GroundQuad(x, y, Alt(cap) - 0.004f, _pageFloor > 0 ? 0f : 0.02f, _pageFloor > 0 ? Pal.Mix(Pal.Bg, LevelInk(2), Atlas.Tall ? 0.07f : 0.19f) : Pal.Mix(Pal.Bg, hs.Ground, 0.22f)); }
                     continue;
                 }
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) { GroundQuad(x, y, -0.01f, 0f, Pal.Bg); continue; }
@@ -261,7 +261,7 @@ public static partial class View3D
                 {
                     if (KnownH(g, x, y) is int cap && cap > 0)
                     {
-                        float cy = TierH * cap + 0.004f; var cc = Fade(grid, 0.30f);
+                        float cy = Alt(cap) + 0.004f; var cc = Fade(grid, 0.30f);
                         Raylib.DrawLine3D(new(x, cy, y), new(x + 1, cy, y), cc); Raylib.DrawLine3D(new(x, cy, y), new(x, cy, y + 1), cc);
                     }
                     continue;
@@ -270,7 +270,7 @@ public static partial class View3D
                 bool vis = st == Vision.Visible;
                 float conf = Vision.Confidence(x, y);
                 if (g.Levels && KnownRamp(g, x, y)) continue;
-                float y0 = (g.Levels ? TierH * g.LevelAt(x, y) : 0f) + 0.004f;
+                float y0 = (g.Levels ? Alt(g.LevelAt(x, y)) : 0f) + 0.004f;
                 var gc = Raylib.Fade(grid, vis ? 0.30f + 0.35f * conf : 0.16f);
                 Raylib.DrawLine3D(new Vector3(x, y0, y), new Vector3(x + 1, y0, y), gc);
                 Raylib.DrawLine3D(new Vector3(x, y0, y), new Vector3(x, y0, y + 1), gc);
@@ -283,7 +283,7 @@ public static partial class View3D
                 int n = vis ? 1 + (int)(conf * 2.5f) : 1;
                 var rc = Raylib.Fade(Pal.Mix(hs.Ground, hs.Glow, vis ? 0.20f + 0.25f * conf : 0.10f),
                                      vis ? 0.30f + 0.25f * conf : 0.16f);
-                float hgt = g.LevelAt(x, y) > 0 ? TierH * g.LevelAt(x, y) + 0.006f : 0.008f;
+                float hgt = g.LevelAt(x, y) > 0 ? Alt(g.LevelAt(x, y)) + 0.006f : 0.008f;
                 for (int i = 0; i < n; i++)
                 {
                     float px = x + 0.1f + Hu(x, y, i * 2 + 1) * 0.8f, pz = y + 0.1f + Hu(x, y, i * 2 + 2) * 0.8f;
@@ -340,7 +340,7 @@ public static partial class View3D
                     // HEIGHT IS A COLOUR TOO: ground hue at the first tier, ramping to GLOW at the top.
                     float t = maxH <= 1 ? 0.55f : 0.30f + 0.70f * (h - 1) / (float)(maxH - 1);
                     _holoCol = HoloStrength(g.Levels ? LevelInk(h) : Pal.Mix(Pal.Mix(hs.Ground, hs.Key, 0.6f), hs.Glow, t * 0.6f), conf);
-                    float ht = TierH * h;
+                    float ht = Alt(h);
                     PlateauTile(g, x, y, _holoCol, wire: false);
                     baseY = ht;
                 }

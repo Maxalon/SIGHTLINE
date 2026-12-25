@@ -32,7 +32,7 @@ public partial class Game
         RecomputeMoveCost();
         View3D.FrameOnSquad(Grid, Players.Where(p => p.Alive && !p.IsVip).ToList());
         if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate;
-        if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.TierHPublic * Grid.LevelAt(t.x, t.y)), Cam3D);
+        if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D);
     }
     Unit _stageHover; (int x, int y)? _stageTile;
 

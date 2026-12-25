@@ -88,7 +88,7 @@ public static partial class View3D
 
     /// Harness: what a drawn frame does about floors, without the frame.
     public static void CheckFloors(Game g) { FollowFloor(g); Rise(g.Grid); }
-    public static void ForgetFloors() { TopFloor = _floor = 0; _rise = 0f; _floorFor = default; }
+    public static void ForgetFloors() { TopFloor = _floor = 0; _focus = 0f; _opening = false; _floorFor = default; }
 
     // ── What is above the cut ──
     /// The floors that are cut away, as a ghost round the rooms below: the line of the floor, and its outer

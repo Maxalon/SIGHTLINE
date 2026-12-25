@@ -28,9 +28,10 @@ public static partial class View3D
         // the wall on a grid line of the world, on the ground and on the floors in view; (tx, tz) is beside it
         void Edge(bool v, int tx, int tz, int ex, int ez, float at)
         {
-            if (at < HighH && EdgeAt(gr, v, ex, ez) != EdgeKind.None) _glassEdge.Add((v, ex, ez));
-            int k = Atlas.Tall ? Math.Min(Floor, (int)(at / FloorH)) : 1;
-            if (Floor == 0 || k == 0 || at < FloorH * k || at >= FloorH * k + HighH) return;
+            if (at < (Atlas.Tall && Floor > 0 ? Alt(2) : HighH) && EdgeAt(gr, v, ex, ez) != EdgeKind.None) _glassEdge.Add((v, ex, ez));
+            int k = 1;
+            if (Atlas.Tall) for (k = Floor; k > 0 && at < Alt(2 * k); ) k--;
+            if (Floor == 0 || k == 0 || at < Alt(2 * k) || at >= (k < Floor ? Alt(2 * k + 2) : Alt(2 * k) + HighH)) return;
             int up = 0;
             for (int d = 0; d <= 1 && up == 0; d++)
             {
@@ -43,7 +44,7 @@ public static partial class View3D
         {
             int tx = (int)MathF.Floor(x), tz = (int)MathF.Floor(z), sx = tx, sz = tz;
             if (tx >= gr.W || !gr.InBounds(tx, tz)) return;
-            for (float s = 0.04f; h + s * rise < HighH + (gr.Levels ? MathF.Max(TierH * Heights.Max, Atlas.Tall ? FloorH * Floor : 0f) : 0f); s += 0.04f)
+            for (float s = 0.04f; h + s * rise < HighH + (gr.Levels ? MathF.Max(TierH * Heights.Max, Atlas.Tall ? Alt(2 * Floor) : 0f) : 0f); s += 0.04f)
             {
                 int nx = (int)MathF.Floor(x + dx * s), nz = (int)MathF.Floor(z + dz * s);
                 if (nx != tx) Edge(true, tx, tz, Math.Max(nx, tx), tz, h + s * rise);
@@ -51,7 +52,7 @@ public static partial class View3D
                 if (nz != tz) Edge(false, nx, nz, nx, Math.Max(nz, tz), h + s * rise);
                 if (!gr.InBounds(nx, nz)) return;
                 tx = nx; tz = nz;
-                if ((tx, tz) != (sx, sz) && Shown(gr, tx, tz).x is var c && gr.Tiles[c, tz] == TileType.HighCover && h + s * rise < HighH + TierH * KnownH(gr, c, tz)) _glassTile.Add((c, tz));
+                if ((tx, tz) != (sx, sz) && Shown(gr, tx, tz).x is var c && gr.Tiles[c, tz] == TileType.HighCover && h + s * rise < HighH + Alt(KnownH(gr, c, tz))) _glassTile.Add((c, tz));
             }
         }
         void Look(float cx, float cz, float h)
@@ -116,7 +117,7 @@ public static partial class View3D
     /// at the slab.
     static void HoloWalls(Grid g, bool wantWire)
     {
-        if (_pageFloor > 0) { Rlgl.PushMatrix(); Rlgl.Translatef(0f, FloorH * _pageFloor, 0f); }
+        if (_pageFloor > 0) { Rlgl.PushMatrix(); Rlgl.Translatef(0f, Alt(2 * _pageFloor), 0f); }
         for (int o = 0; o < 2; o++)
         {
             bool v = o == 0;
@@ -137,12 +138,16 @@ public static partial class View3D
 
     static void HoloWall(Grid g, bool v, int x, int y, EdgeKind k, Known2 kn, bool wire, bool capped)
     {
-        float HighH = capped ? FloorH - SlabT : View3D.HighH, DoorH = HighH - 0.17f, RailLo = HighH - 0.12f;
+        float HighH = capped ? Alt(2 * _pageFloor + 2) - Alt(2 * _pageFloor) - SlabT : View3D.HighH, DoorH = HighH - 0.17f, RailLo = HighH - 0.12f;
         bool glass = !wire && _glassEdge.Contains((v, x, y));
         if (glass && _holoPass == HoloDepth) return;
-        var body = HoloStrength(Pal.Mix(HS.Key, HS.Glow, 0.15f), kn.Conf);
+        // a tower's rooms are small: three walls and two doors stand behind one another, and at a house's strength they
+        // add up to white
+        bool tall = Atlas.Tall;
+        var body = HoloStrength(Pal.Mix(HS.Key, HS.Glow, 0.15f), tall ? kn.Conf * 0.6f : kn.Conf);
         var line = wire ? WireTint(kn.Conf) : glass ? Fade(body, 0.60f) : body;
-        float fill = glass ? FillA * 0.22f : FillA, h = HurtScale(g, v, x, y, k);
+        if (capped && tall && wire) line = Fade(line, 0.55f * line.A / 255f);         // the facade below: Shell draws its mass
+        float fill = (tall ? 0.7f : 1f) * (glass ? FillA * 0.22f : FillA), h = HurtScale(g, v, x, y, k);
         bool window = k == EdgeKind.Low && IsWindow(g, v, x, y);
 
         // the neighbour along the run carries straight on: no end face between the two
@@ -167,13 +172,13 @@ public static partial class View3D
 
         if (k == EdgeKind.Door)
         {
-            var lit = wire ? line : Fade(Pal.Mix(body, Color.White, 0.40f), line.A / 255f);
+            var lit = wire ? line : Fade(Pal.Mix(body, Color.White, tall ? 0.20f : 0.40f), line.A / 255f);
             Part(0f, JambW, 0f, HighH, kn.Th * 1.35f, false, false, lit, fill * 1.6f);
             Part(1f - JambW, 1f, 0f, HighH, kn.Th * 1.35f, false, false, lit, fill * 1.6f);
             Part(JambW, 1f - JambW, DoorH, HighH, kn.Th, true, true, lit, fill * 1.6f);
             // the threshold: a lit mat through the opening, which is what says "way through" from above
             if (!wire && _holoPass == HoloFill)
-                Quad(At(JambW, -0.24f, 0.02f), At(JambW, 0.24f, 0.02f), At(1f - JambW, 0.24f, 0.02f), At(1f - JambW, -0.24f, 0.02f), Fade(HS.Glow, 0.30f));
+                Quad(At(JambW, -0.24f, 0.02f), At(JambW, 0.24f, 0.02f), At(1f - JambW, 0.24f, 0.02f), At(1f - JambW, -0.24f, 0.02f), Fade(HS.Glow, tall ? 0.17f : 0.30f));
             if (wire || _holoPass == HoloLines)
                 for (int s = -1; s <= 1; s += 2)
                     Wire.Stroke(At(JambW, 0.24f * s, 0.025f), At(1f - JambW, 0.24f * s, 0.025f), Wire.CreasePx, Fade(lit, 0.75f * lit.A / 255f));

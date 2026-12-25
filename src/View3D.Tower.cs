@@ -13,16 +13,78 @@ namespace Sightline;
 /// right on it are left and right on the screen, however the camera is turned. (docs/TOWER.md, the picture)
 public static partial class View3D
 {
+    // ── how high a floor is drawn ──
+    /// The floor in view and its two neighbours are as high as the rules say; the storeys beyond them are drawn
+    /// this much higher, a little more in a house of few. It makes a 16x11 block a tower and leaves the fight as it was.
+    static float Stretch => 2f + 0.3f * Math.Max(0, Mission.TowerHigh - 1 - Atlas.Top);
+    /// The floor in view, on its way from the last one.
+    static float _focus;
+    /// The height of a level in the picture, the ground at 0. The one place where it is decided; `level` may lie
+    /// between two (a ramp, a piece on its way up).
+    static float Alt(float level)
+    {
+        if (!Atlas.Tall) return TierH * level;
+        float f = level / Storeys.LevelsPerFloor;
+        return FloorH * (f + (Stretch - 1f) * (MathF.Min(f, MathF.Max(0f, _focus - 1f)) + MathF.Max(0f, f - _focus - 1f)));
+    }
+    public static float AltPublic(float level) => Alt(level);       // harness read
     /// How far the camera has risen with the floor in view: a place in the building keeps its place on the screen.
-    static float _rise;
+    static float RiseY => Atlas.Tall ? Alt(_focus * Storeys.LevelsPerFloor) : 0f;
     static void Rise(Grid g)
     {
-        float to = Atlas.Tall ? FloorH * Floor : 0f;
-        _rise = FloorPin >= 0 || MathF.Abs(to - _rise) < 0.01f ? to : _rise + (to - _rise) * MathF.Min(1f, Raylib.GetFrameTime() * 9f);
+        float to = Atlas.Tall ? Floor : 0f;
+        _focus = FloorPin >= 0 || MathF.Abs(to - _focus) < 0.01f ? to : _focus + (to - _focus) * MathF.Min(1f, Raylib.GetFrameTime() * 9f);
     }
 
     /// What a floor is called. Only a tower counts them.
     public static string FloorName(int f) => f == 0 ? "GROUND" : !Atlas.Tall ? "UPSTAIRS" : f == Atlas.Top ? "ROOF" : $"FLOOR {f}";
+
+    // ── the frame ──
+    /// How the camera stands to a tower: from the street the whole building and the squad before it; inside, the
+    /// whole floor. Either way between the roster and the section, so neither lies over a tile that matters, and
+    /// the same for every floor.
+    static void FrameTower(Grid g, List<Unit> squad)
+    {
+        float x0 = float.MaxValue, x1 = 0, z0 = float.MaxValue, z1 = 0;
+        foreach (var (a, b, shift, f) in g.Pages())
+            if (f > 0) for (int x = a; x < b; x++) for (int y = 0; y < g.H; y++)
+                if (g.Slab[x, y]) { x0 = MathF.Min(x0, x - shift); x1 = MathF.Max(x1, x - shift + 1); z0 = MathF.Min(z0, y); z1 = MathF.Max(z1, y + 1); }
+        bool street = squad != null && squad.Exists(u => Outside(g, u));
+        float was = _focus; if (street) _focus = 0f;
+        var box = new List<Vector3>(); float lo = RiseY, hi = street ? Alt(2 * Atlas.Top) + LowH : lo + HighH;
+        foreach (float y in new[] { lo, hi }) { box.Add(new(x0, y, z0)); box.Add(new(x1, y, z0)); box.Add(new(x0, y, z1)); box.Add(new(x1, y, z1)); }
+        if (street) foreach (var u in squad) if (u.Alive && g.FloorAt(u.X) == 0) { box.Add(new(u.WX, 0f, u.Y + 1)); box.Add(new(u.WX + 1, 0f, u.Y + 1)); box.Add(new(u.WX, HighH, u.Y)); box.Add(new(u.WX + 1, HighH, u.Y)); }
+        var view = BoardView;
+        (Vector2 lo, Vector2 hi) On(Camera3D cam)
+        {
+            Vector2 p = new(float.MaxValue), q = new(float.MinValue);
+            foreach (var w in box) { var s = ToScreen(w, cam); p = Vector2.Min(p, s); q = Vector2.Max(q, s); }
+            return (p, q);
+        }
+        Zoom = 1f; Pan = Vector2.Zero; float aspect = (float)Cfg.ScreenW / Cfg.ScreenH;
+        var (p0, q0) = On(MakeCamera(g, aspect));
+        Zoom = _openZoom = Util.Clamp(MathF.Min(view.Width / (q0.X - p0.X), view.Height / (q0.Y - p0.Y)), ZoomMin, 2.4f);
+        var cam = MakeCamera(g, aspect); var (p1, q1) = On(cam);
+        Pan = PanFor(new Vector2(view.X + view.Width * 0.5f, view.Y + view.Height * 0.5f) - (p1 + q1) * 0.5f, PixelsPerUnit(cam));
+        _focus = was; ClampPan(g);
+        _opening = street; _left = (Zoom, Pan, PitchDeg, YawDeg);
+    }
+    static bool Outside(Grid g, Unit u) => u.Alive && g.FloorAt(u.X) == 0 && g.Up[u.X, u.Y] == 0;
+
+    // the opening shot is still up, and the camera it left: once anybody else has moved that, this is over
+    static bool _opening; static (float, Vector2, float, float) _left;
+    /// When the last of the squad is in the building, the camera glides once from the street to the floor.
+    static void GoInside(Game g)
+    {
+        if (!_opening || !Atlas.Tall || g.Grid.Slab == null || FloorPin >= 0 || CameraPinned) return;
+        if (_left != (Zoom, Pan, PitchDeg, YawDeg)) { _opening = false; return; }
+        if (g.Players.Exists(u => Outside(g.Grid, u))) return;
+        var (zoom, pan) = (Zoom, Pan); FrameTower(g.Grid, g.Players);
+        float k = 1f - MathF.Exp(-Raylib.GetFrameTime() * 4f);
+        if (MathF.Abs(Zoom - zoom) < 0.01f && Vector2.Distance(Pan, pan) < 0.03f) return;           // there: FrameTower has set the last bit
+        Zoom = _openZoom = zoom + (Zoom - zoom) * k; Pan = pan + (Pan - pan) * k;
+        _opening = true; _left = (Zoom, Pan, PitchDeg, YawDeg);
+    }
 
     // ── what is above the cut ──
     /// The floors over the one in view: the next one as a frame with its walls and holes, the rest as plain storeys,
@@ -30,36 +92,60 @@ public static partial class View3D
     static void DrawTowerAbove(Grid g)
     {
         if (TopFloor <= Floor) return;
+        bool mass = Floor == 0;
         Rlgl.DrawRenderBatchActive(); Rlgl.DisableDepthMask();
-        var ink = LevelInk(2); bool mass = Floor == 0;
         foreach (var (x0, x1, shift, f) in g.Pages())
         {
             if (f <= Floor) continue;
-            bool top = f == TopFloor; float h = FloorH * f, next = top ? LowH : FloorH;
-            float line = mass ? (top ? 0.95f : 0.60f) : f == Floor + 1 ? 0.34f : top ? 0.28f : 0.13f;
-            bool In(int x, int y) => x >= x0 && x < x1 && y >= 0 && y < g.H && g.Slab[x, y];
-            for (int x = x0; x < x1; x++) for (int y = 0; y < g.H; y++)
-            {
-                if (!In(x, y)) continue;
-                int wx = x - shift;
-                foreach (var (dx, dy) in Side)
-                {
-                    if (In(x + dx, y + dy)) continue;
-                    // the rim of a hole tells what is above the room in view; further up it is noise
-                    bool hole = !Outer(g, x + dx, y + dy, x0, x1); if (hole && f > Floor + 1) continue;
-                    float cx = wx + 0.5f + dx * 0.5f, cz = y + 0.5f + dy * 0.5f; int ax = Math.Abs(dy), az = Math.Abs(dx);
-                    Vector3 a = new(cx - ax * 0.5f, h, cz - az * 0.5f), b = new(cx + ax * 0.5f, h, cz + az * 0.5f), up = new(0, next, 0);
-                    Wire.Stroke(a, b, top || f == Floor + 1 ? 2.2f : 1.6f, Fade(ink, line));
-                    if (hole) continue;
-                    if (mass) { var skin = Fade(ink, dy != 0 ? 0.050f : 0.032f); Quad(a, b, b + up, a + up, skin); Quad(b, a, a + up, b + up, skin); }
-                    if (top) Wire.Stroke(a + up, b + up, 1.6f, Fade(ink, line * 0.7f));
-                    // the corners of the building
-                    if (!In(x - ax, y - az)) Wire.Stroke(a, a + up, 1.8f, Fade(ink, line * 0.85f));
-                    if (!In(x + ax, y + az)) Wire.Stroke(b, b + up, 1.8f, Fade(ink, line * 0.85f));
-                }
-            }
+            bool top = f == TopFloor;
+            float line = mass ? (top ? 0.95f : 0.50f) : f == Floor + 1 ? 0.34f : top ? 0.30f : 0.11f;
+            Shell(g, x0, x1, shift, f, line, mass ? 0.95f : f == Floor + 1 ? 0.34f : 0.30f, mass ? 0.065f : 0f, false);
         }
         Rlgl.DrawRenderBatchActive(); Rlgl.EnableDepthMask();
+    }
+
+    /// The floors under the one in view, as the faces of the building the camera sees: lit at the top and fading
+    /// toward the street, with the corners running all the way down. That is what says how high up the squad is.
+    static void DrawTowerBelow(Grid g)
+    {
+        if (!Atlas.Tall || Floor == 0) return;
+        Rlgl.DrawRenderBatchActive(); Rlgl.DisableDepthMask();
+        foreach (var (x0, x1, shift, f) in g.Pages())
+        {
+            float lit = MathF.Pow(0.72f, Floor - 1 - f);
+            if (f == 0)                                     // the ground has no slab: its walls stand under the first floor's
+            { foreach (var (a0, a1, s, k) in g.Pages()) if (k == 1) Shell(g, a0, a1, s, 0, 0f, 0.80f * lit, 0.085f * lit, true); }
+            else if (f < Floor) Shell(g, x0, x1, shift, f, 0.45f * lit, 0.80f * lit, 0.085f * lit, true);
+        }
+        Rlgl.DrawRenderBatchActive(); Rlgl.EnableDepthMask();
+    }
+
+    /// One storey from the outside: the line of its floor, its corners, and a skin between them.
+    static void Shell(Grid g, int x0, int x1, int shift, int f, float line, float corner, float skin, bool facing)
+    {
+        var ink = LevelInk(2); bool top = f == TopFloor; float h = Alt(2 * f), next = top ? LowH : Alt(2 * f + 2) - h; var eye = ToCam;
+        bool In(int x, int y) => x >= x0 && x < x1 && y >= 0 && y < g.H && g.Slab[x, y];
+        bool Body(int x, int y) => In(x, y) && y < Mission.TowerY + Mission.TowerD;      // a balcony hangs on it: a line and no wall
+        for (int x = x0; x < x1; x++) for (int y = 0; y < g.H; y++)
+        {
+            if (!In(x, y)) continue;
+            int wx = x - shift; bool body = Body(x, y);
+            foreach (var (dx, dy) in Side)
+            {
+                if ((body ? Body(x + dx, y + dy) : In(x + dx, y + dy)) || facing && dx * eye.X + dy * eye.Z <= 0.001f) continue;
+                // the rim of a hole tells what is above the room in view; further up it is noise
+                bool hole = !In(x + dx, y + dy) && !Outer(g, x + dx, y + dy, x0, x1); if (hole && (facing || f > Floor + 1)) continue;
+                float cx = wx + 0.5f + dx * 0.5f, cz = y + 0.5f + dy * 0.5f; int ax = Math.Abs(dy), az = Math.Abs(dx);
+                Vector3 a = new(cx - ax * 0.5f, h, cz - az * 0.5f), b = new(cx + ax * 0.5f, h, cz + az * 0.5f), up = new(0, next, 0);
+                if (line > 0f) Wire.Stroke(a, b, top || f == Floor + 1 ? 2.2f : 1.6f, Fade(ink, line));
+                if (hole || !body) continue;
+                if (skin > 0f) { var c = Fade(ink, dy != 0 ? skin : skin * 0.64f); Quad(a, b, b + up, a + up, c); if (!facing) Quad(b, a, a + up, b + up, c); }
+                if (top) Wire.Stroke(a + up, b + up, 1.6f, Fade(ink, line * 0.7f));
+                // the corners of the building
+                if (!Body(x - ax, y - az)) Wire.Stroke(a, a + up, 2.4f, Fade(ink, corner));
+                if (!Body(x + ax, y + az)) Wire.Stroke(b, b + up, 2.4f, Fade(ink, corner));
+            }
+        }
     }
     /// Off the edge of the building, not in a hole of it.
     static bool Outer(Grid g, int x, int y, int x0, int x1)

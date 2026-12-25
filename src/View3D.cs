@@ -69,6 +69,7 @@ public static partial class View3D
         if (CameraPinned || g == null) return;
         ResetCamera();
         if (g.W <= 18 && g.H <= 11) return;
+        if (Atlas.Tall && g.Slab != null) { FrameTower(g, squad); return; }
         Zoom = _openZoom = Util.Clamp(g.W / 20f, ZoomMin, 2.4f);
         int n = 0; float sx = 0f, sz = 0f;
         if (squad != null)
@@ -82,8 +83,6 @@ public static partial class View3D
                 at += (goal - at) / far * MathF.Min(far * 0.5f, 6f);
             }
             Pan = at - new Vector2(g.W, g.H) * 0.5f;
-            // a tower opens from the street, whole: what it is, and where the squad stands to it
-            if (Atlas.Tall && squad.TrueForAll(u => g.FloorAt(u.X) == 0)) { Zoom = _openZoom = 1.14f; Pan = new Vector2(0f, -1f); }
         }
         ClampPan(g);
     }
@@ -91,7 +90,8 @@ public static partial class View3D
     /// How far the target may stray. At zoom 1 the whole board is on screen and the answer is nowhere;
     /// from about 1.45 on it may be any point of the board, so a squad in a corner can be looked at
     /// square on, with its surroundings round it instead of the HUD.
-    public static float PanReach => Util.Clamp((Zoom - 1f) * 2.2f, 0f, 1f);
+    /// A tower does not lie in the middle of what the HUD leaves free, so it may always be moved there.
+    public static float PanReach => Util.Clamp((Zoom - 1f) * 2.2f, Atlas.Tall ? 0.5f : 0f, 1f);
     public static void ClampPan(Grid g)
     {
         float sx = g.W * 0.5f * PanReach, sz = g.H * 0.5f * PanReach;
@@ -130,7 +130,7 @@ public static partial class View3D
     /// Where a unit can stand without the camera needing to move: the band between the HUD's two
     /// plates, clear of the roster strip and soldier card on the left (they end at x 270) and of
     /// the combat log on the right (`Hud.LogPanelX`, 970), with about one tile of air on every side.
-    public static Rectangle ComfortRect =>
+    public static Rectangle ComfortRect => Atlas.Tall ? BoardView :
         new(290f, Cfg.HudTopInset + 50f, 660f, Cfg.ScreenH - Cfg.HudBotInset - Cfg.HudTopInset - 100f);
 
     static bool _following;
@@ -236,7 +236,7 @@ public static partial class View3D
     {
         float pitch = PitchDeg * MathF.PI / 180f;
         float yaw = YawDeg * MathF.PI / 180f;
-        var target = new Vector3(g.W * 0.5f + Pan.X, (HighH + TierH) * 0.35f + _rise, g.H * 0.5f + Pan.Y);
+        var target = new Vector3(g.W * 0.5f + Pan.X, (HighH + TierH) * 0.35f + RiseY, g.H * 0.5f + Pan.Y);
 
         float cs = MathF.Abs(MathF.Cos(yaw)), sn = MathF.Abs(MathF.Sin(yaw));
         float spanX = g.W * cs + g.H * sn;        // screen-horizontal footprint after rotation
@@ -1235,7 +1235,7 @@ public static partial class View3D
         int maxTier = 0;
         for (int x = 0; x < g.W; x++) for (int y = 0; y < g.H; y++) maxTier = Math.Max(maxTier, KnownH(g, Shown(g, x, y).x, y) + (KnownRamp(g, x, y) ? 1 : 0));
 
-        float t = (TierH * maxTier - r.Position.Y) / d.Y, tFloor = -r.Position.Y / d.Y;
+        float t = (Alt(maxTier) - r.Position.Y) / d.Y, tFloor = -r.Position.Y / d.Y;
         var p = r.Position + d * t;
         int cx = (int)MathF.Floor(p.X), cy = (int)MathF.Floor(p.Z);
         bool Board(int x, int y) => x >= 0 && x < g.W && y >= 0 && y < g.H;
@@ -1389,7 +1389,7 @@ public static partial class View3D
         Raylib.ClearBackground(Pal.Bg);
         Observe(g);
         _live = g;
-        FollowFloor(g); Rise(g.Grid);
+        FollowFloor(g); Rise(g.Grid); GoInside(g);
         // Give cover that appeared since the last frame (a barricade, a wall shot down to rubble)
         // its visual identity. Idempotent, so no stamping site has to remember; `Variant` reads it.
         g.Grid.SeedCoverVolumes();
@@ -1401,6 +1401,7 @@ public static partial class View3D
         BakeDecals(g);              // binds its own framebuffer — before BeginMode3D
         Raylib.BeginMode3D(cam);
         DrawTerrain(g.Grid);
+        DrawTowerBelow(g.Grid);
         DrawCutAway(g.Grid);
         DrawDecalLayer(g.Grid);     // P44: the REGION half, as real ground geometry
         DrawOverlays(g);
@@ -1532,7 +1533,7 @@ public static partial class View3D
             {
                 if (f > Floor) continue;
                 pos.X -= (col - Atlas.X(col)) * Cfg.Tile;
-                pos += new Vector2(-ToCam.X, -ToCam.Z) * (FloorH * f * Cfg.Tile / ToCam.Y);
+                pos += new Vector2(-ToCam.X, -ToCam.Z) * (Alt(2 * f) * Cfg.Tile / ToCam.Y);
             }
             if (title) Cfg.TitleText(t, pos, size, spacing, tint);
             else Cfg.Text(t, pos, size, spacing, tint);

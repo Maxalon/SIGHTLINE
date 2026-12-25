@@ -167,11 +167,11 @@ public partial class Game
             foreach (var t in s.Tiles)
             {
                 if (s.OnStair(t.x, t.y)) continue;
-                var p = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.TierHPublic * gr.LevelAt(t.x, t.y)), cam);
+                var p = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(gr.LevelAt(t.x, t.y))), cam);
                 if (!View3D.PickTile(gr, p, cam, out int px, out int py) || (px, py) != t && gr.FloorAt(px) != f) bad++;
             }
             if (bad > 0) fail($"{at}: on floor {f} the pointer misses {bad} of {s.Tiles.Count} tiles");
-            var mid = View3D.ToScreen(View3D.TileWorld(s.X + 8, s.Y + 5, View3D.TierHPublic * 2 * f), cam);
+            var mid = View3D.ToScreen(View3D.TileWorld(s.X + 8, s.Y + 5, View3D.AltPublic(2 * f)), cam);
             if (spot is { } was && System.Numerics.Vector2.Distance(was, mid) > 1.5f) fail($"{at}: looking at floor {f} moves the building {System.Numerics.Vector2.Distance(was, mid):0} px"); spot ??= mid;
             var row = View3D.SectionRowPublic(f); var c = new System.Numerics.Vector2(row.X + row.Width / 2, row.Y + row.Height / 2);
             if (View3D.SectionAt(c) != f) fail($"{at}: the row of floor {f} is not where it is drawn");
