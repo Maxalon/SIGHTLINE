@@ -161,10 +161,10 @@ public static partial class View3D
         // a word that has just become the tag beside it needs no saying
         foreach (var t in g.Fx.Texts) if (t.Told == Told.New && !t.Outcome && shown.Exists(a => a.Tag && !a.Quiet && a.Who == t.Who && a.Word == t.Text)) t.Told = Told.Dropped;
         PlaceWords(g.Fx.Texts, firm);
-        _liftOn = null;
 
         foreach (var a in shown) a.Draw(a.At, a.Quiet);
         foreach (var t in g.Fx.Texts) if (t.Told == Told.Said) DrawFloat(t);
+        _liftOn = null;             // not before: a word is drawn where it was placed, and that is over raised ground
     }
 
     // ── What just happened ───────────────────────────────────────────────────────────────────
