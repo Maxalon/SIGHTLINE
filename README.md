@@ -150,7 +150,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Input | Action |
 |-------|--------|
 | **ENTER** / DEPLOY SQUAD | NEW CAMPAIGN - draft a squad, pick a doctrine, survive 10 operations |
-| **C** / CONTINUE | CONTINUE - resume your saved campaign run (only while a save exists) |
+| **C** / CONTINUE RUN | CONTINUE - resume your saved campaign run (only while a save exists) |
 | **N** / TRAINING OP | TRAINING OP - a short live-fire drill; nothing is saved, restart it any time |
 | **L** / LAST STAND | LAST STAND - endless horde survival; how many waves can you hold? |
 | **W** / WAR ROOM | WAR ROOM - spend salvage on unlocks; achievements + hall of fame |
