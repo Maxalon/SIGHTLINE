@@ -999,7 +999,7 @@ public partial class Game
             Text = "THIS BUILDING HAS A FLOOR UPSTAIRS. [PageUp] and [PageDown], or a click on the floor switch at the top right, choose the floor you look at and move on. The stair inside and the ladder outside both lead up; the windows look down on the street.",
             When = g => View3D.TopFloor == 1 && g.Selected != null && g.Sites.Any(s => s.Upper != null && s.Tiles.Any(t => Util.ChebyDist(t.x, t.y, g.Selected.X, g.Selected.Y) <= 6)) },
         new FieldTip { Bit = 17, Prio = 12, Code = "TOWER",
-            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: the stair inside is hidden, the ladders on the south front are in plain view, and in a tall one the next ladder on floor 1 hangs beside the one you came up. You see one floor at a time; through a hole in it, the next.",
+            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: nobody outside sees you on the stair inside, everybody sees you on the ladders of the south front, and in a tall one the next ladder on floor 1 hangs beside the one you came up. You see one floor at a time; through a hole in it, the next.",
             When = g => Atlas.Tall && g.Selected != null },
     };
 
@@ -5269,13 +5269,23 @@ public partial class Game
         if (Selected != null && !Selected.Alive) Selected = null;
         if (Selected == null || !Selected.CanAct)
         {
-            var next = Players.FirstOrDefault(p => p.CanAct);
+            var next = NextToOrder(Selected);
             if (next != null) Selected = next;   // (inside `next != null`, `next ?? Selected` was always `next`)
         }
 
         RecomputeMoveCost();
         UpdateHoverAndAim();
         HandlePlayerInput();
+    }
+
+    Unit _lastPicked;        // who had the last order before the hostiles' turn: only decides who is picked first in the next one
+    /// Who is picked when nobody was. In a tower the picture goes to the floor of whoever is selected, so it is somebody
+    /// on the floor the player was on, `after` first; the roster's order decides among them, and everywhere else.
+    Unit NextToOrder(Unit after)
+    {
+        if (!Atlas.Tall || after == null || !Players.Contains(after)) return Players.FirstOrDefault(p => p.CanAct);
+        int f = Grid.FloorAt(after.X);
+        return Players.Where(p => p.CanAct).OrderBy(p => p == after ? -1 : Math.Abs(Grid.FloorAt(p.X) - f)).FirstOrDefault();
     }
 
     void RecomputeMoveCost()
@@ -7295,6 +7305,7 @@ public partial class Game
         if (TutStep >= 0 && TutStep < TutStepDone) AdvanceTutorial();
         EndTurnArmed = false;
         ClearModes();
+        _lastPicked = Selected ?? _lastPicked;
         Selected = null;
         MoveCost = null; PathPreview.Clear();                    // together: the first frame of the next turn draws one by the other
         _bumped.Clear(); _walkContact = null;
@@ -7389,7 +7400,7 @@ public partial class Game
             }
         }
         foreach (var e in Enemies) if (e.Alive) { e.ReactedThisTurn = false; e.Suppress = 0; } // OW resets; suppression expires
-        Selected = Players.FirstOrDefault(p => p.CanAct);
+        Selected = AutoPlay ? Players.FirstOrDefault(p => p.CanAct) : NextToOrder(_lastPicked);
         ClearModes();
         ShowBanner("PLAYER TURN", false);
         MaybeWaveTelegraph();

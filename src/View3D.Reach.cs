@@ -19,6 +19,11 @@ public static partial class View3D
 
     static bool Targeting(Game g) => g.Targeting;
 
+    /// Ground the move language may speak of. On the big boards that is what has been scanned. A tower is climbed onto
+    /// floors nobody has scanned, and there the soldier could go but the picture was silent; the path was already drawn.
+    /// It says no more than the move range does, and that one knows nothing of hidden hostiles (KnownOccupied).
+    static bool OnPlan(int x, int y) => Vision.At(x, y) != Vision.Unseen || Atlas.Tall;
+
     /// The two reaches as one map. A prop or a comrade in the middle of the reach is not a hole in it:
     /// any pocket made only of things that stand on the floor is filled, so the contour is one line
     /// round the ground that can be used and not a loop round every crate.
@@ -30,7 +35,7 @@ public static partial class View3D
         for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++)
         {
             int c = g.MoveCost[x, y];
-            if (c >= 0 && c <= max && Vision.At(x, y) != Vision.Unseen) r[x, y] = c <= s.MoveBudget ? Move : Dash;
+            if (c >= 0 && c <= max && OnPlan(x, y)) r[x, y] = c <= s.MoveBudget ? Move : Dash;
         }
         var done = new bool[gr.AW, gr.H]; var part = new List<(int x, int y)>();
         for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++)
@@ -132,7 +137,7 @@ public static partial class View3D
             Disc(Flat(prev, 0.004f), 0, 0.13f, c);
         }
 
-        if (g.HoverValid && Vision.At(g.HoverX, g.HoverY) != Vision.Unseen && g.SeenUnitAt(g.HoverX, g.HoverY) == null)
+        if (g.HoverValid && (Vision.At(g.HoverX, g.HoverY) != Vision.Unseen || g.PathPreview.Count > 0 && OnPlan(g.HoverX, g.HoverY)) && g.SeenUnitAt(g.HoverX, g.HoverY) == null)
         {
             var c = g.KbCursor ? Pal.Accent : Pal.Txt;
             Corners(g.Grid, g.HoverX, g.HoverY, 0.057f, 0.03f, 0.28f, 3f, c);

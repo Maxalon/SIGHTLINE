@@ -82,6 +82,7 @@ public partial class Game
         BodyTele("wire.hit"); _wireHits++;
         Audio.Play("crit", panX: Util.Clamp(u.Pos.X / Cfg.ScreenW, 0f, 1f));
         Fx.Impact(u.Pos, Pal.Foe, 22f, 0.9f, 0.18f);
+        Stats.Log(_turnCount, (int)Team.Player, $"{u.Name} through a live wire", u.Hp > 1 ? $"HIT {Math.Min(WireDmg, u.Hp - 1)}" : "");
         if (u.Hp > 1) EnvDamage(u, Math.Min(WireDmg, u.Hp - 1), "LIVE WIRE", Pal.Foe);
         // it burns out on him: whoever comes after walks free, and that way is given up
         _cutWires.Add((by.Wire.Value.x, by.Wire.Value.y)); by.Wire = null; if (_wiresKnown.RemoveWhere(w => OnWay(w, fromX, fromY, u.X, u.Y)) > 0) _wireNews |= FogOfMove;

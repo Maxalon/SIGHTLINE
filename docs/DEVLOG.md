@@ -21250,3 +21250,14 @@ do not move (+0.05 and -0.2 points).
 are won against 82%, but 3 of 49 second tries against 14 of 19. The replays above count first tries only and could not show it. That is next.
 
 **Not checked:** a shove over an edge by hand, the finale by hand at heat 4, bots other than `search`.
+
+## THE TOWERS PLAYED BY HAND (2026-12-25, program item 7e, base `0c5d93db`)
+
+Through the real window: act 2 missions 1 and 2 and a STEAL on five floors, all won; an ELIMINATE on five floors as far as turn 16. Log and table: `docs/TOWER.md` §15.
+
+**Repaired, towers:** the move range on floors nobody has scanned; a dash says BOTH ACTIONS and a tile out of reach TOO FAR; the picture no longer jumps to another floor after
+each soldier; units on other floors are smaller; live wires are in the log. **Both acts:** badges side by side step apart; HOLDING ON fits the roster; long debrief lines are cut to the card.
+
+**Left:** six quiet turns of climbing past two empty floors. The way out is tense for one or two turns and then empty by hand; the bots say 14 to 25% quiet turns, and only RESCUE ends in long ones.
+
+**Not checked:** a newcomer, six floors, the new badges on an act 1 board as a picture, the ELIMINATE to its end.

@@ -52,7 +52,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             Towers are won as often as the big boards (TOWER 10). A won run opens the act on the title (ACTS 4), it starts in buildings of three
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
             is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). In order: the finale's second try (won
-            3 of 49 at heat 4 against 14 of 19 in act 1: a lost roof costs soldiers, act 1's lift leaves them alive); the way out after the task (3 turns).
+            3 of 49 at heat 4 against 14 of 19 in act 1: a lost roof costs soldiers, act 1's lift leaves them alive); the climb past empty floors (six quiet
+            turns by hand, TOWER 15; the way out is only empty at the end of a RESCUE). Small things by hand: the map says ESCORT VIP for a RESCUE, a captive is offered OVERWATCH, TEND
+            and PASS are easy to miss, the camera glides once by itself.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             The bot runs at a DECAPITATE target past whoever shoots at it, on every board: 61% won, 77% if it fights first. Fix the bot with the
             next fresh baseline, not the mission. Act 1 stalemates now and then on 18x11 mission 2 (slot 90113 SABOTAGE heat 4; slot 120118

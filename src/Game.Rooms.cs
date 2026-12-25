@@ -80,7 +80,7 @@ public partial class Game
         string task = HasTerminal ? $"The terminal is on {On(Terminal.x)}" : HasLoot ? $"What you came for is on {On(LootTile.x)}" : HasHvt && Hvt != null ? $"The target is on {On(Hvt.X)}"
             : Vip != null && Grid.FloorAt(Vip.X) > 0 ? $"The captive is on {On(Vip.X)}"
             : HasSabotage ? "The charges go on " + string.Join(", ", SabotageSites.Select(s => Grid.FloorAt(s.x)).OrderBy(f => f).Select(Name)) : "They are spread over the floors";
-        return (Atlas.Top + 1 == Mission.OpeningFloors ? _run.Mission == 1 ? "THIS ACT GOES UP — " : "THREE FLOORS — " : "THE TOWER — ") + task + (EvacZone.Concat(PendingEvac).Any(t => Grid.FloorAt(t.x) == Atlas.Top) ? ", the way out is on the roof" : "") + ". Stairs are hidden, ladders are not" + (Mission.RunsOn(1, Atlas.Top + 1) ? "; on floor 1 two hang side by side." : ".");
+        return (Atlas.Top + 1 == Mission.OpeningFloors ? _run.Mission == 1 ? "THIS ACT GOES UP — " : "THREE FLOORS — " : "THE TOWER — ") + task + (EvacZone.Concat(PendingEvac).Any(t => Grid.FloorAt(t.x) == Atlas.Top) ? ", the way out is on the roof" : "") + ". The stair hides you, a ladder shows you" + (Mission.RunsOn(1, Atlas.Top + 1) ? "; on floor 1 two hang side by side." : ".");
     }
 
     /// Where hostiles who arrive later come into a tower: up behind the squad, a floor below its lowest soldier, on
