@@ -32,7 +32,8 @@ public partial class Game
                 if (all[top].Doors.Count != 3) fail($"{at}: {all[top].Doors.Count} ways up to the roof");
                 if (gr.FloorAt(g.Hvt.X) != top || gr.HeightAt(g.Hvt.X, g.Hvt.Y) != 1) fail($"{at}: the boss is not on its pad, level {gr.HeightAt(g.Hvt.X, g.Hvt.Y)}");
                 foreach (var e in g.Enemies) { if (!gr.IsFloor(e.X, e.Y) || g.Enemies.Any(o => o != e && (o.X, o.Y) == (e.X, e.Y))) fail($"{at}: {e.Cls} of pod {e.PodId} stands in something at ({e.X},{e.Y}), {gr.Tiles[e.X, e.Y]}"); if (gr.FloorAt(e.X) <= Mission.RoofStart(n)) fail($"{at}: {e.Cls} waits where the squad starts"); }
-                foreach (int f in Mission.RelayFloors(n)) if (!g.Enemies.Any(e => gr.FloorAt(e.X) == f)) fail($"{at}: nobody at the relay of floor {f}");
+                if (!g.Enemies.Any(e => gr.FloorAt(e.X) == top - 1)) fail($"{at}: nobody at the relay under the roof");
+                if (g.Enemies.Count(e => gr.FloorAt(e.X) == top) != 3) fail($"{at}: {g.Enemies.Count(e => gr.FloorAt(e.X) == top)} on the roof");
                 if (g.HeldBack == 0) fail($"{at}: nobody is held back");
                 // the edge: gaps that fall all the way, and no other way down that far
                 var edge = g.Ledges(); ledges += edge.Count; if (edge.Count != 6) fail($"{at}: {edge.Count} gaps in the parapet");

@@ -16,7 +16,7 @@ public partial class Game
     public bool RoofFight => _relays && Atlas.Tall && MainSite is { Tower: true };
 
     /// Rounds the lift takes longer than in act 1: a floor lies between a relay and the boss.
-    public static int RoofLift = 2;
+    public static int RoofLift = 3;
 
     // ── the edge ──
     /// Is a fall of this many levels deadly here? One floor is two levels, and nobody falls further by a normal shove.
@@ -72,7 +72,7 @@ public partial class Game
     void ReserveTurn()
     {
         if (!RoofFight || _reserve.Count == 0 || _wardFell == 0) return;
-        if (_reserveIn < 0) { _reserveIn = 1; return; }
+        if (_reserveIn < 0) { _reserveIn = 1; return; }              // the round the ward falls
         if (--_reserveIn > 0) return;
         ReserveArrives();
     }

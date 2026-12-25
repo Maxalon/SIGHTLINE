@@ -21,8 +21,8 @@ public static partial class Mission
         "rrrrrrrrrrrrrrrrrrrr",
         "rrrrrrrrrrrrrrrrrrrr",
         "rrrrrrrrrrrrrrrrrrrr",
-        "rrrrrrrrrr~~~rrrrrrr",
-        "rrrrrrrrrr~~~rrrrrrr",
+        "rrrrrrrrrr:::rrrrrrr",
+        "rrrrrrrrrr:::rrrrrrr",
         "rrrrrrrrrrrrrrrrrrrr",
         "rrrrrrrrrrrrrrrrrrrr",
         "rrrrrrrrrrrrrrrrrrrr",
@@ -94,8 +94,8 @@ public static partial class Mission
     /// Bodies of the force that are not on the board yet: they come up during the fight. Taken over by Game.TakeJobs.
     public static readonly List<Unit> PendingReserve = new();
 
-    /// Who stands where. The boss's pod on the roof; the next one spread over the two relays; the third and the fourth are held back; whoever
-    /// is left guards the upper relay.
+    /// Who stands where. The boss and its two of the retinue on the roof; the last two of the force are held back; whoever is left guards the
+    /// relays, the upper one first. A small force leaves the lower one alone: it is the easy cut, and the one that lies two floors down when it burns.
     static void SeatRoof(Grid g, Site ground, List<Unit> players, List<Unit> enemies, HashSet<(int, int)> occupied)
     {
         PodJobs.Clear(); PendingReserve.Clear();
@@ -115,8 +115,7 @@ public static partial class Mission
                 g.Tiles[wx, ay] = TileType.Floor; g.Barrel[wx, ay] = false; occupied.Add((wx, ay));
             }
         var all = ground.Floors.ToList(); int n = all.Count, roof = n - 1; var relay = RelayFloors(n);
-        var pods = enemies.GroupBy(e => e.PodId).OrderBy(p => p.Key).Select(p => p.ToList()).ToList();
-        int spare = pods.Max(p => p[0].PodId) + 1;
+        var force = enemies.OrderBy(e => e.PodId).ToList();             // as they were rolled: the boss, its retinue, the line
         void Seat(List<Unit> who, int floor, int job)
         {
             if (who.Count == 0) return;
@@ -124,25 +123,15 @@ public static partial class Mission
             // a floor so full that no good post is left: any tile
             if (seats.Count < who.Count) seats.AddRange(all[floor].Tiles.Where(t => g.IsFloor(t.x, t.y) && !occupied.Contains(t) && !seats.Contains(t) && !all[floor].OnStair(t.x, t.y)).OrderBy(t => Util.TileDist(t.x, t.y, all[floor].Seat.x, all[floor].Seat.y)).ThenBy(t => t.x * 100 + t.y).Take(who.Count - seats.Count));
             for (int i = 0; i < who.Count && i < seats.Count; i++) { (who[i].X, who[i].Y) = seats[i]; occupied.Add(seats[i]); }
+            foreach (var e in who) e.PodId = job;
             PodJobs[job] = new(PodRole.Guard, floor);
         }
-        for (int p = 0; p < pods.Count; p++)
-        {
-            var pod = pods[p];
-            if (p == 0)
-            {
-                // the boss on its pad, off the ramps and the rim
-                var top = all[roof]; (pod[0].X, pod[0].Y) = top.Seat; occupied.Add(top.Seat);
-                Seat(pod.Skip(1).ToList(), roof, pod[0].PodId);
-            }
-            else if (p == 1)
-            {
-                var low = pod.Skip(1).ToList(); foreach (var e in low) e.PodId = spare;
-                Seat(pod.Take(1).ToList(), relay[1], pod[0].PodId); Seat(low, relay[0], spare);
-            }
-            else if (p is 2 or 3) PendingReserve.AddRange(pod);
-            else Seat(pod, relay[1], pod[0].PodId);
-        }
+        (force[0].X, force[0].Y) = all[roof].Seat; force[0].PodId = 0; occupied.Add(all[roof].Seat);        // the boss on its pad
+        Seat(force.Skip(1).Take(2).ToList(), roof, 0);
+        var line = force.Skip(3).ToList(); int back = Math.Min(2, line.Count - 1);
+        PendingReserve.AddRange(line.TakeLast(back)); line.RemoveRange(line.Count - back, back);
+        int low = line.Count / 2;
+        Seat(line.Skip(low).ToList(), relay[1], 1); Seat(line.Take(low).ToList(), relay[0], 2);
         foreach (var e in PendingReserve) enemies.Remove(e);
     }
 }

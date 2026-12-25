@@ -2535,7 +2535,7 @@ public static class Program
             if (tooltipHover) game.KbCursor = true;            // Q1: hold the board cursor on the foe (a mouse
                                                                // delta from the Xvfb pointer clears it otherwise)
             if (killCamFrame > 0 && frame == killCamFrame) game.DebugKillCam();   // THE BEAT: film the live kill-cam
-            game.Update(dt);
+            if (shot) game.StagePoint(); game.Update(dt);
             Audio.UpdateMusic(dt);
 
             // W5: two-pass frame — the board (and the overlay screens' backdrop) goes through the

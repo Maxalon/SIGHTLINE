@@ -1389,7 +1389,7 @@ public static partial class Renderer
         if (v.Push == null || !g.TgtOk) return;
         var (dx, dy) = v.Push(g, u, g.TgtUnit);
         bool clear = PushClear(g, g.TgtUnit, dx, dy, out _, out _);
-        if (clear && g.Grid.Push(g.TgtUnit.X, g.TgtUnit.Y, dx, dy, out int fall) && g.LedgeWord(g.TgtUnit, fall) is { } end) View3D.AskOver(g, g.TgtUnit, end, Pal.Suspect);
+        if (clear && g.Grid.Push(g.TgtUnit.X, g.TgtUnit.Y, dx, dy, out int fall) && g.LedgeWord(g.TgtUnit, fall) is { } end) View3D.AskEdge(g, g.TgtUnit, end, Pal.Suspect);
         if (!clear) col = Pal.Foe;
         var dir = new Vector2(dx, dy); var perp = new Vector2(-dy, dx);
         var tip = c + dir * (Cfg.Tile * (clear ? 0.95f : 0.55f));

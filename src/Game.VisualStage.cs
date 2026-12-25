@@ -33,9 +33,11 @@ public partial class Game
         RecomputeMoveCost();
         if (_stageArm != null) { Selected = _stageArm; RecomputeMoveCost(); Arming = TargetVerbs.First(v => v.Id == "grapple"); }
         View3D.FrameOnSquad(Grid, Players.Where(p => p.Alive && !p.IsVip).ToList());
-        if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate;
+        StagePoint();
         if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D);
     }
+    /// The pointer on the staged target. The camera is still on its way when the stage is set, so a shot asks again before every frame.
+    public void StagePoint() { if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
     Unit _stageHover, _stageArm; (int x, int y)? _stageTile;
 
     public void DebugLearn(int pod, Unit p, int x, int y) => Learn(pod, p, x, y);
@@ -224,7 +226,7 @@ public partial class Game
                 var foe = s == "ledge" ? Enemies.First(e => e.Alive && e != Hvt && Grid.FloorAt(e.X) == Atlas.Top) : Hvt;
                 if (foe == Hvt) { for (int i = 0; i < SabotageSites.Count; i++) SabotageBlown.Add(i); RelayCut(); _failing = false; _wardFell = 1; StartLift(); }
                 bool Open(int x, int y) => Grid.IsFloor(x, y) && (UnitAt(x, y) is not { } o || o == who || o == foe);
-                var l1 = Ledges().OrderBy(l => l.dx == 0).First(l => Open(l.x, l.y) && Open(l.x - l.dx, l.y - l.dy)); var l2 = Ledges().Last(l => (l.x, l.y) != (l1.x, l1.y) && Open(l.x, l.y));
+                var l1 = Ledges().OrderBy(l => l.dx == 0).ThenBy(l => s == "ledge" ? l.dx : -l.dx).First(l => Open(l.x, l.y) && Open(l.x - l.dx, l.y - l.dy)); var l2 = Ledges().Last(l => (l.x, l.y) != (l1.x, l1.y) && Open(l.x, l.y));
                 StagePut(foe, l1.x, l1.y); StagePut(who, l1.x - l1.dx, l1.y - l1.dy); StagePut(squad.First(p => p != who), l2.x, l2.y); foe.Alert = AlertLevel.Alert;
                 View3D.Observe(this); Selected = who; _stageHover = foe; BriefLines = null; _stageArm = who; break;
             }
