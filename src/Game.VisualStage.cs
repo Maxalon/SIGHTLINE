@@ -24,17 +24,19 @@ public partial class Game
     ///   way<n>     a tower: the squad by the stair up from that floor, pointing at its foot
     ///   peek<n>    a tower: the first soldier at the edge of a hole in that floor, a pod in sight on the floor below
     ///   chase<n>   a tower: the squad on that floor, a pod that knows it at the foot of the stair below, and the enemy turn begins
+    ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
         foreach (var s in spec.Split(',', StringSplitOptions.RemoveEmptyEntries)) StageOne(s.Trim());
         Selected = Players.FirstOrDefault(p => p.Alive && !p.Downed && !p.IsVip) ?? Selected;
         RecomputeMoveCost();
+        if (_stageArm != null) { Selected = _stageArm; RecomputeMoveCost(); Arming = TargetVerbs.First(v => v.Id == "grapple"); }
         View3D.FrameOnSquad(Grid, Players.Where(p => p.Alive && !p.IsVip).ToList());
         if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate;
         if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D);
     }
-    Unit _stageHover; (int x, int y)? _stageTile;
+    Unit _stageHover, _stageArm; (int x, int y)? _stageTile;
 
     public void DebugLearn(int pod, Unit p, int x, int y) => Learn(pod, p, x, y);
     List<Unit> StageSquad => Players.Where(p => p.Alive && !p.IsVip).ToList();
@@ -213,6 +215,18 @@ public partial class Game
                 }
                 View3D.Observe(this);
                 break;
+            }
+            case "ledge": case "ledgeboss":       // the finale's roof: an assault beside a hostile that stands at a gap, another soldier at the next one
+            {
+                if (!RoofFight || Ledges().Count == 0) { Console.WriteLine("STAGE no ledge here"); break; }
+                StageOne("at4"); SquadConcealed = false;
+                var who = squad.FirstOrDefault(p => p.Ability == AbilityKind.Grapple) ?? squad[0]; who.AbilityCd = 0;
+                var foe = s == "ledge" ? Enemies.First(e => e.Alive && e != Hvt && Grid.FloorAt(e.X) == Atlas.Top) : Hvt;
+                if (foe == Hvt) { for (int i = 0; i < SabotageSites.Count; i++) SabotageBlown.Add(i); RelayCut(); _failing = false; _wardFell = 1; StartLift(); }
+                bool Open(int x, int y) => Grid.IsFloor(x, y) && (UnitAt(x, y) is not { } o || o == who || o == foe);
+                var l1 = Ledges().OrderBy(l => l.dx == 0).First(l => Open(l.x, l.y) && Open(l.x - l.dx, l.y - l.dy)); var l2 = Ledges().Last(l => (l.x, l.y) != (l1.x, l1.y) && Open(l.x, l.y));
+                StagePut(foe, l1.x, l1.y); StagePut(who, l1.x - l1.dx, l1.y - l1.dy); StagePut(squad.First(p => p != who), l2.x, l2.y); foe.Alert = AlertLevel.Alert;
+                View3D.Observe(this); Selected = who; _stageHover = foe; BriefLines = null; _stageArm = who; break;
             }
             case "text": Console.WriteLine(BoardText()); break;
             case ['f', 'l', 'o', 'o', 'r', _]: View3D.FloorPin = s[^1] - '0'; break;

@@ -428,6 +428,7 @@ public static partial class View3D
         if (u.DugIn) Tag("DUG IN", Pal.Good); else if (u.Hunkered) Tag("HUNKER", foe ? Pal.Foe : Pal.Good);
         if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
         if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);
+        if (g.AtLedge(u.X, u.Y)) Tag("LEDGE", Pal.Suspect, true);
         if (FloorTag(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
 
         if (g.HasHvt && u == g.Hvt && g.Warded(u)) AskOver(Say.Urgent, u, b, g.WardFailing ? "WARD FAILING" : "WARDED", Pal.Suspect);

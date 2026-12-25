@@ -47,7 +47,7 @@ public partial class Game
 
     /// The pressure clock taxes sitting still. Walking to the relays is not that: it starts with stage 2.
     /// In a tower it starts a turn later for every floor there is to climb.
-    int PressureTurn => RoofFight ? 0 : !_relays ? Atlas.Tall ? Math.Max(0, _turnCount - Atlas.Top) : _turnCount : RelayStage ? 0 : _turnCount - _wardFell;
+    int PressureTurn => !_relays ? Atlas.Tall ? Math.Max(0, _turnCount - Atlas.Top) : _turnCount : RelayStage ? 0 : _turnCount - _wardFell;
 
     /// Every damage path that does not go through CanTarget ends here.
     internal bool WardStops(Unit u)

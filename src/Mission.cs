@@ -606,7 +606,7 @@ public static partial class Mission
                 foreach (var u in enemies) occupied.Remove((u.X, u.Y));
                 var walls = new HashSet<(int, int)>(occupied);
                 StampRooms(grid, rooms, occupied, enemies);
-                if (RoofBuild(rooms)) SeatRoof(grid, rooms[0], players, enemies, walls); else
+                if (RoofBuild(rooms)) { SeatRoof(grid, rooms[0], players, enemies, walls); occupied.UnionWith(walls); } else
                 SeatGarrison(grid, rooms, enemies, players, walls, evacSet, missionNum, shape);
                 DealTowerBodies(grid, rooms[0], enemies);
                 foreach (var u in enemies) occupied.Add((u.X, u.Y));

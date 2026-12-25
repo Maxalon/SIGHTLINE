@@ -120,7 +120,9 @@ public static partial class Mission
         void Seat(List<Unit> who, int floor, int job)
         {
             if (who.Count == 0) return;
-            var seats = Posts(g, all[floor], who.Count, occupied, (_, _, _) => true, 0);
+            var seats = Posts(g, all[floor], who.Count + 6, occupied, (_, _, _) => true, 0).Where(t => !occupied.Contains(t)).ToList();
+            // a floor so full that no good post is left: any tile
+            if (seats.Count < who.Count) seats.AddRange(all[floor].Tiles.Where(t => g.IsFloor(t.x, t.y) && !occupied.Contains(t) && !seats.Contains(t) && !all[floor].OnStair(t.x, t.y)).OrderBy(t => Util.TileDist(t.x, t.y, all[floor].Seat.x, all[floor].Seat.y)).ThenBy(t => t.x * 100 + t.y).Take(who.Count - seats.Count));
             for (int i = 0; i < who.Count && i < seats.Count; i++) { (who[i].X, who[i].Y) = seats[i]; occupied.Add(seats[i]); }
             PodJobs[job] = new(PodRole.Guard, floor);
         }
