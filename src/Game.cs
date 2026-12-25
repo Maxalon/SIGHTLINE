@@ -5666,7 +5666,7 @@ public partial class Game
     void ReframeCamera()
     {
         _autoCamManual = false;
-        if (Display.AutoCam) View3D.FrameOnSquad(Grid, Players, View3D.Toward(this));
+        if (Display.AutoCam || Atlas.Tall) View3D.FrameOnSquad(Grid, Players, View3D.Toward(this));     // a tower: this floor, whole
         else View3D.ResetCamera();
     }
 
