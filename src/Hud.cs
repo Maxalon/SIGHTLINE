@@ -350,6 +350,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     /// The shared tip-card chrome (FUL-12: factored out so the BRACE field tip and the tutorial
     /// lessons are the same visual object — one accent color apart).
+    public static Rectangle TipCard;      // where it was last drawn: a click on a field tip or the briefing closes it and orders nobody about behind it
     static void DrawTipCard(string head, string body, Color accent)
     {
         // R1: yield the log's column rather than paint over the ledger (see Hud.TipCardBox).
@@ -361,7 +362,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // W11: anchor ABOVE the action bar's top row (_barTop) — the W10 bar can wrap into extra
         // upward rows, and the old fixed y=600 card sat on top of them. Never lower than 600.
         int y = Math.Min(600, (int)_barTop - h - 8);
-        var card = new Rectangle(x, y, w, h);
+        var card = TipCard = new Rectangle(x, y, w, h);
         Cards.Add(card);
         Raylib.DrawRectangleRounded(card, 0.08f, 8, Raylib.Fade(Pal.RGBA(10, 16, 24), 0.96f));
         Raylib.DrawRectangleLinesEx(card, 1.8f, accent);
@@ -396,7 +397,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         foreach (var ln in lines) rows.AddRange(WrapText(ln, BriefFontSize, w - pad * 2));
         int h = 40 + rows.Count * 20 + 10;
         int y = Math.Min(600, (int)_barTop - h - 8);
-        var card = new Rectangle(x, y, w, h);
+        var card = TipCard = new Rectangle(x, y, w, h);
         Cards.Add(card);
         Raylib.DrawRectangleRounded(card, 0.08f, 8, Raylib.Fade(Pal.RGBA(10, 16, 24), 0.94f * a));
         Raylib.DrawRectangleLinesEx(card, 1.8f, Raylib.Fade(Pal.Friend, a));

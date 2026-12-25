@@ -165,7 +165,7 @@ public partial class Game
                                       && !Enemies.Any(o => o != e && o.Alive && o.X == nx && o.Y == ny);
                         int dmg = (slides ? 0 : Combat.ShoveCollisionDamage) + (u.HasSpec(Spec.Breacher) ? Combat.ShoveCollisionDamage : 0);
                         float v = dmg > 0 ? HitValue(e, dmg) : 0;
-                        if (slides && fall > 0) v += HitValue(e, Math.Min(fall, hp - 1));
+                        if (slides && fall > 0) v += HitValue(e, Deadly(fall) && !WardCatches(e, fall) ? hp : Math.Min(fall, hp - 1));
                         if (ow) v += 1.6f;                                    // the mirror of what holding a watch is worth
                         if (slides && Grid.IsFire(nx, ny)) v += HitValue(e, Unit.BurnDamage);
                         u.X = t.x; u.Y = t.y;

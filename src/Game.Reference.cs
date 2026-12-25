@@ -267,7 +267,7 @@ public partial class Game
         float setupV = float.NegativeInfinity; Unit su = null; (int k, int x, int y, Unit t) setup = default;
         foreach (var u in squad)
         {
-            if ((Objective == Objective.Hack || HasSabotage) && CanHack(u)) { Selected = u; DoHack(); return true; }
+            if ((Objective == Objective.Hack || HasSabotage) && CanHack(u) && !ChargeOn) { Selected = u; DoHack(); return true; }
             if (CanGrab(u)) { Selected = u; DoGrabOrPass(); return true; }
             int[,] cm;   // the reachable set the game itself shows a player, so the real blockers
             (int, int)[,] from;

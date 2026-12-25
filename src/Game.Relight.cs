@@ -108,7 +108,7 @@ public partial class Game
         var bleeding = Players.Where(p => p.Alive && p.Downed && !p.IsVip).ToList();
         foreach (var p in bleeding) LeaveBehind(p);
         if (!SomebodyStands) return TryReinforcements();
-        _run.CheckpointUsed = true;
+        RtKeep(); _run.CheckpointUsed = true;
         _run.LastMissionFaction = Combat.MissionFaction;
         Combat.EndMission(_run.ActiveBoons);
         var bench = _run.Squad.Where(u => u.Benched && u.Alive).ToList();

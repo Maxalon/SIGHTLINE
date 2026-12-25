@@ -38,6 +38,12 @@ public static class Storeys
     public static bool RoofFinale = true;
     /// The PORTER's gun comes before his wire: SIGHTLINE_PORTERSHOT=0 is the one who always sees to the wire first (docs/TOWER.md §10).
     public static bool PorterShoots = true;
+    /// The finale's lower relay stands by the ladder up. Off: in the middle of its floor.
+    public static bool RelayAtLadder = true;
+    /// The finale holds nobody back before both relays have a guard. Off: two are held back, whatever that leaves.
+    public static bool BothGuarded = true;
+    /// A fall of more than one floor kills in every tower, both sides. Off: in the finale only (Game.Deadly).
+    public static bool FallKills = true;
     /// Who comes after a freed captive comes from both sides, from below and at the pad in turn: SIGHTLINE_TOWERPURSUIT=0 is from
     /// below only (docs/TOWER.md §10).
     public static bool PadPursuit = true;
@@ -188,7 +194,7 @@ public partial class Grid
         : Under((Atlas.X(x0) + Atlas.X(x1)) / 2, (y0 + y1) / 2, Math.Max(FloorAt(x0), FloorAt(x1)));
 
     /// What stands on the boundary between a floor's rim and the step off it: the upper side's wall.
-    EdgeKind RimEdge(int x0, int y0, int x1, int y1)
+    public EdgeKind RimEdge(int x0, int y0, int x1, int y1)
     {
         int dx = Atlas.Dx(x0, x1), dy = y1 - y0;
         return FloorAt(x0) > FloorAt(x1) ? EdgeBetween(x0, y0, x0 + dx, y0 + dy) : EdgeBetween(x1, y1, x1 - dx, y1 - dy);

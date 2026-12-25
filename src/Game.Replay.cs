@@ -50,6 +50,6 @@ public partial class Game
             g.Update(1f / 60f);
         }
         bool win = g.Phase != Phase.Lose && run.CheckpointUsed == spent && run.MissionsLost == lost && f < AutoFrameCap;
-        return $"obj {o} win {(win ? 1 : 0)} turns {turns} stage2 {turn2} men {men} foes {foes} fell {fell} lit {Math.Max(0, g._lift)} cut {g.RelaysRecut} fac {Combat.MissionFaction} {(f >= AutoFrameCap ? "FRAMECAP" : g.Phase)}";
+        return $"obj {o} win {(win ? 1 : 0)} turns {turns} stage2 {turn2} men {men} foes {foes} fell {fell} lit {Math.Max(0, g._lift)} cut {g.RelaysRecut} fac {Combat.MissionFaction} {(f >= AutoFrameCap ? "FRAMECAP" : g.Phase)}{g._rtLast ?? g.RtLine()}";
     }
 }

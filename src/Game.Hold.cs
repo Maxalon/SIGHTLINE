@@ -31,7 +31,7 @@ public partial class Game
     /// The objective's hover text where a zone or a stage has changed the rule; null for the codex line.
     public string ZoneRule =>
         HoldLive ? $"Keep a soldier in the zone. A round with no hostile in it counts; {HoldNeed} win. A round with only hostiles in it costs ground; {GroundMax} lose."
-        : RelayStage ? "Cut both relays with the CUT action. The target cannot be hurt until the round after the second one."
+        : RelayStage ? "Cut both relays with the CUT action. The target cannot be hurt until the round after the second one" + (RoofFight && RoofWardFires ? ", and it shoots at whoever comes up to the roof before that." : ".")
         : LiftOn ? RelayLit ? $"Cut the {RelayName(LitRelay)}. Until then nothing hurts the target, and each round takes {LiftBurn} off its lift." 
             : $"Kill it before its lift is here: {Rounds(LiftLeft)}, this one included." + (NextRelay >= 0 ? $" At {NextMark} HP the {RelayName(NextRelay)} burns and its ward is back until you cut it: post somebody there." : "") + LastTry
         : StagedFinale && WardBack > 0 ? "Kill it." + WardBackLine

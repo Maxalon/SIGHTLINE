@@ -304,6 +304,7 @@ public static partial class Mission
             if (f > 0) floors[f - 1].Upper = s;
             floors.Add(s);
         }
+        if (mission >= Run.MaxMissions && Storeys.RelayAtLadder) floors[RelayFloors(n)[0]].Seat = ByTheLadder(floors[RelayFloors(n)[0]], floors[RelayFloors(n)[0]].X + rungs[RelayFloors(n)[0]]);
         for (int f = 0; f + 1 < n; f++)
         {
             var (s, u) = (floors[f], floors[f + 1]); bool flip = ((f + turn) & 1) != 0;
@@ -472,7 +473,7 @@ public static partial class Mission
         for (int pass = 0; pass < 8; pass++)
         {
             var bad = TowerTrouble(g, ground, players[0].X, players[0].Y, out var shut);
-            if (bad == null) return;
+            if (bad == null) { ClearFalls(g, ground); return; }
             if (pass == 7) { TowersShut++; return; }
             foreach (var s in ground.Floors)
                 foreach (var t in s.Tiles)
@@ -482,6 +483,21 @@ public static partial class Mission
                 }
             TowersCleared++;
         }
+    }
+
+    /// Nothing stands where somebody lands who goes over an open edge with more than one floor under it: an edge that looks deadly is.
+    static void ClearFalls(Grid g, Site ground)
+    {
+        if (!Storeys.FallKills) return;
+        foreach (var s in ground.Floors.Skip(2))
+            foreach (var (x, y) in s.Tiles)
+                foreach (var (dx, dy) in Four)
+                {
+                    if (g.InBounds(x + dx, y + dy) || !g.IsFloor(x, y)) continue;
+                    var t = g.Across(x, y, dx, dy); if (t.x < 0 || g.IsFloor(t.x, t.y) || g.LevelAt(x, y) - g.LevelAt(t.x, t.y) <= Heights.Max || Edges.BlocksMove(g.RimEdge(x, y, t.x, t.y))) continue;
+                    if (g.Tiles[t.x, t.y] is not (TileType.LowCover or TileType.HighCover) && !g.Barrel[t.x, t.y]) continue;
+                    g.Tiles[t.x, t.y] = TileType.Floor; g.Barrel[t.x, t.y] = false; g.SetCoverHp(t.x, t.y);
+                }
     }
 
     /// The first floor with a tile that cannot be reached or left, by all ways or without one kind. Null: none.

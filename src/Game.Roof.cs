@@ -20,31 +20,36 @@ public partial class Game
     /// Rounds a relay burns before it counts double, over act 1's. Whoever waits at one never needs it: it pays for the way down.
     public static int RoofGrace = 1;
 
+    /// The ward keeps the boss from harm and not from shooting: whoever comes up to the roof before both relays are cut is under its gun.
+    public static bool RoofWardFires = true;
+    /// Does it sit its turn out behind the ward? Act 1's does.
+    bool WardIdles(Unit e) => RelayStage && e == Hvt && !(RoofWardFires && RoofFight);
+
     // ── the edge ──
-    /// Is a fall of this many levels deadly here? One floor is two levels, and nobody falls further by a normal shove.
-    public bool Deadly(int fall) => RoofFight && fall > Heights.Max;
+    /// Is a fall of this many levels deadly here? One floor is two levels, and nobody falls further by a normal shove. The same in every
+    /// tower and for both sides; SIGHTLINE_TOWERFALL=0: in the finale only.
+    public bool Deadly(int fall) => fall > Heights.Max && EdgeKills;
+    bool EdgeKills => Storeys.FallKills ? Atlas.Tall && MainSite is { Tower: true } : RoofFight;
 
     static readonly (int dx, int dy)[] Around = { (1, 0), (-1, 0), (0, 1), (0, -1) };
-    /// Which way over the edge lies at this tile, if a shove from the other side goes all the way down. (0,0): none.
+    /// Which way over the edge lies at this tile, if a shove from the other side goes down more than one floor. (0,0): none. Asked of the
+    /// board as it stands: a wall that was blown out leaves an edge.
     public (int dx, int dy) Ledge(int x, int y)
     {
-        if (!RoofFight || Grid.FloorAt(x) != Atlas.Top || !Grid.IsFloor(x, y)) return (0, 0);
+        if (!EdgeKills || !Storeys.FallKills && Grid.FloorAt(x) != Atlas.Top || Grid.FloorAt(x) < 2 || !Grid.IsFloor(x, y)) return (0, 0);
         foreach (var (dx, dy) in Around) if (!Grid.InBounds(x + dx, y + dy) && Grid.Push(x, y, dx, dy, out int fall) && Deadly(fall)) return (dx, dy);
         return (0, 0);
     }
     public bool AtLedge(int x, int y) => Ledge(x, y) != (0, 0);
 
-    /// The tiles with a ledge. A function of the board, so it is worked out once for each.
-    public List<(int x, int y, int dx, int dy)> Ledges()
+    /// The tiles with a ledge, on one floor or on all of them.
+    public IEnumerable<(int x, int y, int dx, int dy)> Ledges(int floor = -1)
     {
-        if (!RoofFight) return NoLedges;
-        if (ReferenceEquals(_ledgeGrid, Grid)) return _ledges;
-        _ledgeGrid = Grid; _ledges = new();
-        foreach (var (x, y) in MainSite.Floors.Last().Tiles) if (Ledge(x, y) is var d && d != (0, 0)) _ledges.Add((x, y, d.dx, d.dy));
-        return _ledges;
+        if (!EdgeKills) yield break;
+        foreach (var s in MainSite.Floors)
+            if (s != MainSite && (floor < 0 || Grid.FloorAt(s.X) == floor))
+                foreach (var (x, y) in s.Tiles) if (Ledge(x, y) is var d && d != (0, 0)) yield return (x, y, d.dx, d.dy);
     }
-    static readonly List<(int x, int y, int dx, int dy)> NoLedges = new();
-    List<(int x, int y, int dx, int dy)> _ledges; Grid _ledgeGrid;
 
     /// What a shove over the edge does to this unit, for the words beside the aim. Null: it is no deadly one.
     public string LedgeWord(Unit u, int fall) => !Deadly(fall) ? null : u == Hvt && Warded(u) ? "THE WARD HOLDS IT" : u == Hvt && _wardBacks < WardBack ? $"WARD CATCHES IT AT {NextMark} HP" : "THE FALL KILLS";
@@ -55,8 +60,10 @@ public partial class Game
     Unit _falling;           // over the edge: the one blow nobody lies bleeding after
     public void FallToDeath(Unit u)
     {
-        _falling = u; Stats.RecordAction(u.Team == Team.Player ? "LEDGE_LOST" : "LEDGE_KILL");
+        _falling = u; RtNote(u.Team == Team.Player ? "edge.squad" : u == Hvt ? WardCatches(u, 99) ? "edge.caught" : "edge.boss" : "edge.foe"); Stats.RecordAction(u.Team == Team.Player ? "LEDGE_LOST" : "LEDGE_KILL");
+        var body = Storeys.FallKills ? u.Carrying : null;
         try { EnvDamage(u, Math.Max(1, u.Hp), "FALL", Pal.RGBA(255, 210, 150)); } finally { _falling = null; }
+        if (body is { Alive: true } && !u.Alive) FallToDeath(body);        // whoever was on their back fell as far
     }
 
     // ── the ones held back ──
@@ -97,7 +104,7 @@ public partial class Game
             (e.X, e.Y) = spot; e.PodId = pod; e.Alert = AlertLevel.Alert; e.SyncPos(); e.BeginTurn(); e.OnOverwatch = false; Enemies.Add(e);
             if (Players.Where(p => p.Alive && !p.Downed).OrderBy(p => Math.Abs(Grid.FloorAt(p.X) - floor)).ThenBy(p => Util.TileDist(p.X, p.Y, e.X, e.Y)).FirstOrDefault() is { } by) Learn(pod, by, by.X, by.Y);
         }
-        int came = i; _podOrig[pod] = came; _reserveIn = _reserve.Count > 0 ? 1 : -1;
+        int came = i; RtNote("came", _turnCount); _podOrig[pod] = came; _reserveIn = _reserve.Count > 0 ? 1 : -1;
         RefreshCombatRoster(); RefreshContacts();
         string from = floor == 0 ? "the street" : $"floor {floor}";
         if (RelayLit) BannerSub = $"{came} more coming up from {from}. {BannerSub}";        // the relay is what the round is about
@@ -115,9 +122,11 @@ public partial class Game
     string RoofBrief()
     {
         var f = SabotageSites.Select(s => Grid.FloorAt(s.x)).OrderBy(q => q).ToList();
-        return $"THE TOP — relays on floors {f[0]} and {f[1]}, target on the roof. First cut, first to burn";
+        return $"THE TOP — relays on floors {f[0]} and {f[1]}, target on the roof. First cut, first to burn{(RoofWardFires ? ". Its ward does not stop its gun: go up when both are cut" : "")}";
     }
-    string[] EdgeBrief => HeldBack == 0 ? new[] { RoofEdgeLine } : new[] { RoofEdgeLine, $"BEHIND YOU — {HeldBack} more come up from below once the ward is down" };
+    /// The other towers have an edge only where a wall is broken open or two holes lie over one another. Null without one.
+    string FallBrief => RoofFight || !Ledges().Any() ? null : "THE EDGE — a shove over a striped edge is more than one floor down and kills, them and you";
+    string[] EdgeBrief => HeldBack == 0 ? new[] { RoofEdgeLine } : new[] { RoofEdgeLine, $"BEHIND YOU — {(HeldBack == 1 ? "1 more comes" : HeldBack + " more come")} up from below once the ward is down" };
     const string RoofEdgeLine = "THE EDGE — a shove through a striped gap in the parapet kills, them and you";
 
     // ── the boss ──
@@ -137,7 +146,7 @@ public partial class Game
     /// What a tile is worth to a hostile because of the edge: not at a gap itself, and beside a soldier who stands at one.
     internal float LedgeWorth(Unit e, int x, int y, bool canShove, List<Unit> players)
     {
-        if (!RoofFight || Grid.FloorAt(x) != Atlas.Top) return 0f;
+        if (!EdgeKills || !Storeys.FallKills && Grid.FloorAt(x) != Atlas.Top) return 0f;
         float v = AtLedge(x, y) ? -45f : 0f;
         if (canShove) foreach (var p in players) if (Grid.Near(x, y, p.X, p.Y, 1) && Grid.Push(p.X, p.Y, Util.Dir(x, p.X), Math.Sign(p.Y - y), out int fall) && Deadly(fall)) return v + 60f;
         return v;
@@ -148,9 +157,10 @@ public partial class Game
     //   split    one soldier waits at each relay that will burn
     //   together nobody waits: whoever is nearest goes down when it burns
     //   charge   everybody to the roof first, whatever it costs; then somebody goes down and cuts; nobody waits
+    //   blind    one soldier waits at a relay, but at one picked by a hash and not at the one that burns next
     //   random   one of the first three ways of keeping, dealt anew for every relay by a hash
     // All of them shoot and move by the same rules and pay the same prices.
-    public enum RoofWay { Plan, Split, Together, Charge, Random }
+    public enum RoofWay { Plan, Split, Together, Charge, Random, Blind }
     public static RoofWay BotRoof = RoofWay.Plan;
 
     /// The replays of one saved mission are told apart by this (src/Game.Replay.cs).
@@ -183,6 +193,7 @@ public partial class Game
         var on = new List<(Unit, int)>(); var way = WayNow;
         var due = new List<int>(); if (RelayLit) due.Add(_lit);             // somebody always goes for the one that burns
         if (_firstCut >= 0 && way is RoofWay.Split or RoofWay.Plan) for (int k = _wardBacks; k < WardBack; k++) due.Add((_firstCut + k) % SabotageSites.Count);
+        if (way == RoofWay.Blind && !RelayLit && _firstCut >= 0 && _wardBacks < WardBack) due.Add(RoofDeal(9 + _wardBacks) % SabotageSites.Count);
         if (way == RoofWay.Plan && due.Count > 1) due.RemoveRange(1, due.Count - 1);
         foreach (int relay in due.Distinct())
         {
@@ -212,7 +223,7 @@ public partial class Game
         {
             if (!p.CanAct || p.IsVip || p == runner || p.Carrying != null || keep.Any(k => k.who == p)) continue;
             if (Enemies.Any(e => e.Alive && e.Active && !Warded(e) && CanTarget(p, e))) continue;       // a fight first
-            if (!climb && CanHack(p)) { Selected = p; RecomputeMoveCost(); DoHack(); return true; }
+            if (!climb && !ChargeOn && CanHack(p)) { Selected = p; RecomputeMoveCost(); DoHack(); return true; }
             var to = climb || ChargeOn ? seat : NextCut(p.X, p.Y);
             if (to == seat ? Grid.FloorAt(p.X) == Atlas.Top : Util.TileDist(p.X, p.Y, to.x, to.y) <= 1 && Grid.FloorAt(p.X) == Grid.FloorAt(to.x)) continue;
             Selected = p; RecomputeMoveCost();
