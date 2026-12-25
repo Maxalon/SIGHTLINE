@@ -21163,3 +21163,18 @@ are lit, and the camera frames the whole floor between roster and section. Tasks
 mission for a hand on the mouse and writes no run. Driven once with `xdotool` under xvfb: PageUp/PageDown, a click on a section row, a move, END TURN.
 
 **Not checked:** a whole mission by hand; a real GPU (floor 3 costs roughly 8% more CPU a frame in software).
+
+## A WIRE ON THE STAIRS (2026-12-25, program item 7e, base `8aba5fb2`)
+
+**In:** the PORTER, class DOORMAN, towers only, in place of a body on the floor under the roof. He keeps a live wire on one way between two
+floors: 3 damage to the first soldier who passes, then it is burnt out. Design, numbers and replies: `docs/TOWER.md` §9. `SIGHTLINE_DOORMAN=0` leaves him out.
+
+**Out:** the ROPER (in at a window, takes a soldier one floor down). After one rework no reply to him mattered in 2565 dealt cases.
+
+**Missed bar, kept anyway:** he was meant to bring heat 0 wins down to 76 to 82%. They went up, 82.4 to 87.0% (n 880 and 906); heat 4 72.0 to 77.1%. He stays because
+the wire is seen in time, is about floors, and round or through is a real if small choice. Difficulty is tuned for the tower as a whole next, not on him.
+
+**An old crash, fixed:** Enter with the pointer on a reachable tile could crash the first frame of the next player turn. `EndPlayerTurn` dropped the
+move range and kept the path preview. No bot could find it: they do not hover. Found by driving the real window with `xdotool`.
+
+**Not checked:** the sounds; a whole mission by hand; 4 and 6 floors in numbers.

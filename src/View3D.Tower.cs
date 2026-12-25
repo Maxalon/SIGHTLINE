@@ -170,6 +170,7 @@ public static partial class View3D
             if (up) Raylib.DrawTriangle(new(ax, ay - 4.5f), new(ax - 5f, ay + 3.5f), new(ax + 5f, ay + 3.5f), ink);
             else Raylib.DrawTriangle(new(ax, ay + 4.5f), new(ax + 5f, ay - 3.5f), new(ax - 5f, ay - 3.5f), ink);
             Cfg.Text(n, new Vector2(r.X + 16f, r.Y + 2f), 13, 1f, ink);
+            if (WireAt(g, x, y, up)) WireSign(new Vector2(c.X, r.Y + h + 2f));
         }
         if (s.Upper != null) { Mark(s.Low.x, s.Low.y, Floor + 1); foreach (var l in s.Ladders) Mark(l.x, l.y, Floor + 1); }
         if (Floor > 0) foreach (var d in s.Doors) Mark(d.x, d.y, Floor - 1);
@@ -249,6 +250,7 @@ public static partial class View3D
                 for (float y = yb + 3; y < ya; y += 5f) Raylib.DrawLineEx(new Vector2(x - 2.5f, y), new Vector2(x + 2.5f, y), 1f, c);
             }
         }
+        DrawSectionWires(g, floors, U, Base);
         // what the mission wants, then who is where; the back of the building is higher in the row
         Vector2 Pip(float wx, float wy, int f) { var q = SectionRow(f); return new(Util.Clamp(U(wx, wy), x0 - 6f, x1 + 6f), q.Y + q.Height * 0.5f - 1f - Deep(wx, wy) * 7f); }
         foreach (var b in Beacons(g))

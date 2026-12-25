@@ -172,10 +172,11 @@ public class MoveStepAnim : Anim
         if (k >= 1f && !_committed)
         {
             _committed = true;
-            Unit.X = Tx; Unit.Y = Ty;
+            int ox = Unit.X, oy = Unit.Y; Unit.X = Tx; Unit.Y = Ty;
             // the figure lands on the exact centre at the END of a walk (or of a one-tile step);
             // mid-walk it keeps its stride — a trail/lead of <= 16 px the next step absorbs.
             if (visDone && (!walk || Seg == StepSeg.Last)) Unit.Pos = _to;
+            g.CrossWire(Unit, ox, oy);
             g.OnUnitEnteredTile(Unit);
             // a walk cut short right here (the tile entry drew a reaction that killed or downed the
             // mover, and its later steps were purged) must not leave the figure a stride off its tile

@@ -32,6 +32,8 @@ public static class Storeys
     /// SIGHTLINE_TOWERLADDER=0, SIGHTLINE_TOWERPODS=0, SIGHTLINE_TOWEREXIT=0,
     /// SIGHTLINE_TOWERSTART=0.
     public static bool LongLadder = true, Held = true, NearPad = true, AtTheCorner = true;
+    /// A body for floors (docs/TOWER.md §9): SIGHTLINE_DOORMAN=0 leaves him out.
+    public static bool Doorman = true;
 }
 
 /// Where the columns of the live board's floors are. One board is live at a time; a Grid without floors never

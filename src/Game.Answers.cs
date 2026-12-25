@@ -199,7 +199,7 @@ public partial class Game
         string kinds = string.Join(",", AnswersHere); if (kinds.Length == 0) kinds = "-";
         return $"ANSTELE slot {Stats.Slot} heat {m.Heat} m {m.Mission} obj {m.Objective} win {(m.Win ? 1 : 0)} turns {m.Turns} kinds {kinds} uses {_ansUses} "
              + $"met {(Enemies.Any(e => e.Answer != AnswerKind.None && (e.Active || !e.Alive)) ? 1 : 0)} killed {Enemies.Count(e => e.Answer != AnswerKind.None && !e.Alive)} "
-             + $"of {Enemies.Count(e => e.Answer != AnswerKind.None)} start {m.SquadStart} alive {m.SquadSurvived}";
+             + $"of {Enemies.Count(e => e.Answer != AnswerKind.None)} start {m.SquadStart} alive {m.SquadSurvived}" + BodyLineOfMission();
     }
     void ResetAnswers() { _answersMet.Clear(); _loudSaid = -1; _ansUses = 0; }
 }

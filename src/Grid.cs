@@ -657,9 +657,10 @@ public partial class Grid
     /// and fills cameFrom for path reconstruction.
     /// `traverse`: the walker may hop a low cover tile, or a waist-high wall, straight ahead for one tile's
     /// cost on top (Game.CanTraverse); a hop over a tile is one two-tile step in the path, on level ground.
+    /// `toll`: extra for a step from floor to floor, or less than 0 to forbid it (a live wire, src/Game.TowerBodies.cs).
     /// `toward`: the cost of walking TO (sx,sy) instead, which differs where there is a drop.
     public int[,] CostMap(int sx, int sy, Func<int, int, bool> blocked,
-                          out (int, int)[,] cameFrom, int maxCost, bool traverse = false, bool toward = false)
+                          out (int, int)[,] cameFrom, int maxCost, bool traverse = false, bool toward = false, Func<int, int, int, int, int> toll = null)
     {
         var cost = new int[AW, H];
         cameFrom = new (int, int)[AW, H];
@@ -758,6 +759,7 @@ public partial class Grid
                 var (nx, ny) = Across(cx, cy, Dirs8[i, 0], Dirs8[i, 1]);
                 if (nx < 0 || !IsFloor(nx, ny) || blocked != null && blocked(nx, ny) || Edges.BlocksMove(RimEdge(cx, cy, nx, ny))) continue;
                 int climb = toward ? LevelStep(nx, ny, cx, cy) : LevelStep(cx, cy, nx, ny), nc = cc + 2 + climb;
+                if (climb >= 0 && toll != null) { int t = toll(cx, cy, nx, ny); if (t < 0) climb = -1; else nc += t; }
                 if (climb < 0 || nc > maxCost || cost[nx, ny] != -1 && nc >= cost[nx, ny]) continue;
                 if (cost[nx, ny] != -1) pq.Remove((cost[nx, ny], nx, ny));
                 cost[nx, ny] = nc; cameFrom[nx, ny] = (cx, cy); pq.Add((nc, nx, ny));

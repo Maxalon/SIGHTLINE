@@ -1016,6 +1016,14 @@ public static partial class Renderer
                 Raylib.DrawCircleV(mastTop, 1.6f * s, col);                       // dish hub
                 break;
             }
+            case "DOORMAN":            // a GATE: two posts, two rails between them and the bolt. Stands upright whichever way he looks.
+            {
+                Vector2 G(float x, float y) => p + new Vector2(x, y) * s;
+                Raylib.DrawLineEx(G(-8f, -9f), G(-8f, 9f), 3f * s, col); Raylib.DrawLineEx(G(8f, -9f), G(8f, 9f), 3f * s, col);
+                Raylib.DrawLineEx(G(-8f, -4f), G(8f, -4f), 2f * s, col); Raylib.DrawLineEx(G(-8f, 5f), G(8f, 5f), 2f * s, col);
+                Raylib.DrawRectangleV(G(-3f, -2.5f), new Vector2(6f, 6f) * s, col);
+                break;
+            }
             case "LANCER":             // a PHALANX trooper: a compact body behind a raised LANCE (a long
                                        // forward spear) + a short shoulder bar (the shield-wall shoulder).
                                        // Reads as "formation / polearm", distinct from the rifleman wedge.

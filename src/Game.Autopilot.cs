@@ -75,7 +75,7 @@ public partial class Game
                                                  out int losTargets, out int tgtChoices, out int posChoices);
             Stats.RecordPlayerTurn(choices, CurrentLead(), actingSoldiers, armedSoldiers,
                                    losTargets, tgtChoices, posChoices);
-            TeleTurn(armedSoldiers);
+            TeleTurn(armedSoldiers); TeleWire();
         }
         TryFreeCaptive();                       // free a captive a soldier already stands next to
         if (AutoExtractStep()) return;          // B1: board / call the extraction on a big board
@@ -96,6 +96,7 @@ public partial class Game
             if (SmartFleeSiege(u)) return;              // vacate: step to the best out-of-zone tile
             // penned in (rare): fall through to normal routing -> always ends in DoHunker.
         }
+
 
         // ── CONCEALMENT / AMBUSH (4.4): spend the opener deliberately ──────────────────
         // While concealed the squad can reposition freely AND pods can't wake by sight, so
@@ -1210,6 +1211,7 @@ public partial class Game
             case "BERSERKER": return 14f;   // rushes us; better dead before it arrives
             case "HUNTER":    return 13f;   // flanker
             case "DRONE":     return 11f;   // ignores cover; usually fragile, finish it
+            case "DOORMAN" when WireLive(e) && BotDoor != BotWay.Ignore: return 11f;
             case "TURRET":    return 8f;    // immobile but free overwatch
             default:          return 4f;    // grunt / scout / shield
         }
@@ -1687,6 +1689,7 @@ public partial class Game
         score -= TileExposure(u, x, y);
 
         score -= actionsToReach * 5f;                              // prefer cheaper moves
+        if (Atlas.Tall && u == Selected) score -= TollTo(x, y);
 
         // mild pull toward the advance target so repositioning still closes the gap.
         if (advanceTarget != null)
@@ -2260,7 +2263,7 @@ public partial class Game
     bool TryMoveTowardTile(Unit u, int gx, int gy)
     {
         if (MoveCost == null) return false;
-        var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999, CanTraverse(u), toward: true);
+        var gd = Grid.CostMap(gx, gy, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999, CanTraverse(u), toward: true, toll: RouteToll);
         int my = gd[u.X, u.Y];
         int bx = -1, by = -1, best = int.MaxValue;
         var reachable = new List<(int x, int y)>();
@@ -2272,7 +2275,7 @@ public partial class Game
                 int need = c <= u.MoveBudget ? 1 : 2;
                 if (need > u.ActionsLeft) continue;
                 reachable.Add((x, y));
-                int d = gd[x, y];
+                int d = gd[x, y]; if (d >= 0) d += TollTo(x, y);
                 if (d >= 0 && d < best) { best = d; bx = x; by = y; }
             }
         if (bx >= 0 && (my < 0 || best < my)) { IssueMove(bx, by); return true; }

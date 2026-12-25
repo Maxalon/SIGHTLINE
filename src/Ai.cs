@@ -26,6 +26,7 @@ public class EnemyPlan
     public int ItemTx, ItemTy;    // item aim tile
     public (int x, int y)? SiegeCharge; // BOMBARD: charge a telegraphed strike centered here (else null)
     public (int x, int y)? RelockTile;  // CUSTODIAN (W8): re-lock/re-arm the objective at this site (else null)
+    public (int x, int y, int ox, int oy)? Rig;     // DOORMAN: put the wire on this way (src/Game.TowerBodies.cs)
     public bool Brace;                  // PIKEMAN (FUL-8): plant a braced focus cone over a movement lane
     public int BraceDirX, BraceDirY;    // FUL-8: cone axis = anchor - plant tile (Math.Sign per component)
     // ── P10 THE HELD LANE ────────────────────────────────────────────────────────────────
@@ -652,6 +653,7 @@ public static partial class Ai
 
         var marchMap = retreatMode ? null : MarchTo(g, e, players, nearest, prey, nd);   // C
         if (e.Answer == AnswerKind.Wall && !e.HasShieldArc && !routing) reach = ByTheShield(g, e, reach);
+        if (e.Cls == "DOORMAN" && !routing && g.WireLive(e)) reach = ByTheWire(g, e, reach);
         if (e.Answer == AnswerKind.Aid && e.Cls != "MEDIC" && reserved != null) reach = ByTheMedic(g, e, reach);
         bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
 
