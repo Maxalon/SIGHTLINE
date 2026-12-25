@@ -138,6 +138,8 @@ echo -n "ROOMTEST: "; verdict "$(SIGHTLINE_ROOMTEST=1 run | grep -oE "ROOMTEST: 
 # HEIGHT: the climbing, sight, cover, reach and fall rules one by one, then real boards of every size.
 echo -n "HEIGHTTEST : "; verdict "$(SIGHTLINE_HEIGHTTEST=1 run | grep -oE "HEIGHTTEST: (PASS|FAIL)" | head -1)"
 echo -n "STOREYTEST : "; verdict "$(SIGHTLINE_STOREYTEST=1 run | grep -oE "STOREYTEST: (PASS|FAIL)" | head -1)"
+# Act 2's towers, 4 to 6 floors: reach, sight, distance, the picture, and a mission saved inside one.
+echo -n "TOWERTEST  : "; verdict "$(SIGHTLINE_TOWERTEST=1 run | grep -oE "TOWERTEST: (PASS|FAIL)" | head -1)"
 echo -n "GARRISONTEST: "; verdict "$(SIGHTLINE_GARRISONTEST=1 run | grep -oE "GARRISONTEST: (PASS|FAIL)" | head -1)"
 echo -n "HOLDTEST: "; verdict "$(SIGHTLINE_HOLDTEST=1 run | grep -oE "HOLDTEST: (PASS|FAIL)" | head -1)"
 echo -n "FINALETEST: "; verdict "$(SIGHTLINE_FINALETEST=1 run | grep -oE "FINALETEST: (PASS|FAIL)" | head -1)"
