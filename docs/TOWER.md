@@ -22,7 +22,8 @@ Code: `src/Mission.Tower.cs` (the building), `src/Storeys.cs` (the grid of floor
   and then from the edge.
 - A noise carries far along a floor and hardly through one.
 - In the finale the roof has striped gaps in its parapet: a shove through one kills, them and you (section 11).
-- Reinforcements come up behind you, from the floor below your lowest soldier. The label names the floor, not the tile.
+- Reinforcements come up behind you, from the floor below your lowest soldier. After a freed captive every second one lands on the
+  pad's floor instead, off the pad and out of sight. The label names the floors, not the tiles.
 - The SECTION on the right shows all floors and who is on them. A click on a row, PageUp / PageDown or Shift + wheel looks there.
 
 They are told by the briefing line `THE TOWER`, the field tip TOWER, the codex page THE TOWER and the pointer's line
@@ -132,7 +133,7 @@ door mats are weaker, because in small rooms they stand behind one another. Expo
 | Authored decks, mirrored and shuffled | generated floors (not tried): each floor should have one idea, and holes, stairs and ladders of two floors have to fit each other |
 | Task under the roof, exit on it | exit in the street: the way back down would double a walk that is already the weak point |
 | Enter from the street | from the roof: then nothing is worth climbing for; good for a later variant |
-| Arrivals from the floor below | from the street rim: five floors behind the squad they would not arrive |
+| Arrivals from the floor below, and after a captive half of them at the pad | from the street rim: five floors behind the squad they would not arrive; all of them at the pad: too much (section 10) |
 | At most one floor down on foot | several: the outer edge beats every stair |
 | A short ladder on every second floor | on every floor: then nothing on the way is ever crossed |
 | The lobby held by a pod that was there anyway | men of the guard one floor below it: not shown to be worth it (heat 0: win 77%, 11.0 turns with them; 85%, 11.2 without), so left out |
@@ -224,18 +225,14 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 1. **Still long at heat 4**, and three turns are walked after the task, one of them boarding soldiers who come one by one. Part of that is the
    bot: it climbs strung out over several floors and creeps while anybody is awake anywhere. A freed captive moves one move a turn.
    Two floors in a row can still be empty: two or three pods, five floors.
-2. **DECAPITATE stays the hard one**: 47 of 59 at heat 0, 26 of 55 at heat 4 (before, two sets of slots: 46 of 89, 45 of 98; big boards 62 of 102,
-   48 of 78). No clear cause was found. It is not only the tower: from mission 6 on, heat 4 was won 10 of 48 times in towers and 4 of 18 on
-   big boards. Squads who get to the target one at a time lose more often, which is how the bot climbs.
-   One suspect: a pod that wakes also wakes the next pod within 6 tiles **on the map**, so through floors (78 of 78 times in one batch), against the
-   rule of section 2. With the muffling there, heat 4 went from 65 of 105 to 54 of 96, and with the old climb from 39 of 87 to 44 of 92: no gain,
-   longer missions, so it was left as it is. `ActivatePod` and the hack's noise in `Game.cs` are the places.
+2. **DECAPITATE stays the hard one** for the bot: 18 to 23 points under the average of a tower, 14 to 17 on the big boards. Most of that is how
+   the bot plays it, walking at the target through everybody else (section 10). Nobody has checked it with a person.
 3. **Tall from the street, less so in the fight.** On floor 1 only one storey lies below, and the floors above are thin lines so that they hide nothing.
 4. **The lowest corner of the building can lie under the action bar** on the upper floors. No tile of the floor in view does, as the camera frames it.
 5. **Crowded badges.** Soldiers side by side behind a wall overlap each other's badges, and the flag of the task can lie over them.
-6. **A fall from the roof into the street kills in the finale and not in missions 3 to 9.** Those are still being balanced, so the rule was left out of
-   them; two rules for one sight is not a state to keep. `Game.Deadly` is the place.
-7. **The PORTER makes a tower easier** by about 5 points (section 9), and the choice he asks for is small.
+6. **A fall from the roof into the street kills in the finale and not in missions 3 to 9.** The rule was left out of
+   them while they were being balanced; two rules for one sight is not a state to keep. `Game.Deadly` is the place.
+7. **The choice the PORTER asks for is small** (section 9). That he made a tower easier is settled (section 10).
 8. **Hardly anybody has played it.** One fight with real clicks, four floors, up to the kill of the PORTER on floor 1 and not to the end of the mission. It found a
    crash no bot could: a turn ended with the pointer over a path. The rest is judged from screenshots and bots, which obey neither the scan layer nor the camera.
 9. In act 2 a DEFEND node is still an ordinary big board.
@@ -245,7 +242,7 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 1. Play one by hand: `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal` starts it at once and leaves the saved run alone. Without
    `SIGHTLINE_OBJ` mission 5 may be a DEFEND, which is no tower. Nothing waits for it.
 2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way. Not tried in the round of 2026-12-25.
-3. Bodies the floors ask for: one is in, one was dropped (section 9). The PORTER needs teeth: with him a tower is easier.
+3. Bodies the floors ask for: one is in, one was dropped (section 9).
 4. The finale on the roof is built (section 11). Next there: a player who has not read it.
 5. DEFEND as "hold the stairs": one floor, two ways up, waves from below.
 
@@ -285,8 +282,8 @@ About three towers in four have one: where that floor holds nobody plain enough 
 
 In a tower that has him the wire hits 0.6 times (in half of them at least once), moves 0.7 to 0.8 times, and he watches the other way in one of five.
 
-**He makes a tower easier, not harder:** +4.6 ±3.3 points at heat 0, +5.1 ±4.1 at heat 4. Why is not measured. A guess: a turn spent on a wire is a turn
-without a shot, and he replaces somebody who would have shot.
+**He made a tower easier, not harder:** +4.6 ±3.3 points at heat 0, +5.1 ±4.1 at heat 4. He spent on the wire the turns the others spend shooting.
+Since section 10 he shoots first; the table above is from before that.
 
 *Is there a choice?* The reply dealt by a hash, laid side by side. First form (every soldier pays, no watch on the other way): going round won
 5.0 ±2.9 points more often (1705 and 1701 missions), so it was always right. Reworked once, to the rules above, on fresh slots (2535 and 2594):
@@ -300,6 +297,90 @@ The code is in the history before "ROPER dropped".
 **Considered and left out:** a gun over an atrium (only 7 of 10 towers with five floors have a hole, and it is a sniper with a different view);
 a watcher who carries noise through floors (you would have to be told about a hostile nobody has seen, and the only reply is "kill it first");
 one who cuts through the ceiling (the SIEGE's marked ground again).
+
+## 10. As hard as a big board
+
+**Result.** Five floors are now won as often as the big boards. DECAPITATE is not within 10 points of the average, and that bar cannot be met honestly
+in the tower: the big boards miss it too, and the bot is the reason. Two changes, no more bodies, no bonuses, the clock untouched.
+
+All numbers: missions 3 to 9 without DEFEND, 300 slots a cell (greedy and sloppy bot), both boards on the same tree and slots, wins weighted to
+the same mix of mission and objective, 95% intervals over whole slots. Confirmed once, on slots 90000 to 90299 that nothing was chosen on:
+
+| | n | wins | against the big boards | turns | turns with a target | DECAPITATE |
+|---|---|---|---|---|---|---|
+| heat 0, big boards | 2215 | 79.5% | | 8.2 | 0.576 | 65% of 373 |
+| heat 0, tower before | 2276 | 83.3% | | 11.3 | 0.562 | 65% of 386 |
+| heat 0, **tower now** | 2204 | 79.1% | **-0.7 ±2.5** | 11.5 | 0.558 | 61% of 375 |
+| heat 4, big boards | 1925 | 64.3% | | 8.4 | 0.562 | 48% of 305 |
+| heat 4, tower before | 2056 | 72.5% | | 11.5 | 0.581 | 51% of 350 |
+| heat 4, **tower now** | 1925 | 65.5% | **+1.2 ±2.9** | 11.7 | 0.568 | 42% of 328 |
+
+| bar | heat 0 | heat 4 |
+|---|---|---|
+| wins within 3 points of the big boards | met | met by the estimate; the interval reaches 4.1 |
+| turns up by 0.5 at most | met, +0.22 ±0.14 | met, +0.23 ±0.18 |
+| turns with a target not down | -0.002 ±0.008 | **missed by a little**, -0.012 ±0.009 |
+| DECAPITATE at most 10 points under the average | **missed, 18** | **missed, 23** |
+
+Four floors: 76.1% of 735 and 65.6% of 582, 10.1 turns. Six: 78.1% of 741 and 66.3% of 600, 12 turns (100 slots from 95000, no big boards alongside).
+
+**Why a tower was easier** (before the changes, slots 70000 to 70299)
+
+| a mission | big, heat 0 | tower | big, heat 4 | tower |
+|---|---|---|---|---|
+| hostile shots | 11.6 | 11.6 | 15.4 | 14.3 |
+| hostile shots a turn | 1.61 | 1.13 | 2.11 | 1.37 |
+| hit points lost to hostiles in their turn | 23.7 | 22.6 | 28.7 | 26.8 |
+| hostiles who ever fight, of the force | 73% | 71% | 78% | 74% |
+| turns under fire from one pod only | 55% | 69% | 48% | 65% |
+| what awake hostiles do: shoot | 58% | 36% | 60% | 36% |
+| ... while their pod sees nobody | 17% | 36% | 13% | 33% |
+| soldiers who go down alone on their floor | 16% | 49% | 18% | 53% |
+
+As many hostiles fight as on a big board and they shoot about as often, but over three more turns and one pod at a time. That thinning is spread over all
+objectives. Two things are not:
+
+- **RESCUE** was more than half of the gap at heat 4 (90% won against 67%). As many come after the captive (5.7), but on a big board they land on the side of
+  the way out and in a tower they came up from below, behind a squad that walks away from them to the roof.
+- **The PORTER** shot in 26% of his acts, the others in 38%: he saw to his wire first even with somebody in his sights.
+
+**What was changed**
+
+| | restore | effect |
+|---|---|---|
+| The PORTER's gun comes before his wire while his pod sees somebody; if he cannot shoot from beside it he leaves it. He now shoots in 40% of his acts, like the others | `SIGHTLINE_PORTERSHOT=0` | wins -3.2 ±1.4 at heat 0, -5.1 ±1.6 at heat 4 (n 4100 to 4600 a cell, two sets of slots) |
+| Who comes after a freed captive comes from both sides in turn: one from below, the next on the pad's floor. The number stays | `SIGHTLINE_TOWERPURSUIT=0` | with the PORTER's change: RESCUE 87% at heat 0 and 71% at heat 4, big boards 89% and 66% |
+
+With both at 0 the missions are the old ones line for line (4143 missions).
+
+**Tried and dropped** (heat 0 / heat 4; every line against the same baseline cell, so a lucky baseline would flatter them all. The code is in cd3faa2d)
+
+| | wins | why not |
+|---|---|---|
+| a pod that sees nobody holds its floor and watches the ways up | -3.8 ±1.9 / -4.0 ±2.0 | almost all of it in DECAPITATE (-11, -14), where a tower is too hard already; half a turn longer; fewer turns with a target |
+| ... and the pod on the roof joins the guard | the same | it hardly ever applies |
+| a waking pod wakes the next by ear, not through floors | -2.7 ±1.8 / -1.5 ±2.1 | again only in DECAPITATE (-9, -10) |
+| no waves of the pressure clock in a tower | DECAPITATE +2.5 ±3.2 / +1.3 ±3.4 | the waves do not cause its losses |
+| all pursuers at the pad | -4.0 ±1.7 / -10.5 ±1.7 | the average would have fitted, but RESCUE fell to 80% and 56%, under the big boards |
+| every second wave at the pad | -0.1 ±1.5 / -5.1 ±1.8 | at heat 4 they come in pairs and only a third landed there; now it goes by the head |
+
+**DECAPITATE.** What the squad dies of is the ground floor: 53% of those who go down go down there (23% in the other objectives), from the third turn on, to
+the patrol and to guards who were woken with it. The wake-up through floors is real (0.81 of 0.82 links a mission), but muffling it does not help, and neither
+does taking the waves away. The bot does it: `SmartDecapitate` walks every soldier at the target and lets everybody else shoot. With the old instrument dial
+`SIGHTLINE_HVTPOLICY=0`, under which it fights whoever shoots at it first, on the final setting:
+
+| DECAPITATE | heat 0 | under the average | heat 4 | under the average |
+|---|---|---|---|---|
+| tower, the bot as it is | 61% of 375 | 18 | 42% of 328 | 23 |
+| tower, fights first | 77% of 356 | **5** | 63% of 311 | **6** |
+| big boards, as it is (slots 70000) | 62% of 398 | 16 | 50% of 382 | 15 |
+| big boards, fights first (slots 70000) | 72% of 363 | 8 | 58% of 349 | 7 |
+
+So a squad that clears its way is inside the bar and one that runs at the target is not, a fair thing for the mission to ask. The default of the bot was
+left alone: it is the instrument every other number was made with. Weakening the tower to suit it would probably make the mission too easy for a player.
+
+**Not known.** Whether a person finds it as hard as a bot does: the bots see through the scan layer and use neither camera nor section. STEAL has one pursuer, who
+still comes from below. The telemetry is the `FTELE` line of `SIGHTLINE_AITELE=1` (`src/Game.FightTelemetry.cs`).
 
 ## 11. The finale on the roof
 

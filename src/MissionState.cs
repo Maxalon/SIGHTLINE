@@ -45,6 +45,7 @@ public static class MissionState
         (typeof(Game), "derived from the selection and the board; the signatures start over",
             "MoveCost _cameFrom _wireCost _wireFrom _roundCost PathPreview Threat ThreatMs ThreatRebuilds _threatSig _threatClock _lastSig _ledges _ledgeGrid _falling HoverX HoverY HoverValid HoverOdds HoverLines ShowOdds BarrelAimValid BarrelAimX BarrelAimY"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
+        (typeof(Game), "telemetry of the fight (SIGHTLINE_AITELE)", "_ft _ftSaw _ftHvt"),
         (typeof(Game), "the snapshot's own switch", "_checkpointDue _resuming _actionDue _savedDeed"),
     };
 
@@ -93,7 +94,7 @@ public static class MissionState
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
         (typeof(Heights), "lever", "Enabled"),
-        (typeof(Storeys), "lever", "Enabled Act2 Tower LongLadder Held NearPad AtTheCorner Doorman RoofFinale"),
+        (typeof(Storeys), "lever", "Enabled Act2 Tower LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit"),
         (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir"),

@@ -122,6 +122,9 @@ public partial class Game
     public bool ThroughWire(int x, int y) => _wireCost != null && _roundCost[x, y] < 0 && _wireCost[x, y] > 0;
     List<(int x, int y)> WayTo(int x, int y) => Grid.ReconstructPath(ThroughWire(x, y) ? _wireFrom : _cameFrom, Selected.X, Selected.Y, x, y);
 
+    /// The doorman's pod has somebody in sight: he is a gun like the others, and the wire can wait.
+    public bool PorterFights(Unit e) => Storeys.PorterShoots && AiFog && Mind(e.PodId).InSight.Any(p => p.Alive && !p.Downed);
+
     /// His own plan, on what his pod knows: which way the squad would take from where it was last seen or heard, and
     /// over to it. Null: he keeps his wire and fights from beside it.
     EnemyPlan DoorPlan(Unit e)
