@@ -75,6 +75,7 @@ public partial class Game
                                                  out int losTargets, out int tgtChoices, out int posChoices);
             Stats.RecordPlayerTurn(choices, CurrentLead(), actingSoldiers, armedSoldiers,
                                    losTargets, tgtChoices, posChoices);
+            TeleTurn(armedSoldiers);
         }
         TryFreeCaptive();                       // free a captive a soldier already stands next to
         if (AutoExtractStep()) return;          // B1: board / call the extraction on a big board
@@ -760,6 +761,8 @@ public partial class Game
     int DistToEvac(int x, int y)
     {
         if (EvacZone.Count == 0) return 0;
+        // in a tower a soldier under the pad is not near it: off its floor the way there counts, and more than any on it
+        if (Atlas.Tall && Storeys.NearPad && EvacZone.First() is var pad && Grid.FloorAt(pad.x) != Grid.FloorAt(x) && GoalMap(pad.x, pad.y)[x, y] is >= 0 and var walk) return 20 + walk / 2;
         int best = int.MaxValue;
         foreach (var t in EvacZone) best = Math.Min(best, Util.ChebyDist(x, y, t.x, t.y));
         return best;

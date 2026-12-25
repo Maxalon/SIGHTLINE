@@ -553,6 +553,14 @@ public static class Program
         // (src/Mission.Tower.cs, docs/TOWER.md). SIGHTLINE_TOWER=<3..6>: the same, always with this many floors.
         Storeys.Act2 = Environment.GetEnvironmentVariable("SIGHTLINE_ACT") == "2";
         Storeys.Tower = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TOWER"), out int towerFloors) && towerFloors > 0 ? towerFloors : 0;
+        // Inside a tower only. SIGHTLINE_TOWERLADDER=0: the fire ladder changes sides on every floor. SIGHTLINE_TOWERPODS=0:
+        // the pods stand where they stood before 2026-12-25.
+        Storeys.LongLadder = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERLADDER") != "0";
+        Storeys.Held = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPODS") != "0";
+        // SIGHTLINE_TOWERSTART=0: the squad lands across the street.
+        Storeys.AtTheCorner = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERSTART") != "0";
+        // SIGHTLINE_TOWEREXIT=0: the pad at the far end of the roof, and a captive who measures the way there on the map.
+        Storeys.NearPad = Environment.GetEnvironmentVariable("SIGHTLINE_TOWEREXIT") != "0";
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
         // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
         // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.

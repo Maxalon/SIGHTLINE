@@ -13,6 +13,8 @@ public static class AiTele
 {
     public static readonly bool On = Environment.GetEnvironmentVariable("SIGHTLINE_AITELE") == "1";
     public static readonly bool Log = Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1";
+    /// SIGHTLINE_AITURNS=1: one TTELE line per player turn: which floors, who has a target, how far to go.
+    public static readonly bool Turns = Environment.GetEnvironmentVariable("SIGHTLINE_AITURNS") == "1";
     static readonly SortedDictionary<string, double> C = new(StringComparer.Ordinal);
     public static void Add(string k, double v = 1) { C.TryGetValue(k, out var o); C[k] = o + v; }
     public static void Max(string k, double v) { C.TryGetValue(k, out var o); C[k] = Math.Max(o, v); }
@@ -152,6 +154,30 @@ public partial class Game
             + $"all {Enemies.Count} engaged {_teleEngaged.Count(e => Enemies.Contains(e))} killed {Enemies.Count(e => !e.Alive)} pturns {m.PlayerTurns} armed {m.ArmedTurns} "
             + $"choices {m.MeaningfulChoiceSum} pos {m.PosChoiceSum} shots {_mtShots} cover {_mtShotsCover} high {_mtShotsHigh} in {_mtIn} incover {_mtInCover} up {_mtUp} inup {_mtInUp} bodies {_mtBody} bodiesup {_mtBodyUp} foes {_mtFoe} foesup {_mtFoeUp} bodiesfl {_mtBodyFl} foesfl {_mtFoeFl} floor {_mtFl} tower {(MainSite is { Tower: true } t ? t.Floors.Count() : 0)} shotsfl {_mtShotsFl} between {_mtBetween} top {(MainSite is { Roof: true } ? 1 : 0)} "
             + $"start {m.SquadStart} alive {m.SquadSurvived} board {board} cause {m.LossCause.Replace(' ', '_')}{(Answers.On ? "\n" + AnswerLineOfMission(m) : "")}");
+    }
+
+    /// Where a turn of a mission goes: written before the bot's first order of the turn.
+    void TeleTurn(int armed)
+    {
+        if (!AiTele.Turns || Mode != GameMode.Campaign) return;
+        var squad = Players.Where(p => p.Alive && !p.IsVip).ToList(); if (squad.Count == 0) return;
+        string F(IEnumerable<Unit> us) => string.Concat(us.Select(u => Grid.FloorAt(u.X)).OrderBy(f => f)) is { Length: > 0 } t ? t : "-";
+        bool task = Objective is Objective.Hack or Objective.Sabotage && !EvacOpen || Objective == Objective.Rescue && CaptiveLocked || Objective == Objective.Steal && LootOnGround || Objective is Objective.Eliminate or Objective.Decapitate;
+        var foes = Enemies.Where(e => e.Alive).ToList();
+        int near = foes.Count == 0 ? 99 : foes.Min(e => squad.Min(p => (int)Atlas.Ear(p.X, p.Y, e.X, e.Y)));
+        // tiles on foot to what the mission wants next, from the soldier nearest to it; and from there to the exit
+        var zone = EvacZone.Concat(PendingEvac).ToList();
+        (int x, int y)? next = Objective == Objective.Hack && !EvacOpen ? Terminal : Objective == Objective.Rescue && CaptiveLocked && Vip != null ? (Vip.X, Vip.Y) : Objective == Objective.Steal && LootOnGround ? LootTile
+            : Objective == Objective.Sabotage && !EvacOpen ? SabotageSites.Where((_, i) => !SabotageBlown.Contains(i)).OrderBy(q => Grid.FloorAt(q.x)).Select(q => ((int, int)?)q).FirstOrDefault()
+            : Objective == Objective.Decapitate && Hvt is { Alive: true } ? (Hvt.X, Hvt.Y) : zone.Count > 0 && Objective is not (Objective.Eliminate or Objective.Decapitate) ? zone[0] : null;
+        int go = -1, rest = -1;
+        if (next is { } w)
+        {
+            var d = Grid.CostMap(w.x, w.y, null, out _, 99999, toward: true); go = squad.Where(p => d[p.X, p.Y] >= 0).Select(p => d[p.X, p.Y] / 2).DefaultIfEmpty(-1).Min();
+            if (zone.Count > 0) rest = Grid.CostMap(w.x, w.y, null, out _, 99999)[zone[0].x, zone[0].y] / 2;
+        }
+        Console.WriteLine($"TTELE slot {Stats.Slot} m {_run.Mission} obj {Objective} t {_turnCount} tower {(MainSite is { Tower: true } t ? t.Floors.Count() : 0)} armed {armed} hid {(SquadConcealed ? 1 : 0)} task {(task ? 1 : 0)} evac {(EvacOpen ? 1 : 0)} "
+            + $"squad {F(squad)} downed {squad.Count(p => p.Downed)} act {F(foes.Where(e => e.Active))} idle {F(foes.Where(e => !e.Active))} near {near} go {go} rest {rest} step {squad.Average(p => p.MoveBudget) / 2:0.0} vip {(Vip is { Alive: true } v && !CaptiveLocked && zone.Count > 0 ? $"{Grid.FloorAt(v.X)}:{Grid.CostMap(zone[0].x, zone[0].y, null, out _, 99999, toward: true)[v.X, v.Y] / 2}" : "-")}");
     }
 
     string TeleGoal() => Objective switch

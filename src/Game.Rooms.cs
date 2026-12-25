@@ -123,8 +123,10 @@ public partial class Game
         {
             if (MainSite.Tower)
             {
-                // up through the floors and down again, by what each of them is about
-                var seats = MainSite.Floors.SkipLast(1).Skip(1).Select(s => s.Seat).ToList();
+                // up through the floors and down again, by what each of them is about; from the lobby it
+                // is the lower floors only, so that the squad meets it there
+                var seats = Storeys.Held ? MainSite.Floors.SkipLast(3).Select(s => s.Seat).ToList() : MainSite.Floors.SkipLast(1).Skip(1).Select(s => s.Seat).ToList();
+                if (seats.Count < 2) seats = MainSite.Floors.Take(2).Select(s => s.Seat).ToList();
                 b.Points.AddRange(seats); for (int i = seats.Count - 2; i > 0; i--) b.Points.Add(seats[i]);
                 b.Holds = false; return true;
             }
