@@ -140,7 +140,7 @@ public partial class Game
             bool guard = b.Holds && Job(pod) == Mission.PodRole.Guard;      // back to its post after a chase, nothing else
             if (b.Holds && !guard || units.Count == 0 || units.Any(e => e.Alert != AlertLevel.Unaware)) { b.Noise = null; continue; }
             var lead = units[0];
-            if (Util.TileDist(lead.X, lead.Y, b.Goal.x, b.Goal.y) <= 2 && (!_looking || Grid.FloorAt(lead.X) == Grid.FloorAt(b.Goal.x))) { if (b.Noise == null) b.Next = (b.Next + 1) % b.Points.Count; }
+            if (PassesThrough(lead, b.Goal) || Util.TileDist(lead.X, lead.Y, b.Goal.x, b.Goal.y) <= 2 && (!_looking || Grid.FloorAt(lead.X) == Grid.FloorAt(b.Goal.x))) { if (b.Noise == null) b.Next = (b.Next + 1) % b.Points.Count; }
             if (b.Noise != null && --b.LookLeft < 0) b.Noise = null;
             if (guard && units.All(e => !_posts.TryGetValue(e, out var q) || Util.ChebyDist(e.X, e.Y, q.x, q.y) <= 1)) continue;
             var goal = b.Goal; var map = Grid.CostMap(goal.x, goal.y, null, out _, 99999, toward: true);
@@ -153,7 +153,7 @@ public partial class Game
                     if (!_posts.TryGetValue(e, out var post) || Util.ChebyDist(e.X, e.Y, post.x, post.y) <= 1) { claimed.Add((e.X, e.Y)); continue; }
                     map = Grid.CostMap(post.x, post.y, null, out _, 99999, toward: true); lead = e;
                 }
-                int budget = b.Noise != null || _looking ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
+                int budget = _looking && ComeEarly ? e.MoveBudget * 2 : b.Noise != null || _looking ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
                 bool home = OnItsRoof(e); var cost = Grid.CostMap(e.X, e.Y, (x, y) => Taken(x, y, e) || home && OffRoof(x) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);
                 (int x, int y) best = (e.X, e.Y); float bs = map[e.X, e.Y] < 0 ? float.MaxValue : map[e.X, e.Y] + 1;
                 for (int x = Grid.Slab != null ? 0 : Math.Max(0, e.X - budget); x <= (Grid.Slab != null ? Grid.AW - 1 : Math.Min(Grid.W - 1, e.X + budget)); x++) for (int y = Math.Max(0, e.Y - budget); y <= Math.Min(Grid.H - 1, e.Y + budget); y++)

@@ -8,10 +8,12 @@ namespace Sightline;
 // hostile who stands at its post and knows nothing. Act 1's boards have no rule for that: their patrols walk the whole
 // board and a bot that stalls is helped by the harness (Game.AutoStallCheck), which no player gets.
 //
-//   WHEN   half the force is dead and QuietTurns player turns in a row began with nobody in sight, on either side
+//   WHEN   three floors: the task is to kill, half the force is dead and QuietTurns player turns in a row began with nobody in
+//          sight, on either side. Four floors and more: the squad is known and one turn began so (EarlyLook)
 //   THEY   every pod still there and unaware leaves its post and walks the building floor by floor, down to the street and
 //          up again: a patrol's beat (Game.Patrol.cs), at full stride. They are not told where the squad is. Whoever guards the
-//          target of a DECAPITATE stays with it.
+//          target of a DECAPITATE stays with it. Those who come early (EarlyLook) stop on floor 1: they hold the building, not the
+//          lobby, until half of them are dead and QuietTurns turns were quiet. Else waiting at the door would be the whole mission.
 //   SQUAD  hears them: the floor each of them is on as the turn begins, never the tile. In the section and on the banner.
 //
 // Nobody is removed or added and no clock ends the mission. SIGHTLINE_LASTLOOK=0 restores the standing guards.
@@ -22,12 +24,21 @@ public partial class Game
     public static bool BotClimb = true;
     public const int QuietTurns = 4;
 
+    /// From four floors up they do not wait to be the last ones: as soon as the squad is known and one player turn begins with nobody
+    /// in sight, everybody who is not fighting comes, with both actions, about a floor a turn. The climb past empty floors was the
+    /// dullest part of an act 2 mission (docs/TOWER.md section 16). SIGHTLINE_EARLYLOOK=0: only the last ones, after QuietTurns.
+    /// Not where there is a task to reach: there the pod beside it is the fight at the end of the climb, and the tower was only
+    /// empty later.
+    public static bool EarlyLook = true;
+    bool ComeEarly => EarlyLook && Atlas.Top >= 3;
+
     /// Player turns in a row that began with no hostile in anybody's sight and nobody in a hostile's.
     int _quiet;
     bool _looking;                                  // they have left their posts, for the rest of the mission
+    bool _toStreet;                                 // and they come all the way down (ComeEarly only; the others always do)
     readonly List<int> _heard = new();              // floors with somebody on them the squad does not see, as this turn began
 
-    void ResetLastLook() { _quiet = 0; _looking = false; _heard.Clear(); }
+    void ResetLastLook() { _quiet = 0; _looking = _toStreet = false; _heard.Clear(); }
     /// The floors the squad hears somebody on. Empty while anybody is in sight.
     public IReadOnlyList<int> HeardOn => _heard;
 
@@ -49,20 +60,40 @@ public partial class Game
         bool contact = Enemies.Any(e => e.Alive && (SquadSeesTile(e.X, e.Y) || e.Active && _minds.TryGetValue(e.PodId, out var m) && m.InSight.Count > 0));
         _quiet = contact ? 0 : _quiet + 1;
         if (AiTele.Turns) Console.WriteLine($"QUIET slot {Stats.Slot} m {_run.Mission} obj {Objective} t {_turnCount} q {_quiet} left {Enemies.Count(e => e.Alive)} pods {Enemies.Where(e => e.Alive).Select(e => e.PodId).Distinct().Count()} of {Enemies.Count} look {(_looking ? 1 : 0)}");
-        if (!LastLook || !LastLookLive || _quiet < QuietTurns || !_looking && Enemies.Count(e => e.Alive) * 2 > Enemies.Count) return;
-        bool first = !_looking; _looking = true;
-        if (first) SendLooking();
+        if (!LastLook || !LastLookLive || _quiet < (ComeEarly ? 1 : QuietTurns) || !_looking && (ComeEarly ? SquadConcealed : Enemies.Count(e => e.Alive) * 2 > Enemies.Count)) return;
+        bool first = !_looking, few = Enemies.Count(e => e.Alive) * 2 <= Enemies.Count; _looking = true;
+        // they hold the building and not the lobby: a squad that waits there for them waits until only the last ones are left
+        bool street = !ComeEarly || few && _quiet >= QuietTurns, down = street && !_toStreet && !first; _toStreet |= street;
+        if (first || down) SendLooking();
         _heard.AddRange(Enemies.Where(e => e.Alive).Select(e => Grid.FloorAt(e.X)).Distinct().OrderBy(f => f));
         string on = HeardText;
         // turrets, and whoever stays with the target, cannot come
         bool walk = Enemies.Any(e => e.Alive && e.Mobility > 0 && _beats.TryGetValue(e.PodId, out var b) && !b.Holds);
-        if (first) ShowBanner(walk ? "THE LAST ONES COME LOOKING" : "YOU HEAR THE LAST ONES", true, Audio.CueFor(Audio.GameEvent.Contact));
+        if (down && ComeEarly) first = walk;                // said again: it is the other half of the rule
+        if (first) ShowBanner(!_toStreet ? walk ? "THEY COME LOOKING FOR YOU" : "YOU HEAR THEM" : walk ? "THE LAST ONES COME LOOKING" : "YOU HEAR THE LAST ONES", true, Audio.CueFor(Audio.GameEvent.Contact));
         if (first) BannerMax = BannerTimer = 2.4f;     // it changes what to do next: time to read it
         BannerSub = $"somebody is on {on}";
         if (on != before) Stats.Log(_turnCount, (int)Team.Player, $"Heard on {on}");
     }
-    /// "the ground floor and floor 3".
-    string HeardText => string.Join(" and ", _heard.Select(f => f == 0 ? "the ground floor" : f == Atlas.Top ? "the roof" : $"floor {f}"));
+    /// "the ground floor and floors 2 and 3".
+    string HeardText
+    {
+        get
+        {
+            var say = _heard.Where(f => f > 0 && f < Atlas.Top).Select(f => f.ToString()).ToList();
+            if (say.Count > 0) say[0] = (say.Count > 1 ? "floors " : "floor ") + say[0];
+            if (_heard.Contains(0)) say.Insert(0, "the ground floor"); if (Atlas.Top > 0 && _heard.Contains(Atlas.Top)) say.Add("the roof");
+            return say.Count < 2 ? string.Concat(say) : string.Join(", ", say.Take(say.Count - 1)) + " and " + say[^1];
+        }
+    }
+
+    /// A pod that was woken by a shot or by its neighbours and has nobody on its floor to look for does not search there first (Game.EnemyThink):
+    /// it goes with the others.
+    bool GoesDown(List<Unit> pod, (int x, int y)? last) => _looking && ComeEarly && !(HasHvt && pod.Contains(Hvt)) && (last is not { } l || pod.All(e => Grid.FloorAt(e.X) != Grid.FloorAt(l.x)));
+
+    /// Whoever comes early looks into the floors on the way as it crosses them; only the street door and the roof are walked up to.
+    bool PassesThrough(Unit lead, (int x, int y) goal) => _looking && ComeEarly && Grid.FloorAt(goal.x) is var f && f > LowestLook && f < Atlas.Top && Grid.FloorAt(lead.X) == f;
+    int LowestLook => ComeEarly && !_toStreet ? 1 : 0;
 
     /// The beat of somebody who looks for the squad without knowing anything: from its own floor down to the street, then up to the roof and down again.
     void SendLooking() { PlanBeats(); foreach (var (pod, b) in _beats) LookBeat(pod, b); }
@@ -72,8 +103,8 @@ public partial class Game
         if (Enemies.Find(e => e.Alive && e.PodId == pod) is not { } lead || HasHvt && Hvt.Alive && Hvt.PodId == pod) return;
         var seats = MainSite.Floors.Select(s => s.Seat).ToList(); int f = Grid.FloorAt(lead.X);
         b.Points.Clear(); b.Holds = false; b.Noise = null; b.Next = 0;
-        for (int i = f; i >= 0; i--) b.Points.Add(seats[i]);
-        for (int i = 1; i < seats.Count; i++) b.Points.Add(seats[i]);
+        for (int i = Math.Max(LowestLook, ComeEarly ? f - 1 : f); i >= LowestLook; i--) b.Points.Add(seats[i]);
+        for (int i = LowestLook + 1; i < seats.Count; i++) b.Points.Add(seats[i]);
         for (int i = seats.Count - 2; i > f; i--) b.Points.Add(seats[i]);
     }
 

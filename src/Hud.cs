@@ -1837,11 +1837,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         bool hover = enabled && Raylib.CheckCollisionPointRec(Mouse(), r);
         Color bg = selected ? Pal.RGBA(40, 34, 12) : (hover ? Pal.RGBA(22, 32, 44) : Pal.Panel);
-        if (enabled && !selected && (b.Primary || b.Context)) bg = Pal.Mix(bg, accent, hover ? 0.24f : b.Context ? 0.16f : 0.10f);
+        // what the moment asks for breathes: TEND, HACK, PASS, BOARD are there only while they can be used, and were easy to miss
+        float ask = enabled && !selected && b.Context && b.Id != "showall" ? 0.5f + 0.5f * MathF.Sin((float)Renderer.NowPublic * 3.5f) : 0f;
+        if (enabled && !selected && (b.Primary || b.Context)) bg = Pal.Mix(bg, accent, (hover ? 0.24f : b.Context ? 0.16f : 0.10f) + 0.18f * ask);
         Cards.Add(r);
         Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(bg, (enabled ? 1f : 0.4f) * dim));
         Color bd = selected ? Pal.Accent : (hover || b.Context ? accent : b.Primary && enabled ? Pal.Mix(Pal.PanelBd, accent, 0.55f) : Pal.PanelBd);
-        Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(bd, (enabled ? 1f : 0.35f) * dim));
+        Raylib.DrawRectangleLinesEx(r, 1.5f + 1.2f * ask, Raylib.Fade(bd, (enabled ? 1f : 0.35f) * dim));
 
         // Text color (same as DrawButtonRect).
         Color tc = selected ? Pal.Accent : (enabled ? Pal.Txt : Pal.TxtDim);
@@ -5821,7 +5823,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 // (objective + intel + enemy hint at 9px) guaranteed overprint at the 41px row
                 // pitch. Intel + hint live in the hover tooltip, which already duplicates them.
                 // W4: an Event node is a "?" choice beat, not a fight — label it EVENT.
-                string lbl = n.Kind == NodeKind.Event ? "EVENT" : ObjName(n.Card.Objective);
+                string lbl = n.Kind == NodeKind.Event ? "EVENT" : ObjName(Game.PlaysAs(n.Card.Objective, n.Mission, run));
                 int lw = (int)Cfg.Measure(lbl, 12, 1f).X;
                 // C3: an EVENT node is not a fight and carries no class mark; every other choice
                 // does. The mark takes a fixed 12px gutter to the LEFT of the name, so the label
@@ -5927,7 +5929,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string force = c.EnemyDelta > 0 ? "Heavy resistance" : (c.EnemyDelta < 0 ? "Light resistance" : "Standard force");
         return new NodeHover
         {
-            Title   = $"{c.ModName}  -  {ObjName(c.Objective)}",
+            Title   = $"{c.ModName}  -  {ObjName(Game.PlaysAs(c.Objective, n.Mission, run))}",
             // C3: the CLASS is the headline property of a node, so it sits directly under the
             // name — above resistance, payout and reward.
             Class   = ObjClassLine(c.Objective),
@@ -6326,7 +6328,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         Objective.Hack => "HACK", Objective.Evac => "EXTRACT", Objective.Escort => "ESCORT VIP",
         Objective.Sabotage => "SABOTAGE", Objective.Rescue => "RESCUE", Objective.Defend => "DEFEND",
-        Objective.Decapitate => "DECAPITATE", _ => "ELIMINATE",
+        Objective.Decapitate => "DECAPITATE", Objective.Steal => "STEAL", _ => "ELIMINATE",
     };
 
     // ── C3 THE TWO GAMES — the objective CLASS, said out loud ────────────────────────────────
@@ -6395,7 +6397,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, tint);
 
         Cfg.Text(c.ModName, new Vector2((int)r.X + 12, (int)r.Y + 10), 17, 1f, tint);
-        Cfg.Text(ObjName(c.Objective), new Vector2((int)r.X + 12, (int)r.Y + 34), 13, 1f, Pal.Txt);
+        Cfg.Text(ObjName(Codex.Shown(c.Objective)), new Vector2((int)r.X + 12, (int)r.Y + 34), 13, 1f, Pal.Txt);
         // C3: the class tag rides on the same row as the objective name, right-aligned, so the
         // legacy card fork says the same thing the campaign-map fork does. This card only appears
         // when the map is unavailable, but the two surfaces must never disagree about a node.
