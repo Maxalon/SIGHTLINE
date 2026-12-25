@@ -52,8 +52,12 @@ public partial class Game
             if (Vision.Enabled && Vision.At(w.x, w.y) != Vision.Visible && Vision.At(w.ox, w.oy) != Vision.Visible) continue;
             news |= WireOn(w.x, w.y, w.ox, w.oy) != null ? _wiresKnown.Add(w) : _wiresKnown.Remove(w);
         }
-        if (news && FogOfMove && MoveCost != null && Phase == Phase.PlayerTurn) RecomputeMoveCost();      // the move range on show knows it at once
+        _wireNews |= news && FogOfMove;
     }
+    /// The move range on show is out of date. NoteWires is called while a frame is drawn, and the range must not change under
+    /// a path that is being drawn: the next update makes it afresh (UpdateHoverAndAim).
+    bool _wireNews;
+    void WireNews() { if (!_wireNews) return; _wireNews = false; RecomputeMoveCost(); }
     bool _metWire;
     /// The first wire of a mission is named, with what to do about it. True when the banner was taken.
     bool MeetWire()
@@ -190,5 +194,5 @@ public partial class Game
         string One(Unit e) => e == null ? "-" : !e.Alive ? "dead" : e.Active ? "awake" : "asleep";
         return $" door {One(At("DOORMAN"))} hits {_wireHits} moved {_wireMoves} {_wireCase} hp1 {SquadHp()}";
     }
-    void ResetTowerBodies() { _cutWires.Clear(); _wireCase = "case -"; _wiresKnown.Clear(); _metWire = false; _wireHits = _wireMoves = 0; _wireCost = _roundCost = null; _wireFrom = null; }
+    void ResetTowerBodies() { _cutWires.Clear(); _wireCase = "case -"; _wiresKnown.Clear(); _metWire = _wireNews = false; _wireHits = _wireMoves = 0; _wireCost = _roundCost = null; _wireFrom = null; }
 }

@@ -64,8 +64,10 @@ public partial class Game
                     if (over != g.ThroughWire(x, y)) { fail($"{at}: ({x},{y}) says {(over ? "nothing of the wire on" : "there is a wire on")} its way"); x = gr.AW; break; }
                     if (over) thru++; else if (gr.FloorAt(x) != gr.FloorAt(u.X)) round++;
                 }
-                d.Alive = false; for (int y = 0; y < gr.H; y++) Vision.Tile[w.x, y] = Vision.Visible;
+                g._wireNews = false; var range = g.MoveCost; d.Alive = false; for (int y = 0; y < gr.H; y++) Vision.Tile[w.x, y] = Vision.Visible;
                 g.NoteWires(); if (g.WiresKnown.Count > 0) fail($"{at}: he is dead, his way is in sight, and the sign still hangs");
+                if (g.MoveCost != range || !g._wireNews) fail($"{at}: the move range changes under a frame that is being drawn");
+                g.WireNews(); if (g.ThroughWire(w.x, w.y) || g.MoveCost == range) fail($"{at}: the move range still has a dead wire in it");
                 d.Alive = true; Vision.Enabled = false;
 
                 // over to another way when somebody comes up there, and never back

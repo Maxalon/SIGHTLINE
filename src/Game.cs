@@ -5422,7 +5422,7 @@ public partial class Game
     void UpdateHoverAndAim()
     {
         ShowOdds = false;
-        PathPreview.Clear();
+        PathPreview.Clear(); WireNews();
         // mouse -> board tile, through the (stable) picking camera so zoom/pan work
         HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY);   // PARALLAX: through the harness pin (NaN = live)
         if (KbCursor) { HoverX = CurX; HoverY = CurY; HoverValid = Grid.InBounds(CurX, CurY); }
@@ -7273,7 +7273,7 @@ public partial class Game
         EndTurnArmed = false;
         ClearModes();
         Selected = null;
-        MoveCost = null;
+        MoveCost = null; PathPreview.Clear();                    // together: the first frame of the next turn draws one by the other
         _bumped.Clear(); _walkContact = null;
         Phase = Phase.EnemyTurn;
         TickSiegeStrikes();                                      // charged artillery lands BEFORE any enemy acts / before reinforcements
