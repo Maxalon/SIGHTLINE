@@ -2371,7 +2371,7 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
-        ResetAnswers(); Mission.PendingObjective = Objective;
+        ResetAnswers(); ResetTowerBodies(); Mission.PendingObjective = Objective;
         Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
             : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,
@@ -2661,7 +2661,7 @@ public partial class Game
         HvtBuffed = false;
         if (pool.Count == 0) { Hvt = null; return; }
         bool IsSpecial(Unit e) => e.Cls == "TURRET" || e.Cls == "MEDIC" || e.Cls == "SAPPER"
-                               || e.Cls == "SHIELD" || e.Cls == "DRONE" || e.Cls == "MORTAR" || e.Answer != AnswerKind.None;
+                               || e.Cls == "SHIELD" || e.Cls == "DRONE" || e.Cls == "MORTAR" || e.Cls is "DOORMAN" or "ROPER" || e.Answer != AnswerKind.None;
         // prefer a non-special, toughest body; fall back to any toughest; then pod leader.
         Hvt = pool.Where(e => !IsSpecial(e)).OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault()
            ?? pool.OrderBy(e => e.Answer == AnswerKind.None ? 0 : 1).ThenByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault();
@@ -3276,7 +3276,7 @@ public partial class Game
                 BannerSub = Run.FinaleKitClause(Combat.MissionFaction);
                 return;
             }
-        if (MeetAnswer()) return;
+        if (MeetAnswer() || MeetTowerBody()) return;
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || _seenArchetypes.Contains(e.Cls) || !Vision.Shows(e)) continue;
@@ -3362,6 +3362,7 @@ public partial class Game
     /// `Vision.Contacts`). Ammo is deliberately ignored: an empty magazine does not blind anyone.
     public void RefreshContacts()
     {
+        NoteWires();
         Vision.Contacts.Clear();
         if (!Vision.Enabled) return;
         foreach (var b in _bumped) if (b.Alive) Vision.Contacts.Add(b);
@@ -5266,6 +5267,7 @@ public partial class Game
         {
             Func<int, int, bool> blocked = (x, y) => KnownOccupied(x, y, Selected);
             MoveCost = Grid.CostMap(Selected.X, Selected.Y, blocked, out _cameFrom, Selected.MoveBudget * 2, CanTraverse(Selected));
+            MoveRound(blocked);
             ComputeThreat();
         }
         else { MoveCost = null; _cameFrom = null; Threat = null; _threatSig = 0; }
@@ -5460,7 +5462,7 @@ public partial class Game
             int c = MoveCost[HoverX, HoverY];
             bool dash = c > Selected.MoveBudget;
             if (!dash || Selected.ActionsLeft >= 2)
-                PathPreview = Grid.ReconstructPath(_cameFrom, Selected.X, Selected.Y, HoverX, HoverY);
+                PathPreview = WayTo(HoverX, HoverY);
         }
     }
 
@@ -6318,13 +6320,19 @@ public partial class Game
         int slipCost = 1 + Upgrades.Sum(Selected, Stat.SlipCost);
         int cost = slip ? slipCost : (blitz ? Math.Max(0, need - 1) : need);   // Blitz: one action cheaper
         if (cost > Selected.ActionsLeft) return;
-        var path = Grid.ReconstructPath(_cameFrom, Selected.X, Selected.Y, tx, ty);
+        var path = WayTo(tx, ty);
         if (path.Count == 0) return;
         // A hostile the scan never showed stands on the way. The walk ends on the last free tile before
         // it (decided HERE, so the stride, the slipstream's end and a waking pod's claims all know the
         // real destination, and nobody is ever stacked), and only the distance walked is charged.
+        bool wire = StoppedByWire(path, Selected.X, Selected.Y);          // the same for a live wire nobody has seen
+        if (wire)
+        {
+            ShowBanner("LIVE WIRE", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = "it was not on the picture: the walk ends in front of it";
+            if (path.Count == 0) return;
+        }
         var foe = StoppedShort(path);
-        if (foe != null)
+        if (foe != null || wire)
         {
             if (path.Count == 0) { MakeContact(foe, "a hostile holds that tile - no action spent"); return; }
             (tx, ty) = path[^1];
@@ -7909,7 +7917,8 @@ public partial class Game
             foreach (var p in Players) if (p.Alive && !p.Downed) standing++;
             if (e.Alive)
             {
-                if (_aiPlan.SiegeCharge != null && e.HasSiege && e.ChargeTurns == 0 && e.ActionsLeft > 0)
+                if (TowerAct(e, _aiPlan)) _actBranch = _aiPlan.Rig != null ? "wire" : _aiPlan.Hang != null ? "hang" : "rope";
+                else if (_aiPlan.SiegeCharge != null && e.HasSiege && e.ChargeTurns == 0 && e.ActionsLeft > 0)
                 {
                     _actBranch = "siege";
                     // SIEGE charges a telegraphed strike: NO damage now — the 3x3 danger zone IS the
@@ -8253,6 +8262,7 @@ public partial class Game
         // sees "move" and "idle" instead of a bare "none". Both MUST be registered here —
         // AICOVTEST fails on an unregistered label, and that assertion is deliberate.
         "move", "idle",
+        "wire", "hang", "rope",      // towers only (src/Game.TowerBodies.cs)
     };
 
     // Enqueue the move steps for the just-planned enemy (shared by the AutoPlay fast path and

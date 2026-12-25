@@ -28,6 +28,7 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || e.Mobility <= 0 || e.Routed > 0) continue;
+            if (RopeHolds(e) && RopeShown(e.Rope.Value.x, e.Rope.Value.y) && BotRope != BotWay.Ignore) { _approach[e] = new() { (e.Rope.Value.x, e.Rope.Value.y, 0.95f) }; continue; }      // it is written on the window
             var cost = Grid.CostMap(e.X, e.Y, null, out var from, 99999, CanTraverse(e));
             var to = squad.Where(p => cost[p.X, p.Y] > 0).OrderBy(p => cost[p.X, p.Y]).ThenBy(p => Players.IndexOf(p)).FirstOrDefault(); if (to == null) continue;
             // one that already has a shot often stays for it, and a rifle stops when it has one

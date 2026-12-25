@@ -167,9 +167,9 @@ public partial class Game
     int _goalKey = -1; Grid _goalGrid; int _goalTurn; int[,] _goalMap;
     int[,] GoalMap(int gx, int gy)
     {
-        int k = gy * 1000 + gx;
+        int k = gy * 1000 + gx + WireKey * 100003;
         if (_goalKey != k || _goalMap == null || _goalTurn != _turnCount || !ReferenceEquals(_goalGrid, Grid) || _goalMap.GetLength(0) != Grid.AW)
-        { _goalKey = k; _goalGrid = Grid; _goalTurn = _turnCount; _goalMap = Grid.CostMap(gx, gy, null, out _, 99999, toward: true); }
+        { _goalKey = k; _goalGrid = Grid; _goalTurn = _turnCount; _goalMap = Grid.CostMap(gx, gy, null, out _, 99999, toward: true, toll: RouteToll); }
         return _goalMap;
     }
 
@@ -270,6 +270,7 @@ public partial class Game
             int[,] cm;   // the reachable set the game itself shows a player, so the real blockers
             (int, int)[,] from;
             using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out from, u.MoveBudget * 2, CanTraverse(u));
+            var thru = OnlyThroughWire(u, cm);
             // the slipstream dashes for one action, so its whole reach is a candidate even on the last one
             bool slip = VerbSearch && u.Ability == AbilityKind.Slipstream && u.AbilityCd <= 0;
             var watchers = VerbSearch ? KnownWatchers(u) : null;
@@ -284,6 +285,8 @@ public partial class Game
                 if (n > u.ActionsLeft && !slip) continue;
                 float inc = -WExposure * Incoming(u, x, y, false, false, null), g = 0;
                 if (gm != null && gm[x, y] >= 0 && !(HoldLive && InHold(u.X, u.Y) && InHold(x, y))) g = wg * Math.Clamp((gm[u.X, u.Y] - gm[x, y]) / 2f, -8f, 14f);
+                if (thru != null && thru[x, y]) g -= WExposure * WirePrice;
+                if (Atlas.Tall) inc -= WExposure * RopePrice(u, x, y);
                 if ((x, y) != (u.X, u.Y))
                 {
                     foreach (var e in Enemies) if (e.Alive && !e.Active)

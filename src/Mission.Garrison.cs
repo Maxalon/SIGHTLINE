@@ -30,7 +30,7 @@ public static partial class Mission
     /// Who the HVT will be (Game.DesignateHvt picks by the same rule).
     public static Unit HvtPick(IEnumerable<Unit> force)
     {
-        static bool Special(Unit e) => e.Cls is "TURRET" or "MEDIC" or "SAPPER" or "SHIELD" or "DRONE" or "MORTAR" || e.Answer != AnswerKind.None;
+        static bool Special(Unit e) => e.Cls is "TURRET" or "MEDIC" or "SAPPER" or "SHIELD" or "DRONE" or "MORTAR" or "DOORMAN" or "ROPER" || e.Answer != AnswerKind.None;
         var pool = force.Where(e => e.Alive).ToList();
         return pool.Where(e => !Special(e)).OrderByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault()
             ?? pool.OrderBy(e => e.Answer == AnswerKind.None ? 0 : 1).ThenByDescending(e => e.MaxHp).ThenBy(e => e.PodId).FirstOrDefault();

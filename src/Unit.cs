@@ -654,6 +654,9 @@ public class Unit
     public AnswerKind Answer;       // the answer pod it belongs to (src/Mission.Answers.cs)
     public bool Kept;               // AID STATION: saved from a killing hit once already
     public Unit LockOn; public int LockHp;      // SNIPER NEST: whom it will not miss, and its HP when it locked on
+    public (int x, int y, int ox, int oy)? Wire;    // DOORMAN: the way he has on a live wire (src/Game.TowerBodies.cs)
+    public (int x, int y, int dx, int dy)? Rope;    // ROPER: the window he comes in by next turn, and which way it looks
+    public int RopeNext;                            // ROPER: the turn from which he may hang the next one
     public bool IsHvtGuard;
     public bool HvtGuarded;
 

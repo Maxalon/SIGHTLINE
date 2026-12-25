@@ -261,11 +261,11 @@ Code: `src/Game.TowerBodies.cs`, `src/Ai.TowerBodies.cs`, `src/Mission.TowerBodi
   at one way and send the others up the other.
 - *Why act 1 does not ask it:* there a held lane can be walked round in a few steps. Only between floors are there two or three ways and no more.
 
-**TALON, a ROPER** (`SIGHTLINE_ROPER=0` leaves him out)
+**HOOK, a ROPER** (`SIGHTLINE_ROPER=0` leaves him out)
 
 - *Question:* where in the room do you end your turn, and who is alone up there?
 - *Does:* he climbs outside. One turn he hangs a rope outside a window or an open edge of your floor; the next he comes in there, and
-  takes hold of a soldier who stands within 1 tile of it: both go down the rope to the floor below, 2 damage (never the last hit point).
+  takes hold of a soldier who stands within 2 tiles of it: both go down the rope to the floor below, 2 damage (never the last hit point).
   Nobody there: he is in the room, with his gun.
 - *Seen before:* the rope hangs outside the window for a whole turn of yours, the tiles in his reach are marked, the section has the rope.
 - *Replies:* step out of his reach; or stay and watch the window: he comes in over that tile, and overwatch fires first; or shoot him on his perch.

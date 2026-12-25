@@ -2563,6 +2563,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     ? $"{d.Name} — {d.Cls}" : $"{Codex.NameFor(d.Cls)} — {d.Cls}";
                 idLines = WrapText(clause, 12, 300);
                 if (g.AnswerLine(d) is { } pod) idLines.AddRange(WrapText(pod, 12, 300));
+                if (g.BodyLine(d) is { } own) idLines.AddRange(WrapText(own, 12, 300));
             }
         }
         int idH = idTitle != null ? 26 + idLines.Count * 14 + 6 : 0;
@@ -2691,6 +2692,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             ? $"{d.Name} — {d.Cls}" : $"{Codex.NameFor(d.Cls)} — {d.Cls}";
         var lines = WrapText(clause, 12, 300);
         if (g.AnswerLine(d) is { } pod) lines.AddRange(WrapText(pod, 12, 300));
+        if (g.BodyLine(d) is { } own) lines.AddRange(WrapText(own, 12, 300));
         // on the picture and not in this soldier's line: say what is in it, instead of leaving a missing shot unexplained
         if (g.Selected is { Team: Team.Player } me && Vision.Shows(d) && g.Grid.WhyNoSight(me.X, me.Y, d.X, d.Y) is { } why) lines.Add("NO SHOT: " + why);
         // the alert-state line mirrors the real awareness tiers (4.3) + rout, worst-first
