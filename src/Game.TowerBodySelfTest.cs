@@ -35,11 +35,12 @@ public partial class Game
 
                 // what it does
                 var u = g.Players.First(p => !p.IsVip);
-                int Cross(Unit p, int hp, bool down = false) { p.Hp = hp; (p.X, p.Y) = down ? (w.ox, w.oy) : (w.x, w.y); if (down) g.CrossWire(p, w.x, w.y); else g.CrossWire(p, w.ox, w.oy); return hp - p.Hp; }
+                int Cross(Unit p, int hp, bool down = false) { d.Wire = w; p.Hp = hp; (p.X, p.Y) = down ? (w.ox, w.oy) : (w.x, w.y); if (down) g.CrossWire(p, w.x, w.y); else g.CrossWire(p, w.ox, w.oy); return hp - p.Hp; }
                 if (Cross(u, 9) != WireDmg || Cross(u, 9, true) != WireDmg) fail($"{at}: passing it does not cost {WireDmg}, up and down"); else hurt++;
+                g.CrossWire(u, w.ox, w.oy); if (d.Wire != null || u.Hp != 9 - WireDmg) fail($"{at}: the wire does not burn out on the first who passes");
                 if (Cross(u, 2) != 1 || Cross(u, 1) != 0) fail($"{at}: it takes the last hit point");
                 if (g.Players.Find(p => p.IsVip) is { } vip) { var was = (vip.X, vip.Y); if (Cross(vip, 5) != 0) fail($"{at}: it hurts the captive"); (vip.X, vip.Y) = was; }
-                var free = g.TowerWays.First(o => o != w); (u.X, u.Y) = (free.x, free.y); u.Hp = 9; g.CrossWire(u, free.ox, free.oy); if (u.Hp != 9) fail($"{at}: the other way costs too");
+                var free = g.TowerWays.First(o => o != w); (u.X, u.Y) = (free.x, free.y); u.Hp = 9; g.CrossWire(u, free.ox, free.oy); if (u.Hp != 9) fail($"{at}: the other way costs too"); d.Wire = w;
                 var (hx, hy) = (d.X, d.Y);
                 foreach (var (what, act) in new (string, Action)[] { ("pinned", () => d.Pinned = 1), ("dazed", () => d.AddStatus(StatusKind.Disoriented, 1)), ("dead", () => d.Alive = false), ("gone", () => (d.X, d.Y) = (all0(g).x, all0(g).y)) })
                 {
@@ -49,7 +50,7 @@ public partial class Game
                 if (seed > 2) continue;
 
                 // the walk
-                g._anims.Clear(); Vision.Enabled = true; Vision.Reset(gr); Vision.Contacts.Clear(); u.Hp = u.MaxHp; (u.X, u.Y) = (w.ox, w.oy); u.SyncPos(); g.Selected = u; g.Phase = Phase.PlayerTurn; u.ActionsLeft = 2;
+                g._anims.Clear(); d.Wire = w; g._cutWires.Clear(); Vision.Enabled = true; Vision.Reset(gr); Vision.Contacts.Clear(); u.Hp = u.MaxHp; (u.X, u.Y) = (w.ox, w.oy); u.SyncPos(); g.Selected = u; g.Phase = Phase.PlayerTurn; u.ActionsLeft = 2;
                 foreach (var e in g.Enemies) if (e != d) e.Alive = false; g._wiresKnown.Clear(); g.NoteWires();
                 if (g.WiresKnown.Count > 0) fail($"{at}: the squad knows of a wire nobody has seen");
                 g.RecomputeMoveCost(); if (g.MoveCost[w.x, w.y] <= 0 || g.ThroughWire(w.x, w.y)) { fail($"{at}: the picture gives away a wire nobody has seen"); continue; }

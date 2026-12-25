@@ -66,7 +66,7 @@ public partial class Game
         if (!_metWire && _wiresKnown.Count > 0)
         {
             _metWire = true; ShowBanner("LIVE WIRE", true, Audio.CueFor(Audio.GameEvent.Contact));
-            BannerSub = $"on a way between floors: -{WireDmg} for each soldier who passes. Go round, or put down the PORTER who tends it";
+            BannerSub = $"on a way between floors: -{WireDmg} for the first soldier who passes, then it is burnt out. The PORTER who tends it has his gun on the other way";
             return true;
         }
         return false;
@@ -83,6 +83,9 @@ public partial class Game
         Audio.Play("crit", panX: Util.Clamp(u.Pos.X / Cfg.ScreenW, 0f, 1f));
         Fx.Impact(u.Pos, Pal.Foe, 22f, 0.9f, 0.18f);
         if (u.Hp > 1) EnvDamage(u, Math.Min(WireDmg, u.Hp - 1), "LIVE WIRE", Pal.Foe);
+        // it burns out on him: whoever comes after walks free, and that way is given up
+        _cutWires.Add((by.Wire.Value.x, by.Wire.Value.y)); by.Wire = null; if (_wiresKnown.RemoveWhere(w => OnWay(w, fromX, fromY, u.X, u.Y)) > 0) _wireNews |= FogOfMove;
+        Fx.PopText(u.Pos + new Vector2(0, -52), "BURNT OUT", Pal.TxtDim, 16f);
         EnemyHear(u, u.X, u.Y);
     }
 
@@ -134,7 +137,7 @@ public partial class Game
         var walks = known.Select(p => Grid.CostMap(p.X, p.Y, null, out _, 99999)).ToList();
         int Walk((int x, int y, int ox, int oy) w) => walks.Min(m => m[w.ox, w.oy] < 0 ? 9999 : m[w.ox, w.oy]);
         var best = ways.OrderBy(Walk).ThenBy(w => w.x * 100 + w.y).First();
-        if (e.Wire is { } now && (now == best || ways.Contains(now) && Walk(now) <= Walk(best) + 8)) return null;
+        if (e.Wire is { } now && (now == best || ways.Contains(now) && Walk(now) <= Walk(best) + 8)) return WatchTheOther(e, up);
         var (gx, gy) = up ? (best.ox, best.oy) : (best.x, best.y);
         bool Near(int x, int y) => Util.TileDist(x, y, gx, gy) <= RigReach && Grid.FloorAt(x) == mine && Grid.CanSee(x, y, gx, gy);
         if (Near(e.X, e.Y)) return new EnemyPlan { Rig = best };
@@ -154,6 +157,28 @@ public partial class Game
         // too far for this turn: with somebody in his sights he shoots first
         if (!rig && SeenPlayers().Any(p => !p.Downed && CanTarget(e, p))) return null;
         return new EnemyPlan { Path = Grid.ReconstructPath(from, e.X, e.Y, at.x, at.y), MoveActions = bc <= e.MoveBudget ? 1 : 2, Rig = rig ? best : null, Hunker = !rig };
+    }
+
+    /// His wire holds one way, his gun the others: a place by the wire from which he sees where they arrive, and the watch there.
+    /// Null when he has somebody to shoot at, or there is no such place in one move.
+    EnemyPlan WatchTheOther(Unit e, bool up)
+    {
+        if (!WireLive(e) || e.Ammo <= 0 || SeenPlayers().Any(p => !p.Downed && CanTarget(e, p))) return null;
+        var w = e.Wire.Value; int mine = Grid.FloorAt(e.X); var end = Grid.FloorAt(w.x) == mine ? (w.x, w.y) : (w.ox, w.oy);
+        var ends = TowerWays.Where(o => o != w && Grid.FloorAt(up ? o.ox : o.x) == mine).Select(o => up ? (x: o.ox, y: o.oy) : (x: o.x, y: o.y)).ToList();
+        var cost = Grid.CostMap(e.X, e.Y, (x, y) => IsOccupiedByOther(x, y, e), out var from, e.MoveBudget);
+        (int x, int y) at = (-1, -1); float bs = 0;
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
+        {
+            if (cost[x, y] < 0 || Grid.FloorAt(x) != mine || Grid.IsFire(x, y) || Util.TileDist(x, y, end.Item1, end.Item2) > WireReach || TowerWays.Any(o => (o.x, o.y) == (x, y) || (o.ox, o.oy) == (x, y))) continue;
+            float s = 0;
+            foreach (var o in ends) if (Util.TileDist(x, y, o.x, o.y) <= e.Weapon.MaxRange && Grid.CanSee(x, y, o.x, o.y)) s += 10 + Grid.GetCover(x, y, o.x, o.y).Level * 3 - Util.TileDist(x, y, o.x, o.y) * 0.2f;
+            if (s > 0) s -= cost[x, y] * 0.05f;
+            if (s > bs) { bs = s; at = (x, y); }
+        }
+        if (at.x < 0) return null;
+        BodyTele("watch.other"); _otherWatched++;
+        return new EnemyPlan { Path = at == (e.X, e.Y) ? new() : Grid.ReconstructPath(from, e.X, e.Y, at.x, at.y), MoveActions = at == (e.X, e.Y) ? 0 : 1, Overwatch = true };
     }
 
     /// What he does once he stands where he wanted to. True: the turn is spent.
@@ -179,20 +204,20 @@ public partial class Game
     {
         if (e == null || !e.Alive) return null;
         if (e.Cls == "DOORMAN")
-            return WireLive(e) ? $"his wire is live: -{WireDmg} for each soldier who passes that way between floors. Down, pinned or dazed, or {WireReach + 1} tiles away from it, it is dead"
+            return WireLive(e) ? $"his wire is live: -{WireDmg} for the first soldier who passes that way between floors, then it is burnt out. His gun is on the other way. Down, pinned or dazed, or {WireReach + 1} tiles from it, it is dead"
                 : e.Wire == null ? "no wire of his is live" : "his wire is dead while he is held down or away from it";
         return null;
     }
 
     // ── counting ──
-    int _wireHits, _wireMoves;
+    int _wireHits, _wireMoves, _otherWatched;
     static void BodyTele(string what) { if (AiTele.On) AiTele.Add("body." + what); }
     /// Added to the ANSTELE line of a mission.
     string BodyLineOfMission()
     {
         Unit At(string cls) => Enemies.Find(e => e.Cls == cls);
         string One(Unit e) => e == null ? "-" : !e.Alive ? "dead" : e.Active ? "awake" : "asleep";
-        return $" door {One(At("DOORMAN"))} hits {_wireHits} moved {_wireMoves} {_wireCase} hp1 {SquadHp()}";
+        return $" door {One(At("DOORMAN"))} hits {_wireHits} moved {_wireMoves} other {_otherWatched} {_wireCase} hp1 {SquadHp()}";
     }
-    void ResetTowerBodies() { _cutWires.Clear(); _wireCase = "case -"; _wiresKnown.Clear(); _metWire = _wireNews = false; _wireHits = _wireMoves = 0; _wireCost = _roundCost = null; _wireFrom = null; }
+    void ResetTowerBodies() { _cutWires.Clear(); _wireCase = "case -"; _wiresKnown.Clear(); _metWire = _wireNews = false; _wireHits = _wireMoves = _otherWatched = 0; _wireCost = _roundCost = null; _wireFrom = null; }
 }

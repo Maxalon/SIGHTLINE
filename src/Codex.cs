@@ -89,7 +89,7 @@ public static class Codex
         // FUL-8 — movement contested: the Wardens lane-holder (the enemy-side mirror of BRACE [B]).
         ("SARISSA", "PIKEMAN",   "Lane-holder — plants a braced cone over a movement lane and STAGGERS the first soldier through: reduced damage, but your action is denied. It is your own BRACE talent. Break its watch, go around the cone, or feed it a cheap step first."),
         // towers only (src/Mission.TowerBodies.cs)
-        ("PORTER",  "DOORMAN",   "Towers only. Keeps a LIVE WIRE on one stair or ladder: 3 damage to each soldier who passes. He moves it to where he last saw or heard you, but never back to a way he gave up. Take the other way, or pin, daze or kill him: without him it is dead."),
+        ("PORTER",  "DOORMAN",   "Towers only. Keeps a LIVE WIRE on one stair or ladder: 3 damage to the first soldier who passes, then it is burnt out. His gun watches the other way. He moves the wire to where he last saw or heard you, never back to a way he gave up. Pin, daze or kill him and it is dead."),
         // SIGNAL W5: every named boss (BREAKER/BULWARK/WARDEN mid-bosses; WARLORD/SIEGELORD/
         // SPYMASTER finales) shares Cls "ELITE" — one bestiary row covers the family, and the
         // blurb now names the faction signatures so the manual matches the new climax kits.
@@ -249,7 +249,7 @@ public static class Codex
                 "Every floor is two levels over the last. UP by the stair along the north wall (hidden), by the balcony ladder on the south front (exposed), or by a ladder under a hole in the floor above. " +
                 (Storeys.LongLadder ? "On floor 1 (and on floor 3 of six) the next balcony ladder hangs beside the one you came up: a few steps, and whoever is on that floor is then below you. " : "") +
                 (Storeys.Held ? "One pod holds the floor under the roof, one walks the lowest floors. " : "") +
-                (Storeys.Doorman ? "A way with a LIVE WIRE on it costs each soldier who passes 3 hit points. " : "") +
+                (Storeys.Doorman ? "A way with a LIVE WIRE on it costs the first soldier who passes 3 hit points. " : "") +
                 "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other. A shot is heard much further along a floor than through one. " +
                 "Reinforcements come up from the floor below you. The SECTION on the right shows all floors and who is on them: click a row to look there.");
         }
