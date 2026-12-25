@@ -66,7 +66,7 @@ public partial class Game
         if (!_metWire && _wiresKnown.Count > 0)
         {
             _metWire = true; ShowBanner("LIVE WIRE", true, Audio.CueFor(Audio.GameEvent.Contact));
-            BannerSub = $"on a way between floors: -{WireDmg} for the first soldier who passes, then it is burnt out. The PORTER who tends it has his gun on the other way";
+            BannerSub = $"-{WireDmg} for the first soldier who passes, then it is burnt out";
             return true;
         }
         return false;
@@ -204,7 +204,7 @@ public partial class Game
     {
         if (e == null || !e.Alive) return null;
         if (e.Cls == "DOORMAN")
-            return WireLive(e) ? $"his wire is live: -{WireDmg} for the first soldier who passes that way between floors, then it is burnt out. His gun is on the other way. Down, pinned or dazed, or {WireReach + 1} tiles from it, it is dead"
+            return WireLive(e) ? $"his wire is live: -{WireDmg} for the first soldier who passes that way between floors, then it is burnt out. With nobody in sight he watches the other way. Down, pinned or dazed, or {WireReach + 1} tiles from it, it is dead"
                 : e.Wire == null ? "no wire of his is live" : "his wire is dead while he is held down or away from it";
         return null;
     }

@@ -89,7 +89,7 @@ public static class Codex
         // FUL-8 — movement contested: the Wardens lane-holder (the enemy-side mirror of BRACE [B]).
         ("SARISSA", "PIKEMAN",   "Lane-holder — plants a braced cone over a movement lane and STAGGERS the first soldier through: reduced damage, but your action is denied. It is your own BRACE talent. Break its watch, go around the cone, or feed it a cheap step first."),
         // towers only (src/Mission.TowerBodies.cs)
-        ("PORTER",  "DOORMAN",   "Towers only. Keeps a LIVE WIRE on one stair or ladder: 3 damage to the first soldier who passes, then it is burnt out. His gun watches the other way. He moves the wire to where he last saw or heard you, never back to a way he gave up. Pin, daze or kill him and it is dead."),
+        ("PORTER",  "DOORMAN",   "Keeps a live wire on one way between two floors. It does 3 damage to the first soldier who passes, then it is burnt out. Towers only. His gun watches the other way. He moves the wire to where he last saw or heard you, never back to a way he gave up. Pin, daze or kill him and it is dead."),
         // SIGNAL W5: every named boss (BREAKER/BULWARK/WARDEN mid-bosses; WARLORD/SIEGELORD/
         // SPYMASTER finales) shares Cls "ELITE" — one bestiary row covers the family, and the
         // blurb now names the faction signatures so the manual matches the new climax kits.
