@@ -43,7 +43,7 @@ public static class MissionState
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
             "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual DeathFlash _postFxBloom"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
-            "MoveCost _cameFrom _wireCost _wireFrom _roundCost PathPreview Threat ThreatMs ThreatRebuilds _threatSig _threatClock _lastSig HoverX HoverY HoverValid HoverOdds HoverLines ShowOdds BarrelAimValid BarrelAimX BarrelAimY"),
+            "MoveCost _cameFrom _wireCost _wireFrom _roundCost PathPreview Threat ThreatMs ThreatRebuilds _threatSig _threatClock _lastSig _ledges _ledgeGrid _falling HoverX HoverY HoverValid HoverOdds HoverLines ShowOdds BarrelAimValid BarrelAimX BarrelAimY"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
         (typeof(Game), "the snapshot's own switch", "_checkpointDue _resuming _actionDue _savedDeed"),
     };
@@ -66,21 +66,21 @@ public static class MissionState
     static readonly (Type T, string Why, string Names)[] NotSaved =
     {
         (typeof(Game), "lever, set from the environment or by a test",
-            "BotDoor BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+            "BotDoor BotRoof RoofLift RoofGrace RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
             + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
         (typeof(Game), "table",
-            "TargetVerbs ForcedVerbs Plan ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
+            "Around NoLedges TargetVerbs ForcedVerbs Plan ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass "
             + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp RosterIdentity Garrisons Rooms RoomObjectives"),
-        (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms _stuff"),
+        (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms PendingReserve _stuff _raised"),
         (typeof(Mission), "build telemetry",
             "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped TowersCleared TowersShut"),
-        (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four Lobby Roof RoofPad Vault Middles"),
+        (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four Lobby Roof RoofPad Helideck Vault Middles"),
         (typeof(Combat), "lever", "ArmorCap HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
         (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March"),
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
@@ -93,7 +93,7 @@ public static class MissionState
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
         (typeof(Heights), "lever", "Enabled"),
-        (typeof(Storeys), "lever", "Enabled Act2 Tower LongLadder Held NearPad AtTheCorner Doorman"),
+        (typeof(Storeys), "lever", "Enabled Act2 Tower LongLadder Held NearPad AtTheCorner Doorman RoofFinale"),
         (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir"),

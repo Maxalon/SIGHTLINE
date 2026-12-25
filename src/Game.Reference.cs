@@ -208,6 +208,7 @@ public partial class Game
         cost += AnswerCost(u, x, y);
         if (Grid.IsFire(x, y)) cost += 5;
         if (Grid.IsVent(x, y)) cost += 2;
+        if (AtLedge(x, y)) cost += 8;                                // a shove from there is the end
         if (!Combat.IgnoresOverwatch(u) && (x, y) != (ox, oy) && InEnemyBraceLane(x, y)) cost += 3;
         return cost;
     }
@@ -240,7 +241,8 @@ public partial class Game
         switch (Objective)
         {
             case Objective.Decapitate when RelayStage && !WardFailing:
-                goal = SabotageSites.Where((s, i) => !SabotageBlown.Contains(i)).OrderBy(s => squad.Min(p => Util.TileDist(p.X, p.Y, s.x, s.y))).First(); break;
+                goal = ChargeOn ? MainSite.Floors.Last().Seat : RoofFight ? NextCut(squad[0].X, squad[0].Y)
+                    : SabotageSites.Where((s, i) => !SabotageBlown.Contains(i)).OrderBy(s => squad.Min(p => Util.TileDist(p.X, p.Y, s.x, s.y))).First(); break;
             case Objective.Eliminate:
             case Objective.Decapitate:
             {

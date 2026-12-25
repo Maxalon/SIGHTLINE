@@ -1344,7 +1344,7 @@ public static partial class Renderer
 
     /// As far as the squad can see: a hostile nobody has found must not show up as a blocked slide.
     static bool PushClear(Game g, Unit who, int dx, int dy, out int x, out int y)
-        => g.Grid.Push(who.X, who.Y, dx, dy, out _, out x, out y) && (g.SeenUnitAt(x, y) is not Unit o || o == who);
+        => g.Grid.Push(who.X, who.Y, dx, dy, out int fall, out x, out y) && (g.Deadly(fall) || g.SeenUnitAt(x, y) is not Unit o || o == who);
 
     // Air half: who can be picked, and the line, arc or push that joins them to the soldier.
     static void DrawTargetingAir(Game g)
@@ -1389,6 +1389,7 @@ public static partial class Renderer
         if (v.Push == null || !g.TgtOk) return;
         var (dx, dy) = v.Push(g, u, g.TgtUnit);
         bool clear = PushClear(g, g.TgtUnit, dx, dy, out _, out _);
+        if (clear && g.Grid.Push(g.TgtUnit.X, g.TgtUnit.Y, dx, dy, out int fall) && g.LedgeWord(g.TgtUnit, fall) is { } end) View3D.AskEdge(g, g.TgtUnit, end, Pal.Suspect);
         if (!clear) col = Pal.Foe;
         var dir = new Vector2(dx, dy); var perp = new Vector2(-dy, dx);
         var tip = c + dir * (Cfg.Tile * (clear ? 0.95f : 0.55f));

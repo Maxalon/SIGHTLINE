@@ -160,6 +160,7 @@ public partial class Game
     (int x, int y) SearchGoal(int pod, Unit e)
     {
         if (HoldLive) return UnseenGround(pod, e) ?? MainSite.Seat;
+        if (KeepsRoof(e)) return RoofWatch;
         var m = Mind(pod);
         if (m.Goal is { } g0 && !PodSeesTile(pod, g0.x, g0.y)) return g0;
         var around = m.LastKnown ?? MissionGround();

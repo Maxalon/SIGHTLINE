@@ -140,7 +140,7 @@ public static partial class View3D
         }
         else if (g.HoverValid && g.KbCursor) Corners(g.Grid, g.HoverX, g.HoverY, 0.057f, 0.03f, 0.28f, 3f, Pal.Accent);
         if (live) DrawDoomed(g);
-        DrawWires(g);
+        DrawWires(g); DrawLedges(g);
         foreach (var u in g.Players) if (u.DugIn && u.Alive && !CutAway(g.Grid, u.X)) DrawParapet(g, u);
     }
 

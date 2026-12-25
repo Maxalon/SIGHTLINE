@@ -31,7 +31,8 @@ public static partial class Mission
     {
         if (!Storeys.Act2 && Storeys.Tower == 0) return 0;
         if (!Storeys.Enabled || !Heights.Enabled || !Rooms || !RoomObjectives || !Edges.Enabled) return 0;
-        if (mission < TowerFrom || mission >= Run.MaxMissions || obj == Objective.Defend) return 0;
+        if (mission >= Run.MaxMissions) return !Storeys.RoofFinale || !Game.FinaleStages || obj != Objective.Decapitate ? 0 : Storeys.Tower > 0 ? Math.Clamp(Storeys.Tower, TowerLow, TowerHigh) : RoofFloors;
+        if (mission < TowerFrom || obj == Objective.Defend) return 0;
         if (Storeys.Tower > 0) return Math.Clamp(Storeys.Tower, 3, TowerHigh);
         // taller later in the run, when there are the pods to be on the floors; it does not make a mission harder (docs/TOWER.md)
         return TowerLow + (mission > 5 ? 1 : 0) + (int)(Util.Hash3(seed, 0x70E, mission) & 1);
@@ -54,7 +55,12 @@ public static partial class Mission
     // Rooms: capitals are rooms behind HIGH walls, 'r' and 'p' open roof, '~' a hole with a rail round it, ':' a
     // hole without one. Stuff: o low, # high, B barrel. Openings as in a Shell. Glass: windows out of every four
     // stretches of outside wall. What every deck has (stairwell, balcony, where the ways arrive) is added by Lay.
-    sealed record Deck(string Name, int Glass, (int x, int y) Seat, string[] Rooms, string[] Stuff, string Openings);
+    sealed record Deck(string Name, int Glass, (int x, int y) Seat, string[] Rooms, string[] Stuff, string Openings)
+    {
+        /// How far it reaches past the house on the west and on the east, and on the north; and its raised ground (src/Mission.Roof.cs).
+        public (int x, int y) Out;
+        public string[] Raise;
+    }
 
     static readonly Deck Lobby = new("LOBBY", 2, (8, 5), new[] {
         "AAAAAAAAAAAAAAAA",
@@ -265,20 +271,21 @@ public static partial class Mission
     };
 
     /// Which decks a tower is made of, from the ground up.
-    static List<Deck> Decks(int key, int n)
+    static List<Deck> Decks(int key, int n, bool finale = false)
     {
         var mid = Enumerable.Range(0, Middles.Length).OrderBy(i => Util.Hash3(key, 0x3DEC, i)).Take(Math.Max(1, n - 3)).Select(i => Middles[i]).ToList();
         // a hole is worth something with a floor to look down on, so one with a hole goes over one without
         for (int i = 1; i < mid.Count; i++) if (Holed(mid[i - 1]) && !Holed(mid[i])) (mid[i - 1], mid[i]) = (mid[i], mid[i - 1]);
-        var all = new List<Deck> { Lobby }; all.AddRange(mid); all.Add(Vault); all.Add(Storeys.NearPad ? RoofPad : Roof);
+        var all = new List<Deck> { Lobby }; all.AddRange(mid); all.Add(Vault); all.Add(finale ? Helideck : Storeys.NearPad ? RoofPad : Roof);
         return n < 4 ? new() { Lobby, Vault, all[^1] } : all;
     }
     /// What is wrong with the decks as they are written. For TOWERTEST.
     public static IEnumerable<string> DeckTrouble()
     {
-        foreach (var d in Middles.Append(Lobby).Append(Vault).Append(Roof).Append(RoofPad))
+        foreach (var d in Middles.Append(Lobby).Append(Vault).Append(Roof).Append(RoofPad).Append(Helideck))
         {
-            if (d.Rooms.Length != TowerD || d.Stuff.Length != TowerD || d.Rooms.Concat(d.Stuff).Any(r => r.Length != TowerW)) yield return $"{d.Name} is not {TowerW}x{TowerD}";
+            int w = TowerW + 2 * d.Out.x, h = TowerD + d.Out.y;
+            if (d.Rooms.Length != h || d.Stuff.Length != h || d.Raise is { } up && up.Length != h || d.Rooms.Concat(d.Stuff).Concat(d.Raise ?? d.Stuff).Any(r => r.Length != w)) yield return $"{d.Name} is not {w}x{h}";
             else if (d.Rooms[d.Seat.y][d.Seat.x] is '~' or ':') yield return $"{d.Name}: the seat is over a hole";
         }
     }
@@ -289,8 +296,8 @@ public static partial class Mission
     {
         int key = (int)(Util.Hash3(seed, mission, redeploy ? 0x70B : 0x70A) & 0x7fffffff);
         int turn = (int)(Util.Hash3(key, 0xF11B, 0) & 1);
-        var decks = Decks(key, n); n = decks.Count;
-        var floors = new List<Site>(); var rungs = Rungs(n, turn);
+        var decks = Decks(key, n, mission >= Run.MaxMissions); n = decks.Count;
+        _raised.Clear(); var floors = new List<Site>(); var rungs = Rungs(n, turn);
         for (int f = 0; f < n; f++)
         {
             var s = Lay(decks[f], f, n, ((f + turn) & 1) != 0, key, f > 0 ? rungs[f - 1] : -1, rungs[f]);
@@ -331,15 +338,16 @@ public static partial class Mission
     /// column `from` of the front, the one up stands at column `rung`, on a balcony of three tiles.
     static Site Lay(Deck d, int f, int n, bool flip, int key, int from, int rung)
     {
-        const int w = TowerW, h = TowerD + 1;
-        int x0 = f == 0 ? TowerX : TowerBoardW + 1 + (f - 1) * (w + 1), y0 = TowerY;
-        var s = new Site { Main = true, Name = d.Name, X = x0, Y = y0, W = w, H = h, Plan = new char[w, h] };
+        // `ox`, `oy`: where the house's own corner is on this deck. Only the finale's roof reaches past it
+        var (ox, oy) = d.Out; int w = TowerW + 2 * ox, deep = TowerD + oy, h = deep + 1;
+        int x0 = f == 0 ? TowerX : TowerBoardW + 1 + (f - 1) * (TowerW + 1), y0 = TowerY - oy;
+        var s = new Site { Main = true, Name = d.Name, X = x0, Y = y0, W = w, H = h, Out = ox, Plan = new char[w, h] };
         bool roof = f == n - 1, ground = f == 0; var raw = new char[w, h]; var stuff = new char[w, h];
-        for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) { raw[x, y] = y < TowerD ? d.Rooms[y][x] : ' '; stuff[x, y] = y < TowerD ? d.Stuff[y][x] : '.'; }
-        if (!ground) { raw[0, 0] = raw[1, 0] = 'S'; raw[2, 0] = raw[3, 0] = '!'; }
+        for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) { raw[x, y] = y < deep ? d.Rooms[y][x] : ' '; stuff[x, y] = y < deep ? d.Stuff[y][x] : '.'; }
+        if (!ground) { raw[ox, oy] = raw[ox + 1, oy] = 'S'; raw[ox + 2, oy] = raw[ox + 3, oy] = '!'; }
         if (!roof) { raw[11, 0] = raw[12, 0] = raw[13, 0] = 'U'; }
         int Fx(int x) => flip ? w - 1 - x : x;
-        int step = (rung < 8) == RunsOn(f, n) ? 1 : -1, foot = Fx(rung), door = Fx(rung + step), last = Fx(rung + step * 2), land = Fx(Math.Max(0, from));
+        int step = (rung < 8) == RunsOn(f, n) ? 1 : -1, foot = Fx(rung + ox), door = Fx(rung + step + ox), last = Fx(rung + step * 2 + ox), land = Fx(Math.Max(0, from) + ox);
         if (!roof && !ground) raw[foot, TowerD] = raw[door, TowerD] = raw[last, TowerD] = 'b';
 
         char R(int x, int y) => x < 0 || y < 0 || x >= w || y >= h ? ' ' : raw[x, y];
@@ -360,7 +368,7 @@ public static partial class Mission
         for (int y = 0; y < h; y++) for (int x = 0; x <= w; x++) Wall(true, x, y, R(x - 1, y), R(x, y));
         for (int x = 0; x < w; x++) for (int y = 0; y <= h; y++) Wall(false, x, y, R(x, y - 1), R(x, y));
 
-        string ways = (ground ? "" : $" 1,0E. 1,0S+ {land},10S.") + (roof ? "" : " 11,0W+") + (ground || roof ? "" : $" {door},10S+");
+        string ways = (ground ? "" : $" {ox + 1},{oy}E. {ox + 1},{oy}S+ {land},{deep - 1}S.") + (roof ? "" : " 11,0W+") + (ground || roof ? "" : $" {door},10S+");
         foreach (var o in (d.Openings + ways).Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             int comma = o.IndexOf(','); char side = o[^2], kind = o[^1];
@@ -386,12 +394,15 @@ public static partial class Mission
                 s.Doors.Add((x0 + Fx(i.x), y0 + i.y, x0 + (flip ? w - 1 - u.x : u.x), y0 + u.y));
             }
         // furniture stands clear of the seat, of every door and of the ways up and down
-        var keep = new HashSet<(int, int)> { d.Seat, (11, 0), (12, 0), (13, 0), (1, 0), (1, 1), (10, 0), (land, 10), (land, 9), (door, 10), (foot, 10) };
+        var keep = new HashSet<(int, int)> { d.Seat, (11, 0), (12, 0), (13, 0), (ox + 1, oy), (ox + 1, oy + 1), (10, 0), (land, deep - 1), (land, deep - 2), (door, deep - 1), (foot, deep - 1) };
         foreach (var (dx, dy) in Four) keep.Add((d.Seat.x + dx, d.Seat.y + dy));
         foreach (var ((v, x, y), k) in kinds) if (k is EdgeKind.Door or EdgeKind.None) { keep.Add((x, y)); keep.Add(v ? (x - 1, y) : (x, y - 1)); }
         for (int x = 0; x < w; x++) for (int y = 0; y < h; y++)
             if (stuff[x, y] != '.' && Solid(raw[x, y]) && raw[x, y] != 'p' && !keep.Contains((x, y)) && Util.Hash3(key + f, x * 16 + y, 0x0DD) % 100 >= 10)
                 _stuff[(x0 + Fx(x), y0 + y)] = stuff[x, y];
+        if (d.Raise != null)
+            for (int x = 0; x < w; x++) for (int y = 0; y < deep; y++)
+                if (d.Raise[y][x] is var c && c != '.') { _raised[(x0 + Fx(x), y0 + y)] = !flip ? c : c == '>' ? '<' : c == '<' ? '>' : c; if (c != '1') _stuff.Remove((x0 + Fx(x), y0 + y)); }
         return s;
     }
     /// The furniture of the tower being planned, by atlas tile. Read by StampTower in the same build.
@@ -430,7 +441,7 @@ public static partial class Mission
         {
             if (s != ground)
             {
-                int rx = g.AddStorey(TowerX, TowerW, (wx, y) => s.Contains(wx - TowerX + s.X, y));
+                int rx = g.AddStorey(TowerX - s.Out, s.W, (wx, y) => s.Contains(wx - TowerX + s.Out + s.X, y));
                 if (rx != s.X) throw new InvalidOperationException($"the floor lies at {rx}, planned at {s.X}");
             }
             foreach (var (v, x, y, k) in s.Edges) if (v) g.SetEdgeV(x, y, k); else g.SetEdgeH(x, y, k);
@@ -449,6 +460,7 @@ public static partial class Mission
     static void RaiseTower(Grid g, Site ground, HashSet<(int x, int y)> taken)
     {
         foreach (var s in ground.Floors) RaiseStair(g, s, taken);
+        RaisePad(g);
     }
 
     /// The last word on the finished building: every tile of it can be walked to and away from, and so it can with

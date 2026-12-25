@@ -206,6 +206,7 @@ public class ShoveAnim : Anim
     bool _moves;                // destination is clear -> the target slides
     int _tx, _ty;               // destination tile (only used when _moves)
     int _fall;                  // levels it drops on the way (src/Levels.cs)
+    bool _deadly;               // all the way down, on the finale's roof (src/Game.Roof.cs)
     Vector2 _from, _to;
     float _t;
     const float Dur = 0.16f;    // a quick, punchy slam
@@ -223,6 +224,9 @@ public class ShoveAnim : Anim
         if (!Target.Alive) { _moves = false; _from = _to = Target.Pos; return; }
 
         _moves = g.Grid.Push(Target.X, Target.Y, Dx, Dy, out _fall, out _tx, out _ty) && !g.IsOccupiedByOther(_tx, _ty, Target);
+        _deadly = _fall > 0 && Shover.Team != Target.Team && g.Deadly(_fall);
+        bool caught = _deadly && g.WardCatches(Target, _fall);
+        if (_deadly) _moves = !caught;                      // whoever stands at the bottom does not hold anybody up
 
         // being shoved always breaks the target's set stance (it's caught off balance).
         Target.OnOverwatch = false;
@@ -237,6 +241,7 @@ public class ShoveAnim : Anim
         g.Fx.AddShake(3f);
         g.AddHitStop(0.03f);
 
+        if (caught) { g.FallToDeath(Target); return; }        // down to its next mark, and the ward is back: it is still on the edge
         if (_moves)
         {
             // dust kicked along the slide path
@@ -285,6 +290,7 @@ public class ShoveAnim : Anim
             Target.X = _tx; Target.Y = _ty;
             Target.Pos = _to;
             // a squadmate is let down by hand; anybody else lands, and a fall alone never kills
+            if (_deadly) { g.FallToDeath(Target); return true; }
             if (_fall > 0 && Shover.Team != Target.Team && Target.Hp > 1)
                 g.EnvDamage(Target, Math.Min(_fall, Target.Hp - 1), "FALL", Pal.RGBA(255, 210, 150));
             g.OnUnitEnteredTile(Target);     // bleed/overwatch checks fire on the new tile, like any move

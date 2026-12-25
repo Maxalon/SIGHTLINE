@@ -153,7 +153,7 @@ public partial class Game
                     map = Grid.CostMap(post.x, post.y, null, out _, 99999, toward: true); lead = e;
                 }
                 int budget = b.Noise != null ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
-                var cost = Grid.CostMap(e.X, e.Y, (x, y) => Taken(x, y, e) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);
+                bool home = OnItsRoof(e); var cost = Grid.CostMap(e.X, e.Y, (x, y) => Taken(x, y, e) || home && OffRoof(x) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);
                 (int x, int y) best = (e.X, e.Y); float bs = map[e.X, e.Y] < 0 ? float.MaxValue : map[e.X, e.Y] + 1;
                 for (int x = Grid.Slab != null ? 0 : Math.Max(0, e.X - budget); x <= (Grid.Slab != null ? Grid.AW - 1 : Math.Min(Grid.W - 1, e.X + budget)); x++) for (int y = Math.Max(0, e.Y - budget); y <= Math.Min(Grid.H - 1, e.Y + budget); y++)
                 {

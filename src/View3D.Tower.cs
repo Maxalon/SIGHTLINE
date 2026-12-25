@@ -206,7 +206,9 @@ public static partial class View3D
         // a place in the world, along the screen: the building's own width fills the row
         float yaw = YawDeg * MathF.PI / 180f; var right = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw)); var back = new Vector2(-MathF.Sin(yaw), -MathF.Cos(yaw));
         var mid = new Vector2(house.X + house.W * 0.5f, house.Y + Mission.TowerD * 0.5f);
-        float half = MathF.Abs(right.X) * house.W * 0.5f + MathF.Abs(right.Y) * Mission.TowerD * 0.5f, deep = MathF.Abs(back.X) * house.W * 0.5f + MathF.Abs(back.Y) * Mission.TowerD * 0.5f;
+        // the finale's roof reaches past the house, and the row is as wide as the widest floor
+        float Half(Mission.Site s) => MathF.Abs(right.X) * s.W * 0.5f + MathF.Abs(right.Y) * (Mission.TowerD * 0.5f + s.Out);
+        float half = Half(floors[^1]), deep = MathF.Abs(back.X) * floors[^1].W * 0.5f + MathF.Abs(back.Y) * (Mission.TowerD * 0.5f + floors[^1].Out);
         float x0 = r.X + 34f, x1 = r.X + r.Width - 10f, xm = (x0 + x1) * 0.5f, px = (x1 - x0) * 0.5f / half;
         float U(float wx, float wy) => xm + Vector2.Dot(new Vector2(wx, wy) - mid, right) * px;
         float Deep(float wx, float wy) => Util.Clamp(Vector2.Dot(new Vector2(wx, wy) - mid, back) / deep, -1f, 1f);
@@ -220,15 +222,15 @@ public static partial class View3D
             if (on) Raylib.DrawRectangleRec(new Rectangle(q.X + 2, q.Y, 3, q.Height), Pal.Accent);
             Cfg.Text(f == 0 ? "G" : f == Atlas.Top ? "RF" : $"{f}", new Vector2(q.X + 11, q.Y + 11), 14, 1f, on ? Pal.Accent : Pal.Mix(Pal.Txt, Pal.TxtDim, 0.4f));
             // the slab, open where the middle of the floor is, and the two outer walls
-            var ink = Fade(on ? Pal.Friend : Pal.TxtDim, on ? 0.95f : 0.75f); float yb = Base(f), lo = xm - half * px, hi = xm + half * px;
+            var ink = Fade(on ? Pal.Friend : Pal.TxtDim, on ? 0.95f : 0.75f); float yb = Base(f), own = Half(floors[f]), lo = xm - own * px, hi = xm + own * px;
             if (f == 0) Raylib.DrawRectangleRec(new Rectangle(q.X + 30, yb, q.X + q.Width - 4 - (q.X + 30), 2), ink);
             else
             {
                 const int Cuts = 32; var s = floors[f];
                 for (int i = 0; i < Cuts; i++)
                 {
-                    float t = (i + 0.5f) / Cuts * 2f - 1f; var at = mid + right * (t * half);
-                    int cx = (int)MathF.Floor(at.X) - house.X + s.X, cy = (int)MathF.Floor(at.Y);
+                    float t = (i + 0.5f) / Cuts * 2f - 1f; var at = mid + right * (t * own);
+                    int cx = (int)MathF.Floor(at.X) - house.X + s.X + s.Out, cy = (int)MathF.Floor(at.Y);
                     if (cy >= house.Y && cy < house.Y + Mission.TowerD && !s.Contains(cx, cy)) continue;
                     Raylib.DrawRectangleRec(new Rectangle(lo + (hi - lo) * i / Cuts, yb, (hi - lo) / Cuts + 0.6f, 2), ink);
                 }

@@ -299,6 +299,7 @@ public static partial class Ai
         Func<int, int, bool> blocked = reserved == null
             ? (x, y) => g.IsOccupiedByOther(x, y, e)
             : (x, y) => g.IsOccupiedByOther(x, y, e) || reserved.Contains((x, y));
+        if (g.OnItsRoof(e)) { var free = blocked; blocked = (x, y) => g.OffRoof(x) || free(x, y); }     // no way of its goes down and up again
         var cost = g.Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
 
         // gather reachable tiles incl. current position
@@ -655,6 +656,7 @@ public static partial class Ai
         if (e.Answer == AnswerKind.Wall && !e.HasShieldArc && !routing) reach = ByTheShield(g, e, reach);
         if (e.Cls == "DOORMAN" && !routing && g.WireLive(e)) reach = ByTheWire(g, e, reach);
         if (e.Answer == AnswerKind.Aid && e.Cls != "MEDIC" && reserved != null) reach = ByTheMedic(g, e, reach);
+        if (g.RoofPost(e) is { } post) marchMap = post;
         bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
 
         foreach (var (tx, ty, c) in reach)
@@ -815,6 +817,7 @@ public static partial class Ai
             if (holdPull > 0 && g.InHold(tx, ty)) score += holdPull;      // stand on the ground they came to take
             if (holdPull > HoldPull) score -= Util.TileDist(tx, ty, g.MainSite.Seat.x, g.MainSite.Seat.y) * 4f;   // against its own urge to back off
             score += Heights.Worth(g.Grid, tx, ty) * 14;               // seize the high ground
+            score += g.LedgeWorth(e, tx, ty, actionsToReach < 2 && (Shoves(e) || g.KeepsRoof(e)), players);
             if (cover.Flanked) score -= 25;
             score -= actionsToReach * 6;                         // prefer cheaper moves slightly
             if (g.Grid.IsFire(tx, ty)) score -= 60;              // never voluntarily stand in fire (hazards)
@@ -1225,9 +1228,8 @@ public static partial class Ai
         if (plan.ShoveTarget == null && plan.SapTile == null && !plan.Grenade && !plan.UseItem
             && plan.MoveActions < 2)
         {
-            bool rusher = e.Cls == "BERSERKER" || e.Cls == "BRUISER" || e.Cls == "HUNTER"
-                          || Combat.MissionFaction == Faction.Legion;
-            if (rusher)
+            bool rusher = Shoves(e);
+            if (rusher || g.KeepsRoof(e))
             {
                 foreach (var p in players)   // FUL-7: the filtered list — never shove a downed body
                 {
@@ -1237,9 +1239,9 @@ public static partial class Ai
                     int sdx = Util.Dir(bestTile.x, p.X), sdy = Math.Sign(p.Y - bestTile.y);
                     var (nx, ny) = g.Grid.Beside(p.X, p.Y, sdx, sdy);
                     // off a roof or down a bluff: two damage, its watch and its ground, whatever its cover
-                    if (g.Grid.Levels && g.Grid.Push(p.X, p.Y, sdx, sdy, out int fall) && fall >= 2 && !g.IsOccupiedByOther(nx, ny, p))
+                    if (g.Grid.Levels && g.Grid.Push(p.X, p.Y, sdx, sdy, out int fall) && fall >= (rusher ? 2 : Heights.Max + 1) && (!g.IsOccupiedByOther(nx, ny, p) || g.Deadly(fall)))
                     { plan.ShoveTarget = p; plan.ShootTarget = null; break; }
-                    if (cur.Level == 0) continue;                                  // already exposed -> just shoot it
+                    if (!rusher || cur.Level == 0) continue;                       // already exposed -> just shoot it
                     bool inb = g.Grid.InBounds(nx, ny);
                     bool slides = inb && g.Grid.Push(p.X, p.Y, sdx, sdy, out _)
                                   && g.Grid.GetCover(nx, ny, bestTile.x, bestTile.y).Level < cur.Level;  // shove exposes it

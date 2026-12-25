@@ -31,19 +31,21 @@ public partial class Game
     public bool LiftOn => _lift >= 0;
     public int LiftLeft => Math.Max(0, _lift);
     /// How many rounds the count loses if this turn ends as it stands.
-    public int LiftCost => RelayLit && !_litNew ? LiftBurn : 1;
+    public int LiftCost => RelayLit && !_litNew && _litGrace == 0 ? LiftBurn : 1;
+    int _litGrace;               // the finale on the roof: rounds that still count once, because the way to the relay is a floor or two longer
     public bool ItLeft => _lift == 0;
     /// The relay that burns the next time the ward comes back, -1 when none will, and the HP that brings it back.
     public int NextRelay => Relight && StagedFinale && !RelayStage && !RelayLit && _wardBacks < WardBack && _firstCut >= 0 ? (_firstCut + _wardBacks) % SabotageSites.Count : -1;
     public int NextMark => Hvt == null || _wardBacks >= WardBack ? 0 : Math.Max(1, Hvt.MaxHp * (WardBack - _wardBacks) / (WardBack + 1));
-    public string RelayName(int i) => i < 0 || SabotageSites.Count < 2 ? "RELAY" : SabotageSites[i].y <= SabotageSites[1 - i].y ? "NORTH RELAY" : "SOUTH RELAY";
+    public string RelayName(int i) => i < 0 || SabotageSites.Count < 2 ? "RELAY" : RoofFight ? $"{FloorWord(Grid.FloorAt(SabotageSites[i].x))} RELAY" : SabotageSites[i].y <= SabotageSites[1 - i].y ? "NORTH RELAY" : "SOUTH RELAY";
 
-    void ClearRelight() { _firstCut = _lit = _lift = -1; _litNew = false; _call = (-1, -1); RelaysRecut = 0; }
+    void ClearRelight() { _firstCut = _lit = _lift = -1; _litNew = false; _litGrace = 0; _call = (-1, -1); RelaysRecut = 0; }
 
     /// RECRUIT has three rounds more: a first squad does not know yet that somebody has to wait at the relay.
     public static int LiftFor(int heat) => LiftRounds + (Heat.IsRecruit(heat) ? LiftRecruit : 0);
 
-    void StartLift() { if (Relight) { _lift = LiftFor(_run?.HeatLevel ?? 0); HearCall(); } }
+    int LiftHere => LiftFor(_run?.HeatLevel ?? 0) + (RoofFight ? RoofLift : 0);
+    void StartLift() { if (Relight) { _lift = LiftHere; HearCall(); } }
 
     /// With CallFrom rounds left the lift homes in on the boss, and that gives its place away at the start of every round:
     /// nobody runs out of rounds against a target they cannot find. The tile is marked, the boss itself is not drawn.
@@ -59,7 +61,7 @@ public partial class Game
     void LightRelay()
     {
         int i = NextRelay; if (i < 0) return;
-        _lit = i; _litNew = true; SabotageBlown.Remove(i);
+        _lit = i; _litNew = true; _litGrace = RoofFight ? RoofGrace : 0; SabotageBlown.Remove(i);
         ShowBanner($"THE WARD IS BACK - THE {RelayName(i)} BURNS", true, Audio.CueFor(Audio.GameEvent.Contact));
         BannerSub = "cut it next turn to hurt the target again";
         var at = Util.TileCenter(SabotageSites[i].x, SabotageSites[i].y);
@@ -70,13 +72,13 @@ public partial class Game
     void LiftTurn()
     {
         if (_lift <= 0) return;
-        _lift = Math.Max(0, _lift - LiftCost); _litNew = false;
+        _lift = Math.Max(0, _lift - LiftCost); if (RelayLit && !_litNew && _litGrace > 0) _litGrace--; _litNew = false;
         if (_lift == 0) return;                                     // CheckEnd reads it
         HearCall();
         if (RelayLit)
         {
             ShowBanner($"CUT THE {RelayName(_lit)}", true, Audio.CueFor(Audio.GameEvent.Reinforce));
-            BannerSub = $"its lift: {Rounds(_lift)} - each round it burns counts {(LiftBurn == 2 ? "twice" : LiftBurn + " times")}";
+            BannerSub = $"its lift: {Rounds(_lift)} - {(_litGrace > 0 ? "from the next round on" : "each round")} it burns counts {(LiftBurn == 2 ? "twice" : LiftBurn + " times")}";
         }
         else if (_lift <= 2) { ShowBanner(_lift == 1 ? "LAST ROUND" : "ITS LIFT IS CLOSE", true, Audio.CueFor(Audio.GameEvent.Reinforce)); BannerSub = _lift == 1 ? "kill it now, or it is gone" : "2 rounds left"; }
     }
@@ -131,10 +133,10 @@ public partial class Game
     string LastTry => SecondTryLeft ? "" : " This is the last try.";
 
     /// The briefing's and the hover card's sentence about stage 2.
-    string LiftLine => $"Then it calls a lift: {LiftFor(_run?.HeatLevel ?? 0)} rounds to kill it." + (WardBack > 0 ? $" {(WardBack == 1 ? "Once" : WardBack == 2 ? "Twice" : WardBack + " times")} on the way down a relay burns again. Cut it: until then nothing hurts the target, and rounds count {(LiftBurn == 2 ? "double" : LiftBurn + " times")}." : "") + LastTry;
+    string LiftLine => $"Then it calls a lift: {LiftHere} rounds to kill it." + (WardBack > 0 ? $" {(WardBack == 1 ? "Once" : WardBack == 2 ? "Twice" : WardBack + " times")} on the way down a relay burns again. Cut it: until then nothing hurts the target, and {(RoofFight && RoofGrace > 0 ? "from the second round on " : "")}rounds count {(LiftBurn == 2 ? "double" : LiftBurn + " times")}." : "") + LastTry;
     /// The objective line of stage 2, null where the old one stands.
     public string LiftText => !LiftOn ? null : (RelayLit ? _litNew ? $"2/2  {RelayName(_lit)} BURNS" : $"2/2  CUT THE {RelayName(_lit)}" : "2/2  KILL IT") + (LiftLeft == 0 ? "  ITS LIFT IS HERE" : LiftLeft == 1 ? "  LAST ROUND" : $"  LIFT IN {LiftLeft}");
-    public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : $"CUT IT - ROUNDS COUNT x{LiftBurn}" : i == NextRelay ? $"BURNS NEXT, AT {NextMark} HP" : null;
+    public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : _litGrace > 0 ? $"CUT IT - x{LiftBurn} FROM NEXT ROUND" : $"CUT IT - ROUNDS COUNT x{LiftBurn}" : i == NextRelay ? $"BURNS NEXT, AT {NextMark} HP" : null;
 
     // ── the bots ──
 
@@ -157,14 +159,16 @@ public partial class Game
     /// What a squad that has read the briefing does about the relays, before anything else. True when it acted.
     bool RelayOrders()
     {
-        if (!StagedFinale || RelayStage || !Relight) return false;
+        if (!StagedFinale || !Relight || RelayStage && !RoofFight) return false;
         bool Walk(Unit who, int relay) { Selected = who; RecomputeMoveCost(); return TryMoveTowardTile(who, SabotageSites[relay].x, SabotageSites[relay].y); }
         if (RelayLit && !_litNew)
         {
             if (Players.FirstOrDefault(CanHack) is { } near) { Selected = near; DoHack(); return true; }
             var (who, _) = Runner(_lit);
-            return who != null && who.CanAct && Walk(who, _lit);
+            if (who != null && who.CanAct && Walk(who, _lit)) return true;
+            if (!RoofFight) return false;
         }
+        if (RoofFight) return RoofOrders();
         // one soldier waits within reach of the relay that burns next: only the bot that plans thinks of it. A second one
         // waiting at the other relay while this one burns was tried, and costs more shots than it saves rounds
         int next = RelayLit ? _lit : NextRelay;

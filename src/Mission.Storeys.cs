@@ -31,7 +31,9 @@ public static partial class Mission
         public (int x, int y) Goal => GoalUp && Upper != null ? Upper.Goal : Seat;
         public bool OnStair(int x, int y) => Upper != null && ((x, y) == Low || (x, y) == High);
         /// The tile upstairs over one of this place's.
-        public (int x, int y) Over(int x, int y) => (x - X + Upper.X, y);
+        public (int x, int y) Over(int x, int y) => (x - X - Out + Upper.X + Upper.Out, y);
+        /// How many columns this floor starts further west than the house (the finale's roof).
+        public int Out;
     }
 
     static void PlanStorey(List<Site> sites, int gw, int gh, int mission, int key, Objective obj, bool finale, bool holdOut)

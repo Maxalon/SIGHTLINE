@@ -224,7 +224,7 @@ public partial class Game
             case Objective.Rescue:  if (SmartRescue(u))  return; break;
             case Objective.Steal:   if (SmartSteal(u))   return; break;   // B4
             case Objective.Defend:  if (SmartDefend(u))  return; break;
-            case Objective.Decapitate: if (RelayStage && !WardFailing ? SmartSabotage(u) : !RelayStage && !RelayLit && SmartDecapitate(u)) return; break;
+            case Objective.Decapitate: if (RelayStage && !WardFailing ? (ChargeOn ? ChargeStep(u) : SmartSabotage(u)) : !RelayStage && !RelayLit && SmartDecapitate(u)) return; break;
         }
 
         // ELIMINATE (and the combat-clearing fall-through for every other objective):
@@ -852,8 +852,7 @@ public partial class Game
     {
         if (CanHack(u)) { DoHack(); return true; }          // plant the charge
         if (HasStrongShot(u) && TakeBestShot(u)) return true;
-        var site = SabotageSites.Where((s, i) => !SabotageBlown.Contains(i))
-            .OrderBy(s => Util.TileDist(u.X, u.Y, s.x, s.y)).FirstOrDefault();
+        var site = NextCut(u.X, u.Y);
         if (site != default && TryMoveTowardTile(u, site.x, site.y)) return true;
         if (TakeBestShot(u)) return true;
         if (u.Ammo == 0) { DoReload(); return true; }

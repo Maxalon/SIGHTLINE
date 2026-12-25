@@ -34,6 +34,8 @@ public static class Storeys
     public static bool LongLadder = true, Held = true, NearPad = true, AtTheCorner = true;
     /// A body for floors (docs/TOWER.md §9): SIGHTLINE_DOORMAN=0 leaves him out.
     public static bool Doorman = true;
+    /// The last mission of a tower campaign on its roof (docs/TOWER.md section 11). SIGHTLINE_ROOFFINALE=0: on act 1's board.
+    public static bool RoofFinale = true;
 }
 
 /// Where the columns of the live board's floors are. One board is live at a time; a Grid without floors never

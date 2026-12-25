@@ -50,7 +50,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             four to six floors reads, looks tall and is held from the lobby up, behind `SIGHTLINE_ACT=2` / `SIGHTLINE_TOWER=n`
             (`docs/TOWER.md`). One body for floors is in, the PORTER with his live wire (TOWER 9).
             In order: towers as hard as the big boards (they are won 9 points more often, and the PORTER added 5: he costs his pod shots)
-            and DECAPITATE in them; the finale on the roof; the way out after the task (3 turns); the door (ACTS 4).
+            and DECAPITATE in them; the roof finale's difficulty (TOWER 11: it is built; at heat 0 it is won 7 to 13 points too often and a
+            coin toss does as well as a plan; tune it only after the towers before it); one rule for falling off any roof (it kills in the
+            finale only); the way out after the task (3 turns); the door (ACTS 4).
       Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
       squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card
