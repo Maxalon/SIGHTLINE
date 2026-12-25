@@ -148,6 +148,7 @@ and with all ladders shut. What is in the way is cleared. On the 294 towers of t
 
 `SIGHTLINE_TOWERTEST=1`, also in the sweep: 294 towers (4, 5 and 6 floors, 14 seeds, seven objectives):
 
+- the finale on the roof, 30 boards and four whole fights: section 11
 - no tower without the hook; the same number of hostiles as without a tower
 - every tile reached and left three ways (above); every way up present; decks differ; task and exit where section 3 says
 - distance, both-ways sight, no sight through a floor between, no step of more than one floor, muffled noise
@@ -341,3 +342,30 @@ lowest soldier if that is lower, one half by the stair and one by the ladder. Th
 
 **The levers against act 1:** the lift takes two rounds longer (`SIGHTLINE_ROOFLIFT`), a burning relay counts double a round later (`SIGHTLINE_ROOFGRACE`). Both
 pay for the way between a relay and the roof.
+
+**The numbers.** One mission replayed from the same campaign saves (slots 100 to 179 of the bot `search`, 71 saves at heat 0 and 54 at heat 4), five floors, against act 1's
+finale on the same saves. Five bots with one rule each for who waits at a relay, the same shooting and the same prices; *charge* goes to the roof before it cuts anything.
+
+| | heat 0: won | median turns | heat 4: won | median turns |
+|---|---|---|---|---|
+| act 1's finale | 81.7 ±4.5 (284) | 7 | 81.9 ±5.1 (216) | 8 |
+| split | 94.4 ±3.1 (213) | 9 | 85.2 ±5.5 (162) | 9 |
+| together | 88.3 ±4.3 (213) | 9 | 74.1 ±6.7 (162) | 10 |
+| one keeper (*plan*) | 93.9 ±3.2 (213) | 9 | 84.0 ±5.7 (162) | 10 |
+| charge | 93.0 ±3.4 (213) | 11 | 80.2 ±6.1 (162) | 12 |
+| random | 91.1 ±3.8 (213) | 9 | 77.2 ±6.5 (162) | 10 |
+
+The bars were set before: won within 6 points of act 1, at most 1.3 times as long, the two plans within 10 points of each other. **Length holds for the plans** (*charge* is longer). **The wins do not**: at heat 0 the roof is
+too easy (+13 and +7), at heat 4 *split* is within (+3) and *together* is not (-8). The plans are 6 points apart at heat 0, and 11 at heat 4, which misses that bar too. The ± is for independent missions; replays of one save are not, so
+the true margin is wider. Two reworks were allowed and used: more on the roof and fewer below, then the later double count, the reserve from the bottom and the shorter lift. The first try had *together* 25 points behind.
+
+**Open.** (1) Heat 0 too easy: the lift is the lever, its second extra round is worth 6 to 9 points to both plans (slots 0 to 19). (2) Charging the roof is not punished: while the boss is warded it is only
+one gun. (3) A coin toss does nearly as well as a plan at heat 0. (4) Nobody has won it by hand. (5) Two parts of the fight were seen by hand, and not
+in one go: the climb, both relays and the first rounds against the boss with a new squad, and a shove over the edge, the ward's return and the burning relay from a staged start.
+
+With four floors *plan* won 67 of 71 at heat 0 and *random* 44 of 54 at heat 4, with six 64 of 71 and 38 of 54; a tower of three is built with four. No timeout and no exception in 2,196 fights.
+A frame on the roof costs no more than on floor 3 of an ordinary tower (85.7 and 83.9 s of CPU for 800 frames, against 102.2 and 89.4; two runs each, before the last fix of the boss's movement).
+
+**What is tested** (`SIGHTLINE_TOWERTEST`): who gets a roof; both relays, the start and the boss where they belong; nobody shut in; six gaps that go all the way down; the force plus the reserve equals act 1's; a shove
+over the edge kills a soldier and a hostile, the ward holds or catches the boss, and without it the boss dies; the skylight kills nobody; the reserve comes unseen, once, from below; the boss stays up;
+and four fights saved at every turn and loaded at the first six and the last, some with a relay burning or the reserve on its way, each once without the switches, and played on to the same state at every turn.
