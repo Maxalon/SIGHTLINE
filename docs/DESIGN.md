@@ -1815,15 +1815,16 @@ at the draft with a price each, one a run, against STANDARD and the old contract
 
 ## 5.9 A mission never stands still (decided 2026-12-24)
 
-Numbers and the thirteen cases: `docs/measurements/leftovers-2026-12/README.md`. Code: `src/Game.Unstick.cs`.
+Numbers and the cases: `docs/measurements/leftovers-2026-12/README.md`. Code: `src/Game.Unstick.cs`.
 
 **Ground that is fought over is looked over.** On a DEFEND a soldier hidden from every hostile could contest the ground for ever: hostiles
 that stood on it waited, because nobody told them a soldier was there. The game's own rule says it, the count stands still. Now a hostile on
 the ground searches the nearest part of it, or next to it, that no hostile sees. A player could have stalled there for nothing
 (`SIGHTLINE_HOLDSEARCH=0` restores it).
 
-**The asset is never the cork.** It follows the front of the squad and stops behind it, which in a dead end is the only way out. When a soldier with
-actions left has no way past it, it makes room. It also slipped into the evac zone only while no hostile anywhere on the board was on overwatch;
+**The asset is never the cork.** It follows the front of the squad and stops behind it, which in a dead end is the only way out. When a soldier
+has no way past it, it makes room. This could lock a player in for good: the soldier cannot swap places with it, and it only moved when the soldier did.
+It also stood still for ever when the front soldier had no free tile beside them; now it walks to the zone itself. It also slipped into the evac zone only while no hostile anywhere on the board was on overwatch;
 now only a watch that covers the way there stops it (`SIGHTLINE_LEASHROOM=0`).
 
 **Not changed, because it is a question of pace and not a dead end:** with every hostile dead and no clock (EVAC, RESCUE, STEAL), a squad with a
