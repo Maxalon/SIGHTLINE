@@ -153,7 +153,9 @@ and with all ladders shut. What is in the way is cleared. On the 294 towers of t
 - on every floor: the pointer finds the tile the picture shows; section rows; the building does not move on screen
 - the climb, 72 towers with and without it: same number of hostiles, the ground floor and the floor of the task held, nobody within
   alert range of the landing, the ladders as in section 3, a shorter way to the task, each switch takes back its own thing
-- six missions saved at every turn, 24 of the saves (all with the squad upstairs) loaded into a game that had been playing something else,
+- the PORTER, 168 towers with and without him: the same bodies but one, none outside a tower, never the target; what the wire costs and whom, that it burns
+  out, when it is dead; the move range round it and through it; an unseen one stops the walk and is not given away; never back to a way he gave up
+- six missions saved at every turn, 24 of the saves (nearly all with the squad upstairs) loaded into a game that had been playing something else,
   about 190 turns compared by rules hash; one save of each mission is loaded without the switch and plays on the same
 
 It does not click or press keys. The handlers were read; the section's click is one line in `Game.cs` before the action bar's.
@@ -230,46 +232,68 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 4. **The lowest corner of the building can lie under the action bar** on the upper floors. No tile of the floor in view does, as the camera frames it.
 5. **Crowded badges.** Soldiers side by side behind a wall overlap each other's badges, and the flag of the task can lie over them.
 6. **A fall from the roof into the street does not kill.** The rule says so; it will look wrong the first time.
-7. **Nobody has played it.** Every judgement here is from screenshots and bots, which obey neither the scan layer nor the camera.
-8. In act 2 a DEFEND node is still an ordinary big board.
+7. **The PORTER makes a tower easier** by about 5 points (section 9), and the choice he asks for is small.
+8. **Hardly anybody has played it.** One fight with real clicks, four floors, up to the kill of the PORTER on floor 1 and not to the end of the mission. It found a
+   crash no bot could: a turn ended with the pointer over a path. The rest is judged from screenshots and bots, which obey neither the scan layer nor the camera.
+9. In act 2 a DEFEND node is still an ordinary big board.
 
 ## 8. Next steps
 
 1. Play one by hand: `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal` starts it at once and leaves the saved run alone. Without
    `SIGHTLINE_OBJ` mission 5 may be a DEFEND, which is no tower. Nothing waits for it.
 2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way. Not tried in the round of 2026-12-25.
-3. Bodies the floors ask for: one that **drops through holes** and climbs outside; one that **holds a stair** (a shield on the landing); one that
-   **shoots up and down an atrium**; a **watcher** that ends the muffling between floors while it lives.
+3. Bodies the floors ask for: one is in, one was dropped (section 9). The PORTER needs teeth: with him a tower is easier.
 4. A finale on top: the boss on the roof and its ward's relays on two floors below, so that the squad splits or climbs twice.
    It needs a larger roof with real cover, waves up both ways, and a rule for falling off the roof. The finale is locked out of towers today.
 5. DEFEND as "hold the stairs": one floor, two ways up, waves from below.
 
-## 9. Two bodies for floors
+## 9. A body for floors
 
-Towers only. Each takes the place of a body the force already has; the number of hostiles stays the same.
-Code: `src/Game.TowerBodies.cs`, `src/Ai.TowerBodies.cs`, `src/Mission.TowerBodies.cs`, `src/View3D.TowerBodies.cs`.
+Towers only. He takes the place of a body the force already has on the floor under the roof; the number of hostiles stays the same.
+Code: `src/Game.TowerBodies.cs`, `src/Ai.TowerBodies.cs`, `src/Mission.TowerBodies.cs`, `src/View3D.TowerBodies.cs`, the bots in `src/Game.BotTower.cs`.
+About three towers in four have one: where that floor holds nobody plain enough to replace, it stays as it was.
 
 **PORTER, a DOORMAN** (`SIGHTLINE_DOORMAN=0` leaves him out)
 
-- *Question:* which way do you take to the next floor?
-- *Does:* he puts a live wire on ONE way between two floors, a stair or a ladder, and stands by it. Whoever of the squad passes it, up or down,
-  takes 3 damage (never the last hit point), and it is loud. He wires the way nearest to where his pod last saw or heard you.
-  A way he has given up he never wires again. The wire is dead while he is dead, pinned, dazed or further than 5 tiles away.
-- *Seen before:* the wire hangs on the way itself, from below and from above, with its price on the sign; in the section the way is red.
-  He can only change it in his own turn, so a wire you see holds for your whole turn.
-- *Replies:* the other way (longer); one soldier pays, and shoots him from behind, and the rest walk free; pin or daze him; let him hear you
-  at one way and send the others up the other.
+- *Question:* which way do you take to the next floor, and who goes first?
+- *Does:* he keeps a live wire on ONE way between two floors. The first soldier who passes, up or down, takes 3 damage (never the last hit
+  point), it is loud, and the wire is burnt out: whoever follows walks free. With nobody in his sights he watches the other way. He moves the
+  wire to where his pod last saw or heard you, never back to a way he gave up. It is dead while he is dead, pinned, dazed or more than 5 tiles off.
+- *Seen before:* barbs across the way and a sign, `LIVE -3`, from below and from above; in the section the way is red with a cross; a walk through
+  it is drawn red and says so. He only changes it in his own turn. The move range goes round a wire you know of wherever it can. One you have not
+  seen stops the walk in front of it, and nothing on the picture gives it away before.
+- *Replies:* the other way (longer, and he may be watching it); one pays and the rest walk free; pin, daze or kill him.
 - *Why act 1 does not ask it:* there a held lane can be walked round in a few steps. Only between floors are there two or three ways and no more.
 
-**HOOK, a ROPER** (`SIGHTLINE_ROPER=0` leaves him out)
+**Numbers** (five floors, missions 3 to 9 without DEFEND, 110 slots a cell from 62000, 95% intervals). The bots all pay the true price.
 
-- *Question:* where in the room do you end your turn, and who is alone up there?
-- *Does:* he climbs outside. One turn he hangs a rope outside a window or an open edge of your floor; the next he comes in there, and
-  takes hold of a soldier who stands within 2 tiles of it: both go down the rope to the floor below, 2 damage (never the last hit point).
-  Nobody there: he is in the room, with his gun.
-- *Seen before:* the rope hangs outside the window for a whole turn of yours, the tiles in his reach are marked, the section has the rope.
-- *Replies:* step out of his reach; or stay and watch the window: he comes in over that tile, and overwatch fires first; or shoot him on his perch.
-- *Why act 1 does not ask it:* nobody there comes in where there is no door, and nobody takes a soldier away from the squad.
+| | n | wins | turns | DECAPITATE |
+|---|---|---|---|---|
+| heat 0, without him | 880 | 82.4% ±2.5 | 11.18 | 95 of 150 |
+| heat 0, with him | 906 | 87.0% ±2.2 | 11.25 | 103 of 146 |
+| heat 4, without him | 836 | 72.0% ±3.0 | 11.56 | 66 of 150 |
+| heat 4, with him | 879 | 77.1% ±2.8 | 11.34 | 85 of 158 |
+
+| reply, with him | heat 0 | heat 4 |
+|---|---|---|
+| ignores the wire | 86.4% (912) | 74.9% (865) |
+| always round it | 87.4% (912) | 78.0% (898) |
+| round or through, by a hash of the mission | 89.3% (908) | 77.3% (887) |
+| weighs it (the default) | 87.0% (906) | 77.1% (879) |
+
+In a tower that has him the wire hits 0.6 times (in half of them at least once), moves 0.7 to 0.8 times, and he watches the other way in one of five.
+
+**He makes a tower easier, not harder:** +4.6 ±3.3 points at heat 0, +5.1 ±4.1 at heat 4. Why is not measured. A guess: a turn spent on a wire is a turn
+without a shot, and he replaces somebody who would have shot.
+
+*Is there a choice?* The reply dealt by a hash, laid side by side. First form (every soldier pays, no watch on the other way): going round won
+5.0 ±2.9 points more often (1705 and 1701 missions), so it was always right. Reworked once, to the rules above, on fresh slots (2535 and 2594):
+wins +0.2 ±2.3, going round keeps 1.3 ±0.8 hit points more, walking through saves 0.31 ±0.24 turns. A real choice, and a small one.
+
+**Dropped: HOOK, a ROPER.** He hung a rope outside a window near a soldier, came in there the turn after, and took somebody within 2 tiles down to the
+next floor. After one rework (a hit shakes him off; the one he takes lands dazed under his gun) the reply was dealt by a hash, 2565 times: hit points
+dealt less lost over two turns, against ignoring the rope: stepping back -0.7 ±1.9, watching the window -0.05 ±1.9. Nothing the player did about him mattered.
+The code is in the history before "ROPER dropped".
 
 **Considered and left out:** a gun over an atrium (only 7 of 10 towers with five floors have a hole, and it is a sniper with a different view);
 a watcher who carries noise through floors (you would have to be told about a hostile nobody has seen, and the only reply is "kill it first");
