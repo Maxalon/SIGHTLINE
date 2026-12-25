@@ -1127,6 +1127,7 @@ public partial class Game
                                  finale ? Run.FinaleKitClause(kf) : null);
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
         if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
+        if (finale && RoofFight) BriefLines = BriefLines.Append(EdgeBrief).ToArray();
         if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); }
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
@@ -2563,7 +2564,7 @@ public partial class Game
             {
                 var kf = Combat.MissionFaction;
                 ShowBanner($"FINALE - KILL THE {Run.FinaleBossName(kf).ToUpperInvariant()}{BiomeMechTag()}", true, Audio.CueFor(Audio.GameEvent.Contact));
-                BannerSub = RelayStage ? "it is warded: cut both relays, then it can be hurt" : Run.FinaleKitClause(kf);
+                BannerSub = RoofFight ? "it is on the roof, and warded: cut both relays on the way up" : RelayStage ? "it is warded: cut both relays, then it can be hurt" : Run.FinaleKitClause(kf);
             }
             else ShowBanner($"MISSION {n} - {Biome.Name}{BiomeMechTag()}{facTag}", false);
             StartTutorialMaybe();   // first-run onboarding is a campaign-only feature
@@ -3918,7 +3919,7 @@ public partial class Game
     /// (the VIP/captive dies instantly — mission-shape semantics; enemies rout, not bleed), and
     /// only ONCE per soldier per mission — the anti-revive-tank rule.
     bool CanGoDown(Unit d)
-        => d.Team == Team.Player && !d.IsVip && !d.Downed && !d.WasDownedThisMission;
+        => d.Team == Team.Player && !d.IsVip && !d.Downed && !d.WasDownedThisMission && d != _falling;
 
     /// A soldier drops: Hp 0 but ALIVE, 3 turns on the squad's clock. Deliberately NOT fired here:
     /// Fallen/Memorial, _missionKia/KIA stamp/DeathFlash, SecondaryFailed (NoLosses), Stats.RecordKill,

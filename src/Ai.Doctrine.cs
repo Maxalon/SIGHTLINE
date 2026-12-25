@@ -17,6 +17,8 @@ public static partial class Ai
     /// further soldier with a loaded gun, range, sight and no cover in the way.
     public static bool AllGuns = true;
     const float GunPrice = 9f;
+    /// Who shoves a soldier out of cover: the rushers, and everybody of the Legion.
+    internal static bool Shoves(Unit e) => e.Cls is "BERSERKER" or "BRUISER" or "HUNTER" || Combat.MissionFaction == Faction.Legion;
     internal static bool AcceptsFire(Unit e) => e.RagesTwice || e.Cls is "BERSERKER" or "HOUND" or "DRONE" or "STRIKER";
 
     static float OtherGuns(Game g, List<Unit> players, Unit nearest, int tx, int ty)

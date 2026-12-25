@@ -29,7 +29,7 @@ public static class Replay
             for (int m = ms[0]; m <= ms[^1]; m++)
             {
                 string file = Path.Combine(f[0], Name(heat, slot, m)); if (!File.Exists(file)) continue;
-                for (int r = 0; r < reps; r++) Console.WriteLine($"REPLAY slot {slot} heat {heat} m {m} rep {r} {Game.ReplayMission(SaveGame.FromText(File.ReadAllText(file)), m, 60000 + slot * 100 + m * 10 + r, policy, obj)}");
+                for (int r = 0; r < reps; r++) { Game.RoofSalt = r; Console.WriteLine($"REPLAY slot {slot} heat {heat} m {m} rep {r} {Game.ReplayMission(SaveGame.FromText(File.ReadAllText(file)), m, 60000 + slot * 100 + m * 10 + r, policy, obj)}"); }
             }
     }
 }

@@ -62,6 +62,9 @@ public partial class Game
             case Objective.Hack: plan.Terminal = goal; plan.ArenaTerminal = true; break;
             case Objective.Rescue: case Objective.Steal: plan.Captive = goal; plan.ArenaCaptive = true; break;
             case Objective.Sabotage: foreach (int f in Mission.ChargeFloors(all.Count)) plan.Sabotage.Add(all[f].Seat); plan.ArenaSabotage = true; break;
+            case Objective.Decapitate when FinaleHunt:
+                _relays = true; foreach (int f in Mission.RelayFloors(all.Count)) plan.Sabotage.Add(all[f].Seat);
+                plan.ArenaSabotage = true; break;
         }
         plan.Evac.AddRange(all[^1].Pad()); plan.ArenaEvac = true;
         return plan;
@@ -71,6 +74,7 @@ public partial class Game
     string TowerBrief()
     {
         if (!Atlas.Tall || MainSite is not { Tower: true }) return null;
+        if (RoofFight) return RoofBrief();
         static string Name(int f) => f == 0 ? "the ground floor" : f == Atlas.Top ? "the roof" : $"floor {f}";
         string On(int x) => Name(Grid.FloorAt(x));
         string task = HasTerminal ? $"The terminal is on {On(Terminal.x)}" : HasLoot ? $"What you came for is on {On(LootTile.x)}" : HasHvt && Hvt != null ? $"The target is on {On(Hvt.X)}"
@@ -104,7 +108,7 @@ public partial class Game
 
     void TakeJobs()
     {
-        _jobs.Clear(); _posts.Clear();
+        _jobs.Clear(); _posts.Clear(); TakeReserve();
         if (Players.FirstOrDefault(p => !p.IsVip) is { } lead) _dropped = (lead.X, lead.Y);
         if (Sites.Count == 0) return;
         foreach (var (k, v) in Mission.PodJobs) _jobs[k] = v;
@@ -212,7 +216,7 @@ public partial class Game
         foreach (var (x0, x1) in Atlas.Tall ? Grid.Pages().Select(p => (p.x0, p.x1)) : new[] { (0, Grid.AW) })
         for (int y = 0; y <= Grid.H; y++)
         {
-            if (x0 > 0 && (y < Mission.TowerY || y > Mission.TowerY + Mission.TowerD + 1)) continue;
+            if (x0 > 0 && (y < Mission.TowerY - (MainSite?.Floors.Last().Out ?? 0) || y > Mission.TowerY + Mission.TowerD + 1)) continue;
             for (int x = x0; x < x1; x++) sb.Append(' ').Append(EH(Grid.EdgeHAt(x, y)));
             sb.Append('\n'); if (y == Grid.H) break;
             for (int x = x0; x < x1; x++) sb.Append(EV(Grid.EdgeVAt(x, y))).Append(Tile(x, y) is ' ' ? (SiteAt(x, y) != null ? ',' : ' ') : Tile(x, y));

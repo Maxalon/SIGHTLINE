@@ -549,7 +549,7 @@ public static class Program
         // =0 restores the board without them, exactly. They need SIGHTLINE_HEIGHT.
         string storeysEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STOREYS");
         if (storeysEnv == "1") Storeys.Enabled = true; else if (storeysEnv == "0") Storeys.Enabled = false;
-        // SIGHTLINE_ACT=2: from mission 3 on every mission but DEFEND and the finale is a building of 4 to 6 floors
+        // SIGHTLINE_ACT=2: from mission 3 on every mission but DEFEND is a building of 4 to 6 floors
         // (src/Mission.Tower.cs, docs/TOWER.md). SIGHTLINE_TOWER=<3..6>: the same, always with this many floors.
         Storeys.Act2 = Environment.GetEnvironmentVariable("SIGHTLINE_ACT") == "2";
         Storeys.Tower = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TOWER"), out int towerFloors) && towerFloors > 0 ? towerFloors : 0;
@@ -563,6 +563,11 @@ public static class Program
         Storeys.NearPad = Environment.GetEnvironmentVariable("SIGHTLINE_TOWEREXIT") != "0";
         // SIGHTLINE_DOORMAN=0: a tower without the body that wires a way between two floors.
         Storeys.Doorman = Environment.GetEnvironmentVariable("SIGHTLINE_DOORMAN") != "0";
+        // SIGHTLINE_ROOFFINALE=0: the last mission of a tower campaign is on act 1's board (src/Mission.Roof.cs, src/Game.Roof.cs).
+        Storeys.RoofFinale = Environment.GetEnvironmentVariable("SIGHTLINE_ROOFFINALE") != "0";
+        // SIGHTLINE_BOTROOF: how a bot plays it: plan, split, together, charge, random.
+        if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTROOF"), true, out Game.RoofWay botRoof)) Game.BotRoof = botRoof;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFLIFT"), out int roofLift)) Game.RoofLift = roofLift;
         // SIGHTLINE_BOTDOOR: what a bot does about his wire (src/Game.BotTower.cs): plan, ignore, usual, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTDOOR"), true, out Game.BotWay botDoor)) Game.BotDoor = botDoor;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
