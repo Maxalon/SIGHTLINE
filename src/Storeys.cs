@@ -15,11 +15,19 @@ namespace Sightline;
 //   DOWN     the same way, or over an open edge
 //   SIGHT    out of a window or an open edge; the floor itself stops it, except down the stairwell
 //   BLASTS   stay on their floor
-//   DISTANCE is measured on the map; two tiles on different floors are never nearer than 2
+//   DISTANCE is measured on the map; two tiles on different floors are never nearer than 2 for each floor between
+//
+// More than one upper floor (a TOWER, src/Mission.Tower.cs): floor f is level 2f, and three lines are added. Each
+// needs two floors to lie between two tiles, so none of them can be met on a board with one:
+//   DOWN     on foot one floor at a time: a drop of more than Heights.Max levels is a fall, never a step
+//   SIGHT    any floor that lies between two people, or over the way, hides them from each other
+//   SOUND    a floor swallows Atlas.Muffle tiles of it (this one is asked for by Atlas.Tall)
 public static class Storeys
 {
     public static bool Enabled = true;
     public const int LevelsPerFloor = 2;
+    /// SIGHTLINE_ACT=2: missions are towers (src/Mission.Tower.cs). SIGHTLINE_TOWER=<n>: with this many floors.
+    public static bool Act2; public static int Tower;
 }
 
 /// Where the columns of the live board's floors are. One board is live at a time; a Grid without floors never
@@ -35,6 +43,17 @@ public static class Atlas
     public static int Floor(int x) => x < From || x >= FloorOf.Length ? 0 : FloorOf[x];
     /// From one tile to another in the world, east positive.
     public static int Dx(int x0, int x1) => X(x1) - X(x0);
+    /// How many floors lie between two tiles.
+    public static int Apart(int x0, int x1) => Math.Abs(Floor(x0) - Floor(x1));
+
+    /// A building with more than one floor over the ground.
+    public static bool Tall => Top >= 2;
+    /// The highest floor there is.
+    public static int Top => FloorOf.Length > 0 ? FloorOf[^1] : 0;
+    /// How many tiles of earshot one floor of a tall building costs.
+    public const int Muffle = 7;
+    /// How far a noise has to travel: the distance, and what the floors between swallow.
+    public static float Ear(int ax, int ay, int bx, int by) => Util.TileDist(ax, ay, bx, by) + (Tall ? Muffle * Apart(ax, bx) : 0);
 
     public static void Clear() { From = int.MaxValue; Shift = Array.Empty<int>(); FloorOf = Array.Empty<byte>(); }
     public static void Set(int from, int[] shift, byte[] floorOf) { From = from; Shift = shift; FloorOf = floorOf; }
@@ -45,7 +64,7 @@ public partial class Grid
     /// The width of the whole atlas: the board, and every floor behind it.
     public int AW = Cfg.GridW;
     public bool[,] Slab;          // [AW, H]: this atlas tile is part of an upper floor. Null: no floors
-    public int[,] Up;             // [AW, H]: the atlas column of the floor right over this tile, 0 = open sky
+    public int[,] Up;             // [AW, H]: the atlas column of the next floor over this tile, 0 = open sky
     int[] _shift; byte[] _floorOf;
 
     public int FloorAt(int x) => Slab == null ? 0 : Atlas.Floor(x);
@@ -74,6 +93,22 @@ public partial class Grid
         Atlas.Set(W, _shift, _floorOf);
         return rx;
     }
+
+    /// The next floor of a tower, over the world tiles `has` accepts in the columns wx..wx+w-1. Unlike AddFloor's
+    /// it may span a hole in the floor below: `Up` then leads from what is there to stand on straight to it.
+    public int AddStorey(int wx, int w, Func<int, int, bool> has)
+    {
+        int rx = AW + 1, f = (_floorOf == null ? 0 : _floorOf[AW - 1]) + 1;
+        Resize(rx + w);
+        for (int l = 0; l < w; l++) { _shift[rx + l] = rx - wx; _floorOf[rx + l] = (byte)f; }
+        Atlas.Set(W, _shift, _floorOf);
+        for (int l = 0; l < w; l++) for (int y = 0; y < H; y++)
+            if (InBounds(wx + l, y) && has(wx + l, y)) { var u = Under(wx + l, y, f - 1); Slab[rx + l, y] = true; Up[u.x, y] = rx + l; }
+        return rx;
+    }
+
+    /// The column of the floor DIRECTLY over a tile, 0 where the next one is higher up or there is none.
+    public int Over(int x, int y) => Up[x, y] is var u && u > 0 && _floorOf[u] == FloorAt(x) + 1 ? u : 0;
 
     /// The board, then every floor: its columns, how far they lie from the world's, and which floor it is.
     public IEnumerable<(int x0, int x1, int shift, int floor)> Pages()
@@ -114,7 +149,7 @@ public partial class Grid
     public (int x, int y) Under(int wx, int y, int floor)
     {
         int x = wx;
-        for (int f = 0; f < floor && Slab != null && InBounds(x, y) && Up[x, y] > 0; f++) x = Up[x, y];
+        for (int f = 0; f < floor && Slab != null && InBounds(x, y) && Up[x, y] is var u && u > 0 && _floorOf[u] <= floor; f++) x = u;
         return (x, y);
     }
 
@@ -124,7 +159,7 @@ public partial class Grid
     {
         if (Slab == null) return (-1, -1);
         int nx = x + dx, ny = y + dy;
-        if (InBounds(nx, ny)) return Up[x, y] == 0 && Up[nx, ny] > 0 ? (Up[nx, ny], ny) : (-1, -1);
+        if (InBounds(nx, ny)) return Over(x, y) == 0 && Over(nx, ny) is var o && o > 0 ? (o, ny) : (-1, -1);
         int f = FloorAt(x);
         if (f == 0) return (-1, -1);
         var t = Under(Atlas.X(x) + dx, ny, f - 1);
@@ -163,7 +198,7 @@ public partial class Grid
         }
         bool Stops((int x, int y) t) => InBounds(t.x, t.y)
             && (LevelAt(t.x, t.y) >= wall || Tiles[t.x, t.y] == TileType.HighCover && h0 < LevelAt(t.x, t.y) + 2 || IsVapor(t.x, t.y));
-        bool edges = AnyEdges && Edges.Enabled;
+        bool edges = AnyEdges && Edges.Enabled, deep = top - FloorAt(x1) >= 2;
         bool Shut((int x, int y) a, (int x, int y) b) => edges && Edges.BlocksSight(FloorAt(a.x) == FloorAt(b.x) ? EdgeBetween(a.x, a.y, b.x, b.y) : RimEdge(a.x, a.y, b.x, b.y));
         int dx = Math.Abs(w1 - w0), dy = Math.Abs(y1 - y0), sx = w0 < w1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx - dy;
         if (dx == 0 && dy == 0) return x0 == x1;
@@ -175,6 +210,7 @@ public partial class Grid
             int nx = stepX ? cx + sx : cx, ny = stepY ? cy + sy : cy;
             var to = On(nx, ny); bool last = nx == w1 && ny == y1;
             if (last && to != end) return false;                   // it lies under a floor the line runs over
+            if (deep && FloorAt(to.x) != top && Up[to.x, to.y] is var over && over > 0 && _floorOf[over] < top) return false;   // a floor between the two
             if (stepX && stepY)
             {
                 if (!pointBlank)

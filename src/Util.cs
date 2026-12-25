@@ -450,16 +450,16 @@ public static class Util
     /// Which way tile column b lies from a in the world: -1, 0 or 1.
     public static int Dir(int a, int b) => Math.Sign(Atlas.Dx(a, b));
 
-    /// Every distance in tiles is one of these two: measured on the map, and never under 2 between floors.
+    /// Every distance in tiles is one of these two: measured on the map, and never under 2 for each floor between.
     public static int   ChebyDist(int ax, int ay, int bx, int by)
     {
         int dx = Atlas.Dx(ax, bx), d = Math.Max(Math.Abs(dx), Math.Abs(ay - by));
-        return Atlas.Floor(ax) == Atlas.Floor(bx) ? d : Math.Max(2, d);
+        return Atlas.Floor(ax) == Atlas.Floor(bx) ? d : Math.Max(2 * Atlas.Apart(ax, bx), d);
     }
     public static float TileDist(int ax, int ay, int bx, int by)
     {
         int dx = Atlas.Dx(ax, bx); float d = MathF.Sqrt(dx * dx + (ay - by) * (ay - by));
-        return Atlas.Floor(ax) == Atlas.Floor(bx) ? d : MathF.Max(2f, d);
+        return Atlas.Floor(ax) == Atlas.Floor(bx) ? d : MathF.Max(2f * Atlas.Apart(ax, bx), d);
     }
 
     // easings

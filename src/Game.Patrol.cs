@@ -92,7 +92,7 @@ public partial class Game
         foreach (var (pod, b) in _beats)
         {
             int ear = Job(pod) == Mission.PodRole.Reaction ? ReactHear : HearShot;
-            if (b.Holds || !Enemies.Any(e => e.Alive && !e.Active && e.PodId == pod && Util.TileDist(e.X, e.Y, x, y) <= ear)) continue;
+            if (b.Holds || !Enemies.Any(e => e.Alive && !e.Active && e.PodId == pod && Atlas.Ear(e.X, e.Y, x, y) <= ear)) continue;
             if (b.Noise == null)
             {
                 AiTele.Add("patrol.heard");

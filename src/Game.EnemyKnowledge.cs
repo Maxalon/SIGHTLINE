@@ -106,7 +106,7 @@ public partial class Game
         if (only == int.MinValue) PatrolHear(x, y);
         if (!AiFog || by == null) return;
         _loud = (by, x, y, _turnCount, only != int.MinValue ? only : target, only != int.MinValue);
-        foreach (int pod in Enemies.Where(e => e.Alive && e.Active && (only == int.MinValue ? Util.TileDist(e.X, e.Y, x, y) <= HearShot : e.PodId == only))
+        foreach (int pod in Enemies.Where(e => e.Alive && e.Active && (only == int.MinValue ? Atlas.Ear(e.X, e.Y, x, y) <= HearShot : e.PodId == only))
                      .Select(e => e.PodId).Distinct().ToList())
             Learn(pod, by, x, y);
     }
@@ -117,7 +117,7 @@ public partial class Game
     void LearnFromNoise(int pod)
     {
         if (!AiFog || _loud.by == null || !_loud.by.Alive || _loud.turn != _turnCount || Mind(pod).Seen.Count > 0) return;
-        if (pod == _loud.target || (!_loud.quiet && Enemies.Any(e => e.Alive && e.PodId == pod && Util.TileDist(e.X, e.Y, _loud.x, _loud.y) <= HearShot)))
+        if (pod == _loud.target || (!_loud.quiet && Enemies.Any(e => e.Alive && e.PodId == pod && Atlas.Ear(e.X, e.Y, _loud.x, _loud.y) <= HearShot)))
             Learn(pod, _loud.by, _loud.x, _loud.y);
     }
 
@@ -133,7 +133,7 @@ public partial class Game
             foreach (var (other, them) in pods)
             {
                 if (other == pod || Mind(other).InSight.Count > 0
-                    || !units.Any(a => them.Any(b => Util.TileDist(a.X, a.Y, b.X, b.Y) <= RadioRange))) continue;
+                    || !units.Any(a => them.Any(b => Atlas.Ear(a.X, a.Y, b.X, b.Y) <= RadioRange))) continue;
                 bool news = Mind(other).Seen.Count == 0;
                 foreach (var p in Mind(pod).InSight.ToList()) Learn(other, p, p.X, p.Y);
                 if (news && Vision.Shows(units[0])) Fx.PopText(units[0].Pos + new Vector2(0, -44), "CONTACT REPORT", Pal.Suspect, 15f);
