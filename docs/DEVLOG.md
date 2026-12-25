@@ -21261,3 +21261,24 @@ each soldier; units on other floors are smaller; live wires are in the log. **Bo
 **Left:** six quiet turns of climbing past two empty floors. The way out is tense for one or two turns and then empty by hand; the bots say 14 to 25% quiet turns, and only RESCUE ends in long ones.
 
 **Not checked:** a newcomer, six floors, the new badges on an act 1 board as a picture, the ELIMINATE to its end.
+
+## THE SECOND TRY OF THE ROOF FINALE IS A CHANCE (2026-12-25, program item 7e, base `64b9fccd`, merged over the hand play)
+
+**Finding:** a second try failed because of who was left, not because of wounds or the bot's plan. The roof kills more soldiers on the first try than act 1's finale (2.2 come back after an
+escape, 4.3 there) and wipes are three times as common; the recruits then met the whole force again.
+
+**Changed:** on the second try the boss has two of its guard at most, both on the roof. Nobody holds the relays, nobody comes from below (`SIGHTLINE_ROOFSECOND=0`: the whole force).
+One new append-only save field, `FinaleGuard`. "The dead stay dead" was tried first and gave 25%, nothing after a wipe.
+
+| | before | after |
+|---|---|---|
+| second tries won, heat 4, fresh slots (140, three times each) | 12% (8 to 18) | 37% (30 to 46) |
+| second tries won, heat 0, fresh slots (67, three times each) | 37% (26 to 48) | 66% (54 to 79) |
+| whole campaigns, heat 4, n 320 | 50.6% | 53.8%, paired +3.1 ±1.9 (act 1: 65) |
+| whole campaigns, heat 0, n 320 | 78.4% | 80.6%, paired +2.2 ±1.6 (act 1: 82) |
+
+First tries and act 1 are the same, campaign by campaign. The average hides two cases: at heat 4 an escape is followed by a win in 63%, a wipe in 9% (act 1: 10%).
+
+**Both acts:** a tile that only a squadmate keeps out of reach says who is in the way; FIRE with nobody to shoot at says so, and the click after it does not walk the soldier off.
+
+**Not checked:** a second try played through by hand; heats other than 0 and 4; an older build on a new save.

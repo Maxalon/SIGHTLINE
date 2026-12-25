@@ -719,6 +719,7 @@ public partial class Run
     // moment the checkpoint fires, so a SECOND wipe is a real loss. Persisted (append-only DTO field;
     // old saves default false). Reset in Start().
     public bool CheckpointUsed;
+    public int FinaleGuard;                   // the second try of the finale on the roof: 1 + how many of its guard are left with the boss. 0: no second try
     public int HeatLevel;                     // chosen difficulty (Heat.Min..Heat.Max; -1 = RECRUIT); persisted in the run save
     public List<string> Fallen = new();       // names of KIA soldiers
     // Run-end MEMORIAL (presentation only): a richer KIA record (full identity + rank/class/
@@ -1416,7 +1417,7 @@ public partial class Run
         Mission = 0;
         Intel = 0;
         LastFailed = false; MissionsLost = 0;
-        CheckpointUsed = false;   // the one-time REINFORCEMENTS redeploy is fresh each run
+        CheckpointUsed = false; FinaleGuard = 0;   // the one-time REINFORCEMENTS redeploy is fresh each run
         Fallen.Clear();
         Report.Clear();
         PendingPerks.Clear();

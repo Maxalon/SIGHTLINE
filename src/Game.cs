@@ -2207,6 +2207,7 @@ public partial class Game
         // no Util.Rng draw occurs in SetupMission before the Build call, so the moved roll is the
         // first draw of mission setup either way.
         Mission.DeckSeed = _run != null ? _run.MapSeed : 0;
+        Mission.RoofGuard = (_run?.FinaleGuard ?? 0) - 1;
         bool wantEvac = Objective == Objective.Evac || Objective == Objective.Escort || Objective == Objective.Rescue
                         || Objective == Objective.Steal;   // B4
         var plan = Mission.PlanBoard(n,
@@ -4824,12 +4825,15 @@ public partial class Game
         Stats.EndVerbMission(Players);
         Stats.EndMission(false, _turnCount, 0, Enemies.Count(e => !e.Alive), Stats.MissionRedeployed);
 
+        FallBack();
+        Replay.Second(_run, $"wipe kept {kept.Count} left 0 killed {Enemies.Count(e => !e.Alive)} of {Enemies.Count + HeldBack} turns {_turnCount} boss {Hvt?.Hp ?? 0}");
         // Intel, heat, and map position are untouched. Restart THIS mission from its start (the same
         // setup the normal flow uses; it re-checkpoints the save). SetupMission sets its own
         // MISSION banner, so override it AFTER with the reinforcements telegraph.
         SetupMission(_run.Mission);
         ShowBanner("REINFORCEMENTS DEPLOYED - hold the line.", true, Audio.CueFor(Audio.GameEvent.Reinforce));
-        if (kept.Count > 0) BannerSub = kept.Count == 1 ? $"{kept[0].Name} got out and is back with them"
+        if (GuardLeft is { } left) { BannerSub = $"{left}. Last try"; BannerMax = BannerTimer = 4f; }
+        else if (kept.Count > 0) BannerSub = kept.Count == 1 ? $"{kept[0].Name} got out and is back with them"
                                                         : $"{kept.Count} soldiers who got out are back with them";
         return true;
     }
@@ -5288,6 +5292,28 @@ public partial class Game
         return Players.Where(p => p.CanAct).OrderBy(p => p == after ? -1 : Math.Abs(Grid.FloorAt(p.X) - f)).FirstOrDefault();
     }
 
+    /// The squadmate who stands where the selected soldier has to pass to reach this tile this turn: with everybody out of the way it could be
+    /// reached, and the first one met on that walk is the answer. Null: nobody is in the way, or it is too far in any case.
+    public Unit InTheWay(int x, int y)
+    {
+        if (Selected is not { CanAct: true } s || MoveCost == null || MoveCost[x, y] >= 0 || KnownOccupied(x, y, s)) return null;
+        var key = (s, s.X, s.Y, s.ActionsLeft, x, y, Players.Aggregate(17, (h, p) => h * 31 + p.X * 64 + p.Y + (p.Alive ? 7 : 0)));
+        if (key == _wayKey) return _wayWho;
+        _wayKey = key; _wayWho = null;
+        Unit Mate(int tx, int ty) => Players.FirstOrDefault(p => p != s && p.Alive && p.CarriedBy == null && (p.X, p.Y) == (tx, ty));
+        var cost = Grid.CostMap(s.X, s.Y, (tx, ty) => Mate(tx, ty) == null && KnownOccupied(tx, ty, s), out var from, s.MoveBudget * 2, CanTraverse(s));
+        if (cost[x, y] < 0 || s.ActionsLeft < 2 && cost[x, y] > s.MoveBudget) return null;
+        (int x, int y) t = (x, y), next = t;
+        for (; t != (s.X, s.Y) && t.x >= 0; next = t, t = from[t.x, t.y])
+            if (Mate(t.x, t.y) is { } who)      // the last one found is the first one met
+            {
+                var b = from[t.x, t.y]; _wayWho = who;
+                BlocksLadder = Grid.LevelStep(b.Item1, b.Item2, t.x, t.y) == Heights.LadderCost || Grid.LevelStep(t.x, t.y, next.x, next.y) == Heights.LadderCost;
+            }
+        return _wayWho;
+    }
+    (Unit, int, int, int, int, int, int) _wayKey; Unit _wayWho; public bool BlocksLadder;
+
     void RecomputeMoveCost()
     {
         using var _t = Truth();
@@ -5515,7 +5541,7 @@ public partial class Game
         // keys
         if (Raylib.IsKeyPressed(KeyboardKey.Enter)) { RequestEndTurn(); return; }
         if (Raylib.IsKeyPressed(KeyboardKey.Tab)) CycleSelection();
-        if (Raylib.IsKeyPressed(KeyboardKey.One)) ToggleAim();
+        if (Raylib.IsKeyPressed(KeyboardKey.One)) { if (AimMode || Selected == null || !Selected.CanAct || Selected.Ammo > 0 && HasAnyTarget(Selected)) ToggleAim(); else NoShot(); }
         if (Raylib.IsKeyPressed(KeyboardKey.Two)) DoAction("overwatch");
         if (Raylib.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
         if (Raylib.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
@@ -5597,6 +5623,7 @@ public partial class Game
         if (Selected != null && Selected.CanAct && MoveCost != null &&
             Grid.IsFloor(hx, hy) && MoveCost[hx, hy] > 0)
         {
+            if (Raylib.GetTime() < _noShotUntil) { _noShotUntil = 0; return; }
             if (Selected.IsVip) _vipSentOn = true;
             IssueMove(hx, hy);
         }
@@ -5985,6 +6012,13 @@ public partial class Game
         _autoCamManual = false;      // asking for the next soldier is asking to see them
         ClearModes();
         Audio.Play("select");
+    }
+
+    double _noShotUntil;     // FIRE was pressed with nothing to fire at: a click meant for a target is not an order to walk there
+    void NoShot()
+    {
+        ClearModes(); _noShotUntil = Raylib.GetTime() + 1.5;
+        Fx.PopText(Selected.Pos + new Vector2(0, -34), Selected.Ammo <= 0 ? "RELOAD FIRST" : "NO TARGET FROM HERE", Pal.Accent, 18f);
     }
 
     // FIRE: enter aim mode. TEMPO: the shot is 1 action and does NOT end the turn (one shot/turn).

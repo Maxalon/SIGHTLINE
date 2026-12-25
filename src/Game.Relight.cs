@@ -120,9 +120,12 @@ public partial class Game
         PayNothing();
         _run.DebriefSurvivors();
         FillSeats(_run.Deployed.Count, _run.TakenCallsigns(), bestXp);
+        FallBack();
+        Replay.Second(_run, $"escape kept {kept} left {bleeding.Count} killed {Enemies.Count(e => !e.Alive)} of {Enemies.Count + HeldBack} turns {_turnCount} boss {Hvt?.Hp ?? 0}");
         SetupMission(_run.Mission);
         ShowBanner("IT GOT AWAY - ONE MORE TRY", true, Audio.CueFor(Audio.GameEvent.Reinforce));
-        BannerSub = $"{(kept == 1 ? "1 soldier is" : kept + " soldiers are")} still with you" + (bleeding.Count > 0 ? $", {bleeding.Count} left behind" : "") + ". The next time it gets away the run is over";
+        BannerSub = GuardLeft is { } left ? $"{kept} still with you{(bleeding.Count > 0 ? $", {bleeding.Count} left behind" : "")}. {left}. Last try"
+            : $"{(kept == 1 ? "1 soldier is" : kept + " soldiers are")} still with you" + (bleeding.Count > 0 ? $", {bleeding.Count} left behind" : "") + ". The next time it gets away the run is over";
         BannerMax = BannerTimer = 4f;      // two lines that matter, on a board that is new
         return true;
     }

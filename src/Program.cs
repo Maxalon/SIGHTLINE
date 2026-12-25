@@ -582,6 +582,8 @@ public static class Program
         Storeys.RelayAtLadder = Environment.GetEnvironmentVariable("SIGHTLINE_ROOFRELAY") != "0";
         // SIGHTLINE_ROOFGUARD=0: two are held back even if that leaves one guard for two relays.
         Storeys.BothGuarded = Environment.GetEnvironmentVariable("SIGHTLINE_ROOFGUARD") != "0";
+        // SIGHTLINE_ROOFSECOND=0: the second try of the roof finale meets the whole force again.
+        Storeys.GuardFellBack = Environment.GetEnvironmentVariable("SIGHTLINE_ROOFSECOND") != "0";
         // SIGHTLINE_BOTROOF: how a bot plays it: plan, split, together, charge, random, blind.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTROOF"), true, out Game.RoofWay botRoof)) Game.BotRoof = botRoof;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFLIFT"), out int roofLift)) Game.RoofLift = roofLift;
@@ -604,6 +606,7 @@ public static class Program
         if (answersEnv == "1") Answers.On = true; else if (answersEnv == "0") Answers.On = false;
         Answers.StatBump = Environment.GetEnvironmentVariable("SIGHTLINE_STATBUMP") == "1";
         Game.StallDump = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STALLDUMP"), out int stallDump) ? stallDump : 0;
+        Replay.SnapSecond = Environment.GetEnvironmentVariable("SIGHTLINE_SNAP2") is { Length: > 0 } snap2 ? snap2 : null;
         Replay.SnapDir = Environment.GetEnvironmentVariable("SIGHTLINE_SNAPDIR") is { Length: > 0 } snapDir ? snapDir : null;
         PowerProbe.On = Environment.GetEnvironmentVariable("SIGHTLINE_POWERTEST") == "1";
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_POWERHP"), out int powHp) && powHp > 0) PowerProbe.Tougher = powHp;      // on a SIGHTLINE_BALANCE batch: src/Game.Power.cs

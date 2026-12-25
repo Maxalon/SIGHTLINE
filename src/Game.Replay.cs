@@ -20,6 +20,18 @@ public static class Replay
         if (!File.Exists(f)) { Directory.CreateDirectory(SnapDir); File.WriteAllText(f, SaveGame.Text(run)); }
     }
 
+    /// SIGHTLINE_SNAP2=dir: also the run as the second try of a finale starts, one file a second try, and a line on how the first ended.
+    /// Played with SIGHTLINE_REPLAY=dir:10 like any other: what is replayed is then the second try.
+    public static string SnapSecond;
+    public static void Second(Run run, string how)
+    {
+        if (SnapSecond == null || Stats.Slot < 0 && _slot < 0 || run.Mission != Run.MaxMissions) return;
+        int slot = (_slot < 0 ? Stats.Slot : _slot) * 10 + Game.RoofSalt; Directory.CreateDirectory(SnapSecond);
+        File.WriteAllText(Path.Combine(SnapSecond, Name(run.StartHeat, slot, run.Mission)), SaveGame.Text(run));
+        Console.WriteLine($"SECOND slot {slot} heat {run.StartHeat} {how} squad {string.Join(",", run.Squad.Where(u => !u.Benched).Select(u => $"{u.Rank}/{u.Hp}/{u.MaxHp}/{u.Xp}"))}");
+    }
+    static int _slot = -1;
+
     public static void Play(string spec, int heat, int from, int count, string policy)
     {
         SnapDir = null;
@@ -29,7 +41,7 @@ public static class Replay
             for (int m = ms[0]; m <= ms[^1]; m++)
             {
                 string file = Path.Combine(f[0], Name(heat, slot, m)); if (!File.Exists(file)) continue;
-                for (int r = 0; r < reps; r++) { Game.RoofSalt = r; Console.WriteLine($"REPLAY slot {slot} heat {heat} m {m} rep {r} {Game.ReplayMission(SaveGame.FromText(File.ReadAllText(file)), m, 60000 + slot * 100 + m * 10 + r, policy, obj)}"); }
+                for (int r = 0; r < reps; r++) { Game.RoofSalt = r; _slot = slot; Console.WriteLine($"REPLAY slot {slot} heat {heat} m {m} rep {r} {Game.ReplayMission(SaveGame.FromText(File.ReadAllText(file)), m, 60000 + slot * 100 + m * 10 + r, policy, obj)}"); }
             }
     }
 }

@@ -241,6 +241,7 @@ public static partial class View3D
         // the outline says it too, but a floor up it is easy to lose; and the second action is the one that shoots
         if (Atlas.Tall && g.PathPreview.Count == 0 && g.MoveCost[x, y] > s.MoveBudget) how = "TOO FAR FOR ONE ACTION";
         if (Atlas.Tall && g.PathPreview.Count > 0 && g.MoveCost[x, y] > s.MoveBudget) how = (how == null ? "" : how + "  ") + "BOTH ACTIONS";
+        if (g.PathPreview.Count == 0 && g.InTheWay(x, y) is { } mate) how = $"{mate.Name} {(g.BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         if (g.PathPreview.Count == 0 && s != null && (x, y) == (s.X, s.Y)) how = null;
         // the foot of a way to a floor that is not in view: say where it goes and how to look
         var (wdx, wdy) = Grid.WayDir(gr.WayAt(x, y));
@@ -259,6 +260,6 @@ public static partial class View3D
         if (!g.HoverValid || !g.IsPlayerInteractive() || Targeting(g) || g.SeenUnitAt(g.HoverX, g.HoverY) != null) return;
         var s = LevelLine(g, g.HoverX, g.HoverY); if (s == null) return;
         var p = ToScreen(TileWorld(g.HoverX, g.HoverY, GroundY(g.Grid, g.HoverX, g.HoverY)), cam);
-        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
+        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.InTheWay(g.HoverX, g.HoverY) != null ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
     }
 }
