@@ -243,3 +243,34 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 4. A finale on top: the boss on the roof and its ward's relays on two floors below, so that the squad splits or climbs twice.
    It needs a larger roof with real cover, waves up both ways, and a rule for falling off the roof. The finale is locked out of towers today.
 5. DEFEND as "hold the stairs": one floor, two ways up, waves from below.
+
+## 9. Two bodies for floors
+
+Towers only. Each takes the place of a body the force already has; the number of hostiles stays the same.
+Code: `src/Game.TowerBodies.cs`, `src/Ai.TowerBodies.cs`, `src/Mission.TowerBodies.cs`, `src/View3D.TowerBodies.cs`.
+
+**PORTER, a DOORMAN** (`SIGHTLINE_DOORMAN=0` leaves him out)
+
+- *Question:* which way do you take to the next floor?
+- *Does:* he puts a live wire on ONE way between two floors, a stair or a ladder, and stands by it. Whoever of the squad passes it, up or down,
+  takes 3 damage (never the last hit point), and it is loud. He wires the way nearest to where his pod last saw or heard you.
+  A way he has given up he never wires again. The wire is dead while he is dead, pinned, dazed or further than 5 tiles away.
+- *Seen before:* the wire hangs on the way itself, from below and from above, with its price on the sign; in the section the way is red.
+  He can only change it in his own turn, so a wire you see holds for your whole turn.
+- *Replies:* the other way (longer); one soldier pays, and shoots him from behind, and the rest walk free; pin or daze him; let him hear you
+  at one way and send the others up the other.
+- *Why act 1 does not ask it:* there a held lane can be walked round in a few steps. Only between floors are there two or three ways and no more.
+
+**TALON, a ROPER** (`SIGHTLINE_ROPER=0` leaves him out)
+
+- *Question:* where in the room do you end your turn, and who is alone up there?
+- *Does:* he climbs outside. One turn he hangs a rope outside a window or an open edge of your floor; the next he comes in there, and
+  takes hold of a soldier who stands within 1 tile of it: both go down the rope to the floor below, 2 damage (never the last hit point).
+  Nobody there: he is in the room, with his gun.
+- *Seen before:* the rope hangs outside the window for a whole turn of yours, the tiles in his reach are marked, the section has the rope.
+- *Replies:* step out of his reach; or stay and watch the window: he comes in over that tile, and overwatch fires first; or shoot him on his perch.
+- *Why act 1 does not ask it:* nobody there comes in where there is no door, and nobody takes a soldier away from the squad.
+
+**Considered and left out:** a gun over an atrium (only 7 of 10 towers with five floors have a hole, and it is a sniper with a different view);
+a watcher who carries noise through floors (you would have to be told about a hostile nobody has seen, and the only reply is "kill it first");
+one who cuts through the ceiling (the SIEGE's marked ground again).
