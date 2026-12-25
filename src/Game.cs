@@ -3579,7 +3579,7 @@ public partial class Game
             // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
             // is Stat.ReactAim, added in Combat.Resolve.
             int reactMod = (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
-            var res = Combat.Resolve(Grid, w, mover, reactMod);
+            var res = Combat.Resolve(Grid, w, mover, reactMod); LogReaction(w, res.Hit);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
             // lethal overwatch (deny tempo instead of going for the kill), not a strict upgrade.
@@ -6432,7 +6432,7 @@ public partial class Game
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
         SetWatch(Selected);
-        Selected.ActionsLeft = 0;
+        Selected.ActionsLeft = 0; LogWatch(Selected);
         Stats.RecordAction("OVERWATCH");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 18f);
         Audio.Cue(Audio.GameEvent.OverwatchSet);
@@ -6563,7 +6563,7 @@ public partial class Game
         SetWatch(u);
         u.OwFocused = true;
         u.OwDirX = dx; u.OwDirY = dy;
-        u.ActionsLeft = 0;
+        u.ActionsLeft = 0; LogWatch(u);
         Stats.RecordAction("FOCUS");   // W2 verb telemetry
         Fx.PopText(u.Pos + new Vector2(0, -30), VerbMerge ? "WATCHING THIS LANE" : "FOCUS", Pal.VipGold, 18f);
         Audio.Cue(Audio.GameEvent.OverwatchSet);
@@ -7389,6 +7389,7 @@ public partial class Game
         var soldiers = Players.Where(p => p.Alive && !p.IsVip && !p.Downed).ToList();
         if (soldiers.Count == 0) return;                       // nobody to follow (a wipe handles the loss)
         if (EvacZone.Contains((Vip.X, Vip.Y))) return;         // already extracted position — win check handles it
+        if (LeashMakesRoom()) return;
         // The asset FOLLOWS the squad toward evac. The leash anchor is the nearest soldier that is CLOSER to
         // evac than the VIP (the squad's forward element) — following the SPEARHEAD, not a straggler parked
         // beside the VIP at spawn (that mutual "VIP holds beside laggard, laggard waits by VIP" deadlock froze
@@ -7446,7 +7447,7 @@ public partial class Game
             if (reachEvac != null) { EnqueueLeashMove(cameFrom, reachEvac.Value.x, reachEvac.Value.y); return true; }
             // The squad can stand in the doorway of its own zone with the back of it empty. There is no EXTRACT to pull
             // the asset in any more, so it slips past them. Not under a hostile watch: a hit could stop it on their tile.
-            if (VerbMerge && !Enemies.Any(e => e.Alive && e.OnOverwatch))
+            if (VerbMerge && !ZoneWatched())
             {
                 bool Past(int x, int y) => EvacZone.Contains((x, y)) && Players.Any(p => p.Alive && p.X == x && p.Y == y) && !(avoidFire && Grid.IsFire(x, y));
                 var slip = Grid.CostMap(Vip.X, Vip.Y, (x, y) => blocked(x, y) && !Past(x, y), out var slipFrom, Vip.MoveBudget);
@@ -7460,6 +7461,9 @@ public partial class Game
             // walls/screens/fire toward the squad instead of stalling when the straight line is blocked.
             var goalField = Grid.CostMap(anchor.X, anchor.Y, blocked, out _, 9999, toward: true);
             int hereDist = goalField[Vip.X, Vip.Y];
+            // the spearhead stands behind its own squad, with no free tile beside it: then toward the zone itself
+            if (hereDist < 0 && LeashRoom && WayOutMap(Vip, null, out _) is { } free)
+            { goalField = Grid.CostMap(free.x, free.y, blocked, out _, 9999, toward: true); hereDist = goalField[Vip.X, Vip.Y]; }
             int bx = -1, by = -1; float bestScore = float.NegativeInfinity;
             for (int x = 0; x < Grid.AW; x++)
                 for (int y = 0; y < Grid.H; y++)
@@ -8141,6 +8145,7 @@ public partial class Game
             // separable, because `move` is a reported figure (~8.4%) and `idle` is a load-bearing
             // ZERO — its ABSENCE is the assertion. Resolving here satisfies both objections.
             string act = _actBranch == "none" ? (_aiPlan.Path.Count > 0 ? "move" : "idle") : _actBranch;
+            if (StallDump > 0) _stallDid[e] = act;
             LastActBranch = act;
             // Both consumers are called side by side at this ONE site. Stats is deliberately NOT
             // routed through BranchProbe: that is a single static delegate with one subscriber,
@@ -9302,6 +9307,7 @@ public partial class Game
     public void DrawHudLayer()
     {
         bool board = Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn;
+        Hud.Cards.Clear();
         if (board) View3D.DrawFloorChip(this);       // under a card that docks there
         Hud.Draw(this);
         // P33 — the camera's state chip. In the chrome pass on purpose (see its header), silent

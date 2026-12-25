@@ -155,20 +155,33 @@ public partial class Game
             Scene(); Doctrine(UpId.Volley); by = Mate("GUNNER", 5, 7); by.Aim = 300; f = Foe(9, 5, 90); Hit(u, f); Must(g._volleys == 0, "VOLLEY: on an ordinary shot");
             // the added round re-arms no watch
             Scene(); Doctrine(UpId.Volley, UpId.Reclaimer); by = Mate("GUNNER", 5, 7); by.OwFocused = true; by.OwDirX = 1; by.OwDirY = 0; f = Foe(9, 7, 1); g._anims.Add(new ShotAnim(by, f, new ShotResult { Hit = true, Damage = 5 }, true) { Volley = true }); Play(); Must(!f.Alive && !by.OnOverwatch, "VOLLEY + RECLAIMER: a loop");
+            // RECLAIMER is a chain with an end: a round a kill, nothing gives rounds back in between, and with the clip it is over
+            int longest = 0, over = 0, wide = 0;
+            for (int run = 0; run < 30; run++)
+            {
+                Scene(); Doctrine(UpId.Reclaimer, UpId.Adrenaline, UpId.Scavenger); by = Mate("GUNNER", 5, 7); by.Weapon = Weapon.Make(WeaponKind.Lmg); by.Ammo = by.Weapon.Clip; Util.Reseed(9100 + run);
+                Watch(by); by.OwFocused = run % 3 != 2; by.OwDirX = 1; by.OwDirY = 0;
+                var line = Enumerable.Range(0, by.Weapon.Clip + 4).Select(i => Foe(14, i % 11, 1)).ToList(); foreach (var e in line) (e.X, e.Y) = (16, 7);
+                foreach (var e in line) { u.X = 0; u.Y = 0; Walk(e, (12, 7)); if (e.Alive) (e.X, e.Y) = (16, 0); }
+                int kills = line.Count(e => !e.Alive); if (!by.OwFocused) { wide = Math.Max(wide, kills); continue; }
+                longest = Math.Max(longest, kills); if (kills > by.Weapon.Clip || by.Ammo < 0) over++;
+            }
+            Must(longest == Weapon.Make(WeaponKind.Lmg).Clip && over == 0, $"RECLAIMER: a clip of {Weapon.Make(WeaponKind.Lmg).Clip} killed {longest}, {over} chains past the clip"); Must(wide == 1, $"RECLAIMER: a wide watch killed {wide}");
             // ── what stops a chain ──
             Scene(UpId.Vanish, UpId.Adrenal); Doctrine(UpId.Adrenaline, UpId.Wildfire, UpId.Grenadier); u.ActionsLeft = 1; u.Grenades = 0; for (int i = 0; i < 3; i++) { u.FiredFromConcealment = true; f = Foe(9, 5 + i % 2, 1); f.AddStatus(StatusKind.Burning, 1); Foe(9, 6 + i % 2, 1); Hit(u, f); }
             Must(u.ActionsLeft == 2, $"one bonus action a turn: {u.ActionsLeft - 1}"); Must(u.Grenades <= 1, "GRENADIER: more than one a turn");
             Scene(UpId.Tracer, UpId.LeadStorm, UpId.IncRounds); u.Ups.Add(UpId.Fury); u.CapUsed = true; u.VerbCd = 3; f = Foe(9, 5); Hit(u, f); Must(u.CapUsed && u.VerbCd == 3, "a hit restores an ability");
             int acts = f.ActionsLeft; Hit(u, f); Must(f.ActionsLeft == acts && !f.HasStatus(StatusKind.Stun), "a state takes an action away");
             // ── a price is a read ──
-            Scene(UpId.IncRounds, UpId.Tracer, UpId.LeadStorm, UpId.Vanish, UpId.Relay, UpId.Guardian); Doctrine(UpId.Wildfire, UpId.PackHunt, UpId.KillBox, UpId.Volley); u.Shadowed = 1; by = Mate("SHARPSHOOTER", 4, 7, UpId.Pyre); Foe(10, 5); Foe(11, 6); Foe(9, 8); g.BotSearch = true;
+            Scene(UpId.IncRounds, UpId.Tracer, UpId.LeadStorm, UpId.Vanish, UpId.Relay, UpId.Guardian); Doctrine(UpId.Wildfire, UpId.PackHunt, UpId.KillBox, UpId.Volley); u.Shadowed = 1; by = Mate("SHARPSHOOTER", 4, 7, UpId.Pyre); Foe(10, 5); Foe(11, 6); Foe(9, 8); g.BotSearch = true; float watch0 = BotWatch;
             try
             {
-                string before = Dump(g); g.PriceLeftBehind(g.Players); float worth = g.WatchWorth(u, 6, 5); int n1 = g._afterHit.Count, n2 = g._afterKill.Count; g._afterHit.Clear(); g._afterKill.Clear();
+                string before = Dump(g); g.PriceLeftBehind(g.Players); g.PriceApproaches(); BotWatch = 0; float worth = g.WatchWorth(u, 6, 5); BotWatch = watch0; float seen = g.WatchWorth(u, 6, 5); int n1 = g._afterHit.Count, n2 = g._afterKill.Count; g._afterHit.Clear(); g._afterKill.Clear();
                 Must(Dump(g) == before, $"pricing changed the board: {Differs(before, Dump(g))}"); Must(n1 >= 3 && n2 >= 3 && worth > 1.6f, $"nothing priced: {n1} hits, {n2} kills, a watch {worth:0.0}");
-                Doctrine(); u.Ups.Clear(); by.Ups.Clear(); g.PriceLeftBehind(g.Players); Must(g._afterHit.Count == 0 && g._afterKill.Count == 0 && g.WatchWorth(u, 6, 5) == 1.6f, "a squad without a piece is priced differently");
+                float bare; { var ups = u.Ups.ToList(); u.Ups.Clear(); Doctrine(); bare = g.WatchWorth(u, 6, 5); u.Ups.AddRange(ups); } Must(bare > 0 && seen > bare, $"a watch with VOLLEY and GUARDIAN is worth {seen:0.0}, without them {bare:0.0}");
+                Doctrine(); u.Ups.Clear(); by.Ups.Clear(); g.PriceLeftBehind(g.Players); Must(g._afterHit.Count == 0 && g._afterKill.Count == 0, "a squad without a piece is priced differently"); BotWatch = 0; Must(g.WatchWorth(u, 6, 5) == 1.6f, "SIGHTLINE_BOTWATCH=0 is not the flat price");
             }
-            finally { g.BotSearch = false; }
+            finally { g.BotSearch = false; BotWatch = watch0; }
 
             // ── THE TABLE ──
             foreach (var y in Synergy.All)

@@ -52,7 +52,7 @@ public partial class Game
     List<Unit> _viewEnemies; Unit _viewHvt;
 
     /// Called from SetupMission: last-seen positions never carry to another board.
-    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _scoutGoal = null; }
+    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _closest.Clear(); _scoutGoal = null; }
 
     /// Refresh the scan and the last-seen memory from what the squad can see right now.
     void FogObserve()
@@ -260,7 +260,7 @@ public partial class Game
         }
         int[,] gm = goal != null ? GoalMap(goal.Value.x, goal.Value.y) : null;
         if (gm != null && gm[squad[0].X, squad[0].Y] < 0) gm = null;
-        PriceLeftBehind(squad);
+        PriceLeftBehind(squad); PriceApproaches();
         float bestV = float.NegativeInfinity; Unit bu = null; (int k, int x, int y, Unit t) act = default;
         float setupV = float.NegativeInfinity; Unit su = null; (int k, int x, int y, Unit t) setup = default;
         foreach (var u in squad)
@@ -359,7 +359,7 @@ public partial class Game
                 if (!(VerbSearch && ThrowIsAction) && CanThrowFrag(bu) && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true;
                 IssueShoot(act.t); return true;
             case 3:
-                if (!TryBraceRushers(bu) && !HoldOverwatch(bu)) DoOverwatch();
+                if (!SearchWatch(bu) && !TryBraceRushers(bu) && !HoldOverwatch(bu)) DoOverwatch();
                 if (bu.ActionsLeft > 0) DoHunker();
                 return true;
             case 5: DoReload(); return true;

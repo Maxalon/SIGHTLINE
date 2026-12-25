@@ -15,7 +15,7 @@ namespace Sightline;
 ///   * The same word on neighbours is said once, with a count; one that its unit already wears is not said.
 ///   * A unit wears its two most pressing tags, all of them while it is pointed at. A tag that would lie on
 ///     another word or another marker goes to the other side or stays away.
-/// Nothing slides: a word keeps the place it was given. No two boxes share a pixel (WORDTEST).
+/// Nothing slides: a word keeps the place it was given. No two boxes share a pixel (WORDTEST), and none lies under a card of the HUD.
 /// Everything asks here during the frame and is placed and drawn last, so what is said does not depend on who
 /// was drawn first. Only what is on the picture may ask or be in the way: a hidden hostile bends no word.
 public static partial class View3D
@@ -99,7 +99,8 @@ public static partial class View3D
     static bool Clear(Rectangle r, List<Rectangle> of) { foreach (var o in of) if (Meets(r, o)) return false; return true; }
     static bool OffBodies(Rectangle r, Unit own)
     { foreach (var (who, o) in _bodies) if (who != own && Raylib.CheckCollisionRecs(r, o)) return false; return true; }
-    static bool OnBoard(Rectangle r) => r.Y >= Cfg.HudTopInset + 2f && r.X >= 0f && r.X + r.Width <= Cfg.ScreenW;
+    static bool OnBoard(Rectangle r) => r.Y >= Cfg.HudTopInset + 2f && r.X >= 0f && r.X + r.Width <= Cfg.ScreenW && r.Y + r.Height <= WordFloor;
+    const float WordFloor = Cfg.ScreenH - 30f;        // under it is the line of keys
 
     static bool Home(Asked a)
     {
@@ -113,6 +114,7 @@ public static partial class View3D
         for (int k = 0; k < 400; k++, q.Y += 3f * way)
         {
             if (q.Y < Cfg.HudTopInset + 2f) { q.Y = MathF.Max(a.Spots[0].Y, Cfg.HudTopInset + 2f); way = 1; }
+            if (way == 1 && q.Y + q.Height > WordFloor) { if (a.Climb < 0) break; q.Y = a.Spots[0].Y; way = -1; }
             if (Clear(q, _said) && (a.Rank != Say.Flag || OffBodies(q, null))) break;
         }
         a.At = q; return true;
@@ -123,6 +125,7 @@ public static partial class View3D
     {
         _said.Clear(); _loud.Clear(); _bodies.Clear();
         if (TopFloor > 0) _said.Add(FloorChip);
+        _said.AddRange(Hud.Cards);                  // a card is drawn over the board: a word under it is not said
         foreach (var u in AllUnits(g))
         {
             if (!u.Alive || u.Downed || !Vision.Shows(u)) continue;

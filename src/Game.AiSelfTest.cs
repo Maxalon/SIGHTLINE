@@ -161,7 +161,7 @@ public partial class Game
             int Open(bool on)
             {
                 Ai.AllGuns = on; int open = 0;
-                PlanCensus(120, true, (g, e, p) =>      // on 30 boards the share moved by four points with the seeds
+                PlanCensus(960, true, (g, e, p) =>      // 0.70 of the control; on blocks of 120 boards the share is 0.63 to 0.76, and two of eight failed
                 {
                     if (Ai.AcceptsFire(e)) return;   // rushers trade safety for reach on purpose
                     var (x, y) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
