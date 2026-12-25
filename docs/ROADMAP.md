@@ -43,16 +43,17 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             on RECRUIT (DEVLOG "THE LADDER, THE LOST MISSION, THE GIFTS"). This is the reference table from now on.
       - [x] (d) the three meta gifts are contracts with a price; a lost captive, drive or ground costs the mission, once a run.
       - [x] (c2) the finale runs against a lift, and an escape gives the living squad one more try; STEAL, SPEARHEAD, IRON VETERANS,
-            heat cards per mode, DAILY heat (DEVLOG "THE FINALE RUNS AGAINST A LIFT"). Left: RESCUE holds most of the
-            51-turn stalemates; greedy wins 20% at heat 0, 43% on RECRUIT.
-      - [ ] (e) act 2.
-      Left: WATCH is a weak plan (teach the bots overwatch before judging it); RECLAIMER has no once-a-round cap; bots rarely
+            heat cards per mode, DAILY heat (DEVLOG "THE FINALE RUNS AGAINST A LIFT"). Left: greedy wins 20% at heat 0,
+            43% on RECRUIT.
+      - [ ] (e) act 2. The first concept, THE CHOIR, was measured and dropped (DEVLOG "NOTHING STANDS STILL"). A core rule has to be
+            worth 20 points at heat 4 to a bot that plans for it, against one that sees the same true prices and does not.
+      Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
+      squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card
-      is wide with two pods; AIGUNSTEST's and GARRISONTEST's margins are thin; POWERTEST needs `SIGHTLINE_POWERHP=12` to show late growth.
-- [ ] Standing: tests must cover the player's configuration and its input path; the sweep should run the
-      Release binary; prune raw rounds from `docs/measurements`; retire restore flags at the next baseline.
-      Board: HUD cards can cover board words. Tests that play a live mission are still seeded by the clock
-      (`Util.ClockPin` pins it; only MISSIONSAVETEST does).
+      is wide with two pods; GARRISONTEST's depth sits on its limit since the late campaign changed (0.363 against 0.36); POWERTEST needs
+      `SIGHTLINE_POWERHP=12` to show late growth. Tables from before "NOTHING STANDS STILL" need a fresh baseline.
+- [ ] Standing: tests must cover the player's configuration and its input path; prune raw rounds from
+      `docs/measurements`; retire restore flags at the next baseline.
 
 ## ⚑ OWNER DIRECTION (2026-10-01) — WHAT THE GAME CAN BECOME. This is the top of the list.
 

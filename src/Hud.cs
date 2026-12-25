@@ -297,6 +297,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         || p == Phase.SkirmishSetup || p == Phase.WarRoom
         || p == Phase.Codex || p == Phase.Draft || p == Phase.AudioCheck;
 
+    /// Where the last frame's cards lie. The words on the board (View3D.Words) are placed before the HUD is drawn, and keep off these.
+    public static readonly List<Rectangle> Cards = new();
+
     public static void Draw(Game g)
     {
         if (BackdropOwnsFrame(g))
@@ -359,6 +362,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // upward rows, and the old fixed y=600 card sat on top of them. Never lower than 600.
         int y = Math.Min(600, (int)_barTop - h - 8);
         var card = new Rectangle(x, y, w, h);
+        Cards.Add(card);
         Raylib.DrawRectangleRounded(card, 0.08f, 8, Raylib.Fade(Pal.RGBA(10, 16, 24), 0.96f));
         Raylib.DrawRectangleLinesEx(card, 1.8f, accent);
         Raylib.DrawRectangle(x, y, 5, h, accent);
@@ -393,6 +397,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int h = 40 + rows.Count * 20 + 10;
         int y = Math.Min(600, (int)_barTop - h - 8);
         var card = new Rectangle(x, y, w, h);
+        Cards.Add(card);
         Raylib.DrawRectangleRounded(card, 0.08f, 8, Raylib.Fade(Pal.RGBA(10, 16, 24), 0.94f * a));
         Raylib.DrawRectangleLinesEx(card, 1.8f, Raylib.Fade(Pal.Friend, a));
         Raylib.DrawRectangle(x, y, 5, h, Raylib.Fade(Pal.Friend, a));
@@ -729,6 +734,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             {
                 int y = (int)rest.Y;
                 var rail = new Rectangle(0, y, 20, ChipH);
+                Cards.Add(rail);
                 Raylib.DrawRectangleRounded(rail, 0.25f, 4, Raylib.Fade(sel ? Pal.RGBA(26, 36, 48) : Pal.Panel, 0.9f * a));
                 Raylib.DrawRectangleLinesEx(rail, 1f, Raylib.Fade(sel ? Pal.Accent : Pal.PanelBd, a));
                 Raylib.DrawRectangle(0, y, 2, 58, Raylib.Fade(sel ? Pal.Accent : Pal.Friend, a));
@@ -755,6 +761,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // the roster strip mirrors the board's read (the tag line below names the countdown).
             bool down = u.Downed;
             PanelShadow(r, fillA);
+            Cards.Add(r);
             Raylib.DrawRectangleRounded(r, 0.16f, 6, Raylib.Fade(down ? Pal.RGBA(38, 20, 22) : (sel ? Pal.RGBA(26, 36, 48) : Pal.Panel), fillA));
             Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(down ? Pal.Foe : (sel ? Pal.Accent : Pal.PanelBd), fillA));
             Raylib.DrawRectangle((int)r.X, (int)r.Y, 3, (int)r.Height, Raylib.Fade(down ? Pal.Foe : (sel ? Pal.Accent : Pal.Friend), fillA));
@@ -1127,6 +1134,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float w = tw + padX * 2f;
             x -= w;
             var chip = new Rectangle(x, y, w, h);
+            Cards.Add(chip);
             Raylib.DrawRectangleRounded(chip, 0.4f, 6, Raylib.Fade(Pal.Panel, 0.85f));
             Raylib.DrawRectangleLinesEx(chip, 1f, Raylib.Fade(Pal.VipGold, 0.55f));
             Cfg.Text(code, new Vector2(x + padX, y + 3f), size, 1f, Pal.VipGold);
@@ -1233,6 +1241,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int x = Util.Clamp((int)ax, 8, Cfg.ScreenW - w - 8);
         int y = Util.Clamp((int)ay, 8, Cfg.ScreenH - h - 8);
         var box = new Rectangle(x, y, w, h);
+        Cards.Add(box);
         Raylib.DrawRectangleRounded(box, 0.14f, 6, Pal.RGBA(10, 14, 19, 252));
         Raylib.DrawRectangleLinesEx(box, 1.2f, Raylib.Fade(accent, 0.8f));
         Cfg.Text(title, new Vector2(x + 10, y + 8), 14, 1f, accent);
@@ -1270,6 +1279,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var panel = new Rectangle(x, y, w, h);
 
         // low-alpha frame so the board reads through it
+        Cards.Add(panel);
         Raylib.DrawRectangleRounded(panel, 0.10f, 6, Raylib.Fade(Pal.RGBA(8, 12, 17), 0.62f));
         Raylib.DrawRectangleLinesEx(panel, 1f, Raylib.Fade(Pal.PanelBd, 0.6f));
         // tiny header
@@ -1397,6 +1407,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // baseline never collides with buttons at any row count)
         string hint = "click to move or fire  -  [Tab] next soldier  -  [C] camera  -  [Esc] menu";
         int hw = (int)Cfg.Measure(hint, 13, 1f).X;
+        Cards.Add(new Rectangle(Cfg.ScreenW - hw - 24, Cfg.ScreenH - 26, hw, 16));
         Cfg.Text(hint, new Vector2(Cfg.ScreenW - hw - 24, Cfg.ScreenH - 26), 13, 1f, Pal.TxtDim);
     }
 
@@ -1409,6 +1420,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         var card = new Rectangle(x, y, 250, 92);
         PanelShadow(card, 1f, 0.12f);
+        Cards.Add(card);
         Raylib.DrawRectangleRounded(card, 0.12f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1f, Pal.PanelBd);
         Raylib.DrawRectangle((int)card.X, (int)card.Y, 3, (int)card.Height, Pal.Friend);
@@ -1759,6 +1771,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawRectangle(x0, y0 - 5, w, 2, Raylib.Fade(Pal.Accent, 0.30f));
             }
             var plate = new Rectangle(barRect.X - 8, barRect.Y - 8, barRect.Width + 16, barRect.Height + 14);
+            Cards.Add(plate);
             Raylib.DrawRectangleRounded(plate, 0.10f, 8, Raylib.Fade(Pal.RGBA(8, 12, 17), mouseOnBar ? 0.80f : 0.62f));
             Raylib.DrawRectangleLinesEx(plate, 1f, Raylib.Fade(Pal.PanelBd, 0.45f));
         }
@@ -1823,6 +1836,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool hover = enabled && Raylib.CheckCollisionPointRec(Mouse(), r);
         Color bg = selected ? Pal.RGBA(40, 34, 12) : (hover ? Pal.RGBA(22, 32, 44) : Pal.Panel);
         if (enabled && !selected && (b.Primary || b.Context)) bg = Pal.Mix(bg, accent, hover ? 0.24f : b.Context ? 0.16f : 0.10f);
+        Cards.Add(r);
         Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(bg, (enabled ? 1f : 0.4f) * dim));
         Color bd = selected ? Pal.Accent : (hover || b.Context ? accent : b.Primary && enabled ? Pal.Mix(Pal.PanelBd, accent, 0.55f) : Pal.PanelBd);
         Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(bd, (enabled ? 1f : 0.35f) * dim));
@@ -2317,6 +2331,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             int y = (int)b.Rect.Y - h - 8;
             x = Util.Clamp(x, 8, Cfg.ScreenW - w - 8);
             var box = new Rectangle(x, y, w, h);
+            Cards.Add(box);
             Raylib.DrawRectangleRounded(box, 0.14f, 6, Pal.RGBA(10, 14, 19, 252));
             Raylib.DrawRectangleLinesEx(box, 1.2f, Pal.Friend);
             Cfg.Text(title, new Vector2(x + 10, y + 8), 14, 1f, Pal.Accent);
@@ -2571,6 +2586,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int x = (int)at.X, y = (int)at.Y;
 
         var box = new Rectangle(x, y, w, h);
+        Cards.Add(box);
         Raylib.DrawRectangleRounded(box, 0.12f, 8, Pal.RGBA(10, 14, 19, 251));
         // W9 color roles (DESIGN.md §3.H — one job per accent): the frame is a neutral panel
         // border, so RED returns to threat-only duty and an 8% desperation shot no longer sits
@@ -2696,6 +2712,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int x = (int)at.X, y = (int)at.Y;
 
         var box = new Rectangle(x, y, w, h);
+        Cards.Add(box);
         Raylib.DrawRectangleRounded(box, 0.12f, 8, Pal.RGBA(10, 14, 19, 251));
         Raylib.DrawRectangleLinesEx(box, 1.5f, Pal.PanelBd);
         Cfg.Text(title, new Vector2(x + pad, y + 9), 14, 1f, Pal.Foe);
@@ -2789,6 +2806,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int x = Util.Clamp((int)m.X + 16, 8, Cfg.ScreenW - w - 8);
         int y = Util.Clamp((int)m.Y + 18, 64, Cfg.ScreenH - h - 8);
         var box = new Rectangle(x, y, w, h);
+        Cards.Add(box);
         Raylib.DrawRectangleRounded(box, 0.12f, 8, Pal.RGBA(10, 14, 19, 248));
         Raylib.DrawRectangleLinesEx(box, 1.4f, Raylib.Fade(accent, 0.85f));
         Cfg.Text(title, new Vector2(x + pad, y + 8), 14, 1f, accent);
@@ -2819,6 +2837,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var sm = hasSub ? Cfg.Measure(g.BannerSub, 14, 1f) : Vector2.Zero;
         float w = MathF.Max(260f, MathF.Max(tm.X, sm.X) + 56f), h = tm.Y + 16f + (hasSub ? sm.Y + 4f : 0f);
         float x = MathF.Round((Cfg.ScreenW - w) * 0.5f), y = MathF.Round(Cfg.HudTopInset + 12f - (1f - a) * 10f);
+        Cards.Add(new Rectangle(x, y, w, h));
         Raylib.DrawRectangleRec(new Rectangle(x, y, w, h), Raylib.Fade(Pal.RGBA(8, 12, 17), a * 0.92f));
         Raylib.DrawRectangleRec(new Rectangle(x, y + h - 2f, w, 2f), Raylib.Fade(c, a));
         Raylib.DrawRectangleRec(new Rectangle(x, y, 4f, h), Raylib.Fade(c, a));

@@ -28,5 +28,6 @@ if [ "${1:-}" = "--sweep" ]; then
   echo "SWEEP-EXIT=$rc"
   exit "$rc"
 else
-  env "$@" xvfb-run -a -s "-screen 0 1280x800x24" dotnet run -c Debug 2>&1
+  dotnet build -c Release >/dev/null || { echo "the Release build failed"; exit 1; }
+  env "$@" xvfb-run -a -s "-screen 0 1280x800x24" bin/Release/net8.0/Sightline 2>&1
 fi

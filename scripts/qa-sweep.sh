@@ -4,8 +4,8 @@
 # quirk: piping an xvfb-run child through $(...) / a for-loop silently drops its
 # stdout, so every test is a direct `CMD | grep` statement below.
 #
-#   bash scripts/qa-sweep.sh          # every self-test + autoplay x3   (~2 min)
-#   bash scripts/qa-sweep.sh --full   # + PAIRTEST                      (~2 min 40 s)
+#   bash scripts/qa-sweep.sh          # every self-test + autoplay x5
+#   bash scripts/qa-sweep.sh --full   # + PAIRTEST and two more sets of test boards (the merge gate)
 # The counts are DERIVED at runtime and printed in the footer — do not hand-type one here.
 #
 # COUNT NOTE: this footer has been wrong three times now. C1 found it claiming 41 while running
@@ -70,9 +70,12 @@ SWEEP_LOGDIR="$(mktemp -d /tmp/sightline-sweep.XXXXXX)"
 # assignments instead (with SIGHTLINE_BALANCE_JSON exported, 23 of the 78 names sort ahead of it),
 # and a call site that sets a SECOND SIGHTLINE_ var alongside the hook (order among temporaries is
 # hash order, not written order — verified). Keep the shebang, and keep one var per call.
+# THE BINARY UNDER TEST is the optimized one a player gets, the very file built below: not `dotnet run`, which used
+# to build and test a second, Debug one.
+BIN="bin/Release/net8.0/Sightline"
 run() {
-  local hook; hook="$(env | grep -oE '^SIGHTLINE_[A-Z0-9_]+=' | head -1 | tr -d '=')"
-  xvfb-run -a -s "-screen 0 1280x800x24" dotnet run -c Debug 2>/dev/null | tee "$SWEEP_LOGDIR/${hook:-run}.out"
+  local hook; hook="${1:-$(env | grep -oE '^SIGHTLINE_[A-Z0-9_]+=' | head -1 | tr -d '=')}"
+  xvfb-run -a -s "-screen 0 1280x800x24" "$BIN" 2>/dev/null | tee "$SWEEP_LOGDIR/${hook:-run}.out"
 }
 
 # W9 REVIEW FIX — THE EXIT CODE IS THE GATE, so it has to mean the whole sweep.
@@ -97,7 +100,10 @@ verdict() {   # verdict <captured-text>
 }
 
 echo "=== BUILD (Release) ==="
-dotnet build -c Release 2>&1 | grep -E "error|Error|Warning\(s\)|Build succeeded" | head -20
+_build="$(dotnet build -c Release 2>&1)"; _rc=$?
+grep -E "error|Error|Warning\(s\)|Build succeeded" <<<"$_build" | head -20
+# a failed build leaves the old binary in place, and every line below would then speak for yesterday's code
+[ $_rc = 0 ] && [ -x "$BIN" ] || { echo "SWEEP: the Release build failed, nothing was tested"; exit 1; }
 
 echo "=== SELF-TESTS ==="
 echo -n "DKTEST     : "; verdict "$(SIGHTLINE_DKTEST=1 run | grep -oE "DKTEST: (PASS|FAIL)" | head -1)"
@@ -177,6 +183,9 @@ echo -n "UPTEST : "; verdict "$(SIGHTLINE_UPTEST=1 run | grep -oE "UPTEST: (PASS
 echo -n "AIGUNSTEST : "; verdict "$(SIGHTLINE_AIGUNSTEST=1 run | grep -oE "AIGUNSTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIMARCHTEST: "; verdict "$(SIGHTLINE_AIMARCHTEST=1 run | grep -oE "AIMARCHTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIFOGTEST  : "; verdict "$(SIGHTLINE_AIFOGTEST=1 run | grep -oE "AIFOGTEST: (PASS|FAIL)" | head -1)"
+# The states a mission used to stand still in: a captive in a doorway, a defender nobody looked for, a crowded entrance.
+echo -n "UNSTICKTEST: "; verdict "$(SIGHTLINE_UNSTICKTEST=1 run | grep -oE "UNSTICKTEST: (PASS|FAIL)" | head -1)"
+echo -n "BOTWATCHTEST: "; verdict "$(SIGHTLINE_BOTWATCHTEST=1 run | grep -oE "BOTWATCHTEST: (PASS|FAIL)" | head -1)"
 echo -n "PATROLTEST : "; verdict "$(SIGHTLINE_PATROLTEST=1 run | grep -oE "PATROLTEST: (PASS|FAIL)" | head -1)"
 echo -n "DECLINETEST: "; verdict "$(SIGHTLINE_DECLINETEST=1 run | grep -oE "DECLINETEST: (PASS|FAIL)" | head -1)"
 echo -n "BANDTEST   : "; verdict "$(SIGHTLINE_BANDTEST=1 run | grep -oE "BANDTEST: (PASS|FAIL)" | head -1)"
@@ -321,7 +330,7 @@ echo -n "GEOMTEST   : "; verdict "$(SIGHTLINE_GEOMTEST=1 run | grep -oE "GEOMTES
 # C6 SHIPS LIKE A PRODUCT: the DISTRIBUTABLE's own contract — the bundled-file manifest resolved
 # strictly next to the binary, the licence obligations, the player-data directory, the atomicity of
 # all three writers, trim-safe serialization, and the build stamp. HONEST SCOPE: run from HERE it
-# is testing bin/Debug/net8.0/, so its manifest leg proves the .csproj copies what it claims. The
+# is testing bin/Release/net8.0/, so its manifest leg proves the .csproj copies what it claims. The
 # leg that matters most — "is the artifact a player receives complete?" — can only be judged
 # against a published directory, and `bash scripts/publish.sh` runs SHIPTEST there on every publish.
 echo -n "SHIPTEST   : "; verdict "$(SIGHTLINE_SHIPTEST=1 run | grep -oE "SHIPTEST: (PASS|FAIL)" | head -1)"
@@ -387,6 +396,20 @@ if [ "$FULL" = 1 ]; then
   # ~38 s: the CRN identity check. Skipped by default so the sweep stays a quick loop;
   # REQUIRED before a merge (see the header).
   echo -n "PAIRTEST   : "; verdict "$(SIGHTLINE_PAIRTEST=1 run | grep -oE "PAIRTEST: (PASS|FAIL)" | tail -1)"
+  # ROTATION: a self-test process gets the seeds of its live missions from SIGHTLINE_TESTSEED (1 above), never from the clock, so
+  # a sweep says the same thing twice. These are the tests that ask for such a seed; here they get two other sets of
+  # boards. AIGUNSTEST and AICOVTEST ask too, but count over boards of their own and print the same under every seed.
+  # The names are written without their prefix, or this list would hide a gap from the guard below.
+  for _t in AIFOG AIIDLE AIMARCH ANSWER BAND BOTVERB BRIEF CLASSVERB DRAFT FINALE HEATPIN HOLD INSTRUMENT LADDER META MODE PATROL QUIT \
+            REFBOT RESUME RNGFRAME ROUTE SAVEEDGE STACK SYNERGY TUT UNSTICK BOTWATCH VERB VOICE WAYOUT WORD; do
+    _v=""
+    for _s in 2 3; do
+      _h="SIGHTLINE_${_t}TEST"; export "$_h=1" SIGHTLINE_TESTSEED=$_s
+      _r="$(run "$_h.seed$_s" | grep -oE "${_t}TEST: (PASS|FAIL)" | head -1)"; unset "$_h" SIGHTLINE_TESTSEED
+      case "$_r" in *PASS) ;; *) _v="$_v seed $_s"; _fail=1; echo "${_t}TEST: FAIL on test seed $_s"; grep -h -m2 -E "FAIL|CRASHED" "$SWEEP_LOGDIR/$_h.seed$_s.out" | cut -c1-900 | sed 's/^/    detail: /';; esac
+    done
+    [ -n "$_v" ] || echo "${_t}TEST: PASS on seeds 2 and 3"
+  done
 else
   echo "PAIRTEST   : SKIPPED (re-run with --full; required before merging)"
 fi
@@ -414,16 +437,16 @@ if [ -n "$_missing" ]; then
   _fail=1     # W9 REVIEW FIX: an unrun self-test is a hole in the gate, not a note for the reader
 fi
 
-echo "=== AUTOPLAY x3 ==="
+echo "=== AUTOPLAY x5 ==="
 # W9 THE REPAIR: a TIMEOUT is now a HARD FAILURE of this script, not a line for a reader to notice.
 # CLAUDE.md has always called TIMEOUT a pre-merge failure, but this sweep only PRINTED the RESULT
 # line — and at the ~1% rate two independent stall causes ran at, that is squarely inside the noise
 # an agent writes off as "a weak-autopilot flake". That is exactly how both survived. A BLANK result
 # (the run threw, or printed nothing) fails too.
 _autofail=0
-for _i in 1 2 3; do
+for _i in 1 2 3 4 5; do      # fixed seeds, or a sweep could not be repeated
   echo -n "run$_i: "
-  _r=$(SIGHTLINE_AUTOPLAY=1 run | grep -oE "RESULT: (WIN|LOSE|TIMEOUT) mission=[0-9]+ frame=[0-9]+ turns=[0-9]+" | head -1)
+  _r=$(SIGHTLINE_SEED=$_i SIGHTLINE_AUTOPLAY=1 run | grep -oE "RESULT: (WIN|LOSE|TIMEOUT) mission=[0-9]+ frame=[0-9]+ turns=[0-9]+" | head -1)
   echo "${_r:-<no RESULT line>}"
   case "$_r" in
     *WIN*|*LOSE*) ;;
@@ -435,7 +458,7 @@ if [ "$_autofail" = 1 ]; then
   echo "   (Game.AutoMaxRunTurns + the within-turn idle guard) says this is unreachable;"
   echo "   if it fired, something regressed. DO NOT MERGE."
 fi
-# The three above draw nothing, so a crash in a frame only a player sees passes them. This one draws, as
+# The five above draw nothing, so a crash in a frame only a player sees passes them. This one draws, as
 # the player has it (scan layer, post-FX), across a change of mission. Half a minute on llvmpipe. Seeds are
 # tried until one gets past its first mission; the balance decides which, and any crash fails at once.
 echo -n "drawn: "

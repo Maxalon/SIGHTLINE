@@ -492,6 +492,17 @@ public static class Util
     /// A LIVE game asks at every mode entry and once a mission is built, so `Reseed(n)` before its
     /// StartMission pins nothing at all; this does.
     public static int ClockPin;
+    /// A self-test process never asks the real clock: SIGHTLINE_TESTSEED=1 (the default), 2, 3... picks the boards its live
+    /// missions get, so a sweep can be repeated; scripts/qa-sweep.sh plays the tests that depend on it under several.
+    /// SIGHTLINE_TESTSEED=clock is the old behaviour. Nothing here runs unless a self-test was asked for.
+    public static void PinTests()
+    {
+        string want = Environment.GetEnvironmentVariable("SIGHTLINE_TESTSEED");
+        if (want == "clock") return;
+        foreach (System.Collections.DictionaryEntry v in Environment.GetEnvironmentVariables())
+            if (v.Key is string k && k.StartsWith("SIGHTLINE_") && (k.EndsWith("TEST") || k.EndsWith("GATE") || k.EndsWith("PROBE")) && v.Value is string on && on is not ("" or "0"))
+            { ClockPin = 1 + 1_000_000 * (int.TryParse(want, out int s) && s > 0 ? s : 1); Reseed(0); return; }
+    }
     public static int   RandInt(int aIncl, int bIncl) => Rng.Next(aIncl, bIncl + 1);
     public static float RandF() => (float)Rng.NextDouble();
     public static bool  Roll(float pct) => Rng.NextDouble() * 100.0 < pct;

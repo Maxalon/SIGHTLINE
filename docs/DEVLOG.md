@@ -21066,3 +21066,45 @@ costs a try, not the run. Greedy loses most: it never posts anybody at the relay
 runs hit the 51-turn mission cap, mostly RESCUE (older; no finale).
 Off: `SIGHTLINE_RELIGHT=0 SIGHTLINE_ESCAPEKEEPS=0 SIGHTLINE_STEALPURSUIT=4 SIGHTLINE_CONTRACTS=old SIGHTLINE_HEATCARDS=0`.
 Tables: `docs/measurements/finale-2026-12/`. `SIGHTLINE_SNAPDIR` and `SIGHTLINE_REPLAY` replay single missions from saved runs.
+
+## NOTHING STANDS STILL (2026-12-25, leftovers of program item 7, base `d5459bc7`)
+
+**Stalemates.** 13 of 2,880 campaigns on slots 8000-8319 hit the 51-turn mission cap before, none after; none of 960 on slots nobody
+had played (12000-12159), which still allows a true rate of about 0.3%. Most causes were the game's, so a player could hit them: a
+freed captive could cork a soldier into a dead end for good, one hostile on watch anywhere kept it out of the zone, and hostiles
+on the ground of a DEFEND never looked for a hidden defender who contested it. The rest were bots pacing or standing in an
+entrance. UNSTICKTEST stages each state. Wins moved by +1.3 +- 0.5 and +0.2 +- 0.9: later rounds need a fresh baseline.
+
+**WATCH is a weak plan, not a badly played one.** The search player now prices a watch by the way each hostile it knows of would
+come. Its watches fire 73% of the time instead of 52%, and it wins no more. Heat 4, n = 320: random 34%, WATCH 46, MARK 58, focus
+66, KILL 67, ARMOR 72. A second reaction shot on REFLEXES gave +3.1 +- 1.8: not shipped.
+
+**RECLAIMER** needs no cap: a kill costs a round and nothing returns one during the chain (SYNERGYTEST plays it).
+
+**The sweep** builds and tests the Release binary and stops when it does not build. Live missions in self-tests take their seeds from
+`SIGHTLINE_TESTSEED`, not the clock; `--full` plays 32 of them under two more seeds. Five autoplays, fixed seeds. AIGUNSTEST reads 960
+boards and GARRISONTEST 2,880; GARRISONTEST's depth is still 0.363 against a limit of 0.36, because of the late campaign.
+
+**Board words** keep off every card, chip and button: 402 of 801 lay under the HUD in the staged crowd, now none (WORDTEST).
+
+**Not checked:** the captive's new steps by hand; the plans at any heat but 4. Off: `SIGHTLINE_LEASHROOM=0
+SIGHTLINE_HOLDSEARCH=0 SIGHTLINE_BOTUNSTICK=0 SIGHTLINE_BOTWATCH=0`. Tables: `docs/measurements/leftovers-2026-12/`.
+
+**ACT 2, FIRST CONCEPT, DROPPED: THE CHOIR.** Awake hostiles 2 to 6 tiles apart in sight of each other are joined by a beam; a
+hit on a joined one does 1 damage; a soldier who runs through the beam snaps it. A throwaway prototype first read +31.9 points for the bot
+that cuts beams. That comparison was wrong: the other bot was told its shots did full damage, and in its game crossing a beam did
+nothing. Against a bot with the true prices that only never plans a cut (search, focused build, paired):
+
+| heat | reach | on a snapped hostile | unaware | aware | difference | n |
+|---|---|---|---|---|---|---|
+| 0 | 6 | | 68.4 | 76.2 | +7.8 +- 2.5 | 320 |
+| 0 | 9 | | 61.9 | 73.1 | +11.2 +- 4.3 | 160 |
+| 0 | 6 | +2 damage | 71.9 | 78.8 | +6.9 +- 4.0 | 160 |
+| 0 | 6 | +3 damage | 73.8 | 75.0 | +1.2 +- 3.9 | 160 |
+| 0 | 9 | +2 damage | 67.5 | 73.8 | +6.2 +- 4.5 | 160 |
+| 4 | 6 | | 43.1 | 53.1 | +10.0 +- 4.2 | 160 |
+| 4 | 9 | | 38.8 | 46.9 | +8.1 +- 4.9 | 160 |
+| 4 | 14 | | 32.5 | 45.0 | +12.5 +- 4.4 | 160 |
+
+The bar was 20. Likely reason: the squad shoots the hostiles that are not joined. Lesson: a rule that makes *some* targets worse is
+answered by picking others, and a "blind" bot must see true prices and play the same game.

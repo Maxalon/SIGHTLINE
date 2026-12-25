@@ -145,6 +145,7 @@ public static partial class View3D
     {
         if (TopFloor == 0) return;
         var r = FloorChip; bool hot = Raylib.CheckCollisionPointRec(Hud.Mouse(), r);
+        Hud.Cards.Add(r);
         Raylib.DrawRectangleRec(r, Pal.RGBA(8, 12, 17, 215));
         Raylib.DrawRectangleLinesEx(r, 1f, hot ? Pal.Accent : Pal.RGBA(90, 130, 160, 160));
         for (int f = 0; f <= TopFloor; f++)          // a small stack: the filled one is the floor in view
