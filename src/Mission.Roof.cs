@@ -106,6 +106,10 @@ public static partial class Mission
 
     /// Who stands where. The boss and two of its retinue on the roof; the last of the force are held back, two at most; whoever is left guards the
     /// relays, the upper one first. Nobody is held back before both relays have a guard: a force of six keeps one back, a larger one two.
+    /// How many of its guard are left with the boss on the second try (Run.FinaleGuard less 1), -1 on the first. The relays are free then,
+    /// and nobody is held back: who is left stands on the roof. The boss is whole.
+    public static int RoofGuard = -1;
+    public const int SecondGuard = 2;               // that many at most
     static void SeatRoof(Grid g, Site ground, List<Unit> players, List<Unit> enemies, HashSet<(int, int)> occupied)
     {
         PodJobs.Clear(); PendingReserve.Clear();
@@ -137,8 +141,13 @@ public static partial class Mission
             PodJobs[job] = new(PodRole.Guard, floor);
         }
         (force[0].X, force[0].Y) = all[roof].Seat; force[0].PodId = 0; occupied.Add(all[roof].Seat);        // the boss on its pad
-        Seat(force.Skip(1).Take(2).ToList(), roof, 0);
         var line = force.Skip(3).ToList(); int back = Math.Clamp(line.Count - (Storeys.BothGuarded ? 2 : 1), 1, 2);
+        if (RoofGuard >= 0 && Storeys.GuardFellBack)
+        {
+            foreach (var e in force.Skip(1 + RoofGuard)) enemies.Remove(e);
+            force = force.Take(1 + RoofGuard).ToList(); line.Clear(); back = 0; PodJobs[0] = new(PodRole.Guard, roof);
+        }
+        Seat(force.Skip(1).Take(2).ToList(), roof, 0);
         PendingReserve.AddRange(line.TakeLast(back)); line.RemoveRange(line.Count - back, back);
         int low = line.Count / 2;
         Seat(line.Skip(low).ToList(), relay[1], 1); Seat(line.Take(low).ToList(), relay[0], 2);

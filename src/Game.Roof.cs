@@ -116,6 +116,15 @@ public partial class Game
         if (AutoPlay) Console.WriteLine($"RESERVE: +{came} on floor {floor}, turn {_turnCount}");
     }
 
+    // ── the second try ──
+    /// The first try is lost. What is left of the guard falls back to the roof, SecondGuard of them at most: the second try has the relays to
+    /// itself and nobody behind it. SIGHTLINE_ROOFSECOND=0: the whole force again.
+    void FallBack() { if (RoofFight && Storeys.GuardFellBack) _run.FinaleGuard = 1 + Math.Min(Mission.SecondGuard, Enemies.Count(e => e.Alive && e != Hvt) + HeldBack); }
+
+    /// The second try in one sentence. Null on any other fight.
+    string GuardLeft => !RoofFight || !Storeys.GuardFellBack || _run is not { FinaleGuard: > 0 } r ? null
+        : r.FinaleGuard == 1 ? "Its guard is dead: it is alone on the roof" : r.FinaleGuard == 2 ? "1 of its guard is left, on the roof with it" : $"{r.FinaleGuard - 1} of its guard are left, on the roof with it";
+
     // ── words ──
     static string FloorWord(int f) => f == 0 ? "GROUND FLOOR" : f == Atlas.Top ? "ROOF" : $"FLOOR {f}";
 
@@ -126,7 +135,7 @@ public partial class Game
     }
     /// The other towers have an edge only where a wall is broken open or two holes lie over one another. Null without one.
     string FallBrief => RoofFight || !Ledges().Any() ? null : "THE EDGE — a shove over a striped edge is more than one floor down and kills, them and you";
-    string[] EdgeBrief => HeldBack == 0 ? new[] { RoofEdgeLine } : new[] { RoofEdgeLine, $"BEHIND YOU — {(HeldBack == 1 ? "1 more comes" : HeldBack + " more come")} up from below once the ward is down" };
+    string[] EdgeBrief => GuardLeft is { } left ? new[] { $"SECOND TRY — {left}. Nobody holds the relays, nobody comes from below", RoofEdgeLine } : HeldBack == 0 ? new[] { RoofEdgeLine } : new[] { RoofEdgeLine, $"BEHIND YOU — {(HeldBack == 1 ? "1 more comes" : HeldBack + " more come")} up from below once the ward is down" };
     const string RoofEdgeLine = "THE EDGE — a shove through a striped gap in the parapet kills, them and you";
 
     // ── the boss ──

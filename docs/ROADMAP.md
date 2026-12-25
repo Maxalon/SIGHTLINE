@@ -51,8 +51,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             (`docs/TOWER.md`). One body for floors is in, the PORTER with his live wire (TOWER 9).
             Towers are won as often as the big boards (TOWER 10). A won run opens the act on the title (ACTS 4), it starts in buildings of three
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
-            is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). In order: the finale's second try (won
-            3 of 49 at heat 4 against 14 of 19 in act 1: a lost roof costs soldiers, act 1's lift leaves them alive); the climb past empty floors (six quiet
+            is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). A second try there meets
+            what is left of the guard: won 37% at heat 4, 12% before, 9% after a wipe (TOWER 14). Next: the climb past empty floors (six quiet
             turns by hand, TOWER 15; the way out is only empty at the end of a RESCUE). Small things by hand: the map says ESCORT VIP for a RESCUE, a captive is offered OVERWATCH, TEND
             and PASS are easy to miss, the camera glides once by itself.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
