@@ -40,21 +40,26 @@ public partial class Game
                 if (g.Vip == null || g.EvacZone.Count == 0 || gr.FloorAt(g.Vip.X) != floors - 2) { fail($"{at}: no captive under the roof"); continue; }
                 foreach (var p in g.Players.Where(p => !p.IsVip)) (p.X, p.Y) = (g.Vip.X, g.Vip.Y);      // the squad has come for the captive
                 int cap = g.WithdrawalCap;
-                for (int k = 0; k < cap; k += g.WithdrawalWave)
+                for (int k = 0; k < cap; k++)
                 {
                     g.WithdrawalSpawned = k; Storeys.PadPursuit = false; var old = g.WithdrawalTiles(); Storeys.PadPursuit = true; var now = g.WithdrawalTiles();
                     if (g.WithdrawalCap != cap) fail($"{at}: the switch changes how many come");
                     if (old.Any(t => gr.FloorAt(t.x) >= floors - 2)) fail($"{at}: the switch does not bring back who comes from below");
                     bool pad = now.Count > 0 && now.All(t => gr.FloorAt(t.x) == floors - 1);
-                    if (k / g.WithdrawalWave % 2 == 0) { below++; if (!now.SequenceEqual(old)) fail($"{at}: wave {k} does not come from below"); continue; }
-                    if (!pad) { fail($"{at}: wave {k} does not come at the pad"); continue; }
+                    if (k % 2 == 0) { below++; if (!now.SequenceEqual(old)) fail($"{at}: number {k + 1} does not come from below"); continue; }
+                    if (!pad) { fail($"{at}: number {k + 1} does not come at the pad"); continue; }
                     pads++;
                     if (now.Any(t => !gr.IsFloor(t.x, t.y) || g.SquadSeesTile(t.x, t.y) || g.EvacZone.Any(z => Util.ChebyDist(z.x, z.y, t.x, t.y) < WithdrawalStandoff))) fail($"{at}: somebody lands in sight, in something or on the pad");
                 }
+                // for real: a pair at heat 4 comes from both sides at once
+                Storeys.PadPursuit = true; g.WithdrawalSpawned = 0; g.CaptiveLocked = false; int n0 = g.Enemies.Count; for (int k = 0; k < 12 && g.WithdrawalSpawned < cap; k++) g.MaybeWithdrawalTrickle();
+                var came = g.Enemies.Skip(n0).Select(e => gr.FloorAt(e.X)).ToList(); int room = Math.Max(0, 12 - n0);
+                if (came.Count != g.WithdrawalSpawned || came.Count > cap || came.Count < Math.Min(cap, room)) fail($"{at}: {came.Count} came, {cap} should");
+                for (int k = 0; k < came.Count; k++) if (came[k] == floors - 1 != (k % 2 == 1)) fail($"{at}: number {k + 1} came on floor {came[k]}");
             }
-            if (rigs < 20 || shots * 10 < rigs * 8 || pads == 0 || below == 0) fail($"vacuous: {rigs} wires left for a shot ({shots} shots), {pads} waves at the pad, {below} from below");
+            if (rigs < 20 || shots * 10 < rigs * 8 || pads == 0 || below == 0) fail($"vacuous: {rigs} wires left for a shot ({shots} shots), {pads} at the pad, {below} from below");
         }
         finally { (Storeys.PorterShoots, Storeys.PadPursuit) = was; Storeys.Act2 = act0; }
-        return $"{shots} shots in {rigs} turns he would have spent on the wire, pursuit {below} waves from below and {pads} at the pad";
+        return $"{shots} shots in {rigs} turns he would have spent on the wire, pursuit {below} times from below and {pads} at the pad";
     }
 }
