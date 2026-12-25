@@ -86,10 +86,27 @@ What came out of looking at the shots:
 - **The building stays where it is** when the floor changes: the camera rises with the floor (TOWERTEST checks it to 1.5 px).
 - **Units on another floor** than the one in view wear a double arrow and `FLOOR n`, also when seen through a hole.
 - **Last-seen marks** of other floors are only in the section. On the board they floated in the slabs.
-- **The first frame** shows the whole building from the street.
+- **The first frame** shows the whole building and the squad from the street. When the last soldier is inside, the camera glides once
+  to the floor, unless the player has moved it. `C` frames the floor again. Both frames lie between the roster and the section.
+- **The task on another floor** has a dashed mast with a small arrow up or down and no ring: the ring lay on the floor in view, where the task is not.
 - During the enemy turn the view goes to the floor of the hostile that acts, if it is shown.
 
 Everything in the section that is a hostile asks `Vision.Shows` first.
+
+**A calm floor.** A scanned middle floor was nearly white. Parts were switched off one at a time (OFFICES, floor 1, TUNDRA; mean brightness of a
+room, 0 to 1): as it was 0.51; without the move range 0.49; without bloom 0.50; without the walls' fill 0.51; without the ground's paint for height
+0.39; without the translucent top that hills get 0.34; without both 0.19. So the floor was painted "high" twice, in the near-white ink of levels.
+On a hill that says "higher"; here it only took the contrast from what stands on it. In a tower both are gone, and walls, door frames and
+door mats are weaker, because in small rooms they stand behind one another. Exposure, bloom and act 1 are as they were.
+
+**Tall.** Compared at the same moments:
+
+1. *Higher storeys out of the fight* (built). The floor in view and its two neighbours are as high as the rules say. Every storey beyond them is
+   drawn 2 times as high, up to 2.6 times in a house of four floors. 1, 1.6 and 2.2 were compared. `View3D.Alt` is the one place that knows; picking, walls, ladders
+   and the camera ask it. Cost, CPU time a frame against the picture before: none on the ground floor, about 8% on floor 3 of six.
+2. *A lit facade under the floor in view* (built): the two sides the camera sees, fading toward the street, with the corners drawn all the way down.
+3. *A lower opening camera*, 32 and 26 degrees instead of 40. A little taller, but the roof goes under the top bar, and the player is left with a
+   flat camera for the fight. Rejected.
 
 ## 5. Decisions and what was rejected
 
@@ -150,19 +167,17 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 
 1. **Walking.** More than half of the turns have no target. A six-floor tower with two or three pods has empty floors, and nothing happens on them.
    Fewer bodies cannot fix it; something to decide on the empty floors can (section 8).
-2. **It looks wide, not tall.** A floor is 1 unit high on a footprint of 16x11, so six floors make a block. Higher floors would hide the one behind.
-   The section is what says "tall".
-3. **DECAPITATE is the hard one**: about 40% at heat 4, and most losses are whole squads. The target's guard and the floors round it arrive together.
-4. **A middle floor is bright.** Scanned floor, move range and walls add up under the post-FX, most in small rooms.
-5. **HUD against board.** The section takes 186 px at the right for the whole mission, and the roster can cover a corner of the building.
+2. **DECAPITATE is the hard one**: about 40% at heat 4, and most losses are whole squads. The target's guard and the floors round it arrive together.
+3. **Tall from the street, less so in the fight.** On floor 1 only one storey lies below, and the floors above are thin lines so that they hide nothing.
+4. **The lowest corner of the building can lie under the action bar** on the upper floors. No tile of the floor in view does, as the camera frames it.
+5. **Crowded badges.** Soldiers side by side behind a wall overlap each other's badges, and the flag of the task can lie over them.
 6. **A fall from the roof into the street does not kill.** The rule says so; it will look wrong the first time.
 7. **Nobody has played it.** Every judgement here is from screenshots and bots, which obey neither the scan layer nor the camera.
 8. In act 2 a DEFEND node is still an ordinary big board.
 
 ## 8. Next steps
 
-1. The picture: calm the bright middle floors, and a building that looks tall from the street. To see one: `SIGHTLINE_TOWER=4` or `6` with
-   `SIGHTLINE_MISSION=5`. Play by hand is welcome, nothing waits for it.
+1. Play one by hand: `SIGHTLINE_TOWER=4` or `6` with `SIGHTLINE_MISSION=5`. Nothing waits for it.
 2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way.
 3. Bodies the floors ask for: one that **drops through holes** and climbs outside; one that **holds a stair** (a shield on the landing); one that
    **shoots up and down an atrium**; a **watcher** that ends the muffling between floors while it lives.
