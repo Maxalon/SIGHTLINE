@@ -21108,3 +21108,17 @@ nothing. Against a bot with the true prices that only never plans a cut (search,
 
 The bar was 20. Likely reason: the squad shoots the hostiles that are not joined. Lesson: a rule that makes *some* targets worse is
 answered by picking others, and a "blind" bot must see true prices and play the same game.
+
+## ACT 2 HAS NO TRICK RULE, IT GOES UP (2026-12-25, program item 7e, docs only)
+
+**THE BAIT** (hostiles fight only the soldier who attacked last, +6 damage) passed the bar of 20 against an honest bot that does not
+plan for it: +20.6 +- 3.3. Then a control was added at review: pick the last attacker at **random**. It wins as often as the planner (47.5 against
+46.6, n=320). The rule teaches one habit and leaves no decision. One rework round was allowed, with the bars fixed first. The best variant, a bait that
+cannot move until somebody else attacks, reached +30.3 +- 3.0 against the unaware bot and only +4.7 +- 2.4 over the best simple habit
+(n=640 fresh, bar 8); at heat 0 random does as well. Rejected, every arm in `docs/ACTS.md`.
+
+**Lessons.** A large gap over an unaware bot measures how much a rule punishes, not how much there is to think about: always run the random
+choice and the simple habits. No single skill of act 1 that was tested is worth more than about 14 points at heat 4 (cover 2.5, flanking 1.2, one
+at a time), so a bot gap was a poor yardstick for whether an act is worth playing.
+
+**Decided.** The search for a rule is over. Act 2's identity is the place the owner asked for (DESIGN 6.6): tall buildings on a smaller footprint.

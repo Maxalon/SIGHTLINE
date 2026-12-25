@@ -33,6 +33,12 @@ ROOTED makes the tile of the last shot matter, and there the pick is worth somet
 
 - Build it from content: bodies that ask new questions, places, a boss, with act 1's rules and curve.
 - Nothing in this file shows that content will feel different. It has to be judged by playing.
+- **Decided (2026-12-25): act 2 goes UP.** Its identity is the place: a smaller footprint with a tall building, towards the six floors
+  the owner asked for (DESIGN §6.6, point 2). Act 1 is fought across a landscape, act 2 through a building, floor by floor. New bodies
+  are chosen because they ask a question about floors, and the boss lives at the top or comes down from it. No rule of the game is replaced.
+- **How it is judged:** by the picture and by play first (can a person see who is on which floor, and reach it without fighting the
+  camera), then by what the bots can show: no soft lock, no stalemate, a win rate inside act 1's curve, and fights that really happen
+  above the ground floor. Not by a gap between two bots.
 - ROOTED could serve as the trick of a single body or a boss phase, where one lesson is enough. (guess)
 - The first spec's faction, new bodies, finale, doctrines and texts hung on the rule and are gone from this file. They are in git at `691b64b8`.
 
