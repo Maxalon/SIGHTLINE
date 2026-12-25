@@ -327,7 +327,7 @@ public partial class Game
     {
         var list = new List<(int x, int y)>();
         if (EvacZone.Count == 0) return list;
-        if (Atlas.Tall && MainSite is { Tower: true }) return TowerArrivals();
+        if (Atlas.Tall && MainSite is { Tower: true }) return Storeys.PadPursuit && WithdrawalSpawned % 2 == 1 && PadArrivals() is { Count: > 0 } ahead ? ahead : TowerArrivals();
         bool east = EvacZone.Average(t => t.x) >= Grid.W / 2.0;
         for (int x = 0; x < Grid.W; x++)
             for (int y = 0; y < Grid.H; y++)
@@ -357,7 +357,7 @@ public partial class Game
         int want = Math.Min(1 + (Heat.On ? Pairs : heat >= 4 ? 1 : 0), WithdrawalCap - WithdrawalSpawned);
         var tiles = WithdrawalTiles();
         int depth = Mission.DepthFor(_run?.Mission ?? 1);
-        int got = 0, came = 0;
+        int got = 0; var came = new SortedSet<int>(); bool tower = Atlas.Tall && MainSite is { Tower: true };
         while (got < want && tiles.Count > 0 && AliveEnemies().Count < 12)
         {
             int i = Util.RandInt(0, tiles.Count - 1);
@@ -369,14 +369,14 @@ public partial class Game
             Stats.RecordSpawn(e.Cls, Combat.MissionFaction != Faction.None);
             Enemies.Add(e);
             Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
-            got++; came = Grid.FloorAt(x);
+            got++; came.Add(Grid.FloorAt(x)); WithdrawalSpawned++;
+            if (tower && got < want) tiles = WithdrawalTiles();       // the other side's turn
         }
         if (got == 0) return;
-        WithdrawalSpawned += got;
         RefreshCombatRoster();
         Stats.RecordReinforce(got);
         Audio.Cue(Audio.GameEvent.Reinforce, foe: true);
-        string where = Atlas.Tall ? View3D.FloorName(came) : "EXTRACTION SIDE";
+        string where = Atlas.Tall ? string.Join(" AND ", came.Select(View3D.FloorName)) : "EXTRACTION SIDE";
         ShowBanner(got == 1 ? $"HOSTILE INBOUND - {where}" : $"{got} HOSTILES INBOUND - {where}", true,
                    Audio.CueFor(Audio.GameEvent.Reinforce));
         BannerSub = WithdrawalSpawned >= WithdrawalCap ? "that's all of them - get out" : "the longer the walk, the more of them";

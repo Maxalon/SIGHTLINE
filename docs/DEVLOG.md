@@ -21195,3 +21195,16 @@ with the towers before it, and those are being tuned: this fight is tuned after 
 **Also for act 1, picture only:** damage words over raised ground were drawn too low.
 
 **Not checked:** a whole hand-played finale, sound, a real GPU.
+
+## A TOWER IS AS HARD AS A BIG BOARD (2026-12-25, program item 7e, base `5b23b585`, merged over the roof finale)
+
+**Finding:** as many hostiles fight in a tower and shoot about as often, but over three more turns and one pod at a time. Two things were not that: whoever came after a
+freed captive came from behind a squad walking away, and the PORTER saw to his wire with a soldier in his sights.
+
+**Changed:** he shoots first (`SIGHTLINE_PORTERSHOT=0`), and pursuers come from below and at the pad in turn (`SIGHTLINE_TOWERPURSUIT=0`). No more bodies, no bonuses.
+
+**Result,** fresh slots, n 1925 to 2215 a cell: heat 0 79.1% against 79.5% on the big boards, heat 4 65.5% against 64.3%. Before: 83.3% and 72.5%. Numbers, and five levers
+that were dropped: `docs/TOWER.md` §10.
+
+**Missed:** DECAPITATE is 18 and 23 points under the average. It is so on the big boards too (14 and 17), and it is the bot: it runs at the target. A bot that fights
+first is 5 and 6 under. The mission stays as it is.

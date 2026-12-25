@@ -98,6 +98,17 @@ public partial class Game
         return at.Count > 0 || f == 0 ? at : From(0);
     }
 
+    /// Who comes to stop a freed captive comes from both sides: the first from below, the second lands where the way out is, as
+    /// on a big board, and so on in turn. Here: the pad's own floor, off the pad and out of sight. Empty while the squad sees all of it, or with the way out on the ground.
+    List<(int x, int y)> PadArrivals()
+    {
+        int f = Grid.FloorAt(EvacZone.First().x); var at = new List<(int x, int y)>();
+        if (f > 0) for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
+            if (Grid.FloorAt(x) == f && Grid.IsFloor(x, y) && !IsOccupiedByOther(x, y, null) && !SquadSeesTile(x, y)
+                && EvacZone.All(t => Util.ChebyDist(t.x, t.y, x, y) >= WithdrawalStandoff) && Players.All(p => !p.Alive || Util.TileDist(p.X, p.Y, x, y) >= WithdrawalStandoff || Grid.FloorAt(p.X) != f)) at.Add((x, y));
+        return at;
+    }
+
     // ── garrisons (src/Mission.Garrison.cs) ──
     /// SIGHTLINE_ASSETALARM=0: freeing the captive or lifting the drive makes no noise.
     public static bool AssetAlarm = true;

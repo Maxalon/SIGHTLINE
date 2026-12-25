@@ -36,6 +36,11 @@ public static class Storeys
     public static bool Doorman = true;
     /// The last mission of a tower campaign on its roof (docs/TOWER.md section 11). SIGHTLINE_ROOFFINALE=0: on act 1's board.
     public static bool RoofFinale = true;
+    /// The PORTER's gun comes before his wire: SIGHTLINE_PORTERSHOT=0 is the one who always sees to the wire first (docs/TOWER.md §10).
+    public static bool PorterShoots = true;
+    /// Who comes after a freed captive comes from both sides, from below and at the pad in turn: SIGHTLINE_TOWERPURSUIT=0 is from
+    /// below only (docs/TOWER.md §10).
+    public static bool PadPursuit = true;
 }
 
 /// Where the columns of the live board's floors are. One board is live at a time; a Grid without floors never
