@@ -423,7 +423,7 @@ public partial class Game
                 Cfg.InkProbe = (t, pos, size, fs, sp2) =>
                 {
                     seen += t + "\n";
-                    if (t.Contains("CANNOT CONTINUE") && size.X > Cfg.ScreenW - 24) fails.Add($"the notice is {size.X:0}px wide");
+                    if (t.Contains("save.json.bak") && size.X > Cfg.ScreenW - 24) fails.Add($"the notice is {size.X:0}px wide");
                 };
                 try
                 {
@@ -433,6 +433,7 @@ public partial class Game
                 finally { Cfg.InkProbe = null; Display.UiScaleIdx = keep; Display.ApplyUiScale(); }
                 return seen;
             }
+            string resume = Acts.Tag(1) is { } act ? "CONTINUE " + act : "CONTINUE RUN";
             var run = new Run(); run.Start(); run.Mission = 3; SaveGame.Save(run);
             string json = System.IO.File.ReadAllText(sp);
             string old = System.Text.RegularExpressions.Regex.Replace(json, "\"RunLength\"\\s*:\\s*\\d+", "\"RunLength\": 0");
@@ -440,14 +441,20 @@ public partial class Game
             string first = Menu();
             if (!first.Contains("6-MISSION CAMPAIGN CANNOT CONTINUE")) fails.Add("(A) an old six-mission save vanished and the menu said nothing");
             if (!System.IO.File.Exists(bak) || System.IO.File.ReadAllText(bak) != old) fails.Add("(A) the old save was not kept");
-            if (first.Contains("CONTINUE RUN")) fails.Add("(A) CONTINUE is offered for it");
+            if (first.Contains(resume)) fails.Add("(A) CONTINUE is offered for it");
             // said once: starting anything clears it, and the next launch has nothing to report
             var start = new Game { NoPersist = true }; start.StartMission(1);
             if (Menu().Contains("CANNOT CONTINUE")) fails.Add("(B) the notice is still up after a run was started");
             // a current save says nothing
             SaveGame.WriteAtomicPublic(sp, json); SaveGame.InvalidateExistsCachePublic();
             string now = Menu();
-            if (now.Contains("CANNOT CONTINUE") || !now.Contains("CONTINUE RUN")) fails.Add("(C) a current save is not offered cleanly");
+            if (now.Contains("CANNOT CONTINUE") || !now.Contains(resume)) fails.Add("(C) a current save is not offered cleanly");
+            // a run from a newer version: the same, in its own words
+            old = System.Text.RegularExpressions.Regex.Replace(json, "\"SchemaVersion\"\\s*:\\s*\\d+", "\"SchemaVersion\": 99");
+            SaveGame.WriteAtomicPublic(sp, old); SaveGame.InvalidateExistsCachePublic();
+            string future = Menu();
+            if (!future.Contains("NEWER VERSION OF THE GAME") || future.Contains(resume)) fails.Add("(D) a run from a newer version is not refused in words");
+            if (System.IO.File.ReadAllText(bak) != old) fails.Add("(D) the newer run was not kept");
         }
         catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message); }
         finally { SaveGame.RestoreForSelfTest(st); SaveGame.RestoreForSelfTest(sb); SaveGame.InvalidateExistsCachePublic(); }

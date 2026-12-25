@@ -1677,6 +1677,7 @@ public static class Stats
                 heat = Batch.Heat,                     // null = the default heat set was CYCLED
                 baseRequested = Batch.BaseRequested,
                 slotBase = Batch.SlotBase,
+                act = Storeys.Act2 ? 2 : Math.Max(1, Acts.BotAct),
                 heatPinned = Batch.HeatPinned,
                 envErrors = Batch.EnvErrors            // non-empty is unreachable: the batch refuses
             },

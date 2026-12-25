@@ -278,7 +278,7 @@ Files in it:
 |---|---|---|
 | `save.json` | the in-progress campaign run | deleted when a run ends |
 | `mission.sav` | the mission in progress, as it stood after the last order. Binary, with a checksum, and tied to one `save.json` and one build's data layout: a file that does not fit is ignored and the mission starts over | deleted when the mission or the run ends |
-| `meta.json` | the cross-run profile: salvage, veterans, achievements, unlocks, hall of fame, max heat | permanent |
+| `meta.json` | the cross-run profile: salvage, veterans, achievements, unlocks, hall of fame, max heat, and a record for each later act | permanent |
 | `display.json` | window size, fullscreen, brightness/gamma, colorblind mode, post-FX | permanent |
 | `*.json.bak` | a file that could not be read, moved aside instead of destroyed | until overwritten |
 | `*.json.tmp` | transient — every write goes to a `.tmp` then renames over the target, so a crash mid-write cannot tear a file | should not persist; a *failed* write sweeps its own, but see below |
@@ -296,7 +296,11 @@ Two edge cases worth knowing:
   `null`, an empty squad) is moved to `save.json.bak` and removed, so the intro stops
   offering a CONTINUE that cannot work. The bytes are always preserved for diagnosis.
 
-Saves are versioned (`SchemaVersion`, currently 1) and every persisted enum is guarded by a
+Saves are versioned (`SchemaVersion`). An act 1 run is written as 2, an act 2 run as 3, and a profile as 3 once
+act 2 has been played. A build from before act 2 therefore moves an act 2 run to `save.json.bak` instead of playing it as
+act 1; this build does the same with a run from a newer version, and the title says so. A profile from a newer version is
+read, after a copy to `meta.json.bak`; what the older build does not know is lost when it writes. Details: `docs/ACTS.md` §4.2.
+An act 1 save and profile load in every version. Also, every persisted enum is guarded by a
 golden fingerprint in `SIGHTLINE_SAVETEST` — appending an enum member is safe, anything
 else fails the test loudly. See CLAUDE.md, "Combat model".
 

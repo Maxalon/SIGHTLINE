@@ -26,6 +26,8 @@ public partial class Game
     {
         _codexPrior = Phase;
         _codexFromPause = Paused;
+        EnsureMetaLoaded();
+        Codex.Towers = Acts.Of(Act).Towers || Array.Exists(Acts.All, a => a.Towers && ActIsOpen(a.Number));
         CodexCats = Codex.Build();
         CodexTab = 0;
         CodexScroll = 0f;

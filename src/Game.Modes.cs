@@ -68,7 +68,7 @@ public partial class Game
         EnsureMetaLoaded();
         SkirmishObjective = Objective.Eliminate;
         SkirmishFaction = null;   // ANY
-        SkirmishHeat = Sightline.Heat.Clamp(Math.Min(PendingHeat, UnlockedHeat));
+        SkirmishHeat = Sightline.Heat.Clamp(Math.Min(FirstActDial.Pending, FirstActDial.Unlocked));
         Phase = Phase.SkirmishSetup;
         Audio.Play("select");
     }
@@ -139,7 +139,7 @@ public partial class Game
             // W5: the dial's floor is Heat.Min, so a skirmish can be set to RECRUIT too — the
             // intro seeds SkirmishHeat from PendingHeat, and a dial that snapped back to 0 on the
             // first press would silently discard the difficulty the player had already chosen.
-            SkirmishHeat = Math.Clamp(SkirmishHeat + heatDelta, Sightline.Heat.Min, UnlockedHeat);
+            SkirmishHeat = Math.Clamp(SkirmishHeat + heatDelta, Sightline.Heat.Min, FirstActDial.Unlocked);
             Audio.Play("select");
         }
 

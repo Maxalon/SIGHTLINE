@@ -27,6 +27,7 @@ public partial class Game
         public HashSet<string> Achievements = new();
         public HashSet<int> Unlocks = new();
         public List<SaveGame.LegendDto> Legends = new();
+        public List<(int Act, int Runs, int Wins, int Best, int HeatWon)> Acts = new();   // every open act's own record
     }
 
     public WarRoomProfile WarRoom;   // null unless in the WAR ROOM
@@ -47,6 +48,8 @@ public partial class Game
         p.Salvage = SaveGame.LoadSalvage();
         var (runs, wins, best) = SaveGame.LoadRunTotals();
         p.Runs = runs; p.Wins = wins; p.BestMissions = best;
+        EnsureMetaLoaded();
+        for (int a = 1; ActIsOpen(a) && Sightline.Acts.Known(a); a++) { var r = SaveGame.LoadActRecord(a); p.Acts.Add((a, r.Runs, r.Wins, r.Best, r.HeatWon)); }
         p.BestWave = SaveGame.LoadMetaBestWave();
         p.Veterans = SaveGame.VeteranCount();
         p.VeteranCap = SaveGame.VeteranCapNow();
@@ -210,6 +213,7 @@ public partial class Game
             BestHeatWon = 3,
             VeteranCap = SaveGame.MaxVeterans,
         };
+        if (ActsOpen > 1) { WarRoom.Acts.Add((1, 9, 3, 10, 3)); WarRoom.Acts.Add((2, 3, 0, 6, 0)); }
         WarRoom.Achievements.Add("FIRST_WIN");
         WarRoom.Achievements.Add("HEAT3");
         WarRoom.Achievements.Add("DEEP");
@@ -748,6 +752,7 @@ public partial class Game
                         fails.Add($"warUnlockBodyOverflows owned={owned} cardH={plan.cardH} rows={plan.descRows}");
                 }
             }
+            fails.AddRange(ActsSelfTest());
         }
         catch (Exception e) { return "METATEST: FAIL (exception " + e.Message + ")"; }
         finally
@@ -765,7 +770,8 @@ public partial class Game
               + "(quit-at-barracks keeps the money); daily bounty once-per-stamp, pay+mark atomic; save.json preserved; "
               + "a corrupt MaxHeat can never lock the difficulty picker; the WAR ROOM publishes a buy-rect for every unowned unlock at every owned/unowned split, and never paints an unlock body below the 12px floor; "
               + "P18 THE SECOND AXIS: three heat-gated unlocks appended at the END, gates 2/5/8 with the top ON Heat.Max, BestHeatWon raises-only + migrates off MaxHeat, a locked buy is refused BEFORE the spend, and DEEP RESERVE widens the reserve cap; "
-              + "B5: by default soldiers retire - a stored record is never recalled or billed, ranked survivors are not enshrined, the reserve unlocks and contracts are not offered, and the restore arm recalls the same record)"
+              + "B5: by default soldiers retire - a stored record is never recalled or billed, ranked survivors are not enshrined, the reserve unlocks and contracts are not offered, and the restore arm recalls the same record; "
+              + "ACTS: act 2 opens with any won run and not without one, has its own heat and record, belongs to its run (two in one process, CONTINUE inside a tower), and the other modes stay act 1)"
             : "METATEST: FAIL (" + string.Join(",", fails) + ")";
     }
 }

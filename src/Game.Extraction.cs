@@ -37,7 +37,7 @@ public partial class Game
     /// mode. The Grid is re-made when the size changes (its dimensions are read-only).
     void ApplyBoardCurve(int mission)
     {
-        bool tower = Mode == GameMode.Campaign && Mission.TowerFloors(mission, Objective, _run?.MapSeed ?? 0) > 0;
+        bool tower = Mode == GameMode.Campaign && Mission.TowerFloors(mission, Objective, _run?.MapSeed ?? 0, Act) > 0;
         if (BoardCurve)
         {
             var (w, h) = tower ? (Mission.TowerBoardW, Mission.TowerBoardH) : Mode == GameMode.Campaign
@@ -312,7 +312,7 @@ public partial class Game
     /// Once the asset is reached, hostiles arrive one or two at a time from the extraction's half of
     /// the board, every player turn, until the squad is out — so the walk out gets harder the longer
     /// it takes. Replaces the pressure clock's reinforcements on these missions.
-    public bool WithdrawalLive => WithdrawalWaves && ExtractionLive && AssetMission && AssetReached;
+    public bool WithdrawalLive => WithdrawalWaves && !InOpening && ExtractionLive && AssetMission && AssetReached;
 
     /// Harness read: hostiles the withdrawal has fielded this mission.
     public int WithdrawalSpawned;

@@ -23,7 +23,7 @@ public partial class Game
         Sites = new(); Mission.PendingRooms = null; Mission.PodJobs.Clear();
         _relays = false; _wardFell = 0; _failing = false; _shell = false; _wardBacks = 0; ClearRelight();
         if (!RoomsLive) return plan;
-        if (Mission.TowerFloors(n, Objective, _run.MapSeed) is var floors && floors > 0 && (Grid.W, Grid.H) == (Mission.TowerBoardW, Mission.TowerBoardH))
+        if (Mission.TowerFloors(n, Objective, _run.MapSeed, Act) is var floors && floors > 0 && (Grid.W, Grid.H) == (Mission.TowerBoardW, Mission.TowerBoardH))
             return PlanTower(n, floors);
         bool envelop = Objective is Objective.Eliminate or Objective.Decapitate or Objective.Defend;
         Sites = Mission.PlanRooms(_run.MapSeed, n, Objective, Grid.W, Grid.H, BiomeIndex,
@@ -80,7 +80,7 @@ public partial class Game
         string task = HasTerminal ? $"The terminal is on {On(Terminal.x)}" : HasLoot ? $"What you came for is on {On(LootTile.x)}" : HasHvt && Hvt != null ? $"The target is on {On(Hvt.X)}"
             : Vip != null && Grid.FloorAt(Vip.X) > 0 ? $"The captive is on {On(Vip.X)}"
             : HasSabotage ? "The charges go on " + string.Join(", ", SabotageSites.Select(s => Grid.FloorAt(s.x)).OrderBy(f => f).Select(Name)) : "They are spread over the floors";
-        return "THE TOWER — " + task + (EvacZone.Concat(PendingEvac).Any(t => Grid.FloorAt(t.x) == Atlas.Top) ? ", the way out is on the roof" : "") + ". Stairs are hidden, ladders are not" + (Storeys.LongLadder ? "; on floor 1 two hang side by side" : "");
+        return (Atlas.Top + 1 == Mission.OpeningFloors ? _run.Mission == 1 ? "THIS ACT GOES UP — " : "THREE FLOORS — " : "THE TOWER — ") + task + (EvacZone.Concat(PendingEvac).Any(t => Grid.FloorAt(t.x) == Atlas.Top) ? ", the way out is on the roof" : "") + ". Stairs are hidden, ladders are not" + (Mission.RunsOn(1, Atlas.Top + 1) ? "; on floor 1 two hang side by side." : ".");
     }
 
     /// Where hostiles who arrive later come into a tower: up behind the squad, a floor below its lowest soldier, on

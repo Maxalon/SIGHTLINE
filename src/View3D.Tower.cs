@@ -253,6 +253,14 @@ public static partial class View3D
             }
         }
         DrawSectionWires(g, floors, U, Base);
+        // a floor the squad hears somebody on (src/Game.LastLook.cs): the whole floor, never where on it
+        foreach (int f in g.HeardOn)
+        {
+            var q = SectionRow(f); float t = 0.55f + 0.45f * MathF.Sin((float)Renderer.NowPublic * 3f);
+            Raylib.DrawRectangleRec(new Rectangle(q.X + 30, q.Y + 1, q.Width - 34, q.Height - 5), Fade(Pal.Suspect, 0.10f + 0.10f * t));
+            float hw = Cfg.Measure("HEARD", 12, 1f).X; Raylib.DrawRectangleRec(new Rectangle(xm - hw * 0.5f - 4, q.Y + 2, hw + 8, 14), Fade(Pal.Bg, 0.92f));
+            Cfg.Text("HEARD", new Vector2(xm - Cfg.Measure("HEARD", 12, 1f).X * 0.5f, q.Y + 3), 12, 1f, Fade(Pal.Suspect, 0.6f + 0.4f * t));
+        }
         // what the mission wants, then who is where; the back of the building is higher in the row
         Vector2 Pip(float wx, float wy, int f) { var q = SectionRow(f); return new(Util.Clamp(U(wx, wy), x0 - 6f, x1 + 6f), q.Y + q.Height * 0.5f - 1f - Deep(wx, wy) * 7f); }
         foreach (var b in Beacons(g))

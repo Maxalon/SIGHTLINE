@@ -32,7 +32,7 @@ public static class MissionState
         (typeof(Game), "which player, bot or test drives this process",
             "NoPersist AutoPlay SmartPlay SmartSloppy BotSearch BotFog PolicyTag ForcedContract ForcedPerk ForcedObjective DebugMousePark BiomeDensityNote _biomeShotCursor"),
         (typeof(Game), "the profile and the menus: read from meta.json or chosen on another screen",
-            "UnlockedHeat PendingHeat _metaLoaded _metaLossStreak FirstTimeProfile BarracksSalvage WarRoom _endlessBest _dailyBest SkirmishObjective SkirmishHeat SkirmishFaction "
+            "PendingAct ActsOpen _actDials UnlockedHeat PendingHeat _metaLoaded _metaLossStreak FirstTimeProfile BarracksSalvage WarRoom _endlessBest _dailyBest SkirmishObjective SkirmishHeat SkirmishFaction "
             + "DraftPool DraftBoonOffer DraftPicked DraftSelectedBoon DraftSelectedContract DraftedSquad DraftBoon DraftContract DraftSalvage DraftRecommended DraftRecommendedBoon "
             + "CodexCats CodexTab CodexScroll _codexPrior _codexFromPause AudClock _audQ AudFlash AudLast _audPrior _audFromPause _audVolDrag _audMusicDrag _audPriorIntensity _audWarm _audHoldFlash _audVolTouched AudScroll"),
         (typeof(Game), "barracks only; OpenBarracks builds it",
@@ -68,7 +68,7 @@ public static class MissionState
     {
         (typeof(Game), "lever, set from the environment or by a test",
             "BotDoor BotRoof RoofLift RoofGrace RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
-            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
+            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick LastLook BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
@@ -94,7 +94,7 @@ public static class MissionState
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
         (typeof(Heights), "lever", "Enabled"),
-        (typeof(Storeys), "lever", "Enabled Act2 Tower LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit"),
+        (typeof(Storeys), "lever", "Enabled Act2 Tower Opening LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit"),
         (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir"),
@@ -120,7 +120,7 @@ public static class MissionState
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
         ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
-        ("tables", "Maps Codex EventCatalog MetaProg WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),
+        ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),
     };
 
     static readonly (Type T, string Names)[] Cosmetic =

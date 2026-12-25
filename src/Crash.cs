@@ -268,6 +268,7 @@ public static class Crash
             Kv("mode", () => g.Mode.ToString());
             Kv("phase", () => g.Phase.ToString());
             Kv("objective", () => g.Objective.ToString());
+            Kv("act", () => g.Act.ToString());
             Kv("mission", () => g.RunState == null ? "-" : g.RunState.Mission.ToString());
             Kv("heat", () => g.RunState == null ? "-" : g.RunState.HeatLevel.ToString());
             Kv("mapSeed", () => g.RunState == null ? "-" : g.RunState.MapSeed.ToString());

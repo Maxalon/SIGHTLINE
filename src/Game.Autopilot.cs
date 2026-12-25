@@ -2279,6 +2279,8 @@ public partial class Game
             }
         if (bx >= 0 && (my < 0 || best < my)) { IssueMove(bx, by); return true; }
         if (my < 0 && CloseUpBehind(u, gx, gy, reachable) is { } closed) return closed;
+        // with a body on the back a ladder takes a whole turn: wait at its foot, do not wander off with the last action
+        if (BotClimb && Atlas.Tall && my >= 0 && u.Carrying != null && u.ActionsLeft == 1) { DoHunker(); return true; }
         if (reachable.Count > 0) { var (rx, ry) = Util.Choice(reachable); IssueMove(rx, ry); return true; }
         return false;
     }

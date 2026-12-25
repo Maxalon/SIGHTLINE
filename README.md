@@ -161,6 +161,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | **O** / SETTINGS | SETTINGS - text size, colourblind palette, brightness, gamma, animation speed, the mix |
 | **Q** / QUIT | QUIT - close the game; a campaign in progress resumes from its last save |
 | **Left / Right, A / D, Kp- / Kp+** | dial the DIFFICULTY card (RECRUIT, STANDARD, HEAT 1-8 as earned) |
+| **Up / Down** | choose the ACT of the next run (once a second act is open) |
 
 **Other Screens**
 

@@ -48,7 +48,10 @@ public static partial class SaveGame
     /// same commit as any change that DEFAULTS CANNOT RESCUE -- a field whose type or meaning
     /// changed -- and branch on the stored value in FromDto / LoadMetaDto. Purely additive fields
     /// still need no bump: they default inert on their own.
-    public const int CurrentSchema = 2;
+    public const int CurrentSchema = 3;
+    /// What a run or a profile that knows only act 1 is stamped with, so an older build still takes it. An act 2 run (and a
+    /// profile that holds acts) is stamped 3: an older build refuses that run instead of playing it as act 1.
+    const int Act1Schema = 2;
 
     // Serialization goes through a SOURCE-GENERATED context, not reflection. Reflection-based
     // System.Text.Json needs type metadata that `dotnet publish -p:PublishTrimmed=true` strips:
@@ -67,11 +70,14 @@ public static partial class SaveGame
     // external edit still forces a re-validation. Cleared implicitly when the file goes away.
     static long _existsTicks = -1, _existsLen = -1;
     static bool _existsVerdict;
-    static int _atMission; static bool _atBarracks;
+    static int _atMission; static bool _atBarracks; static int _atAct;
     /// Where CONTINUE resumes, for the menu; null with no save. Reads what `Exists` last found.
     public static string ResumeLine =>
         ExistsPin == true ? Game.ResumeLabel(new MissionSave.Info(10, 12, true), 10, false)     // the widest one
         : Exists ? Game.ResumeLabel(MissionSave.Peek(), _atMission, _atBarracks) : null;
+
+    /// The act CONTINUE goes back to; 0 with no save.
+    public static int ResumeAct => ExistsPin == true ? 1 : Exists ? _atAct : 0;
 
     /// Drop the memoised Exists verdict. Called after every write/delete of save.json so a rewrite
     /// that happens to land the same (write-time, length) as the previous file can never be judged
@@ -100,7 +106,7 @@ public static partial class SaveGame
                 if (ticks == _existsTicks && len == _existsLen) return _existsVerdict;
                 _existsTicks = ticks; _existsLen = len;
                 var run = Load();
-                (_atMission, _atBarracks) = run == null ? (0, false) : (run.Mission, run.AtBarracks);
+                (_atMission, _atBarracks, _atAct) = run == null ? (0, false, 0) : (run.Mission, run.AtBarracks, run.Act);
                 return _existsVerdict = run != null;
             }
             catch { return false; }
@@ -289,7 +295,7 @@ public static partial class SaveGame
         catch { /* a failed save must never crash the game */ }
     }
 
-    /// Set when Load retired a healthy save written under another run length; the menu's caption line
+    /// Set when Load retired a healthy save written under another run length or by a newer version; the menu's caption line
     /// shows it until the player starts something. Null otherwise. Never persisted: the save is moved
     /// aside in the same step, so the next launch has nothing to report.
     public static string RetiredSaveNotice;
@@ -326,7 +332,11 @@ public static partial class SaveGame
             // the stash keeps the file so a newer build can still load it. Older files (0 = written
             // before the field, or any version up to ours) still load: every change so far has been
             // additive, which is exactly what CurrentSchema's contract says a bump is NOT for.
-            if (dto.SchemaVersion > CurrentSchema) { StashCorruptSave(); return null; }
+            if (dto.SchemaVersion > CurrentSchema || dto.Act != 0 && !Acts.Known(dto.Act))
+            {
+                RetiredSaveNotice = "YOUR SAVED CAMPAIGN COMES FROM A NEWER VERSION OF THE GAME (KEPT AS save.json.bak)";
+                StashCorruptSave(); return null;
+            }
             int savedLength = dto.RunLength > 0 ? dto.RunLength : 6;
             if (savedLength != Run.MaxMissions)   // C1
             {
@@ -437,6 +447,7 @@ public static partial class SaveGame
             foreach (var l in d.Legends)   // a legend is display-only: coalesce rather than drop it
             { l.Name = l.Name ?? "?"; l.Cls = l.Cls ?? "?"; l.Rank = l.Rank ?? "?"; }
         d.Achievements?.RemoveAll(string.IsNullOrEmpty);
+        d.Acts?.RemoveAll(a => a == null || a.Act < 2);
         return d;
     }
 
@@ -463,7 +474,7 @@ public static partial class SaveGame
         {
             // Atomic write (same one writer as Save): .tmp then rename, so the game's only
             // permanent state can't be torn by a crash mid-write.
-            dto.SchemaVersion = CurrentSchema;
+            dto.SchemaVersion = dto.Acts?.Count > 0 || dto.LastAct > 0 ? CurrentSchema : Act1Schema;
             WriteAtomic(MetaPath, JsonSerializer.Serialize(dto, SaveJson.Default.MetaDto));
         }
         catch { /* a failed meta save must never crash the game */ }
@@ -485,6 +496,48 @@ public static partial class SaveGame
         var d = LoadMetaDto(); d.MaxHeat = Math.Clamp(maxHeat, 0, Heat.Max); WriteMetaDto(d);   // R2 FIX 4: a CEILING floors at 0
     }
 
+    // ── the acts (docs/ACTS.md section 4). Act 1 lives in the fields it always had; every later act has a row of its own. ──
+    static ActDto RowOf(MetaDto d, int act) => d.Acts?.Find(a => a.Act == act);
+    static ActDto RowFor(MetaDto d, int act)
+    {
+        if (RowOf(d, act) is { } r) return r;
+        (d.Acts ??= new()).Add(r = new ActDto { Act = act });
+        return r;
+    }
+
+    /// Has this act been won? Act 1 also counts by its heat ceiling, which only a win raises, for profiles older than TotalWins.
+    /// NOT by LoadBestHeatWon: that says 0 for a profile that never won.
+    static bool ActWon(MetaDto d, int act) => act == 1 ? d.TotalWins > 0 || d.MaxHeat > 0 : RowOf(d, act)?.Wins > 0;
+    /// The highest open act: each one opens with a win in the one before it.
+    public static int ActsOpen()
+    {
+        var d = LoadMetaDto(); int n = 1;
+        while (Acts.Known(n + 1) && ActWon(d, n)) n++;
+        return n;
+    }
+    /// The act last played (1 when none is noted).
+    public static int LoadLastAct() => Math.Max(1, LoadMetaDto().LastAct);
+    public static void SaveLastAct(int act)
+    {
+        var d = LoadMetaDto(); int enc = act > 1 ? act : 0;
+        if (d.LastAct != enc) { d.LastAct = enc; WriteMetaDto(d); }
+    }
+    public static int LoadMetaHeat(int act) => act <= 1 ? LoadMetaHeat() : Math.Clamp(RowOf(LoadMetaDto(), act)?.MaxHeat ?? 0, 0, Heat.Max);
+    public static void SaveMetaHeat(int maxHeat, int act)
+    {
+        if (act <= 1) { SaveMetaHeat(maxHeat); return; }
+        var d = LoadMetaDto(); RowFor(d, act).MaxHeat = Math.Clamp(maxHeat, 0, Heat.Max); WriteMetaDto(d);
+    }
+    /// One act's record: runs finished, wins, the furthest mission, the highest heat won (meaningless without a win).
+    public static (int Runs, int Wins, int Best, int HeatWon) LoadActRecord(int act)
+    {
+        var d = LoadMetaDto();
+        if (act > 1) return RowOf(d, act) is { } r ? (Math.Max(0, r.Runs), Math.Max(0, r.Wins), Math.Max(0, r.Best), Heat.Clamp(r.HeatWonEnc - 2)) : (0, 0, 0, 0);
+        int runs = Math.Max(0, d.TotalRuns), wins = Math.Max(0, d.TotalWins);
+        foreach (var a in d.Acts ?? new()) { runs -= Math.Max(0, a.Runs); wins -= Math.Max(0, a.Wins); }
+        return (Math.Max(0, runs), Math.Max(0, wins), Math.Max(0, d.BestMissions), Heat.Clamp(Math.Max(d.BestHeatWon, d.MaxHeat - 1)));
+    }
+
     /// Adaptive-assist meta: how many runs the player has lost in a row (0 on a fresh profile).
     public static int LoadMetaLossStreak() => Math.Max(0, LoadMetaDto().LossStreak);
 
@@ -497,14 +550,21 @@ public static partial class SaveGame
     {
         var d = LoadMetaDto();
         int migrated = Math.Clamp(d.MaxHeat, 0, Heat.Max) - 1;
+        foreach (var a in d.Acts ?? new()) if (a.HeatWonEnc > 0) migrated = Math.Max(migrated, a.HeatWonEnc - 2);   // a rung won in any act counts
         return Math.Clamp(Math.Max(Math.Clamp(d.BestHeatWon, Heat.Min, Heat.Max), migrated), -1, Heat.Max);
     }
 
     /// Record a cleared rung (read-modify-write like every other meta field; only ever raises).
-    public static void RecordBestHeatWon(int heat)
+    public static void RecordBestHeatWon(int heat, int act = 1)
     {
         int h = Math.Clamp(heat, Heat.Min, Heat.Max);
         var d = LoadMetaDto();
+        if (act > 1)
+        {
+            var row = RowFor(d, act);
+            if (h + 2 > row.HeatWonEnc) { row.HeatWonEnc = h + 2; WriteMetaDto(d); }
+            return;
+        }
         if (h <= d.BestHeatWon) return;
         d.BestHeatWon = h; WriteMetaDto(d);
     }
@@ -667,13 +727,18 @@ public static partial class SaveGame
         return (Math.Max(0, d.TotalRuns), Math.Max(0, d.TotalWins), Math.Max(0, d.BestMissions));
     }
 
-    /// Record a finished run: increments totals, wins on a victory, and tracks the deepest mission.
-    public static void RecordRunTotals(bool win, int missions)
+    /// Record a finished run: increments the lifetime totals, wins on a victory, and tracks the deepest mission of its act.
+    public static void RecordRunTotals(bool win, int missions, int act = 1)
     {
         var d = LoadMetaDto();
         d.TotalRuns = Math.Max(0, d.TotalRuns) + 1;
         if (win) d.TotalWins = Math.Max(0, d.TotalWins) + 1;
-        d.BestMissions = Math.Max(Math.Max(0, d.BestMissions), missions);
+        if (act > 1)
+        {
+            var row = RowFor(d, act); row.Runs++; if (win) row.Wins++;
+            row.Best = Math.Max(row.Best, missions);
+        }
+        else d.BestMissions = Math.Max(Math.Max(0, d.BestMissions), missions);
         WriteMetaDto(d);
     }
 
@@ -704,7 +769,17 @@ public static partial class SaveGame
         // a heat-8 clear moves nothing there. Old profiles carry 0 and LoadBestHeatWon migrates
         // them through MaxHeat - 1, which is exact for every rung below the ceiling.
         public int BestHeatWon;
+        // THE ACTS (append-only): the act last played (0 = act 1) and one row per later act that was played. TotalRuns and
+        // TotalWins stay the lifetime numbers of all acts; BestMissions, MaxHeat and BestHeatWon are act 1's. Not written while
+        // nobody has left act 1.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int LastAct;
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public List<ActDto> Acts;
     }
+
+    /// A later act's record. HeatWonEnc is the highest heat won, plus 2, so that 0 means never won.
+    internal class ActDto { public int Act, Runs, Wins, Best, MaxHeat, HeatWonEnc; }
 
     /// A HALL OF FAME entry (WAR ROOM): a soldier snapshot at run end — a fallen KIA (Won=false) or a
     /// survivor of a WON run (Won=true). Public so Game/Hud can build + read them. Persisted in meta.json.
@@ -867,7 +942,7 @@ public static partial class SaveGame
     {
         var dto = new RunDto
         {
-            SchemaVersion = CurrentSchema,
+            SchemaVersion = r.Act > 1 ? CurrentSchema : Act1Schema, Act = r.Act > 1 ? r.Act : 0,
             RunLength = Run.MaxMissions,   // C1: the map is a function of (MapSeed, run length)
             Mission = r.Mission, Intel = r.Intel, Fallen = new List<string>(r.Fallen),
             BondTally = new Dictionary<string, int>(r.BondTally),
@@ -968,7 +1043,7 @@ public static partial class SaveGame
 
     static Run FromDto(RunDto dto)
     {
-        var r = new Run { Mission = dto.Mission, Intel = dto.Intel, Squad = new List<Unit>(), HeatLevel = Heat.Clamp(dto.HeatLevel) };
+        var r = new Run { Mission = dto.Mission, Intel = dto.Intel, Squad = new List<Unit>(), HeatLevel = Heat.Clamp(dto.HeatLevel), Act = Acts.Known(dto.Act) ? dto.Act : 1 };
         if (dto.Fallen != null) r.Fallen = new List<string>(dto.Fallen);
         if (dto.BondTally != null) r.BondTally = new Dictionary<string, int>(dto.BondTally);
         AddUps(r.Doctrines, dto.Doctrines ?? dto.ActiveBoons?.ConvertAll(b => UpIds.BoonBase + b), UpKind.Doctrine);
@@ -1082,6 +1157,9 @@ public static partial class SaveGame
         // mid-run heat leak — and that one only costs the assist it would already have lost.
         // Append-only like every field above; no schema bump (a default RESCUES this one).
         public int StartHeatEnc;
+        /// Append-only: the act of this run. 0, or not there, is act 1; act 1 does not write it.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int Act;
         /// Append-only: the squad is in the barracks AFTER `Mission` (Run.AtBarracks), with what the
         /// debrief put on the table. Null = saved at a mission start, which every older save was.
         public BarracksDto Barracks;
@@ -1201,7 +1279,7 @@ public static partial class SaveGame
             if (got == null) return "SAVETEST: FAIL (load returned null)";
 
             var fails = new List<string>();
-            if (diskSchema != CurrentSchema) fails.Add("runSchemaVersion");
+            if (diskSchema != Act1Schema) fails.Add("runSchemaVersion");
             if (got.Mission != src.Mission) fails.Add("mission");
             // P18 "THE SECOND AXIS": the LATCHED starting rung round-trips independently of the live
             // heat, and a save written WITHOUT it (every pre-P18 save) falls back to the live heat
@@ -1321,7 +1399,7 @@ public static partial class SaveGame
                 if (r1 != r0 + 2 || w1 != w0 + 1 || b1 != Math.Max(b0, 6)) fails.Add("metaRunTotals");
                 // whole-DTO r-m-w must NOT have clobbered heat set above (99 -> clamped Heat.Max)
                 if (LoadMetaHeat() != Heat.Max) fails.Add("metaW3ClobberedHeat");
-                if (LoadMetaDto().SchemaVersion != CurrentSchema) fails.Add("metaSchemaVersion");
+                if (LoadMetaDto().SchemaVersion != Act1Schema) fails.Add("metaSchemaVersion");
             }
             finally
             {
@@ -1337,6 +1415,9 @@ public static partial class SaveGame
             string metaStruct = MetaStructureSelfTest();
             if (metaStruct != null) fails.Add(metaStruct);
 
+            string actFile = ActFileSelfTest();
+            if (actFile != null) fails.Add(actFile);
+
             string old = OldSaveSelfTest();
             if (old != null) fails.Add(old);
 
@@ -1345,7 +1426,7 @@ public static partial class SaveGame
             if (structure != null) fails.Add(structure);
 
             return fails.Count == 0
-                ? "SAVETEST: PASS (run round-trips squad/perks/weapon-mods/card/heat + P18's latched StartHeat (absent == pre-P18 -> falls back to the live heat); schema stamped; 13 persisted-enum fingerprints match; 3 map-generator fingerprints match; meta heat round-trips; corrupt meta stashed to .bak, rewrite clean; unusable saves stashed + un-offered; junk ordinals clamped)"
+                ? "SAVETEST: PASS (run round-trips squad/perks/weapon-mods/card/heat + P18's latched StartHeat (absent == pre-P18 -> falls back to the live heat); schema stamped; 13 persisted-enum fingerprints match; 3 map-generator fingerprints match; meta heat round-trips; corrupt meta stashed to .bak, rewrite clean; unusable saves stashed + un-offered; an act 2 run is stamped 3 and comes back as act 2, act 1's file is unchanged, a newer or unknown act is refused with a word; junk ordinals clamped)"
                 : "SAVETEST: FAIL (" + string.Join(",", fails) + ")"
                   + (fails.Exists(f => f.StartsWith("enumShape:")) ? EnumShapeAdvice : "");
         }

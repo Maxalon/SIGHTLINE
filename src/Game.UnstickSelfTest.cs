@@ -61,6 +61,19 @@ public partial class Game
                 Put(g.Vip, 20, 12); int was = g.DistToEvac(20, 12); g.LeashVip(); Drain(g);
                 return g.DistToEvac(g.Vip.X, g.Vip.Y) < was;
             });
+            // the captive sent ahead by hand stays there; without the order it comes back to the squad, and once a soldier is ahead it follows again
+            {
+                (int x, int y) Leash(bool order, bool passed)
+                {
+                    var g = Open(Objective.Rescue); Put(g.Vip, 20, 12); g._turnCount = 3; g.Phase = Phase.PlayerTurn; g.Selected = g.Vip; g.Vip.ActionsLeft = 2; g.RecomputeMoveCost();
+                    if (order) { g.BoardAct(24, 12); Drain(g); if ((g.Vip.X, g.Vip.Y) != (24, 12)) fails.Add($"the order did not move the captive: {g.Vip.X},{g.Vip.Y}"); } else Put(g.Vip, 24, 12);
+                    if (passed) Put(g.Players.First(p => !p.IsVip), 30, 12);
+                    g.LeashVip(); Drain(g); return (g.Vip.X, g.Vip.Y);
+                }
+                if (Leash(true, false) != (24, 12)) fails.Add("the captive undid the player's order");
+                if (Leash(false, false).x >= 24) fails.Add("without an order the captive no longer comes to the squad");
+                if (Leash(true, true).x <= 24) fails.Add("the captive does not follow a soldier who has passed it");
+            }
             // B: the squad in the front of the zone, the back of it free, somebody on watch far away; then the same watcher near
             bool Slips(int wx, int wy)
             {

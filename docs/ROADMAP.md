@@ -49,11 +49,12 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             smaller footprint, bodies that ask questions about floors, a boss on top; act 1's rules and curve. The tower of
             four to six floors reads, looks tall and is held from the lobby up, behind `SIGHTLINE_ACT=2` / `SIGHTLINE_TOWER=n`
             (`docs/TOWER.md`). One body for floors is in, the PORTER with his live wire (TOWER 9).
-            Towers are won as often as the big boards (TOWER 10). In order: the roof finale's difficulty (TOWER 11: it is built; at heat 0 it is won 7 to 13 points too often and a
-            coin toss does as well as a plan); one rule for falling off any roof (it kills in the
-            finale only); the way out after the task (3 turns); the door (ACTS 4). The bot runs at a DECAPITATE target past whoever shoots
-            at it, on every board: 61% won, 77% if it fights first. Fix the bot with the next fresh baseline, not the mission. One
-            mission 2 SABOTAGE on 18x11 stalemates (slot 90113, heat 4).
+            Towers are won as often as the big boards (TOWER 10). A won run opens the act on the title (ACTS 4), it starts in buildings of three
+            floors (TOWER 12) and the last hostiles come looking (TOWER 13). In order: the roof finale's difficulty (TOWER 11; it is also all that is left of
+            the campaign gap at heat 4, 53% against act 1's 65%) with one rule for falling off any roof; the way out after the task (3 turns).
+            The bot runs at a DECAPITATE target past whoever shoots at it, on every board: 61% won, 77% if it fights first. Fix the bot with the
+            next fresh baseline, not the mission. Act 1 stalemates now and then on 18x11 mission 2 (slot 90113 SABOTAGE heat 4; slot 120118
+            DECAPITATE, both heats: everybody hunkers).
       Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
       squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card

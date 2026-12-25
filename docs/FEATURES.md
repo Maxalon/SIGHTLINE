@@ -374,12 +374,15 @@ seeds (mix of WIN/LOSE, no exceptions):
   carries**: waking a pod puts the nearest dormant pod within 6 tiles on the telegraphed
   Suspicious track ("HEARD THE GUNS"), confirming to Alert one turn later even unseen —
   one link per wake, never chains, zero RNG. Codex LINKED ALERTS row; `SIGHTLINE_PODTEST`.
+- **Acts:** winning a run opens ACT 2, a fresh run of 10 missions, mostly inside buildings: three floors in missions 1 and 2, then towers of 4 to 6. Chosen on the title (ACT row, click or Up/Down);
+  heat, wins and best are kept per act, the act is saved with the run. SKIRMISH, DAILY and LAST STAND stay act 1. `src/Acts.cs`,
+  `docs/ACTS.md` §4. Off: `SIGHTLINE_ACTDOOR=0`; bots: `SIGHTLINE_BOTACT=2`.
 - **Run save/load:** the campaign is checkpointed to the OS user-data dir at each
-  mission start (`src/SaveGame.cs`); the intro offers **CONTINUE RUN** (key C) to
+  mission start (`src/SaveGame.cs`); the intro offers **CONTINUE** with the act (key C) to
   resume. The save is cleared when a run ends.
 - **Mid-mission save:** in the campaign the fight is written as a turn begins, after every order, and as the turn is ended
   (`mission.sav`, `src/MissionState.cs`, `src/MissionCodec.cs`, `src/MissionSave.cs`,
-  `src/Game.MissionSave.cs`). CONTINUE RUN names the place ("MISSION 5, TURN 7") and brings back the
+  `src/Game.MissionSave.cs`). CONTINUE names the act and the place ("MISSION 5, TURN 7") and brings back the
   board, the units, what each side knows, the objective and the dice. No manual save. The other modes
   save nothing mid-fight. A new field is saved by itself or the test names it. (`SIGHTLINE_MISSIONSAVETEST`,
   `SIGHTLINE_TWINTEST`; rules and reasons in `docs/DESIGN.md` §5.1.)
