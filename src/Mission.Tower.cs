@@ -14,7 +14,7 @@ namespace Sightline;
 // where it arrives: a floor is crossed, not passed.
 //   THE STAIR   inside, along the north wall, behind doors. Nobody sees who is on it.
 //   THE LADDER  outside, from balcony to balcony on the south front. The street sees it, and so does the floor.
-//               Over the ground it runs two floors in one go (RunsOn): one floor is passed, the next is crossed.
+//               On every second floor the next ladder hangs beside the last (RunsOn): a few steps in and out again.
 //   THE GAP     where a deck has a hole, a ladder under its edge: the short way, through the middle of the fight.
 //
 // Util.Hash3 only, never a draw from Util.Rng.
@@ -106,7 +106,8 @@ public static partial class Mission
         "................" },
         "");
 
-    /// The same roof with the pad near the stairhead: what is worth playing is the way up to it, not the walk over it.
+    /// The same roof with the pad nearer the middle. With the long ladder the old pad was 5 tiles further from the task than
+    /// before; here it is as far as it was.
     static readonly Deck RoofPad = Roof with { Seat = (9, 5), Rooms = Roof.Rooms.Select((r, y) => y is >= 3 and <= 6 ? "rrrrrpprrrrrrrrr" : new string('r', TowerW)).ToArray() };
 
     /// The room a tower is climbed for: a strongroom in the middle, two doors, a corridor round it.
@@ -312,8 +313,8 @@ public static partial class Mission
         return new() { floors[0] };
     }
 
-    /// The fire ladder of this floor does not start across the front but beside where the last one arrives: whoever stays on it
-    /// passes the floor on its balcony, in plain view, and leaves whoever is on that floor behind them.
+    /// The fire ladder of this floor does not start across the front but beside where the last one arrives: in by
+    /// one door and out by the next, 4 tiles instead of 12. Whoever is on that floor is left behind, and may follow.
     public static bool RunsOn(int f, int n) => Storeys.LongLadder && (f & 1) != 0 && f < n - 2;
 
     /// The column of the front, 0 to 15 from the west, on which the ladder up from each floor stands.

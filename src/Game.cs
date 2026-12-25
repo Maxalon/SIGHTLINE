@@ -998,7 +998,7 @@ public partial class Game
             Text = "THIS BUILDING HAS A FLOOR UPSTAIRS. [PageUp] and [PageDown], or a click on the floor switch at the top right, choose the floor you look at and move on. The stair inside and the ladder outside both lead up; the windows look down on the street.",
             When = g => View3D.TopFloor == 1 && g.Selected != null && g.Sites.Any(s => s.Upper != null && s.Tiles.Any(t => Util.ChebyDist(t.x, t.y, g.Selected.X, g.Selected.Y) <= 6)) },
         new FieldTip { Bit = 17, Prio = 12, Code = "TOWER",
-            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: the stair inside is hidden, the ladders on the south front are quick to find and in plain view. You see one floor at a time; through a hole in it, the next.",
+            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: the stair inside is hidden, the ladders on the south front are in plain view, and on floor 1 the next one hangs beside the one you came up. You see one floor at a time; through a hole in it, the next.",
             When = g => Atlas.Tall && g.Selected != null },
     };
 

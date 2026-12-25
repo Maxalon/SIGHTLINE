@@ -553,7 +553,7 @@ public static class Program
         // (src/Mission.Tower.cs, docs/TOWER.md). SIGHTLINE_TOWER=<3..6>: the same, always with this many floors.
         Storeys.Act2 = Environment.GetEnvironmentVariable("SIGHTLINE_ACT") == "2";
         Storeys.Tower = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TOWER"), out int towerFloors) && towerFloors > 0 ? towerFloors : 0;
-        // Inside a tower only. SIGHTLINE_TOWERLADDER=0: the fire ladder changes sides on every floor. SIGHTLINE_TOWERPODS=0:
+        // Inside a tower only. SIGHTLINE_TOWERLADDER=0: the fire ladder crosses the whole front on every floor. SIGHTLINE_TOWERPODS=0:
         // the pods stand where they stood before 2026-12-25.
         Storeys.LongLadder = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERLADDER") != "0";
         Storeys.Held = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPODS") != "0";

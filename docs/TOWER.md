@@ -3,17 +3,20 @@
 A mission inside a building of four to six floors (the ground and the roof count). `SIGHTLINE_ACT=2` gives a campaign
 of them; `SIGHTLINE_TOWER=n` forces the number of floors (3 to 6). Without either nothing here runs.
 Code: `src/Mission.Tower.cs` (the building), `src/Storeys.cs` (the grid of floors), `src/View3D.Tower.cs` (the picture),
-`src/Game.TowerSelfTest.cs`. Base commit of every number below: 2f88cdad plus this branch.
+`src/Game.TowerSelfTest.cs`. Numbers: commit b144de4b (the climb, 2026-12-25 round), unless a table says otherwise.
 
-**Verdict.** Six floors read, and they play to the end without a stuck mission. The price is walking: a tower mission
-takes a third to a half more turns than one on a big board, and in fewer of them somebody has a target.
+**Verdict.** Six floors read, and they play to the end without a stuck mission. With five floors a mission takes 11 to 12 turns
+(before: 12.5; big boards: 8), and somebody has a target in 0.58 to 0.60 of the turns, as often as on a big board (before: 0.46).
 
 ## 1. The rules, as the player is told them
 
 - What you came for is on the floor under the roof. The way out, where there is one, is on the roof.
 - Every floor has at least two ways up. The **stair** runs inside, along the north wall, behind a door: nobody sees you on it.
   The **ladder** hangs on the south front, from balcony to balcony: quick to find and in plain view.
+  On floor 1, and on floor 3 of six, the next ladder hangs beside the one you came up: a few steps in and out again. On the
+  other floors it is further along the front.
   Under a hole in the floor above there is a third, short way: a ladder through the middle of the fight.
+- The ground floor is not empty: a pod walks it. Another holds the floor under the roof.
 - Down: the same ways, or over any open edge, **one floor at a time**.
 - A floor stops sight and shots. Only through a hole, or past the outside of the building, do floors see each other,
   and then from the edge.
@@ -60,9 +63,22 @@ Board 28x20, footprint 16x11 plus a row of balconies: about 175 tiles a floor. A
 
 With `SIGHTLINE_ACT=2`: 4 or 5 floors in missions 3 to 5, 5 or 6 in missions 6 to 9.
 
-**Hostiles.** The same number as the mission has without a tower. Their jobs are floors: one pod guards what you came for, one
-walks the floors up and down, the others hold a middle floor, the roof and floor 1. They hunt, search and report as before
-and come up and down by stairs and ladders. With 5 to 6 hostiles in two or three pods, a six-floor tower has floors with nobody on them.
+**Hostiles.** The same number as the mission has without a tower. Their jobs are floors, the same for every objective: the first pod
+guards the floor under the roof, the second starts in the lobby and walks the lower floors, the third waits on the roof and comes
+down on a noise (six floors: it holds a middle floor, the fourth has the roof). They hunt, search and report as before and come up and
+down by stairs and ladders. Two or three pods cannot man five floors: floors 1 and 2 are often both empty until the patrol gets there.
+
+**The climb** (tiles on foot, 16 seeds a height, `Grid.CostMap`):
+
+| what | switch that takes it back | effect |
+|---|---|---|
+| a pod in the lobby, one on the roof | `SIGHTLINE_TOWERPODS=0` | alone: somebody has a target in 0.54 of the turns instead of 0.44 (121 and 127 missions) |
+| on every second floor the next ladder hangs beside the last | `SIGHTLINE_TOWERLADDER=0` | 4 tiles there instead of 12, 5 to 8 on the others; to the task, five floors: 59 to 50 |
+| the squad lands six rows further south, beside the house | `SIGHTLINE_TOWERSTART=0` | 5 tiles less |
+| the pad nearer the middle of the roof | `SIGHTLINE_TOWEREXIT=0` | with the new ladder 18 tiles from the task, not 23. **With the old ladder it is the longer way** (22, not 18) |
+
+The last switch also makes a freed captive measure the way to the pad on foot when it is on another floor. All four at 0: the missions
+of the build before, line for line.
 
 **Objectives.** ELIMINATE, HACK, STEAL, RESCUE, SABOTAGE (three floors, one charge each) and DECAPITATE are towers.
 **DEFEND is not**: its ring and its waves need ground with several sides. The finale is not (section 7), nor are missions 1 and 2 (18x11).
@@ -100,6 +116,11 @@ Everything in the section that is a hostile asks `Vision.Shows` first.
 | Enter from the street | from the roof: then nothing is worth climbing for; good for a later variant |
 | Arrivals from the floor below | from the street rim: five floors behind the squad they would not arrive |
 | At most one floor down on foot | several: the outer edge beats every stair |
+| A short ladder on every second floor | on every floor: then nothing on the way is ever crossed |
+| The lobby held by a pod that was there anyway | men of the guard one floor below it: not shown to be worth it (heat 0: win 77%, 11.0 turns with them; 85%, 11.2 without), so left out |
+| No alarm when the task is taken | "whoever is left heads for the roof": built, changed no number (11.2 and 11.3 turns), so taken out |
+| Muffle stays 7 | 4 tiles a floor: no more fights, no fewer turns |
+| The pressure clock still waits a turn a floor | a turn for every second floor: no fewer turns |
 | Same number of hostiles | more for more floors: board size is not a difficulty lever |
 
 `SettleTower` has the last word: from the start tile every tile must be reached and left with everything open, with all stairs shut
@@ -113,12 +134,43 @@ and with all ladders shut. What is in the way is cleared. On the 294 towers of t
 - every tile reached and left three ways (above); every way up present; decks differ; task and exit where section 3 says
 - distance, both-ways sight, no sight through a floor between, no step of more than one floor, muffled noise
 - on every floor: the pointer finds the tile the picture shows; section rows; the building does not move on screen
+- the climb, 72 towers with and without it: same number of hostiles, the ground floor and the floor of the task held, nobody within
+  alert range of the landing, the ladders as in section 3, a shorter way to the task, each switch takes back its own thing
 - six missions saved at every turn, 24 of the saves (all with the squad upstairs) loaded into a game that had been playing something else,
-  207 turns compared by rules hash; one save of each mission is loaded without the switch and plays on the same
+  about 190 turns compared by rules hash; one save of each mission is loaded without the switch and plays on the same
 
 It does not click or press keys. The handlers were read; the section's click is one line in `Game.cs` before the action bar's.
 
-**Played by the bots**, missions 3 to 9 without DEFEND, 20 campaign slots each, base 2000, final code. 0 TIMEOUT, 0 exceptions.
+**Played by the bots**, missions 3 to 9 without DEFEND, fresh slots from 9000 (34 at heat 0, 38 at heat 4; the last three rows 20 and 24),
+all from one build. "Before" is the same build with the four switches at 0. "Target": share of player turns in which somebody has one.
+0 TIMEOUT, 0 exceptions.
+
+| | heat 0: n | win | turns | target | heat 4: n | win | turns | target |
+|---|---|---|---|---|---|---|---|---|
+| big boards | 263 | 78% | 7.8 | 0.60 | 246 | 68% | 8.2 | 0.58 |
+| 5 floors before | 242 | 70% | 12.6 | 0.46 | 249 | 65% | 12.5 | 0.47 |
+| **5 floors** | 262 | 87% | 10.7 | 0.60 | 252 | 69% | 11.6 | 0.58 |
+| 4 floors | 163 | 75% | 9.8 | 0.61 | 172 | 65% | 10.2 | 0.61 |
+| 6 floors | 165 | 82% | 11.7 | 0.56 | 176 | 72% | 12.2 | 0.57 |
+| `SIGHTLINE_ACT=2` | 168 | 86% | 10.7 | 0.60 | 178 | 72% | 11.1 | 0.59 |
+
+The goals were a target in 0.52 of the turns (met), at most 11 turns at both heats (**missed at heat 4: 11.6**) and wins within 8 points of
+the big boards (heat 4 met, **heat 0 is 9 over**; at this n the difference is uncertain by about 7).
+
+Where the turns of a five-floor mission go:
+
+| turns a mission | heat 0 before | after | heat 4 before | after |
+|---|---|---|---|---|
+| before anybody has the first target | 2.46 | 0.33 | 2.31 | 0.22 |
+| on the task, somebody has a target | 4.32 | 4.85 | 4.47 | 5.13 |
+| on the task, between two targets | 1.57 | 1.53 | 1.42 | 1.88 |
+| on the task, after the last target | 0.83 | 0.55 | 1.02 | 1.10 |
+| after the task (to the pad, boarding) | 3.11 | 3.26 | 2.91 | 2.87 |
+| tiles to the task at the start | 53.8 | 36.9 | 52.1 | 37.1 |
+
+What is left is the way after the task, untouched, and fights. `SIGHTLINE_AITELE=1 SIGHTLINE_AITURNS=1` prints a line for every player turn.
+
+**The build before**, 20 slots from 2000, commit 2f88cdad:
 
 | | heat 0: n | win | turns | heat 4: n | win | turns |
 |---|---|---|---|---|---|---|
@@ -148,11 +200,17 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 
 ## 7. Open problems, worst first
 
-1. **Walking.** More than half of the turns have no target. A six-floor tower with two or three pods has empty floors, and nothing happens on them.
-   Fewer bodies cannot fix it; something to decide on the empty floors can (section 8).
+1. **Still long at heat 4**, and three turns are walked after the task, one of them boarding soldiers who come one by one. Part of that is the
+   bot: it climbs strung out over several floors and creeps while anybody is awake anywhere. A freed captive moves one move a turn.
+   Two floors in a row can still be empty: two or three pods, five floors.
 2. **It looks wide, not tall.** A floor is 1 unit high on a footprint of 16x11, so six floors make a block. Higher floors would hide the one behind.
    The section is what says "tall".
-3. **DECAPITATE is the hard one**: about 40% at heat 4, and most losses are whole squads. The target's guard and the floors round it arrive together.
+3. **DECAPITATE stays the hard one**: 47 of 59 at heat 0, 26 of 55 at heat 4 (before, two sets of slots: 46 of 89, 45 of 98; big boards 62 of 102,
+   48 of 78). No clear cause was found. It is not only the tower: from mission 6 on, heat 4 was won 10 of 48 times in towers and 4 of 18 on
+   big boards. Squads who get to the target one at a time lose more often, which is how the bot climbs.
+   One suspect: a pod that wakes also wakes the next pod within 6 tiles **on the map**, so through floors (78 of 78 times in one batch), against the
+   rule of section 2. With the muffling there, heat 4 went from 65 of 105 to 54 of 96, and with the old climb from 39 of 87 to 44 of 92: no gain,
+   longer missions, so it was left as it is. `ActivatePod` and the hack's noise in `Game.cs` are the places.
 4. **A middle floor is bright.** Scanned floor, move range and walls add up under the post-FX, most in small rooms.
 5. **HUD against board.** The section takes 186 px at the right for the whole mission, and the roster can cover a corner of the building.
 6. **A fall from the roof into the street does not kill.** The rule says so; it will look wrong the first time.
@@ -163,7 +221,7 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 
 1. The picture: calm the bright middle floors, and a building that looks tall from the street. To see one: `SIGHTLINE_TOWER=4` or `6` with
    `SIGHTLINE_MISSION=5`. Play by hand is welcome, nothing waits for it.
-2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way.
+2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way. Not tried in the round of 2026-12-25.
 3. Bodies the floors ask for: one that **drops through holes** and climbs outside; one that **holds a stair** (a shield on the landing); one that
    **shoots up and down an atrium**; a **watcher** that ends the muffling between floors while it lives.
 4. A finale on top: the boss on the roof and its ward's relays on two floors below, so that the squad splits or climbs twice.
