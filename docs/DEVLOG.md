@@ -21140,3 +21140,26 @@ a mission takes 11 to 14 turns instead of 9, and somebody has a target in 0.42 t
 floor. A save made in a tower loads and plays on the same without the switch; TOWERTEST checks it.
 
 **Not checked:** a real hand on mouse and keys, windows other than 1280x800, the other factions in a tower.
+
+## THE TOWER LOOKS LIKE ONE AND IS HELD (2026-12-25, program item 7e, base `a8a7aed4`)
+
+**Where the turns went.** With five floors 2.4 of 12.6 turns passed before anybody had a target, nearly all in an empty lobby. Now a pod walks the lowest
+floors, on every second floor the next ladder hangs beside the last, the squad lands beside the house, and the pad is nearer the stairhead. Same number
+of hostiles. Restore: `SIGHTLINE_TOWERPODS=0 SIGHTLINE_TOWERLADDER=0 SIGHTLINE_TOWERSTART=0 SIGHTLINE_TOWEREXIT=0`.
+
+| 5 floors, slots from 9000, n = 242 to 262 | heat 0 before | after | heat 4 before | after |
+|---|---|---|---|---|
+| turns | 12.6 | 10.7 | 12.5 | **11.6** (goal 11, missed) |
+| turns with a target | 0.46 | 0.60 | 0.47 | 0.58 |
+| wins (big boards 78% and 68%) | 70% | 87% | 65% | 69% |
+
+An alarm that sends everyone to the roof, guards a floor lower, less muffling and a shorter grace on the pressure clock changed nothing and were taken out.
+
+**The picture.** The floor was painted "high" twice in near-white ink, the hill rule applied to a storey; that, not the bloom, was the glare. In towers both are
+gone. Storeys beyond the neighbours of the floor in view are drawn twice as high (picture only; `View3D.Alt` is the one place that knows), the faces below
+are lit, and the camera frames the whole floor between roster and section. Tasks on other floors have a dashed mast and no ring.
+
+**Try one:** `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal`. Without a shot or a bot `SIGHTLINE_MISSION` was ignored until now; it starts that
+mission for a hand on the mouse and writes no run. Driven once with `xdotool` under xvfb: PageUp/PageDown, a click on a section row, a move, END TURN.
+
+**Not checked:** a whole mission by hand; a real GPU (floor 3 costs roughly 8% more CPU a frame in software).

@@ -553,6 +553,14 @@ public static class Program
         // (src/Mission.Tower.cs, docs/TOWER.md). SIGHTLINE_TOWER=<3..6>: the same, always with this many floors.
         Storeys.Act2 = Environment.GetEnvironmentVariable("SIGHTLINE_ACT") == "2";
         Storeys.Tower = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TOWER"), out int towerFloors) && towerFloors > 0 ? towerFloors : 0;
+        // Inside a tower only. SIGHTLINE_TOWERLADDER=0: the fire ladder crosses the whole front on every floor. SIGHTLINE_TOWERPODS=0:
+        // the pods stand where they stood before 2026-12-25.
+        Storeys.LongLadder = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERLADDER") != "0";
+        Storeys.Held = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPODS") != "0";
+        // SIGHTLINE_TOWERSTART=0: the squad lands across the street.
+        Storeys.AtTheCorner = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERSTART") != "0";
+        // SIGHTLINE_TOWEREXIT=0: the pad at the far end of the roof, and a captive who measures the way there on the map.
+        Storeys.NearPad = Environment.GetEnvironmentVariable("SIGHTLINE_TOWEREXIT") != "0";
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
         // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
         // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.
@@ -2155,7 +2163,10 @@ public static class Program
 
         Game.BoardCurve = Game.BoardCurveAllowed && !Game.BigMapPinned;   // C2: the player's (and autoplay's) campaign
         var game = new Game();
-        game.NoPersist = shot || autoplay;   // the harness never reads/writes the save file
+        // SIGHTLINE_MISSION=<n> without a shot or a bot: PLAY that mission, straight away, by hand. No run is read or written,
+        // so a campaign on disk stays as it is. With SIGHTLINE_TOWER=<4..6> and SIGHTLINE_OBJ=steal: a tower to try.
+        bool tryOut = !(shot || autoplay) && startMission > 1;
+        game.NoPersist = shot || autoplay || tryOut;   // the harness never reads/writes the save file
         // P11 THE CRASH FILE: publish the live game so a crash report can say what was happening
         // (mode / phase / mission / heat / turn / roster). Read defensively by Crash.Compose —
         // at crash time this object is by definition in a state nobody designed.
@@ -2217,7 +2228,7 @@ public static class Program
         // SIGHTLINE_BOT=<policy>: which player the autoplay run uses (needs SIGHTLINE_AUTOPLAY=1).
         string botEnv = Environment.GetEnvironmentVariable("SIGHTLINE_BOT");
         if (autoplay && Array.IndexOf(Game.BotPolicies, botEnv) >= 0) game.SetPolicy(botEnv);
-        if ((shot || autoplay) && !introShot)
+        if ((shot || autoplay || tryOut) && !introShot)
         {
             if (daily) game.BeginDaily();
             else if (!string.IsNullOrEmpty(skirmishObj))

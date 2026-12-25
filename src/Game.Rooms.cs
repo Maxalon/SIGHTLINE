@@ -76,7 +76,7 @@ public partial class Game
         string task = HasTerminal ? $"The terminal is on {On(Terminal.x)}" : HasLoot ? $"What you came for is on {On(LootTile.x)}" : HasHvt && Hvt != null ? $"The target is on {On(Hvt.X)}"
             : Vip != null && Grid.FloorAt(Vip.X) > 0 ? $"The captive is on {On(Vip.X)}"
             : HasSabotage ? "The charges go on " + string.Join(", ", SabotageSites.Select(s => Grid.FloorAt(s.x)).OrderBy(f => f).Select(Name)) : "They are spread over the floors";
-        return "THE TOWER — " + task + (EvacZone.Concat(PendingEvac).Any(t => Grid.FloorAt(t.x) == Atlas.Top) ? ", the way out is on the roof" : "") + ". Stairs are hidden, ladders are not";
+        return "THE TOWER — " + task + (EvacZone.Concat(PendingEvac).Any(t => Grid.FloorAt(t.x) == Atlas.Top) ? ", the way out is on the roof" : "") + ". Stairs are hidden, ladders are not" + (Storeys.LongLadder ? "; on floor 1 two hang side by side" : "");
     }
 
     /// Where hostiles who arrive later come into a tower: up behind the squad, a floor below its lowest soldier, on
@@ -123,8 +123,10 @@ public partial class Game
         {
             if (MainSite.Tower)
             {
-                // up through the floors and down again, by what each of them is about
-                var seats = MainSite.Floors.SkipLast(1).Skip(1).Select(s => s.Seat).ToList();
+                // up through the floors and down again, by what each of them is about; from the lobby it
+                // is the lower floors only, so that the squad meets it there
+                var seats = Storeys.Held ? MainSite.Floors.SkipLast(3).Select(s => s.Seat).ToList() : MainSite.Floors.SkipLast(1).Skip(1).Select(s => s.Seat).ToList();
+                if (seats.Count < 2) seats = MainSite.Floors.Take(2).Select(s => s.Seat).ToList();
                 b.Points.AddRange(seats); for (int i = seats.Count - 2; i > 0; i--) b.Points.Add(seats[i]);
                 b.Holds = false; return true;
             }

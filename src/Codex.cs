@@ -245,6 +245,8 @@ public static class Codex
                 "[PageUp] / [PageDown] choose the floor you look at.");
             if (Storeys.Enabled && (Storeys.Act2 || Storeys.Tower > 0)) Add("THE TOWER", "4-6 FLOORS",
                 "Every floor is two levels over the last. UP by the stair along the north wall (hidden), by the balcony ladder on the south front (exposed), or by a ladder under a hole in the floor above. " +
+                (Storeys.LongLadder ? "On floor 1 (and on floor 3 of six) the next balcony ladder hangs beside the one you came up: a few steps, and whoever is on that floor is then below you. " : "") +
+                (Storeys.Held ? "One pod holds the floor under the roof, one walks the lowest floors. " : "") +
                 "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other. A shot is heard much further along a floor than through one. " +
                 "Reinforcements come up from the floor below you. The SECTION on the right shows all floors and who is on them: click a row to look there.");
         }

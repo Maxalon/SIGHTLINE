@@ -519,6 +519,9 @@ public static partial class Mission
         // bearings, SpawnReinforcements' rim wave and the HORDETEST/BALANCE telemetry are unmoved).
         var spawnTable = plan.Valid && plan.ArenaSpawns ? plan.Spawns : SpawnTableFor(shape, grid.W, grid.H);
 
+        // at the corner of the house, by the ladder and the lobby's doors, not across the street from it
+        if (Storeys.AtTheCorner && PendingRooms is { Count: > 0 } house && house[0].Tower) spawnTable = spawnTable.Select(t => (t.x, t.y + TowerCorner)).ToArray();
+
         // place players at their deployment footprint, refresh per-mission state (HP persists)
         for (int i = 0; i < players.Count && i < spawnTable.Length; i++)
         {

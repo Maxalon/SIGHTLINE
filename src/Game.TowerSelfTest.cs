@@ -65,17 +65,67 @@ public partial class Game
                 if (seed < 5) TowerRules(g, at, Fail, ref sees, ref falls);
                 if (seed == 0) TowerPicture(g, at, Fail);
             }
+            string climb = TowerClimb(Fail);
             if (decks.Count != 8) Fail($"only {decks.Count} different floors are ever built");
             if (sees == 0) Fail("vacuous: nobody ever sees somebody on another floor"); if (falls == 0) Fail("vacuous: no edge to fall two floors from");
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");
             if (Mission.TowersShut > shut) Fail($"{Mission.TowersShut - shut} towers could not be opened up");
             if ((Mission.TowersCleared - cleared) * 20 > boards) Fail($"{Mission.TowersCleared - cleared} floors had to be cleared on {boards} boards");
             string twins = TowerTwins(Fail);
-            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {twins}";
+            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {twins}"; note += ", " + climb;
         }
         catch (Exception e) { Fail($"threw: {e}"); }
         finally { Storeys.Act2 = act0; Storeys.Tower = tower0; Vision.Enabled = scan0; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); View3D.FloorPin = -1; View3D.ForgetFloors(); }
         return (fails.Count == 0 ? "TOWERTEST: PASS" : "TOWERTEST: FAIL") + $" ({note})" + (fails.Count > 0 ? "\n  " + string.Join("\n  ", fails) : "");
+    }
+
+    /// What makes the climb worth playing (docs/TOWER.md §3): the ground floor and the floor of the task are held, the ladder
+    /// passes every second floor, the squad lands by the house, and the way out is no longer for it. Each against its own switch.
+    static string TowerClimb(Action<string> fail)
+    {
+        var was = (Storeys.LongLadder, Storeys.Held, Storeys.NearPad, Storeys.AtTheCorner); int boards = 0; var sum = new double[2, 2];
+        static double Out(Game g, (int x, int y) seat) { var d = g.Grid.CostMap(seat.x, seat.y, null, out _, 99999); return g.EvacZone.Concat(g.PendingEvac).Min(q => d[q.x, q.y]) / 2.0; }
+        void All(bool on) => Storeys.LongLadder = Storeys.Held = Storeys.NearPad = Storeys.AtTheCorner = on;
+        try
+        {
+            for (int floors = 4; floors <= 6; floors++) for (int seed = 0; seed < 8; seed++) foreach (var obj in new[] { Objective.Hack, Objective.Steal, Objective.Eliminate })
+            {
+                Storeys.Tower = floors; string at = $"climb seed{seed} {obj} x{floors}"; int m = 3 + seed % 7, bodies = -1; boards++;
+                Game Stage() => StageBoard(seed * 100 + floors, m, obj, seed % 3 * 4);
+                for (int k = 0; k < 2; k++)
+                {
+                    All(k == 1); var g = Stage(); var gr = g.Grid; var all = g.MainSite.Floors.ToList(); var p0 = g.Players.First(p => !p.IsVip);
+                    var from = gr.CostMap(p0.X, p0.Y, null, out _, 99999); var seat = all[floors - 2].Seat; sum[k, 0] += from[seat.x, seat.y] / 2.0;
+                    if (obj != Objective.Eliminate) { sum[k, 1] += Out(g, seat); }
+                    if (bodies >= 0 && bodies != g.Enemies.Count) fail($"{at}: {bodies} hostiles became {g.Enemies.Count}"); bodies = g.Enemies.Count;
+                    if (k == 0) continue;
+                    var held = g.Enemies.Select(e => gr.FloorAt(e.X)).ToHashSet();
+                    if (g.Enemies.Select(e => e.PodId).Distinct().Count() >= 2 && (!held.Contains(0) || !held.Contains(floors - 2))) fail($"{at}: nobody on the ground floor or on the floor of the task");
+                    foreach (var p in g.Players.Where(p => gr.FloorAt(p.X) == 0)) foreach (var e in g.Enemies.Where(e => gr.FloorAt(e.X) == 0))
+                        if (Util.TileDist(p.X, p.Y, e.X, e.Y) <= g.AlertRange) fail($"{at}: {e.Cls} stands {Util.TileDist(p.X, p.Y, e.X, e.Y):0} tiles from where the squad lands");
+                    for (int f = 1; f < floors - 1; f++)
+                    {
+                        var up = all[f].Ladders[0]; int land = all[f - 1].Ladders[0].x - all[f - 1].X + all[f].X;
+                        double walk = gr.CostMap(land, all[f].Y + Mission.TowerD - 1, null, out _, 99999)[up.x, up.y] / 2.0;
+                        if (Mission.RunsOn(f, floors) ? walk > 4 : walk <= 4) fail($"{at}: on floor {f} the next ladder is {walk} tiles on");
+                    }
+                }
+                // one switch at a time takes back its own thing
+                All(true); var with = Stage(); int row = with.Players[0].Y;
+                Storeys.AtTheCorner = false; if (Stage().Players[0].Y >= row) fail($"{at}: SIGHTLINE_TOWERSTART=0 does nothing"); All(true);
+                Storeys.Held = false; if (Stage().Enemies.Any(e => Atlas.Tall && e.X < Cfg.GridW && e.PodId >= 0) && floors > 4) fail($"{at}: SIGHTLINE_TOWERPODS=0 leaves a pod on the ground floor"); All(true);
+                if (obj != Objective.Eliminate && floors < 6)
+                {
+                    double near = Out(with, with.MainSite.Floors.ElementAt(floors - 2).Seat); Storeys.NearPad = false; var far = Stage();
+                    if (Out(far, far.MainSite.Floors.ElementAt(floors - 2).Seat) < near + 3) fail($"{at}: SIGHTLINE_TOWEREXIT=0 does nothing"); All(true);
+                }
+                Storeys.LongLadder = false; if (Mission.RunsOn(1, floors)) fail($"{at}: SIGHTLINE_TOWERLADDER=0 does nothing"); All(true);
+            }
+        }
+        finally { (Storeys.LongLadder, Storeys.Held, Storeys.NearPad, Storeys.AtTheCorner) = was; }
+        int exits = boards * 2 / 3; string note = $"climb: {boards} towers, {sum[0, 0] / boards:0}->{sum[1, 0] / boards:0} tiles to the task, {sum[0, 1] / exits:0}->{sum[1, 1] / exits:0} from there to the pad";
+        if (sum[1, 0] >= sum[0, 0] * 0.85 || sum[1, 1] > sum[0, 1] + exits) fail(note + ": the walk did not get shorter, or the way out longer");
+        return note;
     }
 
     static void TowerRules(Game g, string at, Action<string> fail, ref int sees, ref int falls)
@@ -117,11 +167,11 @@ public partial class Game
             foreach (var t in s.Tiles)
             {
                 if (s.OnStair(t.x, t.y)) continue;
-                var p = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.TierHPublic * gr.LevelAt(t.x, t.y)), cam);
+                var p = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(gr.LevelAt(t.x, t.y))), cam);
                 if (!View3D.PickTile(gr, p, cam, out int px, out int py) || (px, py) != t && gr.FloorAt(px) != f) bad++;
             }
             if (bad > 0) fail($"{at}: on floor {f} the pointer misses {bad} of {s.Tiles.Count} tiles");
-            var mid = View3D.ToScreen(View3D.TileWorld(s.X + 8, s.Y + 5, View3D.TierHPublic * 2 * f), cam);
+            var mid = View3D.ToScreen(View3D.TileWorld(s.X + 8, s.Y + 5, View3D.AltPublic(2 * f)), cam);
             if (spot is { } was && System.Numerics.Vector2.Distance(was, mid) > 1.5f) fail($"{at}: looking at floor {f} moves the building {System.Numerics.Vector2.Distance(was, mid):0} px"); spot ??= mid;
             var row = View3D.SectionRowPublic(f); var c = new System.Numerics.Vector2(row.X + row.Width / 2, row.Y + row.Height / 2);
             if (View3D.SectionAt(c) != f) fail($"{at}: the row of floor {f} is not where it is drawn");

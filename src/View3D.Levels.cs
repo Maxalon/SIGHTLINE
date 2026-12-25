@@ -40,19 +40,19 @@ public static partial class View3D
     /// The height of a tile's surface under a point of it: level, or the slope of its ramp.
     static float SurfaceY(Grid g, int x, int y, float wx, float wz)
     {
-        float h = TierH * KnownH(g, x, y);
-        if (!KnownRamp(g, x, y)) return h;
+        int h = KnownH(g, x, y);
+        if (!KnownRamp(g, x, y)) return Alt(h);
         var (dx, dy) = Grid.WayDir(g.Ways[x, y]);
-        return h + TierH * Util.Clamp(0.5f + (wx - Wx(x) - 0.5f) * dx + (wz - y - 0.5f) * dy, 0f, 1f);
+        return Alt(h + Util.Clamp(0.5f + (wx - Wx(x) - 0.5f) * dx + (wz - y - 0.5f) * dy, 0f, 1f));
     }
 
     /// The surface at the middle of a tile: where things standing on it stand.
-    static float GroundY(Grid g, int x, int y) => TierH * (KnownH(g, x, y) + (KnownRamp(g, x, y) ? 0.5f : 0f));
+    static float GroundY(Grid g, int x, int y) => Alt(KnownH(g, x, y) + (KnownRamp(g, x, y) ? 0.5f : 0f));
 
     /// A quad laid on a tile's surface.
     static void SurfaceQuad(Grid g, int x, int y, float lift, float inset, Color c)
     {
-        if (!KnownRamp(g, x, y)) { GroundQuad(x, y, TierH * KnownH(g, x, y) + lift, inset, c); return; }
+        if (!KnownRamp(g, x, y)) { GroundQuad(x, y, Alt(KnownH(g, x, y)) + lift, inset, c); return; }
         Vector3 P(float px, float pz) => new(px, SurfaceY(g, x, y, px, pz) + lift, pz);
         float a = Wx(x) + inset, b = a + 1 - 2 * inset, p = y + inset, q = y + 1 - inset;
         Raylib.DrawTriangle3D(P(a, p), P(a, q), P(b, q), c);
@@ -67,10 +67,10 @@ public static partial class View3D
         int x = Util.Clamp((int)MathF.Floor(wx), 0, g.W - 1), y = Util.Clamp((int)MathF.Floor(wz), 0, g.H - 1);
         float At(int tx, int ty)
         {
-            if (floor > 0 && g.Under(tx, ty, floor) is var t && t.x >= g.W) return TierH * g.LevelAt(t.x, ty) + (g.IsRamp(t.x, ty) ? SlopeAt(t.x, tx, ty) : 0f);
-            return TierH * g.Height[tx, ty] + (g.IsRamp(tx, ty) ? SlopeAt(tx, tx, ty) : 0f);
+            if (floor > 0 && g.Under(tx, ty, floor) is var t && t.x >= g.W) return Alt(g.LevelAt(t.x, ty) + (g.IsRamp(t.x, ty) ? SlopeAt(t.x, tx, ty) : 0f));
+            return Alt(g.Height[tx, ty] + (g.IsRamp(tx, ty) ? SlopeAt(tx, tx, ty) : 0f));
         }
-        float SlopeAt(int c, int tx, int ty) { var (dx, dy) = Grid.WayDir(g.Ways[c, ty]); return TierH * Util.Clamp(0.5f + (wx - tx - 0.5f) * dx + (wz - ty - 0.5f) * dy, 0f, 1f); }
+        float SlopeAt(int c, int tx, int ty) { var (dx, dy) = Grid.WayDir(g.Ways[c, ty]); return Util.Clamp(0.5f + (wx - tx - 0.5f) * dx + (wz - ty - 0.5f) * dy, 0f, 1f); }
         float h = At(x, y); if (!g.Levels) return h;
         const float Ease = 0.28f;
         float fx = wx - x, fz = wz - y; int nx = x + (fx < 0.5f ? -1 : 1), ny = y + (fz < 0.5f ? -1 : 1);
@@ -145,14 +145,16 @@ public static partial class View3D
         bool ramp = g.IsRamp(x, y); int h = g.LevelAt(x, y);
         float lv = Shade(h) + (ramp ? 0.5f : 0f);
         var ink = LevelInk(Math.Max(1, h));
-        Color top = Pal.Mix(plate, ink, 0.05f + 0.065f * lv), face = Pal.Mix(Pal.Mix(plate, Pal.Bg, 0.45f), ink, 0.07f);
+        // on a hill the paler ground says "higher"; a tower's floors are looked at one at a time, and paint for that
+        // only takes the contrast from what stands on them (docs/TOWER.md, the picture)
+        Color top = Pal.Mix(plate, ink, Atlas.Tall ? !ramp && _pageFloor == Floor ? 0.06f : 0.02f : 0.05f + 0.065f * lv), face = Pal.Mix(Pal.Mix(plate, Pal.Bg, 0.45f), ink, 0.07f);
         SurfaceQuad(g, x, y, -0.004f, 0f, top);
         foreach (var (dx, dy) in Side)
         {
             float cx = x + 0.5f + dx * 0.5f, cz = y + 0.5f + dy * 0.5f;
             Vector3 a = new(cx - dy * 0.5f, 0, cz - dx * 0.5f), b = new(cx + dy * 0.5f, 0, cz + dx * 0.5f);
             // a neighbour nobody has scanned counts as level with this one: no cliff is claimed
-            float lo = g.InBounds(x + dx, y + dy) ? Vision.At(x + dx, y + dy) == Vision.Unseen ? TierH * h : TierH * g.LevelAt(x + dx, y + dy) : _pageFloor > 0 ? TierH * h - SlabT : 0f;
+            float lo = g.InBounds(x + dx, y + dy) ? Vision.At(x + dx, y + dy) == Vision.Unseen ? Alt(h) : Alt(g.LevelAt(x + dx, y + dy)) : _pageFloor > 0 ? Alt(h) - SlabT : 0f;
             float ha = SurfaceY(g, x, y, a.X, a.Z) - 0.004f, hb = SurfaceY(g, x, y, b.X, b.Z) - 0.004f;
             if (MathF.Max(ha, hb) <= lo) continue;
             Quad(a with { Y = MathF.Min(lo, ha) }, a with { Y = ha }, b with { Y = hb }, b with { Y = MathF.Min(lo, hb) }, dx != 0 ? face : Pal.Mix(face, Pal.Bg, 0.35f));
@@ -163,9 +165,9 @@ public static partial class View3D
     static void RampTile(Grid g, int x, int y, Color col, bool wire)
     {
         var (dx, dy) = Grid.WayDir(g.Ways[x, y]);
-        float lo = TierH * g.LevelAt(x, y), hi = lo + TierH;
+        int l = g.LevelAt(x, y); float lo = Alt(l), hi = Alt(l + 1);
         Vector3 P(float along, float across, float h) => new(x + 0.5f + dx * along - dy * across, h, y + 0.5f + dy * along + dx * across);
-        float Y(float along) => lo + TierH * (along + 0.5f);
+        float Y(float along) => lo + (hi - lo) * (along + 0.5f);
         bool Mate(int s) => g.InBounds(x - dy * s, y + dx * s) && g.Ways[x - dy * s, y + dx * s] == g.Ways[x, y] && g.Height[x - dy * s, y + dx * s] == g.Height[x, y] && Vision.At(x - dy * s, y + dx * s) != Vision.Unseen;
         if (!wire && _holoPass != HoloLines)
         {
@@ -202,7 +204,7 @@ public static partial class View3D
         if (!g.InBounds(x + dx, y + dy)) return;
         int up = g.Slab == null ? 0 : g.Up[x + dx, y + dy];            // to a floor: the building shows how high it is
         if (up == 0 && Vision.At(x + dx, y + dy) == Vision.Unseen) return;
-        float lo = TierH * g.LevelAt(x, y), hi = TierH * (up > 0 ? g.LevelAt(up, y + dy) : g.LevelAt(x + dx, y + dy));
+        float lo = Alt(g.LevelAt(x, y)), hi = Alt(up > 0 ? g.LevelAt(up, y + dy) : g.LevelAt(x + dx, y + dy));
         Vector3 P(float across, float h) => new(x + 0.5f + dx * 0.40f - dy * across, h, y + 0.5f + dy * 0.40f + dx * across);
         var bright = Fade(Pal.Mix(col, Color.White, 0.45f), col.A / 255f);
         for (int s = -1; s <= 1; s += 2) Wire.Stroke(P(0.20f * s, lo), P(0.20f * s, hi + 0.26f), 3f, bright);

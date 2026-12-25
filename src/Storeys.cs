@@ -28,6 +28,10 @@ public static class Storeys
     public const int LevelsPerFloor = 2;
     /// SIGHTLINE_ACT=2: missions are towers (src/Mission.Tower.cs). SIGHTLINE_TOWER=<n>: with this many floors.
     public static bool Act2; public static int Tower;
+    /// How a tower is climbed and held (docs/TOWER.md §3). Each has a switch that restores the tower without it:
+    /// SIGHTLINE_TOWERLADDER=0, SIGHTLINE_TOWERPODS=0, SIGHTLINE_TOWEREXIT=0,
+    /// SIGHTLINE_TOWERSTART=0.
+    public static bool LongLadder = true, Held = true, NearPad = true, AtTheCorner = true;
 }
 
 /// Where the columns of the live board's floors are. One board is live at a time; a Grid without floors never
