@@ -11,13 +11,13 @@ namespace Sightline;
 public partial class Game
 {
     /// Frames until the board has settled at a fresh turn of `phase`, or false when the mission ended.
-    bool RunToCheckpoint(ref int frames, int cap = 60000, bool orders = false)
+    bool RunToCheckpoint(ref int frames, int cap = 60000, bool orders = false, bool look = false)
     {
         for (int end = frames + cap; frames < end; frames++)
         {
             if (Phase != Phase.PlayerTurn && Phase != Phase.EnemyTurn) return false;
             if ((_checkpointDue || orders && DeedDue) && _anims.Count == 0 && HitStop <= 0) return true;
-            Update(1f / 60f);
+            Update(1f / 60f); if (look) View3D.Observe(this);
         }
         return false;
     }
@@ -136,7 +136,7 @@ public partial class Game
         var fails = new List<string>(); var seen = new SortedDictionary<string, int>();
         int loads = 0, compared = 0, missions = 0, bigLoads = 0; var ends = new SortedDictionary<string, int>();
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled;
-        string only = Environment.GetEnvironmentVariable("SIGHTLINE_TWINONLY");
+        string only = Environment.GetEnvironmentVariable("SIGHTLINE_TWINONLY"), dealt = "";
         try
         {
             BoardCurve = false;
@@ -201,11 +201,14 @@ public partial class Game
                                              "loot-carried", "evac-open", "finale-1", "finale-2", "lift", "relay-lights", "relay-burns", "lift-heading", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying",
                                              "verb-cd", "one-shot", "shadowed", "two-shots", "dug-in", "scanned-foe", "cap-used", "fury" })
                     if (!seen.ContainsKey(want)) fails.Add("vacuous: no snapshot was loaded with " + want);
+            // and missions nobody picked: both acts, every size, every heat, a few whole campaigns, and the files themselves in another process
+            if (only == null)
+                dealt = DealtTwins(6000, 60, false, fails.Add) + "; whole campaigns: " + DealtTwins(6100, 3, false, fails.Add, campaign: true) + "; " + TwinLive(6200, 6, 2, 6, fails.Add);
         }
         catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message + ex.StackTrace); }
         finally { BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); }
         string cov = $"{missions} missions ({string.Join(" ", ends.Select(k => k.Key + ":" + k.Value))}), {loads} loads ({bigLoads} on big boards), {compared} turns compared; "
-                   + string.Join(" ", seen.Select(k => k.Key + ":" + k.Value));
+                   + string.Join(" ", seen.Select(k => k.Key + ":" + k.Value)) + "; " + dealt;
         return fails.Count == 0 ? $"TWINTEST: PASS [{cov}]" : "TWINTEST: FAIL\n  " + string.Join("\n  ", fails) + "\n  " + cov;
     }
 

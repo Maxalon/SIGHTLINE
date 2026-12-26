@@ -28,7 +28,7 @@ public partial class Game
     sealed class Beat
     {
         public readonly List<(int x, int y)> Points = new();
-        public int Next, LookLeft;
+        public int Next, LookLeft, Round;
         public bool Holds;
         public (int x, int y)? Noise;
         public (int x, int y) Goal => Noise ?? Points[Next];
@@ -139,11 +139,11 @@ public partial class Game
             var units = Enemies.Where(e => e.Alive && e.PodId == pod).ToList();
             bool guard = b.Holds && Job(pod) == Mission.PodRole.Guard;      // back to its post after a chase, nothing else
             if (b.Holds && !guard || units.Count == 0 || units.Any(e => e.Alert != AlertLevel.Unaware)) { b.Noise = null; continue; }
-            var lead = units[0];
-            if (PassesThrough(lead, b.Goal) || Util.TileDist(lead.X, lead.Y, b.Goal.x, b.Goal.y) <= 2 && (!_looking || Grid.FloorAt(lead.X) == Grid.FloorAt(b.Goal.x))) { if (b.Noise == null) b.Next = (b.Next + 1) % b.Points.Count; }
+            var lead = LookAround && _looking && !b.Holds && units.Find(e => e.Mobility > 0) is { } first ? first : units[0];
+            if (PassesThrough(lead, b) || LookedAt(units, b) || Util.TileDist(lead.X, lead.Y, b.Goal.x, b.Goal.y) <= (b.Round > 0 ? 1 : 2) && (!_looking || Grid.FloorAt(lead.X) == Grid.FloorAt(b.Goal.x))) { if (b.Noise == null) NextPlace(lead, b); }
             if (b.Noise != null && --b.LookLeft < 0) b.Noise = null;
             if (guard && units.All(e => !_posts.TryGetValue(e, out var q) || Util.ChebyDist(e.X, e.Y, q.x, q.y) <= 1)) continue;
-            var goal = b.Goal; var map = Grid.CostMap(goal.x, goal.y, null, out _, 99999, toward: true);
+            var goal = b.Goal; var map = PastTurrets(lead, goal) ?? Grid.CostMap(goal.x, goal.y, null, out _, 99999, toward: true);
             var plans = new List<(Unit e, List<(int x, int y)> path)>(); bool spotted = false;
             foreach (var e in units)
             {
@@ -165,7 +165,7 @@ public partial class Game
                     if (s < bs) { bs = s; best = (x, y); }
                 }
                 claimed.Add(best);
-                if (best == (e.X, e.Y)) continue;
+                if (best == (e.X, e.Y)) { if (e == lead && b.Round > 0 && b.Noise == null) b.Next = (b.Next + 1) % b.Points.Count; continue; }      // no way there: the next corner
                 var path = Grid.ReconstructPath(from, e.X, e.Y, best.x, best.y);
                 int stop = path.FindIndex(t => Sighted(t.x, t.y));
                 // the route ignores a soldier in the way (stepping around one would be knowing it);
