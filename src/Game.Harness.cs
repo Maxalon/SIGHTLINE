@@ -3845,6 +3845,10 @@ public partial class Game
         RecomputeMoveCost(); if (MoveCost == null || _cameFrom == null || WayTo(6, 5).Count == 0) fails.Add("noWayOnTheNewBoard");
         MoveCost = null;
 
+        // ---- a click on the roster row of somebody who fell picks nobody, and leaves the pick where it is ----
+        Scene(); var alive = MkP("HERE", 4, 5); var gone = MkP("GONE", 4, 6); gone.Alive = false; gone.Hp = 0; Players.Add(alive); Players.Add(gone);
+        SelectUnit(gone); if (Selected == gone) fails.Add("deadSelected"); SelectUnit(alive); SelectUnit(gone); if (Selected != alive) fails.Add("deadTakesThePick");
+
         return fails.Count == 0
             ? "DOWNTEST: PASS (down entry clean of death bookkeeping; expiry runs the full death flow once, cause = downing archetype; stabilize freezes + won field recovers wounded/scarred; corpsman revive incl. CombatMedic reach; no second down + AoE finishes; AI ignores downed + all-downed bounded; VIP instant; drag/extract carry pinned; a downed shooter's own queued shot is purged and self-cancels)"
             : "DOWNTEST: FAIL (" + string.Join(",", fails) + ")";

@@ -102,7 +102,7 @@ public partial class Game
 
     /// At most this many of the force stand at the two relays, whatever the heat. The others are held back too and come up RoofWave at a time,
     /// RoofNext rounds apart. SIGHTLINE_ROOFPOSTS=0: only two are ever held back and the relays get all the rest.
-    public static int RoofPosts = 3, RoofNext = 3;
+    public static int RoofPosts = 2, RoofNext = 3;
     const int RoofWave = 2;
 
     void TakeReserve()

@@ -6153,7 +6153,7 @@ public partial class Game
         }
     }
 
-    void SelectUnit(Unit u) { if (u != null && u.Downed) return; /* FUL-7: a downed body is never selectable */ Selected = u; SquadPicked = false; ClearModes(); Audio.Play("select"); }
+    void SelectUnit(Unit u) { if (u != null && (u.Downed || !u.Alive)) return; /* FUL-7: a downed body is never selectable, nor the dead: their row is still in the roster */ Selected = u; SquadPicked = false; ClearModes(); Audio.Play("select"); }
 
     void CycleSelection()
     {

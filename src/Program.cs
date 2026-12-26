@@ -534,6 +534,8 @@ public static class Program
         // SIGHTLINE_AIGUNS=0/1: the planner prices a tile's exposure to EVERY soldier's gun, not only
         // the nearest one's. SIGHTLINE_AIMARCH=0/1: an alerted hostile out of contact closes along the
         // real path instead of digging in where it stands. =0 restores each. src/Ai.Doctrine.cs.
+        // SIGHTLINE_AISTUN=0: a stunned hostile plans with two actions, as before.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_AISTUN") == "0") Ai.OneAction = false;
         string aiGunsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIGUNS");
         if (aiGunsEnv == "1") Ai.AllGuns = true; else if (aiGunsEnv == "0") Ai.AllGuns = false;
         string aiMarchEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIMARCH");

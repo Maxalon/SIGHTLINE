@@ -86,7 +86,7 @@ public static class MissionState
             "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped TowersCleared TowersShut"),
         (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four Lobby Roof RoofPad Helideck Vault Middles"),
         (typeof(Combat), "lever", "ReactFloor ArmorCap HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
-        (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March"),
+        (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March OneAction"),
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
         (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
         (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
