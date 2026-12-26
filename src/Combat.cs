@@ -91,6 +91,8 @@ public static class Combat
     // COUNTERPLAY — FOCUSED OVERWATCH: a soldier who braced a 90-degree cone reacts at this much extra
     // aim within the lane (vs the default -10 wide watch). The trade is coverage: it's blind outside the
     // cone. Additive to the reaction aim mod, so it stacks with Reflexes/Guardian.
+    /// A reaction below this chance is not fired: the watcher waits for a better one. Both sides. SIGHTLINE_REACTFLOOR=0: they fire at 1%.
+    public static int ReactFloor = 10;
     public const int FocusOwAim = 15;
 
     // Sharpshooter "Mark" ability (focus-fire designator): EVERY squad member's shot vs the marked
@@ -636,6 +638,10 @@ public static class Combat
     public const int StreakBonusPerMiss = 6;   // +6 effHit per consecutive miss
     public const int MaxStreakBonus     = 12;  // capped at +12 (after 2+ misses)
 
+    /// The chance Resolve will roll against.
+    public static int ReactChance(Grid grid, Unit a, Unit d, int aimMod) => EffHit(ComputeOdds(grid, a, d), a, aimMod);
+    static int EffHit(in ShotOdds odds, Unit a, int aimMod) => Util.Clamp(odds.HitChance + aimMod + Upgrades.Sum(a, Stat.ReactAim), 1, aimMod >= Game.LockAim ? 100 : 99);
+
     /// Roll a shot. aimMod lets overwatch apply a reaction penalty.
     public static ShotResult Resolve(Grid grid, Unit a, Unit d, int aimMod = 0)
     {
@@ -651,7 +657,7 @@ public static class Combat
         // ComputeOdds, because the penalty it offsets isn't part of the displayed HitChance either
         // (an overwatch reaction never shows a tooltip, so there is no number to contradict).
         // SENTINEL (spec fork) grants the same penalty-cancel as Guardian. || => once only (R2 no double).
-        int effHit = Util.Clamp(odds.HitChance + aimMod + Upgrades.Sum(a, Stat.ReactAim), 1, aimMod >= Game.LockAim ? 100 : 99);
+        int effHit = EffHit(odds, a, aimMod);
 
         var res = new ShotResult { Odds = odds, Rolled = effHit };
 

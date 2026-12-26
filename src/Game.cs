@@ -457,9 +457,9 @@ public partial class Game
 
     public static string PrepDescFor(Faction f) => f switch
     {
-        Faction.Syndicate => "HARDENED OPTICS: deny their see-over-low cover next mission.",
-        Faction.Legion    => "REACTIVE PLATING: squad takes -1 damage next mission.",
-        Faction.Wardens   => "FIELD SMOKE: break their long sightlines (no long-range aim edge).",
+        Faction.Syndicate => "IF you pick a SYNDICATE mission next: they cannot see over low cover.",
+        Faction.Legion    => "IF you pick a LEGION mission next: the squad takes -1 damage a hit.",
+        Faction.Wardens   => "IF you pick a WARDENS mission next: they lose their long-range aim.",
         _ => "No faction telegraphed on the next mission.",
     };
 
@@ -3663,6 +3663,11 @@ public partial class Game
             if (!CanTarget(w, mover)) continue;
             // COUNTERPLAY: a FOCUSED watcher only reacts to movers inside its braced cone (blind outside).
             if (w.OwFocused && !InOwCone(w, mover.X, mover.Y)) continue;
+            // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
+            // is Stat.ReactAim, added in Combat.Resolve.
+            int reactMod = ReactMod(w);
+            // hopeless: either side holds fire and keeps the watch
+            if (HoldsFire(w, mover)) continue;
             // 4.4 (review M1): a player's overwatch shot is still a shot — it reveals the
             // squad. No actor -> no ambush bonus on a reaction (it already has its own mod).
             // W10 SUPPRESSOR: the reaction is a firing site too — thread the mover through as the
@@ -3675,9 +3680,6 @@ public partial class Game
             w.Ammo--;
             // C2: an enemy lane that actually paid off (see Stats.RecordEnemyReaction).
             if (w.Team == Team.Enemy) Stats.RecordEnemyReaction();
-            // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
-            // is Stat.ReactAim, added in Combat.Resolve.
-            int reactMod = (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
             var res = Combat.Resolve(Grid, w, mover, reactMod); LogReaction(w, res.Hit);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
@@ -3771,6 +3773,7 @@ public partial class Game
         // interrupt). W5: HasSiege flag (mirrors Cls=="BOMBARD"; also covers a siege-armed boss).
         if (d.HasSiege && d.ChargeTurns > 0)
             Fx.PopText(d.Pos + new Vector2(0, -34), "STRIKE ABORTED", Pal.Good, 16f);
+        if (d.Team == Team.Enemy && (Vision.Shows(d) || ActiveAnim is ShotAnim { A.Team: Team.Player })) View3D.SawFall(d);
         d.Alive = false;
         d.Hp = 0;
         SetDown(d, falling: true);
@@ -4239,6 +4242,14 @@ public partial class Game
         u.Statuses.RemoveAll(s => s.Turns <= 0);
     }
 
+    /// A death that no shot caused gets its line in the log too: by whom or what, and how much. One nobody saw gets none.
+    public void LogFall(Unit u, bool shown, string by, int dmg)
+    {
+        if (!shown || u.Alive && !u.Downed) return;
+        string oc = u.Alive ? "DOWN" : "KILL";
+        Stats.Log(_turnCount, (int)(u.Team == Team.Player ? Team.Enemy : Team.Player), $"{by} > {u.Name}  {oc} {dmg}", oc);
+    }
+
     /// Source-less damage (status DoT / hazards): apply, splash FX, kill or note hurt.
     public void EnvDamage(Unit u, int dmg, string label, Color col)
     {
@@ -4251,11 +4262,12 @@ public partial class Game
         if (u == Vip && CaptiveLocked || WardStops(u)) return;
         u.LastDotSource = label;   // W2: KillUnit's attribution fallback (a DoT death buckets under its cause, not "?")
         dmg = WardHolds(u, dmg);
+        bool shown = Vision.Shows(u);
         u.Hp -= dmg;
         u.Flash = 1f;
         Fx.Burst(u.Pos, col, 8, 130f, 0.4f, 3f, true);
         Fx.PopText(u.Pos + new Vector2(0, -26), $"-{dmg} {label}", col, 20f, outcome: true);
-        if (u.Hp <= 0) { u.Hp = 0; KillUnit(u); }
+        if (u.Hp <= 0) { u.Hp = 0; KillUnit(u); LogFall(u, shown, label, dmg); }
         else
         {
             MarkPlayerHurt(u);
@@ -4444,8 +4456,8 @@ public partial class Game
             {
                 u.Hp = 0;
                 bool wasLast = u.Team == Team.Enemy && AliveEnemies().Count <= 1;
-                bool byPlayer = u.Team == Team.Enemy && _barrelCreditTeam == Team.Player;
-                KillUnit(u);
+                bool byPlayer = u.Team == Team.Enemy && _barrelCreditTeam == Team.Player, shown = Vision.Shows(u);
+                KillUnit(u); LogFall(u, shown, "BARREL", dmg);
                 byPlayer &= !u.Alive;
                 if (byPlayer && _barrelCreditUnit != null && _barrelCreditUnit.Alive) CreditKill(_barrelCreditUnit);
                 if (byPlayer) Audio.PlayStinger(wasLast ? "lastkill" : "kill");
@@ -5611,12 +5623,38 @@ public partial class Game
     /// The terms of HoverOdds, in order: what the shot tooltip prints.
     public readonly List<ShotLine> HoverLines = new();
 
+    /// What `odds` says at the moment of firing: the shot that breaks concealment has the ambush bonus, which IssueShoot arms only then.
+    public T AsFired<T>(Unit a, Func<T> odds)
+    {
+        bool was = a.FiredFromConcealment;
+        try { a.FiredFromConcealment |= SquadConcealed && a.Team == Team.Player; return odds(); } finally { a.FiredFromConcealment = was; }
+    }
+
+    /// Why this soldier has no shot left in them, whoever stands there. Null: they have.
+    public string WhyNoAttack(Unit u)
+        => u.Carrying != null ? $"CARRYING {u.Carrying.Name}: HANDS FULL"
+         : u.OneShot && u.FiredThisTurn ? "RUN & GUN: ONE SHOT A TURN, AND IT IS FIRED"
+         : AttackSpent(u) ? "THREW THIS TURN: NO SHOT LEFT" : u.Ammo <= 0 ? "RELOAD FIRST" : null;
+
+    /// Why `u` cannot shoot the hostile `d`, which is on the picture. Null: nothing stands against it but the actions.
+    public string WhyNoShot(Unit u, Unit d)
+    {
+        if (WhyNoAttack(u) is { } spent) return spent;
+        if (Warded(d)) return "WARDED: NOTHING HURTS IT YET";
+        float far = Util.TileDist(u.X, u.Y, d.X, d.Y), reach = u.Weapon.MaxRange;
+        if (Grid.WhyNoSight(u.X, u.Y, d.X, d.Y) is { } why) return why.ToUpperInvariant();
+        return far > reach ? $"OUT OF RANGE, {MathF.Ceiling(far):0} TILES AND THE {u.Weapon.Name.ToUpperInvariant()} REACHES {reach:0.#}" : null;
+    }
+
+    /// Why FIRE is grey.
+    public string WhyNoFire(Unit u) => u == null ? null : u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : !u.CanAct ? null : WhyNoAttack(u) ?? (HasAnyTarget(u) ? null : "NO TARGET FROM HERE");
+
     /// The number the player sees: the odds, plus the snap penalty IssueShoot will apply to a rushed
     /// second shot. RUN&GUN's bonus shot and GUNSLINGER fire at full aim.
     ShotOdds OddsWithReasons(Unit a, Unit d)
     {
         HoverLines.Clear();
-        var o = Combat.ComputeOdds(Grid, a, d, HoverLines);
+        var o = AsFired(a, () => Combat.ComputeOdds(Grid, a, d, HoverLines));
         if (!a.FiredThisTurn || a.RunGun) return o;
         if (a.HasPerk(Perk.Gunslinger)) { HoverLines.Add(new ShotLine("DOUBLE-TAP", 0, 0, "full aim", false)); return o; }
         HoverLines.Add(new ShotLine("RUSHED 2ND SHOT", SnapAim, 0, null, false));
@@ -5681,6 +5719,7 @@ public partial class Game
             if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { if (!Atlas.Tall) ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
+                else if (b.Id == "shoot" && !AimMode && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { NoShot(); return; }      // grey, and it says why
             if (Raylib.CheckCollisionPointRec(m, Hud.SquadChip)) { PickSquad(); return; }
             foreach (var c in Hud.RosterChips)
                 if (Raylib.CheckCollisionPointRec(m, c.rect)) { _autoCamManual = false; SelectUnit(c.unit); return; }
@@ -5731,15 +5770,14 @@ public partial class Game
         if (u.ActionsLeft <= 0) return "NO ACTIONS LEFT";
         if (!u.CanAct || MoveCost == null) return $"{u.Name} CANNOT ACT";
         if (SeenUnitAt(x, y) is { Team: Team.Enemy } foe)
-            return u.Ammo <= 0 ? "RELOAD FIRST" : Grid.WhyNoSight(u.X, u.Y, x, y) is { } why ? "NO SHOT: " + why.ToUpperInvariant()
-                : Util.TileDist(u.X, u.Y, x, y) > u.Weapon.MaxRange ? "OUT OF RANGE" : "NO SHOT";
+            return WhyNoShot(u, foe) is { } why ? (why == "RELOAD FIRST" ? "" : "NO SHOT: ") + why : "NO SHOT";
         if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET";      // whatever is there, the answer is the same
         if (!Grid.IsFloor(x, y)) return "NOBODY CAN STAND THERE";
         int c = MoveCost[x, y];
         if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Blitz && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
-        return far[x, y] < 0 ? "NO WAY THERE" : "TOO FAR THIS TURN";
+        return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : "TOO FAR THIS TURN";
     }
 
     void MoveCursor(int dx, int dy)
@@ -6132,7 +6170,7 @@ public partial class Game
     void NoShot()
     {
         ClearModes(); _noShotUntil = Inp.GetTime() + 1.5;
-        Fx.PopText(Selected.Pos + new Vector2(0, -34), Selected.Ammo <= 0 ? "RELOAD FIRST" : "NO TARGET FROM HERE", Pal.Accent, 18f);
+        Fx.PopText(Selected.Pos + new Vector2(0, -34), WhyNoFire(Selected) ?? "NO TARGET FROM HERE", Pal.Accent, 18f);
     }
 
     // FIRE: enter aim mode. TEMPO: the shot is 1 action and does NOT end the turn (one shot/turn).
@@ -6722,7 +6760,7 @@ public partial class Game
     ///
     /// WHAT IT DELIBERATELY LEAVES TO THE CALLER: the watcher's own liveness (Alive / Active /
     /// OnOverwatch / Ammo / ReactedThisTurn), because the four call sites legitimately differ on
-    /// it, and CanTarget's caged-VIP rule, which is a fact about the MOVER, not about the ground.
+    /// it, CanTarget's caged-VIP rule and HoldsFire, which are facts about the MOVER, not about the ground.
     public bool WatchCovers(Unit w, int x, int y)
     {
         if (w == null || w.Weapon == null) return false;
@@ -6731,6 +6769,10 @@ public partial class Game
         if (w.OwFocused && !InOwCone(w, x, y)) return false;
         return true;
     }
+
+    static int ReactMod(Unit w) => (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
+    /// A watcher with next to no chance against this mover holds fire and keeps the watch.
+    bool HoldsFire(Unit w, Unit mover) => Combat.ReactFloor > 0 && Combat.ReactChance(Grid, w, mover, ReactMod(w)) < Combat.ReactFloor;
 
     /// The cone test with an EXPLICIT origin + direction (W2: shared by InOwCone and the
     /// autopilot's FOCUS probe, which must test a candidate cone BEFORE committing OwDir).
@@ -7255,7 +7297,8 @@ public partial class Game
     void RequestEndTurn()
     {
         if (MarchOn()) return;
-        if (!EndTurnArmed && AlivePlayers().Any(p => p.CanAct && !OnMarch(p))) { EndTurnArmed = true; return; }
+        if (!EndTurnArmed && Idle > 0) { EndTurnArmed = true; _armedAt = Inp.GetTime(); return; }
+        if (EndTurnArmed && MarchStoppedTooQuick) return;
         EndTurnArmed = false;
         EndPlayerTurn();
     }
@@ -8748,7 +8791,7 @@ public partial class Game
             if (_run.PrepFaction != Faction.None) return "prep already secured";
             return PrepFactionOffered == Faction.None
                 ? "no faction telegraphed next"
-                : $"vs {Run.FactionName(PrepFactionOffered)}, next mission";   // C1: fits at 12px at 120%
+                : "wasted against anybody else";      // the mission is picked after the shop
         }
         if (AsksWho(item))
         {

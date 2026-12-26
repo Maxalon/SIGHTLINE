@@ -320,6 +320,8 @@ public static class Program
         // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_THROWCOST") == "0") Game.ThrowIsAction = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CARRY") == "0") Game.Carry = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_REACTFLOOR"), out int reactFloor)) Combat.ReactFloor = reactFloor;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BENCHBONDS") == "1") Run.BenchBonds = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TRAVERSE") == "0") Game.Traverse = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_VERBMERGE") == "0") Game.VerbMerge = false;
         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
@@ -2433,7 +2435,7 @@ public static class Program
         var ansShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERSHOT")?.Split(':') : null;
         int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
         if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
-        if (synShot?[0] is "perk" or "spec" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line")); synShot = null; }
+        if (synShot?[0] is "perk" or "spec" or "fork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line")); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();

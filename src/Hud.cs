@@ -2344,6 +2344,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (string.IsNullOrEmpty(desc)) return;
             string title = b.Label;
             var lines = WrapText(desc, 12, 380);
+            if (b.Id == "shoot" && !b.Enabled && g.WhyNoFire(g.Selected) is { } no) lines.Insert(0, "GREY BECAUSE: " + no);
             int bodyW = 0;
             foreach (var ln in lines) bodyW = Math.Max(bodyW, (int)Cfg.Measure(ln, 12, 1f).X);
             int w = Math.Max((int)Cfg.Measure(title, 14, 1f).X, bodyW) + 20;
@@ -2391,7 +2392,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "drag": return "Pull an adjacent ally 1 tile toward you (saves wounded, carries the downed, speeds the march to evac). 1 action, won't end your turn, once/turn.";
             case "vault": return "Leap an adjacent cover tile to the open floor beyond it - cross an impassable screen to flank or escape. 1 action, won't end your turn, once/turn.";
             case "overwatch": return Game.VerbMerge
-                ? $"Fire at the first foe that moves in sight, on their turn. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn."
+                ? $"Fire at the first foe that moves in sight, on their turn, unless the chance is under {Combat.ReactFloor}%. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn."
                 : "Watch: fire a reaction shot at the first foe that moves in sight.";
             case "focusow": return "Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone.";
             case "brace": return "Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill.";
@@ -2716,7 +2717,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (g.AnswerLine(d) is { } pod) lines.AddRange(WrapText(pod, 12, 300));
         if (g.BodyLine(d) is { } own) lines.AddRange(WrapText(own, 12, 300));
         // on the picture and not in this soldier's line: say what is in it, instead of leaving a missing shot unexplained
-        if (g.Selected is { Team: Team.Player } me && Vision.Shows(d) && g.Grid.WhyNoSight(me.X, me.Y, d.X, d.Y) is { } why) lines.Add("NO SHOT: " + why);
+        if (g.Selected is { Team: Team.Player } me && Vision.Shows(d) && g.WhyNoShot(me, d) is { } why) lines.AddRange(WrapText("NO SHOT: " + why, 12, 300));
         // the alert-state line mirrors the real awareness tiers (4.3) + rout, worst-first
         (string txt, Color col) state =
               d.Routed > 0                        ? (g.RoutLine(d), Pal.Suspect)
@@ -4715,6 +4716,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string active = "ACTIVE: " + string.Join("  ", codes);
             Cfg.Text(active, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(active, 13, 1f).X / 2, y0 + ch + 24), 13, 1f, Pal.Accent);
         }
+        foreach (var (boon, r) in BoonBtns)                           // under the pointer: what the abilities named on the card do
+            if (Raylib.CheckCollisionPointRec(Mouse(), r) && Synergy.PartnerTexts(run, UpIds.Of(boon), null) is { Length: > 0 } says) FootNote(says, Cfg.ScreenW / 2, y0 + ch + 52, 900);
     }
 
     /// Greedy word-wrap helper: returns (line, yOffset) pairs for `text` within `width` px at `size`.
@@ -5588,7 +5591,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text("DEBRIEF", new Vector2(x + 30, ry), 12, 1f, Pal.Accent);
         ry += 20;
         int shown = 0;
-        foreach (var line in run.Report)
+        // five rows: the dead first, then who was swapped, or a long debrief hides it
+        foreach (var line in run.Report.OrderBy(s => s.StartsWith("KIA") || s.StartsWith("LOST WITH") ? 0 : s.Contains(" rests next mission") || s.EndsWith(" takes a place in the squad") ? 1 : 2))
         {
             if (shown++ >= 5) break;
             Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, line.StartsWith("KIA") || line.StartsWith("LOST WITH") ? Pal.Foe : Pal.TxtDim);
@@ -5639,7 +5643,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // so both marks are drawn here with the exact DrawClassMark geometry the nodes use.
             (Objective o, string lbl)[] classKey =
             {
-                (Objective.Eliminate, "PITCHED - clear the field"),
+                (Objective.Eliminate, "PITCHED - win the fight"),
                 (Objective.Evac,      "TASKED - the objective ends it"),
             };
             float cw2 = 0f;
@@ -6402,8 +6406,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // optimal policy already declines most of those fights (a won EXTRACT kills 3.3% of the force
     // it deploys against), so hiding it only taxed players who had not worked it out.
     static string ObjClassTag(Objective o) => Run.IsKillObjective(o) ? "PITCHED" : "TASKED";
+    public static string ObjClassLineForTest(Objective o) => ObjClassLine(o);
     static string ObjClassLine(Objective o) => Run.IsKillObjective(o)
-        ? "PITCHED - it ends when the field is clear"
+        ? o == Objective.Decapitate ? "PITCHED - it ends when the target is dead" : "PITCHED - it ends when the field is clear"
         : "TASKED - it ends when the task is done";
     static Color ObjClassColor(Objective o) => Run.IsKillObjective(o) ? Pal.Foe : Pal.Good;
 
@@ -6511,7 +6516,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         DrawDossier(off.Unit, x + 34, y + 98, w - 68, g.RunState);
 
         // edit-tag affordance (also editable in-mission with key T)
-        PerkTagBtn = new Rectangle(x + w - 20 - 120, y + 94, 120, 24);
+        PerkTagBtn = new Rectangle(x + w - 20 - 100, y + 18, 100, 24);      // clear of the stat line
         bool th = Raylib.CheckCollisionPointRec(Mouse(), PerkTagBtn);
         Raylib.DrawRectangleRounded(PerkTagBtn, 0.3f, 6, th ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
         Raylib.DrawRectangleLinesEx(PerkTagBtn, 1.2f, th ? Pal.Accent : Pal.PanelBd);
@@ -6569,9 +6574,20 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (off.HasC) DrawPerkCard(PerkBtnC, off.C, off.Unit, g.RunState);
 
         int left = g.RunState.PendingPerks.Count - 1;
-        string foot = left > 0 ? $"{left} more promotion(s) to assign" : "Click a perk to continue";
+        // every offer deals its own cards, for every soldier: what was seen here is not what the next one shows
+        string foot = left > 0 ? $"{left} more to assign after this, each with cards of its own" : "Click a perk to continue";
         if (Specialist.On) foot += "   -   " + Specialist.Short;
-        Cfg.Text(foot, new Vector2(x + w / 2 - (int)Cfg.Measure(foot, 12, 1f).X / 2, y + h - 26), 12, 1f, Pal.TxtDim);
+        // the pointer on a card: what the things it works with do
+        foreach (var (r, p) in new[] { (PerkBtnA, off.A), (PerkBtnB, off.B), (PerkBtnC, off.C) })
+            if (r.Width > 0 && Raylib.CheckCollisionPointRec(Mouse(), r) && Synergy.PartnerTexts(g.RunState, UpIds.Of(p), off.Unit) is { Length: > 0 } says) foot = says;
+        FootNote(foot, x + w / 2, y + h - 40, w - 40);
+    }
+
+    /// One or two rows of small print, centred; never wider than the card.
+    static void FootNote(string text, int cx, int y, int w)
+    {
+        var rows = WrapText(text, 12, w); if (rows.Count > 2) { rows[1] = Clip(rows[1] + " " + rows[2], 12, w); rows.RemoveRange(2, rows.Count - 2); }
+        for (int i = 0; i < rows.Count; i++) Cfg.Text(rows[i], new Vector2(cx - (int)Cfg.Measure(rows[i], 12, 1f).X / 2, y + (rows.Count == 1 ? 14 : 0) + i * 15), 12, 1f, Pal.TxtDim);
     }
 
     /// A soldier's stat line + current perks + derived strengths (for decision screens).
@@ -6768,7 +6784,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawSpecChooser(Game g, SpecOffer off)
     {
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        int w = 680, h = 512;
+        // a card that changes the class ability is no use to somebody who does not know what that does
+        string able = !off.IsVerb && off.Unit.HasSignature && new[] { off.A, off.B }.Any(s => SpecDef.Desc(s).Contains(off.Unit.AbilityName.Split('.')[0])) ? $"{off.Unit.AbilityName}: {off.Unit.AbilityDesc}." : null;
+        int w = 680, ableH = able == null ? 0 : 34, h = 512 + ableH;
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("specchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6796,8 +6814,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A), off.Unit, g.RunState);
         DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B), off.Unit, g.RunState);
 
-        string foot = "This choice is permanent for this soldier" + (Specialist.On ? "   -   " + Specialist.Short : "");
-        Cfg.Text(foot, new Vector2(x + w / 2 - (int)Cfg.Measure(foot, 12, 1f).X / 2, y + h - 26), 12, 1f, Pal.TxtDim);
+        if (able != null) FootNote(able, x + w / 2, y + h - 76, w - 40);
+        FootNote("This choice is permanent for this soldier" + (Specialist.On ? "   -   " + Specialist.Short : ""), x + w / 2, y + h - 40, w - 40);
     }
 
     const int SpecCardW = 310, SpecCardH = 268;

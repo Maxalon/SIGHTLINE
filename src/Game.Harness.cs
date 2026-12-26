@@ -1211,6 +1211,24 @@ public partial class Game
         if (wounded.Hp <= hp0) fails.Add("benchedNotHealed");
         if (wounded.Wound > 1) fails.Add($"benchedWoundNotRecovered={wounded.Wound}");
 
+        // (2b) bonds grow between those who fought, not with whoever sat it out; and a changed line-up is said
+        {
+            bool all0 = Run.BenchBonds; var sq = _run.Squad;
+            foreach (bool all in new[] { false, true })
+            {
+                Run.BenchBonds = all; _run.BondTally.Clear(); foreach (var u in sq) { u.Wound = 0; u.Hp = u.MaxHp; u.Bonds.Clear(); u.Benched = false; }
+                var sat = sq[^1]; sat.Benched = true; var hurt = sq[0]; hurt.Hp = 1; var fought = sq.Where(u => !u.Benched).ToList(); var was = sq.ToList();
+                _run.DebriefSurvivors();
+                bool with = _run.BondTally.Keys.Any(k => k.Split('|').Contains(sat.Name)), rest = _run.BondTally.ContainsKey(Run.BondKey(fought[0].Name, fought[1].Name));
+                if (with != all || !rest) fails.Add($"benchBonds({all}):sat={with},fought={rest}");
+                foreach (var u in was)
+                    if (u.Benched && fought.Contains(u) && !_run.Report.Any(l => l.StartsWith(u.Name + " rests"))) fails.Add($"swapNotSaid:{u.Name}");
+                    else if (!u.Benched && !fought.Contains(u) && !_run.Report.Any(l => l.StartsWith(u.Name + " takes a place"))) fails.Add($"swapInNotSaid:{u.Name}");
+                if (!hurt.Benched) fails.Add("swapLegVacuous");
+            }
+            Run.BenchBonds = all0;
+        }
+
         // (3) caps hold after a debrief.
         if (_run.Squad.Count > Run.RosterMax) fails.Add("rosterOverMax");
         if (_run.Deployed.Count > _run.NextDeployCap) fails.Add("deployedOverCapAfterDebrief");
@@ -2666,6 +2684,17 @@ public partial class Game
         }
         if (!leakChecked) fails.Add("owLeakNoLethalPair");   // P(fail all 60 attempts) ~ 0.02^60: a real defect
         _anims.Clear();
+
+        // a hopeless reaction is held, by either side, and the watch stands; with the floor off it is fired
+        int floor0 = Combat.ReactFloor;
+        foreach (var (w, m) in new[] { (w1, mv), (mv, w1) }) foreach (int fl in new[] { 10, 0 }) foreach (bool good in new[] { false, true })
+        {
+            foreach (var p in Players.Concat(Enemies)) { p.OnOverwatch = p.ReactedThisTurn = p.OwBrace = p.OwFocused = false; p.Perks.Remove(Perk.Reflexes); p.Ammo = p.Weapon.Clip; p.Hp = p.MaxHp; }
+            Combat.ReactFloor = fl; w.Aim = good ? 65 : -60; w.OnOverwatch = true; int ch = Combat.ReactChance(Grid, w, m, -10);
+            OnUnitEnteredTile(m); bool fired = _anims.OfType<ShotAnim>().Any(s => s.A == w); _anims.Clear();
+            if (fired != (good || fl == 0) || fired == w.OnOverwatch) fails.Add($"reactFloor({w.Name},{fl},{ch}%):fired={fired},watch={w.OnOverwatch}");
+        }
+        Combat.ReactFloor = floor0;
 
         return fails.Count == 0
             ? "DKTEST: PASS (KillUnit idempotent; surplus corpse-reaction purged; shots BY the felled unit purged too; active + other-target/other-shooter kept; 3rd watcher unspent once queued hits predict the kill)"
@@ -10579,6 +10608,7 @@ public partial class Game
                 Cfg.CaptureText = null; Hud.CaptureClassMarks = null;
 
                 bool kill = Run.IsKillObjective(forced);
+                if (Hud.ObjClassLineForTest(Objective.Decapitate) != "PITCHED - it ends when the target is dead") fails.Add("decapitateEndsWithTheTarget");
                 string mine = kill ? "PITCHED - it ends when the field is clear"
                                    : "TASKED - it ends when the task is done";
                 string theirs = kill ? "TASKED - it ends when the task is done"
@@ -10587,7 +10617,7 @@ public partial class Game
 
                 // (B1) the KEY names both marks. FUL-12's rule: a mark the map draws and the key
                 //      does not name is an unexplained glyph.
-                if (!Said(cap, "PITCHED - clear the field")) fails.Add(tag + ":noKeyPitched");
+                if (!Said(cap, "PITCHED - win the fight")) fails.Add(tag + ":noKeyPitched");
                 if (!Said(cap, "TASKED - the objective ends it")) fails.Add(tag + ":noKeyTasked");
                 // (B2) a class MARK was painted for every reachable node, and every mark drawn on
                 //      this frame carries an objective of the staged class. The key contributes one
@@ -10612,7 +10642,7 @@ public partial class Game
                 //      move (see the DEVLOG's "what I did not fix"). An assertion that fails for
                 //      a reason unrelated to the change under test is not a gate, it is noise.
                 foreach (var t in cap)
-                    if ((t.text == mine || t.text == "PITCHED - clear the field"
+                    if ((t.text == mine || t.text == "PITCHED - win the fight"
                          || t.text == "TASKED - the objective ends it" || t.text == objName)
                         && t.size < 12f)
                     { fails.Add($"{tag}:size{t.size}:{t.text}"); break; }
@@ -13455,7 +13485,7 @@ public partial class Game
         watcher.Weapon = Weapon.Make(WeaponKind.Smg);
         foreach (var e in Enemies) { e.OnOverwatch = false; e.OwFocused = false; e.OwBrace = false; }
         int mox = mover.X, moy = mover.Y;
-        int agreeChecked = 0, lied = 0, missed = 0;
+        int agreeChecked = 0, lied = 0, missed = 0, held = 0;
         for (int pass = 0; pass < 2; pass++)                // pass 0 = FOCUSED lane, pass 1 = 360 watch
         {
             var livePl = AlivePlayers(); livePl.RemoveAll(q => q.Downed);
@@ -13483,13 +13513,16 @@ public partial class Game
                     bool reacts = _anims.OfType<ShotAnim>().Any(s => s.A == watcher && s.D == mover);
                     _anims.Clear();
                     agreeChecked++;
-                    if (covers && !reacts) lied++;          // a washed tile that draws nothing
+                    // the wash is about the ground: a shot held as hopeless is about who stands on it, and must BE hopeless
+                    if (covers && !reacts && HoldsFire(watcher, mover)) held++;
+                    else if (covers && !reacts) lied++;     // a washed tile that draws nothing
                     if (!covers && reacts) missed++;        // a reaction on unwashed ground
                 }
         }
         mover.X = mox; mover.Y = moy; mover.SyncPos();
         if (agreeChecked < 200) fails.Add($"vacuousTruthLeg({agreeChecked})");
         if (lied > 0) fails.Add($"washLies={lied}/{agreeChecked}");
+        if (held * 20 > agreeChecked) fails.Add($"heldTooOften={held}/{agreeChecked}");
         if (missed > 0) fails.Add($"washMisses={missed}/{agreeChecked}");
 
         // ---- (d) CENSUS: the marked fraction of the board falls with lane selection ------------

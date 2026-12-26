@@ -162,6 +162,27 @@ public partial class Game
 
     // THE TABLE. Second verbs and capstones are the rows of Game.ClassVerbs.cs.
     public static readonly TargetVerb[] TargetVerbs = BaseVerbs().Concat(ClassVerbs()).ToArray();
+    /// What a frag does to one body: GrenadeAnim.Explode's own numbers.
+    static string FragWord(Unit p)
+    {
+        int Hurt(int d) { d = Combat.HardenedReduce(p, d, crit: false, telegraph: false); return p.Team == Team.Player && p.MaxHp >= 2 && p.Hp >= p.MaxHp ? Math.Min(d, p.MaxHp - 1) : d; }
+        int lo = Hurt(3), hi = Hurt(5);
+        return (lo == hi ? $"{lo}" : $"{lo}-{hi}") + $" OF {p.Hp} HP";
+    }
+
+    /// Everybody on the picture whom a blast on this tile reaches, own soldiers too, and the hostiles who only look as if it did.
+    IEnumerable<(Unit who, string say)> BlastMarks(int x, int y, Func<Unit, string> hit)
+    {
+        foreach (var p in Players.Concat(Enemies))
+        {
+            if (!p.Alive || p.CarriedBy != null || p == Vip && CaptiveLocked || !Vision.Shows(p)) continue;
+            if (Grid.Near(p.X, p.Y, x, y, GrenadeAnim.Radius)) yield return (p, hit(p));
+            else if (p.Team == Team.Enemy && Math.Max(Math.Abs(Atlas.Dx(x, p.X)), Math.Abs(p.Y - y)) <= GrenadeAnim.Radius)
+                yield return (p, Grid.FloorAt(p.X) != Grid.FloorAt(x) ? "OTHER FLOOR: MISSED" : Grid.HeightAt(p.X, p.Y) > Grid.HeightAt(x, y) ? "TOO HIGH: MISSED" : "TOO LOW: MISSED");
+        }
+    }
+    bool HitsNobody() => TgtOk && Selected is { } u && Arming?.Marks is { } m && !m(this, u, TgtX, TgtY).Any(p => !p.say.EndsWith("MISSED"));
+
     static TargetVerb[] BaseVerbs() => new TargetVerb[]
     {
         new()
@@ -180,7 +201,8 @@ public partial class Game
             Ok = (g, u, x, y) => InReach(u, x, y, GrenadeRange) && g.Grid.ThrowOpen(u.X, u.Y, x, y),
             Do = (g, u, x, y) => g.IssueGrenade(x, y),
             Radius = (g, u) => GrenadeAnim.Radius,
-            Hint = (g, u) => "FRAG: click a tile inside the ring. It hits everyone in the square.",
+            Marks = (g, u, x, y) => g.BlastMarks(x, y, p => g.WardStops(p) ? "WARDED" : FragWord(p)),
+            Hint = (g, u) => g.HitsNobody() ? "FRAG: NOBODY YOU CAN SEE IS HIT THERE." : "FRAG: click a tile inside the ring. Hits everyone in the square, one level up or down.",
         },
         new()
         {
@@ -189,7 +211,8 @@ public partial class Game
             Ok = (g, u, x, y) => InReach(u, x, y, ItemRange) && g.ItemTargetOk(u, x, y) && g.Grid.ThrowOpen(u.X, u.Y, x, y),
             Do = (g, u, x, y) => g.IssueItem(x, y),
             Radius = (g, u) => u.Item == ItemKind.Barricade ? 0 : SmokeAnim.Radius,
-            Hint = (g, u) => $"{u.ItemName}: click a tile inside the ring",
+            Marks = (g, u, x, y) => IsAttack(u.Item) ? g.BlastMarks(x, y, p => u.Item == ItemKind.Flash ? "DAZED" : "BURNS") : Array.Empty<(Unit, string)>(),
+            Hint = (g, u) => IsAttack(u.Item) && g.HitsNobody() ? $"{u.ItemName}: NOBODY YOU CAN SEE IS HIT THERE." : $"{u.ItemName}: click a tile inside the ring",
         },
         new()
         {

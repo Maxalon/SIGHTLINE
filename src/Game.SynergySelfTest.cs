@@ -193,6 +193,7 @@ public partial class Game
             for (var i = UpId.IncRounds; i <= UpId.Volley; i++) Must(Synergy.Knows(i) && Upgrades.Of(i) != null, $"{i}: works with nothing");
             // ── THE WORDS ──
             Scene(); g._run.Squad.Clear(); var nox = Mate("SHARPSHOOTER", 1, 1); nox.Name = "NOX"; var kress = Mate("RANGER", 1, 2); kress.Name = "KRESS"; g._run.Squad.AddRange(new[] { nox, kress });
+            Must(Synergy.PartnerTexts(g._run, UpId.PackHunt, null) == $"MARK: {nox.AbilityDesc}.", $"PACK HUNT does not say what MARK does: '{Synergy.PartnerTexts(g._run, UpId.PackHunt, null)}'");
             Must(Synergy.WorksWith(g._run, UpId.PackHunt) == "WORKS WITH NOX'S MARK", $"PACK HUNT says '{Synergy.WorksWith(g._run, UpId.PackHunt)}'");
             Must(Synergy.WorksWith(g._run, UpId.KillBox) == null, "KILL BOX has a partner without a gunner"); kress.Ups.Add(UpId.LeadStorm); Must(Synergy.WorksWith(g._run, UpId.KillBox) == "WORKS WITH KRESS'S LEAD STORM", "KILL BOX does not see LEAD STORM");
             Must(Synergy.WorksWith(g._run, UpId.Vanish, nox) == null, "VANISH: works with nothing NOX has"); kress.Ups.Add(UpId.Shadow); Must(Synergy.WorksWith(g._run, UpId.Vanish, kress) == "WORKS WITH SHADOW" && Synergy.WorksWith(g._run, UpId.Vanish, nox) == null, "VANISH: somebody else's shadow counts");

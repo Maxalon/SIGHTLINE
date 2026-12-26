@@ -796,7 +796,8 @@ public class GrenadeAnim : Anim
             {
                 u.Hp = 0;
                 bool wasLastFoe = u.Team == Team.Enemy && g.AliveEnemies().Count <= 1;
-                g.KillUnit(u);
+                bool shown = Vision.Shows(u);
+                g.KillUnit(u); g.LogFall(u, shown, $"{Thrower.Name}'s FRAG", dmg);
                 if (Thrower.Team == Team.Player && u.Team == Team.Enemy && !u.Alive)
                 {
                     g.CreditKill(Thrower);

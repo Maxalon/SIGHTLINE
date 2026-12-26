@@ -73,8 +73,8 @@ public partial class Game
             Can = (g, u) => g.VerbReady(u, UpId.RunAndGun) && !g._refundedThisTurn.Contains(u),
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.RunAndGun) && !g._refundedThisTurn.Contains(u),
             Do = (g, u, x, y) => g.IssueRunAndGun(u),
-            Marks = (g, u, x, y) => new[] { (u, $"{u.ActionsLeft} > {Math.Min(3, u.ActionsLeft + 1)} ACTIONS") },
-            Hint = (g, u) => "RUN & GUN: [7] again or click for one more action. One shot this turn.",
+            Marks = (g, u, x, y) => new[] { (u, $"{u.ActionsLeft} > {Math.Min(3, u.ActionsLeft + 1)} ACTIONS" + (u.FiredThisTurn ? ", NO SHOT" : "")) },
+            Hint = (g, u) => u.FiredThisTurn ? $"RUN & GUN: [7] again or click for one more action, but {u.Name} has fired: NO MORE SHOTS." : "RUN & GUN: [7] again or click for one more action. One shot this turn.",
         },
         new()
         {

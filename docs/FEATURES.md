@@ -1275,7 +1275,7 @@ photographed.
 - **Contracts from the WAR ROOM**, 50 salvage each: SUPPLY LINE (+30 intel, 4 less after every mission), STANDING ORDERS (a second doctrine at
   random, none after mission 1), ISSUED PLATING (founders +1 armor, 1 tile slower).
 - **What a newcomer misread, said in words.** Once the task is done the bar, its card, the banner and the log say GET TO THE EVAC and where it is; the briefing says it before.
-  A click that does nothing says why at the pointer (`Game.Refuse`: TOO FAR THIS TURN, NO WAY THERE, THE FLOOR STOPS IT). The log prints the chance that was rolled.
+  A click that does nothing says why at the pointer (`Game.Refuse`: TOO FAR THIS TURN, NO DOOR OR CLIMB LEADS THERE, THE FLOOR STOPS IT). The log prints the chance that was rolled.
   The bonus is white while open, then BONUS EARNED or BONUS LOST, with a card on hover. After a mission a result card (losses, wounds, bonus, pay) stands before the shop until CONTINUE.
   A drill that was won offers START A CAMPAIGN and DRILL AGAIN. A route through a vent or fire says so. A BROKEN hostile's card says how long it still shoots wild. Tips no longer give away a hostile the scan has not shown.
 - **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.

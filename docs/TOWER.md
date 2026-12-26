@@ -779,8 +779,14 @@ END TURN reads MARCH ON: one press walks this turn's part and ends the turn. A c
 Moving every unseen hostile and rebuilding all unscanned ground changes no route and no message.
 
 **It stops for:** a hostile awake, a new one, one who notices something, a patrol that moves; a shot, a hit, a soldier down or lost; bleeding or burning; concealment lost; a new HEARD; every message of the game except turn,
-pressure and intel lines; a task or pickup within one action that is not on the way; the squad's task reached; no way, or one much longer than it looked. Fire, vents, shells, watched lanes, known live wires and the ground
+pressure and intel lines; the squad's task reached; no way on. Fire, vents, shells, watched lanes, known live wires and the ground
 near an unaware hostile are walked round, or it does not go. While an awake hostile is in sight there is no march at all.
+A hostile who dies in the player's sight, or by the squad's hand, leaves no LAST SEEN mark; one who dies unseen keeps it, for the player does not know.
+
+**It pauses, and keeps its orders, for** a task or pickup in one soldier's reach and for a way much longer than it looked. Whoever stands at the task is taken out and selected; the others still close up as far as this turn
+allows; MARCH ON goes on. Behind a squadmate at a ladder nobody stops: they wait for their turn at it. A stop that remains says what to do: "KRESS IS IN THE WAY OF VEGA. MOVE KRESS FIRST", "NO WAY ON FOR VEGA. SEND THEM ANOTHER WAY".
+
+**The key after a stop.** Enter means END TURN again once a march is over. The first press then says how many can still act and asks; a second one within 0.8 seconds of the stop does nothing. After a pause the button still reads MARCH ON.
 
 **The squad keeps together.** Nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
 A captive, and whoever carries somebody, never passes the foremost gun. While a soldier is down and nobody carries them the squad does not march: it would leave them behind.
@@ -789,5 +795,8 @@ A captive, and whoever carries somebody, never passes the foremost gun. While a 
 in 9 turns and 22 inputs.
 
 **Turns do not run on by themselves.** One press is little, the pressure clock runs, and a game that plays on without being asked is no longer the player's.
+
+**The climb, twelve towers with nobody about, up to 40 rounds each** (`SIGHTLINE_MARCHTEST`, leg e). As first built 3 of the 12 squads stood together at the drive, with 106 stops for a task in reach and 82 for a way blocked by
+their own squadmates. With the queue and the pause all 12 did, in 86 turns together, with no blocked way.
 
 **Weak spots.** Big boards of act 1 show new contacts often, so a march there is given again every turn or two. A march sees no better than the squad: it can walk into a hostile nobody has scanned, as a hand can.
