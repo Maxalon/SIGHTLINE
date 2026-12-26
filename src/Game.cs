@@ -446,9 +446,9 @@ public partial class Game
 
     public static string PrepDescFor(Faction f) => f switch
     {
-        Faction.Syndicate => "HARDENED OPTICS: deny their see-over-low cover next mission.",
-        Faction.Legion    => "REACTIVE PLATING: squad takes -1 damage next mission.",
-        Faction.Wardens   => "FIELD SMOKE: break their long sightlines (no long-range aim edge).",
+        Faction.Syndicate => "IF you pick a SYNDICATE mission next: they cannot see over low cover.",
+        Faction.Legion    => "IF you pick a LEGION mission next: the squad takes -1 damage a hit.",
+        Faction.Wardens   => "IF you pick a WARDENS mission next: they lose their long-range aim.",
         _ => "No faction telegraphed on the next mission.",
     };
 
@@ -3652,6 +3652,11 @@ public partial class Game
             if (!CanTarget(w, mover)) continue;
             // COUNTERPLAY: a FOCUSED watcher only reacts to movers inside its braced cone (blind outside).
             if (w.OwFocused && !InOwCone(w, mover.X, mover.Y)) continue;
+            // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
+            // is Stat.ReactAim, added in Combat.Resolve.
+            int reactMod = (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
+            // hopeless: either side holds fire and keeps the watch
+            if (Combat.ReactFloor > 0 && Combat.ReactChance(Grid, w, mover, reactMod) < Combat.ReactFloor) continue;
             // 4.4 (review M1): a player's overwatch shot is still a shot — it reveals the
             // squad. No actor -> no ambush bonus on a reaction (it already has its own mod).
             // W10 SUPPRESSOR: the reaction is a firing site too — thread the mover through as the
@@ -3664,9 +3669,6 @@ public partial class Game
             w.Ammo--;
             // C2: an enemy lane that actually paid off (see Stats.RecordEnemyReaction).
             if (w.Team == Team.Enemy) Stats.RecordEnemyReaction();
-            // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
-            // is Stat.ReactAim, added in Combat.Resolve.
-            int reactMod = (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
             var res = Combat.Resolve(Grid, w, mover, reactMod); LogReaction(w, res.Hit);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
@@ -5628,9 +5630,9 @@ public partial class Game
     {
         if (WhyNoAttack(u) is { } spent) return spent;
         if (Warded(d)) return "WARDED: NOTHING HURTS IT YET";
-        int far = Util.TileDist(u.X, u.Y, d.X, d.Y), reach = u.Weapon.MaxRange;
+        float far = Util.TileDist(u.X, u.Y, d.X, d.Y), reach = u.Weapon.MaxRange;
         if (Grid.WhyNoSight(u.X, u.Y, d.X, d.Y) is { } why) return why.ToUpperInvariant();
-        return far > reach ? $"OUT OF RANGE, {far} TILES AND THE {u.Weapon.Name.ToUpperInvariant()} REACHES {reach}" : null;
+        return far > reach ? $"OUT OF RANGE, {MathF.Ceiling(far):0} TILES AND THE {u.Weapon.Name.ToUpperInvariant()} REACHES {reach:0.#}" : null;
     }
 
     /// Why FIRE is grey.
@@ -5764,7 +5766,7 @@ public partial class Game
         if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Blitz && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
-        return far[x, y] < 0 ? "NO WAY THERE" : "TOO FAR THIS TURN";
+        return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : "TOO FAR THIS TURN";
     }
 
     void MoveCursor(int dx, int dy)
@@ -8774,7 +8776,7 @@ public partial class Game
             if (_run.PrepFaction != Faction.None) return "prep already secured";
             return PrepFactionOffered == Faction.None
                 ? "no faction telegraphed next"
-                : $"vs {Run.FactionName(PrepFactionOffered)}, next mission";   // C1: fits at 12px at 120%
+                : "wasted against anybody else";      // the mission is picked after the shop
         }
         if (AsksWho(item))
         {
