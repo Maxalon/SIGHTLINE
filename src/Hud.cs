@@ -2344,6 +2344,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (string.IsNullOrEmpty(desc)) return;
             string title = b.Label;
             var lines = WrapText(desc, 12, 380);
+            if (b.Id == "shoot" && !b.Enabled && g.WhyNoFire(g.Selected) is { } no) lines.Insert(0, "GREY BECAUSE: " + no);
             int bodyW = 0;
             foreach (var ln in lines) bodyW = Math.Max(bodyW, (int)Cfg.Measure(ln, 12, 1f).X);
             int w = Math.Max((int)Cfg.Measure(title, 14, 1f).X, bodyW) + 20;
@@ -2716,7 +2717,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (g.AnswerLine(d) is { } pod) lines.AddRange(WrapText(pod, 12, 300));
         if (g.BodyLine(d) is { } own) lines.AddRange(WrapText(own, 12, 300));
         // on the picture and not in this soldier's line: say what is in it, instead of leaving a missing shot unexplained
-        if (g.Selected is { Team: Team.Player } me && Vision.Shows(d) && g.Grid.WhyNoSight(me.X, me.Y, d.X, d.Y) is { } why) lines.Add("NO SHOT: " + why);
+        if (g.Selected is { Team: Team.Player } me && Vision.Shows(d) && g.WhyNoShot(me, d) is { } why) lines.AddRange(WrapText("NO SHOT: " + why, 12, 300));
         // the alert-state line mirrors the real awareness tiers (4.3) + rout, worst-first
         (string txt, Color col) state =
               d.Routed > 0                        ? (g.RoutLine(d), Pal.Suspect)

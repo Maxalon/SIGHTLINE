@@ -396,12 +396,13 @@ public static partial class View3D
     static void DrawVerbMarks(Game g, Camera3D cam)
     {
         if (g.Arming is not { Marks: { } marks } v || g.Selected is not { } u || !g.TgtOk) return;
-        foreach (var (who, say) in marks(g, u, g.TgtX, g.TgtY))
+        foreach (var (who, say) in g.AsFired(u, () => new List<(Unit who, string say)>(marks(g, u, g.TgtX, g.TgtY))))
         {
             if (!who.Alive || !Vision.Shows(who)) continue;
-            var b = MarkerAt(g.Grid, who, cam);
-            Brackets(b.Plate, b.R + 7f, v.Ink());
-            if (say != null) WordOver(who, b, say, v.Ink());
+            var b = MarkerAt(g.Grid, who, cam); bool missed = say != null && say.EndsWith("MISSED");
+            var ink = missed ? Pal.TxtDim : v.Id is "grenade" or "item" && who.Team == Team.Player ? Pal.Foe : v.Ink();       // a blast on our own
+            if (!missed) Brackets(b.Plate, b.R + 7f, ink);
+            if (say != null) WordOver(who, b, say, ink);
         }
     }
 
@@ -492,7 +493,7 @@ public static partial class View3D
     // ── Last seen ────────────────────────────────────────────────────────────────────────────
     /// A contact that left the picture stays on it as a memory: hollow, dashed, no plate standing up,
     /// and the number of turns since. It is where the hostile WAS. The record is written only while it
-    /// is in sight, so the mark says nothing about what happened since, a death included; it goes once
+    /// is in sight, so the mark says nothing about what happened since, an unseen death included; it goes once
     /// a soldier looks at that tile and finds nobody there.
     struct Sighting { public int X, Y, Turn; public string Cls; public AlertLevel Alert; }
     static readonly Dictionary<Unit, Sighting> _seen = new();
@@ -512,10 +513,13 @@ public static partial class View3D
             if (!(kv.Key.Alive && Vision.Shows(kv.Key)) && Vision.At(kv.Value.X, kv.Value.Y) == Vision.Visible) _seen.Remove(kv.Key);
     }
 
-    /// Harness read: the tiles that carry a last-seen mark now.
+    /// The operator has watched this one die: no mark. A death nobody saw leaves the mark, for what is not known is not told.
+    public static void SawFall(Unit u) => _seen.Remove(u);
+
+    /// The tiles that carry a last-seen mark now.
     public static List<(int x, int y)> LastSeen()
     {
-        var l = new List<(int, int)>();
+        var l = new List<(int, int)>(); if (Vision.Tile != _seenFor) return l;       // another mission's
         foreach (var (u, s) in _seen) if (!(u.Alive && Vision.Shows(u))) l.Add((s.X, s.Y));
         return l;
     }

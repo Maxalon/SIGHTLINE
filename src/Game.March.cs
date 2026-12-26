@@ -70,14 +70,21 @@ public partial class Game
     string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = -9; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
+    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
     public bool Walking => _walking;
     /// END TURN would walk the next stretch first.
-    public bool MarchWaits => !_walking && _walkedTurn != _turnCount && _orders.Any(o => o.Key.CanAct && (o.Key.X, o.Key.Y) != o.Value.Slot);
-    public string MarchNote => _marchNote != null && _noteTurn == _turnCount ? _marchNote : null;
+    public bool MarchWaits => !_walking && (AsideWaits || _walkedTurn != _turnCount && _orders.Any(o => o.Key.CanAct && (o.Key.X, o.Key.Y) != o.Value.Slot));
+
+    /// Whom the march has let go because something is in reach of them; the others go on. Past a pickup MARCH ON takes them along again
+    /// (`_asideOrder` is what they were doing), at a task of the mission they are the player's.
+    Unit _aside; MarchOrder _asideOrder; int _asideActs; double _armedAt = -9;
+    bool AsideWaits => _asideOrder != null && _aside is { CanAct: true } u && u.ActionsLeft == _asideOrder.Acts;
+    public string MarchNote => _marchNote == null || _noteTurn != _turnCount ? null
+        : _noteBad && EndTurnArmed ? $"{_marchNote}.  {Idle} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : _marchNote;
+    int Idle => AlivePlayers().Count(p => p.CanAct && !OnMarch(p));
     public bool MarchNoteBad => _noteBad;
     Unit _noteFoe, _noteBy;
     /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
@@ -287,9 +294,11 @@ public partial class Game
         if (!MarchOpen || _walking || AimMode || Arming != null || !Grid.InBounds(x, y) || SeenUnitAt(x, y) is { } on && !(SquadPicked && on.Team == Team.Player)) return null;
         var u = Selected; if (!SquadPicked && (u == null || u.Downed)) return null;
         bool quiet = !AwakeInSight;
-        if (WayUpAt(x, y) is { } w && (SquadPicked ? MarchSquad : new() { u }).All(p => Grid.FloorAt(p.X) <= Grid.FloorAt(w.ox)) && quiet) { via = w; goal = (w.x, w.y); }
+        var who = SquadPicked ? MarchSquad : new() { u };
+        // an arrow means "climb it"; whoever is up there already makes room, and nobody comes down for it
+        if (quiet && WayUpAt(x, y) is { } w && who.Any(p => Grid.FloorAt(p.X) <= Grid.FloorAt(w.ox))) { via = w; goal = (w.x, w.y); who = who.Where(p => Grid.FloorAt(p.X) <= Grid.FloorAt(w.x)).ToList(); }
         if (via == null && Vision.At(x, y) != Vision.Unseen && !Grid.IsFloor(x, y)) return null;
-        if (SquadPicked) return PlanMarch(MarchSquad, goal, via, true);
+        if (SquadPicked) return PlanMarch(who, goal, via, true);
         if (via == null)
         {
             if (!quiet || (x, y) == (u.X, u.Y)) return null;
@@ -347,6 +356,7 @@ public partial class Game
         }
         if (Raylib.GetTime() < _noShotUntil) { _noShotUntil = 0; return true; }
         if (p.No != null) { Note("NO MARCH: " + p.No, true); return true; }
+        _aside = null; _asideOrder = null;
         if (!p.Squad) _orders.Remove(p.Legs[0].U); else _orders.Clear();
         foreach (var l in p.Legs) _orders[l.U] = new MarchOrder { Goal = goal, Slot = l.Slot, Via = via, Squad = p.Squad, Acts = l.U.ActionsLeft };
         SquadPicked = false; Remember();
@@ -361,9 +371,15 @@ public partial class Game
     {
         if (Raylib.GetTime() < _walkEnd + 1.0) return true;             // meant as HALT, and the march had just stopped by itself
         if (!MarchWaits) return false;
-        _walking = _ending = true; _walkedTurn = _turnCount; _walkSince = Raylib.GetTime(); _marchNote = null;
+        if (_asideOrder != null) { if (AsideWaits) _orders[_aside] = _asideOrder; _aside = null; _asideOrder = null; }
+        if (_aside is not { CanAct: true }) { _aside = null; _marchNote = null; }        // what is in reach at a task still is
+        _walking = _ending = true; _walkedTurn = _turnCount; _walkSince = Raylib.GetTime();
         return true;
     }
+
+    /// The key that marched on a moment ago ends the turn once the march has stopped. With actions left it says so in the march's own line,
+    /// and a second press on the heels of the first is the same press.
+    bool MarchStoppedTooQuick => MarchNote != null && _noteBad && Raylib.GetTime() < _armedAt + 0.8;
 
     /// Esc, a right click, or HALT.
     public bool CancelMarch()
@@ -373,7 +389,25 @@ public partial class Game
         if (any) Note("MARCH CALLED OFF", false);
         return true;
     }
-    void Drop() { if (_walking) _walkEnd = Raylib.GetTime(); _orders.Clear(); _walking = _ending = SquadPicked = false; _standing = null; _standKey = 0; }
+    void Drop() { if (_walking) _walkEnd = Raylib.GetTime(); _orders.Clear(); _walking = _ending = SquadPicked = false; _standing = null; _standKey = 0; _aside = null; _asideOrder = null; }
+
+    /// Something to know before going on, not a danger: the orders stand, and END TURN still reads MARCH ON.
+    void PauseMarch(string why)
+    {
+        _walking = _ending = false; _walkEnd = Raylib.GetTime(); _walkedTurn = -1; _standKey = 0;
+        Note(why, true); _noteBy = Selected; LogMarch("March paused: ", why);
+    }
+    void LogMarch(string what, string why) => Stats.Log(_turnCount, (int)Team.Player, what + Players.Aggregate(why.ToLowerInvariant(), (t, u) => t.Replace(u.Name.ToLowerInvariant(), u.Name)));
+
+    /// `u` has something in reach: they leave the march and are the one in hand, and the others close up as far as this turn allows.
+    void SetAside(Unit u, string what)
+    {
+        bool pickup = what == "INTEL"; var o = _orders[u]; _orders.Remove(u);
+        (_aside, _asideOrder, _asideActs) = (u, pickup ? o : null, u.ActionsLeft); Selected = u; _standKey = 0;
+        string why = $"{what} IN REACH OF {u.Name}" + (pickup ? ". MARCH ON LEAVES IT" : "");
+        if (_orders.Count > 0 && _orders.Keys.All(Unarmed)) { _orders.Clear(); _walking = _ending = false; _asideOrder = null; }     // nobody unarmed goes on alone
+        Note(why, true); _noteBy = u; LogMarch("March: ", why);
+    }
 
     void StopMarch(string why)
     {
@@ -381,7 +415,7 @@ public partial class Game
         SeeFoes();                                          // a glimpse on the way is told once
         if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
         Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected;
-        Stats.Log(_turnCount, (int)Team.Player, "March stopped: " + Players.Aggregate(why.ToLowerInvariant(), (t, u) => t.Replace(u.Name.ToLowerInvariant(), u.Name)));
+        LogMarch("March stopped: ", why);
     }
 
     // ══════════════════ what stops it ══════════════════
@@ -398,22 +432,32 @@ public partial class Game
         SeeFoes();
         _mkHp.Clear(); foreach (var p in Players) if (p.Alive) _mkHp[p] = p.Hp;
         _mkHeard.Clear(); _mkHeard.UnionWith(_heard); _mkHidden = SquadConcealed;
-        _mkNear.Clear(); foreach (var (x, y, _) in InReach()) _mkNear.Add((x, y));
+        _mkNear.Clear(); foreach (var (x, y, _, _) in InReach()) _mkNear.Add((x, y));
     }
 
-    /// Tasks and pickups one action away from somebody who marches; not the one they are sent to, and not what lies on their way.
-    IEnumerable<(int x, int y, string what)> InReach()
+    /// Tasks and pickups somebody who marches can have this turn, and who: the nearest who can get there in one action and, at a task,
+    /// has another one for the work. Not what lies on their way. The task they are sent to counts once somebody stands at it.
+    IEnumerable<(int x, int y, string what, Unit who)> InReach()
     {
-        var want = View3D.Wanted(this).Where(b => !_orders.Values.Any(o => Grid.FloorAt(o.Goal.x) == Grid.FloorAt(b.x) && Util.TileDist(o.Goal.x, o.Goal.y, b.x, b.y) <= 2)).ToList();
-        if (want.Count == 0) yield break;
+        var want = View3D.Wanted(this).ToList(); if (want.Count == 0 || _orders.Count == 0) yield break;
         var k = Known(); var danger = Dangers(k); var all = new HashSet<Unit>(_orders.Keys);     // what they pass over is taken in passing
-        foreach (var (u, o) in _orders) if (Leg(u, o.Slot, o.Via, k, danger, all) is { } l) want.RemoveAll(b => l.Path.Contains((b.x, b.y)));
-        var maps = _orders.Keys.Where(u => !u.IsVip).Select(u => k.CostMap(u.X, u.Y, null, out _, u.MoveBudget, CanTraverse(u))).ToList();
+        foreach (var (u, o) in _orders) if (Leg(u, o.Slot, o.Via, k, danger, all) is { } l) want.RemoveAll(b => b.what == "INTEL" && l.Path.Contains((b.x, b.y)));
+        if (want.Count == 0) yield break;
+        var maps = _orders.Keys.Where(u => !u.IsVip && u.Carrying == null && u.CanAct).Select(u => (u, m: k.CostMap(u.X, u.Y, (x, y) => KnownOccupied(x, y, u), out _, u.MoveBudget, CanTraverse(u), toll: (ax, ay, bx, by) => WireShown(ax, ay, bx, by) ? -1 : 0))).ToList();
         foreach (var b in want)
         {
-            bool near = false;                              // the thing itself may stand on a tile nobody walks on
-            for (int x = b.x - 1; x <= b.x + 1; x++) for (int y = b.y - 1; y <= b.y + 1; y++) near |= k.InBounds(x, y) && k.FloorAt(x) == k.FloorAt(b.x) && maps.Any(m => m[x, y] >= 0);
-            if (near) yield return b;
+            bool sent = _orders.Values.Any(o => Grid.FloorAt(o.Goal.x) == Grid.FloorAt(b.x) && Util.TileDist(o.Goal.x, o.Goal.y, b.x, b.y) <= 2), pickup = b.what == "INTEL";
+            Unit who = null; int best = 99999;
+            foreach (var (u, m) in maps)
+            {
+                int c = 99999;
+                if (pickup) { if (m[b.x, b.y] > 0) c = m[b.x, b.y]; }
+                else if (Grid.Near(u.X, u.Y, b.x, b.y, 1)) c = 0;
+                else if (!sent && u.ActionsLeft > 1)        // the thing itself may stand on a tile nobody walks on
+                    for (int x = b.x - 1; x <= b.x + 1; x++) for (int y = b.y - 1; y <= b.y + 1; y++) if (k.InBounds(x, y) && k.FloorAt(x) == k.FloorAt(b.x) && m[x, y] >= 0) c = Math.Min(c, m[x, y]);
+                if (c < best) (best, who) = (c, u);
+            }
+            if (who != null) yield return (b.x, b.y, b.what, who);
         }
     }
 
@@ -432,7 +476,8 @@ public partial class Game
         {
             if (!Spotted(e)) continue;
             _noteFoe = e;
-            if (e.Active) return "HOSTILE IN SIGHT";
+            // in their turn it may have come and gone: the LAST SEEN mark is then all there is to look at
+            if (e.Active) return Phase == Phase.EnemyTurn ? $"{e.Name} CAME INTO SIGHT IN THEIR TURN{(Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(e.X)) : "")}" : "HOSTILE IN SIGHT";
             if (!_mkFoes.TryGetValue(e, out var m)) return "NEW CONTACT, UNAWARE OF YOU";
             if (m.a != e.Alert) return "THEY HAVE NOTICED SOMETHING";
             if (m.x != e.X || m.y != e.Y) return "A PATROL IS MOVING";
@@ -463,6 +508,7 @@ public partial class Game
         if (_tickTurn != _turnCount)
         {
             _tickTurn = _turnCount; _standKey = 0;
+            _aside = null; _asideOrder = null;
             foreach (var (u, o) in _orders) { o.Acts = u.ActionsLeft; o.Moved = false; }
             if (_orders.Count > 0 && Halted()) return false;
         }
@@ -471,30 +517,32 @@ public partial class Game
         {
             int acts = Players.Sum(p => p.ActionsLeft); if (_noteActs < 0) _noteActs = acts; else if (acts < _noteActs) _marchNote = null;
         }
+        if (_aside != null && !_walking && _aside.ActionsLeft != _asideActs) { _aside = null; _asideOrder = null; _walkedTurn = -1; }      // they have done something: whoever waited behind them can go on
         if (_orders.Count == 0) { _walking = false; SeeFoes(); return false; }
         foreach (var u in _orders.Keys.ToList())
             if (!u.Alive || u.Downed || !Players.Contains(u) || u.ActionsLeft != _orders[u].Acts) _orders.Remove(u);      // it was told to do something else
         if (!_walking) return false;
         if (Halted()) return false;
         if (Stretch()) return true;
-        return WalkDone();
+        return _walking && WalkDone();       // not when it has just paused or stopped
     }
 
     bool Halted()
     {
         Vision.Stamp = _turnCount; Vision.Refresh(Grid, Players); RefreshContacts();
         var why = News();
-        if (why == null) foreach (var (x, y, what) in InReach()) { if (_mkNear.Add((x, y))) { why = $"{what} IN REACH"; break; } }
         if (why == null && _orders.Keys.FirstOrDefault(u => u.HasStatus(StatusKind.Bleed) || u.HasStatus(StatusKind.Burning)) is { } hurt) why = $"{hurt.Name} IS HURT";
-        if (why != null) StopMarch(why);
-        return why != null;
+        if (why != null) { StopMarch(why); return true; }
+        foreach (var (x, y, what, who) in InReach().ToList()) if (_orders.ContainsKey(who) && _mkNear.Add((x, y))) { SetAside(who, what); break; }
+        if (_aside != null && !_walking && _orders.Count > 0 && Arrived()) _orders.Clear();
+        return _orders.Count == 0;
     }
 
     /// One action of one soldier: whoever has most left, the foremost of those first, so that the way is free for the next.
     bool Stretch()
     {
         var k = Known(); var danger = Dangers(k); var moving = new HashSet<Unit>(_orders.Keys);
-        var legs = new List<MarchLeg>();
+        var legs = new List<MarchLeg>(); var mates = new HashSet<Unit>(Players); Unit slow = null; int more = 0;
         foreach (var (u, o) in _orders)                      // who stands on another's place has it
             if (o.Squad && (u.X, u.Y) != o.Slot && _orders.Values.FirstOrDefault(q => q.Squad && q.Slot == (u.X, u.Y)) is { } q) (o.Slot, q.Slot) = (q.Slot, o.Slot);
         // two who want past each other, or one who has to pass somebody who is there already: they trade places instead
@@ -517,15 +565,22 @@ public partial class Game
                 // the place it was given is none, or there is no way to it any more: the next best one there is a way to
                 foreach (var t in Places(k, o.Goal, 12, o.Via != null, danger, moving).OrderBy(t => Util.TileDist(t.x, t.y, o.Goal.x, o.Goal.y)))
                     if (!_orders.Any(q => q.Key != u && q.Value.Slot == t) && Leg(u, t, o.Via, k, danger, moving) is { } other) { l = other; o.Slot = t; break; }
+            // one of ours stands in a narrow place and will be gone: wait behind them, do not walk round the house or give up
+            if (k.IsFloor(o.Slot.x, o.Slot.y) && danger[o.Slot.x, o.Slot.y] == 0 && Leg(u, o.Slot, o.Via, k, danger, mates) is { } queue && (l == null && (u.X, u.Y) != o.Slot || l?.Cost > queue.Cost + Detour)) l = queue;
             if (l == null)
             {
                 var open = Leg(u, o.Slot, o.Via, k, null, new HashSet<Unit>(_orders.Keys));
-                StopMarch(open != null && open.Path.Any(t => danger[t.x, t.y] != 0) ? DangerName(open.Path.Select(t => danger[t.x, t.y]).First(d => d != 0)) + " ON THE WAY" : _wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : $"NO WAY ON FOR {u.Name}");
+                StopMarch(open != null && open.Path.Any(t => danger[t.x, t.y] != 0) ? DangerName(open.Path.Select(t => danger[t.x, t.y]).First(d => d != 0)) + " ON THE WAY" : _wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : $"NO WAY ON FOR {u.Name}. SEND THEM ANOTHER WAY");
                 return false;
             }
-            if (o.LeftTo == o.Slot && l.Cost > o.Left + Detour) { StopMarch("THE WAY IS LONGER THAN IT LOOKED"); return false; }
+            if (o.LeftTo == o.Slot && l.Cost > o.Left + Detour && l.Cost - o.Left > more) (slow, more) = (u, l.Cost - o.Left);
             (o.Left, o.LeftTo) = (l.Cost, o.Slot);
             legs.Add(l);
+        }
+        if (slow != null)
+        {
+            int n = Math.Max(1, (more + slow.MoveBudget) / (2 * slow.MoveBudget));
+            PauseMarch($"THE WAY IS {n} {(n == 1 ? "TURN" : "TURNS")} LONGER THAN IT LOOKED. MARCH ON TAKES IT, ESC CALLS IT OFF"); return false;
         }
         // the slowest sets the pace: nobody goes more than three tiles nearer than the last can be one action from now, so that a stop
         // finds them together and not one of them alone in front
@@ -533,12 +588,15 @@ public partial class Game
         int last = squad.Count == 0 ? 0 : Math.Max(0, squad.Max(l => l.Cost - l.U.MoveBudget * Math.Min(1, l.U.ActionsLeft)) - 6);
         // and nobody unarmed passes the foremost gun, unless they stand in the way of everybody
         int gun = squad.Where(l => !Unarmed(l.U)).Select(l => l.Cost).DefaultIfEmpty(0).Min() + 2;
-        foreach (bool behind in new[] { true, false })
+        bool InWay(Unit u) => legs.Any(q => q.U != u && q.Path.Contains((u.X, u.Y)));
+        // last of all, whoever is held back and stands where another has to pass moves up out of the way
+        foreach (int pass in new[] { 0, 1, 2 })
         foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => l.U.ActionsLeft).ThenBy(l => Unarmed(l.U)).ThenBy(l => l.Cost))
         {
-            var u = l.U; var o = _orders[u]; int hold = o.Squad ? last : 0; bool tail = o.Squad && Unarmed(u) && gun > 2;
-            if (!behind && (!tail || !squad.Any(q => !Unarmed(q.U) && q.U.CanAct) || squad.Any(q => !Unarmed(q.U) && _orders[q.U].Moved))) continue;
-            if (behind && tail) hold = Math.Max(hold, gun);
+            var u = l.U; var o = _orders[u]; int hold = o.Squad && pass < 2 ? last : 0; bool tail = o.Squad && Unarmed(u) && gun > 2;
+            if (pass == 2 && !InWay(u)) continue;
+            if (pass == 1 && (!tail || !squad.Any(q => !Unarmed(q.U) && q.U.CanAct) || squad.Any(q => !Unarmed(q.U) && _orders[q.U].Moved))) continue;
+            if (pass != 1 && tail) hold = Math.Max(hold, gun);
             var way = new HashSet<(int, int)>(l.Path); bool ladder = false; var at = (x: u.X, y: u.Y);
             foreach (var t in l.Path) { ladder |= k.FloorAt(at.x) != k.FloorAt(t.x) && IsLadder(k, at.x, at.y, t.x, t.y); at = t; }
             // the real floor under this one action, exactly what the move range shows, minus the danger
@@ -563,29 +621,42 @@ public partial class Game
             && _orders.All(o => o.Value.Squad && k.FloorAt(o.Key.X) == k.FloorAt(goal.x) && Util.TileDist(o.Key.X, o.Key.Y, goal.x, goal.y) <= 4 && (!EvacZone.Contains(goal) || EvacZone.Contains((o.Key.X, o.Key.Y))) && ((o.Key.X, o.Key.Y) == goal || !Neck(k, o.Key.X, o.Key.Y)));
     }
 
-    /// Whom the player gets in hand when a march pauses: the one nearest the goal who can shoot.
-    Unit Foremost() => _orders.OrderBy(o => Unarmed(o.Key)).ThenBy(o => Math.Abs(Grid.FloorAt(o.Key.X) - Grid.FloorAt(o.Value.Goal.x))).ThenBy(o => Util.TileDist(o.Key.X, o.Key.Y, o.Value.Goal.x, o.Value.Goal.y)).First().Key;
+    bool Arrived() => _orders.All(o => (o.Key.X, o.Key.Y) == o.Value.Slot) || _orders.Values.Any(o => o.Squad) && Gathered();
+
+    /// Whom the player gets in hand when a march pauses: whoever stands at what the mission wants, else the one nearest the goal who can shoot.
+    Unit Foremost()
+    {
+        var want = View3D.Wanted(this).ToList();
+        return _orders.OrderBy(o => Unarmed(o.Key)).ThenBy(o => want.Any(b => Grid.Near(o.Key.X, o.Key.Y, b.x, b.y, 1)) ? 0 : 1).ThenBy(o => Math.Abs(Grid.FloorAt(o.Key.X) - Grid.FloorAt(o.Value.Goal.x)))
+                      .ThenBy(o => Util.TileDist(o.Key.X, o.Key.Y, o.Value.Goal.x, o.Value.Goal.y)).First().Key;
+    }
 
     /// Nobody can take another step this turn. True: the turn was ended.
     bool WalkDone()
     {
-        bool ending = _ending; _walking = _ending = false;
+        bool ending = _ending; _walking = _ending = false; _standKey = 0;
+        if (_aside is { CanAct: true } picked) { Selected = picked; _walkEnd = Raylib.GetTime(); if (_orders.Count > 0 && Arrived()) _orders.Clear(); return false; }     // the turn is theirs
         if (_orders.Count == 0) return false;               // stopped on the way
         // the picture stays with the foremost, where the new ground is
         Selected = Foremost();
         bool squad = _orders.Values.Any(o => o.Squad), idle = !Players.Any(p => p.CanAct && !OnMarch(p));
-        // somebody stands at the task they were sent to: what now is a decision, wherever the others are
-        foreach (var (x, y, what) in View3D.Wanted(this)) if (_orders.Keys.Any(u => !u.IsVip && Grid.Near(u.X, u.Y, x, y, 1))) { StopMarch($"{what} IN REACH"); return false; }
-        if (_orders.All(o => (o.Key.X, o.Key.Y) == o.Value.Slot) || squad && Gathered())
+        // somebody stands at a task and has no action left for it: that is told when they have
+        bool soon = View3D.Wanted(this).Any(b => b.what != "INTEL" && !_mkNear.Contains((b.x, b.y)) && _orders.Keys.Any(u => !u.IsVip && u.Carrying == null && Grid.Near(u.X, u.Y, b.x, b.y, 1)));
+        if (Arrived() && !soon)
         {
             string who = squad ? "THE SQUAD" : string.Join(" AND ", _orders.Keys.Select(u => u.Name));
             Drop(); Note(who + (squad || !who.Contains(" AND ") ? " IS THERE" : " ARE THERE"), false);
             if (ending && !Players.Any(p => p.CanAct)) { EndPlayerTurn(); _noteTurn = _turnCount + 1; return true; }
             return false;
         }
-        foreach (var u in _orders.Where(o => !o.Value.Squad && (o.Key.X, o.Key.Y) == o.Value.Slot).Select(o => o.Key).ToList()) { _orders.Remove(u); Note($"{u.Name} IS THERE", false); }
-        bool some = _orders.Values.Any(o => o.Moved);
-        foreach (var (u, o) in _orders) if (!o.Moved && u.ActionsLeft > 0 && (u.X, u.Y) != o.Slot && !some) { StopMarch($"THE WAY IS BLOCKED FOR {u.Name}"); return false; }
+        foreach (var u in _orders.Where(o => !o.Value.Squad && (o.Key.X, o.Key.Y) == o.Value.Slot).Select(o => o.Key).ToList()) if (!soon) { _orders.Remove(u); Note($"{u.Name} IS THERE", false); }
+        // nobody took a step, and nobody on the march is out of actions and will make room next turn: whoever stands in the way has to be sent off
+        if (!_orders.Any(o => o.Value.Moved || o.Key.ActionsLeft == 0) && _orders.FirstOrDefault(o => (o.Key.X, o.Key.Y) != o.Value.Slot).Key is { } stuck)
+        {
+            var k = Known(); var way = Leg(stuck, _orders[stuck].Slot, _orders[stuck].Via, k, Dangers(k), new HashSet<Unit>(Players));
+            var by = Players.FirstOrDefault(p => p != stuck && p.Alive && p.CarriedBy == null && !OnMarch(p) && way?.Path.Contains((p.X, p.Y)) == true);
+            StopMarch(by != null ? $"{by.Name} IS IN THE WAY OF {stuck.Name}. MOVE {by.Name} FIRST" : $"NO WAY ON FOR {stuck.Name}. SEND THEM ANOTHER WAY"); return false;
+        }
         if (!ending) return false;
         if (!idle) { EndTurnArmed = true; _lastSig = TurnSig; return false; }
         EndPlayerTurn(); return true;

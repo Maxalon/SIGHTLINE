@@ -3760,6 +3760,7 @@ public partial class Game
         // interrupt). W5: HasSiege flag (mirrors Cls=="BOMBARD"; also covers a siege-armed boss).
         if (d.HasSiege && d.ChargeTurns > 0)
             Fx.PopText(d.Pos + new Vector2(0, -34), "STRIKE ABORTED", Pal.Good, 16f);
+        if (d.Team == Team.Enemy && (Vision.Shows(d) || ActiveAnim is ShotAnim { A.Team: Team.Player })) View3D.SawFall(d);
         d.Alive = false;
         d.Hp = 0;
         SetDown(d, falling: true);
@@ -4228,6 +4229,14 @@ public partial class Game
         u.Statuses.RemoveAll(s => s.Turns <= 0);
     }
 
+    /// A death that no shot caused gets its line in the log too: by whom or what, and how much. One nobody saw gets none.
+    public void LogFall(Unit u, bool shown, string by, int dmg)
+    {
+        if (!shown || u.Alive && !u.Downed) return;
+        string oc = u.Alive ? "DOWN" : "KILL";
+        Stats.Log(_turnCount, (int)(u.Team == Team.Player ? Team.Enemy : Team.Player), $"{by} > {u.Name}  {oc} {dmg}", oc);
+    }
+
     /// Source-less damage (status DoT / hazards): apply, splash FX, kill or note hurt.
     public void EnvDamage(Unit u, int dmg, string label, Color col)
     {
@@ -4240,11 +4249,12 @@ public partial class Game
         if (u == Vip && CaptiveLocked || WardStops(u)) return;
         u.LastDotSource = label;   // W2: KillUnit's attribution fallback (a DoT death buckets under its cause, not "?")
         dmg = WardHolds(u, dmg);
+        bool shown = Vision.Shows(u);
         u.Hp -= dmg;
         u.Flash = 1f;
         Fx.Burst(u.Pos, col, 8, 130f, 0.4f, 3f, true);
         Fx.PopText(u.Pos + new Vector2(0, -26), $"-{dmg} {label}", col, 20f, outcome: true);
-        if (u.Hp <= 0) { u.Hp = 0; KillUnit(u); }
+        if (u.Hp <= 0) { u.Hp = 0; KillUnit(u); LogFall(u, shown, label, dmg); }
         else
         {
             MarkPlayerHurt(u);
@@ -4433,8 +4443,8 @@ public partial class Game
             {
                 u.Hp = 0;
                 bool wasLast = u.Team == Team.Enemy && AliveEnemies().Count <= 1;
-                bool byPlayer = u.Team == Team.Enemy && _barrelCreditTeam == Team.Player;
-                KillUnit(u);
+                bool byPlayer = u.Team == Team.Enemy && _barrelCreditTeam == Team.Player, shown = Vision.Shows(u);
+                KillUnit(u); LogFall(u, shown, "BARREL", dmg);
                 byPlayer &= !u.Alive;
                 if (byPlayer && _barrelCreditUnit != null && _barrelCreditUnit.Alive) CreditKill(_barrelCreditUnit);
                 if (byPlayer) Audio.PlayStinger(wasLast ? "lastkill" : "kill");
@@ -5600,12 +5610,38 @@ public partial class Game
     /// The terms of HoverOdds, in order: what the shot tooltip prints.
     public readonly List<ShotLine> HoverLines = new();
 
+    /// What `odds` says at the moment of firing: the shot that breaks concealment has the ambush bonus, which IssueShoot arms only then.
+    public T AsFired<T>(Unit a, Func<T> odds)
+    {
+        bool was = a.FiredFromConcealment;
+        try { a.FiredFromConcealment |= SquadConcealed && a.Team == Team.Player; return odds(); } finally { a.FiredFromConcealment = was; }
+    }
+
+    /// Why this soldier has no shot left in them, whoever stands there. Null: they have.
+    public string WhyNoAttack(Unit u)
+        => u.Carrying != null ? $"CARRYING {u.Carrying.Name}: HANDS FULL"
+         : u.OneShot && u.FiredThisTurn ? "RUN & GUN: ONE SHOT A TURN, AND IT IS FIRED"
+         : AttackSpent(u) ? "THREW THIS TURN: NO SHOT LEFT" : u.Ammo <= 0 ? "RELOAD FIRST" : null;
+
+    /// Why `u` cannot shoot the hostile `d`, which is on the picture. Null: nothing stands against it but the actions.
+    public string WhyNoShot(Unit u, Unit d)
+    {
+        if (WhyNoAttack(u) is { } spent) return spent;
+        if (Warded(d)) return "WARDED: NOTHING HURTS IT YET";
+        int far = Util.TileDist(u.X, u.Y, d.X, d.Y), reach = u.Weapon.MaxRange;
+        if (Grid.WhyNoSight(u.X, u.Y, d.X, d.Y) is { } why) return why.ToUpperInvariant();
+        return far > reach ? $"OUT OF RANGE, {far} TILES AND THE {u.Weapon.Name.ToUpperInvariant()} REACHES {reach}" : null;
+    }
+
+    /// Why FIRE is grey.
+    public string WhyNoFire(Unit u) => u == null ? null : u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : !u.CanAct ? null : WhyNoAttack(u) ?? (HasAnyTarget(u) ? null : "NO TARGET FROM HERE");
+
     /// The number the player sees: the odds, plus the snap penalty IssueShoot will apply to a rushed
     /// second shot. RUN&GUN's bonus shot and GUNSLINGER fire at full aim.
     ShotOdds OddsWithReasons(Unit a, Unit d)
     {
         HoverLines.Clear();
-        var o = Combat.ComputeOdds(Grid, a, d, HoverLines);
+        var o = AsFired(a, () => Combat.ComputeOdds(Grid, a, d, HoverLines));
         if (!a.FiredThisTurn || a.RunGun) return o;
         if (a.HasPerk(Perk.Gunslinger)) { HoverLines.Add(new ShotLine("DOUBLE-TAP", 0, 0, "full aim", false)); return o; }
         HoverLines.Add(new ShotLine("RUSHED 2ND SHOT", SnapAim, 0, null, false));
@@ -5670,6 +5706,7 @@ public partial class Game
             if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { if (!Atlas.Tall) ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
+                else if (b.Id == "shoot" && !AimMode && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { NoShot(); return; }      // grey, and it says why
             if (Raylib.CheckCollisionPointRec(m, Hud.SquadChip)) { PickSquad(); return; }
             foreach (var c in Hud.RosterChips)
                 if (Raylib.CheckCollisionPointRec(m, c.rect)) { _autoCamManual = false; SelectUnit(c.unit); return; }
@@ -5720,8 +5757,7 @@ public partial class Game
         if (u.ActionsLeft <= 0) return "NO ACTIONS LEFT";
         if (!u.CanAct || MoveCost == null) return $"{u.Name} CANNOT ACT";
         if (SeenUnitAt(x, y) is { Team: Team.Enemy } foe)
-            return u.Ammo <= 0 ? "RELOAD FIRST" : Grid.WhyNoSight(u.X, u.Y, x, y) is { } why ? "NO SHOT: " + why.ToUpperInvariant()
-                : Util.TileDist(u.X, u.Y, x, y) > u.Weapon.MaxRange ? "OUT OF RANGE" : "NO SHOT";
+            return WhyNoShot(u, foe) is { } why ? (why == "RELOAD FIRST" ? "" : "NO SHOT: ") + why : "NO SHOT";
         if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET";      // whatever is there, the answer is the same
         if (!Grid.IsFloor(x, y)) return "NOBODY CAN STAND THERE";
         int c = MoveCost[x, y];
@@ -6121,7 +6157,7 @@ public partial class Game
     void NoShot()
     {
         ClearModes(); _noShotUntil = Raylib.GetTime() + 1.5;
-        Fx.PopText(Selected.Pos + new Vector2(0, -34), Selected.Ammo <= 0 ? "RELOAD FIRST" : "NO TARGET FROM HERE", Pal.Accent, 18f);
+        Fx.PopText(Selected.Pos + new Vector2(0, -34), WhyNoFire(Selected) ?? "NO TARGET FROM HERE", Pal.Accent, 18f);
     }
 
     // FIRE: enter aim mode. TEMPO: the shot is 1 action and does NOT end the turn (one shot/turn).
@@ -7244,7 +7280,8 @@ public partial class Game
     void RequestEndTurn()
     {
         if (MarchOn()) return;
-        if (!EndTurnArmed && AlivePlayers().Any(p => p.CanAct && !OnMarch(p))) { EndTurnArmed = true; return; }
+        if (!EndTurnArmed && Idle > 0) { EndTurnArmed = true; _armedAt = Raylib.GetTime(); return; }
+        if (EndTurnArmed && MarchStoppedTooQuick) return;
         EndTurnArmed = false;
         EndPlayerTurn();
     }

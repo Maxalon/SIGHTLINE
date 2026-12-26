@@ -15,7 +15,7 @@ public partial class Game
     {
         var fails = new List<string>(); void Fail(string s) { if (fails.Count < 16) fails.Add(s); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool curve0 = BoardCurve, scan0 = Vision.Enabled, act0 = Storeys.Act2;
-        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0, tasks = 0;
+        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0, tasks = 0, climbed = 0;
         try
         {
             BoardCurve = true; Vision.Enabled = true;
@@ -28,8 +28,10 @@ public partial class Game
             static void Frame(Game g) { g.Update(0.05f); Look(g); }
             // until nothing moves in the player's turn
             void Settle(Game g, Action<Game> each = null) { for (int i = 0; i < 6000 && (i < 2 || g._anims.Count > 0 || g._walking || g.Phase == Phase.EnemyTurn); i++) { Frame(g); each?.Invoke(g); } }
+            // the key, long after whatever has just stopped (the pauses against a key pressed twice are real seconds)
+            static void Press(Game g) { g._walkEnd = g._armedAt = -9; g.RequestEndTurn(); }
             // the player's end of turn, whether it wants to be asked twice or not
-            void Enter(Game g) { int t = g._turnCount; g.RequestEndTurn(); Settle(g); if (g._turnCount == t && g.Phase == Phase.PlayerTurn && g._orders.Count > 0 && !g.MarchWaits) { g.RequestEndTurn(); Settle(g); } }
+            void Enter(Game g) { int t = g._turnCount; Press(g); Settle(g); if (g._turnCount == t && g.Phase == Phase.PlayerTurn && g._orders.Count > 0 && !g.MarchWaits) { Press(g); Settle(g); } }
             // nobody about: the last hostile is walled into the furthest corner, or the mission would be won
             void Alone(Game g, Unit keep = null)
             {
@@ -66,9 +68,9 @@ public partial class Game
                 }
                 if (!Send(g, to)) { if (alone && g._plan?.No == null && g.MarchNote == null) Fail($"(a) {at}: no order and no word"); continue; }
                 marches++; Settle(g, Watch); int guard = 0;
-                while (g._orders.Count > 0 && g.Phase == Phase.PlayerTurn && guard++ < 14) { int t = g._turnCount; hashes[t] = 0; g.RequestEndTurn(); Settle(g, Watch); if (g._turnCount == t && g._orders.Count > 0) { g.RequestEndTurn(); Settle(g, Watch); } }
+                while (g._orders.Count > 0 && g.Phase == Phase.PlayerTurn && guard++ < 14) { int t = g._turnCount; hashes[t] = 0; Press(g); Settle(g, Watch); if (g._turnCount == t && g._orders.Count > 0) { Press(g); Settle(g, Watch); } }
                 if (g._orders.Count > 0) Fail($"(a) {at}: still marching after {guard} turns, {g.Phase}: {string.Join(" ", g._orders.Select(o => $"{o.Key.X},{o.Key.Y}>{o.Value.Slot}"))}");
-                if (alone && g._orders.Count == 0 && g.MarchNoteBad && !g._marchNote.Contains("IN REACH") && !g._marchNote.Contains("NEW CONTACT") && !g._marchNote.Contains("LONGER THAN IT LOOKED")) Fail($"(a) {at}: an empty board stopped it: {g._marchNote}");
+                if (alone && g._orders.Count == 0 && g.MarchNoteBad && !g._marchNote.Contains("IN REACH") && !g._marchNote.Contains("NEW CONTACT")) Fail($"(a) {at}: an empty board stopped it: {g._marchNote}");
                 if (alone && !g.MarchNoteBad) { var sq = g.MarchSquad; if (sq.Any(p => sq.Any(q => Util.TileDist(p.X, p.Y, q.X, q.Y) > 9))) Fail($"(a) {at}: they did not end near each other"); if (sq.Select(p => (p.X, p.Y)).Distinct().Count() != sq.Count) Fail($"(a) {at}: two on one tile"); }
                 if (shy > 0) Fail($"(a) {at}: a stretch cost more than one action");
                 steps += log.Count; turns += g._turnCount - 1; int end = g._turnCount; string Say(Game h) => $"t{h._turnCount} {h.Phase} p{h.Pressure} c{h.SquadConcealed} " + string.Join(" ", h.Players.Concat(h.Enemies).Select(p => $"{p.X},{p.Y}:{p.Hp}/{p.ActionsLeft}")) + $" rng{Util.Rng.Next()}";
@@ -84,6 +86,15 @@ public partial class Game
                 if (n != log.Count) Fail($"(a) {at}: {n} of {log.Count} moves could be given by hand");
                 else if (Say(b) is var hand && hand != mine) Fail($"(a) {at}: by hand it ends elsewhere\n      march {mine}\n      hand  {hand}"); else twins++;
             }
+
+            // a flat, scanned board with nothing on it; the last hostile stays walled in
+            Game Bare(int seed)
+            {
+                var g = Stage(seed, 0, Objective.Eliminate); Alone(g); var gr = g.Grid; var last = g.Enemies[^1]; gr.ClearEdges(); gr.ClearHazards(); gr.ClearLevels(); gr.ClearGround(); g.CachePresent = false;
+                for (int x = 0; x < gr.W; x++) for (int y = 0; y < gr.H; y++) { if (Util.ChebyDist(x, y, last.X, last.Y) > 1) gr.Tiles[x, y] = TileType.Floor; gr.Height[x, y] = 0; Vision.Tile[x, y] = Vision.Remembered; }
+                int i = 0; foreach (var p in g.Players) { (p.X, p.Y) = (2 + i % 2, 4 + i++ * 2); p.SyncPos(); } Look(g); return g;
+            }
+            void Wall(Game g, int x, int gapY) { for (int y = 0; y < g.Grid.H - 1; y++) if (y != gapY) g.Grid.Tiles[x, y] = TileType.HighCover; }
 
             // ── (b) what stops it
             void Stop(string name, string say, Action<Game> happens, bool all = true, int floors = 0, bool foe = false)
@@ -124,12 +135,18 @@ public partial class Game
             Stop("reinforcements", "REINFORCEMENTS", g => { g.SpawnReinforcements(2, 99, "REINFORCEMENTS"); });
             Stop("bleeding", "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Bleed, 3));
             Stop("burning", "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Burning, 3));
-            Stop("a pickup", "INTEL IN REACH", g =>
-            {
-                g.CachePresent = false; g._mkNear.Clear(); var u = g.MarchSquad[0]; var c = g.Grid.CostMap(u.X, u.Y, null, out _, u.MoveBudget); var goal = g._orders[u].Goal;
-                for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (c[x, y] > 0 && Util.TileDist(x, y, goal.x, goal.y) > 4 && !g.Standing().Legs.Any(l => l.Path.Contains((x, y)))) (g.CacheX, g.CacheY) = (x, y);
-                g.CachePresent = true; g.CacheTurnsLeft = 5;
-            });
+            for (int seed = 0; seed < 5; seed++)
+            {   // a pickup: whoever can have it this turn is the one in hand, the others go on; MARCH ON leaves it and takes them along again
+                var g = Stage(seed, 0); Settle(g); Alone(g); var to = Far(g, 55, 90); if (to.x < 0 || !Send(g, to)) continue; Enter(g); if (g._orders.Count < 4) continue;
+                g.CachePresent = false; g._mkNear.Clear(); var u = g.MarchSquad[2]; var c = g.Grid.CostMap(u.X, u.Y, (x, y) => g.KnownOccupied(x, y, u), out _, u.MoveBudget); (g.CacheX, g.CacheY) = (-1, -1);
+                for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (c[x, y] > 0 && !g.Standing().Legs.Any(l => l.Path.Contains((x, y)))) (g.CacheX, g.CacheY) = (x, y);
+                if (g.CacheX < 0) continue; g.CachePresent = true; g.CacheTurnsLeft = 5; int had = g.Players.Sum(p => p.ActionsLeft), t = g._turnCount; Press(g); Settle(g); var who = g.Selected;
+                if (g.MarchNote?.Contains($"INTEL IN REACH OF {who.Name}") != true || g._turnCount != t) { if (!g._orders.Values.Any()) continue; Fail($"(b) a pickup, seed{seed}: '{g.MarchNote}', {who.Name} in hand, turn {t} > {g._turnCount}"); continue; }
+                g.RecomputeMoveCost(); if (!who.CanAct || g.MoveCost[g.CacheX, g.CacheY] is not > 0 || g.MoveCost[g.CacheX, g.CacheY] > who.MoveBudget) Fail($"(b) a pickup, seed{seed}: {who.Name} is in hand and cannot have it in one action");
+                bool stopper = g._orders.Any(o => g.Leg(o.Key, o.Value.Slot, o.Value.Via, g.Known(), g.Dangers(g.Known()), new HashSet<Unit>(g.Players))?.Path.Contains((who.X, who.Y)) == true);      // in the only gap: they wait for them
+                if (g.OnMarch(who) || g._orders.Count != 3 || !stopper && g.Players.Sum(p => p.ActionsLeft) >= had) Fail($"(b) a pickup, seed{seed}: {g._orders.Count} orders, and the others stood still: {string.Join(" ", g.Players.Select(p => $"{p.Name} {p.X},{p.Y}:{p.ActionsLeft}{(g._orders.TryGetValue(p, out var q) ? ">" + q.Slot : "")}"))}, cache {g.CacheX},{g.CacheY}, '{g._marchNote}'");
+                if (!g.MarchWaits) Fail($"(b) a pickup, seed{seed}: END TURN ends the turn instead of marching on"); Press(g); Settle(g); if (!g.OnMarch(who) && g._turnCount == t && g._orders.Count > 0) Fail($"(b) a pickup, seed{seed}: marched on without {who.Name}"); stops++;
+            }
             Stop("fire all round", "FIRE ON THE WAY", g => { foreach (var u in g.MarchSquad) for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++) if (g.Grid.InBounds(x, y) && (x, y) != (u.X, u.Y)) g.Grid.Fire[x, y] = 3; });
             Stop("shells on the way", "ARTILLERY ON THE WAY", g =>
             {
@@ -138,7 +155,31 @@ public partial class Game
                 foreach (var p in g.MarchSquad) if (i < g.Enemies.Count) { var e = g.Enemies[i++]; e.HasSiege = true; e.ChargeTurns = 1; (e.ChargeX, e.ChargeY) = (p.X, p.Y); }
             });
             Stop("sealed in", "NO WAY ON", g => { foreach (var u in g.MarchSquad) for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++) if (g.Grid.InBounds(x, y) && !g.Players.Any(p => p.X == x && p.Y == y)) g.Grid.Tiles[x, y] = TileType.HighCover; Look(g); });
-            Stop("a dead end", "LONGER THAN IT LOOKED", g => { foreach (var o in g._orders.Values) (o.Left, o.LeftTo) = (-Detour, o.Slot); });
+            for (int seed = 0; seed < 5; seed++)
+            {   // longer than it looked: a pause, before another step; the orders stand and the same key goes on
+                var g = Stage(seed, 0); Settle(g); Alone(g); var to = Far(g, 55, 90); if (to.x < 0 || !Send(g, to)) continue; Enter(g); if (g._orders.Count < 4) continue;
+                foreach (var o in g._orders.Values) (o.Left, o.LeftTo) = (-Detour, o.Slot); var was = g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)).ToList(); int t = g._turnCount; Press(g); Settle(g);
+                if (g.MarchNote?.Contains("LONGER THAN IT LOOKED. MARCH ON TAKES IT") != true || g._orders.Count != 4 || !g.MarchWaits || !was.SequenceEqual(g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)))) Fail($"(b) a dead end, seed{seed}: '{g.MarchNote}', {g._orders.Count} orders, waits {g.MarchWaits}");
+                Press(g); Settle(g); if (g._turnCount == t && was.SequenceEqual(g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)))) Fail($"(b) a dead end, seed{seed}: the key did not go on"); stops++;
+            }
+            {   // after a stop with actions left the key asks, says who can still act, and pressed twice in a hurry it is one press
+                var g = Stage(3, 0); Alone(g); Settle(g); Send(g, Far(g, 60, 95)); g.StopMarch("TESTED"); int t = g._turnCount; g._walkEnd = -9;
+                g.RequestEndTurn(); if (!g.EndTurnArmed || g.MarchNote?.Contains("4 CAN STILL ACT") != true) Fail($"(b) a key press after a stop: '{g.MarchNote}'");
+                g.RequestEndTurn(); if (g._turnCount != t || g.Phase != Phase.PlayerTurn) Fail("(b) a hurried double press after a stop ended the turn");
+                g._armedAt = -9; g.RequestEndTurn(); if (g._turnCount == t && g.Phase == Phase.PlayerTurn) Fail("(b) a second press after a stop does not end the turn");
+            }
+            {   // seen in their turn and gone again: the note says so, and who
+                var g = Stage(3, 5); Settle(g); Alone(g, g.Enemies[0]); Hide(g, g.Enemies[0]); Send(g, Far(g, 40, 90)); if (g._orders.Count == 0) Fail("(b) seen in their turn: no order"); g.Phase = Phase.EnemyTurn; Show(g, Foe(g), AlertLevel.Alert); g.MarchWatch();
+                if (g._marchNote?.Contains($"{Foe(g).Name} CAME INTO SIGHT IN THEIR TURN, ") != true) Fail($"(b) seen in their turn: '{g._marchNote}'");
+            }
+            foreach (bool seen in new[] { true, false })
+            {   // a death on the picture leaves no mark, also past the scan's reach where only the line of fire shows it; one nobody saw does, and it still stops
+                var g = Bare(1); var e = g.Enemies[0]; var u = g.MarchSquad[0]; e.Alive = true; e.Hp = 1; e.PodId = 77; e.Alert = AlertLevel.Unaware; e.Scanned = 2; (e.X, e.Y) = (u.X + 13, u.Y); e.SyncPos(); View3D.Observe(g);
+                if (!Vision.Shows(e) || Vision.At(e.X, e.Y) == Vision.Visible) Fail("(b) the marksman's target: not beyond the scan, or not shown"); var spot = (e.X, e.Y);
+                if (!seen) { (e.X, e.Y) = (g.Grid.W - 1, g.Grid.H - 1); Wall(g, g.Grid.W - 3, -1); e.Scanned = 0; e.SyncPos(); View3D.Observe(g); if (Vision.Shows(e)) Fail("(b) the hidden target is shown"); }
+                e.Hp = 0; g.KillUnit(e); View3D.Observe(g); g._anims.Clear(); bool mark = View3D.LastSeen().Contains(spot), near = g.Dangers(g.Known())[spot.X, spot.Y] != 0;
+                if (mark == seen || near == seen) Fail($"(b) a death {(seen ? "everybody saw" : "nobody saw")}: mark {mark}, danger {near}");
+            }
             Stop("called off", "CALLED OFF", g => g.OnEscape());
             {
                 var g = Stage(1, 5); Settle(g); Alone(g); var s = g.MainSite; g.Selected = g.MarchSquad[0];
@@ -160,33 +201,25 @@ public partial class Game
             {   // others can still act: the first press walks and asks, the second ends the turn
                 var g = Stage(3, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to, all: false); Settle(g); int t = g._turnCount;
                 if (g._orders.Count != 1) Fail($"(b) one soldier's order: {g._orders.Count} orders, '{g._marchNote}'");
-                g.RequestEndTurn(); Settle(g); if (!g.EndTurnArmed || g.Phase != Phase.PlayerTurn || g._turnCount != t) Fail($"(b) three soldiers with actions, and the turn ended unasked {g.EndTurnArmed} {g._turnCount} {t} {g._marchNote}");
-                g.RequestEndTurn(); Settle(g); if (g._turnCount == t) Fail("(b) the second press did not end the turn"); if (!g.MarchWaits) Fail("(b) the new turn does not offer to march on");
-                g.RequestEndTurn(); Settle(g); if (g._turnCount != t + 1 || !g.EndTurnArmed && g._orders.Count > 0) Fail("(b) MARCH ON ended the turn over three idle soldiers");
+                Press(g); Settle(g); if (!g.EndTurnArmed || g.Phase != Phase.PlayerTurn || g._turnCount != t) Fail($"(b) three soldiers with actions, and the turn ended unasked {g.EndTurnArmed} {g._turnCount} {t} {g._marchNote}");
+                Press(g); Settle(g); if (g._turnCount == t) Fail("(b) the second press did not end the turn"); if (!g.MarchWaits) Fail("(b) the new turn does not offer to march on");
+                Press(g); Settle(g); if (g._turnCount != t + 1 || !g.EndTurnArmed && g._orders.Count > 0) Fail("(b) MARCH ON ended the turn over three idle soldiers");
             }
 
-            // a flat, scanned board with nothing on it; the last hostile stays walled in
-            Game Bare(int seed)
-            {
-                var g = Stage(seed, 0, Objective.Eliminate); Alone(g); var gr = g.Grid; var last = g.Enemies[^1]; gr.ClearEdges(); gr.ClearHazards(); gr.ClearLevels(); gr.ClearGround(); g.CachePresent = false;
-                for (int x = 0; x < gr.W; x++) for (int y = 0; y < gr.H; y++) { if (Util.ChebyDist(x, y, last.X, last.Y) > 1) gr.Tiles[x, y] = TileType.Floor; gr.Height[x, y] = 0; Vision.Tile[x, y] = Vision.Remembered; }
-                int i = 0; foreach (var p in g.Players) { (p.X, p.Y) = (2 + i % 2, 4 + i++ * 2); p.SyncPos(); } Look(g); return g;
-            }
-            void Wall(Game g, int x, int gapY) { for (int y = 0; y < g.Grid.H - 1; y++) if (y != gapY) g.Grid.Tiles[x, y] = TileType.HighCover; }
             {   // a band of vents with one gap far off; then no gap at all
                 foreach (bool gap in new[] { true, false })
                 {
                     var g = Bare(1); int far = g.Grid.H - 2; bool inside = false; int hp = g.Players.Sum(p => p.Hp);
                     for (int y = 0; y < g.Grid.H; y++) if (!gap || y < far) g.Grid.Ground[9, y] = g.Grid.Ground[10, y] = GroundKind.Vent; g.Grid.AnyVent = true;
                     bool sent = Send(g, (17, 6)); if (sent != gap) Fail($"(b) vents, gap {gap}: ordered {sent}, '{g._marchNote}'"); if (!gap && g._marchNote?.Contains("VENT ON THE WAY") != true) Fail($"(b) vents all across: '{g._marchNote}'");
-                    for (int t = 0; t < 12 && g._orders.Count > 0; t++) { g.RequestEndTurn(); Settle(g, h => inside |= h.Players.Any(p => h.Grid.IsVent(p.X, p.Y))); }
+                    for (int t = 0; t < 12 && g._orders.Count > 0; t++) { Press(g); Settle(g, h => inside |= h.Players.Any(p => h.Grid.IsVent(p.X, p.Y))); }
                     if (inside || g.Players.Sum(p => p.Hp) < hp) Fail($"(b) vents, gap {gap}: somebody walked over a vent");
                     if (gap && g.MarchSquad.Any(p => p.X < 11)) Fail($"(b) vents with a gap: they did not get past, '{g._marchNote}'");
                 }
             }
             {   // a watched lane: no order while the watcher is seen, no step once they are, and the plan itself keeps out of the lane
                 var g = Bare(1); var e = g.Enemies[0]; Send(g, (24, 6)); e.Alive = true; e.Hp = 5; e.Ammo = 3; e.Alert = AlertLevel.Alert; (e.X, e.Y) = (12, 2); e.SyncPos(); e.OnOverwatch = true; Look(g);
-                var was = g.Players.Select(p => (p.X, p.Y)).ToList(); g.RequestEndTurn(); for (int i = 0; i < 30; i++) Frame(g);
+                var was = g.Players.Select(p => (p.X, p.Y)).ToList(); Press(g); for (int i = 0; i < 30; i++) Frame(g);
                 if (g._orders.Count > 0 || !was.SequenceEqual(g.Players.Select(p => (p.X, p.Y)))) Fail("(b) somebody marched on under a watcher's eye");
                 if (Send(g, (24, 6))) Fail("(b) an order was taken with a watcher in sight");
                 var d = g.Dangers(g.Known()); int lane = 0; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (g.WatchCovers(e, x, y)) { lane++; if (d[x, y] == 0) { Fail($"(b) {x},{y} is watched and counts as safe"); x = 999; break; } }
@@ -202,8 +235,9 @@ public partial class Game
                 var g = Stage(seed, 0); Alone(g); Settle(g); foreach (var (x, y, what) in View3D.Wanted(g).Take(1).ToList())
                 {
                     if (!Send(g, (x, y)) && !Send(g, (x + 1, y)) && !Send(g, (x, y + 1)) && !Send(g, (x - 1, y))) { if (g.Grid.FloorAt(x) == 0 || g._marchNote?.Contains("NO WAY UP SCANNED") != true) Fail($"(b) task, seed{seed}: no order, '{g._marchNote}'"); continue; }
-                    for (int t = 0; t < 14 && (g._orders.Count > 0 || g._marchNote?.Contains("LONGER") == true && Send(g, (x, y))); t++) { g.RequestEndTurn(); Settle(g); }
-                    if (g._marchNote?.Contains($"{what} IN REACH") != true) Fail($"(b) task, seed{seed}: at the {what} it says '{g._marchNote}'"); else tasks++;
+                    bool told = false; void Hear(Game h) { if (h._marchNote?.Contains($"{what} IN REACH OF {h.Selected?.Name}") == true) told = true; }
+                    for (int t = 0; t < 14 && g._orders.Count > 0; t++) { Hear(g); Press(g); Settle(g); Hear(g); }
+                    if (!told || !g.Grid.Near(g.Selected.X, g.Selected.Y, x, y, 1)) Fail($"(b) task, seed{seed}: at the {what} it says '{g._marchNote}'"); else tasks++;
                 }
             }
             foreach (bool carry in new[] { false, true })
@@ -214,7 +248,7 @@ public partial class Game
                 if (g.Foremost() == weak) Fail($"(b) carry {carry}: nearest the goal, {weak.Name} is the one in hand when it pauses");
                 for (int t = 0; t < 14 && g._orders.Count > 0; t++)
                 {
-                    g.RequestEndTurn(); Settle(g, h => { if (h._anims.Count == 0 && weak.X > 7 && weak.X < 22 && guns.All(p => p.X < weak.X - 1)) Fail($"(b) carry {carry}, turn {h._turnCount}: {weak.Name} at {weak.X} in front of everybody ({string.Join(",", guns.Select(p => p.X))})"); });
+                    Press(g); Settle(g, h => { if (h._anims.Count == 0 && weak.X > 7 && weak.X < 22 && guns.All(p => p.X < weak.X - 1)) Fail($"(b) carry {carry}, turn {h._turnCount}: {weak.Name} at {weak.X} in front of everybody ({string.Join(",", guns.Select(p => p.X))})"); });
                     if (g._orders.Count > 0 && g.MarchSquad.Max(p => p.X) - g.MarchSquad.Min(p => p.X) > 11) Fail($"(b) carry {carry}: strung out {string.Join(",", g.MarchSquad.Select(p => p.X))}");
                 }
                 if (g.MarchSquad.Any(p => Util.TileDist(p.X, p.Y, 26, 8) > 6)) Fail($"(b) carry {carry}: not all there, {string.Join(" ", g.MarchSquad.Select(p => (p.X, p.Y)))} '{g._marchNote}'");
@@ -255,6 +289,35 @@ public partial class Game
                 if (g.News() != news) Fail($"(c) seed{seed}: hostiles nobody sees are news: {g.News()}");
             }
 
+            // ── (e) four soldiers and a tower with nobody in it: floor after floor to the drive, by orders and one deed. They queue at the ladders
+            // and arrive together; nobody is told that a comrade blocks the way, and whoever is put in the player's hand can do what is in reach
+            static List<(int x, int y)> FeetOf(Game g, int f) { var l = new List<(int x, int y)>(); for (int x = 0; x < g.Grid.AW; x++) for (int y = 0; y < g.Grid.H; y++) if (g.Grid.InBounds(x, y) && g.Grid.FloorAt(x) == f && g.WayUpAt(x, y) != null) l.Add((x, y)); return l; }
+            for (int seed = 0; seed < 12; seed++)
+            {
+                var g = Stage(seed, 5, Objective.Steal); Alone(g); Settle(g); string log = ""; int turn0 = g._turnCount; var drive = g.LootTile; int up = g.Grid.FloorAt(drive.x); Unit told = null;
+                for (int guard = 0; guard < 40 && g.Phase == Phase.PlayerTurn; guard++)
+                {
+                    int low = g.MarchSquad.Min(p => g.Grid.FloorAt(p.X)); if (low == up && told != null) break;
+                    if (g.MarchNote?.Contains("DRIVE IN REACH OF") == true && told == null)
+                    {
+                        told = g.Selected; g.RecomputeMoveCost(); (int x, int y) at = (-1, -1); if (g.Grid.Near(told.X, told.Y, drive.x, drive.y, 1)) at = (told.X, told.Y);
+                        for (int x = drive.x - 1; x <= drive.x + 1 && at.x < 0; x++) for (int y = drive.y - 1; y <= drive.y + 1; y++) if (g.Grid.InBounds(x, y) && g.Grid.Near(x, y, drive.x, drive.y, 1) && g.MoveCost?[x, y] is > 0 and var c && c <= told.MoveBudget) { at = (x, y); break; }
+                        if (!g.MarchNote.Contains($"OF {told.Name}") || at.x < 0 || told.ActionsLeft < (at == (told.X, told.Y) ? 1 : 2)) { Fail($"(e) seed{seed}: '{g.MarchNote}', but {told.Name} is in hand with {told.ActionsLeft} actions"); break; }
+                        if (at != (told.X, told.Y)) { g.IssueMove(at.x, at.y); Settle(g); } if (!g.CanGrab(told)) Fail($"(e) seed{seed}: {told.Name} got there and cannot take it");
+                    }
+                    if (g._orders.Count == 0 && low < up)
+                    {
+                        var aim = FeetOf(g, low).OrderBy(w => Util.TileDist(w.x, w.y, g.MarchSquad[0].X, g.MarchSquad[0].Y)).First(); if (!Send(g, aim)) { Fail($"(e) seed{seed}, turn {g._turnCount}: no order up from {low}, '{g._marchNote}'"); break; }
+                    }
+                    else if (g._orders.Count == 0) { if (!Send(g, drive)) foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) if (g._orders.Count == 0 && g.Grid.InBounds(drive.x + dx, drive.y + dy)) Send(g, (drive.x + dx, drive.y + dy)); }
+                    int t = g._turnCount; g._marchNote = null; Press(g); Settle(g);
+                    if (g.MarchNote is { } n) { log += $" t{t} {n} [{string.Join(" ", g.MarchSquad.Select(p => $"{g.Grid.FloorAt(p.X)}:{p.ActionsLeft}"))}];"; if (n.Contains("IN THE WAY") || n.Contains("NO WAY") || n.Contains("BLOCKED")) Fail($"(e) seed{seed}: {n}"); }
+                    if (g._turnCount == t && g.Phase == Phase.PlayerTurn && !g.MarchWaits && !(g.MarchNote?.Contains("DRIVE IN REACH") == true && told == null)) { g.EndPlayerTurn(); Settle(g); }
+                }
+                climbed += g._turnCount - turn0; if (told == null || g.MarchSquad.Any(p => g.Grid.FloorAt(p.X) != up)) Fail($"(e) seed{seed}: after {g._turnCount - turn0} turns on floors {string.Join(",", g.MarchSquad.Select(p => g.Grid.FloorAt(p.X)))} of {up}, told {told?.Name};{log}");
+                if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine($"  climb seed{seed}: {g._turnCount - turn0} turns;{log}");
+            }
+
             // ── (d) how it ends
             {
                 var g = Stage(3, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to); Settle(g); if (g._orders.Count == 0) Fail("(d) no order to lose");
@@ -265,7 +328,7 @@ public partial class Game
             }
         }
         finally { Storeys.Tower = tower0; Storeys.Act2 = act0; BoardCurve = curve0; Vision.Enabled = scan0; Cfg.SetBoard(w0, h0, t0); }
-        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops, {tasks} tasks reached; {plans} plans blind to the hidden board";
+        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops, {tasks} tasks reached; 12 towers climbed in {climbed} turns; {plans} plans blind to the hidden board";
         return fails.Count == 0 ? $"MARCHTEST: PASS ({sum})" : $"MARCHTEST: FAIL ({sum})\n   " + string.Join("\n   ", fails);
     }
 }
