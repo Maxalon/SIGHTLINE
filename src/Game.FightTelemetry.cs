@@ -21,6 +21,7 @@ public partial class Game
         public readonly SortedDictionary<string, int> Did = new(StringComparer.Ordinal);      // what a hostile did, by how many floors the nearest soldier is off and whether its pod sees one
         public readonly Dictionary<int, string> First = new();
         public bool Seen, FoeTurn;
+        public readonly ClimbCount Climb = new();
     }
     Fight _ft = new();
     bool FightOn => AiTele.On && Mode == GameMode.Campaign;
@@ -38,6 +39,7 @@ public partial class Game
     void FtFoeTurn()
     {
         RtFoeTurn(); if (!FightOn) return;
+        ClimbClose();
         FtCount(false); FtWakes(); _ft.FoeTurn = true; _ft.Turns++; _ft.Now.Clear(); _ft.Seen = false;
         _ft.PodTurns += Enemies.Where(e => e.Alive && e.Active).Select(e => e.PodId).Distinct().Count();
         _ft.SquadFloors += Players.Where(p => p.Alive && !p.Downed && !p.IsVip).Select(p => Grid.FloorAt(p.X)).Distinct().Count();
@@ -65,6 +67,7 @@ public partial class Game
     internal void FtShot(Unit a, Unit d, bool hit, int dmg)
     {
         RtShot(a, d, hit, dmg);
+        if (FightOn) { _ft.Climb.Fought.Add(Grid.FloorAt(a.X)); _ft.Climb.Fought.Add(Grid.FloorAt(d.X)); }
         if (!FightOn || a.Team != Team.Enemy) return;
         _ft.Shots++; if (hit) _ft.Hits++; _ft.Fought.Add(a); _ft.Now.Add(a.PodId); if (!_ft.First.ContainsKey(a.PodId)) _ft.First[a.PodId] = $"{_turnCount}/{Job(a.PodId).ToString()[0]}{Grid.FloorAt(a.X)}";
     }
@@ -81,7 +84,7 @@ public partial class Game
         return $"\nFTELE slot {Stats.Slot} pol {m.Policy} heat {m.Heat} m {m.Mission} obj {m.Objective} tower {(MainSite is { Tower: true } t ? t.Floors.Count() : 0)} win {(m.Win ? 1 : 0)} turns {m.Turns} cause {(m.LossCause.Length > 0 ? m.LossCause.Replace(' ', '_') : "-")} "
             + $"squad {m.SquadStart} hp% {m.SquadHpPct} force {m.EnemiesStart} added {m.EnemiesAdded} killed {Enemies.Count(e => !e.Alive)} fought {_ft.Fought.Count} pods {pods} podswoke {_ft.PodsWoke.Count} eturns {_ft.Turns} contact {_ft.Contact} shots {_ft.Shots} hits {_ft.Hits} frags {_ft.Frags} "
             + $"hpfoe {_ft.HpFoe} hpown {_ft.HpOwn} podturns {_ft.PodTurns} one {_ft.One} two {_ft.Two} three {_ft.Three} acts {_ft.Acts} shoots {_ft.Act_Shoot} blind {_ft.Blind} sqfloors {_ft.SquadFloors} links {_ft.Links} thru {_ft.LinksThrough} "
-            + $"pacts {_ft.PActs} pshoot {_ft.PShoot} pwatch {_ft.PWatch} prig {_ft.PRig} pdug {_ft.PDug} psaw {_ft.PSaw} porter {Enemies.Count(e => e.Cls == "DOORMAN")} pressure {m.MaxPressure} hvt {(Hvt == null ? "-" : Hvt.Alive ? $"{Hvt.Hp}/{Hvt.MaxHp}" : "dead")} hvtcls {(Hvt == null ? "-" : Hvt.Cls)} woken {(_ft.Woken.Count > 0 ? string.Join(",", _ft.Woken) : "-")} downs {(_ft.Downs.Count > 0 ? string.Join(",", _ft.Downs) : "-")} hvtturn {_ftHvt} fired {(_ft.First.Count > 0 ? string.Join(",", _ft.First.Values) : "-")} did {(_ft.Did.Count > 0 ? string.Join(",", _ft.Did.Select(q => q.Key + "=" + q.Value)) : "-")}";
+            + $"pacts {_ft.PActs} pshoot {_ft.PShoot} pwatch {_ft.PWatch} prig {_ft.PRig} pdug {_ft.PDug} psaw {_ft.PSaw} porter {Enemies.Count(e => e.Cls == "DOORMAN")} pressure {m.MaxPressure} hvt {(Hvt == null ? "-" : Hvt.Alive ? $"{Hvt.Hp}/{Hvt.MaxHp}" : "dead")} hvtcls {(Hvt == null ? "-" : Hvt.Cls)} woken {(_ft.Woken.Count > 0 ? string.Join(",", _ft.Woken) : "-")} downs {(_ft.Downs.Count > 0 ? string.Join(",", _ft.Downs) : "-")} hvtturn {_ftHvt} fired {(_ft.First.Count > 0 ? string.Join(",", _ft.First.Values) : "-")} did {(_ft.Did.Count > 0 ? string.Join(",", _ft.Did.Select(q => q.Key + "=" + q.Value)) : "-")}{ClimbLine()}";
     }
     int _ftHvt;     // the first turn on which somebody could shoot the one a DECAPITATE is about
     void FtHvt() { if (FightOn && _ftHvt == 0 && Hvt is { Alive: true } && Players.Any(p => p.Alive && !p.Downed && CanTarget(p, Hvt))) _ftHvt = _turnCount; }

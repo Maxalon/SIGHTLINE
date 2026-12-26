@@ -306,6 +306,15 @@ public partial class Game
     /// — and is labelled so (`Codex.ObjectiveName`). `Objective` is append-only, so the member stays.
     public static bool EscortIsRescue => ExtractionModel && BigBoard;
 
+    /// What a node of the map will be when it is played: the two remaps above go by the size of ITS board, not of the one that was played last.
+    public static Objective PlaysAs(Objective o, int mission, Run run)
+    {
+        if (o is not (Objective.Escort or Objective.Evac) || !BoardCurve || run == null) return Codex.Shown(o);
+        var (w, h) = Mission.TowerFloors(mission, o, run.MapSeed, run.Act) > 0 ? (Mission.TowerBoardW, Mission.TowerBoardH) : Run.BoardFor(mission, o, run.MapSeed);
+        if (!ExtractionModel || w <= Mission.RefW && h <= Mission.RefH) return o;
+        return o == Objective.Escort ? Objective.Rescue : StealOnEvac ? Objective.Steal : o;
+    }
+
     /// `SIGHTLINE_WITHDRAWAL=0` turns the reinforcement trickle off (the remap stays).
     public static bool WithdrawalWaves = true;
 

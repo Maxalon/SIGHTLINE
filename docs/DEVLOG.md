@@ -21282,3 +21282,23 @@ First tries and act 1 are the same, campaign by campaign. The average hides two 
 **Both acts:** a tile that only a squadmate keeps out of reach says who is in the way; FIRE with nobody to shoot at says so, and the click after it does not walk the soldier off.
 
 **Not checked:** a second try played through by hand; heats other than 0 and 4; an older build on a new save.
+
+## IN A TASK TO KILL THEY COME DOWN TO MEET YOU (2026-12-26, program item 7e, base `9c3c4a15`, merged over the second try)
+
+**Finding:** ELIMINATE and DECAPITATE hold about 60% of all quiet turns in a tower. Nearly all are between two contacts: somebody walks up to a pod that stands still and knows nothing.
+
+**Changed:** in those two tasks, four floors and more, every pod but the target's comes down about a floor a turn once the squad is known and a turn begins with nobody in sight. They stop on floor 1
+and enter the lobby only when half of them are dead and four turns were quiet. The section says HEARD (`SIGHTLINE_EARLYLOOK=0`). Fresh slots 210000 to 210299, missions 3 to 9 replayed:
+
+| heat | n | quiet turns | wins | turns |
+|---|---|---|---|---|
+| 0 | 1260 | 2.07 to 1.29, -38% ±5 | 96.3%, +0.2 ±0.5 | 10.9, -0.99 ±0.14 |
+| 4 | 1251 | 1.91 to 1.08, -43% ±6 | 89.1%, +0.2 ±0.8 | 12.0, -0.95 ±0.16 |
+
+**The price:** an ELIMINATE leaves 1.8 floors unentered instead of 1.0; asked as a whole set, tasks to kill are 2.5 to 3.3 points easier at heat 4.
+
+**Not solved:** the climb of a STEAL and of a SABOTAGE. Letting the pods come there only moved the empty turns behind the fight. Eight other levers dropped (`docs/TOWER.md` §16).
+
+**Both acts:** the map says RESCUE and STEAL where that is what is played; TEND, HACK, PASS, BOARD and SET DOWN pulse when usable.
+
+**Not checked:** a DECAPITATE, six floors or heat 4 by hand; a newcomer.

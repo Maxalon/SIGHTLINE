@@ -152,6 +152,8 @@ public partial class Game
             DoHunker(); return;
         }
 
+        if (HoldForHeard(u)) return;
+
         // W10 INTEL CACHE: an opportunistic, bounded detour — the CLOSEST soldier peels off for
         // the cache when it's live and near. Dead code without a cache (CachePresent is campaign-
         // only), one soldier at a time, and hard-bounded by the cache's own expiry clock, so it

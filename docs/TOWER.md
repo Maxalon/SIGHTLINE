@@ -24,6 +24,8 @@ it was wrong, 50 of 640 ended stuck). With five floors a mission takes 11 to 12 
 - A noise carries far along a floor and hardly through one.
 - **The last ones come looking**, where the task is to kill (ELIMINATE, DECAPITATE): with half of them dead and nobody in sight for 4 turns, those
   left walk the building floor by floor, and the section marks the floors where somebody is HEARD. Never the tile (section 13).
+  **From four floors up they do not wait that long:** as soon as the squad is known and a turn begins with nobody in sight, everybody who is not
+  fighting comes down, as far as floor 1. Whoever guards the target stays (section 16).
 - A fall of more than one floor kills, them and you. Such an edge is striped: the gaps in the finale's parapet (section 11), and in some towers
   the BROKEN FLOOR, where the wall is gone or its hole lies over another. A fall of one floor costs what it did.
 - Reinforcements come up behind you, from the floor below your lowest soldier. After a freed captive every second one lands on the
@@ -249,7 +251,8 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 
 1. **Still long at heat 4**, and three turns are walked after the task, one of them boarding soldiers who come one by one. Part of that is the
    bot: it climbs strung out over several floors and creeps while anybody is awake anywhere. A freed captive moves one move a turn.
-   Two floors in a row can still be empty: two or three pods, five floors.
+   Two floors in a row can still be empty: two or three pods, five floors. In ELIMINATE and DECAPITATE the pods now come to meet the squad;
+   the climb of a STEAL or SABOTAGE is as it was (section 16).
 2. **DECAPITATE stays the hard one** for the bot: 18 to 23 points under the average of a tower, 14 to 17 on the big boards. Most of that is how
    the bot plays it, walking at the target through everybody else (section 10). Nobody has checked it with a person.
 3. **Tall from the street, less so in the fight.** On floor 1 only one storey lies below, and the floors above are thin lines so that they hide nothing.
@@ -264,7 +267,8 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 
 1. Let somebody play it who has not read this: `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal` starts it at once and leaves the saved run alone. Without
    `SIGHTLINE_OBJ` mission 5 may be a DEFEND, which is no tower. Nothing waits for it.
-2. Reasons to stop on an empty floor: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way. Not tried in the round of 2026-12-25.
+2. Reasons to stop on an empty floor, for STEAL and SABOTAGE above all: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way.
+   Still not tried. Section 16 tried where the pods stand and walk, and how many floors there are.
 3. Bodies the floors ask for: one is in, one was dropped (section 9).
 4. The finale on the roof is built and tuned (sections 11 and 12). Next there: a player who has not read it.
 5. DEFEND as "hold the stairs": one floor, two ways up, waves from below.
@@ -520,6 +524,8 @@ its last action is not enough to climb; before, it wandered off, for 36 turns in
 At heat 4 this section is worth +11.6 ±2.6 points (same slots), the opening -3.1 ±3.4, which is noise. What is left, -11.6 ±3.5, is the finale: as many campaigns
 reach mission 10 as in act 1, and fewer hold it. The one stuck mission in rows 1 and 3 is the same one on both heats: act 1's mission 2, DECAPITATE on the 18x11 board, slot 120118.
 
+*Since section 16 the rule above is that of the three-floor buildings of missions 1 and 2, and from four floors up of the way into the lobby.*
+
 ## 14. Why the finale was won, and what was changed
 
 `SIGHTLINE_AITELE=1` with `SIGHTLINE_REPLAY` prints a line `RTELE` for every finale (`src/Game.FinaleTelemetry.cs`): shots, damage and hostiles awake by stage and by who, ward, relays, edge, reserve.
@@ -656,3 +662,77 @@ floor after each soldier; badges on top of each other; a live wire in the log an
 
 An empty field, which a rule "nobody left, everybody aboard" would cut short, comes up in RESCUE only: 20% of those missions at heat 0, 8% at heat 4. If anything is done
 here, it is there. The bots leave more hostiles alive and lose more soldiers on the way than a careful player does, so the truth lies between the two.
+
+## 16. The empty climb
+
+**The complaint** (section 15): about six turns of climbing past floors with nobody on them, no choice and no threat. Two or three pods cannot fill five floors, and more bodies are not allowed.
+
+**What was counted.** `SIGHTLINE_AITELE=1` prints a line `CLIMB` for every tower mission (`src/Game.ClimbTelemetry.cs`): one letter a player turn, `s` street, `q` quiet, `w` quiet with an unaware
+hostile within 8 tiles, `c` contact, and the floors walked, held and fought on. Quiet: nobody in sight on either side, nobody awake within 8 tiles. Missions 3 to 9 of act 2 campaigns, bot *search*, slots 200000 to
+200299, 1322 missions at heat 0 and 1245 at heat 4:
+
+| quiet turns a mission | heat 0 | heat 4 |
+|---|---|---|
+| before the first contact | 0.14 | 0.05 |
+| between two contacts | 1.94 | 1.88 |
+| after the last | 0.80 | 0.73 |
+| missions with 4 or more in a row | 26% | 25% |
+| 4 / 5 / 6 floors (first two rows together, as below) | 1.6 / 2.1 / 2.6 | 1.5 / 2.0 / 2.3 |
+| 1 / 2 / 3 / 4 pods | 3.2 / 1.7 / 2.5 / 2.3 | 3.6 / 1.6 / 2.3 / 2.3 |
+| ELIMINATE | 5.2 | 5.3 |
+| DECAPITATE | 3.8 | 3.9 |
+| STEAL / SABOTAGE | 1.7 / 1.7 | 1.5 / 1.1 |
+| HACK / RESCUE | 0.5 / 0.4 | 0.5 / 0.2 |
+| floors nobody of the squad enters / nobody hostile was ever on | 0.5 / 2.7 | 0.6 / 2.3 |
+
+The two tasks to kill have about 60% of all quiet turns. The other tasks have a pod at the end of the climb and a reason to be there; in an ELIMINATE somebody walks up to a pod that stands still and knows nothing.
+**Where bots mislead:** they climb strung out and see through windows on several floors at once, so they have next to nothing quiet before the first contact and little in a STEAL. A person keeps the squad together, and by hand
+a STEAL's climb was dull.
+
+**The rule** (`Game.EarlyLook`, `SIGHTLINE_EARLYLOOK=0`). ELIMINATE and DECAPITATE, four floors and more, not in the finale:
+
+- The squad is known and a turn begins with nobody in sight: every pod leaves its post and comes down, at full stride, about a floor a turn, and up again. Who was woken by a noise and has nobody on its floor goes with them.
+- They come **as far as floor 1**. Into the lobby they come only when half the force is dead and four turns were quiet. Otherwise the best plan was to wait at the door; the first mission played by hand was won without climbing a step.
+- The target of a DECAPITATE and its pod stay. The squad hears the floors, never the tile. Nobody is added.
+
+**Before and after**, saved missions 3 to 9 of all tasks replayed with the rule and without, difference with its 95% interval over slots. The fresh slots were not looked at before the choice was made:
+
+| | n | quiet, first and between | wins | turns | 4 or more in a row |
+|---|---|---|---|---|---|
+| heat 0, slots 200000 to 200149 | 652 | 2.14 to 1.38, -35% ±6 | 96.0%, 0.0 ±0.4 | 10.6, -0.85 ±0.16 | 26%, -18 ±3 |
+| heat 4, the same | 608 | 1.86 to 1.19, -36% ±8 | 90.8%, +0.3 ±1.0 | 11.7, -0.93 ±0.24 | 25%, -16 ±3 |
+| heat 0, fresh, 210000 to 210299 | 1260 | 2.07 to 1.29, -38% ±5 | 96.3%, +0.2 ±0.5 | 10.9, -0.99 ±0.14 | 27%, -18 ±2 |
+| heat 4, fresh | 1251 | 1.91 to 1.08, -43% ±6 | 89.1%, +0.2 ±0.8 | 12.0, -0.95 ±0.16 | 23%, -16 ±2 |
+
+No mission got stuck. All of it is between contacts; the few quiet turns before the first one did not change. An ELIMINATE is 4 turns shorter, a DECAPITATE 2; the other tasks play exactly as before.
+**The price:** in an ELIMINATE the squad leaves 1.8 floors unentered instead of 1.0. The fight comes to the lower floors, and the top is scenery more often.
+
+**Go up or wait for them?** Bots that never wait, against bots that hold a watch whenever somebody is HEARD on their floor or the next (`SIGHTLINE_BOTHEARD=usual`; `random` lies between), the same missions made ELIMINATE or DECAPITATE, slots 200000 to 200099:
+
+| | n | going up: wins | waiting: wins | waiting costs |
+|---|---|---|---|---|
+| ELIMINATE, heat 0 / 4 | 554 / 520 | 98.4 / 94.6 | 98.5 / 95.0 | 2.6 / 2.9 turns |
+| DECAPITATE, heat 0 / 4 | 554 / 520 | 97.9 / 95.2 | 93.9 / 89.4 | 3.2 / 3.4 turns, and the target never comes |
+
+So in an ELIMINATE it is time against nothing the bots can measure, and in a DECAPITATE waiting is wrong. As a choice it is small in the numbers; by hand it was felt every turn. Asked as a whole set, those missions became 2.5 ±2.1 and 3.3 ±2.1
+points easier at heat 4; in the mix a campaign has it does not show.
+
+**Tried and dropped** (slots 200000 to 200149, change of the quiet turns at heat 0 / heat 4):
+
+| | |
+|---|---|
+| the pod on the roof walks a beat | -1 / -10%, both within the noise |
+| the guards walk | -2 / -4% |
+| the lobby's patrol walks further up | +1 / +4% |
+| the reaction pod hears further | -3 / -9% |
+| the last ones come after 2 quiet turns, not 4 | -11 / -6% |
+| everybody comes looking, in every task | -44 / -42%, but in a STEAL the empty turns only moved behind the fight (+0.4 / +0.3 turns, counting those after it) |
+| no more floors than pods + 2, tasks to kill only | -12 / -5% alone. With the rule -40 / -44% instead of -35 / -36%. Not worth a second rule, towers half a floor lower and a second copy of the sums that size the force |
+| the same for every task | -48 / -46% with the rule, but six floors all but disappear (28% to 3% of the towers), and a STEAL gains nothing |
+
+Not tried: something to stop for on an empty floor, and a lift. **The climb of a STEAL and of a SABOTAGE is therefore not solved.**
+
+**By hand** (five floors, ELIMINATE, two missions, real window). Without the stop at floor 1: a fight in the lobby, HEARD on 3, 2 and 1, then the pod on the squad's own floor and out of sight; tense, but nobody climbed. With it, won in nine turns:
+the pod was on floor 1 over the squad three turns after the first shots. One soldier went up the stair alone, saw it, and was shot to the last hit points; the next turn another came up the front ladder behind both. Floors 2, 3 and the roof were not entered.
+
+**Small repairs on the way:** the map and the deploy card say RESCUE where that is what will be played (they said ESCORT VIP); TEND, HACK, PASS, BOARD and SET DOWN pulse when they can be used.

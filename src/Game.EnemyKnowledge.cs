@@ -144,7 +144,7 @@ public partial class Game
             var m = Mind(pod);
             if (m.Seen.Count > 0 || HoldLive) continue;          // a hold is what they came for: nobody gives up
             if (m.LostTurn < 0) { m.LostTurn = _turnCount; AiTele.Add("know.lost"); }
-            if (_turnCount - m.LostTurn < SearchTurns || !_garrison.Contains(pod)) continue;
+            if (_turnCount - m.LostTurn < SearchTurns && !GoesDown(units, m.LastKnown) || !_garrison.Contains(pod)) continue;
             foreach (var e in units)
             {
                 e.Alert = AlertLevel.Unaware; e.OnOverwatch = false; e.OwFocused = false; e.OwBrace = false;
