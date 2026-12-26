@@ -68,7 +68,7 @@ public partial class Game
                 marches++; Settle(g, Watch); int guard = 0;
                 while (g._orders.Count > 0 && g.Phase == Phase.PlayerTurn && guard++ < 14) { int t = g._turnCount; hashes[t] = 0; g.RequestEndTurn(); Settle(g, Watch); if (g._turnCount == t && g._orders.Count > 0) { g.RequestEndTurn(); Settle(g, Watch); } }
                 if (g._orders.Count > 0) Fail($"(a) {at}: still marching after {guard} turns, {g.Phase}: {string.Join(" ", g._orders.Select(o => $"{o.Key.X},{o.Key.Y}>{o.Value.Slot}"))}");
-                if (alone && g._orders.Count == 0 && g.MarchNoteBad && !g._marchNote.Contains("IN REACH") && !g._marchNote.Contains("NEW CONTACT")) Fail($"(a) {at}: an empty board stopped it: {g._marchNote}");
+                if (alone && g._orders.Count == 0 && g.MarchNoteBad && !g._marchNote.Contains("IN REACH") && !g._marchNote.Contains("NEW CONTACT") && !g._marchNote.Contains("LONGER THAN IT LOOKED")) Fail($"(a) {at}: an empty board stopped it: {g._marchNote}");
                 if (alone && !g.MarchNoteBad) { var sq = g.MarchSquad; if (sq.Any(p => sq.Any(q => Util.TileDist(p.X, p.Y, q.X, q.Y) > 9))) Fail($"(a) {at}: they did not end near each other"); if (sq.Select(p => (p.X, p.Y)).Distinct().Count() != sq.Count) Fail($"(a) {at}: two on one tile"); }
                 if (shy > 0) Fail($"(a) {at}: a stretch cost more than one action");
                 steps += log.Count; turns += g._turnCount - 1; int end = g._turnCount; string Say(Game h) => $"t{h._turnCount} {h.Phase} p{h.Pressure} c{h.SquadConcealed} " + string.Join(" ", h.Players.Concat(h.Enemies).Select(p => $"{p.X},{p.Y}:{p.Hp}/{p.ActionsLeft}")) + $" rng{Util.Rng.Next()}";
@@ -138,6 +138,7 @@ public partial class Game
                 foreach (var p in g.MarchSquad) if (i < g.Enemies.Count) { var e = g.Enemies[i++]; e.HasSiege = true; e.ChargeTurns = 1; (e.ChargeX, e.ChargeY) = (p.X, p.Y); }
             });
             Stop("sealed in", "NO WAY ON", g => { foreach (var u in g.MarchSquad) for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++) if (g.Grid.InBounds(x, y) && !g.Players.Any(p => p.X == x && p.Y == y)) g.Grid.Tiles[x, y] = TileType.HighCover; Look(g); });
+            Stop("a dead end", "LONGER THAN IT LOOKED", g => { foreach (var o in g._orders.Values) (o.Left, o.LeftTo) = (-Detour, o.Slot); });
             Stop("called off", "CALLED OFF", g => g.OnEscape());
             {
                 var g = Stage(1, 5); Settle(g); Alone(g); var s = g.MainSite; g.Selected = g.MarchSquad[0];
@@ -157,7 +158,7 @@ public partial class Game
                 if (burnt || g.Players.Sum(p => p.Hp) < hp) Fail($"(b) seed{seed}: somebody walked through a fire everybody sees");
             }
             {   // others can still act: the first press walks and asks, the second ends the turn
-                var g = Stage(2, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to, all: false); Settle(g); int t = g._turnCount;
+                var g = Stage(3, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to, all: false); Settle(g); int t = g._turnCount;
                 if (g._orders.Count != 1) Fail($"(b) one soldier's order: {g._orders.Count} orders, '{g._marchNote}'");
                 g.RequestEndTurn(); if (!g.EndTurnArmed || g.Phase != Phase.PlayerTurn) Fail("(b) three soldiers with actions, and the turn ended unasked");
                 g.RequestEndTurn(); Settle(g); if (g._turnCount == t) Fail("(b) the second press did not end the turn"); if (!g.MarchWaits) Fail("(b) the new turn does not offer to march on");

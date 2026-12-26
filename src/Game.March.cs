@@ -44,6 +44,7 @@ public partial class Game
         public (int x, int y, int ox, int oy)? Via;         // CLIMB: this way up and no other
         public bool Squad;
         public int Acts;                                    // actions left after its last stretch
+        public int Left; public (int x, int y) LeftTo = (-1, -1);   // the way it still had to go after that, and to where
         public bool Moved;
     }
     public sealed class MarchLeg
@@ -61,12 +62,12 @@ public partial class Game
 
     readonly Dictionary<Unit, MarchOrder> _orders = new();
     bool _walking, _ending;                                 // stretches are being walked now; END TURN asked for them
-    double _walkSince; int _walkedTurn = -1, _tickTurn = -1;
+    double _walkSince, _walkEnd = -9; int _walkedTurn = -1, _tickTurn = -1;
     public bool SquadPicked;               // the next click on the board is an order to everybody
     string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _marchNote = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
+    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = -9; _marchNote = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
@@ -143,6 +144,8 @@ public partial class Game
     // ══════════════════ the route ══════════════════
     /// A ladder up the front is in everybody's view; the stair is worth three tiles.
     const int LadderShy = 6;
+    /// A way this much longer (twelve tiles, about a turn) is another way: the player is asked, not taken along it.
+    const int Detour = 24;
     static bool IsLadder(Grid k, int ax, int ay, int bx, int by) => (k.FloorAt(ax) < k.FloorAt(bx) ? k.WayAt(ax, ay) : k.WayAt(bx, by)) >= WayUp.LadderE;
 
     MarchLeg Leg(Unit u, (int x, int y) slot, (int x, int y, int ox, int oy)? via, Grid k, byte[,] danger, HashSet<Unit> moving)
@@ -244,6 +247,10 @@ public partial class Game
                 if (Leg(u, slot, via, k, danger, all) is { } but) return No($"{Players.First(p => p != u && but.Path.Contains((p.X, p.Y))).Name} IS IN THE WAY");
                 return No(_wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : "NO WAY THERE");
             }
+            // one of ours stands in a narrow place: say so instead of offering the way round the whole board
+            var past = new HashSet<Unit>(Players);
+            if (l.Path.Count > 0 && Leg(u, slot, via, k, danger, past) is { Path.Count: > 0 } near && l.Cost > near.Cost + Detour
+                && Players.FirstOrDefault(q => q != u && near.Path.Contains((q.X, q.Y))) is { } blocks) return No($"{blocks.Name} IS IN THE WAY");
             MarkTurns(k, l, squad); p.Legs.Add(l);
         }
         return p;
@@ -336,6 +343,7 @@ public partial class Game
     /// END TURN: walk first, if there is something to walk. True: the turn does not end yet.
     bool MarchOn()
     {
+        if (Raylib.GetTime() < _walkEnd + 0.7) return true;             // meant as HALT, and the march had just stopped by itself
         if (!MarchWaits) return false;
         _walking = _ending = true; _walkedTurn = _turnCount; _walkSince = Raylib.GetTime(); _marchNote = null;
         return true;
@@ -349,7 +357,7 @@ public partial class Game
         if (any) Note("MARCH CALLED OFF", false);
         return true;
     }
-    void Drop() { _orders.Clear(); _walking = _ending = SquadPicked = false; _standing = null; _standKey = 0; }
+    void Drop() { if (_walking) _walkEnd = Raylib.GetTime(); _orders.Clear(); _walking = _ending = SquadPicked = false; _standing = null; _standKey = 0; }
 
     void StopMarch(string why)
     {
@@ -415,7 +423,7 @@ public partial class Game
     }
 
     /// The game has just told the player something (ShowBanner, reinforcements). The routine lines stop nobody.
-    void MarchNews(string said) { if (_orders.Count > 0 && said is not ("PLAYER TURN" or "ENEMY TURN" or "PRESSURE RISING" or "INTEL CACHE SECURED")) StopMarch(said); }
+    void MarchNews(string said) { if (_orders.Count > 0 && said is not ("PLAYER TURN" or "ENEMY TURN" or "PRESSURE RISING" or "INTEL CACHE SECURED" or "INTEL CACHE WENT DARK")) StopMarch(said); }
 
     /// Every frame, before anything moves: also in the hostiles' turn, and while somebody walks.
     void MarchWatch()
@@ -494,6 +502,8 @@ public partial class Game
                 StopMarch(open != null && open.Path.Any(t => danger[t.x, t.y] != 0) ? DangerName(open.Path.Select(t => danger[t.x, t.y]).First(d => d != 0)) + " ON THE WAY" : _wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : $"NO WAY ON FOR {u.Name}");
                 return false;
             }
+            if (o.LeftTo == o.Slot && l.Cost > o.Left + Detour) { StopMarch("THE WAY IS LONGER THAN IT LOOKED"); return false; }
+            (o.Left, o.LeftTo) = (l.Cost, o.Slot);
             legs.Add(l);
         }
         // the slowest sets the pace: nobody ends the turn more than three tiles nearer than they can be
@@ -512,7 +522,7 @@ public partial class Game
             Selected = u; (MoveCost, _cameFrom, _wireCost, _wireFrom, _roundCost) = (cost, from, null, null, null);
             if (u.IsVip && !o.Squad) _vipSentOn = true;
             IssueMove(l.Path[j].x, l.Path[j].y);
-            o.Acts = u.ActionsLeft; o.Moved = true;
+            o.Acts = u.ActionsLeft; o.Moved = true; o.Left -= l.Cum[j];
             if (_anims.Count > 0) return true;
         }
         return false;
