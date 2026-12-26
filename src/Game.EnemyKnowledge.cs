@@ -32,6 +32,8 @@ public partial class Game
         public readonly HashSet<Unit> InSight = new();
         public (int x, int y)? Goal, LastKnown;
         public int LostTurn = -1, Searched;
+        public int GoalNear = int.MaxValue, GoalTurn;    // KEEPLOOKING: how near anybody came to Goal, and when
+        public bool Contact => KeepLooking ? InSight.Any(p => !p.Downed) : InSight.Count > 0;
     }
     readonly Dictionary<int, PodMind> _minds = new();
     readonly HashSet<Unit> _beliefs = new();     // every clone the planner may be handed
@@ -90,6 +92,12 @@ public partial class Game
             foreach (var p in Players)
             {
                 if (!p.Alive) { m.Seen.Remove(p); continue; }
+                if (KeepLooking && p.Downed)          // in sight, but nobody to fight: the others are what they look for
+                {
+                    if (m.Seen.Remove(p, out var fell)) _beliefs.Remove(fell.ghost);
+                    if (!SquadConcealed && PodSeesTile(pod, p.X, p.Y)) m.InSight.Add(p);
+                    continue;
+                }
                 if (!SquadConcealed && !(p == Vip && CaptiveLocked) && (p.Shadowed > 0 ? Enemies.Any(e => e.Alive && e.Active && e.PodId == pod && !HiddenFrom(p, e) && EnemySeesTile(e, p.X, p.Y)) : PodSeesTile(pod, p.X, p.Y)))
                 { Unshadow(p, "SPOTTED"); Learn(pod, p, p.X, p.Y); m.InSight.Add(p); }
                 else if (m.Seen.TryGetValue(p, out var b) && (_turnCount - b.turn > BeliefTtl || PodSeesTile(pod, b.ghost.X, b.ghost.Y)))
@@ -129,13 +137,13 @@ public partial class Game
         foreach (int pod in Enemies.Where(e => e.Alive && e.Active).Select(e => e.PodId).Distinct().ToList())
             if (Mind(pod).LastKnown == null) LearnFromNoise(pod);   // woken by a noise it could not see
         var pods = Enemies.Where(e => e.Alive && e.Active).GroupBy(e => e.PodId).ToDictionary(g => g.Key, g => g.ToList());
-        foreach (var (pod, units) in pods.Where(k => Mind(k.Key).InSight.Count > 0).ToList())
+        foreach (var (pod, units) in pods.Where(k => Mind(k.Key).Contact).ToList())
             foreach (var (other, them) in pods)
             {
-                if (other == pod || Mind(other).InSight.Count > 0
+                if (other == pod || Mind(other).Contact
                     || !units.Any(a => them.Any(b => Atlas.Ear(a.X, a.Y, b.X, b.Y) <= RadioRange))) continue;
                 bool news = Mind(other).Seen.Count == 0;
-                foreach (var p in Mind(pod).InSight.ToList()) Learn(other, p, p.X, p.Y);
+                foreach (var p in Mind(pod).InSight.Where(p => !KeepLooking || !p.Downed).ToList()) Learn(other, p, p.X, p.Y);
                 if (news && Vision.Shows(units[0])) Fx.PopText(units[0].Pos + new Vector2(0, -44), "CONTACT REPORT", Pal.Suspect, 15f);
                 AiTele.Add("know.report");
             }
@@ -162,9 +170,9 @@ public partial class Game
         if (HoldLive) return UnseenGround(pod, e) ?? MainSite.Seat;
         if (KeepsRoof(e)) return RoofWatch;
         var m = Mind(pod);
-        if (m.Goal is { } g0 && !PodSeesTile(pod, g0.x, g0.y)) return g0;
+        if (m.Goal is { } g0 && !PodSeesTile(pod, g0.x, g0.y) && !NoNearer(m, e, g0)) return g0;
         var around = m.LastKnown ?? MissionGround();
-        if (m.Goal == null && m.Searched == 0 && !PodSeesTile(pod, around.x, around.y)) { m.Goal = around; return around; }
+        if (m.Goal == null && m.Searched == 0 && !PodSeesTile(pod, around.x, around.y)) { m.Goal = around; m.GoalNear = int.MaxValue; m.GoalTurn = _turnCount; return around; }
         m.Searched++;
         var reach = Grid.CostMap(e.X, e.Y, null, out _, 99999);
         int r = _garrison.Contains(pod) ? SearchRadius : SearchRadius + 4 * m.Searched;
@@ -176,7 +184,7 @@ public partial class Game
             float s = (Util.Hash3(x * 97 + y, pod * 31 + m.Searched, 0x5EA2) & 1023) / 1023f * 6f - reach[x, y] * 0.25f;
             if (s > bs) { bs = s; best = (x, y); }
         }
-        m.Goal = best; return best;
+        m.Goal = best; m.GoalNear = int.MaxValue; m.GoalTurn = _turnCount; return best;
     }
     (int x, int y) MissionGround()
     {
@@ -209,9 +217,9 @@ public partial class Game
             look = Belief(any, x, y); look.Ammo = 0; look.Hp = look.MaxHp; look.Downed = false; look.OnOverwatch = false; look.IsVip = false;
             view.Add(look); AiTele.Add("know.search");
         }
-        Players = view;
+        Players = view; WalksUp = KeepLooking && look != null && !HoldLive && !KeepsRoof(e); Presses = WalksUp && _turnCount - m.GoalTurn >= PressAfter;
         try { return f(); }
-        finally { Players = truth; if (look != null) _beliefs.Remove(look); }
+        finally { Players = truth; WalksUp = Presses = false; if (look != null) _beliefs.Remove(look); }
     }
 
     /// The soldiers a plan may aim at: never a remembered position.
@@ -287,7 +295,7 @@ public partial class Game
             var seen = pod.Where(Vision.Shows).ToList();
             if (seen.Count == 0) continue;
             var hunting = seen.Where(e => e.Active).ToList();
-            if (AiFog && hunting.Count > 0 && _minds.TryGetValue(pod.Key, out var m) && m.InSight.Count == 0 && m.LastKnown is { } at
+            if (AiFog && hunting.Count > 0 && _minds.TryGetValue(pod.Key, out var m) && !m.Contact && m.LastKnown is { } at
                 && (m.Seen.Count > 0 || !HoldLive && m.Searched == 0))
                 yield return (at.x, at.y, false, hunting);
             else if (hunting.Count == 0 && PatrolsLive && _beats.TryGetValue(pod.Key, out var b) && b.Noise is { } n)
@@ -299,5 +307,5 @@ public partial class Game
     public (int x, int y)? PodExpects(int pod) => AiFog && _minds.TryGetValue(pod, out var m) && m.Seen.Count > 0 ? m.LastKnown : null;
 
     /// For the hover card: what this alerted hostile actually knows.
-    public bool EnemyIsSearching(Unit e) => AiFog && e.Active && _minds.TryGetValue(e.PodId, out var m) && m.InSight.Count == 0;
+    public bool EnemyIsSearching(Unit e) => AiFog && e.Active && _minds.TryGetValue(e.PodId, out var m) && !m.Contact;
 }

@@ -53,12 +53,13 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
             is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). A second try there meets
             what is left of the guard: won 37% at heat 4, 12% before, 9% after a wipe (TOWER 14). In a task to kill the hostiles
-            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). **Next: the climb of a STEAL and of a SABOTAGE is still empty**; first
-            idea, something worth stopping for on an empty floor, then a lift. Small things by hand: the camera glides once by itself.
+            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). **The climb of a STEAL and of a SABOTAGE is still empty**; a bell
+            that calls the guards was a gift at every price and is dropped (TOWER 17). A newcomer played three
+            towers by hand: dull turns 6 of 12 (STEAL), 5 of 16 (DECAPITATE), 1 of 14 (SABOTAGE), nearly all walking. In work: an order to walk
+            several turns, and repairs of what they misunderstood. Small things by hand: the camera glides once by itself.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
-            The bot runs at a DECAPITATE target past whoever shoots at it, on every board: 61% won, 77% if it fights first. Fix the bot with the
-            next fresh baseline, not the mission. Act 1 stalemates now and then on 18x11 mission 2 (slot 90113 SABOTAGE heat 4; slot 120118
-            DECAPITATE, both heats: everybody hunkers).
+            Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
+            target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.
       Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
       squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card

@@ -399,6 +399,7 @@ public static partial class Ai
             Unit patient = null; int worst = 0;
             foreach (var a in g.AliveEnemies())
                 if (a.Active && a.Hp < a.MaxHp) { int miss = a.MaxHp - a.Hp; if (miss > worst) { worst = miss; patient = a; } }
+            if (patient == e && Game.LoneMedic && MustFight(g, e)) patient = null;
             if (patient != null)
             {
                 (int x, int y) ht = (-1, -1); int htCost = 0; float htScore = float.NegativeInfinity;
@@ -812,7 +813,7 @@ public static partial class Ai
             if (shoot != null)
                 score += routing ? bestHit * 0.25f : ShotTileValue(bestHit, shootHit);
             bool marching = marchMap != null && shoot == null && marchMap[tx, ty] >= 0;
-            score += cover.Level * (marching && distNearest > e.Weapon.MaxRange - 1 ? MarchCover : 18);   // value cover
+            score += cover.Level * (marching && (g.WalksUp || distNearest > e.Weapon.MaxRange - 1) ? MarchCover : 18);   // value cover
             if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
             if (holdPull > 0 && g.InHold(tx, ty)) score += holdPull;      // stand on the ground they came to take
             if (holdPull > HoldPull) score -= Util.TileDist(tx, ty, g.MainSite.Seat.x, g.MainSite.Seat.y) * 4f;   // against its own urge to back off
@@ -943,7 +944,7 @@ public static partial class Ai
                            : (e.Cls == "SHIELD") ? 2.2f : 1.4f;         // shield pushes the line behind its barrier
                 // a HOUND beelines its PREY (the isolated soldier), not the generic nearest target.
                 if (marching)
-                    score -= marchMap[tx, ty] / 2f * Math.Max(advW, MarchPull);
+                    score -= marchMap[tx, ty] / 2f * Math.Max(advW, g.Presses ? PressPull : MarchPull);
                 else if (e.Cls == "HOUND" && prey != null)
                     score -= Util.ChebyDist(tx, ty, prey.X, prey.Y) * advW;
                 else

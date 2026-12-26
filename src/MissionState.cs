@@ -45,6 +45,7 @@ public static class MissionState
         (typeof(Game), "derived from the selection and the board; the signatures start over",
             "MoveCost _cameFrom _wireCost _wireFrom _roundCost PathPreview Threat ThreatMs ThreatRebuilds _threatSig _threatClock _lastSig _falling HoverX HoverY HoverValid HoverOdds HoverLines ShowOdds BarrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
+        (typeof(Game), "true only while a hostile's plan is made", "WalksUp Presses"),
         (typeof(Game), "telemetry of the fight (SIGHTLINE_AITELE)", "_ft _ftSaw _ftHvt _rt _rtLast"),
         (typeof(Game), "the snapshot's own switch", "_checkpointDue _resuming _actionDue _savedDeed"),
     };
@@ -68,7 +69,7 @@ public static class MissionState
     {
         (typeof(Game), "lever, set from the environment or by a test",
             "BotDoor BotHeard BotRoof RoofLift RoofGrace RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
-            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick LastLook EarlyLook BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
+            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift BotFight LoneMedic KeepLooking LastLook EarlyLook BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),

@@ -152,9 +152,11 @@ public partial class Game
         var goal = _scoutGoal.Value;
         var gm = GoalMap(goal.x, goal.y);
         int bx = -1, by = -1; float bs = float.PositiveInfinity, here = gm[u.X, u.Y];
+        // ground it will not end a move on lies across the way: over it with both actions, and if that is too far, onto it
+        for (int tries = 0; bx < 0 && tries < (BotCross && !SquadConcealed && u.ActionsLeft >= 2 ? 3 : 1); tries++)
         for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
         {
-            int c = MoveCost[x, y]; if (c <= 0 || c > u.MoveBudget || gm[x, y] < 0 || Grid.IsFire(x, y) || Grid.IsVent(x, y)) continue;
+            int c = MoveCost[x, y]; if (c <= 0 || c > (tries == 1 ? u.MoveBudget * 2 : u.MoveBudget) || gm[x, y] < 0 || Grid.IsFire(x, y) || Grid.IsVent(x, y) && tries < 2) continue;
             if (gm[x, y] >= here) continue;
             float s = gm[x, y] - Grid.GetCover(x, y, goal.x, goal.y).Level * 2f;
             if (s < bs) { bs = s; bx = x; by = y; }
