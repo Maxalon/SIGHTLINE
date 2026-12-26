@@ -21336,3 +21336,23 @@ Fresh slots 400000 to 400319, 320 campaigns a cell, final code: none stuck in 12
 and 15 to 19 in act 2 (heat 4, greedy 66.9 to 85.1). `search` and every other task play line for line as before. Greedy and sloppy averages from before this are out of date.
 
 **Not checked:** how the search feels to a person; no picture was taken.
+
+## WHAT A NEWCOMER MISREAD (2026-12-26, program item 7e, base `57df3aa6`)
+
+An agent who knew nothing of the game played by real clicks: missions 1 to 3 of a campaign and three towers (STEAL, SABOTAGE, a six-floor DECAPITATE), all won, one soldier lost to a sentence that was missing.
+All sixteen things they misread were true or partly true. Repaired:
+
+- **The way out is said.** After the last charge or hack the bar says `GET TO THE EVAC: ROOF`; the briefing says beforehand that it opens then.
+- **A closed floor stops a throw** (frag, flash, smoke, barricade; both sides, bots too): the manual said so, the game did not. Through a hole or past the outside it goes. `SIGHTLINE_THROWLINE=0`. BOMBARD's shells still come through, announced a turn ahead.
+- **The log prints the chance that was rolled**, second shots and reactions included.
+- **A result card** before the shop: who was killed, who is hurt, the bonus, the pay. There was none.
+- INCOMING FIRE says from where: `FIRE FROM WHERE THEY STAND`. BROKEN says that they still attack. PRESSURE names this mission's turn. The bonus is open, earned or lost, in three looks, and an earned GHOST stays earned.
+- A click that sends nobody anywhere says why. A path through a vent or fire warns. Tips and buttons no longer know of hostiles the squad does not see.
+- DECAPITATE says FIND THE TARGET, the DRIVE says GRAB [H], a won drill leads on to a campaign.
+
+**Dull turns, by their own marks:** STEAL 6 of 12, DECAPITATE 5 of 16, SABOTAGE 1 of 14, nearly all walking. Best moments: a rescue on the last turn of bleeding out, the hunt through the vault, reading the building's section.
+
+**The throw rule by numbers** (`search`, act 2, slots 110000 and 120000, n 320 a heat, paired): heat 0 86.6 to 85.6 (-0.9 ±2.7), heat 4 56.2 to 55.0 (-1.2 ±3.7), none stuck. Without the rule the bots play campaign for campaign as before
+(greedy and sloppy, 40 campaigns).
+
+**Not checked:** by eye the vent warning, the PRESSURE and REHAB cards, a reaction's line in the log; the long hand plays used a scratch build with tough soldiers.
