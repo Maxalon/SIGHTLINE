@@ -1014,7 +1014,7 @@ public partial class Game
             Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: nobody outside sees you on the stair inside, everybody sees you on the ladders of the south front, and in a tall one the next ladder on floor 1 hangs beside the one you came up. You see one floor at a time; through a hole in it, the next.",
             When = g => Atlas.Tall && g.Selected != null },
         new FieldTip { Bit = 18, Prio = 13, Code = "MARCH",
-            Text = "A LONG WAY, ONE CLICK. Click a tile beyond this turn's reach, or the arrow of a stair or ladder, and the soldier marches there over several turns. WHOLE SQUAD [I] under the roster sends everybody. END TURN then reads MARCH ON. The march stops by itself when something happens; [Esc] or a right click calls it off.",
+            Text = "A LONG WAY, ONE CLICK. Click a tile beyond this turn's reach, or the arrow of a stair or ladder: an order to march there, and nobody moves yet. WHOLE SQUAD [I] under the roster orders everybody. END TURN then reads MARCH ON: it walks this turn's part and ends the turn. The march stops by itself when something happens; [Esc] or a right click calls it off.",
             When = g => g.MarchOpen && (BigBoard || Atlas.Tall) && g._turnCount >= 2 && g.Selected != null && !g.AwakeInSight },
     };
 
@@ -5685,7 +5685,7 @@ public partial class Game
             else { AimMode = false; SnapShot = false; }
             return;
         }
-        if (hovered != null && hovered.Team == Team.Player) { SelectUnit(hovered); return; }
+        if (hovered != null && hovered.Team == Team.Player && !SquadPicked) { SelectUnit(hovered); return; }      // the squad is sent to the tile, whoever stands there
         if (MarchClick(hx, hy)) return;
         if (hovered != null && hovered.Team == Team.Enemy && Selected != null &&
             Selected.CanAct && CanTarget(Selected, hovered)) { IssueShoot(hovered); return; }

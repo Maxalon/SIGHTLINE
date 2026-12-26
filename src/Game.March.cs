@@ -284,7 +284,7 @@ public partial class Game
     MarchPlan OrderFor(int x, int y, out (int x, int y) goal, out (int x, int y, int ox, int oy)? via)
     {
         goal = (x, y); via = null;
-        if (!MarchOpen || _walking || AimMode || Arming != null || !Grid.InBounds(x, y) || SeenUnitAt(x, y) != null) return null;
+        if (!MarchOpen || _walking || AimMode || Arming != null || !Grid.InBounds(x, y) || SeenUnitAt(x, y) is { } on && !(SquadPicked && on.Team == Team.Player)) return null;
         var u = Selected; if (!SquadPicked && (u == null || u.Downed)) return null;
         bool quiet = !AwakeInSight;
         if (WayUpAt(x, y) is { } w && (SquadPicked ? MarchSquad : new() { u }).All(p => Grid.FloorAt(p.X) <= Grid.FloorAt(w.ox)) && quiet) { via = w; goal = (w.x, w.y); }
@@ -340,7 +340,11 @@ public partial class Game
     bool MarchClick(int x, int y)
     {
         var p = OrderFor(x, y, out var goal, out var via);
-        if (p == null) return SquadPicked;                  // a click on a wall is no order to one soldier either
+        if (p == null)                                      // a click on a wall is no order to one soldier either
+        {
+            if (SquadPicked && !_walking) Refuse(SeenUnitAt(x, y) is { Team: Team.Enemy } ? "A HOSTILE STANDS THERE" : "NOBODY CAN STAND THERE");
+            return SquadPicked;
+        }
         if (Raylib.GetTime() < _noShotUntil) { _noShotUntil = 0; return true; }
         if (p.No != null) { Note("NO MARCH: " + p.No, true); return true; }
         if (!p.Squad) _orders.Remove(p.Legs[0].U); else _orders.Clear();
@@ -375,6 +379,7 @@ public partial class Game
     {
         if (_orders.Count == 0) return;
         SeeFoes();                                          // a glimpse on the way is told once
+        if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
         Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected;
         Stats.Log(_turnCount, (int)Team.Player, "March stopped: " + why.ToLowerInvariant());
     }
@@ -558,13 +563,16 @@ public partial class Game
             && _orders.All(o => o.Value.Squad && k.FloorAt(o.Key.X) == k.FloorAt(goal.x) && Util.TileDist(o.Key.X, o.Key.Y, goal.x, goal.y) <= 4 && (!EvacZone.Contains(goal) || EvacZone.Contains((o.Key.X, o.Key.Y))) && ((o.Key.X, o.Key.Y) == goal || !Neck(k, o.Key.X, o.Key.Y)));
     }
 
+    /// Whom the player gets in hand when a march pauses: the one nearest the goal who can shoot.
+    Unit Foremost() => _orders.OrderBy(o => Unarmed(o.Key)).ThenBy(o => Math.Abs(Grid.FloorAt(o.Key.X) - Grid.FloorAt(o.Value.Goal.x))).ThenBy(o => Util.TileDist(o.Key.X, o.Key.Y, o.Value.Goal.x, o.Value.Goal.y)).First().Key;
+
     /// Nobody can take another step this turn. True: the turn was ended.
     bool WalkDone()
     {
         bool ending = _ending; _walking = _ending = false;
         if (_orders.Count == 0) return false;               // stopped on the way
         // the picture stays with the foremost, where the new ground is
-        Selected = _orders.OrderBy(o => Math.Abs(Grid.FloorAt(o.Key.X) - Grid.FloorAt(o.Value.Goal.x))).ThenBy(o => Util.TileDist(o.Key.X, o.Key.Y, o.Value.Goal.x, o.Value.Goal.y)).First().Key;
+        Selected = Foremost();
         bool squad = _orders.Values.Any(o => o.Squad), idle = !Players.Any(p => p.CanAct && !OnMarch(p));
         // somebody stands at the task they were sent to: what now is a decision, wherever the others are
         foreach (var (x, y, what) in View3D.Wanted(this)) if (_orders.Keys.Any(u => !u.IsVip && Grid.Near(u.X, u.Y, x, y, 1))) { StopMarch($"{what} IN REACH"); return false; }

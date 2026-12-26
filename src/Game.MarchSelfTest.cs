@@ -211,12 +211,21 @@ public partial class Game
                 var g = Bare(1); var sq = g.MarchSquad; var weak = sq[0]; if (carry) { var b = sq[3]; b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 9; if (Send(g, (26, 8))) Fail("(b) the squad marched away from somebody who is down"); weak.Carrying = b; b.CarriedBy = weak; (b.X, b.Y) = (weak.X, weak.Y); } else { weak.IsVip = true; g.Vip = weak; g.CaptiveLocked = false; }
                 (weak.X, weak.Y) = (6, 8); weak.SyncPos(); Look(g); var guns = g.MarchSquad.Where(p => p != weak).ToList();
                 if (!Send(g, (26, 8))) { Fail($"(b) carry {carry}: '{g._marchNote}'"); continue; }
+                if (g.Foremost() == weak) Fail($"(b) carry {carry}: nearest the goal, {weak.Name} is the one in hand when it pauses");
                 for (int t = 0; t < 14 && g._orders.Count > 0; t++)
                 {
                     g.RequestEndTurn(); Settle(g, h => { if (h._anims.Count == 0 && weak.X > 7 && weak.X < 22 && guns.All(p => p.X < weak.X - 1)) Fail($"(b) carry {carry}, turn {h._turnCount}: {weak.Name} at {weak.X} in front of everybody ({string.Join(",", guns.Select(p => p.X))})"); });
                     if (g._orders.Count > 0 && g.MarchSquad.Max(p => p.X) - g.MarchSquad.Min(p => p.X) > 11) Fail($"(b) carry {carry}: strung out {string.Join(",", g.MarchSquad.Select(p => p.X))}");
                 }
                 if (g.MarchSquad.Any(p => Util.TileDist(p.X, p.Y, 26, 8) > 6)) Fail($"(b) carry {carry}: not all there, {string.Join(" ", g.MarchSquad.Select(p => (p.X, p.Y)))} '{g._marchNote}'");
+            }
+            {   // a click on the tile of one of their own sends the squad there, it does not pick them
+                var g = Bare(1); var p = g.MarchSquad[3]; (p.X, p.Y) = (20, 8); p.SyncPos(); Look(g); g.SquadPicked = true; g.BoardAct(20, 8);
+                if (!g._orders.Values.Any(o => o.Squad && o.Goal == (20, 8))) Fail($"(b) the squad sent to where {p.Name} stands: {g._orders.Count} orders, '{g._marchNote}'");
+            }
+            {   // the whole squad sent into a wall: told why, and still asked where to
+                var g = Bare(1); g.Grid.Tiles[14, 8] = TileType.HighCover; Look(g); g.LastRefusal = null; g.SquadPicked = true; (g.HoverX, g.HoverY, g.HoverValid) = (14, 8, true);
+                if (!g.MarchClick(14, 8) || g.LastRefusal != "NOBODY CAN STAND THERE" || !g.SquadPicked || g._orders.Count > 0) Fail($"(b) the squad into a wall: '{g.LastRefusal}', {g._orders.Count} orders");
             }
             {   // an order alone costs nothing, and Esc takes it back
                 var g = Bare(1); var was = g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)).ToList(); Send(g, (26, 8), all: false); Settle(g);

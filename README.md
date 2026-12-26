@@ -107,7 +107,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 |-------|--------|
 | **Left-click a soldier** | select it |
 | **Left-click a tile** | move there - inside the solid line is one action, out to the dashed line is a dash (both actions) |
-| **Left-click a tile out of reach, or a tower's stair arrow** | march there over several turns; END TURN carries it on until something happens |
+| **Left-click a tile out of reach, or a tower's stair arrow** | order a march there; END TURN, now MARCH ON, walks each turn's part until something happens |
 | **I** | WHOLE SQUAD: the next click sends everybody (or click the chip under the roster) |
 | **Left-click a hostile** | fire on it |
 | **Tab** | cycle to the next soldier |

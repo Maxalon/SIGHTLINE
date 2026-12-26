@@ -1526,7 +1526,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         ("SELECTING & MOVING", "Left-click a soldier", "select it"),
         ("SELECTING & MOVING", "Left-click a tile", "move there - inside the solid line is one action, out to the dashed line is a dash (both actions)"),
-        ("SELECTING & MOVING", "Left-click a tile out of reach, or a tower's stair arrow", "march there over several turns; END TURN carries it on until something happens"),
+        ("SELECTING & MOVING", "Left-click a tile out of reach, or a tower's stair arrow", "order a march there; END TURN, now MARCH ON, walks each turn's part until something happens"),
         ("SELECTING & MOVING", "I", "WHOLE SQUAD: the next click sends everybody (or click the chip under the roster)"),
         ("SELECTING & MOVING", "Left-click a hostile", "fire on it"),
         ("SELECTING & MOVING", "Tab", "cycle to the next soldier"),

@@ -378,7 +378,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   heat, wins and best are kept per act, the act is saved with the run. SKIRMISH, DAILY and LAST STAND stay act 1. `src/Acts.cs`,
   `docs/ACTS.md` §4. Off: `SIGHTLINE_ACTDOOR=0`; bots: `SIGHTLINE_BOTACT=2`.
 - **The march:** a click beyond this turn's reach, or on a tower's stair arrow, is an order that goes on over turns; WHOLE SQUAD (chip under the roster, or `I`) sends
-  everybody. END TURN reads MARCH ON and plays the next turn of it; it stops by itself and says why as soon as something happens. Costs what walking costs, uses only what is
+  everybody. Nobody moves until END TURN, now MARCH ON, which walks this turn's part and ends the turn; Esc takes the order back for nothing; it stops by itself and says why as soon as something happens. Costs what walking costs, uses only what is
   scanned, not saved, never used by bots. `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
 - **They come looking:** in a tower of four floors or more, ELIMINATE and DECAPITATE, the pods leave their posts once the squad is known and
   out of sight, and come down as far as floor 1; the section shows the floors where somebody is HEARD. `src/Game.LastLook.cs`,

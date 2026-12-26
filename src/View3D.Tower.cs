@@ -161,7 +161,7 @@ public static partial class View3D
         var s = house.Floors.ElementAt(Floor); float ppu = PixelsPerUnit(cam);
         void Mark(int x, int y, int to)
         {
-            if (AllUnits(g).Any(u => u.Alive && u.X == x && u.Y == y && Vision.Shows(u))) return;
+            if (AllUnits(g).Any(u => u.Alive && u.X == x && u.Y == y && Vision.Shows(u) && !(g.SquadPicked && u.Team == Team.Player))) return;     // the squad may be sent up past one of its own
             var c = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y) + 0.05f), cam); bool up = to > Floor;
             string n = to == 0 ? "G" : to == Atlas.Top ? "RF" : $"{to}"; float w = Cfg.Measure(n, 13, 1f).X, wide = w + 21f, h = 17f;
             var ink = Pal.Mix(Pal.Friend, Pal.Txt, 0.65f); var r = new Rectangle(MathF.Round(c.X - wide / 2), MathF.Round(c.Y - h / 2), wide, h);

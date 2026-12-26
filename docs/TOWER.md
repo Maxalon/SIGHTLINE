@@ -769,9 +769,9 @@ One version looked right until a self-test showed that the guards came in only 1
 
 Built on 2026-12-26, base `3056f067`. Ten rules against the empty climb failed (§16, §17), so the turns stay and the work in them goes.
 
-**The order.** Click a tile out of this turn's reach: the soldier walks what the turn allows and goes on next turn. WHOLE SQUAD, or `I`, and a click: everybody goes and ends near that tile, in cover, not in a doorway.
+**The order.** Click a tile out of this turn's reach: that soldier is under orders, and nobody moves yet. WHOLE SQUAD, or `I`, and a click: everybody goes and ends near that tile, in cover, not in a doorway.
 The arrow of a stair or ladder means "climb it", so no floor has to be looked at first. The board shows the route, a ring where each turn ends, and the number of turns; `>>` and MARCH mark who is under orders.
-END TURN reads MARCH ON: one press walks the next part and ends the turn. Esc, a right click or HALT calls it off; telling a soldier to do anything else ends their order.
+END TURN reads MARCH ON: one press walks this turn's part and ends the turn. A click just past the outline that was meant as a move costs nothing: Esc or a right click takes it back before anybody has moved, and HALT stops it on the way; telling a soldier to do anything else ends their order.
 
 **It is clicks and nothing else.** Every part is one ordinary move of one action. The same moves given by hand end on the same board, down to the next random number (60 of 60 marches in `SIGHTLINE_MARCHTEST`).
 
@@ -783,8 +783,9 @@ pressure and intel lines; a task or pickup within one action that is not on the 
 near an unaware hostile are walked round, or it does not go. While an awake hostile is in sight there is no march at all.
 
 **The squad keeps together.** Nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
+A captive, and whoever carries somebody, never passes the foremost gun. While a soldier is down and nobody carries them the squad does not march: it would leave them behind.
 
-**Clicks and keys by hand.** A quiet turn of four soldiers was about 13 (an estimate, not counted) (choose, PageUp, click for each, end turn). Now it is 3 when the order is given and 1 when it goes on: a six-floor DECAPITATE reached the target
+**Clicks and keys by hand.** Counted on one tower (seed 5, five floors, STEAL), three quiet turns of four soldiers without the march: 8, 20 and 18 inputs, 46 together, of which 10 were clicks that missed and what they cost. A turn that climbs takes 14 when nothing misses (portrait, PageUp and a click for each, then END TURN, twice when somebody has an action left). That left three on floor 1 and one on floor 2. With the march the same tower took 3 inputs a turn, 6 for two turns (WHOLE SQUAD, a click, MARCH ON; a new contact stopped it in between; one stray key press not counted), and all four stood on floor 2. When nothing stops it, a turn is 1: a six-floor DECAPITATE reached the target
 in 9 turns and 22 inputs.
 
 **Turns do not run on by themselves.** One press is little, the pressure clock runs, and a game that plays on without being asked is no longer the player's.
