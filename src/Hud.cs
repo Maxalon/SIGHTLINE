@@ -5591,7 +5591,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text("DEBRIEF", new Vector2(x + 30, ry), 12, 1f, Pal.Accent);
         ry += 20;
         int shown = 0;
-        foreach (var line in run.Report)
+        // five rows: the dead first, then who was swapped, or a long debrief hides it
+        foreach (var line in run.Report.OrderBy(s => s.StartsWith("KIA") || s.StartsWith("LOST WITH") ? 0 : s.Contains(" rests next mission") || s.EndsWith(" takes a place in the squad") ? 1 : 2))
         {
             if (shown++ >= 5) break;
             Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, line.StartsWith("KIA") || line.StartsWith("LOST WITH") ? Pal.Foe : Pal.TxtDim);
@@ -5642,7 +5643,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // so both marks are drawn here with the exact DrawClassMark geometry the nodes use.
             (Objective o, string lbl)[] classKey =
             {
-                (Objective.Eliminate, "PITCHED - clear the field"),
+                (Objective.Eliminate, "PITCHED - win the fight"),
                 (Objective.Evac,      "TASKED - the objective ends it"),
             };
             float cw2 = 0f;

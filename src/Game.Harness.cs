@@ -10604,7 +10604,7 @@ public partial class Game
 
                 // (B1) the KEY names both marks. FUL-12's rule: a mark the map draws and the key
                 //      does not name is an unexplained glyph.
-                if (!Said(cap, "PITCHED - clear the field")) fails.Add(tag + ":noKeyPitched");
+                if (!Said(cap, "PITCHED - win the fight")) fails.Add(tag + ":noKeyPitched");
                 if (!Said(cap, "TASKED - the objective ends it")) fails.Add(tag + ":noKeyTasked");
                 // (B2) a class MARK was painted for every reachable node, and every mark drawn on
                 //      this frame carries an objective of the staged class. The key contributes one
@@ -10629,7 +10629,7 @@ public partial class Game
                 //      move (see the DEVLOG's "what I did not fix"). An assertion that fails for
                 //      a reason unrelated to the change under test is not a gate, it is noise.
                 foreach (var t in cap)
-                    if ((t.text == mine || t.text == "PITCHED - clear the field"
+                    if ((t.text == mine || t.text == "PITCHED - win the fight"
                          || t.text == "TASKED - the objective ends it" || t.text == objName)
                         && t.size < 12f)
                     { fails.Add($"{tag}:size{t.size}:{t.text}"); break; }
