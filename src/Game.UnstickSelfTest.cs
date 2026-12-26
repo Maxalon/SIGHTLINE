@@ -11,7 +11,7 @@ public partial class Game
     public static string UnstickSelfTest()
     {
         var fails = new List<string>();
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, vis0 = Vision.Enabled;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, look0 = KeepLooking, medic0 = LoneMedic, cross0 = BotCross, flee0 = BotFlee, lift0 = BotLift, vis0 = Vision.Enabled;
         Game Open(Objective obj)
         {
             var g = FixStage(42, 26, obj, 77, 4);
@@ -107,6 +107,44 @@ public partial class Game
                 }
                 return false;
             });
+            // F: hostiles who know of nobody on his feet. `gap`: the way through the wall between them and the place they look at
+            (Game g, Unit foe, Unit s) Hunt(int fx, int fy, int gap)
+            {
+                var g = Open(Objective.Eliminate); g.ResetEnemyKnowledge(); var s = g.Players.First(p => !p.IsVip); g.Players.RemoveAll(p => p != s); s.Ammo = 0;
+                for (int y = 0; y < g.Grid.H; y++) if (y != gap) Crate(g, 23, y);
+                var foe = g.Enemies[0]; foe.Cls = "GRUNT"; foe.Mobility = 6; foe.Ammo = 4; foe.Answer = AnswerKind.None; foe.PodId = 3; Put(foe, fx, fy); Put(s, 38, 12);
+                return (g, foe, s);
+            }
+            static void Turn(Game g, Unit foe)
+            {
+                g._turnCount++; foe.BeginTurn(); g.EnemyThink(); if (!foe.Active) return;
+                g.PlanEnemySquad(); var plan = g.PlanEnemy(foe); if (plan.Path.Count > 0) Put(foe, plan.Path[^1].x, plan.Path[^1].y);
+            }
+            Both("the corner nobody looks round", v => KeepLooking = v, look0, () =>
+            {
+                var (g, foe, s) = Hunt(22, 12, 22); g.Learn(3, s, 26, 12); g.Mind(3).Seen.Clear();
+                for (int t = 0; t < 8; t++) { Turn(g, foe); if (g.PodSeesTile(3, 26, 12) || g.EnemySeesTile(foe, s.X, s.Y)) return true; }
+                return false;
+            });
+            Both("the pod beside a soldier who lies there", v => KeepLooking = v, look0, () =>
+            {
+                var (g, foe, s) = Hunt(22, 12, 22); var down = FixStage(42, 26, Objective.Eliminate, 78, 4).Players.First(p => !p.IsVip); Cfg.SetBoard(42, 26, Cfg.Tile);
+                g.Players.Add(down); Put(down, 18, 12); down.Hp = 0; down.Downed = down.Stabilized = true; g._garrison.Add(3);
+                for (int t = 0; t < 10; t++) { Turn(g, foe); if (!foe.Active || g.EnemySeesTile(foe, s.X, s.Y)) return true; }
+                return false;
+            });
+            Both("a place its own side stands in the way of", v => KeepLooking = v, look0, () =>
+            {
+                var (g, foe, s) = Hunt(22, 12, 22); var mate = foe.Ghost(); mate.PodId = 9; mate.Alert = AlertLevel.Unaware; Put(mate, 23, 22); g.Enemies.Add(mate);
+                g.Learn(3, s, 26, 12); g.Mind(3).Seen.Clear();
+                for (int t = 0; t < 10; t++) { Turn(g, foe); if (g.Mind(3).Goal is { } at && at != (26, 12)) return true; }
+                return false;
+            });
+            Both("the last one, a medic with a scratch", v => LoneMedic = v, medic0, () =>
+            {
+                var (g, foe, s) = Hunt(26, 12, 22); foe.Cls = "MEDIC"; foe.Hp = foe.MaxHp - 1; Put(s, 30, 12); g._turnCount++; foe.BeginTurn(); g.EnemyThink(); g.PlanEnemySquad();
+                return g.PlanEnemy(foe) is { ShootTarget: not null, HealTarget: null };
+            });
             // D: the bots' own doorway, and the march that paces
             Both("the squad in the entrance of the zone", v => BotUnstick = v, bot0, () =>
             {
@@ -131,6 +169,29 @@ public partial class Game
                 Put(s, 20, 12); for (int y = 10; y < 15; y++) g.Grid.Height[18, y] = 1; s.ActionsLeft = 1; g.Selected = s; g.RecomputeMoveCost();
                 return !g.SmartReposition(s);
             });
+            Both("a scout at a crack in the ground", v => BotCross = v, cross0, () =>
+            {
+                var g = Open(Objective.Eliminate); var s = g.Players[0]; g.Players.RemoveAll(p => p != s); g.Enemies.Clear(); g.BotFog = true;
+                for (int y = 0; y < g.Grid.H; y++) for (int x = 21; x <= 22; x++) { g.Grid.Ground[x, y] = GroundKind.Vent; g.Grid.AnyVent = true; }
+                Vision.Enabled = true; Vision.Reset(g.Grid); Put(s, 20, 12); s.ActionsLeft = 2; g.Selected = s; Vision.Refresh(g.Grid, g.Players); g._scoutGoal = (35, 12); g.RecomputeMoveCost();
+                bool went = g.ScoutStep(s); Drain(g); Vision.Enabled = false; return went && s.X > 22;
+            });
+            Both("a soldier who flees to and fro under a BOMBARD", v => BotFlee = v, flee0, () =>
+            {
+                var g = Open(Objective.Sabotage); g.EvacOpen = true; var s = g.Players[0]; Put(s, 20, 12); var gun = g.Enemies.First(); g.Enemies.RemoveAll(e => e != gun);
+                gun.Cls = "BOMBARD"; Put(gun, 10, 12); gun.ChargeTurns = 1; (gun.ChargeX, gun.ChargeY) = (20, 12);
+                var zone = g.EvacZone.First(); int before = g.GoalMap(zone.x, zone.y)[20, 12]; g.Dawdling(s, zone.x, zone.y); g._turnCount += 3;
+                s.ActionsLeft = 2; g.Selected = s; g.RecomputeMoveCost(); if (!g.InSiegeZone(20, 12)) fails.Add("E: no strike zone to flee from");
+                g.SmartFleeSiege(s); Drain(g); return g.GoalMap(zone.x, zone.y)[s.X, s.Y] <= before - s.Mobility;
+            });
+            Both("a soldier who lies in the only way through", v => BotLift = v, lift0, () =>
+            {
+                var g = Open(Objective.Sabotage); g.Enemies.Clear(); var s = g.Players[0]; var down = g.Players[1]; g.Players.RemoveAll(p => p != s && p != down);
+                for (int y = 0; y < g.Grid.H; y++) if (y != 12) Crate(g, 23, y);
+                Put(s, 18, 12); Put(down, 23, 12); down.Hp = 0; down.Downed = down.Stabilized = true; Util.Reseed(5);
+                for (int t = 0; t < 4 && s.X <= 23; t++) { s.ActionsLeft = 2; g.Selected = s; for (int k = 0; k < 2 && s.ActionsLeft > 0; k++) { g.RecomputeMoveCost(); g.TryMoveTowardTile(s, 35, 12); Drain(g); } }
+                return s.X > 23 && s.Carrying == down;
+            });
             Both("a march that comes no closer", v => BotUnstick = v, bot0, () =>
             {
                 var g = Open(Objective.Evac); var s = g.Players[0]; bool early = g.Dawdling(s, 40, 0);
@@ -139,8 +200,8 @@ public partial class Game
                 g._turnCount += 3; return g.Dawdling(s, 40, 0);
             });
         }
-        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
-        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, the squad in the entrance, the last free tile, a scout who turns back, a pacing march; each stands still without its rule)"
+        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; KeepLooking = look0; LoneMedic = medic0; BotCross = cross0; BotFlee = flee0; BotLift = lift0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
+        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, a corner, a soldier lying there, a place shut off by their own, a last medic, the squad in the entrance, the last free tile, a scout who turns back, a scout at a crack, a soldier under a BOMBARD, a body in the doorway, a pacing march; each stands still without its rule)"
                                 : "UNSTICKTEST: FAIL " + string.Join(" | ", fails);
     }
 }

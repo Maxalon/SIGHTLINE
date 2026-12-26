@@ -1064,10 +1064,17 @@ public partial class Game
     // never stall. DEFAULT true == today's behaviour exactly.
     public static bool SmartHvtFocus = true;
 
+    /// While others are awake and near enough to shoot next turn, the squad fights them and goes for the target afterwards. It used to run
+    /// at the target past all of them, and DECAPITATE read far harder than it is for greedy and sloppy (search prices the shots itself).
+    /// Not while the lift counts. SIGHTLINE_BOTFIGHT=0 restores the run; SIGHTLINE_HVTPOLICY=0 above ignores range and the lift.
+    public static bool BotFight = true;
+    bool FightFirst() => BotFight && !LiftOn && Hvt is { Alive: true } && Enemies.Any(e => e.Alive && e.Active && e != Hvt && e.Ammo > 0
+        && Players.Any(p => p.Alive && !p.Downed && Util.TileDist(p.X, p.Y, e.X, e.Y) <= e.Weapon.MaxRange + e.Mobility));
     bool SmartDecapitate(Unit u)
     {
         if (!SmartHvtFocus && Hvt != null && Hvt.Alive
             && Enemies.Count(e => e.Alive && e.Active) > 1) return false;
+        if (FightFirst()) return false;
         if (Hvt != null && Hvt.Alive)
         {
             // GUARDED HVT (W4): while the HVT shrugs off damage, PEEL its bodyguards first — shoot a
@@ -1815,6 +1822,7 @@ public partial class Game
         var nearest = AliveEnemies().OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
         (int x, int y)? adv = nearest != null ? (nearest.X, nearest.Y) : ((int, int)?)null;
         int bx = -1, by = -1; float best = float.NegativeInfinity;
+        var home = FleeHome(u);
         for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
@@ -1823,7 +1831,8 @@ public partial class Game
                 int cost = u.Blitz ? Math.Max(0, need - 1) : need;
                 if (cost > u.ActionsLeft) continue;
                 if (InSiegeZone(x, y)) continue;                  // must leave the zone
-                float s = ScoreDestTile(u, x, y, need, nearest, adv);
+                if (home != null && home[x, y] < 0) continue;
+                float s = home != null ? -home[x, y] : ScoreDestTile(u, x, y, need, nearest, adv);
                 if (s > best) { best = s; bx = x; by = y; }
             }
         if (bx >= 0) { IssueMove(bx, by); return true; }
@@ -2280,6 +2289,7 @@ public partial class Game
                 if (d >= 0 && d < best) { best = d; bx = x; by = y; }
             }
         if (bx >= 0 && (my < 0 || best < my)) { IssueMove(bx, by); return true; }
+        if (my < 0 && LiftCork(u, gx, gy, reachable)) return true;
         if (my < 0 && CloseUpBehind(u, gx, gy, reachable) is { } closed) return closed;
         // with a body on the back a ladder takes a whole turn: wait at its foot, do not wander off with the last action
         if (BotClimb && Atlas.Tall && my >= 0 && u.Carrying != null && u.ActionsLeft == 1) { DoHunker(); return true; }

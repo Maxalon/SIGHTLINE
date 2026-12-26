@@ -300,6 +300,11 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHROOM") == "0") Game.LeashRoom = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDSEARCH") == "0") Game.HoldSearch = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTUNSTICK") == "0") Game.BotUnstick = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_KEEPLOOKING") == "0") Game.KeepLooking = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LONEMEDIC") == "0") Game.LoneMedic = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCROSS") == "0") Game.BotCross = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFLEE") == "0") Game.BotFlee = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTLIFT") == "0") Game.BotLift = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
@@ -501,6 +506,7 @@ public static class Program
         //   Demotes the HVT from "every soldier charges it" to an ordinary target, so a Decapitate
         //   win rate can be split into what the MISSION costs and what the BOT's focus policy costs.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HVTPOLICY") == "0") Game.SmartHvtFocus = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFIGHT") == "0") Game.BotFight = false;
         // W2 THE OPPONENT ACTS — SIGHTLINE_AIIDLEFIX=0/1: the enemy stops spending a quarter of its
         // act-opportunities on nothing (planner ammo gate + terminal-else reposition + a reload verb).
         // It is a DIFFICULTY change and is priced as one; see docs/measurements/w2/ for the round and

@@ -380,6 +380,9 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **They come looking:** in a tower of four floors or more, ELIMINATE and DECAPITATE, the pods leave their posts once the squad is known and
   out of sight, and come down as far as floor 1; the section shows the floors where somebody is HEARD. `src/Game.LastLook.cs`,
   `docs/TOWER.md` §13 and §16. Off: `SIGHTLINE_EARLYLOOK=0`; bots that hold and wait: `SIGHTLINE_BOTHEARD=usual|random`.
+- **They keep looking:** a hostile who has lost the squad walks all the way to the place it means to look at, goes elsewhere if the way is
+  shut, and does not stand over a soldier who lies bleeding while the others are out of sight. The last one awake, if it is a MEDIC, shoots
+  instead of mending itself for ever. `src/Game.Unstick.cs`, `SIGHTLINE_UNSTICKTEST`. Off: `SIGHTLINE_KEEPLOOKING=0`, `SIGHTLINE_LONEMEDIC=0`.
 - **Run save/load:** the campaign is checkpointed to the OS user-data dir at each
   mission start (`src/SaveGame.cs`); the intro offers **CONTINUE** with the act (key C) to
   resume. The save is cleared when a run ends.

@@ -21310,3 +21310,29 @@ One mission of 5335 got stuck, a RESCUE the rule does not touch: slot 120073, he
 
 An ALARM BOX on the empty floor of a STEAL or SABOTAGE, which calls the guards down. Seven versions of the price, none a decision: always ringing was a gift, or at the highest price a wash that cost
 SABOTAGE 3.1 ±1.3 points of wins on fresh slots. Nothing was kept; numbers and reasons in `docs/TOWER.md` §17.
+
+## NOBODY WAITS FOR EVER (2026-12-26, program item 7e, base `8baff60c`)
+
+Five missions that never ended, both acts, each traced to its cause:
+
+| mission | cause | flag that restores it |
+|---|---|---|
+| 120073 act 2 heat 4 m7 RESCUE | hostiles went to look for the squad, dug in six tiles short of the place and plugged the stair; a bleeding soldier counted as contact | `SIGHTLINE_KEEPLOOKING=0` |
+| 120267 act 2 heat 4 m8 ELIMINATE | the last hostile, a MEDIC, mended his own scratches for ever | `SIGHTLINE_LONEMEDIC=0` |
+| 120118 act 1 m2 DECAPITATE | bot: never steps on a vent, and a crack crosses the board | `SIGHTLINE_BOTCROSS=0` |
+| 120245 act 1 heat 0 m5 RESCUE | bot: flees a BOMBARD to and fro between two tiles | `SIGHTLINE_BOTFLEE=0` |
+| 90113 act 1 heat 4 m2 SABOTAGE | bot: a downed soldier lies in the only gap | `SIGHTLINE_BOTLIFT=0` |
+
+**What a player meets:** hostiles who lost the squad walk all the way to the place they mean to look at, and give it up after four turns without coming nearer. A soldier who lies bleeding is no contact.
+
+| `search`, paired campaigns | n | before | after | difference, 95% | stuck |
+|---|---|---|---|---|---|
+| act 1 heat 0 / 4 | 320 / 640 | 85.6 / 65.0 | 86.2 / 63.3 | +0.6 ±2.9 / -1.7 ±3.3 | 2 to 0 / 1 to 0 |
+| act 2 heat 0 / 4 | 640 / 640 | 85.3 / 58.9 | 85.5 / 60.3 | +0.2 ±3.2 / +1.4 ±4.5 | 0 / 2 to 0 |
+
+Fresh slots 400000 to 400319, 320 campaigns a cell, final code: none stuck in 1280; that still allows a few in a thousand campaigns.
+
+**The simple bots at DECAPITATE** fight whoever can shoot at them next turn before they run at the target (`SIGHTLINE_BOTFIGHT=0`). Missions 2 to 9 replayed on slots 400000 to 400159: greedy and sloppy gain 8 to 11 points in act 1
+and 15 to 19 in act 2 (heat 4, greedy 66.9 to 85.1). `search` and every other task play line for line as before. Greedy and sloppy averages from before this are out of date.
+
+**Not checked:** how the search feels to a person; no picture was taken.

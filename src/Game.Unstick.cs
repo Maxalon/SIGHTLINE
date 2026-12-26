@@ -14,10 +14,34 @@ namespace Sightline;
 //   BOTUNSTICK  bots only: whoever stands in the zone makes room for those outside, a march that has come no closer
 //               for three turns stops looking for cover, and a soldier shut in by friends waits instead of wandering.
 //
-// One restore flag each: SIGHTLINE_LEASHROOM=0, SIGHTLINE_HOLDSEARCH=0, SIGHTLINE_BOTUNSTICK=0.
+//   KEEPLOOKING hostiles who know of nobody on his feet walk up to the place they mean to look at. Within six tiles of it a wall
+//               used to be worth more than the last steps, so the pod dug in and looked at a corner for the rest of the mission.
+//               A place nobody comes nearer to in GiveUpAfter turns is given up for the next one, and a soldier who lies
+//               bleeding is no contact: his pod looks for the others, reports nobody and stands down like any that lost the squad.
+//   LONEMEDIC   the last hostile awake, a MEDIC, shoots at a soldier in his sights before he mends himself.
+//   BOTCROSS    bots only: a scout who will not end a move on a vent runs over it, or waits for ever on this side of a crack.
+//   BOTFLEE     bots only: whoever flees from a BOMBARD turn after turn on the way to the zone flees towards it, not to and fro.
+//   BOTLIFT     bots only: a soldier who lies in the only way through is lifted. The last man used to wander about in front of him.
+//
+// One restore flag each: SIGHTLINE_LEASHROOM=0, SIGHTLINE_HOLDSEARCH=0, SIGHTLINE_BOTUNSTICK=0, SIGHTLINE_KEEPLOOKING=0,
+// SIGHTLINE_LONEMEDIC=0, SIGHTLINE_BOTCROSS=0, SIGHTLINE_BOTFLEE=0, SIGHTLINE_BOTLIFT=0.
 public partial class Game
 {
-    public static bool LeashRoom = true, HoldSearch = true, BotUnstick = true;
+    public static bool LeashRoom = true, HoldSearch = true, BotUnstick = true, KeepLooking = true, LoneMedic = true;
+
+    /// While a plan is made (Game.WithKnown): this hostile looks for somebody and goes all the way there.
+    internal bool WalksUp;
+    /// ... and its pod came no nearer for PressAfter turns: neither cover nor a vent on the way holds it now.
+    internal bool Presses;
+    const int PressAfter = 2, GiveUpAfter = 4;
+    /// Has the pod stopped coming nearer to the place it means to look at? Other bodies in the way, its own among them, are on no map.
+    bool NoNearer(PodMind m, Unit e, (int x, int y) goal)
+    {
+        if (!KeepLooking) return false;
+        int d = Ai.WayTo(this, goal.x, goal.y)[e.X, e.Y];
+        if (d >= 0 && d < m.GoalNear) { m.GoalNear = d; m.GoalTurn = _turnCount; }
+        return _turnCount - m.GoalTurn >= GiveUpAfter;
+    }
 
     /// Can this unit walk to a free tile of the zone, with everybody else in the way as they stand? `ghost` is let through.
     bool WayOut(Unit u, Func<Unit, bool> ghost = null) => WayOutMap(u, ghost, out _) != null;
@@ -87,6 +111,7 @@ public partial class Game
     }
 
     // ── the bots ───────────────────────────────────────────────────────────────────────────────
+    public static bool BotCross = true, BotFlee = true, BotLift = true;
 
     readonly Dictionary<Unit, (int d, int turn)> _closest = new();      // the nearest a soldier has come to the zone, and when
 
@@ -101,6 +126,14 @@ public partial class Game
         if (d < 0) return false;
         if (!_closest.TryGetValue(u, out var c) || d < c.d) { _closest[u] = (d, _turnCount); return false; }
         return _turnCount - c.turn >= 3;
+    }
+
+    /// Out of a strike zone, but forward: a soldier whose way out has come no closer flees along it. Null: the best tile will do.
+    int[,] FleeHome(Unit u)
+    {
+        if (!BotFlee || EvacZone.Count == 0 || !(EvacOpen || Objective is Objective.Evac or Objective.Escort || Objective == Objective.Rescue && !CaptiveLocked)) return null;
+        var (x, y) = EvacZone.First(); if (!Dawdling(u, x, y)) return null;
+        var way = GoalMap(x, y); return way[u.X, u.Y] < 0 ? null : way;
     }
 
     /// Someone outside has no way in because the squad stands in the entrance: step further inside.
@@ -118,6 +151,22 @@ public partial class Game
             if (to.Count == 0) continue;
             IssueMove(to[0].x, to[0].y);
             return true;
+        }
+        return false;
+    }
+
+    /// A soldier who lies in the only way through is what shuts it: go there and lift him.
+    bool LiftCork(Unit u, int gx, int gy, List<(int x, int y)> reachable)
+    {
+        if (!BotLift || !Carry || u.IsVip || u.Carrying != null || SquadConcealed) return false;
+        foreach (var body in Players.Where(p => p != u && p.Alive && p.Downed && p.CarriedBy == null))
+        {
+            if (Grid.CostMap(gx, gy, (x, y) => (x, y) != (body.X, body.Y) && IsOccupiedByOther(x, y, u), out _, 9999, toward: true)[u.X, u.Y] < 0) continue;
+            if (TendTarget(u) == body) { Selected = u; DoTend(); return true; }
+            var way = Grid.CostMap(body.X, body.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999, toward: true);
+            int here = way[u.X, u.Y]; if (here < 0) continue;
+            var near = reachable.Where(t => way[t.x, t.y] >= 0 && way[t.x, t.y] < here && !Grid.IsFire(t.x, t.y)).OrderBy(t => way[t.x, t.y]).ThenBy(t => t.x * 1000 + t.y).ToList();
+            if (near.Count > 0) { IssueMove(near[0].x, near[0].y); return true; }
         }
         return false;
     }

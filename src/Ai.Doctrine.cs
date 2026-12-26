@@ -11,6 +11,11 @@ public static partial class Ai
         e.Cls is "TURRET" or "SNIPER" or "BOMBARD" or "MEDIC" or "SPOTTER" or "SCREENER" or "PIKEMAN" or "CUSTODIAN"
         || (e.Cls == "MORTAR" && e.Grenades > 0);
 
+    /// The last one awake is a MEDIC and has a soldier in his sights: he shoots. He used to mend every scratch of his own instead,
+    /// and against one tired gun that went on for ever. SIGHTLINE_LONEMEDIC=0 (Game.Unstick.cs).
+    static bool MustFight(Game g, Unit e) => !g.Enemies.Exists(a => a != e && a.Alive && a.Active)
+        && g.SeenPlayers().Exists(p => !p.Downed && Util.TileDist(e.X, e.Y, p.X, p.Y) <= e.Weapon.MaxRange && g.Grid.CanSee(e.X, e.Y, p.X, p.Y));
+
     // ══════════ B — EVERY GUN COUNTS (SIGHTLINE_AIGUNS=0 restores) ══════════
     /// The planner prices cover against the NEAREST soldier only, so a tile that hides from one gun
     /// and stands open to three others used to score like a safe one. This is the price of each
@@ -41,8 +46,9 @@ public static partial class Ai
     public static bool March = true;
     const float HoldPull = 24f;      // a tile of the zone a DEFEND squad holds: worth more than one level of cover
     const int MarchFrom = 6;              // straight-line distance beyond which a unit marches
-    const float MarchPull = 3f, MarchCover = 5f;
+    const float MarchPull = 3f, PressPull = 9f, MarchCover = 5f;
 
+    internal static int[,] WayTo(Game g, int x, int y) => MarchMap(g, x, y);
     static readonly Dictionary<(int, int), int[,]> _marchMaps = new();
     static (Grid grid, int turn, int tiles) _marchKey;
     /// True path distance (half-tiles) from (x,y), kept for one enemy turn: every hostile asks for
@@ -61,7 +67,7 @@ public static partial class Ai
     {
         if (!March || nearest == null || HoldsDistance(e)) return null;
         // on a board with levels a soldier overhead is near in a straight line and far on foot: go round to the ramp
-        if (nd <= MarchFrom && !(g.Grid.Levels && MarchMap(g, nearest.X, nearest.Y)[e.X, e.Y] > (nd + 3) * 2)) return null;
+        if (nd <= MarchFrom && !g.WalksUp && !(g.Grid.Levels && MarchMap(g, nearest.X, nearest.Y)[e.X, e.Y] > (nd + 3) * 2)) return null;
         if (prey != null) { var pm = MarchMap(g, prey.X, prey.Y); return pm[e.X, e.Y] >= 0 ? pm : null; }
         int[,] best = null; int bd = int.MaxValue;
         foreach (var p in players)

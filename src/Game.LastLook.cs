@@ -57,7 +57,7 @@ public partial class Game
     {
         string before = HeardText; _heard.Clear();
         if (!LastLookLive && !AiTele.Turns) return;
-        bool contact = Enemies.Any(e => e.Alive && (SquadSeesTile(e.X, e.Y) || e.Active && _minds.TryGetValue(e.PodId, out var m) && m.InSight.Count > 0));
+        bool contact = Enemies.Any(e => e.Alive && (SquadSeesTile(e.X, e.Y) || e.Active && _minds.TryGetValue(e.PodId, out var m) && m.Contact));
         _quiet = contact ? 0 : _quiet + 1;
         if (AiTele.Turns) Console.WriteLine($"QUIET slot {Stats.Slot} m {_run.Mission} obj {Objective} t {_turnCount} q {_quiet} left {Enemies.Count(e => e.Alive)} pods {Enemies.Where(e => e.Alive).Select(e => e.PodId).Distinct().Count()} of {Enemies.Count} look {(_looking ? 1 : 0)}");
         if (!LastLook || !LastLookLive || _quiet < (ComeEarly ? 1 : QuietTurns) || !_looking && (ComeEarly ? SquadConcealed : Enemies.Count(e => e.Alive) * 2 > Enemies.Count)) return;

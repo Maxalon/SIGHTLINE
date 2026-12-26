@@ -253,8 +253,9 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
    bot: it climbs strung out over several floors and creeps while anybody is awake anywhere. A freed captive moves one move a turn.
    Two floors in a row can still be empty: two or three pods, five floors. In ELIMINATE and DECAPITATE the pods now come to meet the squad;
    the climb of a STEAL or SABOTAGE is as it was (section 16).
-2. **DECAPITATE stays the hard one** for the bot: 18 to 23 points under the average of a tower, 14 to 17 on the big boards. Most of that is how
-   the bot plays it, walking at the target through everybody else (section 10). Nobody has checked it with a person.
+2. **DECAPITATE looked like the hard one and was not.** The simple bots ran at the target through everybody else. They now fight first (2026-12-26,
+   `SIGHTLINE_BOTFIGHT=0` for the old way): at heat 4 greedy wins 85% instead of 67% and sloppy 81% instead of 62%; `search` always did, 93%.
+   The figures for this task in section 10 are the old bot's.
 3. **Tall from the street, less so in the fight.** On floor 1 only one storey lies below, and the floors above are thin lines so that they hide nothing.
 4. **The lowest corner of the building can lie under the action bar** on the upper floors. No tile of the floor in view does, as the camera frames it.
 5. **Crowded badges, mostly solved** (section 15): markers side by side step apart. Four on four tiles can still touch, and the cover shields lie over the selected one.
