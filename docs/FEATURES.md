@@ -377,6 +377,9 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Acts:** winning a run opens ACT 2, a fresh run of 10 missions, mostly inside buildings: three floors in missions 1 and 2, then towers of 4 to 6. Chosen on the title (ACT row, click or Up/Down);
   heat, wins and best are kept per act, the act is saved with the run. SKIRMISH, DAILY and LAST STAND stay act 1. `src/Acts.cs`,
   `docs/ACTS.md` §4. Off: `SIGHTLINE_ACTDOOR=0`; bots: `SIGHTLINE_BOTACT=2`.
+- **The march:** a click beyond this turn's reach, or on a tower's stair arrow, is an order that goes on over turns; WHOLE SQUAD (chip under the roster, or `I`) sends
+  everybody. END TURN reads MARCH ON and plays the next turn of it; it stops by itself and says why as soon as something happens. Costs what walking costs, uses only what is
+  scanned, not saved, never used by bots. `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
 - **They come looking:** in a tower of four floors or more, ELIMINATE and DECAPITATE, the pods leave their posts once the squad is known and
   out of sight, and come down as far as floor 1; the section shows the floors where somebody is HEARD. `src/Game.LastLook.cs`,
   `docs/TOWER.md` §13 and §16. Off: `SIGHTLINE_EARLYLOOK=0`; bots that hold and wait: `SIGHTLINE_BOTHEARD=usual|random`.

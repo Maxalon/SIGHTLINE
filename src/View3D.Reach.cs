@@ -99,7 +99,7 @@ public static partial class View3D
         float Top(int x, int y) => GroundY(g.Grid, x, y) + 0.045f;
         _reach = null;
         bool live = g.IsPlayerInteractive();
-        if (live && Reaching(g))
+        if (live && !g.SquadPicked && Reaching(g))
         {
             var r = _reach = Reach(g);
             float dim = Targeting(g) ? 0.35f : 1f;
@@ -107,6 +107,7 @@ public static partial class View3D
             var ink = Pal.Mix(Pal.Friend, Color.White, 0.15f);
             Pages(g.Grid, () =>
             {
+            if (Atlas.Tall && _pageFloor != Floor) return;      // one outline, and it is on the floor in view
             for (int x = _x0; x < _x1; x++) for (int y = 0; y < g.Grid.H; y++)
                 if (R(x, y) == Move && g.Grid.IsFloor(x, y)) SurfaceQuad(g.Grid, x, y, 0.033f, 0f, Fade(Pal.Friend, 0.055f * dim));
             Contour(g.Grid, (x, y) => R(x, y) != Out, (x, y) => R(x, y) == Move, 0.07f, 2.4f, Fade(ink, 0.70f * dim), dashed: true);
@@ -144,7 +145,7 @@ public static partial class View3D
             if (g.PathPreview.Count > 0) SurfaceQuad(g.Grid, g.HoverX, g.HoverY, 0.045f, 0.05f, Fade(Pal.Friend, 0.16f));
         }
         else if (g.HoverValid && g.KbCursor) Corners(g.Grid, g.HoverX, g.HoverY, 0.057f, 0.03f, 0.28f, 3f, Pal.Accent);
-        if (live) DrawDoomed(g);
+        if (live) { DrawMarch(g); DrawDoomed(g); }
         DrawWires(g); DrawLedges(g);
         foreach (var u in g.Players) if (u.DugIn && u.Alive && !CutAway(g.Grid, u.X)) DrawParapet(g, u);
     }

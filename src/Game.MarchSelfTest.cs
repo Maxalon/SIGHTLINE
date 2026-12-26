@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+public partial class Game
+{
+    /// SIGHTLINE_MARCHTEST — orders to march (src/Game.March.cs) on real boards, big ones and towers, through the real Update:
+    ///   (a) a march and the same moves given by hand leave the same mission behind, to the last die and hit point
+    ///   (b) every reason to stop stops it, before another step is taken, and says so; and no step is ever onto a known danger
+    ///   (c) hostiles nobody sees and ground nobody has scanned change neither the route, nor what is refused, nor the stop
+    ///   (d) no order outlives its mission, bots give none, and Esc, a new order or another deed ends one
+    public static string MarchSelfTest()
+    {
+        var fails = new List<string>(); void Fail(string s) { if (fails.Count < 16) fails.Add(s); }
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool curve0 = BoardCurve, scan0 = Vision.Enabled, act0 = Storeys.Act2;
+        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0;
+        try
+        {
+            BoardCurve = true; Vision.Enabled = true;
+
+            Game Stage(int seed, int floors, Objective obj = Objective.Hack)
+            {
+                Storeys.Tower = floors; var g = StageBoard(7000 + seed, 6, obj); Look(g); return g;
+            }
+            static void Look(Game g) { Vision.Stamp = g._turnCount; Vision.Refresh(g.Grid, g.Players); g.RefreshContacts(); }
+            static void Frame(Game g) { g.Update(0.05f); Look(g); }
+            // until nothing moves in the player's turn
+            void Settle(Game g, Action<Game> each = null) { for (int i = 0; i < 6000 && (i < 2 || g._anims.Count > 0 || g._walking || g.Phase == Phase.EnemyTurn); i++) { Frame(g); each?.Invoke(g); } }
+            // the player's end of turn, whether it wants to be asked twice or not
+            void Enter(Game g) { int t = g._turnCount; g.RequestEndTurn(); Settle(g); if (g._turnCount == t && g.Phase == Phase.PlayerTurn && g._orders.Count > 0 && !g.MarchWaits) { g.RequestEndTurn(); Settle(g); } }
+            // nobody about: the last hostile is walled into the furthest corner, or the mission would be won
+            void Alone(Game g, Unit keep = null)
+            {
+                g.CachePresent = false; var last = g.Enemies[^1]; foreach (var e in g.Enemies) if (e != last && e != keep) { e.Alive = false; e.Hp = 0; }
+                for (int x = g.Grid.W - 1; x >= 0; x--) for (int y = 0; y < g.Grid.H; y += g.Grid.H - 1) if (Vision.At(x, y) == Vision.Unseen && !g.MustReach().Any(q => Util.ChebyDist(q.x, q.y, x, y) < 3))
+                {
+                    for (int i = x - 1; i <= x + 1; i++) for (int j = y - 1; j <= y + 1; j++) if (g.Grid.InBounds(i, j)) g.Grid.Tiles[i, j] = (i, j) == (x, y) ? TileType.Floor : TileType.HighCover;
+                    (last.X, last.Y) = (x, y); last.SyncPos(); last.PodId = 78; last.Alert = AlertLevel.Unaware; Look(g); return;
+                }
+            }
+            // a tile some turns off, on the squad's floor
+            (int x, int y) Far(Game g, int min, int max)
+            {
+                var u = g.MarchSquad[0]; var k = g.Known(); var c = k.CostMap(u.X, u.Y, null, out _, 99999); var d = g.Dangers(k); var l = new List<(int x, int y)>();
+                for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (c[x, y] >= min && c[x, y] <= max && d[x, y] == 0 && g.Grid.IsFloor(x, y) && !g.Players.Any(p => p.X == x && p.Y == y)) l.Add((x, y));
+                return l.Count == 0 ? (-1, -1) : l[l.Count / 2];
+            }
+            bool Send(Game g, (int x, int y) to, bool all = true) { g.Selected = g.MarchSquad[0]; g.SquadPicked = all; if (!all) g.RecomputeMoveCost(); g.MarchClick(to.x, to.y); return g._orders.Count > 0; }
+
+            // ── (a) by order and by hand
+            foreach (int floors in new[] { 0, 5 }) for (int seed = 0; seed < 16; seed++) foreach (bool alone in new[] { true, false })
+            {
+                string at = $"seed{seed} x{floors}{(alone ? "" : " with hostiles")}"; var g = Stage(seed, floors, Objective.Hack); if (alone) Alone(g);
+                var to = floors > 0 && seed % 2 == 0 ? g.MainSite.Low : Far(g, 40, 70); if (to.Item1 < 0) continue;
+                var log = new List<(int turn, int who, int x, int y)>(); var hashes = new Dictionary<int, ulong>(); var left = g.Players.Select(p => p.ActionsLeft).ToList(); int shy = 0;
+                void Watch(Game h)
+                {
+                    for (int i = 0; i < h.Players.Count; i++)
+                    {
+                        var p = h.Players[i]; if (h.Phase == Phase.PlayerTurn && p.ActionsLeft == left[i] - 1 && h._anims.OfType<MoveStepAnim>().LastOrDefault(a => a.Unit == p) is { } last) log.Add((h._turnCount, i, last.Tx, last.Ty));
+                        else if (h.Phase == Phase.PlayerTurn && p.ActionsLeft < left[i]) shy++;
+                        left[i] = p.ActionsLeft;
+                    }
+                }
+                if (!Send(g, to)) { if (alone && g._plan?.No == null && g.MarchNote == null) Fail($"(a) {at}: no order and no word"); continue; }
+                marches++; Settle(g, Watch); int guard = 0;
+                while (g._orders.Count > 0 && g.Phase == Phase.PlayerTurn && guard++ < 14) { int t = g._turnCount; hashes[t] = 0; g.RequestEndTurn(); Settle(g, Watch); if (g._turnCount == t && g._orders.Count > 0) { g.RequestEndTurn(); Settle(g, Watch); } }
+                if (g._orders.Count > 0) Fail($"(a) {at}: still marching after {guard} turns, {g.Phase}: {string.Join(" ", g._orders.Select(o => $"{o.Key.X},{o.Key.Y}>{o.Value.Slot}"))}");
+                if (alone && g._orders.Count == 0 && g.MarchNoteBad && !g._marchNote.Contains("IN REACH") && !g._marchNote.Contains("NEW CONTACT") && !g._marchNote.Contains("LONGER THAN IT LOOKED")) Fail($"(a) {at}: an empty board stopped it: {g._marchNote}");
+                if (alone && !g.MarchNoteBad) { var sq = g.MarchSquad; if (sq.Any(p => sq.Any(q => Util.TileDist(p.X, p.Y, q.X, q.Y) > 9))) Fail($"(a) {at}: they did not end near each other"); if (sq.Select(p => (p.X, p.Y)).Distinct().Count() != sq.Count) Fail($"(a) {at}: two on one tile"); }
+                if (shy > 0) Fail($"(a) {at}: a stretch cost more than one action");
+                steps += log.Count; turns += g._turnCount - 1; int end = g._turnCount; string Say(Game h) => $"t{h._turnCount} {h.Phase} p{h.Pressure} c{h.SquadConcealed} " + string.Join(" ", h.Players.Concat(h.Enemies).Select(p => $"{p.X},{p.Y}:{p.Hp}/{p.ActionsLeft}")) + $" rng{Util.Rng.Next()}";
+                if (g.Phase != Phase.PlayerTurn) continue;
+                string mine = Say(g);
+                var b = Stage(seed, floors, Objective.Hack); if (alone) Alone(b); Settle(b); int n = 0;
+                for (guard = 0; guard < 16 && b.Phase == Phase.PlayerTurn; guard++)
+                {
+                    for (; n < log.Count && log[n].turn == b._turnCount; n++) { b.Selected = b.Players[log[n].who]; b.RecomputeMoveCost(); b.IssueMove(log[n].x, log[n].y); Settle(b); }
+                    if (b._turnCount >= end) break;
+                    b.EndPlayerTurn(); Settle(b);
+                }
+                if (n != log.Count) Fail($"(a) {at}: {n} of {log.Count} moves could be given by hand");
+                else if (Say(b) is var hand && hand != mine) Fail($"(a) {at}: by hand it ends elsewhere\n      march {mine}\n      hand  {hand}"); else twins++;
+            }
+
+            // ── (b) what stops it
+            void Stop(string name, string say, Action<Game> happens, bool all = true, int floors = 0, bool foe = false)
+            {
+                int tried = 0;
+                for (int seed = 0; seed < 5; seed++)
+                {
+                    var g = Stage(seed, floors); Settle(g); Alone(g, foe ? g.Enemies[0] : null);
+                    if (foe) { var e = g.Enemies[0]; e.PodId = 77; Hide(g, e); }
+                    var to = Far(g, 55, 90); if (to.x < 0 || !Send(g, to, all)) continue; Settle(g); if (g._orders.Count == 0) continue;
+                    tried++; g._marchNote = null; happens(g); var was = g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)).ToList(); var spent = g.Players.Sum(p => p.ActionsLeft);
+                    if (g._orders.Count > 0) { g.MarchWatch(); if (g._orders.Count > 0) { g._anims.Clear(); g._tickTurn = -1; g._walking = true; g.MarchTick(); } }
+                    if (g._orders.Count > 0) Fail($"(b) {name}, seed{seed}: it marches on"); else if (g._marchNote?.Contains(say) != true) Fail($"(b) {name}, seed{seed}: it says '{g._marchNote}'"); else stops++;
+                    if (!was.SequenceEqual(g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)))) Fail($"(b) {name}, seed{seed}: somebody took another step");
+                }
+                if (tried == 0) Fail($"(b) {name}: never tried");
+            }
+            static void Hide(Game g, Unit e) { for (int x = g.Grid.W - 1; x >= 0; x--) for (int y = 0; y < g.Grid.H; y++) if (g.Grid.IsFloor(x, y) && Vision.At(x, y) == Vision.Unseen) { (e.X, e.Y) = (x, y); e.SyncPos(); e.Alert = AlertLevel.Unaware; Look(g); return; } }
+            static void Show(Game g, Unit e, AlertLevel a)
+            {
+                (int x, int y) at = (-1, -1); float far = 0;
+                for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++)
+                    if (g.Grid.IsFloor(x, y) && Vision.At(x, y) == Vision.Visible && !g.Players.Any(p => p.X == x && p.Y == y) && g.Players.Min(p => Util.TileDist(p.X, p.Y, x, y)) is var d && d > far) { far = d; at = (x, y); }
+                (e.X, e.Y) = at; e.SyncPos(); e.Alert = a; Look(g);
+            }
+            Unit Foe(Game g) => g.Enemies[0];
+            Stop("an awake hostile", "HOSTILE IN SIGHT", g => Show(g, Foe(g), AlertLevel.Alert), foe: true);
+            Stop("a new sleeper", "NEW CONTACT", g => Show(g, Foe(g), AlertLevel.Unaware), foe: true);
+            Stop("a sleeper stirs", "NOTICED", g => { Show(g, Foe(g), AlertLevel.Unaware); g.Remember(); Foe(g).Alert = AlertLevel.Suspicious; }, foe: true);
+            Stop("a patrol walks", "PATROL", g => { Show(g, Foe(g), AlertLevel.Unaware); g.Remember(); g._mkFoes[Foe(g)] = (Foe(g).X + 1, Foe(g).Y, AlertLevel.Unaware); }, foe: true);
+            Stop("a hit", "IS HIT", g => g.MarchSquad[1].Hp--);
+            Stop("a soldier down", "IS DOWN", g => { var p = g.MarchSquad[1]; p.Hp = 0; p.Downed = true; });
+            Stop("a soldier lost", "IS LOST", g => { var p = g.MarchSquad[1]; p.Hp = 0; p.Alive = false; });
+            Stop("a shot that misses", "SHOT AT", g => g._anims.Add(new ShotAnim(Foe(g), g.MarchSquad[0], default)));
+            Stop("concealment gone", "CONCEALED", g => { g._mkHidden = true; g.SquadConcealed = false; });
+            Stop("somebody heard", "HEARD", g => g._heard.Add(2), floors: 5);
+            Stop("a banner", "ARTILLERY INCOMING", g => g.ShowBanner("ARTILLERY INCOMING", true));
+            Stop("reinforcements", "REINFORCEMENTS", g => { g.SpawnReinforcements(2, 99, "REINFORCEMENTS"); });
+            Stop("bleeding", "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Bleed, 3));
+            Stop("burning", "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Burning, 3));
+            Stop("a pickup", "INTEL IN REACH", g =>
+            {
+                g.CachePresent = false; g._mkNear.Clear(); var u = g.MarchSquad[0]; var c = g.Grid.CostMap(u.X, u.Y, null, out _, u.MoveBudget); var goal = g._orders[u].Goal;
+                for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (c[x, y] > 0 && Util.TileDist(x, y, goal.x, goal.y) > 4 && !g.Standing().Legs.Any(l => l.Path.Contains((x, y)))) (g.CacheX, g.CacheY) = (x, y);
+                g.CachePresent = true; g.CacheTurnsLeft = 5;
+            });
+            Stop("fire all round", "FIRE ON THE WAY", g => { foreach (var u in g.MarchSquad) for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++) if (g.Grid.InBounds(x, y) && (x, y) != (u.X, u.Y)) g.Grid.Fire[x, y] = 3; });
+            Stop("shells on the way", "ARTILLERY ON THE WAY", g =>
+            {
+                var u = g.MarchSquad[0]; int i = 0;
+                foreach (var e in g.Enemies.Take(8)) { e.Alive = true; e.Hp = 3; e.Alert = AlertLevel.Unaware; Hide(g, e); }
+                foreach (var p in g.MarchSquad) if (i < g.Enemies.Count) { var e = g.Enemies[i++]; e.HasSiege = true; e.ChargeTurns = 1; (e.ChargeX, e.ChargeY) = (p.X, p.Y); }
+            });
+            Stop("sealed in", "NO WAY ON", g => { foreach (var u in g.MarchSquad) for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++) if (g.Grid.InBounds(x, y) && !g.Players.Any(p => p.X == x && p.Y == y)) g.Grid.Tiles[x, y] = TileType.HighCover; Look(g); });
+            Stop("a dead end", "LONGER THAN IT LOOKED", g => { foreach (var o in g._orders.Values) (o.Left, o.LeftTo) = (-Detour, o.Slot); });
+            Stop("called off", "CALLED OFF", g => g.OnEscape());
+            {
+                var g = Stage(1, 5); Settle(g); Alone(g); var s = g.MainSite; g.Selected = g.MarchSquad[0];
+                foreach (var w in g.TowerWays) g._wiresKnown.Add(w);
+                var p = g.PlanMarch(g.MarchSquad, (s.Upper.Doors[0].x, s.Upper.Doors[0].y), null, true); if (p.No?.Contains("LIVE WIRE") != true) Fail($"(b) known wires on every way: '{p.No}'");
+                g._wiresKnown.Clear(); var one = s.Upper.Doors[0]; g._wiresKnown.Add(one);
+                p = g.PlanMarch(g.MarchSquad, (one.x, one.y), null, true); if (p.No != null) Fail($"(b) one wired way of several: '{p.No}'");
+                foreach (var l in p.Legs) { var at = (x: l.U.X, y: l.U.Y); foreach (var t in l.Path) { if (g.WireShown(at.x, at.y, t.x, t.y)) Fail("(b) the route goes through a known wire"); at = t; } }
+            }
+            // danger beside the way: the route goes round it, and so does every step
+            for (int seed = 0; seed < 6; seed++)
+            {
+                var g = Stage(seed, 0); Alone(g); Settle(g); var to = Far(g, 45, 80); if (to.x < 0) continue;
+                var r = new Random(seed); for (int i = 0; i < 60; i++) { int x = r.Next(g.Grid.W), y = r.Next(g.Grid.H); if (g.Grid.IsFloor(x, y) && (x, y) != to && !g.Players.Any(p => Util.ChebyDist(p.X, p.Y, x, y) < 2)) { g.Grid.Fire[x, y] = 99; Vision.Tile[x, y] = Vision.Remembered; } }
+                if (!Send(g, to)) continue; bool burnt = false; int hp = g.Players.Sum(p => p.Hp);
+                for (int t = 0; t < 8 && g._orders.Count > 0; t++) { Settle(g, h => burnt |= h.MarchSquad.Any(p => h.Grid.IsFire(p.X, p.Y) && Vision.At(p.X, p.Y) != Vision.Unseen)); Enter(g); }
+                if (burnt || g.Players.Sum(p => p.Hp) < hp) Fail($"(b) seed{seed}: somebody walked through a fire everybody sees");
+            }
+            {   // others can still act: the first press walks and asks, the second ends the turn
+                var g = Stage(3, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to, all: false); Settle(g); int t = g._turnCount;
+                if (g._orders.Count != 1) Fail($"(b) one soldier's order: {g._orders.Count} orders, '{g._marchNote}'");
+                g.RequestEndTurn(); if (!g.EndTurnArmed || g.Phase != Phase.PlayerTurn) Fail("(b) three soldiers with actions, and the turn ended unasked");
+                g.RequestEndTurn(); Settle(g); if (g._turnCount == t) Fail("(b) the second press did not end the turn"); if (!g.MarchWaits) Fail("(b) the new turn does not offer to march on");
+                g.RequestEndTurn(); Settle(g); if (g._turnCount != t + 1 || !g.EndTurnArmed && g._orders.Count > 0) Fail("(b) MARCH ON ended the turn over three idle soldiers");
+            }
+
+            // ── (c) nothing about what is hidden
+            static string Plan(Game g, (int x, int y) to, (int, int, int, int)? via, bool all)
+            {
+                var p = g.PlanMarch(all ? g.MarchSquad : new() { g.MarchSquad[0] }, to, via, all);
+                return p.No + "|" + string.Join(";", p.Legs.Select(l => $"{l.U.Name}>{l.Slot} {string.Join(" ", l.Path)} [{string.Join(",", l.Ends)}]"));
+            }
+            for (int seed = 0; seed < 24; seed++)
+            {
+                var g = Stage(seed, seed % 2 * 5); Settle(g); var gr = g.Grid; var r = new Random(seed);
+                var goals = new List<((int x, int y) t, (int, int, int, int)? via)>(); for (int i = 0; i < 12; i++) { int x = r.Next(gr.AW), y = r.Next(gr.H); if (gr.InBounds(x, y)) goals.Add(((x, y), null)); }
+                foreach (var w in g.TowerWays) goals.Add(((w.x, w.y), w));
+                var before = goals.Select((q, i) => Plan(g, q.t, q.via, i % 2 == 0)).ToList(); string news = g.News();
+                foreach (var e in g.Enemies) if (!Vision.Shows(e)) for (int k = 0; k < 400; k++)
+                { int x = r.Next(gr.AW), y = r.Next(gr.H); if (!gr.IsFloor(x, y) || Vision.At(x, y) == Vision.Visible) continue; (e.X, e.Y) = (x, y); e.SyncPos(); e.Alert = (AlertLevel)r.Next(3); e.OnOverwatch = r.Next(2) == 0; break; }
+                var ways = new HashSet<(int, int)>(g.Sites.SelectMany(s => s.Floors).Where(s => s.Upper != null).SelectMany(s => s.Ladders.Select(l => (l.x, l.y)).Append(s.Foot).Append(s.Low).Append(s.High)));
+                for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++) if (gr.InBounds(x, y) && Vision.At(x, y) == Vision.Unseen && !ways.Contains((x, y)))
+                { if (r.Next(3) == 0) gr.Tiles[x, y] = (TileType)r.Next(3); if (r.Next(9) == 0) gr.Fire[x, y] = 3; if (x < gr.W && r.Next(6) == 0) gr.Height[x, y] = r.Next(3); }
+                for (int x = 1; x < gr.AW; x++) for (int y = 0; y < gr.H; y++) if (Vision.FaceVAt(x, y, 0) == Vision.Unseen && Vision.FaceVAt(x, y, 1) == Vision.Unseen && r.Next(4) == 0) gr.EdgeV[x, y] = EdgeKind.High;
+                var after = goals.Select((q, i) => Plan(g, q.t, q.via, i % 2 == 0)).ToList(); plans += goals.Count;
+                for (int i = 0; i < goals.Count; i++) if (before[i] != after[i]) { Fail($"(c) seed{seed}: the hidden board shows in the order to {goals[i].t}\n      {before[i]}\n      {after[i]}"); break; }
+                if (g.News() != news) Fail($"(c) seed{seed}: hostiles nobody sees are news: {g.News()}");
+            }
+
+            // ── (d) how it ends
+            {
+                var g = Stage(3, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to); Settle(g); if (g._orders.Count == 0) Fail("(d) no order to lose");
+                g.SetupMission(7); if (g._orders.Count > 0 || g._walking || g.SquadPicked) Fail("(d) an order outlived its mission");
+                g = Stage(3, 0); Alone(g); Settle(g); Send(g, to); Settle(g); g.EndPlayerTurn(); Settle(g); Frame(g); var u = g._orders.Keys.FirstOrDefault(p => p.CanAct);
+                if (u == null) Fail("(d) nobody marches in turn 2"); else { u.ActionsLeft--; g.MarchTick(); if (g.OnMarch(u)) Fail("(d) told to do something else, and still under orders"); }
+                g = Stage(3, 0); Alone(g); Settle(g); g.AutoPlay = true; g.SquadPicked = true; g.MarchClick(to.x, to.y); if (g._orders.Count > 0 || g.MarchOpen) Fail("(d) a bot marches");
+            }
+        }
+        finally { Storeys.Tower = tower0; Storeys.Act2 = act0; BoardCurve = curve0; Vision.Enabled = scan0; Cfg.SetBoard(w0, h0, t0); }
+        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops; {plans} plans blind to the hidden board";
+        return fails.Count == 0 ? $"MARCHTEST: PASS ({sum})" : $"MARCHTEST: FAIL ({sum})\n   " + string.Join("\n   ", fails);
+    }
+}

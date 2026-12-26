@@ -439,6 +439,7 @@ public static partial class View3D
         // pointed at: what it is doing. The shot card has no room for it, and it covers the one that says so
         if (foe && Pointed(u) && u.Routed <= 0 && DoingTag(g, u) is { } doing) Tag(doing, u.Active ? Pal.Suspect : Pal.Txt);
         if (u.Carrying != null) Tag("CARRY", Pal.Good);
+        if (g.OnMarch(u)) Tag(">>", Pal.Friend);
         if (u.Shadowed > 0) Tag($"SHADOW {u.Shadowed}", Pal.Friend);
         if (u.Fury > 0) Tag($"FURY {u.Fury}", Pal.Accent);
         if (foe)
