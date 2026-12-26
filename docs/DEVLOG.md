@@ -21468,3 +21468,65 @@ Pooled over all slots: heat 4 76.7 against 80.9, heat 6 71.8 against 71.1. Runs 
 **Act 2's columns in the reference table are too low from heat 4 up since this change.**
 
 **Not checked:** nobody played it by hand; the bots cut when they can and do not plan with the shock; heats 2, 5 and 7, the random build and greedy. Three starting slots still got stuck, none in a finale (ROADMAP 7e).
+
+## A BODY IN THE WAY (2026-12-26, base `6d8bcfc0`, bots only)
+
+The three starting slots that still never ended (act 1 700238 heat 4 and 800077 heat 6 and 8, act 2 700072 heat 8) had one theme, a downed comrade on the way, and the bot was at fault each time:
+
+- It lifted the body out of the only gap, laid it down in the same gap and lifted it again, every turn. Now it carries the body on until laying it down shuts nobody out.
+- The scout's route map did not know about bodies, so the last soldier standing stood still before one. Now he walks round, or lifts it if there is no way round.
+
+`SIGHTLINE_BOTCORK=0` restores the old bot; UNSTICKTEST has three stages that fail without the fix. All three slots end now. 160 pairs a cell: act 1 heat 4 108 to 108 wins (1 campaign differs), act 2 heat 0 138 to 140 (8),
+act 1 heat 8 28 to 28 (2) and act 2 heat 8 22 to 23 (6). The heat 8 cells had one stalemate each and have none.
+**By reading the code only:** a person does not get stuck there, they walk round or carry on. [E] does pick the tile to lay a body on by itself and may take the doorway. **Not run:** greedy, sloppy, the random build.
+
+## THE MAP OFFERS A CHOICE (2026-12-26, base `2a646e95`)
+
+The second newcomer had one way on at most steps and DEFEND three times in six missions. The first was ordinary, the second rare (5.5% of roads). 3,000 maps an act, 40 random roads each (`SIGHTLINE_MAPCHOICE=3000` prints it), act 1 / act 2:
+
+| | before | after |
+|---|---|---|
+| steps with one way on (the step to the boss not counted) | 61.1 / 61.1% | 2.8 / 2.8% |
+| steps where task or kind of mission differs | 37.9 / 38.0% | 97.1 / 97.1% |
+| roads with the same task twice running | 67 / 65% | 1.1 / 1.1% |
+| same task three times in the first six fights | 22 / 22% | 6.9 / 6.4% |
+| ELITEs, PITCHED missions, fights on a road | 1.45, 1.63, 9.23 | 1.48, 1.70, 9.45 |
+| maps with a road that avoids every ELITE and PITCHED mission | 13 / 14% | 0 |
+| act 2: first two buildings the same | 9.8% | 0 |
+
+`src/Run.MapRule.cs`: a node with one way on gets a second, tasks are dealt so that none follows itself, one column is all PITCHED or ELITE, act 2's ordinary floors come from one shuffle a campaign. Nodes, kinds, factions, prices and random draws are untouched.
+Somebody who always dodges meets fewer ELITEs than before (0.12 on their easiest road, 0.42 before); ELITE and PITCHED together 1.38 against 1.45. No new way leads to an EVENT: with those the bot had half a fight and 8% XP less.
+
+**Saves.** `Run.MapRule` is saved with the run; a file without it loads the map it had (SAVETEST, MAPCHOICETEST with a real old file). Never change what a number means: a new map rule is a new number. `SIGHTLINE_MAPRULE=0` gives new runs the old maps.
+
+**Balance,** n 320 pairs a row, slots 800000 and 810000, wins before to after: usual route act 1 heat 4 63.4 to 61.6% (-1.9 +-6.7), act 2 heat 0 80.6 to 84.1 (+3.4 +-5.6); random route 66.2 to 69.1 (+2.8 +-6.7) and 82.8 to 87.2 (+4.4 +-5.2).
+No shift shown, 5 points not excluded, and the rule was tuned on these slots, so they are no fresh sample. The base has no new roof finale.
+
+**Tests that changed:** MISSIONSAVETEST's staged fight is seed 22 (21 ends too early on the new maps); AIMARCHTEST samples 400 boards (over 800 the share is 6.6% on old maps, 7.1% on new, limit 10%); two groups of TOWERTEST stay on the old buildings their seeds were picked for.
+**Found:** about 4 of 48 staged tower fights play on differently after a save and a load, on old maps and new. ROADMAP 7e.
+**Not checked:** nobody played it by hand, so whether the choices feel like decisions is open.
+
+## SAVES WERE RIGHT, STUNS WERE NOT (2026-12-27, base `37e057d6`)
+
+**A stunned hostile still sprinted.** The random-input run found act 2's boss with -1 actions. The planner gave every hostile two actions: with one left it ran the distance of two, or moved and lost the shot it had planned. Now it shoots, or goes one move
+(`Ai.OneAction`, `SIGHTLINE_AISTUN=0`; AIMARCHTEST). Pairs, attempts won in the finale, off to on: act 2 heat 8 64.4 to 53.4% and heat 4 74.2 to 69.2 (n 320), heat 0 95.8 to 91.8, act 1 heat 4 unchanged (n 160).
+So the relay shock of "THE ROOF AT THE TOP" had been measured with the fault in it. **Two guards hold the relays now, not three;** the others come from below as before. On slots nobody had looked at (900000 and up), act 2 / act 1:
+
+| heat | n | attempts won in the finale | runs that get there | runs won |
+|---|---|---|---|---|
+| 0 | 160 | 86.6 / 81.2 | 86.2 / 88.1 | 80.6 / 83.8 |
+| 4 | 320 | 74.4 / 76.9 | 70.6 / 73.4 | 60.0 / 67.5 |
+| 6 | 320 | 65.3 / 68.9 | 52.2 / 53.1 | 40.0 / 45.0 |
+| 8 | 480 | 62.7 / 66.9 | 22.9 / 29.6 | 14.4 / 19.8 |
+
+The finale is level within what the numbers can tell. Whole runs of act 2 are 5 to 8 points behind at heat 4 and 8, partly before the finale: for the next reference table.
+
+**A loaded fight plays on the same.** The difference reported in "THE MAP OFFERS A CHOICE" was the test's own: it switched the tower off by a developer switch, and after a wipe another building was built. A player's building comes from the run.
+`src/Game.TwinHunt.cs` deals missions of every kind, saves and loads them and names the first field that differs: about 2,100 missions, 26,000 loads, none differs (`SIGHTLINE_TWINHUNT=n`, `SIGHTLINE_TWINLIVE=n` through the files and a second process). Three faults put in on purpose were each found.
+
+**The last pod finds a squad that waits.** In towers it looked at each floor from the same middle for ever: 12 of 1,796 squads that stayed where they landed and 38 of 1,568 anywhere else were not found in 40 turns, now none.
+From the second round on they go to as many places as it takes to see every tile; where the squad is does not enter (`SIGHTLINE_LOOKAROUND=0`; TOWER 13). 160 pairs, act 2: heat 0 85.6 to 85.6%, heat 4 63.1 to 63.8.
+
+**A click on the roster row of a fallen soldier** dropped the aim and picked somebody else; now it does nothing (DOWNTEST).
+
+`mission.sav` of an older build is refused and that mission starts over (one new field); `save.json` loads as before. **Not checked:** nothing of this by hand.

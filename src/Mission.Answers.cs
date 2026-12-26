@@ -48,13 +48,14 @@ public static class Answers
     };
 
     /// The kinds a node holds. Draw-free: a hash of the map deals the order, and column and row step through it so
-    /// that neighbours differ and a road hardly ever leads from a kind to the same kind.
-    public static AnswerKind[] For(int seed, MissionNode n)
+    /// that neighbours differ and a road hardly ever leads from a kind to the same kind: with a `step` of 2 a column it does where the
+    /// way goes two rows up, with 3 where it goes two rows down, which is the rarer one on the maps of Run.MapRule 1.
+    public static AnswerKind[] For(int seed, MissionNode n, int step)
     {
         if (!On || n == null) return Array.Empty<AnswerKind>();
         if (n.Mission < From || n.Mission >= Run.MaxMissions || n.Kind is not (NodeKind.Combat or NodeKind.Elite)) return Array.Empty<AnswerKind>();
         var deck = Kinds.OrderBy(k => Util.Hash3(seed, (int)k, 4099)).ToArray();
-        int at = (n.Col * 2 + n.Row) % deck.Length;
+        int at = (n.Col * step + n.Row) % deck.Length;
         return n.Mission < TwoFrom ? new[] { deck[at] } : new[] { deck[at], deck[(at + 1) % deck.Length] };
     }
 

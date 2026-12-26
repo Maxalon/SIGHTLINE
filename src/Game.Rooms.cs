@@ -53,7 +53,7 @@ public partial class Game
     /// The one place of this mission is a tower: the task high up, the way out on the roof.
     Mission.SitePlan PlanTower(int n, int floors)
     {
-        Sites = Mission.PlanTower(_run.MapSeed, n, Objective, floors, _run.CheckpointUsed);
+        Sites = Mission.PlanTower(_run.MapSeed, n, Objective, floors, _run.CheckpointUsed, _run.MapRule);
         Mission.PendingRooms = Sites; Mission.PendingObjective = Objective;
         var all = MainSite.Floors.ToList(); var goal = MainSite.Goal;
         var plan = new Mission.SitePlan { Layout = -1, GateSpent = true, Valid = true, Sabotage = new(), Evac = new(), Spawns = Array.Empty<(int, int)>(), Anchors = Array.Empty<(int, int)>() };

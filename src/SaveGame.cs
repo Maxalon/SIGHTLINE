@@ -946,7 +946,7 @@ public static partial class SaveGame
             RunLength = Run.MaxMissions,   // C1: the map is a function of (MapSeed, run length)
             Mission = r.Mission, Intel = r.Intel, Fallen = new List<string>(r.Fallen),
             BondTally = new Dictionary<string, int>(r.BondTally),
-            MapSeed = r.MapSeed, MapPos = r.MapPos,
+            MapSeed = r.MapSeed, MapPos = r.MapPos, MapRule = r.MapRule,
             HeatLevel = r.HeatLevel,
             Doctrines = r.Doctrines.ConvertAll(id => (int)id),
             Stores = r.Stores.Count > 0 ? r.Stores.ConvertAll(id => (int)id) : null,
@@ -1061,6 +1061,7 @@ public static partial class SaveGame
         if (dto.MapSeed != 0)
         {
             r.MapSeed = dto.MapSeed;
+            r.MapRule = Math.Clamp(dto.MapRule, 0, 1);      // append-only: every older save is 0, the maps of before
             r.GenerateMap(dto.MapSeed);
             r.MapPos = (dto.MapPos >= 0 && dto.MapPos < r.Map.Count) ? dto.MapPos : 0;
             // P13 — THE TWO HALVES OF "WHERE AM I" MUST AGREE.
@@ -1142,6 +1143,10 @@ public static partial class SaveGame
         public CardDto Card;
         public int MapSeed;
         public int MapPos;
+        /// Append-only: Run.MapRule, the rule the map (and act 2's buildings) are made by from MapSeed. Not there = 0, the maps of before.
+        /// No schema bump: a build that does not know it opens the run on its own map, which has the same nodes in the same places.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int MapRule;
         public int HeatLevel;   // append-only: chosen Heat/Ascension level (old saves default 0)
         public List<int> ActiveBoons = new();   // schema 0/1 only: Boon ordinals. Written empty since; never reuse.
         public List<int> Doctrines;             // append-only: UpId keys. Null = an older save: read ActiveBoons.
@@ -1432,7 +1437,7 @@ public static partial class SaveGame
             if (structure != null) fails.Add(structure);
 
             return fails.Count == 0
-                ? "SAVETEST: PASS (run round-trips squad/perks/weapon-mods/card/heat + P18's latched StartHeat (absent == pre-P18 -> falls back to the live heat); schema stamped; 13 persisted-enum fingerprints match; 3 map-generator fingerprints match; meta heat round-trips; corrupt meta stashed to .bak, rewrite clean; unusable saves stashed + un-offered; an act 2 run is stamped 3 and comes back as act 2, act 1's file is unchanged, a newer or unknown act is refused with a word; junk ordinals clamped)"
+                ? "SAVETEST: PASS (run round-trips squad/perks/weapon-mods/card/heat + P18's latched StartHeat (absent == pre-P18 -> falls back to the live heat); schema stamped; 13 persisted-enum fingerprints match; 6 map-generator fingerprints match; meta heat round-trips; corrupt meta stashed to .bak, rewrite clean; unusable saves stashed + un-offered; an act 2 run is stamped 3 and comes back as act 2, act 1's file is unchanged, a newer or unknown act is refused with a word; junk ordinals clamped)"
                 : "SAVETEST: FAIL (" + string.Join(",", fails) + ")"
                   + (fails.Exists(f => f.StartsWith("enumShape:")) ? EnumShapeAdvice : "");
         }
@@ -1525,9 +1530,9 @@ public static partial class SaveGame
     // saves. P13 widened "the campaign" from the DAG's shape to everything a load rebuilds from
     // MapSeed — the routing economy (node.Intel) and the card's difficulty/reward payload — after
     // THE FORK PAYS re-priced every node in the game with all three goldens green.
-    static uint MapFingerprint(int seed)
+    static uint MapFingerprint(int seed, int rule) => MapFingerprint(new Run { MapRule = rule }, seed);
+    static uint MapFingerprint(Run r, int seed)
     {
-        var r = new Run();
         r.GenerateMap(seed);
         uint h = 2166136261u;
         void Feed(string s) { foreach (char c in s) { h ^= c; h *= 16777619u; } }
@@ -1556,24 +1561,57 @@ public static partial class SaveGame
     /// Three fixed seeds' committed map shapes. Three, not one, because a single seed can miss a
     /// change that only shows up at a particular column count (GenerateMap deals 2 OR 3 nodes per
     /// mid column) or when the event/anchor/escort placement collides.
-    static readonly (int Seed, uint Golden)[] PersistedGenerators =
+    static readonly (int Rule, int Seed, uint Golden)[] PersistedGenerators =
     {
         // P13 re-goldened: the hash was widened to feed each node's Intel and its MissionCard's
         // ModName/EnemyDelta/StatDelta/Reward (see MapFingerprint). The MAP ITSELF did not move —
         // the pre-P13 hashes were 0xC169C99E / 0xEC48647A / 0x5CE96D55 over the same three DAGs.
         // C1: re-pinned for the TEN-mission run (SIGHTLINE_RUNLENGTH=6 reproduces the old three)
-        (1,       0xABFFB0B6u),
-        (424242,  0x73FC6109u),
-        (31337,   0x21651BF5u),
+        (0, 1,       0xABFFB0B6u),
+        (0, 424242,  0x73FC6109u),
+        (0, 31337,   0x21651BF5u),
+        // Run.MapRule 1. A rule that has shipped never changes: a new one gets a new number and three rows more.
+        (1, 1,       0xB5042027u),
+        (1, 424242,  0xCC02FA36u),
+        (1, 31337,   0xE54C0723u),
     };
+
+    /// The buildings of act 2 under a rule: a mission saved in one is built again from the seed.
+    static uint TowerFingerprint(int rule)
+    {
+        uint h = 2166136261u;
+        foreach (int seed in new[] { 1, 424242, 31337 }) for (int m = 1; m < 10; m++) foreach (var o in new[] { Objective.Eliminate, Objective.Hack }) foreach (bool again in new[] { false, true })
+            foreach (char c in string.Join(">", Sightline.Mission.TowerFloorNames(seed, m, o, 2, rule, again) ?? Array.Empty<string>()) + ";") { h ^= c; h *= 16777619u; }
+        return h;
+    }
+
+    /// For MAPCHOICETEST: a file of before Run.MapRule brings back the map it had, a new one the map it started with.
+    internal static List<string> MapRuleFails()
+    {
+        var fails = new List<string>(); void Must(bool ok, string what) { if (!ok) fails.Add(what); }
+        void Same(Run back, int seed, int rule, string what)
+        {
+            var made = new Run { MapRule = rule }; uint want = MapFingerprint(made, seed);
+            string Read(Run r) => string.Join(";", r.Map.Select(n => $"{n.Id} {n.Kind} {n.Faction} {n.Card.Objective} {n.Intel} {string.Join(",", n.Next)} {string.Join(",", n.Answers)}"));
+            Must(back.MapSeed == seed && back.MapRule == rule && Read(back) == Read(made) && MapFingerprint(new Run { MapRule = back.MapRule }, seed) == want, what);
+        }
+        Must(!OldSave.Contains("MapRule"), "the old file is not old");
+        var old = FromText(OldSave); Same(old, old.MapSeed, 0, "an old file does not bring back its map");
+        Same(FromText(Text(old)), old.MapSeed, 0, "an old campaign saved again does not keep its map");
+        Must(!Text(old).Contains("MapRule"), "an old campaign saved again is not the file it was");
+        foreach (int act in new[] { 1, 2 }) { var now = new Run { Act = act }; now.Start(); Same(FromText(Text(now)), now.MapSeed, Run.NewMapRule, $"act {act}: a new campaign does not bring back its map"); }
+        return fails;
+    }
 
     static void MapShapeFails(List<string> fails)
     {
-        foreach (var (seed, golden) in PersistedGenerators)
+        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu) })
+            if (TowerFingerprint(rule) is var towers && towers != golden) fails.Add($"towerShape:rule{rule} (golden 0x{golden:X8}, actual 0x{towers:X8})");
+        foreach (var (rule, seed, golden) in PersistedGenerators)
         {
-            uint got = MapFingerprint(seed);
+            uint got = MapFingerprint(seed, rule);
             if (got != golden)
-                fails.Add("mapShape:seed" + seed + " (golden 0x" + golden.ToString("X8")
+                fails.Add("mapShape:rule" + rule + ":seed" + seed + " (golden 0x" + golden.ToString("X8")
                           + ", actual 0x" + got.ToString("X8") + ")");
         }
     }

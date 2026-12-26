@@ -297,6 +297,8 @@ echo -n "CLASSTEST  : "; verdict "$(SIGHTLINE_CLASSTEST=1 run | grep -oE "CLASST
 # to pay MORE than the fight it is lighter than), C3's declared-open PITCHED premium is paid AND
 # printed, the EVENT node's hover no longer prints its sentinel card's objective and force, and a
 # SUPPLY clear can wound again (the heal used to land before the fresh-wound gauge read the HP).
+# the campaign map offers a choice at every step, tasks and act 2 buildings vary, an old save keeps its old map.
+echo -n "MAPCHOICETEST: "; verdict "$(SIGHTLINE_MAPCHOICETEST=1 run | grep -oE "MAPCHOICETEST: (PASS|FAIL)" | tail -1)"
 echo -n "FORKTEST   : "; verdict "$(SIGHTLINE_FORKTEST=1 run | grep -oE "FORKTEST: (PASS|FAIL)" | tail -1)"
 # RESONANCE T1/T2: the onboarding contract and the incoming-fire forecast. These two EXISTED
 # but were never run by this sweep - the integration review caught it. THREATTEST prints

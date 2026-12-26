@@ -306,6 +306,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFLEE") == "0") Game.BotFlee = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTLIFT") == "0") Game.BotLift = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTTRAIL") == "0") Game.BotTrail = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCORK") == "0") Game.BotCork = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
@@ -533,6 +534,8 @@ public static class Program
         // SIGHTLINE_AIGUNS=0/1: the planner prices a tile's exposure to EVERY soldier's gun, not only
         // the nearest one's. SIGHTLINE_AIMARCH=0/1: an alerted hostile out of contact closes along the
         // real path instead of digging in where it stands. =0 restores each. src/Ai.Doctrine.cs.
+        // SIGHTLINE_AISTUN=0: a stunned hostile plans with two actions, as before.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_AISTUN") == "0") Ai.OneAction = false;
         string aiGunsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIGUNS");
         if (aiGunsEnv == "1") Ai.AllGuns = true; else if (aiGunsEnv == "0") Ai.AllGuns = false;
         string aiMarchEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIMARCH");
@@ -566,6 +569,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTLOOK") == "0") Game.LastLook = false;
         // SIGHTLINE_EARLYLOOK=0: from four floors up only the last ones come, as in the lower buildings. (docs/TOWER.md section 16)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EARLYLOOK") == "0") Game.EarlyLook = false;
+        // SIGHTLINE_LOOKAROUND=0: whoever comes looking in a tower walks the same round from floor to floor for ever, past a squad in a corner.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LOOKAROUND") == "0") Game.LookAround = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLIMB") == "0") Game.BotClimb = false;
         Acts.Door = Environment.GetEnvironmentVariable("SIGHTLINE_ACTDOOR") != "0";
         Acts.BotAct = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTACT"), out int botAct) && Acts.Known(botAct) ? botAct : 0;
@@ -715,6 +720,8 @@ public static class Program
         string forkPricesEnv = Environment.GetEnvironmentVariable("SIGHTLINE_FORKPRICES");
         if (forkPricesEnv == "0") Run.SetForkPrices(false);
         else if (forkPricesEnv == "1") Run.SetForkPrices(true);
+        // SIGHTLINE_MAPRULE=0 : new campaigns get the maps and act 2 buildings of before Run.MapRule 1 (src/Run.MapRule.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MAPRULE") == "0") Run.NewMapRule = 0;
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK
         // PAYS, which P21 named and could not cover. =1 restores the pre-milestone-5 ORDERING of
         // the SUPPLY/RECON card's full squad heal: it lands BEFORE Run.DebriefSurvivors' fresh-wound
@@ -983,6 +990,20 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EXPOSURETEST") == "1")
         {
             Console.WriteLine(Game.ExposureSelfTest());
+            return;
+        }
+
+        // SIGHTLINE_MAPCHOICE=<seeds> : what the campaign map offers, measured on that many maps an act (src/Run.Choice.cs). No window.
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MAPCHOICE"), out int choiceSeeds) && choiceSeeds > 0)
+        {
+            Console.WriteLine(MapChoice.Report(choiceSeeds));
+            return;
+        }
+
+        // SIGHTLINE_MAPCHOICETEST=1 : the map offers a choice, its tasks and buildings vary, and an old save keeps its old map. No window.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MAPCHOICETEST") == "1")
+        {
+            Console.WriteLine(MapChoice.SelfTest());
             return;
         }
 
@@ -1391,6 +1412,16 @@ public static class Program
             LoadGameFonts();
             Console.WriteLine(Game.MarchSelfTest());
             Raylib.CloseWindow();
+            return;
+        }
+        // SIGHTLINE_TWINHUNT=<n> : n dealt missions, saved and loaded, SIGHTLINE_TWINLIVE=<n> : the same through the files and a second
+        // process (src/Game.TwinHunt.cs). TWINCHILD is that second process, for the tests alone.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TWINCHILD") is { Length: > 0 } child) { Game.TwinChild(child); return; }
+        int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TWINBASE"), out int twinBase);
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TWINLIVE"), out int liveTwins) && liveTwins > 0) { Console.WriteLine("TWINLIVE: " + Game.TwinLive(twinBase, liveTwins, 4, 12)); return; }
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TWINHUNT"), out int twins) && twins > 0)
+        {
+            Console.WriteLine(Game.TwinHunt(twinBase, twins, Environment.GetEnvironmentVariable("SIGHTLINE_TWINTOWER") == "1", campaign: Environment.GetEnvironmentVariable("SIGHTLINE_TWINRUN") == "1"));
             return;
         }
         // SIGHTLINE_TOWERTEST=1 : act 2's towers: reach, sight and distance between floors, the picture, save and load.

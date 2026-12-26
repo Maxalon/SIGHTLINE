@@ -300,7 +300,9 @@ public static partial class Ai
             ? (x, y) => g.IsOccupiedByOther(x, y, e)
             : (x, y) => g.IsOccupiedByOther(x, y, e) || reserved.Contains((x, y));
         if (g.OnItsRoof(e)) { var free = blocked; blocked = (x, y) => g.OffRoof(x) || free(x, y); }     // no way of its goes down and up again
-        var cost = g.Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
+        // Stunned or shocked: one action, so it goes one move far, and whoever moves does nothing after it.
+        bool one = OneAction && e.ActionsLeft == 1; int lost = one ? 1 : 0;
+        var cost = g.Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, one ? e.MoveBudget : e.MoveBudget * 2);
 
         // gather reachable tiles incl. current position
         var reach = new List<(int x, int y, int c)>();
@@ -405,7 +407,7 @@ public static partial class Ai
                 (int x, int y) ht = (-1, -1); int htCost = 0; float htScore = float.NegativeInfinity;
                 foreach (var (tx, ty, c) in reach)
                 {
-                    int acts = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
+                    int acts = c == 0 ? 0 : c <= e.MoveBudget ? 1 + lost : 2;
                     if (acts >= 2) continue;                                       // keep an action to heal
                     if (Util.TileDist(tx, ty, patient.X, patient.Y) > HealRange) continue;
                     if (!g.Grid.HasLineOfSight(tx, ty, patient.X, patient.Y)) continue;
@@ -464,7 +466,7 @@ public static partial class Ai
                 (int x, int y) rt = (-1, -1); int rtCost = 0; float rtScore = float.NegativeInfinity;
                 foreach (var (tx, ty, c) in reach)
                 {
-                    int acts = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
+                    int acts = c == 0 ? 0 : c <= e.MoveBudget ? 1 + lost : 2;
                     if (acts >= 2) continue;                      // keep an action to re-lock
                     if (!g.Grid.Near(tx, ty, sx, sy, 1)) continue;
                     var cov = g.Grid.GetCover(tx, ty, nearest.X, nearest.Y);
@@ -536,7 +538,7 @@ public static partial class Ai
                 (int x, int y) pt = (-1, -1); int ptCost = 0; float ptScore = float.NegativeInfinity;
                 foreach (var (tx, ty, c) in reach)
                 {
-                    int acts = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
+                    int acts = c == 0 ? 0 : c <= e.MoveBudget ? 1 + lost : 2;
                     if (acts >= 2) continue;                       // keep the action to plant
                     if (!g.Grid.CanSee(tx, ty, anchor.X, anchor.Y)) continue;
                     var cov = g.Grid.GetCover(tx, ty, anchor.X, anchor.Y);
@@ -623,7 +625,7 @@ public static partial class Ai
             float bestReachHit = -1f;
             foreach (var (tx, ty, c) in reach)
             {
-                if (c > e.MoveBudget) continue;                 // must keep an action to fire
+                if (c > (one ? 0 : e.MoveBudget)) continue;     // must keep an action to fire
                 foreach (var p in players)
                 {
                     if (Util.TileDist(tx, ty, p.X, p.Y) > e.Weapon.MaxRange) continue;
@@ -662,7 +664,7 @@ public static partial class Ai
 
         foreach (var (tx, ty, c) in reach)
         {
-            int actionsToReach = c <= e.MoveBudget ? (c == 0 ? 0 : 1) : 2;
+            int actionsToReach = c == 0 ? 0 : c <= e.MoveBudget ? 1 + lost : 2;
 
             // best shootable target from this tile (must keep an action to fire)
             Unit shoot = null;
@@ -1227,7 +1229,7 @@ public static partial class Ai
         // less-covered tile) or is blocked (collision). Bounded -- the exec spends the action (no loop /
         // no TIMEOUT); never the VIP/captive. Considered only with a spare action after moving.
         if (plan.ShoveTarget == null && plan.SapTile == null && !plan.Grenade && !plan.UseItem
-            && plan.MoveActions < 2)
+            && plan.MoveActions + lost < 2)
         {
             bool rusher = Shoves(e);
             if (rusher || g.KeepsRoof(e))
@@ -1272,7 +1274,7 @@ public static partial class Ai
         if (Game.AiDecline && plan.ShootTarget != null && !routing
             && !plan.Grenade && plan.SapTile == null && !plan.UseItem && plan.ShoveTarget == null
             && plan.RelockTile == null && plan.HealTarget == null && !plan.Brace
-            && plan.SiegeCharge == null && plan.MoveActions < 2 && !NeverDeclines(e))
+            && plan.SiegeCharge == null && plan.MoveActions + lost < 2 && !NeverDeclines(e))
         {
             // The alternatives, read from the tile the unit will actually be standing on and
             // gated exactly as the fallback block gates them — a bar the exec would refuse is
@@ -1311,7 +1313,7 @@ public static partial class Ai
         // if no shot is possible and we still have an action after moving, hunker/overwatch
         if (plan.ShootTarget == null && !plan.Grenade && plan.SapTile == null && !plan.UseItem && plan.ShoveTarget == null)
         {
-            int spent = plan.MoveActions;
+            int spent = plan.MoveActions + lost;
             if (spent < 2)
             {
                 var coverHere = g.Grid.GetCover(bestTile.x, bestTile.y, nearest.X, nearest.Y);
@@ -1383,7 +1385,7 @@ public static partial class Ai
                          && DashWins(bestDashScore, bestScore, spent))
                 {
                     plan.Path = g.Grid.ReconstructPath(cameFrom, e.X, e.Y, bestDash.x, bestDash.y);
-                    plan.MoveActions = 2;
+                    plan.MoveActions = 2 - lost;
                     plan.IdleRepair = true;
                 }
                 // no two-action tile exists, or none that survives the comparison above.
@@ -1401,6 +1403,8 @@ public static partial class Ai
     /// else to do should take the ground); anything worse digs in where it stands.
     /// `DashProbe` is harness-only and ALWAYS null in normal play.
     public static Action<float, float, int, bool> DashProbe;
+    /// SIGHTLINE_AISTUN=0: a hostile with one action left plans as if it had two. It sprinted all the same, and a shot planned after a move was lost.
+    public static bool OneAction = true;
     internal const float MoveCostPerAction = 6f;
     static bool DashWins(float dashScore, float bestScore, int spent)
     {

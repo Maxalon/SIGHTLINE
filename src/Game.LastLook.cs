@@ -16,6 +16,10 @@ namespace Sightline;
 //          lobby, until half of them are dead and QuietTurns turns were quiet. Else waiting at the door would be the whole mission.
 //   SQUAD  hears them: the floor each of them is on as the turn begins, never the tile. In the section and on the banner.
 //
+//   AROUND A place is looked at from its middle, so a squad in the corner of the street or of a room was walked past for ever. At the
+//          street door they also go to where the squad came in (reinforcements know that too), and from the second round on they
+//          look into every corner, floor by floor: CornerBeat. SIGHTLINE_LOOKAROUND=0: the same round for ever.
+//
 // Nobody is removed or added and no clock ends the mission. SIGHTLINE_LASTLOOK=0 restores the standing guards.
 public partial class Game
 {
@@ -30,6 +34,8 @@ public partial class Game
     /// Not where there is a task to reach: there the pod beside it is the fight at the end of the climb, and the tower was only
     /// empty later.
     public static bool EarlyLook = true;
+    /// SIGHTLINE_LOOKAROUND=0: they walk from the middle of one floor to the middle of the next for ever (AROUND, above).
+    public static bool LookAround = true;
     bool ComeEarly => EarlyLook && Atlas.Top >= 3;
 
     /// Player turns in a row that began with no hostile in anybody's sight and nobody in a hostile's.
@@ -92,7 +98,7 @@ public partial class Game
     bool GoesDown(List<Unit> pod, (int x, int y)? last) => _looking && ComeEarly && !(HasHvt && pod.Contains(Hvt)) && (last is not { } l || pod.All(e => Grid.FloorAt(e.X) != Grid.FloorAt(l.x)));
 
     /// Whoever comes early looks into the floors on the way as it crosses them; only the street door and the roof are walked up to.
-    bool PassesThrough(Unit lead, (int x, int y) goal) => _looking && ComeEarly && Grid.FloorAt(goal.x) is var f && f > LowestLook && f < Atlas.Top && Grid.FloorAt(lead.X) == f;
+    bool PassesThrough(Unit lead, Beat b) => _looking && ComeEarly && b.Round == 0 && b.Goal is var goal && Grid.FloorAt(goal.x) is var f && f > LowestLook && f < Atlas.Top && Grid.FloorAt(lead.X) == f;
     int LowestLook => ComeEarly && !_toStreet ? 1 : 0;
 
     /// The beat of somebody who looks for the squad without knowing anything: from its own floor down to the street, then up to the roof and down again.
@@ -102,10 +108,56 @@ public partial class Game
     {
         if (Enemies.Find(e => e.Alive && e.PodId == pod) is not { } lead || HasHvt && Hvt.Alive && Hvt.PodId == pod) return;
         var seats = MainSite.Floors.Select(s => s.Seat).ToList(); int f = Grid.FloorAt(lead.X);
-        b.Points.Clear(); b.Holds = false; b.Noise = null; b.Next = 0;
+        b.Points.Clear(); b.Holds = false; b.Noise = null; b.Next = b.Round = 0;
         for (int i = Math.Max(LowestLook, ComeEarly ? f - 1 : f); i >= LowestLook; i--) b.Points.Add(seats[i]);
+        if (LookAround && LowestLook == 0 && _landing is { } door) b.Points.Add(door);
         for (int i = LowestLook + 1; i < seats.Count; i++) b.Points.Add(seats[i]);
         for (int i = seats.Count - 2; i > f; i--) b.Points.Add(seats[i]);
+    }
+
+    /// A whole round and nobody found: the next one goes to as many places as it takes to see every tile of every floor, the street
+    /// included, from the end of the building the pod is at. Worked out from the board alone; where the squad is does not enter.
+    void CornerBeat(Unit lead, Beat b)
+    {
+        var walk = Grid.CostMap(lead.X, lead.Y, (x, y) => Grid.IsFire(x, y) || Grid.IsVent(x, y), out _, 99999); walk[lead.X, lead.Y] = 1;
+        var all = MainSite.Floors.ToList(); var floors = Enumerable.Range(LowestLook, all.Count - LowestLook);
+        if (Grid.FloorAt(lead.X) * 2 > LowestLook + all.Count - 1) floors = floors.Reverse();
+        b.Points.Clear(); b.Next = 0; b.Round++;
+        foreach (int f in floors)
+        {
+            var tiles = (f > 0 ? all[f].Tiles : Enumerable.Range(0, Grid.W).SelectMany(x => Enumerable.Range(0, Grid.H).Select(y => (x, y)))).Where(t => walk[t.x, t.y] > 0).ToList();
+            var left = tiles.ToHashSet(); var spots = tiles.Where(t => t.x % 3 == 1 && t.y % 3 == 1).ToList();
+            bool Sees((int x, int y) a, (int x, int y) t) => Util.TileDist(a.x, a.y, t.x, t.y) <= Vision.BaseSight && Grid.HasLineOfSight(a.x, a.y, t.x, t.y);
+            var views = spots.Select(a => tiles.Where(t => Sees(a, t)).ToList()).ToList(); var on = new List<(int x, int y)>();
+            while (left.Count > 0)
+            {
+                int best = -1, most = 0;
+                for (int i = 0; i < spots.Count; i++) if (views[i].Count(left.Contains) is var n && n > most) (best, most) = (i, n);
+                if (best < 0) break;                       // what no spot sees is a nook of a tile or two
+                on.Add(spots[best]); left.ExceptWith(views[best]);
+            }
+            // each from the one before, the nearest first
+            var at = b.Points.Count > 0 ? b.Points[^1] : (lead.X, lead.Y);
+            while (on.Count > 0) { var next = on.OrderBy(q => Util.TileDist(q.x, q.y, at.Item1, at.Item2)).ThenBy(q => q).First(); on.Remove(next); b.Points.Add(next); at = next; }
+        }
+        if (b.Points.Count == 0) b.Points.Add((lead.X, lead.Y));
+    }
+    /// One of them stands there, perhaps in the only spot there is: the others need not.
+    bool LookedAt(List<Unit> pod, Beat b) => LookAround && _looking && !b.Holds && pod.Any(e => Grid.FloorAt(e.X) == Grid.FloorAt(b.Goal.x) && Util.TileDist(e.X, e.Y, b.Goal.x, b.Goal.y) <= 1);
+
+    /// The way to a place, round a turret in the only passage to a stair: that one never steps aside. Null: nothing to go round, or no way round.
+    int[,] PastTurrets(Unit lead, (int x, int y) goal)
+    {
+        if (!LookAround || !_looking || Enemies.Where(e => e.Alive && e.Mobility <= 0).Select(e => (e.X, e.Y)).ToHashSet() is not { Count: > 0 } still) return null;
+        var map = Grid.CostMap(goal.x, goal.y, (x, y) => still.Contains((x, y)), out _, 99999, toward: true);
+        return map[lead.X, lead.Y] >= 0 ? map : null;
+    }
+
+    /// The place has been looked at: on to the next one, or into the next round.
+    void NextPlace(Unit lead, Beat b)
+    {
+        b.Next = (b.Next + 1) % b.Points.Count;
+        if (LookAround && _looking && !b.Holds && b.Next == 0 && MainSite is { Tower: true }) CornerBeat(lead, b);
     }
 
     /// Where the search player looks next in a tower: the nearest floor it has not seen, then the one it saw longest ago. The

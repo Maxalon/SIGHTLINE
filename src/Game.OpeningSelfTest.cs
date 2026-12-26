@@ -119,4 +119,49 @@ public partial class Game
         return $"last look: {found} of {cases} searches found a squad that stood still, after {sumTurns / Math.Max(1.0, found):0.0} turns, {loads} saves";
         static List<int> snapHeard(Game h) => h.Enemies.Where(e => e.Alive).Select(e => h.Grid.FloorAt(e.X)).Distinct().OrderBy(f => f).ToList();
     }
+
+    /// Part of TOWERTEST: nobody is walked past for ever (LookAround). A squad that stands still where it landed, in a corner of the street,
+    /// in a room or on the roof is met by the last pod; with the old round some of the same squads never are.
+    static string LookAroundTests(Action<string> fail)
+    {
+        var was = (LastLook, EarlyLook, LookAround, Storeys.Tower, Storeys.Act2, BoardCurve); var missed = new int[2]; int cases = 0, inView = 0, longest = 0;
+        try
+        {
+            Storeys.Act2 = false; BoardCurve = false; LastLook = EarlyLook = true;
+            for (int seed = 0; seed < 36; seed++) foreach (int floors in new[] { 3, 4, 5, 6 })
+            {
+                int kind = seed % 6;            // 0: where they landed, 1: the street, 2 to 5: a floor of the building
+                for (int rule = 1; rule >= 0; rule--)
+                {
+                    LookAround = rule == 1; Storeys.Tower = floors;
+                    var g = new Game().TwinStart(new TwinCase { Obj = Objective.Eliminate, Mission = 3 + seed % 7, W = Mission.TowerBoardW, H = Mission.TowerBoardH, Seed = 1700 + seed, Tough = 90 });
+                    if (g.MainSite is not { Tower: true }) { fail($"look around: no tower on seed {seed}"); break; }
+                    g.AutoPlay = false; g.NoteLanding(); g.SquadConcealed = false; int keep = g.Enemies.OrderByDescending(e => g.Grid.FloorAt(e.X)).First().PodId;
+                    foreach (var e in g.Enemies) if (e.PodId != keep) { e.Hp = 0; e.Alive = false; }
+                    var left = g.Enemies.Where(e => e.Alive).ToList(); if (left.Count * 2 > g.Enemies.Count || left.All(e => e.Mobility == 0)) break;
+                    if (kind > 0)
+                    {
+                        var all = g.MainSite.Floors.ToList(); int f = Math.Min(kind - 2, floors - 1);
+                        var tiles = (kind == 1 ? Enumerable.Range(0, g.Grid.W).SelectMany(x => Enumerable.Range(0, g.Grid.H).Select(y => (x, y))) : all[f].Tiles).Where(t => g.Grid.IsFloor(t.x, t.y) && !left.Any(e => (e.X, e.Y) == t)).OrderBy(t => t).ToList();
+                        var at = tiles[(int)(Util.Hash3(seed, floors, 0x7B1) % (uint)tiles.Count)]; var d = g.Grid.CostMap(at.x, at.y, null, out _, 99999);
+                        var near = tiles.Where(t => d[t.x, t.y] >= 0).OrderBy(t => d[t.x, t.y]).ToList(); int k = 0;
+                        if (near.Count < g.Players.Count) break;
+                        foreach (var p in g.Players) { (p.X, p.Y) = near[k++]; p.SyncPos(); }
+                    }
+                    int met = -1;
+                    for (int t = 0; t < 100 && met < 0 && g.Phase == Phase.PlayerTurn; t++)
+                    {
+                        if (left.Any(e => e.Alive && (e.Active || g.SquadSeesTile(e.X, e.Y)))) { met = t; break; }
+                        g.EndPlayerTurn(); for (int i = 0; i < 20000 && !(g.Phase == Phase.PlayerTurn && g._anims.Count == 0); i++) g.Update(1f / 60f);
+                    }
+                    if (rule == 1) { cases++; if (met == 0) { inView++; break; } longest = Math.Max(longest, met); }
+                    if (met >= 0) continue;
+                    missed[rule]++; if (rule == 1) fail($"look around: seed {seed} x{floors}, a squad on floor {g.Grid.FloorAt(g.Players[0].X)} at {(g.Players[0].X, g.Players[0].Y)} is not found in 100 turns");
+                }
+            }
+            if (missed[0] == 0) fail("look around: vacuous, the old round finds everybody too");
+        }
+        finally { (LastLook, EarlyLook, LookAround, Storeys.Tower, Storeys.Act2, BoardCurve) = was; }
+        return $"look around: {cases} squads that stood still, {inView} saw the pod at once, {missed[1]} never found (the old round: {missed[0]}), {longest} turns at most";
+    }
 }

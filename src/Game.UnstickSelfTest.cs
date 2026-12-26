@@ -11,7 +11,7 @@ public partial class Game
     public static string UnstickSelfTest()
     {
         var fails = new List<string>();
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, look0 = KeepLooking, medic0 = LoneMedic, cross0 = BotCross, flee0 = BotFlee, lift0 = BotLift, trail0 = BotTrail, vis0 = Vision.Enabled;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, look0 = KeepLooking, medic0 = LoneMedic, cross0 = BotCross, flee0 = BotFlee, lift0 = BotLift, trail0 = BotTrail, cork0 = BotCork, vis0 = Vision.Enabled;
         Game Open(Objective obj)
         {
             var g = FixStage(42, 26, obj, 77, 4);
@@ -210,6 +210,29 @@ public partial class Game
                 for (int t = 0; t < 4 && s.X <= 23; t++) { s.ActionsLeft = 2; g.Selected = s; for (int k = 0; k < 2 && s.ActionsLeft > 0; k++) { g.RecomputeMoveCost(); g.TryMoveTowardTile(s, 35, 12); Drain(g); } }
                 return s.X > 23 && s.Carrying == down;
             });
+            // a passage two tiles long: where he lifts the first tile's body, the place to lay it is the next tile of the same passage
+            Both("a body laid down again in the way it was taken from", v => BotCork = v, cork0, () =>
+            {
+                var g = Open(Objective.Sabotage); g.Enemies.Clear(); var s = g.Players[0]; var down = g.Players[1]; g.Players.RemoveAll(p => p != s && p != down); g.BotSearch = false;
+                for (int y = 0; y < g.Grid.H; y++) if (y != 12) for (int x = 21; x <= 24; x++) Crate(g, x, y);
+                g.SabotageSites.Clear(); g.SabotageBlown.Clear(); g.SabotageSites.Add((35, 12)); g.EvacOpen = false; Put(s, 21, 12); Put(down, 22, 12); down.Hp = 0; down.Downed = down.Stabilized = true; Util.Reseed(5);
+                for (int t = 0; t < 4 && !(s.X > 24 && s.Carrying == null); t++) { g._turnCount++; s.ActionsLeft = 2; for (int k = 0; k < 4 && s.ActionsLeft > 0; k++) { g.Phase = Phase.PlayerTurn; g.SmartStep(); Drain(g); } }
+                return s.X > 24;
+            });
+            bool Past(bool wayRound)
+            {
+                var g = Open(Objective.Eliminate); g.Enemies.Clear(); var s = g.Players[0]; var down = g.Players[1]; g.Players.RemoveAll(p => p != s && p != down); g.BotFog = true;
+                for (int y = 0; y < g.Grid.H; y++) if (y != 12 && !(wayRound && y == 24)) Crate(g, 23, y);
+                Vision.Enabled = true; Vision.Reset(g.Grid); Put(s, 22, 12); Put(down, 23, 12); down.Hp = 0; down.Downed = down.Stabilized = true; Vision.Refresh(g.Grid, g.Players); Util.Reseed(5);
+                for (int t = 0; t < 5 && s.X <= 23; t++)
+                {
+                    g._turnCount++; s.ActionsLeft = 2;
+                    for (int k = 0; k < 4 && s.ActionsLeft > 0; k++) { g.Selected = s; g._scoutGoal = (35, 12); g.RecomputeMoveCost(); if (!g.BotTend(s) && s.ActionsLeft > 0 && !g.ScoutStep(s)) break; Drain(g); }
+                }
+                Vision.Enabled = false; return s.X > 23 && (!wayRound || down is { X: 23, Y: 12 });
+            }
+            Both("a scout behind somebody who lies in the only way", v => BotCork = v, cork0, () => Past(false));
+            Both("a scout behind somebody who lies in the shortest way", v => BotCork = v, cork0, () => Past(true));
             Both("a march that comes no closer", v => BotUnstick = v, bot0, () =>
             {
                 var g = Open(Objective.Evac); var s = g.Players[0]; bool early = g.Dawdling(s, 40, 0);
@@ -218,8 +241,8 @@ public partial class Game
                 g._turnCount += 3; return g.Dawdling(s, 40, 0);
             });
         }
-        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; KeepLooking = look0; LoneMedic = medic0; BotCross = cross0; BotFlee = flee0; BotLift = lift0; BotTrail = trail0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
-        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, a corner, a soldier lying there, a place shut off by their own, a last medic, two late hunters, the squad in the entrance, the last free tile, a scout who turns back, a scout at a crack, a soldier under a BOMBARD, a body in the doorway, a pacing march; each stands still without its rule)"
+        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; KeepLooking = look0; LoneMedic = medic0; BotCross = cross0; BotFlee = flee0; BotLift = lift0; BotTrail = trail0; BotCork = cork0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
+        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, a corner, a soldier lying there, a place shut off by their own, a last medic, two late hunters, the squad in the entrance, the last free tile, a scout who turns back, a scout at a crack, a soldier under a BOMBARD, a body in the doorway, the same with a doorway behind it, a scout behind the fallen with a way round and without, a pacing march; each stands still without its rule)"
                                 : "UNSTICKTEST: FAIL " + string.Join(" | ", fails);
     }
 }

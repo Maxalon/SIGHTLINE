@@ -189,8 +189,9 @@ public partial class Game
             (int n, int still, double closed, string held) Far(bool on)
             {
                 Ai.March = on; int n = 0, still = 0; double closed = 0; var held = new System.Text.StringBuilder();
-                // 100 boards: guards hold their distance or start nearer, and missions 3 to 6 field fewer, so few acts are far ones
-                PlanCensus(100, false, (g, e, p) =>
+                // 400 boards: guards hold their distance or start nearer, and missions 3 to 6 field fewer, so few acts are far ones.
+                // At 100 the share that stands still was 7 of 69 on one set of maps; over 800 it is 7% on the old maps and the new.
+                PlanCensus(400, false, (g, e, p) =>
                 {
                     var (x, y) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
                     if (Ai.HoldsDistance(e)) { held.Append($"{x},{y};"); return; }
@@ -206,6 +207,18 @@ public partial class Game
             if (now.still > now.n * 0.10) fails.Add($"{now.still}/{now.n} far hostiles stood still (was {was.still}/{was.n}) (SIGHTLINE_AIMARCH)");
             if (now.closed < was.closed + 0.15) fails.Add($"budget spent closing {was.closed:0.00} -> {now.closed:0.00}, want +0.15");
             if (was.held != now.held || was.held.Length == 0) fails.Add("a class that holds its distance changed its plan");
+            // ── stunned: one action, so one move or one shot, never a sprint and never a shot after a move ──
+            int stunned = 0, shots = 0, moves = 0;
+            foreach (bool near in new[] { true, false })
+                PlanCensus(60, near, (g, e, p) =>
+                {
+                    e.ActionsLeft = 1; var q = Ai.Plan(g, e); e.ActionsLeft = 2; stunned++;
+                    if (q.MoveActions > 1) { fails.Add($"a stunned {e.Cls} sprints (SIGHTLINE_AISTUN)"); return; }
+                    if (q.MoveActions > 0) { moves++; if (q.ShootTarget != null || q.HealTarget != null || q.RelockTile != null || q.Brace || q.ShoveTarget != null || q.Overwatch) fails.Add($"a stunned {e.Cls} moves and means to act (SIGHTLINE_AISTUN)"); }
+                    else if (q.ShootTarget != null) shots++;
+                });
+            if (stunned < 200 || shots < 10 || moves < 30) fails.Add($"vacuous: {stunned} stunned, {shots} shots, {moves} moves");
+            if (fails.Count > 6) fails.RemoveRange(6, fails.Count - 6);
         }
         finally { BoardCurve = curve; Vision.Enabled = vis; Ai.March = lever; Util.Reseed(0); }
         return fails.Count == 0 ? "AIMARCHTEST: PASS" : "AIMARCHTEST: FAIL " + string.Join(" | ", fails);

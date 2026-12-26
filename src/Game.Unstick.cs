@@ -116,7 +116,7 @@ public partial class Game
     }
 
     // ── the bots ───────────────────────────────────────────────────────────────────────────────
-    public static bool BotCross = true, BotFlee = true, BotLift = true, BotTrail = true;
+    public static bool BotCross = true, BotFlee = true, BotLift = true, BotTrail = true, BotCork = true;
 
     readonly Dictionary<Unit, (int d, int turn)> _closest = new();      // the nearest a soldier has come to the zone, and when
 
@@ -201,13 +201,40 @@ public partial class Game
         foreach (var body in Players.Where(p => p != u && p.Alive && p.Downed && p.CarriedBy == null))
         {
             if (Grid.CostMap(gx, gy, (x, y) => (x, y) != (body.X, body.Y) && IsOccupiedByOther(x, y, u), out _, 9999, toward: true)[u.X, u.Y] < 0) continue;
-            if (TendTarget(u) == body) { Selected = u; DoTend(); return true; }
+            if (TendTarget(u) == body) { Selected = u; DoTend(); _cork = (u, gx, gy); return true; }
+            if (BotCork && Grid.Near(u.X, u.Y, body.X, body.Y, 1))      // between two of them [E] takes the other one: stand where only this one is in reach
+            {
+                var by = reachable.Where(t => Grid.Near(t.x, t.y, body.X, body.Y, 1) && !Grid.IsFire(t.x, t.y)
+                    && !Players.Any(p => p != body && p.Alive && p.Downed && p.CarriedBy == null && Grid.Near(t.x, t.y, p.X, p.Y, 1))).OrderBy(t => MoveCost[t.x, t.y]).ThenBy(t => t.x * 1000 + t.y).ToList();
+                if (by.Count > 0) { IssueMove(by[0].x, by[0].y); return true; }
+            }
             var way = Grid.CostMap(body.X, body.Y, (x, y) => IsOccupiedByOther(x, y, u), out _, 9999, toward: true);
             int here = way[u.X, u.Y]; if (here < 0) continue;
             var near = reachable.Where(t => way[t.x, t.y] >= 0 && way[t.x, t.y] < here && !Grid.IsFire(t.x, t.y)).OrderBy(t => way[t.x, t.y]).ThenBy(t => t.x * 1000 + t.y).ToList();
             if (near.Count > 0) { IssueMove(near[0].x, near[0].y); return true; }
         }
         return false;
+    }
+
+    (Unit u, int gx, int gy)? _cork;        // who carries a body out of the way, and where he was going
+
+    /// He took the body up because it shut the way. Laid down here it would shut it again, for him or for somebody else on his
+    /// feet: on with it towards where he was going. False: this is a place to lay it.
+    bool CarryClear(Unit u, Unit body)
+    {
+        if (!BotCork || _cork is not { } c || c.u != u || LayTile(u, body) is not { } lay) return false;
+        int[,] Way(bool laid) => Grid.CostMap(c.gx, c.gy, (x, y) => laid && (x, y) == lay
+            || Players.Any(p => p != body && p.Alive && p.Downed && p.CarriedBy == null && (p.X, p.Y) == (x, y)), out _, 99999, toward: true);
+        var open = Way(false); if (open[u.X, u.Y] <= 0) return false;       // there, or another body lies ahead
+        var shut = Way(true);
+        return Players.Any(p => p.Alive && !p.Downed && !p.IsVip && open[p.X, p.Y] >= 0 && shut[p.X, p.Y] < 0) && TryMoveTowardTile(u, c.gx, c.gy);
+    }
+
+    /// The scout's way to his goal when somebody lies across it: round the body, else null and the body has to be lifted.
+    int[,] RoundTheFallen(Unit u, int gx, int gy)
+    {
+        var way = Grid.CostMap(gx, gy, (x, y) => Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null && (p.X, p.Y) == (x, y)), out _, 99999, toward: true, toll: RouteToll);
+        return way[u.X, u.Y] < 0 ? null : way;
     }
 
     /// Friends are the only thing in the way: get as near as their backs allow, or stay. Null when that is not the case.

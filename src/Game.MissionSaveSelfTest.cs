@@ -11,13 +11,13 @@ namespace Sightline;
 public partial class Game
 {
     /// Frames until the board has settled at a fresh turn of `phase`, or false when the mission ended.
-    bool RunToCheckpoint(ref int frames, int cap = 60000, bool orders = false)
+    bool RunToCheckpoint(ref int frames, int cap = 60000, bool orders = false, bool look = false)
     {
         for (int end = frames + cap; frames < end; frames++)
         {
             if (Phase != Phase.PlayerTurn && Phase != Phase.EnemyTurn) return false;
             if ((_checkpointDue || orders && DeedDue) && _anims.Count == 0 && HitStop <= 0) return true;
-            Update(1f / 60f);
+            Update(1f / 60f); if (look) View3D.Observe(this);
         }
         return false;
     }
@@ -136,7 +136,7 @@ public partial class Game
         var fails = new List<string>(); var seen = new SortedDictionary<string, int>();
         int loads = 0, compared = 0, missions = 0, bigLoads = 0; var ends = new SortedDictionary<string, int>();
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled;
-        string only = Environment.GetEnvironmentVariable("SIGHTLINE_TWINONLY");
+        string only = Environment.GetEnvironmentVariable("SIGHTLINE_TWINONLY"), dealt = "";
         try
         {
             BoardCurve = false;
@@ -201,11 +201,14 @@ public partial class Game
                                              "loot-carried", "evac-open", "finale-1", "finale-2", "lift", "relay-lights", "relay-burns", "lift-heading", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying",
                                              "verb-cd", "one-shot", "shadowed", "two-shots", "dug-in", "scanned-foe", "cap-used", "fury" })
                     if (!seen.ContainsKey(want)) fails.Add("vacuous: no snapshot was loaded with " + want);
+            // and missions nobody picked: both acts, every size, every heat, a few whole campaigns, and the files themselves in another process
+            if (only == null)
+                dealt = DealtTwins(6000, 60, false, fails.Add) + "; whole campaigns: " + DealtTwins(6100, 3, false, fails.Add, campaign: true) + "; " + TwinLive(6200, 6, 2, 6, fails.Add);
         }
         catch (Exception ex) { fails.Add("threw " + ex.GetType().Name + ": " + ex.Message + ex.StackTrace); }
         finally { BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Combat.EndMission(null); }
         string cov = $"{missions} missions ({string.Join(" ", ends.Select(k => k.Key + ":" + k.Value))}), {loads} loads ({bigLoads} on big boards), {compared} turns compared; "
-                   + string.Join(" ", seen.Select(k => k.Key + ":" + k.Value));
+                   + string.Join(" ", seen.Select(k => k.Key + ":" + k.Value)) + "; " + dealt;
         return fails.Count == 0 ? $"TWINTEST: PASS [{cov}]" : "TWINTEST: FAIL\n  " + string.Join("\n  ", fails) + "\n  " + cov;
     }
 
@@ -252,7 +255,7 @@ public partial class Game
             string Where(Game g) => $"{g.Phase} m{g._run?.Mission} t{g._turnCount}";
 
             // QUIT AND CONTINUE, on the path the menu takes
-            var live = Live(5, 21);
+            var live = Live(5, 22);
             ulong h1 = Written(live, 1, false); string stage = $"m5 map {live._run.MapSeed} {live.Objective} {h1:x8}";
             Must(File.Exists(ms), "no snapshot at the first turn");
             byte[] run0 = File.ReadAllBytes(sp);
@@ -279,7 +282,7 @@ public partial class Game
             // AN ORDER GIVEN STAYS GIVEN: every settled order is on disk, with or without an animation, and
             // closing the window mid-shot lets the shot land first
             {
-                var o = Live(5, 21); Written(o, 1, false); byte[] fresh = File.ReadAllBytes(ms); int fr = 0;
+                var o = Live(5, 22); Written(o, 1, false); byte[] fresh = File.ReadAllBytes(ms); int fr = 0;
                 Must(o.RunToCheckpoint(ref fr, orders: true) && !o._checkpointDue, "stage: the bot gave no order");
                 o.CheckpointIfDue(); ulong acted = o.RulesHash();
                 Must(!File.ReadAllBytes(ms).AsSpan().SequenceEqual(fresh), "an order was not written");
@@ -293,7 +296,7 @@ public partial class Game
                 byte[] mid = File.ReadAllBytes(ms); o.BeginAudition(); o.SettleForQuit();       // behind AUDIO CHECK, which holds the fight still
                 Must(o._anims.Count == 0 && !File.ReadAllBytes(ms).AsSpan().SequenceEqual(mid), "closing the window mid-order took it back");
                 {   // who is still walking when the window closes sees what is on the way, as with the window open
-                    bool scan = Vision.Enabled; o = Live(5, 21); o.AutoPlay = false; Vision.Enabled = true; int differs = 0, tried = 0;
+                    bool scan = Vision.Enabled; o = Live(5, 22); o.AutoPlay = false; Vision.Enabled = true; int differs = 0, tried = 0;
                     var w = o.Players.First(p => p.CanAct && !p.IsVip); var from = (w.X, w.Y); o.Selected = w; o.RecomputeMoveCost(); var c = o.MoveCost;
                     var far = new List<(int x, int y)>(); for (int x = 0; x < c.GetLength(0); x++) for (int y = 0; y < c.GetLength(1); y++) if (c[x, y] > w.MoveBudget) far.Add((x, y));
                     ulong Seen(Action<Game> walk, (int x, int y) to)
@@ -308,7 +311,7 @@ public partial class Game
                     }
                     Must(differs > 0, $"stage: none of {tried} walks sees anything on the way"); Vision.Enabled = scan;
                 }
-                live = Live(5, 21); ulong again = Written(live, 3, true); Must(again != 0, "stage: mission over before turn 3");
+                live = Live(5, 22); ulong again = Written(live, 3, true); Must(again != 0, "stage: mission over before turn 3");
             }
             // the turn moves on, the menu with it, until somebody has acted and nothing has been written yet
             live._turnCount++; Must(live.QuitWarning.Contains("restarts from its start"), "the quit card promises a turn that is not on disk"); live._turnCount--;

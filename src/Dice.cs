@@ -30,8 +30,12 @@ public sealed class Dice : Random
             }
     }
 
+    /// TWINHUNT's probe: every draw with the lines that asked for it.
+    internal static System.Collections.Generic.List<string> Log;
+
     int Draw()
     {
+        if (Log != null) Log.Add(_i + " " + string.Join(" < ", System.Linq.Enumerable.Take(new System.Diagnostics.StackTrace(1, true).ToString().Split((char)10), 12)));
         if (++_i >= 56) _i = 1;
         if (++_j >= 56) _j = 1;
         int v = _s[_i] - _s[_j];

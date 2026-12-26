@@ -455,7 +455,7 @@ Nobody holds the relays, nobody comes from below, the boss is whole. The banner 
 **The ward does not stop the boss's gun** (act 1's warded boss sits still). Who goes up before both relays are cut is shot at by somebody who cannot be hurt. The briefing, the banner and the objective say so.
 
 **Same number of hostiles as act 1's finale.** The boss and two of its retinue are on the roof. Of the rest both relays get a guard before anybody is held back: a force of six (heat 0) has one in
-reserve, a larger one two. No more than three ever stand at the relays, so from heat 5 on more are held back; they come two at a time, three rounds apart (section 19). The reserve is called the round the ward falls and is in the building a round later: from floor 1, or from under the
+reserve, a larger one two. No more than two ever stand at the relays, whatever the heat; the others are held back; they come two at a time, three rounds apart (section 19). The reserve is called the round the ward falls and is in the building a round later: from floor 1, or from under the
 lowest soldier if that is lower, one half by the stair and one by the ladder. The pressure clock sends nobody.
 
 **The levers against act 1:** the lift takes two rounds longer (`SIGHTLINE_ROOFLIFT`), a burning relay counts double a round later (`SIGHTLINE_ROOFGRACE`). Both
@@ -526,6 +526,10 @@ its last action is not enough to climb; before, it wandered off, for 36 turns in
 
 At heat 4 this section is worth +11.6 ±2.6 points (same slots), the opening -3.1 ±3.4, which is noise. What is left, -11.6 ±3.5, is the finale: as many campaigns
 reach mission 10 as in act 1, and fewer hold it. The one stuck mission in rows 1 and 3 is the same one on both heats: act 1's mission 2, DECAPITATE on the 18x11 board, slot 120118.
+
+**Nobody is walked past for ever** (`Game.LookAround`, `SIGHTLINE_LOOKAROUND=0`, 2026-12-26). A place was looked at from its middle only, always the same middle, so a squad that stood still in the street or in the corner of a room could be
+missed for ever: 15 of 1448 squads that stay where they landed (40 turns), 35 of 1267 that stand anywhere else (100 turns). Now, at the street door, they also go to where the squad came in, and from their second round on to as many places as it
+takes to see every tile of every floor. That is worked out from the board; where the squad is does not enter. One of a pod in a place is enough, and they go round a turret that stands in the way to a stair.
 
 *Since section 16 the rule above is that of the three-floor buildings of missions 1 and 2, and from four floors up of the way into the lobby.*
 
@@ -872,5 +876,9 @@ heat 4 (n 640) 76.7 (73 to 81) against act 1's 80.9 (77 to 84), heat 6 (n 960) 7
 Second tries over all of them: heat 4 38 to 61% (act 1 67), heat 6 36 to 57% (55).
 
 First tries take 9 to 10 turns; act 1's take 8.
+
+**Two, not three (2026-12-27).** Everything above was measured while a stunned hostile planned as if it had two actions: it sprinted all the same, and lost the shot it planned after a move. Mended (`SIGHTLINE_AISTUN=0`), a shocked one shoots or goes one move,
+and the shock was worth less: attempts won at heat 8 64.4 to 53.4%, heat 4 74.2 to 69.2. Two guards at the relays instead of three gave it back (67.1 and 73.0); four rounds between two arrivals instead of three did nothing more.
+Confirmed on slots 900000 and up, nobody had looked at them, attempts won, act 2 / act 1: heat 0 86.6 / 81.2 (n 160), heat 4 74.4 / 76.9 (320), heat 6 65.3 / 68.9 (320), heat 8 62.7 / 66.9 (480).
 
 **Not solved, not checked.** Nobody played it by hand. The bots do not plan with the shock: they cut when they can, so its use as a weapon is not measured. Heat 5 and 7, a random build and *greedy* were not run. At heat 0 the roof stays about 7 points easier than act 1's finale, as it was.
