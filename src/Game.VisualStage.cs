@@ -122,7 +122,7 @@ public partial class Game
                 if (s is "wardback" or "burning" or "lastround" or "recut") EnvDamage(Hvt, 99, "HIT", Pal.Foe);
                 if (s is "burning" or "lastround" or "recut") WardFalls();                       // the player's next turn
                 if (s == "lastround") { SabotageBlown.Add(LitRelay); RelayCut(); _lift = 2; WardFalls(); }
-                if (s == "recut") { SabotageBlown.Add(LitRelay); RelayCut(); }
+                if (s == "recut") { int lit = LitRelay; SabotageBlown.Add(lit); RelayCut(lit); }
                 if (s == "called") { _lift = CallFrom; HearCall(); }
                 if (s == "onemore") { squad[1].Hp = 2; squad[2].Hp = 0; KillUnit(squad[2]); _lift = 1; WardFalls(); CheckEnd(); }
                 if (s == "gotaway") { _lift = 1; WardFalls(); _run.CheckpointUsed = true; CheckEnd(); }

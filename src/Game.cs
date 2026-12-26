@@ -6843,7 +6843,7 @@ public partial class Game
             Fx.Burst(sat, Pal.Accent, 22, 240f, 0.6f, 4.5f, true);
             Fx.AddShake(6f);
             Audio.Cue(Audio.GameEvent.Objective);
-            RelayCut();
+            RelayCut(i);
             return;
         }
         HackProgress++;
