@@ -1001,6 +1001,9 @@ public partial class Game
         new FieldTip { Bit = 17, Prio = 12, Code = "TOWER",
             Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: nobody outside sees you on the stair inside, everybody sees you on the ladders of the south front, and in a tall one the next ladder on floor 1 hangs beside the one you came up. You see one floor at a time; through a hole in it, the next.",
             When = g => Atlas.Tall && g.Selected != null },
+        new FieldTip { Bit = 18, Prio = 13, Code = "MARCH",
+            Text = "A LONG WAY, ONE CLICK. Click a tile beyond this turn's reach, or the arrow of a stair or ladder, and the soldier marches there over several turns. WHOLE SQUAD [I] under the roster sends everybody. END TURN then reads MARCH ON. The march stops by itself when something happens; [Esc] or a right click calls it off.",
+            When = g => g.MarchOpen && (BigBoard || Atlas.Tall) && g._turnCount >= 2 && g.Selected != null && !g.AwakeInSight },
     };
 
     /// Raised ground the selected soldier can reach now.
@@ -2385,7 +2388,7 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
-        ResetAnswers(); ResetTowerBodies(); Mission.PendingObjective = Objective;
+        ResetAnswers(); ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
         Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
             : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,
@@ -3258,7 +3261,7 @@ public partial class Game
     /// UI one: a player who turns UI volume down is silencing menu chrome, not the enemy's tells.
     void ShowBanner(string text, bool enemy, string cue = null)
     {
-        BannerText = text; BannerEnemy = enemy; BannerSub = null;
+        BannerText = text; BannerEnemy = enemy; BannerSub = null; MarchNews(text);
         BannerMax = BannerTimer = 1.2f;
         // The DEFAULT is the round-change announce FOR THAT SIDE, not one shared announce: an
         // unlabelled enemy banner is still the opponent speaking, and must not sound like the
@@ -4602,6 +4605,7 @@ public partial class Game
         // animation that never completes returns below, so a guard placed after it (or inside
         // UpdateEnemy) could never see that half of the deadlock. See EnemyStallGuard.
         if (Phase == Phase.EnemyTurn) EnemyStallGuard();
+        MarchWatch();       // Game.March.cs
 
         // advance animation queue — but NEVER while the codex is open (FUL-2: BeginCodex clears
         // Paused for the overlay, which let queued enemy ShotAnims resolve while the player read
@@ -5264,6 +5268,7 @@ public partial class Game
 
         CheckPodActivation();
         if (_anims.Count > 0) return;   // a pod just activated — let the scatter play
+        if (MarchTick()) return;
 
         // clear the end-turn confirmation if anything changed (action taken / reselect)
         int sig = AlivePlayers().Sum(p => p.ActionsLeft) * 8 + (Selected != null ? Players.IndexOf(Selected) : 0);
@@ -5279,6 +5284,7 @@ public partial class Game
 
         RecomputeMoveCost();
         UpdateHoverAndAim();
+        MarchHover();
         HandlePlayerInput();
     }
 
@@ -5576,7 +5582,8 @@ public partial class Game
         if (Raylib.IsKeyPressed(KeyboardKey.Space) && HoverValid) { BoardAct(HoverX, HoverY); return; }
         if (KbCursor && Hud.MouseDelta() != Vector2.Zero) KbCursor = false;  // mouse takes back over (a PINNED pointer never moves)
 
-        if (Raylib.IsMouseButtonPressed(MouseButton.Right)) { ClearModes(); return; }
+        if (Raylib.IsMouseButtonPressed(MouseButton.Right)) { if (Targeting || !CancelMarch()) ClearModes(); return; }
+        if (Raylib.IsKeyPressed(KeyboardKey.I)) { PickSquad(); return; }
 
         if (Raylib.IsMouseButtonPressed(MouseButton.Left))
         {
@@ -5592,6 +5599,7 @@ public partial class Game
             if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { if (!Atlas.Tall) ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
+            if (Raylib.CheckCollisionPointRec(m, Hud.SquadChip)) { PickSquad(); return; }
             foreach (var c in Hud.RosterChips)
                 if (Raylib.CheckCollisionPointRec(m, c.rect)) { _autoCamManual = false; SelectUnit(c.unit); return; }
 
@@ -5618,6 +5626,7 @@ public partial class Game
             return;
         }
         if (hovered != null && hovered.Team == Team.Player) { SelectUnit(hovered); return; }
+        if (MarchClick(hx, hy)) return;
         if (hovered != null && hovered.Team == Team.Enemy && Selected != null &&
             Selected.CanAct && CanTarget(Selected, hovered)) { IssueShoot(hovered); return; }
         if (Selected != null && Selected.CanAct && MoveCost != null &&
@@ -5842,6 +5851,7 @@ public partial class Game
         if (!SettingsCardPhase(Phase)) return;
         if (Phase == Phase.Barracks && ArmoryMode && !_shopDone && !Paused) return;
         if (Targeting) ClearModes();
+        else if (CancelMarch()) { }
         else { Paused = !Paused; QuitArmed = false; }   // W5: closing the card disarms QUIT
     }
 
@@ -6001,14 +6011,14 @@ public partial class Game
         }
     }
 
-    void SelectUnit(Unit u) { if (u != null && u.Downed) return; /* FUL-7: a downed body is never selectable */ Selected = u; ClearModes(); Audio.Play("select"); }
+    void SelectUnit(Unit u) { if (u != null && u.Downed) return; /* FUL-7: a downed body is never selectable */ Selected = u; SquadPicked = false; ClearModes(); Audio.Play("select"); }
 
     void CycleSelection()
     {
         var actable = Players.Where(p => p.CanAct).ToList();
         if (actable.Count == 0) return;
         int idx = Selected != null ? actable.IndexOf(Selected) : -1;
-        Selected = actable[(idx + 1) % actable.Count];
+        Selected = actable[(idx + 1) % actable.Count]; SquadPicked = false;
         _autoCamManual = false;      // asking for the next soldier is asking to see them
         ClearModes();
         Audio.Play("select");
@@ -7140,7 +7150,8 @@ public partial class Game
 
     void RequestEndTurn()
     {
-        if (!EndTurnArmed && AlivePlayers().Any(p => p.CanAct)) { EndTurnArmed = true; return; }
+        if (MarchOn()) return;
+        if (!EndTurnArmed && AlivePlayers().Any(p => p.CanAct && !OnMarch(p))) { EndTurnArmed = true; return; }
         EndTurnArmed = false;
         EndPlayerTurn();
     }
@@ -7245,7 +7256,7 @@ public partial class Game
         // FUL-4: seal the wave's morale snapshot (the _podOrig pattern SetupMission uses for the
         // initial force) — one pod per wave, sized to what ACTUALLY landed under the cap.
         if (podded && added > 0) { _podOrig[_nextWavePod] = added; _nextWavePod++; }
-        if (added > 0) { Fx.AtPlace(() => Fx.PopText(Util.TileCenter(sign.x, sign.y) + new Vector2(0, -10), label, Pal.Foe, 20f)); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); }
+        if (added > 0) { Fx.AtPlace(() => Fx.PopText(Util.TileCenter(sign.x, sign.y) + new Vector2(0, -10), label, Pal.Foe, 20f)); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); MarchNews(label); }
         // C3: every mid-mission body, whatever spawned it, lands on this one counter. EnemiesStart
         // is the DEPLOY force only, so without this the report cannot tell a mission that beat six
         // hostiles from one that beat six and then six more.

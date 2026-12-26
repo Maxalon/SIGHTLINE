@@ -219,6 +219,7 @@ public static partial class View3D
     public static string LevelLine(Game g, int x, int y)
     {
         var gr = g.Grid;
+        if (g.MarchLine(x, y) is { } march) return march;
         if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return null;
         int h = gr.LevelAt(x, y); var s = g.Selected;
         if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}";
@@ -260,6 +261,6 @@ public static partial class View3D
         if (!g.HoverValid || !g.IsPlayerInteractive() || Targeting(g) || g.SeenUnitAt(g.HoverX, g.HoverY) != null) return;
         var s = LevelLine(g, g.HoverX, g.HoverY); if (s == null) return;
         var p = ToScreen(TileWorld(g.HoverX, g.HoverY, GroundY(g.Grid, g.HoverX, g.HoverY)), cam);
-        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.InTheWay(g.HoverX, g.HoverY) != null ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
+        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.InTheWay(g.HoverX, g.HoverY) != null ? Pal.Accent : g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
     }
 }

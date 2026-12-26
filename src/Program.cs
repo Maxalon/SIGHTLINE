@@ -1367,6 +1367,16 @@ public static class Program
             return;
         }
 
+        // SIGHTLINE_MARCHTEST=1 : orders to march, through the real Update.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHTEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "marchtest");
+            LoadGameFonts();
+            Console.WriteLine(Game.MarchSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         // SIGHTLINE_TOWERTEST=1 : act 2's towers: reach, sight and distance between floors, the picture, save and load.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TOWERTEST") == "1")
         {
