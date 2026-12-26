@@ -527,6 +527,10 @@ its last action is not enough to climb; before, it wandered off, for 36 turns in
 At heat 4 this section is worth +11.6 ±2.6 points (same slots), the opening -3.1 ±3.4, which is noise. What is left, -11.6 ±3.5, is the finale: as many campaigns
 reach mission 10 as in act 1, and fewer hold it. The one stuck mission in rows 1 and 3 is the same one on both heats: act 1's mission 2, DECAPITATE on the 18x11 board, slot 120118.
 
+**Nobody is walked past for ever** (`Game.LookAround`, `SIGHTLINE_LOOKAROUND=0`, 2026-12-26). A place was looked at from its middle only, always the same middle, so a squad that stood still in the street or in the corner of a room could be
+missed for ever: 15 of 1448 squads that stay where they landed (40 turns), 35 of 1267 that stand anywhere else (100 turns). Now, at the street door, they also go to where the squad came in, and from their second round on to as many places as it
+takes to see every tile of every floor. That is worked out from the board; where the squad is does not enter. One of a pod in a place is enough, and they go round a turret that stands in the way to a stair.
+
 *Since section 16 the rule above is that of the three-floor buildings of missions 1 and 2, and from four floors up of the way into the lobby.*
 
 ## 14. Why the finale was won, and what was changed

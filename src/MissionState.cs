@@ -71,7 +71,7 @@ public static class MissionState
     {
         (typeof(Game), "lever, set from the environment or by a test",
             "BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
-            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift BotTrail BotCork BotFight LoneMedic KeepLooking LastLook EarlyLook BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
+            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift BotTrail BotCork BotFight LoneMedic KeepLooking LastLook EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
@@ -107,6 +107,7 @@ public static class MissionState
         (typeof(Synergy), "table or lever", "All Lead"),
         (typeof(Specialist), "lever or table", "On Need Damage Armor Title _spread"),
         (typeof(Grid), "table", "Dirs8"),
+        (typeof(Dice), "probe", "Log"),
         (typeof(Biome), "table", "All"),
         (typeof(Util), "presentation dice, and where board pixels go while the decal sheet is drawn", "FxRng OnSheet"),
         (typeof(Util), "a self-test's clock", "ClockPin"),

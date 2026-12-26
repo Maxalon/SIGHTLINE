@@ -73,7 +73,7 @@ public partial class Game
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");
             if (Mission.TowersShut > shut) Fail($"{Mission.TowersShut - shut} towers could not be opened up");
             if ((Mission.TowersCleared - cleared) * 20 > boards) Fail($"{Mission.TowersCleared - cleared} floors had to be cleared on {boards} boards");
-            string force = TowerForce(Fail), wire = TowerWire(Fail), twins = OnOldMaps(() => TowerTwins(Fail)), roof = RoofTests(Fail), open = OpeningTests(Fail), look = OnOldMaps(() => LastLookTests(Fail)), edgeTests = FallTests(Fail);
+            string force = TowerForce(Fail), wire = TowerWire(Fail), twins = OnOldMaps(() => TowerTwins(Fail)) + ", " + DealtTwins(5000, 24, true, Fail), roof = RoofTests(Fail), open = OpeningTests(Fail), look = OnOldMaps(() => LastLookTests(Fail)) + ", " + LookAroundTests(Fail), edgeTests = FallTests(Fail);
             note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {lined} towers with two holes in line, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {force}, {twins}, {roof}, {edgeTests}"; note += ", " + climb + "; " + open + "; " + look;
         }
         catch (Exception e) { Fail($"threw: {e}"); }
@@ -232,10 +232,12 @@ public partial class Game
                 try { h.RestoreMission(snap, 2); } finally { Storeys.Tower = floors; }
                 loads++; if (up[i]) inside++; if (h.Enemies.Any(h.WireLive)) wires++;
                 if (h.MainSite?.Floors.Count() != floors || Atlas.Top != floors - 1) { fail($"{at}: loaded without its floors"); break; }
-                if (off) Storeys.Tower = 0;
+                bool used = h._run.CheckpointUsed; if (off) Storeys.Tower = 0;
                 for (int k = i; k < snaps.Count; k++)
                 {
                     if (k > i && !h.RunToCheckpoint(ref f2)) { fail($"{at}: loaded at {i} it ended early, at {k}"); break; }
+                    // sent in again after a wipe: this building was asked for by a switch, not by the run's act, so without the switch it is not built again
+                    if (off && h._run.CheckpointUsed != used) break;
                     h.MarkWritten(); turns++; if (k > i) h.CaptureMission();
                     if (h.RulesHash() != hashes[k]) { fail($"{at}: loaded at {i} it differs at {k}"); break; }
                 }
