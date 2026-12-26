@@ -21479,3 +21479,29 @@ The three starting slots that still never ended (act 1 700238 heat 4 and 800077 
 `SIGHTLINE_BOTCORK=0` restores the old bot; UNSTICKTEST has three stages that fail without the fix. All three slots end now. 160 pairs a cell: act 1 heat 4 108 to 108 wins (1 campaign differs), act 2 heat 0 138 to 140 (8),
 act 1 heat 8 28 to 28 (2) and act 2 heat 8 22 to 23 (6). The heat 8 cells had one stalemate each and have none.
 **By reading the code only:** a person does not get stuck there, they walk round or carry on. [E] does pick the tile to lay a body on by itself and may take the doorway. **Not run:** greedy, sloppy, the random build.
+
+## THE MAP OFFERS A CHOICE (2026-12-26, base `2a646e95`)
+
+The second newcomer had one way on at most steps and DEFEND three times in six missions. The first was ordinary, the second rare (5.5% of roads). 3,000 maps an act, 40 random roads each (`SIGHTLINE_MAPCHOICE=3000` prints it), act 1 / act 2:
+
+| | before | after |
+|---|---|---|
+| steps with one way on (the step to the boss not counted) | 61.1 / 61.1% | 2.8 / 2.8% |
+| steps where task or kind of mission differs | 37.9 / 38.0% | 97.1 / 97.1% |
+| roads with the same task twice running | 67 / 65% | 1.1 / 1.1% |
+| same task three times in the first six fights | 22 / 22% | 6.9 / 6.4% |
+| ELITEs, PITCHED missions, fights on a road | 1.45, 1.63, 9.23 | 1.48, 1.70, 9.45 |
+| maps with a road that avoids every ELITE and PITCHED mission | 13 / 14% | 0 |
+| act 2: first two buildings the same | 9.8% | 0 |
+
+`src/Run.MapRule.cs`: a node with one way on gets a second, tasks are dealt so that none follows itself, one column is all PITCHED or ELITE, act 2's ordinary floors come from one shuffle a campaign. Nodes, kinds, factions, prices and random draws are untouched.
+Somebody who always dodges meets fewer ELITEs than before (0.12 on their easiest road, 0.42 before); ELITE and PITCHED together 1.38 against 1.45. No new way leads to an EVENT: with those the bot had half a fight and 8% XP less.
+
+**Saves.** `Run.MapRule` is saved with the run; a file without it loads the map it had (SAVETEST, MAPCHOICETEST with a real old file). Never change what a number means: a new map rule is a new number. `SIGHTLINE_MAPRULE=0` gives new runs the old maps.
+
+**Balance,** n 320 pairs a row, slots 800000 and 810000, wins before to after: usual route act 1 heat 4 63.4 to 61.6% (-1.9 +-6.7), act 2 heat 0 80.6 to 84.1 (+3.4 +-5.6); random route 66.2 to 69.1 (+2.8 +-6.7) and 82.8 to 87.2 (+4.4 +-5.2).
+No shift shown, 5 points not excluded, and the rule was tuned on these slots, so they are no fresh sample. The base has no new roof finale.
+
+**Tests that changed:** MISSIONSAVETEST's staged fight is seed 22 (21 ends too early on the new maps); AIMARCHTEST samples 400 boards (over 800 the share is 6.6% on old maps, 7.1% on new, limit 10%); two groups of TOWERTEST stay on the old buildings their seeds were picked for.
+**Found:** about 4 of 48 staged tower fights play on differently after a save and a load, on old maps and new. ROADMAP 7e.
+**Not checked:** nobody played it by hand, so whether the choices feel like decisions is open.

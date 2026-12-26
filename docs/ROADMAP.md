@@ -59,7 +59,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:
             a soldier or the whole squad marches over several turns, 3 inputs a quiet turn instead of about 14 (TOWER 18, DEVLOG "THE MARCH").
             A second newcomer's 18 points are repaired, the squad queues at ladders (DEVLOG "RANDOM HANDS"). RECRUIT stays: a
-            bot that makes mistakes wins 35% of runs there (DEVLOG "IS A FIRST RUN TOO EASY?"). Next to measure: how often the map offers only one mission.
+            bot that makes mistakes wins 35% of runs there (DEVLOG "IS A FIRST RUN TOO EASY?"). The campaign map offers two or three ways on at 97%
+            of the steps, 39% before (DEVLOG "THE MAP OFFERS A CHOICE"). Next: a tower fight saved and loaded sometimes plays on differently (about 4 of 48
+            staged); in towers the last pod sometimes does not find a squad that stands still.
             Left there: after the captive is freed reinforcements stop it nearly every turn; the finale's second try and the tip's own trigger
             were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. Act 2's finale is
             level with act 1's at the top: a cut relay shocks, three guards at most hold the relays (TOWER 19, DEVLOG "THE ROOF AT THE TOP"); nobody
