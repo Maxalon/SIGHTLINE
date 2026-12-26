@@ -13472,7 +13472,7 @@ public partial class Game
         watcher.Weapon = Weapon.Make(WeaponKind.Smg);
         foreach (var e in Enemies) { e.OnOverwatch = false; e.OwFocused = false; e.OwBrace = false; }
         int mox = mover.X, moy = mover.Y;
-        int agreeChecked = 0, lied = 0, missed = 0;
+        int agreeChecked = 0, lied = 0, missed = 0, held = 0;
         for (int pass = 0; pass < 2; pass++)                // pass 0 = FOCUSED lane, pass 1 = 360 watch
         {
             var livePl = AlivePlayers(); livePl.RemoveAll(q => q.Downed);
@@ -13500,13 +13500,16 @@ public partial class Game
                     bool reacts = _anims.OfType<ShotAnim>().Any(s => s.A == watcher && s.D == mover);
                     _anims.Clear();
                     agreeChecked++;
-                    if (covers && !reacts) lied++;          // a washed tile that draws nothing
+                    // the wash is about the ground: a shot held as hopeless is about who stands on it, and must BE hopeless
+                    if (covers && !reacts && HoldsFire(watcher, mover)) held++;
+                    else if (covers && !reacts) lied++;     // a washed tile that draws nothing
                     if (!covers && reacts) missed++;        // a reaction on unwashed ground
                 }
         }
         mover.X = mox; mover.Y = moy; mover.SyncPos();
         if (agreeChecked < 200) fails.Add($"vacuousTruthLeg({agreeChecked})");
         if (lied > 0) fails.Add($"washLies={lied}/{agreeChecked}");
+        if (held * 20 > agreeChecked) fails.Add($"heldTooOften={held}/{agreeChecked}");
         if (missed > 0) fails.Add($"washMisses={missed}/{agreeChecked}");
 
         // ---- (d) CENSUS: the marked fraction of the board falls with lane selection ------------

@@ -3654,9 +3654,9 @@ public partial class Game
             if (w.OwFocused && !InOwCone(w, mover.X, mover.Y)) continue;
             // overwatch reaction aim: base -10. What the watcher's upgrades add (REFLEXES, GUARDIAN)
             // is Stat.ReactAim, added in Combat.Resolve.
-            int reactMod = (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
+            int reactMod = ReactMod(w);
             // hopeless: either side holds fire and keeps the watch
-            if (Combat.ReactFloor > 0 && Combat.ReactChance(Grid, w, mover, reactMod) < Combat.ReactFloor) continue;
+            if (HoldsFire(w, mover)) continue;
             // 4.4 (review M1): a player's overwatch shot is still a shot — it reveals the
             // squad. No actor -> no ambush bonus on a reaction (it already has its own mod).
             // W10 SUPPRESSOR: the reaction is a firing site too — thread the mover through as the
@@ -6749,7 +6749,7 @@ public partial class Game
     ///
     /// WHAT IT DELIBERATELY LEAVES TO THE CALLER: the watcher's own liveness (Alive / Active /
     /// OnOverwatch / Ammo / ReactedThisTurn), because the four call sites legitimately differ on
-    /// it, and CanTarget's caged-VIP rule, which is a fact about the MOVER, not about the ground.
+    /// it, CanTarget's caged-VIP rule and HoldsFire, which are facts about the MOVER, not about the ground.
     public bool WatchCovers(Unit w, int x, int y)
     {
         if (w == null || w.Weapon == null) return false;
@@ -6758,6 +6758,10 @@ public partial class Game
         if (w.OwFocused && !InOwCone(w, x, y)) return false;
         return true;
     }
+
+    static int ReactMod(Unit w) => (w.LaneAim ? 0 : -10) + (w.OwFocused ? Combat.FocusOwAim : 0);   // COUNTERPLAY: braced kill-lane aim
+    /// A watcher with next to no chance against this mover holds fire and keeps the watch.
+    bool HoldsFire(Unit w, Unit mover) => Combat.ReactFloor > 0 && Combat.ReactChance(Grid, w, mover, ReactMod(w)) < Combat.ReactFloor;
 
     /// The cone test with an EXPLICIT origin + direction (W2: shared by InOwCone and the
     /// autopilot's FOCUS probe, which must test a candidate cone BEFORE committing OwDir).
