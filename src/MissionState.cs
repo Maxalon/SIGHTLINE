@@ -90,7 +90,7 @@ public static class MissionState
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
         (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
         (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
-            "BenchBonds BoonEvery MaxMissions SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst RankTrack"),
+            "BenchBonds BoonEvery MaxMissions NewMapRule SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst RankTrack"),
         (typeof(ContractDef), "table or lever", "All IronRecruits SpearMen"),
         (typeof(Run), "table", "Ranks RankShort KillReq FreePool"),
         (typeof(Vision), "the scan layer's switch, set at launch", "Enabled"),

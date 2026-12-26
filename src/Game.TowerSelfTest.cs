@@ -73,7 +73,7 @@ public partial class Game
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");
             if (Mission.TowersShut > shut) Fail($"{Mission.TowersShut - shut} towers could not be opened up");
             if ((Mission.TowersCleared - cleared) * 20 > boards) Fail($"{Mission.TowersCleared - cleared} floors had to be cleared on {boards} boards");
-            string force = TowerForce(Fail), wire = TowerWire(Fail), twins = TowerTwins(Fail), roof = RoofTests(Fail), open = OpeningTests(Fail), look = LastLookTests(Fail), edgeTests = FallTests(Fail);
+            string force = TowerForce(Fail), wire = TowerWire(Fail), twins = OnOldMaps(() => TowerTwins(Fail)), roof = RoofTests(Fail), open = OpeningTests(Fail), look = OnOldMaps(() => LastLookTests(Fail)), edgeTests = FallTests(Fail);
             note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {lined} towers with two holes in line, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {force}, {twins}, {roof}, {edgeTests}"; note += ", " + climb + "; " + open + "; " + look;
         }
         catch (Exception e) { Fail($"threw: {e}"); }
@@ -200,6 +200,13 @@ public partial class Game
             if (View3D.SectionAt(c) != f) fail($"{at}: the row of floor {f} is not where it is drawn");
         }
         View3D.FloorPin = -1; Vision.Enabled = true;
+    }
+
+    /// Fights staged on seeds that were picked for their building: they stay in the building they were picked for.
+    static string OnOldMaps(Func<string> test)
+    {
+        int rule = Run.NewMapRule; Run.NewMapRule = 0;
+        try { return test(); } finally { Run.NewMapRule = rule; }
     }
 
     /// Whole missions in towers, saved at every turn; some of the saves loaded into a game that was playing something

@@ -5817,7 +5817,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // P1: routes are a DARK CASING plus a coloured core, so a stroke reads as a road cut
         // through the terrain rather than a 1px hairline lost in it. The route you can take
         // also gets a direction chevron at its midpoint.
-        foreach (var a in run.Map)
+        // Yours are drawn last: ways cross at their middle, where the chevron is.
+        foreach (var a in run.Map.OrderBy(a => a.Id == cur?.Id ? 1 : 0))
             foreach (var nid in a.Next)
             {
                 var b = run.Map[nid];

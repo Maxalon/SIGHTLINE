@@ -252,7 +252,7 @@ public partial class Game
             string Where(Game g) => $"{g.Phase} m{g._run?.Mission} t{g._turnCount}";
 
             // QUIT AND CONTINUE, on the path the menu takes
-            var live = Live(5, 21);
+            var live = Live(5, 22);
             ulong h1 = Written(live, 1, false); string stage = $"m5 map {live._run.MapSeed} {live.Objective} {h1:x8}";
             Must(File.Exists(ms), "no snapshot at the first turn");
             byte[] run0 = File.ReadAllBytes(sp);
@@ -279,7 +279,7 @@ public partial class Game
             // AN ORDER GIVEN STAYS GIVEN: every settled order is on disk, with or without an animation, and
             // closing the window mid-shot lets the shot land first
             {
-                var o = Live(5, 21); Written(o, 1, false); byte[] fresh = File.ReadAllBytes(ms); int fr = 0;
+                var o = Live(5, 22); Written(o, 1, false); byte[] fresh = File.ReadAllBytes(ms); int fr = 0;
                 Must(o.RunToCheckpoint(ref fr, orders: true) && !o._checkpointDue, "stage: the bot gave no order");
                 o.CheckpointIfDue(); ulong acted = o.RulesHash();
                 Must(!File.ReadAllBytes(ms).AsSpan().SequenceEqual(fresh), "an order was not written");
@@ -293,7 +293,7 @@ public partial class Game
                 byte[] mid = File.ReadAllBytes(ms); o.BeginAudition(); o.SettleForQuit();       // behind AUDIO CHECK, which holds the fight still
                 Must(o._anims.Count == 0 && !File.ReadAllBytes(ms).AsSpan().SequenceEqual(mid), "closing the window mid-order took it back");
                 {   // who is still walking when the window closes sees what is on the way, as with the window open
-                    bool scan = Vision.Enabled; o = Live(5, 21); o.AutoPlay = false; Vision.Enabled = true; int differs = 0, tried = 0;
+                    bool scan = Vision.Enabled; o = Live(5, 22); o.AutoPlay = false; Vision.Enabled = true; int differs = 0, tried = 0;
                     var w = o.Players.First(p => p.CanAct && !p.IsVip); var from = (w.X, w.Y); o.Selected = w; o.RecomputeMoveCost(); var c = o.MoveCost;
                     var far = new List<(int x, int y)>(); for (int x = 0; x < c.GetLength(0); x++) for (int y = 0; y < c.GetLength(1); y++) if (c[x, y] > w.MoveBudget) far.Add((x, y));
                     ulong Seen(Action<Game> walk, (int x, int y) to)
@@ -308,7 +308,7 @@ public partial class Game
                     }
                     Must(differs > 0, $"stage: none of {tried} walks sees anything on the way"); Vision.Enabled = scan;
                 }
-                live = Live(5, 21); ulong again = Written(live, 3, true); Must(again != 0, "stage: mission over before turn 3");
+                live = Live(5, 22); ulong again = Written(live, 3, true); Must(again != 0, "stage: mission over before turn 3");
             }
             // the turn moves on, the menu with it, until somebody has acted and nothing has been written yet
             live._turnCount++; Must(live.QuitWarning.Contains("restarts from its start"), "the quit card promises a turn that is not on disk"); live._turnCount--;
