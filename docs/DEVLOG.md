@@ -21468,3 +21468,14 @@ Pooled over all slots: heat 4 76.7 against 80.9, heat 6 71.8 against 71.1. Runs 
 **Act 2's columns in the reference table are too low from heat 4 up since this change.**
 
 **Not checked:** nobody played it by hand; the bots cut when they can and do not plan with the shock; heats 2, 5 and 7, the random build and greedy. Three starting slots still got stuck, none in a finale (ROADMAP 7e).
+
+## A BODY IN THE WAY (2026-12-26, base `6d8bcfc0`, bots only)
+
+The three starting slots that still never ended (act 1 700238 heat 4 and 800077 heat 6 and 8, act 2 700072 heat 8) had one theme, a downed comrade on the way, and the bot was at fault each time:
+
+- It lifted the body out of the only gap, laid it down in the same gap and lifted it again, every turn. Now it carries the body on until laying it down shuts nobody out.
+- The scout's route map did not know about bodies, so the last soldier standing stood still before one. Now he walks round, or lifts it if there is no way round.
+
+`SIGHTLINE_BOTCORK=0` restores the old bot; UNSTICKTEST has three stages that fail without the fix. All three slots end now. 160 pairs a cell: act 1 heat 4 108 to 108 wins (1 campaign differs), act 2 heat 0 138 to 140 (8),
+act 1 heat 8 28 to 28 (2) and act 2 heat 8 22 to 23 (6). The heat 8 cells had one stalemate each and have none.
+**By reading the code only:** a person does not get stuck there, they walk round or carry on. [E] does pick the tile to lay a body on by itself and may take the doorway. **Not run:** greedy, sloppy, the random build.

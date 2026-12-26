@@ -63,7 +63,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             Left there: after the captive is freed reinforcements stop it nearly every turn; the finale's second try and the tip's own trigger
             were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. Act 2's finale is
             level with act 1's at the top: a cut relay shocks, three guards at most hold the relays (TOWER 19, DEVLOG "THE ROOF AT THE TOP"); nobody
-            has played it by hand. Next: campaigns that still get stuck (act 1 slots 700238 heat 4 and 800077 heat 6 and 8, act 2 slot 700072 heat 8).
+            has played it by hand. The three starting slots that
+            still got stuck are mended, a bot fault (DEVLOG "A BODY IN THE WAY"). Left: [E] lays a carried body on a tile of its own choice, a doorway too.
             Small things by hand: the camera glides once by itself.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
