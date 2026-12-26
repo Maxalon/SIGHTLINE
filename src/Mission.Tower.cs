@@ -274,11 +274,11 @@ public static partial class Mission
     };
 
     /// Which decks a tower is made of, from the ground up.
-    static List<Deck> Decks(int key, int n, bool finale = false, bool task = true)
+    static List<Deck> Decks(int key, int n, bool finale = false, bool task = true, List<Deck> dealt = null)
     {
         // three floors: the strongroom if there is something to fetch, else one with a hole, where the lobby and the floor over it fight each other
-        if (n < 4) return new() { Lobby, task ? Vault : Middles.Where(Holed).OrderBy(d => Util.Hash3(key, 0x3DEC, d.Name.Length)).First(), Storeys.NearPad ? RoofPad : Roof };
-        var mid = Enumerable.Range(0, Middles.Length).OrderBy(i => Util.Hash3(key, 0x3DEC, i)).Take(Math.Max(1, n - 3)).Select(i => Middles[i]).ToList();
+        if (n < 4) return new() { Lobby, task ? Vault : dealt?[0] ?? Middles.Where(Holed).OrderBy(d => Util.Hash3(key, 0x3DEC, d.Name.Length)).First(), Storeys.NearPad ? RoofPad : Roof };
+        var mid = dealt ?? Enumerable.Range(0, Middles.Length).OrderBy(i => Util.Hash3(key, 0x3DEC, i)).Take(Math.Max(1, n - 3)).Select(i => Middles[i]).ToList();
         // a hole is worth something with a floor to look down on, so one with a hole goes over one without
         for (int i = 1; i < mid.Count; i++) if (Holed(mid[i - 1]) && !Holed(mid[i])) (mid[i - 1], mid[i]) = (mid[i], mid[i - 1]);
         var all = new List<Deck> { Lobby }; all.AddRange(mid); all.Add(Vault); all.Add(finale ? Helideck : Storeys.NearPad ? RoofPad : Roof);
@@ -296,12 +296,30 @@ public static partial class Mission
     }
     static bool Holed(Deck d) => d.Rooms.Any(r => r.Contains('~') || r.Contains(':'));
 
-    /// The whole building: the ground floor, with every other floor hanging on it. Pure, so CONTINUE builds it again.
-    public static List<Site> PlanTower(int seed, int mission, Objective obj, int n, bool redeploy = false)
+    static int TowerKey(int seed, int mission, bool redeploy) => (int)(Util.Hash3(seed, mission, redeploy ? 0x70B : 0x70A) & 0x7fffffff);
+    static List<Deck> TowerDecks(int seed, int mission, Objective obj, int n, bool redeploy, int rule) =>
+        Decks(TowerKey(seed, mission, redeploy), n, mission >= Run.MaxMissions, obj is not (Objective.Eliminate or Objective.Decapitate), rule > 0 ? DealtDecks(seed, mission, n, redeploy) : null);
+    /// The ordinary floors of a building under Run.MapRule 1. The campaign shuffles the five once, and every mission starts two further
+    /// on, so the next building has other ones and mostly shares none; a second try starts one further on. Of the two with a
+    /// hole that a building of three floors may have, mission 2 gets the one that neither mission 1 had nor mission 3 will have.
+    static List<Deck> DealtDecks(int seed, int mission, int n, bool redeploy)
     {
-        int key = (int)(Util.Hash3(seed, mission, redeploy ? 0x70B : 0x70A) & 0x7fffffff);
+        var five = Enumerable.Range(0, Middles.Length).OrderBy(i => Util.Hash3(seed, 0x3DEF, i)).Select(i => Middles[i]).ToList();
+        Deck At(int i) => five[(i + (redeploy ? 1 : 0)) % five.Count];
+        if (n >= 4) return Enumerable.Range(0, Math.Max(1, n - 3)).Select(i => At(2 * mission + i)).ToList();
+        var holed = five.Where(Holed).OrderBy(d => d == five[2 * TowerFrom % five.Count] ? 0 : 1).ToList();
+        return new() { holed[mission == 1 != redeploy ? 0 : ^1] };
+    }
+    /// The floors of a mission's building by name, from the ground up; null where it has none.
+    public static string[] TowerFloorNames(int seed, int mission, Objective obj, int act, int rule, bool redeploy = false) =>
+        TowerFloors(mission, obj, seed, act) is > 0 and var n ? TowerDecks(seed, mission, obj, n, redeploy, rule).Select(d => d.Name).ToArray() : null;
+
+    /// The whole building: the ground floor, with every other floor hanging on it. Pure, so CONTINUE builds it again.
+    public static List<Site> PlanTower(int seed, int mission, Objective obj, int n, bool redeploy = false, int? rule = null)
+    {
+        int key = TowerKey(seed, mission, redeploy);
         int turn = (int)(Util.Hash3(key, 0xF11B, 0) & 1);
-        var decks = Decks(key, n, mission >= Run.MaxMissions, obj is not (Objective.Eliminate or Objective.Decapitate)); n = decks.Count;
+        var decks = TowerDecks(seed, mission, obj, n, redeploy, rule ?? Run.NewMapRule); n = decks.Count;
         _raised.Clear(); var floors = new List<Site>(); var rungs = Rungs(n, turn);
         for (int f = 0; f < n; f++)
         {

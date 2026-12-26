@@ -809,7 +809,8 @@ public partial class Run
     /// Build the campaign DAG deterministically from a seed: MaxMissions columns
     /// (mission 1 = single START, last = single BOSS, middles 2-3 nodes), each
     /// node wired to 1-2 nodes in the next column with a connectivity fix-up so
-    /// every node is reachable and every non-boss node leads onward.
+    /// every node is reachable and every non-boss node leads onward. Then MapRule (src/Run.MapRule.cs)
+    /// adds ways and deals the tasks again.
     public void GenerateMap(int seed)
     {
         Map.Clear();
@@ -934,6 +935,8 @@ public partial class Run
                 }
         }
 
+        if (MapRule > 0) { AddWays(seed, byCol); DealTasks(seed, anchorCol); }      // draw-free (src/Run.MapRule.cs)
+
         // SIGNAL W5 — FINALE KIT: stamp the Boss node's faction (overriding the deliberate None
         // above) so the capstone is one of three DISTINCT kits — the stamp activates the faction's
         // combat warp AND routes the m6 rank-and-file through FactionRoster, and Mission.SpawnEnemies
@@ -946,7 +949,7 @@ public partial class Run
         uint kh = (uint)seed;
         kh ^= kh >> 16; kh *= 0x45d9f3bu; kh ^= kh >> 16; kh *= 0x45d9f3bu; kh ^= kh >> 16;
         StampFinaleKit(facPool[kh % (uint)facPool.Length]);
-        foreach (var n in Map) n.Answers = Answers.For(seed, n);      // draw-free
+        foreach (var n in Map) n.Answers = Answers.For(seed, n, MapRule > 0 ? 3 : 2);      // draw-free
     }
 
     /// SIGNAL W5 — stamp the campaign FINALE KIT: the single Boss node (always the map's last node,
@@ -1427,6 +1430,7 @@ public partial class Run
         BoonOffer.Clear();
         Contract = Contract.None; // contract is set from the draft in StartMission (default STANDARD)
         // generate the branching campaign map and seat the squad at its START node
+        MapRule = NewMapRule;
         MapSeed = Util.RandInt(1, int.MaxValue - 1);
         GenerateMap(MapSeed);
         MapPos = 0;

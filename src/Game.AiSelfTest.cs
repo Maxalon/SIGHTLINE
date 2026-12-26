@@ -189,8 +189,9 @@ public partial class Game
             (int n, int still, double closed, string held) Far(bool on)
             {
                 Ai.March = on; int n = 0, still = 0; double closed = 0; var held = new System.Text.StringBuilder();
-                // 100 boards: guards hold their distance or start nearer, and missions 3 to 6 field fewer, so few acts are far ones
-                PlanCensus(100, false, (g, e, p) =>
+                // 400 boards: guards hold their distance or start nearer, and missions 3 to 6 field fewer, so few acts are far ones.
+                // At 100 the share that stands still was 7 of 69 on one set of maps; over 800 it is 7% on the old maps and the new.
+                PlanCensus(400, false, (g, e, p) =>
                 {
                     var (x, y) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
                     if (Ai.HoldsDistance(e)) { held.Append($"{x},{y};"); return; }

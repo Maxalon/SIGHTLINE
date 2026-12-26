@@ -711,6 +711,8 @@ public static class Program
         string forkPricesEnv = Environment.GetEnvironmentVariable("SIGHTLINE_FORKPRICES");
         if (forkPricesEnv == "0") Run.SetForkPrices(false);
         else if (forkPricesEnv == "1") Run.SetForkPrices(true);
+        // SIGHTLINE_MAPRULE=0 : new campaigns get the maps and act 2 buildings of before Run.MapRule 1 (src/Run.MapRule.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MAPRULE") == "0") Run.NewMapRule = 0;
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK
         // PAYS, which P21 named and could not cover. =1 restores the pre-milestone-5 ORDERING of
         // the SUPPLY/RECON card's full squad heal: it lands BEFORE Run.DebriefSurvivors' fresh-wound
@@ -979,6 +981,20 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EXPOSURETEST") == "1")
         {
             Console.WriteLine(Game.ExposureSelfTest());
+            return;
+        }
+
+        // SIGHTLINE_MAPCHOICE=<seeds> : what the campaign map offers, measured on that many maps an act (src/Run.Choice.cs). No window.
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MAPCHOICE"), out int choiceSeeds) && choiceSeeds > 0)
+        {
+            Console.WriteLine(MapChoice.Report(choiceSeeds));
+            return;
+        }
+
+        // SIGHTLINE_MAPCHOICETEST=1 : the map offers a choice, its tasks and buildings vary, and an old save keeps its old map. No window.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MAPCHOICETEST") == "1")
+        {
+            Console.WriteLine(MapChoice.SelfTest());
             return;
         }
 
