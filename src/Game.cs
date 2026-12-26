@@ -7440,7 +7440,7 @@ public partial class Game
         MaybeWaveTelegraph();
         CountHold();
         WardFalls();
-        CountQuiet();
+        CountQuiet(); ClimbOpen();
         MaybeWithdrawalTrickle();   // B3: the withdrawal is opposed once the asset is reached
         _checkpointDue = true;
     }

@@ -53,6 +53,23 @@ public partial class Game
     /// In hit points: what the search player pays for such a tile.
     float WirePrice => BotDoor == BotWay.Plan ? WireDmg : WireRound ? 400f : 0f;
 
+    // ── steps on a floor (src/Game.LastLook.cs) ──
+    /// What a bot does when it hears somebody on its own floor or the next one. Ignore: goes on with its task (the default). Usual: always stops,
+    /// reloads and holds a watch. Random: one of the two, by a hash of the mission.
+    public static BotWay BotHeard = BotWay.Ignore;
+    const int HoldTurns = 5;                        // in a row; then it goes on, or a pod of turrets would hold it for ever
+    int _held, _heldTurn = -9;
+    bool HoldForHeard(Unit u)
+    {
+        if (BotHeard == BotWay.Ignore || !_looking || _heard.Count == 0 || u.IsVip || u.Carrying != null) return false;
+        if (BotHeard == BotWay.Random && (Util.Hash3(_run?.MapSeed ?? 0, _run?.Mission ?? 0, 6007) & 1) == 0) return false;
+        int f = Grid.FloorAt(u.X); if (!_heard.Any(h => Math.Abs(h - f) <= 1) || FirstTargetFor(u) != null) return false;
+        if (_heldTurn != _turnCount) { _held = _heldTurn == _turnCount - 1 ? _held + 1 : 1; _heldTurn = _turnCount; }
+        if (_held > HoldTurns) return false;
+        if (u.Ammo < u.Weapon.Clip) { DoReload(); return true; }
+        DoOverwatch(); return !u.CanAct;
+    }
+
     // ── the count ──
     string _wireCase = "case -";
     /// Telemetry, once a player turn. The first turn on which a live wire lies on the shortest way of the soldier who is

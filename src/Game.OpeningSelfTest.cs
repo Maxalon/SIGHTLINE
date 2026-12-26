@@ -47,7 +47,7 @@ public partial class Game
     /// floor and never a tile, and a save made while they look plays on the same.
     static string LastLookTests(Action<string> fail)
     {
-        var was = (LastLook, Storeys.Tower, Storeys.Act2, BoardCurve); int found = 0, cases = 0, loads = 0, sumTurns = 0;
+        var was = (LastLook, EarlyLook, Storeys.Tower, Storeys.Act2, BoardCurve); int found = 0, cases = 0, loads = 0, sumTurns = 0;
         try
         {
             Storeys.Act2 = false; BoardCurve = false;
@@ -61,17 +61,18 @@ public partial class Game
                 return g;
             }
             bool Turn(Game g) { if (g.Phase != Phase.PlayerTurn) return false; g.EndPlayerTurn(); for (int i = 0; i < 20000; i++) { g.Update(1f / 60f); if (g.Phase == Phase.PlayerTurn && g._anims.Count == 0) return true; if (g.Phase is not (Phase.PlayerTurn or Phase.EnemyTurn)) return false; } return false; }
-            foreach (var (floors, obj, seed) in new[] { (3, Objective.Eliminate, 1), (4, Objective.Eliminate, 2), (5, Objective.Eliminate, 7), (6, Objective.Eliminate, 4), (5, Objective.Decapitate, 5), (4, Objective.Hack, 6) })
+            foreach (var (floors, obj, seed, early) in new[] { (3, Objective.Eliminate, 1, true), (3, Objective.Hack, 6, true), (4, Objective.Eliminate, 2, true), (5, Objective.Eliminate, 7, true), (6, Objective.Eliminate, 4, true), (5, Objective.Decapitate, 5, true), (4, Objective.Hack, 6, true),
+                (5, Objective.Eliminate, 7, false), (4, Objective.Hack, 6, false) })
             {
-                string at = $"look {obj} x{floors}"; bool rule = obj == Objective.Eliminate; cases++;
+                string at = $"look {obj} x{floors}{(early ? "" : " old")}"; EarlyLook = early; bool soon = early && floors >= 4, rule = obj == Objective.Eliminate; int wait = soon ? 1 : QuietTurns; cases++;
                 var g = Stage(floors, obj, seed, true); if (g.MainSite is not { Tower: true }) { fail($"{at}: no tower"); continue; }
                 if (g.Enemies.Count(e => e.Alive) * 2 > g.Enemies.Count) { fail($"{at}: more than half the force is one pod"); continue; }
                 var left = g.Enemies.Where(e => e.Alive).ToList(); var home = left.Select(e => (e.X, e.Y)).ToList(); byte[] save = null; ulong hash = 0; int met = -1, set = -1; bool heard = false;
                 for (int k = 0; k < 40 && met < 0 && Turn(g); k++)
                 {
-                    if (g._looking && set < 0) { set = k; if (g._quiet < QuietTurns) fail($"{at}: they set out after {g._quiet} quiet turns"); }
+                    if (g._looking && set < 0) { set = k; if (g._quiet < wait) fail($"{at}: they set out after {g._quiet} quiet turns"); }
                     if (!g.HeardOn.All(f => g.Enemies.Any(e => e.Alive && g.Grid.FloorAt(e.X) == f))) fail($"{at}: steps on a floor with nobody on it");
-                    if (g._looking && g._quiet >= QuietTurns && g.HeardOn.Count == 0) fail($"{at}: they walk and nobody hears them");
+                    if (g._looking && g._quiet >= wait && g.HeardOn.Count == 0) fail($"{at}: they walk and nobody hears them");
                     if (g._quiet == 0 && g.HeardOn.Count > 0) fail($"{at}: steps while somebody is in sight");
                     if (g._looking && k == set + 1) { g.MarkWritten(); save = g.CaptureMission(); hash = g.RulesHash(); }
                     if (left.Any(e => e.Alive && e.Active) || set >= 0 && left.Any(e => e.Alive && g.SquadSeesTile(e.X, e.Y))) met = k;
@@ -90,9 +91,31 @@ public partial class Game
                 g = Stage(floors, obj, seed, false); left = g.Enemies.Where(e => e.Alive).ToList(); home = left.Select(e => (e.X, e.Y)).ToList();
                 for (int k = 0; k < 12 && Turn(g); k++) ; if (g._looking || g.HeardOn.Count > 0) fail($"{at}: SIGHTLINE_LASTLOOK=0 does nothing");
             }
+            // the whole force, unhurt: hidden, nobody comes; known, everybody does who may walk, but the pod of the target
+            EarlyLook = true;
+            foreach (var obj in new[] { Objective.Eliminate, Objective.Decapitate })
+            {
+                LastLook = true; Storeys.Tower = 5; var g = new Game().TwinStart(new TwinCase { Obj = obj, Mission = 5, W = Mission.TowerBoardW, H = Mission.TowerBoardH, Seed = 731, Tough = 90 }); g.AutoPlay = false;
+                if (!g.SquadConcealed) fail($"look {obj}: vacuous, nobody is hidden");
+                for (int k = 0; k < 3 && g.SquadConcealed && Turn(g); k++) if (g._looking && g.SquadConcealed) fail($"look {obj}: they come for a squad nobody knows of");
+                g.SquadConcealed = false; int low = g.Enemies.OrderBy(e => g.Grid.FloorAt(e.X)).First().PodId; foreach (var e in g.Enemies) if (e.PodId == low) { e.Hp = 0; e.Alive = false; }     // whoever walks the lobby is dealt with
+                for (int k = 0; k < 12 && !g._looking && Turn(g); k++) ;
+                if (!g._looking) { fail($"look {obj}: the whole force stays where it is"); continue; }
+                foreach (var (pod, b) in g._beats) if (b.Holds != (g.HasHvt && g.Hvt.PodId == pod)) fail($"look {obj}: pod {pod} {(b.Holds ? "stays" : "leaves its target")}");
+                // they hold the building, not the lobby, until few are left and it stays quiet: set by hand, so that no fight decides it
+                bool Lobby() => g._beats.Values.Any(b => !b.Holds && b.Points.Any(q => g.Grid.FloorAt(q.x) == 0));
+                g = new Game().TwinStart(new TwinCase { Obj = obj, Mission = 5, W = Mission.TowerBoardW, H = Mission.TowerBoardH, Seed = 731, Tough = 90 }); g.AutoPlay = false; g.SquadConcealed = false;
+                foreach (var e in g.Enemies) (e.X, e.Y) = g.MainSite.Floors.Last().Seat;      // out of everybody's sight
+                g._quiet = 9; g.CountQuiet(); if (!g._looking || g._toStreet || Lobby()) fail($"look {obj}: a whole force comes down to the lobby");
+                int keep = g.HasHvt ? g.Hvt.PodId : -1, walker = g.Enemies.First(e => e.PodId != keep).PodId;
+                foreach (var e in g.Enemies.Where(e => e.PodId != walker).Concat(g.Enemies.Where(e => e.PodId == walker).Skip(1)).Where(e => !(g.HasHvt && e == g.Hvt)).ToList())
+                    if (g.Enemies.Count(o => o.Alive) * 2 > g.Enemies.Count) { e.Hp = 0; e.Alive = false; }
+                g._quiet = 0; g.CountQuiet(); if (g._toStreet) fail($"look {obj}: the lobby is not left alone for {QuietTurns} turns");
+                g._quiet = QuietTurns; g.CountQuiet(); if (!g._toStreet || !Lobby()) fail($"look {obj}: the last ones do not come down to the lobby");
+            }
             if (loads < 4) fail($"vacuous: {loads} saves of a search");
         }
-        finally { (LastLook, Storeys.Tower, Storeys.Act2, BoardCurve) = was; }
+        finally { (LastLook, EarlyLook, Storeys.Tower, Storeys.Act2, BoardCurve) = was; }
         return $"last look: {found} of {cases} searches found a squad that stood still, after {sumTurns / Math.Max(1.0, found):0.0} turns, {loads} saves";
         static List<int> snapHeard(Game h) => h.Enemies.Where(e => e.Alive).Select(e => h.Grid.FloorAt(e.X)).Distinct().OrderBy(f => f).ToList();
     }

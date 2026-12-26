@@ -554,6 +554,8 @@ public static class Program
         // SIGHTLINE_LASTLOOK=0: in a tower the last hostiles stand at their posts until they are found (src/Game.LastLook.cs).
         // SIGHTLINE_BOTCLIMB=0: the scouting bot of before, who circles the lower floors.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTLOOK") == "0") Game.LastLook = false;
+        // SIGHTLINE_EARLYLOOK=0: from four floors up only the last ones come, as in the lower buildings. (docs/TOWER.md section 16)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_EARLYLOOK") == "0") Game.EarlyLook = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLIMB") == "0") Game.BotClimb = false;
         Acts.Door = Environment.GetEnvironmentVariable("SIGHTLINE_ACTDOOR") != "0";
         Acts.BotAct = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTACT"), out int botAct) && Acts.Known(botAct) ? botAct : 0;
@@ -590,6 +592,8 @@ public static class Program
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFGRACE"), out int roofGrace)) Game.RoofGrace = roofGrace;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PORTERSHOT") == "0") Storeys.PorterShoots = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPURSUIT") == "0") Storeys.PadPursuit = false;
+        // SIGHTLINE_BOTHEARD: what a bot does about steps on a floor near it (src/Game.BotTower.cs): ignore, usual, random.
+        if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTHEARD"), true, out Game.BotWay botHeard)) Game.BotHeard = botHeard;
         // SIGHTLINE_BOTDOOR: what a bot does about his wire (src/Game.BotTower.cs): plan, ignore, usual, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTDOOR"), true, out Game.BotWay botDoor)) Game.BotDoor = botDoor;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
