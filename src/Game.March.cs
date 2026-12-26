@@ -381,7 +381,7 @@ public partial class Game
         SeeFoes();                                          // a glimpse on the way is told once
         if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
         Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected;
-        Stats.Log(_turnCount, (int)Team.Player, "March stopped: " + why.ToLowerInvariant());
+        Stats.Log(_turnCount, (int)Team.Player, "March stopped: " + Players.Aggregate(why.ToLowerInvariant(), (t, u) => t.Replace(u.Name.ToLowerInvariant(), u.Name)));
     }
 
     // ══════════════════ what stops it ══════════════════

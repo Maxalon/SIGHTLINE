@@ -21356,3 +21356,22 @@ All sixteen things they misread were true or partly true. Repaired:
 (greedy and sloppy, 40 campaigns).
 
 **Not checked:** by eye the vent warning, the PRESSURE and REHAB cards, a reaction's line in the log; the long hand plays used a scratch build with tough soldiers.
+
+## THE MARCH (2026-12-26, program item 7e, base `c58d6193`)
+
+**Why.** Ten rules against the empty climb failed (TOWER 16, 17), and the newcomer's dull turns were nearly all walking. So the turns stay and the work in them goes.
+
+**What.** Click a tile out of reach, or a stair's arrow: that soldier is under orders. WHOLE SQUAD (`I`) and a click: everybody. END TURN reads MARCH ON and walks this turn's part. It stops by itself and says why.
+Rules and limits: TOWER 18. Code: `src/Game.March.cs`, `src/View3D.March.cs`. Test: `SIGHTLINE_MARCHTEST`. `I` was the last free letter key.
+
+**It is clicks only.** The same moves by hand end on the same board to the next random number (60 of 60). Bots never use it: 400 campaigns play as before, and 30 an act again after the last changes.
+
+**Counted by hand** (seed 5, five floors, STEAL): 46 inputs for three quiet turns without it, 10 of them misclicks, and one soldier on floor 2; 6 inputs for two turns with it, and four soldiers there.
+
+**Found by playing it, before the merge:**
+- A click just past the outline, meant as a move, sent the soldier off. An order now moves nobody until MARCH ON, and Esc takes it back.
+- The captive or a carrier could walk in front. They stay behind the foremost gun.
+- The squad could leave a downed soldier behind. It refuses and names them.
+- With a comrade at the foot of a stair the squad's order was dropped without a word. It goes.
+
+**Not checked:** boarding after a marched rescue; the finale's second try; the tip's own trigger; the wall refusal for a single soldier. While a hostile is in sight WHOLE SQUAD is refused, and the next click is an ordinary move.
