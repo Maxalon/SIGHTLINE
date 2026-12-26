@@ -247,14 +247,14 @@ public static class Codex
                 "Hands and blasts reach one level up or down, no further.");
             if (Storeys.Enabled) Add("UPSTAIRS", "A FLOOR",
                 "Some buildings have a second floor. It counts as level 2, with everything that height gives. UP by the stair inside or a ladder outside; DOWN the same way, or over " +
-                "the open side of the balcony. The floor stops sight, blasts and hands: windows and the balcony look out on the street, the stairwell looks down the stairs, nothing else sees through. " +
+                "the open side of the balcony. The floor stops sight, blasts and hands: windows and the balcony look out on the street, the stairwell looks down the stairs, nothing else sees through" + (Storeys.ThrowsNeedLine ? ", and a frag or a canister flies to another floor only where you can see there. " : ". ") +
                 "[PageUp] / [PageDown] choose the floor you look at.");
             if (Storeys.Enabled && KnowsTowers) Add("THE TOWER", Storeys.Opening ? "3-6 FLOORS" : "4-6 FLOORS",
                 "Every floor is two levels over the last. UP by the stair along the north wall (hidden), by the balcony ladder on the south front (exposed), or by a ladder under a hole in the floor above. " +
                 (Storeys.LongLadder ? "In a building of 4 floors or more, on floor 1 (and on floor 3 of six), the next balcony ladder hangs beside the one you came up: a few steps, and whoever is on that floor is then below you. " : "") +
                 (Storeys.Held ? "One pod holds the floor under the roof, one walks the lowest floors. " : "") +
                 (Storeys.Doorman ? "A way with a LIVE WIRE on it costs the first soldier who passes 3 hit points. " : "") +
-                "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other. A shot is heard much further along a floor than through one. " +
+                "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other" + (Storeys.ThrowsNeedLine ? ", and only there, or past the outside, does a frag or a canister fly to another floor. A BOMBARD's shells come down anywhere, after their warning" : "") + ". A shot is heard much further along a floor than through one. " +
                 "Reinforcements come up from the floor below you" + (Storeys.PadPursuit ? "; those who come after a freed captive land on the pad's floor too, in turn" : "") + ". The SECTION on the right shows all floors and who is on them: click a row to look there. " +
                 (Game.LastLook ? $"THE LAST ONES come looking where the task is to kill: with half of them dead and nobody in sight for {Game.QuietTurns} turns, those left walk the building floor by floor, and the section marks the floors where somebody is HEARD." : "") +
                 (Game.LastLook && Game.EarlyLook ? " FROM 4 FLOORS UP they do not wait to be the last: once the squad is known and a turn begins with nobody in sight, everybody who is not fighting comes, about a floor a turn. They stay off the ground floor until half of them are dead and it stays quiet. Whoever guards the target stays. Wait for them at a stair, or go up another way." : "") +
@@ -273,7 +273,7 @@ public static class Codex
             $"Cut a pod to half its spawn strength and the survivors BREAK: for {Game.RoutDuration} turns they flee, " +
             "drop overwatch and shoot wild, then rally. Finishing one pod beats winging two.");
         Add("PRESSURE", "CLOCK",
-            $"On camp-friendly objectives (Eliminate / Hack / Decapitate) turtling is taxed: {Game.PressureGrace} grace turns, " +
+            $"On camp-friendly objectives (Eliminate / Hack / Decapitate) turtling is taxed: {Game.PressureGrace} grace turns (in a tower one more for every floor above the ground), " +
             $"then enemy aim climbs +{Game.PressureAimPerRung} per rung{(Heat.On ? "" : $" (+{Game.PressureAimPerRung + 1} at heat 4+)")} every {Game.PressureStep} turns " +
             $"(max {Game.PressureMax} rungs), with reinforcements from rung 2. Advance.");
         Add("GRAZE", "SAFETY NET",
@@ -294,7 +294,7 @@ public static class Codex
             "to whoever it was rammed into. 1 action, does NOT end your turn.");
         Add("FRAG", "1 / MISSION",
             "Every soldier carries one. It cannot miss, hits everyone in a 3x3 and breaks low cover. It costs 1 action and it is the " +
-            "turn's attack: a soldier shoots OR throws, then may still move.");
+            "turn's attack: a soldier shoots OR throws, then may still move. It flies over cover and walls, but not through a floor.");
         Add("UTILITY ITEMS", "1 / MISSION",
             (Gear.Slots ? "From rank 2 a soldier has a second utility slot, issued with the class's own. A SINGLE charge per mission — the decision is when, not "
                         : "Every class carries one throwable with a SINGLE charge per mission — the decision is when, not ") +
@@ -563,15 +563,17 @@ public static class Codex
     {
         Objective.Eliminate  => "Destroy every hostile on the field.",
         Objective.Evac       => "Get all living soldiers into the extraction zone.",
-        Objective.Hack       => "Reach the terminal and hold it to hack it down (goes loud).",
+        Objective.Hack       => "Reach the terminal and hold it to hack it down (goes loud)." + TaskWayOut,
         Objective.Escort     => "Walk a fragile VIP to extraction alive — losing it fails the mission.",
-        Objective.Sabotage   => "Plant demolition charges on all three sites (goes loud).",
+        Objective.Sabotage   => "Plant demolition charges on all three sites (goes loud)." + TaskWayOut,
         Objective.Rescue     => Game.FailForward ? "Free the caged captive, then escort it to extraction. If it dies the mission fails: no pay, no doctrine. A second lost mission ends the run." : "Free the caged captive, then escort it to extraction.",
         Objective.Defend     => "Hold out for a set number of turns as reinforcement waves spawn.",
-        Objective.Decapitate => "Kill the marked high-value target; peel its bodyguards first.",
-        Objective.Steal      => "Grab the loot mid-field and carry it out through the extraction - pass it if you must.",
+        Objective.Decapitate => "Find the high-value target and kill it. It is marked once a soldier sees it; kill its bodyguards first.",
+        Objective.Steal      => "Stand on or beside the drive and GRAB it [H]: walking over it is not enough. Carry it out through the extraction - PASS it [H] if you must.",
         _ => "",
     };
+
+    static string TaskWayOut => Game.ExtractionModel ? " On all but the smallest board that opens the way out: walk everybody to the EVAC and BOARD, or kill every hostile." : "";
 
     static List<CodexEntry> ObjectiveEntries()
     {

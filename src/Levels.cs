@@ -150,6 +150,7 @@ public partial class Grid
         int dx = Atlas.Dx(ux, lx), dy = ly - uy, ax = Math.Abs(dx), ay = Math.Abs(dy);
         int nx = ux + (2 * ax > ay ? Math.Sign(dx) : 0), ny = uy + (2 * ay > ax ? Math.Sign(dy) : 0);      // the line's first step
         if (!InBounds(nx, ny) || LevelAt(nx, ny) < LevelAt(ux, uy) || Slab != null && FloorAt(ux) > 0 && !Slab[nx, ny]) return ground;
+        if (Slab != null && Up[lx, ly] > 0 && FloorAt(ux) != FloorAt(lx)) return ground;       // it has a ceiling: no edge helps
         return d > 0 ? "step up to the edge to see down" : "it stands back from the edge";
     }
 

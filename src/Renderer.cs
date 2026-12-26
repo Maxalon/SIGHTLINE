@@ -1194,7 +1194,8 @@ public static partial class Renderer
         else           Raylib.DrawTriangle(a, cc, b, col);
     }
 
-    static string DownCode(Game g, Unit u) => DownWord(g, u) + (View3D.OtherFloor(g, u) is { } f ? $"  {f}" : "");
+    /// Null: nothing to say. A soldier who is out of danger on another floor is no news there, and the pill lies on this floor's words; the roster has them.
+    static string DownCode(Game g, Unit u) => View3D.OtherFloor(g, u) is not { } f ? DownWord(g, u) : DownWord(g, u) == "STABLE" && Atlas.Tall ? null : $"{DownWord(g, u)}  {f}";
     static string DownWord(Game g, Unit u) =>
         !u.Stabilized ? $"DOWN {u.DownedTurns}" : g.Players.Any(q => q.Alive && !q.Downed && !q.IsVip) ? "STABLE" : $"STABLE {u.DownedTurns}";
 
@@ -1204,7 +1205,7 @@ public static partial class Renderer
         float w = 0f; void Chip(string s) => w += 17f + Cfg.Measure(s, 13, 1f).X + 8f + 3f;
         if (!u.Alive) return default;
         if (ShowEnemyAmmo(u) && u.Ammo <= 0) Chip("DRY");
-        if (u.Downed) Chip(DownCode(g, u));
+        if (u.Downed && DownCode(g, u) is { } down) Chip(down);
         foreach (var s in u.Statuses) if (s.Turns > 0) Chip(StatusDef.Code(s.Kind));
         return w > 0f ? new Vector2(w - 3f, 18f) : default;
     }

@@ -3605,10 +3605,31 @@ public partial class Game
         if (_run.Fallen.Count != f0 + 1)  fails.Add($"b:fallen={_run.Fallen.Count - f0}");
         if (_run.Memorial.Count != m0 + 1) fails.Add($"b:memorial={_run.Memorial.Count - m0}");
         if (_missionKia.Count != k0 + 1)  fails.Add("b:kiaStamp");
+        // the bonus line: open, earned and lost are three things
+        {
+            var (kind, failed, demo, turn, target) = (Secondary, SecondaryFailed, DemoProgress, _turnCount, BountyTarget);
+            void Bonus(SecondaryKind s, BonusState want, string at) { Secondary = s; if (SecondaryState != want) fails.Add($"b:bonus {s} {at}: {SecondaryState}"); }
+            Bonus(SecondaryKind.NoLosses, BonusState.Lost, "after a death");
+            SecondaryFailed = false; _turnCount = GhostTurns; Bonus(SecondaryKind.Ghost, BonusState.Pending, "in its last turn");
+            _turnCount = GhostTurns + 1; Bonus(SecondaryKind.Ghost, BonusState.Earned, "after it"); SecondaryFailed = true; Bonus(SecondaryKind.Ghost, BonusState.Lost, "found");
+            DemoProgress = 0; Bonus(SecondaryKind.Demolition, BonusState.Pending, "at 0"); DemoProgress = DemoRequired; Bonus(SecondaryKind.Demolition, BonusState.Earned, "at the number");
+            BountyTarget = MkE("BNT", 9, 9); Bonus(SecondaryKind.Bounty, BonusState.Pending, "alive"); BountyTarget.Alive = false; Bonus(SecondaryKind.Bounty, BonusState.Earned, "dead");
+            (Secondary, SecondaryFailed, DemoProgress, _turnCount, BountyTarget) = (kind, failed, demo, turn, target);
+        }
         if (!SecondaryFailed)             fails.Add("b:noLossesNotFailed");
         if (DeathsByClass.GetValueOrDefault("GRUNT") < 1) fails.Add("b:causeNotArchetype");
         StartPlayerTurn();                                   // a 4th tick must not double-count
         if (_run.Fallen.Count != f0 + 1)  fails.Add("b:doubleFallen");
+        {   // a death after GHOST is earned does not take it back; one before it does
+            var (kind, turn) = (Secondary, _turnCount); Secondary = SecondaryKind.Ghost;
+            foreach (int late in new[] { 1, 0 })
+            {
+                var x = MkP("GH", 2, 2 + late); SecondaryFailed = false; _turnCount = GhostTurns + late;
+                x.Downed = true; x.Hp = 0; KillUnit(x);
+                if (x.Alive || SecondaryFailed != (late == 0)) fails.Add($"b:ghost and a death on turn {_turnCount}: alive {x.Alive}, failed {SecondaryFailed}");
+            }
+            (Secondary, _turnCount, SecondaryFailed) = (kind, turn, true);
+        }
 
         // ---- (c) STABILIZE freezes the timer; a WON field recovers the body ----
         _run = new Run(); _run.Start();
@@ -3629,8 +3650,13 @@ public partial class Game
         StartPlayerTurn(); StartPlayerTurn();
         if (!down3.Alive || down3.DownedTurns != tFrozen) fails.Add($"c:timerNotFrozen t={down3.DownedTurns}");
         foreach (var e in Enemies.ToList()) if (e.Alive) { e.Hp = 0; KillUnit(e); }   // win the field
+        if (ReportOpen) fails.Add("c:reportEarly");
+        ReportAnyway = true; bool auto0 = AutoPlay; AutoPlay = false;
         CheckEnd();                                          // Eliminate cleared -> EnterBarracks
+        ReportAnyway = false; AutoPlay = auto0;
         if (Phase != Phase.Barracks) fails.Add($"c:phase={Phase}");
+        if (!ReportOpen) fails.Add("c:noReportCard");        // the result, before the shop
+        CloseReport(); if (ReportOpen) fails.Add("c:reportStays");
         var rec = _run.Squad.FirstOrDefault(u => u.Name == downName);
         if (rec == null)                     fails.Add("c:notRecovered");
         else

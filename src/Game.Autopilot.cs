@@ -627,7 +627,7 @@ public partial class Game
         foreach (var p in AlivePlayers())
         {
             if (p.IsVip || p.MaxHp <= 0 || p.Hp * 2 > p.MaxHp) continue;
-            if (Util.TileDist(u.X, u.Y, p.X, p.Y) > ItemRange) continue;
+            if (Util.TileDist(u.X, u.Y, p.X, p.Y) > ItemRange || !Grid.ThrowOpen(u.X, u.Y, p.X, p.Y)) continue;
             float pexp = TileExposure(p, p.X, p.Y);
             if (pexp > worstExp) { worstExp = pexp; coverAlly = p; }
         }
@@ -2054,7 +2054,7 @@ public partial class Game
             if (CanThrowFrag(u))
             {
                 var blocker = AliveEnemies()
-                    .Where(e => EvacZone.Contains((e.X, e.Y)) && Util.TileDist(u.X, u.Y, e.X, e.Y) <= GrenadeRange)
+                    .Where(e => EvacZone.Contains((e.X, e.Y)) && Util.TileDist(u.X, u.Y, e.X, e.Y) <= GrenadeRange && Grid.ThrowOpen(u.X, u.Y, e.X, e.Y))
                     .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
                 if (blocker != null) { IssueGrenade(blocker.X, blocker.Y); return; }
             }
@@ -2165,7 +2165,7 @@ public partial class Game
             {
                 if (u.Ammo > 0 && CanTarget(u, Hvt)) { AutoShoot(u, Hvt); return; }     // kill the target
                 if (u.Ammo == 0) { DoReload(); return; }
-                if (CanThrowFrag(u) && Util.TileDist(u.X, u.Y, Hvt.X, Hvt.Y) <= GrenadeRange
+                if (CanThrowFrag(u) && Util.TileDist(u.X, u.Y, Hvt.X, Hvt.Y) <= GrenadeRange && Grid.ThrowOpen(u.X, u.Y, Hvt.X, Hvt.Y)
                     && !Players.Any(f => f.Alive && Grid.Near(f.X, f.Y, Hvt.X, Hvt.Y, 1)))
                 { IssueGrenade(Hvt.X, Hvt.Y); return; }                                  // flush it out
                 // can't hit it yet: shoot anything blocking the path, else close on the HVT
@@ -2235,11 +2235,11 @@ public partial class Game
                     for (int dy = -1; dy <= 1; dy++)
                     {
                         int nx = u.X + dx, ny = u.Y + dy;
-                        if ((dx != 0 || dy != 0) && ItemTargetOk(u, nx, ny)) { IssueItem(nx, ny); return true; }
+                        if ((dx != 0 || dy != 0) && ItemTargetOk(u, nx, ny) && Grid.ThrowOpen(u.X, u.Y, nx, ny)) { IssueItem(nx, ny); return true; }
                     }
                 return false;
             }
-            var at = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ItemRange)
+            var at = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ItemRange && Grid.ThrowOpen(u.X, u.Y, e.X, e.Y))
                                    .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
             if (at != null) IssueItem(at.X, at.Y);
             return at != null;
@@ -2248,7 +2248,7 @@ public partial class Game
         // lob a grenade at any hostile in range (exercises the AoE path)
         if (CanThrowFrag(u))
         {
-            var near = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= GrenadeRange)
+            var near = AliveEnemies().Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= GrenadeRange && Grid.ThrowOpen(u.X, u.Y, e.X, e.Y))
                                      .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
             if (near != null) { IssueGrenade(near.X, near.Y); return; }
         }

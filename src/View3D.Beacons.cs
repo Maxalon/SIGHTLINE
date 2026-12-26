@@ -27,6 +27,7 @@ public static partial class View3D
         void Add(float x, float y, string s, string note, Color c, bool arrow = false, bool minor = false) =>
             l.Add(new Beacon { At = new Vector2(x + 0.5f - (int)x + Atlas.X((int)x), y + 0.5f), X = (int)x, Y = (int)y, Label = s, Note = Upstairs((int)x, note), Ink = c, ArrowOnly = arrow, Minor = minor });
 
+        bool At(int i) => g.CanHack(g.Selected) && g.Grid.Near(g.Selected.X, g.Selected.Y, g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, 1);
         if (g.EvacZone.Count > 0)
         {
             float sx = 0, sy = 0; int n = 0;
@@ -34,22 +35,22 @@ public static partial class View3D
             if (n > 0) Add(sx / n, sy / n, "EVAC", null, Pal.Good);
             if (g.BeaconPlanted) Add(g.BeaconTile.x, g.BeaconTile.y, "EVAC", "FORWARD", Pal.Good);
         }
-        if (g.HasTerminal && g.HackProgress < Game.HackRequired) Add(g.Terminal.x, g.Terminal.y, "TERMINAL", $"{g.HackProgress}/{Game.HackRequired}", Pal.VipGold);
+        if (g.HasTerminal && g.HackProgress < Game.HackRequired) Add(g.Terminal.x, g.Terminal.y, "TERMINAL", $"{g.HackProgress}/{Game.HackRequired}" + (g.CanHack(g.Selected) ? "  HACK [H]" : ""), Pal.VipGold);
         if (g.HasSabotage)
             for (int i = 0; i < g.SabotageSites.Count; i++)
                 if (g.SabotageBlown.Contains(i))
                 { if (g.RelayStage) Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, "RELAY", g.WardFailing ? "CUT - WARD FAILING" : "CUT", Pal.Good, minor: true); }
-                else Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, g.RelayStage ? "RELAY" : "PLANT CHARGE", null, Pal.VipGold);
+                else Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, g.RelayStage ? "RELAY" : "PLANT CHARGE", At(i) ? "PRESS [H]" : null, Pal.VipGold);
         if (g.LiftOn)
             for (int i = 0; i < g.SabotageSites.Count; i++)
                 if (g.RelayNote(i) is { } note)
                 { var (rx, ry) = g.SabotageSites[i]; l.RemoveAll(b => b.X == rx && b.Y == ry); Add(rx, ry, g.RoofFight ? "RELAY" : g.RelayName(i), note, i == g.LitRelay ? Pal.VipGold : Pal.Suspect, minor: i != g.LitRelay); }
         if (g.CallTile is { } call) Add(call.x, call.y, "TARGET", "THE LIFT IS HEADING HERE", Pal.VipGold);
         if (g.HoldLive) Add(g.MainSite.Seat.x, g.MainSite.Seat.y, "HOLD", HoldNote(g), Renderer.HoldInk(g));
-        if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", null, Pal.VipGold);
+        if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", g.CanGrab(g.Selected) ? "NOT YOURS YET: GRAB [H]" : null, Pal.VipGold);
         if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: true);
         if (g.HasHvt && g.Hvt.Alive && Vision.Shows(g.Hvt)) Add(g.Hvt.X, g.Hvt.Y, "TARGET", null, Pal.VipGold, arrow: true);
-        if (g.CachePresent) Add(g.CacheX, g.CacheY, "INTEL", $"{g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
+        if (g.CachePresent) Add(g.CacheX, g.CacheY, "INTEL", $"STEP ON IT  {g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
         return l;
     }
 
@@ -84,7 +85,11 @@ public static partial class View3D
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
         var view = BoardView;
         float px = PixelsPerUnit(cam), t = (float)Renderer.NowPublic, pulse = 0.5f + 0.5f * MathF.Sin(t * 3f);
-        foreach (var b in Beacons(g))
+        var all = Beacons(g);
+        // several of a kind on several floors (charges, relays): one flag, for this floor's or else the nearest floor's. The section has them all
+        int Off(Beacon b) => Math.Abs(Atlas.Floor(b.X) - Floor);
+        if (Atlas.Tall) all.RemoveAll(b => b.Ink.Equals(Pal.VipGold) && all.Exists(o => o.Label == b.Label && (Off(o) < Off(b) || Off(o) == Off(b) && Atlas.Floor(o.X) > Atlas.Floor(b.X))));
+        foreach (var b in all)
         {
             int tx = b.X, ty = b.Y;
             if (b.Minor && Atlas.Tall && Atlas.Floor(tx) != Floor) continue;       // the section has it
