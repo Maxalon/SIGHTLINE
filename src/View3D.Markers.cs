@@ -179,6 +179,7 @@ public static partial class View3D
         public float R, Px;                 // plate radius; pixels per tile
         public Rectangle Hp;
         public bool Hidden;                 // something stands in front of it
+        public bool Away;                   // one of the squad on another floor than the one in view: faint, and only the plate takes the pointer
         public Rectangle Bounds => new(Plate.X - R * 1.25f, Plate.Y - R * 1.25f, R * 2.5f, Ground.Y - Plate.Y + R * 1.25f + Px * 0.3f);
     }
 
@@ -211,7 +212,8 @@ public static partial class View3D
         if (u.Team == Team.Enemy) b.R *= 1.24f;                       // a diamond holds less than a disc
         if (u.IsBoss || u.Cls == "ELITE") b.R *= 1.15f;
         bool away = Atlas.Tall && u != _live?.Selected && FloorTag(g, u) != null;             // the floor in view comes first
-        if (away) b.R = MathF.Max(9f, b.R * 0.68f);
+        b.Away = away && u.Team == Team.Player;                       // one of ours the roster shows as well: a small mark, no more
+        if (away) b.R = b.Away ? MathF.Max(8f, b.R * 0.5f) : MathF.Max(9f, b.R * 0.68f);
         b.Plate = b.Ground - new Vector2(-_aside.GetValueOrDefault(u), b.R + 11f + b.Px * 0.14f);
         float hw = MathF.Max(away ? 20f : 28f, b.R * 1.7f);
         b.Hp = new Rectangle(MathF.Round(b.Plate.X - hw * 0.5f), MathF.Round(b.Plate.Y + b.R + 2f), MathF.Round(hw), away ? 4f : 6f);
@@ -237,6 +239,7 @@ public static partial class View3D
             var d = at - b.Plate;
             bool plate = !o[i].Downed && (o[i].Team == Team.Enemy ? MathF.Abs(d.X) + MathF.Abs(d.Y) <= b.R + 4f : d.Length() <= b.R + 2f);
             bool stem = !o[i].Downed && MathF.Abs(d.X) <= 7f && at.Y > b.Plate.Y && at.Y < b.Ground.Y;
+            if (b.Away) { if (plate) return o[i]; continue; }           // the tiles behind it belong to the floor in view
             if (plate || stem || Raylib.CheckCollisionPointRec(at, b.Hp)) return o[i];
             var ray = ToRay(at, cam); var w = ChipWorld(g, o[i]);
             var p = ray.Position + ray.Direction * ((w.Y + 0.05f - ray.Position.Y) / ray.Direction.Y);
@@ -273,7 +276,7 @@ public static partial class View3D
 
         int sides = Sides(u);
         float a = b.Hidden ? 0.60f : m is Mark.Spent ? 0.62f : m == Mark.Dormant ? 0.85f : 1f;
-        if (u.Shadowed > 0) a *= 0.7f;
+        if (u.Shadowed > 0) a *= 0.7f; if (b.Away) a = MathF.Min(a, 0.45f);
         bool solid = !b.Hidden && u.Shadowed == 0 && (m is Mark.Selected or Mark.Alert or Mark.Boss);
 
         Raylib.DrawLineEx(c + Vector2.Normalize(b.Ground - c) * (r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
@@ -336,7 +339,7 @@ public static partial class View3D
         foreach (var u in order)
         {
             var b = MarkerAt(g.Grid, u, cam);
-            if (!u.Downed) HpBar(u, b);
+            if (!u.Downed && !(b.Away && u.Hp >= u.MaxHp)) HpBar(u, b);
             if (Renderer.ShowEnemyAmmo(u))
             {
                 int clip = Math.Min(u.Weapon.Clip, 8), have = Math.Min(Math.Max(u.Ammo, 0), clip);

@@ -263,7 +263,7 @@ public partial class Game
                 if (Leg(u, slot, via, k, null, moving) is { } open) return No(DangerName(open.Path.Select(t => danger[t.x, t.y]).First(d => d != 0)) + " ON THE WAY");
                 var all = new HashSet<Unit>(Players);
                 if (Leg(u, slot, via, k, danger, all) is { } but) return No($"{Players.First(p => p != u && but.Path.Contains((p.X, p.Y))).Name} IS IN THE WAY");
-                return No(_wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : !Atlas.Tall && k.FloorAt(goal.x) > k.FloorAt(u.X) ? "NO WAY UP SCANNED YET" : "NO WAY THERE");
+                return No(_wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : !Atlas.Tall && k.FloorAt(goal.x) > k.FloorAt(u.X) ? "NO WAY UP SCANNED YET" : "NO DOOR OR CLIMB LEADS THERE");
             }
             // one of ours stands in a narrow place: say so instead of offering the way round the whole board
             var past = new HashSet<Unit>(Players);

@@ -318,6 +318,12 @@ public partial class Game
                 if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine($"  climb seed{seed}: {g._turnCount - turn0} turns;{log}");
             }
 
+            {   // looking at a floor, a soldier on the one below is a small mark: the tiles behind the rest of them take the pointer
+                var g = Stage(1, 5, Objective.Steal); Alone(g); Settle(g); var u = g.MarchSquad[0]; g.Selected = g.MarchSquad[1]; (u.X, u.Y) = Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (i % g.Grid.AW, i / g.Grid.AW)).Where(t => g.Grid.FloorAt(t.Item1) == 1 && g.Grid.IsFloor(t.Item1, t.Item2)).Skip(20).First(); u.SyncPos(); View3D.Observe(g); View3D.CheckFloors(g); View3D.LookAt(2); var cam = g.Cam3D; var b = View3D.MarkerAt(g.Grid, u, cam);
+                if (!b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Plate, cam) != u || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != null) Fail($"(e) a soldier a floor below takes the pointer from the floor in view: away {b.Away}");
+                View3D.LookAt(1); cam = g.Cam3D; b = View3D.MarkerAt(g.Grid, u, cam); if (b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != u) Fail($"(e) a soldier on the floor in view cannot be pointed at: away {b.Away}, {View3D.OtherFloor(g, u)}");
+            }
+
             // ── (d) how it ends
             {
                 var g = Stage(3, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to); Settle(g); if (g._orders.Count == 0) Fail("(d) no order to lose");
