@@ -307,6 +307,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTLIFT") == "0") Game.BotLift = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTTRAIL") == "0") Game.BotTrail = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCORK") == "0") Game.BotCork = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSTAY") == "0") Game.BotStay = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;

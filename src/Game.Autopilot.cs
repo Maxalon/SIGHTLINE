@@ -854,7 +854,7 @@ public partial class Game
     {
         if (CanHack(u)) { DoHack(); return true; }          // plant the charge
         if (HasStrongShot(u) && TakeBestShot(u)) return true;
-        var site = NextCut(u.X, u.Y);
+        var site = StayWith(u, NextCut(u.X, u.Y));
         if (site != default && TryMoveTowardTile(u, site.x, site.y)) return true;
         if (TakeBestShot(u)) return true;
         if (u.Ammo == 0) { DoReload(); return true; }

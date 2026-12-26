@@ -27,9 +27,12 @@ namespace Sightline;
 //   BOTTRAIL    bots only: late in a mission the scout looks where a hostile just slipped away, then at the ground it has not seen for
 //               longest. It used to be drawn to the far side of the board for ever, away from the one it had just seen.
 //
+//   BOTSTAY     bots only: the nearer of two charge sites is asked for anew every turn, as the crow flies. Where the way to each leads past
+//               the other, a soldier walked to and fro between them until the turn cap. Who has turned back twice stays with one.
+//
 // One restore flag each: SIGHTLINE_LEASHROOM=0, SIGHTLINE_HOLDSEARCH=0, SIGHTLINE_BOTUNSTICK=0, SIGHTLINE_KEEPLOOKING=0,
 // SIGHTLINE_LONEMEDIC=0, SIGHTLINE_BOTCROSS=0, SIGHTLINE_BOTFLEE=0, SIGHTLINE_BOTLIFT=0,
-// SIGHTLINE_LADDERTOP=0, SIGHTLINE_BOTTRAIL=0.
+// SIGHTLINE_LADDERTOP=0, SIGHTLINE_BOTTRAIL=0, SIGHTLINE_BOTCORK=0, SIGHTLINE_BOTSTAY=0.
 public partial class Game
 {
     public static bool LeashRoom = true, HoldSearch = true, BotUnstick = true, KeepLooking = true, LoneMedic = true;
@@ -116,7 +119,7 @@ public partial class Game
     }
 
     // ── the bots ───────────────────────────────────────────────────────────────────────────────
-    public static bool BotCross = true, BotFlee = true, BotLift = true, BotTrail = true, BotCork = true;
+    public static bool BotCross = true, BotFlee = true, BotLift = true, BotTrail = true, BotCork = true, BotStay = true;
 
     readonly Dictionary<Unit, (int d, int turn)> _closest = new();      // the nearest a soldier has come to the zone, and when
 
@@ -228,6 +231,20 @@ public partial class Game
         var open = Way(false); if (open[u.X, u.Y] <= 0) return false;       // there, or another body lies ahead
         var shut = Way(true);
         return Players.Any(p => p.Alive && !p.Downed && !p.IsVip && open[p.X, p.Y] >= 0 && shut[p.X, p.Y] < 0) && TryMoveTowardTile(u, c.gx, c.gy);
+    }
+
+    readonly Dictionary<Unit, ((int x, int y) to, int turned)> _cutGoal = new();     // the site he walks to, and how often he changed his mind
+
+    /// The site he is sent to, or the one he was walking to if he has turned back twice and it still stands.
+    (int x, int y) StayWith(Unit u, (int x, int y) site)
+    {
+        if (!BotStay || site == default) return site;
+        if (!_cutGoal.TryGetValue(u, out var was)) { _cutGoal[u] = (site, 0); return site; }
+        if (was.to == site) return site;
+        bool stands = SabotageSites.Where((s, i) => !SabotageBlown.Contains(i)).Contains(was.to);
+        if (stands && was.turned >= 2) return was.to;
+        _cutGoal[u] = (site, stands ? was.turned + 1 : 0);
+        return site;
     }
 
     /// The scout's way to his goal when somebody lies across it: round the body, else null and the body has to be lifted.
