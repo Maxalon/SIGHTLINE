@@ -2375,7 +2375,7 @@ public static class Program
             if (shot && !string.IsNullOrEmpty(bs)) game.DebugBonusPerk(bs == "wide");
         }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_WAKE") == "1") game.DebugWakeAll();
-        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_STAGE") is { Length: > 0 } stage) game.DebugStage(stage);
+        if ((shot || tryOut) && Environment.GetEnvironmentVariable("SIGHTLINE_STAGE") is { Length: > 0 } stage) game.DebugStage(stage);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_CONTENT") == "1") Mission.DebugContentShowcase(game);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ALERT") == "1") game.DebugAlertTiers();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_MARKERS") == "1") game.DebugMarkers();

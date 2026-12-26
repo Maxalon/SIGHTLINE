@@ -146,6 +146,7 @@ public partial class Game
                 }
                 break;
             case "empty": squad[0].Ammo = 0; break;
+            case "wounded": { var w = squad[^1]; w.Hp = 0; w.Downed = w.Stabilized = true; w.DownedTurns = 9; break; }      // to be carried
             case "aim":
                 if (Enemies.FirstOrDefault(e => e.Alive && Vision.Shows(e) && CanTarget(squad[0], e)) is { } a) _stageHover = a;
                 break;

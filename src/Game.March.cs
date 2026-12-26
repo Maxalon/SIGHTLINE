@@ -229,12 +229,16 @@ public partial class Game
         return l.OrderBy(t => t.v).Take(n).Select(t => t.t).OrderByDescending(t => near[t.x, t.y]).ToList();
     }
 
+    /// The captive, and whoever has a body on the shoulder: they walk behind the guns.
+    static bool Unarmed(Unit u) => u.IsVip || u.Carrying != null;
+
     /// Who goes, by which way, and how long it takes. `No` says why nobody does.
     MarchPlan PlanMarch(List<Unit> who, (int x, int y) goal, (int x, int y, int ox, int oy)? via, bool squad)
     {
         var p = new MarchPlan { Squad = squad, ClimbTo = via != null ? Grid.FloorAt(goal.x) : -1 };
         MarchPlan No(string s) { p.Legs.Clear(); p.No = s; return p; }
         if (AwakeInSight) return No("HOSTILE IN SIGHT");
+        if (squad && Players.Find(q => q.Alive && q.Downed && q.CarriedBy == null) is { } hurt) return No($"{hurt.Name} IS DOWN AND NOBODY CARRIES THEM");
         if (who.Find(u => u.HasStatus(StatusKind.Bleed)) is { } b) return No($"{b.Name} BLEEDS WITH EVERY STEP");
         var k = Known(); var danger = Dangers(k); var moving = new HashSet<Unit>(who); moving.UnionWith(_orders.Keys);
         if (danger[goal.x, goal.y] is > 0 and var bad) return No(DangerName(bad));
@@ -244,7 +248,7 @@ public partial class Game
         var spots = Places(k, goal, who.Count, via != null, danger, moving, own);
         if (spots.Count < who.Count) return No("NO ROOM THERE");
         int Far(Unit u) => to[u.X, u.Y] < 0 ? 99999 : to[u.X, u.Y];
-        foreach (var (u, slot) in who.OrderBy(Far).Zip(spots))        // the first to arrive goes furthest in
+        foreach (var (u, slot) in who.OrderBy(u => Unarmed(u) ? 1 : 0).ThenBy(Far).Zip(spots))        // the first to arrive goes furthest in
         {
             var l = Leg(u, slot, via, k, danger, moving);
             if (l == null)
@@ -252,7 +256,7 @@ public partial class Game
                 if (Leg(u, slot, via, k, null, moving) is { } open) return No(DangerName(open.Path.Select(t => danger[t.x, t.y]).First(d => d != 0)) + " ON THE WAY");
                 var all = new HashSet<Unit>(Players);
                 if (Leg(u, slot, via, k, danger, all) is { } but) return No($"{Players.First(p => p != u && but.Path.Contains((p.X, p.Y))).Name} IS IN THE WAY");
-                return No(_wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : "NO WAY THERE");
+                return No(_wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : !Atlas.Tall && k.FloorAt(goal.x) > k.FloorAt(u.X) ? "NO WAY UP SCANNED YET" : "NO WAY THERE");
             }
             // one of ours stands in a narrow place: say so instead of offering the way round the whole board
             var past = new HashSet<Unit>(Players);
@@ -341,8 +345,9 @@ public partial class Game
         if (p.No != null) { Note("NO MARCH: " + p.No, true); return true; }
         if (!p.Squad) _orders.Remove(p.Legs[0].U); else _orders.Clear();
         foreach (var l in p.Legs) _orders[l.U] = new MarchOrder { Goal = goal, Slot = l.Slot, Via = via, Squad = p.Squad, Acts = l.U.ActionsLeft };
-        _marchNote = null; SquadPicked = false; Remember();
-        if (p.Legs.Any(l => l.U.CanAct)) { _walking = true; _ending = false; _walkSince = Raylib.GetTime(); _walkedTurn = _turnCount; }
+        SquadPicked = false; Remember();
+        // nobody moves yet: a click just past the outline may have been meant as a move, and until MARCH ON it costs nothing to take it back
+        _walkedTurn = -1; _walkEnd = -9; Note(p.Legs.Any(l => l.U.CanAct) ? "MARCH SET: MARCH ON WALKS IT, ESC CALLS IT OFF" : "MARCH SET FOR NEXT TURN, ESC CALLS IT OFF", false);
         Audio.Play("select");
         return true;
     }
@@ -521,9 +526,14 @@ public partial class Game
         // finds them together and not one of them alone in front
         var squad = legs.Where(l => _orders[l.U].Squad).ToList();
         int last = squad.Count == 0 ? 0 : Math.Max(0, squad.Max(l => l.Cost - l.U.MoveBudget * Math.Min(1, l.U.ActionsLeft)) - 6);
-        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => l.U.ActionsLeft).ThenBy(l => l.Cost))
+        // and nobody unarmed passes the foremost gun, unless they stand in the way of everybody
+        int gun = squad.Where(l => !Unarmed(l.U)).Select(l => l.Cost).DefaultIfEmpty(0).Min() + 2;
+        foreach (bool behind in new[] { true, false })
+        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => l.U.ActionsLeft).ThenBy(l => Unarmed(l.U)).ThenBy(l => l.Cost))
         {
-            var u = l.U; var o = _orders[u]; int hold = o.Squad ? last : 0;
+            var u = l.U; var o = _orders[u]; int hold = o.Squad ? last : 0; bool tail = o.Squad && Unarmed(u) && gun > 2;
+            if (!behind && (!tail || !squad.Any(q => !Unarmed(q.U) && q.U.CanAct) || squad.Any(q => !Unarmed(q.U) && _orders[q.U].Moved))) continue;
+            if (behind && tail) hold = Math.Max(hold, gun);
             var way = new HashSet<(int, int)>(l.Path); bool ladder = false; var at = (x: u.X, y: u.Y);
             foreach (var t in l.Path) { ladder |= k.FloorAt(at.x) != k.FloorAt(t.x) && IsLadder(k, at.x, at.y, t.x, t.y); at = t; }
             // the real floor under this one action, exactly what the move range shows, minus the danger
@@ -569,7 +579,7 @@ public partial class Game
         bool some = _orders.Values.Any(o => o.Moved);
         foreach (var (u, o) in _orders) if (!o.Moved && u.ActionsLeft > 0 && (u.X, u.Y) != o.Slot && !some) { StopMarch($"THE WAY IS BLOCKED FOR {u.Name}"); return false; }
         if (!ending) return false;
-        if (!idle) { EndTurnArmed = true; return false; }
+        if (!idle) { EndTurnArmed = true; _lastSig = TurnSig; return false; }
         EndPlayerTurn(); return true;
     }
 }

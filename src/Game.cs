@@ -5320,6 +5320,7 @@ public partial class Game
         foreach (int pid in roused) ActivatePod(pid);   // wake + the usual 4.2-capped reveal-scatter
     }
 
+    int TurnSig => AlivePlayers().Sum(p => p.ActionsLeft) * 8 + (Selected != null ? Players.IndexOf(Selected) : 0);
     void UpdatePlayer()
     {
         if (AutoPlay) { AutoIdleGuard(); if (BotFog) FogSmartStep(); else if (SmartPlay) SmartStep(); else AutoStep(); return; }
@@ -5329,8 +5330,7 @@ public partial class Game
         if (MarchTick()) return;
 
         // clear the end-turn confirmation if anything changed (action taken / reselect)
-        int sig = AlivePlayers().Sum(p => p.ActionsLeft) * 8 + (Selected != null ? Players.IndexOf(Selected) : 0);
-        if (sig != _lastSig) { EndTurnArmed = false; _lastSig = sig; }
+        int sig = TurnSig; if (sig != _lastSig) { EndTurnArmed = false; _lastSig = sig; }
 
         // keep selection valid
         if (Selected != null && !Selected.Alive) Selected = null;

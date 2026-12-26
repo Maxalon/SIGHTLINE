@@ -15,7 +15,7 @@ public partial class Game
     {
         var fails = new List<string>(); void Fail(string s) { if (fails.Count < 16) fails.Add(s); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool curve0 = BoardCurve, scan0 = Vision.Enabled, act0 = Storeys.Act2;
-        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0;
+        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0, tasks = 0;
         try
         {
             BoardCurve = true; Vision.Enabled = true;
@@ -93,7 +93,7 @@ public partial class Game
                 {
                     var g = Stage(seed, floors); Settle(g); Alone(g, foe ? g.Enemies[0] : null);
                     if (foe) { var e = g.Enemies[0]; e.PodId = 77; Hide(g, e); }
-                    var to = Far(g, 55, 90); if (to.x < 0 || !Send(g, to, all)) continue; Settle(g); if (g._orders.Count == 0) continue;
+                    var to = Far(g, 55, 90); if (to.x < 0 || !Send(g, to, all)) continue; Enter(g); if (g._orders.Count == 0) continue;
                     tried++; g._marchNote = null; happens(g); var was = g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)).ToList(); var spent = g.Players.Sum(p => p.ActionsLeft);
                     if (g._orders.Count > 0) { g.MarchWatch(); if (g._orders.Count > 0) { g._anims.Clear(); g._tickTurn = -1; g._walking = true; g.MarchTick(); } }
                     if (g._orders.Count > 0) Fail($"(b) {name}, seed{seed}: it marches on"); else if (g._marchNote?.Contains(say) != true) Fail($"(b) {name}, seed{seed}: it says '{g._marchNote}'"); else stops++;
@@ -160,9 +160,67 @@ public partial class Game
             {   // others can still act: the first press walks and asks, the second ends the turn
                 var g = Stage(3, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to, all: false); Settle(g); int t = g._turnCount;
                 if (g._orders.Count != 1) Fail($"(b) one soldier's order: {g._orders.Count} orders, '{g._marchNote}'");
-                g.RequestEndTurn(); if (!g.EndTurnArmed || g.Phase != Phase.PlayerTurn) Fail("(b) three soldiers with actions, and the turn ended unasked");
+                g.RequestEndTurn(); Settle(g); if (!g.EndTurnArmed || g.Phase != Phase.PlayerTurn || g._turnCount != t) Fail($"(b) three soldiers with actions, and the turn ended unasked {g.EndTurnArmed} {g._turnCount} {t} {g._marchNote}");
                 g.RequestEndTurn(); Settle(g); if (g._turnCount == t) Fail("(b) the second press did not end the turn"); if (!g.MarchWaits) Fail("(b) the new turn does not offer to march on");
                 g.RequestEndTurn(); Settle(g); if (g._turnCount != t + 1 || !g.EndTurnArmed && g._orders.Count > 0) Fail("(b) MARCH ON ended the turn over three idle soldiers");
+            }
+
+            // a flat, scanned board with nothing on it; the last hostile stays walled in
+            Game Bare(int seed)
+            {
+                var g = Stage(seed, 0, Objective.Eliminate); Alone(g); var gr = g.Grid; var last = g.Enemies[^1]; gr.ClearEdges(); gr.ClearHazards(); gr.ClearLevels(); gr.ClearGround(); g.CachePresent = false;
+                for (int x = 0; x < gr.W; x++) for (int y = 0; y < gr.H; y++) { if (Util.ChebyDist(x, y, last.X, last.Y) > 1) gr.Tiles[x, y] = TileType.Floor; gr.Height[x, y] = 0; Vision.Tile[x, y] = Vision.Remembered; }
+                int i = 0; foreach (var p in g.Players) { (p.X, p.Y) = (2 + i % 2, 4 + i++ * 2); p.SyncPos(); } Look(g); return g;
+            }
+            void Wall(Game g, int x, int gapY) { for (int y = 0; y < g.Grid.H - 1; y++) if (y != gapY) g.Grid.Tiles[x, y] = TileType.HighCover; }
+            {   // a band of vents with one gap far off; then no gap at all
+                foreach (bool gap in new[] { true, false })
+                {
+                    var g = Bare(1); int far = g.Grid.H - 2; bool inside = false; int hp = g.Players.Sum(p => p.Hp);
+                    for (int y = 0; y < g.Grid.H; y++) if (!gap || y < far) g.Grid.Ground[9, y] = g.Grid.Ground[10, y] = GroundKind.Vent; g.Grid.AnyVent = true;
+                    bool sent = Send(g, (17, 6)); if (sent != gap) Fail($"(b) vents, gap {gap}: ordered {sent}, '{g._marchNote}'"); if (!gap && g._marchNote?.Contains("VENT ON THE WAY") != true) Fail($"(b) vents all across: '{g._marchNote}'");
+                    for (int t = 0; t < 12 && g._orders.Count > 0; t++) { g.RequestEndTurn(); Settle(g, h => inside |= h.Players.Any(p => h.Grid.IsVent(p.X, p.Y))); }
+                    if (inside || g.Players.Sum(p => p.Hp) < hp) Fail($"(b) vents, gap {gap}: somebody walked over a vent");
+                    if (gap && g.MarchSquad.Any(p => p.X < 11)) Fail($"(b) vents with a gap: they did not get past, '{g._marchNote}'");
+                }
+            }
+            {   // a watched lane: no order while the watcher is seen, no step once they are, and the plan itself keeps out of the lane
+                var g = Bare(1); var e = g.Enemies[0]; Send(g, (24, 6)); e.Alive = true; e.Hp = 5; e.Ammo = 3; e.Alert = AlertLevel.Alert; (e.X, e.Y) = (12, 2); e.SyncPos(); e.OnOverwatch = true; Look(g);
+                var was = g.Players.Select(p => (p.X, p.Y)).ToList(); g.RequestEndTurn(); for (int i = 0; i < 30; i++) Frame(g);
+                if (g._orders.Count > 0 || !was.SequenceEqual(g.Players.Select(p => (p.X, p.Y)))) Fail("(b) somebody marched on under a watcher's eye");
+                if (Send(g, (24, 6))) Fail("(b) an order was taken with a watcher in sight");
+                var d = g.Dangers(g.Known()); int lane = 0; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (g.WatchCovers(e, x, y)) { lane++; if (d[x, y] == 0) { Fail($"(b) {x},{y} is watched and counts as safe"); x = 999; break; } }
+                if (lane == 0) Fail("(b) the watcher watches nothing");
+            }
+            {   // a comrade in the only gap: refused by name, not sent round the whole board
+                var g = Bare(1); Wall(g, 8, 3); var sq = g.MarchSquad; (sq[0].X, sq[0].Y) = (5, 3); (sq[1].X, sq[1].Y) = (8, 3); sq[0].SyncPos(); sq[1].SyncPos(); Look(g);
+                if (Send(g, (22, 3), all: false) || g._marchNote?.Contains($"{sq[1].Name} IS IN THE WAY") != true) Fail($"(b) a comrade in the gap: {g._orders.Count} orders, '{g._marchNote}'");
+                if (!Send(g, (22, 3))) Fail($"(b) the whole squad through the same gap: '{g._marchNote}'");
+            }
+            foreach (int seed in new[] { 0, 1, 2, 3, 4, 5 })
+            {   // at the task: it says so while the others are still on their way
+                var g = Stage(seed, 0); Alone(g); Settle(g); foreach (var (x, y, what) in View3D.Wanted(g).Take(1).ToList())
+                {
+                    if (!Send(g, (x, y)) && !Send(g, (x + 1, y)) && !Send(g, (x, y + 1)) && !Send(g, (x - 1, y))) { if (g.Grid.FloorAt(x) == 0 || g._marchNote?.Contains("NO WAY UP SCANNED") != true) Fail($"(b) task, seed{seed}: no order, '{g._marchNote}'"); continue; }
+                    for (int t = 0; t < 14 && (g._orders.Count > 0 || g._marchNote?.Contains("LONGER") == true && Send(g, (x, y))); t++) { g.RequestEndTurn(); Settle(g); }
+                    if (g._marchNote?.Contains($"{what} IN REACH") != true) Fail($"(b) task, seed{seed}: at the {what} it says '{g._marchNote}'"); else tasks++;
+                }
+            }
+            foreach (bool carry in new[] { false, true })
+            {   // the captive, or a body on the shoulder: behind the guns all the way, and nobody left behind
+                var g = Bare(1); var sq = g.MarchSquad; var weak = sq[0]; if (carry) { var b = sq[3]; b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 9; if (Send(g, (26, 8))) Fail("(b) the squad marched away from somebody who is down"); weak.Carrying = b; b.CarriedBy = weak; (b.X, b.Y) = (weak.X, weak.Y); } else { weak.IsVip = true; g.Vip = weak; g.CaptiveLocked = false; }
+                (weak.X, weak.Y) = (6, 8); weak.SyncPos(); Look(g); var guns = g.MarchSquad.Where(p => p != weak).ToList();
+                if (!Send(g, (26, 8))) { Fail($"(b) carry {carry}: '{g._marchNote}'"); continue; }
+                for (int t = 0; t < 14 && g._orders.Count > 0; t++)
+                {
+                    g.RequestEndTurn(); Settle(g, h => { if (h._anims.Count == 0 && weak.X > 7 && weak.X < 22 && guns.All(p => p.X < weak.X - 1)) Fail($"(b) carry {carry}, turn {h._turnCount}: {weak.Name} at {weak.X} in front of everybody ({string.Join(",", guns.Select(p => p.X))})"); });
+                    if (g._orders.Count > 0 && g.MarchSquad.Max(p => p.X) - g.MarchSquad.Min(p => p.X) > 11) Fail($"(b) carry {carry}: strung out {string.Join(",", g.MarchSquad.Select(p => p.X))}");
+                }
+                if (g.MarchSquad.Any(p => Util.TileDist(p.X, p.Y, 26, 8) > 6)) Fail($"(b) carry {carry}: not all there, {string.Join(" ", g.MarchSquad.Select(p => (p.X, p.Y)))} '{g._marchNote}'");
+            }
+            {   // an order alone costs nothing, and Esc takes it back
+                var g = Bare(1); var was = g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)).ToList(); Send(g, (26, 8), all: false); Settle(g);
+                if (g._orders.Count != 1 || !was.SequenceEqual(g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)))) Fail("(b) the click alone moved somebody"); g.OnEscape(); if (g._orders.Count > 0) Fail("(b) Esc did not take the order back");
             }
 
             // ── (c) nothing about what is hidden
@@ -198,7 +256,7 @@ public partial class Game
             }
         }
         finally { Storeys.Tower = tower0; Storeys.Act2 = act0; BoardCurve = curve0; Vision.Enabled = scan0; Cfg.SetBoard(w0, h0, t0); }
-        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops; {plans} plans blind to the hidden board";
+        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops, {tasks} tasks reached; {plans} plans blind to the hidden board";
         return fails.Count == 0 ? $"MARCHTEST: PASS ({sum})" : $"MARCHTEST: FAIL ({sum})\n   " + string.Join("\n   ", fails);
     }
 }
