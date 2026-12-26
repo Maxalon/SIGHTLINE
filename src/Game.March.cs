@@ -62,11 +62,11 @@ public partial class Game
     readonly Dictionary<Unit, MarchOrder> _orders = new();
     bool _walking, _ending;                                 // stretches are being walked now; END TURN asked for them
     double _walkSince; int _walkedTurn = -1, _tickTurn = -1;
-    bool _squadLast; public bool SquadPicked;               // the next click on the board is an order to everybody
-    string _marchNote; int _noteTurn = -1; bool _noteBad;
+    public bool SquadPicked;               // the next click on the board is an order to everybody
+    string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { _orders.Clear(); _walking = _ending = _squadLast = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _marchNote = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
+    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _marchNote = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
@@ -75,7 +75,7 @@ public partial class Game
     public bool MarchWaits => !_walking && _walkedTurn != _turnCount && _orders.Any(o => o.Key.CanAct && (o.Key.X, o.Key.Y) != o.Value.Slot);
     public string MarchNote => _marchNote != null && _noteTurn == _turnCount ? _marchNote : null;
     public bool MarchNoteBad => _noteBad;
-    void Note(string s, bool bad) { _marchNote = s; _noteBad = bad; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
+    void Note(string s, bool bad) { _marchNote = s; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
     /// Every way up of a tower carries its arrow from the first turn, scanned or not.
@@ -240,6 +240,8 @@ public partial class Game
             if (l == null)
             {
                 if (Leg(u, slot, via, k, null, moving) is { } open) return No(DangerName(open.Path.Select(t => danger[t.x, t.y]).First(d => d != 0)) + " ON THE WAY");
+                var all = new HashSet<Unit>(Players);
+                if (Leg(u, slot, via, k, danger, all) is { } but) return No($"{Players.First(p => p != u && but.Path.Contains((p.X, p.Y))).Name} IS IN THE WAY");
                 return No(_wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : "NO WAY THERE");
             }
             MarkTurns(k, l, squad); p.Legs.Add(l);
@@ -257,7 +259,7 @@ public partial class Game
         ClearModes();
         if (SquadPicked) { SquadPicked = false; return; }
         if (AwakeInSight) { Note("ONE BY ONE: HOSTILE IN SIGHT", true); return; }
-        SquadPicked = true; Audio.Play("select");
+        SquadPicked = true; EndTurnArmed = false; Audio.Play("select");
     }
 
     /// The order a click on this tile would give, or null when it is an ordinary click.
@@ -290,7 +292,7 @@ public partial class Game
     /// The route under the pointer.
     void MarchHover()
     {
-        if (!MarchOpen || !HoverValid || _walking) { _plan = null; _planKey = default; return; }
+        if (!MarchOpen || !HoverValid || _walking || !KbCursor && Hud.Cards.Any(c => Raylib.CheckCollisionPointRec(Hud.Mouse(), c))) { _plan = null; _planKey = default; return; }
         var key = (HoverX, HoverY, SquadPicked ? -1 : Players.IndexOf(Selected), BoardKey() * 2 + (AimMode || Arming != null ? 1 : 0));
         if (key != _planKey) { _planKey = key; _plan = OrderFor(HoverX, HoverY, out _, out _); }
         if (_plan != null || SquadPicked) PathPreview.Clear();
@@ -325,7 +327,7 @@ public partial class Game
         if (p.No != null) { Note("NO MARCH: " + p.No, true); return true; }
         if (!p.Squad) _orders.Remove(p.Legs[0].U); else _orders.Clear();
         foreach (var l in p.Legs) _orders[l.U] = new MarchOrder { Goal = goal, Slot = l.Slot, Via = via, Squad = p.Squad, Acts = l.U.ActionsLeft };
-        _marchNote = null; SquadPicked = _squadLast = false; Remember();
+        _marchNote = null; SquadPicked = false; Remember();
         if (p.Legs.Any(l => l.U.CanAct)) { _walking = true; _ending = false; _walkSince = Raylib.GetTime(); _walkedTurn = _turnCount; }
         Audio.Play("select");
         return true;
@@ -347,7 +349,7 @@ public partial class Game
         if (any) Note("MARCH CALLED OFF", false);
         return true;
     }
-    void Drop() { _orders.Clear(); _walking = _ending = _squadLast = SquadPicked = false; _standing = null; _standKey = 0; }
+    void Drop() { _orders.Clear(); _walking = _ending = SquadPicked = false; _standing = null; _standKey = 0; }
 
     void StopMarch(string why)
     {
@@ -360,22 +362,27 @@ public partial class Game
     readonly Dictionary<Unit, (int x, int y, AlertLevel a)> _mkFoes = new(); readonly Dictionary<Unit, int> _mkHp = new();
     readonly HashSet<int> _mkHeard = new(); readonly HashSet<(int, int)> _mkNear = new(); bool _mkHidden;
 
+    /// Whoever has been seen, where and how: seeing them again there is no news.
+    void SeeFoes() { foreach (var e in Enemies) if (Spotted(e)) _mkFoes[e] = (e.X, e.Y, e.Alert); }
+
     /// What the player knew when the order was given is no news.
     void Remember()
     {
         Vision.Refresh(Grid, Players); RefreshContacts();
-        _mkFoes.Clear(); foreach (var e in Enemies) if (Spotted(e)) _mkFoes[e] = (e.X, e.Y, e.Alert);
+        SeeFoes();
         _mkHp.Clear(); foreach (var p in Players) if (p.Alive) _mkHp[p] = p.Hp;
         _mkHeard.Clear(); _mkHeard.UnionWith(_heard); _mkHidden = SquadConcealed;
         _mkNear.Clear(); foreach (var (x, y, _) in InReach()) _mkNear.Add((x, y));
     }
 
-    /// Tasks and pickups one action away from somebody who marches; not the one they are sent to.
+    /// Tasks and pickups one action away from somebody who marches; not the one they are sent to, and not what lies on their way.
     IEnumerable<(int x, int y, string what)> InReach()
     {
         var want = View3D.Wanted(this).Where(b => !_orders.Values.Any(o => Grid.FloorAt(o.Goal.x) == Grid.FloorAt(b.x) && Util.TileDist(o.Goal.x, o.Goal.y, b.x, b.y) <= 2)).ToList();
         if (want.Count == 0) yield break;
-        var k = Known(); var maps = _orders.Keys.Where(u => !u.IsVip).Select(u => k.CostMap(u.X, u.Y, null, out _, u.MoveBudget, CanTraverse(u))).ToList();
+        var k = Known(); var danger = Dangers(k); var all = new HashSet<Unit>(_orders.Keys);     // what they pass over is taken in passing
+        foreach (var (u, o) in _orders) if (Leg(u, o.Slot, o.Via, k, danger, all) is { } l) want.RemoveAll(b => l.Path.Contains((b.x, b.y)));
+        var maps = _orders.Keys.Where(u => !u.IsVip).Select(u => k.CostMap(u.X, u.Y, null, out _, u.MoveBudget, CanTraverse(u))).ToList();
         foreach (var b in want)
         {
             bool near = false;                              // the thing itself may stand on a tile nobody walks on
@@ -408,7 +415,7 @@ public partial class Game
     }
 
     /// The game has just told the player something (ShowBanner, reinforcements). The routine lines stop nobody.
-    void MarchNews(string said) { if (_orders.Count > 0 && said is not ("PLAYER TURN" or "ENEMY TURN" or "PRESSURE RISING")) StopMarch(said); }
+    void MarchNews(string said) { if (_orders.Count > 0 && said is not ("PLAYER TURN" or "ENEMY TURN" or "PRESSURE RISING" or "INTEL CACHE SECURED")) StopMarch(said); }
 
     /// Every frame, before anything moves: also in the hostiles' turn, and while somebody walks.
     void MarchWatch()
@@ -426,13 +433,16 @@ public partial class Game
     {
         if (_tickTurn != _turnCount)
         {
-            _tickTurn = _turnCount; SquadPicked = _squadLast && MarchOpen && !AwakeInSight; _standKey = 0;
+            _tickTurn = _turnCount; _standKey = 0;
             foreach (var (u, o) in _orders) { o.Acts = u.ActionsLeft; o.Moved = false; }
             if (_orders.Count > 0 && Halted()) return false;
         }
         if (Targeting) SquadPicked = false;
-        _squadLast = SquadPicked;
-        if (_orders.Count == 0) { _walking = false; return false; }
+        if (_marchNote != null && !_walking)                 // read, and something else done since
+        {
+            int acts = Players.Sum(p => p.ActionsLeft); if (_noteActs < 0) _noteActs = acts; else if (acts < _noteActs) _marchNote = null;
+        }
+        if (_orders.Count == 0) { _walking = false; SeeFoes(); return false; }
         foreach (var u in _orders.Keys.ToList())
             if (!u.Alive || u.Downed || !Players.Contains(u) || u.ActionsLeft != _orders[u].Acts) _orders.Remove(u);      // it was told to do something else
         if (!_walking) return false;
@@ -513,7 +523,7 @@ public partial class Game
     {
         var k = Known(); var goal = _orders.Values.First(o => o.Squad).Goal;
         return (_orders.Values.Any(o => o.Via != null) || _orders.Keys.Any(u => (u.X, u.Y) == goal))
-            && _orders.All(o => o.Value.Squad && k.FloorAt(o.Key.X) == k.FloorAt(goal.x) && Util.TileDist(o.Key.X, o.Key.Y, goal.x, goal.y) <= 4 && ((o.Key.X, o.Key.Y) == goal || !Neck(k, o.Key.X, o.Key.Y)));
+            && _orders.All(o => o.Value.Squad && k.FloorAt(o.Key.X) == k.FloorAt(goal.x) && Util.TileDist(o.Key.X, o.Key.Y, goal.x, goal.y) <= 4 && (!EvacZone.Contains(goal) || EvacZone.Contains((o.Key.X, o.Key.Y))) && ((o.Key.X, o.Key.Y) == goal || !Neck(k, o.Key.X, o.Key.Y)));
     }
 
     /// Nobody can take another step this turn. True: the turn was ended.
@@ -521,11 +531,15 @@ public partial class Game
     {
         bool ending = _ending; _walking = _ending = false;
         if (_orders.Count == 0) return false;               // stopped on the way
+        // the picture stays with the foremost, where the new ground is
+        Selected = _orders.OrderBy(o => Math.Abs(Grid.FloorAt(o.Key.X) - Grid.FloorAt(o.Value.Goal.x))).ThenBy(o => Util.TileDist(o.Key.X, o.Key.Y, o.Value.Goal.x, o.Value.Goal.y)).First().Key;
         bool squad = _orders.Values.Any(o => o.Squad), idle = !Players.Any(p => p.CanAct && !OnMarch(p));
+        // somebody stands at the task they were sent to: what now is a decision, wherever the others are
+        foreach (var (x, y, what) in View3D.Wanted(this)) if (_orders.Keys.Any(u => !u.IsVip && Grid.Near(u.X, u.Y, x, y, 1))) { StopMarch($"{what} IN REACH"); return false; }
         if (_orders.All(o => (o.Key.X, o.Key.Y) == o.Value.Slot) || squad && Gathered())
         {
             string who = squad ? "THE SQUAD" : string.Join(" AND ", _orders.Keys.Select(u => u.Name));
-            Drop(); Note(who + (squad || !who.Contains(" AND ") ? " IS THERE" : " ARE THERE"), false); SquadPicked = _squadLast = squad;
+            Drop(); Note(who + (squad || !who.Contains(" AND ") ? " IS THERE" : " ARE THERE"), false);
             if (ending && !Players.Any(p => p.CanAct)) { EndPlayerTurn(); _noteTurn = _turnCount + 1; return true; }
             return false;
         }

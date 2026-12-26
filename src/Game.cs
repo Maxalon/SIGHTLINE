@@ -5470,7 +5470,7 @@ public partial class Game
     /// unit's tile; every other pixel means the ground under it. Some verbs only ever want the ground.
     public bool PickTile(Vector2 screen, out int tx, out int ty)
     {
-        var u = Arming?.At == Aimed.Ground ? null : View3D.PickUnit(Grid, View3D.AllUnitsPublic(this), screen, Cam3D);
+        var u = Arming?.At == Aimed.Ground || SquadPicked ? null : View3D.PickUnit(Grid, View3D.AllUnitsPublic(this), screen, Cam3D);
         if (u != null) { tx = u.X; ty = u.Y; return true; }
         return View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
     }

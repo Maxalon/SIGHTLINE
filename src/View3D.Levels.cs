@@ -261,6 +261,6 @@ public static partial class View3D
         if (!g.HoverValid || !g.IsPlayerInteractive() || Targeting(g) || g.SeenUnitAt(g.HoverX, g.HoverY) != null) return;
         var s = LevelLine(g, g.HoverX, g.HoverY); if (s == null) return;
         var p = ToScreen(TileWorld(g.HoverX, g.HoverY, GroundY(g.Grid, g.HoverX, g.HoverY)), cam);
-        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.InTheWay(g.HoverX, g.HoverY) != null ? Pal.Accent : g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
+        AskPill(Say.Pointer, null, s, g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : g.ThroughWire(g.HoverX, g.HoverY) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.InTheWay(g.HoverX, g.HoverY) != null ? Pal.Accent  : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
     }
 }

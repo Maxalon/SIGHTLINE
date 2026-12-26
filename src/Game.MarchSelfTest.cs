@@ -127,7 +127,7 @@ public partial class Game
             Stop("a pickup", "INTEL IN REACH", g =>
             {
                 g.CachePresent = false; g._mkNear.Clear(); var u = g.MarchSquad[0]; var c = g.Grid.CostMap(u.X, u.Y, null, out _, u.MoveBudget); var goal = g._orders[u].Goal;
-                for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (c[x, y] > 0 && Util.TileDist(x, y, goal.x, goal.y) > 4) (g.CacheX, g.CacheY) = (x, y);
+                for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (c[x, y] > 0 && Util.TileDist(x, y, goal.x, goal.y) > 4 && !g.Standing().Legs.Any(l => l.Path.Contains((x, y)))) (g.CacheX, g.CacheY) = (x, y);
                 g.CachePresent = true; g.CacheTurnsLeft = 5;
             });
             Stop("fire all round", "FIRE ON THE WAY", g => { foreach (var u in g.MarchSquad) for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++) if (g.Grid.InBounds(x, y) && (x, y) != (u.X, u.Y)) g.Grid.Fire[x, y] = 3; });
