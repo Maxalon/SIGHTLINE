@@ -170,14 +170,14 @@ public partial class Game
         return (lo == hi ? $"{lo}" : $"{lo}-{hi}") + $" OF {p.Hp} HP";
     }
 
-    /// Everybody on the picture whom a blast on this tile reaches, own soldiers too, and those who only look as if it did.
+    /// Everybody on the picture whom a blast on this tile reaches, own soldiers too, and the hostiles who only look as if it did.
     IEnumerable<(Unit who, string say)> BlastMarks(int x, int y, Func<Unit, string> hit)
     {
         foreach (var p in Players.Concat(Enemies))
         {
             if (!p.Alive || p.CarriedBy != null || p == Vip && CaptiveLocked || !Vision.Shows(p)) continue;
             if (Grid.Near(p.X, p.Y, x, y, GrenadeAnim.Radius)) yield return (p, hit(p));
-            else if (Math.Max(Math.Abs(Atlas.Dx(x, p.X)), Math.Abs(p.Y - y)) <= GrenadeAnim.Radius)
+            else if (p.Team == Team.Enemy && Math.Max(Math.Abs(Atlas.Dx(x, p.X)), Math.Abs(p.Y - y)) <= GrenadeAnim.Radius)
                 yield return (p, Grid.FloorAt(p.X) != Grid.FloorAt(x) ? "OTHER FLOOR: MISSED" : Grid.HeightAt(p.X, p.Y) > Grid.HeightAt(x, y) ? "TOO HIGH: MISSED" : "TOO LOW: MISSED");
         }
     }
