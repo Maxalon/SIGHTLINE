@@ -141,7 +141,7 @@ public static partial class Mission
             PodJobs[job] = new(PodRole.Guard, floor);
         }
         (force[0].X, force[0].Y) = all[roof].Seat; force[0].PodId = 0; occupied.Add(all[roof].Seat);        // the boss on its pad
-        var line = force.Skip(3).ToList(); int back = Math.Clamp(line.Count - (Storeys.BothGuarded ? 2 : 1), 1, 2);
+        var line = force.Skip(3).ToList(); int back = Math.Clamp(line.Count - (Storeys.BothGuarded ? 2 : 1), 1, 2); if (Game.RoofPosts > 0) back = Math.Max(back, line.Count - Game.RoofPosts);
         if (RoofGuard >= 0 && Storeys.GuardFellBack)
         {
             foreach (var e in force.Skip(1 + RoofGuard)) enemies.Remove(e);

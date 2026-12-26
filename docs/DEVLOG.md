@@ -21428,3 +21428,43 @@ Not reached: real key repeat, focus loss, Alt-F4 (input is fed in inside the pro
 
 160 pairs each: floor, act 1 heat 4 98 to 99 wins (5 differ), act 2 heat 0 131 to 131 (6 differ); bonds 98 to 97 (70 differ) and 131 to 134 (73 differ). Neither moves the reference table.
 **Not checked:** a whole mission by hand with the new march; the Porter note, the ladder messages and the frag's log line in the window. Left: a soldier greyed out for training without a reason.
+
+## IS A FIRST RUN TOO EASY? (2026-12-26, base `700a5338`, no game change)
+
+The second newcomer won six of six on RECRUIT, where a first profile starts. The owner's target: an inexperienced first run usually loses, but can win. RECRUIT, act 1, slots 500000 to 500159, n 160 each:
+
+| who | wins the run | gets past mission 6 |
+|---|---|---|
+| plans the build, thinks every move through (focus) | 92.5% | 95.6% |
+| thinks every move through, random build | 87.5% | 95.0% |
+| charges ahead (greedy) | 50.0% | 90.6% |
+| charges ahead and makes mistakes (sloppy) | 35.0% (+-7.4) | 91.2% |
+
+**The target holds for who makes mistakes, and RECRUIT stays as it is.** Six wins in six is what every one of them gets: the first six missions are eased on purpose, and 90 of the 104 lost sloppy runs end in missions 7 to 10.
+Whoever thinks every move through wins on RECRUIT, and has eight rungs above it. What no bot can say is whether six safe missions are dull; that needs a person who plays a whole run.
+
+## THE ROOF AT THE TOP (2026-12-26, base `2b6b3cd5`)
+
+Act 2's last mission was much harder than act 1's from heat 4 up. The first sample said so ("A LADDER TWO FLOORS HIGH"); 480 campaigns a cell confirm it: attempts won 65 against 78% at heat 4, 52 against 70 at 6, 42 against 62 at 8.
+
+**Why.** The same saves were played on both boards. All the bodies heat adds stood at the two relays, three at heat 4 and five at heat 8, in rooms on two floors; in act 1 the force crosses open ground to the squad.
+So three or four soldiers came up to the boss where act 1 leaves four or five. At heat 4 it is the lift and the second try that lose it.
+
+**Two rules, on the roof only** (`docs/TOWER.md` 19 has every table):
+
+- **A cut relay shocks** the hostiles on its floor and on the roof, the boss too, for one turn: an action less, worse aim, no overwatch (`SIGHTLINE_ROOFSHOCK=0`).
+- **Three guards at the relays at most.** The rest come up from below two at a time, three rounds apart; nobody is taken out (`SIGHTLINE_ROOFPOSTS=0`). Nothing changes up to heat 4.
+
+| finale attempts won, % (whole campaigns) | n | before | after | act 1 |
+|---|---|---|---|---|
+| RECRUIT | 160 | 92.6 | 96.9 | 98.0 |
+| heat 0 | 160 | 90.4 | 90.3 | 83.1 |
+| heat 4 | 320 | 63.1 | 75.2 | 81.3 |
+| heat 6 | 320 | 68.6 | 80.3 | 69.1 |
+| heat 8 | 480 | 43.2 | 69.5 | 68.1 |
+
+Heat 6 and 8 are from slots nobody had looked at (800000 and up): the shock alone had missed there on 700000, so the second rule came after a look at the numbers. One set of slots carries 8 to 12 points of chance between the acts.
+Pooled over all slots: heat 4 76.7 against 80.9, heat 6 71.8 against 71.1. Runs won at heat 8: 10.6 to 17.1%, act 1 16.0.
+**Act 2's columns in the reference table are too low from heat 4 up since this change.**
+
+**Not checked:** nobody played it by hand; the bots cut when they can and do not plan with the shock; heats 2, 5 and 7, the random build and greedy. Three starting slots still got stuck, none in a finale (ROADMAP 7e).

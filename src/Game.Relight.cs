@@ -88,7 +88,7 @@ public partial class Game
     {
         string name = RelayName(_lit);
         SabotageBlown.Add(_lit); _lit = -1; _litNew = false; _shell = false; RelaysRecut++;
-        ShowBanner($"THE {name} IS CUT", false, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = "the ward is down: it can be hurt";
+        ShowBanner($"THE {name} IS CUT", false, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = "the ward is down: it can be hurt" + (Shocks ? ", and whoever is up there is shocked" : "");
     }
 
     // ── it got away ──

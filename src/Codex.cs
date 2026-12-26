@@ -259,7 +259,7 @@ public static class Codex
                 (Game.LastLook ? $"THE LAST ONES come looking where the task is to kill: with half of them dead and nobody in sight for {Game.QuietTurns} turns, those left walk the building floor by floor, and the section marks the floors where somebody is HEARD." : "") +
                 (Game.LastLook && Game.EarlyLook ? " FROM 4 FLOORS UP they do not wait to be the last: once the squad is known and a turn begins with nobody in sight, everybody who is not fighting comes, about a floor a turn. They stay off the ground floor until half of them are dead and it stays quiet. Whoever guards the target stays. Wait for them at a stair, or go up another way." : "") +
                 (Storeys.FallKills ? " A shove over a STRIPED EDGE is a fall of more than one floor, and it kills anybody." : "") +
-                (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet" + (Storeys.FallKills ? "." : ": a shove through one is the whole fall, and it kills anybody.") : ""));
+                (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet" + (Storeys.FallKills ? "." : ": a shove through one is the whole fall, and it kills anybody.") + Game.ShockCodex : ""));
         }
         Add("THE MARCH", "ORDER",
             "Click a tile too far for this turn: that is an order, and nobody moves yet. END TURN, now MARCH ON, walks this turn's part and ends the turn, and so on each turn. WHOLE SQUAD under the roster, or [I], sends everybody with one click; " +

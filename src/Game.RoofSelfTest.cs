@@ -10,7 +10,7 @@ public partial class Game
     /// force and what is held back of it; the edge, for both sides and for the boss; the boss's post; and a fight saved and loaded in its middle.
     static string RoofTests(Action<string> fail)
     {
-        bool flag = Storeys.RoofFinale, curve = BoardCurve; int boards = 0, ledges = 0, lost = 0, arrivals = 0, seconds = 0, near = 0, far = 0, freed = 0; string twins = "";
+        bool flag = Storeys.RoofFinale, curve = BoardCurve; int boards = 0, ledges = 0, lost = 0, arrivals = 0, seconds = 0, near = 0, far = 0, freed = 0, shocked = 0, waves = 0; string twins = "";
         try
         {
             Storeys.Tower = 0; Storeys.Act2 = true;
@@ -47,18 +47,53 @@ public partial class Game
                 foreach (var q in edge) if (!gr.Push(q.x, q.y, q.dx, q.dy, out int fall, out int lx, out int ly) || fall <= Heights.Max || gr.FloorAt(lx) != 0) fail($"{at}: the gap at ({q.x},{q.y}) falls {fall} levels");
                 Storeys.RoofFinale = false; Storeys.Tower = 0; Storeys.Act2 = false; var flat = Stage(); int force = flat.Enemies.Count; Storeys.RoofFinale = Storeys.Act2 = true; Storeys.Tower = floors;
                 g = Stage(); if (!flat.WardIdles(flat.Hvt)) fail($"{at}: act 1's warded boss shoots"); if (force != g.Enemies.Count + g.HeldBack) fail($"{at}: {g.Enemies.Count} hostiles and {g.HeldBack} held back, {force} in act 1's finale");
-                if (seed < 3) { RoofEdge(Stage, at, fail, ref lost); RoofArrivals(Stage(), at, force, fail, ref arrivals); RoofSecond(Stage, at, force, seed, fail, ref seconds); }
+                if (seed < 3) { RoofBacklash(Stage, at, fail, ref shocked); RoofEdge(Stage, at, fail, ref lost); RoofArrivals(Stage(), at, force, fail, ref arrivals, ref waves); RoofSecond(Stage, at, force, seed, fail, ref seconds); }
             }
             twins = RoofTwins(fail);
         }
         finally { Storeys.RoofFinale = flag; BoardCurve = curve; }
-        if (seconds == 0) fail("vacuous: no second try"); if (lost == 0) fail("vacuous: nobody went over the edge"); if (arrivals == 0) fail("vacuous: nobody came up from below");
+        if (seconds == 0) fail("vacuous: no second try"); if (waves == 0) fail("vacuous: nobody came in two parts"); if (shocked == 0) fail("vacuous: no relay shocked anybody"); if (lost == 0) fail("vacuous: nobody went over the edge"); if (arrivals == 0) fail("vacuous: nobody came up from below");
         if (near >= far || freed == 0) fail($"the lower relay is {near / 2} tiles from the way up over all boards, {far / 2} without the rule; {freed} boards with a guard more");
-        return $"{boards} roof finales (lower relay {near / 2 / Math.Max(1, boards)} tiles from the floor above, {far / 2 / Math.Max(1, boards)} before), {ledges} gaps, {lost} over the edge, {arrivals} from below, {seconds} second tries, {twins}";
+        return $"{boards} roof finales (lower relay {near / 2 / Math.Max(1, boards)} tiles from the floor above, {far / 2 / Math.Max(1, boards)} before), {ledges} gaps, {lost} over the edge, {arrivals} from below, {seconds} second tries, {shocked} shocked by a relay, {twins}";
     }
 
     /// The queue run dry, and nothing else of the game with it.
     void Settle() { for (int i = 0; i < 4000 && _anims.Count > 0; i++) { var a = _anims[0]; a.OnStart(this); for (int k = 0; k < 300 && !a.Update(this, 0.05f); k++) { } if (_anims.Count > 0 && _anims[0] == a) _anims.RemoveAt(0); } }
+
+    /// A relay is cut with the real order: whoever is on its floor or on the roof has an action less and is dazed, the others are not. The same
+    /// when a burning one is cut again. Not with the switch off, and never on act 1's board.
+    static void RoofBacklash(Func<Game> stage, string at, Action<string> fail, ref int shocked)
+    {
+        int was = RoofShock;
+        void Cut(Game g, int relay)
+        {
+            var (x, y) = g.SabotageSites[relay]; var p = g.Players[0];
+            var t = g.MainSite.Floors.First(f => f.Contains(x, y)).Tiles.First(q => g.Grid.Near(q.x, q.y, x, y, 1) && q != (x, y) && g.Grid.IsFloor(q.x, q.y) && g.UnitAt(q.x, q.y) == null);
+            (p.X, p.Y) = t; p.SyncPos(); p.BeginTurn(); g.Selected = p; int n = g.SabotageBlown.Count; g.DoHack(); if (g.SabotageBlown.Count != n + 1) fail($"{at}: the relay is not cut");
+        }
+        void Look(Game g, int relay, bool on, string what, ref int hits)
+        {
+            int f = g.Grid.FloorAt(g.SabotageSites[relay].x);
+            foreach (var e in g.Enemies.Where(e => e.Alive))
+            {
+                bool due = on && (g.Grid.FloorAt(e.X) == f || g.Grid.FloorAt(e.X) == Atlas.Top); if (e.HasStatus(StatusKind.Stun) != due || e.HasStatus(StatusKind.Disoriented) != due) { fail($"{at}, {what}: {e.Cls} on floor {g.Grid.FloorAt(e.X)} is {(due ? "not " : "")}shocked by the relay on {f}"); return; }
+                int full = e.ActionsLeft = 2; g.TickStatuses(e); if (e.ActionsLeft != (due ? full - 1 : full)) fail($"{at}, {what}: {e.Cls} has {e.ActionsLeft} actions"); if (due) hits++;
+                if (e.HasStatus(StatusKind.Stun) || e.HasStatus(StatusKind.Disoriented) != due) fail($"{at}, {what}: a shock does not last one turn"); e.Statuses.Clear();
+            }
+        }
+        try
+        {
+            foreach (int mode in new[] { 3, 0 })
+            {
+                RoofShock = mode; var g = stage(); bool on = mode != 0;
+                if (g.EdgeBrief.Any(l => l.Contains("SHOCKS")) != on || (g.ShockHint != "") != on) fail($"{at}: the briefing and the rule disagree, SIGHTLINE_ROOFSHOCK={mode}");
+                Cut(g, 0); Look(g, 0, on, "first cut", ref shocked); Cut(g, 1); Look(g, 1, on, "second cut", ref shocked);
+                g.WardFalls(); g.EnvDamage(g.Hvt, 99, "HIT", Pal.Foe); g.WardFalls(); if (!g.RelayLit) { fail($"{at}: no relay burns"); continue; }
+                int lit = g.LitRelay; Cut(g, lit); Look(g, lit, on, "cut again", ref shocked);
+            }
+        }
+        finally { RoofShock = was; }
+    }
 
     static void RoofEdge(Func<Game> stage, string at, Action<string> fail, ref int lost)
     {
@@ -121,10 +156,12 @@ public partial class Game
         finally { Storeys.GuardFellBack = true; }
     }
 
-    static void RoofArrivals(Game g, string at, int force, Action<string> fail, ref int arrivals)
+    static void RoofArrivals(Game g, string at, int force, Action<string> fail, ref int arrivals, ref int waves)
     {
         int held = g.HeldBack; for (int i = 0; i < g.SabotageSites.Count; i++) g.SabotageBlown.Add(i);
-        g.RelayCut(); for (int turn = 0; turn < 8 && g.HeldBack > 0; turn++) { g._turnCount++; g.WardFalls(); g._anims.Clear(); foreach (var e in g.Enemies) e.SyncPos(); }
+        int posts = g.Enemies.Count(e => g.Grid.FloorAt(e.X) < Atlas.Top); if (posts > RoofPosts) fail($"{at}: {posts} hostiles at the relays");
+        if (held > RoofWave && !g.EdgeBrief.Any(l => l.Contains("at a time"))) fail($"{at}: the briefing does not say that {held} come in parts");
+        g.RelayCut(); for (int turn = 0; turn < 12 && g.HeldBack > 0; turn++) { int was = g.HeldBack; g._turnCount++; g.WardFalls(); if (was - g.HeldBack > RoofWave) fail($"{at}: {was - g.HeldBack} come at once"); if (was > g.HeldBack && g.HeldBack > 0) waves++; g._anims.Clear(); foreach (var e in g.Enemies) e.SyncPos(); }
         if (g.HeldBack > 0) { fail($"{at}: {g.HeldBack} of {held} never came"); return; }
         if (g.Enemies.Count != force) fail($"{at}: {g.Enemies.Count} hostiles after they came, {force} in act 1's finale");
         int low = g.Players.Min(p => g.Grid.FloorAt(p.X));

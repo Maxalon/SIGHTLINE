@@ -52,17 +52,19 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             Towers are won as often as the big boards (TOWER 10). A won run opens the act on the title (ACTS 4), it starts in buildings of three
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
             is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). A second try there meets
-            what is left of the guard: won 37% at heat 4, 12% before, 9% after a wipe (TOWER 14). In a task to kill the hostiles
+            what is left of the guard: won about 60% at heat 4 (TOWER 14, 19). In a task to kill the hostiles
             come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). **The climb of a STEAL and of a SABOTAGE is still empty**; a bell
             that calls the guards was a gift at every price and is dropped (TOWER 17). A newcomer played three
             towers by hand: dull turns 6 of 12 (STEAL), 5 of 16 (DECAPITATE), 1 of 14 (SABOTAGE), nearly all walking. What they misread is
             repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:
             a soldier or the whole squad marches over several turns, 3 inputs a quiet turn instead of about 14 (TOWER 18, DEVLOG "THE MARCH").
-            A second newcomer's 18 points are repaired, the squad queues at ladders (DEVLOG "RANDOM HANDS"). Next to measure: is RECRUIT too easy
-            for a first run (won 6 of 6), and how often does the map offer only one mission.
+            A second newcomer's 18 points are repaired, the squad queues at ladders (DEVLOG "RANDOM HANDS"). RECRUIT stays: a
+            bot that makes mistakes wins 35% of runs there (DEVLOG "IS A FIRST RUN TOO EASY?"). Next to measure: how often the map offers only one mission.
             Left there: after the captive is freed reinforcements stop it nearly every turn; the finale's second try and the tip's own trigger
-            were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. **Act 2's finale is
-            too hard at the top** (won 34% of attempts at heat 8, act 1 65%; missions 1 to 9 are level): next. Small things by hand: the camera glides once by itself.
+            were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. Act 2's finale is
+            level with act 1's at the top: a cut relay shocks, three guards at most hold the relays (TOWER 19, DEVLOG "THE ROOF AT THE TOP"); nobody
+            has played it by hand. Next: campaigns that still get stuck (act 1 slots 700238 heat 4 and 800077 heat 6 and 8, act 2 slot 700072 heat 8).
+            Small things by hand: the camera glides once by itself.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.
