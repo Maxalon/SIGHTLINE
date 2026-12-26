@@ -80,8 +80,9 @@ public partial class Game
     public string MarchNote => _marchNote != null && _noteTurn == _turnCount ? _marchNote : null;
     public bool MarchNoteBad => _noteBad;
     Unit _noteFoe, _noteBy;
-    /// The hostile it stopped for: auto-cam shows them until something is done or somebody else is chosen (`UpdateAutoCam`).
-    Unit MarchFoe => MarchNote != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && _noteFoe is { Alive: true } e && Vision.Shows(e) ? e : null;
+    /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
+    /// is done or somebody else is chosen.
+    public Unit MarchFoe => MarchNote != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && _noteFoe is { Alive: true } e && Vision.Shows(e) ? e : null;
     void Note(string s, bool bad) { _marchNote = s; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
@@ -101,7 +102,7 @@ public partial class Game
     bool AwakeInSight => Enemies.Any(e => e.Active && Spotted(e));
 
     const byte Fire = 1, Vent = 2, Shells = 3, Lane = 4, Sleeper = 5;
-    static string DangerName(int d) => d switch { Fire => "FIRE", Vent => "A HOT VENT", Shells => "ARTILLERY", Lane => "A WATCHED LANE", _ => "SLEEPING HOSTILE" };
+    static string DangerName(int d) => d switch { Fire => "FIRE", Vent => "A HOT VENT", Shells => "ARTILLERY", Lane => "A WATCHED LANE", _ => "TOO NEAR A HOSTILE" };
     /// Known danger, tile by tile: a march goes round it or does not go.
     byte[,] Dangers(Grid k)
     {
@@ -349,7 +350,7 @@ public partial class Game
     /// END TURN: walk first, if there is something to walk. True: the turn does not end yet.
     bool MarchOn()
     {
-        if (Raylib.GetTime() < _walkEnd + 0.7) return true;             // meant as HALT, and the march had just stopped by itself
+        if (Raylib.GetTime() < _walkEnd + 1.0) return true;             // meant as HALT, and the march had just stopped by itself
         if (!MarchWaits) return false;
         _walking = _ending = true; _walkedTurn = _turnCount; _walkSince = Raylib.GetTime(); _marchNote = null;
         return true;
@@ -368,6 +369,7 @@ public partial class Game
     void StopMarch(string why)
     {
         if (_orders.Count == 0) return;
+        SeeFoes();                                          // a glimpse on the way is told once
         Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected;
         Stats.Log(_turnCount, (int)Team.Player, "March stopped: " + why.ToLowerInvariant());
     }
