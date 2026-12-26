@@ -21302,3 +21302,6 @@ and enter the lobby only when half of them are dead and four turns were quiet. T
 **Both acts:** the map says RESCUE and STEAL where that is what is played; TEND, HACK, PASS, BOARD and SET DOWN pulse when usable.
 
 **Not checked:** a DECAPITATE, six floors or heat 4 by hand; a newcomer.
+
+**Whole campaigns with it** (slots 110000 and 120000, n 320 a heat, paired with the second try's build): heat 0 82.5% (80.6 before, +1.9 ±3.1), heat 4 55.9% (53.8, +2.2 ±4.5), both within the noise.
+One mission of 5335 got stuck, a RESCUE the rule does not touch: slot 120073, heat 4, mission 7. Hostiles whose only known enemy is a stable downed soldier hunker beside them for ever.

@@ -58,7 +58,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             The bot runs at a DECAPITATE target past whoever shoots at it, on every board: 61% won, 77% if it fights first. Fix the bot with the
             next fresh baseline, not the mission. Act 1 stalemates now and then on 18x11 mission 2 (slot 90113 SABOTAGE heat 4; slot 120118
-            DECAPITATE, both heats: everybody hunkers).
+            DECAPITATE, both heats: everybody hunkers). Act 2, slot 120073 RESCUE heat 4 mission 7: three hostiles on the roof hunker for 30 turns
+            because the only one they know of is a stable downed soldier, and the last gunner waits two floors below with the captive.
       Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
       squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card
