@@ -261,6 +261,10 @@ public static class Codex
                 (Storeys.FallKills ? " A shove over a STRIPED EDGE is a fall of more than one floor, and it kills anybody." : "") +
                 (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet" + (Storeys.FallKills ? "." : ": a shove through one is the whole fall, and it kills anybody.") : ""));
         }
+        Add("THE MARCH", "ORDER",
+            "Click a tile too far for this turn: that is an order, and nobody moves yet. END TURN, now MARCH ON, walks this turn's part and ends the turn, and so on each turn. WHOLE SQUAD under the roster, or [I], sends everybody with one click; " +
+            "they keep together. In a tower, click the arrow of a stair or ladder to climb it. A march costs what walking costs. It stops and says why as soon as there is something to decide, " +
+            "goes round every danger you know of, and never starts with an awake hostile in sight. It cannot know what you have not scanned. Esc, a right click or HALT calls it off.");
         Add("CONCEALMENT", "AMBUSH",
             $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +
             $"Stepping within {Game.BaseRevealRange} tiles of an alert foe ({Heat.SightNote}) — or any loud act — breaks stealth. " +

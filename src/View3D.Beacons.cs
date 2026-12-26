@@ -123,6 +123,8 @@ public static partial class View3D
 
         if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !InPlainView(MarkerAt(g.Grid, me, cam).Plate, view))
             EdgeArrow(g, new Beacon { At = new Vector2(me.WX + 0.5f, me.Y + 0.5f), X = me.X, Y = me.Y, Label = me.Name, Ink = Pal.Friend }, MarkerAt(g.Grid, me, cam).Plate, view);
+        if (g.MarchFoe is { } met && MarkerAt(g.Grid, met, cam).Plate is var mp && !InPlainView(mp, view))       // what stopped the march
+            EdgeArrow(g, new Beacon { At = new Vector2(met.WX + 0.5f, met.Y + 0.5f), X = met.X, Y = met.Y, Label = "CONTACT", Ink = MarkInk(MarkOf(met, null)) }, mp, view);
         foreach (var e in g.Enemies)
         {
             if (!e.Alive || e.Alert != AlertLevel.Alert || !Vision.Shows(e) || g.HasHvt && e == g.Hvt) continue;

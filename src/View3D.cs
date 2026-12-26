@@ -1417,7 +1417,7 @@ public static partial class View3D
         DrawBeacons(g, cam);
         DrawSightLines(g, cam);
         DrawShields(g, cam);
-        DrawLevelLine(g, cam);
+        DrawLevelLine(g, cam); DrawMarchTurns(g, cam);
         DrawFxLayer(g, cam);
         PlaceFloorChip(g, cam);
         _wordsHeld = false; DrawWords(g, cam);

@@ -775,6 +775,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (down) Cfg.Text(u.CarriedBy != null ? "SAFE" : u.Stabilized ? "STABLE" : "DOWN", new Vector2((int)r.X + (u.CarriedBy != null ? 88 : u.Stabilized ? 78 : 84), (int)r.Y + 5), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
             else if (u.OnOverwatch) Cfg.Text("OW", new Vector2((int)r.X + 96, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.Accent, txtA));
             else if (u.Hunkered) Cfg.Text("HK", new Vector2((int)r.X + 96, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.Good, txtA));
+            else if (g.OnMarch(u)) Cfg.Text("MARCH", new Vector2((int)r.X + 84, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.Friend, txtA));
             else if (u.BondAura) Cfg.Text("BOND", new Vector2((int)r.X + 88, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.VipGold, txtA));
 
             // hp bar
@@ -825,6 +826,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
             RosterChips.Add((rest, u));   // hit-test the resting position, not the mid-slide rect
         }
+        DrawSquadChip(g);
     }
 
     // ---------------- top bar ----------------
@@ -893,11 +895,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // end turn (turns into a confirm prompt if soldiers still have actions)
         EndTurnRect = new Rectangle(Cfg.ScreenW - 170, cy - 15, 150, 30);
         bool canEnd = g.IsPlayerInteractive();
-        if (g.EndTurnArmed)
+        if (g.Walking) DrawButtonRect(EndTurnRect, "HALT", "ESC", true, true, Pal.Accent);
+        else if (g.MarchWaits) DrawButtonRect(EndTurnRect, "MARCH ON", "ENT", canEnd, false, Pal.Friend);
+        else if (g.EndTurnArmed)
             DrawButtonRect(EndTurnRect, "CONFIRM?", "ENT", canEnd, true, Pal.Accent);
         else
             DrawButtonRect(EndTurnRect, "END TURN", "ENT", canEnd, false, Pal.Accent);
         rx = EndTurnRect.X - 16;
+        DrawMarchNote(g);
 
         // mute indicator (small, dim — a persistent state, not a signal)
         if (!Audio.Enabled)
@@ -1521,13 +1526,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         ("SELECTING & MOVING", "Left-click a soldier", "select it"),
         ("SELECTING & MOVING", "Left-click a tile", "move there - inside the solid line is one action, out to the dashed line is a dash (both actions)"),
+        ("SELECTING & MOVING", "Left-click a tile out of reach, or a tower's stair arrow", "order a march there; END TURN, now MARCH ON, walks each turn's part until something happens"),
+        ("SELECTING & MOVING", "I", "WHOLE SQUAD: the next click sends everybody (or click the chip under the roster)"),
         ("SELECTING & MOVING", "Left-click a hostile", "fire on it"),
         ("SELECTING & MOVING", "Tab", "cycle to the next soldier"),
         ("SELECTING & MOVING", "Hold Shift", "list every modifier on the hit card"),
         ("SELECTING & MOVING", "Arrows / WASD", "drive the keyboard cursor"),
         ("SELECTING & MOVING", "Space", "act on the cursor tile (move, fire, or the armed verb)"),
         ("SELECTING & MOVING", "Enter", "end the turn"),
-        ("SELECTING & MOVING", "Esc / Right-click", "cancel an aim or targeting mode; Esc again opens the pause card"),
+        ("SELECTING & MOVING", "Esc / Right-click", "cancel an aim, a targeting mode or a march; Esc again opens the pause card"),
         ("CAMERA", "Wheel", "zoom"),
         ("CAMERA", "PageUp / PageDown, Shift + wheel", "look at the next floor of a building up / down (or click the floor switch or the section, right)"),
         ("CAMERA", "Middle-drag, Shift + arrows", "pan (in fullscreen, so does pushing the pointer against an edge)"),

@@ -145,7 +145,12 @@ public partial class Game
                     var t = StageNear(c, 4, 1, map)[0]; Learn(e.PodId, squad[^1], t.x, t.y); Mind(e.PodId).InSight.Clear();
                 }
                 break;
+            case "captive":    // beside the captive, whose floor has been cleared: the way out is next
+                if (Vip == null) break;
+                foreach (var e in Enemies) if (Grid.FloorAt(e.X) == Grid.FloorAt(Vip.X)) { e.Alive = false; e.Hp = 0; }
+                StageWalk((Vip.X, Vip.Y), 1); break;
             case "empty": squad[0].Ammo = 0; break;
+            case "wounded": { var w = squad[^1]; w.Hp = 0; w.Downed = w.Stabilized = true; w.DownedTurns = 9; w.ActionsLeft = 0; break; }      // to be carried
             case "aim":
                 if (Enemies.FirstOrDefault(e => e.Alive && Vision.Shows(e) && CanTarget(squad[0], e)) is { } a) _stageHover = a;
                 break;

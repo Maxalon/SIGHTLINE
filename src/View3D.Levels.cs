@@ -220,6 +220,7 @@ public static partial class View3D
     public static string LevelLine(Game g, int x, int y)
     {
         var gr = g.Grid;
+        if (g.MarchLine(x, y) is { } march) return march;
         if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return null;
         int h = gr.LevelAt(x, y); var s = g.Selected;
         if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}";
@@ -272,7 +273,7 @@ public static partial class View3D
         {
             if (Targeting(g) || g.SeenUnitAt(x, y) != null) return;
             s = LevelLine(g, x, y); var hot = HotWay(g); if (s == null && hot == null) return;
-            ink = hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
+            ink = g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
             if (hot != null) s = s == null ? hot : s + "  " + hot;
         }
         var p = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), cam);

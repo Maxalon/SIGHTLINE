@@ -764,3 +764,30 @@ And it is no cure for the empty climb: 2.7 ±0.2 quiet turns MORE where it was r
 One version looked right until a self-test showed that the guards came in only 10 of 24 cases.
 
 **Not checked:** heat 0, a person's hand; a random ringer was run for the first version only.
+
+## 18. The march: the same turns, fewer clicks
+
+Built on 2026-12-26, base `3056f067`. Ten rules against the empty climb failed (§16, §17), so the turns stay and the work in them goes.
+
+**The order.** Click a tile out of this turn's reach: that soldier is under orders, and nobody moves yet. WHOLE SQUAD, or `I`, and a click: everybody goes and ends near that tile, in cover, not in a doorway.
+The arrow of a stair or ladder means "climb it", so no floor has to be looked at first. The board shows the route, a ring where each turn ends, and the number of turns; `>>` and MARCH mark who is under orders.
+END TURN reads MARCH ON: one press walks this turn's part and ends the turn. A click just past the outline that was meant as a move costs nothing: Esc or a right click takes it back before anybody has moved, and HALT stops it on the way; telling a soldier to do anything else ends their order.
+
+**It is clicks and nothing else.** Every part is one ordinary move of one action. The same moves given by hand end on the same board, down to the next random number (60 of 60 marches in `SIGHTLINE_MARCHTEST`).
+
+**It knows what the player knows.** Routes are planned on `Grid.AsKnown`: unscanned ground is open floor of any height, unseen walls are none. A tower shows its ways up from the first turn, so a march may use them.
+Moving every unseen hostile and rebuilding all unscanned ground changes no route and no message.
+
+**It stops for:** a hostile awake, a new one, one who notices something, a patrol that moves; a shot, a hit, a soldier down or lost; bleeding or burning; concealment lost; a new HEARD; every message of the game except turn,
+pressure and intel lines; a task or pickup within one action that is not on the way; the squad's task reached; no way, or one much longer than it looked. Fire, vents, shells, watched lanes, known live wires and the ground
+near an unaware hostile are walked round, or it does not go. While an awake hostile is in sight there is no march at all.
+
+**The squad keeps together.** Nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
+A captive, and whoever carries somebody, never passes the foremost gun. While a soldier is down and nobody carries them the squad does not march: it would leave them behind.
+
+**Clicks and keys by hand.** Counted on one tower (seed 5, five floors, STEAL), three quiet turns of four soldiers without the march: 8, 20 and 18 inputs, 46 together, of which 10 were clicks that missed and what they cost. A turn that climbs takes 14 when nothing misses (portrait, PageUp and a click for each, then END TURN, twice when somebody has an action left). That left three on floor 1 and one on floor 2. With the march the same tower took 3 inputs a turn, 6 for two turns (WHOLE SQUAD, a click, MARCH ON; a new contact stopped it in between; one stray key press not counted), and all four stood on floor 2. When nothing stops it, a turn is 1: a six-floor DECAPITATE reached the target
+in 9 turns and 22 inputs.
+
+**Turns do not run on by themselves.** One press is little, the pressure clock runs, and a game that plays on without being asked is no longer the player's.
+
+**Weak spots.** Big boards of act 1 show new contacts often, so a march there is given again every turn or two. A march sees no better than the squad: it can walk into a hostile nobody has scanned, as a hand can.

@@ -56,7 +56,10 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). **The climb of a STEAL and of a SABOTAGE is still empty**; a bell
             that calls the guards was a gift at every price and is dropped (TOWER 17). A newcomer played three
             towers by hand: dull turns 6 of 12 (STEAL), 5 of 16 (DECAPITATE), 1 of 14 (SABOTAGE), nearly all walking. What they misread is
-            repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). In work: an order to walk several turns. Small things by hand: the camera glides once by itself.
+            repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:
+            a soldier or the whole squad marches over several turns, 3 inputs a quiet turn instead of about 14 (TOWER 18, DEVLOG "THE MARCH").
+            Left there: after the captive is freed reinforcements stop it nearly every turn; the finale's second try and the tip's own trigger
+            were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. Small things by hand: the camera glides once by itself.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.

@@ -1375,6 +1375,16 @@ public static class Program
             return;
         }
 
+        // SIGHTLINE_MARCHTEST=1 : orders to march, through the real Update.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHTEST") == "1")
+        {
+            Raylib.SetConfigFlags(ConfigFlags.HiddenWindow);
+            Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "marchtest");
+            LoadGameFonts();
+            Console.WriteLine(Game.MarchSelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         // SIGHTLINE_TOWERTEST=1 : act 2's towers: reach, sight and distance between floors, the picture, save and load.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TOWERTEST") == "1")
         {
@@ -2365,7 +2375,7 @@ public static class Program
             if (shot && !string.IsNullOrEmpty(bs)) game.DebugBonusPerk(bs == "wide");
         }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_WAKE") == "1") game.DebugWakeAll();
-        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_STAGE") is { Length: > 0 } stage) game.DebugStage(stage);
+        if ((shot || tryOut) && Environment.GetEnvironmentVariable("SIGHTLINE_STAGE") is { Length: > 0 } stage) game.DebugStage(stage);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_CONTENT") == "1") Mission.DebugContentShowcase(game);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ALERT") == "1") game.DebugAlertTiers();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_MARKERS") == "1") game.DebugMarkers();
