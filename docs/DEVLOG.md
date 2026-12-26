@@ -21436,7 +21436,7 @@ The second newcomer won six of six on RECRUIT, where a first profile starts. The
 | who | wins the run | gets past mission 6 |
 |---|---|---|
 | plans the build, thinks every move through (focus) | 92.5% | 95.6% |
-| thinks every move through, random build | 87.5% | 95.6% |
+| thinks every move through, random build | 87.5% | 95.0% |
 | charges ahead (greedy) | 50.0% | 90.6% |
 | charges ahead and makes mistakes (sloppy) | 35.0% (+-7.4) | 91.2% |
 
