@@ -3797,6 +3797,18 @@ public partial class Game
             _anims.Clear();
         }
 
+        // ---- the last action spent with the mouse on a tile: the path goes with the costs it is drawn by ----
+        Scene();
+        var medic = MkP("LAST", 4, 5); var hurtOne = MkP("HURT", 4, 6); hurtOne.Hp = 0; hurtOne.Downed = true; medic.ActionsLeft = 1;
+        Players.Add(medic); Players.Add(hurtOne); Selected = medic; RecomputeMoveCost();
+        if (MoveCost == null) fails.Add("pathNoCost"); else PathPreview = new() { (5, 5), (6, 5) };
+        DoTend();
+        if (medic.Carrying != hurtOne || MoveCost != null) fails.Add("pathVacuous");
+        if (PathPreview.Count > 0) fails.Add("pathOutlivesCosts");
+        MoveCost = new int[Grid.W, Grid.H]; PathPreview = new() { (5, 5) }; MoveCost = new int[Grid.W + 4, Grid.H];
+        if (PathPreview.Count > 0) fails.Add("pathOutlivesBoard");
+        MoveCost = null;
+
         return fails.Count == 0
             ? "DOWNTEST: PASS (down entry clean of death bookkeeping; expiry runs the full death flow once, cause = downing archetype; stabilize freezes + won field recovers wounded/scarred; corpsman revive incl. CombatMedic reach; no second down + AoE finishes; AI ignores downed + all-downed bounded; VIP instant; drag/extract carry pinned; a downed shooter's own queued shot is purged and self-cancels)"
             : "DOWNTEST: FAIL (" + string.Join(",", fails) + ")";

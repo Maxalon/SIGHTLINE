@@ -87,7 +87,18 @@ public partial class Game
     public Unit Selected;
     public int HoverX, HoverY;
     public bool HoverValid;
-    public int[,] MoveCost;
+    int[,] _moveCost;
+    /// What each tile costs the selected soldier; null when nobody can move. PathPreview is drawn by it, so without it, or on a board of
+    /// another size, there is no path either. Clearing the two by hand was forgotten twice, and each time the next frame crashed.
+    public int[,] MoveCost
+    {
+        get => _moveCost;
+        set
+        {
+            if (value == null || _moveCost != null && (value.GetLength(0) != _moveCost.GetLength(0) || value.GetLength(1) != _moveCost.GetLength(1))) PathPreview.Clear();
+            _moveCost = value;
+        }
+    }
     // RESONANCE T2: the per-tile INCOMING-FIRE FORECAST over reachable tiles (null when the
     // preview is off / nothing is selected). Recomputed only when the board actually changes
     // (see ComputeThreat's signature cache) — NOT every frame.
@@ -7434,7 +7445,7 @@ public partial class Game
         ClearModes();
         _lastPicked = Selected ?? _lastPicked;
         Selected = null;
-        MoveCost = null; PathPreview.Clear();                    // together: the first frame of the next turn draws one by the other
+        MoveCost = null;
         _bumped.Clear(); _walkContact = null;
         Phase = Phase.EnemyTurn;
         TickSiegeStrikes();                                      // charged artillery lands BEFORE any enemy acts / before reinforcements

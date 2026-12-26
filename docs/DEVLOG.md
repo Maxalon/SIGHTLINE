@@ -21400,3 +21400,9 @@ He now looks where a hostile slipped away, then at what was unseen for longest (
 The table above stays valid.
 
 **Not checked:** by hand; other heats; the two changes apart.
+
+## TWO CRASHES A BOT CANNOT FIND (2026-12-26, base `1c7cfd2b`)
+
+A second newcomer played six missions and two towers by real clicks and met the same crash twice (`View3D.DrawOverlays`, NullReferenceException): on opening a mission from the map, and on lifting a downed soldier with the last action.
+The drawn path is coloured by `MoveCost`. Whoever cleared the costs had to clear the path too, and only one of four places did. So any last action given by key while the mouse lay on a tile in reach could end the game. `MoveCost` now takes the path with it.
+DOWNTEST has both cases and was red without it. The bots and all self-tests had passed for days: they never move a mouse. **Not reproduced in the window**; the two crash reports name the line.
