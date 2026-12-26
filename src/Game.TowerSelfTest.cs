@@ -14,7 +14,7 @@ public partial class Game
     {
         var fails = new List<string>();
         void Fail(string s) { if (fails.Count < 14) fails.Add(s); }
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, act0 = Storeys.Act2, scan0 = Vision.Enabled; int tower0 = Storeys.Tower; string note = "";
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, act0 = Storeys.Act2, scan0 = Vision.Enabled; int tower0 = Storeys.Tower; bool top0 = Heights.OneFloor; string note = "";
         try
         {
             Storeys.Act2 = false; Storeys.Tower = 0;
@@ -28,7 +28,7 @@ public partial class Game
             if (counts.Count != 3) Fail("not every height is dealt");
             foreach (var why in Mission.DeckTrouble()) Fail(why);
 
-            BoardCurve = true; int cleared = Mission.TowersCleared, shut = Mission.TowersShut, boards = 0, sees = 0, falls = 0, guards = 0, above = 0; double ms = 0, worst = 0, flatMs = 0;
+            BoardCurve = true; int cleared = Mission.TowersCleared, shut = Mission.TowersShut, boards = 0, sees = 0, falls = 0, guards = 0, above = 0, feet = 0, lined = 0; double ms = 0, worst = 0, flatMs = 0;
             var decks = new HashSet<string>(); var held = new HashSet<int>();
             for (int floors = 4; floors <= 6; floors++) for (int seed = 0; seed < seeds; seed++) foreach (var obj in RoomTestObjectives)
             {
@@ -45,6 +45,7 @@ public partial class Game
                 if (Mission.TowerTrouble(gr, t, p0.X, p0.Y, out _) is { } bad) Fail($"{at}: somebody is shut in, or out, on the {bad.Name}");
                 var to = gr.CostMap(p0.X, p0.Y, null, out _, 99999); var back = gr.CostMap(p0.X, p0.Y, null, out _, 99999, toward: true);
                 foreach (var q in g.MustReach()) if (to[q.x, q.y] < 0 || back[q.x, q.y] < 0) Fail($"{at}: {q} cannot be reached and left on foot");
+                feet += LadderFeet(gr, all, at, Fail); Heights.OneFloor = false; if (LadderFeet(gr, all, at, null) < 0) lined++; Heights.OneFloor = top0;
                 for (int f = 0; f < floors; f++)
                 {
                     var s = all[f]; int cover = s.Tiles.Count(q => gr.Tiles[q.x, q.y] != TileType.Floor);
@@ -68,15 +69,37 @@ public partial class Game
             string climb = TowerClimb(Fail);
             if (decks.Count != 8) Fail($"only {decks.Count} different floors are ever built");
             if (sees == 0) Fail("vacuous: nobody ever sees somebody on another floor"); if (falls == 0) Fail("vacuous: no edge to fall two floors from");
+            if (feet == 0 || lined == 0) Fail($"vacuous: {feet} ladder feet, {lined} towers where two holes line up");
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");
             if (Mission.TowersShut > shut) Fail($"{Mission.TowersShut - shut} towers could not be opened up");
             if ((Mission.TowersCleared - cleared) * 20 > boards) Fail($"{Mission.TowersCleared - cleared} floors had to be cleared on {boards} boards");
             string force = TowerForce(Fail), wire = TowerWire(Fail), twins = TowerTwins(Fail), roof = RoofTests(Fail), open = OpeningTests(Fail), look = LastLookTests(Fail), edgeTests = FallTests(Fail);
-            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {force}, {twins}, {roof}, {edgeTests}"; note += ", " + climb + "; " + open + "; " + look;
+            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {lined} towers with two holes in line, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {force}, {twins}, {roof}, {edgeTests}"; note += ", " + climb + "; " + open + "; " + look;
         }
         catch (Exception e) { Fail($"threw: {e}"); }
-        finally { Storeys.Act2 = act0; Storeys.Tower = tower0; Vision.Enabled = scan0; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); View3D.FloorPin = -1; View3D.ForgetFloors(); }
+        finally { Heights.OneFloor = top0; Storeys.Act2 = act0; Storeys.Tower = tower0; Vision.Enabled = scan0; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); View3D.FloorPin = -1; View3D.ForgetFloors(); }
         return (fails.Count == 0 ? "TOWERTEST: PASS" : "TOWERTEST: FAIL") + $" ({note})" + (fails.Count > 0 ? "\n  " + string.Join("\n  ", fails) : "");
+    }
+
+    /// Whoever walks by the map of the way to a place never stops at the foot of a ladder: from there one turn's walk comes nearer. The
+    /// number of feet looked at, or -1 with `fail` null and somebody stopping.
+    static int LadderFeet(Grid gr, List<Mission.Site> all, string at, Action<string> fail)
+    {
+        int n = 0;
+        foreach (var goal in all.Skip(1).Select(s => s.Seat))
+        {
+            var way = gr.CostMap(goal.x, goal.y, null, out _, 99999, toward: true);
+            for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++)
+            {
+                if (gr.WayAt(x, y) < WayUp.LadderE || way[x, y] <= 0 || (x, y) == goal) continue;
+                var step = gr.CostMap(x, y, null, out _, 12); bool nearer = false; n++;
+                for (int a = 0; a < gr.AW && !nearer; a++) for (int b = 0; b < gr.H && !nearer; b++) nearer = step[a, b] > 0 && way[a, b] >= 0 && way[a, b] < way[x, y];
+                if (nearer) continue;
+                if (fail == null) return -1;
+                fail($"{at}: at the ladder ({x},{y}) the way to floor {gr.FloorAt(goal.x)} goes no further");
+            }
+        }
+        return n;
     }
 
     /// What makes the climb worth playing (docs/TOWER.md §3): the ground floor and the floor of the task are held, the ladder

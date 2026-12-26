@@ -11,7 +11,7 @@ public partial class Game
     public static string UnstickSelfTest()
     {
         var fails = new List<string>();
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, look0 = KeepLooking, medic0 = LoneMedic, cross0 = BotCross, flee0 = BotFlee, lift0 = BotLift, vis0 = Vision.Enabled;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, look0 = KeepLooking, medic0 = LoneMedic, cross0 = BotCross, flee0 = BotFlee, lift0 = BotLift, trail0 = BotTrail, vis0 = Vision.Enabled;
         Game Open(Objective obj)
         {
             var g = FixStage(42, 26, obj, 77, 4);
@@ -176,6 +176,24 @@ public partial class Game
                 Vision.Enabled = true; Vision.Reset(g.Grid); Put(s, 20, 12); s.ActionsLeft = 2; g.Selected = s; Vision.Refresh(g.Grid, g.Players); g._scoutGoal = (35, 12); g.RecomputeMoveCost();
                 bool went = g.ScoutStep(s); Drain(g); Vision.Enabled = false; return went && s.X > 22;
             });
+            // late, all ground seen before: the far side was seen last, the near side long ago
+            (Game g, Unit s) Late()
+            {
+                var g = Open(Objective.Eliminate); var s = g.Players[0]; g.Players.RemoveAll(p => p != s); g.Enemies.Clear(); g.BotFog = true; g._turnCount = 40;
+                Vision.Enabled = true; Vision.Reset(g.Grid); Put(s, 21, 12); s.ActionsLeft = 2; g.Selected = s; Vision.Stamp = 40; Vision.Refresh(g.Grid, g.Players);
+                for (int x = 0; x < g.Grid.AW; x++) for (int y = 0; y < g.Grid.H; y++) if (Vision.At(x, y) == Vision.Unseen) { Vision.Tile[x, y] = Vision.Remembered; Vision.SeenAt[x, y] = x < 21 ? 10 : 30; }
+                g.RecomputeMoveCost(); return (g, s);
+            }
+            Both("a hunter drawn to the far side for ever", v => BotTrail = v, trail0, () =>
+            {
+                var (g, s) = Late(); bool went = g.ScoutStep(s); Drain(g); Vision.Enabled = false; return went && s.X < 21;
+            });
+            Both("a hunter who turns his back on the one who just slipped away", v => BotTrail = v, trail0, () =>
+            {
+                var (g, s) = Late(); Vision.SeenAt[41, 25] = 1; var foe = FixStage(42, 26, Objective.Eliminate, 79, 4).Enemies[0]; Cfg.SetBoard(42, 26, Cfg.Tile);
+                foe.Alert = AlertLevel.Alert; Put(foe, 14, 12); g._seenFoes[foe] = (foe.Ghost(), 39); Put(foe, 0, 0); g.Enemies.Add(foe); g._scoutGoal = (41, 25); g.FogObserve();
+                bool went = g.ScoutStep(s); Drain(g); Vision.Enabled = false; return went && s.X < 21 && g._scoutGoal is { } at && Util.TileDist(at.x, at.y, 14, 12) <= TrailRadius;
+            });
             Both("a soldier who flees to and fro under a BOMBARD", v => BotFlee = v, flee0, () =>
             {
                 var g = Open(Objective.Sabotage); g.EvacOpen = true; var s = g.Players[0]; Put(s, 20, 12); var gun = g.Enemies.First(); g.Enemies.RemoveAll(e => e != gun);
@@ -200,8 +218,8 @@ public partial class Game
                 g._turnCount += 3; return g.Dawdling(s, 40, 0);
             });
         }
-        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; KeepLooking = look0; LoneMedic = medic0; BotCross = cross0; BotFlee = flee0; BotLift = lift0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
-        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, a corner, a soldier lying there, a place shut off by their own, a last medic, the squad in the entrance, the last free tile, a scout who turns back, a scout at a crack, a soldier under a BOMBARD, a body in the doorway, a pacing march; each stands still without its rule)"
+        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; KeepLooking = look0; LoneMedic = medic0; BotCross = cross0; BotFlee = flee0; BotLift = lift0; BotTrail = trail0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
+        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, a corner, a soldier lying there, a place shut off by their own, a last medic, two late hunters, the squad in the entrance, the last free tile, a scout who turns back, a scout at a crack, a soldier under a BOMBARD, a body in the doorway, a pacing march; each stands still without its rule)"
                                 : "UNSTICKTEST: FAIL " + string.Join(" | ", fails);
     }
 }

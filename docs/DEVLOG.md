@@ -21375,3 +21375,28 @@ Rules and limits: TOWER 18. Code: `src/Game.March.cs`, `src/View3D.March.cs`. Te
 - With a comrade at the foot of a stair the squad's order was dropped without a word. It goes.
 
 **Not checked:** boarding after a marched rescue; the finale's second try; the tip's own trigger; the wall refusal for a single soldier. While a hostile is in sight WHOLE SQUAD is refused, and the next click is an ordinary move.
+
+## A LADDER TWO FLOORS HIGH, AND THE NEW REFERENCE TABLE (2026-12-26, program item 7e, base `0728f935`)
+
+**The table** (base `700a5338`, slots 500000 to 500159, n 160 a cell, wins in %; it replaces the one under "THE LADDER, THE LOST MISSION, THE GIFTS"). Focus and random are the `search` bot with a planned and a random build. 95% is about +-4 to 8 points a cell.
+
+| heat | act 1 focus | random | greedy | act 2 focus | random | greedy |
+|---|---|---|---|---|---|---|
+| RECRUIT | 92.5 | 87.5 | 50.0 | 96.2 | 77.5 | 43.8 |
+| 0 | 80.6 | 66.2 | 22.5 | 84.4 | 67.5 | 30.0 |
+| 2 | 79.4 | 53.1 | 6.9 | 79.4 | 46.2 | 12.5 |
+| 4 | 67.5 | 38.1 | 5.6 | 58.8 | 26.2 | 5.6 |
+| 6 | 42.5 | 23.1 | 0.6 | 38.8 | 16.2 | 1.9 |
+| 8 | 15.0 | 3.8 | 0.0 | 8.1 | 2.5 | 0.0 |
+
+A plan beats luck by 11 to 29 points in act 1 above RECRUIT and by 6 to 33 in act 2. Act 2 falls behind at the top in one place, the finale (won 64.8, 55.9, 34.2% of attempts at heat 4, 6, 8; act 1 81.2, 68.7, 64.9); missions 1 to 9 are level.
+
+**Three of these 5760 campaigns never ended a mission.** Two were a Rescue in a tower, one bug, and a player's captive meets it too: where the ladder holes of several floors lie over each other, the map of "the way to a place" believed in one
+ladder from the street to a high floor. Climbing goes a floor at a time, so whoever followed that map (a freed captive, hostiles on the march, the bots) stood at the foot for ever. Walking by hand was always right.
+A ladder now leads to the next floor only (`SIGHTLINE_LADDERTOP=0`, `Heights.OneFloor`; TOWERTEST walks from every ladder's foot). The third was the bot: late in an Eliminate the scout turned his back on the sniper he had just lost.
+He now looks where a hostile slipped away, then at what was unseen for longest (`SIGHTLINE_BOTTRAIL=0`; UNSTICKTEST).
+
+**By numbers** (160 pairs each, slots 500000 to 500159): act 1 heat 4 random build 38.1 to 38.1 (2 campaigns differ), act 2 heat 0 random build 67.5 to 68.8 (+1.2 +-2.5, 9 differ), act 2 heat 2 greedy 12.5 to 11.9 (-0.6 +-2.1, 8 differ); stuck 3 to 0.
+The table above stays valid.
+
+**Not checked:** by hand; other heats; the two changes apart.

@@ -22,9 +22,14 @@ namespace Sightline;
 //   BOTCROSS    bots only: a scout who will not end a move on a vent runs over it, or waits for ever on this side of a crack.
 //   BOTFLEE     bots only: whoever flees from a BOMBARD turn after turn on the way to the zone flees towards it, not to and fro.
 //   BOTLIFT     bots only: a soldier who lies in the only way through is lifted. The last man used to wander about in front of him.
+//   LADDERTOP   (src/Levels.cs) where the holes of two floors lie over each other, the map of the way to a place believed in a
+//               ladder two floors high. Whoever walks by that map stopped at its foot: hostiles, a freed captive, the bots.
+//   BOTTRAIL    bots only: late in a mission the scout looks where a hostile just slipped away, then at the ground it has not seen for
+//               longest. It used to be drawn to the far side of the board for ever, away from the one it had just seen.
 //
 // One restore flag each: SIGHTLINE_LEASHROOM=0, SIGHTLINE_HOLDSEARCH=0, SIGHTLINE_BOTUNSTICK=0, SIGHTLINE_KEEPLOOKING=0,
-// SIGHTLINE_LONEMEDIC=0, SIGHTLINE_BOTCROSS=0, SIGHTLINE_BOTFLEE=0, SIGHTLINE_BOTLIFT=0.
+// SIGHTLINE_LONEMEDIC=0, SIGHTLINE_BOTCROSS=0, SIGHTLINE_BOTFLEE=0, SIGHTLINE_BOTLIFT=0,
+// SIGHTLINE_LADDERTOP=0, SIGHTLINE_BOTTRAIL=0.
 public partial class Game
 {
     public static bool LeashRoom = true, HoldSearch = true, BotUnstick = true, KeepLooking = true, LoneMedic = true;
@@ -111,12 +116,46 @@ public partial class Game
     }
 
     // ── the bots ───────────────────────────────────────────────────────────────────────────────
-    public static bool BotCross = true, BotFlee = true, BotLift = true;
+    public static bool BotCross = true, BotFlee = true, BotLift = true, BotTrail = true;
 
     readonly Dictionary<Unit, (int d, int turn)> _closest = new();      // the nearest a soldier has come to the zone, and when
 
     /// Late, and nobody known to be left: a scout who steps back to higher ground after every look looks at the same ground for ever.
     bool Pacing => BotUnstick && BotFog && _turnCount > 16;
+
+    (int x, int y, int turn)? _trail;       // where a hostile was last seen that is not there any more
+    const int TrailTurns = 6, TrailRadius = 9;
+    void LoseTrack(Unit ghost, int turn)
+    {
+        if (!BotTrail || !Pacing || _trail is { } t && t.turn > turn) return;
+        _trail = (ghost.X, ghost.Y, turn); _scoutGoal = null;
+    }
+    /// Where a late scout looks on an open board: round the place where one slipped away, else where the longest unseen ground is
+    /// soonest reached. Null: early, or a tower (ClimbGoal).
+    (int x, int y)? TrailGoal(Unit lead)
+    {
+        if (!BotTrail || !Pacing) return null;
+        var d = Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
+        for (int pass = _trail is { } was && _turnCount - was.turn <= TrailTurns ? 0 : 1; pass < 2; pass++)
+        {
+            (int x, int y)? best = null; float bs = float.NegativeInfinity;
+            for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
+            {
+                if (d[x, y] <= 0 || Vision.At(x, y) == Vision.Visible) continue;
+                int seen = Vision.At(x, y) == Vision.Unseen ? 0 : Vision.SeenAt[x, y]; float s;
+                if (pass == 0)
+                {
+                    var t = _trail.Value; float r = Util.TileDist(x, y, t.x, t.y);
+                    if (r > TrailRadius || seen > t.turn) continue;
+                    s = -2 * r - d[x, y] / 2f;
+                }
+                else s = (_turnCount - seen) / (2f + d[x, y] / (float)lead.MoveBudget);
+                if (s > bs) { bs = s; best = (x, y); }
+            }
+            if (best != null) return best;
+        }
+        return null;
+    }
 
     /// Three turns on the march without coming closer to the zone.
     bool Dawdling(Unit u, int gx, int gy)

@@ -52,7 +52,7 @@ public partial class Game
     List<Unit> _viewEnemies; Unit _viewHvt;
 
     /// Called from SetupMission: last-seen positions never carry to another board.
-    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _closest.Clear(); _scoutGoal = null; _vipSentOn = false; ResetLastLook(); }
+    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _closest.Clear(); _scoutGoal = null; _trail = null; _vipSentOn = false; ResetLastLook(); }
 
     /// Refresh the scan and the last-seen memory from what the squad can see right now.
     void FogObserve()
@@ -69,7 +69,7 @@ public partial class Game
             // forget a position the squad is looking at and finds empty, and one that is too old
             if (_turnCount - m.turn > (m.ghost.Active ? GhostTtlActive : GhostTtlDormant)
                 || Vision.At(m.ghost.X, m.ghost.Y) == Vision.Visible || CoveredBySquad(m.ghost))
-                _seenFoes.Remove(e);
+            { _seenFoes.Remove(e); LoseTrack(m.ghost, m.turn); }
         }
     }
 
@@ -134,7 +134,7 @@ public partial class Game
         bool Stale(int x, int y) => climb ? Vision.At(x, y) != Vision.Visible : Vision.At(x, y) == Vision.Unseen || (Vision.At(x, y) != Vision.Visible && _turnCount - Vision.SeenAt[x, y] > 6);
         if (_scoutGoal == null || !Stale(_scoutGoal.Value.x, _scoutGoal.Value.y) || climb && _heard.Count > 0 && !_heard.Contains(Grid.FloorAt(_scoutGoal.Value.x)))
         {
-            _scoutGoal = ClimbGoal(lead);
+            _scoutGoal = climb ? ClimbGoal(lead) : TrailGoal(lead);
         }
         if (_scoutGoal == null)
         {

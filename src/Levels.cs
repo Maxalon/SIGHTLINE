@@ -17,6 +17,8 @@ public static class Heights
 {
     public static bool Enabled = true;
     public const int Max = 3;
+    /// SIGHTLINE_LADDERTOP=0: the map of the way TO a place takes a ladder for one of two floors where two holes line up.
+    public static bool OneFloor = true;
     public const int RampCost = 2, LadderCost = 4, DropCost = 2;     // half-tiles, on top of the step
     /// What a tile's height is worth to a planner, in old "levels": standing above is the prize, how far
     /// above is not.
@@ -61,6 +63,8 @@ public partial class Grid
         if (linked && w <= WayUp.RampN && Math.Abs(d) == 1) return d > 0 ? Heights.RampCost : 0;
         if (d < -Heights.Max) return -1;            // two floors: that is a fall
         if (d < 0) return Heights.DropCost;
+        // it hangs from the next floor. Where the holes of two floors lie over each other, the rim two floors up is no top of it
+        if (linked && Heights.OneFloor && FloorAt(d > 0 ? x1 : x0) - FloorAt(lx) > 1) return -1;
         return linked && w >= WayUp.LadderE ? Heights.LadderCost : -1;
     }
 
