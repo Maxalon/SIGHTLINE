@@ -36,7 +36,7 @@ public static class MissionState
             + "DraftPool DraftBoonOffer DraftPicked DraftSelectedBoon DraftSelectedContract DraftedSquad DraftBoon DraftContract DraftSalvage DraftRecommended DraftRecommendedBoon "
             + "CodexCats CodexTab CodexScroll _codexPrior _codexFromPause AudClock _audQ AudFlash AudLast _audPrior _audFromPause _audVolDrag _audMusicDrag _audPriorIntensity _audWarm _audHoldFlash _audVolTouched AudScroll"),
         (typeof(Game), "barracks only; OpenBarracks builds it",
-            "_shopDone _reportOpen ArmoryMode ArmorySoldier _shopOfferCache _shopReroll _activeEvent _eventNode"),
+            "_shopDone _reportOpen _reportShut ArmoryMode ArmorySoldier _shopOfferCache _shopReroll _activeEvent _eventNode"),
         (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed _paused _volDrag EditingTag TagBuffer TagTarget LastRefusal KbCursor _showAllLocal ThreatPref Arming Hand _noShotUntil"),
         (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner _fires _spreading"),
         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
@@ -107,7 +107,7 @@ public static class MissionState
         (typeof(Biome), "table", "All"),
         (typeof(Util), "presentation dice, and where board pixels go while the decal sheet is drawn", "FxRng OnSheet"),
         (typeof(Util), "a self-test's clock", "ClockPin"),
-        (typeof(Game), "a self-test's stage", "WordsSaid ReportInTests"),
+        (typeof(Game), "a self-test's stage", "WordsSaid ReportAnyway"),
         (typeof(Cfg), "window, fonts and text probes", "HomeW HomeH HomeTile Font FontUi FontTitle UiScale CaptureText InkProbe TextProject TextUnmap TextScale TextSink"),
         (typeof(Voice), "bark wording and tables; draws no rule", "_rng Regions Arenas Lines _epiKey _epiLines"),
         (typeof(MissionSave), "the snapshot file's own switches", "Enabled _peekKey _peek"),

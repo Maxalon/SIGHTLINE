@@ -2205,6 +2205,7 @@ public static class Program
         // so a campaign on disk stays as it is. With SIGHTLINE_TOWER=<4..6> and SIGHTLINE_OBJ=steal: a tower to try.
         bool tryOut = !(shot || autoplay) && startMission > 1;
         game.NoPersist = shot || autoplay || tryOut;   // the harness never reads/writes the save file
+        Game.ReportAnyway = tryOut;                    // a window somebody plays in
         // P11 THE CRASH FILE: publish the live game so a crash report can say what was happening
         // (mode / phase / mission / heat / turn / roster). Read defensively by Crash.Compose —
         // at crash time this object is by definition in a state nobody designed.

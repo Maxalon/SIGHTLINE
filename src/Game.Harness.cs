@@ -3641,9 +3641,9 @@ public partial class Game
         if (!down3.Alive || down3.DownedTurns != tFrozen) fails.Add($"c:timerNotFrozen t={down3.DownedTurns}");
         foreach (var e in Enemies.ToList()) if (e.Alive) { e.Hp = 0; KillUnit(e); }   // win the field
         if (ReportOpen) fails.Add("c:reportEarly");
-        ReportInTests = true; bool auto0 = AutoPlay; AutoPlay = false;
+        ReportAnyway = true; bool auto0 = AutoPlay; AutoPlay = false;
         CheckEnd();                                          // Eliminate cleared -> EnterBarracks
-        ReportInTests = false; AutoPlay = auto0;
+        ReportAnyway = false; AutoPlay = auto0;
         if (Phase != Phase.Barracks) fails.Add($"c:phase={Phase}");
         if (!ReportOpen) fails.Add("c:noReportCard");        // the result, before the shop
         CloseReport(); if (ReportOpen) fails.Add("c:reportStays");

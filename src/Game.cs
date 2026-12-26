@@ -225,9 +225,10 @@ public partial class Game
     bool _shopDone = true;
     /// The result of the mission just played, before the shop: who died, who is hurt, the bonus, the pay. Never for a bot.
     bool _reportOpen;
-    public static bool ReportInTests;
+    public static bool ReportAnyway;       // although nothing is saved: a mission started from the shell, a self-test
     public bool ReportOpen => _reportOpen;
-    public void CloseReport() { _reportOpen = false; Audio.Play("select"); }
+    public void CloseReport() { _reportOpen = false; _reportShut = Raylib.GetTime(); Audio.Play("select"); }
+    double _reportShut = -1;      // a double click on CONTINUE is not one on the shop's button, which lies in the same place
     public bool ShopDone => _shopDone;
 
     // ---- ARMORY (re-arm a soldier with a different weapon they can carry) ----
@@ -1510,7 +1511,7 @@ public partial class Game
     public string RoutLine(Unit e)
     {
         int wild = e.Routed - (BannerNear(e) ? 2 : 1) + (Phase == Phase.EnemyTurn ? 1 : 0);
-        return wild <= 0 ? "BROKEN — rallies now: next turn it fights again" : $"BROKEN — runs but still shoots, wild, for {(wild == 1 ? "1 turn" : $"{wild} turns")}. Then it fights again";
+        return wild <= 0 ? "BROKEN — rallies now: next turn it fights again" : $"BROKEN — runs but still attacks, wild, for {(wild == 1 ? "1 turn" : $"{wild} turns")}. Then it fights again";
     }
 
     /// SIGNAL W8 (harness/showcase only): seed a pod's spawn-strength snapshot so controlled scenes
@@ -3072,7 +3073,7 @@ public partial class Game
             if (failed == null && !(_run.Contract == Contract.StandingOrders && _run.Mission <= ContractDef.OrdersSkip)) _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
             else _run.BoonOffer.Clear();
             OpenBarracks();
-            _reportOpen = !AutoPlay && (!NoPersist || ReportInTests);
+            _reportOpen = !AutoPlay && (!NoPersist || ReportAnyway);
             // The mission is won and paid for in `_run`, so it goes on disk NOW. This used to wait for the
             // next mission start, and closing the window over the shop cost the player the whole mission.
             // Saved once, on arrival: picks made in here are only kept by deploying, so a quit replays
@@ -4690,6 +4691,7 @@ public partial class Game
                         && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.ReportBtn)) CloseReport();
                     break;
                 }
+                if (!AutoPlay && Raylib.GetTime() - _reportShut is >= 0 and < 0.4) break;
                 // APEX W7 — LAST STAND mid-stand progression detour. Endless enters Barracks ONLY
                 // to resolve queued perk/spec/boon offers (CheckEndless sets _shopDone before the
                 // detour). The moment every offer is resolved, return to the fight and spawn the

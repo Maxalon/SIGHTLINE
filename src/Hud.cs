@@ -5483,7 +5483,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         foreach (var s in rows)
         {
             Color c = Lost(s) ? Pal.Foe : Hurt(s) ? Pal.Suspect : s.StartsWith("BONUS:") || s == "Nobody was lost" ? Pal.Good : s.StartsWith("Bonus missed") ? Pal.TxtDim : Pal.Txt;
-            Cfg.Text(OneLine(s, 14, w - 72), new Vector2(x + 36, ry), 14, 1f, c); ry += rowH;
+            Cfg.Text(OneLine(s.StartsWith("KIA  ") ? "KILLED: " + s[5..] : s, 14, w - 72), new Vector2(x + 36, ry), 14, 1f, c); ry += rowH;
         }
         ReportBtn = new Rectangle(Cfg.ScreenW / 2 - 110, y + h - 64, 220, 44);
         DrawOverlayButton(ReportBtn, "CONTINUE", Pal.Friend, "Enter");
