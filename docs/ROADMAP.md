@@ -40,7 +40,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign
             (DEVLOG "A PLAN BEATS LUCK"). Focus minus random +20 at heat 4, +10 at heat 0, part of it a better bot.
       - [x] (c) the ladder: eight steps of 3 to 11 points, planner 79% at heat 0 to 18% at heat 8, greedy 29% at heat 0 and 42%
-            on RECRUIT (DEVLOG "THE LADDER, THE LOST MISSION, THE GIFTS"). This is the reference table from now on.
+            on RECRUIT (DEVLOG "THE LADDER, THE LOST MISSION, THE GIFTS"). The reference table is now the one under "A LADDER TWO FLOORS HIGH".
       - [x] (d) the three meta gifts are contracts with a price; a lost captive, drive or ground costs the mission, once a run.
       - [x] (c2) the finale runs against a lift, and an escape gives the living squad one more try; STEAL, SPEARHEAD, IRON VETERANS,
             heat cards per mode, DAILY heat (DEVLOG "THE FINALE RUNS AGAINST A LIFT"). Left: greedy wins 20% at heat 0,
@@ -59,7 +59,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:
             a soldier or the whole squad marches over several turns, 3 inputs a quiet turn instead of about 14 (TOWER 18, DEVLOG "THE MARCH").
             Left there: after the captive is freed reinforcements stop it nearly every turn; the finale's second try and the tip's own trigger
-            were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. Small things by hand: the camera glides once by itself.
+            were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. **Act 2's finale is
+            too hard at the top** (won 34% of attempts at heat 8, act 1 65%; missions 1 to 9 are level): next. Small things by hand: the camera glides once by itself.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.
