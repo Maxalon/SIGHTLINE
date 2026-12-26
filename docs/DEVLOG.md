@@ -21505,3 +21505,28 @@ No shift shown, 5 points not excluded, and the rule was tuned on these slots, so
 **Tests that changed:** MISSIONSAVETEST's staged fight is seed 22 (21 ends too early on the new maps); AIMARCHTEST samples 400 boards (over 800 the share is 6.6% on old maps, 7.1% on new, limit 10%); two groups of TOWERTEST stay on the old buildings their seeds were picked for.
 **Found:** about 4 of 48 staged tower fights play on differently after a save and a load, on old maps and new. ROADMAP 7e.
 **Not checked:** nobody played it by hand, so whether the choices feel like decisions is open.
+
+## SAVES WERE RIGHT, STUNS WERE NOT (2026-12-27, base `37e057d6`)
+
+**A stunned hostile still sprinted.** The random-input run found act 2's boss with -1 actions. The planner gave every hostile two actions: with one left it ran the distance of two, or moved and lost the shot it had planned. Now it shoots, or goes one move
+(`Ai.OneAction`, `SIGHTLINE_AISTUN=0`; AIMARCHTEST). Pairs, attempts won in the finale, off to on: act 2 heat 8 64.4 to 53.4% and heat 4 74.2 to 69.2 (n 320), heat 0 95.8 to 91.8, act 1 heat 4 unchanged (n 160).
+So the relay shock of "THE ROOF AT THE TOP" had been measured with the fault in it. **Two guards hold the relays now, not three;** the others come from below as before. On slots nobody had looked at (900000 and up), act 2 / act 1:
+
+| heat | n | attempts won in the finale | runs that get there | runs won |
+|---|---|---|---|---|
+| 0 | 160 | 86.6 / 81.2 | 86.2 / 88.1 | 80.6 / 83.8 |
+| 4 | 320 | 74.4 / 76.9 | 70.6 / 73.4 | 60.0 / 67.5 |
+| 6 | 320 | 65.3 / 68.9 | 52.2 / 53.1 | 40.0 / 45.0 |
+| 8 | 480 | 62.7 / 66.9 | 22.9 / 29.6 | 14.4 / 19.8 |
+
+The finale is level within what the numbers can tell. Whole runs of act 2 are 5 to 8 points behind at heat 4 and 8, partly before the finale: for the next reference table.
+
+**A loaded fight plays on the same.** The difference reported in "THE MAP OFFERS A CHOICE" was the test's own: it switched the tower off by a developer switch, and after a wipe another building was built. A player's building comes from the run.
+`src/Game.TwinHunt.cs` deals missions of every kind, saves and loads them and names the first field that differs: about 2,100 missions, 26,000 loads, none differs (`SIGHTLINE_TWINHUNT=n`, `SIGHTLINE_TWINLIVE=n` through the files and a second process). Three faults put in on purpose were each found.
+
+**The last pod finds a squad that waits.** In towers it looked at each floor from the same middle for ever: 12 of 1,796 squads that stayed where they landed and 38 of 1,568 anywhere else were not found in 40 turns, now none.
+From the second round on they go to as many places as it takes to see every tile; where the squad is does not enter (`SIGHTLINE_LOOKAROUND=0`; TOWER 13). 160 pairs, act 2: heat 0 85.6 to 85.6%, heat 4 63.1 to 63.8.
+
+**A click on the roster row of a fallen soldier** dropped the aim and picked somebody else; now it does nothing (DOWNTEST).
+
+`mission.sav` of an older build is refused and that mission starts over (one new field); `save.json` loads as before. **Not checked:** nothing of this by hand.
