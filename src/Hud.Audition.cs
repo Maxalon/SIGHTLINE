@@ -152,7 +152,7 @@ public static partial class Hud
         int y = y0 - (int)g.AudScroll;
         int clipLo = y0, clipHi = y0 + AudTableH;
         Raylib.BeginScissorMode(x, clipLo, w, AudTableH);
-        var mouse = Raylib.GetMousePosition();
+        var mouse = Inp.GetMousePosition();
         foreach (var (group, ids) in Audio.AuditionGroups)
         {
             if (y >= clipLo && y + pitch <= clipHi)
@@ -314,7 +314,7 @@ public static partial class Hud
         {
             var r = new Rectangle(x, y, w, 26);
             AudStackBtns.Add(r);
-            bool hot = Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), r);
+            bool hot = Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), r);
             Raylib.DrawRectangleRec(r, Raylib.Fade(hot ? Pal.RGBA(26, 36, 48) : Pal.RGBA(17, 23, 31), in_));
             Raylib.DrawRectangleLinesEx(r, 1f, Raylib.Fade(hot ? Pal.Accent : Pal.PanelBd, in_));
             Cfg.Text(Audio.StackName(i), new Vector2(x + 10, y + 6), AudRoleFontSize, 1f,

@@ -48,6 +48,8 @@ public static partial class View3D
     }
 
     /// The surface at the middle of a tile: where things standing on it stand.
+    /// Where on the screen the middle of a tile is.
+    public static System.Numerics.Vector2 TilePoint(Game g, int x, int y) => ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), g.Cam3D);
     static float GroundY(Grid g, int x, int y) => Alt(KnownH(g, x, y) + (KnownRamp(g, x, y) ? 0.5f : 0f));
 
     /// A quad laid on a tile's surface.

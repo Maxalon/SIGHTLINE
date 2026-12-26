@@ -2187,7 +2187,7 @@ public static class Program
         bool postFxShot = shot && Environment.GetEnvironmentVariable("SIGHTLINE_POSTFX") == "1";
 
         ConfigFlags flags = ConfigFlags.Msaa4xHint;
-        if (!autoplay) flags |= ConfigFlags.VSyncHint;
+        if (!autoplay && Environment.GetEnvironmentVariable("SIGHTLINE_MONKEY") == null) flags |= ConfigFlags.VSyncHint;
         Raylib.SetConfigFlags(flags);
         Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "SIGHTLINE — Tactical Squad Combat");
         Raylib.SetExitKey(KeyboardKey.Null);       // ESC cancels aim/grenade & opens pause; never quits the app
@@ -2214,7 +2214,9 @@ public static class Program
         if (!(shot || autoplay))
             Vision.Enabled = Vision.LaunchEnabled(Environment.GetEnvironmentVariable("SIGHTLINE_DISCOVERY"));
         MissionSave.Enabled = !(shot || autoplay);   // the player's launch, and nothing else, keeps a mission snapshot
-        Raylib.SetTargetFPS(autoplay ? 0 : 60);   // uncapped during the smoke test
+        // SIGHTLINE_MONKEY=<seed>, headless only: random input through the real handlers, see src/Monkey.cs and scripts/monkey.sh
+        var monkey = shot || autoplay ? null : Monkey.Ask();
+        Raylib.SetTargetFPS(autoplay || monkey != null ? 0 : 60);   // uncapped during the smoke test
         Audio.Init();
 
         Game.BoardCurve = Game.BoardCurveAllowed && !Game.BigMapPinned;   // C2: the player's (and autoplay's) campaign
@@ -2543,9 +2545,22 @@ public static class Program
         const int autoMax = 13589;             // observed max over n=30 Release autoplays, base 5ae9149
         const int autoCap = Game.AutoFrameCap; // W9: pinned against AutoMaxRunTurns by STALLTEST
 
+        monkey?.Begin(game);
         while (!Raylib.WindowShouldClose())
         {
-            float dt = (shot || autoplay) ? 1f / 60f : Raylib.GetFrameTime();
+            if (monkey != null)
+            {
+                Display.UpdateMouse(); Inp.Feed = monkey.Next(game);
+                try
+                {
+                    game.Update(Inp.Feed.Dt);
+                    if (monkey.Drew) Display.RenderFrame(game.DrawBoardLayer, game.DrawHudLayer); else { Raylib.PollInputEvents(); View3D.Observe(game); }
+                }
+                catch (Exception e) when (monkey.Crashed(e, game)) { }
+                if (monkey.After(game)) continue;
+                game.SettleForQuit(); monkey.End(game); break;
+            }
+            float dt = (shot || autoplay) ? 1f / 60f : Inp.GetFrameTime();
             Display.UpdateMouse();
             if (helpShot) Raylib.SetMousePosition(592, 740);   // park cursor on the ability button
             // RESONANCE T2: a staged hover for the forecast screenshot — the card + path preview are

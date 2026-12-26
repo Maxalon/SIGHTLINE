@@ -71,15 +71,15 @@ public partial class Game
         if (WarRoom == null) WarRoom = LoadWarRoomProfile();   // defensive (harness may set Phase directly)
 
         // BACK -> intro (button or Esc)
-        bool back = (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
-                     Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.WarRoomBack))
-                    || Raylib.IsKeyPressed(KeyboardKey.Escape);
+        bool back = (Inp.IsMouseButtonPressed(MouseButton.Left) &&
+                     Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.WarRoomBack))
+                    || Inp.IsKeyPressed(KeyboardKey.Escape);
         if (back) { ExitWarRoom(); return; }
 
         // BUY an unlock (mouse only). The rects are published by Hud.DrawWarRoom.
-        if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+        if (Inp.IsMouseButtonPressed(MouseButton.Left))
         {
-            var m = Raylib.GetMousePosition();
+            var m = Inp.GetMousePosition();
             foreach (var (unlock, rect) in Hud.WarRoomBuyBtns)
                 if (Raylib.CheckCollisionPointRec(m, rect)) { TryBuyUnlock(unlock); return; }
         }

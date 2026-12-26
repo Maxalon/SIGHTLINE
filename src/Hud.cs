@@ -175,7 +175,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// to whatever second it ran in, and a blinking cursor could change a frame's fingerprint.
     /// -1 in play: `Now()` is `Raylib.GetTime()` verbatim.
     public static double TimePin = -1.0;
-    static double Now() => TimePin >= 0.0 ? TimePin : Raylib.GetTime();
+    static double Now() => TimePin >= 0.0 ? TimePin : Inp.GetTime();
 
     /// C5 REVIEW FIX (E2) — the HUD's POINTER, in one place, for the same reason as its clock.
     /// Thirty draw sites read `Mouse()` live: hover fills, hover cards, and the
@@ -209,9 +209,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static Vector2 Mouse() => Surface.MapPointer(RawMouse());
     /// The pointer in SCREEN pixels, whatever is bound — for the few things that are about the
     /// physical pointer rather than about a panel (the keyboard-cursor handoff, board picking).
-    public static Vector2 RawMouse() => float.IsNaN(MousePin.X) ? Raylib.GetMousePosition() : MousePin;
+    public static Vector2 RawMouse() => float.IsNaN(MousePin.X) ? Inp.GetMousePosition() : MousePin;
     /// A pinned pointer does not move: no delta, so the keyboard cursor keeps control under a pin.
-    public static Vector2 MouseDelta() => float.IsNaN(MousePin.X) ? Raylib.GetMouseDelta() : Vector2.Zero;
+    public static Vector2 MouseDelta() => float.IsNaN(MousePin.X) ? Inp.GetMouseDelta() : Vector2.Zero;
 
     /// C5 THE HARD EDGES — harness-only entrance-animation PIN. `>= 0` makes every panel
     /// entrance report that progress instead of reading the wall clock, so a self-test can audit
@@ -2507,7 +2507,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // The reasons are the terms the odds were summed from (Combat.ComputeOdds with a list), not a
         // second reading of the rules. Each is a (label, value) pair: the label in plain text, the
         // signed value in its role color, right-aligned in one column.
-        bool full = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift) || TooltipFull;
+        bool full = Inp.IsKeyDown(KeyboardKey.LeftShift) || Inp.IsKeyDown(KeyboardKey.RightShift) || TooltipFull;
         var flags = new System.Collections.Generic.List<(string label, string val, Color col)>();
         foreach (var l in g.HoverLines)
         {
@@ -6848,7 +6848,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// What REHAB buys, said where the pointer is on the chip. Drawn after the rows, over them.
     static void DrawRehabHover()
     {
-        var m = Raylib.GetMousePosition();
+        var m = Inp.GetMousePosition();
         foreach (var (u, r) in RehabBtns)
             if (Raylib.CheckCollisionPointRec(m, r))
                 DrawHoverCard("REHAB", $"Takes one scar off {u.Name} for {MetaProg.ScarRehabCost} salvage: {ScarDef.Name(u.Scars[0])} ({ScarDef.Desc(u.Scars[0])}).", r.X, r.Y + r.Height + 6, Pal.VipGold);

@@ -3807,6 +3807,13 @@ public partial class Game
         if (PathPreview.Count > 0) fails.Add("pathOutlivesCosts");
         MoveCost = new int[Grid.W, Grid.H]; PathPreview = new() { (5, 5) }; MoveCost = new int[Grid.W + 4, Grid.H];
         if (PathPreview.Count > 0) fails.Add("pathOutlivesBoard");
+        // ---- another board under the same screen: nothing reckoned on the old one is left for the next frame ----
+        Scene(); Players.Add(MkP("OLD", 4, 5)); Selected = Players[0]; RecomputeMoveCost(); Threat = new ThreatCell[Grid.AW, Grid.H]; PathPreview = new() { (5, 5) }; HoverValid = BarrelAimValid = true;
+        if (MoveCost == null || Threat == null || !HoverValid) fails.Add("boardVacuous");
+        Grid = new Grid();
+        if (HoverValid || BarrelAimValid || Threat != null || PathPreview.Count > 0 || MoveCost != null) fails.Add("reckoningOutlivesBoard");
+        { var g = new Game { NoPersist = true }; g.StartMission(2); var was = g.Grid; g.RecomputeMoveCost(); g.Threat = new ThreatCell[was.AW, was.H]; g.SetupMission(3); if (g.Threat != null || g.MoveCost != null || g.Grid == was) fails.Add("reckoningOutlivesMission"); }
+        RecomputeMoveCost(); if (MoveCost == null || _cameFrom == null || WayTo(6, 5).Count == 0) fails.Add("noWayOnTheNewBoard");
         MoveCost = null;
 
         return fails.Count == 0
@@ -4347,6 +4354,12 @@ public partial class Game
         // (4) a barricade lays low cover on a floor tile
         grid.Tiles[6, 5] = TileType.LowCover;
         if (!grid.IsCover(6, 5)) fails.Add("barricadeCover");
+        {   // on a free tile only: not under anybody's feet, the builder's own included
+            var g = new Game { NoPersist = true }; g.Grid = new Grid(); g.Players = new(); g.Enemies = new();
+            var b = new Unit { Name = "B", Cls = "GUNNER", Team = Team.Player, X = 4, Y = 5, Hp = 5, MaxHp = 5, Weapon = Weapon.Make(WeaponKind.Rifle) }; b.UtilGear[1] = UpId.Barricade; b.RefillItems(); g.Players.Add(b);
+            if (b.Item != ItemKind.Barricade || !g.ItemTargetOk(b, 5, 5)) fails.Add("barricadeVacuous");
+            if (g.ItemTargetOk(b, 4, 5)) fails.Add("barricadeUnderBuilder");
+        }
 
         // (5) class -> item loadouts exercise all three kinds
         if (Unit.ItemKindFor("RANGER") != ItemKind.Smoke) fails.Add("mapSmoke");

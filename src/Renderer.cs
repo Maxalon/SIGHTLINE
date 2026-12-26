@@ -13,7 +13,7 @@ public static partial class Renderer
     // A pixel probe cannot sample an unpinned animation phase and call the number a result, so
     // pinning the clock makes its frame reproducible without touching a shipped pixel.
     public static double TimePin = -1.0;
-    static double Now() => TimePin >= 0.0 ? TimePin : Raylib.GetTime();
+    static double Now() => TimePin >= 0.0 ? TimePin : Inp.GetTime();
     /// The same clock, for the board renderer. CLAUDE.md's rule is that every wall-clock read
     /// in a drawing path goes through `Renderer.Now()` / `Hud.Now()` so `TimePin` can freeze a
     /// frame for a pixel test; `View3D` is a drawing path and its shader is driven by time, so it

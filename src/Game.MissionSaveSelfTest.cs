@@ -290,8 +290,24 @@ public partial class Game
                 else { u.Hunkered = !u.Hunkered; u.ActionsLeft--; Must(o.DeedDue, "an order without an animation goes unnoticed"); u.Hunkered = !u.Hunkered; u.ActionsLeft++; Must(!o.DeedDue, "an idle board is written again and again"); }
                 while (o._anims.Count == 0 && o.Phase == Phase.PlayerTurn && fr++ < 60000) o.Update(1f / 60f);
                 Must(o._anims.Count > 0, "stage: nothing in flight");
-                byte[] mid = File.ReadAllBytes(ms); o.SettleForQuit();
+                byte[] mid = File.ReadAllBytes(ms); o.BeginAudition(); o.SettleForQuit();       // behind AUDIO CHECK, which holds the fight still
                 Must(o._anims.Count == 0 && !File.ReadAllBytes(ms).AsSpan().SequenceEqual(mid), "closing the window mid-order took it back");
+                {   // who is still walking when the window closes sees what is on the way, as with the window open
+                    bool scan = Vision.Enabled; o = Live(5, 21); o.AutoPlay = false; Vision.Enabled = true; int differs = 0, tried = 0;
+                    var w = o.Players.First(p => p.CanAct && !p.IsVip); var from = (w.X, w.Y); o.Selected = w; o.RecomputeMoveCost(); var c = o.MoveCost;
+                    var far = new List<(int x, int y)>(); for (int x = 0; x < c.GetLength(0); x++) for (int y = 0; y < c.GetLength(1); y++) if (c[x, y] > w.MoveBudget) far.Add((x, y));
+                    ulong Seen(Action<Game> walk, (int x, int y) to)
+                    {
+                        (w.X, w.Y) = from; w.SyncPos(); w.ActionsLeft = 2; o._anims.Clear(); o.Phase = Phase.PlayerTurn; Vision.Reset(o.Grid); View3D.Observe(o);
+                        o.Selected = w; o.RecomputeMoveCost(); o.IssueMove(to.x, to.y); Must(o._anims.Count > 0, "stage: nobody walks"); walk(o); View3D.Observe(o); return MissionCodec.Hash(Vision.Tile.Cast<byte>().Concat(Vision.SeenDist.Cast<byte>()).ToArray());
+                    }
+                    foreach (var to in far.Where((_, i) => i % 7 == 0).Take(12))
+                    {
+                        ulong open = Seen(g => { for (int i = 0; i < 3000 && g._anims.Count > 0; i++) { g.Update(1f / 60f); View3D.Observe(g); } }, to), shut = Seen(g => g.SettleForQuit(), to), blind = Seen(g => { for (int i = 0; i < 3000 && g._anims.Count > 0; i++) g.Update(1f / 60f); }, to);
+                        if ((w.X, w.Y) == from) continue; tried++; if (open != blind) differs++; Must(open == shut, $"closing the window while {w.Name} walks to {to} forgets what was on the way");
+                    }
+                    Must(differs > 0, $"stage: none of {tried} walks sees anything on the way"); Vision.Enabled = scan;
+                }
                 live = Live(5, 21); ulong again = Written(live, 3, true); Must(again != 0, "stage: mission over before turn 3");
             }
             // the turn moves on, the menu with it, until somebody has acted and nothing has been written yet

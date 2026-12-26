@@ -173,6 +173,18 @@ public partial class Game
         return leg;
     }
 
+    /// Every tile that has to be free for this walk: a diagonal step needs the two beside it as well (`Grid.CostMap`). What stops a leg
+    /// is on one of these, not always on the path.
+    static IEnumerable<(int x, int y)> Crossed(MarchLeg l)
+    {
+        var at = (x: l.U.X, y: l.U.Y);
+        foreach (var t in l.Path)
+        {
+            if (t.x != at.x && t.y != at.y) { yield return (t.x, at.y); yield return (at.x, t.y); }
+            yield return t; at = t;
+        }
+    }
+
     /// A tile nobody should stop on while others still have to pass: a way between floors, a doorway, a passage one tile wide.
     bool Neck(Grid k, int x, int y)
     {
@@ -246,6 +258,7 @@ public partial class Game
         Func<int, int, float> own = null;
         if (!squad && via != null) { var u = who[0]; var mine = k.CostMap(u.X, u.Y, (x, y) => danger[x, y] != 0 || Standing(x, y, moving), out _, 99999, CanTraverse(u)); own = (x, y) => mine[x, y] < 0 ? 500f : (mine[x, y] + u.MoveBudget - 1) / u.MoveBudget * 50f; }
         var spots = Places(k, goal, who.Count, via != null, danger, moving, own);
+        Unit Blocker(MarchLeg l) { var on = Crossed(l).ToHashSet(); return Players.FirstOrDefault(q => q != l.U && !moving.Contains(q) && q.Alive && q.CarriedBy == null && on.Contains((q.X, q.Y))); }
         if (spots.Count < who.Count) return No("NO ROOM THERE");
         int Far(Unit u) => to[u.X, u.Y] < 0 ? 99999 : to[u.X, u.Y];
         foreach (var (u, slot) in who.OrderBy(u => Unarmed(u) ? 1 : 0).ThenBy(Far).Zip(spots))        // the first to arrive goes furthest in
@@ -253,15 +266,15 @@ public partial class Game
             var l = Leg(u, slot, via, k, danger, moving);
             if (l == null)
             {
-                if (Leg(u, slot, via, k, null, moving) is { } open) return No(DangerName(open.Path.Select(t => danger[t.x, t.y]).First(d => d != 0)) + " ON THE WAY");
+                if (Leg(u, slot, via, k, null, moving) is { } open) return No(DangerName(Crossed(open).Select(t => danger[t.x, t.y]).First(d => d != 0)) + " ON THE WAY");
                 var all = new HashSet<Unit>(Players);
-                if (Leg(u, slot, via, k, danger, all) is { } but) return No($"{Players.First(p => p != u && but.Path.Contains((p.X, p.Y))).Name} IS IN THE WAY");
+                if (Leg(u, slot, via, k, danger, all) is { } but) return No($"{Blocker(but).Name} IS IN THE WAY");
                 return No(_wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : !Atlas.Tall && k.FloorAt(goal.x) > k.FloorAt(u.X) ? "NO WAY UP SCANNED YET" : "NO WAY THERE");
             }
             // one of ours stands in a narrow place: say so instead of offering the way round the whole board
             var past = new HashSet<Unit>(Players);
             if (l.Path.Count > 0 && Leg(u, slot, via, k, danger, past) is { Path.Count: > 0 } near && l.Cost > near.Cost + Detour
-                && Players.FirstOrDefault(q => q != u && near.Path.Contains((q.X, q.Y))) is { } blocks) return No($"{blocks.Name} IS IN THE WAY");
+                && Blocker(near) is { } blocks) return No($"{blocks.Name} IS IN THE WAY");
             MarkTurns(k, l, squad); p.Legs.Add(l);
         }
         return p;
@@ -345,7 +358,7 @@ public partial class Game
             if (SquadPicked && !_walking) Refuse(SeenUnitAt(x, y) is { Team: Team.Enemy } ? "A HOSTILE STANDS THERE" : "NOBODY CAN STAND THERE");
             return SquadPicked;
         }
-        if (Raylib.GetTime() < _noShotUntil) { _noShotUntil = 0; return true; }
+        if (Inp.GetTime() < _noShotUntil) { _noShotUntil = 0; return true; }
         if (p.No != null) { Note("NO MARCH: " + p.No, true); return true; }
         if (!p.Squad) _orders.Remove(p.Legs[0].U); else _orders.Clear();
         foreach (var l in p.Legs) _orders[l.U] = new MarchOrder { Goal = goal, Slot = l.Slot, Via = via, Squad = p.Squad, Acts = l.U.ActionsLeft };
@@ -359,9 +372,9 @@ public partial class Game
     /// END TURN: walk first, if there is something to walk. True: the turn does not end yet.
     bool MarchOn()
     {
-        if (Raylib.GetTime() < _walkEnd + 1.0) return true;             // meant as HALT, and the march had just stopped by itself
+        if (Inp.GetTime() < _walkEnd + 1.0) return true;             // meant as HALT, and the march had just stopped by itself
         if (!MarchWaits) return false;
-        _walking = _ending = true; _walkedTurn = _turnCount; _walkSince = Raylib.GetTime(); _marchNote = null;
+        _walking = _ending = true; _walkedTurn = _turnCount; _walkSince = Inp.GetTime(); _marchNote = null;
         return true;
     }
 
@@ -373,7 +386,7 @@ public partial class Game
         if (any) Note("MARCH CALLED OFF", false);
         return true;
     }
-    void Drop() { if (_walking) _walkEnd = Raylib.GetTime(); _orders.Clear(); _walking = _ending = SquadPicked = false; _standing = null; _standKey = 0; }
+    void Drop() { if (_walking) _walkEnd = Inp.GetTime(); _orders.Clear(); _walking = _ending = SquadPicked = false; _standing = null; _standKey = 0; }
 
     void StopMarch(string why)
     {
@@ -451,8 +464,8 @@ public partial class Game
     {
         if (_orders.Count == 0) return;
         if (Phase is not (Phase.PlayerTurn or Phase.EnemyTurn)) { Drop(); return; }
-        if (_walking && !AutoPlay && (Raylib.IsMouseButtonPressed(MouseButton.Right)
-            || Raylib.IsMouseButtonPressed(MouseButton.Left) && Raylib.GetTime() > _walkSince + 0.5 && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.EndTurnRect))) { CancelMarch(); return; }
+        if (_walking && !AutoPlay && (Inp.IsMouseButtonPressed(MouseButton.Right)
+            || Inp.IsMouseButtonPressed(MouseButton.Left) && Inp.GetTime() > _walkSince + 0.5 && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.EndTurnRect))) { CancelMarch(); return; }
         if (News() is { } why) StopMarch(why);
     }
 

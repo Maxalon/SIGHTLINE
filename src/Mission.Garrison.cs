@@ -65,6 +65,7 @@ public static partial class Mission
         float Hold(List<Unit> pod) => pod.Average(e => (Ai.HoldsDistance(e) ? 4f : 0f) + (e.Mobility <= 0 ? 6f : 0f) - e.Mobility * 0.5f);
         int hvtPod = PendingObjective == Objective.Decapitate ? HvtPick(enemies)?.PodId ?? -1 : -1;
 
+        var given = new HashSet<(int, int)>();      // posts handed out: a floor may be dealt to more than one pod
         var left = pods.Keys.OrderBy(k => k).ToList();
         for (int j = 0; left.Count > 0; j++)
         {
@@ -77,14 +78,14 @@ public static partial class Mission
             left.Remove(pod);
             var units = pods[pod].OrderByDescending(e => pod == hvtPod && e == HvtPick(enemies)).ToList();
             if (Answers.Reach(units[0].Answer) < 99) units = units.OrderByDescending(e => e.Cls is "SHIELD" or "MEDIC").ToList();
-            var seats = tower != null && j < jobs.Count ? Posts(g, tower[job.Site], units.Count, occupied, FarFrom, job.Site == 0 ? GuardStandoff : 0, Answers.Reach(units[0].Answer))
-                : job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, FarFrom, off)
+            var seats = tower != null && j < jobs.Count ? Posts(g, tower[job.Site], units.Count, given, FarFrom, job.Site == 0 ? GuardStandoff : 0, Answers.Reach(units[0].Answer))
+                : job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, given, FarFrom, off)
                                                   : Camp(g, sites, job, j, units.Count, occupied, exit, FarFrom, Math.Min(4, Answers.Reach(units[0].Answer)));
             if (seats.Count < units.Count) continue;                       // no room: it stays where it was dropped
             PodJobs[pod] = job;
             for (int i = 0; i < units.Count; i++)
             {
-                (units[i].X, units[i].Y) = seats[i]; occupied.Add(seats[i]);
+                (units[i].X, units[i].Y) = seats[i]; occupied.Add(seats[i]); given.Add(seats[i]);
             }
         }
         // whoever was not given a seat keeps its old tile, unless somebody else now has it
@@ -102,19 +103,19 @@ public static partial class Mission
 
     /// A place with a floor upstairs is held on both: half of its guards at the windows up there, the bigger half
     /// where the objective is. Shooters go up first. Reorders `units` to match the seats.
-    static List<(int, int)> Shared(Grid g, Site s, ref List<Unit> units, bool hvt, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom, int off)
+    static List<(int, int)> Shared(Grid g, Site s, ref List<Unit> units, bool hvt, HashSet<(int, int)> occupied, HashSet<(int, int)> given, Func<int, int, int, bool> farFrom, int off)
     {
         int n = units.Count, near = Answers.Reach(units[0].Answer);
         if (units.Find(e => e.Answer == AnswerKind.Nest && e.Cls == "SNIPER") is { } gun && !hvt && Overlook(g, s, occupied, farFrom, off) is { } eyrie)
         {
-            var guard = Posts(g, s, n - 1, occupied.Append(eyrie).ToHashSet(), farFrom, off);
+            var guard = Posts(g, s, n - 1, given, farFrom, off);
             if (guard.Count == n - 1) { units = units.OrderByDescending(e => e == gun).ToList(); guard.Remove(eyrie); guard.Insert(0, eyrie); if (guard.Count == n) return guard; }
         }
-        if (near < 99) return Posts(g, s, n, occupied, farFrom, off, near);
+        if (near < 99) return Posts(g, s, n, given, farFrom, off, near);
         if (s.Upper != null)
         {
-            var up = UpperPosts(g, s, s.GoalUp ? (n + 1) / 2 : n / 2);
-            var down = Posts(g, s, n - up.Count, occupied, farFrom, off);
+            var up = UpperPosts(g, s, s.GoalUp ? (n + 1) / 2 : n / 2, given);
+            var down = Posts(g, s, n - up.Count, given, farFrom, off);
             if (up.Count > 0 && up.Count + down.Count == n && up.All(t => farFrom(t.Item1, t.Item2, off)))
             {
                 var first = hvt ? units[0] : null;
@@ -123,16 +124,16 @@ public static partial class Mission
                 return up;
             }
         }
-        return Posts(g, s, n, occupied, farFrom, off);
+        return Posts(g, s, n, given, farFrom, off);
     }
 
     /// Posts upstairs, best first: at a window or behind something, with a lot of street under it, and a line on
     /// one of the ways up.
-    static List<(int, int)> UpperPosts(Grid g, Site s, int n)
+    static List<(int, int)> UpperPosts(Grid g, Site s, int n, HashSet<(int, int)> given)
     {
         var u = s.Upper;
         var step = new HashSet<(int, int)>(u.Doors.Select(d => (d.x, d.y))) { u.Seat };
-        var ranked = u.Tiles.Where(t => g.IsFloor(t.x, t.y) && !step.Contains(t)).Select(t =>
+        var ranked = u.Tiles.Where(t => g.IsFloor(t.x, t.y) && !step.Contains(t) && !given.Contains(t)).Select(t =>
         {
             int street = 0, cover = 0, sees = 0;
             for (int dx = -12; dx <= 12; dx += 2) for (int dy = -12; dy <= 12; dy += 2)
@@ -184,12 +185,12 @@ public static partial class Mission
     }
 
     /// Guard posts inside a site, best first: cover against the ways in, a line on at least one of them,
-    /// near the seat, and not shoulder to shoulder.
-    static List<(int, int)> Posts(Grid g, Site s, int n, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom, int off, int near = 99)
+    /// near the seat, not shoulder to shoulder, and never a post in `given`.
+    static List<(int, int)> Posts(Grid g, Site s, int n, HashSet<(int, int)> given, Func<int, int, int, bool> farFrom, int off, int near = 99)
     {
         var step = new HashSet<(int, int)>(s.Doors.Select(d => (d.x, d.y))) { s.Seat };
         if (s.Upper != null) { step.Add(s.Foot); step.Add(s.Low); step.Add(s.High); }
-        var ranked = s.Tiles.Where(t => g.IsFloor(t.x, t.y) && !step.Contains(t) && farFrom(t.x, t.y, off))
+        var ranked = s.Tiles.Where(t => g.IsFloor(t.x, t.y) && !step.Contains(t) && !given.Contains(t) && farFrom(t.x, t.y, off))
             .Select(t =>
             {
                 float cover = 0; int sees = 0;

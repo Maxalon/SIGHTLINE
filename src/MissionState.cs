@@ -45,7 +45,7 @@ public static class MissionState
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
             "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual DeathFlash _postFxBloom"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
-            "_moveCost _cameFrom _wireCost _wireFrom _roundCost PathPreview Threat ThreatMs ThreatRebuilds _threatSig _threatClock _lastSig _falling HoverX HoverY HoverValid HoverOdds HoverLines ShowOdds BarrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
+            "_reckonedOn _reckonedAW _moveCost _cameFrom _wireCost _wireFrom _roundCost _path _threat ThreatMs ThreatRebuilds _threatSig _threatClock _lastSig _falling HoverX HoverY _hoverValid HoverOdds HoverLines ShowOdds _barrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
         (typeof(Game), "true only while a hostile's plan is made", "WalksUp Presses"),
         (typeof(Game), "telemetry of the fight (SIGHTLINE_AITELE)", "_ft _ftSaw _ftHvt _rt _rtLast"),
@@ -123,6 +123,7 @@ public static class MissionState
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
         ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
+        ("where the mouse and the keys come from", "Inp Monkey"),
         ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),
     };
 

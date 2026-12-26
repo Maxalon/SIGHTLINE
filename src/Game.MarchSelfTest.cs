@@ -232,6 +232,17 @@ public partial class Game
                 if (g._orders.Count != 1 || !was.SequenceEqual(g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)))) Fail("(b) the click alone moved somebody"); g.OnEscape(); if (g._orders.Count > 0) Fail("(b) Esc did not take the order back");
             }
 
+            {   // what is in the way stands beside the way: only a diagonal is open, and one of its two corners is taken
+                Game Corner() { var g = Bare(1); for (int x = 3; x < 10; x++) for (int y = 3; y < 10; y++) g.Grid.Tiles[x, y] = x is 5 or 6 && y is 5 or 6 ? TileType.Floor : TileType.HighCover; var u = g.Players[0]; (u.X, u.Y) = (5, 5); u.SyncPos(); return g; }
+                foreach (bool fire in new[] { true, false })
+                {
+                    var g = Corner(); var u = g.Players[0]; var a = g.Players[1]; var b = g.Players[2];
+                    if (fire) g.Grid.Fire[5, 6] = g.Grid.Fire[6, 5] = 3; else { (a.X, a.Y, b.X, b.Y) = (6, 5, 5, 6); a.SyncPos(); b.SyncPos(); }
+                    Look(g); string no; try { no = g.PlanMarch(new() { u }, (6, 6), null, false).No; } catch (Exception e) { no = e.GetType().Name; }
+                    if (fire ? no != "FIRE ON THE WAY" : no != $"{a.Name} IS IN THE WAY" && no != $"{b.Name} IS IN THE WAY") Fail($"(b) both corners of the only step {(fire ? "burn" : "are taken")}: '{no}'");
+                }
+            }
+
             // ── (c) nothing about what is hidden
             static string Plan(Game g, (int x, int y) to, (int, int, int, int)? via, bool all)
             {

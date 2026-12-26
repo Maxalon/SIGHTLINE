@@ -86,15 +86,26 @@ public partial class Game
     // selection / hover
     public Unit Selected;
     public int HoverX, HoverY;
-    public bool HoverValid;
+    bool _hoverValid; public bool HoverValid { get { SameBoard(); return _hoverValid; } set { SameBoard(); _hoverValid = value; } }
+    /// Everything reckoned tile by tile for the picture belongs to the board it was reckoned on. A mission, an act, a mode or a loaded
+    /// save puts another one there, and the next frame is drawn before anything is reckoned anew: whatever was left indexes a board that
+    /// is gone. So nothing here is cleared by hand at those places; it goes with its board.
+    Grid _reckonedOn; int _reckonedAW;      // the upper floors are columns more
+    void SameBoard()
+    {
+        if (_reckonedOn == Grid && _reckonedAW == Grid.AW) return;
+        _reckonedOn = Grid; _reckonedAW = Grid.AW; _moveCost = null; _cameFrom = null; _threat = null; _threatSig = 0; _wireCost = _roundCost = null; _wireFrom = null;
+        _path = new(); _hoverValid = _barrelAimValid = false;
+    }
     int[,] _moveCost;
     /// What each tile costs the selected soldier; null when nobody can move. PathPreview is drawn by it, so without it, or on a board of
     /// another size, there is no path either. Clearing the two by hand was forgotten twice, and each time the next frame crashed.
     public int[,] MoveCost
     {
-        get => _moveCost;
+        get { SameBoard(); return _moveCost; }
         set
         {
+            SameBoard();
             if (value == null || _moveCost != null && (value.GetLength(0) != _moveCost.GetLength(0) || value.GetLength(1) != _moveCost.GetLength(1))) PathPreview.Clear();
             _moveCost = value;
         }
@@ -102,11 +113,11 @@ public partial class Game
     // RESONANCE T2: the per-tile INCOMING-FIRE FORECAST over reachable tiles (null when the
     // preview is off / nothing is selected). Recomputed only when the board actually changes
     // (see ComputeThreat's signature cache) — NOT every frame.
-    public ThreatCell[,] Threat;
+    ThreatCell[,] _threat; public ThreatCell[,] Threat { get { SameBoard(); return _threat; } set { SameBoard(); _threat = value; } }
     public double ThreatMs;         // wall-clock cost of the last real forecast rebuild (perf probe)
     public int ThreatRebuilds;      // how many rebuilds happened (cache-miss counter, for the perf probe)
     (int, int)[,] _cameFrom;
-    public List<(int x, int y)> PathPreview = new();
+    List<(int x, int y)> _path = new(); public List<(int x, int y)> PathPreview { get { SameBoard(); return _path; } set { SameBoard(); _path = value; } }
 
     // aiming
     public bool AimMode;
@@ -238,7 +249,7 @@ public partial class Game
     bool _reportOpen;
     public static bool ReportAnyway;       // although nothing is saved: a mission started from the shell, a self-test
     public bool ReportOpen => _reportOpen;
-    public void CloseReport() { _reportOpen = false; _reportShut = Raylib.GetTime(); Audio.Play("select"); }
+    public void CloseReport() { _reportOpen = false; _reportShut = Inp.GetTime(); Audio.Play("select"); }
     double _reportShut = -1;      // a double click on CONTINUE is not one on the shop's button, which lies in the same place
     public bool ShopDone => _shopDone;
 
@@ -1202,11 +1213,11 @@ public partial class Game
             if (_briefHold > BriefHoldMax) BriefLines = null;
             return;
         }
-        if (!AutoPlay && (Raylib.GetKeyPressed() != 0
-                          || Raylib.IsMouseButtonPressed(MouseButton.Left)
-                          || Raylib.IsMouseButtonPressed(MouseButton.Right)))
+        if (!AutoPlay && (Inp.GetKeyPressed() != 0
+                          || Inp.IsMouseButtonPressed(MouseButton.Left)
+                          || Inp.IsMouseButtonPressed(MouseButton.Right)))
         {
-            _cardClick = Raylib.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.TipCard);
+            _cardClick = Inp.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.TipCard);
             BriefLines = null; return;
         }
         BriefTimer -= dt;
@@ -1393,7 +1404,7 @@ public partial class Game
     /// in one frame, and a key loop sitting above a drag guard — are invisible to any test that
     /// cannot press a key. Restore it to null when you are done.
     public static HashSet<KeyboardKey> KeyPin;
-    public static bool KeyPressed(KeyboardKey k) => KeyPin != null ? KeyPin.Contains(k) : Raylib.IsKeyPressed(k);
+    public static bool KeyPressed(KeyboardKey k) => KeyPin != null ? KeyPin.Contains(k) : Inp.IsKeyPressed(k);
     // RESONANCE A2: which mix fader (0..3) the mouse is currently dragging in the pause menu,
     // or -1. Held across frames so a drag keeps tracking once it leaves the row's rect.
     int _volDrag = -1;
@@ -1724,13 +1735,13 @@ public partial class Game
     {
         // W1 mode-seam: BACK/Esc returns to the intro without founding a run (mirrors
         // HandleSkirmishSetup) — a mis-click into NEW RUN is no longer a one-way door.
-        bool back = Raylib.IsKeyPressed(KeyboardKey.Escape)
-                    || (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
-                        Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.DraftBack));
+        bool back = Inp.IsKeyPressed(KeyboardKey.Escape)
+                    || (Inp.IsMouseButtonPressed(MouseButton.Left) &&
+                        Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.DraftBack));
         if (back) { Phase = Phase.Intro; Audio.Play("select"); return; }
 
-        var m = Raylib.GetMousePosition();
-        if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+        var m = Inp.GetMousePosition();
+        if (Inp.IsMouseButtonPressed(MouseButton.Left))
         {
             // W9: paid pool RE-ROLL (a repeatable salvage sink; TryRerollDraftPool refuses when broke)
             if (Raylib.CheckCollisionPointRec(m, Hud.DraftReroll)) { TryRerollDraftPool(); return; }
@@ -1764,12 +1775,12 @@ public partial class Game
             if (DraftReady && Raylib.CheckCollisionPointRec(m, Hud.DraftConfirm)) { ConfirmDraft(); return; }
         }
         // keyboard: Enter deploys when the draft is complete
-        if (DraftReady && Raylib.IsKeyPressed(KeyboardKey.Enter)) ConfirmDraft();
+        if (DraftReady && Inp.IsKeyPressed(KeyboardKey.Enter)) ConfirmDraft();
         // W5-FIX (review blocker 2): [R] re-rolls the pool. RE-ROLL POOL was the one control on
         // this screen with NO keyboard route, which is why a layout that pushed it off the bottom
         // made it unreachable rather than merely awkward. R is free in this phase (the draft reads
         // only Esc and Enter) and is the same mnemonic RELOAD uses in the fight.
-        if (Raylib.IsKeyPressed(KeyboardKey.R)) TryRerollDraftPool();
+        if (Inp.IsKeyPressed(KeyboardKey.R)) TryRerollDraftPool();
     }
 
     /// True when exactly DraftCap soldiers and one boon are chosen (CONFIRM/Enter enabled).
@@ -4577,8 +4588,8 @@ public partial class Game
         // main menu's SETTINGS door). Free letters as of that wave: I J Z — but DERIVE it with the
         // grep above before binding; this line has been stale before.
         if (KeyPressed(KeyboardKey.M)) Audio.ToggleMute();
-        if (!AutoPlay && Raylib.IsKeyPressed(KeyboardKey.F11)) Display.ToggleFullscreen();
-        if (!AutoPlay && Raylib.IsKeyPressed(KeyboardKey.F2)) CycleAnimSpeed();   // fast-forward anim pacing (persisted; also in the pause menu)
+        if (!AutoPlay && Inp.IsKeyPressed(KeyboardKey.F11)) Display.ToggleFullscreen();
+        if (!AutoPlay && Inp.IsKeyPressed(KeyboardKey.F2)) CycleAnimSpeed();   // fast-forward anim pacing (persisted; also in the pause menu)
         Audio.SetMusicIntensity(MusicIntensity());
         // P12 (C4/C8): the TEACHING layer and the kill-cam window are the two clocks that used to
         // run behind a modal card. See `Frozen` for why they are gated here rather than moved
@@ -4633,7 +4644,7 @@ public partial class Game
         // pause/settings overlay + camera controls (live play only, never in autoplay)
         if (!AutoPlay && SettingsCardPhase(Phase))
         {
-            if (Raylib.IsKeyPressed(KeyboardKey.Escape)) OnEscape();
+            if (Inp.IsKeyPressed(KeyboardKey.Escape)) OnEscape();
             if (Paused) { HandlePauseMenu(); return; }
             if (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) { HandleCamera(); UpdateAutoCam(dt); }
         }
@@ -4700,14 +4711,14 @@ public partial class Game
                 // Intro-gated; the screen where a player deliberates over perks and the shop had no
                 // route to the reference). ExitCodex returns HERE, not to the intro. Live play only —
                 // the rename editor already returned above, so a typed K never reaches this line.
-                if (!AutoPlay && Raylib.IsKeyPressed(KeyboardKey.K)) { BeginCodex(); break; }
+                if (!AutoPlay && Inp.IsKeyPressed(KeyboardKey.K)) { BeginCodex(); break; }
                 if (_reportOpen)
                 {
-                    if (AutoPlay || Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsMouseButtonPressed(MouseButton.Left)
-                        && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.ReportBtn)) CloseReport();
+                    if (AutoPlay || Inp.IsKeyPressed(KeyboardKey.Enter) || Inp.IsMouseButtonPressed(MouseButton.Left)
+                        && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.ReportBtn)) CloseReport();
                     break;
                 }
-                if (!AutoPlay && Raylib.GetTime() - _reportShut is >= 0 and < 0.4) break;
+                if (!AutoPlay && Inp.GetTime() - _reportShut is >= 0 and < 0.4) break;
                 // APEX W7 — LAST STAND mid-stand progression detour. Endless enters Barracks ONLY
                 // to resolve queued perk/spec/boon offers (CheckEndless sets _shopDone before the
                 // detour). The moment every offer is resolved, return to the fight and spawn the
@@ -4748,8 +4759,8 @@ public partial class Game
                 else
                 {
                     // debrief screen: bench toggles are available before choosing a node/card
-                    if (!AutoPlay && Gear.Slots && (Raylib.IsKeyPressed(KeyboardKey.A)
-                        || (Raylib.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.LoadoutBtn))))
+                    if (!AutoPlay && Gear.Slots && (Inp.IsKeyPressed(KeyboardKey.A)
+                        || (Inp.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.LoadoutBtn))))
                     { _shopDone = false; ToggleArmory(); break; }        // back to the loadout; the promotions are done and stay done
                     if (!AutoPlay) HandleBenchClick();
                     if (_run.NextNodes().Count > 0)      // pick the next node on the campaign map
@@ -5391,7 +5402,7 @@ public partial class Game
 
     void RecomputeMoveCost()
     {
-        using var _t = Truth();
+        using var _t = Truth(); SameBoard();
         if (Selected != null && Selected.Team == Team.Player && Selected.CanAct)
         {
             Func<int, int, bool> blocked = (x, y) => KnownOccupied(x, y, Selected);
@@ -5616,50 +5627,50 @@ public partial class Game
     void HandlePlayerInput()
     {
         // keys
-        if (Raylib.IsKeyPressed(KeyboardKey.Enter)) { RequestEndTurn(); return; }
-        if (Raylib.IsKeyPressed(KeyboardKey.Tab)) CycleSelection();
-        if (Raylib.IsKeyPressed(KeyboardKey.One)) { if (AimMode || Selected == null || !Selected.CanAct || Selected.Ammo > 0 && HasAnyTarget(Selected)) ToggleAim(); else NoShot(); }
-        if (Raylib.IsKeyPressed(KeyboardKey.Two)) DoAction("overwatch");
-        if (Raylib.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
-        if (Raylib.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
-        if (Raylib.IsKeyPressed(KeyboardKey.Three)) DoHunker();
-        if (Raylib.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
-        if (Raylib.IsKeyPressed(KeyboardKey.Five)) DoAbility();
-        if (Raylib.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
-        if (Raylib.IsKeyPressed(KeyboardKey.Seven)) DoAction(VerbCut("drag") ? "verb2" : "drag");
-        if (Raylib.IsKeyPressed(KeyboardKey.Eight)) DoAction(VerbCut("shove") ? "capstone" : "shove");
-        if (Raylib.IsKeyPressed(KeyboardKey.Nine)) DoAction("vault");
-        if (Raylib.IsKeyPressed(KeyboardKey.H)) DoHack();
-        if (Raylib.IsKeyPressed(KeyboardKey.E)) DoAction("stabilize");
-        if (Raylib.IsKeyPressed(KeyboardKey.G)) DoAction("beacon");          // UNDERTOW W6: deploy forward evac beacon (moved off B — collided with W2 BRACE)
-        if (Raylib.IsKeyPressed(KeyboardKey.X)) DoAction("extract");
-        if (Raylib.IsKeyPressed(KeyboardKey.J)) DoBoard();        // B1: board the extraction (big board)
-        if (Raylib.IsKeyPressed(KeyboardKey.Z)) DoCallEvac();     // B1: call the extraction in
-        if (Raylib.IsKeyPressed(KeyboardKey.R)) DoReload();
+        if (Inp.IsKeyPressed(KeyboardKey.Enter)) { RequestEndTurn(); return; }
+        if (Inp.IsKeyPressed(KeyboardKey.Tab)) CycleSelection();
+        if (Inp.IsKeyPressed(KeyboardKey.One)) { if (AimMode || Selected == null || !Selected.CanAct || Selected.Ammo > 0 && HasAnyTarget(Selected)) ToggleAim(); else NoShot(); }
+        if (Inp.IsKeyPressed(KeyboardKey.Two)) DoAction("overwatch");
+        if (Inp.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
+        if (Inp.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
+        if (Inp.IsKeyPressed(KeyboardKey.Three)) DoHunker();
+        if (Inp.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
+        if (Inp.IsKeyPressed(KeyboardKey.Five)) DoAbility();
+        if (Inp.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
+        if (Inp.IsKeyPressed(KeyboardKey.Seven)) DoAction(VerbCut("drag") ? "verb2" : "drag");
+        if (Inp.IsKeyPressed(KeyboardKey.Eight)) DoAction(VerbCut("shove") ? "capstone" : "shove");
+        if (Inp.IsKeyPressed(KeyboardKey.Nine)) DoAction("vault");
+        if (Inp.IsKeyPressed(KeyboardKey.H)) DoHack();
+        if (Inp.IsKeyPressed(KeyboardKey.E)) DoAction("stabilize");
+        if (Inp.IsKeyPressed(KeyboardKey.G)) DoAction("beacon");          // UNDERTOW W6: deploy forward evac beacon (moved off B — collided with W2 BRACE)
+        if (Inp.IsKeyPressed(KeyboardKey.X)) DoAction("extract");
+        if (Inp.IsKeyPressed(KeyboardKey.J)) DoBoard();        // B1: board the extraction (big board)
+        if (Inp.IsKeyPressed(KeyboardKey.Z)) DoCallEvac();     // B1: call the extraction in
+        if (Inp.IsKeyPressed(KeyboardKey.R)) DoReload();
         // T1: [P] restarts the TRAINING OP from the top — the drill is the one place where
         // "just start over" must be one keystroke away. Drill-only, so it can never nuke a run.
-        if (Mode == GameMode.Training && Raylib.IsKeyPressed(KeyboardKey.P)) { BeginTraining(); return; }
-        if (Raylib.IsKeyPressed(KeyboardKey.V)) { ToggleShowAllVerbs(); return; }   // T1: SHOW ALL verbs (staging escape)
-        if (Raylib.IsKeyPressed(KeyboardKey.T)) { OpenTagEditor(Selected); return; }
+        if (Mode == GameMode.Training && Inp.IsKeyPressed(KeyboardKey.P)) { BeginTraining(); return; }
+        if (Inp.IsKeyPressed(KeyboardKey.V)) { ToggleShowAllVerbs(); return; }   // T1: SHOW ALL verbs (staging escape)
+        if (Inp.IsKeyPressed(KeyboardKey.T)) { OpenTagEditor(Selected); return; }
 
         // keyboard tile cursor: arrows / WASD move it, Space acts on it
         int cdx = 0, cdy = 0;
         if (ShiftHeld) { }   // slides the view (HandleCamera)
-        else if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W)) cdy = -1;
-        else if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S)) cdy = 1;
-        else if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A)) cdx = -1;
-        else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D)) cdx = 1;
+        else if (Inp.IsKeyPressed(KeyboardKey.Up) || Inp.IsKeyPressed(KeyboardKey.W)) cdy = -1;
+        else if (Inp.IsKeyPressed(KeyboardKey.Down) || Inp.IsKeyPressed(KeyboardKey.S)) cdy = 1;
+        else if (Inp.IsKeyPressed(KeyboardKey.Left) || Inp.IsKeyPressed(KeyboardKey.A)) cdx = -1;
+        else if (Inp.IsKeyPressed(KeyboardKey.Right) || Inp.IsKeyPressed(KeyboardKey.D)) cdx = 1;
         if (cdx != 0 || cdy != 0) MoveCursor(cdx, cdy);
-        if (Raylib.IsKeyPressed(KeyboardKey.Space) && HoverValid) { BoardAct(HoverX, HoverY); return; }
+        if (Inp.IsKeyPressed(KeyboardKey.Space) && HoverValid) { BoardAct(HoverX, HoverY); return; }
         if (KbCursor && Hud.MouseDelta() != Vector2.Zero) KbCursor = false;  // mouse takes back over (a PINNED pointer never moves)
 
-        if (Raylib.IsMouseButtonPressed(MouseButton.Right)) { if (Targeting || !CancelMarch()) ClearModes(); return; }
-        if (Raylib.IsKeyPressed(KeyboardKey.I)) { PickSquad(); return; }
+        if (Inp.IsMouseButtonPressed(MouseButton.Right)) { if (Targeting || !CancelMarch()) ClearModes(); return; }
+        if (Inp.IsKeyPressed(KeyboardKey.I)) { PickSquad(); return; }
 
-        if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+        if (Inp.IsMouseButtonPressed(MouseButton.Left))
         {
             KbCursor = false;
-            var m = Raylib.GetMousePosition();
+            var m = Inp.GetMousePosition();
             // HUD first (screen space — not affected by the board camera)
             if (Raylib.CheckCollisionPointRec(m, Hud.EndTurnRect)) { RequestEndTurn(); return; }
             // P43 THE SURFACE: the bar's rects are in its PANEL's coordinates, which are screen
@@ -5703,7 +5714,7 @@ public partial class Game
         if (Selected != null && Selected.CanAct && MoveCost != null &&
             Grid.IsFloor(hx, hy) && MoveCost[hx, hy] > 0)
         {
-            if (Raylib.GetTime() < _noShotUntil) { _noShotUntil = 0; return; }
+            if (Inp.GetTime() < _noShotUntil) { _noShotUntil = 0; return; }
             if (Selected.IsVip) _vipSentOn = true;
             if (MoveRefusal(hx, hy) is { } no) { Refuse(no); return; }
             IssueMove(hx, hy);
@@ -5769,20 +5780,20 @@ public partial class Game
     /// hands off until C, Tab or a roster card gives it back.
     void HandleCamera()
     {
-        if (Raylib.IsKeyPressed(KeyboardKey.LeftBracket))  View3D.YawDeg = Util.Wrap360(View3D.YawDeg - 15f);
-        if (Raylib.IsKeyPressed(KeyboardKey.RightBracket)) View3D.YawDeg = Util.Wrap360(View3D.YawDeg + 15f);
+        if (Inp.IsKeyPressed(KeyboardKey.LeftBracket))  View3D.YawDeg = Util.Wrap360(View3D.YawDeg - 15f);
+        if (Inp.IsKeyPressed(KeyboardKey.RightBracket)) View3D.YawDeg = Util.Wrap360(View3D.YawDeg + 15f);
 
         float tilt = 0f;
-        if (Raylib.IsKeyDown(KeyboardKey.Comma))  tilt -= 1f;
-        if (Raylib.IsKeyDown(KeyboardKey.Period)) tilt += 1f;
+        if (Inp.IsKeyDown(KeyboardKey.Comma))  tilt -= 1f;
+        if (Inp.IsKeyDown(KeyboardKey.Period)) tilt += 1f;
         if (tilt != 0f)
-            View3D.PitchDeg = Util.Clamp(View3D.PitchDeg + tilt * 60f * Raylib.GetFrameTime(),
+            View3D.PitchDeg = Util.Clamp(View3D.PitchDeg + tilt * 60f * Inp.GetFrameTime(),
                                          View3D.PitchMin, View3D.PitchMax);
 
         // a building with floors: PageUp / PageDown, or the wheel with Shift, looks at the next one
-        if (Raylib.IsKeyPressed(KeyboardKey.PageUp)) ChangeFloor(1);
-        if (Raylib.IsKeyPressed(KeyboardKey.PageDown)) ChangeFloor(-1);
-        float wheel = Raylib.GetMouseWheelMove();
+        if (Inp.IsKeyPressed(KeyboardKey.PageUp)) ChangeFloor(1);
+        if (Inp.IsKeyPressed(KeyboardKey.PageDown)) ChangeFloor(-1);
+        float wheel = Inp.GetMouseWheelMove();
         if (wheel != 0f && ShiftHeld && View3D.TopFloor > 0) ChangeFloor(Math.Sign(wheel));
         else if (wheel != 0f)
         {
@@ -5791,10 +5802,10 @@ public partial class Game
             View3D.ClampPan(Grid);
         }
 
-        if (Raylib.IsMouseButtonDown(MouseButton.Middle))
+        if (Inp.IsMouseButtonDown(MouseButton.Middle))
         {
             _autoCamManual = true;
-            View3D.DragPan(Grid, Raylib.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
+            View3D.DragPan(Grid, Inp.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
         }
 
         // Shift+arrows, or the pointer pushed against the edge of a fullscreen window, slides the view.
@@ -5802,27 +5813,27 @@ public partial class Game
         Vector2 slide = Vector2.Zero;
         if (ShiftHeld)
         {
-            if (Raylib.IsKeyDown(KeyboardKey.Left)) slide.X -= 1f;
-            if (Raylib.IsKeyDown(KeyboardKey.Right)) slide.X += 1f;
-            if (Raylib.IsKeyDown(KeyboardKey.Up)) slide.Y -= 1f;
-            if (Raylib.IsKeyDown(KeyboardKey.Down)) slide.Y += 1f;
+            if (Inp.IsKeyDown(KeyboardKey.Left)) slide.X -= 1f;
+            if (Inp.IsKeyDown(KeyboardKey.Right)) slide.X += 1f;
+            if (Inp.IsKeyDown(KeyboardKey.Up)) slide.Y -= 1f;
+            if (Inp.IsKeyDown(KeyboardKey.Down)) slide.Y += 1f;
         }
         if (slide == Vector2.Zero && Display.Fullscreen && Raylib.IsWindowFocused() && View3D.Zoom > 1.01f)
         {
-            var m = Raylib.GetMousePosition();
+            var m = Inp.GetMousePosition();
             if (m.X <= 1f) slide.X -= 1f; else if (m.X >= Raylib.GetScreenWidth() - 2f) slide.X += 1f;
             if (m.Y <= 1f) slide.Y -= 1f; else if (m.Y >= Raylib.GetScreenHeight() - 2f) slide.Y += 1f;
         }
         if (slide != Vector2.Zero)
         {
             _autoCamManual = true;
-            View3D.DragPan(Grid, Vector2.Normalize(slide) * (-900f * Raylib.GetFrameTime()), View3D.PixelsPerUnit(Cam3D));
+            View3D.DragPan(Grid, Vector2.Normalize(slide) * (-900f * Inp.GetFrameTime()), View3D.PixelsPerUnit(Cam3D));
         }
 
-        if (Raylib.IsKeyPressed(KeyboardKey.C)) ReframeCamera();
+        if (Inp.IsKeyPressed(KeyboardKey.C)) ReframeCamera();
     }
 
-    static bool ShiftHeld => Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift);
+    static bool ShiftHeld => Inp.IsKeyDown(KeyboardKey.LeftShift) || Inp.IsKeyDown(KeyboardKey.RightShift);
 
     /// C, "show me the board again": the whole board at the opening angle. With AUTO-CAM on it is
     /// the mission's opening framing instead, because C is also what hands the camera back to
@@ -6025,7 +6036,7 @@ public partial class Game
 
     void HandlePauseMenu()
     {
-        var m = Raylib.GetMousePosition();
+        var m = Inp.GetMousePosition();
         // A2 mix faders: a drag in progress owns the mouse until it is released, and only THEN
         // does the setting hit disk (Display.SetVol is live, CommitVol writes display.json).
         // P12 (C2): the guard sits ABOVE the key table, which is where HandleAudition has always
@@ -6034,13 +6045,13 @@ public partial class Game
         // cannot catch, because it never closes the card.
         if (_volDrag >= 0)
         {
-            if (Raylib.IsMouseButtonDown(MouseButton.Left)) { Display.SetVol(_volDrag, VolFrac(Hud.PauseVol[_volDrag], m.X)); return; }
+            if (Inp.IsMouseButtonDown(MouseButton.Left)) { Display.SetVol(_volDrag, VolFrac(Hud.PauseVol[_volDrag], m.X)); return; }
             ReleaseVolDrag();
             return;
         }
         foreach (var k in PauseKeys)
             if (KeyPressed(k)) { ActPause(PauseKeyId(k)); return; }
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
         for (int i = 0; i < Hud.PauseVol.Length; i++)
             if (Raylib.CheckCollisionPointRec(m, Hud.PauseVol[i]))
             {
@@ -6120,7 +6131,7 @@ public partial class Game
     double _noShotUntil;     // FIRE was pressed with nothing to fire at: a click meant for a target is not an order to walk there
     void NoShot()
     {
-        ClearModes(); _noShotUntil = Raylib.GetTime() + 1.5;
+        ClearModes(); _noShotUntil = Inp.GetTime() + 1.5;
         Fx.PopText(Selected.Pos + new Vector2(0, -34), Selected.Ammo <= 0 ? "RELOAD FIRST" : "NO TARGET FROM HERE", Pal.Accent, 18f);
     }
 
@@ -6158,11 +6169,11 @@ public partial class Game
     }
 
     /// Whether a utility item can legally land on (tx,ty): barricade needs an empty
-    /// floor tile; smoke/flash just need a tile in range.
+    /// floor tile, and nobody stands on it, the one who builds it included; smoke/flash just need a tile in range.
     bool ItemTargetOk(Unit u, int tx, int ty)
     {
         if (u.Item == ItemKind.Barricade)
-            return Grid.IsFloor(tx, ty) && !KnownOccupied(tx, ty, u) && !EvacZone.Contains((tx, ty))
+            return Grid.IsFloor(tx, ty) && !KnownOccupied(tx, ty, null) && !EvacZone.Contains((tx, ty))
                    && !(HasTerminal && Terminal.x == tx && Terminal.y == ty)
                    && !((HasSabotage || StagedFinale) && SabotageSites.Contains((tx, ty)));
         return true;
@@ -6559,7 +6570,7 @@ public partial class Game
     }
 
     // ── shootable explosive barrels (hazards) ──────────────────────────────────
-    public bool BarrelAimValid;            // hovering a shootable barrel while aiming (Renderer reticle)
+    bool _barrelAimValid; public bool BarrelAimValid { get { SameBoard(); return _barrelAimValid; } set { SameBoard(); _barrelAimValid = value; } }   // hovering a shootable barrel while aiming (Renderer reticle)
     public int BarrelAimX, BarrelAimY;
 
     /// A soldier can shoot a barrel it has a clear LoS to, within weapon range, with ammo + an action.
@@ -8589,8 +8600,8 @@ public partial class Game
 
     void HandlePerkClick()
     {
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Raylib.GetMousePosition();
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
+        var m = Inp.GetMousePosition();
         if (_run.PendingPerks.Count == 0) return;
         var off = _run.PendingPerks[0];
         // P18 "THE SECOND AXIS" item 2 — the RECIPIENT row (bonus offers only; the rects are empty
@@ -8636,8 +8647,8 @@ public partial class Game
 
     void HandleSpecClick()
     {
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Raylib.GetMousePosition();
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
+        var m = Inp.GetMousePosition();
         if (Raylib.CheckCollisionPointRec(m, Hud.SpecBtnA)) ChooseSpec(0);
         else if (Raylib.CheckCollisionPointRec(m, Hud.SpecBtnB)) ChooseSpec(1);
     }
@@ -8654,23 +8665,23 @@ public partial class Game
     void UpdateTagEditor()
     {
         if (TagTarget == null) { EditingTag = false; return; }
-        if (Raylib.IsKeyPressed(KeyboardKey.Escape)) { EditingTag = false; return; }   // cancel
-        if (Raylib.IsKeyPressed(KeyboardKey.Enter))
+        if (Inp.IsKeyPressed(KeyboardKey.Escape)) { EditingTag = false; return; }   // cancel
+        if (Inp.IsKeyPressed(KeyboardKey.Enter))
         {
             TagTarget.CustomTag = TagBuffer.Trim();   // empty string clears -> auto tags return
             EditingTag = false;
             Audio.Play("select");
             return;
         }
-        if ((Raylib.IsKeyPressed(KeyboardKey.Backspace) || Raylib.IsKeyPressedRepeat(KeyboardKey.Backspace))
+        if ((Inp.IsKeyPressed(KeyboardKey.Backspace) || Inp.IsKeyPressedRepeat(KeyboardKey.Backspace))
             && TagBuffer.Length > 0)
             TagBuffer = TagBuffer.Substring(0, TagBuffer.Length - 1);
-        int ch = Raylib.GetCharPressed();
+        int ch = Inp.GetCharPressed();
         while (ch > 0)
         {
             if (TagBuffer.Length < 14 && ch >= 32 && ch < 127)
                 TagBuffer += char.ToUpper((char)ch);   // ASCII-only, uppercase to match the UI font
-            ch = Raylib.GetCharPressed();
+            ch = Inp.GetCharPressed();
         }
     }
 
@@ -8837,17 +8848,17 @@ public partial class Game
 
     void HandleShopClick()
     {
-        if (Raylib.IsKeyPressed(KeyboardKey.Enter)) { ProceedFromShop(); return; }
+        if (Inp.IsKeyPressed(KeyboardKey.Enter)) { ProceedFromShop(); return; }
         // [A] toggles the ARMORY sub-screen; Esc backs out of it.
-        if (Raylib.IsKeyPressed(KeyboardKey.A)) { ToggleArmory(); return; }
-        if (ArmoryMode && Raylib.IsKeyPressed(KeyboardKey.Escape))
+        if (Inp.IsKeyPressed(KeyboardKey.A)) { ToggleArmory(); return; }
+        if (ArmoryMode && Inp.IsKeyPressed(KeyboardKey.Escape))
         {
             if (LoadoutBack()) return;
             if (ArmorySoldier != null) ArmorySoldier = null; else ArmoryMode = false;
             Audio.Play("select"); return;
         }
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Raylib.GetMousePosition();
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
+        var m = Inp.GetMousePosition();
 
         // the ARMORY toggle is available in both views
         if (Raylib.CheckCollisionPointRec(m, Hud.ArmoryToggle)) { ToggleArmory(); return; }
@@ -8998,8 +9009,8 @@ public partial class Game
 
     void HandleCardClick()
     {
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Raylib.GetMousePosition();
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
+        var m = Inp.GetMousePosition();
         for (int i = 0; i < Hud.MissionCards.Length; i++)
             if (Raylib.CheckCollisionPointRec(m, Hud.MissionCards[i])) { ChooseCard(i); return; }
     }
@@ -9215,8 +9226,8 @@ public partial class Game
     void HandleEventClick()
     {
         if (_activeEvent == null) return;
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Raylib.GetMousePosition();
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
+        var m = Inp.GetMousePosition();
         for (int i = 0; i < Hud.EventBtns.Length && i < _activeEvent.Choices.Length; i++)
             if (Raylib.CheckCollisionPointRec(m, Hud.EventBtns[i]) && ChoiceLegal(_activeEvent.Choices[i]))
             { ResolveEvent(i); return; }
@@ -9224,8 +9235,8 @@ public partial class Game
 
     void HandleNodeClick()
     {
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Raylib.GetMousePosition();
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
+        var m = Inp.GetMousePosition();
         foreach (var (id, rect) in Hud.NodeBtns)
             if (Raylib.CheckCollisionPointRec(m, rect)) { ChooseNode(id); return; }
     }
@@ -9253,8 +9264,8 @@ public partial class Game
 
     void HandleBenchClick()
     {
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Raylib.GetMousePosition();
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
+        var m = Inp.GetMousePosition();
         foreach (var (unit, rect) in Hud.BenchBtns)
             if (Raylib.CheckCollisionPointRec(m, rect)) { ToggleBench(unit); return; }
         // W9: REHAB — buy one scar off a soldier (salvage sink; chips published by Hud.DrawSquadRow)
@@ -9265,8 +9276,8 @@ public partial class Game
     /// Barracks: click one of the offered run-scoped boons to adopt it for the rest of the run.
     void HandleBoonClick()
     {
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Raylib.GetMousePosition();
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
+        var m = Inp.GetMousePosition();
         foreach (var (boon, rect) in Hud.BoonBtns)
             if (Raylib.CheckCollisionPointRec(m, rect)) { _run.ChooseBoon(boon); Audio.Play("select"); return; }
     }
@@ -9347,18 +9358,18 @@ public partial class Game
         {
             EnsureMetaLoaded();
             if (!ActIsOpen(PendingAct)) SelectAct(1);
-            if (Raylib.IsKeyPressed(KeyboardKey.Up)) ActAct(PendingAct - 1);
-            else if (Raylib.IsKeyPressed(KeyboardKey.Down)) ActAct(PendingAct + 1);
-            else if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+            if (Inp.IsKeyPressed(KeyboardKey.Up)) ActAct(PendingAct - 1);
+            else if (Inp.IsKeyPressed(KeyboardKey.Down)) ActAct(PendingAct + 1);
+            else if (Inp.IsMouseButtonPressed(MouseButton.Left))
                 foreach (var (act, rect) in Hud.ActTabs)
-                    if (Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), rect)) { ActAct(act); break; }
+                    if (Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), rect)) { ActAct(act); break; }
             PendingHeat = Sightline.Heat.Clamp(Math.Min(PendingHeat, UnlockedHeat));
             int delta = 0;
-            if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A) || Raylib.IsKeyPressed(KeyboardKey.KpSubtract)) delta = -1;
-            else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D) || Raylib.IsKeyPressed(KeyboardKey.KpAdd)) delta = 1;
-            if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+            if (Inp.IsKeyPressed(KeyboardKey.Left) || Inp.IsKeyPressed(KeyboardKey.A) || Inp.IsKeyPressed(KeyboardKey.KpSubtract)) delta = -1;
+            else if (Inp.IsKeyPressed(KeyboardKey.Right) || Inp.IsKeyPressed(KeyboardKey.D) || Inp.IsKeyPressed(KeyboardKey.KpAdd)) delta = 1;
+            if (Inp.IsMouseButtonPressed(MouseButton.Left))
             {
-                var m = Raylib.GetMousePosition();
+                var m = Inp.GetMousePosition();
                 if (Raylib.CheckCollisionPointRec(m, Hud.HeatMinus)) delta = -1;
                 else if (Raylib.CheckCollisionPointRec(m, Hud.HeatPlus)) delta = 1;
             }
@@ -9380,9 +9391,9 @@ public partial class Game
         // exactly as `if (cont && ContinueRun()) return;` did.
         if (Phase == Phase.Intro)
         {
-            if (Raylib.IsMouseButtonPressed(MouseButton.Left) && ActIntro(IntroHit(Raylib.GetMousePosition()))) return;
+            if (Inp.IsMouseButtonPressed(MouseButton.Left) && ActIntro(IntroHit(Inp.GetMousePosition()))) return;
             foreach (var (id, key) in IntroKeys)
-                if (Raylib.IsKeyPressed(key) && ActIntro(id)) return;
+                if (Inp.IsKeyPressed(key) && ActIntro(id)) return;
         }
 
         // W1 mode-seam: end-card MAIN MENU (OverlayBtn2, button or Esc) — back to the intro without
@@ -9394,19 +9405,19 @@ public partial class Game
             // W5 THE DOORS (audit newplayer-2): the end card banks salvage and never named the
             // room that spends it. WAR ROOM [W] is the third plate; BACK from there lands on the
             // main menu, which is where MAIN MENU would have gone anyway.
-            bool war = (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
-                        Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.EndWarRoomBtn))
-                       || Raylib.IsKeyPressed(KeyboardKey.W);
+            bool war = (Inp.IsMouseButtonPressed(MouseButton.Left) &&
+                        Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.EndWarRoomBtn))
+                       || Inp.IsKeyPressed(KeyboardKey.W);
             if (war) { ActEndThird(); return; }
-            bool menu = (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
-                         Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.OverlayBtn2))
-                        || Raylib.IsKeyPressed(KeyboardKey.Escape);
+            bool menu = (Inp.IsMouseButtonPressed(MouseButton.Left) &&
+                         Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.OverlayBtn2))
+                        || Inp.IsKeyPressed(KeyboardKey.Escape);
             if (menu) { ActEndMainMenu(); return; }
         }
 
-        bool click = Raylib.IsMouseButtonPressed(MouseButton.Left) &&
-                     Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.OverlayBtn);
-        bool enter = Raylib.IsKeyPressed(KeyboardKey.Enter);
+        bool click = Inp.IsMouseButtonPressed(MouseButton.Left) &&
+                     Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.OverlayBtn);
+        bool enter = Inp.IsKeyPressed(KeyboardKey.Enter);
         if (!click && !enter) return;
         ActPrimary();
     }
