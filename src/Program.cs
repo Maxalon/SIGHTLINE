@@ -300,6 +300,11 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHROOM") == "0") Game.LeashRoom = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDSEARCH") == "0") Game.HoldSearch = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTUNSTICK") == "0") Game.BotUnstick = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_KEEPLOOKING") == "0") Game.KeepLooking = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LONEMEDIC") == "0") Game.LoneMedic = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCROSS") == "0") Game.BotCross = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFLEE") == "0") Game.BotFlee = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTLIFT") == "0") Game.BotLift = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)

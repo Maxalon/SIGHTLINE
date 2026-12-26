@@ -1815,6 +1815,7 @@ public partial class Game
         var nearest = AliveEnemies().OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
         (int x, int y)? adv = nearest != null ? (nearest.X, nearest.Y) : ((int, int)?)null;
         int bx = -1, by = -1; float best = float.NegativeInfinity;
+        var home = FleeHome(u);
         for (int x = 0; x < Grid.AW; x++)
             for (int y = 0; y < Grid.H; y++)
             {
@@ -1823,7 +1824,8 @@ public partial class Game
                 int cost = u.Blitz ? Math.Max(0, need - 1) : need;
                 if (cost > u.ActionsLeft) continue;
                 if (InSiegeZone(x, y)) continue;                  // must leave the zone
-                float s = ScoreDestTile(u, x, y, need, nearest, adv);
+                if (home != null && home[x, y] < 0) continue;
+                float s = home != null ? -home[x, y] : ScoreDestTile(u, x, y, need, nearest, adv);
                 if (s > best) { best = s; bx = x; by = y; }
             }
         if (bx >= 0) { IssueMove(bx, by); return true; }
@@ -2280,6 +2282,7 @@ public partial class Game
                 if (d >= 0 && d < best) { best = d; bx = x; by = y; }
             }
         if (bx >= 0 && (my < 0 || best < my)) { IssueMove(bx, by); return true; }
+        if (my < 0 && LiftCork(u, gx, gy, reachable)) return true;
         if (my < 0 && CloseUpBehind(u, gx, gy, reachable) is { } closed) return closed;
         // with a body on the back a ladder takes a whole turn: wait at its foot, do not wander off with the last action
         if (BotClimb && Atlas.Tall && my >= 0 && u.Carrying != null && u.ActionsLeft == 1) { DoHunker(); return true; }
