@@ -849,7 +849,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         const int cy = 26;   // shared vertical center for the whole bar
         // FUL-12: pill hover anchors are re-published per frame; a pill not drawn this frame must
         // not keep a stale rect alive (an empty rect can never be hovered).
-        _turnPillRect = _concealedRect = _heatRect = _pressureRect = _cacheRect = default;
+        _turnPillRect = _concealedRect = _heatRect = _pressureRect = _cacheRect = _bonusRect = default;
 
         // ---- LEFT ZONE: turn/phase + concealment ------------------------------------------
         bool playerTurn = g.Phase != Phase.EnemyTurn;
@@ -984,12 +984,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             glyph = true;
             switch (g.Objective)
             {
+                case Objective.Hack or Objective.Sabotage when g.WayOutHud is { } wayOut: objTxt = wayOut; objCol = Pal.Good; break;
                 case Objective.Evac: objTxt = "EXTRACT"; objCol = Pal.Accent; break;
                 case Objective.Hack: objTxt = $"HACK {g.HackProgress}/{Game.HackRequired}"; objCol = Pal.Accent; break;
                 case Objective.Sabotage: objTxt = $"SABOTAGE {g.SabotageBlown.Count}/{g.SabotageSites.Count}"; objCol = Pal.Accent; break;
                 case Objective.Escort: objTxt = "ESCORT VIP"; objCol = Pal.VipGold; break;
                 case Objective.Rescue: objTxt = g.CaptiveLocked ? "RESCUE CAPTIVE" : "EXTRACT CAPTIVE"; objCol = Pal.VipGold; break;
-                case Objective.Steal: objTxt = g.LootOnGround ? "STEAL THE DRIVE" : "EXTRACT THE DRIVE"; objCol = Pal.VipGold; break;
+                case Objective.Steal: objTxt = g.CanGrab(g.Selected) ? "GRAB THE DRIVE [H]" : g.LootOnGround ? "STEAL THE DRIVE" : "EXTRACT THE DRIVE"; objCol = Pal.VipGold; break;
                 case Objective.Defend when g.HoldLive:
                     var hold = g.HoldNow();
                     objTxt = $"HOLD {g.HeldRounds}/{Game.HoldNeed}  GROUND {Math.Max(0, g.GroundLeft)}/{Game.GroundMax}" + (hold == Game.HoldState.Contested ? "  CONTESTED" : hold == Game.HoldState.Taken ? "  LOSING IT" : hold == Game.HoldState.Empty ? "  ENTER THE ZONE" : "");
@@ -1004,7 +1005,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     // W4 GUARDED HVT: read the guarded state at a glance — danger-red "HVT GUARDED"
                     // while a bodyguard shields it (peel the guards first), gold "HVT EXPOSED" once
                     // it's open to a kill. Falls back to plain "KILL HVT" if the HVT is somehow null.
-                    if (g.HasHvt && !Vision.Shows(g.Hvt)) { objTxt = "KILL HVT"; objCol = Pal.VipGold; }   // its guard state is not known yet
+                    if (g.HasHvt && !Vision.Shows(g.Hvt)) { objTxt = g.HuntHud; objCol = Pal.VipGold; }   // its guard state is not known yet
                     else if (g.HasHvt && g.Hvt.HvtGuarded) { objTxt = "HVT GUARDED"; objCol = Pal.Foe; }
                     else if (g.HasHvt)                { objTxt = "HVT EXPOSED"; objCol = Pal.VipGold; }
                     else                              { objTxt = "KILL HVT"; objCol = Pal.VipGold; }
@@ -1034,7 +1035,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // W10: the INTEL CACHE clock rides the SAME line, right of the bonus (gold — it matches the
         // board diamond), so the whole "extra value on this map" story reads in one glance.
         {
-            string sec = g.Secondary != SecondaryKind.None ? g.SecondaryHud : "";
+            string sec = g.Secondary != SecondaryKind.None ? g.SecondaryLine : "";
             string cache = g.CachePresent ? $"CACHE {g.CacheTurnsLeft}T" : "";
             float sw = string.IsNullOrEmpty(sec) ? 0 : Cfg.Measure(sec, 12, 1f).X;
             float cw = string.IsNullOrEmpty(cache) ? 0 : Cfg.Measure(cache, 12, 1f).X;
@@ -1044,7 +1045,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             {
                 float sx = Util.Clamp(cx + preW + (glyphW + objW) / 2f - total2 / 2f, leftEnd + 14, rightStart - total2 - 14);
                 if (sw > 0)
-                    Cfg.Text(sec, new Vector2((int)sx, 44), 12, 1f, g.SecondaryOnTrack ? Pal.Good : Pal.Foe);
+                {
+                    Cfg.Text(sec, new Vector2((int)sx, 44), 12, 1f, g.SecondaryState switch { Game.BonusState.Earned => Pal.Good, Game.BonusState.Lost => Pal.Foe, _ => Pal.Txt });
+                    _bonusRect = new Rectangle(sx - 2, 42, sw + 4, 16);
+                }
                 if (cw > 0)
                 {
                     Cfg.Text(cache, new Vector2((int)(sx + sw + gap), 44), 12, 1f,
@@ -1147,7 +1151,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // W11: hover-tooltip anchors for the passive readouts (objective line + boon chips).
     // FUL-12: joined by the top-bar pill anchors (turn / concealed / heat / pressure / cache),
     // so EVERY top-bar pill hover produces a card.
-    static Rectangle _objectiveRect;
+    static Rectangle _objectiveRect, _bonusRect;
     static Rectangle _turnPillRect, _concealedRect, _heatRect, _pressureRect, _cacheRect;
     static readonly System.Collections.Generic.List<(Boon boon, Rectangle rect)> _boonChips = new();
 
@@ -1204,8 +1208,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (PillHover(g, m, _pressureRect, "pressure"))
         {
             DrawHoverCard(g.Pressure > 0 ? "ALERT" : "PRESSURE",
-                $"The anti-camp clock. After turn {Game.PressureGrace} it rises one rung every {Game.PressureStep} turns: enemies gain +{Game.PressureAimPerRung} aim per rung, and reinforcements arrive from rung 2. Advancing beats turtling.",
+                g.PressureCard,
                 _pressureRect.X, _pressureRect.Y + _pressureRect.Height + 6, g.Pressure > 0 ? Pal.Foe : Pal.TxtDim);
+            return;
+        }
+        if (PillHover(g, m, _bonusRect, "bonus"))
+        {
+            DrawHoverCard(g.SecondaryName, g.SecondaryCard, _bonusRect.X, _bonusRect.Y + _bonusRect.Height + 6,
+                g.SecondaryState switch { Game.BonusState.Earned => Pal.Good, Game.BonusState.Lost => Pal.Foe, _ => Pal.Txt });
             return;
         }
         if (PillHover(g, m, _cacheRect, "cache"))
@@ -2568,6 +2578,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 idLines = WrapText(clause, 12, 300);
                 if (g.AnswerLine(d) is { } pod) idLines.AddRange(WrapText(pod, 12, 300));
                 if (g.BodyLine(d) is { } own) idLines.AddRange(WrapText(own, 12, 300));
+                if (d.Routed > 0) idLines.AddRange(WrapText(g.RoutLine(d), 12, 300));
             }
         }
         int idH = idTitle != null ? 26 + idLines.Count * 14 + 6 : 0;
@@ -2701,8 +2712,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (g.Selected is { Team: Team.Player } me && Vision.Shows(d) && g.Grid.WhyNoSight(me.X, me.Y, d.X, d.Y) is { } why) lines.Add("NO SHOT: " + why);
         // the alert-state line mirrors the real awareness tiers (4.3) + rout, worst-first
         (string txt, Color col) state =
-              d.Routed > 0                        ? ("BROKEN — routed and fleeing", Pal.Suspect)
+              d.Routed > 0                        ? (g.RoutLine(d), Pal.Suspect)
             : g.EnemyIsSearching(d)               ? ("SEARCHING — has lost sight of the squad", Pal.Suspect)
+            : g.PodWavering(d)                    ? ("WAVERING — one more kill breaks its pod", Pal.Suspect)
             : d.Alert == AlertLevel.Alert         ? ("ALERT — knows the squad is here", Pal.Foe)
             : d.Alert == AlertLevel.Suspicious    ? ("SUSPICIOUS — moving to investigate", Pal.Suspect)
             : g.DormantDoing(d) != null           ? (g.DormantDoing(d), Pal.TxtDim)
@@ -2763,12 +2775,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (c.Guns == 0) return;
 
         var lines = new System.Collections.Generic.List<(string txt, Color col)>();
-        const string title = "INCOMING FIRE";
+        const string title = "FIRE FROM WHERE THEY STAND";
         Color accent = Pal.Foe;
         string guns = c.Guns == 1 ? "1 hostile bears" : $"{c.Guns} hostiles bear";
         lines.Add(($"{guns}  ·  best {c.BestHit}%  ·  ~{Math.Max(1, (int)MathF.Round(c.ExpDmg))} dmg", Pal.Txt));
         // Only the EXCEPTIONAL cover state earns a line. "EXPOSED" is the modal condition on most
         // boards, and a line every player reads on every tile is a line nobody reads.
+        lines.Add(("only those you see, before they move", Pal.TxtDim));
         if (c.Flanked) lines.Add(("FLANKED — cover won't protect you here", Pal.Foe));
         if (!string.IsNullOrEmpty(c.WorstCls))
         {
@@ -3637,9 +3650,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float btnIn = PanelAnim("endBtn", 0.3f, 0.85f);
         int by = dy + dh + epiH + endBtnGap;
         string newRun = win && g.EndActOpened > 0 ? $"START {Acts.Tag(g.EndActOpened)}" : !g.NoPersist && SaveGame.Exists ? "NEW RUN (overwrites save)" : "NEW RUN";
+        const string again = "DRILL AGAIN"; bool drill = g.Mode == GameMode.Training;
+        string campaign = "START A CAMPAIGN" + (!g.NoPersist && SaveGame.Exists ? " (overwrites save)" : "");
+        if (drill) newRun = win ? campaign : again;
+        string third = !drill ? "WAR ROOM" : win ? again : campaign;
         int bgap = 22;
         int bw1 = Math.Max(200, (int)Cfg.Measure(newRun, 18, 1f).X + 36);
-        int bw2 = 200, bw3 = 172;
+        int bw2 = 200, bw3 = Math.Max(172, (int)Cfg.Measure(third, 18, 1f).X + 60);
         OverlayBtn  = new Rectangle(W / 2 - (bw1 + bgap + bw2 + bgap + bw3) / 2, by, bw1, 46);
         OverlayBtn2 = new Rectangle(OverlayBtn.X + bw1 + bgap, by, bw2, 46);
         EndWarRoomBtn = new Rectangle(OverlayBtn2.X + bw2 + bgap, by, bw3, 46);
@@ -3647,7 +3664,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // intro's CONTINUE/DEPLOY); MAIN MENU drops to the neutral-outline ghost.
         DrawOverlayButton(OverlayBtn, newRun, Pal.Friend, null, btnIn);
         DrawGhostButton(OverlayBtn2, "MAIN MENU", "Esc", btnIn);
-        DrawGhostButton(EndWarRoomBtn, "WAR ROOM", "W", btnIn);
+        DrawGhostButton(EndWarRoomBtn, third, "W", btnIn);
     }
 
     // ============================================================================
@@ -5445,12 +5462,40 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         _ => "ELIMINATE",
     };
 
+    public static Rectangle ReportBtn;
+    /// How the mission ended, on a card of its own before the shop. The rows are the debrief's (Run.Report), the losses first.
+    static void DrawReport(Run run)
+    {
+        Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.85f));
+        static bool Lost(string s) => s.StartsWith("KIA") || s.StartsWith("LOST WITH");
+        static bool Hurt(string s) => s.Contains(" WOUNDED ") || s.Contains("recovered from the field") || s.Contains("bears a scar");
+        const int w = 720, rowH = 22, most = 18;
+        var rows = run.Report.OrderBy(s => Lost(s) ? 0 : Hurt(s) ? 1 : s.StartsWith("BONUS", StringComparison.OrdinalIgnoreCase) ? 2 : 3).ToList();
+        if (!rows.Exists(Lost)) rows.Insert(0, "Nobody was lost");
+        int more = rows.Count - most; if (more > 0) { rows.RemoveRange(most - 1, rows.Count - most + 1); rows.Add($"and {more + 1} more"); }
+        int h = 104 + rows.Count * rowH + 82, x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
+        var card = new Rectangle(x, y, w, h); Color ink = run.LastFailed ? Pal.Foe : Pal.Good;
+        Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
+        Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
+        string title = $"MISSION {run.Mission} {(run.LastFailed ? "FAILED" : "COMPLETE")}";
+        Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 38, 1f).X / 2, y + 26), 38, 1f, ink);
+        int ry = y + 88;
+        foreach (var s in rows)
+        {
+            Color c = Lost(s) ? Pal.Foe : Hurt(s) ? Pal.Suspect : s.StartsWith("BONUS:") || s == "Nobody was lost" ? Pal.Good : s.StartsWith("Bonus missed") ? Pal.TxtDim : Pal.Txt;
+            Cfg.Text(OneLine(s, 14, w - 72), new Vector2(x + 36, ry), 14, 1f, c); ry += rowH;
+        }
+        ReportBtn = new Rectangle(Cfg.ScreenW / 2 - 110, y + h - 64, 220, 44);
+        DrawOverlayButton(ReportBtn, "CONTINUE", Pal.Friend, "Enter");
+    }
+
     static void DrawBarracks(Game g)
     {
         var run = g.RunState;
         BenchBtns.Clear();   // clear before the shop/perk early-returns so no stale rects linger
         BoonBtns.Clear();
         RehabBtns.Clear();   // W9: scar buy-off chips are re-published per frame by DrawSquadRow
+        if (g.ReportOpen) { DrawReport(run); return; }
         if (!g.ShopDone) { DrawRequisition(g); return; }
         if (run.PendingPerks.Count > 0 && !run.ForkFirst) { DrawPerkChooser(g, run.PendingPerks[0]); return; }
         if (run.PendingSpecs.Count > 0) { DrawSpecChooser(g, run.PendingSpecs[0]); return; }   // W2: fork pick
@@ -5612,6 +5657,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 DrawDeployCard(MissionCards[i], run.Offers[i], run.Mission + 1);
             }
         }
+        DrawRehabHover();
     }
 
     static Color NodeColor(NodeKind k) => k switch
@@ -6789,6 +6835,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         int r = Run.NextGiftRank(u);
         return $"{Math.Max(0, Xp.Need[r] - u.Xp)} to {Run.RankShort[r]}" + (Run.RankTrack && Run.RankGift(r, u.Cls) is { } gift ? $" ({gift})" : "");
+    }
+
+    /// What REHAB buys, said where the pointer is on the chip. Drawn after the rows, over them.
+    static void DrawRehabHover()
+    {
+        var m = Raylib.GetMousePosition();
+        foreach (var (u, r) in RehabBtns)
+            if (Raylib.CheckCollisionPointRec(m, r))
+                DrawHoverCard("REHAB", $"Takes one scar off {u.Name} for {MetaProg.ScarRehabCost} salvage: {ScarDef.Name(u.Scars[0])} ({ScarDef.Desc(u.Scars[0])}).", r.X, r.Y + r.Height + 6, Pal.VipGold);
     }
 
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)

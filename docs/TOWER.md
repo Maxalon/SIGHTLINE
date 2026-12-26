@@ -48,6 +48,7 @@ grew with the level until floor 3 was white, and the wall glass and the names kn
 | high ground | as before: being higher counts, five floors higher counts no more | |
 | distance | the distance on the map, but at least 2 for every floor between | floor 1 is never "adjacent" to floor 3 |
 | sight | floors that lie next to each other: the old rule. Two or more apart: nothing if any floor lies on the line | through two holes above each other you see two floors down |
+| thrown things | frag, smoke, flash and barricade, both sides: over anything on the same floor; to another floor only where one tile sees the other (`Grid.ThrowOpen`; `SIGHTLINE_THROWLINE=0`: through the floor, as before). A BOMBARD's shells are announced a turn ahead and come down anywhere | a frag went through a closed floor, and nothing on the board said so. Bots with it off play the old campaigns line for line; with it on they win as often (120 campaigns, act 2, heat 0: 18.3% and 19.2%) |
 | on foot | a step down is one floor at most (`Heights.Max`) | without this the outer edge was a lift from the roof to the street |
 | shoved or thrown over | the old fall rule: 1 damage a level, never the last hit point | one floor is a way down, two or more are not: more than one floor kills whoever it is, in every tower, both sides (`Game.Deadly`; `SIGHTLINE_TOWERFALL=0`: in the finale only). See below |
 | noise, contact reports | distance plus 7 tiles for every floor between (`Atlas.Muffle`), towers only | in a 16x11 house every pod was in earshot of every shot |

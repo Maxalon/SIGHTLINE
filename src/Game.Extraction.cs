@@ -117,13 +117,31 @@ public partial class Game
         EvacOpen = false;
     }
 
+    /// Where the way out of a task mission is, in words: "on the roof". Null where the task itself ends the mission.
+    public string EvacWhere
+    {
+        get
+        {
+            if (!TaskExtractRules || PendingEvac.Count == 0) return null;
+            int f = Grid.FloorAt(PendingEvac.First().x);
+            return f == 0 ? "on the far side" : f == Atlas.Top ? "on the roof" : $"on floor {f}";
+        }
+    }
+    /// The top bar once the task is done. Null: not yet.
+    public string WayOutHud => !EvacOpen || EvacWhere == null ? null : "GET TO THE EVAC" + (Grid.FloorAt(PendingEvac.First().x) is > 0 and var f ? ": " + View3D.FloorName(f) : "");
+    /// The task's hover card, before and after it is done. Null: the codex line says it all.
+    string TaskRule => EvacWhere is not { } where ? null
+        : EvacOpen ? $"The task is done. Now get out: walk everybody to the EVAC {where} and BOARD. Killing every hostile ends the mission too."
+        : (Objective == Objective.Hack ? "Hack the terminal (goes loud)." : "Plant a charge on all three sites (goes loud).") + $" That opens the way out: an EVAC {where}. Board there. Killing every hostile ends the mission too.";
+
     void OpenTaskEvac()
     {
         foreach (var t in PendingEvac) EvacZone.Add(t);
         EvacOpen = true;
         ShowBanner(Objective == Objective.Hack ? "DATA SECURED - GET TO THE EVAC" : "CHARGES SET - GET TO THE EVAC",
                    true, Audio.CueFor(Audio.GameEvent.Objective));
-        BannerSub = "board at the extraction zone - or clear the field";
+        BannerSub = $"it is {EvacWhere}: board there - or clear the field";
+        Stats.Log(_turnCount, (int)Team.Player, $"{(Objective == Objective.Hack ? "Data secured" : "Charges set")}: EVAC open {EvacWhere}");
         var zc = Vector2.Zero;
         foreach (var t in EvacZone) zc += Util.TileCenter(t.x, t.y);
         zc /= Math.Max(1, EvacZone.Count);

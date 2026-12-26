@@ -1326,6 +1326,7 @@ over who gets upstairs first. Code: `src/Storeys.cs` (the grid), `src/Mission.St
 | SIGHT | windows and the balcony look out; the floor stops everything else, except down the stairwell | the room under you is the one place you cannot watch. Whoever holds the windows must also mind the stair |
 | STAND BACK | from the street only whoever is AT a window is seen, and only they see down | §6.7's edge rule, unchanged |
 | REACH | hands and blasts stay on their floor, except at the head of the stair | a grenade downstairs does not empty the room above |
+| THROWS | on one floor over anything; to another floor only where one tile sees the other. A click that cannot be says why (THE FLOOR STOPS IT) and the frag stays in hand | what stops a shot upwards stops a frag upwards. `SIGHTLINE_THROWLINE=0` |
 | FALL | pushed off the balcony: 2 damage, never the last hit point | §6.7's fall, unchanged |
 | DISTANCE | is measured on the map; two floors are never nearer than 2 | range, hearing and overwatch mean the same everywhere |
 

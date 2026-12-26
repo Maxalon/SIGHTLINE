@@ -1422,7 +1422,7 @@ public static partial class Ai
             // aim halfway between the enemy's post-move tile and the overwatcher
             var (tx, ty) = g.Grid.Midway(fx, fy, p.X, p.Y);
             if (!g.Grid.InBounds(tx, ty)) { tx = fx; ty = fy; }
-            if (Util.TileDist(fx, fy, tx, ty) > Game.ItemRange) { tx = fx; ty = fy; }
+            if (Util.TileDist(fx, fy, tx, ty) > Game.ItemRange || !g.Grid.ThrowOpen(fx, fy, tx, ty)) { tx = fx; ty = fy; }
             // don't land smoke in a tile occupied by a friendly
             bool allyBlocked = false;
             foreach (var a in g.AliveEnemies())
@@ -1488,7 +1488,7 @@ public static partial class Ai
         foreach (var p in g.SeenPlayers())
         {
             if (p.Downed) continue;   // FUL-7: never AIM at a downed body (AoE stays blind, not deliberate)
-            if (Util.TileDist(fx, fy, p.X, p.Y) > Game.ItemRange) continue;
+            if (Util.TileDist(fx, fy, p.X, p.Y) > Game.ItemRange || !g.Grid.ThrowOpen(fx, fy, p.X, p.Y)) continue;
             int hits = 0, allies = 0;
             foreach (var q in g.SeenPlayers()) if (!q.Downed && g.Grid.Near(p.X, p.Y, q.X, q.Y, FlashAnim.Radius)) hits++;
             // count the THROWER too (review Mi4): a flash that lands adjacent to e would

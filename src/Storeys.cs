@@ -52,6 +52,8 @@ public static class Storeys
     /// Who comes after a freed captive comes from both sides, from below and at the pad in turn: SIGHTLINE_TOWERPURSUIT=0 is from
     /// below only (docs/TOWER.md §10).
     public static bool PadPursuit = true;
+    /// What is thrown to another floor needs an open line there, on both sides (Grid.ThrowOpen). SIGHTLINE_THROWLINE=0: it goes through the floor.
+    public static bool ThrowsNeedLine = true;
 }
 
 /// Where the columns of the live board's floors are. One board is live at a time; a Grid without floors never
@@ -92,6 +94,9 @@ public partial class Grid
     int[] _shift; byte[] _floorOf;
 
     public int FloorAt(int x) => Slab == null ? 0 : Atlas.Floor(x);
+    /// May a frag or a canister fly from the one tile to the other? On the same floor always, over cover and walls. To another
+    /// floor only where one tile sees the other: through a hole, or past the outside.
+    public bool ThrowOpen(int x0, int y0, int x1, int y1) => !Storeys.ThrowsNeedLine || FloorAt(x0) == FloorAt(x1) || CanSee(x0, y0, x1, y1);
     /// How high a tile's surface is, in levels: the ground's own height, or two levels for every floor.
     public int LevelAt(int x, int y) => HeightAt(x, y) + (Slab == null || x < W ? 0 : Storeys.LevelsPerFloor * Atlas.Floor(x));
 

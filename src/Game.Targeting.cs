@@ -115,10 +115,39 @@ public partial class Game
     {
         var v = Arming; var u = Selected;
         if (v.At == Aimed.Self && u != null) (x, y) = (u.X, u.Y);
-        if (!VerbTakes(v, u, x, y)) { ClearModes(); return; }
+        if (!VerbTakes(v, u, x, y))
+        {
+            if (ThrowRefusal(v, u, x, y) is { } why) Refuse(why); else ClearModes();      // a throw stays in hand: another tile may do
+            return;
+        }
         v.Do(this, u, x, y);
         ClearModes();
     }
+
+    /// Why this throw cannot land there, for the pointer. Null: it can, or it is no throw.
+    public string ThrowRefusal(TargetVerb v, Unit u, int x, int y)
+    {
+        if (v is not { Arc: true } || u == null || !Grid.InBounds(x, y)) return null;
+        if (!InReach(u, x, y, v.Range)) return "TOO FAR TO THROW";
+        if (!Grid.ThrowOpen(u.X, u.Y, x, y))
+            return Grid.WhyNoSight(u.X, u.Y, x, y) switch
+            {
+                "step up to the edge to see down" => "STEP UP TO THE EDGE",
+                { } s when s.Contains("smoke") => "NO THROW THROUGH SMOKE TO ANOTHER FLOOR",
+                { } s when s.Contains("wall") || s.Contains("cover") => "NO OPEN LINE TO THAT FLOOR",
+                _ => "THE FLOOR STOPS IT",
+            };
+        return v.Ok(this, u, x, y) ? null : "NO ROOM THERE";
+    }
+
+    /// The one place that says no to a click on the board: the reason, in capitals, where the pointer is.
+    public void Refuse(string why)
+    {
+        if (why == null || !Grid.InBounds(HoverX, HoverY)) return;
+        LastRefusal = why;
+        Fx.PopText(Util.TileCenter(HoverX, HoverY) + new System.Numerics.Vector2(0, -20), why, Pal.Accent, 18f);
+    }
+    public string LastRefusal;      // self-tests read it
 
     /// Harness: arm a row and point it at a tile as the keyboard cursor would.
     public void ArmAt(string id, int x, int y)
@@ -148,7 +177,7 @@ public partial class Game
         {
             Id = "grenade", Slot = "grenade", At = Aimed.Tile, Ink = () => Pal.Accent, Range = GrenadeRange, Arc = true,
             Can = (g, u) => g.CanThrowFrag(u),
-            Ok = (g, u, x, y) => InReach(u, x, y, GrenadeRange),
+            Ok = (g, u, x, y) => InReach(u, x, y, GrenadeRange) && g.Grid.ThrowOpen(u.X, u.Y, x, y),
             Do = (g, u, x, y) => g.IssueGrenade(x, y),
             Radius = (g, u) => GrenadeAnim.Radius,
             Hint = (g, u) => "FRAG: click a tile inside the ring. It hits everyone in the square.",
@@ -157,7 +186,7 @@ public partial class Game
         {
             Id = "item", Slot = "item", At = Aimed.Tile, Ink = () => Pal.Friend, Range = ItemRange, Arc = true,
             Can = (g, u) => g.CanUseItem(u),
-            Ok = (g, u, x, y) => InReach(u, x, y, ItemRange) && g.ItemTargetOk(u, x, y),
+            Ok = (g, u, x, y) => InReach(u, x, y, ItemRange) && g.ItemTargetOk(u, x, y) && g.Grid.ThrowOpen(u.X, u.Y, x, y),
             Do = (g, u, x, y) => g.IssueItem(x, y),
             Radius = (g, u) => u.Item == ItemKind.Barricade ? 0 : SmokeAnim.Radius,
             Hint = (g, u) => $"{u.ItemName}: click a tile inside the ring",

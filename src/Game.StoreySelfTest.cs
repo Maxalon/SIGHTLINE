@@ -139,6 +139,11 @@ public partial class Game
         Is(h.CanSee(R + 4, 5, 9, 5) && h.CanSee(9, 5, R + 4, 5) && h.CanSee(R + 4, 5, 8, 5), "nobody sees down the stairs");
         Is(!h.CanSee(R + 4, 5, 7, 5), "the stairwell shows the room below");
         Is(h.CanSee(R, 3, R + 5, 7) && h.CanSee(R + 1, 5, R + 4, 5), "two people on the same floor do not see each other");
+        // THROWS: between floors where one tile sees the other, on one floor anywhere
+        Is(!h.ThrowOpen(R + 1, 4, 7, 4) && !h.ThrowOpen(7, 4, R + 1, 4), "a frag went through the floor");
+        Is(h.ThrowOpen(R + 4, 5, 9, 5) && h.ThrowOpen(9, 5, R + 4, 5) && h.ThrowOpen(R + 5, 4, 15, 4), "no throw down the stairs or out of the window");
+        Is(!h.CanSee(R + 5, 7, 15, 7) && !h.ThrowOpen(R + 5, 7, 15, 7) && h.ThrowOpen(1, 1, 16, 9) && h.ThrowOpen(R, 3, R + 5, 7), "a throw on one floor asks for a line, or one to another floor does not");
+        Storeys.ThrowsNeedLine = false; Is(h.ThrowOpen(R + 1, 4, 7, 4), "SIGHTLINE_THROWLINE=0 does not bring the old rule back"); Storeys.ThrowsNeedLine = true;
         var hill = House(out _); for (int y = 0; y < 11; y++) for (int x = 15; x < 18; x++) hill.Height[x, y] = 3;
         for (int y = 3; y < 8; y++) hill.SetEdgeV(12, y, EdgeKind.Low);
         Is(!hill.CanSee(15, 4, 11, 4), "somebody on a hill sees under the floor");
@@ -248,6 +253,14 @@ public partial class Game
                 if (jump > 0.42f) fails.Add($"(G) {name}: the figure jumped {jump:0.00} up or down in one frame");
                 if (MathF.Abs(at.Y - View3D.TierHPublic * gr.LevelAt(me.X, me.Y)) > 0.001f) fails.Add($"(G) {name}: the figure stands at height {at.Y:0.00}");
             }
+
+            // a frag aimed through the floor is refused by name and stays in hand; down the stairs it flies
+            (me.X, me.Y) = (R + 1, 4); me.SyncPos(); me.ActionsLeft = 2; me.Grenades = 1; g.Selected = me; g.LastRefusal = null; g._anims.Clear();
+            g.ArmAt("grenade", 7, 4); g.CommitVerb(7, 4);
+            if (g.LastRefusal != "THE FLOOR STOPS IT" || me.Grenades != 1 || g.Arming == null) fails.Add($"(G) a frag through the floor: '{g.LastRefusal}', {me.Grenades} left, {(g.Arming == null ? "put away" : "in hand")}");
+            (me.X, me.Y) = (R + 4, 5); me.SyncPos(); g.ArmAt("grenade", 9, 5); g.CommitVerb(9, 5);
+            if (me.Grenades != 0 || g._anims.Count == 0) fails.Add("(G) no frag flies down the stairs");
+            g._anims.Clear(); g.ClearModes();
 
             // the cursor: over the floor in view, off its rim, and onto the other floor when that is looked at
             View3D.FloorPin = -1; (me.X, me.Y) = (R + 4, 4); me.SyncPos(); View3D.CheckFloors(g); g.KbCursor = false;

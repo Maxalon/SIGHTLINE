@@ -356,7 +356,7 @@ public partial class Game
         else
         {
             LoseTitle = "DRILL ENDED";
-            LoseReason = "Nothing was lost - the training op never touches your campaign. Run it again, or deploy for real.";
+            LoseReason = "Nothing was lost - the training op never touches your campaign. Run the drill again, or start a campaign.";
             Phase = Phase.Lose;
             Audio.Play("lose");
         }
@@ -1025,6 +1025,15 @@ public partial class Game
                 // CAMPAIGN rather than re-running the drill.
                 ActPrimary();
                 if (Mode != GameMode.Campaign) fails.Add($"endCard:{door}:introDeployLaunched({Mode})");
+            }
+
+            // The drill's end card: won, its first button is a campaign and the third the drill again; lost, the other way round.
+            foreach (bool won in new[] { true, false }) foreach (bool first in new[] { true, false })
+            {
+                BeginTraining(); EndTraining(won);
+                if (first) ActPrimary(); else ActEndThird();
+                var want = won == first ? GameMode.Campaign : GameMode.Training;
+                if (Mode != want) fails.Add($"endCard:drill {(won ? "won" : "lost")}, {(first ? "first" : "third")} button: {Mode}");
             }
 
             // (11) P12 THE CONFIRMED EIGHT (C6) — WHAT A SCREEN ADVERTISES, THE MANUAL CARRIES.

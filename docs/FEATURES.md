@@ -364,7 +364,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   picks the next reachable node (`Hud.DrawCampaignMap`/`Game.ChooseNode`). Position
   persists (seed+index). Legacy RECON/STANDARD/ONSLAUGHT deploy cards remain a fallback.
 - **Grenades:** AoE that ignores cover, hits both teams, destroys low cover
-  (key 4, 1 charge/mission) with range/blast/arc preview. The enemy AI also
+  (key 4, 1 charge/mission) with range/blast/arc preview. To another floor it needs an open line. The enemy AI also
   frags clustered/covered soldiers (from mission 2; never hits its own).
 - **Activation pods:** enemies dormant (dimmed, "?") until a soldier sights them,
   then the pod wakes + scatters to cover ("CONTACT!"). Scouting carries risk.
@@ -472,7 +472,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   tile (so the read can never disagree with the shot that fires) and modelling the states
   moving clears (hunker drops, exposed-by-fire ends). Shown as a **danger meter** (1-3 bars
   = gun count, shape-redundant and colorblind-safe; intensity = best hit%; a foot-rule marks
-  a flank), an **INCOMING FIRE hover card** with the detail, and a **move-path preview tinted
+  a flank), a **FIRE FROM WHERE THEY STAND hover card** with the detail (only hostiles in view, before they move), and a **move-path preview tinted
   by the worst danger the route crosses**. Signature-cached (rebuilds on change, ~0.3-1.1 ms,
   not per frame). Pause toggle is three-state: OFF / SIMPLE (the pre-T2 minimal tick) / FULL.
   Self-test: `SIGHTLINE_THREATTEST`; screenshots: `SIGHTLINE_THREATSHOT` (+ `SIGHTLINE_THREATPREF`).
@@ -796,7 +796,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   (siege telegraph, demote-cap-exempt). Three finale kits — Legion SIEGELORD, Syndicate SPYMASTER,
   Wardens WARLORD — chosen per run by an avalanche hash of MapSeed and surfaced via EnemyHint;
   the finale's extra body is heat-gated to heat 4+.
-- **Morale, visible & contested:** amber WVR crack tag on pods one kill from routing (HELD BY
+- **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY
   BANNER when anchored); WARBRINGER banner (diamond ring, Chebyshev-4 aura: in-aura pods can't
   rout and rally twice as fast; 1/mission); CUSTODIAN walks to the terminal/blown charge and
   re-locks/re-arms one step per adjacent turn, telegraphed. Routed specialists all flee.
@@ -1268,4 +1268,8 @@ photographed.
 - **Heat cards per mode** (`Heat.Card`, `Heat.Together`): SKIRMISH, DAILY and LAST STAND list only what is real there, the SKIRMISH setup shows the sum under the dial. `SIGHTLINE_HEATCARDS=0`.
 - **Contracts from the WAR ROOM**, 50 salvage each: SUPPLY LINE (+30 intel, 4 less after every mission), STANDING ORDERS (a second doctrine at
   random, none after mission 1), ISSUED PLATING (founders +1 armor, 1 tile slower).
+- **What a newcomer misread, said in words.** Once the task is done the bar, its card, the banner and the log say GET TO THE EVAC and where it is; the briefing says it before.
+  A click that does nothing says why at the pointer (`Game.Refuse`: TOO FAR THIS TURN, NO WAY THERE, THE FLOOR STOPS IT). The log prints the chance that was rolled.
+  The bonus is white while open, then BONUS EARNED or BONUS LOST, with a card on hover. After a mission a result card (losses, wounds, bonus, pay) stands before the shop until CONTINUE.
+  A drill that was won offers START A CAMPAIGN and DRILL AGAIN. A route through a vent or fire says so. A BROKEN hostile's card says how long it still shoots wild. Tips no longer give away a hostile the scan has not shown.
 - **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.

@@ -596,7 +596,7 @@ public class ShotAnim : Anim
         // FUL-7 ledger honesty: a lethal blow that DOWNED a soldier (Alive, bleeding out) logs
         // "DOWN", not "KILL" — the combat log must never claim a death that hasn't happened.
         string oc = killed ? (D.Alive && D.Downed ? "DOWN" : "KILL") : Res.Crit ? "CRIT" : Res.Graze ? "GRAZE" : Res.Hit ? "HIT" : "MISS";
-        string ln = $"{A.Name} > {D.Name}  {oc}" + (Res.Hit ? $" {Res.Damage}" : "") + $"  ({Res.Odds.HitChance}%)";
+        string ln = $"{A.Name} > {D.Name}  {oc}" + (Res.Hit ? $" {Res.Damage}" : "") + $"  ({(Res.Rolled > 0 ? Res.Rolled : Res.Odds.HitChance)}%)";
         Stats.Log(g.Turn, (int)A.Team, ln, oc);
     }
 

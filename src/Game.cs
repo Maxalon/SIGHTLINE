@@ -223,6 +223,11 @@ public partial class Game
     // barracks requisition shop: spend Intel before choosing the next deployment.
     // _shopDone gates the barracks flow (shop -> promotions -> deployment cards).
     bool _shopDone = true;
+    /// The result of the mission just played, before the shop: who died, who is hurt, the bonus, the pay. Never for a bot.
+    bool _reportOpen;
+    public static bool ReportInTests;
+    public bool ReportOpen => _reportOpen;
+    public void CloseReport() { _reportOpen = false; Audio.Play("select"); }
     public bool ShopDone => _shopDone;
 
     // ---- ARMORY (re-arm a soldier with a different weapon they can carry) ----
@@ -577,6 +582,12 @@ public partial class Game
     // HUD reads this to decide whether to draw the PRESSURE meter (only on clock objectives,
     // and only once we're in a live mission phase).
     public bool PressureClockHud => PressureClockObjective() && (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn);
+
+    /// After which turn of THIS mission the clock starts: a tower gives a turn more for every floor. Null: not running yet (the finale's first stage).
+    public int? PressureAfter => !_relays ? PressureGrace + (Atlas.Tall ? Atlas.Top : 0) : RelayStage ? null : PressureGrace + _wardFell;
+    /// The hover card of the PRESSURE meter: what is true of this mission.
+    public string PressureCard => $"The anti-camp clock. {(PressureAfter is { } t ? $"After turn {t}" : $"{PressureGrace} turns after the ward fails")} it rises one rung every {PressureStep} turns: enemies gain +{PressureAimPerRung}{(!Sightline.Heat.On && _run != null && _run.HeatLevel >= 4 ? "-" + (PressureAimPerRung + 1) : "")} aim per rung"
+        + (ClockMayReinforce ? ", and reinforcements arrive from rung 2" : "") + ". Advancing beats turtling.";
 
     // Rung for a given player-turn count: 0 through grace, then one per PressureStep turns.
     int PressureRungFor(int turn)
@@ -951,7 +962,7 @@ public partial class Game
     }
 
     /// Helper predicates kept tiny and side-effect-free — TUTTEST calls every one of them.
-    static bool AnyLiveThreat(Game g) => g.Enemies.Any(e => e.Alive && e.Active);
+    static bool AnyLiveThreat(Game g) => g.Enemies.Any(e => e.Alive && e.Active && Vision.Shows(e));
     static IEnumerable<Unit> Soldiers(Game g) => g.Players.Where(p => p.Alive && !p.IsVip && !p.Downed);
 
     /// BIT ORDER IS ON DISK. Bit 0 is BRACE (it inherits FUL-12's BraceTipSeen bool through the
@@ -971,12 +982,12 @@ public partial class Game
         new FieldTip { Bit = 3, Prio = 3, Code = "FRAG",
             Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. One a mission: spend it on a dug-in pod, not a straggler.",
             When = g => Soldiers(g).Any(p => p.Grenades > 0 && g.Enemies.Any(e =>
-                        e.Alive && e.Active && g.Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)
+                        e.Alive && e.Active && Vision.Shows(e) && g.Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
         new FieldTip { Bit = 4, Prio = 4, Code = "HUNKER",
             Text = "HUNKER [3]: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn but doubles the cover bonus and cuts incoming crits - the right answer when you cannot reach cover and cannot kill.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.ActionsLeft > 0 && !g.SoldierBesideCover(p)
-                        && g.Enemies.Any(e => e.Alive && e.Active && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y))) },
+                        && g.Enemies.Any(e => e.Alive && e.Active && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y))) },
         new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
             Text = "GRAPPLE [5]: a hostile is within your ASSAULT's reach. Beside them, it is shoved a tile back; two tiles off, it is hauled a tile in. Either way it loses its overwatch, and often its cover. 1 action, and it does not end the turn.",
             When = g => Soldiers(g).Any(p => p.Ability == AbilityKind.Grapple && g.HasGrappleTarget(p)) },
@@ -988,7 +999,7 @@ public partial class Game
             When = g => Soldiers(g).Any(p => p.Carrying != null) },
         new FieldTip { Bit = 14, Prio = 8, Code = "ONE LANE",
             Text = "OVERWATCH [2], then CLICK a tile: the soldier watches only that way, with better aim. Right when you know where they are coming from. [2] twice watches all round.",
-            When = g => g._tutOver && g.Enemies.Count(e => e.Alive && e.Active) >= 2 },
+            When = g => g._tutOver && g.Enemies.Count(e => e.Alive && e.Active && Vision.Shows(e)) >= 2 },
         new FieldTip { Bit = 9, Prio = 9, Code = "ITEM",
             Text = "UTILITY [6]: each class carries a second throwable beyond the grenade - SMOKE to blind a lane, FLASH to disorient a pod, BARRICADE to build cover, INCENDIARY to deny ground. One charge a mission; it is not a grenade, it is a tool.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Item != ItemKind.None && p.ItemCharge > 0) },
@@ -1127,6 +1138,7 @@ public partial class Game
         BriefLines = Voice.Brief(n, _run.MapSeed, Sites.Count > 0 ? Voice.RoomsLayout : Mission.AppliedLayout, Objective, kf, finale,
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null);
+        if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
         if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
         if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
@@ -1493,6 +1505,13 @@ public partial class Game
     /// SIGNAL W8 — the WAVERING tag: at the waver point AND not held by a banner (a banner-anchored
     /// member will NOT rout on the next kill, so tagging it would lie — the tooltip explains why).
     public bool PodWavering(Unit e) => PodAtWaverPoint(e) && !BannerNear(e);
+
+    /// What a broken hostile will still do. Its own turn takes one off the count first, a banner beside it one more (BeginEnemyUnitTurn).
+    public string RoutLine(Unit e)
+    {
+        int wild = e.Routed - (BannerNear(e) ? 2 : 1) + (Phase == Phase.EnemyTurn ? 1 : 0);
+        return wild <= 0 ? "BROKEN — rallies now: next turn it fights again" : $"BROKEN — runs but still shoots, wild, for {(wild == 1 ? "1 turn" : $"{wild} turns")}. Then it fights again";
+    }
 
     /// SIGNAL W8 (harness/showcase only): seed a pod's spawn-strength snapshot so controlled scenes
     /// (SIGHTLINE_CONTENT / MORALETEST) can stage WAVERING states without running SetupMission.
@@ -2844,6 +2863,34 @@ public partial class Game
         _ => "",
     };
 
+    /// Where the bonus stands right now. Earned: it is paid if the mission is won (only GHOST can still be lost, by a death).
+    public enum BonusState { Pending, Earned, Lost }
+    public BonusState SecondaryState => !SecondaryOnTrack ? BonusState.Lost
+        : Secondary switch
+        {
+            SecondaryKind.Ghost => _turnCount > GhostTurns,
+            SecondaryKind.Demolition or SecondaryKind.Bounty => SecondaryAchieved(),
+            _ => false,             // NO LOSSES, SWIFT and CLEAN SWEEP are settled when the mission ends
+        } ? BonusState.Earned : BonusState.Pending;
+    /// The bar's line, with the word for it.
+    public string SecondaryLine => SecondaryState switch
+    {
+        BonusState.Earned => SecondaryHud.Replace("BONUS  ", "BONUS EARNED: "),
+        BonusState.Lost   => SecondaryHud.Replace("BONUS  ", "BONUS LOST: "),
+        _ => SecondaryHud,
+    };
+    /// The hover card: what to do for it, and what it pays.
+    public string SecondaryCard => Secondary switch
+    {
+        SecondaryKind.NoLosses   => "Finish the mission without a soldier killed. One who is down and brought home is not lost.",
+        SecondaryKind.Swift      => $"Finish the mission by turn {SwiftTurns}.",
+        SecondaryKind.CleanSweep => "Have every hostile dead when the mission ends.",
+        SecondaryKind.Ghost      => $"Stay concealed to the end of turn {GhostTurns}: no attack, nobody found. A soldier killed, even later, loses it.",
+        SecondaryKind.Demolition => $"Destroy {DemoRequired} pieces of cover or barrels. What counts: a barrel you set off and what it breaks, cover shot to pieces by a machine gun or by a shotgun up close, a BREACH. A frag does not count.",
+        SecondaryKind.Bounty     => $"Kill {BountyName}. Anybody may do it, and the rest may live.",
+        _ => "",
+    } + $" Pays +{SecondaryIntel} intel" + (SecondaryState switch { BonusState.Earned => ". EARNED: paid when the mission is won.", BonusState.Lost => ". LOST for this mission.", _ => " when the mission is won." });
+
     /// Live status for the HUD: is the bonus still attainable right now?
     public bool SecondaryOnTrack => Secondary switch
     {
@@ -3025,6 +3072,7 @@ public partial class Game
             if (failed == null && !(_run.Contract == Contract.StandingOrders && _run.Mission <= ContractDef.OrdersSkip)) _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
             else _run.BoonOffer.Clear();
             OpenBarracks();
+            _reportOpen = !AutoPlay && (!NoPersist || ReportInTests);
             // The mission is won and paid for in `_run`, so it goes on disk NOW. This used to wait for the
             // next mission start, and closing the window over the shop cost the player the whole mission.
             // Saved once, on arrival: picks made in here are only kept by deploying, so a quit replays
@@ -3041,6 +3089,7 @@ public partial class Game
     /// Open the barracks on the run as it stands: a won mission's debrief, or a CONTINUE of one.
     void OpenBarracks()
     {
+        _reportOpen = false;
         _shopDone = false;
         _shopReroll = 0;                            // W9: paid slate re-rolls are per-barracks
         // W9: cached bank for the sink UI — the AVAILABLE bank (disk minus any uncommitted
@@ -4635,6 +4684,12 @@ public partial class Game
                 // route to the reference). ExitCodex returns HERE, not to the intro. Live play only —
                 // the rename editor already returned above, so a typed K never reaches this line.
                 if (!AutoPlay && Raylib.IsKeyPressed(KeyboardKey.K)) { BeginCodex(); break; }
+                if (_reportOpen)
+                {
+                    if (AutoPlay || Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsMouseButtonPressed(MouseButton.Left)
+                        && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.ReportBtn)) CloseReport();
+                    break;
+                }
                 // APEX W7 — LAST STAND mid-stand progression detour. Endless enters Barracks ONLY
                 // to resolve queued perk/spec/boon offers (CheckEndless sets _shopDone before the
                 // detour). The moment every offer is resolved, return to the fight and spawn the
@@ -5625,8 +5680,29 @@ public partial class Game
         {
             if (Raylib.GetTime() < _noShotUntil) { _noShotUntil = 0; return; }
             if (Selected.IsVip) _vipSentOn = true;
+            if (MoveRefusal(hx, hy) is { } no) { Refuse(no); return; }
             IssueMove(hx, hy);
         }
+        else Refuse(MoveRefusal(hx, hy));
+    }
+
+    /// Why a click on this tile sends nobody there, as far as the squad knows. Null: it does, or there is nothing to say.
+    public string MoveRefusal(int x, int y)
+    {
+        var u = Selected;
+        if (u == null || (x, y) == (u.X, u.Y)) return null;
+        if (u.Downed) return $"{u.Name} IS DOWN";
+        if (u.ActionsLeft <= 0) return "NO ACTIONS LEFT";
+        if (!u.CanAct || MoveCost == null) return $"{u.Name} CANNOT ACT";
+        if (SeenUnitAt(x, y) is { Team: Team.Enemy } foe)
+            return u.Ammo <= 0 ? "RELOAD FIRST" : Grid.WhyNoSight(u.X, u.Y, x, y) is { } why ? "NO SHOT: " + why.ToUpperInvariant()
+                : Util.TileDist(u.X, u.Y, x, y) > u.Weapon.MaxRange ? "OUT OF RANGE" : "NO SHOT";
+        if (!Grid.IsFloor(x, y)) return Vision.At(x, y) == Vision.Unseen ? "NO WAY THERE" : "NOBODY CAN STAND THERE";
+        int c = MoveCost[x, y];
+        if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Blitz && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
+        if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
+        var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
+        return far[x, y] < 0 && Vision.At(x, y) != Vision.Unseen ? "NO WAY THERE" : "TOO FAR THIS TURN";
     }
 
     void MoveCursor(int dx, int dy)
@@ -6043,7 +6119,7 @@ public partial class Game
     {
         using var _t = Truth();
         if (!CanThrowFrag(Selected)) return;
-        if (Util.TileDist(Selected.X, Selected.Y, tx, ty) > GrenadeRange) return;
+        if (Util.TileDist(Selected.X, Selected.Y, tx, ty) > GrenadeRange || !Grid.ThrowOpen(Selected.X, Selected.Y, tx, ty)) return;
         if (SquadConcealed) BreakConcealment(Selected);  // 4.4: a thrown grenade breaks stealth
         Selected.Grenades--;
         SpendThrow(Selected, attack: true);
@@ -6070,7 +6146,7 @@ public partial class Game
         using var _t = Truth();
         var u = Selected;
         if (!CanUseItem(u)) return;
-        if (Util.TileDist(u.X, u.Y, tx, ty) > ItemRange || !ItemTargetOk(u, tx, ty)) return;
+        if (Util.TileDist(u.X, u.Y, tx, ty) > ItemRange || !ItemTargetOk(u, tx, ty) || !Grid.ThrowOpen(u.X, u.Y, tx, ty)) return;
         if (u.Item == ItemKind.Barricade && StoppedShort(new List<(int x, int y)> { (tx, ty) }) is Unit there)
         { ClearModes(); MakeContact(there, "a hostile holds that tile - item kept"); return; }
         u.ItemCharge--;
@@ -6904,13 +6980,13 @@ public partial class Game
     /// Any legal MARK target (visible un-marked foe) for sharpshooter `u`?
     bool HasMarkTarget(Unit u)
     {
-        foreach (var e in Enemies) if (MarkTargetOk(u, e)) return true;
+        foreach (var e in Enemies) if ((AutoPlay || Vision.Shows(e)) && MarkTargetOk(u, e)) return true;
         return false;
     }
     /// Any legal GRAPPLE target (foe within reach) for assault `u`?
     bool HasGrappleTarget(Unit u)
     {
-        foreach (var e in Enemies) if (GrappleTargetOk(u, e)) return true;
+        foreach (var e in Enemies) if ((AutoPlay || Vision.Shows(e)) && GrappleTargetOk(u, e)) return true;
         return false;
     }
     /// The best AI/autopilot MARK pick: a live foe in LoS we'd want the squad to collapse on
@@ -6956,7 +7032,7 @@ public partial class Game
     /// Any legal SUPPRESS target for gunner `u`?
     bool HasPinTarget(Unit u)
     {
-        foreach (var e in Enemies) if (PinTargetOk(u, e)) return true;
+        foreach (var e in Enemies) if ((AutoPlay || Vision.Shows(e)) && PinTargetOk(u, e)) return true;
         return false;
     }
     /// The best AI/autopilot SUPPRESS pick: the visible foe whose 3x3 zone catches the MOST live enemies
@@ -8054,7 +8130,7 @@ public partial class Game
                     Enqueue(new HealAnim(e, _aiPlan.HealTarget), Team.Enemy);
                 }
                 else if (_aiPlan.Grenade && e.Grenades > 0 && e.ActionsLeft > 0 &&
-                    Util.TileDist(e.X, e.Y, _aiPlan.GrenX, _aiPlan.GrenY) <= GrenadeRange)
+                    Util.TileDist(e.X, e.Y, _aiPlan.GrenX, _aiPlan.GrenY) <= GrenadeRange && Grid.ThrowOpen(e.X, e.Y, _aiPlan.GrenX, _aiPlan.GrenY))
                 {
                     _actBranch = "grenade";
                     e.Grenades--;
@@ -8065,7 +8141,7 @@ public partial class Game
                 }
                 else if (_aiPlan.UseItem && e.ItemCharge > 0 && e.ActionsLeft > 0 &&
                     Grid.InBounds(_aiPlan.ItemTx, _aiPlan.ItemTy) &&
-                    Util.TileDist(e.X, e.Y, _aiPlan.ItemTx, _aiPlan.ItemTy) <= ItemRange)
+                    Util.TileDist(e.X, e.Y, _aiPlan.ItemTx, _aiPlan.ItemTy) <= ItemRange && Grid.ThrowOpen(e.X, e.Y, _aiPlan.ItemTx, _aiPlan.ItemTy))
                 {
                     _actBranch = "item";
                     e.ItemCharge--;
@@ -8638,7 +8714,11 @@ public partial class Game
         if (AsksWho(item))
         {
             if (!Crew.Any(u => ShopTakes(item, u))) return item == 0 ? "no one is hurt or wounded" : "nobody can take one";
-            if (item == 0) { int n = Crew.Count(u => ShopTakes(item, u)); return n == 1 ? "1 soldier needs it" : $"{n} soldiers need it"; }
+            if (item == 0)
+            {   // a wound takes no hit points off the bar, so say which of the two it is
+                int hurt = Crew.Count(u => u.Hp < u.MaxHp), wound = Crew.Count(u => u.Wound > 0);
+                return string.Join(", ", new[] { hurt > 0 ? $"{hurt} hurt" : null, wound > 0 ? $"{wound} wounded" : null }.Where(s => s != null));
+            }
             var id = GearOf(item);
             return id == UpId.None ? "you choose who trains" : Synergy.WorksWith(_run, id) ?? Gear.RoomFor(Crew, id);
         }
@@ -9289,7 +9369,7 @@ public partial class Game
             bool war = (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
                         Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.EndWarRoomBtn))
                        || Raylib.IsKeyPressed(KeyboardKey.W);
-            if (war) { ActEndWarRoom(); return; }
+            if (war) { ActEndThird(); return; }
             bool menu = (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
                          Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.OverlayBtn2))
                         || Raylib.IsKeyPressed(KeyboardKey.Escape);
@@ -9332,6 +9412,16 @@ public partial class Game
         BeginWarRoom();
     }
 
+    /// The end card's third button: the WAR ROOM, or after a drill what its first button is not: the drill again, or a campaign.
+    public void ActEndThird()
+    {
+        if (Mode != GameMode.Training) { ActEndWarRoom(); return; }
+        Hud.EndWarRoomBtn = new Rectangle(0, 0, 0, 0);
+        if (Phase == Phase.Win) { BeginTraining(); return; }
+        ClearEndedRunMode();
+        if (!NoPersist) BeginDraft(); else StartMission();
+    }
+
     /// W1 mode-seam: end-card MAIN MENU (OverlayBtn2, button or Esc) — back to the intro without
     /// founding a new run and WITHOUT touching the campaign checkpoint. Public so MODETEST can take
     /// the door.
@@ -9362,11 +9452,11 @@ public partial class Game
     public void ActPrimary()
     {
         if (Phase == Phase.Barracks) { NextMission(); return; }   // deploy to next mission
-        // RESONANCE T1: a finished TRAINING OP re-runs the drill on its primary button (MAIN MENU
-        // is the way out) — restartable is half the point of a low-cost drill. P12 (C1): scoped to
+        // RESONANCE T1: a LOST TRAINING OP re-runs the drill on its primary button; a won one goes on to a campaign,
+        // and the third button is the other of the two (ActEndThird). P12 (C1): scoped to
         // an END CARD. On the INTRO this plate is DEPLOY SQUAD, and reading a stale Mode there is
         // how the main menu's primary verb came to launch the drill.
-        if (Phase != Phase.Intro && Mode == GameMode.Training) { BeginTraining(); return; }
+        if (Phase == Phase.Lose && Mode == GameMode.Training) { BeginTraining(); return; }      // the drill was lost: again. Won: on to a campaign
         // intro / win / lose -> new run. INTERACTIVELY this opens the run-opening DRAFT (pick a
         // founding squad + starting boon). The harness NEVER reaches here (it calls StartMission
         // DIRECTLY, bypassing the intro), but gate on !NoPersist defensively so the smoke test /

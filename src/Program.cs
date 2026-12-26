@@ -592,6 +592,8 @@ public static class Program
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFGRACE"), out int roofGrace)) Game.RoofGrace = roofGrace;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PORTERSHOT") == "0") Storeys.PorterShoots = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPURSUIT") == "0") Storeys.PadPursuit = false;
+        // SIGHTLINE_THROWLINE=0: a frag, a flash and a smoke canister go through a closed floor.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_THROWLINE") == "0") Storeys.ThrowsNeedLine = false;
         // SIGHTLINE_BOTHEARD: what a bot does about steps on a floor near it (src/Game.BotTower.cs): ignore, usual, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTHEARD"), true, out Game.BotWay botHeard)) Game.BotHeard = botHeard;
         // SIGHTLINE_BOTDOOR: what a bot does about his wire (src/Game.BotTower.cs): plan, ignore, usual, random.
