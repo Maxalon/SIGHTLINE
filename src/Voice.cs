@@ -259,7 +259,7 @@ public static class Voice
         Objective.Sabotage   => "Three charges, all three planted. It goes loud on the first one.",
         Objective.Rescue     => "Cut the captive loose, then walk them to extraction.",
         Objective.Defend     => "Hold this ground. Waves are already inbound — the clock is the win.",
-        Objective.Decapitate => "Kill the marked target. Peel the bodyguards first.",
+        Objective.Decapitate => "Find the target and kill it. Peel the bodyguards first.",
         Objective.Steal      => "The drive is mid-field. Lift it, carry it out, and do not drop it.",
         _                    => "Take the ground and hold it.",
     };

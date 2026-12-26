@@ -444,7 +444,7 @@ public static partial class View3D
         if (foe)
         {
             if (u.Routed > 0) Tag("ROUT", Pal.Good);
-            else if (g.PodWavering(u)) Tag("WVR", Pal.Suspect);      // one kill from breaking
+            else if (g.PodWavering(u)) Tag("WAVERS", Pal.Suspect);      // one kill from breaking
             if (u.IsHvtGuard && g.HasHvt && g.Hvt.HvtGuarded) Tag("GUARD", Pal.VipGold);
             if (u.Suppress > 0) Tag("SUPP", Pal.Good);
         }

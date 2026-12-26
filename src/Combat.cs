@@ -66,6 +66,8 @@ public struct ShotResult
     public bool Graze;   // hit for minimum damage only; not a full hit but not a miss
     public int Damage;
     public ShotOdds Odds;
+    /// The chance that was rolled: Odds.HitChance with the second-shot, reaction and lock terms on it. 0: nothing was rolled.
+    public int Rolled;
 }
 
 public static class Combat
@@ -651,7 +653,7 @@ public static class Combat
         // SENTINEL (spec fork) grants the same penalty-cancel as Guardian. || => once only (R2 no double).
         int effHit = Util.Clamp(odds.HitChance + aimMod + Upgrades.Sum(a, Stat.ReactAim), 1, aimMod >= Game.LockAim ? 100 : 99);
 
-        var res = new ShotResult { Odds = odds };
+        var res = new ShotResult { Odds = odds, Rolled = effHit };
 
         // Inline the roll so we can inspect the raw value for the graze band.
         // Roll is in [0,100): hit if roll < effHit. Graze if roll in [effHit, grazeTop),
@@ -779,6 +781,9 @@ public static class Combat
         if (!high.SeesOver) fails.Add("highSeesOver");
         if (high.CoverLevel != 0) fails.Add("highNegatesLow");
         if (high.HitChance <= ground.HitChance) fails.Add("highHitNotBetter");
+
+        // the log prints the chance that was rolled: a reaction's penalty is in it
+        if (Resolve(grid, a, d).Rolled != Util.Clamp(high.HitChance, 1, 99) || Resolve(grid, a, d, -10).Rolled != Util.Clamp(high.HitChance - 10, 1, 99)) fails.Add("rolledChance");
 
         // --- the three cases from the cover sketch ---
         var unitA = new Unit { Aim = 65, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Enemy };

@@ -144,8 +144,10 @@ public partial class Game
                 if (blocked > 0) fails.Add($"(G) {blocked} reserved evac tiles are not floor — Build did not keep the block clear");
                 int near = g.PendingEvac.Min(t => Util.ChebyDist(t.x, t.y, g.Terminal.x, g.Terminal.y));
                 if (near < g.Grid.W / 3) fails.Add($"(G) the evac opens {near} tiles from the terminal — not a withdrawal");
+                if (g.WayOutHud != null || g.ZoneRule?.Contains("opens the way out") != true) fails.Add($"(G) before the hack nothing says that it opens the way out ('{g.WayOutHud}', '{g.ZoneRule}')");
                 g.HackProgress = HackRequired;
                 g.CheckEnd();
+                if (g.WayOutHud?.StartsWith("GET TO THE EVAC") != true || g.ZoneRule?.Contains("get out") != true) fails.Add($"(G) after the hack nothing says to get out ('{g.WayOutHud}', '{g.ZoneRule}')");
                 if (g.Phase != Phase.PlayerTurn) fails.Add($"(G) finishing the hack ended the mission ({g.Phase}) — it must open the evac");
                 if (!g.EvacOpen || !new HashSet<(int, int)>(g.EvacZone).SetEquals(g.PendingEvac)) fails.Add("(G) finishing the hack did not open the reserved evac");
                 IntoZone(g, Soldiers(g));

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Raylib_cs;
 
@@ -255,11 +256,26 @@ public static partial class View3D
 
     static bool StairOf(Game g, int x, int y) => g.SiteAt(x, y) is { } b && b.OnStair(x, y);
 
+    /// What burns on the way that is drawn, as far as the squad has scanned it. Null: nothing does.
+    public static string HotWay(Game g)
+    {
+        bool On(Func<int, int, bool> hot) => g.PathPreview.Any(t => Vision.At(t.x, t.y) != Vision.Unseen && hot(t.x, t.y));
+        return On(g.Grid.IsVent) ? "THROUGH A VENT: IT BURNS" : On(g.Grid.IsFire) ? "THROUGH FIRE: IT BURNS" : null;
+    }
+
     static void DrawLevelLine(Game g, Camera3D cam)
     {
-        if (!g.HoverValid || !g.IsPlayerInteractive() || Targeting(g) || g.SeenUnitAt(g.HoverX, g.HoverY) != null) return;
-        var s = LevelLine(g, g.HoverX, g.HoverY); if (s == null) return;
-        var p = ToScreen(TileWorld(g.HoverX, g.HoverY, GroundY(g.Grid, g.HoverX, g.HoverY)), cam);
-        AskPill(Say.Pointer, null, s, g.ThroughWire(g.HoverX, g.HoverY) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(g.HoverX, g.HoverY) ? Pal.Foe : g.InTheWay(g.HoverX, g.HoverY) != null ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
+        if (!g.HoverValid || !g.IsPlayerInteractive()) return;
+        int x = g.HoverX, y = g.HoverY; string s; Color ink;
+        if (g.ThrowRefusal(g.Arming, g.Selected, x, y) is { } no) (s, ink) = (no, Pal.Foe);
+        else
+        {
+            if (Targeting(g) || g.SeenUnitAt(x, y) != null) return;
+            s = LevelLine(g, x, y); var hot = HotWay(g); if (s == null && hot == null) return;
+            ink = hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
+            if (hot != null) s = s == null ? hot : s + "  " + hot;
+        }
+        var p = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), cam);
+        AskPill(Say.Pointer, null, s, ink, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
     }
 }
