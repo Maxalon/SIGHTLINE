@@ -52,7 +52,7 @@ public partial class Game
     List<Unit> _viewEnemies; Unit _viewHvt;
 
     /// Called from SetupMission: last-seen positions never carry to another board.
-    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _closest.Clear(); _scoutGoal = null; _trail = null; _vipSentOn = false; ResetLastLook(); }
+    void ResetFogMemory() { ResetEnemyKnowledge(); ResetPatrols(); _seenFoes.Clear(); _wasAt.Clear(); _closest.Clear(); _scoutGoal = null; _trail = null; _cork = null; _vipSentOn = false; ResetLastLook(); }
 
     /// Refresh the scan and the last-seen memory from what the squad can see right now.
     void FogObserve()
@@ -151,6 +151,16 @@ public partial class Game
         }
         var goal = _scoutGoal.Value;
         var gm = GoalMap(goal.x, goal.y);
+        if (BotCork && gm[u.X, u.Y] > 0 && Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null))
+        {
+            if (RoundTheFallen(u, goal.x, goal.y) is { } round) gm = round;
+            else
+            {
+                var reach = new List<(int x, int y)>();
+                for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++) if (MoveCost[x, y] > 0 && MoveCost[x, y] <= u.MoveBudget * u.ActionsLeft) reach.Add((x, y));
+                if (LiftCork(u, goal.x, goal.y, reach)) return true;
+            }
+        }
         int bx = -1, by = -1; float bs = float.PositiveInfinity, here = gm[u.X, u.Y];
         // ground it will not end a move on lies across the way: over it with both actions, and if that is too far, onto it
         for (int tries = 0; bx < 0 && tries < (BotCross && !SquadConcealed && u.ActionsLeft >= 2 ? 3 : 1); tries++)

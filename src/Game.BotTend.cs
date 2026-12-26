@@ -51,6 +51,8 @@ public partial class Game
             }
             var b = u.Carrying;
             if (ExitPhase && EvacZone.Contains((u.X, u.Y)) && LayTile(u, b) is { } lay && !EvacZone.Contains(lay)) { DoHunker(); return true; }
+            if (!ExitPhase && CarryClear(u, b)) return true;
+            _cork = null;
             if (CanSetDown(u)) { SetDown(u); _laidDown[b] = _turnCount; return false; }   // free: the soldier's hands are back
             DoHunker(); return true;
         }
