@@ -53,8 +53,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
             is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). A second try there meets
             what is left of the guard: won 37% at heat 4, 12% before, 9% after a wipe (TOWER 14). In a task to kill the hostiles
-            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). **Next: the climb of a STEAL and of a SABOTAGE is still empty**; first
-            idea, something worth stopping for on an empty floor, then a lift. Small things by hand: the camera glides once by itself.
+            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). **The climb of a STEAL and of a SABOTAGE is still empty**; a bell
+            that calls the guards was a gift at every price and is dropped (TOWER 17). Before another part is built (a second way up, a lift), a newcomer
+            plays it by hand and says whether the climb is dull at all. Small things by hand: the camera glides once by itself.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             The bot runs at a DECAPITATE target past whoever shoots at it, on every board: 61% won, 77% if it fights first. Fix the bot with the
             next fresh baseline, not the mission. Act 1 stalemates now and then on 18x11 mission 2 (slot 90113 SABOTAGE heat 4; slot 120118

@@ -21305,3 +21305,8 @@ and enter the lobby only when half of them are dead and four turns were quiet. T
 
 **Whole campaigns with it** (slots 110000 and 120000, n 320 a heat, paired with the second try's build): heat 0 82.5% (80.6 before, +1.9 ±3.1), heat 4 55.9% (53.8, +2.2 ±4.5), both within the noise.
 One mission of 5335 got stuck, a RESCUE the rule does not touch: slot 120073, heat 4, mission 7. Hostiles whose only known enemy is a stable downed soldier hunker beside them for ever.
+
+## A BELL ON THE EMPTY FLOOR, DROPPED (2026-12-26, program item 7e, base `8cf5aa78`)
+
+An ALARM BOX on the empty floor of a STEAL or SABOTAGE, which calls the guards down. Seven versions of the price, none a decision: always ringing was a gift, or at the highest price a wash that cost
+SABOTAGE 3.1 ±1.3 points of wins on fresh slots. Nothing was kept; numbers and reasons in `docs/TOWER.md` §17.

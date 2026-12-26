@@ -268,7 +268,8 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
 1. Let somebody play it who has not read this: `SIGHTLINE_TOWER=6 SIGHTLINE_MISSION=5 SIGHTLINE_OBJ=steal` starts it at once and leaves the saved run alone. Without
    `SIGHTLINE_OBJ` mission 5 may be a DEFEND, which is no tower. Nothing waits for it.
 2. Reasons to stop on an empty floor, for STEAL and SABOTAGE above all: a switch that locks the stair behind you, a lift that skips floors and is heard, a cache off the way.
-   Still not tried. Section 16 tried where the pods stand and walk, and how many floors there are.
+   A thing that calls the guards was tried and dropped (section 17). The switch, the lift and a second way up past the guard are not tried.
+   Section 16 tried where the pods stand and walk, and how many floors there are.
 3. Bodies the floors ask for: one is in, one was dropped (section 9).
 4. The finale on the roof is built and tuned (sections 11 and 12). Next there: a player who has not read it.
 5. DEFEND as "hold the stairs": one floor, two ways up, waves from below.
@@ -736,3 +737,28 @@ Not tried: something to stop for on an empty floor, and a lift. **The climb of a
 the pod was on floor 1 over the squad three turns after the first shots. One soldier went up the stair alone, saw it, and was shot to the last hit points; the next turn another came up the front ladder behind both. Floors 2, 3 and the roof were not entered.
 
 **Small repairs on the way:** the map and the deploy card say RESCUE where that is what will be played (they said ESCORT VIP); TEND, HACK, PASS, BOARD and SET DOWN pulse when they can be used.
+
+## 17. A bell on the empty floor, dropped
+
+Built and measured on 2026-12-26, base `8cf5aa78`, not in the game. In a STEAL or a SABOTAGE an ALARM BOX stood on the floor nobody holds, about 12 tiles off the short way. Ringing it
+cost an action and the squad's concealment, and called every pod to the box, the guard of the goal too. It should have been a question: fight them here, on ground of your choice, or up there?
+
+Bots that always ring against bots that never do, the same missions, heat 4, only those where it was rung (hit points = % of the squad's, left at the end; slots 200000 to 200199):
+
+| who comes | hit points | wins |
+|---|---|---|
+| the guards, armed, and 2 from outside | +16.6 ±1.7 | +4.3 ±1.9 |
+| the guards, and 1 more every second turn without end | +13.5 ±1.7 | +3.2 ±1.9 |
+| the guards, and 2 more every second turn without end | +5.2 ±1.9 | -2.2 ±2.3 |
+| the last one on fresh slots, 220000 to 220299 (n 1279) | +4.6 ±1.8 | -1.7 ±1.9 |
+
+**The bar, written down before the fresh slots:** clearly bad for a hurt squad (under 85% hit points), clearly good for a healthy one, wins within 2 points. It failed: hurt squads got +2.2 ±3.6 (n 167),
+healthy ones +5.0 ±2.0, and over all SABOTAGE missions wins fell by 3.1 ±1.3.
+
+**Why it does not work.** Hostiles who walk into a squad on watch are a gift in almost every state of the squad. A price that takes the gift away takes it away everywhere, so nothing is left to decide.
+And it is no cure for the empty climb: 2.7 ±0.2 quiet turns MORE where it was rung, about 2.2 of them the bot gathering its squad.
+
+**For the next idea:** its value has to change with the situation, not its price. Compare with a bot that gathers at the same place and gets nothing, or the gathering is counted as the find's work.
+One version looked right until a self-test showed that the guards came in only 10 of 24 cases.
+
+**Not checked:** heat 0, a person's hand; a random ringer was run for the first version only.
