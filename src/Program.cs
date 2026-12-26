@@ -600,6 +600,10 @@ public static class Program
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTROOF"), true, out Game.RoofWay botRoof)) Game.BotRoof = botRoof;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFLIFT"), out int roofLift)) Game.RoofLift = roofLift;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFGRACE"), out int roofGrace)) Game.RoofGrace = roofGrace;
+        // SIGHTLINE_ROOFSHOCK=0: cutting a relay does nothing to the hostiles (1 its floor, 2 the roof, 3 both, +4 not the boss).
+        // SIGHTLINE_ROOFPOSTS=0: the relays get everybody but two; or posts[,rounds between two arrivals].
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ROOFSHOCK"), out int roofShock)) Game.RoofShock = roofShock;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_ROOFPOSTS") is { Length: > 0 } posts) { var q = posts.Split(','); Game.RoofPosts = int.Parse(q[0]); if (q.Length > 1) Game.RoofNext = int.Parse(q[1]); }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PORTERSHOT") == "0") Storeys.PorterShoots = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPURSUIT") == "0") Storeys.PadPursuit = false;
         // SIGHTLINE_THROWLINE=0: a frag, a flash and a smoke canister go through a closed floor.

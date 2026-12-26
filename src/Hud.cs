@@ -2399,8 +2399,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "hunker": return "Hunker down for extra cover defense; you can't be crit.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
                 : g.HasSabotage
-                ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again. Costs 1 action."
-                : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls. Costs 1 action."
+                ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again." + g.ShockHint + " Costs 1 action."
+                : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls.{g.ShockHint} Costs 1 action."
                 : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.SabotageSites.Count} set). Costs 1 action."
                 : $"Work the terminal ({g.HackProgress}/{Game.HackRequired} done). Costs 1 action.";
             case "beacon": return g == null ? "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn."

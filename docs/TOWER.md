@@ -455,11 +455,11 @@ Nobody holds the relays, nobody comes from below, the boss is whole. The banner 
 **The ward does not stop the boss's gun** (act 1's warded boss sits still). Who goes up before both relays are cut is shot at by somebody who cannot be hurt. The briefing, the banner and the objective say so.
 
 **Same number of hostiles as act 1's finale.** The boss and two of its retinue are on the roof. Of the rest both relays get a guard before anybody is held back: a force of six (heat 0) has one in
-reserve, a larger one two. The reserve is called the round the ward falls and is in the building a round later: from floor 1, or from under the
+reserve, a larger one two. No more than three ever stand at the relays, so from heat 5 on more are held back; they come two at a time, three rounds apart (section 19). The reserve is called the round the ward falls and is in the building a round later: from floor 1, or from under the
 lowest soldier if that is lower, one half by the stair and one by the ladder. The pressure clock sends nobody.
 
 **The levers against act 1:** the lift takes two rounds longer (`SIGHTLINE_ROOFLIFT`), a burning relay counts double a round later (`SIGHTLINE_ROOFGRACE`). Both
-pay for the way between a relay and the roof.
+pay for the way between a relay and the roof. And a relay that is cut shocks the hostiles on its floor and on the roof (`SIGHTLINE_ROOFSHOCK`, section 19).
 
 **The numbers** and what was tried: section 14.
 
@@ -800,3 +800,77 @@ in 9 turns and 22 inputs.
 their own squadmates. With the queue and the pause all 12 did, in 86 turns together, with no blocked way.
 
 **Weak spots.** Big boards of act 1 show new contacts often, so a march there is given again every turn or two. A march sees no better than the squad: it can walk into a hostile nobody has scanned, as a hand can.
+
+## 19. The roof at heat 4 and above
+
+Built on 2026-12-26, base `2b6b3cd5`. Whole campaigns by the planning bot won fewer finale attempts in act 2 than in act 1: 65 against 78% at heat 4, 52 against 70 at 6, 42 against 62 at 8
+(480 campaigns a cell, slots 500000, 510000 and 520000). First tries: 71 / 79, 57 / 73, 42 / 62. Second tries: 44 / 72, 36 / 56; there are none at heat 8.
+
+**The diagnosis.** 111 saved runs of heat 8 and 137 of heat 4 (slots 600000 and up, act 2 campaigns), the finale played three times each, on the roof and on act 1's board:
+
+| | heat 4: act 1's board | roof | heat 8: act 1's board | roof |
+|---|---|---|---|---|
+| won | 75.9 | 71.8 | 57.4 | 40.5 |
+| lost to the lift / squad dead | 21 / 3 | 22 / 6 | 36 / 7 | 32 / 27 |
+| soldiers and hit points as the ward falls | 5.3 and 50 | 4.8 and 43 | 4.2 and 44 | 3.5 and 32 |
+| hostiles left then, the boss not counted | 0.7 | 4.1 | 1.8 | 4.4 |
+
+- The squad and its gear are the same, it is the same save. What differs is how many of them reach the roof: three soldiers win 15% there, five about 80.
+- **The bodies heat adds all stood at the two relays:** three guards at heat 4, five at heat 8. In act 1 the force comes to the squad over open ground; here it waits on two floors, in rooms.
+
+One part of heat 8 taken away, the same saves, n = 333:
+
+| without | roof | act 1's board |
+|---|---|---|
+| the three bodies more | +23.4 (18 to 29) | +12.0 |
+| the point of damage | +16.8 (12 to 23) | not run |
+| the points of toughness and aim, and the late hit points | +12.0 (7 to 17) | not run |
+| focus fire (a body less with it) | +9.0 (4 to 15) | not run |
+| the ambush being closed (n 230) | +3.5 (-4 to 10) | not run |
+| the PORTER | +3.6 (-3 to 10) | none there |
+| two rounds more for the lift | +6.9 (3 to 11) | not run |
+
+With the bodies gone the guards of the relays do 5.6 damage in stage 1 instead of 16.8.
+
+**The change.** Two rules, in the finale on the roof only:
+
+1. **Each cut shocks** (`Game.Backlash`, `SIGHTLINE_ROOFSHOCK=0`). Whoever is on the relay's floor and whoever is on the roof, the boss too, loses an action, is dazed and drops their overwatch, for one turn. Every cut does it, a burning relay's too.
+   So a relay can be cut in the middle of a fight to win it, and the second cut and each later one give the turn in which the roof is climbed. The briefing, the button, the banner and the manual say it; STN and DAZ stand on those who are hit.
+2. **Three at the relays at most** (`SIGHTLINE_ROOFPOSTS=0`). Whoever is over that is held back with the other two and comes up from below two at a time, three rounds apart. Nobody is taken out of the force. It changes nothing up to heat 4.
+
+| the same saves | heat 4 | heat 8 |
+|---|---|---|
+| both rules off | 71.8 | 40.5 |
+| the shock | 78.1, +6.3 (2 to 10) | 54.4, +13.8 (9 to 18) |
+| the shock, but not for the boss | 74.2, +2.4 (-2 to 7) | 50.8, +10.2 (5 to 15) |
+| three at the relays | the same as off | 53.2, +12.6 (7 to 18) |
+| **both** | the same as the shock | 63.7, +23.1 (17 to 29) |
+| act 1's board | 75.9 | 57.4 |
+
+**Whole campaigns.** The shock alone was confirmed first, on slots 700000: enough at heat 4, not at 6 and 8 (65 and 54% of the attempts, act 1 79 and 69). So the second rule was put in and heat 6 and 8 were asked again on slots
+nobody had looked at, 800000 and up. In % with 95% intervals; the change is paired by slot.
+
+| heat | slots | n | | before | after | change | act 1 |
+|---|---|---|---|---|---|---|---|
+| RECRUIT | 700000 | 160 | attempts won | 92.6 (88 to 97) | 96.9 (93 to 99) | +4.2 (0 to 9) | 98.0 (96 to 100) |
+| | | | first / second try | 94.2 / 57 (n 7) | 97.4 / 67 (n 3) | +3.2 / too few | 98.0 / 100 (n 2) |
+| | | | runs won | 94.4 | 96.2 | +1.9 (-1 to 4) | 93.8 |
+| 0 | 700000 | 160 | attempts won | 90.4 (85 to 95) | 90.3 (85 to 96) | -0.1 (-6 to 6) | 83.1 (76 to 90) |
+| | | | first / second try | 91.8 / 70 (n 10) | 92.5 / 50 (n 8) | +0.7 (-4 to 5) / too few | 86.3 / 59 (n 17) |
+| | | | runs won | 88.1 | 86.9 | -1.2 (-4 to 2) | 76.9 |
+| 4 | 700000 | 320 | attempts won | 63.1 (57 to 69) | 75.2 (70 to 81) | +12.1 (7 to 17) | 81.3 (76 to 87) |
+| | | | first / second try | 69.0 / 39.7 | 77.6 / 61.9 | +8.6 (3 to 14) / +22 (5 to 39) | 84.2 / 58.6 |
+| | | | runs won | 57.2 | 64.4 | +7.2 (4 to 10) | 63.8 |
+| 6 | 800000 | 320 | attempts won | 68.6 (61 to 76) | 80.3 (74 to 86) | +11.7 (5 to 18) | 69.1 (62 to 76) |
+| | | | first / second try | 74.8 / 36.7 | 81.3 / 73.9 | +6.5 (1 to 12) / +37 (16 to 58) | 73.7 / 47.4 |
+| | | | runs won | 39.7 | 44.7 | +5.0 (2 to 8) | 46.9 |
+| 8 | 800000 | 480 | attempts won, all first tries | 43.2 (34 to 53) | 69.5 (61 to 78) | +26.3 (17 to 35) | 68.1 (59 to 77) |
+| | | | runs won | 10.6 | 17.1 | +6.5 (4 to 9) | 16.0 |
+
+One set of slots says little about the distance between two acts, whose campaigns are not the same: it carries 8 to 12 points of chance either way. With every slot that was played, the tuning's and the reference table's too:
+heat 4 (n 640) 76.7 (73 to 81) against act 1's 80.9 (77 to 84), heat 6 (n 960) 71.8 (68 to 76) against 71.1 (67 to 75).
+Second tries over all of them: heat 4 38 to 61% (act 1 67), heat 6 36 to 57% (55).
+
+First tries take 9 to 10 turns; act 1's take 8.
+
+**Not solved, not checked.** Nobody played it by hand. The bots do not plan with the shock: they cut when they can, so its use as a weapon is not measured. Heat 5 and 7, a random build and *greedy* were not run. At heat 0 the roof stays about 7 points easier than act 1's finale, as it was.

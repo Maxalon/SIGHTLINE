@@ -57,14 +57,15 @@ public partial class Game
         return true;
     }
 
-    void RelayCut()
+    void RelayCut(int relay = -1)
     {
+        Backlash(relay);
         if (RelayLit) { DarkRelay(); return; }
         if (_firstCut < 0 && SabotageBlown.Count > 0) _firstCut = SabotageBlown.First();
         if (!RelayStage || SabotageBlown.Count < SabotageSites.Count) return;
         _failing = true;
         ShowBanner("THE WARD IS FAILING", true, Audio.CueFor(Audio.GameEvent.Contact));
-        BannerSub = RoofFight ? "one round until it can be hurt: who goes up, who stays at a relay?" : "one round until it comes out: choose your ground";
+        BannerSub = RoofFight ? (Shocks ? "the roof is shocked for a turn. " : "") + "One round until it can be hurt: who goes up, who stays?" : "one round until it comes out: choose your ground";
     }
 
     /// The round after the second relay, as the player's turn begins.

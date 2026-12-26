@@ -66,10 +66,44 @@ public partial class Game
         if (body is { Alive: true } && !u.Alive) FallToDeath(body);        // whoever was on their back fell as far
     }
 
+    // ── the backlash ──
+    /// Every relay the squad cuts strikes back at those it fed: whoever is on its floor and whoever is on the roof loses an action, is dazed and
+    /// drops their watch. SIGHTLINE_ROOFSHOCK=0: a cut relay does nothing to them. 1: its floor only, 2: the roof only, 3: both; +4: not the boss.
+    public static int RoofShock = 3;
+    void Backlash(int relay)
+    {
+        if (!RoofFight || (RoofShock & 3) == 0 || relay < 0) return;
+        int at = Grid.FloorAt(SabotageSites[relay].x), hit = 0; var ink = Pal.RGBA(225, 205, 95);
+        foreach (var e in Enemies)
+        {
+            int f = e.Alive ? Grid.FloorAt(e.X) : -1; if (!((RoofShock & 1) != 0 && f == at || (RoofShock & 2) != 0 && f == Atlas.Top) || e == Hvt && (RoofShock & 4) != 0) continue;
+            e.AddStatus(StatusKind.Stun, 1); e.AddStatus(StatusKind.Disoriented, FlashAnim.DisorientTurns);
+            e.OnOverwatch = e.OwFocused = e.OwBrace = false; hit++;
+            if (Vision.Shows(e)) { e.Flash = 1f; Fx.PopText(e.Pos + new System.Numerics.Vector2(0, -28), "SHOCKED", ink, 18f); }
+        }
+        RtNote("shock", hit);
+        // no number: the squad does not know who is up there
+        if (RelayStage && SabotageBlown.Count < SabotageSites.Count) { ShowBanner("RELAY CUT - HOSTILES SHOCKED", false, Audio.CueFor(Audio.GameEvent.Objective)); BannerSub = ShockWord; }
+    }
+    bool Shocks => RoofFight && (RoofShock & 3) != 0;
+    /// Who a cut relay hits, and what it does to them.
+    static string ShockWho => (RoofShock & 3) switch { 1 => "on its floor", 2 => "on the roof", _ => "on its floor and on the roof" } + ((RoofShock & 4) != 0 ? ", not the target" : "");
+    const string ShockWhat = "one action less, worse aim, no overwatch";
+    static string ShockWord => $"whoever is {ShockWho}: {ShockWhat} on their next turn";
+    /// For the button that cuts it. Empty in act 1.
+    public string ShockHint => Shocks ? $" Hostiles {ShockWho} are shocked: {ShockWhat} on their next turn." : "";
+    public static string ShockCodex => (RoofShock & 3) == 0 ? "" : $" Each relay you cut there shocks the hostiles {ShockWho}: {ShockWhat} on their next turn.";
+    string ShockBrief => $"EACH CUT SHOCKS — every hostile {ShockWho}: {ShockWhat} for a turn. Cut, then move in";
+
     // ── the ones held back ──
     List<Unit> _reserve = new();
     public int HeldBack => _reserve.Count;
     int _reserveIn = -1;     // player turns until they are here, -1: nobody is coming
+
+    /// At most this many of the force stand at the two relays, whatever the heat. The others are held back too and come up RoofWave at a time,
+    /// RoofNext rounds apart. SIGHTLINE_ROOFPOSTS=0: only two are ever held back and the relays get all the rest.
+    public static int RoofPosts = 3, RoofNext = 3;
+    const int RoofWave = 2;
 
     void TakeReserve()
     {
@@ -95,7 +129,7 @@ public partial class Game
         if (at.Count == 0) { _reserveIn = 1; return; }
         int floor = Grid.FloorAt(at[0].x); var s = MainSite.Floors.ElementAt(floor); var mean = floor == Atlas.Top ? s : MainSite.Floors.ElementAt(Math.Min(floor, Atlas.Top - 1));
         var stair = mean.Foot; var rung = mean.Ladders[0]; int pod = _nextWavePod++, i = 0;
-        foreach (var e in _reserve.ToList())
+        foreach (var e in _reserve.Take(RoofPosts > 0 ? RoofWave : _reserve.Count).ToList())
         {
             var to = (i++ & 1) == 0 ? (x: stair.x, y: stair.y) : (x: rung.x, y: rung.y);
             var spot = at.Where(t => !IsOccupiedByOther(t.x, t.y, null)).OrderBy(t => Util.TileDist(Atlas.X(t.x), t.y, Atlas.X(to.x), to.y)).ThenBy(t => t.x * 100 + t.y).FirstOrDefault((-1, -1));
@@ -104,14 +138,14 @@ public partial class Game
             (e.X, e.Y) = spot; e.PodId = pod; e.Alert = AlertLevel.Alert; e.SyncPos(); e.BeginTurn(); e.OnOverwatch = false; Enemies.Add(e);
             if (Players.Where(p => p.Alive && !p.Downed).OrderBy(p => Math.Abs(Grid.FloorAt(p.X) - floor)).ThenBy(p => Util.TileDist(p.X, p.Y, e.X, e.Y)).FirstOrDefault() is { } by) Learn(pod, by, by.X, by.Y);
         }
-        int came = i; RtNote("came", _turnCount); _podOrig[pod] = came; _reserveIn = _reserve.Count > 0 ? 1 : -1;
+        int came = i; RtNote("came", _turnCount); _podOrig[pod] = came; _reserveIn = _reserve.Count == 0 ? -1 : RoofPosts > 0 ? RoofNext : 1;
         RefreshCombatRoster(); RefreshContacts();
         string from = floor == 0 ? "the street" : $"floor {floor}";
         if (RelayLit) BannerSub = $"{came} more coming up from {from}. {BannerSub}";        // the relay is what the round is about
         else
         {
             ShowBanner($"{came} MORE COMING UP FROM {from.ToUpperInvariant()}", true, Audio.CueFor(Audio.GameEvent.Reinforce));
-            BannerSub = "by the stair and by the ladder" + (LiftOn ? $". Its lift is here in {Rounds(LiftLeft)}" : "");
+            BannerSub = "by the stair and by the ladder" + (_reserve.Count > 0 ? $", {_reserve.Count} more in {Rounds(_reserveIn)}" : "") + (LiftOn ? $". Its lift is here in {Rounds(LiftLeft)}" : "");
         }
         if (AutoPlay) Console.WriteLine($"RESERVE: +{came} on floor {floor}, turn {_turnCount}");
     }
@@ -135,7 +169,8 @@ public partial class Game
     }
     /// The other towers have an edge only where a wall is broken open or two holes lie over one another. Null without one.
     string FallBrief => RoofFight || !Ledges().Any() ? null : "THE EDGE — a shove over a striped edge is more than one floor down and kills, them and you";
-    string[] EdgeBrief => GuardLeft is { } left ? new[] { $"SECOND TRY — {left}. Nobody holds the relays, nobody comes from below", RoofEdgeLine } : HeldBack == 0 ? new[] { RoofEdgeLine } : new[] { RoofEdgeLine, $"BEHIND YOU — {(HeldBack == 1 ? "1 more comes" : HeldBack + " more come")} up from below once the ward is down" };
+    string[] EdgeBrief => (Shocks ? new[] { ShockBrief } : Array.Empty<string>()).Concat(EdgeLines).ToArray();
+    string[] EdgeLines => GuardLeft is { } left ? new[] { $"SECOND TRY — {left}. Nobody holds the relays, nobody comes from below", RoofEdgeLine } : HeldBack == 0 ? new[] { RoofEdgeLine } : new[] { RoofEdgeLine, $"BEHIND YOU — {(HeldBack == 1 ? "1 more comes" : HeldBack + " more come")} up from below once the ward is down{(RoofPosts > 0 && HeldBack > RoofWave ? $", {RoofWave} at a time" : "")}" };
     const string RoofEdgeLine = "THE EDGE — a shove through a striped gap in the parapet kills, them and you";
 
     // ── the boss ──
