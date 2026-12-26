@@ -506,6 +506,7 @@ public static class Program
         //   Demotes the HVT from "every soldier charges it" to an ordinary target, so a Decapitate
         //   win rate can be split into what the MISSION costs and what the BOT's focus policy costs.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HVTPOLICY") == "0") Game.SmartHvtFocus = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFIGHT") == "0") Game.BotFight = false;
         // W2 THE OPPONENT ACTS — SIGHTLINE_AIIDLEFIX=0/1: the enemy stops spending a quarter of its
         // act-opportunities on nothing (planner ammo gate + terminal-else reposition + a reload verb).
         // It is a DIFFICULTY change and is priced as one; see docs/measurements/w2/ for the round and
