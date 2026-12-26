@@ -5758,7 +5758,7 @@ public partial class Game
         // The tile cursor is useless off screen, so it carries the view whatever the setting says.
         if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
         { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
-        var focus = AutoCamFocus();
+        var focus = AutoCamFocus(); if (focus != null) focus = MarchFoe ?? focus;
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
     }
 

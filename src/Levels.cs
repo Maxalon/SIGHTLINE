@@ -54,6 +54,7 @@ public partial class Grid
         if (!Levels) return 0;
         int d = LevelAt(x1, y1) - LevelAt(x0, y0);
         if (d == 0) return 0;
+        if (d > 0 && Unsure != null && (Unsure[x0, y0] || Unsure[x1, y1]) && FloorAt(x0) == FloorAt(x1)) return Heights.RampCost;
         var (lx, ly) = d > 0 ? (x0, y0) : (x1, y1);
         var w = Ways[lx, ly]; var (wx, wy) = WayDir(w);
         bool linked = w != WayUp.None && Atlas.X(lx) + wx == Atlas.X(d > 0 ? x1 : x0) && ly + wy == (d > 0 ? y1 : y0);

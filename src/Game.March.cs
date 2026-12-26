@@ -8,6 +8,9 @@ namespace Sightline;
 
 public partial class Grid
 {
+    /// Set on `AsKnown` boards only: tiles nobody has scanned. Their height is anybody's guess, so there may be a way up.
+    public bool[,] Unsure;
+
     /// The board as the squad knows it: what nobody has scanned is flat, open floor, and an unseen wall is no wall. A route planned on
     /// it can be wrong, and then the player learns it from the scan like everything else. A tower shows its outline and its `ways` up.
     public Grid AsKnown(HashSet<(int x, int y)> ways)
@@ -15,12 +18,12 @@ public partial class Grid
         if (!Vision.Enabled) return this;
         var g = (Grid)MemberwiseClone();
         g.Tiles = (TileType[,])Tiles.Clone(); g.Height = (int[,])Height.Clone(); g.Barrel = (bool[,])Barrel.Clone(); g.Ground = (GroundKind[,])Ground.Clone();
-        g.Fire = (int[,])Fire.Clone(); g.Smoke = (int[,])Smoke.Clone(); g.EdgeV = (EdgeKind[,])EdgeV.Clone(); g.EdgeH = (EdgeKind[,])EdgeH.Clone(); g.Ways = (WayUp[,])Ways.Clone();
+        g.Fire = (int[,])Fire.Clone(); g.Smoke = (int[,])Smoke.Clone(); g.EdgeV = (EdgeKind[,])EdgeV.Clone(); g.EdgeH = (EdgeKind[,])EdgeH.Clone(); g.Ways = (WayUp[,])Ways.Clone(); g.Unsure = new bool[AW, H];
         for (int x = 0; x < AW; x++) for (int y = 0; y < H; y++)
         {
             if (Vision.At(x, y) != Vision.Unseen || ways.Contains((x, y))) continue;
             g.Tiles[x, y] = TileType.Floor; g.Height[x, y] = 0; g.Barrel[x, y] = false; g.Ground[x, y] = GroundKind.None; g.Fire[x, y] = g.Smoke[x, y] = 0;
-            g.Ways[x, y] = WayUp.None;
+            g.Ways[x, y] = WayUp.None; g.Unsure[x, y] = true;
         }
         for (int x = 0; x <= AW; x++) for (int y = 0; y < H; y++) if (Vision.FaceVAt(x, y, 0) == Vision.Unseen && Vision.FaceVAt(x, y, 1) == Vision.Unseen) g.EdgeV[x, y] = EdgeKind.None;
         for (int x = 0; x < AW; x++) for (int y = 0; y <= H; y++) if (Vision.FaceHAt(x, y, 0) == Vision.Unseen && Vision.FaceHAt(x, y, 1) == Vision.Unseen) g.EdgeH[x, y] = EdgeKind.None;
@@ -67,7 +70,7 @@ public partial class Game
     string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = -9; _marchNote = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
+    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = -9; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
@@ -76,6 +79,9 @@ public partial class Game
     public bool MarchWaits => !_walking && _walkedTurn != _turnCount && _orders.Any(o => o.Key.CanAct && (o.Key.X, o.Key.Y) != o.Value.Slot);
     public string MarchNote => _marchNote != null && _noteTurn == _turnCount ? _marchNote : null;
     public bool MarchNoteBad => _noteBad;
+    Unit _noteFoe, _noteBy;
+    /// The hostile it stopped for: auto-cam shows them until something is done or somebody else is chosen (`UpdateAutoCam`).
+    Unit MarchFoe => MarchNote != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && _noteFoe is { Alive: true } e && Vision.Shows(e) ? e : null;
     void Note(string s, bool bad) { _marchNote = s; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
@@ -362,7 +368,7 @@ public partial class Game
     void StopMarch(string why)
     {
         if (_orders.Count == 0) return;
-        Drop(); Note("MARCH STOPPED: " + why, true);
+        Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected;
         Stats.Log(_turnCount, (int)Team.Player, "March stopped: " + why.ToLowerInvariant());
     }
 
@@ -403,6 +409,7 @@ public partial class Game
     /// floors it hears. Null: nothing.
     string News()
     {
+        _noteFoe = null;
         foreach (var a in _anims) if (a is ShotAnim s && (s.A.Team == Team.Player || s.D.Team == Team.Player)) return s.D.Team == Team.Player ? $"{s.D.Name} IS SHOT AT" : "SHOTS FIRED";
         foreach (var p in Players)
         {
@@ -412,11 +419,13 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!Spotted(e)) continue;
+            _noteFoe = e;
             if (e.Active) return "HOSTILE IN SIGHT";
             if (!_mkFoes.TryGetValue(e, out var m)) return "NEW CONTACT, UNAWARE OF YOU";
             if (m.a != e.Alert) return "THEY HAVE NOTICED SOMETHING";
             if (m.x != e.X || m.y != e.Y) return "A PATROL IS MOVING";
         }
+        _noteFoe = null;
         if (_mkHidden && !SquadConcealed) return "NO LONGER CONCEALED";
         foreach (int f in _heard) if (!_mkHeard.Contains(f)) return $"HEARD ON {(f == 0 ? "THE GROUND FLOOR" : f == Atlas.Top ? "THE ROOF" : $"FLOOR {f}")}";
         return null;
@@ -506,9 +515,10 @@ public partial class Game
             (o.Left, o.LeftTo) = (l.Cost, o.Slot);
             legs.Add(l);
         }
-        // the slowest sets the pace: nobody ends the turn more than three tiles nearer than they can be
+        // the slowest sets the pace: nobody goes more than three tiles nearer than the last can be one action from now, so that a stop
+        // finds them together and not one of them alone in front
         var squad = legs.Where(l => _orders[l.U].Squad).ToList();
-        int last = squad.Count == 0 ? 0 : Math.Max(0, squad.Max(l => l.Cost - l.U.MoveBudget * l.U.ActionsLeft) - 6);
+        int last = squad.Count == 0 ? 0 : Math.Max(0, squad.Max(l => l.Cost - l.U.MoveBudget * Math.Min(1, l.U.ActionsLeft)) - 6);
         foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => l.U.ActionsLeft).ThenBy(l => l.Cost))
         {
             var u = l.U; var o = _orders[u]; int hold = o.Squad ? last : 0;
