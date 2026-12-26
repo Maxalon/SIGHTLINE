@@ -21428,3 +21428,17 @@ Not reached: real key repeat, focus loss, Alt-F4 (input is fed in inside the pro
 
 160 pairs each: floor, act 1 heat 4 98 to 99 wins (5 differ), act 2 heat 0 131 to 131 (6 differ); bonds 98 to 97 (70 differ) and 131 to 134 (73 differ). Neither moves the reference table.
 **Not checked:** a whole mission by hand with the new march; the Porter note, the ladder messages and the frag's log line in the window. Left: a soldier greyed out for training without a reason.
+
+## IS A FIRST RUN TOO EASY? (2026-12-26, base `700a5338`, no game change)
+
+The second newcomer won six of six on RECRUIT, where a first profile starts. The owner's target: an inexperienced first run usually loses, but can win. RECRUIT, act 1, slots 500000 to 500159, n 160 each:
+
+| who | wins the run | gets past mission 6 |
+|---|---|---|
+| plans the build, thinks every move through (focus) | 92.5% | 95.6% |
+| thinks every move through, random build | 87.5% | 95.6% |
+| charges ahead (greedy) | 50.0% | 90.6% |
+| charges ahead and makes mistakes (sloppy) | 35.0% (+-7.4) | 91.2% |
+
+**The target holds for who makes mistakes, and RECRUIT stays as it is.** Six wins in six is what every one of them gets: the first six missions are eased on purpose, and 90 of the 104 lost sloppy runs end in missions 7 to 10.
+Whoever thinks every move through wins on RECRUIT, and has eight rungs above it. What no bot can say is whether six safe missions are dull; that needs a person who plays a whole run.

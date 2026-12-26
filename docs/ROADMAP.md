@@ -58,8 +58,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             towers by hand: dull turns 6 of 12 (STEAL), 5 of 16 (DECAPITATE), 1 of 14 (SABOTAGE), nearly all walking. What they misread is
             repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:
             a soldier or the whole squad marches over several turns, 3 inputs a quiet turn instead of about 14 (TOWER 18, DEVLOG "THE MARCH").
-            A second newcomer's 18 points are repaired, the squad queues at ladders (DEVLOG "RANDOM HANDS"). Next to measure: is RECRUIT too easy
-            for a first run (won 6 of 6), and how often does the map offer only one mission.
+            A second newcomer's 18 points are repaired, the squad queues at ladders (DEVLOG "RANDOM HANDS"). RECRUIT stays: a
+            bot that makes mistakes wins 35% of runs there (DEVLOG "IS A FIRST RUN TOO EASY?"). Next to measure: how often the map offers only one mission.
             Left there: after the captive is freed reinforcements stop it nearly every turn; the finale's second try and the tip's own trigger
             were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. **Act 2's finale is
             too hard at the top** (won 34% of attempts at heat 8, act 1 65%; missions 1 to 9 are level): next. Small things by hand: the camera glides once by itself.
