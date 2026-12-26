@@ -21530,3 +21530,25 @@ From the second round on they go to as many places as it takes to see every tile
 **A click on the roster row of a fallen soldier** dropped the aim and picked somebody else; now it does nothing (DOWNTEST).
 
 `mission.sav` of an older build is refused and that mission starts over (one new field); `save.json` loads as before. **Not checked:** nothing of this by hand.
+
+## ACT 2 IS LEVEL ENOUGH: THE NEW REFERENCE TABLE (2026-12-27, program item 7e, base `ca1c81f3`)
+
+**The table** (slots 500000 to 500159, n 160 a cell, wins in %; it replaces the one under "A LADDER TWO FLOORS HIGH"). Focus and random are the `search` bot with a planned and a random build. 95% is about +-4 to 8 points a cell.
+
+| heat | act 1 focus | random | greedy | act 2 focus | random | greedy |
+|---|---|---|---|---|---|---|
+| RECRUIT | 95.0 | 81.9 | 44.4 | 94.4 | 77.5 | 41.2 |
+| 0 | 82.5 | 70.0 | 20.0 | 84.4 | 70.0 | 25.0 |
+| 2 | 70.0 | 50.6 | 7.5 | 73.1 | 42.5 | 12.5 |
+| 4 | 68.8 | 33.8 | 5.6 | 63.8 | 33.1 | 8.8 |
+| 6 | 51.2 | 19.4 | 2.5 | 39.4 | 17.5 | 1.9 |
+| 8 | 14.4 | 4.4 | 0.6 | 16.9 | 3.8 | 0.0 |
+
+A plan beats luck by 10 to 35 points in every cell, and each of those gaps is larger than its own error.
+
+**Act 2 against act 1,** all six heats together, n 960 pairs a player: focus -1.7 +-3.4, random -2.6 +-3.4, greedy +1.5 +-2.6. The 1280 pairs on slots 900000 and up ("SAVES WERE RIGHT, STUNS WERE NOT", focus only) said about -5.
+So a good player may lose a few points in act 2 and nobody else does. It is the later act: no lever is moved. Heat 6 alone shows -11.9 +-10.0; one of 18 cells is expected to do that by chance, and the other slots gave -5 there.
+
+**One of the 5760 campaigns stood still** (act 2, heat 6, random, slot 500075): the bot. In a Sabotage the last soldier asked every turn anew which charge site is nearer, as the crow flies. The way to each led past the other, so he walked to and fro
+for 40 turns. Who has turned back twice now stays with one site (`Game.StayWith`, `SIGHTLINE_BOTSTAY=0`; UNSTICKTEST builds the place, and stands still without the rule).
+Three cells played again with it (480 campaigns): only that campaign differs, wins the same, so the table stands.

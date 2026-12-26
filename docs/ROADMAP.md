@@ -40,7 +40,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign
             (DEVLOG "A PLAN BEATS LUCK"). Focus minus random +20 at heat 4, +10 at heat 0, part of it a better bot.
       - [x] (c) the ladder: eight steps of 3 to 11 points, planner 79% at heat 0 to 18% at heat 8, greedy 29% at heat 0 and 42%
-            on RECRUIT (DEVLOG "THE LADDER, THE LOST MISSION, THE GIFTS"). The reference table is now the one under "A LADDER TWO FLOORS HIGH".
+            on RECRUIT (DEVLOG "THE LADDER, THE LOST MISSION, THE GIFTS"). The reference table is now the one under "ACT 2 IS LEVEL ENOUGH".
       - [x] (d) the three meta gifts are contracts with a price; a lost captive, drive or ground costs the mission, once a run.
       - [x] (c2) the finale runs against a lift, and an escape gives the living squad one more try; STEAL, SPEARHEAD, IRON VETERANS,
             heat cards per mode, DAILY heat (DEVLOG "THE FINALE RUNS AGAINST A LIFT"). Left: greedy wins 20% at heat 0,
@@ -61,7 +61,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             A second newcomer's 18 points are repaired, the squad queues at ladders (DEVLOG "RANDOM HANDS"). RECRUIT stays: a
             bot that makes mistakes wins 35% of runs there (DEVLOG "IS A FIRST RUN TOO EASY?"). The campaign map offers two or three ways on at 97%
             of the steps, 39% before (DEVLOG "THE MAP OFFERS A CHOICE"). A fight saved and loaded plays on the same
-            (DEVLOG "SAVES WERE RIGHT, STUNS WERE NOT"). Next: a fresh reference table; act 2's whole runs looked 5 to 8 points below act 1's at heat 4 and 8.
+            (DEVLOG "SAVES WERE RIGHT, STUNS WERE NOT"). The fresh table has act 2's whole runs 2 to 5 points behind act 1's: left as it is (DEVLOG "ACT 2 IS LEVEL ENOUGH").
             Left there: after the captive is freed reinforcements stop it nearly every turn; the finale's second try and the tip's own trigger
             were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. Act 2's finale is
             level with act 1's at the top: a cut relay shocks, two guards at most hold the relays (TOWER 19, DEVLOG "THE ROOF AT THE TOP"); nobody
