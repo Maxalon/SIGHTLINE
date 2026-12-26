@@ -34,7 +34,7 @@ public partial class Game
     public static bool BigMapPinned;
 
     /// Size the board for this mission: the campaign's curve, or the home board for every other
-    /// mode. The Grid is re-made when the size changes (its dimensions are read-only).
+    /// mode, and lay an empty one down.
     void ApplyBoardCurve(int mission)
     {
         bool tower = Mode == GameMode.Campaign && Mission.TowerFloors(mission, Objective, _run?.MapSeed ?? 0, Act) > 0;
@@ -46,13 +46,9 @@ public partial class Game
             int tile = (w == Cfg.HomeW && h == Cfg.HomeH) ? Cfg.HomeTile : 0;
             if (w != Cfg.GridW || h != Cfg.GridH) Cfg.SetBoard(w, h, tile);
         }
-        if (Grid.W != Cfg.GridW || Grid.H != Cfg.GridH)
-        {
-            Grid = new Grid();
-            // Both are sized to the board that just went away, and the first frame of the new mission
-            // draws them before anything recomputes them.
-            MoveCost = null; _cameFrom = null; Threat = null; _threatSig = 0;
-        }
+        // every mission its own, also at the same size: what was reckoned on the last one goes with it (SameBoard).
+        // SIGHTLINE_STALEGROUND=1 restores the board that was built over the last one.
+        if (Mission.ClearGroundOnBuild || Grid.W != Cfg.GridW || Grid.H != Cfg.GridH) Grid = new Grid();
     }
 
     /// `SIGHTLINE_EXTRACTION=0` restores the pre-B1 end conditions on a big board.

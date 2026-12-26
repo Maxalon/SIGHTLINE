@@ -78,16 +78,16 @@ public partial class Game
     void HandleSkirmishSetup()
     {
         // BACK -> intro
-        bool back = Raylib.IsKeyPressed(KeyboardKey.Escape)
-                    || (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
-                        Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.SkirmBack));
+        bool back = Inp.IsKeyPressed(KeyboardKey.Escape)
+                    || (Inp.IsMouseButtonPressed(MouseButton.Left) &&
+                        Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.SkirmBack));
         if (back) { Phase = Phase.Intro; Audio.Play("select"); return; }
 
         int idx = Array.IndexOf(SkirmishObjectives, SkirmishObjective);
         if (idx < 0) idx = 0;
         int objDelta = 0;
-        if (Raylib.IsKeyPressed(KeyboardKey.Left) || Raylib.IsKeyPressed(KeyboardKey.A)) objDelta = -1;
-        else if (Raylib.IsKeyPressed(KeyboardKey.Right) || Raylib.IsKeyPressed(KeyboardKey.D)) objDelta = 1;
+        if (Inp.IsKeyPressed(KeyboardKey.Left) || Inp.IsKeyPressed(KeyboardKey.A)) objDelta = -1;
+        else if (Inp.IsKeyPressed(KeyboardKey.Right) || Inp.IsKeyPressed(KeyboardKey.D)) objDelta = 1;
         // W9 THE REPAIR: the screen's own footer legend reads "+/- heat" (Hud.DrawSkirmishSetup) and
         // this handler bound NEITHER. `grep -nE "KpAdd|KpSubtract|KeyboardKey.Equal|KeyboardKey.Minus"
         // src/*.cs` found exactly two hits in the whole codebase, both in the INTRO's heat stepper —
@@ -98,21 +98,21 @@ public partial class Game
         // (neither was bound anywhere in the game, so nothing is displaced). Up/Down and W/S keep
         // working — this only ADDS keys.
         int heatDelta = 0;
-        if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S)
-            || Raylib.IsKeyPressed(KeyboardKey.KpSubtract) || Raylib.IsKeyPressed(KeyboardKey.Minus)) heatDelta = -1;
-        else if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W)
-            || Raylib.IsKeyPressed(KeyboardKey.KpAdd) || Raylib.IsKeyPressed(KeyboardKey.Equal)) heatDelta = 1;
+        if (Inp.IsKeyPressed(KeyboardKey.Down) || Inp.IsKeyPressed(KeyboardKey.S)
+            || Inp.IsKeyPressed(KeyboardKey.KpSubtract) || Inp.IsKeyPressed(KeyboardKey.Minus)) heatDelta = -1;
+        else if (Inp.IsKeyPressed(KeyboardKey.Up) || Inp.IsKeyPressed(KeyboardKey.W)
+            || Inp.IsKeyPressed(KeyboardKey.KpAdd) || Inp.IsKeyPressed(KeyboardKey.Equal)) heatDelta = 1;
 
         // THE MODES GET THE BESTIARY: the FACTION cycler. TAB steps it (the "next" idiom the
         // in-mission TAB already carries for unit cycling; this handler runs only in
         // Phase.SkirmishSetup, so no binding is displaced) — SHIFT+TAB steps back.
         int facDelta = 0;
-        if (Raylib.IsKeyPressed(KeyboardKey.Tab))
-            facDelta = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift) ? -1 : 1;
+        if (Inp.IsKeyPressed(KeyboardKey.Tab))
+            facDelta = Inp.IsKeyDown(KeyboardKey.LeftShift) || Inp.IsKeyDown(KeyboardKey.RightShift) ? -1 : 1;
 
-        if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+        if (Inp.IsMouseButtonPressed(MouseButton.Left))
         {
-            var m = Raylib.GetMousePosition();
+            var m = Inp.GetMousePosition();
             if (Raylib.CheckCollisionPointRec(m, Hud.SkirmObjPrev)) objDelta = -1;
             else if (Raylib.CheckCollisionPointRec(m, Hud.SkirmObjNext)) objDelta = 1;
             else if (Raylib.CheckCollisionPointRec(m, Hud.SkirmFacPrev)) facDelta = -1;
@@ -144,9 +144,9 @@ public partial class Game
         }
 
         // START -> begin the skirmish
-        bool start = Raylib.IsKeyPressed(KeyboardKey.Enter)
-                     || (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
-                         Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.SkirmStart));
+        bool start = Inp.IsKeyPressed(KeyboardKey.Enter)
+                     || (Inp.IsMouseButtonPressed(MouseButton.Left) &&
+                         Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.SkirmStart));
         if (start) { Audio.Cue(Audio.GameEvent.Turn); BeginSkirmish(SkirmishObjective, SkirmishHeat, SkirmishFaction); }
     }
 

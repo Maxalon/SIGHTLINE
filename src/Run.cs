@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Sightline;
 
@@ -1932,7 +1933,7 @@ public partial class Run
         }
 
         // bonds: every pair of survivors that shared this mission grows closer
-        AdvanceBonds();
+        AdvanceBonds(); var had = new HashSet<Unit>(Squad);
 
         // ATTRITION backfill (see RecruitsPerBarracks / AttritionFloor). Recruits TRICKLE in
         // rather than instantly refilling to RosterMax, so a wipe genuinely shrinks your strength
@@ -2006,8 +2007,12 @@ public partial class Run
                 Report.Add($"Roster understrength: {Squad.Count}/{RosterMax} (recruits trickle in)");
         }
 
-        // pick the default deployment for next mission (best healthy DeployCap; bench the rest).
+        // pick the default deployment for next mission (best healthy DeployCap; bench the rest), and say whom it moved
+        var went = Squad.Where(u => !u.Benched).ToList();
         AutoDeploy();
+        foreach (var u in Squad)
+            if (u.Benched && went.Contains(u) && had.Contains(u)) Report.Add($"{u.Name} rests next mission{(u.Wound > 0 ? " (wounded)" : "")} -- swap in the barracks");
+            else if (!u.Benched && !went.Contains(u)) Report.Add($"{u.Name} takes a place in the squad");
 
         if (Report.Count == 0) Report.Add("No changes this mission.");
     }
@@ -2066,9 +2071,10 @@ public partial class Run
     /// Increment co-survival for each pair of surviving soldiers; forge a bond when a
     /// pair has fought through BondThreshold missions together. (Called pre-backfill,
     /// so only true mission survivors tally.)
+    public static bool BenchBonds;      // SIGHTLINE_BENCHBONDS=1: whoever sat the mission out grows closer too
     void AdvanceBonds()
     {
-        var alive = Squad.FindAll(u => u.Alive && !u.IsVip);
+        var alive = Squad.FindAll(u => u.Alive && !u.IsVip && (BenchBonds || !u.Benched));
         for (int i = 0; i < alive.Count; i++)
             for (int j = i + 1; j < alive.Count; j++)
             {

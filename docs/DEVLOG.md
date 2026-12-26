@@ -21406,3 +21406,25 @@ The table above stays valid.
 A second newcomer played six missions and two towers by real clicks and met the same crash twice (`View3D.DrawOverlays`, NullReferenceException): on opening a mission from the map, and on lifting a downed soldier with the last action.
 The drawn path is coloured by `MoveCost`. Whoever cleared the costs had to clear the path too, and only one of four places did. So any last action given by key while the mouse lay on a tile in reach could end the game. `MoveCost` now takes the path with it.
 DOWNTEST has both cases and was red without it. The bots and all self-tests had passed for days: they never move a mouse. **Not reproduced in the window**; the two crash reports name the line.
+
+## RANDOM HANDS, AND WHAT THE SECOND NEWCOMER MISREAD (2026-12-26, base `2b6b3cd5`)
+
+**`scripts/monkey.sh` plays the game by random clicks, keys, wheel, drags and window sizes** through the real handlers, on the player's settings and with saves (`src/Monkey.cs`; never a gate, never CI). The same seed plays the same session.
+For that every question about mouse, keyboard and clock goes through `Inp` (`src/Input.cs`); the script refuses to start if a direct call is left. 258 launches, 22 h of game time, 390,000 inputs found five faults, each with a test that was red before:
+
+- Hovering or clicking a far tile ended the game when the only obstacle stood beside a diagonal step (`PlanMarch`; MARCHTEST).
+- Opening a mission on a board of another size could end it: the forecast of the old board was still drawn. Costs, path, forecast and hover now belong to their board and go with it (`SameBoard`), and every mission gets its own `Grid` (DOWNTEST).
+- Two hostiles stood on one tile in towers with four pods (TOWERTEST). A barricade could be built under its builder's own feet (ITEMTEST). Quitting while somebody walked forgot what they saw on the way (MISSIONSAVETEST).
+
+No dead end, no negative number, no freeze. Balance, 40 pairs an act at heat 0: act 1 identical; act 2 5 campaigns differ, 34 to 35 wins, all from the shared tile. That fix has no restore flag.
+Not reached: real key repeat, focus loss, Alt-F4 (input is fed in inside the program); ugly pictures (pixels are not filled); events and the tag editor hardly.
+
+**The second newcomer's list, 18 points.** The ones that change play:
+
+- **The march at ladders.** The squad queues instead of stopping: 12 empty towers, squad together at the drive in 3 of 12 before and in 12 of 12 now. At a task the one who can do it is picked and the others close up. A stop says who has to move. The press that marched can no longer end the turn by a double press.
+- **Nobody fires a reaction under 10%**, either side; the watch is kept (`SIGHTLINE_REACTFLOOR=0`). **A bond needs both on the mission** (`SIGHTLINE_BENCHBONDS=1`).
+- Frag, flash and fire show whom they hit, own soldiers too, and whom they miss for height or floor. Grey FIRE and a hostile out of reach give the reason. The hover shows the number that is rolled, with the ambush.
+- Texts: counter-prep says "IF you pick ... next", the debrief names who was swapped, promotion cards explain what they work with, the log has deaths without a shot.
+
+160 pairs each: floor, act 1 heat 4 98 to 99 wins (5 differ), act 2 heat 0 131 to 131 (6 differ); bonds 98 to 97 (70 differ) and 131 to 134 (73 differ). Neither moves the reference table.
+**Not checked:** a whole mission by hand with the new march; the Porter note, the ladder messages and the frag's log line in the window. Left: a soldier greyed out for training without a reason.

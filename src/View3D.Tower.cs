@@ -33,7 +33,7 @@ public static partial class View3D
     static void Rise(Grid g)
     {
         float to = Atlas.Tall ? Floor : 0f;
-        _focus = FloorPin >= 0 || MathF.Abs(to - _focus) < 0.01f ? to : _focus + (to - _focus) * MathF.Min(1f, Raylib.GetFrameTime() * 9f);
+        _focus = FloorPin >= 0 || MathF.Abs(to - _focus) < 0.01f ? to : _focus + (to - _focus) * MathF.Min(1f, Inp.GetFrameTime() * 9f);
     }
 
     /// What a floor is called. Only a tower counts them.
@@ -80,7 +80,7 @@ public static partial class View3D
         if (_left != (Zoom, Pan, PitchDeg, YawDeg)) { _opening = false; return; }
         if (g.Players.Exists(u => Outside(g.Grid, u))) return;
         var (zoom, pan) = (Zoom, Pan); FrameTower(g.Grid, g.Players);
-        float k = 1f - MathF.Exp(-Raylib.GetFrameTime() * 4f);
+        float k = 1f - MathF.Exp(-Inp.GetFrameTime() * 4f);
         if (MathF.Abs(Zoom - zoom) < 0.01f && Vector2.Distance(Pan, pan) < 0.03f) return;           // there: FrameTower has set the last bit
         Zoom = _openZoom = zoom + (Zoom - zoom) * k; Pan = pan + (Pan - pan) * k;
         _opening = true; _left = (Zoom, Pan, PitchDeg, YawDeg);

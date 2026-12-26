@@ -13,11 +13,11 @@ public partial class Game
     };
 
     /// A real mission through the real SetupMission, on the campaign's own board size for it.
-    static Game StageBoard(int seed, int mission, Objective obj, int heat = 0)
+    static Game StageBoard(int seed, int mission, Objective obj, int heat = 0, bool elite = false)
     {
         Util.Reseed(91000 + seed);
         var g = new Game { NoPersist = true, ForcedObjective = obj };
-        g._run = new Run(); g._run.Start(); g._run.HeatLevel = heat;
+        g._run = new Run(); g._run.Start(); g._run.HeatLevel = heat; if (elite) { g._run.CurrentNode.Kind = NodeKind.Elite; g._run.CurrentCard = new() { Objective = obj, ModName = "ELITE", EnemyDelta = 2, StatDelta = 1, RewardText = "-" }; }
         g.SetupMission(mission);
         return g;
     }

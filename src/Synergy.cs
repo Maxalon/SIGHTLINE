@@ -90,6 +90,10 @@ public static class Synergy
         return l.Count == 0 ? null : "WORKS WITH " + string.Join(", ", l.Take(2)) + (l.Count > 2 ? $" +{l.Count - 2}" : "");
     }
 
+    /// The same partners, each with what it does.
+    public static string PartnerTexts(Run run, UpId id, Unit who)
+        => !Live || !Upgrades.Works(id) ? null : string.Join("   ", Partners(Owned(run), id, who).OrderBy(p => p.Who == null ? 0 : p.Who == who ? 1 : 2).Select(p => $"{p.Name}: {Upgrades.Of(p.Id)?.Text ?? p.Who?.AbilityDesc}.").Distinct().Take(2));
+
     /// The synergies the soldiers who go have both halves of, with the number of pieces.
     public static List<(Syn Syn, int Pieces)> Reached(Run run)
     {

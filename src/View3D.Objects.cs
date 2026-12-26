@@ -109,7 +109,7 @@ public static partial class View3D
         var l = new List<Suspicion>(); var shown = new HashSet<int>();
         foreach (var e in g.Enemies) if (e.Alive && Vision.Shows(e)) shown.Add(e.PodId);
         foreach (var (x, y, noise, who) in g.Suspicions())
-            l.Add(new Suspicion { X = x, Y = y, Label = noise ? "HEARD A NOISE HERE" : "THEY EXPECT YOU HERE", From = who.ConvertAll(e => (e.X, e.Y)) });
+            l.Add(new Suspicion { X = x, Y = y, Label = noise ? "HEARD A NOISE HERE" : "THEY WILL SEARCH HERE", From = who.ConvertAll(e => (e.X, e.Y)) });
         foreach (var (pod, at) in _belief)
         {
             if (shown.Contains(pod)) continue;
@@ -117,7 +117,7 @@ public static partial class View3D
             foreach (var (u, s) in _seen) if (u.PodId == pod && s.Alert == AlertLevel.Alert && Vision.Stamp - s.Turn <= BeliefShown) from.Add((s.X, s.Y));
             // a soldier still standing there is no news
             if (from.Count > 0 && !g.Players.Exists(p => p.Alive && Util.ChebyDist(p.X, p.Y, at.x, at.y) <= 1))
-                l.Add(new Suspicion { X = at.x, Y = at.y, Label = "THEY EXPECT YOU HERE", From = from });
+                l.Add(new Suspicion { X = at.x, Y = at.y, Label = "THEY WILL SEARCH HERE", From = from });
         }
         return l;
     }

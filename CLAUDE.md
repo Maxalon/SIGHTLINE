@@ -75,6 +75,7 @@ and 18x11 instruments (`SIGHTLINE_BOARDCURVE=0 SIGHTLINE_RUNLENGTH=6` is the old
 - Publish with `scripts/publish.sh`, never bare `dotnet publish`.
 - Raylib: keep `SetExitKey(Null)`; `DrawMesh` amid batched draws corrupts the batch; `Rlgl.End` does
   not flush (`DrawRenderBatchActive`); avoid `DrawRectangleRoundedLines`.
+- Mouse, keys and clock are read through `Inp` (`src/Input.cs`), never `Raylib`; after input or screen work run `scripts/monkey.sh`.
 - Before binding a key, grep `KeyboardKey\.`; no letter is free (`I` is the squad march).
 - Everything on the board that draws or hovers a hostile asks `Vision.Shows` first.
 - Board pixels to screen go through `View3D.ToScreen`/`ToRay`, never the live window size.

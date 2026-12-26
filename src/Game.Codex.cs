@@ -59,32 +59,32 @@ public partial class Game
         if (CodexCats == null || CodexCats.Count == 0) { ExitCodex(); return; }
 
         // BACK: Esc, K (toggle out), or the BACK button.
-        bool back = Raylib.IsKeyPressed(KeyboardKey.Escape) || Raylib.IsKeyPressed(KeyboardKey.K)
-                    || (Raylib.IsMouseButtonPressed(MouseButton.Left) &&
-                        Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Hud.CodexBack));
+        bool back = Inp.IsKeyPressed(KeyboardKey.Escape) || Inp.IsKeyPressed(KeyboardKey.K)
+                    || (Inp.IsMouseButtonPressed(MouseButton.Left) &&
+                        Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.CodexBack));
         if (back) { ExitCodex(); return; }
 
         int prevTab = CodexTab;
 
         // tab selection: click a tab, or Up/Down (and W/S) to cycle categories.
-        if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+        if (Inp.IsMouseButtonPressed(MouseButton.Left))
         {
-            var m = Raylib.GetMousePosition();
+            var m = Inp.GetMousePosition();
             for (int i = 0; i < Hud.CodexTabBtns.Count; i++)
                 if (Raylib.CheckCollisionPointRec(m, Hud.CodexTabBtns[i])) { CodexTab = i; break; }
         }
-        if (Raylib.IsKeyPressed(KeyboardKey.Up) || Raylib.IsKeyPressed(KeyboardKey.W))
+        if (Inp.IsKeyPressed(KeyboardKey.Up) || Inp.IsKeyPressed(KeyboardKey.W))
             CodexTab = (CodexTab - 1 + CodexCats.Count) % CodexCats.Count;
-        if (Raylib.IsKeyPressed(KeyboardKey.Down) || Raylib.IsKeyPressed(KeyboardKey.S))
+        if (Inp.IsKeyPressed(KeyboardKey.Down) || Inp.IsKeyPressed(KeyboardKey.S))
             CodexTab = (CodexTab + 1) % CodexCats.Count;
         CodexTab = Math.Clamp(CodexTab, 0, CodexCats.Count - 1);
         if (CodexTab != prevTab) { CodexScroll = 0f; Audio.Play("select"); }
 
         // scroll: wheel + Left/Right (and A/D) nudge. Clamp to the content the Hud measured last frame.
-        float wheel = Raylib.GetMouseWheelMove();
+        float wheel = Inp.GetMouseWheelMove();
         if (wheel != 0f) CodexScroll -= wheel * 48f;
-        if (Raylib.IsKeyDown(KeyboardKey.Right) || Raylib.IsKeyDown(KeyboardKey.D)) CodexScroll += 8f;
-        if (Raylib.IsKeyDown(KeyboardKey.Left)  || Raylib.IsKeyDown(KeyboardKey.A)) CodexScroll -= 8f;
+        if (Inp.IsKeyDown(KeyboardKey.Right) || Inp.IsKeyDown(KeyboardKey.D)) CodexScroll += 8f;
+        if (Inp.IsKeyDown(KeyboardKey.Left)  || Inp.IsKeyDown(KeyboardKey.A)) CodexScroll -= 8f;
         CodexScroll = Math.Clamp(CodexScroll, 0f, MathF.Max(0f, Hud.CodexScrollMax));
     }
 

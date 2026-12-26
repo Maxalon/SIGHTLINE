@@ -209,6 +209,36 @@ public partial class Game
             Scene(UpId.Scythe); u.Ammo = 4; Hill(7, 17, 7, 10, 2); f1 = Foe(9, 8); Must(!g.RunShots(u, g.ScythePath(u, 9, 6)).Any(), "SCYTHE: aims back from the edge");
             Scene(UpId.FinalFire); Hill(9, 17, 0, 10, 2); f1 = Foe(12, 5); f2 = Foe(9, 5); var may = VerbRow("finalfire").Marks(g, u, 5, 5).Select(m => m.who).ToList(); Must(may.Contains(f2) && !may.Contains(f1), "FINAL FIRE: preview and sight differ");
             Scene(UpId.MassTriage); Hill(6, 17, 0, 10, 2); by = Mate("RANGER", 7, 5); far = Mate("RANGER", 4, 5); by.Hp = far.Hp = 2; Use(5, 5); Must(by.Hp == 2 && far.Hp == 5, "MASS TRIAGE: reaches two levels up");
+            // ── WHAT IS SAID BEFORE THE CLICK is what happens ──
+            string Mark(Unit who, int x, int y) => VerbRow("grenade").Marks(g, u, x, y).Where(m => m.who == who).Select(m => m.say).FirstOrDefault();
+            for (int lift = 0; lift <= 2; lift++)
+            {   // a frag beside a raised roof: hit one level up, missed two levels up; a comrade in the square is named as well
+                Scene(UpId.Breach); Hill(9, 17, 0, 10, lift); f1 = Foe(9, 5); f2 = Foe(8, 6); by = Mate("RANGER", 8, 4); u.Grenades = 1; string up = Mark(f1, 8, 5);
+                Must(up?.Contains("MISSED") == (lift == 2) && Mark(f2, 8, 5) == "3-5 OF 30 HP" && Mark(by, 8, 5) == "3-5 OF 9 HP" && Mark(u, 8, 5) == null, $"FRAG: preview at {lift} levels: {up}, {Mark(f2, 8, 5)}, {Mark(by, 8, 5)}");
+                g.ArmVerb("grenade"); g.AimVerbAt(9, 6, true); Must(!g.TgtOk || !g.HitsNobody(), "FRAG: says nobody is hit"); g.ClearModes();
+                g.IssueGrenade(8, 5); Play(); Must((f1.Hp < 30) == (lift < 2) && f2.Hp < 30 && by.Hp < 9, $"FRAG: hits others than shown at {lift} levels");
+            }
+            Scene(UpId.Breach); Hill(8, 17, 0, 10, 2); f1 = Foe(8, 5); u.Grenades = 1; g.ArmVerb("grenade"); g.AimVerbAt(7, 5, true); Must(g.HitsNobody() && g.Arming.Hint(g, u).Contains("NOBODY"), $"FRAG: a throw that hits nobody is not called one: {g.Arming?.Hint(g, u)}");
+            // a grey FIRE has a reason, and a hostile that cannot be shot too
+            Scene(UpId.RunAndGun); f1 = Foe(9, 5); Must(g.WhyNoFire(u) == null && g.WhyNoShot(u, f1) == null, "NO SHOT: a reason for a good shot"); g.IssueShoot(f1); Play();
+            Must(VerbRow("rungun").Hint(g, u).Contains("NO MORE SHOTS") && VerbRow("rungun").Marks(g, u, 5, 5).First().say.Contains("NO SHOT"), "RUN & GUN: does not say that the shot is gone");
+            Use(5, 5); Must(u.CanAct && !g.CanTarget(u, f1) && g.WhyNoFire(u)?.Contains("ONE SHOT A TURN") == true && g.WhyNoShot(u, f1) == g.WhyNoFire(u), $"RUN & GUN: grey without a reason: {g.WhyNoFire(u)}");
+            Scene(UpId.RunAndGun); f1 = Foe(17, 5); if (g.CanTarget(u, f1)) f1.X = 5 + (int)u.Weapon.MaxRange + 1; Must(!g.CanTarget(u, f1) && g.WhyNoShot(u, f1)?.StartsWith("OUT OF RANGE") == true && g.MoveRefusal(f1.X, 5)?.StartsWith("NO SHOT: OUT OF RANGE") == true, $"NO SHOT: out of range says {g.WhyNoShot(u, f1)}");
+            Scene(UpId.RunAndGun); f1 = Foe(9, 5); u.Ammo = 0; Must(g.WhyNoShot(u, f1) == "RELOAD FIRST", "NO SHOT: an empty gun"); u.Ammo = 2; u.ThrewThisTurn = true; Must(g.WhyNoFire(u)?.StartsWith("THREW") == true, "NO SHOT: after a throw");
+            // the number at the pointer is the number rolled: the shot that breaks concealment too
+            foreach (bool hidden in new[] { false, true })
+            {
+                Scene(UpId.RunAndGun); u.Aim = 50; f1 = Foe(12, 5, active: false); g.SquadConcealed = hidden; int shown = g.OddsWithReasons(u, f1).HitChance; bool named = g.HoverLines.Any(l => l.Label == "AMBUSH");
+                g.IssueShoot(f1); int rolled = g._anims.OfType<ShotAnim>().First().Res.Rolled; Must(shown == rolled && named == hidden && !u.FiredFromConcealment, $"HOVER: {shown}% shown, {rolled}% rolled, hidden {hidden}, ambush named {named}"); g._anims.Clear();
+            }
+            // deaths without a shot get their line, and one nobody saw gets none
+            foreach (bool seen in new[] { true, false })
+            {
+                Scene(UpId.Breach); f1 = Foe(8, 5, 1); f2 = Foe(12, 9, 1); Vision.Enabled = !seen; if (!seen) { for (int x = 7; x <= 9; x++) for (int y = 0; y < 11; y++) if (x == 7) g.Grid.Tiles[x, y] = TileType.HighCover; Vision.Refresh(g.Grid, g.Players); }
+                if (Vision.Shows(f1) != seen) { Must(false, $"LOG: staged seen {seen}"); continue; } int lines = Stats.CombatLog.Count(l => l.Text.Contains(" KILL "));
+                g._anims.Add(new GrenadeAnim(u, 8, 5)); Play(); g.EnvDamage(f2, 3, "BLEED", Pal.Foe); Vision.Enabled = false;
+                int more = Stats.CombatLog.Count(l => l.Text.Contains(" KILL ")) - lines; Must(!f1.Alive && !f2.Alive && more == (seen ? 2 : 0), $"LOG: {more} lines for a frag kill and a bleed kill, seen {seen}");
+            }
             // ── A HOUSE WITH A FLOOR (§6.8): drawn by StoreySelfTest.House, `R` is its first column upstairs ──
             int R = 0; void In(UpId id, int x, int y) { Scene(id); g.Grid = House(out R); if (x < 0) x = R - 1 - x; (u.X, u.Y) = (x, y); u.SyncPos(); u.Aim = 300; g.RecomputeMoveCost(); }
             In(UpId.Breach, -5, 4); f1 = Foe(R + 5, 5); Must(g.BreachOk(u, R + 5, 4), "BREACH: no window can be blown out upstairs"); Use(R + 5, 4);

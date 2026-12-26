@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Sightline;
@@ -57,6 +58,14 @@ public partial class Game
                 if (came.Count != g.WithdrawalSpawned || came.Count > cap || came.Count < Math.Min(cap, room)) fail($"{at}: {came.Count} came, {cap} should");
                 for (int k = 0; k < came.Count; k++) if (came[k] == floors - 1 != (k % 2 == 1)) fail($"{at}: number {k + 1} came on floor {came[k]}");
             }
+            // a floor may be dealt to two pods, and nobody is seated on somebody else
+            Storeys.Tower = 0; Storeys.Act2 = true; int towers = 0, shared = 0;
+            foreach (var obj in new[] { Objective.Decapitate, Objective.Eliminate, Objective.Rescue }) for (int m = 1; m < Run.MaxMissions; m++) for (int seed = 0; seed < 12; seed++)
+            {
+                var g = StageBoard(seed * 100 + m, m, obj, seed % 3 * 4, elite: seed % 2 == 0); if (!g.Grid.Levels || Atlas.Top < 2) continue; towers++;
+                if (g.Enemies.Concat(g.Players).GroupBy(e => (e.X, e.Y)).FirstOrDefault(k => k.Count() > 1) is { } two) { shared++; fail($"act 2 m{m} {obj} seed{seed}: {string.Join(" and ", two.Select(e => e.Name))} stand on {two.Key}"); }
+            }
+            if (towers < 200) fail($"vacuous: {towers} towers looked at for two on one tile");
             if (rigs < 20 || shots * 10 < rigs * 8 || pads == 0 || below == 0) fail($"vacuous: {rigs} wires left for a shot ({shots} shots), {pads} at the pad, {below} from below");
         }
         finally { (Storeys.PorterShoots, Storeys.PadPursuit) = was; Storeys.Act2 = act0; }

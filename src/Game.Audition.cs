@@ -136,10 +136,10 @@ public partial class Game
 
         // wheel / arrows scroll the cue table (clamped in the draw, which is the only place that
         // knows how tall the content is). Held keys, not IsKeyPressed — a list scrolls smoothly.
-        float wheel = Raylib.GetMouseWheelMove();
+        float wheel = Inp.GetMouseWheelMove();
         if (wheel != 0f) AudScroll -= wheel * 42f;
-        if (Raylib.IsKeyDown(KeyboardKey.Down)) AudScroll += 480f * dt;
-        if (Raylib.IsKeyDown(KeyboardKey.Up))   AudScroll -= 480f * dt;
+        if (Inp.IsKeyDown(KeyboardKey.Down)) AudScroll += 480f * dt;
+        if (Inp.IsKeyDown(KeyboardKey.Up))   AudScroll -= 480f * dt;
 
         // warm the measurement table a few cues at a time (see AudWarmPerFrame)
         for (int k = 0; k < AudWarmPerFrame && _audWarm < Audio.AuditionCues.Length; k++)
@@ -165,13 +165,13 @@ public partial class Game
             }
         }
 
-        var m = Raylib.GetMousePosition();
+        var m = Inp.GetMousePosition();
 
         // A drag owns the mouse until it is released (same contract as the pause menu's faders:
         // Display.SetVol is live, the disk write happens once, on release).
         if (_audVolDrag >= 0)
         {
-            if (Raylib.IsMouseButtonDown(MouseButton.Left))
+            if (Inp.IsMouseButtonDown(MouseButton.Left))
             { Display.SetVol(_audVolDrag, VolFrac(Hud.AudVol[_audVolDrag], m.X)); return; }
             Display.CommitVol();
             _audVolTouched = false;   // just written; nothing left to flush on exit
@@ -180,7 +180,7 @@ public partial class Game
         }
         if (_audMusicDrag)
         {
-            if (Raylib.IsMouseButtonDown(MouseButton.Left))
+            if (Inp.IsMouseButtonDown(MouseButton.Left))
             { Audio.SetMusicIntensity(VolFrac(Hud.AudMusicSlider, m.X)); return; }
             _audMusicDrag = false;
             return;
@@ -188,7 +188,7 @@ public partial class Game
 
         // BACK: Esc, U (toggle out), or the button.
         if (KeyPressed(KeyboardKey.Escape) || KeyPressed(KeyboardKey.U)
-            || (Raylib.IsMouseButtonPressed(MouseButton.Left)
+            || (Inp.IsMouseButtonPressed(MouseButton.Left)
                 && Raylib.CheckCollisionPointRec(m, Hud.AudBack)))
         { ExitAudition(); return; }
 
@@ -204,7 +204,7 @@ public partial class Game
         // never reads Audio.Enabled) but it is a click, not a key, so it cannot double.
         // SIGHTLINE_AUDITIONTEST leg (5) presses M through the real Game.Update and is the gate.
 
-        if (!Raylib.IsMouseButtonPressed(MouseButton.Left)) return;
+        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
 
         for (int i = 0; i < Hud.AudVol.Length; i++)
             if (Raylib.CheckCollisionPointRec(m, Hud.AudVol[i]))
