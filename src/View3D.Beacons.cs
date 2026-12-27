@@ -76,9 +76,14 @@ public static partial class View3D
 
     /// Can a point be pointed at where it is? In a tower a place is in plain view well outside that part, between the
     /// cards and beside the bar: an arrow at the edge, with a distance, would send the eye away from it.
-    static bool InPlainView(Vector2 p, Rectangle view, bool body = false) => Raylib.CheckCollisionPointRec(p, view)
-        || (body || Atlas.Tall) && p.X > 12f && p.X < Cfg.ScreenW - 12f && p.Y > Cfg.HudTopInset + 12f && p.Y < WordFloor - 12f
-           && !Hud.Cards.Exists(c => p.X > c.X - 10f && p.X < c.X + c.Width + 10f && p.Y > c.Y - 10f && p.Y < c.Y + c.Height + 10f);
+    /// A soldier's own plate is in view wherever it is drawn whole and no card covers its middle.
+    static bool InPlainView(Vector2 p, Rectangle view, bool body = false)
+    {
+        if (Raylib.CheckCollisionPointRec(p, view)) return true;
+        float m = body ? 0f : 12f, c = body ? 0f : 10f;
+        return (body || Atlas.Tall) && p.X > 12f && p.X < Cfg.ScreenW - 12f && p.Y > Cfg.HudTopInset + m && p.Y < WordFloor - m
+            && !Hud.Cards.Exists(k => p.X > k.X - c && p.X < k.X + k.Width + c && p.Y > k.Y - c && p.Y < k.Y + k.Height + c);
+    }
 
     static void DrawBeacons(Game g, Camera3D cam)
     {
