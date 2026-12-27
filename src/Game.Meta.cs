@@ -180,9 +180,10 @@ public partial class Game
     /// the deterministic slate seed via _shopReroll). PENDING-charged like the rehab.
     public void TryRerollShopSlate()
     {
-        if (NoPersist || _run == null) return;
-        if (AvailableSalvage < MetaProg.ShopRerollCost) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
-        _pendingSalvage += MetaProg.ShopRerollCost;
+        if (_run == null || NoPersist && !RerollForIntel) return;
+        if (!CanReroll) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
+        if (RerollForIntel) { int cost = RerollCost; _run.Intel -= cost; Stats.RecordIntel(-cost); Stats.RecordPurchase("RE-ROLL"); }
+        else _pendingSalvage += MetaProg.ShopRerollCost;
         _shopReroll++;
         RefreshShopOffer();
         BarracksSalvage = AvailableSalvage;
@@ -248,7 +249,7 @@ public partial class Game
         // OVERWRITES a real player's save.json. Preserve/restore it exactly like meta.json above.
         string saveSaved = System.IO.File.Exists(SaveGame.SavePathPublic)
             ? System.IO.File.ReadAllText(SaveGame.SavePathPublic) : null;
-        bool vr0 = MetaProg.VeteranReserve;
+        bool vr0 = MetaProg.VeteranReserve, intel0 = RerollForIntel; RerollForIntel = false;      // its slate legs are the salvage ledger's; STAKESTEST has the intel
         try
         {
             // start from a clean meta so the assertions are deterministic
@@ -757,7 +758,7 @@ public partial class Game
         catch (Exception e) { return "METATEST: FAIL (exception " + e.Message + ")"; }
         finally
         {
-            MetaProg.VeteranReserve = vr0;
+            MetaProg.VeteranReserve = vr0; RerollForIntel = intel0;
             if (metaSaved != null) { try { System.IO.File.WriteAllText(SaveGame.MetaPathPublic, metaSaved); } catch { } }
             else { try { if (System.IO.File.Exists(SaveGame.MetaPathPublic)) System.IO.File.Delete(SaveGame.MetaPathPublic); } catch { } }
             // W9 fix: restore (or remove) save.json exactly as it was before the test ran.

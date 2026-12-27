@@ -499,8 +499,11 @@ seeds (mix of WIN/LOSE, no exceptions):
   Disabled in the headless harness (`Display.Init(!(shot||autoplay))`) so screenshots
   stay byte-identical.
 - **Wounds & attrition:** survivors that end a mission badly hurt carry a temporary
-  `Unit.Wound` (−12 aim / −1 mobility) that decays over missions; a FIELD MEDKIT cures
-  it. Shown as red "WOUNDED (n)" in the roster + dossier. (Phase 3 item 3.1 core.)
+  `Unit.Wound` (−12 aim, −1 mobility, half HP at most unless a SUPPLY node healed them; 1 at half HP, 2 at a quarter, 3 after going down). It does not heal in the
+  field: a mission on the bench takes 2 off, a FIELD MEDKIT all of it for 6 intel plus a fifth of a plain mission's pay
+  per step (`src/Wounds.cs`). The shop says who is hurt and whether they go, the medkit lists everybody with the price
+  and the rest they need. `SIGHTLINE_WOUNDSTAY=0`, `SIGHTLINE_WOUNDHP=0`, `SIGHTLINE_TREATSHARE=0` (percent), STAKESTEST; `SIGHTLINE_STAKESTELE=1` prints a line a barracks visit.
+- **The slate is re-rolled for intel:** 6, then 4 more each time in one visit. `SIGHTLINE_REROLL=salvage` restores the 5 salvage.
 - **Soldier identity (nicknames / traits / bonds):** veterans earn FEATS in combat —
   a multi-kill turn, a clutch kill while bloodied, avenging a fallen squadmate, or
   surviving near death — which resolve at the barracks into permanent **traits**
@@ -807,8 +810,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   rout and rally twice as fast; 1/mission); CUSTODIAN walks to the terminal/blown charge and
   re-locks/re-arms one step per adjacent turn, telegraphed. Routed specialists all flee.
 - **Salvage economy:** veteran recall costs 10+8×rank salvage, charged once and atomically at
-  draft confirm; repeatable sinks (draft-pool re-roll 10, scar REHAB 30 with a true undo, shop
-  slate re-roll 5) settle via a pending ledger beside the mission-start checkpoint (quit-safe);
+  draft confirm; repeatable sinks (draft-pool re-roll 10, scar REHAB 30 with a true undo) settle via a pending ledger beside the mission-start checkpoint (quit-safe);
   MetaUnlocks: CROSS-TRAINING (sidegrade recruit weapons), QUARTERMASTER (+1 requisition slot),
   STANDING RESERVE (3rd recall slot); heat multiplies the win bounty; daily wins pay 10+heat
   once per calendar stamp with a streak counter and two achievements.

@@ -423,6 +423,7 @@ public static class Stats
     // missions with a corpsman fielded (the PATCH per-presence denominator). Batch-global.
     static int _downs, _downExpired, _downFinished, _downRevived, _downRecovered, _corpsmanMissions;
     public static void RecordDown()            { if (Enabled) _downs++; }
+    public static int Downs => _downs;
     public static void RecordDownExpired()     { if (Enabled) _downExpired++; }
     public static void RecordDownFinished()    { if (Enabled) _downFinished++; }
     public static void RecordDownRevived()     { if (Enabled) _downRevived++; }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Sightline;
 
@@ -175,7 +176,7 @@ public static class EventCatalog
             Flavor = "A veteran offers to drill a soldier hard overnight. They will come back sharper - but fatigued for the next fight.",
             Choices = new[]
             {
-                C2("Run the drill", "A bonus perk, but a soldier is WOUNDED next mission", O(EventOutcomeKind.GrantBonusPerk), O(EventOutcomeKind.WoundSoldier, 1)),
+                C2("Run the drill", "A bonus perk, but a soldier is WOUNDED", O(EventOutcomeKind.GrantBonusPerk), O(EventOutcomeKind.WoundSoldier, 1)),
                 C("Light duty only", "+10 intel (sell the training time)", O(EventOutcomeKind.Intel, 10)),
             },
         },
@@ -286,7 +287,7 @@ public static class EventCatalog
             {
                 C("Swear the feud", "A soldier takes a VENDETTA scar vs the force ahead", O(EventOutcomeKind.GrantScar, sc: Scar.Vendetta)),
                 C("Counsel restraint", "Heal your worst-hurt soldier +3", O(EventOutcomeKind.HealSoldier, 3)),
-                C2("Channel it", "A bonus perk, but a soldier is WOUNDED next mission",
+                C2("Channel it", "A bonus perk, but a soldier is WOUNDED",
                    O(EventOutcomeKind.GrantBonusPerk), O(EventOutcomeKind.WoundSoldier, 1)),
             },
         },
@@ -400,8 +401,10 @@ public static class EventCatalog
                 var u = MostWounded(run);
                 if (u == null) return "no one to treat";
                 if (o.Amount < 0) { u.Hp = u.MaxHp; u.Wound = 0; return $"{u.Name} fully healed"; }
-                u.Hp = Math.Min(u.MaxHp, u.Hp + o.Amount);
-                return $"{u.Name} healed +{o.Amount}";
+                if (Wounds.HpCap > 0) u = run.Squad.OrderByDescending(q => Wounds.Top(q) - q.Hp).First();      // whoever it can do something for
+                int had = u.Hp;
+                u.Hp = Math.Max(u.Hp, Math.Min(Wounds.Top(u), u.Hp + o.Amount));
+                return Wounds.HpCap > 0 ? $"{u.Name} healed +{u.Hp - had}" : $"{u.Name} healed +{o.Amount}";
             }
             case EventOutcomeKind.WoundSoldier:
             {
@@ -411,7 +414,8 @@ public static class EventCatalog
                 var u = LeastWounded(run);
                 if (u == null) return "no one to wound";
                 u.Wound = Math.Max(u.Wound, Math.Max(1, o.Amount));
-                return $"{u.Name} fatigued (WOUND {u.Wound})";
+                u.Hp = Math.Min(u.Hp, Wounds.Top(u));
+                return $"{u.Name} is WOUNDED ({Wounds.InWords(u.Wound)})";
             }
             case EventOutcomeKind.GambleIntel:
             {

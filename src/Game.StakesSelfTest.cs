@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+public partial class Game
+{
+    /// SIGHTLINE_STAKESTEST: what a wound costs and what intel buys (src/Wounds.cs). Red with any of SIGHTLINE_WOUNDSTAY=0, SIGHTLINE_WOUNDHP=0,
+    /// SIGHTLINE_TREATSHARE=0 and SIGHTLINE_REROLL=salvage.
+    public static string StakesSelfTest()
+    {
+        var fails = new List<string>();
+        void Is(bool ok, string what) { if (!ok) fails.Add(what); }
+        string bot = BotTreat;
+        Game Shop(int mission, int intel, int heat = 0)
+        {
+            Util.Reseed(11);
+            var g = new Game { NoPersist = true };
+            g._run = new Run(); g._run.Start(); g._run.Mission = mission; g._run.HeatLevel = g._run.StartHeat = heat; g._run.Intel = intel; g.Phase = Phase.Barracks; g._shopDone = false;
+            while (g._run.Squad.Count < Run.RosterMax) g._run.Squad.Add(Mission.MakeRecruit(g._run.TakenCallsigns(), mission));
+            foreach (var u in g._run.Squad) { u.Hp = u.MaxHp; u.Wound = 0; }
+            g._run.AutoDeploy(); g.RefreshShopOffer();
+            return g;
+        }
+        try
+        {
+            BotTreat = "";
+            // (A) in the field a wound stays as it is; two missions' worth goes with each mission of rest
+            {
+                var r = Shop(4, 0)._run; var went = r.Squad[0]; var sat = r.Squad[1];
+                foreach (var u in r.Squad) u.Benched = false;
+                went.Wound = 2; sat.Wound = Wounds.Down; sat.Benched = true;
+                r.DebriefSurvivors();
+                Is(went.Wound == 2, $"A:a mission in the field left the wound at {went.Wound}");
+                Is(sat.Wound == 1, $"A:one rest left a down at {sat.Wound}");
+                sat.Benched = true; went.Benched = false; r.DebriefSurvivors();
+                Is(sat.Wound == 0 && went.Wound == 2, "A:the second rest");
+                Is(Wounds.RestsNeeded(1) == 1 && Wounds.RestsNeeded(2) == 1 && Wounds.RestsNeeded(3) == 2 && Wounds.RestsNeeded(0) == 0, "A:rests needed");
+            }
+            // (B) who went down is hurt worse than who came home at a quarter of the HP
+            {
+                var g = Shop(4, 0); var r = g._run; foreach (var u in r.Squad) u.Benched = false;
+                g.Players = r.Squad.ToList(); var down = r.Squad[0]; var low = r.Squad[1]; r.Mission = 4; r.CurrentCard = Run.StandardCard(4);
+                down.Downed = true; down.Stabilized = true; down.Hp = 0; low.Hp = 1; g.Phase = Phase.PlayerTurn;
+                g.EnterBarracks();
+                Is(down.Wound == 3 && low.Wound == 2, $"B:down {down.Wound} low {low.Wound}");
+                Is(r.Report.Any(l => l.StartsWith(down.Name) && l.Contains("needs 2 missions of rest")), "B:the debrief does not say how long");
+            }
+            // (C) the price goes with the wound, the depth and the heat, is shown before it is paid, and is what is paid
+            {
+                var g = Shop(8, 100); var a = g._run.Squad[0]; var b = g._run.Squad[1]; var c = g._run.Squad[2];
+                a.Wound = 1; a.Hp = 3; b.Wound = 3; c.Hp = c.MaxHp - 1;
+                int one = g.CostFor(0, a), three = g.CostFor(0, b);
+                Is(g.CostFor(0, c) == ShopCost[0] && one > ShopCost[0] && three - ShopCost[0] == 3 * (one - ShopCost[0]), $"C:prices {g.CostFor(0, c)} {one} {three}");
+                Is(g.CostTag(0) == $"{ShopCost[0]}-{three} INTEL", "C:the row says " + g.CostTag(0));
+                var early = Shop(1, 100); early._run.Squad[0].Wound = 3; var hot = Shop(8, 100, 4); hot._run.Squad[0].Wound = 3;
+                Is(early.CostFor(0, early._run.Squad[0]) < three && hot.CostFor(0, hot._run.Squad[0]) > three, "C:depth and heat");
+                Is(g.BuyFor(0, b) && g._run.Intel == 100 - three && b.Wound == 0, $"C:paid {100 - g._run.Intel}, the tag said {three}");
+                g._run.Intel = one - 1;
+                Is(!g.BuyFor(0, a) && a.Wound == 1 && a.Hp == 3 && g._run.Intel == one - 1, "C:treated without the intel");
+                Is(g.CanBuy(0), "C:the one who is only chipped can still be paid for"); c.Hp = c.MaxHp; Is(!g.CanBuy(0), "C:nobody can be paid for and the row is lit");
+            }
+            // (D) whoever is treated goes again, in the place of whoever was called up for them, and nobody else moves
+            {
+                var g = Shop(1, 100); var r = g._run; var vet = r.Squad[0]; vet.Rank = 4; vet.Wound = 3; r.AutoDeploy();
+                Is(vet.Benched && r.Deployed.Count == r.NextDeployCap, "D:staging"); var before = r.Deployed.ToList();
+                g.BuyFor(0, vet);
+                Is(!vet.Benched && r.Deployed.Count == before.Count && r.Deployed.Intersect(before).Count() == before.Count - 1, "D:treated and left on the bench");
+                Is(r.Report.Any(l => l.Contains($"{vet.Name} takes the place of")), "D:nobody is told");
+            }
+            // (E) the slate is re-rolled for intel, dearer each time, and starts over at the next barracks
+            {
+                var g = Shop(5, 30); string slate = string.Join(",", g.ShopOffer()); int first = g.RerollCost;
+                g.TryRerollShopSlate(); int second = g.RerollCost;
+                Is(g._run.Intel == 30 - first && second > first && string.Join(",", g.ShopOffer()) != slate && g.PendingSalvage == 0, $"E:{g._run.Intel} left, then {second}");
+                g._run.Intel = second - 1; g.TryRerollShopSlate(); Is(g._run.Intel == second - 1 && g.RerollCost == second, "E:re-rolled without the intel");
+                g.OpenBarracks(); Is(g.RerollCost == first, "E:the next barracks");
+            }
+            // (G) a wounded soldier has half HP at most, on the barracks screen and on the board, until rested or treated
+            {
+                var g = Shop(4, 100); var r = g._run; foreach (var u in r.Squad) u.Benched = false;
+                var hurt = r.Squad[0]; var fit = r.Squad[1]; hurt.Wound = 1; hurt.Hp = hurt.MaxHp / 2; int half = hurt.MaxHp / 2;
+                r.DebriefSurvivors(); Is(hurt.Hp == half && fit.Hp == fit.MaxHp && Wounds.Effect(hurt).Contains("half HP"), $"G:patched up to {hurt.Hp}/{hurt.MaxHp}");
+                hurt.Benched = false; g.SetupMission(4); Is(g.Players.Contains(hurt) && hurt.Hp == half, $"G:goes with {hurt.Hp}/{hurt.MaxHp}");
+                r.DebriefSurvivors(true); Is(hurt.Hp == hurt.MaxHp && hurt.Wound == 1 && !Wounds.Effect(hurt).Contains("HP"), $"G:a SUPPLY heal left {hurt.Hp}/{hurt.MaxHp}, {Wounds.Effect(hurt)}");
+                hurt.Benched = false; r.DebriefSurvivors(); Is(hurt.Hp == half, "G:the cap after the SUPPLY heal");
+                hurt.Benched = true; r.DebriefSurvivors(); Is(hurt.Hp == hurt.MaxHp && hurt.Wound == 0, "G:rested");
+                hurt.Wound = 3; hurt.Hp = 1; hurt.Benched = true; r.DebriefSurvivors(); Is(hurt.Hp == half && !r.Report.Any(l => l.StartsWith(hurt.Name) && l.Contains("full heal")), "G:half rested");
+                r.Intel = 100; g.BuyFor(0, hurt); Is(hurt.Hp == hurt.MaxHp, "G:treated");
+                hurt.Wound = 1; hurt.Hp = half; fit.Hp = fit.MaxHp - 2; r.Squad.ForEach(u => { if (u != hurt && u != fit) u.Hp = u.MaxHp; });
+                EventCatalog.Apply(r, new EventOutcome { Kind = EventOutcomeKind.HealSoldier, Amount = 3 }); Is(fit.Hp == fit.MaxHp && hurt.Hp == half, "G:an event healed somebody it could not");
+            }
+            // (F) the bots: a healthy bench is called up instead of paying; without one the best soldier is paid for first
+            {
+                var g = Shop(1, 100); var r = g._run; g.SetPolicy("search"); r.Squad[0].Wound = 3; r.AutoDeploy();
+                Is(g.BotPatient(0) == null, "F:paid with a healthy soldier waiting"); g.BotSeats(); Is(r.Deployed.All(u => u.Wound == 0) && r.Deployed.Count == r.NextDeployCap, "F:the bench");
+                g = Shop(8, 100); r = g._run; g.SetPolicy("search"); r.Squad[3].Wound = 1; r.Squad[4].Wound = 1; r.Squad[4].Rank = 5; r.AutoDeploy();
+                Is(g.BotPatient(0) == r.Squad[4], "F:who is treated first");
+                r.Intel = 0; Is(g.BotPatient(0) == null, "F:treated on credit"); g.BotSeats(); Is(r.Deployed.Count == 6, "F:a place left empty");
+            }
+        }
+        catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()); }
+        finally { BotTreat = bot; }
+        return fails.Count == 0 ? "STAKESTEST: PASS (a wound stays, halves HP, rests and is paid for by how bad it is; treated soldiers go; the slate costs intel; the bots know)"
+            : "STAKESTEST: FAIL " + string.Join(" | ", fails.Take(6));
+    }
+}

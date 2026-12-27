@@ -163,6 +163,7 @@ public partial class Game
     void BuildShop()
     {
         var offer = ShopOffer();
+        for (int n = 0; WoundRules && n < 6 && BotPatient(0) is { Wound: > 0 }; n++) BotBuy(0);      // who goes comes before what they carry, for every kind of build
         for (int guard = 0; guard < 40; guard++)
         {
             var buyable = offer.Where(i => CanBuy(i) && (!Gear.Slots || BotWants(i))).ToList();
@@ -173,7 +174,11 @@ public partial class Game
                 if (IsModItem(item)) v += TagW * SharedTags(TagWeights(ShopTarget(item)), Tags.Of(ModForItem(item)));
                 return v;
             });
-            if (k < 0) break;
+            if (k < 0)
+            {
+                if (!BotRerolls()) break;
+                offer = ShopOffer(); continue;
+            }
             int before = _run.Intel;
             BotBuy(buyable[k]);
             if (_run.Intel >= before) break;   // never spin on a refused purchase
