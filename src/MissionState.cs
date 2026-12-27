@@ -70,7 +70,7 @@ public static class MissionState
     static readonly (Type T, string Why, string Names)[] NotSaved =
     {
         (typeof(Game), "lever, set from the environment or by a test",
-            "BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+            "RerollForIntel BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
             + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
@@ -99,6 +99,7 @@ public static class MissionState
         (typeof(Heights), "lever", "Enabled OneFloor"),
         (typeof(Storeys), "lever", "Enabled Act2 Tower Opening LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit FallKills RelayAtLadder BothGuarded GuardFellBack ThrowsNeedLine"),
         (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
+        (typeof(Wounds), "lever", "Stay Share HeatShare HpCap"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir SnapSecond _slot"),
         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
@@ -122,7 +123,7 @@ public static class MissionState
     static readonly (string Why, string Names)[] Outside =
     {
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
-        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele Crash Ship"),
+        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
         ("where the mouse and the keys come from", "Inp Monkey"),
         ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),

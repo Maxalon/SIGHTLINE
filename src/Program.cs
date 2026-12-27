@@ -245,6 +245,15 @@ public static class Program
                 RefuseBatch($"SIGHTLINE_BOTBUILD='{botBuild}' must be one of {string.Join("|", Game.BuildPolicies)}");
             Game.BuildOverride = botBuild;
         }
+        // WHAT A WOUND COSTS (src/Wounds.cs). SIGHTLINE_WOUNDSTAY=0: a wound heals in the field too. SIGHTLINE_WOUNDHP=0: it does not cap HP. SIGHTLINE_TREATSHARE=0: every treatment is 6. SIGHTLINE_TREATHEAT=percent of the heat bonus in its price.
+        // SIGHTLINE_REROLL=salvage: the slate is re-rolled for salvage. All four: the game before them.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_WOUNDSTAY") == "0") Wounds.Stay = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WOUNDHP"), out int whp) && whp >= 0) Wounds.HpCap = whp;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TREATSHARE"), out int share) && share >= 0) Wounds.Share = share;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TREATHEAT"), out int hshare) && hshare >= 0) Wounds.HeatShare = hshare;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_REROLL") == "salvage") Game.RerollForIntel = false;
+        Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_XP") is { Length: > 0 } xpMode)
         {
@@ -3129,6 +3138,7 @@ public static class Program
             ("SIGHTLINE_BOTVERBTEST", Game.BotVerbsSelfTest),
             ("SIGHTLINE_VERBTEST", Game.VerbSelfTest),
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
+            ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),
@@ -3757,14 +3767,14 @@ public static class Program
         atk.Wound = 1; int woundedHit = Combat.ComputeOdds(g, atk, def).HitChance;
         if (woundedHit >= healthyHit) fails.Add("noAimPenalty");
 
-        // (2) wound decays over healthy missions
+        // (2) a wound goes with rest
         int w1 = u.Wound;
-        u.Hp = u.MaxHp;            // a clean mission
+        u.Hp = u.MaxHp; u.Benched = true;            // a mission of rest (in the field it stays: STAKESTEST)
         r.DebriefSurvivors();
         if (u.Wound >= w1) fails.Add("woundDidNotDecay");
 
         // (3) heal it to full and run clean missions until it clears
-        for (int i = 0; i < 4 && u.Wound > 0; i++) { u.Hp = u.MaxHp; r.DebriefSurvivors(); }
+        for (int i = 0; i < 4 && u.Wound > 0; i++) { u.Hp = u.MaxHp; u.Benched = true; r.DebriefSurvivors(); }
         if (u.Wound != 0) fails.Add("woundNeverCleared");
 
         return fails.Count == 0

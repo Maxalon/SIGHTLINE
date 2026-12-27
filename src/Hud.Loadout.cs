@@ -29,13 +29,13 @@ public static partial class Hud
 
         // one line that says what a click does now
         string say = hand == null ? "Click a piece to move it. Moving gear is free; it is lost with the soldier who wears it."
-            : hand.Shop >= 0 ? $"{what} ({g.ShopCostAt(hand.Shop)} INTEL): who is it for? {(hand.Id == UpId.None ? "Click a soldier" : "Click a slot")}, or [Esc]."
+            : hand.Shop >= 0 ? $"{what} ({g.CostTag(hand.Shop)}, you have {run.Intel}): who is it for? {(hand.Id == UpId.None ? "Click a soldier" : "Click a slot")}, or [Esc]."
             : $"{what}: click a slot for it, or [Esc].";
         Cfg.Text(say, new Vector2(x + 30, y + 98), 14, 1f, hand == null ? Pal.TxtDim : Pal.VipGold);
 
         float cx0 = x + 30 + LoName + LoGap;
         string[] heads = { "WEAPON", "MOD", "MOD", "UTILITY [4]", "UTILITY [6]", "RIG" };
-        for (int i = 0; i < heads.Length; i++)
+        for (int i = 0; i < heads.Length && hand?.Shop != 0; i++)
             Cfg.Text(heads[i], new Vector2(cx0 + i * (LoCell + LoGap) + 8, y + 128), 12, 1f, Pal.TxtDim);
 
         float ry = y + 148;
@@ -43,16 +43,27 @@ public static partial class Hud
         {
             var row = new Rectangle(x + 30, ry, w - 60, LoRow - 6);
             LoadoutRows.Add((row, u));
-            bool ask = hand is { Shop: >= 0, Id: UpId.None }, fits = ask && g.ShopTakes(hand.Shop, u);
-            Raylib.DrawRectangleRounded(row, 0.1f, 6, fits && Hot(row) ? Pal.RGBA(24, 40, 34) : Pal.RGBA(12, 17, 24));
-            if (fits) Raylib.DrawRectangleLinesEx(row, 1.5f, Hot(row) ? Pal.Accent : Pal.Good);
+            bool ask = hand is { Shop: >= 0, Id: UpId.None }, fits = ask && g.ShopTakes(hand.Shop, u), paid = run.Intel >= (hand?.Shop >= 0 ? g.CostFor(hand.Shop, u) : 0);
+            Raylib.DrawRectangleRounded(row, 0.1f, 6, fits && paid && Hot(row) ? Pal.RGBA(24, 40, 34) : Pal.RGBA(12, 17, 24));
+            if (fits && paid) Raylib.DrawRectangleLinesEx(row, 1.5f, Hot(row) ? Pal.Accent : Pal.Good);
             float dim = ask && !fits ? 0.4f : 1f;
             Renderer.DrawCodexGlyph(u.Cls, new Vector2(row.X + 22, row.Y + 26), Raylib.Fade(Pal.Friend, dim), 0.9f);
             Cfg.Text(Clip(u.Name, 15, LoName - 46), new Vector2(row.X + 42, row.Y + 8), 15, 1f, Raylib.Fade(Pal.Txt, dim));
-            string state = u.Wound > 0 ? "  WOUNDED" : u.Benched ? "  BENCHED" : "";
+            string state = u.Wound > 0 && hand?.Shop == 0 && Wounds.Stay ? u.Benched ? "  RESTS" : "  GOES" : u.Wound > 0 ? "  WOUNDED" : u.Benched ? "  BENCHED" : "";
             Cfg.Text(Clip($"R{u.Rank}  {u.Hp}/{u.MaxHp}{state}", 12, LoName - 44), new Vector2(row.X + 42, row.Y + 29), 12, 1f, Raylib.Fade(u.Wound > 0 ? Pal.Foe : Pal.TxtDim, dim));
 
             if (hand == null && Hot(new Rectangle(row.X, row.Y, LoName, row.Height)) && Specialist.Standing(run, u) is { } line) tip = $"{u.Name}: {line}";
+
+            if (hand?.Shop == 0)       // treatment: what is wrong, what it costs, what else would mend it
+            {
+                int cost = g.CostFor(0, u); 
+                string ill = !fits ? "Fit" : u.Wound == 0 ? $"{u.MaxHp - u.Hp} HP short" : Wounds.Stay ? $"Wounded: {Wounds.Effect(u)}, until treated or benched for {Wounds.RestsNeeded(u.Wound)} mission{(Wounds.RestsNeeded(u.Wound) == 1 ? "" : "s")}"
+                    : $"Wounded: -{Unit.WoundAim} aim, -{Unit.WoundMob} move for {u.Wound} mission{(u.Wound == 1 ? "" : "s")}";
+                string tag = fits ? $"{cost} INTEL" : ""; float tagW = Cfg.Measure(tag, 16, 1f).X;
+                Cfg.Text(Clip(ill, 14, (int)(row.X + row.Width - 14 - tagW - 16 - cx0)), new Vector2(cx0 + 8, row.Y + 18), 14, 1f, !fits ? Raylib.Fade(Pal.TxtDim, dim) : u.Wound > 0 ? Pal.Foe : Pal.Txt);
+                Cfg.Text(tag, new Vector2(row.X + row.Width - 14 - tagW, row.Y + 17), 16, 1f, !paid ? Pal.Foe : Pal.Good);
+                ry += LoRow; continue;
+            }
 
             var gun = new Rectangle(cx0, ry + 4, LoCell, LoRow - 14);
             LoadoutGuns.Add((gun, u));

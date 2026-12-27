@@ -4093,9 +4093,10 @@ public partial class Game
 
         // (b) None baseline: backfill to the AttritionFloor happens; field-heal raises HP; no kill bonus.
         var rNone = MakeRun(Contract.None);
+        rNone.Squad[0].Hp = 6;           // over half: no wound, whose cap would hold the heal back
         rNone.DebriefSurvivors();
         if (rNone.Squad.Count < Run.AttritionFloor) fails.Add("none:noBackfill");
-        if (rNone.Squad[0].Hp <= 5) fails.Add("none:noHeal");     // 0.55*10 ceil = +6 -> capped 10
+        if (rNone.Squad[0].Hp <= 6) fails.Add("none:noHeal");     // 0.55*10 ceil = +6 -> capped 10
         if (rNone.Squad[0].Kills != 0) fails.Add("none:killBonus");
 
         // (c) IronVeterans: NO backfill (squad stays 2 even below the floor) + each survivor +1 kill.

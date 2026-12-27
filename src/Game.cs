@@ -446,7 +446,7 @@ public partial class Game
     {
         if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered);
         if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
-        if (Gear.Slots && item == 0) return "Heal one soldier to full and cure the wound.";
+        if (Gear.Slots && item == 0) return Wounds.Share > 0 ? "Heal one soldier to full and cure the wound. A worse wound costs more." : "Heal one soldier to full and cure the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
     }
     public int ShopCostAt(int item) => GearOf(item) is var id && id != UpId.None ? Upgrades.Of(id).Cost
@@ -2172,6 +2172,7 @@ public partial class Game
     {
         PowerProbe.Snap(_run, n); Replay.Snap(_run, n);
         _run.Mission = n;
+        StakesTele.MissionBegins(_run);
         _run.AtBarracks = false;
         // A live campaign mission is built from its own seed, a pure function of what save.json already
         // holds, so CONTINUE rebuilds the same board, force and bonus goal instead of re-rolling them.
@@ -2988,7 +2989,7 @@ public partial class Game
             if (failed != null) { LeaveBehind(p); continue; }      // nobody holds the field for the wounded
             p.Downed = false; p.Stabilized = false; p.DownedTurns = 0;
             p.Hp = 1;
-            p.Wound = 3;
+            p.Wound = Wounds.Down;
             p.WasNearDeath = true;
             Stats.RecordDownRecovered();
             recovered.Add(p);
@@ -3039,7 +3040,7 @@ public partial class Game
 
         // FUL-7: name the recovered (after DebriefSurvivors — it clears Report first)
         foreach (var p in recovered)
-            _run.Report.Insert(0, $"{p.Name} recovered from the field - gravely wounded");
+            _run.Report.Insert(0, $"{p.Name} recovered from the field - gravely wounded{(Wounds.Stay ? $" ({Wounds.InWords(p.Wound)})" : "")}");
 
         // surface this mission's fallen at the top of the debrief (3.11)
         foreach (var line in _lostGear) _run.Report.Insert(0, line);
@@ -3108,6 +3109,7 @@ public partial class Game
                 heatNote += stakesNote;
                 _run.Report.Insert(0, $"Recovered {gained} intel{heatNote}  (total {_run.Intel})");
             }
+            StakesTele.BarracksOpens(_run, failed != null, _missionKia.Count);
             _run.GenerateOffers(_run.Mission + 1);
             if (failed == null && !(_run.Contract == Contract.StandingOrders && _run.Mission <= ContractDef.OrdersSkip)) _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
             else _run.BoonOffer.Clear();
@@ -8758,7 +8760,7 @@ public partial class Game
     /// True if item i can currently be bought (affordable + has an effect).
     public bool CanBuy(int item)
     {
-        if (item < 0 || item >= ShopRows || _run.Intel < ShopCostAt(item)) return false;
+        if (item < 0 || item >= ShopRows || _run.Intel < (item == 0 ? CheapestPatient : ShopCostAt(item))) return false;
         if (AsksWho(item)) return Crew.Any(u => ShopTakes(item, u));
         if (IsModItem(item)) return ModTarget(ModForItem(item)) != null;   // a soldier who lacks this mod
         // COUNTER-PREP: only buyable when a faction is actually telegraphed next, and not already bought.
@@ -8981,7 +8983,7 @@ public partial class Game
     void AutoShop()
     {
         BotDressSquad();
-        if (!LegacyBuild) { BuildShop(); BotDressSquad(); return; }
+        if (!LegacyBuild) { BuildShop(); BotDressSquad(); BotSeats(); return; }
         var offer = ShopOffer();        // buy only from this barracks' rotating slate
 
         // W2: ARMORY exposure — the re-arm sink was 0 buys in 140 measured runs because only the
@@ -9028,6 +9030,7 @@ public partial class Game
             BotBuy(pick);
             if (_run.Intel >= before) break;   // safety: never spin on a no-op purchase
         }
+        BotSeats();
         _shopDone = true;
     }
 
@@ -9206,7 +9209,7 @@ public partial class Game
                             .OrderBy(s => (float)s.Hp / s.MaxHp).FirstOrDefault() : null;
                 if (w == null) return 0f;
                 int deficit = w.MaxHp - w.Hp;
-                float v = (o.Amount < 0 ? deficit : Math.Min(o.Amount, deficit)) * 0.8f;
+                float v = (o.Amount < 0 ? deficit : Math.Min(o.Amount, Wounds.HpCap > 0 ? _run.Squad.Max(q => Wounds.Top(q) - q.Hp) : deficit)) * 0.8f;
                 if (o.Amount < 0 && w.Wound > 0) v += 2f;                    // the cure rides along
                 return v;
             }

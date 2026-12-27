@@ -1480,7 +1480,8 @@ public partial class Run
     /// The deploy cap for the NEXT mission (the one the barracks is preparing for). The RapidDeploy
     /// boon adds a body, capped at DeployCapMax (= the battlefield spawn capacity), so it boosts the
     /// early/mid game without ever overflowing PlayerSpawns.
-    public int NextDeployCap => Math.Min(DeployCapMax, DeployCapFor(Mission + 1) + Upgrades.SumSquad(this, Stat.DeploySlots));
+    public int NextDeployCap => DeployCapAt(Mission + 1);
+    public int DeployCapAt(int mission) => Math.Min(DeployCapMax, DeployCapFor(mission) + Upgrades.SumSquad(this, Stat.DeploySlots));
 
     /// Choose the DEFAULT deployment for the next mission: field the best NextDeployCap soldiers
     /// (healthy + senior first; the wounded sink to the bench when there are healthy alternatives),
@@ -1554,6 +1555,18 @@ public partial class Run
             if (u.Benched && Deployed.Count < cap) u.Benched = false;
         for (int i = order.Count - 1; i >= 0 && Deployed.Count > cap; i--)                    // (3)
             if (!order[i].Benched) order[i].Benched = true;
+    }
+
+    /// `u` was benched for a wound that is now cured: back in, in the place of the last of the squad if it is full and `u` ranks before them.
+    public Unit Seat(Unit u)
+    {
+        if (!u.Benched) return null;
+        var last = Deployed.OrderBy(q => q, Comparer<Unit>.Create(DeployPreference)).LastOrDefault();
+        bool full = Deployed.Count >= NextDeployCap;
+        if (full && (last == null || DeployPreference(u, last) >= 0)) return null;
+        if (full) last.Benched = true;
+        u.Benched = false;
+        return full ? last : null;
     }
 
     /// The deploy ORDER used by both AutoDeploy and ReconcileDeployment: healthy before wounded,
@@ -1829,7 +1842,8 @@ public partial class Run
     /// gauged from the HP the mission actually left, and the heal lands after it (and after the
     /// trait grants, so IronWill's +max HP is in the patch-up -- the same ordering the field-heal
     /// below has always used). See Run.SupplyHealFirst above for the restore flag.
-    public void DebriefSurvivors(bool fullHeal = false)
+    /// `atOnce`: they fight again before anybody can be rested or treated, so a wound does not cap their HP this once.
+    public void DebriefSurvivors(bool fullHeal = false, bool atOnce = false)
     {
         Report.Clear();
         // APEX W8: PRUNE stale offers rather than nuking the lists. An emergency-cadre draftee
@@ -1857,18 +1871,19 @@ public partial class Run
             if (u.Benched)
             {
                 // accelerated recovery: bench trades a mission's firepower for faster healing
-                if (u.Wound > 0) u.Wound = Math.Max(0, u.Wound - 2);
+                if (u.Wound > 0) u.Wound = Math.Max(0, u.Wound - Wounds.Rest);
                 u.Hp = u.MaxHp;
-                Report.Add($"{u.Name} benched -- recovering (full heal)");
+                Report.Add(u.Wound > 0 && Wounds.HpCap > 0 ? $"{u.Name} benched -- recovering ({Wounds.InWords(u.Wound)})" : $"{u.Name} benched -- recovering (full heal)");
+                u.Hp = Wounds.Top(u);
                 if (w0 > 0 && u.Wound == 0) Report.Add($"{u.Name} fully recovered from wounds");
             }
             else
             {
-                if (u.Wound > 0) u.Wound--;
+                if (u.Wound > 0 && !Wounds.Stay) u.Wound--;
                 int sev = u.Hp <= u.MaxHp / 4 ? 2 : (u.Hp <= u.MaxHp / 2 ? 1 : 0);
                 if (sev > 0 && harsh) sev++;          // Heat: wounds linger an extra mission
                 if (sev > u.Wound) u.Wound = sev;
-                if (u.Wound > w0) Report.Add($"{u.Name} is WOUNDED ({u.Wound} mission{(u.Wound > 1 ? "s" : "")})");
+                if (u.Wound > w0) Report.Add($"{u.Name} is WOUNDED ({Wounds.InWords(u.Wound)})"); if (u.Wound > w0) StakesTele.Fresh();
                 else if (w0 > 0 && u.Wound == 0) Report.Add($"{u.Name} recovered from wounds");
             }
 
@@ -1919,7 +1934,7 @@ public partial class Run
             {
                 int before = u.Hp;
                 int heal = (int)MathF.Ceiling(u.MaxHp * (harsh ? 0.25f : 0.55f));
-                u.Hp = Math.Min(u.MaxHp, u.Hp + heal);
+                u.Hp = Math.Max(u.Hp, Math.Min(atOnce ? u.MaxHp : Wounds.Top(u), u.Hp + heal));
                 if (u.Hp > before) Report.Add($"{u.Name} patched up  (+{u.Hp - before} HP)");
             }
 
@@ -1931,9 +1946,10 @@ public partial class Run
             if (fullHeal && !SupplyHealFirst && u.Hp < u.MaxHp)
             {
                 int before = u.Hp;
-                u.Hp = u.MaxHp;
+                u.Hp = u.MaxHp;                 // the one heal the cap of a wound does not hold back
                 Report.Add($"{u.Name} fully resupplied  (+{u.Hp - before} HP)");
             }
+            if (!atOnce && (!fullHeal || SupplyHealFirst)) u.Hp = Math.Min(u.Hp, Wounds.Top(u));
         }
 
         // bonds: every pair of survivors that shared this mission grows closer

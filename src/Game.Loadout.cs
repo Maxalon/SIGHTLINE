@@ -41,8 +41,9 @@ public partial class Game
     public bool BuyFor(int item, Unit u, GearSlot slot = GearSlot.ModA)
     {
         var id = GearOf(item);
-        if (u == null || !CanBuy(item) || !(id == UpId.None ? ShopTakes(item, u) : Gear.Takes(u, slot, id)))
+        if (u == null || !CanBuy(item) || _run.Intel < CostFor(item, u) || !(id == UpId.None ? ShopTakes(item, u) : Gear.Takes(u, slot, id)))
         { Audio.Cue(Audio.GameEvent.ShopNo); return false; }
+        int cost = ShopCostAt(item);
         if (id != UpId.None)
         {
             Fit(u, slot, id);
@@ -51,13 +52,20 @@ public partial class Game
         }
         else if (item == 0)
         {
+            cost = CostFor(0, u);
             int amt = u.MaxHp - u.Hp; bool cured = u.Wound > 0;
             u.Hp = u.MaxHp; u.Wound = 0;
             _run.Report.Add($"{u.Name} field-treated  (+{amt} HP{(cured ? ", wound cured" : "")})");
+            if (cured && WoundRules)
+            {
+                _run.Report.RemoveAll(l => l.StartsWith(u.Name + " rests next mission"));
+                bool sat = u.Benched; var gone = _run.Seat(u);
+                if (sat && !u.Benched) _run.Report.Add(gone == null ? $"{u.Name} takes a place in the squad" : $"{u.Name} takes the place of {gone.Name}");
+            }
         }
         else if (!_run.TryQueueBonusPerk("requisition", u)) { Audio.Cue(Audio.GameEvent.ShopNo); return false; }
-        _run.Intel -= ShopCostAt(item);
-        Stats.RecordIntel(-ShopCostAt(item));
+        _run.Intel -= cost;
+        Stats.RecordIntel(-cost);
         Stats.RecordPurchase(ShopNameAt(item));
         Audio.Cue(Audio.GameEvent.ShopOk);
         return true;
@@ -137,7 +145,7 @@ public partial class Game
             if (Hand is { Shop: >= 0, Id: UpId.None } && On(r))
             {
                 int item = Hand.Shop;
-                if (ShopTakes(item, u)) { Hand = null; ArmoryMode = false; BuyFor(item, u); } else Audio.Cue(Audio.GameEvent.ShopNo);
+                if (ShopTakes(item, u) && _run.Intel >= CostFor(item, u)) { Hand = null; ArmoryMode = false; BuyFor(item, u); } else Audio.Cue(Audio.GameEvent.ShopNo);
                 return;
             }
         foreach (var (r, u, s) in Hud.LoadoutCells)
@@ -194,7 +202,7 @@ public partial class Game
         if (!AsksWho(item)) return Crew.FirstOrDefault();
         var can = Crew.Where(u => ShopTakes(item, u)).ToList();
         if (can.Count == 0) return null;
-        if (item == 0) return can.OrderByDescending(u => u.Wound).ThenBy(u => u.Hp).First();
+        if (item == 0) return WoundRules ? BotNeedsTreated(can) : can.OrderByDescending(u => u.Wound).ThenBy(u => u.Hp).First();
         return ShopByDice ? can[BuildRoll(can.Count)] : can.OrderByDescending(u => u.Rank).ThenByDescending(u => u.Kills).First();
     }
     void BotBuy(int item)

@@ -836,7 +836,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                         new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
                 }
                 else if (u.Wound > 0)
-                    Cfg.Text($"WOUNDED ({u.Wound})", new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(Pal.Foe, txtA));
+                    Cfg.Text(Wounds.Stay ? "WOUNDED" : $"WOUNDED ({u.Wound})", new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(Pal.Foe, txtA));
                 else
                 {
                     var (own, custom) = DisplayTag(u);
@@ -6219,8 +6219,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string lost = $"MISSION {run.Mission} FAILED  -  {run.Report[0]}";
             Cfg.Text(lost, new Vector2(x + w / 2 - (int)Cfg.Measure(lost, 13, 1f).X / 2, y + 7), 13, 1f, Pal.Foe);
         }
-        // W9: the salvage bank shares the header — the slate re-roll below spends it (not Intel)
-        string intel = $"INTEL AVAILABLE: {run.Intel}   |   SALVAGE: {g.BarracksSalvage}";
+        // W9: the salvage bank shares the header — where the slate re-roll below spends it
+        string intel = $"INTEL AVAILABLE: {run.Intel}" + (Game.RerollForIntel ? "" : $"   |   SALVAGE: {g.BarracksSalvage}");
         Cfg.Text(intel, new Vector2(x + w / 2 - (int)Cfg.Measure(intel, 16, 1f).X / 2, y + 66), 16, 1f, Pal.Good);
 
         // ARMORY toggle (top-right of the card): swap to the re-arm sub-screen and back.
@@ -6261,7 +6261,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             DrawShopIcon(ShopIconId(i), r.X + 14 + 10, r.Y + 22, can ? (hover ? Pal.Accent : Pal.Txt) : Pal.TxtDim);
             int textX = (int)r.X + 14 + icoGut;
             int icost = g.ShopCostAt(i);
-            string cost = $"{icost} INTEL";
+            string cost = g.CostTag(i);
             int costW = (int)Cfg.Measure(cost, 16, 1f).X;
             int titleMaxW = (int)r.Width - 28 - icoGut - costW - 12;
             string sname = g.ShopNameAt(i);
@@ -6295,7 +6295,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string effTxt = g.ShopEffect(i);
             int effFs = FitSize(effTxt, 12, 12, effMaxW);   // C1: never below the 12px small-text floor
             Cfg.Text(Clip(effTxt, effFs, effMaxW), new Vector2(textX, effY), effFs, 1f, can ? Pal.Accent : Pal.TxtDim);  // concrete effect
-            Color cc = run.Intel >= icost ? Pal.Good : Pal.Foe;
+            Color cc = run.Intel >= icost && (i != 0 || can || !g.AnyPatient) ? Pal.Good : Pal.Foe;
             Cfg.Text(cost, new Vector2((int)(r.X + r.Width - costW - 14), (int)r.Y + 12), 16, 1f, cc);
             // -5 puts the label back on its authored r.Y+54 baseline at 100% (effY is r.Y+59 there),
             // so the shipped card is pixel-for-pixel what it was.
@@ -6311,11 +6311,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // R2 FIX 3: the button was a fixed 178px and its label overran the chrome at 120%.
         // Size it to the measured label (right edge pinned; it grows leftward) and never let it
         // reach PROCEED — 24px of padding keeps the label inside its own frame at every scale.
-        string rrLbl = $"RE-ROLL SLATE ({MetaProg.ShopRerollCost} SALV)";
+        string rrLbl = $"RE-ROLL SLATE ({g.RerollCost} {(Game.RerollForIntel ? "INTEL" : "SALV")})";
         int rrW = Math.Max(178, (int)MathF.Ceiling(Cfg.Measure(rrLbl, 12, 1f).X) + 24);
         rrW = Math.Min(rrW, (int)(x + w - 30 - (ShopProceed.X + ShopProceed.Width + 12)));
         ShopReroll = new Rectangle(x + w - 30 - rrW, y + h - 56, rrW, 36);
-        bool srCan = g.BarracksSalvage >= MetaProg.ShopRerollCost;
+        bool srCan = g.CanReroll;
         bool srHov = srCan && Raylib.CheckCollisionPointRec(Mouse(), ShopReroll);
         Raylib.DrawRectangleRounded(ShopReroll, 0.3f, 8, srHov ? Pal.RGBA(30, 44, 34) : Pal.RGBA(14, 20, 28));
         Raylib.DrawRectangleLinesEx(ShopReroll, 1.4f, srCan ? (srHov ? Pal.VipGold : Pal.PanelBd) : Pal.RGBA(40, 46, 54));
@@ -6677,7 +6677,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text(traits, new Vector2(x, y + 44), 12, 1f, u.Traits.Count == 0 && u.Bonds.Count == 0 ? Pal.TxtDim : Pal.VipGold);
 
         if (u.Wound > 0)
-            Cfg.Text($"WOUNDED ({u.Wound} mission{(u.Wound > 1 ? "s" : "")})  -{Unit.WoundAim} aim / -{Unit.WoundMob} mob", new Vector2(x, y + 66), 12, 1f, Pal.Foe);
+            Cfg.Text($"{Wounds.Badge(u)}:  {Wounds.Effect(u)}", new Vector2(x, y + 66), 12, 1f, Pal.Foe);
         else if (!string.IsNullOrEmpty(u.CustomTag))
             Cfg.Text("Tag: " + u.CustomTag, new Vector2(x, y + 66), 12, 1f, Pal.Friend);
         else
@@ -6739,6 +6739,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
                 Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 4, hc);
             }
+            if (u.Wound > 0) Cfg.Text(Clip(u.Benched ? "WOUNDED, RESTS" : "WOUNDED, GOES", 12, barW), new Vector2(cx, y + 27), 12, 1f, u.Benched ? Pal.TxtDim : Pal.Foe);
         }
     }
 
@@ -6939,14 +6940,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // reads by SHAPE before text — same silhouette the battlefield draws, never a new icon.
         Renderer.DrawCodexGlyph(u.Cls, new Vector2(x + 21, y + 20), benched ? Raylib.Fade(Pal.Friend, 0.45f) : Pal.Friend, 0.95f);
         Cfg.Text(u.Name, new Vector2(x + 40, y + 5), 18, 1f, benched ? Pal.TxtDim : Pal.Txt);
+        if (u.Wound > 0 && Wounds.Stay)      // before the bench is decided this matters more than a new verb or the line
+            Cfg.Text(Wounds.Badge(u), new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.Foe);
         // the verb a soldier just learned is the one promotion with no screen of its own
-        if (Run.RankTrack && u.HasSignature && u.XpLast != null && u.Xp - u.XpLast.Sum() < Xp.Need[Run.SignatureRank])
+        else if (Run.RankTrack && u.HasSignature && u.XpLast != null && u.Xp - u.XpLast.Sum() < Xp.Need[Run.SignatureRank])
             Cfg.Text($"NEW: {u.AbilityName} [5]", new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.VipGold);
         else if (Specialist.Standing(g.RunState, u) is { } standing)
             Cfg.Text(standing, new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, benched ? Pal.TxtDim : Pal.Friend);
         // class is always on the row so benching is an informed choice; WOUND is flagged in red.
         string rankLine = $"{u.RankName} - {u.Cls}";
-        if (u.Wound > 0) rankLine += $"  WOUNDED({u.Wound})";
+        if (u.Wound > 0 && !Wounds.Stay) rankLine += $"  WOUNDED({u.Wound})";
         Cfg.Text(rankLine, new Vector2(x + 40, y + 23), 12, 1f, u.Wound > 0 ? Pal.Foe : (benched ? Pal.TxtDim : Pal.Accent));
         // earned perks (compact 3-letter codes) trail the rank line on the same baseline so they
         // never collide with the stat columns to the right.
