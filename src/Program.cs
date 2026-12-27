@@ -252,6 +252,8 @@ public static class Program
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TREATSHARE"), out int share) && share >= 0) Wounds.Share = share;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TREATHEAT"), out int hshare) && hshare >= 0) Wounds.HeatShare = hshare;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_REROLL") == "salvage") Game.RerollForIntel = false;
+        // WHAT A BOSS IS MADE OF (src/Bosses.cs). SIGHTLINE_BOSSNERVE=0: it breaks with its pod.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSNERVE") == "0") Bosses.Nerve = false;
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
@@ -3144,6 +3146,7 @@ public static class Program
             ("SIGHTLINE_VERBTEST", Game.VerbSelfTest),
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
+            ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),

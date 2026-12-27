@@ -1537,7 +1537,7 @@ public partial class Game
     /// telegraph must never lie. Active + unbroken members only; needs a survivor left to rout.
     public bool PodAtWaverPoint(Unit e)
     {
-        if (e == null || e.Team != Team.Enemy || e.PodId < 0 || !e.Alive || !e.Active || e.Routed > 0) return false;
+        if (e == null || e.Team != Team.Enemy || e.PodId < 0 || !e.Alive || !e.Active || e.Routed > 0 || Bosses.Steady(e)) return false;
         var (alive, orig) = PodStrength(e.PodId);
         return alive >= 2 && alive - 1 <= RoutThreshold(orig);
     }
@@ -3954,10 +3954,11 @@ public partial class Game
         // still at fighting strength — holds the line. RoutThreshold is the ONE shared threshold
         // (PodAtWaverPoint mirrors it one kill ahead, so the WAVERING tag never lies).
         if (mates.Count > RoutThreshold(orig)) return;
-        bool broke = false, held = false;
+        bool broke = false, held = false; Unit boss = null;
         foreach (var m in mates)
             if (m.Active && m.Routed == 0)
             {
+                if (Bosses.Steady(m)) { boss = m; continue; }
                 // SIGNAL W8 — the BANNER anchor: a mate within a living banner's aura does not
                 // break. The rout is CONTESTED, not free: kill the WARBRINGER (or catch the pod
                 // outside its reach) and the break lands. Per-member, so a split pod can half-rout.
@@ -3965,6 +3966,7 @@ public partial class Game
                 // W10 TERROR boon: the break lasts TerrorRoutBonus turns longer (RoutDurationFor).
                 m.Routed = RoutDurationFor(); broke = true;
             }
+        if (boss != null && Vision.Shows(boss)) Fx.PopText(boss.Pos + new Vector2(0, -34), "UNSHAKEN", Pal.Foe, 20f);
         if (held && !broke)
         {
             // the banner held the whole pod — say so loudly (the player's cue: banner first)

@@ -805,11 +805,11 @@ seeds (mix of WIN/LOSE, no exceptions):
   (two-beat ENRAGED→FRENZY + rush), Syndicate BULWARK (re-facing shield arc), Wardens WARDEN
   (siege telegraph, demote-cap-exempt). Three finale kits — Legion SIEGELORD, Syndicate SPYMASTER,
   Wardens WARLORD — chosen per run by an avalanche hash of MapSeed and surfaced via EnemyHint;
-  the finale's extra body is heat-gated to heat 4+.
+  the finale's extra body is heat-gated to heat 4+. A boss or mid-boss never breaks with its pod (`SIGHTLINE_BOSSNERVE=0`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY
   BANNER when anchored); WARBRINGER banner (diamond ring, Chebyshev-4 aura: in-aura pods can't
   rout and rally twice as fast; 1/mission); CUSTODIAN walks to the terminal/blown charge and
-  re-locks/re-arms one step per adjacent turn, telegraphed. Routed specialists all flee.
+  re-locks/re-arms one step per adjacent turn, telegraphed. Routed specialists all flee; named bosses never rout.
 - **Salvage economy:** veteran recall costs 10+8×rank salvage, charged once and atomically at
   draft confirm; repeatable sinks (draft-pool re-roll 10, scar REHAB 30 with a true undo) settle via a pending ledger beside the mission-start checkpoint (quit-safe);
   MetaUnlocks: CROSS-TRAINING (sidegrade recruit weapons), QUARTERMASTER (+1 requisition slot),

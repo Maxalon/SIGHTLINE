@@ -26,6 +26,7 @@ public partial class Game
     ///   chase<n>   a tower: the squad on that floor, a pod that knows it at the foot of the stair below, and the enemy turn begins
     ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet
     ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage
+    ///   boss bossalone   the named boss in sight, awake and under the pointer; bossalone: the rest of its pod has just been shot
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -135,6 +136,15 @@ public partial class Game
                 var end = StageNear(c, 7, 200, map).Where(t => !Enemies.Any(e => e.Alive && Grid.HasLineOfSight(e.X, e.Y, t.x, t.y))).ToList();
                 foreach (var p in squad) if (end.Count > 0) { var t = StageNear(end[0], 0, 1, map)[0]; StagePut(p, t.x, t.y); }
                 break;
+            }
+            case "boss": case "bossalone":
+            {
+                if (Enemies.FirstOrDefault(e => e.Alive && Bosses.Is(e)) is not { } b) break;
+                SquadConcealed = false; ActivatePod(b.PodId);
+                foreach (var p in squad) { var t = StageNear((b.X, b.Y), 5, 90, map).FirstOrDefault(q => UnitAt(q.x, q.y) == null && Grid.CanSee(q.x, q.y, b.X, b.Y)); if (t != default) StagePut(p, t.x, t.y); }
+                View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList());
+                if (s == "bossalone") foreach (var m in Enemies.Where(e => e.PodId == b.PodId && e != b).ToList()) { m.Hp = 0; KillUnit(m); }
+                BriefLines = null; BriefTimer = 0f; _stageHover = b; break;
             }
             case "hover":
                 if (Enemies.Where(e => e.Alive && Vision.Shows(e)).OrderBy(e => CanTarget(squad[0], e)).FirstOrDefault() is { } h) _stageHover = h;
