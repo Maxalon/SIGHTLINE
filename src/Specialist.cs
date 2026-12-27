@@ -50,9 +50,9 @@ public static class Specialist
     public static string Name(Tag t) => t.ToString().ToUpperInvariant();
     static string Worth(int level) => $"+{level * Damage} damage, -{level * Armor} taken";
     /// Under every offer, so that the count on the card means something.
-    public static string Short => $"{Need[0]} of one line{(Half ? " (half doctrines at most)" : "")} make a SPECIALIST: {Worth(1)} a hit" + (Need.Length > 1 ? $"; {Need[1]} twice that" : "");
+    public static string Short => $"{Need[0]} of one line{(Half ? " (half doctrines at most)" : "")} make a SPECIALIST: {Worth(1)} a hit" + (Need.Length > 1 ? $"; {Need[1]} twice that" : "") + ". Best line only";
     public static string Rule => $"Every upgrade belongs to a line, such as KILL, ARMOR or WATCH. A soldier with {Need[0]} of one line is a SPECIALIST: {Worth(1)} a hit."
-        + (Need.Length > 1 ? $" With {Need[1]}, a MASTER: {Worth(2)}." : "") + " Perks, the fork, abilities, mods and the rig count. Doctrines count for everyone who has something of their line" + (Half ? ", but make up at most half of it: the other half has to be the soldier's own." : ".");
+        + (Need.Length > 1 ? $" With {Need[1]}, a MASTER: {Worth(2)}." : "") + " Only the best line counts, a second one adds nothing. Perks, the fork, abilities, mods and the rig count. Doctrines count for everyone who has something of their line" + (Half ? ", but make up at most half of it: the other half has to be the soldier's own." : ".");
     static int Next(int n) { foreach (int k in Need) if (n < k) return k; return Need[^1]; }
 
     /// "KILL 3/4", "KILL SPECIALIST 5/6", "KILL MASTER"; null = nothing of any line yet.
@@ -65,6 +65,19 @@ public static class Specialist
         return Name(t) + (l > 0 ? " " + Title[l] : "") + (n < Need[^1] ? $" {n}/{Next(n)}" : "");
     }
 
+    /// Green, and only then: the text names a level the soldier did not have.
+    public static bool Rises(string card) => card != null && Title.Skip(1).Any(t => card.Contains(": " + t));
+
+    /// What a count is worth to somebody who stood at `was` and would stand at `now`, on this line. Only the best line pays, so a second line
+    /// is counted up to where it would overtake the first level, not to the title they already have.
+    static string Step(ulong was, ulong now, Tag t, int n)
+    {
+        int l0 = LevelAt(Best(was).Count), l1 = LevelAt(Best(now).Count);
+        if (l1 > l0) return $"{Name(t)} {Need[l1 - 1]}/{Need[l1 - 1]}: {Title[l1]}";      // a piece of their own brings a waiting doctrine with it, so it can add two
+        if (l0 >= Need.Length) return $"{Name(t)}, no gain past {Title[l0]}";
+        return $"{Name(t)} {n}/{Need[l0]}" + (l0 > 0 && n <= Best(now, ~t).Count ? ": 2nd line, no bonus" : "");
+    }
+
     /// The line on an upgrade card: where it takes the soldier it is for.
     public static string Card(Run run, UpId id, Unit u)
     {
@@ -72,8 +85,9 @@ public static class Specialist
         ulong before = Count(u, run.Doctrines), after; u.Ups.Add(id); try { after = Count(u, run.Doctrines); } finally { u.Ups.RemoveAt(u.Ups.Count - 1); }
         var (t, n) = Best(after, Tags.Of(id));
         if (t == Tag.None) return null;
-        int l = LevelAt(n), at = l == 0 ? 0 : Need[l - 1];       // a piece of their own brings a waiting doctrine with it, so it can add two
-        return l > LevelAt(Best(before, t).Count) ? $"{Name(t)} {at}/{at}: {Title[l]}" : n > Need[^1] ? $"{Name(t)} {n}" : $"{Name(t)} {n}/{Next(n)}";
+        int i = System.Numerics.BitOperations.TrailingZeroCount((int)t) * 4; string say = Step(before, after, t, n);
+        bool two = n - (int)(before >> i & 15) > 1 && !say.Contains(", no ");      // the count jumps because a doctrine that waited for a piece of their own now counts
+        return two ? say + " (+1 doctrine)" : say;
     }
 
     static string Lines(Tag among) => string.Join(", ", Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).Where(t => (among & t) != 0).Select(Name));
@@ -81,19 +95,19 @@ public static class Specialist
     public static string DoctrineCard(Run run, UpId id)
     {
         if (!On || run == null || run.Doctrines.Contains(id) || _spread[(int)id] == 0) return null;
-        var with = run.Doctrines.Append(id).ToList(); var gains = new List<(Unit U, Tag T, int N)>(); Tag full = Tag.None;
+        var with = run.Doctrines.Append(id).ToList(); var gains = new List<(Unit U, int N, bool Up, bool Pays, string Say)>(); Tag full = Tag.None;
         foreach (var u in run.Squad)
         {
             if (u.IsVip || !u.Alive) continue;
             ulong was = Count(u, run.Doctrines), now = Count(u, with); Tag more = Tag.None;
             for (int i = 0; i < Tags.Count; i++) if (((int)Tags.Of(id) & (1 << i)) != 0) { int n = (int)(now >> (4 * i) & 15); if (n > (int)(was >> (4 * i) & 15)) more |= (Tag)(1 << i); else if (n > 0) full |= (Tag)(1 << i); }
-            if (more != Tag.None && Best(now, more) is var b) gains.Add((u, b.Line, b.Count));
+            if (more != Tag.None && Best(now, more) is var b && Step(was, now, b.Line, b.Count) is var say) gains.Add((u, b.Count, Rises(say), !say.Contains(", no "), say));
         }
         if (gains.Count == 0 && full != Tag.None) return $"NOBODY GAINS YET: they need more {Lines(full)} pieces of their own";
         if (gains.Count == 0) return "NOBODY HAS THIS LINE YET: " + Lines(Tags.Of(id));
-        var top = gains.OrderByDescending(g => Need.Contains(g.N)).ThenByDescending(g => g.N).First();
-        string first = $"{top.U.Name} {Name(top.T)} {top.N}" + (top.N > Need[^1] ? "" : $"/{(Need.Contains(top.N) ? top.N : Next(top.N))}") + (Need.Contains(top.N) ? $": {Title[LevelAt(top.N)]}" : "");
-        return first + (gains.Count > 1 ? $", and {gains.Count - 1} more" : "");
+        var top = gains.OrderByDescending(g => g.Up).ThenByDescending(g => g.Pays).ThenByDescending(g => g.N).First();
+        int same = gains.Count(g => g.Up == top.Up && g.Pays == top.Pays) - 1;       // "and 2 more" is said of those for whom it does the same
+        return $"{top.U.Name} {top.Say}" + (same > 0 ? $", and {same} more" : "");
     }
 
     /// What everybody is, before a pick; the same again after it says who has just become something.

@@ -229,6 +229,17 @@ public partial class Game
         return false;
     }
 
+    /// SIGHTLINE_MARCHPOINT=0: whoever stands nearest walks in front, also into ground nobody has scanned, and that was often the sharpshooter.
+    public static bool MarchPoint = true;
+    /// Who walks in front there: those made for close range, as long as they are fit for it. The rest stay a step behind them.
+    static bool Pointman(Unit u) => u.Cls is "ASSAULT" or "RANGER" && !Unarmed(u) && u.Wound == 0 && u.Hp * 2 > u.MaxHp;
+    /// Does this walk come upon ground nobody has scanned, this turn or the next?
+    static bool IntoTheDark(MarchLeg l)
+    {
+        for (int i = 0; i < l.Path.Count && l.Cum[i] <= l.U.MoveBudget * (l.U.ActionsLeft + 2); i++) if (Vision.At(l.Path[i].x, l.Path[i].y) == Vision.Unseen) return true;
+        return false;
+    }
+
     void MarkTurns(Grid k, MarchLeg l, bool squad)
     {
         l.Ends.Clear(); int at = -1, acts = l.U.ActionsLeft;
@@ -281,7 +292,7 @@ public partial class Game
         Unit Blocker(MarchLeg l) { var on = Crossed(l).ToHashSet(); return Players.FirstOrDefault(q => q != l.U && !moving.Contains(q) && q.Alive && q.CarriedBy == null && on.Contains((q.X, q.Y))); }
         if (spots.Count < who.Count) return No("NO ROOM THERE");
         int Far(Unit u) => to[u.X, u.Y] < 0 ? 99999 : to[u.X, u.Y];
-        foreach (var (u, slot) in who.OrderBy(u => Unarmed(u) ? 1 : 0).ThenBy(Far).Zip(spots))        // the first to arrive goes furthest in
+        foreach (var (u, slot) in who.OrderBy(u => Unarmed(u) ? 1 : 0).ThenBy(u => MarchPoint && squad && via == null && Grid.FloorAt(u.X) == Grid.FloorAt(goal.x) && Vision.At(goal.x, goal.y) == Vision.Unseen && !Pointman(u) ? 1 : 0).ThenBy(Far).Zip(spots))        // the first to arrive goes furthest in
         {
             var l = Leg(u, slot, via, k, danger, moving);
             if (l == null)
@@ -627,15 +638,19 @@ public partial class Game
         int last = squad.Count == 0 ? 0 : Math.Max(0, squad.Max(l => l.Cost - l.U.MoveBudget * (flow ? l.U.ActionsLeft : Math.Min(1, l.U.ActionsLeft))) - 6);
         // and nobody unarmed passes the foremost gun, unless they stand in the way of everybody
         int gun = squad.Where(l => !Unarmed(l.U)).Select(l => l.Cost).DefaultIfEmpty(0).Min() + 2;
+        // into the dark nobody passes the first of those who are made for it. In the queue at a stair the foremost still goes first
+        int point = MarchPoint && !flow && squad.Any(IntoTheDark) ? squad.Where(l => Pointman(l.U)).Select(l => l.Cost).DefaultIfEmpty(0).Min() + 2 : 0;
+        bool Behind(Unit u) => point > 2 && _orders[u].Squad && !Pointman(u);
         bool InWay(Unit u) => legs.Any(q => q.U != u && q.Path.Contains((u.X, u.Y)));
         // last of all, whoever is held back and stands where another has to pass moves up out of the way
         foreach (int pass in new[] { 0, 1, 2 })
-        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => flow ? 0 : l.U.ActionsLeft).ThenBy(l => Unarmed(l.U)).ThenBy(l => l.Cost))
+        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => flow ? 0 : l.U.ActionsLeft).ThenBy(l => Unarmed(l.U)).ThenBy(l => Behind(l.U)).ThenBy(l => l.Cost))
         {
             var u = l.U; var o = _orders[u]; int hold = o.Squad && pass < 2 ? last : 0; bool tail = o.Squad && Unarmed(u) && gun > 2;
             if (pass == 2 && !InWay(u)) continue;
             if (pass == 1 && (!tail || !squad.Any(q => !Unarmed(q.U) && q.U.CanAct) || squad.Any(q => !Unarmed(q.U) && _orders[q.U].Moved))) continue;
             if (pass != 1 && tail) hold = Math.Max(hold, gun);
+            if (pass == 0 && Behind(u)) hold = Math.Max(hold, point);
             var way = new HashSet<(int, int)>(l.Path); bool ladder = false; var at = (x: u.X, y: u.Y);
             foreach (var t in l.Path) { ladder |= k.FloorAt(at.x) != k.FloorAt(t.x) && IsLadder(k, at.x, at.y, t.x, t.y); at = t; }
             // the real floor under this one action, exactly what the move range shows, minus the danger

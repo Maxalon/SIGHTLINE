@@ -89,7 +89,7 @@ public partial class Game
         return fails.Count == 0 ? "XPTEST: PASS" : "XPTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(12));
     }
 
-    /// Harness hook (screenshot only): SIGHTLINE_DEBRIEFSHOT=<mission>[:shop|pick]. The squad as it stands
+    /// Harness hook (screenshot only): SIGHTLINE_DEBRIEFSHOT=<mission>[:shop|pick|loss|report|long]. The squad as it stands
     /// after winning that mission, through the real pay, debrief and picks.
     public void DebugDebrief(string spec)
     {
@@ -120,5 +120,12 @@ public partial class Game
         EnterBarracks();
         _shopDone = part.Length < 2 || part[1] != "shop";
         if (part.Length < 2 || loss) { Resolve(); _run.BoonOffer.Clear(); }
+        if (part.Length > 1 && part[1] is "report" or "long")       // ":report" = the card before the shop on the best of days; ":long" = the same day over the map
+        {
+            foreach (var (u, i) in _run.Squad.Take(6).Select((u, i) => (u, i)))
+                _run.Report.AddRange(new[] { $"{u.Name} is now known as \"NOMAD\"", $"{u.Name} earned KILLER INSTINCT  (a multi-kill turn)", $"{u.Name} earned VENGEFUL  (a kill after a squadmate fell)", $"{u.Name} promoted to CAPTAIN  (learned CERTAIN SHOT)" });
+            _run.Squad[0].Scars.Add(Scar.BurnScarred); _run.Squad[1].Scars.Add(Scar.Vendetta);      // two REHAB chips to point at
+            _reportOpen = part[1] == "report"; if (!_reportOpen) { Resolve(); _run.BoonOffer.Clear(); }
+        }
     }
 }

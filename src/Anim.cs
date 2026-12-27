@@ -769,6 +769,7 @@ public class GrenadeAnim : Anim
         var hit = new System.Collections.Generic.List<Unit>();
         hit.AddRange(g.Players);
         hit.AddRange(g.Enemies);
+        string By() => Vision.Shows(Thrower) ? $"{Thrower.Name}'s FRAG" : "A FRAG";      // out of the dark: it does not say whose
         var wokePods = new System.Collections.Generic.HashSet<int>();
         foreach (var u in hit)
         {
@@ -797,14 +798,14 @@ public class GrenadeAnim : Anim
                 u.Hp = 0;
                 bool wasLastFoe = u.Team == Team.Enemy && g.AliveEnemies().Count <= 1;
                 bool shown = Vision.Shows(u);
-                g.KillUnit(u); g.LogFall(u, shown, $"{Thrower.Name}'s FRAG", dmg);
+                g.KillUnit(u); g.LogHurt(u, shown, By(), dmg);
                 if (Thrower.Team == Team.Player && u.Team == Team.Enemy && !u.Alive)
                 {
                     g.CreditKill(Thrower);
                     Audio.PlayStinger(wasLastFoe ? "lastkill" : "kill");
                 }
             }
-            else { g.MarkPlayerHurt(u); u.AddStatus(StatusKind.Burning, 2); }   // blast leaves them on fire
+            else { g.LogHurt(u, Vision.Shows(u), By(), dmg); g.MarkPlayerHurt(u); u.AddStatus(StatusKind.Burning, 2); }   // blast leaves them on fire
         }
         foreach (int pod in wokePods) g.ActivatePod(pod);   // the blast wakes survivors
 

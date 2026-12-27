@@ -1996,7 +1996,7 @@ public partial class Game
     /// land on a random survivor and now asks WHO first. `wide` also stages COMBAT TRIALS' third
     /// option, so the audit sees the widest, most crowded form of the card. Pins the offered perks
     /// (the roll is clock-seeded) so the shot is reproducible, exactly like DebugBarracksPerk.
-    public void DebugBonusPerk(bool wide = false)
+    public void DebugBonusPerk(bool wide = false, bool relay = false)
     {
         int widthWas = Run.PerkOfferWidth;
         Run.PerkOfferWidth = wide ? Run.PerkOfferWidthMax : 2;
@@ -2020,6 +2020,13 @@ public partial class Game
             off.RolledA = off.A; off.RolledB = off.B;
             if (wide) { off.C = Perk.Bandolier; off.HasC = true; off.RolledC = off.C; off.RolledHasC = true; }
             else { off.HasC = false; off.RolledHasC = false; }
+            // the longest words under the longest list of partners, on somebody who is a specialist of another line already
+            if (relay)
+            {
+                off.A = off.RolledA = UpIds.Relay; off.B = off.RolledB = UpIds.Brace; off.Unit.Ups.AddRange(new[] { UpId.HollowPoint, UpId.Adrenal, UpId.Executioner, UpId.Vanish, UpId.GiantSlayer, UpId.Tracer, UpId.ScanPulse });
+                foreach (var u in _run.Squad) if (u != off.Unit) u.Ups.Add(UpId.Tracer);
+                _run.Doctrines.Add(UpId.Fervor);
+            }
         }
         Run.PerkOfferWidth = widthWas;
         Phase = Phase.Barracks;
@@ -2297,6 +2304,15 @@ public partial class Game
         EndAchievements.Clear();
         if (!lose) { EndAchievements.Add("TURNING UP"); EndAchievements.Add("THE LONG WAR"); }   // HEAT3 + DEEP: both true of this staged run (3 KIA -> never FLAWLESS)
         Phase = lose ? Phase.Lose : Phase.Win;
+    }
+
+    /// The fullest end card a won act makes: six home with long ranks and traits, an act opened, three achievements, a heat rung.
+    public void DebugSummaryFull()
+    {
+        DebugSummary(); string[] names = { "KRESS", "VEGA", "BISHOP", "NOX", "GARNET", "FOX" }, cls = { "RANGER", "ASSAULT", "GUNNER", "SHARPSHOOTER", "CORPSMAN", "SHARPSHOOTER" };
+        while (_run.Squad.Count < 6) _run.Squad.Add(new Unit { Team = Team.Player, Hp = 8, MaxHp = 8, Aim = 70, Mobility = 7, Weapon = Weapon.Make(WeaponKind.Rifle) });
+        for (int i = 0; i < 6; i++) { var u = _run.Squad[i]; (u.Name, u.Cls, u.Rank, u.Kills, u.Nickname) = (names[i], cls[i], Math.Max(1, Run.Ranks.Length - 1 - i % 3), 5 + i * 4, i % 2 == 0 ? "NOMAD" : null); u.Traits.Clear(); u.Traits.Add(i % 2 == 0 ? Trait.IronWill : Trait.Killer); }
+        _run.Memorial.Clear(); _run.Intel = 14; EndReserve = 6; EndActOpened = 2; EndAchievements.Add("NO ONE LEFT");
     }
 
     /// Harness hook (screenshot only): paint sample status effects on soldiers/foes so
@@ -7035,6 +7051,8 @@ public partial class Game
                 Cfg.UiScale = ui;
                 scaleIdx = Array.IndexOf(Display.UiScaleLevels, ui);
                 foreach (var row in Upgrades.All) if (row.Kind is UpKind.Verb or UpKind.Spec && !Hud.SpecCardFits(row)) fails.Add($"choice card at x{ui}: {row.Name} runs into SELECT");
+                // FIELD TRAINING and PROMOTION: the frame grows with its longest card, and even the longest there is stays on the screen
+                foreach (var p in PerkDef.All) foreach (int cw in new[] { 300, 240 }) if (234 + Hud.PerkCardNeeds(p, null, null, cw, true) + 44 is var high && high > Cfg.ScreenH - 20) fails.Add($"perk card at x{ui}: {PerkDef.Name(p)} needs a frame of {high}");
                 string S = $"@{(int)(ui * 100)}%";
 
                 // ---- (A) the MID-RUN FIELD DOCTRINE card ------------------------------------
@@ -8401,6 +8419,7 @@ public partial class Game
         // row, and with the recipient row AND the COMBAT TRIALS third card (the widest form).
         new ScreenCase("BONUSPERK",      g => g.DebugBonusPerk()),
         new ScreenCase("BONUSPERK-WIDE", g => g.DebugBonusPerk(true)),
+        new ScreenCase("BONUSPERK-RELAY", g => g.DebugBonusPerk(false, true)),
         new ScreenCase("DEPLOYCARDS",  g => g.DebugDeployCards()),
         new ScreenCase("BOONOFFER",    g => g.DebugBoon()),
         new ScreenCase("EVENT",        g => g.DebugEvent()),
@@ -8409,6 +8428,7 @@ public partial class Game
         new ScreenCase("VETDRAFT",     g => g.DebugVetDraft()),
         new ScreenCase("WIN",          g => g.DebugSummary(false)),
         new ScreenCase("WIN-ACT",      g => { g.DebugSummary(false); g.EndActOpened = 2; g.EndAchievements.Add("FIRST BLOOD"); }),
+        new ScreenCase("WIN-SIX",      g => g.DebugSummaryFull()),
         new ScreenCase("LOSE",         g => g.DebugSummary(true)),
         new ScreenCase("KIA",          g => { g.StartMission(1); g.DebugKia(); }),
         new ScreenCase("WARROOM",      g => g.DebugWarRoom()),
@@ -9015,6 +9035,8 @@ public partial class Game
                 g.Update(1f / 60f);
                 if (g.Paused) fails.Add("autoplayUpdateOpenedCard");
             }
+
+            PressLegs(fails);       // Game.PressSelfTest.cs
 
             // ---- (E) THE FRONT DOOR — what the first screen SAYS, read at the draw call --------
             // Five contracts, each at all four shipped text sizes, with and without a save:
@@ -14722,7 +14744,7 @@ public partial class Game
             var a = MkU(Team.Player, 3, 5, 8); g.Players.Add(a); g.Selected = a;
             var d = MkU(Team.Enemy, 8, 5, kill ? 1 : 40); g.Enemies.Add(d);
             g.Enemies.Add(MkU(Team.Enemy, 12, 9, 8));           // never the last foe -> no kill-cam
-            g.Fx = new Fx(); g.HitStop = 0f;
+            g.Fx = new Fx(); g.HitStop = 0f; Stats.ClearLog();      // the log is capped: once full, a new line no longer makes it longer
             Audio.Spy = new List<(string id, float panX, bool foe)>();
             g.Enqueue(new ShotAnim(a, d, new ShotResult { Hit = true, Damage = kill ? 40 : 3 }, reaction: reaction), Team.Player);
             int announce = -1, impact = -1, end = -1;
