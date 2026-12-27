@@ -73,6 +73,22 @@ public partial class Game
                 Is(b.Alive && b.Downed && b.CarriedBy == null, "B:the carrier's fall took the body");
                 Is(g.Players.Where(p => p.Alive).GroupBy(p => (p.X, p.Y)).All(k => k.Count() == 1), "B:two on one tile");
             }
+            // (B2) where the body goes: never a narrow place, a fire or the far side of a wall while there is another tile, cover before the open, and on the
+            //      tile that is marked. The bots keep the rule they were measured with.
+            {
+                var u = Man(Team.Player, 5, 5); var b = Man(Team.Player, 5, 5); b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 2;
+                var g = Scene(u, b, Man(Team.Enemy, 16, 9)); u.Carrying = b; b.CarriedBy = u; g.Phase = Phase.PlayerTurn; g.Selected = u; g.EvacZone.Clear(); var gr = g.Grid;
+                g.Enemies[0].Alert = AlertLevel.Unaware; gr.Tiles[6, 4] = gr.Tiles[6, 6] = TileType.HighCover;                            // (6,5) is a gap one tile wide between two crates
+                g.AutoPlay = true; Is(g.LayTile(u, b) == (6, 5), $"B2:the bots' rule has moved, to {g.LayTile(u, b)}"); g.AutoPlay = false;
+                Is(g.LayTile(u, b) is { } t && t != (6, 5) && t.x is 4 or 5, $"B2:laid down in the gap or round the corner of a crate, at {g.LayTile(u, b)}");
+                gr.Tiles[3, 4] = gr.Tiles[4, 3] = TileType.HighCover; Is(g.LayTile(u, b) == (4, 4), $"B2:not in the corner of two crates, at {g.LayTile(u, b)}");
+                g.Enemies[0].Alert = AlertLevel.Alert; Is(g.LayTile(u, b) == (5, 4), $"B2:in the open to the hostile and not behind the crate, at {g.LayTile(u, b)}"); g.Enemies[0].Alert = AlertLevel.Unaware;
+                gr.Fire[4, 4] = 3; Is(g.LayTile(u, b) is { } f && f != (4, 4) && f != (6, 5), $"B2:into the fire, at {g.LayTile(u, b)}"); gr.Fire[4, 4] = 0;
+                Is(g.LayMark is { } m && (m.x, m.y) == (4, 4) && m.trouble == null, $"B2:marked {g.LayMark}");
+                g.DoAction("stabilize"); Is(u.Carrying == null && (b.X, b.Y) == (4, 4) && g.LayMark == null, $"B2:marked (4,4), laid down at {(b.X, b.Y)}");
+                u.Carrying = b; b.CarriedBy = u; for (int x = 4; x <= 6; x++) for (int y = 4; y <= 6; y++) if ((x, y) != (5, 5) && (x, y) != (6, 5)) gr.Tiles[x, y] = TileType.HighCover;
+                Is(g.LayMark is { x: 6, y: 5, trouble: "IN THE WAY" }, $"B2:only the gap is left, and the mark says {g.LayMark}");
+            }
             // (C) TRAVERSE: over one low block for a tile more, a ranger only, never high cover
             {
                 (int c, Unit u, Game g) Walk(string cls, TileType wall)

@@ -25,6 +25,7 @@ public partial class Game
     ///   peek<n>    a tower: the first soldier at the edge of a hole in that floor, a pod in sight on the floor below
     ///   chase<n>   a tower: the squad on that floor, a pod that knows it at the foot of the stair below, and the enemy turn begins
     ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet
+    ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -293,6 +294,8 @@ public partial class Game
                 View3D.Observe(this); break;
             }
             case "carry": if (HasLoot) Carrier = squad[0]; break;
+            case "body": { var b = squad[1]; b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 9; b.CarriedBy = squad[0]; squad[0].Carrying = b; StagePut(b, squad[0].X, squad[0].Y); break; }
+            case "freed": CaptiveLocked = false; break;
         }
     }
 }

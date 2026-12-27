@@ -22,6 +22,15 @@ public partial class Run
     /// Counts the offers still on the table too, but for `held`.
     bool TalentsFull(Unit u, PerkOffer held = null) => RankTrack && u.Perks.Count + PendingPerks.Count(o => o.Unit == u && o != held) >= TalentCap;
 
+    /// Why a soldier cannot train, for the card that asks who does. Null: they can.
+    public string WhyNoTraining(Unit u)
+    {
+        if (BonusPerkCandidates().Contains(u)) return null;
+        int owed = PendingPerks.Count(o => o.Unit == u);
+        return !TalentsFull(u) ? "Has learned every perk there is"
+            : owed > 0 ? $"{u.Perks.Count} perks and {owed} still to pick: {TalentCap} are the most a soldier can have" : $"Has {TalentCap} perks, the most a soldier can have";
+    }
+
     /// What reaching `rank` gives, in a word for the player; null = nothing.
     public static string RankGift(int rank, string cls) =>
         !RankTrack ? "perk" : rank switch

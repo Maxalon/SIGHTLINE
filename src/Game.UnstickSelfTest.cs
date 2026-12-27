@@ -216,7 +216,7 @@ public partial class Game
                 var g = Open(Objective.Sabotage); g.Enemies.Clear(); var s = g.Players[0]; var down = g.Players[1]; g.Players.RemoveAll(p => p != s && p != down); g.BotSearch = false;
                 for (int y = 0; y < g.Grid.H; y++) if (y != 12) for (int x = 21; x <= 24; x++) Crate(g, x, y);
                 g.SabotageSites.Clear(); g.SabotageBlown.Clear(); g.SabotageSites.Add((35, 12)); g.EvacOpen = false; Put(s, 21, 12); Put(down, 22, 12); down.Hp = 0; down.Downed = down.Stabilized = true; Util.Reseed(5);
-                for (int t = 0; t < 4 && !(s.X > 24 && s.Carrying == null); t++) { g._turnCount++; s.ActionsLeft = 2; for (int k = 0; k < 4 && s.ActionsLeft > 0; k++) { g.Phase = Phase.PlayerTurn; g.SmartStep(); Drain(g); } }
+                for (int t = 0; t < 4 && !(s.X > 24 && s.Carrying == null); t++) { g._turnCount++; s.ActionsLeft = 2; for (int k = 0; k < 4 && s.ActionsLeft > 0; k++) { g.Phase = Phase.PlayerTurn; g.AutoPlay = true; g.SmartStep(); g.AutoPlay = false; Drain(g); } }      // the bots' rule for where a body goes
                 return s.X > 24;
             });
             // a corridor between two walls: one site behind the right wall, whose door is at the bottom, one behind the left, whose door is at the top

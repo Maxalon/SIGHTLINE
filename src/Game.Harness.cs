@@ -8440,7 +8440,21 @@ public partial class Game
                                                FitStressSquad(g); }),
         new ScreenCase("WIN-WORST",     g => { g.DebugSummary(false); FitStressSquad(g); }),
         new ScreenCase("SHOP-WORST",    g => { g.DebugShop(); FitStressSquad(g); }),
+        // every row there is, on a squad whose gear works with most of it; then with nobody hurt, no money and no room for another perk
+        new ScreenCase("SHOP-GEAR1",    g => g.StageGearShop(0)),
+        new ScreenCase("SHOP-GEAR2",    g => g.StageGearShop(7)),
+        new ScreenCase("SHOP-GEAR3",    g => g.StageGearShop(14)),
+        new ScreenCase("SHOP-TRAINFULL",g => { g.StageGearShop(0); foreach (var u in g.RunState.Squad.Skip(1)) while (u.Perks.Count < Run.TalentCap) u.Perks.Add(PerkDef.All.First(p => !u.Perks.Contains(p))); g.Hand = new HandPiece { Shop = 2 }; g.ArmoryMode = true; }),
+        new ScreenCase("INTRO-SUPPORT", g => { SaveGame.ExistsPin = false; Display.TrainingSeen = true; g._metaLossStreak = Run.AssistMax; g.PendingHeat = 0; }),
     };
+
+    void StageGearShop(int from)
+    {
+        DebugShop(); int i = 0;
+        foreach (var u in _run.Squad) { u.Rank = 5; u.UtilGear[0] = i % 2 == 0 ? UpId.Incendiary : UpId.Frag; if (!u.Ups.Contains(UpId.IncRounds)) u.Ups.Add(i % 2 == 0 ? UpId.IncRounds : UpId.HollowPoint); i++; }
+        _run.Intel = from == 7 ? 3 : 60; if (from == 14) foreach (var u in _run.Squad) (u.Hp, u.Wound) = (u.MaxHp, 0);
+        _shopOfferCache = Enumerable.Range(0, ShopRows).Skip(from).Take(7).ToList(); if (from == 14) _shopOfferCache.InsertRange(0, new[] { 0, PrepItem });
+    }
 
     // ─── P28 — SIGHTLINE_TEMPLATEGATE: every authored arena still FITS the board ──────────────
     /// `Mission.TryApplyLayout` refuses a template whose dimensions do not match the grid, and

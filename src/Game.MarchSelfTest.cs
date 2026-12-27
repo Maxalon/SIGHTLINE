@@ -27,7 +27,9 @@ public partial class Game
             static void Look(Game g) { Vision.Stamp = g._turnCount; Vision.Refresh(g.Grid, g.Players); g.RefreshContacts(); }
             static void Frame(Game g) { g.Update(0.05f); Look(g); }
             // until nothing moves in the player's turn
-            void Settle(Game g, Action<Game> each = null) { for (int i = 0; i < 6000 && (i < 2 || g._anims.Count > 0 || g._walking || g.Phase == Phase.EnemyTurn); i++) { Frame(g); each?.Invoke(g); } }
+            void Settle(Game g, Action<Game> each = null) { for (int i = 0; i < 6000 && (i < 2 || g._anims.Count > 0 || g._walking || g.Phase == Phase.EnemyTurn); i++) { Frame(g); each?.Invoke(g); } Agree(g); }
+            // what the note says is on the picture too
+            void Agree(Game g) { if (g.Phase == Phase.PlayerTurn && g.MarchNote?.Contains("HOSTILE IN SIGHT") == true && !g.Enemies.Any(e => e.Alive && Vision.Shows(e))) Fail($"(b) HOSTILE IN SIGHT beside {g.FoeCountHud}"); }
             // the key, long after whatever has just stopped (the pauses against a key pressed twice are real seconds)
             static void Press(Game g) { g._walkEnd = g._armedAt = -9; g.RequestEndTurn(); }
             // the player's end of turn, whether it wants to be asked twice or not
@@ -260,8 +262,9 @@ public partial class Game
                 if (!g._orders.Values.Any(o => o.Squad && o.Goal == (20, 8))) Fail($"(b) the squad sent to where {p.Name} stands: {g._orders.Count} orders, '{g._marchNote}'");
             }
             {   // the whole squad sent into a wall: told why, and still asked where to
-                var g = Bare(1); g.Grid.Tiles[14, 8] = TileType.HighCover; Look(g); g.LastRefusal = null; g.SquadPicked = true; (g.HoverX, g.HoverY, g.HoverValid) = (14, 8, true);
-                if (!g.MarchClick(14, 8) || g.LastRefusal != "NOBODY CAN STAND THERE" || !g.SquadPicked || g._orders.Count > 0) Fail($"(b) the squad into a wall: '{g.LastRefusal}', {g._orders.Count} orders");
+                var g = Bare(1); g.Grid.Tiles[14, 8] = TileType.HighCover; Look(g); g.SquadPicked = true; (g.HoverX, g.HoverY, g.HoverValid) = (14, 8, true);
+                g.MarchHover(); if (g.MarchLine(14, 8)?.Contains("NOBODY CAN STAND THERE") != true) Fail($"(b) the squad pointed at a wall: the line at the pointer is '{g.MarchLine(14, 8)}'");
+                if (!g.MarchClick(14, 8) || g.MarchNote?.Contains("NOBODY CAN STAND THERE") != true || !g.SquadPicked || g._orders.Count > 0) Fail($"(b) the squad into a wall: '{g.MarchNote}', {g._orders.Count} orders");
             }
             {   // an order alone costs nothing, and Esc takes it back
                 var g = Bare(1); var was = g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)).ToList(); Send(g, (26, 8), all: false); Settle(g);
@@ -365,6 +368,8 @@ public partial class Game
                 if (!b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Plate, cam) != u || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != null) Fail($"(e) a soldier a floor below takes the pointer from the floor in view: away {b.Away}");
                 View3D.LookAt(1); cam = g.Cam3D; b = View3D.MarkerAt(g.Grid, u, cam); if (b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != u) Fail($"(e) a soldier on the floor in view cannot be pointed at: away {b.Away}, {View3D.OtherFloor(g, u)}");
             }
+
+            foreach (var t in MarchTellsTest(Stage, g => Alone(g), (g, to) => Send(g, to), g => Settle(g), Look)) Fail(t);
 
             // ── (d) how it ends
             {
