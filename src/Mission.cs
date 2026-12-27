@@ -2465,7 +2465,7 @@ public static partial class Mission
     /// Unstamped (SKIRMISH/DAILY-style paths): today's plain mission-keyed BREAKER/WARDEN exactly.
     static Unit MakeMidBoss(int n, int x, int y)
     {
-        Unit Mk(string name) => MakeHostile(name, "ELITE", WeaponKind.Lmg, 14 + n * 2, 68, 6, x, y);
+        Unit Mk(string name) => MakeHostile(name, "ELITE", WeaponKind.Lmg, 14 + n * 2 + Bosses.MidHp, 68, 6, x, y);
         return Combat.MissionFaction switch
         {
             Faction.Legion    => ArmRage(Mk("BREAKER")),    // the rush: burst it down before the frenzy
