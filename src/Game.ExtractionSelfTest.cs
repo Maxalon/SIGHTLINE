@@ -163,6 +163,7 @@ public partial class Game
                 foreach (var e in g.Enemies) { e.Hp = 0; e.Alive = false; }
                 g.CheckEnd();
                 if (g.Phase == Phase.PlayerTurn || g.Phase == Phase.Lose) fails.Add($"(H) every hostile dead did not end a big-board SABOTAGE ({g.Phase})");
+                if (!g._run.Report.Exists(s => s.StartsWith("FIELD CLEARED") && s.EndsWith($"0 of {g.SabotageSites.Count} charges set"))) fails.Add("(H) won with the charges unset and the report does not say why");
             }
 
             // ── (I) B2: no respawns on a big-board task mission; 18x11 keeps the clock's waves ──

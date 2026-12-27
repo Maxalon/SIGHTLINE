@@ -147,7 +147,7 @@ public partial class Game
             AnswerKind.Nest when e.Cls == "SNIPER" => Players.FirstOrDefault(p => LockHolds(e, p)) is { } t ? $"locked on {t.Name}: break the line or hit it" : "locks on to what it sees; the next shot does not miss",
             _ => null,
         };
-        return now == null ? Answers.Name(e.Answer) : $"{Answers.Name(e.Answer)}: {now}";
+        return now == null ? $"{Answers.Name(e.Answer)}: {Answers.Advice(e.Answer)}" : $"{Answers.Name(e.Answer)}: {now}";
     }
 
     /// Noise that carries: what the squad does that patrols come to. Said over the soldier, heard or not.

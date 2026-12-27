@@ -21530,3 +21530,53 @@ From the second round on they go to as many places as it takes to see every tile
 **A click on the roster row of a fallen soldier** dropped the aim and picked somebody else; now it does nothing (DOWNTEST).
 
 `mission.sav` of an older build is refused and that mission starts over (one new field); `save.json` loads as before. **Not checked:** nothing of this by hand.
+
+## ACT 2 IS LEVEL ENOUGH: THE NEW REFERENCE TABLE (2026-12-27, program item 7e, base `ca1c81f3`)
+
+**The table** (slots 500000 to 500159, n 160 a cell, wins in %; it replaces the one under "A LADDER TWO FLOORS HIGH"). Focus and random are the `search` bot with a planned and a random build. 95% is about +-4 to 8 points a cell.
+
+| heat | act 1 focus | random | greedy | act 2 focus | random | greedy |
+|---|---|---|---|---|---|---|
+| RECRUIT | 95.0 | 81.9 | 44.4 | 94.4 | 77.5 | 41.2 |
+| 0 | 82.5 | 70.0 | 20.0 | 84.4 | 70.0 | 25.0 |
+| 2 | 70.0 | 50.6 | 7.5 | 73.1 | 42.5 | 12.5 |
+| 4 | 68.8 | 33.8 | 5.6 | 63.8 | 33.1 | 8.8 |
+| 6 | 51.2 | 19.4 | 2.5 | 39.4 | 17.5 | 1.9 |
+| 8 | 14.4 | 4.4 | 0.6 | 16.9 | 3.8 | 0.0 |
+
+A plan beats luck by 10 to 35 points in every cell, and each of those gaps is larger than its own error.
+
+**Act 2 against act 1,** all six heats together, n 960 pairs a player: focus -1.7 +-3.4, random -2.6 +-3.4, greedy +1.5 +-2.6. The 1280 pairs on slots 900000 and up ("SAVES WERE RIGHT, STUNS WERE NOT", focus only) said about -5.
+So a good player may lose a few points in act 2 and nobody else does. It is the later act: no lever is moved. Heat 6 alone shows -11.9 +-10.0; one of 18 cells is expected to do that by chance, and the other slots gave -5 there.
+
+**One of the 5760 campaigns stood still** (act 2, heat 6, random, slot 500075): the bot. In a Sabotage the last soldier asked every turn anew which charge site is nearer, as the crow flies. The way to each led past the other, so he walked to and fro
+for 40 turns. Who has turned back twice now stays with one site (`Game.StayWith`, `SIGHTLINE_BOTSTAY=0`; UNSTICKTEST builds the place, and stands still without the rule).
+Three cells played again with it (480 campaigns): only that campaign differs, wins the same, so the table stands.
+
+## PLAYED BY HAND: EIGHT MISSIONS AND A ROOF (2026-12-27, base `46293198`)
+
+An agent played with real clicks and keys at 1280x800: act 1 on RECRUIT, missions 1 to 8 (all won, nobody died; missions 9 and 10 not played), the act 2 roof finale at heat 4 from an edited save (won in 17 turns, plus six turns
+of the second try), a tower STEAL, a quit and continue in the middle of a fight, setting a carried soldier down in a doorway. Not played: a tower RESCUE, a natural act 2 run. No sound, no real GPU.
+
+**Wrong, now right**
+- A task mission won by clearing the field said COMPLETE with the task undone. The report now says "FIELD CLEARED ... with 2 of 3 charges set" (EXTRACTIONTEST).
+- Roster cards slid away under the pointer and the click hit the board. They stand still while the pointer is over the strip. The card of a soldier who is done says NO ACTIONS LEFT instead of silently giving the next order to somebody else.
+- The HP number on a half-empty bar read 7/1 for 7/13: two inks. The victory screen left out two of six survivors: two columns. OFF VIEW stood over a soldier in plain sight.
+- Texts that said something false: a frag on a downed soldier (DOWNTEST), a shop slot called free that holds the free issue (GEARTEST), the name of a boss on the threat card (THREATTEST), the TEND, HUNKER, Wardens, VENGEFUL and squad-heal lines.
+- Overlaps: callsign and MARCH, camera chip and boons, scars in the training card, icons on the edge of small buttons.
+
+**The briefing** stays four words a second, 11 to 30 s, and a click on the objective line brings it back at any time (`Game.BriefAgain`, BRIEFTEST). Escape closes it and no longer opens the menu over it (SETTINGSTEST).
+
+**Made clearer after the report**
+- After a relay is cut the picture stays there for 1.6 s before the next soldier takes it (`Hud.HoldViewUntil`).
+- When the ward comes back, the log says how much of the blow it stopped (LADDERTEST). The relay's flag says LIFT COMES TWICE AS FAST, not "x2".
+- A second quick click where a hostile has just died is no longer a move order (`Hud.StrayClick`, half a second, 24 pixels).
+- A hack says "1/2: ONCE A TURN". A grey TEND, clicked, says why. A verb with a hostile behind it stays bright enough not to look switched off. The price of a quit no longer touches the line below it.
+- A spent soldier who carries somebody can be picked by the card to set them down, which was free but out of reach.
+
+Of these, the briefing was seen on screen with real clicks. The others were checked by a test where one is named, else only by reading the code.
+
+**What the play says about the rules** (nothing changed yet; ROADMAP): intel has no use from mission 4 on (36, 74, 161, 197) and a wound costs 6 of it, so three soldiers down cost almost nothing; at MASTER with the kill boons a whole squad gets
++4 damage and -2 taken; about 10 of the finale's 17 turns were six people on a one-at-a-time stair; missions 2 and 4 had no threat on RECRUIT. The best mission was the DEFEND, for the fight over the zone.
+
+`mission.sav` of an older build is refused and that mission starts over (a new field); `save.json` loads as before.

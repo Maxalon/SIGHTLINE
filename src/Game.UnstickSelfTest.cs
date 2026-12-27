@@ -11,7 +11,7 @@ public partial class Game
     public static string UnstickSelfTest()
     {
         var fails = new List<string>();
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, look0 = KeepLooking, medic0 = LoneMedic, cross0 = BotCross, flee0 = BotFlee, lift0 = BotLift, trail0 = BotTrail, cork0 = BotCork, vis0 = Vision.Enabled;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool room0 = LeashRoom, hold0 = HoldSearch, bot0 = BotUnstick, look0 = KeepLooking, medic0 = LoneMedic, cross0 = BotCross, flee0 = BotFlee, lift0 = BotLift, trail0 = BotTrail, cork0 = BotCork, stay0 = BotStay, vis0 = Vision.Enabled;
         Game Open(Objective obj)
         {
             var g = FixStage(42, 26, obj, 77, 4);
@@ -219,6 +219,15 @@ public partial class Game
                 for (int t = 0; t < 4 && !(s.X > 24 && s.Carrying == null); t++) { g._turnCount++; s.ActionsLeft = 2; for (int k = 0; k < 4 && s.ActionsLeft > 0; k++) { g.Phase = Phase.PlayerTurn; g.SmartStep(); Drain(g); } }
                 return s.X > 24;
             });
+            // a corridor between two walls: one site behind the right wall, whose door is at the bottom, one behind the left, whose door is at the top
+            Both("two charge sites, each on the way to the other", v => BotStay = v, stay0, () =>
+            {
+                var g = Open(Objective.Sabotage); g.Enemies.Clear(); var s = g.Players[0]; g.Players.RemoveAll(p => p != s); g.BotSearch = false;
+                for (int y = 0; y < g.Grid.H; y++) { if (y != g.Grid.H - 1) Crate(g, 20, y); if (y != 0) Crate(g, 16, y); }
+                g.SabotageSites.Clear(); g.SabotageBlown.Clear(); g.SabotageSites.Add((22, 3)); g.SabotageSites.Add((14, 20)); g.EvacOpen = false; Put(s, 18, 3); Util.Reseed(5);
+                for (int t = 0; t < 14 && g.SabotageBlown.Count == 0; t++) { g._turnCount++; s.ActionsLeft = 2; for (int k = 0; k < 4 && s.ActionsLeft > 0; k++) { g.Phase = Phase.PlayerTurn; g.SmartStep(); Drain(g); } }
+                return g.SabotageBlown.Count > 0;
+            });
             bool Past(bool wayRound)
             {
                 var g = Open(Objective.Eliminate); g.Enemies.Clear(); var s = g.Players[0]; var down = g.Players[1]; g.Players.RemoveAll(p => p != s && p != down); g.BotFog = true;
@@ -241,8 +250,8 @@ public partial class Game
                 g._turnCount += 3; return g.Dawdling(s, 40, 0);
             });
         }
-        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; KeepLooking = look0; LoneMedic = medic0; BotCross = cross0; BotFlee = flee0; BotLift = lift0; BotTrail = trail0; BotCork = cork0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
-        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, a corner, a soldier lying there, a place shut off by their own, a last medic, two late hunters, the squad in the entrance, the last free tile, a scout who turns back, a scout at a crack, a soldier under a BOMBARD, a body in the doorway, the same with a doorway behind it, a scout behind the fallen with a way round and without, a pacing march; each stands still without its rule)"
+        finally { Cfg.SetBoard(w0, h0, t0); LeashRoom = room0; HoldSearch = hold0; BotUnstick = bot0; KeepLooking = look0; LoneMedic = medic0; BotCross = cross0; BotFlee = flee0; BotLift = lift0; BotTrail = trail0; BotCork = cork0; BotStay = stay0; Vision.Enabled = vis0; Combat.EndMission(null); Util.Reseed(0); }
+        return fails.Count == 0 ? "UNSTICKTEST: PASS (captive in a doorway, the same with a hostile in the next, a walled-in spearhead, watcher near and far, a hidden defender, a corner, a soldier lying there, a place shut off by their own, a last medic, two late hunters, the squad in the entrance, the last free tile, a scout who turns back, a scout at a crack, a soldier under a BOMBARD, a body in the doorway, the same with a doorway behind it, a scout behind the fallen with a way round and without, two charge sites each on the way to the other, a pacing march; each stands still without its rule)"
                                 : "UNSTICKTEST: FAIL " + string.Join(" | ", fails);
     }
 }
