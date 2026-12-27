@@ -3614,6 +3614,7 @@ public partial class Game
         if (sol.DownedTurns != DownedTimerTurns) fails.Add($"a:timer={sol.DownedTurns}");
         if (sol.ActionsLeft != 0)       fails.Add("a:actions");
         if (sol.DownedByCls != "GRUNT") fails.Add($"a:cause={sol.DownedByCls}");
+        if (FragWord(sol).Contains("OF 0")) fails.Add($"a:fragOnADownedBody={FragWord(sol)}");
         if (_run.Fallen.Count != f0)    fails.Add("a:fallenBumped");
         if (_run.Memorial.Count != m0)  fails.Add("a:memorialBumped");
         if (_missionKia.Count != k0)    fails.Add("a:kiaBumped");
@@ -6194,6 +6195,7 @@ public partial class Game
         }
         if (c0.BestHit != wantBest) fails.Add($"bestHit={c0.BestHit} want {wantBest}");
         if (c0.WorstCls != wantCls) fails.Add($"worstCls={c0.WorstCls} want {wantCls}");
+        { var top = new[] { a1, a2, a3 }.First(e => e.Cls == wantCls); string was = top.Name; top.Name = "SIEGELORD"; Rebuild(); if (Threat[5, 5].WorstName != "SIEGELORD") fails.Add($"worstName={Threat[5, 5].WorstName} on a named body"); top.Name = was; Rebuild(); }
         if (MathF.Abs(c0.ExpDmg - wantExp) > 0.01f) fails.Add($"expDmg={c0.ExpDmg:0.###} want {wantExp:0.###}");
         if (wantBest <= 0) fails.Add("vacuousBestHit");         // guard: the scene must actually produce shots
         if (wantExp <= 0f) fails.Add("vacuousExpDmg");
