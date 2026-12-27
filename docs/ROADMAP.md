@@ -73,14 +73,15 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             one pick no longer makes a squad of masters (DEVLOG "A LINE IS HALF YOUR OWN"): about 6 points harder overall, 10 to 12 for a careless
             player on RECRUIT, 13 for a plan in act 2 at heat 4. Win rates written before 2026-12-27 are that much too high. Next, by weight:
             (the queue on the
-            stairs came from the march, not the stairs, and is mended: DEVLOG "THE FOREMOST GO FIRST".) **KILL owns 6 doctrines**, so nearly every late master is a KILL master. The small faults of the hand play are
+            stairs came from the march, not the stairs, and is mended: DEVLOG "THE FOREMOST GO FIRST".) WATCH and ARMOR are plans beside KILL now (DEVLOG
+            "MORE THAN ONE LINE"), 4 points easier overall; ARMOR is the strongest plan and may need a look. The small faults of the hand play are
             mended (DEVLOG "SMALL FAULTS"). A whole RECRUIT run
-            is played by hand and won without a loss (DEVLOG "A WHOLE RUN BY HAND"): from mission 4 kills give back too many actions, the bosses are harmless,
+            is played by hand and won without a loss (DEVLOG "A WHOLE RUN BY HAND"): from mission 4 whole contacts die before they act, the bosses are harmless,
             medics take wounds away before they cost anything. Not yet by hand: a tower RESCUE, a natural act 2 run.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.
-      Left: the WATCH plan is weak, not badly played (46% against 67% for KILL at heat 4): its line needs something to do on the
+      Left: the WATCH plan was weak (46% against 67% for KILL at heat 4), 47 against 55% since DEVLOG "MORE THAN ONE LINE". Its line needed something to do on the
       squad's own turn; on a cleared board without a clock a corpsman can heal the squad for free; bots rarely
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card
       is wide with two pods; GARRISONTEST's depth sits on its limit since the late campaign changed (0.363 against 0.36); POWERTEST needs
