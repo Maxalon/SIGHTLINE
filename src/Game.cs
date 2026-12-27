@@ -2716,7 +2716,7 @@ public partial class Game
                            // carried, so a rung can be split by ROOM. Pure reads; no draw.
                            Biome != null ? Biome.Name : "", CountGroundTiles());
         TeleMissionBegin();
-        Stats.RecordSynergies(_run); LineTele.MissionBegins(_run, Players);
+        Stats.RecordSynergies(_run); LineTele.MissionBegins(_run, Players); BossTele.MissionBegins(_run, Enemies);
         // FUL-7: the PATCH per-presence denominator (corpsman enters via backfill only)
         if (Players.Any(p => p.Alive && !p.IsVip && p.Ability == AbilityKind.Heal))
             Stats.RecordCorpsmanFielded();
@@ -2988,7 +2988,7 @@ public partial class Game
             if (!p.Alive || !p.Downed || p.IsVip) continue;
             if (failed != null) { LeaveBehind(p); continue; }      // nobody holds the field for the wounded
             p.Downed = false; p.Stabilized = false; p.DownedTurns = 0;
-            p.Hp = 1;
+            p.Hp = 1; BossTele.Stood(p, "recovered");
             p.Wound = Wounds.Down;
             p.WasNearDeath = true;
             Stats.RecordDownRecovered();
@@ -3023,6 +3023,7 @@ public partial class Game
         if (failed == null) PayMissionXp(); else PayNothing();
         _run.LastFailed = failed != null;
         _run.DebriefSurvivors(cardFullHeal);
+        BossTele.Home(_run, Players);
         Stats.RecordRoster(_run.Squad, _run.Mission);
         if (finished) Stats.EndRun(true, _run.Mission, "", _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
 
@@ -4395,6 +4396,7 @@ public partial class Game
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
             // EnvDamage = the single source-less-damage helper (FX + kill/near-death). No kill-credit
             // to a player — this is enemy artillery (consistent with a fire-cooked barrel crediting no one).
+            BossTele.Blast(src, u, Math.Max(1, dmg));
             EnvDamage(u, Math.Max(1, dmg), "STRIKE", Pal.RGBA(255, 160, 90));
         }
         foreach (int pod in wokePods) ActivatePod(pod);
@@ -7284,7 +7286,7 @@ public partial class Game
                     ally.ActionsLeft = 0;                       // up, but they act next turn
                     u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft -= 1;
                     Stats.RecordAction("PATCH");                // the FUL-5 PATCH counter
-                    Stats.RecordDownRevived();                  // FUL-7 telemetry: a save, not a KIA
+                    BossTele.Stood(ally, u.HasSpec(Spec.FieldSurgeon) ? "surgeon" : "patch"); Stats.RecordDownRevived();                  // FUL-7 telemetry: a save, not a KIA
                     XpAct(u);
                     if (u.HasSpec(Spec.FieldSurgeon))
                     {
@@ -7538,7 +7540,7 @@ public partial class Game
         EnemyThink();                                            // contact reports, search, stand down
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
-        foreach (var e in Enemies) if (e.Alive) { BeginEnemyUnitTurn(e); TickStatuses(e); }
+        foreach (var e in Enemies) if (e.Alive) { if (e.Active && !WardIdles(e)) BossTele.Turn(e, e.Routed > 0); BeginEnemyUnitTurn(e); TickStatuses(e); }
         _aiUnits = AliveEnemies().Where(e => e.Active && !WardIdles(e)).ToList();  // dormant/suspicious pods don't act
         // UNDERTOW W4 — sequenced coordination: act SETUP verbs before FINISHERS. A SAPPER breach or a
         // STRIKER/adjacent shove EXPOSES a soldier; ordering those units first lets the incremental focus

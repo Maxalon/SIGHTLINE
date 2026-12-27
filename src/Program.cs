@@ -255,6 +255,7 @@ public static class Program
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSTELE") == "1") BossTele.On = true;          // src/BossTele.cs
         // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_XP") is { Length: > 0 } xpMode)
         {

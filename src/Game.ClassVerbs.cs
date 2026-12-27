@@ -717,7 +717,7 @@ public partial class Game
     {
         if (p.CarriedBy is { } bearer) SetDown(bearer);
         p.Downed = false; p.Stabilized = false; p.DownedTurns = 0; p.Hp = Math.Min(p.MaxHp, Math.Max(1, hp)); p.ActionsLeft = 0;
-        Stats.RecordDownRevived();
+        Stats.RecordDownRevived(); BossTele.Stood(p, "triage");
     }
 
     void IssueTriage(Unit u)

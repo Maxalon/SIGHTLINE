@@ -123,7 +123,7 @@ public static class MissionState
     static readonly (string Why, string Names)[] Outside =
     {
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
-        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele Crash Ship"),
+        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele BossTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
         ("where the mouse and the keys come from", "Inp Monkey"),
         ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),
