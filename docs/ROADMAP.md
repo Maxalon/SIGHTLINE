@@ -66,15 +66,15 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. Act 2's finale is
             level with act 1's at the top: a cut relay shocks, two guards at most hold the relays (TOWER 19, DEVLOG "THE ROOF AT THE TOP"); nobody
             has played it by hand. The three starting slots that
-            still got stuck are mended, a bot fault (DEVLOG "A BODY IN THE WAY"). Left: [E] lays a carried body on a tile of its own choice, a doorway too.
+            still got stuck are mended, a bot fault (DEVLOG "A BODY IN THE WAY"). [E] now marks where it lays a carried body.
             Small things by hand: the camera glides once by itself.
             Eight missions of act 1 on RECRUIT and the roof finale are played by hand (DEVLOG "PLAYED BY HAND"). Wounds and late intel are a
             decision now (DEVLOG "A WOUND IS A DECISION"); a run by hand with them is still owed, and heat 4 is about 5 points harder, so the reference table is that much off there. Doctrines are now at most half of a line, so
             one pick no longer makes a squad of masters (DEVLOG "A LINE IS HALF YOUR OWN"): about 6 points harder overall, 10 to 12 for a careless
             player on RECRUIT, 13 for a plan in act 2 at heat 4. Win rates written before 2026-12-27 are that much too high. Next, by weight:
             (the queue on the
-            stairs came from the march, not the stairs, and is mended: DEVLOG "THE FOREMOST GO FIRST".) **KILL owns 6 doctrines**, so nearly every late master is a KILL master. Small: a tile clicked in whole-squad mode that is cover says nothing, NEW CONTACT is drawn over
-            MARCH STOPPED, HOSTILE IN SIGHT can stand beside 0 contacts. Not yet by hand: a tower RESCUE, missions 9 and 10, a natural act 2 run.
+            stairs came from the march, not the stairs, and is mended: DEVLOG "THE FOREMOST GO FIRST".) **KILL owns 6 doctrines**, so nearly every late master is a KILL master. The small faults of the hand play are
+            mended (DEVLOG "SMALL FAULTS"). Not yet by hand: a tower RESCUE, missions 9 and 10, a natural act 2 run.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.

@@ -21647,3 +21647,15 @@ A squad that then stands still for two hostile turns loses the same on the roof 
 **Not known.** The effect on a person's win rate, and the roof fight itself by hand with this rule.
 
 **The random-input tool** called a save wrong that was right: a barracks visit is saved once, as it begins, and a quit starts it again. The tool now compares with the start of the visit.
+
+## SMALL FAULTS (2026-12-27, base `0c2b3aa6`)
+
+What people met while playing by hand. No balance change; bots play as before (autoplay on seeds 11 to 13 is the same).
+- **WHOLE SQUAD on cover** says NO MARCH, NOBODY CAN STAND THERE under the pointer, and the click leaves a note that stays. A banner now starts below the march's note, not on top of it.
+- **HOSTILE IN SIGHT beside 0 contacts:** the count was right. The hostile was seen halfway along a walk that ran to its end; the note then says they were seen on the way and are out of sight again, with the floor they were seen on.
+- **[E] with a body** marks its tile on the board. It picks the extraction zone, else cover out of seen hostiles' sight; doorways, stairs, one-wide gaps, fire, vents and shell zones only when nothing else is free, and then the mark says so. Bots keep the old choice, with which their win rates were measured.
+- **A march with a freed captive** stopped nearly every turn because each HOSTILE INBOUND took the orders away. The first arrival from a side stops it, later ones from there only show the banner. An arrival on the squad's own floor and every hostile in sight still stop it.
+- **Barracks:** the map's tooltip stands above the map; a soldier who cannot train says why; requisition cards have two rows for what an item does; FIELD SUPPORT and FIELD TRAINING stay inside their frames at 120%; the XP row says "task", which fits, not "objectiv…".
+
+Tests: MARCHTEST (`Game.MarchTellsTest.cs`), VERBTEST B2, HEIGHTTEST, FITTEST with five new screens. The "seen on the way" note and the march with a freed captive were checked by test only, not met in play.
+**Left:** "WOUN…" in LOADOUT names; the last footer line and the scars on FIELD TRAINING; at 120% the title's tagline touches the difficulty card.
