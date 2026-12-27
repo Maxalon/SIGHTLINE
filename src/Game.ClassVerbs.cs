@@ -279,7 +279,7 @@ public partial class Game
     void IssueRunAndGun(Unit u)
     {
         if (!VerbReady(u, UpId.RunAndGun) || !_refundedThisTurn.Add(u)) return;
-        u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1); u.OneShot = true;
+        u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1); u.OneShot = true; LineTele.Refund(u, "RNG");
         SpendVerb(u, UpId.RunAndGun, 0);
         Fx.PopText(u.Pos + new Vector2(0, -60), "RUN & GUN", Pal.Accent, 20f);
         Fx.Shockwave(u.Pos, Pal.Accent, 26f, 8f, 3f, 0.8f, 0.3f);      // drawn inward: wound up
@@ -546,7 +546,7 @@ public partial class Game
     {
         if (!SurgeOk(u, p)) return;
         _refundedThisTurn.Add(p);               // it is their one bonus action of the turn
-        SpendVerb(u, UpId.Surge, 1);
+        SpendVerb(u, UpId.Surge, 1); LineTele.Refund(p, "SUR");
         p.ActionsLeft = Math.Min(3, p.ActionsLeft + 1);
         p.FiredThisTurn = false; p.ThrewThisTurn = false; p.OneShot = false;
         Fx.PopText(p.Pos + new Vector2(0, -60), "+1 ACTION", Pal.Good, 20f);
@@ -592,7 +592,7 @@ public partial class Game
 
     void FuryKill(Unit u)
     {
-        u.Fury--; u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1);
+        LineTele.Refund(u, "FUR"); u.Fury--; u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1);
         u.FiredThisTurn = u.ThrewThisTurn = u.OneShot = false;
         Fx.PopText(u.Pos + new Vector2(0, -60), u.Fury > 0 ? $"AGAIN: {u.Fury} LEFT" : "LAST ONE", Pal.Accent, 20f);
         Fx.Shockwave(u.Pos, Pal.Accent, 40f, 6f, 4f, 0.8f, 0.3f);

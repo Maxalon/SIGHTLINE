@@ -76,7 +76,7 @@ public static class MissionState
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
         (typeof(Game), "table",
-            "Around TargetVerbs ForcedVerbs Plan ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
+            "Around TargetVerbs ForcedVerbs Plan PlanLine ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass "
@@ -103,7 +103,7 @@ public static class MissionState
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir SnapSecond _slot"),
         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
-        (typeof(Upgrades), "table or lever", "All _byId _off Off Out"),
+        (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off Off Out DocLines HoldLines"),
         (typeof(Gear), "table or lever", "All Slots"),
         (typeof(Synergy), "table or lever", "All Lead"),
         (typeof(Specialist), "lever or table", "On Half Need Damage Armor Title _spread"),

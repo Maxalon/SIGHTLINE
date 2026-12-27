@@ -166,7 +166,7 @@ public static class Upgrades
             Classes: "SHARPSHOOTER", Flavour: "Nothing crosses your lane and lives.", Mods: new[] { M(Stat.ReactAim, Unit.GuardianReactAim, Cond.Reaction, UpId.Guardian), M(Stat.Crit, Unit.GuardianReactCrit, Cond.Reaction, UpId.Guardian) }),
         new(UpId.Headhunter, UpKind.Spec, "HHT", "HEADHUNTER", "your MARK also paints the foe for squad-wide +crit (not just +aim)", Tag.Mark | Tag.Kill,
             Classes: "SHARPSHOOTER", Flavour: "Paint the target. The squad does the rest.", Rule: "the mark paints for crit"),
-        new(UpId.AreaDenial, UpKind.Spec, "ADN", "AREA DENIAL", "SUPPRESSING FIRE pins a wider 5x5 footprint (denies a whole zone)", Tag.Pin,
+        new(UpId.AreaDenial, UpKind.Spec, "ADN", "AREA DENIAL", "SUPPRESSING FIRE pins a wider 5x5 footprint (denies a whole zone)", Tag.Pin | Tag.Watch,
             Classes: "GUNNER", Flavour: "Own the ground. Make them flinch.", Mods: new[] { M(Stat.PinRadius, 1) }),
         new(UpId.Anchor, UpKind.Spec, "ANC", "ANCHOR", "+2 innate armor, but SUPPRESSING FIRE pins only the single target (no splash)", Tag.Armor | Tag.Still,
             Classes: "GUNNER", Flavour: "The anchor that doesn't break.", Mods: new[] { M(Stat.Armor, Combat.SpecArmor), M(Stat.PinRadius, -1) }),
@@ -188,7 +188,7 @@ public static class Upgrades
             Cost: WeaponModDef.HollowCost, Mods: new[] { M(Stat.WeaponCrit, WeaponModDef.HollowCrit), M(Stat.Damage, WeaponModDef.HollowDmg) }),
         new(UpId.Stabilizer, UpKind.Mod, "STB", "STABILIZER", $"+{WeaponModDef.StabilizerAim} aim, +{WeaponModDef.StabilizerRange} range", Tag.Long,
             Cost: WeaponModDef.StabilizerCost, Mods: new[] { M(Stat.WeaponAim, WeaponModDef.StabilizerAim), M(Stat.Range, WeaponModDef.StabilizerRange) }),
-        new(UpId.Bipod, UpKind.Mod, "BPD", "BIPOD", $"+{WeaponModDef.BipodAim} aim while this soldier hasn't moved this turn", Tag.Still,
+        new(UpId.Bipod, UpKind.Mod, "BPD", "BIPOD", $"+{WeaponModDef.BipodAim} aim while this soldier hasn't moved this turn", Tag.Still | Tag.Watch,
             Cost: WeaponModDef.BipodCost, Mods: new[] { M(Stat.Aim, WeaponModDef.BipodAim, Cond.Unmoved) }),
         new(UpId.Suppressor, UpKind.Mod, "SUP", "SUPPRESSOR", "Ambush shots wake only the target's pod, not every pod in sight", Tag.Stealth,
             Cost: WeaponModDef.SuppressorCost, Rule: "ambush wakes one pod (Game.BreakConcealment)"),
@@ -204,23 +204,23 @@ public static class Upgrades
             Mods: new[] { Q(Stat.Armor, 1) }),
         new(UpId.Grenadier, UpKind.Doctrine, "GRN", "GRENADIER", "A kill gives the killer their frag back (once a turn)", Tag.Blast | Tag.Kill,
             Hook: Hook.Kill, On: Game.UpGrenadier),
-        new(UpId.Scavenger, UpKind.Doctrine, "SCV", "SCAVENGER", "A kill heals the killer +2 HP", Tag.Kill | Tag.Heal,
+        new(UpId.Scavenger, UpKind.Doctrine, "SCV", "SCAVENGER", "A kill heals the killer +2 HP", Tag.Heal | Tag.Armor,
             Hook: Hook.Kill, On: Game.UpScavenger),
-        new(UpId.Adrenaline, UpKind.Doctrine, "ADR", "ADRENALINE", "A kill grants the killer +1 action (once/turn)", Tag.Kill,
+        new(UpId.Adrenaline, UpKind.Doctrine, "ADR", "ADRENALINE", "A kill grants the killer +1 action (once/turn)", Tag.Kill | Tag.Move,
             Hook: Hook.Kill, On: Game.UpAdrenaline),
-        new(UpId.Venom, UpKind.Doctrine, "VNM", "VENOM", "Your hits make the target bleed", Tag.Bleed,
+        new(UpId.Venom, UpKind.Doctrine, "VNM", "VENOM", "Your hits make the target bleed: 1 HP for every tile it moves", Tag.Bleed | Tag.Watch,
             Hook: Hook.Hit, On: Game.UpVenom),
-        new(UpId.Ghost, UpKind.Doctrine, "GHO", "GHOST", "Moving near foes never breaks concealment", Tag.Stealth,
+        new(UpId.Ghost, UpKind.Doctrine, "GHO", "GHOST", "Moving near foes never breaks concealment", Tag.Stealth | Tag.Move,
             Rule: "proximity never breaks concealment"),
         new(UpId.RapidDeploy, UpKind.Doctrine, "RPD", "RAPID DEPLOY", "Deploy one extra soldier all run", Tag.None,
             Mods: new[] { Q(Stat.DeploySlots, 1) }),
         new(UpId.ShockDoctrine, UpKind.Doctrine, "SHK", "SHOCK DOCTRINE", "BRACE: the staggering overwatch hits at full damage", Tag.Watch,
             Rule: "Combat.BraceFullDamage"),
-        new(UpId.Terror, UpKind.Doctrine, "TRR", "TERROR", "Broken enemies stay broken 2 turns longer", Tag.Kill,
+        new(UpId.Terror, UpKind.Doctrine, "TRR", "TERROR", "Broken enemies stay broken 2 turns longer", Tag.Pin,
             Mods: new[] { Q(Stat.RoutTurns, Game.TerrorRoutBonus) }),
         new(UpId.FieldDrills, UpKind.Doctrine, "FDR", "FIELD DRILLS", "The whole squad hops low cover as a RANGER does, and carries the wounded at full speed", Tag.Move,
             Mods: new[] { Q(Stat.FieldCraft, 1) }, Rule: "Game.CanTraverse, Unit.MoveBudget"),
-        new(UpId.Pyromaniacs, UpKind.Doctrine, "PYR", "PYROMANIACS", "Your fire burns 2 turns longer; the squad never catches fire", Tag.Burn,
+        new(UpId.Pyromaniacs, UpKind.Doctrine, "PYR", "PYROMANIACS", "Your fire burns 2 turns longer; the squad never catches fire", Tag.Burn | Tag.Armor,
             Mods: new[] { Q(Stat.FireTurns, 2) }, Rule: "the squad never burns (Unit.AddStatus)"),
         new(UpId.FieldStores, UpKind.Doctrine, "FST", "FIELD STORES", "Utility items carry 2 charges per mission", Tag.Blast,
             Mods: new[] { Q(Stat.ItemCharges, 1) }),
@@ -281,7 +281,7 @@ public static class Upgrades
             Mods: new[] { M(Stat.ShotDamage, 2, Cond.TargetBurning) }),
         new(UpId.Relay, UpKind.Talent, "RLY", "RELAY", "when a marked foe dies, the mark jumps to the nearest foe this soldier sees", Tag.Mark,
             Rule: "Game.RelayMark"),
-        new(UpId.LeadStorm, UpKind.Talent, "LDS", "LEAD STORM", "your hits pin the foe and every foe within 2 tiles of it: -30 aim, no dash", Tag.Pin,
+        new(UpId.LeadStorm, UpKind.Talent, "LDS", "LEAD STORM", "your hits pin the foe and every foe within 2 tiles of it: -30 aim, no dash", Tag.Pin | Tag.Watch,
             Hook: Hook.Hit, On: Game.UpLeadStorm),
         new(UpId.Vanish, UpKind.Talent, "VNS", "VANISH", "a kill from ambush or from a flank hides you, and your next shot is an ambush", Tag.Stealth | Tag.Kill,
             Hook: Hook.Kill, On: Game.UpVanish),
@@ -321,6 +321,39 @@ public static class Upgrades
     static readonly Up[] _byId = Index();
     static Up[] Index() { var t = new Up[512]; foreach (var u in All) t[(int)u.Id] = u; return t; }
     public static Up Of(UpId id) => (int)id < _byId.Length ? _byId[(int)id] : null;
+
+    // ---- which line a row belongs to ----
+    // KILL had six doctrines and was the one line worth building. Two levers, one restore flag each (Program.cs):
+    //   DOCLINES   a doctrine belongs to the line it helps: what heals or protects is ARMOR, what breaks a foe is PIN, what bleeds a mover is WATCH, what gives a step is MOVE
+    //   HOLDLINES  a gun that pins or that fires better from where it stands is WATCH too, so that line has something to do on the squad's own turn
+    public static bool DocLines = true;       // set with SetLines, never alone
+    public static bool HoldLines = true;
+    static readonly (UpId Id, Tag Was)[] _docWas = { (UpId.Scavenger, Tag.Kill | Tag.Heal), (UpId.Terror, Tag.Kill), (UpId.Venom, Tag.Bleed), (UpId.Pyromaniacs, Tag.Burn), (UpId.Adrenaline, Tag.Kill), (UpId.Ghost, Tag.Stealth) };
+    static readonly (UpId Id, Tag Was)[] _holdWas = { (UpId.Bipod, Tag.Still), (UpId.AreaDenial, Tag.Pin), (UpId.LeadStorm, Tag.Pin) };
+    static readonly Up[] _shipped = Index();
+    public static void SetLines(bool doc, bool hold)
+    {
+        foreach (var (id, was) in _docWas) SetTags(id, doc ? _shipped[(int)id].Tags : was);
+        foreach (var (id, was) in _holdWas) SetTags(id, hold ? _shipped[(int)id].Tags : was);
+        (DocLines, HoldLines) = (doc, hold);
+    }
+    /// Give a row other tags. The table, the count on the soldier and the cards all read the same row.
+    public static void SetTags(UpId id, Tag t)
+    {
+        int at = Array.FindIndex(All, u => u.Id == id);
+        _byId[(int)id] = All[at] = All[at] with { Tags = t }; Specialist.Recount(id);
+    }
+    /// "CODE=KILL+HEAL,CODE=..." to price another table (SIGHTLINE_LINETAGS). Null, or what was wrong.
+    public static string ReadTags(string list)
+    {
+        foreach (var raw in list.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var f = raw.Split('='); var id = Read(f[0], out string bad); if (bad != null || f.Length != 2) return bad ?? $"'{raw}' is not CODE=LINE+LINE";
+            Tag t = Tag.None; foreach (var n in f[1].Split('+')) { if (!Enum.TryParse(n, true, out Tag one)) return $"'{n}' is no line"; t |= one; }
+            SetTags(id[0], t);
+        }
+        return null;
+    }
 
     // ---- SIGHTLINE_UPOFF: rows that are taken, shown and saved as usual but do nothing ----
     static readonly bool[] _off = new bool[512];
