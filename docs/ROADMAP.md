@@ -74,10 +74,11 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             player on RECRUIT, 13 for a plan in act 2 at heat 4. Win rates written before 2026-12-27 are that much too high. Next, by weight:
             (the queue on the
             stairs came from the march, not the stairs, and is mended: DEVLOG "THE FOREMOST GO FIRST".) WATCH and ARMOR are plans beside KILL now (DEVLOG
-            "MORE THAN ONE LINE"), 4 points easier overall; ARMOR is the strongest plan and may need a look. The small faults of the hand play are
+            "MORE THAN ONE LINE"); ARMOR is the strongest plan and may need a look. The small faults of the hand play are
             mended (DEVLOG "SMALL FAULTS"). A whole RECRUIT run
-            is played by hand and won without a loss (DEVLOG "A WHOLE RUN BY HAND"): from mission 4 whole contacts die before they act, the bosses are harmless,
-            medics take wounds away before they cost anything. Not yet by hand: a tower RESCUE, a natural act 2 run.
+            is played by hand and won without a loss (DEVLOG "A WHOLE RUN BY HAND"): from mission 4 whole contacts die before they act. The
+            harmless final boss and the wounds that medics took away are mended (DEVLOG "BOSSES THAT HOLD, WOUNDS THAT STAY"); mid-bosses
+            are still soft against a good squad. Not yet by hand: the new bosses, a tower RESCUE, a natural act 2 run.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.

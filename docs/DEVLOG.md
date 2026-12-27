@@ -21717,3 +21717,33 @@ What a player sees is several soldiers getting one each. A limit for the whole s
 **Dropped:** four doctrines off KILL with little given back (random -12.5 +-6.9); a watch that never fired lending its bonus to the next shot (0.0 +-6.0). A second line does not pay: many pieces carry two tags now.
 
 `SIGHTLINE_BOTPLAN=LINE:WATCH` plans a line, `SIGHTLINE_LINETAGS=CODE=KILL+HEAL,...` prices another table, `SIGHTLINE_LINETELE=1` prints offers, refunds and contacts wiped before they acted. Not played by hand.
+
+## BOSSES THAT HOLD, WOUNDS THAT STAY (2026-12-27, base `3449d1e3`, measured again on top of "MORE THAN ONE LINE")
+
+**What was wrong.** Act 1's final boss was broken on entry in 14 to 46% of fights and did 3 damage or less in its life in 28 to 74% of them (all cells but act 2, whose bosses were fine). Whoever was stood up in the field and patched above half HP came home with no wound at all: FIELD SURGEON 29 to 67% of its cases, PATCH 25 to 75%.
+Downs that nobody treats always kept theirs, and those are 86 to 97%, so bots hardly feel this; a person with a medic does.
+
+**The change** (`src/Bosses.cs`, `Wounds.Ease`, BOSSTEST)
+- A named boss never breaks with its pod; the board says UNSHAKEN. `SIGHTLINE_BOSSNERVE=0`.
+- Armor cannot take a hit of its gun, frag or strike below 3. `SIGHTLINE_BOSSFLOOR=n`, 0 off.
+- Whoever went down comes home wounded, whoever stood them up. A FIELD SURGEON's patch does what a mission of rest does, once a mission for each wound (3 to 1). `SIGHTLINE_DOWNSTAYS=0`.
+
+**Final boss, focus squad** (slots 660000, n 160 a cell, off to on): damage RECRUIT 4.5 to 7.7, heat 0 4.9 to 7.5, heat 4 4.7 to 7.3, act 2 10.4 to 14.0; harmless 44 to 19%, 35 to 21%, 43 to 19%, 10 to 2%. Mid-bosses 3 to 4 damage, still harmless in 55 to 64% of act 1 fights, and one in five or six dies before its first turn.
+
+**Both changes together** (paired, fresh slots 660000, n 160 a cell, RECRUIT greedy 320; o = before both, m = with the lines, n = with both)
+
+| cell | o | m | n |
+|---|---|---|---|
+| RECRUIT greedy | 34.4 | 35.6 | 36.6 |
+| RECRUIT focus / random | 91.2 / 78.8 | 91.9 / 79.4 | 90.6 / 76.2 |
+| heat 0 focus / random | 81.9 / 64.4 | 86.9 / 68.8 | 83.1 / 73.1 |
+| heat 4 focus / random | 60.6 / 30.0 | 60.6 / 33.1 | 60.6 / 28.8 |
+| act 2 heat 4 focus / random | 49.4 / 20.6 | 53.8 / 33.8 | 49.4 / 26.2 |
+
+Over all 1600 runs: lines +3.4 +-2.3, bosses and wounds -1.8 +-2.0 (not proven; the agent's own fresh slots said +0.8 +-1.8), **both +1.6 +-2.4**. No ease left that can be told from chance, so ARMOR keeps its two doctrines. KILL among late masters at heat 4: 94 to 58%.
+
+**Dropped:** mid-bosses +10 HP (RECRUIT greedy -6.9 +-7.2, heat 0 -5.0 +-6.7) and boss gun +2 with floor 4 (RECRUIT focus -8.1 +-5.5). For tougher mid-bosses HP is the lever, at about +5.
+
+**DECALTEST failed once** in a sweep ("45.7px out"). Not reproduced: 3000 seeded boards on the old test all pass. It cleared the tiles but not walls and ramps, and a wall or ramp planted at the probe does break it, though not by that distance. It now plays one seeded, really empty board and prints the pixel count. The cause is not proven.
+
+Not played by hand. `SIGHTLINE_BOSSTELE=1` prints what a boss does in its life and what becomes of the downed.
