@@ -1882,8 +1882,9 @@ public partial class Run
                 if (u.Wound > 0 && !Wounds.Stay) u.Wound--;
                 int sev = u.Hp <= u.MaxHp / 4 ? 2 : (u.Hp <= u.MaxHp / 2 ? 1 : 0);
                 if (sev > 0 && harsh) sev++;          // Heat: wounds linger an extra mission
+                if (Wounds.DownStays && u.WasDownedThisMission) sev = Math.Max(sev, Wounds.Down - (u.Eased ? Wounds.Rest : 0));      // whoever stood them up
                 if (sev > u.Wound) u.Wound = sev;
-                if (u.Wound > w0) Report.Add($"{u.Name} is WOUNDED ({Wounds.InWords(u.Wound)})"); if (u.Wound > w0) StakesTele.Fresh();
+                if (u.Wound > w0) Report.Add($"{u.Name} {(Wounds.DownStays && u.WasDownedThisMission ? "went down and " : "")}is WOUNDED ({Wounds.InWords(u.Wound)})"); if (u.Wound > w0) StakesTele.Fresh();
                 else if (w0 > 0 && u.Wound == 0) Report.Add($"{u.Name} recovered from wounds");
             }
 

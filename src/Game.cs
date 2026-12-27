@@ -2552,7 +2552,7 @@ public partial class Game
         // anim-less death in mission N+2; enemies/VIP are constructed fresh each mission anyway)
         foreach (var u in Players)
         { u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false; u.BondAura = false; u.ConsecutiveMisses = 0; u.Statuses.Clear(); u.LastDotSource = null;
-          u.Downed = u.Stabilized = u.WasDownedThisMission = false; u.Carrying = u.CarriedBy = null; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
+          u.Downed = u.Stabilized = u.WasDownedThisMission = u.Eased = false; u.Carrying = u.CarriedBy = null; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
         _missionKia.Clear();
         _laidDown.Clear();
         ClearXpLedger();
@@ -4043,7 +4043,7 @@ public partial class Game
     void EnterDowned(Unit d)
     {
         d.Downed = true;
-        d.WasDownedThisMission = true;
+        d.WasDownedThisMission = true; d.Eased = false;      // a new wound: what a surgeon did for the old one does not count for it
         d.Stabilized = false;
         d.DownedTurns = DownedTimerTurnsNow;
         d.Hp = 0;
@@ -7292,7 +7292,7 @@ public partial class Game
                     XpAct(u);
                     if (u.HasSpec(Spec.FieldSurgeon))
                     {
-                        ally.Wound = 0; ally.Statuses.Clear();
+                        Wounds.Ease(ally); ally.Statuses.Clear();
                         Fx.PopText(ally.Pos + new Vector2(0, -50), "TRIAGE", Pal.Good, 16f);
                     }
                     Fx.PopText(ally.Pos + new Vector2(0, -34), "REVIVED", Pal.Good, 22f, outcome: true);
@@ -7309,10 +7309,10 @@ public partial class Game
                 ally.Hp += healed;
                 u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft -= 1;     // patching costs one action (like STEADY)
                 Stats.RecordAction("PATCH");   // W2 verb telemetry
-                // FIELD SURGEON fork: PATCH also clears the patient's wound + all status effects (triage).
+                // FIELD SURGEON fork: PATCH also eases the patient's wound (Wounds.Ease) and clears all status effects.
                 if (u.HasSpec(Spec.FieldSurgeon))
                 {
-                    ally.Wound = 0; ally.Statuses.Clear();
+                    Wounds.Ease(ally); ally.Statuses.Clear();
                     Fx.PopText(ally.Pos + new Vector2(0, -50), "TRIAGE", Pal.Good, 16f);
                 }
                 Fx.PopText(ally.Pos + new Vector2(0, -34), $"+{healed}", Pal.Good, 20f, outcome: true);

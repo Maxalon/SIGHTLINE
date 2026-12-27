@@ -27,6 +27,7 @@ public partial class Game
     ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet
     ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage
     ///   boss bossalone   the named boss in sight, awake and under the pointer; bossalone: the rest of its pod has just been shot
+    ///   stood      the second soldier went down and was patched up
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -137,6 +138,7 @@ public partial class Game
                 foreach (var p in squad) if (end.Count > 0) { var t = StageNear(end[0], 0, 1, map)[0]; StagePut(p, t.x, t.y); }
                 break;
             }
+            case "stood": squad[1].WasDownedThisMission = true; squad[1].Hp = 5; break;
             case "boss": case "bossalone":
             {
                 if (Enemies.FirstOrDefault(e => e.Alive && Bosses.Is(e)) is not { } b) break;

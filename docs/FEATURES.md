@@ -500,7 +500,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   stay byte-identical.
 - **Wounds & attrition:** survivors that end a mission badly hurt carry a temporary
   `Unit.Wound` (−12 aim, −1 mobility, half HP at most unless a SUPPLY node healed them; 1 at half HP, 2 at a quarter, 3 after going down). It does not heal in the
-  field: a mission on the bench takes 2 off, a FIELD MEDKIT all of it for 6 intel plus a fifth of a plain mission's pay (half the heat bonus counted)
+  field, and whoever went down brings a 3 home whoever stood them up (`SIGHTLINE_DOWNSTAYS=0`; a FIELD SURGEON's patch does what a mission of rest does, once a mission for each wound): a mission on the bench takes 2 off, a FIELD MEDKIT all of it for 6 intel plus a fifth of a plain mission's pay (half the heat bonus counted)
   per step (`src/Wounds.cs`). The shop says who is hurt and whether they go, the medkit lists everybody with the price
   and the rest they need. `SIGHTLINE_WOUNDSTAY=0`, `SIGHTLINE_WOUNDHP=0`, `SIGHTLINE_TREATSHARE=0` (percent), STAKESTEST; `SIGHTLINE_STAKESTELE=1` prints a line a barracks visit.
 - **The slate is re-rolled for intel:** 6, then 4 more each time in one visit. `SIGHTLINE_REROLL=salvage` restores the 5 salvage.

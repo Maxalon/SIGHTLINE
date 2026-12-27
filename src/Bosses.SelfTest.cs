@@ -6,8 +6,8 @@ namespace Sightline;
 
 public partial class Game
 {
-    /// SIGHTLINE_BOSSTEST: what a boss is made of (src/Bosses.cs).
-    /// Red with SIGHTLINE_BOSSNERVE=0 or SIGHTLINE_BOSSFLOOR=0.
+    /// SIGHTLINE_BOSSTEST: what a boss is made of (src/Bosses.cs) and that a soldier who went down comes home wounded (src/Wounds.cs).
+    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0 and SIGHTLINE_DOWNSTAYS=0.
     public static string BossSelfTest()
     {
         var fails = new List<string>();
@@ -58,6 +58,27 @@ public partial class Game
                 Combat.PrepFaction = Combat.MissionFaction = Faction.None;
                 s.Hp = s.MaxHp = 3; for (int i = 0; i < 60; i++) Is(Combat.Resolve(g.Grid, foe, s).Damage < 3, $"B:{cls} drops a soldier from full HP in one shot");
             }
+            // (C) stood up by PATCH, by a FIELD SURGEON, by MASS TRIAGE, or never down; all of them patched to full before the mission ends
+            foreach (var (how, wound) in new[] { ("patch", 3), ("surgeon", 1), ("triage", 3), ("fit", 0), ("before", 3) })
+            {
+                Scene(); var doc = Man("CORPSMAN", 5, 5, Team.Player, 9); var hurt = Man("RANGER", 6, 5, Team.Player, 9); doc.Rank = 7; doc.ActionsLeft = 2; g.Selected = doc;
+                if (how == "surgeon") doc.Spec = Spec.FieldSurgeon;
+                if (how == "triage") doc.Ups.Add(UpId.MassTriage);
+                if (how == "before") { doc.Spec = Spec.FieldSurgeon; hurt.Wound = 1; hurt.Hp = 4; g.RecomputeMoveCost(); g.DoAbility(); Play(); doc.Spec = Spec.None; doc.AbilityCd = 0; doc.ActionsLeft = 2; g.Selected = doc; }   // a surgeon saw to the old wound, then the soldier went down
+                if (how != "fit") g.EnterDowned(hurt);
+                g.RecomputeMoveCost(); if (how == "triage") g.IssueTriage(doc); else if (how != "fit") g.DoAbility(); Play();
+                Is(!hurt.Downed && hurt.Hp > 0, $"C:{how} did not stand them up");
+                if (how == "surgeon") { hurt.Hp--; doc.AbilityCd = 0; doc.ActionsLeft = 2; g.Selected = doc; g.DoAbility(); Play(); }      // a second patch takes nothing more
+                hurt.Hp = hurt.MaxHp; g._run.Squad = g.Players.ToList(); g._run.DebriefSurvivors();
+                Is(hurt.Wound == wound, $"C:{how} comes home with a wound of {hurt.Wound}, not {wound}");
+                Is(wound == 0 || g._run.Report.Any(l => l.StartsWith(hurt.Name) && l.Contains("went down")), $"C:{how}, and the debrief does not say why");
+            }
+            // (D) a wound brought along: the surgeon's patch is a mission of rest, once a mission
+            {
+                Scene(); var doc = Man("CORPSMAN", 5, 5, Team.Player, 9); var hurt = Man("RANGER", 6, 5, Team.Player, 9); doc.Rank = 7; doc.Spec = Spec.FieldSurgeon; hurt.Wound = 3;
+                for (int i = 0; i < 2; i++) { hurt.Hp = 2; doc.AbilityCd = 0; doc.ActionsLeft = 2; g.Selected = doc; g.DoAbility(); Play(); }
+                Is(hurt.Wound == 1 && hurt.Hp > 2, $"D:a wound of 3 is {hurt.Wound} after two patches");
+            }
             // (E) the card says it
             {
                 Scene(); var boss = Man("ELITE", 8, 5, Team.Enemy, 30, WeaponKind.Lmg); string says = g.BodyLine(boss) ?? "";
@@ -66,7 +87,7 @@ public partial class Game
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()); }
         finally { BoardCurve = curve0; Vision.Enabled = vis0; Combat.ArmorCap = down0; Combat.PrepFaction = Combat.MissionFaction = Faction.None; Cfg.SetBoard(w0, h0, t0); }
-        return fails.Count == 0 ? "BOSSTEST: PASS (a boss stays when its pod breaks, armor has a floor against its gun and frags and the shown damage is the rolled one)"
+        return fails.Count == 0 ? "BOSSTEST: PASS (a boss stays when its pod breaks, armor has a floor against its gun and frags and the shown damage is the rolled one; whoever went down comes home wounded however they were stood up)"
             : "BOSSTEST: FAIL " + string.Join(" | ", fails.Take(8));
     }
 }

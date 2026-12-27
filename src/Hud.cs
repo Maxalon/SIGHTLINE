@@ -835,8 +835,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     Cfg.Text(dtag,
                         new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
                 }
-                else if (u.Wound > 0)
-                    Cfg.Text(Wounds.Stay ? "WOUNDED" : $"WOUNDED ({u.Wound})", new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(Pal.Foe, txtA));
+                else if (u.Wound > 0 || Wounds.DownStays && u.WasDownedThisMission)
+                    Cfg.Text(u.Wound == 0 ? "WENT DOWN" : Wounds.Stay ? "WOUNDED" : $"WOUNDED ({u.Wound})", new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(Pal.Foe, txtA));
                 else
                 {
                     var (own, custom) = DisplayTag(u);

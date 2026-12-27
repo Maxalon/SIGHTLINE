@@ -528,7 +528,7 @@ public static class Codex
         // FUL-7: the bleed-out window is a coded battlefield state — the player must be able to
         // look up the whole rescue kit. Magnitudes are the real constants.
         e.Add(new CodexEntry { Title = "DOWN (BLEEDING OUT)", Code = "DOWN",
-            Desc = $"Lethal damage drops a soldier for {Game.DownedTimerTurns} turns instead of killing them. TEND (any soldier beside them, 1 action) stops the clock and lifts them; a CORPSMAN's PATCH gets them back up; or carry them to extraction. Blasts and fire finish the job - and nobody survives going down twice in one mission." });
+            Desc = $"Lethal damage drops a soldier for {Game.DownedTimerTurns} turns instead of killing them. TEND (any soldier beside them, 1 action) stops the clock and lifts them; a CORPSMAN's PATCH gets them back up; or carry them to extraction. Blasts and fire finish the job - and nobody survives going down twice in one mission." + (Wounds.DownStays ? " Whoever went down comes home wounded, whoever stood them up." : "") });
         e.Add(new CodexEntry { Title = "STAGGERED", Code = "BRACE",
             Desc = "Interrupted by a BRACE reaction: remaining actions this turn are denied and any held overwatch drops." });
         e.Add(new CodexEntry { Title = "SUPPRESSED", Code = $"-{Combat.SuppressAim} AIM",

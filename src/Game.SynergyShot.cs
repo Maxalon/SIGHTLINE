@@ -7,7 +7,7 @@ namespace Sightline;
 
 public partial class Game
 {
-    /// Harness hook (screenshot only). SIGHTLINE_SYNSHOT=<what>[:<frames>]: an offer screen (perk, spec, fork, boon, shop) with a
+    /// Harness hook (screenshot only). SIGHTLINE_SYNSHOT=<what>[:<frames>]: an offer screen (perk, spec, fork, medfork, boon, shop) with a
     /// started synergy on it, or a payoff on the board, given <frames> before the picture: fire, pack, relay, box, volley, vanish; aim = PACK HUNT and KILL BOX on the aim card, line = the same shot by a specialist; perk:line and boon:line = a card that makes one.
     public void DebugSynergyOffer(string what, bool line = false, bool half = false)
     {
@@ -16,10 +16,10 @@ public partial class Game
         _run.Doctrines.Clear();
         if (what == "shop") { DebugShop(); _run.Doctrines.AddRange(new[] { UpId.PackHunt, UpId.Wildfire }); var o = ShopOffer(); o[^1] = UtilBase + ShopUtils.Length; o[^2] = UtilBase + ShopUtils.Length + 1; return; }
         _run.Mission = 2; _run.DebriefSurvivors(); _run.PendingPerks.Clear(); _run.PendingSpecs.Clear(); _run.BoonOffer.Clear(); _shopDone = true;
-        var a = Of(what == "perk" ? "SHARPSHOOTER" : "RANGER"); a.Ups.RemoveAll(i => Synergy.Knows(i));
+        var a = Of(what == "perk" ? "SHARPSHOOTER" : what == "medfork" ? "CORPSMAN" : "RANGER"); a.Ups.RemoveAll(i => Synergy.Knows(i));
         if (what == "perk") { _run.Doctrines.AddRange(new[] { UpId.PackHunt, UpId.Wildfire }); a.Ups.Add(UpId.Shadow); squad.First(p => p != a).Ups.Add(UpId.Tracer); _run.PendingPerks.Add(new PerkOffer { Unit = a, A = UpIds.Relay, B = UpIds.Vanish, C = Perk.Marksman, HasC = true }); }
         if (what == "spec") { _run.Doctrines.Add(UpId.Volley); _run.Doctrines.Add(UpId.Fervor); _run.PendingSpecs.Add(new SpecOffer { Unit = a, VA = UpId.Flush, VB = UpId.Shadow }); }
-        if (what == "fork") { a.Spec = Spec.None; var two = SpecDef.OptionsFor(a.Cls); _run.PendingSpecs.Add(new SpecOffer { Unit = a, A = two[0], B = two[1] }); }
+        if (what is "fork" or "medfork") { a.Spec = Spec.None; var two = SpecDef.OptionsFor(a.Cls); _run.PendingSpecs.Add(new SpecOffer { Unit = a, A = two[0], B = two[1] }); }
         if (what == "boon") { a.Ups.Add(UpId.IncRounds); a.Ups.Add(UpId.LeadStorm); Of("GUNNER"); Of("SHARPSHOOTER"); _run.BoonOffer.AddRange(new[] { UpIds.PackHunt, UpIds.Wildfire, UpIds.KillBox }); }
         // ...:line = the soldier in question is one piece short of a specialist
         if (line && _run.PendingPerks.Count > 0) { _run.PendingPerks[0].Unit.Ups.Clear(); _run.PendingPerks[0].Unit.Ups.AddRange(new[] { UpId.HollowPoint, UpId.Adrenal, UpId.Executioner }); }
