@@ -6708,8 +6708,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // clean numeric read — the prose below still carries it), so a pick is a visible delta.
         string delta = u != null ? PerkDeltaLine(u, p) : null;
         if (delta != null)
-            Cfg.Text(delta,
-                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(delta, 13, 1f).X / 2), (int)r.Y + 50), 13, 1f, Pal.Good);
+        {
+            int dfs = FitSize(delta, 13, 12, (int)r.Width - 16);
+            Cfg.Text(delta, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(delta, dfs, 1f).X / 2), (int)r.Y + 50), dfs, 1f, Pal.Good);
+        }
         // description, word-wrapped to the card width so a long perk text never spills into the
         // neighbouring card (each line centred, stacked under the name).
         string desc = PerkDef.Desc(p);
@@ -6756,7 +6758,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Perk.Executioner => $"CRIT +{Unit.ExecutionerCrit} vs sub-half-HP",
         Perk.GiantSlayer => $"CRIT +{Unit.FirstStrikeCrit} vs full-HP",
         Perk.Vantage => $"CRIT +{Unit.VantageCrit} from high ground",
-        Perk.Breaker => $"CRIT +{Unit.BreakerCrit} vs suppressed / pinned",
+        Perk.Breaker => $"CRIT +{Unit.BreakerCrit} vs suppressed/pinned",
         Perk.Hardened => $"DMG TAKEN -{Unit.HardenedFlat}  (crits -{Unit.HardenedFlat + Unit.HardenedCrit})",
         Perk.Bulwark => $"DMG TAKEN -{Unit.BulwarkFlat} at half HP or above",
         Perk.CoolHeaded => $"ENEMY AIM -{Unit.CoolHeadedEvade} against you",
