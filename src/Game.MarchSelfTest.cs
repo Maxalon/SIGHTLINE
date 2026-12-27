@@ -15,7 +15,7 @@ public partial class Game
     {
         var fails = new List<string>(); void Fail(string s) { if (fails.Count < 16) fails.Add(s); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool curve0 = BoardCurve, scan0 = Vision.Enabled, act0 = Storeys.Act2;
-        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0, tasks = 0, climbed = 0;
+        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0, tasks = 0, climbed = 0; string queue = "";
         try
         {
             BoardCurve = true; Vision.Enabled = true;
@@ -57,8 +57,10 @@ public partial class Game
                 string at = $"seed{seed} x{floors}{(alone ? "" : " with hostiles")}"; var g = Stage(seed, floors, Objective.Hack); if (alone) Alone(g);
                 var to = floors > 0 && seed % 2 == 0 ? g.MainSite.Low : Far(g, 40, 70); if (to.Item1 < 0) continue;
                 var log = new List<(int turn, int who, int x, int y)>(); var hashes = new Dictionary<int, ulong>(); var left = g.Players.Select(p => p.ActionsLeft).ToList(); int shy = 0;
+                bool tasked = false;                        // whoever is let go for a task on the way stays with it
                 void Watch(Game h)
                 {
+                    tasked |= h._marchNote?.Contains("IN REACH OF") == true;
                     for (int i = 0; i < h.Players.Count; i++)
                     {
                         var p = h.Players[i]; if (h.Phase == Phase.PlayerTurn && p.ActionsLeft == left[i] - 1 && h._anims.OfType<MoveStepAnim>().LastOrDefault(a => a.Unit == p) is { } last) log.Add((h._turnCount, i, last.Tx, last.Ty));
@@ -71,7 +73,7 @@ public partial class Game
                 while (g._orders.Count > 0 && g.Phase == Phase.PlayerTurn && guard++ < 14) { int t = g._turnCount; hashes[t] = 0; Press(g); Settle(g, Watch); if (g._turnCount == t && g._orders.Count > 0) { Press(g); Settle(g, Watch); } }
                 if (g._orders.Count > 0) Fail($"(a) {at}: still marching after {guard} turns, {g.Phase}: {string.Join(" ", g._orders.Select(o => $"{o.Key.X},{o.Key.Y}>{o.Value.Slot}"))}");
                 if (alone && g._orders.Count == 0 && g.MarchNoteBad && !g._marchNote.Contains("IN REACH") && !g._marchNote.Contains("NEW CONTACT")) Fail($"(a) {at}: an empty board stopped it: {g._marchNote}");
-                if (alone && !g.MarchNoteBad) { var sq = g.MarchSquad; if (sq.Any(p => sq.Any(q => Util.TileDist(p.X, p.Y, q.X, q.Y) > 9))) Fail($"(a) {at}: they did not end near each other"); if (sq.Select(p => (p.X, p.Y)).Distinct().Count() != sq.Count) Fail($"(a) {at}: two on one tile"); }
+                if (alone && !g.MarchNoteBad && !tasked) { var sq = g.MarchSquad; if (sq.Any(p => sq.Any(q => Util.TileDist(p.X, p.Y, q.X, q.Y) > 9))) Fail($"(a) {at}: they did not end near each other"); if (sq.Select(p => (p.X, p.Y)).Distinct().Count() != sq.Count) Fail($"(a) {at}: two on one tile"); }
                 if (shy > 0) Fail($"(a) {at}: a stretch cost more than one action");
                 steps += log.Count; turns += g._turnCount - 1; int end = g._turnCount; string Say(Game h) => $"t{h._turnCount} {h.Phase} p{h.Pressure} c{h.SquadConcealed} " + string.Join(" ", h.Players.Concat(h.Enemies).Select(p => $"{p.X},{p.Y}:{p.Hp}/{p.ActionsLeft}")) + $" rng{Util.Rng.Next()}";
                 if (g.Phase != Phase.PlayerTurn) continue;
@@ -329,6 +331,35 @@ public partial class Game
                 if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine($"  climb seed{seed}: {g._turnCount - turn0} turns;{log}");
             }
 
+            // ── (f) six soldiers and one stair. In an empty building of five floors nobody on foot needs more than a turn for a floor, so a squad that takes much
+            // longer queues; and whoever is up first does not end a turn far in front. SIGHTLINE_MARCHFLOW=0 fails here
+            int queued = 0, floorsUp = 0, apart = 0;
+            for (int seed = 0; seed < 8; seed++)
+            {
+                Storeys.Tower = 5; var g = StageBoard(7300 + seed, 9, Objective.Steal); while (g._run.Squad.Count < 6) g._run.Squad.Add(Mission.MakeRecruit());
+                foreach (var u in g._run.Squad) u.Benched = false; g.SetupMission(9); Look(g); Alone(g); Settle(g); int men = g.MarchSquad.Count; if (men != 6) Fail($"(f) seed{seed}: {men} soldiers");
+                for (int up = 1; up <= 2; up++)
+                {
+                    int turn0 = g._turnCount; floorsUp++;
+                    for (int guard = 0; guard < 12 && g.Phase == Phase.PlayerTurn && g.MarchSquad.Any(p => g.Grid.FloorAt(p.X) < up); guard++)
+                    {
+                        if (g._orders.Count == 0)
+                        {
+                            var last = g.MarchSquad.OrderBy(p => g.Grid.FloorAt(p.X)).First(); var way = g.Grid.CostMap(last.X, last.Y, null, out _, 99999);
+                            if (!Send(g, FeetOf(g, g.Grid.FloorAt(last.X)).OrderBy(w => way[w.x, w.y]).First())) { Fail($"(f) seed{seed}: no order up, '{g._marchNote}'"); break; }
+                        }
+                        int t = g._turnCount; Enter(g); if (g._turnCount == t && g.Phase == Phase.PlayerTurn && !g.MarchWaits) { g.EndPlayerTurn(); Settle(g); }
+                        if (g._orders.Count == 0) continue;
+                        var to = g.Grid.CostMap(g._orders.First().Value.Goal.x, g._orders.First().Value.Goal.y, null, out _, 99999, toward: true); var far = g.MarchSquad.Select(p => to[p.X, p.Y] / 2).ToList(); apart = Math.Max(apart, far.Max() - far.Min());
+                    }
+                    queued += g._turnCount - turn0; if (g.MarchSquad.Any(p => g.Grid.FloorAt(p.X) < up)) Fail($"(f) seed{seed}: not all on floor {up} after {g._turnCount - turn0} turns, '{g._marchNote}'");
+                    if (g.Phase == Phase.PlayerTurn && g.MarchSquad.Any(p => p.ActionsLeft < 2)) { g.Drop(); g.EndPlayerTurn(); Settle(g); }
+                }
+            }
+            queue = $"six soldiers {floorsUp} floors in {queued} turns, {apart} tiles apart at worst";
+            if (queued > 45) Fail($"(f) {queued} turns for {floorsUp} floors: they queue at the stairs");
+            if (apart > 20) Fail($"(f) a turn ended with one of them {apart} tiles in front of the last");
+
             {   // looking at a floor, a soldier on the one below is a small mark: the tiles behind the rest of them take the pointer
                 var g = Stage(1, 5, Objective.Steal); Alone(g); Settle(g); var u = g.MarchSquad[0]; g.Selected = g.MarchSquad[1]; (u.X, u.Y) = Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (i % g.Grid.AW, i / g.Grid.AW)).Where(t => g.Grid.FloorAt(t.Item1) == 1 && g.Grid.IsFloor(t.Item1, t.Item2)).Skip(20).First(); u.SyncPos(); View3D.Observe(g); View3D.CheckFloors(g); View3D.LookAt(2); var cam = g.Cam3D; var b = View3D.MarkerAt(g.Grid, u, cam);
                 if (!b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Plate, cam) != u || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != null) Fail($"(e) a soldier a floor below takes the pointer from the floor in view: away {b.Away}");
@@ -345,7 +376,7 @@ public partial class Game
             }
         }
         finally { Storeys.Tower = tower0; Storeys.Act2 = act0; BoardCurve = curve0; Vision.Enabled = scan0; Cfg.SetBoard(w0, h0, t0); }
-        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops, {tasks} tasks reached; 12 towers climbed in {climbed} turns; {plans} plans blind to the hidden board";
+        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops, {tasks} tasks reached; 12 towers climbed in {climbed} turns; {queue}; {plans} plans blind to the hidden board";
         return fails.Count == 0 ? $"MARCHTEST: PASS ({sum})" : $"MARCHTEST: FAIL ({sum})\n   " + string.Join("\n   ", fails);
     }
 }
