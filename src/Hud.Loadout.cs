@@ -65,6 +65,12 @@ public static partial class Hud
                 ry += LoRow; continue;
             }
 
+            if (hand?.Shop == 2 && !fits && run.WhyNoTraining(u) is { } full)
+            {
+                Cfg.Text(Clip(full, 14, (int)(row.X + row.Width - 14 - cx0)), new Vector2(cx0 + 8, row.Y + 18), 14, 1f, Pal.TxtDim);
+                ry += LoRow; continue;
+            }
+
             var gun = new Rectangle(cx0, ry + 4, LoCell, LoRow - 14);
             LoadoutGuns.Add((gun, u));
             Cell(gun, u.Weapon?.Name ?? "-", hand == null ? Pal.Txt : Pal.TxtDim, hand == null && Hot(gun) ? Pal.Accent : Pal.PanelBd);

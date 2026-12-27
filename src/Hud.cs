@@ -5966,8 +5966,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (hov.Tower != null) pods = pods.Prepend(hov.Tower).ToArray();
             foreach (var p in pods) tw = Math.Max(tw, (int)Cfg.Measure(p, 12, 1f).X + 20);
             int th = (l3 != null ? 76 : 60) + (lc != null ? 16 : 0) + pods.Length * 16;   // extra row for the hint / class
-            float tx = Math.Min(mouse.X + 14, region.X + region.Width - tw);
-            float ty = Math.Max(mouse.Y - th - 6, field.Y);   // C1: never ride up over the region labels
+            // over the map and not on it: the other choices, their labels and the way there stay readable while they are compared
+            float tx = Math.Max(region.X, Math.Min(mouse.X + 14, region.X + region.Width - tw)), ty = region.Y - th - 3;
             var tip = new Rectangle(tx, ty, tw, th);
             Raylib.DrawRectangleRounded(tip, 0.12f, 6, Pal.RGBA(12, 18, 26));
             Raylib.DrawRectangleLinesEx(tip, 1.2f, NodeColor(hovered.Kind));
@@ -6191,7 +6191,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // two wrapped desc lines, the effect line, the BUY column) into 78px, which is already the
         // tightest surface in the game at 100%. TextRow() converts an authored row pitch into a
         // scaled one so those five rows keep their spacing instead of overprinting each other.
-        int ih = 78 + TextRow(20) - 20, gap = 10;
+        int ih = 78 + TextRow(20) - 20 + TextRow(13), gap = 10;      // two rows for what it does here
         int squadH = 40;
         // Lay the slate out as a 2-COLUMN grid so every row keeps a comfortable, legible height and
         // the whole card still clears ScreenH (the slate is ~5-6 items).
@@ -6287,20 +6287,18 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // and the effect line was drawn with NO width limit — at 100% "counters SYNDICATE for
             // one mission" already stopped a couple of px short of "[ BUY ]", and any text scale
             // pushed it straight through. Reserve the measured right column and clip to what's left.
-            string rightLbl = can ? "[ BUY ]" : "- unavailable -";
+            string rightLbl = can ? "[ BUY ]" : run.Intel < icost ? "TOO DEAR" : "";      // otherwise the effect line says why
             int rightW = (int)Cfg.Measure(rightLbl, 12, 1f).X + 22;
             int effMaxW = (int)r.Width - 28 - icoGut - rightW;
             int effY = (int)r.Y + 32 + 2 * TextRow(13) + 1;
-            // R2 FIX 3: shrink-to-fit before clipping — at 120% "counters WARDENS for one mission"
-            // still ellipsized ("...for one mi…") after W5 reserved the right column.
-            string effTxt = g.ShopEffect(i);
-            int effFs = FitSize(effTxt, 12, 12, effMaxW);   // C1: never below the 12px small-text floor
-            Cfg.Text(Clip(effTxt, effFs, effMaxW), new Vector2(textX, effY), effFs, 1f, can ? Pal.Accent : Pal.TxtDim);  // concrete effect
+            // two rows, and one partner fewer by name rather than a name cut off
+            var eff = WrapText(g.ShopEffect(i), 12, effMaxW);
+            if (eff.Count > 2) eff = WrapText(g.ShopEffect(i, 1), 12, effMaxW);
+            for (int li = 0; li < Math.Min(2, eff.Count); li++)
+                Cfg.Text(Clip(li == 1 && eff.Count > 2 ? string.Join(" ", eff.Skip(1)) : eff[li], 12, effMaxW), new Vector2(textX, effY + li * TextRow(13)), 12, 1f, can ? Pal.Accent : Pal.TxtDim);
             Color cc = run.Intel >= icost && (i != 0 || can || !g.AnyPatient) ? Pal.Good : Pal.Foe;
             Cfg.Text(cost, new Vector2((int)(r.X + r.Width - costW - 14), (int)r.Y + 12), 16, 1f, cc);
-            // -5 puts the label back on its authored r.Y+54 baseline at 100% (effY is r.Y+59 there),
-            // so the shipped card is pixel-for-pixel what it was.
-            Cfg.Text(rightLbl, new Vector2((int)(r.X + r.Width - (int)Cfg.Measure(rightLbl, 12, 1f).X - 14), effY - 5), 12, 1f, can ? Pal.Accent : Pal.TxtDim);
+            Cfg.Text(rightLbl, new Vector2((int)(r.X + r.Width - (int)Cfg.Measure(rightLbl, 12, 1f).X - 14), effY), 12, 1f, can ? Pal.Accent : Pal.TxtDim);
         }
 
         ShopProceed = new Rectangle(x + w / 2 - 130, y + h - 60, 260, 44);
@@ -6554,7 +6552,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool pickWho = whoList.Count > 1;
         string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}{(off.Bonus || Xp.ByKills ? "" : $" ({off.Unit.Xp} XP)")}  -  {off.Unit.Cls}  -  "
                    + (pickWho ? "CHOOSE THE SOLDIER, THEN THE PERK" : "CHOOSE A PERK");
-        Cfg.Text(sub, new Vector2(x + w / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y + 64), 14, 1f, Pal.TxtDim);
+        if (Cfg.Measure(sub, 14, 1f).X > w - 24) sub = sub.Replace("  -  ", " - ");
+        int subFs = FitSize(sub, 14, 12, (int)w - 24);
+        Cfg.Text(sub, new Vector2(x + w / 2 - (int)Cfg.Measure(sub, subFs, 1f).X / 2, y + 64), subFs, 1f, Pal.TxtDim);
 
         // full dossier so perks can be chosen for synergy
         var dossier = new Rectangle(x + 20, y + 88, w - 40, 96);
@@ -6646,7 +6646,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string wpn = u.Weapon.Name + (u.WeaponMods.Count > 0
             ? " [" + string.Join(" ", u.WeaponMods.ConvertAll(WeaponModDef.Code)) + "]" : "");
         string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}    {wpn}    FRAG {Upgrades.Grenades(u)}/mission    {(u.HasSignature ? u.AbilityName : "")}";
-        Cfg.Text(stats, new Vector2(x, y), 13, 1f, Pal.Txt);
+        if (Cfg.Measure(stats, 13, 1f).X > w) stats = stats.Replace("    ", "  ");
+        Cfg.Text(stats, new Vector2(x, y), FitSize(stats, 13, 12, (int)w), 1f, Pal.Txt);
         string perks = u.Perks.Count == 0 ? "Perks: none yet"
             : "Perks: " + string.Join(", ", u.Perks.ConvertAll(PerkDef.Name));
         if (u.IsSpecialized) perks += "    [" + SpecDef.Name(u.Spec) + "]";   // W2: show the chosen fork
@@ -7218,13 +7219,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // briefing bullets to its left (the +26px growth used to clip the second rule's tail).
         if (assist > 0)
         {
-            string fsLbl = $"FIELD SUPPORT ACTIVE ({assist})";
+            string fsLbl = $"FIELD SUPPORT ({assist})";       // with the words beside it, inside the card at 120% too
             float fw = Cfg.Measure(fsLbl, 12, 1f).X + 18;
             var chip = new Rectangle(x + 18, y + 106, fw, 20);
             Raylib.DrawRectangleRounded(chip, 0.4f, 6, Raylib.Fade(Pal.Good, 0.15f));
             Raylib.DrawRectangleLinesEx(chip, 1f, Raylib.Fade(Pal.Good, 0.6f));
             CenterText(fsLbl, chip, 12, Pal.Good);
-            Cfg.Text("wins clear it", new Vector2(x + 18 + fw + 8, y + 110), 12, 1f, heatTxt2);
+            Cfg.Text("a win ends it", new Vector2(x + 18 + fw + 8, y + 110), 12, 1f, heatTxt2);
         }
         else
         {
