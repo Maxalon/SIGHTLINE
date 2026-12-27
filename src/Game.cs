@@ -6017,9 +6017,9 @@ public partial class Game
         if (AutoPlay) return;
         if (!SettingsCardPhase(Phase)) return;
         if (Phase == Phase.Barracks && ArmoryMode && !_shopDone && !Paused) return;
-        if (!Paused && BriefLines != null && Phase == Phase.PlayerTurn && BriefAllowed) { BriefLines = null; return; }      // it closes the card in front, not opens another over it
         if (Targeting) ClearModes();
         else if (CancelMarch()) { }
+        else if (!Paused && BriefLines != null && Phase == Phase.PlayerTurn && BriefAllowed) BriefLines = null;      // it closes the card in front, not opens another over it
         else { Paused = !Paused; QuitArmed = false; }   // W5: closing the card disarms QUIT
     }
 
