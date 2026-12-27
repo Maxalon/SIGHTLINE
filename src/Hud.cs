@@ -405,7 +405,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         Cfg.Text(g.BriefHead ?? "BRIEFING", new Vector2(x + pad, y + 10), 14, 1f, Raylib.Fade(Pal.Friend, a));
         // a quiet right-aligned hint that this goes away on its own (and on any input)
-        string skip = "any key / click to dismiss";
+        string skip = "any key or click closes it  -  the objective line above brings it back";
         float sw = Cfg.Measure(skip, 11, 1f).X;
         Cfg.Text(skip, new Vector2(x + w - pad - sw, y + 12), 11, 1f, Raylib.Fade(Pal.TxtDim, 0.75f * a));
         int ty = y + 36;
@@ -617,6 +617,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // SETTINGS EVERYWHERE: the camera legend is a FIGHT's legend; outside one the footer says
         // the one thing a player at the settings card needs to know.
+        if (g.QuitArmed) return;       // what a quit costs stands there
         string ctl = g.CardInFight ? "Wheel zoom  -  Middle-drag pan  -  [C] reset camera  -  Arrows/WASD + [Space]"
                                    : "Every change is saved as you make it  -  [Esc] back";
         Cfg.Text(ctl, new Vector2(x + w / 2 - (int)Cfg.Measure(ctl, 12, 1f).X / 2, y + h - 24), 12, 1f, Pal.TxtDim);
@@ -692,6 +693,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static int ChipH => 58 + ChipGrow;
     static int ChipPitch => ChipH + 6;
 
+    public static double HoldViewUntil;      // a relay went dark: the picture stays on it before the next soldier takes it
+    static Vector2 _fireClick = new(-99, -99); static bool _fell; static double _fellUntil;
+    /// A second quick click on a hostile that has just died is not an order to walk there.
+    public static void ClickedToFire(Vector2 m) { _fireClick = m; _fell = false; }
+    public static void HostileFell() => _fell = true;
+    /// Once per frame in which the board takes orders: the half second starts when the picture is free again, not at the death.
+    public static void FreeForOrders() { if (_fell) { _fell = false; _fellUntil = Inp.GetTime() + 0.5; } }
+    public static bool StrayClick(Vector2 m) => Inp.GetTime() < _fellUntil && Vector2.Distance(m, _fireClick) < 24f;
+
+    public static Unit Laying;               // a spent carrier, picked by the player: setting down is free, so the selection may stay
     public static Unit SpentCard; public static double SpentCardUntil;       // the card of a soldier who is done was clicked: the roster says so beside it
     static List<Unit> _chipOrder = new(); static Rectangle[] _chipSlot = Array.Empty<Rectangle>(); static bool[] _chipShut = Array.Empty<bool>(); static int _chipH;     // where the cards were last frame
 
@@ -1173,6 +1184,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // FUL-12: joined by the top-bar pill anchors (turn / concealed / heat / pressure / cache),
     // so EVERY top-bar pill hover produces a card.
     static Rectangle _objectiveRect, _bonusRect;
+    public static Rectangle ObjectiveRect => _objectiveRect;
     static Rectangle _turnPillRect, _concealedRect, _heatRect, _pressureRect, _cacheRect;
     static readonly System.Collections.Generic.List<(Boon boon, Rectangle rect)> _boonChips = new();
 
@@ -1194,7 +1206,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (g.Mode != GameMode.Endless
             && (Raylib.CheckCollisionPointRec(m, _objectiveRect) || (g.NoPersist && _forcedHover == "obj")))
         {
-            DrawHoverCard(Codex.ObjectiveName(g.Objective), (g.ZoneRule ?? Codex.ObjectiveDesc(g.Objective)),
+            DrawHoverCard(Codex.ObjectiveName(g.Objective), (g.ZoneRule ?? Codex.ObjectiveDesc(g.Objective)) + (g.BriefKept != null ? " Click to read the briefing again." : ""),
                           _objectiveRect.X, _objectiveRect.Y + _objectiveRect.Height + 6, Pal.Accent);
             return;
         }
@@ -1836,7 +1848,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // console the bar is a surface in front of the hologram, not a strip over it, and
             // `b.Rect` is in the panel's coordinates — so the question has no meaning there and
             // answering it would dim the verbs against a board they are not covering.
-            float dim = !mouseOnBar && !Surface.Active && ChipOccluded(g, b.Rect, true) ? 0.45f : 1f;
+            float dim = !mouseOnBar && !Surface.Active && ChipOccluded(g, b.Rect, true) ? b.Enabled ? 0.8f : 0.45f : 1f;      // see-through, never as faint as a verb that is off
             if (!mouseOnBar && (tutDimAll || (lessonVerb != null && b.Id != lessonVerb)))
                 dim = Math.Min(dim, 0.45f);
             DrawActionButton(b, dim);

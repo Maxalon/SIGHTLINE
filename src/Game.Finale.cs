@@ -42,7 +42,9 @@ public partial class Game
         LightRelay();
         _shell = true; _wardBacks++;
         Fx.Burst(u.Pos, Pal.Suspect, 24, 220f, 0.6f, 4f, true);
-        return u.Hp - mark;
+        int took = u.Hp - mark;
+        if (took < dmg) Stats.Log(_turnCount, (int)Team.Enemy, $"The ward stopped {dmg - took} of {dmg} damage");
+        return took;
     }
 
     /// The pressure clock taxes sitting still. Walking to the relays is not that: it starts with stage 2.
@@ -60,6 +62,7 @@ public partial class Game
     void RelayCut(int relay = -1)
     {
         Backlash(relay);
+        if (!AutoPlay) Hud.HoldViewUntil = Inp.GetTime() + 1.6;
         if (RelayLit) { DarkRelay(); return; }
         if (_firstCut < 0 && SabotageBlown.Count > 0) _firstCut = SabotageBlown.First();
         if (!RelayStage || SabotageBlown.Count < SabotageSites.Count) return;

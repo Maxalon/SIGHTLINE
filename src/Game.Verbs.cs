@@ -56,6 +56,10 @@ public partial class Game
         || (Atlas.Floor(x0) == Atlas.Floor(x1) && (x0 == x1 || y0 == y1) && Grid.AnyEdges && Edges.Enabled && Grid.EdgeBetween(x0, y0, x1, y1) == EdgeKind.Low);
 
     // ── TEND ─────────────────────────────────────────────────────────────────────────────
+    /// Why the grey TEND button does nothing for `u`.
+    public string WhyNoTend(Unit u) => u.Carrying != null ? "NO FREE TILE BESIDE THEM"
+        : u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : u.IsVip ? "A SOLDIER HAS TO DO THAT" : "STAND BESIDE WHOEVER IS DOWN";
+
     /// Who [E] would lift: a downed soldier next to `u`, one still bleeding first.
     public Unit TendTarget(Unit u)
     {

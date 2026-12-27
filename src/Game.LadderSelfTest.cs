@@ -61,6 +61,7 @@ public partial class Game
                 {
                     g.EnvDamage(b, 99, "BURN", Pal.Foe);
                     if (!b.Alive || !g.Warded(b) || !g.WardIsBack) { fails.Add($"ward {seed}: one blow took it past mark {k}"); break; }
+                    Is(Stats.CombatLog.Exists(l => l.Text.StartsWith("The ward stopped")), $"ward {seed}: nothing says what it stopped");
                     Is(b.Hp < last && b.Hp > 0, $"ward {seed}: the blow did nothing"); last = b.Hp; wards++;
                     g.EnvDamage(b, 99, "BURN", Pal.Foe); Is(b.Hp == last, $"ward {seed}: it was hurt through the ward");
                     g.WardFalls(); Is(!g.Warded(b), $"ward {seed}: it outlived the round");

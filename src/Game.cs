@@ -1140,6 +1140,8 @@ public partial class Game
     /// (non-campaign modes) or the card is done. Hud.DrawBriefCard renders it; it is never
     /// hit-tested, so it cannot swallow a click.
     public string[] BriefLines;
+    public string[] BriefKept;        // the mission's briefing, for a click on the objective line
+    bool _briefAgain;                 // the card is up because the player asked: a log line does not put it away
     public string BriefHead;
     public float BriefTimer;          // seconds of card left
     float _briefHold;                 // seconds spent WAITING for the teaching layers to finish
@@ -1160,7 +1162,7 @@ public partial class Game
     /// say their own thing on the banner. Deterministic — a reloaded save briefs identically.
     void BeginBriefing(int n)
     {
-        BriefLines = null; BriefHead = null; BriefTimer = 0f; _briefHold = 0f;
+        BriefLines = BriefKept = null; BriefHead = null; BriefTimer = 0f; _briefHold = 0f; _briefAgain = false;
         if (Mode != GameMode.Campaign || _run == null) return;
         bool finale = n >= Run.MaxMissions && Objective == Objective.Decapitate;
         var kf = Combat.MissionFaction;
@@ -1195,7 +1197,16 @@ public partial class Game
         }
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
+        BriefKept = BriefLines;
         BriefTimer = BriefReadSeconds(BriefLines);
+    }
+
+    /// The briefing once more, as it was given: a click on the objective line.
+    public bool BriefAgain()
+    {
+        if (BriefKept == null) return false;
+        CalloutText = null; BriefLines = BriefKept; BriefHead ??= Voice.BriefHead(Objective); BriefTimer = BriefReadSeconds(BriefKept); _briefHold = 0f; _briefAgain = true;
+        return true;
     }
 
     /// Tick the card. It HOLDS (does not burn its clock) while a lesson/tip owns the slot, and
@@ -1209,7 +1220,7 @@ public partial class Game
         // The briefing is a PRE-FIGHT object. The moment real events start hitting the combat log
         // the card's job is over — and the log panel is the one piece of chrome the centred card
         // would sit on top of. The ledger is load-bearing ("why did that happen?"); flavour yields.
-        if (Stats.CombatLog.Count > 0) { BriefLines = null; return; }
+        if (Stats.CombatLog.Count > 0 && !_briefAgain) { BriefLines = null; return; }
         if (!BriefAllowed)
         {
             _briefHold += dt;
@@ -3761,6 +3772,7 @@ public partial class Game
         // guard; this makes KillUnit robust to every double-call path.
         if (!d.Alive) return;
         if (d.CarriedBy != null) { d.Hp = 0; return; }   // whoever carries them takes the hit
+        if (d.Team == Team.Enemy && Phase == Phase.PlayerTurn && !AutoPlay) Hud.HostileFell();
         if (d == Carrier) DropLoot(d);   // B4: a carrier that goes down or dies lets go of the loot
         // FUL-7 LAST LIGHT: the whole bleed-out state machine enters HERE — the single lethal
         // seam (ShotAnim/GrenadeAnim/EnvDamage/siege/barrel all funnel through KillUnit). A
@@ -5371,15 +5383,16 @@ public partial class Game
 
         // keep selection valid
         if (Selected != null && !Selected.Alive) Selected = null;
-        if (Selected == null || !Selected.CanAct)
+        if (Selected == null || !Selected.CanAct && !(Selected == Hud.Laying && CanSetDown(Selected)))
         {
             var next = NextToOrder(Selected);
-            if (next != null) Selected = next;   // (inside `next != null`, `next ?? Selected` was always `next`)
+            if (next != null && (AutoPlay || Inp.GetTime() >= Hud.HoldViewUntil)) Selected = next;   // (inside `next != null`, `next ?? Selected` was always `next`)
         }
 
         RecomputeMoveCost();
         UpdateHoverAndAim();
         MarchHover();
+        Hud.FreeForOrders();
         HandlePlayerInput();
     }
 
@@ -5723,18 +5736,22 @@ public partial class Game
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
                 else if (b.Id == "shoot" && !AimMode && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { NoShot(); return; }      // grey, and it says why
+                else if (b.Id == "stabilize" && !b.Enabled && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { Fx.PopText(Selected.Pos + new Vector2(0, -34), WhyNoTend(Selected), Pal.Accent, 18f); return; }
+            if (Raylib.CheckCollisionPointRec(m, Hud.ObjectiveRect) && BriefAgain()) { Audio.Play("select"); return; }
             if (Raylib.CheckCollisionPointRec(m, Hud.SquadChip)) { PickSquad(); return; }
             foreach (var c in Hud.RosterChips)
                 if (Raylib.CheckCollisionPointRec(m, c.rect)) 
                 {
                     _autoCamManual = false;
-                    if (c.unit is { Alive: true, Downed: false, CanAct: false }) (Hud.SpentCard, Hud.SpentCardUntil) = (c.unit, Inp.GetTime() + 1.5);     // the selection goes back to one who can act: say why
+                    Hud.Laying = CanSetDown(c.unit) ? c.unit : null;
+                    if (Hud.Laying == null && c.unit is { Alive: true, Downed: false, CanAct: false }) (Hud.SpentCard, Hud.SpentCardUntil) = (c.unit, Inp.GetTime() + 1.5);     // the selection goes back to one who can act: say why
                     SelectUnit(c.unit); return;
                 }
 
             if (_cardClick) return;
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
-            if (!HoverValid) return;
+            if (!HoverValid || Hud.StrayClick(m)) return;
+            if (SeenUnitAt(HoverX, HoverY) is { Team: Team.Enemy }) Hud.ClickedToFire(m);
             BoardAct(HoverX, HoverY);
         }
     }
@@ -6000,6 +6017,7 @@ public partial class Game
         if (AutoPlay) return;
         if (!SettingsCardPhase(Phase)) return;
         if (Phase == Phase.Barracks && ArmoryMode && !_shopDone && !Paused) return;
+        if (!Paused && BriefLines != null && Phase == Phase.PlayerTurn && BriefAllowed) { BriefLines = null; return; }      // it closes the card in front, not opens another over it
         if (Targeting) ClearModes();
         else if (CancelMarch()) { }
         else { Paused = !Paused; QuitArmed = false; }   // W5: closing the card disarms QUIT
@@ -6860,7 +6878,7 @@ public partial class Game
         // the squad must defend the console across all HackRequired charges, not sneak it.
         HackNoise(Terminal.x, Terminal.y);
         var at = Util.TileCenter(Terminal.x, Terminal.y);
-        Fx.PopText(at + new Vector2(0, -30), HackProgress >= HackRequired ? "HACKED" : "HACK +1", Pal.Accent, 20f);
+        Fx.PopText(at + new Vector2(0, -30), HackProgress >= HackRequired ? "HACKED" : $"HACK {HackProgress}/{HackRequired}: ONCE A TURN", Pal.Accent, 20f);
         Fx.Burst(at, Pal.Accent, 14, 160f, 0.5f, 3f);
         Audio.Cue(Audio.GameEvent.Objective);
     }

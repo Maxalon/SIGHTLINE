@@ -8946,6 +8946,8 @@ public partial class Game
                 var g = new Game { NoPersist = true };
                 g.StartMission(1);
                 if (g.Phase != Phase.PlayerTurn) fails.Add("stageMission:" + g.Phase);
+                // the first Escape puts the briefing away and opens nothing over it
+                if (g.BriefLines != null) { g.OnEscape(); if (g.Paused || g.BriefLines != null) fails.Add("mission:escapeOpenedTheCardOverTheBriefing"); } else fails.Add("mission:noBriefing");
                 CardRoundTrip(g, "mission", Phase.PlayerTurn, expectAbandon: true, expectVerb: "RESUME");
                 CardDetour(g, "mission", Phase.PlayerTurn, "codex", KeyboardKey.K);
                 // Escape in a targeting mode cancels the mode and does NOT open the card
@@ -9176,7 +9178,7 @@ public partial class Game
                 {
                     float want = 0.23f + 0.11f * (++k);
                     var g = new Game { NoPersist = true };
-                    g.StartMission(1);
+                    g.StartMission(1); g.BriefLines = null;
                     g.OnEscape();
                     Frame(g);                            // publishes Hud.PauseVol
                     if (Hud.PauseVol.Length <= bus || Hud.PauseVol[bus].Width < 20) { fails.Add("card:noMixFader"); break; }
@@ -9194,7 +9196,7 @@ public partial class Game
                 // exactly as HandleAudition's ordering has always made it own theirs.
                 {
                     var g = new Game { NoPersist = true };
-                    g.StartMission(1);
+                    g.StartMission(1); g.BriefLines = null;
                     g.OnEscape();
                     Frame(g);
                     g.BeginVolDrag(bus, 0.5f);
@@ -9532,6 +9534,13 @@ public partial class Game
                 Stats.Log(1, (int)Team.Player, "BRIEFTEST synthetic exchange");
                 lg.DebugTeachTick(Dt);
                 if (lg.BriefLines != null) fails.Add("logDidNotRetireTheCard");
+                // ...and a click on the objective line brings it back, whole, log or no log
+                var kept = lg.BriefKept;
+                if (!lg.BriefAgain()) fails.Add("noBriefingToReadAgain");
+                lg.DebugTeachTick(Dt);
+                if (kept == null || lg.BriefLines != kept) fails.Add("briefAgainDidNotStay");
+                for (float t = 0; t < 31f; t += Dt) lg.DebugTeachTick(Dt);
+                if (lg.BriefLines != null) fails.Add("briefAgainNeverRetired");
                 Stats.ClearLog();
             }
 
