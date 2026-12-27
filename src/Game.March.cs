@@ -216,6 +216,16 @@ public partial class Game
         return far > i && (best == i || l.Cum[far] - l.Cum[best] > 6) ? far : best;
     }
 
+    /// SIGHTLINE_MARCHFLOW=0: at a stair the squad keeps together action by action, as it does in the open. Those who were up then stood
+    /// still where the others had to come through, and a climb of one turn took two to four.
+    public static bool MarchFlow = true;
+    /// Does this walk take a way between two levels before the turn is over?
+    static bool ClimbsNow(Grid k, MarchLeg l)
+    {
+        for (int i = 0; i < l.Path.Count && l.Cum[i] <= l.U.MoveBudget * l.U.ActionsLeft; i++) if (k.WayAt(l.Path[i].x, l.Path[i].y) != WayUp.None) return true;
+        return false;
+    }
+
     void MarkTurns(Grid k, MarchLeg l, bool squad)
     {
         l.Ends.Clear(); int at = -1, acts = l.U.ActionsLeft;
@@ -551,7 +561,7 @@ public partial class Game
         return _orders.Count == 0;
     }
 
-    /// One action of one soldier: whoever has most left, the foremost of those first, so that the way is free for the next.
+    /// One action of one soldier: whoever has most left (at a stair: whoever is foremost), the foremost of those first, so that the way is free for the next.
     bool Stretch()
     {
         var k = Known(); var danger = Dangers(k); var moving = new HashSet<Unit>(_orders.Keys);
@@ -596,15 +606,17 @@ public partial class Game
             PauseMarch($"THE WAY IS {n} {(n == 1 ? "TURN" : "TURNS")} LONGER THAN IT LOOKED. MARCH ON TAKES IT, ESC CALLS IT OFF"); return false;
         }
         // the slowest sets the pace: nobody goes more than three tiles nearer than the last can be one action from now, so that a stop
-        // finds them together and not one of them alone in front
+        // finds them together and not one of them alone in front. At a stair, a ladder or a ramp there is a queue: there the foremost goes first
+        // with all they have, out of the way of the next, and the three tiles are asked for where the last can be when the turn ends
         var squad = legs.Where(l => _orders[l.U].Squad).ToList();
-        int last = squad.Count == 0 ? 0 : Math.Max(0, squad.Max(l => l.Cost - l.U.MoveBudget * Math.Min(1, l.U.ActionsLeft)) - 6);
+        bool flow = MarchFlow && squad.Any(l => ClimbsNow(k, l));
+        int last = squad.Count == 0 ? 0 : Math.Max(0, squad.Max(l => l.Cost - l.U.MoveBudget * (flow ? l.U.ActionsLeft : Math.Min(1, l.U.ActionsLeft))) - 6);
         // and nobody unarmed passes the foremost gun, unless they stand in the way of everybody
         int gun = squad.Where(l => !Unarmed(l.U)).Select(l => l.Cost).DefaultIfEmpty(0).Min() + 2;
         bool InWay(Unit u) => legs.Any(q => q.U != u && q.Path.Contains((u.X, u.Y)));
         // last of all, whoever is held back and stands where another has to pass moves up out of the way
         foreach (int pass in new[] { 0, 1, 2 })
-        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => l.U.ActionsLeft).ThenBy(l => Unarmed(l.U)).ThenBy(l => l.Cost))
+        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => flow ? 0 : l.U.ActionsLeft).ThenBy(l => Unarmed(l.U)).ThenBy(l => l.Cost))
         {
             var u = l.U; var o = _orders[u]; int hold = o.Squad && pass < 2 ? last : 0; bool tail = o.Squad && Unarmed(u) && gun > 2;
             if (pass == 2 && !InWay(u)) continue;

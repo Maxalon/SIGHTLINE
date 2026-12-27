@@ -792,7 +792,8 @@ allows; MARCH ON goes on. Behind a squadmate at a ladder nobody stops: they wait
 
 **The key after a stop.** Enter means END TURN again once a march is over. The first press then says how many can still act and asks; a second one within 0.8 seconds of the stop does nothing. After a pause the button still reads MARCH ON.
 
-**The squad keeps together.** Nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
+**The squad keeps together.** In the open nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
+While somebody's way this turn takes a stair, ladder or ramp, the foremost goes first with all actions, and the three tiles count from where the last one can be when the turn ends. Holding back after every action left the first ones standing on the landing, and the rest queued below (`SIGHTLINE_MARCHFLOW=0` is that).
 A captive, and whoever carries somebody, never passes the foremost gun. While a soldier is down and nobody carries them the squad does not march: it would leave them behind.
 
 **Clicks and keys by hand.** Counted on one tower (seed 5, five floors, STEAL), three quiet turns of four soldiers without the march: 8, 20 and 18 inputs, 46 together, of which 10 were clicks that missed and what they cost. A turn that climbs takes 14 when nothing misses (portrait, PageUp and a click for each, then END TURN, twice when somebody has an action left). That left three on floor 1 and one on floor 2. With the march the same tower took 3 inputs a turn, 6 for two turns (WHOLE SQUAD, a click, MARCH ON; a new contact stopped it in between; one stray key press not counted), and all four stood on floor 2. When nothing stops it, a turn is 1: a six-floor DECAPITATE reached the target
@@ -801,7 +802,7 @@ in 9 turns and 22 inputs.
 **Turns do not run on by themselves.** One press is little, the pressure clock runs, and a game that plays on without being asked is no longer the player's.
 
 **The climb, twelve towers with nobody about, up to 40 rounds each** (`SIGHTLINE_MARCHTEST`, leg e). As first built 3 of the 12 squads stood together at the drive, with 106 stops for a task in reach and 82 for a way blocked by
-their own squadmates. With the queue and the pause all 12 did, in 86 turns together, with no blocked way.
+their own squadmates. With the queue and the pause all 12 did, with no blocked way; since the foremost go first at a stair, in 77 turns together (85 without it).
 
 **Weak spots.** Big boards of act 1 show new contacts often, so a march there is given again every turn or two. A march sees no better than the squad: it can walk into a hostile nobody has scanned, as a hand can.
 
