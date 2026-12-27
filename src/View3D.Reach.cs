@@ -145,7 +145,7 @@ public static partial class View3D
             if (g.PathPreview.Count > 0) SurfaceQuad(g.Grid, g.HoverX, g.HoverY, 0.045f, 0.05f, Fade(Pal.Friend, 0.16f));
         }
         else if (g.HoverValid && g.KbCursor) Corners(g.Grid, g.HoverX, g.HoverY, 0.057f, 0.03f, 0.28f, 3f, Pal.Accent);
-        if (live) { DrawMarch(g); DrawDoomed(g); }
+        if (live) { DrawMarch(g); DrawLay(g); DrawDoomed(g); }
         DrawWires(g); DrawLedges(g);
         foreach (var u in g.Players) if (u.DugIn && u.Alive && !CutAway(g.Grid, u.X)) DrawParapet(g, u);
     }
