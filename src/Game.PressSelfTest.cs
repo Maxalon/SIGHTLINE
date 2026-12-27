@@ -58,6 +58,13 @@ public partial class Game
             Frame(at: spot, click: MouseButton.Left); Must(Now().Split(' ')[..^2].SequenceEqual(before.Split(' ')[..^2]) && g._anims.Count == 0, "a click on a pointer gave an order");
             View3D.StagePointer(null, 0, 0); for (int i = 0; i < 240; i++) Frame(at: spot);
             var seen = View3D.TilePoint(g, far, 12); Must(View3D.Pan != pan && seen.X is > 100 and < 1180 && seen.Y is > 80 and < 720, $"the camera did not go where the pointer points: {seen}"); Must(!View3D.Glancing, "the camera never comes to rest");
+
+            // ── the barracks: training is bought without a question that the next screen asks again, and the whole debrief can be read once more ──
+            Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._run.PendingPerks.Clear(); g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._reportOpen = false;
+            Hud.DebriefBtn = new Rectangle(200, 480, 200, 22); Frame(at: new Vector2(210, 490)); Must(!g.ReportOpen, "the debrief opens by itself"); Frame(at: new Vector2(210, 490), click: MouseButton.Left); Must(g.ReportOpen && g.Phase == Phase.Barracks, "a click on DEBRIEF does not show all of it");
+            Frame(KeyboardKey.Enter); Must(!g.ReportOpen && g.Phase == Phase.Barracks, "Enter does not close the debrief, or does more"); Hud.DebriefBtn = default;
+            g._run.Intel = 100; int cost = g.CostFor(2, g.Crew.First(p => g.ShopTakes(2, p))); g.StartPurchase(2);
+            Must(!g.ArmoryMode && g.Hand == null && g._run.Intel == 100 - cost && g._run.PendingPerks is [{ Bonus: true }], $"training asks who before its own screen does: loadout {g.ArmoryMode}, {g._run.Intel} intel, {g._run.PendingPerks.Count} offers");
         }
         finally { Inp.Feed = feed0; Hud.MousePin = pin0; View3D.StagePointer(null, 0, 0); View3D.ResetCamera(); Cfg.SetBoard(w0, h0, t0); Display.AutoCam = cam0; }
     }

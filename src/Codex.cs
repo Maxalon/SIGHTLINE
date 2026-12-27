@@ -691,6 +691,9 @@ public static class Codex
             if (!hasItems) fails.Add("FIELD CRAFT missing UTILITY ITEMS");
         }
 
+        // a named boss has one name, on the banner as on the card, and nobody is called ELITE
+        foreach (string who in new[] { "WARDEN", "BREAKER", "SIEGELORD" })
+            if (new Unit { Cls = "ELITE", Name = who } is var boss && (Called(boss) != who || CardTitle(boss) != who)) fails.Add($"{who} is called {Called(boss)} and {CardTitle(boss)}");
         // W11: the HUD-facing accessors resolve for every archetype (enemy-ID tooltip, NEW CONTACT
         // banner, lose-card cause line all read these — an empty return would draw a blank ID).
         foreach (var r in required)
