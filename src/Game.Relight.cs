@@ -118,7 +118,7 @@ public partial class Game
         Stats.EndMission(false, _turnCount, _run.Squad.Count, Enemies.Count(e => !e.Alive), Stats.MissionRedeployed);
         int bestXp = _run.BestXp(_run.Mission - 1), kept = _run.Squad.Count;
         PayNothing();
-        _run.DebriefSurvivors();
+        _run.DebriefSurvivors(atOnce: true);
         FillSeats(_run.Deployed.Count, _run.TakenCallsigns(), bestXp);
         FallBack();
         Replay.Second(_run, $"escape kept {kept} left {bleeding.Count} killed {Enemies.Count(e => !e.Alive)} of {Enemies.Count + HeldBack} turns {_turnCount} boss {Hvt?.Hp ?? 0}");

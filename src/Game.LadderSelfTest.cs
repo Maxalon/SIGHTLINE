@@ -135,7 +135,7 @@ public partial class Game
                 Is(new[] { hurt, fit, all[4], all[5] }.All(run.Squad.Contains), $"{at}: kept {string.Join(",", all.Select(u => run.Squad.Contains(u) ? 1 : 0))}");
                 Is(run.Squad.Contains(all[5]) && !all[5].Benched, $"{at}: the bench does not get the try");
                 Is(!run.Squad.Contains(bled) && !bled.Alive && !run.Squad.Contains(dead) && run.Fallen.Count == fallen + 2 && run.Memorial.Any(m => m.Name == bled.FullName), $"{at}: the bleeding were not left behind ({run.Fallen.Count - fallen} fallen)");
-                int patched = Math.Min(Wounds.Top(hurt), 1 + (int)MathF.Ceiling(hurt.MaxHp * 0.55f));
+                int patched = Math.Min(hurt.MaxHp, 1 + (int)MathF.Ceiling(hurt.MaxHp * 0.55f));
                 Is(hurt.Hp == patched && patched < hurt.MaxHp && hurt.Wound == 2, $"{at}: one HP became {hurt.Hp} of {hurt.MaxHp}, wound {hurt.Wound}");
                 foreach (var u in g.Players)
                     Is(u.Alive && !u.Downed && u.Hp > 0 && u.ActionsLeft == 2 && u.Ammo == u.Weapon.Clip && u.Grenades > 0 && u.AbilityCd == 0 && u.Suppress == 0 && u.Statuses.Count == 0 && u.Carrying == null && u.CarriedBy == null

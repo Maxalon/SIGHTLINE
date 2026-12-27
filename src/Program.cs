@@ -250,6 +250,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WOUNDSTAY") == "0") Wounds.Stay = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WOUNDHP"), out int whp) && whp >= 0) Wounds.HpCap = whp;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TREATSHARE"), out int share) && share >= 0) Wounds.Share = share;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TREATHEAT"), out int hshare) && hshare >= 0) Wounds.HeatShare = hshare;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_REROLL") == "salvage") Game.RerollForIntel = false;
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs

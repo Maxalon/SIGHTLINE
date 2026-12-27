@@ -1842,7 +1842,8 @@ public partial class Run
     /// gauged from the HP the mission actually left, and the heal lands after it (and after the
     /// trait grants, so IronWill's +max HP is in the patch-up -- the same ordering the field-heal
     /// below has always used). See Run.SupplyHealFirst above for the restore flag.
-    public void DebriefSurvivors(bool fullHeal = false)
+    /// `atOnce`: they fight again before anybody can be rested or treated, so a wound does not cap their HP this once.
+    public void DebriefSurvivors(bool fullHeal = false, bool atOnce = false)
     {
         Report.Clear();
         // APEX W8: PRUNE stale offers rather than nuking the lists. An emergency-cadre draftee
@@ -1933,7 +1934,7 @@ public partial class Run
             {
                 int before = u.Hp;
                 int heal = (int)MathF.Ceiling(u.MaxHp * (harsh ? 0.25f : 0.55f));
-                u.Hp = Math.Max(u.Hp, Math.Min(Wounds.Top(u), u.Hp + heal));
+                u.Hp = Math.Max(u.Hp, Math.Min(atOnce ? u.MaxHp : Wounds.Top(u), u.Hp + heal));
                 if (u.Hp > before) Report.Add($"{u.Name} patched up  (+{u.Hp - before} HP)");
             }
 
@@ -1948,7 +1949,7 @@ public partial class Run
                 u.Hp = u.MaxHp;                 // the one heal the cap of a wound does not hold back
                 Report.Add($"{u.Name} fully resupplied  (+{u.Hp - before} HP)");
             }
-            if (!fullHeal || SupplyHealFirst) u.Hp = Math.Min(u.Hp, Wounds.Top(u));
+            if (!atOnce && (!fullHeal || SupplyHealFirst)) u.Hp = Math.Min(u.Hp, Wounds.Top(u));
         }
 
         // bonds: every pair of survivors that shared this mission grows closer
