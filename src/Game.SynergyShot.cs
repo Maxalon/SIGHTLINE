@@ -9,7 +9,7 @@ public partial class Game
 {
     /// Harness hook (screenshot only). SIGHTLINE_SYNSHOT=<what>[:<frames>]: an offer screen (perk, spec, fork, boon, shop) with a
     /// started synergy on it, or a payoff on the board, given <frames> before the picture: fire, pack, relay, box, volley, vanish; aim = PACK HUNT and KILL BOX on the aim card, line = the same shot by a specialist; perk:line and boon:line = a card that makes one.
-    public void DebugSynergyOffer(string what, bool line = false)
+    public void DebugSynergyOffer(string what, bool line = false, bool half = false)
     {
         var squad = _run.Squad; Unit Of(string cls) { var u = squad.Find(p => p.Cls == cls) ?? squad[0]; u.Cls = cls; return u; }
         foreach (var p in squad) p.Rank = Math.Max(p.Rank, 4);
@@ -24,6 +24,8 @@ public partial class Game
         // ...:line = the soldier in question is one piece short of a specialist
         if (line && _run.PendingPerks.Count > 0) { _run.PendingPerks[0].Unit.Ups.Clear(); _run.PendingPerks[0].Unit.Ups.AddRange(new[] { UpId.HollowPoint, UpId.Adrenal, UpId.Executioner }); }
         if (line && _run.BoonOffer.Count > 0) { a.Ups.Clear(); a.Ups.AddRange(new[] { UpId.HollowPoint, UpId.Adrenal, UpId.Vanish }); _run.BoonOffer[1] = Boon.Executioners; }
+        // ...:half = one KILL piece under four KILL doctrines, and a fifth on offer: doctrines are at most half of a line
+        if (half) { _run.Doctrines.AddRange(new[] { UpId.Adrenaline, UpId.Scavenger, UpId.Terror, UpId.Grenadier }); foreach (var p in squad) p.Ups.Clear(); a.Ups.Add(UpId.HollowPoint); if (_run.BoonOffer.Count > 0) _run.BoonOffer[1] = Boon.Executioners; else if (_run.PendingPerks.Count > 0) _run.PendingPerks[0].C = Perk.Executioner; }
         Phase = Phase.Barracks;
     }
 

@@ -2716,7 +2716,7 @@ public partial class Game
                            // carried, so a rung can be split by ROOM. Pure reads; no draw.
                            Biome != null ? Biome.Name : "", CountGroundTiles());
         TeleMissionBegin();
-        Stats.RecordSynergies(_run);
+        Stats.RecordSynergies(_run); LineTele.MissionBegins(_run, Players);
         // FUL-7: the PATCH per-presence denominator (corpsman enters via backfill only)
         if (Players.Any(p => p.Alive && !p.IsVip && p.Ability == AbilityKind.Heal))
             Stats.RecordCorpsmanFielded();

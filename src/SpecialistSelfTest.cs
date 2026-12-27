@@ -39,6 +39,22 @@ public partial class Game
             Must(Specialist.Of(other, run.Doctrines).Count == 0, "a doctrine alone starts a line");
             Must(Specialist.Standing(run, u) == $"KILL SPECIALIST {need}/{more}", $"standing says '{Specialist.Standing(run, u)}'");
 
+            // ---- (B2) doctrines are at most half of a line, the rest is the soldier's own (red with SIGHTLINE_LINEHALF=0) ----
+            var docs = Upgrades.All.Where(r => r.Kind == UpKind.Doctrine && (r.Tags & Tag.Kill) != 0 && !Upgrades.Out.Contains(r.Id) && Upgrades.Works(r.Id)).Select(r => r.Id).ToArray();
+            Must(docs.Length >= 4, $"only {docs.Length} KILL doctrines to test with");
+            var had = other.Ups.ToList(); other.Ups.Clear(); other.Ups.Add(kill[0]);
+            string Where() => $"{Specialist.Of(other, run.Doctrines)} level {Specialist.Level(other)}";
+            void Doc(int n) { run.Doctrines.Clear(); run.Doctrines.AddRange(docs.Take(n)); Combat.RefreshRunBoons(run.ActiveBoons); }
+            Doc(4); Must(Specialist.Of(other, run.Doctrines).Count == 2 && Specialist.Level(other) == 0, $"one KILL perk under four KILL doctrines: {Where()}");
+            Must(Specialist.Card(run, kill[1], other) == $"KILL {need}/{need}: SPECIALIST", $"the second own piece says '{Specialist.Card(run, kill[1], other)}'");
+            other.Ups.Add(kill[1]); Must(Specialist.Of(other, run.Doctrines).Count == 4 && Specialist.Level(other) == 1, $"two own under four doctrines: {Where()}");
+            other.Ups.Add(kill[2]); Must(Specialist.Level(other) == 2, $"three own under four doctrines: {Where()}");
+            Doc(1); Must(Specialist.Of(other, run.Doctrines).Count == 4, $"three own and one doctrine: {Where()}");
+            var worn = u.Ups.ToList(); u.Ups.Clear(); other.Ups.Clear(); other.Ups.Add(kill[0]);
+            Must(Specialist.DoctrineCard(run, docs[^1])?.StartsWith("NOBODY GAINS YET") == true, $"a doctrine too many says '{Specialist.DoctrineCard(run, docs[^1])}'");
+            Must(Specialist.Rule.Contains("at most half") && Specialist.Short.Contains("half doctrines at most"), "the manual or the card does not say how much a doctrine counts");
+            u.Ups.AddRange(worn); other.Ups.Clear(); other.Ups.AddRange(had); run.Doctrines.Clear(); run.Doctrines.Add(doc); Combat.RefreshRunBoons(run.ActiveBoons);
+
             // ---- (C) what it pays ----
             int Dmg() { var o = Combat.ComputeOdds(g.Grid, u, foe); return o.DmgMax; }
             Specialist.On = false; int plain = Dmg(), plainTaken = Combat.HardenedReduce(u, 9, false); Specialist.On = true;

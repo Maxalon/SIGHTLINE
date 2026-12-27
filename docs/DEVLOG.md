@@ -21603,3 +21603,25 @@ Intel piled up late (mean 57 left at heat 8, 197 for the player by hand on RECRU
 **Not known.** From mission 7 there is no spare soldier, so late the choice is to pay or to go hurt. Sending the wounded without ever paying is only 4.1 +-4.5 worse than sensible play. Nobody has played a run by hand with these rules.
 
 `SIGHTLINE_STAKESTELE=1` prints a line a barracks visit; `SIGHTLINE_BOTTREAT=always|rest|go` forces what bots do with the hurt.
+
+## A LINE IS HALF YOUR OWN (2026-12-27, base `a3880cb4`)
+
+**What was wrong.** The player by hand saw a whole squad become MASTER on one doctrine. It is general, and it is KILL: that line has 6 doctrines, WATCH 4, BLAST and BURN 2, the others 1 or none.
+Planned squads were all MASTER at mission 10 in 70 to 81% of runs at every heat (random builds 2 to 5%), with about 3 pieces of their own and 5 doctrines. About half of the doctrine picks that raised anybody raised two to five soldiers at once.
+
+**The rule now** (`Specialist.Count`, SPECIALISTTEST): doctrines make up at most half of a line, one for each piece that is the soldier's own. So SPECIALIST takes 2 own pieces, MASTER 3. `SIGHTLINE_LINEHALF=0` restores the old count.
+A doctrine that adds nothing says NOBODY GAINS YET on its card; the doctrine screen has the rule on a row of its own.
+
+**What it does** (heat 0 and 4, planned): MASTER at mission 10 about 92% to 59 and 64%, whole squad MASTER 74% to 6 and 7% (heat 8 still 45%, 40 runs). The damage bonus late is nearly the same (26 to 24% of damage).
+
+**What it costs, win rate old against new** (paired, slots 570000, n 160 a cell unless said)
+- RECRUIT focus -3.8 +-4.6, random -6.2 +-4.8; heat 0 +0.6 and -5.6 (+-5); heat 4 -8.8 +-7.2 and -5.0 +-6.0; heat 8 focus -3.8 +-5.5. All nine cells -5.7 +-2.0.
+- **The stand-ins for a newcomer lose most:** greedy on RECRUIT 42.5 to 32.5% (-10.0 +-3.9, n 480), sloppy 30.3 to 18.1% (-12.2 +-4.5, n 320). Greedy at heat 0 does not move (14%). "Usually loses but can win" holds, so nothing was given back.
+- **Act 2, heat 4:** the first two rounds disagreed, so a third on fresh slots 590000, n 320: focus 53.8 to 40.9% (-12.8 +-5.5), random 24.7 to 20.6% (-4.1 +-3.4). A plan's lead over luck falls from 29 to 20 points (-8.8 +-6.4).
+  Kept all the same: 20 is what act 1 counts as enough at heat 4, and the extra was the free lift this rule removes. In act 1 the lead did not measurably move.
+
+**Dropped** (heat 4, focus / random): at most two doctrines a line -12.5 / -7.5; the same with MASTER at 5, 30% of squads all MASTER again; at most one -25.6 / -15.6.
+
+**Not known.** KILL is still 92 to 95% of late masters, because it owns the doctrines; evening them out was not tried. No run by hand yet.
+
+`SIGHTLINE_LINETELE=1` prints who is what, where it comes from and what it pays; `SIGHTLINE_SYNSHOT=perk:half|boon:half` pictures the new cards.
