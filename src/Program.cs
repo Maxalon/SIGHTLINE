@@ -2427,7 +2427,7 @@ public static class Program
         // RECIPIENT row (and COMBAT TRIALS' third option), which is what the wave actually changed.
         {
             string bs = Environment.GetEnvironmentVariable("SIGHTLINE_BONUSSHOT");
-            if (shot && !string.IsNullOrEmpty(bs)) game.DebugBonusPerk(bs == "wide");
+            if (shot && !string.IsNullOrEmpty(bs)) game.DebugBonusPerk(bs == "wide", bs == "relay");
         }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_WAKE") == "1") game.DebugWakeAll();
         if ((shot || tryOut) && Environment.GetEnvironmentVariable("SIGHTLINE_STAGE") is { Length: > 0 } stage) game.DebugStage(stage);
@@ -2526,6 +2526,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_KIA") == "1") game.DebugKia();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "1") game.DebugSummary();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "lose") game.DebugSummary(true);
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "full") game.DebugSummaryFull();
         // SIGHTLINE_TUTORIAL=<n>: show tutorial step n-1 (FUL-12 numbering: =1 the NEW concealment/
         // AMBUSH lesson, =2 MOVE, =3 OVERWATCH, =4 the FIRE-rule copy, =5 the FIELD MANUAL wrap-up).
         // NoPersist is already set, so MarkTutorialSeen can never fire from a shot run.

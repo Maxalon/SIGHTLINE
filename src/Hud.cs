@@ -3579,7 +3579,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             g.Mode == GameMode.Training ? ("DRILL", 0, accent, win ? "DONE" : "LOST")
                 : ("MISSIONS CLEARED", missionsShown, accent, null),    // the one highlighted slab
-            ("INTEL EARNED",     run?.Intel ?? 0, neutral, null),       // FUL-12 review: spec wording
+            ("INTEL UNSPENT",    run?.Intel ?? 0, neutral, null),       // what is left, not what was earned: nobody counts that
             ("CONFIRMED KILLS",  totalKills, neutral, null),
         };
         int endHeat = run?.HeatLevel ?? 0;
@@ -3645,7 +3645,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // the line explains that number, and a caption under the row would read as a footnote
             // on MISSIONS CLEARED.
             float salvCx = sx0 + (n - 1) * (slabW + gap) + slabW / 2f;
-            Cfg.Text(spend, new Vector2((int)(salvCx - sw / 2f), sy + 88), 12, 1f,
+            Cfg.Text(spend, new Vector2((int)(salvCx - sw / 2f), sy + 100 - TextRow(12)), 12, 1f,
                      Raylib.Fade(Pal.Accent, 0.85f * Util.EaseOutQuad(statsIn)));
         }
 
@@ -4570,14 +4570,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (squad != null)
         {
             // six come home and four rows fit: then two columns
-            int top = rowY, fit = Math.Max(1, (y + h - 26 - rowY) / 34 + 1), full = w, left = x;
-            bool two = squad.Count(u => u != null && !u.IsVip) > fit;
-            if (two) w = full / 2;
+            int heads = squad.Count(u => u != null && !u.IsVip), rowH = 17 + TextRow(15), room = y + h - 4 - rowY, pitch = 34;
+            int top = rowY, full = w, left = x; bool two = heads * pitch - (pitch - rowH) > room;
+            if (two) { w = full / 2; pitch = Math.Clamp(room / ((heads + 1) / 2), 30, 34); }
+            int fit = Math.Max(1, (room - rowH) / pitch + 1);
             foreach (var u in squad)
             {
                 if (u == null || u.IsVip) continue;
                 if (two && shown == fit) { x = left + full / 2; rowY = top; }
-                if (rowY > y + h - 26) break;
+                if (rowY + rowH > y + h - 3) break;
                 bool isMvp = u == mvp && u.Kills > 0;
                 float a = anim;
                 // FUL-12: the board's class glyph leads the row (same silhouette language as the
@@ -4590,8 +4591,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 if (isMvp)
                     Cfg.Text("MVP", new Vector2(x + 44 + nmw + 8, rowY + 2), 12, 1f, Raylib.Fade(Pal.VipGold, a));
                 // rank + a trait code on a dim sub-line
-                string sub = $"{u.RankName} {u.Cls}";
-                if (u.Traits != null && u.Traits.Count > 0) sub += "  " + TraitDef.Name(u.Traits[0]);
+                bool recall = g != null && g.EndReserve > 0 && u.Rank >= 1; string rc = $"recall {MetaProg.RecallCost(u.Rank)}";
+                float subW = w - 44 - 14 - (recall ? Cfg.Measure(rc, 11, 1f).X + 8 : 0);
+                string trait = u.Traits != null && u.Traits.Count > 0 ? "  " + TraitDef.Name(u.Traits[0]) : "", shortRank = Run.RankShort[Util.Clamp(u.Rank, 0, Run.RankShort.Length - 1)];
+                string sub = new[] { $"{u.RankName} {u.Cls}{trait}", $"{shortRank} {u.Cls}{trait}", $"{u.RankName} {u.Cls}", $"{shortRank} {u.Cls}", u.Cls }.FirstOrDefault(t => Cfg.Measure(t, 12, 1f).X <= subW) ?? Clip(u.Cls, 12, (int)subW);
                 Cfg.Text(sub, new Vector2(x + 44, rowY + 17), 12, 1f, Raylib.Fade(Pal.TxtDim, a));
                 // kills, right-aligned
                 string ks = $"{u.Kills} K";
@@ -4600,13 +4603,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 // W5: what it costs to call them back. Only for soldiers who actually enshrined
                 // (Rank >= 1 is the reserve gate) and only when some of them did — a MERCENARY
                 // CLAUSE run banks no reserve, so quoting a price there would be a lie.
-                if (g != null && g.EndReserve > 0 && u.Rank >= 1)
+                if (recall)
                 {
-                    string rc = $"recall {MetaProg.RecallCost(u.Rank)}";
                     float rw = Cfg.Measure(rc, 11, 1f).X;
                     Cfg.Text(rc, new Vector2(x + w - 14 - rw, rowY + 20), 11, 1f, Raylib.Fade(Pal.TxtDim, 0.9f * a));
                 }
-                rowY += 34;
+                rowY += pitch;
                 shown++;
             }
         }
@@ -4748,7 +4750,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Cfg.Text(line, new Vector2((int)r.X + 18, (int)r.Y + BoonOfferBodyTop + dy), BoonOfferFs, 1f, Pal.TxtDim);
             float foot = r.Y + ch - BoonOfferChooseUp - 6;
             string whose = Specialist.DoctrineCard(run, UpIds.Of(boon));
-            DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, whose != null && Specialist.Title.Skip(1).Any(t => whose.Contains(": " + t)) ? Pal.Good : Pal.Friend);
+            DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, Specialist.Rises(whose) ? Pal.Good : Pal.Friend);
             DrawWorksWith(Synergy.WorksWith(run, UpIds.Of(boon)), r.X + 18, BoonOfferBodyW, foot - (Specialist.On ? WorksRows * WorksRow : 0), false);
             Cfg.Text("[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
@@ -6530,6 +6532,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
         int w = off.HasC ? 840 : 660, h = Specialist.On ? 470 : 440;   // three cards need the room for their numbers
+        var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
+                    ? g.RunState.BonusPerkCandidates(off) : new System.Collections.Generic.List<Unit>();
+        // the longest card of the row, all it says under all it does: the frame grows, the words never share a line
+        int cardsAt = whoList.Count > 1 ? 196 + 26 + 12 : 196, cardW = (w - 40 - 20 * (off.HasC ? 2 : 1)) / (off.HasC ? 3 : 2);
+        // with a choice of soldier the frame is as high as any card could need: it must not move under the pointer that goes along the names
+        foreach (var p in whoList.Count > 1 ? PerkDef.All : off.HasC ? new[] { off.A, off.B, off.C } : new[] { off.A, off.B })
+            h = Math.Max(h, cardsAt + PerkCardNeeds(p, off.Unit, g.RunState, cardW, whoList.Count > 1) + 44);
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("perkchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6547,8 +6556,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // the pair reads symmetric around the title.
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f - titW / 2f - 36, y + 42), Pal.Friend, 1.5f, MathF.PI);
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f + titW / 2f + 36, y + 42), Pal.Friend, 1.5f);
-        var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
-                    ? g.RunState.BonusPerkCandidates(off) : new System.Collections.Generic.List<Unit>();
         bool pickWho = whoList.Count > 1;
         string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}{(off.Bonus || Xp.ByKills ? "" : $" ({off.Unit.Xp} XP)")}  -  {off.Unit.Cls}  -  "
                    + (pickWho ? "CHOOSE THE SOLDIER, THEN THE PERK" : "CHOOSE A PERK");
@@ -6761,8 +6768,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawLineRow(string text, float x, float w, float bottom, bool centre)
     {
         string t = Clip(text, WorksFs, (int)w);
-        Cfg.Text(t, new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(t, WorksFs, 1f).X / 2) : (int)x, (int)bottom - WorksRow), WorksFs, 1f, text.Contains(": ") ? Pal.Good : Pal.Friend);
+        Cfg.Text(t, new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(t, WorksFs, 1f).X / 2) : (int)x, (int)bottom - WorksRow), WorksFs, 1f, Specialist.Rises(text) ? Pal.Good : Pal.Friend);
     }
+
+    const int PerkBodyTop = 72, PerkBodyRow = 18, PerkFootUp = 38;
+    /// How high a perk card has to be for its description to end above the lines at its foot.
+    public static int PerkCardNeeds(Perk p, Unit u, Run run, int w, bool most = false)
+        => PerkBodyTop + WrapText(PerkDef.Desc(p), 14, w - 28).Count * PerkBodyRow + 6 + PerkFootUp + (most || Specialist.Card(run, UpIds.Of(p), u) != null ? WorksRow : 0)
+         + Math.Min(WorksRows, most ? WorksRows : Synergy.WorksWith(run, UpIds.Of(p), u) is { } works ? WrapText(works, WorksFs, w - 20).Count : 1) * WorksRow;
 
     static void DrawPerkCard(Rectangle r, Perk p, Unit u = null, Run run = null)
     {
@@ -6785,15 +6798,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var dlines = WrapText(desc, 14, (int)r.Width - 28);
         for (int li = 0; li < dlines.Count; li++)
             Cfg.Text(dlines[li],
-                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 14, 1f).X / 2), (int)r.Y + 72 + li * 18),
+                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 14, 1f).X / 2), (int)r.Y + PerkBodyTop + li * PerkBodyRow),
                 14, 1f, Pal.TxtDim);
 
         // what the card has in common with the soldier: the reason to take it over the other two
         Tag shared = u != null && Run.RankTrack ? Tags.Of(p) & Run.OwnedTags(u) : Tag.None;
         string works = u != null ? Synergy.WorksWith(run, UpIds.Of(p), u) : null;
         string line = Specialist.Card(run, UpIds.Of(p), u);
-        if (line != null) DrawLineRow(line, r.X + 10, r.Width - 20, r.Y + r.Height - 38, true);
-        if (works != null) DrawWorksWith(works, r.X + 10, r.Width - 20, r.Y + r.Height - 38 - (line != null ? WorksRow : 0), true);
+        if (line != null) DrawLineRow(line, r.X + 10, r.Width - 20, r.Y + r.Height - PerkFootUp, true);
+        if (works != null) DrawWorksWith(works, r.X + 10, r.Width - 20, r.Y + r.Height - PerkFootUp - (line != null ? WorksRow : 0), true);
         else if (line == null && shared != Tag.None)
         {
             string fits = Clip("FITS: " + shared.ToString().ToUpperInvariant(), 12, (int)r.Width - 20);
