@@ -254,6 +254,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_REROLL") == "salvage") Game.RerollForIntel = false;
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
         // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_XP") is { Length: > 0 } xpMode)
         {
@@ -282,6 +283,7 @@ public static class Program
             if (spc == "0") Specialist.On = false;
             else { var f = spc.Split(':'); Specialist.Need = f[0].Split(',').Select(int.Parse).ToArray(); Specialist.Damage = int.Parse(f[1]); Specialist.Armor = int.Parse(f[2]); }
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LINEHALF") == "0") Specialist.Half = false;       // every doctrine of a line counts for whoever has one piece of it
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GIFTS") == "1") { Upgrades.Out.Remove(UpId.Fortified); Upgrades.Out.Remove(UpId.RapidDeploy); }
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap) && acap >= 0) Combat.ArmorCap = acap;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LATE") is { Length: > 0 } late)      // or percent:hp,hp,hp,hp
@@ -2480,7 +2482,7 @@ public static class Program
         var ansShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERSHOT")?.Split(':') : null;
         int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
         if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
-        if (synShot?[0] is "perk" or "spec" or "fork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line")); synShot = null; }
+        if (synShot?[0] is "perk" or "spec" or "fork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line"), synShot.Contains("half")); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();

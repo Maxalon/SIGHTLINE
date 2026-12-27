@@ -6,13 +6,15 @@ namespace Sightline;
 
 /// SPECIALISTS. Every upgrade belongs to one or two LINES (its tags: KILL, ARMOR, WATCH...). A soldier with four of
 /// one line is a specialist: +2 damage a shot and 1 less damage a hit. With six, twice that. Perks, forks, abilities, mods
-/// and rigs count, the two utility pockets do not; a doctrine counts for every soldier who has an upgrade of its line.
-/// `SIGHTLINE_SPECIALIST=0` turns the rule off, `=4,6:2:1` is the shipped rule spelled out (needs:damage:armor).
+/// and rigs count, the two utility pockets do not. The squad's doctrines count too, but as no more than half of it: one for
+/// each piece of the line that is the soldier's own. Before, five KILL doctrines made a MASTER of whoever had one KILL perk.
+/// `SIGHTLINE_SPECIALIST=0` turns the rule off, `=4,6:2:1` is the shipped rule spelled out (needs:damage:armor); `SIGHTLINE_LINEHALF=0` counts every doctrine.
 public static class Specialist
 {
     public static bool On = true;
     public static int[] Need = { 4, 6 };
     public static int Damage = 2, Armor = 1;
+    public static bool Half = true;
     public static readonly string[] Title = { "", "SPECIALIST", "MASTER" };
 
     // one nibble a tag, so a whole kit adds up in as many additions as it has pieces (the bots price thousands of shots a turn)
@@ -24,10 +26,11 @@ public static class Specialist
     {
         ulong s = 0;
         foreach (var id in u.Ups) if (Upgrades.Works(id)) s += _spread[(int)id];
-        ulong own = 0;
-        for (int i = 0; i < Tags.Count; i++) if ((s >> (4 * i) & 15) != 0) own |= 15UL << (4 * i);
-        foreach (var id in doctrines) if (Upgrades.Works(id)) s += _spread[(int)id] & own;
-        return s;
+        ulong squad = 0, most = 0;
+        foreach (var id in doctrines) if (Upgrades.Works(id)) squad += _spread[(int)id];
+        if (squad == 0) return s;
+        for (int i = 0; i < 4 * Tags.Count; i += 4) if ((s >> i & 15) is var own && own != 0) most |= Math.Min(squad >> i & 15, Half ? own : 15) << i;
+        return s + most;
     }
     static (Tag Line, int Count) Best(ulong s, Tag among = (Tag)~0)
     {
@@ -47,9 +50,9 @@ public static class Specialist
     public static string Name(Tag t) => t.ToString().ToUpperInvariant();
     static string Worth(int level) => $"+{level * Damage} damage, -{level * Armor} taken";
     /// Under every offer, so that the count on the card means something.
-    public static string Short => $"{Need[0]} of one line make a SPECIALIST: {Worth(1)} a hit" + (Need.Length > 1 ? $"; {Need[1]} twice that" : "");
+    public static string Short => $"{Need[0]} of one line{(Half ? " (half doctrines at most)" : "")} make a SPECIALIST: {Worth(1)} a hit" + (Need.Length > 1 ? $"; {Need[1]} twice that" : "");
     public static string Rule => $"Every upgrade belongs to a line, such as KILL, ARMOR or WATCH. A soldier with {Need[0]} of one line is a SPECIALIST: {Worth(1)} a hit."
-        + (Need.Length > 1 ? $" With {Need[1]}, a MASTER: {Worth(2)}." : "") + " Perks, the fork, abilities, mods and the rig count; a doctrine counts for everyone who has something of its line.";
+        + (Need.Length > 1 ? $" With {Need[1]}, a MASTER: {Worth(2)}." : "") + " Perks, the fork, abilities, mods and the rig count. Doctrines count for everyone who has something of their line" + (Half ? ", but make up at most half of it: the other half has to be the soldier's own." : ".");
     static int Next(int n) { foreach (int k in Need) if (n < k) return k; return Need[^1]; }
 
     /// "KILL 3/4", "KILL SPECIALIST 5/6", "KILL MASTER"; null = nothing of any line yet.
@@ -66,22 +69,30 @@ public static class Specialist
     public static string Card(Run run, UpId id, Unit u)
     {
         if (!On || run == null || u == null || u.IsVip || _spread[(int)id] == 0 || u.Ups.Contains(id)) return null;
-        u.Ups.Add(id); ulong after; try { after = Count(u, run.Doctrines); } finally { u.Ups.RemoveAt(u.Ups.Count - 1); }
+        ulong before = Count(u, run.Doctrines), after; u.Ups.Add(id); try { after = Count(u, run.Doctrines); } finally { u.Ups.RemoveAt(u.Ups.Count - 1); }
         var (t, n) = Best(after, Tags.Of(id));
         if (t == Tag.None) return null;
-        return Array.IndexOf(Need, n) is var l && l >= 0 ? $"{Name(t)} {n}/{n}: {Title[l + 1]}" : n > Need[^1] ? $"{Name(t)} {n}" : $"{Name(t)} {n}/{Next(n)}";
+        int l = LevelAt(n), at = l == 0 ? 0 : Need[l - 1];       // a piece of their own brings a waiting doctrine with it, so it can add two
+        return l > LevelAt(Best(before, t).Count) ? $"{Name(t)} {at}/{at}: {Title[l]}" : n > Need[^1] ? $"{Name(t)} {n}" : $"{Name(t)} {n}/{Next(n)}";
     }
 
+    static string Lines(Tag among) => string.Join(", ", Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).Where(t => (among & t) != 0).Select(Name));
     /// The line on a doctrine card: whose line it is another piece of.
     public static string DoctrineCard(Run run, UpId id)
     {
         if (!On || run == null || run.Doctrines.Contains(id) || _spread[(int)id] == 0) return null;
-        var with = run.Doctrines.Append(id).ToList(); var gains = new List<(Unit U, Tag T, int N)>();
+        var with = run.Doctrines.Append(id).ToList(); var gains = new List<(Unit U, Tag T, int N)>(); Tag full = Tag.None;
         foreach (var u in run.Squad)
-            if (!u.IsVip && u.Alive && Best(Count(u, with), Tags.Of(id)) is { Count: > 1 } b) gains.Add((u, b.Line, b.Count));
-        if (gains.Count == 0) return "NOBODY HAS THIS LINE YET: " + string.Join(", ", Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).Where(t => (Tags.Of(id) & t) != 0).Select(Name));
+        {
+            if (u.IsVip || !u.Alive) continue;
+            ulong was = Count(u, run.Doctrines), now = Count(u, with); Tag more = Tag.None;
+            for (int i = 0; i < Tags.Count; i++) if (((int)Tags.Of(id) & (1 << i)) != 0) { int n = (int)(now >> (4 * i) & 15); if (n > (int)(was >> (4 * i) & 15)) more |= (Tag)(1 << i); else if (n > 0) full |= (Tag)(1 << i); }
+            if (more != Tag.None && Best(now, more) is var b) gains.Add((u, b.Line, b.Count));
+        }
+        if (gains.Count == 0 && full != Tag.None) return $"NOBODY GAINS YET: they need more {Lines(full)} pieces of their own";
+        if (gains.Count == 0) return "NOBODY HAS THIS LINE YET: " + Lines(Tags.Of(id));
         var top = gains.OrderByDescending(g => Need.Contains(g.N)).ThenByDescending(g => g.N).First();
-        string first = $"{top.U.Name} {Name(top.T)} {top.N}/{(Need.Contains(top.N) ? top.N : Next(top.N))}" + (Need.Contains(top.N) ? $": {Title[LevelAt(top.N)]}" : "");
+        string first = $"{top.U.Name} {Name(top.T)} {top.N}" + (top.N > Need[^1] ? "" : $"/{(Need.Contains(top.N) ? top.N : Next(top.N))}") + (Need.Contains(top.N) ? $": {Title[LevelAt(top.N)]}" : "");
         return first + (gains.Count > 1 ? $", and {gains.Count - 1} more" : "");
     }
 

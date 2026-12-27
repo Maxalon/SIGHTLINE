@@ -4726,8 +4726,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         string title = "FIELD DOCTRINE";
         Cfg.TitleText(title, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.TitleMeasure(title, 34, 1f).X / 2, y0 - 92), 34, 1f, Pal.VipGold);
-        string sub = "CHOOSE A BOON  -  it lasts the whole run" + (Specialist.On ? "  -  " + Specialist.Short : "");
+        string sub = "CHOOSE A BOON  -  it lasts the whole run";
         Cfg.Text(sub, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y0 - 54), 14, 1f, Pal.TxtDim);
+        if (Specialist.On) Cfg.Text(Specialist.Short, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(Specialist.Short, 12, 1f).X / 2, y0 - 30), 12, 1f, Pal.TxtDim);
 
         var mouse = Mouse();
         for (int i = 0; i < n; i++)
@@ -6871,7 +6872,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B), off.Unit, g.RunState);
 
         if (able != null) FootNote(able, x + w / 2, y + h - 76, w - 40);
-        FootNote("This choice is permanent for this soldier" + (Specialist.On ? "   -   " + Specialist.Short : ""), x + w / 2, y + h - 40, w - 40);
+        FootNote((Specialist.On ? "Permanent for this soldier" : "This choice is permanent for this soldier") + (Specialist.On ? "   -   " + Specialist.Short : ""), x + w / 2, y + h - 40, w - 40);
     }
 
     const int SpecCardW = 310, SpecCardH = 268;
