@@ -1145,6 +1145,8 @@ public partial class Game
     float _briefHold;                 // seconds spent WAITING for the teaching layers to finish
     bool _cardClick;                  // this click closed the briefing card: it is not an order to whoever is behind it
     public const float BriefShowSeconds = 11f;
+    /// Four words a second, never under the old eleven seconds and never over thirty: ten lines before the roof are not two lines before a patrol.
+    static float BriefReadSeconds(string[] lines) => Math.Clamp((lines ?? Array.Empty<string>()).Sum(l => l.Split(' ').Length) / 4f, BriefShowSeconds, 30f);
     const float BriefHoldMax = 45f;   // give up waiting rather than ambush the player mid-fight
 
     /// True when the briefing may draw at all: an interactive phase with NO teaching card up.
@@ -1193,7 +1195,7 @@ public partial class Game
         }
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
-        BriefTimer = BriefLines == null ? 0f : MathF.Max(BriefShowSeconds, BriefLines.Sum(l => l.Split(' ').Length) / 3f);     // three words a second
+        BriefTimer = BriefReadSeconds(BriefLines);
     }
 
     /// Tick the card. It HOLDS (does not burn its clock) while a lesson/tip owns the slot, and

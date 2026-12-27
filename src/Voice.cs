@@ -205,7 +205,7 @@ public static class Voice
         Faction.Legion =>
             $"Range is the whole fight. Let the Legion inside {Unit.CloseRange} tiles and it picks up +{Combat.LegionCloseAim} aim and +{Combat.LegionCloseCrit} crit. Hold them off, or brace them.",
         Faction.Wardens =>
-            $"Do not trade shots with the Wardens from afar. Past {Unit.LongRange} tiles their rifles gain +{Combat.WardenLongAim} aim, so every turn in the open is one they are paid for.",
+            $"The Wardens want distance. Past {Unit.LongRange} tiles their rifles gain +{Combat.WardenLongAim} aim, so every turn in the open is one they are paid for.",
         _ =>
             "No colours flying. Deserters and contractors holding what they stand on. No faction rule applies — fight the pods you can see.",
     };

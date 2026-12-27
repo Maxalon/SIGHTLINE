@@ -9464,11 +9464,13 @@ public partial class Game
 
             // 12 s of a player reading: the card is 11 s (BriefShowSeconds) and must burn nearly
             // all of it. THIS IS THE HEADLINE ASSERTION and it measured 0.00 s before the fix.
-            var (shown, drawn) = Watch(g, 12f);
-            if (shown < BriefShowSeconds - 0.5f)
-                fails.Add($"briefShownOnlyFor{shown:0.00}sOf{BriefShowSeconds:0}s");
+            float read = BriefReadSeconds(g.BriefLines), words = g.BriefLines.Sum(l => l.Split(' ').Length);
+            if (g.BriefTimer < MathF.Min(30f, words / 4f) - 0.01f) fails.Add($"briefTooShortToRead:{g.BriefTimer:0.0}sFor{words}words");
+            var (shown, drawn) = Watch(g, read + 1f);
+            if (shown < read - 0.5f)
+                fails.Add($"briefShownOnlyFor{shown:0.00}sOf{read:0}s");
             // ...and the card was PAINTED on those frames. Model and draw, separately observed.
-            int wantFrames = (int)((BriefShowSeconds - 0.5f) * 60f);
+            int wantFrames = (int)((read - 0.5f) * 60f);
             if (drawn < wantFrames)
                 fails.Add($"briefCardDrawnOnOnly{drawn}framesOf{wantFrames}");
             if (g.BriefLines != null) fails.Add("briefNeverRetired");
