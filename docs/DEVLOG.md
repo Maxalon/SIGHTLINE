@@ -21580,3 +21580,26 @@ Of these, the briefing was seen on screen with real clicks. The others were chec
 +4 damage and -2 taken; about 10 of the finale's 17 turns were six people on a one-at-a-time stair; missions 2 and 4 had no threat on RECRUIT. The best mission was the DEFEND, for the fight over the zone.
 
 `mission.sav` of an older build is refused and that mission starts over (a new field); `save.json` loads as before.
+
+## A WOUND IS A DECISION (2026-12-27, base `eded1c37`)
+
+**What was wrong.** 98 to 99% of wounds were cured at once for 6 intel at every heat, somebody sat one out in 1% of visits or fewer, and a down cost no more than a near miss because the debrief took a step off straight away.
+Intel piled up late (mean 57 left at heat 8, 197 for the player by hand on RECRUIT). Bots leave about 7 at heat 0, so the pile was partly a slate with nothing wanted on it and a re-roll paid in salvage, of which that player had none.
+
+**The rules now** (`src/Wounds.cs`, STAKESTEST)
+- A wound does not heal in the field and field medicine stops at half HP. A mission on the bench takes two steps off; a down is three steps. A SUPPLY node still fills everybody up. `SIGHTLINE_WOUNDSTAY=0`, `SIGHTLINE_WOUNDHP=0`.
+- Treatment costs 6 plus, for each step, a fifth of a plain mission's pay with half the heat bonus. `SIGHTLINE_TREATSHARE=0`, `SIGHTLINE_TREATHEAT=percent`.
+- The slate is re-rolled for 6 intel, 4 more each time in one visit. `SIGHTLINE_REROLL=salvage`.
+- The finale's second try is not capped: it starts without a barracks, so there was nothing to decide (LADDERTEST).
+
+**Dropped:** wounds without the half-HP cap (ignoring them cost nothing), no bleed-out for the wounded (nothing either), treatment at a third of a mission's pay (random builds -7.0 +-4.0).
+
+**Win rate, old rules against new, same tree and slots**
+- Low heat (slots 520000 and 530000, n 320 a cell, before the heat share existed; it is zero there): RECRUIT focus -1.9 +-2.6, random -0.9 +-4.9; heat 0 focus -2.8 +-4.0, random +3.8 +-5.9.
+- High heat (slots 540000, n 160 a cell: heat 4 focus and random, act 2 heat 4 random, heat 8 focus). With the whole heat bonus in the price -6.6 +-3.8, with half -1.9 +-4.2, with none -4.1 +-4.1. Half was taken; it cannot be told from none.
+- Half again on fresh slots 550000: -3.4 +-3.9. Both rounds, n 1280: **-2.7 +-2.9**. By cell in the second round: heat 4 random -3.8, act 2 random -9.4, heat 4 focus -7.5, heat 8 focus +6.9. So heat 4 is about 5 points harder, heat 8 is not.
+- Heat 4 focus, slots 550000: wounds treated at once 99% to 60%, visits where somebody sits one out 0 to 29%, intel left 18 to 7.
+
+**Not known.** From mission 7 there is no spare soldier, so late the choice is to pay or to go hurt. Sending the wounded without ever paying is only 4.1 +-4.5 worse than sensible play. Nobody has played a run by hand with these rules.
+
+`SIGHTLINE_STAKESTELE=1` prints a line a barracks visit; `SIGHTLINE_BOTTREAT=always|rest|go` forces what bots do with the hurt.
