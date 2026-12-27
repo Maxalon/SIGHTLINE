@@ -70,7 +70,7 @@ public partial class Game
     string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); }
+    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = false; _glimpse = null; }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
@@ -83,14 +83,17 @@ public partial class Game
     Unit _aside; MarchOrder _asideOrder; int _asideActs; double _armedAt = -9;
     bool AsideWaits => _asideOrder != null && _aside is { CanAct: true } u && u.ActionsLeft == _asideOrder.Acts;
     public string MarchNote => _marchNote == null || _noteTurn != _turnCount ? null
-        : _noteBad && EndTurnArmed ? $"{_marchNote}.  {Idle} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : _marchNote;
+        : _noteBad && EndTurnArmed ? $"{NoteNow}.  {Idle} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : NoteNow;
+    /// The walk goes on to its end, so whoever was seen halfway may be out of sight again when it stops: IN SIGHT would then stand beside 0 CONTACTS.
+    string NoteNow => _glimpse != null && _anims.Count == 0 && !AwakeInSight && _noteFoe is { } e && !Spotted(e) ? _glimpse : _marchNote;
+    string _glimpse;
     int Idle => AlivePlayers().Count(p => p.CanAct && !OnMarch(p));
     public bool MarchNoteBad => _noteBad;
     Unit _noteFoe, _noteBy;
     /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
     /// is done or somebody else is chosen.
     public Unit MarchFoe => MarchNote != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && _noteFoe is { Alive: true } e && Vision.Shows(e) ? e : null;
-    void Note(string s, bool bad) { _marchNote = s; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
+    void Note(string s, bool bad) { _marchNote = s; _glimpse = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
     /// Every way up of a tower carries its arrow from the first turn, scanned or not.
@@ -320,7 +323,7 @@ public partial class Game
         var who = SquadPicked ? MarchSquad : new() { u };
         // an arrow means "climb it"; whoever is up there already makes room, and nobody comes down for it
         if (quiet && WayUpAt(x, y) is { } w && who.Any(p => Grid.FloorAt(p.X) <= Grid.FloorAt(w.ox))) { via = w; goal = (w.x, w.y); who = who.Where(p => Grid.FloorAt(p.X) <= Grid.FloorAt(w.x)).ToList(); }
-        if (via == null && Vision.At(x, y) != Vision.Unseen && !Grid.IsFloor(x, y)) return null;
+        if (via == null && Vision.At(x, y) != Vision.Unseen && !Grid.IsFloor(x, y)) return SquadPicked ? new MarchPlan { Squad = true, No = "NOBODY CAN STAND THERE" } : null;
         if (SquadPicked) return PlanMarch(who, goal, via, true);
         if (via == null)
         {
@@ -374,7 +377,7 @@ public partial class Game
         var p = OrderFor(x, y, out var goal, out var via);
         if (p == null)                                      // a click on a wall is no order to one soldier either
         {
-            if (SquadPicked && !_walking) Refuse(SeenUnitAt(x, y) is { Team: Team.Enemy } ? "A HOSTILE STANDS THERE" : "NOBODY CAN STAND THERE");
+            if (SquadPicked && !_walking) Note("NO MARCH: " + (SeenUnitAt(x, y) is { Team: Team.Enemy } ? "A HOSTILE STANDS THERE" : "NOBODY CAN STAND THERE"), true);
             return SquadPicked;
         }
         if (Inp.GetTime() < _noShotUntil) { _noShotUntil = 0; return true; }
@@ -438,6 +441,7 @@ public partial class Game
         SeeFoes();                                          // a glimpse on the way is told once
         if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
         Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected;
+        if (_noteFoe is { } foe && Phase == Phase.PlayerTurn) _glimpse = $"MARCH STOPPED: {foe.Name} WAS SEEN ON THE WAY{(Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(foe.X)) : "")}, OUT OF SIGHT AGAIN";
         LogMarch("March stopped: ", why);
     }
 
@@ -512,7 +516,17 @@ public partial class Game
     }
 
     /// The game has just told the player something (ShowBanner, reinforcements). The routine lines stop nobody.
-    void MarchNews(string said) { if (_orders.Count > 0 && said is not ("PLAYER TURN" or "ENEMY TURN" or "PRESSURE RISING" or "INTEL CACHE SECURED" or "INTEL CACHE WENT DARK")) StopMarch(said); }
+    void MarchNews(string said) { if (_orders.Count > 0 && !_oldNews && said is not ("PLAYER TURN" or "ENEMY TURN" or "PRESSURE RISING" or "INTEL CACHE SECURED" or "INTEL CACHE WENT DARK")) StopMarch(said); }
+
+    /// Hostiles keep coming after a captive is freed, one lot a turn and always as the player's turn starts, when nobody walks anyway. The first from a side is
+    /// news; the next from there only took the orders away every turn. On a floor the squad is on it is news each time, and so is every hostile they see.
+    bool OldNews(IEnumerable<int> floors)
+    {
+        var on = MarchSquad.Select(p => Grid.FloorAt(p.X)).DefaultIfEmpty(0).ToList(); bool fresh = false;
+        foreach (int f in floors) { int side = !Atlas.Tall ? 0 : f < on.Min() ? -1 : f > on.Max() ? 1 : 9; if (side == 9 || _sides.Add(side)) fresh = true; }
+        return !fresh;
+    }
+    bool _oldNews; readonly HashSet<int> _sides = new();
 
     /// Every frame, before anything moves: also in the hostiles' turn, and while somebody walks.
     void MarchWatch()

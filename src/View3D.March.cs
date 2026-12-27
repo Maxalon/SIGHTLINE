@@ -41,6 +41,28 @@ public static partial class View3D
         }
     }
 
+    /// Where [E] would lay the body somebody carries: a frame on the ground with the cross of the verb in it.
+    static void DrawLay(Game g)
+    {
+        if (g.LayMark is not { } m || g.Grid.FloorAt(m.x) != Floor) return;
+        var ink = m.trouble == null ? Pal.Good : Pal.Suspect; var c = MarchAt(g, m.x, m.y); const float r = 0.36f, a = 0.17f;
+        SurfaceQuad(g.Grid, m.x, m.y, 0.045f, 0.12f, Fade(ink, 0.14f));
+        for (int i = 0; i < 4; i++)
+        {
+            float s = i < 2 ? -r : r; bool flat = i % 2 == 0;                          // four broken sides
+            Vector3 p = c + (flat ? new Vector3(-r, 0, s) : new Vector3(s, 0, -r)), q = c + (flat ? new Vector3(r, 0, s) : new Vector3(s, 0, r));
+            for (float k = 0f; k < 0.99f; k += 0.4f) Wire.Stroke(Vector3.Lerp(p, q, k), Vector3.Lerp(p, q, k + 0.2f), 2.2f, ink);
+        }
+        Wire.Stroke(c - new Vector3(a, 0, 0), c + new Vector3(a, 0, 0), 3.2f, ink); Wire.Stroke(c - new Vector3(0, 0, a), c + new Vector3(0, 0, a), 3.2f, ink);
+    }
+    static void DrawLayWord(Game g, Camera3D cam)
+    {
+        if (g.LayMark is not { } m || g.Grid.FloorAt(m.x) != Floor) return;
+        var p = ToScreen(MarchAt(g, m.x, m.y), cam); float d = PixelsPerUnit(cam) * 0.4f;
+        string s = "[E] SETS DOWN" + (m.trouble == null ? "" : ", " + m.trouble); float half = PillSize(s).X * 0.5f + d * 1.3f;      // close to the mark or not at all: the mark says the same
+        AskPill(Say.Flag, null, s, m.trouble == null ? Pal.Good : Pal.Suspect, true, false, null, 0, new Vector2(p.X, p.Y + d), new Vector2(p.X, p.Y - d - 18f), new Vector2(p.X - half, p.Y - 9f), new Vector2(p.X + half, p.Y - 9f));
+    }
+
     static void Ring3(Vector3 c, float r, float w, Color ink)
     {
         const int n = 16; Vector3 P(int i) { float a = i * MathF.Tau / n; return new(c.X + MathF.Cos(a) * r, c.Y, c.Z + MathF.Sin(a) * r); }
@@ -66,6 +88,7 @@ public static partial class View3D
 public static partial class Hud
 {
     public static Rectangle SquadChip;
+    static float _marchNoteEnd;              // the line under the note, 0 without one: a banner starts there
 
     /// WHOLE SQUAD, under the soldiers it stands for.
     static void DrawSquadChip(Game g)
@@ -84,10 +107,11 @@ public static partial class Hud
     /// Why the march stopped, or that it has arrived: under the top bar until the turn is over.
     static void DrawMarchNote(Game g)
     {
+        _marchNoteEnd = 0f;
         if (g.MarchNote is not { } s || g.Phase != Phase.PlayerTurn) return;
         float w = Cfg.Measure(s, 14, 1f).X + 28; var ink = g.MarchNoteBad ? Pal.Suspect : Pal.Friend;
         var r = new Rectangle(MathF.Round((Cfg.ScreenW - w) / 2), Cfg.HudTopInset + 6, w, 26);
-        Cards.Add(r);
+        Cards.Add(r); _marchNoteEnd = r.Y + r.Height;
         Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 235)); Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(ink, 0.8f));
         Cfg.Text(s, new Vector2(r.X + 14, r.Y + 6), 14, 1f, ink);
     }

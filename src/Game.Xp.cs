@@ -21,7 +21,7 @@ public static class Xp
     public const int Wave = 8;                         // LAST STAND has no missions: a cleared wave is half of one
 
     /// The four places a mission's XP comes from (indices of Unit.XpLast).
-    public static readonly string[] Source = { "mission", "bonus", "objective", "fight" };
+    public static readonly string[] Source = { "mission", "bonus", "task", "fight" };
 
     static int[] Track => ByKills ? Run.KillReq : Need;
     public static int Of(Unit u) => ByKills ? u.Kills : u.Xp;

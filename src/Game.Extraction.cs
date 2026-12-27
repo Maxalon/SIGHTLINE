@@ -406,8 +406,10 @@ public partial class Game
         Stats.RecordReinforce(got);
         Audio.Cue(Audio.GameEvent.Reinforce, foe: true);
         string where = Atlas.Tall ? string.Join(" AND ", came.Select(View3D.FloorName)) : "EXTRACTION SIDE";
+        _oldNews = OldNews(came);
         ShowBanner(got == 1 ? $"HOSTILE INBOUND - {where}" : $"{got} HOSTILES INBOUND - {where}", true,
                    Audio.CueFor(Audio.GameEvent.Reinforce));
+        _oldNews = false;
         BannerSub = WithdrawalSpawned >= WithdrawalCap ? "that's all of them - get out" : "the longer the walk, the more of them";
     }
 

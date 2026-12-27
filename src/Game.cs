@@ -8812,7 +8812,7 @@ public partial class Game
     }
 
     /// One-line concrete effect of a purchase, so the player can judge its value.
-    public string ShopEffect(int item)
+    public string ShopEffect(int item, int partners = 2)
     {
         if (IsPrepItem(item))
         {
@@ -8823,14 +8823,14 @@ public partial class Game
         }
         if (AsksWho(item))
         {
-            if (!Crew.Any(u => ShopTakes(item, u))) return item == 0 ? "no one is hurt or wounded" : "nobody can take one";
+            if (!Crew.Any(u => ShopTakes(item, u))) return item switch { 0 => "no one is hurt or wounded", 2 => "nobody has room for another perk", _ => "nobody can take one" };
             if (item == 0)
             {   // a wound takes no hit points off the bar, so say which of the two it is
                 int hurt = Crew.Count(u => u.Hp < u.MaxHp), wound = Crew.Count(u => u.Wound > 0);
                 return string.Join(", ", new[] { hurt > 0 ? $"{hurt} hurt" : null, wound > 0 ? $"{wound} wounded" : null }.Where(s => s != null));
             }
             var id = GearOf(item);
-            return id == UpId.None ? "you choose who trains" : Synergy.WorksWith(_run, id) ?? Gear.RoomFor(Crew, id);
+            return id == UpId.None ? "you choose who trains" : Synergy.WorksWith(_run, id, null, partners) ?? Gear.RoomFor(Crew, id);
         }
         var t = ShopTarget(item);
         if (IsModItem(item))

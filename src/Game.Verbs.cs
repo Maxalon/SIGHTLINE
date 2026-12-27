@@ -74,6 +74,7 @@ public partial class Game
     }
 
     /// Where a body can be laid down: a free tile beside `u`, the zone first, then cover, never into fire.
+    /// A player's soldier looks harder (`LayWorth`); for the bots it is the rule their win rates were measured with.
     (int x, int y)? LayTile(Unit u, Unit body, int reach = 1)
     {
         (int, int)? best = null; int bestV = int.MinValue;
@@ -84,10 +85,37 @@ public partial class Game
                 int v = (EvacZone.Contains((x, y)) ? 100 : 0) - (Grid.IsFire(x, y) ? 1000 : 0) - 10 * Util.ChebyDist(x, y, u.X, u.Y);
                 foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
                     if (Grid.InBounds(x + dx, y + dy) && Grid.IsCover(x + dx, y + dy)) v += 2;
+                if (!AutoPlay) v = LayWorth(u, x, y);
                 if (v > bestV) { bestV = v; best = (x, y); }
             }
         return best;
     }
+
+    /// Not where people have to pass, not where something burns or is about to land, not on the other side of a wall; then out of the hostiles'
+    /// sight and behind cover. By what the player can see: the tile is marked on the board (`LayMark`).
+    int LayWorth(Unit u, int x, int y)
+    {
+        int v = (EvacZone.Contains((x, y)) ? 500 : 0) - 10 * Util.ChebyDist(x, y, u.X, u.Y) - LayTrouble(x, y) switch { null => 0, "IN THE WAY" => 200, "FIRE" => 1000, _ => 300 };
+        bool Shut(int ax, int ay, int bx, int by) => !Grid.InBounds(bx, by) || !Grid.IsFloor(bx, by) || Grid.EdgeStopsMove(ax, ay, bx, by);
+        if (Grid.FloorAt(x) == Grid.FloorAt(u.X) && Util.ChebyDist(x, y, u.X, u.Y) == 1
+            && (Shut(u.X, u.Y, x, u.Y) || Shut(x, u.Y, x, y)) && (Shut(u.X, u.Y, u.X, y) || Shut(u.X, y, x, y))) v -= 600;
+        foreach (var e in Enemies) if (e.Alive && e.Active && Vision.Shows(e) && Grid.CanSee(e.X, e.Y, x, y)) v -= 8;
+        foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            if (Grid.InBounds(x + dx, y + dy)) v += Grid.SideCover(x, y, x + dx, y + dy, Edges.CoverLevel(Grid.EdgeBetween(x, y, x + dx, y + dy)));
+        return v;
+    }
+
+    /// What is wrong with a tile for somebody who cannot get up from it. Null: nothing.
+    string LayTrouble(int x, int y)
+    {
+        if (Grid.IsFire(x, y)) return "FIRE";
+        if (Grid.IsVent(x, y)) return "A HOT VENT";
+        foreach (var e in Enemies) if (e.Alive && e.HasSiege && e.ChargeTurns > 0 && Util.ChebyDist(e.ChargeX, e.ChargeY, x, y) <= SiegeRadius) return "ARTILLERY";
+        return Neck(Grid, x, y) ? "IN THE WAY" : null;
+    }
+
+    /// The tile [E] would lay the body on, and what is wrong with it if there is no better one.
+    public (int x, int y, string trouble)? LayMark => !AutoPlay && IsPlayerInteractive() && Selected is { } u && CanSetDown(u) && LayTile(u, u.Carrying) is { } t ? (t.x, t.y, LayTrouble(t.x, t.y)) : null;
 
     public bool CanSetDown(Unit u) => u?.Carrying != null && u.Alive && !u.Downed && Phase == Phase.PlayerTurn && LayTile(u, u.Carrying) != null;
 
