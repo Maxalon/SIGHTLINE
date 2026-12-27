@@ -363,6 +363,25 @@ public partial class Game
             if (queued > 45) Fail($"(f) {queued} turns for {floorsUp} floors: they queue at the stairs");
             if (apart > 20) Fail($"(f) a turn ended with one of them {apart} tiles in front of the last");
 
+            // ── (h) into the dark those made for close range walk in front, however near the sharpshooter stands; on scanned ground whoever stands nearest.
+            foreach (var (dark, rule, hurt) in new[] { (true, true, false), (true, false, false), (false, true, false), (true, true, true) })
+            {
+                var g = Bare(1); var sq = g.MarchSquad; string at = $"(h) dark {dark}, rule {rule}, hurt {hurt}"; bool was = MarchPoint; MarchPoint = rule;
+                for (int i = 0; i < sq.Count; i++) { sq[i].Cls = i switch { 0 => "SHARPSHOOTER", 1 => "GUNNER", 2 => "ASSAULT", _ => "CORPSMAN" }; sq[i].Wound = 0; sq[i].Hp = sq[i].MaxHp; (sq[i].X, sq[i].Y) = (i == 0 ? 6 : 2 + i % 2, 5 + i * 2); sq[i].SyncPos(); }
+                if (hurt) sq[2].Wound = 1;      // nobody is fit to go first: as if there were no rule
+                Look(g); if (dark) { for (int x = 9; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (Vision.Tile[x, y] == Vision.Remembered) Vision.Tile[x, y] = Vision.Unseen; }
+                int worst = 0;          // tiles somebody else ended a turn in front of the ASSAULT
+                if (!Send(g, (g.Grid.W - 6, 8))) Fail($"{at}: '{g._marchNote}'");
+                for (int t = 0; t < 14 && g._orders.Count > 0; t++)
+                {
+                    Enter(g); if (g._orders.Count == 0) break;
+                    worst = Math.Max(worst, sq.Max(p => p.X) - sq[2].X);
+                }
+                MarchPoint = was; bool first = dark && rule && !hurt;
+                if (first ? worst > 2 : worst < 3) Fail($"{at}: at worst somebody ended a turn {worst} tiles in front of the ASSAULT");      // two tiles are the places they are sent to
+                if (sq.Any(p => Util.TileDist(p.X, p.Y, g.Grid.W - 6, 8) > 6)) Fail($"{at}: not all there, {string.Join(" ", sq.Select(p => (p.X, p.Y)))} '{g._marchNote}'");
+            }
+
             {   // looking at a floor, a soldier on the one below is a small mark: the tiles behind the rest of them take the pointer
                 var g = Stage(1, 5, Objective.Steal); Alone(g); Settle(g); var u = g.MarchSquad[0]; g.Selected = g.MarchSquad[1]; (u.X, u.Y) = Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (i % g.Grid.AW, i / g.Grid.AW)).Where(t => g.Grid.FloorAt(t.Item1) == 1 && g.Grid.IsFloor(t.Item1, t.Item2)).Skip(20).First(); u.SyncPos(); View3D.Observe(g); View3D.CheckFloors(g); View3D.LookAt(2); var cam = g.Cam3D; var b = View3D.MarkerAt(g.Grid, u, cam);
                 if (!b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Plate, cam) != u || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != null) Fail($"(e) a soldier a floor below takes the pointer from the floor in view: away {b.Away}");
