@@ -6651,15 +6651,17 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string scars = "Scars: " + string.Join(", ", u.Scars.ConvertAll(ScarDef.Name));
             if (u.VendettaFaction != Faction.None && u.HasScar(Scar.Vendetta))
                 scars += $" (vs {Run.FactionName(u.VendettaFaction)})";
-            if (tw + Cfg.Measure(scars, 12, 1f).X <= w) Cfg.Text(scars, new Vector2(x + tw, y + 44), 12, 1f, Pal.FoeDk);
-            else        // no room beside the bonds: they are listed in the barracks, the scars bite
+            if (tw + Cfg.Measure(scars, 12, 1f).X > w)      // no room for all three: how many bonds goes after the perks, and the scars, which bite, keep their names
             {
-                string only = "Traits: " + (u.Traits.Count == 0 ? "none yet" : string.Join(", ", u.Traits.ConvertAll(TraitDef.Name))) + $"    Bonds: {u.Bonds.Count}";
-                traits = only; tw = Cfg.Measure(only + "    ", 12, 1f).X;
-                Cfg.Text(Clip(scars, 12, (int)(w - tw)), new Vector2(x + tw, y + 44), 12, 1f, Pal.FoeDk);
+                string many = $"Bonds: {u.Bonds.Count}"; float px = Cfg.Measure(perks + "    ", 13, 1f).X;
+                if (u.Bonds.Count > 0 && px + Cfg.Measure(many, 12, 1f).X <= w) Cfg.Text(many, new Vector2(x + px, y + 22), 12, 1f, Pal.VipGold);
+                traits = traits[..(traits.IndexOf("    Bonds: ") is > 0 and var cut ? cut : traits.Length)];
+                tw = Cfg.Measure(traits + "    ", 12, 1f).X;
+                if (tw + Cfg.Measure(scars, 12, 1f).X > w) scars = "Scars: " + string.Join(", ", u.Scars.ConvertAll(ScarDef.Name));
+                scars = Clip(scars, 12, (int)(w - tw));
             }
+            Cfg.Text(scars, new Vector2(x + tw, y + 44), 12, 1f, Pal.Mix(Pal.FoeDk, Pal.Foe, 0.6f));
         }
-
         Cfg.Text(traits, new Vector2(x, y + 44), 12, 1f, u.Traits.Count == 0 && u.Bonds.Count == 0 ? Pal.TxtDim : Pal.VipGold);
 
         if (u.Wound > 0)
