@@ -258,6 +258,13 @@ public partial class Game
                 g._anims.Add(new GrenadeAnim(u, 8, 5)); Play(); g.EnvDamage(f2, 3, "BLEED", Pal.Foe); Vision.Enabled = false;
                 int more = Stats.CombatLog.Count(l => l.Text.Contains(" KILL ")) - lines; Must(!f1.Alive && !f2.Alive && more == (seen ? 2 : 0), $"LOG: {more} lines for a frag kill and a bleed kill, seen {seen}");
             }
+            // and so does every other loss of HP that is no shot, for both sides, with its cause
+            Scene(UpId.Breach); f1 = Foe(9, 5); f2 = Foe(9, 6); by = Mate("RANGER", 13, 5); Stats.ClearLog();
+            void Told(string line, Action hurt) { int n = Stats.CombatLog.Count; hurt(); Must(Stats.CombatLog.Skip(n).Any(l => l.Text.StartsWith(line) && l.Outcome == "HIT"), $"LOG: no '{line}', but {string.Join(" / ", Stats.CombatLog.Skip(n).Select(l => l.Text))}"); }
+            by.AddStatus(StatusKind.Burning, 2); Told($"FIRE > {by.Name}  HIT ", () => g.TickStatuses(by)); Told($"BLEEDING > {f1.Name}  HIT ", () => g.EnvDamage(f1, 1, "BLEED", Pal.Foe));
+            Told($"{f2.Name}'s FRAG > {by.Name}  HIT ", () => { g._anims.Add(new GrenadeAnim(f2, 13, 5)); Play(); }); Told($"BARREL > {f1.Name}  HIT ", () => { g.Grid.Barrel[9, 6] = true; g.Grid.Tiles[9, 6] = TileType.HighCover; g.DetonateBarrel(9, 6, 0); });
+            Vision.Enabled = true; for (int y = 0; y < 11; y++) g.Grid.Tiles[7, y] = g.Grid.Tiles[8, y] = TileType.HighCover; by.Hp = 9; (by.X, by.Y) = (4, 5); by.SyncPos(); Vision.Refresh(g.Grid, g.Players);
+            Must(!Vision.Shows(f2), "LOG: the thrower is not hidden"); Told($"A FRAG > {by.Name}  HIT ", () => { g._anims.Add(new GrenadeAnim(f2, 4, 5)); Play(); }); Vision.Enabled = false;
             // ── A HOUSE WITH A FLOOR (§6.8): drawn by StoreySelfTest.House, `R` is its first column upstairs ──
             int R = 0; void In(UpId id, int x, int y) { Scene(id); g.Grid = House(out R); if (x < 0) x = R - 1 - x; (u.X, u.Y) = (x, y); u.SyncPos(); u.Aim = 300; g.RecomputeMoveCost(); }
             In(UpId.Breach, -5, 4); f1 = Foe(R + 5, 5); Must(g.BreachOk(u, R + 5, 4), "BREACH: no window can be blown out upstairs"); Use(R + 5, 4);

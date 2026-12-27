@@ -4267,11 +4267,12 @@ public partial class Game
         u.Statuses.RemoveAll(s => s.Turns <= 0);
     }
 
-    /// A death that no shot caused gets its line in the log too: by whom or what, and how much. One nobody saw gets none.
-    public void LogFall(Unit u, bool shown, string by, int dmg)
+    /// HP lost to anything but a shot gets its line in the log too: by whom or what, and how much. What nobody saw gets none.
+    /// `shown`: asked before the hit, a dead hostile is not on the picture any more.
+    public void LogHurt(Unit u, bool shown, string by, int dmg)
     {
-        if (!shown || u.Alive && !u.Downed) return;
-        string oc = u.Alive ? "DOWN" : "KILL";
+        if (!shown || dmg <= 0) return;
+        string oc = !u.Alive ? "KILL" : u.Downed ? "DOWN" : "HIT";
         Stats.Log(_turnCount, (int)(u.Team == Team.Player ? Team.Enemy : Team.Player), $"{by} > {u.Name}  {oc} {dmg}", oc);
     }
 
@@ -4292,8 +4293,9 @@ public partial class Game
         u.Flash = 1f;
         Fx.Burst(u.Pos, col, 8, 130f, 0.4f, 3f, true);
         Fx.PopText(u.Pos + new Vector2(0, -26), $"-{dmg} {label}", col, 20f, outcome: true);
-        if (u.Hp <= 0) { u.Hp = 0; KillUnit(u); LogFall(u, shown, label, dmg); }
-        else
+        bool fell = u.Hp <= 0; if (fell) { u.Hp = 0; KillUnit(u); }
+        if (label != "LIVE WIRE") LogHurt(u, shown, label switch { "BURN" => "FIRE", "BLEED" => "BLEEDING", _ => label }, dmg);      // the wire has its own line
+        if (!fell)
         {
             MarkPlayerHurt(u);
             // SCAR trauma flag (W5): a soldier that takes FIRE damage and lives bears the BURN-SCARRED
@@ -4482,12 +4484,12 @@ public partial class Game
                 u.Hp = 0;
                 bool wasLast = u.Team == Team.Enemy && AliveEnemies().Count <= 1;
                 bool byPlayer = u.Team == Team.Enemy && _barrelCreditTeam == Team.Player, shown = Vision.Shows(u);
-                KillUnit(u); LogFall(u, shown, "BARREL", dmg);
+                KillUnit(u); LogHurt(u, shown, "BARREL", dmg);
                 byPlayer &= !u.Alive;
                 if (byPlayer && _barrelCreditUnit != null && _barrelCreditUnit.Alive) CreditKill(_barrelCreditUnit);
                 if (byPlayer) Audio.PlayStinger(wasLast ? "lastkill" : "kill");
             }
-            else { MarkPlayerHurt(u); u.AddStatus(StatusKind.Burning, 2); }
+            else { LogHurt(u, Vision.Shows(u), "BARREL", dmg); MarkPlayerHurt(u); u.AddStatus(StatusKind.Burning, 2); }
         }
         foreach (int pod in wokePods) ActivatePod(pod);
         if (depth < 6) foreach (var (cx, cy) in chain) DetonateBarrel(cx, cy, depth + 1);   // chain reaction
