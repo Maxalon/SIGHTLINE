@@ -46,6 +46,12 @@ public partial class Game
                 g.EnterBarracks();
                 Is(down.Wound == 3 && low.Wound == 2, $"B:down {down.Wound} low {low.Wound}");
                 Is(r.Report.Any(l => l.StartsWith(down.Name) && l.Contains("needs 2 missions of rest")), "B:the debrief does not say how long");
+                // the debrief is true when it is read, not only when it was written, and hides nothing
+                string All() => string.Join("\n", Hud.ReportRows(r)); r.Report.Add($"{low.Name} promoted to SERGEANT  (choose a perk)"); r.PendingPerks.RemoveAll(p => p.Unit == low);
+                Is(All().Contains($"{low.Name} is WOUNDED (") && All().Contains("needs 2 missions of rest"), "B:the card keeps a wound to itself");
+                Is(!All().Contains("choose a perk") || r.PendingPerks.Count > 0, "B:the card asks for a perk that is picked"); Is(All().Contains("promoted to SERGEANT"), "B:the card drops a promotion");
+                low.Wound = 0; down.Wound = 0; r.Intel -= 1; Is(!All().Contains("WOUNDED (") && !All().Contains("of rest") && !All().Contains("(total "), "B:after treatment and spending the debrief still says: " + All());
+                foreach (var u in r.Squad) Is(!Hud.ReportLines(r).Exists(l => l.StartsWith(u.Name + (u.Benched ? " takes a place" : " rests next"))), $"B:{u.Name} sits out in the debrief and not in the squad");
             }
             // (C) the price goes with the wound, the depth and the heat, is shown before it is paid, and is what is paid
             {

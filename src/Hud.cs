@@ -5475,39 +5475,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         _ => "ELIMINATE",
     };
 
-    public static Rectangle ReportBtn;
-    /// How the mission ended, on a card of its own before the shop. The rows are the debrief's (Run.Report), the losses first.
-    static void DrawReport(Run run)
-    {
-        Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.85f));
-        static bool Lost(string s) => s.StartsWith("KIA") || s.StartsWith("LOST WITH");
-        static bool Hurt(string s) => s.Contains(" WOUNDED ") || s.Contains("recovered from the field") || s.Contains("bears a scar");
-        const int w = 720, rowH = 22, most = 18;
-        var rows = run.Report.OrderBy(s => Lost(s) ? 0 : Hurt(s) ? 1 : s.StartsWith("FIELD CLEARED") || s.StartsWith("BONUS", StringComparison.OrdinalIgnoreCase) ? 2 : 3).ToList();
-        if (!rows.Exists(Lost)) rows.Insert(0, "Nobody was lost");
-        int more = rows.Count - most; if (more > 0) { rows.RemoveRange(most - 1, rows.Count - most + 1); rows.Add($"and {more + 1} more"); }
-        int h = 104 + rows.Count * rowH + 82, x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
-        var card = new Rectangle(x, y, w, h); Color ink = run.LastFailed ? Pal.Foe : Pal.Good;
-        Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
-        Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
-        string title = $"MISSION {run.Mission} {(run.LastFailed ? "FAILED" : "COMPLETE")}";
-        Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 38, 1f).X / 2, y + 26), 38, 1f, ink);
-        int ry = y + 88;
-        foreach (var s in rows)
-        {
-            Color c = Lost(s) ? Pal.Foe : Hurt(s) ? Pal.Suspect : s.StartsWith("BONUS:") || s == "Nobody was lost" ? Pal.Good : s.StartsWith("Bonus missed") ? Pal.TxtDim : Pal.Txt;
-            Cfg.Text(OneLine(s.StartsWith("KIA  ") ? "KILLED: " + s[5..] : s, 14, w - 72), new Vector2(x + 36, ry), 14, 1f, c); ry += rowH;
-        }
-        ReportBtn = new Rectangle(Cfg.ScreenW / 2 - 110, y + h - 64, 220, 44);
-        DrawOverlayButton(ReportBtn, "CONTINUE", Pal.Friend, "Enter");
-    }
-
     static void DrawBarracks(Game g)
     {
         var run = g.RunState;
         BenchBtns.Clear();   // clear before the shop/perk early-returns so no stale rects linger
         BoonBtns.Clear();
-        RehabBtns.Clear();   // W9: scar buy-off chips are re-published per frame by DrawSquadRow
+        DebriefBtn = default; RehabBtns.Clear();   // W9: scar buy-off chips are re-published per frame by DrawSquadRow
         if (g.ReportOpen) { DrawReport(run); return; }
         if (!g.ShopDone) { DrawRequisition(g); return; }
         if (run.PendingPerks.Count > 0 && !run.ForkFirst) { DrawPerkChooser(g, run.PendingPerks[0]); return; }
@@ -5525,7 +5498,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // roster/debrief earns a ~250px strategic map; the full 6-soldier + 5-report + KIA worst
         // case still gets ~170px (>=14px nodes + labels + legend) inside a <=776px panel. The KIA
         // line now RESERVES height too (it used to draw into the map header's slot when present).
-        int reportRows = Math.Min(run.Report.Count, 5);
+        var told = ReportLines(run); int reportRows = Math.Min(told.Count, 5);
         int kiaRow = run.Fallen.Count > 0 ? 22 : 0;
         bool hasMap = run.Map.Count > 0 && run.NextNodes().Count > 0;
         int contentH = 100 /*title+sub*/ + 22 /*deploy header*/ + rows * rowPitch
@@ -5590,14 +5563,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // promotions / heals report
         ry += 8;
-        Cfg.Text("DEBRIEF", new Vector2(x + 30, ry), 12, 1f, Pal.Accent);
+        string head = told.Count > 5 ? $"DEBRIEF   5 of {told.Count} lines, click for all" : "DEBRIEF";
+        DebriefBtn = told.Count > 5 ? new Rectangle(x + 24, ry - 5, Cfg.Measure(head, 12, 1f).X + 12, 22) : default;
+        Cfg.Text(head, new Vector2(x + 30, ry), 12, 1f, told.Count > 5 && Raylib.CheckCollisionPointRec(Mouse(), DebriefBtn) ? Pal.Txt : Pal.Accent);
         ry += 20;
-        int shown = 0;
-        // five rows: the dead first, then who was swapped, or a long debrief hides it
-        foreach (var line in run.Report.OrderBy(s => s.StartsWith("KIA") || s.StartsWith("LOST WITH") ? 0 : s.Contains(" rests next mission") || s.EndsWith(" takes a place in the squad") ? 1 : 2))
+        // five rows: the dead first, then who was swapped and who is hurt
+        foreach (var line in told.OrderBy(s => Lost(s) ? 0 : s.Contains(" rests next mission") || s.EndsWith(" takes a place in the squad") ? 1 : Hurt(s) ? 2 : 3).Take(5))
         {
-            if (shown++ >= 5) break;
-            Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, line.StartsWith("KIA") || line.StartsWith("LOST WITH") ? Pal.Foe : Pal.TxtDim);
+            Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, Lost(line) ? Pal.Foe : Pal.TxtDim);
             ry += 22;
         }
         if (run.Fallen.Count > 0)

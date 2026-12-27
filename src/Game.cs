@@ -9372,6 +9372,7 @@ public partial class Game
     {
         if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
         var m = Inp.GetMousePosition();
+        if (Raylib.CheckCollisionPointRec(m, Hud.DebriefBtn)) { _reportOpen = true; Audio.Play("select"); return; }      // the whole of it once more
         foreach (var (unit, rect) in Hud.BenchBtns)
             if (Raylib.CheckCollisionPointRec(m, rect)) { ToggleBench(unit); return; }
         // W9: REHAB — buy one scar off a soldier (salvage sink; chips published by Hud.DrawSquadRow)
