@@ -704,77 +704,29 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     public static Unit Laying;               // a spent carrier, picked by the player: setting down is free, so the selection may stay
     public static Unit SpentCard; public static double SpentCardUntil;       // the card of a soldier who is done was clicked: the roster says so beside it
-    static List<Unit> _chipOrder = new(); static Rectangle[] _chipSlot = Array.Empty<Rectangle>(); static bool[] _chipShut = Array.Empty<bool>(); static int _chipH;     // where the cards were last frame
 
     static void DrawRoster(Game g)
     {
         RosterChips.Clear();
-        // FUL-3: chips span x 8..140 and the board starts at Cfg.OriginX=64, so board column 0
-        // lives UNDER the strip — and squads spawn in the left columns, which made the W11
-        // in-place collapse fire on the squad's own formation from turn 1 in most missions.
-        // An occluded chip now REFLOWS full-size into the unused strip below the roster (the
-        // 12px gap marks it displaced); the 20px rail collapse survives only as the last resort
-        // when every overflow slot is blocked too.
+        // A card has ONE place. The board runs under the strip and bodies walk there: cards used to step out of the way, into a
+        // slot below or down to a rail, and a click on the way to one found the next one, or the board. Now a card with somebody
+        // behind it turns to glass where it is, and is solid again while the pointer is over the strip.
         var alive = new List<Unit>(g.AlivePlayers());
-        int n = alive.Count;
-        var slot = new Rectangle[n];
-        var collapsed = new bool[n];
-        // A click on the way to a card must not find the board there instead: while the pointer is over the strip every card stays where it was.
-        bool keep = Mouse().X < 148f && _chipOrder.Count == n && !_chipOrder.Where((u, i) => u != alive[i]).Any() && _chipSlot.Length == n && _chipH == ChipH;
-        float overflowY = 70 + n * ChipPitch + 12;
-        float bottom = Cfg.OriginY + Cfg.BoardH;
-        for (int i = 0; i < n; i++)
-        {
-            var rest = new Rectangle(8, 70 + i * ChipPitch, 132, ChipH);
-            if (keep) { slot[i] = _chipSlot[i]; collapsed[i] = _chipShut[i]; continue; }
-            slot[i] = rest;
-            if (!ChipOccluded(g, rest)) continue;
-            collapsed[i] = true;
-            for (float oy = overflowY; oy + ChipH <= bottom; oy += ChipPitch)
-            {
-                var cand = new Rectangle(8, oy, 132, ChipH);
-                if (ChipOccluded(g, cand)) continue;
-                slot[i] = cand; collapsed[i] = false; overflowY = oy + ChipPitch; break;
-            }
-        }
-        (_chipOrder, _chipSlot, _chipShut, _chipH) = (alive, slot, collapsed, ChipH);
+        int n = alive.Count; bool over = Mouse().X < 148f;
         for (int idx = 0; idx < n; idx++)
         {
             var u = alive[idx];
-            // assigned rect (natural or overflow slot; used for click hit-testing) + a one-time
+            // its place (what a click is tested against) + a one-time
             // staggered slide-in from the left edge so the strip assembles itself when combat opens.
-            var rest = slot[idx];
+            var rest = new Rectangle(8, 70 + idx * ChipPitch, 132, ChipH);
             float slideIn = PanelAnim("roster:" + u.Name, 0.28f, idx * 0.05f);
             var r = new Rectangle(rest.X - (1f - Util.EaseOutQuad(slideIn)) * 26f, rest.Y, rest.Width, rest.Height);
             bool sel = g.Selected == u;
             bool spent = g.Phase == Phase.PlayerTurn && !u.CanAct;
             float a = spent ? 0.5f : 1f;
-            if (collapsed[idx])
-            {
-                int y = (int)rest.Y;
-                var rail = new Rectangle(0, y, 20, ChipH);
-                Cards.Add(rail);
-                Raylib.DrawRectangleRounded(rail, 0.25f, 4, Raylib.Fade(sel ? Pal.RGBA(26, 36, 48) : Pal.Panel, 0.9f * a));
-                Raylib.DrawRectangleLinesEx(rail, 1f, Raylib.Fade(sel ? Pal.Accent : Pal.PanelBd, a));
-                Raylib.DrawRectangle(0, y, 2, 58, Raylib.Fade(sel ? Pal.Accent : Pal.Friend, a));
-                string ini = string.IsNullOrEmpty(u.Name) ? "?" : u.Name.Substring(0, 1);
-                int iw = (int)Cfg.Measure(ini, 13, 1f).X;
-                Cfg.Text(ini, new Vector2(10 - iw / 2, y + 5), 13, 1f, Raylib.Fade(Pal.Txt, a));
-                // vertical HP sliver, filling bottom-up, same banding as the full bar
-                var vbar = new Rectangle(7, y + 24, 6, 28 + ChipGrow);
-                Raylib.DrawRectangleRounded(vbar, 0.5f, 4, Raylib.Fade(Pal.RGBA(10, 15, 21), a));
-                float vfrac = u.MaxHp > 0 ? u.Hp / (float)u.MaxHp : 0;
-                if (vfrac > 0)
-                {
-                    Color vc = vfrac > 0.5f ? Pal.Good : (vfrac > 0.25f ? Pal.Accent : Pal.Foe);
-                    float fh = vbar.Height * vfrac;
-                    Raylib.DrawRectangleRounded(new Rectangle(vbar.X, vbar.Y + vbar.Height - fh, vbar.Width, fh), 0.5f, 4, Raylib.Fade(vc, a));
-                }
-                RosterChips.Add((rail, u));   // hit-test the rail, not the vacated chip footprint
-                continue;
-            }
-            float fillA = a;
-            float txtA  = a;
+            bool glass = !over && ChipOccluded(g, rest);
+            float fillA = glass ? a * 0.22f : a;
+            float txtA  = glass ? a * 0.85f : a;
 
             // FUL-7: a DOWNED soldier's chip goes to the red DOWN state — danger border + rail so
             // the roster strip mirrors the board's read (the tag line below names the countdown).
