@@ -21747,3 +21747,19 @@ Over all 1600 runs: lines +3.4 +-2.3, bosses and wounds -1.8 +-2.0 (not proven; 
 **DECALTEST failed once** in a sweep ("45.7px out"). Not reproduced: 3000 seeded boards on the old test all pass. It cleared the tiles but not walls and ramps, and a wall or ramp planted at the probe does break it, though not by that distance. It now plays one seeded, really empty board and prints the pixel count. The cause is not proven.
 
 Not played by hand. `SIGHTLINE_BOSSTELE=1` prints what a boss does in its life and what becomes of the downed.
+
+## MORE HP DOES NOT MAKE A MID-BOSS (2026-12-27, base `0c5848fd`)
+
+Mid-bosses with 5 and 8 HP more, paired against today's, fresh slots 670000, n 160 a cell (RECRUIT greedy 320), 1280 runs an arm. Dropped, the lever is not in the code.
+
+| cell | win today | +5 | +8 | harmless (3 damage or less) today / +5 / +8 |
+|---|---|---|---|---|
+| RECRUIT greedy | 30.3 | 26.9 | 26.9 | 29 / 25 / 23% |
+| RECRUIT focus | 91.9 | 91.2 | 87.5 | 59 / 55 / 51% |
+| heat 0 focus | 78.8 | 76.2 | 78.8 | 58 / 50 / 47% |
+| heat 0 random | 66.2 | 65.6 | 68.8 | |
+| heat 4 focus | 48.8 | 50.0 | 44.4 | 50 / 44 / 40% |
+| heat 4 random | 29.4 | 20.0 | 23.1 | |
+| act 2 heat 4 focus | 43.8 | 41.9 | 42.5 | |
+
+Both cost 2.6 +-2.3 points over all, and by the cells the weaker squads look to pay most of it, while a good squad still shoots the boss before it does anything half the time. What is soft about it is that it gets 1.5 to 2.4 turns; HP buys a third of a turn. If it is to matter to a good squad it has to act earlier, not last longer: an answer when its pod wakes, say. Not built; the hand play of act 2 comes first.

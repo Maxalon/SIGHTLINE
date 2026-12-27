@@ -78,7 +78,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             mended (DEVLOG "SMALL FAULTS"). A whole RECRUIT run
             is played by hand and won without a loss (DEVLOG "A WHOLE RUN BY HAND"): from mission 4 whole contacts die before they act. The
             harmless final boss and the wounds that medics took away are mended (DEVLOG "BOSSES THAT HOLD, WOUNDS THAT STAY"); mid-bosses
-            are still soft against a good squad. Not yet by hand: the new bosses, a tower RESCUE, a natural act 2 run.
+            are still soft against a good squad, and more HP is not the way (DEVLOG "MORE HP DOES NOT MAKE A MID-BOSS"). Not yet by hand: the new bosses, a tower RESCUE, a natural act 2 run.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.
