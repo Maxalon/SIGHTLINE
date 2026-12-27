@@ -322,6 +322,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
         // SIGHTLINE_MARCHFLOW=0: WHOLE SQUAD keeps together action by action and queues at every stair (src/Game.March.cs). Bots never march.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFLOW") == "0") Game.MarchFlow = false;
+        // SIGHTLINE_MARCHPOINT=0: into unscanned ground, too, whoever stands nearest walks in front, a sharpshooter if need be.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPOINT") == "0") Game.MarchPoint = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
@@ -2427,7 +2429,7 @@ public static class Program
         // RECIPIENT row (and COMBAT TRIALS' third option), which is what the wave actually changed.
         {
             string bs = Environment.GetEnvironmentVariable("SIGHTLINE_BONUSSHOT");
-            if (shot && !string.IsNullOrEmpty(bs)) game.DebugBonusPerk(bs == "wide");
+            if (shot && !string.IsNullOrEmpty(bs)) game.DebugBonusPerk(bs == "wide", bs == "relay");
         }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_WAKE") == "1") game.DebugWakeAll();
         if ((shot || tryOut) && Environment.GetEnvironmentVariable("SIGHTLINE_STAGE") is { Length: > 0 } stage) game.DebugStage(stage);
@@ -2526,6 +2528,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_KIA") == "1") game.DebugKia();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "1") game.DebugSummary();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "lose") game.DebugSummary(true);
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "full") game.DebugSummaryFull();
         // SIGHTLINE_TUTORIAL=<n>: show tutorial step n-1 (FUL-12 numbering: =1 the NEW concealment/
         // AMBUSH lesson, =2 MOVE, =3 OVERWATCH, =4 the FIRE-rule copy, =5 the FIELD MANUAL wrap-up).
         // NoPersist is already set, so MarkTutorialSeen can never fire from a shot run.

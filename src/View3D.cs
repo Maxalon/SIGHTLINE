@@ -46,7 +46,7 @@ public static partial class View3D
     public const float PitchMin = 18f, PitchMax = 82f;
 
     /// The whole board at the opening angle. Bound to C (Game.ReframeCamera).
-    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = _openZoom = 1f; Pan = Vector2.Zero; _following = false; }
+    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = _openZoom = 1f; Pan = Vector2.Zero; _following = false; _glance = null; }
     static float _openZoom = 1f;
 
     /// P70 — THE OPENING ANGLE. It was 52 degrees of tilt and NO orbit, and square-on to the grid an
@@ -134,6 +134,22 @@ public static partial class View3D
         new(290f, Cfg.HudTopInset + 50f, 660f, Cfg.ScreenH - Cfg.HudBotInset - Cfg.HudTopInset - 100f);
 
     static bool _following;
+
+    /// Go and look at a tile, floor and all. Near enough that it can be brought to the middle.
+    static (int x, int y)? _glance;
+    public static bool Glancing => _glance != null;
+    public static void Glance(Grid g, int x, int y)
+    {
+        if (TopFloor > 0) Floor = Util.Clamp(Atlas.Floor(x), 0, TopFloor);
+        Zoom = MathF.Max(Zoom, 1.5f); _glance = (x, y); _following = true;
+    }
+    public static void GlanceOn(Grid g, float dt)
+    {
+        if (_glance is not { } t) return;
+        Follow(g, TileWorld(t.x, t.y, 0.3f), dt);
+        if (!_following) _glance = null;
+    }
+    public static void EndGlance() { if (_glance == null) return; _glance = null; _following = false; }
 
     /// Follow one point: nothing happens while it is inside `ComfortRect`; once it leaves, the
     /// camera glides until the point is back at the rectangle's centre (or the pan clamp stops it),

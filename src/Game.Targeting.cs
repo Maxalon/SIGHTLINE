@@ -76,7 +76,7 @@ public partial class Game
             v.Again?.Invoke(this, u);
             return;
         }
-        if (!v.Can(this, u)) return;
+        if (!v.Can(this, u)) { SayNo(WhyNoArm(v, u)); return; }
         ClearModes();
         Arming = v;
         AimVerbAt(HoverX, HoverY, HoverValid);
@@ -117,7 +117,7 @@ public partial class Game
         if (v.At == Aimed.Self && u != null) (x, y) = (u.X, u.Y);
         if (!VerbTakes(v, u, x, y))
         {
-            if (ThrowRefusal(v, u, x, y) is { } why) Refuse(why); else ClearModes();      // a throw stays in hand: another tile may do
+            if (VerbRefusal(v, u, x, y) is { } why) Refuse(why); else ClearModes();      // it stays in hand: another target may do
             return;
         }
         v.Do(this, u, x, y);

@@ -704,77 +704,29 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     public static Unit Laying;               // a spent carrier, picked by the player: setting down is free, so the selection may stay
     public static Unit SpentCard; public static double SpentCardUntil;       // the card of a soldier who is done was clicked: the roster says so beside it
-    static List<Unit> _chipOrder = new(); static Rectangle[] _chipSlot = Array.Empty<Rectangle>(); static bool[] _chipShut = Array.Empty<bool>(); static int _chipH;     // where the cards were last frame
 
     static void DrawRoster(Game g)
     {
         RosterChips.Clear();
-        // FUL-3: chips span x 8..140 and the board starts at Cfg.OriginX=64, so board column 0
-        // lives UNDER the strip — and squads spawn in the left columns, which made the W11
-        // in-place collapse fire on the squad's own formation from turn 1 in most missions.
-        // An occluded chip now REFLOWS full-size into the unused strip below the roster (the
-        // 12px gap marks it displaced); the 20px rail collapse survives only as the last resort
-        // when every overflow slot is blocked too.
+        // A card has ONE place. The board runs under the strip and bodies walk there: cards used to step out of the way, into a
+        // slot below or down to a rail, and a click on the way to one found the next one, or the board. Now a card with somebody
+        // behind it turns to glass where it is, and is solid again while the pointer is over the strip.
         var alive = new List<Unit>(g.AlivePlayers());
-        int n = alive.Count;
-        var slot = new Rectangle[n];
-        var collapsed = new bool[n];
-        // A click on the way to a card must not find the board there instead: while the pointer is over the strip every card stays where it was.
-        bool keep = Mouse().X < 148f && _chipOrder.Count == n && !_chipOrder.Where((u, i) => u != alive[i]).Any() && _chipSlot.Length == n && _chipH == ChipH;
-        float overflowY = 70 + n * ChipPitch + 12;
-        float bottom = Cfg.OriginY + Cfg.BoardH;
-        for (int i = 0; i < n; i++)
-        {
-            var rest = new Rectangle(8, 70 + i * ChipPitch, 132, ChipH);
-            if (keep) { slot[i] = _chipSlot[i]; collapsed[i] = _chipShut[i]; continue; }
-            slot[i] = rest;
-            if (!ChipOccluded(g, rest)) continue;
-            collapsed[i] = true;
-            for (float oy = overflowY; oy + ChipH <= bottom; oy += ChipPitch)
-            {
-                var cand = new Rectangle(8, oy, 132, ChipH);
-                if (ChipOccluded(g, cand)) continue;
-                slot[i] = cand; collapsed[i] = false; overflowY = oy + ChipPitch; break;
-            }
-        }
-        (_chipOrder, _chipSlot, _chipShut, _chipH) = (alive, slot, collapsed, ChipH);
+        int n = alive.Count; bool over = Mouse().X < 148f;
         for (int idx = 0; idx < n; idx++)
         {
             var u = alive[idx];
-            // assigned rect (natural or overflow slot; used for click hit-testing) + a one-time
+            // its place (what a click is tested against) + a one-time
             // staggered slide-in from the left edge so the strip assembles itself when combat opens.
-            var rest = slot[idx];
+            var rest = new Rectangle(8, 70 + idx * ChipPitch, 132, ChipH);
             float slideIn = PanelAnim("roster:" + u.Name, 0.28f, idx * 0.05f);
             var r = new Rectangle(rest.X - (1f - Util.EaseOutQuad(slideIn)) * 26f, rest.Y, rest.Width, rest.Height);
             bool sel = g.Selected == u;
             bool spent = g.Phase == Phase.PlayerTurn && !u.CanAct;
             float a = spent ? 0.5f : 1f;
-            if (collapsed[idx])
-            {
-                int y = (int)rest.Y;
-                var rail = new Rectangle(0, y, 20, ChipH);
-                Cards.Add(rail);
-                Raylib.DrawRectangleRounded(rail, 0.25f, 4, Raylib.Fade(sel ? Pal.RGBA(26, 36, 48) : Pal.Panel, 0.9f * a));
-                Raylib.DrawRectangleLinesEx(rail, 1f, Raylib.Fade(sel ? Pal.Accent : Pal.PanelBd, a));
-                Raylib.DrawRectangle(0, y, 2, 58, Raylib.Fade(sel ? Pal.Accent : Pal.Friend, a));
-                string ini = string.IsNullOrEmpty(u.Name) ? "?" : u.Name.Substring(0, 1);
-                int iw = (int)Cfg.Measure(ini, 13, 1f).X;
-                Cfg.Text(ini, new Vector2(10 - iw / 2, y + 5), 13, 1f, Raylib.Fade(Pal.Txt, a));
-                // vertical HP sliver, filling bottom-up, same banding as the full bar
-                var vbar = new Rectangle(7, y + 24, 6, 28 + ChipGrow);
-                Raylib.DrawRectangleRounded(vbar, 0.5f, 4, Raylib.Fade(Pal.RGBA(10, 15, 21), a));
-                float vfrac = u.MaxHp > 0 ? u.Hp / (float)u.MaxHp : 0;
-                if (vfrac > 0)
-                {
-                    Color vc = vfrac > 0.5f ? Pal.Good : (vfrac > 0.25f ? Pal.Accent : Pal.Foe);
-                    float fh = vbar.Height * vfrac;
-                    Raylib.DrawRectangleRounded(new Rectangle(vbar.X, vbar.Y + vbar.Height - fh, vbar.Width, fh), 0.5f, 4, Raylib.Fade(vc, a));
-                }
-                RosterChips.Add((rail, u));   // hit-test the rail, not the vacated chip footprint
-                continue;
-            }
-            float fillA = a;
-            float txtA  = a;
+            bool glass = !over && ChipOccluded(g, rest);
+            float fillA = glass ? a * 0.22f : a;
+            float txtA  = glass ? a * 0.85f : a;
 
             // FUL-7: a DOWNED soldier's chip goes to the red DOWN state — danger border + rail so
             // the roster strip mirrors the board's read (the tag line below names the countdown).
@@ -1855,19 +1807,21 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
 
         // An armed verb says what it wants, in one line over the bar.
-        if (g.Arming?.Hint is { } hint && u != null)
+        if (u != null && (g.Arming?.Hint?.Invoke(g, u) ?? (g.StanceOpen && !g.AimMode ? StanceHint(u) : null)) is { } hint)
         {
-            string line = hint(g, u) + "    ESC puts it away";
+            string line = hint + "    ESC puts it away";
             var m = Cfg.Measure(line, 14, 1f);
             _barTop -= 30f;
             var box = new Rectangle(bx0 - 8, _barTop, m.X + 24, 24);
             Raylib.DrawRectangleRec(box, Pal.RGBA(8, 12, 17, 225));
-            Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), g.Arming.Ink());
+            Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), g.Arming?.Ink() ?? Pal.Accent);
             Cfg.Text(line, new Vector2(box.X + 12, box.Y + 5), 14, 1f, Pal.Txt);
         }
 
         DrawActionHelp(g);
     }
+
+    static string StanceHint(Unit u) => $"{u.AbilityName}: {u.AbilityDesc}.";
 
     /// Action-bar metrics shared by the sizer and the renderer: the icon gutter width and the
     /// one fixed label size (buttons are sized to fit it, so it never shrinks or ellipsizes).
@@ -2615,14 +2569,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string clause = Codex.BlurbClause(d.Cls);
             if (!string.IsNullOrEmpty(clause))
             {
-                // P19 handed this back and the lead applied it. `Codex.NameFor(d.Cls)` is the
-                // CLASS's display name, so every NAMED elite — BREAKER / BULWARK / WARDEN / MARSHAL
-                // and the finale bosses — has been captioned "WARLORD - ELITE" since SIGNAL W5,
-                // its own callsign nowhere on the card. `Unit.Name` carries the callsign
-                // (Mission.MakeMidBoss passes it to MakeHostile beside the class "ELITE"); prefer
-                // it, and fall back to the class name for an ordinary body whose Name IS its class.
-                idTitle = (!string.IsNullOrEmpty(d.Name) && d.Name != Codex.NameFor(d.Cls))
-                    ? $"{d.Name} — {d.Cls}" : $"{Codex.NameFor(d.Cls)} — {d.Cls}";
+                idTitle = Codex.CardTitle(d);
                 idLines = WrapText(clause, 12, 300);
                 if (g.AnswerLine(d) is { } pod) idLines.AddRange(WrapText(pod, 12, 300));
                 if (g.BodyLine(d) is { } own) idLines.AddRange(WrapText(own, 12, 300));
@@ -2750,9 +2697,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string clause = Codex.BlurbClause(d.Cls);
         if (string.IsNullOrEmpty(clause)) return;   // unknown archetype: no half-empty card
 
-        // P19's finding, same shape as the ID card above: prefer the body's own callsign.
-        string title = (!string.IsNullOrEmpty(d.Name) && d.Name != Codex.NameFor(d.Cls))
-            ? $"{d.Name} — {d.Cls}" : $"{Codex.NameFor(d.Cls)} — {d.Cls}";
+        string title = Codex.CardTitle(d);
         var lines = WrapText(clause, 12, 300);
         if (g.AnswerLine(d) is { } pod) lines.AddRange(WrapText(pod, 12, 300));
         if (g.BodyLine(d) is { } own) lines.AddRange(WrapText(own, 12, 300));
@@ -3513,7 +3458,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 { topCls = kv.Key; topN = kv.Value; }
             if (topCls != null && topN > 0)
             {
-                string head = $"CAUSE OF DEATH: {Codex.NameFor(topCls)} ({topCls}) x{topN}";
+                string head = $"CAUSE OF DEATH: {Codex.CalledClass(topCls)} x{topN}";
                 string tip = Codex.TipFor(topCls);
                 string tail = string.IsNullOrEmpty(tip) ? "" : $" — {tip}";
                 float hw2 = Cfg.Measure(head, 14, 1f).X;
@@ -3579,7 +3524,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             g.Mode == GameMode.Training ? ("DRILL", 0, accent, win ? "DONE" : "LOST")
                 : ("MISSIONS CLEARED", missionsShown, accent, null),    // the one highlighted slab
-            ("INTEL EARNED",     run?.Intel ?? 0, neutral, null),       // FUL-12 review: spec wording
+            ("INTEL UNSPENT",    run?.Intel ?? 0, neutral, null),       // what is left, not what was earned: nobody counts that
             ("CONFIRMED KILLS",  totalKills, neutral, null),
         };
         int endHeat = run?.HeatLevel ?? 0;
@@ -3645,7 +3590,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // the line explains that number, and a caption under the row would read as a footnote
             // on MISSIONS CLEARED.
             float salvCx = sx0 + (n - 1) * (slabW + gap) + slabW / 2f;
-            Cfg.Text(spend, new Vector2((int)(salvCx - sw / 2f), sy + 88), 12, 1f,
+            Cfg.Text(spend, new Vector2((int)(salvCx - sw / 2f), sy + 100 - TextRow(12)), 12, 1f,
                      Raylib.Fade(Pal.Accent, 0.85f * Util.EaseOutQuad(statsIn)));
         }
 
@@ -4570,14 +4515,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (squad != null)
         {
             // six come home and four rows fit: then two columns
-            int top = rowY, fit = Math.Max(1, (y + h - 26 - rowY) / 34 + 1), full = w, left = x;
-            bool two = squad.Count(u => u != null && !u.IsVip) > fit;
-            if (two) w = full / 2;
+            int heads = squad.Count(u => u != null && !u.IsVip), rowH = 17 + TextRow(15), room = y + h - 4 - rowY, pitch = 34;
+            int top = rowY, full = w, left = x; bool two = heads * pitch - (pitch - rowH) > room;
+            if (two) { w = full / 2; pitch = Math.Clamp(room / ((heads + 1) / 2), 30, 34); }
+            int fit = Math.Max(1, (room - rowH) / pitch + 1);
             foreach (var u in squad)
             {
                 if (u == null || u.IsVip) continue;
                 if (two && shown == fit) { x = left + full / 2; rowY = top; }
-                if (rowY > y + h - 26) break;
+                if (rowY + rowH > y + h - 3) break;
                 bool isMvp = u == mvp && u.Kills > 0;
                 float a = anim;
                 // FUL-12: the board's class glyph leads the row (same silhouette language as the
@@ -4590,8 +4536,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 if (isMvp)
                     Cfg.Text("MVP", new Vector2(x + 44 + nmw + 8, rowY + 2), 12, 1f, Raylib.Fade(Pal.VipGold, a));
                 // rank + a trait code on a dim sub-line
-                string sub = $"{u.RankName} {u.Cls}";
-                if (u.Traits != null && u.Traits.Count > 0) sub += "  " + TraitDef.Name(u.Traits[0]);
+                bool recall = g != null && g.EndReserve > 0 && u.Rank >= 1; string rc = $"recall {MetaProg.RecallCost(u.Rank)}";
+                float subW = w - 44 - 14 - (recall ? Cfg.Measure(rc, 11, 1f).X + 8 : 0);
+                string trait = u.Traits != null && u.Traits.Count > 0 ? "  " + TraitDef.Name(u.Traits[0]) : "", shortRank = Run.RankShort[Util.Clamp(u.Rank, 0, Run.RankShort.Length - 1)];
+                string sub = new[] { $"{u.RankName} {u.Cls}{trait}", $"{shortRank} {u.Cls}{trait}", $"{u.RankName} {u.Cls}", $"{shortRank} {u.Cls}", u.Cls }.FirstOrDefault(t => Cfg.Measure(t, 12, 1f).X <= subW) ?? Clip(u.Cls, 12, (int)subW);
                 Cfg.Text(sub, new Vector2(x + 44, rowY + 17), 12, 1f, Raylib.Fade(Pal.TxtDim, a));
                 // kills, right-aligned
                 string ks = $"{u.Kills} K";
@@ -4600,13 +4548,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 // W5: what it costs to call them back. Only for soldiers who actually enshrined
                 // (Rank >= 1 is the reserve gate) and only when some of them did — a MERCENARY
                 // CLAUSE run banks no reserve, so quoting a price there would be a lie.
-                if (g != null && g.EndReserve > 0 && u.Rank >= 1)
+                if (recall)
                 {
-                    string rc = $"recall {MetaProg.RecallCost(u.Rank)}";
                     float rw = Cfg.Measure(rc, 11, 1f).X;
                     Cfg.Text(rc, new Vector2(x + w - 14 - rw, rowY + 20), 11, 1f, Raylib.Fade(Pal.TxtDim, 0.9f * a));
                 }
-                rowY += 34;
+                rowY += pitch;
                 shown++;
             }
         }
@@ -4748,7 +4695,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Cfg.Text(line, new Vector2((int)r.X + 18, (int)r.Y + BoonOfferBodyTop + dy), BoonOfferFs, 1f, Pal.TxtDim);
             float foot = r.Y + ch - BoonOfferChooseUp - 6;
             string whose = Specialist.DoctrineCard(run, UpIds.Of(boon));
-            DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, whose != null && Specialist.Title.Skip(1).Any(t => whose.Contains(": " + t)) ? Pal.Good : Pal.Friend);
+            DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, Specialist.Rises(whose) ? Pal.Good : Pal.Friend);
             DrawWorksWith(Synergy.WorksWith(run, UpIds.Of(boon)), r.X + 18, BoonOfferBodyW, foot - (Specialist.On ? WorksRows * WorksRow : 0), false);
             Cfg.Text("[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
@@ -5519,39 +5466,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         _ => "ELIMINATE",
     };
 
-    public static Rectangle ReportBtn;
-    /// How the mission ended, on a card of its own before the shop. The rows are the debrief's (Run.Report), the losses first.
-    static void DrawReport(Run run)
-    {
-        Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.85f));
-        static bool Lost(string s) => s.StartsWith("KIA") || s.StartsWith("LOST WITH");
-        static bool Hurt(string s) => s.Contains(" WOUNDED ") || s.Contains("recovered from the field") || s.Contains("bears a scar");
-        const int w = 720, rowH = 22, most = 18;
-        var rows = run.Report.OrderBy(s => Lost(s) ? 0 : Hurt(s) ? 1 : s.StartsWith("FIELD CLEARED") || s.StartsWith("BONUS", StringComparison.OrdinalIgnoreCase) ? 2 : 3).ToList();
-        if (!rows.Exists(Lost)) rows.Insert(0, "Nobody was lost");
-        int more = rows.Count - most; if (more > 0) { rows.RemoveRange(most - 1, rows.Count - most + 1); rows.Add($"and {more + 1} more"); }
-        int h = 104 + rows.Count * rowH + 82, x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
-        var card = new Rectangle(x, y, w, h); Color ink = run.LastFailed ? Pal.Foe : Pal.Good;
-        Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
-        Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
-        string title = $"MISSION {run.Mission} {(run.LastFailed ? "FAILED" : "COMPLETE")}";
-        Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 38, 1f).X / 2, y + 26), 38, 1f, ink);
-        int ry = y + 88;
-        foreach (var s in rows)
-        {
-            Color c = Lost(s) ? Pal.Foe : Hurt(s) ? Pal.Suspect : s.StartsWith("BONUS:") || s == "Nobody was lost" ? Pal.Good : s.StartsWith("Bonus missed") ? Pal.TxtDim : Pal.Txt;
-            Cfg.Text(OneLine(s.StartsWith("KIA  ") ? "KILLED: " + s[5..] : s, 14, w - 72), new Vector2(x + 36, ry), 14, 1f, c); ry += rowH;
-        }
-        ReportBtn = new Rectangle(Cfg.ScreenW / 2 - 110, y + h - 64, 220, 44);
-        DrawOverlayButton(ReportBtn, "CONTINUE", Pal.Friend, "Enter");
-    }
-
     static void DrawBarracks(Game g)
     {
         var run = g.RunState;
         BenchBtns.Clear();   // clear before the shop/perk early-returns so no stale rects linger
         BoonBtns.Clear();
-        RehabBtns.Clear();   // W9: scar buy-off chips are re-published per frame by DrawSquadRow
+        DebriefBtn = default; RehabBtns.Clear();   // W9: scar buy-off chips are re-published per frame by DrawSquadRow
         if (g.ReportOpen) { DrawReport(run); return; }
         if (!g.ShopDone) { DrawRequisition(g); return; }
         if (run.PendingPerks.Count > 0 && !run.ForkFirst) { DrawPerkChooser(g, run.PendingPerks[0]); return; }
@@ -5569,7 +5489,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // roster/debrief earns a ~250px strategic map; the full 6-soldier + 5-report + KIA worst
         // case still gets ~170px (>=14px nodes + labels + legend) inside a <=776px panel. The KIA
         // line now RESERVES height too (it used to draw into the map header's slot when present).
-        int reportRows = Math.Min(run.Report.Count, 5);
+        var told = ReportLines(run); int reportRows = Math.Min(told.Count, 5);
         int kiaRow = run.Fallen.Count > 0 ? 22 : 0;
         bool hasMap = run.Map.Count > 0 && run.NextNodes().Count > 0;
         int contentH = 100 /*title+sub*/ + 22 /*deploy header*/ + rows * rowPitch
@@ -5634,14 +5554,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // promotions / heals report
         ry += 8;
-        Cfg.Text("DEBRIEF", new Vector2(x + 30, ry), 12, 1f, Pal.Accent);
+        string head = told.Count > 5 ? $"DEBRIEF   5 of {told.Count} lines, click for all" : "DEBRIEF";
+        DebriefBtn = told.Count > 5 ? new Rectangle(x + 24, ry - 5, Cfg.Measure(head, 12, 1f).X + 12, 22) : default;
+        Cfg.Text(head, new Vector2(x + 30, ry), 12, 1f, told.Count > 5 && Raylib.CheckCollisionPointRec(Mouse(), DebriefBtn) ? Pal.Txt : Pal.Accent);
         ry += 20;
-        int shown = 0;
-        // five rows: the dead first, then who was swapped, or a long debrief hides it
-        foreach (var line in run.Report.OrderBy(s => s.StartsWith("KIA") || s.StartsWith("LOST WITH") ? 0 : s.Contains(" rests next mission") || s.EndsWith(" takes a place in the squad") ? 1 : 2))
+        // five rows: the dead first, then who was swapped and who is hurt
+        foreach (var line in told.OrderBy(s => Lost(s) ? 0 : s.Contains(" rests next mission") || s.EndsWith(" takes a place in the squad") ? 1 : Hurt(s) ? 2 : 3).Take(5))
         {
-            if (shown++ >= 5) break;
-            Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, line.StartsWith("KIA") || line.StartsWith("LOST WITH") ? Pal.Foe : Pal.TxtDim);
+            Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, Lost(line) ? Pal.Foe : Pal.TxtDim);
             ry += 22;
         }
         if (run.Fallen.Count > 0)
@@ -6530,6 +6450,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
         int w = off.HasC ? 840 : 660, h = Specialist.On ? 470 : 440;   // three cards need the room for their numbers
+        var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
+                    ? g.RunState.BonusPerkCandidates(off) : new System.Collections.Generic.List<Unit>();
+        // the longest card of the row, all it says under all it does: the frame grows, the words never share a line
+        int cardsAt = whoList.Count > 1 ? 196 + 26 + 12 : 196, cardW = (w - 40 - 20 * (off.HasC ? 2 : 1)) / (off.HasC ? 3 : 2);
+        // with a choice of soldier the frame is as high as any card could need: it must not move under the pointer that goes along the names
+        foreach (var p in whoList.Count > 1 ? PerkDef.All : off.HasC ? new[] { off.A, off.B, off.C } : new[] { off.A, off.B })
+            h = Math.Max(h, cardsAt + PerkCardNeeds(p, off.Unit, g.RunState, cardW, whoList.Count > 1) + 44);
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("perkchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6547,8 +6474,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // the pair reads symmetric around the title.
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f - titW / 2f - 36, y + 42), Pal.Friend, 1.5f, MathF.PI);
         Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f + titW / 2f + 36, y + 42), Pal.Friend, 1.5f);
-        var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
-                    ? g.RunState.BonusPerkCandidates(off) : new System.Collections.Generic.List<Unit>();
         bool pickWho = whoList.Count > 1;
         string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}{(off.Bonus || Xp.ByKills ? "" : $" ({off.Unit.Xp} XP)")}  -  {off.Unit.Cls}  -  "
                    + (pickWho ? "CHOOSE THE SOLDIER, THEN THE PERK" : "CHOOSE A PERK");
@@ -6761,8 +6686,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawLineRow(string text, float x, float w, float bottom, bool centre)
     {
         string t = Clip(text, WorksFs, (int)w);
-        Cfg.Text(t, new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(t, WorksFs, 1f).X / 2) : (int)x, (int)bottom - WorksRow), WorksFs, 1f, text.Contains(": ") ? Pal.Good : Pal.Friend);
+        Cfg.Text(t, new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(t, WorksFs, 1f).X / 2) : (int)x, (int)bottom - WorksRow), WorksFs, 1f, Specialist.Rises(text) ? Pal.Good : Pal.Friend);
     }
+
+    const int PerkBodyTop = 72, PerkBodyRow = 18, PerkFootUp = 38;
+    /// How high a perk card has to be for its description to end above the lines at its foot.
+    public static int PerkCardNeeds(Perk p, Unit u, Run run, int w, bool most = false)
+        => PerkBodyTop + WrapText(PerkDef.Desc(p), 14, w - 28).Count * PerkBodyRow + 6 + PerkFootUp + (most || Specialist.Card(run, UpIds.Of(p), u) != null ? WorksRow : 0)
+         + Math.Min(WorksRows, most ? WorksRows : Synergy.WorksWith(run, UpIds.Of(p), u) is { } works ? WrapText(works, WorksFs, w - 20).Count : 1) * WorksRow;
 
     static void DrawPerkCard(Rectangle r, Perk p, Unit u = null, Run run = null)
     {
@@ -6785,15 +6716,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var dlines = WrapText(desc, 14, (int)r.Width - 28);
         for (int li = 0; li < dlines.Count; li++)
             Cfg.Text(dlines[li],
-                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 14, 1f).X / 2), (int)r.Y + 72 + li * 18),
+                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 14, 1f).X / 2), (int)r.Y + PerkBodyTop + li * PerkBodyRow),
                 14, 1f, Pal.TxtDim);
 
         // what the card has in common with the soldier: the reason to take it over the other two
         Tag shared = u != null && Run.RankTrack ? Tags.Of(p) & Run.OwnedTags(u) : Tag.None;
         string works = u != null ? Synergy.WorksWith(run, UpIds.Of(p), u) : null;
         string line = Specialist.Card(run, UpIds.Of(p), u);
-        if (line != null) DrawLineRow(line, r.X + 10, r.Width - 20, r.Y + r.Height - 38, true);
-        if (works != null) DrawWorksWith(works, r.X + 10, r.Width - 20, r.Y + r.Height - 38 - (line != null ? WorksRow : 0), true);
+        if (line != null) DrawLineRow(line, r.X + 10, r.Width - 20, r.Y + r.Height - PerkFootUp, true);
+        if (works != null) DrawWorksWith(works, r.X + 10, r.Width - 20, r.Y + r.Height - PerkFootUp - (line != null ? WorksRow : 0), true);
         else if (line == null && shared != Tag.None)
         {
             string fits = Clip("FITS: " + shared.ToString().ToUpperInvariant(), 12, (int)r.Width - 20);
@@ -6927,7 +6858,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var m = Inp.GetMousePosition();
         foreach (var (u, r) in RehabBtns)
             if (Raylib.CheckCollisionPointRec(m, r))
-                DrawHoverCard("REHAB", $"Takes one scar off {u.Name} for {MetaProg.ScarRehabCost} salvage: {ScarDef.Name(u.Scars[0])} ({ScarDef.Desc(u.Scars[0])}).", r.X, r.Y + r.Height + 6, Pal.VipGold);
+                DrawHoverCard("REHAB", $"Takes {ScarDef.Name(u.Scars[0])} off {u.Name} for {MetaProg.ScarRehabCost} salvage. {ScarDef.Rehab(u.Scars[0])}", r.X, r.Y + r.Height + 6, Pal.VipGold);
     }
 
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)

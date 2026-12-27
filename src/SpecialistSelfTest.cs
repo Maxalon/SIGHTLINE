@@ -46,7 +46,7 @@ public partial class Game
             string Where() => $"{Specialist.Of(other, run.Doctrines)} level {Specialist.Level(other)}";
             void Doc(int n) { run.Doctrines.Clear(); run.Doctrines.AddRange(docs.Take(n)); Combat.RefreshRunBoons(run.ActiveBoons); }
             Doc(4); Must(Specialist.Of(other, run.Doctrines).Count == 2 && Specialist.Level(other) == 0, $"one KILL perk under four KILL doctrines: {Where()}");
-            Must(Specialist.Card(run, kill[1], other) == $"KILL {need}/{need}: SPECIALIST", $"the second own piece says '{Specialist.Card(run, kill[1], other)}'");
+            Must(Specialist.Card(run, kill[1], other) == $"KILL {need}/{need}: SPECIALIST (+1 doctrine)", $"the second own piece says '{Specialist.Card(run, kill[1], other)}'");
             other.Ups.Add(kill[1]); Must(Specialist.Of(other, run.Doctrines).Count == 4 && Specialist.Level(other) == 1, $"two own under four doctrines: {Where()}");
             other.Ups.Add(kill[2]); Must(Specialist.Level(other) == 2, $"three own under four doctrines: {Where()}");
             Doc(1); Must(Specialist.Of(other, run.Doctrines).Count == 4, $"three own and one doctrine: {Where()}");
@@ -75,6 +75,31 @@ public partial class Game
             Must(Specialist.DoctrineCard(run, doc)?.StartsWith($"{u.Name} KILL {need}/{need}: SPECIALIST") == true, $"the doctrine card says '{Specialist.DoctrineCard(run, doc)}'");
             var before = Specialist.Levels(run); u.Ups.Add(next);
             Must(Specialist.News(run, before).Count() == 1, "becoming a specialist is not reported");
+
+            // ---- (D2) only the best line pays, and the card says so before the pick (red with the card that went by the line alone) ----
+            Combat.RefreshRunBoons(run.ActiveBoons);
+            UpId[] Pieces(Tag t) => Upgrades.All.Where(r => r.Kind is UpKind.Talent or UpKind.Mod && !r.Retired && (r.Tags & t) != 0 && (r.Tags & Tag.Kill) == 0 && Upgrades.Works(r.Id)).Select(r => r.Id).ToArray();
+            var side = Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).First(t => Pieces(t).Length >= need && Upgrades.All.Any(r => r.Kind == UpKind.Doctrine && r.Tags == t && Upgrades.Works(r.Id)));
+            var mark = Pieces(side); u.Ups.AddRange(mark.Take(need - 1));
+            var (lv, dmg) = (Specialist.Level(u), Dmg()); card = Specialist.Card(run, mark[need - 1], u);
+            Must(card == $"{Specialist.Name(side)} {need}/{more}: 2nd line, no bonus" && !Specialist.Rises(card), $"the fourth of a second line says '{card}'");
+            var sideDoc = Upgrades.All.First(r => r.Kind == UpKind.Doctrine && r.Tags == side && Upgrades.Works(r.Id)).Id; string dcard = Specialist.DoctrineCard(run, sideDoc);
+            Must(dcard == $"{u.Name} {Specialist.Name(side)} {need}/{more}: 2nd line, no bonus" && !Specialist.Rises(dcard), $"the doctrine of a second line says '{dcard}'");
+            before = Specialist.Levels(run); u.Ups.Add(mark[need - 1]);
+            Must(Specialist.Level(u) == lv && Dmg() == dmg && !Specialist.News(run, before).Any(), "a second line pays: the card is the one that lies");
+            u.Ups.Clear(); u.Ups.AddRange(kill.Take(more - 1)); card = Specialist.Card(run, kill[more - 1], u); Must(card == $"KILL {more}/{more}: MASTER" && Specialist.Rises(card), $"the sixth says '{card}'");
+            u.Ups.Add(kill[more - 1]);
+            foreach (var id in mark.Concat(kill.Skip(more)))
+                if (Specialist.Card(run, id, u) is var c && (Specialist.Rises(c) || c?.EndsWith("no gain past MASTER") != true)) Must(false, $"a MASTER is offered '{c}'");
+            foreach (var r in Upgrades.All)         // every card there is: green if and only if the level rises
+                for (int k = 0; k <= more; k++)
+                {
+                    u.Ups.Clear(); u.Ups.AddRange(kill.Take(k)); if (u.Ups.Contains(r.Id) || r.Kind == UpKind.Doctrine || Specialist.Card(run, r.Id, u) is not { } said) continue;
+                    int was = Specialist.Level(u); u.Ups.Add(r.Id); bool rose = Specialist.Level(u) > was;
+                    Must(rose == Specialist.Rises(said), $"{r.Name} with {k} KILL pieces says '{said}', the level {(rose ? "rises" : "stays")}");
+                    float ui = Cfg.UiScale; try { Cfg.UiScale = 1.2f; Must(Cfg.Measure(said, Hud.WorksFs, 1f).X <= 233, $"'{said}' is too wide for the card at 120%"); } finally { Cfg.UiScale = ui; }
+                }
+            Must(Specialist.Rule.Contains("Only the best line counts") && Specialist.Short.Contains("Best line only"), "nobody is told that a second line adds nothing");
 
             // ---- (E) FORTIFIED and RAPID DEPLOY: never offered, still owned ----
             var r2 = new Run { AtBarracks = true }; r2.GenerateMap(10); bool seen = false;

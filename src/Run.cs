@@ -2072,7 +2072,7 @@ public partial class Run
         u.Scars.Add(s);
         if (s == Scar.BurnScarred) { u.MaxHp += Unit.BurnScarHp; u.Hp += Unit.BurnScarHp; }
         AssignNickname(u);   // a scar can also earn a callsign (no-op if already nicknamed)
-        Report.Add($"{u.Name} bears a scar: {ScarDef.Name(s)}  ({ScarDef.Trauma(s)})");
+        Report.Add($"{u.Name} bears a scar: {ScarDef.Name(s)}  ({ScarDef.Desc(s)})");
     }
 
     /// Give an un-nicknamed soldier a callsign not already used in the squad.

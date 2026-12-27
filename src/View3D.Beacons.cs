@@ -85,8 +85,20 @@ public static partial class View3D
             && !Hud.Cards.Exists(k => p.X > k.X - c && p.X < k.X + k.Width + c && p.Y > k.Y - c && p.Y < k.Y + k.Height + c);
     }
 
+    /// What was drawn this frame about a place out of view, arrowheads and their words: a click there looks at the place and orders nobody.
+    static readonly List<(Rectangle R, int X, int Y)> _pointers = new();
+    public static (int x, int y)? PointerAt(Vector2 m)
+    {
+        for (int i = _pointers.Count - 1; i >= 0; i--) if (Raylib.CheckCollisionPointRec(m, _pointers[i].R)) return (_pointers[i].X, _pointers[i].Y);
+        return null;
+    }
+    /// Self-tests draw no frame.
+    public static void StagePointer(Rectangle? r, int x, int y) { _pointers.Clear(); if (r is { } at) _pointers.Add((at, x, y)); }
+    static Rectangle Head(Vector2 at, float size) => new(at.X - size - 6f, at.Y - size - 6f, 2f * size + 12f, 2f * size + 12f);
+
     static void DrawBeacons(Game g, Camera3D cam)
     {
+        _pointers.Clear();
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
         var view = BoardView;
         float px = PixelsPerUnit(cam), t = (float)Renderer.NowPublic, pulse = 0.5f + 0.5f * MathF.Sin(t * 3f);
@@ -135,7 +147,7 @@ public static partial class View3D
             if (!e.Alive || e.Alert != AlertLevel.Alert || !Vision.Shows(e) || g.HasHvt && e == g.Hvt) continue;
             var p = MarkerAt(g.Grid, e, cam).Plate;
             if (InPlainView(p, view)) continue;
-            Arrow(p, view, MarkInk(MarkOf(e, null)), 7f, out _, out _);
+            Arrow(p, view, MarkInk(MarkOf(e, null)), 7f, out var tip, out _); _pointers.Add((Head(tip, 7f), e.X, e.Y));
         }
     }
 
@@ -172,7 +184,7 @@ public static partial class View3D
 
     static void EdgeArrow(Game g, Beacon b, Vector2 p, Rectangle view)
     {
-        Arrow(p, view, b.Ink, b.Minor ? 8f : 11f, out var at, out var dir);
+        Arrow(p, view, b.Ink, b.Minor ? 8f : 11f, out var at, out var dir); _pointers.Add((Head(at, b.Minor ? 8f : 11f), b.X, b.Y));
         var from = g.Selected ?? g.Players.Find(u => u.Alive);
         int far = from == null ? 0 : (int)MathF.Round(Util.TileDist(from.X, from.Y, b.X, b.Y));
         string note = far == 0 ? "OFF VIEW" : $"{far} TILES" + (Atlas.Floor(b.X) > 0 && b.Label != from.Name ? "  " + FloorName(Atlas.Floor(b.X)) : "");
@@ -182,7 +194,8 @@ public static partial class View3D
         _asked.Add(new Asked { Rank = Say.Flag, Size = new Vector2(wd + 12f, h + 4f), Climb = -1, Spots = new[] { new Vector2(o.X - wd * 0.5f - 6f, o.Y - h * 0.5f - 2f) }, Draw = (r, quiet) =>
         {
             if (quiet) return;
-            Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 215));
+            _pointers.Add((r, b.X, b.Y)); bool hot = Raylib.CheckCollisionPointRec(Hud.Mouse(), r);
+            Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 215)); if (hot) Raylib.DrawRectangleLinesEx(r, 1f, b.Ink);
             Cfg.Text(b.Label, new Vector2(MathF.Round(r.X + (r.Width - m.X) * 0.5f), r.Y + 2), 13, 1f, b.Ink);
             Cfg.Text(note, new Vector2(MathF.Round(r.X + (r.Width - n.X) * 0.5f), r.Y + 2 + m.Y), 12, 1f, Pal.Txt);
         } });

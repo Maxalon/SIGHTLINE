@@ -65,6 +65,7 @@ public partial class Game
                 Must(cap ? u.CapUsed : u.VerbCd == row.Cd, $"{n}: used and not spent");
                 Must(!g.VerbReady(u, row.Id) && !v.Can(g, u), $"{n}: can be used twice");
                 Must(!Hud.ProbeActionBar(g).Any(b => b.Id == v.Slot && b.Enabled), $"{n}: a spent button is live");
+                g.LastRefusal = null; g.DoAction(v.Slot); Must(g.Arming == null && g.LastRefusal != null && g.WhyNoButton(v.Slot, u) == g.LastRefusal, $"{n}: a spent key says nothing");
                 if (!cap) { for (int i = 1; i < row.Cd; i++) u.BeginTurn(); Must(u.VerbCd == 1, $"{n}: cooldown {u.VerbCd} a turn early"); u.BeginTurn(); Must(g.VerbReady(u, row.Id), $"{n}: never ready again"); }
                 else { u.BeginTurn(); Must(!g.VerbReady(u, row.Id), $"{n}: a capstone came back"); u.ResetVerbs(); Must(g.VerbReady(u, row.Id), $"{n}: not back for the next mission"); }
                 // switched off it is owned, shown and dead
@@ -144,6 +145,24 @@ public partial class Game
             Must(u.DugIn && u.OnOverwatch && u.ActionsLeft == 0 && O(u).CoverLevel == 1 && !O(u).Flanked && O(by).CoverLevel == 1 && O(far).CoverLevel == 0, "DIG IN: cover on the wrong people");
             Must(Combat.HardenedReduce(u, 6, false, false) == 4 && Combat.HardenedReduce(by, 6, false, false) == 6, "DIG IN: armour"); u.Armor = 3; Must(Combat.HardenedReduce(u, 8, false, false) <= 4 && Combat.HardenedReduce(u, 9, false, false) == 5, "DIG IN: armour cap"); u.Armor = 0;
             u.BeginTurn(); Must(u.DugIn, "DIG IN: gone by itself"); g.EnqueuePath(u, new List<(int, int)> { (5, 4) }, Team.Player); Play(); Must(!u.DugIn && O(by).CoverLevel == 0, "DIG IN: walks along");
+            // ── no silent refusals: every verb that takes somebody says why it does not take this one, and stays in hand ──
+            string Hears(string id, int x, int y) { g.LastRefusal = null; g.ArmAt(id, x, y); g.CommitVerb(x, y); string said = g.LastRefusal; if (g.Arming?.Id != id) said = $"put away ({said})"; g.ClearModes(); return said; }
+            void Refused(string id, int x, int y, string word) => Must(Hears(id, x, y) == word, $"{id} at ({x},{y}): said '{g.LastRefusal}', not '{word}'");
+            Scene(UpId.Surge); by = Mate("RANGER", 6, 5); far = Mate("RANGER", 8, 8); f1 = Foe(5, 4);
+            Refused("surge", 8, 8, $"{far.Name} IS NOT BESIDE YOU"); Refused("surge", 5, 4, "SQUADMATES ONLY"); Refused("surge", 5, 5, "NOT ON YOURSELF");
+            by.Downed = true; Refused("surge", 6, 5, $"{by.Name} IS DOWN"); by.Downed = false; g._refundedThisTurn.Add(by); Refused("surge", 6, 5, $"{by.Name} HAD AN EXTRA ACTION THIS TURN"); g._refundedThisTurn.Clear();
+            Hill(6, 17, 0, 10, 2); Refused("surge", 6, 5, "ON ANOTHER LEVEL");
+            g.ArmAt("surge", 12, 5); g.LastRefusal = null; g.CommitVerb(12, 5); Must(g.Arming == null && g.LastRefusal == null, "SURGE: a click on empty ground does not put it away");
+            Vision.Enabled = true; f2 = Foe(17, 10); Vision.Refresh(g.Grid, g.Players); if (!Vision.Shows(f2)) { g.ArmAt("surge", 17, 10); g.LastRefusal = null; g.CommitVerb(17, 10); Must(g.LastRefusal == null, "SURGE: the refusal names a hostile nobody sees"); } Vision.Enabled = false;
+            Scene(UpId.Flush); f1 = Foe(13, 5); f2 = Foe(8, 5, active: false); Refused("flush", 13, 5, $"TOO FAR: WITHIN {MathF.Min(FlushRange, u.Weapon.MaxRange):0.#}"); Refused("flush", 8, 5, "NOT ALERT: IT DOES NOT RUN");
+            Scene(UpId.Sweep); f1 = Foe(9, 5); Refused("sweep", 2, 5, "NOBODY YOU CAN SEE THAT WAY");
+            Scene(UpId.Breach); Refused("breach", 6, 5, "NO COVER OR WALL TO BLOW THERE");
+            Scene(UpId.Pierce); f1 = Foe(9, 5); for (int y = 0; y < 11; y++) g.Grid.Tiles[7, y] = TileType.HighCover; g.LastRefusal = null; if (Hears("mark", 9, 5) == null) Must(false, "MARK: a foe behind a wall is refused in silence");
+            foreach (var row in TargetVerbs.Where(r => r.At is Aimed.Foe or Aimed.Ally))
+            {
+                Scene(row.Up == UpId.None ? UpId.Pierce : row.Up); Foe(17, 0); Mate("RANGER", 0, 10); u.Grenades = 1;
+                foreach (var (x, y) in new[] { (17, 0), (0, 10), (5, 5) }) if (!g.VerbTakes(row, u, x, y)) Must(Hears(row.Id, x, y) is { Length: > 0 } t && !t.StartsWith("put") && t.Length <= 40, $"{row.Id}: a refused target at ({x},{y}) hears '{g.LastRefusal}'");
+            }
             // ── SURGE ──
             Scene(UpId.Surge); f1 = Foe(9, 5); by = Mate("RANGER", 6, 5); far = Mate("RANGER", 8, 8); by.ActionsLeft = 0; by.FiredThisTurn = true; by.ThrewThisTurn = true;
             Must(!g.SurgeOk(u, far) && !g.SurgeOk(u, u), "SURGE: reach"); Use(6, 5);
@@ -239,6 +258,13 @@ public partial class Game
                 g._anims.Add(new GrenadeAnim(u, 8, 5)); Play(); g.EnvDamage(f2, 3, "BLEED", Pal.Foe); Vision.Enabled = false;
                 int more = Stats.CombatLog.Count(l => l.Text.Contains(" KILL ")) - lines; Must(!f1.Alive && !f2.Alive && more == (seen ? 2 : 0), $"LOG: {more} lines for a frag kill and a bleed kill, seen {seen}");
             }
+            // and so does every other loss of HP that is no shot, for both sides, with its cause
+            Scene(UpId.Breach); f1 = Foe(9, 5); f2 = Foe(9, 6); by = Mate("RANGER", 13, 5); Stats.ClearLog();
+            void Told(string line, Action hurt) { int n = Stats.CombatLog.Count; hurt(); Must(Stats.CombatLog.Skip(n).Any(l => l.Text.StartsWith(line) && l.Outcome == "HIT"), $"LOG: no '{line}', but {string.Join(" / ", Stats.CombatLog.Skip(n).Select(l => l.Text))}"); }
+            by.AddStatus(StatusKind.Burning, 2); Told($"FIRE > {by.Name}  HIT ", () => g.TickStatuses(by)); Told($"BLEEDING > {f1.Name}  HIT ", () => g.EnvDamage(f1, 1, "BLEED", Pal.Foe));
+            Told($"{f2.Name}'s FRAG > {by.Name}  HIT ", () => { g._anims.Add(new GrenadeAnim(f2, 13, 5)); Play(); }); Told($"BARREL > {f1.Name}  HIT ", () => { g.Grid.Barrel[9, 6] = true; g.Grid.Tiles[9, 6] = TileType.HighCover; g.DetonateBarrel(9, 6, 0); });
+            Vision.Enabled = true; for (int y = 0; y < 11; y++) g.Grid.Tiles[7, y] = g.Grid.Tiles[8, y] = TileType.HighCover; by.Hp = 9; (by.X, by.Y) = (4, 5); by.SyncPos(); Vision.Refresh(g.Grid, g.Players);
+            Must(!Vision.Shows(f2), "LOG: the thrower is not hidden"); Told($"A FRAG > {by.Name}  HIT ", () => { g._anims.Add(new GrenadeAnim(f2, 4, 5)); Play(); }); Vision.Enabled = false;
             // ── A HOUSE WITH A FLOOR (§6.8): drawn by StoreySelfTest.House, `R` is its first column upstairs ──
             int R = 0; void In(UpId id, int x, int y) { Scene(id); g.Grid = House(out R); if (x < 0) x = R - 1 - x; (u.X, u.Y) = (x, y); u.SyncPos(); u.Aim = 300; g.RecomputeMoveCost(); }
             In(UpId.Breach, -5, 4); f1 = Foe(R + 5, 5); Must(g.BreachOk(u, R + 5, 4), "BREACH: no window can be blown out upstairs"); Use(R + 5, 4);

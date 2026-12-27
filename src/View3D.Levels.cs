@@ -270,7 +270,7 @@ public static partial class View3D
     {
         if (!g.HoverValid || !g.IsPlayerInteractive()) return;
         int x = g.HoverX, y = g.HoverY; string s; Color ink;
-        if (g.ThrowRefusal(g.Arming, g.Selected, x, y) is { } no) (s, ink) = (no, Pal.Foe);
+        if (g.Arming is { Arc: true } or { At: Aimed.Foe or Aimed.Ally } && g.VerbRefusal(g.Arming, g.Selected, x, y) is { } no) (s, ink) = (no, Pal.Foe);
         else
         {
             if (Targeting(g) || g.SeenUnitAt(x, y) != null) return;

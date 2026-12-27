@@ -21659,3 +21659,31 @@ What people met while playing by hand. No balance change; bots play as before (a
 
 Tests: MARCHTEST (`Game.MarchTellsTest.cs`), VERBTEST B2, HEIGHTTEST, FITTEST with five new screens. The "seen on the way" note and the march with a freed captive were checked by test only, not met in play.
 **Left:** "WOUN…" in LOADOUT names; the last footer line and the scars on FIELD TRAINING; at 120% the title's tagline touches the difficulty card.
+
+## A WHOLE RUN BY HAND (2026-12-27, build `874cabc1`)
+
+One natural RECRUIT campaign, act 1, real clicks, nothing read from code or saves: **won at the first try**, 10 of 10 missions, nobody dead, about 93 turns of which about 38 quiet. One run by a careful player with a kill-heavy build: "too easy" is firm for this run and a hint for others. One down (M6) came from a turn the script skipped.
+
+**The rules of this week**
+- **Wounds:** once a real decision (after M2: one grave, one light wound, 65 intel: pay, rest or go hurt). After that one bill of 12 intel in the whole run. FIELD SURGEON and MASS TRIAGE took wounds away in the field, before the barracks could ask. Neither stingy nor a chore, mostly absent.
+- **Half doctrines:** the first SPECIALIST after M4 felt earned; one visit later all five were, and three were MASTER after M6. Still early.
+- **March:** good on known ground and with a captive. In unseen ground it sent the nearest one first, a sniper or gunner 8 to 9 tiles ahead, four times.
+- **Intel** no longer piles up: 7 to 32 left at each visit, 36 to 197 in the run before.
+
+**Tension.** M2, M8's encirclement, M9's opening and the relays of M10 had it. From M4 on a kill gave actions back from several sources, contacts of five died in one turn and hostiles hardly acted. The last boss had the HP of an OGRE, came in already broken and hit for 1.
+
+**Best:** the visit after M2, the finale's structure, PIERCE and SCYTHE, what the pointer tells, M9's opening. **Worst:** the kill snowball, harmless bosses, green SPECIALIST offers for a second line that pays nothing, wounds that rarely bite, the march's point man.
+
+## WHAT THE RUN FOUND, MENDED (2026-12-27, base `3449d1e3`)
+
+Twelve points of "A WHOLE RUN BY HAND". Bots play as before (paired autoplay, seeds 11 to 16, is the same).
+- **Who leads into the dark** (`Pointman`, MARCHTEST; `SIGHTLINE_MARCHPOINT=0`): into ground nobody has scanned a fit ASSAULT or RANGER walks in front. Known ground and the queue at a stair stay "the foremost first". Same boards, old against new: close-range soldier foremost at a stop 48 to 77% in act 1 (136 pairs), 34 to 64% in act 2 (115);
+  somebody else 6 or more tiles ahead 26 to 15 and 25 to 7 stops; crossing takes +0.11 [0.01, 0.20] and +0.03 [-0.03, 0.09] turns. A squad that then stands still for two hostile turns loses 0.09 HP more [0.00, 0.26] in act 1, 0.12 [-0.41, 0.74] in act 2.
+- **Cards are honest:** only the best line pays, so green and the title stand only where the level really rises; else "2nd line, no bonus" or "no gain past MASTER". A count that jumps by two says "(+1 doctrine)".
+- **Nothing is refused in silence** (`Game.Refusals.cs`): a verb on a wrong target says why and stays in hand, a grey button says why.
+- **One press, one effect:** what closes the briefing does nothing else; a click on a pointer at the edge moves the camera there and orders nobody; Esc, right click or [5] puts an unused stance (SLIPSTREAM and the like) away and gives the action back.
+- **Every loss of HP has a line** in the log that names its cause. A JUICETEST that watched the log grow now clears it first.
+- **Roster cards do not move** for a figure behind them, they turn to glass.
+- **Barracks:** the report is one sentence a soldier, not cut, and drops what is dealt with; cards grow with their text; ADV. TRAINING is bought first and asks who once; the medkit says HP mends for free and a wound does not; REHAB says what it takes away before it is paid; a boss has one name; the last screen says INTEL UNSPENT.
+
+**Left:** the manual lists the boss family as WARLORD / ELITE; the training tabs do not say why somebody is missing.

@@ -124,6 +124,8 @@ public partial class Game
     {
         if (!AsksWho(item)) { DoPurchase(item); return; }
         if (!CanBuy(item)) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
+        // the training screen has everybody on it with the perks they would get, so the shop does not ask first
+        if (item == 2 && Run.BonusPerkPick && Crew.Where(u => ShopTakes(item, u)).OrderBy(u => u.Benched).FirstOrDefault() is { } any && _run.Intel >= CostFor(item, any)) { BuyFor(item, any); return; }
         ArmoryMode = true; ArmorySoldier = null; LoadoutNote = null;
         Hand = new HandPiece { Shop = item, Id = GearOf(item) };
         Audio.Play("select");
