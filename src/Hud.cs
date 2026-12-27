@@ -692,6 +692,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static int ChipH => 58 + ChipGrow;
     static int ChipPitch => ChipH + 6;
 
+    static List<Unit> _chipOrder = new(); static Rectangle[] _chipSlot = Array.Empty<Rectangle>(); static bool[] _chipShut = Array.Empty<bool>(); static int _chipH;     // where the cards were last frame
+
     static void DrawRoster(Game g)
     {
         RosterChips.Clear();
@@ -705,11 +707,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int n = alive.Count;
         var slot = new Rectangle[n];
         var collapsed = new bool[n];
+        // A click on the way to a card must not find the board there instead: while the pointer is over the strip every card stays where it was.
+        bool keep = Mouse().X < 148f && _chipOrder.Count == n && !_chipOrder.Where((u, i) => u != alive[i]).Any() && _chipSlot.Length == n && _chipH == ChipH;
         float overflowY = 70 + n * ChipPitch + 12;
         float bottom = Cfg.OriginY + Cfg.BoardH;
         for (int i = 0; i < n; i++)
         {
             var rest = new Rectangle(8, 70 + i * ChipPitch, 132, ChipH);
+            if (keep) { slot[i] = _chipSlot[i]; collapsed[i] = _chipShut[i]; continue; }
             slot[i] = rest;
             if (!ChipOccluded(g, rest)) continue;
             collapsed[i] = true;
@@ -720,6 +725,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 slot[i] = cand; collapsed[i] = false; overflowY = oy + ChipPitch; break;
             }
         }
+        (_chipOrder, _chipSlot, _chipShut, _chipH) = (alive, slot, collapsed, ChipH);
         for (int idx = 0; idx < n; idx++)
         {
             var u = alive[idx];
@@ -769,14 +775,17 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
             Cfg.Text(u.Name, new Vector2((int)r.X + 9, (int)r.Y + 5), 13, 1f, Raylib.Fade(Pal.Txt, txtA));
             int nameW = (int)Cfg.Measure(u.Name, 13, 1f).X;
-            if (!string.IsNullOrEmpty(u.Nickname))   // earned callsign, in quotes
-                Cfg.Text($"\"{u.Nickname}\"", new Vector2((int)r.X + 9 + nameW + 5, (int)r.Y + 6), 12, 1f, Raylib.Fade(Pal.VipGold, txtA));
-            // status marks (right): DOWN outranks all (FUL-7), then OW/HK, else a live BOND aura
-            if (down) Cfg.Text(u.CarriedBy != null ? "SAFE" : u.Stabilized ? "STABLE" : "DOWN", new Vector2((int)r.X + (u.CarriedBy != null ? 88 : u.Stabilized ? 78 : 84), (int)r.Y + 5), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
-            else if (u.OnOverwatch) Cfg.Text("OW", new Vector2((int)r.X + 96, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.Accent, txtA));
-            else if (u.Hunkered) Cfg.Text("HK", new Vector2((int)r.X + 96, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.Good, txtA));
-            else if (g.OnMarch(u)) Cfg.Text("MARCH", new Vector2((int)r.X + 84, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.Friend, txtA));
-            else if (u.BondAura) Cfg.Text("BOND", new Vector2((int)r.X + 88, (int)r.Y + 5), 12, 1f, Raylib.Fade(Pal.VipGold, txtA));
+            // status word (right): DOWN outranks all (FUL-7), then OW/HK, else a live BOND aura
+            var (tag, tagInk) = down ? (u.CarriedBy != null ? "SAFE" : u.Stabilized ? "STABLE" : "DOWN", u.Stabilized ? Pal.Suspect : Pal.Foe)
+                : u.OnOverwatch ? ("OW", Pal.Accent) : u.Hunkered ? ("HK", Pal.Good) : g.OnMarch(u) ? ("MARCH", Pal.Friend) : u.BondAura ? ("BOND", Pal.VipGold) : ("", Pal.Txt);
+            int tagX = (int)(r.X + r.Width - 7 - Cfg.Measure(tag, 12, 1f).X);
+            if (tag != "") Cfg.Text(tag, new Vector2(tagX, (int)r.Y + 5), 12, 1f, Raylib.Fade(tagInk, txtA));
+            if (!string.IsNullOrEmpty(u.Nickname))   // earned callsign, in quotes, as much of it as the word leaves room for
+            {
+                int nickX = (int)r.X + 9 + nameW + 5, room = (tag == "" ? (int)(r.X + r.Width) - 5 : tagX - 5) - nickX;
+                string nick = $"\"{u.Nickname}\"";
+                if (Cfg.Measure(nick, 12, 1f).X <= room) Cfg.Text(nick, new Vector2(nickX, (int)r.Y + 6), 12, 1f, Raylib.Fade(Pal.VipGold, txtA));
+            }
 
             // hp bar
             var bar = new Rectangle(r.X + 9, r.Y + 23, 102, 6);
@@ -818,9 +827,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     Cfg.Text($"WOUNDED ({u.Wound})", new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(Pal.Foe, txtA));
                 else
                 {
-                    var (tag, custom) = DisplayTag(u);
-                    if (tag.Length > 0)
-                        Cfg.Text(tag, new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(custom ? Pal.Friend : Pal.Accent, txtA));
+                    var (own, custom) = DisplayTag(u);
+                    if (own.Length > 0)
+                        Cfg.Text(own, new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(custom ? Pal.Friend : Pal.Accent, txtA));
                 }
             }
 
@@ -1394,6 +1403,18 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         return text + "…";
     }
 
+    /// The HP number on its bar, glyph by glyph: dark ink on the fill, light ink on the empty part. One dark ink made 7/13 read as 7/1.
+    static void HpNumber(Unit u, Rectangle bar, float frac)
+    {
+        string s = $"{u.Hp}/{u.MaxHp}"; var m = Cfg.Measure(s, 12, 1f);
+        float x0 = MathF.Round(bar.X + (bar.Width - m.X) * 0.5f), y = MathF.Round(bar.Y + (bar.Height - m.Y) * 0.5f), edge = bar.X + bar.Width * frac;
+        for (int i = 0; i < s.Length; i++)
+        {
+            float a = i == 0 ? 0f : Cfg.Measure(s[..i], 12, 1f).X + 1f, b = Cfg.Measure(s[..(i + 1)], 12, 1f).X;
+            Cfg.Text(s[i].ToString(), new Vector2(x0 + a, y), 12, 1f, x0 + (a + b) * 0.5f < edge ? Pal.RGBA(8, 14, 10) : Pal.Txt);
+        }
+    }
+
     // ---------------- bottom bar ----------------
     static void DrawBottomBar(Game g)
     {
@@ -1457,7 +1478,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
             Raylib.DrawRectangleRounded(fill, 0.5f, 6, hc);
         }
-        CenterText($"{u.Hp}/{u.MaxHp}", bar, 12, Pal.RGBA(8, 14, 10));
+        HpNumber(u, bar, frac);
 
         // action pips (a flank-kill refund tops a soldier back up to — never above — its
         // 2-action budget, so two pips still cover every state)
@@ -1831,7 +1852,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     /// Action-bar metrics shared by the sizer and the renderer: the icon gutter width and the
     /// one fixed label size (buttons are sized to fit it, so it never shrinks or ellipsizes).
-    const int ActionIconZone = 22;
+    const int ActionIconZone = 28;
     const int ActionLabelFs = 15;
     /// Top edge of the (possibly multi-row) action bar this frame — the combat log and any
     /// panel that must stay clear of the bar anchors above it. Defaults to the one-row top.
@@ -1871,7 +1892,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // at ~x+9 (it's ~12px wide, so its right edge is ~x+15); reserving 22px leaves a clear
         // ~7px gutter before any label text so the glyph never kisses its word.
         const int iconZone = ActionIconZone;
-        float ix = r.X + 9f;
+        float ix = r.X + 15f;
         float iy = r.Y + r.Height / 2f;
 
         if (b.Primary)
@@ -2793,7 +2814,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (c.Flanked) lines.Add(("FLANKED — cover won't protect you here", Pal.Foe));
         if (!string.IsNullOrEmpty(c.WorstCls))
         {
-            string nm = Codex.NameFor(c.WorstCls);
+            string nm = string.IsNullOrEmpty(c.WorstName) ? Codex.NameFor(c.WorstCls) : c.WorstName;
             lines.Add((nm == c.WorstCls ? $"worst gun: {c.WorstCls}" : $"worst gun: {nm} — {c.WorstCls}", Pal.TxtDim));
         }
         if (c.Watched)
@@ -4529,9 +4550,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int shown = 0;
         if (squad != null)
         {
+            // six come home and four rows fit: then two columns
+            int top = rowY, fit = Math.Max(1, (y + h - 26 - rowY) / 34 + 1), full = w, left = x;
+            bool two = squad.Count(u => u != null && !u.IsVip) > fit;
+            if (two) w = full / 2;
             foreach (var u in squad)
             {
                 if (u == null || u.IsVip) continue;
+                if (two && shown == fit) { x = left + full / 2; rowY = top; }
                 if (rowY > y + h - 26) break;
                 bool isMvp = u == mvp && u.Kills > 0;
                 float a = anim;
@@ -5481,7 +5507,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         static bool Lost(string s) => s.StartsWith("KIA") || s.StartsWith("LOST WITH");
         static bool Hurt(string s) => s.Contains(" WOUNDED ") || s.Contains("recovered from the field") || s.Contains("bears a scar");
         const int w = 720, rowH = 22, most = 18;
-        var rows = run.Report.OrderBy(s => Lost(s) ? 0 : Hurt(s) ? 1 : s.StartsWith("BONUS", StringComparison.OrdinalIgnoreCase) ? 2 : 3).ToList();
+        var rows = run.Report.OrderBy(s => Lost(s) ? 0 : Hurt(s) ? 1 : s.StartsWith("FIELD CLEARED") || s.StartsWith("BONUS", StringComparison.OrdinalIgnoreCase) ? 2 : 3).ToList();
         if (!rows.Exists(Lost)) rows.Insert(0, "Nobody was lost");
         int more = rows.Count - most; if (more > 0) { rows.RemoveRange(most - 1, rows.Count - most + 1); rows.Add($"and {more + 1} more"); }
         int h = 104 + rows.Count * rowH + 82, x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
@@ -6610,7 +6636,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string traits = u.Traits.Count == 0 ? "Traits: none yet"
             : "Traits: " + string.Join(", ", u.Traits.ConvertAll(TraitDef.Name));
         if (u.Bonds.Count > 0) traits += "    Bonds: " + string.Join(", ", u.Bonds);
-        Cfg.Text(traits, new Vector2(x, y + 44), 12, 1f, u.Traits.Count == 0 && u.Bonds.Count == 0 ? Pal.TxtDim : Pal.VipGold);
 
         // SCARS (W5): the cost side of identity, in a distinct rust-red next to the gold traits.
         if (u.Scars.Count > 0)
@@ -6619,8 +6644,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string scars = "Scars: " + string.Join(", ", u.Scars.ConvertAll(ScarDef.Name));
             if (u.VendettaFaction != Faction.None && u.HasScar(Scar.Vendetta))
                 scars += $" (vs {Run.FactionName(u.VendettaFaction)})";
-            Cfg.Text(scars, new Vector2(x + tw, y + 44), 12, 1f, Pal.FoeDk);
+            if (tw + Cfg.Measure(scars, 12, 1f).X <= w) Cfg.Text(scars, new Vector2(x + tw, y + 44), 12, 1f, Pal.FoeDk);
+            else        // no room beside the bonds: they are listed in the barracks, the scars bite
+            {
+                string only = "Traits: " + (u.Traits.Count == 0 ? "none yet" : string.Join(", ", u.Traits.ConvertAll(TraitDef.Name))) + $"    Bonds: {u.Bonds.Count}";
+                traits = only; tw = Cfg.Measure(only + "    ", 12, 1f).X;
+                Cfg.Text(Clip(scars, 12, (int)(w - tw)), new Vector2(x + tw, y + 44), 12, 1f, Pal.FoeDk);
+            }
         }
+
+        Cfg.Text(traits, new Vector2(x, y + 44), 12, 1f, u.Traits.Count == 0 && u.Bonds.Count == 0 ? Pal.TxtDim : Pal.VipGold);
 
         if (u.Wound > 0)
             Cfg.Text($"WOUNDED ({u.Wound} mission{(u.Wound > 1 ? "s" : "")})  -{Unit.WoundAim} aim / -{Unit.WoundMob} mob", new Vector2(x, y + 66), 12, 1f, Pal.Foe);

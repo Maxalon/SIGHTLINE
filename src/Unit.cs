@@ -1011,7 +1011,7 @@ public static class TraitDef
         Trait.Killer    => "a multi-kill turn",
         Trait.ColdBlood => "a clutch kill while bloodied",
         Trait.IronWill  => "surviving near death",
-        Trait.Vengeful  => "avenging a fallen squadmate",
+        Trait.Vengeful  => "a kill after a squadmate fell",
         _ => "",
     };
 }

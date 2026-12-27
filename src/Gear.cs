@@ -65,7 +65,9 @@ public static class Gear
     /// One line for the shop: how much room the squad has for a piece.
     public static string RoomFor(IEnumerable<Unit> crew, UpId id)
     {
-        int n = crew.Count(u => System.Array.Exists(All, s => At(u, s) == UpId.None && Takes(u, s, id)));
+        int n = crew.Count(u => System.Array.Exists(All, s => Worn(u, s) == UpId.None && Takes(u, s, id)));
+        int swap = n > 0 ? 0 : crew.Count(u => System.Array.Exists(All, s => At(u, s) == UpId.None && Takes(u, s, id)));
+        if (swap > 0) return swap == 1 ? "1 soldier can swap a free item for it" : $"{swap} soldiers can swap a free item for it";
         return n == 0 ? "every slot is taken: it would replace one" : n == 1 ? "1 soldier has the slot free" : $"{n} soldiers have the slot free";
     }
 

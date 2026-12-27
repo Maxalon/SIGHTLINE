@@ -76,8 +76,8 @@ public static partial class View3D
 
     /// Can a point be pointed at where it is? In a tower a place is in plain view well outside that part, between the
     /// cards and beside the bar: an arrow at the edge, with a distance, would send the eye away from it.
-    static bool InPlainView(Vector2 p, Rectangle view) => Raylib.CheckCollisionPointRec(p, view)
-        || Atlas.Tall && p.X > 12f && p.X < Cfg.ScreenW - 12f && p.Y > Cfg.HudTopInset + 12f && p.Y < WordFloor - 12f
+    static bool InPlainView(Vector2 p, Rectangle view, bool body = false) => Raylib.CheckCollisionPointRec(p, view)
+        || (body || Atlas.Tall) && p.X > 12f && p.X < Cfg.ScreenW - 12f && p.Y > Cfg.HudTopInset + 12f && p.Y < WordFloor - 12f
            && !Hud.Cards.Exists(c => p.X > c.X - 10f && p.X < c.X + c.Width + 10f && p.Y > c.Y - 10f && p.Y < c.Y + c.Height + 10f);
 
     static void DrawBeacons(Game g, Camera3D cam)
@@ -121,9 +121,9 @@ public static partial class View3D
             AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast);
         }
 
-        if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !InPlainView(MarkerAt(g.Grid, me, cam).Plate, view))
+        if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !InPlainView(MarkerAt(g.Grid, me, cam).Plate, view, body: true))
             EdgeArrow(g, new Beacon { At = new Vector2(me.WX + 0.5f, me.Y + 0.5f), X = me.X, Y = me.Y, Label = me.Name, Ink = Pal.Friend }, MarkerAt(g.Grid, me, cam).Plate, view);
-        if (g.MarchFoe is { } met && MarkerAt(g.Grid, met, cam).Plate is var mp && !InPlainView(mp, view))       // what stopped the march
+        if (g.MarchFoe is { } met && MarkerAt(g.Grid, met, cam).Plate is var mp && !InPlainView(mp, view, body: true))       // what stopped the march
             EdgeArrow(g, new Beacon { At = new Vector2(met.WX + 0.5f, met.Y + 0.5f), X = met.X, Y = met.Y, Label = "CONTACT", Ink = MarkInk(MarkOf(met, null)) }, mp, view);
         foreach (var e in g.Enemies)
         {

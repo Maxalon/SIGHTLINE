@@ -1010,7 +1010,7 @@ public partial class Run
             case NodeKind.Elite:
                 return new MissionCard { Objective = obj, ModName = "ELITE", EnemyDelta = 2, StatDelta = 1, Reward = RewardKind.BonusPerk, RewardText = "Bonus perk" };
             case NodeKind.Supply:
-                return new MissionCard { Objective = obj, ModName = "SUPPLY", EnemyDelta = -1, StatDelta = -1, Reward = RewardKind.Heal, RewardText = "Full squad heal" };
+                return new MissionCard { Objective = obj, ModName = "SUPPLY", EnemyDelta = -1, StatDelta = -1, Reward = RewardKind.Heal, RewardText = "Full squad heal (a wound stays)" };
             case NodeKind.Event:
                 // sentinel: an event is never built into a mission (ChooseNode intercepts it), but
                 // a non-null Card keeps any generic node.Card read null-safe.
@@ -1254,7 +1254,7 @@ public partial class Run
         }
         var recon = Other(def);
         var onslaught = Other(def, recon);
-        Offers.Add(new MissionCard { Objective = recon, ModName = "RECON", EnemyDelta = -1, StatDelta = -1, Reward = RewardKind.Heal, RewardText = "Full squad heal" });
+        Offers.Add(new MissionCard { Objective = recon, ModName = "RECON", EnemyDelta = -1, StatDelta = -1, Reward = RewardKind.Heal, RewardText = "Full squad heal (a wound stays)" });
         Offers.Add(StandardCard(n));
         Offers.Add(new MissionCard { Objective = onslaught, ModName = "ONSLAUGHT", EnemyDelta = 2, StatDelta = 1, Reward = RewardKind.BonusPerk, RewardText = "Bonus perk" });
     }
