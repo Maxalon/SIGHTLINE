@@ -105,6 +105,11 @@ public partial class Game
                 g.DoAction("grenade"); g.IssueItem(u.X, u.Y); Is(u.ChargeIn(0) == 1 && u.Grenades == 2, "D:the wrong pocket paid");
                 Gear.Put(u, GearSlot.UtilA, UpId.None); Is(Upgrades.Grenades(u) == 4, "D:two frags and a rig");
             }
+            {
+                var g = Shop(); var u = g._run.Squad[0]; u.Rank = 1;        // the free issue lies in the slot: the shop does not call that free
+                bool issue = Gear.Worn(u, GearSlot.UtilA) != UpId.None && Gear.At(u, GearSlot.UtilA) == UpId.None; var id = Gear.Worn(u, GearSlot.UtilA) == UpId.Smoke ? UpId.Flash : UpId.Smoke;
+                Is(issue && !Gear.RoomFor(new[] { u }, id).Contains("slot free"), "D:the shop says " + Gear.RoomFor(new[] { u }, id));
+            }
             // (E) gear goes with the dead, and the debrief says so; a soldier who leaves alive hands it in
             {
                 var g = Shop(); g._run.CurrentCard = new MissionCard { Objective = Objective.Eliminate, ModName = "STANDARD", Reward = RewardKind.None };

@@ -283,7 +283,13 @@ public partial class Game
         {
             if (alivePlayers.Count == 0 && Aboard.Count == 0) return false;          // a true wipe
             // GUNS BLAZING: a cleared field ends a task mission whether or not the task got done
-            if (AliveEnemies().Count == 0) { FinishExtraction(); return true; }
+            if (AliveEnemies().Count == 0)
+            {
+                string left = TaskDone ? null : Objective == Objective.Hack ? $"the hack at {HackProgress}/{HackRequired}" : $"{SabotageBlown.Count} of {SabotageSites.Count} charges set";
+                FinishExtraction();
+                _run.Report.Insert(0, "FIELD CLEARED: no hostile is left, so the mission is won" + (left == null ? " without the way out" : $" with {left}"));
+                return true;
+            }
             if (!EvacOpen)
             {
                 if (TaskDone && PendingEvac.Count > 0) OpenTaskEvac();

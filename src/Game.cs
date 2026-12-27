@@ -40,6 +40,7 @@ public struct ThreatCell
     public bool Flanked;     // at least one bearing gun would have the mover FLANKED (cover negated)
     public bool Exposed;     // at least one bearing gun sees the mover with NO cover at all (the pre-T2 bool, now via ComputeOdds so see-over/DRONE/SHIELD count)
     public bool Watched;     // the tile sits inside a live enemy OVERWATCH / braced (PIKEMAN) reaction lane
+    public string WorstName; // what the board calls it, a boss's own name included
     public string WorstCls;  // archetype of the gun with the best hit% (named on the hover card)
     /// Danger grade 0..3 — the pip count. 0 = clean, 3 = three or more guns bear.
     public int Tier => Guns >= 3 ? 3 : Guns;
@@ -997,7 +998,7 @@ public partial class Game
             Text = "BRACE: this soldier's OVERWATCH now interrupts. Whoever it hits loses the rest of their turn, at half the damage. Put it where a charge is coming from.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.HasUp(UpId.Brace)) },
         new FieldTip { Bit = 10, Prio = 0, Code = "TEND",
-            Text = "TEND [E]: that soldier is BLEEDING OUT, not dead - three turns on the clock. Put a squadmate beside them and TEND: the bleeding stops and they are carried, safe, at half speed. Carry them out or win the field and they live; a CORPSMAN's PATCH gets them back up.",
+            Text = "TEND [E]: that soldier is BLEEDING OUT, not dead: DOWN and a number on them is the turns left. Put a squadmate beside them and TEND: the bleeding stops and they are carried, safe, at half speed. Carry them out or win the field and they live; a CORPSMAN's PATCH gets them back up.",
             When = g => g.Players.Any(p => p.Alive && p.Downed) },
         new FieldTip { Bit = 2, Prio = 1, Code = "RELOAD",
             Text = "RELOAD [R]: that soldier's clip is DRY - it cannot fire or set overwatch until it reloads, and reloading costs an action. Reload behind cover on a quiet turn, not in the open mid-firefight.",
@@ -1008,7 +1009,7 @@ public partial class Game
                         e.Alive && e.Active && Vision.Shows(e) && g.Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
         new FieldTip { Bit = 4, Prio = 4, Code = "HUNKER",
-            Text = "HUNKER [3]: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn but doubles the cover bonus and cuts incoming crits - the right answer when you cannot reach cover and cannot kill.",
+            Text = "HUNKER [3]: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.ActionsLeft > 0 && !g.SoldierBesideCover(p)
                         && g.Enemies.Any(e => e.Alive && e.Active && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y))) },
         new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
@@ -1144,6 +1145,8 @@ public partial class Game
     float _briefHold;                 // seconds spent WAITING for the teaching layers to finish
     bool _cardClick;                  // this click closed the briefing card: it is not an order to whoever is behind it
     public const float BriefShowSeconds = 11f;
+    /// Four words a second, never under the old eleven seconds and never over thirty: ten lines before the roof are not two lines before a patrol.
+    static float BriefReadSeconds(string[] lines) => Math.Clamp((lines ?? Array.Empty<string>()).Sum(l => l.Split(' ').Length) / 4f, BriefShowSeconds, 30f);
     const float BriefHoldMax = 45f;   // give up waiting rather than ambush the player mid-fight
 
     /// True when the briefing may draw at all: an interactive phase with NO teaching card up.
@@ -1192,7 +1195,7 @@ public partial class Game
         }
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
-        BriefTimer = BriefShowSeconds;
+        BriefTimer = BriefReadSeconds(BriefLines);
     }
 
     /// Tick the card. It HOLDS (does not burn its clock) while a lesson/tip owns the slot, and
@@ -5538,7 +5541,7 @@ public partial class Game
                         c.ExpDmg += Combat.ExpectedDamage(Selected, o);
                         // "worst" gun = highest hit%, tie-broken by the bigger average bite
                         float score = o.HitChance * 1000f + (o.DmgMin + o.DmgMax);
-                        if (score > bestScore) { bestScore = score; bestHit = o.HitChance; c.WorstCls = e.Cls; }
+                        if (score > bestScore) { bestScore = score; bestHit = o.HitChance; c.WorstCls = e.Cls; c.WorstName = e.Name; }
 
                         // a live reaction lane: mirrors Game.OnUnitEnteredTile's overwatch gate exactly.
                         // P10: through the SHARED Game.WatchCovers, so this cell and the red wash on
@@ -5722,7 +5725,12 @@ public partial class Game
                 else if (b.Id == "shoot" && !AimMode && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { NoShot(); return; }      // grey, and it says why
             if (Raylib.CheckCollisionPointRec(m, Hud.SquadChip)) { PickSquad(); return; }
             foreach (var c in Hud.RosterChips)
-                if (Raylib.CheckCollisionPointRec(m, c.rect)) { _autoCamManual = false; SelectUnit(c.unit); return; }
+                if (Raylib.CheckCollisionPointRec(m, c.rect)) 
+                {
+                    _autoCamManual = false;
+                    if (c.unit is { Alive: true, Downed: false, CanAct: false }) (Hud.SpentCard, Hud.SpentCardUntil) = (c.unit, Inp.GetTime() + 1.5);     // the selection goes back to one who can act: say why
+                    SelectUnit(c.unit); return;
+                }
 
             if (_cardClick) return;
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
@@ -8854,6 +8862,8 @@ public partial class Game
                 var hurt = ShopTarget(0);
                 int amt = hurt.MaxHp - hurt.Hp; hurt.Hp = hurt.MaxHp;
                 bool cured = hurt.Wound > 0; hurt.Wound = 0;
+                for (int i = 0; cured && i < _run.Report.Count; i++)        // the debrief no longer holds
+                    if (_run.Report[i].StartsWith(hurt.Name + " rests next mission")) _run.Report[i] = _run.Report[i].Replace(" (wounded)", "");
                 _run.Report.Add($"{hurt.Name} field-treated  (+{amt} HP{(cured ? ", wound cured" : "")})");
                 break;
             case 1:
@@ -9585,10 +9595,10 @@ public partial class Game
         bool board = Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn;
         Hud.Cards.Clear();
         if (board) View3D.DrawFloorChip(this);       // under a card that docks there
-        Hud.Draw(this);
-        // P33 — the camera's state chip. In the chrome pass on purpose (see its header), silent
-        // unless the camera has been moved, and only over a board: a menu has no camera to report.
+        // P33 — the camera's state chip: silent unless the camera has been moved, and only over a board. Before the
+        // rest, so that the pause card and its dimming lie over it.
         if (board) View3D.DrawCameraChip();
+        Hud.Draw(this);
     }
 
     /// Single-pass draw, kept for callers that don't split (and as the definition of the order).

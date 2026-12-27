@@ -1676,7 +1676,7 @@ public static partial class View3D
         // bar is empty at every screen this view can be on, and the centred BONUS line stops well
         // short of it.
         var sz = Cfg.Measure(line, 14, 1f);
-        int x = Cfg.ScreenW - (int)sz.X - 20, y = 52;
+        int x = (TopFloor > 0 ? (int)FloorChip.X : Cfg.ScreenW) - (int)sz.X - 20, y = 73;      // under the row of boon chips, beside the floor switch
         Hud.Cards.Add(new Rectangle(x - 8, y - 5, (int)sz.X + 16, (int)sz.Y + 10));
         Raylib.DrawRectangle(x - 8, y - 5, (int)sz.X + 16, (int)sz.Y + 10, Pal.RGBA(8, 12, 17, 170));
         Raylib.DrawRectangleLinesEx(new Rectangle(x - 8, y - 5, (int)sz.X + 16, (int)sz.Y + 10), 1f,

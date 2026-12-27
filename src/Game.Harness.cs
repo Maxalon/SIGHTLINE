@@ -3614,6 +3614,7 @@ public partial class Game
         if (sol.DownedTurns != DownedTimerTurns) fails.Add($"a:timer={sol.DownedTurns}");
         if (sol.ActionsLeft != 0)       fails.Add("a:actions");
         if (sol.DownedByCls != "GRUNT") fails.Add($"a:cause={sol.DownedByCls}");
+        if (FragWord(sol).Contains("OF 0")) fails.Add($"a:fragOnADownedBody={FragWord(sol)}");
         if (_run.Fallen.Count != f0)    fails.Add("a:fallenBumped");
         if (_run.Memorial.Count != m0)  fails.Add("a:memorialBumped");
         if (_missionKia.Count != k0)    fails.Add("a:kiaBumped");
@@ -6194,6 +6195,7 @@ public partial class Game
         }
         if (c0.BestHit != wantBest) fails.Add($"bestHit={c0.BestHit} want {wantBest}");
         if (c0.WorstCls != wantCls) fails.Add($"worstCls={c0.WorstCls} want {wantCls}");
+        { var top = new[] { a1, a2, a3 }.First(e => e.Cls == wantCls); string was = top.Name; top.Name = "SIEGELORD"; Rebuild(); if (Threat[5, 5].WorstName != "SIEGELORD") fails.Add($"worstName={Threat[5, 5].WorstName} on a named body"); top.Name = was; Rebuild(); }
         if (MathF.Abs(c0.ExpDmg - wantExp) > 0.01f) fails.Add($"expDmg={c0.ExpDmg:0.###} want {wantExp:0.###}");
         if (wantBest <= 0) fails.Add("vacuousBestHit");         // guard: the scene must actually produce shots
         if (wantExp <= 0f) fails.Add("vacuousExpDmg");
@@ -9462,11 +9464,13 @@ public partial class Game
 
             // 12 s of a player reading: the card is 11 s (BriefShowSeconds) and must burn nearly
             // all of it. THIS IS THE HEADLINE ASSERTION and it measured 0.00 s before the fix.
-            var (shown, drawn) = Watch(g, 12f);
-            if (shown < BriefShowSeconds - 0.5f)
-                fails.Add($"briefShownOnlyFor{shown:0.00}sOf{BriefShowSeconds:0}s");
+            float read = BriefReadSeconds(g.BriefLines), words = g.BriefLines.Sum(l => l.Split(' ').Length);
+            if (g.BriefTimer < MathF.Min(30f, words / 4f) - 0.01f) fails.Add($"briefTooShortToRead:{g.BriefTimer:0.0}sFor{words}words");
+            var (shown, drawn) = Watch(g, read + 1f);
+            if (shown < read - 0.5f)
+                fails.Add($"briefShownOnlyFor{shown:0.00}sOf{read:0}s");
             // ...and the card was PAINTED on those frames. Model and draw, separately observed.
-            int wantFrames = (int)((BriefShowSeconds - 0.5f) * 60f);
+            int wantFrames = (int)((read - 0.5f) * 60f);
             if (drawn < wantFrames)
                 fails.Add($"briefCardDrawnOnOnly{drawn}framesOf{wantFrames}");
             if (g.BriefLines != null) fails.Add("briefNeverRetired");

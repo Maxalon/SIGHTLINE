@@ -165,6 +165,7 @@ public partial class Game
     /// What a frag does to one body: GrenadeAnim.Explode's own numbers.
     static string FragWord(Unit p)
     {
+        if (p.Downed) return "DOWN: KILLED";       // Explode: nobody goes down twice
         int Hurt(int d) { d = Combat.HardenedReduce(p, d, crit: false, telegraph: false); return p.Team == Team.Player && p.MaxHp >= 2 && p.Hp >= p.MaxHp ? Math.Min(d, p.MaxHp - 1) : d; }
         int lo = Hurt(3), hi = Hurt(5);
         return (lo == hi ? $"{lo}" : $"{lo}-{hi}") + $" OF {p.Hp} HP";
