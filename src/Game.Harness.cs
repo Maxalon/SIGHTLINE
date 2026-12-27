@@ -14744,7 +14744,7 @@ public partial class Game
             var a = MkU(Team.Player, 3, 5, 8); g.Players.Add(a); g.Selected = a;
             var d = MkU(Team.Enemy, 8, 5, kill ? 1 : 40); g.Enemies.Add(d);
             g.Enemies.Add(MkU(Team.Enemy, 12, 9, 8));           // never the last foe -> no kill-cam
-            g.Fx = new Fx(); g.HitStop = 0f;
+            g.Fx = new Fx(); g.HitStop = 0f; Stats.ClearLog();      // the log is capped: once full, a new line no longer makes it longer
             Audio.Spy = new List<(string id, float panX, bool foe)>();
             g.Enqueue(new ShotAnim(a, d, new ShotResult { Hit = true, Damage = kill ? 40 : 3 }, reaction: reaction), Team.Player);
             int announce = -1, impact = -1, end = -1;
