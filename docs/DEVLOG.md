@@ -21659,3 +21659,17 @@ What people met while playing by hand. No balance change; bots play as before (a
 
 Tests: MARCHTEST (`Game.MarchTellsTest.cs`), VERBTEST B2, HEIGHTTEST, FITTEST with five new screens. The "seen on the way" note and the march with a freed captive were checked by test only, not met in play.
 **Left:** "WOUN…" in LOADOUT names; the last footer line and the scars on FIELD TRAINING; at 120% the title's tagline touches the difficulty card.
+
+## A WHOLE RUN BY HAND (2026-12-27, build `874cabc1`)
+
+One natural RECRUIT campaign, act 1, real clicks, nothing read from code or saves: **won at the first try**, 10 of 10 missions, nobody dead, about 93 turns of which about 38 quiet. One run by a careful player with a kill-heavy build: "too easy" is firm for this run and a hint for others. One down (M6) came from a turn the script skipped.
+
+**The rules of this week**
+- **Wounds:** once a real decision (after M2: one grave, one light wound, 65 intel: pay, rest or go hurt). After that one bill of 12 intel in the whole run. FIELD SURGEON and MASS TRIAGE took wounds away in the field, before the barracks could ask. Neither stingy nor a chore, mostly absent.
+- **Half doctrines:** the first SPECIALIST after M4 felt earned; one visit later all five were, and three were MASTER after M6. Still early.
+- **March:** good on known ground and with a captive. In unseen ground it sent the nearest one first, a sniper or gunner 8 to 9 tiles ahead, four times.
+- **Intel** no longer piles up: 7 to 32 left at each visit, 36 to 197 in the run before.
+
+**Tension.** M2, M8's encirclement, M9's opening and the relays of M10 had it. From M4 on a kill gave actions back from several sources, contacts of five died in one turn and hostiles hardly acted. The last boss had the HP of an OGRE, came in already broken and hit for 1.
+
+**Best:** the visit after M2, the finale's structure, PIERCE and SCYTHE, what the pointer tells, M9's opening. **Worst:** the kill snowball, harmless bosses, green SPECIALIST offers for a second line that pays nothing, wounds that rarely bite, the march's point man.
