@@ -12,7 +12,7 @@ public static partial class Hud
 {
     public static Rectangle ReportBtn, DebriefBtn;
     static bool Lost(string s) => s.StartsWith("KIA") || s.StartsWith("LOST WITH");
-    static bool Hurt(string s) => s.Contains(" WOUNDED ") || s.Contains("recovered from the field") || s.Contains("bears a scar");
+    static bool Hurt(string s) => s.Contains(" WOUNDED ") || s.Contains("recovered from the field");
 
     /// Run.Report as it is true now: a wound that was treated, a perk that was picked and intel that was spent are no longer news.
     public static List<string> ReportLines(Run run)
@@ -24,6 +24,7 @@ public static partial class Hud
             if (u != null)
             {
                 if (u.Wound == 0 && s.Contains(" is WOUNDED (")) continue;
+                if (s.Contains(" earns a bonus perk (") && !run.PendingPerks.Exists(p => p.Bonus && p.Unit == u)) continue;      // it was given, perhaps to somebody else
                 if (u.Benched ? s.EndsWith(" takes a place in the squad") : s.Contains(" rests next mission")) continue;
                 if (u.Wound == 0 && s.Contains("gravely wounded (")) s = s[..s.IndexOf(" (")] + ", treated since";
                 if (u.Wound == 0) s = s.Replace(" (wounded)", "");

@@ -84,7 +84,10 @@ public static class Specialist
         if (!On || run == null || u == null || u.IsVip || _spread[(int)id] == 0 || u.Ups.Contains(id)) return null;
         ulong before = Count(u, run.Doctrines), after; u.Ups.Add(id); try { after = Count(u, run.Doctrines); } finally { u.Ups.RemoveAt(u.Ups.Count - 1); }
         var (t, n) = Best(after, Tags.Of(id));
-        return t == Tag.None ? null : Step(before, after, t, n);
+        if (t == Tag.None) return null;
+        int i = System.Numerics.BitOperations.TrailingZeroCount((int)t) * 4; string say = Step(before, after, t, n);
+        bool two = n - (int)(before >> i & 15) > 1 && !say.Contains(", no ");      // the count jumps because a doctrine that waited for a piece of their own now counts
+        return two ? say + " (+1 doctrine)" : say;
     }
 
     static string Lines(Tag among) => string.Join(", ", Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).Where(t => (among & t) != 0).Select(Name));

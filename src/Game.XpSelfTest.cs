@@ -124,6 +124,7 @@ public partial class Game
         {
             foreach (var (u, i) in _run.Squad.Take(6).Select((u, i) => (u, i)))
                 _run.Report.AddRange(new[] { $"{u.Name} is now known as \"NOMAD\"", $"{u.Name} earned KILLER INSTINCT  (a multi-kill turn)", $"{u.Name} earned VENGEFUL  (a kill after a squadmate fell)", $"{u.Name} promoted to CAPTAIN  (learned CERTAIN SHOT)" });
+            _run.Squad[0].Scars.Add(Scar.BurnScarred); _run.Squad[1].Scars.Add(Scar.Vendetta);      // two REHAB chips to point at
             _reportOpen = part[1] == "report"; if (!_reportOpen) { Resolve(); _run.BoonOffer.Clear(); }
         }
     }

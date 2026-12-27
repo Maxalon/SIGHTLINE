@@ -422,7 +422,7 @@ public partial class Game
         {
             "Heal your most-wounded soldier to full.",
             "+3 max HP to your frailest soldier (permanent).",
-            "Grant a soldier a bonus perk choice.",
+            "A bonus perk for one soldier.",
             "+1 grenade every mission for a soldier (permanent).",
             "+1 armor to your least-armored soldier (permanent: -1 damage per hit).",
         };
@@ -446,7 +446,7 @@ public partial class Game
     {
         if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered);
         if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
-        if (Gear.Slots && item == 0) return Wounds.Share > 0 ? "Heal one soldier to full and cure the wound. A worse wound costs more." : "Heal one soldier to full and cure the wound.";
+        if (Gear.Slots && item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
     }
     public int ShopCostAt(int item) => GearOf(item) is var id && id != UpId.None ? Upgrades.Of(id).Cost
@@ -3400,8 +3400,8 @@ public partial class Game
             _seenArchetypes.Add(e.Cls);
             string blurb = Codex.BlurbClause(e.Cls);
             if (string.IsNullOrEmpty(blurb)) continue;   // unknown archetype: no half-empty banner
-            ShowBanner($"NEW CONTACT: {Codex.NameFor(e.Cls)}", true, Audio.CueFor(Audio.GameEvent.Contact));
-            BannerSub = $"{e.Cls} — {blurb}";
+            ShowBanner($"NEW CONTACT: {Codex.Called(e)}", true, Audio.CueFor(Audio.GameEvent.Contact));
+            BannerSub = e.Cls == "ELITE" ? blurb : $"{e.Cls} — {blurb}";
             return;
         }
     }
@@ -8862,7 +8862,7 @@ public partial class Game
                 return string.Join(", ", new[] { hurt > 0 ? $"{hurt} hurt" : null, wound > 0 ? $"{wound} wounded" : null }.Where(s => s != null));
             }
             var id = GearOf(item);
-            return id == UpId.None ? "you choose who trains" : Synergy.WorksWith(_run, id, null, partners) ?? Gear.RoomFor(Crew, id);
+            return id == UpId.None ? Run.BonusPerkPick ? "you choose who after the shop" : "you choose who trains" : Synergy.WorksWith(_run, id, null, partners) ?? Gear.RoomFor(Crew, id);
         }
         var t = ShopTarget(item);
         if (IsModItem(item))

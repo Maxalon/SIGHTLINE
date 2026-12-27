@@ -120,6 +120,13 @@ public static class Codex
         return cls ?? "";
     }
 
+    /// The one name of this body, on its tag, in the banner and on its card. A named boss goes by its own and not by the family's.
+    public static string Called(Unit e) => e.Cls == "ELITE" && !string.IsNullOrEmpty(e.Name) ? e.Name : NameFor(e.Cls);
+    /// The head of its card: the name and what it is. "ELITE" said nothing the first words under it do not say.
+    public static string CardTitle(Unit e) => e.Cls == "ELITE" ? Called(e) : $"{(string.IsNullOrEmpty(e.Name) ? NameFor(e.Cls) : e.Name)} — {e.Cls}";
+    /// The same where only the class is known.
+    public static string CalledClass(string cls) => cls == "ELITE" ? "A NAMED BOSS" : $"{NameFor(cls)} ({cls})";
+
     /// The full bestiary blurb for an archetype ("" for an unknown class).
     public static string BlurbFor(string cls)
     {

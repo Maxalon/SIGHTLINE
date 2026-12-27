@@ -46,7 +46,7 @@ public partial class Game
             string Where() => $"{Specialist.Of(other, run.Doctrines)} level {Specialist.Level(other)}";
             void Doc(int n) { run.Doctrines.Clear(); run.Doctrines.AddRange(docs.Take(n)); Combat.RefreshRunBoons(run.ActiveBoons); }
             Doc(4); Must(Specialist.Of(other, run.Doctrines).Count == 2 && Specialist.Level(other) == 0, $"one KILL perk under four KILL doctrines: {Where()}");
-            Must(Specialist.Card(run, kill[1], other) == $"KILL {need}/{need}: SPECIALIST", $"the second own piece says '{Specialist.Card(run, kill[1], other)}'");
+            Must(Specialist.Card(run, kill[1], other) == $"KILL {need}/{need}: SPECIALIST (+1 doctrine)", $"the second own piece says '{Specialist.Card(run, kill[1], other)}'");
             other.Ups.Add(kill[1]); Must(Specialist.Of(other, run.Doctrines).Count == 4 && Specialist.Level(other) == 1, $"two own under four doctrines: {Where()}");
             other.Ups.Add(kill[2]); Must(Specialist.Level(other) == 2, $"three own under four doctrines: {Where()}");
             Doc(1); Must(Specialist.Of(other, run.Doctrines).Count == 4, $"three own and one doctrine: {Where()}");

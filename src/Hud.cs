@@ -2569,14 +2569,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string clause = Codex.BlurbClause(d.Cls);
             if (!string.IsNullOrEmpty(clause))
             {
-                // P19 handed this back and the lead applied it. `Codex.NameFor(d.Cls)` is the
-                // CLASS's display name, so every NAMED elite — BREAKER / BULWARK / WARDEN / MARSHAL
-                // and the finale bosses — has been captioned "WARLORD - ELITE" since SIGNAL W5,
-                // its own callsign nowhere on the card. `Unit.Name` carries the callsign
-                // (Mission.MakeMidBoss passes it to MakeHostile beside the class "ELITE"); prefer
-                // it, and fall back to the class name for an ordinary body whose Name IS its class.
-                idTitle = (!string.IsNullOrEmpty(d.Name) && d.Name != Codex.NameFor(d.Cls))
-                    ? $"{d.Name} — {d.Cls}" : $"{Codex.NameFor(d.Cls)} — {d.Cls}";
+                idTitle = Codex.CardTitle(d);
                 idLines = WrapText(clause, 12, 300);
                 if (g.AnswerLine(d) is { } pod) idLines.AddRange(WrapText(pod, 12, 300));
                 if (g.BodyLine(d) is { } own) idLines.AddRange(WrapText(own, 12, 300));
@@ -2704,9 +2697,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string clause = Codex.BlurbClause(d.Cls);
         if (string.IsNullOrEmpty(clause)) return;   // unknown archetype: no half-empty card
 
-        // P19's finding, same shape as the ID card above: prefer the body's own callsign.
-        string title = (!string.IsNullOrEmpty(d.Name) && d.Name != Codex.NameFor(d.Cls))
-            ? $"{d.Name} — {d.Cls}" : $"{Codex.NameFor(d.Cls)} — {d.Cls}";
+        string title = Codex.CardTitle(d);
         var lines = WrapText(clause, 12, 300);
         if (g.AnswerLine(d) is { } pod) lines.AddRange(WrapText(pod, 12, 300));
         if (g.BodyLine(d) is { } own) lines.AddRange(WrapText(own, 12, 300));
@@ -3467,7 +3458,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 { topCls = kv.Key; topN = kv.Value; }
             if (topCls != null && topN > 0)
             {
-                string head = $"CAUSE OF DEATH: {Codex.NameFor(topCls)} ({topCls}) x{topN}";
+                string head = $"CAUSE OF DEATH: {Codex.CalledClass(topCls)} x{topN}";
                 string tip = Codex.TipFor(topCls);
                 string tail = string.IsNullOrEmpty(tip) ? "" : $" — {tip}";
                 float hw2 = Cfg.Measure(head, 14, 1f).X;
@@ -6867,7 +6858,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var m = Inp.GetMousePosition();
         foreach (var (u, r) in RehabBtns)
             if (Raylib.CheckCollisionPointRec(m, r))
-                DrawHoverCard("REHAB", $"Takes one scar off {u.Name} for {MetaProg.ScarRehabCost} salvage: {ScarDef.Name(u.Scars[0])} ({ScarDef.Desc(u.Scars[0])}).", r.X, r.Y + r.Height + 6, Pal.VipGold);
+                DrawHoverCard("REHAB", $"Takes {ScarDef.Name(u.Scars[0])} off {u.Name} for {MetaProg.ScarRehabCost} salvage. {ScarDef.Rehab(u.Scars[0])}", r.X, r.Y + r.Height + 6, Pal.VipGold);
     }
 
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)

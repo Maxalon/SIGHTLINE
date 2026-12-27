@@ -1048,6 +1048,16 @@ public static class ScarDef
         _ => "",
     };
 
+    /// What taking it off does. A scar is also a gift, so this is said before anybody pays.
+    public static string Rehab(Scar s) => s switch
+    {
+        Scar.ShellShocked => $"Gives back {Unit.ShellShockMob} mobility, takes away the immunity to Disorient and Stun.",
+        Scar.BurnScarred  => $"Gives back {Unit.BurnShyAim} aim while burning, takes away {Unit.BurnScarHp} max HP.",
+        Scar.HardBitten   => $"Gives back {Unit.HardBittenFullAim} aim at full HP, takes away {Unit.HardBittenCrit} crit while bloodied.",
+        Scar.Vendetta     => $"This one is all gain: you would only lose {Unit.VendettaAim} aim and {Unit.VendettaCrit} crit against that faction.",
+        _ => "",
+    };
+
     // short note describing the trauma that earns the scar (barracks report)
     public static string Trauma(Scar s) => s switch
     {
