@@ -21687,3 +21687,33 @@ Twelve points of "A WHOLE RUN BY HAND". Bots play as before (paired autoplay, se
 - **Barracks:** the report is one sentence a soldier, not cut, and drops what is dealt with; cards grow with their text; ADV. TRAINING is bought first and asks who once; the medkit says HP mends for free and a wound does not; REHAB says what it takes away before it is paid; a boss has one name; the last screen says INTEL UNSPENT.
 
 **Left:** the manual lists the boss family as WARLORD / ELITE; the training tabs do not say why somebody is missing.
+
+## MORE THAN ONE LINE (2026-12-27, base `3449d1e3`)
+
+**What was wrong.** KILL had 6 doctrines, WATCH 4, ARMOR none, so plans for ARMOR, MARK, PIN, LONG and MOVE all ended as KILL masters (91 to 99% of late ones), a WATCH plan half the time. It was the tags, not the pieces: without the specialist bonus KILL and WATCH plans win the same at heat 0 (40.6 and 39.4%).
+ARMOR's pieces are strong by themselves (64% there).
+
+**The change** (`Upgrades.SetLines`, SPECIALISTTEST), no new content, no number touched
+- A doctrine counts for the line it helps: SCAVENGER HEAL+ARMOR, PYROMANIACS BURN+ARMOR, VENOM BLEED+WATCH, TERROR PIN, ADRENALINE KILL+MOVE, GHOST STEALTH+MOVE. Now KILL 4, WATCH 5, ARMOR 2. `SIGHTLINE_DOCLINES=0`.
+- A gun that pins or fires better from where it stands is WATCH too: BIPOD, AREA DENIAL, LEAD STORM. `SIGHTLINE_HOLDLINES=0`.
+
+**Win rate, old to new** (paired, fresh slots 630000, n 160 a cell unless said)
+
+| plan | heat 4 | heat 0 |
+|---|---|---|
+| KILL | 52.5 to 55.0 | 79.4 to 77.5 |
+| WATCH | 37.5 to 46.9 (+9.4 +-8.3) | 68.1 to 79.4 (+11.2 +-7.8) |
+| ARMOR | 62.5 to 67.5 | 80.0 to 85.6 |
+| focus | 50.6 to 57.5 | 75.6 to 80.6 |
+| random | 25.0 to 27.5 | 64.4 to 65.6 |
+
+RECRUIT focus 85.6 to 89.4, random 78.1 to 80.6, greedy 29.4 to 32.3 (n 480); act 2 at heat 4 focus 39.4 to 48.1, random 25.0 both. KILL among late masters of a focus squad at heat 4: 96 to 61%, WATCH 32%. **Cost: the game is easier by 3.8 +-2.4** (focus and random, n 1280).
+
+**ARMOR without its two doctrines** was played on the same slots: focus and random -3.9 +-2.5 (the whole ease gone), ARMOR plan -5.0 +-4.6 and so within 8 points of KILL, KILL's share the same. But then nobody becomes an ARMOR specialist (19% of late specialists to none). Kept with them, for the boss is to take the ease back; if it does not, this is the lever.
+
+**Kills that give actions back** were a wrong suspicion: flank kill, MOMENTUM, ADRENALINE, PACK HUNT, SURGE and RUN & GUN share one flag, one a soldier a turn; only FURY escapes. In missions 7 to 10 a KILL plan gets 22.5 back in 100 soldier-turns, a WATCH plan 15.7. Capping FURY did nothing (+0.6 +-2.1).
+What a player sees is several soldiers getting one each. A limit for the whole squad is not built or measured.
+
+**Dropped:** four doctrines off KILL with little given back (random -12.5 +-6.9); a watch that never fired lending its bonus to the next shot (0.0 +-6.0). A second line does not pay: many pieces carry two tags now.
+
+`SIGHTLINE_BOTPLAN=LINE:WATCH` plans a line, `SIGHTLINE_LINETAGS=CODE=KILL+HEAL,...` prices another table, `SIGHTLINE_LINETELE=1` prints offers, refunds and contacts wiped before they acted. Not played by hand.

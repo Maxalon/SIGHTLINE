@@ -8,9 +8,10 @@ public partial class Game
 {
     /// One extra action on a kill, once per soldier per turn. Every refund (the flank kill's too) goes
     /// through this guard, so they never add up to a chain and the autopilot's loop stays bounded.
-    static bool RefundKill(Game g, Unit u)
+    static bool RefundKill(Game g, Unit u, string from = "test")
     {
         if (g.Phase != Phase.PlayerTurn || !g._refundedThisTurn.Add(u)) return false;
+        LineTele.Refund(u, from);
         u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1);
         u.FiredThisTurn = false; u.ThrewThisTurn = false;   // a refund re-enables the attack
         return true;
@@ -34,13 +35,13 @@ public partial class Game
 
     public static void UpAdrenaline(UpCtx c)
     {
-        if (RefundKill(c.G, c.Actor)) c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -16), "ADRENALINE", Pal.Accent, 18f);
+        if (RefundKill(c.G, c.Actor, "ADR")) c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -16), "ADRENALINE", Pal.Accent, 18f);
     }
 
     /// MOMENTUM. Unlike the universal flank-kill refund it asks for no flank.
     public static void UpMomentum(UpCtx c)
     {
-        if (!Combat.KillRefundsAction(c.Actor) || !RefundKill(c.G, c.Actor)) return;
+        if (!Combat.KillRefundsAction(c.Actor) || !RefundKill(c.G, c.Actor, "MOM")) return;
         c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -40), "+1 ACTION", Pal.Accent, 22f);
         c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -22), "MOMENTUM", Pal.Good, 16f);
         c.G.Fx.Burst(c.Actor.Pos, Pal.Accent, 10, 140f, 0.42f, 3f, true);

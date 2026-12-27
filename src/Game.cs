@@ -2724,7 +2724,7 @@ public partial class Game
                            // carried, so a rung can be split by ROOM. Pure reads; no draw.
                            Biome != null ? Biome.Name : "", CountGroundTiles());
         TeleMissionBegin();
-        Stats.RecordSynergies(_run); LineTele.MissionBegins(_run, Players);
+        Stats.RecordSynergies(_run); LineTele.MissionBegins(_run, Players, Enemies);
         // FUL-7: the PATCH per-presence denominator (corpsman enters via backfill only)
         if (Players.Any(p => p.Alive && !p.IsVip && p.Ability == AbilityKind.Heal))
             Stats.RecordCorpsmanFielded();
@@ -4220,7 +4220,7 @@ public partial class Game
         // -unflanked pod enemy no longer refunds, so one soldier can't clear a whole pod free).
         bool flankKill = sa.Res.Odds.Flanked;
         if (!flankKill || _refundedThisTurn.Contains(killer)) return;
-        _refundedThisTurn.Add(killer);
+        _refundedThisTurn.Add(killer); LineTele.Refund(killer, "FLANK");
         killer.ActionsLeft = Math.Min(3, killer.ActionsLeft + 1);
         killer.ThrewThisTurn = false;
         killer.FiredThisTurn = false;   // TEMPO: a flank-kill re-enables firing (the aggressive chain)
@@ -7548,7 +7548,7 @@ public partial class Game
 
     void EndPlayerTurn()
     {
-        TeleHigh(); FtHvt(); FtFoeTurn();
+        TeleHigh(); FtHvt(); FtFoeTurn(); LineTele.TurnOver(Enemies);
         using var _t = Truth();
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.
@@ -8465,7 +8465,7 @@ public partial class Game
             // and the loser would record nothing — the very divergence this reconciliation exists
             // to prevent. RecordEnemyDecision is already a no-op when Stats is disabled.
             if (BranchProbe != null) BranchProbe(act, _aiPlan, standing);
-            FtAct(e, act);
+            FtAct(e, act); LineTele.Acted(e);
             if (Stats.Enabled && e.Alive)
                 Stats.RecordEnemyDecision(StatsVerb(act), standing > 0,
                                           _aiPlan.ShotHit, _aiPlan.ShotExp, _aiPlan.Declined);

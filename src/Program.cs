@@ -270,7 +270,9 @@ public static class Program
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SYNWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float synW)) Game.SynWeight = synW;
         // Measuring builds: TAGWEIGHT, BOTPLAN and BOTRANDOM steer the bots (Game.BotBuild.cs); OUT takes rows out of every offer.
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TAGWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float tagW)) Game.TagWeight = tagW;
-        Game.Plan.AddRange(Upgrades.Read(Environment.GetEnvironmentVariable("SIGHTLINE_BOTPLAN"), out string planBad));
+        string planAs = Environment.GetEnvironmentVariable("SIGHTLINE_BOTPLAN"), planBad = null;
+        if (planAs?.StartsWith("LINE:") == true) { if (!Enum.TryParse(planAs[5..], true, out Game.PlanLine) || Game.PlanLine == Tag.None) planBad = $"SIGHTLINE_BOTPLAN: '{planAs}' names no line"; }
+        else Game.Plan.AddRange(Upgrades.Read(planAs, out planBad));
         var outRows = Upgrades.Read(Environment.GetEnvironmentVariable("SIGHTLINE_OUT"), out string outBad); Upgrades.Out.UnionWith(outRows);
         if ((planBad ?? outBad) != null) RefuseBatch(planBad ?? outBad);
         foreach (var w in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRANDOM") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -284,6 +286,9 @@ public static class Program
             else { var f = spc.Split(':'); Specialist.Need = f[0].Split(',').Select(int.Parse).ToArray(); Specialist.Damage = int.Parse(f[1]); Specialist.Armor = int.Parse(f[2]); }
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINEHALF") == "0") Specialist.Half = false;       // every doctrine of a line counts for whoever has one piece of it
+        // Which line a row belongs to (Upgrades.SetLines): DOCLINES=0 and HOLDLINES=0 are the tables before them, LINETAGS=CODE=KILL+HEAL,... prices another.
+        Upgrades.SetLines(Environment.GetEnvironmentVariable("SIGHTLINE_DOCLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_HOLDLINES") != "0");
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") is { Length: > 0 } tagsAs && Upgrades.ReadTags(tagsAs) is { } tagsBad) RefuseBatch("SIGHTLINE_LINETAGS: " + tagsBad);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GIFTS") == "1") { Upgrades.Out.Remove(UpId.Fortified); Upgrades.Out.Remove(UpId.RapidDeploy); }
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap) && acap >= 0) Combat.ArmorCap = acap;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LATE") is { Length: > 0 } late)      // or percent:hp,hp,hp,hp
@@ -2486,7 +2491,7 @@ public static class Program
         var ansShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERSHOT")?.Split(':') : null;
         int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
         if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
-        if (synShot?[0] is "perk" or "spec" or "fork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line"), synShot.Contains("half")); synShot = null; }
+        if (synShot?[0] is "perk" or "spec" or "fork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line"), synShot.Contains("half"), synShot.Contains("hold")); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();

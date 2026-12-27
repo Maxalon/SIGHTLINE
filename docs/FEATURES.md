@@ -610,8 +610,10 @@ seeds (mix of WIN/LOSE, no exceptions):
   a soldier a SPECIALIST (+2 damage a shot, 1 less damage a hit), six a MASTER (twice that). Perks, fork, abilities, mods and rig count, the
   two pockets do not; doctrines count for everyone who has something of their line, but make up at most half of it (one for each piece of the
   soldier's own; `SIGHTLINE_LINEHALF=0` = all of them). The offer cards count it (`KILL 3/4`, green on the card that
-  makes one), so do the debrief row, the dossier, the loadout tip, the aim card and the manual. Off: `SIGHTLINE_SPECIALIST=0`; test
-  `SIGHTLINE_SPECIALISTTEST`; who is what on a batch: `SIGHTLINE_LINETELE=1`; pictures `SIGHTLINE_SYNSHOT=perk:line|boon:line|perk:half|boon:half|line`.
+  makes one), so do the debrief row, the dossier, the loadout tip, the aim card and the manual. KILL has four doctrines, WATCH five and ARMOR two (it was six, four and none): what heals or protects counts for
+  ARMOR, what bleeds a mover for WATCH, TERROR for PIN (`SIGHTLINE_DOCLINES=0` = the table before); BIPOD, AREA DENIAL and LEAD STORM count for
+  WATCH too (`SIGHTLINE_HOLDLINES=0`). Off: `SIGHTLINE_SPECIALIST=0`; test
+  `SIGHTLINE_SPECIALISTTEST`; who is what on a batch: `SIGHTLINE_LINETELE=1`; pictures `SIGHTLINE_SYNSHOT=perk:line|boon:line|perk:half|boon:half|perk:hold|boon:hold|fork:hold|line`.
 - **Armor has a limit:** a soldier's armor takes at most 3 off a hit, all sources together (crit padding, DIG IN and counter-prep come on top).
   Off: `SIGHTLINE_ARMORCAP=99`.
 - **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them. Back: `SIGHTLINE_GIFTS=1`.
