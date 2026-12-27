@@ -170,8 +170,8 @@ public static class Upgrades
             Classes: "GUNNER", Flavour: "Own the ground. Make them flinch.", Mods: new[] { M(Stat.PinRadius, 1) }),
         new(UpId.Anchor, UpKind.Spec, "ANC", "ANCHOR", "+2 innate armor, but SUPPRESSING FIRE pins only the single target (no splash)", Tag.Armor | Tag.Still,
             Classes: "GUNNER", Flavour: "The anchor that doesn't break.", Mods: new[] { M(Stat.Armor, Combat.SpecArmor), M(Stat.PinRadius, -1) }),
-        new(UpId.FieldSurgeon, UpKind.Spec, "SRG", "FIELD SURGEON", "PATCH also clears the patient's wound and all status effects (triage)", Tag.Heal,
-            Classes: "CORPSMAN", Flavour: "Back in the fight, whole again.", Rule: "triage (Game.DoAbility)"),
+        new(UpId.FieldSurgeon, UpKind.Spec, "SRG", "FIELD SURGEON", "PATCH also clears all status effects and does for a wound what a mission of rest does, once a mission for each wound", Tag.Heal,
+            Classes: "CORPSMAN", Flavour: "Back in the fight, and off the bench sooner.", Rule: "triage (Game.DoAbility)"),
         new(UpId.CombatMedic, UpKind.Spec, "MED", "COMBAT MEDIC", "PATCH reaches farther (2 tiles), can target yourself, but heals 1 less", Tag.Heal | Tag.Move,
             Classes: "CORPSMAN", Flavour: "A medic who keeps shooting — and keeps everyone up.", Mods: new[] { M(Stat.PatchReach, 1), M(Stat.PatchHeal, -1) }, Rule: "may patch itself"),
 

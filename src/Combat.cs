@@ -54,6 +54,7 @@ public struct ShotOdds
     // The HUD prints THESE. Against a guarded HVT the tooltip used to advertise "DMG 3-5" for a shot
     // that deals 1-2, with its own "GRAZE 1" row directly beneath disagreeing by 3x.
     public int DmgMinEff, DmgMaxEff;
+    public int Least;       // what armor cannot take a hit below: 1, more for a boss (Bosses.Floor). 0 in odds made by hand
     public bool Boxed;      // KILL BOX took the cover away
     public bool Pyre;
 }
@@ -428,9 +429,10 @@ public static class Combat
             StreakBonus = steadying,
             // telegraph:false — ComputeOdds is a READ (the HUD calls it every frame on hover, and
             // Game.ComputeThreat calls it W*H*foes times per rebuild). See HardenedReduce.
-            GrazeFloor = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false)),
-            DmgMinEff  = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false)),
-            DmgMaxEff  = Math.Max(1, HardenedReduce(d, a.Weapon.DmgMax + sum.Damage, crit: false, telegraph: false)),
+            Least = Bosses.Least(a, int.MaxValue),
+            GrazeFloor = Math.Max(Bosses.Least(a, a.Weapon.DmgMin + sum.Damage), HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false)),
+            DmgMinEff  = Math.Max(Bosses.Least(a, a.Weapon.DmgMin + sum.Damage), HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false)),
+            DmgMaxEff  = Math.Max(Bosses.Least(a, a.Weapon.DmgMax + sum.Damage), HardenedReduce(d, a.Weapon.DmgMax + sum.Damage, crit: false, telegraph: false)),
         };
     }
 
@@ -684,7 +686,7 @@ public static class Combat
             // Graze: minimum damage, never crits.
             res.Graze = true;
             int dmg = HardenedReduce(d, odds.DmgMin, crit: false);   // tank: damage resistance
-            res.Damage = Math.Max(1, dmg);   // guaranteed-damage floor
+            res.Damage = Math.Max(Bosses.Least(a, odds.DmgMin), dmg);   // guaranteed-damage floor
             res.Damage = FragileFloor(d, res.Damage);   // a full-HP player survives any one shot
             return res;
         }
@@ -696,8 +698,10 @@ public static class Combat
             res.Crit = true;
             dmgN = (int)MathF.Ceiling(dmgN * 1.5f) + 1;
         }
+        int least = Bosses.Least(a, dmgN);
         dmgN = HardenedReduce(d, dmgN, res.Crit);   // tank: -1 always, -3 more from crits
-        res.Damage = Math.Max(1, dmgN);   // guaranteed-damage floor
+        res.Damage = Math.Max(least, dmgN);   // guaranteed-damage floor
+        if (res.Damage > dmgN && dmgN >= 1) BossTele.Floored(a);
         res.Damage = FragileFloor(d, res.Damage);   // a full-HP player survives any one shot
         return res;
     }
@@ -736,7 +740,8 @@ public static class Combat
 
         // graze leg: minimum damage through armor, floored at 1, never a crit.
         // telegraph:false — ExpectedDamage is a pure READ (see HardenedReduce).
-        double grazeDmg = Math.Max(1, HardenedReduce(d, o.DmgMin, crit: false, telegraph: false));
+        int floor = o.Least; int Least(int raw) => Math.Max(1, Math.Min(raw, floor));
+        double grazeDmg = Math.Max(Least(o.DmgMin), HardenedReduce(d, o.DmgMin, crit: false, telegraph: false));
 
         // clean-hit leg: the uniform band, each roll independently crit-rolled
         int lo = Math.Min(o.DmgMin, o.DmgMax), hi = Math.Max(o.DmgMin, o.DmgMax);
@@ -744,9 +749,9 @@ public static class Combat
         double sum = 0;
         for (int raw = lo; raw <= hi; raw++)
         {
-            double plain = Math.Max(1, HardenedReduce(d, raw, crit: false, telegraph: false));
+            double plain = Math.Max(Least(raw), HardenedReduce(d, raw, crit: false, telegraph: false));
             int critRaw = (int)MathF.Ceiling(raw * 1.5f) + 1;
-            double critted = Math.Max(1, HardenedReduce(d, critRaw, crit: true, telegraph: false));
+            double critted = Math.Max(Least(critRaw), HardenedReduce(d, critRaw, crit: true, telegraph: false));
             sum += (1.0 - pCrit) * plain + pCrit * critted;
         }
         double hitDmg = sum / Math.Max(1, hi - lo + 1);

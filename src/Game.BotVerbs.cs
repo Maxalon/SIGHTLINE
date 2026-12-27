@@ -240,7 +240,7 @@ public partial class Game
                         float after = Incoming(p, p.X, p.Y, p.FiredThisTurn && !p.MovedAfterFire, p.Hunkered, null);
                         p.Hp = hp;
                         v = 0.8f * amount * (1f + (float)(p.MaxHp - hp) / Math.Max(1, p.MaxHp)) + WExposure * MathF.Max(0, before - after);
-                        if (u.HasSpec(Spec.FieldSurgeon) && (p.Wound > 0 || p.Statuses.Count > 0)) v += 2f;
+                        if (u.HasSpec(Spec.FieldSurgeon) && (p.Wound > 0 && !p.Eased || p.Statuses.Count > 0)) v += 2f;
                     }
                     v += stay ? Rest(t.inc + t.g, true) : t.inc + t.g - 0.4f * t.n;
                     consider(v - h, stay ? 6 : 1, t.x, t.y, null);

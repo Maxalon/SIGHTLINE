@@ -1545,7 +1545,7 @@ public partial class Game
     /// telegraph must never lie. Active + unbroken members only; needs a survivor left to rout.
     public bool PodAtWaverPoint(Unit e)
     {
-        if (e == null || e.Team != Team.Enemy || e.PodId < 0 || !e.Alive || !e.Active || e.Routed > 0) return false;
+        if (e == null || e.Team != Team.Enemy || e.PodId < 0 || !e.Alive || !e.Active || e.Routed > 0 || Bosses.Steady(e)) return false;
         var (alive, orig) = PodStrength(e.PodId);
         return alive >= 2 && alive - 1 <= RoutThreshold(orig);
     }
@@ -2560,7 +2560,7 @@ public partial class Game
         // anim-less death in mission N+2; enemies/VIP are constructed fresh each mission anyway)
         foreach (var u in Players)
         { u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false; u.BondAura = false; u.ConsecutiveMisses = 0; u.Statuses.Clear(); u.LastDotSource = null;
-          u.Downed = u.Stabilized = u.WasDownedThisMission = false; u.Carrying = u.CarriedBy = null; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
+          u.Downed = u.Stabilized = u.WasDownedThisMission = u.Eased = false; u.Carrying = u.CarriedBy = null; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
         _missionKia.Clear();
         _laidDown.Clear();
         ClearXpLedger();
@@ -2724,7 +2724,7 @@ public partial class Game
                            // carried, so a rung can be split by ROOM. Pure reads; no draw.
                            Biome != null ? Biome.Name : "", CountGroundTiles());
         TeleMissionBegin();
-        Stats.RecordSynergies(_run); LineTele.MissionBegins(_run, Players, Enemies);
+        Stats.RecordSynergies(_run); LineTele.MissionBegins(_run, Players, Enemies); BossTele.MissionBegins(_run, Enemies);
         // FUL-7: the PATCH per-presence denominator (corpsman enters via backfill only)
         if (Players.Any(p => p.Alive && !p.IsVip && p.Ability == AbilityKind.Heal))
             Stats.RecordCorpsmanFielded();
@@ -2996,7 +2996,7 @@ public partial class Game
             if (!p.Alive || !p.Downed || p.IsVip) continue;
             if (failed != null) { LeaveBehind(p); continue; }      // nobody holds the field for the wounded
             p.Downed = false; p.Stabilized = false; p.DownedTurns = 0;
-            p.Hp = 1;
+            p.Hp = 1; BossTele.Stood(p, "recovered");
             p.Wound = Wounds.Down;
             p.WasNearDeath = true;
             Stats.RecordDownRecovered();
@@ -3031,6 +3031,7 @@ public partial class Game
         if (failed == null) PayMissionXp(); else PayNothing();
         _run.LastFailed = failed != null;
         _run.DebriefSurvivors(cardFullHeal);
+        BossTele.Home(_run, Players);
         Stats.RecordRoster(_run.Squad, _run.Mission);
         if (finished) Stats.EndRun(true, _run.Mission, "", _run.HeatLevel, RunTurns);   // THE HEAT PIN: stamp HeatEnd / RunTurns
 
@@ -3961,10 +3962,11 @@ public partial class Game
         // still at fighting strength — holds the line. RoutThreshold is the ONE shared threshold
         // (PodAtWaverPoint mirrors it one kill ahead, so the WAVERING tag never lies).
         if (mates.Count > RoutThreshold(orig)) return;
-        bool broke = false, held = false;
+        bool broke = false, held = false; Unit boss = null;
         foreach (var m in mates)
             if (m.Active && m.Routed == 0)
             {
+                if (Bosses.Steady(m)) { boss = m; continue; }
                 // SIGNAL W8 — the BANNER anchor: a mate within a living banner's aura does not
                 // break. The rout is CONTESTED, not free: kill the WARBRINGER (or catch the pod
                 // outside its reach) and the break lands. Per-member, so a split pod can half-rout.
@@ -3972,6 +3974,7 @@ public partial class Game
                 // W10 TERROR boon: the break lasts TerrorRoutBonus turns longer (RoutDurationFor).
                 m.Routed = RoutDurationFor(); broke = true;
             }
+        if (boss != null && Vision.Shows(boss)) Fx.PopText(boss.Pos + new Vector2(0, -34), "UNSHAKEN", Pal.Foe, 20f);
         if (held && !broke)
         {
             // the banner held the whole pod — say so loudly (the player's cue: banner first)
@@ -4048,7 +4051,7 @@ public partial class Game
     void EnterDowned(Unit d)
     {
         d.Downed = true;
-        d.WasDownedThisMission = true;
+        d.WasDownedThisMission = true; d.Eased = false;      // a new wound: what a surgeon did for the old one does not count for it
         d.Stabilized = false;
         d.DownedTurns = DownedTimerTurnsNow;
         d.Hp = 0;
@@ -4401,10 +4404,11 @@ public partial class Game
             if (!Grid.Near(u.X, u.Y, cx, cy, SiegeRadius)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             int dmg = SiegeDmg + Util.RandInt(0, 2);
-            dmg = Combat.HardenedReduce(u, dmg, crit: false);
+            dmg = Math.Max(Bosses.Least(src, dmg), Combat.HardenedReduce(u, dmg, crit: false));
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
             // EnvDamage = the single source-less-damage helper (FX + kill/near-death). No kill-credit
             // to a player — this is enemy artillery (consistent with a fire-cooked barrel crediting no one).
+            BossTele.Blast(src, u, Math.Max(1, dmg));
             EnvDamage(u, Math.Max(1, dmg), "STRIKE", Pal.RGBA(255, 160, 90));
         }
         foreach (int pod in wokePods) ActivatePod(pod);
@@ -7315,11 +7319,11 @@ public partial class Game
                     ally.ActionsLeft = 0;                       // up, but they act next turn
                     u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft -= 1;
                     Stats.RecordAction("PATCH");                // the FUL-5 PATCH counter
-                    Stats.RecordDownRevived();                  // FUL-7 telemetry: a save, not a KIA
+                    BossTele.Stood(ally, u.HasSpec(Spec.FieldSurgeon) ? "surgeon" : "patch"); Stats.RecordDownRevived();                  // FUL-7 telemetry: a save, not a KIA
                     XpAct(u);
                     if (u.HasSpec(Spec.FieldSurgeon))
                     {
-                        ally.Wound = 0; ally.Statuses.Clear();
+                        Wounds.Ease(ally); ally.Statuses.Clear();
                         Fx.PopText(ally.Pos + new Vector2(0, -50), "TRIAGE", Pal.Good, 16f);
                     }
                     Fx.PopText(ally.Pos + new Vector2(0, -34), "REVIVED", Pal.Good, 22f, outcome: true);
@@ -7336,10 +7340,10 @@ public partial class Game
                 ally.Hp += healed;
                 u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft -= 1;     // patching costs one action (like STEADY)
                 Stats.RecordAction("PATCH");   // W2 verb telemetry
-                // FIELD SURGEON fork: PATCH also clears the patient's wound + all status effects (triage).
+                // FIELD SURGEON fork: PATCH also eases the patient's wound (Wounds.Ease) and clears all status effects.
                 if (u.HasSpec(Spec.FieldSurgeon))
                 {
-                    ally.Wound = 0; ally.Statuses.Clear();
+                    Wounds.Ease(ally); ally.Statuses.Clear();
                     Fx.PopText(ally.Pos + new Vector2(0, -50), "TRIAGE", Pal.Good, 16f);
                 }
                 Fx.PopText(ally.Pos + new Vector2(0, -34), $"+{healed}", Pal.Good, 20f, outcome: true);
@@ -7570,7 +7574,7 @@ public partial class Game
         EnemyThink();                                            // contact reports, search, stand down
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
-        foreach (var e in Enemies) if (e.Alive) { BeginEnemyUnitTurn(e); TickStatuses(e); }
+        foreach (var e in Enemies) if (e.Alive) { if (e.Active && !WardIdles(e)) BossTele.Turn(e, e.Routed > 0); BeginEnemyUnitTurn(e); TickStatuses(e); }
         _aiUnits = AliveEnemies().Where(e => e.Active && !WardIdles(e)).ToList();  // dormant/suspicious pods don't act
         // UNDERTOW W4 — sequenced coordination: act SETUP verbs before FINISHERS. A SAPPER breach or a
         // STRIKER/adjacent shove EXPOSES a soldier; ordering those units first lets the incremental focus

@@ -282,7 +282,7 @@ public static class Codex
             "interrupts: a hit STAGGERS the mover - its actions this turn are denied - for half damage and no crit.");
         Add("POD MORALE", "ROUT",
             $"Cut a pod to half its spawn strength and the survivors BREAK: for {Game.RoutDuration} turns they flee, " +
-            "drop overwatch and shoot wild, then rally. Finishing one pod beats winging two.");
+            "drop overwatch and shoot wild, then rally. Finishing one pod beats winging two." + (Bosses.Nerve ? " A named boss never breaks." : ""));
         Add("PRESSURE", "CLOCK",
             $"On camp-friendly objectives (Eliminate / Hack / Decapitate) turtling is taxed: {Game.PressureGrace} grace turns (in a tower one more for every floor above the ground), " +
             $"then enemy aim climbs +{Game.PressureAimPerRung} per rung{(Heat.On ? "" : $" (+{Game.PressureAimPerRung + 1} at heat 4+)")} every {Game.PressureStep} turns " +
@@ -535,7 +535,7 @@ public static class Codex
         // FUL-7: the bleed-out window is a coded battlefield state — the player must be able to
         // look up the whole rescue kit. Magnitudes are the real constants.
         e.Add(new CodexEntry { Title = "DOWN (BLEEDING OUT)", Code = "DOWN",
-            Desc = $"Lethal damage drops a soldier for {Game.DownedTimerTurns} turns instead of killing them. TEND (any soldier beside them, 1 action) stops the clock and lifts them; a CORPSMAN's PATCH gets them back up; or carry them to extraction. Blasts and fire finish the job - and nobody survives going down twice in one mission." });
+            Desc = $"Lethal damage drops a soldier for {Game.DownedTimerTurns} turns instead of killing them. TEND (any soldier beside them, 1 action) stops the clock and lifts them; a CORPSMAN's PATCH gets them back up; or carry them to extraction. Blasts and fire finish the job - and nobody survives going down twice in one mission." + (Wounds.DownStays ? " Whoever went down comes home wounded, whoever stood them up." : "") });
         e.Add(new CodexEntry { Title = "STAGGERED", Code = "BRACE",
             Desc = "Interrupted by a BRACE reaction: remaining actions this turn are denied and any held overwatch drops." });
         e.Add(new CodexEntry { Title = "SUPPRESSED", Code = $"-{Combat.SuppressAim} AIM",

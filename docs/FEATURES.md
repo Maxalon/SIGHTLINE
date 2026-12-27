@@ -500,7 +500,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   stay byte-identical.
 - **Wounds & attrition:** survivors that end a mission badly hurt carry a temporary
   `Unit.Wound` (−12 aim, −1 mobility, half HP at most unless a SUPPLY node healed them; 1 at half HP, 2 at a quarter, 3 after going down). It does not heal in the
-  field: a mission on the bench takes 2 off, a FIELD MEDKIT all of it for 6 intel plus a fifth of a plain mission's pay (half the heat bonus counted)
+  field, and whoever went down brings a 3 home whoever stood them up (`SIGHTLINE_DOWNSTAYS=0`; a FIELD SURGEON's patch does what a mission of rest does, once a mission for each wound): a mission on the bench takes 2 off, a FIELD MEDKIT all of it for 6 intel plus a fifth of a plain mission's pay (half the heat bonus counted)
   per step (`src/Wounds.cs`). The shop says who is hurt and whether they go, the medkit lists everybody with the price
   and the rest they need. `SIGHTLINE_WOUNDSTAY=0`, `SIGHTLINE_WOUNDHP=0`, `SIGHTLINE_TREATSHARE=0` (percent), STAKESTEST; `SIGHTLINE_STAKESTELE=1` prints a line a barracks visit.
 - **The slate is re-rolled for intel:** 6, then 4 more each time in one visit. `SIGHTLINE_REROLL=salvage` restores the 5 salvage.
@@ -807,11 +807,12 @@ seeds (mix of WIN/LOSE, no exceptions):
   (two-beat ENRAGED→FRENZY + rush), Syndicate BULWARK (re-facing shield arc), Wardens WARDEN
   (siege telegraph, demote-cap-exempt). Three finale kits — Legion SIEGELORD, Syndicate SPYMASTER,
   Wardens WARLORD — chosen per run by an avalanche hash of MapSeed and surfaced via EnemyHint;
-  the finale's extra body is heat-gated to heat 4+.
+  the finale's extra body is heat-gated to heat 4+. A boss or mid-boss never breaks with its pod (`SIGHTLINE_BOSSNERVE=0`), and
+  armor cannot take its hits below 3 (`SIGHTLINE_BOSSFLOOR=damage`, 0: down to 1). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY
   BANNER when anchored); WARBRINGER banner (diamond ring, Chebyshev-4 aura: in-aura pods can't
   rout and rally twice as fast; 1/mission); CUSTODIAN walks to the terminal/blown charge and
-  re-locks/re-arms one step per adjacent turn, telegraphed. Routed specialists all flee.
+  re-locks/re-arms one step per adjacent turn, telegraphed. Routed specialists all flee; named bosses never rout.
 - **Salvage economy:** veteran recall costs 10+8×rank salvage, charged once and atomically at
   draft confirm; repeatable sinks (draft-pool re-roll 10, scar REHAB 30 with a true undo) settle via a pending ledger beside the mission-start checkpoint (quit-safe);
   MetaUnlocks: CROSS-TRAINING (sidegrade recruit weapons), QUARTERMASTER (+1 requisition slot),
