@@ -5738,7 +5738,7 @@ public partial class Game
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
                 else if (b.Id == "shoot" && !AimMode && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { NoShot(); return; }      // grey, and it says why
-                else if (b.Id == "stabilize" && !b.Enabled && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { Fx.PopText(Selected.Pos + new Vector2(0, -34), WhyNoTend(Selected), Pal.Accent, 18f); return; }
+                else if (!b.Enabled && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { SayNo(WhyNoButton(b.Id, Selected)); return; }      // grey: it says why, and it is not the board
             if (Raylib.CheckCollisionPointRec(m, Hud.ObjectiveRect) && BriefAgain()) { Audio.Play("select"); return; }
             if (Raylib.CheckCollisionPointRec(m, Hud.SquadChip)) { PickSquad(); return; }
             foreach (var c in Hud.RosterChips)
@@ -5770,7 +5770,7 @@ public partial class Game
         {
             if (hovered != null && hovered.Team == Team.Enemy && CanTarget(Selected, hovered)) IssueShoot(hovered);
             else if (CanShootBarrel(Selected, hx, hy)) IssueShootBarrel(hx, hy);   // shoot an explosive barrel
-            else { AimMode = false; SnapShot = false; }
+            else { if (hovered is { Team: Team.Enemy } && Selected != null) Refuse(NoShotAt(Selected, hovered)); AimMode = false; SnapShot = false; }
             return;
         }
         if (hovered != null && hovered.Team == Team.Player && !SquadPicked) { SelectUnit(hovered); return; }      // the squad is sent to the tile, whoever stands there
@@ -5797,7 +5797,7 @@ public partial class Game
         if (u.ActionsLeft <= 0) return "NO ACTIONS LEFT";
         if (!u.CanAct || MoveCost == null) return $"{u.Name} CANNOT ACT";
         if (SeenUnitAt(x, y) is { Team: Team.Enemy } foe)
-            return WhyNoShot(u, foe) is { } why ? (why == "RELOAD FIRST" ? "" : "NO SHOT: ") + why : "NO SHOT";
+            return NoShotAt(u, foe);
         if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET";      // whatever is there, the answer is the same
         if (!Grid.IsFloor(x, y)) return "NOBODY CAN STAND THERE";
         int c = MoveCost[x, y];
@@ -5806,6 +5806,8 @@ public partial class Game
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
         return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : "TOO FAR THIS TURN";
     }
+
+    string NoShotAt(Unit u, Unit foe) => WhyNoShot(u, foe) is { } why ? (why == "RELOAD FIRST" ? "" : "NO SHOT: ") + why : "NO SHOT";
 
     void MoveCursor(int dx, int dy)
     {
@@ -7201,7 +7203,7 @@ public partial class Game
     {
         using var _t = Truth();
         var u = Selected;
-        if (!CanAbility(u)) return;
+        if (!CanAbility(u)) { SayNo(WhyNoButton("ability", u)); return; }
         _tutAbility = true;   // T1: the drill's ABILITY lesson — counts the three targeting verbs
                               // (MARK/GRAPPLE/PIN) at the point the player opens their mode, since
                               // reaching the mode is the thing the lesson is teaching.
