@@ -4394,7 +4394,7 @@ public partial class Game
             if (!Grid.Near(u.X, u.Y, cx, cy, SiegeRadius)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             int dmg = SiegeDmg + Util.RandInt(0, 2);
-            dmg = Combat.HardenedReduce(u, dmg, crit: false);
+            dmg = Math.Max(Bosses.Least(src, dmg), Combat.HardenedReduce(u, dmg, crit: false));
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
             // EnvDamage = the single source-less-damage helper (FX + kill/near-death). No kill-credit
             // to a player — this is enemy artillery (consistent with a fire-cooked barrel crediting no one).
