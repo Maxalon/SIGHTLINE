@@ -320,6 +320,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCORK") == "0") Game.BotCork = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSTAY") == "0") Game.BotStay = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
+        // SIGHTLINE_MARCHFLOW=0: WHOLE SQUAD keeps together action by action and queues at every stair (src/Game.March.cs). Bots never march.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFLOW") == "0") Game.MarchFlow = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)

@@ -228,6 +228,8 @@ public sealed class Monkey
         if (_frame % 30 == 0) Count($"text {Display.UiScaleLabel}");
         Count($"phase {g.Phase}{(g.Paused ? " paused" : "")}{(g.EditingTag ? " tag" : "")}");
         if (_resumed) Compare(g);
+        if (g.Phase == Phase.Barracks && !_inBarracks) _arrived = g.MonkeyState();
+        _inBarracks = g.Phase == Phase.Barracks;
         if (g.Phase == Phase.Barracks) Count("barracks " + g.MonkeyDesk());
         if (g.RunState is { Intel: < 0 }) Find($"intel {g.RunState.Intel}", g, "intel below 0");
         if (fight)
@@ -296,9 +298,12 @@ public sealed class Monkey
     }
 
     // ── a save has to load as what it was ────────────────────────────────────────────────────
+    /// A barracks visit is saved once, as it begins (Game.EnterBarracks): what is picked in there counts from the next mission on, and a quit starts
+    /// the visit again. So a session that ends in the barracks is held against how the visit began.
+    bool _inBarracks; List<string> _arrived;
     public void End(Game g)
     {
-        try { if (File.Exists(StatePath)) File.Delete(StatePath); if (g.MonkeyState() is { } s) File.WriteAllLines(StatePath, s); }
+        try { if (File.Exists(StatePath)) File.Delete(StatePath); if ((g.Phase == Phase.Barracks ? _arrived : g.MonkeyState()) is { } s) File.WriteAllLines(StatePath, s); }
         catch (Exception e) { Find("the state at the end cannot be written: " + e.Message, g); }
         Report(g, "END");
     }
@@ -358,7 +363,7 @@ public partial class Game
         if (Phase == Phase.EnemyTurn) return new() { $"mission {_run.Mission}", $"their turn {_turnCount}" };       // it is played again from its start
         if (Phase == Phase.PlayerTurn && _anims.Count == 0) { l.Add($"mission {_run.Mission}"); CaptureMission(true, l); l.RemoveAll(x => x.StartsWith("Selected=") || x.StartsWith("_lastPicked=")); return l; }     // who is picked is seen to again every frame
         if (Phase != Phase.Barracks) return null;
-        l.Add($"barracks {_run.Mission}"); l.Add($"intel {_run.Intel}"); l.Add($"desk {MonkeyDesk().Split(' ')[0].Replace("loadout", "shop")}"); l.Add($"map {_run.MapSeed} at {_run.MapPos} heat {_run.HeatLevel} boons {string.Join(",", _run.ActiveBoons)}");
+        l.Add($"barracks {_run.Mission}"); l.Add($"intel {_run.Intel}"); l.Add($"desk {MonkeyDesk().Split(' ')[0].Replace("loadout", "shop").Replace("report", "shop")}"); l.Add($"map {_run.MapSeed} at {_run.MapPos} heat {_run.HeatLevel} boons {string.Join(",", _run.ActiveBoons)}");
         foreach (var u in _run.Squad) l.Add($"{u.Name} {u.Cls} hp {u.Hp}/{u.MaxHp} xp {u.Xp} rank {u.Rank} {u.Weapon?.Kind} ups {string.Join(",", u.Ups)} gear {u.UtilGear[0]},{u.UtilGear[1]} scars {string.Join(",", u.Scars)} tag {u.CustomTag}");
         return l;
     }

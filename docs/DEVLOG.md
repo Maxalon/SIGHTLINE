@@ -21625,3 +21625,25 @@ A doctrine that adds nothing says NOBODY GAINS YET on its card; the doctrine scr
 **Not known.** KILL is still 92 to 95% of late masters, because it owns the doctrines; evening them out was not tried. No run by hand yet.
 
 `SIGHTLINE_LINETELE=1` prints who is what, where it comes from and what it pays; `SIGHTLINE_SYNSHOT=perk:half|boon:half` pictures the new cards.
+
+## THE FOREMOST GO FIRST (2026-12-27, base `440dcaee`)
+
+**What was wrong.** About 10 of 17 turns in a finale played by hand were six people on a stair one at a time. That was ACT 2's roof finale (act 1's has no upper floor), and the stairs were not the cause: buildings have about three ways up a floor, and
+moving by hand takes a squad from floor 1 to the roof in 3.2 turns. WHOLE SQUAD took 7.5. It held everybody within three tiles after every action, so the first ones up stopped on the landing and blocked the rest. Bots never march, so no batch showed it.
+
+**The rule now** (`Game.March.cs`, MARCHTEST f): while somebody's way this turn takes a stair, ladder or ramp, the foremost goes first with all actions, and the three tiles count from where the last one can be when the turn ends. `SIGHTLINE_MARCHFLOW=0`.
+
+| emptied boards, order by the stair's arrow | by hand | old march | new march | difference (95%) |
+|---|---|---|---|---|
+| roof finale, 6 pairs | 3.2 | 7.5 | 4.8 | -2.7 [-3.7, -1.7] |
+| act 2 towers, 31 pairs | 4.8 | 8.3 | 6.6 | -1.7 [-2.2, -1.2] |
+| act 1 houses, 18 pairs | 3.1 | 5.2 | 4.6 | -0.7 [-1.1, -0.3] |
+
+**The price.** When a hostile stops the march on the roof finale, the first soldier is 8 or more tiles of walking ahead of the second in 18 of 27 stops, 3 before. In 17 of the 18 the squad had spent one action in all: somebody moved once and saw something, and 90% of the squad's actions were left (75% before).
+A squad that then stands still for two hostile turns loses the same on the roof (0) and in act 1; in towers 0.43 HP against 0.15 (60 pairs, difference 0.00 to 0.85) with 2 soldiers down against none.
+
+**Dropped:** walking past squadmates (nothing gained); most actions first (roof 6.5 turns, lead the same); a cap on the lead of 6 to 8 tiles (the one that held the lead was slower than the old march).
+
+**Not known.** The effect on a person's win rate, and the roof fight itself by hand with this rule.
+
+**The random-input tool** called a save wrong that was right: a barracks visit is saved once, as it begins, and a quit starts it again. The tool now compares with the start of the visit.
