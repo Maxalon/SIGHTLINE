@@ -5,8 +5,9 @@ using System.Linq;
 namespace Sightline;
 
 /// SIGHTLINE_LINETELE=1: what the squad's upgrade lines (Specialist.cs) look like and what they pay. It reads the game and changes nothing.
-///   LINE     as a mission begins, one entry a soldier in the field: name:line:count:own pieces of it:level:longest line of own pieces alone
+///   LINE     as a mission begins, one entry a soldier in the field: name:line:count:own pieces of it:level:longest line of own pieces alone:every line as long as the longest
 ///   LINEDMG  as it is over: HP the squad's shots took, how much of that is the line bonus, HP shots took from the squad, how much the bonus kept off
+///   LINEOFFER  a hand of doctrines or perks the bot was dealt, and which it took (-1 = none)
 ///   LINEUP   a pick that made somebody more than they were: a doctrine or a piece, and how many soldiers rose
 public static class LineTele
 {
@@ -27,7 +28,7 @@ public static class LineTele
         {
             var (t, n) = Specialist.Of(u, run.Doctrines);
             int own = u.Ups.Count(id => Upgrades.Works(id) && Upgrades.Of(id) is { } r && r.Kind != UpKind.Utility && (r.Tags & t) != 0);
-            return $"{u.Name.Replace(' ', '_')}:{(n == 0 ? "-" : Specialist.Name(t))}:{n}:{own}:{Specialist.Level(u)}:{Specialist.Of(u, Array.Empty<UpId>()).Count}";
+            return $"{u.Name.Replace(' ', '_')}:{(n == 0 ? "-" : Specialist.Name(t))}:{n}:{own}:{Specialist.Level(u)}:{Specialist.Of(u, Array.Empty<UpId>()).Count}:{string.Join("+", Specialist.Longest(u, run.Doctrines).Select(Specialist.Name))}";
         })));
     }
     /// Before the damage is taken off.
@@ -42,4 +43,5 @@ public static class LineTele
         }
     }
     public static void Pick(Run run, string what, int rose) { if (On && rose > 0) Console.WriteLine($"LINEUP slot {Stats.Slot} m {run.Mission} by {what} rose {rose}"); }
+    public static void Offer(Run run, string what, IEnumerable<UpId> hand, int took) { if (On) Console.WriteLine($"LINEOFFER slot {Stats.Slot} m {run.Mission} {what} {string.Join(",", hand)} took {took}"); }
 }

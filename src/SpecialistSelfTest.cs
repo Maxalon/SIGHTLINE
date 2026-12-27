@@ -55,6 +55,27 @@ public partial class Game
             Must(Specialist.Rule.Contains("at most half") && Specialist.Short.Contains("half doctrines at most"), "the manual or the card does not say how much a doctrine counts");
             u.Ups.AddRange(worn); other.Ups.Clear(); other.Ups.AddRange(had); run.Doctrines.Clear(); run.Doctrines.Add(doc); Combat.RefreshRunBoons(run.ActiveBoons);
 
+            // ---- (B3) no line owns the doctrines, and three are worth planning (red with SIGHTLINE_DOCLINES=0, and with HOLDLINES=0) ----
+            int Has(Tag t, params UpKind[] of) => Upgrades.All.Count(r => of.Contains(r.Kind) && !r.Retired && !Upgrades.Out.Contains(r.Id) && (r.Tags & t) != 0);
+            int kd = Has(Tag.Kill, UpKind.Doctrine), wd = Has(Tag.Watch, UpKind.Doctrine), ad = Has(Tag.Armor, UpKind.Doctrine);
+            Must(kd <= 4 && wd >= 5 && ad >= 2, $"doctrines: KILL {kd}, WATCH {wd}, ARMOR {ad}");
+            string Kit(Tag line, UpId[] own, params UpId[] squad)
+            {
+                var kit = other.Ups.ToList(); other.Ups.Clear(); other.Ups.AddRange(own); run.Doctrines.Clear(); run.Doctrines.AddRange(squad); Combat.RefreshRunBoons(run.ActiveBoons);
+                var got = Specialist.Of(other, run.Doctrines); int lv = Specialist.Level(other); other.Ups.Clear(); other.Ups.AddRange(kit);
+                return got.Line == line && lv > 0 ? null : $"{string.Join("+", own)} under {string.Join("+", squad)} is {got}, level {lv}, not a {line} specialist";
+            }
+            foreach (var bad in new[]
+            {
+                Kit(Tag.Armor, new[] { UpId.Hardened, UpId.Tank }, UpId.Scavenger, UpId.Pyromaniacs),       // what heals and what protects
+                Kit(Tag.Watch, new[] { UpId.Reflexes, UpId.Guardian }, UpId.Venom, UpId.Fervor),            // what bleeds whoever moves
+                Kit(Tag.Watch, new[] { UpId.AreaDenial, UpId.LeadStorm, UpId.Bipod, UpId.Reflexes }),       // three of four act on the squad's own turn
+            }) Must(bad == null, bad);
+            bool dl = Upgrades.DocLines, hl = Upgrades.HoldLines; var now = Upgrades.All.Select(r => r.Tags).ToArray();
+            Upgrades.SetLines(false, false); Must(Tags.Of(UpId.Scavenger) == (Tag.Kill | Tag.Heal) && Tags.Of(UpId.AreaDenial) == Tag.Pin && Has(Tag.Kill, UpKind.Doctrine) == 6, "the old table does not come back");
+            Upgrades.SetLines(dl, hl); Must(Upgrades.All.Select(r => r.Tags).SequenceEqual(now), "the table does not come back");
+            run.Doctrines.Clear(); run.Doctrines.Add(doc); Combat.RefreshRunBoons(run.ActiveBoons);
+
             // ---- (C) what it pays ----
             int Dmg() { var o = Combat.ComputeOdds(g.Grid, u, foe); return o.DmgMax; }
             Specialist.On = false; int plain = Dmg(), plainTaken = Combat.HardenedReduce(u, 9, false); Specialist.On = true;

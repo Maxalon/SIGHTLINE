@@ -19,6 +19,7 @@ public static class Specialist
 
     // one nibble a tag, so a whole kit adds up in as many additions as it has pieces (the bots price thousands of shots a turn)
     static readonly ulong[] _spread = Enumerable.Range(0, 512).Select(i => Upgrades.Of((UpId)i) is { Kind: not UpKind.Utility } r ? Spread(r.Tags) : 0).ToArray();
+    internal static void Recount(UpId id) => _spread[(int)id] = Upgrades.Of(id) is { Kind: not UpKind.Utility } r ? Spread(r.Tags) : 0;
     static ulong Spread(Tag t) { ulong s = 0; for (int i = 0; i < Tags.Count; i++) if (((int)t & (1 << i)) != 0) s |= 1UL << (4 * i); return s; }
 
     /// How many of each line the soldier has, a nibble a tag.
@@ -39,6 +40,12 @@ public static class Specialist
         return (best == 0 ? Tag.None : (Tag)(1 << at), best);
     }
     public static (Tag Line, int Count) Of(Unit u, IEnumerable<UpId> doctrines) => Best(Count(u, doctrines));
+    /// All the lines as long as that one: on a tie `Of` names the first of the enum (telemetry).
+    public static IEnumerable<Tag> Longest(Unit u, IEnumerable<UpId> doctrines)
+    {
+        ulong s = Count(u, doctrines); int n = Best(s).Count;
+        return Enumerable.Range(0, n == 0 ? 0 : Tags.Count).Where(i => (int)(s >> (4 * i) & 15) == n).Select(i => (Tag)(1 << i));
+    }
     public static int LevelAt(int count) { int l = 0; foreach (int k in Need) if (count >= k) l++; return l; }
 
     static IEnumerable<UpId> InForce { get { foreach (var b in Combat.RunBoons) yield return UpIds.Of(b); } }

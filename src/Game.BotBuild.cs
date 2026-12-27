@@ -86,7 +86,10 @@ public partial class Game
     /// SIGHTLINE_BOTPLAN=CODE,CODE: a build written down before the run. The focused bot takes the first of these on offer,
     /// whatever else is there, and plays on as usual when none is.
     public static readonly List<UpId> Plan = new();
-    static float Planned(UpId id) => Plan.IndexOf(id) is var i && i >= 0 ? 1000f - i : 0f;
+    /// SIGHTLINE_BOTPLAN=LINE:WATCH: the plan is a line, whatever pieces it has today; which of two goes first is the bot's usual taste.
+    public static Tag PlanLine;
+    static float Planned(UpId id) => PlanLine != Tag.None ? (Upgrades.Of(id) is { Kind: not UpKind.Utility } r && (r.Tags & PlanLine) != 0 ? 1000f : 0f)
+        : Plan.IndexOf(id) is var i && i >= 0 ? 1000f - i : 0f;
     /// SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop: these decisions by dice, the rest as the policy says.
     public static readonly HashSet<string> ByDice = new(StringComparer.OrdinalIgnoreCase);
 
@@ -124,8 +127,11 @@ public partial class Game
     bool LegacyBuild => BuildPolicy == "legacy";
 
     /// The autopilot's perk pick under a build policy: the slot, or -1 to decline.
-    int BuildPerkSlot(PerkOffer off) =>
-        BuildPick(off.HasC ? 3 : 2, "perk", i => FocusPerk(off.Unit, i == 0 ? off.A : i == 1 ? off.B : off.C));
+    int BuildPerkSlot(PerkOffer off)
+    {
+        var hand = off.HasC ? new[] { off.A, off.B, off.C } : new[] { off.A, off.B };
+        int at = BuildPick(hand.Length, "perk", i => FocusPerk(off.Unit, hand[i])); LineTele.Offer(_run, "perk", hand.Select(p => UpIds.Of(p)), at); return at;
+    }
 
     int BuildSpecSlot(SpecOffer off)
     {
@@ -155,7 +161,7 @@ public partial class Game
     void AutoBoon()
     {
         if (LegacyBuild) { _run.ChooseBoon(_run.BoonOffer[0]); return; }
-        int i = BuildPick(_run.BoonOffer.Count, "doctrine", k => FocusBoon(_run.BoonOffer[k]));
+        int i = BuildPick(_run.BoonOffer.Count, "doctrine", k => FocusBoon(_run.BoonOffer[k])); LineTele.Offer(_run, "doctrine", _run.BoonOffer.Select(b => UpIds.Of(b)), i);
         if (i < 0) _run.BoonOffer.Clear(); else _run.ChooseBoon(_run.BoonOffer[i]);
     }
 
