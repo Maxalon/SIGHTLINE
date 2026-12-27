@@ -14,7 +14,7 @@ public static class Wounds
 {
     public static bool Stay = true;                 // SIGHTLINE_WOUNDSTAY=0: a wound also heals by fighting, and a down counts as 2
     public static int Share = 20;                   // SIGHTLINE_TREATSHARE=percent; 0: the medkit costs 6, whatever it cures
-    public static int HeatShare = 100;              // SIGHTLINE_TREATHEAT=percent of the heat bonus that counts as pay for that price
+    public static int HeatShare = 50;               // SIGHTLINE_TREATHEAT=percent of the heat bonus that counts as pay for that price
     public static int HpCap = 50;                   // SIGHTLINE_WOUNDHP=percent of their HP a wounded soldier can bring to a mission; 0: all of it
     public const int Rest = 2, Down = 3;
 

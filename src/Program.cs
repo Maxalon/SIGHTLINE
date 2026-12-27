@@ -245,7 +245,7 @@ public static class Program
                 RefuseBatch($"SIGHTLINE_BOTBUILD='{botBuild}' must be one of {string.Join("|", Game.BuildPolicies)}");
             Game.BuildOverride = botBuild;
         }
-        // WHAT A WOUND COSTS (src/Wounds.cs). SIGHTLINE_WOUNDSTAY=0: a wound heals in the field too. SIGHTLINE_WOUNDHP=0: it does not cap HP. SIGHTLINE_TREATSHARE=0: every treatment is 6.
+        // WHAT A WOUND COSTS (src/Wounds.cs). SIGHTLINE_WOUNDSTAY=0: a wound heals in the field too. SIGHTLINE_WOUNDHP=0: it does not cap HP. SIGHTLINE_TREATSHARE=0: every treatment is 6. SIGHTLINE_TREATHEAT=percent of the heat bonus in its price.
         // SIGHTLINE_REROLL=salvage: the slate is re-rolled for salvage. All four: the game before them.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WOUNDSTAY") == "0") Wounds.Stay = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WOUNDHP"), out int whp) && whp >= 0) Wounds.HpCap = whp;
