@@ -5728,7 +5728,7 @@ public partial class Game
                 if (Raylib.CheckCollisionPointRec(m, c.rect)) 
                 {
                     _autoCamManual = false;
-                    if (c.unit is { Alive: true, Downed: false, CanAct: false } spent) Fx.PopText(spent.Pos + new Vector2(0, -34), $"{spent.Name}: NO ACTIONS LEFT", Pal.Accent, 18f);
+                    if (c.unit is { Alive: true, Downed: false, CanAct: false }) (Hud.SpentCard, Hud.SpentCardUntil) = (c.unit, Inp.GetTime() + 1.5);     // the selection goes back to one who can act: say why
                     SelectUnit(c.unit); return;
                 }
 

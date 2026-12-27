@@ -692,6 +692,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static int ChipH => 58 + ChipGrow;
     static int ChipPitch => ChipH + 6;
 
+    public static Unit SpentCard; public static double SpentCardUntil;       // the card of a soldier who is done was clicked: the roster says so beside it
     static List<Unit> _chipOrder = new(); static Rectangle[] _chipSlot = Array.Empty<Rectangle>(); static bool[] _chipShut = Array.Empty<bool>(); static int _chipH;     // where the cards were last frame
 
     static void DrawRoster(Game g)
@@ -834,6 +835,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
 
             RosterChips.Add((rest, u));   // hit-test the resting position, not the mid-slide rect
+            if (u == SpentCard && !u.CanAct && Inp.GetTime() < SpentCardUntil)
+            {
+                var say = new Rectangle(r.X + r.Width + 8, r.Y + 8, Cfg.Measure("NO ACTIONS LEFT", 13, 1f).X + 16, 24);
+                Raylib.DrawRectangleRec(say, Pal.RGBA(8, 12, 17, 225)); Raylib.DrawRectangleLinesEx(say, 1f, Pal.Accent);
+                Cfg.Text("NO ACTIONS LEFT", new Vector2(say.X + 8, say.Y + 5), 13, 1f, Pal.Accent);
+            }
         }
         DrawSquadChip(g);
     }
