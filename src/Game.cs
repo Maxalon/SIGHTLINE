@@ -1145,7 +1145,7 @@ public partial class Game
     public string BriefHead;
     public float BriefTimer;          // seconds of card left
     float _briefHold;                 // seconds spent WAITING for the teaching layers to finish
-    bool _cardClick;                  // this click closed the briefing card: it is not an order to whoever is behind it
+    bool _cardPress;                  // this key or click closed the briefing card, and that is all it does
     public const float BriefShowSeconds = 11f;
     /// Four words a second, never under the old eleven seconds and never over thirty: ten lines before the roof are not two lines before a patrol.
     static float BriefReadSeconds(string[] lines) => Math.Clamp((lines ?? Array.Empty<string>()).Sum(l => l.Split(' ').Length) / 4f, BriefShowSeconds, 30f);
@@ -1211,11 +1211,11 @@ public partial class Game
 
     /// Tick the card. It HOLDS (does not burn its clock) while a lesson/tip owns the slot, and
     /// gives up entirely after BriefHoldMax so a long tutorial can never make a briefing surface
-    /// three turns into a firefight. Any key or click dismisses it — that is the whole "skippable"
-    /// contract, and because the dismissal is a passive read the click still does its normal job.
+    /// three turns into a firefight. Any key or click dismisses it, and does nothing else: SPACE used to
+    /// close it and send a soldier to the tile under the pointer. Sound, window and speed keys leave it up.
     void UpdateBriefing(float dt)
     {
-        _cardClick = false;
+        _cardPress = false;
         if (BriefLines == null) return;
         // The briefing is a PRE-FIGHT object. The moment real events start hitting the combat log
         // the card's job is over — and the log panel is the one piece of chrome the centred card
@@ -1227,15 +1227,23 @@ public partial class Game
             if (_briefHold > BriefHoldMax) BriefLines = null;
             return;
         }
-        if (!AutoPlay && (Inp.GetKeyPressed() != 0
+        if (!AutoPlay && (KeyForACard()
                           || Inp.IsMouseButtonPressed(MouseButton.Left)
                           || Inp.IsMouseButtonPressed(MouseButton.Right)))
         {
-            _cardClick = Inp.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.TipCard);
-            BriefLines = null; return;
+            _cardPress = true; BriefLines = null; return;
         }
         BriefTimer -= dt;
         if (BriefTimer <= 0) BriefLines = null;
+    }
+
+    /// Was a key pressed that is meant for the card in front? All of the frame's keys are read.
+    static bool KeyForACard()
+    {
+        bool any = false;
+        for (int k; (k = Inp.GetKeyPressed()) != 0;)
+            any |= (KeyboardKey)k is not (KeyboardKey.M or KeyboardKey.F11 or KeyboardKey.F2 or KeyboardKey.LeftShift or KeyboardKey.RightShift or KeyboardKey.LeftControl or KeyboardKey.RightControl or KeyboardKey.LeftAlt or KeyboardKey.RightAlt or KeyboardKey.LeftSuper or KeyboardKey.RightSuper);
+        return any;
     }
 
     /// True when the squad may speak: the same absolute deference to the teaching layers the
@@ -4673,9 +4681,9 @@ public partial class Game
         // pause/settings overlay + camera controls (live play only, never in autoplay)
         if (!AutoPlay && SettingsCardPhase(Phase))
         {
-            if (Inp.IsKeyPressed(KeyboardKey.Escape)) OnEscape();
+            if (Inp.IsKeyPressed(KeyboardKey.Escape) && !_cardPress) OnEscape();
             if (Paused) { HandlePauseMenu(); return; }
-            if (Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) { HandleCamera(); UpdateAutoCam(dt); }
+            if (!_cardPress && Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn) { HandleCamera(); UpdateAutoCam(dt); }
         }
 
         // THE BEAT: `t` is the PRESENTATION clock — Fx, the unit flinch/recoil decay, the scorch
@@ -5596,7 +5604,7 @@ public partial class Game
         ShowOdds = false;
         PathPreview.Clear(); WireNews();
         // mouse -> board tile, through the (stable) picking camera so zoom/pan work
-        HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY);   // PARALLAX: through the harness pin (NaN = live)
+        HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY) && View3D.PointerAt(Hud.Mouse()) == null;   // PARALLAX: through the harness pin (NaN = live)
         if (KbCursor) { HoverX = CurX; HoverY = CurY; HoverValid = Grid.InBounds(CurX, CurY); }
 
         Unit hovered = HoverValid ? SeenUnitAt(HoverX, HoverY) : null;
@@ -5682,6 +5690,7 @@ public partial class Game
 
     void HandlePlayerInput()
     {
+        if (_cardPress) return;
         // keys
         if (Inp.IsKeyPressed(KeyboardKey.Enter)) { RequestEndTurn(); return; }
         if (Inp.IsKeyPressed(KeyboardKey.Tab)) CycleSelection();
@@ -5691,7 +5700,7 @@ public partial class Game
         if (Inp.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
         if (Inp.IsKeyPressed(KeyboardKey.Three)) DoHunker();
         if (Inp.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
-        if (Inp.IsKeyPressed(KeyboardKey.Five)) DoAbility();
+        if (Inp.IsKeyPressed(KeyboardKey.Five)) DoAction("ability");
         if (Inp.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
         if (Inp.IsKeyPressed(KeyboardKey.Seven)) DoAction(VerbCut("drag") ? "verb2" : "drag");
         if (Inp.IsKeyPressed(KeyboardKey.Eight)) DoAction(VerbCut("shove") ? "capstone" : "shove");
@@ -5720,7 +5729,7 @@ public partial class Game
         if (Inp.IsKeyPressed(KeyboardKey.Space) && HoverValid) { BoardAct(HoverX, HoverY); return; }
         if (KbCursor && Hud.MouseDelta() != Vector2.Zero) KbCursor = false;  // mouse takes back over (a PINNED pointer never moves)
 
-        if (Inp.IsMouseButtonPressed(MouseButton.Right)) { if (Targeting || !CancelMarch()) ClearModes(); return; }
+        if (Inp.IsMouseButtonPressed(MouseButton.Right)) { if (Targeting || !TakeBackStance() && !CancelMarch()) ClearModes(); return; }
         if (Inp.IsKeyPressed(KeyboardKey.I)) { PickSquad(); return; }
 
         if (Inp.IsMouseButtonPressed(MouseButton.Left))
@@ -5738,6 +5747,7 @@ public partial class Game
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
                 else if (b.Id == "shoot" && !AimMode && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { NoShot(); return; }      // grey, and it says why
+                else if (!b.Enabled && b.Id == "ability" && StanceOpen && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { TakeBackStance(); return; }
                 else if (!b.Enabled && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { SayNo(WhyNoButton(b.Id, Selected)); return; }      // grey: it says why, and it is not the board
             if (Raylib.CheckCollisionPointRec(m, Hud.ObjectiveRect) && BriefAgain()) { Audio.Play("select"); return; }
             if (Raylib.CheckCollisionPointRec(m, Hud.SquadChip)) { PickSquad(); return; }
@@ -5750,7 +5760,7 @@ public partial class Game
                     SelectUnit(c.unit); return;
                 }
 
-            if (_cardClick) return;
+            if (View3D.PointerAt(m) is { } off) { _autoCamManual = true; View3D.Glance(Grid, off.x, off.y); Audio.Play("select"); return; }      // it points out of view: go and look
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
             if (!HoverValid || Hud.StrayClick(m)) return;
             if (SeenUnitAt(HoverX, HoverY) is { Team: Team.Enemy }) Hud.ClickedToFire(m);
@@ -5872,7 +5882,7 @@ public partial class Game
         if (Inp.IsMouseButtonDown(MouseButton.Middle))
         {
             _autoCamManual = true;
-            View3D.DragPan(Grid, Inp.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
+            View3D.EndGlance(); View3D.DragPan(Grid, Inp.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
         }
 
         // Shift+arrows, or the pointer pushed against the edge of a fullscreen window, slides the view.
@@ -5894,7 +5904,7 @@ public partial class Game
         if (slide != Vector2.Zero)
         {
             _autoCamManual = true;
-            View3D.DragPan(Grid, Vector2.Normalize(slide) * (-900f * Inp.GetFrameTime()), View3D.PixelsPerUnit(Cam3D));
+            View3D.EndGlance(); View3D.DragPan(Grid, Vector2.Normalize(slide) * (-900f * Inp.GetFrameTime()), View3D.PixelsPerUnit(Cam3D));
         }
 
         if (Inp.IsKeyPressed(KeyboardKey.C)) ReframeCamera();
@@ -5929,6 +5939,7 @@ public partial class Game
         // The tile cursor is useless off screen, so it carries the view whatever the setting says.
         if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
         { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
+        if (!_autoCamManual) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
         var focus = AutoCamFocus(); if (focus != null) focus = MarchFoe ?? focus;
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
     }
@@ -6022,6 +6033,7 @@ public partial class Game
         if (!SettingsCardPhase(Phase)) return;
         if (Phase == Phase.Barracks && ArmoryMode && !_shopDone && !Paused) return;
         if (Targeting) ClearModes();
+        else if (!Paused && TakeBackStance()) { }
         else if (CancelMarch()) { }
         else if (!Paused && BriefLines != null && Phase == Phase.PlayerTurn && BriefAllowed) BriefLines = null;      // it closes the card in front, not opens another over it
         else { Paused = !Paused; QuitArmed = false; }   // W5: closing the card disarms QUIT
@@ -6165,7 +6177,7 @@ public partial class Game
             case "shove": ArmVerb("shove"); break;
             case "drag": ArmVerb("drag"); break;
             case "vault": ArmVerb("vault"); break;
-            case "ability": DoAbility(); break;
+            case "ability": if (!TakeBackStance()) DoAbility(); break;
             case "verb2": ArmUp(Selected?.Verb2 ?? UpId.None); break;
             case "capstone": ArmUp(Selected?.Capstone ?? UpId.None); break;
             case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
@@ -7199,6 +7211,21 @@ public partial class Game
     /// Suppress debuff is reset — so the pin lasts through the enemy turn it was meant to deny, then expires).
     void ClearPins() { foreach (var e in Enemies) e.Pinned = 0; }
 
+    // ── a stance that is ready and unused can be put away like an aim ──
+    (Unit who, int x, int y, int acts, int left, int ammo, bool lurked) _stance;
+    static bool HasStance(Unit u) => u.Slipstreaming || u.Blitz || u.RunGun || u.Steady;
+    /// Taken this turn by the selected soldier, who has done nothing since.
+    public bool StanceOpen => Selected is { } u && _stance.who == u && HasStance(u) && Phase == Phase.PlayerTurn && (u.X, u.Y, u.ActionsLeft, u.Ammo) == (_stance.x, _stance.y, _stance.left, _stance.ammo);
+    bool TakeBackStance()
+    {
+        if (!StanceOpen || Targeting) return false;
+        var u = Selected;
+        u.Slipstreaming = u.Blitz = u.RunGun = u.Steady = false; u.AbilityCd = 0; u.ActionsLeft = _stance.acts; u.FiredFromConcealment = _stance.lurked;
+        _stance = default;
+        Fx.PopText(u.Pos + new Vector2(0, -34), $"{u.AbilityName} PUT AWAY", Pal.TxtDim, 16f); Audio.Play("select");
+        return true;
+    }
+
     void DoAbility()
     {
         using var _t = Truth();
@@ -7212,7 +7239,7 @@ public partial class Game
         if (u.Ability == AbilityKind.Mark)    { ArmVerb("mark");    return; }
         if (u.Ability == AbilityKind.Grapple) { ArmVerb("grapple"); return; }
         if (u.Ability == AbilityKind.Pin)     { ArmVerb("pin");     return; }
-        var at = u.Pos + new Vector2(0, -34);
+        var at = u.Pos + new Vector2(0, -34); int acts = u.ActionsLeft; bool lurked = u.FiredFromConcealment;
         switch (u.Ability)
         {
             case AbilityKind.RunGun:
@@ -7322,6 +7349,7 @@ public partial class Game
                 break;
         }
         ClearModes();
+        if (HasStance(u)) _stance = (u, u.X, u.Y, acts, u.ActionsLeft, u.Ammo, lurked);
     }
 
     void RequestEndTurn()

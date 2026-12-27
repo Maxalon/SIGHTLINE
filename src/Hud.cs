@@ -1855,19 +1855,21 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
 
         // An armed verb says what it wants, in one line over the bar.
-        if (g.Arming?.Hint is { } hint && u != null)
+        if (u != null && (g.Arming?.Hint?.Invoke(g, u) ?? (g.StanceOpen && !g.AimMode ? StanceHint(u) : null)) is { } hint)
         {
-            string line = hint(g, u) + "    ESC puts it away";
+            string line = hint + "    ESC puts it away";
             var m = Cfg.Measure(line, 14, 1f);
             _barTop -= 30f;
             var box = new Rectangle(bx0 - 8, _barTop, m.X + 24, 24);
             Raylib.DrawRectangleRec(box, Pal.RGBA(8, 12, 17, 225));
-            Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), g.Arming.Ink());
+            Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), g.Arming?.Ink() ?? Pal.Accent);
             Cfg.Text(line, new Vector2(box.X + 12, box.Y + 5), 14, 1f, Pal.Txt);
         }
 
         DrawActionHelp(g);
     }
+
+    static string StanceHint(Unit u) => $"{u.AbilityName}: {u.AbilityDesc}.";
 
     /// Action-bar metrics shared by the sizer and the renderer: the icon gutter width and the
     /// one fixed label size (buttons are sized to fit it, so it never shrinks or ellipsizes).

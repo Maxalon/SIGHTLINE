@@ -9036,6 +9036,8 @@ public partial class Game
                 if (g.Paused) fails.Add("autoplayUpdateOpenedCard");
             }
 
+            PressLegs(fails);       // Game.PressSelfTest.cs
+
             // ---- (E) THE FRONT DOOR — what the first screen SAYS, read at the draw call --------
             // Five contracts, each at all four shipped text sizes, with and without a save:
             //  1. no intro door is drawn without a key hint (DEPLOY SQUAD had none while Enter opened

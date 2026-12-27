@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Raylib_cs;
+
+namespace Sightline;
+
+public partial class Game
+{
+    /// Part of SIGHTLINE_SETTINGSTEST: one press, one effect. Real frames through `Update`, with the input fed as the monkey feeds it.
+    static void PressLegs(List<string> fails)
+    {
+        void Must(bool ok, string what) { if (!ok) fails.Add("press: " + what); }
+        var feed0 = Inp.Feed; var pin0 = Hud.MousePin; double clock = 100; Game g = null; var (w0, h0, t0, cam0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile, Display.AutoCam);
+        void Frame(KeyboardKey? key = null, Vector2? at = null, MouseButton? click = null)
+        {
+            var f = new Inp.Frame { Dt = 1f / 60f, Time = clock += 1.0 / 60, Mouse = at ?? new Vector2(640, 400) };
+            if (key is { } k) { f.Pressed.Add(k); f.Keys.Enqueue((int)k); }
+            if (click is { } b) { f.Clicked.Add(b); f.Held.Add(b); }
+            Inp.Feed = f; Hud.MousePin = f.Mouse; g.Update(f.Dt);
+        }
+        string Now() => string.Join(" ", g.Players.Select(p => $"{p.X},{p.Y},{p.ActionsLeft},{p.OnOverwatch},{p.AbilityCd}")) + $" {g.Phase} {g._orders.Count} {g.Paused} {g.Targeting} {g.EndTurnArmed} {View3D.Zoom:0.00} {g.Players.IndexOf(g.Selected)}";
+        void Quiet() { for (int i = 0; i < 400 && g._anims.Count > 0; i++) Frame(); }
+        try
+        {
+            Display.AutoCam = false;
+            // ── the briefing ──
+            g = new Game { NoPersist = true }; g.StartMission(1); g.CalloutText = null; g.BannerTimer = 0; Frame(); Quiet();
+            foreach (var k in new[] { KeyboardKey.Space, KeyboardKey.Enter, KeyboardKey.Tab, KeyboardKey.Escape, KeyboardKey.One, KeyboardKey.Two, KeyboardKey.Three, KeyboardKey.C, KeyboardKey.I })
+            {
+                g.BriefAgain(); View3D.Zoom = 1.3f; Frame(); var was = Now(); Must(g.BriefLines != null, $"{k}: no card to close");
+                Frame(k); Must(g.BriefLines == null, $"{k} leaves the briefing up"); Must(Now() == was, $"{k} closed the briefing and did more: {was} > {Now()}");
+            }
+            foreach (var (b, at) in new[] { (MouseButton.Left, new Vector2(700, 300)), (MouseButton.Left, new Vector2(Hud.EndTurnRect.X + 5, Hud.EndTurnRect.Y + 5)), (MouseButton.Right, new Vector2(700, 300)) })
+            {
+                g.BriefAgain(); Frame(at: at); var was = Now(); Frame(at: at, click: b);
+                Must(g.BriefLines == null && Now() == was, $"a {b} click at {at} closed the briefing and did more");
+            }
+            g.BriefAgain(); Frame(KeyboardKey.LeftShift); Must(g.BriefLines != null, "SHIFT closed the briefing"); Frame(KeyboardKey.Space); View3D.ResetCamera();
+            Frame(KeyboardKey.Escape); Must(g.Paused, "the next Escape does not open the card"); Frame(KeyboardKey.Escape); Must(!g.Paused, "nor close it");
+
+            // ── a stance put away ──
+            var u = g.Players.First(p => p.Cls == "RANGER"); u.Rank = Math.Max(u.Rank, 1); u.AbilityCd = 0; g.SelectUnit(u); Must(u.Ability == AbilityKind.Slipstream, "no ranger with SLIPSTREAM");
+            void Stance() { Frame(KeyboardKey.Five); Must(u.Slipstreaming && u.AbilityCd > 0 && g.StanceOpen, "[5] does not ready SLIPSTREAM"); }
+            void Away(string how) { Must(!u.Slipstreaming && u.AbilityCd == 0 && !g.Paused, $"{how} does not put SLIPSTREAM away"); g.Paused = false; }
+            Stance(); Frame(KeyboardKey.Escape); Away("Escape"); Stance(); Frame(click: MouseButton.Right); Away("a right click"); Stance(); Frame(KeyboardKey.Five); Away("[5] again");
+            Frame(KeyboardKey.Escape); Must(g.Paused, "with nothing in hand Escape does not open the card"); Frame(KeyboardKey.Escape);
+            Stance(); u.ActionsLeft--; Frame(KeyboardKey.Escape); Must(u.Slipstreaming && u.AbilityCd > 0, "a stance is given back after an action"); g.Paused = false; u.Slipstreaming = false;
+            foreach (var spec in new[] { Spec.Phantom }) { u.Spec = spec; u.AbilityCd = 0; u.ActionsLeft = 2; bool was = u.FiredFromConcealment; Stance(); Must(u.FiredFromConcealment, "PHANTOM is not staged"); Frame(KeyboardKey.Escape); Must(u.FiredFromConcealment == was, "PHANTOM keeps the ambush of a stance put away"); }
+
+            // ── a pointer to something out of view ──
+            Cfg.SetBoard(40, 24, Cfg.HomeTile); g = new Game { NoPersist = true }; g.StartMission(3); g.BriefLines = null; g.CalloutText = null; Frame(); Quiet();
+            u = g.Selected = g.Players.First(p => p.CanAct); View3D.Zoom = 2.4f; View3D.Pan = new Vector2(u.WX + 0.5f, u.Y + 0.5f) - new Vector2(g.Grid.W, g.Grid.H) * 0.5f; View3D.ClampPan(g.Grid);
+            // a place far off, pointed at from the middle of the picture, over ground the soldier could walk to
+            var spot = new Vector2(640, 400); int far = u.WX < g.Grid.W / 2 ? g.Grid.W - 2 : 1; View3D.StagePointer(new Rectangle(spot.X - 40, spot.Y - 20, 80, 40), far, 12);
+            var pan = View3D.Pan; var before = Now(); Frame(at: spot); Must(!g.HoverValid && g.PathPreview.Count == 0, "the board under a pointer is still aimed at");
+            Frame(at: spot, click: MouseButton.Left); Must(Now().Split(' ')[..^2].SequenceEqual(before.Split(' ')[..^2]) && g._anims.Count == 0, "a click on a pointer gave an order");
+            View3D.StagePointer(null, 0, 0); for (int i = 0; i < 240; i++) Frame(at: spot);
+            var seen = View3D.TilePoint(g, far, 12); Must(View3D.Pan != pan && seen.X is > 100 and < 1180 && seen.Y is > 80 and < 720, $"the camera did not go where the pointer points: {seen}"); Must(!View3D.Glancing, "the camera never comes to rest");
+        }
+        finally { Inp.Feed = feed0; Hud.MousePin = pin0; View3D.StagePointer(null, 0, 0); View3D.ResetCamera(); Cfg.SetBoard(w0, h0, t0); Display.AutoCam = cam0; }
+    }
+}
