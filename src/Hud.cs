@@ -2426,7 +2426,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "shove": return "Shove an adjacent enemy 1 tile back (breaks its overwatch + exposes it). Blocked = collision damage. 1 action, won't end your turn, once/turn.";
             case "stabilize" when Game.Carry:
                 return g?.Selected?.Carrying != null
-                    ? "Set them down on a free tile beside you. Free. They stay stable. BOARD takes you both out."
+                    ? "Set them down on the marked tile beside you. Free. They stay stable. BOARD takes you both out."
                     : "Pick up a DOWNED squadmate beside you. The bleeding stops and nothing can hurt them while you carry them - but you move at half speed and cannot attack. 1 action. [E] again sets them down.";
             case "stabilize": return "Stop an adjacent DOWNED soldier's bleed-out - the timer freezes and they hold on (still down: drag them, or win the field and they recover). A corpsman's PATCH gets them back up. 1 action, won't end your turn.";
             case "drag": return "Pull an adjacent ally 1 tile toward you (saves wounded, carries the downed, speeds the march to evac). 1 action, won't end your turn, once/turn.";
@@ -2903,7 +2903,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var tm = Cfg.Measure(g.BannerText, fs, 1f);
         var sm = hasSub ? Cfg.Measure(g.BannerSub, 14, 1f) : Vector2.Zero;
         float w = MathF.Max(260f, MathF.Max(tm.X, sm.X) + 56f), h = tm.Y + 16f + (hasSub ? sm.Y + 4f : 0f);
-        float x = MathF.Round((Cfg.ScreenW - w) * 0.5f), y = MathF.Round(Cfg.HudTopInset + 12f - (1f - a) * 10f);
+        float x = MathF.Round((Cfg.ScreenW - w) * 0.5f), y = MathF.Round(MathF.Max(Cfg.HudTopInset + 12f, _marchNoteEnd > 0f ? _marchNoteEnd + 16f : 0f) - (1f - a) * 10f);      // under the march's note, which stays
         Cards.Add(new Rectangle(x, y, w, h));
         Raylib.DrawRectangleRec(new Rectangle(x, y, w, h), Raylib.Fade(Pal.RGBA(8, 12, 17), a * 0.92f));
         Raylib.DrawRectangleRec(new Rectangle(x, y + h - 2f, w, 2f), Raylib.Fade(c, a));

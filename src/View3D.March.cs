@@ -88,6 +88,7 @@ public static partial class View3D
 public static partial class Hud
 {
     public static Rectangle SquadChip;
+    static float _marchNoteEnd;              // the line under the note, 0 without one: a banner starts there
 
     /// WHOLE SQUAD, under the soldiers it stands for.
     static void DrawSquadChip(Game g)
@@ -106,10 +107,11 @@ public static partial class Hud
     /// Why the march stopped, or that it has arrived: under the top bar until the turn is over.
     static void DrawMarchNote(Game g)
     {
+        _marchNoteEnd = 0f;
         if (g.MarchNote is not { } s || g.Phase != Phase.PlayerTurn) return;
         float w = Cfg.Measure(s, 14, 1f).X + 28; var ink = g.MarchNoteBad ? Pal.Suspect : Pal.Friend;
         var r = new Rectangle(MathF.Round((Cfg.ScreenW - w) / 2), Cfg.HudTopInset + 6, w, 26);
-        Cards.Add(r);
+        Cards.Add(r); _marchNoteEnd = r.Y + r.Height;
         Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 235)); Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(ink, 0.8f));
         Cfg.Text(s, new Vector2(r.X + 14, r.Y + 6), 14, 1f, ink);
     }
