@@ -10,8 +10,6 @@ public static class Bosses
     public static bool Nerve = true;                // SIGHTLINE_BOSSNERVE=0: it runs with its pod
     public static int Floor = 3;                    // SIGHTLINE_BOSSFLOOR=damage; 0: armor takes its hits down to 1
 
-    public static int MidHp = 5;                    // SIGHTLINE_MIDBOSSHP=points a mid-boss has on top of its 14 and 2 a tier
-
     public static bool Is(Unit u) => u is { Team: Team.Enemy, Cls: "ELITE" };
     public static bool Steady(Unit u) => Nerve && Is(u);
     /// The least a hit of `a` for `raw` leaves after the target's armor.
