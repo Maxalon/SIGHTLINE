@@ -99,7 +99,8 @@ public static class MissionState
         (typeof(Heights), "lever", "Enabled OneFloor"),
         (typeof(Storeys), "lever", "Enabled Act2 Tower Opening LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit FallKills RelayAtLadder BothGuarded GuardFellBack ThrowsNeedLine"),
         (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
-        (typeof(Wounds), "lever", "Stay Share HeatShare HpCap"),
+        (typeof(Wounds), "lever", "Stay Share HeatShare HpCap DownStays"),
+        (typeof(Bosses), "lever", "Nerve Floor"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir SnapSecond _slot"),
         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
@@ -123,7 +124,7 @@ public static class MissionState
     static readonly (string Why, string Names)[] Outside =
     {
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
-        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele Crash Ship"),
+        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele BossTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
         ("where the mouse and the keys come from", "Inp Monkey"),
         ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),

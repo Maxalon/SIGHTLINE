@@ -16,7 +16,17 @@ public static class Wounds
     public static int Share = 20;                   // SIGHTLINE_TREATSHARE=percent; 0: the medkit costs 6, whatever it cures
     public static int HeatShare = 50;               // SIGHTLINE_TREATHEAT=percent of the heat bonus that counts as pay for that price
     public static int HpCap = 50;                   // SIGHTLINE_WOUNDHP=percent of their HP a wounded soldier can bring to a mission; 0: all of it
+    public static bool DownStays = true;            // SIGHTLINE_DOWNSTAYS=0: whoever is stood up in the field and comes home above half HP has no wound, and a FIELD SURGEON takes any wound away
     public const int Rest = 2, Down = 3;
+
+    /// FIELD SURGEON: a patch does for a wound what a mission of rest does, once a mission for each wound. For somebody who went down today
+    /// the wound is only counted at the debrief, and there it is so much lighter.
+    public static void Ease(Unit u)
+    {
+        if (!DownStays) { u.Wound = 0; return; }
+        if (!u.Eased) u.Wound = Math.Max(0, u.Wound - Rest);
+        u.Eased = true;
+    }
 
     /// What one step of a wound costs to treat now. The pay is the plain node's: depth and heat, no premium.
     public static int Step(Run run) => run == null ? 0 : (int)MathF.Round((Run.BaseIntel(Math.Max(1, run.Mission)) + Heat.IntelBonus(run.HeatLevel) * HeatShare / 100f) * Share / 100f);

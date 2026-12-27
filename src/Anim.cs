@@ -439,7 +439,7 @@ public class ShotAnim : Anim
         Audio.Play(Res.Hit ? (Res.Crit ? "crit" : "hit") : "miss", 0.05f, Util.Clamp(D.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
         // balance telemetry (no-op unless Stats.Enabled): one record per resolved shot, here
         // where the ShotResult is final. dmg counts only when the round connects.
-        g.TeleShot(A, D); g.FtShot(A, D, Res.Hit, Res.Damage); LineTele.Shot(A, D, Res.Hit, Res.Damage);
+        g.TeleShot(A, D); g.FtShot(A, D, Res.Hit, Res.Damage); LineTele.Shot(A, D, Res.Hit, Res.Damage); BossTele.Shot(A, D, Res.Hit, Res.Damage);
         Stats.RecordShot(A.Cls, (int)A.Team, Res.Hit, Res.Crit, Res.Graze, Res.Hit ? Res.Damage : 0);
         A.Recoil = -dir * (A.Weapon.Kind == WeaponKind.Shotgun ? 9f : 6f); // kick back
         A.RecoilAnim = A.Weapon.Kind == WeaponKind.Shotgun ? 1f : 0.8f;    // fire-recoil POSE: body rocks back along -Facing (Renderer); decays in Game.Update
@@ -779,11 +779,12 @@ public class GrenadeAnim : Anim
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             if (g.WardStops(u)) continue;
             int dmg = Util.RandInt(3, 5);
-            dmg = Combat.HardenedReduce(u, dmg, crit: false);   // tank: -1 (a blast can't "crit")
+            dmg = Math.Max(Bosses.Least(Thrower, dmg), Combat.HardenedReduce(u, dmg, crit: false));   // tank: -1 (a blast can't "crit")
             // fragile-unit floor (mirrors Combat.Resolve): a FULL-HP player/VIP can't be deleted
             // from full by a single blast -- it's left at 1 HP. Softens the worst grenade feel-bad
             // (losing a soldier/VIP from full to one frag); enemies are not protected.
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);
+            BossTele.Blast(Thrower, u, dmg);
             dmg = g.WardHolds(u, dmg); u.Hp -= dmg;
             g.XpTouch(Thrower, u);
             u.Flash = 1f;

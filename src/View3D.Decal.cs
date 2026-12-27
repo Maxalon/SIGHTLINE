@@ -31,6 +31,7 @@ public static partial class View3D
         int savedPx = DecalProbeX, savedPy = DecalProbeY;
         float aspect = (float)Cfg.ScreenW / Cfg.ScreenH;
 
+        Util.Reseed(3434);                 // the same board every time
         var game = new Game { NoPersist = true };
         game.StartMission(1);
         var grid = game.Grid;
@@ -38,9 +39,7 @@ public static partial class View3D
         // mission generator happened to roll can mask a failure or fake a pass.
         for (int x = 0; x < grid.W; x++)
             for (int y = 0; y < grid.H; y++) { grid.Tiles[x, y] = TileType.Floor; grid.Height[x, y] = 0; }
-        if (grid.Ground != null)
-            for (int x = 0; x < grid.W; x++)
-                for (int y = 0; y < grid.H; y++) grid.Ground[x, y] = GroundKind.None;
+        grid.ClearGround(); grid.ClearLevels(); grid.ClearEdges(); grid.ClearHazards(); grid.ClearSmoke();      // a wall before the probe hides it, a ramp under it moves it
 
         const int PX = 5, PY = 4;          // asymmetric in BOTH axes: a v-flip or a u/v swap moves it
 
@@ -104,7 +103,7 @@ public static partial class View3D
                 var want = ToScreen(TileWorld(PX, PY, DecalLiftPublic), MakeCamera(grid, aspect));
                 float off = Vector2.Distance(flat.centroid, want);
                 if (off > 4f)
-                    fails.Add($"(B) the sheet landed at {flat.centroid.X:0},{flat.centroid.Y:0}; tile {PX},{PY} projects to {want.X:0},{want.Y:0} ({off:0.0}px out)");
+                    fails.Add($"(B) the sheet landed at {flat.centroid.X:0},{flat.centroid.Y:0}; tile {PX},{PY} projects to {want.X:0},{want.Y:0} ({off:0.0}px out, {flat.count} px)");
                 // and it is CONFINED to that tile: nothing outside the tile's own projected box.
                 var c0 = ToScreen(new Vector3(PX, DecalLiftPublic, PY), MakeCamera(grid, aspect));
                 var c1 = ToScreen(new Vector3(PX + 1, DecalLiftPublic, PY + 1), MakeCamera(grid, aspect));
