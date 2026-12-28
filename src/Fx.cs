@@ -11,6 +11,7 @@ public class Particle
     public float Life, MaxLife, Size, Drag;
     public Color Color;
     public bool Spark; // line-shaped vs dot
+    public float Z, Vz;    // board pixels above the plane the layer lies on, and the way it is going
 }
 
 public class FloatText
@@ -26,6 +27,12 @@ public class FloatText
     public void Forget() { Told = Told.New; Count = 1; Off = default; }
 }
 public enum Told { New, Said, Dropped }
+
+/// An event with a volume: a blast of `R` tiles, or somebody who falls. View3D.Impact draws it.
+public class FxVolume
+{
+    public Vector2 Pos; public float Life, MaxLife, R; public Color Color; public bool Fall, Hostile;
+}
 
 /// A transient additive "light": a soft radial glow disc that flares bright then decays
 /// over a short life (~0.12s). Drawn additively so overlaps build up and the post-FX
@@ -101,6 +108,7 @@ public class Fx
     public List<Streak> Streaks = new();
     public List<Reticle> Reticles = new();
     public List<FxLight> Lights = new();
+    public List<FxVolume> Volumes = new();
 
     public float Shake;
     public bool ShakeOn = true;     // settings toggle
@@ -137,7 +145,11 @@ public class Fx
             if (p.Life <= 0) { Particles.RemoveAt(i); continue; }
             p.Pos += p.Vel * dt;
             p.Vel *= 1f - p.Drag * dt;
+            if (p.Vz == 0f && p.Z == 0f) continue;
+            p.Z += p.Vz * dt; p.Vz -= Gravity * dt;
+            if (p.Z < Ground) { p.Z = Ground; p.Vz = 0f; }
         }
+        for (int i = Volumes.Count - 1; i >= 0; i--) { Volumes[i].Life -= dt; if (Volumes[i].Life <= 0) Volumes.RemoveAt(i); }
         for (int i = Texts.Count - 1; i >= 0; i--)
         {
             var t = Texts[i];
@@ -192,8 +204,36 @@ public class Fx
                 Drag = spark ? 6f : 3f,
                 Color = col,
                 Spark = spark,
+                Vz = s * (0.25f + 0.75f * (a * 7f % 1f)),
             });
         }
+    }
+
+    /// What is thrown comes down: to the floor, which is this far under the plane of the layer.
+    const float Gravity = 620f; static float Ground => -View3D.FxPlaneY * Cfg.Tile;
+
+    /// A blast at a place. `tiles` is the radius the rules use.
+    public void Blast(Vector2 at, Color col, float tiles, float life = 0.62f) => Volumes.Add(new FxVolume { Pos = at, Color = col, R = tiles, Life = life, MaxLife = life });
+    /// Somebody fell here. Not for a hostile out of sight.
+    public void Fall(Vector2 at, Color col, bool hostile, float life = 0.75f)
+    {
+        if (!Fogged(at)) Volumes.Add(new FxVolume { Pos = at, Color = col, Fall = true, Hostile = hostile, Life = life, MaxLife = life });
+    }
+
+    /// A glow without a rim, for everything here that is light and not a thing.
+    static void Soft(Vector2 at, float r, Color c)
+    {
+        if (c.A == 0) return;
+        Rlgl.Begin(DrawMode.Triangles);
+        const int N = 20;
+        for (int i = 0; i < N; i++)
+        {
+            float a = i * MathF.Tau / N, b = (i + 1) * MathF.Tau / N;
+            Rlgl.Color4ub(c.R, c.G, c.B, c.A); Rlgl.Vertex2f(at.X, at.Y);
+            Rlgl.Color4ub(c.R, c.G, c.B, 0); Rlgl.Vertex2f(at.X + MathF.Cos(b) * r, at.Y + MathF.Sin(b) * r);
+            Rlgl.Vertex2f(at.X + MathF.Cos(a) * r, at.Y + MathF.Sin(a) * r);
+        }
+        Rlgl.End();
     }
 
     public void Muzzle(Vector2 at, Vector2 dir, Color col)
@@ -286,7 +326,7 @@ public class Fx
             Particles.Add(new Particle
             {
                 Pos = at + n * Util.FxRandRange(0f, 6f),
-                Vel = d * speed * (0.45f + Util.FxRandF() * 1.1f),
+                Vel = d * speed * (0.45f + Util.FxRandF() * 1.1f), Vz = speed * (0.15f + 0.55f * (MathF.Abs(a) * 11f % 1f)),
                 Life = Util.FxRandRange(0.18f, 0.42f),
                 MaxLife = 0.42f,
                 Size = size * (0.55f + Util.FxRandF() * 0.9f),
@@ -477,10 +517,8 @@ public class Fx
                 float env = age < 0.25f ? age / 0.25f : k / 0.75f;  // ramp in fast, fade out
                 float a = l.Peak * Util.Clamp(env, 0f, 1f);
                 if (a <= 0.01f) continue;
-                Raylib.DrawCircleV(at, l.Radius * 1.8f, Raylib.Fade(l.Color, a * 0.30f));
-                Raylib.DrawCircleV(at, l.Radius,        Raylib.Fade(l.Color, a * 0.65f));
-                Raylib.DrawCircleV(at, l.Radius * 0.45f,
-                                   Raylib.Fade(Pal.RGBA(255, 252, 245), a * 0.9f));
+                Soft(at, l.Radius * 1.8f, Raylib.Fade(l.Color, a * 0.70f));
+                Soft(at, l.Radius * 0.6f, Raylib.Fade(Pal.RGBA(255, 252, 245), a * 0.7f));
             }
             Raylib.EndBlendMode();
         }
@@ -495,10 +533,8 @@ public class Fx
             if (r.Thick <= 0f)
             {
                 // impact flash: soft halo + hot white-ish core, both shrinking & fading
-                Raylib.DrawCircleV(at, rad * 1.7f, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.30f));
-                Raylib.DrawCircleV(at, rad, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.8f));
-                Raylib.DrawCircleV(at, rad * 0.5f,
-                                   Raylib.Fade(Pal.RGBA(255, 252, 245), k * r.CoreAlpha));
+                Soft(at, rad * 1.5f, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.65f));
+                Soft(at, rad * 0.6f, Raylib.Fade(Pal.RGBA(255, 252, 245), k * r.CoreAlpha * 0.8f));
             }
             else
             {
@@ -527,12 +563,12 @@ public class Fx
 
         foreach (var p in Particles)
         {
-            var at = p.Pos + View3D.Lift(p.Pos);
+            var at = p.Pos + View3D.Lift(p.Pos) + (p.Z == 0f ? Vector2.Zero : View3D.Rise(p.Z));
             float k = Util.Clamp(p.Life / p.MaxLife, 0f, 1f);
             var c = Raylib.Fade(p.Color, k);
             if (p.Spark)
             {
-                Vector2 tail = at - Vector2.Normalize(p.Vel + new Vector2(0.001f, 0)) * p.Size * 2.5f;
+                Vector2 tail = at - Vector2.Normalize(p.Vel + View3D.Rise(p.Vz) + new Vector2(0.001f, 0)) * p.Size * 2.5f;
                 Raylib.DrawLineEx(tail, at, MathF.Max(1f, p.Size * 0.6f), c);
                 // bright soft head: a faint halo + a hot white-ish core at the leading point so a
                 // dense burst (crit) glows noticeably hotter than a sparse one (graze) — the count
@@ -547,8 +583,7 @@ public class Fx
                 // Reads as a glowing ember rather than a hard opaque disc; cost is one extra
                 // DrawCircleV per non-spark particle — negligible given typical counts.
                 float coreR = p.Size * k;
-                Raylib.DrawCircleV(at, coreR * 2.2f, Raylib.Fade(p.Color, k * 0.22f));
-                Raylib.DrawCircleV(at, coreR, c);
+                Soft(at, coreR * 2.4f, Raylib.Fade(p.Color, k * 0.55f));
             }
         }
 

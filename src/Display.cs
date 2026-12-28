@@ -133,8 +133,12 @@ void main() {
     // P1: the gaussian conserves energy across a ~10px full-res radius instead of concentrating
     // it in a 5px ring, so the PEAK off a small source is lower — the amounts are scaled up to
     // land the resting halo where W5 tuned it. Knee untouched, so what blooms is unchanged.
-    float bloomAmt = 1.45 + uBloom * 4.30;    // restrained baseline halo + a big reactive spike
+    float bloomAmt = 1.45 + uBloom * 2.60;    // restrained baseline halo + a big reactive spike
     vec3 withBloom = base + glow * bloomAmt;
+    // on the spike only: what would burn out to white is pulled back to its own colour, so an orange blast is orange
+    // and the marker in it can still be read
+    float hottest = max(withBloom.r, max(withBloom.g, withBloom.b));
+    withBloom = mix(withBloom, withBloom / max(hottest, 1.0), 0.80 * clamp(uBloom * 2.5, 0.0, 1.0));
 
     // --- colour grade: saturation + contrast + per-biome tint ---
     // 1) biome tint (uGrade is near 1.0); amplify its deviation from neutral so missions

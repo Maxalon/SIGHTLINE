@@ -21881,3 +21881,19 @@ The dull parts of "ACT 2 BY HAND", counted first; all three were true. Details a
 
 Difficulty: heat 0 +5.6 (-0.6 to 11.8, n 320). Heat 4 first -6.9 (-13.8 to 0.0, n 320), then on fresh slots with 640 pairs -1.4 +-4.8: no change worth paying for.
 Measured with the planner bot only, not played by hand.
+
+## EIGHT PLACES, NOT EIGHT COLOURS (2026-12-28)
+
+A critique of 28 player-view scenes found: eight biomes told apart by hue alone, props that look alike, blasts as a flat white blob, floors below as bright as the
+one being played, and threatened ground as a red chequerboard louder than the hostiles. Units, selection, smoke, fire and the HUD were good and stay.
+
+- **A ground and a wall face per biome** (`src/View3D.Ground.cs`): deck plates, wind ripples, ice cracks, height lines, broken paving, a triangle lattice, traces,
+  cooled crust. One drawing across the board from `Util.Hash3` and the board's size alone, drawn on scanned tiles only. Seven new props (`tools/props/kit.py`).
+- **Impacts with height** (`src/View3D.Impact.cs`): a blast is a dome at its true radius with a wave over scanned ground; whoever falls comes apart in slices; sparks
+  and thrown things go up, not north. A blast still shows to everybody (it is at a PLACE), a fall only where it can be seen.
+- **No more white-out.** A struck marker was painted 80% white and the glow then tripled on a hit, so for ten frames nobody could see who was hit. Now it keeps its
+  colour under a white rim, and during the spike the shader pulls what would burn out back to its own hue (`Display`, only while `uBloom` is up).
+- **Depth:** floors below the one in view step back, walls fade to the foot, cover stands in a dark patch. Threat is one wash.
+
+Cost, counted by Mesa (`GALLIUM_HUD="ia-vertices,ps-invocations"` with `GALLIUM_HUD_DUMP_DIR`: exact under llvmpipe, better than timing): vertices -17 to +4%, kill +6%,
+shaded pixels up to +4%. Campaign results on four seeds are identical. `SIGHTLINE_STAGE` has `frag`, `kill`, `hit`. Not seen: a real GPU, motion at full speed.

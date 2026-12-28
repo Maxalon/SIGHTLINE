@@ -32,6 +32,7 @@ public partial class Game
     ///   leave      an EVAC: one aboard, one in the zone, the others far from it
     ///   midtip fintip   the map, the pointer on a node with a mid-boss, or on the last one    finshop   the shop before that one    scan   that card    bought   the shop after a purchase
     ///   noroom     a bonus perk nobody but two can take                  told   the barracks after an event
+    ///   frag kill hit      from frame 720 (film it with SIGHTLINE_SHOTSEQ): one at the nearest hostile in sight, or a shot that drops or wounds it
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -178,6 +179,15 @@ public partial class Game
                 if (s is "bosshalf" or "bossback") b.Hp = Bosses.Mark(b) + 7;
                 if (s == "bossback") { b.Aim = 200; _stageLate = () => Enqueue(new ShotAnim(squad[0], b, new ShotResult { Hit = true, Damage = 12, Odds = Combat.ComputeOdds(Grid, squad[0], b) }), Team.Player); }
                 BriefLines = null; BriefTimer = 0f; _stageHover = b; break;
+            }
+            case "frag": case "kill": case "hit":
+            {
+                View3D.Observe(this);
+                if (Enemies.Where(e => e.Alive && Vision.Shows(e)).OrderBy(e => Util.TileDist(e.X, e.Y, c.X, c.Y)).FirstOrDefault() is not { } foe) { Console.WriteLine("STAGE nobody in sight"); break; }
+                int dmg = s == "kill" ? foe.Hp : 1;
+                _stageLate = s == "frag" ? () => Enqueue(new GrenadeAnim(squad[0], foe.X, foe.Y), Team.Player)
+                    : () => Enqueue(new ShotAnim(squad[0], foe, new ShotResult { Hit = true, Damage = dmg, Odds = Combat.ComputeOdds(Grid, squad[0], foe) }), Team.Player);
+                break;
             }
             case "hover":
                 if (Enemies.Where(e => e.Alive && Vision.Shows(e)).OrderBy(e => CanTarget(squad[0], e)).FirstOrDefault() is { } h) _stageHover = h;

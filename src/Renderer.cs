@@ -385,10 +385,11 @@ public static partial class Renderer
                 // case — a single covered gun at poor odds — is still fully reported by the hover
                 // card, so nothing is hidden from a player who asks; it is only kept off the board.
                 if (!c.Exposed && c.Guns < 2 && c.BestHit < 50) continue;
-                // One plate per dangerous tile, hotter the harder the best gun shoots. The count and the
-                // odds are on the hover card; on the board this only has to say "not there".
+                // A wash over the dangerous ground, hotter the harder the best gun shoots. The count and the
+                // odds are on the hover card; on the board this only has to say "not there". It is edge to edge: a
+                // plate a tile made a chequerboard of sixty, louder than the hostiles it is about.
                 float heat = Util.Clamp((c.BestHit - 15) / 65f, 0f, 1f);   // ~15% -> floor, ~80%+ -> full
-                Raylib.DrawRectangleRec(new Rectangle(r.X + 5, r.Y + 5, r.Width - 10, r.Height - 10), Raylib.Fade(Pal.Foe, 0.04f + 0.17f * heat));
+                Raylib.DrawRectangleRec(r, Raylib.Fade(Pal.Foe, 0.03f + 0.13f * heat));
             }
     }
 
@@ -779,6 +780,7 @@ public static partial class Renderer
         foreach (var s in g.Scorches)
         {
             float k = Util.Clamp(s.Life / s.MaxLife, 0f, 1f);    // 1 at birth -> 0 at death
+            k *= Util.Clamp((1f - k) * 7f, 0f, 1f);              // it is there when the flash is over, not under it
             float spread = Util.Lerp(0.6f, 1f, 1f - k);          // the burn settles/spreads slightly as it ages
             // dark charred core (flattened to read as on-the-ground)
             float rx = 16f * spread, ry = 7f * spread;

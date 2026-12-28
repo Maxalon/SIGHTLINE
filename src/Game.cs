@@ -2537,7 +2537,7 @@ public partial class Game
         // guards on Alive, so dead units left in the list are harmless. RefreshCombatRoster() re-snaps it
         // when the roster grows mid-mission (Defend reinforcement waves).
         RefreshCombatRoster();
-        Fx.Particles.Clear();
+        Fx.Particles.Clear(); Fx.Volumes.Clear();
         Fx.Texts.Clear();
         _anims.Clear();
         HitStop = 0;
@@ -3896,10 +3896,11 @@ public partial class Game
         Color c = d.Team == Team.Player ? Pal.Friend : Pal.Foe;
         // team-colored SHATTER: an expanding ring + a radial spark spray + ember clouds, so a
         // kill reads as a figure breaking apart (not a vanish). Tuned to the existing juice scale.
-        Fx.Shockwave(d.Pos, c, 8f, 38f, 4f, 0.85f, 0.34f);
+        Fx.Fall(d.Pos, c, d.Team == Team.Enemy);
+        Fx.Shockwave(d.Pos, c, 8f, 38f, 2.5f, 0.45f, 0.34f);
         Fx.DirSparks(d.Pos, new Vector2(0, -1f), c, 18, 300f, MathF.PI, 3.5f);   // full-circle spray (spread=PI)
         Fx.Burst(d.Pos, c, 30, 280f, 0.7f, 4f, true);
-        Fx.Burst(d.Pos, Pal.RGBA(20, 25, 33), 16, 150f, 0.8f, 5f);
+        Fx.Burst(d.Pos, Pal.Mix(c, Pal.Bg, 0.45f), 16, 150f, 0.8f, 3f);
         // lingering scorch decal on the tile (drawn under units, fades over ScorchLife)
         AddScorch(d.Pos + new Vector2((d.X - d.WX) * Cfg.Tile, 0f), c);      // on its own floor's page of the sheet
         // FUL-7 vocabulary honesty: a soldier's true death pops "KIA" (DOWN now means the
@@ -4407,8 +4408,7 @@ public partial class Game
         float blastR = (SiegeRadius + 0.5f) * Cfg.Tile;
         Fx.PlaceFx++;
         Fx.Burst(center, Pal.RGBA(255, 140, 90), 38, 360f, 0.6f, 5f, true);
-        Fx.Shockwave(center, Pal.RGBA(255, 180, 130), 10f, blastR, 5f, 0.95f, 0.30f);
-        Fx.Impact(center, Pal.RGBA(255, 130, 70), blastR * 0.5f, 0.95f, 0.16f);
+        Fx.Blast(center, Pal.RGBA(255, 160, 100), blastR / Cfg.Tile, 0.66f);
         Fx.PlaceFx--;
 
         var wokePods = new HashSet<int>();
@@ -4452,12 +4452,10 @@ public partial class Game
 
         Audio.Cue(Audio.GameEvent.Explosion, panX: Util.Clamp(center.X / (float)Cfg.ScreenW, 0f, 1f));   // THE BEAT: a real explosion cue (was "crit"+"death")
         Fx.AddShake(14f); AddHitStop(0.06f); AddZoomPunch(0.07f); AddBloom(0.5f);
-        float blastR = (BarrelRadius + 0.5f) * Cfg.Tile;
         Fx.PlaceFx++;
         Fx.Burst(center, Pal.RGBA(255, 170, 70), 40, 380f, 0.6f, 5f, true);
         Fx.Burst(center, Pal.RGBA(120, 70, 40), 22, 210f, 0.85f, 5f);
-        Fx.Shockwave(center, Pal.RGBA(255, 210, 150), 10f, blastR, 5f, 0.95f, 0.30f);
-        Fx.Impact(center, Pal.RGBA(255, 150, 60), blastR * 0.5f, 0.95f, 0.16f);
+        Fx.Blast(center, GrenadeAnim.BlastInk, BarrelRadius + 0.5f, 0.70f);
         Fx.PlaceFx--;
 
         // cover demolition + lay fire on the floor tiles in the blast

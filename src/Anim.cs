@@ -704,6 +704,7 @@ public class GrenadeAnim : Anim
     public Unit Thrower;
     public int Tx, Ty;
     public const int Radius = 1;
+    public static readonly Color BlastInk = Pal.RGBA(255, 186, 96);
     const float Flight = 0.5f;
     const float Total = 0.78f;
     float _t;
@@ -733,7 +734,7 @@ public class GrenadeAnim : Anim
         Audio.Play(Audio.CueFor(Audio.GameEvent.Explosion), 0f, pan);   // THE BEAT: a real explosion cue (was "crit"+"death" stacked)
         // a brief additive flash of LIGHT at the detonation core (the bloom haloes it)
         g.Fx.PlaceFx++;   // the blast is at a PLACE: it shows whoever is standing in it
-        g.Fx.Flash(_to, Pal.RGBA(255, 226, 180), (Radius + 0.5f) * Cfg.Tile * 0.5f, 0.16f, 0.6f);
+        g.Fx.Blast(_to, BlastInk, Radius + 0.5f);
         g.Fx.AddShake(12f);
         g.AddHitStop(0.07f);
         g.AddZoomPunch(0.06f);
@@ -744,13 +745,9 @@ public class GrenadeAnim : Anim
         // the frag the smallest of the three, which is what its damage and radius already say.
         // Gated by SIGHTLINE_JUICETEST leg (c) `blastNoBloom`. Presentation only (post-FX).
         g.AddBloom(0.35f);
-        g.Fx.Burst(_to, Pal.Accent, 36, 360f, 0.6f, 4.5f, true);
-        g.Fx.Burst(_to, Pal.RGBA(120, 90, 60), 22, 200f, 0.8f, 5f);
+        g.Fx.Burst(_to, BlastInk, 26, 360f, 0.6f, 3f, true);
+        g.Fx.Burst(_to, Pal.RGBA(120, 90, 60), 14, 200f, 0.8f, 5f);
 
-        // expanding shockwave sized to the blast radius + a bright impact flash at the core
-        float blastR = (Radius + 0.5f) * Cfg.Tile;
-        g.Fx.Shockwave(_to, Pal.RGBA(255, 226, 180), 10f, blastR, 5f, 0.95f, 0.30f);
-        g.Fx.Impact(_to, Pal.Accent, blastR * 0.42f, 0.9f, 0.14f);
         // dirt/debris flung outward (a chunkier, slower-fading complement to the spark burst)
         g.Fx.DirSparks(_to, new Vector2(1f, -0.3f), Pal.RGBA(150, 120, 84), 14, 240f, MathF.PI, 3.5f);
         g.Fx.PlaceFx--;
@@ -840,21 +837,13 @@ public class GrenadeAnim : Anim
             Raylib.DrawCircleV(p, 5f, Pal.Accent);
             Raylib.DrawCircleV(p, 2.5f, Pal.RGBA(255, 240, 200));
         }
-        else
-        {
-            float k = (_t - Flight) / (Total - Flight);
-            float rad = Util.Lerp(8f, (Radius + 0.5f) * Cfg.Tile, Util.EaseOutQuad(k));
-            Raylib.DrawCircleV(_to + View3D.Lift(_to), rad, Raylib.Fade(Pal.Accent, (1f - k) * 0.4f));
-            Raylib.DrawRing(_to + View3D.Lift(_to), rad - 4, rad, 0, 360, 40, Raylib.Fade(Pal.RGBA(255, 230, 190), 1f - k));
-        }
     }
 
     // position on the parabolic arc at normalised flight progress k in [0,1].
     Vector2 ArcAt(float k)
     {
         Vector2 p = Vector2.Lerp(_from + View3D.Lift(_from), _to + View3D.Lift(_to), k);
-        p.Y -= MathF.Sin(k * MathF.PI) * 70f;
-        return p;
+        return p + View3D.Rise(MathF.Sin(k * MathF.PI) * 70f);      // up, and not north along the floor
     }
 
     // a short dimming poly-line of the last ~6 arc samples behind the grenade head.
@@ -930,8 +919,7 @@ public abstract class LobAnim : Anim
     Vector2 ArcAt(float k)
     {
         Vector2 p = Vector2.Lerp(_from + View3D.Lift(_from), _to + View3D.Lift(_to), k);
-        p.Y -= MathF.Sin(k * MathF.PI) * 64f;
-        return p;
+        return p + View3D.Rise(MathF.Sin(k * MathF.PI) * 64f);      // up, and not north along the floor
     }
 
     void DrawArcTrail(float k, Color col)

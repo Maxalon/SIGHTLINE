@@ -88,6 +88,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       use FLUSH, SURGE and SCAN PULSE and do not route by the pods; the nest rarely fires its locked shot; the node card
       is wide with two pods; GARRISONTEST's depth sits on its limit since the late campaign changed (0.363 against 0.36); POWERTEST needs
       `SIGHTLINE_POWERHP=12` to show late growth. Tables from before "NOTHING STANDS STILL" need a fresh baseline.
+- [ ] THE LOOK (DEVLOG "EIGHT PLACES, NOT EIGHT COLOURS"): every biome has its own ground, walls and props, impacts have height and colour.
+      Still ugly, in order: labels over markers when units are packed; STEEL's ground is faint; thin near-horizontal lines break into dashes;
+      floors of buildings have no material of their own. Not seen on a real GPU.
 - [ ] Standing: tests must cover the player's configuration and its input path; run `scripts/monkey.sh` after any change to input or screens; prune raw rounds from
       `docs/measurements`; retire restore flags at the next baseline.
 
