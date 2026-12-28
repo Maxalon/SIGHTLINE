@@ -162,26 +162,75 @@ public partial class Game
 
     // THE TABLE. Second verbs and capstones are the rows of Game.ClassVerbs.cs.
     public static readonly TargetVerb[] TargetVerbs = BaseVerbs().Concat(ClassVerbs()).ToArray();
-    /// What a frag does to one body: GrenadeAnim.Explode's own numbers.
-    static string FragWord(Unit p)
+    /// The barrels a blast on this tile sets off, one after the other, in the order they go: GrenadeAnim.Explode and DetonateBarrel. Only those on the picture.
+    List<(int x, int y)> BarrelsSetOff(int x, int y)
     {
-        if (p.Downed) return "DOWN: KILLED";       // Explode: nobody goes down twice
-        int Hurt(int d) { d = Combat.HardenedReduce(p, d, crit: false, telegraph: false); return p.Team == Team.Player && p.MaxHp >= 2 && p.Hp >= p.MaxHp ? Math.Min(d, p.MaxHp - 1) : d; }
-        int lo = Hurt(3), hi = Hurt(5);
-        lo = Bosses.Takes(p, lo); hi = Bosses.Takes(p, hi);
-        return (lo == hi ? $"{lo}" : $"{lo}-{hi}") + $" OF {p.Hp} HP";
+        var gone = new List<(int x, int y)>();
+        IEnumerable<(int x, int y)> Round(int cx, int cy, int r)
+        {
+            for (int i = cx - r; i <= cx + r; i++)
+                for (int j = cy - r; j <= cy + r; j++)
+                    if (Grid.IsBarrel(i, j) && !gone.Contains((i, j)) && Vision.At(i, j) != Vision.Unseen) yield return (i, j);
+        }
+        void Go(int bx, int by, int depth)
+        {
+            if (gone.Contains((bx, by))) return;
+            gone.Add((bx, by));
+            if (depth < 6) foreach (var (cx, cy) in Round(bx, by, BarrelRadius).Where(b => Grid.Near(bx, by, b.x, b.y, BarrelRadius)).ToList()) Go(cx, cy, depth + 1);
+        }
+        foreach (var (bx, by) in Round(x, y, GrenadeAnim.Radius).ToList()) Go(bx, by, 0);
+        return gone;
     }
 
-    /// Everybody on the picture whom a blast on this tile reaches, own soldiers too, and the hostiles who only look as if it did.
-    IEnumerable<(Unit who, string say)> BlastMarks(int x, int y, Func<Unit, string> hit)
+    /// What a frag and the barrels it sets off do to one body: GrenadeAnim.Explode's own numbers, then DetonateBarrel's.
+    static string BlastWord(Unit p, bool frag, int barrels)
     {
+        string why = barrels == 0 ? "" : barrels == 1 ? " (BARREL)" : $" ({barrels} BARRELS)";
+        if (p.Downed) return "DOWN: KILLED";       // nobody goes down twice
+        int Sum(int thrown, int barrel)
+        {
+            int hp = p.Hp; bool holds = Bosses.Holds(p);
+            void Hit(int d)
+            {
+                d = Combat.HardenedReduce(p, d, crit: false, telegraph: false);
+                if (p.Team == Team.Player && p.MaxHp >= 2 && hp >= p.MaxHp) d = Math.Min(d, p.MaxHp - 1);
+                if (holds && hp - d <= Bosses.Mark(p)) { d = hp - Bosses.Mark(p); holds = false; }      // it holds once: the next blow goes on
+                hp -= d;
+            }
+            if (frag) Hit(thrown);
+            for (int i = 0; i < barrels; i++) Hit(barrel);
+            return p.Hp - hp;
+        }
+        int lo = Sum(3, BarrelDmg), hi = Sum(5, BarrelDmg + 2);
+        return (lo == hi ? $"{lo}" : $"{lo}-{hi}") + $" OF {p.Hp} HP{why}";
+    }
+
+    static string FragWord(Unit p) => BlastWord(p, true, 0);
+
+    /// Everybody on the picture whom a blast on this tile reaches, own soldiers too, and the hostiles who only look as if it did.
+    /// `hit`: the word for one body, for how many barrels go off beside it, and whether the blast itself takes it.
+    IEnumerable<(Unit who, string say)> BlastMarks(int x, int y, Func<Unit, bool, int, string> hit, bool cooks = true)
+    {
+        var off = cooks ? BarrelsSetOff(x, y) : new();
         foreach (var p in Players.Concat(Enemies))
         {
             if (!p.Alive || p.CarriedBy != null || p == Vip && CaptiveLocked || !Vision.Shows(p)) continue;
-            if (Grid.Near(p.X, p.Y, x, y, GrenadeAnim.Radius)) yield return (p, hit(p));
+            int by = off.Count(b => Grid.Near(p.X, p.Y, b.x, b.y, BarrelRadius)); bool caught = Grid.Near(p.X, p.Y, x, y, GrenadeAnim.Radius);
+            if (caught || by > 0) yield return (p, Warded(p) ? "WARDED" : hit(p, caught, by));
             else if (p.Team == Team.Enemy && Math.Max(Math.Abs(Atlas.Dx(x, p.X)), Math.Abs(p.Y - y)) <= GrenadeAnim.Radius)
                 yield return (p, Grid.FloorAt(p.X) != Grid.FloorAt(x) ? "OTHER FLOOR: MISSED" : Grid.HeightAt(p.X, p.Y) > Grid.HeightAt(x, y) ? "TOO HIGH: MISSED" : "TOO LOW: MISSED");
         }
+    }
+
+    /// Who hears it, while that is still a choice: nobody has fired this turn, or the squad is not seen yet.
+    string LoudNote() => SquadConcealed ? " LOUD: it gives the squad away." : PatrolsLive && _loudSaid != _turnCount && (_loud.turn != _turnCount || _loud.quiet) ? " LOUD: patrols near it come to look." : "";
+    string FragHint()
+    {
+        int off = TgtOk ? BarrelsSetOff(TgtX, TgtY).Count : 0;
+        return HitsNobody() ? "FRAG: NOBODY YOU CAN SEE IS HIT THERE." + LoudNote()
+            : off > 0 ? $"FRAG: sets off {(off == 1 ? "the barrel" : off + " barrels")} too." + LoudNote()
+            : LoudNote() is { Length: > 0 } loud ? "FRAG: hits everyone in the square, yours too." + loud
+            : "FRAG: click a tile inside the ring. Hits everyone in the square, one level up or down.";
     }
     bool HitsNobody() => TgtOk && Selected is { } u && Arming?.Marks is { } m && !m(this, u, TgtX, TgtY).Any(p => !p.say.EndsWith("MISSED"));
 
@@ -203,8 +252,9 @@ public partial class Game
             Ok = (g, u, x, y) => InReach(u, x, y, GrenadeRange) && g.Grid.ThrowOpen(u.X, u.Y, x, y),
             Do = (g, u, x, y) => g.IssueGrenade(x, y),
             Radius = (g, u) => GrenadeAnim.Radius,
-            Marks = (g, u, x, y) => g.BlastMarks(x, y, p => g.WardStops(p) ? "WARDED" : FragWord(p)),
-            Hint = (g, u) => g.HitsNobody() ? "FRAG: NOBODY YOU CAN SEE IS HIT THERE." : "FRAG: click a tile inside the ring. Hits everyone in the square, one level up or down.",
+            Marks = (g, u, x, y) => g.BlastMarks(x, y, BlastWord),
+            Tiles = (g, u, x, y) => g.BarrelsSetOff(x, y),
+            Hint = (g, u) => g.FragHint(),
         },
         new()
         {
@@ -213,7 +263,7 @@ public partial class Game
             Ok = (g, u, x, y) => InReach(u, x, y, ItemRange) && g.ItemTargetOk(u, x, y) && g.Grid.ThrowOpen(u.X, u.Y, x, y),
             Do = (g, u, x, y) => g.IssueItem(x, y),
             Radius = (g, u) => u.Item == ItemKind.Barricade ? 0 : SmokeAnim.Radius,
-            Marks = (g, u, x, y) => IsAttack(u.Item) ? g.BlastMarks(x, y, p => u.Item == ItemKind.Flash ? "DAZED" : "BURNS") : Array.Empty<(Unit, string)>(),
+            Marks = (g, u, x, y) => IsAttack(u.Item) ? g.BlastMarks(x, y, (p, caught, by) => u.Item == ItemKind.Flash ? "DAZED" : by == 0 ? "BURNS" : BlastWord(p, false, by), u.Item == ItemKind.Incendiary) : Array.Empty<(Unit, string)>(),
             Hint = (g, u) => IsAttack(u.Item) && g.HitsNobody() ? $"{u.ItemName}: NOBODY YOU CAN SEE IS HIT THERE." : $"{u.ItemName}: click a tile inside the ring",
         },
         new()

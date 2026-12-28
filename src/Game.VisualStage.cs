@@ -33,20 +33,22 @@ public partial class Game
     ///   midtip fintip   the map, the pointer on a node with a mid-boss, or on the last one    finshop   the shop before that one    scan   that card    bought   the shop after a purchase
     ///   noroom     a bonus perk nobody but two can take                  told   the barracks after an event
     ///   frag kill hit      from frame 720 (film it with SIGHTLINE_SHOTSEQ): one at the nearest hostile in sight, or a shot that drops or wounds it
+    ///   clump      after foes: one of them has a frag, the pointer on a tile beside two of the squad    cook   a frag aimed at one beside a barrel
+    ///   lastone    after foes: the last hostile is nearly down and somebody is at half HP    turn<n>   that turn of the mission    nobanner   no banner, no briefing    ghost   that bonus
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
         foreach (var s in spec.Split(',', StringSplitOptions.RemoveEmptyEntries)) StageOne(s.Trim());
         Selected = Players.FirstOrDefault(p => p.Alive && !p.Downed && !p.IsVip) ?? Selected;
         RecomputeMoveCost();
-        if (_stageArm != null) { Selected = _stageArm; RecomputeMoveCost(); Arming = TargetVerbs.First(v => v.Id == "grapple"); }
+        if (_stageArm != null) { Selected = _stageArm; RecomputeMoveCost(); Arming = TargetVerbs.First(v => v.Id == _stageVerb); }
         View3D.FrameOnSquad(Grid, Players.Where(p => p.Alive && !p.IsVip).ToList());
         StagePoint();
-        if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D);
     }
     /// The pointer on the staged target. The camera is still on its way when the stage is set, so a shot asks again before every frame.
-    public void StagePoint() { if (_stageLate != null && ++_stageFrame == 720) { _stageLate(); _stageLate = null; } if (_stageNode is { } id && Hud.NodeBtns.FirstOrDefault(b => b.Id == id).Rect is { Width: > 0 } nr) Hud.MousePin = new(nr.X + nr.Width / 2, nr.Y + nr.Height / 2); if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
+    public void StagePoint() { if (_stageLate != null && ++_stageFrame == 720) { _stageLate(); _stageLate = null; } if (_stageNode is { } id && Hud.NodeBtns.FirstOrDefault(b => b.Id == id).Rect is { Width: > 0 } nr) Hud.MousePin = new(nr.X + nr.Width / 2, nr.Y + nr.Height / 2); if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D); if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
     int? _stageNode;      // the pointer on that node of the map
+    string _stageVerb = "grapple";
     Action _stageLate; int _stageFrame;
     Unit _stageHover, _stageArm; (int x, int y)? _stageTile;
 
@@ -169,9 +171,9 @@ public partial class Game
             case "scan": DebugSynergyOffer("spec"); _run.PendingSpecs[0].VA = UpId.ScanPulse; break;
             case "told": DebugEvent(); _run.MapPos = _eventNode.Id; _eventNode.Kind = NodeKind.Event; _run.Report.Add("AN OLD LINE of the mission before"); ResolveEvent(0); _run.PendingPerks.Clear(); break;
             case "stood": squad[1].WasDownedThisMission = true; squad[1].Hp = 5; break;
-            case "boss": case "bossalone": case "bosshalf": case "bossback":
+            case "porter": case "boss": case "bossalone": case "bosshalf": case "bossback":
             {
-                if (Enemies.FirstOrDefault(e => e.Alive && Bosses.Is(e)) is not { } b) break;
+                if (Enemies.FirstOrDefault(e => e.Alive && (s == "porter" ? e.Cls == "DOORMAN" : Bosses.Is(e))) is not { } b) { Console.WriteLine($"STAGE {s}: not here"); break; }
                 SquadConcealed = false; ActivatePod(b.PodId);
                 foreach (var p in squad) { var t = StageNear((b.X, b.Y), 5, 90, map).FirstOrDefault(q => UnitAt(q.x, q.y) == null && Grid.CanSee(q.x, q.y, b.X, b.Y)); if (t != default) StagePut(p, t.x, t.y); }
                 View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList());
@@ -291,6 +293,25 @@ public partial class Game
             }
             case "clean": BriefLines = null; break;
             case "text": Console.WriteLine(BoardText()); break;
+            case "clump":      // after foes: the nearest one in sight has a frag, and the pointer is on a tile between two of the squad
+            {
+                View3D.Observe(this); if (Enemies.FirstOrDefault(e => e.Alive && Vision.Shows(e)) is not { } e) break;
+                foreach (var o in Enemies.Where(o => o != e && o.Active).ToList()) { o.Alive = false; o.Hp = 0; }
+                e.Grenades = 1; var far = StageNear(c, 6, 1, map)[0]; StagePut(e, far.x, far.y); View3D.Observe(this);
+                RecomputeMoveCost(); var t = StageNear((squad[1].X, squad[1].Y), 1, 8, map).OrderByDescending(q => q.y).First(); var by = StageNear(t, 1, 1, map)[0]; StagePut(squad[2], by.x, by.y); BriefLines = null; _stageTile = t; Console.WriteLine($"STAGE {ClumpWord(squad[0], t.x, t.y) ?? "no clump"}"); break;
+            }
+            case "cook":       // after foes: a frag in hand, a hostile under the pointer and a barrel beside it; with "cook,cook" a second barrel
+            {
+                View3D.Observe(this); if (Enemies.FirstOrDefault(e => e.Alive && Vision.Shows(e)) is not { } e) break;
+                foreach (var t in StageNear((e.X, e.Y), 1, 9, map).Where(t => !Grid.IsBarrel(t.x, t.y)).Take(1)) Grid.Barrel[t.x, t.y] = true;
+                squad[0].Grenades = 1; BriefLines = null; _stageTile = (e.X, e.Y); _stageArm = squad[0]; _stageVerb = "grenade"; break;
+            }
+            case "lastone":    // after foes: one hostile left with a wound to die of, one of the squad at half HP, a corpsman beside them
+                foreach (var e in Enemies.Where(e => e.Alive).OrderByDescending(e => Vision.Shows(e) && CanTarget(squad[0], e)).Skip(1).ToList()) { e.Alive = false; e.Hp = 0; }
+                squad[1].Hp = squad[1].MaxHp / 2; squad[2].Cls = "CORPSMAN"; squad[2].Rank = 3; foreach (var e in Enemies.Where(e => e.Alive)) { e.Hp = 2; e.HvtGuarded = false; var n = StageNear((squad[0].X, squad[0].Y), 4, 1, map)[0]; StagePut(e, n.x, n.y); } View3D.Observe(this); BriefLines = null; break;
+            case ['t', 'u', 'r', 'n', _]: _turnCount = s[^1] - '0'; MaybeWaveTelegraph(); break;
+            case "ghost": Secondary = SecondaryKind.Ghost; SecondaryFailed = false; break;
+            case "nobanner": BannerTimer = 0f; BriefLines = null; break;
             case ['f', 'l', 'o', 'o', 'r', _]: View3D.FloorPin = s[^1] - '0'; break;
             case ['p', 'e', 'e', 'k', _]:
             {

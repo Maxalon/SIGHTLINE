@@ -53,14 +53,16 @@ public static class Specialist
     static IEnumerable<UpId> InForce { get { foreach (var b in Combat.RunBoons) yield return UpIds.Of(b); } }
     /// In a fight: 0, 1 (specialist) or 2 (master).
     public static int Level(Unit u) => !On || u.Team != Team.Player || u.IsVip || u.Ups.Count == 0 ? 0 : LevelAt(Of(u, InForce).Count);
-    public static string Label(Unit u) { var (t, n) = Of(u, InForce); return $"{Name(t)} {Title[LevelAt(n)]}"; }
+    public static string Label(Unit u) { int l = LevelAt(Of(u, InForce).Count); return $"{Lead(u, InForce, l)} {Title[l]}"; }
+    /// The line that pays. Two as long as each other pay once and are both named: with the first of the enum alone the title changed its line for no gain.
+    static string Lead(Unit u, IEnumerable<UpId> doctrines, int level) => level == 0 ? Name(Of(u, doctrines).Line) : string.Join("/", Longest(u, doctrines).Select(Name));
 
     // ---- words ----
     public static string Name(Tag t) => t.ToString().ToUpperInvariant();
-    static string Worth(int level) => $"+{Adds(level)} damage, -{level * Armor} taken";
+    static string Worth(int level) => $"+{Adds(level)} damage a shot, {level * Armor} less from every hit taken";
     /// Under every offer, so that the count on the card means something.
-    public static string Short => $"{Need[0]} of one line{(Half ? " (half doctrines at most)" : "")} make a SPECIALIST: {Worth(1)} a hit" + (Need.Length > 1 ? $"; {Need[1]} {(MasterDamage == 2 * Damage ? "twice that" : "a MASTER: " + Worth(2))}" : "") + ". Best line only";
-    public static string Rule => $"Every upgrade belongs to a line, such as KILL, ARMOR or WATCH. A soldier with {Need[0]} of one line is a SPECIALIST: {Worth(1)} a hit."
+    public static string Short => $"{Need[0]} pieces of one line{(Half ? ", at most half doctrines," : "")} make a SPECIALIST: +{Damage} damage, -{Armor} damage taken." + (Need.Length > 1 ? $" {Need[1]}: a MASTER, {(MasterDamage == 2 * Damage ? "twice that" : $"+{MasterDamage} and -{2 * Armor}")}." : "") + " Best line only.";
+    public static string Rule => $"Every upgrade belongs to a line, such as KILL, ARMOR or WATCH. A soldier with {Need[0]} of one line is a SPECIALIST: {Worth(1)}."
         + (Need.Length > 1 ? $" With {Need[1]}, a MASTER: {Worth(2)}." : "") + " Only the best line counts, a second one adds nothing. Perks, the fork, abilities, mods and the rig count. Doctrines count for everyone who has something of their line" + (Half ? ", but make up at most half of it: the other half has to be the soldier's own." : ".");
     static int Next(int n) { foreach (int k in Need) if (n < k) return k; return Need[^1]; }
 
@@ -68,10 +70,10 @@ public static class Specialist
     public static string Standing(Run run, Unit u)
     {
         if (!On || run == null || u == null || u.IsVip) return null;
-        var (t, n) = Of(u, run.Doctrines);
+        var (_, n) = Of(u, run.Doctrines);
         if (n == 0) return null;
         int l = LevelAt(n);
-        return Name(t) + (l > 0 ? " " + Title[l] : "") + (n < Need[^1] ? $" {n}/{Next(n)}" : "");
+        return Lead(u, run.Doctrines, l) + (l > 0 ? " " + Title[l] : "") + (n < Need[^1] ? $" {n}/{Next(n)}" : "");
     }
 
     /// Green, and only then: the text names a level the soldier did not have.
@@ -84,7 +86,7 @@ public static class Specialist
         int l0 = LevelAt(Best(was).Count), l1 = LevelAt(Best(now).Count);
         if (l1 > l0) return $"{Name(t)} {Need[l1 - 1]}/{Need[l1 - 1]}: {Title[l1]}";      // a piece of their own brings a waiting doctrine with it, so it can add two
         if (l0 >= Need.Length) return $"{Name(t)}, no gain past {Title[l0]}";
-        return $"{Name(t)} {n}/{Need[l0]}" + (l0 > 0 && n <= Best(now, ~t).Count ? ": 2nd line, no bonus" : "");
+        return $"{Name(t)} {n}/{Need[l0]}" + (l0 > 0 && Best(now, ~t) is var (other, most) && n <= most ? $", no gain on {Name(other)}" : "");
     }
 
     /// The line on an upgrade card: where it takes the soldier it is for.
@@ -113,7 +115,7 @@ public static class Specialist
             if (more != Tag.None && Best(now, more) is var b && Step(was, now, b.Line, b.Count) is var say) gains.Add((u, b.Count, Rises(say), !say.Contains(", no "), say));
         }
         if (gains.Count == 0 && full != Tag.None) return $"NOBODY GAINS YET: they need more {Lines(full)} pieces of their own";
-        if (gains.Count == 0) return "NOBODY HAS THIS LINE YET: " + Lines(Tags.Of(id));
+        if (gains.Count == 0) return $"NOBODY GAINS YET: nobody owns a {Lines(Tags.Of(id)).Replace(", ", " or ")} piece";
         var top = gains.OrderByDescending(g => g.Up).ThenByDescending(g => g.Pays).ThenByDescending(g => g.N).First();
         int same = gains.Count(g => g.Up == top.Up && g.Pays == top.Pays) - 1;       // "and 2 more" is said of those for whom it does the same
         return $"{top.U.Name} {top.Say}" + (same > 0 ? $", and {same} more" : "");
@@ -125,7 +127,7 @@ public static class Specialist
     {
         if (!On) yield break;
         foreach (var u in run.Squad)
-            if (!u.IsVip && before.TryGetValue(u, out int was) && Of(u, run.Doctrines) is var (t, n) && LevelAt(n) > was)
-                yield return $"{u.Name} is now a {Name(t)} {Title[LevelAt(n)]}  ({Worth(LevelAt(n))})";
+            if (!u.IsVip && before.TryGetValue(u, out int was) && Of(u, run.Doctrines).Count is var n && LevelAt(n) > was)
+                yield return $"{u.Name} is now a {Lead(u, run.Doctrines, LevelAt(n))} {Title[LevelAt(n)]}  ({Worth(LevelAt(n))})";
     }
 }

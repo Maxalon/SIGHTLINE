@@ -56,6 +56,9 @@ public partial class Run
         return Ranks.Length - 1;
     }
 
+    /// Its name and what it does: a rank is all that ever hands one out, so no card says it first.
+    public static string CapstoneWord(UpId id) => Upgrades.Of(id) is { } r ? $"{r.Name}, one a mission: {r.Text}" : "";
+
     /// Hand `u` the rank it just reached. The fork is queued by PromoteEligible, as it always was.
     void TakeRank(Unit u)
     {
@@ -63,7 +66,7 @@ public partial class Run
         switch (RankGift(u.Rank, u.Cls))
         {
             case "signature": line += $"  (learned {u.AbilityName})"; break;
-            case "capstone" when u.Capstone == UpId.None: line += $"  (learned {Upgrades.Of(Upgrades.ForClass(UpKind.Capstone, u.Cls)[0]).Name})"; break;
+            case "capstone" when u.Capstone == UpId.None: line += $"  (learned {CapstoneWord(Upgrades.ForClass(UpKind.Capstone, u.Cls)[0])})"; break;
             case "perk":
                 var offer = MakeTalentOffer(u);
                 if (offer != null) { PendingPerks.Add(offer); line += "  (choose a perk)"; }

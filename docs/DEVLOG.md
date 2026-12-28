@@ -21897,3 +21897,62 @@ one being played, and threatened ground as a red chequerboard louder than the ho
 
 Cost, counted by Mesa (`GALLIUM_HUD="ia-vertices,ps-invocations"` with `GALLIUM_HUD_DUMP_DIR`: exact under llvmpipe, better than timing): vertices -17 to +4%, kill +6%,
 shaded pixels up to +4%. Campaign results on four seeds are identical. `SIGHTLINE_STAGE` has `frag`, `kill`, `hit`. Not seen: a real GPU, motion at full speed.
+
+## ACT 1 BY HAND ON STANDARD (2026-12-28)
+
+A whole act 1 through the window, heat 0, fresh profile, build of PR 203: won 10 of 10 at the first try, about 68 turns, 6 downs, nobody lost. One run is no win rate.
+Then one act 2 STEAL in a tower (raw squaddies from the hook: says nothing about balance). DEFEND and ESCORT in a tower are still not played.
+
+| M | kind | turns | HP lost | downs | |
+|---|---|---|---|---|---|
+| 1 | ELIMINATE | 2 | 5 | 0 | good opener |
+| 2 | DEFEND | 8 | ~30 | 3 | spike, gripping; waves arrive and shoot in the same turn |
+| 3 | STEAL | 11 | 4 | 0 | sag |
+| 4 | ELIMINATE | 6 | 6 | 0 | sag: 4 hostiles, one shot of theirs |
+| 5 | event | | | | +25 intel for nothing |
+| 6 | elite, BULWARK | 7 | ~20 | 1 | best: its frag, its hiding |
+| 7 | SABOTAGE | 4 | 0 | 0 | worst sag: 5 hostiles, not one shot |
+| 8 | DEFEND | 8 | ~35 | 2 | best with M6 |
+| 9 | elite, BREAKER | 7 | ~15 | 0 | long, never dangerous: +12 HP lengthens, it does not sharpen |
+| 10 | SPYMASTER | 15 | ~25 | 0 | slow first half, the best four turns of the run at the end |
+
+- **Decisions:** treating wounds after M2 and M8, the last relay, doctrines after M2. Not decisions: promotions (the green counter picks the card), shops from M6 on, the event.
+- **The mid-boss hold is hardly ever met:** it is gone once the boss has fired, and it fires first in most fights.
+- **Five actions were lost to clicks that became moves** because the target had died or moved, and three permanent cards to one stray click.
+- **The march leaves one soldier in front with nothing left**, once the carrier of the drive on an unscanned roof.
+- **Two actions look like one** outside towers: a relay not cut in the finale. Nothing warns of a boss's frag on a clump.
+- **Good, keep:** "NORTH RELAY BURNS NEXT, AT 24 HP", the sniper lock, CERTAIN SHOT, the reasons for NO SHOT, the FLASH preview.
+
+## WARNINGS AND TEXTS THAT INFORM (2026-12-28)
+
+From the list of the act 1 played by hand. Rules are unchanged but for REHAB; it is what the game says.
+
+- **A clump is a target** (`src/Game.Clump.cs`): a tile's card says "3 TOGETHER: one frag from RAIDER can hit all 3" when a hostile in sight could throw there. It says
+  "can": on 400 staged boards it warned on 110; a frag took two or more on 47, all of them warned.
+- **The frag preview counts the barrels it sets off**, chains too, and says LOUD where somebody would hear it. A plain shot is heard as well.
+- **Boss HP is a number**, because its marks are. **DEFEND** says in the top bar when the next wave lands and when the last round is.
+- **ENDS THE MISSION: KRESS GOES HOME WOUNDED** on the card of the last shot, while a medic still stands: nobody is patched up afterwards.
+- **REHAB no longer sells VENDETTA**, a pure gain; it takes the scar behind it (`ScarDef.Sold`). No restore flag.
+- The debrief: losses, wounds, pay, each soldier's news, then one dim line each for rests, bonds and patches. 44 lines became 12 entries, about 30 rows at 120% at worst.
+- A tower's briefing names its ground floor and how to use it; the finale's has three numbered steps; the boss node names the boss and its relays.
+
+Test: TOLDTEST, turned red by six deliberate breaks. Pictures are staged, not played. Left: the tower finale's briefing is 18 rows at 120%; the free cache still pays 25 intel.
+
+## CLICKS AND MARCH YOU CAN TRUST (2026-12-28)
+
+The other half of the list of the act 1 played by hand.
+
+- **A click meant for a hostile is no order to walk** (`src/Game.StrayClick.cs`, `SIGHTLINE_CLICKGUARD=0`): if it has died, moved or slipped out of sight under a pointer
+  at rest, or within 4 s on the tile or marker it left, the first click only says so. 0.6% of 1,600 bot moves went to such a tile. Buttons and roster cards hide what
+  stands behind them from the pointer. SPACE closes a field tip and nothing else; with the mouse in use it takes hold of the tile first and walks when pressed again.
+- **The march closes up** (`SIGHTLINE_MARCHCLOSE=0`). Cause: every open ramp counted as a queue at a stair, so the foremost ran ahead with both actions. Now the last action
+  does not end beside unscanned ground and the carrier of the drive walks behind the guns (in front on 21 of 60 boards before, on none now). Foremost 5+ tiles ahead with
+  nothing left: 29 to 13% on open boards, 17 to 7% in towers. Price: 3.43 to 3.90 turns on open boards (+0.47, 0.15 to 0.75), towers +0.05 (-0.10 to 0.20); measured just
+  before the last small march fixes.
+- "TOO NEAR A HOSTILE" now marches as far as is safe, "SHORT OF THE HOSTILE". A mate in a passage no longer refuses the order. WHOLE SQUAD: a click on a card leaves
+  that soldier behind.
+- **BOTH ACTIONS** at the pointer on every board. SLIPSTREAM says its own price, and pressing it after selecting somebody else no longer puts it away unseen.
+- **Permanent cards ask twice** (`src/Game.CardPick.cs`, `SIGHTLINE_CARDCONFIRM=0`): one click picks, the second takes, and a new card is deaf for 0.4 s.
+
+Tests: SETTINGSTEST and MARCHTEST legs, red with the flags off. Left: the HUD still covers soldiers at the edges; squad stops with a quarter of its actions or less rose (open
+12 to 17%, towers 4 to 11%); a tower, a drive carrier and a peeking hostile were not tried by hand; fork and doctrine cards were not clicked.

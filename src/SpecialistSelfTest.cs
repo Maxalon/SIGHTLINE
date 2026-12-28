@@ -53,7 +53,7 @@ public partial class Game
             Doc(1); Must(Specialist.Of(other, run.Doctrines).Count == 4, $"three own and one doctrine: {Where()}");
             var worn = u.Ups.ToList(); u.Ups.Clear(); other.Ups.Clear(); other.Ups.Add(kill[0]);
             Must(Specialist.DoctrineCard(run, docs[^1])?.StartsWith("NOBODY GAINS YET") == true, $"a doctrine too many says '{Specialist.DoctrineCard(run, docs[^1])}'");
-            Must(Specialist.Rule.Contains("at most half") && Specialist.Short.Contains("half doctrines at most"), "the manual or the card does not say how much a doctrine counts");
+            Must(Specialist.Rule.Contains("at most half") && Specialist.Short.Contains("at most half"), "the manual or the card does not say how much a doctrine counts");
             u.Ups.AddRange(worn); other.Ups.Clear(); other.Ups.AddRange(had); run.Doctrines.Clear(); run.Doctrines.Add(doc); Combat.RefreshRunBoons(run.ActiveBoons);
 
             // ---- (B3) no line owns the doctrines, and three are worth planning (red with SIGHTLINE_DOCLINES=0, and with HOLDLINES=0) ----
@@ -104,9 +104,9 @@ public partial class Game
             var side = Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).First(t => Pieces(t).Length >= need && Upgrades.All.Any(r => r.Kind == UpKind.Doctrine && r.Tags == t && Upgrades.Works(r.Id)));
             var mark = Pieces(side); u.Ups.AddRange(mark.Take(need - 1));
             var (lv, dmg) = (Specialist.Level(u), Dmg()); card = Specialist.Card(run, mark[need - 1], u);
-            Must(card == $"{Specialist.Name(side)} {need}/{more}: 2nd line, no bonus" && !Specialist.Rises(card), $"the fourth of a second line says '{card}'");
+            Must(card == $"{Specialist.Name(side)} {need}/{more}, no gain on KILL" && !Specialist.Rises(card), $"the fourth of a second line says '{card}'");
             var sideDoc = Upgrades.All.First(r => r.Kind == UpKind.Doctrine && r.Tags == side && Upgrades.Works(r.Id)).Id; string dcard = Specialist.DoctrineCard(run, sideDoc);
-            Must(dcard == $"{u.Name} {Specialist.Name(side)} {need}/{more}: 2nd line, no bonus" && !Specialist.Rises(dcard), $"the doctrine of a second line says '{dcard}'");
+            Must(dcard == $"{u.Name} {Specialist.Name(side)} {need}/{more}, no gain on KILL" && !Specialist.Rises(dcard), $"the doctrine of a second line says '{dcard}'");
             before = Specialist.Levels(run); u.Ups.Add(mark[need - 1]);
             Must(Specialist.Level(u) == lv && Dmg() == dmg && !Specialist.News(run, before).Any(), "a second line pays: the card is the one that lies");
             u.Ups.Clear(); u.Ups.AddRange(kill.Take(more - 1)); card = Specialist.Card(run, kill[more - 1], u); Must(card == $"KILL {more}/{more}: MASTER" && Specialist.Rises(card), $"the last piece says '{card}'");

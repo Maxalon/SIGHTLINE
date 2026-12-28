@@ -1,0 +1,35 @@
+using System.Numerics;
+using Raylib_cs;
+
+namespace Sightline;
+
+/// Promotions, forks and doctrines last the whole run and cannot be taken back. The first click on such a card picks it, the second takes it: a double
+/// click does both. A card that has only just come up takes no click at all, or the second half of a double click on the last one would answer it.
+public partial class Game
+{
+    /// SIGHTLINE_CARDCONFIRM=0: one click takes it, at once.
+    public static bool CardConfirm = true;
+    const double CardSettles = 0.4;
+    (object, object, object) _cardsUp; double _cardsSince;
+
+    /// The left click of this frame on one of these cards, or null. `what` is the offer: another one starts from nothing picked.
+    Vector2? CardClick((object, object, object) what)
+    {
+        if (!_cardsUp.Equals(what)) { _cardsUp = what; _cardsSince = Inp.GetTime(); Hud.PickedCard = default; }
+        return Inp.IsMouseButtonPressed(MouseButton.Left) && (!CardConfirm || Inp.GetTime() >= _cardsSince + CardSettles) ? Inp.GetMousePosition() : null;
+    }
+
+    /// True: this click takes the card.
+    static bool Takes(Rectangle card, Vector2 m)
+    {
+        if (!Raylib.CheckCollisionPointRec(m, card)) return false;
+        if (!CardConfirm || card.Equals(Hud.PickedCard)) { Hud.PickedCard = default; return true; }
+        Hud.PickedCard = card; Audio.Play("select"); return false;
+    }
+}
+
+public static partial class Hud
+{
+    public static Rectangle PickedCard;      // clicked once
+    const string TakeIt = "CLICK AGAIN TO TAKE IT";
+}

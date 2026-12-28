@@ -337,6 +337,10 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCORK") == "0") Game.BotCork = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSTAY") == "0") Game.BotStay = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
+        // SIGHTLINE_CLICKGUARD=0: a click on the place of a hostile that has just died or moved is an order to walk there (src/Game.StrayClick.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CLICKGUARD") == "0") Game.ClickGuard = false;
+        // SIGHTLINE_CARDCONFIRM=0: a promotion, a fork or a doctrine is taken with one click, and at once (src/Game.CardPick.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CARDCONFIRM") == "0") Game.CardConfirm = false;
         // SIGHTLINE_MARCHFLOW=0: WHOLE SQUAD keeps together action by action and queues at every stair (src/Game.March.cs). Bots never march.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFLOW") == "0") Game.MarchFlow = false;
         // SIGHTLINE_MARCHPOINT=0: into unscanned ground, too, whoever stands nearest walks in front, a sharpshooter if need be.
@@ -346,6 +350,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHRANK") == "0") Game.MarchRank = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHTOGETHER") == "0") Game.MarchTogether = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLEAR") == "0") Game.MarchClear = false;
+        // SIGHTLINE_MARCHCLOSE=0: one soldier goes far ahead over a ramp, the last action is spent into the dark, and the drive may walk in front.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLOSE") == "0") Game.MarchClose = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
@@ -3173,6 +3179,7 @@ public static class Program
             ("SIGHTLINE_VERBTEST", Game.VerbSelfTest),
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
+            ("SIGHTLINE_TOLDTEST", Game.ToldSelfTest),
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),

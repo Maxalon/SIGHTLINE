@@ -37,15 +37,15 @@ public static class MissionState
             + "CodexCats CodexTab CodexScroll _codexPrior _codexFromPause AudClock _audQ AudFlash AudLast _audPrior _audFromPause _audVolDrag _audMusicDrag _audPriorIntensity _audWarm _audHoldFlash _audVolTouched AudScroll"),
         (typeof(Game), "barracks only; OpenBarracks builds it",
             "_shopDone _reportOpen _reportShut ArmoryMode ArmorySoldier _shopOfferCache _shopSlots _shopReroll _activeEvent _eventNode"),
-        (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed _briefAgain _paused _volDrag EditingTag TagBuffer TagTarget LastRefusal _heldFire _stance _cardPress KbCursor _showAllLocal ThreatPref Arming Hand _noShotUntil"),
+        (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed _briefAgain _paused _volDrag EditingTag TagBuffer TagTarget LastRefusal _heldFire _stance _cardPress KbCursor _showAllLocal ThreatPref Arming Hand _noShotUntil _stood _gone _fellSeen _goneUntil _stoodTurn _aimedAt _awayFromStance _told _cardsUp _cardsSince"),
         (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner _fires _spreading"),
         (typeof(Game), "orders to march: loading a mission starts without any",
-            "_orders _aside _asideOrder _asideActs _asideFor _armedAt _walking _ending _walkSince _walkEnd _walkedTurn _tickTurn SquadPicked _marchNote _noteTurn _noteActs _noteBad _noteFoe _noteBy _glimpse _contact _kept _darkLandings _squadWay _madeWay _oldNews _sides _plan _standing _planKey _standKey _mkFoes _mkHp _mkHeard _mkNear _mkHidden"),
+            "_orders _aside _asideOrder _asideActs _asideFor _armedAt _walking _ending _walkSince _walkEnd _walkedTurn _tickTurn SquadPicked _marchNote _noteTurn _noteActs _noteBad _noteFoe _noteBy _glimpse _contact _kept _darkLandings _squadWay _madeWay _stay _oldNews _sides _plan _standing _planKey _standKey _mkFoes _mkHp _mkHeard _mkNear _mkHidden"),
         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
             "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual DeathFlash _postFxBloom"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
-            "_reckonedOn _reckonedAW _moveCost _cameFrom _wireCost _wireFrom _roundCost _path _threat ThreatMs ThreatRebuilds _threatSig _threatClock _lastSig _falling HoverX HoverY _hoverValid HoverOdds HoverLines ShowOdds _barrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
+            "_reckonedOn _reckonedAW _moveCost _cameFrom _wireCost _wireFrom _roundCost _path _threat ThreatMs ThreatRebuilds _threatSig _threatClock _clumpKey _clumpWord _lastSig _falling HoverX HoverY _hoverValid HoverOdds HoverLines ShowOdds _barrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
         (typeof(Game), "true only while a hostile's plan is made", "WalksUp Presses"),
         (typeof(Game), "telemetry of the fight (SIGHTLINE_AITELE)", "_ft _ftSaw _ftHvt _rt _rtLast"),
@@ -72,7 +72,7 @@ public static class MissionState
     {
         (typeof(Game), "lever, set from the environment or by a test",
             "RerollForIntel ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
-            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchClear BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
+            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchClear MarchClose BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard CardConfirm"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),

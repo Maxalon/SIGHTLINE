@@ -130,12 +130,12 @@ public static class EventCatalog
         new GameEvent
         {
             Id = "cache", Title = "ABANDONED CACHE",
-            Flavor = "A sealed supply crate sits half-buried in the rubble. The lock looks fragile, but the crate could just as easily be mined.",
+            Flavor = "A sealed supply crate sits half-buried in the rubble. The lock is old and nobody is watching it. There is time to take one thing.",
             Choices = new[]
             {
                 C("Crack it open", "Install a SCOPE on a soldier (free)", O(EventOutcomeKind.GrantWeaponMod, mod: WeaponMod.Scope)),
                 C("Strip it for intel", "+25 intel", O(EventOutcomeKind.Intel, 25)),
-                C("Leave it (mined?)", "Walk away - nothing", O(EventOutcomeKind.Nothing)),
+                C("Leave it", "Walk away - nothing", O(EventOutcomeKind.Nothing)),
             },
         },
         new GameEvent
@@ -151,7 +151,7 @@ public static class EventCatalog
         new GameEvent
         {
             Id = "defector", Title = "DEFECTOR",
-            Flavor = "An enemy operative wants out. They would fight for you - if you will take the risk of letting them in.",
+            Flavor = "An enemy operative wants out. They would fight for you, or pay to be let through.",
             Choices = new[]
             {
                 C("Recruit them", "Free VETERAN soldier (Rank 2 + a perk)", O(EventOutcomeKind.Recruit, veteran: true)),
