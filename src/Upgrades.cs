@@ -401,7 +401,7 @@ public static class Upgrades
     {
         foreach (var id in x.A.Ups) Lines(id, x.A, x, Scope.Self, ref sum);
         if (x.A.Team == Team.Player) foreach (var b in Combat.RunBoons) Lines(UpIds.Of(b), x.A, x, Scope.Squad, ref sum);
-        if (Specialist.Level(x.A) is > 0 and var lv) sum.AddDamage(sum.Lines == null ? null : Specialist.Label(x.A), lv * Specialist.Damage);
+        if (Specialist.Level(x.A) is > 0 and var lv) sum.AddDamage(sum.Lines == null ? null : Specialist.Label(x.A), Specialist.Adds(lv));
         foreach (var id in x.D.Ups)
         {
             if (!Works(id) || Of(id)?.Mods is not { } mods) continue;

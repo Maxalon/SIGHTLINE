@@ -2244,7 +2244,7 @@ public partial class Game
         // C2: THE BOARD CURVE — decided from the CARD's objective, before the big-board remaps below
         // read the board size. Off in self-tests (they keep the board they set) and under BIGMAP.
         Mission.CurveMission = Mode == GameMode.Campaign ? n : 0;
-        (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
+        (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel) + Mission.ActLate(Act, n), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
         if (EscortIsRescue && Objective == Objective.Escort) Objective = Objective.Rescue;

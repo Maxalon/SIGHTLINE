@@ -81,7 +81,7 @@ public static class MissionState
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass "
-            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp RosterIdentity Garrisons Rooms RoomObjectives"),
+            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp Act2Less RosterIdentity Garrisons Rooms RoomObjectives"),
         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms PendingReserve RoofGuard _stuff _raised"),
         (typeof(Mission), "build telemetry",
             "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped TowersCleared TowersShut"),
@@ -108,7 +108,7 @@ public static class MissionState
         (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off Off Out DocLines HoldLines"),
         (typeof(Gear), "table or lever", "All Slots"),
         (typeof(Synergy), "table or lever", "All Lead"),
-        (typeof(Specialist), "lever or table", "On Half Need Damage Armor Title _spread"),
+        (typeof(Specialist), "lever or table", "On Half Need Damage Armor MasterDamage Title _spread"),
         (typeof(Grid), "table", "Dirs8"),
         (typeof(Dice), "probe", "Log"),
         (typeof(Biome), "table", "All"),

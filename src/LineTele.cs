@@ -38,7 +38,7 @@ public static class LineTele
     public static void Shot(Unit a, Unit d, bool hit, int dmg)
     {
         if (!On || !hit) return;
-        if (a.Team == Team.Player && Specialist.Level(a) is var l) { int eff = Math.Min(dmg, d.Hp); _dealt += eff; _bonus += eff - Math.Min(Math.Max(1, dmg - l * Specialist.Damage), eff); }
+        if (a.Team == Team.Player && Specialist.Level(a) is var l) { int eff = Math.Min(dmg, d.Hp); _dealt += eff; _bonus += eff - Math.Min(Math.Max(1, dmg - Specialist.Adds(l)), eff); }
         else if (d.Team == Team.Player)
         {
             _taken += Math.Min(dmg, d.Hp); int raw = d.Armor + Upgrades.Sum(d, Stat.Armor);
