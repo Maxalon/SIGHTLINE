@@ -21828,3 +21828,7 @@ boards are in leg (e).
 
 **What it says:** X IS IN THE WAY names whoever really blocks; the contact note says what the hostiles know now, not what they knew at the stop; a far click
 says why there is no march. Left as it is: a march stops for a contact several floors up, which can be a shot through the atrium.
+
+**Two on one tile.** Random clicks (LAST STAND) found a hostile standing on a downed soldier. The hostile had shot and then walked on, its walk ordered
+before the shot; the shot felled the bearer, whose load was laid on the last tile of that walk. A body is no longer laid where somebody is on their way
+(`Game.Awaited`, BOTVERBTEST B2). Older than the march.
