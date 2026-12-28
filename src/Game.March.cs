@@ -73,7 +73,7 @@ public partial class Game
     string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = _kept = false; _glimpse = _contact = null; _darkLandings.Clear(); _squadWay.Clear(); _madeWay.Clear(); _stay.Clear(); _told.Clear(); }
+    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = _kept = false; _glimpse = _contact = null; _darkLandings.Clear(); _squadWay.Clear(); _madeWay.Clear(); _stay.Clear(); _told.Clear(); _calm.Clear(); }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
@@ -120,7 +120,7 @@ public partial class Game
     const byte Fire = 1, Vent = 2, Shells = 3, Lane = 4, Sleeper = 5;
     static string DangerName(int d) => d switch { Fire => "FIRE", Vent => "A HOT VENT", Shells => "ARTILLERY", Lane => "A WATCHED LANE", _ => "TOO NEAR A HOSTILE" };
     /// Known danger, tile by tile: a march goes round it or does not go.
-    byte[,] Dangers(Grid k)
+    byte[,] Dangers(Grid k, List<(int x, int y)> marks = null)
     {
         var d = new byte[k.AW, k.H];
         for (int x = 0; x < k.AW; x++) for (int y = 0; y < k.H; y++) d[x, y] = k.IsFire(x, y) ? Fire : k.IsVent(x, y) ? Vent : (byte)0;
@@ -139,7 +139,7 @@ public partial class Game
             if (!e.Active) Near(e.X, e.Y);
             else if (e.OnOverwatch && e.Ammo > 0) for (int x = 0; x < k.AW; x++) for (int y = 0; y < k.H; y++) if (k.InBounds(x, y) && WatchCovers(e, x, y)) d[x, y] = Lane;
         }
-        foreach (var (x, y) in View3D.LastSeen()) Near(x, y);
+        foreach (var (x, y) in marks ?? View3D.LastSeen()) Near(x, y);
         return d;
     }
 
@@ -650,7 +650,7 @@ public partial class Game
     void Remember()
     {
         Vision.Refresh(Grid, Players); RefreshContacts();
-        SeeFoes();
+        SeeFoes(); _calm.Clear();
         _mkHp.Clear(); foreach (var p in Players) if (p.Alive) _mkHp[p] = p.Hp;
         _mkHeard.Clear(); _mkHeard.UnionWith(_heard); _mkHidden = SquadConcealed;
         _mkNear.Clear(); foreach (var (x, y, _, _) in InReach()) _mkNear.Add((x, y));
@@ -708,12 +708,35 @@ public partial class Game
             if (e.Active) return Phase == Phase.EnemyTurn ? $"{e.Name} CAME INTO SIGHT IN THEIR TURN{(Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(e.X)) : "")}" : "HOSTILE IN SIGHT";
             if (!_mkFoes.TryGetValue(e, out var m)) return Contact(e.Alert);
             if (m.a != e.Alert) return "THEY HAVE NOTICED SOMETHING";
-            if (m.x != e.X || m.y != e.Y) return "A PATROL IS MOVING";
+            if ((m.x != e.X || m.y != e.Y) && Bothers(e, m.x, m.y) is { } how) return how;
         }
         _noteFoe = null;
         if (_mkHidden && !SquadConcealed) return "NO LONGER CONCEALED";
         foreach (int f in _heard) if (!_mkHeard.Contains(f)) return $"HEARD ON {(f == 0 ? "THE GROUND FLOOR" : f == Atlas.Top ? "THE ROOF" : $"FLOOR {f}")}";
         return null;
+    }
+
+    /// SIGHTLINE_MARCHCALM=0: a hostile who knows nothing stops the march again for every step it takes in sight.
+    public static bool MarchCalm = true;
+    const int ComesNearer = 4;
+    readonly HashSet<(Unit e, int x, int y)> _calm = new();     // looked at on this tile, and no news
+    /// One who sleeps and has been told of has moved. That is news when it has come this much nearer, or when the way now leads through its
+    /// sight and did not before. Null: the march goes on. It never walks up to one (`Dangers`), and one who notices something always stops it.
+    string Bothers(Unit e, int tx, int ty)
+    {
+        if (!MarchCalm || e.Alert != AlertLevel.Unaware) return "A PATROL IS MOVING";
+        float Off(int x, int y) => Players.Where(p => p.Alive && p.CarriedBy == null).Min(p => Util.TileDist(p.X, p.Y, x, y));
+        if (Off(tx, ty) - Off(e.X, e.Y) >= ComesNearer) return $"{e.Name} COMES NEARER";
+        if (_calm.Contains((e, e.X, e.Y))) return null;
+        var k = Known(); var danger = Dangers(k); var moving = new HashSet<Unit>(Players); int r = SquadConcealed ? AlertRange + 1 : SightRange;
+        bool Sees(int ex, int ey, (int x, int y) t) => Util.TileDist(ex, ey, t.x, t.y) <= r && k.CanSee(ex, ey, t.x, t.y);
+        foreach (var (u, o) in _orders)
+        {
+            if ((u.X, u.Y) == o.Slot) continue; if (Leg(u, o.Slot, o.Via, k, danger, moving) is not { } l) return $"{e.Name} IS NEAR THE WAY";
+            var way = l.Path.Where((_, i) => l.Cum[i] <= u.MoveBudget * 4).ToList();        // this turn and the next
+            if (way.Any(t => Sees(e.X, e.Y, t)) && !way.Any(t => Sees(tx, ty, t))) return $"{e.Name} IS NEAR THE WAY";
+        }
+        _calm.Add((e, e.X, e.Y)); return null;
     }
 
     /// The game has just told the player something (ShowBanner, reinforcements). The routine lines stop nobody.
@@ -745,7 +768,7 @@ public partial class Game
     {
         if (_tickTurn != _turnCount)
         {
-            _tickTurn = _turnCount; _standKey = 0;
+            _tickTurn = _turnCount; _standKey = 0; _calm.Clear();
             _aside = null; _asideOrder = null;
             foreach (var (u, o) in _orders) { o.Acts = u.ActionsLeft; o.Moved = false; }
             if (_orders.Count > 0 && Halted()) return false;

@@ -128,7 +128,28 @@ public partial class Game
             Stop("an awake hostile", "HOSTILE IN SIGHT", g => Show(g, Foe(g), AlertLevel.Alert), foe: true);
             Stop("a new sleeper", "NEW CONTACT", g => Show(g, Foe(g), AlertLevel.Unaware), foe: true);
             Stop("a sleeper stirs", "NOTICED", g => { Show(g, Foe(g), AlertLevel.Unaware); g.Remember(); Foe(g).Alert = AlertLevel.Suspicious; }, foe: true);
-            Stop("a patrol walks", "PATROL", g => { Show(g, Foe(g), AlertLevel.Unaware); g.Remember(); g._mkFoes[Foe(g)] = (Foe(g).X + 1, Foe(g).Y, AlertLevel.Unaware); }, foe: true);
+            {   // one who sleeps, far off and told of once, walks to and fro: no news, however often. It is when it comes nearer or into sight of the way, and when it notices something
+                bool calm0 = MarchCalm;
+                foreach (bool calm in new[] { calm0, false })
+                {
+                    MarchCalm = calm; var g = Bare(1); var e = g.Enemies[0]; void At(int x, int y) { (e.X, e.Y) = (x, y); e.SyncPos(); e.Scanned = 9; Look(g); g._tickTurn = g._turnCount; }
+                    e.Hp = e.MaxHp = 9; e.Alive = true; e.PodId = 77; e.Alert = AlertLevel.Unaware; g.SquadConcealed = false; At(30, 20); int cost = 0;
+                    if (!Send(g, (14, 8))) { Fail($"(b) a patrol far off: '{g._marchNote}'"); break; }
+                    foreach (var (x, y) in new[] { (31, 20), (32, 20), (31, 21), (30, 21), (30, 20) }) { At(x, y); g.MarchWatch(); if (g._orders.Count == 0) { cost++; Send(g, (14, 8)); } }
+                    if (calm ? cost > 0 : cost < 4) Fail($"(b) a patrol far off, calm {calm}: {cost} of 5 steps stopped the march, '{g._marchNote}'"); if (!calm) continue;
+                    foreach (var (x, y, a, say) in new[] { (24, 17, AlertLevel.Unaware, "COMES NEARER"), (28, 20, AlertLevel.Suspicious, "NOTICED"), (30, 21, AlertLevel.Alert, "HOSTILE IN SIGHT") })
+                    {
+                        e.Alert = AlertLevel.Unaware; At(30, 20); g.ResetMarch(); if (!Send(g, (14, 8))) { Fail($"(b) a patrol, {say}: no order, '{g._marchNote}'"); continue; }
+                        e.Alert = a; At(x, y); g.MarchWatch(); if (g._orders.Count > 0 || g._marchNote?.Contains(say) != true) Fail($"(b) a patrol, {say}: {g._orders.Count} orders, '{g._marchNote}'"); else stops++;
+                    }
+                    // creeping up a tile at a time adds up, and stepping to where it sees the way is news although it came no nearer
+                    e.Alert = AlertLevel.Unaware; At(30, 16); g.ResetMarch(); Send(g, (14, 8)); int crept = 0; while (g._orders.Count > 0 && crept < 12) { crept++; At(30 - crept, 16); g.MarchWatch(); } if (crept is < 3 or > 8) Fail($"(b) a patrol creeping up: told after {crept} tiles, '{g._marchNote}'");
+                    g.Grid.ClearHazards(); At(24, 19); g.ResetMarch(); if (!Send(g, (13, 19))) Fail($"(b) a patrol by the way: no order, '{g._marchNote}'"); At(22, 19); g.MarchWatch(); if (g._orders.Count > 0 || g._marchNote?.Contains("NEAR THE WAY") != true) Fail($"(b) a patrol by the way: {g._orders.Count} orders, '{g._marchNote}'"); else stops++;
+                    // and somebody else of its kind, told of by nobody, is
+                    e.Alert = AlertLevel.Unaware; At(30, 20); g.ResetMarch(); Send(g, (14, 8)); g._mkFoes.Remove(e); g.MarchWatch(); if (g._orders.Count > 0) Fail("(b) a hostile nobody has told of did not stop the march");
+                }
+                MarchCalm = calm0;
+            }
             Stop("a hit", "IS HIT", g => g.MarchSquad[1].Hp--);
             Stop("a soldier down", "IS DOWN", g => { var p = g.MarchSquad[1]; p.Hp = 0; p.Downed = true; });
             Stop("a soldier lost", "IS LOST", g => { var p = g.MarchSquad[1]; p.Hp = 0; p.Alive = false; });

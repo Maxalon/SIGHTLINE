@@ -79,14 +79,14 @@ public partial class Game
             && WayOutMap(p, null, out _, foes: false) == null && WayOutMap(p, o => o == Vip, out _, foes: false) != null);
         if (shut == null) return false;
         var cost = Grid.CostMap(Vip.X, Vip.Y, (x, y) => IsOccupiedByOther(x, y, Vip) || Grid.IsFire(x, y), out var from, Vip.MoveBudget);
-        var foes = Enemies.Where(e => e.Alive && e.Active && e.Ammo > 0).ToList();
+        var foes = Enemies.Where(e => e.Alive && e.Active && e.Ammo > 0 && (!LeashSafe || Spotted(e))).ToList();
         var spots = new List<(float s, int x, int y)>();
         for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
         {
             if (cost[x, y] <= 0 || Grid.IsVent(x, y)) continue;
             float s = cost[x, y];
             if (foes.Any(e => Grid.HasLineOfSight(e.X, e.Y, x, y))) s += 8;
-            if (Enemies.Any(e => e.Alive && !e.Active && Util.TileDist(x, y, e.X, e.Y) <= AlertRange + 1 && Grid.HasLineOfSight(x, y, e.X, e.Y))) s += 20;
+            if (Enemies.Any(e => e.Alive && !e.Active && (!LeashSafe || Spotted(e)) && Util.TileDist(x, y, e.X, e.Y) <= AlertRange + 1 && Grid.HasLineOfSight(x, y, e.X, e.Y))) s += 20;
             spots.Add((s, x, y));
         }
         int ox = Vip.X, oy = Vip.Y;
