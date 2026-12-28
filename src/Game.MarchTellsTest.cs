@@ -7,7 +7,7 @@ namespace Sightline;
 public partial class Game
 {
     /// Part of MARCHTEST: what stops a march is news, and what the note says agrees with the count of hostiles beside it.
-    static List<string> MarchTellsTest(Func<int, int, Objective, Game> Stage, Action<Game> Alone, Func<Game, (int x, int y), bool> Send, Action<Game> Settle, Action<Game> Look)
+    static List<string> MarchTellsTest(Func<int, int, Objective, Game> Stage, Action<Game> Alone, Func<Game, (int x, int y), bool> Send, Action<Game, (int x, int y)> Send1, Func<int, Game> Bare, Action<Game> Settle, Action<Game> Look)
     {
         var bad = new List<string>();
         // ── a captive is freed and hostiles come after the squad: the first from a side stops the march, the next from there does not
@@ -39,6 +39,24 @@ public partial class Game
             if (g.MarchNote?.Contains("HOSTILE IN SIGHT") != true) bad.Add($"(g) glimpse: in sight, and it says '{g.MarchNote}'");
             foreach (var t in dark) { Put(t); if (!Vision.Shows(e)) break; } string s = g.MarchNote; if (Vision.Shows(e) || s?.Contains("OUT OF SIGHT AGAIN") != true || s.Contains("HOSTILE IN SIGHT")) bad.Add($"(g) glimpse: gone, beside {g.FoeCountHud}, and it says '{s}'");
             g.Note("SOMETHING ELSE", false); if (g.MarchNote != "SOMETHING ELSE") bad.Add($"(g) glimpse: an old one covers a new note: '{g.MarchNote}'");
+        }
+        // ── (l) who is in the way: not the first mate on the walk, who can be walked round, but the one who fills the only gap
+        {
+            var g = Bare(3); int y = 5; for (int i = 0; i < g.Grid.H; i++) if (i != y) g.Grid.Tiles[7, i] = TileType.HighCover;
+            var sq = g.MarchSquad; for (int i = 0; i < sq.Count; i++) { (sq[i].X, sq[i].Y) = i switch { 0 => (3, y), 1 => (5, y), 2 => (7, y), _ => (1, 1 + i) }; (sq[i].Name, sq[i].Mobility) = ("MATE" + i, 6); sq[i].SyncPos(); }
+            Look(g); g.Selected = sq[0]; g.SquadPicked = false; g.RecomputeMoveCost(); string s = g.MoveRefusal(9, y); if (s != "MATE2 IS IN THE WAY") bad.Add($"(l) a move through a gap MATE2 fills: '{s}'");
+            Send1(g, (16, y)); if (g._orders.Count > 0 || g.MarchNote?.Contains("MATE2") != true) bad.Add($"(l) a march through a gap MATE2 fills: {g._orders.Count} orders, '{g.MarchNote}'");
+            // ── a click out of reach with somebody awake in sight: it says that there is no march either
+            var e = g.Enemies[^1]; (sq[2].X, sq[2].Y) = (1, 9); sq[2].SyncPos(); g.ResetMarch(); Look(g); g.RecomputeMoveCost(); string calm = g.MoveRefusal(16, y);
+            (e.Alive, e.Hp, e.MaxHp, e.Alert, e.X, e.Y) = (true, 9, 9, AlertLevel.Alert, 6, 1); e.SyncPos(); Look(g); s = g.MoveRefusal(16, y);
+            if (!g.AwakeInSight || calm != "TOO FAR THIS TURN" || s != "TOO FAR THIS TURN, AND NO MARCH: HOSTILE IN SIGHT") bad.Add($"(l) out of reach: '{calm}', and with a hostile awake in sight ({g.AwakeInSight}) '{s}'");
+            // ── a contact who is on alert, or becomes so after the note was written, is not called unaware
+            foreach (var (was, now, says) in new[] { (AlertLevel.Unaware, AlertLevel.Unaware, "UNAWARE OF YOU"), (AlertLevel.Unaware, AlertLevel.Alert, "THEY KNOW YOU ARE HERE"), (AlertLevel.Suspicious, AlertLevel.Suspicious, "THEY ARE LOOKING") })
+            {
+                g.ResetMarch(); (e.X, e.Y) = (1, 0); e.Alive = false; Look(g); if (!Send(g, (16, y))) { bad.Add($"(l) contact: no order, '{g._marchNote}'"); break; }
+                (e.X, e.Y, e.Alive, e.Alert) = (6, 1, true, was); e.SyncPos(); Look(g); g.MarchWatch(); e.Alert = now; s = g.MarchNote;
+                if (g._orders.Count > 0 || s?.Contains(says) != true) bad.Add($"(l) a contact {was}, then {now}: {g._orders.Count} orders, '{s}'");
+            }
         }
         return bad;
     }

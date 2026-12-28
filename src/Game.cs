@@ -5437,22 +5437,36 @@ public partial class Game
         return Players.Where(p => p.CanAct).OrderBy(p => p == after ? -1 : Math.Abs(Grid.FloorAt(p.X) - f)).FirstOrDefault();
     }
 
-    /// The squadmate who stands where the selected soldier has to pass to reach this tile this turn: with everybody out of the way it could be
-    /// reached, and the first one met on that walk is the answer. Null: nobody is in the way, or it is too far in any case.
+    /// The squadmate who stands where the selected soldier has to pass to reach this tile this turn: the first one met without whom it could be
+    /// reached, or, where it takes more than one to step aside, the first one met. Null: nobody is in the way, or it is too far in any case.
     public Unit InTheWay(int x, int y)
     {
         if (Selected is not { CanAct: true } s || MoveCost == null || MoveCost[x, y] >= 0 || KnownOccupied(x, y, s)) return null;
         var key = (s, s.X, s.Y, s.ActionsLeft, x, y, Players.Aggregate(17, (h, p) => h * 31 + p.X * 64 + p.Y + (p.Alive ? 7 : 0)));
         if (key == _wayKey) return _wayWho;
-        _wayKey = key; _wayWho = null;
+        _wayKey = key; _wayWho = null; BlocksLadder = false;
         Unit Mate(int tx, int ty) => Players.FirstOrDefault(p => p != s && p.Alive && p.CarriedBy == null && (p.X, p.Y) == (tx, ty));
-        var cost = Grid.CostMap(s.X, s.Y, (tx, ty) => Mate(tx, ty) == null && KnownOccupied(tx, ty, s), out var from, s.MoveBudget * 2, CanTraverse(s));
-        if (cost[x, y] < 0 || s.ActionsLeft < 2 && cost[x, y] > s.MoveBudget) return null;
-        (int x, int y) t = (x, y), next = t;
-        for (; t != (s.X, s.Y) && t.x >= 0; next = t, t = from[t.x, t.y])
-            if (Mate(t.x, t.y) is { } who)      // the last one found is the first one met
+        (int, int)[,] from = null;
+        bool Reached(Func<Unit, bool> gone)
+        {
+            var cost = Grid.CostMap(s.X, s.Y, (tx, ty) => (Mate(tx, ty) is not { } m || !gone(m)) && KnownOccupied(tx, ty, s), out from, s.MoveBudget * 2, CanTraverse(s));
+            return cost[x, y] >= 0 && (s.ActionsLeft > 1 || cost[x, y] <= s.MoveBudget);
+        }
+        if (!Reached(_ => true)) return null;
+        var all = from; Unit first = null; int near = 99999, walk = 0;
+        for ((int x, int y) t = (x, y); t != (s.X, s.Y) && t.x >= 0; t = from[t.x, t.y]) if (Mate(t.x, t.y) is { } who) first = who;      // the last one found is the first one met
+        // the ideal walk may pass somebody it could as well go round, or cut a corner somebody stands on
+        foreach (var m in Players)
+        {
+            if (m == s || !m.Alive || m.CarriedBy != null || !Reached(q => q == m)) continue;
+            walk = 0; int at = -1; for ((int x, int y) t = (x, y); t != (s.X, s.Y) && t.x >= 0; t = from[t.x, t.y]) { if (t == (m.X, m.Y)) at = walk; walk++; }
+            int met = at < 0 ? walk : walk - at; if (met < near) (near, _wayWho, all) = (met, m, from);
+        }
+        _wayWho ??= first; if (_wayWho == null) return null;
+        for ((int x, int y) t = (x, y), next = t; t != (s.X, s.Y) && t.x >= 0; next = t, t = all[t.x, t.y])
+            if (t == (_wayWho.X, _wayWho.Y))
             {
-                var b = from[t.x, t.y]; _wayWho = who;
+                var b = all[t.x, t.y];
                 BlocksLadder = Grid.LevelStep(b.Item1, b.Item2, t.x, t.y) == Heights.LadderCost || Grid.LevelStep(t.x, t.y, next.x, next.y) == Heights.LadderCost;
             }
         return _wayWho;
@@ -5829,14 +5843,16 @@ public partial class Game
         if (!u.CanAct || MoveCost == null) return $"{u.Name} CANNOT ACT";
         if (SeenUnitAt(x, y) is { Team: Team.Enemy } foe)
             return NoShotAt(u, foe);
-        if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET";      // whatever is there, the answer is the same
+        if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET" + NoMarchNow;      // whatever is there, the answer is the same
         if (!Grid.IsFloor(x, y)) return "NOBODY CAN STAND THERE";
         int c = MoveCost[x, y];
         if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Blitz && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
-        return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : "TOO FAR THIS TURN";
+        return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : "TOO FAR THIS TURN" + NoMarchNow;
     }
+    /// The same click is an order to march as long as nobody awake is in sight.
+    string NoMarchNow => MarchOpen && AwakeInSight ? ", AND NO MARCH: HOSTILE IN SIGHT" : "";
 
     string NoShotAt(Unit u, Unit foe) => WhyNoShot(u, foe) is { } why ? (why == "RELOAD FIRST" ? "" : "NO SHOT: ") + why : "NO SHOT";
 

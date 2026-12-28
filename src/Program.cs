@@ -336,6 +336,11 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFLOW") == "0") Game.MarchFlow = false;
         // SIGHTLINE_MARCHPOINT=0: into unscanned ground, too, whoever stands nearest walks in front, a sharpshooter if need be.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPOINT") == "0") Game.MarchPoint = false;
+        // Onto a floor nobody has scanned. SIGHTLINE_MARCHRANK=0: whoever is nearest goes up first. SIGHTLINE_MARCHTOGETHER=0: also alone, and by different ways.
+        // SIGHTLINE_MARCHCLEAR=0: somebody may end the turn on the ladder head the others need.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHRANK") == "0") Game.MarchRank = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHTOGETHER") == "0") Game.MarchTogether = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLEAR") == "0") Game.MarchClear = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)

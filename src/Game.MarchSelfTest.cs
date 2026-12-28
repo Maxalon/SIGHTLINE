@@ -388,7 +388,8 @@ public partial class Game
                 View3D.LookAt(1); cam = g.Cam3D; b = View3D.MarkerAt(g.Grid, u, cam); if (b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != u) Fail($"(e) a soldier on the floor in view cannot be pointed at: away {b.Away}, {View3D.OtherFloor(g, u)}");
             }
 
-            foreach (var t in MarchTellsTest(Stage, g => Alone(g), (g, to) => Send(g, to), g => Settle(g), Look)) Fail(t);
+            var (stairs, told2) = MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += told2; foreach (var t in stairs) Fail(t);
+            foreach (var t in MarchTellsTest(Stage, g => Alone(g), (g, to) => Send(g, to), (g, to) => Send(g, to, false), Bare, g => Settle(g), Look)) Fail(t);
 
             // ── (d) how it ends
             {
