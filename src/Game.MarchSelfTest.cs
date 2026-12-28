@@ -252,7 +252,7 @@ public partial class Game
                 var g = Bare(1); var sq = g.MarchSquad; g.PickSquad(); g.ToggleStay(sq[2]); g._plan = null; g.MarchClick(24, 8);
                 if (g._orders.Count != sq.Count - 1 || g.OnMarch(sq[2])) Fail($"(b) {sq[2].Name} stays: {g._orders.Count} orders of {sq.Count}"); var at = (sq[2].X, sq[2].Y); for (int t = 0; t < 9 && g._orders.Count > 0; t++) Enter(g);
                 if ((sq[2].X, sq[2].Y) != at || sq.Where((_, i) => i != 2).Any(p => p.X < 18)) Fail($"(b) {sq[2].Name} stays: {string.Join(" ", sq.Select(p => (p.X, p.Y)))}, '{g._marchNote}'");
-                if (g.SquadPicked || g.StayTag != "SQUAD, 1 STAYS" || !g.LeftOut(sq[2]) || g.LeftOut(sq[0]) || g.StayHow?.StartsWith($"{sq[2].Name} STAYS") != true) Fail($"(b) {sq[2].Name} still stays, and before anybody is picked that reads '{g.StayTag}', card {g.LeftOut(sq[2])}, '{g.StayHow}'");
+                if (g.SquadPicked || g.StayTag != "ALL BUT 1" || !g.LeftOut(sq[2]) || g.LeftOut(sq[0]) || g.StayHow?.StartsWith($"{sq[2].Name} STAYS") != true) Fail($"(b) {sq[2].Name} still stays, and before anybody is picked that reads '{g.StayTag}', card {g.LeftOut(sq[2])}, '{g.StayHow}'");
                 g.PickSquad(); var free = sq[0]; bool vip = free.IsVip; free.IsVip = true; if (!g.Goes(free) || g.Goes(sq[2])) Fail("(b) a freed captive walks along and the card does not say GOES"); free.IsVip = vip;
                 g.ToggleStay(sq[2]); if (g.StayTag != null || g.LeftOut(sq[2])) Fail($"(b) nobody stays any more: '{g.StayTag}'"); g.ToggleStay(sq[2]); g.PickSquad();
                 foreach (var p in sq) if (!g._stay.Contains(p)) g.ToggleStay(p); if (g.MarchSquad.Count != 1) Fail($"(b) everybody stays: {g.MarchSquad.Count} left to go");

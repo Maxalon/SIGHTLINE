@@ -78,12 +78,12 @@ public partial class Game
             Is(new[] { "else at whoever can", "a barrel you shoot" }.All(Codex.StatusEntries().First(e => e.Title == "RETURN FIRE").Desc.Contains), "the codex does not say whom, or for what");
 
             // ── THE REST ARE COMING (src/Game.Rally.cs): called as one turn begins, there in the next; told what the others know, never where the squad really is ──
-            void Call(string name, bool comes, Action set, int mission = 5, Action between = null)
+            void Call(string name, bool comes, Action set, int mission = 5, Action between = null, string title = "THE REST ARE COMING")
             {
                 Scene(mission); var idle = g.Enemies.Where(e => e.PodId == 2).ToList(); foreach (var e in idle) e.Alert = AlertLevel.Unaware;
                 g.Learn(1, man, 5, 5); man.X = 2; man.Y = 9; man.SyncPos(); set?.Invoke(); g.BannerText = null;
                 g.Rally(); Is(!idle[0].Active && g.BannerText == null, $"rally, {name}: they come before anybody was told"); g._turnCount++; g.SayRally();
-                Is((g.BannerText == "THE REST ARE COMING") == comes, $"rally, {name}: the banner says '{g.BannerText}'"); Is(!idle[0].Active && g.PodExpects(2) == null, $"rally, {name}: told already as the squad's turn begins");
+                Is((g.BannerText == title) == comes, $"rally, {name}: the banner says '{g.BannerText}'"); Is(!idle[0].Active && g.PodExpects(2) == null, $"rally, {name}: told already as the squad's turn begins");
                 between?.Invoke(); g.Rally(); Is(idle[0].Active == comes, $"rally, {name}: comes {idle[0].Active}");
                 if (comes) Is(g.PodExpects(2) == (5, 5), $"rally, {name}: goes to {g.PodExpects(2)}, not to where they were seen");
                 g.BannerText = null; g.SayRally(); Is(g.BannerText == null, $"rally, {name}: said twice");
@@ -93,7 +93,7 @@ public partial class Game
             Call("four left", true, null); Call("as many as may be", true, () => Add(RallyAt - 4)); Call("one more", false, () => Add(RallyAt - 3));
             Call("the squad is hidden", false, () => g.SquadConcealed = true); Call("nobody knows anything", false, () => g.Mind(1).Seen.Clear()); Call("early", false, null, RallyFrom - 1); Call("the finale", false, null, Run.MaxMissions);
             Call("the shot was heard", true, () => { Fall(); g.EnemyHear(man, 5, 5); }); Call("whoever called has fallen", true, null, 5, Fall);
-            Call("a DEFEND, waves come anyway", false, () => g.Objective = Objective.Defend); Call("only a nest sleeps", false, () => g.Enemies.First(e => e.PodId == 2).Mobility = 0);
+            Call("a DEFEND, waves come besides", true, () => g.Objective = Objective.Defend, title: "THE OTHERS HERE ARE COMING"); Call("only a nest sleeps", false, () => g.Enemies.First(e => e.PodId == 2).Mobility = 0);
             Scene(); { var far2 = g.Enemies.First(e => e.PodId == 2); far2.Alert = AlertLevel.Unaware; g.Learn(1, man, 5, 5); g.EndPlayerTurn(); Is(!g._aiUnits.Contains(far2), "a real turn: the sleeper acts in the turn it is called"); g._anims.Clear(); g.StartPlayerTurn(); Is(g.BannerText == "THE REST ARE COMING", $"a real turn: the banner is '{g.BannerText}'"); g.EndPlayerTurn(); Is(g._aiUnits.Contains(far2), "a real turn: nobody comes after the call"); }
 
             // ── a watch wakes whom it shoots at, as a shot in the squad's own turn does (Game.OnUnitEnteredTile) ──

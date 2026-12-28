@@ -220,7 +220,7 @@ public partial class Game
                 BriefLines = null; _stay.Add(squad[1]); _stageLate = () => { if (s == "goes") PickSquad(); }; break;
             case "rest":       // the real call: one pod knows the squad, another sleeps, and few stand
                 SquadConcealed = false; BriefLines = null; foreach (var e in Enemies.OrderBy(e => e.PodId).Skip(RallyAt)) { e.Alive = false; e.Hp = 0; }
-                var caller = Enemies.First(e => e.Alive && e.PodId >= 0); foreach (var e in Enemies.Where(e => e.PodId == caller.PodId)) e.Alert = AlertLevel.Alert; Learn(caller.PodId, squad[0], c.X, c.Y);
+                var caller = Enemies.First(e => e.Alive && e.PodId >= 0); if (Enemies.Last(e => e.Alive) is var sleeper && sleeper != caller) (sleeper.PodId, sleeper.Alert) = (60, AlertLevel.Unaware); foreach (var e in Enemies.Where(e => e.PodId == caller.PodId)) e.Alert = AlertLevel.Alert; Learn(caller.PodId, squad[0], c.X, c.Y);
                 _stageLate = () => { _called.Clear(); SayRally(); }; break;
             case "aim":
                 if (Enemies.FirstOrDefault(e => e.Alive && Vision.Shows(e) && CanTarget(squad[0], e)) is { } a) _stageHover = a;
@@ -385,7 +385,7 @@ public partial class Game
             }
             case "carry": if (HasLoot) Carrier = squad[0]; break;
             case "body": { var b = squad[1]; b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 9; b.CarriedBy = squad[0]; squad[0].Carrying = b; StagePut(b, squad[0].X, squad[0].Y); break; }
-            case "freed": CaptiveLocked = false; break;
+            case "freed": CaptiveLocked = false; if (Vip != null) { Vip.Mobility = 6; Vip.BeginTurn(); } break;
         }
     }
 }

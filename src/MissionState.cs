@@ -70,6 +70,7 @@ public static class MissionState
 
     static readonly (Type T, string Why, string Names)[] NotSaved =
     {
+        (typeof(Unit), "a lever, read once at the start", "NestStays"),
         (typeof(Game), "lever, set from the environment or by a test",
             "RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns WatchWakes ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
             + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm SmallAsset FirstWave StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchClear MarchClose BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard CardConfirm"),

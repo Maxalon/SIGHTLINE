@@ -472,7 +472,7 @@ public partial class Game
     /// It holds from one order to the next, as a march is ordered again after every stop: so the chip and the card say it before anybody is picked.
     public bool LeftOut(Unit u) => MarchOpen && !AwakeInSight && CanMarch.Contains(u) && StaysPut(u);
     int Stayers => CanMarch.Count(StaysPut);
-    public string StayTag => Stayers is > 0 and var n ? $"SQUAD, {n} STAY{(n == 1 ? "S" : "")}" : null;
+    public string StayTag => Stayers is > 0 and var n ? $"ALL BUT {n}" : null;
     public string StayHow => Stayers > 0 ? $"{StayWord[2..]}. CLICK THE CARD TO TAKE {(Stayers == 1 ? "THEM" : "ONE")} ALONG" : null;
     /// For the line at the pointer.
     string StayWord => CanMarch.Where(StaysPut).ToList() is { Count: > 0 } s ? s.Count == 1 ? $", {s[0].Name} STAYS" : $", {s.Count} STAY" : "";
