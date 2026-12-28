@@ -408,7 +408,7 @@ public partial class Game
             Stats.RecordSpawn(e.Cls, Combat.MissionFaction != Faction.None);
             Enemies.Add(e);
             Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
-            got++; came.Add(Grid.FloorAt(x)); WithdrawalSpawned++;
+            got++; came.Add(Grid.FloorAt(x)); WithdrawalSpawned++; FtChase(e);
             if (tower && got < want) tiles = WithdrawalTiles();       // the other side's turn
         }
         if (got == 0) return;
