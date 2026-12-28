@@ -257,7 +257,7 @@ public static class Voice
         Objective.Hack       => "Take the terminal and hold it. The moment you touch it, they know.",
         Objective.Escort     => "Walk the asset out alive. It cannot take a hit, and it will not wait.",
         Objective.Sabotage   => "Three charges, all three planted. It goes loud on the first one.",
-        Objective.Rescue     => "Cut the captive loose, then walk them to extraction.",
+        Objective.Rescue     => Game.AssetAlarm && Game.SmallAsset ? "Cut the captive loose, then walk them to extraction. The moment the cage opens, they know." : "Cut the captive loose, then walk them to extraction.",
         Objective.Defend     => "Hold this ground. Waves are already inbound — the clock is the win.",
         Objective.Decapitate => "Find the target and kill it. Peel the bodyguards first.",
         Objective.Steal      => "The drive is mid-field. Lift it, carry it out, and do not drop it.",
