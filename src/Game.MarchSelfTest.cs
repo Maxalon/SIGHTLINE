@@ -253,6 +253,7 @@ public partial class Game
                 if (g._orders.Count != sq.Count - 1 || g.OnMarch(sq[2])) Fail($"(b) {sq[2].Name} stays: {g._orders.Count} orders of {sq.Count}"); var at = (sq[2].X, sq[2].Y); for (int t = 0; t < 9 && g._orders.Count > 0; t++) Enter(g);
                 if ((sq[2].X, sq[2].Y) != at || sq.Where((_, i) => i != 2).Any(p => p.X < 18)) Fail($"(b) {sq[2].Name} stays: {string.Join(" ", sq.Select(p => (p.X, p.Y)))}, '{g._marchNote}'");
                 foreach (var p in sq) if (!g._stay.Contains(p)) g.ToggleStay(p); if (g.MarchSquad.Count != 1) Fail($"(b) everybody stays: {g.MarchSquad.Count} left to go");
+                var last = g.MarchSquad[0]; last.Hp = 0; last.Alive = false; if (g.MarchSquad.Count != sq.Count - 1 || !Send(g, (4, 8))) Fail($"(b) the only one who was to go has fallen: {g.MarchSquad.Count} go, '{g._marchNote}'");
             }
             {   // an awake one it has stopped for once this turn: a gap they are seen through in passing is no news, their sight at the end of a walk is, and so is a lane they watch
                 var g = Bare(1); var e = g.Enemies[0]; e.Alive = true; e.Hp = 4; e.PodId = 77; e.Alert = AlertLevel.Alert; (e.X, e.Y) = (12, 2); e.SyncPos(); Look(g); Send(g, (24, 8)); foreach (var p in g.MarchSquad) g._orders[p] = new MarchOrder { Goal = (24, 8), Slot = (24, 8), Squad = true, Acts = 2 };

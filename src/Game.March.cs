@@ -455,12 +455,13 @@ public partial class Game
     }
 
     // ══════════════════ giving it ══════════════════
-    List<Unit> MarchSquad => CanMarch.Where(p => !_stay.Contains(p)).ToList();
+    List<Unit> MarchSquad => CanMarch.Where(p => !StaysPut(p)).ToList();
     List<Unit> CanMarch => Players.Where(p => p.Alive && !p.Downed && p.CarriedBy == null && !(p == Vip && CaptiveLocked) && p.Mobility > 0).ToList();
 
     /// Left out of WHOLE SQUAD: while it is picked, a click on a soldier's card in the roster. It holds until the next one, or the mission is over.
     readonly HashSet<Unit> _stay = new();
-    public bool Stays(Unit u) => SquadPicked && _stay.Contains(u);
+    public bool Stays(Unit u) => SquadPicked && StaysPut(u);
+    bool StaysPut(Unit u) => _stay.Contains(u) && CanMarch.Any(p => !_stay.Contains(p));         // whoever was to go has fallen: then it means nobody
     void ToggleStay(Unit u)
     {
         if (!CanMarch.Contains(u)) return;
@@ -468,7 +469,7 @@ public partial class Game
         Audio.Play("select"); _planKey = default;
     }
     /// For the line at the pointer.
-    string StayWord => CanMarch.Where(_stay.Contains).ToList() is { Count: > 0 } s ? s.Count == 1 ? $", {s[0].Name} STAYS" : $", {s.Count} STAY" : "";
+    string StayWord => CanMarch.Where(StaysPut).ToList() is { Count: > 0 } s ? s.Count == 1 ? $", {s[0].Name} STAYS" : $", {s.Count} STAY" : "";
 
     /// The chip under the roster, or [I]: the next click is for everybody. Again, or a soldier, or Esc: for one again.
     public void PickSquad()
@@ -488,6 +489,7 @@ public partial class Game
         var u = Selected; if (!SquadPicked && (u == null || u.Downed)) return null;
         bool quiet = !AwakeInSight;
         var who = SquadPicked ? MarchSquad : new() { u };
+        if (who.Count == 0) return null;
         // an arrow means "climb it"; whoever is up there already makes room, and nobody comes down for it
         if (quiet && WayUpAt(x, y) is { } w && who.Any(p => Grid.FloorAt(p.X) <= Grid.FloorAt(w.ox))) { via = w; goal = (w.x, w.y); who = who.Where(p => Grid.FloorAt(p.X) <= Grid.FloorAt(w.x)).ToList(); }
         if (via == null && Vision.At(x, y) != Vision.Unseen && !Grid.IsFloor(x, y)) return SquadPicked ? new MarchPlan { Squad = true, No = "NOBODY CAN STAND THERE" } : null;
@@ -552,7 +554,7 @@ public partial class Game
         if (Inp.GetTime() < _noShotUntil) { _noShotUntil = 0; return true; }
         if (p.No != null) { Note("NO MARCH: " + p.No, true); return true; }
         _aside = null; _asideOrder = null;
-        if (!p.Squad) _orders.Remove(p.Legs[0].U); else foreach (var u in _orders.Keys.Where(u => !_stay.Contains(u) || _orders[u].Squad).ToList()) _orders.Remove(u);
+        if (!p.Squad) _orders.Remove(p.Legs[0].U); else foreach (var u in _orders.Keys.Where(u => !StaysPut(u) || _orders[u].Squad).ToList()) _orders.Remove(u);
         foreach (var l in p.Legs) _orders[l.U] = new MarchOrder { Goal = goal, Slot = l.Slot, Via = via, Squad = p.Squad, Acts = l.U.ActionsLeft };
         SquadPicked = false; _squadWay.Clear(); _madeWay.Clear(); Remember();
         // nobody moves yet: a click just past the outline may have been meant as a move, and until MARCH ON it costs nothing to take it back
