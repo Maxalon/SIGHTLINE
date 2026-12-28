@@ -92,6 +92,7 @@ public partial class Game
                 var mustKeep = Soldiers(g).Where(p => p != outside).Concat(g.Aboard).ToList();
                 int squadBefore = mustKeep.Count + 1;
                 if (!g.CanCallEvac) fails.Add("(C) CALL EVAC unavailable with a soldier aboard");
+                if (!g.LeftIfCalled.SequenceEqual(new[] { outside })) fails.Add("(C) the button counts others than the one it leaves behind");
                 g.DoCallEvac();
                 if (outside.Alive) fails.Add("(C) the soldier outside the zone survived the CALL — it must be left behind");
                 if (g.LeftBehindLastMission != 1) fails.Add($"(C) left-behind count {g.LeftBehindLastMission}, want 1");

@@ -49,6 +49,13 @@ public partial class Game
                 Is(!Gear.Takes(u, GearSlot.ModB, UpId.Bipod) && !Gear.Takes(u, GearSlot.ModA, UpId.Scope), "A:second mod before rank 4");
                 u.Rank = 4; Is(Gear.Takes(u, GearSlot.ModB, UpId.Bipod) && !Gear.Takes(u, GearSlot.ModB, UpId.Scope), "A:second mod at rank 4");
             }
+            // (A2) what was bought leaves its place empty; the others stay where they were
+            {
+                var g = Shop(200); var before = g.ShopSlots(); int k = before.FindIndex(i => GearOf(i) != UpId.None && i != before[^1]);
+                if (k >= 0) { var id = GearOf(before[k]); var (who, slot) = g._run.Squad.SelectMany(q => Enum.GetValues<GearSlot>().Select(s => (q, s))).First(p => Gear.Takes(p.q, p.s, id)); g.BuyFor(before[k], who, slot); }
+                var after = g.ShopSlots(); Is(k >= 0 && after.Count == before.Count && after[k] == Bought && !after.Where((v, i) => i != k && v != before[i]).Any(), $"A2:{string.Join(",", before)} became {string.Join(",", after)}");
+                g.RefreshShopOffer(); Is(!g.ShopSlots().Contains(Bought), "A2:a new slate has holes");
+            }
             // (B) a purchase goes to the soldier it was bought for, once, and what it replaces is kept
             {
                 var g = Shop(); var u = g._run.Squad[2];

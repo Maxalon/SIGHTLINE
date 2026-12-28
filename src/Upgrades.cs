@@ -257,7 +257,7 @@ public static class Upgrades
             Classes: "GUNNER", Flavour: "This is the wall now.", Cd: 3, Rule: "Combat.DugCover"),
         new(UpId.Surge, UpKind.Verb, "SUR", "SURGE", "a squadmate beside you gets one more action this turn, and may attack again. 1 action", Tag.Heal | Tag.Kill,
             Classes: "CORPSMAN", Flavour: "You can sleep when it is quiet.", Cd: 3, Rule: "Game.IssueSurge"),
-        new(UpId.ScanPulse, UpKind.Verb, "SCN", "SCAN PULSE", "for 2 turns the squad sees every hostile within 9 through walls, at +15 aim; their overwatch breaks. Silent. 1 action", Tag.Mark | Tag.Stealth,
+        new(UpId.ScanPulse, UpKind.Verb, "SCN", "SCAN PULSE", "for 2 turns the squad sees every hostile within 9 through walls, at +15 aim; their overwatch breaks. Loud: patrols come to it, but the squad stays hidden. 1 action", Tag.Mark | Tag.Stealth,
             Classes: "CORPSMAN", Flavour: "Nobody hides from a heartbeat.", Cd: 4, Rule: "Combat.ScanAim"),
 
         // capstones: CAPTAIN's gift, one use a mission

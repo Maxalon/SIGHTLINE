@@ -1734,8 +1734,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     interactive && (g.CanSetDown(u) || g.TendTarget(u) != null));
             else Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
             Offer(g.HasHackAction, interactive && g.CanHack(u), "hack", g.RelayStage || g.RelayLit ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold);
+            int leaves = g.ExtractionLive ? g.LeftIfCalled.Count() : 0;      // whom the call leaves to die
             Offer(g.ExtractionLive, interactive && g.CanBoard(u), "board", "BOARD", null, "J", Pal.Good);
-            Offer(g.ExtractionLive, interactive && g.CanCallEvac, "callevac", g.Aboard.Count > 0 ? $"CALL EVAC ({g.Aboard.Count})" : "CALL EVAC", "CALL EVAC (9)", "Z", Pal.Good);
+            Offer(g.ExtractionLive, interactive && g.CanCallEvac, "callevac", leaves > 0 ? $"CALL EVAC, {leaves} DIE{(leaves == 1 ? "S" : "")}" : "CALL EVAC", "CALL EVAC, 9 DIE", "Z", leaves > 0 ? Pal.Foe : Pal.Good);
             // what a restore flag brings back
             void Old(string id, string label, string key, bool now) => Offer(!Game.VerbCut(id), interactive && now, id, label, null, key, Pal.Friend);
             Old("extract", "EXTRACT", "X", g.HasExtractAction && g.CanExtract(u));
@@ -2386,7 +2387,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "drag": return "Pull an adjacent ally 1 tile toward you (saves wounded, carries the downed, speeds the march to evac). 1 action, won't end your turn, once/turn.";
             case "vault": return "Leap an adjacent cover tile to the open floor beyond it - cross an impassable screen to flank or escape. 1 action, won't end your turn, once/turn.";
             case "overwatch": return Game.VerbMerge
-                ? $"Fire at the first foe that moves in sight, on their turn, unless the chance is under {Combat.ReactFloor}%. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn."
+                ? $"Fire at the first foe that moves in this soldier's own sight and range, on their turn, unless the chance is under {Combat.ReactFloor}%. Works while concealed; the shot gives the squad away. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn."
                 : "Watch: fire a reaction shot at the first foe that moves in sight.";
             case "focusow": return "Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone.";
             case "brace": return "Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill.";
@@ -2394,7 +2395,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
                 : g.HasSabotage
                 ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again." + g.ShockHint + " Costs 1 action."
-                : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls.{g.ShockHint} Costs 1 action."
+                : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls as your next turn begins.{g.ShockHint} Costs 1 action."
                 : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.SabotageSites.Count} set). Costs 1 action."
                 : $"Work the terminal ({g.HackProgress}/{Game.HackRequired} done). Costs 1 action.";
             case "beacon": return g == null ? "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn."
@@ -2407,6 +2408,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     ? "The last soldier on the ground can't board while the drive is still out there. Grab it first."
                     : "The last soldier on the ground can't board while the captive is still caged. Free them first.";
             case "board": return "Board the extraction from inside the zone. The soldier leaves the field and is safe. Ends their turn.";
+            case "callevac" when g != null && g.ExtractionLive:
+            {
+                var left = g.LeftIfCalled.Select(p => p.Name).ToList(); int zone = g.Players.Count(p => p.Alive) - left.Count;
+                return $"Call the extraction in and end the mission. {g.Aboard.Count} aboard{(zone > 0 ? $" and {zone} in the zone get" : g.Aboard.Count == 1 ? " gets" : " get")} out. " + (left.Count == 0 ? "Nobody is left behind." : $"LEFT BEHIND TO DIE: {string.Join(", ", left)}.");
+            }
             case "callevac": return "Call the extraction in. Everyone aboard or in the zone gets out - anyone else is LEFT BEHIND and dies.";
             case "reload": return "Reload your weapon to full.";
             case "showall": return "The action bar is STAGED while you are learning - it shows only the verbs the lessons have covered. Turn this on to see every verb now; the choice is remembered.";
@@ -5510,8 +5516,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
 
-        string title = $"MISSION {run.Mission} {(run.LastFailed ? "FAILED" : "COMPLETE")}";
-        Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 38, 1f).X / 2, y + 26), 38, 1f, run.LastFailed ? Pal.Foe : Pal.Good);
+        bool wasEvent = run.CurrentNode?.Kind == NodeKind.Event;      // its column has no mission to win or lose
+        string title = wasEvent ? "EVENT RESOLVED" : $"MISSION {run.Mission} {(run.LastFailed ? "FAILED" : "COMPLETE")}";
+        Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 38, 1f).X / 2, y + 26), 38, 1f, run.LastFailed && !wasEvent ? Pal.Foe : Pal.Good);
         bool bRecruit = Sightline.Heat.IsRecruit(run.HeatLevel);
         string sub = run.HeatLevel > 0 || bRecruit
             ? $"BARRACKS - SQUAD DEBRIEF   |   INTEL {run.Intel}   |   {Sightline.Heat.Label(run.HeatLevel)}"
@@ -5963,7 +5970,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Reward  = c.Reward != RewardKind.None ? "+ " + c.RewardText : null,
             Hint    = Run.EnemyHint(n),
             Tower   = Game.TowerNote(run, n),
-            Pods    = n.Answers.Select(k => $"{Answers.Name(k)}: {Answers.Advice(k)}").ToArray(),
+            Pods    = new[] { Bosses.MidLine(run, n) }.Where(s => s != null).Concat(n.Answers.Select(k => $"{Answers.Name(k)}: {Answers.Advice(k)}")).ToArray(),
             IsEvent = false,
         };
     }
@@ -6105,7 +6112,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // ROTATING OFFER: only the items in this barracks' slate are shown (a smaller, prioritised
         // set), so the player chooses among ~5 rather than buying the one obvious item out of ~10.
         // ShopBtns are indexed by SLOT; the underlying item id is offer[slot].
-        var offer = g.ShopOffer();
+        var offer = g.ShopSlots();
         int items = offer.Count;
         // W5: the row grows with the user text scale — the card packs FIVE stacked rows (title,
         // two wrapped desc lines, the effect line, the BUY column) into 78px, which is already the
@@ -6165,7 +6172,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             int i = offer[slot];   // underlying item id for this slate slot
             int col = slot / rowsPerCol, rowInCol = slot % rowsPerCol;
             var r = new Rectangle(x + 30 + col * (colW + colGap), gridTop + rowInCol * (ih + gap), colW, ih);
-            ShopBtns[slot] = r;
+            ShopBtns[slot] = i == Game.Bought ? default : r;
+            if (i == Game.Bought)
+            {
+                Raylib.DrawRectangleLinesEx(r, 1f, Pal.RGBA(40, 46, 54));
+                CenterText("BOUGHT", r, 14, Pal.RGBA(70, 80, 92));
+                continue;
+            }
             bool can = g.CanBuy(i);
             bool hover = can && Raylib.CheckCollisionPointRec(Mouse(), r);
             Raylib.DrawRectangleRounded(r, 0.1f, 6, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
@@ -6453,10 +6466,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
                     ? g.RunState.BonusPerkCandidates(off) : new System.Collections.Generic.List<Unit>();
         // the longest card of the row, all it says under all it does: the frame grows, the words never share a line
-        int cardsAt = whoList.Count > 1 ? 196 + 26 + 12 : 196, cardW = (w - 40 - 20 * (off.HasC ? 2 : 1)) / (off.HasC ? 3 : 2);
+        // who is missing from that row, and why
+        var absent = off.Bonus && Run.BonusPerkPick && g.RunState?.NoRoomLine(off) is { } noRoom ? WrapText(noRoom, 12, w - 40) : new System.Collections.Generic.List<string>();
+        int absentH = absent.Count == 0 ? 0 : absent.Count * 15 + 6;
+        int cardsAt = (whoList.Count > 1 ? 196 + 26 + 12 : 196) + absentH, cardW = (w - 40 - 20 * (off.HasC ? 2 : 1)) / (off.HasC ? 3 : 2);
         // with a choice of soldier the frame is as high as any card could need: it must not move under the pointer that goes along the names
         foreach (var p in whoList.Count > 1 ? PerkDef.All : off.HasC ? new[] { off.A, off.B, off.C } : new[] { off.A, off.B })
-            h = Math.Max(h, cardsAt + PerkCardNeeds(p, off.Unit, g.RunState, cardW, whoList.Count > 1) + 44);
+            h = Math.Max(h, cardsAt + PerkCardNeeds(p, off.Unit, g.RunState, cardW, whoList.Count > 1) + 60);
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("perkchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6527,6 +6543,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
             cardsTop = rowY + chipH + 12;
         }
+        for (int i = 0; i < absent.Count; i++) Cfg.Text(absent[i], new Vector2(x + w / 2 - (int)Cfg.Measure(absent[i], 12, 1f).X / 2, cardsTop - 4 + i * 15), 12, 1f, Pal.TxtDim);
+        cardsTop += absentH;
 
         // P18 COMBAT TRIALS: two cards or three, laid out from the SAME budget (the card never grows),
         // so a widened offer cannot push its own text under the 12px floor — DrawPerkCard wraps to
@@ -6536,7 +6554,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int cw = (w - 40 - gap * (nCards - 1)) / nCards;
         // Keep the untouched two-card PROMOTION card pixel-identical to pre-P18; only a widened or
         // re-targetable offer re-flows its height off the space the recipient row left.
-        int ch = (off.HasC || pickWho || Specialist.On) ? Math.Max(120, y + h - 44 - cardsTop) : 154;
+        int ch = (off.HasC || pickWho || Specialist.On) ? Math.Max(120, y + h - 60 - cardsTop) : 154;
         int cy = cardsTop;
         PerkBtnA = new Rectangle(x + 20, cy, cw, ch);
         PerkBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
@@ -6547,19 +6565,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         int left = g.RunState.PendingPerks.Count - 1;
         // every offer deals its own cards, for every soldier: what was seen here is not what the next one shows
-        string foot = left > 0 ? $"{left} more to assign after this, each with cards of its own" : "Click a perk to continue";
+        string foot = left > 0 ? $"{left} more after this, with other cards" : "Click a perk to continue";
         if (Specialist.On) foot += "   -   " + Specialist.Short;
         // the pointer on a card: what the things it works with do
         foreach (var (r, p) in new[] { (PerkBtnA, off.A), (PerkBtnB, off.B), (PerkBtnC, off.C) })
             if (r.Width > 0 && Raylib.CheckCollisionPointRec(Mouse(), r) && Synergy.PartnerTexts(g.RunState, UpIds.Of(p), off.Unit) is { Length: > 0 } says) foot = says;
-        FootNote(foot, x + w / 2, y + h - 40, w - 40);
+        FootNote(foot, x + w / 2, y + h - 55, w - 40, 3);
     }
 
-    /// One or two rows of small print, centred; never wider than the card.
-    static void FootNote(string text, int cx, int y, int w)
+    /// Up to `most` rows of small print, centred; never wider than the card.
+    static void FootNote(string text, int cx, int y, int w, int most = 2)
     {
-        var rows = WrapText(text, 12, w); if (rows.Count > 2) { rows[1] = Clip(rows[1] + " " + rows[2], 12, w); rows.RemoveRange(2, rows.Count - 2); }
-        for (int i = 0; i < rows.Count; i++) Cfg.Text(rows[i], new Vector2(cx - (int)Cfg.Measure(rows[i], 12, 1f).X / 2, y + (rows.Count == 1 ? 14 : 0) + i * 15), 12, 1f, Pal.TxtDim);
+        var rows = WrapText(text, 12, w); if (rows.Count > most) { rows[most - 1] = Clip(rows[most - 1] + " " + rows[most], 12, w); rows.RemoveRange(most, rows.Count - most); }
+        for (int i = 0; i < rows.Count; i++) Cfg.Text(rows[i], new Vector2(cx - (int)Cfg.Measure(rows[i], 12, 1f).X / 2, y + (rows.Count < most ? (most - rows.Count) * 15 - 1 : 0) + i * 15), 12, 1f, Pal.TxtDim);
     }
 
     /// A soldier's stat line + current perks + derived strengths (for decision screens).
@@ -6666,7 +6684,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
                 Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 4, hc);
             }
-            if (u.Wound > 0) Cfg.Text(Clip(u.Benched ? "WOUNDED, RESTS" : "WOUNDED, GOES", 12, barW), new Vector2(cx, y + 27), 12, 1f, u.Benched ? Pal.TxtDim : Pal.Foe);
+            if (u.Wound > 0) Cfg.Text((u.Benched ? new[] { "WOUNDED, RESTS", "WOUND, RESTS" } : new[] { "WOUNDED, DEPLOYS", "WOUND, DEPLOYS" }).FirstOrDefault(s => Cfg.Measure(s, 12, 1f).X <= cw - 4) ?? "WOUNDED", new Vector2(cx, y + 27), 12, 1f, u.Benched ? Pal.TxtDim : Pal.Foe);
         }
     }
 
@@ -6777,7 +6795,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
         // a card that changes the class ability is no use to somebody who does not know what that does
         string able = !off.IsVerb && off.Unit.HasSignature && new[] { off.A, off.B }.Any(s => SpecDef.Desc(s).Contains(off.Unit.AbilityName.Split('.')[0])) ? $"{off.Unit.AbilityName}: {off.Unit.AbilityDesc}." : null;
-        int w = 680, ableH = able == null ? 0 : 34, h = 512 + ableH;
+        int w = 680, ableH = able == null ? 0 : 34, h = 527 + ableH;
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("specchooser", 0.15f))) * 16f);  // slide-down entrance
         var card = new Rectangle(x, y, w, h);
@@ -6805,8 +6823,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A), off.Unit, g.RunState);
         DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B), off.Unit, g.RunState);
 
-        if (able != null) FootNote(able, x + w / 2, y + h - 76, w - 40);
-        FootNote((Specialist.On ? "Permanent for this soldier" : "This choice is permanent for this soldier") + (Specialist.On ? "   -   " + Specialist.Short : ""), x + w / 2, y + h - 40, w - 40);
+        if (able != null) FootNote(able, x + w / 2, y + h - 91, w - 40);
+        FootNote((Specialist.On ? "Permanent for this soldier" : "This choice is permanent for this soldier") + (Specialist.On ? "   -   " + Specialist.Short : ""), x + w / 2, y + h - 55, w - 40, 3);
     }
 
     const int SpecCardW = 310, SpecCardH = 268;

@@ -218,6 +218,10 @@ public partial class Game
         if (_anims.Count == 0) CheckEnd();
     }
 
+    bool StaysBehind(Unit p) => !EvacZone.Contains((p.X, p.Y)) || p.IsVip && CaptiveLocked;
+    /// Whom CALL EVAC would leave to die, were it called now.
+    public IEnumerable<Unit> LeftIfCalled => Players.Where(p => p.Alive && StaysBehind(p));
+
     void DoCallEvac()
     {
         using var _t = Truth();
@@ -228,7 +232,7 @@ public partial class Game
         int left = 0;
         foreach (var p in ground)
         {
-            if (EvacZone.Contains((p.X, p.Y)) && !(p.IsVip && CaptiveLocked))
+            if (!StaysBehind(p))
             {
                 Players.Remove(p); Aboard.Add(p);       // in the zone: out with the rest
                 if (p == Carrier) LootAboard = true;
