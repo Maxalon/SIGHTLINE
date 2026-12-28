@@ -308,8 +308,11 @@ public partial class Game
             // ── (e) four soldiers and a tower with nobody in it: floor after floor to the drive, by orders and one deed. They queue at the ladders
             // and arrive together; nobody is told that a comrade blocks the way, and whoever is put in the player's hand can do what is in reach
             static List<(int x, int y)> FeetOf(Game g, int f) { var l = new List<(int x, int y)>(); for (int x = 0; x < g.Grid.AW; x++) for (int y = 0; y < g.Grid.H; y++) if (g.Grid.InBounds(x, y) && g.Grid.FloorAt(x) == f && g.WayUpAt(x, y) != null) l.Add((x, y)); return l; }
-            for (int seed = 0; seed < 12; seed++)
+            // the last four boards are those where the squad, whoever stood nearest going first, closed up behind the one set aside and walled them in
+            bool rank0 = MarchRank;
+            for (int run = 0; run < 16; run++)
             {
+                int seed = run < 12 ? run : new[] { 1, 5, 7, 9 }[run - 12]; MarchRank = rank0 && run < 12;
                 var g = Stage(seed, 5, Objective.Steal); Alone(g); Settle(g); string log = ""; int turn0 = g._turnCount; var drive = g.LootTile; int up = g.Grid.FloorAt(drive.x); Unit told = null;
                 for (int guard = 0; guard < 40 && g.Phase == Phase.PlayerTurn; guard++)
                 {
@@ -330,9 +333,11 @@ public partial class Game
                     if (g.MarchNote is { } n) { log += $" t{t} {n} [{string.Join(" ", g.MarchSquad.Select(p => $"{g.Grid.FloorAt(p.X)}:{p.ActionsLeft}"))}];"; if (n.Contains("IN THE WAY") || n.Contains("NO WAY") || n.Contains("BLOCKED")) Fail($"(e) seed{seed}: {n}"); }
                     if (g._turnCount == t && g.Phase == Phase.PlayerTurn && !g.MarchWaits && !(g.MarchNote?.Contains("DRIVE IN REACH") == true && told == null)) { g.EndPlayerTurn(); Settle(g); }
                 }
-                climbed += g._turnCount - turn0; if (told == null || g.MarchSquad.Any(p => g.Grid.FloorAt(p.X) != up)) Fail($"(e) seed{seed}: after {g._turnCount - turn0} turns on floors {string.Join(",", g.MarchSquad.Select(p => g.Grid.FloorAt(p.X)))} of {up}, told {told?.Name};{log}");
+                if (run < 12) climbed += g._turnCount - turn0; if (told == null || g.MarchSquad.Any(p => g.Grid.FloorAt(p.X) != up)) Fail($"(e) seed{seed}: after {g._turnCount - turn0} turns on floors {string.Join(",", g.MarchSquad.Select(p => g.Grid.FloorAt(p.X)))} of {up}, told {told?.Name};{log}");
                 if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine($"  climb seed{seed}: {g._turnCount - turn0} turns;{log}");
             }
+
+            MarchRank = rank0;
 
             // ── (f) six soldiers and one stair. In an empty building of five floors nobody on foot needs more than a turn for a floor, so a squad that takes much
             // longer queues; and whoever is up first does not end a turn far in front. SIGHTLINE_MARCHFLOW=0 fails here
@@ -388,7 +393,8 @@ public partial class Game
                 View3D.LookAt(1); cam = g.Cam3D; b = View3D.MarkerAt(g.Grid, u, cam); if (b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != u) Fail($"(e) a soldier on the floor in view cannot be pointed at: away {b.Away}, {View3D.OtherFloor(g, u)}");
             }
 
-            foreach (var t in MarchTellsTest(Stage, g => Alone(g), (g, to) => Send(g, to), g => Settle(g), Look)) Fail(t);
+            var (stairs, told2) = MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += told2; foreach (var t in stairs) Fail(t);
+            foreach (var t in MarchTellsTest(Stage, g => Alone(g), (g, to) => Send(g, to), (g, to) => Send(g, to, false), Bare, g => Settle(g), Look)) Fail(t);
 
             // ── (d) how it ends
             {
