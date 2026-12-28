@@ -712,6 +712,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   the board edge of the extraction's half (never within 6 of the exit), up to 4; from heat 4 (ELITE CADRE) a freed captive draws
   pairs, up to 6. No clock
   waves and no forward beacon there. `SIGHTLINE_WITHDRAWAL=0` turns the trickle off.
+- **A cleared field ends a STEAL or RESCUE (big boards):** drive in hand or captive free, nobody left and the drive's pursuer come: won at once, as HACK and SABOTAGE are.
+  `src/Game.FieldClear.cs`; `SIGHTLINE_FIELDCLEAR=0`, 1 = STEAL alone. On the small board an EVAC plays as a RESCUE (`SIGHTLINE_SMALLEVAC=0`).
 - **STEAL (P66):** a ninth objective. A drive sits mid-board; GRAB [H] lifts it, the same key PASSes
   it to an adjacent soldier, a carrier who goes down drops it, and it must leave through the
   extraction (the CALL is refused without it). On a big board EVAC nodes play as STEAL;

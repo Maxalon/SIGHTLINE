@@ -12,11 +12,12 @@ public partial class Game
     /// What `dmg` takes from this unit while it still has its hold.
     int HalfHolds(Unit u, int dmg)
     {
+        BossTele.Struck(u, dmg, _turnCount);
         if (dmg <= 0 || !Bosses.Holds(u) || u.Hp - dmg > Bosses.Mark(u)) return dmg;
         int took = Bosses.Takes(u, dmg);
         if (took < dmg) Stats.Log(_turnCount, (int)Team.Enemy, $"{u.Name} holds at half: {dmg - took} of {dmg} stopped");
         Enrage(u);
-        bool back = Retort(u); BossTele.Held(u, back); if (Vision.Shows(u)) BannerSub = back ? "it holds at half and shoots back" : "it holds at half";
+        bool back = Retort(u); BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = back ? "it holds at half and shoots back" : "it holds at half";
         return took;
     }
 

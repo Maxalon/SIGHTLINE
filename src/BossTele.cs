@@ -13,7 +13,7 @@ namespace Sightline;
 public static class BossTele
 {
     public static bool On;
-    sealed class Rec { public string Key; public Unit U; public bool Final; public int Turns, Routed, Entry, Hurt, Shots, Hits, Dmg, Max, Blast, BlastDmg, Downs, Floored, Held, Back; }
+    sealed class Rec { public string Key; public Unit U; public bool Final; public int Turns, Routed, Entry, Hurt, Shots, Hits, Dmg, Max, Blast, BlastDmg, Downs, Floored, Held, Back, Cross, CrossTurns, CrossDmg, Blows, Big, First; public string Why = "-"; }
     static readonly List<Rec> _recs = new(); static bool _hooked;
     static readonly Dictionary<Unit, string> _verb = new();
     static Rec Of(Unit u) => _recs.FirstOrDefault(r => r.U == u);
@@ -21,8 +21,8 @@ public static class BossTele
     static void Flush()
     {
         foreach (var r in _recs)
-            Console.WriteLine($"BOSS {r.Key} name {r.U.Name} final {(r.Final ? 1 : 0)} hp {r.U.MaxHp} left {(r.U.Alive ? r.U.Hp : 0)} dead {(r.U.Alive ? 0 : 1)} turns {r.Turns} routed {r.Routed} entry {r.Entry} hurt {r.Hurt} shots {r.Shots} hits {r.Hits} dmg {r.Dmg} max {r.Max} blast {r.Blast} blastdmg {r.BlastDmg} downs {r.Downs} floored {r.Floored} held {r.Held} back {r.Back}");
-        _recs.Clear(); _verb.Clear();
+            Console.WriteLine($"BOSS {r.Key} name {r.U.Name} final {(r.Final ? 1 : 0)} hp {r.U.MaxHp} left {(r.U.Alive ? r.U.Hp : 0)} dead {(r.U.Alive ? 0 : 1)} turns {r.Turns} routed {r.Routed} entry {r.Entry} hurt {r.Hurt} shots {r.Shots} hits {r.Hits} dmg {r.Dmg} max {r.Max} blast {r.Blast} blastdmg {r.BlastDmg} downs {r.Downs} floored {r.Floored} held {r.Held} back {r.Back} why {r.Why} first {r.First} cross {r.Cross} crossturns {r.CrossTurns} crossdmg {r.CrossDmg} blows {r.Blows} big {r.Big} died {_died.GetValueOrDefault(r.U)}");
+        _recs.Clear(); _verb.Clear(); _died.Clear();
     }
     public static void MissionBegins(Run run, IEnumerable<Unit> foes)
     {
@@ -49,7 +49,16 @@ public static class BossTele
         if (!On || a == null || d.Team != Team.Player || d.Hp <= 0 || Of(a) is not { } r) return;
         int took = Math.Min(dmg, d.Hp); r.Blast++; r.BlastDmg += took; r.Max = Math.Max(r.Max, took); if (took >= d.Hp) r.Downs++;
     }
-    public static void Held(Unit u, bool back) { if (On && Of(u) is { } r) { r.Held++; if (back) r.Back++; } }
+    public static void Held(Unit u, bool back, string why) { if (On && Of(u) is { } r) { r.Held++; if (back) r.Back++; else r.Why = why; } }
+    static readonly Dictionary<Unit, int> _died = new();
+    /// A blow, before the hold has its say. first: the turn of the first; cross: the turn one took it to half; crossturns, crossdmg: its own turns and what it had done by then.
+    public static void Struck(Unit u, int dmg, int turn)
+    {
+        if (!On || dmg <= 0 || Of(u) is not { } r) return;
+        r.Blows++; r.Big = Math.Max(r.Big, dmg); if (r.First == 0) r.First = turn;
+        if (r.Cross == 0 && u.Hp - dmg <= u.MaxHp / 2) { r.Cross = turn; r.CrossTurns = r.Turns; r.CrossDmg = r.Dmg + r.BlastDmg; }
+        if (u.Hp - dmg <= 0 && !Bosses.Holds(u)) _died[u] = turn;
+    }
     public static void Floored(Unit a) { if (On && Of(a) is { } r) r.Floored++; }
     public static void Stood(Unit u, string verb) { if (On) _verb[u] = verb; }
     /// After the debrief has set the wounds.

@@ -39,6 +39,7 @@ public partial class Game
     ///   mates      as aim, no longer hidden, at a pod that has not fired      rest   the last hostiles are called
     ///   fragpays   after mates: a frag in hand instead       stays goes   one soldier is left out of WHOLE SQUAD; goes: and it is picked (from frame 720)
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
+    ///   homeward cleared   a STEAL with the drive in hand and everybody shot: the one who comes after it lands; cleared: and is shot (from frame 720)
     public void DebugStage(string spec)
     {
         foreach (var s in spec.Split(',', StringSplitOptions.RemoveEmptyEntries)) StageOne(s.Trim());
@@ -389,6 +390,9 @@ public partial class Game
                 View3D.Observe(this); break;
             }
             case "carry": if (HasLoot) Carrier = squad[0]; break;
+            case "homeward": case "cleared":     // a STEAL: the drive in hand and everybody shot, then the last one comes; and then that one falls as well
+                Carrier = squad[0]; SquadConcealed = false; BriefLines = null; foreach (var e in Enemies) { e.Alive = false; e.Hp = 0; }
+                _stageLate = () => { MaybeWithdrawalTrickle(); if (s == "cleared") { foreach (var e in Enemies) { e.Alive = false; e.Hp = 0; } _anims.Clear(); CheckEnd(); } }; break;
             case "body": { var b = squad[1]; b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 9; b.CarriedBy = squad[0]; squad[0].Carrying = b; StagePut(b, squad[0].X, squad[0].Y); break; }
             case "freed": CaptiveLocked = false; if (Vip != null) { Vip.Mobility = 6; Vip.BeginTurn(); } break;
             case "follow":     // a RESCUE: the captive freed and behind, the squad on the way out, one awake in front of them; then the turn begins and it comes by itself
