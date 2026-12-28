@@ -330,7 +330,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                             g.TrainingText, Pal.Accent);
             // FUL-12 -> T1: the just-in-time field tips ride the same card chrome (green accent —
             // a tip, not a lesson); the mutual-exclusion lives in Game.UpdateFieldTips.
-            else if (g.CalloutText != null) DrawTipCard(g.CalloutHead, g.CalloutText, Pal.Good);
+            else if (g.CalloutText != null) DrawTipCard(g.CalloutHead, g.CalloutText, Pal.Good, "[SPACE] CLOSES IT");
             // RESONANCE C1 — the mission BRIEFING. Last in this chain on purpose: it is flavour,
             // and both teaching layers above it outrank it absolutely (a lesson card and a
             // briefing must never share the slot). Draw-only — it is never hit-tested, so it
@@ -351,7 +351,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// The shared tip-card chrome (FUL-12: factored out so the BRACE field tip and the tutorial
     /// lessons are the same visual object — one accent color apart).
     public static Rectangle TipCard;      // where it was last drawn: a click on a field tip or the briefing closes it and orders nobody about behind it
-    static void DrawTipCard(string head, string body, Color accent)
+    static void DrawTipCard(string head, string body, Color accent, string foot = null)
     {
         // R1: yield the log's column rather than paint over the ledger (see Hud.TipCardBox).
         var box = TipCardBox(Stats.CombatLog.Count > 0);
@@ -369,6 +369,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangle(x, y, 5, h, accent);
 
         Cfg.Text(head, new Vector2(x + pad, y + 10), 14, 1f, accent);
+        if (foot != null) Cfg.Text(foot, new Vector2(x + w - pad - Cfg.Measure(foot, 12, 1f).X, y + 11), 12, 1f, Pal.TxtDim);
         int ty = y + 36;
         foreach (var ln in lines) { Cfg.Text(ln, new Vector2(x + pad, ty), 15, 1f, Pal.Txt); ty += 20; }
     }
@@ -742,7 +743,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             int nameW = (int)Cfg.Measure(u.Name, 13, 1f).X;
             // status word (right): DOWN outranks all (FUL-7), then OW/HK, else a live BOND aura
             var (tag, tagInk) = down ? (u.CarriedBy != null ? "SAFE" : u.Stabilized ? "STABLE" : "DOWN", u.Stabilized ? Pal.Suspect : Pal.Foe)
-                : u.OnOverwatch ? ("OW", Pal.Accent) : u.Hunkered ? ("HK", Pal.Good) : g.OnMarch(u) ? ("MARCH", Pal.Friend) : u.BondAura ? ("BOND", Pal.VipGold) : ("", Pal.Txt);
+                : g.Stays(u) ? ("STAYS", Pal.Accent) : u.OnOverwatch ? ("OW", Pal.Accent) : u.Hunkered ? ("HK", Pal.Good) : g.OnMarch(u) ? ("MARCH", Pal.Friend) : g.SquadPicked && !u.IsVip ? ("GOES", Pal.Friend) : u.BondAura ? ("BOND", Pal.VipGold) : ("", Pal.Txt);
             int tagX = (int)(r.X + r.Width - 7 - Cfg.Measure(tag, 12, 1f).X);
             if (tag != "") Cfg.Text(tag, new Vector2(tagX, (int)r.Y + 5), 12, 1f, Raylib.Fade(tagInk, txtA));
             if (!string.IsNullOrEmpty(u.Nickname))   // earned callsign, in quotes, as much of it as the word leaves room for
@@ -4693,7 +4694,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             bool hover = Raylib.CheckCollisionPointRec(mouse, r);
             PanelShadow(r, 1f);
             Raylib.DrawRectangleRounded(r, 0.06f, 8, hover ? Pal.RGBA(26, 36, 48) : Pal.Panel);
-            Raylib.DrawRectangleLinesEx(r, hover ? 2.5f : 1.5f, hover ? Pal.VipGold : Pal.PanelBd);
+            Raylib.DrawRectangleLinesEx(r, hover || r.Equals(PickedCard) ? 2.5f : 1.5f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.VipGold : Pal.PanelBd);
             // code chip
             Cfg.Text(BoonDef.Code(boon), new Vector2((int)r.X + 18, (int)r.Y + 16), 16, 1f, Pal.VipGold);
             // name
@@ -4705,7 +4706,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string whose = Specialist.DoctrineCard(run, UpIds.Of(boon));
             DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, Specialist.Rises(whose) ? Pal.Good : Pal.Friend);
             DrawWorksWith(Synergy.WorksWith(run, UpIds.Of(boon)), r.X + 18, BoonOfferBodyW, foot - (Specialist.On ? WorksRows * WorksRow : 0), false);
-            Cfg.Text("[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover ? Pal.Good : Pal.Accent);
+            Cfg.Text(r.Equals(PickedCard) ? TakeIt : "[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover || r.Equals(PickedCard) ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
         }
 
@@ -6719,7 +6720,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
         Raylib.DrawRectangleRounded(r, 0.08f, 8, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-        Raylib.DrawRectangleLinesEx(r, 1.5f, hover ? Pal.Accent : Pal.PanelBd);
+        Raylib.DrawRectangleLinesEx(r, r.Equals(PickedCard) ? 2.5f : 1.5f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.Accent : Pal.PanelBd);
         Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, hover ? Pal.Accent : Pal.Friend);
 
         string name = PerkDef.Name(p);
@@ -6752,7 +6753,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string fits = Clip("FITS: " + shared.ToString().ToUpperInvariant(), 12, (int)r.Width - 20);
             Cfg.Text(fits, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(fits, 12, 1f).X / 2), (int)(r.Y + r.Height - 54)), 12, 1f, Pal.VipGold);
         }
-        Cfg.Text("SELECT", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("SELECT", 13, 1f).X / 2), (int)(r.Y + r.Height - 32)), 13, 1f, hover ? Pal.Accent : Pal.TxtDim);
+        string take = r.Equals(PickedCard) ? TakeIt : "SELECT"; Cfg.Text(take, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(take, 13, 1f).X / 2), (int)(r.Y + r.Height - 32)), 13, 1f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.Accent : Pal.TxtDim);
     }
 
     /// W12: a soldier-specific before > after stat readout for a perk offer. Returns null for
@@ -6839,7 +6840,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var row = Upgrades.Of(id);
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
         Raylib.DrawRectangleRounded(r, 0.08f, 8, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-        Raylib.DrawRectangleLinesEx(r, 1.5f, hover ? Pal.Accent : Pal.PanelBd);
+        Raylib.DrawRectangleLinesEx(r, r.Equals(PickedCard) ? 2.5f : 1.5f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.Accent : Pal.PanelBd);
         Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, hover ? Pal.Accent : Pal.Friend);
 
         string name = row.Name;
@@ -6864,7 +6865,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string line = Specialist.Card(run, id, u);
         if (line != null) DrawLineRow(line, r.X + 12, r.Width - 24, r.Y + r.Height - 32, true);
         DrawWorksWith(Synergy.WorksWith(run, id, u), r.X + 12, r.Width - 24, r.Y + r.Height - 32 - (line != null ? WorksRow : 0), true);
-        Cfg.Text("SELECT", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("SELECT", 13, 1f).X / 2), (int)(r.Y + r.Height - 28)), 13, 1f, hover ? Pal.Accent : Pal.TxtDim);
+        string take = r.Equals(PickedCard) ? TakeIt : "SELECT"; Cfg.Text(take, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(take, 13, 1f).X / 2), (int)(r.Y + r.Height - 28)), 13, 1f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.Accent : Pal.TxtDim);
     }
 
     /// "12 to LIEUTENANT (perk)": the next rank that hands something out, and what.

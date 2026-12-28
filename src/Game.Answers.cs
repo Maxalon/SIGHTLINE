@@ -121,6 +121,7 @@ public partial class Game
         {
             if (!e.Alive || !e.Active || e.Answer == AnswerKind.None || _answersMet.Contains(e.Answer) || !Vision.Shows(e)) continue;
             _answersMet.Add(e.Answer);
+            if (_orders.Count > 0) { _noteFoe = e; MarchNews($"{e.Name} IN SIGHT ({Answers.Name(e.Answer)})"); }
             ShowBanner(Answers.Name(e.Answer), true, Audio.CueFor(Audio.GameEvent.Contact));
             BannerSub = Answers.Advice(e.Answer);
             return true;

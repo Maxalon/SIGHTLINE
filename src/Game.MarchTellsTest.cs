@@ -45,7 +45,7 @@ public partial class Game
             var g = Bare(3); int y = 5; for (int i = 0; i < g.Grid.H; i++) if (i != y) g.Grid.Tiles[7, i] = TileType.HighCover;
             var sq = g.MarchSquad; for (int i = 0; i < sq.Count; i++) { (sq[i].X, sq[i].Y) = i switch { 0 => (3, y), 1 => (5, y), 2 => (7, y), _ => (1, 1 + i) }; (sq[i].Name, sq[i].Mobility) = ("MATE" + i, 6); sq[i].SyncPos(); }
             Look(g); g.Selected = sq[0]; g.SquadPicked = false; g.RecomputeMoveCost(); string s = g.MoveRefusal(9, y); if (s != "MATE2 IS IN THE WAY") bad.Add($"(l) a move through a gap MATE2 fills: '{s}'");
-            Send1(g, (16, y)); if (g._orders.Count > 0 || g.MarchNote?.Contains("MATE2") != true) bad.Add($"(l) a march through a gap MATE2 fills: {g._orders.Count} orders, '{g.MarchNote}'");
+            Send1(g, (16, y)); if (g._orders.Count != 1 || g.MarchNote?.Contains("MATE2 HAS TO MAKE WAY") != true) bad.Add($"(l) a march through a gap MATE2 fills: {g._orders.Count} orders, '{g.MarchNote}'");
             // ── a click out of reach with somebody awake in sight: it says that there is no march either
             var e = g.Enemies[^1]; (sq[2].X, sq[2].Y) = (1, 9); sq[2].SyncPos(); g.ResetMarch(); Look(g); g.RecomputeMoveCost(); string calm = g.MoveRefusal(16, y);
             (e.Alive, e.Hp, e.MaxHp, e.Alert, e.X, e.Y) = (true, 9, 9, AlertLevel.Alert, 6, 1); e.SyncPos(); Look(g); s = g.MoveRefusal(16, y);

@@ -52,7 +52,7 @@ public partial class Game
                 }
                 if (sq.Any(u => Up(u) == floor)) bad.Add($"{leg} seed{seed}: not all up after {g._turnCount - begun} turns, '{g._marchNote}'");
                 int n = g._turnCount - begun; turns += n; late = Math.Max(late, n);
-                if (first >= 0 && Rank(sq[first]) > 1) wrong++; if (wasAlone) alone++; if (cork) corks++;
+                if (first >= 0 && g.Rank(sq[first]) > 1) wrong++; if (wasAlone) alone++; if (cork) corks++;
                 log += $" {seed}:{(first < 0 ? "nobody" : cls[first][..3])}{(wasAlone ? " alone" : "")}{(cork ? " cork" : "")} {n}";
             }
             sum += $"; {leg} {tried} stairs: {wrong} the wrong one first, {alone} alone, {corks} on the head, {turns} turns, {late} at most";

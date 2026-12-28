@@ -49,6 +49,40 @@ public partial class Game
             Stance(); u.ActionsLeft--; Frame(KeyboardKey.Escape); Must(u.Slipstreaming && u.AbilityCd > 0, "a stance is given back after an action"); g.Paused = false; u.Slipstreaming = false;
             foreach (var spec in new[] { Spec.Phantom }) { u.Spec = spec; u.AbilityCd = 0; u.ActionsLeft = 2; bool was = u.FiredFromConcealment; Stance(); Must(u.FiredFromConcealment, "PHANTOM is not staged"); Frame(KeyboardKey.Escape); Must(u.FiredFromConcealment == was, "PHANTOM keeps the ambush of a stance put away"); }
 
+            // somebody else first, and back: the key is pressed to make sure, and what is ready stays ready
+            u.Spec = Spec.None; u.AbilityCd = 0; u.ActionsLeft = 2; g.Paused = false; Stance(); g.SelectUnit(g.Players.First(p => p != u && p.CanAct)); Frame(); g.SelectUnit(u); Frame();
+            Frame(KeyboardKey.Five); Must(u.Slipstreaming && u.AbilityCd > 0, "[5] after another soldier puts SLIPSTREAM away without a word"); Frame(KeyboardKey.Five); Away("[5] once more");
+
+            // ── a click meant for a hostile that is not there any more ──
+            Unit foe = null; (int x, int y) stood = default, open = default;
+            bool Free(int x, int y) => g.Grid.InBounds(x, y) && g.Grid.IsFloor(x, y) && g.UnitAt(x, y) == null && View3D.TilePoint(g, x, y) is { X: > 260 and < 940, Y: > 140 and < 560 };
+            (int x, int y) Near(Func<int, int, bool> ok) { for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (Free(x, y) && g.MoveCost[x, y] > 0 && g.MoveCost[x, y] <= u.MoveBudget && ok(x, y)) return (x, y); return (-1, -1); }
+            void Put(int x, int y) { foe.X = x; foe.Y = y; foe.Pos = Util.TileCenter(x, y); }
+            void Set()                                      // a soldier with two actions, a hostile one action off, and the pointer on neither
+            {
+                g = new Game { NoPersist = true }; g.StartMission(1); g.BriefLines = null; g.CalloutText = null; g.BannerTimer = 0; Frame(); Quiet();
+                foe = g.Enemies[0]; foreach (var e in g.Enemies.Skip(1).ToList()) g.Enemies.Remove(e); g.Enemies.Add(foe.Ghost()); g.Enemies[1].X = g.Grid.W - 1; g.Enemies[1].Y = 0;      // the last one down would win it
+                u = g.Selected = g.Players.First(p => p.CanAct); Put(g.Grid.W - 1, g.Grid.H - 1); Frame(at: new Vector2(640, 20));
+                stood = Near((x, y) => Util.TileDist(x, y, u.X, u.Y) >= 2); open = Near((x, y) => Util.TileDist(x, y, stood.x, stood.y) >= 4); Must(stood.x >= 0 && open.x >= 0, "no room for a hostile beside the squad");
+                Put(stood.x, stood.y); Frame(at: new Vector2(640, 20));
+            }
+            Vector2 On((int x, int y) t) => View3D.TilePoint(g, t.x, t.y);
+            bool Click((int x, int y) t) { var was = (u.X, u.Y); g.LastRefusal = null; Frame(at: On(t), click: MouseButton.Left); Quiet(); return (u.X, u.Y) != was; }
+            void Later(double s, (int x, int y) t) { clock += s; Frame(at: On(t)); }
+            Set(); Frame(at: On(stood)); g._fellSeen.Add(foe); foe.Alive = false; foe.Hp = 0; Later(9, stood);
+            Must(!Click(stood) && g.LastRefusal == $"{foe.Name} IS DEAD. CLICK AGAIN TO GO THERE", $"a click where a hostile died under the pointer: {g.LastRefusal ?? "somebody walked"}"); Must(Click(stood), "the second click there does not go either");
+            Set(); foe.Alive = false; Frame(at: On(open)); Must(!Click(stood) && g.LastRefusal?.Contains("IS OUT OF SIGHT") == true, $"a death nobody saw, told or walked over: {g.LastRefusal ?? "somebody walked"}");
+            Set(); Put(g.Grid.W - 1, g.Grid.H - 1); Frame(at: On(open)); Must(!Click(stood) && g.LastRefusal?.Contains("HAS MOVED") == true, $"a click where a hostile stood a moment ago: {g.LastRefusal ?? "somebody walked"}");
+            // and it is nobody's brake: other ground at once, that ground a little later
+            Set(); foe.Alive = false; Frame(at: On(open)); Must(Click(open), $"other ground does not answer at once: {g.LastRefusal}");
+            Set(); foe.Alive = false; Frame(at: On(open)); Later(GoneSeconds + 0.5, open); Must(Click(stood), $"where one died long ago still says no: {g.LastRefusal}");
+            Set(); g.HoverX = stood.x; Frame(at: On(stood)); foe.Alive = false; Frame(at: On(open)); Later(GoneSeconds + 0.5, open); Must(Click(stood), $"a pointer that has been elsewhere is still held to be on the hostile: {g.LastRefusal}");
+
+            // ── SPACE on a field tip ──
+            bool Space() { var was = (u.X, u.Y); Frame(KeyboardKey.Space, at: On(open)); Quiet(); return (u.X, u.Y) != was; }
+            Set(); g.CalloutText = "x"; g.CalloutTimer = 9; Must(!Space() && g.CalloutText == null, "SPACE on a tip walks somebody, or leaves it up");
+            Set(); g.CalloutText = "x"; g.CalloutTimer = 0.01f; Frame(at: On(open)); Must(g.CalloutText == null && !Space(), "SPACE pressed as the tip runs out walks somebody"); Must(g.KbCursor && (g.CurX, g.CurY) == open && Space(), "SPACE does not take hold of the tile, or the next one does not walk there");
+
             // ── a pointer to something out of view ──
             Cfg.SetBoard(40, 24, Cfg.HomeTile); g = new Game { NoPersist = true }; g.StartMission(3); g.BriefLines = null; g.CalloutText = null; Frame(); Quiet();
             u = g.Selected = g.Players.First(p => p.CanAct); View3D.Zoom = 2.4f; View3D.Pan = new Vector2(u.WX + 0.5f, u.Y + 0.5f) - new Vector2(g.Grid.W, g.Grid.H) * 0.5f; View3D.ClampPan(g.Grid);
@@ -58,6 +92,14 @@ public partial class Game
             Frame(at: spot, click: MouseButton.Left); Must(Now().Split(' ')[..^2].SequenceEqual(before.Split(' ')[..^2]) && g._anims.Count == 0, "a click on a pointer gave an order");
             View3D.StagePointer(null, 0, 0); for (int i = 0; i < 240; i++) Frame(at: spot);
             var seen = View3D.TilePoint(g, far, 12); Must(View3D.Pan != pan && seen.X is > 100 and < 1180 && seen.Y is > 80 and < 720, $"the camera did not go where the pointer points: {seen}"); Must(!View3D.Glancing, "the camera never comes to rest");
+
+            // ── a card for the whole run: one click picks, the second takes, and a double click does not answer the next one as well ──
+            Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._reportOpen = false; g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._run.PendingPerks.Clear();
+            var up = g.Crew.Where(p => !p.IsVip).Take(2).ToList(); foreach (var p in up) g._run.PendingPerks.Add(new PerkOffer { Unit = p, A = Perk.CloseQuarters, B = Perk.Marksman });
+            (Hud.PerkBtnA, Hud.PerkBtnB, Hud.PerkBtnC, Hud.PerkTagBtn) = (new(200, 300, 200, 150), new(440, 300, 200, 150), default, default); Hud.PerkWhoBtns.Clear(); Vector2 a = new(300, 380), b2 = new(540, 380); int Left() => g._run.PendingPerks.Count;
+            void Tap(Vector2 at, double after = 0.1) { clock += after; Frame(at: at, click: MouseButton.Left); }
+            Frame(at: a); Tap(a); Tap(a); Must(Left() == 2, "a promotion that has just come up takes a click"); clock += 1; Tap(a); Must(Left() == 2, "one click takes a promotion for good"); Tap(b2); Must(Left() == 2, "a click on the other card takes it");
+            Tap(b2); Must(Left() == 1, "the second click does not take it"); Tap(b2); Tap(b2); Must(Left() == 1, "a double click answers the next promotion as well"); clock += 1; Tap(a); Tap(a); Must(Left() == 0, "a double click does not take a card");
 
             // ── the barracks: training is bought without a question that the next screen asks again, and the whole debrief can be read once more ──
             Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._run.PendingPerks.Clear(); g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._reportOpen = false;

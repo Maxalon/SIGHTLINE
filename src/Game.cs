@@ -3815,7 +3815,7 @@ public partial class Game
         // interrupt). W5: HasSiege flag (mirrors Cls=="BOMBARD"; also covers a siege-armed boss).
         if (d.HasSiege && d.ChargeTurns > 0)
             Fx.PopText(d.Pos + new Vector2(0, -34), "STRIKE ABORTED", Pal.Good, 16f);
-        if (d.Team == Team.Enemy && (Vision.Shows(d) || ActiveAnim is ShotAnim { A.Team: Team.Player })) View3D.SawFall(d);
+        if (d.Team == Team.Enemy && (Vision.Shows(d) || ActiveAnim is ShotAnim { A.Team: Team.Player })) { View3D.SawFall(d); _fellSeen.Add(d); }
         d.Alive = false;
         d.Hp = 0;
         SetDown(d, falling: true);
@@ -5422,7 +5422,7 @@ public partial class Game
         RecomputeMoveCost();
         UpdateHoverAndAim();
         MarchHover();
-        Hud.FreeForOrders();
+        Hud.FreeForOrders(); TrackTargets();
         HandlePlayerInput();
     }
 
@@ -5633,12 +5633,20 @@ public partial class Game
     /// terms, all of which are cheap, and caching it would need invalidating on every one.
     public Camera3D Cam3D => View3D.MakeCamera(Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
 
+    /// A click there is for the button or the card, so what stands behind it is not pointed at.
+    static bool OnButton(Vector2 m)
+    {
+        var bar = Surface.PointerIn(Surface.Slot.ActionBar, m); foreach (var b in Hud.ActionButtons) if (Raylib.CheckCollisionPointRec(bar, b.Rect)) return true;
+        foreach (var c in Hud.RosterChips) if (Raylib.CheckCollisionPointRec(m, c.rect)) return true;
+        return Raylib.CheckCollisionPointRec(m, Hud.SquadChip) || Raylib.CheckCollisionPointRec(m, Hud.EndTurnRect);
+    }
+
     void UpdateHoverAndAim()
     {
         ShowOdds = false;
         PathPreview.Clear(); WireNews();
         // mouse -> board tile, through the (stable) picking camera so zoom/pan work
-        HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY) && View3D.PointerAt(Hud.Mouse()) == null;   // PARALLAX: through the harness pin (NaN = live)
+        HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY) && View3D.PointerAt(Hud.Mouse()) == null && !OnButton(Hud.Mouse());   // PARALLAX: through the harness pin (NaN = live)
         if (KbCursor) { HoverX = CurX; HoverY = CurY; HoverValid = Grid.InBounds(CurX, CurY); }
 
         Unit hovered = HoverValid ? SeenUnitAt(HoverX, HoverY) : null;
@@ -5760,6 +5768,9 @@ public partial class Game
         else if (Inp.IsKeyPressed(KeyboardKey.Left) || Inp.IsKeyPressed(KeyboardKey.A)) cdx = -1;
         else if (Inp.IsKeyPressed(KeyboardKey.Right) || Inp.IsKeyPressed(KeyboardKey.D)) cdx = 1;
         if (cdx != 0 || cdy != 0) MoveCursor(cdx, cdy);
+        if (Inp.IsKeyPressed(KeyboardKey.Space) && CalloutText != null) { (CalloutText, _tipCooldown) = (null, 5f); return; }      // pressed for the tip: nobody walks
+        // the mouse lies anywhere, and the card SPACE was pressed for may have gone by itself just before: it takes hold of the tile, and walks there when pressed again
+        if (Inp.IsKeyPressed(KeyboardKey.Space) && HoverValid && ClickGuard && !KbCursor && !AimMode && Arming == null && SeenUnitAt(HoverX, HoverY) == null) { (KbCursor, CurX, CurY) = (true, HoverX, HoverY); return; }
         if (Inp.IsKeyPressed(KeyboardKey.Space) && HoverValid) { BoardAct(HoverX, HoverY); return; }
         if (KbCursor && Hud.MouseDelta() != Vector2.Zero) KbCursor = false;  // mouse takes back over (a PINNED pointer never moves)
 
@@ -5788,6 +5799,7 @@ public partial class Game
             foreach (var c in Hud.RosterChips)
                 if (Raylib.CheckCollisionPointRec(m, c.rect)) 
                 {
+                    if (SquadPicked) { ToggleStay(c.unit); return; }
                     _autoCamManual = false;
                     Hud.Laying = CanSetDown(c.unit) ? c.unit : null;
                     if (Hud.Laying == null && c.unit is { Alive: true, Downed: false, CanAct: false }) (Hud.SpentCard, Hud.SpentCardUntil) = (c.unit, Inp.GetTime() + 1.5);     // the selection goes back to one who can act: say why
@@ -5796,7 +5808,7 @@ public partial class Game
 
             if (View3D.PointerAt(m) is { } off) { _autoCamManual = true; View3D.Glance(Grid, off.x, off.y); Audio.Play("select"); return; }      // it points out of view: go and look
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
-            if (!HoverValid || Hud.StrayClick(m)) return;
+            if (!HoverValid || (!ClickGuard || SeenUnitAt(HoverX, HoverY) != null) && Hud.StrayClick(m)) return;      // on open ground BoardAct says why
             if (SeenUnitAt(HoverX, HoverY) is { Team: Team.Enemy }) Hud.ClickedToFire(m);
             BoardAct(HoverX, HoverY);
         }
@@ -5818,6 +5830,7 @@ public partial class Game
             return;
         }
         if (hovered != null && hovered.Team == Team.Player && !SquadPicked) { SelectUnit(hovered); return; }      // the squad is sent to the tile, whoever stands there
+        if (hovered == null && !SquadPicked && MeantFor(hx, hy) is { } gone) { Refuse(gone); return; }
         if (MarchClick(hx, hy)) return;
         if (hovered != null && hovered.Team == Team.Enemy && Selected != null &&
             Selected.CanAct && CanTarget(Selected, hovered)) { IssueShoot(hovered); return; }
@@ -5910,7 +5923,7 @@ public partial class Game
         if (wheel != 0f && ShiftHeld && View3D.TopFloor > 0) ChangeFloor(Math.Sign(wheel));
         else if (wheel != 0f)
         {
-            _autoCamManual = true;
+            _autoCamManual = true; _aimedAt = null;
             View3D.Zoom = Util.Clamp(View3D.Zoom + wheel * 0.18f, View3D.ZoomMin, View3D.ZoomMax);
             View3D.ClampPan(Grid);
         }
@@ -5964,7 +5977,7 @@ public partial class Game
     /// (P70, `Vision.Shows`) — a camera that follows an unseen hostile gives its position away.
     Unit AutoCamFocus()
     {
-        if (!Display.AutoCam || AutoPlay || _autoCamManual) return null;
+        if (!Display.AutoCam || AutoPlay || _autoCamManual && !_walking) return null;       // on a march it goes along: nobody can look elsewhere for anything meanwhile
         Unit focus = Phase == Phase.PlayerTurn ? Selected
                    : Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : null;
         return focus != null && focus.Alive && Vision.Shows(focus) ? focus : null;
@@ -5975,7 +5988,7 @@ public partial class Game
         // The tile cursor is useless off screen, so it carries the view whatever the setting says.
         if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
         { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
-        if (!_autoCamManual) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
+        if (!_autoCamManual || _walking) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
         var focus = AutoCamFocus(); if (focus != null) focus = MarchFoe ?? focus;
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
     }
@@ -6213,7 +6226,7 @@ public partial class Game
             case "shove": ArmVerb("shove"); break;
             case "drag": ArmVerb("drag"); break;
             case "vault": ArmVerb("vault"); break;
-            case "ability": if (!TakeBackStance()) DoAbility(); break;
+            case "ability": if (StanceOpen && _awayFromStance) { _awayFromStance = false; SayNo("READY ALREADY. ONCE MORE PUTS IT AWAY"); } else if (!TakeBackStance()) DoAbility(); break;
             case "verb2": ArmUp(Selected?.Verb2 ?? UpId.None); break;
             case "capstone": ArmUp(Selected?.Capstone ?? UpId.None); break;
             case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
@@ -6231,14 +6244,14 @@ public partial class Game
         }
     }
 
-    void SelectUnit(Unit u) { if (u != null && (u.Downed || !u.Alive)) return; /* FUL-7: a downed body is never selectable, nor the dead: their row is still in the roster */ Selected = u; SquadPicked = false; ClearModes(); Audio.Play("select"); }
+    void SelectUnit(Unit u) { if (u != null && (u.Downed || !u.Alive)) return; /* FUL-7: a downed body is never selectable, nor the dead: their row is still in the roster */ _awayFromStance |= u != _stance.who; Selected = u; SquadPicked = false; ClearModes(); Audio.Play("select"); }
 
     void CycleSelection()
     {
         var actable = Players.Where(p => p.CanAct).ToList();
         if (actable.Count == 0) return;
         int idx = Selected != null ? actable.IndexOf(Selected) : -1;
-        Selected = actable[(idx + 1) % actable.Count]; SquadPicked = false;
+        Selected = actable[(idx + 1) % actable.Count]; SquadPicked = false; _awayFromStance |= Selected != _stance.who;
         _autoCamManual = false;      // asking for the next soldier is asking to see them
         ClearModes();
         Audio.Play("select");
@@ -6602,20 +6615,24 @@ public partial class Game
         ClearModes();
     }
 
+    /// What the walk to this tile costs the selected soldier, in actions; the pointer says it (`View3D.LevelLine`).
+    /// SLIPSTREAM: the standard reposition is a DISCOUNTED one-action move (silent, never a 2-action dash). PATHFINDER (Ranger fork)
+    /// makes it TRULY FREE (0 actions), which is the fork's load-bearing differentiator (not just a faster cooldown). Blitz: one action cheaper.
+    public int MoveActions(int tx, int ty)
+    {
+        int need = MoveCost[tx, ty] <= Selected.MoveBudget ? 1 : 2;
+        return Selected.Slipstreaming ? 1 + Upgrades.Sum(Selected, Stat.SlipCost) : Selected.Blitz ? need - 1 : need;
+    }
+
     void IssueMove(int tx, int ty)
     {
         using var _t = Truth();
         if (MoveCost == null) return;
         int c = MoveCost[tx, ty];
         if (c <= 0) return;
-        int need = c <= Selected.MoveBudget ? 1 : 2;
+        int cost = MoveActions(tx, ty);
         bool blitz = Selected.Blitz;
         bool slip = Selected.Slipstreaming;                 // ranger SLIPSTREAM: this move is silent (no overwatch)
-        // SLIPSTREAM action cost: the standard reposition is a DISCOUNTED one-action move (silent, never
-        // a 2-action dash). PATHFINDER (Ranger fork) makes it TRULY FREE (0 actions) — that strictly-cheaper
-        // action-economy gain is the fork's load-bearing differentiator (not just a faster cooldown).
-        int slipCost = 1 + Upgrades.Sum(Selected, Stat.SlipCost);
-        int cost = slip ? slipCost : (blitz ? Math.Max(0, need - 1) : need);   // Blitz: one action cheaper
         if (cost > Selected.ActionsLeft) return;
         var path = WayTo(tx, ty);
         if (path.Count == 0) return;
@@ -6634,8 +6651,7 @@ public partial class Game
         {
             if (path.Count == 0) { MakeContact(foe, "a hostile holds that tile - no action spent"); return; }
             (tx, ty) = path[^1];
-            need = MoveCost[tx, ty] <= Selected.MoveBudget ? 1 : 2;
-            cost = slip ? slipCost : (blitz ? Math.Max(0, need - 1) : need);
+            cost = MoveActions(tx, ty);
         }
         _walkContact = foe != null ? (Selected, foe, tx, ty) : null;
         Selected.ActionsLeft -= cost;
@@ -7249,6 +7265,7 @@ public partial class Game
 
     // ── a stance that is ready and unused can be put away like an aim ──
     (Unit who, int x, int y, int acts, int left, int ammo, bool lurked) _stance;
+    bool _awayFromStance;           // somebody else was selected since: the key is pressed to make sure, not to put it away
     static bool HasStance(Unit u) => u.Slipstreaming || u.Blitz || u.RunGun || u.Steady;
     /// Taken this turn by the selected soldier, who has done nothing since.
     public bool StanceOpen => Selected is { } u && _stance.who == u && HasStance(u) && Phase == Phase.PlayerTurn && (u.X, u.Y, u.ActionsLeft, u.Ammo) == (_stance.x, _stance.y, _stance.left, _stance.ammo);
@@ -7385,7 +7402,7 @@ public partial class Game
                 break;
         }
         ClearModes();
-        if (HasStance(u)) _stance = (u, u.X, u.Y, acts, u.ActionsLeft, u.Ammo, lurked);
+        if (HasStance(u)) (_awayFromStance, _stance) = (false, (u, u.X, u.Y, acts, u.ActionsLeft, u.Ammo, lurked));
     }
 
     void RequestEndTurn()
@@ -8734,10 +8751,9 @@ public partial class Game
 
     void HandlePerkClick()
     {
-        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Inp.GetMousePosition();
         if (_run.PendingPerks.Count == 0) return;
         var off = _run.PendingPerks[0];
+        if (CardClick((off, off.Unit, off.A)) is not { } m) return;
         // P18 "THE SECOND AXIS" item 2 — the RECIPIENT row (bonus offers only; the rects are empty
         // for a rank-up, which belongs to the soldier who earned it). Checked FIRST so a chip that
         // overlaps nothing else can never be swallowed by a perk card.
@@ -8749,9 +8765,9 @@ public partial class Game
             }
         if (Raylib.CheckCollisionPointRec(m, Hud.PerkTagBtn))
             OpenTagEditor(off.Unit);
-        else if (Raylib.CheckCollisionPointRec(m, Hud.PerkBtnA)) ChoosePerk(0);
-        else if (Raylib.CheckCollisionPointRec(m, Hud.PerkBtnB)) ChoosePerk(1);
-        else if (off.HasC && Raylib.CheckCollisionPointRec(m, Hud.PerkBtnC)) ChoosePerk(2);
+        else if (Takes(Hud.PerkBtnA, m)) ChoosePerk(0);
+        else if (Takes(Hud.PerkBtnB, m)) ChoosePerk(1);
+        else if (off.HasC && Takes(Hud.PerkBtnC, m)) ChoosePerk(2);
     }
 
     /// CLASS SPECIALIZATION FORK pick (W2): apply the chosen fork to the soldier + record telemetry.
@@ -8781,10 +8797,9 @@ public partial class Game
 
     void HandleSpecClick()
     {
-        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Inp.GetMousePosition();
-        if (Raylib.CheckCollisionPointRec(m, Hud.SpecBtnA)) ChooseSpec(0);
-        else if (Raylib.CheckCollisionPointRec(m, Hud.SpecBtnB)) ChooseSpec(1);
+        if (_run.PendingSpecs.Count == 0 || CardClick((_run.PendingSpecs[0], null, null)) is not { } m) return;
+        if (Takes(Hud.SpecBtnA, m)) ChooseSpec(0);
+        else if (Takes(Hud.SpecBtnB, m)) ChooseSpec(1);
     }
 
     // ---------------- custom tag editor ----------------
@@ -9417,10 +9432,9 @@ public partial class Game
     /// Barracks: click one of the offered run-scoped boons to adopt it for the rest of the run.
     void HandleBoonClick()
     {
-        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Inp.GetMousePosition();
+        if (CardClick((string.Join(" ", _run.BoonOffer), _run.ActiveBoons.Count, null)) is not { } m) return;
         foreach (var (boon, rect) in Hud.BoonBtns)
-            if (Raylib.CheckCollisionPointRec(m, rect)) { _run.ChooseBoon(boon); Audio.Play("select"); return; }
+            if (Takes(rect, m)) { _run.ChooseBoon(boon); Audio.Play("select"); return; }
     }
 
     // ---------------- overlay click ----------------

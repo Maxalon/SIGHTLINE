@@ -229,10 +229,51 @@ public partial class Game
                 var d = g.Dangers(g.Known()); int lane = 0; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (g.WatchCovers(e, x, y)) { lane++; if (d[x, y] == 0) { Fail($"(b) {x},{y} is watched and counts as safe"); x = 999; break; } }
                 if (lane == 0) Fail("(b) the watcher watches nothing");
             }
-            {   // a comrade in the only gap: refused by name, not sent round the whole board
-                var g = Bare(1); Wall(g, 8, 3); var sq = g.MarchSquad; (sq[0].X, sq[0].Y) = (5, 3); (sq[1].X, sq[1].Y) = (8, 3); sq[0].SyncPos(); sq[1].SyncPos(); Look(g);
-                if (Send(g, (22, 3), all: false) || g._marchNote?.Contains($"{sq[1].Name} IS IN THE WAY") != true) Fail($"(b) a comrade in the gap: {g._orders.Count} orders, '{g._marchNote}'");
-                if (!Send(g, (22, 3))) Fail($"(b) the whole squad through the same gap: '{g._marchNote}'");
+            foreach (bool down in new[] { false, true })
+            {   // a comrade in the only gap: named, not walked round by way of the whole board. Whoever can step aside is no reason to refuse; whoever lies there is
+                var g = Bare(1); Wall(g, 8, 3); var sq = g.MarchSquad; (sq[0].X, sq[0].Y) = (5, 3); (sq[1].X, sq[1].Y) = (8, 3); sq[0].SyncPos(); sq[1].SyncPos(); var by = sq[1]; if (down) { by.Hp = 0; by.Downed = by.Stabilized = true; by.DownedTurns = 9; } Look(g);
+                (g.HoverX, g.HoverY) = (22, 3); g.HoverValid = true; g.Selected = sq[0]; g.SquadPicked = false; g.RecomputeMoveCost(); g._plan = g.OrderFor(22, 3, out _, out _); string line = g.MarchLine(22, 3);
+                bool sent = Send(g, (22, 3), all: false);
+                if (down) { if (sent || g._marchNote?.Contains($"{by.Name} IS IN THE WAY") != true) Fail($"(b) a body in the gap: {g._orders.Count} orders, '{g._marchNote}'"); continue; }
+                if (!sent || line?.EndsWith($"BUT {by.Name} HAS TO MAKE WAY") != true) { Fail($"(b) a comrade in the gap: {g._orders.Count} orders, '{line}'"); continue; }
+                Press(g); Settle(g); if (g.Phase != Phase.PlayerTurn) Fail("(b) a comrade in the gap: the turn ended"); (by.X, by.Y) = (10, 6); by.SyncPos(); Look(g);
+                for (int t = 0; t < 9 && g._orders.Count > 0; t++) Enter(g); if ((sq[0].X, sq[0].Y) != (22, 3)) Fail($"(b) the gap is free again and {sq[0].Name} stands at {sq[0].X},{sq[0].Y}: '{g._marchNote}'");
+                g = Bare(1); Wall(g, 8, 3); if (!Send(g, (22, 3))) Fail($"(b) the whole squad through the same gap: '{g._marchNote}'");
+            }
+            foreach (int dx in new[] { 0, 4 })
+            {   // a hostile asleep where they are sent, or a little before it: they go as far as is safe
+                var g = Bare(1); var e = g.Enemies[0]; e.Alive = true; e.Hp = 4; e.PodId = 77; e.Alert = AlertLevel.Unaware; (e.X, e.Y) = (24, 8); e.SyncPos(); for (int y = 0; y < g.Grid.H - 1; y++) if (y is < 6 or > 10) g.Grid.Tiles[20, y] = TileType.HighCover;
+                e.Scanned = 9; Look(g); if (!Vision.Shows(e)) { Fail("(b) the sleeper is not shown"); continue; }
+                if (!Send(g, (25 + dx, 9))) { Fail($"(b) sent to a sleeper: '{g._marchNote}'"); continue; }
+                var goal = g._orders.Values.First().Goal; var d = g.Dangers(g.Known()); if (g._orders.Values.Any(o => d[o.Slot.x, o.Slot.y] != 0) || Util.TileDist(goal.x, goal.y, 24, 8) > 9) Fail($"(b) short of a sleeper at 24,8 means {goal}");
+                (e.X, e.Y) = (9, 8); e.SyncPos(); Look(g); g.Drop(); if (Send(g, (9, 9))) Fail("(b) a hostile a few steps off, and an order to walk there was taken");
+            }
+            {   // one who stays: a click on their card. The rest go, and somebody always does
+                var g = Bare(1); var sq = g.MarchSquad; g.PickSquad(); g.ToggleStay(sq[2]); g._plan = null; g.MarchClick(24, 8);
+                if (g._orders.Count != sq.Count - 1 || g.OnMarch(sq[2])) Fail($"(b) {sq[2].Name} stays: {g._orders.Count} orders of {sq.Count}"); var at = (sq[2].X, sq[2].Y); for (int t = 0; t < 9 && g._orders.Count > 0; t++) Enter(g);
+                if ((sq[2].X, sq[2].Y) != at || sq.Where((_, i) => i != 2).Any(p => p.X < 18)) Fail($"(b) {sq[2].Name} stays: {string.Join(" ", sq.Select(p => (p.X, p.Y)))}, '{g._marchNote}'");
+                foreach (var p in sq) if (!g._stay.Contains(p)) g.ToggleStay(p); if (g.MarchSquad.Count != 1) Fail($"(b) everybody stays: {g.MarchSquad.Count} left to go");
+            }
+            {   // an awake one it has stopped for once this turn: a gap they are seen through in passing is no news, their sight at the end of a walk is, and so is a lane they watch
+                var g = Bare(1); var e = g.Enemies[0]; e.Alive = true; e.Hp = 4; e.PodId = 77; e.Alert = AlertLevel.Alert; (e.X, e.Y) = (12, 2); e.SyncPos(); Look(g); Send(g, (24, 8)); foreach (var p in g.MarchSquad) g._orders[p] = new MarchOrder { Goal = (24, 8), Slot = (24, 8), Squad = true, Acts = 2 };
+                if (g.News() == null) Fail("(b) an awake hostile in sight is no news"); g.StopMarch("TESTED"); g._anims.Add(new WaitAnim(1f)); string passing = g.News(); e.OnOverwatch = true; string watches = g.News(); e.OnOverwatch = false; e.X++; string moved = g.News(); e.X--; g._anims.Clear();
+                if (passing != null || watches == null || moved == null || g.News() == null) Fail($"(b) told once: in passing '{passing}', on watch '{watches}', moved '{moved}', at rest '{g.News()}'");
+            }
+            {   // a pod with a trick: the march says who it was
+                var g = Bare(1); Send(g, (24, 8)); var e = g.Enemies[0]; e.Alive = true; e.Hp = 4; e.PodId = 77; e.Alert = AlertLevel.Alert; e.Answer = AnswerKind.Aid; (e.X, e.Y) = (9, 8); e.SyncPos(); Look(g); g.MeetAnswer();
+                if (g._marchNote?.Contains($"{e.Name} IN SIGHT ({Answers.Name(AnswerKind.Aid)})") != true) Fail($"(b) an aid station stops it: '{g._marchNote}'");
+            }
+            {   // whoever has the drive goes neither first nor alone, and the last action of nobody is spent beside ground nobody has looked at
+                var g = Bare(1); var sq = g.MarchSquad; for (int i = 0; i < sq.Count; i++) { sq[i].Cls = i == 0 ? "RANGER" : "GUNNER"; sq[i].Mobility = i == 0 ? 7 : 6; } (sq[0].X, sq[0].Y) = (6, 8); sq[0].SyncPos(); g.Carrier = sq[0];
+                for (int x = 14; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) Vision.Tile[x, y] = Vision.Unseen; Look(g); for (int x = 16; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (Vision.Tile[x, y] == Vision.Remembered) Vision.Tile[x, y] = Vision.Unseen;
+                if (!Send(g, (g.Grid.W - 6, 8))) Fail($"(b) the drive: '{g._marchNote}'"); int spent = 0, front = 0;
+                for (int t = 0; t < 14 && g._orders.Count > 0; t++)
+                {
+                    var acts = sq.ToDictionary(p => p, p => p.ActionsLeft);
+                    Press(g); Settle(g, h => { if (h.Phase != Phase.PlayerTurn || h._anims.Count > 0) return; foreach (var p in sq) { if (p.ActionsLeft == 0 && acts[p] == 1 && h.BesideTheDark(h.Known(), p.X, p.Y)) spent++; acts[p] = p.ActionsLeft; } front = Math.Max(front, sq[0].X < 9 ? 0 : sq[0].X - sq.Skip(1).Max(p => p.X)); });
+                    if (g._orders.Count > 0 && !g.MarchWaits && g.Phase == Phase.PlayerTurn) { Press(g); Settle(g); }
+                }
+                if (spent > 0 || front > 1) Fail($"(b) the drive and the last action: {spent} spent beside the dark, {sq[0].Name} {front} tiles in front"); if (sq.Any(p => Util.TileDist(p.X, p.Y, g.Grid.W - 6, 8) > 6)) Fail($"(b) the drive: not all there, '{g._marchNote}'");
             }
             foreach (int seed in new[] { 0, 1, 2, 3, 4, 5 })
             {   // at the task: it says so while the others are still on their way
@@ -277,8 +318,8 @@ public partial class Game
                 {
                     var g = Corner(); var u = g.Players[0]; var a = g.Players[1]; var b = g.Players[2];
                     if (fire) g.Grid.Fire[5, 6] = g.Grid.Fire[6, 5] = 3; else { (a.X, a.Y, b.X, b.Y) = (6, 5, 5, 6); a.SyncPos(); b.SyncPos(); }
-                    Look(g); string no; try { no = g.PlanMarch(new() { u }, (6, 6), null, false).No; } catch (Exception e) { no = e.GetType().Name; }
-                    if (fire ? no != "FIRE ON THE WAY" : no != $"{a.Name} IS IN THE WAY" && no != $"{b.Name} IS IN THE WAY") Fail($"(b) both corners of the only step {(fire ? "burn" : "are taken")}: '{no}'");
+                    Look(g); string no; try { var p = g.PlanMarch(new() { u }, (6, 6), null, false); no = p.No ?? p.But; } catch (Exception e) { no = e.GetType().Name; }
+                    if (fire ? no != "FIRE ON THE WAY" : no != $"BUT {a.Name} HAS TO MAKE WAY" && no != $"BUT {b.Name} HAS TO MAKE WAY") Fail($"(b) both corners of the only step {(fire ? "burn" : "are taken")}: '{no}'");
                 }
             }
 
@@ -371,7 +412,7 @@ public partial class Game
             // ── (h) into the dark those made for close range walk in front, however near the sharpshooter stands; on scanned ground whoever stands nearest.
             foreach (var (dark, rule, hurt) in new[] { (true, true, false), (true, false, false), (false, true, false), (true, true, true) })
             {
-                var g = Bare(1); var sq = g.MarchSquad; string at = $"(h) dark {dark}, rule {rule}, hurt {hurt}"; bool was = MarchPoint; MarchPoint = rule;
+                var g = Bare(1); var sq = g.MarchSquad; string at = $"(h) dark {dark}, rule {rule}, hurt {hurt}"; bool was = MarchPoint, close = MarchClose; MarchPoint = rule; MarchClose &= rule;
                 for (int i = 0; i < sq.Count; i++) { sq[i].Cls = i switch { 0 => "SHARPSHOOTER", 1 => "GUNNER", 2 => "ASSAULT", _ => "CORPSMAN" }; sq[i].Wound = 0; sq[i].Hp = sq[i].MaxHp; (sq[i].X, sq[i].Y) = (i == 0 ? 6 : 2 + i % 2, 5 + i * 2); sq[i].SyncPos(); }
                 if (hurt) sq[2].Wound = 1;      // nobody is fit to go first: as if there were no rule
                 Look(g); if (dark) { for (int x = 9; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (Vision.Tile[x, y] == Vision.Remembered) Vision.Tile[x, y] = Vision.Unseen; }
@@ -382,7 +423,7 @@ public partial class Game
                     Enter(g); if (g._orders.Count == 0) break;
                     worst = Math.Max(worst, sq.Max(p => p.X) - sq[2].X);
                 }
-                MarchPoint = was; bool first = dark && rule && !hurt;
+                (MarchPoint, MarchClose) = (was, close); bool first = dark && rule && !hurt;
                 if (first ? worst > 2 : worst < 3) Fail($"{at}: at worst somebody ended a turn {worst} tiles in front of the ASSAULT");      // two tiles are the places they are sent to
                 if (sq.Any(p => Util.TileDist(p.X, p.Y, g.Grid.W - 6, 8) > 6)) Fail($"{at}: not all there, {string.Join(" ", sq.Select(p => (p.X, p.Y)))} '{g._marchNote}'");
             }
