@@ -610,7 +610,7 @@ public class Unit
     public bool NoScan;         // the caged captive of a guarded room: gives the squad no eyes in there
     public bool FromReserve;    // COUNTERPLAY: a returning VETERAN recalled from the cross-run reserve
                                 // (draft-screen display flag; transient, never persisted)
-    public bool HasFired;       // a boss: a shot of its gun has left the barrel (Bosses.Holds)
+    public bool HasFired;       // a hostile: a shot of its gun has left the barrel (Bosses.Holds, Game.ReturnFire)
     public bool Enraged;        // elite boss: one-time low-HP rage trigger
     /// The world column this unit stands on: a floor lies elsewhere on the grid (src/Storeys.cs).
     public int WX => Atlas.X(X);

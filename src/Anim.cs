@@ -418,7 +418,7 @@ public class ShotAnim : Anim
     void Apply(Game g)
     {
         var dir = Vector2.Normalize(D.Pos - A.Pos + new Vector2(0.001f, 0f));
-        if (Bosses.Is(A)) A.HasFired = true;
+        if (A.Team == Team.Enemy) A.HasFired = true;
         Color muzzleCol = A.Team == Team.Player ? Pal.Friend : Pal.Foe;
         g.Fx.Muzzle(A.Pos, dir, Pal.Accent);
         // a transient additive muzzle LIGHT at the barrel — flares the moment of fire so the

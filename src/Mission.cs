@@ -2424,8 +2424,9 @@ public static partial class Mission
     // THE LATE GAME ASKS FOR THE BUILD. A run used to be lost in missions 3 to 6, before a squad had anything to build with,
     // and then grew easier with every mission. The first big boards field a quarter fewer hostiles; from mission 7 on
     // every hostile has more HP, so a squad that hits harder is a squad that chose to. SIGHTLINE_LATE=0 restores the old shape.
+    // The HP was 7, 9, 12, 15 until the pods answered for themselves (Game.ReturnFire.cs, Game.Rally.cs): sharper, not thicker. SIGHTLINE_LATE=25:7,9,12,15 is that.
     public static int EarlyCut = 25;                                // percent of the force, missions 3 to 6
-    public static int[] LateHp = { 7, 9, 12, 15 };                  // missions 7, 8, 9, 10
+    public static int[] LateHp = { 5, 7, 9, 12 };                  // missions 7, 8, 9, 10
     /// The campaign mission being fought; 0 in every other mode, where the curve does not apply.
     public static int CurveMission;
     /// Act 2 takes this much of it back: there a MASTER at seven pieces instead of six cost the bots 6 points of wins, in act 1 about 2. SIGHTLINE_ACT2LATE=0.

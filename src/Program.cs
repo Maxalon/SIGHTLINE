@@ -262,6 +262,13 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSHOLD") == "0") Bosses.Hold = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOTTELLS") == "0") Game.ShotTells = false;      // a boss hit from out of earshot does not know from where (src/Game.EnemyKnowledge.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FLOORMARCH") == "0") Ai.FloorMarch = false;     // a boss on the way to another floor digs in behind the first full cover (src/Ai.Doctrine.cs)
+        // SIGHTLINE_RETURNFIRE=0: a pod can be shot down before it has fired. Or the first mission in which it answers (src/Game.ReturnFire.cs).
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_RETURNFIRE"), out int returnFrom)) Game.ReturnFrom = returnFrom;
+        // SIGHTLINE_RALLY=0: the last few hostiles sleep on until the squad finds them. or at,from mission (src/Game.Rally.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_RALLY") is { Length: > 0 } rally)
+        {
+            var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
+        }
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
@@ -3174,6 +3181,7 @@ public static class Program
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
+            ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),
