@@ -20,7 +20,7 @@ public partial class Game
     ///   up         the first soldier on the balcony of a floor, one under it, a hostile up there and one outside
     ///   inside     the squad on the ground of that building, that hostile over it    street  outside, a hostile on the balcony
     ///   stair ladder   points at a tile upstairs from the foot of either    floor0 floor1   holds the picture on that floor
-    ///   at<n> foe<n>   a tower: the squad on that floor, the next pod on that floor    text   prints the board
+    ///   at<n> foe<n>   a tower: the squad on that floor, the next pod on that floor    text   prints the board    clean   no briefing over it
     ///   way<n>     a tower: the squad by the stair up from that floor, pointing at its foot
     ///   peek<n>    a tower: the first soldier at the edge of a hole in that floor, a pod in sight on the floor below
     ///   chase<n>   a tower: the squad on that floor, a pod that knows it at the foot of the stair below, and the enemy turn begins
@@ -279,6 +279,7 @@ public partial class Game
                 StagePut(foe, l1.x, l1.y); StagePut(who, l1.x - l1.dx, l1.y - l1.dy); if (l2 != default) StagePut(squad.First(p => p != who), l2.x, l2.y); foe.Alert = AlertLevel.Alert;
                 View3D.Observe(this); Selected = who; _stageHover = foe; BriefLines = null; _stageArm = who; break;
             }
+            case "clean": BriefLines = null; break;
             case "text": Console.WriteLine(BoardText()); break;
             case ['f', 'l', 'o', 'o', 'r', _]: View3D.FloorPin = s[^1] - '0'; break;
             case ['p', 'e', 'e', 'k', _]:

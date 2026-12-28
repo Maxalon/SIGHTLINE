@@ -20,6 +20,11 @@ namespace Sightline;
 //          street door they also go to where the squad came in (reinforcements know that too), and from the second round on they
 //          look into every corner, floor by floor: CornerBeat. SIGHTLINE_LOOKAROUND=0: the same round for ever.
 //
+//   ONE    the last one left does not hide. Broken it used to run for two turns, a PORTER then kept his wire and a SNIPER, MEDIC or SPOTTER
+//          its distance, and the squad went after them floor by floor. Now it does not run (its aim stays wild while it is broken), and with
+//          nobody in sight it goes to where it last saw or heard somebody, whatever its class: LastOne, read by Ai.Plan.
+//          SIGHTLINE_LASTCOMES=0: it runs and hides.
+//
 // Nobody is removed or added and no clock ends the mission. SIGHTLINE_LASTLOOK=0 restores the standing guards.
 public partial class Game
 {
@@ -27,6 +32,10 @@ public partial class Game
     /// SIGHTLINE_BOTCLIMB=0, bots only: in a tower the scout of before, who never leaves the lower floors.
     public static bool BotClimb = true;
     public const int QuietTurns = 4;
+    /// SIGHTLINE_LASTCOMES=0: the last hostile of a tower runs when it breaks and keeps to the habits of its class.
+    public static bool LastComes = true;
+    /// The only hostile left where killing is the task.
+    public bool LastOne(Unit e) => LastComes && LastLookLive && e.Alive && e.Mobility > 0 && !Enemies.Any(o => o.Alive && o != e);
 
     /// From four floors up they do not wait to be the last ones: as soon as the squad is known and one player turn begins with nobody
     /// in sight, everybody who is not fighting comes, with both actions, about a floor a turn. The climb past empty floors was the

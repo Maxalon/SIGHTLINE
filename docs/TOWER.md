@@ -26,6 +26,7 @@ it was wrong, 50 of 640 ended stuck). With five floors a mission takes 11 to 12 
   left walk the building floor by floor, and the section marks the floors where somebody is HEARD. Never the tile (section 13).
   **From four floors up they do not wait that long:** as soon as the squad is known and a turn begins with nobody in sight, everybody who is not
   fighting comes down, as far as floor 1. Whoever guards the target stays (section 16).
+  **The very last one does not run or hide:** it comes, whatever its class (section 20).
 - A fall of more than one floor kills, them and you. Such an edge is striped: the gaps in the finale's parapet (section 11), and in some towers
   the BROKEN FLOOR, where the wall is gone or its hole lies over another. A fall of one floor costs what it did.
 - Reinforcements come up behind you, from the floor below your lowest soldier. After a freed captive every second one lands on the
@@ -74,7 +75,7 @@ Board 28x20, footprint 16x11 plus a row of balconies: about 175 tiles a floor. A
 
 | deck | how it plays |
 |---|---|
-| LOBBY | always the ground: wide middle, doors and windows on three sides |
+| LOBBY | a ground floor, the finale's always: wide middle, doors and windows on three sides. Six others since section 20 |
 | OFFICES | five closed rooms and two corridors: doors, short sight |
 | OPEN PLAN | low desks, glass on every side, one meeting room |
 | ATRIUM | a ring round a hole with a rail: you shoot down into the floor below, and are shot at from there |
@@ -186,6 +187,7 @@ and with all ladders shut. What is in the way is cleared. On the 294 towers of t
 - the PORTER, 168 towers with and without him: the same bodies but one, none outside a tower, never the target; what the wire costs and whom, that it burns
   out, when it is dead; the move range round it and through it; an unseen one stops the walk and is not given away; never back to a way he gave up
 - the opening (section 12) and the last ones (section 13), each with its switch
+- the ground floors and the last one (section 20)
 - six missions saved at every turn, 24 of the saves (nearly all with the squad upstairs) loaded into a game that had been playing something else,
   about 190 turns compared by rules hash; one save of each mission is loaded without the switch and plays on the same
 
@@ -883,3 +885,48 @@ and the shock was worth less: attempts won at heat 8 64.4 to 53.4%, heat 4 74.2 
 Confirmed on slots 900000 and up, nobody had looked at them, attempts won, act 2 / act 1: heat 0 86.6 / 81.2 (n 160), heat 4 74.4 / 76.9 (320), heat 6 65.3 / 68.9 (320), heat 8 62.7 / 66.9 (480).
 
 **Not solved, not checked.** Nobody played it by hand. The bots do not plan with the shock: they cut when they can, so its use as a weapon is not measured. Heat 5 and 7, a random build and *greedy* were not run. At heat 0 the roof stays about 7 points easier than act 1's finale, as it was.
+
+## 20. Seven ground floors, and the last one comes
+
+Three complaints from act 2 played by hand. Counted in act 2 campaigns, missions 1 to 9, bot *search*, build focus, slots 710000 and 720000, 160 each a heat.
+
+**"The same ground floor": true, in every tower.** There was one deck, LOBBY, mirrored or not. Now there are seven (`Mission.Grounds`), each with another way in, two sides at least, and the stair reachable with any one door shut:
+
+| ground | how it plays | belongs under |
+|---|---|---|
+| PILLAR HALL | open on three sides, two rows of pillars, no rooms: seen from everywhere | ATRIUM, VAULT |
+| LOADING DOCK | blind walls, a gate four tiles wide with crates behind it, small doors for the long way round | PLANT |
+| SHOPFRONTS | four shops, a door and windows each, an arcade behind them | OPEN PLAN, ATRIUM |
+| BACK ROOMS | a corridor through the middle, shut rooms on both sides | PLANT, BROKEN FLOOR, VAULT |
+| SPLIT LOBBY | two halves, one door and glass between them: the stair in one, the ladder outside the other | OFFICES, OPEN PLAN |
+| COLONNADE | the house stands on columns, the rooms begin seven tiles in (`=`: street under the house) | OFFICES, BROKEN FLOOR |
+| LOBBY | as it was | OFFICES, VAULT |
+
+A campaign shuffles the seven, each mission takes one of two by the floor above it (`GroundOf`): 12 to 16% each, never the same within three missions, a second try gets the other one. The finale keeps the LOBBY, on which its numbers were made.
+This is `Run.MapRule` 2: older campaigns keep their buildings. `SIGHTLINE_GROUNDS=0` starts new ones by rule 1; `SIGHTLINE_GROUND=0` to `6` puts one plan under every tower, to look at it.
+The first floor up needed nothing: five decks, 17 to 21% each, never the one of the mission before (rule 1).
+
+**"Hunting one PORTER for four turns": true, and not the PORTER's alone.** In 8% of the won kill missions of the first hundred slots at heat 0, 10% at heat 4, four turns or more began with one hostile left. Section 13 did not help because it moves those
+who know nothing, and this one knew: broken, it ran for two turns; then a PORTER kept his wire, and a SNIPER, MEDIC, SPOTTER or PIKEMAN the distance of its class. **Now** (`Game.LastOne`, `SIGHTLINE_LASTCOMES=0`) the only hostile left, where killing is the task,
+does not run (its aim stays wild while it is broken), and with nobody in sight it walks to where it last saw or heard somebody. It is told nothing. The banner says THE LAST ONE COMES FOR YOU. The target of a DECAPITATE that is awake and alone does it too; unaware it stays, as before.
+
+| both heats, 640 campaigns | before | after |
+|---|---|---|
+| turns that begin with one hostile left, a mission that has any: PORTER / others | 2.1 / 2.4 | 1.4 / 1.5 |
+| of those missions, four such turns or more | 136 of 833 | 26 of 859 |
+
+**"FIELD CLEARED, upper floors never seen": true, and left.** The floor under the roof is never seen in 28% of the ELIMINATE missions and 47% of the DECAPITATE, where the target is shot from below; HACK and SABOTAGE never leave one out but the roof. It is the price of section 16, where they come down
+to the squad, and the last one adds to it: 34 and 46%. Tried: the guards under the roof stay until few are left. Not seen 15% instead of 38, but a turn more in an ELIMINATE and 0.8 more quiet ones (heat 0, 100 campaigns): the empty climb again.
+
+**What it does to the campaign.** Runs won, paired by slot, both switches off against on, 95% intervals. With both off, 40 of 40 campaigns are those of the commit before.
+
+| | n | off | on | change |
+|---|---|---|---|---|
+| heat 0 | 320 | 73.1 | 78.8 | +5.6 (-1 to 12) |
+| heat 4 | 320 | 47.2 | 40.3 | -6.9 (-14 to 0) |
+| together | 640 | 60.2 | 59.5 | -0.6 (-5 to 4) |
+| heat 4, only the last one | 320 | 47.2 | 46.6 | -0.6 (-7 to 5) |
+| heat 4, only the ground floors | 320 | 47.2 | 42.8 | -4.4 (-11 to 2) |
+
+No single plan stands out (missions won 85 to 89% each at heat 4, the LOBBY before 89; PILLAR HALL is the lowest). The drop at heat 4 was measured again on fresh slots
+(730000 and 740000, 640 pairs, after the mid-boss and MASTER changes): 43.0 to 41.6%, -1.4 +-4.8. Not confirmed, so nothing was given back.
