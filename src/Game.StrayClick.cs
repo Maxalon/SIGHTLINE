@@ -41,7 +41,8 @@ public partial class Game
     string MeantFor(int x, int y)
     {
         if (!ClickGuard || AutoPlay) return null;
-        Unit who = _aimedAt?.who; bool view = _aimedAt is { } a && !Left(a.who, a.was);      // auto-cam took the picture away from under the pointer
+        Unit who = _aimedAt?.who; bool view = false;
+        if (_aimedAt is { } a && !Left(a.who, a.was)) { view = KbCursor || Vector2.Distance(a.at, Hud.Mouse()) < 1f; if (!view) who = null; }      // auto-cam took the picture away from under the pointer; or the hand has just gone past the edge of the marker, and means the ground there
         if (who == null && Inp.GetTime() < _goneUntil)
             foreach (var (e, was) in _gone) if ((was.X, was.Y) == (x, y) || !KbCursor && View3D.OnMarker(Grid, was, Hud.Mouse(), Cam3D)) { who = e; break; }
         bool quick = !KbCursor && Hud.StrayClick(Hud.Mouse());                                  // on the heels of the shot: every one of them

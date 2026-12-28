@@ -73,10 +73,15 @@ public partial class Game
             Must(!Click(stood) && g.LastRefusal == $"{foe.Name} IS DEAD. CLICK AGAIN TO GO THERE", $"a click where a hostile died under the pointer: {g.LastRefusal ?? "somebody walked"}"); Must(Click(stood), "the second click there does not go either");
             Set(); foe.Alive = false; Frame(at: On(open)); Must(!Click(stood) && g.LastRefusal?.Contains("IS OUT OF SIGHT") == true, $"a death nobody saw, told or walked over: {g.LastRefusal ?? "somebody walked"}");
             Set(); Put(g.Grid.W - 1, g.Grid.H - 1); Frame(at: On(open)); Must(!Click(stood) && g.LastRefusal?.Contains("HAS MOVED") == true, $"a click where a hostile stood a moment ago: {g.LastRefusal ?? "somebody walked"}");
+            Set(); Frame(at: On(stood)); View3D.Zoom = 2.2f; View3D.Pan += new Vector2(3, 0); { var was = (u.X, u.Y); g.LastRefusal = null; var at = g._aimedAt.Value.at; Frame(at: at, click: MouseButton.Left); Quiet(); if (g.SeenUnitAt(g.HoverX, g.HoverY) == null) Must((u.X, u.Y) == was, "the picture slid away under the pointer, and the click walks"); } View3D.ResetCamera();
             // and it is nobody's brake: other ground at once, that ground a little later
             Set(); foe.Alive = false; Frame(at: On(open)); Must(Click(open), $"other ground does not answer at once: {g.LastRefusal}");
             Set(); foe.Alive = false; Frame(at: On(open)); Later(GoneSeconds + 0.5, open); Must(Click(stood), $"where one died long ago still says no: {g.LastRefusal}");
             Set(); g.HoverX = stood.x; Frame(at: On(stood)); foe.Alive = false; Frame(at: On(open)); Later(GoneSeconds + 0.5, open); Must(Click(stood), $"a pointer that has been elsewhere is still held to be on the hostile: {g.LastRefusal}");
+
+            // what stands behind a button or a card is not pointed at: a click there is for the card
+            Set(); var chips = Hud.RosterChips.ToList(); var over = On(stood); Frame(at: over); bool plain = g.HoverValid; Hud.RosterChips.Add((new Rectangle(over.X - 20, over.Y - 20, 40, 40), u)); Frame(at: over);
+            Must(plain && !g.HoverValid, "a hostile behind a roster card is aimed at"); Hud.RosterChips.Clear(); Hud.RosterChips.AddRange(chips);
 
             // ── SPACE on a field tip ──
             bool Space() { var was = (u.X, u.Y); Frame(KeyboardKey.Space, at: On(open)); Quiet(); return (u.X, u.Y) != was; }
