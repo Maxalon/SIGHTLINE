@@ -333,6 +333,13 @@ public static class Program
         }
         // BOTWATCH=0: the search player prices every watch the same (src/Game.BotWatch.cs); any other number scales the price.
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTWATCH"), System.Globalization.CultureInfo.InvariantCulture, out float botW)) Game.BotWatch = botW;
+        // BOTCAMP=65: the search player sets watches and lets them come (src/Game.BotCamp.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCAMP") is { Length: > 0 } camp)
+        {
+            var f = camp.Split(',');
+            if (!int.TryParse(f[0], out Game.BotCamp) || f.Length > 1 && !int.TryParse(f[1], out Game.CampPatience)) { Console.WriteLine("SIGHTLINE_BOTCAMP: chance[,patience[,hidden]]"); Environment.Exit(3); }
+            Game.CampHidden = f.Length > 2 && f[2] != "0"; Game.CampBlind = f.Length > 2 && (f[2] == "2" || f[2] == "3"); Game.CampAmbush = f.Length > 2 && f[2] == "3";
+        }
         Game.WatchLog = Environment.GetEnvironmentVariable("SIGHTLINE_WATCHLOG") == "1";
         // UNSTICK, one restore flag each: src/Game.Unstick.cs.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHROOM") == "0") Game.LeashRoom = false;
@@ -3215,6 +3222,7 @@ public static class Program
             ("SIGHTLINE_PATROLTEST", Game.PatrolSelfTest),
             ("SIGHTLINE_UNSTICKTEST", Game.UnstickSelfTest),
             ("SIGHTLINE_BOTWATCHTEST", Game.BotWatchSelfTest),
+            ("SIGHTLINE_WATCHMATH", Game.WatchMath),
         })
         {
             if (Environment.GetEnvironmentVariable(hook) != "1") continue;

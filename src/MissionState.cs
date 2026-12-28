@@ -41,6 +41,7 @@ public static class MissionState
         (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner _fires _spreading"),
         (typeof(Game), "orders to march: loading a mission starts without any",
             "_orders _aside _asideOrder _asideActs _asideFor _armedAt _walking _ending _walkSince _walkEnd _walkedTurn _tickTurn SquadPicked _marchNote _noteTurn _noteActs _noteBad _noteFoe _noteBy _glimpse _contact _kept _darkLandings _squadWay _madeWay _calm _stay _oldNews _sides _plan _standing _planKey _standKey _mkFoes _mkHp _mkHeard _mkNear _mkHidden"),
+        (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs), and what the waiting bot has met", "_wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
             "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual DeathFlash _postFxBloom"),
@@ -74,6 +75,7 @@ public static class MissionState
         (typeof(Game), "lever, set from the environment or by a test",
             "RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns WatchWakes ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
             + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm SmallAsset FirstWave StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom LeashSafe HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchClear MarchClose MarchCalm BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard CardConfirm"),
+        (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),

@@ -22082,3 +22082,20 @@ STACKTEST=2 (not in the sweep) fails on other overlaps, 5 episodes; before this 
 **Mission 6 of the diary, 13 turns for 2 HP, is not typical.** At most 2 HP lost in a won big-board RESCUE: 7% (RECRUIT, n 430) and 10% (heat 0, n 259). Quiet turns (no hostile
 in sight) on the way back: 8 and 14%; in its last third 17 and 37%; STEAL at heat 0 52% there. Pursuers after a captive as after the drive made RESCUE emptier (10 -> 16% quiet,
 n 460): not built. Bots reach the asset in one or two turns and say little about a careful way in.
+
+## WATCHING IS NOT THE WHOLE GAME (2026-12-28)
+
+"THE NEW RULES BY HAND" found the watch doing most of the killing in M4 to M6. A study; the game is unchanged.
+
+- **The shot.** Without upgrades a watch is a little worse than the same aimed shot (-10 hit, +5 in a lane; crit and cover alike). The 12 to 15 come from stacked crit:
+  weapon 14, exposed 18, SENTINEL 30, FERVOR 30: 92% against 32% aimed. In the open that soldier does 12.4 a watch shot and 9.3 aimed; a KILL specialist's aimed shot 11.2.
+- **Camping a whole mission loses or draws** (n 200, paired): heat 4 49.0 -> 45.5% (-3.5 ±8.0), and 11.5 turns for 8.0. At heat 0 only a first version was run that also left hold
+  zones: -18.0 ±8.3.
+- **Waiting hidden, then fighting as usual, pays** (fresh slots, n 300): heat 4 52.0 -> 67.7% (+15.7 ±7.0), heat 0 82.0 -> 88.0% (+6.0 ±5.1). Ambushing by hand instead gives 60.7
+  and 84.3%, so at heat 4 about half of it is staying hidden, which the ordinary bot does badly: it wins less than a patient player would.
+- **Hostiles answer a watch only if their pod sees the watcher.** At heat 4 25% of watch shots hit somebody who did; those who know a watched tile still cross one in 51% of
+  their acts. The rally does not feed the watch (0.3% of its shots).
+- Two answers were tried and dropped, neither moved the hidden watch: a pod woken by a watch answers its first loss (-1.7 ±4.3), or takes its turn at once (-0.3 ±5.7).
+
+Bots do not build or place as that player did, so they cannot clear that exact squad. If a hand asks for it, the first lever is SENTINEL and FERVOR together.
+Tools, off by default: `SIGHTLINE_WATCHLOG` with `SIGHTLINE_AITELE=1`, `SIGHTLINE_WATCHMATH`, `SIGHTLINE_BOTCAMP`.
