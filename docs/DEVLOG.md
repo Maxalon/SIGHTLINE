@@ -21747,3 +21747,63 @@ Over all 1600 runs: lines +3.4 +-2.3, bosses and wounds -1.8 +-2.0 (not proven; 
 **DECALTEST failed once** in a sweep ("45.7px out"). Not reproduced: 3000 seeded boards on the old test all pass. It cleared the tiles but not walls and ramps, and a wall or ramp planted at the probe does break it, though not by that distance. It now plays one seeded, really empty board and prints the pixel count. The cause is not proven.
 
 Not played by hand. `SIGHTLINE_BOSSTELE=1` prints what a boss does in its life and what becomes of the downed.
+
+## MORE HP DOES NOT MAKE A MID-BOSS (2026-12-27, base `0c5848fd`)
+
+Mid-bosses with 5 and 8 HP more, paired against today's, fresh slots 670000, n 160 a cell (RECRUIT greedy 320), 1280 runs an arm. Dropped, the lever is not in the code.
+
+| cell | win today | +5 | +8 | harmless (3 damage or less) today / +5 / +8 |
+|---|---|---|---|---|
+| RECRUIT greedy | 30.3 | 26.9 | 26.9 | 29 / 25 / 23% |
+| RECRUIT focus | 91.9 | 91.2 | 87.5 | 59 / 55 / 51% |
+| heat 0 focus | 78.8 | 76.2 | 78.8 | 58 / 50 / 47% |
+| heat 0 random | 66.2 | 65.6 | 68.8 | |
+| heat 4 focus | 48.8 | 50.0 | 44.4 | 50 / 44 / 40% |
+| heat 4 random | 29.4 | 20.0 | 23.1 | |
+| act 2 heat 4 focus | 43.8 | 41.9 | 42.5 | |
+
+Both cost 2.6 +-2.3 points over all, and by the cells the weaker squads look to pay most of it, while a good squad still shoots the boss before it does anything half the time. What is soft about it is that it gets 1.5 to 2.4 turns; HP buys a third of a turn. If it is to matter to a good squad it has to act earlier, not last longer: an answer when its pod wakes, say. Not built; the hand play of act 2 comes first.
+
+## ACT 2 BY HAND (2026-12-28, build `0c5848fd`)
+
+Mouse and keys, scan layer and post-FX on, STANDARD, a fresh draft clicked in from the title after somebody else's won act 1. Heat 0, from mission 5 on heat 1 (event relic). Went for WATCH on purpose. One strong run by somebody who knows the game, not a win rate; turns partly estimated.
+
+**Won at the first try:** 9 missions and an event, 50 kills, nobody lost, 41 HP and 2 downs in about 102 turns. In M1, M2 and M6 no hostile fired a shot.
+
+| M | kind | turns | quiet | HP lost | downs |
+|---|---|---|---|---|---|
+| 1 | ELIMINATE, 3 floors | 7 | 3 | 0 | 0 |
+| 2 | SABOTAGE, 3 floors | 7 | 4 | 0 | 0 |
+| 3 | ELITE DECAPITATE, tower 4, BREAKER | 5 | 3 | 2 | 0 |
+| 4 | RESCUE, tower 5 | 14 | 7 | 0 | 0 |
+| 6 | RESCUE, tower 6 | 13 | 8 | 0 | 0 |
+| 7 | ELITE SABOTAGE, tower 5, WARDEN | 17 | 8 | 17 | 1 |
+| 8 | ELIMINATE, tower 6 | 13 | 6 | 2 | 0 |
+| 9 | HACK, tower 6, BREAKER | 15 | 5 | 15 | 1 |
+| 10 | FINALE, SIEGELORD, tower 5 | 11 | 3 | 5 | 0 |
+
+**What it says**
+- **MASTER is too much, too early.** Two after M4, five of six before the finale; WATCH MASTERs hit at 94 to 99% for 9 to 19. Shield walls, aid stations and mid-bosses stop mattering, and for the last two missions every card says "no gain past MASTER".
+- **Mid-bosses do not hold.** WARDEN died in one turn without a shot, BREAKER lived one enemy turn, the other BREAKER was shot from the street three floors below and never came down.
+- **The finale is the best fight of the run, because of the ward:** it stops the damage in phases, and somebody has to stay below for the relays. It makes a boss last where HP does not.
+- **A march to another floor sends the nearest first,** also the sniper, the medic or an unarmed captive; the pointman rule holds on one floor only (`Game.March.cs`, `PlanMarch`). It led to one of the two downs.
+- **Texts that mislead:** SCAN PULSE says silent and is loud; MARK gives the squad away and does not say so; UNAWARE OF YOU over a pod that is on ALERT; a boss's "never below 3" and hits for 2 (its raw roll can be 2); X IS IN THE WAY names the wrong one.
+- **Boring:** the same ground floor in most towers, hunting one broken PORTER for four turns, and FIELD CLEARED ending three missions with upper floors never seen.
+- **Good:** overwatch traps where they will search, scan and trap, the unseen climb, SCYTHE's preview, LIVE WIRE's small choice, two ways a soldier can go that both matter (DIG IN or SWEEP, SCAN PULSE or SURGE).
+
+Not played: DEFEND, STEAL, ESCORT, the SPYMASTER and WARLORD, a loss, higher heat.
+
+## CARDS THAT TELL THE TRUTH (2026-12-28)
+
+From "ACT 2 BY HAND". Each item was checked in the code first.
+
+- **SCAN PULSE** said silent and is loud. Loud was the plan (POWER-CURVE, ANSWERTEST), so the text changed: patrols come, the squad stays hidden.
+- **A boss hit does at least 3 whatever was rolled**, gun, frag or strike; its low roll could be 2. A graze is a near miss and may do 2. Shown and rolled numbers agree (BOSSTEST). `SIGHTLINE_BOSSLEAST=0`
+- **GUARDIAN is no longer dealt to a SENTINEL**, who has it built in. Another perk takes its place after the deal and without a draw (RANKTEST, 60 seeds). `SIGHTLINE_DEADPERK=1`. The other way round, a SENTINEL fork for somebody with GUARDIAN, is still possible.
+- **MARK** says that it gives the squad away and wakes the pod, **PATCH** that it gets a DOWNED one up, **CALL EVAC, 3 DIE** counts and its hover names whom the call leaves behind (the same rule as the call).
+- **The mid-boss** stands on the map and in the briefing with what to do about it; the finale names its faction; COUNTER-PREP says when it is sure to count; the ward "falls as your next turn begins".
+- **The shop** keeps an empty BOUGHT place until the re-roll, so nothing moves under the pointer. FIELD TRAINING says who has no room. After an event the debrief is about the event only.
+- **A watch that did not fire** says why in the log ("held fire on SAPPER: no line"). Concealment does not stop overwatch; the tooltip says that too.
+- HOUND, BEACON and WRAITH are no longer called weak; WOUNDED, DEPLOYS or RESTS; offer footers have a third row; at 120% the rank line no longer runs into DEPLOYED, nor the briefing's title into its hint.
+
+Boss floor and perk swap together, paired, slots 680000, n 160 a cell: RECRUIT greedy 30.6 to 30.0, heat 4 focus 49.4 both, act 2 heat 4 focus 46.2 to 44.4, all -0.8 +-2.4. With both flags off 40 of 40 campaigns equal the base.

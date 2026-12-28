@@ -79,6 +79,27 @@ public partial class Game
                 Run.ApplyPerk(u, PerkDef.All.First(p => !u.Perks.Contains(p)));
                 if (run.BonusPerkCandidates().Contains(u) || run.TryQueueBonusPerk("t")) fails.Add("C:a fifth perk was offered");
             }
+            // (C2) GUARDIAN is no card for a SENTINEL, and putting another in its place takes no draw
+            {
+                int swapped = 0;
+                for (int seed = 0; seed < 60; seed++)
+                {
+                    (string, int) Deal(bool on)
+                    {
+                        Run.NoDeadPerk = on; Util.Reseed(900 + seed);
+                        var run = new Run { Mission = 5 }; run.Squad.Clear(); var u = Mk("SNIPER", 3); u.Name = "S" + seed; u.Spec = Spec.Sentinel; run.Squad.Add(u);
+                        run.TryQueueBonusPerk("t"); var o = run.PendingPerks[0]; var o2 = Run.MakePerkOffer(u);
+                        return ($"{o.A},{o.B},{(o.HasC ? o.C : null)},{o2.A},{o2.B},{(o2.HasC ? o2.C : null)}", Util.Rng.Next());
+                    }
+                    var was = Deal(false); var now = Deal(true);
+                    if (was.Item2 != now.Item2) { fails.Add("C2:the swap moves the dice"); break; }
+                    if (now.Item1.Split(',').Contains("Guardian")) { fails.Add("C2:GUARDIAN offered to a SENTINEL"); break; }
+                    if (was.Item1.Split(',').Contains("Guardian")) swapped++; else if (was.Item1 != now.Item1) { fails.Add("C2:another card changed"); break; }
+                }
+                Run.NoDeadPerk = true; if (swapped == 0) fails.Add("C2:vacuous, never dealt");
+                var r = new Run { Mission = 5 }; r.Squad.Clear(); var full = Mk("GUNNER", 3); full.Name = "FULL"; foreach (var p in PerkDef.All.Take(Run.TalentCap)) full.Perks.Add(p); var free = Mk("GUNNER", 3); free.Name = "FREE"; r.Squad.Add(full); r.Squad.Add(free);
+                r.TryQueueBonusPerk("t"); if (r.NoRoomLine(r.PendingPerks[0]) is not { } line || !line.Contains("FULL") || line.Contains("FREE")) fails.Add("C2:nobody says who has no room");
+            }
             // (D) the barracks name the next rank that gives something
             foreach (int r in new[] { 0, 1, 2, 3, 4, 5, 6 })
                 if (Run.RankGift(Run.NextGiftRank(Mk("GUNNER", 0, r)), "GUNNER") == null) fails.Add($"D:from {Run.Ranks[r]} the next rank is an empty one");

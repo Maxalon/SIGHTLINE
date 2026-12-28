@@ -1284,6 +1284,7 @@ public partial class Run
     /// keeping it is what makes this change free of RNG-stream drift (the headless paths never open
     /// the picker, so they see exactly the pre-P18 draw sequence). The player then re-targets it in
     /// the chooser through RetargetBonusPerk, which spends no draws at all.
+    public const string BonusSays = ": you choose who learns it";
     public bool TryQueueBonusPerk(string reason, Unit to = null)
     {
         var eligible = BonusPerkCandidates();
@@ -1294,11 +1295,12 @@ public partial class Run
         foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) avail.Add(p);
         PickPerkPair(avail, out Perk a, out Perk b);
         var off = new PerkOffer { Unit = u, A = a, B = b, Bonus = true };
-        AddThirdOption(off, u);
+        AddThirdOption(off, u); Alive(off);
         off.Seed = Mix(Mission * 7919 + Report.Count * 131 + Squad.Count, (int)a * 31 + (int)b * 17 + reason.Length);
         off.RolledUnit = u; off.RolledA = off.A; off.RolledB = off.B; off.RolledC = off.C; off.RolledHasC = off.HasC;
         PendingPerks.Add(off);
-        Report.Add($"{u.Name} earns a bonus perk ({reason})");
+        Report.Add(!BonusPerkPick ? $"{u.Name} earns a bonus perk ({reason})"
+            : (reason switch { "requisition" => "Bonus perk bought", "FIELD EVENT" => "Bonus perk from the event", _ => "Bonus perk won" }) + BonusSays);
         return true;
     }
 
@@ -1355,7 +1357,7 @@ public partial class Run
         if (ReferenceEquals(to, off.RolledUnit))
         {
             off.Unit = to; off.A = off.RolledA; off.B = off.RolledB; off.C = off.RolledC; off.HasC = off.RolledHasC;
-            return true;
+            Alive(off); return true;
         }
         var avail = new List<Perk>();
         foreach (var p in PerkDef.All) if (!to.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) avail.Add(p);
@@ -1374,8 +1376,29 @@ public partial class Run
             var rest = avail.FindAll(p => p != na && p != nb);
             if (rest.Count > 0) { off.C = rest[Mix(off.Seed, StrHash(to.Name) ^ 0xC3) % rest.Count]; off.HasC = true; }
         }
-        return true;
+        Alive(off); return true;
     }
+
+    /// A perk that would change nothing for its soldier: a SENTINEL has GUARDIAN built in, and the same effect counts once (Combat).
+    public static bool NoDeadPerk = true;
+    static bool Dead(Unit u, Perk p) => NoDeadPerk && u != null && p == Perk.Guardian && u.HasSpec(Spec.Sentinel);
+
+    /// Puts another perk in the place of a dead one. After the deal and without a draw, so the dice stand where they always stood.
+    static PerkOffer Alive(PerkOffer off)
+    {
+        if (off?.Unit is not { } u) return off;
+        Perk Swap(Perk p)
+        {
+            if (!Dead(u, p)) return p;
+            bool Free(Perk q) => !Dead(u, q) && !u.Perks.Contains(q) && Upgrades.Offered(UpIds.Of(q)) && q != off.A && q != off.B && !(off.HasC && q == off.C) && !IsStatBump(q);
+            var pool = Array.FindAll(ClassLine(u.Cls), Free); if (pool.Length == 0) pool = Array.FindAll(PerkDef.All, Free);
+            return pool.Length == 0 ? p : pool[Mix(StrHash(u.Name), u.Perks.Count * 131 + (int)off.A * 17 + (int)off.B) % pool.Length];
+        }
+        off.A = Swap(off.A); off.B = Swap(off.B); if (off.HasC) off.C = Swap(off.C);
+        return off;
+    }
+    /// The fork was picked after the cards were dealt.
+    public void OffersAfterFork(Unit u) { foreach (var o in PendingPerks) if (o.Unit == u) Alive(o); }
 
     // A pure stat-bump perk applies once on grant and is otherwise a passive non-decision
     // (Tank +HP / Sprinter +mob). Offering TWO of these together is the dullest possible pick,
@@ -2165,7 +2188,7 @@ public partial class Run
     /// option A is a random unowned perk from the class line (if any remain), option B is a random
     /// unowned perk from the WHOLE pool (so there's always an off-archetype option -- a real choice).
     /// Falls back to the flat any-2 PickPerkPair when the class line is exhausted (or class unknown).
-    static PerkOffer MakePerkOffer(Unit u)
+    internal static PerkOffer MakePerkOffer(Unit u)
     {
         var avail = new List<Perk>();
         foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) avail.Add(p);
@@ -2180,7 +2203,7 @@ public partial class Run
             PickPerkPair(avail, out Perk fa, out Perk fb);
             var flat = new PerkOffer { Unit = u, A = fa, B = fb };
             AddThirdOption(flat, u);   // P18 COMBAT TRIALS (no-op at the default width)
-            return flat;
+            return Alive(flat);
         }
         Perk a = line[Util.RandInt(0, line.Count - 1)];
 
@@ -2193,7 +2216,7 @@ public partial class Run
 
         var off = new PerkOffer { Unit = u, A = a, B = b };
         AddThirdOption(off, u);   // P18 COMBAT TRIALS (no-op at the default width)
-        return off;
+        return Alive(off);
     }
 
     // ---- APEX W4 (c): synthetic-veteran flywheel probe (SIGHTLINE_VETSIM) ----
@@ -2250,7 +2273,7 @@ public partial class Run
             if (o.Unit != u) continue;
             bool a = o.A == taken, b = o.B == taken, c = o.HasC && o.C == taken;
             if (!a && !b && !c) continue;
-            bool Free(Perk p) => !u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p)) && p != o.A && p != o.B && !(o.HasC && p == o.C);
+            bool Free(Perk p) => !Dead(u, p) && !u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p)) && p != o.A && p != o.B && !(o.HasC && p == o.C);
             var pool = ClassLine(u.Cls).Where(Free).ToList();
             if (pool.Count == 0) pool = PerkDef.All.Where(Free).ToList();
             if (pool.Count == 0) continue;
@@ -2316,6 +2339,7 @@ public partial class Run
         _                 => "MIXED FORCE: no colours, every archetype",
     };
 
+    static string Side(Faction f) => f == Faction.None ? "" : $"  -  {FactionName(f)}";
     public static string EnemyHint(MissionNode node)
     {
         // SIGNAL W5: the Boss node is faction-stamped now (the FINALE KIT), and the KIT is the hint —
@@ -2324,9 +2348,9 @@ public partial class Run
         if (node.Kind == NodeKind.Boss)
             return node.Faction switch
             {
-                Faction.Legion    => "BOSS: SIEGELORD",   // siege-lord: strikes force relocation
-                Faction.Syndicate => "BOSS: SPYMASTER",   // shield-arc: flank it behind its screen
-                _                 => "BOSS: WARLORD",     // the enrage brick (+ the None fallback)
+                Faction.Legion    => "BOSS: SIEGELORD" + Side(node.Faction),   // siege-lord: strikes force relocation
+                Faction.Syndicate => "BOSS: SPYMASTER" + Side(node.Faction),   // shield-arc: flank it behind its screen
+                _                 => "BOSS: WARLORD" + Side(node.Faction),     // the enrage brick (+ the None fallback)
             };
         // Faction nodes read by their faction + signature units (the roster is faction-gated), so the
         // branch pick telegraphs the encounter's personality (counter-build before you commit).

@@ -150,7 +150,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.ScanPulse),
             Do = (g, u, x, y) => g.IssueScan(u),
             Marks = (g, u, x, y) => g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ScanReach).Select(e => (e, e.OnOverwatch ? "WATCH BROKEN" : $"+{Combat.ScanAim} AIM")),
-            Hint = (g, u) => $"SCAN PULSE: [7] again or click. Every hostile inside the ring shows for 2 turns.",
+            Hint = (g, u) => $"SCAN PULSE: [7] or click. Hostiles inside the ring show for 2 turns. Loud: patrols come.",
         },
         new()
         {

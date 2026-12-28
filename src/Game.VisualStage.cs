@@ -28,6 +28,9 @@ public partial class Game
     ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage
     ///   boss bossalone   the named boss in sight, awake and under the pointer; bossalone: the rest of its pod has just been shot
     ///   stood      the second soldier went down and was patched up
+    ///   leave      an EVAC: one aboard, one in the zone, the others far from it
+    ///   midtip fintip   the map, the pointer on a node with a mid-boss, or on the last one    finshop   the shop before that one    scan   that card    bought   the shop after a purchase
+    ///   noroom     a bonus perk nobody but two can take                  told   the barracks after an event
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -40,7 +43,8 @@ public partial class Game
         if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D);
     }
     /// The pointer on the staged target. The camera is still on its way when the stage is set, so a shot asks again before every frame.
-    public void StagePoint() { if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
+    public void StagePoint() { if (_stageNode is { } id && Hud.NodeBtns.FirstOrDefault(b => b.Id == id).Rect is { Width: > 0 } nr) Hud.MousePin = new(nr.X + nr.Width / 2, nr.Y + nr.Height / 2); if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
+    int? _stageNode;      // the pointer on that node of the map
     Unit _stageHover, _stageArm; (int x, int y)? _stageTile;
 
     public void DebugLearn(int pod, Unit p, int x, int y) => Learn(pod, p, x, y);
@@ -138,6 +142,29 @@ public partial class Game
                 foreach (var p in squad) if (end.Count > 0) { var t = StageNear(end[0], 0, 1, map)[0]; StagePut(p, t.x, t.y); }
                 break;
             }
+            case "leave":
+            {
+                Objective = Objective.Evac; if (!ExtractionLive) { Console.WriteLine("STAGE no extraction here"); break; }
+                var zone = EvacZone.Where(t => UnitAt(t.x, t.y) == null).ToList(); StagePut(squad[0], zone[0].x, zone[0].y); StagePut(squad[1], zone[1].x, zone[1].y);
+                Selected = squad[1]; DoBoard(); BriefLines = null; BriefTimer = 0f; View3D.Observe(this); (squad[0], squad[1]) = (squad[1], squad[0]); break;
+            }
+            case "midtip": case "fintip": case "finshop":
+            {
+                var to = _run.Map.Where(n => s != "midtip" ? n.Kind == NodeKind.Boss : Bosses.MidLine(_run, n) != null).OrderBy(n => n.Mission).First(); var from = _run.Map.First(n => n.Next.Contains(to.Id));
+                _run.MapPos = from.Id; _run.Mission = from.Mission; _run.CurrentCard = from.Card; _run.DebriefSurvivors(); _run.PendingPerks.Clear(); _run.PendingSpecs.Clear(); _run.BoonOffer.Clear();
+                _shopDone = s != "finshop"; if (!_shopDone) { _run.Intel = 40; _run.Squad[0].Wound = 1; _run.Squad[1].Wound = 2; _run.Squad[1].Benched = true; RefreshShopOffer(); } Phase = Phase.Barracks; _stageNode = to.Id; break;
+            }
+            case "bought":
+            {
+                DebugShop(); _run.Intel = 60; int it = ShopSlots().First(i => GearOf(i) != UpId.None && _run.Squad.Any(q => Gear.Takes(q, GearSlot.ModA, GearOf(i))));
+                BuyFor(it, _run.Squad.First(q => Gear.Takes(q, GearSlot.ModA, GearOf(it))), GearSlot.ModA); ArmoryMode = false; break;
+            }
+            case "noroom":
+                DebugBonusPerk(); foreach (var p in PerkDef.All.Take(Run.TalentCap)) squad[1].Perks.Add(p);
+                foreach (var p in PerkDef.All.Take(Run.TalentCap - 1)) _run.Squad[2].Perks.Add(p);
+                _run.PendingPerks.Add(new PerkOffer { Unit = _run.Squad[2], A = Perk.Tank, B = Perk.LockOn }); break;
+            case "scan": DebugSynergyOffer("spec"); _run.PendingSpecs[0].VA = UpId.ScanPulse; break;
+            case "told": DebugEvent(); _run.MapPos = _eventNode.Id; _eventNode.Kind = NodeKind.Event; _run.Report.Add("AN OLD LINE of the mission before"); ResolveEvent(0); _run.PendingPerks.Clear(); break;
             case "stood": squad[1].WasDownedThisMission = true; squad[1].Hp = 5; break;
             case "boss": case "bossalone":
             {

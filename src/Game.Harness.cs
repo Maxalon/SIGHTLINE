@@ -8473,7 +8473,7 @@ public partial class Game
         DebugShop(); int i = 0;
         foreach (var u in _run.Squad) { u.Rank = 5; u.UtilGear[0] = i % 2 == 0 ? UpId.Incendiary : UpId.Frag; if (!u.Ups.Contains(UpId.IncRounds)) u.Ups.Add(i % 2 == 0 ? UpId.IncRounds : UpId.HollowPoint); i++; }
         _run.Intel = from == 7 ? 3 : 60; if (from == 14) foreach (var u in _run.Squad) (u.Hp, u.Wound) = (u.MaxHp, 0);
-        _shopOfferCache = Enumerable.Range(0, ShopRows).Skip(from).Take(7).ToList(); if (from == 14) _shopOfferCache.InsertRange(0, new[] { 0, PrepItem });
+        _shopSlots = null; _shopOfferCache = Enumerable.Range(0, ShopRows).Skip(from).Take(7).ToList(); if (from == 14) _shopOfferCache.InsertRange(0, new[] { 0, PrepItem });
     }
 
     // ─── P28 — SIGHTLINE_TEMPLATEGATE: every authored arena still FITS the board ──────────────

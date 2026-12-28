@@ -93,7 +93,7 @@ public partial class Game
     /// For the button that cuts it. Empty in act 1.
     public string ShockHint => Shocks ? $" Hostiles {ShockWho} are shocked: {ShockWhat} on their next turn." : "";
     public static string ShockCodex => (RoofShock & 3) == 0 ? "" : $" Each relay you cut there shocks the hostiles {ShockWho}: {ShockWhat} on their next turn.";
-    string ShockBrief => $"EACH CUT SHOCKS — every hostile {ShockWho}: {ShockWhat} for a turn. Cut, then move in";
+    string ShockBrief => $"EACH CUT SHOCKS — every hostile {ShockWho}: {ShockWhat} for a turn. Cut, then move close";
 
     // ── the ones held back ──
     List<Unit> _reserve = new();

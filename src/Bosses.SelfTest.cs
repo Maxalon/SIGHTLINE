@@ -48,10 +48,15 @@ public partial class Game
             {
                 Scene(); var foe = Man(cls, 8, 5, Team.Enemy, 30, WeaponKind.Lmg); var s = Man("GUNNER", 5, 5, Team.Player, 40); s.Armor = 3; s.Hp = 39; foe.Aim = 200;
                 Combat.PrepFaction = Combat.MissionFaction = Faction.Legion;
-                int want = cls == "ELITE" ? Math.Min(3, foe.Weapon.DmgMin) : 1, lo = 99, hi = 0; double sum = 0; var odds = Combat.ComputeOdds(g.Grid, foe, s); const int N = 6000;
+                int want = cls == "ELITE" ? 3 : 1, lo = 99, hi = 0; double sum = 0; var odds = Combat.ComputeOdds(g.Grid, foe, s); const int N = 6000;
                 for (int i = 0; i < N; i++) { var r = Combat.Resolve(g.Grid, foe, s); int took = r.Hit ? r.Damage : 0; sum += took; if (r.Hit && !r.Crit) { lo = Math.Min(lo, took); hi = Math.Max(hi, took); } }
                 Is(lo == want && odds.DmgMinEff == want && odds.GrazeFloor == want && odds.DmgMaxEff == hi, $"B:{cls} rolls {lo}-{hi}, shows {odds.DmgMinEff}-{odds.DmgMaxEff} and {odds.GrazeFloor} on a graze");
                 float exp = Combat.ExpectedDamage(s, odds); Is(Math.Abs(exp - sum / N) < 0.12, $"B:{cls} expects {exp:0.00}, rolls {sum / N:0.00}");
+                foe.Weapon.DmgMin = 2; foe.Weapon.DmgMax = 3; foe.Aim = 80; s.Armor = 0; odds = Combat.ComputeOdds(g.Grid, foe, s); int gz = 99; lo = 99; sum = 0;      // a trimmed gun: the roll itself is under the floor
+                for (int i = 0; i < N; i++) { var r = Combat.Resolve(g.Grid, foe, s); if (r.Hit) { sum += r.Damage; if (r.Graze) gz = Math.Min(gz, r.Damage); else lo = Math.Min(lo, r.Damage); } }
+                int low = cls == "ELITE" ? 3 : odds.DmgMinEff, brush = cls == "ELITE" ? 2 : low; exp = Combat.ExpectedDamage(s, odds);
+                Is(lo == low && gz == brush && odds.DmgMinEff == low && odds.GrazeFloor == brush && Math.Abs(exp - sum / N) < 0.12, $"B:{cls} with a low gun hits for {lo}, grazes for {gz}, shows {odds.DmgMinEff} and {odds.GrazeFloor}, expects {exp:0.00} of {sum / N:0.00}");
+                foe.Weapon = Weapon.Make(WeaponKind.Lmg); foe.Aim = 200; s.Armor = 3;
                 s.Hunkered = true; Is(Combat.ComputeOdds(g.Grid, foe, s).DmgMinEff == want, $"B:{cls} on a hunkered soldier");
                 s.Hunkered = false; int least = 99; for (int i = 0; i < 12; i++) { s.Hp = 39; g.Enqueue(new GrenadeAnim(foe, 5, 5), Team.Enemy); Play(); least = Math.Min(least, 39 - s.Hp); }
                 Is(least == want, $"B:{cls} frag does {least} at least");
@@ -82,12 +87,27 @@ public partial class Game
             // (E) the card says it
             {
                 Scene(); var boss = Man("ELITE", 8, 5, Team.Enemy, 30, WeaponKind.Lmg); string says = g.BodyLine(boss) ?? "";
-                Is(says.Contains("never breaks") && says.Contains($"below {Bosses.Floor}"), "E:the card says '" + says + "'"); Is(g.BodyLine(Man("GRUNT", 9, 5, Team.Enemy, 6)) == null, "E:a grunt's card");
+                Is(says.Contains("never breaks") && says.Contains($"at least {Bosses.Floor}"), "E:the card says '" + says + "'"); Is(g.BodyLine(Man("GRUNT", 9, 5, Team.Enemy, 6)) == null, "E:a grunt's card");
+            }
+            // (F) the mid-boss the map and the briefing name is the one on the board, and none is there unnamed
+            {
+                int named = 0;
+                for (int seed = 0; seed < 4; seed++)
+                {
+                    Util.Reseed(700 + seed); var gm = new Game { NoPersist = true }; gm._run = new Run(); gm._run.Start();
+                    foreach (var n in gm._run.Map.Where(n => n.Kind is not (NodeKind.Event or NodeKind.Boss)).ToList())
+                    {
+                        string says = Bosses.MidLine(gm._run, n); gm._run.MapPos = n.Id; gm._run.CurrentCard = n.Card; gm._run.Mission = n.Mission; gm.SetupMission(n.Mission);
+                        var on = gm.Enemies.FirstOrDefault(e => Bosses.Is(e) && !e.IsBoss); if (on != null) named++;
+                        Is((on == null) == (says == null) && (on == null || says.Contains(on.Name) && Bosses.MidLine(gm.Enemies).Contains(on.Name)), $"F:mission {n.Mission} {n.Kind} says '{says}', on the board {on?.Name ?? "none"}");
+                    }
+                }
+                Is(named > 3, "F:vacuous");
             }
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()); }
         finally { BoardCurve = curve0; Vision.Enabled = vis0; Combat.ArmorCap = down0; Combat.PrepFaction = Combat.MissionFaction = Faction.None; Cfg.SetBoard(w0, h0, t0); }
-        return fails.Count == 0 ? "BOSSTEST: PASS (a boss stays when its pod breaks, armor has a floor against its gun and frags and the shown damage is the rolled one; whoever went down comes home wounded however they were stood up)"
+        return fails.Count == 0 ? "BOSSTEST: PASS (a boss stays when its pod breaks, armor has a floor against its gun and frags and the shown damage is the rolled one; whoever went down comes home wounded however they were stood up; the map and the briefing name the mid-boss that is there)"
             : "BOSSTEST: FAIL " + string.Join(" | ", fails.Take(8));
     }
 }

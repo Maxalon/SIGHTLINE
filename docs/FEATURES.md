@@ -808,7 +808,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   (siege telegraph, demote-cap-exempt). Three finale kits — Legion SIEGELORD, Syndicate SPYMASTER,
   Wardens WARLORD — chosen per run by an avalanche hash of MapSeed and surfaced via EnemyHint;
   the finale's extra body is heat-gated to heat 4+. A boss or mid-boss never breaks with its pod (`SIGHTLINE_BOSSNERVE=0`), and
-  armor cannot take its hits below 3 (`SIGHTLINE_BOSSFLOOR=damage`, 0: down to 1). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
+  its hits do at least 3 whatever the armor or the roll, a graze may do less (`SIGHTLINE_BOSSFLOOR=damage`, 0: down to 1; `SIGHTLINE_BOSSLEAST=0`: a low roll stays low).
+  A SENTINEL is never dealt GUARDIAN, which it has built in (`SIGHTLINE_DEADPERK=1`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY
   BANNER when anchored); WARBRINGER banner (diamond ring, Chebyshev-4 aura: in-aura pods can't
   rout and rally twice as fast; 1/mission); CUSTODIAN walks to the terminal/blown charge and

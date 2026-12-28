@@ -391,7 +391,17 @@ public partial class Game
         // next (otherwise it's a dead, greyed row). It's an ADD-ON, not a slate slot it could crowd out.
         if (PrepFactionOffered != Faction.None) offer.Add(PrepItem);
 
-        _shopOfferCache = offer;
+        _shopOfferCache = offer; _shopSlots = new(offer);
+    }
+
+    /// The slate as it was dealt. A row that was bought keeps its place, empty, so that nothing moves under the pointer.
+    List<int> _shopSlots;
+    public const int Bought = -1;
+    public List<int> ShopSlots()
+    {
+        var offer = ShopOffer(); _shopSlots ??= new(offer);
+        foreach (int i in offer) if (!_shopSlots.Contains(i)) _shopSlots.Add(i);
+        return _shopSlots.ConvertAll(i => offer.Contains(i) ? i : Bought);
     }
 
     public static readonly int[] ShopCost = BuildShopCost();
@@ -444,7 +454,7 @@ public partial class Game
     }
     public string ShopDescAt(int item)
     {
-        if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered);
+        if (IsPrepItem(item)) return PrepSure ? PrepDescFor(PrepFactionOffered).Replace("IF you pick a ", "The next mission is ").Replace(" mission next:", ":") : PrepDescFor(PrepFactionOffered);
         if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
         if (Gear.Slots && item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
@@ -455,6 +465,9 @@ public partial class Game
     // The faction the COUNTER-PREP item targets this barracks (the upcoming reachable threat). None
     // if every reachable node is mixed-force -> the prep row is unavailable/greyed.
     public Faction PrepFactionOffered => _run != null ? _run.UpcomingFaction() : Faction.None;
+
+    /// Every way on leads to that faction, as the last one does.
+    bool PrepSure => _run?.NextNodes() is { Count: > 0 } next && next.All(n => n.Faction != Faction.None && n.Faction == PrepFactionOffered);
 
     public static string PrepDescFor(Faction f) => f switch
     {
@@ -1171,7 +1184,7 @@ public partial class Game
                                  finale ? Run.FinaleKitClause(kf) : null);
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
-        if (finale && RelayStage) BriefLines[^1] = Relight ? "Cut the two relays that feed its ward. " + LiftLine : "Cut the two relays that feed its ward. Then it comes out, and you kill it." + WardBackLine;
+        if (finale && RelayStage) BriefLines[^1] = "Cut the two relays that feed its ward. It holds for one round more and falls as your next turn begins. " + (Relight ? LiftLine : "Then it comes out, and you kill it." + WardBackLine);
         if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
         if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); if (FallBrief is { } edge) BriefLines = BriefLines.Append(edge).ToArray(); }
         else if (Acts.Of(Act).Towers && n < Mission.TowerFrom && !Storeys.Opening) BriefLines = BriefLines.Append($"No tower yet. They start at mission {Mission.TowerFrom}.").ToArray();
@@ -1196,6 +1209,7 @@ public partial class Game
             BriefLines = withRule;
         }
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
+        if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefKept = BriefLines;
         BriefTimer = BriefReadSeconds(BriefLines);
@@ -3685,6 +3699,7 @@ public partial class Game
         foreach (var w in watchers)
         {
             if (!w.Alive || !w.OnOverwatch || w.ReactedThisTurn || w.Ammo <= 0) continue;
+            NoteHeldFire(w, mover);
             if (!CanTarget(w, mover)) continue;
             // COUNTERPLAY: a FOCUSED watcher only reacts to movers inside its braced cone (blind outside).
             if (w.OwFocused && !InOwCone(w, mover.X, mover.Y)) continue;
@@ -7604,6 +7619,7 @@ public partial class Game
 
     void StartPlayerTurn()
     {
+        SayHeldFire();
         foreach (var e in Enemies) if (e.Answer == AnswerKind.Nest && e.Alive && e.Active) TakeLock(e);
         FtOwnTurn();
         _turnCount++;
@@ -8744,7 +8760,7 @@ public partial class Game
         else if (SmartPlay && (which == 0 || which == 1)) which = Util.Roll(50f) ? 0 : 1;
         Spec s = which == 0 ? off.A : off.B;
         var before = Specialist.Levels(_run);
-        off.Unit.Spec = s;
+        off.Unit.Spec = s; _run.OffersAfterFork(off.Unit);
         Stats.RecordSpec(SpecDef.Code(s));   // balance telemetry (no-op unless Stats.Enabled)
         _run.Report.Add($"{off.Unit.Name} specializes -> {SpecDef.Name(s)}");
         _run.Report.AddRange(Specialist.News(_run, before));
@@ -8855,6 +8871,7 @@ public partial class Game
             if (_run.PrepFaction != Faction.None) return "prep already secured";
             return PrepFactionOffered == Faction.None
                 ? "no faction telegraphed next"
+                : PrepSure ? "counts on every way from here"
                 : "wasted against anybody else";      // the mission is picked after the shop
         }
         if (AsksWho(item))
@@ -8866,7 +8883,7 @@ public partial class Game
                 return string.Join(", ", new[] { hurt > 0 ? $"{hurt} hurt" : null, wound > 0 ? $"{wound} wounded" : null }.Where(s => s != null));
             }
             var id = GearOf(item);
-            return id == UpId.None ? Run.BonusPerkPick ? "you choose who after the shop" : "you choose who trains" : Synergy.WorksWith(_run, id, null, partners) ?? Gear.RoomFor(Crew, id);
+            return id == UpId.None ? Run.BonusPerkPick ? (_run.PendingPerks.Count(p => p.Bonus) is > 0 and var have ? $"{have} waiting already" : "you choose who after the shop") : "you choose who trains" : Synergy.WorksWith(_run, id, null, partners) ?? Gear.RoomFor(Crew, id);
         }
         var t = ShopTarget(item);
         if (IsModItem(item))
@@ -9000,7 +9017,7 @@ public partial class Game
 
         // ShopBtns are laid out by the Hud over the ROTATING OFFER (display order); map the clicked
         // slot back to its underlying item id before purchasing.
-        var offer = ShopOffer();
+        var offer = ShopSlots();
         for (int i = 0; i < Hud.ShopBtns.Length && i < offer.Count; i++)
             if (Raylib.CheckCollisionPointRec(m, Hud.ShopBtns[i])) { StartPurchase(offer[i]); return; }
         if (Raylib.CheckCollisionPointRec(m, Hud.ShopProceed)) ProceedFromShop();
@@ -9289,6 +9306,7 @@ public partial class Game
         var rosterBefore = new System.Collections.Generic.HashSet<Unit>(_run.Squad);
         int deployedBefore = _run.Deployed.Count;
         Stats.RecordEvent(_activeEvent.Id, choiceIdx);   // FUL-1: BY EVENT-CHOICE telemetry (no-op unless Enabled)
+        int told = _run.Report.Count;                    // the mission before has been debriefed: from here on it is about the event
         string line = EventCatalog.Apply(_run, ch.Outcome, _eventNode);
         if (ch.HasSecond)
         {
@@ -9296,6 +9314,7 @@ public partial class Game
             line = line + "; " + line2;
         }
         if (ch.HasThird) line = line + "; " + EventCatalog.Apply(_run, ch.Outcome3, _eventNode);   // FUL-10
+        _run.Report.RemoveRange(0, Math.Min(told, _run.Report.Count));
         _run.Report.Insert(0, $"EVENT: {_activeEvent.Title} -- {line}");
         // W9 THE REPAIR — RECONCILE THE DEPLOYMENT. A field event can add or remove a body, and
         // Run.DebriefSurvivors' AutoDeploy() has ALREADY run by the time this resolves, so the

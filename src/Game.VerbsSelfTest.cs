@@ -126,6 +126,19 @@ public partial class Game
                 u.BeginTurn(); g.DoAction("overwatch"); g.CommitVerb(9, 5);
                 Is(u.OnOverwatch && u.OwFocused && g.InOwCone(u, 9, 6) && !g.InOwCone(u, 2, 5), "E:a click is not a lane");
             }
+            // (E2) a watch works in concealment, and one that holds fire says why
+            foreach (string how in new[] { "clear", "wall", "far", "lane" })
+            {
+                var u = Man(Team.Player, 5, 5); var eye = Man(Team.Player, 12, 7); var e = Man(Team.Enemy, how == "far" ? 17 : 10, 5); e.Hp = e.MaxHp = 60; var g = Scene(u, eye, e); g.SquadConcealed = true;
+                if (how == "far") { u.Weapon = Weapon.Make(WeaponKind.Shotgun); u.Ammo = u.Weapon.Clip; }
+                if (how == "wall") for (int y = 0; y < g.Grid.H; y++) g.Grid.SetEdgeV(8, y, EdgeKind.High);
+                g.DoOverwatch(); if (how == "lane") { u.OwFocused = true; u.OwDirX = 0; u.OwDirY = 1; }
+                int log = Stats.CombatLog.Count; g.Phase = Phase.EnemyTurn; g.OnUnitEnteredTile(e);
+                bool fired = !u.OnOverwatch; g._anims.Clear(); g.SayHeldFire();
+                string said = Stats.CombatLog.Skip(Math.Min(log, Stats.CombatLog.Count)).Select(l => l.Text).LastOrDefault(t => t.Contains("held fire"));
+                string want = how switch { "wall" => "no line", "far" => "out of range", "lane" => "outside the lane", _ => null };
+                Is(fired == (how == "clear") && (want == null ? said == null : said != null && said.EndsWith(want)), $"E2:{how}: fired {fired}, said {said}");
+            }
             // (F) BRACE is a talent on every watch, and survives a save
             {
                 var u = Man(Team.Player, 5, 5); var g = Scene(u, Man(Team.Enemy, 14, 9));

@@ -88,7 +88,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 | Key / verb | What it does |
 |------------|--------------|
 | **1** / FIRE | Aimed shot at a target in range + line of sight. Full aim, costs 1 action and does NOT end the turn — keep your other action to reposition (one shot/turn). |
-| **2** / OVERWATCH | Fire at the first foe that moves in sight, on their turn, unless the chance is under 10%. Press again to watch all round, or click a tile to watch only that way at +15 aim. Ends the turn. |
+| **2** / OVERWATCH | Fire at the first foe that moves in this soldier's own sight and range, on their turn, unless the chance is under 10%. Works while concealed; the shot gives the squad away. Press again to watch all round, or click a tile to watch only that way at +15 aim. Ends the turn. |
 | **3** / HUNKER | Hunker down for extra cover defense; you can't be crit. |
 | **4** / FRAG | Throw a frag: always hits, a 3x3 blast on both teams, and it breaks low cover. One a mission. 1 action; it is this turn's attack, so shoot OR throw - then move. |
 | **R** / RELOAD | Reload your weapon to full. |

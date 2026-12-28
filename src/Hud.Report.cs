@@ -18,8 +18,10 @@ public static partial class Hud
     public static List<string> ReportLines(Run run)
     {
         var l = new List<string>();
+        int given = run.Report.Count(s => s.EndsWith(Run.BonusSays)) - run.PendingPerks.Count(p => p.Bonus);      // the first ones
         foreach (var line in run.Report)
         {
+            if (line.EndsWith(Run.BonusSays) && given-- > 0) continue;
             var u = run.Squad.Find(p => line.StartsWith(p.Name + " ")); string s = line;
             if (u != null)
             {
