@@ -5763,7 +5763,9 @@ public partial class Game
         watcher.OnOverwatch = true; watcher.ReactedThisTurn = false;
         Enemies.Add(watcher);
         int ammo0 = watcher.Ammo;
+        bool safe0 = LeashSafe; LeashSafe = false;       // with it the asset does not walk into a lane it knows of (LEASHTEST)
         Leash();                                         // the auto-move crosses the watched lane
+        LeashSafe = safe0;
         if (!watcher.ReactedThisTurn) fails.Add("leashDrewNoOverwatch");
         if (watcher.Ammo != ammo0 - 1) fails.Add("owReactionSpentNoAmmo");
         if (watcher.OnOverwatch) fails.Add("owStillHeldAfterReaction");

@@ -333,6 +333,8 @@ public static class Program
         Game.WatchLog = Environment.GetEnvironmentVariable("SIGHTLINE_WATCHLOG") == "1";
         // UNSTICK, one restore flag each: src/Game.Unstick.cs.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHROOM") == "0") Game.LeashRoom = false;
+        // SIGHTLINE_LEASHSAFE=0: a freed captive walks after the foremost soldier by itself, whoever sees it there (src/Game.Leash.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHSAFE") == "0") Game.LeashSafe = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDSEARCH") == "0") Game.HoldSearch = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTUNSTICK") == "0") Game.BotUnstick = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_KEEPLOOKING") == "0") Game.KeepLooking = false;
@@ -359,6 +361,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLEAR") == "0") Game.MarchClear = false;
         // SIGHTLINE_MARCHCLOSE=0: one soldier goes far ahead over a ramp, the last action is spent into the dark, and the drive may walk in front.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLOSE") == "0") Game.MarchClose = false;
+        // SIGHTLINE_MARCHCALM=0: every step of a hostile who knows nothing stops the march again, however far off.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCALM") == "0") Game.MarchCalm = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
@@ -3193,6 +3197,7 @@ public static class Program
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),
+            ("SIGHTLINE_LEASHTEST", Game.LeashSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),

@@ -2396,6 +2396,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 : "Watch: fire a reaction shot at the first foe that moves in sight.";
             case "focusow": return "Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone.";
             case "brace": return "Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill.";
+            case "hunker" when g?.Selected is { IsVip: true } && Game.LeashSafe && !g.CaptiveLocked: return "Keep down: harder to hit, no crits, and they stay here next turn instead of following the squad.";
             case "hunker": return "Hunker down for extra cover defense; you can't be crit.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
                 : g.HasSabotage

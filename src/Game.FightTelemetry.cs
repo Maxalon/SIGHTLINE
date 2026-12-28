@@ -25,6 +25,9 @@ public partial class Game
         public readonly ClimbCount Climb = new();
         public int Loud, Asset, NewShots, NewHits, NewDowns, NewCame;      // the turn the squad was no longer hidden, the turn the asset was reached; what hostiles do in the very turn they land
         public readonly HashSet<Unit> New = new();
+        public readonly int[] Leash = new int[7];                  // the captive's own walks (Game.Leash.cs): stayed, walked, and ended in sight of the awake, nearest to a hostile, beside cover, in a zone in sight, nearest and nearer than before
+        public readonly System.Text.StringBuilder Look = new();     // a letter for each turn of the squad: q nobody in sight, s asleep only, a awake; upper case when somebody then shot, threw or hurt
+        public char Best = 'q'; public int Stood;
     }
     Fight _ft = new();
     bool FightOn => AiTele.On && Mode == GameMode.Campaign;
@@ -42,6 +45,7 @@ public partial class Game
     void FtFoeTurn()
     {
         RtFoeTurn(); if (!FightOn) return;
+        FtLook(); _ft.Look.Append(_ft.Best);
         ClimbClose();
         FtCount(false); FtWakes(); _ft.FoeTurn = true; _ft.Turns++; _ft.New.Clear(); _ft.Now.Clear(); _ft.Seen = false;
         int awake = Enemies.Where(e => e.Alive && e.Active).Select(e => e.PodId).Distinct().Count(); _ft.PodTurns += awake; _ft.MostPods = Math.Max(_ft.MostPods, awake); if (awake > 0) _ft.AwakeTurns++; if (awake == 1) _ft.Alone++;
@@ -51,8 +55,16 @@ public partial class Game
     {
         RtOwnTurn(); if (!FightOn || !_ft.FoeTurn) return;
         FtCount(true); FtWakes(); _ft.FoeTurn = false;
+        if (_ft.LastDanger == _turnCount && _ft.Look.Length > 0) _ft.Look[^1] = char.ToUpperInvariant(_ft.Look[^1]);
+        _ft.Best = 'q'; _ft.Stood = 0; FtLook();
         if (_ft.Seen) _ft.Contact++;
         if (_ft.Now.Count == 1) _ft.One++; else if (_ft.Now.Count == 2) _ft.Two++; else if (_ft.Now.Count > 2) _ft.Three++;
+    }
+    /// Who is in sight as the squad's turn begins and as it ends; and whoever was shot in between was in sight as well.
+    void FtLook()
+    {
+        int up = Enemies.Count(e => e.Alive); if (_ft.Stood > up || Enemies.Any(e => e.Active && Spotted(e))) _ft.Best = 'a'; else if (_ft.Best == 'q' && Enemies.Any(Spotted)) _ft.Best = 's';
+        _ft.Stood = up;
     }
     bool _ftSaw;
     void FtPlan(Unit e) { if (FightOn && e.Cls == "DOORMAN") _ftSaw = Players.Any(p => p.Alive && !p.Downed && !p.IsVip && CanTarget(e, p)); }
@@ -93,7 +105,7 @@ public partial class Game
         return $"\nFTELE slot {Stats.Slot} pol {m.Policy} heat {m.Heat} m {m.Mission} obj {m.Objective} tower {(MainSite is { Tower: true } t ? t.Floors.Count() : 0)} win {(m.Win ? 1 : 0)} turns {m.Turns} cause {(m.LossCause.Length > 0 ? m.LossCause.Replace(' ', '_') : "-")} "
             + $"squad {m.SquadStart} hp% {m.SquadHpPct} force {m.EnemiesStart} added {m.EnemiesAdded} killed {Enemies.Count(e => !e.Alive)} fought {_ft.Fought.Count} pods {pods} podswoke {_ft.PodsWoke.Count} eturns {_ft.Turns} contact {_ft.Contact} shots {_ft.Shots} hits {_ft.Hits} frags {_ft.Frags} "
             + $"hpfoe {_ft.HpFoe} hpown {_ft.HpOwn} podturns {_ft.PodTurns} one {_ft.One} two {_ft.Two} three {_ft.Three} acts {_ft.Acts} shoots {_ft.Act_Shoot} blind {_ft.Blind} sqfloors {_ft.SquadFloors} links {_ft.Links} thru {_ft.LinksThrough} "
-            + $"pacts {_ft.PActs} pshoot {_ft.PShoot} pwatch {_ft.PWatch} prig {_ft.PRig} pdug {_ft.PDug} psaw {_ft.PSaw} porter {Enemies.Count(e => e.Cls == "DOORMAN")} pressure {m.MaxPressure} hvt {(Hvt == null ? "-" : Hvt.Alive ? $"{Hvt.Hp}/{Hvt.MaxHp}" : "dead")} hvtcls {(Hvt == null ? "-" : Hvt.Cls)} woken {(_ft.Woken.Count > 0 ? string.Join(",", _ft.Woken) : "-")} downs {(_ft.Downs.Count > 0 ? string.Join(",", _ft.Downs) : "-")} hvtturn {_ftHvt} kind {_run?.CurrentNode?.Kind} fac {_run?.CurrentNode?.Faction} last {_ft.LastDanger} most {_ft.MostPods} awake {_ft.AwakeTurns} alone {_ft.Alone} back {_ft.Back} never {Enemies.Count(e => e.Alive && !e.Active && !_ft.Woke.Contains(e))} loud {_ft.Loud} asset {_ft.Asset} came {_ft.NewCame} newshots {_ft.NewShots} newhits {_ft.NewHits} newdowns {_ft.NewDowns} board {Grid.W}x{Grid.H} fired {(_ft.First.Count > 0 ? string.Join(",", _ft.First.Values) : "-")} did {(_ft.Did.Count > 0 ? string.Join(",", _ft.Did.Select(q => q.Key + "=" + q.Value)) : "-")}{ClimbLine()}";
+            + $"pacts {_ft.PActs} pshoot {_ft.PShoot} pwatch {_ft.PWatch} prig {_ft.PRig} pdug {_ft.PDug} psaw {_ft.PSaw} porter {Enemies.Count(e => e.Cls == "DOORMAN")} pressure {m.MaxPressure} hvt {(Hvt == null ? "-" : Hvt.Alive ? $"{Hvt.Hp}/{Hvt.MaxHp}" : "dead")} hvtcls {(Hvt == null ? "-" : Hvt.Cls)} woken {(_ft.Woken.Count > 0 ? string.Join(",", _ft.Woken) : "-")} downs {(_ft.Downs.Count > 0 ? string.Join(",", _ft.Downs) : "-")} hvtturn {_ftHvt} kind {_run?.CurrentNode?.Kind} fac {_run?.CurrentNode?.Faction} last {_ft.LastDanger} most {_ft.MostPods} awake {_ft.AwakeTurns} alone {_ft.Alone} back {_ft.Back} never {Enemies.Count(e => e.Alive && !e.Active && !_ft.Woke.Contains(e))} loud {_ft.Loud} asset {_ft.Asset} came {_ft.NewCame} newshots {_ft.NewShots} newhits {_ft.NewHits} newdowns {_ft.NewDowns} leash {string.Join("/", _ft.Leash)} look {(_ft.Look.Length > 0 ? _ft.Look : "-")} board {Grid.W}x{Grid.H} fired {(_ft.First.Count > 0 ? string.Join(",", _ft.First.Values) : "-")} did {(_ft.Did.Count > 0 ? string.Join(",", _ft.Did.Select(q => q.Key + "=" + q.Value)) : "-")}{ClimbLine()}";
     }
     int _ftHvt;     // the first turn on which somebody could shoot the one a DECAPITATE is about
     void FtHvt() { if (FightOn && _ftHvt == 0 && Hvt is { Alive: true } && Players.Any(p => p.Alive && !p.Downed && CanTarget(p, Hvt))) _ftHvt = _turnCount; }
