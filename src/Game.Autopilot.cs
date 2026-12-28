@@ -104,6 +104,7 @@ public partial class Game
         // goal (the fragile VIP can cross the map untouched; an Evac squad can slip into the
         // zone). For combat objectives, hold the break until a soldier has a GOOD ambush shot
         // (fire it next step with +20 aim/+25 crit), or until proximity forces the reveal.
+        if (SquadConcealed && CampStep(u)) return;
         if (SquadConcealed)
         {
             // Stealth-race objectives: ones we approach hidden without needing to fire first.
@@ -214,6 +215,7 @@ public partial class Game
         if (EachPocket(u, () => u.Item == ItemKind.Smoke && u.ItemCharge > 0 && !HasStrongShot(u) && TrySmokeCover(u))) return;
 
         if (!BotSearch && !SmartSloppy && GreedyClassVerb(u)) return;
+        if (CampStep(u)) return;
         if (BotSearch && SearchStep()) return;   // the reference player (Game.Reference.cs)
 
         // ── OBJECTIVE ROUTING (preserved from AutoStep, with smart combat layered in) ──

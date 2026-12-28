@@ -27,12 +27,12 @@ public partial class Game
         var squad = Players.Where(p => p.Alive && !p.Downed && p.CarriedBy == null).ToList(); if (squad.Count == 0) return;
         foreach (var e in Enemies)
         {
-            if (!e.Alive || !e.Active || e.Mobility <= 0 || e.Routed > 0) continue;
+            if (!e.Alive || !e.Active && BotCamp <= 0 || e.Mobility <= 0 || e.Routed > 0) continue;
             var cost = Grid.CostMap(e.X, e.Y, null, out var from, 99999, CanTraverse(e));
             var to = squad.Where(p => cost[p.X, p.Y] > 0).OrderBy(p => cost[p.X, p.Y]).ThenBy(p => Players.IndexOf(p)).FirstOrDefault(); if (to == null) continue;
             // one that already has a shot often stays for it, and a rifle stops when it has one
             bool contact = squad.Any(p => Util.TileDist(e.X, e.Y, p.X, p.Y) <= e.Weapon.MaxRange && Grid.CanSee(e.X, e.Y, p.X, p.Y));
-            float come = (contact ? 0.45f : 0.85f) * (Ai.HoldsDistance(e) ? 0.5f : 1f) * (e.Pinned > 0 ? 0.5f : 1f);
+            float come = !e.Active ? 0.35f : (contact ? 0.45f : 0.85f) * (Ai.HoldsDistance(e) ? 0.5f : 1f) * (e.Pinned > 0 ? 0.5f : 1f);
             var way = new List<(int, int, float)>();
             foreach (var (x, y) in Grid.ReconstructPath(from, e.X, e.Y, to.X, to.Y))
             {
@@ -128,7 +128,7 @@ public partial class Game
     void LogWatch(Unit u)
     {
         if (!WatchLog || u.Team != Team.Player) return;
-        _watchSet++; if (!_logNext) return;
+        WtOf(u)[0]++; _watchSet++; if (!_logNext) return;
         float none = 1; bool contact = false;
         foreach (var (e, way) in _approach)
             foreach (var (tx, ty, p) in way) if (WatchCovers(u, tx, ty)) { none *= 1 - 0.8f * p; contact |= p < 0.6f; break; }
