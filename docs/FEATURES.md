@@ -622,9 +622,9 @@ seeds (mix of WIN/LOSE, no exceptions):
   The HP before the next two rules: `SIGHTLINE_LATE=25:7,9,12,15`.
 - **Return fire:** from mission 3 a pod that has not fired yet answers the first of its number to fall in the squad's turn: one mate who sees
   a soldier shoots at once, at whoever did it if they can be hit. Once a pod, in an ambush too; not pinned, dazed or broken ones, not a boss. The shot card
-  says "IF IT FALLS: a mate may shoot back" when a mate in sight could. `src/Game.ReturnFire.cs`; off `SIGHTLINE_RETURNFIRE=0`, or the first mission it holds in.
+  says "IF IT FALLS: a mate may shoot one of you" when a mate in sight could; a frag, PIERCE, SWEEP, SCYTHE or CERTAIN SHOT in hand says it in red, if it can kill. A barrel shot at, fire and a fall are not answered. `src/Game.ReturnFire.cs`; off `SIGHTLINE_RETURNFIRE=0`, or the first mission it holds in.
 - **The rest are coming:** outside towers, missions 3 to 9: once the squad is known and five hostiles or fewer stand, those who still sleep are told where
-  it was seen or heard, and come. A banner says so as the squad's turn begins. `src/Game.Rally.cs`; off `SIGHTLINE_RALLY=0`. Test of both: `SIGHTLINE_RETURNTEST`.
+  it was seen or heard, and come. A banner says so as the squad's turn begins, and they set out only when that turn ends (`SIGHTLINE_RALLYWARN=0`: told and acting in one turn, the banner after it). `src/Game.Rally.cs`; off `SIGHTLINE_RALLY=0`. Test of both: `SIGHTLINE_RETURNTEST`.
   Per mission on a batch: `SIGHTLINE_AITELE=1`, the FTELE lines (danger, last turn of it, awake, refunds).
 - **Bots that plan:** `SIGHTLINE_BOTBUILD=focus` follows a soldier's longest line (`SIGHTLINE_BOTLINES=0` = the older bot, which weighs shared tags);
   `SIGHTLINE_BOTPLAN=CODE,CODE` wants named pieces first; `SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop` rolls dice for those choices only;
@@ -699,7 +699,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **BOARD / CALL EVAC (P62, big boards only):** in the campaign on a board larger than 18x11, an
   EVAC / ESCORT / RESCUE mission ends only by extraction. BOARD [J] takes a soldier in the zone off the
   field; the mission never ends on its own while anyone alive is on the ground; CALL EVAC [Z] (once one
-  is aboard and the asset is secured) wins with the boarded and the in-zone, and anyone else is left
+  is aboard, or everybody is in the zone, and the asset is secured) wins with the boarded and the in-zone, and anyone else is left
   behind and dies. `SIGHTLINE_EXTRACTION=0` restores the old rule; `SIGHTLINE_EXTRACTIONTEST`.
 - **HACK / SABOTAGE extract (P63, big boards only):** the evac stays hidden until the task is done,
   then opens on the far edge and the BOARD / CALL EVAC rules apply; killing every hostile also wins,
@@ -833,7 +833,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Pools:** boons SHOCK DOCTRINE (braced interrupts deal full damage), TERROR (routs last +2
   turns), FIELD DRILLS (FUL-6 rework: a DRAG or VAULT *drills* the soldier — +1 tile of movement
   for the rest of that turn, and DRAG/VAULT ×2 per turn), PYROMANIACS (own fire +2 turns, squad
-  burn-immune), FIELD STORES (utility items ×2 charges), RECLAIMER (focused-cone overwatch kills
+  burn-immune), FIELD STORES (utility items ×2 charges, frags not), RECLAIMER (focused-cone overwatch kills
   refund the reaction); weapon mods BIPOD (+10 aim if unmoved) and SUPPRESSOR (a suppressed shot
   wakes only the target's pod); secondaries GHOST / DEMOLITION / BOUNTY; the INTEL CACHE (an
   expiring gold diamond worth 8-10 intel, mid/far-field).

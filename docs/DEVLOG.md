@@ -22029,3 +22029,29 @@ Missions 1 to 7 on STANDARD, heat 0, fresh profile, 4482935a (before "MISSION 2 
   the pointer; WHOLE SQUAD remembers STAYS all mission; CALL EVAC is missing until one has boarded; "WOUNDED (needs 0 missions of rest)"; FIELD STORES doubles one slot of two.
 - **The guard on clicks held two, both rightly.** Two-click cards, the barrel preview, the next-wave line and the squad march in towers are good: keep.
 - Not met: the clump warning, ESCORT, a drive carrier on a steady march, towers of five or six floors.
+
+## WARNED BEFORE THE BLOW (2026-12-28)
+
+From "THE NEW RULES BY HAND". Every claim there that was checked here held.
+
+- **THE REST ARE COMING is said a turn before they come.** The call goes out as the squad's turn begins; the sleepers hear it and set out in the next hostile turn, for where
+  the squad was seen or heard. In a DEFEND it reads "THE OTHERS HERE ARE COMING ... any wave comes besides"; without the rule there, dead DEFENDs went from 18 of 330 to 35 of 334.
+  `SIGHTLINE_RALLYWARN=0`: the old way.
+- **RETURN FIRE says what it does:** "a mate may shoot one of you", and a red line for a frag, PIERCE, SWEEP, SCYTHE or CERTAIN SHOT that can kill. 157 answered frags on 300
+  random boards, all warned. The shot card's line still shows for a shot that cannot kill.
+- **A SENTRY stays put** (`SIGHTLINE_NEST=0`); the blindest of 37 nests covers 22 tiles. **A watch that shoots at a sleeping pod wakes it and is heard,** as any shot
+  (`SIGHTLINE_WATCHWAKES=0`).
+- The press of SPACE that closes a tip fires at nobody. The chip reads "ALL BUT n" while somebody STAYS. CALL EVAC is offered with everybody in the zone, and says why it is not.
+
+Dead missions in M3 to 6, paired by slot from 850000, 95% intervals:
+
+| arm | RECRUIT greedy, n 480 | heat 0 focus, n 240 |
+|---|---|---|
+| no rally | 9.7% | 16.1% |
+| rally, told late | 7.5% | 14.4% |
+| rally, warned | 8.4% | 15.9% |
+| all of this | 8.3% | 15.1% |
+
+**The warning costs part of the rule.** RECRUIT: -1.4 points against no rally (-2.4..-0.3), it was -2.3. Heat 0: no effect shown (-0.2, -2.3..+1.6). Wins, all of this against
+the base: RECRUIT 25.6 to 28.1% (+2.5 ±4.3), heat 0 72.5 to 78.3% (+5.8 ±5.1): heat 0 gets somewhat easier. Kept all the same: a blow nobody could see coming is not pressure.
+Bots do not read the banner. If more pressure is wanted, price `SIGHTLINE_RALLY=at,from` with a higher `at`.

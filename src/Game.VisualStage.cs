@@ -30,6 +30,7 @@ public partial class Game
     ///   bosshalf bossback   as boss, a few HP above its hold; bossback: at frame 720 somebody hits it, and it shoots back
     ///   stood      the second soldier went down and was patched up
     ///   leave      an EVAC: one aboard, one in the zone, the others far from it
+    ///   allin      an EVAC: everybody in the zone, nobody aboard: CALL EVAC is offered
     ///   midtip fintip   the map, the pointer on a node with a mid-boss, or on the last one    finshop   the shop before that one    scan   that card    bought   the shop after a purchase
     ///   noroom     a bonus perk nobody but two can take                  told   the barracks after an event
     ///   frag kill hit      from frame 720 (film it with SIGHTLINE_SHOTSEQ): one at the nearest hostile in sight, or a shot that drops or wounds it
@@ -149,6 +150,10 @@ public partial class Game
                 foreach (var p in squad) if (end.Count > 0) { var t = StageNear(end[0], 0, 1, map)[0]; StagePut(p, t.x, t.y); }
                 break;
             }
+            case "allin":
+                Objective = Objective.Evac; if (!ExtractionLive) { Console.WriteLine("STAGE no extraction here"); break; }
+                foreach (var (u, t) in squad.Zip(EvacZone.Where(t => UnitAt(t.x, t.y) == null).ToList())) StagePut(u, t.x, t.y);
+                break;
             case "leave":
             {
                 Objective = Objective.Evac; if (!ExtractionLive) { Console.WriteLine("STAGE no extraction here"); break; }
