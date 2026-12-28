@@ -8118,11 +8118,7 @@ public partial class Game
             // elite boss: enrage once when first acting below half HP
             if (e.Cls == "ELITE" && !e.Enraged && e.Hp <= e.MaxHp / 2)
             {
-                e.Enraged = true;
-                e.Aim += 15; e.Mobility += 2;
-                Fx.PopText(e.Pos + new Vector2(0, -34), "ENRAGED", Pal.Foe, 20f);
-                if (Vision.Shows(e)) Fx.AddShake(8f);
-                if (Vision.Shows(e)) ShowBanner(e.Name + " ENRAGED", true, Audio.CueFor(Audio.GameEvent.Contact));
+                Enrage(e);
             }
             // SIGNAL W5 — the Legion BREAKER's SECOND rage tier: an already-enraged RagesTwice
             // elite FRENZIES once when first acting at <=25% HP (+aim/+mob again, and Ai.Plan

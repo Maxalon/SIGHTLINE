@@ -2635,6 +2635,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // W9: the EFFECTIVE band (after THIS defender's reduction), not the raw weapon band. Against
         // a guarded HVT this row read 3-5 for a shot that deals 1-2, with GRAZE 1 right beneath it.
         string dmg = $"{o.DmgMinEff}-{o.DmgMaxEff}";
+        if (Bosses.HoldText(d, o) is { } held) dmg = held;      // a mid-boss that still holds at half: what this shot can really take
         Cfg.Text(dmg, new Vector2(x + w - (int)Cfg.Measure(dmg, 16, 1f).X - pad, oy + 56), 16, 1f, Pal.Txt);
         // Graze safety net: a near-miss still hits for this guaranteed floor instead of whiffing
         // (so missing is never *nothing*). Its own row, in the Accent hue used for graze FX so it
@@ -2642,7 +2643,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (graze)
         {
             Cfg.Text("GRAZE", new Vector2(x + pad, oy + 78), 13, 1f, Pal.TxtDim);
-            string gz = $"{o.GrazeFloor} on near miss";
+            string gz = $"{(d == null ? o.GrazeFloor : Bosses.Takes(d, o.GrazeFloor))} on near miss";
             Cfg.Text(gz, new Vector2(x + w - (int)Cfg.Measure(gz, 13, 1f).X - pad, oy + 77), 13, 1f, Pal.Accent);
         }
 

@@ -7,12 +7,12 @@ namespace Sightline;
 public partial class Game
 {
     /// SIGHTLINE_BOSSTEST: what a boss is made of (src/Bosses.cs) and that a soldier who went down comes home wounded (src/Wounds.cs).
-    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0 and SIGHTLINE_DOWNSTAYS=0.
+    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0, SIGHTLINE_DOWNSTAYS=0, SIGHTLINE_BOSSHOLD=0, SIGHTLINE_SHOTTELLS=0 and SIGHTLINE_FLOORMARCH=0.
     public static string BossSelfTest()
     {
         var fails = new List<string>();
         void Is(bool ok, string what) { if (!ok) fails.Add(what); }
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled; int down0 = Combat.ArmorCap;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, act0 = Storeys.Act2; int tower0 = Storeys.Tower; int down0 = Combat.ArmorCap;
         Game g = null;
         Unit Man(string cls, int x, int y, Team team, int hp, WeaponKind w = WeaponKind.Rifle)
         {
@@ -84,10 +84,63 @@ public partial class Game
                 Scene(); var boss = Man("ELITE", 8, 5, Team.Enemy, 30, WeaponKind.Lmg); string says = g.BodyLine(boss) ?? "";
                 Is(says.Contains("never breaks") && says.Contains($"below {Bosses.Floor}"), "E:the card says '" + says + "'"); Is(g.BodyLine(Man("GRUNT", 9, 5, Team.Enemy, 6)) == null, "E:a grunt's card");
             }
+            // (F) a mid-boss that has not fired yet holds at half, rages there and shoots back; the finale's boss and everybody else do not
+            {
+                Unit boss = null, man = null;
+                void Duel(string cls = "ELITE", int hp = 31) { Scene(); man = Man("GUNNER", 5, 5, Team.Player, 9); boss = Man(cls, 8, 5, Team.Enemy, 31, WeaponKind.Lmg); boss.Hp = hp; boss.Aim = 200; boss.Ammo = 1; }
+                void Hit(int dmg) { g.Enqueue(new ShotAnim(man, boss, new ShotResult { Hit = true, Damage = dmg }), Team.Player); Play(); }
+                Duel(); Hit(28); Is(boss.Hp == 15 && boss.Enraged && boss.Aim == 215, $"F:28 of 31 leaves {boss.Hp}, enraged {boss.Enraged}, aim {boss.Aim}");
+                Is(man.Hp < 9 && boss.Ammo == 0, $"F:it does not shoot back, {man.Hp} HP, {boss.Ammo} rounds"); man.Hp = 9;
+                Hit(9); Is(boss.Hp == 6 && man.Hp == 9 && boss.Aim == 215, $"F:the second hit leaves {boss.Hp}, the soldier has {man.Hp}"); Hit(9); Is(!boss.Alive, "F:it holds for ever");
+                Duel(); Hit(15); Is(boss.Hp == 16 && !boss.Enraged && man.Hp == 9, $"F:above half it answers already, {boss.Hp}"); Hit(1); Is(boss.Hp == 15 && boss.Enraged && man.Hp < 9, "F:a hit to exactly half is no trigger");
+                Duel(); g.EnvDamage(boss, 99, "FALL", Pal.Foe); Play(); Is(boss.Hp == 15 && man.Hp < 9, $"F:a blow without a shooter leaves {boss.Hp}, the soldier in sight has {man.Hp}");
+                Duel(); boss.HasFired = true; Hit(28); Is(boss.Hp == 3 && man.Hp == 9, $"F:it has fired, and holds at {boss.Hp}");
+                Duel(); g.Enqueue(new ShotAnim(boss, man, new ShotResult()), Team.Enemy); Play(); Is(boss.HasFired && !Bosses.Holds(boss), "F:its own shot does not end the hold");
+                Duel(); boss.Pinned = 1; Hit(28); Is(boss.Hp == 15 && man.Hp == 9, $"F:pinned, {boss.Hp} and {man.Hp}");
+                Duel(); g.Phase = Phase.EnemyTurn; Hit(28); Is(boss.Hp == 15 && man.Hp == 9, $"F:in its own turn, {boss.Hp} and {man.Hp}");
+                Duel("BRUISER"); Hit(28); Is(boss.Hp == 3 && man.Hp == 9, $"F:a bruiser holds at {boss.Hp}");
+                Duel(); boss.IsBoss = true; Hit(28); Is(boss.Hp == 3 && man.Hp == 9 && !g.BodyLine(boss).Contains("shoots back"), $"F:the boss of the finale holds at {boss.Hp}");
+                // what is shown is what it takes: the damage row, the frag's word, CERTAIN SHOT's
+                foreach (int hp in new[] { 31, 22, 18, 16 })
+                {
+                    Duel("ELITE", hp); boss.Aim = 0; man.Aim = 200; var odds = Combat.ComputeOdds(g.Grid, man, boss); string row = Bosses.HoldText(boss, odds); int lo = 99, hi = 0, crit = 0;
+                    for (int i = 0; i < 300; i++) { boss.Hp = hp; boss.Enraged = false; var r = Combat.Resolve(g.Grid, man, boss); if (!r.Hit) continue; int took = Bosses.Takes(boss, r.Damage); if (r.Crit) crit = Math.Max(crit, took); else { lo = Math.Min(lo, took); hi = Math.Max(hi, took); } }
+                    string want = Math.Max(hi, crit) < hp - 15 ? null : (lo == hi ? $"{lo}" : $"{lo}-{hi}") + ", holds at 15";
+                    Is(row == want || want == null && row != null && row.StartsWith($"{lo}-{hi},"), $"F:at {hp} HP the row says '{row}', the shots '{want}'");
+                }
+                Duel("ELITE", 18); Is(FragWord(boss) == "3 OF 18 HP", $"F:the frag says '{FragWord(boss)}'");
+                Duel(); string card = g.BodyLine(boss); Is(card.Contains("below 15 HP") && card.Contains("shoots back"), $"F:the card says '{card}'"); boss.Enraged = true; Is(!g.BodyLine(boss).Contains("shoots back"), "F:the card promises a second hold");
+            }
+            // (G) towers: shot by a long gun from another floor and from farther than its own gun reaches, a boss shoots, or comes nearer on foot; it does not
+            //     look around its own room and it does not dig in behind the first wall
+            {
+                BoardCurve = true; Storeys.Act2 = true; int turns = 0, lost = 0, fires = 0, towers = 0; string first = "";
+                for (int floors = 4; floors <= 6; floors++) for (int seed = 0; seed < 14; seed++)
+                {
+                    Storeys.Tower = floors; g = StageBoard(seed * 100 + 9 + floors * 5000, 7 + seed % 3, seed % 2 == 0 ? Objective.Hack : Objective.Sabotage); var gr = g.Grid;
+                    if (g.MainSite is not { Tower: true } house || g.Enemies.Find(e => gr.FloorAt(e.X) > 0 && !Ai.HoldsDistance(e)) is not { } b) continue;
+                    var man = g.Players.First(p => !p.IsVip); g.Players.RemoveAll(p => p != man && !p.IsVip); foreach (var e in g.Enemies) if (e != b) { e.Alive = false; e.Hp = 0; }
+                    b.Cls = "ELITE"; b.Weapon = Weapon.Make(WeaponKind.Lmg); b.Ammo = b.Weapon.Clip; b.Hp = b.MaxHp = 400; b.Mobility = 6; b.Grenades = 0; b.HasSiege = b.RagesTwice = false; b.Alert = AlertLevel.Alert;
+                    man.Weapon = Weapon.Make(WeaponKind.Sniper); man.Ammo = 99; man.Hp = man.MaxHp = 400; g.SquadConcealed = false; Combat.AllUnits = new Both(g);
+                    var spots = (from t in house.Floors.ElementAt(seed % (floors - 1) + 1).Tiles where gr.IsFloor(t.x, t.y) from x in Enumerable.Range(0, gr.W) from y in Enumerable.Range(0, gr.H)
+                                 where Util.TileDist(x, y, t.x, t.y) is > 13 and <= 20 && gr.IsFloor(x, y) && gr.CanSee(x, y, t.x, t.y) select (x, y, t)).ToList();
+                    if (spots.Count == 0) continue;
+                    var s = spots[seed * 7919 % spots.Count]; (b.X, b.Y) = s.t; (man.X, man.Y) = (s.x, s.y); b.SyncPos(); man.SyncPos(); towers++;
+                    for (int t = 0; t < 4; t++)
+                    {
+                        g._turnCount++; bool open = g.CanTarget(man, b); if (t == 0) Is(open, "G:nobody shoots"); if (open) { g.EnemyHear(man, man.X, man.Y); g.ShotAt(man, b); }
+                        g.EnemyThink(); b.BeginTurn(); g.PlanEnemySquad(); var plan = g.PlanEnemy(b); var way = Ai.WayTo(g, man.X, man.Y); int far = way[b.X, b.Y];
+                        if (plan.Path.Count > 0) { (b.X, b.Y) = plan.Path[^1]; b.SyncPos(); b.ActionsLeft = 2 - plan.MoveActions; }
+                        g.SpotOnArrival(b, plan); turns++;
+                        if (plan.ShootTarget == man) fires++; else if (!plan.Declined && way[b.X, b.Y] >= far) { lost++; if (first == "") first = $"x{floors} seed{seed} t{t}: {b.X},{b.Y}, {far} half tiles of way left"; }
+                    }
+                }
+                Is(towers >= 12 && fires >= towers, $"G:{fires} shots in {turns} turns of {towers} towers"); Is(lost == 0, $"G:{lost} of {turns} turns lead nowhere, {first}");
+            }
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()); }
-        finally { BoardCurve = curve0; Vision.Enabled = vis0; Combat.ArmorCap = down0; Combat.PrepFaction = Combat.MissionFaction = Faction.None; Cfg.SetBoard(w0, h0, t0); }
-        return fails.Count == 0 ? "BOSSTEST: PASS (a boss stays when its pod breaks, armor has a floor against its gun and frags and the shown damage is the rolled one; whoever went down comes home wounded however they were stood up)"
+        finally { BoardCurve = curve0; Vision.Enabled = vis0; Storeys.Act2 = act0; Storeys.Tower = tower0; Combat.ArmorCap = down0; Combat.PrepFaction = Combat.MissionFaction = Faction.None; Cfg.SetBoard(w0, h0, t0); }
+        return fails.Count == 0 ? "BOSSTEST: PASS (a boss stays when its pod breaks, armor has a floor against its gun and frags and the shown damage is the rolled one; a mid-boss holds at half until it has fired, rages and shoots back, and comes for whoever shoots it from the street; whoever went down comes home wounded however they were stood up)"
             : "BOSSTEST: FAIL " + string.Join(" | ", fails.Take(8));
     }
 }

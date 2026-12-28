@@ -256,6 +256,10 @@ public static class Program
         // WHAT A BOSS IS MADE OF (src/Bosses.cs). SIGHTLINE_BOSSNERVE=0: it breaks with its pod. SIGHTLINE_BOSSFLOOR=damage armor cannot take its hits below, 0: down to 1.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSNERVE") == "0") Bosses.Nerve = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOSSFLOOR"), out int bfloor) && bfloor >= 0) Bosses.Floor = bfloor;
+        // SIGHTLINE_BOSSHOLD=0: a mid-boss does not hold at half and shoots nobody in the squad's turn (src/Game.BossHold.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSHOLD") == "0") Bosses.Hold = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOTTELLS") == "0") Game.ShotTells = false;      // a boss hit from out of earshot does not know from where (src/Game.EnemyKnowledge.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FLOORMARCH") == "0") Ai.FloorMarch = false;     // a boss on the way to another floor digs in behind the first full cover (src/Ai.Doctrine.cs)
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs

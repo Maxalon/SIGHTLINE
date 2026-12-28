@@ -27,6 +27,7 @@ public partial class Game
     ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet
     ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage
     ///   boss bossalone   the named boss in sight, awake and under the pointer; bossalone: the rest of its pod has just been shot
+    ///   bosshalf bossback   as boss, a few HP above its hold; bossback: at frame 720 somebody hits it, and it shoots back
     ///   stood      the second soldier went down and was patched up
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
@@ -40,7 +41,8 @@ public partial class Game
         if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D);
     }
     /// The pointer on the staged target. The camera is still on its way when the stage is set, so a shot asks again before every frame.
-    public void StagePoint() { if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
+    public void StagePoint() { if (_stageLate != null && ++_stageFrame == 720) { _stageLate(); _stageLate = null; } if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
+    Action _stageLate; int _stageFrame;
     Unit _stageHover, _stageArm; (int x, int y)? _stageTile;
 
     public void DebugLearn(int pod, Unit p, int x, int y) => Learn(pod, p, x, y);
@@ -139,13 +141,15 @@ public partial class Game
                 break;
             }
             case "stood": squad[1].WasDownedThisMission = true; squad[1].Hp = 5; break;
-            case "boss": case "bossalone":
+            case "boss": case "bossalone": case "bosshalf": case "bossback":
             {
                 if (Enemies.FirstOrDefault(e => e.Alive && Bosses.Is(e)) is not { } b) break;
                 SquadConcealed = false; ActivatePod(b.PodId);
                 foreach (var p in squad) { var t = StageNear((b.X, b.Y), 5, 90, map).FirstOrDefault(q => UnitAt(q.x, q.y) == null && Grid.CanSee(q.x, q.y, b.X, b.Y)); if (t != default) StagePut(p, t.x, t.y); }
                 View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList());
                 if (s == "bossalone") foreach (var m in Enemies.Where(e => e.PodId == b.PodId && e != b).ToList()) { m.Hp = 0; KillUnit(m); }
+                if (s is "bosshalf" or "bossback") b.Hp = Bosses.Mark(b) + 7;
+                if (s == "bossback") { b.Aim = 200; _stageLate = () => Enqueue(new ShotAnim(squad[0], b, new ShotResult { Hit = true, Damage = 12, Odds = Combat.ComputeOdds(Grid, squad[0], b) }), Team.Player); }
                 BriefLines = null; BriefTimer = 0f; _stageHover = b; break;
             }
             case "hover":

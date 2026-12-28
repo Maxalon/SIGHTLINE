@@ -815,7 +815,7 @@ public static partial class Ai
             if (shoot != null)
                 score += routing ? bestHit * 0.25f : ShotTileValue(bestHit, shootHit);
             bool marching = marchMap != null && shoot == null && marchMap[tx, ty] >= 0;
-            score += cover.Level * (marching && (g.WalksUp || distNearest > e.Weapon.MaxRange - 1) ? MarchCover : 18);   // value cover
+            score += cover.Level * (marching && (g.WalksUp || distNearest > e.Weapon.MaxRange - 1 || FloorMarch && Bosses.Is(e) && g.Grid.FloorAt(tx) != g.Grid.FloorAt(nearest.X)) ? MarchCover : 18);   // value cover
             if (pricesGuns) score -= OtherGuns(g, players, nearest, tx, ty);
             if (holdPull > 0 && g.InHold(tx, ty)) score += holdPull;      // stand on the ground they came to take
             if (holdPull > HoldPull) score -= Util.TileDist(tx, ty, g.MainSite.Seat.x, g.MainSite.Seat.y) * 4f;   // against its own urge to back off
