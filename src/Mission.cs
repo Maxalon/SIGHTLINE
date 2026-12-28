@@ -2428,8 +2428,11 @@ public static partial class Mission
     public static int[] LateHp = { 7, 9, 12, 15 };                  // missions 7, 8, 9, 10
     /// The campaign mission being fought; 0 in every other mode, where the curve does not apply.
     public static int CurveMission;
-    public static int LateToughness => Run.MaxMissions >= 10 && CurveMission - 7 is var i && i >= 0 && i < LateHp.Length ? LateHp[i] + CurveLate : 0;
-    /// What the heat adds to this mission (Heat.Late, Heat.Frags); Game.SetupMission sets both with CurveMission.
+    /// Act 2 takes this much of it back: there a MASTER at seven pieces instead of six cost the bots 6 points of wins, in act 1 about 2. SIGHTLINE_ACT2LATE=0.
+    public static int[] Act2Less = { 1, 1, 2, 2 };
+    public static int ActLate(int act, int mission) => act == 2 && mission - 7 is var i && i >= 0 && i < Act2Less.Length ? -Act2Less[i] : 0;
+    public static int LateToughness => Run.MaxMissions >= 10 && CurveMission - 7 is var i && i >= 0 && i < LateHp.Length ? Math.Max(0, LateHp[i] + CurveLate) : 0;
+    /// What the heat and the act add to this mission (Heat.Late, ActLate, Heat.Frags); Game.SetupMission sets both with CurveMission.
     public static int CurveLate, CurveFrags;
     internal static Unit Hostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y) => MakeHostile(name, cls, w, hp, aim, mob, x, y);
     static Unit MakeHostile(string name, string cls, WeaponKind w, int hp, int aim, int mob, int x, int y)

@@ -2258,7 +2258,7 @@ public partial class Game
         // C2: THE BOARD CURVE — decided from the CARD's objective, before the big-board remaps below
         // read the board size. Off in self-tests (they keep the board they set) and under BIGMAP.
         Mission.CurveMission = Mode == GameMode.Campaign ? n : 0;
-        (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
+        (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel) + Mission.ActLate(Act, n), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
         if (EscortIsRescue && Objective == Objective.Escort) Objective = Objective.Rescue;
@@ -8150,11 +8150,7 @@ public partial class Game
             // elite boss: enrage once when first acting below half HP
             if (e.Cls == "ELITE" && !e.Enraged && e.Hp <= e.MaxHp / 2)
             {
-                e.Enraged = true;
-                e.Aim += 15; e.Mobility += 2;
-                Fx.PopText(e.Pos + new Vector2(0, -34), "ENRAGED", Pal.Foe, 20f);
-                if (Vision.Shows(e)) Fx.AddShake(8f);
-                if (Vision.Shows(e)) ShowBanner(e.Name + " ENRAGED", true, Audio.CueFor(Audio.GameEvent.Contact));
+                Enrage(e);
             }
             // SIGNAL W5 — the Legion BREAKER's SECOND rage tier: an already-enraged RagesTwice
             // elite FRENZIES once when first acting at <=25% HP (+aim/+mob again, and Ai.Plan

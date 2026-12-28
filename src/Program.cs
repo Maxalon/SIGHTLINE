@@ -258,6 +258,10 @@ public static class Program
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOSSFLOOR"), out int bfloor) && bfloor >= 0) Bosses.Floor = bfloor;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSLEAST") == "0") Bosses.Whole = false;      // a low roll of its gun stays below that floor
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DEADPERK") == "1") Run.NoDeadPerk = false;    // GUARDIAN is offered to a SENTINEL, who has it built in
+        // SIGHTLINE_BOSSHOLD=0: a mid-boss does not hold at half and shoots nobody in the squad's turn (src/Game.BossHold.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSHOLD") == "0") Bosses.Hold = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOTTELLS") == "0") Game.ShotTells = false;      // a boss hit from out of earshot does not know from where (src/Game.EnemyKnowledge.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FLOORMARCH") == "0") Ai.FloorMarch = false;     // a boss on the way to another floor digs in behind the first full cover (src/Ai.Doctrine.cs)
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
@@ -290,7 +294,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SPECIALIST") is { Length: > 0 } spc)
         {
             if (spc == "0") Specialist.On = false;
-            else { var f = spc.Split(':'); Specialist.Need = f[0].Split(',').Select(int.Parse).ToArray(); Specialist.Damage = int.Parse(f[1]); Specialist.Armor = int.Parse(f[2]); }
+            else { var f = spc.Split(':'); Specialist.Need = f[0].Split(',').Select(int.Parse).ToArray(); Specialist.Damage = int.Parse(f[1]); Specialist.Armor = int.Parse(f[2]); Specialist.MasterDamage = f.Length > 3 ? int.Parse(f[3]) : 2 * Specialist.Damage; }
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINEHALF") == "0") Specialist.Half = false;       // every doctrine of a line counts for whoever has one piece of it
         // Which line a row belongs to (Upgrades.SetLines): DOCLINES=0 and HOLDLINES=0 are the tables before them, LINETAGS=CODE=KILL+HEAL,... prices another.
@@ -302,6 +306,7 @@ public static class Program
         {
             var f = late.Split(':'); Mission.EarlyCut = int.Parse(f[0]); Mission.LateHp = f.Length > 1 ? f[1].Split(',').Select(int.Parse).ToArray() : new int[4];
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_ACT2LATE") == "0") Mission.Act2Less = Array.Empty<int>();      // act 2 has all of LateHp
         // THE LADDER, one restore flag each: LADDER=0 (the heat table and the late HP before it), FAILFORWARD=0 (a dead captive or lost
         // ground ends the run), METAGIFTS=1 (three WAR ROOM unlocks are gifts again). HEATROW prices one lever: src/Heat.cs, ReadRow.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDER") == "0") Sightline.Heat.On = false;

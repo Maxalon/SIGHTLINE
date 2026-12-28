@@ -44,6 +44,9 @@ public static partial class Ai
     /// Out of contact it now closes along the real path, and takes cover on the way only when it is
     /// nearly free.
     public static bool March = true;
+    /// Somebody two floors down is near in a straight line and far on foot. Such a march counted as nearly over, so full cover was worth a wall again and
+    /// the marcher dug in behind it for good. Bosses only: their pod may hold the room. SIGHTLINE_FLOORMARCH=0.
+    public static bool FloorMarch = true;
     const float HoldPull = 24f;      // a tile of the zone a DEFEND squad holds: worth more than one level of cover
     const int MarchFrom = 6;              // straight-line distance beyond which a unit marches
     const float MarchPull = 3f, PressPull = 9f, MarchCover = 5f;

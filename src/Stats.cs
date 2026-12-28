@@ -1651,7 +1651,7 @@ public static class Stats
                 synWeight = Sightline.Game.SynWeight,
                 startKit = Sightline.Game.StartKit,
                 boonEvery = Sightline.Run.BoonEvery,
-                specialist = Specialist.On ? $"{string.Join(",", Specialist.Need)}:{Specialist.Damage}:{Specialist.Armor}{(Specialist.Half ? ":half" : "")}" : "off",
+                specialist = Specialist.On ? $"{string.Join(",", Specialist.Need)}:{Specialist.Damage}:{Specialist.Armor}:{Specialist.MasterDamage}{(Specialist.Half ? ":half" : "")}" : "off",
                 docLines = Sightline.Upgrades.DocLines, holdLines = Sightline.Upgrades.HoldLines, lineTags = Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") ?? "",
                 rowsOut = string.Join(",", Sightline.Upgrades.Out.OrderBy(i => i)),
                 armorCap = Sightline.Combat.ArmorCap,

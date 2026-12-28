@@ -607,18 +607,18 @@ seeds (mix of WIN/LOSE, no exceptions):
   one. `SIGHTLINE_UPOFF=IRD,TRC,PYE,RLY,LDS,VNS,WLD,PKH,KBX,VLY` = all off. Test `SIGHTLINE_SYNERGYTEST`, pictures
   `SIGHTLINE_SYNSHOT=perk|spec|boon|shop|aim|fire|pack|relay|box|volley|vanish[:frames]`, a run that starts with pieces `SIGHTLINE_STARTKIT=PKH,TRC`.
 - **Specialists (`Specialist.cs`):** every upgrade belongs to one or two lines (its tags: KILL, ARMOR, WATCH, MARK...). Four of one line make
-  a soldier a SPECIALIST (+2 damage a shot, 1 less damage a hit), six a MASTER (twice that). Perks, fork, abilities, mods and rig count, the
+  a soldier a SPECIALIST (+2 damage a shot, 1 less damage a hit), seven a MASTER (twice that). Perks, fork, abilities, mods and rig count, the
   two pockets do not; doctrines count for everyone who has something of their line, but make up at most half of it (one for each piece of the
   soldier's own; `SIGHTLINE_LINEHALF=0` = all of them). The offer cards count it (`KILL 3/4`, green on the card that
   makes one), so do the debrief row, the dossier, the loadout tip, the aim card and the manual. KILL has four doctrines, WATCH five and ARMOR two (it was six, four and none): what heals or protects counts for
   ARMOR, what bleeds a mover for WATCH, TERROR for PIN (`SIGHTLINE_DOCLINES=0` = the table before); BIPOD, AREA DENIAL and LEAD STORM count for
-  WATCH too (`SIGHTLINE_HOLDLINES=0`). Off: `SIGHTLINE_SPECIALIST=0`; test
+  WATCH too (`SIGHTLINE_HOLDLINES=0`). A MASTER at six pieces: `SIGHTLINE_SPECIALIST=4,6:2:1`. Off: `=0`; test
   `SIGHTLINE_SPECIALISTTEST`; who is what on a batch: `SIGHTLINE_LINETELE=1`; pictures `SIGHTLINE_SYNSHOT=perk:line|boon:line|perk:half|boon:half|perk:hold|boon:hold|fork:hold|line`.
 - **Armor has a limit:** a soldier's armor takes at most 3 off a hit, all sources together (crit padding, DIG IN and counter-prep come on top).
   Off: `SIGHTLINE_ARMORCAP=99`.
 - **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them. Back: `SIGHTLINE_GIFTS=1`.
 - **The campaign's shape:** missions 3 to 6 field a quarter fewer hostiles, and from mission 7 every hostile has more HP (+7, +9, +12, +15;
-  the briefing says so, "HARDENED"). Campaign only, same on every heat. Off: `SIGHTLINE_LATE=0`; other values `=percent:hp,hp,hp,hp`.
+  the briefing says so, "HARDENED"). Campaign only, same on every heat. Off: `SIGHTLINE_LATE=0`; other values `=percent:hp,hp,hp,hp`. Act 2 adds 1, 1, 2, 2 less (`SIGHTLINE_ACT2LATE=0`: as much as act 1).
 - **Bots that plan:** `SIGHTLINE_BOTBUILD=focus` follows a soldier's longest line (`SIGHTLINE_BOTLINES=0` = the older bot, which weighs shared tags);
   `SIGHTLINE_BOTPLAN=CODE,CODE` wants named pieces first; `SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop` rolls dice for those choices only;
   `SIGHTLINE_OUT=CODE,CODE` takes rows out of every offer. `SIGHTLINE_POWERHP=12` gives POWERTEST's eight hostiles more HP,
@@ -809,7 +809,11 @@ seeds (mix of WIN/LOSE, no exceptions):
   Wardens WARLORD — chosen per run by an avalanche hash of MapSeed and surfaced via EnemyHint;
   the finale's extra body is heat-gated to heat 4+. A boss or mid-boss never breaks with its pod (`SIGHTLINE_BOSSNERVE=0`), and
   its hits do at least 3 whatever the armor or the roll, a graze may do less (`SIGHTLINE_BOSSFLOOR=damage`, 0: down to 1; `SIGHTLINE_BOSSLEAST=0`: a low roll stays low).
-  A SENTINEL is never dealt GUARDIAN, which it has built in (`SIGHTLINE_DEADPERK=1`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
+  A SENTINEL is never dealt GUARDIAN, which it has built in (`SIGHTLINE_DEADPERK=1`).
+  Until a mid-boss has fired, one hit cannot take it below
+  half its HP: it stops there, rages and shoots back at once, unless pinned or dazed; the aim card says `9-14, holds at 15` (`Game.BossHold.cs`, `SIGHTLINE_BOSSHOLD=0`).
+  A boss shot from out of its hearing and sight learns where from (`SIGHTLINE_SHOTTELLS=0`), and one on the way to another floor does not dig in behind
+  the first full cover (`SIGHTLINE_FLOORMARCH=0`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY
   BANNER when anchored); WARBRINGER banner (diamond ring, Chebyshev-4 aura: in-aura pods can't
   rout and rally twice as fast; 1/mission); CUSTODIAN walks to the terminal/blown charge and

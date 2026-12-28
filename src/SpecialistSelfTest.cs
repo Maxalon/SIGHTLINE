@@ -23,7 +23,7 @@ public partial class Game
 
             // ---- (A) what counts ----
             var kill = Upgrades.All.Where(r => r.Kind is UpKind.Talent or UpKind.Mod && !r.Retired && (r.Tags & Tag.Kill) != 0 && Upgrades.Works(r.Id)).Select(r => r.Id).ToArray();
-            Must(kill.Length >= 6, $"only {kill.Length} KILL talents and mods to test with");
+            Must(kill.Length >= Specialist.Need[1], $"only {kill.Length} KILL talents and mods to test with");
             var other = g.Players.First(p => !p.IsVip && p != u);
             int need = Specialist.Need[0], more = Specialist.Need[1];
             Must(Specialist.Level(u) == 0, "a soldier with nothing is a specialist");
@@ -48,7 +48,8 @@ public partial class Game
             Doc(4); Must(Specialist.Of(other, run.Doctrines).Count == 2 && Specialist.Level(other) == 0, $"one KILL perk under four KILL doctrines: {Where()}");
             Must(Specialist.Card(run, kill[1], other) == $"KILL {need}/{need}: SPECIALIST (+1 doctrine)", $"the second own piece says '{Specialist.Card(run, kill[1], other)}'");
             other.Ups.Add(kill[1]); Must(Specialist.Of(other, run.Doctrines).Count == 4 && Specialist.Level(other) == 1, $"two own under four doctrines: {Where()}");
-            other.Ups.Add(kill[2]); Must(Specialist.Level(other) == 2, $"three own under four doctrines: {Where()}");
+            other.Ups.Add(kill[2]); Must(Specialist.Level(other) == 1, $"three own under four doctrines are a MASTER already: {Where()}");      // red with SIGHTLINE_SPECIALIST=4,6:2:1
+            other.Ups.Add(kill[3]); Must(Specialist.Level(other) == 2, $"four own under four doctrines: {Where()}"); other.Ups.Remove(kill[3]);
             Doc(1); Must(Specialist.Of(other, run.Doctrines).Count == 4, $"three own and one doctrine: {Where()}");
             var worn = u.Ups.ToList(); u.Ups.Clear(); other.Ups.Clear(); other.Ups.Add(kill[0]);
             Must(Specialist.DoctrineCard(run, docs[^1])?.StartsWith("NOBODY GAINS YET") == true, $"a doctrine too many says '{Specialist.DoctrineCard(run, docs[^1])}'");
@@ -83,7 +84,7 @@ public partial class Game
             Must(Combat.HardenedReduce(u, 9, false) == plainTaken - Specialist.Armor, $"specialist takes {plainTaken} -> {Combat.HardenedReduce(u, 9, false)}");
             u.Ups.AddRange(kill.Skip(need - 1).Take(more - need));
             Specialist.On = false; plain = Dmg(); Specialist.On = true;
-            Must(Specialist.Level(u) == 2 && Dmg() == plain + 2 * Specialist.Damage, $"master: level {Specialist.Level(u)}, damage {plain} -> {Dmg()}");
+            Must(Specialist.Level(u) == 2 && Dmg() == plain + Specialist.MasterDamage, $"master: level {Specialist.Level(u)}, damage {plain} -> {Dmg()}");
             Must(Specialist.Level(foe) == 0, "a hostile is a specialist");
             u.Armor = 5; Must(Combat.HardenedReduce(u, 9, false) == 9 - Combat.ArmorCap, $"armor beyond the limit: 9 -> {Combat.HardenedReduce(u, 9, false)}"); u.Armor = 0;
 
@@ -108,7 +109,7 @@ public partial class Game
             Must(dcard == $"{u.Name} {Specialist.Name(side)} {need}/{more}: 2nd line, no bonus" && !Specialist.Rises(dcard), $"the doctrine of a second line says '{dcard}'");
             before = Specialist.Levels(run); u.Ups.Add(mark[need - 1]);
             Must(Specialist.Level(u) == lv && Dmg() == dmg && !Specialist.News(run, before).Any(), "a second line pays: the card is the one that lies");
-            u.Ups.Clear(); u.Ups.AddRange(kill.Take(more - 1)); card = Specialist.Card(run, kill[more - 1], u); Must(card == $"KILL {more}/{more}: MASTER" && Specialist.Rises(card), $"the sixth says '{card}'");
+            u.Ups.Clear(); u.Ups.AddRange(kill.Take(more - 1)); card = Specialist.Card(run, kill[more - 1], u); Must(card == $"KILL {more}/{more}: MASTER" && Specialist.Rises(card), $"the last piece says '{card}'");
             u.Ups.Add(kill[more - 1]);
             foreach (var id in mark.Concat(kill.Skip(more)))
                 if (Specialist.Card(run, id, u) is var c && (Specialist.Rises(c) || c?.EndsWith("no gain past MASTER") != true)) Must(false, $"a MASTER is offered '{c}'");
@@ -143,6 +144,8 @@ public partial class Game
             Mission.EarlyCut = 0; Mission.LateHp = new int[4]; var b5 = Force(5); var b9 = Force(9); Mission.EarlyCut = cut0; Mission.LateHp = hp0;
             if (cut0 > 0) Must(a5.N < b5.N * 0.9f && a5.N > b5.N * 0.6f, $"mission 5 fields {a5.N}, was {b5.N}");
             Must(a9.Hp - b9.Hp > hp0[2] - 1.5f && a9.Hp - b9.Hp < hp0[2] + 1.5f, $"mission 9 HP {b9.Hp:0.0} -> {a9.Hp:0.0}, dial {hp0[2]}");
+            int Adds(int act) { Util.Reseed(901); var x = new Game { NoPersist = true }; x.StartMission(1); x._run.Act = act; x.SetupMission(9); return Mission.LateToughness; }
+            Must(Adds(1) - Adds(2) == 2, $"mission 9 adds {Adds(1)} HP in act 1 and {Adds(2)} in act 2");       // red with SIGHTLINE_ACT2LATE=0
             Force(9); Util.Reseed(5); new Game { NoPersist = true }.BeginSkirmish(Objective.Eliminate, 0); Must(Mission.LateToughness == 0 && Mission.CurveMission == 0, "the late curve reaches a skirmish");
         }
         catch (Exception ex) { fails.Add("exception: " + ex); }

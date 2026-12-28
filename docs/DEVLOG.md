@@ -21832,3 +21832,39 @@ says why there is no march. Left as it is: a march stops for a contact several f
 **Two on one tile.** Random clicks (LAST STAND) found a hostile standing on a downed soldier. The hostile had shot and then walked on, its walk ordered
 before the shot; the shot felled the bearer, whose load was laid on the last tile of that walk. A body is no longer laid where somebody is on their way
 (`Game.Awaited`, BOTVERBTEST B2). Older than the march.
+
+## HALF WAY, IT SHOOTS BACK (2026-12-28)
+
+The last two points of "ACT 2 BY HAND": mid-bosses fall before they matter, MASTER comes too early.
+
+**Why mid-bosses are soft.** 37 to 40% never fired at a good squad (19% at a careless one). They do not freeze: in range they shot back in 485 of 505 staged
+turns. Two faults, both when shot from beyond hearing and sight: the boss did not learn from where, and on its way to another floor it dug in behind the first
+full cover. Mended for bosses only (`SIGHTLINE_SHOTTELLS=0`, `SIGHTLINE_FLOORMARCH=0`); for all hostiles it cost 1.8 +-2.1 points.
+
+**The rule.** Until a mid-boss has fired, one hit cannot take it below half its HP. It stops there, rages and shoots back at once, unless pinned or dazed
+(`Game.BossHold.cs`, `SIGHTLINE_BOSSHOLD=0`). A slow squad has been shot at by then and never meets it. Hover card, damage row, marks, banner, map and briefing say it.
+
+**MASTER takes seven pieces, not six** (`SIGHTLINE_SPECIALIST=4,6:2:1`). Act 2 gets 1/1/2/2 of the late HP back in missions 7 to 10 (`SIGHTLINE_ACT2LATE=0`),
+because there seven pieces alone cost 6.2 +-4.8. That trim was one try, measured on the same two slot sets it was chosen on.
+
+Everything against the base `wave35-base`, paired, slots 690000 (tuning) and 700000 (confirm), n 160 a set, greedy 320:
+
+| | 690000 | 700000 | change |
+|---|---|---|---|
+| RECRUIT greedy | 31.9 to 28.1 | 30.0 to 26.9 | -3.4 +-3.1 |
+| RECRUIT focus | 93.1 to 88.1 | 89.4 to 86.2 | -4.1 +-3.2 |
+| heat 0 focus | 74.4 to 72.5 | 76.9 to 72.5 | -3.1 +-4.0 |
+| heat 0 random | 58.1 to 59.4 | 63.1 to 54.4 | -3.8 +-4.5 |
+| heat 4 focus | 52.5 to 46.2 | 46.2 to 41.9 | -5.3 +-4.9 |
+| heat 4 random | 30.6 to 24.4 | 23.1 to 24.4 | -2.5 +-4.0 |
+| act 2 heat 4 focus | 48.8 both | 43.1 to 41.9 | -0.6 +-5.7 |
+| act 2 heat 0 focus | 76.2 to 73.8 | 74.4 both | -1.2 +-5.2 |
+
+Mid-bosses that never fired: RECRUIT focus 40 to 14%, heat 4 focus 31 to 13%, act 2 23 to 9%. That did 3 damage or less: 64 to 45, 50 to 37, 40 to 31%.
+Masters among focus soldiers: mission 7 25-29 to 8-11%, mission 10 65-70 to 41-43%. A plan stays as far ahead of luck as before (+0.6 +-5.4 at heat 0, -2.8 +-6.1
+at heat 4).
+
+**Dropped:** the hold also after its first shot (-10.6 at heat 4 with the rest), +3 damage instead of +4 for a MASTER (-0.9, and masters as early as before).
+
+**Remember:** `Storeys.Act2` is a developer switch; the act being played is `Game.Act`. Bots do not know the hold. RECRUIT greedy is near its floor of 25%: nothing
+harder there without giving something back.

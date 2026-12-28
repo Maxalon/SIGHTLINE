@@ -119,6 +119,17 @@ public partial class Game
             Learn(pod, by, x, y);
     }
 
+    /// A boss that is shot at knows where from, however far off and however many floors down. The bang alone does not say it: a boss hit from the street three
+    /// floors below was out of earshot and out of its own sight, and went looking around its own room. SIGHTLINE_SHOTTELLS=0.
+    public static bool ShotTells = true;
+    internal void ShotAt(Unit by, Unit at)
+    {
+        if (!AiFog || by.Team != Team.Player || at.Team != Team.Enemy || !at.Alive || !at.Active || by.Shadowed > 0 || Mind(at.PodId).InSight.Contains(by)) return;
+        if (Mind(at.PodId).Seen.TryGetValue(by, out var b) && (b.ghost.X, b.ghost.Y, b.turn) == (by.X, by.Y, _turnCount)) return;
+        AiTele.Add(Bosses.Is(at) ? "know.shotat.boss" : "know.shotat");
+        if (ShotTells && Bosses.Is(at)) Learn(at.PodId, by, by.X, by.Y);
+    }
+
     /// A pod that has just woken learns what woke it: this turn's loud event, if it was the target or
     /// in earshot.
     (Unit by, int x, int y, int turn, int target, bool quiet) _loud = (null, 0, 0, -1, 0, false);
