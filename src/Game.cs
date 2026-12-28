@@ -2268,7 +2268,7 @@ public partial class Game
         (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel) + Mission.ActLate(Act, n), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
-        if ((EscortIsRescue || SmallEscort && Mode == GameMode.Campaign) && Objective == Objective.Escort) Objective = Objective.Rescue;
+        if (EscortIsRescue && Objective == Objective.Escort) Objective = Objective.Rescue; else if (!BigBoard && Mode == GameMode.Campaign) Objective = OnSmall(Objective);
         // B4: on a big board EVAC ("walk to the exit") plays as STEAL — the exit, with something to take out.
         if (EvacIsSteal && Objective == Objective.Evac) Objective = Objective.Steal;
         EvacZone.Clear();

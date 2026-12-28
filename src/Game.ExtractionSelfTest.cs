@@ -32,7 +32,7 @@ public partial class Game
         var fails = new List<string>();
         var detail = new System.Text.StringBuilder();
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile;
-        bool m0 = ExtractionModel, wv0 = WithdrawalWaves, st0 = StealOnEvac;
+        bool m0 = ExtractionModel, wv0 = WithdrawalWaves, st0 = StealOnEvac; int clear0 = FieldClear, cleared = 0;
 
         Game Stage(int w, int h, Objective obj, int seed = 4242)
         {
@@ -260,7 +260,7 @@ public partial class Game
                 if (toSquad < 6) fails.Add($"(O) the loot starts {toSquad} tiles from the squad");
                 if (Codex.ObjectiveName(Objective.Evac) != "STEAL") fails.Add($"(O) a big-board EVAC reads '{Codex.ObjectiveName(Objective.Evac)}'");
                 var g0 = Stage(18, 11, Objective.Evac, 1301);
-                if (g0.Objective != Objective.Evac) fails.Add("(O) 18x11 EVAC was remapped");
+                if (g0.Objective != (SmallEvac ? Objective.Rescue : Objective.Evac)) fails.Add($"(O) 18x11 EVAC staged as {g0.Objective}");
                 Cfg.SetBoard(36, 22, 32);   // Cfg is GLOBAL: the control above just made `g` read as a small board
                 detail.Append($"drive {toSquad} tiles out; ");
 
@@ -307,6 +307,26 @@ public partial class Game
                 if (!g.LootAboard || g.Phase == Phase.PlayerTurn || g.Phase == Phase.Lose) fails.Add($"(R) calling with the carrier in the zone did not get the loot out ({g.Phase})");
             }
 
+            // ── (S) a cleared field ends a STEAL, once the drive is in hand and whoever comes after it has come ──
+            foreach (var (o, mode) in new[] { (Objective.Evac, clear0), (Objective.Evac, 0), (Objective.Rescue, clear0), (Objective.Rescue, 2) })
+            {
+                FieldClear = mode; bool ends = o == Objective.Rescue ? mode > 1 : mode > 0; string at = $"(S) {o} at {mode}";
+                var g = Stage(36, 22, o, 1303); g._run.HeatLevel = 0; var c = Soldiers(g)[0]; var body = Soldiers(g)[1];
+                void Wipe() { foreach (var e in g.Enemies) { e.Hp = 0; e.Alive = false; } g._anims.Clear(); g.CheckEnd(); }
+                Wipe(); if (g.Phase != Phase.PlayerTurn) fails.Add($"{at}: it ended before the asset was reached");
+                if (o == Objective.Evac) { g.Carrier = c; } else g.CaptiveLocked = false;
+                Wipe(); if (g.Phase != Phase.PlayerTurn) fails.Add($"{at}: it ended before anybody came after the asset");
+                for (int k = 0; k < 20; k++) g.MaybeWithdrawalTrickle();
+                g._anims.Clear(); g.CheckEnd(); if (g.Phase != Phase.PlayerTurn) fails.Add($"{at}: it ended with {g.AliveEnemies().Count} of them on the board");
+                if (g.BannerSub?.Contains("clear the field") != ends) fails.Add($"{at}: the banner says '{g.BannerSub}'");
+                if (o == Objective.Evac) { g.Carrier = null; Wipe(); if (g.Phase != Phase.PlayerTurn) fails.Add($"{at}: it ended with the drive on the ground"); g.Carrier = c; }
+                Wipe(); if ((g.Phase == Phase.Barracks) != ends) fails.Add($"{at}: the field is cleared and the phase is {g.Phase}");
+                if (ends && !g._run.Report[0].StartsWith("FIELD CLEARED")) fails.Add($"{at}: the debrief says '{g._run.Report[0]}'");
+                if (ends) cleared++;
+            }
+            FieldClear = clear0; if (cleared < 2) fails.Add($"(S) a cleared field ended {cleared} missions of two");
+            detail.Append($"cleared fields {cleared}; ");
+
             // ── (F) the flag restores the pre-B1 rule on the same big board ──────────────────
             {
                 StealOnEvac = false;
@@ -327,7 +347,7 @@ public partial class Game
             }
         }
         catch (Exception e) { fails.Add($"threw: {e.GetType().Name}: {e.Message}"); }
-        finally { ExtractionModel = m0; WithdrawalWaves = wv0; StealOnEvac = st0; Cfg.SetBoard(w0, h0, t0); }
+        finally { ExtractionModel = m0; WithdrawalWaves = wv0; StealOnEvac = st0; FieldClear = clear0; Cfg.SetBoard(w0, h0, t0); }
 
         return fails.Count == 0
             ? "EXTRACTIONTEST: PASS (18x11 keeps today's rules; on a big board the squad standing in the zone does not end "

@@ -22116,3 +22116,26 @@ Presentation only, no rule changed.
 
 Still ugly: other units can stand under the roster; "?" markers and packed soldiers overlap; the shield icon can cover the selected soldier's health bar; ASH's cracks are a little
 loud where they cluster. Not looked at: the colour-blind palette, other window sizes.
+
+## NOBODY LEFT, NOTHING TO WALK FOR (2026-12-28)
+
+- **A STEAL or RESCUE on a big board is won when the field is cleared** with the drive in hand or the captive free, and the drive's one pursuer has come (`src/Game.FieldClear.cs`,
+  `SIGHTLINE_FIELDCLEAR=0`; 1 = STEAL alone). In STEALs won at heat 0 the board was empty in 94%, with 2.8 turns still to walk; in RESCUEs 81% and 2.9. The pursuer is not late,
+  slow or outrun: it lands 1.1 turns after the grab, 12 tiles off, and is shot. HACK and SABOTAGE always ended so.
+- **An EVAC on the small board is a RESCUE** (`SIGHTLINE_SMALLEVAC=0`): two to four turns past pods that never woke, dead in 98 of 100.
+
+Same missions replayed, M3 to 9; wins, HP and dead share identical:
+
+| | STEAL turns | RESCUE turns |
+|---|---|---|
+| heat 0, n 655 | 9.4 -> 8.0 | 10.1 -> 9.2 |
+| RECRUIT, n 797 | 9.2 -> 9.2 | 11.2 -> 10.8 |
+
+EVAC as M2: dead 98 -> 20% and lost 0.7 -> 2.9% (RECRUIT, n 716), 92 -> 15% and 1.6 -> 4.8% (heat 0, n 688). STEAL and EVAC together in campaigns, fresh slots: all cells +0.1 ±1.0
+wins (n 1000). RECRUIT greedy 23.8 -> 24.0% there (n 480), under the floor of 25 on both arms; over both slot sets 27.2 -> 27.4% (n 960). RESCUE was replayed as single missions,
+not run in campaigns. Elite RESCUEs as M2 are too few to price (9 nodes); by the earlier count RECRUIT loses 12 in 32.
+
+Dropped: the pursuer landing when the carrier is half way (no shorter, 44% still quiet, easier); telling the pods of an EVAC where the lift is (RECRUIT lost 40%).
+
+**Mid-bosses are a reward, not a fault: nothing changed.** The hold is met in 37 to 51% of the fights where one is brought to half; most of the others had fired already. Focus squads take
+3 damage or less from it in 35 to 46%, random ones in 27 to 30%. The missions they stand in are lost 9.9% against 1.7% for others at heat 0 (they are elite or late nodes too).

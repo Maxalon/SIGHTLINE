@@ -7,11 +7,11 @@ namespace Sightline;
 public partial class Game
 {
     /// SIGHTLINE_SMALLBOARDTEST: act 1's second mission (src/Game.SmallBoard.cs). Freeing the captive gives the squad away and wakes whoever it sees, an ESCORT is
-    /// a RESCUE and the map says so, and the first wave of a DEFEND takes positions and has no turn. Red with SIGHTLINE_SMALLASSET=0 and with SIGHTLINE_FIRSTWAVE=0.
+    /// a RESCUE and the map says so, and the first wave of a DEFEND takes positions and has no turn. So is an EVAC. Red with SIGHTLINE_SMALLASSET=0, SIGHTLINE_SMALLEVAC=0 and with SIGHTLINE_FIRSTWAVE=0.
     public static string SmallBoardSelfTest()
     {
         var fails = new List<string>(); void Is(bool ok, string what) { if (!ok) fails.Add(what); }
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, small0 = SmallAsset, vis0 = Vision.Enabled; int first0 = FirstWave, woke = 0, waves = 0, moved = 0;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, small0 = SmallAsset, evac0 = SmallEvac, vis0 = Vision.Enabled; int first0 = FirstWave, woke = 0, waves = 0, moved = 0;
         Game Stage(Objective o, int seed)
         {
             Cfg.SetBoard(18, 11, Cfg.HomeTile); Util.Reseed(seed);
@@ -33,8 +33,10 @@ public partial class Game
                 if (on) { woke += seen.Count; Is(g.BannerText == "CAPTIVE FREED" && g.BannerSub?.Contains("loud") == true, $"{at}: the banner says '{g.BannerText}', '{g.BannerSub}'"); }
             }
             SmallAsset = small0; Is(woke > 0, "vacuous: nobody was in sight of a captive");
-            // the map names what will be played; an EVAC stays one
-            { var run = new Run(); run.Start(); BoardCurve = true; Is(PlaysAs(Objective.Escort, 2, run) == Objective.Rescue, $"the map calls an ESCORT of mission 2 {PlaysAs(Objective.Escort, 2, run)}"); Is(PlaysAs(Objective.Evac, 2, run) == Objective.Evac && Stage(Objective.Evac, 1).Objective == Objective.Evac, "an EVAC of mission 2 is no EVAC"); BoardCurve = false; }
+            // the map names what will be played
+            { var run = new Run(); run.Start(); BoardCurve = true; Is(PlaysAs(Objective.Escort, 2, run) == Objective.Rescue, $"the map calls an ESCORT of mission 2 {PlaysAs(Objective.Escort, 2, run)}"); 
+              foreach (bool on in new[] { true, false }) { SmallEvac = on && evac0; var want = on ? Objective.Rescue : Objective.Evac; BoardCurve = true; var map = PlaysAs(Objective.Evac, 2, run); BoardCurve = false; var got = Stage(Objective.Evac, 1).Objective; Is(map == want && got == want, $"an EVAC of mission 2, {on}: the map says {map}, played is {got}"); }
+              SmallEvac = evac0; }
             foreach (int first in new[] { first0, 0 }) for (int seed = 0; seed < 6; seed++) foreach (int turn in new[] { 3, 5 })
             {
                 FirstWave = first; bool holds = turn == 3 && first > 0; string at = $"DEFEND first {first} seed {seed} turn {turn}";
@@ -46,7 +48,7 @@ public partial class Game
             }
             Is(first0 > 0 && waves > 0 && moved > 0, $"of {waves} first waves {moved} took positions");
         }
-        finally { SmallAsset = small0; FirstWave = first0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Util.Reseed(0); }
-        return fails.Count == 0 ? $"SMALLBOARDTEST: PASS (freeing the captive woke {woke} hostiles in sight and none with the flag off; an ESCORT is a RESCUE; {moved} of {waves} first waves moved, none had a turn)" : "SMALLBOARDTEST: FAIL " + string.Join(" | ", fails.Take(12));
+        finally { SmallAsset = small0; SmallEvac = evac0; FirstWave = first0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Util.Reseed(0); }
+        return fails.Count == 0 ? $"SMALLBOARDTEST: PASS (freeing the captive woke {woke} hostiles in sight and none with the flag off; an ESCORT and an EVAC are a RESCUE; {moved} of {waves} first waves moved, none had a turn)" : "SMALLBOARDTEST: FAIL " + string.Join(" | ", fails.Take(12));
     }
 }

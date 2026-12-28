@@ -581,10 +581,10 @@ public static class Codex
         Objective.Hack       => "Reach the terminal and hold it to hack it down (goes loud)." + TaskWayOut,
         Objective.Escort     => "Walk a fragile VIP to extraction alive — losing it fails the mission.",
         Objective.Sabotage   => "Plant demolition charges on all three sites (goes loud)." + TaskWayOut,
-        Objective.Rescue     => Game.FailForward ? $"Step beside the caged captive to free it{AssetNoise}, then escort it to extraction. If it dies the mission fails: no pay, no doctrine. A second lost mission ends the run." : $"Step beside the caged captive to free it{AssetNoise}, then escort it to extraction.",
+        Objective.Rescue     => (Game.FailForward ? $"Step beside the caged captive to free it{AssetNoise}, then escort it to extraction. If it dies the mission fails: no pay, no doctrine. A second lost mission ends the run." : $"Step beside the caged captive to free it{AssetNoise}, then escort it to extraction.") + (Game.FieldClear > 1 && Game.ExtractionModel ? " On a big board, with the captive free and no hostile left, the mission is won at once." : ""),
         Objective.Defend     => "Hold out for a set number of turns as reinforcement waves spawn.",
         Objective.Decapitate => "Find the high-value target and kill it. It is marked once a soldier sees it; kill its bodyguards first.",
-        Objective.Steal      => $"Stand on or beside the drive and GRAB it [H]{AssetNoise}: walking over it is not enough. Carry it out through the extraction - PASS it [H] if you must.",
+        Objective.Steal      => $"Stand on or beside the drive and GRAB it [H]{AssetNoise}: walking over it is not enough. Carry it out through the extraction - PASS it [H] if you must." + (Game.FieldClear > 0 && Game.ExtractionModel ? " With the drive in hand and no hostile left, the mission is won at once." : ""),
         _ => "",
     };
 
