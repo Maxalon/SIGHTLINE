@@ -311,6 +311,8 @@ public class ShotAnim : Anim
     public bool Stagger;
     /// VOLLEY: the round a squadmate adds to somebody else's reaction.
     public bool Volley;
+    /// A mid-boss that holds at half shoots back (Game.BossHold.cs).
+    public bool Retort;
     /// One round of several from the same order: no wind-up, and the next follows at once.
     public bool Quick;
 
@@ -367,8 +369,8 @@ public class ShotAnim : Anim
         // an audio call is a no-op with no device, so the cue accounting stays the same in both.
         if (Reaction)
         {
-            g.Fx.PopText(A.Pos + new Vector2(0, -30), Volley ? "VOLLEY" : Stagger ? "BRACE" : "OVERWATCH",
-                         Volley ? Pal.VipGold : Stagger ? Pal.Good : Pal.Accent, 18f);
+            g.Fx.PopText(A.Pos + new Vector2(0, -30), Volley ? "VOLLEY" : Retort ? "SHOOTS BACK" : Stagger ? "BRACE" : "OVERWATCH",
+                         Volley ? Pal.VipGold : Retort ? Pal.Foe : Stagger ? Pal.Good : Pal.Accent, 18f);
             Audio.Cue(Audio.GameEvent.OverwatchFires,
                       panX: Util.Clamp(A.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
         }
@@ -416,6 +418,7 @@ public class ShotAnim : Anim
     void Apply(Game g)
     {
         var dir = Vector2.Normalize(D.Pos - A.Pos + new Vector2(0.001f, 0f));
+        if (Bosses.Is(A)) A.HasFired = true;
         Color muzzleCol = A.Team == Team.Player ? Pal.Friend : Pal.Foe;
         g.Fx.Muzzle(A.Pos, dir, Pal.Accent);
         // a transient additive muzzle LIGHT at the barrel — flares the moment of fire so the
@@ -579,6 +582,7 @@ public class ShotAnim : Anim
             g.Fx.PopText(D.Pos + new Vector2(0, -26), "MISS", Pal.Mix(Pal.TxtDim, Pal.Txt, 0.6f), 24f, outcome: true);
         }
 
+        g.ShotAt(A, D);
         g.Volley(this);
 
         // tracer WAKE: drop a few dim, fading glow dots along the beam so the round leaves a brief

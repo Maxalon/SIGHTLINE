@@ -34,6 +34,7 @@ public partial class Game
     /// What `dmg` really takes from this unit, and the ward coming back when it reaches the next mark.
     internal int WardHolds(Unit u, int dmg)
     {
+        dmg = HalfHolds(u, dmg);
         if (!_relays || RelayStage || _shell || u != Hvt || _wardBacks >= WardBack || dmg <= 0) return dmg;
         int mark = NextMark;
         if (u.Hp - dmg > mark || u.Hp < mark) return dmg;

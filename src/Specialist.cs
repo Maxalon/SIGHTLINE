@@ -5,15 +5,17 @@ using System.Linq;
 namespace Sightline;
 
 /// SPECIALISTS. Every upgrade belongs to one or two LINES (its tags: KILL, ARMOR, WATCH...). A soldier with four of
-/// one line is a specialist: +2 damage a shot and 1 less damage a hit. With six, twice that. Perks, forks, abilities, mods
+/// one line is a specialist: +2 damage a shot and 1 less damage a hit. With seven, twice that
+/// (six was there after mission 5, and the last two barracks had nothing left to plan). Perks, forks, abilities, mods
 /// and rigs count, the two utility pockets do not. The squad's doctrines count too, but as no more than half of it: one for
 /// each piece of the line that is the soldier's own. Before, five KILL doctrines made a MASTER of whoever had one KILL perk.
-/// `SIGHTLINE_SPECIALIST=0` turns the rule off, `=4,6:2:1` is the shipped rule spelled out (needs:damage:armor); `SIGHTLINE_LINEHALF=0` counts every doctrine.
+/// `SIGHTLINE_SPECIALIST=0` turns the rule off, `=4,7:2:1` is the shipped rule spelled out (needs:damage:armor[:damage of a MASTER]), `=4,6:2:1` the one before it; `SIGHTLINE_LINEHALF=0` counts every doctrine.
 public static class Specialist
 {
     public static bool On = true;
-    public static int[] Need = { 4, 6 };
-    public static int Damage = 2, Armor = 1;
+    public static int[] Need = { 4, 7 };
+    public static int Damage = 2, Armor = 1, MasterDamage = 4;     // MasterDamage: all a MASTER adds to a hit
+    public static int Adds(int level) => level >= 2 ? MasterDamage : level * Damage;
     public static bool Half = true;
     public static readonly string[] Title = { "", "SPECIALIST", "MASTER" };
 
@@ -55,9 +57,9 @@ public static class Specialist
 
     // ---- words ----
     public static string Name(Tag t) => t.ToString().ToUpperInvariant();
-    static string Worth(int level) => $"+{level * Damage} damage, -{level * Armor} taken";
+    static string Worth(int level) => $"+{Adds(level)} damage, -{level * Armor} taken";
     /// Under every offer, so that the count on the card means something.
-    public static string Short => $"{Need[0]} of one line{(Half ? " (half doctrines at most)" : "")} make a SPECIALIST: {Worth(1)} a hit" + (Need.Length > 1 ? $"; {Need[1]} twice that" : "") + ". Best line only";
+    public static string Short => $"{Need[0]} of one line{(Half ? " (half doctrines at most)" : "")} make a SPECIALIST: {Worth(1)} a hit" + (Need.Length > 1 ? $"; {Need[1]} {(MasterDamage == 2 * Damage ? "twice that" : "a MASTER: " + Worth(2))}" : "") + ". Best line only";
     public static string Rule => $"Every upgrade belongs to a line, such as KILL, ARMOR or WATCH. A soldier with {Need[0]} of one line is a SPECIALIST: {Worth(1)} a hit."
         + (Need.Length > 1 ? $" With {Need[1]}, a MASTER: {Worth(2)}." : "") + " Only the best line counts, a second one adds nothing. Perks, the fork, abilities, mods and the rig count. Doctrines count for everyone who has something of their line" + (Half ? ", but make up at most half of it: the other half has to be the soldier's own." : ".");
     static int Next(int n) { foreach (int k in Need) if (n < k) return k; return Need[^1]; }

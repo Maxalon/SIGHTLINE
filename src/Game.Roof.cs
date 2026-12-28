@@ -52,10 +52,10 @@ public partial class Game
     }
 
     /// What a shove over the edge does to this unit, for the words beside the aim. Null: it is no deadly one.
-    public string LedgeWord(Unit u, int fall) => !Deadly(fall) ? null : u == Hvt && Warded(u) ? "THE WARD HOLDS IT" : u == Hvt && _wardBacks < WardBack ? $"WARD CATCHES IT AT {NextMark} HP" : "THE FALL KILLS";
+    public string LedgeWord(Unit u, int fall) => !Deadly(fall) ? null : Bosses.Holds(u) ? $"IT HOLDS AT {Bosses.Mark(u)} HP" : u == Hvt && Warded(u) ? "THE WARD HOLDS IT" : u == Hvt && _wardBacks < WardBack ? $"WARD CATCHES IT AT {NextMark} HP" : "THE FALL KILLS";
 
     /// The ward will not let the boss go while it can come back: it stays where it is, down to the next mark.
-    public bool WardCatches(Unit u, int fall) => Deadly(fall) && u == Hvt && (Warded(u) || _wardBacks < WardBack);
+    public bool WardCatches(Unit u, int fall) => Deadly(fall) && (Bosses.Holds(u) || u == Hvt && (Warded(u) || _wardBacks < WardBack));
 
     Unit _falling;           // over the edge: the one blow nobody lies bleeding after
     public void FallToDeath(Unit u)
