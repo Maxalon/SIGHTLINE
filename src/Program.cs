@@ -256,6 +256,8 @@ public static class Program
         // WHAT A BOSS IS MADE OF (src/Bosses.cs). SIGHTLINE_BOSSNERVE=0: it breaks with its pod. SIGHTLINE_BOSSFLOOR=damage armor cannot take its hits below, 0: down to 1.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSNERVE") == "0") Bosses.Nerve = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOSSFLOOR"), out int bfloor) && bfloor >= 0) Bosses.Floor = bfloor;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSLEAST") == "0") Bosses.Whole = false;      // a low roll of its gun stays below that floor
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_DEADPERK") == "1") Run.NoDeadPerk = false;    // GUARDIAN is offered to a SENTINEL, who has it built in
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs

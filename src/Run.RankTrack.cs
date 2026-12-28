@@ -31,6 +31,14 @@ public partial class Run
             : owed > 0 ? $"{u.Perks.Count} perks and {owed} still to pick: {TalentCap} are the most a soldier can have" : $"Has {TalentCap} perks, the most a soldier can have";
     }
 
+    /// Who is not among the soldiers a bonus perk can go to, and why. Null: everybody is.
+    public string NoRoomLine(PerkOffer off)
+    {
+        var can = BonusPerkCandidates(off); int Owed(Unit u) => PendingPerks.Count(o => o.Unit == u && o != off);
+        var full = Squad.Where(u => !u.IsVip && !can.Contains(u)).Select(u => Owed(u) > 0 ? $"{u.Name} ({u.Perks.Count} and {Owed(u)} still to pick)" : u.Name).ToList();
+        return full.Count == 0 ? null : $"NO ROOM, {TalentCap} perks are the most: {string.Join(", ", full)}";
+    }
+
     /// What reaching `rank` gives, in a word for the player; null = nothing.
     public static string RankGift(int rank, string cls) =>
         !RankTrack ? "perk" : rank switch
@@ -121,6 +129,6 @@ public partial class Run
             var owned = Synergy.Owned(this);
             Synergy.LeadPick(deal, avail, p => Synergy.Partners(owned, UpIds.Of(p), u).Count > 0, n => Util.RandInt(0, n - 1));
         }
-        return new PerkOffer { Unit = u, A = deal[0], B = deal[1], C = deal[2], HasC = true };
+        return Alive(new PerkOffer { Unit = u, A = deal[0], B = deal[1], C = deal[2], HasC = true });
     }
 }
