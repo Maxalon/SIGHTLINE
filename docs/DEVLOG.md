@@ -22005,3 +22005,27 @@ Paired, slots from 820000, base 4482935a; M2 reached 352 and 171 times:
 
 **The price:** an ELITE RESCUE as M2 is lost by RECRUIT greedy 12 times in 32 (was 2); on other nodes 1 in 101. Left, as the node is marked and chosen, and bots open the cage on turn 1 instead of getting ready.
 Left: EVAC in M2 (8% of them) is still empty; played as a STEAL it was lost one time in three. Heat 4 not measured, the first wave not played by hand. SMALLBOARDTEST covers both rules.
+
+## THE NEW RULES BY HAND (2026-12-28)
+
+Missions 1 to 7 on STANDARD, heat 0, fresh profile, 4482935a (before "MISSION 2 HAS SOMEBODY IN IT"): 7 of 7 won, nobody lost, 5 downs. Then three act 2 missions from hooks
+(tower RESCUE, DEFEND, tower STEAL), all won; those squads say nothing about balance. DEFEND in act 2 is an open board that looks like act 1.
+
+| M | kind | turns | HP lost | downs | shots at the squad | |
+|---|---|---|---|---|---|---|
+| 1 | ELIMINATE | 3 | 0 | 0 | 0 | dead |
+| 2 | DEFEND | 8 | ~36 | 3 | ~11 | very alive |
+| 3 | HACK | 7 | 14 | 1 | 4 | one scare, the rally's |
+| 4 | DECAPITATE | 3 | 6 | 0 | 2 | short |
+| 5 | DEFEND | 5 | 14 | 0 | ~6 | alive, then quiet |
+| 6 | RESCUE | 13 | 2 | 0 | 2 | walkover, mostly walking |
+| 7 | elite DECAPITATE | 3 | 21 | 1 | ~9 | very alive |
+
+- **THE REST ARE COMING is told after the blow** (3 of 3): they are called and act in the same turn. In a DEFEND it is untrue as well, waves are still due.
+- **RETURN FIRE** (5 times, 0 to 4 HP): fair in size. Four of five shots went at somebody other than the killer, which "a mate may shoot back" does not say; a frag's kill is
+  answered without a warning.
+- **The freed captive walks into danger by itself** (3 times). **Overwatch** did most of the killing in M4 to M6, 12 to 15 damage crits at 87 to 95%, in one build.
+- Small and confirmed in code: a SENTRY moves a tile; a hostile hit by a watch still "hasn't noticed the squad"; SPACE for a tip that has just closed fires at the hostile under
+  the pointer; WHOLE SQUAD remembers STAYS all mission; CALL EVAC is missing until one has boarded; "WOUNDED (needs 0 missions of rest)"; FIELD STORES doubles one slot of two.
+- **The guard on clicks held two, both rightly.** Two-click cards, the barrel preview, the next-wave line and the squad march in towers are good: keep.
+- Not met: the clump warning, ESCORT, a drive carrier on a steady march, towers of five or six floors.
