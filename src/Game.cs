@@ -1572,6 +1572,7 @@ public partial class Game
     public string RoutLine(Unit e)
     {
         int wild = e.Routed - (BannerNear(e) ? 2 : 1) + (Phase == Phase.EnemyTurn ? 1 : 0);
+        if (LastOne(e)) return wild <= 0 ? "THE LAST ONE — it does not run, it comes for you" : "THE LAST ONE — BROKEN and wild, but it does not run: it comes for you";
         return wild <= 0 ? "BROKEN — rallies now: next turn it fights again" : $"BROKEN — runs but still attacks, wild, for {(wild == 1 ? "1 turn" : $"{wild} turns")}. Then it fights again";
     }
 
@@ -4004,7 +4005,7 @@ public partial class Game
         var ldr = mates.FirstOrDefault(m => m.Active) ?? mates[0];
         Fx.PopText(ldr.Pos + new Vector2(0, -34), "BROKEN", Pal.Good, 20f);
         Fx.Flash(ldr.Pos, Pal.Good, 26f, 0.2f, 0.5f);
-        ShowBanner("POD ROUTED", false);
+        ShowBanner(LastOne(ldr) ? "THE LAST ONE COMES FOR YOU" : "POD ROUTED", false);
         // C1 VOICE: whoever is standing closest to the break calls it. Once per mission.
         Bark(Voice.Beat.PodRout, NearestSoldierTo(ldr));
     }

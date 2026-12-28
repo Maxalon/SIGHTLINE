@@ -312,6 +312,8 @@ public static partial class Ai
                 if (cost[x, y] > 0) reach.Add((x, y, cost[x, y]));
 
         // a class that keeps its distance walks in only while nobody is there to keep it from
+        // the last one left in a tower: it does not run, and with nobody in sight it comes, whatever its class (src/Game.LastLook.cs)
+        bool last = g.LastOne(e), comes = last && g.SeenPlayers().Count == 0;
         float holdPull = !g.HoldLive ? 0 : !HoldsDistance(e) ? HoldPull : g.SeenPlayers().Count == 0 ? HoldPull * 3 : 0;
         (int x, int y) bestTile = (e.X, e.Y);
         int bestCost = 0;
@@ -394,9 +396,9 @@ public static partial class Ai
         // contradicting the "routed units flee regardless of archetype" morale invariant.
         // (Same gate on the CUSTODIAN and BOMBARD branches.) A routed specialist falls
         // through to the generic loop, where retreatMode makes it flee like everyone else.
-        if (e.Cls == "SNIPER" && e.Answer == AnswerKind.Nest && e.Routed == 0 && e.Ammo > 0 && reserved == null && NestPlan(g, e, players) is { } nest) return nest;
-        if (e.Cls == "MEDIC" && e.Answer == AnswerKind.Aid && e.Routed == 0 && AidPlan(g, e, reach, cameFrom, players) is { } aid) return aid;
-        if (e.Cls == "MEDIC" && e.Routed == 0)
+        if (e.Cls == "SNIPER" && e.Answer == AnswerKind.Nest && e.Routed == 0 && !comes && e.Ammo > 0 && reserved == null && NestPlan(g, e, players) is { } nest) return nest;
+        if (e.Cls == "MEDIC" && e.Answer == AnswerKind.Aid && e.Routed == 0 && !comes && AidPlan(g, e, reach, cameFrom, players) is { } aid) return aid;
+        if (e.Cls == "MEDIC" && e.Routed == 0 && !comes)
         {
             Unit patient = null; int worst = 0;
             foreach (var a in g.AliveEnemies())
@@ -507,7 +509,7 @@ public static partial class Ai
         // Disoriented one cannot re-plant (mirrors the enemy-overwatch exec gate), a dry one has
         // nothing to threaten the lane with. All three fall through to the generic loop — never a
         // dead turn / no TIMEOUT (the MORTAR safety).
-        if (e.Cls == "PIKEMAN" && e.Routed == 0 && !e.HasStatus(StatusKind.Disoriented) && e.Ammo > 0)
+        if (e.Cls == "PIKEMAN" && e.Routed == 0 && !comes && !e.HasStatus(StatusKind.Disoriented) && e.Ammo > 0)
         {
             // Opportunism first (identity: a holder, not a statue — mirrors BOMBARD's fall-through
             // when nothing is worth shelling): an exposed soldier it can already punish >= 65% is a
@@ -618,9 +620,9 @@ public static partial class Ai
         // UNDERTOW W3 — a ROUTED unit (its pod's morale broke, Game.BreakPodMorale) flees the fall-back way
         // REGARDLESS of archetype or HP: even a berserker breaks when its pod cascades. The archetype
         // "never retreats" exemption is overridden by an actual rout — that's the whole point of morale.
-        bool routing = e.Routed > 0;
+        bool broken = e.Routed > 0, routing = broken && !last;
         bool retreatMode = routing;
-        if (!retreatMode && canRetreat && lowHp)
+        if (!retreatMode && !last && canRetreat && lowHp)
         {
             float bestReachHit = -1f;
             foreach (var (tx, ty, c) in reach)
@@ -655,9 +657,9 @@ public static partial class Ai
         var activeAllies = new List<Unit>();
         foreach (var a in g.AliveEnemies()) if (a != e && a.Active) activeAllies.Add(a);
 
-        var marchMap = retreatMode ? null : MarchTo(g, e, players, nearest, prey, nd);   // C
+        var marchMap = retreatMode ? null : MarchTo(g, e, players, nearest, prey, nd, comes);   // C
         if (e.Answer == AnswerKind.Wall && !e.HasShieldArc && !routing) reach = ByTheShield(g, e, reach);
-        if (e.Cls == "DOORMAN" && !routing && g.WireLive(e)) reach = ByTheWire(g, e, reach, players);
+        if (e.Cls == "DOORMAN" && !routing && !comes && g.WireLive(e)) reach = ByTheWire(g, e, reach, players);
         if (e.Answer == AnswerKind.Aid && e.Cls != "MEDIC" && reserved != null) reach = ByTheMedic(g, e, reach);
         if (g.RoofPost(e) is { } post) marchMap = post;
         bool pricesGuns = AllGuns && !routing && !AcceptsFire(e);                            // B
@@ -882,6 +884,7 @@ public static partial class Ai
                 if (!seenHere) score += 45;                      // out of sight = out of the trade
                 score += cover.Level * 14;                       // hug cover while withdrawing
             }
+            else if (comes && marching) score -= marchMap[tx, ty] / 2f * PressPull;
             else if (e.Cls == "SNIPER")                          // kite: hold distance, love height
             {
                 score += Math.Min(distNearest, e.Weapon.MaxRange) * 2.0f;
@@ -1271,7 +1274,7 @@ public static partial class Ai
         // Ordered AFTER the sap/grenade/item/shove blocks on purpose: those already price
         // themselves against the real shot (the grenade block reads its hit chance), so they
         // must see the shot the planner actually had, not a declined null.
-        if (Game.AiDecline && plan.ShootTarget != null && !routing
+        if (Game.AiDecline && plan.ShootTarget != null && !broken
             && !plan.Grenade && plan.SapTile == null && !plan.UseItem && plan.ShoveTarget == null
             && plan.RelockTile == null && plan.HealTarget == null && !plan.Brace
             && plan.SiegeCharge == null && plan.MoveActions + lost < 2 && !NeverDeclines(e))
@@ -1335,7 +1338,7 @@ public static partial class Ai
                 // declined it, and the unit stood still. Plan what the exec will actually accept.
                 // C2: a decline taken under two or more guns digs in instead of watching.
                 else if (plan.DeclineDigIn && coverHere.Level > 0) plan.Hunker = true;
-                else if (sees && e.Ammo > 0 && !routing
+                else if (sees && e.Ammo > 0 && !broken
                          && (!Game.AiIdleFix || !e.HasStatus(StatusKind.Disoriented)))
                 {
                     plan.Overwatch = true;

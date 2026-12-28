@@ -282,7 +282,7 @@ public static class Codex
             "interrupts: a hit STAGGERS the mover - its actions this turn are denied - for half damage and no crit.");
         Add("POD MORALE", "ROUT",
             $"Cut a pod to half its spawn strength and the survivors BREAK: for {Game.RoutDuration} turns they flee, " +
-            "drop overwatch and shoot wild, then rally. Finishing one pod beats winging two." + (Bosses.Nerve ? " A named boss never breaks." : ""));
+            "drop overwatch and shoot wild, then rally. Finishing one pod beats winging two. In a tower where killing is the task the last one left does not flee: it comes for you." + (Bosses.Nerve ? " A named boss never breaks." : ""));
         Add("PRESSURE", "CLOCK",
             $"On camp-friendly objectives (Eliminate / Hack / Decapitate) turtling is taxed: {Game.PressureGrace} grace turns (in a tower one more for every floor above the ground), " +
             $"then enemy aim climbs +{Game.PressureAimPerRung} per rung{(Heat.On ? "" : $" (+{Game.PressureAimPerRung + 1} at heat 4+)")} every {Game.PressureStep} turns " +

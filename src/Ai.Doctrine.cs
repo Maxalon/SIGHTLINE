@@ -63,11 +63,11 @@ public static partial class Ai
     }
 
     /// The map this hostile marches on, or null when it should fight by the ordinary rules.
-    static int[,] MarchTo(Game g, Unit e, List<Unit> players, Unit nearest, Unit prey, int nd)
+    static int[,] MarchTo(Game g, Unit e, List<Unit> players, Unit nearest, Unit prey, int nd, bool comes = false)
     {
-        if (!March || nearest == null || HoldsDistance(e)) return null;
+        if (!March || nearest == null || HoldsDistance(e) && !comes) return null;
         // on a board with levels a soldier overhead is near in a straight line and far on foot: go round to the ramp
-        if (nd <= MarchFrom && !g.WalksUp && !(g.Grid.Levels && MarchMap(g, nearest.X, nearest.Y)[e.X, e.Y] > (nd + 3) * 2)) return null;
+        if (nd <= MarchFrom && !g.WalksUp && !comes && !(g.Grid.Levels && MarchMap(g, nearest.X, nearest.Y)[e.X, e.Y] > (nd + 3) * 2)) return null;
         if (prey != null) { var pm = MarchMap(g, prey.X, prey.Y); return pm[e.X, e.Y] >= 0 ? pm : null; }
         int[,] best = null; int bd = int.MaxValue;
         foreach (var p in players)

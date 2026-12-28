@@ -11,11 +11,12 @@ namespace Sightline;
 //           that takes every event had half a fight and 8% XP less, and act 2's finale showed it. So 3 steps in 100 stay as they were.
 //   TASKS   dealt node by node, so that no two on offer are the same, none follows itself, and none comes back soon.
 //   A FIGHT with ways to choose from, nobody walks round every hard mission: in one column each node is PITCHED or ELITE.
-// The buildings of act 2 go by the same number: src/Mission.Tower.cs, DealtDecks.
+// The buildings of act 2 go by the same number: src/Mission.Tower.cs, DealtDecks. Rule 2 is rule 1 with seven ground floors for them
+// instead of the one LOBBY (GroundOf). The map is the same.
 public partial class Run
 {
-    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before.
-    public static int NewMapRule = 1;
+    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1.
+    public static int NewMapRule = 2;
     /// The rule THIS map is made by. Saved (RunDto.MapRule): a campaign keeps the map it started with, and 0 is what every
     /// older save was made by. Never change what a number means; a new rule is a new number.
     public int MapRule = NewMapRule;
