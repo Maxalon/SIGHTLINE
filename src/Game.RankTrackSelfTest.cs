@@ -106,7 +106,7 @@ public partial class Game
                 foreach (int pick in new[] { 0, 1 }) for (int seed = 0; seed < 30; seed++)
                 {
                     var ga = new Game { NoPersist = true }; ga._run = new Run { Mission = 5 }; ga._run.Squad.Clear(); var u = Mk("SHARPSHOOTER", 0, 2); u.Name = "S" + seed; u.Perks.Clear(); u.Perks.Add(Perk.LockOn); u.Perks.Add(Perk.Guardian); ga._run.Squad.Add(u);
-                    ga._run.PendingSpecs.Add(new SpecOffer { Unit = u, A = Spec.Sentinel, B = Spec.Headhunter }); Util.Reseed(700 + seed); int next = Util.Rng.Next(); Util.Reseed(700 + seed);
+                    ga._run.PendingSpecs.Add(new SpecOffer { Unit = u, A = Spec.Sentinel, B = Spec.Headhunter }); string card = Specialist.Card(ga._run, UpId.Sentinel, u); if (card != null && !card.Contains("1/")) fails.Add($"C3:the card counts GUARDIAN and SENTINEL: {card}"); Util.Reseed(700 + seed); int next = Util.Rng.Next(); Util.Reseed(700 + seed);
                     ga.ChooseSpec(pick); var got = ga._run.PendingPerks; bool freed = pick == 0;
                     if (Util.Rng.Next() != next) { fails.Add("C3:the fork moves the dice"); break; }
                     if (u.Perks.Contains(Perk.Guardian) == freed || !u.Perks.Contains(Perk.LockOn) || got.Count != (freed ? 1 : 0)) { fails.Add($"C3:fork {pick}: GUARDIAN {u.Perks.Contains(Perk.Guardian)}, {got.Count} picks"); break; }
