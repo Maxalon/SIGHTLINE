@@ -12,7 +12,7 @@ public partial class Game
     {
         var fails = new List<string>(); int checks = 0;
         void Must(bool ok, string what) { checks++; if (!ok) fails.Add(what); }
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool vis0 = Vision.Enabled, honest0 = BotFogHonest; float watch0 = BotWatch;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool vis0 = Vision.Enabled, honest0 = BotFogHonest; float watch0 = BotWatch; int camp0 = BotCamp;
         Game Open(params (int x, int y)[] foes)
         {
             var g = FixStage(42, 26, Objective.Eliminate, 77, 4); g.Grid = new Grid(); g.SquadConcealed = false; g.CachePresent = false; g.BotSearch = true;
@@ -47,6 +47,11 @@ public partial class Game
             // the better shot is worth more, a covered way is worth less
             g = Open((10 + reach + 3, 12)); u = g.Players[0]; g.PriceApproaches(); u.Aim = 45; Must(g.BestWatch(u, 10, 12, out _, out _) < open, "aim does not count");
             u.Aim = 75; var mate = g.Players[1]; mate.X = 12; mate.Y = 13; mate.OnOverwatch = true; mate.OwFocused = false; Must(g.BestWatch(u, 10, 12, out _, out _) < open, "a second watch on the same way is worth as much as the first");
+            // the bot that lets them come (src/Game.BotCamp.cs): no shot under its chance, a watch instead; off, it does nothing
+            BotCamp = 101; g = Open((18, 12)); u = g.Players[0]; Must(g.CampStep(u) && !g._anims.OfType<ShotAnim>().Any(), "the bot that waits fired");
+            BotCamp = 5; g = Open((18, 12)); u = g.Players[0]; Must(g.CampStep(u) && g._anims.OfType<ShotAnim>().Count() == 1, "a sure shot was not taken");
+            BotCamp = 101; g = Open((18, 12)); g._campKnown.Add(g.Enemies[0].Name + g.Enemies[0].Cls); g._campLast = g._turnCount - CampPatience - 1; Must(!g.CampStep(g.Players[0]), "it waits for ever");
+            BotCamp = 0; g = Open((18, 12)); Must(!g.CampStep(g.Players[0]) && !g.Players[0].OnOverwatch, "off, it still waits");
             // only what the player knows of
             HashSet<Unit> Known(bool honest)
             {
@@ -56,7 +61,7 @@ public partial class Game
             }
             int kn = Known(true).Count, kd = Known(false).Count; Must(kn == 1, $"{kn}, {kd}: the price knows of a hostile the scan does not show"); Must(kd == 2, "the fog stage is vacuous");
         }
-        finally { BotWatch = watch0; BotFogHonest = honest0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
+        finally { BotWatch = watch0; BotCamp = camp0; BotFogHonest = honest0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
         return fails.Count == 0 ? $"BOTWATCHTEST: PASS [{checks} checks]" : "BOTWATCHTEST: FAIL " + string.Join(" | ", fails);
     }
 }

@@ -1193,7 +1193,11 @@ contract itself is `docs/DISTRIBUTION.md`.
 (1 by default, `clock` = the old way), and `--full` plays the tests that ask for one under 1, 2 and 3; the five autoplays use fixed seeds too.
 `SIGHTLINE_UNSTICKTEST`: the states a mission used to stand still in. `SIGHTLINE_BOTWATCHTEST`: what a watch is worth to the search
 player (`src/Game.BotWatch.cs`: the way each known hostile would come; `SIGHTLINE_BOTWATCH=0` = the old flat price, `SIGHTLINE_WATCHLOG=1` counts
-the watches that fired). `SIGHTLINE_STALLDUMP=n` prints the board of a batch mission that reaches turn n.
+the watches that fired). With `SIGHTLINE_AITELE=1` that flag also prints, a mission, who hit and killed with aimed shots and who with watches, what
+each hostile shot at by a watch knew of the squad, and what hostiles did while a watch was up (`src/Game.WatchTelemetry.cs`).
+`SIGHTLINE_WATCHMATH=1` prints one soldier's watch against the same soldier's aimed shot, build by build. `SIGHTLINE_BOTCAMP=65` makes the search
+player set watches and let them come; `65,3,1` only while the squad is hidden, `65,3,2` waits hidden and sets none, `65,3,3` waits and springs the
+ambush by hand (`src/Game.BotCamp.cs`). `SIGHTLINE_STALLDUMP=n` prints the board of a batch mission that reaches turn n.
 
 ### `SIGHTLINE_SHIPTEST` — the distributable's self-test (in `qa-sweep.sh` and `publish.sh`)
 Six legs: the bundled manifest resolved **strictly** against `AppContext.BaseDirectory` (refusing

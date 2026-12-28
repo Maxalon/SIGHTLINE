@@ -7622,7 +7622,7 @@ public partial class Game
 
     void EndPlayerTurn()
     {
-        TeleHigh(); FtHvt(); FtFoeTurn(); LineTele.TurnOver(Enemies);
+        TeleHigh(); FtHvt(); FtFoeTurn(); WtTurn(); LineTele.TurnOver(Enemies);
         using var _t = Truth();
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.
@@ -8231,7 +8231,7 @@ public partial class Game
             // that never saw the setup. Advisory only (Ai.Plan reads focus as a bias), so no unit is ever
             // forced into a no-progress choice; the stall/TIMEOUT invariants hold.
             PlanEnemySquad();
-            _aiPlan = PlanEnemy(e); FtPlan(e);
+            _aiPlan = PlanEnemy(e); FtPlan(e); WtPlanned(e);
 
             // TELEGRAPH (non-autoplay only): before the unit moves/acts, hold a brief beat and
             // show its INTENT (move path + target + threatened tiles). The telegraph uses the SAME
@@ -8555,7 +8555,7 @@ public partial class Game
             // and the loser would record nothing — the very divergence this reconciliation exists
             // to prevent. RecordEnemyDecision is already a no-op when Stats is disabled.
             if (BranchProbe != null) BranchProbe(act, _aiPlan, standing);
-            FtAct(e, act); LineTele.Acted(e);
+            FtAct(e, act); WtActed(act); LineTele.Acted(e);
             if (Stats.Enabled && e.Alive)
                 Stats.RecordEnemyDecision(StatsVerb(act), standing > 0,
                                           _aiPlan.ShotHit, _aiPlan.ShotExp, _aiPlan.Declined);
