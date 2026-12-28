@@ -7,10 +7,11 @@ namespace Sightline;
 public partial class Game
 {
     /// SIGHTLINE_RETURNTEST: a pod that has not fired answers its first loss, once, and the shot card says so (src/Game.ReturnFire.cs). 
-    /// And the last few hostiles come together (src/Game.Rally.cs). Red with SIGHTLINE_RETURNFIRE=0 and with SIGHTLINE_RALLY=0.
+    /// And the last few hostiles come together (src/Game.Rally.cs). A watch wakes whom it shoots at, and a SENTRY stands.
+    /// Red with any of SIGHTLINE_RETURNFIRE, RALLY, RALLYWARN, WATCHWAKES and NEST at 0.
     public static string ReturnFireSelfTest()
     {
-        var fails = new List<string>();
+        var fails = new List<string>(); string tally = ""; int from0 = ReturnFrom;
         void Is(bool ok, string what) { if (!ok) fails.Add(what); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled;
         Game g = null; Unit man = null, a = null, b = null, c = null;
@@ -29,7 +30,7 @@ public partial class Game
             man = Man("RANGER", 5, 5, Team.Player, 90); a = Man("GRUNT", 9, 5, Team.Enemy, 6); b = Man("GRUNT", 9, 7, Team.Enemy, 6); c = Man("GRUNT", 9, 3, Team.Enemy, 6);
             Man("GRUNT", 16, 10, Team.Enemy, 6, 2); g.DebugPodOrig(1, 3); g.DebugPodOrig(2, 1);
         }
-        void Play() { for (int i = 0; i < 4000 && g._anims.Count > 0; i++) { var q = g._anims[0]; if (!q.Started) { q.Started = true; q.OnStart(g); } if (q.Update(g, 1f / 60f) && g._anims.Count > 0 && g._anims[0] == q) g._anims.RemoveAt(0); } g._anims.Clear(); }
+        void Play(Action<MoveStepAnim> step = null) { for (int i = 0; i < 4000 && g._anims.Count > 0; i++) { var q = g._anims[0]; if (!q.Started) { q.Started = true; if (q is MoveStepAnim m) step?.Invoke(m); q.OnStart(g); } if (q.Update(g, 1f / 60f) && g._anims.Count > 0 && g._anims[0] == q) g._anims.RemoveAt(0); } g._anims.Clear(); }
         int Shots() => new[] { a, b, c }.Sum(e => e.Weapon.Clip - e.Ammo);
         void Hit(Unit d, int dmg = 50) { g.Enqueue(new ShotAnim(man, d, new ShotResult { Hit = true, Damage = dmg }), Team.Player); Play(); }
         void Case(string name, int want, Action set = null, int mission = 5, bool? card = null)
@@ -52,21 +53,76 @@ public partial class Game
             Scene(); man.Alive = false; var far = Man("RANGER", 5, 5, Team.Player, 90); man = far; Hit(a); Is(Shots() == 1 && far.Hp < 90, "nobody shoots at the one who stands");
             // the gun of anybody counts as fired, not a boss's alone
             Scene(); g.Enqueue(new ShotAnim(b, man, new ShotResult()), Team.Enemy); Play(); Is(b.HasFired, "its own shot does not count"); int had = Shots(); Hit(a); Is(Shots() == had, "it fired in its turn and answers all the same");
-            // THE REST ARE COMING (src/Game.Rally.cs): told what the others know, never where the squad really is
-            void Call(string name, bool comes, Action set, int mission = 5)
+            // ── a frag in hand (ArmedAnswer): it says so when it can kill and somebody would answer, and what it says is what happens ──
+            string Frag(int hp, Action set = null)
+            {
+                Scene(); a.Hp = hp; man.Grenades = 1; g.Selected = man; set?.Invoke(); g.ArmVerb("grenade"); g.AimVerbAt(9, 5, true); Is(g.Armed("grenade") && g.TgtOk, "no frag to throw"); var say = g.ArmedAnswer(); g.ClearModes(); return say;
+            }
+            (bool shot, bool hurt) Throw() { int ammo = g.Enemies.Sum(e => e.Ammo), hp = g.Players.Sum(p => p.Hp); g.IssueGrenade(9, 5); Play(); return (g.Enemies.Sum(e => e.Ammo) < ammo, g.Players.Sum(p => p.Hp) < hp); }
+            Is(Frag(9) == null, "a frag that cannot kill is said to be answered"); Is(Frag(5)?.Contains(AnswerSays.ToUpperInvariant()) == true, $"a frag that can kill: '{Frag(5)}'"); Is(Frag(3) != null && Throw() is (true, true), "a frag's kill is not answered");
+            Is(Frag(3, () => c.HasFired = true) == null && !Throw().shot, "a frag at a pod that has fired"); Is(Frag(3, () => { c.Alive = false; c.Hp = 0; b.Hp = 1; b.Y = 6; b.SyncPos(); }) == null && !Throw().hurt, "a frag that kills all of them is said to be answered, or is");
+            Is(Frag(3, () => { foreach (var e in g.Enemies) e.Alert = AlertLevel.Unaware; }) == null && !Throw().shot, "a pod asleep answers a frag, or is said to"); Is(Frag(3, () => { g.SquadConcealed = true; foreach (var e in g.Enemies) e.Alert = AlertLevel.Unaware; }) != null, "a hidden squad's frag: nothing said");
+            Is(Frag(9, () => g.Grid.Barrel[10, 6] = true) != null, "the barrel the frag sets off is not counted");
+            Is(Frag(3, () => ReturnFrom = 0) == null, "with the rule off a frag is said to be answered"); ReturnFrom = from0;
+            int answers = 0, says = 0;
+            for (int n = 0; n < 300; n++)
+            {
+                (int x, int y) Any(int x0, int x1) => (Util.RandInt(x0, x1), Util.RandInt(2, 8));
+                var say = Frag(3, () => { Util.Reseed(9100 + n); a.Hp = Util.RandInt(2, 7); foreach (var e in new[] { b, c }) { e.Hp = Util.RandInt(1, 7); do (e.X, e.Y) = Any(7, 12); while (g.Enemies.Any(o => o != e && (o.X, o.Y) == (e.X, e.Y))); e.SyncPos(); } for (int i = 0; i < 8; i++) { var t = Any(4, 12); if (g.UnitAt(t.x, t.y) == null) g.Grid.Tiles[t.x, t.y] = TileType.HighCover; } if (n % 3 == 0 && g.UnitAt(10, 6) == null) { g.Grid.Tiles[10, 6] = TileType.Floor; g.Grid.Barrel[10, 6] = true; } });
+                bool shot = Throw().hurt; if (say != null) says++; if (shot) answers++; Is(!shot || say != null, $"board {n}: a frag is answered and nothing said so");
+            }
+            Is(answers > 40 && says < 280, $"vacuous: {answers} answers, {says} said, of 300");
+            Scene(); g.Selected = man; (g.Arming, g.TgtX, g.TgtY, g.TgtOk) = (VerbRow("certain"), 9, 5, true); Is(g.ArmedAnswer() != null, "CERTAIN SHOT kills and does not say what it costs"); a.Hp = a.MaxHp = 90; Is(g.ArmedAnswer() == null, "CERTAIN SHOT cannot kill, and warns"); g.ClearModes();
+            // a barrel that is shot at is nobody to answer: the codex says so
+            Scene(); a.Hp = 1; g.Grid.Barrel[10, 5] = true; g.Selected = man; g.IssueShootBarrel(10, 5); Play(); Is(!a.Alive && Shots() == 0, $"a barrel's kill: {Shots()} shots, dead {!a.Alive}");
+            Is(new[] { "else at whoever can", "a barrel you shoot" }.All(Codex.StatusEntries().First(e => e.Title == "RETURN FIRE").Desc.Contains), "the codex does not say whom, or for what");
+
+            // ── THE REST ARE COMING (src/Game.Rally.cs): called as one turn begins, there in the next; told what the others know, never where the squad really is ──
+            void Call(string name, bool comes, Action set, int mission = 5, Action between = null, string title = "THE REST ARE COMING")
             {
                 Scene(mission); var idle = g.Enemies.Where(e => e.PodId == 2).ToList(); foreach (var e in idle) e.Alert = AlertLevel.Unaware;
-                g.Learn(1, man, 5, 5); man.X = 2; man.Y = 9; man.SyncPos(); set?.Invoke(); g._rallied = false; g.Rally();
-                Is(idle[0].Active == comes && g._rallied == comes, $"rally, {name}: comes {idle[0].Active}, said {g._rallied}");
+                g.Learn(1, man, 5, 5); man.X = 2; man.Y = 9; man.SyncPos(); set?.Invoke(); g.BannerText = null;
+                g.Rally(); Is(!idle[0].Active && g.BannerText == null, $"rally, {name}: they come before anybody was told"); g._turnCount++; g.SayRally();
+                Is((g.BannerText == title) == comes, $"rally, {name}: the banner says '{g.BannerText}'"); Is(!idle[0].Active && g.PodExpects(2) == null, $"rally, {name}: told already as the squad's turn begins");
+                between?.Invoke(); g.Rally(); Is(idle[0].Active == comes, $"rally, {name}: comes {idle[0].Active}");
                 if (comes) Is(g.PodExpects(2) == (5, 5), $"rally, {name}: goes to {g.PodExpects(2)}, not to where they were seen");
+                g.BannerText = null; g.SayRally(); Is(g.BannerText == null, $"rally, {name}: said twice");
             }
             void Add(int n) { for (int i = 0; i < n; i++) Man("GRUNT", 14, i, Team.Enemy, 6, 1); }
+            void Fall() { foreach (var e in new[] { a, b, c }) { e.Alive = false; e.Hp = 0; } }
             Call("four left", true, null); Call("as many as may be", true, () => Add(RallyAt - 4)); Call("one more", false, () => Add(RallyAt - 3));
             Call("the squad is hidden", false, () => g.SquadConcealed = true); Call("nobody knows anything", false, () => g.Mind(1).Seen.Clear()); Call("early", false, null, RallyFrom - 1); Call("the finale", false, null, Run.MaxMissions);
-            Call("the shot was heard", true, () => { foreach (var e in new[] { a, b, c }) { e.Alive = false; e.Hp = 0; } g.EnemyHear(man, 5, 5); });
+            Call("the shot was heard", true, () => { Fall(); g.EnemyHear(man, 5, 5); }); Call("whoever called has fallen", true, null, 5, Fall);
+            Call("a DEFEND, waves come besides", true, () => g.Objective = Objective.Defend, title: "THE OTHERS HERE ARE COMING"); Call("only a nest sleeps", false, () => g.Enemies.First(e => e.PodId == 2).Mobility = 0);
+            Scene(); { var far2 = g.Enemies.First(e => e.PodId == 2); far2.Alert = AlertLevel.Unaware; g.Learn(1, man, 5, 5); g.EndPlayerTurn(); Is(!g._aiUnits.Contains(far2), "a real turn: the sleeper acts in the turn it is called"); g._anims.Clear(); g.StartPlayerTurn(); Is(g.BannerText == "THE REST ARE COMING", $"a real turn: the banner is '{g.BannerText}'"); g.EndPlayerTurn(); Is(g._aiUnits.Contains(far2), "a real turn: nobody comes after the call"); }
+
+            // ── a watch wakes whom it shoots at, as a shot in the squad's own turn does (Game.OnUnitEnteredTile) ──
+            int hits = 0, misses = 0;
+            foreach (bool hidden in new[] { false, true }) for (int n = 0; n < 30; n++)
+            {
+                Scene(); Fall(); var e = g.Enemies.First(q => q.PodId == 2); var mate = Man("GRUNT", 17, 9, Team.Enemy, 60, 2); (e.X, e.Y, e.Hp, e.MaxHp) = (16, 5, 60, 60); e.SyncPos(); e.Alert = mate.Alert = AlertLevel.Unaware;
+                Util.Reseed(9500 + n); man.Aim = n % 2 == 0 ? 200 : 40; man.OnOverwatch = true; g.SquadConcealed = hidden; g.Phase = Phase.EnemyTurn; for (int x = 0; x < g.Grid.W; x++) g.Grid.Tiles[x, 1] = TileType.HighCover;
+                int hp = e.Hp, ammo = man.Ammo; g.EnqueuePath(e, new() { (15, 5), (14, 5), (13, 5), (12, 5) }, Team.Enemy); string at = $"watch {n}{(hidden ? ", hidden" : "")}"; Play((m) => Is(Util.ChebyDist(m.Unit.X, m.Unit.Y, m.Tx, m.Ty) <= 1, $"{at}: {m.Unit.Name} jumps from {m.Unit.X},{m.Unit.Y} to {m.Tx},{m.Ty}"));
+                if (man.Ammo == ammo) continue; if (e.Hp < hp) hits++; else misses++;
+                Is(e.Active && mate.Active, $"{at}: shot at and still {e.Alert}, its mate {mate.Alert}"); Is(g.Mind(2).LastKnown == (5, 5), $"{at}: it does not know where the shot came from: {g.Mind(2).LastKnown}");
+            }
+            Is(hits > 5 && misses > 5, $"vacuous: {hits} watches hit and {misses} missed");
+
+            // ── a SENTRY never moves, and none is built where it can shoot at nothing ──
+            int nests = 0, least = 999; BoardCurve = curve0;
+            foreach (var o in new[] { Objective.Eliminate, Objective.Hack, Objective.Defend, Objective.Rescue }) for (int m = 3; m <= 8; m++) for (int seed = 0; seed < 6; seed++)
+            {
+                g = StageBoard(9700 + seed * 10 + m, m, o); if (Atlas.Tall) continue;
+                foreach (var e in g.Enemies.Where(q => q.Cls == "TURRET").ToList())
+                {
+                    e.Alert = AlertLevel.Alert; e.BeginTurn(); var plan = g.PlanKnown(e); Is(e.MoveBudget == 0 && plan.Path.Count == 0, $"{o} m{m} seed {seed}: a SENTRY goes {plan.Path.Count} tiles"); nests++;
+                    int sees = 0; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (g.Grid.IsFloor(x, y) && Util.TileDist(e.X, e.Y, x, y) <= e.Weapon.MaxRange && g.Grid.CanSee(e.X, e.Y, x, y)) sees++; least = Math.Min(least, sees);
+                }
+            }
+            Is(nests > 5 && least > 12, $"{nests} nests, the blindest covers {least} tiles"); tally = $"{answers} of 300 frags answered, {says} warned; {hits + misses} watches woke a pod; {nests} nests, the blindest covers {least} tiles";
         }
-        finally { Cfg.SetBoard(w0, h0, t0); BoardCurve = curve0; Vision.Enabled = vis0; }
-        return fails.Count == 0 ? "RETURNTEST: PASS (a pod that has not fired answers its first loss once; in an ambush too, not pinned, not before its mission; the card says so and gives nobody away; the last few come, to where the squad was seen or heard)"
+        finally { ReturnFrom = from0; Cfg.SetBoard(w0, h0, t0); BoardCurve = curve0; Vision.Enabled = vis0; }
+        return fails.Count == 0 ? "RETURNTEST: PASS (a pod that has not fired answers its first loss once; in an ambush too, not pinned, not before its mission; the card says so and gives nobody away; a frag in hand says it too; the last few are called a turn before they come, to where the squad was seen or heard; " + tally + ")"
             : "RETURNTEST: FAIL " + string.Join(" | ", fails);
     }
 }

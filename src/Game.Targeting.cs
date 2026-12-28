@@ -187,6 +187,11 @@ public partial class Game
     {
         string why = barrels == 0 ? "" : barrels == 1 ? " (BARREL)" : $" ({barrels} BARRELS)";
         if (p.Downed) return "DOWN: KILLED";       // nobody goes down twice
+        var (lo, hi) = BlastTakes(p, frag, barrels);
+        return (lo == hi ? $"{lo}" : $"{lo}-{hi}") + $" OF {p.Hp} HP{why}";
+    }
+    static (int lo, int hi) BlastTakes(Unit p, bool frag, int barrels)
+    {
         int Sum(int thrown, int barrel)
         {
             int hp = p.Hp; bool holds = Bosses.Holds(p);
@@ -201,8 +206,7 @@ public partial class Game
             for (int i = 0; i < barrels; i++) Hit(barrel);
             return p.Hp - hp;
         }
-        int lo = Sum(3, BarrelDmg), hi = Sum(5, BarrelDmg + 2);
-        return (lo == hi ? $"{lo}" : $"{lo}-{hi}") + $" OF {p.Hp} HP{why}";
+        return (Sum(3, BarrelDmg), Sum(5, BarrelDmg + 2));
     }
 
     static string FragWord(Unit p) => BlastWord(p, true, 0);

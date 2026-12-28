@@ -30,12 +30,14 @@ public partial class Game
     ///   bosshalf bossback   as boss, a few HP above its hold; bossback: at frame 720 somebody hits it, and it shoots back
     ///   stood      the second soldier went down and was patched up
     ///   leave      an EVAC: one aboard, one in the zone, the others far from it
+    ///   allin      an EVAC: everybody in the zone, nobody aboard: CALL EVAC is offered
     ///   midtip fintip   the map, the pointer on a node with a mid-boss, or on the last one    finshop   the shop before that one    scan   that card    bought   the shop after a purchase
     ///   noroom     a bonus perk nobody but two can take                  told   the barracks after an event
     ///   frag kill hit      from frame 720 (film it with SIGHTLINE_SHOTSEQ): one at the nearest hostile in sight, or a shot that drops or wounds it
     ///   clump      after foes: one of them has a frag, the pointer on a tile beside two of the squad    cook   a frag aimed at one beside a barrel
     ///   lastone    after foes: the last hostile is nearly down and somebody is at half HP    turn<n>   that turn of the mission    nobanner   no banner, no briefing    ghost   that bonus
     ///   mates      as aim, no longer hidden, at a pod that has not fired      rest   the last hostiles are called
+    ///   fragpays   after mates: a frag in hand instead       stays goes   one soldier is left out of WHOLE SQUAD; goes: and it is picked (from frame 720)
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -148,6 +150,10 @@ public partial class Game
                 foreach (var p in squad) if (end.Count > 0) { var t = StageNear(end[0], 0, 1, map)[0]; StagePut(p, t.x, t.y); }
                 break;
             }
+            case "allin":
+                Objective = Objective.Evac; if (!ExtractionLive) { Console.WriteLine("STAGE no extraction here"); break; }
+                foreach (var (u, t) in squad.Zip(EvacZone.Where(t => UnitAt(t.x, t.y) == null).ToList())) StagePut(u, t.x, t.y);
+                break;
             case "leave":
             {
                 Objective = Objective.Evac; if (!ExtractionLive) { Console.WriteLine("STAGE no extraction here"); break; }
@@ -213,7 +219,14 @@ public partial class Game
                 foreach (var e in Enemies.Where(e => !e.IsBoss && e.Weapon.MaxRange > 5).GroupBy(e => e.PodId).OrderByDescending(p => p.Count()).First().Take(2)) foreach (var (x, y) in StageNear(c, 4, 60, map)) { StagePut(e, x, y); e.Alert = AlertLevel.Alert; if (CanTarget(squad[0], e) && CanTarget(e, squad[0])) break; }
                 View3D.Observe(this); RefreshContacts();
                 _stageHover = Enemies.Where(e => e.Alive).OrderByDescending(e => MateAnswers(squad[0], e)).First(); break;
-            case "rest": _stageLate = () => { _rallied = true; SayRally(); }; break;
+            case "fragpays":   // after mates: the same with a frag in hand that can kill
+                _stageHover.Hp = 4; squad[0].Grenades = 1; BriefLines = null; _stageTile = (_stageHover.X, _stageHover.Y); _stageArm = squad[0]; _stageVerb = "grenade"; break;
+            case "stays": case "goes":     // one was left out of WHOLE SQUAD, seen before and after it is picked again
+                BriefLines = null; _stay.Add(squad[1]); _stageLate = () => { if (s == "goes") PickSquad(); }; break;
+            case "rest":       // the real call: one pod knows the squad, another sleeps, and few stand
+                SquadConcealed = false; BriefLines = null; foreach (var e in Enemies.OrderBy(e => e.PodId).Skip(RallyAt)) { e.Alive = false; e.Hp = 0; }
+                var caller = Enemies.First(e => e.Alive && e.PodId >= 0); if (Enemies.Last(e => e.Alive) is var sleeper && sleeper != caller) (sleeper.PodId, sleeper.Alert) = (60, AlertLevel.Unaware); foreach (var e in Enemies.Where(e => e.PodId == caller.PodId)) e.Alert = AlertLevel.Alert; Learn(caller.PodId, squad[0], c.X, c.Y);
+                _stageLate = () => { _called.Clear(); SayRally(); }; break;
             case "aim":
                 if (Enemies.FirstOrDefault(e => e.Alive && Vision.Shows(e) && CanTarget(squad[0], e)) is { } a) _stageHover = a;
                 break;
@@ -377,7 +390,7 @@ public partial class Game
             }
             case "carry": if (HasLoot) Carrier = squad[0]; break;
             case "body": { var b = squad[1]; b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 9; b.CarriedBy = squad[0]; squad[0].Carrying = b; StagePut(b, squad[0].X, squad[0].Y); break; }
-            case "freed": CaptiveLocked = false; break;
+            case "freed": CaptiveLocked = false; if (Vip != null) { Vip.Mobility = 6; Vip.BeginTurn(); } break;
         }
     }
 }

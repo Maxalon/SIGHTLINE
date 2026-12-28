@@ -722,8 +722,10 @@ public class Unit
 
     // half-tile budget. Wound (-mob while wounded) and the SHELL-SHOCKED scar (-mob lasting caution)
     // both subtract mobility, mirroring each other; floored at 1 tile so a unit can always move.
+    // Not a hostile built with none: a SENTRY never moves (it used to creep a tile an action). SIGHTLINE_NEST=0.
     // FUL-6 FIELD DRILLS: +2 half-steps (one ortho tile) appended AFTER the *2 while drilled.
-    public int MoveBudget => Math.Max(1, Mobility - (Wound > 0 ? WoundMob : 0) - (HasScar(Scar.ShellShocked) ? ShellShockMob : 0)) * (Carrying != null && !Combat.HasRunBoon(Boon.FieldDrills) ? 1 : 2) + (DrilledThisTurn ? 2 : 0);
+    public static bool NestStays = true;
+    public int MoveBudget => NestStays && Team == Team.Enemy && Mobility <= 0 ? 0 : Math.Max(1, Mobility - (Wound > 0 ? WoundMob : 0) - (HasScar(Scar.ShellShocked) ? ShellShockMob : 0)) * (Carrying != null && !Combat.HasRunBoon(Boon.FieldDrills) ? 1 : 2) + (DrilledThisTurn ? 2 : 0);
     public bool CanAct => Alive && ActionsLeft > 0;
 
     public Unit()

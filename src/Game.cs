@@ -1062,6 +1062,7 @@ public partial class Game
         return false;
     }
 
+    const float TipHeels = 0.8f;    // s after a card has gone in which SPACE was still pressed for it
     public string CalloutText;      // non-null => Hud draws the FIELD TIP card
     public string CalloutHead = "FIELD TIP";
     public float CalloutTimer;      // seconds left on screen
@@ -2473,7 +2474,7 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
-        ResetAnswers(); _rallied = false; ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
+        ResetAnswers(); _rallied = false; _called.Clear(); ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
         Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
             : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,
@@ -3621,6 +3622,7 @@ public partial class Game
     }
 
     // ---------------- combat events ----------------
+    public static bool WatchWakes = true;
     public void OnUnitEnteredTile(Unit mover)
     {
         SyncCarried(mover);
@@ -3701,7 +3703,7 @@ public partial class Game
         // later watcher spends its OnOverwatch/ReactedThisTurn/Ammo on a shot KillUnit's purge would
         // only throw away (the old per-shot check missed cumulative lethality, silently taxing the
         // third-plus watcher). The KillUnit purge stays as the backstop for staleness between steps.
-        int predHp = mover.Hp;
+        int predHp = mover.Hp; bool slept = !mover.Active; Unit woke = null;
         foreach (var w in watchers)
         {
             if (!w.Alive || !w.OnOverwatch || w.ReactedThisTurn || w.Ammo <= 0) continue;
@@ -3726,6 +3728,7 @@ public partial class Game
             w.Ammo--;
             // C2: an enemy lane that actually paid off (see Stats.RecordEnemyReaction).
             if (w.Team == Team.Enemy) Stats.RecordEnemyReaction();
+            if (slept && w.Team == Team.Player) woke = w;
             var res = Combat.Resolve(Grid, w, mover, reactMod); LogReaction(w, res.Hit);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
@@ -3752,6 +3755,12 @@ public partial class Game
             if (w.ExtraReacts > 0 && w.Ammo > 0) { w.ExtraReacts--; w.OnOverwatch = true; w.ReactedThisTurn = false; }   // one a tile: the loop is past this watcher
             if (res.Hit) predHp -= res.Damage;
             if (predHp <= 0) break;   // predicted dead: stop before another watcher spends its reaction
+        }
+        // A shot at a sleeper wakes its pod, hit or miss, and is heard, whosever turn it is: IssueShoot's own two lines. SIGHTLINE_WATCHWAKES=0.
+        if (woke != null && WatchWakes)
+        {
+            EnemyHear(woke, woke.X, woke.Y, woke.HasMod(WeaponMod.Suppressor) ? mover.PodId : int.MinValue, mover.PodId);
+            if (!mover.Active) ActivatePod(mover.PodId);
         }
     }
 
@@ -5261,6 +5270,8 @@ public partial class Game
         // Guarded by SIGHTLINE_STACKTEST.
         LearnFromNoise(podId);
         if (podId >= 0) _garrison.Add(podId);
+        // shot on its beat: it goes no further on it, and scatters from where it stands
+        if (WatchWakes && Phase == Phase.EnemyTurn) _anims.RemoveAll(a => a != ActiveAnim && a is MoveStepAnim { Unit: { Active: false } u } && u.PodId == podId && u.Team == Team.Enemy);
         var claimed = new HashSet<(int x, int y)>();
         var lastDest = new Dictionary<Unit, (int x, int y)>();
         foreach (var a in _anims)
@@ -5776,7 +5787,13 @@ public partial class Game
         if (cdx != 0 || cdy != 0) MoveCursor(cdx, cdy);
         if (Inp.IsKeyPressed(KeyboardKey.Space) && CalloutText != null) { (CalloutText, _tipCooldown) = (null, 5f); return; }      // pressed for the tip: nobody walks
         // the mouse lies anywhere, and the card SPACE was pressed for may have gone by itself just before: it takes hold of the tile, and walks there when pressed again
-        if (Inp.IsKeyPressed(KeyboardKey.Space) && HoverValid && ClickGuard && !KbCursor && !AimMode && Arming == null && SeenUnitAt(HoverX, HoverY) == null) { (KbCursor, CurX, CurY) = (true, HoverX, HoverY); return; }
+        // (or fires, if a hostile is there). With a weapon or the cursor in hand already, only a press on the heels of the card is held back.
+        if (Inp.IsKeyPressed(KeyboardKey.Space) && ClickGuard && CalloutText == null)
+        {
+            bool heels = _tipCooldown > 5f - TipHeels; _tipCooldown = Math.Min(_tipCooldown, 5f - TipHeels);
+            if (heels && (KbCursor || Targeting)) return;
+            if (HoverValid && !KbCursor && !Targeting && SeenUnitAt(HoverX, HoverY) is not { Team: Team.Player }) { (KbCursor, CurX, CurY) = (true, HoverX, HoverY); return; }
+        }
         if (Inp.IsKeyPressed(KeyboardKey.Space) && HoverValid) { BoardAct(HoverX, HoverY); return; }
         if (KbCursor && Hud.MouseDelta() != Vector2.Zero) KbCursor = false;  // mouse takes back over (a PINNED pointer never moves)
 

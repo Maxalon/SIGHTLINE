@@ -517,7 +517,7 @@ public static class Codex
         _ => "",
     };
 
-    static List<CodexEntry> StatusEntries()
+    internal static List<CodexEntry> StatusEntries()
     {
         var e = new List<CodexEntry>();
         foreach (StatusKind k in Enum.GetValues(typeof(StatusKind)))
@@ -533,9 +533,9 @@ public static class Codex
         e.Add(new CodexEntry { Title = "LINKED ALERTS", Code = "HEARD THE GUNS",
             Desc = $"Gunfire carries: waking a pod alerts the nearest dormant pod within earshot ({Game.LinkRange} tiles, missions 3+); it arrives one turn later, without the ambush scatter. You always get the warning. Counters: kill the woken pod inside the warning turn and set a line (BRACE/overwatch/frag) for the second; pre-frag the telegraphed pod (it lands clumped); or open the fight from a lane where no second pod sits within earshot." });
         if (Game.RallyAt > 0) e.Add(new CodexEntry { Title = "THE REST ARE COMING", Code = "LAST CALL",
-            Desc = $"Outside towers, missions {Game.RallyFrom} to {Run.MaxMissions - 1}: once the squad is known and {Game.RallyAt} hostiles or fewer are left, those who still sleep are told where you were seen or heard, and all of them come. They go where you were: move, or set a watch on the way there." });
+            Desc = $"Outside towers, missions {Game.RallyFrom} to {Run.MaxMissions - 1}: once the squad is known and {Game.RallyAt} hostiles or fewer are left, those who still sleep are called, and all of them come; in a DEFEND the waves come besides. You are told as your turn begins and they set out when it ends, so you have that turn. They go where you were seen or heard: move, or set a watch on the way there." });
         if (Game.ReturnFrom > 0) e.Add(new CodexEntry { Title = "RETURN FIRE", Code = "SHOOTS BACK",
-            Desc = $"From mission {Game.ReturnFrom} on, a pod that has not fired a shot yet answers the first of its number to fall in your turn: one mate who sees a soldier shoots at once, at whoever did it if they can be hit. Once a pod, in an ambush too. So shoot from cover, or where its mates cannot see you, and pin or daze them first." });
+            Desc = $"From mission {Game.ReturnFrom} on, a pod that has not fired a shot yet answers the first of its number to fall in your turn: one mate who sees a soldier shoots at once, at whoever did it if they can be hit, else at whoever can. A frag's kill is answered like a shot's; a barrel you shoot, fire or a fall is not. Once a pod, in an ambush too. So shoot from cover, or where its mates cannot see you, and pin or daze them first." });
         // FUL-7: the bleed-out window is a coded battlefield state — the player must be able to
         // look up the whole rescue kit. Magnitudes are the real constants.
         e.Add(new CodexEntry { Title = "DOWN (BLEEDING OUT)", Code = "DOWN",

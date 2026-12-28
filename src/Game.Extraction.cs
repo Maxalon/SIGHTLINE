@@ -14,7 +14,7 @@ namespace Sightline;
 /// * BOARD — a unit standing in the zone with an action left leaves the board. It is safe: it is
 ///   moved from `Players` to `Aboard`, so no enemy, vision pass or turn-flow rule can see it.
 /// * The mission NEVER ends on its own while a living unit is on the ground.
-/// * CALL EVAC — once one unit is aboard (and the asset is secured, on an asset mission) the player
+/// * CALL EVAC — once one unit is aboard, or everybody is in the zone (and the asset is secured, on an asset mission) the player
 ///   may end it: everything in the zone gets out with the boarded, everything else is LEFT BEHIND
 ///   and dies (a real KIA through `KillUnit`).
 ///
@@ -179,8 +179,14 @@ public partial class Game
     public string BoardRefusal(Unit u) => !BoardStrands(u) ? null
         : Objective == Objective.Steal ? "THE DRIVE IS STILL OUT THERE" : "THE CAPTIVE IS STILL CAGED";
 
-    public bool CanCallEvac => ExtractionLive && Aboard.Any(a => !a.IsVip) && AssetSecured
-                               && Phase == Phase.PlayerTurn;
+    public bool CanCallEvac => ExtractionLive && Phase == Phase.PlayerTurn && WhyNoCall() == null;
+
+    /// With everybody in the zone and somebody able to board, the call is that one boarding and the call: the same turn, a key less.
+    bool CallBoardsFirst => !LeftIfCalled.Any() && Players.Any(p => !p.IsVip && CanBoard(p));
+
+    /// Why CALL EVAC is off while the way out is open.
+    public string WhyNoCall() => !AssetSecured ? Objective == Objective.Steal ? "THE DRIVE IS NOT IN THE ZONE" : CaptiveLocked ? "THE CAPTIVE IS STILL CAGED" : "THE CAPTIVE IS NOT IN THE ZONE"
+        : Aboard.Any(a => !a.IsVip) || CallBoardsFirst ? null : LeftIfCalled.Any() ? "SOMEBODY HAS TO BOARD FIRST" : "NOBODY HERE HAS AN ACTION TO BOARD";
 
     void DoBoard()
     {
