@@ -22156,3 +22156,16 @@ STACKTEST=2 had never played the player's own boards; with big boards and act 2 
 - **DECALTEST's flake** was the test reading a saved window size from `display.json`; it and CONTRASTTEST ignore saved settings.
 - **GARRISONTEST:** the mean depth sank from 0.42 to 0.363 because boards of two pods went from 15 to 41% of the mix; at equal pod count nothing got shallower (2 pods 0.277 / 0.264,
   3 pods 0.432 / 0.432, 4 or more 0.50 / 0.503). It judges by pod count now: 0.24, 0.39, 0.45.
+
+## A CAMPAIGN WITHOUT THE WATCH, BY HAND (2026-12-28)
+
+Played through the window on STANDARD at commit 9bafd3a4, with a KILL squad and no camping: missions 1 to 7 won, then a six-floor tower STEAL (22 turns) and a big-board RESCUE
+as mission 3 (13 turns), both won; a RESCUE as mission 6 with rookies was dropped. One player's word, and no measurement.
+
+- **Good:** the fourth mission (elite DECAPITATE, 5 turns, 19 HP, one down, won on the last action); return fire as announced; the clump warning, which twice changed where a soldier
+  stood; FIELD CLEARED, a relief each time; every stop of a march; the camera's one slide.
+- **KILL is at least as strong as the watch, and more fun.** Two KILL MASTERs with PACK HUNT; both mid-bosses fell within two turns, having fired once at most; missions 5 to 7 were soft.
+- **Faults, being mended** (branches wave44-rules, wave44-view, wave44-texts): a frag from hiding hits nobody, as the pods scatter before it lands; the captive undoes an order to stay
+  back; a march past it frees it; labels read as another unit's; hostiles under the LOG or shooting from off view; about ten texts untrue or stale.
+- **Dull:** floors 1 to 3 of the tower: 9 of 22 turns with nobody in them.
+- **Not judged:** STAYS BACK (never seen), the banner THE REST ARE COMING, missions 8 to 10.

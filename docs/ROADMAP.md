@@ -36,6 +36,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       Left: two of 179 boards with a floor deal other hostile classes than without
       (same count, untraced); no picture yet of an enemy turn between floors; enemies hold high ground nearly twice as
       often as the squad; greedy wins less when the main place is a roof; level-3 hills are busy.
+- [ ] 6b. **WHAT THE HAND-PLAYED CAMPAIGN FOUND** (DEVLOG "A CAMPAIGN WITHOUT THE WATCH, BY HAND"). Being built: wave44-rules, wave44-view, wave44-texts.
+      After them: is KILL too strong, and why are missions 5 to 7 soft and mid-bosses dead in two turns; the empty lower floors of a tall
+      tower; missions 8 to 10 by hand.
 - [ ] 7. **RE-BASELINE, THEN ACTS.**
       - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign
             (DEVLOG "A PLAN BEATS LUCK"). Focus minus random +20 at heat 4, +10 at heat 0, part of it a better bot.
