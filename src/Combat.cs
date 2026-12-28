@@ -759,6 +759,14 @@ public static class Combat
         return (float)(pHit * hitDmg + pGraze * grazeDmg);
     }
 
+    /// The most one shot can take off a hostile, a crit included when it can crit: Resolve's own sum at its best roll. PURE.
+    public static int MostDamage(Unit d, in ShotOdds o)
+    {
+        int raw = Math.Max(o.DmgMin, o.DmgMax), most = Math.Max(o.DmgMaxEff, 1); if (o.CritChance <= 0) return most;
+        raw = (int)MathF.Ceiling(raw * 1.5f) + 1;
+        return Math.Max(most, HardenedReduce(d, raw, crit: true, telegraph: false));
+    }
+
     /// Fragile-unit anti-one-shot floor: a PLAYER unit (Team.Player, incl. the VIP) that is at
     /// FULL HP cannot be dropped below 1 HP by a SINGLE shot — cap the damage at MaxHp-1 so a lucky
     /// crit leaves them clinging at 1 HP instead of dead. Softens the worst output-randomness

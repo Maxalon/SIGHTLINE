@@ -157,6 +157,22 @@ public partial class Game
         ClearModes(); RecomputeMoveCost();
     }
 
+    /// A mission is over: whoever came home on a shoulder or had boarded is in `Players` again, and stands where the bearer or the last one aboard stood.
+    /// Each gets a tile of their own, the nearest free one; the end screen draws them on the board.
+    void OwnTiles()
+    {
+        var taken = AliveEnemies().Select(e => (e.X, e.Y)).ToHashSet();
+        foreach (var p in Players.Where(p => p.Alive && !taken.Add((p.X, p.Y))).ToList())
+            for (int x0 = p.X, y0 = p.Y, r = 1; r < Math.Max(Grid.W, Grid.H); r++)
+            {
+                var free = Enumerable.Range(0, (2 * r + 1) * (2 * r + 1)).Select(i => (x: x0 - r + i % (2 * r + 1), y: y0 - r + i / (2 * r + 1)))
+                    .Where(t => Grid.InBounds(t.x, t.y) && Grid.IsFloor(t.x, t.y) && Grid.Near(x0, y0, t.x, t.y, r) && !taken.Contains(t)
+                             && !Players.Any(o => o != p && o.Alive && (o.X, o.Y) == t)).ToList();
+                if (free.Count == 0) continue;
+                (p.X, p.Y) = free.OrderBy(t => Util.TileDist(x0, y0, t.x, t.y)).First(); taken.Add((p.X, p.Y)); p.SyncPos(); break;
+            }
+    }
+
     static void SyncCarried(Unit u)
     {
         if (u.Carrying is not { } b) return;

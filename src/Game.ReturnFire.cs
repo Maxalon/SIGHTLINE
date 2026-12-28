@@ -36,8 +36,9 @@ public partial class Game
         if (pod.Any(e => e.HasFired)) return null;
         return pod.Where(e => e != d && gone?.Contains(e) != true && e.Alive && (e.Active || asleepToo) && (!seenOnly || Vision.Shows(e)) && !e.IsBoss && !Bosses.Is(e) && Able(e)).Select(e => (e, v: Threatens(e, by))).Where(t => t.v > 0).OrderByDescending(t => t.v).Select(t => t.e).FirstOrDefault();
     }
-    /// For the shot card: `a` kills `d`, and somebody the squad SEES would answer. A dormant pod wakes at the shot and may lose its line as it scatters: may.
-    public bool MateAnswers(Unit a, Unit d) => a != null && d != null && Avenger(d, a, asleepToo: true, seenOnly: true) != null;
+    /// For the shot card: a shot with odds `o` can kill `d` (without `o`: taken as done), and somebody the squad SEES would answer. A dormant pod wakes at the shot and may lose its line as it scatters: may.
+    public bool MateAnswers(Unit a, Unit d, ShotOdds? o = null) => a != null && d != null && (o is not { } shot || CanKill(d, shot)) && Avenger(d, a, asleepToo: true, seenOnly: true) != null;
+    static bool CanKill(Unit d, in ShotOdds o) => Bosses.Takes(d, Combat.MostDamage(d, o)) >= d.Hp;
     public const string AnswerSays = "a mate may shoot one of you";
     /// The same for a verb in hand: a frag, a PIERCE, a SWEEP, a SCYTHE or a CERTAIN SHOT on the tile it points at can kill somebody, and a mate who would live could answer.
     /// A frag wakes a sleeping pod only after it has gone off, unless it is what gives the squad away.
@@ -45,7 +46,7 @@ public partial class Game
     {
         if (Arming is not { } v || !TgtOk || Selected is not { } u) return null;
         var hits = new List<(Unit d, int lo, int hi)>();
-        int Best(Unit e, ShotOdds o) => Bosses.Takes(e, (int)MathF.Ceiling(o.DmgMaxEff * 1.5f));
+        int Best(Unit e, ShotOdds o) => Bosses.Takes(e, Combat.MostDamage(e, o));
         switch (v.Id)
         {
             case "grenade": BlastMarks(TgtX, TgtY, (p, caught, by) => { var (lo, hi) = BlastTakes(p, caught, by); hits.Add((p, lo, hi)); return ""; }).Count(); break;

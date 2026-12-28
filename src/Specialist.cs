@@ -93,7 +93,9 @@ public static class Specialist
     public static string Card(Run run, UpId id, Unit u)
     {
         if (!On || run == null || u == null || u.IsVip || _spread[(int)id] == 0 || u.Ups.Contains(id)) return null;
-        ulong before = Count(u, run.Doctrines), after; u.Ups.Add(id); try { after = Count(u, run.Doctrines); } finally { u.Ups.RemoveAt(u.Ups.Count - 1); }
+        ulong before = Count(u, run.Doctrines), after; int gone = id == UpId.Sentinel && Run.ForkFrees(u, Spec.Sentinel) ? u.Ups.IndexOf(UpId.Guardian) : -1;      // its place is taken
+        if (gone >= 0) u.Ups[gone] = id; else u.Ups.Add(id);
+        try { after = Count(u, run.Doctrines); } finally { if (gone >= 0) u.Ups[gone] = UpId.Guardian; else u.Ups.RemoveAt(u.Ups.Count - 1); }
         var (t, n) = Best(after, Tags.Of(id));
         if (t == Tag.None) return null;
         int i = System.Numerics.BitOperations.TrailingZeroCount((int)t) * 4; string say = Step(before, after, t, n);

@@ -267,8 +267,10 @@ echo -n "CUETEST    : "; verdict "$(SIGHTLINE_CUETEST=1 run | grep -oE "CUETEST:
 # RESONANCE A3: the AUDIO CHECK audition screen's listing/label/measurement contract.
 echo -n "AUDITIONTEST: "; verdict "$(SIGHTLINE_AUDITIONTEST=1 run | grep -oE "AUDITIONTEST: (PASS|FAIL)" | head -1)"
 echo -n "AMBIENTTEST: "; verdict "$(SIGHTLINE_AMBIENTTEST=1 run | grep -oE "AMBIENTTEST: (PASS|FAIL)" | head -1)"
-# Q1: the no-two-units-on-one-tile invariant. Drives 16 real missions (~70s), so it goes last.
-echo -n "STACKTEST  : "; verdict "$(SIGHTLINE_STACKTEST=1 run | grep -oE "STACKTEST: (PASS|FAIL)" | head -1)"
+# Q1: the no-two-units-on-one-tile invariant: 16 missions on 18x11, or with --full whole campaigns, half of them on the
+# boards of the player's own, act 2 too (~350 missions, 20 s). Only those have patrols, and all that was found lately was there.
+[ "$FULL" = 1 ] && _stack=2 || _stack=1
+echo -n "STACKTEST  : "; verdict "$(SIGHTLINE_STACKTEST=$_stack run | grep -oE "STACKTEST: (PASS|FAIL)" | head -1)"
 # FUL-era hooks the sweep used to omit entirely — the bleed-out state machine, the pikeman,
 # pod sizing/linking, and the content-exposure invariant. (EXPOSURETEST and FUL11PROBE print
 # "NAME PASS" with no colon; the others use "NAME: PASS".)

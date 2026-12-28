@@ -492,7 +492,9 @@ void main() {
     /// Persist the faders — call once when the drag ends, not per frame.
     public static void CommitVol() => Save();
 
-    public static void Init(bool enabled)
+    /// `settings` false: a self-test that measures pixels (DECALTEST, CONTRASTTEST). A display.json with a fitted window (left by one launch of the game under the same
+    /// XDG_CONFIG_HOME on a screen of 800 lines) shrank DECALTEST's window to 1176x736, and the picture with it: its "45.7px out".
+    public static void Init(bool enabled, bool settings = true)
     {
         Enabled = enabled;
         if (!enabled) return;
@@ -544,6 +546,7 @@ void main() {
             Raylib.SetTextureFilter(_noise, TextureFilter.Point);
         }
 
+        if (!settings) return;
         // P17: "was there a settings file before this launch?" is the whole definition of a FIRST
         // launch, and it has to be read BEFORE Load() (which does not report absence) and before
         // FitFirstLaunchWindow, which writes one.

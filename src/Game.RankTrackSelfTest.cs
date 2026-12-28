@@ -100,6 +100,20 @@ public partial class Game
                 var r = new Run { Mission = 5 }; r.Squad.Clear(); var full = Mk("GUNNER", 3); full.Name = "FULL"; foreach (var p in PerkDef.All.Take(Run.TalentCap)) full.Perks.Add(p); var free = Mk("GUNNER", 3); free.Name = "FREE"; r.Squad.Add(full); r.Squad.Add(free);
                 r.TryQueueBonusPerk("t"); if (r.NoRoomLine(r.PendingPerks[0]) is not { } line || !line.Contains("FULL") || line.Contains("FREE")) fails.Add("C2:nobody says who has no room");
             }
+            // (C3) a GUARDIAN who becomes a SENTINEL has it built in: the perk is given back as a pick of another, without a draw
+            {
+                Run.NoDeadPerk = true;
+                foreach (int pick in new[] { 0, 1 }) for (int seed = 0; seed < 30; seed++)
+                {
+                    var ga = new Game { NoPersist = true }; ga._run = new Run { Mission = 5 }; ga._run.Squad.Clear(); var u = Mk("SHARPSHOOTER", 0, 2); u.Name = "S" + seed; u.Perks.Clear(); u.Perks.Add(Perk.LockOn); u.Perks.Add(Perk.Guardian); ga._run.Squad.Add(u);
+                    ga._run.PendingSpecs.Add(new SpecOffer { Unit = u, A = Spec.Sentinel, B = Spec.Headhunter }); string card = Specialist.Card(ga._run, UpId.Sentinel, u); if (card != null && !card.Contains("1/")) fails.Add($"C3:the card counts GUARDIAN and SENTINEL: {card}"); Util.Reseed(700 + seed); int next = Util.Rng.Next(); Util.Reseed(700 + seed);
+                    ga.ChooseSpec(pick); var got = ga._run.PendingPerks; bool freed = pick == 0;
+                    if (Util.Rng.Next() != next) { fails.Add("C3:the fork moves the dice"); break; }
+                    if (u.Perks.Contains(Perk.Guardian) == freed || !u.Perks.Contains(Perk.LockOn) || got.Count != (freed ? 1 : 0)) { fails.Add($"C3:fork {pick}: GUARDIAN {u.Perks.Contains(Perk.Guardian)}, {got.Count} picks"); break; }
+                    if (freed && (got[0].Unit != u || got[0].Bonus || got[0].A == got[0].B || new[] { got[0].A, got[0].B }.Any(p => p == Perk.Guardian || u.Perks.Contains(p)))) { fails.Add($"C3:dealt {got[0].A}/{got[0].B}"); break; }
+                    if (freed) { ga.ChoosePerk(1); if (u.Perks.Count != 2 || ga._run.PendingPerks.Count != 0) { fails.Add($"C3:ends with {u.Perks.Count} perks"); break; } }
+                }
+            }
             // (D) the barracks name the next rank that gives something
             foreach (int r in new[] { 0, 1, 2, 3, 4, 5, 6 })
                 if (Run.RankGift(Run.NextGiftRank(Mk("GUNNER", 0, r)), "GUNNER") == null) fails.Add($"D:from {Run.Ranks[r]} the next rank is an empty one");
