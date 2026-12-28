@@ -21981,3 +21981,27 @@ Missions 3-6 without one hostile shot: 9.0 to 1.6% over all four. The price is r
 Dropped on the way: one more hostile in M3-6 (spikes 32 to 42%), no answer in an ambush (half the effect), the rally alone (2 to 4 points).
 Left: M1 and M2, about 60% and a third dead: on the small board the squad walks an EVAC or RESCUE unseen, as freeing the captive makes no noise there. Not played by hand.
 RETURNTEST covers both rules. `SIGHTLINE_AITELE=1` FTELE lines carry last danger, awake turns and refunds a mission.
+
+## MISSION 2 HAS SOMEBODY IN IT (2026-12-28)
+
+The two quiet missions before the pods answer (M3 on). "Dead" as in the section above.
+
+- **M1 stays.** Always ELIMINATE, 62% dead on RECRUIT and 0.8% lost, two or three turns: a quiet opener that teaches the ambush.
+- **M2 on the small board:** RESCUE 94% dead, ESCORT 97%, EVAC 100%. Freeing the captive made no noise there, so nine squads in ten walked past sleeping pods and out. HACK,
+  SABOTAGE and DEFEND were not the problem. Act 2 is not either (8%: its M2 is a building where the alarm rings).
+- **Taking the captive or the drive is loud on the small board too, and a campaign ESCORT is a RESCUE there** (`src/Game.SmallBoard.cs`, `SIGHTLINE_SMALLASSET=0`). The briefing, the
+  objective card and the captive's marker say so before.
+- **Paid back in DEFEND**, which was a spike: 39% of its shots and 36% of its downs came from hostiles in the very turn they land. The first wave of an eight-turn DEFEND now
+  only takes positions (`SIGHTLINE_FIRSTWAVE=0`). All waves doing so left 24% of them dead.
+
+Paired, slots from 820000, base 4482935a; M2 reached 352 and 171 times:
+
+| | RECRUIT greedy, n 480 | heat 0 focus, n 240 |
+|---|---|---|
+| M2 dead | 35.2 to 20.5% | 32.7 to 20.5% |
+| M2 lost | 3.4 to 4.0% (-1.4 to +2.1) | 8.8 to 7.0% (-5.3 to +2.4) |
+| DEFEND spikes | 59 to 49% | 54 to 40% |
+| wins | 26.7 to 25.8 (-0.8 +-3.8) | 77.1 to 79.6 (+2.5 +-4.2) |
+
+**The price:** an ELITE RESCUE as M2 is lost by RECRUIT greedy 12 times in 32 (was 2); on other nodes 1 in 101. Left, as the node is marked and chosen, and bots open the cage on turn 1 instead of getting ready.
+Left: EVAC in M2 (8% of them) is still empty; played as a STEAL it was lost one time in three. Heat 4 not measured, the first wave not played by hand. SMALLBOARDTEST covers both rules.

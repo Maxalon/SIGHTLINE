@@ -196,7 +196,7 @@ public partial class Game
                 }
                 if (Codex.ObjectiveName(Objective.Escort) != "RESCUE") fails.Add($"(K) a big-board ESCORT reads '{Codex.ObjectiveName(Objective.Escort)}'");
                 var g0 = Stage(18, 11, Objective.Escort, 1001);
-                if (g0.Objective != Objective.Escort) fails.Add("(K) 18x11 ESCORT was remapped");
+                if (g0.Objective != (SmallAsset ? Objective.Rescue : Objective.Escort)) fails.Add($"(K) 18x11 ESCORT staged as {g0.Objective}");
                 if (Codex.ObjectiveName(Objective.Escort) != "ESCORT") fails.Add("(K) 18x11 ESCORT no longer reads ESCORT");
             }
 

@@ -2438,7 +2438,7 @@ public partial class Game
         _run.Squad[0].Rank = 2; _run.Squad[0].Perks.Add(Perk.Deadeye);
         var before = _run.Squad.Select(u => u.Name).ToList();
         _run.CurrentCard = new MissionCard { Objective = Objective.Escort, ModName = "STANDARD", Reward = RewardKind.None };
-        SetupMission(1);
+        SetupMission(1); CaptiveLocked = false;     // an ESCORT is played as a RESCUE (src/Game.SmallBoard.cs): the asset is free
         // FUL-7: stage TRUE deaths via the real anti-revive rule (a second lethal event kills
         // outright) — this test pins death CONSEQUENCE, not the bleed-out window (DOWNTEST's job).
         foreach (var u in Players.Where(p => !p.IsVip).ToList()) { u.WasDownedThisMission = true; u.Hp = 0; KillUnit(u); }
@@ -2480,7 +2480,7 @@ public partial class Game
             _run.Contract = contract;
             _run.CurrentCard = new MissionCard { Objective = obj, ModName = "STANDARD", Reward = RewardKind.None };
             SetupMission(1);
-            if (obj == Objective.Rescue) CaptiveLocked = false;   // the captive was freed before the squad fell
+            CaptiveLocked = false;   // the captive was freed before the squad fell (an ESCORT is played as a RESCUE)
             foreach (var u in Players.Where(p => !p.IsVip).ToList()) { u.WasDownedThisMission = true; /* FUL-7: true deaths */ u.Hp = 0; KillUnit(u); }
             Vip.X = EvacZone[0].x; Vip.Y = EvacZone[0].y;         // the asset walks out alone
             CheckEnd();                                            // objective win -> EnterBarracks -> DebriefSurvivors

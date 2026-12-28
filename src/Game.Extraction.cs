@@ -335,7 +335,7 @@ public partial class Game
     {
         if (o is not (Objective.Escort or Objective.Evac) || !BoardCurve || run == null) return Codex.Shown(o);
         var (w, h) = Mission.TowerFloors(mission, o, run.MapSeed, run.Act) > 0 ? (Mission.TowerBoardW, Mission.TowerBoardH) : Run.BoardFor(mission, o, run.MapSeed);
-        if (!ExtractionModel || w <= Mission.RefW && h <= Mission.RefH) return o;
+        if (!ExtractionModel || w <= Mission.RefW && h <= Mission.RefH) return SmallEscort && o == Objective.Escort ? Objective.Rescue : o;
         return o == Objective.Escort ? Objective.Rescue : StealOnEvac ? Objective.Steal : o;
     }
 
