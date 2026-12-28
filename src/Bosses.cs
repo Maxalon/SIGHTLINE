@@ -54,11 +54,11 @@ public static class Bosses
     public static int Least(Unit a, int raw, bool graze = false) => Floor > 0 && Is(a) ? Whole && !graze ? Floor : Math.Max(1, Math.Min(raw, Floor)) : 1;
     static string Hits => Whole ? $"its hits do at least {Floor}, whatever you wear; a graze can do less" : $"armor cannot take its hits below {Floor}";
     /// What it is, for the card under the pointer. Null for everybody else.
-    public static string Line(Unit u) => Holds(u) ? $"until it has fired, one hit cannot take it below {Mark(u)} HP: it stops there, rages and shoots back at once, unless pinned or dazed. " + Plain(u) : Plain(u);
+    public static string Line(Unit u) => Holds(u) ? $"Until it has fired, one hit cannot take it below {Mark(u)} HP: it stops there, rages and shoots back at once, unless pinned or dazed. " + Plain(u) : Plain(u);
     static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
     {
-        (true, true) => $"never breaks; {Hits}",
-        (true, false) => "never breaks",
+        (true, true) => $"It never breaks; {Hits}",
+        (true, false) => "It never breaks",
         (false, true) => Hits,
         _ => null,
     };
