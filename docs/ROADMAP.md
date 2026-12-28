@@ -80,7 +80,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             harmless final boss and the wounds that medics took away are mended (DEVLOG "BOSSES THAT HOLD, WOUNDS THAT STAY"); mid-bosses
             hold at half and shoot back, MASTER takes seven pieces (DEVLOG "HALF WAY, IT SHOOTS BACK"): about 3 points harder in act 1. Still soft: two in five do 3 damage or less to a good squad. Act 2 is played by hand too
             (DEVLOG "ACT 2 BY HAND"), won with 2 downs. (Its list is mended, last DEVLOG "SEVEN GROUND FLOORS": DEVLOG "THE RIGHT SOLDIER GOES UP FIRST".) Not yet by hand: act 2 DEFEND, ESCORT. Act 1 on STANDARD is
-            played by hand (DEVLOG "ACT 1 BY HAND ON STANDARD"): its list is the work in hand: warnings and texts are in (DEVLOG "WARNINGS AND TEXTS THAT INFORM"); open are clicks and march, the sags in M3, M4, M7.
+            played by hand (DEVLOG "ACT 1 BY HAND ON STANDARD"): its list is the work in hand: warnings and texts are in (DEVLOG "WARNINGS AND TEXTS THAT INFORM"); so are clicks and march (DEVLOG "CLICKS AND MARCH YOU CAN TRUST"); open are the sags in M3, M4, M7.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.

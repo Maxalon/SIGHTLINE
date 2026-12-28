@@ -21937,3 +21937,22 @@ From the list of the act 1 played by hand. Rules are unchanged but for REHAB; it
 - A tower's briefing names its ground floor and how to use it; the finale's has three numbered steps; the boss node names the boss and its relays.
 
 Test: TOLDTEST, turned red by six deliberate breaks. Pictures are staged, not played. Left: the tower finale's briefing is 18 rows at 120%; the free cache still pays 25 intel.
+
+## CLICKS AND MARCH YOU CAN TRUST (2026-12-28)
+
+The other half of the list of the act 1 played by hand.
+
+- **A click meant for a hostile is no order to walk** (`src/Game.StrayClick.cs`, `SIGHTLINE_CLICKGUARD=0`): if it has died, moved or slipped out of sight under a pointer
+  at rest, or within 4 s on the tile or marker it left, the first click only says so. 0.6% of 1,600 bot moves went to such a tile. Buttons and roster cards hide what
+  stands behind them from the pointer. SPACE closes a field tip and nothing else; with the mouse in use it takes hold of the tile first and walks when pressed again.
+- **The march closes up** (`SIGHTLINE_MARCHCLOSE=0`). Cause: every open ramp counted as a queue at a stair, so the foremost ran ahead with both actions. Now the last action
+  does not end beside unscanned ground and the carrier of the drive walks behind the guns (in front on 21 of 60 boards before, on none now). Foremost 5+ tiles ahead with
+  nothing left: 29 to 13% on open boards, 17 to 7% in towers. Price: 3.43 to 3.90 turns on open boards (+0.47, 0.15 to 0.75), towers +0.05 (-0.10 to 0.20); measured just
+  before the last small march fixes.
+- "TOO NEAR A HOSTILE" now marches as far as is safe, "SHORT OF THE HOSTILE". A mate in a passage no longer refuses the order. WHOLE SQUAD: a click on a card leaves
+  that soldier behind.
+- **BOTH ACTIONS** at the pointer on every board. SLIPSTREAM says its own price, and pressing it after selecting somebody else no longer puts it away unseen.
+- **Permanent cards ask twice** (`src/Game.CardPick.cs`, `SIGHTLINE_CARDCONFIRM=0`): one click picks, the second takes, and a new card is deaf for 0.4 s.
+
+Tests: SETTINGSTEST and MARCHTEST legs, red with the flags off. Left: the HUD still covers soldiers at the edges; squad stops with a quarter of its actions or less rose (open
+12 to 17%, towers 4 to 11%); a tower, a drive carrier and a peeking hostile were not tried by hand; fork and doctrine cards were not clicked.
