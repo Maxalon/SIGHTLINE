@@ -233,19 +233,20 @@ public static partial class View3D
     public static Unit PickUnit(Grid g, List<Unit> units, Vector2 at, Camera3D cam)
     {
         var o = FarToNear(g, units, cam);
-        for (int i = o.Count - 1; i >= 0; i--)
-        {
-            var b = MarkerAt(g, o[i], cam);
-            var d = at - b.Plate;
-            bool plate = !o[i].Downed && (o[i].Team == Team.Enemy ? MathF.Abs(d.X) + MathF.Abs(d.Y) <= b.R + 4f : d.Length() <= b.R + 2f);
-            bool stem = !o[i].Downed && MathF.Abs(d.X) <= 7f && at.Y > b.Plate.Y && at.Y < b.Ground.Y;
-            if (b.Away) { if (plate) return o[i]; continue; }           // the tiles behind it belong to the floor in view
-            if (plate || stem || Raylib.CheckCollisionPointRec(at, b.Hp)) return o[i];
-            var ray = ToRay(at, cam); var w = ChipWorld(g, o[i]);
-            var p = ray.Position + ray.Direction * ((w.Y + 0.05f - ray.Position.Y) / ray.Direction.Y);
-            if (Vector2.Distance(new Vector2(p.X, p.Z), new Vector2(w.X, w.Z)) <= BaseR + 0.04f) return o[i];
-        }
+        for (int i = o.Count - 1; i >= 0; i--) if (OnMarker(g, o[i], at, cam)) return o[i];
         return null;
+    }
+    /// Is this screen point on the marker of `u`, where it stands?
+    public static bool OnMarker(Grid g, Unit u, Vector2 at, Camera3D cam)
+    {
+        var b = MarkerAt(g, u, cam); var d = at - b.Plate;
+        bool plate = !u.Downed && (u.Team == Team.Enemy ? MathF.Abs(d.X) + MathF.Abs(d.Y) <= b.R + 4f : d.Length() <= b.R + 2f);
+        bool stem = !u.Downed && MathF.Abs(d.X) <= 7f && at.Y > b.Plate.Y && at.Y < b.Ground.Y;
+        if (b.Away) return plate;           // the tiles behind it belong to the floor in view
+        if (plate || stem || Raylib.CheckCollisionPointRec(at, b.Hp)) return true;
+        var ray = ToRay(at, cam); var w = ChipWorld(g, u);
+        var p = ray.Position + ray.Direction * ((w.Y + 0.05f - ray.Position.Y) / ray.Direction.Y);
+        return Vector2.Distance(new Vector2(p.X, p.Z), new Vector2(w.X, w.Z)) <= BaseR + 0.04f;
     }
 
     public static void DrawMarkers(Grid g, List<Unit> units, Camera3D cam)

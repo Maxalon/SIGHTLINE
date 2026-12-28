@@ -223,7 +223,9 @@ public static partial class View3D
     {
         var gr = g.Grid;
         if (g.MarchLine(x, y) is { } march) return march;
-        if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return null;
+        // the outline says it too, but it is easy to overlook; and the second action is the one that shoots
+        string price = g.PathPreview.Count == 0 || g.Selected is not { } walker ? null : walker.Slipstreaming ? g.MoveActions(x, y) == 0 ? "SLIPSTREAM: FREE" : "SLIPSTREAM: ONE ACTION" : g.MoveActions(x, y) > 1 ? "BOTH ACTIONS" : null;
+        if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return price;
         int h = gr.LevelAt(x, y); var s = g.Selected;
         if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}";
         int from = gr.LevelAt(s.X, s.Y);
@@ -242,9 +244,9 @@ public static partial class View3D
         }
         string how = ladder ? "LADDER +2 TILES" : ramp ? "RAMP +1 TILE" : drop > 0 ? "DROP +1 TILE" : null;
         if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = Atlas.Tall ? "TOO FAR THIS TURN" : gr.FloorAt(x) > 0 ? "TAKE THE STAIR OR A LADDER" : "TAKE A RAMP OR LADDER";
-        // the outline says it too, but a floor up it is easy to lose; and the second action is the one that shoots
         if (Atlas.Tall && g.PathPreview.Count == 0 && g.MoveCost[x, y] > s.MoveBudget) how = "TOO FAR FOR ONE ACTION";
-        if (Atlas.Tall && g.PathPreview.Count > 0 && g.MoveCost[x, y] > s.MoveBudget) how = (how == null ? "" : how + "  ") + "BOTH ACTIONS";
+        if (h == 0 && how == null && price != null && !g.ThroughWire(x, y) && !g.AtLedge(x, y)) return price;
+        if (price != null) how = (how == null ? "" : how + "  ") + price;
         if (g.PathPreview.Count == 0 && g.InTheWay(x, y) is { } mate) how = $"{mate.Name} {(g.BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         if (g.PathPreview.Count == 0 && s != null && (x, y) == (s.X, s.Y)) how = null;
         // the foot of a way to a floor that is not in view: say where it goes and how to look
@@ -275,7 +277,7 @@ public static partial class View3D
         {
             if (Targeting(g) || g.SeenUnitAt(x, y) != null) return;
             s = LevelLine(g, x, y); var hot = HotWay(g); if (s == null && hot == null) return;
-            ink = g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
+            ink = g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null || g.PathPreview.Count > 0 && s?.Contains("BOTH ACTIONS") == true ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
             if (hot != null) s = s == null ? hot : s + "  " + hot;
         }
         var p = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), cam);
