@@ -2267,7 +2267,7 @@ public partial class Game
         (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel) + Mission.ActLate(Act, n), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
-        if (EscortIsRescue && Objective == Objective.Escort) Objective = Objective.Rescue;
+        if ((EscortIsRescue || SmallEscort && Mode == GameMode.Campaign) && Objective == Objective.Escort) Objective = Objective.Rescue;
         // B4: on a big board EVAC ("walk to the exit") plays as STEAL — the exit, with something to take out.
         if (EvacIsSteal && Objective == Objective.Evac) Objective = Objective.Steal;
         EvacZone.Clear();
@@ -5232,7 +5232,7 @@ public partial class Game
                 ShowBanner("CAPTIVE FREED", false, Audio.CueFor(Audio.GameEvent.Objective));
                 Fx.PopText(Vip.Pos + new Vector2(0, -30), "FREED", Pal.VipGold, 22f);
                 Fx.Burst(Vip.Pos, Pal.VipGold, 20, 200f, 0.6f, 4f, true);
-                if (AssetAlarm && Sites.Count > 0) HackNoise(Vip.X, Vip.Y);
+                FtAsset(); AssetNoise(Vip.X, Vip.Y, "CAPTIVE FREED");
                 return;
             }
     }
@@ -5348,7 +5348,7 @@ public partial class Game
     {
         using var _t = Truth();
         if (!SquadConcealed) return;
-        SquadConcealed = false;
+        SquadConcealed = false; FtLoud();
         if (actor != null) actor.FiredFromConcealment = true;   // only a deliberate first shot earns the bonus
         // W10 GHOST secondary: the bonus asks the squad to stay hidden through turn GhostTurns —
         // any break on an earlier turn (shot, proximity, hack: every path funnels here) blows it.
@@ -7512,7 +7512,7 @@ public partial class Game
             e.PodId = podded ? _nextWavePod : -1;                // FUL-4: defend waves are morale pods
             e.SyncPos();
             Stats.RecordSpawn(e.Cls, Combat.MissionFaction != Faction.None);   // APEX W5 composition tally
-            Enemies.Add(e);
+            Enemies.Add(e); FtCame(e);
             waveClasses.Add(e.Cls);
             Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
             added++;
@@ -7620,7 +7620,9 @@ public partial class Game
         _bumped.Clear(); _walkContact = null;
         Phase = Phase.EnemyTurn;
         TickSiegeStrikes();                                      // charged artillery lands BEFORE any enemy acts / before reinforcements
+        int stood = Enemies.Count;
         if (Objective == Objective.Defend) SpawnDefendWave();    // reinforcements assault the holdout
+        var landed = TakePosition(stood);                         // the first one only takes positions (src/Game.SmallBoard.cs)
         UpdatePressure();                                        // anti-turtle clock: escalate on camp-friendly objectives
         NoteGarrison();
         ResolveSuspicion();                                      // 4.3: suspicious pods confirm or lose contact
@@ -7629,7 +7631,7 @@ public partial class Game
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
         foreach (var e in Enemies) if (e.Alive) { if (e.Active && !WardIdles(e)) BossTele.Turn(e, e.Routed > 0); BeginEnemyUnitTurn(e); TickStatuses(e); }
-        _aiUnits = AliveEnemies().Where(e => e.Active && !WardIdles(e)).ToList();  // dormant/suspicious pods don't act
+        _aiUnits = AliveEnemies().Where(e => e.Active && !WardIdles(e) && !landed.Contains(e)).ToList();  // dormant/suspicious pods don't act
         // UNDERTOW W4 — sequenced coordination: act SETUP verbs before FINISHERS. A SAPPER breach or a
         // STRIKER/adjacent shove EXPOSES a soldier; ordering those units first lets the incremental focus
         // recompute in PickNext collapse the pod onto the freshly-exposed target THIS SAME turn. Stable
@@ -7732,7 +7734,7 @@ public partial class Game
     {
         if (!DefendWaveTurn(_turnCount)) return;
         ShowBanner("WAVE INBOUND - EAST EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
-        BannerSub = "it lands when this turn ends, and acts at once";
+        BannerSub = WaveTakesPosition(_turnCount) ? "it lands when this turn ends, and takes positions" : "it lands when this turn ends, and acts at once";
     }
 
     /// ESCORT VIP LEASH: at the start of each player turn the fragile asset TAGS ALONG with the squad

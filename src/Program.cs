@@ -677,6 +677,9 @@ public static class Program
         string garrisonEnv = Environment.GetEnvironmentVariable("SIGHTLINE_GARRISON");
         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
         string alarmEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ASSETALARM");
+        // SIGHTLINE_SMALLASSET=0: on the 18x11 board that is quiet, and an ESCORT is played as one. SIGHTLINE_FIRSTWAVE=0: a DEFEND's first wave shoots as it lands (src/Game.SmallBoard.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLASSET") == "0") Game.SmallAsset = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FIRSTWAVE"), out int firstWave)) Game.FirstWave = firstWave;
         if (alarmEnv == "1") Game.AssetAlarm = true; else if (alarmEnv == "0") Game.AssetAlarm = false;
         // SIGHTLINE_ANSWERS=0/1: from mission 3 one or two pods fight by a rule of their own, and frags, scans and
         // barrels say that they are loud. SIGHTLINE_STATBUMP=1: hostiles grow with the mission number without the cap.
@@ -3189,6 +3192,7 @@ public static class Program
             ("SIGHTLINE_TOLDTEST", Game.ToldSelfTest),
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
+            ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),

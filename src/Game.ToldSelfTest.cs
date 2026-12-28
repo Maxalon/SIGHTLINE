@@ -95,7 +95,7 @@ public partial class Game
                     Must(w != null && (t == DefendTurns ? w.Value.say.Contains("LAST ROUND") : due == t ? w.Value is { now: true, say: var a } && a.StartsWith("WAVE LANDS") : due > 0 ? w.Value.say.Contains($"TURN {due} ENDS") && !w.Value.now : false), $"D: turn {t} says '{w?.say}', a wave is due as turn {due} ends");
                 }
                 Must(g.ZoneRule.Contains($"turn {DefendTurns} counts too") && g.ZoneRule.Contains("turns 3, 5, 7 end"), $"D: the objective's card: '{g.ZoneRule}'");
-                g._turnCount = 3; g.MaybeWaveTelegraph(); Must(g.BannerSub.Contains("acts at once"), $"D: the banner: '{g.BannerSub}'"); g.Objective = Objective.Eliminate; Must(g.WaveHud == null, "D: waves on ELIMINATE");
+                g._turnCount = 3; g.MaybeWaveTelegraph(); Must(g.BannerSub.Contains(FirstWave > 0 ? "takes positions" : "acts at once"), $"D: the first wave's banner: '{g.BannerSub}'"); g._turnCount = 5; g.MaybeWaveTelegraph(); Must(g.BannerSub.Contains("acts at once"), $"D: the banner: '{g.BannerSub}'"); g.Objective = Objective.Eliminate; Must(g.WaveHud == null, "D: waves on ELIMINATE");
             }
             // (E) the last shot while somebody could still be patched up
             {

@@ -39,7 +39,7 @@ public partial class Game
         : TaskRule ?? HuntRule;
 
     // ── the next wave ──
-    string WaveRule => $"Waves come in from the east edge as turns {string.Join(", ", Enumerable.Range(1, HoldLive ? HoldWaveLast : DefendTurns).Where(DefendWaveTurn).Take(3))}{(HoldLive ? " and so on" : "")} end, and act at once.";
+    string WaveRule => $"Waves come in from the east edge as turns {string.Join(", ", Enumerable.Range(1, HoldLive ? HoldWaveLast : DefendTurns).Where(DefendWaveTurn).Take(3))}{(HoldLive ? " and so on" : "")} end{(WaveTakesPosition(3) ? $". The first {(FirstWave == 1 ? "only takes" : FirstWave + " only take")} positions, the rest act" : ", and act")} at once.";
     /// The second line of the top bar on DEFEND, for as long as it is true: the banner of a wave is gone after a moment. Null on any other mission.
     public (string say, bool now)? WaveHud
     {
