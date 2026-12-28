@@ -83,7 +83,7 @@ public partial class Game
                 var b = Stage(seed, floors, Objective.Hack); if (alone) Alone(b); Settle(b); int n = 0;
                 for (guard = 0; guard < 16 && b.Phase == Phase.PlayerTurn; guard++)
                 {
-                    for (; n < log.Count && log[n].turn == b._turnCount; n++) { b.Selected = b.Players[log[n].who]; b.RecomputeMoveCost(); b.IssueMove(log[n].x, log[n].y); Settle(b); }
+                    for (; n < log.Count && log[n].turn == b._turnCount; n++) { var w = b.Selected = b.Players[log[n].who]; b.RecomputeMoveCost(); if (b.Grid.ReconstructPath(b._cameFrom, w.X, w.Y, log[n].x, log[n].y).Any(t => b.Dangers(b.Known())[t.x, t.y] != 0)) b.MoveCost = b.Grid.CostMap(w.X, w.Y, (x, y) => b.KnownOccupied(x, y, w) || b.Dangers(b.Known())[x, y] != 0, out b._cameFrom, w.MoveBudget, CanTraverse(w)); b.IssueMove(log[n].x, log[n].y); Settle(b); }
                     if (b._turnCount >= end) break;
                     b.EndPlayerTurn(); Settle(b);
                 }

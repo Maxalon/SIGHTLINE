@@ -401,11 +401,12 @@ public partial class Game
     {
         var p = PlanTo(who, goal, via, squad); p.Goal = goal; if (!MarchClose || p.No?.StartsWith(DangerName(Sleeper)) != true) return p;
         var k = Known(); var danger = Dangers(k); var moving = new HashSet<Unit>(who); moving.UnionWith(_orders.Keys);
+        if (!squad) moving.UnionWith(Players.Where(CanStepAside));
         var way = who.Select(u => Leg(u, goal, via, k, null, moving)).Where(l => l != null).OrderBy(l => l.Cost).FirstOrDefault(); if (way == null) return p;
         int end = way.Path.FindIndex(t => danger[t.x, t.y] != 0) - 1; while (end >= 0 && (Neck(k, way.Path[end].x, way.Path[end].y) || Standing(way.Path[end].x, way.Path[end].y, moving))) end--;
         if (end < 0 || way.Cum[end] < 4 || k.FloorAt(way.Path[end].x) != k.FloorAt(way.U.X)) return p;
         var near = PlanTo(who, way.Path[end], null, squad); if (near.No != null || near.Legs.All(l => l.Path.Count == 0)) return p;
-        near.Goal = way.Path[end]; near.But = "SHORT OF THE HOSTILE"; return near;
+        near.Goal = way.Path[end]; near.But ??= "SHORT OF THE HOSTILE"; return near;
     }
     MarchPlan PlanTo(List<Unit> who, (int x, int y) goal, (int x, int y, int ox, int oy)? via, bool squad)
     {
@@ -906,6 +907,13 @@ public partial class Game
             o.Acts = u.ActionsLeft; o.Moved = true; o.Left -= l.Cum[j];
             if (_anims.Count > 0) return true;
         }
+        // two in a passage, each on the other's way, and nobody has moved: one of them steps out of it
+        if (MarchClose && !_kept && !_orders.Values.Any(q => q.Moved))
+            foreach (var l in squad.Where(l => l.U.CanAct && l.Path.Count > 0))
+            {
+                var way = Crossed(l).ToHashSet();
+                if (squad.FirstOrDefault(q => q != l && q.U.CanAct && way.Contains((q.U.X, q.U.Y)) && !_madeWay.Contains(q.U)) is { } by && StepAside(k, danger, by.U, way, (_, _) => false)) return true;
+            }
         return false;
     }
 
@@ -921,20 +929,26 @@ public partial class Game
             if (by.Count == 0 || by.Any(p => !_orders.TryGetValue(p, out var o) || !o.Squad || Rank(p) < 2 || !p.CanAct || _madeWay.Contains(p))) continue;
             foreach (var u in by.AsEnumerable().Reverse())      // the one nearest the stair has the most room
             {
-                var cost = Grid.CostMap(u.X, u.Y, (x, y) => KnownOccupied(x, y, u) || danger[x, y] != 0, out var from, u.MoveBudget, CanTraverse(u), toll: (ax, ay, bx, by) => k.FloorAt(ax) != k.FloorAt(bx) || WireShown(ax, ay, bx, by) ? -1 : 0);
-                (int x, int y) to = (-1, -1); float best = 99999;
-                for (int x = 0; x < k.AW; x++) for (int y = 0; y < k.H; y++)
-                {
-                    if (cost[x, y] <= 0 || way.Contains((x, y)) || Gate(k, x, y) || Vision.At(x, y) == Vision.Unseen || next.Any(q => Rank(q.U) < Rank(u) && q.Path.Contains((x, y)))) continue;
-                    float v = cost[x, y] + (Neck(k, x, y) ? 3 : 0); if (v < best) (best, to) = (v, (x, y));
-                }
-                if (to.x < 0) continue;
-                Selected = u; (MoveCost, _cameFrom, _wireCost, _wireFrom, _roundCost) = (cost, from, null, null, null); _madeWay.Add(u);
-                IssueMove(to.x, to.y); var o = _orders[u]; o.Acts = u.ActionsLeft; o.Moved = true; o.LeftTo = (-1, -1);
-                if (_anims.Count > 0) return true;
+                if (StepAside(k, danger, u, way, (x, y) => next.Any(q => Rank(q.U) < Rank(u) && q.Path.Contains((x, y))))) return true;
             }
         }
         return false;
+    }
+
+    /// One action of `u` off this way, to the nearest tile that is not on it and not where others have to pass.
+    bool StepAside(Grid k, byte[,] danger, Unit u, HashSet<(int x, int y)> way, Func<int, int, bool> not)
+    {
+        var cost = Grid.CostMap(u.X, u.Y, (x, y) => KnownOccupied(x, y, u) || danger[x, y] != 0, out var from, u.MoveBudget, CanTraverse(u), toll: (ax, ay, bx, by) => k.FloorAt(ax) != k.FloorAt(bx) || WireShown(ax, ay, bx, by) ? -1 : 0);
+        (int x, int y) to = (-1, -1); float best = 99999;
+        for (int x = 0; x < k.AW; x++) for (int y = 0; y < k.H; y++)
+        {
+            if (cost[x, y] <= 0 || way.Contains((x, y)) || Gate(k, x, y) || Vision.At(x, y) == Vision.Unseen || not(x, y)) continue;
+            float v = cost[x, y] + (Neck(k, x, y) ? 3 : 0); if (v < best) (best, to) = (v, (x, y));
+        }
+        if (to.x < 0) return false;
+        Selected = u; (MoveCost, _cameFrom, _wireCost, _wireFrom, _roundCost) = (cost, from, null, null, null); _madeWay.Add(u);
+        IssueMove(to.x, to.y); var o = _orders[u]; o.Acts = u.ActionsLeft; o.Moved = true; o.LeftTo = (-1, -1);
+        return _anims.Count > 0;
     }
 
     /// Together at the goal, if not each on the tile it was given: nobody walks another turn for that.

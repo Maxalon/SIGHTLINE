@@ -48,6 +48,6 @@ public partial class Game
         if (who == null && quick) foreach (var e in _gone.Keys) if (!e.Alive) who = e;
         if (who == null) return null;
         if (!quick) { _aimedAt = null; _gone.Clear(); }
-        return $"{(view ? "THE VIEW" : who.Name)} {(_fellSeen.Contains(who) ? "IS DEAD" : view || who.Alive && Vision.Shows(who) ? "HAS MOVED" : "IS OUT OF SIGHT")}. CLICK AGAIN TO GO THERE";
+        return $"{(view ? "THE VIEW" : who.Name)} {(_fellSeen.Contains(who) ? "IS DEAD" : view || who.Alive && Vision.Shows(who) ? "HAS MOVED" : "IS OUT OF SIGHT")}{(_plan is { No: null } || MoveRefusal(x, y) == null ? KbCursor ? ". PRESS AGAIN TO GO THERE" : ". CLICK AGAIN TO GO THERE" : "")}";
     }
 }
