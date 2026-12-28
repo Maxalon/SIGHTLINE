@@ -72,7 +72,7 @@ public static class MissionState
     {
         (typeof(Game), "lever, set from the environment or by a test",
             "RerollForIntel ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
-            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchClear BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
+            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchClear BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
@@ -85,7 +85,7 @@ public static class MissionState
         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms PendingReserve RoofGuard _stuff _raised"),
         (typeof(Mission), "build telemetry",
             "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped TowersCleared TowersShut"),
-        (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four Lobby Roof RoofPad Helideck Vault Middles"),
+        (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four Lobby Roof RoofPad Helideck Vault Middles Grounds"),
         (typeof(Combat), "lever", "ReactFloor ArmorCap HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
         (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March FloorMarch OneAction"),
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
@@ -98,7 +98,7 @@ public static class MissionState
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
         (typeof(Heights), "lever", "Enabled OneFloor"),
-        (typeof(Storeys), "lever", "Enabled Act2 Tower Opening LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit FallKills RelayAtLadder BothGuarded GuardFellBack ThrowsNeedLine"),
+        (typeof(Storeys), "lever", "Enabled Act2 Tower Ground Opening LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit FallKills RelayAtLadder BothGuarded GuardFellBack ThrowsNeedLine"),
         (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
         (typeof(Wounds), "lever", "Stay Share HeatShare HpCap DownStays"),
         (typeof(Bosses), "lever", "Nerve Floor Whole Hold"),

@@ -63,6 +63,8 @@ public static partial class Mission
         /// How far it reaches past the house on the west and on the east, and on the north; and its raised ground (src/Mission.Roof.cs).
         public (int x, int y) Out;
         public string[] Raise;
+        /// A ground floor: the names of the first floors it goes with, '_' for a space.
+        public string Under = "";
     }
 
     static readonly Deck Lobby = new("LOBBY", 2, (8, 5), new[] {
@@ -88,7 +90,102 @@ public static partial class Mission
         "....oo....oo....",
         ".#............#.",
         "................" },
-        "3,3E+ 1,4S+ 12,3W+ 14,4S+ 0,6W+ 0,7W+ 15,6E+ 15,7E+ 7,10S+ 8,10S+ 6,0N+ 0,3Wo 15,3Eo 4,10So 11,10So");
+        "3,3E+ 1,4S+ 12,3W+ 14,4S+ 0,6W+ 0,7W+ 15,6E+ 15,7E+ 7,10S+ 8,10S+ 6,0N+ 0,3Wo 15,3Eo 4,10So 11,10So") { Under = "OFFICES VAULT" };
+
+    // The other ground floors (Run.MapRule 2, docs/TOWER.md section 20). Each asks for another way in. '=' is ground under the house and
+    // open to the street: no wall between the two. `Under`: the floors over it that it belongs to (GroundOf).
+    static readonly Deck[] Grounds =
+    {
+        // open on four sides, two rows of pillars and nothing else: seen from everywhere, crossed from pillar to pillar
+        new("PILLAR HALL", 3, (8, 5), Rep(11, "AAAAAAAAAAAAAAAA"), new[] {
+        "................",
+        "................",
+        "..#..#..#..#..#.",
+        "................",
+        ".o............o.",
+        "....o.#...#.o...",
+        "................",
+        "..#..#..#..#..#.",
+        "................",
+        "...oo......oo...",
+        "................" },
+        "0,4W. 0,5W. 15,4E. 15,5E. 7,10S. 8,10S. 4,0N+") { Under = "ATRIUM VAULT" },
+
+        // blind walls and one gate four tiles wide with crates behind it, or a small door and the long way round
+        new("LOADING DOCK", 0, (8, 5), Cat(Rep(2, "AAAAAAAAAAAAAAAA"), Rep(4, "BBBBBAAAAAAAAAAA"), Rep(5, "AAAAAAAAAAAAAAAA")), new[] {
+        "................",
+        "......##........",
+        ".o....##....##..",
+        ".o..........##..",
+        "...o....B.......",
+        ".......##..oo...",
+        "................",
+        "..##........##..",
+        "..##..oo....##..",
+        "......oo........",
+        "................" },
+        "8,10S. 9,10S. 10,10S. 11,10S. 0,8W+ 0,3W+ 4,4E+ 7,0N+ 15,2E+ 4,2Eo") { Under = "PLANT" },
+
+        // four shops with a door and a window each on the street, and an arcade behind them
+        new("SHOPFRONTS", 1, (8, 3), Cat(Rep(5, "AAAAAAAAAAAAAAAA"), Rep(6, "BBBBCCCCDDDDEEEE")), new[] {
+        "................",
+        "................",
+        "..o...##...o....",
+        "..o........o..o.",
+        "......oo........",
+        "................",
+        "................",
+        ".oo..oo..oo..oo.",
+        "................",
+        "...o...#...#...o",
+        "................" },
+        "1,10S+ 6,10S+ 9,10S+ 14,10S+ 0,10So 2,10So 5,10So 7,10So 8,10So 10,10So 13,10So 15,10So 2,5N+ 5,5N+ 10,5N+ 13,5N+ 7,8E. 0,2W+ 15,2E+") { Under = "OPEN_PLAN ATRIUM" },
+
+        // a corridor through the middle, shut rooms on both sides: doors and corners, nobody sees far
+        new("BACK ROOMS", 1, (7, 5), Cat(Rep(4, "BBBBBCCCCCAAAAAA"), Rep(2, "AAAAAAAAAAAAAAAA"), Rep(5, "DDDDDEEEEEEFFFFF")), new[] {
+        "................",
+        ".oo...o.....o...",
+        "......o.......o.",
+        "...o............",
+        "....o......o....",
+        ".........o......",
+        "................",
+        ".oo....#....oo..",
+        ".......o....o...",
+        "..#..o....o...#.",
+        "................" },
+        "0,4W+ 0,5W+ 15,5E+ 7,10S+ 2,0N+ 2,3S+ 7,3S+ 9,1E+ 2,6N+ 6,6N+ 13,6N+ 10,8E+ 4,8E.") { Under = "PLANT BROKEN_FLOOR VAULT" },
+
+        // two halves with one door between them and glass beside it: the stair is in the one, the ladder hangs outside the other
+        new("SPLIT LOBBY", 2, (11, 5), Rep(11, "AAAAAAAABBBBBBBB"), new[] {
+        "................",
+        "..o..........o..",
+        ".....o....#.....",
+        ".oo......o...#..",
+        ".....#..........",
+        "..............o.",
+        ".oo.....o....o..",
+        "....o.....#.....",
+        "................",
+        "..#...o.....oo..",
+        "................" },
+        "7,8E+ 7,2Eo 7,3Eo 7,5Eo 7,6Eo 0,5W+ 5,10S+ 2,0N+ 15,5E+ 10,10S+") { Under = "OFFICES OPEN_PLAN" },
+
+        // the house stands on columns: the front is street, and the rooms begin seven tiles in
+        new("COLONNADE", 2, (8, 3), Cat(Rep(7, "AAAAAAAAAAAAAAAA"), Rep(4, "================")), new[] {
+        "................",
+        "................",
+        "..o...##...o....",
+        "..o............o",
+        "....o.....oo....",
+        ".o....o.......o.",
+        "................",
+        "................",
+        ".....o.....o....",
+        ".#..#..#..#..#..",
+        "................" },
+        "3,6S+ 8,6S+ 12,6S+ 5,6So 6,6So 10,6So 0,3W+ 15,3E+ 5,0N+") { Under = "OFFICES BROKEN_FLOOR" },
+    };
 
     static readonly Deck Roof = new("ROOF", 0, (9, 5), new[] {
         "rrrrrrrrrrrrrrrr",
@@ -287,7 +384,7 @@ public static partial class Mission
     /// What is wrong with the decks as they are written. For TOWERTEST.
     public static IEnumerable<string> DeckTrouble()
     {
-        foreach (var d in Middles.Append(Lobby).Append(Vault).Append(Roof).Append(RoofPad).Append(Helideck))
+        foreach (var d in Middles.Concat(Grounds).Append(Lobby).Append(Vault).Append(Roof).Append(RoofPad).Append(Helideck))
         {
             int w = TowerW + 2 * d.Out.x, h = TowerD + d.Out.y;
             if (d.Rooms.Length != h || d.Stuff.Length != h || d.Raise is { } up && up.Length != h || d.Rooms.Concat(d.Stuff).Concat(d.Raise ?? d.Stuff).Any(r => r.Length != w)) yield return $"{d.Name} is not {w}x{h}";
@@ -297,8 +394,25 @@ public static partial class Mission
     static bool Holed(Deck d) => d.Rooms.Any(r => r.Contains('~') || r.Contains(':'));
 
     static int TowerKey(int seed, int mission, bool redeploy) => (int)(Util.Hash3(seed, mission, redeploy ? 0x70B : 0x70A) & 0x7fffffff);
-    static List<Deck> TowerDecks(int seed, int mission, Objective obj, int n, bool redeploy, int rule) =>
-        Decks(TowerKey(seed, mission, redeploy), n, mission >= Run.MaxMissions, obj is not (Objective.Eliminate or Objective.Decapitate), rule > 0 ? DealtDecks(seed, mission, n, redeploy) : null);
+    static List<Deck> TowerDecks(int seed, int mission, Objective obj, int n, bool redeploy, int rule)
+    {
+        var all = Decks(TowerKey(seed, mission, redeploy), n, mission >= Run.MaxMissions, obj is not (Objective.Eliminate or Objective.Decapitate), rule > 0 ? DealtDecks(seed, mission, n, redeploy) : null);
+        if (mission >= Run.MaxMissions) return all;
+        if (Storeys.Ground >= 0 && Storeys.Ground <= Grounds.Length) all[0] = Grounds.Append(Lobby).ElementAt(Storeys.Ground);
+        else if (rule > 1) all[0] = GroundOf(seed, mission, redeploy ? TowerDecks(seed, mission, obj, n, false, rule)[1] : all[1], redeploy);
+        return all;
+    }
+    public static string[] GroundNames => Grounds.Append(Lobby).Select(d => d.Name).ToArray();
+    /// The ground floor under Run.MapRule 2. The campaign shuffles the seven once and every mission has two of them to choose from, the
+    /// next two: three missions in a row share none. It takes the one that belongs under its first floor; a second try gets the other one,
+    /// whatever stands over it. The finale keeps the LOBBY.
+    static Deck GroundOf(int seed, int mission, Deck first, bool redeploy)
+    {
+        var seven = Grounds.Append(Lobby).Select((d, i) => (d, h: Util.Hash3(seed, 0x6D0, i))).OrderBy(p => p.h).Select(p => p.d).ToList();
+        Deck a = seven[2 * mission % seven.Count], b = seven[(2 * mission + 1) % seven.Count];
+        bool Fits(Deck d) => d.Under.Split(' ').Contains(first.Name.Replace(' ', '_'));
+        return (Fits(b) && !Fits(a)) != redeploy ? b : a;
+    }
     /// The ordinary floors of a building under Run.MapRule 1. The campaign shuffles the five once, and every mission starts two further
     /// on, so the next building has other ones and mostly shares none; a second try starts one further on. Of the two with a
     /// hole that a building of three floors may have, mission 2 gets the one that neither mission 1 had nor mission 3 will have.
@@ -379,12 +493,12 @@ public static partial class Mission
         var kinds = new Dictionary<(bool v, int x, int y), EdgeKind>();       // unflipped, between (x-1,y)|(x,y) or (x,y-1)|(x,y)
         void Wall(bool v, int x, int y, char a, char b)
         {
-            if (a == b || !Solid(a) && !Solid(b) || a is 'r' or 'p' && b is 'r' or 'p') return;
+            if (a == b || !Solid(a) && !Solid(b) || a is 'r' or 'p' && b is 'r' or 'p' || a is '=' or ' ' && b is '=' or ' ') return;
             EdgeKind k = a == '!' || b == '!' ? EdgeKind.High
                 : a == '~' || b == '~' ? EdgeKind.Low
                 : a == ':' || b == ':' ? EdgeKind.None
                 : char.IsUpper(a) || char.IsUpper(b) ? EdgeKind.High : EdgeKind.Low;
-            bool front = a == ' ' || b == ' ';
+            bool front = a is ' ' or '=' || b is ' ' or '=';
             if (k == EdgeKind.High && front && a != 'S' && b != 'S' && a != 'U' && b != 'U'
                 && ((v ? y : x) + (int)(Util.Hash3(key, f, v ? 1 : 2) & 3)) % 4 < d.Glass) k = EdgeKind.Low;
             kinds[(v, x, y)] = k;
@@ -413,7 +527,8 @@ public static partial class Mission
             {
                 if (k is not (EdgeKind.Door or EdgeKind.None)) continue;
                 var a = v ? (x: x - 1, y) : (x, y: y - 1); var b = (x, y);
-                bool ia = Solid(R(a.x, a.y)), ib = Solid(R(b.x, b.y)); if (ia == ib) continue;
+                static bool House(char c) => Solid(c) && c != '=';                    // open ground under the house is street: its ways in are the doors behind it
+                bool ia = House(R(a.x, a.y)), ib = House(R(b.x, b.y)); if (ia == ib) continue;
                 var (i, u) = ia ? (a, b) : (b, a);
                 s.Doors.Add((x0 + Fx(i.x), y0 + i.y, x0 + (flip ? w - 1 - u.x : u.x), y0 + u.y));
             }

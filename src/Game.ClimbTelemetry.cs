@@ -18,6 +18,8 @@ public partial class Game
         public string Start = "";
         public bool Begun, Busy, Entered; public int Task = -1;
         public readonly SortedSet<int> Trod = new(), Held = new(), Fought = new();
+        public readonly List<string> Tail = new();           // the turns with one hostile left (LastOneNote)
+        public string TailWho = "";
     }
 
     bool ClimbBusy() => Players.Any(p => p.Alive && !p.Downed && !p.IsVip && Enemies.Any(e => e.Alive && CanTarget(p, e)))
@@ -28,8 +30,21 @@ public partial class Game
         if (!FightOn || MainSite is not { Tower: true }) return;
         var c = _ft.Climb;
         if (!c.Begun) c.Start = string.Join(",", Enemies.Where(e => e.PodId >= 0).GroupBy(e => e.PodId).Select(g => $"{Job(g.Key).ToString()[0]}{Grid.FloorAt(g.First().X)}x{g.Count()}"));
-        c.Begun = true; c.Busy = ClimbBusy();
+        c.Begun = true; c.Busy = ClimbBusy(); LastOneNote();
     }
+    /// A player turn begins with one hostile left: b broken, h hurt and falling back, a awake, d unaware; capital when somebody can shoot
+    /// it from where they stand; then its floor and how many moves the nearest soldier is from it (9: more).
+    void LastOneNote()
+    {
+        if (Enemies.Count < 2 || Enemies.Count(e => e.Alive) != 1) return;
+        var e = Enemies.First(e => e.Alive); var men = Players.Where(p => p.Alive && !p.Downed && !p.IsVip).ToList(); if (men.Count == 0) return;
+        var walk = Grid.CostMap(e.X, e.Y, null, out _, 99999, toward: true);
+        char k = e.Routed > 0 ? 'b' : !e.Active ? 'd' : e.Hp <= Math.Max(1, e.MaxHp * 3 / 10) ? 'h' : 'a';
+        if (men.Any(p => CanTarget(p, e))) k = char.ToUpperInvariant(k);
+        _ft.Climb.TailWho = e.Cls; _ft.Climb.Tail.Add($"{k}{Grid.FloorAt(e.X)}{Math.Min(9, men.Min(p => walk[p.X, p.Y] < 0 ? 99 : (walk[p.X, p.Y] + p.MoveBudget - 1) / Math.Max(1, p.MoveBudget)))}");
+    }
+    /// The floors nobody of the squad ever saw a quarter of.
+    string UnseenFloors() => !Vision.Enabled || MainSite is not { Tower: true } t ? "?" : string.Concat(t.Floors.Select((s, f) => (s, f)).Where(q => q.s.Tiles.Count(a => Vision.At(a.x, a.y) != Vision.Unseen) * 4 < q.s.Tiles.Count).Select(q => q.f)) is { Length: > 0 } u ? u : "-";
     void ClimbClose()
     {
         if (!FightOn || !_ft.Climb.Begun) return;
@@ -41,5 +56,6 @@ public partial class Game
         c.Turns.Append(busy ? 'c' : !c.Entered ? 's' : walks ? 'w' : 'q'); c.Lead.Append(men.Max(p => Grid.FloorAt(p.X)));
         if (c.Task < 0 && (EvacOpen || Objective == Objective.Steal && !LootOnGround || Vip != null && !CaptiveLocked)) c.Task = c.Turns.Length;
     }
-    string ClimbLine() => !_ft.Climb.Begun ? "" : $"\nCLIMB floors {MainSite?.Floors.Count() ?? 0} obj {Objective} pods {_ft.Climb.Start} turns {_ft.Climb.Turns} lead {_ft.Climb.Lead} task {_ft.Climb.Task} trod {string.Concat(_ft.Climb.Trod)} held {string.Concat(_ft.Climb.Held)} fought {(_ft.Climb.Fought.Count > 0 ? string.Concat(_ft.Climb.Fought) : "-")} men {Players.Count(p => p.Alive && !p.IsVip)}";
+    string ClimbLine() => !_ft.Climb.Begun ? "" : $"\nCLIMB floors {MainSite?.Floors.Count() ?? 0} obj {Objective} pods {_ft.Climb.Start} turns {_ft.Climb.Turns} lead {_ft.Climb.Lead} task {_ft.Climb.Task} trod {string.Concat(_ft.Climb.Trod)} held {string.Concat(_ft.Climb.Held)} fought {(_ft.Climb.Fought.Count > 0 ? string.Concat(_ft.Climb.Fought) : "-")} men {Players.Count(p => p.Alive && !p.IsVip)}"
+        + $" unseen {UnseenFloors()} field {(Enemies.All(e => !e.Alive) ? 1 : 0)} done {(Objective is Objective.Eliminate or Objective.Decapitate || EvacOpen || TaskExtractRules && TaskDone ? 1 : 0)} ground {MainSite?.Name.Replace(' ', '_')} last {(_ft.Climb.Tail.Count > 0 ? _ft.Climb.TailWho + ":" + string.Join(",", _ft.Climb.Tail) : "-")}";
 }

@@ -1061,7 +1061,7 @@ public static partial class SaveGame
         if (dto.MapSeed != 0)
         {
             r.MapSeed = dto.MapSeed;
-            r.MapRule = Math.Clamp(dto.MapRule, 0, 1);      // append-only: every older save is 0, the maps of before
+            r.MapRule = Math.Clamp(dto.MapRule, 0, 2);      // append-only: every older save is 0, the maps of before
             r.GenerateMap(dto.MapSeed);
             r.MapPos = (dto.MapPos >= 0 && dto.MapPos < r.Map.Count) ? dto.MapPos : 0;
             // P13 — THE TWO HALVES OF "WHERE AM I" MUST AGREE.
@@ -1574,6 +1574,10 @@ public static partial class SaveGame
         (1, 1,       0xB5042027u),
         (1, 424242,  0xCC02FA36u),
         (1, 31337,   0xE54C0723u),
+        // Run.MapRule 2: the map of rule 1, other ground floors in act 2 (TowerFingerprint)
+        (2, 1,       0xB5042027u),
+        (2, 424242,  0xCC02FA36u),
+        (2, 31337,   0xE54C0723u),
     };
 
     /// The buildings of act 2 under a rule: a mission saved in one is built again from the seed.
@@ -1605,7 +1609,7 @@ public static partial class SaveGame
 
     static void MapShapeFails(List<string> fails)
     {
-        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu) })
+        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu) })
             if (TowerFingerprint(rule) is var towers && towers != golden) fails.Add($"towerShape:rule{rule} (golden 0x{golden:X8}, actual 0x{towers:X8})");
         foreach (var (rule, seed, golden) in PersistedGenerators)
         {

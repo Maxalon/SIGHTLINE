@@ -605,6 +605,8 @@ public static class Program
         // SIGHTLINE_LASTLOOK=0: in a tower the last hostiles stand at their posts until they are found (src/Game.LastLook.cs).
         // SIGHTLINE_BOTCLIMB=0: the scouting bot of before, who circles the lower floors.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTLOOK") == "0") Game.LastLook = false;
+        // SIGHTLINE_LASTCOMES=0: the last hostile of a tower runs when it breaks and keeps its distance like any of its class.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTCOMES") == "0") Game.LastComes = false;
         // SIGHTLINE_EARLYLOOK=0: from four floors up only the last ones come, as in the lower buildings. (docs/TOWER.md section 16)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EARLYLOOK") == "0") Game.EarlyLook = false;
         // SIGHTLINE_LOOKAROUND=0: whoever comes looking in a tower walks the same round from floor to floor for ever, past a squad in a corner.
@@ -618,6 +620,7 @@ public static class Program
         // SIGHTLINE_ACT2OPENING=0: act 2's first two missions on act 1's small board, not in a building of three floors.
         Storeys.Opening = Environment.GetEnvironmentVariable("SIGHTLINE_ACT2OPENING") != "0";
         Storeys.Tower = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TOWER"), out int towerFloors) && towerFloors > 0 ? towerFloors : 0;
+        Storeys.Ground = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_GROUND"), out int groundPlan) ? groundPlan : -1;
         // Inside a tower only. SIGHTLINE_TOWERLADDER=0: the fire ladder crosses the whole front on every floor. SIGHTLINE_TOWERPODS=0:
         // the pods stand where they stood before 2026-12-25.
         Storeys.LongLadder = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERLADDER") != "0";
@@ -760,6 +763,8 @@ public static class Program
         else if (forkPricesEnv == "1") Run.SetForkPrices(true);
         // SIGHTLINE_MAPRULE=0 : new campaigns get the maps and act 2 buildings of before Run.MapRule 1 (src/Run.MapRule.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MAPRULE") == "0") Run.NewMapRule = 0;
+        // SIGHTLINE_GROUNDS=0 : new campaigns of act 2 have the one LOBBY under every building (Run.MapRule 1, docs/TOWER.md section 20).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_GROUNDS") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 1);
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK
         // PAYS, which P21 named and could not cover. =1 restores the pre-milestone-5 ORDERING of
         // the SUPPLY/RECON card's full squad heal: it lands BEFORE Run.DebriefSurvivors' fresh-wound

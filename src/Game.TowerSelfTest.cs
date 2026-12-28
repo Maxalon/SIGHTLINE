@@ -67,14 +67,14 @@ public partial class Game
                 if (seed == 0) TowerPicture(g, at, Fail);
             }
             string climb = TowerClimb(Fail);
-            if (decks.Count != 8) Fail($"only {decks.Count} different floors are ever built");
+            if (decks.Count != (Run.NewMapRule > 1 ? 8 + Mission.GroundNames.Length - 1 : 8)) Fail($"only {decks.Count} different floors are ever built");
             if (sees == 0) Fail("vacuous: nobody ever sees somebody on another floor"); if (falls == 0) Fail("vacuous: no edge to fall two floors from");
             if (feet == 0 || lined == 0) Fail($"vacuous: {feet} ladder feet, {lined} towers where two holes line up");
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");
             if (Mission.TowersShut > shut) Fail($"{Mission.TowersShut - shut} towers could not be opened up");
             if ((Mission.TowersCleared - cleared) * 20 > boards) Fail($"{Mission.TowersCleared - cleared} floors had to be cleared on {boards} boards");
-            string force = TowerForce(Fail), wire = TowerWire(Fail), twins = OnOldMaps(() => TowerTwins(Fail)) + ", " + DealtTwins(5000, 24, true, Fail), roof = RoofTests(Fail), open = OpeningTests(Fail), look = OnOldMaps(() => LastLookTests(Fail)) + ", " + LookAroundTests(Fail), edgeTests = FallTests(Fail);
-            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {lined} towers with two holes in line, {falls} deep edges, {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {force}, {twins}, {roof}, {edgeTests}"; note += ", " + climb + "; " + open + "; " + look;
+            string force = TowerForce(Fail), wire = TowerWire(Fail), twins = OnOldMaps(() => TowerTwins(Fail)) + ", " + DealtTwins(5000, 24, true, Fail), roof = RoofTests(Fail), open = OpeningTests(Fail), look = OnOldMaps(() => LastLookTests(Fail)) + ", " + LookAroundTests(Fail), edgeTests = FallTests(Fail), ground = GroundTests(Fail) + "; " + LastOneTests(Fail);
+            note = $"{boards} towers, {decks.Count} decks, {above * 100 / Math.Max(1, guards)}% of the force upstairs on {held.Count} floors, {Mission.TowersCleared - cleared} cleared, {sees} lines between floors, {lined} towers with two holes in line, {falls} deep edges, {ground}; {ms / Math.Max(1, boards):0} ms a tower (worst {worst:0}), {flatMs / Math.Max(1, boards):0} ms the same mission without one; {wire}, {force}, {twins}, {roof}, {edgeTests}"; note += ", " + climb + "; " + open + "; " + look;
         }
         catch (Exception e) { Fail($"threw: {e}"); }
         finally { Heights.OneFloor = top0; Storeys.Act2 = act0; Storeys.Tower = tower0; Vision.Enabled = scan0; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); View3D.FloorPin = -1; View3D.ForgetFloors(); }
