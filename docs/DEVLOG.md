@@ -21763,3 +21763,32 @@ Mid-bosses with 5 and 8 HP more, paired against today's, fresh slots 670000, n 1
 | act 2 heat 4 focus | 43.8 | 41.9 | 42.5 | |
 
 Both cost 2.6 +-2.3 points over all, and by the cells the weaker squads look to pay most of it, while a good squad still shoots the boss before it does anything half the time. What is soft about it is that it gets 1.5 to 2.4 turns; HP buys a third of a turn. If it is to matter to a good squad it has to act earlier, not last longer: an answer when its pod wakes, say. Not built; the hand play of act 2 comes first.
+
+## ACT 2 BY HAND (2026-12-28, build `0c5848fd`)
+
+Mouse and keys, scan layer and post-FX on, STANDARD, a fresh draft clicked in from the title after somebody else's won act 1. Heat 0, from mission 5 on heat 1 (event relic). Went for WATCH on purpose. One strong run by somebody who knows the game, not a win rate; turns partly estimated.
+
+**Won at the first try:** 9 missions and an event, 50 kills, nobody lost, 41 HP and 2 downs in about 102 turns. In M1, M2 and M6 no hostile fired a shot.
+
+| M | kind | turns | quiet | HP lost | downs |
+|---|---|---|---|---|---|
+| 1 | ELIMINATE, 3 floors | 7 | 3 | 0 | 0 |
+| 2 | SABOTAGE, 3 floors | 7 | 4 | 0 | 0 |
+| 3 | ELITE DECAPITATE, tower 4, BREAKER | 5 | 3 | 2 | 0 |
+| 4 | RESCUE, tower 5 | 14 | 7 | 0 | 0 |
+| 6 | RESCUE, tower 6 | 13 | 8 | 0 | 0 |
+| 7 | ELITE SABOTAGE, tower 5, WARDEN | 17 | 8 | 17 | 1 |
+| 8 | ELIMINATE, tower 6 | 13 | 6 | 2 | 0 |
+| 9 | HACK, tower 6, BREAKER | 15 | 5 | 15 | 1 |
+| 10 | FINALE, SIEGELORD, tower 5 | 11 | 3 | 5 | 0 |
+
+**What it says**
+- **MASTER is too much, too early.** Two after M4, five of six before the finale; WATCH MASTERs hit at 94 to 99% for 9 to 19. Shield walls, aid stations and mid-bosses stop mattering, and for the last two missions every card says "no gain past MASTER".
+- **Mid-bosses do not hold.** WARDEN died in one turn without a shot, BREAKER lived one enemy turn, the other BREAKER was shot from the street three floors below and never came down.
+- **The finale is the best fight of the run, because of the ward:** it stops the damage in phases, and somebody has to stay below for the relays. It makes a boss last where HP does not.
+- **A march to another floor sends the nearest first,** also the sniper, the medic or an unarmed captive; the pointman rule holds on one floor only (`Game.March.cs`, `PlanMarch`). It led to one of the two downs.
+- **Texts that mislead:** SCAN PULSE says silent and is loud; MARK gives the squad away and does not say so; UNAWARE OF YOU over a pod that is on ALERT; a boss's "never below 3" and hits for 2 (its raw roll can be 2); X IS IN THE WAY names the wrong one.
+- **Boring:** the same ground floor in most towers, hunting one broken PORTER for four turns, and FIELD CLEARED ending three missions with upper floors never seen.
+- **Good:** overwatch traps where they will search, scan and trap, the unseen climb, SCYTHE's preview, LIVE WIRE's small choice, two ways a soldier can go that both matter (DIG IN or SWEEP, SCAN PULSE or SURGE).
+
+Not played: DEFEND, STEAL, ESCORT, the SPYMASTER and WARLORD, a loss, higher heat.
