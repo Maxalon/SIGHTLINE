@@ -220,6 +220,7 @@ public partial class Game
                 foreach (var e in Enemies.Where(e => !e.IsBoss && e.Weapon.MaxRange > 5).GroupBy(e => e.PodId).OrderByDescending(p => p.Count()).First().Take(2)) foreach (var (x, y) in StageNear(c, 4, 60, map)) { StagePut(e, x, y); e.Alert = AlertLevel.Alert; if (CanTarget(squad[0], e) && CanTarget(e, squad[0])) break; }
                 View3D.Observe(this); RefreshContacts();
                 _stageHover = Enemies.Where(e => e.Alive).OrderByDescending(e => MateAnswers(squad[0], e)).First(); break;
+            case "matekill": _stageHover.Hp = 4; break;      // after mates: a shot that can kill, so the card says what it costs
             case "fragpays":   // after mates: the same with a frag in hand that can kill
                 _stageHover.Hp = 4; squad[0].Grenades = 1; BriefLines = null; _stageTile = (_stageHover.X, _stageHover.Y); _stageArm = squad[0]; _stageVerb = "grenade"; break;
             case "stays": case "goes":     // one was left out of WHOLE SQUAD, seen before and after it is picked again

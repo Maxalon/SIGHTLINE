@@ -53,6 +53,20 @@ public partial class Game
             Scene(); man.Alive = false; var far = Man("RANGER", 5, 5, Team.Player, 90); man = far; Hit(a); Is(Shots() == 1 && far.Hp < 90, "nobody shoots at the one who stands");
             // the gun of anybody counts as fired, not a boss's alone
             Scene(); g.Enqueue(new ShotAnim(b, man, new ShotResult()), Team.Enemy); Play(); Is(b.HasFired, "its own shot does not count"); int had = Shots(); Hit(a); Is(Shots() == had, "it fired in its turn and answers all the same");
+            // ── the card asks first whether the shot can kill, a crit included ──
+            {
+                int silent = 0, spoke = 0, byCrit = 0;
+                foreach (int armor in new[] { 0, 2 }) for (int hp = 1; hp <= 14; hp++)
+                {
+                    Scene(); a.Hp = a.MaxHp = hp; a.Armor = armor; var o = Combat.ComputeOdds(g.Grid, man, a); bool told = g.MateAnswers(man, a, o);
+                    int most = 0, plain = 0; Util.Reseed(9800 + hp); for (int n = 0; n < 1500; n++) { var r = Combat.Resolve(g.Grid, man, a); if (r.Hit) { most = Math.Max(most, r.Damage); if (!r.Crit) plain = Math.Max(plain, r.Damage); } }
+                    Is(told == (most >= hp), $"card, {hp} HP, armor {armor}: says {told}, the best of 1500 shots does {most}"); if (told) spoke++; else silent++; if (told && plain < hp) byCrit++;
+                }
+                Is(silent > 0 && spoke > 0 && byCrit > 0, $"card, vacuous: {spoke} said, {silent} silent, {byCrit} by a crit alone");
+                Scene(); a.Hp = a.MaxHp = 60; g.Selected = man; (g.HoverX, g.HoverY) = (a.X, a.Y); g.HoverOdds = Combat.ComputeOdds(g.Grid, man, a); g.ShowOdds = true;
+                bool Drawn() { var ink = new List<(string, System.Numerics.Vector2, float, float, Raylib_cs.Color, bool)>(); var was = Cfg.TextSink; Cfg.TextSink = ink; Hud.TooltipFull = true; try { Hud.DebugDrawTooltip(g); } finally { Cfg.TextSink = was; Hud.TooltipFull = false; } return ink.Any(t => t.Item1.Contains(AnswerSays)); }
+                Is(!Drawn(), "the card of a shot that cannot kill speaks of an answer"); a.Hp = 1; Is(Drawn(), "the card of a shot that kills says nothing");
+            }
             // ── a frag in hand (ArmedAnswer): it says so when it can kill and somebody would answer, and what it says is what happens ──
             string Frag(int hp, Action set = null)
             {

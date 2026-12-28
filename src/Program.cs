@@ -270,6 +270,7 @@ public static class Program
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RALLYWARN") == "0") Game.RallyWarns = false;     // they are told and act in one turn
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_PATROLAPART") == "0") Game.PatrolApart = false;    // patrols walk in the order of the list, through a mate who has just stopped (Game.Patrol.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WATCHWAKES") == "0") Game.WatchWakes = false;    // a watch that shoots at a sleeping pod does not wake it (Game.OnUnitEnteredTile)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_NEST") == "0") Unit.NestStays = false;           // a SENTRY creeps a tile an action
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
@@ -902,8 +903,9 @@ public static class Program
         // MoveStepAnim ACTIVATION asserting the destination tile is empty-or-self, and (b) a
         // per-frame sweep for two living units sharing a tile (episode-counted, with the longest
         // episode's duration). PASS requires BOTH at zero over a non-vacuous sample.
-        // SIGHTLINE_STACKTEST=2 widens the same sweep to FULL campaigns under BOTH the dumb
-        // smoke bot and the competent one (the QA-scale measurement; several minutes).
+        // SIGHTLINE_STACKTEST=2 (the sweep's --full, 20 s) widens it to FULL campaigns under BOTH the dumb
+        // smoke bot and the competent one, and plays 32 more on the player's own boards, towers included.
+        // SIGHTLINE_STACKFROM=<first seed> for other ones.
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STACKTEST"), out int stackMode) && stackMode > 0)
         {
             StackTest(stackMode >= 2);
@@ -1567,7 +1569,7 @@ public static class Program
             Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
             Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "decaltest");
             LoadGameFonts();
-            Display.Init(true);    // leg (G) needs a REAL render target to nest the bake inside
+            Display.Init(true, settings: false);    // leg (G) needs a REAL render target to nest the bake inside
             Console.WriteLine(View3D.DecalSelfTest());
             Raylib.CloseWindow();
             return;
@@ -2546,7 +2548,7 @@ public static class Program
         var ansShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERSHOT")?.Split(':') : null;
         int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
         if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
-        if (synShot?[0] is "perk" or "spec" or "fork" or "medfork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line"), synShot.Contains("half"), synShot.Contains("hold")); synShot = null; }
+        if (synShot?[0] is "perk" or "spec" or "fork" or "medfork" or "grdfork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line"), synShot.Contains("half"), synShot.Contains("hold")); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();
@@ -3565,15 +3567,18 @@ public static class Program
         // one leg = the first mission of a campaign pinned to (objective, heat), dumb autopilot
         // (the reveal-scatter path is policy-independent, and the dumb bot blunders into pods
         // more often, which is exactly the trigger we want to sample).
-        void Leg(Objective obj, int heat, int slot, bool smart)
+        // curve: the boards of the player's campaign instead of 18x11 throughout; act2: with towers.
+        int from = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STACKFROM"), out int f0) ? f0 : 70000;
+        void Leg(Objective? obj, int heat, int slot, bool smart, bool curve = false, bool act2 = false)
         {
             Environment.SetEnvironmentVariable("SIGHTLINE_HEAT", heat.ToString());
-            Util.Reseed(70000 + slot);
+            int seed = from + slot; Util.Reseed(seed);
+            Game.BoardCurve = curve; Storeys.Act2 = act2; Cfg.SetBoard(Cfg.HomeW, Cfg.HomeH, Cfg.HomeTile);
             var game = new Game { NoPersist = true, AutoPlay = true, SmartPlay = smart, ForcedObjective = obj };
             game.StartMission(1);
             int frame = 0;
             int legCap = wide ? 20000 : 6000;
-            int missionsThisLeg = 0;
+            int missionsThisLeg = 0; var was = new System.Collections.Generic.Dictionary<Unit, (int, int)>();
             while (!Raylib.WindowShouldClose())
             {
                 game.Update(1f / 60f);
@@ -3594,12 +3599,18 @@ public static class Program
                 foreach (var k in seenThisFrame)
                 {
                     if (openEpisodes.TryGetValue(k, out int n)) openEpisodes[k] = n + 1;
-                    else { openEpisodes[k] = 1; episodes++; }
+                    else
+                    {
+                        openEpisodes[k] = 1; episodes++;
+                        if (examples.Count < 12) examples.Add($"{k} {(curve ? "big board" : "18x11")}{(act2 ? " act 2" : "")} mission {game.RunState?.Mission} turn {game.Turn} {game.Phase} under {game.ActiveAnim?.GetType().Name ?? "no anim"}, seed {seed}, {(smart ? "smart" : "dumb")} :: "
+                            + string.Join(" ; ", all.Where(a => all.Any(b => b != a && b.X == a.X && b.Y == a.Y)).Select(a => $"{a.Team} {a.Cls}{(a.IsVip ? " (asset)" : "")}{(a.Downed ? " down" : "")} hp {a.Hp} came from {(was.TryGetValue(a, out var w) ? w.ToString() : "nowhere")}")));
+                    }
                 }
                 var stale = new System.Collections.Generic.List<string>();
                 foreach (var kv in openEpisodes)
                     if (!seenThisFrame.Contains(kv.Key)) { if (kv.Value > longestFrames) longestFrames = kv.Value; stale.Add(kv.Key); }
-                foreach (var k in stale) openEpisodes.Remove(k);
+                foreach (var k in stale) { if (examples.Count < 24) examples.Add($"  {k} lasted {openEpisodes[k]} frames"); openEpisodes.Remove(k); }
+                was.Clear(); foreach (var a in all) was[a] = (a.X, a.Y);
 
                 frame++;
                 if (game.Phase == Phase.Lose || game.Phase == Phase.Win) break;
@@ -3625,6 +3636,12 @@ public static class Program
                     if (Raylib.WindowShouldClose()) break;
                     Leg(o, heat, s2++, smart);
                 }
+        if (wide)       // the game as it is played: its own objectives on its own boards
+            foreach (bool act2 in new[] { false, true })
+                foreach (bool smart in new[] { false, true })
+                    for (int i = 0; i < 8; i++)
+                        if (!Raylib.WindowShouldClose()) Leg(null, i % 2 * 2, s2++, smart, true, act2);
+        Game.BoardCurve = false; Storeys.Act2 = false; Cfg.SetBoard(Cfg.HomeW, Cfg.HomeH, Cfg.HomeTile);
 
         MoveStepAnim.StackProbe = null;
         Util.Reseed(0);
@@ -3910,7 +3927,7 @@ public static class Program
             Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, "contrasttest");
             Raylib.SetExitKey(KeyboardKey.Null);
             LoadGameFonts();
-            Display.Init(true);
+            Display.Init(true, settings: false);
             Display.PostFX = true;
             Raylib.SetTargetFPS(0);
 

@@ -110,13 +110,13 @@ public partial class Game
         var fails = new List<string>();
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, lever = Mission.Garrisons, vis0 = Vision.Enabled;
         int boards = 0, sameForce = 0, held = 0, holdable = 0, guards = 0, inside = 0, covered = 0, stacked = 0, close = 0;
-        double depthWas = 0, depth = 0; int deep = 0; int captives = 0, tipped = 0, lit = 0; int patrols = 0, link = 0, strayed = 0, reacts = 0, came = 0, walkedOff = 0;
+        double depthWas = 0, depth = 0; int deep = 0; var byPods = new double[3]; var nPods = new int[3]; int captives = 0, tipped = 0, lit = 0; int patrols = 0, link = 0, strayed = 0, reacts = 0, came = 0, walkedOff = 0;
         try
         {
             BoardCurve = true;
             void Walk(Game g) { g._patrolled = false; g.PatrolStep(); while (g._anims.Count > 0) { var a = (MoveStepAnim)g._anims[0]; g._anims.RemoveAt(0); a.Unit.X = a.Tx; a.Unit.Y = a.Ty; a.Unit.SyncPos(); } g.PatrolStep(); }
             string Force(Game g) => string.Join(",", g.Enemies.Select(e => e.Cls + e.MaxHp + "/" + e.PodId));
-            for (int seed = 0; seed < 90; seed++)       // cover 0.909 +- 0.003 and depth 0.363 +- 0.003 on these; 30 seeds failed one time in two
+            for (int seed = 0; seed < 90; seed++)       // cover 0.909 +- 0.003 on these; 30 seeds failed one time in two
                 foreach (var obj in RoomTestObjectives)
                     for (int m = 3; m <= Run.MaxMissions; m += 2)
                     {
@@ -125,7 +125,7 @@ public partial class Game
                         Mission.Garrisons = lever; var g = StageBoard(k, m, obj, seed % 3 * 4);
                         boards++; if (Force(g) == was) sameForce++;
                         double Span(Game q) => (q.Enemies.Max(e => Atlas.X(e.X)) - q.Enemies.Min(e => Atlas.X(e.X))) / (double)q.Grid.W;
-                        if (Mission.AppliedDeploy != Mission.DeployEnvelop) { deep++; depthWas += Span(old); depth += Span(g); }
+                        if (Mission.AppliedDeploy != Mission.DeployEnvelop) { deep++; depthWas += Span(old); depth += Span(g); int pods = g.Enemies.Select(e => e.PodId).Distinct().Count(); if (pods >= 2) { byPods[Math.Min(pods, 4) - 2] += Span(g); nPods[Math.Min(pods, 4) - 2]++; } }
                         if (g.Enemies.Select(e => (e.X, e.Y)).Distinct().Count() != g.Enemies.Count) stacked++;
                         bool ring = Mission.AppliedDeploy == Mission.DeployEnvelop;
                         if (!ring && obj != Objective.Defend) { holdable++; if (g.Enemies.Any(e => g.SiteAt(e.X, e.Y) == g.MainSite && g.Job(e.PodId) == Mission.PodRole.Guard)) held++; }
@@ -180,12 +180,15 @@ public partial class Game
         if (inside < guards || covered < guards * 0.9) fails.Add($"{inside} of {guards} guards are inside a place, {covered} in cover against a door");
         if (close > 0) fails.Add($"{close} guards stand within 7 tiles of the landing");
         if (patrols < 30 || link < patrols * 0.8) fails.Add($"{link} of {patrols} patrols connect two places");
-        if (depth < deep * 0.36) fails.Add($"the force stands in {depth / Math.Max(1, deep):0.0000} of the board's depth");
+        // By the number of pods, which is what the depth rests on. One mean over all boards (0.42 when garrisons were new, limit 0.36) sank to 0.363 while no
+        // board of 2, 3 or 4 pods got shallower: the force curve had made boards of two pods 41% of them, not 15%. Now 0.264, 0.432 and 0.503, each +- 0.005 to 0.01.
+        double[] least = { 0.24, 0.39, 0.45 };
+        for (int i = 0; i < 3; i++) if (nPods[i] < 100 || byPods[i] < nPods[i] * least[i]) fails.Add($"{i + 2} pods{(i == 2 ? " or more" : "")} stand in {byPods[i] / Math.Max(1, nPods[i]):0.000} of the board's depth, not {least[i]:0.00} ({nPods[i]} boards)");
         if (captives < 10 || tipped + lit > 0) fails.Add($"{captives} captives: {tipped} alarm their guards from afar, {lit} show the squad what no soldier sees");
         if (strayed + walkedOff > 0) fails.Add($"{strayed + walkedOff} guards left their posts for nothing");
         if (reacts < 20 || came < reacts * 0.8) fails.Add($"{came} of {reacts} reaction pods came to the fight");
         return (fails.Count == 0 ? "GARRISONTEST: PASS" : "GARRISONTEST: FAIL " + string.Join(" | ", fails))
-            + $" ({boards} boards, held {held}/{holdable}, {guards} guards, {covered} in cover, patrols {link}/{patrols}, reactions {came}/{reacts}, captives {captives}, depth {depthWas / Math.Max(1, deep):0.00} -> {depth / Math.Max(1, deep):0.00} of the board)";
+            + $" ({boards} boards, held {held}/{holdable}, {guards} guards, {covered} in cover, patrols {link}/{patrols}, reactions {came}/{reacts}, captives {captives}, depth {depthWas / Math.Max(1, deep):0.00} -> {depth / Math.Max(1, deep):0.00} of the board, by pods {string.Join(" ", byPods.Select((d, i) => $"{i + 2}: {d / Math.Max(1, nPods[i]):0.000}"))})";
     }
 
     /// SIGHTLINE_HOLDTEST — DEFEND's ground: a zone on every big board, each of the four counts, the win, the

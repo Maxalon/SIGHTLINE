@@ -22139,3 +22139,20 @@ Dropped: the pursuer landing when the carrier is half way (no shorter, 44% still
 
 **Mid-bosses are a reward, not a fault: nothing changed.** The hold is met in 37 to 51% of the fights where one is brought to half; most of the others had fired already. Focus squads take
 3 damage or less from it in 35 to 46%, random ones in 27 to 30%. The missions they stand in are lost 9.9% against 1.7% for others at heat 0 (they are elite or late nodes too).
+
+## ONE TILE, ONE BODY (2026-12-28)
+
+STACKTEST=2 had never played the player's own boards; with big boards and act 2 added it found 68 shared tiles. Two causes in the game:
+
+- **Patrols walked through a mate who had just stopped,** visibly, and a watch firing there could have left two on one tile. Whoever crosses a mate's stopping tile walks first now;
+  routes stay, but where two wait for each other one stops short (`SIGHTLINE_PATROLAPART=0`). Paired: greedy on RECRUIT -0.1 ±0.5 (n 1440), search at heat 0 +1.2 ±1.4 (n 240).
+  A first try barred patrols from those tiles, jammed pods in narrow places and cost 2.4 points: PATROLTEST caught it.
+- **At the end of a mission** the carried and the boarded came back on top of others, behind the end screen: `OwnTiles` gives each one of their own.
+
+0 overlaps on 5 seed sets, about 1,800 missions. `--full` runs the wide mode now (20 s); `SIGHTLINE_STACKFROM` = first seed.
+
+- The shot card's IF IT FALLS shows only for a shot that can kill, reckoned exactly (`Combat.MostDamage`), as do the verbs and ENDS THE MISSION.
+- **SENTINEL counted for nothing beside GUARDIAN.** It takes that perk's place now and the soldier picks another; the card says so (`SIGHTLINE_DEADPERK=1`: the old way).
+- **DECALTEST's flake** was the test reading a saved window size from `display.json`; it and CONTRASTTEST ignore saved settings.
+- **GARRISONTEST:** the mean depth sank from 0.42 to 0.363 because boards of two pods went from 15 to 41% of the mix; at equal pod count nothing got shallower (2 pods 0.277 / 0.264,
+  3 pods 0.432 / 0.432, 4 or more 0.50 / 0.503). It judges by pod count now: 0.24, 0.39, 0.45.
