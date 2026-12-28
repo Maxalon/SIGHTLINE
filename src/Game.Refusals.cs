@@ -87,6 +87,7 @@ public partial class Game
     {
         if (u == null) return null;
         if (id == "stabilize") return WhyNoTend(u);
+        if (id == "callevac") return ExtractionLive ? WhyNoCall() : null;
         if (id != "ability") return Array.Find(TargetVerbs, v => v.Slot == id && (v.Up == UpId.None || v.Up == u.Verb2 || v.Up == u.Capstone)) is { } row && !VerbCut(id) ? WhyNoArm(row, u) : null;
         if (CanAbility(u)) return null;
         return WhyNoHand(u, u.AbilityCd) ?? u.Ability switch

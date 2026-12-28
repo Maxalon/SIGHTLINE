@@ -28,6 +28,7 @@ public static partial class Hud
                 if (u.Wound == 0 && s.Contains(" is WOUNDED (")) continue;
                 if (s.Contains(" earns a bonus perk (") && !run.PendingPerks.Exists(p => p.Bonus && p.Unit == u)) continue;      // it was given, perhaps to somebody else
                 if (u.Benched ? s.EndsWith(" takes a place in the squad") : s.Contains(" rests next mission")) continue;
+                if (u.Wound == 0 && s.Contains(" benched -- recovering (") && !s.Contains("(full heal)")) continue;
                 if (u.Wound == 0 && s.Contains("gravely wounded (")) s = s[..s.IndexOf(" (")] + ", treated since";
                 if (u.Wound == 0) s = s.Replace(" (wounded)", "");
                 if (!run.PendingPerks.Exists(p => p.Unit == u)) s = s.Replace("  (choose a perk)", "");

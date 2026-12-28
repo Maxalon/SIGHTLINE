@@ -100,9 +100,9 @@ public static partial class Hud
         Cards.Add(r); if (g.IsPlayerInteractive()) SquadChip = r;
         Raylib.DrawRectangleRounded(r, 0.2f, 6, on ? Pal.RGBA(26, 36, 48) : Pal.Panel);
         Raylib.DrawRectangleLinesEx(r, 1.5f, on ? Pal.Accent : hot ? Pal.Friend : Pal.PanelBd);
-        Cfg.Text(on ? "CLICK WHERE TO" : "WHOLE SQUAD", new Vector2(r.X + 9, r.Y + 8), 12, 1f, on ? Pal.Accent : Pal.Txt);
+        Cfg.Text(on ? "CLICK WHERE TO" : g.StayTag ?? "WHOLE SQUAD", new Vector2(r.X + 9, r.Y + 8), 12, 1f, on || g.StayTag != null ? Pal.Accent : Pal.Txt);
         if (!on) { Cfg.Text("I", new Vector2(r.X + r.Width - 14, r.Y + 8), 12, 1f, Pal.TxtDim); return; }
-        const string how = "CLICK A SOLDIER'S CARD TO LEAVE THEM HERE"; var by = new Rectangle(r.X + r.Width + 8, r.Y + 2, Cfg.Measure(how, 12, 1f).X + 18, 24);       // beside it, not in the way of a click
+        string how = g.StayHow ?? "CLICK A SOLDIER'S CARD TO LEAVE THEM HERE"; var by = new Rectangle(r.X + r.Width + 8, r.Y + 2, Cfg.Measure(how, 12, 1f).X + 18, 24);       // beside it, not in the way of a click
         Raylib.DrawRectangleRec(by, Pal.RGBA(7, 11, 16, 220)); Cfg.Text(how, new Vector2(by.X + 9, by.Y + 6), 12, 1f, Pal.Txt);
     }
 

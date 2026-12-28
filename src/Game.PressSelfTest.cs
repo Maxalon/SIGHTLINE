@@ -87,6 +87,10 @@ public partial class Game
             bool Space() { var was = (u.X, u.Y); Frame(KeyboardKey.Space, at: On(open)); Quiet(); return (u.X, u.Y) != was; }
             Set(); g.CalloutText = "x"; g.CalloutTimer = 9; Must(!Space() && g.CalloutText == null, "SPACE on a tip walks somebody, or leaves it up");
             Set(); g.CalloutText = "x"; g.CalloutTimer = 0.01f; Frame(at: On(open)); Must(g.CalloutText == null && !Space(), "SPACE pressed as the tip runs out walks somebody"); Must(g.KbCursor && (g.CurX, g.CurY) == open && Space(), "SPACE does not take hold of the tile, or the next one does not walk there");
+            // the same with a hostile under the pointer, or with a weapon in hand: nobody fires for a card
+            int Rounds() => g.Players.Sum(p => p.Ammo); void Press() { Frame(KeyboardKey.Space, at: On(stood)); Quiet(); } bool Can() => g.SeenUnitAt(stood.x, stood.y) == foe && g.CanTarget(u, foe);
+            Set(); foe.Hp = foe.MaxHp = 90; g.CalloutText = "x"; g.CalloutTimer = 0.01f; Frame(at: On(stood)); int had = Rounds(); Must(Can(), "no hostile in sight to fire at"); Press(); Must(Rounds() == had && g.KbCursor && (g.CurX, g.CurY) == stood, "SPACE pressed as the tip runs out fires at the hostile under the pointer"); Press(); Must(Rounds() == had - 1, "the next SPACE does not fire at it");
+            Set(); foe.Hp = foe.MaxHp = 90; g.ToggleAim(); g.CalloutText = "x"; g.CalloutTimer = 0.01f; Frame(at: On(stood)); had = Rounds(); Must(g.AimMode, "FIRE is not in hand"); Press(); Must(Rounds() == had && g.AimMode, "SPACE pressed as the tip runs out fires what is in hand"); Press(); Must(Rounds() == had - 1, "the next SPACE does not fire what is in hand");
 
             // ── a pointer to something out of view ──
             Cfg.SetBoard(40, 24, Cfg.HomeTile); g = new Game { NoPersist = true }; g.StartMission(3); g.BriefLines = null; g.CalloutText = null; Frame(); Quiet();

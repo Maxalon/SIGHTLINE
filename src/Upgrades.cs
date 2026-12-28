@@ -222,7 +222,7 @@ public static class Upgrades
             Mods: new[] { Q(Stat.FieldCraft, 1) }, Rule: "Game.CanTraverse, Unit.MoveBudget"),
         new(UpId.Pyromaniacs, UpKind.Doctrine, "PYR", "PYROMANIACS", "Your fire burns 2 turns longer; the squad never catches fire", Tag.Burn | Tag.Armor,
             Mods: new[] { Q(Stat.FireTurns, 2) }, Rule: "the squad never burns (Unit.AddStatus)"),
-        new(UpId.FieldStores, UpKind.Doctrine, "FST", "FIELD STORES", "Utility items carry 2 charges per mission", Tag.Blast,
+        new(UpId.FieldStores, UpKind.Doctrine, "FST", "FIELD STORES", "Utility items carry 2 charges per mission, FRAGS not", Tag.Blast,
             Mods: new[] { Q(Stat.ItemCharges, 1) }),
         new(UpId.Reclaimer, UpKind.Doctrine, "RCL", "RECLAIMER", "A kill inside a focused-overwatch cone re-arms the watch", Tag.Watch | Tag.Kill,
             Hook: Hook.Reaction, On: Game.UpReclaimer),

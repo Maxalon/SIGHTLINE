@@ -75,7 +75,10 @@ public partial class Game
                 var g = Stage(36, 22, Objective.Evac);
                 if (!g.ExtractionLive) fails.Add("(B) 36x22 EVAC: the extraction rules are not live");
                 if (g.EvacZone.Count < Soldiers(g).Count) fails.Add($"(B) zone of {g.EvacZone.Count} cannot seat {Soldiers(g).Count}");
+                if (g.CanCallEvac || g.WhyNoCall() != "SOMEBODY HAS TO BOARD FIRST") fails.Add($"(B) nobody near the zone: CALL EVAC {g.CanCallEvac}, '{g.WhyNoCall()}'");
                 IntoZone(g, Soldiers(g));
+                if (!g.CanCallEvac) fails.Add($"(B) everybody stands in the zone and CALL EVAC is off: '{g.WhyNoCall()}'");
+                foreach (var p in g.Players) p.ActionsLeft = 0; if (g.CanCallEvac || g.WhyNoCall()?.Contains("ACTION") != true) fails.Add($"(B) nobody can board and the call is free: '{g.WhyNoCall()}'"); foreach (var p in g.Players) p.ActionsLeft = 2;
                 g.CheckEnd();
                 if (g.Phase != Phase.PlayerTurn) fails.Add($"(B) the squad standing in the zone ended the mission ({g.Phase}) — only BOARD/CALL may");
                 var first = Soldiers(g)[0];
@@ -103,6 +106,11 @@ public partial class Game
                 detail.Append($"EVAC call: {squadBefore} -> {kept} kept, 1 left behind; ");
             }
 
+            {   // (B) and the call with nobody aboard takes everybody
+                var g = Stage(36, 22, Objective.Evac, 778); IntoZone(g, Soldiers(g)); var all = Soldiers(g); g.DoCallEvac();
+                if (g.Phase == Phase.PlayerTurn || g.LeftBehindLastMission != 0 || all.Any(k => !g._run.Squad.Contains(k))) fails.Add($"(B) the call from the zone: {g.Phase}, {g.LeftBehindLastMission} left behind");
+            }
+
             // ── (D) boarding everyone ends the mission on its own ─────────────────────────────
             {
                 var g = Stage(36, 22, Objective.Evac, 777);
@@ -124,7 +132,7 @@ public partial class Game
                     IntoZone(g, Soldiers(g));
                     g.Vip.X = 2; g.Vip.Y = g.Grid.H / 2; g.Vip.SyncPos();
                     var s0 = Soldiers(g)[0]; g.Selected = s0; g.DoBoard();
-                    if (g.CanCallEvac) fails.Add("(E) CALL EVAC offered with the asset still on the ground outside the zone");
+                    if (g.CanCallEvac || g.WhyNoCall()?.Contains("CAPTIVE") != true) fails.Add("(E) CALL EVAC offered with the asset still on the ground outside the zone");
                     g.CheckEnd();
                     if (g.Phase != Phase.PlayerTurn) fails.Add($"(E) the mission ended with the asset on the ground ({g.Phase})");
                     g.Vip.Hp = 0; g.Vip.Alive = false;

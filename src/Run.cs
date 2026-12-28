@@ -67,7 +67,7 @@ public enum Boon
                    // THRESHOLD was a functional no-op. Enum member name stays: persisted ordinal)
     FieldDrills,   // DRAG + VAULT twice per soldier per turn (Combat.FieldCraftLimit)
     Pyromaniacs,   // squad fire fields burn +2 turns; the squad never catches Burning (Unit.AddStatus)
-    FieldStores,   // utility items carry 2 charges/mission (Mission.Build). NOTE: designed as
+    FieldStores,   // utility items but frags carry 2 charges/mission (Mission.Build). NOTE: designed as
                    // "QUARTERMASTER" but renamed — W9 shipped a MetaUnlock named Quartermaster
                    // (+1 shop slate slot) and two same-named rewards would be indistinguishable in
                    // the Codex/report vocabulary.

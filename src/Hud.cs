@@ -743,7 +743,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             int nameW = (int)Cfg.Measure(u.Name, 13, 1f).X;
             // status word (right): DOWN outranks all (FUL-7), then OW/HK, else a live BOND aura
             var (tag, tagInk) = down ? (u.CarriedBy != null ? "SAFE" : u.Stabilized ? "STABLE" : "DOWN", u.Stabilized ? Pal.Suspect : Pal.Foe)
-                : g.Stays(u) ? ("STAYS", Pal.Accent) : u.OnOverwatch ? ("OW", Pal.Accent) : u.Hunkered ? ("HK", Pal.Good) : g.OnMarch(u) ? ("MARCH", Pal.Friend) : g.SquadPicked && !u.IsVip ? ("GOES", Pal.Friend) : u.BondAura ? ("BOND", Pal.VipGold) : ("", Pal.Txt);
+                : g.Stays(u) ? ("STAYS", Pal.Accent) : u.OnOverwatch ? ("OW", Pal.Accent) : u.Hunkered ? ("HK", Pal.Good) : g.OnMarch(u) ? ("MARCH", Pal.Friend) : g.Goes(u) ? ("GOES", Pal.Friend) : g.LeftOut(u) ? ("STAYS", Pal.TxtDim) : u.BondAura ? ("BOND", Pal.VipGold) : ("", Pal.Txt);
             int tagX = (int)(r.X + r.Width - 7 - Cfg.Measure(tag, 12, 1f).X);
             if (tag != "") Cfg.Text(tag, new Vector2(tagX, (int)r.Y + 5), 12, 1f, Raylib.Fade(tagInk, txtA));
             if (!string.IsNullOrEmpty(u.Nickname))   // earned callsign, in quotes, as much of it as the word leaves room for
@@ -1823,6 +1823,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), g.Arming?.Ink() ?? Pal.Accent);
             Cfg.Text(line, new Vector2(box.X + 12, box.Y + 5), 14, 1f, Pal.Txt);
         }
+        // and what it may cost (src/Game.ReturnFire.cs)
+        if (g.ArmedAnswer() is { } pay)
+        {
+            _barTop -= 26f;
+            var box = new Rectangle(bx0 - 8, _barTop, Cfg.Measure(pay, 14, 1f).X + 24, 24);
+            Raylib.DrawRectangleRec(box, Pal.RGBA(8, 12, 17, 225));
+            Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), Pal.Foe);
+            Cfg.Text(pay, new Vector2(box.X + 12, box.Y + 5), 14, 1f, Pal.Foe);
+        }
 
         DrawActionHelp(g);
     }
@@ -2415,6 +2424,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "board": return "Board the extraction from inside the zone. The soldier leaves the field and is safe. Ends their turn.";
             case "callevac" when g != null && g.ExtractionLive:
             {
+                if (g.WhyNoCall() is { } not) return $"Call the extraction in and end the mission. Not yet: {not.ToLowerInvariant()}.";
                 var left = g.LeftIfCalled.Select(p => p.Name).ToList(); int zone = g.Players.Count(p => p.Alive) - left.Count;
                 return $"Call the extraction in and end the mission. {g.Aboard.Count} aboard{(zone > 0 ? $" and {zone} in the zone get" : g.Aboard.Count == 1 ? " gets" : " get")} out. " + (left.Count == 0 ? "Nobody is left behind." : $"LEFT BEHIND TO DIE: {string.Join(", ", left)}.");
             }
@@ -2549,7 +2559,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
         }
 
-        if (g.MateAnswers(a, d)) flags.Add(("IF IT FALLS", "a mate may shoot back", Pal.Foe));      // src/Game.ReturnFire.cs
+        if (g.MateAnswers(a, d)) flags.Add(("IF IT FALLS", Game.AnswerSays, Pal.Foe));      // src/Game.ReturnFire.cs
 
         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
         // as FLANKED, counts as large) in the order above, and Shift opens the rest.
@@ -2558,7 +2568,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             static int Weight(string v)
             {
-                if (v.EndsWith("shoot back")) return 50;   // what the shot costs outweighs what it gains
+                if (v == Game.AnswerSays) return 50;   // what the shot costs outweighs what it gains
                 if (v.EndsWith(" damage")) return 40;      // PYRE, PACK HUNT: a point of damage outweighs a point of aim
                 int best = -1, n = 0; bool any = false;
                 foreach (char ch in v + " ") { if (char.IsDigit(ch)) { n = n * 10 + (ch - '0'); any = true; } else { if (any) best = Math.Max(best, n); n = 0; any = false; } }

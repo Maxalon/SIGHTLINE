@@ -106,6 +106,11 @@ public partial class Game
             }
             // (F) cards
             {
+                {   // whoever was treated is not still wounded; FIELD STORES does not promise a second frag
+                    var run = new Run(); run.Start(); var w = run.Squad[0]; run.Report.Clear(); run.Report.Add($"{w.Name} benched -- recovering ({Wounds.InWords(2)})"); w.Benched = true; w.Wound = 2; bool said = Hud.ReportRows(run).Any(r => r.Contains("still WOUNDED (needs")); w.Wound = 0;
+                    Must(said && !Hud.ReportRows(run).Any(r => r.Contains("WOUNDED")), $"F: treated, and the debrief says '{string.Join(" / ", Hud.ReportRows(run))}'");
+                    Must(Upgrades.ItemUses(w, 0) == 0 && Upgrades.Of(UpId.FieldStores).Text.Contains("FRAGS not"), $"F: FIELD STORES says '{Upgrades.Of(UpId.FieldStores).Text}'");
+                }
                 Scene(); var v = Man(Team.Player, 5, 5); v.Scars.Add(Scar.Vendetta); Must(ScarDef.Sold(v) == null, "F: REHAB sells the loss of a VENDETTA"); v.Scars.Add(Scar.BurnScarred); Must(ScarDef.Sold(v) == Scar.BurnScarred, "F: REHAB does not see the scar behind it");
                 g.Grid.Tiles[7, 5] = TileType.HighCover; g.Grid.Smoke[8, 5] = 2; Must(g.Grid.WhyNoSight(5, 5, 10, 5) is { } no && no.Contains("smoke") && no.Contains("high cover"), $"F: '{g.Grid.WhyNoSight(5, 5, 10, 5)}'");
                 g.Secondary = SecondaryKind.Ghost; g.SecondaryFailed = false; g._turnCount = GhostTurns; Must(g.SecondaryLine.Contains("STAY HIDDEN THIS TURN"), $"F: GHOST in its last turn: '{g.SecondaryLine}'"); g._turnCount++; Must(g.SecondaryLine == "BONUS EARNED: GHOST", $"F: GHOST after it: '{g.SecondaryLine}'"); g.Secondary = SecondaryKind.None;
