@@ -406,6 +406,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text(g.BriefHead ?? "BRIEFING", new Vector2(x + pad, y + 10), 14, 1f, Raylib.Fade(Pal.Friend, a));
         // a quiet right-aligned hint that this goes away on its own (and on any input)
         string skip = "any key or click closes it  -  the objective line above brings it back";
+        if (Cfg.Measure(g.BriefHead ?? "BRIEFING", 14, 1f).X + Cfg.Measure(skip, 11, 1f).X + 16 > w - pad * 2) skip = "any key or click closes it";
         float sw = Cfg.Measure(skip, 11, 1f).X;
         Cfg.Text(skip, new Vector2(x + w - pad - sw, y + 12), 11, 1f, Raylib.Fade(Pal.TxtDim, 0.75f * a));
         int ty = y + 36;
@@ -6948,7 +6949,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             string got = u.XpLast == null ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
             Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, u.XpLast == null ? Pal.Txt : Pal.Good);
-            Cfg.Text(prog, new Vector2(killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, y + 7), 12, 1f, Pal.Txt);
+            int progX = killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, progW = statusX - 8 - progX;
+            if (!FitsWidth(prog, 12, progW) && prog.IndexOf(" (") is > 0 and var what) prog = prog[..what];       // what the rank brings goes before the count does
+            Cfg.Text(Clip(prog, 12, progW), new Vector2(progX, y + 7), 12, 1f, Pal.Txt);
             // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
             Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : Xp.Sources(u), 12, (int)((u.Scars.Count > 0 ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
         }

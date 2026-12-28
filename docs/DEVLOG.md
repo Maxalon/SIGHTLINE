@@ -21792,3 +21792,18 @@ Mouse and keys, scan layer and post-FX on, STANDARD, a fresh draft clicked in fr
 - **Good:** overwatch traps where they will search, scan and trap, the unseen climb, SCYTHE's preview, LIVE WIRE's small choice, two ways a soldier can go that both matter (DIG IN or SWEEP, SCAN PULSE or SURGE).
 
 Not played: DEFEND, STEAL, ESCORT, the SPYMASTER and WARLORD, a loss, higher heat.
+
+## CARDS THAT TELL THE TRUTH (2026-12-28)
+
+From "ACT 2 BY HAND". Each item was checked in the code first.
+
+- **SCAN PULSE** said silent and is loud. Loud was the plan (POWER-CURVE, ANSWERTEST), so the text changed: patrols come, the squad stays hidden.
+- **A boss hit does at least 3 whatever was rolled**, gun, frag or strike; its low roll could be 2. A graze is a near miss and may do 2. Shown and rolled numbers agree (BOSSTEST). `SIGHTLINE_BOSSLEAST=0`
+- **GUARDIAN is no longer dealt to a SENTINEL**, who has it built in. Another perk takes its place after the deal and without a draw (RANKTEST, 60 seeds). `SIGHTLINE_DEADPERK=1`. The other way round, a SENTINEL fork for somebody with GUARDIAN, is still possible.
+- **MARK** says that it gives the squad away and wakes the pod, **PATCH** that it gets a DOWNED one up, **CALL EVAC, 3 DIE** counts and its hover names whom the call leaves behind (the same rule as the call).
+- **The mid-boss** stands on the map and in the briefing with what to do about it; the finale names its faction; COUNTER-PREP says when it is sure to count; the ward "falls as your next turn begins".
+- **The shop** keeps an empty BOUGHT place until the re-roll, so nothing moves under the pointer. FIELD TRAINING says who has no room. After an event the debrief is about the event only.
+- **A watch that did not fire** says why in the log ("held fire on SAPPER: no line"). Concealment does not stop overwatch; the tooltip says that too.
+- HOUND, BEACON and WRAITH are no longer called weak; WOUNDED, DEPLOYS or RESTS; offer footers have a third row; at 120% the rank line no longer runs into DEPLOYED, nor the briefing's title into its hint.
+
+Boss floor and perk swap together, paired, slots 680000, n 160 a cell: RECRUIT greedy 30.6 to 30.0, heat 4 focus 49.4 both, act 2 heat 4 focus 46.2 to 44.4, all -0.8 +-2.4. With both flags off 40 of 40 campaigns equal the base.

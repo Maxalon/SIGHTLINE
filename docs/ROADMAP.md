@@ -80,7 +80,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             harmless final boss and the wounds that medics took away are mended (DEVLOG "BOSSES THAT HOLD, WOUNDS THAT STAY"); mid-bosses
             are still soft against a good squad, and more HP is not the way (DEVLOG "MORE HP DOES NOT MAKE A MID-BOSS"). Act 2 is played by hand too
             (DEVLOG "ACT 2 BY HAND"), won with 2 downs: MASTER comes too early and is too strong, mid-bosses do not hold, the march to
-            another floor sends the wrong soldier first, five texts mislead, tower ground floors look alike. Not yet by hand: act 2 DEFEND, STEAL, ESCORT.
+            another floor sends the wrong soldier first, tower ground floors look alike. Not yet by hand: act 2 DEFEND, STEAL, ESCORT.
             The plan for the roof does not matter to bots; three levers did not change that, so it waits for a person's word.
             Missions that never end are mended, five causes in both acts, and the simple bots fight before they run at a DECAPITATE
             target (DEVLOG "NOBODY WAITS FOR EVER"): their DECAPITATE figures and averages from before need the fresh baseline.
