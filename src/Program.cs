@@ -335,7 +335,7 @@ public static class Program
         {
             var f = camp.Split(',');
             if (!int.TryParse(f[0], out Game.BotCamp) || f.Length > 1 && !int.TryParse(f[1], out Game.CampPatience)) { Console.WriteLine("SIGHTLINE_BOTCAMP: chance[,patience[,hidden]]"); Environment.Exit(3); }
-            Game.CampHidden = f.Length > 2 && f[2] == "1";
+            Game.CampHidden = f.Length > 2 && f[2] != "0"; Game.CampBlind = f.Length > 2 && (f[2] == "2" || f[2] == "3"); Game.CampAmbush = f.Length > 2 && f[2] == "3";
         }
         Game.WatchLog = Environment.GetEnvironmentVariable("SIGHTLINE_WATCHLOG") == "1";
         // UNSTICK, one restore flag each: src/Game.Unstick.cs.

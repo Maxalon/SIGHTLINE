@@ -8,10 +8,11 @@ namespace Sightline;
 // hostile near enough to come it stops: a sure shot from where the soldier stands, then a step to the best place to watch from, and a
 // watch. After CampPatience turns in which nothing was fired and nobody new was seen it plays on as the ordinary search player.
 // SIGHTLINE_BOTCAMP=chance[,patience[,hidden]]: the least chance it still aims a shot at by hand (101 = never); hidden=1: only until the
-// squad is known, then the ordinary player. Search player only. Off by default.
+// squad is known, then the ordinary player; hidden=2: the same and it sets no watch, which tells the
+// waiting from the watching; hidden=3: as 2, and it springs the ambush by hand when somebody has the shot. Search player only. Off by default.
 public partial class Game
 {
-    public static int BotCamp, CampPatience = 3; public static bool CampHidden;
+    public static int BotCamp, CampPatience = 3; public static bool CampHidden, CampBlind, CampAmbush;
     const int CampNear = 16;
     int _campLast; readonly HashSet<string> _campKnown = new();
     void ResetCamp() { _campLast = 0; _campKnown.Clear(); }
@@ -33,6 +34,8 @@ public partial class Game
                             .OrderByDescending(t => SearchShotValue(u, u.X, u.Y, t.e, false)).Select(t => t.e).FirstOrDefault();
             if (at != null && CanTarget(u, at)) { IssueShoot(at); return true; }
         }
+        // the ambush by hand: the shot the ordinary bot would open with (SmartStep), and the ordinary bot goes on from there
+        if (CampAmbush && SquadConcealed && BestShotFrom(u, u.X, u.Y) is var (at2, worth) && at2 != null && worth >= 8f) { BreakConcealment(u, at2, u.HasMod(WeaponMod.Suppressor)); return true; }
         PriceApproaches(); if (_approach.Count == 0) return false;
         float Place(int x, int y) => BestWatch(u, x, y, out _, out _) - WExposure * Incoming(u, x, y, false, false, null);
         float here = Place(u.X, u.Y), best = here + 0.5f; (int x, int y)? to = null;
@@ -47,6 +50,7 @@ public partial class Game
         }
         if (to is { } t2) { IssueMove(t2.x, t2.y); if (_anims.Count > 0) return true; }
         if (BestWatch(u, u.X, u.Y, out int dx, out int dy) <= 0) { if (SquadConcealed) return false; DoHunker(); return true; }
+        if (CampBlind) { DoHunker(); return true; }
         if ((dx, dy) != (0, 0) && Upgrades.Works(UpId.KillLane) && VerbReady(u, UpId.KillLane)) IssueKillLane(u, dx, dy);
         if (!u.OnOverwatch) SearchWatch(u);
         return !u.CanAct || u.OnOverwatch;
