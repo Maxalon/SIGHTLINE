@@ -229,7 +229,7 @@ public sealed class Monkey
         Count($"phase {g.Phase}{(g.Paused ? " paused" : "")}{(g.EditingTag ? " tag" : "")}");
         if (_resumed) Compare(g);
         if (g.Phase == Phase.Barracks && !_inBarracks) _arrived = g.MonkeyState();
-        _inBarracks = g.Phase == Phase.Barracks;
+        if (g.Phase is not (Phase.AudioCheck or Phase.Codex)) _inBarracks = g.Phase == Phase.Barracks;      // opened from the pause menu: back from there is the same visit
         if (g.Phase == Phase.Barracks) Count("barracks " + g.MonkeyDesk());
         if (g.RunState is { Intel: < 0 }) Find($"intel {g.RunState.Intel}", g, "intel below 0");
         if (fight)
