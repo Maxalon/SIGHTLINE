@@ -693,6 +693,9 @@ public static class Program
         string alarmEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ASSETALARM");
         // SIGHTLINE_SMALLASSET=0: on the 18x11 board that is quiet, and an ESCORT is played as one. SIGHTLINE_FIRSTWAVE=0: a DEFEND's first wave shoots as it lands (src/Game.SmallBoard.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLASSET") == "0") Game.SmallAsset = false;
+        // SIGHTLINE_SMALLEVAC=0: an EVAC there is played as one. SIGHTLINE_FIELDCLEAR=0: a STEAL with nobody left to fight is walked to the end; 2: a RESCUE ends there too (src/Game.FieldClear.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLEVAC") == "0") Game.SmallEvac = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FIELDCLEAR"), out int fieldClear)) Game.FieldClear = fieldClear;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FIRSTWAVE"), out int firstWave)) Game.FirstWave = firstWave;
         if (alarmEnv == "1") Game.AssetAlarm = true; else if (alarmEnv == "0") Game.AssetAlarm = false;
         // SIGHTLINE_ANSWERS=0/1: from mission 3 one or two pods fight by a rule of their own, and frags, scans and

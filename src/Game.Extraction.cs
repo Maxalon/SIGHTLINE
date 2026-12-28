@@ -309,6 +309,7 @@ public partial class Game
         if (!ExtractionLive) return false;
         // a dead asset that never got out is lost exactly as before — let the objective branch say so
         if (VipMission && (Vip == null || (!Vip.Alive && !Aboard.Contains(Vip)))) return false;
+        if (alivePlayers.Count > 0 && ClearedWithAsset) { WinCleared(); return true; }
         if (alivePlayers.Count == 0)
         {
             if (Aboard.Count == 0) return false;               // a true wipe: the normal valve/loss
@@ -341,7 +342,7 @@ public partial class Game
     {
         if (o is not (Objective.Escort or Objective.Evac) || !BoardCurve || run == null) return Codex.Shown(o);
         var (w, h) = Mission.TowerFloors(mission, o, run.MapSeed, run.Act) > 0 ? (Mission.TowerBoardW, Mission.TowerBoardH) : Run.BoardFor(mission, o, run.MapSeed);
-        if (!ExtractionModel || w <= Mission.RefW && h <= Mission.RefH) return SmallEscort && o == Objective.Escort ? Objective.Rescue : o;
+        if (!ExtractionModel || w <= Mission.RefW && h <= Mission.RefH) return OnSmall(o);
         return o == Objective.Escort ? Objective.Rescue : StealOnEvac ? Objective.Steal : o;
     }
 
@@ -420,7 +421,7 @@ public partial class Game
         ShowBanner(got == 1 ? $"HOSTILE INBOUND - {where}" : $"{got} HOSTILES INBOUND - {where}", true,
                    Audio.CueFor(Audio.GameEvent.Reinforce));
         _oldNews = false;
-        BannerSub = WithdrawalSpawned >= WithdrawalCap ? "that's all of them - get out" : "the longer the walk, the more of them";
+        BannerSub = WithdrawalSpawned >= WithdrawalCap ? ClearEnds(Objective) ? "that's all of them - get out, or clear the field" : "that's all of them - get out" : "the longer the walk, the more of them";
     }
 
     /// Harness/autopilot: board everyone who can, then call it once nobody on the ground can still
