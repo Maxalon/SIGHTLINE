@@ -1359,6 +1359,11 @@ public partial class Run
             off.Unit = to; off.A = off.RolledA; off.B = off.RolledB; off.C = off.RolledC; off.HasC = off.RolledHasC;
             Alive(off); return true;
         }
+        return DealByHash(off, to);
+    }
+
+    static bool DealByHash(PerkOffer off, Unit to)
+    {
         var avail = new List<Perk>();
         foreach (var p in PerkDef.All) if (!to.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) avail.Add(p);
         if (avail.Count < 2) return false;
@@ -1397,8 +1402,20 @@ public partial class Run
         off.A = Swap(off.A); off.B = Swap(off.B); if (off.HasC) off.C = Swap(off.C);
         return off;
     }
-    /// The fork was picked after the cards were dealt.
-    public void OffersAfterFork(Unit u) { foreach (var o in PendingPerks) if (o.Unit == u) Alive(o); }
+    /// SENTINEL counts for nothing beside a GUARDIAN learned earlier (Mod.Unless), so the fork takes that perk's place.
+    public static bool ForkFrees(Unit u, Spec s) => NoDeadPerk && s == Spec.Sentinel && u != null && u.Perks.Contains(Perk.Guardian);
+
+    /// The fork was picked after the cards were dealt. A perk that it has built in is given back as a pick of another, dealt without a draw.
+    public void OffersAfterFork(Unit u)
+    {
+        foreach (var o in PendingPerks) if (o.Unit == u) Alive(o);
+        if (!ForkFrees(u, u.Spec)) return;
+        u.Perks.Remove(Perk.Guardian);
+        var off = new PerkOffer { Seed = Mix(StrHash(u.Name), Mission * 7919 + u.Perks.Count) };
+        if (!DealByHash(off, u)) return;
+        off.RolledUnit = u; off.RolledA = off.A; off.RolledB = off.B; off.RolledC = off.C; off.RolledHasC = off.HasC;
+        PendingPerks.Add(off); Report.Add($"{u.Name} has GUARDIAN built in now  (choose a perk)");
+    }
 
     // A pure stat-bump perk applies once on grant and is otherwise a passive non-decision
     // (Tank +HP / Sprinter +mob). Offering TWO of these together is the dullest possible pick,

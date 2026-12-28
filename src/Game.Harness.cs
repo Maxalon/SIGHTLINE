@@ -7053,6 +7053,7 @@ public partial class Game
                 Cfg.UiScale = ui;
                 scaleIdx = Array.IndexOf(Display.UiScaleLevels, ui);
                 foreach (var row in Upgrades.All) if (row.Kind is UpKind.Verb or UpKind.Spec && !Hud.SpecCardFits(row)) fails.Add($"choice card at x{ui}: {row.Name} runs into SELECT");
+                { var holds = new Unit { Cls = "SHARPSHOOTER" }; holds.Perks.Add(Perk.Guardian); if (!Hud.SpecCardFits(Upgrades.Of(UpId.Sentinel), holds)) fails.Add($"choice card at x{ui}: SENTINEL for a GUARDIAN runs into SELECT"); }
                 // FIELD TRAINING and PROMOTION: the frame grows with its longest card, and even the longest there is stays on the screen
                 foreach (var p in PerkDef.All) foreach (int cw in new[] { 300, 240 }) if (234 + Hud.PerkCardNeeds(p, null, null, cw, true) + 44 is var high && high > Cfg.ScreenH - 20) fails.Add($"perk card at x{ui}: {PerkDef.Name(p)} needs a frame of {high}");
                 string S = $"@{(int)(ui * 100)}%";

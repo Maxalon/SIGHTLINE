@@ -2541,7 +2541,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // — not part of the odds, but worth knowing before the shot —
         if (a != null && d != null)
         {
-            if (g.LastShotCost(d, (int)MathF.Ceiling(o.DmgMaxEff * 1.5f)) is { } cost) flags.Add(("ENDS THE MISSION", cost, Pal.Suspect));
+            if (g.LastShotCost(d, Combat.MostDamage(d, o)) is { } cost) flags.Add(("ENDS THE MISSION", cost, Pal.Suspect));
             if (d.Pinned > 0)                                 flags.Add(("TARGET SUPPRESSED", "shoots wild", Pal.Good));  // a gunner has pinned this foe (it shoots wild + can't dash)
 
             // target obscured in smoke (it's shootable — LoS clears the endpoint tile —
@@ -2560,7 +2560,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
         }
 
-        if (g.MateAnswers(a, d)) flags.Add(("IF IT FALLS", Game.AnswerSays, Pal.Foe));      // src/Game.ReturnFire.cs
+        if (g.MateAnswers(a, d, o)) flags.Add(("IF IT FALLS", Game.AnswerSays, Pal.Foe));      // src/Game.ReturnFire.cs
 
         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
         // as FLANKED, counts as large) in the order above, and Shift opens the rest.
@@ -6868,9 +6868,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     }
 
     const int SpecCardW = 310, SpecCardH = 268;
-    static string SpecCardText(Up row) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text;
+    static string SpecCardText(Up row, Unit u = null) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text + (row.Id == UpId.Sentinel && Run.ForkFrees(u, Spec.Sentinel) ? ". It takes the place of the GUARDIAN you have: pick another perk for it" : "");
     /// The words end above the SELECT line.
-    public static bool SpecCardFits(Up row) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row), 13, SpecCardW - 24) * 17 <= SpecCardH - 34 - (WorksRows + 1) * WorksRow;
+    public static bool SpecCardFits(Up row, Unit u = null) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row, u), 13, SpecCardW - 24) * 17 <= SpecCardH - 34 - (WorksRows + 1) * WorksRow;
 
     static void DrawSpecCard(Rectangle r, UpId id, Unit u = null, Run run = null)
     {
@@ -6891,7 +6891,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(flines[li], 12, 1f).X / 2), fy + li * 16),
                 12, 1f, hover ? Pal.Accent : Pal.VipGold);
 
-        string desc = SpecCardText(row);
+        string desc = SpecCardText(row, u);
         var dlines = WrapText(desc, 13, (int)r.Width - 24);
         int dy0 = fy + flines.Count * 16 + 10;
         for (int li = 0; li < dlines.Count; li++)

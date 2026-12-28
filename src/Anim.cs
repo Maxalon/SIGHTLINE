@@ -194,6 +194,14 @@ public class MoveStepAnim : Anim
     }
 }
 
+/// A patrol's walk that nobody sees: no time and no sound, but in its turn. Done at once it stood on a tile that a mate, planned before it, had still to cross.
+public class UnseenWalkAnim : MoveStepAnim
+{
+    public UnseenWalkAnim(Unit u, int tx, int ty) : base(u, tx, ty) { }
+    public override void OnStart(Game g) => StackProbe?.Invoke(g, this);
+    public override bool Update(Game g, float dt) { Unit.X = Tx; Unit.Y = Ty; Unit.SyncPos(); return true; }
+}
+
 /// SHOVE (forced-movement verb): a soldier slams an adjacent enemy one tile directly away.
 /// If the destination is clear the enemy SLIDES there (its overwatch breaks + hunker clears,
 /// and it's naturally exposed for follow-up fire). If the destination is BLOCKED it doesn't

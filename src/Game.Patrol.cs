@@ -21,6 +21,8 @@ namespace Sightline;
 public partial class Game
 {
     public static bool Patrols = true;
+    /// SIGHTLINE_PATROLAPART=0: a patrol walks through a mate who has just stopped.
+    public static bool PatrolApart = true;
     bool PatrolsLive => Patrols && BigBoard && Mode == GameMode.Campaign;
 
     const int BeatMin = 5, BeatMax = 11, LandingClear = 11, LookTurns = 4;
@@ -133,7 +135,8 @@ public partial class Game
         // everybody plans against where the others stood when the step began: a pod that is watched moves
         // when its animation runs and one that is not moves at once, and the route must not tell which
         var stood = GarrisonLive ? Enemies.Where(o => o.Alive).Select(o => (o.X, o.Y)).ToHashSet() : null;
-        bool Taken(int x, int y, Unit e) => stood == null ? HostileOn(x, y, e) : (x, y) != (e.X, e.Y) && stood.Contains((x, y));
+        // nor through a tile where somebody who goes first will have stopped: a watch that wakes the pod there ends the walk, two on a tile
+        bool Taken(int x, int y, Unit e) => PatrolApart && claimed.Contains((x, y)) && (x, y) != (e.X, e.Y) || (stood == null ? HostileOn(x, y, e) : (x, y) != (e.X, e.Y) && stood.Contains((x, y)));
         foreach (var (pod, b) in _beats)
         {
             var units = Enemies.Where(e => e.Alive && e.PodId == pod).ToList();
@@ -187,6 +190,7 @@ public partial class Game
                 AiTele.Add("patrol.moves");
                 // a patrol nobody can see is moved without spending the player's time on it
                 if (path.Any(t => SquadSeesTile(t.x, t.y)) || SquadSeesTile(e.X, e.Y)) EnqueuePath(e, path, Team.Enemy);
+                else if (PatrolApart && _anims.Count > 0) Enqueue(new UnseenWalkAnim(e, path[^1].x, path[^1].y), Team.Enemy);
                 else { (e.X, e.Y) = path[^1]; e.SyncPos(); }
             }
         }

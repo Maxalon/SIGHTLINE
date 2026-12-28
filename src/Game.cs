@@ -3023,6 +3023,7 @@ public partial class Game
             Stats.RecordDownRecovered();
             recovered.Add(p);
         }
+        OwnTiles();
         // a benched soldier sat this mission out: it's still in _run.Squad (flagged) but was
         // never in Players, so it's absent from AlivePlayers(). Preserve it across the rebuild,
         // or benching would silently destroy the veteran (review Blocker 1).
