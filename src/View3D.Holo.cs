@@ -101,9 +101,12 @@ public static partial class View3D
     /// Draw `body`'s lines a hair nearer the camera than the surfaces they belong to. In an
     /// orthographic view a shift along the view axis moves nothing on screen, only in depth, so an
     /// edge always beats its own face and never the face of something in front of it.
-    static void LinesOver(Action body)
+    static void LinesOver(Action body, float least = 0.03f)
     {
-        var d = ToCam * 0.03f;
+        // a ribbon lies across the view and not in the floor, so half its width would dip under the floor it is drawn on, and
+        // a line close to horizontal would break into dashes: at least as far forward as that needs
+        float p = PitchDeg * MathF.PI / 180f;
+        var d = ToCam * MathF.Max(least, 1.5f * Wire.PerPx * MathF.Cos(p) / MathF.Sin(p));
         Rlgl.PushMatrix();
         Rlgl.Translatef(d.X, d.Y, d.Z);
         Rlgl.DrawRenderBatchActive();
@@ -113,6 +116,9 @@ public static partial class View3D
         Rlgl.EnableDepthMask();
         Rlgl.PopMatrix();
     }
+
+    /// A line drawn on the floor, inside LinesOver.
+    static void Hair(Vector3 a, Vector3 b, Color c) => Wire.Stroke(a, b, Wire.CreasePx, c);
 
     static void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col)
     {
@@ -262,12 +268,19 @@ public static partial class View3D
                 if (Terrain.Enabled && g.Ground != null && g.Ground[x, y] == GroundKind.Rift) { GroundQuad(x, y, -0.01f, 0f, Pal.Bg); continue; }
                 float conf = Vision.Confidence(x, y);
                 var c = st == Vision.Visible ? Pal.Mix(plateCold, plateHot, conf) : plateCold;
+                if (Indoors(x, y)) c = Pal.Mix(c, FloorInk, st == Vision.Visible ? 0.10f : 0.04f);
                 if (g.Levels && (g.LevelAt(x, y) > 0 || g.IsRamp(x, y))) { SolidGround(g, x, y, c); continue; }
                 GroundQuad(x, y, 0f, 0f, c);
             }
 
+        LinesOver(() => PlateLines(g));
+    }
+
+    static void PlateLines(Grid g)
+    {
+        var hs = HS;
         bool bound = Wire.Begin(g.W, Renderer.NowPublic);
-        Color grid = Pal.Mix(hs.Ground, hs.Key, 0.25f), ink = GroundInk;
+        Color grid = Pal.Mix(hs.Ground, hs.Key, 0.25f), ink = GroundInk, boards = FloorInk;
         var marks = _pageFloor == 0 ? GroundOf(g) : null;
         for (int y = 0; y < g.H; y++)
             for (int x = _x0; x < _x1; x++)
@@ -278,7 +291,7 @@ public static partial class View3D
                     if (KnownH(g, x, y) is int cap && cap > 0)
                     {
                         float cy = Alt(cap) + 0.004f; var cc = Fade(grid, 0.30f);
-                        Raylib.DrawLine3D(new(x, cy, y), new(x + 1, cy, y), cc); Raylib.DrawLine3D(new(x, cy, y), new(x, cy, y + 1), cc);
+                        Hair(new(x, cy, y), new(x + 1, cy, y), cc); Hair(new(x, cy, y), new(x, cy, y + 1), cc);
                     }
                     continue;
                 }
@@ -288,12 +301,13 @@ public static partial class View3D
                 if (g.Levels && KnownRamp(g, x, y)) continue;
                 float y0 = (g.Levels ? Alt(g.LevelAt(x, y)) : 0f) + 0.004f;
                 var gc = Raylib.Fade(grid, vis ? 0.30f + 0.35f * conf : 0.16f);
-                Raylib.DrawLine3D(new Vector3(x, y0, y), new Vector3(x + 1, y0, y), gc);
-                Raylib.DrawLine3D(new Vector3(x, y0, y), new Vector3(x, y0, y + 1), gc);
-                if (x == _x1 - 1) Raylib.DrawLine3D(new Vector3(x + 1, y0, y), new Vector3(x + 1, y0, y + 1), gc);
-                if (y == g.H - 1) Raylib.DrawLine3D(new Vector3(x, y0, y + 1), new Vector3(x + 1, y0, y + 1), gc);
+                Hair(new Vector3(x, y0, y), new Vector3(x + 1, y0, y), gc);
+                Hair(new Vector3(x, y0, y), new Vector3(x, y0, y + 1), gc);
+                if (x == _x1 - 1) Hair(new Vector3(x + 1, y0, y), new Vector3(x + 1, y0, y + 1), gc);
+                if (y == g.H - 1) Hair(new Vector3(x, y0, y + 1), new Vector3(x + 1, y0, y + 1), gc);
 
-                if (marks != null && x < g.W && !(Atlas.Tall && Floor > 0)) GroundMarks(marks[y * g.W + x], y0 + 0.002f, vis, conf, ink);
+                if (Indoors(x, y)) { if (_pageFloor >= Floor) FloorMarks(x, y, y0 + 0.002f, vis, conf, boards); }
+                else if (marks != null && x < g.W && !(Atlas.Tall && Floor > 0)) GroundMarks(marks[y * g.W + x], y0 + 0.002f, vis, conf, ink);
 
                 // Returns: a fleck where the beam came back, and only where the look was close. The ground's own
                 // drawing (View3D.Ground.cs) is the texture.
@@ -305,8 +319,8 @@ public static partial class View3D
                 {
                     float px = x + 0.1f + Hu(x, y, i * 2 + 1) * 0.8f, pz = y + 0.1f + Hu(x, y, i * 2 + 2) * 0.8f;
                     const float s = 0.03f;
-                    Raylib.DrawLine3D(new Vector3(px - s, hgt, pz), new Vector3(px + s, hgt, pz), rc);
-                    Raylib.DrawLine3D(new Vector3(px, hgt, pz - s), new Vector3(px, hgt, pz + s), rc);
+                    Hair(new Vector3(px - s, hgt, pz), new Vector3(px + s, hgt, pz), rc);
+                    Hair(new Vector3(px, hgt, pz - s), new Vector3(px, hgt, pz + s), rc);
                 }
             }
         if (bound) Wire.End();
@@ -321,8 +335,11 @@ public static partial class View3D
         const float y = -0.02f;
         Quad(new(0, y, 0), new(0, y, g.H), new(g.W, y, g.H), new(g.W, y, 0), Pal.Mix(Pal.Bg, hs.Ground, 0.10f));
         var ink = Pal.Mix(hs.Ground, hs.Key, 0.35f);
-        for (int x = 1; x < g.W; x++) Raylib.DrawLine3D(new(x, y + 0.004f, 0), new(x, y + 0.004f, g.H), Raylib.Fade(ink, x % 5 == 0 ? 0.38f : 0.19f));
-        for (int z = 1; z < g.H; z++) Raylib.DrawLine3D(new(0, y + 0.004f, z), new(g.W, y + 0.004f, z), Raylib.Fade(ink, z % 5 == 0 ? 0.38f : 0.19f));
+        LinesOver(() =>
+        {
+            for (int x = 1; x < g.W; x++) Hair(new(x, y, 0), new(x, y, g.H), Raylib.Fade(ink, x % 5 == 0 ? 0.38f : 0.19f));
+            for (int z = 1; z < g.H; z++) Hair(new(0, y, z), new(g.W, y, z), Raylib.Fade(ink, z % 5 == 0 ? 0.38f : 0.19f));
+        });
         // the rim, heavier at the corners: the projection has an edge
         var e = Raylib.Fade(hs.Key, 0.34f); var hot = Raylib.Fade(hs.Key, 0.75f);
         Vector3[] c = { new(0, 0.03f, 0), new(g.W, 0.03f, 0), new(g.W, 0.03f, g.H), new(0, 0.03f, g.H) };
@@ -424,15 +441,15 @@ public static partial class View3D
                         for (int i = 0; i < 4; i++)
                         {
                             float o = 0.12f + i * 0.25f;
-                            Raylib.DrawLine3D(new Vector3(x + o, 0.012f, y + 0.08f), new Vector3(x + o + 0.12f, 0.012f, y + 0.92f), c);
+                            Hair(new Vector3(x + o, 0.012f, y + 0.08f), new Vector3(x + o + 0.12f, 0.012f, y + 0.92f), c);
                         }
                         break;
                     }
                     case GroundKind.Vent:
                     {
                         var c = Raylib.Fade(Pal.RGBA(255, 120, 50), Math.Min(1f, a + 0.2f));
-                        Raylib.DrawLine3D(new Vector3(x + 0.15f, 0.02f, y + 0.2f), new Vector3(x + 0.85f, 0.02f, y + 0.8f), c);
-                        Raylib.DrawLine3D(new Vector3(x + 0.85f, 0.02f, y + 0.2f), new Vector3(x + 0.15f, 0.02f, y + 0.8f), c);
+                        Hair(new Vector3(x + 0.15f, 0.02f, y + 0.2f), new Vector3(x + 0.85f, 0.02f, y + 0.8f), c);
+                        Hair(new Vector3(x + 0.85f, 0.02f, y + 0.2f), new Vector3(x + 0.15f, 0.02f, y + 0.8f), c);
                         Raylib.DrawCube(TileWorld(x, y, 0.01f), 0.6f, 0.01f, 0.6f, Raylib.Fade(c, a * 0.25f));
                         break;
                     }
@@ -451,7 +468,8 @@ public static partial class View3D
     {
         HoloBackdrop(g);
         CapUnknown(g);
-        Pages(g, () => { HoloPlate(g); HoloGround(g); });
+        KnowRooms(g);
+        Pages(g, () => { HoloPlate(g); LinesOver(() => HoloGround(g)); });
 
         bool OnShow(BoardObject o) => !Covered(g, o.X, o.Y) && !CutAway(g, o.X);
         void Bodies(int pass)
@@ -482,11 +500,19 @@ public static partial class View3D
             if (Vision.Enabled && g.AnyEdges && Edges.Enabled) WirePass(g, () => DrawEdgePass(g, true));
         });
 
-        // rifts: a cut through the plate, drawn as its rim
-        if (Terrain.Enabled && g.Ground != null)
-            for (int y = 0; y < g.H; y++)
-                for (int x = 0; x < g.W; x++)
-                    if (g.Ground[x, y] == GroundKind.Rift && Vision.At(x, y) != Vision.Unseen)
-                        Raylib.DrawCubeWires(TileWorld(x, y, -0.05f), 0.98f, 0.02f, 0.98f, Raylib.Fade(HS.Second, 0.35f));
+        // rifts: a cut through the plate, drawn as its rim (where the squad has not scanned, the rim is as far as it knows)
+        if (Terrain.Enabled && g.Ground != null) LinesOver(() =>
+        {
+            bool Rift(int x, int y) => x >= 0 && y >= 0 && x < g.W && y < g.H && g.Ground[x, y] == GroundKind.Rift && Vision.At(x, y) != Vision.Unseen;
+            var c = Raylib.Fade(HS.Key, 0.60f);        // not the second colour: in VOID that is next to the blue of the reach
+            for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++)
+            {
+                if (!Rift(x, y)) continue;
+                if (!Rift(x, y - 1)) Hair(new(x, 0f, y), new(x + 1, 0f, y), c);
+                if (!Rift(x, y + 1)) Hair(new(x, 0f, y + 1), new(x + 1, 0f, y + 1), c);
+                if (!Rift(x - 1, y)) Hair(new(x, 0f, y), new(x, 0f, y + 1), c);
+                if (!Rift(x + 1, y)) Hair(new(x + 1, 0f, y), new(x + 1, 0f, y + 1), c);
+            }
+        });
     }
 }

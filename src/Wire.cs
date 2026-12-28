@@ -209,6 +209,9 @@ public static class Wire
     public static Vector3 Eye = Vector3.UnitY;
     public static float PerPx = 0.02f;
 
+    /// The texture coordinate that tells the wire shader it is looking at a ribbon; no picture's goes past 1.
+    const float Ribbon = 2f;
+
     /// Must be called inside `BeginMode3D`. `px` is the full width including the soft rims.
     public static void Stroke(Vector3 a, Vector3 b, float px, Color c)
     {
@@ -216,6 +219,19 @@ public static class Wire
         float len = o.Length();
         if (len < 1e-6f || c.A == 0) return;                      // end-on: nothing to see
         o *= px * 0.5f * PerPx / len;
+        if (_bound)                                               // the shader has the soft rims: one ribbon, half the corners
+        {
+            Vector3 a0 = a - o, a1 = a + o, b0 = b - o, b1 = b + o;
+            Rlgl.Begin(DrawMode.Triangles);
+            Rlgl.Color4ub(c.R, c.G, c.B, c.A);
+            Rlgl.TexCoord2f(Ribbon, -1f); Rlgl.Vertex3f(a0.X, a0.Y, a0.Z); Rlgl.Vertex3f(b0.X, b0.Y, b0.Z);
+            Rlgl.TexCoord2f(Ribbon, 1f); Rlgl.Vertex3f(b1.X, b1.Y, b1.Z);
+            Rlgl.TexCoord2f(Ribbon, -1f); Rlgl.Vertex3f(a0.X, a0.Y, a0.Z);
+            Rlgl.TexCoord2f(Ribbon, 1f); Rlgl.Vertex3f(b1.X, b1.Y, b1.Z); Rlgl.Vertex3f(a1.X, a1.Y, a1.Z);
+            Rlgl.TexCoord2f(0f, 0f);                              // it sticks: the next shape is no ribbon
+            Rlgl.End();
+            return;
+        }
         Rlgl.Begin(DrawMode.Triangles);
         Rim(a - o, b - o, a, b, c);
         Rim(a, b, a + o, b + o, c, outer: true);
@@ -298,6 +314,7 @@ void main()
 
     vec3 rgb = fragColor.rgb * mix(1.0, planes, uGain) + fragColor.rgb * sweep * 0.25 * uGain;
     float a  = clamp(fragColor.a * mix(1.0, planes, uGain) + sweep * 0.12 * uGain, 0.0, 1.0);
+    if (fragTexCoord.x > 1.5) a *= 1.0 - abs(fragTexCoord.y);      // a stroke: full down its middle, nothing at its rims
     finalColor = vec4(rgb, a);
 }";
 

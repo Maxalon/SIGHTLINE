@@ -97,7 +97,11 @@ public static partial class View3D
     {
         if (g.Slab == null || TopFloor <= Floor) return;
         if (Atlas.Tall) { DrawTowerAbove(g); return; }
-        Rlgl.DrawRenderBatchActive(); Rlgl.DisableDepthMask();
+        LinesOver(() => CutAwayLines(g), WallT);          // clear of the wall the floor rests on
+    }
+
+    static void CutAwayLines(Grid g)
+    {
         var ink = LevelInk(2); Color rim = Fade(ink, 0.80f), wall = Fade(ink, 0.62f);
         for (int x = g.W; x < g.AW; x++) for (int y = 0; y < g.H; y++)
         {
@@ -123,7 +127,6 @@ public static partial class View3D
                 if (Top(x + ax, y + az, dx, dy) != t) Wire.Stroke(b, b + up, 2f, wall);
             }
         }
-        Rlgl.DrawRenderBatchActive(); Rlgl.EnableDepthMask();
     }
 
     /// A body on another floor wears it in its DOWN pill: it has no plate for the arrow.
@@ -150,7 +153,7 @@ public static partial class View3D
         if (TopFloor == 0) return;
         if (Atlas.Tall) { DrawSection(g); return; }
         var r = FloorChip; bool hot = Raylib.CheckCollisionPointRec(Hud.Mouse(), r);
-        Hud.Cards.Add(r);
+        Hud.Panel(r);
         Raylib.DrawRectangleRec(r, Pal.RGBA(8, 12, 17, 215));
         Raylib.DrawRectangleLinesEx(r, 1f, hot ? Pal.Accent : Pal.RGBA(90, 130, 160, 160));
         for (int f = 0; f <= TopFloor; f++)          // a small stack: the filled one is the floor in view

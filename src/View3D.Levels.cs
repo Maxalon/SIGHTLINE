@@ -282,5 +282,6 @@ public static partial class View3D
         }
         var p = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), cam);
         AskPill(Say.Pointer, null, s, ink, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
+        _asked[^1].Point = p;
     }
 }
