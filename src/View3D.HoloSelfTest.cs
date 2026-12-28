@@ -150,6 +150,75 @@ public static partial class View3D
                 if (px[1] < 2000) fails.Add($"(C) the control moved only {px[1]} pixels - the leg cannot tell");
             }
 
+            // (H) a line drawn on the floor is a line, not dashes, at every tilt and zoom: along the lattice of unscanned
+            // ground and of scanned ground, no stretch where it is gone.
+            {
+                float worst = 0f; string at = null;
+                foreach (bool scanned in new[] { false, true }) foreach (float pitch in new[] { 22f, 40f, 70f }) foreach (float yaw in new[] { 4f, 15f, 75f }) foreach (float zoom in new[] { 1f, 2f })
+                {
+                    ResetCamera(); PitchDeg = pitch; YawDeg = yaw; Zoom = zoom; Vision.Enabled = !scanned; if (!scanned) Vision.Reset(grid);
+                    for (int x = 0; x < grid.W; x++) for (int y = 0; y < grid.H; y++)
+                    { grid.Tiles[x, y] = TileType.Floor; grid.Height[x, y] = 0; grid.Barrel[x, y] = false; grid.Ground[x, y] = GroundKind.None; }
+                    grid.ClearEdges(); grid.ClearLevels();
+                    var cam = MakeCamera(grid, aspect); var img = Frame3D(); int n = 0, gone = 0;
+                    var lit = new List<float>();
+                    for (float x = 7.05f; x < 11f; x += 0.02f)
+                    {
+                        if (MathF.Abs(x - MathF.Round(x)) < 0.12f) continue;                       // not where another line crosses
+                        var p = ToScreen(new Vector3(x, scanned ? 0.004f : -0.02f, 5f), cam); int px = (int)p.X, py = (int)p.Y; if (px < 2 || py < 6 || px > img.Width - 3 || py > img.Height - 7) continue;
+                        float top = 0f; for (int d = -1; d <= 1; d++) { var c = Raylib.GetImageColor(img, px, py + d); top = MathF.Max(top, c.R + c.G + c.B); }
+                        lit.Add(top); n++;
+                    }
+                    Raylib.UnloadImage(img); if (n < 40) { fails.Add($"(H) stage: {n} points of the line are on the glass"); continue; }
+                    var bed = MakeBed(scanned); lit.Sort(); float full = lit[(int)(n * 0.9f)] - bed; foreach (float v in lit) if (v - bed < 0.25f * full) gone++;
+                    if (gone > worst * n) { worst = (float)gone / n; at = $"{(scanned ? "scanned" : "unscanned")}, pitch {pitch}, yaw {yaw}, zoom {zoom}"; }
+                }
+                float MakeBed(bool scanned) { var c = Pal.Mix(Pal.Bg, HS.Ground, scanned ? 0.30f : 0.10f); return c.R + c.G + c.B; }
+                detail.Append($"floor lines: at worst {100f * worst:0}% of one is missing; ");
+                if (worst > 0.12f) fails.Add($"(H) {100f * worst:0}% of a line on the floor is missing ({at})");
+                ResetCamera(); Vision.Enabled = false;
+            }
+
+            // (J) every place has a ground of its own, as strong as the others': what its marks add to the bare plate
+            {
+                var was = Scene; Vision.Enabled = false; ResetCamera(); Zoom = 2f; var ink = new List<(string n, float v)>();
+                foreach (var place in Biome.All)
+                {
+                    Scene = place; _plainGround = true; var bare = Frame3D(); _plainGround = false; var img = Frame3D(); float sum = 0f; int n = 0;
+                    var cam = MakeCamera(grid, aspect);
+                    for (float y = 3f; y < 8f; y += 0.04f) for (float x = 5f; x < 13f; x += 0.04f)
+                    {
+                        if (MathF.Abs(x - MathF.Round(x)) < 0.11f || MathF.Abs(y - MathF.Round(y)) < 0.11f) continue;      // what runs along the lattice is the lattice
+                        var p = ToScreen(new Vector3(x, 0f, y), cam); var (a, b) = (Raylib.GetImageColor(bare, (int)p.X, (int)p.Y), Raylib.GetImageColor(img, (int)p.X, (int)p.Y));
+                        sum += MathF.Abs(a.R + a.G + a.B - b.R - b.G - b.B); n++;
+                    }
+                    Raylib.UnloadImage(bare); Raylib.UnloadImage(img); ink.Add((place.Name, sum / n));
+                }
+                Scene = was; ResetCamera(); float mid = ink.Select(k => k.v).OrderBy(v => v).ElementAt(ink.Count / 2);
+                detail.Append($"ground marks {string.Join(", ", ink.Select(k => $"{k.n} {k.v:0.0}"))}; ");
+                foreach (var (n, v) in ink) if (v < 0.5f * mid || v > 2f * mid) fails.Add($"(J) the ground of {n} is {(v < mid ? "next to nothing" : "louder than the rest")}: {v:0.0} where the middle one has {mid:0.0}");
+            }
+
+            // (I) the floor of a room is another than the ground outside, and says so on scanned tiles only
+            {
+                var (was, live) = (game.Sites, _live); _live = game;
+                try
+                {
+                    int Told(bool scan)
+                    {
+                        Vision.Enabled = scan; if (scan) Vision.Reset(grid);
+                        game.Sites = new(); var a = Frame3D();
+                        var s = new Mission.Site { X = 5, Y = 3, W = 5, H = 5, Plan = new char[5, 5] };
+                        for (int x = 0; x < 5; x++) for (int y = 0; y < 5; y++) { s.Plan[x, y] = 'A'; s.Tiles.Add((5 + x, 3 + y)); }
+                        game.Sites = new() { s }; var b = Frame3D(); int d = Diff(a, b); Raylib.UnloadImage(a); Raylib.UnloadImage(b); return d;
+                    }
+                    int seen = Told(false), dark = Told(true); detail.Append($"a room moves {seen} px scanned, {dark} unscanned; ");
+                    if (seen < 1500) fails.Add($"(I) the floor of a room looks like the ground outside ({seen} px)");
+                    if (dark != 0) fails.Add($"(I) a room nobody has scanned shows ({dark} px)");
+                }
+                finally { game.Sites = was; _live = live; Vision.Enabled = false; }
+            }
+
             // (G) a house with two floors: what is cut away, or under the slab, or not scanned, is not drawn; the
             // floor in view is; and paint on it lands on it.
             {

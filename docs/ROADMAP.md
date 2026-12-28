@@ -90,8 +90,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       is wide with two pods; GARRISONTEST's depth sits on its limit since the late campaign changed (0.363 against 0.36); POWERTEST needs
       `SIGHTLINE_POWERHP=12` to show late growth. Tables from before "NOTHING STANDS STILL" need a fresh baseline.
 - [ ] THE LOOK (DEVLOG "EIGHT PLACES, NOT EIGHT COLOURS"): every biome has its own ground, walls and props, impacts have height and colour.
-      Still ugly, in order: labels over markers when units are packed; STEEL's ground is faint; thin near-horizontal lines break into dashes;
-      floors of buildings have no material of their own. Not seen on a real GPU.
+      Labels, panels over soldiers, dashed lines, STEEL's ground and room floors are done (DEVLOG "LABELS BESIDE, CAMERA CLEAR, LINES WHOLE"). Still ugly, in order: units under
+      the roster; "?" markers and packed soldiers overlap; the shield icon over a health bar; ASH's cracks. Not seen: a real GPU, other window sizes, the colour-blind palette.
 - [ ] Standing: tests must cover the player's configuration and its input path; run `scripts/monkey.sh` after any change to input or screens; prune raw rounds from
       `docs/measurements`; retire restore flags at the next baseline.
 

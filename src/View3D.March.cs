@@ -97,7 +97,7 @@ public static partial class Hud
         if (!g.MarchOpen || !Game.BigBoard && g.Grid.Slab == null || RosterChips.Count < 2) return;
         float y = 0; foreach (var c in RosterChips) y = MathF.Max(y, c.rect.Y + c.rect.Height);
         var r = new Rectangle(8, y + 8, 132, 28); bool on = g.SquadPicked, hot = Raylib.CheckCollisionPointRec(Mouse(), r);
-        Cards.Add(r); if (g.IsPlayerInteractive()) SquadChip = r;
+        Panel(r); if (g.IsPlayerInteractive()) SquadChip = r;
         Raylib.DrawRectangleRounded(r, 0.2f, 6, on ? Pal.RGBA(26, 36, 48) : Pal.Panel);
         Raylib.DrawRectangleLinesEx(r, 1.5f, on ? Pal.Accent : hot ? Pal.Friend : Pal.PanelBd);
         Cfg.Text(on ? "CLICK WHERE TO" : g.StayTag ?? "WHOLE SQUAD", new Vector2(r.X + 9, r.Y + 8), 12, 1f, on || g.StayTag != null ? Pal.Accent : Pal.Txt);

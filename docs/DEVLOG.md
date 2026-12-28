@@ -22099,3 +22099,20 @@ n 460): not built. Bots reach the asset in one or two turns and say little about
 
 Bots do not build or place as that player did, so they cannot clear that exact squad. If a hand asks for it, the first lever is SENTINEL and FERVOR together.
 Tools, off by default: `SIGHTLINE_WATCHLOG` with `SIGHTLINE_AITELE=1`, `SIGHTLINE_WATCHMATH`, `SIGHTLINE_BOTCAMP`.
+
+## LABELS BESIDE, CAMERA CLEAR, LINES WHOLE (2026-12-28)
+
+Presentation only, no rule changed.
+
+- **Labels** no longer lie on badges, health bars or each other: the nearest free place, with a thin line back. FIRE FROM WHERE THEY STAND takes the side that covers fewest
+  units. WORDTEST (I): 0 overlaps in 1,296 pairs.
+- **Camera** (`src/View3D.Clear.cs`): if a panel covers the soldier just picked, or the target, it glides once by the shortest way and rests. Not under the pointer, not after the
+  player has moved it; AUTO-CAM keeps its say. CAMERATEST (G).
+- **Lines** near the horizontal lost half their pixels to the depth test, lying almost in the plate; they are ribbons lifted toward the camera now. HOLOTEST (H): 0% missing at
+  worst, 51% before. Rifts have a clean rim.
+- **Ground:** STEEL has plates with cut corners, treads and gratings (ink off the lattice 0.5 -> 1.4, the eight places' median 1.7), ASH 0.4 -> 0.9, VOID a quarter quieter. Rooms have
+  boards on a lighter plate, on scanned tiles only. Both are quiet at normal zoom.
+- **Cost:** shaded pixels +2.2 to +3.5%, vertices -21 to +0.9%, one run a build under llvmpipe; no real GPU.
+
+Still ugly: other units can stand under the roster; "?" markers and packed soldiers overlap; the shield icon can cover the selected soldier's health bar; ASH's cracks are a little
+loud where they cluster. Not looked at: the colour-blind palette, other window sizes.

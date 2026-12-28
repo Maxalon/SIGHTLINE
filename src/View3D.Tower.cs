@@ -194,7 +194,7 @@ public static partial class View3D
     {
         var r = SectionRect; int hot = SectionAt(Hud.Mouse()); var gr = g.Grid;
         if (g.MainSite is not { Tower: true } house) return;
-        Hud.Cards.Add(r);
+        Hud.Panel(r);
         Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 232));
         Raylib.DrawRectangleLinesEx(r, 1f, Pal.RGBA(90, 130, 160, 150));
         var floors = house.Floors.ToList();

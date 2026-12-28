@@ -390,7 +390,7 @@ public static partial class View3D
         // over the plate, or under the base when the top bar is in the way
         Color band = hit >= 70 ? Pal.Good : hit >= 40 ? Pal.Accent : Pal.Foe;
         float x = to.Plate.X - m.X * 0.5f - 7f, up = to.Plate.Y - to.R - 19f - m.Y;
-        _asked.Add(new Asked { Rank = Say.Odds, Who = d, Size = new Vector2(m.X + 14f, m.Y + 4f), Climb = -1, Spots = new[] { new Vector2(x, up), new Vector2(x, to.Ground.Y + to.Px * 0.3f + 5f) }, Draw = (r, _) =>
+        _asked.Add(new Asked { Rank = Say.Odds, Who = d, Ink = band, Size = new Vector2(m.X + 14f, m.Y + 4f), Climb = -1, Spots = new[] { new Vector2(x, up), new Vector2(x, to.Ground.Y + to.Px * 0.3f + 5f) }, Draw = (r, _) =>
         {
             Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 235));
             Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2f, r.Width, 2f), band);
@@ -415,7 +415,7 @@ public static partial class View3D
     static void WordOver(Unit u, MarkerBox b, string say, Color ink)
     {
         var m = Cfg.Measure(say, 15, 1f); float x = b.Plate.X - m.X * 0.5f - 6f;
-        _asked.Add(new Asked { Rank = Say.Odds, Who = u, Size = new Vector2(m.X + 12f, m.Y + 5f), Climb = -1, Spots = new[] { new Vector2(x, b.Plate.Y - b.R - 14f - m.Y), new Vector2(x, b.Ground.Y + b.Px * 0.3f + 4f) }, Draw = (r, _) =>
+        _asked.Add(new Asked { Rank = Say.Odds, Who = u, Ink = ink, Size = new Vector2(m.X + 12f, m.Y + 5f), Climb = -1, Spots = new[] { new Vector2(x, b.Plate.Y - b.R - 14f - m.Y), new Vector2(x, b.Ground.Y + b.Px * 0.3f + 4f) }, Draw = (r, _) =>
         {
             Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 240));
             Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2f, r.Width, 2f), ink);
