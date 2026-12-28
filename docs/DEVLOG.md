@@ -21897,3 +21897,28 @@ one being played, and threatened ground as a red chequerboard louder than the ho
 
 Cost, counted by Mesa (`GALLIUM_HUD="ia-vertices,ps-invocations"` with `GALLIUM_HUD_DUMP_DIR`: exact under llvmpipe, better than timing): vertices -17 to +4%, kill +6%,
 shaded pixels up to +4%. Campaign results on four seeds are identical. `SIGHTLINE_STAGE` has `frag`, `kill`, `hit`. Not seen: a real GPU, motion at full speed.
+
+## ACT 1 BY HAND ON STANDARD (2026-12-28)
+
+A whole act 1 through the window, heat 0, fresh profile, build of PR 203: won 10 of 10 at the first try, about 68 turns, 6 downs, nobody lost. One run is no win rate.
+Then one act 2 STEAL in a tower (raw squaddies from the hook: says nothing about balance). DEFEND and ESCORT in a tower are still not played.
+
+| M | kind | turns | HP lost | downs | |
+|---|---|---|---|---|---|
+| 1 | ELIMINATE | 2 | 5 | 0 | good opener |
+| 2 | DEFEND | 8 | ~30 | 3 | spike, gripping; waves arrive and shoot in the same turn |
+| 3 | STEAL | 11 | 4 | 0 | sag |
+| 4 | ELIMINATE | 6 | 6 | 0 | sag: 4 hostiles, one shot of theirs |
+| 5 | event | | | | +25 intel for nothing |
+| 6 | elite, BULWARK | 7 | ~20 | 1 | best: its frag, its hiding |
+| 7 | SABOTAGE | 4 | 0 | 0 | worst sag: 5 hostiles, not one shot |
+| 8 | DEFEND | 8 | ~35 | 2 | best with M6 |
+| 9 | elite, BREAKER | 7 | ~15 | 0 | long, never dangerous: +12 HP lengthens, it does not sharpen |
+| 10 | SPYMASTER | 15 | ~25 | 0 | slow first half, the best four turns of the run at the end |
+
+- **Decisions:** treating wounds after M2 and M8, the last relay, doctrines after M2. Not decisions: promotions (the green counter picks the card), shops from M6 on, the event.
+- **The mid-boss hold is hardly ever met:** it is gone once the boss has fired, and it fires first in most fights.
+- **Five actions were lost to clicks that became moves** because the target had died or moved, and three permanent cards to one stray click.
+- **The march leaves one soldier in front with nothing left**, once the carrier of the drive on an unscanned roof.
+- **Two actions look like one** outside towers: a relay not cut in the finale. Nothing warns of a boss's frag on a clump.
+- **Good, keep:** "NORTH RELAY BURNS NEXT, AT 24 HP", the sniper lock, CERTAIN SHOT, the reasons for NO SHOT, the FLASH preview.
