@@ -21922,3 +21922,18 @@ Then one act 2 STEAL in a tower (raw squaddies from the hook: says nothing about
 - **The march leaves one soldier in front with nothing left**, once the carrier of the drive on an unscanned roof.
 - **Two actions look like one** outside towers: a relay not cut in the finale. Nothing warns of a boss's frag on a clump.
 - **Good, keep:** "NORTH RELAY BURNS NEXT, AT 24 HP", the sniper lock, CERTAIN SHOT, the reasons for NO SHOT, the FLASH preview.
+
+## WARNINGS AND TEXTS THAT INFORM (2026-12-28)
+
+From the list of the act 1 played by hand. Rules are unchanged but for REHAB; it is what the game says.
+
+- **A clump is a target** (`src/Game.Clump.cs`): a tile's card says "3 TOGETHER: one frag from RAIDER can hit all 3" when a hostile in sight could throw there. It says
+  "can": on 400 staged boards it warned on 110; a frag took two or more on 47, all of them warned.
+- **The frag preview counts the barrels it sets off**, chains too, and says LOUD where somebody would hear it. A plain shot is heard as well.
+- **Boss HP is a number**, because its marks are. **DEFEND** says in the top bar when the next wave lands and when the last round is.
+- **ENDS THE MISSION: KRESS GOES HOME WOUNDED** on the card of the last shot, while a medic still stands: nobody is patched up afterwards.
+- **REHAB no longer sells VENDETTA**, a pure gain; it takes the scar behind it (`ScarDef.Sold`). No restore flag.
+- The debrief: losses, wounds, pay, each soldier's news, then one dim line each for rests, bonds and patches. 44 lines became 12 entries, about 30 rows at 120% at worst.
+- A tower's briefing names its ground floor and how to use it; the finale's has three numbered steps; the boss node names the boss and its relays.
+
+Test: TOLDTEST, turned red by six deliberate breaks. Pictures are staged, not played. Left: the tower finale's briefing is 18 rows at 120%; the free cache still pays 25 intel.
