@@ -259,7 +259,8 @@ public static partial class View3D
         var m = MarkOf(u, _live?.Selected);
         if (m == Mark.Downed) return;                                 // lies flat: the ring and the DOWN pill say it
         var b = MarkerAt(g, u, cam);
-        var ink = Pal.Mix(MarkInk(m), Color.White, Util.Clamp(u.Flash, 0f, 1f) * 0.8f);
+        float hit = Util.Clamp(u.Flash, 0f, 1f);
+        var ink = Pal.Mix(MarkInk(m), Color.White, hit * 0.22f);                 // struck: a white rim (below), the colour stays: who was hit is the news
         float t = (float)Renderer.NowPublic;
 
         // The kick. All of it is data the animations already write: recoil rocks the plate back along
@@ -284,6 +285,7 @@ public static partial class View3D
         var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, 0.42f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
         Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), m == Mark.Dormant ? 0.55f : 0.90f * a));
         Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || b.Hidden ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
+        if (hit > 0f) Band(Map, sides, r - 0.5f, r + 1f + 1.2f * hit, 0.9f, Fade(Color.White, 0.55f * hit * a));
         if (m == Mark.Boss) Band(Map, sides, r + 3.5f, r + 5.5f, 0.9f, Fade(ink, a));
         if (_live != null && _live.HoverValid && _live.HoverX == u.X && _live.HoverY == u.Y && _live.IsPlayerInteractive())
             Band(Map, sides, r + 1.5f, r + 3f, 0.9f, Fade(Color.White, 0.9f));
