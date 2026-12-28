@@ -2549,6 +2549,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
         }
 
+        if (g.MateAnswers(a, d)) flags.Add(("IF IT FALLS", "a mate may shoot back", Pal.Foe));      // src/Game.ReturnFire.cs
+
         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
         // as FLANKED, counts as large) in the order above, and Shift opens the rest.
         int more = 0;
@@ -2556,6 +2558,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             static int Weight(string v)
             {
+                if (v.EndsWith("shoot back")) return 50;   // what the shot costs outweighs what it gains
                 if (v.EndsWith(" damage")) return 40;      // PYRE, PACK HUNT: a point of damage outweighs a point of aim
                 int best = -1, n = 0; bool any = false;
                 foreach (char ch in v + " ") { if (char.IsDigit(ch)) { n = n * 10 + (ch - '0'); any = true; } else { if (any) best = Math.Max(best, n); n = 0; any = false; } }

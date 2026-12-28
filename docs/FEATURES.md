@@ -617,8 +617,15 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Armor has a limit:** a soldier's armor takes at most 3 off a hit, all sources together (crit padding, DIG IN and counter-prep come on top).
   Off: `SIGHTLINE_ARMORCAP=99`.
 - **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them. Back: `SIGHTLINE_GIFTS=1`.
-- **The campaign's shape:** missions 3 to 6 field a quarter fewer hostiles, and from mission 7 every hostile has more HP (+7, +9, +12, +15;
+- **The campaign's shape:** missions 3 to 6 field a quarter fewer hostiles, and from mission 7 every hostile has more HP (+5, +7, +9, +12;
   the briefing says so, "HARDENED"). Campaign only, same on every heat. Off: `SIGHTLINE_LATE=0`; other values `=percent:hp,hp,hp,hp`. Act 2 adds 1, 1, 2, 2 less (`SIGHTLINE_ACT2LATE=0`: as much as act 1).
+  The HP before the next two rules: `SIGHTLINE_LATE=25:7,9,12,15`.
+- **Return fire:** from mission 3 a pod that has not fired yet answers the first of its number to fall in the squad's turn: one mate who sees
+  a soldier shoots at once, at whoever did it if they can be hit. Once a pod, in an ambush too; not pinned, dazed or broken ones, not a boss. The shot card
+  says "IF IT FALLS: a mate may shoot back" when a mate in sight could. `src/Game.ReturnFire.cs`; off `SIGHTLINE_RETURNFIRE=0`, or the first mission it holds in.
+- **The rest are coming:** outside towers, missions 3 to 9: once the squad is known and five hostiles or fewer stand, those who still sleep are told where
+  it was seen or heard, and come. A banner says so as the squad's turn begins. `src/Game.Rally.cs`; off `SIGHTLINE_RALLY=0`. Test of both: `SIGHTLINE_RETURNTEST`.
+  Per mission on a batch: `SIGHTLINE_AITELE=1`, the FTELE lines (danger, last turn of it, awake, refunds).
 - **Bots that plan:** `SIGHTLINE_BOTBUILD=focus` follows a soldier's longest line (`SIGHTLINE_BOTLINES=0` = the older bot, which weighs shared tags);
   `SIGHTLINE_BOTPLAN=CODE,CODE` wants named pieces first; `SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop` rolls dice for those choices only;
   `SIGHTLINE_OUT=CODE,CODE` takes rows out of every offer. `SIGHTLINE_POWERHP=12` gives POWERTEST's eight hostiles more HP,

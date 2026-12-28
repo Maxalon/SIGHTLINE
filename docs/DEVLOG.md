@@ -21956,3 +21956,28 @@ The other half of the list of the act 1 played by hand.
 
 Tests: SETTINGSTEST and MARCHTEST legs, red with the flags off. Left: the HUD still covers soldiers at the edges; squad stops with a quarter of its actions or less rose (open
 12 to 17%, towers 4 to 11%); a tower, a drive carrier and a peeking hostile were not tried by hand; fork and doctrine cards were not clicked.
+
+## A POD ANSWERS, AND THE REST COME (2026-12-28)
+
+By hand, missions 3, 4 and 7 had no danger. Counted: a mission is dead when the hostiles get off at most one shot or frag and the squad loses at most 3 HP. That was 20-22% of
+missions at heat 0, 18-19% on RECRUIT. Of the dead ones in M3-9, 83% start with 3 or 4 hostiles: pods of two, met one at a time and shot in the squad's own turn. In half of
+them some pods were never met. Refunds are not the cause (0.2 to 0.5 a turn in M3-6). The dead M7 of the hand-played run was bad luck: it is 5-11% there.
+
+- **Return fire** (`src/Game.ReturnFire.cs`, `SIGHTLINE_RETURNFIRE=0`): from M3, the first of a pod to fall in the squad's turn is answered by one mate who sees a soldier, if the
+  pod has not fired yet. Once a pod, in ambushes too. Pinned, dazed, broken: no answer; bosses neither. The shot card says so when a mate in sight could.
+- **The rest are coming** (`src/Game.Rally.cs`, `SIGHTLINE_RALLY=0`): M3-9 outside towers, once the squad is known and five or fewer stand, the sleepers are told where it was.
+- **Paid back:** late HP 5, 7, 9, 12 instead of 7, 9, 12, 15 (`SIGHTLINE_LATE=25:7,9,12,15` is the old). Shape, not difficulty; no bodies added.
+
+Paired, slots from 770000, settings chosen on 752000, base b8919326 without its two sister branches (texts and player input):
+
+| Cell | n | Wins | Dead M3-6 | Lost M3-6 | Spikes M3-6 |
+|---|---|---|---|---|---|
+| RECRUIT greedy | 480 | 26.5 to 28.3 (+1.9 +-4.6) | 14.0 to 8.1 | 7.3 to 9.7 | 33.4 to 37.6 |
+| heat 0 focus | 240 | 76.7 to 77.5 (+0.8 +-5.7) | 23.2 to 11.4 | 2.3 to 4.5 | 15.3 to 20.3 |
+| heat 4 focus | 240 | 46.2 to 51.2 (+5.0 +-6.6) | 13.3 to 6.2 | 9.8 to 8.7 | 31.3 to 29.3 |
+| act 2 heat 4 focus | 240 | 43.3 to 45.4 (+2.1 +-6.8) | 12.2 to 5.3 | 8.5 to 11.5 | 30.8 to 38.5 |
+
+Missions 3-6 without one hostile shot: 9.0 to 1.6% over all four. The price is real: M3-6 are lost more often, and spikes rose in three of four cells.
+Dropped on the way: one more hostile in M3-6 (spikes 32 to 42%), no answer in an ambush (half the effect), the rally alone (2 to 4 points).
+Left: M1 and M2, about 60% and a third dead: on the small board the squad walks an EVAC or RESCUE unseen, as freeing the captive makes no noise there. Not played by hand.
+RETURNTEST covers both rules. `SIGHTLINE_AITELE=1` FTELE lines carry last danger, awake turns and refunds a mission.
