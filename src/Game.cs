@@ -7630,7 +7630,7 @@ public partial class Game
         // keep the tutorial progressing even if the player skipped a prompted action
         if (TutStep >= 0 && TutStep < TutStepDone) AdvanceTutorial();
         EndTurnArmed = false;
-        ClearModes();
+        ClearModes(); LeashNote();
         _lastPicked = Selected ?? _lastPicked;
         Selected = null;
         MoveCost = null;
@@ -7778,7 +7778,9 @@ public partial class Game
         var soldiers = Players.Where(p => p.Alive && !p.IsVip && !p.Downed).ToList();
         if (soldiers.Count == 0) return;                       // nobody to follow (a wipe handles the loss)
         if (EvacZone.Contains((Vip.X, Vip.Y))) return;         // already extracted position — win check handles it
+        if (LeashSafe && Vip.Hunkered && !AutoPlay) return;     // told to keep down: it stays
         if (LeashMakesRoom()) return;
+        var fear = LeashSafe ? Afraid(soldiers) : null;
         // The asset FOLLOWS the squad toward evac. The leash anchor is the nearest soldier that is CLOSER to
         // evac than the VIP (the squad's forward element) — following the SPEARHEAD, not a straggler parked
         // beside the VIP at spawn (that mutual "VIP holds beside laggard, laggard waits by VIP" deadlock froze
@@ -7810,7 +7812,8 @@ public partial class Game
         for (int x = 0; x < Grid.AW && !anyFire; x++)
             for (int y = 0; y < Grid.H && !anyFire; y++)
                 if (Grid.Fire[x, y] > 0) anyFire = true;
-        var foes = Enemies.Where(e => e.Alive && e.Active && e.Ammo > 0).ToList();   // active shooters (hoisted)
+        var foes = (fear?.Known ?? Enemies).Where(e => e.Alive && e.Active && e.Ammo > 0).ToList();   // active shooters (hoisted)
+        bool careful = fear != null;
 
         // One leash pass over a given passability rule. `avoidFire` treats burning tiles as walls, so
         // Dijkstra itself DETOURS around a fire field (a destination-score penalty alone can't do it:
@@ -7818,26 +7821,26 @@ public partial class Game
         // when the pass RESOLVED the turn (issued a move, or held for a legitimate reason).
         bool LeashPass(bool avoidFire)
         {
-            Func<int, int, bool> blocked = avoidFire
+            Func<int, int, bool> blocked = careful ? ((x, y) => IsOccupiedByOther(x, y, Vip) || fear.Danger[x, y] != 0) : avoidFire
                 ? ((x, y) => IsOccupiedByOther(x, y, Vip) || Grid.IsFire(x, y))
                 : ((x, y) => IsOccupiedByOther(x, y, Vip));
             // reachable tiles within ONE move (VIP.MoveBudget), never onto an occupied / off-board /
             // non-floor tile (CostMap only relaxes walkable floor and honours the blocker).
-            var cost = Grid.CostMap(Vip.X, Vip.Y, blocked, out var cameFrom, Vip.MoveBudget);
+            var cost = Grid.CostMap(Vip.X, Vip.Y, blocked, out var cameFrom, careful && fear.Behind ? Vip.MoveBudget * 2 : Vip.MoveBudget);
             // If a FREE evac tile is reachable THIS move, step straight into the zone — that is the win,
             // and it stops the "walled one lane short of the corner while soldiers crowd the doorway"
             // stall outright.
             (int x, int y)? reachEvac = null; int reachEvacCost = int.MaxValue;
             foreach (var t in EvacZone)
             {
-                if (IsOccupiedByOther(t.x, t.y, Vip)) continue;
+                if (IsOccupiedByOther(t.x, t.y, Vip) || careful && !fear.InZone) continue;
                 int c = cost[t.x, t.y];
                 if (c > 0 && c < reachEvacCost) { reachEvacCost = c; reachEvac = t; }
             }
             if (reachEvac != null) { EnqueueLeashMove(cameFrom, reachEvac.Value.x, reachEvac.Value.y); return true; }
             // The squad can stand in the doorway of its own zone with the back of it empty. There is no EXTRACT to pull
             // the asset in any more, so it slips past them. Not under a hostile watch: a hit could stop it on their tile.
-            if (VerbMerge && !ZoneWatched())
+            if (VerbMerge && !ZoneWatched() && (!careful || fear.InZone))
             {
                 bool Past(int x, int y) => EvacZone.Contains((x, y)) && Players.Any(p => p.Alive && p.X == x && p.Y == y) && !(avoidFire && Grid.IsFire(x, y));
                 var slip = Grid.CostMap(Vip.X, Vip.Y, (x, y) => blocked(x, y) && !Past(x, y), out var slipFrom, Vip.MoveBudget);
@@ -7849,11 +7852,13 @@ public partial class Game
             // Measure progress by the ACTUAL walkable path distance to the anchor (a Dijkstra field FROM
             // it, under the SAME passability rule), not Chebyshev — so the VIP steps correctly AROUND
             // walls/screens/fire toward the squad instead of stalling when the straight line is blocked.
-            var goalField = Grid.CostMap(anchor.X, anchor.Y, blocked, out _, 9999, toward: true);
+            // Who is afraid still knows the way: the foremost may stand in a hostile's sight, and it follows as far as it dares.
+            Func<int, int, bool> known = careful ? ((x, y) => IsOccupiedByOther(x, y, Vip) || Grid.IsFire(x, y)) : blocked;
+            var goalField = Grid.CostMap(anchor.X, anchor.Y, known, out _, 9999, toward: true);
             int hereDist = goalField[Vip.X, Vip.Y];
             // the spearhead stands behind its own squad, with no free tile beside it: then toward the zone itself
             if (hereDist < 0 && LeashRoom && WayOutMap(Vip, null, out _) is { } free)
-            { goalField = Grid.CostMap(free.x, free.y, blocked, out _, 9999, toward: true); hereDist = goalField[Vip.X, Vip.Y]; }
+            { goalField = Grid.CostMap(free.x, free.y, known, out _, 9999, toward: true); hereDist = goalField[Vip.X, Vip.Y]; }
             int bx = -1, by = -1; float bestScore = float.NegativeInfinity;
             for (int x = 0; x < Grid.AW; x++)
                 for (int y = 0; y < Grid.H; y++)
@@ -7862,12 +7867,15 @@ public partial class Game
                     if (x == Vip.X && y == Vip.Y) continue;        // must actually move
                     int d = goalField[x, y];
                     if (d < 0) continue;                           // can't reach the anchor from here at all
-                    if (hereDist >= 0 && d >= hereDist) continue;  // only tiles that close the path gap
+                    if (careful && !Dares(fear, soldiers, x, y)) continue;
+                    if (hereDist >= 0 && d >= hereDist && !(careful && fear.Seen)) continue;  // only tiles that close the path gap, or get it out of sight
                     // safety: prefer cover from the nearest active shooter + tiles no active foe can see.
-                    float safety = 0f;
+                    float safety = !careful ? 0f : (SideCovers(Grid, x, y) > 0 ? 6f : 0f) - (Neck(Grid, x, y) ? 6f : 0f);
                     var near = foes.OrderBy(e => Util.ChebyDist(x, y, e.X, e.Y)).FirstOrDefault();
                     if (near != null) safety += Grid.GetCover(x, y, near.X, near.Y).Level * 3f;
                     if (!foes.Any(e => Grid.HasLineOfSight(e.X, e.Y, x, y))) safety += 6f;   // fully unseen tile
+                    // it goes although nowhere is safe: where they see it least, and still not in front
+                    if (fear != null && !careful) safety -= (Watched(fear, x, y) ? 30f : 0f) + (Foremost(fear, soldiers, x, y) ? 20f : 0f);
                     // APEX W8 hazards (fallback pass only — the avoid-fire pass can't touch fire at all):
                     // when fire is UNAVOIDABLE, still steer to the route that burns least — penalize a
                     // burning destination (the Ai.cs -60 pattern) and each burning tile the reconstructed
@@ -7894,7 +7902,7 @@ public partial class Game
                     //     designed) plus proximity AND line of sight. A blanket radius penalty made the
                     //     leash tiptoe around every sleeper it could safely pass, ballooning Escort turns.
                     //   * active foe while CONCEALED — stepping into RevealRange blows squad stealth.
-                    foreach (var e in Enemies)
+                    foreach (var e in fear?.Known ?? Enemies)
                     {
                         if (!e.Alive) continue;
                         if (!e.Active)
@@ -7926,6 +7934,12 @@ public partial class Game
         // the old hazard-blind map, so a fully fire-walled lane still moves — burning beats stalling,
         // and the in-loop penalties pick the least-burning route. On a fire-free board this is exactly
         // one pass. If neither pass acts, hold this turn (walls/crowding — same as the pre-W8 hold).
+        if (careful)
+        {
+            if (LeashPass(anyFire)) { _vipWaits = 0; return; }
+            if (WaitsBehind(fear)) return;
+            careful = false;
+        }
         if (!LeashPass(anyFire) && anyFire) LeashPass(false);
     }
 
@@ -7938,7 +7952,8 @@ public partial class Game
     void EnqueueLeashMove((int, int)[,] cameFrom, int tx, int ty)
     {
         Fx.Burst(Vip.Pos, Pal.VipGold, 8, 120f, 0.35f, 3f);
-        EnqueuePath(Vip, Grid.ReconstructPath(cameFrom, Vip.X, Vip.Y, tx, ty), Team.Player);
+        var path = Grid.ReconstructPath(cameFrom, Vip.X, Vip.Y, tx, ty); LeashCount(path);
+        EnqueuePath(Vip, path, Team.Player);
     }
 
     // ---------------- squad coordination ----------------

@@ -380,6 +380,9 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **The march:** a click beyond this turn's reach, or on a tower's stair arrow, is an order that goes on over turns; WHOLE SQUAD (chip under the roster, or `I`) sends
   everybody. Nobody moves until END TURN, now MARCH ON, which walks this turn's part and ends the turn; Esc takes the order back for nothing; it stops by itself and says why as soon as something happens. Costs what walking costs, uses only what is
   scanned, not saved, never used by bots. `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
+- **The freed captive follows behind:** at the start of the squad's turn it comes by itself, only where no known hostile sees it, behind the soldiers and into the zone
+  after one; with nowhere safe it says STAYS BACK, two turns at most; far behind it runs two moves. HUNKER holds it. `src/Game.Leash.cs`, `SIGHTLINE_LEASHTEST`; off
+  `SIGHTLINE_LEASHSAFE=0`. A march stops once for a hostile who knows nothing, and again only for news (`SIGHTLINE_MARCHCALM=0`).
 - **They come looking:** in a tower of four floors or more, ELIMINATE and DECAPITATE, the pods leave their posts once the squad is known and
   out of sight, and come down as far as floor 1; the section shows the floors where somebody is HEARD. `src/Game.LastLook.cs`,
   `docs/TOWER.md` §13 and §16. Off: `SIGHTLINE_EARLYLOOK=0`; from their second round on they look into every corner (`SIGHTLINE_LOOKAROUND=0`); bots that hold and wait: `SIGHTLINE_BOTHEARD=usual|random`.

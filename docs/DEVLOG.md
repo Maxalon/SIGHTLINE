@@ -22055,3 +22055,30 @@ Dead missions in M3 to 6, paired by slot from 850000, 95% intervals:
 **The warning costs part of the rule.** RECRUIT: -1.4 points against no rally (-2.4..-0.3), it was -2.3. Heat 0: no effect shown (-0.2, -2.3..+1.6). Wins, all of this against
 the base: RECRUIT 25.6 to 28.1% (+2.5 ±4.3), heat 0 72.5 to 78.3% (+5.8 ±5.1): heat 0 gets somewhat easier. Kept all the same: a blow nobody could see coming is not pressure.
 Bots do not read the banner. If more pressure is wanted, price `SIGHTLINE_RALLY=at,from` with a higher `at`.
+
+## THE CAPTIVE STAYS BEHIND THE SQUAD (2026-12-28)
+
+From "THE NEW RULES BY HAND": the freed captive walked into danger by itself, and a march stopped again and again for the same RAIDER.
+
+- **The captive** (`src/Game.Leash.cs`, `SIGHTLINE_LEASHSAFE=0`): the old rule weighed progress against cover and always went, and read hostiles the squad had not seen. Now it
+  goes only where no known hostile sees it, behind the soldiers, round known danger, and into the zone after a soldier. With nowhere safe it waits, two turns at most, and says
+  STAYS BACK; more than a move behind it runs two moves at once. HUNKER holds it where it is.
+- **The march** (`SIGHTLINE_MARCHCALM=0`): a hostile already reported who knows nothing stops it again only when it notices something, has come 4 tiles nearer, or the way now
+  leads through its sight. One not reported yet always stops it. The RAIDER of the diary had shot the captive on turn 9, so most of those stops were for one awake, and stay.
+
+Paired, fresh slots from 900000, off -> on:
+
+| | RECRUIT greedy, n 480 | heat 0, n 300 |
+|---|---|---|
+| walks ending in a known awake hostile's sight | 37.8 -> 2.5% | 24.3 -> 2.0% |
+| no cover with cover beside it | 23.0 -> 6.3% | 24.1 -> 6.2% |
+| captives lost | 46/598 -> 40/615 | 16/396 -> 11/397 |
+| campaign wins | 27.9 -> 25.8 (-2.1 ±3.8) | 73.3 -> 71.0 (-2.3 ±4.4) |
+
+Both win rates fall, pooled about -2.2 ±2.9: a small loss is not ruled out. A captive that waited longer was lost more often (56 -> 77) and was dropped.
+STACKTEST now lets off one thing: the asset passing a soldier who plugs the door of the zone, which 59397404 built on purpose; under 20 frames, the player's turn only.
+STACKTEST=2 (not in the sweep) fails on other overlaps, 5 episodes; before this 13. Not looked into.
+
+**Mission 6 of the diary, 13 turns for 2 HP, is not typical.** At most 2 HP lost in a won big-board RESCUE: 7% (RECRUIT, n 430) and 10% (heat 0, n 259). Quiet turns (no hostile
+in sight) on the way back: 8 and 14%; in its last third 17 and 37%; STEAL at heat 0 52% there. Pursuers after a captive as after the drive made RESCUE emptier (10 -> 16% quiet,
+n 460): not built. Bots reach the asset in one or two turns and say little about a careful way in.

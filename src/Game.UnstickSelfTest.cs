@@ -65,7 +65,7 @@ public partial class Game
             {
                 (int x, int y) Leash(bool order, bool passed)
                 {
-                    var g = Open(Objective.Rescue); Put(g.Vip, 20, 12); g._turnCount = 3; g.Phase = Phase.PlayerTurn; g.Selected = g.Vip; g.Vip.ActionsLeft = 2; g.RecomputeMoveCost();
+                    var g = Open(Objective.Rescue); g.Enemies[0].Alert = AlertLevel.Unaware; Put(g.Vip, 20, 12); g._turnCount = 3; g.Phase = Phase.PlayerTurn; g.Selected = g.Vip; g.Vip.ActionsLeft = 2; g.RecomputeMoveCost();
                     if (order) { g.BoardAct(24, 12); Drain(g); if ((g.Vip.X, g.Vip.Y) != (24, 12)) fails.Add($"the order did not move the captive: {g.Vip.X},{g.Vip.Y}"); } else Put(g.Vip, 24, 12);
                     if (passed) Put(g.Players.First(p => !p.IsVip), 30, 12);
                     g.LeashVip(); Drain(g); return (g.Vip.X, g.Vip.Y);

@@ -25,7 +25,7 @@ public partial class Game
     ///   peek<n>    a tower: the first soldier at the edge of a hole in that floor, a pod in sight on the floor below
     ///   chase<n>   a tower: the squad on that floor, a pod that knows it at the foot of the stair below, and the enemy turn begins
     ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet
-    ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage
+    ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage    follow  it comes after the squad by itself
     ///   boss bossalone   the named boss in sight, awake and under the pointer; bossalone: the rest of its pod has just been shot
     ///   bosshalf bossback   as boss, a few HP above its hold; bossback: at frame 720 somebody hits it, and it shoots back
     ///   stood      the second soldier went down and was patched up
@@ -391,6 +391,13 @@ public partial class Game
             case "carry": if (HasLoot) Carrier = squad[0]; break;
             case "body": { var b = squad[1]; b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 9; b.CarriedBy = squad[0]; squad[0].Carrying = b; StagePut(b, squad[0].X, squad[0].Y); break; }
             case "freed": CaptiveLocked = false; if (Vip != null) { Vip.Mobility = 6; Vip.BeginTurn(); } break;
+            case "follow":     // a RESCUE: the captive freed and behind, the squad on the way out, one awake in front of them; then the turn begins and it comes by itself
+            {
+                CaptiveLocked = false; SquadConcealed = false; Vip.Mobility = 6; Vip.BeginTurn(); var z = EvacZone.First(); Grid.CostMap(Vip.X, Vip.Y, null, out var cf, 99999); var way = Grid.ReconstructPath(cf, Vip.X, Vip.Y, z.x, z.y);
+                for (int i = 0; i < squad.Count; i++) StagePut(squad[i], way[11 - i].x, way[11 - i].y);
+                var near = Enemies.First(e => e.Alive); foreach (var e in Enemies) if (e != near) e.Alive = false; StagePut(near, way[14].x, way[14].y); near.Alert = AlertLevel.Alert; near.OnOverwatch = false;
+                Vision.Refresh(Grid, Players); RefreshContacts(); LeashVip(); break;
+            }
         }
     }
 }
