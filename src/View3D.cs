@@ -439,13 +439,13 @@ public static partial class View3D
     /// eight. Purely visual: nothing here is read by `Grid`, `Ai` or `Combat`.
     public static string CoverModel(string biome, bool high) => biome switch
     {
-        "ARID"    => high ? "tank_high" : "bags_low",
-        "TUNDRA"  => high ? "hut_high" : "bladder_low",
+        "ARID"    => high ? "mesa_high" : "shelf_low",
+        "TUNDRA"  => high ? "hut_high" : "ice_low",
         "VERDANT" => high ? "tree" : "logs_low",
         "ASH"     => high ? "ruin_high" : "slab_low",
         "VOID"    => high ? "monolith_high" : "stump_low",
-        "NEON"    => high ? "kiosk_high" : "planter_low",
-        "MAGMA"   => high ? "cooler_high" : "crucible_low",
+        "NEON"    => high ? "totem_high" : "bench_low",
+        "MAGMA"   => high ? "basalt_high" : "basalt_low",
         _         => high ? "ahu_high" : "ahu_low",
     };
 
@@ -1424,6 +1424,7 @@ public static partial class View3D
         DrawOverlays(g);
         DrawClouds(g);
         DrawChips(g.Grid, AllUnits(g));
+        DrawVolumes(g);
         Raylib.EndMode3D();
         _objects.Clear(); _glassEdge.Clear(); _glassTile.Clear();     // staged frames draw the bare board
         DrawSuspicions(g, cam);

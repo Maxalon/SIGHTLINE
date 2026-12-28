@@ -186,6 +186,11 @@ public static partial class View3D
         }
         bool jA = Joins(-1), jB = Joins(1);
         Part(0f, 1f, 0f, (k == EdgeKind.High ? HighH : LowH) * h, kn.Th, jA, jB, line, fill);
+        if (k == EdgeKind.High && !glass && !wire && _holoPass == HoloLines && !capped)
+        {
+            float to = (v ? ToCam.X : ToCam.Z) >= 0f ? kn.Th * 0.5f : -kn.Th * 0.5f;
+            WallFace((a, up) => At(a, to, up), HighH * h, x, y, tall ? Fade(line, 0.7f) : line);
+        }
         if (!window) return;
         Part(0f, 1f, RailLo, HighH, kn.Th * 0.6f, jA, jB, line, fill);
         if (wire || _holoPass == HoloLines)        // two short glints: glass, and nothing in the way of a shot

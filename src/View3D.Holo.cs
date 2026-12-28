@@ -150,8 +150,19 @@ public static partial class View3D
         float x0 = c.X - w * 0.5f, x1 = c.X + w * 0.5f, y0 = c.Y - h * 0.5f, y1 = c.Y + h * 0.5f, z0 = c.Z - d * 0.5f, z1 = c.Z + d * 0.5f;
         float x = e.X >= 0f ? x1 : x0, z = e.Z >= 0f ? z1 : z0;
         Quad(new(x0, y1, z0), new(x0, y1, z1), new(x1, y1, z1), new(x1, y1, z0), Fade(col, a * ToneTop));
-        if (MathF.Abs(e.X) > 0.001f && (cut & (e.X > 0f ? CutX1 : CutX0)) == 0) Quad(new(x, y0, z0), new(x, y1, z0), new(x, y1, z1), new(x, y0, z1), Fade(col, a * ToneX));
-        if (MathF.Abs(e.Z) > 0.001f && (cut & (e.Z > 0f ? CutZ1 : CutZ0)) == 0) Quad(new(x0, y0, z), new(x0, y1, z), new(x1, y1, z), new(x1, y0, z), Fade(col, a * ToneZ));
+        if (MathF.Abs(e.X) > 0.001f && (cut & (e.X > 0f ? CutX1 : CutX0)) == 0) Side4(new(x, y0, z0), new(x, y0, z1), y1 - y0, col, a * ToneX);
+        if (MathF.Abs(e.Z) > 0.001f && (cut & (e.Z > 0f ? CutZ1 : CutZ0)) == 0) Side4(new(x0, y0, z), new(x1, y0, z), y1 - y0, col, a * ToneZ);
+    }
+
+    /// An upright face, lit at the top and thin at the foot: the light of a projection comes off its edges, and what
+    /// stands before the foot of a wall keeps its contrast.
+    static void Side4(Vector3 a, Vector3 b, float h, Color col, float k)
+    {
+        Color foot = Fade(col, k * 0.50f), head = Fade(col, MathF.Min(1f, k * 1.45f)); Vector3 c = b with { Y = b.Y + h }, d = a with { Y = a.Y + h };
+        void V(Vector3 p, Color q) { Rlgl.Color4ub(q.R, q.G, q.B, q.A); Rlgl.Vertex3f(p.X, p.Y, p.Z); }
+        Rlgl.Begin(DrawMode.Triangles);
+        V(a, foot); V(b, foot); V(c, head); V(a, foot); V(c, head); V(d, head); V(a, foot); V(c, head); V(b, foot); V(a, foot); V(d, head); V(c, head);
+        Rlgl.End();
     }
 
     /// One tile of raised ground, drawn as part of its PLATEAU: faces and edges only where the
@@ -214,7 +225,11 @@ public static partial class View3D
     /// A colour at the strength the scan supports. Visible terrain is never drawn below 55%:
     /// the far edge of sight is still IN sight, and must not be mistaken for memory.
     static Color HoloStrength(Color c, float conf) =>
-        Pal.Mix(Pal.Mix(c, Pal.Bg, 0.45f), c, Util.Clamp(conf, 0f, 1f));
+        Pal.Mix(Pal.Mix(Pal.Mix(c, Pal.Bg, 0.45f), c, Util.Clamp(conf, 0f, 1f)), Pal.Bg, Back);
+
+    /// How far what is being drawn steps back because it is on a floor under the one in view: that one is where the
+    /// player works, and its cover and walls come first.
+    static float Back => _pageFloor >= Floor ? 0f : Atlas.Tall ? 0.52f : 0.34f;
 
     /// The REMEMBERED tier's colour under the hologram: the room's KEY, cooled and greyed, with
     /// confidence still carried by brightness AND saturation (two cues, as P39 wanted).
@@ -223,7 +238,7 @@ public static partial class View3D
         float k = Util.Clamp(conf, 0f, 1f);
         var hot = Pal.Mix(HS.Key, Pal.RGBA(160, 182, 204), 0.45f);
         var cold = Pal.Mix(hot, Pal.RGBA(86, 96, 110), 0.6f);
-        return Raylib.Fade(Pal.Mix(cold, hot, k), 0.30f + 0.55f * k);
+        return Raylib.Fade(Pal.Mix(cold, hot, k), (0.30f + 0.55f * k) * (1f - 0.8f * Back));
     }
 
     // ── THE PLATE ────────────────────────────────────────────────────────────────────────────
@@ -252,7 +267,8 @@ public static partial class View3D
             }
 
         bool bound = Wire.Begin(g.W, Renderer.NowPublic);
-        Color grid = Pal.Mix(hs.Ground, hs.Key, 0.25f);
+        Color grid = Pal.Mix(hs.Ground, hs.Key, 0.25f), ink = GroundInk;
+        var marks = _pageFloor == 0 ? GroundOf(g) : null;
         for (int y = 0; y < g.H; y++)
             for (int x = _x0; x < _x1; x++)
             {
@@ -277,10 +293,11 @@ public static partial class View3D
                 if (x == _x1 - 1) Raylib.DrawLine3D(new Vector3(x + 1, y0, y), new Vector3(x + 1, y0, y + 1), gc);
                 if (y == g.H - 1) Raylib.DrawLine3D(new Vector3(x, y0, y + 1), new Vector3(x + 1, y0, y + 1), gc);
 
-                // Returns. More of them where the look was close: that is what range costs a scan.
-                // Quiet on purpose: they are the texture of the floor, and everything the player acts
-                // on is drawn over them.
-                int n = vis ? 1 + (int)(conf * 2.5f) : 1;
+                if (marks != null && x < g.W && !(Atlas.Tall && Floor > 0)) GroundMarks(marks[y * g.W + x], y0 + 0.002f, vis, conf, ink);
+
+                // Returns: a fleck where the beam came back, and only where the look was close. The ground's own
+                // drawing (View3D.Ground.cs) is the texture.
+                int n = vis && conf > 0.35f ? 1 : 0;
                 var rc = Raylib.Fade(Pal.Mix(hs.Ground, hs.Glow, vis ? 0.20f + 0.25f * conf : 0.10f),
                                      vis ? 0.30f + 0.25f * conf : 0.16f);
                 float hgt = g.LevelAt(x, y) > 0 ? Alt(g.LevelAt(x, y)) + 0.006f : 0.008f;
@@ -350,6 +367,7 @@ public static partial class View3D
                     if (g.IsRamp(x, y)) RampTile(g, x, y, _holoCol, wire: false); else if (pass == HoloLines) Ladder(g, x, y, _holoCol);
                 }
                 var tt = g.Tiles[x, y];
+                if (pass == HoloFill && tt is (TileType.HighCover or TileType.LowCover)) Footing(x, y, baseY + 0.008f);
                 if (tt == TileType.HighCover)
                 {
                     _holoCol = HoloStrength(hs.Key, conf);
