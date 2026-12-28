@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Raylib_cs;
 
@@ -89,6 +90,58 @@ public partial class Game
             if (View3D.Zoom != 1f || View3D.Pan != Vector2.Zero) fails.Add("(D) C did not show the whole board");
             Display.AutoCam = true; Away(); g.ReframeCamera();
             if (View3D.Zoom <= 1.01f) fails.Add("(D) with auto-cam on, C left it at a zoom where it cannot pan");
+
+            // ── (G) CLEAR OF THE PANELS. A soldier who is picked behind one comes out from under it, once and in a glide; so
+            // does a hostile that is aimed at from the keys. Nothing moves for somebody in plain view, for a target under the
+            // pointer, after the player has moved the picture, or at a zoom where the whole board shows.
+            {
+                var mark = g.Enemies[0]; var ns = Hud.Panels.ToList(); g.AutoPlay = false; Display.AutoCam = false;
+                foreach (var o in g.Players) if (o != who) o.Alive = false;
+                foreach (var o in g.Enemies) if (o != mark) o.Alive = false;
+                Hud.Panels.Clear();
+                for (int i = 0; i < 4; i++) Hud.Panels.Add(new Rectangle(8, 70 + i * 64, 132, 58));
+                Hud.Panels.Add(new Rectangle(20, 695, 250, 92)); Hud.Panels.Add(new Rectangle(292, 684, 670, 82)); Hud.Panels.Add(new Rectangle(970, 520, 296, 150));
+                // the picture slid so that this unit lies there
+                void Under(Unit u, Vector2 at)
+                { for (int i = 0; i < 3; i++) View3D.DragPan(grid, at - View3D.MarkerAt(grid, u, g.Cam3D).Plate, View3D.PixelsPerUnit(g.Cam3D)); }
+                int tried = 0;
+                try
+                {
+                    foreach (var spot in new Vector2[] { new(70, 100), new(130, 220), new(70, 320), new(150, 715), new(600, 676), new(1100, 600), new(1000, 540) }) foreach (float zoom in new[] { 1.8f, 2.6f })
+                    {
+                        string tag = $"{spot.X:0},{spot.Y:0} z{zoom}";
+                        View3D.ResetCamera(); View3D.Zoom = zoom; Put(who, 20, 12); Put(mark, 24, 10); g.Selected = null; g.HoverValid = false; Run(2);
+                        Under(who, spot); if (View3D.InTheClear(grid, who)) continue;       // the board ends before that
+                        tried++; var was = View3D.Pan; g.Selected = who; Run(1);
+                        float first = Vector2.Distance(was, View3D.Pan); Run(200); float whole = Vector2.Distance(was, View3D.Pan);
+                        if (!View3D.InTheClear(grid, who)) fails.Add($"(G) {tag}: the soldier in hand is still behind a panel");
+                        if (first <= 0f || first > whole * 0.25f) fails.Add($"(G) {tag}: the first frame covered {first:0.00} of {whole:0.00} tiles");
+                        var rest = View3D.Pan; Run(60); if (View3D.Pan != rest) fails.Add($"(G) {tag}: it does not come to rest");
+                        Under(who, spot); rest = View3D.Pan; Run(60); if (View3D.Pan != rest) fails.Add($"(G) {tag}: it took the picture back from the player");
+                        // the target
+                        Under(mark, spot); rest = View3D.Pan; g.AimMode = true; g.AimTarget = mark; (g.HoverX, g.HoverY, g.HoverValid) = (mark.X, mark.Y, true); Run(30);
+                        if (View3D.Pan != rest && View3D.InTheClear(grid, who)) fails.Add($"(G) {tag}: the board moved under a pointer that is on the target");
+                        Under(mark, spot); g.HoverValid = false; Run(200);
+                        if (!View3D.InTheClear(grid, mark) || !View3D.InTheClear(grid, who)) fails.Add($"(G) {tag}: aimed at, and {(View3D.InTheClear(grid, mark) ? "the soldier" : "the target")} is behind a panel");
+                        g.AimMode = false; g.AimTarget = null;
+                    }
+                    if (tried < 12) fails.Add($"(G) stage: only {tried} of 14 lay behind a panel");
+                    View3D.ResetCamera(); g.Selected = null; Run(2); View3D.ResetCamera(); Put(who, 0, 0); g.Selected = who; Run(30);
+                    if (View3D.Pan != Vector2.Zero) fails.Add("(G) the whole board is on the picture and it slid");
+                    View3D.Zoom = 2.6f; Put(who, 20, 12); g.Selected = null; Run(2); Under(who, new(-300, 400)); var off = View3D.Pan; g.Selected = who; Run(60);
+                    if (View3D.Pan != off) fails.Add("(G) it follows a soldier who is off the picture with auto-cam off");
+                    Put(mark, 24, 10); g.AimMode = true; g.AimTarget = mark; Run(200); if (!View3D.InTheClear(grid, mark)) fails.Add("(G) a target off the picture is aimed at blind");
+                    g.AimMode = false; g.AimTarget = null;
+                    // with auto-cam on, the soldier stays where auto-cam wants them
+                    Display.AutoCam = true; g._autoCamManual = false; View3D.ResetCamera(); View3D.Zoom = 2f; Put(who, 20, 12); Put(mark, 13, 12); g.Selected = who; Run(200);
+                    g.AimMode = true; g.AimTarget = mark; Run(300); var still = View3D.Pan; Run(120);
+                    if (View3D.Pan != still) fails.Add("(G) auto-cam and the target pull the picture to and fro");
+                    if (!Comfy(At(who))) fails.Add("(G) for the target's sake the soldier left the place auto-cam keeps them in");
+                    g.AimMode = false; g.AimTarget = null;
+                }
+                finally { Hud.Panels.Clear(); Hud.Panels.AddRange(ns); View3D.ForgetClear(); g.Selected = who; }
+                detail.Append($"{tried} soldiers behind a panel; ");
+            }
 
             // ── (E) THE ENEMY TURN. A hostile nobody has scanned is never followed; the same hostile
             // on the picture is.

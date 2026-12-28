@@ -6006,6 +6006,13 @@ public partial class Game
         return focus != null && focus.Alive && Vision.Shows(focus) ? focus : null;
     }
 
+    /// Whom the weapon or the verb in hand is on, when that was not done by pointing at them.
+    Unit AimedAway()
+    {
+        var at = AimMode ? AimTarget : Arming is { At: Aimed.Foe or Aimed.Ally } ? TgtUnit : null;
+        return at != null && !KbCursor && HoverValid && (HoverX, HoverY) == (at.X, at.Y) ? null : at;
+    }
+
     void UpdateAutoCam(float dt)
     {
         // The tile cursor is useless off screen, so it carries the view whatever the setting says.
@@ -6014,6 +6021,7 @@ public partial class Game
         if (!_autoCamManual || _walking) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
         var focus = AutoCamFocus(); if (focus != null) focus = MarchFoe ?? focus;
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
+        if (!AutoPlay && IsPlayerInteractive()) View3D.KeepClear(this, Selected, AimedAway(), focus != null, dt);
     }
 
     /// Where along a fader's track a mouse-x lands, 0..1 (the track is inset 8px each side —
@@ -9737,7 +9745,7 @@ public partial class Game
     public void DrawHudLayer()
     {
         bool board = Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn;
-        Hud.Cards.Clear();
+        Hud.Cards.Clear(); Hud.Panels.Clear();
         if (board) View3D.DrawFloorChip(this);       // under a card that docks there
         // P33 — the camera's state chip: silent unless the camera has been moved, and only over a board. Before the
         // rest, so that the pause card and its dimming lie over it.

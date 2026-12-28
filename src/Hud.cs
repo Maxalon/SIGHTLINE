@@ -299,6 +299,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     /// Where the last frame's cards lie. The words on the board (View3D.Words) are placed before the HUD is drawn, and keep off these.
     public static readonly List<Rectangle> Cards = new();
+    /// Those of them that stay where they are, whatever is pointed at: the camera keeps the soldier in hand clear of these.
+    public static readonly List<Rectangle> Panels = new();
+    public static void Panel(Rectangle r) { Cards.Add(r); Panels.Add(r); }
 
     public static void Draw(Game g)
     {
@@ -734,7 +737,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // the roster strip mirrors the board's read (the tag line below names the countdown).
             bool down = u.Downed;
             PanelShadow(r, fillA);
-            Cards.Add(r);
+            Panel(r);
             Raylib.DrawRectangleRounded(r, 0.16f, 6, Raylib.Fade(down ? Pal.RGBA(38, 20, 22) : (sel ? Pal.RGBA(26, 36, 48) : Pal.Panel), fillA));
             Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(down ? Pal.Foe : (sel ? Pal.Accent : Pal.PanelBd), fillA));
             Raylib.DrawRectangle((int)r.X, (int)r.Y, 3, (int)r.Height, Raylib.Fade(down ? Pal.Foe : (sel ? Pal.Accent : Pal.Friend), fillA));
@@ -1128,7 +1131,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float w = tw + padX * 2f;
             x -= w;
             var chip = new Rectangle(x, y, w, h);
-            Cards.Add(chip);
+            Panel(chip);
             Raylib.DrawRectangleRounded(chip, 0.4f, 6, Raylib.Fade(Pal.Panel, 0.85f));
             Raylib.DrawRectangleLinesEx(chip, 1f, Raylib.Fade(Pal.VipGold, 0.55f));
             Cfg.Text(code, new Vector2(x + padX, y + 3f), size, 1f, Pal.VipGold);
@@ -1280,7 +1283,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var panel = new Rectangle(x, y, w, h);
 
         // low-alpha frame so the board reads through it
-        Cards.Add(panel);
+        Panel(panel);
         Raylib.DrawRectangleRounded(panel, 0.10f, 6, Raylib.Fade(Pal.RGBA(8, 12, 17), 0.62f));
         Raylib.DrawRectangleLinesEx(panel, 1f, Raylib.Fade(Pal.PanelBd, 0.6f));
         // tiny header
@@ -1433,7 +1436,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         var card = new Rectangle(x, y, 250, 92);
         PanelShadow(card, 1f, 0.12f);
-        Cards.Add(card);
+        Panel(card);
         Raylib.DrawRectangleRounded(card, 0.12f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1f, Pal.PanelBd);
         Raylib.DrawRectangle((int)card.X, (int)card.Y, 3, (int)card.Height, Pal.Friend);
@@ -1788,7 +1791,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawRectangle(x0, y0 - 5, w, 2, Raylib.Fade(Pal.Accent, 0.30f));
             }
             var plate = new Rectangle(barRect.X - 8, barRect.Y - 8, barRect.Width + 16, barRect.Height + 14);
-            Cards.Add(plate);
+            Panel(plate);
             Raylib.DrawRectangleRounded(plate, 0.10f, 8, Raylib.Fade(Pal.RGBA(8, 12, 17), mouseOnBar ? 0.80f : 0.62f));
             Raylib.DrawRectangleLinesEx(plate, 1f, Raylib.Fade(Pal.PanelBd, 0.45f));
         }
@@ -2501,8 +2504,26 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             for (int k = 1; k < 24; k++) if (Raylib.CheckCollisionPointRec(Vector2.Lerp(a, b, k / 24f), card)) cost += 30f;
             foreach (var list in new[] { g.Players, g.Enemies })
                 foreach (var o in list)
-                    if (o.Alive && o != target && o != shooter && Vision.Shows(o) && Raylib.CheckCollisionRecs(card, View3D.MarkerAt(g.Grid, o, cam).Bounds)) cost += 60f;
+                    if (o.Alive && o != target && o != shooter && Vision.Shows(o) && Raylib.CheckCollisionRecs(card, View3D.MarkerAt(g.Grid, o, cam).Bounds)) cost += o == g.Selected ? 400f : 60f;
             if (cost < bestCost) { bestCost = cost; best = p; }
+        }
+        return best;
+    }
+
+    /// Where a card about the tile under the pointer goes: below and right of it, or whichever corner or side covers
+    /// the fewest of those who are on the picture.
+    static Vector2 CardByPointer(Game g, int w, int h)
+    {
+        var m = Mouse(); var cam = g.Cam3D; Vector2 best = default; float least = float.MaxValue; int i = 0;
+        foreach (var p in new Vector2[] { new(m.X + 16, m.Y + 18), new(m.X - 16 - w, m.Y + 18), new(m.X + 16, m.Y - 18 - h), new(m.X - 16 - w, m.Y - 18 - h), new(m.X + 70, m.Y - h * 0.5f), new(m.X - 70 - w, m.Y - h * 0.5f), new(m.X - w * 0.5f, m.Y + 70), new(m.X - w * 0.5f, m.Y - 60 - h) })
+        {
+            var card = new Rectangle(Util.Clamp((int)p.X, 8, Cfg.ScreenW - w - 8), Util.Clamp((int)p.Y, Cfg.HudTopInset, Cfg.ScreenH - h - 8), w, h);
+            float cost = 6f * i++;
+            if (Raylib.CheckCollisionPointRec(m, card)) cost += 300f;
+            foreach (var u in View3D.AllUnitsPublic(g))
+                if (u.Alive && Vision.Shows(u) && View3D.MarkerAt(g.Grid, u, cam).Bounds is var b && Raylib.CheckCollisionRecs(card, b)) cost += u == g.Selected ? 160f : 100f;
+            foreach (var r in Panels) if (Raylib.CheckCollisionRecs(card, r)) cost += 60f;
+            if (cost < least) (least, best) = (cost, new(card.X, card.Y));
         }
         return best;
     }
@@ -2854,10 +2875,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         w += pad * 2;
         int h = 26 + lines.Count * lh + 7;
 
-        // anchored BELOW-right of the cursor so it never fights the enemy-ID card (which sits above)
-        var m = Mouse();
-        int x = Util.Clamp((int)m.X + 16, 8, Cfg.ScreenW - w - 8);
-        int y = Util.Clamp((int)m.Y + 18, 64, Cfg.ScreenH - h - 8);
+        var spot = CardByPointer(g, w, h);
+        int x = (int)spot.X, y = (int)spot.Y;
         var box = new Rectangle(x, y, w, h);
         Cards.Add(box);
         Raylib.DrawRectangleRounded(box, 0.12f, 8, Pal.RGBA(10, 14, 19, 248));

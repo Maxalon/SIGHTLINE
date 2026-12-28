@@ -13,6 +13,7 @@ namespace Sightline;
 /// sees moves no word; (E) drawing rolls no gameplay dice;
 /// (F) three, two and two equal outcomes on one unit all stand, whole, on the board's top row too;
 /// (H) no word is printed under a card or a line of the HUD, wherever on the board the crowd stands and at every text size;
+/// (I) a frag held over a packed melee says what it does to each of them, and none of it lies on a marker or a health bar;
 /// (G) the card's NO SHOT names what really is in the way.
 public static partial class View3D
 {
@@ -167,6 +168,24 @@ public static partial class View3D
                 Case("a braced hit", (26, "3", 26f, false, true), (30, "STAGGERED", 20f, false, false));
                 Case("two equal hits", (26, "4", 32f, false, true), (26, "4", 32f, false, true));
             }
+            // (I)
+            int told = 0; float ui1 = Cfg.UiScale;
+            try
+            {
+                foreach (int ui in new[] { 0, 1, 3 }) foreach (var (w, h, zoom) in new[] { (18, 11, 0f), (18, 11, 2.2f), (40, 24, 0f), (40, 24, 3f) })
+                {
+                    var g = Stage(w, h, zoom, out var who); Cfg.UiScale = Display.UiScaleLevels[ui]; g.Fx.Texts.Clear();
+                    foreach (var u in who) { u.Alive = true; u.Downed = false; u.Statuses.Clear(); u.Hp = Math.Max(u.Hp, 4); }
+                    g.Selected = who[2]; g.Arming = Game.TargetVerbs.First(v => v.Id == "grenade"); (g.TgtX, g.TgtY, g.TgtOk) = (who[4].X, who[4].Y, true); g.TgtUnit = who[4];
+                    var hit = g.Arming.Marks(g, g.Selected, g.TgtX, g.TgtY).Where(m => m.who.Alive && m.say != null).ToList();
+                    var ink = WordsDrawn(g).FindAll(k => hit.Exists(m => m.say == k.T));
+                    if (hit.Count < 4 || ink.Count != hit.Count) fails.Add($"(I) {w}x{h} zoom {zoom}, text {ui}: {ink.Count} of {hit.Count} are told");
+                    foreach (var k in ink) foreach (var (u, b) in _bodies)
+                    { told++; if (Raylib.GetCollisionRec(k.R, b) is { Width: > 1f, Height: > 1f }) fails.Add($"(I) {w}x{h} zoom {zoom}, text {ui}: '{k.T}' lies on {u.Name}"); }
+                }
+            }
+            finally { Cfg.UiScale = ui1; }
+            detail.Add($"a frag over a melee: {told} pairs of word and marker");
             // (G)
             {
                 Cfg.SetBoard(18, 11, Cfg.HomeTile); var gr = new Grid();

@@ -13,7 +13,9 @@ namespace Sightline;
 /// The ground is a drawing over the WHOLE board, cut at the tile edges, so it runs on from tile to tile and
 /// never repeats by the tile. It is made once per board and place from `Util.Hash3` alone and reads only the board's
 /// size, so it can say nothing about what stands there; a tile's piece is drawn when that tile has been scanned.
-/// It is the quietest thing on the board: reach, threat and paint all lie over it. Floors of a building have none.
+/// It is the quietest thing on the board: reach, threat and paint all lie over it.
+/// Under a roof the ground stops: every room and every floor has boards, the same in all eight places, on a plate a shade
+/// lighter. Which side of a wall a tile is on is known once the tile has been scanned, and not before.
 public static partial class View3D
 {
     readonly struct Scratch
@@ -113,11 +115,11 @@ public static partial class View3D
             case "ASH":         // big slabs, some of them gone to pieces
                 for (int y = 0; y <= g.H; y += 2) for (int x = 0; x < g.W; x++) if (Hu(x, y, 31) < 0.80f) Line(new(x, y), new(x + 1, y), 0.7f);
                 for (int y = 0; y < g.H; y += 2) for (int x = y / 2 % 2; x <= g.W; x += 3) if (Hu(x, y, 33) < 0.80f) Line(new(x + 0.5f, y), new(x + 0.5f, y + 2), 0.7f);
-                Cells(0.75f, 37, (x, y) => 0.9f * Util.Clamp((Noise(x * 0.3f, y * 0.3f, 39) - 0.62f) * 6f, 0f, 1f));
+                Cells(0.75f, 37, (x, y) => 1.15f * Util.Clamp((Noise(x * 0.3f, y * 0.3f, 39) - 0.40f) * 3.5f, 0f, 1f));
                 break;
             case "VOID":
             {
-                float k = MathF.Sqrt(3f); float On(Vector2 p) => 1.1f * Util.Clamp((Noise(p.X * 0.22f, p.Y * 0.22f, 41) - 0.42f) * 4f, 0f, 1f);
+                float k = MathF.Sqrt(3f); float On(Vector2 p) => 0.85f * Util.Clamp((Noise(p.X * 0.22f, p.Y * 0.22f, 41) - 0.42f) * 4f, 0f, 1f);
                 for (int j = 0; j <= (int)(g.H / (k * 0.5f)) + 1; j++) for (int i = -1; i <= g.W; i++)
                 {
                     Vector2 p = new(i + (j & 1) * 0.5f, j * k * 0.5f), e = p + new Vector2(1, 0), d = p + new Vector2(0.5f, k * 0.5f), c = p + new Vector2(-0.5f, k * 0.5f);
@@ -141,12 +143,20 @@ public static partial class View3D
             case "MAGMA":
                 Cells(1.55f, 53, (x, y) => 0.30f + 0.90f * Patch(x, y, 0.24f, 59));
                 break;
-            default:            // STEEL: plates in a bond, a bolt in the corners, a grating here and there
+            default:            // STEEL: big plates in a bond, a wide joint between them, bolted down; every other one with a tread
                 for (int y = 0; y < g.H; y += 2) for (int x = -(y / 2 % 2) * 2; x < g.W; x += 4)
                 {
-                    Line(new(x, y + 0.06f), new(x + 3.94f, y + 0.06f), 0.8f); Line(new(x + 0.06f, y + 0.06f), new(x + 0.06f, y + 1.94f), 0.8f);
-                    foreach (var (bx, by) in new[] { (0.28f, 0.28f), (3.72f, 0.28f), (0.28f, 1.72f), (3.72f, 1.72f) }) Line(new(x + bx - 0.05f, y + by), new(x + bx + 0.05f, y + by), 1.4f);
-                    if (Hu(x, y, 61) < 0.16f) for (int i = 0; i < 7; i++) Line(new(x + 1.1f + i * 0.3f, y + 0.4f), new(x + 1.1f + i * 0.3f, y + 1.6f), 0.7f);
+                    const float j = 0.07f; float x0 = x + j, x1 = x + 4f - j, y0 = y + j, y1 = y + 2f - j, c = 0.16f;         // the corners are cut
+                    Line(new(x0 + c, y0), new(x1 - c, y0), 0.72f); Line(new(x0 + c, y1), new(x1 - c, y1), 0.72f); Line(new(x0, y0 + c), new(x0, y1 - c), 0.72f); Line(new(x1, y0 + c), new(x1, y1 - c), 0.72f);
+                    Line(new(x0, y0 + c), new(x0 + c, y0), 0.72f); Line(new(x1 - c, y0), new(x1, y0 + c), 0.72f); Line(new(x1, y1 - c), new(x1 - c, y1), 0.72f); Line(new(x0 + c, y1), new(x0, y1 - c), 0.72f);
+                    float kind = Hu(x, y, 61);
+                    if (kind < 0.16f) for (int i = 0; i < 8; i++) Line(new(x + 0.95f + i * 0.3f, y + 0.4f), new(x + 0.95f + i * 0.3f, y + 1.6f), 0.6f);       // a grating
+                    else if (kind < 0.60f)                                                                                                                    // a tread: bars in turn this way and that
+                        for (int r = 0; r < 4; r++) for (int i = 0; i < 8; i++)
+                        {
+                            Vector2 m = new(x + 0.42f + i * 0.45f, y + 0.36f + r * 0.43f), d = new(0.085f, (i + r & 1) == 0 ? 0.085f : -0.085f);
+                            Line(m - d, m + d, 0.55f);
+                        }
                 }
                 break;
         }
@@ -154,11 +164,50 @@ public static partial class View3D
         return _ground = Array.ConvertAll(tiles, l => l.ToArray());
     }
 
+    static bool _plainGround;                   // HOLOTEST (J): the plates without what is drawn on them
     /// The lines of one tile's ground. `y` is the height they lie at.
     static void GroundMarks(Scratch[] marks, float y, bool vis, float conf, Color ink)
     {
+        if (_plainGround) return;
         float a = vis ? 0.26f + 0.26f * conf : 0.15f;
-        foreach (var m in marks) Raylib.DrawLine3D(new Vector3(m.A.X, y, m.A.Y), new Vector3(m.B.X, y, m.B.Y), Raylib.Fade(ink, MathF.Min(1f, a * m.Tone)));
+        foreach (var m in marks) Hair(new Vector3(m.A.X, y, m.A.Y), new Vector3(m.B.X, y, m.B.Y), Raylib.Fade(ink, MathF.Min(1f, a * m.Tone)));
+    }
+
+    // ── the floors of a building ──
+    static bool[,] _rooms; static object _roomsFor;
+    /// The scanned board's rooms, from the mission's plan. A yard behind a low wall and the roof of a tower are outside.
+    static void KnowRooms(Grid g)
+    {
+        var sites = _live != null && ReferenceEquals(_live.Grid, g) ? _live.Sites : null;
+        if (sites == null) { _rooms = null; _roomsFor = null; return; }
+        if (ReferenceEquals(_roomsFor, sites) && _rooms.GetLength(0) == g.AW && _rooms.GetLength(1) == g.H) return;
+        _roomsFor = sites; _rooms = new bool[g.AW, g.H];
+        foreach (var s in sites)
+        {
+            if (s.Roof) continue;
+            int f = 0;
+            foreach (var room in s.Floors)
+            {
+                if (!(s.Tower && f > 0 && room.Upper == null))
+                    foreach (var (x, y) in room.Tiles) if (g.InBounds(x, y) && (f > 0 || char.IsUpper(room.RegionAt(x, y)))) _rooms[x, y] = true;
+                f++;
+            }
+        }
+    }
+    static bool Indoors(int x, int y) => _rooms != null && x < _rooms.GetLength(0) && _rooms[x, y];
+
+    static Color FloorInk => Pal.Mix(HS.Ground, HS.Key, 0.55f);
+
+    /// One tile of boards: they run away from the camera's side of the board, three to a tile, with their ends staggered.
+    static void FloorMarks(int x, int y, float h, bool vis, float conf, Color ink)
+    {
+        var c = Raylib.Fade(ink, vis ? 0.15f + 0.17f * conf : 0.08f);
+        for (int i = 0; i < 3; i++)
+        {
+            float a = x + i / 3f;
+            if (i > 0) Hair(new(a, h, y), new(a, h, y + 1f), c);
+            if ((y + (int)(Hu(Atlas.X(x), i, 83) * 3f)) % 3 == 0) { float e = y + 0.2f + 0.6f * Hu(Atlas.X(x), y, 87 + i); Hair(new(a, h, e), new(a + 1f / 3f, h, e), c); }
+        }
     }
 
     static Color GroundInk => Scene?.Name switch
