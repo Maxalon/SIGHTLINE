@@ -83,6 +83,20 @@ public partial class Game
         return (Atlas.Top + 1 == Mission.OpeningFloors ? _run.Mission == 1 ? "THIS ACT GOES UP — " : "THREE FLOORS — " : "THE TOWER — ") + task + (EvacZone.Concat(PendingEvac).Any(t => Grid.FloorAt(t.x) == Atlas.Top) ? ", the way out is on the roof" : "") + ". The stair hides you, a ladder shows you" + (Mission.RunsOn(1, Atlas.Top + 1) ? "; on floor 1 two hang side by side." : ".");
     }
 
+    /// The ground floor is built one of seven ways and the fog hides which: what it is, and how to use it (docs/TOWER.md section 20). The finale's brief is long enough.
+    string GroundBrief() => !Atlas.Tall || RoofFight || MainSite is not { Tower: true } s ? null : GroundAdvice(s.Name) is { } how ? $"{s.Name} — {how}" : null;
+    internal static string GroundAdvice(string plan) => plan switch
+    {
+        "PILLAR HALL"  => "open on three sides, no rooms. You are seen from everywhere in there: go from pillar to pillar",
+        "LOADING DOCK" => "blind walls and one wide gate with crates behind it. The small doors are the long way round, and the quiet one",
+        "SHOPFRONTS"   => "four shops, each with a door and windows on the street, and one arcade behind them all. Go in by one, come out by another",
+        "BACK ROOMS"   => "a corridor with shut rooms on both sides. Nobody sees far: open doors with a second soldier ready",
+        "SPLIT LOBBY"  => "two halves with glass and one door between them. The stair is in one, the ladder outside the other",
+        "COLONNADE"    => "the house stands on columns and the rooms begin seven tiles in. Fight your way in under it, from column to column",
+        "LOBBY"        => "one large hall with a small room on either side. Cross it along the rooms, not through the middle",
+        _ => null,
+    };
+
     /// Where hostiles who arrive later come into a tower: up behind the squad, a floor below its lowest soldier, on
     /// ground nobody sees and a walk away. While somebody is still in the street or the lobby: up the street.
     List<(int x, int y)> TowerArrivals(int most = 99)

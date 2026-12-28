@@ -160,17 +160,15 @@ public partial class Game
     }
 
     /// W9 sink: buy ONE scar off a soldier (their oldest first). A true undo of Run.GrantScar:
-    /// BURN-SCARRED's granted max-HP is reverted and a VENDETTA's faction brand is cleared.
+    /// BURN-SCARRED's granted max-HP is reverted. A VENDETTA stays (ScarDef.Sold).
     /// PENDING-charged: committed at the next mission-start checkpoint (see the ledger above).
     public void TryBuyScarRemoval(Unit u)
     {
-        if (NoPersist || _run == null || u == null || u.Scars.Count == 0) return;
+        if (NoPersist || _run == null || u == null || ScarDef.Sold(u) is not { } s) return;
         if (AvailableSalvage < MetaProg.ScarRehabCost) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
         _pendingSalvage += MetaProg.ScarRehabCost;
-        var s = u.Scars[0];
-        u.Scars.RemoveAt(0);
+        u.Scars.Remove(s);
         if (s == Scar.BurnScarred) { u.MaxHp = Math.Max(1, u.MaxHp - Unit.BurnScarHp); u.Hp = Math.Min(u.Hp, u.MaxHp); }
-        if (s == Scar.Vendetta) u.VendettaFaction = Faction.None;
         BarracksSalvage = AvailableSalvage;
         _run.Report.Insert(0, $"{u.Name} rehabilitated - {ScarDef.Name(s)} bought off  (-{MetaProg.ScarRehabCost} salvage)");
         Audio.Cue(Audio.GameEvent.ShopOk);

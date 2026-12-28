@@ -135,8 +135,18 @@ public partial class Game
     /// Nothing is left to try again with, and the player should know before the lift comes.
     string LastTry => SecondTryLeft ? "" : " This is the last try.";
 
-    /// The briefing's and the hover card's sentence about stage 2.
-    string LiftLine => $"Then it calls a lift: {LiftHere} rounds to kill it." + (WardBack > 0 ? $" {(WardBack == 1 ? "Once" : WardBack == 2 ? "Twice" : WardBack + " times")} on the way down a relay burns again. Cut it: until then nothing hurts the target, and {(RoofFight && RoofGrace > 0 ? "from the second round on " : "")}rounds count {(LiftBurn == 2 ? "double" : LiftBurn + " times")}." : "") + LastTry;
+    /// The briefing's lines about stage 2, a step each.
+    string[] LiftLines
+    {
+        get
+        {
+            var l = new List<string> { $"2. Then it calls a lift. Kill it within {LiftHere} rounds." + LastTry };
+            if (WardBack <= 0) return l.ToArray();
+            string at = Hvt == null ? "On the way down" : "At " + string.Join(" and at ", Enumerable.Range(0, WardBack).Select(i => Math.Max(1, Hvt.MaxHp * (WardBack - i) / (WardBack + 1)))) + " HP";
+            l.Add($"3. {at} a relay burns and the ward is back. Cut that relay to go on. {(RoofFight && RoofGrace > 0 ? "From its second round on" : "While it burns")}, every round counts as {(LiftBurn == 2 ? "two" : LiftBurn.ToString())}.");
+            return l.ToArray();
+        }
+    }
     /// The objective line of stage 2, null where the old one stands.
     public string LiftText => !LiftOn ? null : (RelayLit ? _litNew ? $"2/2  {RelayName(_lit)} BURNS" : $"2/2  CUT THE {RelayName(_lit)}" : "2/2  KILL IT") + (LiftLeft == 0 ? "  ITS LIFT IS HERE" : LiftLeft == 1 ? "  LAST ROUND" : $"  LIFT IN {LiftLeft}");
     public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : _litGrace > 0 ? $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST FROM NEXT ROUND" : $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST" : i == NextRelay ? $"BURNS NEXT, AT {NextMark} HP" : null;

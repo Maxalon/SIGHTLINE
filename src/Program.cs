@@ -3173,6 +3173,7 @@ public static class Program
             ("SIGHTLINE_VERBTEST", Game.VerbSelfTest),
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
+            ("SIGHTLINE_TOLDTEST", Game.ToldSelfTest),
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),

@@ -140,7 +140,7 @@ public partial class Game
                 foreach (var u in g.Players)
                     Is(u.Alive && !u.Downed && u.Hp > 0 && u.ActionsLeft == 2 && u.Ammo == u.Weapon.Clip && u.Grenades > 0 && u.AbilityCd == 0 && u.Suppress == 0 && u.Statuses.Count == 0 && u.Carrying == null && u.CarriedBy == null
                        && g.Grid.CostMap(u.X, u.Y, null, out _, 9999)[g.SabotageSites[0].x, g.SabotageSites[0].y] < 9999 && g.Players.Count(o => (o.X, o.Y) == (u.X, u.Y)) == 1, $"{at}: {u.Name} starts broken: {u.Hp} HP, {u.ActionsLeft} actions, {u.Ammo} rounds, {u.Statuses.Count} statuses at {u.X},{u.Y}");
-                Is(g.BannerText.StartsWith("IT GOT AWAY - ONE MORE TRY") && g.BannerSub.Contains("4 soldiers") && g.BannerSub.Contains("1 left behind") && g.LiftLine.Contains("last try"), $"{at}: the banner says \"{g.BannerText}\", \"{g.BannerSub}\"");
+                Is(g.BannerText.StartsWith("IT GOT AWAY - ONE MORE TRY") && g.BannerSub.Contains("4 soldiers") && g.BannerSub.Contains("1 left behind") && g.LiftLines[0].Contains("last try"), $"{at}: the banner says \"{g.BannerText}\", \"{g.BannerSub}\"");
                 g._lift = 0; g.CheckEnd(); Is(g.Phase == Phase.Lose && g.LoseTitle == "IT GOT AWAY", $"{at}: a third try ({g.Phase})");
             }
 

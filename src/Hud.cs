@@ -1003,6 +1003,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float preW = string.IsNullOrEmpty(preTxt) ? 0 : Cfg.Measure(preTxt, 14, 1f).X + 14;
         float glyphW = glyph ? 20 : 0;
         float objW = Cfg.Measure(objTxt, 16, 1f).X;
+        if (preW + glyphW + objW > rightStart - leftEnd - 28) (preTxt, preW) = ("", 0);      // the objective before the mission's number
         float total = preW + glyphW + objW;
         float cx = Cfg.ScreenW / 2f - total / 2f;
         cx = Util.Clamp(cx, leftEnd + 14, rightStart - total - 14);
@@ -1025,10 +1026,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float sw = string.IsNullOrEmpty(sec) ? 0 : Cfg.Measure(sec, 12, 1f).X;
             float cw = string.IsNullOrEmpty(cache) ? 0 : Cfg.Measure(cache, 12, 1f).X;
             float gap = (sw > 0 && cw > 0) ? 14f : 0f;
-            float total2 = sw + gap + cw;
+            string wave = g.WaveHud?.say; float vw = wave == null ? 0 : Cfg.Measure(wave, 12, 1f).X + (sw + cw > 0 ? 14f : 0f);
+            float total2 = vw + sw + gap + cw;
             if (total2 > 0)
             {
                 float sx = Util.Clamp(cx + preW + (glyphW + objW) / 2f - total2 / 2f, leftEnd + 14, rightStart - total2 - 14);
+                if (wave != null) { Cfg.Text(wave, new Vector2((int)sx, 44), 12, 1f, g.WaveHud.Value.now ? Pal.Foe : Pal.Accent); sx += vw; }
                 if (sw > 0)
                 {
                     Cfg.Text(sec, new Vector2((int)sx, 44), 12, 1f, g.SecondaryState switch { Game.BonusState.Earned => Pal.Good, Game.BonusState.Lost => Pal.Foe, _ => Pal.Txt });
@@ -2377,7 +2380,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "shoot": return "Aimed shot at a target in range + line of sight. Full aim, costs 1 action and does NOT end the turn — keep your other action to reposition (one shot/turn).";
             case "grenade" or "item" when Pocketed(g, id) is var k && k != ItemKind.None && k != ItemKind.Frag:
                 return Unit.ItemDescOf(k) + ". " + (Game.IsAttack(k) ? "1 action; it is this turn's attack." : "1 action.") + " One use a mission, more with a rig.";
-            case "grenade" or "item" when id == "grenade" || Pocketed(g, id) == ItemKind.Frag: return $"Throw a frag: always hits, a 3x3 blast on both teams, and it breaks low cover. One a mission. "
+            case "grenade" or "item" when id == "grenade" || Pocketed(g, id) == ItemKind.Frag: return $"Throw a frag: always hits, a 3x3 blast on both teams; it breaks low cover and sets off barrels. As loud as a shot: patrols near it come to look, and a hidden squad is seen. One a mission. "
                 + (Game.ThrowIsAction ? "1 action; it is this turn's attack, so shoot OR throw - then move." : "Ends the turn.");
             case "shove": return "Shove an adjacent enemy 1 tile back (breaks its overwatch + exposes it). Blocked = collision damage. 1 action, won't end your turn, once/turn.";
             case "stabilize" when Game.Carry:
@@ -2492,6 +2495,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         return best;
     }
 
+    /// A boss's marks are numbers ("AT 24 HP"), so its HP is one too.
+    internal static string BossHp(Unit d) => d != null && Bosses.Is(d) ? $"{Math.Max(0, d.Hp)}/{d.MaxHp} HP" : null;
+
     /// Harness: draw the shot card as with Shift held.
     public static bool TooltipFull;
 
@@ -2523,6 +2529,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // — not part of the odds, but worth knowing before the shot —
         if (a != null && d != null)
         {
+            if (g.LastShotCost(d, (int)MathF.Ceiling(o.DmgMaxEff * 1.5f)) is { } cost) flags.Add(("ENDS THE MISSION", cost, Pal.Suspect));
             if (d.Pinned > 0)                                 flags.Add(("TARGET SUPPRESSED", "shoots wild", Pal.Good));  // a gunner has pinned this foe (it shoots wild + can't dash)
 
             // target obscured in smoke (it's shootable — LoS clears the endpoint tile —
@@ -2580,9 +2587,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 idLines = WrapText(clause, 12, 300);
                 if (g.AnswerLine(d) is { } pod) idLines.AddRange(WrapText(pod, 12, 300));
                 if (g.BodyLine(d) is { } own) idLines.AddRange(WrapText(own, 12, 300));
+                if (Game.FragLine(d) is { } frag) idLines.AddRange(WrapText(frag, 12, 300));
                 if (d.Routed > 0) idLines.AddRange(WrapText(g.RoutLine(d), 12, 300));
             }
         }
+        string hpWord = BossHp(d);
         int idH = idTitle != null ? 26 + idLines.Count * 14 + 6 : 0;
 
         int maxLab = 0, maxVal = 0;
@@ -2594,7 +2603,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int w = Math.Max(190, maxLab + colGap + maxVal) + pad * 2;
         if (idTitle != null)
         {
-            w = Math.Max(w, (int)Cfg.Measure(idTitle, 14, 1f).X + pad * 2);
+            w = Math.Max(w, (int)Cfg.Measure(idTitle, 14, 1f).X + (hpWord == null ? 0 : (int)Cfg.Measure(hpWord, 14, 1f).X + colGap) + pad * 2);
             foreach (var ln in idLines)
                 w = Math.Max(w, (int)Cfg.Measure(ln, 12, 1f).X + pad * 2);
         }
@@ -2616,6 +2625,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (idTitle != null)
         {
             Cfg.Text(idTitle, new Vector2(x + pad, y + 9), 14, 1f, Pal.Foe);
+            if (hpWord != null) Cfg.Text(hpWord, new Vector2(x + w - pad - (int)Cfg.Measure(hpWord, 14, 1f).X, y + 9), 14, 1f, Pal.Txt);
             int iy = y + 27;
             foreach (var ln in idLines) { Cfg.Text(ln, new Vector2(x + pad, iy), 12, 1f, Pal.TxtDim); iy += 14; }
             Raylib.DrawRectangle(x + pad, y + idH - 3, w - pad * 2, 1, Pal.RGBA(38, 49, 63, 200));
@@ -2709,6 +2719,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var lines = WrapText(clause, 12, 300);
         if (g.AnswerLine(d) is { } pod) lines.AddRange(WrapText(pod, 12, 300));
         if (g.BodyLine(d) is { } own) lines.AddRange(WrapText(own, 12, 300));
+        if (Game.FragLine(d) is { } frag) lines.AddRange(WrapText(frag, 12, 300));
         // on the picture and not in this soldier's line: say what is in it, instead of leaving a missing shot unexplained
         if (g.Selected is { Team: Team.Player } me && Vision.Shows(d) && g.WhyNoShot(me, d) is { } why) lines.AddRange(WrapText("NO SHOT: " + why, 12, 300));
         // the alert-state line mirrors the real awareness tiers (4.3) + rout, worst-first
@@ -2722,7 +2733,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             :                                       ("DORMANT — hasn't noticed the squad", Pal.TxtDim);
 
         const int pad = 12;
-        int w = (int)Cfg.Measure(title, 14, 1f).X;
+        string hpWord = BossHp(d);
+        int w = (int)Cfg.Measure(title, 14, 1f).X + (hpWord == null ? 0 : (int)Cfg.Measure(hpWord, 14, 1f).X + 22);
         foreach (var ln in lines) w = Math.Max(w, (int)Cfg.Measure(ln, 12, 1f).X);
         w = Math.Max(w, (int)Cfg.Measure(state.txt, 12, 1f).X) + pad * 2;
         int h = 27 + lines.Count * 14 + 6 + 18 + 8;
@@ -2735,6 +2747,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRounded(box, 0.12f, 8, Pal.RGBA(10, 14, 19, 251));
         Raylib.DrawRectangleLinesEx(box, 1.5f, Pal.PanelBd);
         Cfg.Text(title, new Vector2(x + pad, y + 9), 14, 1f, Pal.Foe);
+        if (hpWord != null) Cfg.Text(hpWord, new Vector2(x + w - pad - (int)Cfg.Measure(hpWord, 14, 1f).X, y + 9), 14, 1f, Pal.Txt);
         int iy = y + 27;
         foreach (var ln in lines) { Cfg.Text(ln, new Vector2(x + pad, iy), 12, 1f, Pal.TxtDim); iy += 14; }
         Raylib.DrawRectangle(x + pad, iy + 2, w - pad * 2, 1, Pal.RGBA(38, 49, 63, 200));
@@ -2765,7 +2778,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (!here && g.MoveCost[tx, ty] <= 0) return;                            // unreachable: nothing to forecast
 
         var c = g.Threat[tx, ty];
-        bool anyFoe = false;
+        string clump = g.ClumpWord(sel, tx, ty);      // two of the squad side by side, and somebody in sight with a frag
+        bool anyFoe = clump != null;
         foreach (var e in g.Enemies) if (e.Alive && e.Active && e.Ammo > 0) { anyFoe = true; break; }
         if (!anyFoe) return;   // nothing is shooting at anyone — a "you are safe" card would be noise
 
@@ -2773,16 +2787,20 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // bears on this"; popping an affirmation panel under the cursor on every one of ~130
         // reachable tiles would put permanent chrome over the play surface for zero new information.
         // The card speaks only when there IS fire to report.
-        if (c.Guns == 0) return;
+        if (c.Guns == 0 && clump == null) return;
 
         var lines = new System.Collections.Generic.List<(string txt, Color col)>();
-        const string title = "FIRE FROM WHERE THEY STAND";
+        string title = c.Guns == 0 ? "A CLUMP IS A TARGET" : "FIRE FROM WHERE THEY STAND";
+        if (clump != null) foreach (var ln in WrapText(clump, 12, 330)) lines.Add((ln, Pal.Foe));
         Color accent = Pal.Foe;
-        string guns = c.Guns == 1 ? "1 hostile bears" : $"{c.Guns} hostiles bear";
-        lines.Add(($"{guns}  ·  best {c.BestHit}%  ·  ~{Math.Max(1, (int)MathF.Round(c.ExpDmg))} dmg", Pal.Txt));
-        // Only the EXCEPTIONAL cover state earns a line. "EXPOSED" is the modal condition on most
-        // boards, and a line every player reads on every tile is a line nobody reads.
-        lines.Add(("only those you see, before they move", Pal.TxtDim));
+        if (c.Guns > 0)
+        {
+            string guns = c.Guns == 1 ? "1 hostile bears" : $"{c.Guns} hostiles bear";
+            lines.Add(($"{guns}  ·  best {c.BestHit}%  ·  ~{Math.Max(1, (int)MathF.Round(c.ExpDmg))} dmg", Pal.Txt));
+            // Only the EXCEPTIONAL cover state earns a line. "EXPOSED" is the modal condition on most
+            // boards, and a line every player reads on every tile is a line nobody reads.
+            lines.Add(("only those you see, before they move", Pal.TxtDim));
+        }
         if (c.Flanked) lines.Add(("FLANKED — cover won't protect you here", Pal.Foe));
         if (!string.IsNullOrEmpty(c.WorstCls))
         {
@@ -5497,7 +5515,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // roster/debrief earns a ~250px strategic map; the full 6-soldier + 5-report + KIA worst
         // case still gets ~170px (>=14px nodes + labels + legend) inside a <=776px panel. The KIA
         // line now RESERVES height too (it used to draw into the map header's slot when present).
-        var told = ReportLines(run); int reportRows = Math.Min(told.Count, 5);
+        var told = ReportRows(run).Where(s => s != AllBack).ToList(); int reportRows = Math.Min(told.Count, 5);
         int kiaRow = run.Fallen.Count > 0 ? 22 : 0;
         bool hasMap = run.Map.Count > 0 && run.NextNodes().Count > 0;
         int contentH = 100 /*title+sub*/ + 22 /*deploy header*/ + rows * rowPitch
@@ -5567,8 +5585,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         DebriefBtn = told.Count > 5 ? new Rectangle(x + 24, ry - 5, Cfg.Measure(head, 12, 1f).X + 12, 22) : default;
         Cfg.Text(head, new Vector2(x + 30, ry), 12, 1f, told.Count > 5 && Raylib.CheckCollisionPointRec(Mouse(), DebriefBtn) ? Pal.Txt : Pal.Accent);
         ry += 20;
-        // five rows: the dead first, then who was swapped and who is hurt
-        foreach (var line in told.OrderBy(s => Lost(s) ? 0 : s.Contains(" rests next mission") || s.EndsWith(" takes a place in the squad") ? 1 : Hurt(s) ? 2 : 3).Take(5))
+        // five rows of the report's own order, and who sits out the next mission before the rest: the squad is chosen here
+        foreach (var line in told.OrderBy(s => Lost(s) ? 0 : Hurt(s) ? 1 : s.StartsWith(Next) ? 2 : 3).Take(5))
         {
             Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, Lost(line) ? Pal.Foe : Pal.TxtDim);
             ry += 22;
@@ -5893,6 +5911,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                               (int)Cfg.Measure(l4, 12, 1f).X)))) + 20;
             var pods = hov.Pods ?? Array.Empty<string>();
             if (hov.Tower != null) pods = pods.Prepend(hov.Tower).ToArray();
+            pods = pods.SelectMany(p => WrapText(p, 12, (int)region.Width - 20)).ToArray();
             foreach (var p in pods) tw = Math.Max(tw, (int)Cfg.Measure(p, 12, 1f).X + 20);
             int th = (l3 != null ? 76 : 60) + (lc != null ? 16 : 0) + pods.Length * 16;   // extra row for the hint / class
             // over the map and not on it: the other choices, their labels and the way there stay readable while they are compared
@@ -5940,6 +5959,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         public bool IsEvent;
     }
 
+    /// The last node: who waits there, what it does and what has to go first. The shop before it is the last chance to buy against it.
+    static string BossNodeLine(Run run, MissionNode n) => n.Kind != NodeKind.Boss ? null
+        : $"{Run.FinaleBossName(n.Faction).ToUpperInvariant()}: {Run.FinaleKitClause(n.Faction)}" + (Game.FinaleWarded ? ". Warded: two relays have to be cut before anything hurts it" : "");
+
     /// Pure. `run` is only asked for its act and its seed: whether the mission is a tower.
     public static NodeHover NodeHoverCard(MissionNode n, Run run = null)
     {
@@ -5972,7 +5995,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Reward  = c.Reward != RewardKind.None ? "+ " + c.RewardText : null,
             Hint    = Run.EnemyHint(n),
             Tower   = Game.TowerNote(run, n),
-            Pods    = new[] { Bosses.MidLine(run, n) }.Where(s => s != null).Concat(n.Answers.Select(k => $"{Answers.Name(k)}: {Answers.Advice(k)}")).ToArray(),
+            Pods    = new[] { Bosses.MidLine(run, n), BossNodeLine(run, n) }.Where(s => s != null).Concat(n.Answers.Select(k => $"{Answers.Name(k)}: {Answers.Advice(k)}")).ToArray(),
             IsEvent = false,
         };
     }
@@ -6880,7 +6903,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var m = Inp.GetMousePosition();
         foreach (var (u, r) in RehabBtns)
             if (Raylib.CheckCollisionPointRec(m, r))
-                DrawHoverCard("REHAB", $"Takes {ScarDef.Name(u.Scars[0])} off {u.Name} for {MetaProg.ScarRehabCost} salvage. {ScarDef.Rehab(u.Scars[0])}", r.X, r.Y + r.Height + 6, Pal.VipGold);
+                DrawHoverCard("REHAB", $"Takes {ScarDef.Name(ScarDef.Sold(u).Value)} off {u.Name} for {MetaProg.ScarRehabCost} salvage. {ScarDef.Rehab(ScarDef.Sold(u).Value)}", r.X, r.Y + r.Height + 6, Pal.VipGold);
     }
 
     static void DrawSquadRow(Game g, Unit u, int x, int y, int w)
@@ -6954,13 +6977,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (!FitsWidth(prog, 12, progW) && prog.IndexOf(" (") is > 0 and var what) prog = prog[..what];       // what the rank brings goes before the count does
             Cfg.Text(Clip(prog, 12, progW), new Vector2(progX, y + 7), 12, 1f, Pal.Txt);
             // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
-            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : Xp.Sources(u), 12, (int)((u.Scars.Count > 0 ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : Xp.Sources(u), 12, (int)((ScarDef.Sold(u) != null ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
         }
 
         // STATUS lane: DEPLOYED green / BENCHED grey, next to the pill.
         // W9: a SCARRED soldier's lane shows the REHAB chip instead (buy one scar off for salvage) —
         // the deploy/bench pill on the right already carries the deploy state as its action verb.
-        if (u.Scars.Count > 0)
+        if (ScarDef.Sold(u) != null)
         {
             var rr = new Rectangle(statusX - 4, y + 9, statusW + 6, 22);
             bool rCan = g.BarracksSalvage >= MetaProg.ScarRehabCost;

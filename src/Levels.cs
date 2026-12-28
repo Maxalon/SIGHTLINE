@@ -146,7 +146,9 @@ public partial class Grid
         if (Without(false, true)) return "smoke is in the way";
         if (Without(false, false, true)) return "high cover is in the way";
         if (Without(true, true)) return "a wall and smoke are in the way";
-        if (Without(true, true, true)) return "too much is in the way";
+        if (Without(true, false, true)) return "a wall and high cover are in the way";
+        if (Without(false, true, true)) return "smoke and high cover are in the way";
+        if (Without(true, true, true)) return "a wall, high cover and smoke are in the way";
         // two levels apart only the edge sees and is seen: is the upper one standing at it?
         int d = LevelAt(x0, y0) - LevelAt(x1, y1);
         string ground = Slab != null && FloorAt(x0) != FloorAt(x1) ? "the floor is in the way" : "higher ground is in the way";

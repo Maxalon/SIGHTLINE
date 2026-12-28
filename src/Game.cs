@@ -1183,10 +1183,15 @@ public partial class Game
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null);
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
-        if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost.";
-        if (finale && RelayStage) BriefLines[^1] = "Cut the two relays that feed its ward. It holds for one round more and falls as your next turn begins. " + (Relight ? LiftLine : "Then it comes out, and you kill it." + WardBackLine);
+        if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
+        if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
+        if (finale && RelayStage)
+        {
+            BriefLines[^1] = "1. Cut both relays: until then nothing hurts it. Its ward falls as your next turn begins." + (Relight ? "" : " Then it comes out, and you kill it." + WardBackLine);
+            if (Relight) BriefLines = BriefLines.Concat(LiftLines).ToArray();
+        }
         if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
-        if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); if (FallBrief is { } edge) BriefLines = BriefLines.Append(edge).ToArray(); }
+        if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); if (GroundBrief() is { } plan) BriefLines = BriefLines.Append(plan).ToArray(); if (FallBrief is { } edge) BriefLines = BriefLines.Append(edge).ToArray(); }
         else if (Acts.Of(Act).Towers && n < Mission.TowerFrom && !Storeys.Opening) BriefLines = BriefLines.Append($"No tower yet. They start at mission {Mission.TowerFrom}.").ToArray();
         BriefHead = Voice.BriefHead(Objective);
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
@@ -2921,7 +2926,7 @@ public partial class Game
         SecondaryKind.NoLosses  => "BONUS  NO LOSSES",
         SecondaryKind.Swift     => $"BONUS  SWIFT {_turnCount}/{SwiftTurns}",
         SecondaryKind.CleanSweep => "BONUS  CLEAN SWEEP" + FoesLeftTag,
-        SecondaryKind.Ghost      => $"BONUS  GHOST {Math.Min(_turnCount, GhostTurns)}/{GhostTurns}",
+        SecondaryKind.Ghost      => "BONUS  GHOST" + (SecondaryState != BonusState.Pending ? "" : _turnCount < GhostTurns ? $": STAY HIDDEN TO THE END OF TURN {GhostTurns}" : ": STAY HIDDEN THIS TURN"),
         SecondaryKind.Demolition => $"BONUS  DEMO {Math.Min(DemoProgress, DemoRequired)}/{DemoRequired}",
         SecondaryKind.Bounty     => $"BONUS  BOUNTY {BountyName}",
         _ => "",
@@ -7707,7 +7712,7 @@ public partial class Game
     {
         if (!DefendWaveTurn(_turnCount)) return;
         ShowBanner("WAVE INBOUND - EAST EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
-        BannerSub = "reinforcements land when this turn ends";
+        BannerSub = "it lands when this turn ends, and acts at once";
     }
 
     /// ESCORT VIP LEASH: at the start of each player turn the fragile asset TAGS ALONG with the squad

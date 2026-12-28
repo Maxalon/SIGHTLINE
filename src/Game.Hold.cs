@@ -30,12 +30,29 @@ public partial class Game
 
     /// The objective's hover text where a zone or a stage has changed the rule; null for the codex line.
     public string ZoneRule =>
-        HoldLive ? $"Keep a soldier in the zone. A round with no hostile in it counts; {HoldNeed} win. A round with only hostiles in it costs ground; {GroundMax} lose."
+        HoldLive ? $"Keep a soldier in the zone. A round with no hostile in it counts; {HoldNeed} win. A round with only hostiles in it costs ground; {GroundMax} lose. " + WaveRule
         : RelayStage ? "Cut both relays with the CUT action. The target cannot be hurt until the round after the second one" + (RoofFight && RoofWardFires ? ", and it shoots at whoever comes up to the roof before that." : ".")
         : LiftOn ? RelayLit ? $"Cut the {RelayName(LitRelay)}. Until then nothing hurts the target, and each round takes {LiftBurn} off its lift." 
             : $"Kill it before its lift is here: {Rounds(LiftLeft)}, this one included." + (NextRelay >= 0 ? $" At {NextMark} HP the {RelayName(NextRelay)} burns and its ward is back until you cut it: post somebody there." : "") + LastTry
         : StagedFinale && WardBack > 0 ? "Kill it." + WardBackLine
+        : Objective == Objective.Defend ? $"Hold out for {DefendTurns} turns. Their turn after turn {DefendTurns} counts too: somebody has to live through it. " + WaveRule
         : TaskRule ?? HuntRule;
+
+    // ── the next wave ──
+    string WaveRule => $"Waves come in from the east edge as turns {string.Join(", ", Enumerable.Range(1, HoldLive ? HoldWaveLast : DefendTurns).Where(DefendWaveTurn).Take(3))}{(HoldLive ? " and so on" : "")} end, and act at once.";
+    /// The second line of the top bar on DEFEND, for as long as it is true: the banner of a wave is gone after a moment. Null on any other mission.
+    public (string say, bool now)? WaveHud
+    {
+        get
+        {
+            if (Objective != Objective.Defend || Mode == GameMode.Endless) return null;
+            if (DefendWaveTurn(_turnCount)) return ("WAVE LANDS AS THIS TURN ENDS", true);
+            if (!HoldLive && _turnCount >= DefendTurns) return ("LAST ROUND: LIVE THROUGH THEIR TURN", true);
+            if (HoldLive && HeldRounds == HoldNeed - 1) return ("LAST ROUND: HOLD THROUGH THEIR TURN", true);
+            for (int t = _turnCount + 1; t <= _turnCount + 4; t++) if (DefendWaveTurn(t)) return ($"NEXT WAVE AS TURN {t} ENDS", false);
+            return ("NO MORE WAVES", false);
+        }
+    }
 
     /// DECAPITATE before anybody has seen the target: nothing is marked yet, it has to be found. In a tower the briefing names its floor.
     string HuntRule => !HasHvt || Hvt is not { Alive: true } || Vision.Shows(Hvt) ? null

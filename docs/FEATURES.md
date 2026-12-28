@@ -1289,4 +1289,8 @@ photographed.
   A click that does nothing says why at the pointer (`Game.Refuse`: TOO FAR THIS TURN, NO DOOR OR CLIMB LEADS THERE, THE FLOOR STOPS IT). The log prints the chance that was rolled.
   The bonus is white while open, then BONUS EARNED or BONUS LOST, with a card on hover. After a mission a result card (losses, wounds, bonus, pay) stands before the shop until CONTINUE.
   A drill that was won offers START A CAMPAIGN and DRILL AGAIN. A route through a vent or fire says so. A BROKEN hostile's card says how long it still shoots wild. Tips no longer give away a hostile the scan has not shown.
+- **Said before it happens.** The threat card of a tile warns when a hostile in sight could throw a frag at two or more there (`Game.ClumpWord`), and a carrier's card
+  names its frags. A frag in hand counts the barrels it sets off and says LOUD where somebody would hear it. DEFEND's bar says as which turn's end the next wave lands. Bosses show HP as a
+  number. The shot that ends the mission says who goes home wounded while a medic could still patch. The boss node names the boss; act 2 briefings say what the ground floor is good for.
+  The debrief folds bonds, rests and patches into one line each. `SIGHTLINE_TOLDTEST`; screenshot stages `clump`, `cook`, `lastone`, `ghost`, `porter`, `turn3`.
 - **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.

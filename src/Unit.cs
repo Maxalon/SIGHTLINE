@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 
 namespace Sightline;
@@ -1050,13 +1051,15 @@ public static class ScarDef
         _ => "",
     };
 
+    /// The scar REHAB takes off: the oldest one that costs something. A VENDETTA is all gain, and nobody is sold the loss of it.
+    public static Scar? Sold(Unit u) => u.Scars.Where(s => s != Scar.Vendetta).Select(s => (Scar?)s).FirstOrDefault();
+
     /// What taking it off does. A scar is also a gift, so this is said before anybody pays.
     public static string Rehab(Scar s) => s switch
     {
         Scar.ShellShocked => $"Gives back {Unit.ShellShockMob} mobility, takes away the immunity to Disorient and Stun.",
         Scar.BurnScarred  => $"Gives back {Unit.BurnShyAim} aim while burning, takes away {Unit.BurnScarHp} max HP.",
         Scar.HardBitten   => $"Gives back {Unit.HardBittenFullAim} aim at full HP, takes away {Unit.HardBittenCrit} crit while bloodied.",
-        Scar.Vendetta     => $"This one is all gain: you would only lose {Unit.VendettaAim} aim and {Unit.VendettaCrit} crit against that faction.",
         _ => "",
     };
 
