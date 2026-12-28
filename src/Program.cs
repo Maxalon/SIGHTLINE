@@ -3528,7 +3528,9 @@ public static class Program
         Display.Init(false);
         Raylib.SetTargetFPS(0);
 
-        long steps = 0, stepHits = 0;
+        long steps = 0, stepHits = 0; int slips = 0, slipFrames = 0;
+        // LeashVip lets the asset slip past soldiers who plug the door of their own zone. It may pass one there, and not stay.
+        static bool Slips(Game g, Unit a, Unit b) => a.IsVip && b.Team == Team.Player && g.Phase == Phase.PlayerTurn && g.EvacZone.Contains((b.X, b.Y));
         int episodes = 0, longestFrames = 0, framesWithOverlap = 0;
         var openEpisodes = new System.Collections.Generic.Dictionary<string, int>();
         var seenThisFrame = new System.Collections.Generic.HashSet<string>();
@@ -3540,6 +3542,7 @@ public static class Program
             steps++;
             var occ = g.UnitAt(m.Tx, m.Ty);
             if (occ == null || occ == m.Unit) return;
+            if (Slips(g, m.Unit, occ)) { slips++; return; }
             stepHits++;
             if (examples.Count < 6)
                 examples.Add($"{m.Unit.Team}/{m.Unit.Cls} -> ({m.Tx},{m.Ty}) already held by {occ.Team}/{occ.Cls} [phase={g.Phase}]");
@@ -3563,14 +3566,16 @@ public static class Program
                 BatchPump();
 
                 // ---- (b) per-frame shared-tile sweep ----
-                seenThisFrame.Clear();
+                seenThisFrame.Clear(); bool slip = false;
                 var all = new System.Collections.Generic.List<Unit>();
                 foreach (var u in game.Players) if (u.Alive && u.CarriedBy == null) all.Add(u);   // one on a shoulder stands nowhere
                 foreach (var u in game.Enemies) if (u.Alive) all.Add(u);
                 for (int i = 0; i < all.Count; i++)
                     for (int j = i + 1; j < all.Count; j++)
                         if (all[i].X == all[j].X && all[i].Y == all[j].Y)
+                            if (slipFrames < 20 && (Slips(game, all[i], all[j]) || Slips(game, all[j], all[i]))) slip = true; else
                             seenThisFrame.Add($"{obj}h{heat}:{all[i].X},{all[i].Y}:{all[i].Cls}|{all[j].Cls}");
+                slipFrames = slip ? slipFrames + 1 : 0;
                 if (seenThisFrame.Count > 0) framesWithOverlap++;
                 foreach (var k in seenThisFrame)
                 {
@@ -3614,14 +3619,14 @@ public static class Program
 
         Console.WriteLine($"STACKTEST: mode={(wide ? "wide" : "narrow")} missions={missionsSeen} moveSteps={steps} " +
                           $"stepCollisions={stepHits} ({(steps > 0 ? 100.0 * stepHits / steps : 0):0.000}%) " +
-                          $"overlapEpisodes={episodes} overlapFrames={framesWithOverlap} longestEpisodeFrames={longestFrames}");
+                          $"overlapEpisodes={episodes} overlapFrames={framesWithOverlap} longestEpisodeFrames={longestFrames} slipsInZone={slips}");
         foreach (var e in examples) Console.WriteLine("STACKTEST:   e.g. " + e);
         var fails = new System.Collections.Generic.List<string>();
         if (stepHits > 0) fails.Add($"stepCollisions={stepHits}");
         if (episodes > 0) fails.Add($"overlapEpisodes={episodes}");
         if (steps < 500) fails.Add($"vacuous(moveSteps={steps})");   // no display / no gameplay
         Console.WriteLine(fails.Count == 0
-            ? "STACKTEST: PASS (no move step ever entered an occupied tile; no two living units ever shared one)"
+            ? "STACKTEST: PASS (no move step ever entered an occupied tile; no two living units ever shared one, but for the asset passing a soldier in the zone)"
             : "STACKTEST: FAIL (" + string.Join(",", fails) + ")");
     }
 
