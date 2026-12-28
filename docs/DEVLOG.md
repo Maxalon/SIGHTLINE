@@ -21868,3 +21868,16 @@ at heat 4).
 
 **Remember:** `Storeys.Act2` is a developer switch; the act being played is `Game.Act`. Bots do not know the hold. RECRUIT greedy is near its floor of 25%: nothing
 harder there without giving something back.
+
+## SEVEN GROUND FLOORS, AND THE LAST ONE COMES (2026-12-28)
+
+The dull parts of "ACT 2 BY HAND", counted first; all three were true. Details and tables: `docs/TOWER.md` section 20.
+
+- **One ground floor in every tower.** Now seven, each with another way in, never the same within three missions, chosen by the floor above. `Run.MapRule` 2:
+  running campaigns keep their buildings, the finale keeps the LOBBY. `SIGHTLINE_GROUNDS=0`, `SIGHTLINE_GROUND=0..6` to look at one.
+- **Hunting the last one.** In a tower where killing is the task the only hostile left no longer runs or keeps the distance of its class; with nobody in sight it
+  walks to where it last saw or heard the squad. Hunts of four turns or more: 136 of 833 missions to 26 of 859. `SIGHTLINE_LASTCOMES=0`.
+- **Upper floors never seen: left.** 28% of ELIMINATE, 34 with the last one coming. Guards who hold the top cost a turn more, most of it an empty climb.
+
+Difficulty: heat 0 +5.6 (-0.6 to 11.8, n 320). Heat 4 first -6.9 (-13.8 to 0.0, n 320), then on fresh slots with 640 pairs -1.4 +-4.8: no change worth paying for.
+Measured with the planner bot only, not played by hand.

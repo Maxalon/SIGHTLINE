@@ -928,4 +928,5 @@ to the squad, and the last one adds to it: 34 and 46%. Tried: the guards under t
 | heat 4, only the last one | 320 | 47.2 | 46.6 | -0.6 (-7 to 5) |
 | heat 4, only the ground floors | 320 | 47.2 | 42.8 | -4.4 (-11 to 2) |
 
-So on the whole as hard as it was, but **heat 4 may have become harder**: the interval ends at zero. No single plan stands out (missions won 85 to 89% each at heat 4, the LOBBY before 89; PILLAR HALL is the lowest). Not tuned on these slots.
+No single plan stands out (missions won 85 to 89% each at heat 4, the LOBBY before 89; PILLAR HALL is the lowest). The drop at heat 4 was measured again on fresh slots
+(730000 and 740000, 640 pairs, after the mid-boss and MASTER changes): 43.0 to 41.6%, -1.4 +-4.8. Not confirmed, so nothing was given back.
