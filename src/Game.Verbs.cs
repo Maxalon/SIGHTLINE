@@ -73,6 +73,9 @@ public partial class Game
         return best;
     }
 
+    /// Somebody is on their way over this tile: a hostile who shoots and then walks on had their walk ordered before the shot felled the bearer.
+    bool Awaited(int x, int y) => _anims.Any(a => a is MoveStepAnim m && m.Unit is { Alive: true } && (m.Tx, m.Ty) == (x, y));
+
     /// Where a body can be laid down: a free tile beside `u`, the zone first, then cover, never into fire.
     /// A player's soldier looks harder (`LayWorth`); for the bots it is the rule their win rates were measured with.
     (int x, int y)? LayTile(Unit u, Unit body, int reach = 1)
@@ -81,7 +84,7 @@ public partial class Game
         for (int x = u.X - reach; x <= u.X + reach; x++)
             for (int y = u.Y - reach; y <= u.Y + reach; y++)
             {
-                if ((x, y) == (u.X, u.Y) || !Grid.InBounds(x, y) || !Grid.IsFloor(x, y) || !Grid.Near(u.X, u.Y, x, y, reach) || IsOccupiedByOther(x, y, body)) continue;
+                if ((x, y) == (u.X, u.Y) || !Grid.InBounds(x, y) || !Grid.IsFloor(x, y) || !Grid.Near(u.X, u.Y, x, y, reach) || IsOccupiedByOther(x, y, body) || Awaited(x, y)) continue;
                 int v = (EvacZone.Contains((x, y)) ? 100 : 0) - (Grid.IsFire(x, y) ? 1000 : 0) - 10 * Util.ChebyDist(x, y, u.X, u.Y);
                 foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
                     if (Grid.InBounds(x + dx, y + dy) && Grid.IsCover(x + dx, y + dy)) v += 2;

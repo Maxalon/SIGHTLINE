@@ -79,7 +79,8 @@ public partial class Game
                 var u = Man(Team.Player, 5, 5); var b = Man(Team.Player, 5, 5); b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 2;
                 var g = Scene(u, b, Man(Team.Enemy, 16, 9)); u.Carrying = b; b.CarriedBy = u; g.Phase = Phase.PlayerTurn; g.Selected = u; g.EvacZone.Clear(); var gr = g.Grid;
                 g.Enemies[0].Alert = AlertLevel.Unaware; gr.Tiles[6, 4] = gr.Tiles[6, 6] = TileType.HighCover;                            // (6,5) is a gap one tile wide between two crates
-                g.AutoPlay = true; Is(g.LayTile(u, b) == (6, 5), $"B2:the bots' rule has moved, to {g.LayTile(u, b)}"); g.AutoPlay = false;
+                g.AutoPlay = true; Is(g.LayTile(u, b) == (6, 5), $"B2:the bots' rule has moved, to {g.LayTile(u, b)}"); 
+                g._anims.Add(new MoveStepAnim(g.Enemies[0], 6, 5)); Is(g.LayTile(u, b) is { } free && free != (6, 5), $"B2:laid where a hostile is walking to, at {g.LayTile(u, b)}"); g._anims.Clear(); g.AutoPlay = false;
                 Is(g.LayTile(u, b) is { } t && t != (6, 5) && t.x is 4 or 5, $"B2:laid down in the gap or round the corner of a crate, at {g.LayTile(u, b)}");
                 gr.Tiles[3, 4] = gr.Tiles[4, 3] = TileType.HighCover; Is(g.LayTile(u, b) == (4, 4), $"B2:not in the corner of two crates, at {g.LayTile(u, b)}");
                 g.Enemies[0].Alert = AlertLevel.Alert; Is(g.LayTile(u, b) == (5, 4), $"B2:in the open to the hostile and not behind the crate, at {g.LayTile(u, b)}"); g.Enemies[0].Alert = AlertLevel.Unaware;
