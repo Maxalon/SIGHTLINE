@@ -35,6 +35,7 @@ public partial class Game
     ///   frag kill hit      from frame 720 (film it with SIGHTLINE_SHOTSEQ): one at the nearest hostile in sight, or a shot that drops or wounds it
     ///   clump      after foes: one of them has a frag, the pointer on a tile beside two of the squad    cook   a frag aimed at one beside a barrel
     ///   lastone    after foes: the last hostile is nearly down and somebody is at half HP    turn<n>   that turn of the mission    nobanner   no banner, no briefing    ghost   that bonus
+    ///   mates      as aim, no longer hidden, at a pod that has not fired      rest   the last hostiles are called
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     public void DebugStage(string spec)
     {
@@ -207,6 +208,12 @@ public partial class Game
                 StageWalk((Vip.X, Vip.Y), 1); break;
             case "empty": squad[0].Ammo = 0; break;
             case "wounded": { var w = squad[^1]; w.Hp = 0; w.Downed = w.Stabilized = true; w.DownedTurns = 9; w.ActionsLeft = 0; break; }      // to be carried
+            case "mates":      // the first shot at a pod that has not fired: the card says who may answer
+                SquadConcealed = false;
+                foreach (var e in Enemies.Where(e => !e.IsBoss && e.Weapon.MaxRange > 5).GroupBy(e => e.PodId).OrderByDescending(p => p.Count()).First().Take(2)) foreach (var (x, y) in StageNear(c, 4, 60, map)) { StagePut(e, x, y); e.Alert = AlertLevel.Alert; if (CanTarget(squad[0], e) && CanTarget(e, squad[0])) break; }
+                View3D.Observe(this); RefreshContacts();
+                _stageHover = Enemies.Where(e => e.Alive).OrderByDescending(e => MateAnswers(squad[0], e)).First(); break;
+            case "rest": _stageLate = () => { _rallied = true; SayRally(); }; break;
             case "aim":
                 if (Enemies.FirstOrDefault(e => e.Alive && Vision.Shows(e) && CanTarget(squad[0], e)) is { } a) _stageHover = a;
                 break;

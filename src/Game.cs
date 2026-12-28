@@ -2473,7 +2473,7 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
-        ResetAnswers(); ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
+        ResetAnswers(); _rallied = false; ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
         Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
             : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,
@@ -3964,6 +3964,7 @@ public partial class Game
         // HVT is immediately exposed (the telegraph + reduced-damage gate flip the same frame).
         UpdateHvtGuard();
         // UNDERTOW W3: a hostile's death may break its pod's morale (rout the survivors).
+        ReturnFire(d);           // src/Game.ReturnFire.cs
         if (d.Team == Team.Enemy && d.PodId >= 0) BreakPodMorale(d);
         SpreadFire();
     }
@@ -4245,7 +4246,7 @@ public partial class Game
         // -unflanked pod enemy no longer refunds, so one soldier can't clear a whole pod free).
         bool flankKill = sa.Res.Odds.Flanked;
         if (!flankKill || _refundedThisTurn.Contains(killer)) return;
-        _refundedThisTurn.Add(killer); LineTele.Refund(killer, "FLANK");
+        _refundedThisTurn.Add(killer); LineTele.Refund(killer, "FLANK"); FtBack();
         killer.ActionsLeft = Math.Min(3, killer.ActionsLeft + 1);
         killer.ThrewThisTurn = false;
         killer.FiredThisTurn = false;   // TEMPO: a flank-kill re-enables firing (the aggressive chain)
@@ -7624,6 +7625,7 @@ public partial class Game
         NoteGarrison();
         ResolveSuspicion();                                      // 4.3: suspicious pods confirm or lose contact
         EnemyThink();                                            // contact reports, search, stand down
+        Rally();                                                 // the last few come together (src/Game.Rally.cs)
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
         foreach (var e in Enemies) if (e.Alive) { if (e.Active && !WardIdles(e)) BossTele.Turn(e, e.Routed > 0); BeginEnemyUnitTurn(e); TickStatuses(e); }
@@ -7712,6 +7714,7 @@ public partial class Game
         Selected = AutoPlay ? Players.FirstOrDefault(p => p.CanAct) : NextToOrder(_lastPicked);
         ClearModes();
         ShowBanner("PLAYER TURN", false);
+        SayRally();
         MaybeWaveTelegraph();
         CountHold();
         WardFalls();

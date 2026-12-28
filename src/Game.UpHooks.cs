@@ -11,7 +11,7 @@ public partial class Game
     static bool RefundKill(Game g, Unit u, string from = "test")
     {
         if (g.Phase != Phase.PlayerTurn || !g._refundedThisTurn.Add(u)) return false;
-        LineTele.Refund(u, from);
+        LineTele.Refund(u, from); g.FtBack();
         u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1);
         u.FiredThisTurn = false; u.ThrewThisTurn = false;   // a refund re-enables the attack
         return true;
