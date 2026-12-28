@@ -270,7 +270,7 @@ public static class Program
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RALLYWARN") == "0") Game.RallyWarns = false;     // they are told and act in one turn
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_PATROLAPART") == "0") Game.PatrolApart = false;    // a patrol walks through a mate who has just stopped (Game.Patrol.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_PATROLAPART") == "0") Game.PatrolApart = false;    // patrols walk in the order of the list, through a mate who has just stopped (Game.Patrol.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WATCHWAKES") == "0") Game.WatchWakes = false;    // a watch that shoots at a sleeping pod does not wake it (Game.OnUnitEnteredTile)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_NEST") == "0") Unit.NestStays = false;           // a SENTRY creeps a tile an action
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";

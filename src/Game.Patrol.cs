@@ -21,7 +21,7 @@ namespace Sightline;
 public partial class Game
 {
     public static bool Patrols = true;
-    /// SIGHTLINE_PATROLAPART=0: a patrol walks through a mate who has just stopped.
+    /// SIGHTLINE_PATROLAPART=0: patrols walk in the order of the list, through a mate who has just stopped.
     public static bool PatrolApart = true;
     bool PatrolsLive => Patrols && BigBoard && Mode == GameMode.Campaign;
 
@@ -134,9 +134,9 @@ public partial class Game
         var claimed = new HashSet<(int x, int y)>();
         // everybody plans against where the others stood when the step began: a pod that is watched moves
         // when its animation runs and one that is not moves at once, and the route must not tell which
-        var stood = GarrisonLive ? Enemies.Where(o => o.Alive).Select(o => (o.X, o.Y)).ToHashSet() : null;
-        // nor through a tile where somebody who goes first will have stopped: a watch that wakes the pod there ends the walk, two on a tile
-        bool Taken(int x, int y, Unit e) => PatrolApart && claimed.Contains((x, y)) && (x, y) != (e.X, e.Y) || (stood == null ? HostileOn(x, y, e) : (x, y) != (e.X, e.Y) && stood.Contains((x, y)));
+        var stood = GarrisonLive || PatrolApart ? Enemies.Where(o => o.Alive).Select(o => (o.X, o.Y)).ToHashSet() : null;
+        bool Taken(int x, int y, Unit e) => stood == null ? HostileOn(x, y, e) : (x, y) != (e.X, e.Y) && stood.Contains((x, y));
+        var walks = new List<(Unit e, List<(int x, int y)> path)>();
         foreach (var (pod, b) in _beats)
         {
             var units = Enemies.Where(e => e.Alive && e.PodId == pod).ToList();
@@ -185,17 +185,33 @@ public partial class Game
                 if (path.Count > 0) plans.Add((e, path));
             }
             if (spotted) { _patrolSpotted.Add(pod); b.Noise = null; AiTele.Add("patrol.contact"); }
-            foreach (var (e, path) in plans)
-            {
-                AiTele.Add("patrol.moves");
-                // a patrol nobody can see is moved without spending the player's time on it
-                if (path.Any(t => SquadSeesTile(t.x, t.y)) || SquadSeesTile(e.X, e.Y)) EnqueuePath(e, path, Team.Enemy);
-                else if (PatrolApart && _anims.Count > 0) Enqueue(new UnseenWalkAnim(e, path[^1].x, path[^1].y), Team.Enemy);
-                else { (e.X, e.Y) = path[^1]; e.SyncPos(); }
-            }
+            if (PatrolApart) walks.AddRange(plans); else foreach (var (e, path) in plans) Walk(e, path);
+        }
+        foreach (var (e, path) in InTurn(walks)) Walk(e, path);
+        void Walk(Unit e, List<(int x, int y)> path)
+        {
+            AiTele.Add("patrol.moves");
+            // a patrol nobody can see is moved without spending the player's time on it
+            if (path.Any(t => SquadSeesTile(t.x, t.y)) || SquadSeesTile(e.X, e.Y)) EnqueuePath(e, path, Team.Enemy);
+            else if (PatrolApart && _anims.Count > 0) Enqueue(new UnseenWalkAnim(e, path[^1].x, path[^1].y), Team.Enemy);
+            else { (e.X, e.Y) = path[^1]; e.SyncPos(); }
         }
         if (AiTele.On) AiTele.Max("cost.patrolstep.max", System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
         return _anims.Count > 0 || _patrolSpotted.Count > 0;
+    }
+
+    /// The order of the walks: whoever crosses the tile where a mate will stop goes before that mate. No route changes for it, but where each waits for
+    /// another: then the first stops short, on a tile nobody has still to cross, or stays. (Where somebody stands as the step begins no route leads, so staying is safe.)
+    static IEnumerable<(Unit e, List<(int x, int y)> path)> InTurn(List<(Unit e, List<(int x, int y)> path)> left)
+    {
+        while (left.Count > 0)
+        {
+            bool Crossed((int x, int y) t, Unit by) => left.Any(o => o.e != by && o.path.Contains(t));
+            int i = Math.Max(0, left.FindIndex(w => !Crossed(w.path[^1], w.e))); var (e, path) = left[i];
+            int n = path.Count; while (n > 0 && Crossed(path[n - 1], e)) n--;
+            left.RemoveAt(i);
+            if (n > 0) yield return (e, path.GetRange(0, n));
+        }
     }
 
     /// For the hover card.
