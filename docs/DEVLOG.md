@@ -21807,3 +21807,24 @@ From "ACT 2 BY HAND". Each item was checked in the code first.
 - HOUND, BEACON and WRAITH are no longer called weak; WOUNDED, DEPLOYS or RESTS; offer footers have a third row; at 120% the rank line no longer runs into DEPLOYED, nor the briefing's title into its hint.
 
 Boss floor and perk swap together, paired, slots 680000, n 160 a cell: RECRUIT greedy 30.6 to 30.0, heat 4 focus 49.4 both, act 2 heat 4 focus 46.2 to 44.4, all -0.8 +-2.4. With both flags off 40 of 40 campaigns equal the base.
+
+## THE RIGHT SOLDIER GOES UP FIRST (2026-12-28)
+
+From "ACT 2 BY HAND": a march to another floor sent the sniper or the medic ahead, alone. Three rules, for a floor or landing nobody has scanned:
+
+- **Guns first** (`SIGHTLINE_MARCHRANK=0`): assault and ranger, other guns, then sniper, medic and hurt, then the unarmed. A sniper in the only way
+  steps aside once. With one gun up the rest follow as they stand. A better soldier who is a turn behind is not waited for.
+- **Together** (`SIGHTLINE_MARCHTOGETHER=0`): nobody goes up alone if another gun can be there a turn later; one common way up unless it is a long detour.
+- **Off the landing** (`SIGHTLINE_MARCHCLEAR=0`): nobody ends a turn on a ladder head or in a stair doorway that others still need.
+
+40 towers of act 2 without hostiles, 125 climbs, off to on: sniper, medic or hurt first 43 to 0 (floor by floor) and 43 to 2 (one order to the goal);
+alone 20 to 3 and 18 to 9; on a landing others needed 21 to 4 and 27 to 4. Price: 6.40 to 6.78 turns (+0.38 [+0.03, +0.72]) and 8.03 to 8.28 (+0.25
+[-0.03, +0.55]); about one turn with six soldiers. Kept: a third of a turn against a sniper alone on a dark floor. Whether fewer are shot was not
+measured. In a passage one tile wide it can still go wrong (1 of 12).
+
+**Walled in by their friends.** Told "DRIVE IN REACH OF X", X was in hand with the way shut: the others had closed up behind. Found because
+MARCHTEST failed with guns-first off, which only hid it. Nobody now ends a stretch where that takes away what is in reach (`Game.ShutsOff`); the four
+boards are in leg (e).
+
+**What it says:** X IS IN THE WAY names whoever really blocks; the contact note says what the hostiles know now, not what they knew at the stop; a far click
+says why there is no march. Left as it is: a march stops for a contact several floors up, which can be a shot through the atrium.
