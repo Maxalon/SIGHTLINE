@@ -22200,3 +22200,23 @@ others, 15 screens at most. Every one is a real choice. Next: one PROMOTIONS scr
 doctrine apart. After mission 2 that is 4 to 5 screens instead of 7. A pick redeals later offers (`RefreshOffers`), so they must be fixed as the screen opens.
 
 Open: how to climb when a soldier covers the ladder's label; TOO FAR THIS TURN under a stair behind a wall; no mark on the side HOSTILE INBOUND come from; HUNKER by a slip of the hand.
+
+## THE BLOW COMES FIRST, AND AN ORDER HOLDS (2026-12-29)
+
+- **A blow from hiding lands where they stand** (`Game.BlowFirst.cs`, `SIGHTLINE_BLOWFIRST=0`). A pod woken by it ran before a frag burst, so the frag hit nobody; flash, incendiary, barrel,
+  SWEEP and GRAPPLE alike, and a shot was seen to hit a runner. Now they wake at once and run when it has landed (`Blow()` scope, `ActivatePod` asks it). Hacking, planting and walking
+  too close hit nobody and stay as they were. BLOWTEST. The bots fire their ambush shot themselves now instead of giving themselves away first.
+- **The captive waits where the player put it** (`SIGHTLINE_LEASHHOLD=0`) until the nearest soldier is more than a move further off than they were at their nearest. WHOLE SQUAD takes it
+  along. The badge says WAITS HERE or FOLLOWS. An UNSTICKTEST leg had demanded the opposite and was changed.
+- **A march goes round the caged captive** or stops short of it, unless sent to it; then the route says FREES THE CAPTIVE (`SIGHTLINE_MARCHFREES=0`).
+- **SWIFT fits the board** (`Game.Swift.cs`, `SIGHTLINE_SWIFTFIT=0`): walk + 4 turns, one more per two tower floors, never under 7. Flat boards 7 to 9.3 on average, six floors 10.8 to 12.7.
+- A body on a tower stair is no lock-out: on 80 stair ends somebody can always lift it. Left alone.
+
+| Paired campaigns | greedy, RECRUIT, n 960 | search, heat 0, n 300 |
+|---|---|---|
+| the blow first (and the bots' shot) | 26.4 to 29.3, +2.9 ±3.5 | 77.3 to 76.7, -0.7 ±5.9 |
+| SWIFT on top | +0.2 ±0.9 | -1.7 ±1.5 (5 lost, 0 won, 295 alike) |
+| all | +3.1 ±3.5 | -2.3 ±6.0 |
+
+SWIFT is earned in 56% (greedy, was 43) and 76% (search, was 61) of its offers. Bots never order the captive and never march, so those two have no price. Unmeasured: how often a tower's
+SWIFT is earned. A mid-mission save from before is refused and that mission starts again.
