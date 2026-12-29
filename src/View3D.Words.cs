@@ -11,6 +11,8 @@ namespace Sightline;
 ///   * WHAT JUST HAPPENED stands over the marker, WHAT A UNIT IS beside it, WHAT IT SUFFERS under it.
 ///   * The OUTCOME of a shot is said first, always, and in full. Nothing moves it; whatever it needs to
 ///     cover is quiet until it is gone.
+///   * NO WORD MAY READ AS SOMEBODY ELSE'S. It lies clearly nearer to its own unit than to any other, or a thread leads back to its own.
+///     That comes before not covering things: what fits neither way is not said, if it can be left out at all.
 ///   * Any other word needs free room: over its unit or a little higher, two lines to a unit. No room, not said.
 ///   * The same word on neighbours is said once, with a count; one that its unit already wears is not said.
 ///   * What has to be said among packed units goes to the nearest place that covers no marker, on a thread to its own.
@@ -34,6 +36,7 @@ public static partial class View3D
         public bool Tag;                        // counts toward the two a unit wears
         public Action<Rectangle, bool> Draw;    // (where, quiet)
         public Rectangle At; public bool Quiet;
+        public bool Stacked;                    // on the thread of the word beside it
         public Color Ink; public bool Thread;   // away from its marker: a line in this colour leads back to it
         public Vector2? Point;                  // or from the place on the board it is about
     }
@@ -66,8 +69,9 @@ public static partial class View3D
     {
         float w = PillSize(s).X, right = b.Plate.X + b.R + 5f, left = b.Plate.X - b.R - (_live != null && FloorTag(_live.Grid, u) != null ? 20f : 5f) - w,      // clear of its floor arrow
               y = b.Plate.Y - b.R;
-        int rows = Pointed(u) ? 6 : TagsWorn; var spots = new Vector2[rows * 2];
+        int rows = Pointed(u) ? 6 : TagsWorn; var spots = new Vector2[rows * 2 + 2];
         for (int i = 0; i < rows; i++) { spots[i] = new Vector2(right, y + TagRow * i); spots[rows + i] = new Vector2(left, y + TagRow * i); }
+        for (int i = 0; i < 2; i++) spots[rows * 2 + i] = new Vector2(MathF.Round(b.Plate.X - PillSize(s).X * 0.5f), y - 25f - TagRow * i);       // packed in on both sides: over its head
         AskPill(rank, u, s, ink, false, true, once, 0, spots);
     }
 
@@ -104,6 +108,27 @@ public static partial class View3D
     static bool Clear(Rectangle r, List<Rectangle> of) { foreach (var o in of) if (Meets(r, o)) return false; return true; }
     static bool OffBodies(Rectangle r, Unit own)
     { foreach (var (who, o) in _bodies) if (who != own && Raylib.CheckCollisionRecs(r, o)) return false; return true; }
+    static float Gap(Rectangle a, Rectangle b)
+    {
+        float dx = MathF.Max(0f, MathF.Max(b.X - a.X - a.Width, a.X - b.X - b.Width)), dy = MathF.Max(0f, MathF.Max(b.Y - a.Y - a.Height, a.Y - b.Y - b.Height));
+        return MathF.Sqrt(dx * dx + dy * dy);
+    }
+    /// Would anybody take this for a word about `own`? It has to lie clearly nearer to its marker, foot included, than to any other.
+    /// `with`: the others it is said about as well, as with a count.
+    /// `under`: what it suffers stands under its foot; everything else belongs to the plate.
+    static bool Reads(Rectangle r, Unit own, List<Unit> with = null, bool under = false)
+    {
+        if (own == null) return true;
+        bool Mine(Unit u) => u == own || with != null && with.Contains(u);
+        float mine = float.MaxValue; foreach (var (who, o, foot) in _tokens) if (Mine(who) && (!foot || under)) mine = MathF.Min(mine, Gap(r, o));
+        if (mine == float.MaxValue) return true;                   // it has just fallen: there is no marker left to be near
+        foreach (var (who, o, _) in _tokens) if (!Mine(who) && Gap(r, o) < mine + ReadsApart) return false;
+        return true;
+    }
+    static bool Reads(Rectangle r, FloatText t) => Reads(r, t.Who, t.With);
+    const float ReadsApart = 7f;
+    static bool Reads(Rectangle r, Asked a) => Reads(r, a.Who, null, a.Rank == Say.Status);
+    static readonly List<(Unit who, Rectangle r, bool foot)> _tokens = new();        // plate, health bar and foot of everybody on the picture
     static bool OnBoard(Rectangle r) => r.Y >= Cfg.HudTopInset + 2f && r.X >= 0f && r.X + r.Width <= Cfg.ScreenW && r.Y + r.Height <= WordFloor;
     const float WordFloor = Cfg.ScreenH - 30f;        // under it is the line of keys
 
@@ -111,11 +136,11 @@ public static partial class View3D
     {
         Rectangle Box(Vector2 p) => new(MathF.Round(Util.Clamp(p.X, 4f, Cfg.ScreenW - a.Size.X - 4f)), MathF.Round(p.Y), a.Size.X, a.Size.Y);
         if (a.Rank == Say.Odds && Beside(a)) return true;
-        foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said) && OffBodies(r, a.Who)) { a.At = r; return true; } }
-        if (a.Rank <= Say.Urgent && Beside(a)) return true;
+        foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said) && OffBodies(r, a.Who) && Reads(r, a)) { a.At = r; return true; } }
+        if ((a.Rank <= Say.Urgent || a.Tag && a.Who != null && Pointed(a.Who)) && Beside(a)) return true;
         // what has to be known may lie on a marker, never on a word
         if (a.Rank <= Say.Urgent)
-            foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said)) { a.At = r; return true; } }
+            foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said)) { a.At = r; a.Thread = !Reads(r, a); return true; } }
         if (a.Climb == 0) return false;
         var q = Box(a.Spots[0]); int way = a.Climb;
         for (int k = 0; k < 400; k++, q.Y += 3f * way)
@@ -124,7 +149,7 @@ public static partial class View3D
             if (way == 1 && q.Y + q.Height > WordFloor) { if (a.Climb < 0) break; q.Y = a.Spots[0].Y; way = -1; }
             if (Clear(q, _said) && (a.Rank != Say.Flag || OffBodies(q, null))) break;
         }
-        a.At = q; return true;
+        a.At = q; a.Thread = !Reads(q, a); return true;
     }
 
     /// The place nearest to where it belongs that covers no word and no marker. Bases, brackets and a thread across somebody
@@ -139,6 +164,8 @@ public static partial class View3D
             if (cost >= best) return;
             var r = new Rectangle(MathF.Round(Util.Clamp(p.X, 4f, Cfg.ScreenW - z.X - 4f)), MathF.Round(p.Y), z.X, z.Y);
             if (!OnBoard(r) || !Clear(r, _said) || !OffBodies(Grown(r, thread ? 4f : 0f), null)) return;
+            bool reads = Reads(r, a); if (!thread && !reads) return;
+            if (!reads) { if (ThreadLength(plate, r) < 8f) return; cost += 40f; }
             foreach (var b in _bases) if (Raylib.CheckCollisionRecs(r, b)) cost += 14f;
             if (a.Point != null && Raylib.CheckCollisionRecs(r, Grown(plate, 12f))) cost += 30f;           // the tile it is about
             if (thread)
@@ -148,6 +175,12 @@ public static partial class View3D
         }
         for (int i = 0; i < a.Spots.Length; i++) Try(a.Spots[i], i * 10f, false);
         if (best <= 0f) return true;
+        // more about one that has a word on a thread already: the same block
+        if (a.Who != null && best == float.MaxValue) foreach (var o in _threaded) if (o.Who == a.Who)
+        {
+            Try(new Vector2(o.At.X, o.At.Y + o.At.Height + WordGap + 1f), 11f, true); Try(new Vector2(o.At.X, o.At.Y - z.Y - WordGap - 1f), 12f, true);
+            if (best < float.MaxValue) { _threaded.Add(a); return a.Stacked = a.Thread = true; }
+        }
         // round the marker, by the gap between the two
         for (float y = -132f; y <= 132f; y += 6f) for (float x = -150f; x <= 150f; x += 10f)
         {
@@ -155,7 +188,7 @@ public static partial class View3D
             float dx = MathF.Max(0f, MathF.Abs(x) - z.X * 0.5f), dy = MathF.Max(0f, MathF.Abs(y) - z.Y * 0.5f), gap = MathF.Sqrt(dx * dx + dy * dy) - plate.Width * 0.5f;
             Try(p, 12f + MathF.Max(0f, gap) + 0.06f * MathF.Abs(x), true);
         }
-        a.Thread = far; return best < float.MaxValue;
+        a.Thread = far; if (far) _threaded.Add(a); return best < float.MaxValue;
     }
     /// What a word belongs to: the plate of its unit, or the place it is about.
     static Rectangle? Anchor(Asked a)
@@ -163,14 +196,32 @@ public static partial class View3D
         if (a.Who == null) return a.Point is { } p ? new Rectangle(p.X - 8f, p.Y - 8f, 16f, 16f) : null;
         int own = _bodies.FindIndex(b => b.who == a.Who); return own < 0 ? null : _bodies[own].r;
     }
+    static readonly List<Asked> _threaded = new();
     static readonly List<Rectangle> _bases = new();        // the feet of the markers, and the brackets round those that are aimed at
 
+    /// Harness read: every word of the last frame that belongs to a unit.
+    static readonly List<(Unit who, Rectangle at, string word, bool thread)> Placed = new();
+    static bool Led(Unit own, Rectangle r) => _bodies.FindIndex(b => b.who == own) is >= 0 and var i && ThreadLength(_bodies[i].r, r) >= 4f;
+    /// Does the line from this box to its owner run over somebody else's plate or health bar?
+    static bool ThreadCrosses(Unit own, Rectangle r)
+    {
+        int i = _bodies.FindIndex(b => b.who == own); if (i < 0) return false;
+        var p = _bodies[i].r; Vector2 c = new(p.X + p.Width * 0.5f, p.Y + p.Height * 0.5f), from = new(Util.Clamp(c.X, r.X, r.X + r.Width), Util.Clamp(c.Y, r.Y, r.Y + r.Height));
+        for (int k = 1; k < 16; k++) { var q = Vector2.Lerp(from, c, k / 16f); foreach (var (who, b) in _bodies) if (who != own && Raylib.CheckCollisionPointRec(q, b)) return true; }
+        return false;
+    }
+
+    static float ThreadLength(Rectangle plate, Rectangle r)
+    {
+        Vector2 c = new(plate.X + plate.Width * 0.5f, plate.Y + plate.Height * 0.5f);
+        return Vector2.Distance(c, new Vector2(Util.Clamp(c.X, r.X, r.X + r.Width), Util.Clamp(c.Y, r.Y, r.Y + r.Height))) - plate.Width * 0.5f;
+    }
     static void DrawThread(Asked a)
     {
         if (Anchor(a) is not { } plate) return;
         Vector2 c = new(plate.X + plate.Width * 0.5f, plate.Y + plate.Height * 0.5f);
         var from = new Vector2(Util.Clamp(c.X, a.At.X, a.At.X + a.At.Width), Util.Clamp(c.Y, a.At.Y, a.At.Y + a.At.Height));
-        var d = Vector2.Distance(from, c); if (d < plate.Width * 0.5f + 4f) return;
+        var d = Vector2.Distance(from, c); if (ThreadLength(plate, a.At) < 4f) return;
         var to = c + (from - c) / d * (plate.Width * 0.5f + 2f);
         Raylib.DrawLineEx(from, to, 4f, Fade(Pal.Bg, 0.7f)); Raylib.DrawLineEx(from, to, 1.6f, a.Ink.A == 0 ? Pal.TxtDim : a.Ink); Raylib.DrawCircleV(to, 2.5f, a.Ink.A == 0 ? Pal.TxtDim : a.Ink);
     }
@@ -178,15 +229,18 @@ public static partial class View3D
     /// Everything asked for since the frame began, and every floating word: placed, then written.
     static void DrawWords(Game g, Camera3D cam)
     {
-        _said.Clear(); _loud.Clear(); _bodies.Clear(); _bases.Clear();
+        _said.Clear(); _loud.Clear(); _bodies.Clear(); _bases.Clear(); _tokens.Clear(); _threaded.Clear();
         if (TopFloor > 0) _said.Add(FloorChip);
         _said.AddRange(Hud.Cards);                  // a card is drawn over the board: a word under it is not said
         foreach (var u in AllUnits(g))
         {
-            if (!u.Alive || u.Downed || !Vision.Shows(u)) continue;
+            if (!u.Alive || !Vision.Shows(u)) continue;
             var b = MarkerAt(g.Grid, u, cam); float r = b.R * (u.Team == Team.Enemy ? 0.72f : 0.9f);       // a diamond's box is half empty
+            var foot = new Rectangle(b.Ground.X - b.Px * 0.36f, b.Ground.Y - b.Px * 0.20f, b.Px * 0.72f, b.Px * 0.40f); _tokens.Add((u, foot, !u.Downed));
+            if (u.Downed) continue;
+            _tokens.Add((u, new Rectangle(b.Plate.X - r, b.Plate.Y - r, r * 2f, r * 2f), false)); _tokens.Add((u, b.Hp, false));
             _bodies.Add((u, new Rectangle(b.Plate.X - r, b.Plate.Y - r, r * 2f, r * 2f))); _bodies.Add((u, b.Hp));
-            _bases.Add(new Rectangle(b.Ground.X - b.Px * 0.36f, b.Ground.Y - b.Px * 0.20f, b.Px * 0.72f, b.Px * 0.40f));
+            _bases.Add(foot);
             if (_asked.Exists(a => a.Who == u && a.Rank == Say.Odds)) _bases.Add(new Rectangle(b.Plate.X - b.R - 9f, b.Plate.Y - b.R - 9f, b.R * 2f + 18f, b.R * 2f + 18f));
         }
         var order = _asked.OrderBy(a => a.Rank).ToList(); _asked.Clear();
@@ -216,8 +270,12 @@ public static partial class View3D
         // a word that has just become the tag beside it needs no saying
         foreach (var t in g.Fx.Texts) if (t.Told == Told.New && !t.Outcome && shown.Exists(a => a.Tag && !a.Quiet && a.Who == t.Who && a.Word == t.Text)) t.Told = Told.Dropped;
         PlaceWords(g.Fx.Texts, firm);
+        foreach (var t in g.Fx.Texts) t.Astray = t.Told == Told.Said && !Reads(FloatBox(t), t);
 
-        foreach (var a in shown) if (a.Thread && !a.Quiet) DrawThread(a);
+        Placed.Clear();
+        foreach (var a in shown) if (a.Who != null && !a.Quiet) Placed.Add((a.Who, a.At, a.Word ?? a.Rank.ToString(), a.Thread && (a.Stacked || Led(a.Who, a.At))));
+        foreach (var t in g.Fx.Texts) if (t.Told == Told.Said && t.Count == 1 && t.Who is { Alive: true }) Placed.Add((t.Who, FloatBox(t), t.Text, t.Astray && Led(t.Who, FloatBox(t))));
+        foreach (var a in shown) if (a.Thread && !a.Quiet && !(a.Stacked && _threaded.Exists(o => o.Who == a.Who && !o.Stacked && !o.Quiet))) DrawThread(a);
         foreach (var a in shown) a.Draw(a.At, a.Quiet);
         foreach (var t in g.Fx.Texts) if (t.Told == Told.Said) DrawFloat(t);
         _liftOn = null;             // not before: a word is drawn where it was placed, and that is over raised ground
@@ -276,13 +334,15 @@ public static partial class View3D
     static void PlaceOutcomes(List<FloatText> all, List<Rectangle> firm)
     {
         bool Free(Rectangle r) => Clear(r, _loud) && Clear(r, firm);
+        // over its own unit; where that would read as somebody else's, on a thread
+        void Place(FloatText t) { if (!Settle(t, 60f, r => Free(r) && Reads(r, t)) && !Settle(t, 600f, r => Free(r) && (Reads(r, t) || Led(t.Who, r)))) Settle(t, 600f, Free); }
         foreach (var t in all)                                         // the ones already there stay
-            if (t.Outcome && t.Told == Told.Said) { if (!Free(FloatBox(t))) Settle(t, 600f, Free); _loud.Add(FloatBox(t)); }
+            if (t.Outcome && t.Told == Told.Said) { if (!Free(FloatBox(t))) Place(t); _loud.Add(FloatBox(t)); }
         foreach (var t in all.Where(t => t.Outcome && t.Told == Told.New).OrderByDescending(t => t.Size).ToList())
         {
             var mine = all.FindAll(o => o.Outcome && o.Told == Told.Said && o.Foot == t.Foot);
             if (mine.Count >= 3) { _loud.Remove(FloatBox(mine[0])); mine[0].Told = Told.Dropped; }
-            Settle(t, 600f, Free); t.Told = Told.Said; _loud.Add(FloatBox(t));
+            Place(t); t.Told = Told.Said; _loud.Add(FloatBox(t));
         }
         foreach (var t in all)                                         // a word keeps its place until an outcome wants it
         {
@@ -304,7 +364,7 @@ public static partial class View3D
                                      && (o.Told == Told.Said || fresh.IndexOf(o) is >= 0 and var k && k < i && (o.Told == Told.New || into.ContainsKey(o))) && Raylib.CheckCollisionRecs(FloatBox(o), r));
             if (same == null) continue;
             same = into.GetValueOrDefault(same, same); into[t] = same;
-            t.Told = Told.Dropped;
+            t.Told = Told.Dropped; if (t.Who != null) (same.With ??= new()).Add(t.Who);
             if (same.Told != Told.Said) { same.Count++; continue; }
             var was = FloatBox(same); _loud.Remove(was); same.Count++;        // already written: the count goes on if it fits
             if (!OnBoard(FloatBox(same)) || !Clear(FloatBox(same), _loud) || !Clear(FloatBox(same), firm)) same.Count--;
@@ -320,7 +380,7 @@ public static partial class View3D
                 if (old == null) { t.Told = Told.Dropped; continue; }
                 _loud.Remove(FloatBox(old)); old.Told = Told.Dropped;
             }
-            bool ok = Settle(t, t.Count > 1 ? 90f : 60f, r => Clear(r, _loud) && Clear(r, firm) && OffBodies(r, null));
+            bool ok = Settle(t, t.Count > 1 ? 90f : 60f, r => Clear(r, _loud) && Clear(r, firm) && OffBodies(r, null) && Reads(r, t));
             t.Told = ok ? Told.Said : Told.Dropped;
             if (ok) _loud.Add(FloatBox(t));
         }
@@ -328,7 +388,8 @@ public static partial class View3D
 
     static void DrawFloat(FloatText t)
     {
-        var r = FloatBox(t); string s = FloatSay(t); float px = FloatPx(t), age = t.MaxLife - t.Life;
+        var r = FloatBox(t); if (t.Astray) DrawThread(new Asked { Who = t.Who, At = r, Ink = Fade(t.Color, Util.Clamp(t.Life / (t.MaxLife * 0.4f), 0f, 1f)) });
+        string s = FloatSay(t); float px = FloatPx(t), age = t.MaxLife - t.Life;
         float k = Util.Clamp(t.Life / (t.MaxLife * 0.4f), 0f, 1f);
         // big hits snap up from small with a longer spring, small words barely
         float popDur = 0.12f + 0.10f * t.Pop, pop = age < popDur ? Util.EaseOutBack(age / popDur) : 1f, min = 0.6f - 0.25f * t.Pop;

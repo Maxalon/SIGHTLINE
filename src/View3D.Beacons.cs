@@ -80,8 +80,8 @@ public static partial class View3D
     static bool InPlainView(Vector2 p, Rectangle view, bool body = false)
     {
         if (Raylib.CheckCollisionPointRec(p, view)) return true;
-        float m = body ? 0f : 12f, c = body ? 0f : 10f;
-        return (body || Atlas.Tall) && p.X > 12f && p.X < Cfg.ScreenW - 12f && p.Y > Cfg.HudTopInset + m && p.Y < WordFloor - m
+        float m = body ? 0f : 12f, side = body ? 26f : 12f, c = body ? 0f : 10f;
+        return (body || Atlas.Tall) && p.X > side && p.X < Cfg.ScreenW - side && p.Y > Cfg.HudTopInset + m && p.Y < WordFloor - m
             && !Hud.Cards.Exists(k => p.X > k.X - c && p.X < k.X + k.Width + c && p.Y > k.Y - c && p.Y < k.Y + k.Height + c);
     }
 
@@ -140,13 +140,19 @@ public static partial class View3D
 
         if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !InPlainView(MarkerAt(g.Grid, me, cam).Plate, view, body: true))
             EdgeArrow(g, new Beacon { At = new Vector2(me.WX + 0.5f, me.Y + 0.5f), X = me.X, Y = me.Y, Label = me.Name, Ink = Pal.Friend }, MarkerAt(g.Grid, me, cam).Plate, view);
-        if (g.MarchFoe is { } met && MarkerAt(g.Grid, met, cam).Plate is var mp && !InPlainView(mp, view, body: true))       // what stopped the march
-            EdgeArrow(g, new Beacon { At = new Vector2(met.WX + 0.5f, met.Y + 0.5f), X = met.X, Y = met.Y, Label = "CONTACT", Ink = MarkInk(MarkOf(met, null)) }, mp, view);
+        void Point(Unit u, string word, Color ink)
+        {
+            var b = MarkerAt(g.Grid, u, cam);
+            if (InPlainView(b.Plate, view, body: true)) { Brackets(b.Plate, b.R + 8f, Fade(ink, 0.55f + 0.45f * pulse)); AskPill(Say.Urgent, u, word, ink, true, false, null, -1, new Vector2(b.Plate.X, b.Plate.Y - b.R - 29f)); }
+            else EdgeArrow(g, new Beacon { At = new Vector2(u.WX + 0.5f, u.Y + 0.5f), X = u.X, Y = u.Y, Label = word, Ink = ink }, b.Plate, view);
+        }
+        if (g.MarchFoe is { } met) Point(met, "CONTACT", MarkInk(MarkOf(met, null)));       // what stopped the march
+        DrawShotMarks(g, cam, view);
         foreach (var e in g.Enemies)
         {
             if (!e.Alive || e.Alert != AlertLevel.Alert || !Vision.Shows(e) || g.HasHvt && e == g.Hvt) continue;
             var p = MarkerAt(g.Grid, e, cam).Plate;
-            if (InPlainView(p, view)) continue;
+            if (InPlainView(p, view, body: true)) continue;
             Arrow(p, view, MarkInk(MarkOf(e, null)), 7f, out var tip, out _); _pointers.Add((Head(tip, 7f), e.X, e.Y));
         }
     }

@@ -128,10 +128,50 @@ public partial class Game
                     if (tried < 12) fails.Add($"(G) stage: only {tried} of 14 lay behind a panel");
                     View3D.ResetCamera(); g.Selected = null; Run(2); View3D.ResetCamera(); Put(who, 0, 0); g.Selected = who; Run(30);
                     if (View3D.Pan != Vector2.Zero) fails.Add("(G) the whole board is on the picture and it slid");
-                    View3D.Zoom = 2.6f; Put(who, 20, 12); g.Selected = null; Run(2); Under(who, new(-300, 400)); var off = View3D.Pan; g.Selected = who; Run(60);
-                    if (View3D.Pan != off) fails.Add("(G) it follows a soldier who is off the picture with auto-cam off");
+                    View3D.Zoom = 2.6f; Put(who, 20, 12); g.Selected = null; Run(2); Under(who, new(-300, 400)); g.Selected = who; Run(200);
+                    if (!View3D.InTheClear(grid, who)) fails.Add("(G) a soldier who is picked off the picture is not fetched");
+                    var off = View3D.Pan; Put(who, 39, 23); if (View3D.InTheClear(grid, who)) fails.Add("(G) stage: the walk does not leave the picture");
+                    Run(60); if (View3D.Pan != off) fails.Add("(G) it follows a soldier who walks off the picture with auto-cam off");
+                    g.SelectUnit(who); Run(200); if (!View3D.InTheClear(grid, who)) fails.Add("(G) the soldier in hand is asked for again and not fetched");
+                    Put(who, 20, 12); Run(2); Under(who, new(1600, 400)); g._turnCount++; Run(200); if (!View3D.InTheClear(grid, who)) fails.Add("(G) a turn begins with the soldier off the picture");
                     Put(mark, 24, 10); g.AimMode = true; g.AimTarget = mark; Run(200); if (!View3D.InTheClear(grid, mark)) fails.Add("(G) a target off the picture is aimed at blind");
                     g.AimMode = false; g.AimTarget = null;
+                    // (H) THE OTHERS. An awake hostile behind a panel comes out as well when somebody is picked by card or a turn begins, and nobody
+                    // is lost by it; not under the hand that picked on the board, and never for one the squad does not see.
+                    foreach (var spot in new Vector2[] { new(600, 700), new(140, 720), new(80, 200), new(700, 745) }) foreach (int dx in new[] { -5, 5 })
+                    {
+                        string tag = $"{spot.X:0},{spot.Y:0} dx {dx}"; mark.Alert = AlertLevel.Alert; Vision.Enabled = false;
+                        void Set() { View3D.ResetCamera(); View3D.Zoom = 2.2f; Put(who, 20, 12); Put(mark, 20 + dx, 12); g.Selected = null; g.HoverValid = false; Run(2); Under(mark, spot); }
+                        Set(); bool free = View3D.InTheClear(grid, who); if (View3D.InTheClear(grid, mark)) { fails.Add($"(H) {tag}: stage"); continue; }
+                        g.Selected = who; Run(200); if (!View3D.InTheClear(grid, mark) || !View3D.InTheClear(grid, who)) fails.Add($"(H) {tag}: picked, and the {(View3D.InTheClear(grid, who) ? "hostile" : "soldier")} is behind a panel");
+                        var rest = View3D.Pan; Run(60); if (View3D.Pan != rest) fails.Add($"(H) {tag}: it does not rest");
+                        g._turnCount++; Run(60); if (View3D.Pan != rest) fails.Add($"(H) {tag}: all in the clear, and a new turn moves the picture");
+                        if (free)
+                        {
+                            Set(); rest = View3D.Pan; g.Selected = who; (g.HoverX, g.HoverY, g.HoverValid) = (who.X, who.Y, true); Run(60); if (View3D.Pan != rest) fails.Add($"(H) {tag}: the board moved under the hand that picked");
+                            Set(); Vision.Enabled = true; Vision.Reset(grid); Vision.Contacts.Clear(); rest = View3D.Pan; g.Selected = who; Run(60);
+                            if (Vision.Shows(mark)) fails.Add($"(H) {tag}: stage, the hostile is seen"); if (View3D.Pan != rest) fails.Add($"(H) {tag}: the picture moved for a hostile nobody sees");
+                            Vision.Enabled = false;
+                        }
+                    }
+                    // (I) A SHOT AT THE SQUAD in their turn: both ends on the picture. If nobody sees who fires, only the one who is shot at, and the picture does not tell where from.
+                    foreach (var spot in new Vector2[] { new(1500, 500), new(-200, 300), new(600, 1000), new(600, 720) })
+                    {
+                        g.Phase = Phase.EnemyTurn; mark.Alert = AlertLevel.Alert;
+                        Vector2 Shot(bool seen, int fx, int fy)
+                        {
+                            Vision.Enabled = true; Vision.Reset(grid); Vision.Contacts.Clear(); if (seen) Vision.Contacts.Add(mark);
+                            View3D.ResetCamera(); View3D.Zoom = 2.2f; g._anims.Clear(); Put(who, 20, 12); Put(mark, 13, 12); Run(1); Under(seen ? mark : who, spot); Put(mark, seen ? 13 : fx, fy);
+                            g._anims.Add(new ShotAnim(mark, who, default)); Run(90); return View3D.Pan;
+                        }
+                        Shot(true, 0, 12); if (!View3D.InTheClear(grid, mark) || !View3D.InTheClear(grid, who)) fails.Add($"(I) {spot}: a shot, and the {(View3D.InTheClear(grid, who) ? "shooter" : "one who is shot at")} is out of view");
+                        var a = Shot(false, 5, 3); if (!View3D.InTheClear(grid, who)) fails.Add($"(I) {spot}: somebody is shot at out of view"); if (Shot(false, 34, 20) != a) fails.Add($"(I) {spot}: the picture tells where an unseen shooter stands");
+                    }
+                    // (J) whom the march stopped for
+                    g.Phase = Phase.PlayerTurn; g._anims.Clear(); Vision.Enabled = false; View3D.ResetCamera(); View3D.Zoom = 2.2f; Put(who, 20, 12); Put(mark, 28, 12); g.Selected = who; Run(200); Under(mark, new(1500, 300));
+                    View3D.KeepClear(g, new(who, null, null, g._turnCount, g._picks, false), false, 0f);
+                    for (int i = 0; i < 200; i++) View3D.KeepClear(g, new(who, null, mark, g._turnCount, g._picks, false), false, 1f / 60f);
+                    if (!View3D.InTheClear(grid, mark) || !View3D.InTheClear(grid, who)) fails.Add("(J) the march stopped for a hostile who is out of view");
                     // with auto-cam on, the soldier stays where auto-cam wants them
                     Display.AutoCam = true; g._autoCamManual = false; View3D.ResetCamera(); View3D.Zoom = 2f; Put(who, 20, 12); Put(mark, 13, 12); g.Selected = who; Run(200);
                     g.AimMode = true; g.AimTarget = mark; Run(300); var still = View3D.Pan; Run(120);
