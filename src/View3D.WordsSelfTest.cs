@@ -243,7 +243,7 @@ public static partial class View3D
             }
             // (K)
             {
-                int spots = 0, gone = 0; float ui2 = Cfg.UiScale;
+                int spots = 0, gone = 0, held = 0; float ui2 = Cfg.UiScale;
                 try
                 {
                     foreach (int ui in new[] { 0, 1, 3 }) foreach (float zoom in new[] { 0f, 3f }) foreach (var at in new Vector2[] { new(1000, 560), new(1120, 580), new(1240, 610), new(1060, 640), new(1180, 660), new(960, 600) })
@@ -270,6 +270,21 @@ public static partial class View3D
                     }
                 }
                 finally { Cfg.UiScale = ui2; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.ForgetLog(); Stats.ClearLog(); }
+                // the ground of a DEFEND under it: it gives way as far as it can, and is never put away for it
+                try
+                {
+                    foreach (var at in new Vector2[] { new(1180, 600), new(1160, 640), new(1120, 610) })
+                    {
+                        var g = Stage(40, 24, 0f, out var who); Cfg.UiScale = 1f; g.Fx.Texts.Clear(); Hud.ForgetLog(); for (int i = 0; i < 12; i++) Stats.Log(1, 0, "VEGA fires at LINE " + (char)('A' + i), "HIT");
+                        foreach (var u in g.Players.Concat(g.Enemies)) if (u != who[4]) u.Alive = false; g.Selected = null; double clock = 50;
+                        void Frames(int n) { for (int i = 0; i < n; i++) { Renderer.TimePin = Hud.TimePin = clock += 1 / 30.0; Hud.Cards.Clear(); Hud.Panels.Clear(); Raylib.BeginDrawing(); try { g.DrawHudLayer(); } finally { Raylib.EndDrawing(); } } }
+                        var c = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH); DragPan(g.Grid, at - ToScreen(TileWorld(20, 12, 0f), c), PixelsPerUnit(c)); for (int x = 18; x < 23; x++) for (int y = 11; y < 14; y++) g.HoldZone.Add((x, y));
+                        int Over() => g.HoldZone.Count(t => Raylib.CheckCollisionRecs(TileBox(g, t.x, t.y), Hud.LogBox)); var zone = g.HoldZone.ToList(); g.HoldZone.Clear(); Frames(60); foreach (var t in zone) g.HoldZone.Add(t); int was = Over(); if (was < 4) continue;
+                        Hud.ForgetLog(); Frames(60); held++; if (Over() * 2 > was) fails.Add($"(K) {at}: the log lies on {Over()} tiles of the ground to be held, {was} before"); if (Hud.LogBox.Height < 20) fails.Add($"(K) {at}: the log is put away for the ground");
+                    }
+                }
+                finally { Cfg.UiScale = ui2; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.ForgetLog(); Stats.ClearLog(); }
+                if (held == 0) fails.Add("(K) vacuous: the log never lies on the ground to be held");
                 detail.Add($"the log over a hostile at {spots} places, away altogether at {gone}"); if (spots < 20 || gone > 0) fails.Add($"(K) {spots} places tried, no log at {gone}");
             }
             // (G)

@@ -27,10 +27,10 @@ public static class Bosses
     // Whom Mission.MakeMidBoss sends for a faction, and what to know of it. The map and the briefing say it.
     static (string Name, string Says) Mid(Faction f) => f switch
     {
-        Faction.Legion => ("BREAKER", Hold ? "holds at half HP and shoots back: pin or daze it first" : "rages at low HP and again near death: burst it down"),
+        Faction.Legion => ("BREAKER", Hold ? "at half HP it shoots back: pin or daze it first" : "rages at low HP and again near death: burst it down"),
         Faction.Syndicate => ("BULWARK", "a shield covers its front: go round it or above it"),
         Faction.Wardens => ("WARDEN", "shells where you stand: keep moving"),
-        _ => ("MARSHAL", Hold ? "holds at half HP and shoots back: pin or daze it first" : "rages at low HP: burst it down"),
+        _ => ("MARSHAL", Hold ? "at half HP it shoots back: pin or daze it first" : "rages at low HP: burst it down"),
     };
     /// For a node of the map. Null: no mid-boss there.
     public static string MidLine(Run run, MissionNode n) => n.Kind is NodeKind.Event or NodeKind.Boss or NodeKind.Start
@@ -57,10 +57,19 @@ public static class Bosses
     }
     /// The least a hit of `a` for `raw` leaves after the target's armor.
     public static int Least(Unit a, int raw, bool graze = false) => Floor > 0 && Is(a) ? Whole && !graze ? Floor : Math.Max(1, Math.Min(raw, Floor)) : 1;
-    static string Hits => Whole ? $"its hits do at least {Floor}, whatever you wear; a graze can do less" : $"armor cannot take its hits below {Floor}";
+    static string Hits => Whole ? $"its hits do at least {Floor} (a graze less), whatever you wear" : $"armor cannot take its hits below {Floor}";
+    /// What a mid-boss does and what answers it, in one line: for its arrival (Game.Arrival.cs) and the head of its card. Nothing here that RECRUIT leaves out.
+    public static string Meets(Unit u) =>
+        u.HasSiege ? "shells marked tiles: step off them, or kill it before they land"
+        : u.HasShieldArc ? "a shield covers its front: go round it or above it"
+        : Holds(u) ? "at half HP it shoots back: pin or daze it first"
+        : u.Frenzied || u.Enraged && !u.RagesTwice ? "in a rage: kill it before it shoots again" : u.Enraged ? "in a rage, and it rages once more near death: burst it down" : "rages at low HP: burst it down";
+    /// Its card is all its own, with the answer first, and does without the manual's line for every named boss.
+    public static bool OwnCard(Unit u) => Is(u) && !u.IsBoss;
+    static string Head(Unit u) => OwnCard(u) && u.Alive && u.ChargeTurns == 0 && !(Holds(u) && !u.HasSiege && !u.HasShieldArc) && Meets(u) is var s ? char.ToUpperInvariant(s[0]) + s[1..] + ". " : "";
     /// What it is, for the card under the pointer. Null for everybody else.
-    public static string Line(Unit u, bool opens = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : "") + Known(u, opens) is { Length: > 0 } says ? says : null;
-    static string Known(Unit u, bool opens) => Holds(u) ? $"Until it has fired, one hit cannot take it below {Mark(u)} HP: it stops there, rages{(opens && u.HasSiege ? ", shoots back and calls a strike on whoever did it" : opens && u.HasShieldArc ? ", shoots back and turns its shield to them" : " and shoots back at once")}, unless pinned or dazed. " + Plain(u) : Plain(u);
+    public static string Line(Unit u, bool opens = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : Head(u)) + Known(u, opens) is { Length: > 0 } says ? says : null;
+    static string Known(Unit u, bool opens) => Holds(u) ? $"Pin or daze it first, or at {Mark(u)} HP it shoots back{(opens && u.HasSiege && u.ChargeTurns == 0 ? " and calls a strike on the shooter" : opens && u.HasShieldArc ? " and turns its shield to the shooter" : "")}. It rages there, and no hit takes it below {Mark(u)} HP until it has fired. " + Plain(u) : Plain(u);
     static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
     {
         (true, true) => $"It never breaks; {Hits}",

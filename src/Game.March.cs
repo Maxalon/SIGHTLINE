@@ -122,13 +122,21 @@ public partial class Game
     }
     bool Spotted(Unit e) => e.Alive && (Vision.Enabled ? Vision.Shows(e) : SquadSeesTile(e.X, e.Y));
     /// Somebody awake is in sight: every step is a decision, and nobody marches.
-    bool AwakeInSight => Enemies.Any(e => e.Active && Spotted(e));
+    bool AwakeInSight => Enemies.Any(e => e.Active && Spotted(e) && !Runs(e));
+    /// SIGHTLINE_MARCHROUTED=0: a hostile that is broken and runs forbids a march as long as it is in sight, and stops one again every turn.
+    public static bool MarchRouted = true;
+    /// Broken, and still running in its next turn (`RoutLine`). One about to rally counts as awake, and so does the last one, who does not run.
+    bool Runs(Unit e) => MarchRouted && e.Routed - (BannerNear(e) ? 2 : 1) + (Phase == Phase.EnemyTurn ? 1 : 0) > 0 && !LastOne(e);
 
     const byte Fire = 1, Vent = 2, Shells = 3, Lane = 4, Sleeper = 5, Cage = 6;
     static string DangerName(int d) => d switch { Fire => "FIRE", Vent => "A HOT VENT", Shells => "ARTILLERY", Lane => "A WATCHED LANE", Cage => "THE CAPTIVE", _ => "TOO NEAR A HOSTILE" };
     /// SIGHTLINE_MARCHFREES=0: a march that passes the caged captive frees it, which is loud, and says nothing. Now it goes round, or stops short of them,
     /// unless it was sent to them: to their tile or one beside it. Then the route says so.
     public static bool MarchPasses = true;
+    public string CageWord => "STEP BESIDE THEM TO FREE THEM" + (AssetLoud ? ": LOUD" : "");
+    public string FreesWord => "FREES THE CAPTIVE" + (AssetLoud ? ": LOUD" : "");
+    /// The walk under the pointer passes the caged captive or ends beside them, and either opens the cage (`TryFreeCaptive`).
+    public bool WalkFrees => CaptiveLocked && Vip is { Alive: true } && Selected is { IsVip: false } && PathPreview.Any(t => Grid.Near(t.x, t.y, Vip.X, Vip.Y, 1));
     bool ToCaptive((int x, int y) goal) => goal == (Vip.X, Vip.Y) || Grid.Near(goal.x, goal.y, Vip.X, Vip.Y, 1);
     /// Known danger, tile by tile: a march goes round it or does not go. `goal`: of the order that is being made, else those that stand count.
     byte[,] Dangers(Grid k, List<(int x, int y)> marks = null, (int x, int y)? goal = null)
@@ -474,7 +482,7 @@ public partial class Game
         }
         if (squad && via == null) OneWay(k, danger, moving, p.Legs);
         foreach (var l in p.Legs) MarkTurns(k, l, squad);
-        if (MarchPasses && CaptiveLocked && ToCaptive(goal)) p.But ??= "FREES THE CAPTIVE" + (AssetLoud ? ": LOUD" : "");
+        if (MarchPasses && CaptiveLocked && ToCaptive(goal)) p.But ??= FreesWord;
         return p;
     }
 
@@ -550,7 +558,7 @@ public partial class Game
         if (_plan != null || SquadPicked) PathPreview.Clear();
     }
     /// What is drawn: the order under the pointer, else those that stand.
-    public MarchPlan MarchDrawn => Phase != Phase.PlayerTurn ? null : _plan is { No: null } ? _plan : Standing();
+    public MarchPlan MarchDrawn => Phase != Phase.PlayerTurn || Ending != null ? null : _plan is { No: null } ? _plan : Standing();
     public MarchPlan MarchPointed => _plan;
     MarchPlan Standing()
     {
@@ -727,9 +735,10 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!Spotted(e) || Passing(e)) continue;
+            if (Runs(e) && _mkFoes.ContainsKey(e)) continue;        // it was in sight when the order was given, or has stopped it once. Its shot is news above
             _noteFoe = e;
             // in their turn it may have come and gone: the LAST SEEN mark is then all there is to look at
-            if (e.Active) return Phase == Phase.EnemyTurn ? $"{e.Name} CAME INTO SIGHT IN THEIR TURN{CameAt(e)}" : "HOSTILE IN SIGHT";
+            if (e.Active) return Phase == Phase.EnemyTurn ? $"{e.Name} CAME INTO SIGHT IN THEIR TURN{CameAt(e)}" : Runs(e) ? $"{e.Name} IN SIGHT, BROKEN" : "HOSTILE IN SIGHT";
             if (!_mkFoes.TryGetValue(e, out var m)) return Contact(e.Alert);
             if (m.a != e.Alert) return "THEY HAVE NOTICED SOMETHING";
             if ((m.x != e.X || m.y != e.Y) && Bothers(e, m.x, m.y) is { } how) return how;

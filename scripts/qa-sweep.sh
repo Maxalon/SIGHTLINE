@@ -178,6 +178,7 @@ echo -n "ACCESSTEST: "; verdict "$(SIGHTLINE_ACCESSTEST=1 run | grep -oE "ACCESS
 echo -n "STAKESTEST: "; verdict "$(SIGHTLINE_STAKESTEST=1 run | grep -oE "STAKESTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOSSTEST: "; verdict "$(SIGHTLINE_BOSSTEST=1 run | grep -oE "BOSSTEST: (PASS|FAIL)" | head -1)"
 echo -n "STRIKETEST: "; verdict "$(SIGHTLINE_STRIKETEST=1 run | grep -oE "STRIKETEST: (PASS|FAIL)" | head -1)"
+echo -n "ARRIVALTEST: "; verdict "$(SIGHTLINE_ARRIVALTEST=1 run | grep -oE "ARRIVALTEST: (PASS|FAIL)" | head -1)"
 echo -n "RETURNTEST: "; verdict "$(SIGHTLINE_RETURNTEST=1 run | grep -oE "RETURNTEST: (PASS|FAIL)" | head -1)"
 echo -n "SMALLBOARDTEST: "; verdict "$(SIGHTLINE_SMALLBOARDTEST=1 run | grep -oE "SMALLBOARDTEST: (PASS|FAIL)" | head -1)"
 echo -n "LEASHTEST: "; verdict "$(SIGHTLINE_LEASHTEST=1 run | grep -oE "LEASHTEST: (PASS|FAIL)" | head -1)"

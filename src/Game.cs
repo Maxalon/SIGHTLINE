@@ -679,7 +679,7 @@ public partial class Game
             Text = "RELOAD [R]: that soldier's clip is DRY - it cannot fire or set overwatch until it reloads, and reloading costs an action. Reload behind cover on a quiet turn, not in the open mid-firefight.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Ammo <= 0) },
         new FieldTip { Bit = 3, Prio = 3, Code = "FRAG",
-            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. One a mission: spend it on a dug-in group, not a straggler.",
+            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. Each throw uses one up: spend it on a dug-in group, not a straggler.",
             When = g => Soldiers(g).Any(p => p.Grenades > 0 && p.CanAct && !p.FiredThisTurn && g.Enemies.Any(e =>
                         e.Alive && e.Active && Vision.Shows(e) && g.CanGrenade(p, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
@@ -700,10 +700,10 @@ public partial class Game
             Text = "OVERWATCH [2], then CLICK a tile: the soldier watches only that way, with better aim. Right when you know where they are coming from. [2] twice watches all round.",
             When = g => g._tutOver && g.Enemies.Count(e => e.Alive && e.Active && Vision.Shows(e)) >= 2 },
         // bit 9 was one card for all four items, and named three the soldier does not have
-        ItemTip(19, 9, ItemKind.Flash, "FLASH [6]: throw it at a group. Whoever is in the blast aims worse and keeps no watch on their next turn. It is that soldier's attack for the turn. One a mission."),
-        ItemTip(20, 14, ItemKind.Smoke, "SMOKE [6]: nobody sees or shoots through the cloud for a few turns. Use it to cross open ground or to reach somebody who is down. The soldier can still shoot after it. One a mission."),
-        ItemTip(21, 15, ItemKind.Incendiary, "INCENDIARY [6]: 3x3 tiles burn. It drives a group out of its cover, or shuts a way to them. It is that soldier's attack for the turn. One a mission."),
-        ItemTip(22, 16, ItemKind.Barricade, "BARRICADE [6]: low cover on an empty tile, where there is none. The soldier can still shoot after it. One a mission."),
+        ItemTip(19, 9, ItemKind.Flash, "FLASH [6]: throw it at a group. Whoever is in the blast aims worse and keeps no watch on their next turn. It is that soldier's attack for the turn, and uses one up."),
+        ItemTip(20, 14, ItemKind.Smoke, "SMOKE [6]: nobody sees or shoots through the cloud for a few turns. Use it to cross open ground or to reach somebody who is down. The soldier can still shoot after it. Each throw uses one up."),
+        ItemTip(21, 15, ItemKind.Incendiary, "INCENDIARY [6]: 3x3 tiles burn. It drives a group out of its cover, or shuts a way to them. It is that soldier's attack for the turn, and uses one up."),
+        ItemTip(22, 16, ItemKind.Barricade, "BARRICADE [6]: low cover on an empty tile, where there is none. The soldier can still shoot after it. Each one placed is used up."),
         new FieldTip { Bit = 15, Prio = 10, Code = "LEVELS",
             Text = "HIGH GROUND: climb by a ramp (arrows) or a ladder, drop over any edge. From above you aim better and shoot over low cover, and the edge itself covers you from below. Step back from a roof's edge and nobody below sees you.",
             When = g => g.Grid.Levels && Soldiers(g).Any(p => g.MoveCost != null && g.Selected == p && g.HighGroundNear()) },
@@ -885,14 +885,23 @@ public partial class Game
         if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefKept = BriefLines;
-        if (finale && BriefLines != null) BriefLines = BriefLines.Where(ForTheStart).ToArray();
+        if (BriefLines != null) BriefLines = BriefLines.Where(ForTheStart).Concat(WithThem(finale)).ToArray();
         BriefTimer = BriefReadSeconds(BriefLines);
+    }
+
+    /// What each pod does stands on its card, as in the finale, and on the map. One alone keeps its line, several are named in one.
+    IEnumerable<string> WithThem(bool finale)
+    {
+        if (finale) return Array.Empty<string>();
+        var mid = Bosses.MidLine(Enemies); var who = AnswersHere.Select(Answers.Name).Concat(Enemies.Where(e => mid != null && Bosses.OwnCard(e)).Take(1).Select(e => "MID-BOSS " + e.Name)).ToList();
+        return who.Count == 0 ? who : who.Count == 1 ? BriefKept.Where(l => l == mid || AnswersHere.Any(k => l.StartsWith(Answers.Name(k) + " — "))) : new[] { "THEY HAVE — " + string.Join(", ", who) + ": point at one to read what it does" };
     }
 
     /// The finale's card opens with what the first turns need: whom, how, where. What a cut does, the ward's return, who comes up from below and each pod's trick are said by
     /// banner and stage label when they happen, and a click on the objective line has all of it.
+    /// The same holds before it: how many HP more they have stands on their cards, and a ledge says what a shove does.
     static readonly string[] LaterInTheFinale = { "3. ", "4. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED" };
-    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — "));
+    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — ")) && !line.StartsWith("MID-BOSS ");
 
     /// The briefing once more, as it was given: a click on the objective line.
     public bool BriefAgain()
@@ -2260,7 +2269,7 @@ public partial class Game
         _missionKia.Clear();
         _laidDown.Clear();
         ClearXpLedger();
-        _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
+        _midMet = false; _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
         Scorches.Clear();            // death decals don't carry between missions
         _volleys = 0; _packMarked = false; _fires.Clear();
         _refundedThisTurn.Clear();   // flank-kill refund is per-turn; clear it for the mission's first turn too (review #2)
@@ -3052,7 +3061,7 @@ public partial class Game
     /// UI one: a player who turns UI volume down is silencing menu chrome, not the enemy's tells.
     void ShowBanner(string text, bool enemy, string cue = null)
     {
-        BannerText = text; BannerEnemy = enemy; BannerSub = null; MarchNews(text);
+        ArrivalCut(text); BannerText = text; BannerEnemy = enemy; BannerSub = null; MarchNews(text);
         BannerMax = BannerTimer = 1.2f;
         // The DEFAULT is the round-change announce FOR THAT SIDE, not one shared announce: an
         // unlabelled enemy banner is still the opponent speaking, and must not sound like the
@@ -3088,7 +3097,7 @@ public partial class Game
                 BannerSub = Run.FinaleKitClause(Combat.MissionFaction); (_announced, _announcedPicks) = (e, _picks);
                 return;
             }
-        if (MeetAnswer() || MeetWire()) return;
+        if (MeetMidBoss() || MeetAnswer() || MeetWire()) return;
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || _seenArchetypes.Contains(e.Cls) || !Vision.Shows(e)) continue;
@@ -5349,6 +5358,10 @@ public partial class Game
         return Raylib.CheckCollisionPointRec(m, Hud.SquadChip) || Raylib.CheckCollisionPointRec(m, Hud.EndTurnRect);
     }
 
+    /// The flag of an objective on another floor, when nothing is in hand that is thrown or fired: it stands for that place and not for the tile behind it.
+    (int x, int y)? FlagPointed(Vector2 m) => Arming == null && !AimMode && PointsAtBoard(m) && !Hud.Cards.Exists(c => Raylib.CheckCollisionPointRec(m, c)) ? View3D.FlagAt(m) : null;
+    public int Picks => _picks;
+
     /// Neither a sign at the edge of the picture nor a button takes the click there.
     public bool PointsAtBoard(Vector2 m) => View3D.PointerAt(m) == null && !OnButton(m);
 
@@ -5358,6 +5371,7 @@ public partial class Game
         PathPreview.Clear(); WireNews();
         // mouse -> board tile, through the (stable) picking camera so zoom/pan work
         HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY) && PointsAtBoard(Hud.Mouse());   // PARALLAX: through the harness pin (NaN = live)
+        if (!KbCursor && FlagPointed(Hud.Mouse()) is { } flag) (HoverX, HoverY, HoverValid) = (flag.x, flag.y, SquadPicked);
         if (KbCursor) { HoverX = CurX; HoverY = CurY; HoverValid = Grid.InBounds(CurX, CurY); }
 
         Unit hovered = HoverValid ? SeenUnitAt(HoverX, HoverY) : null;
@@ -5507,7 +5521,7 @@ public partial class Game
             // coordinates for the flat placement and console coordinates for the table one. One
             // call converts; the hit-test below is unchanged and does not know which it got.
             var mBar = Surface.PointerIn(Surface.Slot.ActionBar, m);
-            if (View3D.SectionAt(m) is >= 0 and var row) { View3D.LookAt(row); return; }      // a tower: the row is the floor
+            if (View3D.SectionAt(m) is >= 0 and var row) { View3D.LookAt(row); View3D.KeepFloor(this); return; }      // a tower: the row is the floor
             if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { if (!Atlas.Tall) ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
@@ -5526,7 +5540,8 @@ public partial class Game
                     SelectUnit(c.unit); return;
                 }
 
-            if (View3D.PointerAt(m) is { } off) { _autoCamManual = true; View3D.Glance(Grid, off.x, off.y); Audio.Play("select"); return; }      // it points out of view: go and look
+            if (View3D.PointerAt(m) is { } off) { _autoCamManual = true; View3D.Glance(Grid, off.x, off.y); View3D.KeepFloor(this); Audio.Play("select"); return; }      // it points out of view: go and look
+            if (FlagPointed(m) is { } flag && !SquadPicked) { View3D.LookAt(Atlas.Floor(flag.x)); View3D.KeepFloor(this); Audio.Play("select"); return; }      // it stands on another floor: go and look. The whole squad is sent there
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
             if (!HoverValid || (!ClickGuard || SeenUnitAt(HoverX, HoverY) != null) && Hud.StrayClick(m)) return;      // on open ground BoardAct says why
             if (SeenUnitAt(HoverX, HoverY) is { Team: Team.Enemy }) Hud.ClickedToFire(m);
@@ -5549,6 +5564,8 @@ public partial class Game
             else { if (hovered is { Team: Team.Enemy } && Selected != null) Refuse(NoShotAt(Selected, hovered)); AimMode = false; SnapShot = false; }
             return;
         }
+        // the caged captive takes no orders, and picking them put the picture back on the floor of whoever is in hand
+        if (hovered != null && hovered == Vip && CaptiveLocked && !SquadPicked) { if (Atlas.Tall) { View3D.LookAt(Atlas.Floor(hx)); View3D.KeepFloor(this); } Refuse(CageWord); return; }
         if (hovered != null && hovered.Team == Team.Player && !SquadPicked) { SelectUnit(hovered); return; }      // the squad is sent to the tile, whoever stands there
         if (hovered == null && !SquadPicked && MeantFor(hx, hy) is { } gone) { Refuse(gone); return; }
         if (MarchClick(hx, hy)) return;
@@ -5605,7 +5622,7 @@ public partial class Game
 
     void ChangeFloor(int by, bool wrap = false)
     {
-        View3D.StepFloor(by, wrap);
+        View3D.StepFloor(by, wrap); View3D.KeepFloor(this);
         if (KbCursor) CursorTo(Atlas.X(CurX), CurY);
     }
 
@@ -9155,7 +9172,7 @@ public partial class Game
     /// Barracks: click one of the offered run-scoped boons to adopt it for the rest of the run.
     void HandleBoonClick()
     {
-        if (CardClick((string.Join(" ", _run.BoonOffer), _run.ActiveBoons.Count, null)) is not { } m) return;
+        if (CardPress((string.Join(" ", _run.BoonOffer), _run.ActiveBoons.Count, null), i => i < Hud.BoonBtns.Count ? Hud.BoonBtns[i].rect : null) is not { } m) return;
         foreach (var (boon, rect) in Hud.BoonBtns)
             if (Takes(rect, m)) { _run.ChooseBoon(boon); Audio.Play("select"); return; }
     }

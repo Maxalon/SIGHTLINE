@@ -837,6 +837,9 @@ seeds (mix of WIN/LOSE, no exceptions):
   Above RECRUIT a WARDEN also calls a strike on whoever hit it, which lands after the squad's next turn, and a BULWARK turns its shield (`SIGHTLINE_BOSSOPENS=0`).
   Shells on the way have a framed patch, a flag that says when they land, a mark in the section picture and a word at END TURN; the cards say what a guard and the
   finale's ward let through. `src/Game.Strikes.cs`, `SIGHTLINE_STRIKETEST`.
+  The first look at a mission's mid-boss has a banner with what it does and what answers it, and its card starts with the answer (`src/Game.Arrival.cs`).
+  The flag of an objective on another floor is clicked for that place; a floor the player chose stays when a banner is over; a step beside the caged captive says that it
+  frees them. `SIGHTLINE_ARRIVALTEST`. A broken hostile that runs forbids no march (`SIGHTLINE_MARCHROUTED=0`).
   A boss shot from out of its hearing and sight learns where from (`SIGHTLINE_SHOTTELLS=0`), and one on the way to another floor does not dig in behind
   the first full cover (`SIGHTLINE_FLOORMARCH=0`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY
