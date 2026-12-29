@@ -30,7 +30,7 @@ public class PerkOffer
 }
 
 /// A one-time CLASS SPECIALIZATION FORK choice (W2), offered the first time a soldier reaches
-/// Unit.SpecRank: pick A or B. Resolved in the barracks AFTER the perk chooser, BEFORE the boon.
+/// Unit.SpecRank: pick A or B. Resolved in the barracks, on the PROMOTIONS screen, BEFORE the boon.
 public class SpecOffer
 {
     public Unit Unit;
@@ -1353,6 +1353,12 @@ public partial class Run
     {
         if (off == null || to == null || !off.Bonus || !BonusPerkPick) return false;
         if (CountAvail(to) < 2 || TalentsFull(to, off)) return false;
+        return GiveBonusPerk(off, to);
+    }
+
+    /// The same without asking whether there is room (two bonus perks can change places).
+    static bool GiveBonusPerk(PerkOffer off, Unit to)
+    {
         if (ReferenceEquals(to, off.Unit)) return true;   // already there
         if (ReferenceEquals(to, off.RolledUnit))
         {

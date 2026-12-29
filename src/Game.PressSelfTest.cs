@@ -133,13 +133,13 @@ public partial class Game
             View3D.StagePointer(null, 0, 0); for (int i = 0; i < 240; i++) Frame(at: spot);
             var seen = View3D.TilePoint(g, far, 12); Must(View3D.Pan != pan && seen.X is > 100 and < 1180 && seen.Y is > 80 and < 720, $"the camera did not go where the pointer points: {seen}"); Must(!View3D.Glancing, "the camera never comes to rest");
 
-            // ── a card for the whole run: one click picks, the second takes, and a double click does not answer the next one as well ──
-            Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._reportOpen = false; g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._run.PendingPerks.Clear();
-            var up = g.Crew.Where(p => !p.IsVip).Take(2).ToList(); foreach (var p in up) g._run.PendingPerks.Add(new PerkOffer { Unit = p, A = Perk.CloseQuarters, B = Perk.Marksman });
-            (Hud.PerkBtnA, Hud.PerkBtnB, Hud.PerkBtnC, Hud.PerkTagBtn) = (new(200, 300, 200, 150), new(440, 300, 200, 150), default, default); Hud.PerkWhoBtns.Clear(); Vector2 a = new(300, 380), b2 = new(540, 380); int Left() => g._run.PendingPerks.Count;
+            // ── a doctrine lasts the whole run: one click picks, the second takes (the promotions have their own test, PROMOTEST) ──
+            Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._reportOpen = false; g._run.PendingSpecs.Clear(); g._run.PendingPerks.Clear(); g._run.BoonOffer.Clear(); g._run.Doctrines.Clear(); g._shopDone = true;
+            var two = new[] { Boon.Fortified, Boon.Scavenger }; g._run.BoonOffer.AddRange(two); Vector2 a = new(300, 380), b2 = new(540, 380); int Left() => g._run.BoonOffer.Count;
+            Hud.BoonBtns.Clear(); Hud.BoonBtns.Add((two[0], new(200, 300, 200, 150))); Hud.BoonBtns.Add((two[1], new(440, 300, 200, 150)));
             void Tap(Vector2 at, double after = 0.1) { clock += after; Frame(at: at, click: MouseButton.Left); }
-            Frame(at: a); Tap(a); Tap(a); Must(Left() == 2, "a promotion that has just come up takes a click"); clock += 1; Tap(a); Must(Left() == 2, "one click takes a promotion for good"); Tap(b2); Must(Left() == 2, "a click on the other card takes it");
-            Tap(b2); Must(Left() == 1, "the second click does not take it"); Tap(b2); Tap(b2); Must(Left() == 1, "a double click answers the next promotion as well"); clock += 1; Tap(a); Tap(a); Must(Left() == 0, "a double click does not take a card");
+            Frame(at: a); Tap(a); Tap(a); Must(Left() == 2, "a doctrine that has just come up takes a click"); clock += 1; Tap(a); Must(Left() == 2, "one click takes a doctrine for good"); Tap(b2); Must(Left() == 2, "a click on the other card takes it");
+            Tap(b2); Must(Left() == 0 && g._run.HasBoon(two[1]) && !g._run.HasBoon(two[0]), "the second click does not take it");
 
             // ── the barracks: training is bought without a question that the next screen asks again, and the whole debrief can be read once more ──
             Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._run.PendingPerks.Clear(); g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._reportOpen = false;
