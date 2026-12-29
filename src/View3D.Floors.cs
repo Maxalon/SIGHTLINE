@@ -69,6 +69,11 @@ public static partial class View3D
 
     // ── Which floor ──
     static (Unit who, int where) _floorFor;
+    static (Unit who, int where, int picks)? _byHand;
+    /// The player has just chosen a floor: it stays when a banner or a march's note that had the picture is over, as long as the same soldier is in hand and on the same floor.
+    /// One who has just changed floor is followed first.
+    public static void KeepFloor(Game g) => _byHand = g.Grid.Slab != null && g.Selected is { } s && !(_floorFor.who == s && _floorFor.where != FloorIn(g.Grid, s)) ? (s, FloorIn(g.Grid, s), g.Picks) : null;
+    static int FloorIn(Grid g, Unit u) => g.FloorAt(u.X) > 0 ? g.FloorAt(u.X) : g.Up[u.X, u.Y] > 0 ? 0 : -1;
     public static int FloorPin = -1;            // harness: a staged picture stays on this floor
     /// The picture goes where the selected soldier is, or the hostile that acts: when one is picked, and when it
     /// changes floor. Outside is the ground, but a hostile out there does not change the floor. In between the
@@ -80,15 +85,16 @@ public static partial class View3D
         if (g.Grid.Slab == null) { _floor = 0; _floorFor = default; return; }
         var u = g.FloorFocus();
         if (u == null) return;
-        int where = g.Grid.FloorAt(u.X) > 0 ? g.Grid.FloorAt(u.X) : g.Grid.Up[u.X, u.Y] > 0 ? 0 : -1;
+        int where = FloorIn(g.Grid, u);
         if ((u, where) == _floorFor) return;
-        _floorFor = (u, where);
+        _floorFor = (u, where); if (_byHand == (u, where, g.Picks)) return;
+        _byHand = null;
         if (where >= 0 || u.Team == Team.Player) Floor = Math.Max(0, where);
     }
 
     /// Harness: what a drawn frame does about floors, without the frame.
     public static void CheckFloors(Game g) { FollowFloor(g); Rise(g.Grid); }
-    public static void ForgetFloors() { TopFloor = _floor = 0; _focus = 0f; _opening = false; _floorFor = default; }
+    public static void ForgetFloors() { TopFloor = _floor = 0; _focus = 0f; _opening = false; _floorFor = default; _byHand = null; }
 
     // ── What is above the cut ──
     /// The floors that are cut away, as a ghost round the rooms below: the line of the floor, and its outer

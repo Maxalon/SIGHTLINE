@@ -1275,6 +1275,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static bool _logSet; static float _logY, _logH; static (int rows, float lift) _logAt; static double _logClock, _logWrong;
     public static void ForgetLog() => _logSet = false;
 
+    /// The ground of a DEFEND on the picture: the fight is there also where nobody stands. The log keeps off it if it can, but is not put away for it.
+    static System.Collections.Generic.List<Rectangle> HoldGround(Game g) => g.AutoPlay ? new() : g.HoldZone.Select(t => View3D.TileBox(g, t.Item1, t.Item2)).ToList();
+    const float HoldWeighs = 8f;        // of all of it; a line dropped weighs 1
+
     /// Top and height of the log. It hides nobody on the picture: it drops its oldest lines, or lifts itself over them, whichever costs less, and goes
     /// home when home has been free for a while. Somebody who only walks through does not move it.
     static (float y, float h) PlaceLog(Game g, float x, float w, float bottom, float over, float lh, int shown)
@@ -1288,10 +1292,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             foreach (var f in faces) if (Raylib.CheckCollisionRecs(f, r)) return false;
             return true;
         }
+        var hold = HoldGround(g);
+        float Hides(int rows, float lift) { var r = new Rectangle(x, bottom - lift - over - rows * lh, w, over + rows * lh); return hold.Count == 0 ? 0f : HoldWeighs * hold.Count(t => Raylib.CheckCollisionRecs(t, r)) / hold.Count; }
         (int rows, float lift) want = (0, 0f); float cost = float.MaxValue;
         for (int rows = shown; rows >= Math.Min(least, shown); rows--) for (float lift = 0f; bottom - lift - over - rows * lh >= highest; lift += 12f)
         {
-            float c = (shown - rows) + (lift > 0f ? 1.5f + lift / 60f : 0f);
+            float c = (shown - rows) + (lift > 0f ? 1.5f + lift / 60f : 0f); if (c < cost) c += Hides(rows, lift);
             if (c < cost && Free(rows, lift)) (cost, want) = (c, (rows, lift));
         }
         double now = Now(); float dt = (float)Math.Clamp(now - _logClock, 0, 0.1); _logClock = now;
@@ -2674,7 +2680,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (!string.IsNullOrEmpty(clause))
             {
                 idTitle = Codex.CardTitle(d);
-                idLines = WrapText(clause, 12, 300);
+                idLines = Bosses.OwnCard(d) ? new() : WrapText(clause, 12, 300);
                 if (g.AnswerLine(d) is { } pod) idLines.AddRange(WrapText(pod, 12, 300));
                 if (g.BodyLine(d) is { } own) idLines.AddRange(WrapText(own, 12, 300));
                 if (Game.FragLine(d) is { } frag) idLines.AddRange(WrapText(frag, 12, 300));
@@ -2807,7 +2813,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (string.IsNullOrEmpty(clause)) return;   // unknown archetype: no half-empty card
 
         string title = Codex.CardTitle(d);
-        var lines = WrapText(clause, 12, 300);
+        var lines = Bosses.OwnCard(d) ? new() : WrapText(clause, 12, 300);
         if (g.AnswerLine(d) is { } pod) lines.AddRange(WrapText(pod, 12, 300));
         if (g.BodyLine(d) is { } own) lines.AddRange(WrapText(own, 12, 300));
         if (Game.FragLine(d) is { } frag) lines.AddRange(WrapText(frag, 12, 300));
@@ -4798,7 +4804,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, Specialist.Rises(whose) ? Pal.Good : whose?.StartsWith(Specialist.NoStep) == true ? Pal.TxtDim : Pal.Friend);
             var with = Synergy.WorksWith(run, UpIds.Of(boon)); string helps = with == null ? Specialist.Helps(run, UpIds.Of(boon)) : null;
             DrawWorksWith(with ?? (lines ? helps : helps?.Replace("STILL ", "")), r.X + 18, BoonOfferBodyW, foot - (lines ? WorksRows * WorksRow : 0), false, helps?.StartsWith("STILL") == true ? Pal.Good : null);
-            Cfg.Text(r.Equals(PickedCard) ? TakeIt : "[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover || r.Equals(PickedCard) ? Pal.Good : Pal.Accent);
+            Cfg.Text(r.Equals(PickedCard) ? $"{TakeItKey} [{i + 1}]" : $"CHOOSE [{i + 1}]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover || r.Equals(PickedCard) ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
         }
 

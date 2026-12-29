@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sightline;
+
+public partial class Game
+{
+    /// SIGHTLINE_ARRIVALTEST: (A) a mid-boss is announced once a mission, when the squad first sees it and not before, and in words that hold on RECRUIT; its card has the answer first.
+    /// (B) the flag of an objective on another floor is a click on that place, and a floor the player has chosen stays when the banner is over. (C) a step that opens the captive's cage
+    /// says so. (D) the first card of a mission is short and the kept one whole. (E) the route goes when the mission does.
+    public static string ArrivalSelfTest()
+    {
+        var fails = new List<string>(); void Is(bool ok, string what) { if (!ok) fails.Add(what); }
+        var (w0, h0, t0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile); bool curve0 = BoardCurve, vis0 = Vision.Enabled, act0 = Storeys.Act2; int tower0 = Storeys.Tower;
+        int met = 0, rows = 0, most = 0, flags = 0, cages = 0; Game g = null;
+        try
+        {
+            BoardCurve = true; Vision.Enabled = true; Storeys.Tower = 0;
+            // ── (A) ──
+            foreach (int heat in new[] { -1, 0 }) foreach (int kit in new[] { 0, 1, 2, 3 }) foreach (bool awake in new[] { true, false })
+            {
+                g = StageBoard(7600 + kit, 6, Objective.Steal, heat); g.BriefLines = null; g.Phase = Phase.PlayerTurn; g._answersMet.UnionWith(g.AnswersHere);
+                foreach (var e in g.Enemies) { if (e.Cls == "ELITE") e.Cls = "GRUNT"; e.Alert = AlertLevel.Unaware; g._seenArchetypes.Add(e.Cls); } g._seenArchetypes.Add("ELITE");
+                var b = g.Enemies[0]; (b.Cls, b.Name, b.HasSiege, b.HasShieldArc, b.RagesTwice) = ("ELITE", "WARDEN", kit == 1, kit == 2, kit == 3); b.Alert = awake ? AlertLevel.Alert : AlertLevel.Unaware;
+                string at = $"A:heat {heat}, kit {kit}, awake {awake}"; void See(bool yes) { foreach (var e in g.Enemies) e.Scanned = 0; for (int x = 0; x < g.Grid.AW; x++) for (int y = 0; y < g.Grid.H; y++) Vision.Tile[x, y] = Vision.Unseen; if (yes) Vision.Tile[b.X, b.Y] = Vision.Visible; }
+                g.BannerText = ""; g.BannerTimer = 0f; See(false); Is(!g.MeetMidBoss() && g.BannerText == "" && !g._midMet && g.Arriving == null, $"{at}: told of one nobody has seen");
+                See(true); g.MarchWatch(); Is(g.MeetMidBoss() && g.BannerText == "MID-BOSS: WARDEN" && g.Arriving == b && g.Announced == b, $"{at}: '{g.BannerText}'"); met++;
+                string says = g.BannerSub ?? ""; Is(says == Bosses.Meets(b) && says.Length is > 10 and < 80 && !says.Contains("strike"), $"{at}: it says '{says}'");
+                See(false); Is(g.Arriving == null, $"{at}: pointed at behind the fog"); See(true); Is(!g.MeetMidBoss(), $"{at}: told twice");
+                string card = g.BodyLine(b) ?? ""; Is(card.StartsWith(kit == 0 && Bosses.Holds(b) ? "Pin or daze it" : says[..1].ToUpperInvariant() + says[1..]) || card.StartsWith("Pin or daze"), $"{at}: its card opens '{card}'");
+                Is(card.Length < 330, $"{at}: a card of {card.Length} letters"); if (heat < 0) Is(!card.Contains("calls a strike"), $"{at}: RECRUIT has no strike at half, and the card says '{card}'");
+                // another banner before it can be read: once more. After that: no
+                g.ShowBanner("SOMETHING ELSE", true, null); Is(!g._midMet && g.MeetMidBoss(), $"{at}: cut off at once and never told again"); g.BannerTimer = 0.5f; g.ShowBanner("SOMETHING ELSE", true, null); Is(g._midMet, $"{at}: read, and told again");
+                g.SetupMission(6); Is(!g._midMet, $"{at}: the next mission has none");
+            }
+
+            // ── (B) ──
+            Storeys.Act2 = true; Storeys.Tower = 5;
+            for (int seed = 0; seed < 9; seed++)
+            {
+                g = StageBoard(7700 + seed, 6, seed < 3 ? Objective.Steal : seed < 6 ? Objective.Hack : Objective.Sabotage); g.BriefLines = null; g.CachePresent = false; g.Phase = Phase.PlayerTurn; foreach (var e in g.Enemies) e.Alert = AlertLevel.Unaware; View3D.ForgetFloors();
+                if (!g.Players.Any(p => p.CanAct)) continue; g.SelectUnit(g.Players.First(p => p.CanAct)); View3D.CheckFloors(g); int home = View3D.Floor;
+                foreach (var (x, y) in View3D.Wanted(g).Select(b => (b.x, b.y)).Where(b => Atlas.Floor(b.x) > 0).Take(1))
+                {
+                    flags++; int up = Atlas.Floor(x); View3D.StageFlag(new(600, 380, 80, 40), x, y);
+                    Is(g.FlagPointed(new(640, 400)) == (x, y) && g.FlagPointed(new(640, 480)) == null, $"B:seed {seed}: the flag is not there");
+                    g.SquadPicked = true; var plan = g.OrderFor(x, y, out var goal, out _); Is(plan != null && plan.No != "NOBODY CAN STAND THERE" && Atlas.Floor(goal.x) == up && Util.ChebyDist(goal.x, goal.y, x, y) <= 1 && g.Grid.IsFloor(goal.x, goal.y), $"B:seed {seed}: the squad is sent to {goal} for ({x},{y}): '{plan?.No}'"); g.SquadPicked = false;
+                    // a banner has the picture, the player looks elsewhere, the banner ends
+                    var foe = g.Enemies[0]; foe.Alive = true; int other = up == 1 ? 2 : 1; var spot = Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (x: i % g.Grid.AW, y: i / g.Grid.AW)).First(t => g.Grid.FloorAt(t.x) == other && g.Grid.IsFloor(t.x, t.y)); (foe.X, foe.Y) = spot; foe.SyncPos(); foe.Scanned = 9; Vision.Tile[spot.x, spot.y] = Vision.Visible;
+                    g.ShowBanner("NEW CONTACT", true, null); (g._announced, g._announcedPicks) = (foe, g._picks); View3D.CheckFloors(g); Is(View3D.Floor == other, $"B:seed {seed}: vacuous, announced on {other} and the picture is on {View3D.Floor}");
+                    View3D.LookAt(up); View3D.KeepFloor(g); g.BannerTimer = 0f; View3D.CheckFloors(g); View3D.CheckFloors(g); Is(View3D.Floor == up, $"B:seed {seed}: floor {up} was asked for, and after the banner it is {View3D.Floor}");
+                    g.SelectUnit(g.Players.Last(p => p.CanAct)); View3D.CheckFloors(g); Is(View3D.Floor == home || Atlas.Floor(g.Selected.X) != home, $"B:seed {seed}: somebody was asked for, and the picture stays on {View3D.Floor}");
+                }
+                View3D.StageFlag(null, 0, 0);
+                // brackets do not reach under the section picture
+                var s = View3D.FloorChip; Is(s.Width > 0 && !View3D.BracketsAt(new(s.X - 12, s.Y + s.Height / 2)) && !View3D.BracketsAt(new(s.X + s.Width / 2, s.Y + s.Height + 12)) && View3D.BracketsAt(new(s.X - 60, s.Y + s.Height / 2)), $"B:seed {seed}: brackets by the section at {s.X},{s.Y}, {s.Width}x{s.Height}");
+            }
+            Storeys.Tower = 0; Storeys.Act2 = act0; View3D.ForgetFloors();
+
+            // ── (C) ──
+            for (int seed = 0; seed < 8; seed++)
+            {
+                g = StageBoard(7800 + seed, 6, Objective.Rescue); g.BriefLines = null; g.Phase = Phase.PlayerTurn; if (!g.CaptiveLocked) continue; var v = g.Vip; var u = g.Players.First(p => !p.IsVip);
+                var by = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(i => (x: i % g.Grid.W, y: i / g.Grid.W)).Where(t => g.Grid.IsFloor(t.x, t.y) && g.UnitAt(t.x, t.y) == null).ToList(); var near = by.Where(t => g.Grid.Near(t.x, t.y, v.X, v.Y, 1)).ToList(); if (near.Count == 0) continue; var n = near[0]; var off = by.First(t => Util.ChebyDist(t.x, t.y, v.X, v.Y) > 3);
+                g.SelectUnit(u); g.RecomputeMoveCost(); g.PathPreview = new() { n }; Is(g.WalkFrees && View3D.LevelLine(g, n.x, n.y)?.Contains(g.FreesWord) == true, $"C:seed {seed}: beside them it says '{View3D.LevelLine(g, n.x, n.y)}'"); g.PathPreview = new() { off }; Is(!g.WalkFrees, $"C:seed {seed}: far off it frees them"); g.PathPreview = new() { n };
+                Is(g.FreesWord.EndsWith("LOUD") == g.AssetLoud, "C:loud or not"); (u.X, u.Y) = n; u.SyncPos(); g.PathPreview = new(); g.LastRefusal = null; g.BoardAct(v.X, v.Y); Is(g.Selected == u && g.LastRefusal == g.CageWord, $"C:seed {seed}: a click on the cage picks {g.Selected?.Name}, '{g.LastRefusal}'"); g.TryFreeCaptive(); Is(!g.CaptiveLocked, $"C:seed {seed}: it promised, and the cage is shut"); g.PathPreview = new() { n }; Is(!g.WalkFrees, "C:they are free already"); cages++;
+            }
+
+            // ── (D) ──
+            foreach (int tower in new[] { 0, 5 }) for (int seed = 0; seed < 12; seed++) foreach (var obj in new[] { Objective.Defend, Objective.Rescue, Objective.Hack })
+            {
+                Storeys.Tower = tower; Storeys.Act2 = tower > 0; g = StageBoard(7900 + seed, 7 + seed % 3, obj); if (g.BriefLines == null) continue; int n = g.BriefLines.Length; rows += g.BriefKept.Length - n; most = Math.Max(most, n);
+                var who = g.AnswersHere.Select(Answers.Name).ToList(); if (g.Enemies.FirstOrDefault(Bosses.OwnCard) is { } b) who.Add(b.Name);
+                foreach (var w in who) { Is(g.BriefLines.Any(l => l.Contains(w)), $"D:{obj} seed {seed}: nobody names {w}"); Is(g.BriefKept.Any(l => l.Contains(w)), $"D:{obj} seed {seed}: the kept card lost {w}"); }
+                Is(!g.BriefLines.Any(l => l.StartsWith("HARDENED")) && n <= 9, $"D:{obj} seed {seed}: a card of {n} lines"); Is(g.BriefAgain() && g.BriefLines == g.BriefKept, "D:a click on the objective line has less than all of it");
+            }
+            Is(rows > 40, $"D:vacuous, {rows} lines fewer");
+
+            // ── (E) ──
+            Storeys.Tower = 0; Storeys.Act2 = act0; g = StageBoard(7401, 6, Objective.Hack); g.BriefLines = null; g.Phase = Phase.PlayerTurn; foreach (var e in g.Enemies) e.Alert = AlertLevel.Unaware;
+            g._plan = new MarchPlan(); Is(g.MarchDrawn != null, "E:vacuous"); g.Ending = new EndMoment { Then = () => { } }; Is(g.MarchDrawn == null, "E:a route over the end of the mission");
+            // PageUp where there is only the ground (the monkey found it)
+            BoardCurve = false; Cfg.SetBoard(18, 11, Cfg.HomeTile); g = new Game { NoPersist = true }; g.StartMission(1); g.SelectUnit(g.Players[0]); Is(g.Grid.Slab == null, "B:vacuous, a flat board has floors"); g.ChangeFloor(1); Is(View3D.Floor == 0, "B:a floor on a flat board");
+            Is(met == 16 && flags >= 3 && cages >= 3, $"vacuous: {met} arrivals, {flags} flags, {cages} cages");
+        }
+        catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Sightline"))); }
+        finally { View3D.StageFlag(null, 0, 0); View3D.ForgetFloors(); BoardCurve = curve0; Vision.Enabled = vis0; Storeys.Act2 = act0; Storeys.Tower = tower0; Cfg.SetBoard(w0, h0, t0); }
+        return fails.Count == 0 ? $"ARRIVALTEST: PASS ({met} arrivals, each once and none in the fog; {flags} flags of other floors; {cages} cages said and opened; first cards of {most} lines at most)"
+            : $"ARRIVALTEST: FAIL {fails.Count}: " + string.Join(" | ", fails.Take(10));
+    }
+}
