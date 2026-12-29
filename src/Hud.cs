@@ -6788,9 +6788,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     const int SpecCardW = (PromoW - 40 - PromoGap) / 2;
     static string SpecCardText(Up row, Unit u = null) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text + (row.Id == UpId.Sentinel && Run.ForkFrees(u, Spec.Sentinel) ? ". It takes the place of the GUARDIAN you have: pick another perk for it" : "");
     /// How high a fork's or an ability's card has to be for its words to end above the lines at its foot.
-    public static int SpecCardNeeds(Up row, Unit u = null) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row, u), 13, SpecCardW - 24) * 17 + 34 + (WorksRows + 1) * WorksRow;
+    public static int SpecCardNeeds(Up row, Unit u = null, int fs = 13) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row, u), fs, SpecCardW - 24) * (fs + 4) + 34 + (WorksRows + 1) * WorksRow;
 
-    static void DrawSpecCard(Rectangle r, UpId id, Unit u, Run run, bool chosen, int key)
+    static void DrawSpecCard(Rectangle r, UpId id, Unit u, Run run, bool chosen, int key, int fs)
     {
         var row = Upgrades.Of(id);
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
@@ -6810,12 +6810,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 12, 1f, hover ? Pal.Accent : Pal.VipGold);
 
         string desc = SpecCardText(row, u);
-        var dlines = WrapText(desc, 13, (int)r.Width - 24);
+        var dlines = WrapText(desc, fs, (int)r.Width - 24);
         int dy0 = fy + flines.Count * 16 + 10;
         for (int li = 0; li < dlines.Count; li++)
             Cfg.Text(dlines[li],
-                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 13, 1f).X / 2), dy0 + li * 17),
-                13, 1f, CardInk);
+                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], fs, 1f).X / 2), dy0 + li * (fs + 4)),
+                fs, 1f, CardInk);
 
         string line = Specialist.Card(run, id, u);
         if (line != null) DrawLineRow(line, r.X + 12, r.Width - 24, r.Y + r.Height - 32, true);

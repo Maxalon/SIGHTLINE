@@ -145,6 +145,14 @@ public partial class Game
             // (H) LAST STAND: the choices between two waves, and back into the fight
             g = new Game { NoPersist = true }; g.BeginEndless(); g.DebugEndlessOffer(); g._run.BoonOffer.Clear(); Frame(); p = g.Promo; Must(g.Phase == Phase.Barracks && p != null, "H:no promotions between the waves"); int wave = g.Wave;
             for (int i = 0; i < 30 && p?.Open > 0; i++) { Tap(Hud.PromoCards[0]); for (int f = 0; f < 45; f++) Frame(); } if (p != null) Tap(Hud.PromoGoBtn); for (int f = 0; f < 60; f++) Frame(); Must(g.Phase != Phase.Barracks && g.Wave == wave + 1, $"H:after the promotions {g.Phase}, wave {g.Wave}");
+
+            // (I) the cards are as high as this visit needs, and no soldier or tab moves the frame
+            Open("five"); Must(Hud.PromoCards[0].Height < Hud.PromoCardH - 8, $"I:five forks stand in cards of {Hud.PromoCards[0].Height}, the longest there is takes {Hud.PromoCardH}");
+            foreach (string what in new[] { "five", "mixed" })
+            {
+                Open(what); p = g.Promo; for (int f = 0; f < 30; f++) Frame(); float at = Hud.PromoGoBtn.Y, tall = Hud.PromoCards[0].Height;
+                foreach (var key in p.All.Select(c => c.Key).ToList()) { p.Show(p.All.Find(c => c.Key == key)); Frame(); Must(Hud.PromoGoBtn.Y == at && Hud.PromoCards[0].Height == tall, $"I:{what}: the frame moves at {key}"); foreach (var id in p.Now.Spec != null ? p.Now.Cards : Array.Empty<UpId>()) Must(Hud.SpecCardNeeds(Upgrades.Of(id), p.Soldier) <= tall, $"I:{id} does not fit"); }
+            }
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Inp.Feed = feed0; Hud.MousePin = pin0; SaveGame.RestoreForSelfTest(ss); SaveGame.RestoreForSelfTest(sm); SaveGame.InvalidateExistsCachePublic(); Combat.EndMission(null); }

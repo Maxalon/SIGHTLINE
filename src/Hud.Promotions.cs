@@ -7,7 +7,7 @@ using Raylib_cs;
 namespace Sightline;
 
 // The PROMOTIONS screen (Game.Promotions.cs): the squad in a row, one soldier's file, their choices, and the cards of the one on the table.
-// The frame is as high as the most it could have to say, so nothing moves from one soldier to the next.
+// The frame is as high as the most this visit has to say, so nothing moves from one soldier to the next.
 public static partial class Hud
 {
     public static readonly List<(Rectangle r, int who)> PromoChips = new(), PromoWhoBtns = new();
@@ -27,15 +27,24 @@ public static partial class Hud
             return _promoCardH.h;
         }
     }
+    /// The longest of this visit's cards. A card that is dealt again later may stretch the frame; nothing makes it shrink.
+    static int PromoCardsH(Promotions p)
+    {
+        if (p.CardsH.scale != Cfg.UiScale) p.CardsH = (Cfg.UiScale, 140);
+        foreach (var c in p.All) foreach (var id in c.Cards)
+            p.CardsH.h = Math.Max(p.CardsH.h, c.Spec != null ? SpecCardNeeds(Upgrades.Of(id), p.Seen.Squad[c.Who]) : PerkCardNeeds((Perk)(id - UpIds.PerkBase), null, null, PromoPerkW, true));
+        return p.CardsH.h = Math.Min(p.CardsH.h, PromoCardH);
+    }
     /// Between the choices and the cards: a word about this choice, or who the bonus perk is for.
     static int PromoBand(bool bonus) => bonus ? 70 : 46;
-    public static int PromoHeight(bool bonus) => PromoCardsAt + PromoBand(bonus) + PromoCardH + 8 + PromoFoot + 46 + 14;
+    public static int PromoHeight(bool bonus) => PromoHeight(bonus, PromoCardH);
+    static int PromoHeight(bool bonus, int cards) => PromoCardsAt + PromoBand(bonus) + cards + 8 + PromoFoot + 46 + 14;
 
     static void DrawPromotions(Game g, Promotions p)
     {
         PromoChips.Clear(); PromoTabs.Clear(); PromoWhoBtns.Clear(); PromoCards.Clear();
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        int w = PromoW, h = PromoHeight(p.AnyBonus), x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2, cx = x + w / 2;
+        int w = PromoW, ch = PromoCardsH(p), h = PromoHeight(p.AnyBonus, ch), x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2, cx = x + w / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("promotions", 0.15f))) * 16f);
         var card = new Rectangle(x, y, w, h); var mouse = Mouse(); bool Hot(Rectangle r) => Raylib.CheckCollisionPointRec(mouse, r);
         Raylib.DrawRectangleRounded(card, 0.03f, 8, Pal.Panel);
@@ -74,7 +83,7 @@ public static partial class Hud
         DrawDossier(who, x + 34, fy + 31, w - 68, p.Seen);
 
         // ── what this soldier has to choose ──
-        int ty = fy + PromoFile + 10; var own = p.Of(p.Who).ToList(); int band = PromoBand(p.AnyBonus), cy = y + PromoCardsAt + band, ch = PromoCardH;
+        int ty = fy + PromoFile + 10; var own = p.Of(p.Who).ToList(); int band = PromoBand(p.AnyBonus), cy = y + PromoCardsAt + band;
         if (own.Count > 0)
         {
             int tw = Math.Min(300, (w - 40 - 8 * (own.Count - 1)) / own.Count), tx = cx - (tw * own.Count + 8 * (own.Count - 1)) / 2;
@@ -105,10 +114,11 @@ public static partial class Hud
             if (now.Bonus && Run.BonusPerkPick) DrawPromoWho(p, now, x + 20, cy - band + 8, w - 40);
             else { var rows = WrapText(about, 12, w - 40); for (int i = 0; i < rows.Count; i++) Cfg.Text(rows[i], new Vector2(cx - (int)Cfg.Measure(rows[i], 12, 1f).X / 2, cy - band / 2 - rows.Count * 8 + i * 16 + 1), 12, 1f, Pal.TxtDim); }
             int cards = now.Cards.Length, each = now.Spec != null ? SpecCardW : PromoPerkW, left = cx - (each * cards + PromoGap * (cards - 1)) / 2;
+            int fs = 17; if (now.Spec != null) while (fs > 13 && now.Cards.Any(id => SpecCardNeeds(Upgrades.Of(id), who, fs) > ch)) fs--;      // a fork of few words says them larger
             for (int i = 0; i < cards; i++)
             {
                 var r = new Rectangle(left + i * (each + PromoGap), cy, each, ch); PromoCards.Add(r); bool chosen = now.Taken == now.Cards[i];
-                if (now.Spec != null) DrawSpecCard(r, now.Cards[i], who, p.Seen, chosen, i + 1); else DrawPerkCard(r, (Perk)(now.Cards[i] - UpIds.PerkBase), who, p.Seen, chosen, i + 1);
+                if (now.Spec != null) DrawSpecCard(r, now.Cards[i], who, p.Seen, chosen, i + 1, fs); else DrawPerkCard(r, (Perk)(now.Cards[i] - UpIds.PerkBase), who, p.Seen, chosen, i + 1);
                 // the pointer on a card: what the things it works with do
                 if (Hot(r) && now.Perk != null && Synergy.PartnerTexts(p.Seen, now.Cards[i], who) is { Length: > 0 } says) (foot, told) = (says, true);
             }
