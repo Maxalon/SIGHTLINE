@@ -56,7 +56,7 @@ public static partial class Mission
     static void WaitInTheWard(List<Unit> enemies, HashSet<(int, int)> occupied, int missionNum, int sites)
     {
         PendingReserve.Clear();
-        if (Game.WardGuard <= 0 || !Game.Relight || Game.WardBack <= 0 || !Game.FinaleStages || missionNum < Run.MaxMissions || PendingObjective != Objective.Decapitate || sites < 3) return;
+        if (Game.WardGuard <= 0 || !FinaleTough || !Game.Relight || Game.WardBack <= 0 || !Game.FinaleStages || missionNum < Run.MaxMissions || PendingObjective != Objective.Decapitate || sites < 3) return;
         PendingReserve.AddRange(enemies.OrderBy(e => e.PodId).Skip(1).Take(Math.Min(Game.WardGuard, enemies.Count - 3)));
         foreach (var e in PendingReserve) { enemies.Remove(e); occupied.Remove((e.X, e.Y)); }
     }

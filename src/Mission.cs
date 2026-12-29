@@ -2499,7 +2499,7 @@ public static partial class Mission
     ///  * the SPYMASTER runs one HP step lighter (12+n): behind a re-facing shield arc + the HVT
     ///    guards + a screen cell it measured 73% at 14+n — and a spymaster is a skulker, not a brick.
     /// Not below the mid-boss of the mission before, whose HP grow twice as fast with the depth: three more than it. SIGHTLINE_FINALEHP=0: 14 + n, and the SPYMASTER 12.
-    /// Act 1 above RECRUIT (FinaleTough, set by Game.SetupMission): on RECRUIT it cost the careless bot 3 points, and act 2's roof is hard enough.
+    /// Act 1 above RECRUIT (FinaleTough, set by Game.SetupMission): on RECRUIT it cost the careless bot 3 of 100 finales, and act 2's roof is hard enough.
     public static int FinaleHp = 18;
     public static bool FinaleTough;
     static Unit MakeFinaleBoss(int n, int x, int y)

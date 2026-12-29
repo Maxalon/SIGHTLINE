@@ -5,12 +5,13 @@ using System.Linq;
 namespace Sightline;
 
 // ITS GUARD, AND ITS ANSWER: what the boss of act 1's finale does each time its ward comes back. The roof of act 2 has its own ones who come later (Game.Roof.cs) and needs neither.
+// None of it on RECRUIT: there the careless bot won 5 of 100 finales more with the guard alone, which makes the first half lighter, and 5 fewer with both.
 //
 //   Guard    the two of its retinue are not on the board while the relays stand. The first time the ward comes back they step out beside it, one for every three
 //            soldiers on their feet: a squad that is nearly gone meets fewer than there were. They are its bodyguard, so hits on it are softer while they live, and
 //            whoever is not at the relay has somebody to shoot at. The relay stage is two bodies lighter; nobody is added to the force. SIGHTLINE_WARDGUARD=0.
 //   Answer   it shoots back at whoever brought the ward back, or throws its frag at them, and the second time it shells the relay that burns: the strike lands as the
-//            turn ends in which that relay can be cut, and dies with it. Not while it is pinned or dazed, and not on RECRUIT. SIGHTLINE_WARDANSWER=0.
+//            turn ends in which that relay can be cut, and dies with it. Not while it is pinned or dazed. SIGHTLINE_WARDANSWER=0.
 public partial class Game
 {
     public static int WardGuard = 2;         // how many wait in the ward

@@ -9,16 +9,19 @@ public partial class Game
     /// Part of SIGHTLINE_LADDERTEST: the guard steps out and is no body more (red with WARDGUARD=0), the boss answers (red with WARDANSWER=0) and is no weaker than the mid-boss before it (red with FINALEHP=0).
     static string WardGuardTest(Action<string> fail)
     {
-        int stepped = 0, backs = 0, frags = 0, strikes = 0, loads = 0, pending = 0, inFlight = 0;
+        int stepped = 0, backs = 0, frags = 0, strikes = 0, loads = 0, pending = 0, inFlight = 0; bool two = false;
         void Is(bool ok, string s) { if (!ok) fail(s); }
         Game Open(int seed, int heat) { var g = StageBoard(8000 + seed, Run.MaxMissions, Objective.Decapitate, heat); for (int i = 0; i < g.SabotageSites.Count; i++) g.SabotageBlown.Add(i); g.RelayCut(); g.WardFalls(); g._anims.Clear(); g.Phase = Phase.PlayerTurn; g.SquadConcealed = false; return g; }
         for (int seed = 0; seed < 12; seed++)
         {
             int heat = seed % 4 == 3 ? -1 : seed % 4 * 4; string at = $"guard {seed}"; bool recruit = heat < 0;
             int was = WardGuard; WardGuard = 0; int force = StageBoard(8000 + seed, Run.MaxMissions, Objective.Decapitate, heat).Enemies.Count; WardGuard = was;
-            var g = Open(seed, heat); var b = g.Hvt; int left = seed < 8 ? 6 : seed - 7;                  // the last four: 1 to 4 on their feet
+            var g = Open(seed, heat); var b = g.Hvt;
+            if (recruit) { Is(g.HeldBack == 0 && g.Enemies.Count == force && !g.LiftLines.Any(l => l.StartsWith("4. ")) && b.MaxHp < 39, $"{at}: RECRUIT has {g.HeldBack} in the ward and a boss of {b.MaxHp} HP"); g.EnvDamage(b, 99, "BURN", Pal.Foe); Is(g.BannerSub?.Contains("guard") != true && b.ChargeTurns == 0, $"{at}: RECRUIT says \"{g.BannerSub}\""); continue; } int left = seed < 8 ? 6 : seed - 7;                  // the last four: 1 to 4 on their feet
             Is(g.HeldBack == 2 && g.Enemies.Count + 2 == force, $"{at}: {g.Enemies.Count} on the board and {g.HeldBack} in the ward, {force} in all");
-            Is(g.LiftLines.Any(l => l.StartsWith("4. ") && l.Contains("guard") && l.Contains("shells") == !recruit), $"{at}: the briefing does not tell it");
+            Is(g.LiftLines.Any(l => l.StartsWith("4. ") && l.Contains("guard") && l.Contains("shells")), $"{at}: the briefing does not tell it");
+            if (seed is 4 or 6) for (int k = 0; k < 2; k++)       // a full squad of six
+            { var to = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(q => (x: q % g.Grid.W, y: q / g.Grid.W)).First(q => g.Grid.IsFloor(q.x, q.y) && g.UnitAt(q.x, q.y) == null); var r = Mission.MakeRecruit(g.Players.Select(p => p.Name).ToHashSet(), 9); (r.X, r.Y) = to; r.SyncPos(); g.Players.Add(r); }
             var men = g.Players.Where(p => !p.IsVip).ToList(); foreach (var p in men.Skip(left)) p.Downed = true;
             int n = Math.Min(2, men.Count(p => !p.Downed) / GuardPer);
             // someone near it, in sight, whose shot brings the ward back
@@ -28,16 +31,16 @@ public partial class Game
             Is(g.ZoneRule.Contains("guard") == n > 0, $"{at}: with {n} to come the rule says \"{g.ZoneRule}\"");
             int nades = b.Grenades; var there = g.Enemies.ToList(); Blow(); string said = g.BannerSub ?? ""; bool back = b.Grenades < nades || g._anims.Any(a => a is ShotAnim { Retort: true });
             Is(said.Contains("guard") == n > 0 && (n != 2 || said.Contains("2 of")), $"{at}: {n} step out, the banner says \"{said}\"");
-            Is(back == (said.Contains("shoots back") || said.Contains("frag")) && (!recruit || !back), $"{at}: heat {heat}, it {(back ? "answered" : "did nothing")}, the banner says \"{said}\""); if (back) { backs++; if (b.Grenades < nades) frags++; }
+            Is(back == (said.Contains("shoots back") || said.Contains("frag")), $"{at}: heat {heat}, it {(back ? "answered" : "did nothing")}, the banner says \"{said}\""); if (back) { backs++; if (b.Grenades < nades) frags++; }
             Is(b.ChargeTurns == 0, $"{at}: it shells the first relay"); g.Settle();
             var guard = g.Enemies.Except(there).ToList(); stepped += guard.Count;
-            Is(guard.Count == n && g.HeldBack == 0 && g.Enemies.Count == force - 2 + n, $"{at}: {guard.Count} stepped out, not {n}; {g.HeldBack} still wait");
+            two |= n == 2; Is(guard.Count == n && g.HeldBack == 0 && g.Enemies.Count == force - 2 + n, $"{at}: {guard.Count} stepped out, not {n}; {g.HeldBack} still wait");
             foreach (var e in guard) Is(g.Grid.IsFloor(e.X, e.Y) && g.Players.Concat(g.Enemies).Count(u => u.Alive && (u.X, u.Y) == (e.X, e.Y)) == 1 && e.Active && e.IsHvtGuard && e.PodId == b.PodId, $"{at}: {e.Cls} stands wrong at {e.X},{e.Y}");
             Is(guard.Count(e => Util.ChebyDist(e.X, e.Y, b.X, b.Y) <= Combat.HvtGuardRange) == guard.Count, $"{at}: they do not stand beside it");
             // the second time
             g.WardFalls(); g._anims.Clear(); g.SabotageBlown.Add(g.LitRelay); g.DarkRelay(); g._anims.Clear();
             bool held = seed == 5; if (held) b.Pinned = 1; Blow(); said = g.BannerSub ?? "";
-            bool shelled = b.ChargeTurns > 0; Is(shelled == (!recruit && !held), $"{at}: heat {heat}{(held ? ", pinned" : "")}, the second relay is {(shelled ? "" : "not ")}shelled"); Is(shelled == said.Contains("shells the relay"), $"{at}: the banner says \"{said}\"");
+            bool shelled = b.ChargeTurns > 0; Is(shelled == !held, $"{at}: heat {heat}{(held ? ", pinned" : "")}, the second relay is {(shelled ? "" : "not ")}shelled"); Is(shelled == said.Contains("shells the relay"), $"{at}: the banner says \"{said}\"");
             if (!shelled) continue; strikes++;
             var site = g.SabotageSites[g.LitRelay]; Is(g.RelayShelled && (b.ChargeX, b.ChargeY) == site, $"{at}: the strike lies beside the relay");
             var near = men.Skip(1).First(p => !p.Downed || left == 1); near.Downed = false; near.Hp = near.MaxHp; (near.X, near.Y) = site; near.SyncPos(); int hp = near.Hp;
@@ -90,7 +93,7 @@ public partial class Game
             }
         }
         finally { BoardCurve = curve; }
-        if (stepped < 8 || backs < 4 || frags == 0 || strikes < 3 || pending == 0 || inFlight == 0) fail($"vacuous: {stepped} guards, {backs} answers, {frags} frags, {strikes} strikes, loaded {pending} with a guard waiting and {inFlight} with a strike in flight");
+        if (stepped < 8 || !two || backs < 4 || frags == 0 || strikes < 3 || pending == 0 || inFlight == 0) fail($"vacuous: {stepped} guards, {backs} answers, {frags} frags, {strikes} strikes, loaded {pending} with a guard waiting and {inFlight} with a strike in flight");
         return $"{stepped} guards out, {backs} answers with {frags} frags, {strikes} relays shelled, {loads} loads";
     }
 }
