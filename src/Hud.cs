@@ -778,7 +778,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float frac = u.MaxHp > 0 ? u.Hp / (float)u.MaxHp : 0;
             if (frac > 0)
             {
-                Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
+                Color hc = frac > 0.5f ? Pal.Life : (frac > 0.25f ? Pal.Accent : Pal.Foe);
                 Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 4, Raylib.Fade(hc, txtA));
             }
             // AP pips
@@ -1517,7 +1517,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (frac > 0)
         {
             var fill = new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height);
-            Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
+            Color hc = frac > 0.5f ? Pal.Life : (frac > 0.25f ? Pal.Accent : Pal.Foe);
             Raylib.DrawRectangleRounded(fill, 0.5f, 6, hc);
         }
         HpNumber(u, bar, frac);
@@ -1906,6 +1906,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// panel that must stay clear of the bar anchors above it. Defaults to the one-row top.
     static float _barTop = 720f;
 
+    /// How strongly to draw what cannot be used, given its strength at 100% brightness: a darker setting would drown it in the panel.
+    public static float Faint(float a) { float b = MathF.Min(1f, Display.Brightness); return MathF.Min(1f, a / (b * b)); }
+
     /// Draw one action button: background + border via DrawButtonRect, then overlay a
     /// small procedural icon in the left quarter of the button (14px zone) that uses the
     /// same text color so enabled/disabled/selected states and colorblind mode all work.
@@ -1927,13 +1930,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float ask = enabled && !selected && b.Context && b.Id != "showall" ? 0.5f + 0.5f * MathF.Sin((float)Renderer.NowPublic * 3.5f) : 0f;
         if (enabled && !selected && (b.Primary || b.Context)) bg = Pal.Mix(bg, accent, (hover ? 0.24f : b.Context ? 0.16f : 0.10f) + 0.18f * ask);
         Cards.Add(r);
-        Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(bg, (enabled ? 1f : 0.4f) * dim));
+        Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(bg, (enabled ? 1f : Faint(0.4f)) * dim));
         Color bd = selected ? Pal.Accent : (hover || b.Context ? accent : b.Primary && enabled ? Pal.Mix(Pal.PanelBd, accent, 0.55f) : Pal.PanelBd);
-        Raylib.DrawRectangleLinesEx(r, 1.5f + 1.2f * ask, Raylib.Fade(bd, (enabled ? 1f : 0.35f) * dim));
+        Raylib.DrawRectangleLinesEx(r, 1.5f + 1.2f * ask, Raylib.Fade(bd, (enabled ? 1f : Faint(0.35f)) * dim));
 
         // Text color (same as DrawButtonRect).
         Color tc = selected ? Pal.Accent : (enabled ? Pal.Txt : Pal.TxtDim);
-        float a = (enabled ? 1f : 0.5f) * dim;
+        float a = (enabled ? 1f : Faint(0.5f)) * dim;
         Color ic = Raylib.Fade(tc, a);   // icon color — tracks text so CB / disabled states work
 
         // Icon zone: left 22px of the button interior, vertically centred. The glyph itself sits
@@ -6674,7 +6677,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float frac = u.MaxHp > 0 ? u.Hp / (float)u.MaxHp : 0;
             if (frac > 0)
             {
-                Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
+                Color hc = frac > 0.5f ? Pal.Life : (frac > 0.25f ? Pal.Accent : Pal.Foe);
                 Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 4, hc);
             }
             if (u.Wound > 0) Cfg.Text((u.Benched ? new[] { "WOUNDED, RESTS", "WOUND, RESTS" } : new[] { "WOUNDED, DEPLOYS", "WOUND, DEPLOYS" }).FirstOrDefault(s => Cfg.Measure(s, 12, 1f).X <= cw - 4) ?? "WOUNDED", new Vector2(cx, y + 27), 12, 1f, u.Benched ? Pal.TxtDim : Pal.Foe);
@@ -6885,7 +6888,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float frac = u.MaxHp > 0 ? u.Hp / (float)u.MaxHp : 0;
         if (frac > 0)
         {
-            Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
+            Color hc = frac > 0.5f ? Pal.Life : (frac > 0.25f ? Pal.Accent : Pal.Foe);
             if (benched) hc = Raylib.Fade(hc, 0.45f);
             Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 6, hc);
         }
@@ -7284,9 +7287,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         bool hover = enabled && Raylib.CheckCollisionPointRec(Mouse(), r);
         Color bg = selected ? Pal.RGBA(40, 34, 12) : (hover ? Pal.RGBA(22, 32, 44) : Pal.Panel);
-        Raylib.DrawRectangleRounded(r, 0.22f, 6, Raylib.Fade(bg, enabled ? 1f : 0.4f));
+        Raylib.DrawRectangleRounded(r, 0.22f, 6, Raylib.Fade(bg, enabled ? 1f : Faint(0.4f)));
         Color bd = selected ? Pal.Accent : (hover ? accent : Pal.PanelBd);
-        Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(bd, enabled ? 1f : 0.35f));
+        Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(bd, enabled ? 1f : Faint(0.35f)));
 
         Color tc = selected ? Pal.Accent : (enabled ? Pal.Txt : Pal.TxtDim);
         int fs = 16;
@@ -7297,7 +7300,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // C5: the label AND its key badge share one plate — report the whole run, so a label
         // that fits alone but is shoved out by the badge still reads as a violation.
         Plate(label, r, new Vector2(startX, ty), new Vector2(lw + kw, Cfg.Measure(label, fs, 1f).Y));
-        Cfg.Text(label, new Vector2(startX, ty), fs, 1f, Raylib.Fade(tc, enabled ? 1f : 0.5f));
+        Cfg.Text(label, new Vector2(startX, ty), fs, 1f, Raylib.Fade(tc, enabled ? 1f : Faint(0.5f)));
         if (!string.IsNullOrEmpty(key))
         {
             int keyX = startX + lw + 8;

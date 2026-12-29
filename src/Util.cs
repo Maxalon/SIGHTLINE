@@ -296,6 +296,7 @@ public static class Pal
     public static readonly Color Suspect   = RGBA(245, 184, 64);
     public static readonly Color Accent    = RGBA(251, 191, 36);
     public static Color Good      = RGBA(74, 222, 128);
+    public static Color Life      = RGBA(74, 222, 128);   // the squad's health bars
 
     // accessibility: a deuteranopia/protanopia-friendly remap of the threat/good hues
     // (blue friend vs vermillion-orange foe vs blue-green good — distinguishable across
@@ -305,6 +306,7 @@ public static class Pal
     static readonly Color EliteNorm = RGBA(255, 140, 90), EliteCb = RGBA(255, 190, 150);      // paler than the rank and file: the hue is one
     static readonly Color FoeDkNorm = RGBA(120, 30, 30), FoeDkCb = RGBA(116, 44, 12);
     static readonly Color GoodNorm = RGBA(74, 222, 128), GoodCb = RGBA(40, 200, 168);
+    static readonly Color LifeCb = RGBA(222, 248, 170);      // pale: without blue cones every green is the squad's cyan, so only light tells them apart
     public static void SetColorblind(bool on)
     {
         Colorblind = on;
@@ -312,6 +314,7 @@ public static class Pal
         FoeDk = on ? FoeDkCb : FoeDkNorm;
         Elite = on ? EliteCb : EliteNorm;
         Good = on ? GoodCb : GoodNorm;
+        Life = on ? LifeCb : GoodNorm;
     }
 
     // the escort VIP (warm gold, distinct from friendly cyan and accent)
