@@ -34,6 +34,7 @@ public partial class Game
     ///   midtip fintip   the map, the pointer on a node with a mid-boss, or on the last one    finshop   the shop before that one    scan   that card    bought   the shop after a purchase
     ///   noroom     a bonus perk nobody but two can take                  told   the barracks after an event
     ///   frag kill hit      from frame 720 (film it with SIGHTLINE_SHOTSEQ): one at the nearest hostile in sight, or a shot that drops or wounds it
+    ///   hidefrag   from frame 720: a frag from hiding at a sleeping pod    waits   after follow: the captive told to stay    pass passto   a RESCUE: WHOLE SQUAD pointed past the cage, or at it
     ///   clump      after foes: one of them has a frag, the pointer on a tile beside two of the squad    cook   a frag aimed at one beside a barrel
     ///   lastone    after foes: the last hostile is nearly down and somebody is at half HP    turn<n>   that turn of the mission    nobanner   no banner, no briefing    ghost   that bonus
     ///   mates      as aim, no longer hidden, at a pod that has not fired      rest   the last hostiles are called
@@ -198,6 +199,20 @@ public partial class Game
                 _stageLate = s == "frag" ? () => Enqueue(new GrenadeAnim(squad[0], foe.X, foe.Y), Team.Player)
                     : () => Enqueue(new ShotAnim(squad[0], foe, new ShotResult { Hit = true, Damage = dmg, Odds = Combat.ComputeOdds(Grid, squad[0], foe) }), Team.Player);
                 break;
+            }
+            case "hidefrag":   // the squad hidden, a sleeping pod in a cluster near it, and from frame 720 the first soldier's frag
+            {
+                var pod = Pod(); if (StageNear(c, 5, 60, map).FirstOrDefault(t => Grid.HasLineOfSight(c.X, c.Y, t.x, t.y)) is var at && at == default) break;
+                var by = StageNear(at, 0, pod.Count, map); for (int i = 0; i < by.Count; i++) StagePut(pod[i], by[i].x, by[i].y);
+                View3D.Observe(this); SquadConcealed = true; squad[0].Grenades = 1; BriefLines = null; _stageTile = at; _stageArm = squad[0]; _stageVerb = "grenade";
+                _stageLate = () => { Selected = squad[0]; Arming = null; _stageTile = null; IssueGrenade(at.x, at.y); }; break;
+            }
+            case "waits": BriefLines = null; VipOrdered(Vip.X, Vip.Y); break;      // after follow: the captive told to stay
+            case "pass": case "passto":     // a RESCUE: the squad by the cage, the pointer on a tile past it, or on one beside it
+            {
+                foreach (var e in Enemies) { e.Alive = false; e.Hp = 0; }
+                StageWalk((Vip.X, Vip.Y), 4); BriefLines = null; SquadConcealed = true; map = Grid.CostMap(squad[0].X, squad[0].Y, null, out _, 99999);
+                var past = StageNear((Vip.X, Vip.Y), s == "pass" ? 4 : 1, 300, map); _stageTile = s == "pass" ? past.OrderByDescending(t => map[t.x, t.y]).First() : past[0]; PickSquad(); break;
             }
             case "hover":
                 if (Enemies.Where(e => e.Alive && Vision.Shows(e)).OrderBy(e => CanTarget(squad[0], e)).FirstOrDefault() is { } h) _stageHover = h;

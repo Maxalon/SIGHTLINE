@@ -271,6 +271,8 @@ public static class Program
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RALLYWARN") == "0") Game.RallyWarns = false;     // they are told and act in one turn
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PATROLAPART") == "0") Game.PatrolApart = false;    // patrols walk in the order of the list, through a mate who has just stopped (Game.Patrol.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BLOWFIRST") == "0") Game.BlowFirst = false;        // a pod startled from hiding runs before the blow lands (Game.BlowFirst.cs)
+        Game.BotAmbushFrag = Environment.GetEnvironmentVariable("SIGHTLINE_BOTFRAG") == "1";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WATCHWAKES") == "0") Game.WatchWakes = false;    // a watch that shoots at a sleeping pod does not wake it (Game.OnUnitEnteredTile)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_NEST") == "0") Unit.NestStays = false;           // a SENTRY creeps a tile an action
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
@@ -346,6 +348,9 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHROOM") == "0") Game.LeashRoom = false;
         // SIGHTLINE_LEASHSAFE=0: a freed captive walks after the foremost soldier by itself, whoever sees it there (src/Game.Leash.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHSAFE") == "0") Game.LeashSafe = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHHOLD") == "0") Game.LeashHold = false;      // the captive undoes an order to stay (Game.Leash.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFREES") == "0") Game.MarchPasses = false;    // a march past the captive frees it without a word (Game.March.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SWIFTFIT") == "0") Game.SwiftFits = false;        // SWIFT is 7 turns on every board (Game.Swift.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDSEARCH") == "0") Game.HoldSearch = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTUNSTICK") == "0") Game.BotUnstick = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_KEEPLOOKING") == "0") Game.KeepLooking = false;
@@ -3213,6 +3218,8 @@ public static class Program
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),
             ("SIGHTLINE_LEASHTEST", Game.LeashSelfTest),
+            ("SIGHTLINE_BLOWTEST", Game.BlowSelfTest),
+            ("SIGHTLINE_ORDERTEST", Game.OrderSelfTest),
             ("SIGHTLINE_WAYOUTTEST", Game.WayOutSelfTest),
             ("SIGHTLINE_UPTEST", UpgradesSelfTest.Run),
             ("SIGHTLINE_CLASSVERBTEST", Game.ClassVerbSelfTest),

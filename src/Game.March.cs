@@ -117,10 +117,14 @@ public partial class Game
     /// Somebody awake is in sight: every step is a decision, and nobody marches.
     bool AwakeInSight => Enemies.Any(e => e.Active && Spotted(e));
 
-    const byte Fire = 1, Vent = 2, Shells = 3, Lane = 4, Sleeper = 5;
-    static string DangerName(int d) => d switch { Fire => "FIRE", Vent => "A HOT VENT", Shells => "ARTILLERY", Lane => "A WATCHED LANE", _ => "TOO NEAR A HOSTILE" };
-    /// Known danger, tile by tile: a march goes round it or does not go.
-    byte[,] Dangers(Grid k, List<(int x, int y)> marks = null)
+    const byte Fire = 1, Vent = 2, Shells = 3, Lane = 4, Sleeper = 5, Cage = 6;
+    static string DangerName(int d) => d switch { Fire => "FIRE", Vent => "A HOT VENT", Shells => "ARTILLERY", Lane => "A WATCHED LANE", Cage => "THE CAPTIVE", _ => "TOO NEAR A HOSTILE" };
+    /// SIGHTLINE_MARCHFREES=0: a march that passes the caged captive frees it, which is loud, and says nothing. Now it goes round, or stops short of them,
+    /// unless it was sent to them: to their tile or one beside it. Then the route says so.
+    public static bool MarchPasses = true;
+    bool ToCaptive((int x, int y) goal) => goal == (Vip.X, Vip.Y) || Grid.Near(goal.x, goal.y, Vip.X, Vip.Y, 1);
+    /// Known danger, tile by tile: a march goes round it or does not go. `goal`: of the order that is being made, else those that stand count.
+    byte[,] Dangers(Grid k, List<(int x, int y)> marks = null, (int x, int y)? goal = null)
     {
         var d = new byte[k.AW, k.H];
         for (int x = 0; x < k.AW; x++) for (int y = 0; y < k.H; y++) d[x, y] = k.IsFire(x, y) ? Fire : k.IsVent(x, y) ? Vent : (byte)0;
@@ -140,6 +144,8 @@ public partial class Game
             else if (e.OnOverwatch && e.Ammo > 0) for (int x = 0; x < k.AW; x++) for (int y = 0; y < k.H; y++) if (k.InBounds(x, y) && WatchCovers(e, x, y)) d[x, y] = Lane;
         }
         foreach (var (x, y) in marks ?? View3D.LastSeen()) Near(x, y);
+        if (MarchPasses && CaptiveLocked && Vip is { Alive: true } && !(goal is { } g ? ToCaptive(g) : _orders.Values.Any(o => ToCaptive(o.Goal))))
+            for (int x = 0; x < k.AW; x++) for (int y = Math.Max(0, Vip.Y - 1); y <= Math.Min(k.H - 1, Vip.Y + 1); y++) if (d[x, y] == 0 && Grid.Near(x, y, Vip.X, Vip.Y, 1)) d[x, y] = Cage;
         return d;
     }
 
@@ -399,14 +405,14 @@ public partial class Game
     /// mark where one was last seen, is no reason to walk there one by one: they go as far as is safe, if that is at least two tiles.
     MarchPlan PlanMarch(List<Unit> who, (int x, int y) goal, (int x, int y, int ox, int oy)? via, bool squad)
     {
-        var p = PlanTo(who, goal, via, squad); p.Goal = goal; if (!MarchClose || p.No?.StartsWith(DangerName(Sleeper)) != true) return p;
-        var k = Known(); var danger = Dangers(k); var moving = new HashSet<Unit>(who); moving.UnionWith(_orders.Keys);
+        var p = PlanTo(who, goal, via, squad); p.Goal = goal; bool cage = p.No?.StartsWith(DangerName(Cage)) == true; if (!MarchClose || !cage && p.No?.StartsWith(DangerName(Sleeper)) != true) return p;
+        var k = Known(); var danger = Dangers(k, goal: goal); var moving = new HashSet<Unit>(who); moving.UnionWith(_orders.Keys);
         if (!squad) moving.UnionWith(Players.Where(CanStepAside));
         var way = who.Select(u => Leg(u, goal, via, k, null, moving)).Where(l => l != null).OrderBy(l => l.Cost).FirstOrDefault(); if (way == null) return p;
         int end = way.Path.FindIndex(t => danger[t.x, t.y] != 0) - 1; while (end >= 0 && (Neck(k, way.Path[end].x, way.Path[end].y) || Standing(way.Path[end].x, way.Path[end].y, moving))) end--;
         if (end < 0 || way.Cum[end] < 4 || k.FloorAt(way.Path[end].x) != k.FloorAt(way.U.X)) return p;
         var near = PlanTo(who, way.Path[end], null, squad); if (near.No != null || near.Legs.All(l => l.Path.Count == 0)) return p;
-        near.Goal = way.Path[end]; near.But ??= "SHORT OF THE HOSTILE"; return near;
+        near.Goal = way.Path[end]; near.But ??= cage ? "SHORT OF THE CAPTIVE" : "SHORT OF THE HOSTILE"; return near;
     }
     MarchPlan PlanTo(List<Unit> who, (int x, int y) goal, (int x, int y, int ox, int oy)? via, bool squad)
     {
@@ -415,7 +421,7 @@ public partial class Game
         if (AwakeInSight) return No("HOSTILE IN SIGHT");
         if (squad && Players.Find(q => q.Alive && q.Downed && q.CarriedBy == null) is { } hurt) return No($"{hurt.Name} IS DOWN AND NOBODY CARRIES THEM");
         if (who.Find(u => u.HasStatus(StatusKind.Bleed)) is { } b) return No($"{b.Name} BLEEDS WITH EVERY STEP");
-        var k = Known(); var danger = Dangers(k); var moving = new HashSet<Unit>(who); moving.UnionWith(_orders.Keys);
+        var k = Known(); var danger = Dangers(k, goal: goal); var moving = new HashSet<Unit>(who); moving.UnionWith(_orders.Keys);
         if (danger[goal.x, goal.y] is > 0 and var bad) return No(DangerName(bad));
         var to = k.CostMap(goal.x, goal.y, null, out _, 99999, toward: true);
         Func<int, int, float> own = null;
@@ -451,6 +457,7 @@ public partial class Game
         }
         if (squad && via == null) OneWay(k, danger, moving, p.Legs);
         foreach (var l in p.Legs) MarkTurns(k, l, squad);
+        if (MarchPasses && CaptiveLocked && ToCaptive(goal)) p.But ??= "FREES THE CAPTIVE" + (AssetLoud ? ": LOUD" : "");
         return p;
     }
 
@@ -933,7 +940,7 @@ public partial class Game
             }
             if (j < 0) { _kept |= waits || kept || MarchClear && u.ActionsLeft == 1 && o.Squad; continue; }
             Selected = u; (MoveCost, _cameFrom, _wireCost, _wireFrom, _roundCost) = (cost, from, null, null, null);
-            if (u.IsVip && !o.Squad) _vipSentOn = true;
+            if (u.IsVip && !o.Squad) VipOrdered(l.Path[j].x, l.Path[j].y); else if (u.IsVip) _vipStays = false;
             IssueMove(l.Path[j].x, l.Path[j].y);
             o.Acts = u.ActionsLeft; o.Moved = true; o.Left -= l.Cum[j];
             if (_anims.Count > 0) return true;
