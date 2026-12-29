@@ -114,7 +114,7 @@ public static partial class View3D
         {
             if (shown.Contains(pod)) continue;
             var from = new List<(int x, int y)>();
-            foreach (var (u, s) in _seen) if (u.PodId == pod && s.Alert == AlertLevel.Alert && Vision.Stamp - s.Turn <= BeliefShown) from.Add((s.X, s.Y));
+            foreach (var (u, s) in _seen) if (u.PodId == pod && u.Mobility > 0 && s.Alert == AlertLevel.Alert && Vision.Stamp - s.Turn <= BeliefShown) from.Add((s.X, s.Y));
             // a soldier still standing there is no news
             if (from.Count > 0 && !g.Players.Exists(p => p.Alive && Util.ChebyDist(p.X, p.Y, at.x, at.y) <= 1))
                 l.Add(new Suspicion { X = at.x, Y = at.y, Label = "THEY WILL SEARCH HERE", From = from });

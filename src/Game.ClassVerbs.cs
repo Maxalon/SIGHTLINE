@@ -132,7 +132,7 @@ public partial class Game
             Do = (g, u, x, y) => g.IssueDigIn(u),
             Radius = (g, u) => 1,
             Marks = (g, u, x, y) => new[] { (u, "-2 DAMAGE") }.Concat(g.Players.Where(p => p != u && p.Alive && !p.Downed && g.Grid.Near(u.X, u.Y, p.X, p.Y, 1)).Select(p => (p, "COVERED"))),
-            Hint = (g, u) => "DIG IN: [7] again or click. You watch; the green square is low cover until you move.",
+            Hint = (g, u) => "DIG IN: [7] again or click. Ends the turn watching; the green square is low cover.",
         },
         new()
         {
@@ -150,7 +150,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.ScanPulse),
             Do = (g, u, x, y) => g.IssueScan(u),
             Marks = (g, u, x, y) => g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= ScanReach).Select(e => (e, e.OnOverwatch ? "WATCH BROKEN" : $"+{Combat.ScanAim} AIM")),
-            Hint = (g, u) => $"SCAN PULSE: [7] or click. Hostiles inside the ring show for 2 turns. Loud: patrols come.",
+            Hint = (g, u) => $"SCAN PULSE: [7] again or click. Hostiles in the ring show for 2 turns. Loud: patrols come.",
         },
         new()
         {
@@ -187,7 +187,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.FinalFireOk(u),
             Do = (g, u, x, y) => g.IssueFinalFire(u),
             Marks = (g, u, x, y) => new[] { (u, $"{u.Weapon.Clip} SHOTS, ALL ROUND") }.Concat(g.SeenFoes.Where(e => Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && g.Grid.CanSee(u.X, u.Y, e.X, e.Y)).Select(e => (e, "IF IT MOVES"))),
-            Hint = (g, u) => "FINAL FIRE: [8] again or click. Reloads, then fires at every tile moved in sight.",
+            Hint = (g, u) => $"FINAL FIRE: [8] again or click. Reloads, shoots movers within {u.Weapon.MaxRange:0.#} tiles. Ends the turn.",
         },
         new()
         {

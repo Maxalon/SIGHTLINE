@@ -8401,6 +8401,7 @@ public partial class Game
         new ScreenCase("SETTINGS-INTRO-ARMED", g => { g.Paused = true; g.QuitArmed = true; }),
         new ScreenCase("SETTINGS-SHOP",        g => { g.DebugShop(); g.Paused = true; }),
         new ScreenCase("SETTINGS-SHOP-ARMED",  g => { g.DebugShop(); g.Paused = true; g.QuitArmed = true; }),
+        new ScreenCase("PAUSE-ABANDON-ARMED",  g => { g.StartMission(1); g.Paused = true; g.AbandonArmed = true; }),
         new ScreenCase("PAUSE-ARMED",          g => { g.StartMission(1); g.Paused = true; g.QuitArmed = true; }),
         new ScreenCase("TOOLTIP-AIM",  g => { g.StartMission(1); g.DebugTooltip(false); }),
         // the hover that has no shot to weigh: the identity card (the odds card is the same on hover and on aim)
@@ -9018,6 +9019,16 @@ public partial class Game
                     ArmedFits(g, "mission-" + tag);
                     if (mode != GameMode.Campaign && g.QuitWarning == fight) fails.Add("mission-" + tag + ":armedSentenceClaimsACheckpoint");
                 }
+                // ABANDON asks once, says what it costs, and forgets the question when anything else is pressed
+                foreach (var (mode, tag) in new[] { (GameMode.Campaign, "campaign"), (GameMode.Endless, "endless"), (GameMode.Skirmish, "skirmish") })
+                {
+                    g.Mode = mode; g.DailyMode = false; g.Phase = Phase.PlayerTurn; g.Paused = true;
+                    g.ActPause("abandon"); if (g.Phase != Phase.PlayerTurn || !g.AbandonArmed || g.AbandonWarning == null) fails.Add($"{tag}:oneClickAbandons");
+                    Frame(g); g.ActPause(null); if (g.AbandonArmed) fails.Add($"{tag}:clickOnNothingKeepsAbandonArmed");
+                    g.ActPause("abandon"); g.ActPause("quit"); if (g.AbandonArmed) fails.Add($"{tag}:quitKeepsAbandonArmed"); g.QuitArmed = false;
+                    g.ActPause("abandon"); g.Paused = false; g.Paused = true; if (g.AbandonArmed) fails.Add($"{tag}:closingKeepsAbandonArmed");
+                }
+                g.Mode = GameMode.Campaign; g.ActPause("abandon"); g.ActPause("abandon"); if (g.Phase != Phase.Lose) fails.Add("campaign:secondClickDoesNotAbandon");
                 g.Mode = GameMode.Campaign; g.DailyMode = false; g.Paused = false;
             }
 

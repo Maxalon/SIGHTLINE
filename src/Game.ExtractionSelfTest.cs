@@ -96,7 +96,9 @@ public partial class Game
                 int squadBefore = mustKeep.Count + 1;
                 if (!g.CanCallEvac) fails.Add("(C) CALL EVAC unavailable with a soldier aboard");
                 if (!g.LeftIfCalled.SequenceEqual(new[] { outside })) fails.Add("(C) the button counts others than the one it leaves behind");
-                g.DoCallEvac();
+                g.AskCallEvac(); if (!outside.Alive || !g.CallArmed) fails.Add("(C) one press of CALL EVAC leaves somebody to die unasked");
+                g.ClearModes(); if (g.CallArmed) fails.Add("(C) the question outlives a change of mind"); g.AskCallEvac();
+                g.AskCallEvac();
                 if (outside.Alive) fails.Add("(C) the soldier outside the zone survived the CALL — it must be left behind");
                 if (g.LeftBehindLastMission != 1) fails.Add($"(C) left-behind count {g.LeftBehindLastMission}, want 1");
                 if (g.Phase == Phase.PlayerTurn || g.Phase == Phase.Lose) fails.Add($"(C) CALL EVAC did not win the mission ({g.Phase})");

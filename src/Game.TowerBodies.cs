@@ -54,6 +54,8 @@ public partial class Game
         }
         _wireNews |= news && FogOfMove;
     }
+    /// The squad has watched the doorman die: his wires are dead with him, whichever floor their ends are on.
+    void WiresFall(Unit e) { if (e.Cls == "DOORMAN" && _wiresKnown.RemoveWhere(w => WireOn(w.x, w.y, w.ox, w.oy) == null) > 0) _wireNews |= FogOfMove; }
     /// The move range on show is out of date. NoteWires is called while a frame is drawn, and the range must not change under
     /// a path that is being drawn: the next update makes it afresh (UpdateHoverAndAim).
     bool _wireNews;

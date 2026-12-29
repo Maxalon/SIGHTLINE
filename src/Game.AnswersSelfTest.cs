@@ -108,6 +108,13 @@ public partial class Game
             Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5); Vision.Enabled = true; Vision.Refresh(g.Grid, g.Players); Vision.Contacts.Clear();
             for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) Vision.Tile[x, y] = x >= 10 ? Vision.Unseen : Vision.Visible;
             string dark = g.AnswerLine(m); med.X = 16; Must(dark == g.AnswerLine(m) && dark.Contains("may"), "the card says where a hidden medic is"); m.X = 12; Must(!g.MeetAnswer(), "a banner for a pod in the fog"); Vision.Enabled = false;
+            foreach (var (kind, lead, rest, up, down) in new[] { (AnswerKind.Nest, "SNIPER", "GRUNT", "its sniper locks on", "its sniper is down"), (AnswerKind.Wall, "SHIELD", "GRUNT", "shield", "its shield is down"), (AnswerKind.Battery, "SPOTTER", "BOMBARD", "shells those", "its spotter is down"), (AnswerKind.Battery, "BOMBARD", "SPOTTER", "sees for the gun", "its gun is down"), (AnswerKind.Battery, "BOMBARD", "GRUNT", "kill the spotter", "its gun is down"), (AnswerKind.Aid, "MEDIC", "BRUISER", "medic", "its medic is down") })
+            {
+                Scene(); var head = Foe(lead, kind, 12, 5); m = Foe(rest, kind, 11, 8); string alive = g.AnswerLine(m);
+                Vision.Enabled = true; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) Vision.Tile[x, y] = Vision.Unseen; Vision.Contacts.Clear(); g._fellSeen.Clear();
+                string hidden = g.AnswerLine(m); head.Alive = false; string unseen = g.AnswerLine(m); g._fellSeen.Add(head); string fell = g.AnswerLine(m); Vision.Enabled = false; g._fellSeen.Clear();
+                Must(alive.Contains(up) && fell.Contains(down) && unseen == hidden, $"{kind} {rest}: with its {lead} '{alive}', dead unseen '{unseen}', seen to die '{fell}'");
+            }
             // ── the map ──
             var seen = new Dictionary<AnswerKind, int>(); int same = 0, edges = 0;
             for (int seed = 1; seed <= 60; seed++)

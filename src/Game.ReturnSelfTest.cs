@@ -98,7 +98,8 @@ public partial class Game
                 g.Learn(1, man, 5, 5); man.X = 2; man.Y = 9; man.SyncPos(); set?.Invoke(); g.BannerText = null;
                 g.Rally(); Is(!idle[0].Active && g.BannerText == null, $"rally, {name}: they come before anybody was told"); g._turnCount++; g.SayRally();
                 Is((g.BannerText == title) == comes, $"rally, {name}: the banner says '{g.BannerText}'"); Is(!idle[0].Active && g.PodExpects(2) == null, $"rally, {name}: told already as the squad's turn begins");
-                between?.Invoke(); g.Rally(); Is(idle[0].Active == comes, $"rally, {name}: comes {idle[0].Active}");
+                g.Phase = Phase.PlayerTurn; g.BannerText = null; Is((g.RallyHud != null) == comes, $"rally, {name}: with the banner gone the top bar says '{g.RallyHud?.say}'");
+                between?.Invoke(); g.Rally(); Is(g.RallyHud == null, $"rally, {name}: the top bar still says it once they come"); Is(idle[0].Active == comes, $"rally, {name}: comes {idle[0].Active}");
                 if (comes) Is(g.PodExpects(2) == (5, 5), $"rally, {name}: goes to {g.PodExpects(2)}, not to where they were seen");
                 g.BannerText = null; g.SayRally(); Is(g.BannerText == null, $"rally, {name}: said twice");
             }

@@ -38,6 +38,8 @@ public partial class Game
             g._noteFoe = e; g.StopMarch("HOSTILE IN SIGHT"); e.Alert = AlertLevel.Alert;
             if (g.MarchNote?.Contains("HOSTILE IN SIGHT") != true) bad.Add($"(g) glimpse: in sight, and it says '{g.MarchNote}'");
             foreach (var t in dark) { Put(t); if (!Vision.Shows(e)) break; } string s = g.MarchNote; if (Vision.Shows(e) || s?.Contains("OUT OF SIGHT AGAIN") != true || s.Contains("HOSTILE IN SIGHT")) bad.Add($"(g) glimpse: gone, beside {g.FoeCountHud}, and it says '{s}'");
+            Put(near); g._fellSeen.Clear(); e.Alive = false; if (g.MarchNote == null) bad.Add("(g) glimpse: dead unseen, and the note tells it by going");
+            e.Alive = true; g.KillUnit(e); if (g.MarchNote != null) bad.Add($"(g) glimpse: seen to die, and it says '{g.MarchNote}'");
             g.Note("SOMETHING ELSE", false); if (g.MarchNote != "SOMETHING ELSE") bad.Add($"(g) glimpse: an old one covers a new note: '{g.MarchNote}'");
         }
         // ── (l) who is in the way: not the first mate on the walk, who can be walked round, but the one who fills the only gap

@@ -82,11 +82,37 @@ public partial class Game
     /// What stops any verb: hands, actions, cooldown.
     string WhyNoHand(Unit u, int cd) => u.Downed ? $"{u.Name} IS DOWN" : u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : u.Carrying != null ? WhyNoAttack(u) : cd > 0 ? $"READY IN {cd} TURN{(cd == 1 ? "" : "S")}" : null;
 
+    // ── the objective's own verb: HACK, PLANT, CUT, GRAB ──
+    /// The places it is done at that still wait for it. The squad has known them since the briefing.
+    IEnumerable<(int x, int y)> WorkSites => HasTerminal ? HackProgress < HackRequired ? new[] { Terminal } : Array.Empty<(int, int)>()
+        : HasSabotage ? SabotageSites.Where((s, i) => !SabotageBlown.Contains(i)) : LootOnGround ? new[] { LootTile } : Array.Empty<(int, int)>();
+    IEnumerable<Unit> Workers(int x, int y) => Players.Where(p => p.Alive && !p.Downed && p.CarriedBy == null && !p.IsVip && Grid.Near(p.X, p.Y, x, y, 1));
+    /// Somebody stands at one, whoever is selected: the button is there, dark if need be, and says what is missing.
+    public bool WorkAtHand => WorkSites.Any(s => Workers(s.x, s.y).Any());
+    /// Who could do it at that place now, the selected soldier first.
+    public Unit WorkerAt(int x, int y) => Workers(x, y).Where(CanHack).OrderBy(p => p == Selected ? 0 : 1).FirstOrDefault();
+    /// What the sign on that place says: who can, with which key, or what is missing.
+    public string WorkNote(int x, int y, string verb) => HasTerminal && HackedThisTurn ? "AGAIN NEXT TURN"
+        : WorkerAt(x, y) is { } p ? p == Selected ? $"{verb} [H]" : $"{p.Name} CAN {verb}"
+        : Workers(x, y).Any() ? $"{verb} [H] NEXT TURN" : $"{verb} [H] FROM BESIDE IT";
+    /// Why [H] does nothing for `u`. Null: it does, or the mission has no use for it.
+    public string WhyNoHack(Unit u)
+    {
+        if (u == null || !HasHackAction || CanHack(u)) return null;
+        if (HasLoot && Carrier != null) return u == Carrier ? u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : "NOBODY BESIDE YOU TO PASS IT TO" : $"{Carrier.Name} HAS THE DRIVE";
+        var left = WorkSites.ToList(); if (left.Count == 0) return "DONE ALREADY";
+        if (HasTerminal && HackedThisTurn) return "ONE HACK A TURN: AGAIN NEXT TURN";
+        if (left.Any(s => Workers(s.x, s.y).Contains(u))) return "NO ACTIONS LEFT";
+        if (left.Select(s => WorkerAt(s.x, s.y)).FirstOrDefault(p => p != null) is { } able) return $"{able.Name} STANDS BESIDE IT: PICK THEM";
+        return "STAND BESIDE " + (HasTerminal ? "THE TERMINAL" : HasLoot ? "THE DRIVE" : RelayStage || RelayLit ? "A RELAY" : "A CHARGE SITE");
+    }
+
     /// Why a grey button of the bar does nothing.
     public string WhyNoButton(string id, Unit u)
     {
         if (u == null) return null;
         if (id == "stabilize") return WhyNoTend(u);
+        if (id == "hack") return WhyNoHack(u);
         if (id == "callevac") return ExtractionLive ? WhyNoCall() : null;
         if (id != "ability") return Array.Find(TargetVerbs, v => v.Slot == id && (v.Up == UpId.None || v.Up == u.Verb2 || v.Up == u.Capstone)) is { } row && !VerbCut(id) ? WhyNoArm(row, u) : null;
         if (CanAbility(u)) return null;

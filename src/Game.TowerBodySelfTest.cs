@@ -65,6 +65,15 @@ public partial class Game
                     if (over != g.ThroughWire(x, y)) { fail($"{at}: ({x},{y}) says {(over ? "nothing of the wire on" : "there is a wire on")} its way"); x = gr.AW; break; }
                     if (over) thru++; else if (gr.FloorAt(x) != gr.FloorAt(u.X)) round++;
                 }
+                // killed out of sight of either end: the squad knows it only when it has watched
+                foreach (bool saw in new[] { false, true })
+                {
+                    for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++) Vision.Tile[x, y] = Vision.Unseen;
+                    d.Alive = true; d.Hp = 5; if (saw) Vision.Contacts.Add(d); g.KillUnit(d); g._anims.Clear();
+                    if (g.WiresKnown.Count != (saw ? 0 : 1)) fail($"{at}: he died {(saw ? "in front of them and the sign still hangs" : "unseen and the sign is gone")}");
+                    Vision.Contacts.Clear(); g._fellSeen.Clear();
+                }
+                g._wiresKnown.Add(w); d.Alive = true; d.Hp = d.MaxHp;
                 g._wireNews = false; var range = g.MoveCost; d.Alive = false; for (int y = 0; y < gr.H; y++) Vision.Tile[w.x, y] = Vision.Visible;
                 g.NoteWires(); if (g.WiresKnown.Count > 0) fail($"{at}: he is dead, his way is in sight, and the sign still hangs");
                 if (g.MoveCost != range || !g._wireNews) fail($"{at}: the move range changes under a frame that is being drawn");
