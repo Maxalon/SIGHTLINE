@@ -30,9 +30,9 @@ needed on the target machine. It runs natively on Linux, macOS and Windows.
 - **Hunker** trades your turn for extra defence and crit immunity.
 - **Grenades** lob over cover for guaranteed AoE damage and blow apart low cover —
   but they hit your own soldiers too, so mind the blast.
-- **Hostiles lurk in pods**: a group stays dormant (shown dimmed, marked `?`)
+- **Hostiles stand in groups**: one stays dormant (shown dimmed, marked `?`)
   until a soldier spots it, then it wakes and scrambles to cover. Scouting ahead
-  is a real risk — push too far and you can wake two pods at once.
+  is a real risk — push too far and you can wake two groups at once.
 - Clear all hostiles to win the mission; lose a mission if the whole squad falls.
 
 ### The campaign (run-to-run loop)

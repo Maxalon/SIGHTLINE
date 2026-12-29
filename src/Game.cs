@@ -454,7 +454,7 @@ public partial class Game
     }
     public string ShopDescAt(int item)
     {
-        if (IsPrepItem(item)) return PrepSure ? PrepDescFor(PrepFactionOffered).Replace("IF you pick a ", "The next mission is ").Replace(" mission next:", ":") : PrepDescFor(PrepFactionOffered);
+        if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered, _run.NextNodes().Count(n => n.Faction == PrepFactionOffered), _run.NextNodes().Count);
         if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
         if (Gear.Slots && item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
@@ -469,13 +469,14 @@ public partial class Game
     /// Every way on leads to that faction, as the last one does.
     bool PrepSure => _run?.NextNodes() is { Count: > 0 } next && next.All(n => n.Faction != Faction.None && n.Faction == PrepFactionOffered);
 
-    public static string PrepDescFor(Faction f) => f switch
-    {
-        Faction.Syndicate => "IF you pick a SYNDICATE mission next: they cannot see over low cover.",
-        Faction.Legion    => "IF you pick a LEGION mission next: the squad takes -1 damage a hit.",
-        Faction.Wardens   => "IF you pick a WARDENS mission next: they lose their long-range aim.",
-        _ => "No faction telegraphed on the next mission.",
-    };
+    /// `on` of the `ways` missions the map offers next are held by them. The map comes after the shop, so the card says it.
+    public static string PrepDescFor(Faction f, int on, int ways) => f == Faction.None ? "No faction telegraphed on the next mission."
+        : (on >= ways ? $"The next mission is {Run.FactionName(f)}: " : $"{on} of {ways} ways on {(on == 1 ? "is" : "are")} {Run.FactionName(f)}: ") + f switch
+        {
+            Faction.Syndicate => "they cannot see over low cover.",
+            Faction.Legion    => $"every hit does {Combat.PrepLegionArmor} damage less.",
+            _                 => "they lose their long-range aim.",
+        };
 
     // mission objective
     public Objective Objective;
@@ -3705,7 +3706,7 @@ public partial class Game
         var ldr = mates.FirstOrDefault(m => m.Active) ?? mates[0];
         Fx.PopText(ldr.Pos + new Vector2(0, -34), "BROKEN", Pal.Good, 20f);
         Fx.Flash(ldr.Pos, Pal.Good, 26f, 0.2f, 0.5f);
-        ShowBanner(LastOne(ldr) ? "THE LAST ONE COMES FOR YOU" : "POD ROUTED", false);
+        ShowBanner(LastOne(ldr) ? "THE LAST ONE COMES FOR YOU" : "GROUP ROUTED", false);
         // C1 VOICE: whoever is standing closest to the break calls it. Once per mission.
         Bark(Voice.Beat.PodRout, NearestSoldierTo(ldr));
     }
@@ -5010,7 +5011,7 @@ public partial class Game
                     // SetPodSuspicious's CONTACT? banner must not mask the wake itself — restore
                     // the CONTACT! banner and hang the link telegraph under it as the sub-line.
                     BannerText = "CONTACT!"; BannerEnemy = true; BannerMax = BannerTimer = 1.0f;
-                    BannerSub = "a nearby pod is moving to the sound";
+                    BannerSub = "a group nearby is moving to the sound";
                 }
             }
         }
@@ -8688,7 +8689,7 @@ public partial class Game
         {
             var f = PrepFactionOffered;
             _run.PrepFaction = f;   // consumed at the next SetupMission (one mission only)
-            _run.Report.Add($"COUNTER-PREP staged: {PrepDescFor(f)}");
+            _run.Report.Add($"COUNTER-PREP staged: {ShopDescAt(item)}");
             _run.Intel -= ShopCost[item];
             Stats.RecordIntel(-ShopCost[item]);   // FUL-13 intel cash-flow
             Stats.RecordPurchase("COUNTER-PREP");

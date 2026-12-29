@@ -252,7 +252,7 @@ public static class Voice
             "No standing colours. Deserters, contractors and whatever the last three wars left behind, fighting for " +
             "the ground they are standing on.\n" +
             "FIELD RULE: none. A mixed force carries no faction warp — what you see on the board is what it does.\n" +
-            "COUNTER: read the pods and fight the units, not the banner.",
+            "COUNTER: read the groups and fight the units, not the banner.",
     };
 
     // ─────────────────────────────────────────────────────────────────────────────────────
@@ -877,7 +877,12 @@ public static class Voice
                 }
                 foreach (var d in Game.ShopDesc) Body("SHOP body", d, Hud.ShopBodyWidth, Hud.CardBodyRows);
                 foreach (Faction fc in Enum.GetValues(typeof(Faction)))
-                    Body("SHOP prep body", Game.PrepDescFor(fc), Hud.ShopBodyWidth, Hud.CardBodyRows);
+                    for (int on = 1; on <= 3; on++)
+                    {
+                        string prep = Game.PrepDescFor(fc, on, 3); Body("SHOP prep body", prep, Hud.ShopBodyWidth, Hud.CardBodyRows);
+                        Chk(fc == Faction.None || prep.Contains(Run.FactionName(fc)) && (on == 3 || prep.Contains($"{on} of 3")), $"SHOP prep body does not say how many ways on it is for: {prep}");
+                        Chk(Hud.WrapCount(prep, Hud.CardBodySize, Hud.ShopBodyWidth) <= Hud.CardBodyRows, $"SHOP prep body {tag} is printed small: {prep}");
+                    }
                 foreach (var u in MetaProg.AllUnlocks)
                     Body("WARROOM unlock body", MetaProg.UnlockDesc(u), Hud.WarUnlockBodyWidth, Hud.CardBodyRows);
                 foreach (var a in MetaProg.All)

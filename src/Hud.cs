@@ -2633,14 +2633,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (g.Grid.IsSmoke(d.X, d.Y))                     flags.Add(("SMOKED", "sight only", Pal.TxtDim));
 
             // SIGNAL W8 — pod-morale telegraph: the hovered foe's pod is ONE KILL from the rout
-            // threshold. "POD alive/orig | NEXT KILL ROUTS" makes the breaking kill a PLAN; if a
+            // threshold. "GROUP alive/orig | NEXT KILL ROUTS" makes the breaking kill a PLAN; if a
             // WARBRINGER's banner holds this member, say THAT instead (the mark must never lie —
             // and the line points the player at the counter: the banner).
             if (d.Team == Team.Enemy && g.PodAtWaverPoint(d))
             {
                 var (alive, orig) = g.PodStrength(d.PodId);
-                if (g.BannerNear(d)) flags.Add(($"POD {alive}/{orig}", "HELD BY BANNER", Pal.Foe));
-                else                 flags.Add(($"POD {alive}/{orig}", "NEXT KILL ROUTS", Pal.Suspect));
+                if (g.BannerNear(d)) flags.Add(($"GROUP {alive}/{orig}", "HELD BY BANNER", Pal.Foe));
+                else                 flags.Add(($"GROUP {alive}/{orig}", "NEXT KILL ROUTS", Pal.Suspect));
             }
         }
 
@@ -2906,7 +2906,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (!string.IsNullOrEmpty(c.WorstCls))
         {
             string nm = string.IsNullOrEmpty(c.WorstName) ? Codex.NameFor(c.WorstCls) : c.WorstName;
-            lines.Add((nm == c.WorstCls ? $"worst gun: {c.WorstCls}" : $"worst gun: {nm} — {c.WorstCls}", Pal.TxtDim));
+            lines.Add((nm == c.WorstCls || c.WorstCls == "ELITE" && !string.IsNullOrEmpty(c.WorstName) ? $"worst gun: {nm}" : $"worst gun: {nm} — {c.WorstCls}", Pal.TxtDim));
         }
         if (c.Watched)
             lines.Add((here ? "OVERWATCH LANE — you are standing in a reaction lane"
