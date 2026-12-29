@@ -130,7 +130,7 @@ public partial class Game
                 // shooter's break narrows the pod wake exactly like the interactive path.
                 var (ambTgt, ambVal) = BestShotFrom(u, u.X, u.Y);
                 if (ambTgt != null && ambVal >= 8f)
-                { BreakConcealment(u, ambTgt, u.HasMod(WeaponMod.Suppressor)); return; }
+                { SpringAmbush(u, ambTgt); return; }
                 if (forced) { BreakConcealment(); return; }
                 // creep into a better firing position before tipping our hand; hold if none.
                 if (SmartApproach(u)) return;
@@ -147,7 +147,8 @@ public partial class Game
             if (forced || _smartConcealTurns >= 30)
             {
                 var breaker = BestSquadAmbushUnit() ?? u;
-                Selected = breaker; BreakConcealment(breaker); return;
+                if (BlowFirst && BestShotFrom(breaker, breaker.X, breaker.Y).tgt is { } at) SpringAmbush(breaker, at); else { Selected = breaker; BreakConcealment(breaker); }
+                return;
             }
             if (SmartConcealedRace(u)) return;     // move the VIP/squad toward the goal, hidden
             DoHunker(); return;
@@ -1323,6 +1324,7 @@ public partial class Game
                 if (foes > best) { best = foes; bx = x; by = y; }
             }
         if (best < 2) return false;
+        using var _b = Blow();
         if (SquadConcealed) BreakConcealment(u);
         u.Ammo--; u.ActionsLeft = 0;
         u.Steady = false; u.FiredFromConcealment = false;
@@ -2030,7 +2032,7 @@ public partial class Game
             // W10 SUPPRESSOR: thread the ambush target through (like SmartStep's site) so the
             // suppressed-wake narrowing is uniform across BOTH harness policies.
             var ambush = u.Ammo > 0 ? FirstTargetFor(u) : null;
-            if (ambush != null) { BreakConcealment(u, ambush, u.HasMod(WeaponMod.Suppressor)); return; }
+            if (ambush != null) { SpringAmbush(u, ambush); return; }
             if (Players.Any(p => p.Alive && Enemies.Any(e => e.Alive
                     && Util.TileDist(p.X, p.Y, e.X, e.Y) <= AlertRange + 1))) { BreakConcealment(); return; }
         }

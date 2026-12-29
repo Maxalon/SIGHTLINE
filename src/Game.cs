@@ -1336,7 +1336,6 @@ public partial class Game
     }
 
     // optional secondary objective (3.9): a per-mission bonus goal worth extra intel
-    public const int SwiftTurns = 7;
     public const int SecondaryIntel = 12;
     public SecondaryKind Secondary;
     public bool SecondaryFailed;     // a soldier was lost (fails NO LOSSES)
@@ -2650,6 +2649,7 @@ public partial class Game
         //   not just fail TUTTEST, it breaks the lesson for a real player.
         if (Mode != GameMode.Training && !Grid.AnyRift)
             Mission.StampBuildings(Grid, Players, Enemies);
+        ReckonSwift();
 
         // P70: a new mission starts with nothing scanned. Without this the scan memory carried over
         // from the previous mission whenever the two boards were the same size.
@@ -5285,33 +5285,13 @@ public partial class Game
         if (podId >= 0) _garrison.Add(podId);
         // shot on its beat: it goes no further on it, and scatters from where it stands
         if (WatchWakes && Phase == Phase.EnemyTurn) _anims.RemoveAll(a => a != ActiveAnim && a is MoveStepAnim { Unit: { Active: false } u } && u.PodId == podId && u.Team == Team.Enemy);
-        var claimed = new HashSet<(int x, int y)>();
-        var lastDest = new Dictionary<Unit, (int x, int y)>();
-        foreach (var a in _anims)
-            if (a is MoveStepAnim ms && ms.Unit != null && ms.Unit.Alive) lastDest[ms.Unit] = (ms.Tx, ms.Ty);
-        foreach (var kv in lastDest) claimed.Add(kv.Value);
+        var claimed = ClaimedTiles();
         foreach (var e in Enemies)
         {
             if (!e.Alive || e.Active || e.PodId != podId) continue;
             e.Alert = AlertLevel.Alert;
             any = true;
-            // free scatter toward cover/line of fire (move only, no shot); 4.2 caps it to a
-            // SINGLE move — no free dash on reveal (an immobile turret gets none).
-            var plan = Ai.Anchors(e) ? new EnemyPlan() : PlanKnown(e, claimed);      // the shield and the medic stand, the others come to them
-            int cap = Math.Max(0, e.Mobility) * 2, spent = 0, lx = e.X, ly = e.Y;
-            var scatter = new List<(int x, int y)>();
-            foreach (var (px, py) in StopShort(e, plan.Path, claimed))
-            {
-                int step = (px != lx && py != ly) ? 3 : 2;   // diag costs 3, ortho 2 (matches CostMap)
-                if (spent + step > cap) break;
-                spent += step; lx = px; ly = py;
-                scatter.Add((px, py));
-            }
-            EnqueuePath(e, scatter, Team.Enemy);
-            // claim where this member actually LANDS — after the move cap truncates the plan,
-            // which can be short of plan.Path's end (or nowhere at all, in which case its
-            // current tile is already covered by IsOccupiedByOther).
-            if (lx != e.X || ly != e.Y) claimed.Add((lx, ly));
+            if (BlowFirst && _blows > 0) _startled.Add(e); else RunForCover(e, claimed);
         }
         if (any)
         {
@@ -5355,6 +5335,27 @@ public partial class Game
                 }
             }
         }
+    }
+
+    void RunForCover(Unit e, HashSet<(int x, int y)> claimed)
+    {
+        // free scatter toward cover/line of fire (move only, no shot); 4.2 caps it to a
+        // SINGLE move — no free dash on reveal (an immobile turret gets none).
+        var plan = Ai.Anchors(e) ? new EnemyPlan() : PlanKnown(e, claimed);      // the shield and the medic stand, the others come to them
+        int cap = Math.Max(0, e.Mobility) * 2, spent = 0, lx = e.X, ly = e.Y;
+        var scatter = new List<(int x, int y)>();
+        foreach (var (px, py) in StopShort(e, plan.Path, claimed))
+        {
+            int step = (px != lx && py != ly) ? 3 : 2;   // diag costs 3, ortho 2 (matches CostMap)
+            if (spent + step > cap) break;
+            spent += step; lx = px; ly = py;
+            scatter.Add((px, py));
+        }
+        EnqueuePath(e, scatter, Team.Enemy);
+        // claim where this member actually LANDS — after the move cap truncates the plan,
+        // which can be short of plan.Path's end (or nowhere at all, in which case its
+        // current tile is already covered by IsOccupiedByOther).
+        if (lx != e.X || ly != e.Y) claimed.Add((lx, ly));
     }
 
     /// 4.4: break squad concealment. The first aggressive action (or stepping too close)
@@ -5880,8 +5881,9 @@ public partial class Game
             Grid.IsFloor(hx, hy) && MoveCost[hx, hy] > 0)
         {
             if (Inp.GetTime() < _noShotUntil) { _noShotUntil = 0; return; }
-            if (Selected.IsVip) _vipSentOn = true;
+            if (Selected.IsVip && !LeashHold) _vipSentOn = true;
             if (MoveRefusal(hx, hy) is { } no) { Refuse(no); return; }
+            if (Selected.IsVip) VipOrdered(hx, hy);
             IssueMove(hx, hy);
         }
         else Refuse(MoveRefusal(hx, hy));
@@ -6340,7 +6342,7 @@ public partial class Game
 
     void IssueGrenade(int tx, int ty)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!CanThrowFrag(Selected)) return;
         if (Util.TileDist(Selected.X, Selected.Y, tx, ty) > GrenadeRange || !Grid.ThrowOpen(Selected.X, Selected.Y, tx, ty)) return;
         if (SquadConcealed) BreakConcealment(Selected);  // 4.4: a thrown grenade breaks stealth
@@ -6366,7 +6368,7 @@ public partial class Game
 
     void IssueItem(int tx, int ty)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         var u = Selected;
         if (!CanUseItem(u)) return;
         if (Util.TileDist(u.X, u.Y, tx, ty) > ItemRange || !ItemTargetOk(u, tx, ty) || !Grid.ThrowOpen(u.X, u.Y, tx, ty)) return;
@@ -6436,7 +6438,7 @@ public partial class Game
     /// when the foe dies. Pinning a foe is aggression -> breaks concealment + wakes its pod.
     void IssueMark(Unit u, Unit target)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!MarkTargetOk(u, target)) { ClearModes(); return; }
         if (SquadConcealed) BreakConcealment(u);   // calling out a target gives the squad away
         target.Marked = true;
@@ -6498,7 +6500,7 @@ public partial class Game
     /// budget (shared with SHOVE) so a soldier can't loop reposition verbs.
     void IssueGrapple(Unit u, Unit target)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!GrappleTargetOk(u, target)) { ClearModes(); return; }
         // direction the target MOVES = toward the assault (one tile closer)
         var (dx, dy) = GrappleDir(u, target);
@@ -6527,7 +6529,7 @@ public partial class Game
     /// (blocked -> small damage + stagger) when it becomes the active anim.
     void IssueShove(Unit u, Unit target)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!ShoveTargetOk(u, target)) { ClearModes(); return; }
         int dx = Util.Dir(u.X, target.X), dy = Math.Sign(target.Y - u.Y);
         u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);   // 1 action; never ends the turn
@@ -6722,7 +6724,7 @@ public partial class Game
 
     void IssueShoot(Unit target)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (Selected == null || !Selected.CanAct || Selected.Ammo <= 0) return;
         if (!CanTarget(Selected, target)) return;
         // 4.4: the ambush shot springs the trap. W10 SUPPRESSOR: thread the shot's target through —
@@ -6774,7 +6776,7 @@ public partial class Game
     /// Mirrors IssueShoot's action-cost model (RUN&GUN / SNAP / aimed-ends-turn) so it's a real shot.
     void IssueShootBarrel(int bx, int by)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!CanShootBarrel(Selected, bx, by)) return;
         if (SquadConcealed) BreakConcealment(Selected);   // shooting a barrel is going loud
         GoLoud(Selected, bx, by);
@@ -6967,6 +6969,7 @@ public partial class Game
         Selected.ActionsLeft = 0;
         Stats.RecordAction("HUNKER");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "HUNKERED", Pal.Good, 18f);
+        if (Selected == Vip && LeashHold && !AutoPlay) VipOrdered(Vip.X, Vip.Y);
         Audio.Play("hunker");
         AimMode = false;
     }
@@ -7289,7 +7292,7 @@ public partial class Game
     /// Suppressing fire is aggression -> breaks concealment + wakes the painted pod.
     void IssuePin(Unit u, Unit target)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!PinTargetOk(u, target)) { ClearModes(); return; }
         if (SquadConcealed) BreakConcealment();   // a suppressing burst gives the squad away (no actor -> no ambush flag)
         u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.Ammo--; u.ActionsLeft = 0; u.OnOverwatch = true;
@@ -7337,7 +7340,7 @@ public partial class Game
 
     void DoAbility()
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         var u = Selected;
         if (!CanAbility(u)) { SayNo(WhyNoButton("ability", u)); return; }
         _tutAbility = true;   // T1: the drill's ABILITY lesson — counts the three targeting verbs
@@ -7813,6 +7816,7 @@ public partial class Game
         if (EvacZone.Contains((Vip.X, Vip.Y))) return;         // already extracted position — win check handles it
         if (LeashSafe && Vip.Hunkered && !AutoPlay) return;     // told to keep down: it stays
         if (LeashMakesRoom()) return;
+        if (VipKeepsWaiting()) return;
         var fear = LeashSafe ? Afraid(soldiers) : null;
         // The asset FOLLOWS the squad toward evac. The leash anchor is the nearest soldier that is CLOSER to
         // evac than the VIP (the squad's forward element) — following the SPEARHEAD, not a straggler parked

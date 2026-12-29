@@ -61,18 +61,20 @@ public partial class Game
                 Put(g.Vip, 20, 12); int was = g.DistToEvac(20, 12); g.LeashVip(); Drain(g);
                 return g.DistToEvac(g.Vip.X, g.Vip.Y) < was;
             });
-            // the captive sent ahead by hand stays there; without the order it comes back to the squad, and once a soldier is ahead it follows again
+            // the captive sent ahead by hand stays there; without the order it comes back to the squad, also while a soldier is a few tiles ahead, and follows again once they have gone on (Game.Leash.cs)
             {
-                (int x, int y) Leash(bool order, bool passed)
+                (int x, int y) Leash(bool order, int ahead)
                 {
                     var g = Open(Objective.Rescue); g.Enemies[0].Alert = AlertLevel.Unaware; Put(g.Vip, 20, 12); g._turnCount = 3; g.Phase = Phase.PlayerTurn; g.Selected = g.Vip; g.Vip.ActionsLeft = 2; g.RecomputeMoveCost();
                     if (order) { g.BoardAct(24, 12); Drain(g); if ((g.Vip.X, g.Vip.Y) != (24, 12)) fails.Add($"the order did not move the captive: {g.Vip.X},{g.Vip.Y}"); } else Put(g.Vip, 24, 12);
-                    if (passed) Put(g.Players.First(p => !p.IsVip), 30, 12);
+                    if (ahead > 30) { Put(g.Players.First(p => !p.IsVip), 26, 12); g.LeashVip(); Drain(g); g.Vip.ActionsLeft = 2; }      // it goes past, then on
+                    if (ahead > 0) Put(g.Players.First(p => !p.IsVip), ahead, 12);
                     g.LeashVip(); Drain(g); return (g.Vip.X, g.Vip.Y);
                 }
-                if (Leash(true, false) != (24, 12)) fails.Add("the captive undid the player's order");
-                if (Leash(false, false).x >= 24) fails.Add("without an order the captive no longer comes to the squad");
-                if (Leash(true, true).x <= 24) fails.Add("the captive does not follow a soldier who has passed it");
+                if (Leash(true, 0) != (24, 12)) fails.Add("the captive undid the player's order");
+                if (Leash(false, 0).x >= 24) fails.Add("without an order the captive no longer comes to the squad");
+                if (LeashHold && Leash(true, 30) != (24, 12)) fails.Add("the captive undid the order for a soldier a few tiles ahead");
+                if (Leash(true, 37).x <= 24) fails.Add("the captive does not follow a soldier who has passed it and gone on");
             }
             // B: the squad in the front of the zone, the back of it free, somebody on watch far away; then the same watcher near
             bool Slips(int wx, int wy)

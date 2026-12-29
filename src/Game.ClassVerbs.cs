@@ -240,7 +240,7 @@ public partial class Game
 
     void IssueBreach(Unit u, int x, int y)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!BreachOk(u, x, y)) return;
         if (SquadConcealed) BreakConcealment();     // loud, and no shot: nobody gets the ambush bonus
         SpendVerb(u, UpId.Breach, 1);
@@ -335,7 +335,7 @@ public partial class Game
 
     void IssueFlush(Unit u, Unit e)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!FlushOk(u, e)) return;
         if (SquadConcealed) BreakConcealment();
         u.Ammo--; u.FiredThisTurn = true; u.MovedAfterFire = false; u.Steady = false;
@@ -439,7 +439,7 @@ public partial class Game
 
     void IssuePierce(Unit u, Unit e)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!PierceOk(u, e)) { Fx.PopText(u.Pos + new Vector2(0, -60), "GROUND IN THE WAY", Pal.TxtDim, 18f); return; }
         var line = OnLine(u, e.X, e.Y); int tx = e.X, ty = e.Y;
         int mod = OpenFire(u, e, 1);
@@ -500,7 +500,7 @@ public partial class Game
 
     void IssueSweep(Unit u, int dx, int dy)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!VerbReady(u, UpId.Sweep) || u.Ammo < SweepRounds || AttackSpent(u)) return;
         var hit = InSweep(u, dx, dy).Take(SweepShots).ToList();
         if (hit.Count == 0) return;
@@ -653,7 +653,7 @@ public partial class Game
 
     void ScytheShot(Unit u, Unit e, int mod)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!u.Alive || u.Downed || !e.Alive || u.Ammo <= 0 || !Hostile(e) || Warded(e) || Util.ChebyDist(u.X, u.Y, e.X, e.Y) > ScytheReach || !Grid.CanSee(u.X, u.Y, e.X, e.Y)) return;
         OpenFire(u, e, 1);
         var res = Combat.Resolve(Grid, u, e, mod);
@@ -673,7 +673,7 @@ public partial class Game
 
     void IssueCertain(Unit u, Unit e)
     {
-        using var _t = Truth();
+        using var _t = Truth(); using var _b = Blow();
         if (!CertainOk(u, e)) return;
         u.Piercing = true; var odds = Combat.ComputeOdds(Grid, u, e); u.Piercing = false;
         odds.HitChance = odds.CritChance = 100;

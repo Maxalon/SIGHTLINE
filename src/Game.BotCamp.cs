@@ -35,7 +35,7 @@ public partial class Game
             if (at != null && CanTarget(u, at)) { IssueShoot(at); return true; }
         }
         // the ambush by hand: the shot the ordinary bot would open with (SmartStep), and the ordinary bot goes on from there
-        if (CampAmbush && SquadConcealed && BestShotFrom(u, u.X, u.Y) is var (at2, worth) && at2 != null && worth >= 8f) { BreakConcealment(u, at2, u.HasMod(WeaponMod.Suppressor)); return true; }
+        if (CampAmbush && SquadConcealed && BestShotFrom(u, u.X, u.Y) is var (at2, worth) && at2 != null && worth >= 8f) { SpringAmbush(u, at2); return true; }
         PriceApproaches(); if (_approach.Count == 0) return false;
         float Place(int x, int y) => BestWatch(u, x, y, out _, out _) - WExposure * Incoming(u, x, y, false, false, null);
         float here = Place(u.X, u.Y), best = here + 0.5f; (int x, int y)? to = null;

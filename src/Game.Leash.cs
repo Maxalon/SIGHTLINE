@@ -14,10 +14,43 @@ namespace Sightline;
 // soldier it runs, two moves at once; and there, or after waiting for two turns, it comes although nowhere is safe, where they see it least,
 // so that it never strands: alone at the back is no safe place either. A captive told to HUNKER stays where it is.
 // SIGHTLINE_LEASHSAFE=0 restores the old walk.
+//
+// AN ORDER TO IT HOLDS. Moved by hand, or told to HUNKER, it waits there, also when soldiers are nearer to the zone: put behind a crate, it used to walk out on its own a
+// turn later. It follows again once the nearest soldier is more than a move further off than they were at their nearest: the squad has gone on. The badge says which
+// of the two it does. Two things are stronger: a soldier it shuts in (`LeashMakesRoom`), and WHOLE SQUAD, which takes it along. Bots never order it. SIGHTLINE_LEASHHOLD=0.
 public partial class Game
 {
     public static bool LeashSafe = true;
     const int LeashWaits = 2;
+
+    public static bool LeashHold = true;
+    bool _vipStays; int _vipNear;                               // told to wait where it is, and how near the nearest soldier has been since
+    public bool VipWaits => _vipStays && Vip is { Alive: true } && !CaptiveLocked;
+
+    int NearestSoldier(int x, int y)
+    {
+        var way = Grid.CostMap(x, y, null, out _, 99999);
+        return Players.Where(p => p.Alive && !p.IsVip && !p.Downed && way[p.X, p.Y] >= 0).Select(p => way[p.X, p.Y]).DefaultIfEmpty(99999).Min();
+    }
+    /// The player has sent it to (x,y), or told it to keep down there.
+    void VipOrdered(int x, int y)
+    {
+        _vipSentOn = true; if (!LeashHold || AutoPlay || Objective is not (Objective.Rescue or Objective.Escort)) return;
+        if (!_vipStays) Stats.Log(_turnCount, (int)Team.Player, $"{Vip.Name} waits until the squad moves on");
+        _vipStays = true; _vipNear = NearestSoldier(x, y);
+        Fx.PopText(Util.TileCenter(x, y) + new System.Numerics.Vector2(0, -46), "WAITS HERE", Pal.VipGold, 16f);
+    }
+    /// The start of the squad's turn: does it still wait where it was told to?
+    bool VipKeepsWaiting()
+    {
+        if (!_vipStays) return false;
+        if (_orders.TryGetValue(Vip, out var o) && !o.Squad) return true;       // it is on its way on an order of its own
+        int d = NearestSoldier(Vip.X, Vip.Y); if (d <= _vipNear + Vip.MoveBudget) { _vipNear = Math.Min(_vipNear, d); return true; }
+        _vipStays = _vipSentOn = false;
+        Stats.Log(_turnCount, (int)Team.Player, $"{Vip.Name} follows the squad again");
+        Fx.PopText(Vip.Pos + new System.Numerics.Vector2(0, -46), "FOLLOWS AGAIN", Pal.VipGold, 16f);
+        return false;
+    }
 
     int _vipWaits;                                              // turns it has wanted to follow and stayed
     readonly List<(int x, int y)> _vipSaw = new();              // where hostiles stood in sight when the squad's turn ended
