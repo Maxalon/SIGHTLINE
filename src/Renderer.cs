@@ -425,10 +425,16 @@ public static partial class Renderer
                 for (int dy = -Game.SiegeRadius; dy <= Game.SiegeRadius; dy++)
                 {
                     int x = e.ChargeX + dx, y = e.ChargeY + dy;
-                    if (!g.Grid.InBounds(x, y)) continue;
-                    var r = ElevRect(g, x, y);
-                    Raylib.DrawRectangleRec(r, Raylib.Fade(Pal.Foe, 0.16f + 0.12f * pulse));        // pulsing red fill
-                    Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(Pal.Foe, 0.55f + 0.30f * pulse));
+                    bool In(int tx, int ty) => g.Grid.InBounds(tx, ty) && g.Grid.FloorAt(tx) == g.Grid.FloorAt(e.ChargeX) && Math.Abs(tx - e.ChargeX) <= Game.SiegeRadius && Math.Abs(ty - e.ChargeY) <= Game.SiegeRadius;
+                    if (!In(x, y)) continue;
+                    // the ground under it is knocked back first: over the HOLD's green or the stripes of a contested zone the red alone was brown, or not there
+                    var r = ElevRect(g, x, y); var ink = Raylib.Fade(Pal.Foe, 0.75f + 0.25f * pulse);
+                    Raylib.DrawRectangleRec(r, Raylib.Fade(Pal.Bg, 0.72f));
+                    Raylib.DrawRectangleRec(r, Raylib.Fade(Pal.Foe, 0.26f + 0.14f * pulse));
+                    Hatch(r, 2, Raylib.Fade(Pal.Foe, 0.45f));
+                    const float W = 4f;         // one frame round all of it: tiles under fire have none
+                    if (!In(x - 1, y)) Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y, W, r.Height), ink); if (!In(x + 1, y)) Raylib.DrawRectangleRec(new Rectangle(r.X + r.Width - W, r.Y, W, r.Height), ink);
+                    if (!In(x, y - 1)) Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y, r.Width, W), ink); if (!In(x, y + 1)) Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - W, r.Width, W), ink);
                 }
             // a rotating warning triangle at the center (non-color shape cue) + a dashed line gun->zone
             var cc = ElevCenter(g, e.ChargeX, e.ChargeY);

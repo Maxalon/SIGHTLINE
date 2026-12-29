@@ -261,6 +261,13 @@ public static partial class View3D
             float hw = Cfg.Measure("HEARD", 12, 1f).X; Raylib.DrawRectangleRec(new Rectangle(xm - hw * 0.5f - 4, q.Y + 2, hw + 8, 14), Fade(Pal.Bg, 0.92f));
             Cfg.Text("HEARD", new Vector2(xm - Cfg.Measure("HEARD", 12, 1f).X * 0.5f, q.Y + 3), 12, 1f, Fade(Pal.Suspect, 0.6f + 0.4f * t));
         }
+        // shells on the way: under whom, on the floor where they come down
+        foreach (var s in g.Strikes)
+        {
+            var q = SectionRow(gr.FloorAt(s.X)); float t = 0.55f + 0.45f * MathF.Sin((float)Renderer.NowPublic * 5f), w = Cfg.Measure("STRIKE", 12, 1f).X + 8, x = U(Atlas.X(s.X) + 0.5f, s.Y + 0.5f), reach = MathF.Max(9f, (Game.SiegeRadius + 0.5f) * px);
+            Raylib.DrawRectangleRec(new Rectangle(x - reach, q.Y + 1, reach * 2, q.Height - 5), Fade(Pal.Foe, 0.22f + 0.20f * t));
+            var tag = new Rectangle(Util.Clamp(x - w * 0.5f, q.X + 30, q.X + q.Width - 4 - w), q.Y + q.Height - 18, w, 14); Raylib.DrawRectangleRec(tag, Fade(Pal.Bg, 0.94f)); Cfg.Text("STRIKE", new Vector2(tag.X + 4, tag.Y + 1), 12, 1f, Pal.Foe);
+        }
         // what the mission wants, then who is where; the back of the building is higher in the row
         Vector2 Pip(float wx, float wy, int f) { var q = SectionRow(f); return new(Util.Clamp(U(wx, wy), x0 - 6f, x1 + 6f), q.Y + q.Height * 0.5f - 1f - Deep(wx, wy) * 7f); }
         foreach (var b in Beacons(g))

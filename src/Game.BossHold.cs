@@ -32,7 +32,7 @@ public partial class Game
         if (e.HasShieldArc) { FaceShield(e, by); return "it turns its shield"; }
         if (!e.HasSiege || e.ChargeTurns > 0) return null;
         CallStrike(e, by.X, by.Y, SiegeFuse + 1); BossTele.Did(e, "siege-held");
-        return "its strike lands next turn";
+        return "its strike lands as your next turn ends";
     }
     /// Who is behind the blow that is landing; null: nobody, or fire.
     Unit Striker() => ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null };
