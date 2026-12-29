@@ -22220,3 +22220,15 @@ Open: how to climb when a soldier covers the ladder's label; TOO FAR THIS TURN u
 
 SWIFT is earned in 56% (greedy, was 43) and 76% (search, was 61) of its offers. Bots never order the captive and never march, so those two have no price. Unmeasured: how often a tower's
 SWIFT is earned. A mid-mission save from before is refused and that mission starts again.
+
+## ONE PROMOTIONS SCREEN (2026-12-29)
+
+Perks, forks, second abilities and bonus perks came one full-screen card after another. Now they stand on one: the squad on top with DONE / OPEN / NOTHING, one soldier's file, their choices as
+tabs and the cards below. A click chooses, the next open choice comes up after 0.35 s, everything can be changed until TAKE ALL. Shop and doctrine stay apart. The old overlays are deleted.
+
+- **What was seen is what is given** (`Run.Promotions.cs`): picks are answers beside the run; `Run.Promote` hands them out in one fixed order without a draw, on a copy to show, on the run to
+  take. The same answers give the same cards, so toggling fishes for nothing. Order for a soldier: fork, second ability, rank perks, bonus.
+- **A quit in the middle** starts the visit again from its save with the same cards, as before; the save format is unchanged. Bots pick one by one as before: 40 paired campaigns identical.
+- **Per break** (400 of heat 0, the new rules applied to the old log, not played): 6.6 to 4.7 screens on average and 15 to 5 at most; 10.1 to 8.2 clicks.
+- PROMOTEST: every choice reachable, changeable and given once, no draw, no fishing, resume, keys, LAST STAND. Ten of eleven deliberate breaks fail it.
+- `SIGHTLINE_SYNSHOT=promo:one|five|mixed|done` stages it.

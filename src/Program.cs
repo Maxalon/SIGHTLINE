@@ -364,7 +364,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
         // SIGHTLINE_CLICKGUARD=0: a click on the place of a hostile that has just died or moved is an order to walk there (src/Game.StrayClick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CLICKGUARD") == "0") Game.ClickGuard = false;
-        // SIGHTLINE_CARDCONFIRM=0: a promotion, a fork or a doctrine is taken with one click, and at once (src/Game.CardPick.cs).
+        // SIGHTLINE_CARDCONFIRM=0: a doctrine is taken with one click, and at once (src/Game.CardPick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CARDCONFIRM") == "0") Game.CardConfirm = false;
         // SIGHTLINE_MARCHFLOW=0: WHOLE SQUAD keeps together action by action and queues at every stair (src/Game.March.cs). Bots never march.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFLOW") == "0") Game.MarchFlow = false;
@@ -2553,6 +2553,7 @@ public static class Program
         var ansShot = shot ? Environment.GetEnvironmentVariable("SIGHTLINE_ANSWERSHOT")?.Split(':') : null;
         int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
         if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
+        if (synShot?[0] == "promo") { game.DebugPromotions(synShot.ElementAtOrDefault(1) ?? "mixed"); synShot = null; }
         if (synShot?[0] is "perk" or "spec" or "fork" or "medfork" or "grdfork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line"), synShot.Contains("half"), synShot.Contains("hold")); synShot = null; }
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
@@ -3227,6 +3228,7 @@ public static class Program
             ("SIGHTLINE_SPECIALISTTEST", Game.SpecialistSelfTest),
             ("SIGHTLINE_ANSWERTEST", Game.AnswersSelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
+            ("SIGHTLINE_PROMOTEST", Game.PromotionsSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),

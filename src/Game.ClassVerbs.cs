@@ -43,13 +43,8 @@ public partial class Game
     void LearnVerb(SpecOffer off, int which)
     {
         if (AutoPlay) which = BuildVerbSlot(off);
-        _run.PendingSpecs.RemoveAt(0);
-        if (which < 0) return;
-        var id = which == 0 ? off.VA : off.VB;
-        var before = Specialist.Levels(_run);
-        off.Unit.Ups.Add(id);
-        _run.Report.Add($"{off.Unit.Name} learned {Upgrades.Of(id).Name}");
-        _run.Report.AddRange(Specialist.News(_run, before));
+        if (which < 0) { _run.PendingSpecs.RemoveAt(0); return; }
+        _run.Take(off, which == 0 ? off.VA : off.VB);
         Audio.Play("select");
     }
 

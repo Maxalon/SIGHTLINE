@@ -7052,10 +7052,9 @@ public partial class Game
             {
                 Cfg.UiScale = ui;
                 scaleIdx = Array.IndexOf(Display.UiScaleLevels, ui);
-                foreach (var row in Upgrades.All) if (row.Kind is UpKind.Verb or UpKind.Spec && !Hud.SpecCardFits(row)) fails.Add($"choice card at x{ui}: {row.Name} runs into SELECT");
-                { var holds = new Unit { Cls = "SHARPSHOOTER" }; holds.Perks.Add(Perk.Guardian); if (!Hud.SpecCardFits(Upgrades.Of(UpId.Sentinel), holds)) fails.Add($"choice card at x{ui}: SENTINEL for a GUARDIAN runs into SELECT"); }
-                // FIELD TRAINING and PROMOTION: the frame grows with its longest card, and even the longest there is stays on the screen
-                foreach (var p in PerkDef.All) foreach (int cw in new[] { 300, 240 }) if (234 + Hud.PerkCardNeeds(p, null, null, cw, true) + 44 is var high && high > Cfg.ScreenH - 20) fails.Add($"perk card at x{ui}: {PerkDef.Name(p)} needs a frame of {high}");
+                // PROMOTIONS: the frame is as high as its longest card, and stays on the screen
+                if (Hud.PromoHeight(true) is var high && high > Cfg.ScreenH - 8) fails.Add($"promotions at x{ui}: a frame of {high}");
+                { var holds = new Unit { Cls = "SHARPSHOOTER" }; holds.Perks.Add(Perk.Guardian); if (Hud.SpecCardNeeds(Upgrades.Of(UpId.Sentinel), holds) > Hud.PromoCardH) fails.Add($"choice card at x{ui}: SENTINEL for a GUARDIAN runs into SELECT"); }
                 string S = $"@{(int)(ui * 100)}%";
 
                 // ---- (A) the MID-RUN FIELD DOCTRINE card ------------------------------------
@@ -8424,6 +8423,10 @@ public partial class Game
         new ScreenCase("BONUSPERK",      g => g.DebugBonusPerk()),
         new ScreenCase("BONUSPERK-WIDE", g => g.DebugBonusPerk(true)),
         new ScreenCase("BONUSPERK-RELAY", g => g.DebugBonusPerk(false, true)),
+        new ScreenCase("PROMO-FIVE",     g => { g.StartMission(1); g.DebugPromotions("five"); }),
+        new ScreenCase("PROMO-MIXED",    g => { g.StartMission(1); g.DebugPromotions("mixed"); }),
+        new ScreenCase("PROMO-DONE",     g => { g.StartMission(1); g.DebugPromotions("done"); }),
+        new ScreenCase("PROMO-NOBODY",   g => { g.StartMission(1); g.DebugPromotions("mixed"); g.Promo.ShowSoldier(5); }),
         new ScreenCase("DEPLOYCARDS",  g => g.DebugDeployCards()),
         new ScreenCase("BOONOFFER",    g => g.DebugBoon()),
         new ScreenCase("EVENT",        g => g.DebugEvent()),
