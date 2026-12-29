@@ -85,17 +85,20 @@ public partial class Game
     /// (`_asideOrder` is what they were doing), at a task of the mission they are the player's.
     Unit _aside; MarchOrder _asideOrder; int _asideActs; (int x, int y) _asideFor; double _armedAt = -9;
     bool AsideWaits => _asideOrder != null && _aside is { CanAct: true } u && u.ActionsLeft == _asideOrder.Acts;
-    public string MarchNote => EndTurnArmed && Idle > 0 ? $"{(Noted && _noteBad && NoteNow is { } n ? n + ".  " : "")}{IdleNames} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : Noted ? NoteNow : null;
+    public string MarchNote => EndTurnArmed && Idle > 0 ? $"{(StrikeAsks is { } shells ? shells + ".  " : Noted && _noteBad && NoteNow is { } n ? n + ".  " : "")}{IdleNames} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : Noted ? NoteNow : null;
     bool Noted => _marchNote != null && _noteTurn == _turnCount;
     /// Who, where there is room for it: up to three, and beside another note one.
-    string IdleNames { get { var who = AlivePlayers().Where(p => p.CanAct && !OnMarch(p)).Select(p => p.Name).ToList(); return who.Count > (Noted && _noteBad && NoteNow != null ? 1 : 3) ? $"{who.Count}" : who.Count < 2 ? string.Concat(who) : string.Join(", ", who.SkipLast(1)) + " AND " + who[^1]; } }
+    string IdleNames { get { var who = AlivePlayers().Where(p => p.CanAct && !OnMarch(p)).Select(p => p.Name).ToList(); return who.Count > (StrikeAsks != null || Noted && _noteBad && NoteNow != null ? 1 : 3) ? $"{who.Count}" : who.Count < 2 ? string.Concat(who) : string.Join(", ", who.SkipLast(1)) + " AND " + who[^1]; } }
     /// The walk goes on to its end, so whoever was seen halfway may be out of sight again when it stops: IN SIGHT would then stand beside 0 CONTACTS.
     /// And whoever slept when they came into sight may have woken since, often from the same step: the note says what they are now.
     /// Once the squad has seen them die there is nothing left to say of them.
     string NoteNow => _noteOf != null && _fellSeen.Contains(_noteOf) ? null
         : _glimpse != null && _anims.Count == 0 && !AwakeInSight && _noteFoe is { } e && !Spotted(e) ? _glimpse
+        : _cameAt != null && _marchNote.EndsWith(_cameAt) && _noteFoe is { } came && Spotted(came) ? _marchNote[..^_cameAt.Length] + CameAt(came)
         : _contact != null && _marchNote.EndsWith(_contact) ? _marchNote[..^_contact.Length] + Contact(Enemies.Where(Spotted).Select(f => f.Alert).DefaultIfEmpty(AlertLevel.Unaware).Max()) : _marchNote;
-    string _glimpse, _contact;
+    string _glimpse, _contact, _cameAt;
+    /// It walks on after the march has stopped for it: the note names the floor it stands on now.
+    string CameAt(Unit e) => Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(e.X)) : "";
     static string Contact(AlertLevel a) => "NEW CONTACT, " + (a == AlertLevel.Alert ? "AND THEY KNOW YOU ARE HERE" : a == AlertLevel.Suspicious ? "AND THEY ARE LOOKING" : "UNAWARE OF YOU");
     int Idle => AlivePlayers().Count(p => p.CanAct && !OnMarch(p));
     public bool MarchNoteBad => _noteBad || EndTurnArmed;
@@ -103,7 +106,7 @@ public partial class Game
     /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
     /// is done or somebody else is chosen.
     public Unit MarchFoe => Noted && NoteNow != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && (_noteFoe ?? _noteGun) is { Alive: true } e && Vision.Shows(e) ? e : null;
-    void Note(string s, bool bad) { _marchNote = s; _notePicks = _picks; _glimpse = _contact = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
+    void Note(string s, bool bad) { _marchNote = s; _notePicks = _picks; _glimpse = _contact = _cameAt = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
     /// Every way up of a tower carries its arrow from the first turn, scanned or not.
@@ -289,6 +292,13 @@ public partial class Game
     /// SIGHTLINE_MARCHFOOT=0: the first goes up while the next one still has two actions to walk, and a contact up there stops the march with one of them alone.
     /// Now they wait at the foot until somebody with a gun and an action left is one action from the landing.
     public static bool MarchFoot = true;
+    /// SIGHTLINE_MARCHPACKED=0: a squad that stands packed round the foot of a stair, everybody with both actions, spends one turn in three there pushing up and down the
+    /// queue, because nobody gets within one action of the landing. Now the first goes up if the next one could be up this turn and has at most two tiles more than one action to
+    /// go; and nobody spends the last action on a place in the queue that somebody with two still needs. In movement points.
+    public static int MarchPacked = 4;
+    /// SIGHTLINE_MARCHWIRE=0: the first wire anybody sees stops the march, also three floors above it. A way round that costs a turn stops it by itself, and so
+    /// does a way that is shut (`Stretch`).
+    public static bool MarchWire = true;
     /// SIGHTLINE_MARCHCLEAR=0: a soldier ends the turn on a ladder head or in a stair's doorway if that is as far as they get.
     public static bool MarchClear = true;
     /// In this order they go where nobody has looked: those made for close range, the other guns, then the sharpshooter, the medic, the hurt and whoever has the drive, then whoever cannot shoot.
@@ -648,7 +658,7 @@ public partial class Game
         SeeFoes();                                          // a glimpse on the way is told once
         foreach (var e in Enemies) if (e.Active && Spotted(e)) _told[e] = (_turnCount, e.X, e.Y);
         if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
-        Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected; _noteOf = _noteFoe; if (why.StartsWith("NEW CONTACT, ")) _contact = why;
+        Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected; _noteOf = _noteFoe; if (why.StartsWith("NEW CONTACT, ")) _contact = why; if (Phase == Phase.EnemyTurn && _noteFoe is { Active: true } came) _cameAt = CameAt(came);
         if (_noteFoe is { } foe && Phase == Phase.PlayerTurn) _glimpse = $"MARCH STOPPED: {foe.Name} WAS SEEN ON THE WAY{(Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(foe.X)) : "")}, OUT OF SIGHT AGAIN";
         LogMarch("March stopped: ", why);
     }
@@ -719,7 +729,7 @@ public partial class Game
             if (!Spotted(e) || Passing(e)) continue;
             _noteFoe = e;
             // in their turn it may have come and gone: the LAST SEEN mark is then all there is to look at
-            if (e.Active) return Phase == Phase.EnemyTurn ? $"{e.Name} CAME INTO SIGHT IN THEIR TURN{(Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(e.X)) : "")}" : "HOSTILE IN SIGHT";
+            if (e.Active) return Phase == Phase.EnemyTurn ? $"{e.Name} CAME INTO SIGHT IN THEIR TURN{CameAt(e)}" : "HOSTILE IN SIGHT";
             if (!_mkFoes.TryGetValue(e, out var m)) return Contact(e.Alert);
             if (m.a != e.Alert) return "THEY HAVE NOTICED SOMETHING";
             if ((m.x != e.X || m.y != e.Y) && Bothers(e, m.x, m.y) is { } how) return how;
@@ -892,7 +902,7 @@ public partial class Game
             bool Soon(List<MarchLeg> of) => of.Any(q => q != l && !Unarmed(q.U) && SamePlace(k, At(q), At(l)));
             // whoever comes second has to get past the first, who may have no action left to make room with
             var with = now.Where(q => After(k, q, -1, q.U.ActionsLeft) > q.Clear || q.Clear == q.Path.Count - 1).ToList();
-            if (MarchFoot) with = with.Where(q => q.U.CanAct && After(k, q, -1, 1) is var one && (one > q.Clear || one >= q.Clear && q.Clear == q.Path.Count - 1)).ToList();
+            if (MarchFoot) with = with.Where(q => q.U.CanAct && (MarchPacked > 0 && q.U.ActionsLeft > 1 && q.Cum[q.Clear] <= q.U.MoveBudget + MarchPacked || After(k, q, -1, 1) is var one && (one > q.Clear || one >= q.Clear && q.Clear == q.Path.Count - 1))).ToList();
             return There() == 0 && !Soon(with) && Soon(next);
         }
         var lead = now.Where(q => _orders[q.U].Squad).OrderBy(Turn).ThenBy(q => q.Cost).FirstOrDefault();       // who would go up first
@@ -933,7 +943,9 @@ public partial class Game
             bool Needed((int x, int y) t) => MarchClear && o.Squad && pass < 3 && now.Any(q => q != l && q.U.CanAct && q.Path.Contains(t));
             // and the sharpshooter does not walk into the passage before those who are to go first
             bool Before(int i) => MarchRank && flow && l.Over >= 0 && o.Squad && pass < 3 && Rank(u) > 1 && Held(l) && i < l.Over && next.Any(q => Rank(q.U) <= 1 && q.U.CanAct && q.Path.IndexOf(l.Path[i]) is >= 0 and var at && at < q.Over && l.Cum[i] < q.Cum[at]);
-            bool Off(int i) => Before(i) ? false : !Needed(l.Path[i]) || MayStop(k, l, i, u.ActionsLeft, n => May(n) && !KnownOccupied(l.Path[n].x, l.Path[n].y, u)) && (u.ActionsLeft > 1 || !Neck(k, l.Path[i].x, l.Path[i].y));
+            // nor does anybody spend the last action on a place in the queue where somebody with two could still get past and up
+            bool Plugs(int i) => MarchPacked > 0 && flow && o.Squad && pass < 3 && u.ActionsLeft == 1 && l.Over >= 0 && i < l.Over && now.Any(q => q != l && q.U.ActionsLeft > 1 && q.Path.Contains(l.Path[i]));
+            bool Off(int i) => Before(i) || Plugs(i) ? false : !Needed(l.Path[i]) || MayStop(k, l, i, u.ActionsLeft, n => May(n) && !KnownOccupied(l.Path[n].x, l.Path[n].y, u)) && (u.ActionsLeft > 1 || !Neck(k, l.Path[i].x, l.Path[i].y));
             int To(bool shy) => StopAt(k, l, -1, u.MoveBudget, o.Squad, i => cost[l.Path[i].x, l.Path[i].y] > 0 && May(i) && Off(i) && !ShutsOff(u, l.Path[i].x, l.Path[i].y) && !Blind(i) && !(shy && InToldSight(k, l.Path[i].x, l.Path[i].y)));
             int j = _told.Count == 0 ? To(false) : To(true); if (j < 0 && _told.Count > 0) j = To(false);
             // the way off the landing was a guess and there is a wall: any other tile clear of it that the move range shows

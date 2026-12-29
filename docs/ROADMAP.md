@@ -39,8 +39,9 @@ list to open work; write what happened in `docs/DEVLOG.md`.
 - [ ] 6b. **WHAT THE HAND-PLAYED CAMPAIGN FOUND** (DEVLOG "A CAMPAIGN WITHOUT THE WATCH, BY HAND"). Its faults are mended, and one
       PROMOTIONS screen took the place of the card chain. KILL is no
       stronger than the other lines, **ARMOR is** (+8 at heat 0, +13 at heat 4; DEVLOG "KILL IS NOT TOO STRONG"): next after the finale. The lessons follow the fight now (DEVLOG "THE LESSONS FOLLOW THE FIGHT"). Missions 8 to 10 are played by hand and their faults
-      mended (DEVLOG "MISSIONS 8 TO 10 BY HAND"). Running: wave48-finale (the finale
-      is too soft for a strong squad, missions 8 and 9 a little) and wave48-hand (act 2 by hand: STEAL, DEFEND, ESCORT, the roof finale).
+      mended (DEVLOG "MISSIONS 8 TO 10 BY HAND"). Act 2 is played by hand too, strikes
+      say when and where (DEVLOG "ACT 2 BY HAND", with a list of what is open: do that list next). Running: wave48-finale (the finale
+      is too soft for a strong squad, missions 8 and 9 a little).
       Colour-blind mode, biomes and window sizes are done. The tower's empty floors stay: ten rules failed, the march is the answer (`docs/TOWER.md` 16 to 18).
 - [ ] 7. **RE-BASELINE, THEN ACTS.**
       - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign
@@ -59,7 +60,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
             is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). A second try there meets
             what is left of the guard: won about 60% at heat 4 (TOWER 14, 19). In a task to kill the hostiles
-            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). **The climb of a STEAL and of a SABOTAGE is still empty**; a bell
+            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). The climb of a STEAL is not empty by hand (DEVLOG "ACT 2 BY HAND"), a SABOTAGE unseen; a bell
             that calls the guards was a gift at every price and is dropped (TOWER 17). A newcomer played three
             towers by hand: dull turns 6 of 12 (STEAL), 5 of 16 (DECAPITATE), 1 of 14 (SABOTAGE), nearly all walking. What they misread is
             repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:
@@ -69,9 +70,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             of the steps, 39% before (DEVLOG "THE MAP OFFERS A CHOICE"). A fight saved and loaded plays on the same
             (DEVLOG "SAVES WERE RIGHT, STUNS WERE NOT"). The fresh table has act 2's whole runs 2 to 5 points behind act 1's: left as it is (DEVLOG "ACT 2 IS LEVEL ENOUGH").
             Left there: after the captive is freed reinforcements stop it nearly every turn; the finale's second try and the tip's own trigger
-            were not seen by hand. Next: a person plays a STEAL again; only then decide whether towers need a second way up. Act 2's finale is
-            level with act 1's at the top: a cut relay shocks, two guards at most hold the relays (TOWER 19, DEVLOG "THE ROOF AT THE TOP"); nobody
-            has played it by hand. The three starting slots that
+            were not seen by hand. Towers need no second way up. Act 2's finale is
+            level with act 1's at the top: a cut relay shocks, two guards at most hold the relays (TOWER 19, DEVLOG "THE ROOF AT THE TOP"), and good by hand. The three starting slots that
             still got stuck are mended, a bot fault (DEVLOG "A BODY IN THE WAY"). [E] now marks where it lays a carried body.
             Small things by hand: the camera glides once by itself.
             Eight missions of act 1 on RECRUIT and the roof finale are played by hand (DEVLOG "PLAYED BY HAND"). Wounds and late intel are a

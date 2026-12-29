@@ -386,7 +386,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   `docs/ACTS.md` §4. Off: `SIGHTLINE_ACTDOOR=0`; bots: `SIGHTLINE_BOTACT=2`.
 - **The march:** a click beyond this turn's reach, or on a tower's stair arrow, is an order that goes on over turns; WHOLE SQUAD (chip under the roster, or `I`) sends
   everybody. Nobody moves until END TURN, now MARCH ON, which walks this turn's part and ends the turn; Esc takes the order back for nothing; it stops by itself and says why as soon as something happens. Costs what walking costs, uses only what is
-  scanned, not saved, never used by bots. `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
+  scanned, not saved, never used by bots. A squad packed round a stair foot goes up one by one (`SIGHTLINE_MARCHPACKED=0`), a wire only seen stops nobody (`SIGHTLINE_MARCHWIRE=0`). `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
 - **The freed captive follows behind:** at the start of the squad's turn it comes by itself, only where no known hostile sees it, behind the soldiers and into the zone
   after one; with nowhere safe it says STAYS BACK, two turns at most; far behind it runs two moves. Sent somewhere by hand, or told to HUNKER, it WAITS HERE until
   the squad is more than a move further off (`SIGHTLINE_LEASHHOLD=0`). A march frees the caged one only if it was sent to them (`SIGHTLINE_MARCHFREES=0`). `src/Game.Leash.cs`, `SIGHTLINE_LEASHTEST`, `SIGHTLINE_ORDERTEST`; off
@@ -835,6 +835,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   Until a mid-boss has fired, one hit cannot take it below
   half its HP: it stops there, rages and shoots back at once, unless pinned or dazed; the aim card says `9-14, holds at 15` (`Game.BossHold.cs`, `SIGHTLINE_BOSSHOLD=0`).
   Above RECRUIT a WARDEN also calls a strike on whoever hit it, which lands after the squad's next turn, and a BULWARK turns its shield (`SIGHTLINE_BOSSOPENS=0`).
+  Shells on the way have a framed patch, a flag that says when they land, a mark in the section picture and a word at END TURN; the cards say what a guard and the
+  finale's ward let through. `src/Game.Strikes.cs`, `SIGHTLINE_STRIKETEST`.
   A boss shot from out of its hearing and sight learns where from (`SIGHTLINE_SHOTTELLS=0`), and one on the way to another floor does not dig in behind
   the first full cover (`SIGHTLINE_FLOORMARCH=0`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY

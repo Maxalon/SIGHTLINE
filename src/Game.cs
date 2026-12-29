@@ -5123,7 +5123,7 @@ public partial class Game
         if (Selected == null || !Selected.CanAct && !(Selected == Hud.Laying && CanSetDown(Selected)))
         {
             var next = NextToOrder(Selected);
-            if (next != null && (AutoPlay || Inp.GetTime() >= Hud.HoldViewUntil)) Selected = next;   // (inside `next != null`, `next ?? Selected` was always `next`)
+            if (next != null && (AutoPlay || Inp.GetTime() >= Hud.HoldViewUntil)) { if (Selected != null && Selected == _noteBy) _noteBy = next; Selected = next; }   // (inside `next != null`, `next ?? Selected` was always `next`)
         }
 
         RecomputeMoveCost();
@@ -5817,6 +5817,7 @@ public partial class Game
         if (Phase == Phase.Barracks && ArmoryMode && !_shopDone && !Paused) return;
         if (Targeting) ClearModes();
         else if (!Paused && TakeBackStance()) { }
+        else if (!Paused && EndTurnArmed && Phase == Phase.PlayerTurn) EndTurnArmed = false;      // CONFIRM? is a question, and this is no
         else if (CancelMarch()) { }
         else if (!Paused && BriefLines != null && Phase == Phase.PlayerTurn && BriefAllowed) BriefLines = null;      // it closes the card in front, not opens another over it
         else { Paused = !Paused; QuitArmed = false; }   // W5: closing the card disarms QUIT
@@ -7446,6 +7447,7 @@ public partial class Game
         }
         foreach (var e in Enemies) if (e.Alive) { e.ReactedThisTurn = false; e.Suppress = 0; } // OW resets; suppression expires
         Selected = AutoPlay ? Players.FirstOrDefault(p => p.CanAct) : NextToOrder(_lastPicked);
+        if (Noted && _noteBad) (_noteBy, _notePicks) = (Selected, _picks);       // it stopped in their turn: the turn opens on whom it stopped for, floor and all
         ClearModes();
         ShowBanner("PLAYER TURN", false);
         SayRally();
@@ -8031,7 +8033,7 @@ public partial class Game
                     // THE CUE MAP: the banner now carries the ALARM (on the SFX fader), so the
                     // borrowed overwatch chime that stood in for a charge whine is gone.
                     if (e.Answer == AnswerKind.Battery) AnswerUsed(AnswerKind.Battery);
-                    ShowBanner("ARTILLERY INCOMING", true, Audio.CueFor(Audio.GameEvent.Reinforce));
+                    ShowBanner("ARTILLERY INCOMING", true, Audio.CueFor(Audio.GameEvent.Reinforce)); BannerSub = "it lands as your turn ends: leave the marked tiles, or kill the gun";
                     Enqueue(new WaitAnim(0.25f), Team.Enemy);
                 }
                 else if (_aiPlan.SapTile != null && e.ActionsLeft > 0 &&

@@ -153,7 +153,7 @@ public partial class Game
             Can = (g, u) => g.VerbReady(u, UpId.Fury) && u.Ammo > 0,
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.Fury) && u.Ammo > 0,
             Do = (g, u, x, y) => g.IssueFury(u),
-            Marks = (g, u, x, y) => new[] { (u, "KILLS PAY BACK") }.Concat(g.SeenFoes.Where(e => g.CanTarget(u, e) && Combat.ComputeOdds(g.Grid, u, e).DmgMinEff is var d && Bosses.Takes(e, d) >= e.Hp).Select(e => (e, "ONE HIT"))),
+            Marks = (g, u, x, y) => new[] { (u, "KILLS PAY BACK") }.Concat(g.SeenFoes.Where(e => g.CanTarget(u, e) && Combat.ComputeOdds(g.Grid, u, e).DmgMinEff is var d && g.Takes(e, d) >= e.Hp).Select(e => (e, "ONE HIT"))),
             Hint = (g, u) => "FURY: [8] again or click. Each of the next 3 kills this turn gives the action back.",
         },
         new()
@@ -172,7 +172,7 @@ public partial class Game
             Can = (g, u) => g.VerbReady(u, UpId.CertainShot) && u.ActionsLeft >= 2 && u.Ammo > 0 && !g.AttackSpent(u),
             Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.CertainOk(u, e),
             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssueCertain(u, e); },
-            Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && Bosses.Takes(e, d) is var t && t >= e.Hp ? $"{d} DAMAGE: DIES" : $"{t} OF {e.Hp} HP" + (t < d ? ", THEN IT HOLDS" : "")) } : Array.Empty<(Unit, string)>(),
+            Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && g.Takes(e, d) is var t && t >= e.Hp ? $"{d} DAMAGE: DIES" : $"{t} OF {e.Hp} HP" + (t < d ? ", THEN IT HOLDS" : "")) } : Array.Empty<(Unit, string)>(),
             Hint = (g, u) => "CERTAIN SHOT: click any foe you can see. It hits and it crits. Ends the turn.",
         },
         new()
