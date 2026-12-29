@@ -22343,6 +22343,7 @@ Act 1, above RECRUIT (`src/Game.WardGuard.cs`, LADDERTEST; told in the briefing,
 
 - **Its guard waits in the ward.** The two bodies of its retinue are not on the board while the relays stand and step out the first time the ward returns, one for three soldiers standing. The
   same force, no body added (`SIGHTLINE_WARDGUARD=0`). If a watch brought the ward back in their own turn, they only step out and do not act before the squad has seen them.
+  (1,062 finales replayed with and without that last rule: no difference, bots never get there.)
 - **It answers** each return with its frag or a shot, unless pinned or dazed, and the second time shells the relay that burns: cut it and get clear (`SIGHTLINE_WARDANSWER=0`).
 - **HP** three more than mission 9's mid-boss, 39 at heat 0 (`SIGHTLINE_FINALEHP=0`).
 - **A bug, on every rung:** the rest of a volley went through the ward that had just come back and could skip the second relay (`SIGHTLINE_WARDTIGHT=0`).
