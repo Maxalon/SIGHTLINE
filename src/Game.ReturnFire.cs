@@ -38,7 +38,7 @@ public partial class Game
     }
     /// For the shot card: a shot with odds `o` can kill `d` (without `o`: taken as done), and somebody the squad SEES would answer. A dormant pod wakes at the shot and may lose its line as it scatters: may.
     public bool MateAnswers(Unit a, Unit d, ShotOdds? o = null) => a != null && d != null && (o is not { } shot || CanKill(d, shot)) && Avenger(d, a, asleepToo: true, seenOnly: true) != null;
-    static bool CanKill(Unit d, in ShotOdds o) => Bosses.Takes(d, Combat.MostDamage(d, o)) >= d.Hp;
+    bool CanKill(Unit d, in ShotOdds o) => Takes(d, Combat.MostDamage(d, o)) >= d.Hp;
     public const string AnswerSays = "a mate may shoot one of you";
     /// The same for a verb in hand: a frag, a PIERCE, a SWEEP, a SCYTHE or a CERTAIN SHOT on the tile it points at can kill somebody, and a mate who would live could answer.
     /// A frag wakes a sleeping pod only after it has gone off, unless it is what gives the squad away.
@@ -46,14 +46,14 @@ public partial class Game
     {
         if (Arming is not { } v || !TgtOk || Selected is not { } u) return null;
         var hits = new List<(Unit d, int lo, int hi)>();
-        int Best(Unit e, ShotOdds o) => Bosses.Takes(e, Combat.MostDamage(e, o));
+        int Best(Unit e, ShotOdds o) => Takes(e, Combat.MostDamage(e, o));
         switch (v.Id)
         {
             case "grenade": BlastMarks(TgtX, TgtY, (p, caught, by) => { var (lo, hi) = BlastTakes(p, caught, by); hits.Add((p, lo, hi)); return ""; }).Count(); break;
             case "pierce": foreach (var e in OnLine(u, TgtX, TgtY).Where(Vision.Shows)) hits.Add((e, 0, Best(e, PierceOdds(u, e)))); break;
             case "sweep": foreach (var e in InSweep(u, Atlas.Dx(u.X, TgtX), TgtY - u.Y).Where(Vision.Shows).Take(SweepShots)) hits.Add((e, 0, Best(e, Combat.ComputeOdds(Grid, u, e)))); break;
             case "scythe": var way = ScythePath(u, TgtX, TgtY); foreach (var (e, at) in RunShots(u, way)) hits.Add((e, 0, Best(e, OddsFrom(u, way[at], e)))); break;
-            case "certain": if (SeenUnitAt(TgtX, TgtY) is { } c) hits.Add((c, 0, Bosses.Takes(c, CertainDamage(u, c)))); break;
+            case "certain": if (SeenUnitAt(TgtX, TgtY) is { } c) hits.Add((c, 0, Takes(c, CertainDamage(u, c)))); break;
         }
         var gone = hits.Where(h => h.lo >= h.d.Hp).Select(h => h.d).ToHashSet(); bool frag = v.Id == "grenade";
         var was = Grid; if (frag) Grid = Grid.Blown(BarrelsSetOff(TgtX, TgtY).Append((TgtX, TgtY)));       // it takes the cover first, and with it what hid somebody

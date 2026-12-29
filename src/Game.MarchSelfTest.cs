@@ -284,6 +284,19 @@ public partial class Game
                 if (g.News() == null) Fail("(b) an awake hostile in sight is no news"); g.StopMarch("TESTED"); g._anims.Add(new WaitAnim(1f)); string passing = g.News(); e.OnOverwatch = true; string watches = g.News(); e.OnOverwatch = false; e.X++; string moved = g.News(); e.X--; g._anims.Clear();
                 if (passing != null || watches == null || moved == null || g.News() == null) Fail($"(b) told once: in passing '{passing}', on watch '{watches}', moved '{moved}', at rest '{g.News()}'");
             }
+            {   // broken and running: it stops a march once, then forbids none and stops none, until it shoots or is about to rally; SIGHTLINE_MARCHROUTED=0 as before
+                bool runs0 = MarchRouted;
+                foreach (bool on in new[] { runs0, false })
+                {
+                    MarchRouted = on; var g = Bare(1); var e = g.Enemies[0]; Look(g); if (!Send(g, (24, 8))) { Fail($"(b) routed: no order, '{g._marchNote}'"); break; }
+                    e.Alive = true; e.Hp = e.MaxHp = 9; e.PodId = 77; e.Alert = AlertLevel.Alert; e.Routed = 3; (e.X, e.Y) = (12, 2); e.SyncPos(); Look(g); if (!g.Runs(e) == on) Fail($"(b) routed: it runs {g.Runs(e)}");
+                    g._tickTurn = g._turnCount; g.MarchWatch(); if (g._orders.Count > 0 || g._marchNote?.Contains(on ? "BROKEN" : "HOSTILE IN SIGHT") != true) Fail($"(b) routed, first seen, {on}: {g._orders.Count} orders, '{g._marchNote}'");
+                    bool sent = Send(g, (24, 8)); if (sent != on) Fail($"(b) routed, in sight, {on}: {g._orders.Count} orders, '{g._marchNote}'"); if (!on) continue;
+                    g._tickTurn = g._turnCount; (e.X, e.Y) = (15, 2); e.SyncPos(); Look(g); g.MarchWatch(); if (g._orders.Count == 0) Fail($"(b) routed and running on: '{g._marchNote}'");
+                    e.Routed = 1; g.MarchWatch(); if (g.Runs(e) || g._orders.Count > 0) Fail("(b) it rallies next, and the march goes on"); if (Send(g, (24, 8))) Fail("(b) it rallies next, and a march sets out");
+                }
+                MarchRouted = runs0;
+            }
             {   // a pod with a trick: the march says who it was
                 var g = Bare(1); Send(g, (24, 8)); var e = g.Enemies[0]; e.Alive = true; e.Hp = 4; e.PodId = 77; e.Alert = AlertLevel.Alert; e.Answer = AnswerKind.Aid; (e.X, e.Y) = (9, 8); e.SyncPos(); Look(g); g.MeetAnswer();
                 if (g._marchNote?.Contains($"{e.Name} IN SIGHT ({Answers.Name(AnswerKind.Aid)})") != true) Fail($"(b) an aid station stops it: '{g._marchNote}'");

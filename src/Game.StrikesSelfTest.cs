@@ -41,6 +41,7 @@ public partial class Game
                 {
                     int mark = g.NextMark, hp = b.Hp; Is(g.BodyLine(b).Contains($"At {mark} HP its ward") == k < WardBack, $"B:mark {k}: the card says '{g.BodyLine(b)}'"); if (k == WardBack) break;
                     var odds = Combat.ComputeOdds(g.Grid, man, b); odds.DmgMinEff = hp - mark + 1; odds.DmgMaxEff = hp - mark + 4; string row = g.HoldText(b, odds); Is(row == $"{hp - mark}, ward at {mark}", $"B:mark {k}: the row says '{row}' at {hp} HP");
+                    odds.DmgMinEff = odds.DmgMaxEff = hp + 9; Is(!g.CanKill(b, odds), $"B:mark {k}: a hit the ward stops is said to kill");
                     (odds.DmgMinEff, odds.DmgMaxEff) = (1, 1); if (hp - mark > 4) Is(g.HoldText(b, odds) == null, "B:a hit that cannot reach the mark");
                     int says = g.Takes(b, 99); g.EnvDamage(b, 99, "HIT", Pal.Foe); Is(hp - b.Hp == says && b.Hp == mark, $"B:mark {k}: promised {says}, took {hp - b.Hp}"); Is(g.WardMark(b) == null, "B:a mark while the ward is back"); marks++;
                     if (g.RelayLit) { g.SabotageBlown.Add(g.LitRelay); g.RelayCut(); } g.WardFalls(); g._anims.Clear();

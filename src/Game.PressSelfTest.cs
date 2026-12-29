@@ -140,6 +140,11 @@ public partial class Game
             void Tap(Vector2 at, double after = 0.1) { clock += after; Frame(at: at, click: MouseButton.Left); }
             Frame(at: a); Tap(a); Tap(a); Must(Left() == 2, "a doctrine that has just come up takes a click"); clock += 1; Tap(a); Must(Left() == 2, "one click takes a doctrine for good"); Tap(b2); Must(Left() == 2, "a click on the other card takes it");
             Tap(b2); Must(Left() == 0 && g._run.HasBoon(two[1]) && !g._run.HasBoon(two[0]), "the second click does not take it");
+            // the same with the keys, as on the promotions
+            g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._reportOpen = false; g._run.PendingSpecs.Clear(); g._run.PendingPerks.Clear(); g._run.BoonOffer.Clear(); g._run.Doctrines.Clear(); g._shopDone = true; g._run.BoonOffer.AddRange(two);
+            void Key(KeyboardKey k, double after = 0.1) { clock += after; Frame(k, at: new Vector2(10, 10)); }
+            Frame(at: a); Key(KeyboardKey.One); Key(KeyboardKey.One); Must(Left() == 2 && Hud.PickedCard.Width == 0, "a doctrine that has just come up takes a key"); Key(KeyboardKey.Three, 1); Must(Left() == 2 && Hud.PickedCard.Width == 0, "[3] takes one of two");
+            Key(KeyboardKey.One); Must(Left() == 2 && Hud.PickedCard.Equals(Hud.BoonBtns[0].rect), "[1] does not pick the first doctrine"); Key(KeyboardKey.Two); Must(Left() == 2, "[2] after [1] takes one"); Key(KeyboardKey.Two); Must(Left() == 0 && g._run.HasBoon(two[1]) && !g._run.HasBoon(two[0]), "[2] twice does not take the second doctrine");
 
             // ── the barracks: training is bought without a question that the next screen asks again, and the whole debrief can be read once more ──
             Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._run.PendingPerks.Clear(); g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._reportOpen = false;

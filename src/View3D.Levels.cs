@@ -50,6 +50,8 @@ public static partial class View3D
     /// The surface at the middle of a tile: where things standing on it stand.
     /// Where on the screen the middle of a tile is.
     public static System.Numerics.Vector2 TilePoint(Game g, int x, int y) => ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), g.Cam3D);
+    /// About what a tile covers there.
+    public static Rectangle TileBox(Game g, int x, int y) { var p = TilePoint(g, x, y); float r = PixelsPerUnit(g.Cam3D) * 0.4f; return new Rectangle(p.X - r, p.Y - r, 2f * r, 2f * r); }
     static float GroundY(Grid g, int x, int y) => Alt(KnownH(g, x, y) + (KnownRamp(g, x, y) ? 0.5f : 0f));
 
     /// A quad laid on a tile's surface.
@@ -221,8 +223,12 @@ public static partial class View3D
     /// Which level, and how the selected soldier gets there. Null where there is nothing to say.
     public static string LevelLine(Game g, int x, int y)
     {
-        var gr = g.Grid;
         if (g.MarchLine(x, y) is { } march) return march;
+        var says = LevelWord(g, x, y); return g.WalkFrees ? (says == null ? "" : says + "  ") + g.FreesWord : says;
+    }
+    static string LevelWord(Game g, int x, int y)
+    {
+        var gr = g.Grid;
         // the outline says it too, but it is easy to overlook; and the second action is the one that shoots
         string price = g.PathPreview.Count == 0 || g.Selected is not { } walker ? null : walker.Slipstreaming ? g.MoveActions(x, y) == 0 ? "SLIPSTREAM: FREE" : "SLIPSTREAM: ONE ACTION" : g.MoveActions(x, y) > 1 ? "BOTH ACTIONS" : null;
         if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return price;

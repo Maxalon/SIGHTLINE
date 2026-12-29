@@ -22355,3 +22355,21 @@ and act 2 80.0, both identical. Strong squads at heat 0: the boss shoots 3.0 tim
 - **RECRUIT keeps the old finale:** the guard alone made whole runs easier there (+5.8 ±2.5), guard and answer cost 4.9 ±3.3 finales in 100.
 - Bots do not read warnings: whether people step out of the shelled relay is for a hand. Played once by hand from a saved run: the relay under fire with a Wraith in the room was the best moment.
 - **Missions 8 and 9, proposal:** the mid-boss gets about one turn (1.0 to 1.3) and does 3 damage or less in 67% of M9s. Hold back its pod's guards until it holds at half, as here.
+
+## A MID-BOSS ARRIVES, AND THE LIST FROM THE HAND PLAY (2026-12-29)
+
+What "ACT 2 BY HAND" left open, one by one. One line there was wrong: the "One a mission" tip did not come twice, its text was false for somebody with two in hand.
+
+- **A mid-boss arrives:** the first time the squad sees it, once a mission, a banner says its name, what it does and what answers it, with a bracket or an edge arrow; the card starts with the
+  answer. Nothing before `Vision.Shows`. `src/Game.Arrival.cs`, ARRIVALTEST.
+- **A flag on another floor** is a click away: that floor is shown and stays; with WHOLE SQUAD the march is planned there. The same for a floor chosen by hand.
+- **The log** keeps off the HOLD ground if it can. **The captive** says STEP BESIDE THEM TO FREE THEM: LOUD, and so does a walk that would free them. **FIELD DOCTRINE** takes 1/2/3 with the
+  same guard against slips as a click. **Briefings:** DEFEND 12 to 9 rows, RESCUE 13 to 10; several pods and the mid-boss are named in one line, the objective line brings all of it back.
+- **A broken hostile that still runs** no longer forbids a march and stops one once (`SIGHTLINE_MARCHROUTED=0`). Bots never march: not measured.
+- "IF ONE FALLS, A MATE MAY SHOOT" knows the finale's ward; no hover route in the end moment; brackets keep clear of the section picture.
+
+**A squad march still splits round a house.** Everybody takes their own cheapest way, and at stairs the foremost go ahead: two ways in 24% of 122 orders, 42% of the climbs. Marches without a
+fight, paired: follow the way of the slowest, turns +0.02 ±0.04, splits 24 to 23%; the same but stronger, splits 24 to 16%, turns +0.14 ±0.10, alone +0.12 ±0.19; nobody ahead at stairs,
+turns +0.59 ±0.19. Three rules, none worth it. Not tried again without a new idea.
+
+By hand: one DEFEND with a WARDEN from its arrival to its death on turn 5. The camera's part of the arrival was not seen (auto camera was off), and three small ones are held by test legs only.
