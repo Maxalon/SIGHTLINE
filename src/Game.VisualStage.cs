@@ -195,6 +195,22 @@ public partial class Game
                 if (s == "bossback") { b.Aim = 200; _stageLate = () => Enqueue(new ShotAnim(squad[0], b, new ShotResult { Hit = true, Damage = 12, Odds = Combat.ComputeOdds(Grid, squad[0], b) }), Team.Player); }
                 BriefLines = null; BriefTimer = 0f; _stageHover = b; break;
             }
+            case "endkill": case "endboss": case "endwipe": case "endover":        // from frame 720 the blow that ends it: the last hostile, the boss, the last soldier (endover: with no second try left)
+            {
+                if (s == "endover") { _run.CheckpointUsed = true; s = "endwipe"; }
+                View3D.Observe(this); SquadConcealed = false; BriefLines = null; BriefTimer = 0f; BannerTimer = 0f;
+                var foe = s == "endboss" ? Hvt ?? Enemies.Find(e => e.Alive && Bosses.Is(e)) : Enemies.Where(e => e.Alive && Vision.Shows(e)).OrderBy(e => Util.TileDist(e.X, e.Y, c.X, c.Y)).FirstOrDefault();
+                if (foe == null) { Console.WriteLine($"STAGE {s}: nobody"); break; }
+                var gun = squad.OrderBy(p => Util.TileDist(p.X, p.Y, foe.X, foe.Y)).First();
+                _stageLate = () =>
+                {
+                    foreach (var u in s == "endkill" || s == "endboss" && Objective != Objective.Decapitate ? Enemies.Where(e => e.Alive && e != foe).ToList() : s == "endwipe" ? squad.Where(p => p != gun).ToList() : new()) { for (int i = 0; i < 3 && u.Alive; i++) { u.Hp = 0; u.WasDownedThisMission = true; KillUnit(u); } }
+                    Fx.Particles.Clear(); Fx.Texts.Clear(); Scorches.Clear(); HitStop = 0f; DeathFlash = 0f;
+                    var (a, d) = s == "endwipe" ? (foe, gun) : (gun, foe); d.WasDownedThisMission = true; d.Hp = 1; Pressure = 0;
+                    Enqueue(new ShotAnim(a, d, new ShotResult { Hit = true, Damage = 9, Odds = Combat.ComputeOdds(Grid, a, d) }), a.Team);
+                };
+                break;
+            }
             case "frag": case "kill": case "hit":
             {
                 View3D.Observe(this);

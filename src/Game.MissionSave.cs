@@ -49,6 +49,7 @@ public partial class Game
         if (NoPersist || Mode != GameMode.Campaign || !MissionSave.Enabled) return;
         try
         {
+            if (Ending != null) CloseEnding();        // what was decided counts
             if (Phase == Phase.Codex) ExitCodex(); else if (Phase == Phase.AudioCheck) ExitAudition();
             for (int i = 0; i < 3600 && _anims.Count > 0 && Phase is Phase.PlayerTurn or Phase.EnemyTurn; i++) { _paused = false; Update(1f / 60f); View3D.Observe(this); }     // no frame is drawn any more, but who walks still sees
             if (_anims.Count == 0) { if (Phase == Phase.PlayerTurn) _checkpointDue = true; CheckpointIfDue(); }     // the last frame's look came after the last write

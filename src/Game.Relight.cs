@@ -104,6 +104,7 @@ public partial class Game
     {
         if (!EscapeKeeps) return TryReinforcements();
         if (!SecondTryLeft) return false;
+        if (Holds(false, () => TryAgain(), "AGAIN")) return true;
         foreach (var p in Players) p.Carrying = p.CarriedBy = null;
         var bleeding = Players.Where(p => p.Alive && p.Downed && !p.IsVip).ToList();
         foreach (var p in bleeding) LeaveBehind(p);

@@ -121,7 +121,19 @@ public static class Vision
     /// own people); a hostile only while a soldier has eyes on its tile. ONE predicate, read by both
     /// renderers, so switching view can never reveal or hide a contact.
     public static bool Shows(Unit u) =>
-        u == null || u.Team == Team.Player || !Enabled || At(u.X, u.Y) == Visible || Contacts.Contains(u);
+        u == null || u.Team == Team.Player || !Gone.Contains(u) && (!Enabled || At(u.X, u.Y) == Visible || Contacts.Contains(u));
+
+    /// Hostiles whose projection went out when the finale's boss fell (View3D.End.cs). Empty while anybody plays.
+    public static readonly HashSet<Unit> Gone = new();
+
+    /// The end of a fight writes the scan itself: a tile and the faces round it, lit or dark.
+    public static void EndTile(int x, int y, bool lit)
+    {
+        if (!Enabled || Tile == null || x < 0 || y < 0 || x >= _w || y >= _h || Tile[x, y] == (lit ? Visible : Unseen)) return;
+        byte to = Tile[x, y] = lit ? Visible : Unseen;
+        if (lit) { SeenAt[x, y] = Stamp; SeenDist[x, y] = 0; MarkV(x, y, 1, 0); MarkV(x + 1, y, 0, 0); MarkH(x, y, 1, 0); MarkH(x, y + 1, 0, 0); }
+        else FaceV[x, y, 1] = FaceV[x + 1, y, 0] = FaceH[x, y, 1] = FaceH[x, y + 1, 0] = to;
+    }
 
     /// Hostiles a soldier can put fire on this frame, whatever the scan reaches. A sniper reaches
     /// 20 tiles and the scan 9, so without this the FIRE verb could light for a target nobody can

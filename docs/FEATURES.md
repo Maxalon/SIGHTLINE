@@ -192,7 +192,12 @@ seeds (mix of WIN/LOSE, no exceptions):
   disclosure of a hidden loader. Pinned by `SIGHTLINE_COMBATTEST` (`steadyNotInHit` / `steadyRollNotDisplayed`
   / `steadyLeakedToEnemy`). **Q1 (D4):** the `RUSHED 2ND SHOT` / `DOUBLE-TAP` badge is no longer gated on aim
   mode — both odds paths apply the −15 penalty, so both now explain it.
-- **Run-end payoff (AGENCY W1):** rich VICTORY/RUN OVER summary card (`Hud.DrawEndScreen`) — stat slabs +
+- **The end of a fight (2026-12-29):** the last blow plays out, a beat, the word (FIELD CLEARED, THE WARLORD IS DOWN, THE SQUAD IS GONE), then the sheet; 2.5 s for a
+  field, 3.6 for a boss, 7.2 for a finale, 5.2 for a lost run, at ANIM SPEED 1; any key or click goes on, a bot never waits. A win sends a wave of light over the board, and in the finale the fog
+  lifts and the other hostiles go out; when the last soldier falls the scan closes in on them. `Game.EndMoment`, `View3D.End`, `Hud.End`, `SIGHTLINE_ENDMOMENT`, `SIGHTLINE_ENDTEST`.
+  The campaign's last sheet (`Hud.DrawCampaignEnd`): who struck the boss down and where, the ten stops with the fallen under them, who came home.
+- **Asked twice (2026-12-29):** a sector of the map, an unlock, DEPLOY over a saved campaign, Enter out of a shop with something left to buy (`Game.Sure`).
+- **Run-end payoff (AGENCY W1):** (LAST STAND, SKIRMISH and DAILY; a campaign has its own sheet, above) rich VICTORY/RUN OVER summary card (`Hud.DrawEndScreen`) — stat slabs +
   SURVIVING SQUAD (MVP) + KIA MEMORIAL (`Run.Memorial`/`FallenRec`, not persisted) + `Fx.VictoryBurst`
   flourish on the final win. `SIGHTLINE_SUMMARY`.
 - **THE ROOKIE BAR AND THE LOADOUT (power curve, steps 4 and 5):** a rookie has five verbs: FIRE, OVERWATCH (`[2]` again =
@@ -912,7 +917,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   never while a lesson/tip card is up, at most one per game turn, never the same speaker twice in a
   row, each beat kind at most once per mission. Ceiling six lines a mission. A beat needing a second
   name that is handed none never fires, so a bondless soldier can never draw a bond line.
-- **Run epilogue:** exactly five lines under the dossier panels on the CAMPAIGN end card, generated
+- **Run epilogue:** five lines are written, two of them are on the CAMPAIGN sheet, generated
   from the numbers the card already computes — where the file closed and what fell there, the count
   of the dead, ONE death told properly (the costliest loss, named, with its region and kill count),
   what the run turned on (the archetype that did most of the killing, or the MVP), and where it

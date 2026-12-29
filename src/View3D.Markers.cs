@@ -512,6 +512,7 @@ public static partial class View3D
         foreach (var e in hostiles)
         {
             if (!Vision.Shows(e)) continue;
+            _shotFrom.Remove(e);        // it was seen since it fired: one hostile, one mark
             if (e.Alive) _seen[e] = new Sighting { X = e.X, Y = e.Y, Turn = Vision.Stamp, Cls = e.Cls, Alert = e.Alert };
             else _seen.Remove(e);
         }
@@ -520,7 +521,7 @@ public static partial class View3D
     }
 
     /// The operator has watched this one die: no mark. A death nobody saw leaves the mark, for what is not known is not told.
-    public static void SawFall(Unit u) => _seen.Remove(u);
+    public static void SawFall(Unit u) { _seen.Remove(u); _shotFrom.Remove(u); }
 
     /// WHERE A SHOT CAME FROM. The tracer shows it to everybody, whoever fired; one that nobody sees afterwards leaves this mark until the
     /// squad's next turn is over, or somebody looks at the place. It is no hostile and no danger to a march: only where to hide from.
@@ -531,7 +532,7 @@ public static partial class View3D
         if (Vision.Tile != _shotFor) { _shotFrom.Clear(); _shotFor = Vision.Tile; }
         _shotFrom[by] = (by.X, by.Y, turn);
     }
-    static List<(int x, int y)> ShotMarks(Game g)
+    internal static List<(int x, int y)> ShotMarks(Game g)
     {
         var l = new List<(int, int)>(); if (!Vision.Enabled || Vision.Tile != _shotFor) return l;
         foreach (var (u, s) in _shotFrom)
@@ -547,7 +548,7 @@ public static partial class View3D
             if (Atlas.Tall && g.Grid.FloorAt(x) != Floor) continue;
             Vector3 Map(Vector2 v) { var p = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(p.X, p.Y, 0); }
             Band(Map, 0, 0.36f - 2f / ppu, 0.36f, 1f / ppu, Fade(Pal.Foe, 0.85f), dash: true); Raylib.DrawCircleV(c, 3f, Pal.Foe);
-            AskPill(Say.Pointer, null, "SHOT FROM HERE", Pal.Foe, true, false, null, 0, new Vector2(c.X, c.Y + ppu * 0.27f), new Vector2(c.X, c.Y - ppu * 0.32f - 18f));
+            AskPill(Say.Pointer, null, "SHOT FROM HERE", Pal.Foe, true, false, "SHOT FROM", 0, new Vector2(c.X, c.Y + ppu * 0.27f), new Vector2(c.X, c.Y - ppu * 0.32f - 18f));
         }
     }
 

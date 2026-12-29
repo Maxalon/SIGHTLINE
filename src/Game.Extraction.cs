@@ -285,6 +285,7 @@ public partial class Game
     /// Everyone aboard rejoins the roster and the mission is won.
     void FinishExtraction()
     {
+        if (Holds(true, FinishExtraction)) return;
         foreach (var a in Aboard) if (!Players.Contains(a)) Players.Add(a);
         Aboard.Clear();
         EnterBarracks();
@@ -294,6 +295,7 @@ public partial class Game
     /// loss is booked (survivor count, stinger, war-room record) and the card says so.
     void LoseWithSurvivors(string title, string left)
     {
+        if (Holds(false, () => LoseWithSurvivors(title, left), title)) return;
         int out_ = Aboard.Count(a => !a.IsVip);
         foreach (var a in Aboard) if (!Players.Contains(a)) Players.Add(a);
         Aboard.Clear();
@@ -310,6 +312,7 @@ public partial class Game
             // GUNS BLAZING: a cleared field ends a task mission whether or not the task got done
             if (AliveEnemies().Count == 0)
             {
+                if (Holds(true, () => CheckExtractionEnd(AlivePlayers()))) return true;
                 string left = TaskDone ? null : Objective == Objective.Hack ? $"the hack at {HackProgress}/{HackRequired}" : $"{SabotageBlown.Count} of {SabotageSites.Count} charges set";
                 FinishExtraction();
                 _run.Report.Insert(0, "FIELD CLEARED: no hostile is left, so the mission is won" + (left == null ? " without the way out" : $" with {left}"));
