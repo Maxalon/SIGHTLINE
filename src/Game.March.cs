@@ -85,8 +85,10 @@ public partial class Game
     /// (`_asideOrder` is what they were doing), at a task of the mission they are the player's.
     Unit _aside; MarchOrder _asideOrder; int _asideActs; (int x, int y) _asideFor; double _armedAt = -9;
     bool AsideWaits => _asideOrder != null && _aside is { CanAct: true } u && u.ActionsLeft == _asideOrder.Acts;
-    public string MarchNote => _marchNote == null || _noteTurn != _turnCount ? null
-        : _noteBad && EndTurnArmed ? $"{(NoteNow is { } n ? n + ".  " : "")}{Idle} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : NoteNow;
+    public string MarchNote => EndTurnArmed && Idle > 0 ? $"{(Noted && _noteBad && NoteNow is { } n ? n + ".  " : "")}{IdleNames} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : Noted ? NoteNow : null;
+    bool Noted => _marchNote != null && _noteTurn == _turnCount;
+    /// Who, where there is room for it: up to three, and beside another note one.
+    string IdleNames { get { var who = AlivePlayers().Where(p => p.CanAct && !OnMarch(p)).Select(p => p.Name).ToList(); return who.Count > (Noted && _noteBad && NoteNow != null ? 1 : 3) ? $"{who.Count}" : who.Count < 2 ? string.Concat(who) : string.Join(", ", who.SkipLast(1)) + " AND " + who[^1]; } }
     /// The walk goes on to its end, so whoever was seen halfway may be out of sight again when it stops: IN SIGHT would then stand beside 0 CONTACTS.
     /// And whoever slept when they came into sight may have woken since, often from the same step: the note says what they are now.
     /// Once the squad has seen them die there is nothing left to say of them.
@@ -96,12 +98,12 @@ public partial class Game
     string _glimpse, _contact;
     static string Contact(AlertLevel a) => "NEW CONTACT, " + (a == AlertLevel.Alert ? "AND THEY KNOW YOU ARE HERE" : a == AlertLevel.Suspicious ? "AND THEY ARE LOOKING" : "UNAWARE OF YOU");
     int Idle => AlivePlayers().Count(p => p.CanAct && !OnMarch(p));
-    public bool MarchNoteBad => _noteBad;
+    public bool MarchNoteBad => _noteBad || EndTurnArmed;
     Unit _noteFoe, _noteGun, _noteBy, _noteOf;              // the last: whom the note on show speaks of
     /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
     /// is done or somebody else is chosen.
-    public Unit MarchFoe => MarchNote != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && (_noteFoe ?? _noteGun) is { Alive: true } e && Vision.Shows(e) ? e : null;
-    void Note(string s, bool bad) { _marchNote = s; _glimpse = _contact = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
+    public Unit MarchFoe => Noted && NoteNow != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && (_noteFoe ?? _noteGun) is { Alive: true } e && Vision.Shows(e) ? e : null;
+    void Note(string s, bool bad) { _marchNote = s; _notePicks = _picks; _glimpse = _contact = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
     /// Every way up of a tower carries its arrow from the first turn, scanned or not.
@@ -284,6 +286,9 @@ public partial class Game
     public static bool MarchRank = true;
     /// SIGHTLINE_MARCHTOGETHER=0: a soldier goes up alone although the others would be there a turn later, and the squad splits up over two ways.
     public static bool MarchTogether = true;
+    /// SIGHTLINE_MARCHFOOT=0: the first goes up while the next one still has two actions to walk, and a contact up there stops the march with one of them alone.
+    /// Now they wait at the foot until somebody with a gun and an action left is one action from the landing.
+    public static bool MarchFoot = true;
     /// SIGHTLINE_MARCHCLEAR=0: a soldier ends the turn on a ladder head or in a stair's doorway if that is as far as they get.
     public static bool MarchClear = true;
     /// In this order they go where nobody has looked: those made for close range, the other guns, then the sharpshooter, the medic, the hurt and whoever has the drive, then whoever cannot shoot.
@@ -591,7 +596,7 @@ public partial class Game
 
     /// The key that marched on a moment ago ends the turn once the march has stopped. With actions left it says so in the march's own line,
     /// and a second press on the heels of the first is the same press.
-    bool MarchStoppedTooQuick => MarchNote != null && _noteBad && Inp.GetTime() < _armedAt + 0.8;
+    bool MarchStoppedTooQuick => Noted && _noteBad && Inp.GetTime() < _armedAt + 0.8;
 
     /// Esc, a right click, or HALT.
     public bool CancelMarch()
@@ -887,13 +892,17 @@ public partial class Game
             bool Soon(List<MarchLeg> of) => of.Any(q => q != l && !Unarmed(q.U) && SamePlace(k, At(q), At(l)));
             // whoever comes second has to get past the first, who may have no action left to make room with
             var with = now.Where(q => After(k, q, -1, q.U.ActionsLeft) > q.Clear || q.Clear == q.Path.Count - 1).ToList();
+            if (MarchFoot) with = with.Where(q => q.U.CanAct && After(k, q, -1, 1) is var one && (one > q.Clear || one >= q.Clear && q.Clear == q.Path.Count - 1)).ToList();
             return There() == 0 && !Soon(with) && Soon(next);
         }
+        var lead = now.Where(q => _orders[q.U].Squad).OrderBy(Turn).ThenBy(q => q.Cost).FirstOrDefault();       // who would go up first
+        bool atFoot = MarchFoot && lead != null && Waits(lead, 0);
         bool InWay(Unit u) => legs.Any(q => q.U != u && q.Path.Contains((u.X, u.Y)));
         if (MarchRank && flow && MakeWay(k, danger, next)) return true;
         // last of all, whoever is held back and stands where another has to pass moves up out of the way
+        // while the first waits at the foot, who can still get up this turn queues before who cannot
         foreach (int pass in new[] { 0, 1, 2, 3, 4 })
-        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => flow ? 0 : l.U.ActionsLeft).ThenBy(l => Trails(l.U)).ThenBy(Turn).ThenBy(l => Behind(l.U)).ThenBy(l => l.Cost))
+        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => flow ? 0 : l.U.ActionsLeft).ThenBy(l => Trails(l.U)).ThenBy(Turn).ThenBy(l => atFoot && !now.Contains(l)).ThenBy(l => Behind(l.U)).ThenBy(l => l.Cost))
         {
             // the last two: whoever was to go first cannot get past, and nobody else can still get up and off the landing, so one may stand on it until the
             // next turn; and then nobody has moved at all, and the next turn would be the same
@@ -940,6 +949,8 @@ public partial class Game
                     if (_anims.Count > 0) return true;
                 }
             }
+            // to the foot only if the action it costs is not missing on the stair: else where they stand, until the others are near
+            if (MarchFoot && waits && j >= 0 && l == lead && After(k, l, j, u.ActionsLeft - 1) < l.Clear) j = -1;
             if (j < 0) { _kept |= waits || kept || MarchClear && u.ActionsLeft == 1 && o.Squad; continue; }
             Selected = u; (MoveCost, _cameFrom, _wireCost, _wireFrom, _roundCost) = (cost, from, null, null, null);
             if (u.IsVip && !o.Squad) VipOrdered(l.Path[j].x, l.Path[j].y); else if (u.IsVip) _vipStays = false;

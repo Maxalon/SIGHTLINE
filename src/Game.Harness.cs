@@ -2292,6 +2292,10 @@ public partial class Game
         _run.Memorial.Add(new FallenRec { Name = "OKONKWO",        Cls = "GUNNER",  Rank = "CORPORAL", Kills = 4, Mission = 4 });
         _run.Memorial.Add(new FallenRec { Name = "VEGA \"ASH\"",    Cls = "ASSAULT", Rank = "ROOKIE",   Kills = 1, Mission = 5 });
         _run.Mission = lose ? 5 : Run.MaxMissions;
+        for (int id = 0, m = 1; _run.Map is { Count: > 0 } && m <= _run.Mission; m++)       // the way there: always the first road
+        { _run.Map[id].Visited = true; if (_run.Map[id].Next.Count > 0) id = _run.Map[id].Next[0]; }
+        if (lose) foreach (var u in squad) { u.Alive = false; u.Hp = 0; } else { LastBlowBy = squad[^1].Name; LastBlowOn = Run.FinaleBossName(_run.Map is { Count: > 0 } ? _run.Map[^1].Faction : Faction.None).ToUpperInvariant(); }
+        if (lose) { DeathsByClass["BRUTE"] = 2; foreach (var u in squad) _run.Memorial.Add(new FallenRec { Name = u.FullName, Cls = u.Cls, Rank = u.RankName, Kills = u.Kills, Mission = 5 }); }
         if (lose) { LoseTitle = "RUN OVER"; LoseReason = "The squad fell on mission 5."; }
         // FUL-12: stage the meta-payoff FIELDS deterministically (AwardMetaRunEnd never runs under
         // NoPersist), so the SALVAGE slab / HEAT UNLOCKED line / achievement roll can be framed.
@@ -2299,7 +2303,7 @@ public partial class Game
         EndSalvage = lose ? 18 : 79;
         // W5: the reserve line + per-survivor recall prices. Derived from the staged squad rather
         // than hard-coded, so the header count and the priced rows can never disagree on the card.
-        EndReserve = squad.Count(u => u != null && !u.IsVip && u.Rank >= 1);
+        EndReserve = squad.Count(u => u is { IsVip: false, Alive: true } && u.Rank >= 1);
         EndHeatUnlocked = lose ? 0 : 4;
         EndAchievements.Clear();
         if (!lose) { EndAchievements.Add("TURNING UP"); EndAchievements.Add("THE LONG WAR"); }   // HEAT3 + DEEP: both true of this staged run (3 KIA -> never FLAWLESS)
@@ -2307,6 +2311,12 @@ public partial class Game
     }
 
     /// The fullest end card a won act makes: six home with long ranks and traits, an act opened, three achievements, a heat rung.
+    /// The longest list of the fallen: ten names of the longest kind, six of them in one place, on the last mission.
+    public void DebugLastStand()
+    {
+        DebugSummary(true); _run.Mission = Run.MaxMissions; _run.Memorial.Clear(); LoseReason = null;
+        for (int i = 0; i < 10; i++) _run.Memorial.Add(new FallenRec { Name = "ROCKHOPPER \"THE BUTCHER\"", Cls = "SHARPSHOOTER", Rank = "LIEUTENANT", Kills = 28 - i, Mission = i < 6 ? Run.MaxMissions : i * 2 - 9 });
+    }
     public void DebugSummaryFull()
     {
         DebugSummary(); string[] names = { "KRESS", "VEGA", "BISHOP", "NOX", "GARNET", "FOX" }, cls = { "RANGER", "ASSAULT", "GUNNER", "SHARPSHOOTER", "CORPSMAN", "SHARPSHOOTER" };
@@ -8162,7 +8172,7 @@ public partial class Game
                 // control is hovered by default; a stager that pins the pointer itself (the
                 // tooltip's foe seat) overrides this and KEEPS it through the settle and the draw.
                 Hud.MousePin = new System.Numerics.Vector2(-4000f, -4000f);
-                var g = new Game { NoPersist = true };
+                var g = new Game { NoPersist = true }; _asked = null;
                 sc.Stage(g);
                 // Let the game settle exactly as it does before a screenshot: several stagers
                 // (the hover tooltip's odds, the briefing card's timer) only produce their state
@@ -8439,6 +8449,12 @@ public partial class Game
         new ScreenCase("WIN-ACT",      g => { g.DebugSummary(false); g.EndActOpened = 2; g.EndAchievements.Add("FIRST BLOOD"); }),
         new ScreenCase("WIN-SIX",      g => g.DebugSummaryFull()),
         new ScreenCase("LOSE",         g => g.DebugSummary(true)),
+        // asked once more: what a slip would cost (Game.Sure)
+        new ScreenCase("SHOP-SURE",    g => { g.DebugShop(); g.AskNow("shop"); }),
+        new ScreenCase("DRAFT-SURE",   g => { g.BeginDraft(); g.DraftPicked.Clear(); g.DraftPicked.UnionWith(g.DraftPool.Take(DraftCap)); g.DraftSelectedBoon ??= g.DraftBoonOffer[0]; g.AskNow("draft"); }),
+        new ScreenCase("WARROOM-SURE", g => { g.DebugWarRoom(); g.AskNow("buy" + Enum.GetValues<MetaUnlock>().First(g.CanUnlock)); }),
+        new ScreenCase("CONFIRM",      g => { g.StartMission(1); g.BriefLines = null; g._lastSig = g.TurnSig; g.EndTurnArmed = true; }),
+        new ScreenCase("LOSE-WORST",   g => g.DebugLastStand()),
         new ScreenCase("KIA",          g => { g.StartMission(1); g.DebugKia(); }),
         new ScreenCase("WARROOM",      g => g.DebugWarRoom()),
         new ScreenCase("WARROOM-ACTS", g => { g.ActsOpen = 2; g.DebugWarRoom(); }),

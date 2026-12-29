@@ -33,6 +33,7 @@ public partial class Game
 
     void PullOut(string why)
     {
+        _pullWhy = why; if (Holds(false, () => PullOut(why), "PULL OUT")) return;
         foreach (var a in Aboard) if (!Players.Contains(a)) Players.Add(a);
         Aboard.Clear();
         _run.MissionsLost++;

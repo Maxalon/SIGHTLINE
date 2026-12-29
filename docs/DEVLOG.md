@@ -22249,3 +22249,24 @@ Nobody had looked at the game with COLORBLIND on, in a large window or at the en
 
 Open: to blue-blind eyes squad cyan and health green stay nearly alike (place and shape tell them); at the darkest setting disabled buttons nearly vanish; the tower finale's briefing
 still has 15 rows at 120%.
+
+## MISSIONS 8 TO 10 BY HAND, AND THE LAST BLOW GETS ITS MOMENT (2026-12-29)
+
+**By hand** (one play each, a strong squad): M8 STEAL 12 turns, 7 HP lost; M9 DEFEND 6 turns, 18 HP; the finale 7 turns, 11 HP, 6 shots at the squad, nobody down. Act 2's first two
+missions cost one down each and bite right. RECRUIT M1 to M3 took 3, 4 and 4 turns. The finale explains itself very well and is too soft: its boss has 33 HP where M9's mid-boss has 36,
+it never threw its frag, and while a relay burns the others have nothing to shoot. Not touched here; the balance of missions 5 to 7 is being measured first.
+
+What was mended:
+
+- **The end of a fight** (`Game.EndMoment.cs`, `View3D.End.cs`, `SIGHTLINE_ENDMOMENT=0`). `CheckEnd` decides as before; the sheet waits behind `Holds` while the blow plays out, light runs
+  over the board and the word stands: 2.5 s for a field, 3.6 for a boss, 5.2 for a lost run, 7.2 for a finale. In the finale the fog lifts and the hostiles go out; when the squad falls the
+  scan closes in. Any key or click goes on, quitting settles the result first, bots never have it.
+- **The last sheet tells the campaign:** who struck the boss down and where, the ten stops with the fallen under them, who came home.
+- **AMBUSH! only for an attack out of hiding**, else THE SQUAD IS SEEN or HEARD; the hostile is named only if the squad sees it. SHOT FROM goes when the shooter was seen to die or seen again.
+- **Slips:** Enter out of a shop that still has something to buy, DEPLOY over a saved run, an unlock and a map sector ask for a second press (`Sure`). CONFIRM? names who can still act.
+- **The march** left one soldier alone upstairs when it stopped in the middle of a turn. The first now waits at the foot until a gun with an action left is one action from the landing: on 9
+  of 12 stairs nobody was near, now on none (`SIGHTLINE_MARCHFOOT=0`). Price: 83 turns for 82 on the 12 towers, 2 more over 12 stairs for a squad from far, and on 1 of those 12 somebody
+  ends a turn alone.
+- The picture goes to a hostile that is announced, floor included, until the player picks somebody.
+
+No campaigns were measured: bots never march, and the rules are otherwise untouched (PAIRTEST alike to the base). ENDTEST. Open: nobody has listened to the two new sounds.

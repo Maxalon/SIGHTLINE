@@ -126,7 +126,7 @@ public static partial class Hud
             Raylib.DrawRectangleLinesEx(PromoGoBtn, 1.2f, hot ? Pal.Accent : Pal.PanelBd);
             CenterText(Clip(onward == null ? "CHOOSE A CARD" : onward.Who == p.Who ? $"NEXT: {onward.Kind}" : $"NEXT: {squad[onward.Who].Name}", 14, 240), PromoGoBtn, 14, hot ? Pal.Accent : Pal.TxtDim);
         }
-        Cfg.Text("[1] [2] [3] choose", new Vector2(x + 24, y + h - 50), 12, 1f, Pal.TxtDim); Cfg.Text("[Tab] next, [Enter] go on", new Vector2(x + 24, y + h - 32), 12, 1f, Pal.TxtDim);
+        Cfg.Text("[1] [2] [3] choose", new Vector2(x + 24, y + h - 50), 12, 1f, Pal.TxtDim); Cfg.Text("[Tab] look at the next", new Vector2(x + 24, y + h - 32), 12, 1f, Pal.TxtDim);
     }
 
     /// Done: a tick. Open: a full dot. Nothing to choose: a dash.

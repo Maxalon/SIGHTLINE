@@ -364,6 +364,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
         // SIGHTLINE_CLICKGUARD=0: a click on the place of a hostile that has just died or moved is an order to walk there (src/Game.StrayClick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CLICKGUARD") == "0") Game.ClickGuard = false;
+        // SIGHTLINE_ENDMOMENT=0: the last blow of a mission is followed by its sheet at once (src/Game.EndMoment.cs); 1: the harness has the moment too.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_ENDMOMENT") == "1") Game.EndMoments = true;
         // SIGHTLINE_CARDCONFIRM=0: a doctrine is taken with one click, and at once (src/Game.CardPick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CARDCONFIRM") == "0") Game.CardConfirm = false;
         // SIGHTLINE_MARCHFLOW=0: WHOLE SQUAD keeps together action by action and queues at every stair (src/Game.March.cs). Bots never march.
@@ -374,6 +376,7 @@ public static class Program
         // SIGHTLINE_MARCHCLEAR=0: somebody may end the turn on the ladder head the others need.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHRANK") == "0") Game.MarchRank = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHTOGETHER") == "0") Game.MarchTogether = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFOOT") == "0") Game.MarchFoot = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLEAR") == "0") Game.MarchClear = false;
         // SIGHTLINE_MARCHCLOSE=0: one soldier goes far ahead over a ramp, the last action is spent into the dark, and the drive may walk in front.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLOSE") == "0") Game.MarchClose = false;
@@ -2332,7 +2335,10 @@ public static class Program
         Display.Init(!(shot || autoplay) || postFxShot);
         // P70 — the scan layer is the player's default. Harness paths keep SIGHTLINE_DISCOVERY's opt-in.
         if (!(shot || autoplay))
+        {
             Vision.Enabled = Vision.LaunchEnabled(Environment.GetEnvironmentVariable("SIGHTLINE_DISCOVERY"));
+            Game.EndMoments = Environment.GetEnvironmentVariable("SIGHTLINE_ENDMOMENT") != "0";
+        }
         MissionSave.Enabled = !(shot || autoplay);   // the player's launch, and nothing else, keeps a mission snapshot
         // SIGHTLINE_MONKEY=<seed>, headless only: random input through the real handlers, see src/Monkey.cs and scripts/monkey.sh
         var monkey = shot || autoplay ? null : Monkey.Ask();
@@ -2618,6 +2624,7 @@ public static class Program
         bool mapHoverNamed = mapHover <= 0 && mapHoverSel.Length > 0;
         bool mapHoverSaid = false;
         int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SHOTSEQ"), out int seqCount);   // Q1: consecutive-frame dump
+        if (!int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SHOTSTEP"), out int seqStep) || seqStep < 1) seqStep = 1;   // every n-th frame of it: a film strip of seconds
         // THE BEAT: SIGHTLINE_KILLCAM=<frame> — at that frame (before Update) the last hostile falls
         // by Game.DebugKillCam, arming the LIVE kill-cam window (AutoPlay off, so it is the slow-mo a
         // player sees, not autoplay's 0.4 s freeze). Pair with SIGHTLINE_SHOT=<same frame> and
@@ -2804,10 +2811,10 @@ public static class Program
                 // the eyes-only check for the MoveStepAnim OnStart-at-enqueue jitter landmine
                 // (CLAUDE.md: a step that captures _from at the ORIGINAL tile snaps back every
                 // tile, and no test catches it).
-                if (seqCount > 0 && frame >= shotFrame && frame < shotFrame + seqCount)
-                    Raylib.TakeScreenshot($"sightline_seq_{frame - shotFrame:00}.png");
-                if (!autoplay && frame >= shotFrame + Math.Max(2, seqCount)) break;
-                if (autoplay && seqCount > 0 && frame >= shotFrame + seqCount) break;
+                if (seqCount > 0 && frame >= shotFrame && frame < shotFrame + seqCount * seqStep && (frame - shotFrame) % seqStep == 0)
+                    Raylib.TakeScreenshot($"sightline_seq_{(frame - shotFrame) / seqStep:00}.png");
+                if (!autoplay && frame >= shotFrame + Math.Max(2, seqCount * seqStep)) break;
+                if (autoplay && seqCount > 0 && frame >= shotFrame + seqCount * seqStep) break;
             }
             if (autoplay)
             {
@@ -3230,6 +3237,7 @@ public static class Program
             ("SIGHTLINE_ANSWERTEST", Game.AnswersSelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_PROMOTEST", Game.PromotionsSelfTest),
+            ("SIGHTLINE_ENDTEST", () => { LoadGameFonts(); return Game.EndSelfTest(); }),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),

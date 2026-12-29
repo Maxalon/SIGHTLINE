@@ -125,6 +125,7 @@ public partial class Game
         if (!deaf && (On(Hud.PromoGoBtn) || Inp.IsKeyPressed(KeyboardKey.Enter)))
         {
             if (p.Open == 0) TakePromotions(p);
+            else if (!click && p.Now is { Taken: UpId.None }) Audio.Cue(Audio.GameEvent.ShopNo);      // Enter does not walk past somebody who has to choose; NEXT and Tab do
             else if (p.NextOpen() is { } next) { Turn(() => p.Show(next)); _promoSince = now; }
             return;
         }
