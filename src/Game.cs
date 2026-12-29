@@ -5191,7 +5191,7 @@ public partial class Game
     }
     (Unit, int, int, int, int, int, int) _wayKey; Unit _wayWho; public bool BlocksLadder;
 
-    void RecomputeMoveCost()
+    internal void RecomputeMoveCost()
     {
         using var _t = Truth(); SameBoard();
         if (Selected != null && Selected.Team == Team.Player && Selected.CanAct)
@@ -5604,8 +5604,10 @@ public partial class Game
         if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Blitz && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
-        return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : "TOO FAR THIS TURN" + NoMarchNow;
+        return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : TooFar(x, y) + NoMarchNow;
     }
+    /// Next to the soldier and still out of reach: then something is between, and a stair is entered from one side only.
+    public string TooFar(int x, int y) => "TOO FAR THIS TURN" + (Selected is { } u && Atlas.Floor(u.X) == Atlas.Floor(x) && Util.TileDist(u.X, u.Y, x, y) * 2f <= u.MoveBudget ? ": THE WAY LEADS ROUND" : "");
     /// The same click is an order to march as long as nobody awake is in sight.
     string NoMarchNow => MarchOpen && AwakeInSight ? ", AND NO MARCH: HOSTILE IN SIGHT" : "";
 
@@ -5671,7 +5673,8 @@ public partial class Game
             View3D.ClampPan(Grid);
         }
 
-        if (Inp.IsMouseButtonDown(MouseButton.Middle))
+        bool held = Inp.IsMouseButtonDown(MouseButton.Middle);
+        if (held)
         {
             _autoCamManual = true;
             View3D.EndGlance(); View3D.DragPan(Grid, Inp.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
@@ -5691,12 +5694,15 @@ public partial class Game
             slide = Display.AtEdge(Inp.GetMousePosition());
         if (slide != Vector2.Zero)
         {
-            _autoCamManual = true;
+            held = true; _autoCamManual = true;
             View3D.EndGlance(); View3D.DragPan(Grid, Vector2.Normalize(slide) * (-900f * Inp.GetFrameTime()), View3D.PixelsPerUnit(Cam3D));
         }
+        if (_slid && !held && IsPlayerInteractive()) View3D.Settle(this, Selected);
+        _slid = held;
 
         if (Inp.IsKeyPressed(KeyboardKey.C)) ReframeCamera();
     }
+    bool _slid;             // the player's hand was on the picture in the last frame
 
     static bool ShiftHeld => Inp.IsKeyDown(KeyboardKey.LeftShift) || Inp.IsKeyDown(KeyboardKey.RightShift);
 
@@ -7288,6 +7294,7 @@ public partial class Game
         // FUL-4: seal the wave's morale snapshot (the _podOrig pattern SetupMission uses for the
         // initial force) — one pod per wave, sized to what ACTUALLY landed under the cap.
         if (podded && added > 0) { _podOrig[_nextWavePod] = added; _nextWavePod++; }
+        if (added > 0 && rim == 0) SayWhence(_turnCount + 1, stairs == null ? new[] { 0 } : new[] { sign == (Grid.W - 2, 0) ? 0 : Grid.FloorAt(sign.x) }, (x, _) => x == Grid.W - 1);
         if (added > 0) { Fx.AtPlace(() => Fx.PopText(Util.TileCenter(sign.x, sign.y) + new Vector2(0, -10), label, Pal.Foe, 20f)); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); MarchNews(label); }
         // C3: every mid-mission body, whatever spawned it, lands on this one counter. EnemiesStart
         // is the DEPLOY force only, so without this the report cannot tell a mission that beat six
@@ -7503,6 +7510,7 @@ public partial class Game
     void MaybeWaveTelegraph()
     {
         if (!DefendWaveTurn(_turnCount)) return;
+        SayWhence(_turnCount, new[] { 0 }, (x, _) => x == Grid.W - 1);
         ShowBanner("WAVE INBOUND - EAST EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         BannerSub = WaveTakesPosition(_turnCount) ? "it lands when this turn ends, and takes positions" : "it lands when this turn ends, and acts at once";
     }

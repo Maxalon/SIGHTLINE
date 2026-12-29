@@ -383,12 +383,13 @@ public partial class Game
     /// 7/8 wins to 0/8. The exit is where the squad is going, not where the opposition lives.
     public const int WithdrawalStandoff = 6;
 
+    bool ExitEast => EvacZone.Average(t => t.x) >= Grid.W / 2.0;
     List<(int x, int y)> WithdrawalTiles()
     {
         var list = new List<(int x, int y)>();
         if (EvacZone.Count == 0) return list;
         if (Atlas.Tall && MainSite is { Tower: true }) return Storeys.PadPursuit && WithdrawalSpawned % 2 == 1 && PadArrivals() is { Count: > 0 } ahead ? ahead : TowerArrivals();
-        bool east = EvacZone.Average(t => t.x) >= Grid.W / 2.0;
+        bool east = ExitEast;
         for (int x = 0; x < Grid.W; x++)
             for (int y = 0; y < Grid.H; y++)
             {
@@ -438,6 +439,7 @@ public partial class Game
         Audio.Cue(Audio.GameEvent.Reinforce, foe: true);
         string where = Atlas.Tall ? string.Join(" AND ", came.Select(View3D.FloorName)) : "EXTRACTION SIDE";
         _oldNews = OldNews(came);
+        SayWhence(_turnCount, came, (x, y) => (ExitEast ? x >= Grid.W / 2 : x < Grid.W / 2) && !EvacZone.Any(t => Util.ChebyDist(t.x, t.y, x, y) < WithdrawalStandoff));
         ShowBanner(got == 1 ? $"HOSTILE INBOUND - {where}" : $"{got} HOSTILES INBOUND - {where}", true,
                    Audio.CueFor(Audio.GameEvent.Reinforce));
         _oldNews = false;

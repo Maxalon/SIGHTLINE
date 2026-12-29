@@ -154,6 +154,22 @@ public partial class Game
                             Vision.Enabled = false;
                         }
                     }
+                    // (K) THE PLAYER LETS GO with the soldier in hand half behind the bar: the picture goes on by a few pixels. Not while the hand is on it, not further out, not for one in the clear.
+                    foreach (var spot in new Vector2[] { new(600, 672), new(500, 690), new(1500, 400), new(600, 1100), new(600, 400) })
+                    {
+                        g.Phase = Phase.PlayerTurn; mark.Alive = false; View3D.ResetCamera(); View3D.Zoom = 2.2f; Put(who, 20, 12); g.Selected = who; Run(200); Under(who, spot); var left = View3D.Pan; bool half = spot.Y is > 600 and < 800; g._slid = false;
+                        void Hand(bool down) { Inp.Feed = new() { Mouse = new(600, 400), Dt = 1f / 60f }; if (down) Inp.Feed.Held.Add(MouseButton.Middle); g.HandleCamera(); g.UpdateAutoCam(1f / 60f); }
+                        try { for (int i = 0; i < 20; i++) Hand(true); if (View3D.Pan != left) fails.Add($"(K) {spot}: it moves under the hand"); for (int i = 0; i < 200; i++) Hand(false); } finally { Inp.Feed = null; }
+                        if (half && !View3D.InTheClear(grid, who)) fails.Add($"(K) {spot}: let go, and the soldier in hand is still half behind the bar"); if (!half && View3D.Pan != left) fails.Add($"(K) {spot}: let go, and it moved");
+                    }
+                    // one who lies there bleeding is worth as much as an awake hostile
+                    foreach (var spot in new Vector2[] { new(600, 720), new(140, 720) })
+                    {
+                        var down = g.Players.First(p => p != who); (down.Alive, down.Downed) = (true, true); View3D.ResetCamera(); View3D.Zoom = 2.2f; Put(who, 20, 12); Put(down, 22, 13); g.Selected = null; g.HoverValid = false; Run(2); Under(down, spot);
+                        bool Free() { var c = View3D.MarkerAt(grid, down, g.Cam3D).Ground; return !Hud.Panels.Exists(p => Raylib.CheckCollisionPointRec(c, p)); }
+                        if (Free()) fails.Add($"(K) {spot}: stage, the one who is down is not covered"); g.Selected = who; Run(200); if (!Free()) fails.Add($"(K) {spot}: a panel lies on one who is down"); down.Alive = false;
+                    }
+                    mark.Alive = true;
                     // (I) A SHOT AT THE SQUAD in their turn: both ends on the picture. If nobody sees who fires, only the one who is shot at, and the picture does not tell where from.
                     foreach (var spot in new Vector2[] { new(1500, 500), new(-200, 300), new(600, 1000), new(600, 720) })
                     {

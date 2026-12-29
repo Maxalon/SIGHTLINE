@@ -81,6 +81,26 @@ public partial class Game
             }
             Is(rows > 40, $"D:vacuous, {rows} lines fewer");
 
+            // ── (F) ── the picture marks from where they come: as much as the banner says, no tile, and only in that turn
+            int whence = 0;
+            foreach (int tower in new[] { 0, 5 }) for (int seed = 0; seed < 8; seed++)
+            {
+                Storeys.Tower = tower; Storeys.Act2 = tower > 0; g = StageBoard(8100 + seed, 6, Objective.Rescue); if (g.Vip == null) continue; g.BriefLines = null; g.Phase = Phase.PlayerTurn; g._turnCount = 4; string at = $"F:seed {seed} x{tower}";
+                Is(g.WhenceRim.Count == 0 && g.WhenceFloors.Count == 0, $"{at}: marked before anybody comes"); g.CaptiveLocked = false; foreach (var e in g.Enemies) e.Alive = false; int had = g.Enemies.Count; g.BannerText = "";
+                g.MaybeWithdrawalTrickle(); var came = g.Enemies.Skip(had).ToList(); if (came.Count == 0) continue; whence++; var rim = g.WhenceRim.ToList(); var on = g.WhenceFloors.ToList();
+                if (tower > 0) Is(rim.Count == 0 && on.OrderBy(f => f).SequenceEqual(came.Select(e => Atlas.Floor(e.X)).Distinct().OrderBy(f => f)) && on.All(f => g.BannerText.Contains(View3D.FloorName(f))), $"{at}: marks floors {string.Join(",", on)}, the banner says '{g.BannerText}'");
+                else
+                {
+                    bool east = g.ExitEast; Is(rim.Count > 8 && rim.All(t => east ? t.x >= g.Grid.W / 2 : t.x < g.Grid.W / 2), $"{at}: {rim.Count} marks, not on the side of the exit");
+                    Is(came.All(e => rim.Any(t => Util.ChebyDist(t.x, t.y, e.X, e.Y) <= 2)), $"{at}: somebody came where nothing is marked");
+                    foreach (var (x, y, _, _) in rim) g.Grid.Tiles[x, y] = TileType.HighCover; g.WithdrawalSpawned = 0; g._turnCount = 4; g.MaybeWithdrawalTrickle(); Is(g.WhenceRim.SequenceEqual(rim), $"{at}: the marks tell what stands on the edge");
+                }
+                g.Phase = Phase.EnemyTurn; Is(g.WhenceRim.Count + g.WhenceFloors.Count == 0, $"{at}: still marked in their turn"); g.Phase = Phase.PlayerTurn; g._turnCount = 5; Is(g.WhenceRim.Count + g.WhenceFloors.Count == 0, $"{at}: still marked a turn later");
+            }
+            Is(whence >= 10, $"F:vacuous, {whence}");
+            Storeys.Tower = 0; Storeys.Act2 = act0; g = StageBoard(8200, 5, Objective.Defend); g.Phase = Phase.PlayerTurn; g._turnCount = 3; g.MaybeWaveTelegraph(); Is(g.WhenceRim.Count > 5 && g.WhenceRim.All(t => t.x == g.Grid.W - 1), "F:a wave from the east edge, and the edge is not marked");
+            g.SetupMission(6); Is(g.WhenceRim.Count == 0, "F:the marks outlive the mission");
+
             // ── (E) ──
             Storeys.Tower = 0; Storeys.Act2 = act0; g = StageBoard(7401, 6, Objective.Hack); g.BriefLines = null; g.Phase = Phase.PlayerTurn; foreach (var e in g.Enemies) e.Alert = AlertLevel.Unaware;
             g._plan = new MarchPlan(); Is(g.MarchDrawn != null, "E:vacuous"); g.Ending = new EndMoment { Then = () => { } }; Is(g.MarchDrawn == null, "E:a route over the end of the mission");

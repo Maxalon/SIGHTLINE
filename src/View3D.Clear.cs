@@ -14,6 +14,8 @@ namespace Sightline;
 ///   * A soldier who is picked off the picture is fetched, as is the one whose turn it is. One who walks off it is not: the player looks elsewhere.
 ///   * A camera that is moved by anybody else meanwhile is theirs. AUTO-CAM keeps the soldier where it always did, so with it on
 ///     only the target can ask, and only as far as the soldier stays comfortable.
+///   * Where the player's own slide ends with the soldier in hand half behind a panel, it goes on by those few pixels (`Settle`). Further
+///     out was meant.
 ///   * The log gives way to whoever stands under it (`Hud.PlaceLog`), so for the others it hardly counts.
 /// Nobody the squad cannot see moves anything. At a zoom that shows the whole board nothing can slide, and nothing does.
 public static partial class View3D
@@ -52,6 +54,18 @@ public static partial class View3D
     /// Will the picture have to slide for this shot? Then it waits a moment.
     public static bool ShotSlides(Game g, Unit by, Unit at) => !CameraPinned && !_opening && WayShot(g, by, at) != null;
 
+    /// The player has let go of the picture.
+    public static void Settle(Game g, Unit u)
+    {
+        if (CameraPinned || _opening || u is not { Alive: true, Downed: false }) return;
+        var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH); var b = MarkerAt(g.Grid, u, cam);
+        if (Unpanelled(Face(b), out bool log) || log) return;
+        if (WayClear(g, u, null, null, false, false, true) is not { } to) return;
+        var was = Pan; Pan = to; var there = MarkerAt(g.Grid, u, MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH)).Plate; Pan = was;
+        if (Vector2.Distance(there, b.Plate) <= Few) Slide(to, Glide);
+    }
+    const float Few = 140f;                                 // pixels: a marker and a bit
+
     static void Slide(Vector2? to, float rate) { _clearTo = to; _clearRate = rate; _clearLeft = (Zoom, Pan, PitchDeg, YawDeg); }
     static void GlideOn(float dt)
     {
@@ -83,7 +97,7 @@ public static partial class View3D
     public static List<Rectangle> Faces(Game g)
     {
         var l = new List<Rectangle>(); var cam = g.Cam3D;
-        foreach (var u in AllUnits(g)) if (u.Alive && !u.Downed && Vision.Shows(u) && !(Atlas.Tall && FloorTag(g.Grid, u) != null)) l.Add(Face(MarkerAt(g.Grid, u, cam)));
+        foreach (var u in AllUnits(g)) if (u.Alive && Vision.Shows(u) && !(Atlas.Tall && FloorTag(g.Grid, u) != null)) l.Add(u.Downed ? FootOf(MarkerAt(g.Grid, u, cam)) : Face(MarkerAt(g.Grid, u, cam)));
         return l;
     }
 
@@ -101,7 +115,8 @@ public static partial class View3D
         if (!autoCam)
             foreach (var o in AllUnits(game))
             {
-                if (o == u || o == at || o == foe || !o.Alive || o.Downed || !Vision.Shows(o) || Atlas.Tall && FloorTag(g, o) != null) continue;
+                if (o == u || o == at || o == foe || !o.Alive || !Vision.Shows(o) || Atlas.Tall && FloorTag(g, o) != null) continue;
+                if (o.Downed) { rest.Add((FootOf(MarkerAt(g, o, cam)), Awake)); continue; }        // no plate, but somebody has to find them
                 rest.Add((Face(MarkerAt(g, o, cam)), o.Team == Team.Player ? Mate : o.Active ? Awake : Asleep));
             }
         float Rest(Vector2 by) { float c = 0f; foreach (var (r, w) in rest) if (!Unpanelled(Moved(r, by), out bool log)) c += log ? MathF.Min(w, UnderLog) : w; return c; }
