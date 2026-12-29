@@ -28,7 +28,7 @@ public partial class Game
     ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet
     ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage    follow  it comes after the squad by itself
     ///   boss bossalone   the named boss in sight, awake and under the pointer; bossalone: the rest of its pod has just been shot
-    ///   bosshalf bossback   as boss, a few HP above its hold; bossback: at frame 720 somebody hits it, and it shoots back
+    ///   bosshalf bossback   as boss, a few HP above its hold; bossback: at frame 720 somebody hits it, and it shoots back; bossshell: a WARDEN does
     ///   stood      the second soldier went down and was patched up
     ///   leave      an EVAC: one aboard, one in the zone, the others far from it
     ///   allin      an EVAC: everybody in the zone, nobody aboard: CALL EVAC is offered
@@ -184,15 +184,16 @@ public partial class Game
             case "scan": DebugSynergyOffer("spec"); _run.PendingSpecs[0].VA = UpId.ScanPulse; break;
             case "told": DebugEvent(); _run.MapPos = _eventNode.Id; _eventNode.Kind = NodeKind.Event; _run.Report.Add("AN OLD LINE of the mission before"); ResolveEvent(0); _run.PendingPerks.Clear(); break;
             case "stood": squad[1].WasDownedThisMission = true; squad[1].Hp = 5; break;
-            case "porter": case "boss": case "bossalone": case "bosshalf": case "bossback":
+            case "porter": case "boss": case "bossalone": case "bosshalf": case "bossback": case "bossshell":
             {
                 if (Enemies.FirstOrDefault(e => e.Alive && (s == "porter" ? e.Cls == "DOORMAN" : Bosses.Is(e))) is not { } b) { Console.WriteLine($"STAGE {s}: not here"); break; }
                 SquadConcealed = false; ActivatePod(b.PodId);
                 foreach (var p in squad) { var t = StageNear((b.X, b.Y), 5, 90, map).FirstOrDefault(q => UnitAt(q.x, q.y) == null && Grid.CanSee(q.x, q.y, b.X, b.Y)); if (t != default) StagePut(p, t.x, t.y); }
                 View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList());
                 if (s == "bossalone") foreach (var m in Enemies.Where(e => e.PodId == b.PodId && e != b).ToList()) { m.Hp = 0; KillUnit(m); }
-                if (s is "bosshalf" or "bossback") b.Hp = Bosses.Mark(b) + 7;
-                if (s == "bossback") { b.Aim = 200; _stageLate = () => Enqueue(new ShotAnim(squad[0], b, new ShotResult { Hit = true, Damage = 12, Odds = Combat.ComputeOdds(Grid, squad[0], b) }), Team.Player); }
+                if (s == "bossshell") { b.Name = "WARDEN"; b.HasShieldArc = b.RagesTwice = false; b.HasSiege = true; }
+                if (s is "bosshalf" or "bossback" or "bossshell") b.Hp = Bosses.Mark(b) + 7;
+                if (s is "bossback" or "bossshell") { b.Aim = 200; _stageLate = () => Enqueue(new ShotAnim(squad[0], b, new ShotResult { Hit = true, Damage = 12, Odds = Combat.ComputeOdds(Grid, squad[0], b) }), Team.Player); }
                 BriefLines = null; BriefTimer = 0f; _stageHover = b; break;
             }
             case "endkill": case "endboss": case "endwipe": case "endover":        // from frame 720 the blow that ends it: the last hostile, the boss, the last soldier (endover: with no second try left)

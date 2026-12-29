@@ -3930,7 +3930,7 @@ public partial class Game
         // -unflanked pod enemy no longer refunds, so one soldier can't clear a whole pod free).
         bool flankKill = sa.Res.Odds.Flanked;
         if (!flankKill || _refundedThisTurn.Contains(killer)) return;
-        _refundedThisTurn.Add(killer); LineTele.Refund(killer, "FLANK"); FtBack();
+        _refundedThisTurn.Add(killer); LineTele.Refund(killer, "FLANK"); FtBack(); KtBack(killer);
         killer.ActionsLeft = Math.Min(3, killer.ActionsLeft + 1);
         killer.ThrewThisTurn = false;
         killer.FiredThisTurn = false;   // TEMPO: a flank-kill re-enables firing (the aggressive chain)
@@ -4081,7 +4081,7 @@ public partial class Game
         foreach (var e in Enemies.ToList())   // ToList: a strike can kill units; don't mutate mid-scan
         {
             if (!e.Alive || !e.HasSiege || e.ChargeTurns <= 0) continue;
-            e.ChargeTurns = 0;                // consume the charge (fired)
+            if (--e.ChargeTurns > 0) continue;      // called in the squad's turn (Game.BossHold.cs): they get their whole next one, as after any other
             DetonateSiege(e, e.ChargeX, e.ChargeY);
         }
     }
@@ -7326,17 +7326,20 @@ public partial class Game
             // and facing it hands the standing squad a free flank.
             if (AiFog && !e.Active) continue;
             var p = WithKnown(e, () => AlivePlayers().Where(q => !q.Downed).OrderBy(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)).FirstOrDefault());
-            if (p == null) continue;
-            int dx = Atlas.Dx(e.X, p.X), dy = p.Y - e.Y;
-            if (Math.Abs(dx) >= Math.Abs(dy)) { e.ShieldDx = Math.Sign(dx); e.ShieldDy = 0; }
-            else { e.ShieldDx = 0; e.ShieldDy = Math.Sign(dy); }
-            if (e.ShieldDx == 0 && e.ShieldDy == 0) e.ShieldDx = -1;   // degenerate (same tile): keep a facing
+            if (p != null) FaceShield(e, p);
         }
+    }
+    static void FaceShield(Unit e, Unit p)
+    {
+        int dx = Atlas.Dx(e.X, p.X), dy = p.Y - e.Y;
+        if (Math.Abs(dx) >= Math.Abs(dy)) { e.ShieldDx = Math.Sign(dx); e.ShieldDy = 0; }
+        else { e.ShieldDx = 0; e.ShieldDy = Math.Sign(dy); }
+        if (e.ShieldDx == 0 && e.ShieldDy == 0) e.ShieldDx = -1;   // degenerate (same tile): keep a facing
     }
 
     void EndPlayerTurn()
     {
-        TeleHigh(); FtHvt(); FtFoeTurn(); WtTurn(); LineTele.TurnOver(Enemies);
+        TeleHigh(); FtHvt(); FtFoeTurn(); WtTurn(); KtClose(); LineTele.TurnOver(Enemies);
         using var _t = Truth();
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.
@@ -7391,7 +7394,7 @@ public partial class Game
     {
         SayHeldFire();
         foreach (var e in Enemies) if (e.Answer == AnswerKind.Nest && e.Alive && e.Active) TakeLock(e);
-        FtOwnTurn();
+        FtOwnTurn(); KtOpen();
         _turnCount++;
         RunTurns++;      // W9: run-scoped, never reset by SetupMission — see the field
         Phase = Phase.PlayerTurn;
@@ -8024,9 +8027,7 @@ public partial class Game
                     _actBranch = "siege";
                     e.ActionsLeft = 0;
                     var (cx, cy) = _aiPlan.SiegeCharge.Value;
-                    e.ChargeX = cx; e.ChargeY = cy;
-                    e.ChargeTurns = SiegeFuse;
-                    Fx.PopText(e.Pos + new Vector2(0, -30), "CHARGING STRIKE", Pal.Foe, 16f);
+                    CallStrike(e, cx, cy);
                     // THE CUE MAP: the banner now carries the ALARM (on the SFX fader), so the
                     // borrowed overwatch chime that stood in for a charge whine is gone.
                     if (e.Answer == AnswerKind.Battery) AnswerUsed(AnswerKind.Battery);
@@ -8268,7 +8269,7 @@ public partial class Game
             // and the loser would record nothing — the very divergence this reconciliation exists
             // to prevent. RecordEnemyDecision is already a no-op when Stats is disabled.
             if (BranchProbe != null) BranchProbe(act, _aiPlan, standing);
-            FtAct(e, act); WtActed(act); LineTele.Acted(e);
+            FtAct(e, act); WtActed(act); LineTele.Acted(e); BossTele.Did(e, act);
             if (Stats.Enabled && e.Alive)
                 Stats.RecordEnemyDecision(StatsVerb(act), standing > 0,
                                           _aiPlan.ShotHit, _aiPlan.ShotExp, _aiPlan.Declined);

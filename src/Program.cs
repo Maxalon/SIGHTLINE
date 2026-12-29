@@ -260,6 +260,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DEADPERK") == "1") Run.NoDeadPerk = false;    // GUARDIAN is offered to a SENTINEL, who has it built in
         // SIGHTLINE_BOSSHOLD=0: a mid-boss does not hold at half and shoots nobody in the squad's turn (src/Game.BossHold.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSHOLD") == "0") Bosses.Hold = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSOPENS") == "0") Bosses.Opens = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOTTELLS") == "0") Game.ShotTells = false;      // a boss hit from out of earshot does not know from where (src/Game.EnemyKnowledge.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FLOORMARCH") == "0") Ai.FloorMarch = false;     // a boss on the way to another floor digs in behind the first full cover (src/Ai.Doctrine.cs)
         // SIGHTLINE_RETURNFIRE=0: a pod can be shot down before it has fired. Or the first mission in which it answers (src/Game.ReturnFire.cs).
@@ -343,6 +344,7 @@ public static class Program
             if (!int.TryParse(f[0], out Game.BotCamp) || f.Length > 1 && !int.TryParse(f[1], out Game.CampPatience)) { Console.WriteLine("SIGHTLINE_BOTCAMP: chance[,patience[,hidden]]"); Environment.Exit(3); }
             Game.CampHidden = f.Length > 2 && f[2] != "0"; Game.CampBlind = f.Length > 2 && (f[2] == "2" || f[2] == "3"); Game.CampAmbush = f.Length > 2 && f[2] == "3";
         }
+        Game.KillLog = Environment.GetEnvironmentVariable("SIGHTLINE_KILLTELE") == "1";                   // src/Game.KillTelemetry.cs
         Game.WatchLog = Environment.GetEnvironmentVariable("SIGHTLINE_WATCHLOG") == "1";
         // UNSTICK, one restore flag each: src/Game.Unstick.cs.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEASHROOM") == "0") Game.LeashRoom = false;
