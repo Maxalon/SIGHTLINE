@@ -1754,7 +1754,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
             ("shoot", "FIRE", "1", gun && hasTargets && !g.AttackSpent(u), g.AimMode),
             ("overwatch", "OVERWATCH", "2", watch, g.Armed("watch") || (u != null && u.OnOverwatch)),
-            ("hunker", "HUNKER", "3", can, u != null && u.Hunkered),
+            ("hunker", "HUNKER", "3", can, u != null && (u.Hunkered || Game.HunkerAsks(u))),
             Pocket(0, "grenade", "4"),
             ("reload", "RELOAD", "R", can && u.Ammo < u.Weapon.Clip, false),
             ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, "5",
@@ -1780,7 +1780,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             var r = new Rectangle(bx0 + i * (slotW + gapX) + (i >= basics ? groupGap : 0), yTop, slotW, slotH);
             barRight = MathF.Max(barRight, r.X + slotW);
             if (!g.VerbRevealed(c.id)) continue;
-            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = true, Again = g.Arming?.Slot == c.id ? Game.AgainLabel(g.Arming) : null });
+            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = true, Again = g.Arming?.Slot == c.id ? Game.AgainLabel(g.Arming) : c.id == "hunker" && Game.HunkerAsks(u) ? "CONFIRM?" : null });
         }
 
         // The situation's row. `slot` is whether this mission can ever offer the verb (its column is
@@ -2469,7 +2469,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "focusow": return "Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone.";
             case "brace": return "Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill.";
             case "hunker" when g?.Selected is { IsVip: true } && Game.LeashSafe && !g.CaptiveLocked: return "Keep down: harder to hit, no crits, and they wait here until the squad has moved on.";
-            case "hunker": return "Hunker down for extra cover defense; you can't be crit.";
+            case "hunker": return "Hunker down for extra cover defense; you can't be crit. Ends their turn, so press it twice.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
                 : g.HasSabotage
                 ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again." + g.ShockHint + " Costs 1 action."
@@ -2597,7 +2597,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     static void DrawTooltip(Game g)
     {
-        if (!g.ShowOdds) { DrawHoverIdCard(g); return; }
+        if (!g.ShowOdds) { if (!g.OurShotFlies) DrawHoverIdCard(g); return; }
         var o = g.HoverOdds;
 
         // Recover the same attacker/target pair ComputeOdds was called with (see

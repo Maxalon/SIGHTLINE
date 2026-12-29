@@ -684,7 +684,7 @@ public partial class Game
                         e.Alive && e.Active && Vision.Shows(e) && g.CanGrenade(p, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
         new FieldTip { Bit = 4, Prio = 4, Code = "HUNKER",
-            Text = "HUNKER [3]: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
+            Text = "HUNKER [3], twice: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
             When = g => g.Selected is { Alive: true, Downed: false, IsVip: false, CanAct: true } p && !g.SoldierBesideCover(p) && !g.AnyShot(40, p)      // of the soldier in hand, and with nothing better to do
                         && g.Enemies.Any(e => e.Alive && e.Active && e.Routed <= 0 && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y)) },
         new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
@@ -4444,6 +4444,7 @@ public partial class Game
         if (Phase != Phase.Codex && Phase != Phase.AudioCheck && _anims.Count > 0)   // A3: the audition screen freezes the fight exactly like the codex does
         {
             var a = _anims[0];
+            ShowOdds = false;       // the question it answered has been put: the picture is the shot's now
             if (!a.Started) { a.Started = true; a.OnStart(this); }
             // a.Update can MUTATE the queue: KillUnit purges the dead unit's queued moves, and an
             // overwatch reaction can kill the moving unit (removing `a` itself) or empty the queue.
@@ -5365,6 +5366,9 @@ public partial class Game
     /// Neither a sign at the edge of the picture nor a button takes the click there.
     public bool PointsAtBoard(Vector2 m) => View3D.PointerAt(m) == null && !OnButton(m);
 
+    /// One of ours has fired and it is not over: no card on whoever it is about.
+    public bool OurShotFlies => Phase == Phase.PlayerTurn && _anims.Exists(a => a is ShotAnim { A.Team: Team.Player });
+
     void UpdateHoverAndAim()
     {
         ShowOdds = false;
@@ -5468,7 +5472,7 @@ public partial class Game
         if (Inp.IsKeyPressed(KeyboardKey.Two)) DoAction("overwatch");
         if (Inp.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
         if (Inp.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
-        if (Inp.IsKeyPressed(KeyboardKey.Three)) DoHunker();
+        if (Inp.IsKeyPressed(KeyboardKey.Three)) DoAction("hunker");
         if (Inp.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
         if (Inp.IsKeyPressed(KeyboardKey.Five)) DoAction("ability");
         if (Inp.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
@@ -5986,7 +5990,7 @@ public partial class Game
             case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
             case "focusow": DoFocusOverwatch(); break;
             case "brace": DoBrace(); break;
-            case "hunker": DoHunker(); break;
+            case "hunker": AskHunker(); break;
             case "hack": DoHack(); break;
             case "beacon": DoBeacon(); break;
             case "extract": DoExtract(); break;
@@ -6657,6 +6661,16 @@ public partial class Game
         Audio.Cue(Audio.GameEvent.OverwatchSet);
         AimMode = false;
         _tutOver = true;
+    }
+
+    /// The player's own: it takes all that is left of the turn and nothing gives that back, so it asks once.
+    static string HunkerAsk(Unit u) => "hunker" + u?.Name;
+    public static bool HunkerAsks(Unit u) => u is { CanAct: true } && Asks(HunkerAsk(u));
+    void AskHunker()
+    {
+        if (Selected is not { CanAct: true } u) return;
+        if (Sure(HunkerAsk(u))) { DoHunker(); return; }
+        ClearModes(); Fx.PopText(u.Pos + new Vector2(0, -34), $"ENDS {u.Name.ToUpperInvariant()}'S TURN: [3] AGAIN", Pal.Accent, 18f);
     }
 
     void DoHunker()

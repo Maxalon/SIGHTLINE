@@ -89,7 +89,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 |------------|--------------|
 | **1** / FIRE | Aimed shot at a target in range + line of sight. Costs 1 action and does NOT end the turn: move behind cover with the other one, for a second shot the same turn is RUSHED: -15 aim. |
 | **2** / OVERWATCH | Fire at the first foe that moves in this soldier's own sight and range, on their turn, unless the chance is under 10%. Works while concealed; the shot gives the squad away. Press again to watch all round, or click a tile to watch only that way at +15 aim. Ends the turn. |
-| **3** / HUNKER | Hunker down for extra cover defense; you can't be crit. |
+| **3** / HUNKER | Hunker down for extra cover defense; you can't be crit. Ends their turn, so press it twice. |
 | **4** / FRAG | Throw a frag: always hits, a 3x3 blast on both teams; it breaks low cover and sets off barrels. As loud as a shot: patrols near it come to look, and a hidden squad is seen. One a mission. 1 action; it is this turn's attack, so shoot OR throw - then move. |
 | **R** / RELOAD | Reload your weapon to full. |
 | **5** / SIGNATURE | Your class's signature ability, on a cooldown. PATCH / GRAPPLE / MARK / SLIPSTREAM / SUPPR. FIRE - see the CLASSES tab for which soldier carries which. |

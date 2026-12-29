@@ -41,6 +41,7 @@ public partial class Game
     ///   mates      as aim, no longer hidden, at a pod that has not fired      rest   the last hostiles are called
     ///   fragpays   after mates: a frag in hand instead       stays goes   one soldier is left out of WHOLE SQUAD; goes: and it is picked (from frame 720)
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
+    ///   hunkerask  from frame 720: [3] has been pressed once
     ///   packed     the nearest pod right among the squad, everybody with something to wear    pointed   the same, the pointer on one of them
     ///   underlog underbar   after foes, from frame 720: one of them lies under the log or the action bar, and the second soldier is picked
     ///   pickoff    from frame 720: the second soldier, off the picture, is picked      shotoff darkshot   from frame 720: a hostile off the picture shoots; darkshot: one nobody sees    contact   the march has stopped for one off the picture
@@ -380,6 +381,7 @@ public partial class Game
                 View3D.Observe(this); Selected = who; _stageHover = foe; BriefLines = null; _stageArm = who; break;
             }
             case "clean": BriefLines = null; break;
+            case "hunkerask": _stageLate = AskHunker; break;      // from frame 720: [3] pressed once
             case "text": Console.WriteLine(BoardText()); break;
             case "clump":      // after foes: the nearest one in sight has a frag, and the pointer is on a tile between two of the squad
             {
