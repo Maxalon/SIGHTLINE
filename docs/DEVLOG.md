@@ -22286,3 +22286,24 @@ them, on a bar without FIRE.
 
 By hand, RECRUIT M1 and M2, once rushing (both won, one dead) and once with care (both won, nobody lost): every lesson but two came when it was of use, and those two were mended after.
 No rule changed (PAIRTEST). Open: the item tips were never seen in play; the MARCH card can still touch a hostile; "pod" stands in the manual and some banners.
+
+## KILL IS NOT TOO STRONG, AND A WARDEN CALLS ITS STRIKE (2026-12-29)
+
+The hand-played campaigns left three suspicions. Measured with the search bot, whole campaigns, paired, n 300 an arm, 95% intervals (`SIGHTLINE_KILLTELE=1`):
+
+| wins in % | KILL | PACK + KILL | focus | WATCH | MEDIC | SUPPRESS | ARMOR | random |
+|---|---|---|---|---|---|---|---|---|
+| heat 0 | 77.7 | 80.7 | 77.0 | 75.0 | 80.0 | 73.0 | 85.7 | 61.7 |
+| heat 4 | 40.0 | 41.3 | 42.3 | 43.0 | 46.3 | 38.0 | 52.7 | 25.3 |
+
+- **KILL stays.** Its first turn takes 56% of the HP in front of it, ARMOR's 54%, SUPPRESS' 53%; the specialist's damage belongs to every line. **ARMOR is the outlier:** +8.0 ±5.2 and
+  +12.7 ±6.8 over KILL. Not touched yet. (Arms share slots, not intel spent.)
+- **Missions 5 and 6 do dip** (HP lost by a KILL squad that wins, M4 to M9: 9.5, 7.1, 7.4, 12.4, 13.2, 16.4), mission 7 does not. Left alone: filling the dip means bodies or HP, and greedy on
+  RECRUIT stands at 26.9 ±4.0 against a floor of 25.
+- **Mid-bosses:** only 4 to 8% die without a shot, the hold works. But four WARDENs in five never called the strike their card speaks of. Now the one that holds at half calls it on whoever
+  hit it; it lands after the squad's whole next turn and dies with the boss, and a WARDEN's first strike may go at a single soldier. A BULWARK turns its shield to the attacker
+  (`SIGHTLINE_BOSSOPENS=0`). WARDENs that ever strike: 20 to 54%. About 40% of mid-bosses still die in the turn they are first hit.
+- **Price:** heat 0 search -0.9 ±1.8, heat 4 search +0.3 ±2.1 (n 700 each), heat 4 random +0.7 ±2.6, greedy -0.2 ±1.6. On RECRUIT -2.3 ±2.7, so it is off there.
+- **Dropped:** nothing hurts the boss after the hold until the squad's next turn. Bosses that never act fell from 6 to 1%, for -3.7 ±2.4 and on RECRUIT -2.3 ±2.3.
+
+AIMARCHTEST counted a WARDEN calling a strike as standing still and skips it now. Bots read neither card nor banner: whether the strike feels like an entrance is for a hand.

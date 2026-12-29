@@ -17,8 +17,29 @@ public partial class Game
         int took = Bosses.Takes(u, dmg);
         if (took < dmg) Stats.Log(_turnCount, (int)Team.Enemy, $"{u.Name} holds at half: {dmg - took} of {dmg} stopped");
         Enrage(u);
-        bool back = Retort(u); BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = back ? "it holds at half and shoots back" : "it holds at half";
+        bool back = Retort(u);
+        string more = ShowsItself(u);
+        BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = "it holds at half" + (back, more) switch { (true, null) => " and shoots back", (true, _) => " and shoots back; " + more, (false, null) => "", _ => "; " + more };
         return took;
+    }
+
+    /// Not on RECRUIT: the careless bot won 2.3 +-2.7 points less there with it, and a first run is not to get harder.
+    public bool BossOpens => Bosses.Opens && !Sightline.Heat.IsRecruit(HeatLevel);
+    /// It answers as what it is, not with the gun alone: the WARDEN shells whoever did it, the BULWARK turns its shield to them. The strike lands after the squad's next turn, and dies with it.
+    string ShowsItself(Unit e)
+    {
+        if (!BossOpens || Phase != Phase.PlayerTurn || !Able(e) || Striker() is not { Alive: true, Downed: false, IsVip: false } by) return null;
+        if (e.HasShieldArc) { FaceShield(e, by); return "it turns its shield"; }
+        if (!e.HasSiege || e.ChargeTurns > 0) return null;
+        CallStrike(e, by.X, by.Y, SiegeFuse + 1); BossTele.Did(e, "siege-held");
+        return "its strike lands next turn";
+    }
+    /// Who is behind the blow that is landing; null: nobody, or fire.
+    Unit Striker() => ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null };
+    void CallStrike(Unit e, int x, int y, int fuse = SiegeFuse)
+    {
+        e.ChargeX = x; e.ChargeY = y; e.ChargeTurns = fuse;
+        Fx.PopText(e.Pos + new Vector2(0, -30), "CHARGING STRIKE", Pal.Foe, 16f);
     }
 
     void Enrage(Unit e)
@@ -36,7 +57,7 @@ public partial class Game
     {
         if (Phase != Phase.PlayerTurn || !Able(e)) return false;
         e.Ammo = Math.Max(1, e.Ammo);
-        var by = ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null };
+        var by = Striker();
         bool Can(Unit p) => p != null && p.Team == Team.Player && p.Alive && !p.Downed && !(p == Vip && CaptiveLocked) && CanTarget(e, p);
         var at = Can(by) ? by : Players.Where(Can).OrderByDescending(p => Combat.ExpectedDamage(p, Combat.ComputeOdds(Grid, e, p))).FirstOrDefault();
         if (at == null) return false;

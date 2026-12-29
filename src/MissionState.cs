@@ -41,7 +41,7 @@ public static class MissionState
         (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner _fires _spreading _blows _startled"),
         (typeof(Game), "orders to march: loading a mission starts without any",
             "_orders _aside _asideOrder _asideActs _asideFor _armedAt _walking _ending _walkSince _walkEnd _walkedTurn _tickTurn SquadPicked _marchNote _noteTurn _noteActs _noteBad _noteFoe _noteGun _noteBy _noteOf _glimpse _contact _kept _darkLandings _squadWay _madeWay _calm _stay _oldNews _sides _plan _standing _planKey _standKey _mkFoes _mkHp _mkHeard _mkNear _mkHidden"),
-        (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs), and what the waiting bot has met", "_wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
+        (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs, Game.KillTelemetry.cs), and what the waiting bot has met", "_kt _ktBack _ktTurns _ktHid _ktOpen _ktBacks _ktOwn _ktFoe _ktAimed _ktReact _ktN _ktHit _ktCrit _ktLine _ktAfter _ktAmb _ktTurn _wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
             "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _picks DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome _pullWhy"),
@@ -74,7 +74,7 @@ public static class MissionState
         (typeof(Unit), "a lever, read once at the start", "NestStays"),
         (typeof(Game), "lever, set from the environment or by a test",
             "RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
-            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchFoot MarchClear MarchClose MarchCalm BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard CardConfirm EndMoments _asked _askedAt"),
+            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchFoot MarchClear MarchClose MarchCalm BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard CardConfirm EndMoments _asked _askedAt KillLog"),
         (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
@@ -104,7 +104,7 @@ public static class MissionState
         (typeof(Storeys), "lever", "Enabled Act2 Tower Ground Opening LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit FallKills RelayAtLadder BothGuarded GuardFellBack ThrowsNeedLine"),
         (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
         (typeof(Wounds), "lever", "Stay Share HeatShare HpCap DownStays"),
-        (typeof(Bosses), "lever", "Nerve Floor Whole Hold"),
+        (typeof(Bosses), "lever", "Nerve Floor Whole Hold Opens"),
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir SnapSecond _slot"),
         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),

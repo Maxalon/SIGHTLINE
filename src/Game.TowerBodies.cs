@@ -209,7 +209,7 @@ public partial class Game
     public string BodyLine(Unit e)
     {
         if (e == null || !e.Alive) return null;
-        if (Bosses.Line(e) is { } boss) return boss;
+        if (Bosses.Line(e, BossOpens) is { } boss) return boss;
         if (e.Cls == "DOORMAN")
             return WireLive(e) ? $"WIRE LIVE, as long as he stands within {WireReach} tiles of it. With nobody in sight he watches the other way"
                 : e.Wire == null ? "NO WIRE is live now" : "WIRE DEAD while he is held down or too far from it";

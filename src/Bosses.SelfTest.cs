@@ -7,7 +7,7 @@ namespace Sightline;
 public partial class Game
 {
     /// SIGHTLINE_BOSSTEST: what a boss is made of (src/Bosses.cs) and that a soldier who went down comes home wounded (src/Wounds.cs).
-    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0, SIGHTLINE_DOWNSTAYS=0, SIGHTLINE_BOSSHOLD=0, SIGHTLINE_SHOTTELLS=0 and SIGHTLINE_FLOORMARCH=0.
+    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0, SIGHTLINE_DOWNSTAYS=0, SIGHTLINE_BOSSHOLD=0, SIGHTLINE_BOSSOPENS=0, SIGHTLINE_SHOTTELLS=0 and SIGHTLINE_FLOORMARCH=0.
     public static string BossSelfTest()
     {
         var fails = new List<string>();
@@ -120,6 +120,13 @@ public partial class Game
                 Duel(); g.Phase = Phase.EnemyTurn; Hit(28); Is(boss.Hp == 15 && man.Hp == 9, $"F:in its own turn, {boss.Hp} and {man.Hp}");
                 Duel("BRUISER"); Hit(28); Is(boss.Hp == 3 && man.Hp == 9, $"F:a bruiser holds at {boss.Hp}");
                 Duel(); boss.IsBoss = true; Hit(28); Is(boss.Hp == 3 && man.Hp == 9 && !g.BodyLine(boss).Contains("shoots back"), $"F:the boss of the finale holds at {boss.Hp}");
+                // it answers as what it is: a strike on whoever did it, which they get their whole next turn to leave; a shield turned to them
+                Duel(); boss.HasSiege = true; boss.Aim = 0; Hit(28); Is(boss.ChargeTurns == 2 && (boss.ChargeX, boss.ChargeY) == (5, 5) && g.InSiegeZone(5, 5), $"F:a WARDEN that holds aims {boss.ChargeTurns} at {boss.ChargeX},{boss.ChargeY}"); Is(g.BodyLine(boss).Contains("as your next turn ends"), "F:the card does not say when it lands");
+                man.Hp = 9; g.TickSiegeStrikes(); Play(); Is(man.Hp == 9 && boss.ChargeTurns == 1, "F:its strike lands before they had a turn"); Is(g.BodyLine(boss).Contains("as this turn ends"), "F:the card does not say that it lands now"); g.TickSiegeStrikes(); Play(); Is(man.Hp < 9 && boss.ChargeTurns == 0, "F:its strike never lands");
+                Duel(); boss.HasSiege = true; boss.Pinned = 1; Hit(28); Is(boss.ChargeTurns == 0, "F:it calls a strike while pinned");
+                Duel(); boss.HasShieldArc = true; boss.ShieldDx = 1; boss.ShieldDy = 0; Hit(28); Is(boss.ShieldDx == -1, "F:a BULWARK that holds keeps its back to them");
+                Duel(); boss.HasSiege = true; Is(g.BodyLine(boss).Contains("calls a strike") && Bosses.Opening(boss), "F:the WARDEN's card, or its opening"); boss.ChargeX = 4; Is(!Bosses.Opening(boss), "F:every strike of it is an opening"); boss.ChargeX = 0; boss.IsBoss = true; Is(!Bosses.Opening(boss), "F:the finale's boss opens so too");
+                Duel(); int heat = g._run.HeatLevel; g._run.HeatLevel = Heat.Recruit; boss.HasSiege = true; Is(!g.BodyLine(boss).Contains("strike"), "F:the card promises a strike on RECRUIT"); Hit(28); Is(boss.ChargeTurns == 0 && !g.BossOpens, "F:it calls a strike on RECRUIT"); g._run.HeatLevel = heat;
                 // what is shown is what it takes: the damage row, the frag's word, CERTAIN SHOT's
                 foreach (int hp in new[] { 31, 22, 18, 16 })
                 {
