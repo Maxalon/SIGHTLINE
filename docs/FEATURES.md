@@ -834,6 +834,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   A SENTINEL is never dealt GUARDIAN, which it has built in (`SIGHTLINE_DEADPERK=1`).
   Until a mid-boss has fired, one hit cannot take it below
   half its HP: it stops there, rages and shoots back at once, unless pinned or dazed; the aim card says `9-14, holds at 15` (`Game.BossHold.cs`, `SIGHTLINE_BOSSHOLD=0`).
+  Above RECRUIT a WARDEN also calls a strike on whoever hit it, which lands after the squad's next turn, and a BULWARK turns its shield (`SIGHTLINE_BOSSOPENS=0`).
   A boss shot from out of its hearing and sight learns where from (`SIGHTLINE_SHOTTELLS=0`), and one on the way to another floor does not dig in behind
   the first full cover (`SIGHTLINE_FLOORMARCH=0`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY

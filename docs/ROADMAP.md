@@ -37,10 +37,10 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       (same count, untraced); no picture yet of an enemy turn between floors; enemies hold high ground nearly twice as
       often as the squad; greedy wins less when the main place is a roof; level-3 hills are busy.
 - [ ] 6b. **WHAT THE HAND-PLAYED CAMPAIGN FOUND** (DEVLOG "A CAMPAIGN WITHOUT THE WATCH, BY HAND"). Its faults are mended, and one
-      PROMOTIONS screen took the place of the card chain. Running: wave45-kill (is KILL too strong, are missions 5 to 7 soft, mid-bosses
-      dead in two turns). The lessons follow the fight now (DEVLOG "THE LESSONS FOLLOW THE FIGHT"). Missions 8 to 10 are played by hand and their faults
-      mended (DEVLOG "MISSIONS 8 TO 10 BY HAND"). **Next: the finale is too soft for a strong squad**, missions 8 and 9 a little; measured
-      only after wave45-kill has landed.
+      PROMOTIONS screen took the place of the card chain. KILL is no
+      stronger than the other lines, **ARMOR is** (+8 at heat 0, +13 at heat 4; DEVLOG "KILL IS NOT TOO STRONG"): next after the finale. The lessons follow the fight now (DEVLOG "THE LESSONS FOLLOW THE FIGHT"). Missions 8 to 10 are played by hand and their faults
+      mended (DEVLOG "MISSIONS 8 TO 10 BY HAND"). Running: wave48-finale (the finale
+      is too soft for a strong squad, missions 8 and 9 a little) and wave48-hand (act 2 by hand: STEAL, DEFEND, ESCORT, the roof finale).
       Colour-blind mode, biomes and window sizes are done. The tower's empty floors stay: ten rules failed, the march is the answer (`docs/TOWER.md` 16 to 18).
 - [ ] 7. **RE-BASELINE, THEN ACTS.**
       - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign
