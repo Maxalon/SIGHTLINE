@@ -213,7 +213,7 @@ public static partial class View3D
     static Color GroundInk => Scene?.Name switch
     {
         // the crust still glows in its cracks, too dark and too brown to be taken for a hostile's red
-        "MAGMA" => Pal.RGBA(196, 116, 66),
+        "MAGMA" => Pal.Colorblind ? Pal.Mix(HS.Ground, HS.Key, 0.45f) : Pal.RGBA(196, 116, 66),      // there the hostiles are orange
         "NEON" => Pal.Mix(HS.Ground, HS.Second, 0.55f),
         _ => Pal.Mix(HS.Ground, HS.Glow, 0.40f),
     };

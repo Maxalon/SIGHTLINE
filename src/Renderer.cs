@@ -390,7 +390,22 @@ public static partial class Renderer
                 // plate a tile made a chequerboard of sixty, louder than the hostiles it is about.
                 float heat = Util.Clamp((c.BestHit - 15) / 65f, 0f, 1f);   // ~15% -> floor, ~80%+ -> full
                 Raylib.DrawRectangleRec(r, Raylib.Fade(Pal.Foe, 0.03f + 0.13f * heat));
+                if (Pal.Colorblind) Hatch(r, c.BestHit >= 65 ? 2 : 1, Raylib.Fade(Pal.Foe, 0.14f + 0.20f * heat));
             }
+    }
+
+    /// The wash is told by its hue alone, and to many eyes that is the hue of sand and grass. So with COLORBLIND on it has stripes as well, that
+    /// run on from tile to tile: one a tile, two where the best gun hits two times in three. The other way than the DEFEND zone's.
+    public static int Hatched;      // tiles so far: ACCESSTEST
+    static void Hatch(Rectangle r, int n, Color ink)
+    {
+        Hatched++;
+        for (int k = 0; k < n; k++)
+        {
+            float o = r.Width * (k + 0.5f) / n, T = r.Width; var at = new Vector2(r.X, r.Y);
+            Raylib.DrawLineEx(at + new Vector2(o, 0), at + new Vector2(T, T - o), 2f, ink);
+            Raylib.DrawLineEx(at + new Vector2(0, T - o), at + new Vector2(o, T), 2f, ink);
+        }
     }
 
     // SIEGE artillery danger zone: a persistent, bold pulsing-red 3x3 over each charging BOMBARD's
@@ -1280,13 +1295,7 @@ public static partial class Renderer
         foreach (var s in u.Statuses)
         {
             if (s.Turns <= 0) continue;
-            Color sc = s.Kind switch
-            {
-                StatusKind.Burning => Pal.RGBA(255, 140, 40),
-                StatusKind.Bleed => Pal.RGBA(210, 50, 50),
-                StatusKind.Stun => Pal.RGBA(225, 205, 95),
-                _ => Pal.RGBA(150, 120, 220),       // Disoriented
-            };
+            Color sc = StatusInk(s.Kind);
             string code = StatusDef.Code(s.Kind);
             float tw = Cfg.Measure(code, 13, 1f).X;
             float w = 17f + tw + 8f;
@@ -1301,6 +1310,14 @@ public static partial class Renderer
             cxs += w + 3f;
         }
     }
+
+    public static Color StatusInk(StatusKind k) => k switch
+    {
+        StatusKind.Burning => Pal.RGBA(255, 140, 40),
+        StatusKind.Bleed => Pal.RGBA(240, 100, 100),
+        StatusKind.Stun => Pal.RGBA(225, 205, 95),
+        _ => Pal.RGBA(150, 120, 220),       // Disoriented
+    };
 
     /// W2: is the enemy AMMO read live for this unit? Hostiles only, real magazine, already in
     /// CONTACT (a dormant "?" pod must give nothing away), not a corpse — and only while
