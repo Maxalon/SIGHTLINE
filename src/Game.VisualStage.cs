@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace Sightline;
 
@@ -39,6 +40,9 @@ public partial class Game
     ///   mates      as aim, no longer hidden, at a pod that has not fired      rest   the last hostiles are called
     ///   fragpays   after mates: a frag in hand instead       stays goes   one soldier is left out of WHOLE SQUAD; goes: and it is picked (from frame 720)
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
+    ///   packed     the nearest pod right among the squad, everybody with something to wear    pointed   the same, the pointer on one of them
+    ///   underlog underbar   after foes, from frame 720: one of them lies under the log or the action bar, and the second soldier is picked
+    ///   pickoff    from frame 720: the second soldier, off the picture, is picked      shotoff darkshot   from frame 720: a hostile off the picture shoots; darkshot: one nobody sees    contact   the march has stopped for one off the picture
     ///   homeward cleared   a STEAL with the drive in hand and everybody shot: the one who comes after it lands; cleared: and is shot (from frame 720)
     public void DebugStage(string spec)
     {
@@ -215,6 +219,32 @@ public partial class Game
                 StageWalk((Vip.X, Vip.Y), 1); break;
             case "empty": squad[0].Ammo = 0; break;
             case "wounded": { var w = squad[^1]; w.Hp = 0; w.Downed = w.Stabilized = true; w.DownedTurns = 9; w.ActionsLeft = 0; break; }      // to be carried
+            case "packed": case "pointed":
+            {
+                var pod = Enemies.Where(e => e.Alive).Take(5).ToList(); SquadConcealed = false; BriefLines = null; foreach (var e in Enemies) if (!pod.Contains(e)) e.Alive = false;
+                var at = StageNear(c, 0, 60, map).Where(t => Grid.LevelAt(t.x, t.y) == Grid.LevelAt(c.X, c.Y)).ToList(); int[] place = { 0, 5, 9, 14, 1, 3, 7, 11, 12 }; int k = 0;
+                foreach (var u in squad.Take(4).Concat(pod)) { u.X = 0; u.Y = 0; } foreach (var u in squad.Take(4).Concat(pod)) if (k < place.Length && place[k] < at.Count) { StagePut(u, at[place[k]].x, at[place[k]].y); k++; }
+                foreach (var e in pod) { e.Alert = AlertLevel.Alert; e.Hp = Math.Max(3, e.MaxHp - 2); }
+                pod[0].Marked = true; pod[0].Routed = 1; pod[1].Marked = true; pod[1].AddStatus(StatusKind.Burning, 2); pod[2 % pod.Count].Hunkered = true; pod[2 % pod.Count].AddStatus(StatusKind.Bleed, 2); if (pod.Count > 3) { pod[3].OnOverwatch = true; pod[3].Suppress = 1; }
+                squad[1].Shadowed = 2; squad[2 % squad.Count].OnOverwatch = true;
+                View3D.Observe(this); RefreshContacts(); if (s == "pointed") _stageHover = pod[0]; break;
+            }
+            case "underlog": case "underbar": case "pickoff": case "shotoff": case "darkshot": case "contact":
+            {
+                var foe = Enemies.Where(e => e.Alive).OrderBy(e => Util.TileDist(e.X, e.Y, c.X, c.Y)).First(); BriefLines = null; SquadConcealed = false;
+                foreach (var e in Enemies) if (e != foe) e.Alive = false;
+                if (s == "darkshot") { var far = StageNear(c, Vision.BaseSight + 5, 1, map); if (far.Count > 0) StagePut(foe, far[0].x, far[0].y); }
+                View3D.Observe(this); for (int i = 0; i < 6; i++) Stats.Log(1, 0, $"{squad[i % squad.Count].Name} > {foe.Name}  GRAZE 1  (6{i}%)", "GRAZE");
+                _stageLate = () =>
+                {
+                    var (who, at) = s switch { "underlog" => (foe, new Vector2(1090, 600)), "underbar" => (foe, new Vector2(700, 715)), "pickoff" => (squad[1], new Vector2(-150, 420)), "shotoff" or "contact" => (foe, new Vector2(1480, 420)), _ => (squad[0], new Vector2(420, 400)) };
+                    View3D.Zoom = MathF.Max(View3D.Zoom, 2f); for (int i = 0; i < 3; i++) View3D.DragPan(Grid, at - View3D.MarkerAt(Grid, who, Cam3D).Plate, View3D.PixelsPerUnit(Cam3D));
+                    if (s.EndsWith("shot") || s == "shotoff") { Enqueue(new WaitAnim(0.5f), Team.Enemy); Enqueue(new ShotAnim(foe, squad[0], new ShotResult { Hit = true, Damage = 1, Odds = Combat.ComputeOdds(Grid, foe, squad[0]) }), Team.Enemy); }
+                    else if (s == "contact") { (_noteFoe, _noteBy) = (foe, Selected); Note("MARCH STOPPED: NEW CONTACT, UNAWARE OF YOU", true); foe.Alert = AlertLevel.Unaware; }
+                    else { Selected = squad[0]; SelectUnit(squad[1]); }
+                };
+                break;
+            }
             case "mates":      // the first shot at a pod that has not fired: the card says who may answer
                 SquadConcealed = false;
                 foreach (var e in Enemies.Where(e => !e.IsBoss && e.Weapon.MaxRange > 5).GroupBy(e => e.PodId).OrderByDescending(p => p.Count()).First().Take(2)) foreach (var (x, y) in StageNear(c, 4, 60, map)) { StagePut(e, x, y); e.Alert = AlertLevel.Alert; if (CanTarget(squad[0], e) && CanTarget(e, squad[0])) break; }

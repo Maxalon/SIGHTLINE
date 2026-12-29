@@ -23,8 +23,8 @@ public class FloatText
     public float Pop;              // scale-punch weight: 0 = subtle, 1 = hard EaseOutBack pop (big hits/crits/kills)
     public bool Outcome;           // what a shot came to: said first and never dropped (View3D.Words)
     // where View3D.Words put it, for as long as it lives
-    public Told Told; public Vector2 Foot, Off; public Unit Who; public int Count = 1;
-    public void Forget() { Told = Told.New; Count = 1; Off = default; }
+    public Told Told; public Vector2 Foot, Off; public Unit Who; public int Count = 1; public List<Unit> With; public bool Astray;      // astray: nearer to somebody else, so a thread leads back to `Who`
+    public void Forget() { Told = Told.New; Count = 1; Off = default; Astray = false; With = null; }
 }
 public enum Told { New, Said, Dropped }
 

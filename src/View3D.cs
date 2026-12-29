@@ -46,7 +46,7 @@ public static partial class View3D
     public const float PitchMin = 18f, PitchMax = 82f;
 
     /// The whole board at the opening angle. Bound to C (Game.ReframeCamera).
-    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = _openZoom = 1f; Pan = Vector2.Zero; _following = false; _glance = null; ForgetClear(); }
+    public static void ResetCamera() { PitchDeg = DefaultPitch; YawDeg = DefaultYaw; Zoom = _openZoom = 1f; Pan = Vector2.Zero; _following = false; _glance = null; ForgetClear(); Hud.ForgetLog(); }
     static float _openZoom = 1f;
 
     /// P70 — THE OPENING ANGLE. It was 52 degrees of tilt and NO orbit, and square-on to the grid an

@@ -14,7 +14,9 @@ namespace Sightline;
 /// (F) three, two and two equal outcomes on one unit all stand, whole, on the board's top row too;
 /// (H) no word is printed under a card or a line of the HUD, wherever on the board the crowd stands and at every text size;
 /// (I) a frag held over a packed melee says what it does to each of them, and none of it lies on a marker or a health bar;
-/// (G) the card's NO SHOT names what really is in the way.
+/// (G) the card's NO SHOT names what really is in the way;
+/// (K) the log gives way to whoever stands under it, keeps its newest lines, and goes home afterwards;
+/// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
     struct Ink { public string T; public Rectangle R; public float A; }
@@ -186,6 +188,90 @@ public static partial class View3D
             }
             finally { Cfg.UiScale = ui1; }
             detail.Add($"a frag over a melee: {told} pairs of word and marker");
+            // (J) measured on the markers themselves, whatever the placing thinks of them
+            {
+                int words = 0, wrong = 0, led = 0, crossed = 0, boards = 0; string first1 = null; var rnd = new Random(44);
+                try
+                {
+                    foreach (int ui in new[] { 0, 1, 3 }) foreach (var (w, h, zoom) in new[] { (18, 11, 0f), (18, 11, 2.2f), (40, 24, 0f), (40, 24, 3f) })
+                    {
+                        var g = Stage(w, h, zoom, out var who); Cfg.UiScale = Display.UiScaleLevels[ui]; g.Fx.Texts.Clear();
+                        while (g.Enemies.Count < 8) g.Enemies.Add(g.Enemies[0].Ghost());
+                        var all = g.Players.Where(p => !p.IsVip).Concat(g.Enemies.Take(8)).ToList(); int cx = w / 2, cy = h / 2;
+                        foreach (var e in g.Enemies.Skip(8)) e.Alive = false;
+                        for (int n = 0; n < 40; n++)
+                        {
+                            boards++; g.Fx.Texts.Clear(); int side = 4 + n % 3;
+                            var free = Enumerable.Range(0, side * side).OrderBy(_ => rnd.Next()).ToList();
+                            for (int i = 0; i < all.Count; i++)
+                            {
+                                var u = all[i]; bool foe = u.Team == Team.Enemy; u.Alive = true; u.Downed = false; u.Hp = 5; u.MaxHp = 9; u.Statuses.Clear();
+                                u.X = cx - side / 2 + free[i] % side; u.Y = cy - side / 2 + free[i] / side; u.SyncPos();
+                                bool Some(double p) => rnd.NextDouble() < p;
+                                u.Alert = AlertLevel.Alert; u.OnOverwatch = Some(0.3); u.Hunkered = Some(0.3); u.DugIn = false; u.Shadowed = foe ? 0 : Some(0.2) ? 2 : 0; u.Fury = foe ? 0 : Some(0.2) ? 2 : 0;
+                                u.Marked = foe && Some(0.3); u.Routed = foe && Some(0.3) ? 1 : 0; u.Suppress = foe && Some(0.2) ? 1 : 0; u.Scanned = foe && Some(0.2) ? 2 : 0; u.Pinned = foe && Some(0.1) ? 1 : 0;
+                                if (Some(0.25)) u.AddStatus(StatusKind.Burning, 2); if (Some(0.15)) u.AddStatus(StatusKind.Bleed, 2);
+                                if (Some(0.15)) g.Fx.PopText(u.Pos + new Vector2(0, -26), "HIT 4", Pal.Txt, 26f, true); if (Some(0.15)) g.Fx.PopText(u.Pos + new Vector2(0, -44), "PINNED", Pal.Good, 16f);
+                            }
+                            g.Selected = all[0]; var at = all[rnd.Next(all.Count)]; (g.HoverX, g.HoverY, g.HoverValid) = (at.X, at.Y, n % 2 == 0);
+                            for (int i = 0; i < 6; i++) g.Fx.Update(1f / 60f);
+                            WordsDrawn(g);
+                            var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
+                            float Off(Rectangle r, Unit u, bool plate = false)
+                            {
+                                var b = MarkerAt(g.Grid, u, cam); float best = 1e9f, p = b.R * (u.Team == Team.Enemy ? 0.72f : 0.9f);      // a diamond's corners are empty
+                                foreach (var o in new[] { new Rectangle(b.Plate.X - p, b.Plate.Y - p, 2f * p, 2f * p), b.Hp, new Rectangle(b.Ground.X - b.Px * 0.36f, b.Ground.Y - b.Px * 0.2f, b.Px * 0.72f, b.Px * 0.4f) })
+                                { if (plate && o.Y > b.Hp.Y + 1f) continue; float dx = MathF.Max(0, MathF.Max(o.X - r.X - r.Width, r.X - o.X - o.Width)), dy = MathF.Max(0, MathF.Max(o.Y - r.Y - r.Height, r.Y - o.Y - o.Height)); best = MathF.Min(best, MathF.Sqrt(dx * dx + dy * dy)); }
+                                return best;
+                            }
+                            foreach (var (u, r, word, thread) in Placed)
+                            {
+                                words++; if (thread) { led++; if (ThreadCrosses(u, r)) crossed++; continue; }
+                                float own = Off(r, u, word != "Status");      // what it suffers stands under its foot, the rest at its plate
+                                var near = all.Where(o => o != u).OrderBy(o => Off(r, o)).First();
+                                if (Off(r, near) > own + 2f) continue;
+                                wrong++; first1 ??= $"{w}x{h} zoom {zoom}, text {ui}, board {n}: '{word}' of {u.Name} is {own:0} px from it and {Off(r, near):0} from {near.Name}";
+                            }
+                        }
+                    }
+                }
+                finally { Cfg.UiScale = ui1; }
+                detail.Add($"whose word: {words} on {boards} packed boards, {wrong} beside somebody else, {led} on a thread, {crossed} of those across another marker");
+                if (wrong > 0) fails.Add($"(J) {wrong} of {words} words lie as near to somebody else as to their own unit, the first {first1}");
+                if (crossed * 20 > led) fails.Add($"(J) {crossed} of {led} threads run across somebody else's marker");
+                if (words < 4000) fails.Add($"(J) vacuous: {words} words");
+            }
+            // (K)
+            {
+                int spots = 0, gone = 0; float ui2 = Cfg.UiScale;
+                try
+                {
+                    foreach (int ui in new[] { 0, 1, 3 }) foreach (float zoom in new[] { 0f, 3f }) foreach (var at in new Vector2[] { new(1000, 560), new(1120, 580), new(1240, 610), new(1060, 640), new(1180, 660), new(960, 600) })
+                    {
+                        var g = Stage(40, 24, zoom, out var who); Cfg.UiScale = Display.UiScaleLevels[ui]; g.Fx.Texts.Clear(); for (int i = 0; i < 12; i++) Stats.Log(1, 0, "VEGA fires at LINE " + (char)('A' + i), "HIT");
+                        foreach (var u in g.Players.Concat(g.Enemies)) if (u != who[4 + 1]) u.Alive = false;
+                        var foe = who[5]; foe.Alert = AlertLevel.Alert; g.Selected = null; double clock = 50; var lines = new List<string>();
+                        void Frames(int n)
+                        {
+                            for (int i = 0; i < n; i++)
+                            {
+                                Renderer.TimePin = Hud.TimePin = clock += 1 / 30.0; Hud.Cards.Clear(); Hud.Panels.Clear(); lines.Clear();
+                                Cfg.InkProbe = (t, pos, box, size, a) => { if (t.StartsWith("VEGA fires")) lines.Add(t); };
+                                Raylib.BeginDrawing(); try { g.DrawHudLayer(); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); }
+                            }
+                        }
+                        void Slide(Vector2 to) { for (int i = 0; i < 3; i++) { var c = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH); DragPan(g.Grid, to - MarkerAt(g.Grid, foe, c).Plate, PixelsPerUnit(c)); } }
+                        Slide(new(600, 400)); Frames(40); var home = Hud.LogBox;
+                        Slide(at); Frames(60); var b = MarkerAt(g.Grid, foe, MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH)); if (!Raylib.CheckCollisionRecs(home, Face(b))) continue;
+                        spots++; if (Raylib.CheckCollisionRecs(Hud.LogBox, Face(b))) fails.Add($"(K) {at}, zoom {zoom}, text {ui}: the log lies on a hostile");
+                        if (lines.Count == 0) gone++; else if (!lines[^1].EndsWith("LINE L")) fails.Add($"(K) {at}, zoom {zoom}, text {ui}: the newest line is not there");
+                        var rest = Hud.LogBox; Frames(30); if (!Hud.LogBox.Equals(rest)) fails.Add($"(K) {at}, zoom {zoom}, text {ui}: the log does not rest");
+                        Slide(new(600, 400)); Frames(90); if (!Hud.LogBox.Equals(home)) fails.Add($"(K) {at}, zoom {zoom}, text {ui}: the log does not go home");
+                    }
+                }
+                finally { Cfg.UiScale = ui2; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.ForgetLog(); Stats.ClearLog(); }
+                detail.Add($"the log over a hostile at {spots} places, away altogether at {gone}"); if (spots < 20 || gone > 0) fails.Add($"(K) {spots} places tried, no log at {gone}");
+            }
             // (G)
             {
                 Cfg.SetBoard(18, 11, Cfg.HomeTile); var gr = new Grid();

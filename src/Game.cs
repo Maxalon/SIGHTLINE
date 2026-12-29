@@ -6022,8 +6022,13 @@ public partial class Game
         if (!_autoCamManual || _walking) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
         var focus = AutoCamFocus(); if (focus != null) focus = MarchFoe ?? focus;
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
-        if (!AutoPlay && IsPlayerInteractive()) View3D.KeepClear(this, Selected, AimedAway(), focus != null, dt);
+        if (AutoPlay) return;
+        if (IsPlayerInteractive()) View3D.KeepClear(this, new(Selected, AimedAway(), MarchFoe, _turnCount, _picks, HoverValid && Selected != null && (HoverX, HoverY) == (Selected.X, Selected.Y)), focus != null, dt);
+        else if (focus == null) { var s = ShotAtUs; View3D.KeepShot(this, s, s?.A, s?.D, dt); }
     }
+    int _picks;             // how often somebody was asked for, by card, key or click: asking again for the same one counts
+    /// The shot at one of ours that is flying, or the next one waiting.
+    ShotAnim ShotAtUs { get { foreach (var a in _anims) if (a is ShotAnim { A: { Team: Team.Enemy, Alive: true }, D: { Team: Team.Player, Alive: true } } s) return s; return null; } }
 
     /// Where along a fader's track a mouse-x lands, 0..1 (the track is inset 8px each side —
     /// keep in sync with Hud.DrawVolSlider).
@@ -6276,14 +6281,14 @@ public partial class Game
         }
     }
 
-    void SelectUnit(Unit u) { if (u != null && (u.Downed || !u.Alive)) return; /* FUL-7: a downed body is never selectable, nor the dead: their row is still in the roster */ _awayFromStance |= u != _stance.who; Selected = u; SquadPicked = false; ClearModes(); Audio.Play("select"); }
+    void SelectUnit(Unit u) { if (u != null && (u.Downed || !u.Alive)) return; /* FUL-7: a downed body is never selectable, nor the dead: their row is still in the roster */ _awayFromStance |= u != _stance.who; Selected = u; _picks++; SquadPicked = false; ClearModes(); Audio.Play("select"); }
 
     void CycleSelection()
     {
         var actable = Players.Where(p => p.CanAct).ToList();
         if (actable.Count == 0) return;
         int idx = Selected != null ? actable.IndexOf(Selected) : -1;
-        Selected = actable[(idx + 1) % actable.Count]; SquadPicked = false; _awayFromStance |= Selected != _stance.who;
+        Selected = actable[(idx + 1) % actable.Count]; _picks++; SquadPicked = false; _awayFromStance |= Selected != _stance.who;
         _autoCamManual = false;      // asking for the next soldier is asking to see them
         ClearModes();
         Audio.Play("select");
@@ -8444,7 +8449,7 @@ public partial class Game
                     e.ActionsLeft = Math.Max(0, e.ActionsLeft - 1);
                     bool locked = LockHolds(e, _aiPlan.ShootTarget); if (locked) AnswerUsed(AnswerKind.Nest);
                     var res = Combat.Resolve(Grid, e, _aiPlan.ShootTarget, locked ? LockAim : 0); if (locked) res.Odds.HitChance = 100;
-                    Enqueue(new WaitAnim(0.2f), Team.Enemy);
+                    Enqueue(new WaitAnim(!AutoPlay && AutoCamFocus() == null && View3D.ShotSlides(this, e, _aiPlan.ShootTarget) ? 0.5f : 0.2f), Team.Enemy);      // the picture gets there first
                     Enqueue(new ShotAnim(e, _aiPlan.ShootTarget, res), Team.Enemy);
                     if (e.Answer != AnswerKind.Nest || e.Cls != "SNIPER") TryEnemyReposition(e);   // shoot-then-reposition: duck to cover / advance with the spare action
                 }
