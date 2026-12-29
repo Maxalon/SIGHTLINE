@@ -190,12 +190,13 @@ public partial class Game
             {
                 Ai.March = on; int n = 0, still = 0; double closed = 0; var held = new System.Text.StringBuilder();
                 // 400 boards: guards hold their distance or start nearer, and missions 3 to 6 field fewer, so few acts are far ones.
+                // A gun that calls a strike from where it stands is acting, not standing still: a WARDEN opens so (Bosses.Opening).
                 // At 100 the share that stands still was 7 of 69 on one set of maps; over 800 it is 7% on the old maps and the new.
                 PlanCensus(400, false, (g, e, p) =>
                 {
                     var (x, y) = p.Path.Count > 0 ? p.Path[^1] : (e.X, e.Y);
                     if (Ai.HoldsDistance(e)) { held.Append($"{x},{y};"); return; }
-                    if (p.ShootTarget != null || g.Players.Min(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)) <= 8) return;
+                    if (p.ShootTarget != null || p.SiegeCharge != null || g.Players.Min(q => Util.ChebyDist(e.X, e.Y, q.X, q.Y)) <= 8) return;
                     int D(int tx, int ty) => g.Players.Min(q => { var m = g.Grid.CostMap(q.X, q.Y, null, out _, 99999); return m[tx, ty] < 0 ? 9999 : m[tx, ty]; });
                     n++; if (p.Path.Count == 0) still++;
                     closed += (D(e.X, e.Y) - D(x, y)) / (double)(e.MoveBudget * 2);
