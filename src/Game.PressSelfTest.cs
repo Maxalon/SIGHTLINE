@@ -53,6 +53,25 @@ public partial class Game
             u.Spec = Spec.None; u.AbilityCd = 0; u.ActionsLeft = 2; g.Paused = false; Stance(); g.SelectUnit(g.Players.First(p => p != u && p.CanAct)); Frame(); g.SelectUnit(u); Frame();
             Frame(KeyboardKey.Five); Must(u.Slipstreaming && u.AbilityCd > 0, "[5] after another soldier puts SLIPSTREAM away without a word"); Frame(KeyboardKey.Five); Away("[5] once more");
 
+            // ── a verb that is its own target takes two presses, and says so after the first ──
+            g.ClearModes(); g.Fx.Texts.Clear(); u.Ups.Add(UpId.Shadow); u.ResetVerbs(); g.ArmVerb("shadow"); Must(g.Arming != null && AgainLabel(g.Arming) == "CONFIRM?" && g.Fx.Texts.Any(p => p.Text.Contains("AGAIN")), "SHADOW is armed and nothing asks for the second press"); g.ClearModes();
+            // ── a throw says beforehand that it is the turn's attack ──
+            u.ActionsLeft = 2; u.Grenades = 1; u.RunGun = false; g.ArmVerb("grenade"); Must((g.ThrowCost() != null) == ThrowIsAction, "a frag in hand and nothing about the shot it costs");
+            u.RunGun = true; Must(g.ThrowCost() == null, "RUN AND GUN shoots after a throw and is told it cannot"); u.RunGun = false; u.ActionsLeft = 1; Must(g.ThrowCost() == null, "with one action left there is no shot to lose"); u.ActionsLeft = 2; g.ClearModes(); Must(g.ThrowCost() == null, "nothing is in hand");
+            // ── the terminal: who can, from where, what is missing ──
+            {
+                var (obj, term, done) = (g.Objective, g.Terminal, g.HackedThisTurn); var pal = g.Players.First(p => p != u && !p.IsVip); var (ux, uy, px, py, pa) = (u.X, u.Y, pal.X, pal.Y, pal.ActionsLeft);
+                g.Objective = Objective.Hack; g.Terminal = (3, 3); g.HackProgress = 0; g.HackedThisTurn = false; foreach (var p in g.Players) (p.X, p.Y) = (12, 2 + g.Players.IndexOf(p));
+                string Note() => g.WorkNote(3, 3, "HACK");
+                Must(!g.WorkAtHand && g.WhyNoHack(u) == "STAND BESIDE THE TERMINAL" && Note() == "HACK [H] FROM BESIDE IT", $"far off: '{g.WhyNoHack(u)}', '{Note()}'");
+                (pal.X, pal.Y, pal.ActionsLeft) = (3, 4, 2); Must(g.WorkAtHand && g.WhyNoHack(u).StartsWith(pal.Name) && Note() == $"{pal.Name} CAN HACK", $"a mate beside it: '{g.WhyNoHack(u)}', '{Note()}'");
+                pal.ActionsLeft = 0; Must(g.WhyNoHack(pal) == "NO ACTIONS LEFT" && Note() == "HACK [H] NEXT TURN", $"a spent mate: '{g.WhyNoHack(pal)}', '{Note()}'");
+                (u.X, u.Y) = (4, 3); Must(g.WhyNoHack(u) == null && Note() == "HACK [H]", $"beside it: '{g.WhyNoHack(u)}', '{Note()}'");
+                g.HackedThisTurn = true; Must(g.WhyNoHack(u).Contains("NEXT TURN") && Note() == "AGAIN NEXT TURN", $"done this turn: '{g.WhyNoHack(u)}', '{Note()}'");
+                g.LastRefusal = null; g.DoHack(); Must(g.LastRefusal != null, "[H] that does nothing says nothing");
+                (g.Objective, g.Terminal, g.HackedThisTurn, g.HackProgress) = (obj, term, done, 0); (u.X, u.Y, pal.X, pal.Y, pal.ActionsLeft) = (ux, uy, px, py, pa);
+            }
+
             // ── a click meant for a hostile that is not there any more ──
             Unit foe = null; (int x, int y) stood = default, open = default;
             bool Free(int x, int y) => g.Grid.InBounds(x, y) && g.Grid.IsFloor(x, y) && g.UnitAt(x, y) == null && View3D.TilePoint(g, x, y) is { X: > 260 and < 940, Y: > 140 and < 560 };

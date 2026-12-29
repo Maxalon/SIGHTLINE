@@ -129,23 +129,33 @@ public partial class Game
         return false;
     }
 
+    /// Dead, and the squad knows it: it watched them fall, or there is no scan layer to hide it.
+    bool KnownDead(Unit e) => !e.Alive && (!Vision.Enabled || _fellSeen.Contains(e));
+
     /// One line for the hover card: what the pod does for this one, now.
     public string AnswerLine(Unit e)
     {
         if (e == null || e.Team != Team.Enemy || !e.Alive || e.Answer == AnswerKind.None) return null;
+        // whoever the pod lives by, once the squad knows them dead; a death nobody saw is not told
+        bool Fell(Func<Unit, bool> who) => Enemies.Any(m => m != e && m.PodId == e.PodId && m.Answer == e.Answer && who(m) && KnownDead(m)) && !Enemies.Any(m => m != e && m.PodId == e.PodId && m.Answer == e.Answer && who(m) && !KnownDead(m));
         string now = e.Answer switch
         {
             AnswerKind.Wall when e.HasShieldArc => Able(e) ? $"covers its pod within {WallReach} tiles against shots from its front" : "held down: covers nobody",
             AnswerKind.Wall when Selected is { Team: Team.Player } s && WallFor(Grid, e, s.X, s.Y) != null => "behind the shield from here: go round, go above, or blast it",
+            AnswerKind.Wall when Fell(m => m.HasShieldArc) => "its shield is down: nothing covers it",
             AnswerKind.Wall => "not behind the shield from here",
             AnswerKind.Aid when e.Cls == "MEDIC" => Able(e) ? $"keeps its pod alive within {AidReach} tiles, once each" : "held down: saves nobody",
             AnswerKind.Aid when e.Kept => "already saved once: it can die",
-            AnswerKind.Aid when Enemies.Find(m => m.Cls == "MEDIC" && m.Answer == AnswerKind.Aid && m.PodId == e.PodId) is { } m => !m.Alive ? "its medic is down: it can die"
+            AnswerKind.Aid when Enemies.Find(m => m.Cls == "MEDIC" && m.Answer == AnswerKind.Aid && m.PodId == e.PodId) is { } m => KnownDead(m) ? "its medic is down: it can die"
                 : !Vision.Shows(m) ? "its medic, wherever that is, may keep it on 1 HP" : KeeperOf(e) != null ? "a killing hit leaves it on 1 HP while its medic sees it" : "its medic cannot help it now: it can die",
+            AnswerKind.Battery when e.Cls == "SPOTTER" && Fell(m => m.HasSiege) => "its gun is down: it sees for nobody",
+            AnswerKind.Battery when e.Cls != "SPOTTER" && !e.HasSiege && Fell(m => m.HasSiege) => "its gun is down",
+            AnswerKind.Battery when e.Cls != "SPOTTER" && Fell(m => m.Cls == "SPOTTER") => "its spotter is down: the gun shells only what it sees itself",
             AnswerKind.Battery when e.Cls == "SPOTTER" => "sees for the gun: without it the gun shells only what it sees itself",
             AnswerKind.Battery when e.HasSiege => "shells those who stood still first",
             AnswerKind.Pack => "hits a soldier with no mate within 2 tiles: that soldier loses an action",
             AnswerKind.Nest when e.Cls == "SNIPER" => Players.FirstOrDefault(p => LockHolds(e, p)) is { } t ? $"locked on {t.Name}: break the line or hit it" : "locks on to what it sees; the next shot does not miss",
+            AnswerKind.Nest when Fell(m => m.Cls == "SNIPER") => "its sniper is down: no more locks",
             _ => null,
         };
         return now == null ? $"{Answers.Name(e.Answer)}: {Answers.Advice(e.Answer)}" : $"{Answers.Name(e.Answer)}: {now}";

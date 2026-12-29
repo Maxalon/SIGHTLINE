@@ -73,7 +73,7 @@ public partial class Game
     string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = _kept = false; _glimpse = _contact = null; _darkLandings.Clear(); _squadWay.Clear(); _madeWay.Clear(); _stay.Clear(); _told.Clear(); _calm.Clear(); }
+    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteBy = _noteOf = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = _kept = false; _glimpse = _contact = null; _darkLandings.Clear(); _squadWay.Clear(); _madeWay.Clear(); _stay.Clear(); _told.Clear(); _calm.Clear(); }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
@@ -86,20 +86,22 @@ public partial class Game
     Unit _aside; MarchOrder _asideOrder; int _asideActs; (int x, int y) _asideFor; double _armedAt = -9;
     bool AsideWaits => _asideOrder != null && _aside is { CanAct: true } u && u.ActionsLeft == _asideOrder.Acts;
     public string MarchNote => _marchNote == null || _noteTurn != _turnCount ? null
-        : _noteBad && EndTurnArmed ? $"{NoteNow}.  {Idle} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : NoteNow;
+        : _noteBad && EndTurnArmed ? $"{(NoteNow is { } n ? n + ".  " : "")}{Idle} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : NoteNow;
     /// The walk goes on to its end, so whoever was seen halfway may be out of sight again when it stops: IN SIGHT would then stand beside 0 CONTACTS.
     /// And whoever slept when they came into sight may have woken since, often from the same step: the note says what they are now.
-    string NoteNow => _glimpse != null && _anims.Count == 0 && !AwakeInSight && _noteFoe is { } e && !Spotted(e) ? _glimpse
+    /// Once the squad has seen them die there is nothing left to say of them.
+    string NoteNow => _noteOf != null && _fellSeen.Contains(_noteOf) ? null
+        : _glimpse != null && _anims.Count == 0 && !AwakeInSight && _noteFoe is { } e && !Spotted(e) ? _glimpse
         : _contact != null && _marchNote.EndsWith(_contact) ? _marchNote[..^_contact.Length] + Contact(Enemies.Where(Spotted).Select(f => f.Alert).DefaultIfEmpty(AlertLevel.Unaware).Max()) : _marchNote;
     string _glimpse, _contact;
     static string Contact(AlertLevel a) => "NEW CONTACT, " + (a == AlertLevel.Alert ? "AND THEY KNOW YOU ARE HERE" : a == AlertLevel.Suspicious ? "AND THEY ARE LOOKING" : "UNAWARE OF YOU");
     int Idle => AlivePlayers().Count(p => p.CanAct && !OnMarch(p));
     public bool MarchNoteBad => _noteBad;
-    Unit _noteFoe, _noteBy;
+    Unit _noteFoe, _noteBy, _noteOf;                        // the last: whom the note on show speaks of
     /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
     /// is done or somebody else is chosen.
     public Unit MarchFoe => MarchNote != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && _noteFoe is { Alive: true } e && Vision.Shows(e) ? e : null;
-    void Note(string s, bool bad) { _marchNote = s; _glimpse = _contact = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
+    void Note(string s, bool bad) { _marchNote = s; _glimpse = _contact = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
     /// Every way up of a tower carries its arrow from the first turn, scanned or not.
@@ -634,7 +636,7 @@ public partial class Game
         SeeFoes();                                          // a glimpse on the way is told once
         foreach (var e in Enemies) if (e.Active && Spotted(e)) _told[e] = (_turnCount, e.X, e.Y);
         if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
-        Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected; if (why.StartsWith("NEW CONTACT, ")) _contact = why;
+        Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected; _noteOf = _noteFoe; if (why.StartsWith("NEW CONTACT, ")) _contact = why;
         if (_noteFoe is { } foe && Phase == Phase.PlayerTurn) _glimpse = $"MARCH STOPPED: {foe.Name} WAS SEEN ON THE WAY{(Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(foe.X)) : "")}, OUT OF SIGHT AGAIN";
         LogMarch("March stopped: ", why);
     }
@@ -694,7 +696,7 @@ public partial class Game
     string News()
     {
         _noteFoe = null;
-        foreach (var a in _anims) if (a is ShotAnim s && (s.A.Team == Team.Player || s.D.Team == Team.Player)) return s.D.Team == Team.Player ? $"{s.D.Name} IS SHOT AT" : "SHOTS FIRED";
+        foreach (var a in _anims) if (a is ShotAnim s && (s.A.Team == Team.Player || s.D.Team == Team.Player)) return s.D.Team == Team.Player ? $"{s.D.Name} IS SHOT AT{(s.A.Team == Team.Player ? "" : Vision.Shows(s.A) ? $" BY {s.A.Name}" : " FROM OUT OF SIGHT")}" : "SHOTS FIRED";
         foreach (var p in Players)
         {
             if (!_mkHp.TryGetValue(p, out int hp)) continue;

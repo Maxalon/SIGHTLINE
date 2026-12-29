@@ -228,6 +228,21 @@ public partial class Game
     /// Whom CALL EVAC would leave to die, were it called now.
     public IEnumerable<Unit> LeftIfCalled => Players.Where(p => p.Alive && StaysBehind(p));
 
+    int _callArmed;             // how many the player has been told would die
+    public bool CallArmed => _callArmed > 0 && _callArmed == LeftIfCalled.Count();
+    /// The key and the button: a call that leaves somebody to die is asked for twice.
+    void AskCallEvac()
+    {
+        int dies = CanCallEvac ? LeftIfCalled.Count() : 0;
+        if (dies > 0 && !CallArmed && !AutoPlay)
+        {
+            _callArmed = dies; Audio.Play("select");
+            if (Selected != null) Fx.PopText(Selected.Pos + new Vector2(0, -34), $"{dies} DIE{(dies == 1 ? "S" : "")}. [Z] AGAIN TO CALL", Pal.Foe, 18f);
+            return;
+        }
+        _callArmed = 0; DoCallEvac();
+    }
+
     void DoCallEvac()
     {
         using var _t = Truth();

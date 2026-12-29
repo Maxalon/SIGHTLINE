@@ -198,7 +198,7 @@ public static class Voice
     /// constant the resolver actually applies (Combat.LegionCloseAim / LegionCloseCrit /
     /// WardenLongAim, Unit.CloseRange / LongRange, and cover's own Defense). That is what makes
     /// this line worth reading instead of decoration, and VOICETEST asserts each value is present.
-    public static string FactionBriefLine(Faction f) => f switch
+    public static string FactionBriefLine(Faction f, Faction prep = Faction.None) => prep != Faction.None && f == prep ? PreparedLine(f) : f switch
     {
         Faction.Syndicate =>
             $"Do not trust low cover here. Syndicate optics shoot over it, and the {LowCoverDefense} it should cost them is worth nothing. High walls, or height.",
@@ -209,6 +209,18 @@ public static class Voice
         _ =>
             "No colours flying. Deserters and contractors holding what they stand on. No faction rule applies — fight the pods you can see.",
     };
+
+    /// The same with the COUNTER-PREP against them bought: what is left of their rule.
+    static string PreparedLine(Faction f) => f switch
+    {
+        Faction.Syndicate => $"Syndicate optics shoot over low cover, but your counter-prep has blinded them: here it costs them its {LowCoverDefense} like anybody else.",
+        Faction.Legion    => $"Let the Legion inside {Unit.CloseRange} tiles and it picks up +{Combat.LegionCloseAim} aim and +{Combat.LegionCloseCrit} crit. Your counter-prep takes {Combat.PrepLegionArmor} damage off every hit.",
+        _                 => $"The Wardens want distance, but your counter-prep has cost them the +{Combat.WardenLongAim} aim they gain past {Unit.LongRange} tiles.",
+    };
+    /// A purchase the opposition's own line does not speak of: it was against somebody else, or the line belongs to the target.
+    public static string PrepLine(Faction f, Faction prep, bool finale) => prep == Faction.None ? null
+        : f != prep ? $"COUNTER-PREP — it was against the {Run.FactionName(prep)}: none here, so it does nothing"
+        : finale ? $"COUNTER-PREP — {f switch { Faction.Syndicate => "they cannot see over low cover", Faction.Legion => $"the squad takes {Combat.PrepLegionArmor} damage less from every hit", _ => "they have lost their long-range aim" }}" : null;
 
     /// The FIELD MANUAL dossier. Three short paragraphs: who they are, how they fight, how you
     /// beat them. Each fighting line names the real rule; each counter names the real item.
@@ -254,7 +266,7 @@ public static class Voice
     {
         Objective.Eliminate  => "Clear the field. Nothing hostile walks off it.",
         Objective.Evac       => "Fight to the extraction zone and get every soldier inside it.",
-        Objective.Hack       => "Take the terminal and hold it. The moment you touch it, they know.",
+        Objective.Hack       => $"Hack the terminal: [H] from beside it, {Game.HackRequired} times, once a turn. The moment you touch it, they know.",
         Objective.Escort     => "Walk the asset out alive. It cannot take a hit, and it will not wait.",
         Objective.Sabotage   => "Three charges, all three planted. It goes loud on the first one.",
         Objective.Rescue     => Game.AssetAlarm && Game.SmallAsset ? "Cut the captive loose, then walk them to extraction. The moment the cage opens, they know." : "Cut the captive loose, then walk them to extraction.",
@@ -269,12 +281,12 @@ public static class Voice
     ///   layout    Mission.AppliedLayout (-1 procedural)
     ///   finale    true only on the capstone hunt; bossName/bossClause then lead the opposition line
     public static string[] Brief(int mission, int mapSeed, int layout, Objective obj, Faction fac,
-                                 bool finale, string bossName, string bossClause)
+                                 bool finale, string bossName, string bossClause, Faction prep = Faction.None)
     {
         string place = $"{RegionName(mission, mapSeed)}. {ArenaClause(layout)}.";
         string foes = finale && !string.IsNullOrEmpty(bossName)
             ? $"The {bossName} is here, and its retinue with it: {bossClause}."
-            : FactionBriefLine(fac);
+            : FactionBriefLine(fac, prep);
         return new[] { place, foes, ObjectiveLine(obj) };
     }
 
@@ -638,6 +650,13 @@ public static class Voice
         Chk(legLine.Contains("+" + Combat.LegionCloseCrit), $"LEGION brief no longer states LegionCloseCrit (+{Combat.LegionCloseCrit}): {legLine}");
         Chk(wrdLine.Contains(Unit.LongRange.ToString()), $"WARDEN brief no longer states Unit.LongRange ({Unit.LongRange}): {wrdLine}");
         Chk(wrdLine.Contains("+" + Combat.WardenLongAim), $"WARDEN brief no longer states WardenLongAim (+{Combat.WardenLongAim}): {wrdLine}");
+        // with the counter-prep bought the line says what is left of the rule, and a purchase that was for nothing is owned up to
+        foreach (Faction fc in new[] { Faction.Syndicate, Faction.Legion, Faction.Wardens })
+        {
+            string prep = Brief(4, 1, -1, Objective.Eliminate, fc, false, null, null, fc)[1];
+            Chk(prep.Contains("your counter-prep", StringComparison.OrdinalIgnoreCase) && !prep.Contains("worth nothing") && prep != FactionBriefLine(fc), $"FACTION {fc}: with the counter-prep the briefing says: {prep}");
+            Chk(PrepLine(fc, fc, false) == null && Filled(PrepLine(fc, fc, true)) && PrepLine(Faction.None, fc, false)?.Contains("does nothing") == true && PrepLine(fc, Faction.None, false) == null, $"FACTION {fc}: the word on the counter-prep");
+        }
         // A3 — AND THEY MUST NOT BE THE SAME SENTENCE FOUR TIMES. C1's own review found three of
         // the four sharing one template ("<Faction> ground: a, b, c. <rule>."), which is what makes
         // the briefing card read as boilerplate by run four. Pin it: no line may use that shape,

@@ -1182,7 +1182,7 @@ public partial class Game
         var kf = Combat.MissionFaction;
         BriefLines = Voice.Brief(n, _run.MapSeed, Sites.Count > 0 ? Voice.RoomsLayout : Mission.AppliedLayout, Objective, kf, finale,
                                  finale ? Run.FinaleBossName(kf) : null,
-                                 finale ? Run.FinaleKitClause(kf) : null);
+                                 finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
@@ -1215,6 +1215,7 @@ public partial class Game
             BriefLines = withRule;
         }
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
+        if (BriefLines != null && Voice.PrepLine(kf, Combat.PrepFaction, finale) is { } prep) BriefLines = BriefLines.Append(prep).ToArray();
         if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefKept = BriefLines;
@@ -1431,7 +1432,7 @@ public partial class Game
         set
         {
             if (_paused == value) return;
-            _paused = value;
+            _paused = value; AbandonArmed = false;
             ReleaseVolDrag();   // the card never carries a live fader across its own edge
         }
     }
@@ -2122,7 +2123,7 @@ public partial class Game
     }
 
     /// The one-sentence rule for the briefing card / codex, or null.
-    public string BiomeMechRule() => Terrain.Rule(BiomeIndex);
+    public string BiomeMechRule() => Combat.HasRunBoon(Boon.Pyromaniacs) ? Terrain.Rule(BiomeIndex)?.Replace("touching one sets you alight", $"each one stepped on costs {Unit.BurnDamage} HP (PYROMANIACS never catch fire)") : Terrain.Rule(BiomeIndex);
 
     /// How many tiles of mechanical ground this board carries (0 on the five paint biomes).
     /// Telemetry only — Stats records it so a rung can be split by how much ground was stamped.
@@ -3205,6 +3206,16 @@ public partial class Game
     /// One-click-arms, two-clicks-quits. Disarmed by any other pause interaction and by closing the
     /// pause card, so a stray click can never take the window down mid-fight.
     public bool QuitArmed;
+    /// ABANDON was pressed once: the second press does it. The row is under the ones a hand uses most, and one click used to end a run.
+    public bool AbandonArmed;
+    /// What the second press costs. Null: nothing, and it is not asked for.
+    public string AbandonWarning => Mode switch
+    {
+        GameMode.Training => null,
+        GameMode.Endless => "the stand ends here - the waves held are banked",
+        GameMode.Skirmish => DailyMode ? "today's fight ends here as a loss" : "the fight ends here as a loss",
+        _ => "the checkpoint is kept - CONTINUE resumes it",
+    };
 
     /// The QUIT verb. Arms on the first press, quits on the second.
     public void RequestQuit()
@@ -3833,6 +3844,7 @@ public partial class Game
         if (d.Team == Team.Enemy && (Vision.Shows(d) || ActiveAnim is ShotAnim { A.Team: Team.Player })) { View3D.SawFall(d); _fellSeen.Add(d); }
         d.Alive = false;
         d.Hp = 0;
+        if (_fellSeen.Contains(d)) WiresFall(d);
         SetDown(d, falling: true);
         // balance telemetry (no-op unless Stats.Enabled): attribute this kill to the unit
         // whose shot/grenade is the active anim (the blow that caused this death). Covers
@@ -5659,12 +5671,15 @@ public partial class Game
         return Raylib.CheckCollisionPointRec(m, Hud.SquadChip) || Raylib.CheckCollisionPointRec(m, Hud.EndTurnRect);
     }
 
+    /// Neither a sign at the edge of the picture nor a button takes the click there.
+    public bool PointsAtBoard(Vector2 m) => View3D.PointerAt(m) == null && !OnButton(m);
+
     void UpdateHoverAndAim()
     {
         ShowOdds = false;
         PathPreview.Clear(); WireNews();
         // mouse -> board tile, through the (stable) picking camera so zoom/pan work
-        HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY) && View3D.PointerAt(Hud.Mouse()) == null && !OnButton(Hud.Mouse());   // PARALLAX: through the harness pin (NaN = live)
+        HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY) && PointsAtBoard(Hud.Mouse());   // PARALLAX: through the harness pin (NaN = live)
         if (KbCursor) { HoverX = CurX; HoverY = CurY; HoverValid = Grid.InBounds(CurX, CurY); }
 
         Unit hovered = HoverValid ? SeenUnitAt(HoverX, HoverY) : null;
@@ -5732,6 +5747,9 @@ public partial class Game
         return far > reach ? $"OUT OF RANGE, {MathF.Ceiling(far):0} TILES AND THE {u.Weapon.Name.ToUpperInvariant()} REACHES {reach:0.#}" : null;
     }
 
+    /// The same for the card of a hostile under the pointer. Null: a shot can be had, or it is not a shot that is in hand.
+    public string NoShotLine(Unit d) => Phase != Phase.PlayerTurn || Arming != null || Selected is not { Team: Team.Player } u || !Vision.Shows(d) ? null
+        : WhyNoShot(u, d) ?? (u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : null);
     /// Why FIRE is grey.
     public string WhyNoFire(Unit u) => u == null ? null : u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : !u.CanAct ? null : WhyNoAttack(u) ?? (HasAnyTarget(u) ? null : "NO TARGET FROM HERE");
 
@@ -5770,7 +5788,7 @@ public partial class Game
         if (Inp.IsKeyPressed(KeyboardKey.G)) DoAction("beacon");          // UNDERTOW W6: deploy forward evac beacon (moved off B — collided with W2 BRACE)
         if (Inp.IsKeyPressed(KeyboardKey.X)) DoAction("extract");
         if (Inp.IsKeyPressed(KeyboardKey.J)) DoBoard();        // B1: board the extraction (big board)
-        if (Inp.IsKeyPressed(KeyboardKey.Z)) DoCallEvac();     // B1: call the extraction in
+        if (Inp.IsKeyPressed(KeyboardKey.Z)) AskCallEvac();     // B1: call the extraction in
         if (Inp.IsKeyPressed(KeyboardKey.R)) DoReload();
         // T1: [P] restarts the TRAINING OP from the top — the drill is the one place where
         // "just start over" must be one keystroke away. Drill-only, so it can never nuke a run.
@@ -6154,6 +6172,7 @@ public partial class Game
     /// this split had silently moved it above.
     public void ActPause(string id)
     {
+        bool sure = AbandonArmed; AbandonArmed = false;
         if (id == "quit") { RequestQuit(); return; }
         QuitArmed = false;   // any other pause control — or no control at all — disarms the confirm
         if (id == null) return;
@@ -6173,7 +6192,7 @@ public partial class Game
             case "uiscale":    Display.CycleUiScale(); break;  // W5 comfort: UI text size
             case "codex":      BeginCodex(); break;   // W6: open the field manual (remembers this phase for BACK)
             case "audio":      BeginAudition(); break;   // A3: open AUDIO CHECK (same remember-and-restore contract as the codex)
-            case "abandon":    AbandonRun(); break;
+            case "abandon":    if (sure || AbandonWarning == null) AbandonRun(); else { AbandonArmed = true; Audio.Play("select"); } break;
         }
     }
 
@@ -6269,7 +6288,7 @@ public partial class Game
             case "beacon": DoBeacon(); break;
             case "extract": DoExtract(); break;
             case "board": DoBoard(); break;          // B1
-            case "callevac": DoCallEvac(); break;    // B1
+            case "callevac": AskCallEvac(); break;    // B1
             case "stabilize": if (Carry) DoTend(); else DoStabilize(); break;
             case "reload": DoReload(); break;
             case "showall": ToggleShowAllVerbs(); break;   // T1: the permanent verb-staging escape
@@ -6950,7 +6969,7 @@ public partial class Game
     void DoHack()
     {
         using var _t = Truth();
-        if (!CanHack(Selected)) return;
+        if (!CanHack(Selected)) { SayNo(WhyNoHack(Selected)); return; }
         if (HasLoot) { DoGrabOrPass(); return; }   // B4
         Selected.ActionsLeft -= 1;
         AimMode = false;
@@ -9429,14 +9448,15 @@ public partial class Game
         // would keep the event and hand the shop and the boon pick out a second time.
     }
 
+    /// A soldier leaves for good: that one answer is asked for twice, as a promotion is.
+    static bool CostsSomebody(EventChoice c) => c.Outcome.Kind == EventOutcomeKind.ReleaseSoldier || c.HasSecond && c.Outcome2.Kind == EventOutcomeKind.ReleaseSoldier || c.HasThird && c.Outcome3.Kind == EventOutcomeKind.ReleaseSoldier;
+
     void HandleEventClick()
     {
-        if (_activeEvent == null) return;
-        if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Inp.GetMousePosition();
+        if (_activeEvent == null || CardClick((_activeEvent, null, null)) is not { } m) return;
         for (int i = 0; i < Hud.EventBtns.Length && i < _activeEvent.Choices.Length; i++)
             if (Raylib.CheckCollisionPointRec(m, Hud.EventBtns[i]) && ChoiceLegal(_activeEvent.Choices[i]))
-            { ResolveEvent(i); return; }
+            { if (!CostsSomebody(_activeEvent.Choices[i]) || Takes(Hud.EventBtns[i], m)) ResolveEvent(i); return; }
     }
 
     void HandleNodeClick()

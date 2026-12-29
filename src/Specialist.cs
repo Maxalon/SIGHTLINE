@@ -104,6 +104,22 @@ public static class Specialist
     }
 
     static string Lines(Tag among) => string.Join(", ", Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).Where(t => (among & t) != 0).Select(Name));
+    /// The count of pieces and nothing else: what the doctrine itself does, it does all the same (`Helps`).
+    public const string NoStep = "NO SPECIALIST STEP: ";
+    /// Whom a doctrine helps from the next mission on, whatever its line is worth to them. Null: the card says so already.
+    public static string Helps(Run run, UpId id)
+    {
+        if (!On || run == null || DoctrineCard(run, id)?.StartsWith(NoStep) != true) return null;
+        var able = run.Squad.Where(u => u.Alive && !u.IsVip && id switch
+        {
+            UpId.FieldStores => Enumerable.Range(0, 2).Any(s => u.UtilityIn(s) is not (ItemKind.None or ItemKind.Frag)),
+            UpId.ShockDoctrine => u.HasUp(UpId.Brace),
+            _ => true,
+        }).Select(u => u.Name).ToList();
+        return id is not (UpId.FieldStores or UpId.ShockDoctrine) ? "STILL HELPS THE WHOLE SQUAD" + (id == UpId.Wildfire ? ", ONCE SOMETHING BURNS" : "")
+            : able.Count > 0 ? "STILL HELPS " + string.Join(", ", able.Take(2)) + (able.Count > 2 ? $" +{able.Count - 2}" : "")
+            : id == UpId.FieldStores ? "NOBODY CARRIES A UTILITY ITEM BUT FRAGS YET" : "NOBODY HAS BRACE YET";
+    }
     /// The line on a doctrine card: whose line it is another piece of.
     public static string DoctrineCard(Run run, UpId id)
     {
@@ -116,8 +132,8 @@ public static class Specialist
             for (int i = 0; i < Tags.Count; i++) if (((int)Tags.Of(id) & (1 << i)) != 0) { int n = (int)(now >> (4 * i) & 15); if (n > (int)(was >> (4 * i) & 15)) more |= (Tag)(1 << i); else if (n > 0) full |= (Tag)(1 << i); }
             if (more != Tag.None && Best(now, more) is var b && Step(was, now, b.Line, b.Count) is var say) gains.Add((u, b.Count, Rises(say), !say.Contains(", no "), say));
         }
-        if (gains.Count == 0 && full != Tag.None) return $"NOBODY GAINS YET: they need more {Lines(full)} pieces of their own";
-        if (gains.Count == 0) return $"NOBODY GAINS YET: nobody owns a {Lines(Tags.Of(id)).Replace(", ", " or ")} piece";
+        if (gains.Count == 0 && full != Tag.None) return $"{NoStep}they need more {Lines(full)} pieces of their own";
+        if (gains.Count == 0) return $"{NoStep}nobody has a {Lines(Tags.Of(id)).Replace(", ", " or ")} piece";
         var top = gains.OrderByDescending(g => g.Up).ThenByDescending(g => g.Pays).ThenByDescending(g => g.N).First();
         int same = gains.Count(g => g.Up == top.Up && g.Pays == top.Pays) - 1;       // "and 2 more" is said of those for whom it does the same
         return $"{top.U.Name} {top.Say}" + (same > 0 ? $", and {same} more" : "");
