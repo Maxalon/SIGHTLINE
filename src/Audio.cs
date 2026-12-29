@@ -573,7 +573,7 @@ public static partial class Audio
             Tone(b, 784, 0.70f, 0.80f, Wv.Sine, 0.08f, atk: 0.25f, dec: 2.0f);
         });
         // SIGNAL: nobody is left who scans. The carrier tone slips, breaks up in static, and one thin line of it dies away.
-        Reg("st_signal", 1.70f, -10f, b => {
+        Reg("st_signal", 1.70f, -8.5f, b => {
             Tone(b, 440, 0, 0.70f, Wv.Tri, 0.26f, slideTo: 196, atk: 0.01f, dec: 1.0f, tilt: 2200f);
             Noise(b, 0.25f, 0.65f, 0.22f, fc: 1500, poles: 3, bodyHz: 520, bodyQ: 1.1f, bodyMix: 1.0f);
             Tone(b, 98, 0.10f, 1.00f, Wv.Sine, 0.30f, slideTo: 55, atk: 0.03f, dec: 1.5f);
@@ -1724,7 +1724,7 @@ public static partial class Audio
         "st_victory"  => "mission won, full resolve",
         "st_lose"     => "mission lost, settles low",
         "st_squadwipe"=> "the run-ending gut punch",
-        "st_release"  => "a boss falls, the jamming lets go",
+        "st_release"  => "a boss is dead",
         "st_signal"   => "nobody left to scan",
         _             => "",
     };
