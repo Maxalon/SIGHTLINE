@@ -72,6 +72,18 @@ public partial class Game
                 (g.Objective, g.Terminal, g.HackedThisTurn, g.HackProgress) = (obj, term, done, 0); (u.X, u.Y, pal.X, pal.Y, pal.ActionsLeft) = (ux, uy, px, py, pa);
             }
 
+            // ── a verb in hand has its own odds: the plain shot's refusal is not said beside them, and is with nothing in hand ──
+            {
+                var e = g.Enemies.First(q => q.Alive); var (en, ammo, ax, ay) = (Vision.Enabled, u.Ammo, e.X, e.Y); Vision.Enabled = false; (e.X, e.Y) = (u.X + 2, u.Y); u.ActionsLeft = 2; u.Ammo = 0;
+                Must(g.NoShotLine(e) != null, "no shot and no word why"); g.Arming = VerbRow("pierce"); Must(g.NoShotLine(e) == null, $"PIERCE in hand and the card says '{g.NoShotLine(e)}'");
+                g.ClearModes(); u.Ammo = Math.Max(1, ammo); u.ActionsLeft = 0; Must(g.NoShotLine(e) != null, "no actions left and no word"); u.ActionsLeft = 2; (Vision.Enabled, u.Ammo, e.X, e.Y) = (en, ammo, ax, ay);
+                // ── fire on the way: PYROMANIACS are seared and do not catch it ──
+                var boons = Combat.RunBoons; var (fx, fy) = (u.X, u.Y); int was = g.Grid.Fire[fx, fy]; g.Grid.Fire[fx, fy] = 2; g.PathPreview = new() { (fx, fy) };
+                Combat.RunBoons = new(); Must(View3D.HotWay(g)?.EndsWith("IT BURNS") == true, $"fire on the way: '{View3D.HotWay(g)}'");
+                Combat.RunBoons = new() { Boon.Pyromaniacs }; Must(View3D.HotWay(g)?.EndsWith($"-{Unit.BurnDamage} HP") == true, $"fire on the way of PYROMANIACS: '{View3D.HotWay(g)}'");
+                Combat.RunBoons = boons; g.Grid.Fire[fx, fy] = was; g.PathPreview = new();
+            }
+
             // ── a click meant for a hostile that is not there any more ──
             Unit foe = null; (int x, int y) stood = default, open = default;
             bool Free(int x, int y) => g.Grid.InBounds(x, y) && g.Grid.IsFloor(x, y) && g.UnitAt(x, y) == null && View3D.TilePoint(g, x, y) is { X: > 260 and < 940, Y: > 140 and < 560 };
