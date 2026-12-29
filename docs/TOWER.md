@@ -796,7 +796,8 @@ allows; MARCH ON goes on. Behind a squadmate at a ladder nobody stops: they wait
 
 **The squad keeps together.** In the open nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
 While somebody's way this turn takes a stair, ladder or ramp, the foremost goes first with all actions, and the three tiles count from where the last one can be when the turn ends. Holding back after every action left the first ones standing on the landing, and the rest queued below (`SIGHTLINE_MARCHFLOW=0` is that). The price: a stop on a climb can find the foremost one action ahead of the second, who still has both of theirs. On the roof finale that was 8 steps or more in 18 of 27 stops, 3 with the old rule.
-Onto a floor nobody has scanned the first one waits below until somebody with a gun and an action left is one action from the landing, so a contact up there does not find them alone (`SIGHTLINE_MARCHFOOT=0`; MARCHTEST leg m).
+Onto a floor nobody has scanned the first one waits below until somebody with a gun and an action left is one action from the landing, so a contact up there does not find them alone (`SIGHTLINE_MARCHFOOT=0`; MARCHTEST leg m: 9 of 12 stairs before, 0 after).
+Meanwhile those who can still get up this turn queue before those who cannot. Price: 83 turns for the 12 towers of the test instead of 82, 2 turns more on 12 stairs where the squad comes from far.
 The picture goes to a hostile that stops the march or is named by a banner, floor and all, until the player asks for somebody.
 A captive, and whoever carries somebody, never passes the foremost gun. While a soldier is down and nobody carries them the squad does not march: it would leave them behind.
 

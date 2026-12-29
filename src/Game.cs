@@ -4789,6 +4789,8 @@ public partial class Game
             bool done = a.Update(this, t * AnimSpeed);
             if (done && _anims.Count > 0 && _anims[0] == a) _anims.RemoveAt(0);
             if (_anims.Count == 0) _actionDue = true;
+            // as the next frame would, or the move range flashes up between the last blow and its moment
+            if (EndMoments && !AutoPlay && _anims.Count == 0 && Phase == Phase.PlayerTurn) { CheckpointIfDue(); CheckEnd(); }
             return;
         }
 

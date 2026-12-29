@@ -896,11 +896,13 @@ public partial class Game
             return There() == 0 && !Soon(with) && Soon(next);
         }
         var lead = now.Where(q => _orders[q.U].Squad).OrderBy(Turn).ThenBy(q => q.Cost).FirstOrDefault();       // who would go up first
+        bool atFoot = MarchFoot && lead != null && Waits(lead, 0);
         bool InWay(Unit u) => legs.Any(q => q.U != u && q.Path.Contains((u.X, u.Y)));
         if (MarchRank && flow && MakeWay(k, danger, next)) return true;
         // last of all, whoever is held back and stands where another has to pass moves up out of the way
+        // while the first waits at the foot, who can still get up this turn queues before who cannot
         foreach (int pass in new[] { 0, 1, 2, 3, 4 })
-        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => flow ? 0 : l.U.ActionsLeft).ThenBy(l => Trails(l.U)).ThenBy(Turn).ThenBy(l => Behind(l.U)).ThenBy(l => l.Cost))
+        foreach (var l in legs.Where(l => l.U.CanAct && l.Path.Count > 0).OrderByDescending(l => flow ? 0 : l.U.ActionsLeft).ThenBy(l => Trails(l.U)).ThenBy(Turn).ThenBy(l => atFoot && !now.Contains(l)).ThenBy(l => Behind(l.U)).ThenBy(l => l.Cost))
         {
             // the last two: whoever was to go first cannot get past, and nobody else can still get up and off the landing, so one may stand on it until the
             // next turn; and then nobody has moved at all, and the next turn would be the same
