@@ -207,7 +207,7 @@ public static class Voice
         Faction.Wardens =>
             $"The Wardens want distance. Past {Unit.LongRange} tiles their rifles gain +{Combat.WardenLongAim} aim, so every turn in the open is one they are paid for.",
         _ =>
-            "No colours flying. Deserters and contractors holding what they stand on. No faction rule applies — fight the pods you can see.",
+            "No colours flying: deserters and hired guns, holding what they stand on. They know no tricks. Take cover, get round their side, and shoot.",
     };
 
     /// The same with the COUNTER-PREP against them bought: what is left of their rule.

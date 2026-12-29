@@ -342,8 +342,7 @@ public partial class Game
     void EndTraining(bool win)
     {
         Combat.EndRun();      // clear every mission-scoped combat static (mirrors LoseRun/EndSkirmish)
-        TrainStep = -1;
-        RevealedVerbs.Clear();
+        TrainStep = -1; _drilling = false;
         CalloutText = null;
         if (win)
         {

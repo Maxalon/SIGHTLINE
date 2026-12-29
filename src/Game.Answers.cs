@@ -156,6 +156,7 @@ public partial class Game
             AnswerKind.Pack => "hits a soldier with no mate within 2 tiles: that soldier loses an action",
             AnswerKind.Nest when e.Cls == "SNIPER" => Players.FirstOrDefault(p => LockHolds(e, p)) is { } t ? $"locked on {t.Name}: break the line or hit it" : "locks on to what it sees; the next shot does not miss",
             AnswerKind.Nest when Fell(m => m.Cls == "SNIPER") => "its sniper is down: no more locks",
+            AnswerKind.Nest => "its sniper is the danger: keep out of that one's sight",
             _ => null,
         };
         return now == null ? $"{Answers.Name(e.Answer)}: {Answers.Advice(e.Answer)}" : $"{Answers.Name(e.Answer)}: {now}";

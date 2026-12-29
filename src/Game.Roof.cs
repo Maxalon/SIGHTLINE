@@ -165,7 +165,7 @@ public partial class Game
     string RoofBrief()
     {
         var f = SabotageSites.Select(s => Grid.FloorAt(s.x)).OrderBy(q => q).ToList();
-        return $"THE TOP — relays on floors {f[0]} and {f[1]}, target on the roof. First cut, first to burn{(RoofWardFires ? ". Its ward does not stop its gun: go up when both are cut" : "")}";
+        return $"THE TOP — relays on floors {f[0]} and {f[1]}, target on the roof{(RoofWardFires ? ". Its ward does not stop its gun: go up when both are cut" : "")}";
     }
     /// The other towers have an edge only where a wall is broken open or two holes lie over one another. Null without one.
     string FallBrief => RoofFight || !Ledges().Any() ? null : "THE EDGE — a shove over a striped edge is more than one floor down and kills, them and you";

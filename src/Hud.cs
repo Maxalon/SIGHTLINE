@@ -314,25 +314,26 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             DrawCombatLog(g);   // rolling combat ledger, lower-right above the action bar
         }
         DrawBottomBar(g);
-        DrawTooltip(g);
-        DrawThreatCard(g);  // RESONANCE T2: incoming-fire forecast for the hovered destination tile
-        DrawHudHovers(g);   // W11: objective-readout + boon-chip hover tooltips
         if (g.Phase == Phase.PlayerTurn || g.Phase == Phase.EnemyTurn)
         {
             if (g.TutorialText != null) DrawTutorial(g);
             // T1: the TRAINING OP's lesson card — same chrome, its own counter.
             else if (g.TrainingText != null)
-                DrawTipCard($"TRAINING OP  {g.TrainStep + 1}/{Game.TrainLessons.Length}  ·  {Game.TrainLessons[g.TrainStep].Code}",
-                            g.TrainingText, Pal.Accent);
+                DrawTipCard(g, $"TRAINING OP  {g.TrainCount}/{Game.TrainLessons.Length}  ·  {Game.TrainLessons[g.TrainStep].Code}",
+                            g.TrainingText, Pal.Accent, "GOES ON AS YOU PLAY: NO KEY CLOSES IT");
             // FUL-12 -> T1: the just-in-time field tips ride the same card chrome (green accent —
             // a tip, not a lesson); the mutual-exclusion lives in Game.UpdateFieldTips.
-            else if (g.CalloutText != null) DrawTipCard(g.CalloutHead, g.CalloutText, Pal.Good, "[SPACE] CLOSES IT");
+            else if (g.CalloutText != null) DrawTipCard(g, g.CalloutHead, g.CalloutText, Pal.Good, "[SPACE] CLOSES IT");
             // RESONANCE C1 — the mission BRIEFING. Last in this chain on purpose: it is flavour,
             // and both teaching layers above it outrank it absolutely (a lesson card and a
             // briefing must never share the slot). Draw-only — it is never hit-tested, so it
             // cannot swallow a click; Game.UpdateBriefing owns the timer and the dismissal.
             else if (g.BriefLines != null) DrawBriefCard(g);
         }
+        // over the cards: what the pointer asks for is wanted now, and a lesson about FIRE must not lie on the odds
+        DrawTooltip(g);
+        DrawThreatCard(g);  // RESONANCE T2: incoming-fire forecast for the hovered destination tile
+        DrawHudHovers(g);   // W11: objective-readout + boon-chip hover tooltips
         DrawBanner(g);
         DrawOverlays(g);
         if (g.Paused) DrawPause(g);
@@ -342,12 +343,21 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     // Onboarding tutorial callout (3.12): a non-blocking tip card above the action bar.
     static void DrawTutorial(Game g)
-        => DrawTipCard($"TRAINING  {g.TutStep + 1}/{Game.TutPrompts.Length}", g.TutorialText, Pal.Accent, "GOES ON AS YOU PLAY: NO KEY CLOSES IT");       // SPACE at it was an order to the soldier selected
+        => DrawTipCard(g, $"TRAINING  {g.TutCount}/{Game.TutLessons.Length}", g.TutorialText, Pal.Accent, "GOES ON AS YOU PLAY: NO KEY CLOSES IT");       // SPACE at it was an order to the soldier selected
 
     /// The shared tip-card chrome (FUL-12: factored out so the BRACE field tip and the tutorial
     /// lessons are the same visual object — one accent color apart).
     public static Rectangle TipCard;      // where it was last drawn: a click on a field tip or the briefing closes it and orders nobody about behind it
-    static void DrawTipCard(string head, string body, Color accent, string foot = null)
+    static (string body, int turn) _tipPlaced; static bool _tipHigh;
+    static int TipHighY => (int)(Cfg.HudTopInset + 84f);       // under a banner
+    /// Whom a card there would lie on: hostiles first, then the soldier in hand and the squad.
+    static int Hidden(Game g, Rectangle r)
+    {
+        float half = View3D.ChipHalfExtent * View3D.PixelsPerUnit(g.Cam3D);
+        int Of(Unit v, int worth) => v.Alive && Vision.Shows(v) && View3D.ChipScreen(g.Grid, v, g.Cam3D) is var p && Raylib.CheckCollisionRecs(r, new Rectangle(p.X - half, p.Y - half, half * 2, half * 2)) ? worth : 0;
+        return g.Enemies.Sum(e => Of(e, 4)) + g.Players.Sum(p => Of(p, p == g.Selected ? 3 : 2));
+    }
+    static void DrawTipCard(Game g, string head, string body, Color accent, string foot = null)
     {
         // R1: yield the log's column rather than paint over the ledger (see Hud.TipCardBox).
         var box = TipCardBox(Stats.CombatLog.Count > 0);
@@ -358,6 +368,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // W11: anchor ABOVE the action bar's top row (_barTop) — the W10 bar can wrap into extra
         // upward rows, and the old fixed y=600 card sat on top of them. Never lower than 600.
         int y = Math.Min(600, (int)_barTop - h - 8);
+        // Where it hides fewest: over the bar, or under the top bar. Settled as it comes and once a turn, so it never moves while it is read.
+        if (_tipPlaced != (body, g.TurnNumber))
+        {
+            _tipPlaced = (body, g.TurnNumber);
+            _tipHigh = Hidden(g, new Rectangle(x, TipHighY, w, h)) < Hidden(g, new Rectangle(x, y, w, h));
+        }
+        if (_tipHigh) y = TipHighY;
         var card = TipCard = new Rectangle(x, y, w, h);
         Cards.Add(card);
         Raylib.DrawRectangleRounded(card, 0.08f, 8, Raylib.Fade(Pal.RGBA(10, 16, 24), 0.96f));
@@ -959,7 +976,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // lies about. It reports the lesson it is on, or CLEAR THE FIELD once teaching is done.
             preTxt = "TRAINING OP"; preCol = Raylib.Fade(Pal.Good, 0.85f);
             objTxt = g.TrainStep >= 0
-                ? $"{Game.TrainLessons[g.TrainStep].Code}   {g.TrainStep + 1}/{Game.TrainLessons.Length}"
+                ? $"{Game.TrainLessons[g.TrainStep].Code}   {g.TrainCount}/{Game.TrainLessons.Length}"
                 : "CLEAR THE FIELD" + g.FoesLeftTag;
             objCol = Pal.Good;
         }
@@ -1833,14 +1850,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Raylib.DrawRectangleRounded(plate, 0.10f, 8, Raylib.Fade(Pal.RGBA(8, 12, 17), mouseOnBar ? 0.80f : 0.62f));
             Raylib.DrawRectangleLinesEx(plate, 1f, Raylib.Fade(Pal.PanelBd, 0.45f));
         }
-        // FUL-12: tutorial focus hierarchy — during a lesson the bar points at the lesson: the
-        // taught verb stays bright and every other button drops to the same 0.45 floor FUL-3's
-        // occlusion dim uses (min-composed with it, so an occluded lesson verb still yields to
-        // the board). Board lessons (concealment / move) dim the WHOLE bar toward the board; the
-        // wrap-up step restores it. Mouse-over always restores — the bar never stops being usable.
-        int tut = g.TutStep;
-        string lessonVerb = tut == Game.TutStepOverwatch ? "overwatch" : tut == Game.TutStepFire ? "shoot" : null;
-        bool tutDimAll = tut == Game.TutStepConceal || tut == Game.TutStepMove;
+        // During a lesson the bar points at it: the verb it is about stays bright, the others step back a little. Never so far that one that can be used looks like one that is off.
+        string lesson = g.LessonVerb is { Length: > 0 } verb && Array.Exists(ActionButtons, b => b.Id == verb && b.Enabled) ? verb : null;
         foreach (var b in ActionButtons)
         {
             // W11's de-occlusion asks whether a unit stands under the bar's SCREEN pixels. On the
@@ -1848,8 +1859,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // `b.Rect` is in the panel's coordinates — so the question has no meaning there and
             // answering it would dim the verbs against a board they are not covering.
             float dim = !mouseOnBar && !Surface.Active && ChipOccluded(g, b.Rect, true) ? b.Enabled ? 0.8f : 0.45f : 1f;      // see-through, never as faint as a verb that is off
-            if (!mouseOnBar && (tutDimAll || (lessonVerb != null && b.Id != lessonVerb)))
-                dim = Math.Min(dim, 0.45f);
+            if (!mouseOnBar && lesson != null && b.Id != lesson) dim = Math.Min(dim, b.Enabled ? 0.8f : 0.45f);
             DrawActionButton(b, dim);
         }
 
@@ -2429,7 +2439,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         switch (id)
         {
-            case "shoot": return "Aimed shot at a target in range + line of sight. Full aim, costs 1 action and does NOT end the turn — keep your other action to reposition (one shot/turn).";
+            case "shoot": return "Aimed shot at a target in range + line of sight. Costs 1 action and does NOT end the turn: move behind cover with the other one, for " + Game.SecondShot + ".";
             case "grenade" or "item" when Pocketed(g, id) is var k && k != ItemKind.None && k != ItemKind.Frag:
                 return Unit.ItemDescOf(k) + ". " + (Game.IsAttack(k) ? "1 action; it is this turn's attack." : "1 action.") + " One use a mission, more with a rig.";
             case "grenade" or "item" when id == "grenade" || Pocketed(g, id) == ItemKind.Frag: return $"Throw a frag: always hits, a 3x3 blast on both teams; it breaks low cover and sets off barrels. As loud as a shot: patrols near it come to look, and a hidden squad is seen. One a mission. "
@@ -3048,7 +3058,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// one always-visible line of guidance on the menu used to name the danger mode; on a fresh
     /// profile it now points at the on-ramp. Returns once TrainingSeen, a save, or a best wave.
     public const string ColdNudge = "NEW HERE? TRAINING OP [N] teaches the verbs in a few minutes - nothing is saved";
-    public static bool IntroCold(Game g) => !Display.TrainingSeen && !SaveGame.Exists && g.EndlessBestWave == 0;
+    public static bool IntroCold(Game g) => !Display.TrainingSeen && g.ActsOpen == 1 && !SaveGame.Exists && g.EndlessBestWave == 0;
 
     /// The DIFFICULTY card's second row: how the NEXT rung is earned, or null when "MAX UNLOCKED: n"
     /// is the more useful fact (dialled below an earned ceiling, or at the ceiling itself). Stated
@@ -4771,16 +4781,18 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int ch = BoonOfferCardH(bLines);
         bool anyWorks = run.BoonOffer.Any(b => (Synergy.WorksWith(run, UpIds.Of(b)) ?? Specialist.Helps(run, UpIds.Of(b))) != null);
         if (anyWorks) ch += WorksRows * WorksRow + 6;
-        if (Specialist.On) ch += WorksRows * WorksRow + 6;
+        bool lines = Specialist.Begun(run);
+        if (lines) ch += WorksRows * WorksRow + 6;
         int totalW = n * cw + (n - 1) * gap;
         int x0 = Cfg.ScreenW / 2 - totalW / 2;
         int y0 = Cfg.ScreenH / 2 - ch / 2 - 10;
 
         string title = "FIELD DOCTRINE";
-        Cfg.TitleText(title, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.TitleMeasure(title, 34, 1f).X / 2, y0 - 92), 34, 1f, Pal.VipGold);
-        string sub = "CHOOSE A BOON  -  it lasts the whole run";
-        Cfg.Text(sub, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y0 - 54), 14, 1f, Pal.TxtDim);
-        if (Specialist.On) Cfg.Text(Specialist.Short, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(Specialist.Short, 12, 1f).X / 2, y0 - 30), 12, 1f, Pal.TxtDim);
+        var about = lines ? WrapText(Specialist.Short, 14, totalW) : new(); int up = about.Count * TextRow(20);
+        Cfg.TitleText(title, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.TitleMeasure(title, 34, 1f).X / 2, y0 - 76 - up), 34, 1f, Pal.VipGold);
+        string sub = "CHOOSE ONE FOR THE SQUAD  -  it lasts the whole run";
+        Cfg.Text(sub, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y0 - 34 - up), 14, 1f, Pal.TxtDim);
+        for (int i = 0; i < about.Count; i++) Cfg.Text(about[i], new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(about[i], 14, 1f).X / 2, y0 - 8 - up + i * TextRow(20)), 14, 1f, Pal.Txt);
 
         var mouse = Mouse();
         for (int i = 0; i < n; i++)
@@ -4799,10 +4811,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             foreach (var (line, dy) in WrapLines(BoonDef.Desc(boon), BoonOfferBodyW, BoonOfferFs, 0))
                 Cfg.Text(line, new Vector2((int)r.X + 18, (int)r.Y + BoonOfferBodyTop + dy), BoonOfferFs, 1f, Pal.TxtDim);
             float foot = r.Y + ch - BoonOfferChooseUp - 6;
-            string whose = Specialist.DoctrineCard(run, UpIds.Of(boon));
+            string whose = lines ? Specialist.DoctrineCard(run, UpIds.Of(boon)) : null;
             DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, Specialist.Rises(whose) ? Pal.Good : whose?.StartsWith(Specialist.NoStep) == true ? Pal.TxtDim : Pal.Friend);
             var with = Synergy.WorksWith(run, UpIds.Of(boon)); string helps = with == null ? Specialist.Helps(run, UpIds.Of(boon)) : null;
-            DrawWorksWith(with ?? helps, r.X + 18, BoonOfferBodyW, foot - (Specialist.On ? WorksRows * WorksRow : 0), false, helps?.StartsWith("STILL") == true ? Pal.Good : null);
+            DrawWorksWith(with ?? helps, r.X + 18, BoonOfferBodyW, foot - (lines ? WorksRows * WorksRow : 0), false, helps?.StartsWith("STILL") == true ? Pal.Good : null);
             Cfg.Text(r.Equals(PickedCard) ? TakeIt : "[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover || r.Equals(PickedCard) ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
         }
@@ -4812,7 +4824,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             var codes = new System.Collections.Generic.List<string>();
             foreach (var b in run.ActiveBoons) codes.Add(BoonDef.Code(b));
-            string active = "ACTIVE: " + string.Join("  ", codes);
+            string active = "YOU HAVE: " + string.Join(", ", run.ActiveBoons.Select(BoonDef.Name));
+            if (Cfg.Measure(active, 13, 1f).X > Cfg.ScreenW - 80) active = "YOU HAVE: " + string.Join("  ", codes);
             Cfg.Text(active, new Vector2(Cfg.ScreenW / 2 - (int)Cfg.Measure(active, 13, 1f).X / 2, y0 + ch + 24), 13, 1f, Pal.Accent);
         }
         foreach (var (boon, r) in BoonBtns)                           // under the pointer: what the abilities named on the card do
@@ -5717,7 +5730,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             (Objective o, string lbl)[] classKey =
             {
                 (Objective.Eliminate, "PITCHED - win the fight"),
-                (Objective.Evac,      "TASKED - the objective ends it"),
+                (Objective.Evac,      "TASKED - do the task"),
             };
             float cw2 = 0f;
             foreach (var it in classKey) cw2 += 12 + 6 + Cfg.Measure(it.lbl, 12, 1f).X + 22;
@@ -6069,7 +6082,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Title   = $"{c.ModName}  -  {ObjName(Game.PlaysAs(c.Objective, n.Mission, run))}",
             // C3: the CLASS is the headline property of a node, so it sits directly under the
             // name — above resistance, payout and reward.
-            Class   = ObjClassLine(c.Objective),
+            Class   = ObjClassLine(c.Objective, Game.ClearingEnds(c.Objective, n.Mission)),
             Body    = prem > 0 ? $"{force}   +{n.Intel} intel  (+{prem} PITCHED)"
                                : $"{force}   +{n.Intel} intel",
             Reward  = c.Reward != RewardKind.None ? "+ " + c.RewardText : null,
@@ -6489,9 +6502,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // optimal policy already declines most of those fights (a won EXTRACT kills 3.3% of the force
     // it deploys against), so hiding it only taxed players who had not worked it out.
     static string ObjClassTag(Objective o) => Run.IsKillObjective(o) ? "PITCHED" : "TASKED";
-    public static string ObjClassLineForTest(Objective o) => ObjClassLine(o);
-    static string ObjClassLine(Objective o) => Run.IsKillObjective(o)
+    public static string ObjClassLineForTest(Objective o, bool clearEnds = false) => ObjClassLine(o, clearEnds);
+    static string ObjClassLine(Objective o, bool clearEnds) => Run.IsKillObjective(o)
         ? o == Objective.Decapitate ? "PITCHED - it ends when the target is dead" : "PITCHED - it ends when the field is clear"
+        : clearEnds ? "TASKED - do the task, or clear the field"
         : "TASKED - it ends when the task is done";
     static Color ObjClassColor(Objective o) => Run.IsKillObjective(o) ? Pal.Foe : Pal.Good;
 
@@ -6989,7 +7003,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int open = 1; while (Acts.Known(open + 1) && g.ActIsOpen(open + 1)) open++;
         var next = Acts.NextAfter(open);
         int tabs = open + (next != null ? 1 : 0), tabW = Math.Min(96, (w - 8 * (tabs - 1)) / tabs);
-        string line = open == 1 && next != null ? next.Locked : Acts.Of(g.PendingAct).Card;
+        string line = open == 1 && next != null ? next.Locked : g.NewAct > 0 && g.NewAct != g.PendingAct ? $"{Acts.Of(g.NewAct).Name} IS NEW: click it, or press Up" : Acts.Of(g.PendingAct).Card;
         for (int n = 1; n <= tabs; n++)
         {
             var r = new Rectangle(x + (n - 1) * (tabW + 8), y, tabW, tabH);
@@ -6997,6 +7011,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Raylib.DrawRectangleRounded(r, 0.3f, 6, hover && !locked ? Pal.RGBA(24, 34, 46) : Raylib.Fade(Pal.Panel, locked ? 0.5f : 1f));
             Raylib.DrawRectangleLinesEx(r, 1.4f, Raylib.Fade(on || hover && !locked ? Pal.Accent : Pal.PanelBd, locked ? 0.5f : 1f));
             if (on) Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + tabH - 3, r.Width, 3), Pal.Accent);
+            if (n == g.NewAct) CenterText("NEW", new Rectangle(r.X, r.Y - 17, r.Width, 14), 12, Pal.Good);
             CenterText(Acts.Of(n).Name, locked ? new Rectangle(r.X + 8, r.Y, r.Width - 8, r.Height) : r, 14, on ? Pal.Accent : locked ? Pal.TxtDim : Pal.Txt);
             if (locked)
             {
@@ -7011,7 +7026,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             const string keys = "Up / Down"; float kw = Cfg.Measure(keys, 12, 1f).X;
             if (tabs * (tabW + 8) + kw <= w) Cfg.Text(keys, new Vector2(x + w - kw, y + 8), 12, 1f, Pal.TxtDim);
         }
-        Cfg.Text(line, new Vector2(x, y + tabH + 8), 12, 1f, Pal.RGBA(164, 178, 198));
+        Cfg.Text(line, new Vector2(x, y + tabH + 8), 12, 1f, line.Contains(" IS NEW") ? Pal.Good : Pal.RGBA(164, 178, 198));
     }
 
     /// Intro Heat/Ascension selector: a side panel with a HEAT dial (+/- buttons, arrows/A-D),

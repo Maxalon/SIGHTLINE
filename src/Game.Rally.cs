@@ -47,15 +47,15 @@ public partial class Game
     }
     bool _rallied;
     /// The top bar's word for the turn between the call and the coming: a banner is gone before the turn is planned. Not how many nor from where: nobody knows.
-    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((Objective == Objective.Defend ? "THE OTHERS HERE" : "THE REST") + " SET OUT AS THIS TURN ENDS", true) : null;
+    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((Objective == Objective.Defend ? "WHOEVER IS HERE" : "WHOEVER IS LEFT") + " COMES AS THIS TURN ENDS", true) : null;
     /// As the squad's turn begins: that they come, not from where, nor how many.
     void SayRally()
     {
         if (RallyWarns && _called.Count == 0) { _called.AddRange(CallSays(_turnCount - 1)); _rallied = _called.Count > 0; }
         if (!_rallied) return;
         bool more = RallyWarns && Objective == Objective.Defend;     // waves come too: these are not all
-        _rallied = false; ShowBanner(more ? "THE OTHERS HERE ARE COMING" : "THE REST ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = more ? "they set out when this turn ends, and any wave comes besides" : RallyWarns ? "they hear where you were, and set out when this turn ends" : "the last hostiles were told where you were";
-        Stats.Log(_turnCount, (int)Team.Enemy, more ? "The others here set out when this turn ends" : RallyWarns ? "The rest set out when this turn ends" : "The last hostiles are coming");
+        _rallied = false; ShowBanner(more ? "WHOEVER IS STILL HERE IS COMING" : "WHOEVER IS LEFT IS COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = more ? "they set out when this turn ends, and any wave comes besides" : RallyWarns ? "they hear where you were, and set out when this turn ends" : "the last hostiles were told where you were";
+        Stats.Log(_turnCount, (int)Team.Enemy, more ? "Whoever is still here sets out when this turn ends" : RallyWarns ? "Whoever is left sets out when this turn ends" : "The last hostiles are coming");
         BannerMax = BannerTimer = 4f;       // two lines to read, once a mission
     }
 }
