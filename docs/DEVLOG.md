@@ -22232,3 +22232,20 @@ tabs and the cards below. A click chooses, the next open choice comes up after 0
 - **Per break** (400 of heat 0, the new rules applied to the old log, not played): 6.6 to 4.7 screens on average and 15 to 5 at most; 10.1 to 8.2 clicks.
 - PROMOTEST: every choice reachable, changeable and given once, no draw, no fishing, resume, keys, LAST STAND. Ten of eleven deliberate breaks fail it.
 - `SIGHTLINE_SYNSHOT=promo:one|five|mixed|done` stages it.
+
+## THE SETTINGS THAT ARE NOT THE DEFAULT (2026-12-29)
+
+Nobody had looked at the game with COLORBLIND on, in a large window or at the ends of the sliders.
+
+- **Sharp at every size.** The frame was drawn at 1280x800 and stretched, so it was soft on every larger screen. Now the target has the window's own pixels, up to x3
+  (`SIGHTLINE_NATIVERES=0`: the old way); units stay 1280x800 (`Display.Reenter`, `Display.Scissor`), small text has a 40 px atlas. **Never measured on a real graphics card**: two
+  seconds under 28 pictures a second take a third off the resolution (`Display.Pace`), printed as `DISPLAY:`.
+- **Fullscreen edge panning** compared 1280x800 units with the window's pixels, so the right and the bottom edge never answered. WINDOW offered sizes larger than the monitor.
+- **COLORBLIND** (one mode; distance in OKLab x100, worst of three eye types): hostile and boss 9.3, now 14 or more; a hostile's name on a panel 4.3:1 and BLD 2.8:1, now 4.5:1 or
+  more. Ground under fire was told by hue alone: it has stripes now, two a tile from 65%. MAGMA's crust is no longer the hostiles' orange.
+- **A shield that does not hold is split**, in every mode, and none lies on a health bar (14 of 20 did).
+- The title's line keeps off the difficulty card, LOADOUT gives WOUNDED a line, a long briefing is wider, GAMMA says NEEDS POST-FX.
+- ASH's ground is not loud on average (0.9 against a median of 1.7), only dense in patches; toned down it vanished, so it stays. ACCESSTEST.
+
+Open: to blue-blind eyes squad cyan and health green stay nearly alike (place and shape tell them); at the darkest setting disabled buttons nearly vanish; the tower finale's briefing
+still has 15 rows at 120%.

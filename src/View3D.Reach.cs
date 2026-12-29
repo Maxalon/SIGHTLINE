@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Raylib_cs;
 
@@ -9,7 +10,7 @@ namespace Sightline;
 /// Where the selected soldier can go, and what standing there would mean.
 ///   solid contour   one action                  dashed contour   two actions (a dash)
 ///   shields         cover at the pointed tile, one per side: tall = high, short = low;
-///                   red when a hostile in sight shoots past it
+///                   red and split when a hostile in sight shoots past it
 ///   lines           hostiles that could be shot from there; solid amber = it would be flanked
 /// Everything about hostiles here goes through `Vision.Shows`.
 public static partial class View3D
@@ -296,12 +297,31 @@ public static partial class View3D
             if (g.Grid.InBounds(nx, ny)) lvl = g.Grid.SideCover(x, y, nx, ny, lvl);
             if (lvl == 0) continue;
             var c = ToScreen(new Vector3(Wx(x) + 0.5f + dx * 0.46f, GroundY(g.Grid, x, y) + 0.28f, y + 0.5f + dy * 0.46f), cam);
-            Shield(c, Util.Clamp(px * 0.17f, 7f, 11f), lvl == 2, Fade(red ? Pal.Foe : Pal.Txt, here ? 0.75f : 1f));
+            float r = Util.Clamp(px * 0.17f, 7f, 11f);
+            var at = OffBars(g, c, r, x, y, cam); ShieldsAt?.Add((c, at, r, red));
+            Shield(at, r, lvl == 2, Fade(red ? Pal.Foe : Pal.Txt, here ? 0.75f : 1f), red);
         }
     }
 
-    /// A shield: full and tall for high cover, half filled and squat for low.
-    static void Shield(Vector2 c, float r, bool high, Color col)
+    public static List<(Vector2 raw, Vector2 at, float r, bool split)> ShieldsAt;       // ACCESSTEST
+
+    /// Beside the health bars and not on one: the nearest place that is free.
+    static Vector2 OffBars(Game g, Vector2 c, float r, int x, int y, Camera3D cam)
+    {
+        var bars = g.Players.Concat(g.Enemies).Where(u => u.Alive && !u.Downed && Vision.Shows(u) && g.Grid.Near(x, y, u.X, u.Y, 3)).Select(u => MarkerAt(g.Grid, u, cam).Hp).ToList();
+        float w = r * 1.35f + 2f, h = r * 1.8f + 1f;
+        for (float d = 0f; d <= 48f; d += 3f)
+            foreach (var (dx, dy) in Around8)
+            {
+                var p = c + new Vector2(dx, dy) * d;
+                if (!bars.Any(b => p.X + w > b.X && p.X - w < b.X + b.Width && p.Y + h > b.Y && p.Y - h < b.Y + b.Height)) return p;
+            }
+        return c;
+    }
+    static readonly (float, float)[] Around8 = { (1, 0), (-1, 0), (0, 1), (0, -1), (0.7f, 0.7f), (-0.7f, 0.7f), (0.7f, -0.7f), (-0.7f, -0.7f) };
+
+    /// A shield: full and tall for high cover, half filled and squat for low, split where it does not hold.
+    static void Shield(Vector2 c, float r, bool high, Color col, bool split)
     {
         float h = high ? r * 1.35f : r * 0.85f;
         Vector2[] Shape(float k) => new[] { new Vector2(-r * k, -h * k), new(r * k, -h * k), new(r * k, h * 0.15f * k), new(0, h * k), new(-r * k, h * 0.15f * k) };
@@ -313,6 +333,11 @@ public static partial class View3D
         {   // hollow upper half
             float i = 1.8f;
             Raylib.DrawRectangleRec(new Rectangle(c.X - r + i, c.Y - h + i, 2 * r - 2 * i, h * 0.95f - i), Pal.Bg);
+        }
+        if (split)
+        {
+            Vector2 a = c + new Vector2(r * 0.95f, -h * 1.25f), b = c + new Vector2(-r * 0.95f, h * 1.05f);
+            Raylib.DrawLineEx(a, b, 4.5f, Pal.Bg); Raylib.DrawLineEx(a, b, 1.6f, Pal.Txt);
         }
     }
 }

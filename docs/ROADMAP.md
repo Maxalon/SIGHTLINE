@@ -36,9 +36,10 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       Left: two of 179 boards with a floor deal other hostile classes than without
       (same count, untraced); no picture yet of an enemy turn between floors; enemies hold high ground nearly twice as
       often as the squad; greedy wins less when the main place is a roof; level-3 hills are busy.
-- [ ] 6b. **WHAT THE HAND-PLAYED CAMPAIGN FOUND** (DEVLOG "A CAMPAIGN WITHOUT THE WATCH, BY HAND"). Its faults are mended, and one PROMOTIONS screen took the place of the card chain. Being measured: wave45-kill.
-      After them: is KILL too strong, and why are missions 5 to 7 soft and mid-bosses dead in two turns; the empty lower floors of a tall
-      tower; missions 8 to 10 by hand.
+- [ ] 6b. **WHAT THE HAND-PLAYED CAMPAIGN FOUND** (DEVLOG "A CAMPAIGN WITHOUT THE WATCH, BY HAND"). Its faults are mended, and one
+      PROMOTIONS screen took the place of the card chain. Running: wave45-kill (is KILL too strong, are missions 5 to 7 soft, mid-bosses
+      dead in two turns) and wave46-hand (missions 8 to 10, act 2's start and a first RECRUIT run by hand).
+      Colour-blind mode, biomes and window sizes are done. The tower's empty floors stay: ten rules failed, the march is the answer (`docs/TOWER.md` 16 to 18).
 - [ ] 7. **RE-BASELINE, THEN ACTS.**
       - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign
             (DEVLOG "A PLAN BEATS LUCK"). Focus minus random +20 at heat 4, +10 at heat 0, part of it a better bot.

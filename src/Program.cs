@@ -3215,6 +3215,7 @@ public static class Program
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
             ("SIGHTLINE_TOLDTEST", Game.ToldSelfTest),
+            ("SIGHTLINE_ACCESSTEST", () => { LoadGameFonts(); return Game.AccessSelfTest(); }),
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),
@@ -4074,6 +4075,14 @@ public static class Program
                     Raylib.SetTextureFilter(ui.Texture, TextureFilter.Trilinear);
                     Cfg.FontUi = ui;
                     Console.WriteLine("FONT: NotoMono-Regular 20px UI atlas loaded");
+                    Font fine = Raylib.LoadFontEx(notoPath, 40, codepoints, codepoints.Length);
+                    if (fine.Texture.Id != 0)
+                    {
+                        unsafe { for (int i = 0; i < fine.GlyphCount; i++) fine.Glyphs[i].AdvanceX = 2 * ui.Glyphs[i].AdvanceX; }      // as wide as Cfg.Measure says
+                        Raylib.GenTextureMipmaps(ref fine.Texture);
+                        Raylib.SetTextureFilter(fine.Texture, TextureFilter.Trilinear);
+                        Cfg.FontUiFine = fine;
+                    }
                 }
             }
             else

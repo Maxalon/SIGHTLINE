@@ -1536,7 +1536,7 @@ public static partial class View3D
         Raylib.EndBlendMode();
         Raylib.EndTextureMode();
 
-        if (nested) Raylib.BeginTextureMode(Display.ActiveTarget);
+        if (nested) Display.Reenter();
     }
 
     static readonly List<(string t, Vector2 pos, float size, float spacing, Color tint, bool title)> _decalText = new();

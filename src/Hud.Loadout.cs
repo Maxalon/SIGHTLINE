@@ -48,9 +48,12 @@ public static partial class Hud
             if (fits && paid) Raylib.DrawRectangleLinesEx(row, 1.5f, Hot(row) ? Pal.Accent : Pal.Good);
             float dim = ask && !fits ? 0.4f : 1f;
             Renderer.DrawCodexGlyph(u.Cls, new Vector2(row.X + 22, row.Y + 26), Raylib.Fade(Pal.Friend, dim), 0.9f);
-            Cfg.Text(Clip(u.Name, 15, LoName - 46), new Vector2(row.X + 42, row.Y + 8), 15, 1f, Raylib.Fade(Pal.Txt, dim));
-            string state = u.Wound > 0 && hand?.Shop == 0 && Wounds.Stay ? u.Benched ? "  RESTS" : "  GOES" : u.Wound > 0 ? "  WOUNDED" : u.Benched ? "  BENCHED" : "";
-            Cfg.Text(Clip($"R{u.Rank}  {u.Hp}/{u.MaxHp}{state}", 12, LoName - 44), new Vector2(row.X + 42, row.Y + 29), 12, 1f, Raylib.Fade(u.Wound > 0 ? Pal.Foe : Pal.TxtDim, dim));
+            string state = u.Wound > 0 && hand?.Shop == 0 && Wounds.Stay ? u.Benched ? "RESTS" : "GOES" : u.Wound > 0 ? "WOUNDED" : u.Benched ? "BENCHED" : null;
+            int up = state == null ? 0 : 4;          // the state has a line of its own: beside 10/10 there is no room for it
+            Cfg.Text(Clip(u.Name, 15, LoName - 46), new Vector2(row.X + 42, row.Y + 8 - up), 15, 1f, Raylib.Fade(Pal.Txt, dim));
+            var tone = Raylib.Fade(u.Wound > 0 ? Pal.Foe : Pal.TxtDim, dim);
+            Cfg.Text(Clip($"R{u.Rank}  {u.Hp}/{u.MaxHp}", 12, LoName - 44), new Vector2(row.X + 42, row.Y + 29 - 2 * up), 12, 1f, tone);
+            if (state != null) Cfg.Text(Clip(state, 12, LoName - 44), new Vector2(row.X + 42, row.Y + 35), 12, 1f, tone);
 
             if (hand == null && Hot(new Rectangle(row.X, row.Y, LoName, row.Height)) && Specialist.Standing(run, u) is { } line) tip = $"{u.Name}: {line}";
 
