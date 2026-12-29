@@ -4825,13 +4825,13 @@ public partial class Game
                 {
                     if (AutoPlay) AutoShop(); else HandleShopClick();
                 }
-                else if (_run.PendingPerks.Count > 0 && !_run.ForkFirst)    // then resolve rank-up perk picks
+                else if (_run.PendingPerks.Count > 0 && !_run.ForkFirst)    // then what the ranks owe: the player on one screen (Game.Promotions.cs), a bot one by one
                 {
-                    if (AutoPlay) ChoosePerk(0); else HandlePerkClick();
+                    if (AutoPlay) ChoosePerk(0); else HandlePromotions();
                 }
-                else if (_run.PendingSpecs.Count > 0)    // W2: then a one-time class SPECIALIZATION fork
+                else if (_run.PendingSpecs.Count > 0)
                 {
-                    if (AutoPlay) ChooseSpec(0); else HandleSpecClick();
+                    if (AutoPlay) ChooseSpec(0); else HandlePromotions();
                 }
                 else if (_run.BoonOffer.Count > 0)       // then pick a run-scoped boon
                 {
@@ -8814,35 +8814,9 @@ public partial class Game
         // P18 COMBAT TRIALS: slot 2 exists only when the offer was widened (HasC). Anything out of
         // range falls back to A, so a stale click can never apply a default(Perk).
         Perk p = which == 2 && off.HasC ? off.C : (which == 1 ? off.B : off.A);
-        var before = Specialist.Levels(_run);
-        Run.ApplyPerk(off.Unit, p);
+        _run.Take(off, p);
         Stats.RecordPerk(PerkDef.Code(p));   // balance telemetry (no-op unless Stats.Enabled)
-        _run.Report.Add($"{off.Unit.Name} gains {PerkDef.Name(p)}");
-        _run.Report.AddRange(Specialist.News(_run, before));
-        _run.PendingPerks.RemoveAt(0);
-        _run.RefreshOffers(off.Unit, p);
         Audio.Play("select");
-    }
-
-    void HandlePerkClick()
-    {
-        if (_run.PendingPerks.Count == 0) return;
-        var off = _run.PendingPerks[0];
-        if (CardClick((off, off.Unit, off.A)) is not { } m) return;
-        // P18 "THE SECOND AXIS" item 2 — the RECIPIENT row (bonus offers only; the rects are empty
-        // for a rank-up, which belongs to the soldier who earned it). Checked FIRST so a chip that
-        // overlaps nothing else can never be swallowed by a perk card.
-        foreach (var (u, r) in Hud.PerkWhoBtns)
-            if (Raylib.CheckCollisionPointRec(m, r))
-            {
-                if (!ReferenceEquals(u, off.Unit) && _run.RetargetBonusPerk(off, u)) Audio.Play("select");
-                return;
-            }
-        if (Raylib.CheckCollisionPointRec(m, Hud.PerkTagBtn))
-            OpenTagEditor(off.Unit);
-        else if (Takes(Hud.PerkBtnA, m)) ChoosePerk(0);
-        else if (Takes(Hud.PerkBtnB, m)) ChoosePerk(1);
-        else if (off.HasC && Takes(Hud.PerkBtnC, m)) ChoosePerk(2);
     }
 
     /// CLASS SPECIALIZATION FORK pick (W2): apply the chosen fork to the soldier + record telemetry.
@@ -8861,20 +8835,9 @@ public partial class Game
         }
         else if (SmartPlay && (which == 0 || which == 1)) which = Util.Roll(50f) ? 0 : 1;
         Spec s = which == 0 ? off.A : off.B;
-        var before = Specialist.Levels(_run);
-        off.Unit.Spec = s; _run.OffersAfterFork(off.Unit);
+        _run.Take(off, UpIds.Of(s));
         Stats.RecordSpec(SpecDef.Code(s));   // balance telemetry (no-op unless Stats.Enabled)
-        _run.Report.Add($"{off.Unit.Name} specializes -> {SpecDef.Name(s)}");
-        _run.Report.AddRange(Specialist.News(_run, before));
-        _run.PendingSpecs.RemoveAt(0);
         Audio.Play("select");
-    }
-
-    void HandleSpecClick()
-    {
-        if (_run.PendingSpecs.Count == 0 || CardClick((_run.PendingSpecs[0], null, null)) is not { } m) return;
-        if (Takes(Hud.SpecBtnA, m)) ChooseSpec(0);
-        else if (Takes(Hud.SpecBtnB, m)) ChooseSpec(1);
     }
 
     // ---------------- custom tag editor ----------------

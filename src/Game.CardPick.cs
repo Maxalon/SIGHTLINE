@@ -3,7 +3,7 @@ using Raylib_cs;
 
 namespace Sightline;
 
-/// Promotions, forks and doctrines last the whole run and cannot be taken back. The first click on such a card picks it, the second takes it: a double
+/// A doctrine lasts the whole run and cannot be taken back (promotions can, until TAKE ALL: src/Game.Promotions.cs). The first click on such a card picks it, the second takes it: a double
 /// click does both. A card that has only just come up takes no click at all, or the second half of a double click on the last one would answer it.
 public partial class Game
 {

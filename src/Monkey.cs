@@ -122,7 +122,7 @@ public sealed class Monkey
             if (r < 0.70 && Buttons(g) is { Count: > 0 } bs)
             {
                 string desk = g.Paused ? "" : g.MonkeyDesk().Split(' ')[0] switch
-                { "report" => "Report", "shop" => "Shop", "loadout" => "Loadout", "perk" => "Perk", "spec" => "Spec", "boon" => "Boon", "event" => "Event", "map" => "Node", "cards" => "MissionCards", _ => "" };
+                { "report" => "Report", "shop" => "Shop", "loadout" => "Loadout", "promotions" => "Promo", "boon" => "Boon", "event" => "Event", "map" => "Node", "cards" => "MissionCards", _ => "" };
                 if (desk != "" && P(0.5) && bs.FindAll(x => x.name.StartsWith(desk)) is { Count: > 0 } here) bs = here;       // the rest are where they were last drawn
                 var b = Any(bs);
                 if (b.name.Contains("Quit") && P(0.97) || b.name.Contains("Abandon") && P(0.9)) return;
@@ -342,7 +342,7 @@ public partial class Game
 
     /// Which of the barracks' desks is open, or how far a screen before a mission has got.
     internal string MonkeyDesk() => Phase != Phase.Barracks || _run == null ? "" :
-        _reportOpen ? "report" : !_shopDone ? ArmoryMode ? "loadout" : "shop" : _run.PendingPerks.Count > 0 && !_run.ForkFirst ? "perk " + _run.PendingPerks.Count : _run.PendingSpecs.Count > 0 ? "spec " + _run.PendingSpecs.Count
+        _reportOpen ? "report" : !_shopDone ? ArmoryMode ? "loadout" : "shop" : Promo is { } pr ? $"promotions {pr.Open} of {pr.All.Count}"
         : _run.BoonOffer.Count > 0 ? "boon" : EventPending ? "event" : _run.NextNodes().Count > 0 ? "map" : "cards";
 
     internal IEnumerable<(int x, int y)> MonkeyGoals()

@@ -125,14 +125,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static readonly System.Collections.Generic.List<Rectangle> CodexTabBtns = new();
     public static Rectangle CodexBack;
     public static float CodexScrollMax;   // clamp bound for Game.CodexScroll (content overflow px)
-    public static Rectangle PerkBtnA, PerkBtnB, PerkTagBtn;
-    /// P18 COMBAT TRIALS: the third perk card's rect. Only hit-tested when the offer carries HasC.
-    public static Rectangle PerkBtnC;
-    /// P18 "THE SECOND AXIS" item 2: the RECIPIENT chips on a BONUS perk offer (empty for a rank-up
-    /// promotion, which is not re-targetable). Published by DrawPerkChooser, hit-tested by
-    /// Game.HandlePerkClick — the same publish-a-rect contract the WAR ROOM buy buttons use.
-    public static readonly System.Collections.Generic.List<(Unit Unit, Rectangle Rect)> PerkWhoBtns = new();
-    public static Rectangle SpecBtnA, SpecBtnB;   // W2: class-specialization fork chooser buttons
     public static Rectangle HeatMinus, HeatPlus;   // intro Heat/Ascension +/- selector
     public static Rectangle[] MissionCards = new Rectangle[3];
     public static System.Collections.Generic.List<(int Id, Rectangle Rect)> NodeBtns = new();
@@ -5582,8 +5574,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         DebriefBtn = default; RehabBtns.Clear();   // W9: scar buy-off chips are re-published per frame by DrawSquadRow
         if (g.ReportOpen) { DrawReport(run); return; }
         if (!g.ShopDone) { DrawRequisition(g); return; }
-        if (run.PendingPerks.Count > 0 && !run.ForkFirst) { DrawPerkChooser(g, run.PendingPerks[0]); return; }
-        if (run.PendingSpecs.Count > 0) { DrawSpecChooser(g, run.PendingSpecs[0]); return; }   // W2: fork pick
+        if (g.Promo is { } promo) { DrawPromotions(g, promo); return; }
         if (run.BoonOffer.Count > 0) { DrawBoonOffer(g, run); return; }
         if (g.EventPending) { DrawEventScreen(g); return; }   // W4: a "?" FIELD EVENT takes over the barracks frame
         var squad = run.Squad;
@@ -6565,123 +6556,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text("DEPLOY", new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure("DEPLOY", 12, 1f).X / 2), (int)(r.Y + r.Height - 22)), 12, 1f, hover ? tint : Pal.TxtDim);
     }
 
-    // Rank-up perk choice: the soldier + two perk cards (pick one).
-    /// How many card screens still stand between this one and the map: promotions, forks, second abilities and the doctrine.
-    static int ChoicesAfter(Run run) => run.PendingPerks.Count + run.PendingSpecs.Count + (run.BoonOffer.Count > 0 ? 1 : 0) - 1;
-    static void DrawPerkChooser(Game g, PerkOffer off)
-    {
-        Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        int w = off.HasC ? 840 : 660, h = Specialist.On ? 470 : 440;   // three cards need the room for their numbers
-        var whoList = off.Bonus && Run.BonusPerkPick && g.RunState != null
-                    ? g.RunState.BonusPerkCandidates(off) : new System.Collections.Generic.List<Unit>();
-        // the longest card of the row, all it says under all it does: the frame grows, the words never share a line
-        // who is missing from that row, and why
-        var absent = off.Bonus && Run.BonusPerkPick && g.RunState?.NoRoomLine(off) is { } noRoom ? WrapText(noRoom, 12, w - 40) : new System.Collections.Generic.List<string>();
-        int absentH = absent.Count == 0 ? 0 : absent.Count * 15 + 6;
-        int cardsAt = (whoList.Count > 1 ? 196 + 26 + 12 : 196) + absentH, cardW = (w - 40 - 20 * (off.HasC ? 2 : 1)) / (off.HasC ? 3 : 2);
-        // with a choice of soldier the frame is as high as any card could need: it must not move under the pointer that goes along the names
-        foreach (var p in whoList.Count > 1 ? PerkDef.All : off.HasC ? new[] { off.A, off.B, off.C } : new[] { off.A, off.B })
-            h = Math.Max(h, cardsAt + PerkCardNeeds(p, off.Unit, g.RunState, cardW, whoList.Count > 1) + 60);
-        int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
-        y -= (int)((1f - Util.EaseOutQuad(PanelAnim("perkchooser", 0.15f))) * 16f);  // slide-down entrance
-        var card = new Rectangle(x, y, w, h);
-        Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
-        Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
-
-        // P18: a BONUS perk is not a promotion and never was — the old card said PROMOTION over a
-        // reward the ELITE node / ADV. TRAINING / a field event handed out, to a soldier who had
-        // not ranked up. Name it for what it is, and say the decision the card is actually asking for.
-        string title = off.Bonus ? "FIELD TRAINING" : "PROMOTION";
-        int titW = (int)Cfg.TitleMeasure(title, 36, 1f).X;
-        Cfg.TitleText(title, new Vector2(x + w / 2 - titW / 2, y + 22), 36, 1f, Pal.Accent);
-        // W12: the promoted soldier's class silhouette flanks the header (board-matching glyph),
-        // so WHO is ranking up reads before the text does. The left copy is mirrored (ang=PI) so
-        // the pair reads symmetric around the title.
-        Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f - titW / 2f - 36, y + 42), Pal.Friend, 1.5f, MathF.PI);
-        Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f + titW / 2f + 36, y + 42), Pal.Friend, 1.5f);
-        bool pickWho = whoList.Count > 1;
-        string sub = $"{off.Unit.FullName}  -  {off.Unit.RankName}{(off.Bonus || Xp.ByKills ? "" : $" ({off.Unit.Xp} XP)")}  -  {off.Unit.Cls}  -  "
-                   + (pickWho ? "CHOOSE THE SOLDIER, THEN THE PERK" : "CHOOSE A PERK");
-        if (Cfg.Measure(sub, 14, 1f).X > w - 24) sub = sub.Replace("  -  ", " - ");
-        int subFs = FitSize(sub, 14, 12, (int)w - 24);
-        Cfg.Text(sub, new Vector2(x + w / 2 - (int)Cfg.Measure(sub, subFs, 1f).X / 2, y + 64), subFs, 1f, Pal.TxtDim);
-
-        // full dossier so perks can be chosen for synergy
-        var dossier = new Rectangle(x + 20, y + 88, w - 40, 96);
-        Raylib.DrawRectangleRounded(dossier, 0.08f, 6, Pal.RGBA(13, 19, 27));
-        Raylib.DrawRectangleLinesEx(dossier, 1f, Pal.PanelBd);
-        DrawDossier(off.Unit, x + 34, y + 98, w - 68, g.RunState);
-
-        // edit-tag affordance (also editable in-mission with key T)
-        PerkTagBtn = new Rectangle(x + w - 20 - 100, y + 18, 100, 24);      // clear of the stat line
-        bool th = Raylib.CheckCollisionPointRec(Mouse(), PerkTagBtn);
-        Raylib.DrawRectangleRounded(PerkTagBtn, 0.3f, 6, th ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-        Raylib.DrawRectangleLinesEx(PerkTagBtn, 1.2f, th ? Pal.Accent : Pal.PanelBd);
-        CenterText("EDIT TAG", PerkTagBtn, 12, th ? Pal.Accent : Pal.TxtDim);
-
-        // ── P18: the RECIPIENT row ────────────────────────────────────────────────────────────
-        // A strip of one chip per eligible survivor, above the perk cards. The rolled recipient is
-        // pre-selected, so the card opens on a complete, takeable offer and the row is pure upside:
-        // a player who does not care clicks a perk exactly as before. Drawn only for a BONUS offer
-        // with more than one candidate — a one-candidate "choice" is the non-decision DESIGN.md
-        // §3.A warns about wearing a decision's costume.
-        PerkWhoBtns.Clear();
-        int cardsTop = y + 196;
-        if (pickWho)
-        {
-            const int chipH = 26, chipGap = 8;
-            int rowY = y + 196;
-            int rowW = w - 40;
-            int chipW = Math.Min(150, (rowW - chipGap * (whoList.Count - 1)) / whoList.Count);
-            int usedW = chipW * whoList.Count + chipGap * (whoList.Count - 1);
-            // No lead label: at five candidates the chip strip already spans the card, and a
-            // "GIVE IT TO" caption at the left margin printed UNDER the first chip. The subtitle
-            // above ("CHOOSE THE SOLDIER, THEN THE PERK") carries the instruction instead.
-            int rowX = x + w / 2 - usedW / 2;
-            for (int i = 0; i < whoList.Count; i++)
-            {
-                var u = whoList[i];
-                var r = new Rectangle(rowX + i * (chipW + chipGap), rowY, chipW, chipH);
-                bool sel = ReferenceEquals(u, off.Unit);
-                bool hov = Raylib.CheckCollisionPointRec(Mouse(), r);
-                Raylib.DrawRectangleRounded(r, 0.3f, 6, sel ? Pal.RGBA(26, 42, 34) : (hov ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28)));
-                Raylib.DrawRectangleLinesEx(r, sel ? 1.8f : 1.2f, sel ? Pal.Good : (hov ? Pal.Accent : Pal.PanelBd));
-                string nm = Clip(u.Name, 12, chipW - 14);
-                CenterText(nm, r, 12, sel ? Pal.Good : (hov ? Pal.Accent : Pal.TxtDim));
-                PerkWhoBtns.Add((u, r));
-            }
-            cardsTop = rowY + chipH + 12;
-        }
-        for (int i = 0; i < absent.Count; i++) Cfg.Text(absent[i], new Vector2(x + w / 2 - (int)Cfg.Measure(absent[i], 12, 1f).X / 2, cardsTop - 4 + i * 15), 12, 1f, Pal.TxtDim);
-        cardsTop += absentH;
-
-        // P18 COMBAT TRIALS: two cards or three, laid out from the SAME budget (the card never grows),
-        // so a widened offer cannot push its own text under the 12px floor — DrawPerkCard wraps to
-        // whatever width it is handed and FITTEST audits the result at all four UI scales.
-        int nCards = off.HasC ? 3 : 2;
-        int gap = 20;
-        int cw = (w - 40 - gap * (nCards - 1)) / nCards;
-        // Keep the untouched two-card PROMOTION card pixel-identical to pre-P18; only a widened or
-        // re-targetable offer re-flows its height off the space the recipient row left.
-        int ch = (off.HasC || pickWho || Specialist.On) ? Math.Max(120, y + h - 60 - cardsTop) : 154;
-        int cy = cardsTop;
-        PerkBtnA = new Rectangle(x + 20, cy, cw, ch);
-        PerkBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
-        PerkBtnC = off.HasC ? new Rectangle(x + 20 + (cw + gap) * 2, cy, cw, ch) : default;
-        DrawPerkCard(PerkBtnA, off.A, off.Unit, g.RunState);
-        DrawPerkCard(PerkBtnB, off.B, off.Unit, g.RunState);
-        if (off.HasC) DrawPerkCard(PerkBtnC, off.C, off.Unit, g.RunState);
-
-        int left = ChoicesAfter(g.RunState);
-        // every offer deals its own cards, for every soldier: what was seen here is not what the next one shows
-        string foot = left > 0 ? $"{left} more {(left == 1 ? "choice" : "choices")} after this, with other cards" : "Click a perk to continue";
-        if (Specialist.On) foot += "   -   " + Specialist.Short;
-        // the pointer on a card: what the things it works with do
-        foreach (var (r, p) in new[] { (PerkBtnA, off.A), (PerkBtnB, off.B), (PerkBtnC, off.C) })
-            if (r.Width > 0 && Raylib.CheckCollisionPointRec(Mouse(), r) && Synergy.PartnerTexts(g.RunState, UpIds.Of(p), off.Unit) is { Length: > 0 } says) foot = says;
-        FootNote(foot, x + w / 2, y + h - 55, w - 40, 3);
-    }
-
     /// Up to `most` rows of small print, centred; never wider than the card.
     static void FootNote(string text, int cx, int y, int w, int most = 2)
     {
@@ -6816,18 +6690,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text(t, new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(t, WorksFs, 1f).X / 2) : (int)x, (int)bottom - WorksRow), WorksFs, 1f, Specialist.Rises(text) ? Pal.Good : Pal.Friend);
     }
 
+    static Color CardInk => Pal.Mix(Pal.TxtDim, Pal.Txt, 0.6f);      // what a card does is read first
     const int PerkBodyTop = 72, PerkBodyRow = 18, PerkFootUp = 38;
     /// How high a perk card has to be for its description to end above the lines at its foot.
     public static int PerkCardNeeds(Perk p, Unit u, Run run, int w, bool most = false)
         => PerkBodyTop + WrapText(PerkDef.Desc(p), 14, w - 28).Count * PerkBodyRow + 6 + PerkFootUp + (most || Specialist.Card(run, UpIds.Of(p), u) != null ? WorksRow : 0)
          + Math.Min(WorksRows, most ? WorksRows : Synergy.WorksWith(run, UpIds.Of(p), u) is { } works ? WrapText(works, WorksFs, w - 20).Count : 1) * WorksRow;
 
-    static void DrawPerkCard(Rectangle r, Perk p, Unit u = null, Run run = null)
+    static void DrawPerkCard(Rectangle r, Perk p, Unit u, Run run, bool chosen, int key)
     {
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
-        Raylib.DrawRectangleRounded(r, 0.08f, 8, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-        Raylib.DrawRectangleLinesEx(r, r.Equals(PickedCard) ? 2.5f : 1.5f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.Accent : Pal.PanelBd);
-        Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, hover ? Pal.Accent : Pal.Friend);
+        Raylib.DrawRectangleRounded(r, 0.08f, 8, chosen ? Pal.RGBA(20, 36, 32) : hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
+        Raylib.DrawRectangleLinesEx(r, chosen ? 2.5f : 1.5f, chosen ? Pal.Good : hover ? Pal.Accent : Pal.PanelBd);
+        Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, chosen ? Pal.Good : hover ? Pal.Accent : Pal.Friend);
 
         string name = PerkDef.Name(p);
         Cfg.Text(name, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(name, 22, 1f).X / 2), (int)r.Y + 24), 22, 1f, hover ? Pal.Accent : Pal.Txt);
@@ -6846,7 +6721,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         for (int li = 0; li < dlines.Count; li++)
             Cfg.Text(dlines[li],
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 14, 1f).X / 2), (int)r.Y + PerkBodyTop + li * PerkBodyRow),
-                14, 1f, Pal.TxtDim);
+                14, 1f, CardInk);
 
         // what the card has in common with the soldier: the reason to take it over the other two
         Tag shared = u != null && Run.RankTrack ? Tags.Of(p) & Run.OwnedTags(u) : Tag.None;
@@ -6859,7 +6734,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string fits = Clip("FITS: " + shared.ToString().ToUpperInvariant(), 12, (int)r.Width - 20);
             Cfg.Text(fits, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(fits, 12, 1f).X / 2), (int)(r.Y + r.Height - 54)), 12, 1f, Pal.VipGold);
         }
-        string take = r.Equals(PickedCard) ? TakeIt : "SELECT"; Cfg.Text(take, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(take, 13, 1f).X / 2), (int)(r.Y + r.Height - 32)), 13, 1f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.Accent : Pal.TxtDim);
+        DrawPromoTake(r, chosen, key, hover);
     }
 
     /// W12: a soldier-specific before > after stat readout for a perk offer. Returns null for
@@ -6897,58 +6772,18 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// exists so a missing line can be told apart from a perk that has none by design.)
     public static string PerkDeltaLineForTest(Unit u, Perk p) => PerkDeltaLine(u, p);
 
-    /// W2 CLASS SPECIALIZATION FORK chooser (a one-time pick at Corporal). Near-copy of DrawPerkChooser:
-    /// a framed card, the soldier dossier, and two fork cards (Name + flavour + word-wrapped mechanics).
-    static void DrawSpecChooser(Game g, SpecOffer off)
-    {
-        Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.88f));
-        // a card that changes the class ability is no use to somebody who does not know what that does
-        string able = !off.IsVerb && off.Unit.HasSignature && new[] { off.A, off.B }.Any(s => SpecDef.Desc(s).Contains(off.Unit.AbilityName.Split('.')[0])) ? $"{off.Unit.AbilityName}: {off.Unit.AbilityDesc}." : null;
-        int w = 680, ableH = able == null ? 0 : 34, h = 527 + ableH;
-        int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
-        y -= (int)((1f - Util.EaseOutQuad(PanelAnim("specchooser", 0.15f))) * 16f);  // slide-down entrance
-        var card = new Rectangle(x, y, w, h);
-        Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
-        Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.Accent);
-
-        string title = off.IsVerb ? "SECOND ABILITY" : "SPECIALIZE";
-        int stw = (int)Cfg.TitleMeasure(title, 36, 1f).X;
-        Cfg.TitleText(title, new Vector2(x + w / 2 - stw / 2, y + 22), 36, 1f, Pal.Accent);
-        // W12: class silhouette flanking the header — same treatment as PROMOTION (left mirrored).
-        Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f - stw / 2f - 36, y + 42), Pal.Friend, 1.5f, MathF.PI);
-        Renderer.DrawCodexGlyph(off.Unit.Cls, new Vector2(x + w / 2f + stw / 2f + 36, y + 42), Pal.Friend, 1.5f);
-        string sub = $"{off.Unit.FullName}  -  {off.Unit.Cls}  -  {(off.IsVerb ? "ONE NEW BUTTON, [7]" : "CHOOSE A PERMANENT FORK")}";
-        Cfg.Text(sub, new Vector2(x + w / 2 - (int)Cfg.Measure(sub, 14, 1f).X / 2, y + 64), 14, 1f, Pal.TxtDim);
-
-        // dossier so the fork can be picked for the soldier's build
-        var dossier = new Rectangle(x + 20, y + 88, w - 40, 96);
-        Raylib.DrawRectangleRounded(dossier, 0.08f, 6, Pal.RGBA(13, 19, 27));
-        Raylib.DrawRectangleLinesEx(dossier, 1f, Pal.PanelBd);
-        DrawDossier(off.Unit, x + 34, y + 98, w - 68, g.RunState);
-
-        int cw = SpecCardW, ch = SpecCardH, cy = y + 196, gap = 20;
-        SpecBtnA = new Rectangle(x + 20, cy, cw, ch);
-        SpecBtnB = new Rectangle(x + 20 + cw + gap, cy, cw, ch);
-        DrawSpecCard(SpecBtnA, off.IsVerb ? off.VA : UpIds.Of(off.A), off.Unit, g.RunState);
-        DrawSpecCard(SpecBtnB, off.IsVerb ? off.VB : UpIds.Of(off.B), off.Unit, g.RunState);
-
-        if (able != null) FootNote(able, x + w / 2, y + h - 91, w - 40);
-        int left = ChoicesAfter(g.RunState);
-        FootNote((left > 0 ? $"{left} more {(left == 1 ? "choice" : "choices")} after this   -   " : "") + (Specialist.On ? "Permanent for this soldier" : "This choice is permanent for this soldier") + (Specialist.On ? "   -   " + Specialist.Short : ""), x + w / 2, y + h - 55, w - 40, 3);
-    }
-
-    const int SpecCardW = 310, SpecCardH = 268;
+    const int SpecCardW = (PromoW - 40 - PromoGap) / 2;
     static string SpecCardText(Up row, Unit u = null) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text + (row.Id == UpId.Sentinel && Run.ForkFrees(u, Spec.Sentinel) ? ". It takes the place of the GUARDIAN you have: pick another perk for it" : "");
-    /// The words end above the SELECT line.
-    public static bool SpecCardFits(Up row, Unit u = null) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row, u), 13, SpecCardW - 24) * 17 <= SpecCardH - 34 - (WorksRows + 1) * WorksRow;
+    /// How high a fork's or an ability's card has to be for its words to end above the lines at its foot.
+    public static int SpecCardNeeds(Up row, Unit u = null) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row, u), 13, SpecCardW - 24) * 17 + 34 + (WorksRows + 1) * WorksRow;
 
-    static void DrawSpecCard(Rectangle r, UpId id, Unit u = null, Run run = null)
+    static void DrawSpecCard(Rectangle r, UpId id, Unit u, Run run, bool chosen, int key)
     {
         var row = Upgrades.Of(id);
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
-        Raylib.DrawRectangleRounded(r, 0.08f, 8, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-        Raylib.DrawRectangleLinesEx(r, r.Equals(PickedCard) ? 2.5f : 1.5f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.Accent : Pal.PanelBd);
-        Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, hover ? Pal.Accent : Pal.Friend);
+        Raylib.DrawRectangleRounded(r, 0.08f, 8, chosen ? Pal.RGBA(20, 36, 32) : hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
+        Raylib.DrawRectangleLinesEx(r, chosen ? 2.5f : 1.5f, chosen ? Pal.Good : hover ? Pal.Accent : Pal.PanelBd);
+        Raylib.DrawRectangle((int)r.X, (int)r.Y, 4, (int)r.Height, chosen ? Pal.Good : hover ? Pal.Accent : Pal.Friend);
 
         string name = row.Name;
         Cfg.Text(name, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(name, 22, 1f).X / 2), (int)r.Y + 18), 22, 1f, hover ? Pal.Accent : Pal.Txt);
@@ -6967,12 +6802,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         for (int li = 0; li < dlines.Count; li++)
             Cfg.Text(dlines[li],
                 new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 13, 1f).X / 2), dy0 + li * 17),
-                13, 1f, Pal.TxtDim);
+                13, 1f, CardInk);
 
         string line = Specialist.Card(run, id, u);
         if (line != null) DrawLineRow(line, r.X + 12, r.Width - 24, r.Y + r.Height - 32, true);
         DrawWorksWith(Synergy.WorksWith(run, id, u), r.X + 12, r.Width - 24, r.Y + r.Height - 32 - (line != null ? WorksRow : 0), true);
-        string take = r.Equals(PickedCard) ? TakeIt : "SELECT"; Cfg.Text(take, new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(take, 13, 1f).X / 2), (int)(r.Y + r.Height - 28)), 13, 1f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.Accent : Pal.TxtDim);
+        DrawPromoTake(r, chosen, key, hover);
     }
 
     /// "12 to LIEUTENANT (perk)": the next rank that hands something out, and what.
