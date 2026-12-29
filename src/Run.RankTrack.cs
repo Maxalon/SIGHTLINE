@@ -60,7 +60,7 @@ public partial class Run
     public static string CapstoneWord(UpId id) => Upgrades.Of(id) is { } r ? $"{r.Name}, one a mission: {r.Text}" : "";
 
     /// Hand `u` the rank it just reached. The fork is queued by PromoteEligible, as it always was.
-    void TakeRank(Unit u)
+    internal void TakeRank(Unit u)
     {
         string line = $"{u.Name} promoted to {Ranks[u.Rank]}";
         switch (RankGift(u.Rank, u.Cls))
@@ -73,6 +73,7 @@ public partial class Run
                 else line += $"  ({ApplyStatBoost(u, u.Rank)})";
                 break;
         }
+        if (u.Rank == Gear.UtilRank && Unit.ItemKindFor(u.Cls) is var item && item != ItemKind.None) line += $"  (now carries {Unit.ItemNameOf(item)} [6])";
         Report.Add(line);
     }
 

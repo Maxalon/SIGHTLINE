@@ -87,8 +87,9 @@ public partial class Game
             Profile(null);
             {
                 var g = Title(); g.StartMission(1); Win(g); Must(g.EndActOpened == 2 && g.PendingAct == 1, $"the first win opened {g.EndActOpened}");
+                Must(g.NewAct == 2 && Title() is { NewAct: 2, PendingAct: 1 } t && !Hud.IntroCold(t), "after the first win the title does not say that act 2 is new");
                 g.ActPrimary(); Must(g.Phase == Phase.Draft && g.PendingAct == 2, "the win card's button does not lead to act 2's draft");
-                g.StartMission(1); Must(g._run.Act == 2 && g.EndActOpened == 0, "act 2's draft gave act " + g._run.Act);
+                g.StartMission(1); Must(g._run.Act == 2 && g.EndActOpened == 0, "act 2's draft gave act " + g._run.Act); Must(Title().NewAct == 0, "act 2 is played and still new");
                 g.SelectAct(1); g.StartMission(1); Win(g); Must(g.EndActOpened == 0, "act 2 opened twice");
             }
             // ── two runs in one process, and CONTINUE in the middle of a tower ──

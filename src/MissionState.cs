@@ -80,7 +80,7 @@ public static class MissionState
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
         (typeof(Game), "table",
-            "Around TargetVerbs ForcedVerbs Plan PlanLine ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutPrompts TutReveal TrainLessons FieldTips PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
+            "Around TargetVerbs ForcedVerbs Plan PlanLine ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutLessons TrainLessons FieldTips LaterInTheFinale PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass "
@@ -137,7 +137,7 @@ public static class MissionState
     static readonly (Type T, string Names)[] Cosmetic =
     {
         (typeof(Unit), "Pos Recoil Facing Flash Bob RecoilAnim FlinchAnim WalkLean StrideTau HopLift DrawFloor LastFloor"),
-        (typeof(Game), "Scorches BannerText BannerTimer BannerMax BannerEnemy BannerSub BriefLines BriefHead BriefTimer _briefHold CalloutText CalloutHead CalloutTimer _tipCooldown _tutDoneTimer "
+        (typeof(Game), "Scorches BannerText BannerTimer BannerMax BannerEnemy BannerSub BriefLines BriefHead BriefTimer _briefHold CalloutText CalloutHead CalloutTimer _tipCooldown _lessonLeft _lessonText _lessonsKnown _lessonTurn _barWhole TutStep TrainStep "
             + "_autoIdleSig _autoIdleFrames _enemyStallSig _enemyStallFrames"),
         (typeof(Voice), "_fired _lastSpeaker _lastBarkTurn"),
         (typeof(Stats), "CombatLog"),

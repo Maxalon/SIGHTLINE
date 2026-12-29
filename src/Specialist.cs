@@ -61,7 +61,10 @@ public static class Specialist
     public static string Name(Tag t) => t.ToString().ToUpperInvariant();
     static string Worth(int level) => $"+{Adds(level)} damage a shot, {level * Armor} less from every hit taken";
     /// Under every offer, so that the count on the card means something.
-    public static string Short => $"{Need[0]} pieces of one line{(Half ? ", at most half doctrines," : "")} make a SPECIALIST: +{Damage} damage, -{Armor} damage taken." + (Need.Length > 1 ? $" {Need[1]}: a MASTER, {(MasterDamage == 2 * Damage ? "twice that" : $"+{MasterDamage} and -{2 * Armor}")}." : "") + " Best line only.";
+    public static string Short => $"A soldier with {Need[0]} upgrades of one line, such as KILL or WATCH, is a SPECIALIST: +{Damage} damage a shot, {Armor} less from every hit." + (Need.Length > 1 ? $" With {Need[1]}, a MASTER: {(MasterDamage == 2 * Damage ? "twice that" : $"+{MasterDamage}, and {2 * Armor} less")}." : "")
+        + (Half ? " Doctrines are at most half of them." : "") + " Only the longest line counts.";
+    /// Nobody has a piece of anything yet: then the count means nothing, and the first doctrine is chosen for what it does.
+    public static bool Begun(Run run) => On && run.Squad.Any(u => u.Alive && !u.IsVip && u.Ups.Count > 0);
     public static string Rule => $"Every upgrade belongs to a line, such as KILL, ARMOR or WATCH. A soldier with {Need[0]} of one line is a SPECIALIST: {Worth(1)}."
         + (Need.Length > 1 ? $" With {Need[1]}, a MASTER: {Worth(2)}." : "") + " Only the best line counts, a second one adds nothing. Perks, the fork, abilities, mods and the rig count. Doctrines count for everyone who has something of their line" + (Half ? ", but make up at most half of it: the other half has to be the soldier's own." : ".");
     static int Next(int n) { foreach (int k in Need) if (n < k) return k; return Need[^1]; }

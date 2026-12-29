@@ -62,8 +62,8 @@ public static partial class Hud
             var own = about.Find(a => a.who == u.Name); if (own.what == null) about.Add(own = (u.Name, new()));
             own.what.Add(what);
         }
-        rows = rows.OrderBy(s => Lost(s) ? 0 : Hurt(s) ? 1 : s.StartsWith("FIELD CLEARED") || s.StartsWith("BONUS", StringComparison.OrdinalIgnoreCase) || s.StartsWith("Recovered ") ? 2 : 3).ToList();
-        if (!rows.Exists(Lost)) rows.Insert(0, AllBack);
+        rows = rows.OrderBy(s => s.StartsWith("FIELD CLEARED") ? -1 : Lost(s) ? 0 : Hurt(s) ? 1 : s.StartsWith("BONUS", StringComparison.OrdinalIgnoreCase) || s.StartsWith("Recovered ") ? 2 : 3).ToList();
+        if (!rows.Exists(Lost)) rows.Insert(rows.Count > 0 && rows[0].StartsWith("FIELD CLEARED") ? 1 : 0, AllBack);      // first why it ended
         rows.AddRange(about.Select(a => $"{a.who}: {string.Join(", ", a.what.OrderBy(w => w.StartsWith("promoted") || w.Contains("(choose ") ? 0 : 1))}"));
         if (fit.Count > 0) rows.Add($"{Fit}{string.Join(", ", fit)}");
         if (rest.Count + takes.Count > 0)
@@ -97,7 +97,7 @@ public static partial class Hud
         var rows = new List<(string s, Color c, int x)>();
         foreach (var s in ReportRows(run))
         {
-            Color c = Lost(s) ? Pal.Foe : Hurt(s) ? Pal.Suspect : s.StartsWith("BONUS:") || s == AllBack ? Pal.Good : s.StartsWith("Bonus missed") || Folded(s) ? Pal.TxtDim : Pal.Txt;
+            Color c = Lost(s) ? Pal.Foe : Hurt(s) ? Pal.Suspect : s.StartsWith("FIELD CLEARED") ? Pal.VipGold : s.StartsWith("BONUS:") || s == AllBack ? Pal.Good : s.StartsWith("Bonus missed") || Folded(s) ? Pal.TxtDim : Pal.Txt;
             int n = 0; foreach (var t in WrapText(s.StartsWith("KIA  ") ? "KILLED: " + s[5..] : s, 14, w - 96)) rows.Add((t, c, n++ == 0 ? 36 : 56));
         }
         int rowH = Math.Clamp(room / Math.Max(1, rows.Count), 17, TextRow(20)), most = room / rowH;

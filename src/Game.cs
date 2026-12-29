@@ -637,352 +637,9 @@ public partial class Game
     // ═══════════════════════════════════════════════════════════════════════════════════════
     // ONBOARDING (3.12 -> PROGRAM RESONANCE T1)
     //
-    // Three cooperating pieces, deliberately kept in one place:
-    //   A. TRAINING OP  — TrainStep / TrainLessons: a scripted, non-persistent, restartable drill
-    //                     (Mode == GameMode.Training) that teaches by posing small problems.
-    //   B. VERB STAGING — RevealedVerbs: during the drill AND campaign mission 1 the action bar
-    //                     shows only what has been taught, and grows as lessons land. Permanent
-    //                     SHOW ALL escape ([V]) so a returning player is never locked out.
-    //   C. FIELD TIPS   — FieldTips: ~10 once-per-profile just-in-time cards, each fired the first
-    //                     time its precondition is actually TRUE in play.
+    // The lessons of the first campaign and of the TRAINING OP, and the bar that grows with them: src/Game.Lessons.cs.
+    // Here: FIELD TIPS, once-per-profile cards, each the first time what it says is of use.
     // ═══════════════════════════════════════════════════════════════════════════════════════
-
-    // ---- A(campaign): the original mission-1 callout strip. UNCHANGED semantics ----
-    public int TutStep = -1;                 // -1 = inactive
-    bool _tutMoved, _tutOver, _tutShot;
-    bool _tutGrenade, _tutAbility;           // T1: two more verb-performed flags the drill reads
-    float _tutDoneTimer;
-    // FUL-12: named step indices — every gate below compares against the SEMANTIC step, so a
-    // future insert/renumber can't silently re-point the "reached the FIRE lesson" completion
-    // gates (EnterBarracks/LoseRun) or the bar-hierarchy map (Hud.DrawActionButtons).
-    public const int TutStepConceal = 0, TutStepMove = 1, TutStepOverwatch = 2, TutStepFire = 3, TutStepDone = 4;
-    public static readonly string[] TutPrompts =
-    {
-        // FUL-12: the opening CONCEALED state was the one core rule the onboarding never named —
-        // a new player read the quiet board as "no threat" and walked into the first pod blind.
-        "WELCOME, COMMANDER. The squad opens CONCEALED - the enemy pods ahead are dormant and blind to you. Position freely: your first attack from hiding is an AMBUSH (bonus aim + crit), so you choose where the fight starts.",
-        // W5 (audit newplayer-5): this used to point the player at "a glow". Wave V deliberately
-        // replaced the old flood-fill with a thin cyan CONTOUR plus corner ticks the code itself
-        // describes as ~0.6% of a tile's area — measured at a 5/255 modal inner lift, a ~2% luma
-        // change. The visual was right; the copy was never updated with it, so the very first
-        // sentence of instruction in the game pointed at a cue that had been reduced to a whisper.
-        "Click inside the SOLID BLUE line to MOVE the selected soldier there. Out to the DASHED line costs both actions. Point at a tile first: SHIELDS on its edges are the cover it gives. End your move behind one.",
-        "Now set OVERWATCH: press [2] twice to watch all round, or press [2] and click a tile to watch that way with better aim. That soldier fires on the first enemy that moves into view.",
-        "Click a hostile to FIRE. A shot costs 1 action and does NOT end the turn - keep the other action to reposition (one shot per turn). Attacking from a side a foe has no cover on FLANKS it - far deadlier.",
-        "That's the basics: move into cover, flank, overwatch, fire - then END TURN. Press [K] anytime for the FIELD MANUAL - every enemy, verb and rule lives there. Good hunting.",
-    };
-    /// T1 (Part B): what each mission-1 lesson PUTS ON THE BAR when it opens. Index-aligned with
-    /// TutPrompts through the same named constants, so a renumber moves both together. The first
-    /// two lessons are BOARD lessons (move/conceal are clicks, not buttons) and add nothing —
-    /// the bar carries only the SHOW ALL escape then, which is the honest state: nothing taught yet.
-    static readonly string[][] TutReveal =
-    {
-        new string[0],                                   // TutStepConceal — board lesson
-        new string[0],                                   // TutStepMove    — board lesson
-        new[] { "overwatch" },                           // TutStepOverwatch
-        new[] { "shoot", "reload" },                     // TutStepFire (RELOAD rides with FIRE: a
-                                                         // staged-away RELOAD could strand a dry soldier)
-        new string[0],                                   // TutStepDone — staging is OFF by then
-    };
-    public string TutorialText => (TutStep >= 0 && TutStep < TutPrompts.Length) ? TutPrompts[TutStep] : null;
-
-    // ── W5 THE FIRST HOUR: the briefing goes FIRST on mission 1 ───────────────────────────────
-    // The defect (audit newplayer-1, pinned by SIGHTLINE_BRIEFTEST): on a FIRST-EVER campaign run
-    // the mission-1 briefing could not draw at all. `BriefAllowed` requires TutorialText == null,
-    // the strip was non-null from the frame SetupMission armed it, and `UpdateBriefing` destroys
-    // the card outright the moment Stats.CombatLog fills — which the strip's own FIRE lesson does.
-    // So the card HELD for the whole strip (never burning its 11 s clock) and was then killed by
-    // the first exchange, or by BriefHoldMax at 45 s. Measured before the fix: 0.00 s of 11 s.
-    //
-    // The repair is ORDERING, not content (DESIGN.md §1.1 caps the narrative frame: this makes an
-    // EXISTING card reachable, it does not write more of it). The board is not yet contested on
-    // turn 1, so the briefing is a genuine PRE-FIGHT beat: arm the strip PENDING, let the card
-    // play, open the strip the frame it retires. Any key or click still dismisses the card, so a
-    // player who wants to move immediately reaches the lesson in one input.
-    //
-    // THIS INVERTS A STATED PRIORITY AND IS RECORDED AS ONE: docs/DESIGN.md §1.2 is the amendment
-    // (§1.1 says the briefing yields to the teaching layers ABSOLUTELY; here, for mission 1 of a
-    // first-ever campaign only, teaching waits up to 11 s behind it). The never-simultaneous
-    // invariant is untouched — read §1.2's limits before widening this to any other mission.
-    bool _tutPending;
-    /// True while the mission-1 lesson strip is armed but yielding to the pre-fight briefing.
-    public bool TutPending => _tutPending;
-    /// Turn at which the FIRE lesson yields anyway. Its three siblings have had a patience
-    /// fallback for waves (CONCEAL 2, MOVE 3, OVERWATCH 6); FIRE was the one lesson whose only
-    /// exit was performing the verb, which is also the action that destroyed the briefing.
-    public const int TutFirePatience = 9;
-    /// Off-switch for the reordering (SIGHTLINE_BRIEFFIRST=0 restores the pre-W5 behaviour), so
-    /// BRIEFTEST is falsifiable without reverting the tree. Default ON.
-    static readonly bool BriefFirst = Environment.GetEnvironmentVariable("SIGHTLINE_BRIEFFIRST") != "0";
-
-    /// Harness seam (SIGHTLINE_FIRSTRUN=1, screenshot only). The NoPersist gate below is EXACTLY
-    /// what hid the W5 defect for ten programs: every SHOT/AUTOPLAY path sets NoPersist, so the
-    /// strip never armed and every mission-1 screenshot ever taken showed the briefing precisely
-    /// because the tutorial was not running. This override arms the strip under NoPersist so a
-    /// frame can show what a FIRST-EVER player actually sees. Disk stays untouched (CompleteTutorial
-    /// keeps its own !NoPersist gate), and it is inert unless the variable is set -> PAIRTEST-safe.
-    static readonly bool FirstRunShot = Environment.GetEnvironmentVariable("SIGHTLINE_FIRSTRUN") == "1";
-
-    void StartTutorialMaybe()
-    {
-        if (_run.Mission != 1) return;
-        if (NoPersist ? !FirstRunShot : Display.TutorialSeen) return;
-        // SetupMission calls this BEFORE BeginBriefing, so "will there be a card?" is not knowable
-        // here — arm PENDING and let UpdateTutorial open the strip on the first frame the card is
-        // gone. When no briefing composes (BriefLines stays null) that is the very next tick, so a
-        // non-campaign or briefing-less path is unchanged in everything but one frame of latency.
-        _tutPending = BriefFirst;
-        TutStep = BriefFirst ? -1 : 0;
-        _tutMoved = _tutOver = _tutShot = _tutGrenade = _tutAbility = false;
-        RevealedVerbs.Clear();
-        ApplyReveal(TutReveal[0]);
-        // APEX W2: "seen" is now marked at tutorial COMPLETION (CompleteTutorial), not here — a
-        // player who quit on step 0 used to have the whole onboarding burned without reading it.
-    }
-
-    void UpdateTutorial(float dt)
-    {
-        if (_tutPending)
-        {
-            if (BriefLines != null) return;      // the pre-fight card still owns the slot
-            _tutPending = false;
-            TutStep = 0;
-            ApplyReveal(TutReveal[0]);
-        }
-        if (TutStep < 0) return;
-        switch (TutStep)
-        {
-            // FUL-12: the concealment lesson lives while the opening is actually concealed — it
-            // yields the moment stealth breaks (lesson demonstrated) or turn 2 starts (the squad
-            // has seen the opening; on a no-conceal run — SPEARHEAD/EXPOSED — it yields at once).
-            case TutStepConceal: if (!SquadConcealed || _turnCount >= 2) AdvanceTutorial(); break;
-            // W11: turn-count fallback on the MOVE step — a player who's already ending turns
-            // without a "move" click (e.g. opened on overwatch/fire) clearly knows how to act;
-            // don't hold the MOVE card up forever, advance after a couple of full turns.
-            case TutStepMove: if (_tutMoved || _turnCount >= 3) AdvanceTutorial(); break;
-            // W11 review: same fallback on the OVERWATCH lesson — a reaction-averse player who
-            // never arms a watch would otherwise park here below the reached-FIRE "seen" gate and
-            // get the whole onboarding re-offered every future run.
-            case TutStepOverwatch: if (_tutOver || _turnCount >= 6) AdvanceTutorial(); break;
-            // W5: the patience fallback the other three lessons already had. FIRE was the one step
-            // whose ONLY exit was performing the verb — and performing it wrote the combat-log
-            // entry that destroyed the briefing, so the action that ended the lesson was the same
-            // action that killed the card. A player who wins mission 1 on overwatch reactions
-            // alone (their soldier never takes an aimed shot) used to hold this card all mission.
-            case TutStepFire: if (_tutShot || (BriefFirst && _turnCount >= TutFirePatience)) AdvanceTutorial(); break;
-            case TutStepDone: _tutDoneTimer -= dt; if (_tutDoneTimer <= 0) CompleteTutorial(); break;
-        }
-    }
-
-    void AdvanceTutorial()
-    {
-        TutStep++;
-        if (TutStep == TutStepDone) _tutDoneTimer = 7f;
-        if (TutStep >= 0 && TutStep < TutReveal.Length) ApplyReveal(TutReveal[TutStep]);
-        if (TutStep >= TutPrompts.Length) CompleteTutorial();
-    }
-
-    /// Harness seam (SIGHTLINE_TUTORIAL=<n>): show a step directly. Seeds the final step's dwell
-    /// timer — without it, the done step completes on the first Update tick and the shot frames a
-    /// bare board. T1: also replays the cumulative reveal set so a staged-bar screenshot is honest.
-    public void ShowTutorialStep(int step)
-    {
-        TutStep = Math.Clamp(step, 0, TutPrompts.Length - 1);
-        _tutPending = false;   // W5: forcing a step IS opening the strip — drop the pre-fight arm
-        if (TutStep == TutStepDone) _tutDoneTimer = 7f;
-        RevealedVerbs.Clear();
-        for (int i = 0; i <= TutStep && i < TutReveal.Length; i++) ApplyReveal(TutReveal[i]);
-    }
-
-    /// APEX W2: finish the onboarding and persist the one-time "seen" flag. The !NoPersist gate is
-    /// LOAD-BEARING: Display.MarkTutorialSeen -> Display.Save() writes settings.json unconditionally,
-    /// and the SIGHTLINE_TUTORIAL screenshot hook sets TutStep directly (bypassing StartTutorialMaybe's
-    /// gate) — an ungated call here would break the harness no-disk / byte-stability contract.
-    /// Also called as a mission-1-end fallback (EnterBarracks/LoseRun) so a player who never performs
-    /// a mid-tutorial step (e.g. skips overwatch) doesn't re-see the tutorial every run forever.
-    void CompleteTutorial()
-    {
-        TutStep = -1;
-        _tutPending = false;   // W5: a strip that never opened is still finished
-        RevealedVerbs.Clear();      // staging ends with the lessons: the full bar is the graduation
-        if (!NoPersist) Display.MarkTutorialSeen();
-    }
-
-    // ───────────────────────────── A. TRAINING OP ─────────────────────────────────────────────
-    /// One drill lesson: a small problem, the verbs it puts on the bar, and the predicate that
-    /// says the recruit solved it. `Patience` is the turn budget after which the lesson yields
-    /// anyway — the drill must never be able to strand someone who solves it a different way.
-    public sealed class Lesson
-    {
-        public string Code;                 // stable id (harness + TUTTEST)
-        public string Text;                 // the card body
-        public string[] Reveal;             // verbs added to the bar when this lesson OPENS
-        public Func<Game, bool> Done;       // solved?
-        public int Patience;                // player turns before it yields anyway (0 = never)
-    }
-
-    /// The drill's well-ordered problems (DESIGN.md 3.G): each one is a thing to DO, in an order
-    /// where every step is solvable with what the previous step taught. The last lesson has no
-    /// predicate — CheckTraining ends the drill when the field is clear.
-    public static readonly Lesson[] TrainLessons =
-    {
-        new Lesson { Code = "MOVE", Patience = 3,
-            Reveal = new string[0],
-            // W5 (audit newplayer-5): same repair as the campaign strip's MOVE card — name the
-            // outline and the corner ticks the board actually draws, not a glow it does not.
-            Text = "TRAINING OP. Two recruits, four dormant targets, no consequences - nothing here touches your campaign. Select a soldier and click inside the SOLID BLUE line to MOVE. That costs 1 of 2 actions; out to the DASHED line costs both.",
-            Done = g => g._tutMoved },
-        new Lesson { Code = "COVER", Patience = 4,
-            Reveal = new string[0],
-            Text = "TAKE COVER. The raised blocks are cover: low blocks cut enemy aim by 20, high blocks by 40 - but only from the side they sit on. SHIELDS on the tile you point at show which sides are covered. End a move with a soldier BESIDE one of the blocks ahead of you.",
-            Done = g => g.AnySoldierBesideCover() },
-        new Lesson { Code = "FLANK", Patience = 6,
-            Reveal = new string[0],
-            Text = "FLANK THEM. The two targets ahead hide behind blocks on their WEST side - shooting straight down the lane wastes the shot. Walk a soldier around to their north or south until the target reads FLANKED.",
-            Done = g => g.AnySoldierHasFlankingShot() },
-        new Lesson { Code = "FIRE", Patience = 5,
-            Reveal = new[] { "shoot", "reload" },
-            Text = "OPEN FIRE. Press [1] or FIRE, then click a target. A shot costs 1 action and does NOT end the turn - you keep the second action to reposition. Your first shot from concealment is an AMBUSH: bonus aim and crit.",
-            Done = g => g._tutShot },
-        new Lesson { Code = "OVERWATCH", Patience = 4,
-            Reveal = new[] { "overwatch" },
-            Text = "SET A TRAP. OVERWATCH ends a soldier's turn, then fires at the first enemy that moves into view. Press [2] twice to watch all round, or [2] and click a tile to watch that way with better aim. Then end the turn and let them walk into it.",
-            Done = g => g._tutOver },
-        new Lesson { Code = "GRENADE", Patience = 4,
-            Reveal = new[] { "grenade" },
-            Text = "BREAK THE COVER. A FRAG [4] always hits: it damages everything in a 3x3 and breaks LOW cover. It costs 1 action and it is that soldier's attack for the turn - shoot OR throw. One per soldier per mission. Throw one.",
-            Done = g => g._tutGrenade },
-        new Lesson { Code = "ABILITY", Patience = 4,
-            Reveal = new[] { "ability" },
-            Text = "USE THE KIT. Every class has a signature ability on key [5], on a short cooldown - the ASSAULT hauls a foe out of cover with GRAPPLE, the SHARPSHOOTER designates one with MARK. Use one now.",
-            Done = g => g._tutAbility },
-        new Lesson { Code = "CLEAR", Patience = 0,
-            Reveal = new string[0],   // graduation: staging switches OFF at this lesson, full bar
-            Text = "FINISH IT. That is the loop: move, cover, flank, fire, react. Clear the remaining targets to complete the drill. The full action bar is now unlocked - press [K] any time for the FIELD MANUAL.",
-            Done = g => false },
-    };
-
-    public int TrainStep = -1;          // -1 = the drill's lesson track is inactive
-    int _trainLessonTurn = 1;           // _turnCount when the current lesson opened (patience clock)
-
-    public string TrainingText => (TrainStep >= 0 && TrainStep < TrainLessons.Length)
-        ? TrainLessons[TrainStep].Text : null;
-
-    /// True while a drill lesson card is up; Hud uses it to title the card TRAINING OP n/N.
-    public bool TrainingActive => Mode == GameMode.Training && TrainStep >= 0;
-
-    void UpdateTraining(float dt)
-    {
-        if (Mode != GameMode.Training || TrainStep < 0) return;
-        if (TrainStep >= TrainLessons.Length) { TrainStep = -1; return; }
-        var l = TrainLessons[TrainStep];
-        bool solved = l.Done != null && l.Done(this);
-        bool spent  = l.Patience > 0 && _turnCount - _trainLessonTurn >= l.Patience;
-        if (solved || spent) AdvanceTraining();
-    }
-
-    void AdvanceTraining()
-    {
-        if (TrainStep < 0) return;
-        TrainStep++;
-        _trainLessonTurn = _turnCount;
-        if (TrainStep >= TrainLessons.Length) { TrainStep = TrainLessons.Length - 1; return; }
-        ApplyReveal(TrainLessons[TrainStep].Reveal);
-        Audio.Play("select");
-    }
-
-    /// Harness seam (SIGHTLINE_TRAINLESSON=<n>): park the drill on one lesson for a screenshot,
-    /// replaying the cumulative reveal set so the staged bar in the frame is the real one.
-    public void ShowTrainingLesson(int step)
-    {
-        TrainStep = Math.Clamp(step, 0, TrainLessons.Length - 1);
-        _trainLessonTurn = _turnCount;
-        RevealedVerbs.Clear();
-        for (int i = 0; i <= TrainStep; i++) ApplyReveal(TrainLessons[i].Reveal);
-    }
-
-    /// A soldier is standing beside (4-way) a cover block — the COVER lesson's solved state.
-    public bool AnySoldierBesideCover()
-    {
-        foreach (var p in Players)
-        {
-            if (!p.Alive || p.IsVip || p.Downed) continue;
-            for (int d = 0; d < 4; d++)
-            {
-                int nx = p.X + (d == 0 ? 1 : d == 1 ? -1 : 0);
-                int ny = p.Y + (d == 2 ? 1 : d == 3 ? -1 : 0);
-                if (!Grid.InBounds(nx, ny)) continue;
-                var t = Grid.Tiles[nx, ny];
-                if (t == TileType.LowCover || t == TileType.HighCover) return true;
-            }
-        }
-        return false;
-    }
-
-    /// Some soldier currently has a FLANKING line on some live hostile — the FLANK lesson's
-    /// solved state. Reads the same Combat.ComputeOdds the HUD shows, so the lesson can never
-    /// disagree with the reticle the player is looking at.
-    public bool AnySoldierHasFlankingShot()
-    {
-        foreach (var p in Players)
-        {
-            if (!p.Alive || p.IsVip || p.Downed) continue;
-            foreach (var e in Enemies)
-            {
-                if (!e.Alive) continue;
-                if (!Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)) continue;
-                if (Combat.ComputeOdds(Grid, p, e).Flanked) return true;
-            }
-        }
-        return false;
-    }
-
-    // ───────────────────────────── B. VERB STAGING ────────────────────────────────────────────
-    /// Verbs the player has been shown. Empty + staging-active = only the SHOW ALL escape is on
-    /// the bar. Cleared when onboarding ends, which IS the "full bar" graduation.
-    public readonly HashSet<string> RevealedVerbs = new();
-    void ApplyReveal(string[] ids) { if (ids != null) foreach (var i in ids) RevealedVerbs.Add(i); }
-
-    bool _showAllLocal;   // NoPersist mirror of Display.ShowAllVerbs (the harness never writes disk)
-    public bool ShowAllVerbs => NoPersist ? _showAllLocal : Display.ShowAllVerbs;
-    public void ToggleShowAllVerbs()
-    {
-        if (NoPersist) _showAllLocal = !_showAllLocal; else Display.ToggleShowAllVerbs();
-        Audio.Play("select");
-    }
-
-    /// Staging is CAPPED, by design, to the two places a player can still be learning: the drill
-    /// and campaign mission 1's lesson strip. From mission 2 (and in every other mode) the bar is
-    /// always whole — a staged verb the player already knows would be a bug, not a lesson.
-    public bool OnboardingActive
-    {
-        get
-        {
-            // The drill's LAST lesson ("CLEAR") is the graduation: staging switches off there and
-            // the recruit finishes the fight with the whole bar.
-            if (Mode == GameMode.Training) return TrainStep >= 0 && TrainStep < TrainLessons.Length - 1;
-            // Mission 1 only, and only while the callout strip is actually running. TutStepDone is
-            // the wrap-up card ("that's the basics") — the bar is whole from there.
-            // W5: _tutPending counts. The strip is armed and about to open; without this the bar
-            // would draw WHOLE for the briefing's 11 s and then visibly collapse to one button.
-            return Mode == GameMode.Campaign && _run != null && _run.Mission <= 1
-                   && (_tutPending || (TutStep >= 0 && TutStep < TutStepDone));
-        }
-    }
-
-    /// Onboarding is running AND the player hasn't taken the SHOW ALL escape.
-    public bool VerbStagingActive => OnboardingActive && !ShowAllVerbs;
-
-    /// Should this action-bar verb be drawn at all this frame?
-    public bool VerbRevealed(string id)
-    {
-        if (!VerbStagingActive) return true;
-        // Emergency verbs are NEVER staged away: STABILIZE only appears at all while a squadmate
-        // is bleeding out, and hiding the one answer to that would be the exact failure mode the
-        // SHOW ALL escape exists to prevent.
-        if (id == "stabilize") return true;
-        return RevealedVerbs.Contains(id);
-    }
 
     // ───────────────────────────── C. JUST-IN-TIME FIELD TIPS ─────────────────────────────────
     /// One once-per-profile card for a verb the lessons never reach, fired the first time its
@@ -998,6 +655,10 @@ public partial class Game
         public Func<Game, bool> When;
     }
 
+    /// The tip about a class item: when somebody who has one could use it on a hostile that is in sight.
+    static FieldTip ItemTip(int bit, int prio, ItemKind k, string text) => new FieldTip { Bit = bit, Prio = prio, Code = Unit.ItemNameOf(k), Text = text,
+        When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.UtilityIn(1) == k && p.ChargeIn(1) > 0 && p.CanAct) };
+
     /// Helper predicates kept tiny and side-effect-free — TUTTEST calls every one of them.
     static bool AnyLiveThreat(Game g) => g.Enemies.Any(e => e.Alive && e.Active && Vision.Shows(e));
     static IEnumerable<Unit> Soldiers(Game g) => g.Players.Where(p => p.Alive && !p.IsVip && !p.Downed);
@@ -1005,6 +666,7 @@ public partial class Game
     /// BIT ORDER IS ON DISK. Bit 0 is BRACE (it inherits FUL-12's BraceTipSeen bool through the
     /// Display migration bridge). Append only. Bits 1 and 5-8 taught verbs that are gone; what replaced them has
     /// its own bit, so somebody who knew the old ones is told.
+    public const int OneLaneBit = 14;
     public static readonly FieldTip[] FieldTips =
     {
         new FieldTip { Bit = 0, Prio = 2, Code = "BRACE",   // was the BRACE verb; now a talent
@@ -1017,14 +679,14 @@ public partial class Game
             Text = "RELOAD [R]: that soldier's clip is DRY - it cannot fire or set overwatch until it reloads, and reloading costs an action. Reload behind cover on a quiet turn, not in the open mid-firefight.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Ammo <= 0) },
         new FieldTip { Bit = 3, Prio = 3, Code = "FRAG",
-            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. One a mission: spend it on a dug-in pod, not a straggler.",
-            When = g => Soldiers(g).Any(p => p.Grenades > 0 && g.Enemies.Any(e =>
-                        e.Alive && e.Active && Vision.Shows(e) && g.Grid.HasLineOfSight(p.X, p.Y, e.X, e.Y)
+            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. One a mission: spend it on a dug-in group, not a straggler.",
+            When = g => Soldiers(g).Any(p => p.Grenades > 0 && p.CanAct && !p.FiredThisTurn && g.Enemies.Any(e =>
+                        e.Alive && e.Active && Vision.Shows(e) && g.CanGrenade(p, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
         new FieldTip { Bit = 4, Prio = 4, Code = "HUNKER",
             Text = "HUNKER [3]: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
-            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.ActionsLeft > 0 && !g.SoldierBesideCover(p)
-                        && g.Enemies.Any(e => e.Alive && e.Active && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y))) },
+            When = g => g.Selected is { Alive: true, Downed: false, IsVip: false, CanAct: true } p && !g.SoldierBesideCover(p) && !g.AnyShot(40, p)      // of the soldier in hand, and with nothing better to do
+                        && g.Enemies.Any(e => e.Alive && e.Active && e.Routed <= 0 && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y)) },
         new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
             Text = "GRAPPLE [5]: a hostile is within your ASSAULT's reach. Beside them, it is shoved a tile back; two tiles off, it is hauled a tile in. Either way it loses its overwatch, and often its cover. 1 action, and it does not end the turn.",
             When = g => Soldiers(g).Any(p => p.Ability == AbilityKind.Grapple && g.HasGrappleTarget(p)) },
@@ -1034,12 +696,14 @@ public partial class Game
         new FieldTip { Bit = 13, Prio = 7, Code = "CARRY",
             Text = "CARRYING: nothing can hurt a soldier on your shoulder, but you move at half speed and cannot attack. BOARD takes you both out; [E] sets them down. Cover the carrier.",
             When = g => Soldiers(g).Any(p => p.Carrying != null) },
-        new FieldTip { Bit = 14, Prio = 8, Code = "ONE LANE",
+        new FieldTip { Bit = OneLaneBit, Prio = 8, Code = "ONE LANE",
             Text = "OVERWATCH [2], then CLICK a tile: the soldier watches only that way, with better aim. Right when you know where they are coming from. [2] twice watches all round.",
             When = g => g._tutOver && g.Enemies.Count(e => e.Alive && e.Active && Vision.Shows(e)) >= 2 },
-        new FieldTip { Bit = 9, Prio = 9, Code = "ITEM",
-            Text = "UTILITY [6]: each class carries a second throwable beyond the grenade - SMOKE to blind a lane, FLASH to disorient a pod, BARRICADE to build cover, INCENDIARY to deny ground. One charge a mission; it is not a grenade, it is a tool.",
-            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Item != ItemKind.None && p.ItemCharge > 0) },
+        // bit 9 was one card for all four items, and named three the soldier does not have
+        ItemTip(19, 9, ItemKind.Flash, "FLASH [6]: throw it at a group. Whoever is in the blast aims worse and keeps no watch on their next turn. It is that soldier's attack for the turn. One a mission."),
+        ItemTip(20, 14, ItemKind.Smoke, "SMOKE [6]: nobody sees or shoots through the cloud for a few turns. Use it to cross open ground or to reach somebody who is down. The soldier can still shoot after it. One a mission."),
+        ItemTip(21, 15, ItemKind.Incendiary, "INCENDIARY [6]: 3x3 tiles burn. It drives a group out of its cover, or shuts a way to them. It is that soldier's attack for the turn. One a mission."),
+        ItemTip(22, 16, ItemKind.Barricade, "BARRICADE [6]: low cover on an empty tile, where there is none. The soldier can still shoot after it. One a mission."),
         new FieldTip { Bit = 15, Prio = 10, Code = "LEVELS",
             Text = "HIGH GROUND: climb by a ramp (arrows) or a ladder, drop over any edge. From above you aim better and shoot over low cover, and the edge itself covers you from below. Step back from a roof's edge and nobody below sees you.",
             When = g => g.Grid.Levels && Soldiers(g).Any(p => g.MoveCost != null && g.Selected == p && g.HighGroundNear()) },
@@ -1047,11 +711,11 @@ public partial class Game
             Text = "THIS BUILDING HAS A FLOOR UPSTAIRS. [PageUp] and [PageDown], or a click on the floor switch at the top right, choose the floor you look at and move on. The stair inside and the ladder outside both lead up; the windows look down on the street.",
             When = g => View3D.TopFloor == 1 && g.Selected != null && g.Sites.Any(s => s.Upper != null && s.Tiles.Any(t => Util.ChebyDist(t.x, t.y, g.Selected.X, g.Selected.Y) <= 6)) },
         new FieldTip { Bit = 17, Prio = 12, Code = "TOWER",
-            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Two ways up from every floor: nobody outside sees you on the stair inside, everybody sees you on the ladders of the south front, and in a tall one the next ladder on floor 1 hangs beside the one you came up. You see one floor at a time; through a hole in it, the next.",
+            Text = "A TOWER. The SECTION on the right shows every floor and who is on it: click a row, or [PageUp] and [PageDown], to look there. Every floor has two ways up: the stair inside, where nobody outside sees you, and a ladder on the south front, where everybody does.",
             When = g => Atlas.Tall && g.Selected != null },
         new FieldTip { Bit = 18, Prio = 13, Code = "MARCH",
-            Text = "A LONG WAY, ONE CLICK. Click a tile beyond this turn's reach, or the arrow of a stair or ladder: an order to march there, and nobody moves yet. WHOLE SQUAD [I] under the roster orders everybody. END TURN then reads MARCH ON: it walks this turn's part and ends the turn. The march stops by itself when something happens; [Esc] or a right click calls it off.",
-            When = g => g.MarchOpen && (BigBoard || Atlas.Tall) && g._turnCount >= 2 && g.Selected != null && !g.AwakeInSight },
+            Text = "FAR TO GO? Click a tile beyond this turn's reach: that is an order to march there, and END TURN becomes MARCH ON. The march stops by itself when something happens. WHOLE SQUAD [I] orders everybody, [Esc] calls it off.",
+            When = g => g.MarchOpen && (BigBoard || Atlas.Tall) && g.Selected != null && !g.AwakeInSight },
     };
 
     /// Raised ground the selected soldier can reach now.
@@ -1069,7 +733,9 @@ public partial class Game
     float _tipCooldown;             // breathing room between two tips
 
     /// True when the tip layer may speak at all: an interactive player turn with no lesson card up.
-    bool TipsAllowed => Phase == Phase.PlayerTurn && TutorialText == null && TrainingText == null;
+    /// While the lessons run, only what cannot wait: between two of them the player is to play.
+    bool TipsAllowed => Phase == Phase.PlayerTurn && TutorialText == null && TrainingText == null && BriefLines == null;
+    const int TipUrgent = 1;
 
     bool NextToLowCover(Unit p)
     {
@@ -1128,7 +794,7 @@ public partial class Game
         {
             foreach (var t in FieldTips)
             {
-                if (Display.TipSeen(t.Bit)) continue;
+                if (Display.TipSeen(t.Bit) || t.Prio > TipUrgent && (_teaching || _drilling)) continue;
                 if (pick != null && t.Prio >= pick.Prio) continue;
                 if (!t.When(this)) continue;
                 pick = t;
@@ -1138,7 +804,7 @@ public partial class Game
 
         CalloutHead = "FIELD TIP - " + pick.Code;
         CalloutText = pick.Text;
-        CalloutTimer = 9f;
+        CalloutTimer = MathF.Max(9f, LessonSeconds(pick.Text));
         if (!NoPersist) Display.MarkTipSeen(pick.Bit);   // one-shot: burned the moment it shows
     }
 
@@ -1219,8 +885,14 @@ public partial class Game
         if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefKept = BriefLines;
+        if (finale && BriefLines != null) BriefLines = BriefLines.Where(ForTheStart).ToArray();
         BriefTimer = BriefReadSeconds(BriefLines);
     }
+
+    /// The finale's card opens with what the first turns need: whom, how, where. What a cut does, the ward's return, who comes up from below and each pod's trick are said by
+    /// banner and stage label when they happen, and a click on the objective line has all of it.
+    static readonly string[] LaterInTheFinale = { "3. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED" };
+    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — "));
 
     /// The briefing once more, as it was given: a click on the objective line.
     public bool BriefAgain()
@@ -2690,11 +2362,7 @@ public partial class Game
         {
             ShowBanner("TRAINING OP - LIVE-FIRE DRILL", false);
             BannerSub = "Nothing here is saved. [P] restarts the drill.";
-            TrainStep = 0;                       // open lesson 1
-            _trainLessonTurn = _turnCount;
-            _tutMoved = _tutOver = _tutShot = _tutGrenade = _tutAbility = false;
-            RevealedVerbs.Clear();
-            ApplyReveal(TrainLessons[0].Reveal);
+            StartDrill();
         }
         else ShowBanner($"LAST STAND - {Biome.Name}{BiomeMechTag()}", false);   // SpawnEndlessWave already banner'd WAVE 1
 
@@ -2991,15 +2659,7 @@ public partial class Game
     void EnterBarracks(string failed = null)      // failed: why the mission was lost while the run goes on (src/Game.Failed.cs)
     {
         if (failed == null && Holds(true, () => EnterBarracks())) return;
-        // APEX W2: tutorial completion fallback — the first mission ended with steps still pending
-        // (e.g. the player never set overwatch), so close it out and mark it seen (NoPersist-gated
-        // inside) rather than re-running the onboarding at the start of every future run.
-        // W11: mark "seen" only if the player actually reached the FIRE lesson — someone who never
-        // got past MOVE hasn't been onboarded; let the tutorial re-offer next run. (FUL-12: the
-        // named TutStepFire constant keeps this gate on the same SEMANTIC step across renumbers.)
-        // W5: a strip still PENDING behind the briefing never opened, so it can never have
-        // reached FIRE — clear the arm and let the onboarding re-offer next run.
-        if (TutStep >= TutStepFire) CompleteTutorial(); else { TutStep = -1; _tutPending = false; }
+        CloseTutorial(last: true);
         // W5 SCARS: capture the just-played mission's faction BEFORE EndMission clears it, so
         // DebriefSurvivors can brand a VENDETTA grudge on a survived near-death (the faction that
         // nearly killed them). None on a mixed-force mission -> no grudge stamped (inert).
@@ -3262,12 +2922,7 @@ public partial class Game
     void LoseRun(string title, string reason)
     {
         if (Holds(false, () => LoseRun(title, reason), title)) return;
-        // APEX W2: tutorial completion fallback (mirror of EnterBarracks) — a first-mission loss
-        // still counts as "the onboarding ran"; don't re-show it forever. NoPersist-gated inside.
-        // W11: same reached-the-FIRE-lesson gate as EnterBarracks — an early washout re-offers.
-        // W5: a strip still PENDING behind the briefing never opened, so it can never have
-        // reached FIRE — clear the arm and let the onboarding re-offer next run.
-        if (TutStep >= TutStepFire) CompleteTutorial(); else { TutStep = -1; _tutPending = false; }
+        CloseTutorial(last: true);
         Combat.EndRun();   // TEMPO wave 4: clear every mission-scoped combat static (+ run boons) on run end
         LoseTitle = title;
         LoseReason = reason;
@@ -3337,7 +2992,7 @@ public partial class Game
         // 3) lifetime totals
         SaveGame.RecordRunTotals(win, missions, _run.Act);
         int open = SaveGame.ActsOpen();
-        if (Acts.Door && open > ActsOpen) EndActOpened = open;
+        if (Acts.Door && open > ActsOpen) EndActOpened = NewAct = open;
         ActsOpen = open;
 
         // 3b) VETERAN reserve (COUNTERPLAY): promoted survivors of this run retire into the persistent
@@ -6281,7 +5936,7 @@ public partial class Game
     {
         Paused = false;
         QuitArmed = false;
-        if (TutStep >= 0 || _tutPending) CompleteTutorial();   // mirrors LoseRun: the onboarding ran
+        CloseTutorial(last: false);
         if (Mode == GameMode.Training) { EndTraining(false); return; }   // T1: abandoning a drill is just leaving it
         if (Mode == GameMode.Skirmish) { EndSkirmish(false); return; }
         if (Mode == GameMode.Endless) { EndEndless(); return; }
@@ -6462,6 +6117,7 @@ public partial class Game
     {
         using var _t = Truth(); using var _b = Blow();
         if (!MarkTargetOk(u, target)) { ClearModes(); return; }
+        _tutAbility = true;
         if (SquadConcealed) BreakConcealment(u);   // calling out a target gives the squad away
         target.Marked = true;
         // HEADHUNTER fork: this marker ALSO paints squad-wide +crit (only a Headhunter's mark does).
@@ -6524,6 +6180,7 @@ public partial class Game
     {
         using var _t = Truth(); using var _b = Blow();
         if (!GrappleTargetOk(u, target)) { ClearModes(); return; }
+        _tutAbility = true;
         // direction the target MOVES = toward the assault (one tile closer)
         var (dx, dy) = GrappleDir(u, target);
         u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ShovedThisTurn = true; u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);
@@ -7316,6 +6973,7 @@ public partial class Game
     {
         using var _t = Truth(); using var _b = Blow();
         if (!PinTargetOk(u, target)) { ClearModes(); return; }
+        _tutAbility = true;
         if (SquadConcealed) BreakConcealment();   // a suppressing burst gives the squad away (no actor -> no ambush flag)
         u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.Ammo--; u.ActionsLeft = 0; u.OnOverwatch = true;
         Stats.RecordAction("PIN");   // W2 verb telemetry
@@ -7365,14 +7023,12 @@ public partial class Game
         using var _t = Truth(); using var _b = Blow();
         var u = Selected;
         if (!CanAbility(u)) { SayNo(WhyNoButton("ability", u)); return; }
-        _tutAbility = true;   // T1: the drill's ABILITY lesson — counts the three targeting verbs
-                              // (MARK/GRAPPLE/PIN) at the point the player opens their mode, since
-                              // reaching the mode is the thing the lesson is teaching.
         // the targeting VERBS enter a targeting mode for the human player (the AI/autopilot calls
         // IssueMark/IssueGrapple/IssuePin directly via PrepAbilityFor, so it never opens a mode).
         if (u.Ability == AbilityKind.Mark)    { ArmVerb("mark");    return; }
         if (u.Ability == AbilityKind.Grapple) { ArmVerb("grapple"); return; }
         if (u.Ability == AbilityKind.Pin)     { ArmVerb("pin");     return; }
+        _tutAbility = true;      // a verb that wants a target counts when it has one
         var at = u.Pos + new Vector2(0, -34); int acts = u.ActionsLeft; bool lurked = u.FiredFromConcealment;
         switch (u.Ability)
         {
@@ -7685,8 +7341,6 @@ public partial class Game
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.
         if (SquadConcealed) _smartConcealTurns++;
-        // keep the tutorial progressing even if the player skipped a prompted action
-        if (TutStep >= 0 && TutStep < TutStepDone) AdvanceTutorial();
         EndTurnArmed = false;
         ClearModes(); LeashNote();
         _lastPicked = Selected ?? _lastPicked;
