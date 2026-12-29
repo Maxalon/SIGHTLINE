@@ -21,7 +21,7 @@ public partial class Game
     Mission.SitePlan PlanSites(int n, Mission.SitePlan plan)
     {
         Sites = new(); Mission.PendingRooms = null; Mission.PodJobs.Clear();
-        _relays = false; _wardFell = 0; _failing = false; _shell = false; _wardBacks = 0; ClearRelight();
+        _relays = false; _wardFell = 0; _failing = false; _shell = false; _braced = null; _wardBacks = 0; ClearRelight();
         if (!RoomsLive) return plan;
         if (Mission.TowerFloors(n, Objective, _run.MapSeed, Act) is var floors && floors > 0 && (Grid.W, Grid.H) == (Mission.TowerBoardW, Mission.TowerBoardH))
             return PlanTower(n, floors);

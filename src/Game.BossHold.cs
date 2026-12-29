@@ -13,12 +13,34 @@ public partial class Game
     int HalfHolds(Unit u, int dmg)
     {
         BossTele.Struck(u, dmg, _turnCount);
+        if (u == _braced) return 0;
         if (dmg <= 0 || !Bosses.Holds(u) || u.Hp - dmg > Bosses.Mark(u)) return dmg;
         int took = Bosses.Takes(u, dmg);
         if (took < dmg) Stats.Log(_turnCount, (int)Team.Enemy, $"{u.Name} holds at half: {dmg - took} of {dmg} stopped");
         Enrage(u);
-        bool back = Retort(u); BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = back ? "it holds at half and shoots back" : "it holds at half";
+        bool back = Retort(u); if (Bosses.Shell && Phase == Phase.PlayerTurn) _braced = u;
+        string more = ShowsItself(u);
+        BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = "it holds at half" + (back, more) switch { (true, null) => " and shoots back", (true, _) => ", shoots back and " + more, (false, null) => "", _ => " and " + more };
         return took;
+    }
+
+    Unit _braced;           // SIGHTLINE_BOSSSHELL=1: the one that has held this turn, until the squad's next one
+
+    /// It answers as what it is, not with the gun alone: the WARDEN shells whoever did it, the BULWARK turns its shield to them. The strike lands after the squad's next turn, and dies with it.
+    string ShowsItself(Unit e)
+    {
+        if (!Bosses.Opens || Phase != Phase.PlayerTurn || !Able(e) || Striker() is not { Alive: true, Downed: false, IsVip: false } by) return null;
+        if (e.HasShieldArc) { FaceShield(e, by); return "turns its shield"; }
+        if (!e.HasSiege || e.ChargeTurns > 0) return null;
+        CallStrike(e, by.X, by.Y, SiegeFuse + 1); BossTele.Did(e, "siege-held");
+        return "calls a strike";
+    }
+    /// Who is behind the blow that is landing; null: nobody, or fire.
+    Unit Striker() => ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null };
+    void CallStrike(Unit e, int x, int y, int fuse = SiegeFuse)
+    {
+        e.ChargeX = x; e.ChargeY = y; e.ChargeTurns = fuse;
+        Fx.PopText(e.Pos + new Vector2(0, -30), "CHARGING STRIKE", Pal.Foe, 16f);
     }
 
     void Enrage(Unit e)
@@ -36,7 +58,7 @@ public partial class Game
     {
         if (Phase != Phase.PlayerTurn || !Able(e)) return false;
         e.Ammo = Math.Max(1, e.Ammo);
-        var by = ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null };
+        var by = Striker();
         bool Can(Unit p) => p != null && p.Team == Team.Player && p.Alive && !p.Downed && !(p == Vip && CaptiveLocked) && CanTarget(e, p);
         var at = Can(by) ? by : Players.Where(Can).OrderByDescending(p => Combat.ExpectedDamage(p, Combat.ComputeOdds(Grid, e, p))).FirstOrDefault();
         if (at == null) return false;
