@@ -10,7 +10,7 @@ public partial class Game
     /// SIGHTLINE_STAGE=<a,b,...> (screenshots only): put a big board into the states that need looking at.
     ///   place      the squad walks to the main place, scanning on the way      goal   to the first objective
     ///   foes       the nearest pod, awake, a few tiles from the squad          smoke / fire   clouds on both
-    ///   held contested taken      the DEFEND zone                              failing stage2 wardback   the finale's ward
+    ///   held contested taken      the DEFEND zone                              failing stage2 wardback shelled   the finale's ward
     ///   lost       the captive dies: the barracks after a mission that failed
     ///   hunt       a pod that has lost the squad and is after its last known position
     ///   search     that pod, awake and in sight, with the wrong idea        empty  the first soldier has no shot
@@ -129,7 +129,7 @@ public partial class Game
                 squad[0].Downed = true; squad[0].DownedTurns = 3; CaptiveLocked = false;
                 if (Vip != null) { Vip.Hp = 0; Vip.Alive = false; }
                 CheckEnd(); break;
-            case "failing": case "stage2": case "wardback": case "burning": case "lastround": case "recut": case "called": case "gotaway": case "onemore":
+            case "failing": case "stage2": case "wardback": case "burning": case "lastround": case "recut": case "shelled": case "called": case "gotaway": case "onemore":
                 for (int i = 0; i < SabotageSites.Count; i++) SabotageBlown.Add(i);
                 RelayCut();
                 if (s is not ("failing" or "stage2" or "called" or "gotaway" or "onemore") && Hvt != null)      // one at the relay that burns first, the rest at the boss
@@ -140,10 +140,11 @@ public partial class Game
                     View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList());
                 }
                 if (s != "failing") WardFalls();
-                if (s is "wardback" or "burning" or "lastround" or "recut") EnvDamage(Hvt, 99, "HIT", Pal.Foe);
+                if (s is "wardback" or "burning" or "lastround" or "recut" or "shelled") EnvDamage(Hvt, 99, "HIT", Pal.Foe);
                 if (s is "burning" or "lastround" or "recut") WardFalls();                       // the player's next turn
                 if (s == "lastround") { SabotageBlown.Add(LitRelay); RelayCut(); _lift = 2; WardFalls(); }
                 if (s == "recut") { int lit = LitRelay; SabotageBlown.Add(lit); RelayCut(lit); }
+                if (s == "shelled" && Hvt != null) { GuardSteps(); WardFalls(); SabotageBlown.Add(LitRelay); RelayCut(LitRelay); EnvDamage(Hvt, 99, "HIT", Pal.Foe); TickSiegeStrikes(); WardFalls(); var at = StageNear(SabotageSites[LitRelay], 1, 9, map)[0]; StagePut(squad[0], at.x, at.y); View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList()); }
                 if (s == "called") { _lift = CallFrom; HearCall(); }
                 if (s == "onemore") { squad[1].Hp = 2; squad[2].Hp = 0; KillUnit(squad[2]); _lift = 1; WardFalls(); CheckEnd(); }
                 if (s == "gotaway") { _lift = 1; WardFalls(); _run.CheckpointUsed = true; CheckEnd(); }

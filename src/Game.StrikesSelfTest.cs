@@ -36,7 +36,7 @@ public partial class Game
                 g = StageBoard(8000 + seed, Run.MaxMissions, Objective.Decapitate); if (!g.RelayStage) continue; g.Phase = Phase.PlayerTurn; Combat.AllUnits = new Both(g);
                 var b = g.Hvt; var man = g.Players[0]; Is(g.WardMark(b) == null, "B:a mark while the ward stands");
                 for (int i = 0; i < g.SabotageSites.Count; i++) g.SabotageBlown.Add(i); g.RelayCut(); g.WardFalls(); g._anims.Clear();
-                b.HvtGuarded = true; Is(g.BodyLine(b).Contains($"takes {Combat.HvtGuardReduce} off every hit"), $"B:guarded, and the card says '{g.BodyLine(b)}'"); b.HvtGuarded = false; Is(!g.BodyLine(b).Contains("guard"), "B:unguarded, and the card names a guard");
+                b.HvtGuarded = true; Is(g.BodyLine(b).Contains($"takes {Combat.HvtGuardReduce} off every hit"), $"B:guarded, and the card says '{g.BodyLine(b)}'"); b.HvtGuarded = false; Is(!g.BodyLine(b).Contains("A guard beside"), "B:unguarded, and the card names a guard");
                 for (int k = 0; k <= WardBack; k++)
                 {
                     int mark = g.NextMark, hp = b.Hp; Is(g.BodyLine(b).Contains($"At {mark} HP its ward") == k < WardBack, $"B:mark {k}: the card says '{g.BodyLine(b)}'"); if (k == WardBack) break;

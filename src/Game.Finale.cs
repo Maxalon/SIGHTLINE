@@ -33,9 +33,12 @@ public partial class Game
     static string WardBackLine => WardBack > 0 ? $" Its ward comes back {(WardBack == 1 ? "once" : WardBack == 2 ? "twice" : WardBack + " times")} on the way down, for a round." : "";
     public bool Warded(Unit u) => u != null && (RelayStage || _shell) && u == Hvt;
 
+    /// A shot on its way when the ward comes back, one more of the same watch, is stopped like any other: it went through, and took the target past the next mark, so that the second relay never burned. SIGHTLINE_WARDTIGHT=0.
+    public static bool WardTight = true;
     /// What `dmg` really takes from this unit, and the ward coming back when it reaches the next mark.
     internal int WardHolds(Unit u, int dmg)
     {
+        if (WardTight && dmg > 0 && WardStops(u)) { Stats.Log(_turnCount, (int)Team.Enemy, $"The ward stopped all {dmg} damage"); return 0; }
         dmg = HalfHolds(u, dmg);
         if (!_relays || RelayStage || _shell || u != Hvt || _wardBacks >= WardBack || dmg <= 0) return dmg;
         int mark = NextMark;
@@ -44,6 +47,7 @@ public partial class Game
         BannerSub = "nothing hurts it until your next turn";
         LightRelay();
         _shell = true; _wardBacks++;
+        if (WardAnswers(u) is { } said) BannerSub = $"{said}. {BannerSub}";
         Fx.Burst(u.Pos, Pal.Suspect, 24, 220f, 0.6f, 4f, true);
         int took = u.Hp - mark;
         if (took < dmg) Stats.Log(_turnCount, (int)Team.Enemy, $"The ward stopped {dmg - took} of {dmg} damage");

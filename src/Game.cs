@@ -891,7 +891,7 @@ public partial class Game
 
     /// The finale's card opens with what the first turns need: whom, how, where. What a cut does, the ward's return, who comes up from below and each pod's trick are said by
     /// banner and stage label when they happen, and a click on the objective line has all of it.
-    static readonly string[] LaterInTheFinale = { "3. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED" };
+    static readonly string[] LaterInTheFinale = { "3. ", "4. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED" };
     bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — "));
 
     /// The briefing once more, as it was given: a click on the objective line.
@@ -1939,6 +1939,7 @@ public partial class Game
         // C2: THE BOARD CURVE — decided from the CARD's objective, before the big-board remaps below
         // read the board size. Off in self-tests (they keep the board they set) and under BIGMAP.
         Mission.CurveMission = Mode == GameMode.Campaign ? n : 0;
+        Mission.FinaleTough = Mode == GameMode.Campaign && Act == 1 && !Sightline.Heat.IsRecruit(_run.HeatLevel);
         (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel) + Mission.ActLate(Act, n), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
@@ -3499,7 +3500,7 @@ public partial class Game
         // SIEGE interrupt: killing a charging artillery piece cancels its strike (the zone reads
         // off live enemies, so it clears automatically; this is a cosmetic confirmation of the
         // interrupt). W5: HasSiege flag (mirrors Cls=="BOMBARD"; also covers a siege-armed boss).
-        if (d.HasSiege && d.ChargeTurns > 0)
+        if (d.ChargeTurns > 0)
             Fx.PopText(d.Pos + new Vector2(0, -34), "STRIKE ABORTED", Pal.Good, 16f);
         if (d.Team == Team.Enemy && (Vision.Shows(d) || ActiveAnim is ShotAnim { A.Team: Team.Player })) { View3D.SawFall(d); _fellSeen.Add(d); }
         d.Alive = false;
@@ -4035,7 +4036,7 @@ public partial class Game
     /// inbound" cue). W5: HasSiege flag (mirrors Cls=="BOMBARD"; also covers a siege-armed boss).
     public bool SiegeActive
     {
-        get { foreach (var e in Enemies) if (e.Alive && e.HasSiege && e.ChargeTurns > 0) return true; return false; }
+        get { foreach (var e in Enemies) if (e.Alive && e.ChargeTurns > 0) return true; return false; }
     }
 
     /// True if (x,y) is inside a live BOMBARD strike zone. Cover-ignoring, so cover doesn't save you —
@@ -4044,7 +4045,7 @@ public partial class Game
     public bool InSiegeZone(int x, int y)
     {
         foreach (var e in Enemies)
-            if (e.Alive && e.HasSiege && e.ChargeTurns > 0
+            if (e.Alive && e.ChargeTurns > 0
                 && Grid.Near(x, y, e.ChargeX, e.ChargeY, SiegeRadius)) return true;
         return false;
     }
@@ -4080,7 +4081,7 @@ public partial class Game
     {
         foreach (var e in Enemies.ToList())   // ToList: a strike can kill units; don't mutate mid-scan
         {
-            if (!e.Alive || !e.HasSiege || e.ChargeTurns <= 0) continue;
+            if (!e.Alive || e.ChargeTurns <= 0) continue;
             if (--e.ChargeTurns > 0) continue;      // called in the squad's turn (Game.BossHold.cs): they get their whole next one, as after any other
             DetonateSiege(e, e.ChargeX, e.ChargeY);
         }
@@ -8271,7 +8272,7 @@ public partial class Game
             // and the loser would record nothing — the very divergence this reconciliation exists
             // to prevent. RecordEnemyDecision is already a no-op when Stats is disabled.
             if (BranchProbe != null) BranchProbe(act, _aiPlan, standing);
-            FtAct(e, act); WtActed(act); LineTele.Acted(e); BossTele.Did(e, act);
+            FtAct(e, act); WtActed(act); LineTele.Acted(e); BossTele.Did(e, act, _turnCount);
             if (Stats.Enabled && e.Alive)
                 Stats.RecordEnemyDecision(StatsVerb(act), standing > 0,
                                           _aiPlan.ShotHit, _aiPlan.ShotExp, _aiPlan.Declined);

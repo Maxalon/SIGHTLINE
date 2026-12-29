@@ -9,7 +9,7 @@ namespace Sightline;
 public partial class Game
 {
     public readonly record struct Strike(int X, int Y, bool Now);
-    public IEnumerable<Strike> Strikes => Enemies.Where(e => e.Alive && e.HasSiege && e.ChargeTurns > 0).Select(e => new Strike(e.ChargeX, e.ChargeY, e.ChargeTurns == 1));
+    public IEnumerable<Strike> Strikes => Enemies.Where(e => e.Alive && e.ChargeTurns > 0).Select(e => new Strike(e.ChargeX, e.ChargeY, e.ChargeTurns == 1));
     /// `Now`: with the squad's next END TURN. In the hostiles' turn that is the turn to come.
     public string StrikeWhen(Strike s) => !s.Now ? "AS YOUR NEXT TURN ENDS" : Phase == Phase.PlayerTurn ? "AS THIS TURN ENDS" : "AS YOUR TURN ENDS";
 

@@ -325,6 +325,12 @@ public static class Program
         // ground ends the run), METAGIFTS=1 (three WAR ROOM unlocks are gifts again). HEATROW prices one lever: src/Heat.cs, ReadRow.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDER") == "0") Sightline.Heat.On = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDBACK"), out int wardBack)) Game.WardBack = Math.Clamp(wardBack, 0, 4);
+        // the boss of act 1's finale, each time its ward comes back (src/Game.WardGuard.cs). WARDGUARD=0: its retinue stands on the board from the start. WARDANSWER=0: it does nothing about it. WARDTIGHT=0: see there.
+        // FINALEHP=0: it has fewer HP than the mid-boss of the mission before (Mission.MakeFinaleBoss); any other number: its HP before the depth is added.
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDGUARD"), out int wardGuard)) Game.WardGuard = Math.Clamp(wardGuard, 0, 2);
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDANSWER") == "0") Game.WardAnswer = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDTIGHT") == "0") Game.WardTight = false;      // shots already in the air go through the ward that has just come back
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FINALEHP"), out int finaleHp)) Mission.FinaleHp = Math.Max(0, finaleHp);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATCARDS") == "0") Sightline.Heat.OwnCards = false;
         // RELIGHT=0: the finale's ward comes back for one round by itself and nothing is in a hurry (src/Game.Relight.cs).
         // RELIGHT=rounds[,what a round under a burning relay costs[,0 for a planning bot that posts nobody at the relay[,rounds left when its place is marked]]] prices it.
