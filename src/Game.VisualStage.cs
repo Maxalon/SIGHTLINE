@@ -42,6 +42,7 @@ public partial class Game
     ///   fragpays   after mates: a frag in hand instead       stays goes   one soldier is left out of WHOLE SQUAD; goes: and it is picked (from frame 720)
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
     ///   hunkerask  from frame 720: [3] has been pressed once
+    ///   arrival    from frame 720 (SIGHTLINE_NEWCONTACT=1, film it): the squad marches and comes upon the mid-boss
     ///   packed     the nearest pod right among the squad, everybody with something to wear    pointed   the same, the pointer on one of them
     ///   underlog underbar   after foes, from frame 720: one of them lies under the log or the action bar, and the second soldier is picked
     ///   pickoff    from frame 720: the second soldier, off the picture, is picked      shotoff darkshot   from frame 720: a hostile off the picture shoots; darkshot: one nobody sees    contact   the march has stopped for one off the picture
@@ -185,6 +186,13 @@ public partial class Game
                 _run.PendingPerks.Add(new PerkOffer { Unit = _run.Squad[2], A = Perk.Tank, B = Perk.LockOn }); break;
             case "scan": DebugSynergyOffer("spec"); _run.PendingSpecs[0].VA = UpId.ScanPulse; break;
             case "told": DebugEvent(); _run.MapPos = _eventNode.Id; _eventNode.Kind = NodeKind.Event; _run.Report.Add("AN OLD LINE of the mission before"); ResolveEvent(0); _run.PendingPerks.Clear(); break;
+            case "arrival":     // with SIGHTLINE_NEWCONTACT=1 and SIGHTLINE_SHOTSEQ: from frame 720 the squad marches and comes upon the mid-boss
+            {
+                if (Enemies.FirstOrDefault(e => e.Alive && Bosses.Is(e) && !e.IsBoss) is not { } b) { Console.WriteLine($"STAGE {s}: not here"); break; }
+                foreach (var e in Enemies) if (e != b) e.Alive = false; b.Alert = AlertLevel.Unaware; _midMet = false; BriefLines = null; BannerTimer = 0f; _answersMet.UnionWith(AnswersHere);
+                StagePut(b, Grid.W - 1, Grid.H - 1); View3D.Observe(this); var off = StageNear(c, 6, 400, map).FirstOrDefault(t => Vision.At(t.x, t.y) == Vision.Unseen); if (off != default) StagePut(b, off.x, off.y);
+                _stageLate = () => { View3D.Zoom = MathF.Max(View3D.Zoom, 2.6f); SquadPicked = true; MarchClick(b.X, b.Y); RequestEndTurn(); }; break;
+            }
             case "stood": squad[1].WasDownedThisMission = true; squad[1].Hp = 5; break;
             case "porter": case "boss": case "bossalone": case "bosshalf": case "bossback": case "bossshell":
             {

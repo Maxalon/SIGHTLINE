@@ -5734,13 +5734,16 @@ public partial class Game
         return at != null && !KbCursor && HoverValid && (HoverX, HoverY) == (at.X, at.Y) ? null : at;
     }
 
+    /// Whom auto-cam shows while `focus` is in hand: whoever is news. One a banner has shown has been looked at, and the picture comes back.
+    Unit LookAt(Unit focus) => Announced ?? (MarchFoe is { } m && m != _announced ? m : focus);
+
     void UpdateAutoCam(float dt)
     {
         // The tile cursor is useless off screen, so it carries the view whatever the setting says.
         if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
         { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
         if (!_autoCamManual || _walking) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
-        var focus = AutoCamFocus(); if (focus != null) focus = Announced ?? MarchFoe ?? focus;
+        var focus = AutoCamFocus(); if (focus != null) focus = LookAt(focus);
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
         if (AutoPlay) return;
         if (IsPlayerInteractive()) View3D.KeepClear(this, new(Selected, AimedAway(), MarchFoe, _turnCount, _picks, HoverValid && Selected != null && (HoverX, HoverY) == (Selected.X, Selected.Y)), focus != null, dt);

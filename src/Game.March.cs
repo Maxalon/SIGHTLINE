@@ -660,7 +660,7 @@ public partial class Game
         return !Gets(true) && Gets(false);
     }
 
-    void StopMarch(string why)
+    void StopMarch(string why, string log = null)
     {
         if (_orders.Count == 0) return;
         SeeFoes();                                          // a glimpse on the way is told once
@@ -668,7 +668,7 @@ public partial class Game
         if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
         Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected; _noteOf = _noteFoe; if (why.StartsWith("NEW CONTACT, ")) _contact = why; if (Phase == Phase.EnemyTurn && _noteFoe is { Active: true } came) _cameAt = CameAt(came);
         if (_noteFoe is { } foe && Phase == Phase.PlayerTurn) _glimpse = $"MARCH STOPPED: {foe.Name} WAS SEEN ON THE WAY{(Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(foe.X)) : "")}, OUT OF SIGHT AGAIN";
-        LogMarch("March stopped: ", why);
+        LogMarch("March stopped: ", log ?? why);
     }
 
     // ══════════════════ what stops it ══════════════════
