@@ -4268,7 +4268,7 @@ public partial class Game
         // -unflanked pod enemy no longer refunds, so one soldier can't clear a whole pod free).
         bool flankKill = sa.Res.Odds.Flanked;
         if (!flankKill || _refundedThisTurn.Contains(killer)) return;
-        _refundedThisTurn.Add(killer); LineTele.Refund(killer, "FLANK"); FtBack();
+        _refundedThisTurn.Add(killer); LineTele.Refund(killer, "FLANK"); FtBack(); KtBack(killer);
         killer.ActionsLeft = Math.Min(3, killer.ActionsLeft + 1);
         killer.ThrewThisTurn = false;
         killer.FiredThisTurn = false;   // TEMPO: a flank-kill re-enables firing (the aggressive chain)
@@ -7658,7 +7658,7 @@ public partial class Game
 
     void EndPlayerTurn()
     {
-        TeleHigh(); FtHvt(); FtFoeTurn(); WtTurn(); LineTele.TurnOver(Enemies);
+        TeleHigh(); FtHvt(); FtFoeTurn(); WtTurn(); KtClose(); LineTele.TurnOver(Enemies);
         using var _t = Truth();
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.
@@ -7715,7 +7715,7 @@ public partial class Game
     {
         SayHeldFire();
         foreach (var e in Enemies) if (e.Answer == AnswerKind.Nest && e.Alive && e.Active) TakeLock(e);
-        FtOwnTurn();
+        FtOwnTurn(); KtOpen();
         _turnCount++;
         RunTurns++;      // W9: run-scoped, never reset by SetupMission — see the field
         Phase = Phase.PlayerTurn;
@@ -8592,7 +8592,7 @@ public partial class Game
             // and the loser would record nothing — the very divergence this reconciliation exists
             // to prevent. RecordEnemyDecision is already a no-op when Stats is disabled.
             if (BranchProbe != null) BranchProbe(act, _aiPlan, standing);
-            FtAct(e, act); WtActed(act); LineTele.Acted(e);
+            FtAct(e, act); WtActed(act); LineTele.Acted(e); BossTele.Did(e, act);
             if (Stats.Enabled && e.Alive)
                 Stats.RecordEnemyDecision(StatsVerb(act), standing > 0,
                                           _aiPlan.ShotHit, _aiPlan.ShotExp, _aiPlan.Declined);
