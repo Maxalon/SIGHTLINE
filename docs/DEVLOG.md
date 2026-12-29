@@ -22169,3 +22169,17 @@ as mission 3 (13 turns), both won; a RESCUE as mission 6 with rookies was droppe
   back; a march past it frees it; labels read as another unit's; hostiles under the LOG or shooting from off view; about ten texts untrue or stale.
 - **Dull:** floors 1 to 3 of the tower: 9 of 22 turns with nobody in them.
 - **Not judged:** STAYS BACK (never seen), the banner THE REST ARE COMING, missions 8 to 10.
+
+## NO WORD READS AS SOMEBODY ELSE'S (2026-12-29)
+
+"Labels beside" had never compared a word's distance to its owner with that to the neighbours. On 480 random packed boards 4552 of 9628 words lay nearer to somebody else.
+
+- **The rule:** a word lies nearer to its own unit than to any other, or a thread leads back to its own, or it is left out. Now 0 of 8257 stand beside another without a thread; 3706 are on
+  one, and 136 threads cross another marker (WORDTEST J).
+- **The log gives way** to whoever stands under it: fewer lines or a lift, home again 1.2 s after the place is free (K).
+- **The one slide weighs everybody.** `View3D.KeepClear` shows whoever matters now (soldier in hand, target, what stopped the march, both ends of a shot at the squad) and picks the place
+  that covers fewest others. A soldier picked by card or TAB is fetched from off view; one who walks off view is not.
+- **A shot from out of sight** leaves SHOT FROM where it was fired, for that turn and the next. No leak: the tracer starts there and the log names the shooter. The camera shows only the target.
+- What stopped a march gets brackets and CONTACT, or an arrow.
+
+Left: labels of off-view arrows may lie near a unit; after a pan by hand a soldier can stay half under the bar until the next pick. Shown on staged boards, not in the player's own saves.

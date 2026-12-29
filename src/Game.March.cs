@@ -73,7 +73,7 @@ public partial class Game
     string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = _kept = false; _glimpse = _contact = null; _darkLandings.Clear(); _squadWay.Clear(); _madeWay.Clear(); _stay.Clear(); _told.Clear(); _calm.Clear(); }
+    void ResetMarch() { _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteGun = _noteBy = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = _kept = false; _glimpse = _contact = null; _darkLandings.Clear(); _squadWay.Clear(); _madeWay.Clear(); _stay.Clear(); _told.Clear(); _calm.Clear(); }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
@@ -95,10 +95,10 @@ public partial class Game
     static string Contact(AlertLevel a) => "NEW CONTACT, " + (a == AlertLevel.Alert ? "AND THEY KNOW YOU ARE HERE" : a == AlertLevel.Suspicious ? "AND THEY ARE LOOKING" : "UNAWARE OF YOU");
     int Idle => AlivePlayers().Count(p => p.CanAct && !OnMarch(p));
     public bool MarchNoteBad => _noteBad;
-    Unit _noteFoe, _noteBy;
+    Unit _noteFoe, _noteGun, _noteBy;
     /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
     /// is done or somebody else is chosen.
-    public Unit MarchFoe => MarchNote != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && _noteFoe is { Alive: true } e && Vision.Shows(e) ? e : null;
+    public Unit MarchFoe => MarchNote != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && (_noteFoe ?? _noteGun) is { Alive: true } e && Vision.Shows(e) ? e : null;
     void Note(string s, bool bad) { _marchNote = s; _glimpse = _contact = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
@@ -693,8 +693,8 @@ public partial class Game
     /// floors it hears. Null: nothing.
     string News()
     {
-        _noteFoe = null;
-        foreach (var a in _anims) if (a is ShotAnim s && (s.A.Team == Team.Player || s.D.Team == Team.Player)) return s.D.Team == Team.Player ? $"{s.D.Name} IS SHOT AT" : "SHOTS FIRED";
+        _noteFoe = _noteGun = null;
+        foreach (var a in _anims) if (a is ShotAnim s && (s.A.Team == Team.Player || s.D.Team == Team.Player)) { if (s.A.Team == Team.Enemy) _noteGun = s.A; return s.D.Team == Team.Player ? $"{s.D.Name} IS SHOT AT" : "SHOTS FIRED"; }
         foreach (var p in Players)
         {
             if (!_mkHp.TryGetValue(p, out int hp)) continue;

@@ -13,7 +13,7 @@ namespace Sightline;
 ///     the band between the top bar and the action bar. `FitHudBand = false` is the control, and it
 ///     must FAIL that on at least one board, or the leg cannot tell the fix from the defect.
 /// (B)-(E) AUTO-CAM, driven through the real `Game.UpdateAutoCam` — see `Game.AutoCamLegs`.
-/// (G) CLEAR OF THE PANELS (`View3D.KeepClear`), in the same place.
+/// (G)-(J) CLEAR OF THE PANELS (`View3D.KeepClear`, `KeepShot`), in the same place.
 /// (F) A display.json that still carries a retired key loads, and keeps its other settings.
 public static partial class View3D
 {

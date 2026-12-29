@@ -1310,3 +1310,5 @@ photographed.
   number. The shot that ends the mission says who goes home wounded while a medic could still patch. The boss node names the boss; act 2 briefings say what the ground floor is good for.
   The debrief folds bonds, rests and patches into one line each. `SIGHTLINE_TOLDTEST`; screenshot stages `clump`, `cook`, `lastone`, `ghost`, `porter`, `turn3`.
 - **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
+- **Words, log and camera keep everybody findable** (`View3D.Words.cs`, `View3D.Clear.cs`, `Hud.PlaceLog`): a word never stands nearer to another unit than to its own unless a thread leads
+  back; the log folds or lifts off a unit; one slide shows the soldier in hand, the target, a march's contact, a shot at the squad; SHOT FROM marks an unseen gun.

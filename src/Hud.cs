@@ -1253,11 +1253,49 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         foreach (var ln in lines) { Cfg.Text(ln, new Vector2(x + 10, ty), 12, 1f, Pal.Txt); ty += 16; }
     }
 
+    /// Where the log lies now: the one panel that gives way to whoever stands under it.
+    public static Rectangle LogBox;
+    static bool _logSet; static float _logY, _logH; static (int rows, float lift) _logAt; static double _logClock, _logWrong;
+    public static void ForgetLog() => _logSet = false;
+
+    /// Top and height of the log. It hides nobody on the picture: it drops its oldest lines, or lifts itself over them, whichever costs less, and goes
+    /// home when home has been free for a while. Somebody who only walks through does not move it.
+    static (float y, float h) PlaceLog(Game g, float x, float w, float bottom, float over, float lh, int shown)
+    {
+        const float air = 5f, highest = 210f; const int least = 2;
+        var faces = g.AutoPlay ? null : View3D.Faces(g);
+        bool Free(int rows, float lift)
+        {
+            if (rows == 0 || faces == null) return true;
+            var r = new Rectangle(x - air, bottom - lift - over - rows * lh - air, w + 2f * air, over + rows * lh + 2f * air);
+            foreach (var f in faces) if (Raylib.CheckCollisionRecs(f, r)) return false;
+            return true;
+        }
+        (int rows, float lift) want = (0, 0f); float cost = float.MaxValue;
+        for (int rows = shown; rows >= Math.Min(least, shown); rows--) for (float lift = 0f; bottom - lift - over - rows * lh >= highest; lift += 12f)
+        {
+            float c = (shown - rows) + (lift > 0f ? 1.5f + lift / 60f : 0f);
+            if (c < cost && Free(rows, lift)) (cost, want) = (c, (rows, lift));
+        }
+        double now = Now(); float dt = (float)Math.Clamp(now - _logClock, 0, 0.1); _logClock = now;
+        var at = (rows: Math.Min(_logAt.rows, shown), _logAt.lift);
+        if (at.rows > 0 && _logAt.rows == _logShown && shown > _logShown) at.rows = shown;       // a line more, and nobody in the way before
+        _logShown = shown;
+        if (!_logSet) { at = want; _logWrong = now; }
+        else if (at == want) _logWrong = now;
+        else if (now - _logWrong > (Free(at.rows, at.lift) && at.rows > 0 ? 1.2 : 0.25)) { at = want; _logWrong = now; }
+        _logAt = at;
+        float h = at.rows == 0 ? 0f : over + at.rows * lh, y = bottom - at.lift - h, k = _logSet ? 1f - MathF.Exp(-dt * 12f) : 1f;
+        _logH += (h - _logH) * k; _logY += (y - _logY) * k; _logSet = true;
+        if (MathF.Abs(h - _logH) < 0.5f && MathF.Abs(y - _logY) < 0.5f) (_logY, _logH) = (y, h);
+        return (_logY, _logH);
+    }
+    static int _logShown;
+
     // ---------------- in-mission combat log ----------------
     // A compact, always-visible ledger of the last few consequential events (Stats.CombatLog,
     // always-on backend) anchored lower-right above the action bar. Team-colored + outcome-tinted,
-    // very low-alpha background so it never fights the board (readability is sacred: it sits over
-    // the lower-right board corner but never occludes units/threat pips meaningfully). Render-only.
+    // very low-alpha background so it never fights the board, and it gives way to units (PlaceLog). Render-only.
     static void DrawCombatLog(Game g)
     {
         var log = Stats.CombatLog;
@@ -1265,22 +1303,23 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // panel is simply hidden until the first shot lands. The chrome height also tracks the
         // actual entry count (capped) so early in a mission it's a small 1-2 line strip, not a
         // tall dark box with one line at the top.
-        LogTop = float.MaxValue;
-        if (log.Count == 0) return;
+        LogTop = float.MaxValue; LogBox = default;
+        if (log.Count == 0) { _logSet = false; return; }
         const int cap = 6;
         float w = LogPanelW;
         const float padX = LogPadX, padY = 6f;
         float lh = LogRowPitch();                       // R2 FIX 3: scales with the TEXT SIZE setting
         float headH = MathF.Max(18f, lh + 4f);          // the "LOG" header sits on the same type
         int shown = Math.Min(cap, log.Count);
-        float bodyH = shown * lh;
-        float h = headH + bodyH + padY;
+        float over = headH + padY;
         // bottom edge sits just above the action bar's TOP row (the W10 bar can wrap to extra
         // rows that grow upward; _barTop tracks it) and clear of the unit card (x 20..270)
         float x = LogPanelX;               // one source of truth — Hud.TipCardBox keeps clear of it
-        float y = MathF.Min(712f, _barTop - 8f) - h;
+        var (y, h) = PlaceLog(g, x, w, MathF.Min(712f, _barTop - 8f), over, lh, shown);
+        if (h < over + lh * 0.5f) return;               // somebody stands wherever it could go
+        shown = Math.Min(shown, (int)((h - over) / lh + 0.05f));
         LogTop = y;
-        var panel = new Rectangle(x, y, w, h);
+        var panel = LogBox = new Rectangle(x, y, w, h);
 
         // low-alpha frame so the board reads through it
         Panel(panel);
@@ -1289,7 +1328,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // tiny header
         Cfg.Text("LOG", new Vector2(x + padX, y + 4f), 12, 1f, Pal.TxtDim);
 
-        float ty = y + headH;
+        float ty = y + h - padY - shown * lh;           // while it folds the newest lines stay where they are
         int start = Math.Max(0, log.Count - shown);
         for (int i = start; i < log.Count; i++)
         {
