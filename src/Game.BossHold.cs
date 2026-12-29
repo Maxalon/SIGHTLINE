@@ -19,7 +19,7 @@ public partial class Game
         Enrage(u);
         bool back = Retort(u);
         string more = ShowsItself(u);
-        BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = "it holds at half" + (back, more) switch { (true, null) => " and shoots back", (true, _) => ", shoots back and " + more, (false, null) => "", _ => " and " + more };
+        BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = "it holds at half" + (back, more) switch { (true, null) => " and shoots back", (true, _) => " and shoots back; " + more, (false, null) => "", _ => "; " + more };
         return took;
     }
 
@@ -29,10 +29,10 @@ public partial class Game
     string ShowsItself(Unit e)
     {
         if (!BossOpens || Phase != Phase.PlayerTurn || !Able(e) || Striker() is not { Alive: true, Downed: false, IsVip: false } by) return null;
-        if (e.HasShieldArc) { FaceShield(e, by); return "turns its shield"; }
+        if (e.HasShieldArc) { FaceShield(e, by); return "it turns its shield"; }
         if (!e.HasSiege || e.ChargeTurns > 0) return null;
         CallStrike(e, by.X, by.Y, SiegeFuse + 1); BossTele.Did(e, "siege-held");
-        return "calls a strike";
+        return "its strike lands next turn";
     }
     /// Who is behind the blow that is landing; null: nobody, or fire.
     Unit Striker() => ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null };

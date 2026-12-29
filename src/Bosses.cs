@@ -59,7 +59,8 @@ public static class Bosses
     public static int Least(Unit a, int raw, bool graze = false) => Floor > 0 && Is(a) ? Whole && !graze ? Floor : Math.Max(1, Math.Min(raw, Floor)) : 1;
     static string Hits => Whole ? $"its hits do at least {Floor}, whatever you wear; a graze can do less" : $"armor cannot take its hits below {Floor}";
     /// What it is, for the card under the pointer. Null for everybody else.
-    public static string Line(Unit u, bool opens = false) => Holds(u) ? $"Until it has fired, one hit cannot take it below {Mark(u)} HP: it stops there, rages{(opens && u.HasSiege ? ", shoots back and calls a strike on whoever did it" : opens && u.HasShieldArc ? ", shoots back and turns its shield to them" : " and shoots back at once")}, unless pinned or dazed. " + Plain(u) : Plain(u);
+    public static string Line(Unit u, bool opens = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : "") + Known(u, opens) is { Length: > 0 } says ? says : null;
+    static string Known(Unit u, bool opens) => Holds(u) ? $"Until it has fired, one hit cannot take it below {Mark(u)} HP: it stops there, rages{(opens && u.HasSiege ? ", shoots back and calls a strike on whoever did it" : opens && u.HasShieldArc ? ", shoots back and turns its shield to them" : " and shoots back at once")}, unless pinned or dazed. " + Plain(u) : Plain(u);
     static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
     {
         (true, true) => $"It never breaks; {Hits}",
