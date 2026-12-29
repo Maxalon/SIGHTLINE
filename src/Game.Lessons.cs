@@ -42,7 +42,7 @@ public partial class Game
         new() { Code = "OVERWATCH", Patience = 1, Verb = "overwatch",
             Text = g => (g._tutOver ? "OVERWATCH: that soldier fires at the first hostile that moves into view." : "No shot from here? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. It ends their turn.")
                 + " [2] and then a click on a tile watches only that way, with better aim. When everybody has acted, END TURN.",
-            When = g => !g.ShotNow && (!g.SquadConcealed || g._turnCount >= 2), Done = g => g._tutOver },
+            When = g => !g.AnyShot(1) && (!g.SquadConcealed || g._turnCount >= 2), Done = g => g._tutOver },
         new() { Code = "FIRE", Patience = 1, Verb = "shoot", First = true,
             Text = g => (g._tutShot ? "" : (g.SquadConcealed ? "They have not seen you, so this shot is an AMBUSH: more aim and crit. " : "") + "Click a hostile to FIRE, for 1 action. ")
                 + $"After a shot, move behind cover with the other action; {SecondShot}. From a side where a hostile has no cover it is FLANKED: easier to hit, and hurt worse.",
@@ -122,7 +122,7 @@ public partial class Game
             Text = g => "Low blocks take 20 off their aim, high ones 40, but only from the side they stand on. Point at a tile: SHIELDS on its edges show the cover it gives. End a move BESIDE a block.",
             When = g => true, Done = g => g.AnySoldierBesideCover() },
         new() { Code = "FLANK", Patience = 4,
-            Text = g => g.SquadConcealed ? "Two targets hide behind the two high blocks in the middle, and the blocks shield them from your side. They have not seen you. Walk a soldier round the north or the south end, until one stands there without cover: that is a FLANK."
+            Text = g => g.SquadConcealed ? "Two targets hide behind the two high blocks in the middle, and the blocks shield them from your side. They have not seen you. Walk a soldier round the north or the south end until no block stands between you and one of them: that is a FLANK."
                 : "A hostile behind a block is hard to hit from the front. Go round it: from a side where it has no cover it is FLANKED, easier to hit and hurt worse.",
             When = g => true, Done = g => g.AnySoldierHasFlankingShot() },
         new() { Code = "FIRE", Patience = 3, Verb = "shoot", First = true,
@@ -137,7 +137,7 @@ public partial class Game
             When = g => g.Players.Any(p => p.Alive && g.CanAbility(p)), Done = g => g._tutAbility },
         new() { Code = "OVERWATCH", Patience = 2, Verb = "overwatch",
             Text = g => "No shot from here? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. [2] and then a click on a tile watches only that way, with better aim. It ends their turn. Then END TURN and let them come.",
-            When = g => !g.ShotNow && !g.SquadConcealed, Done = g => g._tutOver },
+            When = g => !g.AnyShot(1) && !g.SquadConcealed, Done = g => g._tutOver },
         new() { Code = "CLEAR",
             Text = g => "That is the loop: cover, flank, fire, watch. Clear the field to end the drill. [K] opens the FIELD MANUAL at any time.",
             When = g => Enumerable.Range(0, 7).All(g.Knows), Done = g => true },
@@ -205,8 +205,10 @@ public partial class Game
         return next;
     }
 
-    /// Somebody could fire at a hostile in the picture, with a chance worth telling a beginner of.
-    bool ShotNow => Players.Any(p => p.Alive && !p.IsVip && p.CanAct && !p.FiredThisTurn && Enemies.Any(e => e.Alive && Vision.Shows(e) && CanTarget(p, e) && AsFired(p, () => Combat.ComputeOdds(Grid, p, e)).HitChance >= 40));
+    /// Somebody who has not fired yet could fire at a hostile in the picture, with this chance at least.
+    bool AnyShot(int hit, Unit by = null) => Players.Any(p => (by == null || p == by) && p.Alive && !p.IsVip && p.CanAct && !p.FiredThisTurn && Enemies.Any(e => e.Alive && Vision.Shows(e) && CanTarget(p, e) && AsFired(p, () => Combat.ComputeOdds(Grid, p, e)).HitChance >= hit));
+    /// With a chance worth telling a beginner of.
+    bool ShotNow => AnyShot(40);
 
     // ── the bar ──
     // While nobody has seen the squad and the lesson about FIRE would be of no use, it carries OVERWATCH alone. From then on every verb can be the right one, and all are there.

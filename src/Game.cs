@@ -679,14 +679,14 @@ public partial class Game
             Text = "RELOAD [R]: that soldier's clip is DRY - it cannot fire or set overwatch until it reloads, and reloading costs an action. Reload behind cover on a quiet turn, not in the open mid-firefight.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Ammo <= 0) },
         new FieldTip { Bit = 3, Prio = 3, Code = "FRAG",
-            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. One a mission: spend it on a dug-in pod, not a straggler.",
+            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. One a mission: spend it on a dug-in group, not a straggler.",
             When = g => Soldiers(g).Any(p => p.Grenades > 0 && p.CanAct && !p.FiredThisTurn && g.Enemies.Any(e =>
                         e.Alive && e.Active && Vision.Shows(e) && g.CanGrenade(p, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
         new FieldTip { Bit = 4, Prio = 4, Code = "HUNKER",
             Text = "HUNKER [3]: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
-            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.ActionsLeft > 0 && !g.SoldierBesideCover(p)
-                        && g.Enemies.Any(e => e.Alive && e.Active && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y))) },
+            When = g => g.Selected is { Alive: true, Downed: false, IsVip: false, CanAct: true } p && !g.SoldierBesideCover(p) && !g.AnyShot(40, p)      // of the soldier in hand, and with nothing better to do
+                        && g.Enemies.Any(e => e.Alive && e.Active && e.Routed <= 0 && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y)) },
         new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
             Text = "GRAPPLE [5]: a hostile is within your ASSAULT's reach. Beside them, it is shoved a tile back; two tiles off, it is hauled a tile in. Either way it loses its overwatch, and often its cover. 1 action, and it does not end the turn.",
             When = g => Soldiers(g).Any(p => p.Ability == AbilityKind.Grapple && g.HasGrappleTarget(p)) },

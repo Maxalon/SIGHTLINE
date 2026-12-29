@@ -6587,7 +6587,8 @@ public partial class Game
             // HUNKER: a soldier in the open, seen by a live foe, with an action in hand
             pa.X = 12; pa.Y = 2; pa.SyncPos(); pa.ActionsLeft = 2;
             pb.X = 12; pb.Y = 3; pb.SyncPos();
-            if (!Fires("HUNKER")) fails.Add("tipUnreachable:HUNKER");
+            tg.Selected = pa; if (Fires("HUNKER")) fails.Add("tipHunkerWithAShot"); pa.FiredThisTurn = true;
+            if (!Fires("HUNKER")) fails.Add("tipUnreachable:HUNKER"); pa.FiredThisTurn = false;
             // GRAPPLE: step an assault with the verb beside a hostile
             pa.Cls = "ASSAULT"; pa.Rank = 1;
             pa.X = 12; pa.Y = 3; pa.SyncPos(); pb.X = 2; pb.Y = 6; pb.SyncPos();

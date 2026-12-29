@@ -1500,6 +1500,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int nw = (int)Cfg.Measure(u.Name, 20, 1f).X;
         Cfg.Text(u.Cls, new Vector2(x + 20 + nw, y + 15), 12, 1f, u.IsVip ? Pal.VipGold : Pal.Friend);
         string rank = u.IsVip ? "ASSET" : u.RankName;
+        if (Cfg.Measure(rank, 12, 1f).X + Cfg.Measure(u.Cls, 12, 1f).X + nw + 20 > 250 - 14 - 8) rank = Run.RankShort[Util.Clamp(u.Rank, 0, Run.RankShort.Length - 1)];      // SHARPSHOOTER ran into SQUADDIE
         Cfg.Text(rank, new Vector2(x + 250 - (int)Cfg.Measure(rank, 12, 1f).X - 14, y + 13), 12, 1f, u.IsVip ? Pal.VipGold : Pal.Accent);
 
         // hp bar
@@ -1807,7 +1808,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Old("focusow", "FOCUS", "F", watch); Old("brace", "BRACE", "B", watch);
             Old("shove", "SHOVE", "8", g.CanShove(u)); Old("drag", "DRAG", "7", g.CanDrag(u)); Old("vault", "VAULT", "9", g.CanVault(u));
             // The way out of the staged onboarding bar is always there while the staging is.
-            Offer(g.OnboardingActive, true, "showall", g.ShowAllVerbs ? "ALL VERBS" : "SHOW ALL", "ALL VERBS", "V", Pal.PanelBd);
+            Offer(g.VerbStagingActive || g.OnboardingActive && g.ShowAllVerbs, true, "showall", g.ShowAllVerbs ? "ALL VERBS" : "SHOW ALL", "ALL VERBS", "V", Pal.PanelBd);
         }
 
         ActionButtons = btns.ToArray();
@@ -2814,7 +2815,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         (string txt, Color col) state =
               d.Routed > 0                        ? (g.RoutLine(d), Pal.Suspect)
             : g.EnemyIsSearching(d)               ? ("SEARCHING — has lost sight of the squad", Pal.Suspect)
-            : g.PodWavering(d)                    ? ("WAVERING — one more kill breaks its pod", Pal.Suspect)
+            : g.PodWavering(d)                    ? ("WAVERING — one more kill breaks its group", Pal.Suspect)
             : d.Alert == AlertLevel.Alert         ? ("ALERT — knows the squad is here", Pal.Foe)
             : d.Alert == AlertLevel.Suspicious    ? ("SUSPICIOUS — moving to investigate", Pal.Suspect)
             : g.DormantDoing(d) != null           ? (g.DormantDoing(d), Pal.TxtDim)
@@ -4814,7 +4815,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string whose = lines ? Specialist.DoctrineCard(run, UpIds.Of(boon)) : null;
             DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, Specialist.Rises(whose) ? Pal.Good : whose?.StartsWith(Specialist.NoStep) == true ? Pal.TxtDim : Pal.Friend);
             var with = Synergy.WorksWith(run, UpIds.Of(boon)); string helps = with == null ? Specialist.Helps(run, UpIds.Of(boon)) : null;
-            DrawWorksWith(with ?? helps, r.X + 18, BoonOfferBodyW, foot - (lines ? WorksRows * WorksRow : 0), false, helps?.StartsWith("STILL") == true ? Pal.Good : null);
+            DrawWorksWith(with ?? (lines ? helps : helps?.Replace("STILL ", "")), r.X + 18, BoonOfferBodyW, foot - (lines ? WorksRows * WorksRow : 0), false, helps?.StartsWith("STILL") == true ? Pal.Good : null);
             Cfg.Text(r.Equals(PickedCard) ? TakeIt : "[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover || r.Equals(PickedCard) ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
         }
