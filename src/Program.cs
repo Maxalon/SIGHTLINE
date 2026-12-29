@@ -261,7 +261,6 @@ public static class Program
         // SIGHTLINE_BOSSHOLD=0: a mid-boss does not hold at half and shoots nobody in the squad's turn (src/Game.BossHold.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSHOLD") == "0") Bosses.Hold = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSOPENS") == "0") Bosses.Opens = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSSHELL") == "1") Bosses.Shell = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOTTELLS") == "0") Game.ShotTells = false;      // a boss hit from out of earshot does not know from where (src/Game.EnemyKnowledge.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FLOORMARCH") == "0") Ai.FloorMarch = false;     // a boss on the way to another floor digs in behind the first full cover (src/Ai.Doctrine.cs)
         // SIGHTLINE_RETURNFIRE=0: a pod can be shot down before it has fired. Or the first mission in which it answers (src/Game.ReturnFire.cs).

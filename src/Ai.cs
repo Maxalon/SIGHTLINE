@@ -594,7 +594,7 @@ public static partial class Ai
             // conditional). The cluster gate makes SPREAD OUT the counter-verb, and on non-shelling
             // turns the boss fights its real ELITE turn (move/Lmg/frag) instead of standing
             // statically at the board edge. Rank-and-file keeps its hits>=1 gate exactly.
-            int need = e.Cls == "BOMBARD" || Bosses.Opening(e) ? 1 : 2;
+            int need = e.Cls == "BOMBARD" || g.BossOpens && Bosses.Opening(e) ? 1 : 2;
             if (hits >= need)
             {
                 var sp = new EnemyPlan { SiegeCharge = (bx, by) };   // no move, no shot — the charge is the action

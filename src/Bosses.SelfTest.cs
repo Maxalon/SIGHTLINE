@@ -126,6 +126,7 @@ public partial class Game
                 Duel(); boss.HasSiege = true; boss.Pinned = 1; Hit(28); Is(boss.ChargeTurns == 0, "F:it calls a strike while pinned");
                 Duel(); boss.HasShieldArc = true; boss.ShieldDx = 1; boss.ShieldDy = 0; Hit(28); Is(boss.ShieldDx == -1, "F:a BULWARK that holds keeps its back to them");
                 Duel(); boss.HasSiege = true; Is(g.BodyLine(boss).Contains("calls a strike") && Bosses.Opening(boss), "F:the WARDEN's card, or its opening"); boss.ChargeX = 4; Is(!Bosses.Opening(boss), "F:every strike of it is an opening"); boss.ChargeX = 0; boss.IsBoss = true; Is(!Bosses.Opening(boss), "F:the finale's boss opens so too");
+                Duel(); int heat = g._run.HeatLevel; g._run.HeatLevel = Heat.Recruit; boss.HasSiege = true; Is(!g.BodyLine(boss).Contains("strike"), "F:the card promises a strike on RECRUIT"); Hit(28); Is(boss.ChargeTurns == 0 && !g.BossOpens, "F:it calls a strike on RECRUIT"); g._run.HeatLevel = heat;
                 // what is shown is what it takes: the damage row, the frag's word, CERTAIN SHOT's
                 foreach (int hp in new[] { 31, 22, 18, 16 })
                 {

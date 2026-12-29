@@ -6,7 +6,7 @@ namespace Sightline;
 ///   Nerve   it never breaks. Its pod may, and it fights on.
 ///   Hold    a mid-boss that has not fired a shot yet: what would take it to half its HP or below stops there. It rages at that moment and shoots back at
 ///           whoever did it (Game.BossHold.cs), so it happens once. The finale's boss has its ward for that.
-///   Opens   and it answers as what it is: a WARDEN calls a strike on them, a BULWARK turns its shield. A WARDEN's first strike goes at a single soldier as well.
+///   Opens   and it answers as what it is: a WARDEN calls a strike on them, a BULWARK turns its shield. A WARDEN's first strike goes at a single soldier as well. Not on RECRUIT.
 ///   Hunt    it always learns who shot it (Game.ShotAt), and on the way to another floor it does not dig in behind the first full cover (Ai.FloorMarch).
 ///   Floor   a hit of its gun, frag or strike does at least this much, whatever its target wears: armor, plating and counter-prep stop there.
 ///   Whole   and whatever was rolled. A graze is a near miss: armor stops at the floor there too, but a gun's low roll under it stays low.
@@ -16,10 +16,9 @@ public static class Bosses
     public static bool Hold = true;                 // SIGHTLINE_BOSSHOLD=0: a good squad shoots a mid-boss before it has done anything
     public static int Floor = 3;                    // SIGHTLINE_BOSSFLOOR=damage; 0: armor takes its hits down to 1
 
-    public static bool Opens = true;                // SIGHTLINE_BOSSOPENS=0: a mid-boss that holds at half answers with its gun alone, and a WARDEN shells groups only
-    public static bool Shell = false;               // SIGHTLINE_BOSSSHELL=1: once it has held, nothing hurts it until the squad's next turn
+    public static bool Opens = true;                // SIGHTLINE_BOSSOPENS=0: a mid-boss that holds at half answers with its gun alone, and a WARDEN shells groups only. RECRUIT is always so (Game.BossOpens)
     /// Its first strike goes at a single soldier too. No strike has been called while its aim is still where it was made, on the corner of the board.
-    public static bool Opening(Unit u) => Opens && Is(u) && !u.IsBoss && !u.HasFired && u.ChargeX == 0 && u.ChargeY == 0;
+    public static bool Opening(Unit u) => Is(u) && !u.IsBoss && !u.HasFired && u.ChargeX == 0 && u.ChargeY == 0;
 
     public static bool Whole = true;                // SIGHTLINE_BOSSLEAST=0: a low roll of its gun stays below the floor, on a hit too
 
@@ -60,7 +59,7 @@ public static class Bosses
     public static int Least(Unit a, int raw, bool graze = false) => Floor > 0 && Is(a) ? Whole && !graze ? Floor : Math.Max(1, Math.Min(raw, Floor)) : 1;
     static string Hits => Whole ? $"its hits do at least {Floor}, whatever you wear; a graze can do less" : $"armor cannot take its hits below {Floor}";
     /// What it is, for the card under the pointer. Null for everybody else.
-    public static string Line(Unit u) => Holds(u) ? $"Until it has fired, one hit cannot take it below {Mark(u)} HP: it stops there, rages{(Opens && u.HasSiege ? ", shoots back and calls a strike on whoever did it" : Opens && u.HasShieldArc ? ", shoots back and turns its shield to them" : " and shoots back at once")}, unless pinned or dazed. " + Plain(u) : Plain(u);
+    public static string Line(Unit u, bool opens = false) => Holds(u) ? $"Until it has fired, one hit cannot take it below {Mark(u)} HP: it stops there, rages{(opens && u.HasSiege ? ", shoots back and calls a strike on whoever did it" : opens && u.HasShieldArc ? ", shoots back and turns its shield to them" : " and shoots back at once")}, unless pinned or dazed. " + Plain(u) : Plain(u);
     static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
     {
         (true, true) => $"It never breaks; {Hits}",

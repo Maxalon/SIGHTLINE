@@ -7718,7 +7718,7 @@ public partial class Game
     {
         SayHeldFire();
         foreach (var e in Enemies) if (e.Answer == AnswerKind.Nest && e.Alive && e.Active) TakeLock(e);
-        FtOwnTurn(); KtOpen(); _braced = null;
+        FtOwnTurn(); KtOpen();
         _turnCount++;
         RunTurns++;      // W9: run-scoped, never reset by SetupMission — see the field
         Phase = Phase.PlayerTurn;

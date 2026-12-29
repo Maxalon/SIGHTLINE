@@ -31,7 +31,7 @@ public partial class Game
     bool _shell;             // it is back, until the player's next turn
     public bool WardIsBack => _shell;
     static string WardBackLine => WardBack > 0 ? $" Its ward comes back {(WardBack == 1 ? "once" : WardBack == 2 ? "twice" : WardBack + " times")} on the way down, for a round." : "";
-    public bool Warded(Unit u) => u != null && (u == _braced || (RelayStage || _shell) && u == Hvt);
+    public bool Warded(Unit u) => u != null && (RelayStage || _shell) && u == Hvt;
 
     /// What `dmg` really takes from this unit, and the ward coming back when it reaches the next mark.
     internal int WardHolds(Unit u, int dmg)
