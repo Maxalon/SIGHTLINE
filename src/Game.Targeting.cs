@@ -59,7 +59,7 @@ public partial class Game
     /// Drop every aim and targeting state. The one reset.
     public void ClearModes()
     {
-        AimMode = false; SnapShot = false;
+        AimMode = false; SnapShot = false; _callArmed = 0;
         Arming = null; TgtUnit = null; TgtOk = false;
     }
 
@@ -80,6 +80,8 @@ public partial class Game
         ClearModes();
         Arming = v;
         AimVerbAt(HoverX, HoverY, HoverValid);
+        // nothing on the board changes at the first press, and the line over the bar is easily missed
+        if (v.At == Aimed.Self) Fx.PopText(u.Pos + new System.Numerics.Vector2(0, -34), $"[{(v.Slot == "capstone" ? 8 : 7)}] AGAIN TO DO IT", Pal.Accent, 18f);
     }
 
     /// [4] and [6]: whatever the soldier carries in that utility slot.
@@ -226,6 +228,11 @@ public partial class Game
         }
     }
 
+    /// A throw is the turn's attack: said while it is in hand, to whoever would have had a shot left after it.
+    public string ThrowCost() => ThrowIsAction && Selected is { ActionsLeft: > 1, RunGun: false } u && (Armed("grenade") || Armed("item") && IsAttack(u.Item)) ? "THE THROW IS THIS TURN'S ATTACK: NO SHOT AFTER IT, OVERWATCH STILL WORKS" : null;
+    /// What a second press of its key would do, for the button of the verb in hand. Null: it has to be pointed at something.
+    public static string AgainLabel(TargetVerb v) => v?.At == Aimed.Self ? "CONFIRM?" : v?.Id == "watch" ? "ALL ROUND?" : null;
+
     /// Who hears it, while that is still a choice: nobody has fired this turn, or the squad is not seen yet.
     string LoudNote() => SquadConcealed ? " LOUD: it gives the squad away." : PatrolsLive && _loudSaid != _turnCount && (_loud.turn != _turnCount || _loud.quiet) ? " LOUD: patrols near it come to look." : "";
     string FragHint()
@@ -294,7 +301,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.PinTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssuePin(u, g.SeenUnitAt(x, y)),
             Radius = (g, u) => 1 + Upgrades.Sum(u, Stat.PinRadius),
-            Hint = (g, u) => "SUPPRESSING FIRE: click a foe in sight",
+            Hint = (g, u) => "SUPPRESSING FIRE: click a foe in sight. Ends the turn.",
         },
         new()
         {

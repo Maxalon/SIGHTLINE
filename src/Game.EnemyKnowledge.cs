@@ -308,7 +308,9 @@ public partial class Game
             var hunting = seen.Where(e => e.Active).ToList();
             if (AiFog && hunting.Count > 0 && _minds.TryGetValue(pod.Key, out var m) && !m.Contact && m.LastKnown is { } at
                 && (m.Seen.Count > 0 || !HoldLive && m.Searched == 0))
-                yield return (at.x, at.y, false, hunting);
+            {
+                var go = hunting.Where(e => e.Mobility > 0).ToList(); if (go.Count > 0) yield return (at.x, at.y, false, go);      // a turret stays where it is
+            }
             else if (hunting.Count == 0 && PatrolsLive && _beats.TryGetValue(pod.Key, out var b) && b.Noise is { } n)
                 yield return (n.x, n.y, true, seen);
         }

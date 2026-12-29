@@ -261,10 +261,12 @@ public static partial class View3D
 
     static bool StairOf(Game g, int x, int y) => g.SiteAt(x, y) is { } b && b.OnStair(x, y);
 
-    /// What burns on the way that is drawn, as far as the squad has scanned it. Null: nothing does.
+    /// What burns on the way that is drawn, as far as the squad has scanned it. Null: nothing does. PYROMANIACS never catch fire, but every hot tile sears.
     public static string HotWay(Game g)
     {
         bool On(Func<int, int, bool> hot) => g.PathPreview.Any(t => Vision.At(t.x, t.y) != Vision.Unseen && hot(t.x, t.y));
+        if (Combat.HasRunBoon(Boon.Pyromaniacs) && g.PathPreview.Count(t => Vision.At(t.x, t.y) != Vision.Unseen && (g.Grid.IsVent(t.x, t.y) || g.Grid.IsFire(t.x, t.y))) is > 0 and var hot)
+            return $"THROUGH {(On(g.Grid.IsVent) ? "A VENT" : "FIRE")}: -{hot * Unit.BurnDamage} HP";
         return On(g.Grid.IsVent) ? "THROUGH A VENT: IT BURNS" : On(g.Grid.IsFire) ? "THROUGH FIRE: IT BURNS" : null;
     }
 

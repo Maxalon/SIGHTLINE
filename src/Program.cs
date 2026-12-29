@@ -2450,7 +2450,7 @@ public static class Program
                      || Environment.GetEnvironmentVariable("SIGHTLINE_SETTINGS") == "1")) game.Paused = true;
         // Review round 1: SIGHTLINE_QUITARMED=1 photographs the card with QUIT ARMED — the phase- and
         // mode-true warning sentence under the plate — in whichever home the shot is staged in.
-        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_QUITARMED") == "1") game.QuitArmed = true;
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_QUITARMED") is { } armed) { game.QuitArmed = armed == "1"; game.AbandonArmed = armed == "abandon"; }
         // W5 ON-RAMP (shot + the hand-run autoplay smoke test): SIGHTLINE_ANIMSPEED=<x> names the
         // playback multiplier and SIGHTLINE_LONGMOVE=1 stages a multi-tile walk to film. Autoplay is
         // included so the smoke test can be re-run AT the fastest setting (the pace change alters

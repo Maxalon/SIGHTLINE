@@ -52,7 +52,15 @@ public partial class Game
             other.Ups.Add(kill[3]); Must(Specialist.Level(other) == 2, $"four own under four doctrines: {Where()}"); other.Ups.Remove(kill[3]);
             Doc(1); Must(Specialist.Of(other, run.Doctrines).Count == 4, $"three own and one doctrine: {Where()}");
             var worn = u.Ups.ToList(); u.Ups.Clear(); other.Ups.Clear(); other.Ups.Add(kill[0]);
-            Must(Specialist.DoctrineCard(run, docs[^1])?.StartsWith("NOBODY GAINS YET") == true, $"a doctrine too many says '{Specialist.DoctrineCard(run, docs[^1])}'");
+            Must(Specialist.DoctrineCard(run, docs[^1])?.StartsWith(Specialist.NoStep) == true, $"a doctrine too many says '{Specialist.DoctrineCard(run, docs[^1])}'");
+            Must(Specialist.Helps(run, docs[^1])?.StartsWith("STILL HELPS THE WHOLE SQUAD") == true, $"a doctrine that is no step and helps everybody says '{Specialist.Helps(run, docs[^1])}'");
+            {
+                var rank = run.Squad.Select(s => (s, s.Rank, Gear: s.UtilGear.ToArray())).ToList(); var ups = run.Squad.Select(s => s.Ups.ToList()).ToList(); var docsWere = run.Doctrines.ToList(); run.Doctrines.Clear();
+                foreach (var s in run.Squad) { s.Ups.Clear(); s.Rank = 0; s.UtilGear[0] = s.UtilGear[1] = UpId.None; }
+                string none = Specialist.Helps(run, UpId.FieldStores), brace = Specialist.Helps(run, UpId.ShockDoctrine); u.Rank = 2; string one = Specialist.Helps(run, UpId.FieldStores);
+                Must(none?.StartsWith("NOBODY CARRIES") == true && brace == "NOBODY HAS BRACE YET" && one == $"STILL HELPS {u.Name}", $"whom it helps: '{none}', '{brace}', with a smoke in {u.Name}'s pocket '{one}'");
+                for (int i = 0; i < rank.Count; i++) { rank[i].s.Rank = rank[i].Rank; rank[i].Gear.CopyTo(rank[i].s.UtilGear, 0); rank[i].s.Ups.Clear(); rank[i].s.Ups.AddRange(ups[i]); } run.Doctrines.AddRange(docsWere);
+            }
             Must(Specialist.Rule.Contains("at most half") && Specialist.Short.Contains("at most half"), "the manual or the card does not say how much a doctrine counts");
             u.Ups.AddRange(worn); other.Ups.Clear(); other.Ups.AddRange(had); run.Doctrines.Clear(); run.Doctrines.Add(doc); Combat.RefreshRunBoons(run.ActiveBoons);
 

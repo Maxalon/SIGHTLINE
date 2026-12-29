@@ -22183,3 +22183,20 @@ as mission 3 (13 turns), both won; a RESCUE as mission 6 with rookies was droppe
 - What stopped a march gets brackets and CONTACT, or an arrow.
 
 Left: labels of off-view arrows may lie near a unit; after a pan by hand a soldier can stay half under the bar until the next pick. Shown on staged boards, not in the player's own saves.
+
+## TEXTS THAT STAY TRUE (2026-12-29)
+
+- **The dead are not spoken of as alive:** the march note, a dead PORTER's wire and the advice against sniper, shield, gun and medic pods go once the squad SAW them die. A death nobody saw
+  is told by no text (the medic line did).
+- **COUNTER-PREP in the briefing:** what the faction does is told as this squad meets it (Syndicate: no shooting over low cover; Wardens: no long-range aim; Legion: 1 damage less a hit).
+- **A doctrine's card** said NOBODY GAINS YET when it only counted line pieces. Now NO SPECIALIST STEP, and whom the doctrine helps all the same.
+- **Said beforehand:** a throw is the turn's attack (no shot after it, overwatch still works); PYROMANIACS lose HP on hot tiles though they never burn; DIG IN, PIN and FINAL FIRE end the turn;
+  who can hack, from where, and why [H] does nothing.
+- **Asked twice:** ABANDON RUN, CALL EVAC when somebody would die, an event that gives a soldier away. A verb that wants a second press says so over the soldier.
+- **THE REST SET OUT AS THIS TURN ENDS** stands in the top bar all turn, its banner 4 s. Not how many nor from where: the squad cannot know.
+
+**Between two missions** (autopilot, heat 0, 60 campaigns, 400 breaks; clicks reckoned): 4.1 screens and 5 clicks after mission 1, 6.4 to 8.3 screens and 10 to 13.5 clicks after the
+others, 15 screens at most. Every one is a real choice. Next: one PROMOTIONS screen, the squad in a row on top, one soldier's cards below, one click a card, changeable until TAKE ALL; the
+doctrine apart. After mission 2 that is 4 to 5 screens instead of 7. A pick redeals later offers (`RefreshOffers`), so they must be fixed as the screen opens.
+
+Open: how to climb when a soldier covers the ladder's label; TOO FAR THIS TURN under a stair behind a wall; no mark on the side HOSTILE INBOUND come from; HUNKER by a slip of the hand.

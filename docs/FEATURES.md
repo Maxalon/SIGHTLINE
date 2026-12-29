@@ -1312,3 +1312,5 @@ photographed.
 - **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
 - **Words, log and camera keep everybody findable** (`View3D.Words.cs`, `View3D.Clear.cs`, `Hud.PlaceLog`): a word never stands nearer to another unit than to its own unless a thread leads
   back; the log folds or lifts off a unit; one slide shows the soldier in hand, the target, a march's contact, a shot at the squad; SHOT FROM marks an unseen gun.
+- **Asked twice, and said beforehand:** ABANDON RUN, a CALL EVAC that leaves somebody to die and an event that gives a soldier away want a second click; a verb in hand says what it costs the
+  turn; the objective's sign says who can work it (`Game.Refusals.cs` `WorkNote`, `WhyNoHack`); briefings know the squad's COUNTER-PREP and doctrines.

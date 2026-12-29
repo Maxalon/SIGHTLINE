@@ -36,7 +36,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       Left: two of 179 boards with a floor deal other hostile classes than without
       (same count, untraced); no picture yet of an enemy turn between floors; enemies hold high ground nearly twice as
       often as the squad; greedy wins less when the main place is a roof; level-3 hills are busy.
-- [ ] 6b. **WHAT THE HAND-PLAYED CAMPAIGN FOUND** (DEVLOG "A CAMPAIGN WITHOUT THE WATCH, BY HAND"). Labels, log and camera are mended. Being built: wave44-rules, wave44-texts.
+- [ ] 6b. **WHAT THE HAND-PLAYED CAMPAIGN FOUND** (DEVLOG "A CAMPAIGN WITHOUT THE WATCH, BY HAND"). Labels, log, camera and texts are mended. Being built: wave44-rules.
+      **One PROMOTIONS screen** (measured: 4 to 8 card screens and 5 to 13 clicks between two missions; sketch in DEVLOG "TEXTS THAT STAY TRUE").
       After them: is KILL too strong, and why are missions 5 to 7 soft and mid-bosses dead in two turns; the empty lower floors of a tall
       tower; missions 8 to 10 by hand.
 - [ ] 7. **RE-BASELINE, THEN ACTS.**
