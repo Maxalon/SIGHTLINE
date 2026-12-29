@@ -439,7 +439,7 @@ public static partial class Audio
         // `turn_enemy` sits at UI loudness but on the SFX bus for the same reason: whose turn it
         // is is not chrome.
         "heal" or "smoke" or "turn_enemy" => "world",   // THE BEAT / THE CUE MAP: SFX bus, UI-level loudness
-        "st_kill" or "st_lastkill" or "st_victory" or "st_lose" or "st_squadwipe"
+        "st_kill" or "st_lastkill" or "st_victory" or "st_lose" or "st_squadwipe" or "st_release" or "st_signal"
             or "win" or "lose" => "stinger",
         _ => "ui",                                  // select/move/reload/hunker/over/turn/ability/tick/ui_ok/ui_no
     };

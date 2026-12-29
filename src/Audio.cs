@@ -563,6 +563,22 @@ public static partial class Audio
             Tone(b, 262, 0.55f, 0.65f, Wv.Sine, 0.15f, atk: 0.03f, dec: 2.6f);   // C (minor third)
             Tone(b, 165, 0.55f, 0.65f, Wv.Sine, 0.18f, atk: 0.03f, dec: 2.6f);   // E below
         });
+        // RELEASE: a boss is dead and the jamming lets go. The hum that lay over the field sinks away, and an open fifth comes up out of it.
+        Reg("st_release", 1.60f, -9f, b => {
+            Tone(b, 164, 0, 0.55f, Wv.Saw, 0.26f, slideTo: 41, atk: 0.01f, dec: 1.4f, tilt: 900f);
+            Tone(b, 82, 0, 0.60f, Wv.Sine, 0.34f, slideTo: 41, atk: 0.01f, dec: 1.2f);
+            Noise(b, 0.10f, 0.80f, 0.12f, fc: 2600, poles: 3, bodyHz: 900, bodyQ: 0.9f, bodyMix: 0.8f);
+            Tone(b, 262, 0.45f, 1.05f, Wv.Sine, 0.22f, atk: 0.25f, dec: 1.8f);
+            Tone(b, 392, 0.55f, 0.95f, Wv.Sine, 0.20f, atk: 0.25f, dec: 1.8f);
+            Tone(b, 784, 0.70f, 0.80f, Wv.Sine, 0.08f, atk: 0.25f, dec: 2.0f);
+        });
+        // SIGNAL: nobody is left who scans. The carrier tone slips, breaks up in static, and one thin line of it dies away.
+        Reg("st_signal", 1.70f, -8.5f, b => {
+            Tone(b, 440, 0, 0.70f, Wv.Tri, 0.26f, slideTo: 196, atk: 0.01f, dec: 1.0f, tilt: 2200f);
+            Noise(b, 0.25f, 0.65f, 0.22f, fc: 1500, poles: 3, bodyHz: 520, bodyQ: 1.1f, bodyMix: 1.0f);
+            Tone(b, 98, 0.10f, 1.00f, Wv.Sine, 0.30f, slideTo: 55, atk: 0.03f, dec: 1.5f);
+            Tone(b, 988, 0.80f, 0.80f, Wv.Sine, 0.07f, atk: 0.05f, dec: 2.2f);
+        });
         // SQUADWIPE: the run-ending gut-punch — a low ominous drop + noise wash + a dissonant
         // low tritone so it reads as final/wrong.
         Reg("st_squadwipe", 1.05f, -7.5f, b => {
@@ -1190,7 +1206,7 @@ public static partial class Audio
                     return $"AUDIOTEST: FAIL weapon {k} -> missing recipe '{id}'";
             }
             // every stinger name must resolve to a registered recipe
-            string[] stingers = { "st_kill", "st_lastkill", "st_victory", "st_lose", "st_squadwipe" };
+            string[] stingers = { "st_kill", "st_lastkill", "st_victory", "st_lose", "st_squadwipe", "st_release", "st_signal" };
             foreach (var s in stingers)
                 if (!_recipes.ContainsKey(s)) return $"AUDIOTEST: FAIL missing stinger recipe '{s}'";
 
@@ -1273,7 +1289,7 @@ public static partial class Audio
         "v_breach","v_rungun","v_flush","v_shadow","v_pierce","v_lane","v_sweep","v_digin","v_surge","v_scan","v_fury","v_scythe","v_certain","v_finalfire","v_triage",                              // second verbs and capstones
         "ability","tick","ui_ok","ui_no",                    // THE CUE MAP: verbs, progress, the shop
 
-        "st_kill","st_lastkill","st_victory","st_lose","st_squadwipe",
+        "st_kill","st_lastkill","st_victory","st_lose","st_squadwipe","st_release","st_signal",
     };
     const long MaxSfxBytes   = 400 * 1024;    // keep the repo lean — reject an oversized SFX drop-in
     const long MaxMusicBytes = 4 * 1024 * 1024;
@@ -1641,7 +1657,7 @@ public static partial class Audio
         ("THREAT",   new[] { "alert", "alarm", "ambush", "turn_enemy" }),   // THE CUE MAP: the opponent's tells
         ("UI",       new[] { "select", "move", "reload", "hunker", "ability", "tick",
                              "ui_ok", "ui_no", "turn", "win", "lose" }),
-        ("STINGERS", new[] { "st_kill", "st_lastkill", "st_victory", "st_lose", "st_squadwipe" }),
+        ("STINGERS", new[] { "st_kill", "st_lastkill", "st_victory", "st_lose", "st_squadwipe", "st_release", "st_signal" }),
     };
 
     /// The same cues, flattened — the screen's row order, and the index space its rects use.
@@ -1708,6 +1724,8 @@ public static partial class Audio
         "st_victory"  => "mission won, full resolve",
         "st_lose"     => "mission lost, settles low",
         "st_squadwipe"=> "the run-ending gut punch",
+        "st_release"  => "a boss is dead",
+        "st_signal"   => "nobody left to scan",
         _             => "",
     };
 

@@ -8,6 +8,7 @@ public partial class Game
 {
     /// Part of MARCHTEST: a squad goes up to a floor nobody has scanned. (i) The assault goes up before the sharpshooter, the medic and the captive, although they
     /// stand nearer; one in twelve is let off: in a passage one tile wide the medic at its head is not always worth a turn. SIGHTLINE_MARCHRANK=0 fails. (j) Nobody is up there alone when the turn ends if the others are a turn behind; SIGHTLINE_MARCHTOGETHER=0 fails.
+    /// (m) When the first sets foot up there somebody is one action behind; SIGHTLINE_MARCHFOOT=0 fails.
     /// (k) Nobody ends up on the ladder head without an action while others below have some; SIGHTLINE_MARCHCLEAR=0 fails.
     static (List<string> bad, string sum) MarchStairTest(Action<Game> Alone, Func<Game, (int x, int y), bool> Send, Action<Game, Action<Game>> Settle, Action<Game> Look)
     {
@@ -18,9 +19,10 @@ public partial class Game
             ("(i)", 0, new[] { 2, 4, 8, 10, 12 }, new[] { "SHARPSHOOTER", "CAPTIVE", "CORPSMAN", "GUNNER", "ASSAULT" }),
             ("(j)", 0, new[] { 6, 26, 30, 32, 34 }, new[] { "ASSAULT", "GUNNER", "SHARPSHOOTER", "RANGER", "CORPSMAN" }),
             ("(k)", 0, new[] { 0, 2, 4, 4, 6 }, new[] { "RANGER", "RANGER", "ASSAULT", "ASSAULT", "ASSAULT" }),       // counted from where the first of them just gets onto the head, and the others are faster
+            ("(m)", 0, new[] { 2, 14, 16, 18, 20 }, new[] { "RANGER", "GUNNER", "ASSAULT", "SHARPSHOOTER", "CORPSMAN" }),
         })
         {
-            int tried = 0, wrong = 0, alone = 0, corks = 0, turns = 0, late = 0; string log = "";
+            int bare = 0, tried = 0, wrong = 0, alone = 0, corks = 0, turns = 0, late = 0; string log = "";
             for (int seed = 0; seed < 12; seed++)
             {
                 Storeys.Tower = 4; var g = StageBoard(7400 + seed, 6, Objective.Steal); while (g._run.Squad.Count < 5) g._run.Squad.Add(Mission.MakeRecruit());
@@ -42,7 +44,11 @@ public partial class Game
                 bool over = false;
                 void Watch(Game h)
                 {
-                    if (first < 0 && sq.FindIndex(u => Up(u) > floor) is >= 0 and var i) first = i;
+                    if (first < 0 && sq.FindIndex(u => Up(u) > floor) is >= 0 and var i)
+                    {
+                        first = i;      // a contact would stop the march now: who can be with them for one action?
+                        if (!sq.Any(q => q != sq[i] && q.CanAct && g.Grid.CostMap(q.X, q.Y, null, out _, q.MoveBudget, CanTraverse(q))[way.x, way.y] > 0)) bare++;
+                    }
                     if (h.Phase != Phase.PlayerTurn) { if (!over) Turn(); over = true; } else { if (h._turnCount != last && !over) Turn(); if (h._turnCount != last) { last = h._turnCount; over = false; } }
                 }
                 for (int guard = 0; guard < 10 && g.Phase == Phase.PlayerTurn && sq.Any(u => Up(u) == floor); guard++)
@@ -55,9 +61,10 @@ public partial class Game
                 if (first >= 0 && g.Rank(sq[first]) > 1) wrong++; if (wasAlone) alone++; if (cork) corks++;
                 log += $" {seed}:{(first < 0 ? "nobody" : cls[first][..3])}{(wasAlone ? " alone" : "")}{(cork ? " cork" : "")} {n}";
             }
-            sum += $"; {leg} {tried} stairs: {wrong} the wrong one first, {alone} alone, {corks} on the head, {turns} turns, {late} at most";
+            sum += $"; {leg} {tried} stairs: {wrong} the wrong one first, {alone} alone, {corks} on the head, {bare} first up with nobody near, {turns} turns, {late} at most";
             if (tried < 6) bad.Add($"{leg} only {tried} stairs tried"); if (leg == "(i)" && wrong > 1) bad.Add($"(i) {wrong} of {tried}: sharpshooter, medic or captive first up;{log}");
-            if (leg == "(j)" && alone > 0) bad.Add($"(j) {alone} of {tried}: one of them alone up there;{log}"); if (leg == "(k)" && corks > 0) bad.Add($"(k) {corks} of {tried}: somebody spent on the ladder head;{log}");
+            if (leg == "(j)" && alone > 0) bad.Add($"(j) {alone} of {tried}: one of them alone up there;{log}"); if (leg == "(m)" && bare > 0) bad.Add($"(m) {bare} of {tried}: the first is up there and nobody is one action away;{log}");
+            if (leg == "(k)" && corks > 0) bad.Add($"(k) {corks} of {tried}: somebody spent on the ladder head;{log}");
         }
         return (bad, sum);
     }

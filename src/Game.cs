@@ -1815,10 +1815,10 @@ public partial class Game
                 return;
             }
             // confirm
-            if (DraftReady && Raylib.CheckCollisionPointRec(m, Hud.DraftConfirm)) { ConfirmDraft(); return; }
+            if (DraftReady && Raylib.CheckCollisionPointRec(m, Hud.DraftConfirm)) { AskDraft(); return; }
         }
         // keyboard: Enter deploys when the draft is complete
-        if (DraftReady && Inp.IsKeyPressed(KeyboardKey.Enter)) ConfirmDraft();
+        if (DraftReady && Inp.IsKeyPressed(KeyboardKey.Enter)) AskDraft();
         // W5-FIX (review blocker 2): [R] re-rolls the pool. RE-ROLL POOL was the one control on
         // this screen with NO keyboard route, which is why a layout that pushed it off the bottom
         // made it unreachable rather than merely awkward. R is free in this phase (the draft reads
@@ -1834,6 +1834,8 @@ public partial class Game
     /// pick time (picks toggle freely, and the BACK button must always leave the bank untouched).
     /// An unaffordable CONFIRM refuses outright: nothing is charged, nothing is seated, and the
     /// picks stay intact so the player can rearrange toward what they CAN afford.
+    /// A saved campaign is gone the moment the new one starts.
+    void AskDraft() { if (NoPersist || !SaveGame.Exists || !DraftRecallAffordable || Sure("draft")) ConfirmDraft(); }
     void ConfirmDraft()
     {
         if (!NoPersist)
@@ -1889,7 +1891,7 @@ public partial class Game
         _tutPending = false;
         // FUL-12: the end-card meta payoff is per-RUN — a new mode entry must not inherit the
         // previous run's SALVAGE slab / HEAT UNLOCKED line / achievement roll.
-        EndSalvage = 0; EndReserve = 0; EndHeatUnlocked = 0; EndActOpened = 0; EndAchievements.Clear();
+        EndSalvage = 0; EndReserve = 0; EndHeatUnlocked = 0; EndActOpened = 0; EndAchievements.Clear(); EndHome = null; LastBlowBy = LastBlowOn = null;
         // Harness affordance (screenshot only, mirrors the SIGHTLINE_HEAT pattern): pre-seed the
         // cause-of-death tally, e.g. SIGHTLINE_DEATHS=SNIPER:2,GRUNT:1 — so the lose-card line can
         // be framed without playing a full losing run. Inert when unset -> plain shots byte-stable.
@@ -2988,6 +2990,7 @@ public partial class Game
 
     void EnterBarracks(string failed = null)      // failed: why the mission was lost while the run goes on (src/Game.Failed.cs)
     {
+        if (failed == null && Holds(true, () => EnterBarracks())) return;
         // APEX W2: tutorial completion fallback — the first mission ended with steps still pending
         // (e.g. the player never set overwatch), so close it out and mark it seen (NoPersist-gated
         // inside) rather than re-running the onboarding at the start of every future run.
@@ -3033,6 +3036,7 @@ public partial class Game
         foreach (var b in benched) if (!_run.Squad.Contains(b)) _run.Squad.Add(b);
         int survivors = _run.Squad.Count;
         bool finished = _run.Mission >= Run.MaxMissions;
+        if (finished) EndHome = _run.Squad.ToList();
 
         // balance telemetry: this mission was just cleared (a win). A finished run also ends here.
         if (failed == null) TeleMissionWon();
@@ -3257,6 +3261,7 @@ public partial class Game
     /// End the run as a loss and clear the checkpoint so the intro stops offering CONTINUE.
     void LoseRun(string title, string reason)
     {
+        if (Holds(false, () => LoseRun(title, reason), title)) return;
         // APEX W2: tutorial completion fallback (mirror of EnterBarracks) — a first-mission loss
         // still counts as "the onboarding ran"; don't re-show it forever. NoPersist-gated inside.
         // W11: same reached-the-FIRE-lesson gate as EnterBarracks — an early washout re-offers.
@@ -3424,7 +3429,7 @@ public partial class Game
                 _bossSighted = true;
                 _seenArchetypes.Add(e.Cls);
                 ShowBanner($"HVT SIGHTED: {e.Name}", true, Audio.CueFor(Audio.GameEvent.Contact));
-                BannerSub = Run.FinaleKitClause(Combat.MissionFaction);
+                BannerSub = Run.FinaleKitClause(Combat.MissionFaction); (_announced, _announcedPicks) = (e, _picks);
                 return;
             }
         if (MeetAnswer() || MeetWire()) return;
@@ -3435,7 +3440,7 @@ public partial class Game
             string blurb = Codex.BlurbClause(e.Cls);
             if (string.IsNullOrEmpty(blurb)) continue;   // unknown archetype: no half-empty banner
             ShowBanner($"NEW CONTACT: {Codex.Called(e)}", true, Audio.CueFor(Audio.GameEvent.Contact));
-            BannerSub = e.Cls == "ELITE" ? blurb : $"{e.Cls} — {blurb}";
+            BannerSub = e.Cls == "ELITE" ? blurb : $"{e.Cls} — {blurb}"; (_announced, _announcedPicks) = (e, _picks);
             return;
         }
     }
@@ -3675,9 +3680,9 @@ public partial class Game
             // GHOST boon: the squad moves unseen — proximity never breaks stealth (only an aggressive
             // action does), so a GHOST run can reposition right up to a foe before springing the ambush.
             if (SquadConcealed && !(_run != null && _run.HasBoon(Boon.Ghost))
-                    && Enemies.Any(e => e.Alive && e.Active
-                    && Util.TileDist(mover.X, mover.Y, e.X, e.Y) <= RevealRange))
-                BreakConcealment();
+                    && Enemies.Where(e => e.Alive && e.Active
+                    && Util.TileDist(mover.X, mover.Y, e.X, e.Y) <= RevealRange).OrderByDescending(Vision.Shows).FirstOrDefault() is { } near)
+                BreakConcealment(target: mover, seenBy: near);
             CheckPodActivation();  // reveal pods while advancing (no-op while still concealed)
             // W10 INTEL CACHE: a soldier stepping onto the cache tile banks it (any tile entry —
             // walking through collects too; the detour is the cost, not pixel-perfect stopping).
@@ -3858,6 +3863,7 @@ public partial class Game
         // W2: the anim-less fallback now reads Unit.LastDotSource (set by EnvDamage / the
         // barrel blast) so the threat ranking shows BURN/BLEED/STRIKE/BARREL instead of "?".
         Unit killer = ActiveAnim switch { ShotAnim sa => sa.A, GrenadeAnim ga => ga.Thrower, _ => null };
+        NoteBlow(d, killer);
         Stats.RecordKill(killer?.Cls ?? (string.IsNullOrEmpty(d.LastDotSource) ? "?" : d.LastDotSource),
                          killer != null ? (int)killer.Team : 1, d.Cls, (int)d.Team);
         // W10 RECLAIMER boon: a kill INSIDE a focused-overwatch cone re-arms the watcher's reaction
@@ -3966,13 +3972,13 @@ public partial class Game
         // zoom-punch); the impact freeze added above is folded into it so the shatter starts moving
         // on the very next frame. AutoPlay keeps the original 0.4 s HitStop so the harness's frame
         // counts are what they were (seed-pinned autoplay against the base tree is the gate).
-        if (IsMissionEndingKill(d))
+        if (IsMissionEndingKill(d) || !AutoPlay && Bosses.Is(d) && Vision.Shows(d))      // a named boss, whether or not the fight goes on
         {
             AddZoomPunch(0.13f);
             AddBloom(0.4f);
             Fx.AddShake(11f);
             if (AutoPlay) AddHitStop(0.4f);
-            else { HitStop = 0f; _killCam = KillCamWindow; TimeScale = KillCamScale; }
+            else { HitStop = 0f; _killCam = KillCamWindow * (!Bosses.Is(d) ? 1f : d.IsBoss ? 2.4f : 1.6f); TimeScale = KillCamScale; }
         }
 
         // purge any queued movement for the dead unit, AND any queued reaction shots aimed AT it:
@@ -4212,6 +4218,7 @@ public partial class Game
     {
         killer.Kills++;
         if (killer.Team != Team.Player || killer.IsVip) return;
+        if (_blow.On is { Team: Team.Enemy } && _blow.By == null) { _blow.By = killer; NameBlow(); }     // a blast, a fall: whoever is credited
         // FUL-10 LGD: kills count DOUBLE toward rank — a second credit, the same contract-gated
         // kill-credit family as IronVeterans' debrief bonus. Feats stay single (KillsThisTurn
         // below is untouched). Inert at Contract.None.
@@ -4616,9 +4623,9 @@ public partial class Game
     {
         switch (Phase)
         {
-            case Phase.EnemyTurn: return 1f;
+            case Phase.EnemyTurn: return Ending != null ? 0f : 1f;
             case Phase.PlayerTurn:
-                return Enemies.Any(e => e.Alive && e.Active) ? 0.5f : 0.15f;
+                return Ending != null ? 0f : Enemies.Any(e => e.Alive && e.Active) ? 0.5f : 0.15f;
             default: return 0f;   // intro / barracks / win / lose
         }
     }
@@ -4680,7 +4687,7 @@ public partial class Game
         // run behind a modal card. See `Frozen` for why they are gated here rather than moved
         // below the pause return (the HitStop return sits between, and must keep its place).
         bool frozen = Frozen;
-        if (!frozen)
+        if (!frozen && Ending == null)
         {
             UpdateTutorial(dt);
             UpdateTraining(dt);            // T1: the TRAINING OP lesson track (drill mode only)
@@ -4727,7 +4734,7 @@ public partial class Game
         if (HitStop > 0) { HitStop -= dt * AnimSpeed; return; }   // fast-forward shortens the hit-stop freeze too
 
         // pause/settings overlay + camera controls (live play only, never in autoplay)
-        if (!AutoPlay && SettingsCardPhase(Phase))
+        if (!AutoPlay && Ending == null && SettingsCardPhase(Phase))
         {
             if (Inp.IsKeyPressed(KeyboardKey.Escape) && !_cardPress) OnEscape();
             if (Paused) { HandlePauseMenu(); return; }
@@ -4753,6 +4760,7 @@ public partial class Game
             var s = Scorches[i]; s.Life -= t;
             if (s.Life <= 0) Scorches.RemoveAt(i); else Scorches[i] = s;
         }
+        if (Ending != null) { UpdateEnding(dt); return; }      // src/Game.EndMoment.cs
         UpdateBondAuras();   // bonded squadmates buff each other while adjacent
         if (BannerTimer > 0) BannerTimer -= t;
         // W11 NEW CONTACT: with the banner lane free, ID the next unseen alert archetype (one per
@@ -4781,10 +4789,13 @@ public partial class Game
             bool done = a.Update(this, t * AnimSpeed);
             if (done && _anims.Count > 0 && _anims[0] == a) _anims.RemoveAt(0);
             if (_anims.Count == 0) _actionDue = true;
+            // as the next frame would, or the move range flashes up between the last blow and its moment
+            if (EndMoments && !AutoPlay && _anims.Count == 0 && Phase == Phase.PlayerTurn) { CheckpointIfDue(); CheckEnd(); }
             return;
         }
 
         CheckpointIfDue();   // the mission snapshot (Game.MissionSave.cs)
+        if (SheetTooFresh && Phase is not (Phase.PlayerTurn or Phase.EnemyTurn)) return;        // Game.EndMoment.cs
 
         switch (Phase)
         {
@@ -4875,6 +4886,7 @@ public partial class Game
 
     void CheckEnd()
     {
+        if (Ending != null) return;
         if (Phase != Phase.PlayerTurn && Phase != Phase.EnemyTurn) return;
         if (_anims.Count > 0) return;
         // PROGRAM HORIZON W2: LAST STAND runs its own end/advance logic (wipe = run over; clearing a
@@ -4968,6 +4980,7 @@ public partial class Game
     bool TryReinforcements()
     {
         if (!SecondTryLeft) return false;
+        if (Holds(false, () => TryReinforcements(), "AGAIN")) return true;
         RtKeep(); _run.CheckpointUsed = true;
 
         // fresh emergency squad: deploy as many rookies as this mission fields (fall back to the
@@ -5369,7 +5382,8 @@ public partial class Game
     /// seen-pod wake loop below NARROWS to the target's own pod: everyone else heard nothing they
     /// can place. Non-shot breaks (proximity, grenades, hacks, barrels) pass neither and keep the
     /// full wake. CheckPodActivation's post-concealment sight rules are untouched.
-    public void BreakConcealment(Unit actor = null, Unit target = null, bool suppressed = false)
+    /// `seenBy`: nobody attacked, `target` only came too close to that one.
+    public void BreakConcealment(Unit actor = null, Unit target = null, bool suppressed = false, Unit seenBy = null)
     {
         using var _t = Truth();
         if (!SquadConcealed) return;
@@ -5378,7 +5392,14 @@ public partial class Game
         // W10 GHOST secondary: the bonus asks the squad to stay hidden through turn GhostTurns —
         // any break on an earlier turn (shot, proximity, hack: every path funnels here) blows it.
         if (Secondary == SecondaryKind.Ghost && _turnCount <= GhostTurns) SecondaryFailed = true;
-        ShowBanner("AMBUSH!", false, Audio.CueFor(Audio.GameEvent.Ambush));
+        // the banner says what happened: an attack out of hiding, a noise, or a soldier too near a hostile, who is only named when the squad sees them
+        if (seenBy != null)
+        {
+            ShowBanner("THE SQUAD IS SEEN", true, Audio.CueFor(Audio.GameEvent.Contact));
+            BannerSub = Vision.Shows(seenBy) ? $"{target.Name} came too close to {Codex.Called(seenBy)}" : "you are no longer hidden";
+        }
+        else if (actor == null && target == null) { ShowBanner("THE SQUAD IS HEARD", false, Audio.CueFor(Audio.GameEvent.Ambush)); BannerSub = "you are no longer hidden"; }
+        else ShowBanner("AMBUSH!", false, Audio.CueFor(Audio.GameEvent.Ambush));
         Fx.AddShake(4f);
         // wake every pod a soldier can currently see (each pod activates once). A SUPPRESSED shot
         // narrows the wake to the TARGET's own pod (pod-less targets fall back to the full wake —
@@ -5935,7 +5956,7 @@ public partial class Game
     /// Whose floor the picture is on: the selected soldier's, or that of the hostile that acts, if it is seen.
     public Unit FloorFocus()
     {
-        var u = Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : Selected;
+        var u = Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : Announced ?? (_picks == _notePicks ? MarchFoe : null) ?? Selected;
         return u != null && u.Alive && Vision.Shows(u) ? u : null;
     }
 
@@ -6015,6 +6036,11 @@ public partial class Game
     /// enemy's. Null when it should not move at all: the setting is off, the autopilot is playing,
     /// the player took the camera (wheel / drag, until C), or the focus is a contact nobody has
     /// (P70, `Vision.Shows`) — a camera that follows an unseen hostile gives its position away.
+    /// The one a banner is naming (NEW CONTACT, HVT SIGHTED), in the player's turn and until somebody is asked for: the picture goes there, floor and all,
+    /// and not to whoever is next in hand.
+    Unit _announced; int _announcedPicks, _notePicks = -1;
+    public Unit Announced => Phase == Phase.PlayerTurn && !AutoPlay && BannerTimer > 0f && _announced is { Alive: true } e && _announcedPicks == _picks && Vision.Shows(e) ? e : null;
+
     Unit AutoCamFocus()
     {
         if (!Display.AutoCam || AutoPlay || _autoCamManual && !_walking) return null;       // on a march it goes along: nobody can look elsewhere for anything meanwhile
@@ -6036,7 +6062,7 @@ public partial class Game
         if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
         { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
         if (!_autoCamManual || _walking) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
-        var focus = AutoCamFocus(); if (focus != null) focus = MarchFoe ?? focus;
+        var focus = AutoCamFocus(); if (focus != null) focus = Announced ?? MarchFoe ?? focus;
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
         if (AutoPlay) return;
         if (IsPlayerInteractive()) View3D.KeepClear(this, new(Selected, AimedAway(), MarchFoe, _turnCount, _picks, HoverValid && Selected != null && (HoverX, HoverY) == (Selected.X, Selected.Y)), focus != null, dt);
@@ -9038,7 +9064,7 @@ public partial class Game
 
     void HandleShopClick()
     {
-        if (Inp.IsKeyPressed(KeyboardKey.Enter)) { ProceedFromShop(); return; }
+        if (Inp.IsKeyPressed(KeyboardKey.Enter)) { if (!ShopSlots().Any(CanBuy) || Sure("shop")) ProceedFromShop(); return; }
         // [A] toggles the ARMORY sub-screen; Esc backs out of it.
         if (Inp.IsKeyPressed(KeyboardKey.A)) { ToggleArmory(); return; }
         if (ArmoryMode && Inp.IsKeyPressed(KeyboardKey.Escape))
@@ -9432,7 +9458,7 @@ public partial class Game
         if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
         var m = Inp.GetMousePosition();
         foreach (var (id, rect) in Hud.NodeBtns)
-            if (Raylib.CheckCollisionPointRec(m, rect)) { ChooseNode(id); return; }
+            if (Raylib.CheckCollisionPointRec(m, rect)) { if (Sure("node" + id)) ChooseNode(id); return; }
     }
 
     // ---------------- deployment / bench mechanic ----------------
@@ -9735,6 +9761,7 @@ public partial class Game
     {
         bool board = Phase == Phase.PlayerTurn || Phase == Phase.EnemyTurn;
         Hud.Cards.Clear(); Hud.Panels.Clear();
+        board &= Ending == null;
         if (board) View3D.DrawFloorChip(this);       // under a card that docks there
         // P33 — the camera's state chip: silent unless the camera has been moved, and only over a board. Before the
         // rest, so that the pause card and its dimming lie over it.

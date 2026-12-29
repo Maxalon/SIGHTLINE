@@ -119,8 +119,7 @@ public static partial class Hud
         if (tip != null) Cfg.Text(Clip(tip, 14, w - 60), new Vector2(x + 30, ry), 14, 1f, g.LoadoutNote != null ? Pal.Foe : Pal.Txt);
 
         ShopProceed = new Rectangle(x + w / 2 - 130, y + h - 58, 260, 44);
-        Raylib.DrawRectangleRounded(ShopProceed, 0.3f, 8, Hot(ShopProceed) ? Pal.RGBA(92, 200, 251) : Pal.Friend);
-        CenterText("PROCEED TO DEPLOYMENT", ShopProceed, 15, Pal.RGBA(3, 18, 26));
+        ProceedPlate(g);
     }
 
     /// A slot: up to two short lines, centred.

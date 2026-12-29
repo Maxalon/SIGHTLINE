@@ -81,10 +81,11 @@ public partial class Game
         {
             var m = Inp.GetMousePosition();
             foreach (var (unlock, rect) in Hud.WarRoomBuyBtns)
-                if (Raylib.CheckCollisionPointRec(m, rect)) { TryBuyUnlock(unlock); return; }
+                if (Raylib.CheckCollisionPointRec(m, rect)) { if (!CanUnlock(unlock) || Sure("buy" + unlock)) TryBuyUnlock(unlock); return; }
         }
     }
 
+    bool CanUnlock(MetaUnlock u) => !WarRoom.Unlocks.Contains((int)u) && MetaProg.UnlockHeatMet(u, WarRoom.BestHeatWon) && WarRoom.Salvage >= MetaProg.UnlockCost(u);
     /// Purchase a meta-unlock: spend salvage (persisted), grant the unlock, refresh the cache. Never
     /// under NoPersist (a screenshot never clicks); guarded anyway so a demo profile can't corrupt disk.
     void TryBuyUnlock(MetaUnlock u)

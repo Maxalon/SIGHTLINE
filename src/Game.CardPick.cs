@@ -19,6 +19,17 @@ public partial class Game
         return Inp.IsMouseButtonPressed(MouseButton.Left) && (!CardConfirm || Inp.GetTime() >= _cardsSince + CardSettles) ? Inp.GetMousePosition() : null;
     }
 
+    static string _asked; static double _askedAt;
+    /// What a slip would cost and nothing gives back asks for a second press on the same thing: a sector of the map, an unlock, a new campaign over a saved
+    /// one, Enter out of a shop with something left to buy. The button itself says so while `Asks`; four seconds later it has forgotten.
+    public static bool Asks(string what) => _asked == what && Inp.GetTime() - _askedAt is >= 0 and < 4;
+    void AskNow(string what) => (_asked, _askedAt) = (what, Inp.GetTime());
+    bool Sure(string what)
+    {
+        if (AutoPlay || !CardConfirm || Asks(what)) { _asked = null; return true; }
+        AskNow(what); Audio.Play("select"); return false;
+    }
+
     /// True: this click takes the card.
     static bool Takes(Rectangle card, Vector2 m)
     {

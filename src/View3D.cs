@@ -1404,7 +1404,7 @@ public static partial class View3D
     public static void DrawPlayable(Game g)
     {
         Raylib.ClearBackground(Pal.Bg);
-        Observe(g);
+        if (g.Ending == null) Observe(g);       // View3D.End.cs has the scan then
         _live = g;
         FollowFloor(g); Rise(g.Grid); GoInside(g);
         // Give cover that appeared since the last frame (a barricade, a wall shot down to rubble)
@@ -1423,11 +1423,17 @@ public static partial class View3D
         DrawCutAway(g.Grid);
         DrawDecalLayer(g.Grid);     // P44: the REGION half, as real ground geometry
         DrawOverlays(g);
+        DrawEndWave(g);
         DrawClouds(g);
         DrawChips(g.Grid, AllUnits(g));
         DrawVolumes(g);
         Raylib.EndMode3D();
         _objects.Clear(); _glassEdge.Clear(); _glassTile.Clear();     // staged frames draw the bare board
+        if (g.Ending != null)            // nobody is given an order any more: the bodies, the light, and what flies
+        {
+            DrawMarkers(g.Grid, AllUnits(g), cam); DrawFxLayer(g, cam);
+            _wordsHeld = false; DrawWords(g, cam); return;
+        }
         DrawSuspicions(g, cam);
         DrawWays(g, cam);
         DrawMarkers(g.Grid, AllUnits(g), cam);

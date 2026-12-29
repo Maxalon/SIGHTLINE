@@ -194,7 +194,7 @@ public partial class Game
     /// A squad wipe ends the run; clearing every hostile refills the survivors + spawns the next wave.
     void CheckEndless()
     {
-        if (AlivePlayers().Count == 0) { EndEndless(); return; }
+        if (AlivePlayers().Count == 0) { if (!Holds(false, () => EndEndless())) EndEndless(); return; }
         // wave cleared: all hostiles down and the board is idle (no anims mid-death).
         if (AliveEnemies().Count == 0 && _anims.Count == 0 && !_waveClearHandled)
         {

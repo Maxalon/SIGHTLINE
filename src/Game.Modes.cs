@@ -333,8 +333,8 @@ public partial class Game
     /// the things the drill can teach.
     void CheckTraining()
     {
-        if (AlivePlayers().Count(p => !p.IsVip) == 0) { EndTraining(false); return; }
-        if (AliveEnemies().Count == 0) EndTraining(true);
+        if (AlivePlayers().Count(p => !p.IsVip) == 0) { if (!Holds(false, CheckTraining)) EndTraining(false); return; }
+        if (AliveEnemies().Count == 0 && !Holds(true, CheckTraining)) EndTraining(true);
     }
 
     /// End the drill. No campaign side-effects of any kind; the ONLY write is the one-shot
@@ -370,46 +370,48 @@ public partial class Game
     void CheckSkirmish()
     {
         var alivePlayers = AlivePlayers();
-        if (alivePlayers.Count == 0) { EndSkirmish(false); return; }
+        if (alivePlayers.Count == 0) { LoseSkirmish(); return; }
         // APEX W2: RESCUE soft-lock (the same hole the campaign CheckEnd had): the invulnerable caged
         // captive keeps AlivePlayers() non-empty after a real wipe, and with no soldier left it can
         // never be freed — the fight would sit forever. Single-mission modes have no checkpoint
         // valve, so an abandoned cage is simply a loss.
         if (Objective == Objective.Rescue && CaptiveLocked && !alivePlayers.Any(p => !p.IsVip))
-        { EndSkirmish(false); return; }
+        { LoseSkirmish(); return; }
 
         switch (Objective)
         {
             case Objective.Eliminate:
-                if (AliveEnemies().Count == 0) EndSkirmish(true);
+                if (AliveEnemies().Count == 0) WinSkirmish();
                 break;
             case Objective.Hack:
-                if (HackProgress >= HackRequired) EndSkirmish(true);
+                if (HackProgress >= HackRequired) WinSkirmish();
                 break;
             case Objective.Sabotage:
-                if (SabotageBlown.Count >= SabotageSites.Count) EndSkirmish(true);
+                if (SabotageBlown.Count >= SabotageSites.Count) WinSkirmish();
                 break;
             case Objective.Escort:
-                if (Vip == null || !Vip.Alive) { EndSkirmish(false); return; }
-                if (EvacZone.Contains((Vip.X, Vip.Y))) EndSkirmish(true);
+                if (Vip == null || !Vip.Alive) { LoseSkirmish(); return; }
+                if (EvacZone.Contains((Vip.X, Vip.Y))) WinSkirmish();
                 break;
             case Objective.Rescue:
                 // W4 (SIGNAL) belt-and-braces (mirrors the campaign CheckEnd): a dead captive is a
                 // loss even while still caged — a caged death must never soft-lock the skirmish.
-                if (Vip == null || !Vip.Alive) { EndSkirmish(false); return; }
-                if (!CaptiveLocked && EvacZone.Contains((Vip.X, Vip.Y))) EndSkirmish(true);
+                if (Vip == null || !Vip.Alive) { LoseSkirmish(); return; }
+                if (!CaptiveLocked && EvacZone.Contains((Vip.X, Vip.Y))) WinSkirmish();
                 break;
             case Objective.Defend:
-                if (_turnCount > DefendTurns) EndSkirmish(true);
+                if (_turnCount > DefendTurns) WinSkirmish();
                 break;
             case Objective.Decapitate:
-                if (Hvt == null || !Hvt.Alive) EndSkirmish(true);
+                if (Hvt == null || !Hvt.Alive) WinSkirmish();
                 break;
             default: // Evac: every surviving soldier must stand in the extraction zone
-                if (alivePlayers.All(p => EvacZone.Contains((p.X, p.Y)))) EndSkirmish(true);
+                if (alivePlayers.All(p => EvacZone.Contains((p.X, p.Y)))) WinSkirmish();
                 break;
         }
     }
+    void WinSkirmish() { if (!Holds(true, () => EndSkirmish(true))) EndSkirmish(true); }
+    void LoseSkirmish() { if (!Holds(false, () => EndSkirmish(false), AlivePlayers().Any(p => !p.IsVip) ? "THE OBJECTIVE IS LOST" : null)) EndSkirmish(false); }
 
     /// End a SKIRMISH/DAILY. Sets Phase.Win / Phase.Lose with a single-mission summary; for the DAILY,
     /// records the result to meta (best = fewest turns to a win). NO campaign side-effects (no save.json,
