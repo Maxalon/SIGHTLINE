@@ -5473,7 +5473,7 @@ public partial class Game
         if (Inp.IsKeyPressed(KeyboardKey.Two)) DoAction("overwatch");
         if (Inp.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
         if (Inp.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
-        if (Inp.IsKeyPressed(KeyboardKey.Three)) DoAction("hunker");
+        if (Inp.IsKeyPressed(KeyboardKey.Three)) AskHunker();
         if (Inp.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
         if (Inp.IsKeyPressed(KeyboardKey.Five)) DoAction("ability");
         if (Inp.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
@@ -5529,7 +5529,7 @@ public partial class Game
             if (View3D.SectionAt(m) is >= 0 and var row) { View3D.LookAt(row); View3D.KeepFloor(this); return; }      // a tower: the row is the floor
             if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { if (!Atlas.Tall) ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
-                if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
+                if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { if (b.Id == "hunker") AskHunker(); else DoAction(b.Id); return; }
                 else if (b.Id == "shoot" && !AimMode && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { NoShot(); return; }      // grey, and it says why
                 else if (!b.Enabled && b.Id == "ability" && StanceOpen && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { TakeBackStance(); return; }
                 else if (!b.Enabled && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { SayNo(WhyNoButton(b.Id, Selected)); return; }      // grey: it says why, and it is not the board
@@ -6000,7 +6000,7 @@ public partial class Game
             case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
             case "focusow": DoFocusOverwatch(); break;
             case "brace": DoBrace(); break;
-            case "hunker": AskHunker(); break;
+            case "hunker": DoHunker(); break;
             case "hack": DoHack(); break;
             case "beacon": DoBeacon(); break;
             case "extract": DoExtract(); break;
@@ -6673,7 +6673,7 @@ public partial class Game
         _tutOver = true;
     }
 
-    /// The player's own: it takes all that is left of the turn and nothing gives that back, so it asks once.
+    /// The player's own: it takes all that is left of the turn and nothing gives that back, so its key and its button ask once.
     static string HunkerAsk(Unit u) => "hunker" + u?.Name;
     public static bool HunkerAsks(Unit u) => u is { CanAct: true } && Asks(HunkerAsk(u));
     void AskHunker()
