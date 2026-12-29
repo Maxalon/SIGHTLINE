@@ -73,6 +73,7 @@ public static class Cfg
     // size the body text is actually drawn at, and pick per call site by size.
     public static Font Font;        // 64px NotoMono — data/large text (> UiFontMax)
     public static Font FontUi;      // 20px NotoMono — body/label text (<= UiFontMax)
+    public static Font FontUiFine;  // the same at 40px with FontUi's own advances: for the draw only, on a frame with more pixels than 1280x800
     public static Font FontTitle;   // 96px display face (Chakra Petch) — titles only
 
     /// Largest point size still served by the small UI atlas.
@@ -82,6 +83,8 @@ public static class Cfg
 
     /// The NotoMono atlas whose bake size is closest to `size` (see the two-atlas note above).
     public static Font FontFor(float size) => size <= UiFontMax && Has(FontUi) ? FontUi : Font;
+
+    static Font DrawFontFor(float size) => FontFor(size) is var f && Display.Res > 1.05f && Has(FontUiFine) && f.Texture.Id == FontUi.Texture.Id ? FontUiFine : f;
 
     /// The display face, for titles only. Falls back to NotoMono when the TTF is absent.
     public static Font TitleFontFor(float size) => Has(FontTitle) ? FontTitle : FontFor(size);
@@ -189,8 +192,8 @@ public static class Cfg
         if (CaptureText != null) CaptureText.Add((t, size));
         if (InkProbe != null) InkProbe(t, pos, Measure(t, size, spacing), size, tint.A / 255f);
         if (TextSink != null) { TextSink.Add((t, pos, size, spacing, tint, false)); return; }
-        if (TextProject != null) { DrawEscaped(FontFor(size), t, pos, size, spacing, tint); return; }
-        Raylib.DrawTextEx(FontFor(size), t, pos, Scaled(size), spacing, tint);
+        if (TextProject != null) { DrawEscaped(DrawFontFor(size), t, pos, size, spacing, tint); return; }
+        Raylib.DrawTextEx(DrawFontFor(size), t, pos, Scaled(size), spacing, tint);
     }
     /// Type on the board follows the zoom down to 12 px and no further. One function for the draw and
     /// the measure, or a centred label drifts.
@@ -287,7 +290,7 @@ public static class Pal
     // Foe / Good are swapped to colorblind-safe hues by SetColorblind (3.13)
     public static Color Foe       = RGBA(248, 113, 113);
     public static Color FoeDk      = RGBA(120, 30, 30);
-    public static readonly Color Elite     = RGBA(255, 140, 90);   // capstone boss
+    public static Color Elite     = RGBA(255, 140, 90);   // capstone boss
     public static readonly Color EliteDk    = RGBA(120, 50, 20);
     // 4.3 awareness tiers: amber middle state between dormant grey and alert red ("!")
     public static readonly Color Suspect   = RGBA(245, 184, 64);
@@ -298,7 +301,8 @@ public static class Pal
     // (blue friend vs vermillion-orange foe vs blue-green good — distinguishable across
     // common colour-blindness types). Toggled in the pause menu, persisted in display.json.
     public static bool Colorblind;
-    static readonly Color FoeNorm = RGBA(248, 113, 113), FoeCb = RGBA(228, 96, 36);
+    static readonly Color FoeNorm = RGBA(248, 113, 113), FoeCb = RGBA(240, 112, 48);        // light enough to read as text without red cones
+    static readonly Color EliteNorm = RGBA(255, 140, 90), EliteCb = RGBA(255, 190, 150);      // paler than the rank and file: the hue is one
     static readonly Color FoeDkNorm = RGBA(120, 30, 30), FoeDkCb = RGBA(116, 44, 12);
     static readonly Color GoodNorm = RGBA(74, 222, 128), GoodCb = RGBA(40, 200, 168);
     public static void SetColorblind(bool on)
@@ -306,6 +310,7 @@ public static class Pal
         Colorblind = on;
         Foe = on ? FoeCb : FoeNorm;
         FoeDk = on ? FoeDkCb : FoeDkNorm;
+        Elite = on ? EliteCb : EliteNorm;
         Good = on ? GoodCb : GoodNorm;
     }
 

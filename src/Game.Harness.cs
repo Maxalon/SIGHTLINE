@@ -2408,6 +2408,7 @@ public partial class Game
         Wear(2, (GearSlot.UtilB, UpId.Frag), (GearSlot.Rig, UpId.UtilityRig));
         _run.Stores.AddRange(new[] { UpId.Suppressor, UpId.Smoke });
         ArmoryMode = how != "shop"; ArmorySoldier = null;
+        if (how == "wounded") foreach (var u in q) if (u.MaxHp >= 8) { u.MaxHp = 10; u.Hp = 10; u.Wound = 2; }
         if (how == "move") PickUp(q[0], GearSlot.Rig);
         else if (how == "buy") { _shopOfferCache.Add(ModBase + 1); StartPurchase(ModBase + 1); }
         else if (how == "heal") StartPurchase(0);
@@ -8389,6 +8390,7 @@ public partial class Game
         // present, and the card at a mid-rung ceiling.
         new ScreenCase("INTRO",        g => { SaveGame.ExistsPin = false; Display.TrainingSeen = true; }),
         new ScreenCase("INTRO-COLD",   g => { SaveGame.ExistsPin = false; Display.TrainingSeen = false; g.FirstTimeProfile = true; g.PendingHeat = Sightline.Heat.Recruit; }),
+        new ScreenCase("LOADOUT-WOUNDED", g => g.DebugLoadout("wounded")),
         new ScreenCase("INTRO-SAVE",   g => { SaveGame.ExistsPin = true;  Display.TrainingSeen = true; }),
         new ScreenCase("INTRO-HEAT",   g => { SaveGame.ExistsPin = false; Display.TrainingSeen = true; g.PendingHeat = 3; g.UnlockedHeat = 3; }),
         new ScreenCase("INTRO-ACTS",   g => { SaveGame.ExistsPin = true; Display.TrainingSeen = true; g.ActsOpen = 2; g.SelectAct(2); }),

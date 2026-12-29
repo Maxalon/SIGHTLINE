@@ -151,7 +151,7 @@ public static partial class Hud
         g.AudScroll = Util.Clamp(g.AudScroll, 0f, Math.Max(0, AudTableTotal - AudTableH));
         int y = y0 - (int)g.AudScroll;
         int clipLo = y0, clipHi = y0 + AudTableH;
-        Raylib.BeginScissorMode(x, clipLo, w, AudTableH);
+        Display.Scissor(x, clipLo, w, AudTableH);
         var mouse = Inp.GetMousePosition();
         foreach (var (group, ids) in Audio.AuditionGroups)
         {

@@ -97,7 +97,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         return (x, w);
     }
     /// Briefing card: same 760px chrome as the FIELD TIP / lesson cards, same 16px padding.
-    public const int BriefCardW = 760, BriefPad = 16, BriefFontSize = 15;
+    public const int BriefCardW = 760, BriefCardWide = 860, BriefPad = 16, BriefFontSize = 15;
     public const int BriefBodyWidth = BriefCardW - BriefPad * 2;
     /// Run epilogue on the end card: a centred column no wider than the stat-slab row.
     public const int EpilogueWidth = 704, EpilogueFontSize = 14;
@@ -392,6 +392,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int w = BriefCardW, x = Cfg.ScreenW / 2 - w / 2, pad = BriefPad;
         var rows = new System.Collections.Generic.List<string>();
         foreach (var ln in lines) rows.AddRange(WrapText(ln, BriefFontSize, w - pad * 2));
+        if (rows.Count > 12)        // a tower's finale has much to say: wider, between the roster and the section of the floors
+        {
+            w = BriefCardWide; x = Cfg.ScreenW / 2 - w / 2; rows.Clear();
+            foreach (var ln in lines) rows.AddRange(WrapText(ln, BriefFontSize, w - pad * 2));
+        }
         int h = 40 + rows.Count * 20 + 10;
         int y = Math.Min(600, (int)_barTop - h - 8);
         var card = TipCard = new Rectangle(x, y, w, h);
@@ -543,7 +548,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                        : "THREAT PREVIEW: FULL";
         DrawButtonRect(PauseThreat, tpLabel, "", true, g.ThreatPref == Game.ThreatOff, Pal.Accent);
         DrawButtonRect(PauseBright, "BRIGHTNESS: " + Display.BrightLabel, "", true, false, Pal.Accent);
-        DrawButtonRect(PauseGamma, "GAMMA: " + Display.GammaLabel, "", true, false, Pal.Accent);
+        DrawButtonRect(PauseGamma, "GAMMA: " + (Display.PostFX || !Display.Enabled ? Display.GammaLabel : "NEEDS POST-FX"), "", true, false, Pal.Accent);
         DrawButtonRect(PauseColorblind, Pal.Colorblind ? "COLORBLIND: ON" : "COLORBLIND: OFF", "", true, Pal.Colorblind, Pal.Accent);
         DrawButtonRect(PauseAutoCam, Display.AutoCam ? "AUTO-CAM: ON" : "AUTO-CAM: OFF", "", true, Display.AutoCam, Pal.Accent);
         // W5 ON-RAMP — the two comfort controls. ANIM SPEED multiplies the animation-queue dt only
@@ -3036,6 +3041,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static int IntroNullHintDraws;
     static bool _introDrawing;
     /// The DIFFICULTY card's rect, published each intro frame for the caption-fit assertion.
+    const int HeatCardW = 320, HeatCardGap = 40;
     public static Rectangle HeatCard;
 
     /// The resting caption on a COLD profile — no drill seen, no save, no LAST STAND best. The
@@ -3125,6 +3131,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float a = Util.EaseOutQuad(railIn);
             int pfs = 15;
             Vector2 pm = Cfg.Measure(pitch, pfs, 1f);
+            while (pfs > 11 && W / 2f + pm.X / 2f + 32 > Cfg.ScreenW - HeatCardW - HeatCardGap) pm = Cfg.Measure(pitch, --pfs, 1f);       // the difficulty card begins there
             int px = (int)(W / 2f - pm.X / 2f);
             int py = ry0 + (int)((1f - a) * 8f);
             // the rail motif survives as two small diamond end-caps bracketing the line
@@ -4093,7 +4100,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int textW = contentW - glyphCol;
 
         // Scissor the panel so scrolled rows clip cleanly at the panel edges.
-        Raylib.BeginScissorMode((int)panel.X + 1, (int)panel.Y + 1, (int)panel.Width - 2, (int)panel.Height - 2);
+        Display.Scissor(panel.X + 1, panel.Y + 1, panel.Width - 2, panel.Height - 2);
         float scroll = g.CodexScroll;
         int rowY = top + pad - (int)scroll;
         int drawnBottom = rowY;
@@ -7020,7 +7027,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // not just a heat dial. RECRUIT (rung -1) is always selectable (it is an on-ramp, not a
         // reward); the ceiling above 0 is still the earned unlock.
         bool recruit = Sightline.Heat.IsRecruit(level);
-        int w = 320, x = Cfg.ScreenW - w - 40, y = 150;
+        int w = HeatCardW, x = Cfg.ScreenW - w - HeatCardGap, y = 150;
         // ── C1 (review A4): the rung list is WRAPPED and the card grows to fit it ────────────
         // This panel used to draw every rung's Desc as ONE unwrapped 12px line and neither clip
         // nor wrap it — a long row simply kept painting off the card. Worse, it was invisible

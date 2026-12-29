@@ -574,6 +574,39 @@ void main() {
     static bool Scaled => Enabled && (Fullscreen ||
         Raylib.GetScreenWidth() != Cfg.ScreenW || Raylib.GetScreenHeight() != Cfg.ScreenH);
 
+    /// The game is authored in 1280x800 and drawn at the size it is shown at: the target has the window's own pixels, and everything
+    /// goes on it in 1280x800 units. Drawing it small and stretching the picture made every line and letter soft on a large screen.
+    /// A window under 1280x800 gets the authored frame made smaller. SIGHTLINE_NATIVERES=0: the old way.
+    public static float Res { get; private set; } = 1f;
+    static readonly bool NativeRes = Environment.GetEnvironmentVariable("SIGHTLINE_NATIVERES") != "0";
+    const float ResMax = 3f;            // 3840x2400
+    public static float ResFor(float scale) => NativeRes ? Util.Clamp(scale, 1f, ResMax) : 1f;
+    static void FitTarget()
+    {
+        float r = ResFor(Scale());
+        int w = (int)MathF.Round(Cfg.ScreenW * r), h = (int)MathF.Round(Cfg.ScreenH * r);
+        if (w == _target.Texture.Width && h == _target.Texture.Height) return;
+        Raylib.UnloadRenderTexture(_target);
+        _target = Raylib.LoadRenderTexture(w, h);
+        Raylib.SetTextureFilter(_target.Texture, TextureFilter.Bilinear);
+        Res = r;
+    }
+    /// 1280x800 units on the target's own pixels. BeginTextureMode has just set one unit to a pixel.
+    static void InUnits()
+    {
+        Rlgl.SetLineWidth(Res);
+        if (Res == 1f) return;
+        Rlgl.MatrixMode(MatrixMode.Projection); Rlgl.LoadIdentity(); Rlgl.Ortho(0, Cfg.ScreenW, Cfg.ScreenH, 0, 0, 1);
+        Rlgl.MatrixMode(MatrixMode.ModelView); Rlgl.LoadIdentity();
+    }
+    /// Clip to a box given in 1280x800 units: raylib takes pixels of the target.
+    public static void Scissor(float x, float y, float w, float h)
+    {
+        float r = TargetBound ? Res : 1f;
+        Raylib.BeginScissorMode((int)MathF.Round(x * r), (int)MathF.Round(y * r), (int)MathF.Round(w * r), (int)MathF.Round(h * r));
+    }
+    static Rectangle Whole => new(0, 0, _target.Texture.Width, -_target.Texture.Height);       // flip Y
+
     static float Scale()
     {
         float ww = Raylib.GetScreenWidth(), wh = Raylib.GetScreenHeight();
@@ -583,9 +616,13 @@ void main() {
     static Vector2 Offset()
     {
         float s = Scale();
-        return new Vector2((Raylib.GetScreenWidth() - Cfg.ScreenW * s) / 2f,
-                           (Raylib.GetScreenHeight() - Cfg.ScreenH * s) / 2f);
+        return new Vector2(MathF.Floor((Raylib.GetScreenWidth() - Cfg.ScreenW * s) / 2f),      // whole pixels: half a pixel off is a blurred frame
+                           MathF.Floor((Raylib.GetScreenHeight() - Cfg.ScreenH * s) / 2f));
     }
+
+    /// Which edges of the window the pointer is pushed against: -1, 0 or 1 each way.
+    public static Vector2 AtEdge(Vector2 mouse) => EdgeOf(mouse * Scale() + Offset(), Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+    public static Vector2 EdgeOf(Vector2 p, int w, int h) => new(p.X <= 1f ? -1f : p.X >= w - 2f ? 1f : 0f, p.Y <= 1f ? -1f : p.Y >= h - 2f ? 1f : 0f);
 
     /// Map the OS cursor into virtual 1280x800 space so all GetMousePosition() callers
     /// work unchanged. Raylib returns (real + offset) * scale.
@@ -655,8 +692,10 @@ void main() {
     public static bool TargetBound { get; private set; }
     public static RenderTexture2D ActiveTarget => _target;
 
-    static void BeginTarget() { Raylib.BeginTextureMode(_target); TargetBound = true; }
-    static void EndTarget() { Raylib.EndTextureMode(); TargetBound = false; }
+    static void BeginTarget() { Reenter(); TargetBound = true; }
+    static void EndTarget() { Raylib.EndTextureMode(); Rlgl.SetLineWidth(1f); TargetBound = false; }
+    /// Bind the target again after something else was bound inside it.
+    public static void Reenter() { Raylib.BeginTextureMode(_target); InUnits(); }
 
     /// Harness only — DECALTEST leg (G) needs a REAL bound target to nest a bake inside, because
     /// the hazard it measures only exists when one is bound.
@@ -667,6 +706,7 @@ void main() {
     {
         if (HudInFx && hud != null) { var b = board; var h = hud; board = () => { b(); h(); }; hud = null; }
         bool applyFx = Enabled && PostFX && _fxReady;
+        if (Enabled) FitTarget();
 
         if (applyFx)
         {
@@ -701,16 +741,13 @@ void main() {
             if (Scaled)
             {
                 float s = Scale(); var o = Offset();
-                var src = new Rectangle(0, 0, Cfg.ScreenW, -Cfg.ScreenH);   // flip Y
-                var dst = new Rectangle(o.X, o.Y, Cfg.ScreenW * s, Cfg.ScreenH * s);
-                Raylib.DrawTexturePro(_target.Texture, src, dst, Vector2.Zero, 0f, Color.White);
+                var dst = new Rectangle(o.X, o.Y, MathF.Round(Cfg.ScreenW * s), MathF.Round(Cfg.ScreenH * s));
+                Raylib.DrawTexturePro(_target.Texture, Whole, dst, Vector2.Zero, 0f, Color.White);
             }
             else
             {
-                // 1:1 — flip Y for render texture convention.
-                var src = new Rectangle(0, 0, Cfg.ScreenW, -Cfg.ScreenH);
                 var dst = new Rectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH);
-                Raylib.DrawTexturePro(_target.Texture, src, dst, Vector2.Zero, 0f, Color.White);
+                Raylib.DrawTexturePro(_target.Texture, Whole, dst, Vector2.Zero, 0f, Color.White);
             }
             Raylib.EndShaderMode();
             // W9: no brightness quad here — the shader's uBright/uGamma pass IS the
@@ -740,9 +777,8 @@ void main() {
         Raylib.BeginDrawing();
         Raylib.ClearBackground(Pal.RGBA(0, 0, 0));
         float sc = Scale(); var off = Offset();
-        var sr = new Rectangle(0, 0, Cfg.ScreenW, -Cfg.ScreenH);   // flip Y
-        var dr = new Rectangle(off.X, off.Y, Cfg.ScreenW * sc, Cfg.ScreenH * sc);
-        Raylib.DrawTexturePro(_target.Texture, sr, dr, Vector2.Zero, 0f, Color.White);
+        var dr = new Rectangle(off.X, off.Y, MathF.Round(Cfg.ScreenW * sc), MathF.Round(Cfg.ScreenH * sc));
+        Raylib.DrawTexturePro(_target.Texture, Whole, dr, Vector2.Zero, 0f, Color.White);
         DrawBrightness();
         Raylib.EndDrawing();
     }
@@ -755,7 +791,6 @@ void main() {
     static void BuildBloom()
     {
         if (!_bloomReady) return;
-        var fullSrc = new Rectangle(0, 0, Cfg.ScreenW, -Cfg.ScreenH);
         var halfSrc = new Rectangle(0, 0, BloomW, -BloomH);
         var halfDst = new Rectangle(0, 0, BloomW, BloomH);
 
@@ -765,7 +800,7 @@ void main() {
         Raylib.BeginTextureMode(_bloomA);
         Raylib.ClearBackground(Pal.RGBA(0, 0, 0));
         Raylib.BeginShaderMode(_bright);
-        Raylib.DrawTexturePro(_target.Texture, fullSrc, halfDst, Vector2.Zero, 0f, Color.White);
+        Raylib.DrawTexturePro(_target.Texture, Whole, halfDst, Vector2.Zero, 0f, Color.White);
         Raylib.EndShaderMode();
         Raylib.EndTextureMode();
 
@@ -841,9 +876,23 @@ void main() {
         if (Fullscreen) Fullscreen = false;                 // leaving fullscreen lands on the current size
         // P17: an explicit pick off the ladder RETIRES the first-launch fit — the player has now
         // said what they want, and a remembered 1126x704 must not keep overriding it.
-        else { SizeIdx = (SizeIdx + 1) % Sizes.Length; WinW = WinH = 0; }
+        else
+        {
+            int mon = Raylib.GetCurrentMonitor();
+            (SizeIdx, WinW, WinH) = NextSize(SizeIdx, Raylib.GetMonitorWidth(mon), Raylib.GetMonitorHeight(mon));
+        }
         Apply();
         Save();
+    }
+
+    /// PURE. The next size on the ladder that this monitor can show whole: past it lie the action bar and the way back. The first
+    /// rung always comes up, made smaller if even that is too large. A monitor that does not answer hides nothing.
+    public static (int idx, int w, int h) NextSize(int idx, int monW, int monH)
+    {
+        for (int i = (idx + 1) % Sizes.Length; i != 0; i = (i + 1) % Sizes.Length)
+            if (monW <= 0 || monH <= 0 || Sizes[i].w <= monW && Sizes[i].h <= monH - LaunchChromeH) return (i, 0, 0);
+        var fit = FitLaunchSize(monW, monH);
+        return fit == Sizes[0] ? (0, 0, 0) : (0, fit.w, fit.h);
     }
 
     static void Apply()

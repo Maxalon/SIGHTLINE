@@ -5989,11 +5989,7 @@ public partial class Game
             if (Inp.IsKeyDown(KeyboardKey.Down)) slide.Y += 1f;
         }
         if (slide == Vector2.Zero && Display.Fullscreen && Raylib.IsWindowFocused() && View3D.Zoom > 1.01f)
-        {
-            var m = Inp.GetMousePosition();
-            if (m.X <= 1f) slide.X -= 1f; else if (m.X >= Raylib.GetScreenWidth() - 2f) slide.X += 1f;
-            if (m.Y <= 1f) slide.Y -= 1f; else if (m.Y >= Raylib.GetScreenHeight() - 2f) slide.Y += 1f;
-        }
+            slide = Display.AtEdge(Inp.GetMousePosition());
         if (slide != Vector2.Zero)
         {
             _autoCamManual = true;
