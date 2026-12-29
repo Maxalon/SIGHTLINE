@@ -596,7 +596,7 @@ void main() {
     public static float LowerRes(float r) => MathF.Max(1f, r * 0.67f);
     static void FitTarget()
     {
-        Pace(Raylib.GetFrameTime());
+        Pace(Inp.GetFrameTime());
         float r = MathF.Min(ResFor(Scale()), _resCap);
         int w = (int)MathF.Round(Cfg.ScreenW * r), h = (int)MathF.Round(Cfg.ScreenH * r);
         if (w == _target.Texture.Width && h == _target.Texture.Height) return;
