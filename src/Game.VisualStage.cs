@@ -250,6 +250,9 @@ public partial class Game
                 foreach (var e in Enemies) if (Grid.FloorAt(e.X) == Grid.FloorAt(Vip.X)) { e.Alive = false; e.Hp = 0; }
                 StageWalk((Vip.X, Vip.Y), 1); break;
             case "empty": squad[0].Ammo = 0; break;
+            case "strike": case "strikeask": case "strikeaway":       // shells on the way to the first soldier; END TURN has been pressed; and seen from the floor below or above
+                var gun1 = Enemies.Find(e => e.Alive && !Vision.Shows(e)) ?? Enemies.First(e => e.Alive); gun1.HasSiege = true; CallStrike(gun1, squad[0].X, squad[0].Y); BriefLines = null;
+                if (s == "strikeask") _stageLate = () => { _lastSig = TurnSig; EndTurnArmed = true; }; if (s == "strikeaway") View3D.FloorPin = Math.Max(0, Grid.FloorAt(squad[0].X) - 1); break;
             case "wounded": { var w = squad[^1]; w.Hp = 0; w.Downed = w.Stabilized = true; w.DownedTurns = 9; w.ActionsLeft = 0; break; }      // to be carried
             case "packed": case "pointed":
             {

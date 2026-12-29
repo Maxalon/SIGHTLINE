@@ -106,6 +106,10 @@ public static partial class View3D
         // several of a kind on several floors (charges, relays): one flag, for this floor's or else the nearest floor's. The section has them all
         int Off(Beacon b) => Math.Abs(Atlas.Floor(b.X) - Floor);
         if (Atlas.Tall) all.RemoveAll(b => b.Ink.Equals(Pal.VipGold) && all.Exists(o => o.Label == b.Label && (Off(o) < Off(b) || Off(o) == Off(b) && Atlas.Floor(o.X) > Atlas.Floor(b.X))));
+        // shells on the way, last: where, and when. On this floor, or where they come down on one of ours; the section has the others
+        foreach (var s in g.Strikes)
+            if (!Atlas.Tall || Atlas.Floor(s.X) == Floor || g.Players.Any(p => p.Alive && g.Grid.Near(p.X, p.Y, s.X, s.Y, Game.SiegeRadius)))
+                all.Add(new Beacon { At = new Vector2(Atlas.X(s.X) + 0.5f, s.Y + 0.5f), X = s.X, Y = s.Y, Label = Atlas.Floor(s.X) > 0 && Atlas.Floor(s.X) != Floor ? $"STRIKE, {FloorName(Atlas.Floor(s.X))}" : "STRIKE", Note = "LANDS " + g.StrikeWhen(s), Ink = Pal.Foe });
         foreach (var b in all)
         {
             int tx = b.X, ty = b.Y;

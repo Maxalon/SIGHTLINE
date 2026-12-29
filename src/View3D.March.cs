@@ -111,7 +111,7 @@ public static partial class Hud
     {
         _marchNoteEnd = 0f;
         if (g.MarchNote is not { } s || g.Phase != Phase.PlayerTurn) return;
-        float w = Cfg.Measure(s, 14, 1f).X + 28; var ink = g.MarchNoteBad ? Pal.Suspect : Pal.Friend;
+        float w = Cfg.Measure(s, 14, 1f).X + 28; var ink = g.AsksOfStrike ? Pal.Foe : g.MarchNoteBad ? Pal.Suspect : Pal.Friend;
         var r = new Rectangle(MathF.Round((Cfg.ScreenW - w) / 2), Cfg.HudTopInset + 6, w, 26);
         Cards.Add(r); _marchNoteEnd = r.Y + r.Height;
         Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 235)); Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(ink, 0.8f));

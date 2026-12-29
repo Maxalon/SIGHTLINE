@@ -22307,3 +22307,28 @@ The hand-played campaigns left three suspicions. Measured with the search bot, w
 - **Dropped:** nothing hurts the boss after the hold until the squad's next turn. Bosses that never act fell from 6 to 1%, for -3.7 ±2.4 and on RECRUIT -2.3 ±2.3.
 
 AIMARCHTEST counted a WARDEN calling a strike as standing still and skips it now. Bots read neither card nor banner: whether the strike feels like an entrance is for a hand.
+
+## ACT 2 BY HAND: A STRIKE SAYS WHEN AND WHERE (2026-12-29)
+
+Four missions of act 2 played with mouse and keys, one of each kind (n=1 each; none replayed whole after the mends). All won, nobody down:
+
+| mission | turns | nothing to decide | HP lost |
+|---|---|---|---|
+| M8 STEAL, 5 floors | 13 | 5 | 13 |
+| M9 RESCUE, 6 floors | 21 | 8 | 15 |
+| M9 DEFEND, WARDEN, flat board (DEFEND has no tower) | 8 | 2 | about 36 |
+| M10 roof finale, SIEGELORD | 9 | 1 | 12 |
+
+- **The climb of a STEAL is not empty, and towers need no second way up.** Fighting at the foot, at the drive and on the way out; every floor already has a stair and a ladder.
+- **Strikes** could hardly be seen on coloured ground, not at all from another floor, and END TURN asked about idle soldiers but not about the one under the shells. Now a framed, hatched
+  patch, a flag STRIKE / LANDS AS THIS TURN ENDS, a mark in the section picture, and "VEGA IS UNDER THE STRIKE" at END TURN. Esc at CONFIRM? means no. `src/Game.Strikes.cs`, STRIKETEST.
+- **A squad packed round a stair foot** shuffled for turns, because the first waited for the second. 120 stairs: turns with nobody going up 92 to 14, all turns 280 to 222, soldiers alone
+  upstairs at turn end 0 to 1 (`SIGHTLINE_MARCHPACKED=0`). Price: MARCHTEST leg (k) now lets off one soldier in twelve spent on the ladder head; new leg (n) holds the packed squad.
+- **The finale's ward and guard** ate damage the shot card had promised. Shot, frag and boss card say what gets through, where the ward returns, and GUARD BESIDE IT -3 damage.
+- **A march stopped in the enemy's turn** opens the next turn on the hostile it stopped for and names the floor it is on now. A wire merely seen no longer stops it (`SIGHTLINE_MARCHWIRE=0`).
+
+The WARDEN's strike works as an entrance at half HP and can be answered by stepping out or killing it; at first sight a WARDEN has no arrival at all. The drawing is checked by picture only.
+Open, by how much it hurt: no arrival for a mid-boss; the LOG over the fight in DEFEND; a click on a marker of another floor says NOBODY CAN STAND THERE and the floor view jumps back; a squad
+march splits round a house and a RANGER runs floors ahead; a routed hostile in sight still stops a march; FIELD DOCTRINE ignores 1/2/3; briefings of 12 lines; hovering a captive does not say
+that a step frees them, loudly; the hover route in the end moment; a FIELD TIP twice; the NEW CONTACT bracket over the section picture; "a mate may answer" ignores the ward.
+Balance, seen and not measured: ARMOR plus the guard turns many finale hits into 1; an unseen VIPER took 19 HP off one soldier.
