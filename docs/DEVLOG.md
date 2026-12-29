@@ -22332,3 +22332,26 @@ Open, by how much it hurt: no arrival for a mid-boss; the LOG over the fight in 
 march splits round a house and a RANGER runs floors ahead; a routed hostile in sight still stops a march; FIELD DOCTRINE ignores 1/2/3; briefings of 12 lines; hovering a captive does not say
 that a step frees them, loudly; the hover route in the end moment; a FIELD TIP twice; the NEW CONTACT bracket over the section picture; "a mate may answer" ignores the ward.
 Balance, seen and not measured: ARMOR plus the guard turns many finale hits into 1; an unseen VIPER took 19 HP off one soldier.
+
+## THE FINALE ANSWERS BACK (2026-12-29)
+
+The hand-played finale of act 1 was too soft for a strong squad: 6 shots at it, 11 HP lost, nobody down. Whole campaigns (heat 0 and 4, n 400 each) say that is the normal case. When the ward
+fell, 0.4 hostiles were left besides the boss, none at all in 69% of the fights; in 56% it never threw its frag; and it had fewer HP than mission 9's mid-boss (1 a tier against 2).
+Act 2's roof does not have the problem (2.7 left, 24 HP lost).
+
+Act 1, above RECRUIT (`src/Game.WardGuard.cs`, LADDERTEST; told in the briefing, objective line, boss card, banner and relay label):
+
+- **Its guard waits in the ward.** The two bodies of its retinue are not on the board while the relays stand and step out the first time the ward returns, one for three soldiers standing. The
+  same force, no body added (`SIGHTLINE_WARDGUARD=0`). If a watch brought the ward back in their own turn, they only step out and do not act before the squad has seen them.
+  (1,062 finales replayed with and without that last rule: no difference, bots never get there.)
+- **It answers** each return with its frag or a shot, unless pinned or dazed, and the second time shells the relay that burns: cut it and get clear (`SIGHTLINE_WARDANSWER=0`).
+- **HP** three more than mission 9's mid-boss, 39 at heat 0 (`SIGHTLINE_FINALEHP=0`).
+- **A bug, on every rung:** the rest of a volley went through the ward that had just come back and could skip the second relay (`SIGHTLINE_WARDTIGHT=0`).
+
+Whole-run wins, search bot, fresh slots, paired: heat 0 73.7 to 73.7 (±2.0, n 600), heat 4 44.0 to 43.5 (-0.5 ±2.1, n 400); greedy heat 0 12.5 to 10.8 (-1.8 ±3.1, n 400); greedy RECRUIT 28.8
+and act 2 80.0, both identical. Strong squads at heat 0: the boss shoots 3.0 times instead of 1.5, 9.3 damage after the ward falls instead of 4.2, nobody down in 51% instead of 80%.
+
+- **Half the goal is met.** It is livelier, but for a strong squad still costs no more than mission 9 (11.2 against 11.8 HP). It stays at that: more would come out of the weak squads.
+- **RECRUIT keeps the old finale:** the guard alone made whole runs easier there (+5.8 ±2.5), guard and answer cost 4.9 ±3.3 finales in 100.
+- Bots do not read warnings: whether people step out of the shelled relay is for a hand. Played once by hand from a saved run: the relay under fire with a Wraith in the room was the best moment.
+- **Missions 8 and 9, proposal:** the mid-boss gets about one turn (1.0 to 1.3) and does 3 damage or less in 67% of M9s. Hold back its pod's guards until it holds at half, as here.

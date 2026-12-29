@@ -52,10 +52,19 @@ public static partial class Mission
         return l.Where(j => j.Role != PodRole.Guard || j.Site < sites).Distinct().ToList();
     }
 
+    /// The finale's retinue, the two spawned behind the boss, is not on the board yet (Game.WardGuard.cs). Everybody has been rolled: the same force, the same dice.
+    static void WaitInTheWard(List<Unit> enemies, HashSet<(int, int)> occupied, int missionNum, int sites)
+    {
+        PendingReserve.Clear();
+        if (Game.WardGuard <= 0 || !FinaleTough || !Game.Relight || Game.WardBack <= 0 || !Game.FinaleStages || missionNum < Run.MaxMissions || PendingObjective != Objective.Decapitate || sites < 3) return;
+        PendingReserve.AddRange(enemies.OrderBy(e => e.PodId).Skip(1).Take(Math.Min(Game.WardGuard, enemies.Count - 3)));
+        foreach (var e in PendingReserve) { enemies.Remove(e); occupied.Remove((e.X, e.Y)); }
+    }
+
     static void SeatGarrison(Grid g, List<Site> sites, List<Unit> enemies, List<Unit> players, HashSet<(int, int)> occupied,
                              HashSet<(int, int)> exit, int missionNum, int shape)
     {
-        PodJobs.Clear();
+        PodJobs.Clear(); if (sites[0] is { Tower: false }) WaitInTheWard(enemies, occupied, missionNum, sites.Count);
         if (shape == DeployEnvelop && PendingObjective != Objective.Decapitate) return;    // they are the ring around the squad
         var pods = enemies.Where(e => e.PodId >= 0).GroupBy(e => e.PodId).ToDictionary(k => k.Key, k => k.ToList());
         bool finale = missionNum >= Run.MaxMissions && PendingObjective == Objective.Decapitate;

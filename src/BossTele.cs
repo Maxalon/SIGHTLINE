@@ -14,7 +14,7 @@ namespace Sightline;
 public static class BossTele
 {
     public static bool On;
-    sealed class Rec { public string Key; public Unit U; public bool Final; public int Turns, Routed, Entry, Hurt, Shots, Hits, Dmg, Max, Blast, BlastDmg, Downs, Floored, Held, Back, Cross, CrossTurns, CrossDmg, Blows, Big, First; public string Why = "-"; public int Hid; public bool Lurk; public readonly SortedDictionary<string, int> Acts = new(StringComparer.Ordinal); }
+    sealed class Rec { public string Key; public Unit U; public bool Final; public int Turns, Routed, Entry, Hurt, Shots, Hits, Dmg, Max, Blast, BlastDmg, Downs, Floored, Held, Back, Cross, CrossTurns, CrossDmg, Blows, Big, First; public string Why = "-"; public int Hid; public bool Lurk; public readonly List<string> Log = new(); public readonly SortedDictionary<string, int> Acts = new(StringComparer.Ordinal); }
     static readonly List<Rec> _recs = new(); static bool _hooked;
     static readonly Dictionary<Unit, string> _verb = new();
     static Rec Of(Unit u) => _recs.FirstOrDefault(r => r.U == u);
@@ -22,7 +22,7 @@ public static class BossTele
     static void Flush()
     {
         foreach (var r in _recs)
-            Console.WriteLine($"BOSS {r.Key} name {r.U.Name} final {(r.Final ? 1 : 0)} hp {r.U.MaxHp} left {(r.U.Alive ? r.U.Hp : 0)} dead {(r.U.Alive ? 0 : 1)} turns {r.Turns} routed {r.Routed} entry {r.Entry} hurt {r.Hurt} shots {r.Shots} hits {r.Hits} dmg {r.Dmg} max {r.Max} blast {r.Blast} blastdmg {r.BlastDmg} downs {r.Downs} floored {r.Floored} held {r.Held} back {r.Back} why {r.Why} first {r.First} cross {r.Cross} crossturns {r.CrossTurns} crossdmg {r.CrossDmg} blows {r.Blows} big {r.Big} died {_died.GetValueOrDefault(r.U)} fired {(r.U.HasFired ? 1 : 0)} hid {r.Hid} acts {(r.Acts.Count > 0 ? string.Join(",", r.Acts.Select(a => $"{a.Key}:{a.Value}")) : "-")}");
+            Console.WriteLine($"BOSS {r.Key} name {r.U.Name} final {(r.Final ? 1 : 0)} hp {r.U.MaxHp} left {(r.U.Alive ? r.U.Hp : 0)} dead {(r.U.Alive ? 0 : 1)} turns {r.Turns} routed {r.Routed} entry {r.Entry} hurt {r.Hurt} shots {r.Shots} hits {r.Hits} dmg {r.Dmg} max {r.Max} blast {r.Blast} blastdmg {r.BlastDmg} downs {r.Downs} floored {r.Floored} held {r.Held} back {r.Back} why {r.Why} first {r.First} cross {r.Cross} crossturns {r.CrossTurns} crossdmg {r.CrossDmg} blows {r.Blows} big {r.Big} died {_died.GetValueOrDefault(r.U)} fired {(r.U.HasFired ? 1 : 0)} hid {r.Hid} acts {(r.Acts.Count > 0 ? string.Join(",", r.Acts.Select(a => $"{a.Key}:{a.Value}")) : "-")} log {(r.Log.Count > 0 ? string.Join(",", r.Log) : "-")}");
         _recs.Clear(); _verb.Clear(); _died.Clear();
     }
     public static void MissionBegins(Run run, IEnumerable<Unit> foes)
@@ -32,7 +32,7 @@ public static class BossTele
         foreach (var e in foes.Where(e => e.Cls == "ELITE")) _recs.Add(new Rec { Key = $"slot {Stats.Slot} m {run.Mission}", U = e, Final = e.IsBoss });
     }
     /// What it did with an action.
-    public static void Did(Unit e, string act) { if (On && Of(e) is { } r) r.Acts[act.Replace(' ', '_')] = r.Acts.GetValueOrDefault(act.Replace(' ', '_')) + 1; }
+    public static void Did(Unit e, string act, int turn = 0) { if (On && Of(e) is { } r) { r.Log.Add($"{turn}:{act.Replace(' ', '_')}"); r.Acts[act.Replace(' ', '_')] = r.Acts.GetValueOrDefault(act.Replace(' ', '_')) + 1; } }
     /// An ambush shot at it, before its blow.
     public static void Lurked(Unit d) { if (On && Of(d) is { } r) r.Lurk = true; }
     /// Its own turn begins. `broken`: before the count ticks.

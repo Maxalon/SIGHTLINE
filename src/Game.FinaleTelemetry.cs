@@ -29,7 +29,7 @@ public partial class Game
     {
         if (_rt == null || a == null || d == null) return;
         string s = Of(RelayStage);
-        if (a.Team != Team.Enemy) { if (d == Hvt && hit) _rt.Add("own.boss" + s, dmg); return; }
+        if (a.Team != Team.Enemy) { if (d == Hvt && hit) _rt.Add("own.boss" + s, dmg); if (d != Hvt) _rt.Add("own.other" + s); return; }
         char r = _rt.Role.GetValueOrDefault(a, 'H'); _rt.Now.Add(a);
         _rt.Add($"sh{s}.{r}"); if (hit) _rt.Add($"dm{s}.{r}", Math.Min(dmg, Math.Max(0, d.Hp)));
     }
@@ -47,15 +47,16 @@ public partial class Game
         _rt.Add("awake" + s, Enemies.Count(e => e.Alive && e.Active && !Warded(e)));
         _rt.Add("meet" + s, Enemies.Count(e => e.Alive && e.Active && !Warded(e) && up.Any(p => CanTarget(e, p))));
         if (RoofFight && !RelayStage) { char w = (char)('0' + (int)WayNow); if (_rt.Ways[^1] != w) _rt.Ways.Add(w); }
+        if (_shell && !_rt.N.ContainsKey("glive") && _rt.N.ContainsKey("guard")) _rt.Add("glive", Enemies.Count(e => e.Alive && e.IsHvtGuard));
         if (_shell) { _rt.Add("shellturns"); if (RelayLit && !_litNew) _rt.Add("burnturns"); }
         if (!RelayStage && Hvt is { Alive: true }) { _rt.Add("bossturns"); if (up.Any(p => CanTarget(p, Hvt))) _rt.Add("bossinview"); if (RoofFight) _rt.Add("upthere", up.Count(p => Grid.FloorAt(p.X) == Atlas.Top)); }
         if (LiftOn && LiftCost > 1) _rt.Add("dear");                   // this round counts double
     }
-    void RtOwnTurn() { if (_rt != null) _rt.Add("fire" + Of(RelayStage), _rt.Now.Count); }
-    void RtAct(Unit e, string act) { if (_rt != null && !RelayStage) _rt.Add($"act.{_rt.Role.GetValueOrDefault(e, 'H')}.{act}"); }
+    void RtOwnTurn() { if (_rt == null) return; _rt.Add("fire" + Of(RelayStage), _rt.Now.Count); if (_rt.Now.Count == 0) _rt.Add("quiet" + Of(RelayStage)); }
+    void RtAct(Unit e, string act) { if (_rt != null && act == "grenade") _rt.Now.Add(e); if (_rt != null && RelayStage) _rt.Add($"act1.{_rt.Role.GetValueOrDefault(e, 'H')}.{act}"); if (_rt != null && !RelayStage) _rt.Add($"act.{_rt.Role.GetValueOrDefault(e, 'H')}.{act}"); }
     void RtKeep() { if (_rt != null) _rtLast ??= RtLine(); }
     void RtNote(string k, int v = 1) => _rt?.Add(k, v);
     void RtDown(Unit d) { if (_rt != null && d.Team == Team.Player && !d.IsVip) { _rt.Add("down" + Of(RelayStage)); _rt.Add("downat" + Grid.FloorAt(d.X)); } }
-    string RtLine() => _rt == null ? "" : $"\nRTELE kit {_rt.Kit} first {(_firstCut < 0 ? -1 : Grid.FloorAt(SabotageSites[_firstCut].x))} ways {string.Concat(_rt.Ways)} hvt {(Hvt is { Alive: true } b ? b.Hp : 0)} backs {_wardBacks} lift {_lift} left {Enemies.Count(e => e.Alive && e != Hvt) + HeldBack} up {Players.Count(p => p.Alive && !p.Downed && !p.IsVip)} hp {Players.Where(p => p.Alive && !p.IsVip).Sum(p => Math.Max(0, p.Hp))} "
+    string RtLine() => _rt == null ? "" : $"\nRTELE kit {_rt.Kit} first {(_firstCut < 0 ? -1 : Grid.FloorAt(SabotageSites[_firstCut].x))} ways {string.Concat(_rt.Ways)} hvt {(Hvt is { Alive: true } b ? b.Hp : 0)} backs {_wardBacks} lift {_lift} fell {_wardFell} left {Enemies.Count(e => e.Alive && e != Hvt) + HeldBack} up {Players.Count(p => p.Alive && !p.Downed && !p.IsVip)} hp {Players.Where(p => p.Alive && !p.IsVip).Sum(p => Math.Max(0, p.Hp))} "
         + string.Join(" ", _rt.N.Select(q => $"{q.Key} {q.Value}"));
 }

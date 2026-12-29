@@ -1306,6 +1306,8 @@ photographed.
   At two thirds and one third of its health the ward comes back and a relay you cut burns again, first the one you cut first. Cut it from your next turn on; until then
   nothing hurts the boss and each round counts two. The relay that is next carries its name and the HP mark on the board, the bar shows LIFT IN n, and from 3 rounds left the
   boss's place is marked. `SIGHTLINE_RELIGHT=0` gives back the ward that returned for one round; `=rounds,burn,keeper,marked` prices it. `SIGHTLINE_WARDBACK=0`: it never returns.
+  Act 1 above RECRUIT: the boss answers each return with a frag or a shot, its guard of two steps out the first time, the second time it shells the burning relay; it has three HP more
+  than the mid-boss of mission 9. `src/Game.WardGuard.cs`; `SIGHTLINE_WARDGUARD=0`, `SIGHTLINE_WARDANSWER=0`, `SIGHTLINE_FINALEHP=0`, `SIGHTLINE_WARDTIGHT=0`.
 - **One more try**: the first escape restarts the finale with the soldiers who stand and the bench, after the usual debrief; the bleeding stay behind, recruits fill the
   seats. It spends the run's emergency squad (none at heat 7 and 8, or once spent: then the first escape ends the run, and the briefing says "This is the last try"). `SIGHTLINE_ESCAPEKEEPS=0`.
 - **DAILY's heat** (0 to 3) is drawn anew each day; it used to stay the same for ten days on end.

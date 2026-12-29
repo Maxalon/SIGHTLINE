@@ -12,7 +12,7 @@ public partial class Game
     /// (red with CONTRACTS=old).
     public static string LadderSelfTest()
     {
-        var fails = new List<string>(); int pulled = 0, wards = 0, burns = 0;
+        var fails = new List<string>(); int pulled = 0, wards = 0, burns = 0; string wardGuard = "";
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve;
         void Is(bool ok, string s) { if (!ok) fails.Add(s); }
         try
@@ -111,6 +111,8 @@ public partial class Game
                 Is(turns == most, $"lift: {(burning ? "under the fire" : "untouched")} it takes {turns} rounds, not {most}");
                 Is(g.Phase == Phase.Lose && g.LoseTitle == "IT GOT AWAY", $"lift: gone, and the run is at {g.Phase}");
             }
+
+            wardGuard = WardGuardTest(fails.Add);
 
             // ---- the second try after an escape: a lost mission, not a wipe ----
             for (int k = 0; k < 6; k++)      // 0-2: an escape; 3: a wipe; 4: it gets away from a squad that is all bleeding; 5: heat 7, no second try
@@ -225,6 +227,6 @@ public partial class Game
         }
         catch (Exception e) { fails.Add($"threw: {e}"); }
         finally { BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Combat.EndRun(); Util.Reseed(0); }
-        return (fails.Count == 0 ? "LADDERTEST: PASS" : "LADDERTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(10))) + $" ({pulled} missions lost, {wards} wards back, {burns} relays burned)";
+        return (fails.Count == 0 ? "LADDERTEST: PASS" : "LADDERTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(10))) + $" ({pulled} missions lost, {wards} wards back, {burns} relays burned, {wardGuard})";
     }
 }

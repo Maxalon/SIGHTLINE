@@ -113,7 +113,7 @@ public partial class Game
     {
         if (Grid.IsFire(x, y)) return "FIRE";
         if (Grid.IsVent(x, y)) return "A HOT VENT";
-        foreach (var e in Enemies) if (e.Alive && e.HasSiege && e.ChargeTurns > 0 && Util.ChebyDist(e.ChargeX, e.ChargeY, x, y) <= SiegeRadius) return "ARTILLERY";
+        foreach (var e in Enemies) if (e.Alive && e.ChargeTurns > 0 && Util.ChebyDist(e.ChargeX, e.ChargeY, x, y) <= SiegeRadius) return "ARTILLERY";
         return Neck(Grid, x, y) ? "IN THE WAY" : null;
     }
 
