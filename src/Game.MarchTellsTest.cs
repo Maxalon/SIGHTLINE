@@ -52,6 +52,9 @@ public partial class Game
             var e = g.Enemies[^1]; (sq[2].X, sq[2].Y) = (1, 9); sq[2].SyncPos(); g.ResetMarch(); Look(g); g.RecomputeMoveCost(); string calm = g.MoveRefusal(16, y);
             (e.Alive, e.Hp, e.MaxHp, e.Alert, e.X, e.Y) = (true, 9, 9, AlertLevel.Alert, 6, 1); e.SyncPos(); Look(g); s = g.MoveRefusal(16, y);
             if (!g.AwakeInSight || calm != "TOO FAR THIS TURN" || s != "TOO FAR THIS TURN, AND NO MARCH: HOSTILE IN SIGHT") bad.Add($"(l) out of reach: '{calm}', and with a hostile awake in sight ({g.AwakeInSight}) '{s}'");
+            // ── right behind the wall, and a turn's walk round it: it says why
+            { var was = (sq[0].X, sq[0].Y); bool scan0 = Vision.Enabled; Vision.Enabled = false; int far = g.Grid.H - 2; (sq[0].X, sq[0].Y) = (6, far); g.RecomputeMoveCost(); string near = g.MoveRefusal(8, far), away = g.MoveRefusal(16, far);
+              if (near?.StartsWith("TOO FAR THIS TURN: THE WAY LEADS ROUND") != true || away?.StartsWith("TOO FAR THIS TURN") != true || away.Contains("ROUND")) bad.Add($"(l) behind the wall: '{near}', far off '{away}'"); (sq[0].X, sq[0].Y) = was; Vision.Enabled = scan0; g.RecomputeMoveCost(); }
             // ── a contact who is on alert, or becomes so after the note was written, is not called unaware
             foreach (var (was, now, says) in new[] { (AlertLevel.Unaware, AlertLevel.Unaware, "UNAWARE OF YOU"), (AlertLevel.Unaware, AlertLevel.Alert, "THEY KNOW YOU ARE HERE"), (AlertLevel.Suspicious, AlertLevel.Suspicious, "THEY ARE LOOKING") })
             {

@@ -1423,7 +1423,7 @@ public static partial class View3D
         DrawCutAway(g.Grid);
         DrawDecalLayer(g.Grid);     // P44: the REGION half, as real ground geometry
         DrawOverlays(g);
-        DrawEndWave(g);
+        DrawEndWave(g); DrawWhence(g);
         DrawClouds(g);
         DrawChips(g.Grid, AllUnits(g));
         DrawVolumes(g);

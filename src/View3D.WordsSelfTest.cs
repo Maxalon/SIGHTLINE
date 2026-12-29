@@ -16,6 +16,8 @@ namespace Sightline;
 /// (I) a frag held over a packed melee says what it does to each of them, and none of it lies on a marker or a health bar;
 /// (G) the card's NO SHOT names what really is in the way;
 /// (K) the log gives way to whoever stands under it, keeps its newest lines, and goes home afterwards;
+/// (L) an arrow to somebody out of the picture, and its words, keep off whoever stands or lies there;
+/// (M) a soldier who stands on a way up does not hide where it leads;
 /// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
@@ -286,6 +288,59 @@ public static partial class View3D
                 finally { Cfg.UiScale = ui2; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.ForgetLog(); Stats.ClearLog(); }
                 if (held == 0) fails.Add("(K) vacuous: the log never lies on the ground to be held");
                 detail.Add($"the log over a hostile at {spots} places, away altogether at {gone}"); if (spots < 20 || gone > 0) fails.Add($"(K) {spots} places tried, no log at {gone}");
+            }
+            // (L)
+            {
+                int arrows = 0, on = 0; string first2 = null; float ui3 = Cfg.UiScale; var rnd = new Random(51);
+                try
+                {
+                    foreach (int ui in new[] { 0, 3 }) foreach (float zoom in new[] { 2f, 3f }) for (int n = 0; n < 40; n++)
+                    {
+                        var g = Stage(40, 24, zoom, out var who); Cfg.UiScale = Display.UiScaleLevels[ui]; g.Fx.Texts.Clear();
+                        foreach (var u in g.Players.Concat(g.Enemies)) { u.Alive = who.Contains(u); u.X = 6 + rnd.Next(28); u.Y = 3 + rnd.Next(18); u.Alert = AlertLevel.Alert; u.Downed = u.Team == Team.Player && rnd.Next(4) == 0; u.SyncPos(); }
+                        g.Selected = g.Players.Find(u => u.Alive); if (g.Selected == null) continue; g.Selected.Downed = false;
+                        // on the edge where the arrow of the one in hand would be: one of them, up or down
+                        for (int i = 0; i < 3; i++) { var c = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH); DragPan(g.Grid, new Vector2(rnd.Next(2) == 0 ? -120 : 1500, 200 + rnd.Next(400)) - ChipScreen(g.Grid, g.Selected, c), PixelsPerUnit(c)); }
+                        WordsDrawn(g); var arrow = _pointers.ToList(); if (arrow.Count == 0) continue;
+                        var near = who.Last(); var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH); var spot = arrow[^1].R; var world = Enumerable.Range(0, 40 * 24).Select(i => (x: i % 40, y: i / 40)).OrderBy(t => Vector2.Distance(ToScreen(TileWorld(t.x, t.y, 0f), cam), new(spot.X + spot.Width / 2, spot.Y + spot.Height / 2))).First();
+                        (near.X, near.Y) = world; near.Downed = near.Team == Team.Player && n % 2 == 0; near.SyncPos(); WordsDrawn(g); cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
+                        foreach (var a in _pointers) foreach (var u in who)
+                        {
+                            if (!u.Alive || !Vision.Shows(u)) continue; var b = MarkerAt(g.Grid, u, cam); arrows++;
+                            var core = new Rectangle(b.Ground.X - b.Px * 0.3f, b.Ground.Y - b.Px * 0.15f, b.Px * 0.6f, b.Px * 0.3f);
+                            if (!Raylib.CheckCollisionRecs(a.R, core) && (u.Downed || !Raylib.CheckCollisionRecs(a.R, Face(b)))) continue;
+                            on++; first2 ??= $"zoom {zoom}, text {ui}, board {n}: on {u.Name}{(u.Downed ? " (down)" : "")}";
+                        }
+                    }
+                }
+                finally { Cfg.UiScale = ui3; }
+                detail.Add($"arrows out of the picture: {arrows} pairs with a unit, {on} lie on one");
+                if (on * 200 > arrows || arrows < 400) fails.Add($"(L) {on} of {arrows} pairs of an arrow and a unit lie on each other, the first {first2}");
+            }
+            // (M)
+            {
+                int tower0 = Storeys.Tower; int covered = 0, turned = 0;
+                try
+                {
+                    Storeys.Tower = 4; Game.BoardCurve = true; Vision.Enabled = false; Util.Reseed(12); var g = new Game { NoPersist = true, ForcedObjective = Objective.Hack }; g.StartMission(5); g.BriefLines = null; g.Phase = Phase.PlayerTurn;
+                    if (g.MainSite is not { Tower: true } house) fails.Add("(M) stage: no tower");
+                    else foreach (int f in new[] { 0, 1 })
+                    {
+                        FrameOnSquad(g.Grid, g.Players); var s = house.Floors.ElementAt(f); var u = g.Players.First(p => p.Alive); var ways = s.Ladders.Select(l => (l.x, l.y)).Append(s.Low).ToList();
+                        foreach (var e in g.Enemies) e.Alive = false; foreach (var p in g.Players) if (p != u) p.Alive = false;
+                        foreach (var (x, y) in ways) foreach (bool here in new[] { false, true })
+                        {
+                            (u.X, u.Y) = here ? (x, y) : s.Tiles.OrderByDescending(t => Math.Abs(t.x - x) + Math.Abs(t.y - y)).First(t => !ways.Contains((t.x, t.y))); u.SyncPos(); g.RecomputeMoveCost(); Floor = f; WordsDrawn(g); Floor = f;
+                            (g.HoverX, g.HoverY, g.HoverValid) = (x, y, true); var ink = WordsDrawn(g); var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
+                            int signs = ink.Count(k => k.T == $"{f + 1}"); if (signs < ways.Count) fails.Add($"(M) floor {f}, somebody {(here ? "on" : "off")} the way up at {x},{y}: {signs} of {ways.Count} signs");
+                            if (!here) { turned++; continue; } covered++; var b = MarkerAt(g.Grid, u, cam);
+                            foreach (var k in ink) if (k.T == $"{f + 1}" && (Raylib.CheckCollisionRecs(k.R, Face(b)) || Raylib.CheckCollisionRecs(k.R, FootOf(b)))) fails.Add($"(M) floor {f}: the sign at {x},{y} lies on the soldier");
+                            if (!ink.Any(k => k.T.Contains($"TO {FloorName(f + 1)}"))) fails.Add($"(M) floor {f}: the pointer on the soldier on {x},{y} does not say that a way leads up: {string.Join(", ", ink.Select(k => k.T))}");
+                        }
+                    }
+                }
+                finally { Storeys.Tower = tower0; Game.BoardCurve = false; ForgetFloors(); }
+                if (covered < 4 || turned < 4) fails.Add($"(M) vacuous: {covered} ways covered, {turned} not");
             }
             // (G)
             {

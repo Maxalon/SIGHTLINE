@@ -427,7 +427,7 @@ public static partial class View3D
     {
         var r = b.Hp;
         int per = u.MaxHp > 24 ? 4 : u.MaxHp > 10 ? 2 : 1, segs = Math.Max(1, (u.MaxHp + per - 1) / per);
-        Color full = u.Team == Team.Enemy ? Pal.Foe : u.Hp * 3 <= u.MaxHp ? Pal.Suspect : Pal.Good;
+        Color full = u.Team == Team.Enemy ? Pal.Foe : u.Hp * 3 <= u.MaxHp ? Pal.Suspect : Pal.Life;
         if (u.Team == Team.Enemy && u.Alert == AlertLevel.Unaware) full = DormantInk;
         Raylib.DrawRectangleRec(new Rectangle(r.X - 1.5f, r.Y - 1.5f, r.Width + 3f, r.Height + 3f), Pal.RGBA(6, 9, 13, 235));
         for (int i = 0; i < segs; i++)

@@ -37,11 +37,23 @@ public sealed partial class Game
                 if (!cb) continue;
                 Apart("hostile and boss", Pal.Foe, Pal.Elite, 14f);
                 Apart("hostile and health", Pal.Foe, Pal.Good, 12f);
+                Apart("squad and health", Pal.Friend, Pal.Life, 18f);
+                Apart("hostile's and own health", Pal.Foe, Pal.Life, 18f);
+                Apart("health full and low", Pal.Life, Pal.Suspect, 12f);
                 Apart("hostile and quiet text", Pal.Foe, Pal.TxtDim, 12f);
                 foreach (var (n, c) in new[] { ("a hostile's name", Pal.Foe), ("BLD", Renderer.StatusInk(StatusKind.Bleed)) })
                     for (int eye = 1; eye <= 3; eye++) { float r = Ratio(Seen(c, eye), Seen(Pal.RGBA(9, 13, 18), eye)); Must(r >= 4.5f, $"A: {n} on a panel is {r:0.0}:1 to {Eyes[eye]} eyes"); }
             }
             tally += $"tightest pair {who}; ";
+            int bright0 = Display.BrightIdx;
+            for (Display.BrightIdx = 0; Display.BrightIdx <= 2; Display.BrightIdx++)      // what a button that cannot be used loses to the dark it gets back in strength
+            {
+                float b = Display.Brightness; var p = Pal.Panel; float a = Hud.Faint(0.5f);
+                byte On(byte t, byte g) => (byte)((g + (t - g) * a) * b); byte Under(byte g) => (byte)(g * b);
+                float r = Ratio(Seen(Pal.RGBA(On(Pal.TxtDim.R, p.R), On(Pal.TxtDim.G, p.G), On(Pal.TxtDim.B, p.B)), 1), Seen(Pal.RGBA(Under(p.R), Under(p.G), Under(p.B)), 1));
+                Must(r >= 1.9f, $"A: at {Display.BrightLabel} a disabled button's word stands {r:0.00}:1 on its panel");
+            }
+            Display.BrightIdx = bright0;
 
             // (B) (C)
             Vision.Enabled = false; Cfg.UiScale = 1f; Hud.MousePin = new Vector2(-4000, -4000); int shields = 0, moved = 0, split = 0;

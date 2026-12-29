@@ -249,7 +249,7 @@ public static partial class View3D
             at = (px, py);
         }
         string how = ladder ? "LADDER +2 TILES" : ramp ? "RAMP +1 TILE" : drop > 0 ? "DROP +1 TILE" : null;
-        if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = Atlas.Tall ? "TOO FAR THIS TURN" : gr.FloorAt(x) > 0 ? "TAKE THE STAIR OR A LADDER" : "TAKE A RAMP OR LADDER";
+        if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = Atlas.Tall ? g.TooFar(x, y) : gr.FloorAt(x) > 0 ? "TAKE THE STAIR OR A LADDER" : "TAKE A RAMP OR LADDER";
         if (Atlas.Tall && g.PathPreview.Count == 0 && g.MoveCost[x, y] > s.MoveBudget) how = "TOO FAR FOR ONE ACTION";
         if (h == 0 && how == null && price != null && !g.ThroughWire(x, y) && !g.AtLedge(x, y)) return price;
         if (price != null) how = (how == null ? "" : how + "  ") + price;
@@ -283,7 +283,7 @@ public static partial class View3D
         if (g.Arming is { Arc: true } or { At: Aimed.Foe or Aimed.Ally } && g.VerbRefusal(g.Arming, g.Selected, x, y) is { } no) (s, ink) = (no, Pal.Foe);
         else
         {
-            if (Targeting(g) || g.SeenUnitAt(x, y) != null) return;
+            if (Targeting(g) || g.SeenUnitAt(x, y) is { } on && (on.Team != Team.Player || g.WayUpAt(x, y) == null)) return;       // one of ours on the way up hides what it is
             s = LevelLine(g, x, y); var hot = HotWay(g); if (s == null && hot == null) return;
             ink = g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null || g.PathPreview.Count > 0 && s?.Contains("BOTH ACTIONS") == true ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
             if (hot != null) s = s == null ? hot : s + "  " + hot;

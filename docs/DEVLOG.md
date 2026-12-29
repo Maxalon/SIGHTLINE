@@ -22373,3 +22373,21 @@ fight, paired: follow the way of the slowest, turns +0.02 ±0.04, splits 24 to 2
 turns +0.59 ±0.19. Three rules, none worth it. Not tried again without a new idea.
 
 By hand: one DEFEND with a WARDEN from its arrival to its death on turn 5. The camera's part of the arrival was not seen (auto camera was off), and three small ones are held by test legs only.
+
+## THE SMALL FAULTS LEFT OVER (2026-12-29)
+
+What the hand plays had written down and nobody had mended, looked at one by one on staged boards, in no hand play yet.
+
+- **Colour-blind mode:** without blue cones the squad and its health bars were the same colour (OKLab distance 2.6). The bars are pale now, at least 21 apart for all three kinds of eyes.
+  What cannot be used stays readable at the darkest setting. ACCESSTEST.
+- **HOSTILE INBOUND is marked for that turn:** chevrons along the named edge, an arrow if it is out of view, in a tower the floor's row in the section picture. Never more than the banner
+  said: the whole edge alike, no stair, no tile. DEFEND's waves and the pressure's reinforcements too. `src/Game.Inbound.cs`.
+- **HUNKER asks once** (its key and its button; `DoAction("hunker")` stays one act for bots and tests): it ended a turn on a slip of the finger.
+- **Labels:** edge arrows slide off units and off each other (157 of 6,840 pairs touched on random boards, now 11 of 6,832); a ladder says where it leads although somebody stands on it; a downed soldier counts when
+  the picture keeps clear; a slide by hand that ends with the selected soldier half behind a panel goes on by a few pixels. TOO FAR says when the way leads round.
+- **The odds card** is gone while the shot flies. **PROMOTIONS** is as high as this visit needs.
+- **Words:** "group" everywhere a player reads, "pod" stays in the code; the manual names all seven bosses; COUNTER-PREP counts on how many of the ways on it helps.
+- **The arrival of a mid-boss** is said once. With auto camera the picture went to the boss and never came back: now it does.
+
+Stages for pictures: `hunkerask`, `arrival`, `arrowon`, `downbar`, `letgo`, `wayon`, `toofar`, `inbound`; `letgo` and `downbar` need `SIGHTLINE_SHOTFAST=0`. The test legs for INBOUND,
+the words, PROMOTIONS and the arrival were not seen failing without the change.

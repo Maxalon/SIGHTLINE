@@ -99,6 +99,18 @@ public partial class Game
             Must(g.EndTurnArmed && g.MarchNote?.StartsWith($"{g.Players[1].Name} CAN STILL ACT") == true, $"(e) CONFIRM? and it says '{g.MarchNote}'"); Must(g.MarchFoe == null, "(e) it points at somebody");
             g.EndTurnArmed = false; Must(g.MarchNote == null, "(e) the line outlives the question");
 
+            // ── (e2) HUNKER takes the rest of a turn: one press of its key or its button asks, for that soldier alone and for four seconds ──
+            New(2); foreach (var p in g.Players) p.ActionsLeft = 2; var (h1, h2) = (g.Players[0], g.Players[1]); g.Selected = h1; Frame(KeyboardKey.Three); Must(!h1.Hunkered && h1.ActionsLeft == 2 && HunkerAsks(h1), "(e2) one press of [3] is a turn gone");
+            g.Selected = h2; Frame(KeyboardKey.Three); Must(!h2.Hunkered && !HunkerAsks(h1), "(e2) the question put to one is answered by the next"); clock += 5; Frame(KeyboardKey.Three); Must(!h2.Hunkered, "(e2) a press long after the first one is the second");
+            Frame(KeyboardKey.Three); Must(h2.Hunkered && h2.ActionsLeft == 0, "(e2) the second press does nothing"); g.Selected = h1; var bar = Hud.ActionButtons; Vector2 on3 = new(500, 730); Hud.ActionButtons = new[] { new UiButton { Id = "hunker", Rect = new(on3.X - 30, on3.Y - 20, 60, 40), Enabled = true } };
+            for (int i = 0; i < 30; i++) Frame(at: on3); Frame(at: on3, click: MouseButton.Left); Must(!h1.Hunkered && HunkerAsks(h1), "(e2) one click on the button is a turn gone"); Frame(at: on3); Frame(at: on3, click: MouseButton.Left); Must(h1.Hunkered, "(e2) the second click does nothing"); Hud.ActionButtons = bar;
+            // the card with the odds is there before the shot, and nothing lies over the picture of it while it flies
+            New(2); gun = g.Players[0]; foe = g.Enemies.First(e => e.Alive); (foe.X, foe.Y) = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(i => (i % g.Grid.W, i / g.Grid.W)).First(t => { (foe.X, foe.Y) = t; return g.CanTarget(gun, foe) && g.UnitAt(t.Item1, t.Item2) == foe; });
+            foe.SyncPos(); foe.Hp = foe.MaxHp = 90; foe.Alert = AlertLevel.Alert; gun.ActionsLeft = 2; g.Selected = gun;
+            string Card() { var says = new List<(string, float)>(); Cfg.CaptureText = says; Raylib.BeginDrawing(); Hud.DebugDrawTooltip(g); Raylib.EndDrawing(); Cfg.CaptureText = null; return string.Join("/", says.Select(t => t.Item1)); }
+            var over_ = View3D.MarkerAt(g.Grid, foe, g.Cam3D).Plate; g.AimMode = true; g.AimTarget = foe; Frame(at: over_); Must(Card().Contains("CRIT"), $"(e2) aimed, and the card says '{Card()}'"); g.IssueShoot(foe); int shown = 0, flew = 0;
+            for (int i = 0; i < 300 && g._anims.Count > 0; i++) { Frame(at: over_); if (g._anims.Exists(q => q is ShotAnim)) { flew++; if (Card() != "") shown++; } } Must(flew > 10 && shown == 0, $"(e2) a card lay over {shown} of the shot's {flew} frames");
+
             // ── (f) ──
             Vision.Enabled = true; BoardCurve = true; Storeys.Tower = 4; g = StageBoard(7401, 6, Objective.Steal); g.NoPersist = true; g.BriefLines = null; for (int i = 0; i < 600 && g._anims.Count > 0; i++) Frame(); me = g.Players[0]; foe = g.Enemies.First(e => e.Alive);
             var up = Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (x: i % g.Grid.AW, y: i / g.Grid.AW)).Where(t => g.Grid.FloorAt(t.x) == 1 && g.Grid.IsFloor(t.x, t.y)).Take(2).ToList(); var mate = g.Players[1];

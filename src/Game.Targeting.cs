@@ -283,7 +283,7 @@ public partial class Game
             Can = (g, u) => u.Ability == AbilityKind.Mark && g.CanAbility(u),
             Ok = (g, u, x, y) => g.MarkTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueMark(u, g.SeenUnitAt(x, y)),
-            Hint = (g, u) => "MARK: click a foe in sight" + (g.SquadConcealed ? ". It gives the squad away and wakes the pod" : ""),
+            Hint = (g, u) => "MARK: click a foe in sight" + (g.SquadConcealed ? ". It gives the squad away and wakes the group" : ""),
         },
         new()
         {

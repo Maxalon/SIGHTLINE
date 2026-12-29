@@ -30,9 +30,9 @@ needed on the target machine. It runs natively on Linux, macOS and Windows.
 - **Hunker** trades your turn for extra defence and crit immunity.
 - **Grenades** lob over cover for guaranteed AoE damage and blow apart low cover —
   but they hit your own soldiers too, so mind the blast.
-- **Hostiles lurk in pods**: a group stays dormant (shown dimmed, marked `?`)
+- **Hostiles stand in groups**: one stays dormant (shown dimmed, marked `?`)
   until a soldier spots it, then it wakes and scrambles to cover. Scouting ahead
-  is a real risk — push too far and you can wake two pods at once.
+  is a real risk — push too far and you can wake two groups at once.
 - Clear all hostiles to win the mission; lose a mission if the whole squad falls.
 
 ### The campaign (run-to-run loop)
@@ -89,7 +89,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 |------------|--------------|
 | **1** / FIRE | Aimed shot at a target in range + line of sight. Costs 1 action and does NOT end the turn: move behind cover with the other one, for a second shot the same turn is RUSHED: -15 aim. |
 | **2** / OVERWATCH | Fire at the first foe that moves in this soldier's own sight and range, on their turn, unless the chance is under 10%. Works while concealed; the shot gives the squad away. Press again to watch all round, or click a tile to watch only that way at +15 aim. Ends the turn. |
-| **3** / HUNKER | Hunker down for extra cover defense; you can't be crit. |
+| **3** / HUNKER | Hunker down for extra cover defense; you can't be crit. Ends their turn, so press it twice. |
 | **4** / FRAG | Throw a frag: always hits, a 3x3 blast on both teams; it breaks low cover and sets off barrels. As loud as a shot: patrols near it come to look, and a hidden squad is seen. One a mission. 1 action; it is this turn's attack, so shoot OR throw - then move. |
 | **R** / RELOAD | Reload your weapon to full. |
 | **5** / SIGNATURE | Your class's signature ability, on a cooldown. PATCH / GRAPPLE / MARK / SLIPSTREAM / SUPPR. FIRE - see the CLASSES tab for which soldier carries which. |

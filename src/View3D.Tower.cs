@@ -154,22 +154,50 @@ public static partial class View3D
         return Clear(1, 0) || Clear(-1, 0) || Clear(0, 1) || Clear(0, -1);
     }
 
-    /// The ways on and off the floor in view, on their tiles: an arrow and the floor it leads to.
+    static readonly List<Rectangle> _signs = new();         // those that had to step aside, for the words of this frame
+    /// The middle of a sign this large beside somebody's foot: right, left or under it, where nobody else is.
+    static Vector2 Beside(Game g, Camera3D cam, Unit on, float wide, float h)
+    {
+        var b = MarkerAt(g.Grid, on, cam); var foot = FootOf(b); float dx = foot.Width * 0.5f + wide * 0.5f + 3f;
+        var spots = new[] { new Vector2(b.Ground.X + dx, b.Ground.Y), new Vector2(b.Ground.X - dx, b.Ground.Y), new Vector2(b.Ground.X, foot.Y + foot.Height + h * 0.5f + 2f) };
+        foreach (var c in spots)
+        {
+            var r = new Rectangle(c.X - wide * 0.5f, c.Y - h * 0.5f, wide, h);
+            if (!AllUnits(g).Any(u => u != on && u.Alive && Vision.Shows(u) && MarkerAt(g.Grid, u, cam) is var o && (Raylib.CheckCollisionRecs(r, FootOf(o)) || !u.Downed && Raylib.CheckCollisionRecs(r, Face(o))))) return c;
+        }
+        return spots[0];
+    }
+
+    /// The edge hostiles were just said to come over: chevrons that point in, beside the board, where no ground says anything about itself.
+    static void DrawWhence(Game g)
+    {
+        float t = (float)Renderer.NowPublic * 1.4f;
+        foreach (var (x, y, dx, dy) in g.WhenceRim) for (int k = 0; k < 2; k++)
+        {
+            float cx = x + 0.5f - dx * (1.05f - k * 0.36f), cz = y + 0.5f - dy * (1.05f - k * 0.36f), a = 0.45f + 0.5f * MathF.Max(0f, MathF.Sin(t * MathF.PI - k * 1.1f));
+            Vector3 tip = new(cx + dx * 0.2f, 0.06f, cz + dy * 0.2f), l = new(cx - dx * 0.1f + dy * 0.36f, 0.06f, cz - dy * 0.1f + dx * 0.36f), r = new(cx - dx * 0.1f - dy * 0.36f, 0.06f, cz - dy * 0.1f - dx * 0.36f);
+            Wire.Stroke(l, tip, 3f, Fade(Pal.Foe, a)); Wire.Stroke(tip, r, 3f, Fade(Pal.Foe, a));
+        }
+    }
+
+    /// The ways on and off the floor in view, on their tiles, or beside whoever stands there: an arrow and the floor it leads to.
     static void DrawWays(Game g, Camera3D cam)
     {
         if (!Atlas.Tall || g.MainSite is not { Tower: true } house || Floor > TopFloor) return;
         var s = house.Floors.ElementAt(Floor); float ppu = PixelsPerUnit(cam);
         void Mark(int x, int y, int to)
         {
-            if (AllUnits(g).Any(u => u.Alive && u.X == x && u.Y == y && Vision.Shows(u) && !(g.SquadPicked && u.Team == Team.Player))) return;     // the squad may be sent up past one of its own
+            var on = AllUnits(g).Find(u => u.Alive && u.X == x && u.Y == y && Vision.Shows(u));
             var c = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y) + 0.05f), cam); bool up = to > Floor;
             string n = to == 0 ? "G" : to == Atlas.Top ? "RF" : $"{to}"; float w = Cfg.Measure(n, 13, 1f).X, wide = w + 21f, h = 17f;
+            if (on != null) c = Beside(g, cam, on, wide, h);
             var ink = Pal.Mix(Pal.Friend, Pal.Txt, 0.65f); var r = new Rectangle(MathF.Round(c.X - wide / 2), MathF.Round(c.Y - h / 2), wide, h);
             Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 225)); Raylib.DrawRectangleLinesEx(r, 1f, Fade(ink, 0.75f));
             float ax = r.X + 9f, ay = r.Y + h / 2, d = up ? 1f : -1f;
             if (up) Raylib.DrawTriangle(new(ax, ay - 4.5f), new(ax - 5f, ay + 3.5f), new(ax + 5f, ay + 3.5f), ink);
             else Raylib.DrawTriangle(new(ax, ay + 4.5f), new(ax + 5f, ay - 3.5f), new(ax - 5f, ay - 3.5f), ink);
             Cfg.Text(n, new Vector2(r.X + 16f, r.Y + 2f), 13, 1f, ink);
+            if (on != null) _signs.Add(r);
             if (WireAt(g, x, y, up)) WireSign(new Vector2(c.X, r.Y + h + 2f));
         }
         if (s.Upper != null) { Mark(s.Low.x, s.Low.y, Floor + 1); foreach (var l in s.Ladders) Mark(l.x, l.y, Floor + 1); }
@@ -260,6 +288,13 @@ public static partial class View3D
             Raylib.DrawRectangleRec(new Rectangle(q.X + 30, q.Y + 1, q.Width - 34, q.Height - 5), Fade(Pal.Suspect, 0.10f + 0.10f * t));
             float hw = Cfg.Measure("HEARD", 12, 1f).X; Raylib.DrawRectangleRec(new Rectangle(xm - hw * 0.5f - 4, q.Y + 2, hw + 8, 14), Fade(Pal.Bg, 0.92f));
             Cfg.Text("HEARD", new Vector2(xm - Cfg.Measure("HEARD", 12, 1f).X * 0.5f, q.Y + 3), 12, 1f, Fade(Pal.Suspect, 0.6f + 0.4f * t));
+        }
+        // and one they were just said to come onto: again the floor, not the stair
+        foreach (int f in g.WhenceFloors)
+        {
+            var q = SectionRow(f); float t = 0.55f + 0.45f * MathF.Sin((float)Renderer.NowPublic * 4f), w = Cfg.Measure("INBOUND", 12, 1f).X;
+            Raylib.DrawRectangleRec(new Rectangle(q.X + 30, q.Y + 1, q.Width - 34, q.Height - 5), Fade(Pal.Foe, 0.10f + 0.10f * t));
+            Raylib.DrawRectangleRec(new Rectangle(xm - w * 0.5f - 4, q.Y + 2, w + 8, 14), Fade(Pal.Bg, 0.94f)); Cfg.Text("INBOUND", new Vector2(xm - w * 0.5f, q.Y + 3), 12, 1f, Pal.Foe);
         }
         // shells on the way: under whom, on the floor where they come down
         foreach (var s in g.Strikes)
