@@ -6543,110 +6543,13 @@ public partial class Game
         foreach (var l in TrainLessons)
         {
             if (string.IsNullOrEmpty(l.Code) || !codes.Add(l.Code)) fails.Add("lessonCode:" + l.Code);
-            if (string.IsNullOrWhiteSpace(l.Text)) fails.Add("lessonText:" + l.Code);
-            if (l.Done == null) fails.Add("lessonPredicate:" + l.Code);
-            foreach (var v in l.Reveal) if (!barIds.Contains(v)) fails.Add("lessonRevealsUnknownVerb:" + v);
-        }
-        if (TrainLessons[TrainLessons.Length - 1].Done(g)) fails.Add("terminalLessonSelfSolves");
-
-        // Drive the drill lesson by lesson. Each step: assert the predicate is FALSE, apply the
-        // one world change that solves it, assert it goes TRUE, tick UpdateTraining ONCE and assert
-        // the track advanced by EXACTLY one (fires once, never twice).
-        void Step(string code, Action solve)
-        {
-            int at = g.TrainStep;
-            if (at < 0 || at >= TrainLessons.Length || TrainLessons[at].Code != code)
-            { fails.Add("lessonOrder@" + code + "(was " + (at >= 0 && at < TrainLessons.Length ? TrainLessons[at].Code : "-") + ")"); return; }
-            if (TrainLessons[at].Done(g)) fails.Add("lessonPreSolved:" + code);
-            solve();
-            if (!TrainLessons[at].Done(g)) fails.Add("lessonUnreachable:" + code);
-            g.UpdateTraining(1f / 60f);
-            if (g.TrainStep != at + 1) fails.Add("lessonAdvance:" + code + "->" + g.TrainStep);
-            g.UpdateTraining(1f / 60f);   // a second tick must not skip the NEXT lesson too
-            if (g.TrainStep != at + 1) fails.Add("lessonDoubleFire:" + code);
-        }
-        if (g.TrainStep != 0) fails.Add("drillLessonNotOpen");
-        Step("MOVE",      () => g.DebugSetTutFlag("move"));
-        Step("COVER",     () => { g.Players[0].X = 5; g.Players[0].Y = 4; g.Players[0].SyncPos(); });
-        Step("FLANK",     () => { g.Players[0].X = 12; g.Players[0].Y = 1; g.Players[0].SyncPos(); });
-        Step("FIRE",      () => g.DebugSetTutFlag("shot"));
-        Step("OVERWATCH", () => g.DebugSetTutFlag("over"));
-        Step("GRENADE",   () => g.DebugSetTutFlag("grenade"));
-        Step("ABILITY",   () => g.DebugSetTutFlag("ability"));
-        if (g.TrainStep != TrainLessons.Length - 1) fails.Add("didNotReachTerminalLesson");
-        // the terminal lesson never self-advances, and never runs off the end of the table
-        for (int i = 0; i < 8; i++) g.UpdateTraining(1f / 60f);
-        if (g.TrainStep != TrainLessons.Length - 1) fails.Add("terminalLessonAdvanced");
-
-        // patience fallback: a lesson yields on its turn budget even when never solved
-        {
-            var pg = new Game { NoPersist = true };
-            pg.BeginTraining();
-            int p0 = pg.TrainStep;
-            pg.DebugSetTurn(1 + TrainLessons[p0].Patience);
-            pg.UpdateTraining(1f / 60f);
-            if (pg.TrainStep != p0 + 1) fails.Add("patienceFallback");
+            if (string.IsNullOrWhiteSpace(l.Text(g))) fails.Add("lessonText:" + l.Code);
+            if (l.Done == null || l.When == null) fails.Add("lessonPredicate:" + l.Code);
+            if (l.Verb != null && !barIds.Contains(l.Verb)) fails.Add("lessonOfUnknownVerb:" + l.Verb);
         }
 
-        // ---- (3) verb staging ------------------------------------------------------------------
-        {
-            var sg = new Game { NoPersist = true };
-            sg.BeginTraining();
-            if (!sg.OnboardingActive || !sg.VerbStagingActive) fails.Add("stagingNotActiveAtOpen");
-            if (sg.VerbRevealed("shoot")) fails.Add("stagedShootVisibleAtOpen");
-            if (sg.VerbRevealed("hunker")) fails.Add("stagedBraceVisibleAtOpen");
-            if (!sg.VerbRevealed("stabilize")) fails.Add("emergencyVerbStagedAway");
-            // reveals are MONOTONIC: replaying up to lesson k must never drop an earlier verb
-            var seen = new HashSet<string>();
-            for (int k = 0; k < TrainLessons.Length; k++)
-            {
-                sg.ShowTrainingLesson(k);
-                foreach (var v in seen) if (!sg.RevealedVerbs.Contains(v)) fails.Add("revealRegressed:" + v);
-                foreach (var v in TrainLessons[k].Reveal) seen.Add(v);
-            }
-            sg.ShowTrainingLesson(3);   // the FIRE lesson
-            if (!sg.VerbRevealed("shoot") || !sg.VerbRevealed("reload")) fails.Add("fireLessonRevealsShoot");
-            if (sg.VerbRevealed("grenade")) fails.Add("fireLessonLeaksGrenade");
-            // the terminal lesson is the graduation: staging off, everything visible
-            sg.ShowTrainingLesson(TrainLessons.Length - 1);
-            if (sg.OnboardingActive || sg.VerbStagingActive) fails.Add("terminalLessonStillStaging");
-            if (!sg.VerbRevealed("hunker")) fails.Add("terminalLessonNotFullBar");
-            // SHOW ALL escape bypasses staging in BOTH directions and never desyncs OnboardingActive
-            sg.ShowTrainingLesson(0);
-            sg.ToggleShowAllVerbs();
-            if (!sg.ShowAllVerbs) fails.Add("showAllToggleOn");
-            if (sg.VerbStagingActive) fails.Add("showAllDidNotBypass");
-            if (!sg.OnboardingActive) fails.Add("showAllKilledOnboardingContext");
-            if (!sg.VerbRevealed("hunker")) fails.Add("showAllStillHiding");
-            sg.ToggleShowAllVerbs();
-            if (sg.ShowAllVerbs || !sg.VerbStagingActive) fails.Add("showAllToggleOff");
-        }
-        // the CAP: campaign mission 2+ is never staged, whatever TutStep says
-        {
-            var cg = new Game { NoPersist = true };
-            cg.StartMission(2);
-            cg.ShowTutorialStep(TutStepOverwatch);
-            if (cg.OnboardingActive || cg.VerbStagingActive) fails.Add("mission2Staged");
-            if (!cg.VerbRevealed("hunker")) fails.Add("mission2HidingVerbs");
-        }
-        // mission 1 IS staged while the strip runs, and the wrap-up card ends it
-        {
-            var cg = new Game { NoPersist = true };
-            cg.StartMission(1);
-            cg.ShowTutorialStep(TutStepConceal);
-            if (!cg.VerbStagingActive) fails.Add("mission1NotStaged");
-            if (cg.VerbRevealed("shoot")) fails.Add("mission1LeaksShootAtConceal");
-            cg.ShowTutorialStep(TutStepFire);
-            if (!cg.VerbRevealed("shoot") || !cg.VerbRevealed("overwatch")) fails.Add("mission1FireReveal");
-            cg.ShowTutorialStep(TutStepDone);
-            if (cg.OnboardingActive) fails.Add("wrapUpStillStaging");
-        }
-        // the LOAD-BEARING completion gates (EnterBarracks/LoseRun compare against TutStepFire)
-        // (through an array so the check is a real runtime comparison, not const-folded away)
-        int[] gates = { TutStepConceal, TutStepMove, TutStepOverwatch, TutStepFire, TutStepDone };
-        for (int gi = 0; gi < gates.Length; gi++) if (gates[gi] != gi) fails.Add("tutStepConstantsMoved");
-        if (TutPrompts.Length != TutStepDone + 1) fails.Add("tutPromptCount");
-        if (TutReveal.Length != TutPrompts.Length) fails.Add("tutRevealMisaligned");
+        // ---- the lessons follow the player: src/Game.LessonsSelfTest.cs
+        LessonLegs(fails);
 
         // ---- (4) the field-tip table -----------------------------------------------------------
         {
@@ -6694,7 +6597,8 @@ public partial class Game
             // HUNKER: a soldier in the open, seen by a live foe, with an action in hand
             pa.X = 12; pa.Y = 2; pa.SyncPos(); pa.ActionsLeft = 2;
             pb.X = 12; pb.Y = 3; pb.SyncPos();
-            if (!Fires("HUNKER")) fails.Add("tipUnreachable:HUNKER");
+            tg.Selected = pa; if (Fires("HUNKER")) fails.Add("tipHunkerWithAShot"); pa.FiredThisTurn = true;
+            if (!Fires("HUNKER")) fails.Add("tipUnreachable:HUNKER"); pa.FiredThisTurn = false;
             // GRAPPLE: step an assault with the verb beside a hostile
             pa.Cls = "ASSAULT"; pa.Rank = 1;
             pa.X = 12; pa.Y = 3; pa.SyncPos(); pb.X = 2; pb.Y = 6; pb.SyncPos();
@@ -6707,8 +6611,13 @@ public partial class Game
             pa.X = 5; pa.Y = 4; pa.SyncPos(); pa.ActionsLeft = 2;
             tg.DebugSetTutFlag("over");
             if (!Fires("ONE LANE")) fails.Add("tipUnreachable:ONE LANE");
-            pa.Rank = Math.Max(pa.Rank, Gear.UtilRank); pa.RefillItems();
-            if (!Fires("ITEM")) fails.Add("tipUnreachable:ITEM");
+            pa.Rank = Math.Max(pa.Rank, Gear.UtilRank);
+            foreach (var cls in new[] { "ASSAULT", "RANGER", "SHARPSHOOTER", "GUNNER" })
+            {
+                pa.Cls = cls; pa.RefillItems();
+                foreach (var kind in new[] { ItemKind.Flash, ItemKind.Smoke, ItemKind.Incendiary, ItemKind.Barricade })
+                    if (Fires(Unit.ItemNameOf(kind)) != (kind == Unit.ItemKindFor(cls))) fails.Add($"itemTip:{cls}:{Unit.ItemNameOf(kind)}");
+            }
             // TEND and CARRY: a bleeding-out ally, then one on a shoulder
             pb.Downed = true;
             if (!Fires("TEND")) fails.Add("tipUnreachable:TEND");
@@ -6791,8 +6700,8 @@ public partial class Game
         }
 
         return fails.Count == 0
-            ? $"TUTTEST: PASS (drill arena+build, {TrainLessons.Length} lesson triggers reachable/once/patience, "
-              + $"staging monotonic+capped+escapable, {FieldTips.Length} field tips reachable+unique, "
+            ? $"TUTTEST: PASS (drill arena+build, {TutLessons.Length}+{TrainLessons.Length} lessons come when of use, read before they are over, bar whole with the first shot, "
+              + $"{FieldTips.Length} field tips reachable+unique, "
               + "seen-flag round-trip + BraceTipSeen migration, drill writes no save/meta)"
             : "TUTTEST: FAIL (" + string.Join(",", fails.Distinct()) + ")";
     }
@@ -9445,9 +9354,9 @@ public partial class Game
     /// return before the strip ever arms.
     public void DebugTeachTick(float dt) { UpdateTutorial(dt); UpdateTraining(dt); UpdateFieldTips(dt); UpdateBriefing(dt); }
 
-    /// BRIEFTEST seam: the tutorial half of EndPlayerTurn (Game.cs) plus the turn bump, so the
+    /// BRIEFTEST seam: the turn bump, so the
     /// test can drive a player who is ENDING TURNS without staging a whole enemy phase.
-    public void DebugEndTurnTutorial() { if (TutStep >= 0 && TutStep < TutStepDone) AdvanceTutorial(); _turnCount++; }
+    public void DebugEndTurnTutorial() => _turnCount++;
 
     /// SIGHTLINE_BRIEFTEST — PROGRAM RESONANCE W5 "THE FIRST HOUR".
     ///
@@ -9519,7 +9428,7 @@ public partial class Game
 
         try
         {
-            Display.TipsSeen = ~0;        // burn every just-in-time field tip: this test is about
+            Display.TipsSeen = (1 << TutBit) - 1;        // burn every just-in-time field tip: this test is about
             Display.ShowAllVerbs = false; // the LESSON strip, and a tip would be a second variable
 
             // ---- (A) THE FIRST-EVER RUN. The card must play, in full, before the strip opens ----
@@ -9549,40 +9458,19 @@ public partial class Game
                 fails.Add($"briefCardDrawnOnOnly{drawn}framesOf{wantFrames}");
             if (g.BriefLines != null) fails.Add("briefNeverRetired");
             // ...and the strip opens the moment the card retires — the lesson is not lost, it is
-            // re-ordered. TutStepConceal holds while the squad is concealed on turn 1.
+            // re-ordered.
             if (g.TutPending) fails.Add("stripStillPendingAfterBrief");
-            if (g.TutStep != TutStepConceal) fails.Add("stripDidNotOpenAfterBrief:" + g.TutStep);
+            if (g.TutStep != TutStepMove) fails.Add("stripDidNotOpenAfterBrief:" + g.TutStep);
             if (g.TutorialText == null) fails.Add("stripTextNullAfterBrief");
 
             // ---- (B) the strip still RUNS and still COMPLETES (the fix reorders, never removes) --
-            for (int t = 0; t < 6 && g.TutStep >= 0 && g.TutStep < TutStepDone; t++)
-            { g.DebugEndTurnTutorial(); g.DebugTeachTick(Dt); }
-            if (g.TutStep != TutStepDone) fails.Add("stripDidNotReachDone:" + g.TutStep);
-            for (int i = 0; i < 60 * 9; i++) g.DebugTeachTick(Dt);   // the 7 s wrap-up dwell
+            void Turn(Game who, float secs) { for (float t = 0; t < secs; t += Dt) who.DebugTeachTick(Dt); who.DebugEndTurnTutorial(); who.DebugTeachTick(Dt); }
+            for (int t = 0; t < 6 && !g.Knows(TutStepOverwatch); t++) Turn(g, 20f);
+            for (int i = 0; i < TutStepFire; i++) if (!g.Knows(i)) fails.Add("notReachedByEndingTurns:" + TutLessons[i].Code);
+            if (g.TutorialText != null && !g.ShotNow) fails.Add("fireLessonWithNothingToShoot:" + g.TutStep);
+            g.ShowTutorialStep(TutStepFire); g._lessonsKnown = (1 << TutStepFire) - 1; g.DebugSetTutFlag("shot"); Turn(g, 20f); Turn(g, 20f);
             if (g.TutStep != -1) fails.Add("stripDidNotComplete:" + g.TutStep);
             if (!Display.TutorialSeen) fails.Add("completionDidNotMarkSeen");
-
-            // ---- (C) TutStepFire's patience fallback (its three siblings have had one for waves) --
-            {
-                Display.TutorialSeen = false;
-                var pg = new Game();
-                pg.StartMission(1);
-                pg.ShowTutorialStep(TutStepFire);
-                pg.DebugSetTurn(TutFirePatience - 1);
-                pg.DebugTeachTick(Dt);
-                if (pg.TutStep != TutStepFire) fails.Add("fireStepYieldedEarly");   // not before its turn
-                pg.DebugSetTurn(TutFirePatience);
-                pg.DebugTeachTick(Dt);
-                if (pg.TutStep == TutStepFire) fails.Add("fireStepHasNoPatienceFallback");
-                // and the shot still ends it immediately, whatever the turn count
-                Display.TutorialSeen = false;
-                var sg = new Game();
-                sg.StartMission(1);
-                sg.ShowTutorialStep(TutStepFire);
-                sg.DebugSetTutFlag("shot");
-                sg.DebugTeachTick(Dt);
-                if (sg.TutStep == TutStepFire) fails.Add("fireStepIgnoredTheShot");
-            }
 
             // ---- (D) THE CONTROL. A RETURNING player (TutorialSeen) has no strip, so the card has
             //          always worked for them. If this leg ever failed, the test would be measuring
@@ -9640,7 +9528,7 @@ public partial class Game
         return fails.Count == 0
             ? "BRIEFTEST: PASS (live first-ever mission 1: briefing plays AND IS DRAWN for its full "
               + $"{BriefShowSeconds:0}s pre-fight, strip opens after it with staging unbroken, strip still "
-              + $"completes, FIRE lesson yields at turn {TutFirePatience}, returning-player control + "
+              + $"completes, returning-player control + "
               + "combat-log retirement + drill silence)"
             : "BRIEFTEST: FAIL (" + string.Join(",", fails.Distinct()) + ")";
     }
@@ -10707,7 +10595,7 @@ public partial class Game
                 // (B1) the KEY names both marks. FUL-12's rule: a mark the map draws and the key
                 //      does not name is an unexplained glyph.
                 if (!Said(cap, "PITCHED - win the fight")) fails.Add(tag + ":noKeyPitched");
-                if (!Said(cap, "TASKED - the objective ends it")) fails.Add(tag + ":noKeyTasked");
+                if (!Said(cap, "TASKED - do the task")) fails.Add(tag + ":noKeyTasked");
                 // (B2) a class MARK was painted for every reachable node, and every mark drawn on
                 //      this frame carries an objective of the staged class. The key contributes one
                 //      mark of each class, so the count is choices + 2 and the class census is
@@ -10732,7 +10620,7 @@ public partial class Game
                 //      a reason unrelated to the change under test is not a gate, it is noise.
                 foreach (var t in cap)
                     if ((t.text == mine || t.text == "PITCHED - win the fight"
-                         || t.text == "TASKED - the objective ends it" || t.text == objName)
+                         || t.text == "TASKED - do the task" || t.text == objName)
                         && t.size < 12f)
                     { fails.Add($"{tag}:size{t.size}:{t.text}"); break; }
 

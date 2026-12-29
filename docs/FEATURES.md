@@ -81,6 +81,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   outranks a nicety. Seen-flags persist as a bitmask in display.json (FUL-12's `BraceTipSeen` migrates into
   bit 0). The intro's six-bullet rules wall is now one line. Hook: `SIGHTLINE_TUTTEST`; screenshots via
   `SIGHTLINE_TRAINING` / `SIGHTLINE_TRAINLESSON` / `SIGHTLINE_SHOWALL` / `SIGHTLINE_TIP`.
+  **Since 2026-12-29** drill and first campaign share one rule (`src/Game.Lessons.cs`): a lesson comes when it is of use and is over once read; the bar
+  opens whole with the first shot worth taking or when hiding ends. Where the lines above say otherwise, this one holds.
 - **CODEX / FIELD MANUAL (HORIZON W6):** a browsable in-game reference (bestiary + classes + perks/boons/contracts/
   specs/traits/scars/weapon-mods/status/objectives) from the intro (key K) + pause menu — closes the onboarding gap.
 - **EXPOSED BY FIRE + honest flywheel (HORIZON W1):** a unit that fires and doesn't move is easier to hit next turn

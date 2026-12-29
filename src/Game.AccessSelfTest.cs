@@ -83,7 +83,7 @@ public sealed partial class Game
                 Storeys.Act2 = true; Storeys.Tower = 5; BoardCurve = true;
                 var top = StageBoard(42, Run.MaxMissions, Objective.Decapitate); Storeys.Tower = tower0; Storeys.Act2 = act0; Must(top.BriefLines != null && top.RoofFight, "D: no roof finale to brief");
                 Ink(top); var card = Hud.TipCard; int rows = (int)(card.Height - 50) / 20; longest = Math.Max(longest, rows);
-                Must(rows <= 15 && card.X > 150 && card.X + card.Width < 1076 && card.Y > 60, $"D: x{ui}: the finale's briefing has {rows} rows, x {card.X:0}..{card.X + card.Width:0}, from y {card.Y:0}");
+                Must(rows <= 9 && card.X > 150 && card.X + card.Width < 1076 && card.Y > 60, $"D: x{ui}: the finale's briefing has {rows} rows, x {card.X:0}..{card.X + card.Width:0}, from y {card.Y:0}");
             }
             tally += $"longest briefing {longest} rows; ";
 

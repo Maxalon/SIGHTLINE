@@ -16,6 +16,8 @@ public partial class Game
     public int ActsOpen = 1;
     /// The act this run's win has just opened (0: none). The win card's button goes there.
     public int EndActOpened;
+    /// An open act nobody has played yet, for the title: 0 when there is none.
+    public int NewAct;
     readonly Dictionary<int, (int Pending, int Unlocked)> _actDials = new();   // the dials of the acts not chosen
 
     public bool ActIsOpen(int act) => act <= 1 || Storeys.Act2 && act == 2 || Acts.Door && Acts.Known(act) && act <= ActsOpen;
@@ -46,6 +48,7 @@ public partial class Game
         ActsOpen = NoPersist ? Math.Max(ActsOpen, Acts.BotAct) : SaveGame.ActsOpen();
         int want = NoPersist ? Acts.BotAct : Storeys.Act2 ? 2 : SaveGame.LoadLastAct();
         if (want > 1 && ActIsOpen(want)) SelectAct(want);
+        NewAct = !NoPersist && ActsOpen > 1 && want < ActsOpen && SaveGame.LoadActRecord(ActsOpen).Runs == 0 ? ActsOpen : 0;
     }
 
     /// In the building of three floors that a tower act opens with. It has act 1's force and nobody comes after a freed captive, as on the 18x11 board.

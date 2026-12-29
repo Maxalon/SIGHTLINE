@@ -73,6 +73,8 @@ public partial class Game
 
     /// B2 — HACK / SABOTAGE on a big board: the evac opens when the task is done, the mission ALSO
     /// ends when every hostile is dead, and the pressure clock fields no reinforcements.
+    /// Does a cleared field end this objective, with the task undone? (CheckExtractionEnd; the map's card asks before there is a board.)
+    public static bool ClearingEnds(Objective o, int mission) => ExtractionModel && BoardCurve && mission > Run.SmallMissions && TaskObjective(o);
     public bool TaskExtractRules => ExtractionArena && TaskObjective(Objective);
 
     /// B2: the extraction a task mission will open, reserved at setup so Build keeps it clear, and

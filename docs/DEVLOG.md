@@ -22270,3 +22270,19 @@ What was mended:
 - The picture goes to a hostile that is announced, floor included, until the player picks somebody.
 
 No campaigns were measured: bots never march, and the rules are otherwise untouched (PAIRTEST alike to the base). ENDTEST. Open: nobody has listened to the two new sounds.
+
+## THE LESSONS FOLLOW THE FIGHT (2026-12-29)
+
+A first RECRUIT campaign by hand had shown the lessons in a fixed row, ticked off unread: somebody who moved and fired under the first card was told of overwatch with a hurt hostile beside
+them, on a bar without FIRE.
+
+- **A lesson comes when it is of use** (`Game.Lessons.cs`, one rule for the first campaign and the TRAINING OP) and counts once it has stood long enough to be read. FIRE goes first as soon as
+  a shot of 40% exists, OVERWATCH comes only when nobody has any shot. The whole bar opens with that shot or when hiding ends. What was not read in mission 1 comes in mission 2.
+- **False:** "one shot per turn". A second shot is RUSHED, -15 aim; lesson, tooltip and README say so.
+- **Tips:** MARCH on turn 1 and where it hides the fewest; FLASH, SMOKE, INCENDIARY and BARRICADE have one each; HUNKER only for a soldier in the open, seen and without a decent shot.
+- **Words:** mission 1's briefing without pods or a faction's rule; SPECIALIST on the doctrine cards only once somebody has such an upgrade; the finale's briefing 10 rows instead of 15,
+  the rest under the objective line; the map card says where clearing the field ends a mission; FIELD CLEARED leads the report; the title marks ACT 2 as new until it is played.
+- **The drill's end sheet** counted a fallen recruit's kills twice (5 of 4): in the squad and among the fallen.
+
+By hand, RECRUIT M1 and M2, once rushing (both won, one dead) and once with care (both won, nobody lost): every lesson but two came when it was of use, and those two were mended after.
+No rule changed (PAIRTEST). Open: the item tips were never seen in play; the MARCH card can still touch a hostile; "pod" stands in the manual and some banners.
