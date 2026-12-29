@@ -145,12 +145,13 @@ public partial class Game
             if (WardBack <= 0) return l.ToArray();
             string at = Hvt == null ? "On the way down" : "At " + string.Join(" and at ", Enumerable.Range(0, WardBack).Select(i => Math.Max(1, Hvt.MaxHp * (WardBack - i) / (WardBack + 1)))) + " HP";
             l.Add($"3. {at} a relay burns and the ward is back. Cut that relay to go on. {(RoofFight && RoofGrace > 0 ? "From its second round on" : "While it burns")}, every round counts as {(LiftBurn == 2 ? "two" : LiftBurn.ToString())}.");
+            if (AnswerBrief is { } answer) l.Add(answer);
             return l.ToArray();
         }
     }
     /// The objective line of stage 2, null where the old one stands.
     public string LiftText => !LiftOn ? null : (RelayLit ? _litNew ? $"2/2  {RelayName(_lit)} BURNS" : $"2/2  CUT THE {RelayName(_lit)}" : "2/2  KILL IT") + (LiftLeft == 0 ? "  ITS LIFT IS HERE" : LiftLeft == 1 ? "  LAST ROUND" : $"  LIFT IN {LiftLeft}");
-    public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : _litGrace > 0 ? $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST FROM NEXT ROUND" : $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST" : i == NextRelay ? $"BURNS NEXT, AT {NextMark} HP" : null;
+    public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : RelayShelled ? "CUT IT, GET CLEAR - STRIKE LANDS AS YOUR TURN ENDS" : _litGrace > 0 ? $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST FROM NEXT ROUND" : $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST" : i == NextRelay ? $"BURNS NEXT, AT {NextMark} HP" : null;
 
     // ── the bots ──
 

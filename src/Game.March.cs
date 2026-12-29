@@ -141,7 +141,7 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!e.Alive) continue;
-            if (e.HasSiege && e.ChargeTurns > 0)            // drawn on the board whoever sees the gun (Renderer.DrawSiegeZones)
+            if (e.ChargeTurns > 0)            // drawn on the board whoever sees the gun (Renderer.DrawSiegeZones)
                 for (int x = e.ChargeX - SiegeRadius; x <= e.ChargeX + SiegeRadius; x++) for (int y = e.ChargeY - SiegeRadius; y <= e.ChargeY + SiegeRadius; y++) if (k.InBounds(x, y)) d[x, y] = Shells;
             if (!Spotted(e)) continue;
             if (!e.Active) Near(e.X, e.Y);

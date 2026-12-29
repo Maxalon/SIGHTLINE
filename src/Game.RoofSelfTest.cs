@@ -45,7 +45,7 @@ public partial class Game
                 // the edge: gaps that fall all the way, and no other way down that far
                 var edge = g.Ledges(top).ToList(); ledges += edge.Count; if (edge.Count != 6) fail($"{at}: {edge.Count} gaps in the parapet");
                 foreach (var q in edge) if (!gr.Push(q.x, q.y, q.dx, q.dy, out int fall, out int lx, out int ly) || fall <= Heights.Max || gr.FloorAt(lx) != 0) fail($"{at}: the gap at ({q.x},{q.y}) falls {fall} levels");
-                Storeys.RoofFinale = false; Storeys.Tower = 0; Storeys.Act2 = false; var flat = Stage(); int force = flat.Enemies.Count; Storeys.RoofFinale = Storeys.Act2 = true; Storeys.Tower = floors;
+                Storeys.RoofFinale = false; Storeys.Tower = 0; Storeys.Act2 = false; var flat = Stage(); int force = flat.Enemies.Count + flat.HeldBack; Storeys.RoofFinale = Storeys.Act2 = true; Storeys.Tower = floors;
                 g = Stage(); if (!flat.WardIdles(flat.Hvt)) fail($"{at}: act 1's warded boss shoots"); if (force != g.Enemies.Count + g.HeldBack) fail($"{at}: {g.Enemies.Count} hostiles and {g.HeldBack} held back, {force} in act 1's finale");
                 if (seed < 3) { RoofBacklash(Stage, at, fail, ref shocked); RoofEdge(Stage, at, fail, ref lost); RoofArrivals(Stage(), at, force, fail, ref arrivals, ref waves); RoofSecond(Stage, at, force, seed, fail, ref seconds); }
             }

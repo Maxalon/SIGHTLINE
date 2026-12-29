@@ -265,7 +265,7 @@ public partial class Game
             for (int seed = 0; seed < 40; seed++)
             {
                 int heat = seed % 3 * 4;
-                string Force(Game q) => string.Join(",", q.Enemies.Select(e => e.Cls + e.MaxHp));
+                string Force(Game q) => string.Join(",", q.Enemies.Concat(q._reserve).Select(e => e.Cls + e.MaxHp).OrderBy(s => s));
                 FinaleStages = false; string was = Force(StageBoard(8000 + seed, Run.MaxMissions, Objective.Decapitate, heat));
                 FinaleStages = lever; var g = StageBoard(8000 + seed, Run.MaxMissions, Objective.Decapitate, heat); boards++;
                 string at = $"seed {seed}";

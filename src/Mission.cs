@@ -2498,15 +2498,20 @@ public static partial class Mission
     ///    statline, escorted by a LANCER pair instead of the BOMBARD.
     ///  * the SPYMASTER runs one HP step lighter (12+n): behind a re-facing shield arc + the HVT
     ///    guards + a screen cell it measured 73% at 14+n — and a spymaster is a skulker, not a brick.
+    /// Not below the mid-boss of the mission before, whose HP grow twice as fast with the depth: three more than it. SIGHTLINE_FINALEHP=0: 14 + n, and the SPYMASTER 12.
+    /// Act 1 above RECRUIT (FinaleTough, set by Game.SetupMission): on RECRUIT it cost the careless bot 3 points, and act 2's roof is hard enough.
+    public static int FinaleHp = 18;
+    public static bool FinaleTough;
     static Unit MakeFinaleBoss(int n, int x, int y)
     {
+        bool tough = FinaleTough && FinaleHp > 0; int hp = (tough ? FinaleHp : 14) + n;
         // (On the WARLORD statline history: HP 20+2n -> 14+n, aim 72 -> 68 — mission-6 was a
         // ~90%-loss wall; every kit boss keeps 68 aim and a 1-frag pouch via the ELITE branches.)
         Unit b = Combat.MissionFaction switch
         {
-            Faction.Legion    => ArmSiege(MakeHostile("SIEGELORD", "ELITE", WeaponKind.Lmg, 14 + n, 68, 6, x, y)),
-            Faction.Syndicate => ArmShield(MakeHostile("SPYMASTER", "ELITE", WeaponKind.Lmg, 12 + n, 68, 6, x, y)),
-            _                 => MakeHostile("WARLORD", "ELITE", WeaponKind.Lmg, 14 + n, 68, 6, x, y),
+            Faction.Legion    => ArmSiege(MakeHostile("SIEGELORD", "ELITE", WeaponKind.Lmg, hp, 68, 6, x, y)),
+            Faction.Syndicate => ArmShield(MakeHostile("SPYMASTER", "ELITE", WeaponKind.Lmg, tough ? hp : 12 + n, 68, 6, x, y)),
+            _                 => MakeHostile("WARLORD", "ELITE", WeaponKind.Lmg, hp, 68, 6, x, y),
         };
         b.IsBoss = true;   // FUL-11: presentation-only key (champion ring + HVT SIGHTED banner)
         return b;

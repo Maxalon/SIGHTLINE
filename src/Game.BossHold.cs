@@ -31,7 +31,7 @@ public partial class Game
         if (!BossOpens || Phase != Phase.PlayerTurn || !Able(e) || Striker() is not { Alive: true, Downed: false, IsVip: false } by) return null;
         if (e.HasShieldArc) { FaceShield(e, by); return "it turns its shield"; }
         if (!e.HasSiege || e.ChargeTurns > 0) return null;
-        CallStrike(e, by.X, by.Y, SiegeFuse + 1); BossTele.Did(e, "siege-held");
+        CallStrike(e, by.X, by.Y, SiegeFuse + 1); BossTele.Did(e, "siege-held", _turnCount);
         return "its strike lands next turn";
     }
     /// Who is behind the blow that is landing; null: nobody, or fire.
@@ -53,11 +53,18 @@ public partial class Game
     }
 
     /// The shot back: at whoever did it if they can be hit from here, else at whoever is hit best. In its own side's turn it needs none, it is about to act.
-    bool Retort(Unit e)
+    bool Retort(Unit e, bool frag = false)
     {
         if (Phase != Phase.PlayerTurn || !Able(e)) return false;
         e.Ammo = Math.Max(1, e.Ammo);
         var by = Striker();
+        if (frag && e.Grenades > 0 && by is { Alive: true, Downed: false, IsVip: false } && Util.TileDist(e.X, e.Y, by.X, by.Y) <= GrenadeRange && !Grid.Near(e.X, e.Y, by.X, by.Y, GrenadeAnim.Radius)
+            && Grid.ThrowOpen(e.X, e.Y, by.X, by.Y) && !Enemies.Any(o => o != e && o.Alive && Grid.Near(by.X, by.Y, o.X, o.Y, GrenadeAnim.Radius)))
+        {
+            e.Grenades--; Fx.PopText(e.Pos + new Vector2(0, -30), "FRAG OUT", Pal.Foe, 16f); BossTele.Did(e, "frag-back", _turnCount);
+            _anims.Insert(Math.Min(1, _anims.Count), new GrenadeAnim(e, by.X, by.Y));
+            return true;
+        }
         bool Can(Unit p) => p != null && p.Team == Team.Player && p.Alive && !p.Downed && !(p == Vip && CaptiveLocked) && CanTarget(e, p);
         var at = Can(by) ? by : Players.Where(Can).OrderByDescending(p => Combat.ExpectedDamage(p, Combat.ComputeOdds(Grid, e, p))).FirstOrDefault();
         if (at == null) return false;

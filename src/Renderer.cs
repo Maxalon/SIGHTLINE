@@ -420,7 +420,7 @@ public static partial class Renderer
         float pulse = 0.55f + 0.45f * MathF.Sin(t * 5f);
         foreach (var e in g.Enemies)
         {
-            if (!e.Alive || !e.HasSiege || e.ChargeTurns <= 0) continue;   // live charge only (W5: HasSiege flag — covers a siege-armed boss too)
+            if (!e.Alive || e.ChargeTurns <= 0) continue;   // live charge only (W5: HasSiege flag — covers a siege-armed boss too)
             for (int dx = -Game.SiegeRadius; dx <= Game.SiegeRadius; dx++)
                 for (int dy = -Game.SiegeRadius; dy <= Game.SiegeRadius; dy++)
                 {

@@ -458,7 +458,7 @@ public class ShotAnim : Anim
         if (Res.Hit)
         {
             _impact = D.Pos;
-            Res.Damage = g.WardHolds(D, Res.Damage); D.Hp -= Res.Damage;
+            Res.Damage = g.WardHolds(D, Res.Damage); D.Hp -= Res.Damage; bool shut = Res.Damage == 0 && g.Warded(D);      // it says WARDED itself
             g.XpTouch(A, D);
 
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
@@ -481,7 +481,7 @@ public class ShotAnim : Anim
                 g.Fx.Flash(_impact, Pal.RGBA(210, 220, 235), 9f, 0.09f, 0.32f);   // a faint impact spark light
                 g.Fx.DirSparks(_impact, dir, grazeTint, 5, 150f, 0.55f, 2.2f);
                 g.Fx.ImpactStreak(_impact, dir, Pal.RGBA(210, 218, 230), 16f, 2.2f, 0.5f, 0.08f);
-                g.Fx.PopText(D.Pos + new Vector2(0, -26), "GRAZE", Pal.RGBA(190, 200, 215), 20f, outcome: true);
+                if (!shut) g.Fx.PopText(D.Pos + new Vector2(0, -26), "GRAZE", Pal.RGBA(190, 200, 215), 20f, outcome: true);
             }
             else
             {
@@ -541,7 +541,7 @@ public class ShotAnim : Anim
                 // crits + the killing blow get a bigger, brighter number on the impact frame.
                 float numSize = willKill ? (Res.Crit ? 36f : 32f) : (Res.Crit ? 32f : 26f);
                 Color numCol = Res.Crit ? Pal.Accent : (willKill ? Pal.RGBA(255, 252, 245) : Pal.RGBA(255, 235, 235));
-                g.Fx.PopText(D.Pos + new Vector2(0, -26), txt, numCol, numSize, outcome: true);
+                if (!shut) g.Fx.PopText(D.Pos + new Vector2(0, -26), txt, numCol, numSize, outcome: true);
             }
 
             if (D.Hp <= 0)
@@ -607,8 +607,8 @@ public class ShotAnim : Anim
         bool killed = Res.Hit && D.Hp <= 0;
         // FUL-7 ledger honesty: a lethal blow that DOWNED a soldier (Alive, bleeding out) logs
         // "DOWN", not "KILL" — the combat log must never claim a death that hasn't happened.
-        string oc = killed ? (D.Alive && D.Downed ? "DOWN" : "KILL") : Res.Crit ? "CRIT" : Res.Graze ? "GRAZE" : Res.Hit ? "HIT" : "MISS";
-        string ln = $"{A.Name} > {D.Name}  {oc}" + (Res.Hit ? $" {Res.Damage}" : "") + $"  ({(Res.Rolled > 0 ? Res.Rolled : Res.Odds.HitChance)}%)";
+        string oc = killed ? (D.Alive && D.Downed ? "DOWN" : "KILL") : Res.Hit && Res.Damage == 0 && g.Warded(D) ? "WARDED" : Res.Crit ? "CRIT" : Res.Graze ? "GRAZE" : Res.Hit ? "HIT" : "MISS";
+        string ln = $"{A.Name} > {D.Name}  {oc}" + (Res.Hit && oc != "WARDED" ? $" {Res.Damage}" : "") + $"  ({(Res.Rolled > 0 ? Res.Rolled : Res.Odds.HitChance)}%)";
         Stats.Log(g.Turn, (int)A.Team, ln, oc);
     }
 
