@@ -212,7 +212,7 @@ public partial class Game
             {
                 foreach (var e in Enemies) { e.Alive = false; e.Hp = 0; }
                 StageWalk((Vip.X, Vip.Y), 4); BriefLines = null; SquadConcealed = true; map = Grid.CostMap(squad[0].X, squad[0].Y, null, out _, 99999);
-                var past = StageNear((Vip.X, Vip.Y), s == "pass" ? 4 : 1, 300, map); _stageTile = s == "pass" ? past.OrderByDescending(t => map[t.x, t.y]).First() : past[0]; PickSquad(); break;
+                var past = StageNear((Vip.X, Vip.Y), s == "pass" ? 4 : 1, 300, map); _stageTile = s == "pass" ? past.Where(t => Util.ChebyDist(t.x, t.y, Vip.X, Vip.Y) <= 5 && Vision.Tile[t.x, t.y] >= Vision.Remembered).DefaultIfEmpty(past[0]).MaxBy(t => map[t.x, t.y]) : past[0]; PickSquad(); break;
             }
             case "hover":
                 if (Enemies.Where(e => e.Alive && Vision.Shows(e)).OrderBy(e => CanTarget(squad[0], e)).FirstOrDefault() is { } h) _stageHover = h;

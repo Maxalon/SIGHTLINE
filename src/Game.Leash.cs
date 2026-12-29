@@ -36,7 +36,7 @@ public partial class Game
     void VipOrdered(int x, int y)
     {
         _vipSentOn = true; if (!LeashHold || AutoPlay || Objective is not (Objective.Rescue or Objective.Escort)) return;
-        if (!_vipStays) Stats.Log(_turnCount, (int)Team.Player, $"{Vip.Name} waits here until the squad has moved on");
+        if (!_vipStays) Stats.Log(_turnCount, (int)Team.Player, $"{Vip.Name} waits until the squad moves on");
         _vipStays = true; _vipNear = NearestSoldier(x, y);
         Fx.PopText(Util.TileCenter(x, y) + new System.Numerics.Vector2(0, -46), "WAITS HERE", Pal.VipGold, 16f);
     }
@@ -47,7 +47,7 @@ public partial class Game
         if (_orders.TryGetValue(Vip, out var o) && !o.Squad) return true;       // it is on its way on an order of its own
         int d = NearestSoldier(Vip.X, Vip.Y); if (d <= _vipNear + Vip.MoveBudget) { _vipNear = Math.Min(_vipNear, d); return true; }
         _vipStays = _vipSentOn = false;
-        Stats.Log(_turnCount, (int)Team.Player, $"{Vip.Name} follows again: the squad has moved on");
+        Stats.Log(_turnCount, (int)Team.Player, $"{Vip.Name} follows the squad again");
         Fx.PopText(Vip.Pos + new System.Numerics.Vector2(0, -46), "FOLLOWS AGAIN", Pal.VipGold, 16f);
         return false;
     }

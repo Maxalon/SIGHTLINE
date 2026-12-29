@@ -381,8 +381,11 @@ seeds (mix of WIN/LOSE, no exceptions):
   everybody. Nobody moves until END TURN, now MARCH ON, which walks this turn's part and ends the turn; Esc takes the order back for nothing; it stops by itself and says why as soon as something happens. Costs what walking costs, uses only what is
   scanned, not saved, never used by bots. `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
 - **The freed captive follows behind:** at the start of the squad's turn it comes by itself, only where no known hostile sees it, behind the soldiers and into the zone
-  after one; with nowhere safe it says STAYS BACK, two turns at most; far behind it runs two moves. HUNKER holds it. `src/Game.Leash.cs`, `SIGHTLINE_LEASHTEST`; off
+  after one; with nowhere safe it says STAYS BACK, two turns at most; far behind it runs two moves. Sent somewhere by hand, or told to HUNKER, it WAITS HERE until
+  the squad is more than a move further off (`SIGHTLINE_LEASHHOLD=0`). A march frees the caged one only if it was sent to them (`SIGHTLINE_MARCHFREES=0`). `src/Game.Leash.cs`, `SIGHTLINE_LEASHTEST`, `SIGHTLINE_ORDERTEST`; off
   `SIGHTLINE_LEASHSAFE=0`. A march stops once for a hostile who knows nothing, and again only for news (`SIGHTLINE_MARCHCALM=0`).
+- **The blow comes first:** a pod startled out of hiding by a frag, a shot or a verb stands where it is until that has landed, and whoever is left then runs for cover.
+  `src/Game.BlowFirst.cs`, `SIGHTLINE_BLOWTEST`; off `SIGHTLINE_BLOWFIRST=0`.
 - **They come looking:** in a tower of four floors or more, ELIMINATE and DECAPITATE, the pods leave their posts once the squad is known and
   out of sight, and come down as far as floor 1; the section shows the floors where somebody is HEARD. `src/Game.LastLook.cs`,
   `docs/TOWER.md` §13 and §16. Off: `SIGHTLINE_EARLYLOOK=0`; from their second round on they look into every corner (`SIGHTLINE_LOOKAROUND=0`); bots that hold and wait: `SIGHTLINE_BOTHEARD=usual|random`.
@@ -416,7 +419,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   grenades + a one-time low-HP RAGE. Distinct AI temperaments in `Ai.Plan`; distinct glyphs.
 - **Secondary objectives:** an optional per-mission bonus goal (NO LOSSES / SWIFT ≤7
   turns / CLEAN SWEEP) worth +12 intel, shown live in the HUD and reported at the
-  barracks (`SecondaryKind`, `Game.RollSecondary`/`SecondaryAchieved`). (Phase 3 item 3.9.)
+  barracks (`SecondaryKind`, `Game.RollSecondary`/`SecondaryAchieved`). (Phase 3 item 3.9.) SWIFT gives more
+  than 7 turns on a long way or in a tower: `src/Game.Swift.cs`; off `SIGHTLINE_SWIFTFIT=0`.
 - **Sabotage objective:** plant demolition charges on all 3 sites (`Game.SabotageSites`,
   PLANT action) to win; part of the objective rotation. (Phase 3 item 3.8.)
 - **Rescue objective:** free a caged, invulnerable CAPTIVE mid-map (reach it with a

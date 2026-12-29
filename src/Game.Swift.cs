@@ -4,10 +4,11 @@ using System.Linq;
 
 namespace Sightline;
 
-// SWIFT IN THE TIME THE BOARD TAKES. The bonus asked for seven turns on every board, also in a tower of six floors and with the drive at the far end of a wide one, where nobody
-// earns it. Now the turns are reckoned from the walk: from the squad to what the mission is about and on to the zone, with every stair, four turns to fight in, and in a tower one more for every two floors. Never under the old
-// seven. Reckoned when the mission is set up, from places the briefing shows; for a target nobody has seen, from the size of the board. ELIMINATE stays at
-// seven: it ends with the last hostile, and nearly every one won is won by then. No draw of its own.
+// SWIFT IN THE TIME THE BOARD TAKES. The bonus asked for seven turns on every board, also in a tower of six floors and with the drive at the far end of a wide one,
+// where hardly anybody earns it. Now the turns are reckoned from the walk: from the squad to what the mission is about, and on to the zone where there is one from
+// the start, with every stair; four turns to fight in; and in a tower one more for every two floors. Never under the old seven. Reckoned when the mission is set up;
+// for a target nobody has seen, from the size of the board. ELIMINATE stays at seven: nearly every one won is won by then. HACK and SABOTAGE do not count the way
+// out that opens later, for clearing the field ends them too. No draw of its own.
 // SIGHTLINE_SWIFTFIT=0: seven everywhere.
 public partial class Game
 {

@@ -102,7 +102,7 @@ public partial class Game
                 // the squad goes on, a stretch a turn: it comes, and is never more than a turn and a half behind
                 int far = 0; for (int t = 1; t <= 6; t++) { int i = 0; foreach (var p in g.Players.Where(p => !p.IsVip)) Put(p, Math.Min(39, 20 + 4 * t), 5 + i++); Turn(g); far = Math.Max(far, g.NearestSoldier(g.Vip.X, g.Vip.Y)); }
                 Is(!g.VipWaits && far <= 36 && g.NearestSoldier(g.Vip.X, g.Vip.Y) <= 24, $"(a) the squad went on: waiting {g.VipWaits}, {far} behind at most, {g.NearestSoldier(g.Vip.X, g.Vip.Y)} at the end");
-                Is(Stats.CombatLog.Any(l => l.Text.Contains("waits here")) && Stats.CombatLog.Any(l => l.Text.Contains("follows again")), "(a) the log does not say what it does");
+                Is(Stats.CombatLog.Any(l => l.Text.Contains("waits until")) && Stats.CombatLog.Any(l => l.Text.Contains("follows the squad")), "(a) the log does not say what it does");
                 // sent on ahead, alone and further than a move: it waits for the squad there too
                 g = Open(false); Send(g, 24, 4); Send(g, 30, 4); var at = (g.Vip.X, g.Vip.Y); Is(Turn(g) == at && Turn(g) == at, "(a) sent ahead it comes back");
                 // told to keep down it stays, and goes on staying
