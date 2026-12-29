@@ -350,7 +350,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     // Onboarding tutorial callout (3.12): a non-blocking tip card above the action bar.
     static void DrawTutorial(Game g)
-        => DrawTipCard($"TRAINING  {g.TutStep + 1}/{Game.TutPrompts.Length}", g.TutorialText, Pal.Accent);
+        => DrawTipCard($"TRAINING  {g.TutStep + 1}/{Game.TutPrompts.Length}", g.TutorialText, Pal.Accent, "GOES ON AS YOU PLAY: NO KEY CLOSES IT");       // SPACE at it was an order to the soldier selected
 
     /// The shared tip-card chrome (FUL-12: factored out so the BRACE field tip and the tutorial
     /// lessons are the same visual object — one accent color apart).
