@@ -1261,9 +1261,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static readonly string _forcedHover = Environment.GetEnvironmentVariable("SIGHTLINE_HOVERHUD");
 
     /// A small anchored hover card: accent title + wrapped body (~300px column), clamped on-screen.
-    static void DrawHoverCard(string title, string body, float ax, float ay, Color accent)
+    static void DrawHoverCard(string title, string body, float ax, float ay, Color accent, int wide = 300)
     {
-        var lines = WrapText(body ?? "", 12, 300);
+        var lines = (body ?? "").Split('\n').SelectMany(p => WrapText(p, 12, wide)).ToList();
         int w = (int)Cfg.Measure(title, 14, 1f).X;
         foreach (var ln in lines) w = Math.Max(w, (int)Cfg.Measure(ln, 12, 1f).X);
         w += 20;

@@ -42,7 +42,7 @@ public partial class Game
     void NameBlow()
     {
         if (_blow.On is not { Team: Team.Enemy } foe) return;
-        LastBlowOn = foe.Name.StartsWith("HVT-") ? foe.Name[4..] : foe.Name; LastBlowBy = _blow.By?.Name;
+        LastBlowOn = Bare(foe.Name); LastBlowBy = _blow.By?.Name;
     }
 
     /// At the head of whatever closes a mission. True: the moment has begun, and `then` is called again when it is over.
@@ -71,7 +71,7 @@ public partial class Game
     {
         string by = _blow.On is { Team: Team.Enemy } && _blow.By != null ? _blow.By.Name : null;
         if (Objective == Objective.Decapitate && Hvt is { Alive: false })
-            return ($"THE {(LastBlowOn ?? Hvt.Name).ToUpperInvariant()} IS DOWN", by == null ? null : last ? $"{by} struck the last blow" : $"{by} got it");
+            return ($"THE {(LastBlowOn ?? Bare(Hvt.Name)).ToUpperInvariant()} IS DOWN", by == null ? null : last ? $"{by} struck the last blow" : $"{by} got it");
         if (BossLast && LastBlowOn != null) return ($"THE {LastBlowOn.ToUpperInvariant()} IS DOWN", by == null ? "nobody is left to fight" : $"{by} got it, and the field is clear");
         if (AliveEnemies().Count == 0 && Objective != Objective.Defend) return ("FIELD CLEARED", by == null ? "nobody is left to fight" : $"{by} got the last one");
         string left = LeftBehindLastMission > 0 && Aboard.Count > 0 ? LeftBehindLastMission == 1 ? "one was left behind" : $"{LeftBehindLastMission} were left behind" : null;

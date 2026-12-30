@@ -2484,7 +2484,7 @@ public partial class Game
             int bonus = Combat.HvtHpBonus(_run.Mission);   // scales with mission depth
             Hvt.MaxHp += bonus; Hvt.Hp += bonus;
             Hvt.Aim = Math.Min(85, Hvt.Aim + Combat.HvtAimBonus);
-            Hvt.Name = "HVT-" + Hvt.Name;
+            Hvt.Name = TargetMark + Hvt.Name;
         }
 
         // GUARDED HVT (W4): pick up to 2 nearest alive non-special bodyguards (reuse the same
@@ -2770,7 +2770,7 @@ public partial class Game
         // surface this mission's fallen at the top of the debrief (3.11)
         foreach (var line in _lostGear) _run.Report.Insert(0, line);
         _lostGear.Clear();
-        foreach (var name in _missionKia) _run.Report.Insert(0, $"KIA  {name}");
+        foreach (var name in _missionKia) _run.Report.Insert(0, $"KIA  {LastOfAll(name)}");
 
         if (failed == null && !finished && _run.CurrentCard != null && _run.CurrentCard.Reward == RewardKind.BonusPerk)
             _run.AddBonusPerk();
@@ -2834,6 +2834,7 @@ public partial class Game
                 heatNote += stakesNote;
                 _run.Report.Insert(0, $"Recovered {gained} intel{heatNote}  (total {_run.Intel})");
             }
+            if (failed == null) _run.Report.Insert(0, WhyOver());
             StakesTele.BarracksOpens(_run, failed != null, _missionKia.Count);
             _run.GenerateOffers(_run.Mission + 1);
             if (failed == null && !(_run.Contract == Contract.StandingOrders && _run.Mission <= ContractDef.OrdersSkip)) _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
@@ -3112,7 +3113,7 @@ public partial class Game
                 if (!e.Alive || !e.Active || !e.IsBoss || !Vision.Shows(e)) continue;
                 _bossSighted = true;
                 _seenArchetypes.Add(e.Cls);
-                ShowBanner($"HVT SIGHTED: {e.Name}", true, Audio.CueFor(Audio.GameEvent.Contact));
+                ShowBanner($"TARGET SIGHTED: {e.Name}", true, Audio.CueFor(Audio.GameEvent.Contact));
                 BannerSub = Run.FinaleKitClause(Combat.MissionFaction); (_announced, _announcedPicks) = (e, _picks);
                 return;
             }
@@ -3640,7 +3641,7 @@ public partial class Game
         if (d.Team == Team.Player && !d.IsVip)
         {
             Fx.Stamp(d.Pos + new Vector2(0, -34), "KIA  " + d.FullName, Pal.Foe, 30f, 2.4f);
-            _missionKia.Add(d.FullName);
+            _missionKia.Add($"{d.FullName}  ({HowKilled(d, killer)})");
             if (Gear.Slots && Gear.WornBy(d) is { Count: > 0 } worn) _lostGear.Add($"LOST WITH {d.Name}:  {string.Join(", ", worn.ConvertAll(i => Upgrades.Of(i).Name))}");
             DeathFlash = 1f;
             Fx.AddShake(9f);
