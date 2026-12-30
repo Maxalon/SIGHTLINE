@@ -115,13 +115,9 @@ block re-orders it and adds to it.
       mention the flat view, `I`, `Display.FlatView` or `SIGHTLINE_VIEW3D` are history. AUTO-CAM now
       drives the 3D camera, clicks pick raised tiles correctly, and picking no longer depends on the
       window size (`SIGHTLINE_CAMERATEST`, `SIGHTLINE_PICKTEST`).
-      **Open: cues the flat board had and 3D does not:**
-      - [ ] the selected soldier's highlight, and dormant hostiles dimmed below live ones;
-      - [ ] class silhouette and facing on the unit, `?`/`!` awareness marks, the boss and HVT-guard
-            rings, a downed soldier's pose, recoil, flinch and walk-lean;
-      - [ ] cover shields on the hovered tile;
-      - [ ] one move-range outline with the dash region separate, and a dash colour that is not the
-            objective gold (3D paints both the dash tiles and the path in `Pal.Accent`).
+      The cues the flat board had are all in 3D or replaced, but for a downed soldier's pose (DEVLOG "WHAT LAY OVER WHAT").
+      - [ ] The worst of what still hides something, in that entry: tower framing first, then objective signs over units,
+            the hostile card over the floor panel, tags piled round a target, LAST SEEN.
 
 - [x] **A. THE PROJECTED VIEW IS THE DEFAULT — P61.** The real launch opens in the projected view
       (`View3D.LaunchEnabled`); `I` flips it and the choice persists (`Display.FlatView`, absent in an

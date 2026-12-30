@@ -134,6 +134,11 @@ public static partial class View3D
         {
             Renderer.TimePin = rt; Hud.TimePin = ht; Hud.MousePin = mp; Vision.Enabled = false; Vision.Stamp = 0; _live = null; ResetCamera();
         }
+        // (E) 4 to 7 in random places of 4x4 tiles: whoever stands there can be told from the others, and so can their health bars
+        {
+            int seen = 0, muddled = 0; Game.Crowds(40, 150, new(), (k, n) => { if (!k.StartsWith("crowd x1 ")) return; if (k.Contains(" 0 moments")) seen += n; if (k.Contains("moments with a muddle")) muddled += n; }, new());
+            detail.Append($" {seen} crowds, {muddled} muddled;"); if (seen < 30 || muddled > 0) fails.Add($"(E) in {muddled} of {seen} crowds a marker lies on a third of another's plate or health bar");
+        }
         return (fails.Count == 0
             ? "MARKERTEST: PASS (state maps to one marker each and team to a shape; a pointer on any part of a marker picks its unit; a hostile out of sight touches neither frame nor picker; a last-seen mark stays put until its tile is looked at; so does the mark where a lost pod expects the squad)"
             : "MARKERTEST: FAIL (" + string.Join(" | ", fails.Distinct()) + ")") + " [" + detail.ToString().TrimEnd() + "]";

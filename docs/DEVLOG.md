@@ -22566,3 +22566,28 @@ Mended, all seen by hand before:
 - **DEFEND:** the last wave lands and acts before the last held round counts. The bar now says LAST ROUND: THE WAVE STILL ACTS, the banner the same.
 
 MARCHTEST, ENDTEST, TUTTEST and HOLDTEST each have a new leg; the first two were seen failing without the fix, the other two were not tried that way. Stage `lastwave`. The new build was looked at in pictures, not played.
+
+## WHAT LAY OVER WHAT (2026-12-30)
+
+`SIGHTLINE_LOOKPROBE=<boards>` counts what hides what while a bot plays, the same boards before and after. 100 boards, 4,211 moments in which an order can be given; the tower pan limit was widened after that count.
+
+| | before | after |
+|---|---|---|
+| moments with a unit under a HUD panel, all | 207 (4.9%) | 94 (2.2%) |
+| the same, act 1 (1,856 moments) | 152 | 41 |
+| **the same, towers (1,953 moments)** | 55 | **53** |
+| plate or health bar badly covered, 600 views of staged crowds of 4 to 7 | 34 | 9 |
+| cover shield on a class sign (4,301 shields) | 1,044 | 30 |
+| tags of units off the picture, written at its edge | 108 | 21 |
+
+- **Camera:** it was the action bar, not the roster. When a soldier is picked by card or key, a turn begins or a walk ends, the camera now also brings out squad mates and sleeping hostiles; never while the player aims. It slides more often (157 to 220 times), about as far in all.
+- **Markers** of packed units step further aside, up to the next plate. **Shields** keep off plates, bars and each other, with a thin line back to their edge.
+- **ASH:** the cracks closed into outlines, which on this board mean something. They run out and fork now.
+- **Top bar:** dark behind the BONUS row, which a bright board made unreadable.
+- **Towers did not get better.** The player can drag further there (awake hostiles off the picture 17 to 2 views on 16 towers, under a panel 18 to 20).
+
+Worst remaining: (1) towers, units before the building under the action bar while the top third is empty; (2) TERMINAL, INTEL and HOLD signs over units beside them; (3) the hostile card over the tower's floor panel; (4) tags piled round
+the target in a packed fight; (5) LAST SEEN faint and tangled in walls, sometimes under the roster.
+
+The flat board's cues, checked in the code: all are there or replaced, but for a downed soldier's pose (a dashed ring and a DOWN pill instead); HVT guards have a tag and a link, no ring. Not checked: a real GPU, other window sizes, the colour-blind
+palette. New legs: CAMERATEST (L), MARKERTEST (E), ACCESSTEST (C), WORDTEST (N), each seen failing on the old code.
