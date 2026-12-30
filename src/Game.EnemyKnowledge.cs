@@ -59,7 +59,8 @@ public partial class Game
     void Unshadow(Unit u, string why = null)
     {
         if (u.Shadowed == 0) return;
-        u.Shadowed = 0; if (why != null) Fx.PopText(u.Pos + new Vector2(0, -34), why, Pal.Foe, 18f);
+        u.Shadowed = 0; if (why == null) return;
+        Fx.PopText(u.Pos + new Vector2(0, -34), why, Pal.Foe, 18f); Stats.Log(_turnCount, (int)Team.Enemy, $"{u.Name} is spotted: SHADOW is over");
     }
     bool PodSeesTile(int pod, int x, int y)
     {

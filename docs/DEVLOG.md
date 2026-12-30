@@ -22535,3 +22535,18 @@ Greedy RECRUIT: 100 campaigns, all identical.
 
 Not known: the longer ward was looked at in a staged fight, not played. It may cost weak squads more (weakest third at heat 0: 13 of 16 won instead of 14, 1.8 fallen instead of 1.3; too few to call). The campaigns ran one commit before
 the last edits, which changed one text, a picture stage and a test leg. Stage `bosswatch`.
+
+## TWO DEFENDS AND TWO TOWERS BY HAND (2026-12-30)
+
+One player, four missions, all won: impressions, not rates.
+
+- **DEFEND** (act 1, M7 and M5, heat 0): 3 and 23 HP lost, one soldier down and saved. Holding is interesting: posts, INTEL and doors are choices, the waves are announced fairly. M5 had nobody to fight on its first three turns.
+  Nothing says whether the last held round wins before the last wave acts.
+- **A shot from out of sight** came twice, both in M5: understood at once, the soldier went behind a wall and was not shot at again.
+- **Tower SABOTAGE** (act 2): M4 with a single pod, nobody to fight on 5 of 9 turns, nothing to decide on 3; the one who walks the lobby died on turn 3 without a shot. M3 with two pods: 9 of 11 turns without a shot. The climb is still
+  mostly empty by hand. A single pod is rare on real maps: act 2, seeds 1 to 60, 7 at M4 and 3 at M5. In some the two walk the lobby and the one holds the top; a comment said otherwise.
+
+Mended, words only: the sign of an unseen shot says AIMED HERE once the soldier has left the tile, and what helps is said once a place; LOCKED ON stays on the soldier while the lock holds; long lines of the log wrap instead of losing
+their end; the log keeps why the squad or a SHADOW is no longer hidden. UNSEENTEST (g) to (k), stage `darkleft`.
+
+Seen, not mended: WHOLE SQUAD left one soldier alone ahead without a word; "GO?" on the map lies under the tooltip; field tips speak of soldiers who are not picked; nothing says whether anybody heard a charge.
