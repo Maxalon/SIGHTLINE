@@ -22438,3 +22438,39 @@ Mended, each with a test leg that fails without it, but for the fifth (picture o
 
 No combat rule, AI or save changed. Not met by hand: THE WAY LEADS ROUND, the sign beside an occupied ladder, the floor mark of HOSTILE INBOUND. Left from the same play: a treatment can be wasted when the
 next one benches the soldier again, tip cards cover hostiles or the INTEL, HUNKER's tip came beside a good shot, "rests" gives no reason, DEMO does not say what to destroy.
+
+## THE MID-BOSS MAKES A STAND (2026-12-30)
+
+Diagnosis (400 campaigns a heat, fresh slots): the mid-boss of mission 9 was awake 1.6 turns at heat 0 (median 1), shot 1.4 times, and 43% died in the turn they were first hit. Its two group mates
+were mostly alive: the squad shoots past them at the boss.
+
+Act 1, missions 8 and 9, above RECRUIT, two levers (`src/Game.MidStand.cs`):
+- **Guard** (`SIGHTLINE_MIDGUARD=0`): two of its own group are off the board and step out beside it at half HP, one for every three soldiers standing. No added body. One that nobody saw step out sits out
+  its first turn.
+- **Ward** (`SIGHTLINE_MIDWARD=0`): the blow stops at half, fired or not, and nothing hurts it until the squad's next turn, as in the finale.
+
+Alone neither works. The guard made missions easier (+2.5 +-2.1 wins at heat 0, +6.8 +-3.5 at heat 4) and gave the boss fewer turns; the ward cost the weakest third 4.7 +-3.8 and 4.9 +-4.0. Together they balance.
+
+Replays of the same missions 8 and 9, strongest third (206 and 146 fights):
+
+| | heat 0 | heat 4 |
+|---|---|---|
+| boss turns, mean | 1.15 to 1.64 | 1.77 to 2.27 |
+| fights with 2 or more boss turns | 22 to 50% | 42 to 65% |
+| turns it attacks in, shot back included: 2 or more | 30 to 79% | 49 to 84% |
+| its damage | 4.1 to 7.1 | 4.7 to 8.1 |
+| HP the mission costs | +1.8 +-1.3 | +3.1 +-2.1 |
+
+Whole runs, paired, 95% intervals:
+
+| | n | before | after | change |
+|---|---|---|---|---|
+| search, heat 0 | 800 | 77.8 | 77.4 | -0.4 +-2.0 |
+| search, heat 4 | 600 | 44.0 | 43.7 | -0.3 +-2.5 |
+| random, heat 0 | 600 | 61.3 | 61.0 | -0.3 +-2.9 |
+| greedy RECRUIT | 480 | 28.5 | 28.5 | same results |
+| act 2, heat 4 | 60 | 41.7 | 41.7 | same results |
+
+- Half the fights of strong squads at heat 0 still give it only one turn of its own. The intervals do not rule out 2.5 to 3 points at heat 4 and for random squads.
+- Bots read no briefing and never march: whether people save shots for the stand needs a hand play.
+- The campaigns ran before the last edits to words, the counter of hostiles left and tests. No rule changed after them.

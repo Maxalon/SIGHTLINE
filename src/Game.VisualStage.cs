@@ -150,7 +150,7 @@ public partial class Game
                 if (s is "burning" or "lastround" or "recut") WardFalls();                       // the player's next turn
                 if (s == "lastround") { SabotageBlown.Add(LitRelay); RelayCut(); _lift = 2; WardFalls(); }
                 if (s == "recut") { int lit = LitRelay; SabotageBlown.Add(lit); RelayCut(lit); }
-                if (s == "shelled" && Hvt != null) { GuardSteps(); WardFalls(); SabotageBlown.Add(LitRelay); RelayCut(LitRelay); EnvDamage(Hvt, 99, "HIT", Pal.Foe); TickSiegeStrikes(); WardFalls(); var at = StageNear(SabotageSites[LitRelay], 1, 9, map)[0]; StagePut(squad[0], at.x, at.y); View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList()); }
+                if (s == "shelled" && Hvt != null) { GuardSteps(Hvt); WardFalls(); SabotageBlown.Add(LitRelay); RelayCut(LitRelay); EnvDamage(Hvt, 99, "HIT", Pal.Foe); TickSiegeStrikes(); WardFalls(); var at = StageNear(SabotageSites[LitRelay], 1, 9, map)[0]; StagePut(squad[0], at.x, at.y); View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList()); }
                 if (s == "called") { _lift = CallFrom; HearCall(); }
                 if (s == "onemore") { squad[1].Hp = 2; squad[2].Hp = 0; KillUnit(squad[2]); _lift = 1; WardFalls(); CheckEnd(); }
                 if (s == "gotaway") { _lift = 1; WardFalls(); _run.CheckpointUsed = true; CheckEnd(); }

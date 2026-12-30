@@ -12,14 +12,15 @@ public partial class Game
     /// What `dmg` takes from this unit while it still has its hold.
     int HalfHolds(Unit u, int dmg)
     {
-        BossTele.Struck(u, dmg, _turnCount);
-        if (dmg <= 0 || !Bosses.Holds(u) || u.Hp - dmg > Bosses.Mark(u)) return dmg;
+        BossTele.Struck(u, dmg, _turnCount, BossTele.On ? ActiveAnim switch { ShotAnim s => s.Reaction ? "watch" : s.A.Weapon.Kind.ToString(), GrenadeAnim => "blast", _ => "other" } : null);
+        if (dmg <= 0 || !Bosses.Holds(u) && !u.Stands || u.Hp - dmg > Bosses.Mark(u)) return dmg;
+        if (!Bosses.Holds(u)) { if (MakesAStand(u, false) is { } come && Vision.Shows(u)) { ShowBanner(u.Name + " IS DOWN TO HALF", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = come; } return dmg; }
         int took = Bosses.Takes(u, dmg);
         if (took < dmg) Stats.Log(_turnCount, (int)Team.Enemy, $"{u.Name} holds at half: {dmg - took} of {dmg} stopped");
-        Enrage(u);
+        if (!u.Enraged) Enrage(u);
         bool back = Retort(u);
-        string more = ShowsItself(u);
-        BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = "it holds at half" + (back, more) switch { (true, null) => " and shoots back", (true, _) => " and shoots back; " + more, (false, null) => "", _ => "; " + more };
+        string more = ShowsItself(u), stand = MakesAStand(u, true);
+        BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = stand != null ? stand + (back ? ", it shoots back" : "") + (more == null ? "" : u.ChargeTurns > 0 ? ", its strike is coming" : ", " + more) : "it holds at half" + (back, more) switch { (true, null) => " and shoots back", (true, _) => " and shoots back; " + more, (false, null) => "", _ => "; " + more };
         return took;
     }
 
