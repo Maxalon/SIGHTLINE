@@ -9,7 +9,7 @@ namespace Sightline;
 /// Eight rooms that differed by their hue alone get a ground and a wall of their own, so that a place is
 /// known in greyscale too:
 ///   STEEL deck plates    ARID wind ripples    TUNDRA pack-ice cracks    VERDANT height lines
-///   ASH broken paving    VOID a triangle lattice in drifts    NEON traces in the street    MAGMA cooled crust
+///   ASH cracked paving    VOID a triangle lattice in drifts    NEON traces in the street    MAGMA cooled crust
 /// The ground is a drawing over the WHOLE board, cut at the tile edges, so it runs on from tile to tile and
 /// never repeats by the tile. It is made once per board and place from `Util.Hash3` alone and reads only the board's
 /// size, so it can say nothing about what stands there; a tile's piece is drawn when that tile has been scanned.
@@ -112,10 +112,23 @@ public static partial class View3D
             case "VERDANT":
                 foreach (float at in new[] { 0.30f, 0.40f, 0.50f, 0.60f, 0.70f }) Level((x, y) => 0.8f * Noise(x * 0.17f, y * 0.17f, 23) + 0.2f * Noise(x * 0.5f, y * 0.5f, 29), at, 0.25f, (_, _) => at == 0.50f ? 1f : 0.6f);
                 break;
-            case "ASH":         // big slabs, some of them gone to pieces
+            case "ASH":         // big slabs, and cracks through them
                 for (int y = 0; y <= g.H; y += 2) for (int x = 0; x < g.W; x++) if (Hu(x, y, 31) < 0.80f) Line(new(x, y), new(x + 1, y), 0.7f);
                 for (int y = 0; y < g.H; y += 2) for (int x = y / 2 % 2; x <= g.W; x += 3) if (Hu(x, y, 33) < 0.80f) Line(new(x + 0.5f, y), new(x + 0.5f, y + 2), 0.7f);
-                Cells(0.75f, 37, (x, y) => 1.15f * Util.Clamp((Noise(x * 0.3f, y * 0.3f, 39) - 0.40f) * 3.5f, 0f, 1f));
+                // cracks that run out and fork, spread over the place. None closes: an outline on the ground is how the board says something
+                for (int j = 0; j * 2 < g.H; j++) for (int i = 0; i * 2 < g.W; i++)
+                {
+                    if (Hu(i, j, 35) > 0.85f) continue;
+                    void Crack(Vector2 p, float way, int n, int salt)
+                    {
+                        for (int k = 0; k < n; k++)
+                        {
+                            way += 1.5f * (Hu(i, j, salt + k) - 0.5f); var q = p + (0.22f + 0.30f * Hu(i, j, salt + 10 + k)) * new Vector2(MathF.Cos(way), MathF.Sin(way));
+                            Line(p, q, 1f - 0.6f * k / n); if (n > 4 && k is 1 or 3) Crack(q, way + (k == 1 ? 0.9f : -0.9f), 2, salt + 20 + 10 * k); p = q;
+                        }
+                    }
+                    Crack(new((i + Hu(i, j, 36)) * 2f, (j + Hu(i, j, 37)) * 2f), MathF.Tau * Hu(i, j, 38), 6, 100);
+                }
                 break;
             case "VOID":
             {

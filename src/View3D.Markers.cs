@@ -186,6 +186,7 @@ public static partial class View3D
     /// Markers of units that stand side by side step apart, so that each plate and each health bar can be read; the
     /// stem still ends on the tile. Worked out once a frame for everything on the picture (a hidden hostile pushes
     /// nobody), sideways only, and it grows with the overlap: nothing jumps while somebody walks past.
+    /// Never further than from one plate to the next: past that it would stand over somebody else's tile.
     static readonly Dictionary<Unit, float> _aside = new();
     static void StepAside(Grid g, List<Unit> units, Camera3D cam)
     {
@@ -196,12 +197,12 @@ public static partial class View3D
             for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++)
             {
                 float wide = MathF.Max(box[i].R + box[j].R, (box[i].Hp.Width + box[j].Hp.Width) * 0.5f) + 3f, tall = box[i].R + box[j].R + 8f;
-                float dx = x[j] - x[i], near = Util.Clamp((tall - MathF.Abs(box[j].Plate.Y - box[i].Plate.Y)) / (tall * 0.2f), 0f, 1f);
+                float dx = x[j] - x[i], near = Util.Clamp((tall * 1.1f - MathF.Abs(box[j].Plate.Y - box[i].Plate.Y)) / (tall * 0.2f), 0f, 1f);
                 if (near <= 0f || MathF.Abs(dx) >= wide) continue;
                 float was = box[j].Plate.X - box[i].Plate.X, push = (wide - MathF.Abs(dx)) * 0.5f * near * (was < 0f ? -1f : 1f);
                 x[i] -= push; x[j] += push;
             }
-        for (int i = 0; i < n; i++) { float most = box[i].R * 1.25f, d = Util.Clamp(x[i] - box[i].Plate.X, -most, most); if (MathF.Abs(d) > 0.5f) _aside[on[i]] = d; }
+        for (int i = 0; i < n; i++) { float most = box[i].R * 2f, d = Util.Clamp(x[i] - box[i].Plate.X, -most, most); if (MathF.Abs(d) > 0.5f) _aside[on[i]] = d; }
     }
 
     public static MarkerBox MarkerAt(Grid g, Unit u, Camera3D cam)

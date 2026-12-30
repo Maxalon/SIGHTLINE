@@ -763,6 +763,21 @@ Not done: let the charges decide. A field is clear when nobody is left to meet, 
 The marching bot on saved missions 3 to 9, heat 0, slots 1035400 to 1035519, quiet share of the turns in towers with two pods: HACK 13% ±4, RESCUE 12% ±3, SABOTAGE with the rule 36% ±4, STEAL 42% ±6 (3.9 quiet turns of 9.1, n 45).
 STEAL is the quietest, and there a patrol walks the lobby already.
 
+**A charge that is heard in the building, dropped** (2026-12-30). A charge going in is a noise like any other: pods within earshot that hold no post walk to it, guards stay where they are, and nothing tells the player whether anybody heard.
+Tried: every charge but the last calls somebody from above who is not in the fight, another pod if there is one, else half of the pod at the highest charge still to set. Nobody is added. Missions 3 to 9 made SABOTAGE, heat 0, marching bot,
+towers with one or two pods, slots 1055000 to 1055079, n 408, change against the game as it is (4.0 quiet turns, 38% of the turns, longest run 2.9):
+
+| who is called | quiet turns | turns with contact | turns | FIELD CLEARED with charges unset, from 20% | HP lost | wins |
+|---|---|---|---|---|---|---|
+| comes to the charge, awake | -0.1 ±0.2 | +0.3 ±0.2 | +0.2 ±0.3 | +9 ±4 | +0.1 ±0.7 | +0 ±1 |
+| takes a post on the next floor, unaware | -0.7 ±0.2 | -0.2 ±0.2 | -0.8 ±0.2 | +11 ±5 | -0.6 ±0.7 | +1 ±2 |
+| the same, awake and on watch at the way up | -0.6 ±0.2 | -0.2 ±0.2 | -0.8 ±0.2 | +11 ±4 | -0.8 ±0.6 | +1 ±2 |
+
+The bar, written down before, allowed +2 points for the cleared field, so no fresh slots and no campaigns were spent on it. The quiet turns do not turn into fights: the mission is shorter by as many. Most likely whoever is called dies earlier,
+the pod at the top is weaker for it, and the field is clear before the charges are set. In the missions that did not end that way there was no more contact either (0.0 ±0.2) with a post. The force is too small to be met on every floor:
+what is left to try is a field that does not end the mission while charges are unset, or something other than hostiles to meet. No restore flag, no code left.
+**On the big boards of act 1** the same rule makes less sense: there is no next floor that everybody has to pass, a post between two charges can be walked round, and a pod that leaves the last charge opens it. Not measured.
+
 ## 17. A bell on the empty floor, dropped
 
 Built and measured on 2026-12-26, base `8cf5aa78`, not in the game. In a STEAL or a SABOTAGE an ALARM BOX stood on the floor nobody holds, about 12 tiles off the short way. Ringing it

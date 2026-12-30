@@ -38,6 +38,8 @@ public partial class Game
         : Objective == Objective.Defend ? $"Hold out for {DefendTurns} turns. Their turn after turn {DefendTurns} counts too: somebody has to live through it. " + WaveRule
         : TaskRule ?? HuntRule;
 
+    /// Held once more and it is won.
+    bool LastHoldRound => HoldLive && HeldRounds == HoldNeed - 1;
     // ── the next wave ──
     string WaveRule => $"Waves come in from the east edge as turns {string.Join(", ", Enumerable.Range(1, HoldLive ? HoldWaveLast : DefendTurns).Where(DefendWaveTurn).Take(3))}{(HoldLive ? " and so on" : "")} end{(WaveTakesPosition(3) ? $". The first {(FirstWave == 1 ? "only takes" : FirstWave + " only take")} positions, the rest act" : ", and act")} at once.";
     /// The second line of the top bar on DEFEND, for as long as it is true: the banner of a wave is gone after a moment. Null on any other mission.
@@ -46,9 +48,10 @@ public partial class Game
         get
         {
             if (Objective != Objective.Defend || Mode == GameMode.Endless) return null;
-            if (DefendWaveTurn(_turnCount)) return ("WAVE LANDS AS THIS TURN ENDS", true);
+            // the round is counted when they have moved, a wave that lands as the turn ends included
+            if (DefendWaveTurn(_turnCount)) return (LastHoldRound ? "LAST ROUND: THE WAVE STILL ACTS" : "WAVE LANDS AS THIS TURN ENDS", true);
             if (!HoldLive && _turnCount >= DefendTurns) return ("LAST ROUND: LIVE THROUGH THEIR TURN", true);
-            if (HoldLive && HeldRounds == HoldNeed - 1) return ("LAST ROUND: HOLD THROUGH THEIR TURN", true);
+            if (LastHoldRound) return ("LAST ROUND: HOLD THROUGH THEIR TURN", true);
             for (int t = _turnCount + 1; t <= _turnCount + 4; t++) if (DefendWaveTurn(t)) return ($"NEXT WAVE AS TURN {t} ENDS", false);
             return ("NO MORE WAVES", false);
         }

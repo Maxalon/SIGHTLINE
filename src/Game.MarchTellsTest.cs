@@ -69,6 +69,18 @@ public partial class Game
                 if (g._orders.Count > 0 || s?.Contains(says) != true) bad.Add($"(l) a contact {was}, then {now}: {g._orders.Count} orders, '{s}'");
             }
         }
+        // ── one of the squad has no action left: whoever steps out of the way does not run on alone
+        int alone = 0, sent = 0, turnLead = 0;
+        for (int seed = 0; seed < 14; seed++) for (int spent = 0; spent < 4; spent++)
+        {
+            var g = Stage(seed, 0, Objective.Defend); if (g.MainSite == null) continue; Settle(g); Alone(g); var sq = g.MarchSquad; var seat = g.MainSite.Seat; if (spent >= sq.Count) continue;
+            var way = g.Grid.CostMap(seat.x, seat.y, null, out _, 99999, toward: true); int Lead() { var l = sq.Select(p => way[p.X, p.Y]).OrderBy(c => c).ToList(); return l[1] - l[0]; }
+            sq[spent].ActionsLeft = 0; int lead = turnLead = Lead(); if (!Send(g, seat)) continue;
+            g._walkEnd = g._armedAt = -9; int turn = g._turnCount; g.RequestEndTurn();
+            for (int i = 0; i < 3000 && g._turnCount == turn && g.Phase == Phase.PlayerTurn && (i < 2 || g._walking || g._anims.Count > 0); i++) { g.Update(0.05f); Look(g); if (g._anims.Count == 0 && g.Phase == Phase.PlayerTurn) turnLead = Lead(); }
+            sent++; if (turnLead >= 10 && turnLead > lead + 4) alone++;
+        }
+        if (sent < 30 || alone > 1) bad.Add($"(m) one of them spent: {alone} of {sent} marches leave somebody alone in front");
         return bad;
     }
 }

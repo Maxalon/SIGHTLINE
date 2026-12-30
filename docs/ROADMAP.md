@@ -60,7 +60,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
             is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). A second try there meets
             what is left of the guard: won about 60% at heat 4 (TOWER 14, 19). In a task to kill the hostiles
-            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). The climb of a STEAL is not empty by hand (DEVLOG "ACT 2 BY HAND"), a SABOTAGE is: nobody to fight on 10 of 14 turns, and a cleared field ended it with a charge unset (DEVLOG "A TOWER WITH NOBODY IN IT"). With one pod, one of them walks the lobby now (TOWER 16); by hand the climb is still mostly empty (DEVLOG "TWO DEFENDS AND TWO TOWERS BY HAND"); a bell
+            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). The climb of a STEAL is not empty by hand (DEVLOG "ACT 2 BY HAND"), a SABOTAGE is: nobody to fight on 10 of 14 turns, and a cleared field ended it with a charge unset (DEVLOG "A TOWER WITH NOBODY IN IT"). With one pod, one of them walks the lobby now (TOWER 16); by hand the climb is still mostly empty (DEVLOG "TWO DEFENDS AND TWO TOWERS BY HAND"), and hostiles who come down to a charge do not fill it (DEVLOG "A CHARGE THAT IS HEARD, DROPPED"); a bell
             that calls the guards was a gift at every price and is dropped (TOWER 17). A newcomer played three
             towers by hand: dull turns 6 of 12 (STEAL), 5 of 16 (DECAPITATE), 1 of 14 (SABOTAGE), nearly all walking. What they misread is
             repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:
@@ -115,13 +115,9 @@ block re-orders it and adds to it.
       mention the flat view, `I`, `Display.FlatView` or `SIGHTLINE_VIEW3D` are history. AUTO-CAM now
       drives the 3D camera, clicks pick raised tiles correctly, and picking no longer depends on the
       window size (`SIGHTLINE_CAMERATEST`, `SIGHTLINE_PICKTEST`).
-      **Open: cues the flat board had and 3D does not:**
-      - [ ] the selected soldier's highlight, and dormant hostiles dimmed below live ones;
-      - [ ] class silhouette and facing on the unit, `?`/`!` awareness marks, the boss and HVT-guard
-            rings, a downed soldier's pose, recoil, flinch and walk-lean;
-      - [ ] cover shields on the hovered tile;
-      - [ ] one move-range outline with the dash region separate, and a dash colour that is not the
-            objective gold (3D paints both the dash tiles and the path in `Pal.Accent`).
+      The cues the flat board had are all in 3D or replaced, but for a downed soldier's pose (DEVLOG "WHAT LAY OVER WHAT").
+      - [ ] The worst of what still hides something, in that entry: tower framing first, then objective signs over units,
+            the hostile card over the floor panel, tags piled round a target, LAST SEEN.
 
 - [x] **A. THE PROJECTED VIEW IS THE DEFAULT — P61.** The real launch opens in the projected view
       (`View3D.LaunchEnabled`); `I` flips it and the choice persists (`Display.FlatView`, absent in an

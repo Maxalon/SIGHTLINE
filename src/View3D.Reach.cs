@@ -285,7 +285,7 @@ public static partial class View3D
     {
         if (!Weighed(g, out int x, out int y)) return;
         bool here = g.PathPreview.Count == 0;
-        bool red = false;
+        bool red = false; var put = new List<Vector2>();
         foreach (var e in g.Enemies)
             if (e.Alive && e.Alert == AlertLevel.Alert && Vision.Shows(e) && Util.TileDist(x, y, e.X, e.Y) <= e.Weapon.MaxRange
                 && Sees(g.Grid, e.X, e.Y, x, y) && g.Grid.GetCover(x, y, e.X, e.Y).Flanked) red = true;
@@ -298,27 +298,40 @@ public static partial class View3D
             if (lvl == 0) continue;
             var c = ToScreen(new Vector3(Wx(x) + 0.5f + dx * 0.46f, GroundY(g.Grid, x, y) + 0.28f, y + 0.5f + dy * 0.46f), cam);
             float r = Util.Clamp(px * 0.17f, 7f, 11f);
-            var at = OffBars(g, c, r, x, y, cam); ShieldsAt?.Add((c, at, r, red));
+            var at = OffMarkers(g, c, r, x, y, cam, put); put.Add(at); ShieldsAt?.Add((c, at, r, red));
+            if (Vector2.Distance(at, c) > r * 1.6f) Raylib.DrawLineEx(at, c, 1.4f, Fade(red ? Pal.Foe : Pal.Txt, 0.6f));      // back to the edge it is about
             Shield(at, r, lvl == 2, Fade(red ? Pal.Foe : Pal.Txt, here ? 0.75f : 1f), red);
         }
     }
 
     public static List<(Vector2 raw, Vector2 at, float r, bool split)> ShieldsAt;       // ACCESSTEST
 
-    /// Beside the health bars and not on one: the nearest place that is free.
-    static Vector2 OffBars(Game g, Vector2 c, float r, int x, int y, Camera3D cam)
+    /// Beside the markers: on no health bar, no plate and no other shield, at the nearest place that is free, and still on its own side of the tile.
+    static Vector2 OffMarkers(Game g, Vector2 c, float r, int x, int y, Camera3D cam, List<Vector2> put)
     {
-        var bars = g.Players.Concat(g.Enemies).Where(u => u.Alive && !u.Downed && Vision.Shows(u) && g.Grid.Near(x, y, u.X, u.Y, 3)).Select(u => MarkerAt(g.Grid, u, cam).Hp).ToList();
-        float w = r * 1.35f + 2f, h = r * 1.8f + 1f;
-        for (float d = 0f; d <= 48f; d += 3f)
-            foreach (var (dx, dy) in Around8)
+        var near = AllUnits(g).Where(u => u.Alive && !u.Downed && Vision.Shows(u) && g.Grid.Near(x, y, u.X, u.Y, 3)).Select(u => (u, b: MarkerAt(g.Grid, u, cam))).ToList();
+        float w = r * 1.35f + 2f, h = r * 1.8f + 1f; var mid = ToScreen(new Vector3(Wx(x) + 0.5f, GroundY(g.Grid, x, y) + 0.28f, y + 0.5f), cam); var way = Vector2.Normalize(c - mid);
+        bool Free(Vector2 p)
+        {
+            foreach (var o in put) if (MathF.Abs(o.X - p.X) < 2f * w && MathF.Abs(o.Y - p.Y) < 2f * h) return false;
+            foreach (var (u, b) in near)
             {
-                var p = c + new Vector2(dx, dy) * d;
-                if (!bars.Any(b => p.X + w > b.X && p.X - w < b.X + b.Width && p.Y + h > b.Y && p.Y - h < b.Y + b.Height)) return p;
+                if (p.X + w > b.Hp.X && p.X - w < b.Hp.X + b.Hp.Width && p.Y + h > b.Hp.Y && p.Y - h < b.Hp.Y + b.Hp.Height) return false;
+                float dx = MathF.Max(0f, MathF.Abs(p.X - b.Plate.X) - w), dy = MathF.Max(0f, MathF.Abs(p.Y - b.Plate.Y) - h);
+                if (u.Team == Team.Enemy ? dx + dy < b.R + 2f : dx * dx + dy * dy < (b.R + 2f) * (b.R + 2f)) return false;
             }
-        return c;
+            return true;
+        }
+        var at = c; float least = float.MaxValue;
+        for (float d = 0f; d <= 54f; d += 3f) for (int i = 0; i < (d == 0f ? 1 : 24); i++)
+        {
+            float a = i * MathF.Tau / 24f; var by = new Vector2(MathF.Cos(a), MathF.Sin(a)); float cost = d * (1.3f - 0.3f * Vector2.Dot(by, way)); if (cost >= least) continue;
+            var p = c + by * d;
+            foreach (var (_, b) in near) if (Vector2.Distance((p + c) * 0.5f, b.Plate) < b.R) cost += 15f;       // its thread across a plate
+            if (cost < least && Vector2.Dot(p - mid, way) > r * 0.6f && Free(p)) (least, at) = (cost, p);
+        }
+        return at;
     }
-    static readonly (float, float)[] Around8 = { (1, 0), (-1, 0), (0, 1), (0, -1), (0.7f, 0.7f), (-0.7f, 0.7f), (0.7f, -0.7f), (-0.7f, -0.7f) };
 
     /// A shield: full and tall for high cover, half filled and squat for low, split where it does not hold.
     static void Shield(Vector2 c, float r, bool high, Color col, bool split)

@@ -853,7 +853,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                    && g.RunState.Mission >= Run.MaxMissions;
         Color plateTop = finale ? Pal.RGBA(30, 9, 13, 235) : Pal.RGBA(8, 12, 17, 235);
         Color plateBot = finale ? Pal.RGBA(30, 9, 13, 0)   : Pal.RGBA(8, 12, 17, 0);
-        Raylib.DrawRectangleGradientV(0, 0, Cfg.ScreenW, Cfg.HudTopInset, plateTop, plateBot);
+        // dark as far as the second row of text, and only then gone: the board runs on under it
+        int solid = (int)Cfg.HudTopInset - 4;
+        Raylib.DrawRectangle(0, 0, Cfg.ScreenW, solid, plateTop); Raylib.DrawRectangleGradientV(0, solid, Cfg.ScreenW, 22, plateTop, plateBot);
         if (finale) Raylib.DrawRectangle(0, 0, Cfg.ScreenW, 2, Raylib.Fade(Pal.Foe, 0.45f));
         const int cy = 26;   // shared vertical center for the whole bar
         // FUL-12: pill hover anchors are re-published per frame; a pill not drawn this frame must
@@ -5986,10 +5988,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 bool marked = n.Kind != NodeKind.Event;
                 const float markGutter = 12f;
                 float blockW = lw + (marked ? markGutter : 0f);
-                var lr = new Rectangle(p.X - blockW / 2f, p.Y + rad + 3, blockW, 12);   // default: below
+                var lr = new Rectangle(p.X - blockW / 2f, p.Y + rad + (asks ? 10 : 3), blockW, 12);   // default: below, clear of the ring
                 // collision nudge: if it would overprint the previously drawn label, flip above.
                 if (hasPrevLabel && Raylib.CheckCollisionRecs(lr, prevLabel))
-                    lr.Y = p.Y - rad - 15;
+                    lr.Y = p.Y - rad - (asks ? 22 : 15);
                 if (marked) DrawClassMark(lr.X + 4.5f, lr.Y + 6f, 4.2f, n.Card.Objective);
                 Cfg.Text(lbl, new Vector2((int)(lr.X + (marked ? markGutter : 0f)), (int)lr.Y), 12, 1f,
                          asks ? Pal.Good : n.Kind == NodeKind.Event ? Pal.Suspect : Pal.Txt);
@@ -6016,7 +6018,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (hov.Tower != null) pods = pods.Prepend(hov.Tower).ToArray();
             pods = pods.SelectMany(p => WrapText(p, 12, (int)region.Width - 20)).ToArray();
             foreach (var p in pods) tw = Math.Max(tw, (int)Cfg.Measure(p, 12, 1f).X + 20);
-            int th = (l3 != null ? 76 : 60) + (lc != null ? 16 : 0) + pods.Length * 16;   // extra row for the hint / class
+            // the line over the map that asks for the second click lies under this card
+            string again = Game.Asks("node" + hovered.Id) ? "CLICK IT AGAIN TO GO" : null; if (again != null) tw = Math.Max(tw, (int)Cfg.Measure(again, 13, 1f).X + 20);
+            int th = (again != null ? 18 : 0) + (l3 != null ? 76 : 60) + (lc != null ? 16 : 0) + pods.Length * 16;   // extra row for the hint / class
             // over the map and not on it: the other choices, their labels and the way there stay readable while they are compared
             float tx = Math.Max(region.X, Math.Min(mouse.X + 14, region.X + region.Width - tw)), ty = region.Y - th - 3;
             var tip = new Rectangle(tx, ty, tw, th);
@@ -6035,6 +6039,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             int hintY = l3 != null ? row + 32 : row + 16;
             Cfg.Text(l4, new Vector2((int)tx + 10, hintY), 12, 1f, hov.IsEvent ? Pal.Suspect : Pal.Foe);
             foreach (var p in pods) Cfg.Text(p, new Vector2((int)tx + 10, hintY += 16), 12, 1f, Pal.Suspect);
+            if (again != null) Cfg.Text(again, new Vector2((int)tx + 10, hintY + 17), 13, 1f, Pal.Good);
         }
     }
 

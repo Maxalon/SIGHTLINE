@@ -654,11 +654,16 @@ public partial class Game
         public string Code;
         public string Text;
         public Func<Game, bool> When;
+        /// Whom it speaks of, when it is one soldier: the card names them, or it was read as about the one selected.
+        public Func<Game, Unit> Who;
+        public bool Due(Game g) => (When == null || When(g)) && (Who == null || Who(g) != null);
     }
+    /// The one in hand if it fits them, else the first it fits.
+    static Unit One(Game g, Func<Unit, bool> fits) => Soldiers(g).OrderBy(p => p == g.Selected ? 0 : 1).FirstOrDefault(fits);
 
     /// The tip about a class item: when somebody who has one could use it on a hostile that is in sight.
     static FieldTip ItemTip(int bit, int prio, ItemKind k, string text) => new FieldTip { Bit = bit, Prio = prio, Code = Unit.ItemNameOf(k), Text = text,
-        When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.UtilityIn(1) == k && p.ChargeIn(1) > 0 && p.CanAct) };
+        When = AnyLiveThreat, Who = g => One(g, p => p.UtilityIn(1) == k && p.ChargeIn(1) > 0 && p.CanAct) };
 
     /// Helper predicates kept tiny and side-effect-free — TUTTEST calls every one of them.
     static bool AnyLiveThreat(Game g) => g.Enemies.Any(e => e.Alive && e.Active && Vision.Shows(e));
@@ -672,31 +677,31 @@ public partial class Game
     {
         new FieldTip { Bit = 0, Prio = 2, Code = "BRACE",   // was the BRACE verb; now a talent
             Text = "BRACE: this soldier's OVERWATCH now interrupts. Whoever it hits loses the rest of their turn, at half the damage. Put it where a charge is coming from.",
-            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.HasUp(UpId.Brace)) },
+            When = AnyLiveThreat, Who = g => One(g, p => p.HasUp(UpId.Brace)) },
         new FieldTip { Bit = 10, Prio = 0, Code = "TEND",
             Text = "TEND [E]: that soldier is BLEEDING OUT, not dead: DOWN and a number on them is the turns left. Put a squadmate beside them and TEND: the bleeding stops and they are carried, safe, at half speed. Carry them out or win the field and they live; a CORPSMAN's PATCH gets them back up.",
-            When = g => g.Players.Any(p => p.Alive && p.Downed) },
+            Who = g => g.Players.Find(p => p.Alive && p.Downed) },
         new FieldTip { Bit = 2, Prio = 1, Code = "RELOAD",
             Text = "RELOAD [R]: that soldier's clip is DRY - it cannot fire or set overwatch until it reloads, and reloading costs an action. Reload behind cover on a quiet turn, not in the open mid-firefight.",
-            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Ammo <= 0) },
+            When = AnyLiveThreat, Who = g => One(g, p => p.Ammo <= 0) },
         new FieldTip { Bit = 3, Prio = 3, Code = "FRAG",
             Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. Each throw uses one up: spend it on a dug-in group, not a straggler.",
-            When = g => Soldiers(g).Any(p => p.Grenades > 0 && p.CanAct && !p.FiredThisTurn && g.Enemies.Any(e =>
+            Who = g => One(g, p => p.Grenades > 0 && p.CanAct && !p.FiredThisTurn && g.Enemies.Any(e =>
                         e.Alive && e.Active && Vision.Shows(e) && g.CanGrenade(p, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
         new FieldTip { Bit = 4, Prio = 4, Code = "HUNKER",
-            Text = "HUNKER [3], twice: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
+            Text = "HUNKER [3], twice: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.", Who = g => g.Selected,
             When = g => g.Selected is { Alive: true, Downed: false, IsVip: false, CanAct: true } p && !g.SoldierBesideCover(p) && !g.CoverInReach(p) && !g.AnyShot(40, p, again: true)      // of the soldier in hand, and with nothing better to do: a rushed second shot can be better too
                         && g.Enemies.Any(e => e.Alive && e.Active && e.Routed <= 0 && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y)) },
         new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
             Text = "GRAPPLE [5]: a hostile is within your ASSAULT's reach. Beside them, it is shoved a tile back; two tiles off, it is hauled a tile in. Either way it loses its overwatch, and often its cover. 1 action, and it does not end the turn.",
-            When = g => Soldiers(g).Any(p => p.Ability == AbilityKind.Grapple && g.HasGrappleTarget(p)) },
+            Who = g => One(g, p => p.Ability == AbilityKind.Grapple && g.HasGrappleTarget(p)) },
         new FieldTip { Bit = 12, Prio = 6, Code = "TRAVERSE",
             Text = "TRAVERSE: RANGERS hop low cover. Click a tile on the far side and the path goes straight over the block, for one tile more. Nobody else can - use it to reach a flank they think is closed.",
-            When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => CanTraverse(p) && g.NextToLowCover(p)) },
+            When = AnyLiveThreat, Who = g => One(g, p => CanTraverse(p) && g.NextToLowCover(p)) },
         new FieldTip { Bit = 13, Prio = 7, Code = "CARRY",
             Text = "CARRYING: nothing can hurt a soldier on your shoulder, but you move at half speed and cannot attack. BOARD takes you both out; [E] sets them down. Cover the carrier.",
-            When = g => Soldiers(g).Any(p => p.Carrying != null) },
+            Who = g => One(g, p => p.Carrying != null) },
         new FieldTip { Bit = OneLaneBit, Prio = 8, Code = "ONE LANE",
             Text = "OVERWATCH [2], then CLICK a tile: the soldier watches only that way, with better aim. Right when you know where they are coming from. [2] twice watches all round.",
             When = g => g._tutOver && g.Enemies.Count(e => e.Alive && e.Active && Vision.Shows(e)) >= 2 },
@@ -777,9 +782,11 @@ public partial class Game
     {
         bool urgent = _teaching || _drilling || StrikeAsks != null || _tipTurn == _turnCount && AwakeInSight; FieldTip pick = null;
         foreach (var t in FieldTips)
-            if (!seen(t.Bit) && (t.Prio <= TipUrgent || !urgent) && (pick == null || t.Prio < pick.Prio) && t.When(this)) pick = t;
+            if (!seen(t.Bit) && (t.Prio <= TipUrgent || !urgent) && (pick == null || t.Prio < pick.Prio) && t.Due(this)) pick = t;
         return pick;
     }
+
+    string TipHead(FieldTip t) => $"FIELD TIP - {t.Code}{(t.Who?.Invoke(this) is { } who ? ": " + who.Name : "")}";
 
     /// FUL-12 -> T1: was UpdateBraceCallout (one hard-coded card). Now a scan of the FieldTips
     /// table by teaching priority. Interactive-only: NoPersist runs (autoplay/shots/the balance
@@ -813,7 +820,7 @@ public partial class Game
         else pick = NextTip(Display.TipSeen);
         if (pick == null) return;
 
-        CalloutHead = "FIELD TIP - " + pick.Code;
+        CalloutHead = TipHead(pick);
         CalloutText = pick.Text;
         CalloutTimer = MathF.Max(9f, LessonSeconds(pick.Text)); _tipTurn = _turnCount;
         if (!NoPersist) Display.MarkTipSeen(pick.Bit);   // one-shot: burned the moment it shows
@@ -7529,7 +7536,7 @@ public partial class Game
         if (!DefendWaveTurn(_turnCount)) return;
         SayWhence(_turnCount, new[] { 0 }, (x, _) => x == Grid.W - 1);
         ShowBanner("WAVE INBOUND - EAST EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
-        BannerSub = WaveTakesPosition(_turnCount) ? "it lands when this turn ends, and takes positions" : "it lands when this turn ends, and acts at once";
+        BannerSub = WaveTakesPosition(_turnCount) ? "it lands when this turn ends, and takes positions" : LastHoldRound ? "it lands and acts before the last round counts" : "it lands when this turn ends, and acts at once";
     }
 
     /// ESCORT VIP LEASH: at the start of each player turn the fragile asset TAGS ALONG with the squad
@@ -9173,8 +9180,10 @@ public partial class Game
 
     void HandleNodeClick()
     {
+        var m = Hud.RawMouse();
+        // the question stands for as long as the pointer rests on what it asks about
+        foreach (var (id, rect) in Hud.NodeBtns) if (Asks("node" + id) && Raylib.CheckCollisionPointRec(m, rect)) _askedAt = Inp.GetTime();
         if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
-        var m = Inp.GetMousePosition();
         foreach (var (id, rect) in Hud.NodeBtns)
             if (Raylib.CheckCollisionPointRec(m, rect)) { if (Sure("node" + id)) ChooseNode(id); return; }
     }

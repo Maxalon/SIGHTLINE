@@ -141,6 +141,12 @@ public partial class Game
                         for (int i = 0; i < ink.Count; i++) for (int j = 0; j < i; j++) if (ink[i].s != ink[j].s && Raylib.CheckCollisionRecs(ink[i].r, ink[j].r)) fails.Add($"(g) {sc.Name} at {ui * 100:0}%: '{ink[i].s}' on '{ink[j].s}'");
                     string asks = sc.Name switch { "SHOP-SURE" => "LEAVE 24 INTEL?", "DRAFT-SURE" => "OVERWRITE THE SAVED RUN?", "MAP-SURE" => "AGAIN TO GO", "WARROOM-SURE" => "SURE?", "CONFIRM" => "CAN STILL ACT", _ => null };
                     if (asks != null) Must(ink.Any(t => t.s.Contains(asks)), $"(g) {sc.Name} at {ui * 100:0}%: '{asks}' is not on the screen");
+                    if (sc.Name != "MAP-SURE") continue;
+                    // the pointer rests on the place: the card over the map covers that line and says it itself, in the window, and the question does not run out
+                    Must(Hud.NodeBtns.Count > 0, "(g) no place to go on the map"); var on = Hud.NodeBtns.FirstOrDefault(b => Asks("node" + b.Item1)).Item2; Hud.MousePin = on.Position + on.Size / 2; _askedAt = Inp.GetTime() - 3.5; g.HandleNodeClick(); Must(Inp.GetTime() - _askedAt < 1, "(g) the map forgets its question under the pointer");
+                    for (int i = 0; i < 3; i++) { ink.Clear(); Raylib.BeginDrawing(); Raylib.ClearBackground(Pal.Bg); Cfg.InkProbe = (t, p, box, _, alpha) => ink.Add((t, new Rectangle(p, box))); g.DrawHudLayer(); Cfg.InkProbe = null; Raylib.EndDrawing(); }
+                    if (pics) Raylib.TakeScreenshot($"end_MAP-HOVER_{ui * 100:0}.png");
+                    int at = ink.FindIndex(t => t.s == "CLICK IT AGAIN TO GO"); Must(at >= 0 && ink[at].r.Y > 0 && ink[at].r.X + ink[at].r.Width < Cfg.ScreenW && !ink.Skip(at + 1).Any(t => Raylib.CheckCollisionRecs(t.r, ink[at].r)), $"(g) MAP-SURE at {ui * 100:0}%, pointer on it: the card does not say that a second click goes");
                 }
             lengths += $"; {sheets} screens";
         }

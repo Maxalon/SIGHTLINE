@@ -448,7 +448,9 @@ fi
 #   SIGHTLINE_DAILYSIGPROBE  - P14's daily-signature line (Program.cs), the CHILD half of
 #     MODETEST leg (11)'s cross-process check. MODETEST launches it and does the comparing, so
 #     running it from here would print one hash and gate on nothing.
-_SWEEP_EXEMPT='SIGHTLINE_BANDPROBE|SIGHTLINE_MODEFORCEPROBE|SIGHTLINE_DAILYSIGPROBE|SIGHTLINE_MAPSHAPEPROBE'
+#   SIGHTLINE_LOOKPROBE - counts what lies over what on boards a bot plays (Game.LookProbe.cs): a report, it has no
+#     verdict. What it found is asserted by CAMERATEST (L), MARKERTEST (E), ACCESSTEST (C) and WORDTEST (N).
+_SWEEP_EXEMPT='SIGHTLINE_BANDPROBE|SIGHTLINE_MODEFORCEPROBE|SIGHTLINE_DAILYSIGPROBE|SIGHTLINE_MAPSHAPEPROBE|SIGHTLINE_LOOKPROBE'
 _missing=$(comm -23 \
   <(grep -ohE 'SIGHTLINE_[A-Z0-9_]+(TEST|GATE|PROBE)' src/*.cs | sort -u | grep -vxE "$_SWEEP_EXEMPT") \
   <(grep -vE '^[[:space:]]*#' "$_SELF" | grep -ohE 'SIGHTLINE_[A-Z0-9_]+(TEST|GATE|PROBE)' | sort -u | grep -vxE "$_SWEEP_EXEMPT"))

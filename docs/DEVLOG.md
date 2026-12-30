@@ -22550,3 +22550,44 @@ Mended, words only: the sign of an unseen shot says AIMED HERE once the soldier 
 their end; the log keeps why the squad or a SHADOW is no longer hidden. UNSEENTEST (g) to (k), stage `darkleft`.
 
 Seen, not mended: WHOLE SQUAD left one soldier alone ahead without a word; "GO?" on the map lies under the tooltip; field tips speak of soldiers who are not picked; nothing says whether anybody heard a charge.
+
+## A CHARGE THAT IS HEARD, DROPPED, AND FOUR SMALL FAULTS (2026-12-30)
+
+**The climb of a tower SABOTAGE is as empty as before.** Three versions in which a charge brings somebody down from above, nobody added: at most 0.7 quiet turns fewer (of 4.0), and those turns were gone, not fought. A cleared field with
+charges unset rose by 9 to 11 points from 20%, the bar written before allowed 2. One set of slots, n 408, marching bot; no fresh slots, campaigns or hand play, because none qualified. Table: `docs/TOWER.md` 16.
+Left to try: a field that does not end the mission while charges are unset, or something to meet that is no hostile.
+
+Mended, all seen by hand before:
+
+- **WHOLE SQUAD left one soldier alone ahead.** Whoever only had to make way ran on with every action. They now go no further than the slowest allows (`SIGHTLINE_MARCHLONE=0`). On DEFEND boards 107 of 594 marches left somebody alone, now 3 of 598;
+  those three still give no reason. No bot marches, so no balance number moves.
+- **"GO?" on the map lay under the tooltip** and ran out after 4 seconds. The tooltip says CLICK IT AGAIN TO GO, and the question stands while the pointer rests there.
+- **Field tips name the soldier they speak of**, the selected one first if it fits. ONE LANE and other general ones carry no name.
+- **DEFEND:** the last wave lands and acts before the last held round counts. The bar now says LAST ROUND: THE WAVE STILL ACTS, the banner the same.
+
+MARCHTEST, ENDTEST, TUTTEST and HOLDTEST each have a new leg; the first two were seen failing without the fix, the other two were not tried that way. Stage `lastwave`. The new build was looked at in pictures, not played.
+
+## WHAT LAY OVER WHAT (2026-12-30)
+
+`SIGHTLINE_LOOKPROBE=<boards>` counts what hides what while a bot plays, the same boards before and after. 100 boards, 4,211 moments in which an order can be given; the tower pan limit was widened after that count.
+
+| | before | after |
+|---|---|---|
+| moments with a unit under a HUD panel, all | 207 (4.9%) | 94 (2.2%) |
+| the same, act 1 (1,856 moments) | 152 | 41 |
+| **the same, towers (1,953 moments)** | 55 | **53** |
+| plate or health bar badly covered, 600 views of staged crowds of 4 to 7 | 34 | 9 |
+| cover shield on a class sign (4,301 shields) | 1,044 | 30 |
+| tags of units off the picture, written at its edge | 108 | 21 |
+
+- **Camera:** it was the action bar, not the roster. When a soldier is picked by card or key, a turn begins or a walk ends, the camera now also brings out squad mates and sleeping hostiles; never while the player aims. It slides more often (157 to 220 times), about as far in all.
+- **Markers** of packed units step further aside, up to the next plate. **Shields** keep off plates, bars and each other, with a thin line back to their edge.
+- **ASH:** the cracks closed into outlines, which on this board mean something. They run out and fork now.
+- **Top bar:** dark behind the BONUS row, which a bright board made unreadable.
+- **Towers did not get better.** The player can drag further there (awake hostiles off the picture 17 to 2 views on 16 towers, under a panel 18 to 20).
+
+Worst remaining: (1) towers, units before the building under the action bar while the top third is empty; (2) TERMINAL, INTEL and HOLD signs over units beside them; (3) the hostile card over the tower's floor panel; (4) tags piled round
+the target in a packed fight; (5) LAST SEEN faint and tangled in walls, sometimes under the roster.
+
+The flat board's cues, checked in the code: all are there or replaced, but for a downed soldier's pose (a dashed ring and a DOWN pill instead); HVT guards have a tag and a link, no ring. Not checked: a real GPU, other window sizes, the colour-blind
+palette. New legs: CAMERATEST (L), MARKERTEST (E), ACCESSTEST (C), WORDTEST (N), each seen failing on the old code.

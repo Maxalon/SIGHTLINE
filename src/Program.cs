@@ -679,6 +679,7 @@ public static class Program
         // the pods stand where they stood before 2026-12-25.
         Storeys.LongLadder = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERLADDER") != "0";
         Storeys.Held = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPODS") != "0";
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLONE") == "0") Game.MarchLone = false;
         Mission.LonePod = Environment.GetEnvironmentVariable("SIGHTLINE_LONEPOD") != "0";
         // SIGHTLINE_TOWERSTART=0: the squad lands across the street.
         Storeys.AtTheCorner = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERSTART") != "0";
@@ -3268,9 +3269,10 @@ public static class Program
             ("SIGHTLINE_UNSTICKTEST", Game.UnstickSelfTest),
             ("SIGHTLINE_BOTWATCHTEST", Game.BotWatchSelfTest),
             ("SIGHTLINE_WATCHMATH", Game.WatchMath),
+            ("SIGHTLINE_LOOKPROBE", () => { LoadGameFonts(); return Game.LookProbe(int.Parse(Environment.GetEnvironmentVariable("SIGHTLINE_LOOKPROBE"))); }),
         })
         {
-            if (Environment.GetEnvironmentVariable(hook) != "1") continue;
+            if (hook == "SIGHTLINE_LOOKPROBE" ? !(int.TryParse(Environment.GetEnvironmentVariable(hook), out int n) && n > 0) : Environment.GetEnvironmentVariable(hook) != "1") continue;
             Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint);
             Raylib.InitWindow(Cfg.ScreenW, Cfg.ScreenH, hook);
             RequireWindow(hook);
