@@ -90,8 +90,8 @@ public static partial class View3D
     /// How far the target may stray. At zoom 1 the whole board is on screen and the answer is nowhere;
     /// from about 1.45 on it may be any point of the board, so a squad in a corner can be looked at
     /// square on, with its surroundings round it instead of the HUD.
-    /// A tower does not lie in the middle of what the HUD leaves free, so it may always be moved there.
-    public static float PanReach => Util.Clamp((Zoom - 1f) * 2.2f, Atlas.Tall ? 0.5f : 0f, 1f);
+    /// A tower does not lie in the middle of what the HUD leaves free, so it may always be moved there, and what stands before it out from under the action bar.
+    public static float PanReach => Util.Clamp((Zoom - 1f) * 2.2f, Atlas.Tall ? 0.9f : 0f, 1f);
     public static void ClampPan(Grid g)
     {
         float sx = g.W * 0.5f * PanReach, sz = g.H * 0.5f * PanReach;
