@@ -1061,7 +1061,7 @@ public static partial class SaveGame
         if (dto.MapSeed != 0)
         {
             r.MapSeed = dto.MapSeed;
-            r.MapRule = Math.Clamp(dto.MapRule, 0, 3);      // append-only: every older save is 0, the maps of before
+            r.MapRule = Math.Clamp(dto.MapRule, 0, 4);      // append-only: every older save is 0, the maps of before
             r.GenerateMap(dto.MapSeed);
             r.MapPos = (dto.MapPos >= 0 && dto.MapPos < r.Map.Count) ? dto.MapPos : 0;
             // P13 — THE TWO HALVES OF "WHERE AM I" MUST AGREE.
@@ -1588,6 +1588,13 @@ public static partial class SaveGame
         (3, 1,       0xB5346D09u, 2),
         (3, 424242,  0x9CC153DBu, 2),
         (3, 31337,   0x33DE9D54u, 2),
+        // Run.MapRule 4: the map of rule 3, other rooms under the roof in act 2 (TowerFingerprint)
+        (4, 1,       0xB5042027u, 1),
+        (4, 424242,  0xCC02FA36u, 1),
+        (4, 31337,   0xE54C0723u, 1),
+        (4, 1,       0xB5346D09u, 2),
+        (4, 424242,  0x9CC153DBu, 2),
+        (4, 31337,   0x33DE9D54u, 2),
     };
 
     /// The buildings of act 2 under a rule: a mission saved in one is built again from the seed.

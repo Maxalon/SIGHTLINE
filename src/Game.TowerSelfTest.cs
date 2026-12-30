@@ -67,7 +67,7 @@ public partial class Game
                 if (seed == 0) TowerPicture(g, at, Fail);
             }
             string climb = TowerClimb(Fail);
-            if (decks.Count != (Run.NewMapRule > 1 ? 8 + Mission.GroundNames.Length - 1 : 8)) Fail($"only {decks.Count} different floors are ever built");
+            if (decks.Count != 8 + (Run.NewMapRule > 1 ? Mission.GroundNames.Length - 1 : 0) + (Run.NewMapRule > 3 ? Mission.VaultPlans - 1 : 0)) Fail($"only {decks.Count} different floors are ever built");
             if (sees == 0) Fail("vacuous: nobody ever sees somebody on another floor"); if (falls == 0) Fail("vacuous: no edge to fall two floors from");
             if (feet == 0 || lined == 0) Fail($"vacuous: {feet} ladder feet, {lined} towers where two holes line up");
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");

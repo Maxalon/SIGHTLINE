@@ -106,10 +106,10 @@ public partial class Game
         && !Enemies.Any(e => e.Active && Spotted(e) && Grid.HasLineOfSight(e.X, e.Y, u.X, u.Y)));
     public bool MarchNoteBad => _noteBad || EndTurnArmed;
     Unit _noteFoe, _noteGun, _noteBy, _noteOf;              // the last: whom the note on show speaks of
-    /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
+    /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), until something
     /// is done or somebody else is chosen.
     public Unit MarchFoe => Noted && NoteNow != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && (_noteFoe ?? _noteGun) is { Alive: true } e && Vision.Shows(e) ? e : null;
-    void Note(string s, bool bad) { _marchNote = s; _notePicks = _picks; _glimpse = _contact = _cameAt = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
+    void Note(string s, bool bad) { _marchNote = s; _notePicks = _picks; _noteLook = NoteLook; _glimpse = _contact = _cameAt = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
     /// Every way up of a tower carries its arrow from the first turn, scanned or not.

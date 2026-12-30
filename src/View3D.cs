@@ -714,7 +714,7 @@ public static partial class View3D
                 float baseY = 0f;
                 if (h > 0)
                 {
-                    float ht = TierH * h;
+                    float ht = Alt(h);
                     if (_wire && Holo) PlateauTile(g, x, y, WireTint(_wireDim), wire: true);
                     else Solid(TileWorld(x, y, ht * 0.5f), 1f, ht, 1f,
                           Known(Biomed(Pal.HighSide), vf), Known(Biomed(((x + y) & 1) == 0 ? Pal.HighA : Pal.HighB), vf));

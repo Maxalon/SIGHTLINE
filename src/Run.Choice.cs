@@ -94,7 +94,7 @@ public static class MapChoice
                 t.Add("roads: PITCHED, start and boss left out", fights.Count(n => n.Col > 0 && n.Col < last && Pitched(n)));
                 t.Add("roads: intel for clearing", fights.Sum(n => n.Intel)); t.Add("fights: intel each", fights.Sum(n => n.Intel), fights.Count);
                 if (!Acts.Of(act).Towers) continue;
-                string[] prev = null; int pairs = 0; bool firstSame = false; static IEnumerable<string> Middle(string[] b) => b.Skip(1).SkipLast(1).Where(x => x != "VAULT");
+                string[] prev = null; int pairs = 0; bool firstSame = false; static IEnumerable<string> Middle(string[] b) => b.Skip(1).SkipLast(1).Where(x => !Mission.IsVault(x));
                 foreach (var n in fights.Where(n => n.Col < last))
                 {
                     var b = Mission.TowerFloorNames(seed, n.Mission, n.Card.Objective, act, run.MapRule); if (b == null) continue;
@@ -102,7 +102,7 @@ public static class MapChoice
                     if (prev != null)
                     {
                         bool same = b.SequenceEqual(prev); if (++pairs == 1) firstSame = same;
-                        t.Add("towers: same building as the last", same);
+                        t.Add("towers: same building as the last", same); t.Add("towers: the room under the roof of the last", Mission.IsVault(b[^2]) && b[^2] == prev[^2]);
                         if (Middle(b).Any() && Middle(prev).Any()) t.Add("towers: shares an ordinary floor with the last", Middle(b).Intersect(Middle(prev)).Any());
                     }
                     prev = b;
@@ -161,7 +161,7 @@ public static class MapChoice
             Must(!gone || now["node mix Hack"] > was["node mix Hack"] + 0.05 && Math.Abs(now["node mix Rescue"] - was["node mix Rescue"]) < 0.03, at + "HACK did not get its places, or RESCUE did");
             if (Acts.Of(act).Towers)
             {
-                Under("towers: same building as the last", 0.001); Under("towers: shares an ordinary floor with the last", 0.45);
+                Under("towers: same building as the last", 0.001); Under("towers: the room under the roof of the last", 0.001); Under("towers: shares an ordinary floor with the last", 0.45);
                 Must(now["towers: different buildings, the roof finale left out"] >= 45, at + "too few buildings");
             }
             said.Add($"act {act} forced {was["steps with 1 to choose from"]:P0} to {now["steps with 1 to choose from"]:P0}, a task twice running {was["roads: a task twice running"]:P0} to {now["roads: a task twice running"]:P0}");
