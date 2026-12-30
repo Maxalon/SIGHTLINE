@@ -155,6 +155,9 @@ public partial class Game
                 lone++; if (Pods(on) != 2 || On(on, true) != 1 || On(on, false) != on.Enemies.Count - 1) fail($"{at}: {Pods(on)} pods, {On(on, true)} on the way in, {On(on, false)} at the last charge");
             }
             if (lone < 5) fail($"lone pod: {lone} boards of 24 to look at");
+            // no other task in a tower has a single pod, so none needs that rule (docs/TOWER.md 16)
+            foreach (var o in new[] { Objective.Hack, Objective.Steal, Objective.Rescue }) for (int m = 3; m <= 9; m++) for (int seed = 0; seed < 2; seed++)
+            { Storeys.Tower = 4 + (m + seed) % 3; var g = StageBoard(seed * 100 + m, m, o); if (g.Enemies.Select(e => e.PodId).Distinct().Count() < 2) fail($"{o} seed{seed} m{m}: one pod holds the whole tower"); }
         }
         finally { (Storeys.LongLadder, Storeys.Held, Storeys.NearPad, Storeys.AtTheCorner) = was; Mission.LonePod = pod; }
         int exits = boards * 2 / 3; string note = $"climb: {boards} towers, {sum[0, 0] / boards:0}->{sum[1, 0] / boards:0} tiles to the task, {sum[0, 1] / exits:0}->{sum[1, 1] / exits:0} from there to the pad";

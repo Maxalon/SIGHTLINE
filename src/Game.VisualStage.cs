@@ -282,7 +282,13 @@ public partial class Game
             {
                 var foe = Enemies.Where(e => e.Alive).OrderBy(e => Util.TileDist(e.X, e.Y, c.X, c.Y)).First(); BriefLines = null; SquadConcealed = false;
                 foreach (var e in Enemies) if (e != foe) e.Alive = false;
-                if (s == "darkshot") { var far = StageNear(c, Vision.BaseSight + 5, 1, map); if (far.Count > 0) StagePut(foe, far[0].x, far[0].y); }
+                if (s == "darkshot")
+                {
+                    var gun = Weapon.Make(WeaponKind.Sniper); var at = squad[0];
+                    var far = Enumerable.Range(0, Grid.W * Grid.H).Select(k => (x: k % Grid.W, y: k / Grid.W)).Where(t => Grid.IsFloor(t.x, t.y) && UnitAt(t.x, t.y) == null && Util.TileDist(t.x, t.y, at.X, at.Y) is > 12 and <= 20 && Grid.CanSee(t.x, t.y, at.X, at.Y) && !SquadSeesTile(t.x, t.y))
+                        .OrderByDescending(t => Util.TileDist(t.x, t.y, at.X, at.Y)).ToList();
+                    if (far.Count > 0) { foe.Weapon = gun; StagePut(foe, far[0].x, far[0].y); } else Console.WriteLine("STAGE darkshot: no place out of their sight");
+                }
                 View3D.Observe(this); for (int i = 0; i < 6; i++) Stats.Log(1, 0, $"{squad[i % squad.Count].Name} > {foe.Name}  GRAZE 1  (6{i}%)", "GRAZE");
                 _stageLate = () =>
                 {

@@ -10,7 +10,7 @@ public partial class Game
 {
     /// SIGHTLINE_ENDTEST=1: how a fight ends and what is said on the way. Real frames through `Update`, input fed as the monkey feeds it.
     /// (a) the last blow, a beat, the word, then the sheet; longer for a boss, longest for the finale; a key ends it, its double presses nothing; faster with
-    /// ANIM SPEED, none for a bot; a quit in the middle settles. (b) the banner that ends the hiding says why, and names nobody unseen. (c) SHOT FROM HERE goes
+    /// ANIM SPEED, none for a bot; a quit in the middle settles. (b) the banner that ends the hiding says why, and names nobody unseen. (c) the mark of a shot from out of sight goes
     /// with a death the squad saw, and stays with one it did not. (d) what a slip would cost is asked for twice. (e) CONFIRM? names who can still act.
     /// (f) the picture goes to the hostile a banner names, floor and all.
     public static string EndSelfTest()
@@ -77,9 +77,9 @@ public partial class Game
             // ── (c) ──
             New(3); Vision.Refresh(g.Grid, g.Players); foreach (bool seen in new[] { true, false })
             {
-                foe = g.Enemies.First(e => e.Alive && !Vision.Shows(e)); int x = foe.X, y = foe.Y; View3D.NoteShot(foe, g.Turn); Must(View3D.ShotMarks(g).Contains((x, y)), "(c) no mark to begin with");
+                foe = g.Enemies.First(e => e.Alive && !Vision.Shows(e)); int x = foe.X, y = foe.Y; bool Marked() => View3D.ShotMarks(g).Any(m => (m.FromX, m.FromY) == (x, y)); View3D.NoteShot(foe, g.Players[0], g.Turn); Must(Marked(), "(c) no mark to begin with");
                 if (seen) { View3D.SawFall(foe); foe.Alive = false; } else foe.Alive = false;
-                Must(View3D.ShotMarks(g).Contains((x, y)) != seen, seen ? "(c) seen to die, and the mark stays" : "(c) dead unseen, and the mark tells it by going");
+                Must(Marked() != seen, seen ? "(c) seen to die, and the mark stays" : "(c) dead unseen, and the mark tells it by going");
             }
 
             // ── (d) ──

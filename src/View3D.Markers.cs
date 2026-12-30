@@ -523,35 +523,6 @@ public static partial class View3D
     /// The operator has watched this one die: no mark. A death nobody saw leaves the mark, for what is not known is not told.
     public static void SawFall(Unit u) { _seen.Remove(u); _shotFrom.Remove(u); }
 
-    /// WHERE A SHOT CAME FROM. The tracer shows it to everybody, whoever fired; one that nobody sees afterwards leaves this mark until the
-    /// squad's next turn is over, or somebody looks at the place. It is no hostile and no danger to a march: only where to hide from.
-    static readonly Dictionary<Unit, (int x, int y, int turn)> _shotFrom = new(); static byte[,] _shotFor;
-    public static void NoteShot(Unit by, int turn)
-    {
-        if (!Vision.Enabled) return;
-        if (Vision.Tile != _shotFor) { _shotFrom.Clear(); _shotFor = Vision.Tile; }
-        _shotFrom[by] = (by.X, by.Y, turn);
-    }
-    internal static List<(int x, int y)> ShotMarks(Game g)
-    {
-        var l = new List<(int, int)>(); if (!Vision.Enabled || Vision.Tile != _shotFor) return l;
-        foreach (var (u, s) in _shotFrom)
-            if (g.Turn - s.turn <= 1 && Vision.At(s.x, s.y) != Vision.Visible && !(u.Alive && Vision.Shows(u)) && !l.Contains((s.x, s.y))) l.Add((s.x, s.y));
-        return l;
-    }
-    static void DrawShotMarks(Game g, Camera3D cam, Rectangle view)
-    {
-        foreach (var (x, y) in ShotMarks(g))
-        {
-            var w = TileWorld(x, y, GroundY(g.Grid, x, y) + 0.05f); var c = ToScreen(w, cam); float ppu = PixelsPerUnit(cam);
-            if (!InPlainView(c, view)) { EdgeArrow(g, new Beacon { At = new Vector2(Atlas.X(x) + 0.5f, y + 0.5f), X = x, Y = y, Label = "SHOT FROM", Ink = Pal.Foe }, c, view); continue; }
-            if (Atlas.Tall && g.Grid.FloorAt(x) != Floor) continue;
-            Vector3 Map(Vector2 v) { var p = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(p.X, p.Y, 0); }
-            Band(Map, 0, 0.36f - 2f / ppu, 0.36f, 1f / ppu, Fade(Pal.Foe, 0.85f), dash: true); Raylib.DrawCircleV(c, 3f, Pal.Foe);
-            AskPill(Say.Pointer, null, "SHOT FROM HERE", Pal.Foe, true, false, "SHOT FROM", 0, new Vector2(c.X, c.Y + ppu * 0.27f), new Vector2(c.X, c.Y - ppu * 0.32f - 18f));
-        }
-    }
-
     /// The tiles that carry a last-seen mark now.
     public static List<(int x, int y)> LastSeen()
     {

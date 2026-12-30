@@ -125,7 +125,7 @@ public class Fx
     /// cannot see?" (`Vision.Shows` is the only rule it reads), and every positional emitter below asks
     /// it here instead of at ~100 call sites. `(position, isText)`: a text floats above its unit, a
     /// burst sits on it. Null = nothing is ever hidden. Two emitters are deliberately not asked:
-    /// `Muzzle` and `TracerWake`, because a shot betrays its shooter (the tracer is drawn regardless).
+    /// `Muzzle` and `TracerWake`: ShotAnim leaves them out, or starts them near the target, for a shooter nobody sees.
     public Func<Vector2, bool, bool> Hidden;
     /// > 0 while an effect belongs to a PLACE rather than to a unit (a blast, a smoke cloud, an
     /// objective site). It draws whoever is standing there; suppressing it would be the tell.

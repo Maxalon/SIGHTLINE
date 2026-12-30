@@ -37,6 +37,7 @@ public static partial class View3D
         public Action<Rectangle, bool> Draw;    // (where, quiet)
         public Rectangle At; public bool Quiet;
         public bool Stacked;                    // on the thread of the word beside it
+        public bool Sign;                       // two lines at a place: off the feet of the markers too, wherever there is room
         public Color Ink; public bool Thread;   // away from its marker: a line in this colour leads back to it
         public Vector2? Point;                  // or from the place on the board it is about
     }
@@ -135,7 +136,7 @@ public static partial class View3D
     static bool Home(Asked a)
     {
         Rectangle Box(Vector2 p) => new(MathF.Round(Util.Clamp(p.X, 4f, Cfg.ScreenW - a.Size.X - 4f)), MathF.Round(p.Y), a.Size.X, a.Size.Y);
-        if (a.Rank == Say.Odds && Beside(a)) return true;
+        if ((a.Rank == Say.Odds || a.Sign) && Beside(a)) return true;
         foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said) && OffBodies(r, a.Who) && Reads(r, a)) { a.At = r; return true; } }
         if ((a.Rank <= Say.Urgent || a.Tag && a.Who != null && Pointed(a.Who)) && Beside(a)) return true;
         // what has to be known may lie on a marker, never on a word

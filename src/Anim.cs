@@ -347,6 +347,9 @@ public class ShotAnim : Anim
     bool _applied;
     Vector2 _impact;
     bool _windless;        // AutoPlay: collapse the wind-up so the smoke/balance harness stays fast
+    bool _dark;            // nobody sees who fires: no muzzle, and the round shows only as it comes in (View3D.Unseen.cs)
+    /// Where the round starts to show.
+    Vector2 From(Vector2 dir) => _dark ? D.Pos - dir * MathF.Min(5f * Cfg.Tile, Vector2.Distance(A.Pos, D.Pos) * 0.5f) : A.Pos + dir * 16f;
 
     public ShotAnim(Unit a, Unit d, ShotResult res, bool reaction = false)
     { A = a; D = d; Res = res; Reaction = reaction; }
@@ -364,7 +367,7 @@ public class ShotAnim : Anim
         var dir = D.Pos - A.Pos;
         if (dir.LengthSquared() > 0.01f) A.Facing = MathF.Atan2(dir.Y, dir.X);
         _impact = D.Pos;
-        _windless = g.AutoPlay;
+        _windless = g.AutoPlay; _dark = !Vision.Shows(A);
         // P14 — THE REACTION ANNOUNCES ITSELF WHEN IT HAPPENS, NOT WHEN IT IS QUEUED.
         // Game.OnUnitEnteredTile used to pop the "OVERWATCH"/"BRACE" text and play the reaction cue
         // inside its watcher loop, i.e. for EVERY watcher on the tile-entry frame, while the beat
@@ -426,13 +429,13 @@ public class ShotAnim : Anim
     void Apply(Game g)
     {
         var dir = Vector2.Normalize(D.Pos - A.Pos + new Vector2(0.001f, 0f));
-        if (A.Team == Team.Enemy) { A.HasFired = true; if (D.Team == Team.Player) View3D.NoteShot(A, g.Turn); }
+        if (A.Team == Team.Enemy) { A.HasFired = true; if (D.Team == Team.Player) View3D.NoteShot(A, D, g.Turn); }
         Color muzzleCol = A.Team == Team.Player ? Pal.Friend : Pal.Foe;
-        g.Fx.Muzzle(A.Pos, dir, Pal.Accent);
+        if (!_dark) g.Fx.Muzzle(A.Pos, dir, Pal.Accent);
         // a transient additive muzzle LIGHT at the barrel — flares the moment of fire so the
         // shot reads as a burst of light (the bloom bright-pass haloes it). Crit kicks brighter.
         Vector2 mouth = A.Pos + dir * 16f;
-        g.Fx.Flash(mouth, Pal.Accent, (Res.Hit && Res.Crit) ? 20f : 15f, 0.10f, 0.5f);
+        if (!_dark) g.Fx.Flash(mouth, Pal.Accent, (Res.Hit && Res.Crit) ? 20f : 15f, 0.10f, 0.5f);
         // Graze shakes less than a solid hit — but MORE than a whiff. P25 "NOBODY HAS LOOKED"
         // measured the outcome ladder for the first time and found this line inverted at its
         // bottom step: a MISS shook the screen 2.5 and a GRAZE — a round that actually connected —
@@ -597,7 +600,7 @@ public class ShotAnim : Anim
         // vapour trail rather than a clean instant beam (deterministic; skipped under AutoPlay).
         if (!_windless)
         {
-            Vector2 start = A.Pos + dir * 16f;
+            Vector2 start = From(dir);
             Color wakeCol = Res.Hit ? (Res.Graze ? Pal.RGBA(150, 160, 180) : Pal.Accent) : Pal.RGBA(160, 170, 188);
             g.Fx.TracerWake(start, _impact, Raylib.Fade(wakeCol, 0.6f), 3, 2.3f, 0.13f);
         }
@@ -608,7 +611,7 @@ public class ShotAnim : Anim
         // FUL-7 ledger honesty: a lethal blow that DOWNED a soldier (Alive, bleeding out) logs
         // "DOWN", not "KILL" — the combat log must never claim a death that hasn't happened.
         string oc = killed ? (D.Alive && D.Downed ? "DOWN" : "KILL") : Res.Hit && Res.Damage == 0 && g.Warded(D) ? "WARDED" : Res.Crit ? "CRIT" : Res.Graze ? "GRAZE" : Res.Hit ? "HIT" : "MISS";
-        string ln = $"{A.Name} > {D.Name}  {oc}" + (Res.Hit && oc != "WARDED" ? $" {Res.Damage}" : "") + $"  ({(Res.Rolled > 0 ? Res.Rolled : Res.Odds.HitChance)}%)";
+        string ln = $"{(Vision.Shows(A) ? A.Name : "UNSEEN " + View3D.GunHeard(A))} > {D.Name}  {oc}" + (Res.Hit && oc != "WARDED" ? $" {Res.Damage}" : "") + $"  ({(Res.Rolled > 0 ? Res.Rolled : Res.Odds.HitChance)}%)";
         Stats.Log(g.Turn, (int)A.Team, ln, oc);
     }
 
@@ -617,7 +620,7 @@ public class ShotAnim : Anim
         float fireAt = FireAt;
         // WIND-UP (anticipation): before the round flies, a small charge-glow swells at the
         // barrel so the muzzle "loads" — reads as tension before release. Skipped when windless.
-        if (!_windless && _t < fireAt && fireAt > 0.05f)
+        if (!_windless && !_dark && _t < fireAt && fireAt > 0.05f)
         {
             float w = Util.Clamp(_t / fireAt, 0f, 1f);           // 0 -> 1 across the wind-up
             var dir0 = Vector2.Normalize(D.Pos - A.Pos + new Vector2(0.001f, 0f));
@@ -632,11 +635,22 @@ public class ShotAnim : Anim
         {
             float k = 1f - (_t - fireAt) / (beamEnd - fireAt);
             var dir = Vector2.Normalize(D.Pos - A.Pos + new Vector2(0.001f, 0f));
-            Vector2 start = A.Pos + dir * 16f + View3D.Lift(A.Pos), end = _impact + View3D.Lift(_impact);
+            Vector2 start = _dark ? From(dir) + View3D.Lift(D.Pos) : A.Pos + dir * 16f + View3D.Lift(A.Pos), end = _impact + View3D.Lift(_impact);
             // graze fires a dimmer beam than a solid hit (reinforces the lighter "GRAZE" read);
             // a crit's tracer runs a touch hotter/thicker.
             Color beam = Res.Hit ? (Res.Graze ? Pal.RGBA(165, 175, 195) : Pal.Accent) : Pal.RGBA(170, 180, 195);
             float wide = (Res.Hit && Res.Crit) ? 1.35f : 1f;
+            if (_dark)
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    Vector2 a = Vector2.Lerp(start, end, i / 10f), b = Vector2.Lerp(start, end, (i + 1) / 10f); float f = (i + 0.5f) / 10f; f *= f;
+                    Raylib.DrawLineEx(a, b, (7f * k + 1.2f) * wide * f, Raylib.Fade(beam, k * 0.34f * f));
+                    Raylib.DrawLineEx(a, b, (4f * k + 0.8f) * wide * f, Raylib.Fade(beam, k * f));
+                    Raylib.DrawLineEx(a, b, (2.2f * k + 0.9f) * wide * f, Raylib.Fade(Pal.RGBA(255, 255, 255), (0.55f + k * 0.45f) * f));
+                }
+                return;
+            }
             // HORIZON W5 — a FATTER, BRIGHTER core so the tracer reliably crosses the bloom
             // bright-pass knee (a volley visibly lights the screen on hardware). Three-layer:
             // a wide outer glow (fades along the beam) -> a bright saturated core -> a hot,

@@ -22487,3 +22487,24 @@ The rest of what that hand play left:
 - Tip cards count the whole marker, the charges and the INTEL, and may move once a turn, when the picture is still, to a place that covers nothing. They still have two places only.
 - HUNKER's tip stays away when a second shot of 40% or cover is in reach.
 - The debrief says why somebody rests, the bonus line says BREAK COVER OR BARRELS, the cross on a wired ladder says WIRE, and the briefing no longer says that a SABOTAGE goes loud on the first charge.
+
+## SHOT AT FROM OUT OF SIGHT (2026-12-30)
+
+A hand play lost HP to a gun nobody in the squad could see and was told nothing useful. Counted first: 540 campaigns, bot "search", big boards, slots from 1035000. Unseen shots as a share of all, 95% intervals:
+
+| act, heat (n) | shots | HP lost | downs |
+|---|---|---|---|
+| 1, 0 (150) | 4.7 +-0.6 | 4.6 +-0.7 | 4.6 +-1.4 |
+| 1, 4 (150) | 6.4 +-0.8 | 6.3 +-0.9 | 5.6 +-1.3 |
+| 2, 0 (120) | 2.4 +-0.5 | 1.9 +-0.6 | 1.6 +-0.8 |
+| 2, 4 (120) | 2.6 +-0.5 | 2.7 +-0.6 | 3.2 +-1.0 |
+
+A small source of deaths, so no rule changed. DEFEND is the one place where it is about a tenth of the HP lost. Mostly SNIPERs and GRUNTs with a rifle.
+
+What changed is what is told. Before: a ring on the shooter's exact tile, or an arrow with the exact distance, the whole tracer, and the name in the log; not what gun and not what helps. **An earlier decision is reversed: a shot
+no longer betrays its shooter.** Now (`src/View3D.Unseen.cs`): red chevrons down the line of the shot beside the soldier, "UNSEEN SNIPER ON VEGA, 15+ TILES / A WALL BETWEEN STOPS IT" (or smoke, while somebody has some; FROM ABOVE or
+BELOW between floors), the last tiles of the tracer, no muzzle flash, UNSEEN SNIPER in the log. It stays through the squad's next turn. `SIGHTLINE_UNSEENTEST`; stage `darkshot`. 40 campaigns gave the same results on both builds.
+
+- Not played by hand. The longest unseen shot counted is 20 tiles; the hand play's diary says more, not reproduced.
+- Not photographed: the smoke wording, a shot between floors, the edge arrow with the soldier really out of the picture.
+- Towers: HACK, STEAL and RESCUE never have a single pod, so the lobby walker stays with SABOTAGE (`docs/TOWER.md` 16). STEAL is the quietest (42% +-6 of its turns), though a patrol walks its lobby.
