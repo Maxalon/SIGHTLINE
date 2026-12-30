@@ -22417,3 +22417,24 @@ Twelve variants, two of them on fresh slots:
 - The first variant is finished work and kept as `docs/measurements/armor50/forks-not-shipped.patch` (on f93c49e5). A person can hold an anchor still and bring a juggernaut in close, which the bots do not
   plan for, so it may cost people less. To be picked up only together with something that gives the weak squads those points back.
 - New: `SIGHTLINE_ARMORTELE=1` (what armor keeps off, mission by mission) and `SIGHTLINE_UPIDLE=CODE,...` (a piece that counts for its line and does nothing).
+
+## A TOWER WITH NOBODY IN IT (2026-12-30)
+
+Played by hand by one newcomer, once each, so impressions and not rates: a SABOTAGE in a tower (mission 3) and RECRUIT missions 1 to 3.
+
+**The tower was clear and mostly empty.** Won on turn 14 by FIELD CLEARED with 2 of 3 charges set and the roof never seen; on 10 of 14 turns there was nobody to fight, with 3 hostiles on 5 floors.
+Open: let the charges decide, or put the few hostiles on the way. No added bodies. **RECRUIT 1 to 3 were fun** and it was clear what to do next (won on turns 5, 8, 14).
+
+Mended, each with a test leg that fails without it, but for the fifth (picture only):
+- A click on a spent soldier handed the selection to somebody else and in a tower moved the picture to another floor. Now NO ACTIONS LEFT at their card, and both stay.
+- DEFEND's chevrons stayed after the wave had landed, in the last round too.
+- END TURN asked about the freed captive every turn, though it follows by itself. It still asks when the captive waits, is seen, is under a strike or stands in the zone.
+- A march onto ground nobody has scanned promised 2 turns and took 3, twice: now "2+ TURNS".
+- The hint of WHOLE SQUAD covered the march's label.
+- The lesson FIRE was over before anybody could fire: it stays a turn longer.
+- Three field tips in a row in a fight: now one a turn, none under a strike, but for RELOAD and TEND.
+- A raised tile beyond one action said only its level: now TOO FAR FOR ONE ACTION too.
+- The debrief said that a treated soldier was in who had been pushed out again by the next treatment.
+
+No combat rule, AI or save changed. Not met by hand: THE WAY LEADS ROUND, the sign beside an occupied ladder, the floor mark of HOSTILE INBOUND. Left from the same play: a treatment can be wasted when the
+next one benches the soldier again, tip cards cover hostiles or the INTEL, HUNKER's tip came beside a good shot, "rests" gives no reason, DEMO does not say what to destroy.
