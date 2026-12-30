@@ -58,6 +58,21 @@ public static partial class View3D
         return l;
     }
 
+    /// The dashed ring of a place nobody has scanned lies on the ground, for nobody knows how high it is. Known higher ground before it took the pointer away from it,
+    /// and the squad was sent to the tile beside the INTEL.
+    public static (int x, int y)? UnseenMarkAt(Game g, Vector2 m)
+    {
+        if (Vision.Tile == null || !Vision.Enabled) return null;
+        var r = ToRay(m, g.Cam3D); if (r.Direction.Y > -1e-6f) return null;
+        foreach (var b in Beacons(g))
+        {
+            if (b.ArrowOnly || !g.Grid.InBounds(b.X, b.Y) || Vision.At(b.X, b.Y) != Vision.Unseen || Atlas.Tall && Atlas.Floor(b.X) != Floor) continue;
+            var p = r.Position + r.Direction * ((GroundY(g.Grid, b.X, b.Y) + 0.05f - r.Position.Y) / r.Direction.Y);
+            if (Vector2.Distance(new Vector2(p.X, p.Z), b.At) <= 0.40f) return (b.X, b.Y);
+        }
+        return null;
+    }
+
     /// The zone's count, then what this round will do to it.
     static string HoldNote(Game g) => $"{g.HeldRounds}/{Game.HoldNeed}" + g.HoldNow() switch
     {

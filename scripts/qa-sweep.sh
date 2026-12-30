@@ -173,6 +173,7 @@ echo -n "AITEST     : "; verdict "$(SIGHTLINE_AITEST=1 run | grep -oE "AITEST: (
 echo -n "REFBOTTEST : "; verdict "$(SIGHTLINE_REFBOTTEST=1 run | grep -oE "REFBOTTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOTVERBTEST: "; verdict "$(SIGHTLINE_BOTVERBTEST=1 run | grep -oE "BOTVERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "VERBTEST : "; verdict "$(SIGHTLINE_VERBTEST=1 run | grep -oE "VERBTEST: (PASS|FAIL)" | head -1)"
+echo -n "FIRSTHOURTEST: "; verdict "$(SIGHTLINE_FIRSTHOURTEST=1 run | grep -oE "FIRSTHOURTEST: (PASS|FAIL)" | head -1)"
 echo -n "TOLDTEST: "; verdict "$(SIGHTLINE_TOLDTEST=1 run | grep -oE "TOLDTEST: (PASS|FAIL)" | head -1)"
 echo -n "ACCESSTEST: "; verdict "$(SIGHTLINE_ACCESSTEST=1 run | grep -oE "ACCESSTEST: (PASS|FAIL)" | head -1)"
 echo -n "STAKESTEST: "; verdict "$(SIGHTLINE_STAKESTEST=1 run | grep -oE "STAKESTEST: (PASS|FAIL)" | head -1)"

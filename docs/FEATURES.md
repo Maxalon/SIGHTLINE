@@ -850,6 +850,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   A click on a soldier with no actions left changes nobody's turn: their card says NO ACTIONS LEFT. END TURN asks about a freed captive only where it does not simply follow. A march onto
   ground nobody has scanned promises "4+ TURNS". In a fight one field tip a turn, none under a strike, but for RELOAD and TEND. A tip about one soldier names them.
   A tip card lies where it covers least: hostiles in view, the squad, the charges, the INTEL. A FIELD MEDKIT row says whose place the treated soldier takes, and when it buys no place.
+- **What a newcomer tripped over:** a squad held back by one without actions pauses once and says whom it waits for; old burns and bleeding do not stop a march; the ring of unseen INTEL takes the click before the hill in front of it;
+  a walk that ends beside the task says the work waits for the next turn; USED or IN 2 stands in the corner of a verb (`Game.WorkNextTurn`, `View3D.UnseenMarkAt`, FIRSTHOURTEST, MARCHTEST).
 - **No SABOTAGE in act 2:** its towers were half empty, so new campaigns mostly have a HACK there instead; a saved one keeps its map (`Run.MapRule` 3, `SIGHTLINE_SABOTAGEOUT=0`, `docs/TOWER.md` 16).
 - **A tower SABOTAGE with one pod** has its quickest hostile walking the lobby and floor 1 instead of standing at the last charge (`SIGHTLINE_LONEPOD=0`, `docs/TOWER.md` 16).
   A boss shot from out of its hearing and sight learns where from (`SIGHTLINE_SHOTTELLS=0`), and one on the way to another floor does not dig in behind

@@ -160,6 +160,17 @@ public partial class Game
             Stop("reinforcements", "REINFORCEMENTS", g => { g.SpawnReinforcements(2, 99, "REINFORCEMENTS"); });
             Stop("bleeding", "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Bleed, 3));
             Stop("burning", "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Burning, 3));
+            {   // whoever burned when the order was given can still be ordered to walk
+                var g = Bare(3); g.SquadConcealed = false; g.MarchSquad[1].AddStatus(StatusKind.Burning, 9); var was = g.Players.Select(p => (p.X, p.Y)).ToList();
+                if (!Send(g, (30, 8))) Fail($"(b) burning already: no order, '{g._marchNote}'"); Press(g); Settle(g);
+                if (g._marchNote?.Contains("IS HURT") == true || was.SequenceEqual(g.Players.Select(p => (p.X, p.Y)))) Fail($"(b) burning already: nobody walks, '{g._marchNote}'"); else stops++;
+            }
+            {   // the rearmost has no action left: said once, with the turn still there, and the same key then ends it
+                var g = Bare(4); g.SquadConcealed = false; var last = g.MarchSquad[^1]; foreach (var p in g.MarchSquad) if (p != last) { p.X += 8; p.SyncPos(); } Look(g); last.ActionsLeft = 0;
+                Send(g, (24, 8)); int t = g._turnCount, had = g.Players.Sum(p => p.ActionsLeft); Press(g); Settle(g);
+                if (g._turnCount != t || g.MarchNote?.Contains($"WAITS FOR {last.Name}") != true || g.Players.Sum(p => p.ActionsLeft) != had || g._orders.Count < 4 || !g.MarchWaits) Fail($"(b) waiting for one without actions: turn {t} > {g._turnCount}, '{g.MarchNote}', {g._orders.Count} orders");
+                Press(g); Settle(g); if (g._turnCount != t + 1 || g._orders.Count < 4) Fail($"(b) waiting for one without actions: the key then leaves turn {t} > {g._turnCount}, {g._orders.Count} orders, '{g.MarchNote}'"); else stops++;
+            }
             for (int seed = 0; seed < 5; seed++)
             {   // a pickup: whoever can have it this turn is the one in hand, the others go on; MARCH ON leaves it and takes them along again
                 var g = Stage(seed, 0); Settle(g); Alone(g); var to = Far(g, 55, 90); if (to.x < 0 || !Send(g, to)) continue; Enter(g); if (g._orders.Count < 4) continue;

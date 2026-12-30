@@ -22626,3 +22626,36 @@ Today 35 and 24%. Charges on held floors 31 to 33% and 19 to 29 points MORE clea
 **What it costs, and why it went in all the same.** It was the easy mission. Whole act 2 runs: heat 0 76.4 to 75.1% (-1.2 +-2.9, n 800), heat 4 -5.9 +-2.8 (n 1400), and the bar had allowed 2. This was the third deal of its places; the first two failed at heat 0 (-7.7 and -5.1).
 Heat is a dial the player turns, the level everybody starts on holds, and an empty mission kept for its easy points is a poor way to be kind. But act 2 was already 5 points behind act 1 at heat 4 (68.8 and 63.8 in the reference table), so the next table has to say whether the gap is now too wide.
 A road also has a little less variety: 5.7 different tasks instead of 6.2, one task three times in the first six fights on 9% of the roads instead of 6. Nobody has played the new map by hand.
+
+## THE TABLE AGAIN, AND ACT 2 AT HEAT 4 (2026-12-30, base `58239f85`)
+
+Slots 1075000 to 1075159, n 160 a cell, runs won in %. It replaces the one under "ACT 2 IS LEVEL ENOUGH", which was made before half-lines, half doctrines and the enemies of the last days. Focus and random: the `search` bot with a planned and a random build. 95%: 4 to 8 points a cell.
+
+| heat | act 1 focus | random | greedy | act 2 focus | random | greedy |
+|---|---|---|---|---|---|---|
+| RECRUIT | 88.1 | 76.2 | 23.8 | 86.2 | 71.9 | 25.6 |
+| 0 | 77.5 | 62.5 | 11.9 | 71.9 | 56.9 | 18.1 |
+| 2 | 60.0 | 40.0 | 3.8 | 51.2 | 33.8 | 6.2 |
+| 4 | 47.5 | 23.1 | 0.0 | 47.5 | 25.0 | 1.9 |
+| 6 | 26.9 | 12.5 | 0.0 | 22.5 | 7.5 | 0.0 |
+| 8 | 8.8 | 1.9 | 0.0 | 6.9 | 0.6 | 0.0 |
+
+**Act 2 without SABOTAGE needs nothing back.** The question was put before the first run: if a planned squad wins heat 4 more than 10 points less often in act 2 than in act 1, points go back. With 640 more pairs (slots 1076000 and up) it is 46.3 against 46.1%, -0.1 +-4.5, n 800.
+The ladder is steeper than it was, every rung from 0 to 6 costs 10 to 20 points, and a plan still beats luck by 7 to 24 points. Greedy on RECRUIT, the stand-in for a careless first run, is 24 to 26% (+-7).
+
+## THE FIRST HOURS, A THIRD TIME (2026-12-30)
+
+An agent played from the title before reading a line of the docs: the training (lost), then one RECRUIT run of ten missions, won at the first try with two dead, about two hours. One run. Good: the shot card and why there is no shot, the squad march, the rescue of M3, the hack of M7, the finale and the end card.
+Flat: missions 4 to 6 and 9, and the first turns of big boards.
+
+**Mended**
+- **Turns lost in silence.** WHOLE SQUAD sent on while one had no action left: the front waited for them, MARCH ON ended the turn, nobody had walked. It pauses once now: "THE SQUAD WAITS FOR HALO, WHO HAS NO ACTION LEFT. MARCH ON ENDS THE TURN".
+- **A squad with somebody burning or bleeding could not march at all:** the order was taken and stopped at once, every time. Only new harm stops it.
+- **A click on the ring of unseen INTEL** went to the tile beside it when known higher ground lay in front. It cost a soldier's life. The ring wins now and says nothing about its height.
+- "BOTH ACTIONS" beside a task adds "GRAB NEXT TURN" (HACK, CUT, PLANT). USED and "IN 2" stand in the corner of a verb, for "CERTAIN SHOT (USED)" ran out of its button. The SPECIALIST line under every offer is half as long; the fine print is in the manual.
+- The end of the drill listed the dead among the survivors, and INTEL and DIFFICULTY. The card of a battle button showed through the doctrine sheet. PATCHED UP and KIA named the same soldier twice.
+
+FIRSTHOURTEST, two legs in MARCHTEST; stages `waitfor`, `toward`, `ring`, `usedup`, `drillend`. Seen only in a picture: a squadmate who merely stepped aside counts as waiting too; KIA in the barracks has neither picture nor test. The longer texts were not looked at in 120%.
+
+**Not mended, the bigger things.** One sharpshooter with KILL MASTER, CERTAIN SHOT and PIERCE killed nearly everything, mid-bosses in two or three shots. A field cleared ends a STEAL before the way out. Debriefs are walls of text, and PRESSURE, ALERT, SCV and "BONUS BOUNTY SIEGE" are explained nowhere; one target is called HVT, TARGET and BEACON.
+Smaller: the training plays on when everybody is down; the SOUTH RELAY sign stands over the north room; the tip for TEND comes late; AUTO-CAM jumps to a "?" and stays.

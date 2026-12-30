@@ -5366,6 +5366,7 @@ public partial class Game
         // a throw goes to the tile under the pointer, not to a squadmate whose marker shows through from another floor
         if (Arming is { Arc: true } && u is { Team: Team.Player } && Atlas.Floor(u.X) != View3D.Floor) u = null;
         if (u != null) { tx = u.X; ty = u.Y; return true; }
+        if (Arming == null && !AimMode && View3D.UnseenMarkAt(this, screen) is { } mark) { (tx, ty) = mark; return true; }
         return View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
     }
 
