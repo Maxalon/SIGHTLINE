@@ -250,7 +250,7 @@ public static partial class View3D
         }
         string how = ladder ? "LADDER +2 TILES" : ramp ? "RAMP +1 TILE" : drop > 0 ? "DROP +1 TILE" : null;
         if (g.PathPreview.Count == 0 && h > from && g.MoveCost[x, y] < 0) how = Atlas.Tall ? g.TooFar(x, y) : gr.FloorAt(x) > 0 ? "TAKE THE STAIR OR A LADDER" : "TAKE A RAMP OR LADDER";
-        if (Atlas.Tall && g.PathPreview.Count == 0 && g.MoveCost[x, y] > s.MoveBudget) how = "TOO FAR FOR ONE ACTION";
+        if ((Atlas.Tall || h > 0) && g.PathPreview.Count == 0 && g.MoveCost[x, y] > s.MoveBudget) how = "TOO FAR FOR ONE ACTION";
         if (h == 0 && how == null && price != null && !g.ThroughWire(x, y) && !g.AtLedge(x, y)) return price;
         if (price != null) how = (how == null ? "" : how + "  ") + price;
         if (g.PathPreview.Count == 0 && g.InTheWay(x, y) is { } mate) how = $"{mate.Name} {(g.BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";

@@ -843,6 +843,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   frees them. `SIGHTLINE_ARRIVALTEST`. A broken hostile that runs forbids no march (`SIGHTLINE_MARCHROUTED=0`).
   Where a banner says hostiles come from, that edge has chevrons for the turn, or that floor its mark in the section picture (`src/Game.Inbound.cs`).
   HUNKER by key or button asks for a second press.
+  A click on a soldier with no actions left changes nobody's turn: their card says NO ACTIONS LEFT. END TURN asks about a freed captive only where it does not simply follow. A march onto
+  ground nobody has scanned promises "4+ TURNS". In a fight one field tip a turn, none under a strike, but for RELOAD and TEND.
   A boss shot from out of its hearing and sight learns where from (`SIGHTLINE_SHOTTELLS=0`), and one on the way to another floor does not dig in behind
   the first full cover (`SIGHTLINE_FLOORMARCH=0`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY

@@ -74,6 +74,10 @@ public partial class Game
                 g.BuyFor(0, vet);
                 Is(!vet.Benched && r.Deployed.Count == before.Count && r.Deployed.Intersect(before).Count() == before.Count - 1, "D:treated and left on the bench");
                 Is(r.Report.Any(l => l.Contains($"{vet.Name} takes the place of")), "D:nobody is told");
+                // a second one treated pushes out the first: the debrief does not go on saying that they are in
+                g = Shop(1, 200); r = g._run; var (low, top) = (r.Squad[0], r.Squad[1]); foreach (var u in r.Squad) (u.Rank, u.Wound) = (3, 0); (low.Rank, low.Wound, top.Rank, top.Wound) = (2, 3, 5, 3); r.AutoDeploy(); foreach (var u in r.Squad.Where(u => !u.Benched)) u.Rank = 1;
+                g.BuyFor(0, low); Is(!low.Benched && r.Report.Any(l => l.StartsWith($"{low.Name} takes the place of")), "D:staging of two"); foreach (var u in r.Deployed.Where(u => u != low)) u.Rank = 4;
+                g.BuyFor(0, top); Is(!top.Benched && low.Benched, "D:the first one stays in"); Is(!r.Report.Any(l => l.StartsWith($"{low.Name} takes ")), "D:out again, and the debrief says that they are in");
             }
             // (E) the slate is re-rolled for intel, dearer each time, and starts over at the next barracks
             {

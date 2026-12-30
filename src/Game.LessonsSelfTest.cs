@@ -44,6 +44,17 @@ public partial class Game
             Read(g, 60f); Must(g.Knows(TutStepMove) && Up(g) == "OVERWATCH", "nobody to shoot at: " + Up(g)); Must(g.VerbRevealed("shoot"), "the bar shrank again");
             Must(g.LessonVerb == "overwatch", "the bright verb: " + g.LessonVerb);
         }
+        // ---- FIRE came when the last action was gone: it is still there in the next turn, when it can be done
+        {
+            var g = Strip(); g.SquadConcealed = false; Meet(g); g.UpdateTutorial(Dt); Must(Up(g) == "FIRE", "no FIRE to begin with: " + Up(g)); foreach (var p in g.Players) p.ActionsLeft = 0; Read(g, 60f);
+            g._turnCount++; foreach (var p in g.Players) p.ActionsLeft = 2; Read(g, 1f); Must(Up(g) == "FIRE" && !g.Knows(TutStepFire), "FIRE is over before anybody could: " + Up(g)); g._turnCount++; Read(g, 1f); Must(g.Knows(TutStepFire), "FIRE stays for ever");
+        }
+        // ---- in a fight one tip a turn, and none under a strike, but for what cannot wait
+        {
+            var g = Strip(); g._teaching = false; g.SquadConcealed = false; Meet(g); g.Selected = g.Players[0]; g.Players[0].FiredThisTurn = true; var first = g.NextTip(_ => false); Must(first != null && first.Prio > TipUrgent && g.AwakeInSight, "tips: vacuous, " + first?.Code);
+            g._tipTurn = g._turnCount; Must(g.NextTip(_ => false) == null, "a second tip in the same turn of a fight: " + g.NextTip(_ => false)?.Code); g.Players[1].Ammo = 0; Must(g.NextTip(_ => false)?.Code == "RELOAD", "what cannot wait has to"); g.Players[1].Ammo = 1; g._turnCount++; Must(g.NextTip(_ => false) == first, "no tip in the next turn");
+            var gun = g.Enemies[0]; g.CallStrike(gun, g.Players[0].X, g.Players[0].Y, SiegeFuse); Must(g.StrikeAsks != null, "tips: no strike"); Must(g.NextTip(_ => false) == null, "a tip while shells are about to fall: " + g.NextTip(_ => false)?.Code);
+        }
         // ---- nothing that was not read counts, whatever ends: a turn ended at once teaches nothing
         {
             var g = Strip(); g.UpdateTutorial(Dt);

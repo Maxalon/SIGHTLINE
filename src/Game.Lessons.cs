@@ -43,7 +43,7 @@ public partial class Game
             Text = g => (g._tutOver ? "OVERWATCH: that soldier fires at the first hostile that moves into view." : "No shot from here? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. It ends their turn.")
                 + " [2] and then a click on a tile watches only that way, with better aim. When everybody has acted, END TURN.",
             When = g => !g.AnyShot(1) && (!g.SquadConcealed || g._turnCount >= 2), Done = g => g._tutOver },
-        new() { Code = "FIRE", Patience = 1, Verb = "shoot", First = true,
+        new() { Code = "FIRE", Patience = 2, Verb = "shoot", First = true,
             Text = g => (g._tutShot ? "" : (g.SquadConcealed ? "They have not seen you, so this shot is an AMBUSH: more aim and crit. " : "") + "Click a hostile to FIRE, for 1 action. ")
                 + $"After a shot, move behind cover with the other action; {SecondShot}. From a side where a hostile has no cover it is FLANKED: easier to hit, and hurt worse.",
             When = g => g.ShotNow && (g._tutMoved || !g.SquadConcealed || g.Knows(TutStepMove)), Done = g => g._tutShot },

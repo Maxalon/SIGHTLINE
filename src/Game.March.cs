@@ -88,7 +88,7 @@ public partial class Game
     public string MarchNote => EndTurnArmed && Idle > 0 ? $"{(StrikeAsks is { } shells ? shells + ".  " : Noted && _noteBad && NoteNow is { } n ? n + ".  " : "")}{IdleNames} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : Noted ? NoteNow : null;
     bool Noted => _marchNote != null && _noteTurn == _turnCount;
     /// Who, where there is room for it: up to three, and beside another note one.
-    string IdleNames { get { var who = AlivePlayers().Where(p => p.CanAct && !OnMarch(p)).Select(p => p.Name).ToList(); return who.Count > (StrikeAsks != null || Noted && _noteBad && NoteNow != null ? 1 : 3) ? $"{who.Count}" : who.Count < 2 ? string.Concat(who) : string.Join(", ", who.SkipLast(1)) + " AND " + who[^1]; } }
+    string IdleNames { get { var who = AlivePlayers().Where(Idles).Select(p => p.Name).ToList(); return who.Count > (StrikeAsks != null || Noted && _noteBad && NoteNow != null ? 1 : 3) ? $"{who.Count}" : who.Count < 2 ? string.Concat(who) : string.Join(", ", who.SkipLast(1)) + " AND " + who[^1]; } }
     /// The walk goes on to its end, so whoever was seen halfway may be out of sight again when it stops: IN SIGHT would then stand beside 0 CONTACTS.
     /// And whoever slept when they came into sight may have woken since, often from the same step: the note says what they are now.
     /// Once the squad has seen them die there is nothing left to say of them.
@@ -100,7 +100,10 @@ public partial class Game
     /// It walks on after the march has stopped for it: the note names the floor it stands on now.
     string CameAt(Unit e) => Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(e.X)) : "";
     static string Contact(AlertLevel a) => "NEW CONTACT, " + (a == AlertLevel.Alert ? "AND THEY KNOW YOU ARE HERE" : a == AlertLevel.Suspicious ? "AND THEY ARE LOOKING" : "UNAWARE OF YOU");
-    int Idle => AlivePlayers().Count(p => p.CanAct && !OnMarch(p));
+    int Idle => AlivePlayers().Count(Idles);
+    /// END TURN asks about them. Not about a captive that follows by itself: it did so every turn. But it does under a strike, where a hostile in sight sees the captive, and in the zone.
+    bool Idles(Unit u) => u.CanAct && !OnMarch(u) && !(u == Vip && Objective is Objective.Rescue or Objective.Escort && !CaptiveLocked && !VipWaits && !EvacZone.Contains((u.X, u.Y)) && !UnderStrike.Contains(u)
+        && !Enemies.Any(e => e.Active && Spotted(e) && Grid.HasLineOfSight(e.X, e.Y, u.X, u.Y)));
     public bool MarchNoteBad => _noteBad || EndTurnArmed;
     Unit _noteFoe, _noteGun, _noteBy, _noteOf;              // the last: whom the note on show speaks of
     /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
@@ -577,8 +580,11 @@ public partial class Game
     {
         if (_plan == null || (x, y) != (HoverX, HoverY)) return null;
         string who = _plan.Squad ? "SQUAD: " : "", what = _plan.ClimbTo >= 0 ? $"CLIMB TO {View3D.FloorName(_plan.ClimbTo)}" : (Grid.FloorAt(x) > 0 ? View3D.FloorName(Grid.FloorAt(x)) + "  " : "") + "MARCH";
-        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {_plan.Turns} {(_plan.Turns == 1 ? "TURN" : "TURNS")}{(_plan.Squad ? StayWord : "")}{(_plan.But == null ? "" : ", " + _plan.But)}";
+        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {_plan.Turns}{(IntoTheDark(_plan) ? "+" : "")} {(_plan.Turns == 1 ? "TURN" : "TURNS")}{(_plan.Squad ? StayWord : "")}{(_plan.But == null ? "" : ", " + _plan.But)}";
     }
+
+    /// The turns are reckoned from the way alone. Where it leads onto ground nobody has scanned the squad goes slower, and waits for each other at a stair: that many, or more.
+    static bool IntoTheDark(MarchPlan p) => Vision.Enabled && p.Legs.Any(l => l.Path.Any(t => Vision.At(t.x, t.y) == Vision.Unseen));
 
     /// A click on the board. True: it was about a march.
     bool MarchClick(int x, int y)
