@@ -60,6 +60,7 @@ public partial class Game
             {
                 _run.Report.RemoveAll(l => l.StartsWith(u.Name + " rests next mission"));
                 bool sat = u.Benched; var gone = _run.Seat(u);
+                if (gone != null) _run.Report.RemoveAll(l => l.StartsWith(gone.Name + " takes the place of") || l.StartsWith(gone.Name + " takes a place"));       // treated a moment ago, and out again: the debrief said it was in
                 if (sat && !u.Benched) _run.Report.Add(gone == null ? $"{u.Name} takes a place in the squad" : $"{u.Name} takes the place of {gone.Name}");
             }
         }
