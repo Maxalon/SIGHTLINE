@@ -369,7 +369,7 @@ public static partial class View3D
     static void DrawShot(Game g, Camera3D cam)
     {
         var a = g.Selected;
-        var d = g.AimMode ? g.AimTarget : g.ShowOdds ? g.SeenUnitAt(g.HoverX, g.HoverY) : null;
+        var d = g.AimMode || g.ShowOdds ? Weighed(g) : null;
         if (a == null || d == null || !a.Alive || !d.Alive || !Vision.Shows(d)) return;
         bool ok = g.ShowOdds && (!g.AimMode || g.AimValid);
         Color ink = ok ? Pal.Txt : Pal.TxtDim;
@@ -540,17 +540,17 @@ public static partial class View3D
         {
             if (u.Alive && Vision.Shows(u) || Atlas.Tall && g.FloorAt(s.X) != Floor) continue;      // the section has the other floors
             var w = TileWorld(s.X, s.Y, GroundY(g, s.X, s.Y) + 0.05f);
-            var ink = Pal.Mix(s.Alert == AlertLevel.Alert ? Pal.Foe : DormantInk, Pal.TxtDim, 0.35f);
+            var ink = Pal.Mix(s.Alert == AlertLevel.Alert ? Pal.Foe : DormantInk, Pal.TxtDim, 0.20f);
             Vector3 Map(Vector2 v) { var p = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(p.X, p.Y, 0); }
             float px = 1f / PixelsPerUnit(cam);
-            Band(Map, 4, 0.40f - 1.6f * px, 0.40f, 0.9f * px, Fade(ink, 0.75f), dash: true);
+            Disc(Map, 4, 0.44f, Fade(Pal.Bg, 0.80f));                       // a dark seat: off the lines of the floor and the walls
+            Band(Map, 4, 0.40f - 2.2f * px, 0.40f, 0.9f * px, ink, dash: true);
             var c = ToScreen(w, cam);
-            Renderer.DrawClassGlyph(s.Alert == AlertLevel.Alert ? s.Cls : null, c, Fade(ink, 0.55f), PixelsPerUnit(cam) * 0.15f);
+            Renderer.DrawClassGlyph(s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
             int ago = Math.Max(0, Vision.Stamp - s.Turn);
             string label = ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
-            var ms = Cfg.Measure(label, 12, 1f); var tone = Fade(ink, 0.85f);
-            _asked.Add(new Asked { Rank = Say.Memory, Size = ms, Spots = new[] { new Vector2(c.X - ms.X * 0.5f, c.Y + PixelsPerUnit(cam) * 0.24f) },
-                                   Draw = (r, quiet) => { if (!quiet) Cfg.Text(label, new Vector2(r.X, r.Y), 12, 1f, tone); } });
+            float half = PixelsPerUnit(cam) * 0.31f; var size = PillSize(label);
+            AskPill(Say.Memory, null, label, ink, true, false, null, 0, new Vector2(c.X, c.Y + half), new Vector2(c.X, c.Y - half - size.Y), new Vector2(c.X + half * 1.5f + size.X * 0.5f, c.Y - size.Y * 0.5f), new Vector2(c.X - half * 1.5f - size.X * 0.5f, c.Y - size.Y * 0.5f));
         }
     }
 }

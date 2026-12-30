@@ -22591,3 +22591,28 @@ the target in a packed fight; (5) LAST SEEN faint and tangled in walls, sometime
 
 The flat board's cues, checked in the code: all are there or replaced, but for a downed soldier's pose (a dashed ring and a DOWN pill instead); HVT guards have a tag and a link, no ring. Not checked: a real GPU, other window sizes, the colour-blind
 palette. New legs: CAMERATEST (L), MARKERTEST (E), ACCESSTEST (C), WORDTEST (N), each seen failing on the old code.
+
+## THE TOWER FILLS ITS FRAME (2026-12-30)
+
+The street shot of a tower stayed up until the last soldier was inside, and while it was up it blocked the slide that brings people out from under the panels. The frame now fits the outline of the floor and whoever is still in the street
+into what the panels leave free. It changes only for a clear gain or when somebody in the street is hidden, never for a floor looked at, and never once the player has moved the view.
+
+40 bot-played towers, 2,135 moments, seeds 300 to 339, tuned on others. The probe now lets the camera finish its glide, in both versions, so these are not the 53 of the entry above.
+
+| | before | after |
+|---|---|---|
+| moments with a unit under a panel | 47 | 18 (38% of before, 95% interval by board 15 to 78%) |
+| camera moves, px | 175, 23,651 | 169, 22,306 |
+| hostile card over the floor section | 975 | 0 |
+| hostile card over somebody else, of about 4,450 | 41 | **92** |
+| mast of an objective sign across somebody, towers / act 1 | 125 / 129 | 2 / 0 |
+| words round the target, 30 staged fights at 120% text | 173 | 44 |
+| LAST SEEN under a panel, towers / act 1 | 51 of 621 / 38 of 393 | 42 / 38 |
+
+- **Objective signs:** it was the mast that ran over units, never the plate. It passes behind them now. A terminal on another floor has a short sign.
+- **While a shot is weighed** the target's tags are one line on the card ("ON IT: BURNING 2, MARKED, CROSSFIRE"), and other hostiles keep only what may shoot back or fall.
+- **LAST SEEN** has a dark seat and full ink. It still lies under a panel now and then.
+- **Window sizes:** the game draws 1280x800 and scales it, so the layout is the same everywhere; looked at in 2560x1080, 1280x720 and 1920x1080, one also with the colour-blind palette. `SIGHTLINE_WINDOW=1920x1080` for shots.
+
+Left: the top of a tall tower can run under the top bar while the squad is in the street; the floor is only a little larger on average (40.0 to 40.5 px a tile). Not checked: AUTO-CAM in towers, a real GPU.
+CAMERATEST (M), WORDTEST (O) to (R).

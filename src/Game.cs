@@ -5473,7 +5473,7 @@ public partial class Game
 
     /// The number the player sees: the odds, plus the snap penalty IssueShoot will apply to a rushed
     /// second shot. RUN&GUN's bonus shot and GUNSLINGER fire at full aim.
-    ShotOdds OddsWithReasons(Unit a, Unit d)
+    internal ShotOdds OddsWithReasons(Unit a, Unit d)
     {
         HoverLines.Clear();
         var o = AsFired(a, () => Combat.ComputeOdds(Grid, a, d, HoverLines));
