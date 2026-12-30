@@ -22508,3 +22508,30 @@ BELOW between floors), the last tiles of the tracer, no muzzle flash, UNSEEN SNI
 - Not played by hand. The longest unseen shot counted is 20 tiles; the hand play's diary says more, not reproduced.
 - Not photographed: the smoke wording, a shot between floors, the edge arrow with the soldier really out of the picture.
 - Towers: HACK, STEAL and RESCUE never have a single pod, so the lobby walker stays with SABOTAGE (`docs/TOWER.md` 16). STEAL is the quietest (42% +-6 of its turns), though a patrol walks its lobby.
+
+## THE STAND, BY HAND (2026-12-30)
+
+Three stands played through the window by one player, one mission of the three to its end. M9 RESCUE, BULWARK, heat 0: the best turn of the session, the card said enough to plan for it. M8 HACK, WARDEN, heat 4: hard and fair.
+M8 ELIMINATE, BREAKER, heat 0: pointless. A watch took it to half in the hostiles' turn, the ward was gone before anybody could act, and it died without a shot. What was unclear is mended:
+
+- The banner of a stand stays 3.6 s; the first contact of its own guard took it away after one.
+- Whoever steps out pops STEPS OUT, wears ITS GUARD until the squad's next turn is over and is named in the log. They had looked like hostiles overlooked.
+- The turn says when the ward is down, or that it holds. The card no longer says "kill it before it shoots again" behind a ward.
+- The briefing says "Save shots for the guard"; "for then" read as shots at the boss. The map tells of the stand beforehand.
+
+Two rules, whole runs, paired, slots 1045000 to 1048099, 95% intervals:
+
+| | n | old | + placing | + longer ward | both |
+|---|---|---|---|---|---|
+| search, heat 0 | 400 | 78.8 | 79.8 | 79.5 | +0.8 +-1.8 |
+| search, heat 4 | 400 | 44.8 | 45.5 | 44.8 | 0.0 +-2.4 |
+| random, heat 0 | 400 | 58.8 | 58.5 | 58.2 | -0.5 +-2.9 |
+
+Greedy RECRUIT: 100 campaigns, all identical.
+
+- **Placing** (`SIGHTLINE_GUARDCLOSE=0`): the guard steps out near the boss, not behind a wall and not nearer to the squad than it is where that can be had. No effect on the boss's turns, its damage or the HP a mission costs.
+- **Longer ward** (`SIGHTLINE_MIDWARDLONG=0`): 13 to 16% of all stands are made in the hostiles' turn, by strong squads too; at heat 0 all 32 bosses of strong squads that did so died the next round. Such a ward now holds through the
+  squad's next turn, if a guard steps out. In replays of missions 8 and 9 those bosses get 1.6 to 2.9 turns and do 3.8 to 7.6 damage at heat 0 (n 59), 3.0 to 4.1 and 7.6 to 10.8 at heat 4 (n 44). The missions cost 4.3 +-2.1 and 2.6 +-1.8 HP more.
+
+Not known: the longer ward was looked at in a staged fight, not played. It may cost weak squads more (weakest third at heat 0: 13 of 16 won instead of 14, 1.8 fallen instead of 1.3; too few to call). The campaigns ran one commit before
+the last edits, which changed one text, a picture stage and a test leg. Stage `bosswatch`.

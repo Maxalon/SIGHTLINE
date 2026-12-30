@@ -35,7 +35,7 @@ public static class Bosses
     };
     /// For a node of the map. Null: no mid-boss there.
     public static string MidLine(Run run, MissionNode n) => n.Kind is NodeKind.Event or NodeKind.Boss or NodeKind.Start
-        || !Mission.MidBossFor(n.Mission, n.Kind == NodeKind.Elite, run != null && Game.IsFinalApproach(run.Map, n), false) ? null : MidLine(n.Faction);
+        || !Mission.MidBossFor(n.Mission, n.Kind == NodeKind.Elite, run != null && Game.IsFinalApproach(run.Map, n), false) ? null : MidLine(n.Faction) + (Game.StandsAt(run, n.Mission) ? $". Down to half, {(Game.MidWard > 0 ? "a ward covers it for a turn" : "")}{(Game.MidWard > 0 && Game.MidGuard > 0 ? " and " : "")}{(Game.MidGuard > 0 ? "its guard may step out" : "")}" : "");
     static string MidLine(Faction f) => $"MID-BOSS {Mid(f).Name}: {Mid(f).Says}";
     /// For the briefing: the one that stands on the board.
     public static string MidLine(System.Collections.Generic.IEnumerable<Unit> foes)
@@ -69,7 +69,7 @@ public static class Bosses
     public static bool OwnCard(Unit u) => Is(u) && !u.IsBoss;
     static string Head(Unit u) => OwnCard(u) && u.Alive && u.ChargeTurns == 0 && !(Holds(u) && !u.HasSiege && !u.HasShieldArc) && Meets(u) is var s ? char.ToUpperInvariant(s[0]) + s[1..] + ". " : "";
     /// What it is, for the card under the pointer. Null for everybody else.
-    public static string Line(Unit u, bool opens = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : Head(u)) + Known(u, opens) is { Length: > 0 } says ? says : null;
+    public static string Line(Unit u, bool opens = false, bool warded = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : warded && !u.HasSiege && !u.HasShieldArc ? "" : Head(u)) + Known(u, opens) is { Length: > 0 } says ? says : null;
     static string Known(Unit u, bool opens) => Holds(u) ? $"Pin or daze it first, or {(u.Stands ? "" : $"at {Mark(u)} HP ")}it shoots back{(opens && u.HasSiege && u.ChargeTurns == 0 ? " and calls a strike on the shooter" : opens && u.HasShieldArc ? " and turns its shield to the shooter" : "")}. {(u.Stands ? "" : $"It rages there, and no hit takes it below {Mark(u)} HP until it has fired. ")}" + Plain(u) : Plain(u);
     static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
     {
