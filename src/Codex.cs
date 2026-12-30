@@ -169,7 +169,8 @@ public static class Codex
         Add("THE BOARD", "WHAT IS DRAWN",
             "ROUND markers are yours, DIAMONDS hostile, the GOLD hexagon is who you protect. Hollow \"?\" has not noticed " +
             "you, \"!\" is looking, filled is fighting; an ORANGE double edge is a boss. A dashed hollow mark is where a " +
-            "hostile was LAST SEEN, not where it is.");
+            "hostile was LAST SEEN, not where it is. Shot at from OUT OF SIGHT: red marks beside the soldier point down the line it " +
+            "came along, with the kind of gun and roughly how far. Put a wall or smoke between, or move until you see who it is.");
         Add("THE LINES", "POINT FIRST",
             "SOLID line: one action. DASHED: both. Point at a tile to weigh it: SHIELDS on its edges are its cover - half " +
             "for LOW, full for HIGH, RED if a hostile in view flanks it - and thin lines run to the hostiles you could " +

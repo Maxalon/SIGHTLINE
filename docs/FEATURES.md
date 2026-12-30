@@ -1340,7 +1340,8 @@ photographed.
   The debrief folds bonds, rests and patches into one line each. `SIGHTLINE_TOLDTEST`; screenshot stages `clump`, `cook`, `lastone`, `ghost`, `porter`, `turn3`.
 - **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
 - **Words, log and camera keep everybody findable** (`View3D.Words.cs`, `View3D.Clear.cs`, `Hud.PlaceLog`): a word never stands nearer to another unit than to its own unless a thread leads
-  back; the log folds or lifts off a unit; one slide shows the soldier in hand, the target, a march's contact, a shot at the squad; SHOT FROM marks an unseen gun.
+  back; the log folds or lifts off a unit; one slide shows the soldier in hand, the target, a march's contact, a shot at the squad; a shot from out of sight leaves red marks
+  down its line beside the soldier, with the kind of gun, about how far and what stops it, never the shooter's name or tile (`src/View3D.Unseen.cs`, UNSEENTEST).
 - **Asked twice, and said beforehand:** ABANDON RUN, a CALL EVAC that leaves somebody to die and an event that gives a soldier away want a second click; a verb in hand says what it costs the
   turn; the objective's sign says who can work it (`Game.Refusals.cs` `WorkNote`, `WhyNoHack`); briefings know the squad's COUNTER-PREP and doctrines.
 - **PROMOTIONS** (`Run.Promotions.cs`, `Game.Promotions.cs`, `Hud.Promotions.cs`): every perk, fork, second ability and bonus perk of a break on one screen, changeable until TAKE ALL.
