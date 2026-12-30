@@ -203,8 +203,8 @@ public partial class Game
         foreach (var (u, s) in all)
         {
             float g = GearFit(u, id) - GearFit(u, Gear.Worn(u, s));
-            float v = g + (u.Benched ? 0f : 1.5f) + u.Rank * 0.2f;       // the ones who go, and who will last
-            if (best.u == null || v > best.gain + (best.u.Benched ? 0f : 1.5f) + best.u.Rank * 0.2f) best = (u, s, g);
+            float v = g + (u.Benched ? 0f : 1.5f) + u.Rank * 0.2f + (Fed(u) ? 100f : 0f);       // the ones who go, and who will last
+            if (best.u == null || v > best.gain + (best.u.Benched ? 0f : 1.5f) + best.u.Rank * 0.2f + (Fed(best.u) ? 100f : 0f)) best = (u, s, g);
         }
         return best;
     }
