@@ -106,7 +106,7 @@ public partial class Game
     /// passes every second floor, the squad lands by the house, and the way out is no longer for it. Each against its own switch.
     static string TowerClimb(Action<string> fail)
     {
-        var was = (Storeys.LongLadder, Storeys.Held, Storeys.NearPad, Storeys.AtTheCorner); int boards = 0; var sum = new double[2, 2];
+        var was = (Storeys.LongLadder, Storeys.Held, Storeys.NearPad, Storeys.AtTheCorner); bool pod = Mission.LonePod; int boards = 0; var sum = new double[2, 2];
         static double Out(Game g, (int x, int y) seat) { var d = g.Grid.CostMap(seat.x, seat.y, null, out _, 99999); return g.EvacZone.Concat(g.PendingEvac).Min(q => d[q.x, q.y]) / 2.0; }
         void All(bool on) => Storeys.LongLadder = Storeys.Held = Storeys.NearPad = Storeys.AtTheCorner = on;
         try
@@ -144,8 +144,19 @@ public partial class Game
                 }
                 Storeys.LongLadder = false; if (Mission.RunsOn(1, floors)) fail($"{at}: SIGHTLINE_TOWERLADDER=0 does nothing"); All(true);
             }
+            // a SABOTAGE with one pod: one of them walks the way in, the others keep the last charge, and nobody is added or exchanged
+            int lone = 0; All(true);
+            for (int floors = 4; floors <= 6; floors++) for (int seed = 0; seed < 8; seed++)
+            {
+                Storeys.Tower = floors; string at = $"lone pod seed{seed} x{floors}"; Game Stage(bool on) { Mission.LonePod = on; return StageBoard(seed * 100 + floors, 3 + seed % 3, Objective.Sabotage); }
+                var (off, on) = (Stage(false), Stage(true)); int Pods(Game g) => g.Enemies.Select(e => e.PodId).Distinct().Count(); int On(Game g, bool low) => g.Enemies.Count(e => low ? g.Grid.FloorAt(e.X) <= 1 : g.Grid.FloorAt(e.X) == floors - 2);
+                string Who(Game g) => string.Join(" ", g.Enemies.Select(e => $"{e.Cls}{e.MaxHp}").Order()); if (Who(off) != Who(on)) fail($"{at}: {Who(off)} became {Who(on)}");
+                if (Pods(off) > 1) { if (string.Join(" ", off.Enemies.Select(e => (e.X, e.Y))) != string.Join(" ", on.Enemies.Select(e => (e.X, e.Y)))) fail($"{at}: {Pods(off)} pods, and somebody moved"); continue; }
+                lone++; if (Pods(on) != 2 || On(on, true) != 1 || On(on, false) != on.Enemies.Count - 1) fail($"{at}: {Pods(on)} pods, {On(on, true)} on the way in, {On(on, false)} at the last charge");
+            }
+            if (lone < 5) fail($"lone pod: {lone} boards of 24 to look at");
         }
-        finally { (Storeys.LongLadder, Storeys.Held, Storeys.NearPad, Storeys.AtTheCorner) = was; }
+        finally { (Storeys.LongLadder, Storeys.Held, Storeys.NearPad, Storeys.AtTheCorner) = was; Mission.LonePod = pod; }
         int exits = boards * 2 / 3; string note = $"climb: {boards} towers, {sum[0, 0] / boards:0}->{sum[1, 0] / boards:0} tiles to the task, {sum[0, 1] / exits:0}->{sum[1, 1] / exits:0} from there to the pad";
         if (sum[1, 0] >= sum[0, 0] * 0.85 || sum[1, 1] > sum[0, 1] + exits) fail(note + ": the walk did not get shorter, or the way out longer");
         return note;
