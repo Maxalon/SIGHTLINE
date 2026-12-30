@@ -22616,3 +22616,13 @@ into what the panels leave free. It changes only for a clear gain or when somebo
 
 Left: the top of a tall tower can run under the top bar while the squad is in the street; the floor is only a little larger on average (40.0 to 40.5 px a tile). Not checked: AUTO-CAM in towers, a real GPU.
 CAMERATEST (M), WORDTEST (O) to (R).
+
+## NO SABOTAGE IN THE TOWERS (2026-12-30)
+
+The climb of a tower SABOTAGE was empty by hand and by count. The last two ideas were less way: charges on held floors, or a lower building. The bar was written first: at most 20% of the turns quiet, at most 20% of the missions ended on a cleared field with a charge unset.
+Today 35 and 24%. Charges on held floors 31 to 33% and 19 to 29 points MORE cleared fields; three floors with a charge on each 16%, but 30 points more. **Where a charge is a fight, the few hostiles are dead before it is set; where it is none, the way is empty.** So it is gone from new act 2 campaigns
+(`Run.MapRule` 3, `SIGHTLINE_SABOTAGEOUT=0`), HACK first in line for its places. Act 1 keeps it, and a saved campaign keeps its map. Tables: `docs/TOWER.md` 16.
+
+**What it costs, and why it went in all the same.** It was the easy mission. Whole act 2 runs: heat 0 76.4 to 75.1% (-1.2 +-2.9, n 800), heat 4 -5.9 +-2.8 (n 1400), and the bar had allowed 2. This was the third deal of its places; the first two failed at heat 0 (-7.7 and -5.1).
+Heat is a dial the player turns, the level everybody starts on holds, and an empty mission kept for its easy points is a poor way to be kind. But act 2 was already 5 points behind act 1 at heat 4 (68.8 and 63.8 in the reference table), so the next table has to say whether the gap is now too wide.
+A road also has a little less variety: 5.7 different tasks instead of 6.2, one task three times in the first six fights on 9% of the roads instead of 6. Nobody has played the new map by hand.

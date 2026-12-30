@@ -1061,7 +1061,7 @@ public static partial class SaveGame
         if (dto.MapSeed != 0)
         {
             r.MapSeed = dto.MapSeed;
-            r.MapRule = Math.Clamp(dto.MapRule, 0, 2);      // append-only: every older save is 0, the maps of before
+            r.MapRule = Math.Clamp(dto.MapRule, 0, 3);      // append-only: every older save is 0, the maps of before
             r.GenerateMap(dto.MapSeed);
             r.MapPos = (dto.MapPos >= 0 && dto.MapPos < r.Map.Count) ? dto.MapPos : 0;
             // P13 — THE TWO HALVES OF "WHERE AM I" MUST AGREE.
@@ -1530,7 +1530,7 @@ public static partial class SaveGame
     // saves. P13 widened "the campaign" from the DAG's shape to everything a load rebuilds from
     // MapSeed — the routing economy (node.Intel) and the card's difficulty/reward payload — after
     // THE FORK PAYS re-priced every node in the game with all three goldens green.
-    static uint MapFingerprint(int seed, int rule) => MapFingerprint(new Run { MapRule = rule }, seed);
+    static uint MapFingerprint(int seed, int rule, int act) => MapFingerprint(new Run { MapRule = rule, Act = act }, seed);
     static uint MapFingerprint(Run r, int seed)
     {
         r.GenerateMap(seed);
@@ -1561,23 +1561,33 @@ public static partial class SaveGame
     /// Three fixed seeds' committed map shapes. Three, not one, because a single seed can miss a
     /// change that only shows up at a particular column count (GenerateMap deals 2 OR 3 nodes per
     /// mid column) or when the event/anchor/escort placement collides.
-    static readonly (int Rule, int Seed, uint Golden)[] PersistedGenerators =
+    static readonly (int Rule, int Seed, uint Golden, int Act)[] PersistedGenerators =
     {
         // P13 re-goldened: the hash was widened to feed each node's Intel and its MissionCard's
         // ModName/EnemyDelta/StatDelta/Reward (see MapFingerprint). The MAP ITSELF did not move —
         // the pre-P13 hashes were 0xC169C99E / 0xEC48647A / 0x5CE96D55 over the same three DAGs.
         // C1: re-pinned for the TEN-mission run (SIGHTLINE_RUNLENGTH=6 reproduces the old three)
-        (0, 1,       0xABFFB0B6u),
-        (0, 424242,  0x73FC6109u),
-        (0, 31337,   0x21651BF5u),
+        (0, 1,       0xABFFB0B6u, 1),
+        (0, 424242,  0x73FC6109u, 1),
+        (0, 31337,   0x21651BF5u, 1),
         // Run.MapRule 1. A rule that has shipped never changes: a new one gets a new number and three rows more.
-        (1, 1,       0xB5042027u),
-        (1, 424242,  0xCC02FA36u),
-        (1, 31337,   0xE54C0723u),
+        (1, 1,       0xB5042027u, 1),
+        (1, 424242,  0xCC02FA36u, 1),
+        (1, 31337,   0xE54C0723u, 1),
         // Run.MapRule 2: the map of rule 1, other ground floors in act 2 (TowerFingerprint)
-        (2, 1,       0xB5042027u),
-        (2, 424242,  0xCC02FA36u),
-        (2, 31337,   0xE54C0723u),
+        (2, 1,       0xB5042027u, 1),
+        (2, 424242,  0xCC02FA36u, 1),
+        (2, 31337,   0xE54C0723u, 1),
+        // the same in act 2, and Run.MapRule 3: act 1 as it was, act 2 without SABOTAGE
+        (2, 1,       0xB5042027u, 2),
+        (2, 424242,  0xCC02FA36u, 2),
+        (2, 31337,   0xE54C0723u, 2),
+        (3, 1,       0xB5042027u, 1),
+        (3, 424242,  0xCC02FA36u, 1),
+        (3, 31337,   0xE54C0723u, 1),
+        (3, 1,       0xB5346D09u, 2),
+        (3, 424242,  0x9CC153DBu, 2),
+        (3, 31337,   0x33DE9D54u, 2),
     };
 
     /// The buildings of act 2 under a rule: a mission saved in one is built again from the seed.
@@ -1595,27 +1605,39 @@ public static partial class SaveGame
         var fails = new List<string>(); void Must(bool ok, string what) { if (!ok) fails.Add(what); }
         void Same(Run back, int seed, int rule, string what)
         {
-            var made = new Run { MapRule = rule }; uint want = MapFingerprint(made, seed);
+            var made = new Run { MapRule = rule, Act = back.Act }; uint want = MapFingerprint(made, seed);
             string Read(Run r) => string.Join(";", r.Map.Select(n => $"{n.Id} {n.Kind} {n.Faction} {n.Card.Objective} {n.Intel} {string.Join(",", n.Next)} {string.Join(",", n.Answers)}"));
-            Must(back.MapSeed == seed && back.MapRule == rule && Read(back) == Read(made) && MapFingerprint(new Run { MapRule = back.MapRule }, seed) == want, what);
+            Must(back.MapSeed == seed && back.MapRule == rule && Read(back) == Read(made) && MapFingerprint(new Run { MapRule = back.MapRule, Act = back.Act }, seed) == want, what);
         }
         Must(!OldSave.Contains("MapRule"), "the old file is not old");
         var old = FromText(OldSave); Same(old, old.MapSeed, 0, "an old file does not bring back its map");
         Same(FromText(Text(old)), old.MapSeed, 0, "an old campaign saved again does not keep its map");
         Must(!Text(old).Contains("MapRule"), "an old campaign saved again is not the file it was");
         foreach (int act in new[] { 1, 2 }) { var now = new Run { Act = act }; now.Start(); Same(FromText(Text(now)), now.MapSeed, Run.NewMapRule, $"act {act}: a new campaign does not bring back its map"); }
+        // a campaign of act 2 begun when towers still had a SABOTAGE keeps every one of them
+        for (int rule = 0; rule < 3; rule++)
+        {
+            int charges = 0;
+            for (int seed = 4711; seed < 4721; seed++)
+            {
+                var had = new Run { Act = 2, MapRule = rule, MapSeed = seed }; had.GenerateMap(seed);
+                var again = FromText(Text(had)); Same(again, seed, rule, $"act 2 by rule {rule}, seed {seed}: a saved campaign does not bring back its map");
+                charges += again.Act == 2 ? again.Map.Count(n => n.Card.Objective == Objective.Sabotage) : 0;
+            }
+            Must(charges > 5, $"act 2 by rule {rule}: {charges} SABOTAGEs on ten saved maps");
+        }
         return fails;
     }
 
     static void MapShapeFails(List<string> fails)
     {
-        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu) })
+        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu), (3, 0xD760FC4Fu) })
             if (TowerFingerprint(rule) is var towers && towers != golden) fails.Add($"towerShape:rule{rule} (golden 0x{golden:X8}, actual 0x{towers:X8})");
-        foreach (var (rule, seed, golden) in PersistedGenerators)
+        foreach (var (rule, seed, golden, act) in PersistedGenerators)
         {
-            uint got = MapFingerprint(seed, rule);
+            uint got = MapFingerprint(seed, rule, act);
             if (got != golden)
-                fails.Add("mapShape:rule" + rule + ":seed" + seed + " (golden 0x" + golden.ToString("X8")
+                fails.Add("mapShape:rule" + rule + ":act" + act + ":seed" + seed + " (golden 0x" + golden.ToString("X8")
                           + ", actual 0x" + got.ToString("X8") + ")");
         }
     }
