@@ -36,7 +36,7 @@ public partial class Game
                 var (g, at, by) = Stage(x, y, gun); string where = $"(a) {gun} at {x},{y}"; Must(!Vision.Shows(by), $"{where}: in sight, nothing to test"); Fire(g, by, at);
                 var l = View3D.ShotMarks(g); if (l.Count != 1) { fails.Add($"{where}: {l.Count} marks"); continue; }
                 var m = l[0]; Must(m.At == at && (m.X, m.Y) == (at.X, at.Y) && Vector2.Distance(m.To, Vector2.Normalize(new Vector2(x - at.X, y - at.Y))) < 0.02f, $"{where}: points {m.To} from {m.X},{m.Y}");
-                Must(View3D.ShotWord(m) == word, $"{where}: '{View3D.ShotWord(m)}', not '{word}'");
+                Must(View3D.ShotWord(m) == word.Replace(",", $" ON {at.Name},"), $"{where}: '{View3D.ShotWord(m)}', not '{word}'");
                 string log = Stats.CombatLog.Count > 0 ? Stats.CombatLog[^1].Text : ""; Must(log.StartsWith($"UNSEEN {View3D.GunHeard(by)} > {at.Name}") && !log.Contains(by.Name) && !log.Contains(by.Cls), $"{where}: the log says '{log}'");
                 float Off(Vector2 p) => Vector2.Distance(p, by.Pos) / Cfg.Tile; var drawn = g.Fx.Particles.Select(p => p.Pos).Concat(g.Fx.Lights.Select(p => p.Pos)).ToList();
                 Must(drawn.Count > 0 && drawn.All(p => Off(p) > 3f), $"(c) {gun} at {x},{y}: {drawn.Count(p => Off(p) <= 3f)} of {drawn.Count} effects within three tiles of a shooter nobody sees");

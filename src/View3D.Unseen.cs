@@ -36,7 +36,7 @@ public static partial class View3D
         return l;
     }
 
-    internal static string ShotWord(ShotMark s) => $"UNSEEN {s.Gun}, {s.Far}" + (s.Floors > 0 ? ", FROM ABOVE" : s.Floors < 0 ? ", FROM BELOW" : "");
+    internal static string ShotWord(ShotMark s) => $"UNSEEN {s.Gun} ON {s.At.Name}, {s.Far}" + (s.Floors > 0 ? ", FROM ABOVE" : s.Floors < 0 ? ", FROM BELOW" : "");
     /// What helps against somebody who cannot be shot back at. Smoke only while one of the squad has some.
     internal static string ShotAnswer(Game g) =>
         g.Players.Any(p => p.Alive && !p.Downed && Enumerable.Range(0, 2).Any(i => p.UtilityIn(i) == ItemKind.Smoke && p.ChargeIn(i) > 0)) ? "A WALL OR SMOKE BETWEEN STOPS IT" : "A WALL BETWEEN STOPS IT";
@@ -54,8 +54,8 @@ public static partial class View3D
             if (s.To != Vector2.Zero)
                 for (int i = 0; i < 3; i++)
                 {
-                    float r = 0.75f + 0.42f * i; var ink = Fade(Pal.Foe, 0.95f - 0.2f * i - 0.25f * pulse);
-                    foreach (int side in new[] { -1, 1 }) { Raylib.DrawLineEx(On(r, 0f), On(r + 0.26f, 0.28f * side), 6f, Fade(Pal.Bg, 0.6f)); Raylib.DrawLineEx(On(r, 0f), On(r + 0.26f, 0.28f * side), 3f, ink); }
+                    float r = 0.75f + 0.42f * i; var ink = Fade(Pal.Foe, 1f - 0.14f * i - 0.18f * pulse);
+                    foreach (int side in new[] { -1, 1 }) { Raylib.DrawLineEx(On(r, 0f), On(r + 0.26f, 0.28f * side), 8f, Fade(Pal.Bg, 0.6f)); Raylib.DrawLineEx(On(r, 0f), On(r + 0.26f, 0.28f * side), 4f, ink); }
                     Vector2 a = On(r + 0.26f, 0.28f), b = On(r + 0.26f, -0.28f), tip = On(r, 0f), lo = Vector2.Min(tip, Vector2.Min(a, b)), hi = Vector2.Max(tip, Vector2.Max(a, b));
                     _signs.Add(new Rectangle(lo.X - 2f, lo.Y - 2f, hi.X - lo.X + 4f, hi.Y - lo.Y + 4f));       // no word on them
                 }
