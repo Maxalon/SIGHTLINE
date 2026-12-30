@@ -103,7 +103,7 @@ down by stairs and ladders. Two or three pods cannot man five floors: floors 1 a
 The last switch also makes a freed captive measure the way to the pad on foot when it is on another floor. All four at 0: the missions
 of the build before, line for line.
 
-**Objectives.** ELIMINATE, HACK, STEAL, RESCUE, SABOTAGE (three floors, one charge each) and DECAPITATE are towers.
+**Objectives.** ELIMINATE, HACK, STEAL, RESCUE and DECAPITATE are towers. SABOTAGE (three floors, one charge each) was one: campaigns begun before 2026-12-30 still have it, new ones do not (section 16).
 **DEFEND is not**: its ring and its waves need ground with several sides. Missions 1 and 2 have a building of three floors (section 12). The finale has its own building (section 11).
 A forward evac beacon can only be planted on the roof.
 
@@ -739,7 +739,7 @@ points easier at heat 4; in the mix a campaign has it does not show.
 | no more floors than pods + 2, tasks to kill only | -12 / -5% alone. With the rule -40 / -44% instead of -35 / -36%. Not worth a second rule, towers half a floor lower and a second copy of the sums that size the force |
 | the same for every task | -48 / -46% with the rule, but six floors all but disappear (28% to 3% of the towers), and a STEAL gains nothing |
 
-Not tried: something to stop for on an empty floor, and a lift. **The climb of a STEAL and of a SABOTAGE is therefore not solved.**
+Not tried: something to stop for on an empty floor, and a lift. **The climb of a STEAL and of a SABOTAGE was therefore not solved.** SABOTAGE has left the towers since (end of this section).
 
 **By hand** (five floors, ELIMINATE, two missions, real window). Without the stop at floor 1: a fight in the lobby, HEARD on 3, 2 and 1, then the pod on the squad's own floor and out of sight; tense, but nobody climbed. With it, won in nine turns:
 the pod was on floor 1 over the squad three turns after the first shots. One soldier went up the stair alone, saw it, and was shot to the last hit points; the next turn another came up the front ladder behind both. Floors 2, 3 and the roof were not entered.
@@ -777,6 +777,39 @@ The bar, written down before, allowed +2 points for the cleared field, so no fre
 the pod at the top is weaker for it, and the field is clear before the charges are set. In the missions that did not end that way there was no more contact either (0.0 ±0.2) with a post. The force is too small to be met on every floor:
 what is left to try is a field that does not end the mission while charges are unset, or something other than hostiles to meet. No restore flag, no code left.
 **On the big boards of act 1** the same rule makes less sense: there is no next floor that everybody has to pass, a post between two charges can be walked round, and a pod that leaves the last charge opens it. Not measured.
+
+**No SABOTAGE in a tower any more** (2026-12-30, `Run.MapRule` 3, `SIGHTLINE_SABOTAGEOUT=0`). The last thing left was less empty way. In five and six floors the middle charge lies on a floor nobody holds, in 163 of 163 staged boards.
+Missions 3 to 9 of saved campaigns made SABOTAGE, heat 0, marching bot, slots 1065000 to 1065079; the bar, written before: at most 20% quiet, at most 20% cleared with charges unset.
+
+| | n | quiet share of the turns | turns | FIELD CLEARED with charges unset | HP lost | wins |
+|---|---|---|---|---|---|---|
+| as it was | 428 | 35% ±2 | 10.2 | 24% ±4 | 8.2 | 98% |
+| A: lobby, and both ends of the strongroom's floor | 164 | 31% ±3 | 9.2 | +19 ±9 | -0.1 ±1.4 | 0 |
+| A: lobby, strongroom, roof | 161 | 33% ±3 | 9.5 | +29 ±9 | -0.4 ±1.2 | -1 ±2 |
+| B: always four floors | 448 | 28% ±2 | 8.8 | +1 ±4 | -0.2 ±0.8 | 0 ±1 |
+| B: three floors, a charge on each | 448 | 16% ±2 | 6.6 | +30 ±7 | -0.3 ±0.9 | 0 ±1 |
+| the same missions made HACK | 448 | 21% ±2 | 9.5 | 4% ±2 | 11.7 | 96% |
+
+A was stopped after 20 slots; its changes are paired on 158 to 161 missions. **Why it cannot work:** where a charge is a fight, the fight comes first, and with three to five hostiles the field is clear before the charges are set. Where it is no fight, the way to it is empty.
+A SABOTAGE also has two hostiles fewer than a HACK, STEAL or RESCUE (`Mission.SpawnEnemies`, written for act 1's old arenas, where the squad had to split): 4.4 against 5.8 in the same missions. Giving them back was not tried, for bodies are not added against an empty climb.
+They are only part of it: with as many hostiles a HACK is less empty too, 24% ±3 against 37% ±5 at four and 17% ±2 against 22% ±4 at seven and more.
+
+So its places on the act 2 map go to others, HACK first. Nodes, 600 maps: SABOTAGE 11 to 0%, HACK 12 to 19, STEAL 11 to 14, the two tasks to kill 22 to 23, RESCUE with ESCORT 21 and DEFEND 23 as they were. **The price is variety:** 5.7 different tasks on a road instead of 6.2,
+one task three times in the first six fights on 9% of the roads instead of 6, the same task twice running on 2.8% instead of 1.2. Pitched fights (1.7 to 1.8 a road) and pay are about the same. Act 1 keeps SABOTAGE. A saved campaign keeps its own rule and offers what it offered.
+
+**It makes act 2 harder at heat 4**, more than the 2 points the bar allowed. A SABOTAGE was the easy one: in missions 6 to 9 at heat 4 it was won 88 to 92% and cost 17 to 18 hit points, a HACK 75 to 79% and 24 to 25. Whole runs, usual bot, rule 2 against rule 3 on the same slots:
+
+| | n | with SABOTAGE | without | change |
+|---|---|---|---|---|
+| heat 0, slots 1070000 to 1070799 | 800 | 76.4 | 75.1 | -1.2 ±2.9 |
+| heat 4, 1067000 to 1067599 | 600 | 48.7 | 43.7 | -5.0 ±4.3 |
+| heat 4, 1071000 to 1071799 | 800 | 51.2 | 44.6 | -6.6 ±3.8 |
+| heat 4 together | 1400 | | | **-5.9 ±2.8** |
+
+Two other deals of its places were worse at heat 0: more HACK in every mission -7.7 ±4.2 (n 600), half of it at mission 2, where the bot went from 8 to 48% HACK; more RESCUE from mission 3 on -5.1 ±3.1 (n 800), the squad came to the finale weaker.
+Not done: something that takes the points at heat 4 back.
+
+**A STEAL** cannot end on a cleared field without the drive, so what spoiled B does not apply to it: a lower building may shorten its climb at no such price. Not measured, and by hand it is not dull.
 
 ## 17. A bell on the empty floor, dropped
 
@@ -938,7 +971,7 @@ Three complaints from act 2 played by hand. Counted in act 2 campaigns, missions
 | LOBBY | as it was | OFFICES, VAULT |
 
 A campaign shuffles the seven, each mission takes one of two by the floor above it (`GroundOf`): 12 to 16% each, never the same within three missions, a second try gets the other one. The finale keeps the LOBBY, on which its numbers were made.
-This is `Run.MapRule` 2: older campaigns keep their buildings. `SIGHTLINE_GROUNDS=0` starts new ones by rule 1; `SIGHTLINE_GROUND=0` to `6` puts one plan under every tower, to look at it.
+This came with `Run.MapRule` 2: older campaigns keep their buildings. `SIGHTLINE_GROUNDS=0` starts new ones by rule 1; `SIGHTLINE_GROUND=0` to `6` puts one plan under every tower, to look at it.
 The first floor up needed nothing: five decks, 17 to 21% each, never the one of the mission before (rule 1).
 
 **"Hunting one PORTER for four turns": true, and not the PORTER's alone.** In 8% of the won kill missions of the first hundred slots at heat 0, 10% at heat 4, four turns or more began with one hostile left. Section 13 did not help because it moves those

@@ -12,11 +12,12 @@ namespace Sightline;
 //   TASKS   dealt node by node, so that no two on offer are the same, none follows itself, and none comes back soon.
 //   A FIGHT with ways to choose from, nobody walks round every hard mission: in one column each node is PITCHED or ELITE.
 // The buildings of act 2 go by the same number: src/Mission.Tower.cs, DealtDecks. Rule 2 is rule 1 with seven ground floors for them
-// instead of the one LOBBY (GroundOf). The map is the same.
+// instead of the one LOBBY (GroundOf). The map is the same. Rule 3 is rule 2 without a SABOTAGE in act 2: its climb is empty, and nothing
+// that was tried filled or shortened it for the better (docs/TOWER.md section 16). Act 1 has it as before.
 public partial class Run
 {
-    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1.
-    public static int NewMapRule = 2;
+    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1. SIGHTLINE_SABOTAGEOUT=0: rule 2.
+    public static int NewMapRule = 3;
     /// The rule THIS map is made by. Saved (RunDto.MapRule): a campaign keeps the map it started with, and 0 is what every
     /// older save was made by. Never change what a number means; a new rule is a new number.
     public int MapRule = NewMapRule;
@@ -39,6 +40,11 @@ public partial class Run
     /// Nudges for a free node, against a jitter of 100, that keep every task as frequent as it was: the two fixed columns alone would
     /// make the four they hold rare. Without them there were a third fewer DEFENDs and RESCUEs, which a squad loses most often in act 1.
     static int Nudge(Objective o) => o switch { Objective.Defend => -120, Objective.Rescue => -110, Objective.Eliminate or Objective.Decapitate => -65, _ => 0 };
+
+    /// Rule 3, act 2: there is no SABOTAGE in a tower. HACK gets most of its places, STEAL and the tasks to kill the rest; RESCUE and DEFEND stay as frequent as they were,
+    /// for they cost a squad most: with more RESCUEs it came to the finale weaker and won act 2 five points less often. Mission 2 gets no extra HACK, which is hard on a new squad.
+    static int InTowers(MissionNode n, Objective o) => n.Mission < Sightline.Mission.TowerFrom ? 0
+        : o switch { Objective.Hack => -60, Objective.Evac => -10, Objective.Rescue or Objective.Defend => 20, Objective.Eliminate or Objective.Decapitate => 15, _ => 0 };
 
     void DealTasks(int seed, int anchorCol)
     {
@@ -63,6 +69,11 @@ public partial class Run
         int kinds = Enum.GetValues<Objective>().Length;
         var next = new HashSet<Objective>[Map.Count]; var last = new HashSet<Objective>[Map.Count];
         var ahead = new int[Map.Count, kinds]; var behind = new int[Map.Count, kinds];
+        bool tower = MapRule > 2 && Acts.Of(Act).Towers; var pool = tower ? FreePool.Where(o => o != Objective.Sabotage).ToArray() : FreePool;
+        // the same on offer beside it, just before or after it, or on a road through it already
+        int Cost(Objective o, int i) => (Map.Any(s => s.Col == Map[i].Col && deal[s.Id] is { } t && Task(t) == o) ? 1000 : 0)
+            + (last[i].Contains(o) || next[i].Contains(o) ? 400 : 0) + 60 * (behind[i, (int)o] + ahead[i, (int)o])
+            + Nudge(o) + (tower ? InTowers(Map[i], o) : 0) + (int)(Util.Hash3(seed, 0x3A3 + (int)o, i) % 100);
         void Join(HashSet<Objective>[] near, int[,] met, int to, int from)
         {
             if (deal[from] is { } t) near[to].Add(Task(t)); else if (!Fight(Map[from])) near[to].UnionWith(near[from]);
@@ -74,9 +85,7 @@ public partial class Run
             var n = Map[i]; last[i] = new();
             foreach (var p in Map.Where(p => p.Next.Contains(i))) Join(last, behind, i, p.Id);
             if (!Fight(n) || deal[i] != null) continue;
-            deal[i] = FreePool.OrderBy(o => (Map.Any(s => s.Col == n.Col && deal[s.Id] is { } t && Task(t) == o) ? 1000 : 0)
-                + (last[i].Contains(o) || next[i].Contains(o) ? 400 : 0) + 60 * (behind[i, (int)o] + ahead[i, (int)o])
-                + Nudge(o) + (int)(Util.Hash3(seed, 0x3A3 + (int)o, i) % 100)).First();
+            deal[i] = pool.OrderBy(o => Cost(o, i)).First();
         }
         foreach (var n in Map) if (Fight(n) && n.Col > 0 && n.Col < cols - 1) { n.Card.Objective = deal[n.Id].Value; n.Intel = NodeIntel(n); }
     }
