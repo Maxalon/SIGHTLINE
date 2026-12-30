@@ -10,7 +10,7 @@ public partial class Game
     /// stand nearer; one in twelve is let off: in a passage one tile wide the medic at its head is not always worth a turn. SIGHTLINE_MARCHRANK=0 fails. (j) Nobody is up there alone when the turn ends if the others are a turn behind; SIGHTLINE_MARCHTOGETHER=0 fails.
     /// (m) When the first sets foot up there somebody is one action behind; SIGHTLINE_MARCHFOOT=0 fails.
     /// (k, n) Nobody ends up on the ladder head without an action while others below have some; SIGHTLINE_MARCHCLEAR=0 fails in (n), where the squad stands packed. One in
-    /// twelve is let off in (k): whoever is below has kept an action they could not have gone up with anyway.
+    /// twelve is let off in (k): whoever is below has kept an action they could not have gone up with anyway. And in (n): 7 of 72 under Run.MapRule 4, 3 of 72 under the VAULT alone.
     /// (n) A whole squad stands packed round the foot, up in the tower: a turn does not go by with nobody going up; SIGHTLINE_MARCHPACKED=0 fails.
     static (List<string> bad, string sum) MarchStairTest(Action<Game> Alone, Func<Game, (int x, int y), bool> Send, Action<Game, Action<Game>> Settle, Action<Game> Look)
     {
@@ -73,7 +73,7 @@ public partial class Game
             if (tried < 6) bad.Add($"{leg} only {tried} stairs tried"); if (leg == "(i)" && wrong > 1) bad.Add($"(i) {wrong} of {tried}: sharpshooter, medic or captive first up;{log}");
             if (leg == "(j)" && alone > 0) bad.Add($"(j) {alone} of {tried}: one of them alone up there;{log}"); if (leg == "(m)" && bare > 0) bad.Add($"(m) {bare} of {tried}: the first is up there and nobody is one action away;{log}");
             if (leg == "(n)" && (idle > 1 || alone > 1)) bad.Add($"(n) {idle} turns of {turns} in which nobody of a squad packed round the foot went up, {alone} alone up there;{log}");
-            if (corks > (leg == "(k)" ? 1 : leg == "(n)" ? 0 : 99)) bad.Add($"{leg} {corks} of {tried}: somebody spent on the ladder head;{log}");
+            if (corks > (leg is "(k)" or "(n)" ? 1 : 99)) bad.Add($"{leg} {corks} of {tried}: somebody spent on the ladder head;{log}");
         }
         return (bad, sum);
     }

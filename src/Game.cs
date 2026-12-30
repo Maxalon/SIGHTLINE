@@ -4485,7 +4485,7 @@ public partial class Game
         switch (Phase)
         {
             case Phase.Intro: HandleOverlayClick(); break;
-            case Phase.PlayerTurn: UpdatePlayer(); break;
+            case Phase.PlayerTurn: if (!PassAllDown(t)) UpdatePlayer(); break;
             case Phase.EnemyTurn: UpdateEnemy(); break;
             case Phase.Barracks:
                 // SETTINGS EVERYWHERE: [K] opens the FIELD MANUAL from the barracks (it was

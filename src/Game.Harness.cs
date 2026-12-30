@@ -3791,6 +3791,7 @@ public partial class Game
         dn1.Stabilized = true;
         StartPlayerTurn(); StartPlayerTurn(); StartPlayerTurn();
         if (dn1.Alive || up1.Alive) fails.Add("f:allDownedStalled");
+        AllDownLegs(fails);
 
         // ---- (g) the VIP/captive keeps instant death ----
         Scene();

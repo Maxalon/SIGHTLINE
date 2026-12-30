@@ -1638,7 +1638,7 @@ public static partial class SaveGame
 
     static void MapShapeFails(List<string> fails)
     {
-        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu), (3, 0xD760FC4Fu) })
+        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu), (3, 0xD760FC4Fu), (4, 0x58E50496u) })
             if (TowerFingerprint(rule) is var towers && towers != golden) fails.Add($"towerShape:rule{rule} (golden 0x{golden:X8}, actual 0x{towers:X8})");
         foreach (var (rule, seed, golden, act) in PersistedGenerators)
         {

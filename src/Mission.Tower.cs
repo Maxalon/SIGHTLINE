@@ -242,7 +242,7 @@ public static partial class Mission
         "................" },
         "4,5W+ 11,4E+ 6,7S+ 9,3No");
 
-    // The other rooms under the roof (Run.MapRule 4, docs/TOWER.md section 22): every tall tower had the same one there, four missions running.
+    // The other rooms under the roof (Run.MapRule 4, docs/TOWER.md section 21): every tall tower had the same one there, four missions running.
     static readonly Deck[] Vaults =
     {
         Vault,
@@ -260,8 +260,8 @@ public static partial class Mission
         "AAAAAAAAAGGGGGGG",
         "AAAAAAAAAGGGGGGG" }, new[] {
         "................",
-        ".............o..",
-        "..##..o.........",
+        ".......o........",
+        "..##............",
         "..........o...o.",
         ".....##.........",
         ".o..............",
@@ -275,7 +275,7 @@ public static partial class Mission
         new("CONTROL ROOM", 1, (8, 5), new[] {
         "AAAAAAAAAAAAAAAA",
         "AAAAAAAAAAAAAAAA",
-        "BBBAAAAAAAAAACCC",
+        "AAAAAAAAAAAAAAAA",
         "BBBAAVVVVVVAACCC",
         "BBBAAVVVVVVAACCC",
         "BBBAAVVVVVVAACCC",
@@ -286,16 +286,16 @@ public static partial class Mission
         "AAAAAAAAAAAAAAAA" }, new[] {
         "................",
         ".....oo.........",
-        "..............o.",
+        "................",
         "......o.........",
-        ".o..............",
+        ".o............o.",
         "................",
         ".............o..",
         ".o....#..o......",
         "................",
         "..o..#....#..o..",
         "................" },
-        "5,6W+ 10,3E+ 5,4Wo 10,5Eo 6,3No 7,3No 8,6So 9,6So 2,4E+ 1,7S+ 13,5W+ 14,2N+"),
+        "5,6W+ 10,3E+ 5,4Wo 10,5Eo 6,3No 7,3No 8,6So 9,6So 2,4E+ 1,7S+ 13,5W+ 14,3N+"),
         // three rooms in a row across the house: into the middle one only through the others
         new("CELL BLOCK", 1, (8, 5), new[] {
         "AAAAAAAAAAAAAAAA",
