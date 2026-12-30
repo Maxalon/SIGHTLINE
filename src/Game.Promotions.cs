@@ -24,6 +24,8 @@ public sealed class Promotions
     public List<int> CanHave { get; private set; } = new();
     public string NoRoom { get; private set; }
 
+    public (float scale, int h) CardsH;      // Hud.Promotions: how high the cards of this visit are drawn
+
     public int Open => All.Count(c => c.Taken == UpId.None);
     public IEnumerable<Run.Choice> Of(int who) => All.Where(c => c.Who == who);
     public bool AnyBonus => Run.BonusPerkPick && All.Any(c => c.Bonus);

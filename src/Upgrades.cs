@@ -190,7 +190,7 @@ public static class Upgrades
             Cost: WeaponModDef.StabilizerCost, Mods: new[] { M(Stat.WeaponAim, WeaponModDef.StabilizerAim), M(Stat.Range, WeaponModDef.StabilizerRange) }),
         new(UpId.Bipod, UpKind.Mod, "BPD", "BIPOD", $"+{WeaponModDef.BipodAim} aim while this soldier hasn't moved this turn", Tag.Still | Tag.Watch,
             Cost: WeaponModDef.BipodCost, Mods: new[] { M(Stat.Aim, WeaponModDef.BipodAim, Cond.Unmoved) }),
-        new(UpId.Suppressor, UpKind.Mod, "SUP", "SUPPRESSOR", "Ambush shots wake only the target's pod, not every pod in sight", Tag.Stealth,
+        new(UpId.Suppressor, UpKind.Mod, "SUP", "SUPPRESSOR", "Ambush shots wake only the group you hit, not all in sight", Tag.Stealth,
             Cost: WeaponModDef.SuppressorCost, Rule: "ambush wakes one pod (Game.BreakConcealment)"),
 
         // field doctrines (squad-wide)

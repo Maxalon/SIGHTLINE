@@ -22343,6 +22343,7 @@ Act 1, above RECRUIT (`src/Game.WardGuard.cs`, LADDERTEST; told in the briefing,
 
 - **Its guard waits in the ward.** The two bodies of its retinue are not on the board while the relays stand and step out the first time the ward returns, one for three soldiers standing. The
   same force, no body added (`SIGHTLINE_WARDGUARD=0`). If a watch brought the ward back in their own turn, they only step out and do not act before the squad has seen them.
+  (1,062 finales replayed with and without that last rule: no difference, bots never get there.)
 - **It answers** each return with its frag or a shot, unless pinned or dazed, and the second time shells the relay that burns: cut it and get clear (`SIGHTLINE_WARDANSWER=0`).
 - **HP** three more than mission 9's mid-boss, 39 at heat 0 (`SIGHTLINE_FINALEHP=0`).
 - **A bug, on every rung:** the rest of a volley went through the ward that had just come back and could skip the second relay (`SIGHTLINE_WARDTIGHT=0`).
@@ -22354,3 +22355,39 @@ and act 2 80.0, both identical. Strong squads at heat 0: the boss shoots 3.0 tim
 - **RECRUIT keeps the old finale:** the guard alone made whole runs easier there (+5.8 ±2.5), guard and answer cost 4.9 ±3.3 finales in 100.
 - Bots do not read warnings: whether people step out of the shelled relay is for a hand. Played once by hand from a saved run: the relay under fire with a Wraith in the room was the best moment.
 - **Missions 8 and 9, proposal:** the mid-boss gets about one turn (1.0 to 1.3) and does 3 damage or less in 67% of M9s. Hold back its pod's guards until it holds at half, as here.
+
+## A MID-BOSS ARRIVES, AND THE LIST FROM THE HAND PLAY (2026-12-29)
+
+What "ACT 2 BY HAND" left open, one by one. One line there was wrong: the "One a mission" tip did not come twice, its text was false for somebody with two in hand.
+
+- **A mid-boss arrives:** the first time the squad sees it, once a mission, a banner says its name, what it does and what answers it, with a bracket or an edge arrow; the card starts with the
+  answer. Nothing before `Vision.Shows`. `src/Game.Arrival.cs`, ARRIVALTEST.
+- **A flag on another floor** is a click away: that floor is shown and stays; with WHOLE SQUAD the march is planned there. The same for a floor chosen by hand.
+- **The log** keeps off the HOLD ground if it can. **The captive** says STEP BESIDE THEM TO FREE THEM: LOUD, and so does a walk that would free them. **FIELD DOCTRINE** takes 1/2/3 with the
+  same guard against slips as a click. **Briefings:** DEFEND 12 to 9 rows, RESCUE 13 to 10; several pods and the mid-boss are named in one line, the objective line brings all of it back.
+- **A broken hostile that still runs** no longer forbids a march and stops one once (`SIGHTLINE_MARCHROUTED=0`). Bots never march: not measured.
+- "IF ONE FALLS, A MATE MAY SHOOT" knows the finale's ward; no hover route in the end moment; brackets keep clear of the section picture.
+
+**A squad march still splits round a house.** Everybody takes their own cheapest way, and at stairs the foremost go ahead: two ways in 24% of 122 orders, 42% of the climbs. Marches without a
+fight, paired: follow the way of the slowest, turns +0.02 ±0.04, splits 24 to 23%; the same but stronger, splits 24 to 16%, turns +0.14 ±0.10, alone +0.12 ±0.19; nobody ahead at stairs,
+turns +0.59 ±0.19. Three rules, none worth it. Not tried again without a new idea.
+
+By hand: one DEFEND with a WARDEN from its arrival to its death on turn 5. The camera's part of the arrival was not seen (auto camera was off), and three small ones are held by test legs only.
+
+## THE SMALL FAULTS LEFT OVER (2026-12-29)
+
+What the hand plays had written down and nobody had mended, looked at one by one on staged boards, in no hand play yet.
+
+- **Colour-blind mode:** without blue cones the squad and its health bars were the same colour (OKLab distance 2.6). The bars are pale now, at least 21 apart for all three kinds of eyes.
+  What cannot be used stays readable at the darkest setting. ACCESSTEST.
+- **HOSTILE INBOUND is marked for that turn:** chevrons along the named edge, an arrow if it is out of view, in a tower the floor's row in the section picture. Never more than the banner
+  said: the whole edge alike, no stair, no tile. DEFEND's waves and the pressure's reinforcements too. `src/Game.Inbound.cs`.
+- **HUNKER asks once** (its key and its button; `DoAction("hunker")` stays one act for bots and tests): it ended a turn on a slip of the finger.
+- **Labels:** edge arrows slide off units and off each other (157 of 6,840 pairs touched on random boards, now 11 of 6,832); a ladder says where it leads although somebody stands on it; a downed soldier counts when
+  the picture keeps clear; a slide by hand that ends with the selected soldier half behind a panel goes on by a few pixels. TOO FAR says when the way leads round.
+- **The odds card** is gone while the shot flies. **PROMOTIONS** is as high as this visit needs.
+- **Words:** "group" everywhere a player reads, "pod" stays in the code; the manual names all seven bosses; COUNTER-PREP counts on how many of the ways on it helps.
+- **The arrival of a mid-boss** is said once. With auto camera the picture went to the boss and never came back: now it does.
+
+Stages for pictures: `hunkerask`, `arrival`, `arrowon`, `downbar`, `letgo`, `wayon`, `toofar`, `inbound`; `letgo` and `downbar` need `SIGHTLINE_SHOTFAST=0`. The test legs for INBOUND,
+the words, PROMOTIONS and the arrival were not seen failing without the change.

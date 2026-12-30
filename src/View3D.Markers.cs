@@ -427,7 +427,7 @@ public static partial class View3D
     {
         var r = b.Hp;
         int per = u.MaxHp > 24 ? 4 : u.MaxHp > 10 ? 2 : 1, segs = Math.Max(1, (u.MaxHp + per - 1) / per);
-        Color full = u.Team == Team.Enemy ? Pal.Foe : u.Hp * 3 <= u.MaxHp ? Pal.Suspect : Pal.Good;
+        Color full = u.Team == Team.Enemy ? Pal.Foe : u.Hp * 3 <= u.MaxHp ? Pal.Suspect : Pal.Life;
         if (u.Team == Team.Enemy && u.Alert == AlertLevel.Unaware) full = DormantInk;
         Raylib.DrawRectangleRec(new Rectangle(r.X - 1.5f, r.Y - 1.5f, r.Width + 3f, r.Height + 3f), Pal.RGBA(6, 9, 13, 235));
         for (int i = 0; i < segs; i++)
@@ -467,7 +467,7 @@ public static partial class View3D
             AskOver(Say.Urgent, u, b, u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), Pal.Elite);
         if (g.HasHvt && u == g.Hvt) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
         if (g.HasLoot && u == g.Carrier) AskOver(Say.Urgent, u, b, "DRIVE", Pal.VipGold);
-        if (u.IsVip) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? g.AssetLoud && g.SquadConcealed ? "CAPTIVE: FREEING IS LOUD" : "CAPTIVE" : g.VipWaits ? "WAITS HERE" : u.Name == "CAPTIVE" ? Game.LeashHold ? "FOLLOWS" : "FREED" : "VIP", Pal.VipGold);
+        if (u.IsVip) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? Pointed(u) ? g.CageWord : g.AssetLoud && g.SquadConcealed ? "CAPTIVE: FREEING IS LOUD" : "CAPTIVE" : g.VipWaits ? "WAITS HERE" : u.Name == "CAPTIVE" ? Game.LeashHold ? "FOLLOWS" : "FREED" : "VIP", Pal.VipGold);
     }
 
     static string DoingTag(Game g, Unit u) =>

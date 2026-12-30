@@ -388,6 +388,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFOOT") == "0") Game.MarchFoot = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPACKED"), out int packed)) Game.MarchPacked = Math.Clamp(packed, 0, 12);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHWIRE") == "0") Game.MarchWire = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHROUTED") == "0") Game.MarchRouted = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLEAR") == "0") Game.MarchClear = false;
         // SIGHTLINE_MARCHCLOSE=0: one soldier goes far ahead over a ramp, the last action is spent into the dark, and the drive may walk in front.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLOSE") == "0") Game.MarchClose = false;
@@ -3237,6 +3238,7 @@ public static class Program
             ("SIGHTLINE_ACCESSTEST", () => { LoadGameFonts(); return Game.AccessSelfTest(); }),
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
             ("SIGHTLINE_STRIKETEST", Game.StrikesSelfTest),
+            ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),
             ("SIGHTLINE_LEASHTEST", Game.LeashSelfTest),

@@ -778,7 +778,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float frac = u.MaxHp > 0 ? u.Hp / (float)u.MaxHp : 0;
             if (frac > 0)
             {
-                Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
+                Color hc = frac > 0.5f ? Pal.Life : (frac > 0.25f ? Pal.Accent : Pal.Foe);
                 Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 4, Raylib.Fade(hc, txtA));
             }
             // AP pips
@@ -1275,6 +1275,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static bool _logSet; static float _logY, _logH; static (int rows, float lift) _logAt; static double _logClock, _logWrong;
     public static void ForgetLog() => _logSet = false;
 
+    /// The ground of a DEFEND on the picture: the fight is there also where nobody stands. The log keeps off it if it can, but is not put away for it.
+    static System.Collections.Generic.List<Rectangle> HoldGround(Game g) => g.AutoPlay ? new() : g.HoldZone.Select(t => View3D.TileBox(g, t.Item1, t.Item2)).ToList();
+    const float HoldWeighs = 8f;        // of all of it; a line dropped weighs 1
+
     /// Top and height of the log. It hides nobody on the picture: it drops its oldest lines, or lifts itself over them, whichever costs less, and goes
     /// home when home has been free for a while. Somebody who only walks through does not move it.
     static (float y, float h) PlaceLog(Game g, float x, float w, float bottom, float over, float lh, int shown)
@@ -1288,10 +1292,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             foreach (var f in faces) if (Raylib.CheckCollisionRecs(f, r)) return false;
             return true;
         }
+        var hold = HoldGround(g);
+        float Hides(int rows, float lift) { var r = new Rectangle(x, bottom - lift - over - rows * lh, w, over + rows * lh); return hold.Count == 0 ? 0f : HoldWeighs * hold.Count(t => Raylib.CheckCollisionRecs(t, r)) / hold.Count; }
         (int rows, float lift) want = (0, 0f); float cost = float.MaxValue;
         for (int rows = shown; rows >= Math.Min(least, shown); rows--) for (float lift = 0f; bottom - lift - over - rows * lh >= highest; lift += 12f)
         {
-            float c = (shown - rows) + (lift > 0f ? 1.5f + lift / 60f : 0f);
+            float c = (shown - rows) + (lift > 0f ? 1.5f + lift / 60f : 0f); if (c < cost) c += Hides(rows, lift);
             if (c < cost && Free(rows, lift)) (cost, want) = (c, (rows, lift));
         }
         double now = Now(); float dt = (float)Math.Clamp(now - _logClock, 0, 0.1); _logClock = now;
@@ -1511,7 +1517,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (frac > 0)
         {
             var fill = new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height);
-            Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
+            Color hc = frac > 0.5f ? Pal.Life : (frac > 0.25f ? Pal.Accent : Pal.Foe);
             Raylib.DrawRectangleRounded(fill, 0.5f, 6, hc);
         }
         HpNumber(u, bar, frac);
@@ -1748,7 +1754,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
             ("shoot", "FIRE", "1", gun && hasTargets && !g.AttackSpent(u), g.AimMode),
             ("overwatch", "OVERWATCH", "2", watch, g.Armed("watch") || (u != null && u.OnOverwatch)),
-            ("hunker", "HUNKER", "3", can, u != null && u.Hunkered),
+            ("hunker", "HUNKER", "3", can, u != null && (u.Hunkered || Game.HunkerAsks(u))),
             Pocket(0, "grenade", "4"),
             ("reload", "RELOAD", "R", can && u.Ammo < u.Weapon.Clip, false),
             ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, "5",
@@ -1774,7 +1780,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             var r = new Rectangle(bx0 + i * (slotW + gapX) + (i >= basics ? groupGap : 0), yTop, slotW, slotH);
             barRight = MathF.Max(barRight, r.X + slotW);
             if (!g.VerbRevealed(c.id)) continue;
-            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = true, Again = g.Arming?.Slot == c.id ? Game.AgainLabel(g.Arming) : null });
+            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = true, Again = g.Arming?.Slot == c.id ? Game.AgainLabel(g.Arming) : c.id == "hunker" && Game.HunkerAsks(u) ? "CONFIRM?" : null });
         }
 
         // The situation's row. `slot` is whether this mission can ever offer the verb (its column is
@@ -1900,6 +1906,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// panel that must stay clear of the bar anchors above it. Defaults to the one-row top.
     static float _barTop = 720f;
 
+    /// How strongly to draw what cannot be used, given its strength at 100% brightness: a darker setting would drown it in the panel.
+    public static float Faint(float a) { float b = MathF.Min(1f, Display.Brightness); return MathF.Min(1f, a / (b * b)); }
+
     /// Draw one action button: background + border via DrawButtonRect, then overlay a
     /// small procedural icon in the left quarter of the button (14px zone) that uses the
     /// same text color so enabled/disabled/selected states and colorblind mode all work.
@@ -1921,13 +1930,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float ask = enabled && !selected && b.Context && b.Id != "showall" ? 0.5f + 0.5f * MathF.Sin((float)Renderer.NowPublic * 3.5f) : 0f;
         if (enabled && !selected && (b.Primary || b.Context)) bg = Pal.Mix(bg, accent, (hover ? 0.24f : b.Context ? 0.16f : 0.10f) + 0.18f * ask);
         Cards.Add(r);
-        Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(bg, (enabled ? 1f : 0.4f) * dim));
+        Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(bg, (enabled ? 1f : Faint(0.4f)) * dim));
         Color bd = selected ? Pal.Accent : (hover || b.Context ? accent : b.Primary && enabled ? Pal.Mix(Pal.PanelBd, accent, 0.55f) : Pal.PanelBd);
-        Raylib.DrawRectangleLinesEx(r, 1.5f + 1.2f * ask, Raylib.Fade(bd, (enabled ? 1f : 0.35f) * dim));
+        Raylib.DrawRectangleLinesEx(r, 1.5f + 1.2f * ask, Raylib.Fade(bd, (enabled ? 1f : Faint(0.35f)) * dim));
 
         // Text color (same as DrawButtonRect).
         Color tc = selected ? Pal.Accent : (enabled ? Pal.Txt : Pal.TxtDim);
-        float a = (enabled ? 1f : 0.5f) * dim;
+        float a = (enabled ? 1f : Faint(0.5f)) * dim;
         Color ic = Raylib.Fade(tc, a);   // icon color — tracks text so CB / disabled states work
 
         // Icon zone: left 22px of the button interior, vertically centred. The glyph itself sits
@@ -2460,7 +2469,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "focusow": return "Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone.";
             case "brace": return "Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill.";
             case "hunker" when g?.Selected is { IsVip: true } && Game.LeashSafe && !g.CaptiveLocked: return "Keep down: harder to hit, no crits, and they wait here until the squad has moved on.";
-            case "hunker": return "Hunker down for extra cover defense; you can't be crit.";
+            case "hunker": return "Hunker down for extra cover defense; you can't be crit. Ends their turn, so press it twice.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
                 : g.HasSabotage
                 ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again." + g.ShockHint + " Costs 1 action."
@@ -2588,7 +2597,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     static void DrawTooltip(Game g)
     {
-        if (!g.ShowOdds) { DrawHoverIdCard(g); return; }
+        if (!g.ShowOdds) { if (!g.OurShotFlies) DrawHoverIdCard(g); return; }
         var o = g.HoverOdds;
 
         // Recover the same attacker/target pair ComputeOdds was called with (see
@@ -2624,14 +2633,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (g.Grid.IsSmoke(d.X, d.Y))                     flags.Add(("SMOKED", "sight only", Pal.TxtDim));
 
             // SIGNAL W8 — pod-morale telegraph: the hovered foe's pod is ONE KILL from the rout
-            // threshold. "POD alive/orig | NEXT KILL ROUTS" makes the breaking kill a PLAN; if a
+            // threshold. "GROUP alive/orig | NEXT KILL ROUTS" makes the breaking kill a PLAN; if a
             // WARBRINGER's banner holds this member, say THAT instead (the mark must never lie —
             // and the line points the player at the counter: the banner).
             if (d.Team == Team.Enemy && g.PodAtWaverPoint(d))
             {
                 var (alive, orig) = g.PodStrength(d.PodId);
-                if (g.BannerNear(d)) flags.Add(($"POD {alive}/{orig}", "HELD BY BANNER", Pal.Foe));
-                else                 flags.Add(($"POD {alive}/{orig}", "NEXT KILL ROUTS", Pal.Suspect));
+                if (g.BannerNear(d)) flags.Add(($"GROUP {alive}/{orig}", "HELD BY BANNER", Pal.Foe));
+                else                 flags.Add(($"GROUP {alive}/{orig}", "NEXT KILL ROUTS", Pal.Suspect));
             }
         }
 
@@ -2674,7 +2683,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (!string.IsNullOrEmpty(clause))
             {
                 idTitle = Codex.CardTitle(d);
-                idLines = WrapText(clause, 12, 300);
+                idLines = Bosses.OwnCard(d) ? new() : WrapText(clause, 12, 300);
                 if (g.AnswerLine(d) is { } pod) idLines.AddRange(WrapText(pod, 12, 300));
                 if (g.BodyLine(d) is { } own) idLines.AddRange(WrapText(own, 12, 300));
                 if (Game.FragLine(d) is { } frag) idLines.AddRange(WrapText(frag, 12, 300));
@@ -2807,7 +2816,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (string.IsNullOrEmpty(clause)) return;   // unknown archetype: no half-empty card
 
         string title = Codex.CardTitle(d);
-        var lines = WrapText(clause, 12, 300);
+        var lines = Bosses.OwnCard(d) ? new() : WrapText(clause, 12, 300);
         if (g.AnswerLine(d) is { } pod) lines.AddRange(WrapText(pod, 12, 300));
         if (g.BodyLine(d) is { } own) lines.AddRange(WrapText(own, 12, 300));
         if (Game.FragLine(d) is { } frag) lines.AddRange(WrapText(frag, 12, 300));
@@ -2897,7 +2906,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (!string.IsNullOrEmpty(c.WorstCls))
         {
             string nm = string.IsNullOrEmpty(c.WorstName) ? Codex.NameFor(c.WorstCls) : c.WorstName;
-            lines.Add((nm == c.WorstCls ? $"worst gun: {c.WorstCls}" : $"worst gun: {nm} — {c.WorstCls}", Pal.TxtDim));
+            lines.Add((nm == c.WorstCls || c.WorstCls == "ELITE" && !string.IsNullOrEmpty(c.WorstName) ? $"worst gun: {nm}" : $"worst gun: {nm} — {c.WorstCls}", Pal.TxtDim));
         }
         if (c.Watched)
             lines.Add((here ? "OVERWATCH LANE — you are standing in a reaction lane"
@@ -4798,7 +4807,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             DrawWorksWith(whose, r.X + 18, BoonOfferBodyW, foot, false, Specialist.Rises(whose) ? Pal.Good : whose?.StartsWith(Specialist.NoStep) == true ? Pal.TxtDim : Pal.Friend);
             var with = Synergy.WorksWith(run, UpIds.Of(boon)); string helps = with == null ? Specialist.Helps(run, UpIds.Of(boon)) : null;
             DrawWorksWith(with ?? (lines ? helps : helps?.Replace("STILL ", "")), r.X + 18, BoonOfferBodyW, foot - (lines ? WorksRows * WorksRow : 0), false, helps?.StartsWith("STILL") == true ? Pal.Good : null);
-            Cfg.Text(r.Equals(PickedCard) ? TakeIt : "[ CHOOSE ]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover || r.Equals(PickedCard) ? Pal.Good : Pal.Accent);
+            Cfg.Text(r.Equals(PickedCard) ? $"{TakeItKey} [{i + 1}]" : $"CHOOSE [{i + 1}]", new Vector2((int)r.X + 18, (int)r.Y + ch - BoonOfferChooseUp), BoonOfferFs, 1f, hover || r.Equals(PickedCard) ? Pal.Good : Pal.Accent);
             BoonBtns.Add((boon, r));
         }
 
@@ -6668,7 +6677,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float frac = u.MaxHp > 0 ? u.Hp / (float)u.MaxHp : 0;
             if (frac > 0)
             {
-                Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
+                Color hc = frac > 0.5f ? Pal.Life : (frac > 0.25f ? Pal.Accent : Pal.Foe);
                 Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 4, hc);
             }
             if (u.Wound > 0) Cfg.Text((u.Benched ? new[] { "WOUNDED, RESTS", "WOUND, RESTS" } : new[] { "WOUNDED, DEPLOYS", "WOUND, DEPLOYS" }).FirstOrDefault(s => Cfg.Measure(s, 12, 1f).X <= cw - 4) ?? "WOUNDED", new Vector2(cx, y + 27), 12, 1f, u.Benched ? Pal.TxtDim : Pal.Foe);
@@ -6779,9 +6788,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     const int SpecCardW = (PromoW - 40 - PromoGap) / 2;
     static string SpecCardText(Up row, Unit u = null) => row.Kind == UpKind.Verb ? $"{char.ToUpperInvariant(row.Text[0])}{row.Text[1..]}. Every {row.Cd} turns." : row.Text + (row.Id == UpId.Sentinel && Run.ForkFrees(u, Spec.Sentinel) ? ". It takes the place of the GUARDIAN you have: pick another perk for it" : "");
     /// How high a fork's or an ability's card has to be for its words to end above the lines at its foot.
-    public static int SpecCardNeeds(Up row, Unit u = null) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row, u), 13, SpecCardW - 24) * 17 + 34 + (WorksRows + 1) * WorksRow;
+    public static int SpecCardNeeds(Up row, Unit u = null, int fs = 13) => 60 + WrapCount(row.Flavour, 12, SpecCardW - 24) * 16 + WrapCount(SpecCardText(row, u), fs, SpecCardW - 24) * (fs + 4) + 34 + (WorksRows + 1) * WorksRow;
 
-    static void DrawSpecCard(Rectangle r, UpId id, Unit u, Run run, bool chosen, int key)
+    static void DrawSpecCard(Rectangle r, UpId id, Unit u, Run run, bool chosen, int key, int fs)
     {
         var row = Upgrades.Of(id);
         bool hover = Raylib.CheckCollisionPointRec(Mouse(), r);
@@ -6801,12 +6810,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 12, 1f, hover ? Pal.Accent : Pal.VipGold);
 
         string desc = SpecCardText(row, u);
-        var dlines = WrapText(desc, 13, (int)r.Width - 24);
+        var dlines = WrapText(desc, fs, (int)r.Width - 24);
         int dy0 = fy + flines.Count * 16 + 10;
         for (int li = 0; li < dlines.Count; li++)
             Cfg.Text(dlines[li],
-                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], 13, 1f).X / 2), dy0 + li * 17),
-                13, 1f, CardInk);
+                new Vector2((int)(r.X + r.Width / 2 - (int)Cfg.Measure(dlines[li], fs, 1f).X / 2), dy0 + li * (fs + 4)),
+                fs, 1f, CardInk);
 
         string line = Specialist.Card(run, id, u);
         if (line != null) DrawLineRow(line, r.X + 12, r.Width - 24, r.Y + r.Height - 32, true);
@@ -6879,7 +6888,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float frac = u.MaxHp > 0 ? u.Hp / (float)u.MaxHp : 0;
         if (frac > 0)
         {
-            Color hc = frac > 0.5f ? Pal.Good : (frac > 0.25f ? Pal.Accent : Pal.Foe);
+            Color hc = frac > 0.5f ? Pal.Life : (frac > 0.25f ? Pal.Accent : Pal.Foe);
             if (benched) hc = Raylib.Fade(hc, 0.45f);
             Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 6, hc);
         }
@@ -7278,9 +7287,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     {
         bool hover = enabled && Raylib.CheckCollisionPointRec(Mouse(), r);
         Color bg = selected ? Pal.RGBA(40, 34, 12) : (hover ? Pal.RGBA(22, 32, 44) : Pal.Panel);
-        Raylib.DrawRectangleRounded(r, 0.22f, 6, Raylib.Fade(bg, enabled ? 1f : 0.4f));
+        Raylib.DrawRectangleRounded(r, 0.22f, 6, Raylib.Fade(bg, enabled ? 1f : Faint(0.4f)));
         Color bd = selected ? Pal.Accent : (hover ? accent : Pal.PanelBd);
-        Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(bd, enabled ? 1f : 0.35f));
+        Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(bd, enabled ? 1f : Faint(0.35f)));
 
         Color tc = selected ? Pal.Accent : (enabled ? Pal.Txt : Pal.TxtDim);
         int fs = 16;
@@ -7291,7 +7300,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // C5: the label AND its key badge share one plate — report the whole run, so a label
         // that fits alone but is shoved out by the badge still reads as a violation.
         Plate(label, r, new Vector2(startX, ty), new Vector2(lw + kw, Cfg.Measure(label, fs, 1f).Y));
-        Cfg.Text(label, new Vector2(startX, ty), fs, 1f, Raylib.Fade(tc, enabled ? 1f : 0.5f));
+        Cfg.Text(label, new Vector2(startX, ty), fs, 1f, Raylib.Fade(tc, enabled ? 1f : Faint(0.5f)));
         if (!string.IsNullOrEmpty(key))
         {
             int keyX = startX + lw + 8;

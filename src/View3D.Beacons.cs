@@ -79,8 +79,9 @@ public static partial class View3D
     /// A soldier's own plate is in view wherever it is drawn whole and no card covers its middle.
     static bool InPlainView(Vector2 p, Rectangle view, bool body = false)
     {
+        float m = body ? 0f : 12f, side = body ? 26f : 12f, c = body ? 0f : 10f, b = body ? 30f : 0f;
+        if (Atlas.Tall && FloorChip is var s && Raylib.CheckCollisionPointRec(p, new Rectangle(s.X - b, s.Y - b, s.Width + 2f * b, s.Height + 2f * b))) return false;      // the section lies over it, or over the brackets round it
         if (Raylib.CheckCollisionPointRec(p, view)) return true;
-        float m = body ? 0f : 12f, side = body ? 26f : 12f, c = body ? 0f : 10f;
         return (body || Atlas.Tall) && p.X > side && p.X < Cfg.ScreenW - side && p.Y > Cfg.HudTopInset + m && p.Y < WordFloor - m
             && !Hud.Cards.Exists(k => p.X > k.X - c && p.X < k.X + k.Width + c && p.Y > k.Y - c && p.Y < k.Y + k.Height + c);
     }
@@ -92,15 +93,26 @@ public static partial class View3D
         for (int i = _pointers.Count - 1; i >= 0; i--) if (Raylib.CheckCollisionPointRec(m, _pointers[i].R)) return (_pointers[i].X, _pointers[i].Y);
         return null;
     }
+    /// The flags of what the mission wants on another floor than the one in view. The tile behind such a flag is not the place it names.
+    static readonly List<(Rectangle R, int X, int Y)> _flags = new();
+    public static (int x, int y)? FlagAt(Vector2 m)
+    {
+        foreach (var f in _flags) if (Raylib.CheckCollisionPointRec(m, f.R)) return (f.X, f.Y);
+        return null;
+    }
+    public static void StageFlag(Rectangle? r, int x, int y) { _flags.Clear(); if (r is { } at) _flags.Add((at, x, y)); }
+    /// For the self-test: would brackets round somebody here be drawn, or an arrow at the edge?
+    public static bool BracketsAt(Vector2 p) => InPlainView(p, BoardView, body: true);
     /// Self-tests draw no frame.
     public static void StagePointer(Rectangle? r, int x, int y) { _pointers.Clear(); if (r is { } at) _pointers.Add((at, x, y)); }
     static Rectangle Head(Vector2 at, float size) => new(at.X - size - 6f, at.Y - size - 6f, 2f * size + 12f, 2f * size + 12f);
 
     static void DrawBeacons(Game g, Camera3D cam)
     {
-        _pointers.Clear();
+        _pointers.Clear(); _flags.Clear(); _held.Clear();
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
         var view = BoardView;
+        foreach (var u in AllUnits(g)) if (u.Alive && Vision.Shows(u)) { var b = MarkerAt(g.Grid, u, cam); _held.Add(FootOf(b)); if (!u.Downed) _held.Add(Face(b)); }
         float px = PixelsPerUnit(cam), t = (float)Renderer.NowPublic, pulse = 0.5f + 0.5f * MathF.Sin(t * 3f);
         var all = Beacons(g);
         // several of a kind on several floors (charges, relays): one flag, for this floor's or else the nearest floor's. The section has them all
@@ -139,7 +151,7 @@ public static partial class View3D
                 }
                 else Raylib.DrawRectangleGradientV((int)p.X - 1, (int)to, b.Minor ? 2 : 3, (int)(p.Y - to), Fade(b.Ink, 0.9f), Fade(b.Ink, 0.35f));
             }
-            AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast);
+            AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast, Atlas.Tall && Atlas.Floor(tx) != Floor && b.Label != "STRIKE" && !b.Label.StartsWith("STRIKE,") ? (tx, ty) : null);
         }
 
         if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !InPlainView(MarkerAt(g.Grid, me, cam).Plate, view, body: true))
@@ -150,19 +162,26 @@ public static partial class View3D
             if (InPlainView(b.Plate, view, body: true)) { Brackets(b.Plate, b.R + 8f, Fade(ink, 0.55f + 0.45f * pulse)); AskPill(Say.Urgent, u, word, ink, true, false, null, -1, new Vector2(b.Plate.X, b.Plate.Y - b.R - 29f)); }
             else EdgeArrow(g, new Beacon { At = new Vector2(u.WX + 0.5f, u.Y + 0.5f), X = u.X, Y = u.Y, Label = word, Ink = ink }, b.Plate, view);
         }
-        if (g.MarchFoe is { } met) Point(met, "CONTACT", MarkInk(MarkOf(met, null)));       // what stopped the march
+        if (g.Arriving is { } boss) Point(boss, "MID-BOSS", Pal.Elite);
+        else if (g.MarchFoe is { } met) Point(met, "CONTACT", MarkInk(MarkOf(met, null)));       // what stopped the march
+        // the marked edge is out of the picture: an arrow to the nearest of it
+        if (g.WhenceRim.Count > 0 && !g.WhenceRim.Any(t => InPlainView(ToScreen(TileWorld(t.x, t.y, 0f), cam), view)))
+        {
+            var mid = new Vector2(view.X + view.Width * 0.5f, view.Y + view.Height * 0.5f); var (x, y, _, _) = g.WhenceRim.MinBy(t => Vector2.Distance(ToScreen(TileWorld(t.x, t.y, 0f), cam), mid));
+            EdgeArrow(g, new Beacon { At = new Vector2(x + 0.5f, y + 0.5f), X = x, Y = y, Label = "INBOUND", Ink = Pal.Foe }, ToScreen(TileWorld(x, y, 0f), cam), view);
+        }
         DrawShotMarks(g, cam, view);
         foreach (var e in g.Enemies)
         {
             if (!e.Alive || e.Alert != AlertLevel.Alert || !Vision.Shows(e) || g.HasHvt && e == g.Hvt) continue;
             var p = MarkerAt(g.Grid, e, cam).Plate;
             if (InPlainView(p, view, body: true)) continue;
-            Arrow(p, view, MarkInk(MarkOf(e, null)), 7f, out var tip, out _); _pointers.Add((Head(tip, 7f), e.X, e.Y));
+            Arrow(p, view, MarkInk(MarkOf(e, null)), 7f, default, out var tip, out _); _pointers.Add((Head(tip, 7f), e.X, e.Y));
         }
     }
 
     /// A name plate whose bottom centre is `foot`, or higher when a word or a marker has that spot.
-    static void AskFlag(string label, string note, Vector2 foot, Color ink, bool minor, Action<float> mast)
+    static void AskFlag(string label, string note, Vector2 foot, Color ink, bool minor, Action<float> mast, (int x, int y)? away = null)
     {
         int fs = minor ? 12 : 14;
         var m = Cfg.Measure(label, fs, 1f); var n = note == null ? Vector2.Zero : Cfg.Measure(note, 12, 1f);
@@ -172,20 +191,38 @@ public static partial class View3D
             mast(r.Y + r.Height);
             if (quiet) return;
             Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 225));
+            if (away is { } t) { _flags.Add((r, t.x, t.y)); if (Raylib.CheckCollisionPointRec(Hud.Mouse(), r)) Raylib.DrawRectangleLinesEx(r, 1f, ink); }
             Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2, r.Width, 2), ink);
             Cfg.Text(label, new Vector2(MathF.Round(r.X + (wd - m.X) * 0.5f), r.Y + 3), fs, 1f, ink);
             if (note != null) Cfg.Text(note, new Vector2(MathF.Round(r.X + (wd - n.X) * 0.5f), r.Y + 3 + m.Y), 12, 1f, Pal.Txt);
         } });
     }
 
-    /// An arrowhead on the edge of the view, toward a point outside it.
-    static void Arrow(Vector2 to, Rectangle v, Color ink, float size, out Vector2 at, out Vector2 dir)
+    /// What stands on the picture, and the arrows drawn so far: an arrow keeps off both.
+    static readonly List<Rectangle> _held = new();
+    static Rectangle FootOf(MarkerBox b) => new(b.Ground.X - b.Px * 0.36f, b.Ground.Y - b.Px * 0.20f, b.Px * 0.72f, b.Px * 0.40f);
+    /// Where the words of an arrow go: inward of it.
+    static Rectangle PlateOf(Vector2 at, Vector2 dir, Vector2 words)
+    { var o = at - dir * (18f + MathF.Abs(dir.X) * words.X * 0.5f + MathF.Abs(dir.Y) * words.Y * 0.5f); return new(o.X - words.X * 0.5f - 6f, o.Y - words.Y * 0.5f - 2f, words.X + 12f, words.Y + 4f); }
+
+    /// An arrowhead on the edge of the view, toward a point outside it. Where it or its words would lie on somebody it goes along the edge, and still points there.
+    static void Arrow(Vector2 to, Rectangle v, Color ink, float size, Vector2 words, out Vector2 at, out Vector2 dir)
     {
         var c = new Vector2(v.X + v.Width * 0.5f, v.Y + v.Height * 0.5f);
         var d = to - c;
         float k = MathF.Min(v.Width * 0.5f / MathF.Max(1e-3f, MathF.Abs(d.X)), v.Height * 0.5f / MathF.Max(1e-3f, MathF.Abs(d.Y)));
         at = c + d * MathF.Min(1f, k); dir = Vector2.Normalize(d);
-        if (at.X > Hud.LogPanelX - 60f) at.Y = MathF.Min(at.Y, Hud.LogTop - 18f);
+        bool side = MathF.Abs(at.X - c.X) > v.Width * 0.5f - 1f; float least = float.MaxValue; Vector2 home = at;
+        for (int i = 0; i <= 40; i++)
+        {
+            float by = (i + 1) / 2 * (i % 2 == 0 ? 8f : -8f); var p = side ? new Vector2(home.X, Util.Clamp(home.Y + by, v.Y, v.Y + v.Height)) : new Vector2(Util.Clamp(home.X + by, v.X, v.X + v.Width), home.Y);
+            if (p.X > Hud.LogPanelX - 60f) p.Y = MathF.Min(p.Y, Hud.LogTop - 18f);
+            var way = Vector2.Normalize(to - p); var head = Head(p, size); var plate = PlateOf(p, way, words); float cost = MathF.Abs(by);
+            foreach (var h in _held) { if (Raylib.CheckCollisionRecs(head, h)) cost += 400f; if (words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f; }
+            if (cost < least) (least, at, dir) = (cost, p, way);
+            if (least <= MathF.Abs(by)) break;
+        }
+        _held.Add(Head(at, size)); if (words != default) _held.Add(PlateOf(at, dir, words));
         Vector2 o = dir, s = new(-o.Y, o.X), a = at;
         void Tri(float r, Color col)
         { Vector2 x = a + o * r * 1.25f, y = a - o * r * 0.75f + s * r * 0.8f, z = a - o * r * 0.75f - s * r * 0.8f; Raylib.DrawTriangle(x, z, y, col); Raylib.DrawTriangle(x, y, z, col); }
@@ -194,14 +231,13 @@ public static partial class View3D
 
     static void EdgeArrow(Game g, Beacon b, Vector2 p, Rectangle view)
     {
-        Arrow(p, view, b.Ink, b.Minor ? 8f : 11f, out var at, out var dir); _pointers.Add((Head(at, b.Minor ? 8f : 11f), b.X, b.Y));
         var from = g.Selected ?? g.Players.Find(u => u.Alive);
         int far = from == null ? 0 : (int)MathF.Round(Util.TileDist(from.X, from.Y, b.X, b.Y));
         string note = far == 0 ? "OFF VIEW" : $"{far} TILES" + (Atlas.Floor(b.X) > 0 && b.Label != from.Name ? "  " + FloorName(Atlas.Floor(b.X)) : "");
         var m = Cfg.Measure(b.Label, 13, 1f); var n = Cfg.Measure(note, 12, 1f);
-        float wd = MathF.Max(m.X, n.X), h = m.Y + n.Y;
-        var o = at - dir * (18f + MathF.Abs(dir.X) * wd * 0.5f + MathF.Abs(dir.Y) * h * 0.5f);
-        _asked.Add(new Asked { Rank = Say.Flag, Size = new Vector2(wd + 12f, h + 4f), Climb = -1, Spots = new[] { new Vector2(o.X - wd * 0.5f - 6f, o.Y - h * 0.5f - 2f) }, Draw = (r, quiet) =>
+        var words = new Vector2(MathF.Max(m.X, n.X), m.Y + n.Y);
+        Arrow(p, view, b.Ink, b.Minor ? 8f : 11f, words, out var at, out var dir); _pointers.Add((Head(at, b.Minor ? 8f : 11f), b.X, b.Y)); var o = PlateOf(at, dir, words);
+        _asked.Add(new Asked { Rank = Say.Flag, Size = new Vector2(o.Width, o.Height), Climb = -1, Spots = new[] { new Vector2(o.X, o.Y) }, Draw = (r, quiet) =>
         {
             if (quiet) return;
             _pointers.Add((r, b.X, b.Y)); bool hot = Raylib.CheckCollisionPointRec(Hud.Mouse(), r);

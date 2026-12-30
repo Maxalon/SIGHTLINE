@@ -454,7 +454,7 @@ public partial class Game
     }
     public string ShopDescAt(int item)
     {
-        if (IsPrepItem(item)) return PrepSure ? PrepDescFor(PrepFactionOffered).Replace("IF you pick a ", "The next mission is ").Replace(" mission next:", ":") : PrepDescFor(PrepFactionOffered);
+        if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered, _run.NextNodes().Count(n => n.Faction == PrepFactionOffered), _run.NextNodes().Count);
         if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
         if (Gear.Slots && item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
@@ -469,13 +469,14 @@ public partial class Game
     /// Every way on leads to that faction, as the last one does.
     bool PrepSure => _run?.NextNodes() is { Count: > 0 } next && next.All(n => n.Faction != Faction.None && n.Faction == PrepFactionOffered);
 
-    public static string PrepDescFor(Faction f) => f switch
-    {
-        Faction.Syndicate => "IF you pick a SYNDICATE mission next: they cannot see over low cover.",
-        Faction.Legion    => "IF you pick a LEGION mission next: the squad takes -1 damage a hit.",
-        Faction.Wardens   => "IF you pick a WARDENS mission next: they lose their long-range aim.",
-        _ => "No faction telegraphed on the next mission.",
-    };
+    /// `on` of the `ways` missions the map offers next are held by them. The map comes after the shop, so the card says it.
+    public static string PrepDescFor(Faction f, int on, int ways) => f == Faction.None ? "No faction telegraphed on the next mission."
+        : (on >= ways ? $"The next mission is {Run.FactionName(f)}: " : $"{on} of {ways} ways on {(on == 1 ? "is" : "are")} {Run.FactionName(f)}: ") + f switch
+        {
+            Faction.Syndicate => "they cannot see over low cover.",
+            Faction.Legion    => $"every hit does {Combat.PrepLegionArmor} damage less.",
+            _                 => "they lose their long-range aim.",
+        };
 
     // mission objective
     public Objective Objective;
@@ -679,12 +680,12 @@ public partial class Game
             Text = "RELOAD [R]: that soldier's clip is DRY - it cannot fire or set overwatch until it reloads, and reloading costs an action. Reload behind cover on a quiet turn, not in the open mid-firefight.",
             When = g => AnyLiveThreat(g) && Soldiers(g).Any(p => p.Ammo <= 0) },
         new FieldTip { Bit = 3, Prio = 3, Code = "FRAG",
-            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. One a mission: spend it on a dug-in group, not a straggler.",
+            Text = "FRAG [4]: that target is behind cover, and a frag does not care. It cannot miss, it hits a 3x3, and it breaks low cover. It costs 1 action and it is the soldier's attack this turn - shoot OR throw. Each throw uses one up: spend it on a dug-in group, not a straggler.",
             When = g => Soldiers(g).Any(p => p.Grenades > 0 && p.CanAct && !p.FiredThisTurn && g.Enemies.Any(e =>
                         e.Alive && e.Active && Vision.Shows(e) && g.CanGrenade(p, e.X, e.Y)
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
         new FieldTip { Bit = 4, Prio = 4, Code = "HUNKER",
-            Text = "HUNKER [3]: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
+            Text = "HUNKER [3], twice: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
             When = g => g.Selected is { Alive: true, Downed: false, IsVip: false, CanAct: true } p && !g.SoldierBesideCover(p) && !g.AnyShot(40, p)      // of the soldier in hand, and with nothing better to do
                         && g.Enemies.Any(e => e.Alive && e.Active && e.Routed <= 0 && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y)) },
         new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
@@ -700,10 +701,10 @@ public partial class Game
             Text = "OVERWATCH [2], then CLICK a tile: the soldier watches only that way, with better aim. Right when you know where they are coming from. [2] twice watches all round.",
             When = g => g._tutOver && g.Enemies.Count(e => e.Alive && e.Active && Vision.Shows(e)) >= 2 },
         // bit 9 was one card for all four items, and named three the soldier does not have
-        ItemTip(19, 9, ItemKind.Flash, "FLASH [6]: throw it at a group. Whoever is in the blast aims worse and keeps no watch on their next turn. It is that soldier's attack for the turn. One a mission."),
-        ItemTip(20, 14, ItemKind.Smoke, "SMOKE [6]: nobody sees or shoots through the cloud for a few turns. Use it to cross open ground or to reach somebody who is down. The soldier can still shoot after it. One a mission."),
-        ItemTip(21, 15, ItemKind.Incendiary, "INCENDIARY [6]: 3x3 tiles burn. It drives a group out of its cover, or shuts a way to them. It is that soldier's attack for the turn. One a mission."),
-        ItemTip(22, 16, ItemKind.Barricade, "BARRICADE [6]: low cover on an empty tile, where there is none. The soldier can still shoot after it. One a mission."),
+        ItemTip(19, 9, ItemKind.Flash, "FLASH [6]: throw it at a group. Whoever is in the blast aims worse and keeps no watch on their next turn. It is that soldier's attack for the turn, and uses one up."),
+        ItemTip(20, 14, ItemKind.Smoke, "SMOKE [6]: nobody sees or shoots through the cloud for a few turns. Use it to cross open ground or to reach somebody who is down. The soldier can still shoot after it. Each throw uses one up."),
+        ItemTip(21, 15, ItemKind.Incendiary, "INCENDIARY [6]: 3x3 tiles burn. It drives a group out of its cover, or shuts a way to them. It is that soldier's attack for the turn, and uses one up."),
+        ItemTip(22, 16, ItemKind.Barricade, "BARRICADE [6]: low cover on an empty tile, where there is none. The soldier can still shoot after it. Each one placed is used up."),
         new FieldTip { Bit = 15, Prio = 10, Code = "LEVELS",
             Text = "HIGH GROUND: climb by a ramp (arrows) or a ladder, drop over any edge. From above you aim better and shoot over low cover, and the edge itself covers you from below. Step back from a roof's edge and nobody below sees you.",
             When = g => g.Grid.Levels && Soldiers(g).Any(p => g.MoveCost != null && g.Selected == p && g.HighGroundNear()) },
@@ -885,14 +886,23 @@ public partial class Game
         if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefKept = BriefLines;
-        if (finale && BriefLines != null) BriefLines = BriefLines.Where(ForTheStart).ToArray();
+        if (BriefLines != null) BriefLines = BriefLines.Where(ForTheStart).Concat(WithThem(finale)).ToArray();
         BriefTimer = BriefReadSeconds(BriefLines);
+    }
+
+    /// What each pod does stands on its card, as in the finale, and on the map. One alone keeps its line, several are named in one.
+    IEnumerable<string> WithThem(bool finale)
+    {
+        if (finale) return Array.Empty<string>();
+        var mid = Bosses.MidLine(Enemies); var who = AnswersHere.Select(Answers.Name).Concat(Enemies.Where(e => mid != null && Bosses.OwnCard(e)).Take(1).Select(e => "MID-BOSS " + e.Name)).ToList();
+        return who.Count == 0 ? who : who.Count == 1 ? BriefKept.Where(l => l == mid || AnswersHere.Any(k => l.StartsWith(Answers.Name(k) + " — "))) : new[] { "THEY HAVE — " + string.Join(", ", who) + ": point at one to read what it does" };
     }
 
     /// The finale's card opens with what the first turns need: whom, how, where. What a cut does, the ward's return, who comes up from below and each pod's trick are said by
     /// banner and stage label when they happen, and a click on the objective line has all of it.
+    /// The same holds before it: how many HP more they have stands on their cards, and a ledge says what a shove does.
     static readonly string[] LaterInTheFinale = { "3. ", "4. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED" };
-    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — "));
+    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — ")) && !line.StartsWith("MID-BOSS ");
 
     /// The briefing once more, as it was given: a click on the objective line.
     public bool BriefAgain()
@@ -2260,7 +2270,7 @@ public partial class Game
         _missionKia.Clear();
         _laidDown.Clear();
         ClearXpLedger();
-        _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
+        _midMet = false; _bossSighted = false;        // FUL-11: the HVT SIGHTED ceremony banner re-arms per mission
         Scorches.Clear();            // death decals don't carry between missions
         _volleys = 0; _packMarked = false; _fires.Clear();
         _refundedThisTurn.Clear();   // flank-kill refund is per-turn; clear it for the mission's first turn too (review #2)
@@ -3052,7 +3062,7 @@ public partial class Game
     /// UI one: a player who turns UI volume down is silencing menu chrome, not the enemy's tells.
     void ShowBanner(string text, bool enemy, string cue = null)
     {
-        BannerText = text; BannerEnemy = enemy; BannerSub = null; MarchNews(text);
+        ArrivalCut(text); BannerText = text; BannerEnemy = enemy; BannerSub = null; MarchNews(text);
         BannerMax = BannerTimer = 1.2f;
         // The DEFAULT is the round-change announce FOR THAT SIDE, not one shared announce: an
         // unlabelled enemy banner is still the opponent speaking, and must not sound like the
@@ -3088,7 +3098,7 @@ public partial class Game
                 BannerSub = Run.FinaleKitClause(Combat.MissionFaction); (_announced, _announcedPicks) = (e, _picks);
                 return;
             }
-        if (MeetAnswer() || MeetWire()) return;
+        if (MeetMidBoss() || MeetAnswer() || MeetWire()) return;
         foreach (var e in Enemies)
         {
             if (!e.Alive || !e.Active || _seenArchetypes.Contains(e.Cls) || !Vision.Shows(e)) continue;
@@ -3696,7 +3706,7 @@ public partial class Game
         var ldr = mates.FirstOrDefault(m => m.Active) ?? mates[0];
         Fx.PopText(ldr.Pos + new Vector2(0, -34), "BROKEN", Pal.Good, 20f);
         Fx.Flash(ldr.Pos, Pal.Good, 26f, 0.2f, 0.5f);
-        ShowBanner(LastOne(ldr) ? "THE LAST ONE COMES FOR YOU" : "POD ROUTED", false);
+        ShowBanner(LastOne(ldr) ? "THE LAST ONE COMES FOR YOU" : "GROUP ROUTED", false);
         // C1 VOICE: whoever is standing closest to the break calls it. Once per mission.
         Bark(Voice.Beat.PodRout, NearestSoldierTo(ldr));
     }
@@ -4435,6 +4445,7 @@ public partial class Game
         if (Phase != Phase.Codex && Phase != Phase.AudioCheck && _anims.Count > 0)   // A3: the audition screen freezes the fight exactly like the codex does
         {
             var a = _anims[0];
+            ShowOdds = false;       // the question it answered has been put: the picture is the shot's now
             if (!a.Started) { a.Started = true; a.OnStart(this); }
             // a.Update can MUTATE the queue: KillUnit purges the dead unit's queued moves, and an
             // overwatch reaction can kill the moving unit (removing `a` itself) or empty the queue.
@@ -5000,7 +5011,7 @@ public partial class Game
                     // SetPodSuspicious's CONTACT? banner must not mask the wake itself — restore
                     // the CONTACT! banner and hang the link telegraph under it as the sub-line.
                     BannerText = "CONTACT!"; BannerEnemy = true; BannerMax = BannerTimer = 1.0f;
-                    BannerSub = "a nearby pod is moving to the sound";
+                    BannerSub = "a group nearby is moving to the sound";
                 }
             }
         }
@@ -5180,7 +5191,7 @@ public partial class Game
     }
     (Unit, int, int, int, int, int, int) _wayKey; Unit _wayWho; public bool BlocksLadder;
 
-    void RecomputeMoveCost()
+    internal void RecomputeMoveCost()
     {
         using var _t = Truth(); SameBoard();
         if (Selected != null && Selected.Team == Team.Player && Selected.CanAct)
@@ -5349,8 +5360,15 @@ public partial class Game
         return Raylib.CheckCollisionPointRec(m, Hud.SquadChip) || Raylib.CheckCollisionPointRec(m, Hud.EndTurnRect);
     }
 
+    /// The flag of an objective on another floor, when nothing is in hand that is thrown or fired: it stands for that place and not for the tile behind it.
+    (int x, int y)? FlagPointed(Vector2 m) => Arming == null && !AimMode && PointsAtBoard(m) && !Hud.Cards.Exists(c => Raylib.CheckCollisionPointRec(m, c)) ? View3D.FlagAt(m) : null;
+    public int Picks => _picks;
+
     /// Neither a sign at the edge of the picture nor a button takes the click there.
     public bool PointsAtBoard(Vector2 m) => View3D.PointerAt(m) == null && !OnButton(m);
+
+    /// One of ours has fired and it is not over: no card on whoever it is about.
+    public bool OurShotFlies => Phase == Phase.PlayerTurn && _anims.Exists(a => a is ShotAnim { A.Team: Team.Player });
 
     void UpdateHoverAndAim()
     {
@@ -5358,6 +5376,7 @@ public partial class Game
         PathPreview.Clear(); WireNews();
         // mouse -> board tile, through the (stable) picking camera so zoom/pan work
         HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY) && PointsAtBoard(Hud.Mouse());   // PARALLAX: through the harness pin (NaN = live)
+        if (!KbCursor && FlagPointed(Hud.Mouse()) is { } flag) (HoverX, HoverY, HoverValid) = (flag.x, flag.y, SquadPicked);
         if (KbCursor) { HoverX = CurX; HoverY = CurY; HoverValid = Grid.InBounds(CurX, CurY); }
 
         Unit hovered = HoverValid ? SeenUnitAt(HoverX, HoverY) : null;
@@ -5454,7 +5473,7 @@ public partial class Game
         if (Inp.IsKeyPressed(KeyboardKey.Two)) DoAction("overwatch");
         if (Inp.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
         if (Inp.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
-        if (Inp.IsKeyPressed(KeyboardKey.Three)) DoHunker();
+        if (Inp.IsKeyPressed(KeyboardKey.Three)) AskHunker();
         if (Inp.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
         if (Inp.IsKeyPressed(KeyboardKey.Five)) DoAction("ability");
         if (Inp.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
@@ -5507,10 +5526,10 @@ public partial class Game
             // coordinates for the flat placement and console coordinates for the table one. One
             // call converts; the hit-test below is unchanged and does not know which it got.
             var mBar = Surface.PointerIn(Surface.Slot.ActionBar, m);
-            if (View3D.SectionAt(m) is >= 0 and var row) { View3D.LookAt(row); return; }      // a tower: the row is the floor
+            if (View3D.SectionAt(m) is >= 0 and var row) { View3D.LookAt(row); View3D.KeepFloor(this); return; }      // a tower: the row is the floor
             if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { if (!Atlas.Tall) ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
-                if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { DoAction(b.Id); return; }
+                if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { if (b.Id == "hunker") AskHunker(); else DoAction(b.Id); return; }
                 else if (b.Id == "shoot" && !AimMode && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { NoShot(); return; }      // grey, and it says why
                 else if (!b.Enabled && b.Id == "ability" && StanceOpen && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { TakeBackStance(); return; }
                 else if (!b.Enabled && Selected != null && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { SayNo(WhyNoButton(b.Id, Selected)); return; }      // grey: it says why, and it is not the board
@@ -5526,7 +5545,8 @@ public partial class Game
                     SelectUnit(c.unit); return;
                 }
 
-            if (View3D.PointerAt(m) is { } off) { _autoCamManual = true; View3D.Glance(Grid, off.x, off.y); Audio.Play("select"); return; }      // it points out of view: go and look
+            if (View3D.PointerAt(m) is { } off) { _autoCamManual = true; View3D.Glance(Grid, off.x, off.y); View3D.KeepFloor(this); Audio.Play("select"); return; }      // it points out of view: go and look
+            if (FlagPointed(m) is { } flag && !SquadPicked) { View3D.LookAt(Atlas.Floor(flag.x)); View3D.KeepFloor(this); Audio.Play("select"); return; }      // it stands on another floor: go and look. The whole squad is sent there
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
             if (!HoverValid || (!ClickGuard || SeenUnitAt(HoverX, HoverY) != null) && Hud.StrayClick(m)) return;      // on open ground BoardAct says why
             if (SeenUnitAt(HoverX, HoverY) is { Team: Team.Enemy }) Hud.ClickedToFire(m);
@@ -5549,6 +5569,8 @@ public partial class Game
             else { if (hovered is { Team: Team.Enemy } && Selected != null) Refuse(NoShotAt(Selected, hovered)); AimMode = false; SnapShot = false; }
             return;
         }
+        // the caged captive takes no orders, and picking them put the picture back on the floor of whoever is in hand
+        if (hovered != null && hovered == Vip && CaptiveLocked && !SquadPicked) { if (Atlas.Tall) { View3D.LookAt(Atlas.Floor(hx)); View3D.KeepFloor(this); } Refuse(CageWord); return; }
         if (hovered != null && hovered.Team == Team.Player && !SquadPicked) { SelectUnit(hovered); return; }      // the squad is sent to the tile, whoever stands there
         if (hovered == null && !SquadPicked && MeantFor(hx, hy) is { } gone) { Refuse(gone); return; }
         if (MarchClick(hx, hy)) return;
@@ -5582,8 +5604,10 @@ public partial class Game
         if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Blitz && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
-        return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : "TOO FAR THIS TURN" + NoMarchNow;
+        return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : TooFar(x, y) + NoMarchNow;
     }
+    /// Next to the soldier and still out of reach: then something is between, and a stair is entered from one side only.
+    public string TooFar(int x, int y) => "TOO FAR THIS TURN" + (Selected is { } u && Atlas.Floor(u.X) == Atlas.Floor(x) && Util.TileDist(u.X, u.Y, x, y) * 2f <= u.MoveBudget ? ": THE WAY LEADS ROUND" : "");
     /// The same click is an order to march as long as nobody awake is in sight.
     string NoMarchNow => MarchOpen && AwakeInSight ? ", AND NO MARCH: HOSTILE IN SIGHT" : "";
 
@@ -5605,7 +5629,7 @@ public partial class Game
 
     void ChangeFloor(int by, bool wrap = false)
     {
-        View3D.StepFloor(by, wrap);
+        View3D.StepFloor(by, wrap); View3D.KeepFloor(this);
         if (KbCursor) CursorTo(Atlas.X(CurX), CurY);
     }
 
@@ -5649,7 +5673,8 @@ public partial class Game
             View3D.ClampPan(Grid);
         }
 
-        if (Inp.IsMouseButtonDown(MouseButton.Middle))
+        bool held = Inp.IsMouseButtonDown(MouseButton.Middle);
+        if (held)
         {
             _autoCamManual = true;
             View3D.EndGlance(); View3D.DragPan(Grid, Inp.GetMouseDelta(), View3D.PixelsPerUnit(Cam3D));
@@ -5669,12 +5694,15 @@ public partial class Game
             slide = Display.AtEdge(Inp.GetMousePosition());
         if (slide != Vector2.Zero)
         {
-            _autoCamManual = true;
+            held = true; _autoCamManual = true;
             View3D.EndGlance(); View3D.DragPan(Grid, Vector2.Normalize(slide) * (-900f * Inp.GetFrameTime()), View3D.PixelsPerUnit(Cam3D));
         }
+        if (_slid && !held && IsPlayerInteractive()) View3D.Settle(this, Selected);
+        _slid = held;
 
         if (Inp.IsKeyPressed(KeyboardKey.C)) ReframeCamera();
     }
+    bool _slid;             // the player's hand was on the picture in the last frame
 
     static bool ShiftHeld => Inp.IsKeyDown(KeyboardKey.LeftShift) || Inp.IsKeyDown(KeyboardKey.RightShift);
 
@@ -5712,13 +5740,16 @@ public partial class Game
         return at != null && !KbCursor && HoverValid && (HoverX, HoverY) == (at.X, at.Y) ? null : at;
     }
 
+    /// Whom auto-cam shows while `focus` is in hand: whoever is news. One a banner has shown has been looked at, and the picture comes back.
+    Unit LookAt(Unit focus) => Announced ?? (MarchFoe is { } m && m != _announced ? m : focus);
+
     void UpdateAutoCam(float dt)
     {
         // The tile cursor is useless off screen, so it carries the view whatever the setting says.
         if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
         { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
         if (!_autoCamManual || _walking) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
-        var focus = AutoCamFocus(); if (focus != null) focus = Announced ?? MarchFoe ?? focus;
+        var focus = AutoCamFocus(); if (focus != null) focus = LookAt(focus);
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
         if (AutoPlay) return;
         if (IsPlayerInteractive()) View3D.KeepClear(this, new(Selected, AimedAway(), MarchFoe, _turnCount, _picks, HoverValid && Selected != null && (HoverX, HoverY) == (Selected.X, Selected.Y)), focus != null, dt);
@@ -6642,6 +6673,16 @@ public partial class Game
         _tutOver = true;
     }
 
+    /// The player's own: it takes all that is left of the turn and nothing gives that back, so its key and its button ask once.
+    static string HunkerAsk(Unit u) => "hunker" + u?.Name;
+    public static bool HunkerAsks(Unit u) => u is { CanAct: true } && Asks(HunkerAsk(u));
+    void AskHunker()
+    {
+        if (Selected is not { CanAct: true } u) return;
+        if (Sure(HunkerAsk(u))) { DoHunker(); return; }
+        ClearModes(); Fx.PopText(u.Pos + new Vector2(0, -34), $"ENDS {u.Name.ToUpperInvariant()}'S TURN: [3] AGAIN", Pal.Accent, 18f);
+    }
+
     void DoHunker()
     {
         using var _t = Truth();
@@ -7253,6 +7294,7 @@ public partial class Game
         // FUL-4: seal the wave's morale snapshot (the _podOrig pattern SetupMission uses for the
         // initial force) — one pod per wave, sized to what ACTUALLY landed under the cap.
         if (podded && added > 0) { _podOrig[_nextWavePod] = added; _nextWavePod++; }
+        if (added > 0 && rim == 0) SayWhence(_turnCount + 1, stairs == null ? new[] { 0 } : new[] { sign == (Grid.W - 2, 0) ? 0 : Grid.FloorAt(sign.x) }, (x, _) => x == Grid.W - 1);
         if (added > 0) { Fx.AtPlace(() => Fx.PopText(Util.TileCenter(sign.x, sign.y) + new Vector2(0, -10), label, Pal.Foe, 20f)); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); MarchNews(label); }
         // C3: every mid-mission body, whatever spawned it, lands on this one counter. EnemiesStart
         // is the DEPLOY force only, so without this the report cannot tell a mission that beat six
@@ -7468,6 +7510,7 @@ public partial class Game
     void MaybeWaveTelegraph()
     {
         if (!DefendWaveTurn(_turnCount)) return;
+        SayWhence(_turnCount, new[] { 0 }, (x, _) => x == Grid.W - 1);
         ShowBanner("WAVE INBOUND - EAST EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         BannerSub = WaveTakesPosition(_turnCount) ? "it lands when this turn ends, and takes positions" : "it lands when this turn ends, and acts at once";
     }
@@ -8657,7 +8700,7 @@ public partial class Game
         {
             var f = PrepFactionOffered;
             _run.PrepFaction = f;   // consumed at the next SetupMission (one mission only)
-            _run.Report.Add($"COUNTER-PREP staged: {PrepDescFor(f)}");
+            _run.Report.Add($"COUNTER-PREP staged: {ShopDescAt(item)}");
             _run.Intel -= ShopCost[item];
             Stats.RecordIntel(-ShopCost[item]);   // FUL-13 intel cash-flow
             Stats.RecordPurchase("COUNTER-PREP");
@@ -9155,7 +9198,7 @@ public partial class Game
     /// Barracks: click one of the offered run-scoped boons to adopt it for the rest of the run.
     void HandleBoonClick()
     {
-        if (CardClick((string.Join(" ", _run.BoonOffer), _run.ActiveBoons.Count, null)) is not { } m) return;
+        if (CardPress((string.Join(" ", _run.BoonOffer), _run.ActiveBoons.Count, null), i => i < Hud.BoonBtns.Count ? Hud.BoonBtns[i].rect : null) is not { } m) return;
         foreach (var (boon, rect) in Hud.BoonBtns)
             if (Takes(rect, m)) { _run.ChooseBoon(boon); Audio.Play("select"); return; }
     }

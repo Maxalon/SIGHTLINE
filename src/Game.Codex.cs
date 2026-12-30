@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Raylib_cs;
 
 namespace Sightline;
@@ -99,6 +100,7 @@ public partial class Game
         CodexTab = Math.Max(0, CodexCats.FindIndex(c => c.Name == "ENEMIES"));
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_CODEXTAB"), out int tabEnv))
             CodexTab = Math.Clamp(tabEnv, 0, CodexCats.Count - 1);
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_CODEXSCROLL"), out int down)) CodexScroll = Hud.CodexScrollMax = down;
         _codexPrior = Phase.Intro;
     }
 
@@ -114,6 +116,10 @@ public partial class Game
             foreach (var c in cats)
                 if (c.Entries == null || c.Entries.Count == 0)
                     return "CODEXTEST: FAIL\n  category " + c.Name + " has no entries";
+            // one word for those who stand together, wherever it is read: a group
+            var read = cats.SelectMany(c => c.Entries.Select(e => $"{e.Title}. {e.Code}. {e.Desc}")).Concat(ShopDesc).Concat(Upgrades.All.Select(u => u.Text)).Concat(Enum.GetValues<Faction>().Select(Voice.FactionDossier));
+            if (read.FirstOrDefault(t => t != null && System.Text.RegularExpressions.Regex.IsMatch(t, @"\bpods?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) is { } pod) return "CODEXTEST: FAIL\n  the code's word for a group: " + pod;
+            foreach (string who in new[] { "MARSHAL", "BREAKER", "BULWARK", "WARDEN", "WARLORD", "SPYMASTER", "SIEGELORD" }) if (!Codex.BlurbFor("ELITE").Contains(who)) return "CODEXTEST: FAIL\n  the manual does not name " + who;
         }
         catch (Exception ex) { return "CODEXTEST: FAIL\n  Build() threw: " + ex.Message; }
         return r;

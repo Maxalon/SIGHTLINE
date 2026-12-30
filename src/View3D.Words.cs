@@ -147,7 +147,7 @@ public static partial class View3D
         {
             if (q.Y < Cfg.HudTopInset + 2f) { q.Y = MathF.Max(a.Spots[0].Y, Cfg.HudTopInset + 2f); way = 1; }
             if (way == 1 && q.Y + q.Height > WordFloor) { if (a.Climb < 0) break; q.Y = a.Spots[0].Y; way = -1; }
-            if (Clear(q, _said) && (a.Rank != Say.Flag || OffBodies(q, null))) break;
+            if (Clear(q, _said) && (a.Rank != Say.Flag || OffBodies(Grown(q, 8f), null) && !_tokens.Exists(t => (t.foot || t.who.Downed) && Raylib.CheckCollisionRecs(q, t.r)))) break;
         }
         a.At = q; a.Thread = !Reads(q, a); return true;
     }
@@ -231,12 +231,13 @@ public static partial class View3D
     {
         _said.Clear(); _loud.Clear(); _bodies.Clear(); _bases.Clear(); _tokens.Clear(); _threaded.Clear();
         if (TopFloor > 0) _said.Add(FloorChip);
+        _said.AddRange(_signs); _signs.Clear();
         _said.AddRange(Hud.Cards);                  // a card is drawn over the board: a word under it is not said
         foreach (var u in AllUnits(g))
         {
             if (!u.Alive || !Vision.Shows(u)) continue;
             var b = MarkerAt(g.Grid, u, cam); float r = b.R * (u.Team == Team.Enemy ? 0.72f : 0.9f);       // a diamond's box is half empty
-            var foot = new Rectangle(b.Ground.X - b.Px * 0.36f, b.Ground.Y - b.Px * 0.20f, b.Px * 0.72f, b.Px * 0.40f); _tokens.Add((u, foot, !u.Downed));
+            var foot = FootOf(b); _tokens.Add((u, foot, !u.Downed));
             if (u.Downed) continue;
             _tokens.Add((u, new Rectangle(b.Plate.X - r, b.Plate.Y - r, r * 2f, r * 2f), false)); _tokens.Add((u, b.Hp, false));
             _bodies.Add((u, new Rectangle(b.Plate.X - r, b.Plate.Y - r, r * 2f, r * 2f))); _bodies.Add((u, b.Hp));

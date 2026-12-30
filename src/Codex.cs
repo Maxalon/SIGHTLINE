@@ -84,7 +84,7 @@ public static class Codex
         ("WRAITH",  "STRIKER",   "Fast flanker that slips past overwatch and strikes your soldiers' exposed side. Body-block it or focus it."),
         ("HAZE",    "SCREENER",  "Back-line zoner — drops smoke on your firing lane to blind your shots. Reposition through the cloud, or kill it before it screens."),
         // SIGNAL W8 — morale contested: the banner anchor + the objective keeper.
-        ("SIGNIFER", "WARBRINGER", "Standard-bearer — pods near its banner cannot rout and rally faster. Kill the banner to break their nerve."),
+        ("SIGNIFER", "WARBRINGER", "Standard-bearer — groups near its banner cannot rout and rally faster. Kill the banner to break their nerve."),
         ("SEXTON",  "CUSTODIAN",  "Objective keeper — walks to the terminal or a blown charge and undoes one step of your progress each turn. Screen it out or shoot it first."),
         // FUL-8 — movement contested: the Wardens lane-holder (the enemy-side mirror of BRACE [B]).
         ("SARISSA", "PIKEMAN",   "Lane-holder — plants a braced cone over a movement lane and STAGGERS the first soldier through: reduced damage, but your action is denied. It is your own BRACE talent. Break its watch, go around the cone, or feed it a cheap step first."),
@@ -93,7 +93,7 @@ public static class Codex
         // SIGNAL W5: every named boss (BREAKER/BULWARK/WARDEN mid-bosses; WARLORD/SIEGELORD/
         // SPYMASTER finales) shares Cls "ELITE" — one bestiary row covers the family, and the
         // blurb now names the faction signatures so the manual matches the new climax kits.
-        ("WARLORD", "ELITE",     "Named boss / mid-boss — tough, carries grenades, and rages at low HP. Faction champions add a signature: a killing frenzy, a frontal shield arc, or telegraphed siege strikes."),
+        ("NAMED BOSS", "ELITE",  "Boss with a name of its own — tough, carries grenades, and rages at low HP. On the way: MARSHAL and BREAKER rage, BULWARK has a shield in front, WARDEN shells marked tiles. At the end: WARLORD rages, SPYMASTER has the shield, SIEGELORD the shells. Go round a shield, step off marked tiles, and burst down one in a rage."),
     };
 
     /// Set by Game.BeginCodex: this player has act 2 open, or is in it. The tower's page and its body wait for that.
@@ -104,7 +104,7 @@ public static class Codex
     {
         var e = new List<CodexEntry>();
         foreach (var b in Bestiary)
-            if (b.Cls != "DOORMAN" || !Acts.Door || KnowsTowers) e.Add(new CodexEntry { Title = b.Name, Code = b.Cls, Desc = b.Blurb, Glyph = b.Cls });
+            if (b.Cls != "DOORMAN" || !Acts.Door || KnowsTowers) e.Add(new CodexEntry { Title = b.Name, Code = b.Cls == "ELITE" ? "SEVEN OF THEM" : b.Cls, Desc = b.Blurb, Glyph = b.Cls });
         return Category("ENEMIES", e, glyph: true);
     }
 
@@ -174,8 +174,8 @@ public static class Codex
             "SOLID line: one action. DASHED: both. Point at a tile to weigh it: SHIELDS on its edges are its cover - half " +
             "for LOW, full for HIGH, RED if a hostile in view flanks it - and thin lines run to the hostiles you could " +
             "shoot from there. RED ground is under fire.");
-        Add("ANSWER PODS", "FROM MISSION 3",
-            "One pod, two from mission 7, fights by a rule of its own. The war map and the briefing name it, so pick the " +
+        Add("SPECIAL GROUPS", "FROM MISSION 3",
+            "One group, two from mission 7, fights by a rule of its own. The war map and the briefing name it, so pick the " +
             "route and the gear for it. " + string.Join(" ", System.Linq.Enumerable.Select(Answers.Kinds, k => $"{Answers.Name(k)}: {Answers.Advice(k)}.")));
         Add("COVER", "-20/-40",
             "End every move beside a block. LOW cover costs the attacker 20 aim; HIGH costs 40. " +
@@ -259,7 +259,7 @@ public static class Codex
             if (Storeys.Enabled && KnowsTowers) Add("THE TOWER", Storeys.Opening ? "3-6 FLOORS" : "4-6 FLOORS",
                 "Every floor is two levels over the last. UP by the stair along the north wall (hidden), by the balcony ladder on the south front (exposed), or by a ladder under a hole in the floor above. " +
                 (Storeys.LongLadder ? "In a building of 4 floors or more, on floor 1 (and on floor 3 of six), the next balcony ladder hangs beside the one you came up: a few steps, and whoever is on that floor is then below you. " : "") +
-                (Storeys.Held ? "One pod holds the floor under the roof, one walks the lowest floors. " : "") +
+                (Storeys.Held ? "One group holds the floor under the roof, one walks the lowest floors. " : "") +
                 (Storeys.Doorman ? "A way with a LIVE WIRE on it costs the first soldier who passes 3 hit points. " : "") +
                 "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other" + (Storeys.ThrowsNeedLine ? ", and only there, or past the outside, does a frag or a canister fly to another floor. A BOMBARD's shells come down anywhere, after their warning" : "") + ". A shot is heard much further along a floor than through one. " +
                 "Reinforcements come up from the floor below you" + (Storeys.PadPursuit ? "; those who come after a freed captive land on the pad's floor too, in turn" : "") + ". The SECTION on the right shows all floors and who is on them: click a row to look there. " +
@@ -273,16 +273,16 @@ public static class Codex
             "they keep together; at a stair the foremost go up first and make room. In a tower, click the arrow of a stair or ladder to climb it. A march costs what walking costs. It stops and says why as soon as there is something to decide, " +
             "goes round every danger you know of, and never starts with an awake hostile in sight. It cannot know what you have not scanned. Esc, a right click or HALT calls it off.");
         Add("CONCEALMENT", "AMBUSH",
-            $"The squad starts hidden; pods hold and cannot escalate by sight. Spotted at range a pod turns SUSPICIOUS (!), then ALERT. " +
+            $"The squad starts hidden; groups hold and cannot escalate by sight. Spotted at range a group turns SUSPICIOUS (!), then ALERT. " +
             $"Stepping within {Game.BaseRevealRange} tiles of an alert foe ({Heat.SightNote}) — or any loud act — breaks stealth. " +
             $"The first shot from hiding is an AMBUSH: +{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit.");
         Add("REACTIONS", "OVERWATCH",
             $"OVERWATCH fires on the first mover in sight, at -10 aim. Press it twice to watch all round, or click a tile to " +
             $"watch only that way: a 90-degree lane at +{Combat.FocusOwAim} aim, blind outside it. A soldier with the BRACE talent " +
             "interrupts: a hit STAGGERS the mover - its actions this turn are denied - for half damage and no crit.");
-        Add("POD MORALE", "ROUT",
-            $"Cut a pod to half its spawn strength and the survivors BREAK: for {Game.RoutDuration} turns they flee, " +
-            "drop overwatch and shoot wild, then rally. Finishing one pod beats winging two. In a tower where killing is the task the last one left does not flee: it comes for you." + (Bosses.Nerve ? " A named boss never breaks." : ""));
+        Add("GROUP MORALE", "ROUT",
+            $"Cut a group to half its first strength and the survivors BREAK: for {Game.RoutDuration} turns they flee, " +
+            "drop overwatch and shoot wild, then rally. Finishing one group beats winging two. In a tower where killing is the task the last one left does not flee: it comes for you." + (Bosses.Nerve ? " A named boss never breaks." : ""));
         Add("PRESSURE", "CLOCK",
             $"On camp-friendly objectives (Eliminate / Hack / Decapitate) turtling is taxed: {Game.PressureGrace} grace turns (in a tower one more for every floor above the ground), " +
             $"then enemy aim climbs +{Game.PressureAimPerRung} per rung{(Heat.On ? "" : $" (+{Game.PressureAimPerRung + 1} at heat 4+)")} every {Game.PressureStep} turns " +
@@ -528,14 +528,14 @@ public static class Codex
         // ordinal and stays append-only). Every banner/pop-text word a fight can stamp on a unit
         // is now findable here. Magnitudes are the real constants.
         e.Add(new CodexEntry { Title = "ROUTED", Code = "MORALE",
-            Desc = $"Its pod broke at half strength — in a pod of 3 the first kill sets the survivors WAVERING and the second breaks them: flees toward its own edge, drops overwatch and shoots wild for {Game.RoutDuration} turns, then rallies." });
+            Desc = $"Its group broke at half strength — in a group of 3 the first kill sets the survivors WAVERING and the second breaks them: flees toward its own edge, drops overwatch and shoots wild for {Game.RoutDuration} turns, then rallies." });
         // FUL-6: linked activation is a coded battlefield state the player must be able to look up.
         e.Add(new CodexEntry { Title = "LINKED ALERTS", Code = "HEARD THE GUNS",
-            Desc = $"Gunfire carries: waking a pod alerts the nearest dormant pod within earshot ({Game.LinkRange} tiles, missions 3+); it arrives one turn later, without the ambush scatter. You always get the warning. Counters: kill the woken pod inside the warning turn and set a line (BRACE/overwatch/frag) for the second; pre-frag the telegraphed pod (it lands clumped); or open the fight from a lane where no second pod sits within earshot." });
+            Desc = $"Gunfire carries: waking a group alerts the nearest sleeping group within earshot ({Game.LinkRange} tiles, missions 3+); it arrives one turn later, without the ambush scatter. You always get the warning. Counters: kill the woken group inside the warning turn and set a line (BRACE/overwatch/frag) for the second; pre-frag the second group (it lands clumped); or open the fight from a lane where no second group sits within earshot." });
         if (Game.RallyAt > 0) e.Add(new CodexEntry { Title = "WHOEVER IS LEFT IS COMING", Code = "LAST CALL",
             Desc = $"Outside towers, missions {Game.RallyFrom} to {Run.MaxMissions - 1}: once the squad is known and {Game.RallyAt} hostiles or fewer are left, those who still sleep are called, and all of them come; in a DEFEND the waves come besides. You are told as your turn begins and they set out when it ends, so you have that turn. They go where you were seen or heard: move, or set a watch on the way there." });
         if (Game.ReturnFrom > 0) e.Add(new CodexEntry { Title = "RETURN FIRE", Code = "SHOOTS BACK",
-            Desc = $"From mission {Game.ReturnFrom} on, a pod that has not fired a shot yet answers the first of its number to fall in your turn: one mate who sees a soldier shoots at once, at whoever did it if they can be hit, else at whoever can. A frag's kill is answered like a shot's; a barrel you shoot, fire or a fall is not. Once a pod, in an ambush too. So shoot from cover, or where its mates cannot see you, and pin or daze them first." });
+            Desc = $"From mission {Game.ReturnFrom} on, a group that has not fired a shot yet answers the first of its number to fall in your turn: one mate who sees a soldier shoots at once, at whoever did it if they can be hit, else at whoever can. A frag's kill is answered like a shot's; a barrel you shoot, fire or a fall is not. Once a group, in an ambush too. So shoot from cover, or where its mates cannot see you, and pin or daze them first." });
         // FUL-7: the bleed-out window is a coded battlefield state — the player must be able to
         // look up the whole rescue kit. Magnitudes are the real constants.
         e.Add(new CodexEntry { Title = "DOWN (BLEEDING OUT)", Code = "DOWN",
@@ -549,7 +549,7 @@ public static class Codex
         e.Add(new CodexEntry { Title = "MARKED", Code = $"+{Combat.MarkAim} AIM",
             Desc = $"Painted by a sharpshooter: every squad member gains +{Combat.MarkAim} aim against this foe until the marker's next turn (a HEADHUNTER's mark adds +{Combat.HeadhunterMarkCrit} crit)." });
         e.Add(new CodexEntry { Title = "CONCEALED", Code = "HIDDEN",
-            Desc = $"The squad is unseen; pods cannot escalate by sight. Broken by any loud act or stepping within {Game.BaseRevealRange} tiles ({Heat.SightNote}) of an alert foe — the breaking shot is an AMBUSH (+{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit)." });
+            Desc = $"The squad is unseen; groups cannot escalate by sight. Broken by any loud act or stepping within {Game.BaseRevealRange} tiles ({Heat.SightNote}) of an alert foe — the breaking shot is an AMBUSH (+{Combat.AmbushAim} aim, +{Combat.AmbushCrit} crit)." });
         return e;
     }
 

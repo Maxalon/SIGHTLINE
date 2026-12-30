@@ -41,6 +41,12 @@ public partial class Game
     ///   mates      as aim, no longer hidden, at a pod that has not fired      rest   the last hostiles are called
     ///   fragpays   after mates: a frag in hand instead       stays goes   one soldier is left out of WHOLE SQUAD; goes: and it is picked (from frame 720)
     ///   setback    as roof, with the soldier standing back from the edge: no shot, and the card says why
+    ///   hunkerask  from frame 720: [3] has been pressed once
+    ///   arrowon, downbar, letgo  from frame 720: an arrow out of the picture where a hostile stands; somebody down under the bar; the player lets go of the picture
+    ///   toofar     SIGHTLINE_TOWER=4: beside a stair, a wall between
+    ///   wayon      SIGHTLINE_TOWER=4: one of the squad on the foot of a ladder, the pointer on them
+    ///   inbound    homeward, the whole board in view
+    ///   arrival    from frame 720 (SIGHTLINE_NEWCONTACT=1, film it): the squad marches and comes upon the mid-boss
     ///   packed     the nearest pod right among the squad, everybody with something to wear    pointed   the same, the pointer on one of them
     ///   underlog underbar   after foes, from frame 720: one of them lies under the log or the action bar, and the second soldier is picked
     ///   pickoff    from frame 720: the second soldier, off the picture, is picked      shotoff darkshot   from frame 720: a hostile off the picture shoots; darkshot: one nobody sees    contact   the march has stopped for one off the picture
@@ -55,7 +61,7 @@ public partial class Game
         StagePoint();
     }
     /// The pointer on the staged target. The camera is still on its way when the stage is set, so a shot asks again before every frame.
-    public void StagePoint() { if (_stageLate != null && ++_stageFrame == 720) { _stageLate(); _stageLate = null; } if (_stageNode is { } id && Hud.NodeBtns.FirstOrDefault(b => b.Id == id).Rect is { Width: > 0 } nr) Hud.MousePin = new(nr.X + nr.Width / 2, nr.Y + nr.Height / 2); if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D); if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
+    public void StagePoint() { if (_stageLate != null && ++_stageFrame == 720) { _stageLate(); _stageLate = null; } else if (_stageLate == null && Inp.Feed != null && ++_stageFrame > 724) Inp.Feed = null; if (_stageNode is { } id && Hud.NodeBtns.FirstOrDefault(b => b.Id == id).Rect is { Width: > 0 } nr) Hud.MousePin = new(nr.X + nr.Width / 2, nr.Y + nr.Height / 2); if (_stageTile is { } t) Hud.MousePin = View3D.ToScreen(View3D.TileWorld(t.x, t.y, View3D.AltPublic(Grid.LevelAt(t.x, t.y))), Cam3D); if (_stageHover != null) Hud.MousePin = View3D.MarkerAt(Grid, _stageHover, Cam3D).Plate; }
     int? _stageNode;      // the pointer on that node of the map
     string _stageVerb = "grapple";
     Action _stageLate; int _stageFrame;
@@ -184,6 +190,13 @@ public partial class Game
                 _run.PendingPerks.Add(new PerkOffer { Unit = _run.Squad[2], A = Perk.Tank, B = Perk.LockOn }); break;
             case "scan": DebugSynergyOffer("spec"); _run.PendingSpecs[0].VA = UpId.ScanPulse; break;
             case "told": DebugEvent(); _run.MapPos = _eventNode.Id; _eventNode.Kind = NodeKind.Event; _run.Report.Add("AN OLD LINE of the mission before"); ResolveEvent(0); _run.PendingPerks.Clear(); break;
+            case "arrival":     // with SIGHTLINE_NEWCONTACT=1 and SIGHTLINE_SHOTSEQ: from frame 720 the squad marches and comes upon the mid-boss
+            {
+                if (Enemies.FirstOrDefault(e => e.Alive && Bosses.Is(e) && !e.IsBoss) is not { } b) { Console.WriteLine($"STAGE {s}: not here"); break; }
+                foreach (var e in Enemies) if (e != b) e.Alive = false; b.Alert = AlertLevel.Unaware; _midMet = false; BriefLines = null; BannerTimer = 0f; _answersMet.UnionWith(AnswersHere);
+                StagePut(b, Grid.W - 1, Grid.H - 1); View3D.Observe(this); var off = StageNear(c, 6, 400, map).FirstOrDefault(t => Vision.At(t.x, t.y) == Vision.Unseen); if (off != default) StagePut(b, off.x, off.y);
+                _stageLate = () => { View3D.Zoom = MathF.Max(View3D.Zoom, 2.6f); SquadPicked = true; MarchClick(b.X, b.Y); RequestEndTurn(); }; break;
+            }
             case "stood": squad[1].WasDownedThisMission = true; squad[1].Hp = 5; break;
             case "porter": case "boss": case "bossalone": case "bosshalf": case "bossback": case "bossshell":
             {
@@ -280,6 +293,44 @@ public partial class Game
                     else { Selected = squad[0]; SelectUnit(squad[1]); }
                 };
                 break;
+            }
+            case "arrowon": case "downbar": case "letgo":
+            {
+                BriefLines = null; SquadConcealed = false; var foe = Enemies.First(e => e.Alive); foreach (var e in Enemies) if (e != foe) e.Alive = false; var far = StageNear(c, 16, 1, map); if (far.Count > 0) StagePut(foe, far[0].x, far[0].y);
+                void To(Unit u, Vector2 at) { for (int i = 0; i < 3; i++) View3D.DragPan(Grid, at - View3D.MarkerAt(Grid, u, Cam3D).Plate, View3D.PixelsPerUnit(Cam3D)); }
+                if (s != "arrowon") foreach (var p in squad) { var t = StageNear((20, 11 + 2 * squad.IndexOf(p)), 0, 1, Grid.CostMap(squad[0].X, squad[0].Y, null, out _, 99999)); if (t.Count > 0) StagePut(p, t[0].x, t[0].y); }
+                if (s == "downbar") { (squad[1].Downed, squad[1].Hp) = (true, 0); }
+                _stageLate = () =>
+                {
+                    View3D.Zoom = 2.4f;
+                    if (s == "downbar") { Selected = squad[^1]; To(squad[1], new(620, 700)); SelectUnit(squad[0]); }
+                    else if (s == "letgo") { Selected = squad[0]; To(squad[0], new(620, 684)); Inp.Feed = new() { Dt = 1f / 60f, Time = Inp.GetTime(), Mouse = new(620, 400) }; Inp.Feed.Held.Add(Raylib_cs.MouseButton.Middle); }
+                    else
+                    {
+                        Selected = squad[0]; To(squad[0], new(-160, 420));
+                        var on = Enumerable.Range(0, Grid.W * Grid.H).Select(i => (x: i % Grid.W, y: i / Grid.W)).Where(t => Grid.IsFloor(t.x, t.y)).OrderBy(t => Vector2.Distance(View3D.ToScreen(View3D.TileWorld(t.x, t.y, 0f), Cam3D), new(238, 380))).First();
+                        StagePut(foe, on.x, on.y); foe.Alert = AlertLevel.Alert; Vision.Contacts.Add(foe); View3D.Observe(this);
+                    }
+                };
+                break;
+            }
+            case "toofar":     // SIGHTLINE_TOWER=4: beside a stair with a wall between, somebody awake in sight, the pointer on the stair
+            {
+                if (Sites.FirstOrDefault(q => q.Upper != null) is not { } b) { Console.WriteLine("STAGE no floor here"); break; }
+                BriefLines = null; SquadConcealed = false; Selected = squad[0]; var steps = Enumerable.Range(b.X, b.W).SelectMany(x => Enumerable.Range(b.Y, b.H).Select(y => (x, y))).Where(t => Grid.IsFloor(t.x, t.y) && Grid.LevelAt(t.x, t.y) > 0).ToList();
+                foreach (var t in Enumerable.Range(0, Grid.W * Grid.H).Select(i => (x: i % Grid.W, y: i / Grid.W)).Where(t => Grid.IsFloor(t.x, t.y) && Grid.LevelAt(t.x, t.y) == 0 && UnitAt(t.x, t.y) == null && steps.Any(p => Util.ChebyDist(p.x, p.y, t.x, t.y) <= 3)))
+                {
+                    var way = Grid.CostMap(t.x, t.y, null, out _, 99999); if (steps.Find(p => Util.ChebyDist(p.x, p.y, t.x, t.y) <= 3 && way[p.x, p.y] > squad[0].MoveBudget * 2) is not { x: > 0 } to) continue;
+                    StagePut(squad[0], t.x, t.y); View3D.Observe(this); if (Vision.At(to.x, to.y) == Vision.Unseen) StagePut(squad[1], b.Foot.x, b.Foot.y); View3D.Observe(this); var foe = Enemies.First(e => e.Alive); var at = StageNear(t, 5, 1, way); if (at.Count > 0) StagePut(foe, at[0].x, at[0].y); foe.Alert = AlertLevel.Alert; View3D.Observe(this); RefreshContacts();
+                    _stageTile = to; _stageLate = () => { RecomputeMoveCost(); BoardAct(to.x, to.y); }; Console.WriteLine($"STAGE toofar {t} to {to}: {way[to.x, to.y]}"); break;
+                }
+                break;
+            }
+            case "wayon":      // SIGHTLINE_TOWER=4: one of the squad stands on the foot of a ladder, the pointer on them
+            {
+                if (Sites.FirstOrDefault(q => q.Upper != null) is not { } b) { Console.WriteLine("STAGE no floor here"); break; }
+                BriefLines = null; var foot = b.Ladders[0]; foreach (var p in squad) StagePut(p, foot.x - foot.dx * (1 + squad.IndexOf(p)), foot.y - foot.dy * (1 + squad.IndexOf(p)));
+                StagePut(squad[1], foot.x, foot.y); Selected = squad[0]; View3D.Observe(this); _stageTile = (foot.x, foot.y); break;
             }
             case "mates":      // the first shot at a pod that has not fired: the card says who may answer
                 SquadConcealed = false;
@@ -380,6 +431,7 @@ public partial class Game
                 View3D.Observe(this); Selected = who; _stageHover = foe; BriefLines = null; _stageArm = who; break;
             }
             case "clean": BriefLines = null; break;
+            case "hunkerask": _stageLate = AskHunker; break;      // from frame 720: [3] pressed once
             case "text": Console.WriteLine(BoardText()); break;
             case "clump":      // after foes: the nearest one in sight has a frag, and the pointer is on a tile between two of the squad
             {
@@ -457,9 +509,9 @@ public partial class Game
                 View3D.Observe(this); break;
             }
             case "carry": if (HasLoot) Carrier = squad[0]; break;
-            case "homeward": case "cleared":     // a STEAL: the drive in hand and everybody shot, then the last one comes; and then that one falls as well
+            case "homeward": case "inbound": case "cleared":     // a STEAL: the drive in hand and everybody shot, then the last one comes; and then that one falls as well
                 Carrier = squad[0]; SquadConcealed = false; BriefLines = null; foreach (var e in Enemies) { e.Alive = false; e.Hp = 0; }
-                _stageLate = () => { MaybeWithdrawalTrickle(); if (s == "cleared") { foreach (var e in Enemies) { e.Alive = false; e.Hp = 0; } _anims.Clear(); CheckEnd(); } }; break;
+                _stageLate = () => { MaybeWithdrawalTrickle(); if (s == "inbound") View3D.ResetCamera(); if (s == "cleared") { foreach (var e in Enemies) { e.Alive = false; e.Hp = 0; } _anims.Clear(); CheckEnd(); } }; break;
             case "body": { var b = squad[1]; b.Hp = 0; b.Downed = b.Stabilized = true; b.DownedTurns = 9; b.CarriedBy = squad[0]; squad[0].Carrying = b; StagePut(b, squad[0].X, squad[0].Y); break; }
             case "freed": CaptiveLocked = false; if (Vip != null) { Vip.Mobility = 6; Vip.BeginTurn(); } break;
             case "follow":     // a RESCUE: the captive freed and behind, the squad on the way out, one awake in front of them; then the turn begins and it comes by itself

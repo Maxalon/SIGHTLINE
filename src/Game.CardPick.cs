@@ -19,6 +19,14 @@ public partial class Game
         return Inp.IsMouseButtonPressed(MouseButton.Left) && (!CardConfirm || Inp.GetTime() >= _cardsSince + CardSettles) ? Inp.GetMousePosition() : null;
     }
 
+    /// The same, or one of the keys 1, 2 and 3 for the card `at` that place: a point on it, so that a key is what a click there is, slips included.
+    Vector2? CardPress((object, object, object) what, System.Func<int, Rectangle?> at)
+    {
+        var click = CardClick(what); if (click != null || CardConfirm && Inp.GetTime() < _cardsSince + CardSettles) return click;
+        int slot = Inp.IsKeyPressed(KeyboardKey.One) ? 0 : Inp.IsKeyPressed(KeyboardKey.Two) ? 1 : Inp.IsKeyPressed(KeyboardKey.Three) ? 2 : -1;
+        return slot >= 0 && at(slot) is { } r ? new Vector2(r.X + r.Width / 2, r.Y + r.Height / 2) : null;
+    }
+
     static string _asked; static double _askedAt;
     /// What a slip would cost and nothing gives back asks for a second press on the same thing: a sector of the map, an unlock, a new campaign over a saved
     /// one, Enter out of a shop with something left to buy. The button itself says so while `Asks`; four seconds later it has forgotten.
@@ -42,5 +50,5 @@ public partial class Game
 public static partial class Hud
 {
     public static Rectangle PickedCard;      // clicked once
-    const string TakeIt = "CLICK AGAIN TO TAKE IT";
+    const string TakeIt = "CLICK AGAIN TO TAKE IT", TakeItKey = "AGAIN TO TAKE IT";
 }

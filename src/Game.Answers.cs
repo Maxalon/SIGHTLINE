@@ -140,11 +140,11 @@ public partial class Game
         bool Fell(Func<Unit, bool> who) => Enemies.Any(m => m != e && m.PodId == e.PodId && m.Answer == e.Answer && who(m) && KnownDead(m)) && !Enemies.Any(m => m != e && m.PodId == e.PodId && m.Answer == e.Answer && who(m) && !KnownDead(m));
         string now = e.Answer switch
         {
-            AnswerKind.Wall when e.HasShieldArc => Able(e) ? $"covers its pod within {WallReach} tiles against shots from its front" : "held down: covers nobody",
+            AnswerKind.Wall when e.HasShieldArc => Able(e) ? $"covers its group within {WallReach} tiles against shots from its front" : "held down: covers nobody",
             AnswerKind.Wall when Selected is { Team: Team.Player } s && WallFor(Grid, e, s.X, s.Y) != null => "behind the shield from here: go round, go above, or blast it",
             AnswerKind.Wall when Fell(m => m.HasShieldArc) => "its shield is down: nothing covers it",
             AnswerKind.Wall => "not behind the shield from here",
-            AnswerKind.Aid when e.Cls == "MEDIC" => Able(e) ? $"keeps its pod alive within {AidReach} tiles, once each" : "held down: saves nobody",
+            AnswerKind.Aid when e.Cls == "MEDIC" => Able(e) ? $"keeps its group alive within {AidReach} tiles, once each" : "held down: saves nobody",
             AnswerKind.Aid when e.Kept => "already saved once: it can die",
             AnswerKind.Aid when Enemies.Find(m => m.Cls == "MEDIC" && m.Answer == AnswerKind.Aid && m.PodId == e.PodId) is { } m => KnownDead(m) ? "its medic is down: it can die"
                 : !Vision.Shows(m) ? "its medic, wherever that is, may keep it on 1 HP" : KeeperOf(e) != null ? "a killing hit leaves it on 1 HP while its medic sees it" : "its medic cannot help it now: it can die",
