@@ -196,12 +196,13 @@ public partial class Game
     {
         int Sum(int thrown, int barrel)
         {
-            int hp = p.Hp; bool holds = Bosses.Holds(p);
+            int hp = p.Hp; bool holds = Bosses.Holds(p), shut = false;
             void Hit(int d)
             {
+                if (shut) return;
                 d = Combat.HardenedReduce(p, d, crit: false, telegraph: false);
                 if (p.Team == Team.Player && p.MaxHp >= 2 && hp >= p.MaxHp) d = Math.Min(d, p.MaxHp - 1);
-                if (holds && hp - d <= Bosses.Mark(p)) { d = hp - Bosses.Mark(p); holds = false; }      // it holds once: the next blow goes on
+                if (holds && hp - d <= Bosses.Mark(p)) { d = hp - Bosses.Mark(p); holds = false; shut = p.Stands && MidWard > 0; }      // it holds once: the next blow goes on, unless a ward comes with it
                 hp -= d;
             }
             if (frag) Hit(thrown);

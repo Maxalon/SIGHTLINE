@@ -612,6 +612,7 @@ public class Unit
     public bool FromReserve;    // COUNTERPLAY: a returning VETERAN recalled from the cross-run reserve
                                 // (draft-screen display flag; transient, never persisted)
     public bool HasFired;       // a hostile: a shot of its gun has left the barrel (Bosses.Holds, Game.ReturnFire)
+    public bool Stands;         // a mid-boss that still has its stand at half HP before it (src/Game.MidStand.cs)
     public bool Enraged;        // elite boss: one-time low-HP rage trigger
     /// The world column this unit stands on: a floor lies elsewhere on the grid (src/Storeys.cs).
     public int WX => Atlas.X(X);

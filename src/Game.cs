@@ -885,9 +885,10 @@ public partial class Game
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
         if (BriefLines != null && Voice.PrepLine(kf, Combat.PrepFaction, finale) is { } prep) BriefLines = BriefLines.Append(prep).ToArray();
         if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
+        if (BriefLines != null && StandBrief is { } stand) BriefLines = BriefLines.Append(stand).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefKept = BriefLines;
-        if (BriefLines != null) BriefLines = BriefLines.Where(ForTheStart).Concat(WithThem(finale)).ToArray();
+        if (BriefLines != null) BriefLines = BriefLines.Where(ForTheStart).Concat(WithThem(finale)).Concat(BriefLines.Where(l => l.StartsWith(StandHead))).ToArray();
         BriefTimer = BriefReadSeconds(BriefLines);
     }
 
@@ -903,7 +904,7 @@ public partial class Game
     /// banner and stage label when they happen, and a click on the objective line has all of it.
     /// The same holds before it: how many HP more they have stands on their cards, and a ledge says what a shove does.
     static readonly string[] LaterInTheFinale = { "3. ", "4. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED" };
-    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — ")) && !line.StartsWith("MID-BOSS ");
+    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — ")) && !line.StartsWith("MID-BOSS ") && !line.StartsWith(StandHead);
 
     /// The briefing once more, as it was given: a click on the objective line.
     public bool BriefAgain()
@@ -2602,7 +2603,7 @@ public partial class Game
     /// The strength still on the field, for the goals that ARE "none left" (ELIMINATE, a LAST STAND
     /// wave, the CLEAN SWEEP bonus). Briefing intel: the player cannot plan "kill them all" without it.
     /// Empty with the scan off, where the counter above already is the total.
-    public string FoesLeftTag => Vision.Enabled ? $"  {AliveEnemies().Count} LEFT" : "";
+    public string FoesLeftTag => Vision.Enabled ? $"  {AliveEnemies().Count + (Enemies.Any(e => e.Alive && Bosses.Is(e) && !e.IsBoss) ? GuardNow : 0)} LEFT" : "";
 
     /// Compact top-bar label (shows the live turn count for SWIFT).
     public string SecondaryHud => Secondary switch
@@ -7410,8 +7411,8 @@ public partial class Game
         Rally();                                                 // the last few come together (src/Game.Rally.cs)
         FaceShields();                                           // AEGIS turns its barrier toward the squad
         UpdateHvtGuard();                                        // DECAPITATE: refresh the HVT's guarded state at the boundary
-        foreach (var e in Enemies) if (e.Alive) { if (e.Active && !WardIdles(e)) BossTele.Turn(e, e.Routed > 0); BeginEnemyUnitTurn(e); TickStatuses(e); }
-        _aiUnits = AliveEnemies().Where(e => e.Active && !WardIdles(e) && !landed.Contains(e)).ToList();  // dormant/suspicious pods don't act
+        foreach (var e in Enemies) if (e.Alive) { if (e.Active && !WardIdles(e)) BossTele.Turn(e, e.Routed > 0, BossTele.On && SquadSeesTile(e.X, e.Y), e.Pinned > 0 || e.Suppress > 0 || e.HasStatus(StatusKind.Disoriented) || e.HasStatus(StatusKind.Stun), _turnCount); BeginEnemyUnitTurn(e); TickStatuses(e); }
+        _aiUnits = AliveEnemies().Where(e => e.Active && !WardIdles(e) && !landed.Contains(e) && !_unmet.Contains(e)).ToList(); _unmet.Clear();  // dormant/suspicious pods don't act
         // UNDERTOW W4 — sequenced coordination: act SETUP verbs before FINISHERS. A SAPPER breach or a
         // STRIKER/adjacent shove EXPOSES a soldier; ordering those units first lets the incremental focus
         // recompute in PickNext collapse the pod onto the freshly-exposed target THIS SAME turn. Stable

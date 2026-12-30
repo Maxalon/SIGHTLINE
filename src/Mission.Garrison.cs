@@ -61,10 +61,20 @@ public static partial class Mission
         foreach (var e in PendingReserve) { enemies.Remove(e); occupied.Remove((e.X, e.Y)); }
     }
 
+    /// Two of the mid-boss' own group wait for its stand (Game.MidStand.cs). Not those of an answer group: the briefing has named what they do.
+    static void WaitForTheStand(List<Unit> enemies, HashSet<(int, int)> occupied, int missionNum)
+    {
+        if (!FinaleTough || missionNum < Run.MaxMissions - 2 || missionNum >= Run.MaxMissions || enemies.FirstOrDefault(e => Bosses.Is(e) && !e.IsBoss) is not { } boss) return;
+        PendingReserve.Clear(); boss.Stands = Game.MidGuard > 0 || Game.MidWard > 0;
+        PendingReserve.AddRange(enemies.Where(e => e != boss && e.PodId == boss.PodId && e.Answer == AnswerKind.None).Take(Game.MidGuard));
+        foreach (var e in PendingReserve) { enemies.Remove(e); occupied.Remove((e.X, e.Y)); }
+    }
+
     static void SeatGarrison(Grid g, List<Site> sites, List<Unit> enemies, List<Unit> players, HashSet<(int, int)> occupied,
                              HashSet<(int, int)> exit, int missionNum, int shape)
     {
         PodJobs.Clear(); if (sites[0] is { Tower: false }) WaitInTheWard(enemies, occupied, missionNum, sites.Count);
+        WaitForTheStand(enemies, occupied, missionNum);
         if (shape == DeployEnvelop && PendingObjective != Objective.Decapitate) return;    // they are the ring around the squad
         var pods = enemies.Where(e => e.PodId >= 0).GroupBy(e => e.PodId).ToDictionary(k => k.Key, k => k.ToList());
         bool finale = missionNum >= Run.MaxMissions && PendingObjective == Objective.Decapitate;

@@ -31,7 +31,7 @@ public partial class Game
     bool _shell;             // it is back, until the player's next turn
     public bool WardIsBack => _shell;
     static string WardBackLine => WardBack > 0 ? $" Its ward comes back {(WardBack == 1 ? "once" : WardBack == 2 ? "twice" : WardBack + " times")} on the way down, for a round." : "";
-    public bool Warded(Unit u) => u != null && (RelayStage || _shell) && u == Hvt;
+    public bool Warded(Unit u) => u != null && ((RelayStage || _shell) && u == Hvt || u == _midWard);
 
     /// A shot on its way when the ward comes back, one more of the same watch, is stopped like any other: it went through, and took the target past the next mark, so that the second relay never burned. SIGHTLINE_WARDTIGHT=0.
     public static bool WardTight = true;
@@ -81,7 +81,7 @@ public partial class Game
     /// The round after the second relay, as the player's turn begins.
     void WardFalls()
     {
-        if (!RelayLit) _shell = false;
+        if (!RelayLit) _shell = false; _midWard = null;
         LiftTurn(); ReserveTurn();
         if (!RelayStage || !_failing) return;
         _failing = false; _wardFell = Math.Max(1, _turnCount); StartLift();

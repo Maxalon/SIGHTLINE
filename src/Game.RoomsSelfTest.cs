@@ -115,7 +115,7 @@ public partial class Game
         {
             BoardCurve = true;
             void Walk(Game g) { g._patrolled = false; g.PatrolStep(); while (g._anims.Count > 0) { var a = (MoveStepAnim)g._anims[0]; g._anims.RemoveAt(0); a.Unit.X = a.Tx; a.Unit.Y = a.Ty; a.Unit.SyncPos(); } g.PatrolStep(); }
-            string Force(Game g) => string.Join(",", g.Enemies.Select(e => e.Cls + e.MaxHp + "/" + e.PodId));
+            string Force(Game g) => string.Join(",", g.Enemies.Concat(g._reserve).Select(e => e.Cls + e.MaxHp + "/" + e.PodId).OrderBy(s => s, StringComparer.Ordinal));
             for (int seed = 0; seed < 90; seed++)       // cover 0.909 +- 0.003 on these; 30 seeds failed one time in two
                 foreach (var obj in RoomTestObjectives)
                     for (int m = 3; m <= Run.MaxMissions; m += 2)

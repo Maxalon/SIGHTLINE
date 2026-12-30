@@ -6,6 +6,7 @@ namespace Sightline;
 ///   Nerve   it never breaks. Its pod may, and it fights on.
 ///   Hold    a mid-boss that has not fired a shot yet: what would take it to half its HP or below stops there. It rages at that moment and shoots back at
 ///           whoever did it (Game.BossHold.cs), so it happens once. The finale's boss has its ward for that.
+///   Stands  in missions 8 and 9 of act 1, above RECRUIT, it holds there fired or not, behind a ward for a round, and two of its group step out (Game.MidStand.cs).
 ///   Opens   and it answers as what it is: a WARDEN calls a strike on them, a BULWARK turns its shield. A WARDEN's first strike goes at a single soldier as well. Not on RECRUIT.
 ///   Hunt    it always learns who shot it (Game.ShotAt), and on the way to another floor it does not dig in behind the first full cover (Ai.FloorMarch).
 ///   Floor   a hit of its gun, frag or strike does at least this much, whatever its target wears: armor, plating and counter-prep stop there.
@@ -44,7 +45,7 @@ public static class Bosses
     }
 
     /// Has it still got its hold? A squad slow enough to be shot at first has met the boss already, and pays nothing more.
-    public static bool Holds(Unit u) => Hold && Is(u) && !u.IsBoss && u.Alive && !u.Enraged && !u.HasFired && u.Hp > Mark(u);
+    public static bool Holds(Unit u) => Hold && Is(u) && !u.IsBoss && u.Alive && (u.Stands && Game.MidWard > 1 || !u.Enraged && !u.HasFired) && u.Hp > Mark(u);
     public static int Mark(Unit u) => u.MaxHp / 2;
     /// What `dmg` really takes from it.
     public static int Takes(Unit u, int dmg) => Holds(u) ? Math.Min(dmg, u.Hp - Mark(u)) : dmg;
@@ -69,7 +70,7 @@ public static class Bosses
     static string Head(Unit u) => OwnCard(u) && u.Alive && u.ChargeTurns == 0 && !(Holds(u) && !u.HasSiege && !u.HasShieldArc) && Meets(u) is var s ? char.ToUpperInvariant(s[0]) + s[1..] + ". " : "";
     /// What it is, for the card under the pointer. Null for everybody else.
     public static string Line(Unit u, bool opens = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : Head(u)) + Known(u, opens) is { Length: > 0 } says ? says : null;
-    static string Known(Unit u, bool opens) => Holds(u) ? $"Pin or daze it first, or at {Mark(u)} HP it shoots back{(opens && u.HasSiege && u.ChargeTurns == 0 ? " and calls a strike on the shooter" : opens && u.HasShieldArc ? " and turns its shield to the shooter" : "")}. It rages there, and no hit takes it below {Mark(u)} HP until it has fired. " + Plain(u) : Plain(u);
+    static string Known(Unit u, bool opens) => Holds(u) ? $"Pin or daze it first, or {(u.Stands ? "" : $"at {Mark(u)} HP ")}it shoots back{(opens && u.HasSiege && u.ChargeTurns == 0 ? " and calls a strike on the shooter" : opens && u.HasShieldArc ? " and turns its shield to the shooter" : "")}. {(u.Stands ? "" : $"It rages there, and no hit takes it below {Mark(u)} HP until it has fired. ")}" + Plain(u) : Plain(u);
     static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
     {
         (true, true) => $"It never breaks; {Hits}",
