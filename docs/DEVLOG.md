@@ -22550,3 +22550,19 @@ Mended, words only: the sign of an unseen shot says AIMED HERE once the soldier 
 their end; the log keeps why the squad or a SHADOW is no longer hidden. UNSEENTEST (g) to (k), stage `darkleft`.
 
 Seen, not mended: WHOLE SQUAD left one soldier alone ahead without a word; "GO?" on the map lies under the tooltip; field tips speak of soldiers who are not picked; nothing says whether anybody heard a charge.
+
+## A CHARGE THAT IS HEARD, DROPPED, AND FOUR SMALL FAULTS (2026-12-30)
+
+**The climb of a tower SABOTAGE is as empty as before.** Three versions in which a charge brings somebody down from above, nobody added: at most 0.7 quiet turns fewer (of 4.0), and those turns were gone, not fought. A cleared field with
+charges unset rose by 9 to 11 points from 20%, the bar written before allowed 2. One set of slots, n 408, marching bot; no fresh slots, campaigns or hand play, because none qualified. Table: `docs/TOWER.md` 16.
+Left to try: a field that does not end the mission while charges are unset, or something to meet that is no hostile.
+
+Mended, all seen by hand before:
+
+- **WHOLE SQUAD left one soldier alone ahead.** Whoever only had to make way ran on with every action. They now go no further than the slowest allows (`SIGHTLINE_MARCHLONE=0`). On DEFEND boards 107 of 594 marches left somebody alone, now 3 of 598;
+  those three still give no reason. No bot marches, so no balance number moves.
+- **"GO?" on the map lay under the tooltip** and ran out after 4 seconds. The tooltip says CLICK IT AGAIN TO GO, and the question stands while the pointer rests there.
+- **Field tips name the soldier they speak of**, the selected one first if it fits. ONE LANE and other general ones carry no name.
+- **DEFEND:** the last wave lands and acts before the last held round counts. The bar now says LAST ROUND: THE WAVE STILL ACTS, the banner the same.
+
+MARCHTEST, ENDTEST, TUTTEST and HOLDTEST each have a new leg; the first two were seen failing without the fix, the other two were not tried that way. Stage `lastwave`. The new build was looked at in pictures, not played.

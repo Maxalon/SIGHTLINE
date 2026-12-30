@@ -6566,8 +6566,8 @@ public partial class Game
                 if (!prios.Add(t.Prio)) fails.Add("tipPrioDup:" + t.Code);
                 if (string.IsNullOrEmpty(t.Code) || !tcodes.Add(t.Code)) fails.Add("tipCodeDup:" + t.Code);
                 if (string.IsNullOrWhiteSpace(t.Text)) fails.Add("tipText:" + t.Code);
-                if (t.When == null) { fails.Add("tipPredicate:" + t.Code); continue; }
-                try { t.When(g); } catch { fails.Add("tipPredicateThrew:" + t.Code); }
+                if (t.When == null && t.Who == null) { fails.Add("tipPredicate:" + t.Code); continue; }
+                try { t.Due(g); } catch { fails.Add("tipPredicateThrew:" + t.Code); }
             }
             if (FieldTips.Length < 10) fails.Add("tipTableTooSmall");
             if (FieldTips[0].Bit != 0 || FieldTips[0].Code != "BRACE") fails.Add("braceTipNotBit0");
@@ -6580,7 +6580,7 @@ public partial class Game
             var pa = tg.Players[0]; var pb = tg.Players[1];
             bool Fires(string code)
             {
-                foreach (var t in FieldTips) if (t.Code == code) return t.When(tg);
+                foreach (var t in FieldTips) if (t.Code == code) return t.Due(tg);
                 fails.Add("tipMissing:" + code); return false;
             }
             pa.Perks.Add(UpIds.Brace); if (!Fires("BRACE")) fails.Add("tipUnreachable:BRACE"); pa.Perks.Clear();
