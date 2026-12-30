@@ -36,7 +36,9 @@ public static partial class View3D
         return l;
     }
 
-    internal static string ShotWord(ShotMark s) => $"UNSEEN {s.Gun} ON {s.At.Name}, {s.Far}" + (s.Floors > 0 ? ", FROM ABOVE" : s.Floors < 0 ? ", FROM BELOW" : "");
+    /// Whoever was shot at may have walked off since, or been carried: the mark stays where the shot came in, and names nobody then.
+    static bool Left(ShotMark s) => (s.At.X, s.At.Y) != (s.X, s.Y);
+    internal static string ShotWord(ShotMark s) => $"UNSEEN {s.Gun} {(Left(s) ? "AIMED HERE" : "ON " + s.At.Name)}, {s.Far}" + (s.Floors > 0 ? ", FROM ABOVE" : s.Floors < 0 ? ", FROM BELOW" : "");
     /// What helps against somebody who cannot be shot back at. Smoke only while one of the squad has some.
     internal static string ShotAnswer(Game g) =>
         g.Players.Any(p => p.Alive && !p.Downed && Enumerable.Range(0, 2).Any(i => p.UtilityIn(i) == ItemKind.Smoke && p.ChargeIn(i) > 0)) ? "A WALL OR SMOKE BETWEEN STOPS IT" : "A WALL BETWEEN STOPS IT";
@@ -44,11 +46,11 @@ public static partial class View3D
     static void DrawShotMarks(Game g, Camera3D cam, Rectangle view)
     {
         float pulse = 0.5f + 0.5f * MathF.Sin((float)Renderer.NowPublic * 4f);
-        var said = new HashSet<(Unit, string)>();
+        var said = new HashSet<(int, int, string)>(); var told = new HashSet<(int, int)>();       // what helps is the same for every shot at one place: said once
         foreach (var s in ShotMarks(g))
         {
             var w = TileWorld(s.X, s.Y, GroundY(g.Grid, s.X, s.Y) + 0.05f); var c = ToScreen(w, cam);
-            if (!InPlainView(c, view)) { EdgeArrow(g, new Beacon { At = new Vector2(Atlas.X(s.X) + 0.5f, s.Y + 0.5f), X = s.X, Y = s.Y, Label = $"{s.At.Name}: {s.Gun} FIRE", Ink = Pal.Foe }, c, view); continue; }
+            if (!InPlainView(c, view)) { EdgeArrow(g, new Beacon { At = new Vector2(Atlas.X(s.X) + 0.5f, s.Y + 0.5f), X = s.X, Y = s.Y, Label = Left(s) ? $"UNSEEN {s.Gun} AIMED HERE" : $"{s.At.Name}: {s.Gun} FIRE", Ink = Pal.Foe }, c, view); continue; }
             if (Atlas.Tall && g.Grid.FloorAt(s.X) != Floor) continue;
             Vector2 On(float along, float aside) => ToScreen(new Vector3(w.X + s.To.X * along - s.To.Y * aside, w.Y, w.Z + s.To.Y * along + s.To.X * aside), cam);
             if (s.To != Vector2.Zero)
@@ -59,21 +61,21 @@ public static partial class View3D
                     Vector2 a = On(r + 0.26f, 0.28f), b = On(r + 0.26f, -0.28f), tip = On(r, 0f), lo = Vector2.Min(tip, Vector2.Min(a, b)), hi = Vector2.Max(tip, Vector2.Max(a, b));
                     _signs.Add(new Rectangle(lo.X - 2f, lo.Y - 2f, hi.X - lo.X + 4f, hi.Y - lo.Y + 4f));       // no word on them
                 }
-            if (said.Add((s.At, ShotWord(s)))) Sign(ShotWord(s), ShotAnswer(g), On(s.To == Vector2.Zero ? 0f : 2.1f, 0f), c);
+            if (said.Add((s.X, s.Y, ShotWord(s)))) Sign(ShotWord(s), told.Add((s.X, s.Y)) ? ShotAnswer(g) : "", On(s.To == Vector2.Zero ? 0f : 2.1f, 0f), c);
         }
     }
 
     /// The words at the outer end of the marks, away from whoever they point at.
     static void Sign(string word, string note, Vector2 end, Vector2 from)
     {
-        var m = Cfg.Measure(word, 13, 1f); var n = Cfg.Measure(note, 12, 1f); var z = new Vector2(MathF.Ceiling(MathF.Max(m.X, n.X)) + 14f, MathF.Ceiling(m.Y + n.Y) + 5f);
+        var m = Cfg.Measure(word, 13, 1f); var n = note == "" ? Vector2.Zero : Cfg.Measure(note, 12, 1f); var z = new Vector2(MathF.Ceiling(MathF.Max(m.X, n.X)) + 14f, MathF.Ceiling(m.Y + n.Y) + 5f);
         Vector2 under = new(end.X - z.X * 0.5f, end.Y + 6f), over = new(end.X - z.X * 0.5f, end.Y - z.Y - 6f), right = new(end.X + 10f, end.Y - z.Y * 0.5f), left = new(end.X - z.X - 10f, end.Y - z.Y * 0.5f), d = end - from;
         var (near, far) = d.Y >= 0f ? (under, over) : (over, under); var (side, other) = d.X >= 0f ? (right, left) : (left, right);
         _asked.Add(new Asked { Rank = Say.Pointer, Sign = true, Size = z, Ink = Pal.Foe, Point = end, Spots = MathF.Abs(d.X) > MathF.Abs(d.Y) ? new[] { side, near, far, other } : new[] { near, side, other, far }, Draw = (r, quiet) =>
         {
             if (quiet) return;
             Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 225)); Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y, 2, r.Height), Pal.Foe);
-            Cfg.Text(word, new Vector2(r.X + 7f, r.Y + 2f), 13, 1f, Pal.Foe); Cfg.Text(note, new Vector2(r.X + 7f, r.Y + 2f + m.Y), 12, 1f, Pal.Txt);
+            Cfg.Text(word, new Vector2(r.X + 7f, r.Y + 2f), 13, 1f, Pal.Foe); if (note != "") Cfg.Text(note, new Vector2(r.X + 7f, r.Y + 2f + m.Y), 12, 1f, Pal.Txt);
         } });
     }
 }

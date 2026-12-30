@@ -71,7 +71,7 @@ public static partial class Mission
     }
 
     /// A tower SABOTAGE held by one pod had all of it at the last charge, and a squad that marches together met nobody for two turns in three. The quickest
-    /// of the pod walks the lobby and the floor over it instead, a pod of its own: the same number, no dice. SIGHTLINE_LONEPOD=0: they stay together.
+    /// of the pod is one of its own instead: the same number, no dice. Who walks the lobby and the floor over it is dealt as ever (Hold), mostly the one, sometimes the two. SIGHTLINE_LONEPOD=0: they stay together.
     public static bool LonePod = true;
 
     static void SeatGarrison(Grid g, List<Site> sites, List<Unit> enemies, List<Unit> players, HashSet<(int, int)> occupied,

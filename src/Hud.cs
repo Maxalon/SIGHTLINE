@@ -1321,25 +1321,36 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     }
     static int _logShown;
 
+    /// The newest entries as rows, at most `cap`: an entry too long for the panel goes on in the next row, set in, and loses no word.
+    static System.Collections.Generic.List<(Stats.LogEntry e, string line, float inset)> LogRows(int cap)
+    {
+        const float inset = 10f; var log = Stats.CombatLog; var rows = new System.Collections.Generic.List<(Stats.LogEntry, string, float)>(); int wide = (int)LogTextWidth;
+        for (int i = log.Count - 1; i >= 0 && rows.Count < cap; i--)
+        {
+            string text = log[i].Text ?? ""; var l = FitsWidth(text, LogRowFontSize, wide) ? new System.Collections.Generic.List<string> { text } : WrapText(text, LogRowFontSize, wide - (int)inset);
+            for (int k = l.Count - 1; k >= 0 && rows.Count < cap; k--) rows.Add((log[i], Clip(l[k], LogRowFontSize, wide), k == 0 ? 0f : inset));
+        }
+        rows.Reverse(); return rows;
+    }
+
     // ---------------- in-mission combat log ----------------
     // A compact, always-visible ledger of the last few consequential events (Stats.CombatLog,
     // always-on backend) anchored lower-right above the action bar. Team-colored + outcome-tinted,
     // very low-alpha background so it never fights the board, and it gives way to units (PlaceLog). Render-only.
     static void DrawCombatLog(Game g)
     {
-        var log = Stats.CombatLog;
+        var log = LogRows(6);
         // Never draw an empty labeled void: with no events there's nothing to ledger, so the
         // panel is simply hidden until the first shot lands. The chrome height also tracks the
         // actual entry count (capped) so early in a mission it's a small 1-2 line strip, not a
         // tall dark box with one line at the top.
         LogTop = float.MaxValue; LogBox = default;
         if (log.Count == 0) { _logSet = false; return; }
-        const int cap = 6;
         float w = LogPanelW;
         const float padX = LogPadX, padY = 6f;
         float lh = LogRowPitch();                       // R2 FIX 3: scales with the TEXT SIZE setting
         float headH = MathF.Max(18f, lh + 4f);          // the "LOG" header sits on the same type
-        int shown = Math.Min(cap, log.Count);
+        int shown = log.Count;
         float over = headH + padY;
         // bottom edge sits just above the action bar's TOP row (the W10 bar can wrap to extra
         // rows that grow upward; _barTop tracks it) and clear of the unit card (x 20..270)
@@ -1361,7 +1372,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int start = Math.Max(0, log.Count - shown);
         for (int i = start; i < log.Count; i++)
         {
-            var e = log[i];
+            var (e, line, inset) = log[i];
             // base color by team (Player=0 -> Friend, else Foe), then tint by outcome
             Color c = e.Team == 0 ? Pal.Friend : Pal.Foe;
             switch (e.Outcome)
@@ -1375,10 +1386,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 // words must never out-shout the numbers they sit between.
                 case Voice.LogTag: c = Pal.Mix(Pal.TxtDim, Pal.Friend, 0.45f); break;
             }
-            string line = e.Text ?? "";
-            // clip to the panel width so long lines never spill
-            line = Clip(line, 12, (int)(w - padX * 2f));
-            Cfg.Text(line, new Vector2(x + padX, ty), 12, 1f, c);
+            Cfg.Text(line, new Vector2(x + padX + inset, ty), 12, 1f, c);
             ty += lh;
         }
     }

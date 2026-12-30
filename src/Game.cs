@@ -5078,6 +5078,9 @@ public partial class Game
         }
         else if (actor == null && target == null) { ShowBanner("THE SQUAD IS HEARD", false, Audio.CueFor(Audio.GameEvent.Ambush)); BannerSub = "you are no longer hidden"; }
         else ShowBanner("AMBUSH!", false, Audio.CueFor(Audio.GameEvent.Ambush));
+        // the next banner covers this one: the log keeps why the squad is no longer hidden
+        if (seenBy != null) Stats.Log(_turnCount, (int)Team.Enemy, $"{target.Name} is seen: no longer hidden");
+        else if (actor == null && target == null) Stats.Log(_turnCount, (int)Team.Enemy, "The squad is heard: no longer hidden");
         Fx.AddShake(4f);
         // wake every pod a soldier can currently see (each pod activates once). A SUPPRESSED shot
         // narrows the wake to the TARGET's own pod (pod-less targets fall back to the full wake —

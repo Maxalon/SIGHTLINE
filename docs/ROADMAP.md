@@ -40,7 +40,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       PROMOTIONS screen took the place of the card chain. KILL is no
       stronger than the other lines, **ARMOR is** (+9 at heat 0, +15 at heat 4) and stays: what closed the gap hit the weak squads (DEVLOG "ARMOR WINS MORE, AND STAYS"). The lessons follow the fight now (DEVLOG "THE LESSONS FOLLOW THE FIGHT"). Missions 8 to 10 are played by hand and their faults
       mended (DEVLOG "MISSIONS 8 TO 10 BY HAND"). Act 2 is played by hand too, strikes
-      say when and where (DEVLOG "ACT 2 BY HAND") and a mid-boss arrives (DEVLOG "A MID-BOSS ARRIVES"). The small faults are mended (DEVLOG "THE SMALL FAULTS LEFT OVER"). A shot from out of sight says its side, gun and answer (DEVLOG "SHOT AT FROM OUT OF SIGHT"), not yet played by hand. The finale
+      say when and where (DEVLOG "ACT 2 BY HAND") and a mid-boss arrives (DEVLOG "A MID-BOSS ARRIVES"). The small faults are mended (DEVLOG "THE SMALL FAULTS LEFT OVER"). A shot from out of sight says its side, gun and answer (DEVLOG "SHOT AT FROM OUT OF SIGHT"), good by hand (DEVLOG "TWO DEFENDS AND TWO TOWERS BY HAND"). The finale
       answers back (DEVLOG "THE FINALE ANSWERS BACK"); the mid-boss of missions 8 and 9 makes a stand at half HP (DEVLOG "THE MID-BOSS MAKES A STAND") and is played by hand (DEVLOG "THE STAND, BY HAND"); a ward raised in the hostiles' turn lasts longer now, unseen by hand.
       Colour-blind mode, biomes and window sizes are done. The tower's empty floors stay: ten rules failed, the march is the answer (`docs/TOWER.md` 16 to 18).
 - [ ] 7. **RE-BASELINE, THEN ACTS.**
@@ -60,7 +60,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
             is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). A second try there meets
             what is left of the guard: won about 60% at heat 4 (TOWER 14, 19). In a task to kill the hostiles
-            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). The climb of a STEAL is not empty by hand (DEVLOG "ACT 2 BY HAND"), a SABOTAGE is: nobody to fight on 10 of 14 turns, and a cleared field ended it with a charge unset (DEVLOG "A TOWER WITH NOBODY IN IT"). With one pod, one of them walks the lobby now (TOWER 16), unseen by hand; a bell
+            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). The climb of a STEAL is not empty by hand (DEVLOG "ACT 2 BY HAND"), a SABOTAGE is: nobody to fight on 10 of 14 turns, and a cleared field ended it with a charge unset (DEVLOG "A TOWER WITH NOBODY IN IT"). With one pod, one of them walks the lobby now (TOWER 16); by hand the climb is still mostly empty (DEVLOG "TWO DEFENDS AND TWO TOWERS BY HAND"); a bell
             that calls the guards was a gift at every price and is dropped (TOWER 17). A newcomer played three
             towers by hand: dull turns 6 of 12 (STEAL), 5 of 16 (DECAPITATE), 1 of 14 (SABOTAGE), nearly all walking. What they misread is
             repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:

@@ -78,6 +78,9 @@ public partial class Game
     public bool LockHolds(Unit e, Unit u) => u != null && e.LockOn == u && u.Alive && !u.Downed && Able(e) && e.Hp >= e.LockHp
         && Util.TileDist(e.X, e.Y, u.X, u.Y) <= e.Weapon.MaxRange && Grid.CanSee(e.X, e.Y, u.X, u.Y);
 
+    /// Somebody holds a lock on `u` now: the ring under the soldier shows it, and the tag says what the ring is.
+    public bool LockedOn(Unit u) => Enemies.Any(e => e.LockOn == u && LockHolds(e, u));
+
     /// The shot at a locked target: the plan, or null when there is no lock to use.
     EnemyPlan LockPlan(Unit e)
     {
