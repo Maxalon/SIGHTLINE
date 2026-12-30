@@ -156,7 +156,7 @@ public partial class Game
     {
         Pressure = PressureMax;
         Combat.PressureAim = PressureMax * PressureAimPerRung;
-        ShowBanner("ENEMY REINFORCEMENTS - MAX PRESSURE", false, Audio.CueFor(Audio.GameEvent.Reinforce));
+        ShowBanner("PRESSURE AT ITS HIGHEST", false, Audio.CueFor(Audio.GameEvent.Reinforce));
     }
 
     /// FUL-4 harness hook (screenshot only; pair with SIGHTLINE_OBJ=defend): stage the wave-edge
@@ -9768,7 +9768,7 @@ public partial class Game
                     foreach (var e in Enemies.Where(e => e.Alive && !IsSpecialCls(e.Cls) && e != Hvt))
                         if (e.MaxHp > hvtBase) { fails.Add($"notToughest s{seed} m{m} {e.Cls}{e.MaxHp}>{hvtBase}"); break; }
                     // (2) the name marker follows the buff branch exactly.
-                    if ((cls != "ELITE") != name.StartsWith("HVT-")) fails.Add($"marker s{seed} m{m} {name}");
+                    if ((cls != "ELITE") != name.StartsWith(TargetMark)) fails.Add($"marker s{seed} m{m} {name}");
                 }
             }
             // both populations must actually have been exercised, or the asymmetry above is vacuous.

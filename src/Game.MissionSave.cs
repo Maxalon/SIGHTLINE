@@ -103,6 +103,7 @@ public partial class Game
         foreach (var (f, v) in all)
             if (f.IsStatic && f.IsInitOnly) MissionCodec.For(f.FieldType).Fill(f.GetValue(null), v);
             else f.SetValue(f.IsStatic ? null : this, v);
+        if (Hvt?.Name.StartsWith("HVT-") == true) Hvt.Name = TargetMark + Bare(Hvt.Name);       // written before the word was TARGET everywhere
         _anims.Clear();
         Arming = null; MoveCost = null; _cameFrom = null; Threat = null; _threatSig = 0; _lastSig = -1;
         PathPreview?.Clear();

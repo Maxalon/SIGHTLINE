@@ -15,6 +15,5 @@ public partial class Game
     {
         if (Holds(true, WinCleared)) return;
         FinishExtraction();
-        _run.Report.Insert(0, "FIELD CLEARED: no hostile is left and " + (Objective == Objective.Steal ? "the drive is in hand" : "the captive is free") + ", so the mission is won");
     }
 }

@@ -979,10 +979,10 @@ public partial class Run
     public static string FinaleKitClause(Faction f) => f switch
     {
         // (No boss name here — both call sites already headline it.)
-        Faction.Legion    => "telegraphed strikes force relocation — keep moving, kill it fast",
-        Faction.Syndicate => "a shield arc behind a screen cell — flank it or take height",
-        Faction.Wardens   => "anchored by banner and medic — break the retinue, then burst the brick",
-        _                 => "rages at low HP — burst it down before the frenzy",
+        Faction.Legion    => "shells marked tiles — keep moving, and kill it fast",
+        Faction.Syndicate => "a shield covers its front — go round it or get above it",
+        Faction.Wardens   => "a banner and a medic keep it going — kill those two first",
+        _                 => "rages at low HP — kill it quickly from there",
     };
 
     static void AddEdge(MissionNode a, MissionNode b) { if (!a.Next.Contains(b.Id)) a.Next.Add(b.Id); }

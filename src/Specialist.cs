@@ -78,6 +78,14 @@ public static class Specialist
         return Lead(u, run.Doctrines, l) + (l > 0 ? " " + Title[l] : "") + (n < Need[^1] ? $" {n}/{Next(n)}" : "");
     }
 
+    /// What that count is worth, for somebody who points at it.
+    public static string Meaning(Run run, Unit u)
+    {
+        var (_, n) = Of(u, run.Doctrines); int l = LevelAt(n), k = Next(n);
+        string next = n < Need[^1] ? $"{n} upgrades of one kind. With {k} a {Title[LevelAt(k)]}: {Worth(LevelAt(k))}." : "";
+        return (l > 0 ? $"{Worth(l)}. " : "") + next;
+    }
+
     /// Green, and only then: the text names a level the soldier did not have.
     public static bool Rises(string card) => card != null && Title.Skip(1).Any(t => card.Contains(": " + t));
 

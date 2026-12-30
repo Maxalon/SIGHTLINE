@@ -48,7 +48,7 @@ public partial class Game
         Say(f[0], 48, "WILDFIRE", Pal.VipGold, 20f);
         Say(f[0], 26, "CRIT 10", Pal.Accent, 36f, true);
         Say(f[0], 10, "DOWN", Pal.Foe, 22f, true);
-        Say(f[1], 34, "BROKEN", Pal.Good, 20f);
+        Say(f[1], 34, "FLEES", Pal.Good, 20f);
         Say(f[1], 44, "PINNED", Pal.Good, 16f);
         Say(f[2], 26, "4", Pal.Txt, 26f, true);
         Say(f[2], 30, "STAGGERED", Pal.Good, 20f);

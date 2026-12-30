@@ -347,7 +347,7 @@ public static class Combat
         if (a.Team == Team.Enemy && a.HasStatus(StatusKind.Burning) && HasRunBoon(UpIds.Wildfire)) sum.Add("ON FIRE", -FireShy);
         if (a.Wound > 0) sum.Add("WOUNDED", -Unit.WoundAim);
         if (a.HasStatus(StatusKind.Disoriented)) sum.Add("DISORIENTED", -Unit.DisorientAim);
-        if (a.Routed > 0) sum.Add("ROUTED", -Unit.RoutAim);
+        if (a.Routed > 0) sum.Add("FLEEING", -Unit.RoutAim);
 
         // everything bought, promoted into or adopted: Upgrades.All
         Upgrades.Collect(new ShotCtx { A = a, D = d, Dist = dist, HighGround = highGround, Flanked = flanked }, ref sum);

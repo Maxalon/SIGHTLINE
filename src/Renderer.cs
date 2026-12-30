@@ -144,7 +144,7 @@ public static partial class Renderer
     ///     (View3D.Clouds.cs). VENT STEAM is air.
     ///   * A targeting FOOTPRINT is ground ("these tiles"); its rings, line and arc are air.
     ///   * ENEMY INTENT is ground — it is a path across the floor.
-    ///   * The MARK / PIN / BOUNTY indicators are air — they belong to a UNIT, not to a tile.
+    ///   * The MARK / PIN indicators are air — they belong to a UNIT, not to a tile.
     public static void DrawGroundDecals(Game g)
     {
         DrawOverwatchThreat(g);
@@ -175,7 +175,6 @@ public static partial class Renderer
         DrawVentSteam(g, t);
         DrawBarrelAimReticle(g);
         DrawCrossfire(g);
-        DrawBountyMark(g);
         DrawMarkIndicators(g);
         DrawPinIndicators(g);
         DrawTargetingAir(g);
@@ -317,22 +316,6 @@ public static partial class Renderer
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), 2f,
                                         Raylib.Fade(col, 0.45f + 0.4f * pulse));
         }
-    }
-
-    // W10 BOUNTY secondary: a small gold chevron + tag over the marked specialist so the bonus
-    // target reads on the board, not just in the top bar. Gold (asset/objective), never red.
-    static void DrawBountyMark(Game g)
-    {
-        if (g.Secondary != SecondaryKind.Bounty || g.BountyTarget == null || !g.BountyTarget.Alive || !Vision.Shows(g.BountyTarget)) return;
-        var u = g.BountyTarget;
-        float t = (float)Now();
-        float bob = 2f * MathF.Sin(t * 4f);
-        var p = u.Pos + new Vector2(0, -34 + bob);
-        Color col = Pal.VipGold;
-        // downward chevron (two strokes) + a tiny diamond above it
-        Raylib.DrawLineEx(p + new Vector2(-6, -5), p + new Vector2(0, 1), 2.4f, col);
-        Raylib.DrawLineEx(p + new Vector2(6, -5), p + new Vector2(0, 1), 2.4f, col);
-        Raylib.DrawPoly(p + new Vector2(0, -10), 4, 3.5f, 45f, Raylib.Fade(col, 0.9f));
     }
 
     // RESONANCE T2 — the INCOMING-FIRE FORECAST overlay. The board used to answer "is this tile

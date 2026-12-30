@@ -200,6 +200,14 @@ public partial class Game
                 StagePut(b, Grid.W - 1, Grid.H - 1); View3D.Observe(this); var off = StageNear(c, 6, 400, map).FirstOrDefault(t => Vision.At(t.x, t.y) == Vision.Unseen); if (off != default) StagePut(b, off.x, off.y);
                 _stageLate = () => { View3D.Zoom = MathF.Max(View3D.Zoom, 2.6f); SquadPicked = true; MarchClick(b.X, b.Y); RequestEndTurn(); }; break;
             }
+            case "terms": case "terms4":        // the words of a fight: doctrines (two, or four), a bounty in sight, one hostile that flees and one that wavers
+            {
+                foreach (var d in new[] { Boon.Fortified, Boon.Scavenger, Boon.Terror, Boon.Reclaimer }.Take(s == "terms" ? 2 : 4)) if (!_run.ActiveBoons.Contains(d)) _run.ActiveBoons.Add(d);
+                SquadConcealed = false; var foes = Enemies.Where(e => e.Alive && !Bosses.Is(e)).Take(3).ToList(); var home = (squad[0].X, squad[0].Y);
+                foreach (var e in foes) { var t = StageNear(home, 6, 90, map).FirstOrDefault(q => UnitAt(q.x, q.y) == null && Grid.CanSee(q.x, q.y, home.X, home.Y) && Util.TileDist(q.x, q.y, home.X, home.Y) > 3); if (t != default) StagePut(e, t.x, t.y); e.Alert = AlertLevel.Alert; }
+                (Secondary, SecondaryFailed, BountyTarget) = (SecondaryKind.Bounty, false, foes[0]); foes[1].Routed = 2; View3D.Observe(this); View3D.FrameOnSquad(Grid, squad.ToList());
+                BriefLines = null; BriefTimer = 0f; _stageHover = foes[1]; break;
+            }
             case "stood": squad[1].WasDownedThisMission = true; squad[1].Hp = 5; break;
             case "porter": case "boss": case "bossalone": case "bosshalf": case "bossback": case "bossshell": case "bosswatch":
             {
