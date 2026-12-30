@@ -746,7 +746,7 @@ public partial class Game
             if (Runs(e) && _mkFoes.ContainsKey(e)) continue;        // it was in sight when the order was given, or has stopped it once. Its shot is news above
             _noteFoe = e;
             // in their turn it may have come and gone: the LAST SEEN mark is then all there is to look at
-            if (e.Active) return Phase == Phase.EnemyTurn ? $"{e.Name} CAME INTO SIGHT IN THEIR TURN{CameAt(e)}" : Runs(e) ? $"{e.Name} IN SIGHT, BROKEN" : "HOSTILE IN SIGHT";
+            if (e.Active) return Phase == Phase.EnemyTurn ? $"{e.Name} CAME INTO SIGHT IN THEIR TURN{CameAt(e)}" : Runs(e) ? $"{e.Name} IN SIGHT, FLEEING" : "HOSTILE IN SIGHT";
             if (!_mkFoes.TryGetValue(e, out var m)) return Contact(e.Alert);
             if (m.a != e.Alert) return "THEY HAVE NOTICED SOMETHING";
             if ((m.x != e.X || m.y != e.Y) && Bothers(e, m.x, m.y) is { } how) return how;

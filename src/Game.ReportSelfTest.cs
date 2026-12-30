@@ -11,7 +11,8 @@ public partial class Game
     /// SIGHTLINE_REPORTTEST=1: the debrief can be taken in, and nothing is lost on the way to it.
     /// (a) every kind of line that the run writes is on the card or under the pointer, and the card fits with the longest day there is, at every text size.
     /// (b) a won mission says who ended it, when, and what was not needed; the save has it. (c) a soldier lost has how and when beside the name, and "as the mission ended" when nobody had a turn to notice.
-    /// (d) with nobody lost the card says so; a lost mission says why. SIGHTLINE_REPORTDIR=<folder of barracks saves> puts all of them through (a).
+    /// (d) with nobody lost the card says so; a lost mission says why. (e) the short words of the barracks row, the pressure and the
+    /// target of an older save are explained or renamed. SIGHTLINE_REPORTDIR=<folder of barracks saves> puts all of them through (a).
     public static string ReportSelfTest()
     {
         var fails = new List<string>(); void Must(bool ok, string what) { if (!ok) fails.Add(what); }
@@ -69,6 +70,13 @@ public partial class Game
             { var g = New(Objective.Defend); g.EnterBarracks(); Must(g._run.Report[0].StartsWith("GROUND HELD"), $"(b) held: '{g._run.Report[0]}'"); Must(Said(g._run).Contains("NOBODY WAS KILLED"), "(d) nobody lost, and nobody says so"); }
             { var g = New(Objective.Decapitate); g.Hvt = g.Enemies[0]; g.Hvt.Name = TargetMark + "REAVER"; Fell(g, g.Hvt); g.EnterBarracks(); Must(g._run.Report[0].StartsWith("TARGET KILLED: REAVER"), $"(b) the target: '{g._run.Report[0]}'"); }
             foreach (var old in new[] { "HVT-REAVER", "TARGET REAVER", "REAVER" }) Must(Bare(old) == "REAVER", $"(b) {old} is called {Bare(old)}");
+            // ── (e) ──
+            {
+                var u = run.Squad[0]; u.Perks.Add(Perk.Guardian); u.Scars.Add(Scar.Vendetta); u.Scars.Add(Scar.BurnScarred); string row = Hud.RowSays(run, u, false);
+                foreach (var word in new[] { "SPECIALIST", PerkDef.Name(Perk.Guardian), PerkDef.Desc(Perk.Guardian), ScarDef.Desc(Scar.Vendetta), "more than you have" }) Must(row.Contains(word), $"(e) the row's card says nothing of '{word}': {row}"); Must(!Hud.RowSays(run, u, true).Contains("more than you have"), "(e) REHAB can be paid, and the card says it cannot");
+                var g = New(Objective.Hack); g.Pressure = 2; Must(g.PressureCard.Contains($"Now: +{2 * PressureAimPerRung} aim"), $"(e) '{g.PressureCard}'"); g._turnCount = PressureGrace + 1; g.Pressure = 0; g.UpdatePressure(); Must(g.BannerText == "PRESSURE RISING" && g.BannerSub?.Contains($"+{Combat.PressureAim} better") == true, $"(e) pressure rises: '{g.BannerText}', '{g.BannerSub}'"); Combat.PressureAim = 0;
+                var old = New(Objective.Decapitate); old.Hvt = old.Enemies[0]; old.Hvt.Name = "HVT-REAVER"; old.ApplyMission(new()); Must(old.Hvt.Name == "TARGET REAVER", $"(e) a mission saved with the old word comes back as {old.Hvt.Name}");
+            }
             // ── (d) ──
             run.Report.Clear(); run.LastFailed = true; run.Report.Add("CAPTIVE LOST: no pay, no XP. One more lost ends the run"); all = Said(run); Must(all.Contains("FAILED") && all.Contains("One more lost ends the run"), "(d) a lost mission does not say what it costs"); Fits(run, "lost");
         }

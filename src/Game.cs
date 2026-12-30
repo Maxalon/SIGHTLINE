@@ -624,8 +624,10 @@ public partial class Game
     /// After which turn of THIS mission the clock starts: a tower gives a turn more for every floor. Null: not running yet (the finale's first stage).
     public int? PressureAfter => !_relays ? PressureGrace + (Atlas.Tall ? Atlas.Top : 0) : RelayStage ? null : PressureGrace + _wardFell;
     /// The hover card of the PRESSURE meter: what is true of this mission.
-    public string PressureCard => $"The anti-camp clock. {(PressureAfter is { } t ? $"After turn {t}" : $"{PressureGrace} turns after the ward fails")} it rises one rung every {PressureStep} turns: enemies gain +{PressureAimPerRung}{(!Sightline.Heat.On && _run != null && _run.HeatLevel >= 4 ? "-" + (PressureAimPerRung + 1) : "")} aim per rung"
-        + (ClockMayReinforce ? ", and reinforcements arrive from rung 2" : "") + ". Advancing beats turtling.";
+    public string PressureCard => $"The longer this takes, the better they shoot. {(PressureAfter is { } t ? $"After turn {t}" : $"{PressureGrace} turns after the ward fails")}, and every {PressureStep} turns from then on, every hostile aims +{PressurePerRung} better, up to +{PressurePerRung * PressureMax}"
+        + (ClockMayReinforce ? ", and from the second step on more of them come" : "") + $". Now: {(Pressure > 0 ? $"+{Pressure * PressurePerRung} aim" : "nothing yet")}.";
+    // a touch more with old Heat so the clock keeps teeth on harder rungs
+    int PressurePerRung => PressureAimPerRung + (!Sightline.Heat.On && _run != null && _run.HeatLevel >= 4 ? 1 : 0);
 
     // Rung for a given player-turn count: 0 through grace, then one per PressureStep turns.
     int PressureRungFor(int turn)
@@ -1278,8 +1280,8 @@ public partial class Game
     public string RoutLine(Unit e)
     {
         int wild = e.Routed - (BannerNear(e) ? 2 : 1) + (Phase == Phase.EnemyTurn ? 1 : 0);
-        if (LastOne(e)) return wild <= 0 ? "THE LAST ONE — it does not run, it comes for you" : "THE LAST ONE — BROKEN and wild, but it does not run: it comes for you";
-        return wild <= 0 ? "BROKEN — rallies now: next turn it fights again" : $"BROKEN — runs but still attacks, wild, for {(wild == 1 ? "1 turn" : $"{wild} turns")}. Then it fights again";
+        if (LastOne(e)) return wild <= 0 ? "THE LAST ONE — it does not run, it comes for you" : "THE LAST ONE — it shoots wild, but it does not run: it comes for you";
+        return wild <= 0 ? "FLEES — but no longer: next turn it fights again" : $"FLEES — and still shoots, wild, for {(wild == 1 ? "1 turn" : $"{wild} turns")}. Then it fights again";
     }
 
     /// SIGNAL W8 (harness/showcase only): seed a pod's spawn-strength snapshot so controlled scenes
@@ -2595,11 +2597,11 @@ public partial class Game
     public string SecondaryName => Secondary switch
     {
         SecondaryKind.NoLosses  => "NO LOSSES",
-        SecondaryKind.Swift     => $"SWIFT (<={SwiftTurns} turns)",
-        SecondaryKind.CleanSweep => "CLEAN SWEEP",
-        SecondaryKind.Ghost      => $"GHOST (hidden thru turn {GhostTurns})",
-        SecondaryKind.Demolition => $"DEMOLITION (cover or barrels, {DemoRequired})",
-        SecondaryKind.Bounty     => $"BOUNTY: {BountyName}",
+        SecondaryKind.Swift     => $"WIN BY TURN {SwiftTurns}",
+        SecondaryKind.CleanSweep => "KILL THEM ALL",
+        SecondaryKind.Ghost      => $"GHOST (hidden to the end of turn {GhostTurns})",
+        SecondaryKind.Demolition => $"BREAK COVER OR BARRELS ({DemoRequired})",
+        SecondaryKind.Bounty     => $"KILL {Bare(BountyName)}",
         _ => "",
     };
 
@@ -2625,11 +2627,11 @@ public partial class Game
     public string SecondaryHud => Secondary switch
     {
         SecondaryKind.NoLosses  => "BONUS  NO LOSSES",
-        SecondaryKind.Swift     => $"BONUS  SWIFT {_turnCount}/{SwiftTurns}",
-        SecondaryKind.CleanSweep => "BONUS  CLEAN SWEEP" + FoesLeftTag,
+        SecondaryKind.Swift     => $"BONUS  WIN BY TURN {SwiftTurns} (NOW {_turnCount})",
+        SecondaryKind.CleanSweep => "BONUS  KILL THEM ALL" + FoesLeftTag,
         SecondaryKind.Ghost      => "BONUS  GHOST" + (SecondaryState != BonusState.Pending ? "" : _turnCount < GhostTurns ? $": STAY HIDDEN TO THE END OF TURN {GhostTurns}" : ": STAY HIDDEN THIS TURN"),
         SecondaryKind.Demolition => $"BONUS  BREAK COVER OR BARRELS {Math.Min(DemoProgress, DemoRequired)}/{DemoRequired}",
-        SecondaryKind.Bounty     => $"BONUS  BOUNTY {BountyName}",
+        SecondaryKind.Bounty     => $"BONUS  KILL {Bare(BountyName)}",
         _ => "",
     };
 
@@ -2657,7 +2659,7 @@ public partial class Game
         SecondaryKind.CleanSweep => "Have every hostile dead when the mission ends.",
         SecondaryKind.Ghost      => $"Stay concealed to the end of turn {GhostTurns}: no attack, nobody found.",
         SecondaryKind.Demolition => $"Destroy {DemoRequired} pieces of cover or barrels. What counts: a barrel you set off and what it breaks, cover shot to pieces by a machine gun or by a shotgun up close, a BREACH. A frag does not count.",
-        SecondaryKind.Bounty     => $"Kill {BountyName}. Anybody may do it, and the rest may live.",
+        SecondaryKind.Bounty     => $"Kill {BountyName}. It is marked BONUS once it is seen. The rest may live.",
         _ => "",
     } + $" Pays +{SecondaryIntel} intel" + (SecondaryState switch { BonusState.Earned => ". EARNED: paid when the mission is won.", BonusState.Lost => ". LOST for this mission.", _ => " when the mission is won." });
 
@@ -3723,9 +3725,9 @@ public partial class Game
         // FUL-1 PROC: a rout started with the extended TERROR duration applied (RoutDurationFor)
         if (HasBoon(Boon.Terror)) Stats.RecordProc("TRR");
         var ldr = mates.FirstOrDefault(m => m.Active) ?? mates[0];
-        Fx.PopText(ldr.Pos + new Vector2(0, -34), "BROKEN", Pal.Good, 20f);
+        Fx.PopText(ldr.Pos + new Vector2(0, -34), LastOne(ldr) ? "SHAKEN" : "FLEES", Pal.Good, 20f);
         Fx.Flash(ldr.Pos, Pal.Good, 26f, 0.2f, 0.5f);
-        ShowBanner(LastOne(ldr) ? "THE LAST ONE COMES FOR YOU" : "GROUP ROUTED", false);
+        ShowBanner(LastOne(ldr) ? "THE LAST ONE COMES FOR YOU" : "THE GROUP FLEES", false);
         // C1 VOICE: whoever is standing closest to the break calls it. Once per mission.
         Bark(Voice.Beat.PodRout, NearestSoldierTo(ldr));
     }
@@ -7344,9 +7346,7 @@ public partial class Game
     {
         if (!PressureClockObjective()) { Pressure = 0; Combat.PressureAim = 0; return; }
         int rung = PressureRungFor(PressureTurn);
-        // scale the aim bias up a touch with Heat so the clock keeps teeth on harder rungs
-        int heatBump = !Heat.On && _run != null && _run.HeatLevel >= 4 ? 1 : 0;      // no card ever named it
-        Combat.PressureAim = rung * (PressureAimPerRung + heatBump);
+        Combat.PressureAim = rung * PressurePerRung;
         if (rung > Pressure)
         {
             // telegraphed escalation -- the player sees it coming and can choose to advance
@@ -7358,9 +7358,10 @@ public partial class Game
             // Audio.CueMap documents that event as "more of them arrive / THE PRESSURE CLOCK TICKS
             // UP / artillery is coming", so it is the escalation alarm, not a spawn announcement.
             ShowBanner(rung >= PressureMax
-                           ? (ClockMayReinforce ? "ENEMY REINFORCEMENTS - MAX PRESSURE" : "ENEMY PRESSURE - MAXIMUM")
+                           ? "PRESSURE AT ITS HIGHEST"
                            : "PRESSURE RISING",
                        false, Audio.CueFor(Audio.GameEvent.Reinforce));
+            BannerSub = $"this is taking long: every hostile now aims +{Combat.PressureAim} better" + (rung >= 2 && rung > _pressureWaves && ClockMayReinforce ? ", and more of them come" : "");
         }
         Pressure = rung;
         Stats.RecordPressure(rung);   // C3: harness-only high-water mark of the anti-turtle rung

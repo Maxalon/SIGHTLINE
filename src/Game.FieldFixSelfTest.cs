@@ -200,7 +200,7 @@ public partial class Game
 
             // (D) whole enemy turns under the scan layer: every per-unit label is over someone shown
             var labels = new HashSet<string> { "!", "ALERT", "OVERWATCH", "RELOADING", "HUNKERED", "CHARGING STRIKE", "HEARD THE GUNS",
-                                               "MEDIC", "FRAG OUT", "BRACED", "PINNED", "ENRAGED", "BREACH", "BROKEN", "HELD BY BANNER" };
+                                               "MEDIC", "FRAG OUT", "BRACED", "PINNED", "ENRAGED", "BREACH", "FLEES", "SHAKEN", "HELD BY BANNER" };
             BoardCurve = true;
             for (int run = 0; run < 4; run++)
             {

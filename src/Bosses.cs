@@ -58,7 +58,7 @@ public static class Bosses
     }
     /// The least a hit of `a` for `raw` leaves after the target's armor.
     public static int Least(Unit a, int raw, bool graze = false) => Floor > 0 && Is(a) ? Whole && !graze ? Floor : Math.Max(1, Math.Min(raw, Floor)) : 1;
-    static string Hits => Whole ? $"its hits do at least {Floor} (a graze less), whatever you wear" : $"armor cannot take its hits below {Floor}";
+    static string Hits => $"armor cannot cut its hits below {Floor}";
     /// What a mid-boss does and what answers it, in one line: for its arrival (Game.Arrival.cs) and the head of its card. Nothing here that RECRUIT leaves out.
     public static string Meets(Unit u) =>
         u.HasSiege ? "shells marked tiles: step off them, or kill it before they land"
@@ -70,11 +70,11 @@ public static class Bosses
     static string Head(Unit u) => OwnCard(u) && u.Alive && u.ChargeTurns == 0 && !(Holds(u) && !u.HasSiege && !u.HasShieldArc) && Meets(u) is var s ? char.ToUpperInvariant(s[0]) + s[1..] + ". " : "";
     /// What it is, for the card under the pointer. Null for everybody else.
     public static string Line(Unit u, bool opens = false, bool warded = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : warded && !u.HasSiege && !u.HasShieldArc ? "" : Head(u)) + Known(u, opens) is { Length: > 0 } says ? says : null;
-    static string Known(Unit u, bool opens) => Holds(u) ? $"Pin or daze it first, or {(u.Stands ? "" : $"at {Mark(u)} HP ")}it shoots back{(opens && u.HasSiege && u.ChargeTurns == 0 ? " and calls a strike on the shooter" : opens && u.HasShieldArc ? " and turns its shield to the shooter" : "")}. {(u.Stands ? "" : $"It rages there, and no hit takes it below {Mark(u)} HP until it has fired. ")}" + Plain(u) : Plain(u);
+    static string Known(Unit u, bool opens) => Holds(u) ? $"Pin or daze it first, or {(u.Stands ? "" : $"at {Mark(u)} HP ")}it shoots back{(opens && u.HasSiege && u.ChargeTurns == 0 ? " and calls a strike on you" : opens && u.HasShieldArc ? " and turns its shield to you" : "")}. {(u.Stands ? "" : $"That hit stops there, and it rages. ")}" + Plain(u) : Plain(u);
     static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
     {
-        (true, true) => $"It never breaks; {Hits}",
-        (true, false) => "It never breaks",
+        (true, true) => $"Never flees; {Hits}.",
+        (true, false) => "Never flees.",
         (false, true) => Hits,
         _ => null,
     };

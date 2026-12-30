@@ -156,7 +156,7 @@ public partial class Game
     {
         Pressure = PressureMax;
         Combat.PressureAim = PressureMax * PressureAimPerRung;
-        ShowBanner("ENEMY REINFORCEMENTS - MAX PRESSURE", false, Audio.CueFor(Audio.GameEvent.Reinforce));
+        ShowBanner("PRESSURE AT ITS HIGHEST", false, Audio.CueFor(Audio.GameEvent.Reinforce));
     }
 
     /// FUL-4 harness hook (screenshot only; pair with SIGHTLINE_OBJ=defend): stage the wave-edge

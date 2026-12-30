@@ -84,7 +84,7 @@ public static class Codex
         ("WRAITH",  "STRIKER",   "Fast flanker that slips past overwatch and strikes your soldiers' exposed side. Body-block it or focus it."),
         ("HAZE",    "SCREENER",  "Back-line zoner — drops smoke on your firing lane to blind your shots. Reposition through the cloud, or kill it before it screens."),
         // SIGNAL W8 — morale contested: the banner anchor + the objective keeper.
-        ("SIGNIFER", "WARBRINGER", "Standard-bearer — groups near its banner cannot rout and rally faster. Kill the banner to break their nerve."),
+        ("SIGNIFER", "WARBRINGER", "Standard-bearer — groups near its banner do not flee, or rally faster. Kill the banner first."),
         ("SEXTON",  "CUSTODIAN",  "Objective keeper — walks to the terminal or a blown charge and undoes one step of your progress each turn. Screen it out or shoot it first."),
         // FUL-8 — movement contested: the Wardens lane-holder (the enemy-side mirror of BRACE [B]).
         ("SARISSA", "PIKEMAN",   "Lane-holder — plants a braced cone over a movement lane and STAGGERS the first soldier through: reduced damage, but your action is denied. It is your own BRACE talent. Break its watch, go around the cone, or feed it a cheap step first."),
@@ -281,8 +281,8 @@ public static class Codex
             $"OVERWATCH fires on the first mover in sight, at -10 aim. Press it twice to watch all round, or click a tile to " +
             $"watch only that way: a 90-degree lane at +{Combat.FocusOwAim} aim, blind outside it. A soldier with the BRACE talent " +
             "interrupts: a hit STAGGERS the mover - its actions this turn are denied - for half damage and no crit.");
-        Add("GROUP MORALE", "ROUT",
-            $"Cut a group to half its first strength and the survivors BREAK: for {Game.RoutDuration} turns they flee, " +
+        Add("GROUP MORALE", "FLEES",
+            $"Cut a group to half its first strength and the survivors flee for {Game.RoutDuration} turns, " +
             "drop overwatch and shoot wild, then rally. Finishing one group beats winging two. In a tower where killing is the task the last one left does not flee: it comes for you." + (Bosses.Nerve ? " A named boss never breaks." : ""));
         Add("PRESSURE", "CLOCK",
             $"On camp-friendly objectives (Eliminate / Hack / Decapitate) turtling is taxed: {Game.PressureGrace} grace turns (in a tower one more for every floor above the ground), " +
@@ -528,8 +528,8 @@ public static class Codex
         // squad stealth) — plain CodexEntry rows, NOT enum members (StatusKind is persisted by
         // ordinal and stays append-only). Every banner/pop-text word a fight can stamp on a unit
         // is now findable here. Magnitudes are the real constants.
-        e.Add(new CodexEntry { Title = "ROUTED", Code = "MORALE",
-            Desc = $"Its group broke at half strength — in a group of 3 the first kill sets the survivors WAVERING and the second breaks them: flees toward its own edge, drops overwatch and shoots wild for {Game.RoutDuration} turns, then rallies." });
+        e.Add(new CodexEntry { Title = "FLEES", Code = "MORALE",
+            Desc = $"Its group broke at half strength — in a group of 3 the first kill sets the survivors WAVERING and the second makes them flee: runs toward its own edge, drops overwatch and shoots wild for {Game.RoutDuration} turns, then rallies." });
         // FUL-6: linked activation is a coded battlefield state the player must be able to look up.
         e.Add(new CodexEntry { Title = "LINKED ALERTS", Code = "HEARD THE GUNS",
             Desc = $"Gunfire carries: waking a group alerts the nearest sleeping group within earshot ({Game.LinkRange} tiles, missions 3+); it arrives one turn later, without the ambush scatter. You always get the warning. Counters: kill the woken group inside the warning turn and set a line (BRACE/overwatch/frag) for the second; pre-frag the second group (it lands clumped); or open the fight from a lane where no second group sits within earshot." });
@@ -584,7 +584,7 @@ public static class Codex
         Objective.Sabotage   => "Plant demolition charges on all three sites (goes loud)." + TaskWayOut,
         Objective.Rescue     => (Game.FailForward ? $"Step beside the caged captive to free it{AssetNoise}, then escort it to extraction. If it dies the mission fails: no pay, no doctrine. A second lost mission ends the run." : $"Step beside the caged captive to free it{AssetNoise}, then escort it to extraction.") + (Game.FieldClear > 1 && Game.ExtractionModel ? " On a big board, with the captive free and no hostile left, the mission is won at once." : ""),
         Objective.Defend     => "Hold out for a set number of turns as reinforcement waves spawn.",
-        Objective.Decapitate => "Find the high-value target and kill it. It is marked once a soldier sees it; kill its bodyguards first.",
+        Objective.Decapitate => "Find the target and kill it. It is marked once a soldier sees it; kill its bodyguards first.",
         Objective.Steal      => $"Stand on or beside the drive and GRAB it [H]{AssetNoise}: walking over it is not enough. Carry it out through the extraction - PASS it [H] if you must." + (Game.FieldClear > 0 && Game.ExtractionModel ? " With the drive in hand and no hostile left, the mission is won at once." : ""),
         _ => "",
     };
@@ -729,7 +729,7 @@ public static class Codex
 
         // W11: the STATUS tab documents the out-of-enum battlefield states too.
         var statusRows = StatusEntries();
-        foreach (var want in new[] { "ROUTED", "STAGGERED", "SUPPRESSED", "PINNED", "MARKED", "CONCEALED",
+        foreach (var want in new[] { "FLEES", "STAGGERED", "SUPPRESSED", "PINNED", "MARKED", "CONCEALED",
                                      "LINKED ALERTS",     // FUL-6: the heard-the-guns telegraph row
                                      "DOWN (BLEEDING OUT)" })   // FUL-7: the bleed-out window + rescue kit
             if (!statusRows.Exists(r => r.Title == want && !string.IsNullOrWhiteSpace(r.Desc)))

@@ -87,7 +87,7 @@ public partial class Game
             // (E) the card says it
             {
                 Scene(); var boss = Man("ELITE", 8, 5, Team.Enemy, 30, WeaponKind.Lmg); string says = g.BodyLine(boss) ?? "";
-                Is(says.Contains("never breaks") && says.Contains($"at least {Bosses.Floor}"), "E:the card says '" + says + "'"); Is(g.BodyLine(Man("GRUNT", 9, 5, Team.Enemy, 6)) == null, "E:a grunt's card");
+                Is(says.Contains("Never flees") && says.Contains($"below {Bosses.Floor}"), "E:the card says '" + says + "'"); Is(g.BodyLine(Man("GRUNT", 9, 5, Team.Enemy, 6)) == null, "E:a grunt's card");
             }
             // (F) the mid-boss the map and the briefing name is the one on the board, and none is there unnamed
             {

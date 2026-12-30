@@ -443,7 +443,7 @@ public static partial class View3D
         // in the order of what the next decision needs: what shoots back, what it cannot do, what it hides behind
         void Tag(string s, Color c, bool urgent = false) => AskTag(urgent ? Say.Urgent : Say.State, u, b, s, c);
         bool foe = u.Team == Team.Enemy;
-        if (u.OnOverwatch) Tag((u.OwBrace ? "BRC" : "OW") + (u.ExtraReacts > 0 ? $" x{Math.Min(u.Ammo, 1 + u.ExtraReacts)}" : ""), foe ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent, urgent: true);
+        if (u.OnOverwatch) Tag((u.OwBrace ? "BRACE" : "OW") + (u.ExtraReacts > 0 ? $" x{Math.Min(u.Ammo, 1 + u.ExtraReacts)}" : ""), foe ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent, urgent: true);
         if (!foe && g.LockedOn(u)) Tag("LOCKED ON", Pal.Foe, true);
         // pointed at: what it is doing. The shot card has no room for it, and it covers the one that says so
         if (foe && Pointed(u) && u.Routed <= 0 && DoingTag(g, u) is { } doing) Tag(doing, u.Active ? Pal.Suspect : Pal.Txt);
@@ -454,13 +454,13 @@ public static partial class View3D
         if (foe)
         {
             if (g.ItsGuard(u)) Tag("ITS GUARD", Pal.Suspect);
-            if (u.Routed > 0) Tag("ROUT", Pal.Good);
+            if (u.Routed > 0) Tag(g.LastOne(u) ? "SHAKEN" : "FLEES", Pal.Good);
             else if (g.PodWavering(u)) Tag("WAVERS", Pal.Suspect);      // one kill from breaking
             if (u.IsHvtGuard && g.HasHvt && g.Hvt.HvtGuarded) Tag("GUARD", Pal.VipGold);
             if (u.Suppress > 0) Tag("SUPP", Pal.Good);
         }
         if (u.DugIn) Tag("DUG IN", Pal.Good); else if (u.Hunkered) Tag("HUNKER", foe ? Pal.Foe : Pal.Good);
-        if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
+        if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLITZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
         if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);
         if (g.AtLedge(u.X, u.Y)) Tag("LEDGE", Pal.Suspect, true);
         if (!u.Downed && FloorTag(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
@@ -469,6 +469,7 @@ public static partial class View3D
         if (foe && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)
             AskOver(Say.Urgent, u, b, u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), Pal.Elite);
         if (g.HasHvt && u == g.Hvt) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
+        if (g.Secondary == SecondaryKind.Bounty && u == g.BountyTarget) AskOver(Say.Urgent, u, b, "BONUS", Pal.VipGold);
         if (g.HasLoot && u == g.Carrier) AskOver(Say.Urgent, u, b, "DRIVE", Pal.VipGold);
         if (u.IsVip) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? Pointed(u) ? g.CageWord : g.AssetLoud && g.SquadConcealed ? "CAPTIVE: FREEING IS LOUD" : "CAPTIVE" : g.VipWaits ? "WAITS HERE" : u.Name == "CAPTIVE" ? Game.LeashHold ? "FOLLOWS" : "FREED" : "VIP", Pal.VipGold);
     }
