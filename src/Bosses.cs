@@ -6,6 +6,7 @@ namespace Sightline;
 ///   Nerve   it never breaks. Its pod may, and it fights on.
 ///   Hold    a mid-boss that has not fired a shot yet: what would take it to half its HP or below stops there. It rages at that moment and shoots back at
 ///           whoever did it (Game.BossHold.cs), so it happens once. The finale's boss has its ward for that.
+///   Stands  in missions 8 and 9 of act 1, above RECRUIT, it holds there fired or not, behind a ward for a round, and two of its group step out (Game.MidStand.cs).
 ///   Opens   and it answers as what it is: a WARDEN calls a strike on them, a BULWARK turns its shield. A WARDEN's first strike goes at a single soldier as well. Not on RECRUIT.
 ///   Hunt    it always learns who shot it (Game.ShotAt), and on the way to another floor it does not dig in behind the first full cover (Ai.FloorMarch).
 ///   Floor   a hit of its gun, frag or strike does at least this much, whatever its target wears: armor, plating and counter-prep stop there.

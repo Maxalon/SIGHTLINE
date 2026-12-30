@@ -61,7 +61,7 @@ public partial class Game
                 if (g.HasSabotage && g.SabotageSites.Select(q => gr.FloorAt(q.x)).Distinct().Count() != 3) Fail($"{at}: two charges on one floor");
                 foreach (var e in g.Enemies) { if (!gr.IsFloor(e.X, e.Y)) Fail($"{at}: {e.Cls} stands in something"); guards++; if (gr.FloorAt(e.X) > 0) above++; held.Add(gr.FloorAt(e.X)); }
                 Storeys.Tower = 0; Storeys.Act2 = false; tick = System.Diagnostics.Stopwatch.GetTimestamp(); var flat = StageBoard(seed * 100 + m + floors * 5000, m, obj, seed % 3 * 4); flatMs += System.Diagnostics.Stopwatch.GetElapsedTime(tick).TotalMilliseconds; Storeys.Act2 = true;
-                if (flat.Enemies.Count != g.Enemies.Count) Fail($"{at}: {g.Enemies.Count} hostiles in the tower, {flat.Enemies.Count} without one");
+                if (flat.Enemies.Count + flat.HeldBack != g.Enemies.Count + g.HeldBack) Fail($"{at}: {g.Enemies.Count + g.HeldBack} hostiles in the tower, {flat.Enemies.Count + flat.HeldBack} without one");
                 Storeys.Tower = floors; g = StageBoard(seed * 100 + m + floors * 5000, m, obj, seed % 3 * 4);      // the flat board took the atlas with it
                 if (seed < 5) TowerRules(g, at, Fail, ref sees, ref falls);
                 if (seed == 0) TowerPicture(g, at, Fail);
