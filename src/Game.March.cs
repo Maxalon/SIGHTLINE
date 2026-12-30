@@ -1080,8 +1080,8 @@ public partial class Game
         }
         if (!ending) return false;
         if (!idle) { EndTurnArmed = true; _lastSig = TurnSig; return false; }
-        // everybody was held back for one who has no action left: the turn is not spent on that without a word. Once a turn; the same key then ends it
-        if (squad && _waitTold != _turnCount && !_orders.Values.Any(o => o.Moved) && _orders.Keys.Any(u => u.CanAct) && _orders.FirstOrDefault(o => o.Key.ActionsLeft == 0 && (o.Key.X, o.Key.Y) != o.Value.Slot).Key is { } spent)
+        // others were held back for one who had no action left to begin with: the turn is not spent on that without a word. Once a turn; the same key then ends it
+        if (squad && _waitTold != _turnCount && _orders.Any(o => o.Key.CanAct && !o.Value.Moved && (o.Key.X, o.Key.Y) != o.Value.Slot) && _orders.FirstOrDefault(o => o.Key.ActionsLeft == 0 && !o.Value.Moved && (o.Key.X, o.Key.Y) != o.Value.Slot).Key is { } spent)
         {
             _waitTold = _turnCount; PauseMarch($"THE SQUAD WAITS FOR {spent.Name}, WHO HAS NO ACTION LEFT. MARCH ON ENDS THE TURN"); return false;
         }

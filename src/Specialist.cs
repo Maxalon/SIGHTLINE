@@ -61,7 +61,7 @@ public static class Specialist
     public static string Name(Tag t) => t.ToString().ToUpperInvariant();
     static string Worth(int level) => $"+{Adds(level)} damage a shot, {level * Armor} less from every hit taken";
     /// Under every offer, so that the count on the card means something. The fine print is in the manual (`Rule`), and a card that is no step says so itself.
-    public static string Short => $"{Need[0]} upgrades of one line, such as KILL or WATCH, make a SPECIALIST: +{Damage} damage a shot, {Armor} less from every hit." + (Need.Length > 1 ? $" {Need[1]} make a MASTER: {(MasterDamage == 2 * Damage ? "twice that" : $"+{MasterDamage}, and {2 * Armor} less")}." : "");
+    public static string Short => $"{Need[0]} of one line, such as KILL: SPECIALIST, +{Damage} damage a shot, {Armor} less from every hit." + (Need.Length > 1 ? $" {Need[1]}: MASTER, {(MasterDamage == 2 * Damage ? "twice that" : $"+{MasterDamage}, and {2 * Armor} less")}." : "");
     /// Nobody has a piece of anything yet: then the count means nothing, and the first doctrine is chosen for what it does.
     public static bool Begun(Run run) => On && run.Squad.Any(u => u.Alive && !u.IsVip && u.Ups.Count > 0);
     public static string Rule => $"Every upgrade belongs to a line, such as KILL, ARMOR or WATCH. A soldier with {Need[0]} of one line is a SPECIALIST: {Worth(1)}."

@@ -3757,8 +3757,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // ---- two-column dossier: SURVIVING SQUAD (+ MVP) | KIA MEMORIAL ------------------
         int dy = sy + 100;
         int colGap = 28;
-        int colW = (totalW - colGap) / 2;
-        int lx = sx0, rx = sx0 + colW + colGap;
+        int wide = Math.Max(totalW, 4 * slabW + 3 * gap), colW = (wide - colGap) / 2;       // the drill has two slabs, and its names need the room all the same
+        int lx = W / 2 - wide / 2, rx = lx + colW + colGap;
         float rosterIn = PanelAnim("endRoster", 0.45f, 0.55f);
         float kiaIn = PanelAnim("endKia", 0.45f, 0.7f);
 

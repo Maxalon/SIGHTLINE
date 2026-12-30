@@ -130,7 +130,7 @@ public partial class Game
                     float ui = Cfg.UiScale; try { Cfg.UiScale = 1.2f; Must(Cfg.Measure(said, Hud.WorksFs, 1f).X <= 233, $"'{said}' is too wide for the card at 120%"); } finally { Cfg.UiScale = ui; }
                 }
             Must(Specialist.Rule.Contains("Only the best line counts"), "nobody is told that a second line adds nothing");
-            Must(Specialist.Short.Contains("SPECIALIST") && Specialist.Short.Contains("MASTER") && Specialist.Short.Length < 150, $"under every offer {Specialist.Short.Length} letters: '{Specialist.Short}'");
+            Must(Specialist.Short.Contains("SPECIALIST") && Specialist.Short.Contains("MASTER") && Specialist.Short.Length < 108, $"under every offer {Specialist.Short.Length} letters: '{Specialist.Short}'");
 
             // ---- (E) FORTIFIED and RAPID DEPLOY: never offered, still owned ----
             var r2 = new Run { AtBarracks = true }; r2.GenerateMap(10); bool seen = false;
