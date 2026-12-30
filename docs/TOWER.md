@@ -759,6 +759,10 @@ in missions 3 to 5 at heat 0: all of it stood at the last charge, 67% of the tur
 Whole act 2 runs, paired, 300 each, usual bot: heat 0 80.7 to 81.7% (+1.0 ±2.4), heat 4 49.0 to 49.3% (+0.3 ±0.7). **Tried and weaker** (slots 1025000 to 1025079, n 202; walking the lobby 3.3 quiet turns there, from 5.2): one at the middle charge 4.3, one at each charge 3.4.
 Not done: let the charges decide. A field is clear when nobody is left to meet, so every turn it adds is a walk.
 
+**The other tasks do not need it** (2026-12-30). None of them ever has a single pod: 0 of 425 HACK, 410 STEAL and 861 RESCUE in 640 act 2 campaigns at heat 0 and 4, and 0 of 2430 staged boards at RECRUIT, heat 0 and 4. There is no EVAC in a tower.
+The marching bot on saved missions 3 to 9, heat 0, slots 1035400 to 1035519, quiet share of the turns in towers with two pods: HACK 13% ±4, RESCUE 12% ±3, SABOTAGE with the rule 36% ±4, STEAL 42% ±6 (3.9 quiet turns of 9.1, n 45).
+STEAL is the quietest, and there a patrol walks the lobby already.
+
 ## 17. A bell on the empty floor, dropped
 
 Built and measured on 2026-12-26, base `8cf5aa78`, not in the game. In a STEAL or a SABOTAGE an ALARM BOX stood on the floor nobody holds, about 12 tiles off the short way. Ringing it
