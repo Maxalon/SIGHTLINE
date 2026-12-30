@@ -108,7 +108,7 @@ public static class MissionState
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir SnapSecond _slot"),
         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
-        (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off _idle Off Out DocLines HoldLines HealLine"),
+        (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off _idle Off Out DocLines HoldLines"),
         (typeof(Gear), "table or lever", "All Slots"),
         (typeof(Synergy), "table or lever", "All Lead"),
         (typeof(Specialist), "lever or table", "On Half Need Damage Armor MasterDamage Title _spread"),

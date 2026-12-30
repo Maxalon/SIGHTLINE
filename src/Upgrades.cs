@@ -204,7 +204,7 @@ public static class Upgrades
             Mods: new[] { Q(Stat.Armor, 1) }),
         new(UpId.Grenadier, UpKind.Doctrine, "GRN", "GRENADIER", "A kill gives the killer their frag back (once a turn)", Tag.Blast | Tag.Kill,
             Hook: Hook.Kill, On: Game.UpGrenadier),
-        new(UpId.Scavenger, UpKind.Doctrine, "SCV", "SCAVENGER", "A kill heals the killer +2 HP", Tag.Heal,
+        new(UpId.Scavenger, UpKind.Doctrine, "SCV", "SCAVENGER", "A kill heals the killer +2 HP", Tag.Heal | Tag.Armor,
             Hook: Hook.Kill, On: Game.UpScavenger),
         new(UpId.Adrenaline, UpKind.Doctrine, "ADR", "ADRENALINE", "A kill grants the killer +1 action (once/turn)", Tag.Kill | Tag.Move,
             Hook: Hook.Kill, On: Game.UpAdrenaline),
@@ -324,20 +324,18 @@ public static class Upgrades
 
     // ---- which line a row belongs to ----
     // KILL had six doctrines and was the one line worth building. Two levers, one restore flag each (Program.cs):
-    //   DOCLINES   a doctrine belongs to the line it helps: what heals is HEAL, what protects is ARMOR, what breaks a foe is PIN, what bleeds a mover is WATCH, what gives a step is MOVE
+    //   DOCLINES   a doctrine belongs to the line it helps: what heals or protects is ARMOR, what breaks a foe is PIN, what bleeds a mover is WATCH, what gives a step is MOVE
     //   HOLDLINES  a gun that pins or that fires better from where it stands is WATCH too, so that line has something to do on the squad's own turn
     public static bool DocLines = true;       // set with SetLines, never alone
     public static bool HoldLines = true;
-    public static bool HealLine = true;       // SCAVENGER is HEAL only (SIGHTLINE_SCAVLINE=0: ARMOR too)
     static readonly (UpId Id, Tag Was)[] _docWas = { (UpId.Scavenger, Tag.Kill | Tag.Heal), (UpId.Terror, Tag.Kill), (UpId.Venom, Tag.Bleed), (UpId.Pyromaniacs, Tag.Burn), (UpId.Adrenaline, Tag.Kill), (UpId.Ghost, Tag.Stealth) };
     static readonly (UpId Id, Tag Was)[] _holdWas = { (UpId.Bipod, Tag.Still), (UpId.AreaDenial, Tag.Pin), (UpId.LeadStorm, Tag.Pin) };
     static readonly Up[] _shipped = Index();
-    public static void SetLines(bool doc, bool hold, bool heal)
+    public static void SetLines(bool doc, bool hold)
     {
         foreach (var (id, was) in _docWas) SetTags(id, doc ? _shipped[(int)id].Tags : was);
         foreach (var (id, was) in _holdWas) SetTags(id, hold ? _shipped[(int)id].Tags : was);
-        if (doc && !heal) SetTags(UpId.Scavenger, Tag.Heal | Tag.Armor);
-        (DocLines, HoldLines, HealLine) = (doc, hold, heal);
+        (DocLines, HoldLines) = (doc, hold);
     }
     /// Give a row other tags. The table, the count on the soldier and the cards all read the same row.
     public static void SetTags(UpId id, Tag t)
@@ -377,7 +375,7 @@ public static class Upgrades
         }
         return null;
     }
-    public static void ClearOff() { Array.Clear(_off); Off.Clear(); }
+    public static void ClearOff() { Array.Clear(_off); Array.Clear(_idle); Off.Clear(); }
     /// SIGHTLINE_UPIDLE: they do nothing and still count for their line, so that a measurement can tell the piece from the specialist.
     static readonly bool[] _idle = new bool[512];
     public static bool Acts(UpId id) => !_off[(int)id] && !_idle[(int)id];

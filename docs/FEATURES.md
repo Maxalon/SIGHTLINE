@@ -623,14 +623,13 @@ seeds (mix of WIN/LOSE, no exceptions):
   a soldier a SPECIALIST (+2 damage a shot, 1 less damage a hit), seven a MASTER (twice that). Perks, fork, abilities, mods and rig count, the
   two pockets do not; doctrines count for everyone who has something of their line, but make up at most half of it (one for each piece of the
   soldier's own; `SIGHTLINE_LINEHALF=0` = all of them). The offer cards count it (`KILL 3/4`, green on the card that
-  makes one), so do the debrief row, the dossier, the loadout tip, the aim card and the manual. KILL has four doctrines, WATCH five and ARMOR one (it was six, four and none): what protects counts for
+  makes one), so do the debrief row, the dossier, the loadout tip, the aim card and the manual. KILL has four doctrines, WATCH five and ARMOR two (it was six, four and none): what heals or protects counts for
   ARMOR, what bleeds a mover for WATCH, TERROR for PIN (`SIGHTLINE_DOCLINES=0` = the table before); BIPOD, AREA DENIAL and LEAD STORM count for
   WATCH too (`SIGHTLINE_HOLDLINES=0`). A MASTER at six pieces: `SIGHTLINE_SPECIALIST=4,6:2:1`. Off: `=0`; test
   `SIGHTLINE_SPECIALISTTEST`; who is what on a batch: `SIGHTLINE_LINETELE=1`; pictures `SIGHTLINE_SYNSHOT=perk:line|boon:line|perk:half|boon:half|perk:hold|boon:hold|fork:hold|line`.
 - **Armor has a limit:** a soldier's armor takes at most 3 off a hit, all sources together (crit padding, DIG IN and counter-prep come on top).
   Off: `SIGHTLINE_ARMORCAP=99`.
-- **SCAVENGER counts for HEAL only**, no longer for ARMOR too (`SIGHTLINE_SCAVLINE=0`): it healed and made the ARMOR specialist with one pick. What armor keeps off, mission by mission:
-  `SIGHTLINE_ARMORTELE=1` with `SIGHTLINE_LINETELE=1`; pieces that count for their line and do nothing: `SIGHTLINE_UPIDLE=JUG,ANC,...`.
+- **What armor keeps off,** mission by mission: `SIGHTLINE_ARMORTELE=1` with `SIGHTLINE_LINETELE=1`. Pieces that count for their line and do nothing: `SIGHTLINE_UPIDLE=JUG,ANC,...`.
 - **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them. Back: `SIGHTLINE_GIFTS=1`.
 - **The campaign's shape:** missions 3 to 6 field a quarter fewer hostiles, and from mission 7 every hostile has more HP (+5, +7, +9, +12;
   the briefing says so, "HARDENED"). Campaign only, same on every heat. Off: `SIGHTLINE_LATE=0`; other values `=percent:hp,hp,hp,hp`. Act 2 adds 1, 1, 2, 2 less (`SIGHTLINE_ACT2LATE=0`: as much as act 1).
