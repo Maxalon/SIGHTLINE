@@ -22678,3 +22678,19 @@ Mended on the way: "FIELD CLEARED" was added after the save, so CONTINUE lost it
 
 REPORTTEST; stages `terms`, `terms4`, `SIGHTLINE_DEBRIEFSHOT=file:<save>`. Five tests ask for the new words. Left: the roster's SHARP, LONG, TOUGH, FAST and the tags OW, SUPP, R&G; BULWARK's card is still five or six lines. "As the mission ended" means the same turn, not the last blow.
 Not looked at: the banner of a pressure rise, FLEES over a hostile, the finale's sentences; briefings and the pressure card at 120% text.
+
+## DOES ONE SOLDIER DO ALL THE KILLING? (2026-12-30)
+
+No, and nothing was changed. The third newcomer said one sharpshooter killed nearly everything. Their own save at mission 7 says HALO 6, NOX 5, BISHOP 4, VEGA 4, KRESS 3, SLATE 1; for the bosses it is true (25 of 34 HP of one, the last one alone).
+Bots, whole campaigns, 16 arms (KILL, WATCH, ARMOR, focus, random, and one that favours its sharpshooter), slots 1077000 and up. The bars were set first: act if one soldier does half the damage in more than 25% of runs AND the others idle in more than 35% of their turns.
+
+| missions 7 to 9 | heat 0 | RECRUIT | heat 4 |
+|---|---|---|---|
+| top soldier's share of the damage, by arm | 34-36% | 33-36% | 33-36% |
+| second soldier | 21-23% | 22-23% | 22-23% |
+| runs where one does half or more | 6.7 +-1.6% (n 952) | 5.5 +-1.9% (n 544) | 6.7 +-2.2% (n 481) |
+
+The favourite reaches 7.9 +-2.5%. Staged with clear sight, a fed sharpshooter fells a whole mission 9 group in one turn 43% of the time, then has an empty clip and a PIERCE that rests three turns: an opening, not a mission.
+**The second bar was crossed, and it is another complaint:** with a hostile in front, the others only move or do nothing in 32 to 40% of their turns, the top soldier too (24 to 32%). Worst in missions 4 to 6 (47% at heat 0) and act 2's finale (66%).
+Limits: bots do not march, rarely hide and hold nobody back; a person may lean on one soldier more. On RECRUIT a mid-boss of missions 7 to 9 dies in the turn it is first hit in 46 to 52% of planned runs (3 to 6% at heat 0), because the stand is off there on purpose.
+Tools: `SIGHTLINE_KILLTELE=1` prints `KSQD` (work per soldier) and `KBOSS` (who hurt a boss) as well; `SIGHTLINE_BOTFEED=SHARPSHOOTER` is the bot with a favourite.

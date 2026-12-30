@@ -299,6 +299,7 @@ public static class Program
         string planAs = Environment.GetEnvironmentVariable("SIGHTLINE_BOTPLAN"), planBad = null;
         if (planAs?.StartsWith("LINE:") == true) { if (!Enum.TryParse(planAs[5..], true, out Game.PlanLine) || Game.PlanLine == Tag.None) planBad = $"SIGHTLINE_BOTPLAN: '{planAs}' names no line"; }
         else Game.Plan.AddRange(Upgrades.Read(planAs, out planBad));
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFEED") is { Length: > 0 } feed) { if (Tags.OfClass(feed) == Tag.None) planBad ??= $"SIGHTLINE_BOTFEED: '{feed}' is no class"; Game.BotFeed = feed; }
         var outRows = Upgrades.Read(Environment.GetEnvironmentVariable("SIGHTLINE_OUT"), out string outBad); Upgrades.Out.UnionWith(outRows);
         if ((planBad ?? outBad) != null) RefuseBatch(planBad ?? outBad);
         foreach (var w in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRANDOM") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))

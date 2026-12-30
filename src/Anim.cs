@@ -461,7 +461,7 @@ public class ShotAnim : Anim
         if (Res.Hit)
         {
             _impact = D.Pos;
-            Res.Damage = g.WardHolds(D, Res.Damage); D.Hp -= Res.Damage; bool shut = Res.Damage == 0 && g.Warded(D);      // it says WARDED itself
+            Res.Damage = g.WardHolds(D, Res.Damage); D.Hp -= Res.Damage; g.KtTook(A, D, Res.Damage, this); bool shut = Res.Damage == 0 && g.Warded(D);      // it says WARDED itself
             g.XpTouch(A, D);
 
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
@@ -808,7 +808,7 @@ public class GrenadeAnim : Anim
             // (losing a soldier/VIP from full to one frag); enemies are not protected.
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);
             BossTele.Blast(Thrower, u, dmg); ArmorTele.Hit("blast", Thrower, u, raw, dmg);
-            dmg = g.WardHolds(u, dmg); u.Hp -= dmg;
+            dmg = g.WardHolds(u, dmg); u.Hp -= dmg; g.KtTook(Thrower, u, dmg);
             g.XpTouch(Thrower, u);
             u.Flash = 1f;
             u.FlinchAnim = 1f;       // the blast rocks them (Renderer hit-flinch); decays in Game.Update

@@ -641,7 +641,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   it was seen or heard, and come. A banner says so as the squad's turn begins, and they set out only when that turn ends (`SIGHTLINE_RALLYWARN=0`: told and acting in one turn, the banner after it). `src/Game.Rally.cs`; off `SIGHTLINE_RALLY=0`. Test of both: `SIGHTLINE_RETURNTEST`.
   Per mission on a batch: `SIGHTLINE_AITELE=1`, the FTELE lines (danger, last turn of it, awake, refunds).
 - **Bots that plan:** `SIGHTLINE_BOTBUILD=focus` follows a soldier's longest line (`SIGHTLINE_BOTLINES=0` = the older bot, which weighs shared tags);
-  `SIGHTLINE_BOTPLAN=CODE,CODE` wants named pieces first; `SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop` rolls dice for those choices only;
+  `SIGHTLINE_BOTPLAN=CODE,CODE` wants named pieces first; `SIGHTLINE_BOTFEED=CLASS` lets the best soldier of a class act first and take gear first; `SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop` rolls dice for those choices only;
   `SIGHTLINE_OUT=CODE,CODE` takes rows out of every offer. `SIGHTLINE_POWERHP=12` gives POWERTEST's eight hostiles more HP,
   which a late squad needs to show a difference.
 - **Class signature abilities:** each class has one self-cast signature (key **5**,

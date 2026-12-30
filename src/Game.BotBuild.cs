@@ -90,6 +90,9 @@ public partial class Game
     public static Tag PlanLine;
     static float Planned(UpId id) => PlanLine != Tag.None ? (Upgrades.Of(id) is { Kind: not UpKind.Utility } r && (r.Tags & PlanLine) != 0 ? 1000f : 0f)
         : Plan.IndexOf(id) is var i && i >= 0 ? 1000f - i : 0f;
+    /// SIGHTLINE_BOTFEED=SHARPSHOOTER: a player with a favourite. The best soldier of that class acts first in every turn and gets a mod or a rig before anybody else.
+    public static string BotFeed;
+    bool Fed(Unit u) => BotFeed != null && u.Cls == BotFeed && !(_run?.Squad ?? Players).Any(o => o != u && o.Cls == BotFeed && o.Alive && (o.Xp > u.Xp || o.Xp == u.Xp && string.CompareOrdinal(o.Name, u.Name) < 0));
     /// SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop: these decisions by dice, the rest as the policy says.
     public static readonly HashSet<string> ByDice = new(StringComparer.OrdinalIgnoreCase);
 
