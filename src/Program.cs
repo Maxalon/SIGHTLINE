@@ -678,6 +678,7 @@ public static class Program
         // the pods stand where they stood before 2026-12-25.
         Storeys.LongLadder = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERLADDER") != "0";
         Storeys.Held = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPODS") != "0";
+        Mission.LonePod = Environment.GetEnvironmentVariable("SIGHTLINE_LONEPOD") != "0";
         // SIGHTLINE_TOWERSTART=0: the squad lands across the street.
         Storeys.AtTheCorner = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERSTART") != "0";
         // SIGHTLINE_TOWEREXIT=0: the pad at the far end of the roof, and a captive who measures the way there on the map.

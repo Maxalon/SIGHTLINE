@@ -2422,6 +2422,11 @@ public partial class Game
         if (how == "move") PickUp(q[0], GearSlot.Rig);
         else if (how == "buy") { _shopOfferCache.Add(ModBase + 1); StartPurchase(ModBase + 1); }
         else if (how == "heal") StartPurchase(0);
+        else if (how is "place" or "twice")       // two of the bench wounded, the second worth more; and with the first one treated
+        {
+            foreach (var u in q) (u.Rank, u.Wound, u.Hp) = (3, 0, u.MaxHp); (q[0].Rank, q[0].Wound, q[1].Rank, q[1].Wound) = (2, 2, 5, 2); q[0].Hp = q[1].Hp = 3; while (q.Count < 7) q.Add(Mission.MakeRecruit()); q[6].Rank = 0; q[6].Wound = 1;
+            foreach (var u in q) u.Benched = u.Wound > 0; foreach (var u in _run.Deployed.Skip(_run.NextDeployCap)) u.Benched = true; _run.Intel = 60; if (how == "twice") BuyFor(0, q[0]); StartPurchase(0);
+        }
     }
 
     public void DebugArmory()
@@ -6597,8 +6602,8 @@ public partial class Game
             // HUNKER: a soldier in the open, seen by a live foe, with an action in hand
             pa.X = 12; pa.Y = 2; pa.SyncPos(); pa.ActionsLeft = 2;
             pb.X = 12; pb.Y = 3; pb.SyncPos();
-            tg.Selected = pa; if (Fires("HUNKER")) fails.Add("tipHunkerWithAShot"); pa.FiredThisTurn = true;
-            if (!Fires("HUNKER")) fails.Add("tipUnreachable:HUNKER"); pa.FiredThisTurn = false;
+            tg.Selected = pa; if (Fires("HUNKER")) fails.Add("tipHunkerWithAShot"); pa.Ammo = 0;
+            if (!Fires("HUNKER")) fails.Add("tipUnreachable:HUNKER"); pa.Ammo = pa.Weapon.Clip;
             // GRAPPLE: step an assault with the verb beside a hostile
             pa.Cls = "ASSAULT"; pa.Rank = 1;
             pa.X = 12; pa.Y = 3; pa.SyncPos(); pb.X = 2; pb.Y = 6; pb.SyncPos();

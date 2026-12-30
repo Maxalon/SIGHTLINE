@@ -37,6 +37,16 @@ public partial class Game
         return item switch { 0 => u.Hp < u.MaxHp || u.Wound > 0, 2 => _run.BonusPerkCandidates().Contains(u), _ => false };
     }
 
+    /// What treatment does to who goes, for the row they are chosen from: a place somebody treated a moment ago loses again is paid for twice. Null: nothing.
+    public (string say, bool bad)? TreatSays(Unit u)
+    {
+        if (!WoundRules || !u.Benched || u.Wound == 0) return null;
+        var (goes, gone, next) = _run.IfTreated(u); int cap = _run.NextDeployCap;
+        if (!goes) return ($"Rests all the same: {cap} go, and {cap} others come first", true);
+        bool twice = gone != null && _run.Report.Any(l => l.StartsWith(gone.Name + " field-treated"));
+        return ((gone == null ? "Takes a place in the squad" : $"Takes the place of {gone.Name}{(twice ? ", whom you have just treated" : "")}") + (next == null ? "" : $", but {next.Name} comes first once treated"), twice || next != null);
+    }
+
     /// Pay for a row and give it to `u`. Gear goes into `slot`, and what was there into the stores.
     public bool BuyFor(int item, Unit u, GearSlot slot = GearSlot.ModA)
     {

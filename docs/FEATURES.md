@@ -849,6 +849,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   HUNKER by key or button asks for a second press.
   A click on a soldier with no actions left changes nobody's turn: their card says NO ACTIONS LEFT. END TURN asks about a freed captive only where it does not simply follow. A march onto
   ground nobody has scanned promises "4+ TURNS". In a fight one field tip a turn, none under a strike, but for RELOAD and TEND.
+  A tip card lies where it covers least: hostiles in view, the squad, the charges, the INTEL. A FIELD MEDKIT row says whose place the treated soldier takes, and when it buys no place.
+- **A tower SABOTAGE with one pod** has its quickest hostile walking the lobby and floor 1 instead of standing at the last charge (`SIGHTLINE_LONEPOD=0`, `docs/TOWER.md` 16).
   A boss shot from out of its hearing and sight learns where from (`SIGHTLINE_SHOTTELLS=0`), and one on the way to another floor does not dig in behind
   the first full cover (`SIGHTLINE_FLOORMARCH=0`). `src/Bosses.cs`, BOSSTEST; `SIGHTLINE_BOSSTELE=1` counts what it does.
 - **Morale, visible & contested:** amber WAVERS tag on pods one kill from routing (HELD BY

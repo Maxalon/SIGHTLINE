@@ -205,8 +205,8 @@ public partial class Game
         return next;
     }
 
-    /// Somebody who has not fired yet could fire at a hostile in the picture, with this chance at least.
-    bool AnyShot(int hit, Unit by = null) => Players.Any(p => (by == null || p == by) && p.Alive && !p.IsVip && p.CanAct && !p.FiredThisTurn && Enemies.Any(e => e.Alive && Vision.Shows(e) && CanTarget(p, e) && AsFired(p, () => Combat.ComputeOdds(Grid, p, e)).HitChance >= hit));
+    /// Somebody who has not fired yet (`again`: or who has) could fire at a hostile in the picture, with this chance at least.
+    bool AnyShot(int hit, Unit by = null, bool again = false) => Players.Any(p => (by == null || p == by) && p.Alive && !p.IsVip && p.CanAct && (again || !p.FiredThisTurn) && Enemies.Any(e => e.Alive && Vision.Shows(e) && CanTarget(p, e) && AsFired(p, () => Combat.ComputeOdds(Grid, p, e)).HitChance >= hit));
     /// With a chance worth telling a beginner of.
     bool ShotNow => AnyShot(40);
 
