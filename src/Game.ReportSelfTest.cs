@@ -10,7 +10,7 @@ public partial class Game
 {
     /// SIGHTLINE_REPORTTEST=1: the debrief can be taken in, and nothing is lost on the way to it.
     /// (a) every kind of line that the run writes is on the card or under the pointer, and the card fits with the longest day there is, at every text size.
-    /// (b) a won mission says who ended it, when, and what was not needed; the save has it. (c) a soldier lost has how and when beside the name, and "as the mission ended" when nobody had a turn to notice.
+    /// (b) a won mission says how it ended, when, and what was not needed; the save has it. (c) a soldier lost has how and when beside the name, and "as the mission ended" when nobody had a turn to notice.
     /// (d) with nobody lost the card says so; a lost mission says why. (e) the short words of the barracks row, the pressure and the
     /// target of an older save are explained or renamed. SIGHTLINE_REPORTDIR=<folder of barracks saves> puts all of them through (a).
     public static string ReportSelfTest()
@@ -37,7 +37,7 @@ public partial class Game
             foreach (var u in run.Squad.Take(4)) run.PendingPerks.Add(new PerkOffer { Unit = u }); run.Intel = 71;
             var lines = new (string line, string[] on)[]
             {
-                ("FIELD CLEARED: NOX killed the last hostile in the enemy's turn 9. With nobody left the charges are not needed (1 of 3 set)", new[] { "FIELD CLEARED", "in the enemy's turn 9", "1 of 3" }),
+                ("FIELD CLEARED: no hostile was left in the enemy's turn 9. With nobody left the charges are not needed (1 of 3 set)", new[] { "FIELD CLEARED", "in the enemy's turn 9", "1 of 3" }),
                 ("KIA  ROOK \"SAINT\"  (shot by REAVER in the enemy's turn 9, as the mission ended)", new[] { "ROOK \"SAINT\"", "Shot by REAVER", "as the mission ended" }), ("KIA  MICA  (bled out in turn 6)", new[] { "MICA", "Bled out" }),
                 ("LOST WITH ROOK:  SCOPE, PLATING, SMOKE", new[] { "SCOPE, PLATING, SMOKE" }),
                 ("Recovered 56 intel  (+13 HEAT 3)(+4 STAKES)  (total 71)", new[] { "+68 INTEL", "+13 HEAT 3", "+4 STAKES", "71" }), ("BONUS: SWIFT cleared  (+12 intel)", new[] { "SWIFT", "12" }), ("Bonus missed: GHOST (hidden thru turn 2)", new[] { "GHOST" }),
@@ -68,6 +68,7 @@ public partial class Game
             }
             { var g = New(Objective.Eliminate); Fell(g, g.Players[1]); g._turnCount++; foreach (var e in g.Enemies.ToList()) Fell(g, e); g.EnterBarracks(); Must(Kia(g._run).EndsWith("in turn 5)"), $"(c) lost a turn before the end: '{Kia(g._run)}'"); }
             { var g = New(Objective.Defend); g.EnterBarracks(); Must(g._run.Report[0].StartsWith("GROUND HELD"), $"(b) held: '{g._run.Report[0]}'"); Must(Said(g._run).Contains("NOBODY WAS KILLED"), "(d) nobody lost, and nobody says so"); }
+            foreach (var o in Enum.GetValues<Objective>()) { var g = New(o); if (o == Objective.Decapitate) (g.Hvt = g.Enemies[0]).Alive = false; string why = g.WhyOver(); Must(EndHeads.Any(why.StartsWith) && !why.StartsWith("FIELD"), $"(b) {o}: '{why}'"); }
             { var g = New(Objective.Decapitate); g.Hvt = g.Enemies[0]; g.Hvt.Name = TargetMark + "REAVER"; Fell(g, g.Hvt); g.EnterBarracks(); Must(g._run.Report[0].StartsWith("TARGET KILLED: REAVER"), $"(b) the target: '{g._run.Report[0]}'"); }
             foreach (var old in new[] { "HVT-REAVER", "TARGET REAVER", "REAVER" }) Must(Bare(old) == "REAVER", $"(b) {old} is called {Bare(old)}");
             // ── (e) ──

@@ -3,12 +3,12 @@ using System.Linq;
 namespace Sightline;
 
 // WHY IT IS OVER. A mission that was won while the enemy moved was not understood ("won with 1 of 3 charges set"), and a soldier lost in the same turn
-// was only found in a list. The debrief begins with who ended it and when, and each of the fallen has how and when beside the name.
+// was only found in a list. The debrief begins with how it ended and when, and each of the fallen has how and when beside the name.
 // Both are lines of Run.Report, so they are saved with it; Hud.Report.cs reads them back by their heads.
 public partial class Game
 {
     /// Every line that says why it is over begins with one of these.
-    public static readonly string[] EndHeads = { "FIELD CLEARED", "TARGET KILLED", "GROUND HELD", "EVERYBODY OUT" };
+    public static readonly string[] EndHeads = { "FIELD CLEARED", "TARGET KILLED", "GROUND HELD", "SQUAD OUT", "TASK DONE" };
 
     /// The mark on the name of the one a DECAPITATE is about. A mission saved before it was called that has "HVT-".
     public const string TargetMark = "TARGET ";
@@ -16,14 +16,14 @@ public partial class Game
 
     string WhenNow => (Phase == Phase.EnemyTurn ? "in the enemy's turn " : "in turn ") + _turnCount;
 
-    /// Called at the end of a won mission, while the phase is still the one it ended in.
+    /// Called at the end of a won mission, while the phase is still the one it ended in. Made of what a snapshot holds: a mission loaded after its last blow
+    /// says the same, so nobody is named (the word on the board has just done that).
     string WhyOver()
     {
-        string by = _blow.On is { Team: Team.Enemy } && _blow.By != null ? _blow.By.Name : null;
-        if (Objective == Objective.Decapitate && Hvt is { Alive: false }) return $"TARGET KILLED: {(by != null && _blow.On == Hvt ? $"{by} got {Bare(Hvt.Name)}" : $"{Bare(Hvt.Name)} is dead")} {WhenNow}";
+        if (Objective == Objective.Decapitate && Hvt is { Alive: false }) return $"TARGET KILLED: {Bare(Hvt.Name)} fell {WhenNow}";
         if (AliveEnemies().Count == 0 && Objective != Objective.Defend)
         {
-            string s = $"FIELD CLEARED: {(by != null ? $"{by} killed the last hostile" : "the last hostile fell")} {WhenNow}";
+            string s = $"FIELD CLEARED: no hostile was left {WhenNow}";
             return Objective switch
             {
                 Objective.Steal when AssetMission => s + ", and the drive is yours",
@@ -37,11 +37,13 @@ public partial class Game
         return Objective switch
         {
             Objective.Defend => $"GROUND HELD: {(HoldLive ? $"{HeldRounds} rounds" : $"{DefendTurns} turns")}, as ordered",
-            Objective.Hack => $"EVERYBODY OUT: the hack is done, {WhenNow}",
-            Objective.Sabotage => $"EVERYBODY OUT: the charges are set, {WhenNow}",
-            Objective.Rescue or Objective.Escort => $"EVERYBODY OUT: the captive with them, {WhenNow}",
-            Objective.Steal => $"EVERYBODY OUT: the drive with them, {WhenNow}",
-            _ => $"EVERYBODY OUT, {WhenNow}",
+            Objective.Hack when !TaskExtractRules => $"TASK DONE: the hack is through {WhenNow}",
+            Objective.Sabotage when !TaskExtractRules => $"TASK DONE: the last charge was set {WhenNow}",
+            Objective.Hack => $"SQUAD OUT: the hack is done, {WhenNow}",
+            Objective.Sabotage => $"SQUAD OUT: the charges are set, {WhenNow}",
+            Objective.Rescue or Objective.Escort => $"SQUAD OUT: the captive with them, {WhenNow}",
+            Objective.Steal => $"SQUAD OUT: the drive with them, {WhenNow}",
+            _ => $"SQUAD OUT, {WhenNow}",
         };
     }
 

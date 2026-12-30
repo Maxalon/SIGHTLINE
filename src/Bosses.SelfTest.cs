@@ -137,7 +137,7 @@ public partial class Game
                     Is(row == want || want == null && row != null && row.StartsWith($"{lo}-{hi},"), $"F:at {hp} HP the row says '{row}', the shots '{want}'");
                 }
                 Duel("ELITE", 18); Is(FragWord(boss) == "3 OF 18 HP", $"F:the frag says '{FragWord(boss)}'");
-                Duel(); string card = g.BodyLine(boss); Is(card.Contains("below 15 HP") && card.Contains("shoots back"), $"F:the card says '{card}'"); boss.Enraged = true; Is(!g.BodyLine(boss).Contains("shoots back"), "F:the card promises a second hold");
+                Duel(); string card = g.BodyLine(boss); Is(card.Contains("at 15 HP") && card.Contains("hit stops there") && card.Contains("shoots back"), $"F:the card says '{card}'"); boss.Enraged = true; Is(!g.BodyLine(boss).Contains("shoots back"), "F:the card promises a second hold");
             }
             // (G) towers: shot by a long gun from another floor and from farther than its own gun reaches, a boss shoots, or comes nearer on foot; it does not
             //     look around its own room and it does not dig in behind the first wall
