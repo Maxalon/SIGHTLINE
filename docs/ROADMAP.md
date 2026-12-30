@@ -41,7 +41,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       stronger than the other lines, **ARMOR is** (+9 at heat 0, +15 at heat 4) and stays: what closed the gap hit the weak squads (DEVLOG "ARMOR WINS MORE, AND STAYS"). The lessons follow the fight now (DEVLOG "THE LESSONS FOLLOW THE FIGHT"). Missions 8 to 10 are played by hand and their faults
       mended (DEVLOG "MISSIONS 8 TO 10 BY HAND"). Act 2 is played by hand too, strikes
       say when and where (DEVLOG "ACT 2 BY HAND") and a mid-boss arrives (DEVLOG "A MID-BOSS ARRIVES"). The small faults are mended (DEVLOG "THE SMALL FAULTS LEFT OVER"). A shot from out of sight says its side, gun and answer (DEVLOG "SHOT AT FROM OUT OF SIGHT"), not yet played by hand. The finale
-      answers back (DEVLOG "THE FINALE ANSWERS BACK"); the mid-boss of missions 8 and 9 makes a stand at half HP (DEVLOG "THE MID-BOSS MAKES A STAND"); next: play that by hand.
+      answers back (DEVLOG "THE FINALE ANSWERS BACK"); the mid-boss of missions 8 and 9 makes a stand at half HP (DEVLOG "THE MID-BOSS MAKES A STAND") and is played by hand (DEVLOG "THE STAND, BY HAND"); a ward raised in the hostiles' turn lasts longer now, unseen by hand.
       Colour-blind mode, biomes and window sizes are done. The tower's empty floors stay: ten rules failed, the march is the answer (`docs/TOWER.md` 16 to 18).
 - [ ] 7. **RE-BASELINE, THEN ACTS.**
       - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign

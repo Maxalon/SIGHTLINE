@@ -7,7 +7,7 @@ namespace Sightline;
 public partial class Game
 {
     /// SIGHTLINE_BOSSTEST: what a boss is made of (src/Bosses.cs) and that a soldier who went down comes home wounded (src/Wounds.cs).
-    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0, SIGHTLINE_DOWNSTAYS=0, SIGHTLINE_BOSSHOLD=0, SIGHTLINE_BOSSOPENS=0, SIGHTLINE_SHOTTELLS=0, SIGHTLINE_FLOORMARCH=0, SIGHTLINE_MIDGUARD=0 and SIGHTLINE_MIDWARD=0.
+    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0, SIGHTLINE_DOWNSTAYS=0, SIGHTLINE_BOSSHOLD=0, SIGHTLINE_BOSSOPENS=0, SIGHTLINE_SHOTTELLS=0, SIGHTLINE_FLOORMARCH=0, SIGHTLINE_MIDGUARD=0, SIGHTLINE_GUARDCLOSE=0, SIGHTLINE_MIDWARDLONG=0 and SIGHTLINE_MIDWARD=0.
     public static string BossSelfTest()
     {
         var fails = new List<string>();
@@ -91,18 +91,19 @@ public partial class Game
             }
             // (F) the mid-boss the map and the briefing name is the one on the board, and none is there unnamed
             {
-                int named = 0;
+                int named = 0, stood = 0;
                 for (int seed = 0; seed < 4; seed++)
                 {
-                    Util.Reseed(700 + seed); var gm = new Game { NoPersist = true }; gm._run = new Run(); gm._run.Start();
+                    BoardCurve = seed % 2 == 1; Cfg.SetBoard(18, 11, Cfg.HomeTile); Util.Reseed(700 + seed); var gm = new Game { NoPersist = true }; gm._run = new Run(); gm._run.Start();
                     foreach (var n in gm._run.Map.Where(n => n.Kind is not (NodeKind.Event or NodeKind.Boss)).ToList())
                     {
                         string says = Bosses.MidLine(gm._run, n); gm._run.MapPos = n.Id; gm._run.CurrentCard = n.Card; gm._run.Mission = n.Mission; gm.SetupMission(n.Mission);
                         var on = gm.Enemies.FirstOrDefault(e => Bosses.Is(e) && !e.IsBoss); if (on != null) named++;
                         Is((on == null) == (says == null) && (on == null || says.Contains(on.Name) && Bosses.MidLine(gm.Enemies).Contains(on.Name)), $"F:mission {n.Mission} {n.Kind} says '{says}', on the board {on?.Name ?? "none"}");
+                        if (on != null) { Is(on.Stands == says.Contains("a ward covers it"), $"F:mission {n.Mission} says '{says}', and on the board it {(on.Stands ? "makes a stand" : "makes none")}"); if (on.Stands) stood++; }
                     }
                 }
-                Is(named > 3, "F:vacuous");
+                Is(named > 3 && stood > 1, "F:vacuous");
             }
             // (F) a mid-boss that has not fired yet holds at half, rages there and shoots back; the finale's boss and everybody else do not
             {
