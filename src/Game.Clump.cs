@@ -72,7 +72,7 @@ public partial class Game
     /// shot while somebody could still help. Null otherwise. `most`: what the shot can do at best.
     public string LastShotCost(Unit d, int most)
     {
-        if (d == null || Mode != GameMode.Campaign || d.Hp > most || !(Objective == Objective.Eliminate && AliveEnemies().Count == 1 || Objective == Objective.Decapitate && d == Hvt && !Bosses.Holds(d))) return null;
+        if (d == null || Mode != GameMode.Campaign || d.Hp > most || !(Objective == Objective.Eliminate && AliveEnemies().Count == 1 || Objective == Objective.Decapitate && d == Hvt) || Bosses.Holds(d)) return null;
         if (_run.Mission >= Run.MaxMissions) return null;       // no mission after this one
         if (!Players.Any(p => p.Alive && !p.Downed && !p.IsVip && p.Ability == AbilityKind.Heal)) return null;
         var hurt = Players.Where(p => p.Alive && !p.IsVip && !p.Downed && p.Wound == 0 && p.Hp <= p.MaxHp / 2).ToList();

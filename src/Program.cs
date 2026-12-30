@@ -328,6 +328,9 @@ public static class Program
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDBACK"), out int wardBack)) Game.WardBack = Math.Clamp(wardBack, 0, 4);
         // the boss of act 1's finale, each time its ward comes back (src/Game.WardGuard.cs). WARDGUARD=0: its retinue stands on the board from the start. WARDANSWER=0: it does nothing about it. WARDTIGHT=0: see there.
         // FINALEHP=0: it has fewer HP than the mid-boss of the mission before (Mission.MakeFinaleBoss); any other number: its HP before the depth is added.
+        // SIGHTLINE_MIDGUARD=0, SIGHTLINE_MIDWARD=0: the mid-boss of act 1's missions 8 and 9 has its whole group with it from the start, and no ward at half (src/Game.MidStand.cs).
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MIDGUARD"), out int midGuard)) Game.MidGuard = Math.Clamp(midGuard, 0, 2);
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MIDWARD"), out int midWard)) Game.MidWard = Math.Clamp(midWard, 0, 2);
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDGUARD"), out int wardGuard)) Game.WardGuard = Math.Clamp(wardGuard, 0, 2);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDANSWER") == "0") Game.WardAnswer = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDTIGHT") == "0") Game.WardTight = false;      // shots already in the air go through the ward that has just come back

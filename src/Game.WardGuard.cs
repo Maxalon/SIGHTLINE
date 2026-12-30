@@ -29,7 +29,7 @@ public partial class Game
     string WardAnswers(Unit boss)
     {
         // they step out when the blow is over: it may be a blast that is still going through the hostiles
-        string guard = GuardNow > 0 ? Guards(GuardNow) : null; if (!RoofFight && _reserve.Count > 0) Enqueue(new VerbAnim(g => g.GuardSteps(), 0f), AnimOwner);
+        string guard = GuardNow > 0 ? Guards(GuardNow) : null; if (!RoofFight && _reserve.Count > 0) Enqueue(new VerbAnim(g => g.GuardSteps(Hvt), 0f), AnimOwner);
         if (!WardShootsBack || !Able(boss)) return guard;
         bool shell = _wardBacks == 2 && boss.ChargeTurns == 0 && RelayLit;
         if (shell) { CallStrike(boss, SabotageSites[_lit].x, SabotageSites[_lit].y, SiegeFuse + (Phase == Phase.PlayerTurn ? 1 : 0)); BossTele.Did(boss, "siege-relay", _turnCount); }
@@ -38,10 +38,11 @@ public partial class Game
     }
 
     /// In their own turn (a watch brought the ward back) they only step out: the squad sees them before they act.
-    void GuardSteps()
+    void GuardSteps(Unit boss)
     {
         int n = GuardNow; if (_reserve.Count > n) _reserve.RemoveRange(n, _reserve.Count - n);
-        if (n == 0 || Hvt is not { Alive: true } boss) return;
+        if (n == 0 || boss is not { Alive: true }) { _reserve.Clear(); return; }
+        bool body = boss.IsBoss;       // the finale's are its bodyguard: hits on it are softer while they live
         var walk = Grid.CostMap(boss.X, boss.Y, null, out _, 99999);
         var near = Players.Where(p => p.Alive && !p.Downed && !p.IsVip).OrderBy(p => Util.TileDist(p.X, p.Y, boss.X, boss.Y)).First();
         // near enough to guard it; then where the squad has a line on them, and behind something
@@ -49,12 +50,13 @@ public partial class Game
             .Where(t => walk[t.x, t.y] > 0 && Grid.IsFloor(t.x, t.y) && !IsOccupiedByOther(t.x, t.y, null) && !Grid.IsFire(t.x, t.y) && !Grid.Barrel[t.x, t.y])
             .OrderBy(t => Util.ChebyDist(t.x, t.y, boss.X, boss.Y) <= Combat.HvtGuardRange ? 0 : walk[t.x, t.y]).ThenBy(t => SquadSeesTile(t.x, t.y) ? 0 : 1)
             .ThenByDescending(t => Grid.GetCover(t.x, t.y, near.X, near.Y).Level).ThenBy(t => walk[t.x, t.y]).ThenBy(t => t.x * 100 + t.y).Take(n).ToList();
-        _hvtGuards.Clear(); foreach (var e in Enemies) e.IsHvtGuard = false;
+        if (body) { _hvtGuards.Clear(); foreach (var e in Enemies) e.IsHvtGuard = false; }
         foreach (var to in at)
         {
             var e = _reserve[0]; _reserve.RemoveAt(0);
-            (e.X, e.Y) = to; e.PodId = boss.PodId; e.Alert = AlertLevel.Alert; e.SyncPos(); e.BeginTurn(); if (Phase == Phase.EnemyTurn) e.ActionsLeft = 0; e.OnOverwatch = false; e.IsHvtGuard = true;
-            Enemies.Add(e); _hvtGuards.Add(e);
+            (e.X, e.Y) = to; e.PodId = boss.PodId; e.Alert = AlertLevel.Alert; e.SyncPos(); e.BeginTurn(); if (Phase == Phase.EnemyTurn) e.ActionsLeft = 0; e.OnOverwatch = false; e.IsHvtGuard = body;
+            if (!body && !SquadSeesTile(e.X, e.Y)) _unmet.Add(e);
+            Enemies.Add(e); if (body) _hvtGuards.Add(e);
             if (Vision.Shows(e)) Fx.Burst(e.Pos, Pal.Suspect, 16, 180f, 0.5f, 3.5f, true);
         }
         _podOrig[boss.PodId] = 1 + at.Count; RtNote("guard", at.Count);

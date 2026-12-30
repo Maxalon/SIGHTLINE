@@ -836,6 +836,10 @@ seeds (mix of WIN/LOSE, no exceptions):
   Until a mid-boss has fired, one hit cannot take it below
   half its HP: it stops there, rages and shoots back at once, unless pinned or dazed; the aim card says `9-14, holds at 15` (`Game.BossHold.cs`, `SIGHTLINE_BOSSHOLD=0`).
   Above RECRUIT a WARDEN also calls a strike on whoever hit it, which lands after the squad's next turn, and a BULWARK turns its shield (`SIGHTLINE_BOSSOPENS=0`).
+  Missions 8 and 9 of act 1, above RECRUIT: at half HP it makes a stand, whether or not it has fired. A ward stops every hit until the squad's next turn, and two of its own
+  group, one for every three soldiers standing, step out beside it; they are not on the board before, so the first half is lighter and the force the same. One nobody could
+  see stepping out sits out its first turn. Briefing, card, banner and the count of hostiles left say it beforehand. `src/Game.MidStand.cs`, BOSSTEST;
+  `SIGHTLINE_MIDGUARD=0`, `SIGHTLINE_MIDWARD=0` (1: the ward only for one that has not fired). `SIGHTLINE_MIDGUARD=0 SIGHTLINE_MIDWARD=0` is the old rule.
   Shells on the way have a framed patch, a flag that says when they land, a mark in the section picture and a word at END TURN; the cards say what a guard and the
   finale's ward let through. `src/Game.Strikes.cs`, `SIGHTLINE_STRIKETEST`.
   The first look at a mission's mid-boss has a banner with what it does and what answers it, and its card starts with the answer (`src/Game.Arrival.cs`).

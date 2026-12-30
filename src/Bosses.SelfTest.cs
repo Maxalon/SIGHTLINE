@@ -7,13 +7,13 @@ namespace Sightline;
 public partial class Game
 {
     /// SIGHTLINE_BOSSTEST: what a boss is made of (src/Bosses.cs) and that a soldier who went down comes home wounded (src/Wounds.cs).
-    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0, SIGHTLINE_DOWNSTAYS=0, SIGHTLINE_BOSSHOLD=0, SIGHTLINE_BOSSOPENS=0, SIGHTLINE_SHOTTELLS=0 and SIGHTLINE_FLOORMARCH=0.
+    /// Red with any of SIGHTLINE_BOSSNERVE=0, SIGHTLINE_BOSSFLOOR=0, SIGHTLINE_DOWNSTAYS=0, SIGHTLINE_BOSSHOLD=0, SIGHTLINE_BOSSOPENS=0, SIGHTLINE_SHOTTELLS=0, SIGHTLINE_FLOORMARCH=0, SIGHTLINE_MIDGUARD=0 and SIGHTLINE_MIDWARD=0.
     public static string BossSelfTest()
     {
         var fails = new List<string>();
         void Is(bool ok, string what) { if (!ok) fails.Add(what); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, act0 = Storeys.Act2; int tower0 = Storeys.Tower; int down0 = Combat.ArmorCap;
-        Game g = null;
+        Game g = null; string stand = "";
         Unit Man(string cls, int x, int y, Team team, int hp, WeaponKind w = WeaponKind.Rifle)
         {
             var u = new Unit { Name = cls[..3] + (g.Players.Count + g.Enemies.Count), Cls = cls, Team = team, X = x, Y = y, Hp = hp, MaxHp = hp, Aim = 75, Mobility = 6, Weapon = Weapon.Make(w), PodId = team == Team.Enemy ? 1 : -1, Alert = AlertLevel.Alert };
@@ -164,10 +164,11 @@ public partial class Game
                 }
                 Is(towers >= 12 && fires >= towers, $"G:{fires} shots in {turns} turns of {towers} towers"); Is(lost == 0, $"G:{lost} of {turns} turns lead nowhere, {first}");
             }
+            Storeys.Act2 = act0; Storeys.Tower = tower0; stand = MidStandTest(fails.Add);        // (H)
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()); }
         finally { BoardCurve = curve0; Vision.Enabled = vis0; Storeys.Act2 = act0; Storeys.Tower = tower0; Combat.ArmorCap = down0; Combat.PrepFaction = Combat.MissionFaction = Faction.None; Cfg.SetBoard(w0, h0, t0); }
-        return fails.Count == 0 ? "BOSSTEST: PASS (a boss stays when its pod breaks, armor has a floor against its gun and frags and the shown damage is the rolled one; a mid-boss holds at half until it has fired, rages and shoots back, and comes for whoever shoots it from the street; whoever went down comes home wounded however they were stood up; the map and the briefing name the mid-boss that is there)"
+        return fails.Count == 0 ? $"BOSSTEST: PASS ({stand}; a boss stays when its pod breaks, armor has a floor against its gun and frags and the shown damage is the rolled one; a mid-boss holds at half until it has fired, rages and shoots back, and comes for whoever shoots it from the street; whoever went down comes home wounded however they were stood up; the map and the briefing name the mid-boss that is there)"
             : "BOSSTEST: FAIL " + string.Join(" | ", fails.Take(8));
     }
 }

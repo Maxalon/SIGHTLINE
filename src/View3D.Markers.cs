@@ -462,7 +462,7 @@ public static partial class View3D
         if (g.AtLedge(u.X, u.Y)) Tag("LEDGE", Pal.Suspect, true);
         if (!u.Downed && FloorTag(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
 
-        if (g.HasHvt && u == g.Hvt && g.Warded(u)) AskOver(Say.Urgent, u, b, g.WardFailing ? "WARD FAILING" : "WARDED", Pal.Suspect);
+        if (g.Warded(u)) AskOver(Say.Urgent, u, b, g.WardFailing ? "WARD FAILING" : "WARDED", Pal.Suspect);
         if (foe && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)
             AskOver(Say.Urgent, u, b, u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), Pal.Elite);
         if (g.HasHvt && u == g.Hvt) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
