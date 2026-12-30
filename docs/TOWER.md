@@ -746,6 +746,19 @@ the pod was on floor 1 over the squad three turns after the first shots. One sol
 
 **Small repairs on the way:** the map and the deploy card say RESCUE where that is what will be played (they said ESCORT VIP); TEND, HACK, PASS, BOARD and SET DOWN pulse when they can be used.
 
+**A SABOTAGE with one pod** (2026-12-30, `Mission.LonePod`, `SIGHTLINE_LONEPOD=0`). A bot that marches as a squad does finds a tower SABOTAGE far emptier than the usual bot. The reason is the towers with a single pod of three, half of them
+in missions 3 to 5 at heat 0: all of it stood at the last charge, 67% of the turns were quiet. Now the quickest of the three walks the lobby and the floor over it, a pod of its own. The same number, no dice.
+
+| missions 3 to 5 made SABOTAGE, heat 0, marching bot, fresh slots 1025080 to 1025199, n 307 | together | one apart |
+|---|---|---|
+| quiet turns | 4.9 | 3.3 (-1.7 ±0.3) |
+| more than half of the turns quiet | 61% | 26% (-35 ±5) |
+| 4 or more in a row | 64% | 20% (-45 ±5) |
+| won by FIELD CLEARED with charges unset | 19% | 22% (+3 ±5) |
+
+Whole act 2 runs, paired, 300 each, usual bot: heat 0 80.7 to 81.7% (+1.0 ±2.4), heat 4 49.0 to 49.3% (+0.3 ±0.7). **Tried and weaker** (slots 1025000 to 1025079, n 202; walking the lobby 3.3 quiet turns there, from 5.2): one at the middle charge 4.3, one at each charge 3.4.
+Not done: let the charges decide. A field is clear when nobody is left to meet, so every turn it adds is a walk.
+
 ## 17. A bell on the empty floor, dropped
 
 Built and measured on 2026-12-26, base `8cf5aa78`, not in the game. In a STEAL or a SABOTAGE an ALARM BOX stood on the floor nobody holds, about 12 tiles off the short way. Ringing it

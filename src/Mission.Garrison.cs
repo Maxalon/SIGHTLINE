@@ -70,6 +70,10 @@ public static partial class Mission
         foreach (var e in PendingReserve) { enemies.Remove(e); occupied.Remove((e.X, e.Y)); }
     }
 
+    /// A tower SABOTAGE held by one pod had all of it at the last charge, and a squad that marches together met nobody for two turns in three. The quickest
+    /// of the pod walks the lobby and the floor over it instead, a pod of its own: the same number, no dice. SIGHTLINE_LONEPOD=0: they stay together.
+    public static bool LonePod = true;
+
     static void SeatGarrison(Grid g, List<Site> sites, List<Unit> enemies, List<Unit> players, HashSet<(int, int)> occupied,
                              HashSet<(int, int)> exit, int missionNum, int shape)
     {
@@ -77,6 +81,8 @@ public static partial class Mission
         WaitForTheStand(enemies, occupied, missionNum);
         if (shape == DeployEnvelop && PendingObjective != Objective.Decapitate) return;    // they are the ring around the squad
         var pods = enemies.Where(e => e.PodId >= 0).GroupBy(e => e.PodId).ToDictionary(k => k.Key, k => k.ToList());
+        if (LonePod && sites[0].Tower && PendingObjective == Objective.Sabotage && pods.Count == 1 && pods.First() is var (id, all) && all.Count > 2 && all.Where(e => !e.IsBoss).MaxBy(e => e.Mobility) is { } walker)
+        { all.Remove(walker); walker.PodId = id + 1; pods[id + 1] = new() { walker }; }
         bool finale = missionNum >= Run.MaxMissions && PendingObjective == Objective.Decapitate;
         var tower = sites[0].Tower ? sites[0].Floors.ToList() : null;
         var jobs = tower != null ? TowerJobs(PendingObjective, tower.Count) : Jobs(PendingObjective, sites.Count, finale);

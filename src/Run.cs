@@ -1607,12 +1607,25 @@ public partial class Run
     public Unit Seat(Unit u)
     {
         if (!u.Benched) return null;
-        var last = Deployed.OrderBy(q => q, Comparer<Unit>.Create(DeployPreference)).LastOrDefault();
-        bool full = Deployed.Count >= NextDeployCap;
-        if (full && (last == null || DeployPreference(u, last) >= 0)) return null;
-        if (full) last.Benched = true;
+        var (goes, last) = SeatFor(u, Deployed); if (!goes) return null;
+        if (last != null) last.Benched = true;
         u.Benched = false;
-        return full ? last : null;
+        return last;
+    }
+    /// Does somebody from the bench get a place among `field`, and whose? Null: a free one.
+    (bool goes, Unit last) SeatFor(Unit u, List<Unit> field)
+    {
+        if (field.Count < NextDeployCap) return (true, null);
+        var last = field.OrderBy(q => q, Comparer<Unit>.Create(DeployPreference)).LastOrDefault();
+        return last == null || DeployPreference(u, last) >= 0 ? (false, null) : (true, last);
+    }
+    /// What treating this soldier will do to the squad, told before it is paid (BuyFor does it): `gone` rests instead, and `next`, once treated as well, comes before `u`.
+    public (bool goes, Unit gone, Unit next) IfTreated(Unit u)
+    {
+        static Unit Well(Unit v) { var w = v.Ghost(); w.Wound = 0; w.Hp = w.MaxHp; return w; }
+        var me = Well(u); var (goes, gone) = SeatFor(me, Deployed); if (!goes) return default;
+        var field = Deployed.Where(q => q != gone).Append(me).ToList();
+        return (true, gone, Squad.Find(v => v != u && v.Benched && v.Wound > 0 && SeatFor(Well(v), field).last == me));
     }
 
     /// The deploy ORDER used by both AutoDeploy and ReconcileDeployment: healthy before wounded,

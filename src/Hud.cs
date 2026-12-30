@@ -349,14 +349,24 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// The shared tip-card chrome (FUL-12: factored out so the BRACE field tip and the tutorial
     /// lessons are the same visual object — one accent color apart).
     public static Rectangle TipCard;      // where it was last drawn: a click on a field tip or the briefing closes it and orders nobody about behind it
-    static (string body, int turn) _tipPlaced; static bool _tipHigh;
+    static (string body, int turn) _tipPlaced; static bool _tipHigh, _tipMoved;
+    static (Vector3 at, float zoom) _tipCam; static double _tipStill;
+    /// Settled as it comes and once a turn. It may come while the picture still slides or a pod scatters: once more, then, when all stands still, but
+    /// only off something it lies on and to where it lies on nothing. So it never moves twice while it is read.
+    internal static bool TipGoesHigh(Game g, string body, Rectangle low, Rectangle high, bool still)
+    {
+        int Low() => Hidden(g, low); int High() => Hidden(g, high);
+        if (_tipPlaced != (body, g.TurnNumber)) { _tipPlaced = (body, g.TurnNumber); _tipMoved = false; _tipHigh = High() < Low(); }
+        else if (still && !_tipMoved && (_tipHigh ? High() : Low()) > 0 && (_tipHigh ? Low() : High()) == 0) { _tipMoved = true; _tipHigh = !_tipHigh; }
+        return _tipHigh;
+    }
     static int TipHighY => (int)(Cfg.HudTopInset + 84f);       // under a banner
-    /// Whom a card there would lie on: hostiles first, then the soldier in hand and the squad.
+    /// Whom and what a card there would lie on: hostiles first, then the soldier in hand and what the mission wants on this floor, then the squad and the INTEL.
     static int Hidden(Game g, Rectangle r)
     {
-        float half = View3D.ChipHalfExtent * View3D.PixelsPerUnit(g.Cam3D);
-        int Of(Unit v, int worth) => v.Alive && Vision.Shows(v) && View3D.ChipScreen(g.Grid, v, g.Cam3D) is var p && Raylib.CheckCollisionRecs(r, new Rectangle(p.X - half, p.Y - half, half * 2, half * 2)) ? worth : 0;
-        return g.Enemies.Sum(e => Of(e, 4)) + g.Players.Sum(p => Of(p, p == g.Selected ? 3 : 2));
+        int Of(Unit v, int worth) => v.Alive && Vision.Shows(v) && Raylib.CheckCollisionRecs(r, View3D.MarkerAt(g.Grid, v, g.Cam3D).Bounds) ? worth : 0;
+        return g.Enemies.Sum(e => Of(e, 4)) + g.Players.Sum(p => Of(p, p == g.Selected ? 3 : 2))
+            + View3D.Wanted(g).Where(b => View3D.TopFloor == 0 || g.Grid.FloorAt(b.x) == View3D.Floor).Sum(b => Raylib.CheckCollisionRecs(r, View3D.PlaceBox(g, b.x, b.y)) ? b.what == "INTEL" ? 2 : 3 : 0);
     }
     static void DrawTipCard(Game g, string head, string body, Color accent, string foot = null)
     {
@@ -369,13 +379,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // W11: anchor ABOVE the action bar's top row (_barTop) — the W10 bar can wrap into extra
         // upward rows, and the old fixed y=600 card sat on top of them. Never lower than 600.
         int y = Math.Min(600, (int)_barTop - h - 8);
-        // Where it hides fewest: over the bar, or under the top bar. Settled as it comes and once a turn, so it never moves while it is read.
-        if (_tipPlaced != (body, g.TurnNumber))
-        {
-            _tipPlaced = (body, g.TurnNumber);
-            _tipHigh = Hidden(g, new Rectangle(x, TipHighY, w, h)) < Hidden(g, new Rectangle(x, y, w, h));
-        }
-        if (_tipHigh) y = TipHighY;
+        // Where it hides least: over the bar, or under the top bar.
+        if (_tipCam != (g.Cam3D.Target, g.Cam3D.FovY) || g.Animating) { _tipCam = (g.Cam3D.Target, g.Cam3D.FovY); _tipStill = Now(); }
+        if (TipGoesHigh(g, body, new Rectangle(x, y, w, h), new Rectangle(x, TipHighY, w, h), Now() - _tipStill > 0.4)) y = TipHighY;
         var card = TipCard = new Rectangle(x, y, w, h);
         Cards.Add(card);
         Raylib.DrawRectangleRounded(card, 0.08f, 8, Raylib.Fade(Pal.RGBA(10, 16, 24), 0.96f));

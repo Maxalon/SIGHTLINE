@@ -22474,3 +22474,16 @@ Whole runs, paired, 95% intervals:
 - Half the fights of strong squads at heat 0 still give it only one turn of its own. The intervals do not rule out 2.5 to 3 points at heat 4 and for random squads.
 - Bots read no briefing and never march: whether people save shots for the stand needs a hand play.
 - The campaigns ran before the last edits to words, the counter of hostiles left and tests. No rule changed after them.
+
+## ONE OF THREE WALKS THE LOBBY (2026-12-30)
+
+The empty tower SABOTAGE of the hand play is a bad case but not rare early on. A temporary bot that marches as a squad does found 26% +-5 of missions 3 to 5 at heat 0 at least 70% quiet (n 202), 4% +-2 in missions 6 to 9;
+the usual bot hides it. The reason: half the towers of missions 3 to 5 have a single pod of three, all of it at the last charge. Now the quickest of the three walks the lobby and floor 1 as a pod of its own:
+quiet turns 4.9 to 3.3 (-1.7 +-0.3, n 307), whole act 2 runs +1.0 +-2.4 at heat 0 and +0.3 +-0.7 at heat 4 (n 300 each). FIELD CLEARED with charges unset stays (19 to 22%). `SIGHTLINE_LONEPOD=0`; tables and what was
+weaker in `docs/TOWER.md` 16. Nobody has played it by hand; whether other tasks with one pod have the same gap is unchecked.
+
+The rest of what that hand play left:
+- FIELD MEDKIT says per soldier whose place they take, that somebody else comes first once treated, or that they rest all the same.
+- Tip cards count the whole marker, the charges and the INTEL, and may move once a turn, when the picture is still, to a place that covers nothing. They still have two places only.
+- HUNKER's tip stays away when a second shot of 40% or cover is in reach.
+- The debrief says why somebody rests, the bonus line says BREAK COVER OR BARRELS, the cross on a wired ladder says WIRE, and the briefing no longer says that a SABOTAGE goes loud on the first charge.
