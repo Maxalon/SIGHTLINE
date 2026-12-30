@@ -20,7 +20,7 @@ namespace Sightline;
 /// (M) a soldier who stands on a way up does not hide where it leads;
 /// (N) nothing a unit wears is written when the unit is out of the picture;
 /// (O) the mast of a sign passes behind markers; (P) while a shot is weighed the target wears nothing the card says, and the card says all of it;
-/// (Q) in a tower no card about a hostile lies on the section of the floors; (R) LAST SEEN is written in full ink;
+/// (Q) in a tower no card about a hostile lies on the section of the floors, and an objective on another floor has a short sign; (R) LAST SEEN is written in full ink;
 /// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
@@ -373,6 +373,11 @@ public static partial class View3D
                 {
                     Storeys.Tower = 6; Game.BoardCurve = true; Vision.Enabled = false; Util.Reseed(12); var g = new Game { NoPersist = true, ForcedObjective = Objective.Hack }; g.StartMission(5); g.BriefLines = null; g.Phase = Phase.PlayerTurn; Observe(g); CheckFloors(g);
                     var e = g.Enemies.First(v => v.Alive); foreach (var v in g.Enemies) if (v != e) v.Alive = false; var u = g.Players[0]; g.Selected = u;
+                    foreach (int f in new[] { Atlas.Floor(g.Terminal.x), 0 })
+                    {
+                        Floor = f; _focus = f; bool here = f == Atlas.Floor(g.Terminal.x); var ink = WordsDrawn(g); Floor = f;
+                        if (!ink.Exists(k => k.T == "TERMINAL") || ink.Exists(k => k.T.Contains("FROM BESIDE IT")) != here) fails.Add($"(Q) floor {f}: the terminal {(here ? "on this floor does not say how" : "on another floor says how")}: {string.Join(", ", ink.Select(k => k.T))}");
+                    }
                     if (g.MainSite is not { Tower: true } house) fails.Add("(Q) stage: no tower");
                     else foreach (int f in new[] { 0, 1, 4 })
                     {

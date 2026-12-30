@@ -2579,7 +2579,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             var p = Fit(spots[i]);
             var card = new Rectangle(p.X, p.Y, w, h);
-            float cost = i < known ? i * 8f : 90f + 0.1f * Vector2.Distance(p + new Vector2(w, h) * 0.5f, b);                             // the order above is a preference
+            float cost = i < known ? i * 8f : 50f + 0.1f * Vector2.Distance(p + new Vector2(w, h) * 0.5f, b);                             // the order above is a preference
             if (Raylib.CheckCollisionRecs(card, t)) cost += 2000f;
             if (Raylib.CheckCollisionRecs(card, from)) cost += 700f;
             if (floors.Width > 0f && Raylib.CheckCollisionRecs(card, floors)) cost += 350f;
@@ -2588,8 +2588,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 foreach (var o in list)
                     if (o.Alive && o != target && o != shooter && Vision.Shows(o) && Raylib.CheckCollisionRecs(card, View3D.MarkerAt(g.Grid, o, cam).Bounds)) cost += o == g.Selected ? 400f : 60f;
             if (cost < bestCost) { bestCost = cost; best = p; }
-            // a tower is a small place: if each of them lies on somebody, anywhere
-            if (i == known - 1 && floors.Width > 0f && bestCost > 150f) for (float y = top; y <= bottom; y += 30f) for (float x = 150f; x <= Cfg.ScreenW - w - 8; x += 40f) spots.Add(new Vector2(x, y));
+            // a tower is a small place: if each of them is in the way of something, anywhere
+            if (i == known - 1 && floors.Width > 0f && bestCost > 60f) for (float y = top; y <= bottom; y += 30f) for (float x = 150f; x <= Cfg.ScreenW - w - 8; x += 40f) spots.Add(new Vector2(x, y));
         }
         return best;
     }

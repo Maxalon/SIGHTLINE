@@ -35,7 +35,11 @@ public static partial class View3D
             if (n > 0) Add(sx / n, sy / n, "EVAC", null, Pal.Good);
             if (g.BeaconPlanted) Add(g.BeaconTile.x, g.BeaconTile.y, "EVAC", "FORWARD", Pal.Good);
         }
-        if (g.HasTerminal && g.HackProgress < Game.HackRequired) Add(g.Terminal.x, g.Terminal.y, "TERMINAL", $"{g.HackProgress}/{Game.HackRequired}  {g.WorkNote(g.Terminal.x, g.Terminal.y, "HACK")}", Pal.VipGold);
+        if (g.HasTerminal && g.HackProgress < Game.HackRequired)
+        {
+            string how = g.WorkNote(g.Terminal.x, g.Terminal.y, "HACK"); if (Atlas.Tall && Atlas.Floor(g.Terminal.x) != Floor && how.EndsWith("BESIDE IT")) how = "";      // on another floor: a short sign, it lies among the units of this one
+            Add(g.Terminal.x, g.Terminal.y, "TERMINAL", $"{g.HackProgress}/{Game.HackRequired}  {how}".TrimEnd(), Pal.VipGold);
+        }
         if (g.HasSabotage)
             for (int i = 0; i < g.SabotageSites.Count; i++)
                 if (g.SabotageBlown.Contains(i))
