@@ -89,10 +89,11 @@ public partial class Game
         return fails.Count == 0 ? "XPTEST: PASS" : "XPTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(12));
     }
 
-    /// Harness hook (screenshot only): SIGHTLINE_DEBRIEFSHOT=<mission>[:shop|pick|loss|report|long]. The squad as it stands
+    /// Harness hook (screenshot only): SIGHTLINE_DEBRIEFSHOT=<mission>[:shop|pick|loss|report|long], or file:<a save made in the barracks>. The squad as it stands
     /// after winning that mission, through the real pay, debrief and picks.
     public void DebugDebrief(string spec)
     {
+        if (spec.StartsWith("file:")) { _run = SaveGame.FromText(System.IO.File.ReadAllText(spec[5..])); _run.AtBarracks = false; OpenBarracks(); _reportOpen = true; return; }
         var part = (spec ?? "").Split(':'); int.TryParse(part[0], out int m); m = Math.Clamp(m, 1, Run.MaxMissions - 1);
         var r = new Random(7);
         void Resolve()

@@ -175,6 +175,7 @@ echo -n "BOTVERBTEST: "; verdict "$(SIGHTLINE_BOTVERBTEST=1 run | grep -oE "BOTV
 echo -n "VERBTEST : "; verdict "$(SIGHTLINE_VERBTEST=1 run | grep -oE "VERBTEST: (PASS|FAIL)" | head -1)"
 echo -n "FIRSTHOURTEST: "; verdict "$(SIGHTLINE_FIRSTHOURTEST=1 run | grep -oE "FIRSTHOURTEST: (PASS|FAIL)" | head -1)"
 echo -n "TOLDTEST: "; verdict "$(SIGHTLINE_TOLDTEST=1 run | grep -oE "TOLDTEST: (PASS|FAIL)" | head -1)"
+echo -n "REPORTTEST: "; verdict "$(SIGHTLINE_REPORTTEST=1 run | grep -oE "REPORTTEST: (PASS|FAIL)" | head -1)"
 echo -n "ACCESSTEST: "; verdict "$(SIGHTLINE_ACCESSTEST=1 run | grep -oE "ACCESSTEST: (PASS|FAIL)" | head -1)"
 echo -n "STAKESTEST: "; verdict "$(SIGHTLINE_STAKESTEST=1 run | grep -oE "STAKESTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOSSTEST: "; verdict "$(SIGHTLINE_BOSSTEST=1 run | grep -oE "BOSSTEST: (PASS|FAIL)" | head -1)"

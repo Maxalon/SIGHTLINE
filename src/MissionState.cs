@@ -81,7 +81,7 @@ public static class MissionState
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
         (typeof(Game), "table",
             "Around TargetVerbs ForcedVerbs Plan PlanLine ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutLessons TrainLessons FieldTips LaterInTheFinale PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
-            + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives"),
+            + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives EndHeads"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass LonePod "
             + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat FinaleHp OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp Act2Less RosterIdentity Garrisons Rooms RoomObjectives"),

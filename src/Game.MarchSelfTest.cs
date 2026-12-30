@@ -302,7 +302,7 @@ public partial class Game
                 {
                     MarchRouted = on; var g = Bare(1); var e = g.Enemies[0]; Look(g); if (!Send(g, (24, 8))) { Fail($"(b) routed: no order, '{g._marchNote}'"); break; }
                     e.Alive = true; e.Hp = e.MaxHp = 9; e.PodId = 77; e.Alert = AlertLevel.Alert; e.Routed = 3; (e.X, e.Y) = (12, 2); e.SyncPos(); Look(g); if (!g.Runs(e) == on) Fail($"(b) routed: it runs {g.Runs(e)}");
-                    g._tickTurn = g._turnCount; g.MarchWatch(); if (g._orders.Count > 0 || g._marchNote?.Contains(on ? "BROKEN" : "HOSTILE IN SIGHT") != true) Fail($"(b) routed, first seen, {on}: {g._orders.Count} orders, '{g._marchNote}'");
+                    g._tickTurn = g._turnCount; g.MarchWatch(); if (g._orders.Count > 0 || g._marchNote?.Contains(on ? "FLEEING" : "HOSTILE IN SIGHT") != true) Fail($"(b) routed, first seen, {on}: {g._orders.Count} orders, '{g._marchNote}'");
                     bool sent = Send(g, (24, 8)); if (sent != on) Fail($"(b) routed, in sight, {on}: {g._orders.Count} orders, '{g._marchNote}'"); if (!on) continue;
                     g._tickTurn = g._turnCount; (e.X, e.Y) = (15, 2); e.SyncPos(); Look(g); g.MarchWatch(); if (g._orders.Count == 0) Fail($"(b) routed and running on: '{g._marchNote}'");
                     e.Routed = 1; g.MarchWatch(); if (g.Runs(e) || g._orders.Count > 0) Fail("(b) it rallies next, and the march goes on"); if (Send(g, (24, 8))) Fail("(b) it rallies next, and a march sets out");

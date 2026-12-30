@@ -22659,3 +22659,22 @@ FIRSTHOURTEST, two legs in MARCHTEST; stages `waitfor`, `toward`, `ring`, `usedu
 
 **Not mended, the bigger things.** One sharpshooter with KILL MASTER, CERTAIN SHOT and PIERCE killed nearly everything, mid-bosses in two or three shots. A field cleared ends a STEAL before the way out. Debriefs are walls of text, and PRESSURE, ALERT, SCV and "BONUS BOUNTY SIEGE" are explained nowhere; one target is called HVT, TARGET and BEACON.
 Smaller: the training plays on when everybody is down; the SOUTH RELAY sign stands over the north room; the tip for TEND comes late; AUTO-CAM jumps to a "?" and stays.
+
+## THE DEBRIEF, AND ONE NAME FOR ONE THING (2026-12-30)
+
+The third newcomer called the debriefs walls of text and met words that nothing explained. No rule and no number changed.
+
+**The debrief.** 120 real ones from bots (missions 1 to 9, three heats) had 6 to 39 lines, all in one ink. The card now goes in the order a player asks:
+why it is over and when ("in the enemy's turn 9", "the charges are not needed, 1 of 3 set"), who was killed and by what, who is wounded and for how long, the pay as one sum with its parts, what there is to choose, one row for each soldier, small print.
+What a word means is under the pointer. `Hud.ReadReport` sorts `Run.Report` once; the card and the list in the barracks are both made of it, and a line it does not know is shown as it is. All 120 fit at every text size, the highest test card is 775 of 800 px.
+Mended on the way: "FIELD CLEARED" was added after the save, so CONTINUE lost it.
+
+**Words.**
+- The clock is PRESSURE and no longer turns into ALERT; its card says since when, how much and what it is now. Each rise says what it does.
+- HVT and "HVT EXPOSED" are TARGET (a mission saved with the old name is renamed on loading). ROUT, ROUTED and BROKEN are FLEES. SCV, GRN and the other codes are the doctrine's name.
+- Bonuses are orders: KILL SIEGE, WIN BY TURN 9 (NOW 1), KILL THEM ALL. The bounty's gold arrow lay behind the unit's marker, so it wears a BONUS tag.
+- A soldier's row in the barracks explains itself under the pointer (the count, the perks, the scars); REHAB stands there only when it can be paid.
+- Shorter sentences on the mid-boss card, the briefings, the finale, FIELD SURGEON, SENTINEL and TERROR.
+
+REPORTTEST; stages `terms`, `terms4`, `SIGHTLINE_DEBRIEFSHOT=file:<save>`. Five tests ask for the new words. Left: the roster's SHARP, LONG, TOUGH, FAST and the tags OW, SUPP, R&G; BULWARK's card is still five or six lines. "As the mission ended" means the same turn, not the last blow.
+Not looked at: the banner of a pressure rise, FLEES over a hostile, the finale's sentences; briefings and the pressure card at 120% text.

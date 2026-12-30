@@ -315,9 +315,7 @@ public partial class Game
             if (AliveEnemies().Count == 0)
             {
                 if (Holds(true, () => CheckExtractionEnd(AlivePlayers()))) return true;
-                string left = TaskDone ? null : Objective == Objective.Hack ? $"the hack at {HackProgress}/{HackRequired}" : $"{SabotageBlown.Count} of {SabotageSites.Count} charges set";
                 FinishExtraction();
-                _run.Report.Insert(0, "FIELD CLEARED: no hostile is left, so the mission is won" + (left == null ? " without the way out" : $" with {left}"));
                 return true;
             }
             if (!EvacOpen)

@@ -201,13 +201,13 @@ public static class Voice
     public static string FactionBriefLine(Faction f, Faction prep = Faction.None) => prep != Faction.None && f == prep ? PreparedLine(f) : f switch
     {
         Faction.Syndicate =>
-            $"Do not trust low cover here. Syndicate optics shoot over it, and the {LowCoverDefense} it should cost them is worth nothing. High walls, or height.",
+            $"Low cover does not help here: the Syndicate sees over it, and is spared the -{LowCoverDefense} aim it costs others. Use high walls, or high ground.",
         Faction.Legion =>
-            $"Range is the whole fight. Let the Legion inside {Unit.CloseRange} tiles and it picks up +{Combat.LegionCloseAim} aim and +{Combat.LegionCloseCrit} crit. Hold them off, or brace them.",
+            $"Keep the Legion away: within {Unit.CloseRange} tiles it gets +{Combat.LegionCloseAim} aim and +{Combat.LegionCloseCrit} crit. Shoot them on the way, or meet them with OVERWATCH.",
         Faction.Wardens =>
-            $"The Wardens want distance. Past {Unit.LongRange} tiles their rifles gain +{Combat.WardenLongAim} aim, so every turn in the open is one they are paid for.",
+            $"The Wardens want distance. Past {Unit.LongRange} tiles their rifles gain +{Combat.WardenLongAim} aim, so get close, and do not stop in the open.",
         _ =>
-            "No colours flying: deserters and hired guns, holding what they stand on. They know no tricks. Take cover, get round their side, and shoot.",
+            "No faction here, only deserters and hired guns who hold their ground. They know no tricks. Take cover, get round their side, and shoot.",
     };
 
     /// The same with the COUNTER-PREP against them bought: what is left of their rule.
@@ -232,7 +232,7 @@ public static class Voice
             "FIELD RULE: Syndicate shooters see OVER low cover. A block that would blunt anyone else's aim by 20 " +
             "does nothing against them.\n" +
             $"COUNTER: high cover, height, or HARDENED OPTICS bought as counter-prep. Kill the AEGIS and the wall " +
-            "stops walking. Their capstone is the SPYMASTER: a shield arc behind a screen cell — flank it or take height.",
+            "stops walking. Their capstone is the SPYMASTER: a shield over its front, and two who go ahead of it — go round it or above it.",
         Faction.Legion =>
             "A conscript war-host that solves every problem by arriving. It does not trade fire at distance; it " +
             "spends bodies to close, then breaks you at arm's length.\n" +
@@ -247,7 +247,7 @@ public static class Voice
             $"FIELD RULE: at long range a Warden attacker gains +{Combat.WardenLongAim} aim. Their bombards and " +
             "spotters exist to make you stand still in the open.\n" +
             "COUNTER: FIELD SMOKE, broken lanes, and forward pressure — every tile you close is aim off their rifles. " +
-            "Their capstone is the WARLORD: anchored by banner and medic — break the retinue, then burst the brick.",
+            "Their capstone is the WARLORD: anchored by banner and medic — kill those two first, then the WARLORD.",
         _ =>
             "No standing colours. Deserters, contractors and whatever the last three wars left behind, fighting for " +
             "the ground they are standing on.\n" +
@@ -285,7 +285,7 @@ public static class Voice
     {
         string place = $"{RegionName(mission, mapSeed)}. {ArenaClause(layout)}.";
         string foes = finale && !string.IsNullOrEmpty(bossName)
-            ? $"The {bossName} is here, and its retinue with it: {bossClause}."
+            ? $"The {bossName} is here, and its guard with it: {bossClause}."
             : FactionBriefLine(fac, prep);
         return new[] { place, foes, ObjectiveLine(obj) };
     }
