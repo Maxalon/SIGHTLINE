@@ -42,6 +42,12 @@ public partial class Game
             e.Alive = true; g.KillUnit(e); if (g.MarchNote != null) bad.Add($"(g) glimpse: seen to die, and it says '{g.MarchNote}'");
             g.Note("SOMETHING ELSE", false); if (g.MarchNote != "SOMETHING ELSE") bad.Add($"(g) glimpse: an old one covers a new note: '{g.MarchNote}'");
         }
+        // ── (l) on raised ground, with one action left: a tile that takes two says so, and not only on which level it is
+        {
+            var g = Bare(1); g.Grid.Levels = true; for (int x = 0; x < g.Grid.W; x++) for (int i = 0; i < g.Grid.H; i++) g.Grid.Height[x, i] = 1;
+            var u = g.MarchSquad[0]; (u.X, u.Y, u.Mobility, u.ActionsLeft) = (3, 5, 6, 1); u.SyncPos(); Look(g); g.Selected = u; g.RecomputeMoveCost(); g._plan = null; g.PathPreview.Clear(); (int x, int y) t = (u.X + u.MoveBudget / 2 + 3, 5);
+            if (!(g.MoveCost[t.x, t.y] > u.MoveBudget) || View3D.LevelLine(g, t.x, t.y) != "LEVEL 1  TOO FAR FOR ONE ACTION") bad.Add($"(l) raised ground at {t}, {g.MoveCost[t.x, t.y]} of {u.MoveBudget}: '{View3D.LevelLine(g, t.x, t.y)}'");
+        }
         // ── (l) who is in the way: not the first mate on the walk, who can be walked round, but the one who fills the only gap
         {
             var g = Bare(3); int y = 5; for (int i = 0; i < g.Grid.H; i++) if (i != y) g.Grid.Tiles[7, i] = TileType.HighCover;

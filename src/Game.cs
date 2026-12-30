@@ -5573,7 +5573,7 @@ public partial class Game
         // the caged captive takes no orders, and picking them put the picture back on the floor of whoever is in hand
         if (hovered != null && hovered == Vip && CaptiveLocked && !SquadPicked) { if (Atlas.Tall) { View3D.LookAt(Atlas.Floor(hx)); View3D.KeepFloor(this); } Refuse(CageWord); return; }
         // nobody spent can be in hand: asking for them handed the turn to somebody else, and in a tower took the picture to that one's floor
-        if (hovered is { Team: Team.Player, Alive: true, Downed: false, CanAct: false } && !SquadPicked && !CanSetDown(hovered) && Players.Any(p => p.CanAct)) { Refuse($"{hovered.Name} HAS NO ACTIONS LEFT"); return; }
+        if (hovered is { Team: Team.Player, Alive: true, Downed: false, CanAct: false } && !SquadPicked && !CanSetDown(hovered) && Players.Any(p => p.CanAct)) { Refuse("NO ACTIONS LEFT"); (Hud.SpentCard, Hud.SpentCardUntil) = (hovered, Inp.GetTime() + 1.5); return; }
         if (hovered != null && hovered.Team == Team.Player && !SquadPicked) { SelectUnit(hovered); return; }      // the squad is sent to the tile, whoever stands there
         if (hovered == null && !SquadPicked && MeantFor(hx, hy) is { } gone) { Refuse(gone); return; }
         if (MarchClick(hx, hy)) return;

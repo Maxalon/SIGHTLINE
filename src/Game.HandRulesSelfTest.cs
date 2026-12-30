@@ -114,7 +114,7 @@ public partial class Game
                 { var by = g.Enemies[0]; by.Alert = AlertLevel.Alert; Put(by, 17, 7); Look(g); Is(g.Spotted(by) && g.Grid.HasLineOfSight(17, 7, 17, 11) && g.Idle == 1, "(a) a hostile sees it, and END TURN does not ask"); }
                 // a click on somebody spent hands the turn to nobody else
                 g = Open(false); var (me, done) = (g.Players[0], g.Players[2]); foreach (var p in g.Players) p.ActionsLeft = p == done ? 0 : 2; g.Selected = me; (g.HoverX, g.HoverY) = (done.X, done.Y); g.BoardAct(done.X, done.Y);
-                Is(g.Selected == me && g.LastRefusal == $"{done.Name} HAS NO ACTIONS LEFT", $"(a) a click on somebody spent: {g.Selected?.Name} in hand, '{g.LastRefusal}'"); done.ActionsLeft = 1; g.BoardAct(done.X, done.Y); Is(g.Selected == done, "(a) a click on somebody who can act does not choose them");
+                Is(g.Selected == me && g.LastRefusal == "NO ACTIONS LEFT" && Hud.SpentCard == done, $"(a) a click on somebody spent: {g.Selected?.Name} in hand, '{g.LastRefusal}'"); done.ActionsLeft = 1; g.BoardAct(done.X, done.Y); Is(g.Selected == done, "(a) a click on somebody who can act does not choose them");
                 // the bots never order it
                 g = Open(false); g.AutoPlay = true; g.Selected = g.Vip; g.DoHunker(); Is(!g.VipWaits && !g._vipSentOn, "(a) a bot's HUNKER is an order");
             }
