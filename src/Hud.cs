@@ -14,6 +14,7 @@ public struct UiButton
     public bool Enabled;
     public bool Selected;
     public Color Accent;
+    public string Note;             // in the corner: used up, or the turns until it is back
     public string Again;            // in hand, and this is what a second press does: said in place of its name
     public bool Primary, Context;   // the four big verbs; a verb the situation offers right now
 }
@@ -1761,10 +1762,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         (string, string, string, bool, bool) Taught(UpId up, string id, string key)
         {
             if (Game.VerbOf(up) is not { } v) return default;
-            string name = Upgrades.Of(up).Name;
-            if (id == "verb2" && u.VerbCd > 0) name += $" ({u.VerbCd})"; else if (id == "capstone" && u.CapUsed) name += " (USED)";
-            return (id, name, key, interactive && v.Can(g, u), g.Armed(v.Id));
+            return (id, Upgrades.Of(up).Name, key, interactive && v.Can(g, u), g.Armed(v.Id));
         }
+        // beside the name it made the longest of them wider than its button
+        string Off(string id) => id == "capstone" && u.CapUsed ? "USED" : (id == "ability" ? u.AbilityCd : id == "verb2" ? u.VerbCd : 0) is > 0 and var cd ? $"IN {cd}" : null;
         var cells = new (string id, string label, string key, bool enabled, bool sel)[]
         {
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
@@ -1773,7 +1774,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             ("hunker", "HUNKER", "3", can, u != null && (u.Hunkered || Game.HunkerAsks(u))),
             Pocket(0, "grenade", "4"),
             ("reload", "RELOAD", "R", can && u.Ammo < u.Weapon.Clip, false),
-            ab == AbilityKind.None ? default : ("ability", u.AbilityCd > 0 ? $"{u.AbilityName} ({u.AbilityCd})" : u.AbilityName, "5",
+            ab == AbilityKind.None ? default : ("ability", u.AbilityName, "5",
                 interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
             Pocket(1, "item", "6"),
             Taught(u?.Verb2 ?? UpId.None, "verb2", "7"),
@@ -1796,7 +1797,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             var r = new Rectangle(bx0 + i * (slotW + gapX) + (i >= basics ? groupGap : 0), yTop, slotW, slotH);
             barRight = MathF.Max(barRight, r.X + slotW);
             if (!g.VerbRevealed(c.id)) continue;
-            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = true, Again = g.Arming?.Slot == c.id ? Game.AgainLabel(g.Arming) : c.id == "hunker" && Game.HunkerAsks(u) ? "CONFIRM?" : null });
+            btns.Add(new UiButton { Rect = r, Id = c.id, Label = c.label, Key = c.key, Enabled = c.enabled, Selected = c.sel, Accent = Pal.Friend, Primary = true, Note = Off(c.id), Again = g.Arming?.Slot == c.id ? Game.AgainLabel(g.Arming) : c.id == "hunker" && Game.HunkerAsks(u) ? "CONFIRM?" : null });
         }
 
         // The situation's row. `slot` is whether this mission can ever offer the verb (its column is
@@ -1977,6 +1978,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             var lp = new Vector2(MathF.Round(cx - lm.X * 0.5f), MathF.Round(r.Y + r.Height - lm.Y - 9f));
             Plate(label, r, lp, lm);
             Cfg.Text(label, lp, pf, 1f, Raylib.Fade(tc, a));
+            if (b.Note != null) Cfg.Text(b.Note, new Vector2(r.X + 7, r.Y + 9), 12, 1f, Raylib.Fade(Pal.Suspect, dim));
             var km = Cfg.Measure(key, 12, 1f);
             var kb = new Rectangle(r.X + r.Width - km.X - 13, r.Y + 7, km.X + 6, 16);
             Raylib.DrawRectangleLinesEx(kb, 1f, Raylib.Fade(tc, 0.4f * dim));
@@ -2419,7 +2421,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // screen, unreadable). Every verb's full help now fits on screen by construction.
     static void DrawActionHelp(Game g)
     {
-        if (ActionButtons == null) return;
+        if (ActionButtons == null || g.Phase is not (Phase.PlayerTurn or Phase.EnemyTurn)) return;      // under the sheets of the barracks the bar is only a shadow
         var m = Mouse();
         foreach (var b in ActionButtons)
         {
@@ -2623,6 +2625,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     static void DrawTooltip(Game g)
     {
+        if (g.Phase is not (Phase.PlayerTurn or Phase.EnemyTurn)) return;
         if (!g.ShowOdds) { if (!g.OurShotFlies) DrawHoverIdCard(g); return; }
         var o = g.HoverOdds;
 
@@ -3686,7 +3689,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         };
         int endHeat = run?.HeatLevel ?? 0;
         bool endRecruit = Sightline.Heat.IsRecruit(endHeat);
-        stats.Add(("DIFFICULTY", endRecruit ? 0 : endHeat, neutral, endRecruit ? "RECRUIT" : null));
+        if (g.Mode == GameMode.Training) stats.RemoveAt(1); else stats.Add(("DIFFICULTY", endRecruit ? 0 : endHeat, neutral, endRecruit ? "RECRUIT" : null));
         // FUL-12: the SALVAGE bounty gets a real slab. Only when the meta path actually banked
         // some, so harness/autoplay cards keep their 4-slab row.
         if (g.EndSalvage > 0) stats.Add(("SALVAGE BANKED", g.EndSalvage, neutral, null));
@@ -3719,7 +3722,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                      Raylib.Fade(lead ? stats[i].col : Pal.Txt, a));
             // DIFFICULTY: a rung-pip strip under the numeral. Filled pips = the heat that was
             // actually played; hollow pips = the rungs above it. Shape, not hue.
-            if (i == heatSlab && !endRecruit && endHeat > 0)
+            if (i == heatSlab && g.Mode != GameMode.Training && !endRecruit && endHeat > 0)
             {
                 const int maxPip = 8;
                 float pw = 9f, py = slab.Y + 55;
@@ -3762,13 +3765,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // identify the MVP (top kills among the surviving squad) so it can be highlighted.
         Unit mvp = null;
         if (run?.Squad != null)
-            foreach (var u in run.Squad) if (u != null && !u.IsVip && (mvp == null || u.Kills > mvp.Kills)) mvp = u;
+            foreach (var u in run.Squad) if (u is { IsVip: false, Alive: true } && (mvp == null || u.Kills > mvp.Kills)) mvp = u;
 
         const int endBtnH = 46, endBtnGap = 16, endBottomPad = 26;
         int dh = Math.Clamp(Cfg.ScreenH - endBottomPad - endBtnH - endBtnGap - dy, 150, 254);
 
         DrawSurvivorPanel(g, run, mvp, lx, dy, colW, dh, rosterIn);
-        DrawMemorialPanel(run, rx, dy, colW, dh, kiaIn);
+        DrawMemorialPanel(run, g.Mode == GameMode.Training, rx, dy, colW, dh, kiaIn);
 
         EndDoors(g, win, dy + dh + endBtnGap, PanelAnim("endBtn", 0.3f, 0.85f));
     }
@@ -4658,13 +4661,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (squad != null)
         {
             // six come home and four rows fit: then two columns
-            int heads = squad.Count(u => u != null && !u.IsVip), rowH = 17 + TextRow(15), room = y + h - 4 - rowY, pitch = 34;
+            int heads = squad.Count(u => u is { IsVip: false, Alive: true }), rowH = 17 + TextRow(15), room = y + h - 4 - rowY, pitch = 34;
             int top = rowY, full = w, left = x; bool two = heads * pitch - (pitch - rowH) > room;
             if (two) { w = full / 2; pitch = Math.Clamp(room / ((heads + 1) / 2), 30, 34); }
             int fit = Math.Max(1, (room - rowH) / pitch + 1);
             foreach (var u in squad)
             {
-                if (u == null || u.IsVip) continue;
+                if (u is not { IsVip: false, Alive: true }) continue;
                 if (two && shown == fit) { x = left + full / 2; rowY = top; }
                 if (rowY + rowH > y + h - 3) break;
                 bool isMvp = u == mvp && u.Kills > 0;
@@ -4706,7 +4709,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     /// Right dossier column: the KIA MEMORIAL — the soldiers lost across the whole run, with
     /// rank/class + the mission they fell on. Honours attrition; reads from Run.Memorial.
-    static void DrawMemorialPanel(Run run, int x, int y, int w, int h, float anim)
+    static void DrawMemorialPanel(Run run, bool drill, int x, int y, int w, int h, float anim)
     {
         if (anim <= 0f) return;
         var panel = new Rectangle(x, y, w, h);
@@ -4732,7 +4735,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // FUL-12: class glyph in memorial red — the fallen keep their silhouette identity.
             Renderer.DrawCodexGlyph(f.Cls, new Vector2(x + 26, rowY + 13), Raylib.Fade(Pal.Foe, 0.75f * anim), 0.9f);
             Cfg.Text(f.Name, new Vector2(x + 44, rowY), 15, 1f, Raylib.Fade(Pal.Txt, 0.92f * anim));
-            string sub = $"{f.Rank} {f.Cls}  -  fell on mission {f.Mission}";
+            string sub = $"{f.Rank} {f.Cls}{(drill ? "" : $"  -  fell on mission {f.Mission}")}";
             Cfg.Text(sub, new Vector2(x + 44, rowY + 17), 12, 1f, Raylib.Fade(Pal.TxtDim, anim));
             rowY += 34;
         }
@@ -5714,7 +5717,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(OneLine("- " + line, 13, w - 66), new Vector2(x + 36, ry), 13, 1f, Lost(line) ? Pal.Foe : Pal.TxtDim);
             ry += 22;
         }
-        if (run.Fallen.Count > 0)
+        if (run.Fallen.Count > 0 && !told.Any(Lost))
         {
             string kia = "KIA: " + string.Join(", ", run.Fallen);
             Cfg.Text(kia, new Vector2(x + 36, ry), 13, 1f, Pal.Foe);

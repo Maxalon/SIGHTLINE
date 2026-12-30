@@ -61,7 +61,7 @@ public partial class Game
                 Must(none?.StartsWith("NOBODY CARRIES") == true && brace == "NOBODY HAS BRACE YET" && one == $"STILL HELPS {u.Name}", $"whom it helps: '{none}', '{brace}', with a smoke in {u.Name}'s pocket '{one}'");
                 for (int i = 0; i < rank.Count; i++) { rank[i].s.Rank = rank[i].Rank; rank[i].Gear.CopyTo(rank[i].s.UtilGear, 0); rank[i].s.Ups.Clear(); rank[i].s.Ups.AddRange(ups[i]); } run.Doctrines.AddRange(docsWere);
             }
-            Must(Specialist.Rule.Contains("at most half") && Specialist.Short.Contains("at most half"), "the manual or the card does not say how much a doctrine counts");
+            Must(Specialist.Rule.Contains("at most half"), "the manual does not say how much a doctrine counts");
             u.Ups.AddRange(worn); other.Ups.Clear(); other.Ups.AddRange(had); run.Doctrines.Clear(); run.Doctrines.Add(doc); Combat.RefreshRunBoons(run.ActiveBoons);
 
             // ---- (B3) no line owns the doctrines, and three are worth planning (red with SIGHTLINE_DOCLINES=0, and with HOLDLINES=0) ----
@@ -129,7 +129,8 @@ public partial class Game
                     Must(rose == Specialist.Rises(said), $"{r.Name} with {k} KILL pieces says '{said}', the level {(rose ? "rises" : "stays")}");
                     float ui = Cfg.UiScale; try { Cfg.UiScale = 1.2f; Must(Cfg.Measure(said, Hud.WorksFs, 1f).X <= 233, $"'{said}' is too wide for the card at 120%"); } finally { Cfg.UiScale = ui; }
                 }
-            Must(Specialist.Rule.Contains("Only the best line counts") && Specialist.Short.Contains("Only the longest line counts"), "nobody is told that a second line adds nothing");
+            Must(Specialist.Rule.Contains("Only the best line counts"), "nobody is told that a second line adds nothing");
+            Must(Specialist.Short.Contains("SPECIALIST") && Specialist.Short.Contains("MASTER") && Specialist.Short.Length < 150, $"under every offer {Specialist.Short.Length} letters: '{Specialist.Short}'");
 
             // ---- (E) FORTIFIED and RAPID DEPLOY: never offered, still owned ----
             var r2 = new Run { AtBarracks = true }; r2.GenerateMap(10); bool seen = false;

@@ -95,6 +95,9 @@ public partial class Game
     public string WorkNote(int x, int y, string verb) => HasTerminal && HackedThisTurn ? "AGAIN NEXT TURN"
         : WorkerAt(x, y) is { } p ? p == Selected ? $"{verb} [H]" : $"{p.Name} CAN {verb}"
         : Workers(x, y).Any() ? $"{verb} [H] NEXT TURN" : $"{verb} [H] FROM BESIDE IT";
+    /// The walk to (x, y) ends beside such a place with no action left for it: what has to wait for the next turn. Null: nothing has to.
+    public string WorkNextTurn(int x, int y) => Selected is not { Carrying: null, IsVip: false } u || u.Slipstreaming || PathPreview.Count == 0 || u.ActionsLeft > MoveActions(x, y) || !WorkSites.Any(s => Grid.Near(x, y, s.x, s.y, 1)) ? null
+        : HasTerminal ? "HACK" : HasLoot ? "GRAB" : RelayStage || RelayLit ? "CUT" : "PLANT";
     /// Why [H] does nothing for `u`. Null: it does, or the mission has no use for it.
     public string WhyNoHack(Unit u)
     {
