@@ -19,14 +19,14 @@ public static class LineTele
     static void Flush()
     {
         if (_key != null) Console.WriteLine($"LINEDMG {_key} dealt {_dealt} bonus {_bonus} taken {_taken} saved {_saved}");
-        if (_key != null) FlushActs();
+        if (_key != null) { FlushActs(); ArmorTele.Flush(_key); }
         _key = null; _dealt = _bonus = _taken = _saved = 0;
     }
     public static void MissionBegins(Run run, IEnumerable<Unit> field, IEnumerable<Unit> foes)
     {
         if (!On || run == null) return;
         Flush(); if (!_hooked) { _hooked = true; AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush(); }
-        _key = $"slot {Stats.Slot} m {run.Mission}"; _run = run; _field = field.ToList(); See(foes);
+        _key = $"slot {Stats.Slot} m {run.Mission}"; _run = run; _field = field.ToList(); See(foes); ArmorTele.Begin(_field);
         Console.WriteLine($"LINE {_key} doctrines {string.Join(",", run.Doctrines.Select(d => Upgrades.Of(d)?.Code))} squad " + string.Join(" ", field.Where(u => u.Alive && !u.IsVip).Select(u =>
         {
             var (t, n) = Specialist.Of(u, run.Doctrines);

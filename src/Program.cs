@@ -279,6 +279,7 @@ public static class Program
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_ARMORTELE") == "1") ArmorTele.On = true;        // src/ArmorTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSTELE") == "1") BossTele.On = true;          // src/BossTele.cs
         // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_XP") is { Length: > 0 } xpMode)
@@ -311,8 +312,8 @@ public static class Program
             else { var f = spc.Split(':'); Specialist.Need = f[0].Split(',').Select(int.Parse).ToArray(); Specialist.Damage = int.Parse(f[1]); Specialist.Armor = int.Parse(f[2]); Specialist.MasterDamage = f.Length > 3 ? int.Parse(f[3]) : 2 * Specialist.Damage; }
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINEHALF") == "0") Specialist.Half = false;       // every doctrine of a line counts for whoever has one piece of it
-        // Which line a row belongs to (Upgrades.SetLines): DOCLINES=0 and HOLDLINES=0 are the tables before them, LINETAGS=CODE=KILL+HEAL,... prices another.
-        Upgrades.SetLines(Environment.GetEnvironmentVariable("SIGHTLINE_DOCLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_HOLDLINES") != "0");
+        // Which line a row belongs to (Upgrades.SetLines): DOCLINES=0 and HOLDLINES=0 are the tables before them, SCAVLINE=0 has SCAVENGER in ARMOR too, LINETAGS=CODE=KILL+HEAL,... prices another.
+        Upgrades.SetLines(Environment.GetEnvironmentVariable("SIGHTLINE_DOCLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_HOLDLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_SCAVLINE") != "0");
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") is { Length: > 0 } tagsAs && Upgrades.ReadTags(tagsAs) is { } tagsBad) RefuseBatch("SIGHTLINE_LINETAGS: " + tagsBad);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GIFTS") == "1") { Upgrades.Out.Remove(UpId.Fortified); Upgrades.Out.Remove(UpId.RapidDeploy); }
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap) && acap >= 0) Combat.ArmorCap = acap;
@@ -410,6 +411,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TRAVERSE") == "0") Game.Traverse = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_VERBMERGE") == "0") Game.VerbMerge = false;
         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
+        if (Upgrades.SetIdle(Environment.GetEnvironmentVariable("SIGHTLINE_UPIDLE")) is { } idErr) RefuseBatch($"SIGHTLINE_UPIDLE: {idErr}");     // the same, but they still count for their line
         if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
         // SIGHTLINE_BOTVERB=CODE,CODE: the bots take these second verbs whenever they are offered.
         foreach (var c in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTVERB") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

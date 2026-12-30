@@ -1652,7 +1652,7 @@ public static class Stats
                 startKit = Sightline.Game.StartKit,
                 boonEvery = Sightline.Run.BoonEvery,
                 specialist = Specialist.On ? $"{string.Join(",", Specialist.Need)}:{Specialist.Damage}:{Specialist.Armor}:{Specialist.MasterDamage}{(Specialist.Half ? ":half" : "")}" : "off",
-                docLines = Sightline.Upgrades.DocLines, holdLines = Sightline.Upgrades.HoldLines, lineTags = Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") ?? "",
+                docLines = Sightline.Upgrades.DocLines, holdLines = Sightline.Upgrades.HoldLines, healLine = Sightline.Upgrades.HealLine, lineTags = Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") ?? "",
                 rowsOut = string.Join(",", Sightline.Upgrades.Out.OrderBy(i => i)),
                 armorCap = Sightline.Combat.ArmorCap,
                 late = $"{Sightline.Mission.EarlyCut}:{string.Join(",", Sightline.Mission.LateHp)}",

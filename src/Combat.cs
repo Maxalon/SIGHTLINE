@@ -688,6 +688,7 @@ public static class Combat
             int dmg = HardenedReduce(d, odds.DmgMin, crit: false);   // tank: damage resistance
             res.Damage = Math.Max(Bosses.Least(a, odds.DmgMin, graze: true), dmg);   // guaranteed-damage floor
             res.Damage = FragileFloor(d, res.Damage);   // a full-HP player survives any one shot
+            ArmorTele.Hit(Bosses.Is(a) ? "bossgun" : "gun", a, d, odds.DmgMin, res.Damage);
             return res;
         }
 
@@ -698,11 +699,12 @@ public static class Combat
             res.Crit = true;
             dmgN = (int)MathF.Ceiling(dmgN * 1.5f) + 1;
         }
-        int least = Bosses.Least(a, dmgN);
+        int least = Bosses.Least(a, dmgN), rawN = dmgN;
         dmgN = HardenedReduce(d, dmgN, res.Crit);   // tank: -1 always, -3 more from crits
         res.Damage = Math.Max(least, dmgN);   // guaranteed-damage floor
         if (res.Damage > dmgN && dmgN >= 1) BossTele.Floored(a);
         res.Damage = FragileFloor(d, res.Damage);   // a full-HP player survives any one shot
+        ArmorTele.Hit(Bosses.Is(a) ? "bossgun" : "gun", a, d, rawN, res.Damage, res.Crit);
         return res;
     }
 
