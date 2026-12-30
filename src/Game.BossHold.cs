@@ -14,13 +14,13 @@ public partial class Game
     {
         BossTele.Struck(u, dmg, _turnCount, BossTele.On ? ActiveAnim switch { ShotAnim s => s.Reaction ? "watch" : s.A.Weapon.Kind.ToString(), GrenadeAnim => "blast", _ => "other" } : null);
         if (dmg <= 0 || !Bosses.Holds(u) && !u.Stands || u.Hp - dmg > Bosses.Mark(u)) return dmg;
-        if (!Bosses.Holds(u)) { if (MakesAStand(u, false) is { } come && Vision.Shows(u)) { ShowBanner(u.Name + " IS DOWN TO HALF", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = come; } return dmg; }
+        if (!Bosses.Holds(u)) { if (MakesAStand(u, false) is { } come && Vision.Shows(u)) { ShowBanner(u.Name + " IS DOWN TO HALF", true, Audio.CueFor(Audio.GameEvent.Contact)); StandBanner(come); } return dmg; }
         int took = Bosses.Takes(u, dmg);
         if (took < dmg) Stats.Log(_turnCount, (int)Team.Enemy, $"{u.Name} holds at half: {dmg - took} of {dmg} stopped");
         if (!u.Enraged) Enrage(u);
         bool back = Retort(u);
         string more = ShowsItself(u), stand = MakesAStand(u, true);
-        BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u)) BannerSub = stand != null ? stand + (back ? ", it shoots back" : "") + (more == null ? "" : u.ChargeTurns > 0 ? ", its strike is coming" : ", " + more) : "it holds at half" + (back, more) switch { (true, null) => " and shoots back", (true, _) => " and shoots back; " + more, (false, null) => "", _ => "; " + more };
+        BossTele.Held(u, back, Phase != Phase.PlayerTurn ? "theirturn" : u.Pinned > 0 || u.Suppress > 0 ? "pinned" : u.HasStatus(StatusKind.Disoriented) || u.HasStatus(StatusKind.Stun) ? "dazed" : !Able(u) ? "other" : "nobody"); if (Vision.Shows(u) && stand != null) StandBanner(stand + (back ? ", it shoots back" : "") + (more == null ? "" : u.ChargeTurns > 0 ? ", its strike is coming" : ", " + more)); else if (Vision.Shows(u)) BannerSub = "it holds at half" + (back, more) switch { (true, null) => " and shoots back", (true, _) => " and shoots back; " + more, (false, null) => "", _ => "; " + more };
         return took;
     }
 

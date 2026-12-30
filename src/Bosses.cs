@@ -35,7 +35,7 @@ public static class Bosses
     };
     /// For a node of the map. Null: no mid-boss there.
     public static string MidLine(Run run, MissionNode n) => n.Kind is NodeKind.Event or NodeKind.Boss or NodeKind.Start
-        || !Mission.MidBossFor(n.Mission, n.Kind == NodeKind.Elite, run != null && Game.IsFinalApproach(run.Map, n), false) ? null : MidLine(n.Faction);
+        || !Mission.MidBossFor(n.Mission, n.Kind == NodeKind.Elite, run != null && Game.IsFinalApproach(run.Map, n), false) ? null : MidLine(n.Faction) + (Game.StandsAt(run, n.Mission) ? $". Down to half, {(Game.MidWard > 0 ? "a ward covers it for a turn" : "")}{(Game.MidWard > 0 && Game.MidGuard > 0 ? " and " : "")}{(Game.MidGuard > 0 ? "its guard may step out" : "")}" : "");
     static string MidLine(Faction f) => $"MID-BOSS {Mid(f).Name}: {Mid(f).Says}";
     /// For the briefing: the one that stands on the board.
     public static string MidLine(System.Collections.Generic.IEnumerable<Unit> foes)

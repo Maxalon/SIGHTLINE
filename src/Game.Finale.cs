@@ -81,7 +81,7 @@ public partial class Game
     /// The round after the second relay, as the player's turn begins.
     void WardFalls()
     {
-        if (!RelayLit) _shell = false; _midWard = null;
+        if (!RelayLit) _shell = false; MidWardFalls();
         LiftTurn(); ReserveTurn();
         if (!RelayStage || !_failing) return;
         _failing = false; _wardFell = Math.Max(1, _turnCount); StartLift();

@@ -17,6 +17,9 @@ public partial class Game
     public static int WardGuard = 2;         // how many wait in the ward
     public static bool WardAnswer = true;
     const int GuardPer = 3;                  // soldiers on their feet for each that steps out
+    const float GuardWalk = 10f;             // steps from the mid-boss: two tiles away and behind a wall is another room
+    /// The mid-boss' guard comes from round the corner, and not nearer to the squad than the boss is where there is a choice. SIGHTLINE_GUARDCLOSE=0.
+    public static bool GuardClose = true;
 
     int GuardNow => RoofFight ? 0 : Math.Min(HeldBack, Players.Count(p => p.Alive && !p.Downed && !p.IsVip) / GuardPer);
     static string Guards(int n) => n == 1 ? "1 of its guard steps out" : $"{n} of its guard step out";
@@ -44,11 +47,13 @@ public partial class Game
         if (n == 0 || boss is not { Alive: true }) { _reserve.Clear(); return; }
         bool body = boss.IsBoss;       // the finale's are its bodyguard: hits on it are softer while they live
         var walk = Grid.CostMap(boss.X, boss.Y, null, out _, 99999);
-        var near = Players.Where(p => p.Alive && !p.Downed && !p.IsVip).OrderBy(p => Util.TileDist(p.X, p.Y, boss.X, boss.Y)).First();
+        var men = Players.Where(p => p.Alive && !p.Downed && !p.IsVip).ToList(); var near = men.OrderBy(p => Util.TileDist(p.X, p.Y, boss.X, boss.Y)).First();
+        float Nearest(int x, int y) => men.Min(p => Util.TileDist(p.X, p.Y, x, y));
         // near enough to guard it; then where the squad has a line on them, and behind something
         var at = Enumerable.Range(0, Grid.AW * Grid.H).Select(k => (x: k % Grid.AW, y: k / Grid.AW))
             .Where(t => walk[t.x, t.y] > 0 && Grid.IsFloor(t.x, t.y) && !IsOccupiedByOther(t.x, t.y, null) && !Grid.IsFire(t.x, t.y) && !Grid.Barrel[t.x, t.y])
-            .OrderBy(t => Util.ChebyDist(t.x, t.y, boss.X, boss.Y) <= Combat.HvtGuardRange ? 0 : walk[t.x, t.y]).ThenBy(t => SquadSeesTile(t.x, t.y) ? 0 : 1)
+            .OrderBy(t => Util.ChebyDist(t.x, t.y, boss.X, boss.Y) <= Combat.HvtGuardRange && !(GuardClose && !body && walk[t.x, t.y] > GuardWalk) ? 0 : walk[t.x, t.y]).ThenBy(t => SquadSeesTile(t.x, t.y) ? 0 : 1)
+            .ThenBy(t => GuardClose && !body && Nearest(t.x, t.y) < Nearest(boss.X, boss.Y) ? 1 : 0)
             .ThenByDescending(t => Grid.GetCover(t.x, t.y, near.X, near.Y).Level).ThenBy(t => walk[t.x, t.y]).ThenBy(t => t.x * 100 + t.y).Take(n).ToList();
         if (body) { _hvtGuards.Clear(); foreach (var e in Enemies) e.IsHvtGuard = false; }
         foreach (var to in at)
@@ -61,7 +66,19 @@ public partial class Game
         }
         _podOrig[boss.PodId] = 1 + at.Count; RtNote("guard", at.Count);
         RefreshCombatRoster(); RefreshContacts(); UpdateHvtGuard();
+        if (!body) SayStepped(boss, Enemies.Skip(Enemies.Count - at.Count));
         Learn(boss.PodId, near, near.X, near.Y);
+    }
+
+    /// The mid-boss' guard: they were just there, unmarked, and could be taken for hostiles one had overlooked.
+    void SayStepped(Unit boss, IEnumerable<Unit> who)
+    {
+        _stepped.Clear(); _stepped.AddRange(who); _steppedTurn = _turnCount + (Phase == Phase.EnemyTurn ? 1 : 0);
+        foreach (var e in _stepped.Where(Vision.Shows))
+        {
+            Fx.PopText(e.Pos + new System.Numerics.Vector2(0, -34), "STEPS OUT", Pal.Suspect, 18f);
+            Stats.Log(_turnCount, (int)Team.Enemy, Vision.Shows(boss) ? $"{e.Name} steps out: {boss.Name}'s guard" : $"{e.Name} steps out");
+        }
     }
 
     // ── words ──

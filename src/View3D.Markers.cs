@@ -451,6 +451,7 @@ public static partial class View3D
         if (u.Fury > 0) Tag($"FURY {u.Fury}", Pal.Accent);
         if (foe)
         {
+            if (g.ItsGuard(u)) Tag("ITS GUARD", Pal.Suspect);
             if (u.Routed > 0) Tag("ROUT", Pal.Good);
             else if (g.PodWavering(u)) Tag("WAVERS", Pal.Suspect);      // one kill from breaking
             if (u.IsHvtGuard && g.HasHvt && g.Hvt.HvtGuarded) Tag("GUARD", Pal.VipGold);

@@ -15,12 +15,17 @@ public partial class Game
     Unit _midWard;           // it stands behind its ward, until the player's next turn
     readonly List<Unit> _unmet = new();     // stepped out where nobody could see them: they sit out one turn of theirs
     public bool MidWarded(Unit u) => u != null && u == _midWard;
+    readonly List<Unit> _stepped = new(); int _steppedTurn;     // who stepped out for it, marked until this turn of the squad's is over
+    bool _standTold;         // the squad has seen the stand, so it is told when the ward is gone, in sight or not
+    public bool ItsGuard(Unit u) => _turnCount <= _steppedTurn && _stepped.Contains(u);
+    /// For the map: does the mid-boss of this mission make a stand? The same terms as Mission.WaitForTheStand.
+    public static bool StandsAt(Run run, int mission) => (MidGuard > 0 || MidWard > 0) && BoardCurve && Mission.Rooms && Edges.Enabled && run is { Act: 1 } && !Sightline.Heat.IsRecruit(run.HeatLevel) && mission >= Run.MaxMissions - 2 && mission < Run.MaxMissions;
 
     // ── words ──
-    static string Leaves(int guards) => string.Join(" and ", new[] { MidWard > 0 ? "a ward covers it until your next turn" : null, guards > 0 ? Guards(guards) : null }.Where(s => s != null));
+    static string Leaves(int guards) => string.Join(" and ", new[] { MidWard > 0 ? "a ward covers it until your next turn" : null, guards > 0 ? Guards(guards) + " beside it" : null }.Where(s => s != null));
     const string StandHead = "AT HALF HP — ";
     /// What is to come, for the briefing; null: nothing. It is on the card from the first turn on, not only behind the objective line.
-    string StandBrief => Enemies.FirstOrDefault(e => e.Alive && e.Stands) is { } b && Leaves(GuardNow) is { Length: > 0 } s ? $"{StandHead}{b.Name} makes a stand: {s}. Save shots for then" : null;
+    string StandBrief => Enemies.FirstOrDefault(e => e.Alive && e.Stands) is { } b && Leaves(GuardNow) is { Length: > 0 } s ? $"{StandHead}{b.Name} makes a stand: {s}. {(GuardNow > 0 ? "Save shots for the guard" : "Shots at the ward are wasted")}" : null;
     /// For its card.
     string StandLine(Unit u) => MidWarded(u) ? "Nothing hurts it until your next turn. " : u.Stands && Leaves(GuardNow) is { Length: > 0 } s ? $"At {Bosses.Mark(u)} HP it rages, {s}. " : "";
 
@@ -32,5 +37,18 @@ public partial class Game
         if (_reserve.Count > 0) Enqueue(new VerbAnim(g => g.GuardSteps(boss), 0f), AnimOwner);     // when the blow is over: it may be a blast that is still going through the hostiles
         bool ward = MidWard > 0 && held; if (ward) { _midWard = boss; Fx.Burst(boss.Pos, Pal.Suspect, 24, 220f, 0.6f, 4f, true); }
         return string.Join(", ", new[] { ward ? "a ward covers it until your next turn" : null, n > 0 ? Guards(n) : null }.Where(s => s != null)) is { Length: > 0 } said ? said : null;
+    }
+
+    /// Up to four things to read, and the first contact of its own guard took the banner after a second. In their turn the boss waits as long, like at its arrival.
+    void StandBanner(string sub) { BannerSub = sub; BannerMax = BannerTimer = ArrivalStands; _standTold = true; }
+
+    /// The squad's turn begins and the mid-boss can be hurt again: its mark went out without a word. Another banner of this moment keeps its place.
+    void MidWardFalls()
+    {
+        if (_midWard is not { Alive: true } b || !_standTold) { _midWard = null; return; }
+        _midWard = null; string says = $"{b.Name}'s ward is down";
+        Stats.Log(_turnCount, (int)Team.Player, says);
+        if (BannerText == "PLAYER TURN" && BannerSub == null) { BannerSub = says + ": it can be hurt again"; BannerMax = BannerTimer = 2.4f; }
+        if (Vision.Shows(b)) Fx.PopText(b.Pos + new System.Numerics.Vector2(0, -34), "WARD DOWN", Pal.Good, 20f);
     }
 }

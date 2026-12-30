@@ -331,6 +331,7 @@ public static class Program
         // SIGHTLINE_MIDGUARD=0, SIGHTLINE_MIDWARD=0: the mid-boss of act 1's missions 8 and 9 has its whole group with it from the start, and no ward at half (src/Game.MidStand.cs).
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MIDGUARD"), out int midGuard)) Game.MidGuard = Math.Clamp(midGuard, 0, 2);
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MIDWARD"), out int midWard)) Game.MidWard = Math.Clamp(midWard, 0, 2);
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_GUARDCLOSE") == "0") Game.GuardClose = false;      // its guard may step out behind a wall, or nearer to the squad than it is (src/Game.WardGuard.cs)
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDGUARD"), out int wardGuard)) Game.WardGuard = Math.Clamp(wardGuard, 0, 2);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDANSWER") == "0") Game.WardAnswer = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDTIGHT") == "0") Game.WardTight = false;      // shots already in the air go through the ward that has just come back
