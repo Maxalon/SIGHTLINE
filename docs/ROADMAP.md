@@ -116,8 +116,8 @@ block re-orders it and adds to it.
       drives the 3D camera, clicks pick raised tiles correctly, and picking no longer depends on the
       window size (`SIGHTLINE_CAMERATEST`, `SIGHTLINE_PICKTEST`).
       The cues the flat board had are all in 3D or replaced, but for a downed soldier's pose (DEVLOG "WHAT LAY OVER WHAT").
-      - [ ] The worst of what still hides something, in that entry: tower framing first, then objective signs over units,
-            the hostile card over the floor panel, tags piled round a target, LAST SEEN.
+      - [x] The worst of what still hid something, towers first (DEVLOG "THE TOWER FILLS ITS FRAME"). Left: LAST SEEN under a panel,
+            AUTO-CAM in towers not looked at.
 
 - [x] **A. THE PROJECTED VIEW IS THE DEFAULT — P61.** The real launch opens in the projected view
       (`View3D.LaunchEnabled`); `I` flips it and the choice persists (`Display.FlatView`, absent in an

@@ -14,6 +14,7 @@ namespace Sightline;
 ///     must FAIL that on at least one board, or the leg cannot tell the fix from the defect.
 /// (B)-(E) AUTO-CAM, driven through the real `Game.UpdateAutoCam` — see `Game.AutoCamLegs`.
 /// (G)-(J) CLEAR OF THE PANELS (`View3D.KeepClear`, `KeepShot`), in the same place.
+/// (M) THE FRAME OF A TOWER, there too.
 /// (F) A display.json that still carries a retired key loads, and keeps its other settings.
 public static partial class View3D
 {
@@ -70,6 +71,7 @@ public static partial class View3D
 
             // ── (B)-(E) auto-cam ─────────────────────────────────────────────────────────────────
             Game.AutoCamLegs(fails, detail);
+            Game.TowerFrameLeg(fails, detail);
 
             // ── (F) an old settings file ─────────────────────────────────────────────────────────
             var old = System.Text.Json.JsonSerializer.Deserialize(

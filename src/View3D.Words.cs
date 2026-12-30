@@ -101,6 +101,7 @@ public static partial class View3D
                 new Vector2(b.Plate.X + beside, b.Plate.Y - b.R), new Vector2(b.Plate.X - beside, b.Plate.Y - b.R), new Vector2(b.Plate.X, y - TagRow));
     }
 
+    static Unit Weighed(Game g) => g.AimMode ? g.AimTarget : g.SeenUnitAt(g.HoverX, g.HoverY);
     static bool Pointed(Unit u) => _live is { HoverValid: true } g && g.HoverX == u.X && g.HoverY == u.Y;
 
     // ── Placing ──────────────────────────────────────────────────────────────────────────────
@@ -202,6 +203,8 @@ public static partial class View3D
 
     /// Harness read: every word of the last frame that belongs to a unit.
     static readonly List<(Unit who, Rectangle at, string word, bool thread)> Placed = new();
+    /// Harness read: every sign of the last frame about a place.
+    static readonly List<Rectangle> Flagged = new();
     static bool Led(Unit own, Rectangle r) => _bodies.FindIndex(b => b.who == own) is >= 0 and var i && ThreadLength(_bodies[i].r, r) >= 4f;
     /// Does the line from this box to its owner run over somebody else's plate or health bar?
     static bool ThreadCrosses(Unit own, Rectangle r)
@@ -247,6 +250,9 @@ public static partial class View3D
         }
         // nothing is said of one who is out of the picture: it would stand at the edge, over nobody. The arrow there says who and how far
         _asked.RemoveAll(a => a.Who != null && a.Rank != Say.Odds && !Raylib.CheckCollisionRecs(MarkerAt(g.Grid, a.Who, cam).Bounds, new Rectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH)));
+        // a shot is weighed: what is on the target the card beside it says, and of the others only what may shoot back or fall is news now
+        if (g.ShowOdds && Weighed(g) is { } aim)
+            _asked.RemoveAll(a => a.Who == aim ? a.Tag && Hud.CardTells(a.Word) || a.Rank == Say.Status && !aim.Downed : a.Tag && a.Rank == Say.State);
         var order = _asked.OrderBy(a => a.Rank).ToList(); _asked.Clear();
         int i = 0;
         for (; i < order.Count && order[i].Rank <= Say.Status; i++) if (Home(order[i])) _said.Add(order[i].At);
@@ -277,6 +283,7 @@ public static partial class View3D
         foreach (var t in g.Fx.Texts) t.Astray = t.Told == Told.Said && !Reads(FloatBox(t), t);
 
         Placed.Clear();
+        Flagged.Clear(); foreach (var a in shown) if (a.Rank == Say.Flag && !a.Quiet) Flagged.Add(a.At);
         foreach (var a in shown) if (a.Who != null && !a.Quiet) Placed.Add((a.Who, a.At, a.Word ?? a.Rank.ToString(), a.Thread && (a.Stacked || Led(a.Who, a.At))));
         foreach (var t in g.Fx.Texts) if (t.Told == Told.Said && t.Count == 1 && t.Who is { Alive: true }) Placed.Add((t.Who, FloatBox(t), t.Text, t.Astray && Led(t.Who, FloatBox(t))));
         foreach (var a in shown) if (a.Thread && !a.Quiet && !(a.Stacked && _threaded.Exists(o => o.Who == a.Who && !o.Stacked && !o.Quiet))) DrawThread(a);

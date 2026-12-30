@@ -2562,27 +2562,34 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var from = shooter != null ? View3D.MarkerAt(g.Grid, shooter, cam).Bounds : t;
         Vector2 a = new(from.X + from.Width / 2, from.Y + from.Height / 2), b = new(t.X + t.Width / 2, t.Y + t.Height / 2);
         // clear of the words a stance hangs at the marker's shoulder
-        float gap = target.Hunkered || target.OnOverwatch || target.Suppress > 0 || target.Routed > 0 || g.PodWavering(target) ? 86f : 34f;
+        float gap = target.Hunkered || target.OnOverwatch || shooter == null && (target.Suppress > 0 || target.Routed > 0 || g.PodWavering(target)) ? 86f : 34f;
         var spots = new[]
         {
             new Vector2(t.X + t.Width + gap, b.Y - h * 0.5f), new Vector2(t.X - gap - w, b.Y - h * 0.5f),
             new Vector2(b.X - w * 0.5f, t.Y - gap - h),       new Vector2(b.X - w * 0.5f, t.Y + t.Height + gap),
             new Vector2(t.X + t.Width + gap, top),            new Vector2(t.X - gap - w, top),
             new Vector2(Cfg.ScreenW - w - 8, top),            new Vector2(150, bottom),
-        };
+        }.ToList();
+        // a tower: beside the section of the floors, and under it
+        var floors = Atlas.Tall ? View3D.FloorChip : default;
+        if (floors.Width > 0f) { float x = floors.X - w - 8f; spots.AddRange(new Vector2[] { new(x, b.Y - h * 0.5f), new(x, top), new(x, t.Y - gap - h), new(x, t.Y + t.Height + gap), new(b.X - w * 0.5f, floors.Y + floors.Height + 8f), new(Cfg.ScreenW - w - 8, floors.Y + floors.Height + 8f) }); }
+        int known = spots.Count;
         Vector2 best = Fit(spots[0]); float bestCost = float.MaxValue;
-        for (int i = 0; i < spots.Length; i++)
+        for (int i = 0; i < spots.Count; i++)
         {
             var p = Fit(spots[i]);
             var card = new Rectangle(p.X, p.Y, w, h);
-            float cost = i * 8f;                             // the order above is a preference
+            float cost = i < known ? i * 8f : 50f + 0.1f * Vector2.Distance(p + new Vector2(w, h) * 0.5f, b);                             // the order above is a preference
             if (Raylib.CheckCollisionRecs(card, t)) cost += 2000f;
             if (Raylib.CheckCollisionRecs(card, from)) cost += 700f;
+            if (floors.Width > 0f && Raylib.CheckCollisionRecs(card, floors)) cost += 350f;
             for (int k = 1; k < 24; k++) if (Raylib.CheckCollisionPointRec(Vector2.Lerp(a, b, k / 24f), card)) cost += 30f;
             foreach (var list in new[] { g.Players, g.Enemies })
                 foreach (var o in list)
                     if (o.Alive && o != target && o != shooter && Vision.Shows(o) && Raylib.CheckCollisionRecs(card, View3D.MarkerAt(g.Grid, o, cam).Bounds)) cost += o == g.Selected ? 400f : 60f;
             if (cost < bestCost) { bestCost = cost; best = p; }
+            // a tower is a small place: if each of them is in the way of something, anywhere
+            if (i == known - 1 && floors.Width > 0f && bestCost > 60f) for (float y = top; y <= bottom; y += 30f) for (float x = 150f; x <= Cfg.ScreenW - w - 8; x += 40f) spots.Add(new Vector2(x, y));
         }
         return best;
     }
@@ -2610,6 +2617,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     /// Harness: draw the shot card as with Shift held.
     public static bool TooltipFull;
+
+    /// Words of a marker that this card says itself, one way or the other.
+    public static bool CardTells(string tag) => tag is "MARKED" or "CROSSFIRE" or "SUPP" or "ROUT" or "WAVERS" or "HUNKER";
 
     static void DrawTooltip(Game g)
     {
@@ -2706,6 +2716,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 if (d.Routed > 0) idLines.AddRange(WrapText(g.RoutLine(d), 12, 300));
             }
         }
+        // what its marker does not wear while this card is up (View3D.Words.cs), unless a row below says it
+        var on = new System.Collections.Generic.List<string>(); void On(bool is_, string word) { if (is_ && !flags.Exists(f => f.label == word)) on.Add(word); }
+        int onFrom = idLines?.Count ?? 0;
+        if (d != null && idTitle != null)
+        {
+            foreach (var s in d.Statuses) On(s.Turns > 0, $"{StatusDef.Name(s.Kind)} {s.Turns}");
+            On(Renderer.ShowEnemyAmmo(d) && d.Ammo <= 0, "EMPTY MAGAZINE"); On(d.Marked, "MARKED"); On(d.Hunkered && !d.DugIn, "HUNKERED"); On(o.Crossfire, "CROSSFIRE"); On(d.Suppress > 0 && !flags.Exists(f => f.label == "TARGET SUPPRESSED"), "SUPPRESSED");
+            On(d.Routed <= 0 && g.PodWavering(d) && !flags.Exists(f => f.label.StartsWith("GROUP ")), "WAVERS");
+            if (on.Count > 0) idLines.AddRange(WrapText("ON IT: " + string.Join(", ", on), 12, 300));
+        }
         string hpWord = BossHp(d);
         int idH = idTitle != null ? 26 + idLines.Count * 14 + 6 : 0;
 
@@ -2742,7 +2762,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(idTitle, new Vector2(x + pad, y + 9), 14, 1f, Pal.Foe);
             if (hpWord != null) Cfg.Text(hpWord, new Vector2(x + w - pad - (int)Cfg.Measure(hpWord, 14, 1f).X, y + 9), 14, 1f, Pal.Txt);
             int iy = y + 27;
-            foreach (var ln in idLines) { Cfg.Text(ln, new Vector2(x + pad, iy), 12, 1f, Pal.TxtDim); iy += 14; }
+            for (int i = 0; i < idLines.Count; i++) { Cfg.Text(idLines[i], new Vector2(x + pad, iy), 12, 1f, i < onFrom ? Pal.TxtDim : Pal.Txt); iy += 14; }
             Raylib.DrawRectangle(x + pad, y + idH - 3, w - pad * 2, 1, Pal.RGBA(38, 49, 63, 200));
         }
         int oy = y + idH;   // top of the odds block

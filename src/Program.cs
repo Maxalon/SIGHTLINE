@@ -2629,6 +2629,7 @@ public static class Program
         if (shot && int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TUTORIAL"), out int _tut) && _tut > 0)
             game.ShowTutorialStep(_tut - 1);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_CB") == "1") Pal.SetColorblind(true);
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_WINDOW")?.Split('x') is [var _ww, var _wh] && int.TryParse(_ww, out int _w) && int.TryParse(_wh, out int _h)) Raylib.SetWindowSize(_w, _h);     // 1920x1080: the shot as a window of that size shows it (the xvfb screen must hold it)
         if (shot && int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BRIGHT"), out int _bi)) Display.BrightIdx = _bi;
         if (shot && int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_GAMMA"), out int _gi)) Display.GammaIdx = _gi;   // W9: gamma level 0-4 (pair with SIGHTLINE_POSTFX=1)
         // SIGHTLINE_POSTFX=1: inject a strong demo bloom + chroma so the shader effect

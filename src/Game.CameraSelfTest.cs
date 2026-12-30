@@ -10,6 +10,53 @@ namespace Sightline;
 /// the method `Update` runs, on a real mission on a 40x24 board, one 1/60 s step at a time.
 public partial class Game
 {
+    /// (M) THE FRAME OF A TOWER. From the street the whole squad is in the clear. With some upstairs and one in the street both are, wherever before the
+    /// house that one walks, on every floor the picture can show, and looking at another floor moves nothing. With all of them inside a tile is
+    /// 47 pixels or more and no panel lies on the outline of the floor. A picture the player has moved is left alone.
+    public static void TowerFrameLeg(List<string> fails, System.Text.StringBuilder detail)
+    {
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool auto0 = Display.AutoCam, vision0 = Vision.Enabled, pin0 = View3D.CameraPinned, curve0 = BoardCurve; var ns = Hud.Panels.ToList(); int walks = 0; float least = 999f;
+        try
+        {
+            Display.AutoCam = false; View3D.CameraPinned = false; BoardCurve = true;
+            foreach (int floors in new[] { 4, 5, 6 })
+            {
+                Storeys.Tower = floors; Vision.Enabled = false; Util.Reseed(12); var g = new Game { NoPersist = true, ForcedObjective = Objective.Hack }; g.StartMission(5); g.BriefLines = null; g.Phase = Phase.PlayerTurn; string at = $"(M) {floors} floors";
+                if (g.MainSite is not { Tower: true } house) { fails.Add($"{at}: stage, no tower"); continue; }
+                foreach (var e in g.Enemies) e.Alive = false; var gr = g.Grid; var squad = g.Players.Where(p => !p.IsVip).ToList(); var last = squad[^1];
+                void Put(Unit u, (int x, int y) t) { (u.X, u.Y) = t; u.SyncPos(); }
+                void Run(int n) { for (int i = 0; i < n; i++) { Inp.Feed = new() { Mouse = new(-4000, -4000), Dt = 1f / 60f }; try { View3D.CheckFloors(g); g.UpdateAutoCam(1f / 60f); } finally { Inp.Feed = null; } } }
+                g.Selected = squad[0]; View3D.ForgetClear(); View3D.CheckFloors(g); View3D.FrameOnSquad(gr, g.Players);
+                Hud.Panels.Clear(); for (int i = 0; i < 4; i++) Hud.Panels.Add(new Rectangle(8, 70 + i * 64, 132, 58)); Hud.Panels.Add(new Rectangle(8, 326, 132, 30)); Hud.Panels.Add(new Rectangle(20, 695, 250, 92)); Hud.Panels.Add(new Rectangle(292, 684, 670, 82)); Hud.Panels.Add(View3D.FloorChip);
+                Run(5); foreach (var u in squad) if (!View3D.InTheClear(gr, u)) fails.Add($"{at}: {u.Name} is under a panel as the mission opens");
+                float street = View3D.PixelsPerUnit(g.Cam3D);
+                foreach (int up in new[] { 1, 2 })
+                {
+                    var s = house.Floors.ElementAt(up); var spots = s.Tiles.OrderBy(t => t.x + t.y).ToList(); for (int i = 0; i < squad.Count - 1; i++) Put(squad[i], spots[i * 9 + 4]);
+                    for (int x = 5; x < 24; x += 3) for (int y = Mission.TowerY + Mission.TowerD + 1; y < 19; y += 2)
+                    {
+                        if (gr.Up[x, y] > 0) continue; Put(last, (x, y)); g.Selected = squad[0]; Run(200); walks++;
+                        if (!View3D.InTheClear(gr, last)) fails.Add($"{at}: some on floor {up}, and the one in the street at {x},{y} is under a panel");
+                        if (!View3D.InTheClear(gr, squad[0])) fails.Add($"{at}: one in the street at {x},{y}, and the one in hand on floor {up} is under a panel");
+                    }
+                    var rest = (View3D.Zoom, View3D.Pan); for (int f = 0; f <= View3D.TopFloor; f++) { View3D.LookAt(f); Run(120); if ((View3D.Zoom, View3D.Pan) != rest) { fails.Add($"{at}: looking at floor {f} moves the picture"); break; } }
+                }
+                Put(last, house.Floors.ElementAt(1).Tiles.ElementAt(20)); Run(300); float px = View3D.PixelsPerUnit(g.Cam3D); least = MathF.Min(least, px); if (px < 47f || px < street) fails.Add($"{at}: all inside, and a tile is {px:0.0} pixels, {street:0.0} from the street");
+                for (int f = 1; f <= View3D.TopFloor; f++)
+                {
+                    View3D.LookAt(f); Run(120); var u = squad[0]; int bad = 0; foreach (var t in house.Floors.ElementAt(f).Tiles) { Put(u, t); if (!View3D.InTheClear(gr, u)) bad++; }
+                    if (bad > 0) fails.Add($"{at}: on floor {f} a panel lies over {bad} of its places");
+                }
+                Put(squad[0], house.Floors.ElementAt(1).Tiles.ElementAt(4)); Run(200); View3D.FrameOnSquad(gr, g.Players); View3D.Zoom += 0.3f; Run(5); var hand = (View3D.Zoom, View3D.Pan); Put(last, (12, 17)); Run(200); Put(last, house.Floors.ElementAt(1).Tiles.ElementAt(20)); Run(200); if (View3D.Zoom != hand.Zoom) fails.Add($"{at}: the zoom was taken from the player");
+            }
+            detail.Append($"a tower's frame: {walks} places in the street, a tile {least:0.0} px inside; "); if (walks < 30) fails.Add($"(M) vacuous: {walks} places");
+        }
+        finally
+        {
+            Hud.Panels.Clear(); Hud.Panels.AddRange(ns); View3D.ForgetFloors(); View3D.ForgetClear(); Display.AutoCam = auto0; Vision.Enabled = vision0; View3D.CameraPinned = pin0; BoardCurve = curve0; Storeys.Tower = tower0; Cfg.SetBoard(w0, h0, t0);
+        }
+    }
+
     public static void AutoCamLegs(List<string> fails, System.Text.StringBuilder detail)
     {
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile;
