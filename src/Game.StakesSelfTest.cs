@@ -79,6 +79,19 @@ public partial class Game
                 g.BuyFor(0, low); Is(!low.Benched && r.Report.Any(l => l.StartsWith($"{low.Name} takes the place of")), "D:staging of two"); foreach (var u in r.Deployed.Where(u => u != low)) u.Rank = 4;
                 g.BuyFor(0, top); Is(!top.Benched && low.Benched, "D:the first one stays in"); Is(!r.Report.Any(l => l.StartsWith($"{low.Name} takes ")), "D:out again, and the debrief says that they are in");
             }
+            // and all of it is said in their row before it is paid: whose place it is, that another one comes first, that it is the second payment for one place, that it is for nothing
+            {
+                var g = Shop(1, 300); var r = g._run; while (r.Squad.Count < r.NextDeployCap + 3) r.Squad.Add(Mission.MakeRecruit());
+                foreach (var u in r.Squad) (u.Rank, u.Wound, u.Benched) = (4, 0, false); var (low, top, last, least) = (r.Squad[0], r.Squad[1], r.Squad[2], r.Squad[3]); least.Rank = 1;
+                (low.Rank, low.Wound, low.Benched, top.Rank, top.Wound, top.Benched, last.Rank, last.Wound, last.Benched) = (2, 3, true, 5, 3, true, 0, 3, true); foreach (var u in r.Deployed.Skip(r.NextDeployCap)) u.Benched = true;
+                string Says(Unit u) => g.TreatSays(u)?.say ?? "";
+                Is(Says(low) == $"Takes the place of {least.Name}, but {top.Name} comes first once treated", "D:the first row: " + Says(low)); Is(Says(last).StartsWith("Rests all the same"), "D:for nothing: " + Says(last)); Is(g.TreatSays(least) == null, "D:somebody fit: " + Says(least));
+                g.BuyFor(0, low); Is(!low.Benched && least.Benched, "D:said and not done"); Is(Says(top) == $"Takes the place of {low.Name}, whom you have just treated" && g.TreatSays(top)?.bad == true, "D:the second row: " + Says(top));
+                g.BuyFor(0, top); Is(!top.Benched && low.Benched, "D:the second, said and not done");
+                // the debrief says why somebody rests who is not hurt
+                r.Report.Clear(); foreach (var u in new[] { low, last }) { u.Benched = true; r.Report.Add($"{u.Name} rests next mission -- swap in the barracks"); } string rows = string.Join("\n", Hud.ReportRows(r));
+                Is(rows.Contains($"{low.Name} and {last.Name} (wounded) rest ({r.NextDeployCap} go: the unhurt first, then rank, then HP)"), "D:no reason: " + rows); r.Report.RemoveAt(0); Is(!Hud.ReportRows(r).Exists(l => l.Contains("then rank")), "D:a reason for the wounded");
+            }
             // (E) the slate is re-rolled for intel, dearer each time, and starts over at the next barracks
             {
                 var g = Shop(5, 30); string slate = string.Join(",", g.ShopOffer()); int first = g.RerollCost;

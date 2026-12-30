@@ -45,13 +45,13 @@ public static partial class Hud
     public static List<string> ReportRows(Run run)
     {
         var rows = new List<string>(); var about = new List<(string who, List<string> what)>();
-        var pairs = new List<(string a, string b)>(); var rest = new List<string>(); var takes = new List<string>(); var fit = new List<string>(); var healed = new List<string>();
+        var pairs = new List<(string a, string b)>(); var rest = new List<string>(); var takes = new List<string>(); var fit = new List<string>(); var healed = new List<string>(); bool passed = false;
         foreach (var s in ReportLines(run))
         {
             if (s.Contains(" forged a BOND ") && s.IndexOf(" & ") is > 0 and var amp) { pairs.Add((s[..amp], s[(amp + 3)..s.IndexOf(" forged a BOND ")])); continue; }
             var u = run.Squad.Find(p => s.StartsWith(p.Name + " "));
             string did = u == null ? "" : s[(u.Name.Length + 1)..];
-            if (did.StartsWith("rests next mission")) { rest.Add(u.Name); continue; }
+            if (did.StartsWith("rests next mission")) { rest.Add(u.Name + (u.Wound > 0 ? " (wounded)" : "")); passed |= u.Wound == 0; continue; }
             if (did.StartsWith("takes a place in the squad")) { takes.Add(u.Name); continue; }
             if (did.StartsWith("patched up") || did.StartsWith("fully resupplied")) { healed.Add($"{u.Name} {did[(did.IndexOf('(') + 1)..did.IndexOf(" HP)")]}"); continue; }
             if (did is "fully recovered from wounds" or "recovered from wounds") { fit.Add(u.Name); continue; }
@@ -67,7 +67,7 @@ public static partial class Hud
         rows.AddRange(about.Select(a => $"{a.who}: {string.Join(", ", a.what.OrderBy(w => w.StartsWith("promoted") || w.Contains("(choose ") ? 0 : 1))}"));
         if (fit.Count > 0) rows.Add($"{Fit}{string.Join(", ", fit)}");
         if (rest.Count + takes.Count > 0)
-            rows.Add(Next + string.Join(", ", new[] { rest.Count > 0 ? $"{string.Join(" and ", rest)} rest{(rest.Count == 1 ? "s" : "")}" : null, takes.Count > 0 ? $"{string.Join(" and ", takes)} go{(takes.Count == 1 ? "es" : "")}" : null }.Where(t => t != null)) + " (swap in the barracks)");
+            rows.Add(Next + string.Join(", ", new[] { rest.Count > 0 ? $"{string.Join(" and ", rest)} rest{(rest.Count == 1 ? "s" : "")}{(passed ? $" ({run.NextDeployCap} go: the unhurt first, then rank, then HP)" : "")}" : null, takes.Count > 0 ? $"{string.Join(" and ", takes)} go{(takes.Count == 1 ? "es" : "")}" : null }.Where(t => t != null)) + " (swap in the barracks)");
         if (pairs.Count > 0) rows.Add($"{Bonds}+{Unit.BondAim} aim side by side: {BondWord(run, pairs)}");
         if (healed.Count > 0) rows.Add($"{Healed}{string.Join(", ", healed)}");
         return rows;

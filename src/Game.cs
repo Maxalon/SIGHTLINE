@@ -686,7 +686,7 @@ public partial class Game
                         && Combat.ComputeOdds(g.Grid, p, e).CoverLevel > 0)) },
         new FieldTip { Bit = 4, Prio = 4, Code = "HUNKER",
             Text = "HUNKER [3], twice: that soldier is standing in the open with hostiles looking at it. Hunkering ends its turn, takes 25 off every shot at it and rules out a crit - the right answer when you cannot reach cover and cannot kill.",
-            When = g => g.Selected is { Alive: true, Downed: false, IsVip: false, CanAct: true } p && !g.SoldierBesideCover(p) && !g.AnyShot(40, p)      // of the soldier in hand, and with nothing better to do
+            When = g => g.Selected is { Alive: true, Downed: false, IsVip: false, CanAct: true } p && !g.SoldierBesideCover(p) && !g.CoverInReach(p) && !g.AnyShot(40, p, again: true)      // of the soldier in hand, and with nothing better to do: a rushed second shot can be better too
                         && g.Enemies.Any(e => e.Alive && e.Active && e.Routed <= 0 && Vision.Shows(e) && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y)) },
         new FieldTip { Bit = 11, Prio = 5, Code = "GRAPPLE",
             Text = "GRAPPLE [5]: a hostile is within your ASSAULT's reach. Beside them, it is shoved a tile back; two tiles off, it is hauled a tile in. Either way it loses its overwatch, and often its cover. 1 action, and it does not end the turn.",
@@ -728,6 +728,7 @@ public partial class Game
     }
 
     const float TipHeels = 0.8f;    // s after a card has gone in which SPACE was still pressed for it
+    public bool Animating => _anims.Count > 0;
     public string CalloutText;      // non-null => Hud draws the FIELD TIP card
     public string CalloutHead = "FIELD TIP";
     public float CalloutTimer;      // seconds left on screen
@@ -749,12 +750,20 @@ public partial class Game
     }
 
     /// Public so the COVER tip predicate and the lesson share ONE definition of "beside cover".
-    public bool SoldierBesideCover(Unit p)
+    public bool SoldierBesideCover(Unit p) => BesideCover(p.X, p.Y);
+    /// With the action they have left.
+    bool CoverInReach(Unit p)
+    {
+        if (p != Selected || MoveCost == null) return false;
+        for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++) if (MoveCost[x, y] > 0 && MoveCost[x, y] <= p.MoveBudget && BesideCover(x, y)) return true;
+        return false;
+    }
+    bool BesideCover(int x, int y)
     {
         for (int d = 0; d < 4; d++)
         {
-            int nx = p.X + (d == 0 ? 1 : d == 1 ? -1 : 0);
-            int ny = p.Y + (d == 2 ? 1 : d == 3 ? -1 : 0);
+            int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0);
+            int ny = y + (d == 2 ? 1 : d == 3 ? -1 : 0);
             if (!Grid.InBounds(nx, ny)) continue;
             var t = Grid.Tiles[nx, ny];
             if (t == TileType.LowCover || t == TileType.HighCover) return true;
@@ -2582,7 +2591,7 @@ public partial class Game
         SecondaryKind.Swift     => $"SWIFT (<={SwiftTurns} turns)",
         SecondaryKind.CleanSweep => "CLEAN SWEEP",
         SecondaryKind.Ghost      => $"GHOST (hidden thru turn {GhostTurns})",
-        SecondaryKind.Demolition => $"DEMOLITION (destroy {DemoRequired})",
+        SecondaryKind.Demolition => $"DEMOLITION (cover or barrels, {DemoRequired})",
         SecondaryKind.Bounty     => $"BOUNTY: {BountyName}",
         _ => "",
     };
@@ -2612,7 +2621,7 @@ public partial class Game
         SecondaryKind.Swift     => $"BONUS  SWIFT {_turnCount}/{SwiftTurns}",
         SecondaryKind.CleanSweep => "BONUS  CLEAN SWEEP" + FoesLeftTag,
         SecondaryKind.Ghost      => "BONUS  GHOST" + (SecondaryState != BonusState.Pending ? "" : _turnCount < GhostTurns ? $": STAY HIDDEN TO THE END OF TURN {GhostTurns}" : ": STAY HIDDEN THIS TURN"),
-        SecondaryKind.Demolition => $"BONUS  DEMO {Math.Min(DemoProgress, DemoRequired)}/{DemoRequired}",
+        SecondaryKind.Demolition => $"BONUS  BREAK COVER OR BARRELS {Math.Min(DemoProgress, DemoRequired)}/{DemoRequired}",
         SecondaryKind.Bounty     => $"BONUS  BOUNTY {BountyName}",
         _ => "",
     };

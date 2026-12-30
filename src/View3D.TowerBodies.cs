@@ -64,6 +64,9 @@ public static partial class View3D
             // a cross on it: the colour alone does not carry it
             var m = (a + b) * 0.5f; Raylib.DrawCircleV(m, 6.5f, Pal.Bg);
             for (int k = -1; k <= 1; k += 2) Raylib.DrawLineEx(m + new Vector2(-4.5f, -4.5f * k), m + new Vector2(4.5f, 4.5f * k), 2.5f, Pal.Foe);
+            // and what it is, by its foot, under the marks for people and tasks, on the side with more room
+            const string word = "WIRE"; var q = SectionRow(f); float tw = Cfg.Measure(word, 12, 1f).X + 6f;
+            var tag = new Rectangle(m.X > q.X + q.Width * 0.55f ? m.X - 7f - tw : m.X + 7f, q.Y + q.Height - 15f, tw, 13f); Raylib.DrawRectangleRec(tag, Fade(Pal.Bg, 0.94f)); Cfg.Text(word, new Vector2(tag.X + 3f, tag.Y + 1f), 12, 1f, Pal.Foe);
         }
     }
 }
