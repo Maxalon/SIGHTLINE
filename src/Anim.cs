@@ -787,13 +787,13 @@ public class GrenadeAnim : Anim
             if (!g.Grid.Near(u.X, u.Y, Tx, Ty, Radius)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
             if (g.WardStops(u)) continue;
-            int dmg = Util.RandInt(3, 5);
+            int dmg = Util.RandInt(3, 5), raw = dmg;
             dmg = Math.Max(Bosses.Least(Thrower, dmg), Combat.HardenedReduce(u, dmg, crit: false));   // tank: -1 (a blast can't "crit")
             // fragile-unit floor (mirrors Combat.Resolve): a FULL-HP player/VIP can't be deleted
             // from full by a single blast -- it's left at 1 HP. Softens the worst grenade feel-bad
             // (losing a soldier/VIP from full to one frag); enemies are not protected.
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);
-            BossTele.Blast(Thrower, u, dmg);
+            BossTele.Blast(Thrower, u, dmg); ArmorTele.Hit("blast", Thrower, u, raw, dmg);
             dmg = g.WardHolds(u, dmg); u.Hp -= dmg;
             g.XpTouch(Thrower, u);
             u.Flash = 1f;

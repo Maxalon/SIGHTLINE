@@ -118,6 +118,9 @@ public static class UpgradesSelfTest
             int without = Combat.ComputeOdds(new Grid(), u1, e1).HitChance;
             if (with - without != Unit.PerkAim) fails.Add($"C:off moved the shot by {with - without}");
             if (u1.HasPerk(Perk.CloseQuarters) || !u1.Perks.Contains(Perk.CloseQuarters)) fails.Add("C:off must leave the perk owned");
+            // SIGHTLINE_UPIDLE: does nothing, and still counts for its line
+            Upgrades.ClearOff(); var line = Specialist.Of(u1, Array.Empty<UpId>());
+            if (Upgrades.SetIdle("cqb") != null || Combat.ComputeOdds(new Grid(), u1, e1).HitChance != without || line.Count != 1 || Specialist.Of(u1, Array.Empty<UpId>()) != line) fails.Add("C:an idle row works, or left its line");
             if (Upgrades.SetOff("MRK") == null || Upgrades.SetOff("NOPE") == null) fails.Add("C:a shared or unknown code was accepted");
             if (Upgrades.SetOff("doctrine:MRK") != null || Upgrades.Works(UpId.Marksmen) || !Upgrades.Works(UpId.Marksman)) fails.Add("C:KIND:CODE picked the wrong row");
         }

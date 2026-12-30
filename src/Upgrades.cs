@@ -375,7 +375,13 @@ public static class Upgrades
         }
         return null;
     }
-    public static void ClearOff() { Array.Clear(_off); Off.Clear(); }
+    public static void ClearOff() { Array.Clear(_off); Array.Clear(_idle); Off.Clear(); }
+    /// SIGHTLINE_UPIDLE: they do nothing and still count for their line, so that a measurement can tell the piece from the specialist.
+    static readonly bool[] _idle = new bool[512];
+    public static bool Acts(UpId id) => !_off[(int)id] && !_idle[(int)id];
+    public static string SetIdle(string list) { var ids = Read(list, out string bad); if (bad == null) foreach (var id in ids) _idle[(int)id] = true; return bad; }
+    /// One soldier's own piece, one stat, as it stands now (telemetry).
+    public static int One(UpId id, Stat s, Unit u) => Amount(id, s, Scope.Self, u, default);
 
     // ---- numbers ----
     static bool Met(Cond c, Unit self, in ShotCtx x) => c switch
@@ -404,13 +410,13 @@ public static class Upgrades
         if (Specialist.Level(x.A) is > 0 and var lv) sum.AddDamage(sum.Lines == null ? null : Specialist.Label(x.A), Specialist.Adds(lv));
         foreach (var id in x.D.Ups)
         {
-            if (!Works(id) || Of(id)?.Mods is not { } mods) continue;
+            if (!Acts(id) || Of(id)?.Mods is not { } mods) continue;
             foreach (var m in mods) if (m.Stat == Stat.EnemyAim && Met(m.When, x.D, x)) sum.Add(Of(id).Name, m.Amount);
         }
     }
     static void Lines(UpId id, Unit self, in ShotCtx x, Scope scope, ref ShotSum sum)
     {
-        if (!Works(id) || Of(id)?.Mods is not { } mods) return;
+        if (!Acts(id) || Of(id)?.Mods is not { } mods) return;
         int aim = 0, crit = 0, dmg = 0;
         foreach (var m in mods)
         {
@@ -432,7 +438,7 @@ public static class Upgrades
     }
     static int Amount(UpId id, Stat s, Scope scope, Unit u, in ShotCtx x)
     {
-        if (!Works(id) || Of(id)?.Mods is not { } mods) return 0;
+        if (!Acts(id) || Of(id)?.Mods is not { } mods) return 0;
         int n = 0;
         foreach (var m in mods)
             if (m.Stat == s && m.Scope == scope && Met(m.When, u, x) && (m.Unless == UpId.None || !u.HasUp(m.Unless))) n += m.Amount;
@@ -444,13 +450,13 @@ public static class Upgrades
     {
         if (run == null) return 0;
         int n = 0;
-        foreach (var id in run.Doctrines) if (Works(id) && Of(id)?.Mods is { } mods) foreach (var m in mods) if (m.Stat == s) n += m.Amount;
+        foreach (var id in run.Doctrines) if (Acts(id) && Of(id)?.Mods is { } mods) foreach (var m in mods) if (m.Stat == s) n += m.Amount;
         return n;
     }
     /// One upgrade's unconditional amount (weapon mods, stats granted when it is taken).
     public static int Flat(UpId id, Stat s)
     {
-        if (!Works(id) || Of(id)?.Mods is not { } mods) return 0;
+        if (!Acts(id) || Of(id)?.Mods is not { } mods) return 0;
         int n = 0; foreach (var m in mods) if (m.Stat == s) n += m.Amount; return n;
     }
 
@@ -468,8 +474,8 @@ public static class Upgrades
     /// Something happened: run the doctrine's handlers, then the soldier's own.
     public static void Fire(Hook h, in UpCtx c)
     {
-        if (c.G?.RunState != null) foreach (var id in c.G.RunState.Doctrines) if (Works(id) && Of(id) is { } r && r.Hook == h) r.On(c);
-        foreach (var id in c.Actor.Ups) if (Works(id) && Of(id) is { } r && r.Hook == h) r.On(c);
+        if (c.G?.RunState != null) foreach (var id in c.G.RunState.Doctrines) if (Acts(id) && Of(id) is { } r && r.Hook == h) r.On(c);
+        foreach (var id in c.Actor.Ups) if (Acts(id) && Of(id) is { } r && r.Hook == h) r.On(c);
     }
 }
 

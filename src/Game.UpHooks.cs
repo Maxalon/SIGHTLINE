@@ -29,7 +29,7 @@ public partial class Game
     {
         int before = c.Actor.Hp;
         if (before >= c.Actor.MaxHp) return;
-        c.Actor.Hp = Math.Min(c.Actor.MaxHp, before + 2);
+        c.Actor.Hp = Math.Min(c.Actor.MaxHp, before + 2); ArmorTele.Heal(c.Actor.Hp - before);
         c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -16), $"+{c.Actor.Hp - before}", Pal.Good, 18f, outcome: true);
     }
 

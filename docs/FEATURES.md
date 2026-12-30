@@ -629,6 +629,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   `SIGHTLINE_SPECIALISTTEST`; who is what on a batch: `SIGHTLINE_LINETELE=1`; pictures `SIGHTLINE_SYNSHOT=perk:line|boon:line|perk:half|boon:half|perk:hold|boon:hold|fork:hold|line`.
 - **Armor has a limit:** a soldier's armor takes at most 3 off a hit, all sources together (crit padding, DIG IN and counter-prep come on top).
   Off: `SIGHTLINE_ARMORCAP=99`.
+- **What armor keeps off,** mission by mission: `SIGHTLINE_ARMORTELE=1` with `SIGHTLINE_LINETELE=1`. Pieces that count for their line and do nothing: `SIGHTLINE_UPIDLE=JUG,ANC,...`.
 - **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them. Back: `SIGHTLINE_GIFTS=1`.
 - **The campaign's shape:** missions 3 to 6 field a quarter fewer hostiles, and from mission 7 every hostile has more HP (+5, +7, +9, +12;
   the briefing says so, "HARDENED"). Campaign only, same on every heat. Off: `SIGHTLINE_LATE=0`; other values `=percent:hp,hp,hp,hp`. Act 2 adds 1, 1, 2, 2 less (`SIGHTLINE_ACT2LATE=0`: as much as act 1).

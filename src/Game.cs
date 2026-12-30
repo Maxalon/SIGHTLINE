@@ -4008,7 +4008,7 @@ public partial class Game
         // requires !CaptiveLocked — an unwinnable, unlosable soft-lock. Guard the funnel itself.
         if (u == Vip && CaptiveLocked || WardStops(u)) return;
         u.LastDotSource = label;   // W2: KillUnit's attribution fallback (a DoT death buckets under its cause, not "?")
-        dmg = WardHolds(u, dmg);
+        dmg = WardHolds(u, dmg); if (label != "STRIKE") ArmorTele.Burn(u, dmg);
         bool shown = Vision.Shows(u);
         u.Hp -= dmg;
         u.Flash = 1f;
@@ -4120,12 +4120,12 @@ public partial class Game
             if (u == Vip && CaptiveLocked) continue;             // the caged captive is invulnerable
             if (!Grid.Near(u.X, u.Y, cx, cy, SiegeRadius)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
-            int dmg = SiegeDmg + Util.RandInt(0, 2);
+            int dmg = SiegeDmg + Util.RandInt(0, 2), raw = dmg;
             dmg = Math.Max(Bosses.Least(src, dmg), Combat.HardenedReduce(u, dmg, crit: false));
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
             // EnvDamage = the single source-less-damage helper (FX + kill/near-death). No kill-credit
             // to a player — this is enemy artillery (consistent with a fire-cooked barrel crediting no one).
-            BossTele.Blast(src, u, Math.Max(1, dmg));
+            BossTele.Blast(src, u, Math.Max(1, dmg)); ArmorTele.Hit("strike", src, u, raw, Math.Max(1, dmg));
             EnvDamage(u, Math.Max(1, dmg), "STRIKE", Pal.RGBA(255, 160, 90));
         }
         foreach (int pod in wokePods) ActivatePod(pod);
@@ -4187,8 +4187,8 @@ public partial class Game
             if (!Grid.Near(u.X, u.Y, bx, by, BarrelRadius)) continue;
             if (WardStops(u)) continue;
             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
-            int dmg = BarrelDmg + Util.RandInt(0, 2);
-            dmg = Combat.HardenedReduce(u, dmg, crit: false);
+            int dmg = BarrelDmg + Util.RandInt(0, 2), raw = dmg;
+            dmg = Combat.HardenedReduce(u, dmg, crit: false); ArmorTele.Hit("barrel", null, u, raw, dmg);
             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
             u.LastDotSource = "BARREL";   // W2: attribution fallback (BarrelShotAnim isn't a Shot/GrenadeAnim, so killer is anim-less)
             dmg = WardHolds(u, dmg); u.Hp -= dmg; u.Flash = 1f; u.FlinchAnim = 1f;

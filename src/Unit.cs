@@ -401,7 +401,7 @@ public class Unit
     public void AddStatus(StatusKind k, int turns)
     {
         // COOL-HEADED composure: this soldier is immune to Disoriented — the daze slides right off.
-        if (k == StatusKind.Disoriented && HasPerk(Perk.CoolHeaded)) return;
+        if (k == StatusKind.Disoriented && HasPerk(Perk.CoolHeaded) && Upgrades.Acts(UpId.CoolHeaded)) return;
         // SHELL-SHOCKED (W5): unshakeable nerves — Disoriented and Stun just don't take hold (inert
         // without the scar). The flip side of the lasting -mobility caution; the soldier has seen worse.
         if ((k == StatusKind.Disoriented || k == StatusKind.Stun) && HasScar(Scar.ShellShocked)) return;
@@ -410,7 +410,7 @@ public class Unit
         // per-mission Combat.RunBoons static (this is the ONE chokepoint every ignition path routes
         // through: fire step-in, TickHazards re-ignition, incendiary splash, grenade/barrel burns).
         // Team-gated so a burning ENEMY is never spared.
-        if (k == StatusKind.Burning && Team == Team.Player && Combat.HasRunBoon(Boon.Pyromaniacs)) return;
+        if (k == StatusKind.Burning && Team == Team.Player && Combat.HasRunBoon(Boon.Pyromaniacs) && Upgrades.Acts(UpId.Pyromaniacs)) return;
         foreach (var s in Statuses) if (s.Kind == k) { s.Turns = Math.Max(s.Turns, turns); return; }
         Statuses.Add(new Status { Kind = k, Turns = turns });
     }

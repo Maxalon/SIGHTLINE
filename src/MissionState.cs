@@ -108,7 +108,7 @@ public static class MissionState
         (typeof(Xp), "lever or table", "ByKills Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir SnapSecond _slot"),
         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
-        (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off Off Out DocLines HoldLines"),
+        (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off _idle Off Out DocLines HoldLines"),
         (typeof(Gear), "table or lever", "All Slots"),
         (typeof(Synergy), "table or lever", "All Lead"),
         (typeof(Specialist), "lever or table", "On Half Need Damage Armor MasterDamage Title _spread"),
@@ -128,7 +128,7 @@ public static class MissionState
     static readonly (string Why, string Names)[] Outside =
     {
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
-        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele BossTele Crash Ship"),
+        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele BossTele ArmorTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
         ("where the mouse and the keys come from", "Inp Monkey"),
         ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),

@@ -22391,3 +22391,29 @@ What the hand plays had written down and nobody had mended, looked at one by one
 
 Stages for pictures: `hunkerask`, `arrival`, `arrowon`, `downbar`, `letgo`, `wayon`, `toofar`, `inbound`; `letgo` and `downbar` need `SIGHTLINE_SHOTFAST=0`. The test legs for INBOUND,
 the words, PROMOTIONS and the arrival were not seen failing without the change.
+
+## ARMOR WINS MORE, AND STAYS (2026-12-30)
+
+The ARMOR line's lead is real. Fresh baseline (f93c49e5, search bot, slots 1000000+, n 400 a line, paired, ± two standard errors):
+
+| | ARMOR | mean of KILL, WATCH, HEAL, PIN | lead |
+|---|---|---|---|
+| heat 0 | 82.8 | 73.9 | +8.9 ±3.1 |
+| heat 4 | 58.5 | 43.9 | +14.6 ±4.4 |
+
+A greedy player on RECRUIT with the same plans: +13.2 ±4.1. The line is not complete earlier than KILL. No single piece explains it (each idled but still counted for the line, n 300, heat 4):
+SCAVENGER -9.3 ±4.4, JUGGERNAUT -8.0 ±5.5, ANCHOR -5.0 ±5.7, TANK -4.0 ±3.0, the rest within noise. At heat 4, missions 4 to 10, armor keeps 40% of the damage off (KILL 29%), mostly guns'.
+Hits of a boss never go down to 1: the floor of 3 holds.
+
+Twelve variants, two of them on fresh slots:
+
+| | JUGGERNAUT only against shots from 4 tiles or less, ANCHOR only unmoved, SCAVENGER counts for HEAL | only the last |
+|---|---|---|
+| lead heat 4 / 0 | +5.0 ±3.6 / +4.7 ±3.0 | +13.2 ±4.4 / +10.4 ±3.1 |
+| random squads, heat 0 | **-7.5 ±3.4** | -0.2 ±1.2 |
+| greedy RECRUIT | **-4.5 ±2.8, to 23.0%** | +0.4 ±1.2 |
+
+- **Nothing shipped.** Every squad picks from those two forks, so what takes from ARMOR takes from the players who have it hardest. A first run has to stay winnable.
+- The first variant is finished work and kept as `docs/measurements/armor50/forks-not-shipped.patch` (on f93c49e5). A person can hold an anchor still and bring a juggernaut in close, which the bots do not
+  plan for, so it may cost people less. To be picked up only together with something that gives the weak squads those points back.
+- New: `SIGHTLINE_ARMORTELE=1` (what armor keeps off, mission by mission) and `SIGHTLINE_UPIDLE=CODE,...` (a piece that counts for its line and does nothing).
