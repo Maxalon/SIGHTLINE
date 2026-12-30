@@ -2602,7 +2602,7 @@ public partial class Game
     /// The strength still on the field, for the goals that ARE "none left" (ELIMINATE, a LAST STAND
     /// wave, the CLEAN SWEEP bonus). Briefing intel: the player cannot plan "kill them all" without it.
     /// Empty with the scan off, where the counter above already is the total.
-    public string FoesLeftTag => Vision.Enabled ? $"  {AliveEnemies().Count + (Enemies.Any(e => e.Alive && e.Stands) ? GuardNow : 0)} LEFT" : "";
+    public string FoesLeftTag => Vision.Enabled ? $"  {AliveEnemies().Count + (Enemies.Any(e => e.Alive && Bosses.Is(e) && !e.IsBoss) ? GuardNow : 0)} LEFT" : "";
 
     /// Compact top-bar label (shows the live turn count for SWIFT).
     public string SecondaryHud => Secondary switch
