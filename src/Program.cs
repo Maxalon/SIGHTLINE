@@ -827,6 +827,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MAPRULE") == "0") Run.NewMapRule = 0;
         // SIGHTLINE_GROUNDS=0 : new campaigns of act 2 have the one LOBBY under every building (Run.MapRule 1, docs/TOWER.md section 20).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GROUNDS") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 1);
+        // SIGHTLINE_SABOTAGEOUT=0 : new campaigns of act 2 have SABOTAGE in their towers again (Run.MapRule 2, docs/TOWER.md section 16).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SABOTAGEOUT") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 2);
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK
         // PAYS, which P21 named and could not cover. =1 restores the pre-milestone-5 ORDERING of
         // the SUPPLY/RECON card's full squad heal: it lands BEFORE Run.DebriefSurvivors' fresh-wound

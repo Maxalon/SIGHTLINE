@@ -49,7 +49,7 @@ public static class MapChoice
             t.Add("dodger: fewest fights on a road", Best(n => One(n.Kind != NodeKind.Event)));
             t.Add("map: ELITE nodes", run.Map.Count(n => n.Kind == NodeKind.Elite));
             t.Add("map: PITCHED nodes, start and boss left out", run.Map.Count(n => n.Col > 0 && n.Col < last && Pitched(n)));
-            foreach (var n in run.Map.Where(n => n.Col > 0 && n.Col < last && n.Kind != NodeKind.Event)) foreach (var o in Enum.GetValues<Objective>()) t.Add("node mix " + o, n.Card.Objective == o);
+            foreach (var n in run.Map.Where(n => n.Col > 0 && n.Col < last && n.Kind != NodeKind.Event)) foreach (var o in Enum.GetValues<Objective>()) { t.Add("node mix " + o, n.Card.Objective == o); if (n.Col == 1) t.Add("mission 2 mix " + o, n.Card.Objective == o); }
 
             var rng = new Random(seed ^ 0x5151);
             for (int w = 0; w < roads; w++)
@@ -156,6 +156,9 @@ public static class MapChoice
             Under("dodger: maps with a road of none", 0);
             Level("dodger: fewest ELITE or PITCHED", 0.15); Level("map: PITCHED nodes, start and boss left out", 0.3); Level("roads: PITCHED, start and boss left out", 0.15);
             Level("roads: ELITEs", 0.1); Level("roads: SUPPLYs", 0.1); Level("roads: DEFENDs", 0.2); Level("roads: fights", 0.3); Level("fights: intel each", 0.3);
+            bool gone = Acts.Of(act).Towers;
+            Must(gone ? now["node mix Sabotage"] == 0 : now["node mix Sabotage"] is > 0.08 and < 0.15, $"{at}{now["node mix Sabotage"]:P0} of the nodes are a SABOTAGE");
+            Must(!gone || now["node mix Hack"] > was["node mix Hack"] + 0.05 && Math.Abs(now["node mix Rescue"] - was["node mix Rescue"]) < 0.03, at + "HACK did not get its places, or RESCUE did");
             if (Acts.Of(act).Towers)
             {
                 Under("towers: same building as the last", 0.001); Under("towers: shares an ordinary floor with the last", 0.45);
