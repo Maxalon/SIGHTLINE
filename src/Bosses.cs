@@ -69,7 +69,7 @@ public static class Bosses
     public static bool OwnCard(Unit u) => Is(u) && !u.IsBoss;
     static string Head(Unit u) => OwnCard(u) && u.Alive && u.ChargeTurns == 0 && !(Holds(u) && !u.HasSiege && !u.HasShieldArc) && Meets(u) is var s ? char.ToUpperInvariant(s[0]) + s[1..] + ". " : "";
     /// What it is, for the card under the pointer. Null for everybody else.
-    public static string Line(Unit u, bool opens = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : Head(u)) + Known(u, opens) is { Length: > 0 } says ? says : null;
+    public static string Line(Unit u, bool opens = false, bool warded = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : warded && !u.HasSiege && !u.HasShieldArc ? "" : Head(u)) + Known(u, opens) is { Length: > 0 } says ? says : null;
     static string Known(Unit u, bool opens) => Holds(u) ? $"Pin or daze it first, or {(u.Stands ? "" : $"at {Mark(u)} HP ")}it shoots back{(opens && u.HasSiege && u.ChargeTurns == 0 ? " and calls a strike on the shooter" : opens && u.HasShieldArc ? " and turns its shield to the shooter" : "")}. {(u.Stands ? "" : $"It rages there, and no hit takes it below {Mark(u)} HP until it has fired. ")}" + Plain(u) : Plain(u);
     static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
     {

@@ -10,7 +10,7 @@ public partial class Game
     /// the ward stops the blow at half and everything after it until the next turn (red with MIDWARD=0). On RECRUIT, before mission 8 and in act 2 there is none of it.
     static string MidStandTest(Action<string> fail)
     {
-        int stands = 0, stepped = 0, two = 0, hidden = 0, answered = 0, loads = 0, pending = 0, warded = 0, nearer = 0;
+        int stands = 0, stepped = 0, two = 0, hidden = 0, answered = 0, loads = 0, pending = 0, warded = 0, nearer = 0, longer = 0;
         void Is(bool ok, string s) { if (!ok) fail(s); }
         var kinds = new[] { Objective.Eliminate, Objective.Rescue, Objective.Hack, Objective.Decapitate, Objective.Sabotage };
         Game Open(int seed, int m, int heat) { var g = StageBoard(5300 + seed, m, kinds[seed % kinds.Length], heat, elite: m < 9); g._anims.Clear(); g.Phase = Phase.PlayerTurn; g.SquadConcealed = false; return g; }
@@ -58,9 +58,18 @@ public partial class Game
             }
             var unseen = guard.Where(e => !g.SquadSeesTile(e.X, e.Y)).ToList(); hidden += unseen.Count;
             if (!theirs) { g.EndPlayerTurn(); Is(!unseen.Any(g._aiUnits.Contains) && guard.Except(unseen).All(e => g._aiUnits.Contains(e) || e.Routed > 0) && g._aiUnits.Contains(b), $"{at}: the wrong ones act: {g._aiUnits.Count(guard.Contains)} of {guard.Count}, {unseen.Count} unseen, the boss {(g._aiUnits.Contains(b) ? "too" : "not")}"); g._anims.Clear(); g._aiUnits.Clear(); }
-            g._turnCount++; g.ShowBanner("PLAYER TURN", false); g.WardFalls(); Is(!g.Warded(b), $"{at}: the ward outlives the round");
+            Is(said.Contains(theirs && n > 0 ? "through your next turn" : "until your next turn") && g.BodyLine(b).Contains(theirs && n > 0 ? "through your next turn" : "until your next turn"), $"{at}: hit in {(theirs ? "their" : "the squad's")} turn, the banner says \"{said}\", the card \"{g.BodyLine(b)}\"");
+            Is(!g.BodyLine(b).Contains("kill it before it shoots") && !g.BodyLine(b).Contains("burst it down"), $"{at}: nothing hurts it, and its card says \"{g.BodyLine(b)}\"");
+            g._turnCount++; g.ShowBanner("PLAYER TURN", false); g.WardFalls(); Is(guard.All(e => g.ItsGuard(e) == theirs), $"{at}: its guard is marked {(theirs ? "no longer" : "still")}");
+            if (theirs && n > 0)
+            {
+                longer++; g.EnvDamage(b, 5, "BURN", Pal.Foe); Is(g.Warded(b) && b.Hp == mark, $"{at}: hit in their turn, its ward is gone before anybody can aim at it");
+                Is(g.BannerSub == $"{b.Name}'s ward holds through this turn", $"{at}: still behind its ward, the turn says \"{g.BannerSub}\"");
+                g._turnCount++; g.ShowBanner("PLAYER TURN", false); g.WardFalls();
+            }
+            Is(!g.Warded(b), $"{at}: the ward outlives the round");
             Is(g.BannerSub == $"{b.Name}'s ward is down: it can be hurt again", $"{at}: the squad's turn begins and nothing says that the ward is down");
-            Is(guard.All(e => g.ItsGuard(e) == theirs), $"{at}: its guard is marked {(theirs ? "no longer" : "still")}"); int hp = b.Hp; g.EnvDamage(b, 5, "BURN", Pal.Foe); Is(b.Hp < hp, $"{at}: nothing hurts it afterwards");
+            int hp = b.Hp; g.EnvDamage(b, 5, "BURN", Pal.Foe); Is(b.Hp < hp, $"{at}: nothing hurts it afterwards");
         }
         // saved at every turn and loaded into another game: the guard waiting, the ward up
         for (int seed = 0; seed < 3; seed++)
@@ -89,7 +98,7 @@ public partial class Game
             }
         }
         if (nearer * 4 > stepped) fail($"{nearer} of {stepped} of its guard step out nearer to the squad than it is");
-        if (stands < 12 || stepped < 8 || two == 0 || hidden == 0 || answered < 4 || pending == 0 || warded == 0) fail($"vacuous: {stands} stands, {stepped} guards ({two} pairs, {hidden} out of sight), {answered} answers, loaded {pending} with a guard waiting and {warded} behind a ward");
+        if (stands < 12 || longer == 0 || stepped < 8 || two == 0 || hidden == 0 || answered < 4 || pending == 0 || warded == 0) fail($"vacuous: {stands} stands, {stepped} guards ({two} pairs, {hidden} out of sight), {answered} answers, loaded {pending} with a guard waiting and {warded} behind a ward");
         return $"{stands} mid-bosses make their stand, {stepped} of their guard step out, {hidden} of them out of sight and idle, {nearer} nearer to the squad, {loads} loads";
     }
 }
