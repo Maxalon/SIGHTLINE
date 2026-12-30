@@ -131,6 +131,7 @@ public partial class Game
                 HeldRounds = 2; GroundLeft = s == "taken" ? 1 : 2;
                 break;
             }
+            case "lastwave": HeldRounds = HoldNeed - 1; _turnCount = 7; BriefLines = null; MaybeWaveTelegraph(); break;      // after held: the round that wins it, and a wave lands with it
             case "lost":       // the captive dies with the first soldier down: MISSION FAILED, the run goes on
                 squad[0].Downed = true; squad[0].DownedTurns = 3; CaptiveLocked = false;
                 if (Vip != null) { Vip.Hp = 0; Vip.Alive = false; }

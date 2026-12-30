@@ -216,6 +216,9 @@ public partial class Game
                 (foe.X, foe.Y) = b; g.CountHold(); if (g.HeldRounds != 1 || g.GroundLeft != GroundMax) fails.Add($"seed {seed}: a contested round moved the count");
                 lead.Downed = true; g.CountHold(); if (g.GroundLeft != GroundMax - 1) fails.Add($"seed {seed}: a downed soldier held the ground");
                 lead.Downed = false;
+                // the last round is counted after a wave that lands with it has acted: the line says so, and so does the banner
+                g.HeldRounds = HoldNeed - 1; g._turnCount = 7; g.MaybeWaveTelegraph(); if (g.WaveHud?.say.Contains("LAST ROUND: THE WAVE") != true || g.BannerSub?.Contains("before the last round counts") != true) fails.Add($"seed {seed}: last round with a wave: '{g.WaveHud?.say}', '{g.BannerSub}'");
+                g._turnCount = 6; if (g.WaveHud?.say.Contains("LAST ROUND: HOLD") != true) fails.Add($"seed {seed}: last round without one: '{g.WaveHud?.say}'");
                 g.HeldRounds = HoldNeed; g._anims.Clear(); if (!g.CheckHoldEnd() || g.Phase == Phase.Lose) fails.Add($"seed {seed}: a full hold did not win");
             }
             // hostiles take a zone nobody stands in; the squad is parked out of sight

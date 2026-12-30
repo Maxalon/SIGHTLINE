@@ -838,6 +838,9 @@ public partial class Game
         return _orders.Count == 0;
     }
 
+    /// SIGHTLINE_MARCHLONE=0: whoever is held back so that the squad stays together, and stands on the way of the others, runs on with all they have. With one of the squad
+    /// out of actions that left somebody alone at the far end. Now they make way only as far as the slowest allows.
+    public static bool MarchLone = true;
     bool _kept;             // somebody waits for the others, or for the action it takes to get off a landing: not the same as no way on
     /// One action of one soldier: whoever has most left (at a stair: whoever is foremost), the foremost of those first, so that the way is free for the next.
     bool Stretch()
@@ -933,7 +936,7 @@ public partial class Game
             // next turn; and then nobody has moved at all, and the next turn would be the same
             if (pass == 3 && !_orders[l.U].Squad || pass == 4 && (l.Over < 0 || l.U.ActionsLeft < 2 || _orders.Values.Any(q => q.Moved))) continue;
             if (pass < 3 && AfterOthers(l)) continue;        // a better one to go first can still go this turn: not a step until then, or the action it costs is missing on the stair
-            var u = l.U; var o = _orders[u]; int hold = o.Squad && pass != 2 ? last : 0; bool tail = o.Squad && Trails(u) && gun > 2;
+            var u = l.U; var o = _orders[u]; int hold = o.Squad && (pass != 2 || MarchLone) ? last : 0; bool tail = o.Squad && Trails(u) && gun > 2;
             if (pass == 2 && !InWay(u)) continue;
             if (pass == 1 && (!tail || !squad.Any(q => !Trails(q.U) && q.U.CanAct) || squad.Any(q => !Trails(q.U) && _orders[q.U].Moved))) continue;
             if (pass != 1 && tail) hold = Math.Max(hold, gun);

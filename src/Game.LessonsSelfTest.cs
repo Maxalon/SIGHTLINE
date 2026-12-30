@@ -52,7 +52,7 @@ public partial class Game
         // ---- in a fight one tip a turn, and none under a strike, but for what cannot wait
         {
             var g = Strip(); g._teaching = false; g.SquadConcealed = false; Meet(g); g.Selected = g.Players[0]; g._tutOver = true; var two = g.Enemies[1]; (two.Alive, two.X, two.Y, two.Alert) = (true, 6, 3, AlertLevel.Alert); two.SyncPos(); See(g); var first = g.NextTip(_ => false); Must(first != null && first.Prio > TipUrgent && g.AwakeInSight, "tips: vacuous, " + first?.Code);
-            g._tipTurn = g._turnCount; Must(g.NextTip(_ => false) == null, "a second tip in the same turn of a fight: " + g.NextTip(_ => false)?.Code); g.Players[1].Ammo = 0; Must(g.NextTip(_ => false)?.Code == "RELOAD", "what cannot wait has to"); g.Players[1].Ammo = 1; g._turnCount++; Must(g.NextTip(_ => false) == first, "no tip in the next turn");
+            g._tipTurn = g._turnCount; Must(g.NextTip(_ => false) == null, "a second tip in the same turn of a fight: " + g.NextTip(_ => false)?.Code); g.Players[1].Ammo = 0; Must(g.NextTip(_ => false)?.Code == "RELOAD", "what cannot wait has to"); Must(g.TipHead(g.NextTip(_ => false)).EndsWith(": " + g.Players[1].Name), "a tip about somebody who is not selected names them: " + g.TipHead(g.NextTip(_ => false))); g.Players[1].Ammo = 1; g._turnCount++; Must(g.NextTip(_ => false) == first, "no tip in the next turn");
             var gun = g.Enemies[0]; g.CallStrike(gun, g.Players[0].X, g.Players[0].Y, SiegeFuse); Must(g.StrikeAsks != null, "tips: no strike"); Must(g.NextTip(_ => false) == null, "a tip while shells are about to fall: " + g.NextTip(_ => false)?.Code);
         }
         // ---- HUNKER is the answer when there is no other: not with a second shot worth taking, not with cover in reach
