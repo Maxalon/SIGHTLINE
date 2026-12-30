@@ -21,10 +21,10 @@ namespace Sightline;
 /// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
-    struct Ink { public string T; public Rectangle R; public float A; }
+    internal struct Ink { public string T; public Rectangle R; public float A; }
 
     /// Everything DrawPlayable prints, in screen pixels.
-    static List<Ink> WordsDrawn(Game g)
+    internal static List<Ink> WordsDrawn(Game g)
     {
         var l = new List<Ink>();
         Cfg.InkProbe = (t, pos, box, size, a) =>

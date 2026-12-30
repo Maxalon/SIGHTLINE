@@ -49,7 +49,7 @@ public partial class Game
     ///   arrival    from frame 720 (SIGHTLINE_NEWCONTACT=1, film it): the squad marches and comes upon the mid-boss
     ///   packed     the nearest pod right among the squad, everybody with something to wear    pointed   the same, the pointer on one of them
     ///   underlog underbar   after foes, from frame 720: one of them lies under the log or the action bar, and the second soldier is picked
-    ///   pickoff    from frame 720: the second soldier, off the picture, is picked      shotoff darkshot   from frame 720: a hostile off the picture shoots; darkshot: one nobody sees    contact   the march has stopped for one off the picture
+    ///   pickoff    from frame 720: the second soldier, off the picture, is picked      shotoff darkshot   from frame 720: a hostile off the picture shoots; darkshot: one nobody sees    darkleft: two of them, the one they hit has walked on and is locked on    contact   the march has stopped for one off the picture
     ///   homeward cleared   a STEAL with the drive in hand and everybody shot: the one who comes after it lands; cleared: and is shot (from frame 720)
     public void DebugStage(string spec)
     {
@@ -278,11 +278,11 @@ public partial class Game
                 squad[1].Shadowed = 2; squad[2 % squad.Count].OnOverwatch = true;
                 View3D.Observe(this); RefreshContacts(); if (s == "pointed") _stageHover = pod[0]; break;
             }
-            case "underlog": case "underbar": case "pickoff": case "shotoff": case "darkshot": case "contact":
+            case "underlog": case "underbar": case "pickoff": case "shotoff": case "darkshot": case "darkleft": case "contact":
             {
                 var foe = Enemies.Where(e => e.Alive).OrderBy(e => Util.TileDist(e.X, e.Y, c.X, c.Y)).First(); BriefLines = null; SquadConcealed = false;
                 foreach (var e in Enemies) if (e != foe) e.Alive = false;
-                if (s == "darkshot")
+                if (s is "darkshot" or "darkleft")
                 {
                     var gun = Weapon.Make(WeaponKind.Sniper); var at = squad[0];
                     var far = Enumerable.Range(0, Grid.W * Grid.H).Select(k => (x: k % Grid.W, y: k / Grid.W)).Where(t => Grid.IsFloor(t.x, t.y) && UnitAt(t.x, t.y) == null && Util.TileDist(t.x, t.y, at.X, at.Y) is > 12 and <= 20 && Grid.CanSee(t.x, t.y, at.X, at.Y) && !SquadSeesTile(t.x, t.y))
@@ -294,7 +294,16 @@ public partial class Game
                 {
                     var (who, at) = s switch { "underlog" => (foe, new Vector2(1090, 600)), "underbar" => (foe, new Vector2(700, 715)), "pickoff" => (squad[1], new Vector2(-150, 420)), "shotoff" or "contact" => (foe, new Vector2(1480, 420)), _ => (squad[0], new Vector2(420, 400)) };
                     View3D.Zoom = MathF.Max(View3D.Zoom, 2f); for (int i = 0; i < 3; i++) View3D.DragPan(Grid, at - View3D.MarkerAt(Grid, who, Cam3D).Plate, View3D.PixelsPerUnit(Cam3D));
-                    if (s.EndsWith("shot") || s == "shotoff") { Enqueue(new WaitAnim(0.5f), Team.Enemy); Enqueue(new ShotAnim(foe, squad[0], new ShotResult { Hit = true, Damage = 1, Odds = Combat.ComputeOdds(Grid, foe, squad[0]) }), Team.Enemy); }
+                    if (s == "darkleft")
+                    {
+                        var hit = squad[0]; var mate = Mission.Hostile("MATE", "GRUNT", WeaponKind.Rifle, 9, 60, 6, hit.X, hit.Y); Stats.ClearLog();
+                        View3D.NoteShot(foe, hit, Turn); foreach (var t in Enumerable.Range(0, Grid.W * Grid.H).Select(k => (x: k % Grid.W, y: k / Grid.W)).Where(t => Util.TileDist(t.x, t.y, hit.X, hit.Y) is > 10 and < 15 && !SquadSeesTile(t.x, t.y)).OrderBy(t => Vector2.Dot(new Vector2(t.x - hit.X, t.y - hit.Y), new Vector2(foe.X - hit.X, foe.Y - hit.Y))).Take(1)) (mate.X, mate.Y) = t;
+                        View3D.NoteShot(mate, hit, Turn);
+                        var way = Enumerable.Range(0, Grid.W * Grid.H).Select(k => (x: k % Grid.W, y: k / Grid.W)).Where(t => Grid.IsFloor(t.x, t.y) && UnitAt(t.x, t.y) == null && Util.ChebyDist(t.x, t.y, hit.X, hit.Y) == 3 && Grid.CanSee(foe.X, foe.Y, t.x, t.y)).ToList();
+                        if (way.Count > 0) StagePut(hit, way[0].x, way[0].y); foe.Cls = "SNIPER"; foe.Answer = AnswerKind.Nest; (foe.LockOn, foe.LockHp) = (hit, foe.Hp); foe.Alert = AlertLevel.Alert;
+                        SquadConcealed = true; BreakConcealment(target: hit, seenBy: foe); Stats.Log(Turn, (int)Team.Enemy, "Whoever is still here sets out when this turn ends"); View3D.Observe(this);
+                    }
+                    else if (s.EndsWith("shot") || s == "shotoff") { Enqueue(new WaitAnim(0.5f), Team.Enemy); Enqueue(new ShotAnim(foe, squad[0], new ShotResult { Hit = true, Damage = 1, Odds = Combat.ComputeOdds(Grid, foe, squad[0]) }), Team.Enemy); }
                     else if (s == "contact") { (_noteFoe, _noteBy) = (foe, Selected); Note("MARCH STOPPED: NEW CONTACT, UNAWARE OF YOU", true); foe.Alert = AlertLevel.Unaware; }
                     else { Selected = squad[0]; SelectUnit(squad[1]); }
                 };

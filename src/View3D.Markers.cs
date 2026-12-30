@@ -443,6 +443,7 @@ public static partial class View3D
         void Tag(string s, Color c, bool urgent = false) => AskTag(urgent ? Say.Urgent : Say.State, u, b, s, c);
         bool foe = u.Team == Team.Enemy;
         if (u.OnOverwatch) Tag((u.OwBrace ? "BRC" : "OW") + (u.ExtraReacts > 0 ? $" x{Math.Min(u.Ammo, 1 + u.ExtraReacts)}" : ""), foe ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent, urgent: true);
+        if (!foe && g.LockedOn(u)) Tag("LOCKED ON", Pal.Foe, true);
         // pointed at: what it is doing. The shot card has no room for it, and it covers the one that says so
         if (foe && Pointed(u) && u.Routed <= 0 && DoingTag(g, u) is { } doing) Tag(doing, u.Active ? Pal.Suspect : Pal.Txt);
         if (u.Carrying != null) Tag("CARRY", Pal.Good);
