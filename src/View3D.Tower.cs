@@ -40,51 +40,142 @@ public static partial class View3D
     public static string FloorName(int f) => f == 0 ? "GROUND" : !Atlas.Tall ? "UPSTAIRS" : f == Atlas.Top ? "ROOF" : $"FLOOR {f}";
 
     // ── the frame ──
-    /// How the camera stands to a tower: from the street the whole building and the squad before it; inside, the
-    /// whole floor. Either way between the roster and the section, so neither lies over a tile that matters, and
-    /// the same for every floor.
+    /// How the camera stands to a tower. From the street: the whole building and the squad before it. Once somebody is in: the highest floor
+    /// they are on, and whoever is still in the street under it, as large as fits between the bars and clear of the roster and the section.
+    /// The outline of a floor counts, not the box round it: seen from its corner it leaves two of the box's corners empty, and the panels lie there.
+    /// A floor keeps its place on the screen (`RiseY`), so what fits one floor fits them all, and looking at another one moves nothing.
     static void FrameTower(Grid g, List<Unit> squad)
     {
-        float x0 = float.MaxValue, x1 = 0, z0 = float.MaxValue, z1 = 0;
-        foreach (var (a, b, shift, f) in g.Pages())
-            if (f > 0) for (int x = a; x < b; x++) for (int y = 0; y < g.H; y++)
-                if (g.Slab[x, y]) { x0 = MathF.Min(x0, x - shift); x1 = MathF.Max(x1, x - shift + 1); z0 = MathF.Min(z0, y); z1 = MathF.Max(z1, y + 1); }
-        bool street = squad != null && squad.Exists(u => Outside(g, u));
-        float was = _focus; if (street) _focus = 0f;
-        var box = new List<Vector3>(); float lo = RiseY, hi = street ? Alt(2 * Atlas.Top) + LowH : lo + HighH;
-        foreach (float y in new[] { lo, hi }) { box.Add(new(x0, y, z0)); box.Add(new(x1, y, z0)); box.Add(new(x0, y, z1)); box.Add(new(x1, y, z1)); }
-        if (street) foreach (var u in squad) if (u.Alive && g.FloorAt(u.X) == 0) { box.Add(new(u.WX, 0f, u.Y + 1)); box.Add(new(u.WX + 1, 0f, u.Y + 1)); box.Add(new(u.WX, HighH, u.Y)); box.Add(new(u.WX + 1, HighH, u.Y)); }
-        var view = BoardView;
-        (Vector2 lo, Vector2 hi) On(Camera3D cam)
-        {
-            Vector2 p = new(float.MaxValue), q = new(float.MinValue);
-            foreach (var w in box) { var s = ToScreen(w, cam); p = Vector2.Min(p, s); q = Vector2.Max(q, s); }
-            return (p, q);
-        }
-        Zoom = 1f; Pan = Vector2.Zero; float aspect = (float)Cfg.ScreenW / Cfg.ScreenH;
-        var (p0, q0) = On(MakeCamera(g, aspect));
-        Zoom = _openZoom = Util.Clamp(MathF.Min(view.Width / (q0.X - p0.X), view.Height / (q0.Y - p0.Y)), ZoomMin, 2.4f);
-        var cam = MakeCamera(g, aspect); var (p1, q1) = On(cam);
-        Pan = PanFor(new Vector2(view.X + view.Width * 0.5f, view.Y + view.Height * 0.5f) - (p1 + q1) * 0.5f, PixelsPerUnit(cam));
-        _focus = was; ClampPan(g);
-        _opening = street; _left = (Zoom, Pan, PitchDeg, YawDeg);
+        (Zoom, Pan) = TowerFrame(g, squad); _openZoom = Zoom;
+        _opening = Within(g, squad) < 0; _framed = true; _framedFor = Standing(g, squad); _frameTo = null; _left = (Zoom, Pan, PitchDeg, YawDeg);
     }
     static bool Outside(Grid g, Unit u) => u.Alive && g.FloorAt(u.X) == 0 && g.Up[u.X, u.Y] == 0;
+    /// The highest floor somebody of the squad is on, -1 with all of them in the street.
+    static int Within(Grid g, List<Unit> squad)
+    { int top = -1; if (squad != null) foreach (var u in squad) if (u.Alive && !Outside(g, u)) top = Math.Max(top, g.FloorAt(u.X)); return squad == null || !squad.Exists(u => u.Alive) ? 0 : top; }
+    /// How they are spread over the house: the highest floor, how many are in the street, and where there.
+    static (int within, int street, int where) Standing(Grid g, List<Unit> squad)
+    { int n = 0, at = 0; if (squad != null) foreach (var u in squad) if (Outside(g, u)) { n++; at = at * 1009 + u.X * 97 + u.Y; } return (Within(g, squad), n, at); }
 
-    // the opening shot is still up, and the camera it left: once anybody else has moved that, this is over
-    static bool _opening; static (float, Vector2, float, float) _left;
-    /// When the last of the squad is in the building, the camera glides once from the street to the floor.
+    // Slack: room round one in the street, in tiles, for a step or two. Least: how small they may make the floor. Upper: what the storeys over them may cost
+    // of the size as long as nobody is in. Ease: a frame that fits to the pixel has to slide at every step near its edge
+    const float Slack = 1.5f, Least = 0.6f, Upper = 0.96f, Ease = 0.92f;
+    // a new frame has to be this much closer, with some of them still in the street and with none
+    const float GainSplit = 1.5f, GainIn = 1.25f;
+    const float Stands = HighH + 0.32f;            // a marker, in tiles
+    static (float zoom, Vector2 pan) TowerFrame(Grid g, List<Unit> squad)
+    {
+        var (zoom0, pan0, focus0) = (Zoom, Pan, _focus); int within = Within(g, squad);
+        try
+        {
+            Zoom = 1f; Pan = Vector2.Zero; _focus = Math.Max(0, within); var cam = MakeCamera(g, (float)Cfg.ScreenW / Cfg.ScreenH);
+            float lo = RiseY; int chips = squad?.FindAll(u => u.Alive).Count ?? 4;
+            void Put(List<Vector2> l, float x, float y, float z) => l.Add(ToScreen(new(x, y, z), cam));
+            // the outline of the floors, from the one in view up to a height
+            List<Vector2> Body(float hi)
+            {
+                var l = new List<Vector2>();
+                foreach (var (a, b, shift, f) in g.Pages())
+                    if (f > 0) for (int y = 0; y < g.H; y++)
+                    {
+                        int x0 = a; while (x0 < b && !g.Slab[x0, y]) x0++; if (x0 == b) continue; int x1 = b - 1; while (!g.Slab[x1, y]) x1--;
+                        foreach (float h in new[] { lo, hi }) foreach (int x in new[] { x0, x1 + 1 }) { Put(l, x - shift, h, y); Put(l, x - shift, h, y + 1); }
+                    }
+                return l;
+            }
+            var street = new List<List<Vector2>>();
+            if (squad != null) foreach (var u in squad) if (Outside(g, u))
+            {
+                var l = new List<Vector2>(); float h = TierH * g.Height[u.X, u.Y]; street.Add(l);
+                foreach (float x in new[] { -Slack, 1f + Slack }) { Put(l, u.WX + x, h, u.Y + 1 + Slack); Put(l, u.WX + x, h + Stands, u.Y); }
+            }
+            street.Sort((a, b) => a[0].Y.CompareTo(b[0].Y));
+            var body = Body(lo + Stands); var alone = Fit(body, chips); var best = alone;
+            // of those in the street as many as leave the floor a fair size: one far under a high floor is on the section and has a card
+            for (int n = street.Count; n > 0; n--) { best = Fit(body.Concat(street.Take(n).SelectMany(l => l)).ToList(), chips); if (within < 1 || best.zoom >= alone.zoom * Least) break; best = alone; }
+            // nobody is in yet: as many storeys as fit over them without making them small
+            if (within < 0) for (int f = Atlas.Top; f > 0; f--) if (Fit(Body(Alt(2 * f) + LowH).Concat(street.SelectMany(l => l)).ToList(), chips) is var tall && tall.zoom >= best.zoom * Upper) { best = tall; break; }
+            return (best.zoom, PanFor(best.by, PixelsPerUnit(cam) * best.zoom));
+        }
+        finally { (Zoom, Pan, _focus) = (zoom0, pan0, focus0); }
+    }
+
+    /// How large these points, given as they are at zoom 1, can be drawn with their outline on the free part of the picture, and how far they have to be moved then.
+    static (float zoom, Vector2 by) Fit(List<Vector2> pts, int chips)
+    {
+        var mid = new Vector2(Cfg.ScreenW * 0.5f, (Cfg.HudTopInset + Cfg.ScreenH - Cfg.HudBotInset) * 0.5f);           // zooming leaves this where it is
+        var hull = Hull(pts.ConvertAll(p => p - mid)); var free = new Rectangle(14f, Cfg.HudTopInset + 10f, Cfg.ScreenW - 28f, Cfg.ScreenH - Cfg.HudTopInset - Cfg.HudBotInset - 18f);
+        var panels = new[] { new Rectangle(0f, 0f, 150f, 112f + 64f * chips), Grown(SectionRect, 10f) };
+        Vector2 p = new(float.MaxValue), q = new(float.MinValue); foreach (var h in hull) { p = Vector2.Min(p, h); q = Vector2.Max(q, h); }
+        Vector2? At(float z)
+        {
+            Vector2? best = null; float least = float.MaxValue; var h = hull.ConvertAll(v => v * z); var want = new Vector2(free.X + free.Width * 0.5f, free.Y + free.Height * 0.5f) - (p + q) * 0.5f * z;
+            Vector2 a = new Vector2(free.X, free.Y) - p * z, b = new Vector2(free.X + free.Width, free.Y + free.Height) - q * z; if (a.X > b.X || a.Y > b.Y) return null;
+            for (int i = 0; i <= 24; i++) for (int j = 0; j <= 48; j++)
+            {
+                var o = new Vector2(Util.Lerp(a.X, b.X, j / 48f), Util.Lerp(a.Y, b.Y, i / 24f)); float d = Vector2.Distance(o, want);
+                if (d < least && !Array.Exists(panels, r => Meets(h, o, r))) (least, best) = (d, o);
+            }
+            return best;
+        }
+        float lo = ZoomMin, hi = 2.4f; if (At(lo) is not { } by) return (lo, new Vector2(free.X + free.Width * 0.5f, free.Y + free.Height * 0.5f) - (p + q) * 0.5f - mid);
+        while (hi - lo > 0.01f) { float z = (lo + hi) * 0.5f; if (At(z) is { } o) (lo, by) = (z, o); else hi = z; }
+        lo *= Ease; if (At(lo) is { } m) by = m;
+        return (lo, by - mid);
+    }
+    static List<Vector2> Hull(List<Vector2> pts)
+    {
+        pts.Sort((a, b) => a.X != b.X ? a.X.CompareTo(b.X) : a.Y.CompareTo(b.Y)); var l = new List<Vector2>();
+        for (int side = 0; side < 2; side++)
+        {
+            int from = l.Count;
+            foreach (var p in pts)
+            { while (l.Count >= from + 2 && (l[^1].X - l[^2].X) * (p.Y - l[^2].Y) - (l[^1].Y - l[^2].Y) * (p.X - l[^2].X) <= 0f) l.RemoveAt(l.Count - 1); l.Add(p); }
+            l.RemoveAt(l.Count - 1); pts.Reverse();
+        }
+        return l;
+    }
+    /// Does an outline that is moved by `o` meet this panel?
+    static bool Meets(List<Vector2> hull, Vector2 o, Rectangle r)
+    {
+        bool Apart(Vector2 n)
+        {
+            float a = float.MaxValue, b = float.MinValue, c = float.MaxValue, d = float.MinValue;
+            foreach (var h in hull) { float k = Vector2.Dot(h + o, n); a = MathF.Min(a, k); b = MathF.Max(b, k); }
+            for (int i = 0; i < 4; i++) { float k = Vector2.Dot(new Vector2(r.X + (i & 1) * r.Width, r.Y + (i >> 1) * r.Height), n); c = MathF.Min(c, k); d = MathF.Max(d, k); }
+            return b <= c || d <= a;
+        }
+        if (Apart(new(1f, 0f)) || Apart(new(0f, 1f))) return false;
+        for (int i = 0; i < hull.Count; i++) { var e = hull[(i + 1) % hull.Count] - hull[i]; if (Apart(new(-e.Y, e.X))) return false; }
+        return true;
+    }
+
+    // whose the view is: the frame's until anybody but it or `KeepClear` has moved it. `_opening`: the shot from the street is still up
+    static bool _opening, _framed; static (float, Vector2, float, float) _left; static (int within, int street, int where) _framedFor; static (float zoom, Vector2 pan)? _frameTo;
+    /// The frame follows the squad into the building, in a glide: when the first of them is in, when the last is, and in between only when the
+    /// others have climbed or walked so that somebody in the street is under a panel.
     static void GoInside(Game g)
     {
-        if (!_opening || !Atlas.Tall || g.Grid.Slab == null || FloorPin >= 0 || CameraPinned) return;
-        if (_left != (Zoom, Pan, PitchDeg, YawDeg)) { _opening = false; return; }
-        if (g.Players.Exists(u => Outside(g.Grid, u))) return;
-        var (zoom, pan) = (Zoom, Pan); FrameTower(g.Grid, g.Players);
-        float k = 1f - MathF.Exp(-Inp.GetFrameTime() * 4f);
-        if (MathF.Abs(Zoom - zoom) < 0.01f && Vector2.Distance(Pan, pan) < 0.03f) return;           // there: FrameTower has set the last bit
-        Zoom = _openZoom = zoom + (Zoom - zoom) * k; Pan = pan + (Pan - pan) * k;
-        _opening = true; _left = (Zoom, Pan, PitchDeg, YawDeg);
+        if (!_framed || !Atlas.Tall || g.Grid.Slab == null || FloorPin >= 0 || CameraPinned) return;
+        if (_left != (Zoom, Pan, PitchDeg, YawDeg)) { _framed = _opening = false; _frameTo = null; return; }
+        var now = Standing(g.Grid, g.Players);
+        if (now != _framedFor)
+        {
+            _framedFor = now; var to = TowerFrame(g.Grid, g.Players);
+            if (now.within >= 0 && to.zoom > Zoom * (now.street == 0 ? GainIn : GainSplit) || StreetHidden(g)) { _frameTo = to; _opening = _opening && now.within < 0; }
+        }
+        if (_frameTo is not { } t) return;
+        float k = 1f - MathF.Exp(-Inp.GetFrameTime() * 4f); Zoom += (t.zoom - Zoom) * k; Pan += (t.pan - Pan) * k;
+        if (MathF.Abs(Zoom - t.zoom) < 0.01f && Vector2.Distance(Pan, t.pan) < 0.03f) { (Zoom, Pan) = t; _frameTo = null; }
+        _openZoom = Zoom; _left = (Zoom, Pan, PitchDeg, YawDeg);
     }
+    static bool StreetHidden(Game g)
+    {
+        float was = _focus; _focus = Floor;
+        try { return g.Players.Exists(u => Outside(g.Grid, u) && !u.Downed && !InTheClear(g.Grid, u)); } finally { _focus = was; }
+    }
+    /// The picture is on its way from one frame to the next: nothing else moves it.
+    static bool Framing => _frameTo != null;
 
     // ── what is above the cut ──
     /// The floors over the one in view: the next one as a frame with its walls and holes, the rest as plain storeys,

@@ -33,7 +33,7 @@ public static partial class View3D
     /// `at`: the hostile that is aimed at, unless the pointer is on it: then it is in plain view, and the board must not move under the hand.
     public static void KeepClear(Game g, Look k, bool autoCam, float dt)
     {
-        if (CameraPinned || _opening || autoCam && _following) return;
+        if (CameraPinned || Framing || autoCam && _following) return;
         if (k.Who is not { Alive: true, Downed: false }) { _clearFor = default; _clearTo = null; _clearFresh = false; return; }
         if (k.At != null && (!k.At.Alive || !Vision.Shows(k.At))) k = k with { At = null };
         if (k.Foe != null && (!k.Foe.Alive || !Vision.Shows(k.Foe))) k = k with { Foe = null };
@@ -47,18 +47,18 @@ public static partial class View3D
     /// A shot at the squad: whoever is shot at, and the shooter if the squad sees them. `shot` is one and the same as long as it lasts.
     public static void KeepShot(Game g, object shot, Unit by, Unit at, float dt)
     {
-        if (CameraPinned || _opening) return;
+        if (CameraPinned || Framing) return;
         if (shot != null && shot != _clearShot && at.Alive) Slide(WayShot(g, by, at), Quick);
         _clearShot = shot; GlideOn(dt);
     }
     static Vector2? WayShot(Game g, Unit by, Unit at) => WayClear(g, at, null, by != null && by.Alive && Vision.Shows(by) ? by : null, false, true, true);
     /// Will the picture have to slide for this shot? Then it waits a moment.
-    public static bool ShotSlides(Game g, Unit by, Unit at) => !CameraPinned && !_opening && WayShot(g, by, at) != null;
+    public static bool ShotSlides(Game g, Unit by, Unit at) => !CameraPinned && !Framing && WayShot(g, by, at) != null;
 
     /// The player has let go of the picture.
     public static void Settle(Game g, Unit u)
     {
-        if (CameraPinned || _opening || u is not { Alive: true, Downed: false }) return;
+        if (CameraPinned || Framing || u is not { Alive: true, Downed: false }) return;
         var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH); var b = MarkerAt(g.Grid, u, cam);
         if (Unpanelled(Face(b), out bool log) || log) return;
         if (WayClear(g, u, null, null, false, false, true) is not { } to) return;
@@ -67,14 +67,14 @@ public static partial class View3D
     }
     const float Few = 140f;                                 // pixels: a marker and a bit
 
-    static void Slide(Vector2? to, float rate) { _clearTo = to; _clearRate = rate; _clearLeft = (Zoom, Pan, PitchDeg, YawDeg); }
+    static void Slide(Vector2? to, float rate) { if (_left != (Zoom, Pan, PitchDeg, YawDeg)) _framed = false; _clearTo = to; _clearRate = rate; _clearLeft = (Zoom, Pan, PitchDeg, YawDeg); }
     static void GlideOn(float dt)
     {
         if (_clearTo is not { } to) return;
         if (_clearLeft != (Zoom, Pan, PitchDeg, YawDeg)) { _clearTo = null; return; }
         Pan += (to - Pan) * (1f - MathF.Exp(-dt * _clearRate));
         if (Vector2.Distance(Pan, to) < 0.02f) { Pan = to; _clearTo = null; }
-        _clearLeft = (Zoom, Pan, PitchDeg, YawDeg);
+        _clearLeft = (Zoom, Pan, PitchDeg, YawDeg); if (_framed) _left = _clearLeft;       // a tower's frame is still its own
     }
 
     static Rectangle Grown(Rectangle r, float by) => new(r.X - by, r.Y - by, r.Width + 2f * by, r.Height + 2f * by);

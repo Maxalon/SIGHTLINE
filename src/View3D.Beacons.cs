@@ -109,7 +109,7 @@ public static partial class View3D
 
     static void DrawBeacons(Game g, Camera3D cam)
     {
-        _pointers.Clear(); _flags.Clear(); _held.Clear();
+        _pointers.Clear(); _flags.Clear(); _held.Clear(); Masts.Clear();
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
         var view = BoardView;
         foreach (var u in AllUnits(g)) if (u.Alive && Vision.Shows(u)) { var b = MarkerAt(g.Grid, u, cam); _held.Add(FootOf(b)); if (!u.Downed) _held.Add(Face(b)); }
@@ -139,7 +139,7 @@ public static partial class View3D
                 if (Atlas.Tall && Atlas.Floor(tx) != Floor)             // over or under this floor: no ring, it would lie on the wrong one
                 {
                     float d = Atlas.Floor(tx) > Floor ? -1f : 1f; var ink = Fade(b.Ink, 0.8f);
-                    Dashes(p, new Vector2(p.X, to), 2f, ink, 5f, 4f);
+                    foreach (var (a, z) in Seen(p.X, to, p.Y)) Dashes(new Vector2(p.X, z), new Vector2(p.X, a), 2f, ink, 5f, 4f);
                     Raylib.DrawLineEx(p + new Vector2(-6f, 0f), p + new Vector2(0f, 6f * d), 2f, ink); Raylib.DrawLineEx(p + new Vector2(6f, 0f), p + new Vector2(0f, 6f * d), 2f, ink);
                 }
                 else if (!scanned)
@@ -147,9 +147,10 @@ public static partial class View3D
                     Vector3 Map(Vector2 v) { var q = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(q.X, q.Y, 0); }
                     Disc(Map, 0, 0.40f, Fade(b.Ink, 0.10f + 0.06f * pulse), 0.4f);
                     Band(Map, 0, 0.38f - 2f / px, 0.38f, 1f / px, Fade(b.Ink, 0.85f), dash: true);
-                    Dashes(p, new Vector2(p.X, to), 2f, Fade(b.Ink, 0.7f), 5f, 4f);
+                    foreach (var (a, z) in Seen(p.X, to, p.Y)) Dashes(new Vector2(p.X, z), new Vector2(p.X, a), 2f, Fade(b.Ink, 0.7f), 5f, 4f);
                 }
-                else Raylib.DrawRectangleGradientV((int)p.X - 1, (int)to, b.Minor ? 2 : 3, (int)(p.Y - to), Fade(b.Ink, 0.9f), Fade(b.Ink, 0.35f));
+                else foreach (var (a, z) in Seen(p.X, to, p.Y)) Raylib.DrawRectangleGradientV((int)p.X - 1, (int)a, b.Minor ? 2 : 3, (int)(z - a), At(a), At(z));
+                Color At(float y) => Fade(b.Ink, 0.9f - 0.55f * (y - to) / MathF.Max(1f, p.Y - to));
             }
             AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast, Atlas.Tall && Atlas.Floor(tx) != Floor && b.Label != "STRIKE" && !b.Label.StartsWith("STRIKE,") ? (tx, ty) : null);
         }
@@ -178,6 +179,23 @@ public static partial class View3D
             if (InPlainView(p, view, body: true)) continue;
             Arrow(p, view, MarkInk(MarkOf(e, null)), 7f, default, out var tip, out _); _pointers.Add((Head(tip, 7f), e.X, e.Y));
         }
+    }
+
+    /// The stretches of a sign's mast that stand on the picture: it passes behind everybody's plate and health bar.
+    static readonly List<(float x, float a, float z)> Masts = new();         // harness read: those of the last frame
+    static List<(float a, float z)> Seen(float x, float from, float to)
+    {
+        var l = new List<(float a, float z)> { (from, to) };
+        foreach (var (_, r) in _bodies)
+        {
+            if (x < r.X - 4f || x > r.X + r.Width + 4f) continue; float a = r.Y - 4f, z = r.Y + r.Height + 4f;
+            for (int i = l.Count - 1; i >= 0; i--)
+            {
+                var s = l[i]; if (s.z <= a || s.a >= z) continue; l.RemoveAt(i);
+                if (a - s.a > 3f) l.Add((s.a, a)); if (s.z - z > 3f) l.Add((z, s.z));
+            }
+        }
+        foreach (var (a, z) in l) Masts.Add((x, a, z)); return l;
     }
 
     /// A name plate whose bottom centre is `foot`, or higher when a word or a marker has that spot.

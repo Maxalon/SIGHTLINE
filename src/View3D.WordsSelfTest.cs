@@ -19,6 +19,8 @@ namespace Sightline;
 /// (L) an arrow to somebody out of the picture, and its words, keep off whoever stands or lies there;
 /// (M) a soldier who stands on a way up does not hide where it leads;
 /// (N) nothing a unit wears is written when the unit is out of the picture;
+/// (O) the mast of a sign passes behind markers; (P) while a shot is weighed the target wears nothing the card says, and the card says all of it;
+/// (Q) in a tower no card about a hostile lies on the section of the floors; (R) LAST SEEN is written in full ink;
 /// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
@@ -342,6 +344,56 @@ public static partial class View3D
                 }
                 finally { Storeys.Tower = tower0; Game.BoardCurve = false; ForgetFloors(); }
                 if (covered < 4 || turned < 4) fails.Add($"(M) vacuous: {covered} ways covered, {turned} not");
+            }
+            // (O)
+            {
+                int crossed = 0; var g = Stage(18, 11, 2f, out _); foreach (var e in g.Enemies) e.Alive = false; foreach (var p in g.Players.Skip(1)) p.Alive = false; var u = g.Players[0]; g.Fx.Texts.Clear(); (g.CachePresent, g.CacheX, g.CacheY, g.CacheTurnsLeft) = (true, 9, 6, 6);
+                for (int dx = -1; dx <= 1; dx++) for (int dy = -3; dy <= 0; dy++)
+                {
+                    (u.X, u.Y) = (9 + dx, 6 + dy); u.SyncPos(); var ink = WordsDrawn(g); var f = Face(MarkerAt(g.Grid, u, g.Cam3D)); if (!ink.Exists(k => k.T == "INTEL")) { fails.Add("(O) stage: no sign"); break; }
+                    var p = ToScreen(TileWorld(9, 6, GroundY(g.Grid, 9, 6) + 0.05f), g.Cam3D); if (p.X > f.X && p.X < f.X + f.Width && p.Y > f.Y + f.Height) crossed++;
+                    if (Masts.Count == 0 && dy < 0 || Masts.Exists(m => m.x > f.X && m.x < f.X + f.Width && m.a < f.Y + f.Height && m.z > f.Y)) fails.Add($"(O) the mast of the sign runs over the soldier {dx},{dy} from it");
+                }
+                if (crossed == 0) fails.Add("(O) vacuous: nobody stands before the mast");
+            }
+            // (P)
+            {
+                var g = Stage(18, 11, 1.4f, out var who); g.Fx.Texts.Clear(); foreach (var e in g.Enemies) if (!who.Contains(e)) e.Alive = false; var me = g.Players[0]; var d = who[^1]; foreach (var e in who) { e.Statuses.Clear(); e.Hunkered = e.OnOverwatch = e.DugIn = false; e.Routed = 0; e.Marked = false; e.Suppress = 0; }
+                d.Alive = true; d.Alert = AlertLevel.Alert; (d.Marked, d.Hunkered, d.Suppress) = (true, true, 1); d.AddStatus(StatusKind.Burning, 2); (g.HoverX, g.HoverY, g.HoverValid) = (d.X, d.Y, true); g.Selected = me; me.Alive = true;
+                string[] worn = { "MARKED", "HUNKER", "SUPP", "BRN" }; g.ShowOdds = false; var ink = WordsDrawn(g); foreach (var t in worn) if (!ink.Exists(k => k.T == t)) fails.Add($"(P) stage: pointed at without a shot, and {t} is not said");
+                g.HoverOdds = g.OddsWithReasons(me, d); g.ShowOdds = true; ink = WordsDrawn(g); foreach (var t in worn) if (ink.Exists(k => k.T == t)) fails.Add($"(P) a shot is weighed and the target still wears {t}");
+                var card = new List<string>(); Cfg.InkProbe = (t, _, _, _, _) => card.Add(t); Raylib.BeginDrawing(); try { Hud.DebugDrawTooltip(g); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); }
+                foreach (var t in new[] { "MARKED", "HUNKERED", "SUPPRESSED", "BURNING" }) if (!card.Exists(k => k.Contains(t))) fails.Add($"(P) the card does not say {t}: {string.Join(" / ", card)}");
+                g.ShowOdds = false;
+            }
+            // (Q)
+            {
+                int tower0 = Storeys.Tower, cards = 0, over = 0, own = 0;
+                try
+                {
+                    Storeys.Tower = 6; Game.BoardCurve = true; Vision.Enabled = false; Util.Reseed(12); var g = new Game { NoPersist = true, ForcedObjective = Objective.Hack }; g.StartMission(5); g.BriefLines = null; g.Phase = Phase.PlayerTurn; Observe(g); CheckFloors(g);
+                    var e = g.Enemies.First(v => v.Alive); foreach (var v in g.Enemies) if (v != e) v.Alive = false; var u = g.Players[0]; g.Selected = u;
+                    if (g.MainSite is not { Tower: true } house) fails.Add("(Q) stage: no tower");
+                    else foreach (int f in new[] { 0, 1, 4 })
+                    {
+                        var s = house.Floors.ElementAt(f); Floor = f; _focus = f;
+                        foreach (var t in s.Tiles.Where((_, i) => i % 7 == 0)) foreach (bool shot in new[] { false, true })
+                        {
+                            (u.X, u.Y) = s.Tiles.First(); u.SyncPos(); (e.X, e.Y) = t; e.SyncPos(); if ((e.X, e.Y) == (u.X, u.Y)) continue;
+                            var at = Hud.CardClearOfShot(g, shot ? u : null, e, 300, 230); var card = new Rectangle(at.X, at.Y, 300, 230); cards++;
+                            if (Raylib.CheckCollisionRecs(card, FloorChip)) over++; if (Raylib.CheckCollisionRecs(card, MarkerAt(g.Grid, e, g.Cam3D).Bounds)) own++;
+                        }
+                    }
+                }
+                finally { Storeys.Tower = tower0; Game.BoardCurve = false; ForgetFloors(); }
+                detail.Add($"{cards} cards in a tower"); if (cards < 60 || over > 0 || own > 0) fails.Add($"(Q) of {cards} cards about a hostile {over} lie on the section of the floors and {own} on the hostile");
+            }
+            // (R)
+            {
+                var g = Stage(18, 11, 0f, out var who); g.Fx.Texts.Clear(); foreach (var o in g.Players.Concat(g.Enemies)) o.Alive = false; var u = g.Players[0]; u.Alive = true; (u.X, u.Y) = (2, 2); u.SyncPos();
+                _seen.Clear(); _seen[g.Enemies[0]] = new Sighting { X = 12, Y = 6, Turn = Vision.Stamp, Cls = "GRUNT", Alert = AlertLevel.Alert }; _seenFor = Vision.Tile; bool on = Vision.Enabled; var ink = new List<Ink>();
+                _asked.Clear(); _wordsHeld = true; _live = g; Cfg.InkProbe = (t, pos, box, size, a) => ink.Add(new Ink { T = t, A = a }); Raylib.BeginDrawing(); try { DrawLastSeen(g.Grid, g.Cam3D); _wordsHeld = false; DrawWords(g, g.Cam3D); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); _seen.Clear(); }
+                if (!ink.Exists(k => k.T == "LAST SEEN" && k.A > 0.95f)) fails.Add($"(R) LAST SEEN is missing or faint: {string.Join(", ", ink.Select(k => $"{k.T} {k.A:0.00}"))}");
             }
             // (G)
             {
