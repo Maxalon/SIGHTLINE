@@ -137,7 +137,7 @@ public static class MissionState
     static readonly (Type T, string Names)[] Cosmetic =
     {
         (typeof(Unit), "Pos Recoil Facing Flash Bob RecoilAnim FlinchAnim WalkLean StrideTau HopLift DrawFloor LastFloor"),
-        (typeof(Game), "Scorches BannerText BannerTimer BannerMax BannerEnemy BannerSub BriefLines BriefHead BriefTimer _briefHold CalloutText CalloutHead CalloutTimer _tipCooldown _lessonLeft _lessonText _lessonsKnown _lessonTurn _barWhole TutStep TrainStep "
+        (typeof(Game), "Scorches BannerText BannerTimer BannerMax BannerEnemy BannerSub BriefLines BriefHead BriefTimer _briefHold CalloutText CalloutHead CalloutTimer _tipCooldown _tipTurn _lessonLeft _lessonText _lessonsKnown _lessonTurn _barWhole TutStep TrainStep "
             + "_autoIdleSig _autoIdleFrames _enemyStallSig _enemyStallFrames"),
         (typeof(Voice), "_fired _lastSpeaker _lastBarkTurn"),
         (typeof(Stats), "CombatLog"),

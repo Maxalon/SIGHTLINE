@@ -762,6 +762,16 @@ public partial class Game
         return false;
     }
 
+    /// In a fight one a turn, and none while shells are about to fall on somebody, but for what cannot wait: three items were explained in a row, with hostiles in sight.
+    int _tipTurn = -1;
+    FieldTip NextTip(Func<int, bool> seen)
+    {
+        bool urgent = _teaching || _drilling || StrikeAsks != null || _tipTurn == _turnCount && AwakeInSight; FieldTip pick = null;
+        foreach (var t in FieldTips)
+            if (!seen(t.Bit) && (t.Prio <= TipUrgent || !urgent) && (pick == null || t.Prio < pick.Prio) && t.When(this)) pick = t;
+        return pick;
+    }
+
     /// FUL-12 -> T1: was UpdateBraceCallout (one hard-coded card). Now a scan of the FieldTips
     /// table by teaching priority. Interactive-only: NoPersist runs (autoplay/shots/the balance
     /// flywheel) never see a tip unless the harness explicitly stages one, so the measured game
@@ -791,21 +801,12 @@ public partial class Game
         {
             foreach (var t in FieldTips) if (t.Bit == forced) pick = t;
         }
-        else
-        {
-            foreach (var t in FieldTips)
-            {
-                if (Display.TipSeen(t.Bit) || t.Prio > TipUrgent && (_teaching || _drilling)) continue;
-                if (pick != null && t.Prio >= pick.Prio) continue;
-                if (!t.When(this)) continue;
-                pick = t;
-            }
-        }
+        else pick = NextTip(Display.TipSeen);
         if (pick == null) return;
 
         CalloutHead = "FIELD TIP - " + pick.Code;
         CalloutText = pick.Text;
-        CalloutTimer = MathF.Max(9f, LessonSeconds(pick.Text));
+        CalloutTimer = MathF.Max(9f, LessonSeconds(pick.Text)); _tipTurn = _turnCount;
         if (!NoPersist) Display.MarkTipSeen(pick.Bit);   // one-shot: burned the moment it shows
     }
 
@@ -5571,6 +5572,8 @@ public partial class Game
         }
         // the caged captive takes no orders, and picking them put the picture back on the floor of whoever is in hand
         if (hovered != null && hovered == Vip && CaptiveLocked && !SquadPicked) { if (Atlas.Tall) { View3D.LookAt(Atlas.Floor(hx)); View3D.KeepFloor(this); } Refuse(CageWord); return; }
+        // nobody spent can be in hand: asking for them handed the turn to somebody else, and in a tower took the picture to that one's floor
+        if (hovered is { Team: Team.Player, Alive: true, Downed: false, CanAct: false } && !SquadPicked && !CanSetDown(hovered) && Players.Any(p => p.CanAct)) { Refuse($"{hovered.Name} HAS NO ACTIONS LEFT"); return; }
         if (hovered != null && hovered.Team == Team.Player && !SquadPicked) { SelectUnit(hovered); return; }      // the squad is sent to the tile, whoever stands there
         if (hovered == null && !SquadPicked && MeantFor(hx, hy) is { } gone) { Refuse(gone); return; }
         if (MarchClick(hx, hy)) return;
@@ -7291,10 +7294,11 @@ public partial class Game
             Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
             added++;
         }
+        // On DEFEND the marks say that a wave lands when this turn ends (`MaybeWaveTelegraph`): left standing after it, they promised one more, in the last round too.
         // FUL-4: seal the wave's morale snapshot (the _podOrig pattern SetupMission uses for the
         // initial force) — one pod per wave, sized to what ACTUALLY landed under the cap.
         if (podded && added > 0) { _podOrig[_nextWavePod] = added; _nextWavePod++; }
-        if (added > 0 && rim == 0) SayWhence(_turnCount + 1, stairs == null ? new[] { 0 } : new[] { sign == (Grid.W - 2, 0) ? 0 : Grid.FloorAt(sign.x) }, (x, _) => x == Grid.W - 1);
+        if (added > 0 && rim == 0 && Objective != Objective.Defend) SayWhence(_turnCount + 1, stairs == null ? new[] { 0 } : new[] { sign == (Grid.W - 2, 0) ? 0 : Grid.FloorAt(sign.x) }, (x, _) => x == Grid.W - 1);
         if (added > 0) { Fx.AtPlace(() => Fx.PopText(Util.TileCenter(sign.x, sign.y) + new Vector2(0, -10), label, Pal.Foe, 20f)); Audio.Cue(Audio.GameEvent.Reinforce, foe: true); RefreshCombatRoster(); MarchNews(label); }
         // C3: every mid-mission body, whatever spawned it, lands on this one counter. EnemiesStart
         // is the DEPLOY force only, so without this the report cannot tell a mission that beat six

@@ -99,6 +99,7 @@ public partial class Game
             }
             Is(whence >= 10, $"F:vacuous, {whence}");
             Storeys.Tower = 0; Storeys.Act2 = act0; g = StageBoard(8200, 5, Objective.Defend); g.Phase = Phase.PlayerTurn; g._turnCount = 3; g.MaybeWaveTelegraph(); Is(g.WhenceRim.Count > 5 && g.WhenceRim.All(t => t.x == g.Grid.W - 1), "F:a wave from the east edge, and the edge is not marked");
+            { int had = g.Enemies.Count; g.SpawnReinforcements(2, 99, "WAVE"); g._turnCount = 4; Is(g.Enemies.Count > had, "F:vacuous, no wave landed"); Is(g.WhenceRim.Count == 0, "F:the wave has landed, and the edge still says that one is coming"); g._turnCount = 3; g.MaybeWaveTelegraph(); }
             g.SetupMission(6); Is(g.WhenceRim.Count == 0, "F:the marks outlive the mission");
 
             // ── (E) ──
