@@ -170,6 +170,16 @@ public partial class Game
                         if (Free()) fails.Add($"(K) {spot}: stage, the one who is down is not covered"); g.Selected = who; Run(200); if (!Free()) fails.Add($"(K) {spot}: a panel lies on one who is down"); down.Alive = false;
                     }
                     mark.Alive = true;
+                    // (L) a mate, and a hostile that sleeps, are brought out as well when somebody is picked by card or key. Not while the soldier in hand aims.
+                    foreach (bool mate in new[] { true, false }) foreach (var spot in new Vector2[] { new(600, 720), new(70, 220) }) foreach (bool aims in new[] { false, true })
+                    {
+                        var hid = mate ? g.Players.First(p => p != who) : g.Enemies.First(e => e != mark); (hid.Alive, hid.Downed) = (true, false); hid.Alert = AlertLevel.Unaware; Vision.Enabled = false; g.Phase = Phase.PlayerTurn; string tag = $"{(mate ? "a mate" : "a sleeper")} at {spot.X:0},{spot.Y:0}";
+                        View3D.ResetCamera(); View3D.Zoom = 2.2f; Put(who, 20, 12); Put(mark, 22, 9); Put(hid, spot.X < 100 ? 14 : 20, spot.X < 100 ? 12 : 17); g.HoverValid = false; g.Selected = aims ? who : null; Run(200); Under(hid, spot); var rest = View3D.Pan;
+                        if (View3D.InTheClear(grid, hid) || !View3D.InTheClear(grid, who) || !View3D.InTheClear(grid, mark)) fails.Add($"(L) {tag}: stage");
+                        if (aims) { g.AimMode = true; g.AimTarget = mark; Run(60); if (View3D.Pan != rest) fails.Add($"(L) {tag}: the picture moves for them while somebody aims"); g.AimMode = false; g.AimTarget = null; }
+                        else { g.Selected = who; Run(200); if (!View3D.InTheClear(grid, hid) || !View3D.InTheClear(grid, who)) fails.Add($"(L) {tag}: still behind a panel"); }
+                        hid.Alive = false;
+                    }
                     // (I) A SHOT AT THE SQUAD in their turn: both ends on the picture. If nobody sees who fires, only the one who is shot at, and the picture does not tell where from.
                     foreach (var spot in new Vector2[] { new(1500, 500), new(-200, 300), new(600, 1000), new(600, 720) })
                     {

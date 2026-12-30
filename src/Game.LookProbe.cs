@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Raylib_cs;
+
+namespace Sightline;
+
+/// SIGHTLINE_LOOKPROBE=<boards>: how often something on the picture hides something else, counted while a bot plays whole missions and the
+/// camera does what it does for a player who touches nothing but the soldiers. A measurement, no test: it prints counts, and nothing fails.
+/// Every time somebody can be given an order, one soldier is picked, the picture comes to rest, and the frame is looked at:
+///   panel    a unit on the picture with a panel of the HUD over its plate or health bar, by panel
+///   plate    a third of its plate lies under other markers       bar   a third of its health bar does, or lies on somebody else's plate
+///   shield   shields moved off their edge, and those on a plate
+/// SIGHTLINE_LOOKFROM=<seed>, SIGHTLINE_LOOKKIND=act1|small|tower|crowd (crowd: 4 to 7 in random places
+/// of 4x4 tiles, not played, at three zooms), SIGHTLINE_LOOKSHOT=<seed>:<sample>,...  a picture of these: the same boards and
+/// moments on every build, because nothing drawn rolls a die.
+public partial class Game
+{
+    public static string LookProbe(int boards)
+    {
+        int from = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_LOOKFROM"), out int f0) ? f0 : 100;
+        string only = Environment.GetEnvironmentVariable("SIGHTLINE_LOOKKIND"); bool few = Environment.GetEnvironmentVariable("SIGHTLINE_LOOKSHOTONLY") == "1";
+        var shots = (Environment.GetEnvironmentVariable("SIGHTLINE_LOOKSHOT") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        bool curve0 = BoardCurve, act0 = Storeys.Act2, vis0 = Vision.Enabled, disc0 = HarnessDiscovery; int tower0 = Storeys.Tower;
+        var sum = new SortedDictionary<string, int>(); void Add(string k, int n = 1) => sum[k] = sum.GetValueOrDefault(k) + n;
+        var worst = new List<(float w, string s)>();
+        HarnessDiscovery = Vision.Enabled = true; Hud.MousePin = new Vector2(-4000, -4000);
+        if (only == "crowd") Crowds(boards, from, shots, Add, worst);
+        else for (int i = 0; i < boards; i++)
+        {
+            int seed = from + i; string kind = only ?? (i % 5) switch { 0 => "small", 1 or 2 => "act1", _ => "tower" };
+            Storeys.Act2 = kind == "tower"; Storeys.Tower = kind == "tower" ? 4 + seed % 3 : 0; BoardCurve = true; Cfg.SetBoard(Cfg.HomeW, Cfg.HomeH, Cfg.HomeTile);
+            Util.Reseed(seed); var g = new Game { NoPersist = true, AutoPlay = true, SmartPlay = true };
+            g.StartMission(kind == "small" ? 1 : 3 + seed % 7); g.BriefLines = null; if (Mission.ForcedLayout >= 0) Mission.ForcedLayout = -1;
+            Stats.ClearLog(); Hud.ForgetLog(); View3D.ForgetClear(); View3D.FrameOnSquad(g.Grid, g.Players, View3D.Toward(g));
+            int m0 = g.RunState?.Mission ?? 0, sample = 0; (int, int, int) last = default; double clock = 10;
+            for (int f = 0; f < 30000 && g.Phase is Phase.PlayerTurn or Phase.EnemyTurn && (g.RunState?.Mission ?? 0) == m0; f++)
+            {
+                Renderer.TimePin = Hud.TimePin = clock += 1 / 60.0;
+                g.Update(1f / 60f); View3D.Observe(g);
+                if (g.Phase is not (Phase.PlayerTurn or Phase.EnemyTurn) || (g.RunState?.Mission ?? 0) != m0) break;
+                g.AutoPlay = false;
+                try
+                {
+                    if (!g.IsPlayerInteractive()) { g.UpdateAutoCam(1f / 60f); continue; }
+                    var now = (g._turnCount, g.Players.Sum(p => p.Alive ? p.ActionsLeft : 0), g.Players.Sum(p => p.X * 97 + p.Y)); if (now == last) continue; last = now;
+                    var pick = g.Players.Find(p => p.Alive && !p.Downed && !p.IsVip && p.CanAct && p.CarriedBy == null); if (pick == null) continue;
+                    sample++; if (few && !shots.Contains($"{seed}:{sample}") && !shots.Any(s => s.StartsWith(seed + ":"))) continue;
+                    var (sel, banner) = (g.Selected, g.BannerTimer); g.Selected = pick; g._picks++; g.BannerTimer = 0f; g.RecomputeMoveCost(); g.HoverValid = false;
+                    void Frame() { Raylib.BeginDrawing(); g.DrawBoardLayer(); g.DrawHudLayer(); Raylib.EndDrawing(); }
+                    Frame(); var pan = View3D.Pan; for (int k = 0; k < 90; k++) g.UpdateAutoCam(1f / 60f);
+                    int slid = (int)(Vector2.Distance(pan, View3D.Pan) * View3D.PixelsPerUnit(g.Cam3D)); if (slid > 4) { Add($"{kind} 0 slides"); Add("all 0 slides"); Add($"{kind} 0 slides, pixels", slid); Add("all 0 slides, pixels", slid); }
+                    for (int k = 0; k < 2; k++) { Renderer.TimePin = Hud.TimePin = clock += 0.4; View3D.ShieldsAt = new(); Frame(); }
+                    var (score, what) = View3D.LookAtFrame(g, (k, n) => { Add($"{kind} {k}", n); Add($"all {k}", n); });
+                    if (score > 0f) worst.Add((score, $"{seed}:{sample} {kind} m{m0} {what}"));
+                    if (shots.Contains($"{seed}:{sample}"))
+                    {
+                        for (int k = 0; k < 2; k++) Display.RenderFrame(g.DrawBoardLayer, g.DrawHudLayer);
+                        Raylib.TakeScreenshot($"look_{seed}_{sample}.png");
+                    }
+                    (g.Selected, g.BannerTimer) = (sel, banner); g.RecomputeMoveCost();
+                }
+                finally { g.AutoPlay = true; }
+            }
+        }
+        View3D.ShieldsAt = null; Hud.MousePin = new Vector2(float.NaN, float.NaN); Renderer.TimePin = Hud.TimePin = -1;
+        BoardCurve = curve0; Storeys.Act2 = act0; Storeys.Tower = tower0; Vision.Enabled = vis0; HarnessDiscovery = disc0; Util.Reseed(0);
+        return "LOOKPROBE\n" + string.Join("\n", sum.Select(kv => $"  {kv.Key,-34} {kv.Value}")) + "\nWORST\n" + string.Join("\n", worst.OrderByDescending(w => w.w).Take(40).Select(w => $"  {w.w:0.0} {w.s}"));
+    }
+
+    /// Restores what it sets.
+    public static void Crowds(int boards, int from, HashSet<string> shots, Action<string, int> add, List<(float, string)> worst)
+    {
+        bool curve = BoardCurve, act = Storeys.Act2, vis = Vision.Enabled; int tower = Storeys.Tower, w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; var mouse = Hud.MousePin; Hud.MousePin = new Vector2(-4000, -4000);
+        for (int seed = from; seed < from + boards; seed++)
+        {
+            Storeys.Act2 = false; Storeys.Tower = 0; BoardCurve = true; Vision.Enabled = false; var g = StageBoard(seed, 3 + seed % 7, Objective.Eliminate); g.BriefLines = null; g.Phase = Phase.PlayerTurn; g.SquadConcealed = false;
+            var dice = new Random(seed); var c = g.Players[0]; var foes = g.Enemies.Where(e => e.Alive && !e.IsBoss).OrderBy(_ => dice.Next()).ToList();
+            var at = (from x in Enumerable.Range(c.X, 4) from y in Enumerable.Range(c.Y - 1, 4) where g.Grid.InBounds(x, y) && g.Grid.IsFloor(x, y) select (x, y)).OrderBy(_ => dice.Next()).ToList();
+            int n = 4 + dice.Next(4), k = 0; if (at.Count < n) continue;
+            foreach (var u in g.Players.Take(n / 2).Concat(foes.Take(n - n / 2))) if (k < n) { (u.X, u.Y) = at[k++]; u.SyncPos(); if (u.Team == Team.Enemy) { u.Alert = dice.Next(3) == 0 ? AlertLevel.Unaware : AlertLevel.Alert; u.Hp = 1 + dice.Next(u.MaxHp); } else u.Hp = 1 + dice.Next(u.MaxHp); }
+            foreach (var u in g.Players.Skip(n / 2).Concat(g.Enemies.Except(foes.Take(n - n / 2)))) u.Alive = false;
+            g.Selected = c; g.RecomputeMoveCost(); View3D.FrameOnSquad(g.Grid, g.Players); float z = View3D.Zoom; int sample = 0;
+            foreach (float by in new[] { 1f, 0.7f, 1.4f })
+            {
+                View3D.Zoom = Math.Max(View3D.ZoomMin, z * by); View3D.ClampPan(g.Grid); sample++;
+                for (int f = 0; f < 2; f++) { View3D.ShieldsAt = new(); Raylib.BeginDrawing(); g.DrawBoardLayer(); g.DrawHudLayer(); Raylib.EndDrawing(); }
+                var (score, what) = View3D.LookAtFrame(g, (s, m) => { add($"crowd x{by} {s}", m); add($"all {s}", m); }); if (score > 0f) worst.Add((score, $"{seed}:{sample} {what}"));
+                if (shots.Contains($"{seed}:{sample}")) { for (int f = 0; f < 2; f++) Display.RenderFrame(g.DrawBoardLayer, g.DrawHudLayer); Raylib.TakeScreenshot($"look_{seed}_{sample}.png"); }
+            }
+        }
+        BoardCurve = curve; Storeys.Act2 = act; Storeys.Tower = tower; Vision.Enabled = vis; Hud.MousePin = mouse; View3D.ShieldsAt = null; View3D.ResetCamera(); Cfg.SetBoard(w0, h0, t0); Util.Reseed(0);
+    }
+}
+
+public static partial class View3D
+{
+    /// How much of `r` (a plate's shape, or a bar) lies under any of these.
+    static float Under(MarkerBox b, bool diamond, bool bar, List<Func<Vector2, bool>> by)
+    {
+        int n = 0, hit = 0;
+        for (int i = 0; i < 12; i++) for (int j = 0; j < (bar ? 3 : 12); j++)
+        {
+            Vector2 p;
+            if (bar) p = new(b.Hp.X + b.Hp.Width * (i + 0.5f) / 12f, b.Hp.Y + b.Hp.Height * (j + 0.5f) / 3f);
+            else
+            {
+                float x = (i + 0.5f) / 6f - 1f, y = (j + 0.5f) / 6f - 1f; if (diamond ? MathF.Abs(x) + MathF.Abs(y) > 1f : x * x + y * y > 1f) continue;
+                p = b.Plate + new Vector2(x, y) * b.R;
+            }
+            n++; foreach (var o in by) if (o(p)) { hit++; break; }
+        }
+        return n == 0 ? 0f : hit / (float)n;
+    }
+
+    /// LOOKPROBE: the frame as it was drawn last.
+    public static (float score, string what) LookAtFrame(Game g, Action<string, int> add)
+    {
+        var cam = g.Cam3D; float score = 0f; var what = new List<string>(); add("0 moments", 1); bool hidden = false, muddled = false;
+        var on = FarToNear(g.Grid, AllUnits(g), cam).FindAll(u => !u.Downed && !(Atlas.Tall && FloorTag(g.Grid, u) != null)); var box = on.ConvertAll(u => MarkerAt(g.Grid, u, cam));
+        Func<Vector2, bool> Plate(int i) => p => { var d = p - box[i].Plate; return on[i].Team == Team.Enemy ? MathF.Abs(d.X) + MathF.Abs(d.Y) <= box[i].R + 2.5f : d.Length() <= box[i].R + 2.5f; };
+        Func<Vector2, bool> Bar(int i) => p => Raylib.CheckCollisionPointRec(p, Grown(box[i].Hp, 1.5f));
+        for (int i = 0; i < on.Count; i++)
+        {
+            var u = on[i]; var f = Face(box[i]); string side = u.Team == Team.Player ? "ours" : u.Active ? "awake" : "asleep";
+            if (!Raylib.CheckCollisionPointRec(box[i].Plate, new Rectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH))) { add($"1 off the picture {side}", 1); continue; }
+            add($"1 on the picture {side}", 1);
+            foreach (var p in Hud.Panels) if (Raylib.CheckCollisionRecs(p, f))
+            {
+                string n = p.Equals(Hud.LogBox) ? "log" : p.X < 20f && p.Width < 160f ? "roster" : p.X < 40f && p.Y > 500f ? "card" : p.Y > 500f ? "bar" : "top"; var c = Raylib.GetCollisionRec(p, f); if (c.Width * c.Height < 0.1f * f.Width * f.Height) continue;
+                add($"2 panel {n} {side}", 1); if (n != "top") { hidden = true; score += 3f; what.Add($"{u.Name}/{u.Cls} under {n}"); } break;
+            }
+            var over = new List<Func<Vector2, bool>>(); var bars = new List<Func<Vector2, bool>>(); var faces = new List<Func<Vector2, bool>>();
+            for (int j = 0; j < on.Count; j++) if (j != i) { if (j > i) { over.Add(Plate(j)); bars.Add(Bar(j)); } over.Add(Bar(j)); faces.Add(Plate(j)); }
+            float a = Under(box[i], u.Team == Team.Enemy, false, over), b = Under(box[i], false, true, bars), c2 = Under(box[i], false, true, faces);
+            if (a > 0.33f) add("3 plate hidden by a third", 1); if (a > 0.15f) add("3 plate hidden by a seventh", 1);
+            if (b > 0.33f) add("4 bar hidden by a third", 1); if (c2 > 0.33f) add("4 bar on another's plate", 1);
+            if (on.Where((_, j) => j != i && MathF.Abs(box[j].Ground.Y - box[i].Ground.Y) < box[i].R).Any(o => MathF.Abs(MarkerAt(g.Grid, o, cam).Ground.X - box[i].Plate.X) < MathF.Abs(box[i].Ground.X - box[i].Plate.X))) add("3 plate over another's foot", 1);
+            if (faces.Count > 0 && Under(box[i] with { Hp = Grown(box[i].Hp, 2f) }, false, true, faces) > 0.1f) add("4 bar touches another's plate", 1);
+            if (a > 0.33f || b > 0.33f || c2 > 0.33f) { muddled = true; add($"5 muddled {side}", 1); if (!u.Active && u.Team == Team.Enemy) add("5 muddled ?", 1); score += a + b + c2; what.Add($"{u.Name}/{u.Cls} {a:0.0} {b:0.0} {c2:0.0}"); }
+        }
+        if (hidden) add("6 moments with somebody under a panel", 1); if (muddled) add("6 moments with a muddle", 1);
+        foreach (var p in Placed) if (!Raylib.CheckCollisionRecs(MarkerAt(g.Grid, p.who, cam).Bounds, new Rectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH))) add("8 words of one off the picture", 1);
+        foreach (var (raw, at, r, _) in ShieldsAt ?? new())
+        {
+            add("7 shields", 1); float d = Vector2.Distance(raw, at); if (d > 0.5f) add("7 shields moved", 1); if (d > 14f) add("7 shields moved over 14 px", 1);
+            if (box.Exists(b => Raylib.CheckCollisionRecs(b.Hp, new Rectangle(at.X - r, at.Y - r * 1.35f, 2 * r, r * 2.7f)))) add("7 shields on a bar", 1);
+            if (Enumerable.Range(0, on.Count).Any(i => Plate(i)(at))) add("7 shields on a plate", 1);
+        }
+        return (score, string.Join("; ", what));
+    }
+}

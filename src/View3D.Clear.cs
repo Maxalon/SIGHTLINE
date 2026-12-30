@@ -10,7 +10,8 @@ namespace Sightline;
 /// their turn both ends of a shot at the squad. One of these starts it: a pick, a turn that begins, a soldier who has
 /// walked, a target, a stop, a shot. Then the picture slides once, by the least that shows them, and rests.
 ///   * Where it has to slide, or may, it takes the place that shows most of the others, known hostiles first. For those alone
-///     it goes no further than they are worth (`Awake`, in pixels), and never under a hand that has just picked somebody on the board.
+///     it goes no further than they are worth (`Awake` to `Mate`, in pixels), and never under a hand that has just picked somebody on the
+///     board, nor while somebody is being aimed at.
 ///   * A soldier who is picked off the picture is fetched, as is the one whose turn it is. One who walks off it is not: the player looks elsewhere.
 ///   * A camera that is moved by anybody else meanwhile is theirs. AUTO-CAM keeps the soldier where it always did, so with it on
 ///     only the target can ask, and only as far as the soldier stays comfortable.
@@ -25,7 +26,7 @@ public static partial class View3D
     static Look _clearFor; static (int x, int y) _clearAt; static object _clearShot; static bool _clearFresh = true;     // fresh: the view has just been framed, nobody was asked for
     static Vector2? _clearTo; static (float, Vector2, float, float) _clearLeft; static float _clearRate;
     const float Glide = 7f, Quick = 13f;                    // a shot does not wait long
-    const float MustAt = 20000f, MustWho = 10000f, MustFoe = 6000f, Awake = 160f, Asleep = 60f, Mate = 40f, UnderLog = 30f;
+    const float MustAt = 20000f, MustWho = 10000f, MustFoe = 6000f, Awake = 160f, Asleep = 150f, Mate = 140f, UnderLog = 30f;
 
     public static void ForgetClear() { _clearFor = default; _clearAt = default; _clearTo = null; _clearShot = null; _clearFresh = true; }
 
@@ -38,7 +39,7 @@ public static partial class View3D
         if (k.Foe != null && (!k.Foe.Alive || !Vision.Shows(k.Foe))) k = k with { Foe = null };
         var was = _clearFor; var at = (k.Who.X, k.Who.Y); bool fetch = !_clearFresh && (k.Who != was.Who || k.Picks != was.Picks || k.Turn != was.Turn || k.Foe != null && k.Foe != was.Foe); _clearFresh = false;
         if (fetch || at != _clearAt || k.At != null && k.At != was.At)
-            Slide(WayClear(g, k.Who, k.At, k.Foe, autoCam, fetch, k.Hand && (k.Who != was.Who || k.Picks != was.Picks) || autoCam), Glide);
+            Slide(WayClear(g, k.Who, k.At, k.Foe, autoCam, fetch, k.At != null || k.Hand && (k.Who != was.Who || k.Picks != was.Picks) || autoCam), Glide);
         (_clearFor, _clearAt) = (k, at);
         GlideOn(dt);
     }
@@ -128,7 +129,7 @@ public static partial class View3D
         if (!asked)
         {
             if (only) return null;
-            foreach (var (r, w) in rest) if (w >= Awake && !Unpanelled(r, out bool log) && !log) if (w > most) (most, first) = (w, r);
+            foreach (var (r, w) in rest) if (!Unpanelled(r, out bool log) && !log) if (w > most) (most, first) = (w, r);
             if (most == 0f) return null;
         }
         else foreach (var (b, w) in must) if (w > most && !Unpanelled(Face(b))) (most, first) = (w, Face(b));

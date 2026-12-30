@@ -245,6 +245,8 @@ public static partial class View3D
             _bases.Add(foot);
             if (_asked.Exists(a => a.Who == u && a.Rank == Say.Odds)) _bases.Add(new Rectangle(b.Plate.X - b.R - 9f, b.Plate.Y - b.R - 9f, b.R * 2f + 18f, b.R * 2f + 18f));
         }
+        // nothing is said of one who is out of the picture: it would stand at the edge, over nobody. The arrow there says who and how far
+        _asked.RemoveAll(a => a.Who != null && a.Rank != Say.Odds && !Raylib.CheckCollisionRecs(MarkerAt(g.Grid, a.Who, cam).Bounds, new Rectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH)));
         var order = _asked.OrderBy(a => a.Rank).ToList(); _asked.Clear();
         int i = 0;
         for (; i < order.Count && order[i].Rank <= Say.Status; i++) if (Home(order[i])) _said.Add(order[i].At);

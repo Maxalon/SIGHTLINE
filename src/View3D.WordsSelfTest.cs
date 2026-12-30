@@ -18,6 +18,7 @@ namespace Sightline;
 /// (K) the log gives way to whoever stands under it, keeps its newest lines, and goes home afterwards;
 /// (L) an arrow to somebody out of the picture, and its words, keep off whoever stands or lies there;
 /// (M) a soldier who stands on a way up does not hide where it leads;
+/// (N) nothing a unit wears is written when the unit is out of the picture;
 /// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
@@ -360,6 +361,16 @@ public static partial class View3D
                 Why("back from the edge", 2, 9, "step up to the edge to see down"); Why("under a roof's edge", 9, 2, "it stands back from the edge");
                 gr.SetEdgeV(8, 5, EdgeKind.High); Why("a wall below the edge", 5, 9, "a wall is in the way");
                 if (!gr.AnyEdges) fails.Add("(G) asking why took the walls away");
+            }
+            // (N) what a unit wears is not written at the edge of the glass when the unit is out of the picture
+            {
+                var g = Stage(40, 24, 2.2f, out _); foreach (var e in g.Enemies) e.Alive = false; var u = g.Players.First(p => p.Alive && !p.IsVip); foreach (var p in g.Players) if (p != u) p.Alive = false;
+                (u.X, u.Y) = (20, 12); u.SyncPos(); u.OnOverwatch = true; g.Fx.Texts.Clear();
+                foreach (var (at, on) in new[] { (new Vector2(600, 400), true), (new(-120, 400), false), (new(1400, 400), false), (new(600, -90), false) })
+                {
+                    for (int i = 0; i < 3; i++) DragPan(g.Grid, at - MarkerAt(g.Grid, u, g.Cam3D).Plate, PixelsPerUnit(g.Cam3D));
+                    if (WordsDrawn(g).Exists(k => k.T.StartsWith("OW")) != on) fails.Add($"(N) {at.X:0},{at.Y:0}: the tag of a soldier {(on ? "on the picture is missing" : "out of the picture is written at its edge")}");
+                }
             }
         }
         catch (Exception ex) { fails.Add("threw " + ex); }

@@ -11,7 +11,7 @@ public sealed partial class Game
 {
     /// SIGHTLINE_ACCESSTEST: (A) the colours that must be told apart, as an eye without red, green or blue cones sees them (Machado 2009, full
     /// strength; distance in OKLab x100), in both palettes, and the hostile's words and BLD readable on a panel; (B) under fire the ground has
-    /// stripes with COLORBLIND on, and none without; (C) a shield never lies on a health bar, and one that does not hold is split; (D) at every text
+    /// stripes with COLORBLIND on, and none without; (C) a shield never lies on a health bar or a plate, and one that does not hold is split; (D) at every text
     /// size the title's line keeps off the difficulty card, and the longest briefing stands between the roster and the floors; (E) the window: drawn at
     /// its own size, no size on the ladder larger than the monitor, and an edge is an edge of the window.
     public static string AccessSelfTest()
@@ -74,6 +74,7 @@ public sealed partial class Game
                     {
                         shields++; if (cut) split++; if (bars.Any(b => On(b, raw, r))) moved++;
                         if (bars.FirstOrDefault(b => On(b, at, r)) is { Width: > 0 }) fails.Add($"C: seed {seed}: a shield lies on a health bar at {at.X:0},{at.Y:0}, {u.Name} selected");
+                        if (g.Players.Concat(g.Enemies).Any(o => o.Alive && !o.Downed && View3D.MarkerAt(g.Grid, o, g.Cam3D) is var m && Vector2.Distance(m.Plate, at) < m.R * 0.7f)) fails.Add($"C: seed {seed}: a shield hides who somebody is at {at.X:0},{at.Y:0}, {u.Name} selected");
                     }
                 }
             }
