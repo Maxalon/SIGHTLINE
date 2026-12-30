@@ -1,0 +1,702 @@
+diff --git a/docs/FEATURES.md b/docs/FEATURES.md
+index 0f6c1481..22dda9ff 100644
+--- a/docs/FEATURES.md
++++ b/docs/FEATURES.md
+@@ -623,12 +623,15 @@ seeds (mix of WIN/LOSE, no exceptions):
+   a soldier a SPECIALIST (+2 damage a shot, 1 less damage a hit), seven a MASTER (twice that). Perks, fork, abilities, mods and rig count, the
+   two pockets do not; doctrines count for everyone who has something of their line, but make up at most half of it (one for each piece of the
+   soldier's own; `SIGHTLINE_LINEHALF=0` = all of them). The offer cards count it (`KILL 3/4`, green on the card that
+-  makes one), so do the debrief row, the dossier, the loadout tip, the aim card and the manual. KILL has four doctrines, WATCH five and ARMOR two (it was six, four and none): what heals or protects counts for
++  makes one), so do the debrief row, the dossier, the loadout tip, the aim card and the manual. KILL has four doctrines, WATCH five and ARMOR one (it was six, four and none): what protects counts for
+   ARMOR, what bleeds a mover for WATCH, TERROR for PIN (`SIGHTLINE_DOCLINES=0` = the table before); BIPOD, AREA DENIAL and LEAD STORM count for
+   WATCH too (`SIGHTLINE_HOLDLINES=0`). A MASTER at six pieces: `SIGHTLINE_SPECIALIST=4,6:2:1`. Off: `=0`; test
+   `SIGHTLINE_SPECIALISTTEST`; who is what on a batch: `SIGHTLINE_LINETELE=1`; pictures `SIGHTLINE_SYNSHOT=perk:line|boon:line|perk:half|boon:half|perk:hold|boon:hold|fork:hold|line`.
+ - **Armor has a limit:** a soldier's armor takes at most 3 off a hit, all sources together (crit padding, DIG IN and counter-prep come on top).
+   Off: `SIGHTLINE_ARMORCAP=99`.
++- **The armor forks ask for something:** JUGGERNAUT's +2 counts against shots from within 4 tiles, ANCHOR's +2 until it moves (then not before its next turn; a planted ANCHOR
++  you point at is tagged ANCHORED, and the threat forecast knows both). Off: `SIGHTLINE_FORKARMOR=0`. SCAVENGER counts for HEAL only, no longer for ARMOR too: `SIGHTLINE_SCAVLINE=0`.
++  What armor keeps off, mission by mission: `SIGHTLINE_ARMORTELE=1` with `SIGHTLINE_LINETELE=1`; pieces that count for a line and do nothing: `SIGHTLINE_UPIDLE=JUG,ANC,...`; pictures `SIGHTLINE_SYNSHOT=jugfork|fork:hold|boon:hold`.
+ - **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them. Back: `SIGHTLINE_GIFTS=1`.
+ - **The campaign's shape:** missions 3 to 6 field a quarter fewer hostiles, and from mission 7 every hostile has more HP (+5, +7, +9, +12;
+   the briefing says so, "HARDENED"). Campaign only, same on every heat. Off: `SIGHTLINE_LATE=0`; other values `=percent:hp,hp,hp,hp`. Act 2 adds 1, 1, 2, 2 less (`SIGHTLINE_ACT2LATE=0`: as much as act 1).
+diff --git a/src/Anim.cs b/src/Anim.cs
+index 84b5d1ee..470a77e0 100644
+--- a/src/Anim.cs
++++ b/src/Anim.cs
+@@ -787,13 +787,13 @@ public class GrenadeAnim : Anim
+             if (!g.Grid.Near(u.X, u.Y, Tx, Ty, Radius)) continue;
+             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
+             if (g.WardStops(u)) continue;
+-            int dmg = Util.RandInt(3, 5);
++            int dmg = Util.RandInt(3, 5), raw = dmg;
+             dmg = Math.Max(Bosses.Least(Thrower, dmg), Combat.HardenedReduce(u, dmg, crit: false));   // tank: -1 (a blast can't "crit")
+             // fragile-unit floor (mirrors Combat.Resolve): a FULL-HP player/VIP can't be deleted
+             // from full by a single blast -- it's left at 1 HP. Softens the worst grenade feel-bad
+             // (losing a soldier/VIP from full to one frag); enemies are not protected.
+             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);
+-            BossTele.Blast(Thrower, u, dmg);
++            BossTele.Blast(Thrower, u, dmg); ArmorTele.Hit("blast", Thrower, u, raw, dmg);
+             dmg = g.WardHolds(u, dmg); u.Hp -= dmg;
+             g.XpTouch(Thrower, u);
+             u.Flash = 1f;
+diff --git a/src/ArmorTele.cs b/src/ArmorTele.cs
+new file mode 100644
+index 00000000..0b2ed247
+--- /dev/null
++++ b/src/ArmorTele.cs
+@@ -0,0 +1,41 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++
++namespace Sightline;
++
++/// SIGHTLINE_ARMORTELE=1 (with SIGHTLINE_LINETELE=1): what armor keeps off the squad. It reads the game and changes nothing. One line a mission:
++///   HITS   one entry a source (gun, bossgun, blast, strike, barrel): n:raw:dealt:to1:floor, where to1 = hits armor brought down to 1 and floor = hits that stopped at a boss' least
++///   by     HP kept off, shared among the pieces in force by what each would have taken off alone; `over` is what the pieces had above the limit and lost
++///   off    how many hits met 0, 1, 2, 3, 4 and more armor · hp: HP of the squad as it began · burn: HP lost to fire and the like · heal: HP given back by a kill (SCAVENGER) · guard: the squad's hits on a boss with a guard beside it, n:raw:dealt:to1
++public static class ArmorTele
++{
++    public static bool On;
++    static readonly SortedDictionary<string, int[]> _src = new(StringComparer.Ordinal); static readonly SortedDictionary<string, float> _by = new(StringComparer.Ordinal);
++    static readonly int[] _off = new int[5], _guard = new int[4]; static int _hp, _burn, _heal, _men;
++    public static void Begin(IEnumerable<Unit> field) { if (On) foreach (var u in field) if (!u.IsVip) { _hp += u.MaxHp; _men++; } }
++    public static void Burn(Unit u, int dmg) { if (On && u.Team == Team.Player) _burn += Math.Min(dmg, Math.Max(0, u.Hp)); }
++    public static void Heal(int n) { if (On) _heal += n; }
++    /// A hit on a soldier: what it was before armor and what it is after it.
++    public static void Hit(string src, Unit a, Unit d, int raw, int dealt, bool crit = false, float dist = Combat.NoShot)
++    {
++        if (!On || d.IsVip) return;
++        if (d.Team != Team.Player) { if (d.HvtGuarded) { _guard[0]++; _guard[1] += raw; _guard[2] += dealt; if (dealt <= 1 && raw > 1) _guard[3]++; } return; }
++        if (!_src.TryGetValue(src, out var s)) _src[src] = s = new int[5];
++        s[0]++; s[1] += raw; s[2] += dealt; if (dealt <= 1 && raw > 1) s[3]++; if (Bosses.Is(a) && dealt == Bosses.Floor && dealt < raw) s[4]++;
++        var parts = new List<(string, int)> { ("worn", d.Armor), ("line", Specialist.Armor * Specialist.Level(d)), ("dug", d.DugIn ? Combat.DugArmor : 0),
++            ("prep", Combat.PrepFaction == Faction.Legion && Combat.MissionFaction == Faction.Legion ? Combat.PrepLegionArmor : 0) };
++        int flat = d.Armor + Specialist.Armor * Specialist.Level(d);
++        foreach (var id in d.Ups) { int n = Upgrades.One(id, Stat.Armor, d, dist), c = crit ? Upgrades.One(id, Stat.CritArmor, d, dist) : 0; flat += n; if (n + c > 0) parts.Add((Upgrades.Of(id).Kind == UpKind.Rig ? "RIG" + Upgrades.Of(id).Code : Upgrades.Of(id).Code, n + c)); }
++        int all = parts.Sum(p => p.Item2), kept = Math.Max(0, raw - dealt);
++        _off[Math.Min(4, Math.Min(flat, Combat.ArmorCap) + (crit && d.HasUp(UpId.Hardened) ? 1 : 0))]++;
++        if (all > 0) foreach (var (k, n) in parts) if (n > 0) _by[k] = _by.GetValueOrDefault(k) + kept * n / (float)all;
++        _by["over"] = _by.GetValueOrDefault("over") + Math.Max(0, flat - Combat.ArmorCap);
++    }
++    public static void Flush(string key)
++    {
++        if (!On) return;
++        Console.WriteLine($"ARMTELE {key} men {_men} hp {_hp} burn {_burn} heal {_heal} guard {string.Join(":", _guard)} off {string.Join(":", _off)} hits {(_src.Count == 0 ? "-" : string.Join(",", _src.Select(s => $"{s.Key}:{string.Join(":", s.Value)}")))} by {(_by.Count == 0 ? "-" : string.Join(",", _by.Select(s => $"{s.Key}:{s.Value:0.#}")))}");
++        _src.Clear(); _by.Clear(); Array.Clear(_off); Array.Clear(_guard); _hp = _burn = _heal = _men = 0;
++    }
++}
+diff --git a/src/Combat.cs b/src/Combat.cs
+index 647f29dd..75b9ffc6 100644
+--- a/src/Combat.cs
++++ b/src/Combat.cs
+@@ -55,6 +55,7 @@ public struct ShotOdds
+     // that deals 1-2, with its own "GRAZE 1" row directly beneath disagreeing by 3x.
+     public int DmgMinEff, DmgMaxEff;
+     public int Least;       // what armor cannot take a hit below: 1, more for a boss (Bosses.Floor). 0 in odds made by hand
++    public float Dist;      // tiles between the two
+     public bool Boxed;      // KILL BOX took the cover away
+     public bool Pyre;
+ }
+@@ -105,7 +106,7 @@ public static class Combat
+     // squad-wide +crit (only a Headhunter's marker grants the crit — read via Unit.MarkedByHeadhunter).
+     public const int HeadhunterMarkCrit = 15;
+     public const int ExposedCrit = 18;   // +crit against a target without cover from this angle
+-    // W2 SPEC FORKS: innate armor granted by JUGGERNAUT (Assault) and ANCHOR (Gunner Spec.Bulwark),
++    // W2 SPEC FORKS: armor of JUGGERNAUT (Assault: against shots from close by) and ANCHOR (Gunner Spec.Bulwark: until it moves),
+     // each folded into HardenedReduce (a SEPARATE read from the shop d.Armor). Paired with a verb nerf.
+     public const int SpecArmor = 2;
+ 
+@@ -429,10 +430,10 @@ public static class Combat
+             StreakBonus = steadying,
+             // telegraph:false — ComputeOdds is a READ (the HUD calls it every frame on hover, and
+             // Game.ComputeThreat calls it W*H*foes times per rebuild). See HardenedReduce.
+-            Least = Bosses.Least(a, int.MaxValue),
+-            GrazeFloor = Math.Max(Bosses.Least(a, a.Weapon.DmgMin + sum.Damage, graze: true), HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false)),
+-            DmgMinEff  = Math.Max(Bosses.Least(a, a.Weapon.DmgMin + sum.Damage), HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false)),
+-            DmgMaxEff  = Math.Max(Bosses.Least(a, a.Weapon.DmgMax + sum.Damage), HardenedReduce(d, a.Weapon.DmgMax + sum.Damage, crit: false, telegraph: false)),
++            Least = Bosses.Least(a, int.MaxValue), Dist = dist,
++            GrazeFloor = Math.Max(Bosses.Least(a, a.Weapon.DmgMin + sum.Damage, graze: true), HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false, dist)),
++            DmgMinEff  = Math.Max(Bosses.Least(a, a.Weapon.DmgMin + sum.Damage), HardenedReduce(d, a.Weapon.DmgMin + sum.Damage, crit: false, telegraph: false, dist)),
++            DmgMaxEff  = Math.Max(Bosses.Least(a, a.Weapon.DmgMax + sum.Damage), HardenedReduce(d, a.Weapon.DmgMax + sum.Damage, crit: false, telegraph: false, dist)),
+         };
+     }
+ 
+@@ -559,9 +560,11 @@ public static class Combat
+ 
+     /// What a soldier's armor takes off a hit at most, from every source together. SIGHTLINE_ARMORCAP=99: no limit.
+     public static int ArmorCap = 3;
+-    public static int HardenedReduce(Unit d, int dmg, bool crit, bool telegraph = true)
++    /// The distance of a hit that nobody shot: a blast, a strike.
++    public const float NoShot = 99f;
++    public static int HardenedReduce(Unit d, int dmg, bool crit, bool telegraph = true, float dist = NoShot)
+     {
+-        int reduce = d.Armor + Upgrades.Sum(d, Stat.Armor);     // shop armor + perks, fork and doctrine
++        int reduce = d.Armor + Upgrades.Sum(d, Stat.Armor, new ShotCtx { Dist = dist });     // shop armor + perks, fork and doctrine
+         reduce += Specialist.Armor * Specialist.Level(d);
+         if (d.Team == Team.Player) reduce = Math.Min(reduce, ArmorCap);
+         if (d.DugIn) reduce = Math.Max(reduce, Math.Min(DugArmorCap, reduce + DugArmor));
+@@ -685,9 +688,10 @@ public static class Combat
+         {
+             // Graze: minimum damage, never crits.
+             res.Graze = true;
+-            int dmg = HardenedReduce(d, odds.DmgMin, crit: false);   // tank: damage resistance
++            int dmg = HardenedReduce(d, odds.DmgMin, crit: false, dist: odds.Dist);   // tank: damage resistance
+             res.Damage = Math.Max(Bosses.Least(a, odds.DmgMin, graze: true), dmg);   // guaranteed-damage floor
+             res.Damage = FragileFloor(d, res.Damage);   // a full-HP player survives any one shot
++            ArmorTele.Hit(Bosses.Is(a) ? "bossgun" : "gun", a, d, odds.DmgMin, res.Damage, false, odds.Dist);
+             return res;
+         }
+ 
+@@ -698,11 +702,12 @@ public static class Combat
+             res.Crit = true;
+             dmgN = (int)MathF.Ceiling(dmgN * 1.5f) + 1;
+         }
+-        int least = Bosses.Least(a, dmgN);
+-        dmgN = HardenedReduce(d, dmgN, res.Crit);   // tank: -1 always, -3 more from crits
++        int least = Bosses.Least(a, dmgN), rawN = dmgN;
++        dmgN = HardenedReduce(d, dmgN, res.Crit, dist: odds.Dist);   // tank: -1 always, -3 more from crits
+         res.Damage = Math.Max(least, dmgN);   // guaranteed-damage floor
+         if (res.Damage > dmgN && dmgN >= 1) BossTele.Floored(a);
+         res.Damage = FragileFloor(d, res.Damage);   // a full-HP player survives any one shot
++        ArmorTele.Hit(Bosses.Is(a) ? "bossgun" : "gun", a, d, rawN, res.Damage, res.Crit, odds.Dist);
+         return res;
+     }
+ 
+@@ -741,7 +746,7 @@ public static class Combat
+         // graze leg: minimum damage through armor, floored at 1, never a crit.
+         // telegraph:false — ExpectedDamage is a pure READ (see HardenedReduce).
+         int floor = o.Least; int Least(int raw, bool graze = false) => Bosses.Whole && !graze ? floor : Math.Max(1, Math.Min(raw, floor));
+-        double grazeDmg = Math.Max(Least(o.DmgMin, graze: true), HardenedReduce(d, o.DmgMin, crit: false, telegraph: false));
++        double grazeDmg = Math.Max(Least(o.DmgMin, graze: true), HardenedReduce(d, o.DmgMin, crit: false, telegraph: false, o.Dist));
+ 
+         // clean-hit leg: the uniform band, each roll independently crit-rolled
+         int lo = Math.Min(o.DmgMin, o.DmgMax), hi = Math.Max(o.DmgMin, o.DmgMax);
+@@ -749,9 +754,9 @@ public static class Combat
+         double sum = 0;
+         for (int raw = lo; raw <= hi; raw++)
+         {
+-            double plain = Math.Max(Least(raw), HardenedReduce(d, raw, crit: false, telegraph: false));
++            double plain = Math.Max(Least(raw), HardenedReduce(d, raw, crit: false, telegraph: false, o.Dist));
+             int critRaw = (int)MathF.Ceiling(raw * 1.5f) + 1;
+-            double critted = Math.Max(Least(critRaw), HardenedReduce(d, critRaw, crit: true, telegraph: false));
++            double critted = Math.Max(Least(critRaw), HardenedReduce(d, critRaw, crit: true, telegraph: false, o.Dist));
+             sum += (1.0 - pCrit) * plain + pCrit * critted;
+         }
+         double hitDmg = sum / Math.Max(1, hi - lo + 1);
+@@ -764,7 +769,7 @@ public static class Combat
+     {
+         int raw = Math.Max(o.DmgMin, o.DmgMax), most = Math.Max(o.DmgMaxEff, 1); if (o.CritChance <= 0) return most;
+         raw = (int)MathF.Ceiling(raw * 1.5f) + 1;
+-        return Math.Max(most, HardenedReduce(d, raw, crit: true, telegraph: false));
++        return Math.Max(most, HardenedReduce(d, raw, crit: true, telegraph: false, o.Dist));
+     }
+ 
+     /// Fragile-unit anti-one-shot floor: a PLAYER unit (Team.Player, incl. the VIP) that is at
+@@ -1642,14 +1647,30 @@ public static class Combat
+             var plainS = new Unit { Team = Team.Player, Hp = 20, MaxHp = 20 };
+             if (HardenedReduce(plainS, 7, false) != 7) fails.Add("specArmorNoOpWithoutSpec");
+             var jug = new Unit { Team = Team.Player, Hp = 20, MaxHp = 20, Spec = Spec.Juggernaut };
+-            if (HardenedReduce(jug, 7, false) != 7 - SpecArmor) fails.Add("juggernautArmor");
+-            if (HardenedReduce(jug, 7, true)  != 7 - SpecArmor) fails.Add("juggernautArmorCrit");
+-            var anc = new Unit { Team = Team.Player, Hp = 20, MaxHp = 20, Spec = Spec.Bulwark };   // Spec.Bulwark = ANCHOR
++            int Jug(float dist, bool crit = false) => HardenedReduce(jug, 7, crit, dist: dist);      // JUGGERNAUT: only against whoever shoots from close by
++            if (Jug(Unit.CloseRange) != 7 - SpecArmor || Jug(Unit.CloseRange, true) != 7 - SpecArmor) fails.Add("juggernautArmor");
++            if (Jug(Unit.CloseRange + 1) != 7 || HardenedReduce(jug, 7, false) != 7) fails.Add("juggernautArmorAtRange");
++            {
++                // the card, the forecast and the roll are asked about the same distance
++                var g = new Grid(); jug.X = 2; jug.Y = 5; var plainJ = new Unit { Team = Team.Player, Hp = 20, MaxHp = 20, X = 2, Y = 5 };
++                foreach (int x in new[] { 2 + Unit.CloseRange, 3 + Unit.CloseRange })
++                {
++                    var gun = new Unit { Team = Team.Enemy, Aim = 200, Weapon = Weapon.Make(WeaponKind.Rifle), X = x, Y = 5 }; int off = x - 2 <= Unit.CloseRange ? SpecArmor : 0, lo = 99;
++                    var o = ComputeOdds(g, gun, jug); var p = ComputeOdds(g, gun, plainJ);
++                    if (p.DmgMaxEff - o.DmgMaxEff != off) fails.Add($"juggernautCardAt{x - 2}");
++                    if (ExpectedDamage(jug, o) < ExpectedDamage(plainJ, p) - 0.01f != off > 0) fails.Add($"juggernautForecastAt{x - 2}");
++                    for (int i = 0; i < 200; i++) if (Resolve(g, gun, jug) is { Hit: true, Graze: false } r) lo = Math.Min(lo, r.Damage);
++                    if (lo != o.DmgMinEff) fails.Add($"juggernautRollAt{x - 2}:{lo}/{o.DmgMinEff}");
++                }
++            }
++            var anc = new Unit { Team = Team.Player, Hp = 20, MaxHp = 20, Spec = Spec.Bulwark };   // Spec.Bulwark = ANCHOR: until it moves
+             if (HardenedReduce(anc, 7, false) != 7 - SpecArmor) fails.Add("anchorArmor");
++            anc.MovedThisTurn = true; if (HardenedReduce(anc, 7, false) != 7) fails.Add("anchorArmorAfterAStep");
++            anc.BeginTurn(); if (HardenedReduce(anc, 7, false) != 7 - SpecArmor) fails.Add("anchorArmorNotBack");
+             // STACKS on top of the shop d.Armor (a separate read), and respects the >=1 floor.
+             var jugArmored = new Unit { Team = Team.Player, Hp = 20, MaxHp = 20, Armor = 2, Spec = Spec.Juggernaut };
+-            if (HardenedReduce(jugArmored, 7, false) != 7 - Math.Min(ArmorCap, 2 + SpecArmor)) fails.Add("juggernautStacksShopArmor");
+-            if (HardenedReduce(jugArmored, 1, false) < 1) fails.Add("specArmorFloor");
++            if (HardenedReduce(jugArmored, 7, false, dist: 1) != 7 - Math.Min(ArmorCap, 2 + SpecArmor)) fails.Add("juggernautStacksShopArmor");
++            if (HardenedReduce(jugArmored, 1, false, dist: 1) < 1) fails.Add("specArmorFloor");
+         }
+ 
+         // W2 SPEC FORK — SENTINEL (Sharpshooter): overwatch crit == Guardian, and the perk+spec stack
+diff --git a/src/Game.Harness.cs b/src/Game.Harness.cs
+index 775e9f75..f3a53734 100644
+--- a/src/Game.Harness.cs
++++ b/src/Game.Harness.cs
+@@ -6260,6 +6260,11 @@ public partial class Game
+         var stepCell = Threat[sol.X, sol.Y - 1];
+         if (hereCell.BestHit >= stepCell.BestHit) fails.Add($"hunkerNotModelled here={hereCell.BestHit} step={stepCell.BestHit}");
+         sol.Hunkered = false; sol.FiredThisTurn = false; sol.MovedAfterFire = false;
++        // (9b) ... and so does ANCHOR's armor (red with SIGHTLINE_FORKARMOR=0)
++        Rebuild(); float herePlain = Threat[sol.X, sol.Y].ExpDmg, stepPlain = Threat[sol.X, sol.Y - 1].ExpDmg; var forkWas = sol.Spec;
++        sol.Spec = Spec.Bulwark; MoveCost[sol.X, sol.Y - 1] = 1; Rebuild();
++        if (Threat[sol.X, sol.Y].ExpDmg >= herePlain || MathF.Abs(Threat[sol.X, sol.Y - 1].ExpDmg - stepPlain) > 0.01f || sol.MovedThisTurn) fails.Add($"anchorNotModelled here {herePlain:0.0}->{Threat[sol.X, sol.Y].ExpDmg:0.0} step {stepPlain:0.0}->{Threat[sol.X, sol.Y - 1].ExpDmg:0.0}");
++        sol.Spec = forkWas; Rebuild();
+ 
+         // ---------- (3)(4) cover levels + flank ANGLE, read from the would-be position ----------
+         // Scene: soldier at (5,5). Candidate tile (8,5) has HIGH cover on its EAST side (9,5).
+diff --git a/src/Game.Reference.cs b/src/Game.Reference.cs
+index c0666b19..c508b16e 100644
+--- a/src/Game.Reference.cs
++++ b/src/Game.Reference.cs
+@@ -193,7 +193,7 @@ public partial class Game
+     /// the current list. Each foe is priced from where it stands and from eight points of its move.
+     float Incoming(Unit u, int x, int y, bool fired, bool hunk, Unit deadFoe)
+     {
+-        int ox = u.X, oy = u.Y; bool od = u.DugIn; if ((x, y) != (ox, oy)) u.DugIn = false; bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered;
++        int ox = u.X, oy = u.Y; bool od = u.DugIn, ot = u.MovedThisTurn; if ((x, y) != (ox, oy)) { u.DugIn = false; u.MovedThisTurn = true; } bool of = u.FiredThisTurn, om = u.MovedAfterFire, oh = u.Hunkered;
+         u.X = x; u.Y = y; u.FiredThisTurn = fired; u.MovedAfterFire = false; u.Hunkered = hunk;
+         float sum = 0;
+         foreach (var e in Enemies)
+@@ -214,7 +214,7 @@ public partial class Game
+             }
+             sum += best * unseen;
+         }
+-        u.X = ox; u.Y = oy; u.DugIn = od; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
++        u.X = ox; u.Y = oy; u.DugIn = od; u.MovedThisTurn = ot; u.FiredThisTurn = of; u.MovedAfterFire = om; u.Hunkered = oh;
+         // several bodies share the incoming fire; being near death makes each point dearer
+         int bodies = Math.Max(1, Players.Count(p => p.Alive && !p.Downed));
+         float share = sum * (0.35f + 0.65f / bodies);
+diff --git a/src/Game.SynergyShot.cs b/src/Game.SynergyShot.cs
+index a033b83b..10fb0993 100644
+--- a/src/Game.SynergyShot.cs
++++ b/src/Game.SynergyShot.cs
+@@ -7,7 +7,7 @@ namespace Sightline;
+ 
+ public partial class Game
+ {
+-    /// Harness hook (screenshot only). SIGHTLINE_SYNSHOT=<what>[:<frames>]: an offer screen (perk, spec, fork, medfork, grdfork = with GUARDIAN learned before, boon, shop) with a
++    /// Harness hook (screenshot only). SIGHTLINE_SYNSHOT=<what>[:<frames>]: an offer screen (perk, spec, fork, medfork, jugfork, grdfork = with GUARDIAN learned before, boon, shop) with a
+     /// started synergy on it, or a payoff on the board, given <frames> before the picture: fire, pack, relay, box, volley, vanish; aim = PACK HUNT and KILL BOX on the aim card, line = the same shot by a specialist; perk:line and boon:line = a card that makes one.
+     public void DebugSynergyOffer(string what, bool line = false, bool half = false, bool hold = false)
+     {
+@@ -16,11 +16,11 @@ public partial class Game
+         _run.Doctrines.Clear();
+         if (what == "shop") { DebugShop(); _run.Doctrines.AddRange(new[] { UpId.PackHunt, UpId.Wildfire }); var o = ShopOffer(); o[^1] = UtilBase + ShopUtils.Length; o[^2] = UtilBase + ShopUtils.Length + 1; return; }
+         _run.Mission = 2; _run.DebriefSurvivors(); _run.PendingPerks.Clear(); _run.PendingSpecs.Clear(); _run.BoonOffer.Clear(); _shopDone = true;
+-        var a = Of(what == "perk" ? "SHARPSHOOTER" : what == "medfork" ? "CORPSMAN" : what == "grdfork" ? "SHARPSHOOTER" : "RANGER"); a.Ups.RemoveAll(i => Synergy.Knows(i));
++        var a = Of(what == "perk" ? "SHARPSHOOTER" : what == "medfork" ? "CORPSMAN" : what == "jugfork" ? "ASSAULT" : what == "grdfork" ? "SHARPSHOOTER" : "RANGER"); a.Ups.RemoveAll(i => Synergy.Knows(i));
+         if (what == "perk") { _run.Doctrines.AddRange(new[] { UpId.PackHunt, UpId.Wildfire }); a.Ups.Add(UpId.Shadow); squad.First(p => p != a).Ups.Add(UpId.Tracer); _run.PendingPerks.Add(new PerkOffer { Unit = a, A = UpIds.Relay, B = UpIds.Vanish, C = Perk.Marksman, HasC = true }); }
+         if (what == "spec") { _run.Doctrines.Add(UpId.Volley); _run.Doctrines.Add(UpId.Fervor); _run.PendingSpecs.Add(new SpecOffer { Unit = a, VA = UpId.Flush, VB = UpId.Shadow }); }
+         if (what == "grdfork") a.Perks.Add(Perk.Guardian);
+-        if (what is "fork" or "medfork" or "grdfork") { a.Spec = Spec.None; var two = SpecDef.OptionsFor(a.Cls); _run.PendingSpecs.Add(new SpecOffer { Unit = a, A = two[0], B = two[1] }); }
++        if (what is "fork" or "medfork" or "grdfork" or "jugfork") { a.Spec = Spec.None; var two = SpecDef.OptionsFor(a.Cls); _run.PendingSpecs.Add(new SpecOffer { Unit = a, A = two[0], B = two[1] }); }
+         if (what == "boon") { a.Ups.Add(UpId.IncRounds); a.Ups.Add(UpId.LeadStorm); Of("GUNNER"); Of("SHARPSHOOTER"); _run.BoonOffer.AddRange(new[] { UpIds.PackHunt, UpIds.Wildfire, UpIds.KillBox }); }
+         // ...:line = the soldier in question is one piece short of a specialist
+         if (line && _run.PendingPerks.Count > 0) { _run.PendingPerks[0].Unit.Ups.Clear(); _run.PendingPerks[0].Unit.Ups.AddRange(new[] { UpId.HollowPoint, UpId.Adrenal, UpId.Executioner }); }
+diff --git a/src/Game.UpHooks.cs b/src/Game.UpHooks.cs
+index bb7442bd..f846dd51 100644
+--- a/src/Game.UpHooks.cs
++++ b/src/Game.UpHooks.cs
+@@ -29,7 +29,7 @@ public partial class Game
+     {
+         int before = c.Actor.Hp;
+         if (before >= c.Actor.MaxHp) return;
+-        c.Actor.Hp = Math.Min(c.Actor.MaxHp, before + 2);
++        c.Actor.Hp = Math.Min(c.Actor.MaxHp, before + 2); ArmorTele.Heal(c.Actor.Hp - before);
+         c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -16), $"+{c.Actor.Hp - before}", Pal.Good, 18f, outcome: true);
+     }
+ 
+diff --git a/src/Game.VisualStage.cs b/src/Game.VisualStage.cs
+index 0c47a1bc..f498e649 100644
+--- a/src/Game.VisualStage.cs
++++ b/src/Game.VisualStage.cs
+@@ -254,6 +254,7 @@ public partial class Game
+             case "strike": case "strikeask": case "strikeaway":       // shells on the way to the first soldier; END TURN has been pressed; and seen from the floor below or above
+                 var gun1 = Enemies.Find(e => e.Alive && !Vision.Shows(e)) ?? Enemies.First(e => e.Alive); gun1.HasSiege = true; CallStrike(gun1, squad[0].X, squad[0].Y); BriefLines = null;
+                 if (s == "strikeask") _stageLate = () => { _lastSig = TurnSig; EndTurnArmed = true; }; if (s == "strikeaway") View3D.FloorPin = Math.Max(0, Grid.FloorAt(squad[0].X) - 1); break;
++            case "anchored": Selected.Spec = Spec.Bulwark; Selected.MovedThisTurn = false; break;      // ANCHOR, planted
+             case "wounded": { var w = squad[^1]; w.Hp = 0; w.Downed = w.Stabilized = true; w.DownedTurns = 9; w.ActionsLeft = 0; break; }      // to be carried
+             case "packed": case "pointed":
+             {
+diff --git a/src/Game.cs b/src/Game.cs
+index 7314cdd1..d14808e8 100644
+--- a/src/Game.cs
++++ b/src/Game.cs
+@@ -3998,7 +3998,7 @@ public partial class Game
+         // requires !CaptiveLocked — an unwinnable, unlosable soft-lock. Guard the funnel itself.
+         if (u == Vip && CaptiveLocked || WardStops(u)) return;
+         u.LastDotSource = label;   // W2: KillUnit's attribution fallback (a DoT death buckets under its cause, not "?")
+-        dmg = WardHolds(u, dmg);
++        dmg = WardHolds(u, dmg); if (label != "STRIKE") ArmorTele.Burn(u, dmg);
+         bool shown = Vision.Shows(u);
+         u.Hp -= dmg;
+         u.Flash = 1f;
+@@ -4110,12 +4110,12 @@ public partial class Game
+             if (u == Vip && CaptiveLocked) continue;             // the caged captive is invulnerable
+             if (!Grid.Near(u.X, u.Y, cx, cy, SiegeRadius)) continue;
+             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
+-            int dmg = SiegeDmg + Util.RandInt(0, 2);
++            int dmg = SiegeDmg + Util.RandInt(0, 2), raw = dmg;
+             dmg = Math.Max(Bosses.Least(src, dmg), Combat.HardenedReduce(u, dmg, crit: false));
+             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
+             // EnvDamage = the single source-less-damage helper (FX + kill/near-death). No kill-credit
+             // to a player — this is enemy artillery (consistent with a fire-cooked barrel crediting no one).
+-            BossTele.Blast(src, u, Math.Max(1, dmg));
++            BossTele.Blast(src, u, Math.Max(1, dmg)); ArmorTele.Hit("strike", src, u, raw, Math.Max(1, dmg));
+             EnvDamage(u, Math.Max(1, dmg), "STRIKE", Pal.RGBA(255, 160, 90));
+         }
+         foreach (int pod in wokePods) ActivatePod(pod);
+@@ -4177,8 +4177,8 @@ public partial class Game
+             if (!Grid.Near(u.X, u.Y, bx, by, BarrelRadius)) continue;
+             if (WardStops(u)) continue;
+             if (u.Team == Team.Enemy && !u.Active) wokePods.Add(u.PodId);
+-            int dmg = BarrelDmg + Util.RandInt(0, 2);
+-            dmg = Combat.HardenedReduce(u, dmg, crit: false);
++            int dmg = BarrelDmg + Util.RandInt(0, 2), raw = dmg;
++            dmg = Combat.HardenedReduce(u, dmg, crit: false); ArmorTele.Hit("barrel", null, u, raw, dmg);
+             if (u.Team == Team.Player && u.MaxHp >= 2 && u.Hp >= u.MaxHp) dmg = Math.Min(dmg, u.MaxHp - 1);  // fragile floor
+             u.LastDotSource = "BARREL";   // W2: attribution fallback (BarrelShotAnim isn't a Shot/GrenadeAnim, so killer is anim-less)
+             dmg = WardHolds(u, dmg); u.Hp -= dmg; u.Flash = 1f; u.FlinchAnim = 1f;
+@@ -5212,7 +5212,7 @@ public partial class Game
+             Mix(ThreatPref);
+             Mix(Selected == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Selected));
+             if (Selected != null) { Mix(Selected.X * 31 + Selected.Y); Mix(Selected.ActionsLeft); Mix(Selected.MoveBudget);
+-                                    Mix((Selected.Hunkered ? 1 : 0) | (Selected.FiredThisTurn ? 2 : 0) | (Selected.MovedAfterFire ? 4 : 0) | (Selected.Hp << 4)); }
++                                    Mix((Selected.Hunkered ? 1 : 0) | (Selected.FiredThisTurn ? 2 : 0) | (Selected.MovedAfterFire ? 4 : 0) | (Selected.MovedThisTurn ? 8 : 0) | (Selected.Hp << 4)); }
+             Mix(Turn); Mix(SquadConcealed ? 1 : 0); Mix(Pressure);   // coarse catch-alls for turn-scoped combat state
+             foreach (var e in Enemies)
+             {
+@@ -5270,7 +5270,7 @@ public partial class Game
+         // Moving CLEARS two defensive states (MoveStepAnim.OnStart drops Hunkered;
+         // OnUnitEnteredTile sets MovedAfterFire, ending EXPOSED BY FIRE), so a forecast for any
+         // tile the soldier has to WALK to must model the post-move soldier or it lies about both.
+-        bool oDug = Selected.DugIn, oHunk = Selected.Hunkered, oMaf = Selected.MovedAfterFire;
++        bool oDug = Selected.DugIn, oHunk = Selected.Hunkered, oMaf = Selected.MovedAfterFire, oMov = Selected.MovedThisTurn;
+         try
+         {
+             for (int x = 0; x < Grid.AW; x++)
+@@ -5282,7 +5282,7 @@ public partial class Game
+                     // place the mover on the candidate tile so ComputeOdds sees the real geometry
+                     Selected.X = x; Selected.Y = y;
+                     Selected.Hunkered = here && oHunk; Selected.DugIn = here && oDug;
+-                    Selected.MovedAfterFire = here ? oMaf : true;
++                    Selected.MovedAfterFire = here ? oMaf : true; Selected.MovedThisTurn = !here || oMov;
+                     ref var c = ref cells[x, y];
+                     int bestHit = 0; float bestScore = -1f;
+ 
+@@ -5318,7 +5318,7 @@ public partial class Game
+                     c.BestHit = (sbyte)Math.Min(bestHit, (int)sbyte.MaxValue);
+                 }
+         }
+-        finally { Selected.X = ox; Selected.Y = oy; Selected.Hunkered = oHunk; Selected.DugIn = oDug; Selected.MovedAfterFire = oMaf; }
++        finally { Selected.X = ox; Selected.Y = oy; Selected.Hunkered = oHunk; Selected.DugIn = oDug; Selected.MovedAfterFire = oMaf; Selected.MovedThisTurn = oMov; }
+ 
+         _threatClock.Stop();
+         ThreatMs = _threatClock.Elapsed.TotalMilliseconds;
+diff --git a/src/LineTele.cs b/src/LineTele.cs
+index 30919381..26146270 100644
+--- a/src/LineTele.cs
++++ b/src/LineTele.cs
+@@ -19,14 +19,14 @@ public static class LineTele
+     static void Flush()
+     {
+         if (_key != null) Console.WriteLine($"LINEDMG {_key} dealt {_dealt} bonus {_bonus} taken {_taken} saved {_saved}");
+-        if (_key != null) FlushActs();
++        if (_key != null) { FlushActs(); ArmorTele.Flush(_key); }
+         _key = null; _dealt = _bonus = _taken = _saved = 0;
+     }
+     public static void MissionBegins(Run run, IEnumerable<Unit> field, IEnumerable<Unit> foes)
+     {
+         if (!On || run == null) return;
+         Flush(); if (!_hooked) { _hooked = true; AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush(); }
+-        _key = $"slot {Stats.Slot} m {run.Mission}"; _run = run; _field = field.ToList(); See(foes);
++        _key = $"slot {Stats.Slot} m {run.Mission}"; _run = run; _field = field.ToList(); See(foes); ArmorTele.Begin(_field);
+         Console.WriteLine($"LINE {_key} doctrines {string.Join(",", run.Doctrines.Select(d => Upgrades.Of(d)?.Code))} squad " + string.Join(" ", field.Where(u => u.Alive && !u.IsVip).Select(u =>
+         {
+             var (t, n) = Specialist.Of(u, run.Doctrines);
+diff --git a/src/MissionState.cs b/src/MissionState.cs
+index a4d3650f..6a8a1cc3 100644
+--- a/src/MissionState.cs
++++ b/src/MissionState.cs
+@@ -108,7 +108,7 @@ public static class MissionState
+         (typeof(Xp), "lever or table", "ByKills Need Source"),
+         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir SnapSecond _slot"),
+         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
+-        (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off Off Out DocLines HoldLines"),
++        (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off _idle Off Out DocLines HoldLines HealLine ForkArmor"),
+         (typeof(Gear), "table or lever", "All Slots"),
+         (typeof(Synergy), "table or lever", "All Lead"),
+         (typeof(Specialist), "lever or table", "On Half Need Damage Armor MasterDamage Title _spread"),
+@@ -128,7 +128,7 @@ public static class MissionState
+     static readonly (string Why, string Names)[] Outside =
+     {
+         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
+-        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele BossTele Crash Ship"),
++        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele BossTele ArmorTele Crash Ship"),
+         ("files", "SaveGame MissionState MissionCodec"),
+         ("where the mouse and the keys come from", "Inp Monkey"),
+         ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),
+diff --git a/src/Program.cs b/src/Program.cs
+index 26dec52d..c065cbf5 100644
+--- a/src/Program.cs
++++ b/src/Program.cs
+@@ -279,6 +279,7 @@ public static class Program
+         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
++        if (Environment.GetEnvironmentVariable("SIGHTLINE_ARMORTELE") == "1") ArmorTele.On = true;        // src/ArmorTele.cs
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSTELE") == "1") BossTele.On = true;          // src/BossTele.cs
+         // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_XP") is { Length: > 0 } xpMode)
+@@ -311,10 +312,11 @@ public static class Program
+             else { var f = spc.Split(':'); Specialist.Need = f[0].Split(',').Select(int.Parse).ToArray(); Specialist.Damage = int.Parse(f[1]); Specialist.Armor = int.Parse(f[2]); Specialist.MasterDamage = f.Length > 3 ? int.Parse(f[3]) : 2 * Specialist.Damage; }
+         }
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINEHALF") == "0") Specialist.Half = false;       // every doctrine of a line counts for whoever has one piece of it
+-        // Which line a row belongs to (Upgrades.SetLines): DOCLINES=0 and HOLDLINES=0 are the tables before them, LINETAGS=CODE=KILL+HEAL,... prices another.
+-        Upgrades.SetLines(Environment.GetEnvironmentVariable("SIGHTLINE_DOCLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_HOLDLINES") != "0");
++        // Which line a row belongs to (Upgrades.SetLines): DOCLINES=0 and HOLDLINES=0 are the tables before them, SCAVLINE=0 has SCAVENGER in ARMOR too, LINETAGS=CODE=KILL+HEAL,... prices another.
++        Upgrades.SetLines(Environment.GetEnvironmentVariable("SIGHTLINE_DOCLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_HOLDLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_SCAVLINE") != "0");
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") is { Length: > 0 } tagsAs && Upgrades.ReadTags(tagsAs) is { } tagsBad) RefuseBatch("SIGHTLINE_LINETAGS: " + tagsBad);
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_GIFTS") == "1") { Upgrades.Out.Remove(UpId.Fortified); Upgrades.Out.Remove(UpId.RapidDeploy); }
++        if (Environment.GetEnvironmentVariable("SIGHTLINE_FORKARMOR") == "0") Upgrades.SetForks(false);     // JUGGERNAUT and ANCHOR have their armor all the time
+         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap) && acap >= 0) Combat.ArmorCap = acap;
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_LATE") is { Length: > 0 } late)      // or percent:hp,hp,hp,hp
+         {
+@@ -410,6 +412,7 @@ public static class Program
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_TRAVERSE") == "0") Game.Traverse = false;
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_VERBMERGE") == "0") Game.VerbMerge = false;
+         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
++        if (Upgrades.SetIdle(Environment.GetEnvironmentVariable("SIGHTLINE_UPIDLE")) is { } idErr) RefuseBatch($"SIGHTLINE_UPIDLE: {idErr}");     // the same, but they still count for their line
+         if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
+         // SIGHTLINE_BOTVERB=CODE,CODE: the bots take these second verbs whenever they are offered.
+         foreach (var c in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTVERB") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+@@ -2570,7 +2573,7 @@ public static class Program
+         int ansLead = ansShot?.Length > 1 && int.TryParse(ansShot[1], out int al) ? al : 40;
+         if (ansShot?[0] == "map") { game.DebugAnswerMap(); ansShot = null; }
+         if (synShot?[0] == "promo") { game.DebugPromotions(synShot.ElementAtOrDefault(1) ?? "mixed"); synShot = null; }
+-        if (synShot?[0] is "perk" or "spec" or "fork" or "medfork" or "grdfork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line"), synShot.Contains("half"), synShot.Contains("hold")); synShot = null; }
++        if (synShot?[0] is "perk" or "spec" or "fork" or "medfork" or "grdfork" or "jugfork" or "boon" or "shop") { game.DebugSynergyOffer(synShot[0], synShot.Contains("line"), synShot.Contains("half"), synShot.Contains("hold")); synShot = null; }
+         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_DEBRIEFSHOT") is { Length: > 0 } debriefShot) game.DebugDebrief(debriefShot);
+         if (shot && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SIGHTLINE_PREP"))) game.DebugPrep();
+         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMORY") == "1") game.DebugArmory();
+diff --git a/src/SpecialistSelfTest.cs b/src/SpecialistSelfTest.cs
+index c026de9a..08c082a9 100644
+--- a/src/SpecialistSelfTest.cs
++++ b/src/SpecialistSelfTest.cs
+@@ -67,7 +67,7 @@ public partial class Game
+             // ---- (B3) no line owns the doctrines, and three are worth planning (red with SIGHTLINE_DOCLINES=0, and with HOLDLINES=0) ----
+             int Has(Tag t, params UpKind[] of) => Upgrades.All.Count(r => of.Contains(r.Kind) && !r.Retired && !Upgrades.Out.Contains(r.Id) && (r.Tags & t) != 0);
+             int kd = Has(Tag.Kill, UpKind.Doctrine), wd = Has(Tag.Watch, UpKind.Doctrine), ad = Has(Tag.Armor, UpKind.Doctrine);
+-            Must(kd <= 4 && wd >= 5 && ad >= 2, $"doctrines: KILL {kd}, WATCH {wd}, ARMOR {ad}");
++            Must(kd <= 4 && wd >= 5 && ad >= 1, $"doctrines: KILL {kd}, WATCH {wd}, ARMOR {ad}");
+             string Kit(Tag line, UpId[] own, params UpId[] squad)
+             {
+                 var kit = other.Ups.ToList(); other.Ups.Clear(); other.Ups.AddRange(own); run.Doctrines.Clear(); run.Doctrines.AddRange(squad); Combat.RefreshRunBoons(run.ActiveBoons);
+@@ -76,13 +76,14 @@ public partial class Game
+             }
+             foreach (var bad in new[]
+             {
+-                Kit(Tag.Armor, new[] { UpId.Hardened, UpId.Tank }, UpId.Scavenger, UpId.Pyromaniacs),       // what heals and what protects
++                Kit(Tag.Armor, new[] { UpId.Hardened, UpId.Tank, UpId.Bulwark }, UpId.Pyromaniacs),         // what protects
+                 Kit(Tag.Watch, new[] { UpId.Reflexes, UpId.Guardian }, UpId.Venom, UpId.Fervor),            // what bleeds whoever moves
+                 Kit(Tag.Watch, new[] { UpId.AreaDenial, UpId.LeadStorm, UpId.Bipod, UpId.Reflexes }),       // three of four act on the squad's own turn
+             }) Must(bad == null, bad);
+-            bool dl = Upgrades.DocLines, hl = Upgrades.HoldLines; var now = Upgrades.All.Select(r => r.Tags).ToArray();
+-            Upgrades.SetLines(false, false); Must(Tags.Of(UpId.Scavenger) == (Tag.Kill | Tag.Heal) && Tags.Of(UpId.AreaDenial) == Tag.Pin && Has(Tag.Kill, UpKind.Doctrine) == 6, "the old table does not come back");
+-            Upgrades.SetLines(dl, hl); Must(Upgrades.All.Select(r => r.Tags).SequenceEqual(now), "the table does not come back");
++            Must(Tags.Of(UpId.Scavenger) == Tag.Heal, "SCAVENGER still counts for ARMOR");     // red with SIGHTLINE_SCAVLINE=0
++            bool dl = Upgrades.DocLines, hl = Upgrades.HoldLines, he = Upgrades.HealLine; var now = Upgrades.All.Select(r => r.Tags).ToArray();
++            Upgrades.SetLines(false, false, true); Must(Tags.Of(UpId.Scavenger) == (Tag.Kill | Tag.Heal) && Tags.Of(UpId.AreaDenial) == Tag.Pin && Has(Tag.Kill, UpKind.Doctrine) == 6, "the old table does not come back");
++            Upgrades.SetLines(dl, hl, he); Must(Upgrades.All.Select(r => r.Tags).SequenceEqual(now), "the table does not come back");
+             run.Doctrines.Clear(); run.Doctrines.Add(doc); Combat.RefreshRunBoons(run.ActiveBoons);
+ 
+             // ---- (C) what it pays ----
+diff --git a/src/Stats.cs b/src/Stats.cs
+index 546d75e1..0f3cc7cb 100644
+--- a/src/Stats.cs
++++ b/src/Stats.cs
+@@ -1652,7 +1652,7 @@ public static class Stats
+                 startKit = Sightline.Game.StartKit,
+                 boonEvery = Sightline.Run.BoonEvery,
+                 specialist = Specialist.On ? $"{string.Join(",", Specialist.Need)}:{Specialist.Damage}:{Specialist.Armor}:{Specialist.MasterDamage}{(Specialist.Half ? ":half" : "")}" : "off",
+-                docLines = Sightline.Upgrades.DocLines, holdLines = Sightline.Upgrades.HoldLines, lineTags = Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") ?? "",
++                docLines = Sightline.Upgrades.DocLines, holdLines = Sightline.Upgrades.HoldLines, healLine = Sightline.Upgrades.HealLine, forkArmor = Sightline.Upgrades.ForkArmor, lineTags = Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") ?? "",
+                 rowsOut = string.Join(",", Sightline.Upgrades.Out.OrderBy(i => i)),
+                 armorCap = Sightline.Combat.ArmorCap,
+                 late = $"{Sightline.Mission.EarlyCut}:{string.Join(",", Sightline.Mission.LateHp)}",
+diff --git a/src/Unit.cs b/src/Unit.cs
+index 9350b99f..3f560cbd 100644
+--- a/src/Unit.cs
++++ b/src/Unit.cs
+@@ -401,7 +401,7 @@ public class Unit
+     public void AddStatus(StatusKind k, int turns)
+     {
+         // COOL-HEADED composure: this soldier is immune to Disoriented — the daze slides right off.
+-        if (k == StatusKind.Disoriented && HasPerk(Perk.CoolHeaded)) return;
++        if (k == StatusKind.Disoriented && HasPerk(Perk.CoolHeaded) && Upgrades.Acts(UpId.CoolHeaded)) return;
+         // SHELL-SHOCKED (W5): unshakeable nerves — Disoriented and Stun just don't take hold (inert
+         // without the scar). The flip side of the lasting -mobility caution; the soldier has seen worse.
+         if ((k == StatusKind.Disoriented || k == StatusKind.Stun) && HasScar(Scar.ShellShocked)) return;
+@@ -410,7 +410,7 @@ public class Unit
+         // per-mission Combat.RunBoons static (this is the ONE chokepoint every ignition path routes
+         // through: fire step-in, TickHazards re-ignition, incendiary splash, grenade/barrel burns).
+         // Team-gated so a burning ENEMY is never spared.
+-        if (k == StatusKind.Burning && Team == Team.Player && Combat.HasRunBoon(Boon.Pyromaniacs)) return;
++        if (k == StatusKind.Burning && Team == Team.Player && Combat.HasRunBoon(Boon.Pyromaniacs) && Upgrades.Acts(UpId.Pyromaniacs)) return;
+         foreach (var s in Statuses) if (s.Kind == k) { s.Turns = Math.Max(s.Turns, turns); return; }
+         Statuses.Add(new Status { Kind = k, Turns = turns });
+     }
+diff --git a/src/Upgrades.cs b/src/Upgrades.cs
+index 414ad7b1..3bbf06d9 100644
+--- a/src/Upgrades.cs
++++ b/src/Upgrades.cs
+@@ -156,8 +156,8 @@ public static class Upgrades
+         // class forks
+         new(UpId.Breacher, UpKind.Spec, "BRC", "BREACHER", "GRAPPLE also staggers: the foe loses overwatch + hunker and takes chip damage", Tag.Close | Tag.Blast,
+             Classes: "ASSAULT", Flavour: "Hit first, hit hard — leave them reeling.", Rule: "stagger (Game.IssueGrapple)"),
+-        new(UpId.Juggernaut, UpKind.Spec, "JUG", "JUGGERNAUT", "+2 innate armor, but GRAPPLE reaches only a foe beside you (it shoves, never pulls)", Tag.Armor | Tag.Close,
+-            Classes: "ASSAULT", Flavour: "An armored wall that knocks the front line down.", Mods: new[] { M(Stat.Armor, Combat.SpecArmor), M(Stat.GrappleReach, -1) }),
++        new(UpId.Juggernaut, UpKind.Spec, "JUG", "JUGGERNAUT", $"{JugAsks}, but GRAPPLE reaches only a foe beside you (it shoves, never pulls)", Tag.Armor | Tag.Close,
++            Classes: "ASSAULT", Flavour: "An armored wall that knocks the front line down.", Mods: new[] { M(Stat.Armor, Combat.SpecArmor, Cond.Close), M(Stat.GrappleReach, -1) }),
+         new(UpId.Phantom, UpKind.Spec, "PHN", "PHANTOM", "after a SLIPSTREAM, your next shot strikes from ambush (+aim/+crit)", Tag.Stealth | Tag.Flank,
+             Classes: "RANGER", Flavour: "Slip the lines, then strike from nowhere.", Rule: "ambush shot (Game.DoAbility)"),
+         new(UpId.Pathfinder, UpKind.Spec, "PTH", "PATHFINDER", "SLIPSTREAM is truly free (0 actions) and cools down faster (3 -> 2)", Tag.Move,
+@@ -168,8 +168,8 @@ public static class Upgrades
+             Classes: "SHARPSHOOTER", Flavour: "Paint the target. The squad does the rest.", Rule: "the mark paints for crit"),
+         new(UpId.AreaDenial, UpKind.Spec, "ADN", "AREA DENIAL", "SUPPRESSING FIRE pins a wider 5x5 footprint (denies a whole zone)", Tag.Pin | Tag.Watch,
+             Classes: "GUNNER", Flavour: "Own the ground. Make them flinch.", Mods: new[] { M(Stat.PinRadius, 1) }),
+-        new(UpId.Anchor, UpKind.Spec, "ANC", "ANCHOR", "+2 innate armor, but SUPPRESSING FIRE pins only the single target (no splash)", Tag.Armor | Tag.Still,
+-            Classes: "GUNNER", Flavour: "The anchor that doesn't break.", Mods: new[] { M(Stat.Armor, Combat.SpecArmor), M(Stat.PinRadius, -1) }),
++        new(UpId.Anchor, UpKind.Spec, "ANC", "ANCHOR", $"{AncAsks}, and SUPPRESSING FIRE pins only the single target (no splash)", Tag.Armor | Tag.Still,
++            Classes: "GUNNER", Flavour: "The anchor that doesn't break.", Mods: new[] { M(Stat.Armor, Combat.SpecArmor, Cond.Unmoved), M(Stat.PinRadius, -1) }),
+         new(UpId.FieldSurgeon, UpKind.Spec, "SRG", "FIELD SURGEON", "PATCH also clears all status effects and does for a wound what a mission of rest does, once a mission for each wound", Tag.Heal,
+             Classes: "CORPSMAN", Flavour: "Back in the fight, and off the bench sooner.", Rule: "triage (Game.DoAbility)"),
+         new(UpId.CombatMedic, UpKind.Spec, "MED", "COMBAT MEDIC", "PATCH reaches farther (2 tiles), can target yourself, but heals 1 less", Tag.Heal | Tag.Move,
+@@ -204,7 +204,7 @@ public static class Upgrades
+             Mods: new[] { Q(Stat.Armor, 1) }),
+         new(UpId.Grenadier, UpKind.Doctrine, "GRN", "GRENADIER", "A kill gives the killer their frag back (once a turn)", Tag.Blast | Tag.Kill,
+             Hook: Hook.Kill, On: Game.UpGrenadier),
+-        new(UpId.Scavenger, UpKind.Doctrine, "SCV", "SCAVENGER", "A kill heals the killer +2 HP", Tag.Heal | Tag.Armor,
++        new(UpId.Scavenger, UpKind.Doctrine, "SCV", "SCAVENGER", "A kill heals the killer +2 HP", Tag.Heal,
+             Hook: Hook.Kill, On: Game.UpScavenger),
+         new(UpId.Adrenaline, UpKind.Doctrine, "ADR", "ADRENALINE", "A kill grants the killer +1 action (once/turn)", Tag.Kill | Tag.Move,
+             Hook: Hook.Kill, On: Game.UpAdrenaline),
+@@ -324,19 +324,37 @@ public static class Upgrades
+ 
+     // ---- which line a row belongs to ----
+     // KILL had six doctrines and was the one line worth building. Two levers, one restore flag each (Program.cs):
+-    //   DOCLINES   a doctrine belongs to the line it helps: what heals or protects is ARMOR, what breaks a foe is PIN, what bleeds a mover is WATCH, what gives a step is MOVE
++    //   DOCLINES   a doctrine belongs to the line it helps: what heals is HEAL, what protects is ARMOR, what breaks a foe is PIN, what bleeds a mover is WATCH, what gives a step is MOVE
+     //   HOLDLINES  a gun that pins or that fires better from where it stands is WATCH too, so that line has something to do on the squad's own turn
+     public static bool DocLines = true;       // set with SetLines, never alone
+     public static bool HoldLines = true;
++    public static bool HealLine = true;       // SCAVENGER is HEAL only (SIGHTLINE_SCAVLINE=0: ARMOR too)
+     static readonly (UpId Id, Tag Was)[] _docWas = { (UpId.Scavenger, Tag.Kill | Tag.Heal), (UpId.Terror, Tag.Kill), (UpId.Venom, Tag.Bleed), (UpId.Pyromaniacs, Tag.Burn), (UpId.Adrenaline, Tag.Kill), (UpId.Ghost, Tag.Stealth) };
+     static readonly (UpId Id, Tag Was)[] _holdWas = { (UpId.Bipod, Tag.Still), (UpId.AreaDenial, Tag.Pin), (UpId.LeadStorm, Tag.Pin) };
+     static readonly Up[] _shipped = Index();
+-    public static void SetLines(bool doc, bool hold)
++    public static void SetLines(bool doc, bool hold, bool heal)
+     {
+         foreach (var (id, was) in _docWas) SetTags(id, doc ? _shipped[(int)id].Tags : was);
+         foreach (var (id, was) in _holdWas) SetTags(id, hold ? _shipped[(int)id].Tags : was);
+-        (DocLines, HoldLines) = (doc, hold);
++        if (doc && !heal) SetTags(UpId.Scavenger, Tag.Heal | Tag.Armor);
++        (DocLines, HoldLines, HealLine) = (doc, hold, heal);
+     }
++    // ARMOR won 7 to 15 runs in 100 more than the other lines. Most of that was +2 armor from its two forks that nobody had to do anything for, and SCAVENGER,
++    // which healed and made the specialist at once. Now each fork asks for something, and SCAVENGER counts for HEAL (HealLine).
++    public static bool ForkArmor = true;      // set with SetForks, never alone (SIGHTLINE_FORKARMOR=0: both forks have their armor all the time)
++    public static void SetForks(bool asks)
++    {
++        string plain = $"+{Combat.SpecArmor} innate armor";
++        foreach (var (id, when, ask) in new[] { (UpId.Juggernaut, Cond.Close, JugAsks), (UpId.Anchor, Cond.Unmoved, AncAsks) })
++        {
++            var u = Of(id);
++            _byId[(int)id] = All[Array.IndexOf(All, u)] = u with { Text = asks ? u.Text.Replace(plain, ask) : u.Text.Replace(ask, plain),
++                Mods = u.Mods.Select(m => m.Stat == Stat.Armor ? m with { When = asks ? when : Cond.Always } : m).ToArray() };
++        }
++        ForkArmor = asks;
++    }
++    static string JugAsks => $"+{Combat.SpecArmor} armor against shots from within {Unit.CloseRange} tiles";
++    static string AncAsks => $"+{Combat.SpecArmor} armor until you move, then none before your next turn";
+     /// Give a row other tags. The table, the count on the soldier and the cards all read the same row.
+     public static void SetTags(UpId id, Tag t)
+     {
+@@ -376,6 +394,12 @@ public static class Upgrades
+         return null;
+     }
+     public static void ClearOff() { Array.Clear(_off); Off.Clear(); }
++    /// SIGHTLINE_UPIDLE: they do nothing and still count for their line, so that a measurement can tell the piece from the specialist.
++    static readonly bool[] _idle = new bool[512];
++    public static bool Acts(UpId id) => !_off[(int)id] && !_idle[(int)id];
++    public static string SetIdle(string list) { var ids = Read(list, out string bad); if (bad == null) foreach (var id in ids) _idle[(int)id] = true; return bad; }
++    /// One soldier's own piece, one stat, as it stands now (telemetry).
++    public static int One(UpId id, Stat s, Unit u, float dist) => Amount(id, s, Scope.Self, u, new ShotCtx { Dist = dist });
+ 
+     // ---- numbers ----
+     static bool Met(Cond c, Unit self, in ShotCtx x) => c switch
+@@ -404,13 +428,13 @@ public static class Upgrades
+         if (Specialist.Level(x.A) is > 0 and var lv) sum.AddDamage(sum.Lines == null ? null : Specialist.Label(x.A), Specialist.Adds(lv));
+         foreach (var id in x.D.Ups)
+         {
+-            if (!Works(id) || Of(id)?.Mods is not { } mods) continue;
++            if (!Acts(id) || Of(id)?.Mods is not { } mods) continue;
+             foreach (var m in mods) if (m.Stat == Stat.EnemyAim && Met(m.When, x.D, x)) sum.Add(Of(id).Name, m.Amount);
+         }
+     }
+     static void Lines(UpId id, Unit self, in ShotCtx x, Scope scope, ref ShotSum sum)
+     {
+-        if (!Works(id) || Of(id)?.Mods is not { } mods) return;
++        if (!Acts(id) || Of(id)?.Mods is not { } mods) return;
+         int aim = 0, crit = 0, dmg = 0;
+         foreach (var m in mods)
+         {
+@@ -432,7 +456,7 @@ public static class Upgrades
+     }
+     static int Amount(UpId id, Stat s, Scope scope, Unit u, in ShotCtx x)
+     {
+-        if (!Works(id) || Of(id)?.Mods is not { } mods) return 0;
++        if (!Acts(id) || Of(id)?.Mods is not { } mods) return 0;
+         int n = 0;
+         foreach (var m in mods)
+             if (m.Stat == s && m.Scope == scope && Met(m.When, u, x) && (m.Unless == UpId.None || !u.HasUp(m.Unless))) n += m.Amount;
+@@ -444,13 +468,13 @@ public static class Upgrades
+     {
+         if (run == null) return 0;
+         int n = 0;
+-        foreach (var id in run.Doctrines) if (Works(id) && Of(id)?.Mods is { } mods) foreach (var m in mods) if (m.Stat == s) n += m.Amount;
++        foreach (var id in run.Doctrines) if (Acts(id) && Of(id)?.Mods is { } mods) foreach (var m in mods) if (m.Stat == s) n += m.Amount;
+         return n;
+     }
+     /// One upgrade's unconditional amount (weapon mods, stats granted when it is taken).
+     public static int Flat(UpId id, Stat s)
+     {
+-        if (!Works(id) || Of(id)?.Mods is not { } mods) return 0;
++        if (!Acts(id) || Of(id)?.Mods is not { } mods) return 0;
+         int n = 0; foreach (var m in mods) if (m.Stat == s) n += m.Amount; return n;
+     }
+ 
+@@ -468,8 +492,8 @@ public static class Upgrades
+     /// Something happened: run the doctrine's handlers, then the soldier's own.
+     public static void Fire(Hook h, in UpCtx c)
+     {
+-        if (c.G?.RunState != null) foreach (var id in c.G.RunState.Doctrines) if (Works(id) && Of(id) is { } r && r.Hook == h) r.On(c);
+-        foreach (var id in c.Actor.Ups) if (Works(id) && Of(id) is { } r && r.Hook == h) r.On(c);
++        if (c.G?.RunState != null) foreach (var id in c.G.RunState.Doctrines) if (Acts(id) && Of(id) is { } r && r.Hook == h) r.On(c);
++        foreach (var id in c.Actor.Ups) if (Acts(id) && Of(id) is { } r && r.Hook == h) r.On(c);
+     }
+ }
+ 
+diff --git a/src/View3D.Markers.cs b/src/View3D.Markers.cs
+index 58415ed0..175a5c80 100644
+--- a/src/View3D.Markers.cs
++++ b/src/View3D.Markers.cs
+@@ -457,6 +457,7 @@ public static partial class View3D
+             if (u.Suppress > 0) Tag("SUPP", Pal.Good);
+         }
+         if (u.DugIn) Tag("DUG IN", Pal.Good); else if (u.Hunkered) Tag("HUNKER", foe ? Pal.Foe : Pal.Good);
++        if (!foe && !u.MovedThisTurn && Upgrades.ForkArmor && u.HasUp(UpId.Anchor) && (u == g.Selected || Pointed(u))) Tag("ANCHORED", Pal.Good);      // a step takes it away
+         if (u.RunGun) Tag("R&G", Pal.Accent); else if (u.Blitz) Tag("BLZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
+         if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);
+         if (g.AtLedge(u.X, u.Y)) Tag("LEDGE", Pal.Suspect, true);
