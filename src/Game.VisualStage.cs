@@ -50,6 +50,8 @@ public partial class Game
     ///   packed     the nearest pod right among the squad, everybody with something to wear    pointed   the same, the pointer on one of them
     ///   underlog underbar   after foes, from frame 720: one of them lies under the log or the action bar, and the second soldier is picked
     ///   pickoff    from frame 720: the second soldier, off the picture, is picked      shotoff darkshot   from frame 720: a hostile off the picture shoots; darkshot: one nobody sees    darkleft: two of them, the one they hit has walked on and is locked on    contact   the march has stopped for one off the picture
+    ///   waitfor    from frame 720: WHOLE SQUAD held back by one without actions    toward   a STEAL: the pointer beside the drive, both actions away
+    ///   usedup     a sharpshooter's bar with everything spent       drillend   the TRAINING OP won with one soldier dead
     ///   homeward cleared   a STEAL with the drive in hand and everybody shot: the one who comes after it lands; cleared: and is shot (from frame 720)
     public void DebugStage(string spec)
     {
@@ -244,6 +246,25 @@ public partial class Game
                 View3D.Observe(this); SquadConcealed = true; squad[0].Grenades = 1; BriefLines = null; _stageTile = at; _stageArm = squad[0]; _stageVerb = "grenade";
                 _stageLate = () => { Selected = squad[0]; Arming = null; _stageTile = null; IssueGrenade(at.x, at.y); }; break;
             }
+            case "waitfor":    // from frame 720: WHOLE SQUAD sent on, the rearmost without an action left, and END TURN pressed
+                foreach (var e in Enemies.Skip(1)) e.Alive = false; BriefLines = null; SquadConcealed = false; StageWalk((c.X + 8, c.Y), 0); StagePut(squad[^1], c.X, c.Y); View3D.Observe(this);
+                _stageLate = () => { squad[^1].ActionsLeft = 0; PickSquad(); var t = StageNear((c.X + 24, c.Y), 0, 1, Grid.CostMap(c.X, c.Y, null, out _, 99999))[0]; MarchClick(t.x, t.y); _walkEnd = -9; RequestEndTurn(); }; break;
+            case "toward":     // a STEAL: the pointer beside the drive, both actions away
+            {
+                foreach (var e in Enemies.Skip(1)) e.Alive = false; BriefLines = null; SquadConcealed = false; StageWalk(LootTile, 3); Selected = squad[0]; map = Grid.CostMap(LootTile.x, LootTile.y, null, out _, 99999);
+                var off = StageNear(LootTile, 4, 300, map).First(t => map[t.x, t.y] > squad[0].MoveBudget + 3 && map[t.x, t.y] < 2 * squad[0].MoveBudget); StagePut(squad[0], off.x, off.y); View3D.Observe(this);
+                map = Grid.CostMap(off.x, off.y, null, out _, 99999); _stageTile = StageNear(LootTile, 1, 8, map).Where(t => Util.ChebyDist(t.x, t.y, LootTile.x, LootTile.y) == 1).MinBy(t => map[t.x, t.y]); break;
+            }
+            case "ring":       // from frame 720: INTEL on ground nobody has scanned, known higher ground before it, and the pointer on its ring
+                BriefLines = null; foreach (var e in Enemies.Skip(1)) e.Alive = false; _stageLate = () =>
+                {
+                    Vector2 At(int x, int y) => View3D.ToScreen(View3D.TileWorld(x, y, 0f), Cam3D); (CachePresent, CacheTurnsLeft) = (true, 5); PickSquad(); var hud = (x0: 330, x1: 950, y0: 130, y1: 550);
+                    var t = StageNear(c, 1, 900, map).Where(t => Vision.At(t.x, t.y) == Vision.Unseen && At(t.x, t.y) is var p && p.X > hud.x0 && p.X < hud.x1 && p.Y > hud.y0 && p.Y < hud.y1).OrderBy(t => View3D.PickTile(Grid, At(t.x, t.y), Cam3D, out int x, out int y) && (x, y) != t ? 0 : 1).FirstOrDefault();
+                    (CacheX, CacheY) = t; Hud.MousePin = At(t.x, t.y);
+                }; break;
+            case "usedup":     // a sharpshooter whose capstone is spent and whose second verb is on its way back
+            { var u = squad[0]; u.Cls = "SHARPSHOOTER"; u.Ups.Add(UpId.Pierce); u.Ups.Add(UpId.CertainShot); (u.CapUsed, u.VerbCd, u.AbilityCd) = (true, 2, 1); BriefLines = null; break; }
+            case "drillend": BeginTraining(); _anims.Clear(); Players[1].Kills = 2; Players[0].Kills = 1; Players[0].WasDownedThisMission = true; Players[0].Hp = 0; KillUnit(Players[0]); EndTraining(true); break;
             case "waits": BriefLines = null; VipOrdered(Vip.X, Vip.Y); break;      // after follow: the captive told to stay
             case "pass": case "passto":     // a RESCUE: the squad by the cage, the pointer on a tile past it, or on one beside it
             {

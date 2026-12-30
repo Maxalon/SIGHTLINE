@@ -73,7 +73,7 @@ public partial class Game
     string _marchNote; int _noteTurn = -1, _noteActs; bool _noteBad;
     MarchPlan _plan, _standing; (int, int, int, long) _planKey; long _standKey;
 
-    void ResetMarch() { ForgetWhence(); _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteGun = _noteBy = _noteOf = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = _kept = false; _glimpse = _contact = null; _darkLandings.Clear(); _squadWay.Clear(); _madeWay.Clear(); _stay.Clear(); _told.Clear(); _calm.Clear(); }
+    void ResetMarch() { ForgetWhence(); _orders.Clear(); _walking = _ending = SquadPicked = false; _walkedTurn = _tickTurn = _noteTurn = -1; _walkEnd = _armedAt = -9; _aside = null; _asideOrder = null; _marchNote = null; _noteFoe = _noteGun = _noteBy = _noteOf = null; _plan = _standing = null; _planKey = default; _standKey = 0; _mkFoes.Clear(); _mkHp.Clear(); _mkHeard.Clear(); _mkNear.Clear(); _sides.Clear(); _oldNews = _kept = false; _glimpse = _contact = null; _darkLandings.Clear(); _squadWay.Clear(); _madeWay.Clear(); _stay.Clear(); _told.Clear(); _calm.Clear(); _mkHurt.Clear(); _waitTold = -1; }
 
     public bool MarchOpen => !AutoPlay && Mode != GameMode.Training && Phase == Phase.PlayerTurn;
     public bool OnMarch(Unit u) => _orders.ContainsKey(u);
@@ -679,17 +679,19 @@ public partial class Game
 
     // ══════════════════ what stops it ══════════════════
     readonly Dictionary<Unit, (int x, int y, AlertLevel a)> _mkFoes = new(); readonly Dictionary<Unit, int> _mkHp = new();
-    readonly HashSet<int> _mkHeard = new(); readonly HashSet<(int, int)> _mkNear = new(); bool _mkHidden;
+    readonly HashSet<int> _mkHeard = new(); readonly HashSet<(int, int)> _mkNear = new(); bool _mkHidden; readonly HashSet<Unit> _mkHurt = new(); int _waitTold = -1;
 
     /// Whoever has been seen, where and how: seeing them again there is no news.
     void SeeFoes() { foreach (var e in Enemies) if (Spotted(e)) _mkFoes[e] = (e.X, e.Y, e.Alert); }
 
+    static bool Ails(Unit u) => u.HasStatus(StatusKind.Bleed) || u.HasStatus(StatusKind.Burning);
     /// What the player knew when the order was given is no news.
     void Remember()
     {
         Vision.Refresh(Grid, Players); RefreshContacts();
         SeeFoes(); _calm.Clear();
         _mkHp.Clear(); foreach (var p in Players) if (p.Alive) _mkHp[p] = p.Hp;
+        _mkHurt.Clear(); _mkHurt.UnionWith(Players.Where(Ails));
         _mkHeard.Clear(); _mkHeard.UnionWith(_heard); _mkHidden = SquadConcealed;
         _mkNear.Clear(); foreach (var (x, y, _, _) in InReach()) _mkNear.Add((x, y));
     }
@@ -831,7 +833,7 @@ public partial class Game
     {
         Vision.Stamp = _turnCount; Vision.Refresh(Grid, Players); RefreshContacts();
         var why = News();
-        if (why == null && _orders.Keys.FirstOrDefault(u => u.HasStatus(StatusKind.Bleed) || u.HasStatus(StatusKind.Burning)) is { } hurt) why = $"{hurt.Name} IS HURT";
+        if (why == null && _orders.Keys.FirstOrDefault(u => Ails(u) && !_mkHurt.Contains(u)) is { } hurt) why = $"{hurt.Name} IS HURT";
         if (why != null) { StopMarch(why); return true; }
         foreach (var (x, y, what, who) in InReach().ToList()) if (_orders.ContainsKey(who) && _mkNear.Add((x, y))) { SetAside(who, what, (x, y)); break; }
         if (_aside != null && !_walking && _orders.Count > 0 && Arrived()) _orders.Clear();
@@ -1078,6 +1080,11 @@ public partial class Game
         }
         if (!ending) return false;
         if (!idle) { EndTurnArmed = true; _lastSig = TurnSig; return false; }
+        // others were held back for one who had no action left to begin with: the turn is not spent on that without a word. Once a turn; the same key then ends it
+        if (squad && _waitTold != _turnCount && _orders.Any(o => o.Key.CanAct && !o.Value.Moved && (o.Key.X, o.Key.Y) != o.Value.Slot) && _orders.FirstOrDefault(o => o.Key.ActionsLeft == 0 && !o.Value.Moved && (o.Key.X, o.Key.Y) != o.Value.Slot).Key is { } spent)
+        {
+            _waitTold = _turnCount; PauseMarch($"THE SQUAD WAITS FOR {spent.Name}, WHO HAS NO ACTION LEFT. MARCH ON ENDS THE TURN"); return false;
+        }
         EndPlayerTurn(); return true;
     }
 }

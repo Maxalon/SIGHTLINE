@@ -42,12 +42,13 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       mended (DEVLOG "MISSIONS 8 TO 10 BY HAND"). Act 2 is played by hand too, strikes
       say when and where (DEVLOG "ACT 2 BY HAND") and a mid-boss arrives (DEVLOG "A MID-BOSS ARRIVES"). The small faults are mended (DEVLOG "THE SMALL FAULTS LEFT OVER"). A shot from out of sight says its side, gun and answer (DEVLOG "SHOT AT FROM OUT OF SIGHT"), good by hand (DEVLOG "TWO DEFENDS AND TWO TOWERS BY HAND"). The finale
       answers back (DEVLOG "THE FINALE ANSWERS BACK"); the mid-boss of missions 8 and 9 makes a stand at half HP (DEVLOG "THE MID-BOSS MAKES A STAND") and is played by hand (DEVLOG "THE STAND, BY HAND"); a ward raised in the hostiles' turn lasts longer now, unseen by hand.
+      A third newcomer played from the title to the end of a run (DEVLOG "THE FIRST HOURS, A THIRD TIME"). Left from it: debriefs are walls of text and jargon, missions 4 to 6 and 9 are flat, one sharpshooter does most of the killing, the training plays on with everybody down, AUTO-CAM stays at a "?".
       Colour-blind mode, biomes and window sizes are done. The tower's empty floors stay: ten rules failed, the march is the answer (`docs/TOWER.md` 16 to 18).
 - [ ] 7. **RE-BASELINE, THEN ACTS.**
       - [x] (a) builds matter and (b) growth after mission 6: SPECIALIST, two doctrines out, armor limit 3, a later campaign
             (DEVLOG "A PLAN BEATS LUCK"). Focus minus random +20 at heat 4, +10 at heat 0, part of it a better bot.
       - [x] (c) the ladder: eight steps of 3 to 11 points, planner 79% at heat 0 to 18% at heat 8, greedy 29% at heat 0 and 42%
-            on RECRUIT (DEVLOG "THE LADDER, THE LOST MISSION, THE GIFTS"). The reference table is now the one under "ACT 2 IS LEVEL ENOUGH".
+            on RECRUIT (DEVLOG "THE LADDER, THE LOST MISSION, THE GIFTS"). The reference table is now the one under "THE TABLE AGAIN".
       - [x] (d) the three meta gifts are contracts with a price; a lost captive, drive or ground costs the mission, once a run.
       - [x] (c2) the finale runs against a lift, and an escape gives the living squad one more try; STEAL, SPEARHEAD, IRON VETERANS,
             heat cards per mode, DAILY heat (DEVLOG "THE FINALE RUNS AGAINST A LIFT"). Left: greedy wins 20% at heat 0,
@@ -60,7 +61,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             floors (TOWER 12) and the last hostiles come looking (TOWER 13). The finale
             is as hard as act 1's on a first try and a fall of more than one floor kills in every tower (TOWER 14). A second try there meets
             what is left of the guard: won about 60% at heat 4 (TOWER 14, 19). In a task to kill the hostiles
-            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). The climb of a STEAL is not empty by hand (DEVLOG "ACT 2 BY HAND"), a SABOTAGE was, and nothing filled or shortened it: new act 2 campaigns have none (DEVLOG "NO SABOTAGE IN THE TOWERS"). Left: act 2 is about 6 points harder at heat 4 for it, to be set against act 1 in the next reference table before anything is given back; a bell
+            come down to floor 1 as soon as the squad is known: quiet turns down 38 to 43% (TOWER 16). The climb of a STEAL is not empty by hand (DEVLOG "ACT 2 BY HAND"), a SABOTAGE was, and nothing filled or shortened it: new act 2 campaigns have none (DEVLOG "NO SABOTAGE IN THE TOWERS"). Level with act 1 at heat 4 without it; a bell
             that calls the guards was a gift at every price and is dropped (TOWER 17). A newcomer played three
             towers by hand: dull turns 6 of 12 (STEAL), 5 of 16 (DECAPITATE), 1 of 14 (SABOTAGE), nearly all walking. What they misread is
             repaired (DEVLOG "WHAT A NEWCOMER MISREAD"). The walking is now an order:
@@ -77,7 +78,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
             Eight missions of act 1 on RECRUIT and the roof finale are played by hand (DEVLOG "PLAYED BY HAND"). Wounds and late intel are a
             decision now (DEVLOG "A WOUND IS A DECISION"); a run by hand with them is still owed, and heat 4 is about 5 points harder, so the reference table is that much off there. Doctrines are now at most half of a line, so
             one pick no longer makes a squad of masters (DEVLOG "A LINE IS HALF YOUR OWN"): about 6 points harder overall, 10 to 12 for a careless
-            player on RECRUIT, 13 for a plan in act 2 at heat 4. Win rates written before 2026-12-27 are that much too high. Next, by weight:
+            player on RECRUIT, 13 for a plan in act 2 at heat 4. Win rates written before 2026-12-27 are that much too high; the table of 2026-12-30 has it all in (DEVLOG "THE TABLE AGAIN"). Next, by weight:
             (the queue on the
             stairs came from the march, not the stairs, and is mended: DEVLOG "THE FOREMOST GO FIRST".) WATCH and ARMOR are plans beside KILL now (DEVLOG
             "MORE THAN ONE LINE"); ARMOR is the strongest plan and may need a look. The small faults of the hand play are
