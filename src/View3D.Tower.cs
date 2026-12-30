@@ -40,7 +40,7 @@ public static partial class View3D
     public static string FloorName(int f) => f == 0 ? "GROUND" : !Atlas.Tall ? "UPSTAIRS" : f == Atlas.Top ? "ROOF" : $"FLOOR {f}";
 
     // ── the frame ──
-    /// How the camera stands to a tower. From the street: the whole building and the squad before it. Once somebody is in: the highest floor
+    /// How the camera stands to a tower. From the street: the squad and as much of the building over it as fits without making them small. Once somebody is in: the highest floor
     /// they are on, and whoever is still in the street under it, as large as fits between the bars and clear of the roster and the section.
     /// The outline of a floor counts, not the box round it: seen from its corner it leaves two of the box's corners empty, and the panels lie there.
     /// A floor keeps its place on the screen (`RiseY`), so what fits one floor fits them all, and looking at another one moves nothing.
