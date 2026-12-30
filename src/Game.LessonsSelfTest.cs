@@ -51,9 +51,22 @@ public partial class Game
         }
         // ---- in a fight one tip a turn, and none under a strike, but for what cannot wait
         {
-            var g = Strip(); g._teaching = false; g.SquadConcealed = false; Meet(g); g.Selected = g.Players[0]; g.Players[0].FiredThisTurn = true; var first = g.NextTip(_ => false); Must(first != null && first.Prio > TipUrgent && g.AwakeInSight, "tips: vacuous, " + first?.Code);
+            var g = Strip(); g._teaching = false; g.SquadConcealed = false; Meet(g); g.Selected = g.Players[0]; g._tutOver = true; var two = g.Enemies[1]; (two.Alive, two.X, two.Y, two.Alert) = (true, 6, 3, AlertLevel.Alert); two.SyncPos(); See(g); var first = g.NextTip(_ => false); Must(first != null && first.Prio > TipUrgent && g.AwakeInSight, "tips: vacuous, " + first?.Code);
             g._tipTurn = g._turnCount; Must(g.NextTip(_ => false) == null, "a second tip in the same turn of a fight: " + g.NextTip(_ => false)?.Code); g.Players[1].Ammo = 0; Must(g.NextTip(_ => false)?.Code == "RELOAD", "what cannot wait has to"); g.Players[1].Ammo = 1; g._turnCount++; Must(g.NextTip(_ => false) == first, "no tip in the next turn");
             var gun = g.Enemies[0]; g.CallStrike(gun, g.Players[0].X, g.Players[0].Y, SiegeFuse); Must(g.StrikeAsks != null, "tips: no strike"); Must(g.NextTip(_ => false) == null, "a tip while shells are about to fall: " + g.NextTip(_ => false)?.Code);
+        }
+        // ---- HUNKER is the answer when there is no other: not with a second shot worth taking, not with cover in reach
+        {
+            var hunker = FieldTips.First(t => t.Code == "HUNKER"); var g = Strip(); g._teaching = false; g.SquadConcealed = false; Meet(g); var p = g.Selected = g.Players[0]; p.FiredThisTurn = true; p.ActionsLeft = 1; g.RecomputeMoveCost();
+            Must(g.AnyShot(40, p, again: true) && !g.AnyShot(40, p), "HUNKER: vacuous"); Must(!hunker.When(g), "HUNKER beside a good second shot");
+            p.Ammo = 0; Must(hunker.When(g), "HUNKER never comes"); g.Grid.Tiles[2, 6] = TileType.HighCover; g.RecomputeMoveCost(); Must(!hunker.When(g), "HUNKER with cover in reach");
+        }
+        // ---- a card lies on nobody and nothing it need not lie on, moves once at most, and does not tell of a hostile nobody has seen
+        {
+            var g = Strip(); Meet(g); g._turnCount = 40; g.CachePresent = false; View3D.Observe(g); var e = g.Enemies[0]; var on = View3D.MarkerAt(g.Grid, e, g.Cam3D).Bounds; var off = new Raylib_cs.Rectangle(-900, -900, 5, 5);
+            Must(Hud.TipGoesHigh(g, "a", on, off, false), "card: on the hostile"); Must(Hud.TipGoesHigh(g, "a", off, on, false), "card: moved while the picture did"); Must(!Hud.TipGoesHigh(g, "a", off, on, true), "card: stays on the hostile"); Must(!Hud.TipGoesHigh(g, "a", on, off, true), "card: moved twice");
+            g.CachePresent = true; (g.CacheX, g.CacheY) = (9, 9); Vision.Tile[9, 9] = Vision.Visible; Must(View3D.Wanted(g).Any(b => b.what == "INTEL"), "card: no INTEL"); Must(Hud.TipGoesHigh(g, "b", View3D.PlaceBox(g, 9, 9), off, false), "card: on the INTEL"); g.CachePresent = false;
+            Vision.Reset(g.Grid); Vision.Contacts.Clear(); Must(!Vision.Shows(e), "card: the hostile is seen"); foreach (var p in g.Players) p.Alive = false; Must(!Hud.TipGoesHigh(g, "c", on, off, true), "card: gives away a hostile nobody has seen");
         }
         // ---- nothing that was not read counts, whatever ends: a turn ended at once teaches nothing
         {

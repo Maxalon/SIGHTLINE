@@ -13,6 +13,9 @@ public static partial class View3D
     public static IEnumerable<(int x, int y, string what)> Wanted(Game g) =>
         Beacons(g).Where(b => b.Label != "EVAC" && b.Label != "HOLD" && b.Note?.StartsWith("CUT") != true).Select(b => (b.X, b.Y, b.Label));
 
+    /// Where such a thing stands in the picture, its mark over it included.
+    public static Rectangle PlaceBox(Game g, int x, int y) { var c = ToScreen(MarchAt(g, x, y), g.Cam3D); float r = PixelsPerUnit(g.Cam3D) * 0.5f; return new(c.X - r, c.Y - 2f * r, 2f * r, 3f * r); }
+
     static Vector3 MarchAt(Game g, int x, int y) => new(Wx(x) + 0.5f, GroundY(g.Grid, x, y) + 0.08f, y + 0.5f);
 
     /// Inside BeginMode3D. What is on another floor is faint and shows through.

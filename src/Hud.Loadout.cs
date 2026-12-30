@@ -59,11 +59,12 @@ public static partial class Hud
 
             if (hand?.Shop == 0)       // treatment: what is wrong, what it costs, what else would mend it
             {
-                int cost = g.CostFor(0, u); 
+                int cost = g.CostFor(0, u); var does = fits ? g.TreatSays(u) : null;
                 string ill = !fits ? "Fit" : u.Wound == 0 ? $"{u.MaxHp - u.Hp} HP short" : Wounds.Stay ? $"Wounded: {Wounds.Effect(u)}, until treated or benched for {Wounds.RestsNeeded(u.Wound)} mission{(Wounds.RestsNeeded(u.Wound) == 1 ? "" : "s")}"
                     : $"Wounded: -{Unit.WoundAim} aim, -{Unit.WoundMob} move for {u.Wound} mission{(u.Wound == 1 ? "" : "s")}";
                 string tag = fits ? $"{cost} INTEL" : ""; float tagW = Cfg.Measure(tag, 16, 1f).X;
-                Cfg.Text(Clip(ill, 14, (int)(row.X + row.Width - 14 - tagW - 16 - cx0)), new Vector2(cx0 + 8, row.Y + 18), 14, 1f, !fits ? Raylib.Fade(Pal.TxtDim, dim) : u.Wound > 0 ? Pal.Foe : Pal.Txt);
+                Cfg.Text(Clip(ill, 14, (int)(row.X + row.Width - 14 - tagW - 16 - cx0)), new Vector2(cx0 + 8, row.Y + (does == null ? 18 : 7)), 14, 1f, !fits ? Raylib.Fade(Pal.TxtDim, dim) : u.Wound > 0 ? Pal.Foe : Pal.Txt);
+                if (does is { } d) Cfg.Text(Clip(d.say, 14, (int)(row.X + row.Width - 14 - tagW - 16 - cx0)), new Vector2(cx0 + 8, row.Y + 28), 14, 1f, d.bad ? Pal.Suspect : Pal.TxtDim);
                 Cfg.Text(tag, new Vector2(row.X + row.Width - 14 - tagW, row.Y + 17), 16, 1f, !paid ? Pal.Foe : Pal.Good);
                 ry += LoRow; continue;
             }

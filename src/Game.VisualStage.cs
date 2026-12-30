@@ -450,6 +450,11 @@ public partial class Game
                 foreach (var e in Enemies.Where(e => e.Alive).OrderByDescending(e => Vision.Shows(e) && CanTarget(squad[0], e)).Skip(1).ToList()) { e.Alive = false; e.Hp = 0; }
                 squad[1].Hp = squad[1].MaxHp / 2; squad[2].Cls = "CORPSMAN"; squad[2].Rank = 3; foreach (var e in Enemies.Where(e => e.Alive)) { e.Hp = 2; e.HvtGuarded = false; var n = StageNear((squad[0].X, squad[0].Y), 4, 1, map)[0]; StagePut(e, n.x, n.y); } View3D.Observe(this); BriefLines = null; break;
             case ['t', 'u', 'r', 'n', _]: _turnCount = s[^1] - '0'; MaybeWaveTelegraph(); break;
+            case "tip": BriefLines = null; _tipCooldown = 0f; CalloutText = null; UpdateFieldTips(0f); break;     // with SIGHTLINE_TIP=<bit>
+            case "demo": Secondary = SecondaryKind.Demolition; DemoProgress = 1; BriefLines = null; break;
+            case "wire": case "wirestair": { int fl = Atlas.Top - 2; bool stair = s == "wirestair"; var hi = MainSite.Floors.ElementAt(fl).High; _wiresKnown.Add(TowerWays.First(w => Grid.FloorAt(w.ox) == fl && ((w.ox, w.oy) == (hi.x, hi.y)) == stair)); BriefLines = null; break; }
+            case "rests":        // the debrief of one who is not hurt and stays home
+            { DebugShop(); var q = _run.Squad; foreach (var u in q) u.Benched = false; q[1].Benched = q[2].Benched = true; q[2].Wound = 2; _run.Report.RemoveAll(l => l.Contains(" rests ") || l.Contains(" takes ")); _run.Report.Add($"{q[1].Name} rests next mission -- swap in the barracks"); _run.Report.Add($"{q[2].Name} rests next mission (wounded) -- swap in the barracks"); _run.Report.Add($"{q[3].Name} takes a place in the squad"); _reportOpen = true; Phase = Phase.Barracks; break; }
             case "ghost": Secondary = SecondaryKind.Ghost; SecondaryFailed = false; break;
             case "nobanner": BannerTimer = 0f; BriefLines = null; break;
             case ['f', 'l', 'o', 'o', 'r', _]: View3D.FloorPin = s[^1] - '0'; break;
