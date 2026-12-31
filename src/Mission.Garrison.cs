@@ -138,6 +138,7 @@ public static partial class Mission
                 (units[i].X, units[i].Y) = seats[i]; occupied.Add(seats[i]); given.Add(seats[i]);
             }
         }
+        if (tower != null && WayTower && HoldsWayOut(PendingObjective, missionNum) && exit.Count > 0) HoldTheRoof(g, tower, pods, occupied, given, exit, FarFrom);
         // whoever was not given a seat keeps its old tile, unless somebody else now has it
         foreach (var e in enemies)
         {
@@ -149,6 +150,22 @@ public static partial class Mission
             }
             occupied.Add((e.X, e.Y));
         }
+    }
+
+    /// The same in a tower, where the way out is on the roof, over the task. The lobby's patrol died at the door and the group at the task a floor under the pad, so
+    /// half of the STEALs left through an empty building and many a HACK ended with its terminal untouched. So the group at the task divides and half of it, rounded down, waits at the pad.
+    /// Where a group waits on the roof already it holds the pad, and no longer comes down to a noise. The landing stays where it is. SIGHTLINE_WAYTOWER=0: as before.
+    public static bool WayTower = true;
+    static void HoldTheRoof(Grid g, List<Site> tower, Dictionary<int, List<Unit>> pods, HashSet<(int, int)> occupied, HashSet<(int, int)> given, HashSet<(int, int)> exit, Func<int, int, int, bool> farFrom)
+    {
+        var hold = new PodJob(PodRole.Guard, AtTheExit); int roof = tower.Count - 1;
+        int At(int floor) => PodJobs.Where(k => k.Value.Site == floor && k.Value.Role != PodRole.Patrol).Select(k => k.Key).DefaultIfEmpty(-1).First();
+        if (At(roof) is >= 0 and var there) { PodJobs[there] = hold; return; }
+        if (At(roof - 1) is not (>= 0 and var task)) return;
+        var up = pods[task].Where(e => !Bosses.Is(e) && e.Answer == AnswerKind.None && e.Mobility > 0).Take(pods[task].Count / 2).ToList();
+        var seats = Posts(g, tower[roof], up.Count, given.Concat(exit).ToHashSet(), farFrom, 0); if (up.Count == 0 || seats.Count < up.Count) return;
+        int own = pods.Keys.Max() + 1; pods[own] = up; PodJobs[own] = hold;
+        for (int i = 0; i < up.Count; i++) { pods[task].Remove(up[i]); up[i].PodId = own; occupied.Remove((up[i].X, up[i].Y)); (up[i].X, up[i].Y) = seats[i]; occupied.Add(seats[i]); given.Add(seats[i]); }
     }
 
     /// A place with a floor upstairs is held on both: half of its guards at the windows up there, the bigger half

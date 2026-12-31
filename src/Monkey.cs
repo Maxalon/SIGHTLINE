@@ -300,10 +300,11 @@ public sealed class Monkey
     // ── a save has to load as what it was ────────────────────────────────────────────────────
     /// A barracks visit is saved once, as it begins (Game.EnterBarracks): what is picked in there counts from the next mission on, and a quit starts
     /// the visit again. So a session that ends in the barracks is held against how the visit began.
+    /// Game.SettleForQuit can end a won mission after the last After, and then the visit begins just now: _arrived is still the one before it.
     bool _inBarracks; List<string> _arrived;
     public void End(Game g)
     {
-        try { if (File.Exists(StatePath)) File.Delete(StatePath); if ((g.Phase == Phase.Barracks ? _arrived : g.MonkeyState()) is { } s) File.WriteAllLines(StatePath, s); }
+        try { if (File.Exists(StatePath)) File.Delete(StatePath); if ((g.Phase == Phase.Barracks && _inBarracks ? _arrived : g.MonkeyState()) is { } s) File.WriteAllLines(StatePath, s); }
         catch (Exception e) { Find("the state at the end cannot be written: " + e.Message, g); }
         Report(g, "END");
     }

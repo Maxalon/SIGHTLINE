@@ -60,4 +60,41 @@ public partial class Game
         finally { Mission.WayHeld = held0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
         return fails.Count == 0 ? $"WAYHELDTEST: PASS ({held} of {boards} boards held, {walkers} walk alone; {string.Join(", ", sums.Select(k => $"{k.Key} {k.Value.was / held:0.0} to {k.Value.now / held:0.0}"))})" : "WAYHELDTEST: FAIL (" + string.Join("; ", fails) + ")";
     }
+
+    /// SIGHTLINE_WAYTOWERTEST: the same in a tower. Half of the group at the task waits at the pad on the roof (Mission.HoldTheRoof) and nothing below fetches it.
+    /// Red with SIGHTLINE_WAYTOWER=0 and SIGHTLINE_WAYHELD=0.
+    public static string WayTowerSelfTest()
+    {
+        var fails = new List<string>(); void Is(bool ok, string what) { if (!ok && fails.Count < 12) fails.Add(what); }
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool curve0 = BoardCurve, vis0 = Vision.Enabled, act0 = Storeys.Act2, held0 = Mission.WayTower;
+        int boards = 0, held = 0, split = 0, near = 0, whole = 0;
+        try
+        {
+            BoardCurve = true; Vision.Enabled = false; Storeys.Act2 = true;
+            foreach (var o in new[] { Objective.Steal, Objective.Hack, Objective.Rescue, Objective.Eliminate }) for (int m = 3; m <= 9; m++) for (int s = 0; s < 6; s++)
+            {
+                Storeys.Tower = 4 + (m + s) % 3; string at = $"{o} m{m} seed {s} x{Storeys.Tower}"; Game Stage(bool on) { Mission.WayTower = on && held0; return StageBoard(7300 + s * 20 + m, m, o, s % 3 * 4); }
+                var old = Stage(false); var was = old.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp)).ToList(); Is(!old.Enemies.Any(old.HoldsTheExit), $"{at}: held with the rule off");
+                int roof = Atlas.Top, atTask = old.Enemies.Count(e => old.Grid.FloorAt(e.X) == roof - 1), freeOnes = old.Enemies.Count(e => old.Grid.FloorAt(e.X) == roof - 1 && !Bosses.Is(e) && e.Answer == AnswerKind.None && e.Mobility > 0), pods = was.Select(e => e.PodId).Distinct().Count(); bool above = old.Enemies.Any(e => old.Grid.FloorAt(e.X) == roof);
+                var g = Stage(true); var there = g.Enemies.Where(g.HoldsTheExit).ToList(); boards++;
+                Is(g.Enemies.Count == was.Count && g.Enemies.Select(e => e.MaxHp).Order().SequenceEqual(was.Select(e => e.MaxHp).Order()), $"{at}: not the same force"); Is(g.Enemies.Select(e => (e.X, e.Y)).Distinct().Count() == g.Enemies.Count, $"{at}: two on one tile");
+                if (m < 4 || o is Objective.Rescue or Objective.Eliminate) { Is(there.Count == 0 && was.SequenceEqual(g.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp))), $"{at}: something changed where the rule is not"); continue; }
+                int On(int f) => g.Enemies.Count(e => g.Grid.FloorAt(e.X) == f);
+                if (there.Count == 0 && freeOnes == 0) whole++; Is(there.Count > 0 || (atTask < 2 || freeOnes == 0) && !above, $"{at}: nobody on the roof, {atTask} at the task, {pods} groups"); if (there.Count == 0) continue; held++; if (!above) split++;
+                Is(On(roof - 1) > 0, $"{at}: nobody is left at the task"); Is(On(0) == was.Count(e => e.X < g.Grid.W), $"{at}: the lobby changed");
+                var pad = g.EvacZone.Concat(g.PendingEvac).ToHashSet();
+                foreach (var e in there) { Is(g.Grid.FloorAt(e.X) == roof && !pad.Contains((e.X, e.Y)), $"{at}: {e.Cls} is on floor {g.Grid.FloorAt(e.X)}, or on the pad"); Is(g.DormantDoing(e)?.StartsWith("HOLDS THE WAY OUT") == true, $"{at}: its card does not say it"); }
+                if (there.Min(e => pad.Min(t => Util.TileDist(t.x, t.y, e.X, e.Y))) <= 6) near++;
+                g.BeginBriefing(m); Is(g.BriefLines != null && g.BriefLines.Any(l => l.Contains("holds the EVAC on the roof")), $"{at}: the briefing does not say it");
+                // neither a noise, nor the group a floor below waking, nor the terminal under their feet fetches them
+                var stood = there.ToDictionary(e => e, e => (e.X, e.Y)); g.SquadConcealed = false; var task = g.HasTerminal ? g.Terminal : g.LootTile; g.PlanBeats(); g.PatrolHear(task.Item1, task.Item2); g.HackNoise(task.Item1, task.Item2);
+                foreach (int pod in g.Enemies.Where(e => !g.HoldsTheExit(e)).Select(e => e.PodId).Distinct()) g.ActivatePod(pod);
+                g._anims.Clear(); Is(there.All(e => e.Alert == AlertLevel.Unaware && stood[e] == (e.X, e.Y)), $"{at}: the floor below fetches them");
+                Is(!g._linkedPods.Overlaps(there.Select(e => e.PodId)), $"{at}: they are linked to the floor below");
+            }
+            Is(held > 45, $"only {held} of {boards} boards are held"); Is(split > 15, $"only {split} groups divide"); Is(near * 10 >= held * 8, $"only {near} of {held} have somebody by the pad");
+        }
+        finally { Mission.WayTower = held0; Storeys.Act2 = act0; Storeys.Tower = tower0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); }
+        return fails.Count == 0 ? $"WAYTOWERTEST: PASS ({held} of {boards} towers held, {split} groups divide, {near} by the pad, {whole} are an answer group that stays together)" : "WAYTOWERTEST: FAIL (" + string.Join("; ", fails) + ")";
+    }
 }
