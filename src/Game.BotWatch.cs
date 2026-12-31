@@ -49,9 +49,9 @@ public partial class Game
     /// A watch by `u` standing on (x,y): wide when (dx,dy) is nothing, else one lane. Up to `shots` reactions, `mod` aim on each.
     float WatchValue(Unit u, int x, int y, int dx, int dy, int shots, int mod, int again = 0)
     {
-        int ox = u.X, oy = u.Y; bool react = u.ReactedThisTurn; bool wide = dx == 0 && dy == 0;
+        int ox = u.X, oy = u.Y; bool react = u.Reacting; bool wide = dx == 0 && dy == 0;
         bool brace = VerbMerge && u.HasUp(UpId.Brace), full = brace && Combat.BraceFullDamage(u), volley = HasBoon(UpIds.Volley) && _volleys < VolleyCap;
-        _lanes.Clear(); u.X = x; u.Y = y; u.ReactedThisTurn = true;       // upgrades that only count on a reaction
+        _lanes.Clear(); u.X = x; u.Y = y; u.Reacting = true;       // upgrades that only count on a reaction
         int aim = mod + Upgrades.Sum(u, Stat.ReactAim);
         foreach (var (e, way) in _approach)
         {
@@ -73,7 +73,7 @@ public partial class Game
                 break;
             }
         }
-        u.X = ox; u.Y = oy; u.ReactedThisTurn = react;
+        u.X = ox; u.Y = oy; u.Reacting = react;
         if (_lanes.Count == 0) return 0;
         shots = Math.Min(shots, u.Ammo);
         if (shots > 1) return BotWatch * _lanes.Select(l => l.p * l.s).OrderByDescending(v => v).Take(shots).Sum();

@@ -9,7 +9,8 @@ public partial class Game
     /// Part of MARCHTEST, by six soldiers. (p) One of them cannot go: the others do, and the order says who stays and why; SIGHTLINE_MARCHPART=0 fails.
     /// (q) One order over several floors: nobody is more than a landing ahead of half the squad, and it takes no more turns; SIGHTLINE_MARCHLANDING=0 fails.
     /// (r) A task in reach of one, and MARCH ON: they can still do it afterwards; SIGHTLINE_MARCHLEAVES=0 fails.
-    /// Many seeds: SIGHTLINE_MARCHSEEDS=<n> and SIGHTLINE_MARCHLEG=<p|q|r>, from SIGHTLINE_MARCHFROM on.
+    /// (s) Whoever is set aside at a task and blocks the ladder is named at the first MARCH ON, not turns later; SIGHTLINE_MARCHATONCE=0 fails.
+    /// Many seeds: SIGHTLINE_MARCHSEEDS=<n> and SIGHTLINE_MARCHLEG=<p|q|r|s>, from SIGHTLINE_MARCHFROM on.
     static (List<string> bad, string sum) MarchPartTest(int wide, Action<Game> Alone, Func<Game, (int x, int y), bool> Send, Action<Game, Action<Game>> Settle, Action<Game> Look)
     {
         var bad = new List<string>(); string sum = ""; int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFROM"), out int from); string pick = Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG"); bool Leg(string l) => pick == null || pick == l;
@@ -124,6 +125,32 @@ public partial class Game
             }
             sum += $"; (r) {told} told of a task in reach, {later} of them before anybody walked: {shut} could no longer do it{(wide > 0 ? log : "")}";
             if (told < 8) bad.Add($"(r) vacuous: {told}"); if (shut > 0) bad.Add($"(r) {shut} of {told} were told of a task in reach and could not do it after MARCH ON;{log}");
+        }
+        if (Leg("s"))
+        {
+            int cases = 0, late = 0, never = 0, twice = 0; string log = "";
+            for (int seed = from; seed < from + (wide > 0 ? wide : 16); seed++)
+            {
+                var g = Six(seed, 4 + seed % 2, Objective.Hack); var sq = g.MarchSquad; if (sq.Count != 6) continue; var r = new Random(seed); int up = 1 + seed % 2; var to = Goal(g, r, up, 1, 9999); if (to.x < 0) continue;
+                // where the first one's way leaves the floor under it: one of them stands there, the others behind on the way
+                g.SquadPicked = true; var way = g.Leg(sq[0], to, null, g.Known(), g.Dangers(g.Known(), goal: to), new HashSet<Unit>(g.Players)); g.SquadPicked = false; if (way == null) continue;
+                int at = Enumerable.Range(0, way.Path.Count - 1).LastOrDefault(i => g.Grid.FloorAt(way.Path[i].x) != g.Grid.FloorAt(way.Path[i + 1].x), -1); if (at < 0) continue; var foot = way.Path[at]; int f = g.Grid.FloorAt(foot.x); var by = sq[3];
+                var c = g.Grid.CostMap(foot.x, foot.y, null, out _, 200, toward: true); var back = Tiles(g, f).Where(t => t != foot && c[t.x, t.y] is > 8 and < 40 && g.UnitAt(t.x, t.y) == null).OrderBy(t => c[t.x, t.y]).Take(5).ToList(); if (back.Count < 5) continue;
+                Put(g, by, foot); foreach (var (u, t) in sq.Where(u => u != by).Zip(back)) Put(g, u, t); Look(g); Settle(g, null);
+                (int x, int y) old = g.Terminal; g.Terminal = (-1, -1); bool sent = Send(g, to); if (!sent || !g._orders.ContainsKey(by)) continue;
+                g.Terminal = Tiles(g, f).Where(t => t != foot && g.Grid.Near(foot.x, foot.y, t.x, t.y, 1) && g.UnitAt(t.x, t.y) == null).DefaultIfEmpty((-1, -1)).First(); if (g.Terminal.x < 0) continue;
+                // with them gone, would the others go the same way? else nobody is in the way
+                var none = new HashSet<Unit>(g.Players); var but = new HashSet<Unit>(g.Players.Where(p => p != by)); g.SquadPicked = true; bool blocks = sq.Any(u => u != by && g.Leg(u, to, null, g.Known(), g.Dangers(g.Known()), none) is { } a && (g.Leg(u, to, null, g.Known(), g.Dangers(g.Known()), but) is not { } b || b.Cost > a.Cost + Detour)); g.SquadPicked = false; if (!blocks) continue;
+                int begun = g._turnCount, presses = 0, said = -1, more = 0; string notes = "";
+                for (; presses < 14 && g._turnCount < begun + 6 && g.Phase == Phase.PlayerTurn && g._orders.Count > 0;)
+                {
+                    int t = g._turnCount; Press(g); Settle(g, null); presses++; notes += $" | t{g._turnCount - begun} {g.MarchNote}"; if (g.MarchNote?.Contains($"{by.Name} IS IN THE WAY OF") == true || g.MarchNote?.Contains($"{by.Name}, WHO IS IN THE WAY OF") == true) { if (said < 0) said = t - begun; else if (t - begun == said) more++; if (said >= 0 && t - begun > said) break; }
+                    else if (g._turnCount == t && !g.MarchWaits) { g.EndPlayerTurn(); Settle(g, null); }
+                }
+                if (by.X != foot.x || by.Y != foot.y) continue; cases++; if (said < 0) never++; else if (said > 0) late++; if (more > 1) twice++; log += $"\n     {seed}: said {said}, {by.Name} at {foot}{notes}";
+            }
+            sum += $"; (s) {cases} times whoever is at a task blocks the way up: said {late} times a turn or more late, {never} never{(wide > 0 ? log : "")}";
+            if (cases < 4) bad.Add($"(s) vacuous: {cases}"); if (late + never + twice > 0) bad.Add($"(s) {late} of {cases} late, {never} never, {twice} asked again and again;{log}");
         }
         return (bad, sum);
     }

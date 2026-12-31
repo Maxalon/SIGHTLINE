@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Raylib_cs;
 
@@ -538,6 +539,9 @@ public static partial class View3D
         return l;
     }
 
+    /// The flight was sold as "and its kind": its marks say it in words, for the glyph is some ten pixels on a board seen whole.
+    static string ScoutLabel(string cls) => (cls == "ELITE" ? "BOSS" : Codex.NameFor(cls)).ToUpperInvariant();
+    public static List<string> ScoutLabels() => _seen.Values.Where(s => s.Turn < 0).Select(s => ScoutLabel(s.Cls)).ToList();
     static void DrawLastSeen(Grid g, Camera3D cam)
     {
         foreach (var (u, s) in _seen)
@@ -552,7 +556,7 @@ public static partial class View3D
             var c = ToScreen(w, cam);
             Renderer.DrawClassGlyph(s.Turn < 0 || s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
             int ago = Math.Max(0, Vision.Stamp - s.Turn);
-            string label = s.Turn < 0 ? "SCOUTED" : ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
+            string label = s.Turn < 0 ? ScoutLabel(s.Cls) : ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
             float half = PixelsPerUnit(cam) * 0.31f; var size = PillSize(label);
             AskPill(Say.Memory, null, label, ink, true, false, null, 0, new Vector2(c.X, c.Y + half), new Vector2(c.X, c.Y - half - size.Y), new Vector2(c.X + half * 1.5f + size.X * 0.5f, c.Y - size.Y * 0.5f), new Vector2(c.X - half * 1.5f - size.X * 0.5f, c.Y - size.Y * 0.5f));
         }

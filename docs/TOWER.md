@@ -133,7 +133,8 @@ What came out of looking at the shots:
 - **Last-seen marks** of other floors are only in the section. On the board they floated in the slabs.
 - **The first frame** shows the whole building and the squad from the street. When the last soldier is inside, the camera glides once
   to the floor, unless the player has moved it. `C` frames the floor again. Both frames lie between the roster and the section.
-- **The task on another floor** has a dashed mast with a small arrow up or down and no ring: the ring lay on the floor in view, where the task is not.
+- **The task on another floor** has a dashed mast with a small arrow up or down and no ring: the ring lay on the floor in view, where the task is not. A caged captive has one too. A click on it is an order to that place;
+  only where the soldier in hand can go to the ground behind it does the ground take the click, and the flag is seen through (`SIGHTLINE_GHOSTCLICK=0`, ARRIVALTEST). A flag on the floor in view takes no click.
 - During the enemy turn the view goes to the floor of the hostile that acts, if it is shown.
 
 Everything in the section that is a hostile asks `Vision.Shows` first.
@@ -862,6 +863,8 @@ Whoever stands under a strike may walk out over the marked tiles and never stops
 
 **It pauses, and keeps its orders, for** a task or pickup in one soldier's reach and for a way much longer than it looked. Whoever stands at the task is taken out and selected; the others still close up as far as this turn
 allows; MARCH ON takes the others, and none of them ends up where the one at the task could no longer reach it (`SIGHTLINE_MARCHLEAVES=0`, leg r). A relay that is cut, or burns only later, is no task. Behind a squadmate at a ladder nobody stops: they wait for their turn at it. A stop that remains says what to do: "KRESS IS IN THE WAY OF VEGA. MOVE KRESS FIRST", "NO WAY ON FOR VEGA. SEND THEM ANOTHER WAY".
+Whoever was taken out at a task is out of the plan, so for a while the others only queued up behind them and the word about the way came turns later or never: of 16 towers 6 had it, 3 were told 2 to 5 turns late and 3 not at all. Now the same pause says both, in the turn it happens:
+"RELAY IN REACH OF KRESS, WHO IS IN THE WAY OF VEGA. MOVE KRESS FIRST" (`SIGHTLINE_MARCHATONCE=0`, leg s).
 
 **The key after a stop.** Enter means END TURN again once a march is over. The first press then says how many can still act and asks; a second one within 0.8 seconds of the stop does nothing. After a pause the button still reads MARCH ON.
 

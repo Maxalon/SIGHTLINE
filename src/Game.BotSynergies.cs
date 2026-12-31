@@ -126,9 +126,9 @@ public partial class Game
         const float flat = 1.6f;
         if (!BotSynergy || !VerbSearch || !Synergy.Live) return flat;
         bool volley = HasBoon(UpIds.Volley) && _volleys < VolleyCap;
-        bool react = u.ReactedThisTurn; int ox = u.X, oy = u.Y;
-        u.ReactedThisTurn = true; int aim = Upgrades.Sum(u, Stat.ReactAim);
-        if (!volley && aim == 0) { u.ReactedThisTurn = react; return flat; }
+        bool react = u.Reacting; int ox = u.X, oy = u.Y;
+        u.Reacting = true; int aim = Upgrades.Sum(u, Stat.ReactAim);
+        if (!volley && aim == 0) { u.Reacting = react; return flat; }
         u.X = x; u.Y = y;
         float plain = WatchLane(u, x, y, 1, -10), v = WatchLane(u, x, y, 1, -10 + aim);
         if (volley && plain > 0)
@@ -137,13 +137,13 @@ public partial class Game
             foreach (var p in Players)
             {
                 if (p == u || !p.Alive || p.Downed || p.IsVip || p.Ammo <= 0) continue;
-                bool was = p.ReactedThisTurn; p.ReactedThisTurn = true;
+                bool was = p.Reacting; p.Reacting = true;
                 best = MathF.Max(best, WatchLane(p, p.X, p.Y, 1, 0));
-                p.ReactedThisTurn = was;
+                p.Reacting = was;
             }
             v += best;
         }
-        u.X = ox; u.Y = oy; u.ReactedThisTurn = react;
+        u.X = ox; u.Y = oy; u.Reacting = react;
         return plain > 0 ? flat * Util.Clamp(v / plain, 1f, 2.5f) : flat;
     }
 

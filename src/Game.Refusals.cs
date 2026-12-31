@@ -133,9 +133,9 @@ public partial class Game
     }
 
     /// The same, said over the soldier's head.
-    void SayNo(string why)
+    public void SayNo(string why)
     {
         if (why == null || Selected == null) return;
-        LastRefusal = why; Fx.PopText(Selected.Pos + new Vector2(0, -34), why, Pal.Accent, 18f);
+        LastRefusal = why; Fx.PopText(Selected.Pos + new Vector2(0, -34), why, Pal.Accent, 18f, outcome: true);      // the answer to a key: a flag or a name there gives way
     }
 }

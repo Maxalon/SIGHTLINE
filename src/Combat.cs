@@ -516,14 +516,6 @@ public static class Combat
         return d.ShieldDy != 0 && Util.Sign(dy) == d.ShieldDy;
     }
 
-    /// True if this shot is an overwatch REACTION. Game's OnUnitEnteredTile sets
-    /// ReactedThisTurn=true on the watcher immediately before calling Combat.Resolve for the
-    /// reaction shot (and an overwatch unit has 0 actions left, so it can't also take a normal
-    /// aimed shot that turn). So ReactedThisTurn==true uniquely flags the reaction shot here —
-    /// it's never set for the hovered-aim preview of a selected, still-acting soldier. Guardian
-    /// keys its overwatch-only bonuses off this without needing a Game.cs edit.
-    static bool IsOverwatchReaction(Unit a) => a.ReactedThisTurn;
-
     /// INCOMING-DAMAGE REDUCTION — the ONE source of truth for every incoming-hit path: Resolve's
     /// hit + graze branches AND the grenade blast in Anim (which all call this with the defender).
     /// Despite the historical name (kept stable because Anim.cs calls it), this folds in EVERY
@@ -1181,7 +1173,7 @@ public static class Combat
             if (HardenedReduce(hardD, 1, true) < 1) fails.Add("hardenedFloor");
         }
 
-        // GUARDIAN: an overwatch REACTION shot (flagged by ReactedThisTurn) ignores the -10 reaction
+        // GUARDIAN: an overwatch REACTION shot (flagged by Reacting) ignores the -10 reaction
         // penalty (Resolve) and crits hard (ComputeOdds); a normal (non-reaction) shot gets neither.
         {
             var gG2 = new Grid();
@@ -1190,13 +1182,13 @@ public static class Combat
             var foe = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Enemy, X = 7, Y = 5, Hp = 10, MaxHp = 10 };
 
             // Not reacting: Guardian is inert (it's an overwatch-only perk).
-            grd.ReactedThisTurn = false;
+            grd.Reacting = false;
             int restingCrit = ComputeOdds(gG2, grd, foe).CritChance;
             if (restingCrit != ComputeOdds(gG2, new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5 }, foe).CritChance)
                 fails.Add("guardianRestingInert");
 
             // Reacting: the crit bonus shows in the odds...
-            grd.ReactedThisTurn = true;
+            grd.Reacting = true;
             int reactCrit = ComputeOdds(gG2, grd, foe).CritChance;
             if (reactCrit != Util.Clamp(restingCrit + Unit.GuardianReactCrit, 0, 100)) fails.Add("guardianReactCrit");
 
@@ -1207,7 +1199,7 @@ public static class Combat
             var refU = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5 };
             for (int i = 0; i < N; i++)
             {
-                grd.ReactedThisTurn = true; grd.ConsecutiveMisses = 0; foe.Hp = 10;
+                grd.Reacting = true; grd.ConsecutiveMisses = 0; foe.Hp = 10;
                 if (Resolve(gG2, grd, foe, aimMod: -10).Hit) gHits++;        // Guardian reaction (penalty cancelled)
                 refU.ConsecutiveMisses = 0; foe.Hp = 10;
                 if (Resolve(gG2, refU, foe, aimMod: 0).Hit) refHits++;        // baseline with no penalty
@@ -1216,7 +1208,7 @@ public static class Combat
             // negates the -10. Allow a 5-point band at N=4000.
             float gPct = gHits * 100f / N, refPct = refHits * 100f / N;
             if (Math.Abs(gPct - refPct) > 5f) fails.Add($"guardianPenaltyCancel(g={gPct:F1},ref={refPct:F1})");
-            grd.ReactedThisTurn = false;
+            grd.Reacting = false;
         }
 
         // KEPT CRIT PERK (First Strike, enum member GiantSlayer): a pure ComputeOdds read that fires
@@ -1659,11 +1651,11 @@ public static class Combat
         {
             var gS = new Grid();
             var foeS = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Enemy, X = 7, Y = 5, Hp = 10, MaxHp = 10 };
-            var baseSh = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5, ReactedThisTurn = true };
-            var sentinel = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5, ReactedThisTurn = true, Spec = Spec.Sentinel };
-            var guardian = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5, ReactedThisTurn = true };
+            var baseSh = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5, Reacting = true };
+            var sentinel = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5, Reacting = true, Spec = Spec.Sentinel };
+            var guardian = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5, Reacting = true };
             guardian.Perks.Add(Perk.Guardian);
-            var both = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5, ReactedThisTurn = true, Spec = Spec.Sentinel };
+            var both = new Unit { Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Team = Team.Player, X = 3, Y = 5, Reacting = true, Spec = Spec.Sentinel };
             both.Perks.Add(Perk.Guardian);
             int baseCrit = ComputeOdds(gS, baseSh, foeS).CritChance;
             int sentCrit = ComputeOdds(gS, sentinel, foeS).CritChance;

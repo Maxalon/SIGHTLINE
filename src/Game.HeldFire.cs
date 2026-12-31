@@ -10,7 +10,7 @@ public partial class Game
 
     void NoteHeldFire(Unit w, Unit mover)
     {
-        if (AutoPlay || w.Team != Team.Player || Phase != Phase.EnemyTurn || !SquadSeesTile(mover.X, mover.Y)) return;
+        if (AutoPlay || w.Team != Team.Player || Phase != Phase.EnemyTurn || !Spotted(mover)) return;
         var (near, why) = Util.TileDist(w.X, w.Y, mover.X, mover.Y) > w.Weapon.MaxRange ? (1, "out of range")
             : !Grid.CanSee(w.X, w.Y, mover.X, mover.Y) ? (0, "no line")
             : w.OwFocused && !InOwCone(w, mover.X, mover.Y) ? (2, "outside the lane")
