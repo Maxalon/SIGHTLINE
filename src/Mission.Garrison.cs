@@ -78,7 +78,9 @@ public static partial class Mission
     /// fight brought the rest, they died there, and the task and the walk out were done on an empty board. So the second pod waits at the EVAC instead:
     /// nobody is added, it does not come to a noise nor to a call, and it stands where the squad has to go last. The first mission in which it does; 0: never.
     /// Not in a RESCUE: the captive was always reached there, and a held way out only killed them on it (28 lost captives became 52 in 400 campaigns).
-    /// Nor in a SABOTAGE: three charges to set still ended with the field cleared first (96% to 85%), for a slower walk in.
+    /// Nor in a SABOTAGE: three charges to set still ended with the field cleared first (96% to 85%), for a slower walk in. Tried again with two charges of three,
+    /// a lone group that divides, and a charge that shocks whoever is within 6 tiles: undone or over at once 69% to 20%, but +0.36 quiet turns a mission (0.3 allowed),
+    /// and fewer charges with a hostile near (41% to 19%), because whoever waits at the EVAC is missing at the machines. The machines need the bodies: SIGHTLINE_KILLTELE's KSAB line.
     public static int WayHeld = 4;
     /// ... and with only two pods the quickest of the bigger one walks the ground before the task alone, so that the way there is not empty instead.
     public static bool WayWalker = true;
