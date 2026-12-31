@@ -112,7 +112,8 @@ public partial class Game
                     var to = Far(g, 55, 90); if (to.x < 0 || !Send(g, to, all)) continue; Enter(g); if (g._orders.Count == 0) continue;
                     tried++; g._marchNote = null; happens(g); var was = g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)).ToList(); var spent = g.Players.Sum(p => p.ActionsLeft);
                     if (g._orders.Count > 0) { g.MarchWatch(); if (g._orders.Count > 0) { g._anims.Clear(); g._tickTurn = -1; g._walking = true; g.MarchTick(); } }
-                    if (g._orders.Count > 0) Fail($"(b) {name}, seed{seed}: it marches on"); else if (g._marchNote?.Contains(say) != true) Fail($"(b) {name}, seed{seed}: it says '{g._marchNote}'"); else stops++;
+                    bool some = MarchPart && g._marchNote is { } told && told.Contains(" STAY") && told.Contains(say);      // it waits, says who stays, and only the others can go on
+                    if (g._orders.Count > 0 && !some) Fail($"(b) {name}, seed{seed}: it marches on"); else if (g._marchNote?.Contains(say) != true) Fail($"(b) {name}, seed{seed}: it says '{g._marchNote}'"); else stops++;
                     if (!was.SequenceEqual(g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)))) Fail($"(b) {name}, seed{seed}: somebody took another step");
                 }
                 if (tried == 0) Fail($"(b) {name}: never tried");
@@ -185,12 +186,14 @@ public partial class Game
                 if (!g.MarchWaits) Fail($"(b) a pickup, seed{seed}: END TURN ends the turn instead of marching on"); Press(g); Settle(g); if (!g.OnMarch(who) && g._turnCount == t && g._orders.Count > 0) Fail($"(b) a pickup, seed{seed}: marched on without {who.Name}"); stops++;
             }
             Stop("fire all round", "FIRE ON THE WAY", g => { foreach (var u in g.MarchSquad) for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++) if (g.Grid.InBounds(x, y) && (x, y) != (u.X, u.Y)) g.Grid.Fire[x, y] = 3; });
+            bool wasPart = MarchPart; MarchPart = false;           // with it whoever stands under shells walks out from under them: leg (p) in MarchPartTest
             Stop("shells on the way", "ARTILLERY ON THE WAY", g =>
             {
                 var u = g.MarchSquad[0]; int i = 0;
                 foreach (var e in g.Enemies.Take(8)) { e.Alive = true; e.Hp = 3; e.Alert = AlertLevel.Unaware; Hide(g, e); }
                 foreach (var p in g.MarchSquad) if (i < g.Enemies.Count) { var e = g.Enemies[i++]; e.HasSiege = true; e.ChargeTurns = 1; (e.ChargeX, e.ChargeY) = (p.X, p.Y); }
             });
+            MarchPart = wasPart;
             Stop("sealed in", "NO WAY ON", g => { foreach (var u in g.MarchSquad) for (int x = u.X - 1; x <= u.X + 1; x++) for (int y = u.Y - 1; y <= u.Y + 1; y++) if (g.Grid.InBounds(x, y) && !g.Players.Any(p => p.X == x && p.Y == y)) g.Grid.Tiles[x, y] = TileType.HighCover; Look(g); });
             for (int seed = 0; seed < 5; seed++)
             {   // longer than it looked: a pause, before another step; the orders stand and the same key goes on
@@ -475,7 +478,8 @@ public partial class Game
             if (queued > 50 && wideSeeds == 0) Fail($"(f) {queued} turns for {floorsUp} floors: they queue at the stairs");
             if (apart > 20) Fail($"(f) a turn ended with one of them {apart} tiles in front of the last");
 
-            if (onlySeed > 0) goto Out; if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is not ("f" or "o")) { queue += MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; } if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "o") { queue += MarchSplitTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; }
+            if (onlySeed > 0) goto Out; if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is not ("f" or "o" or "p" or "q" or "r")) { queue += MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; } if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "o") { queue += MarchSplitTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; }
+            if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "p" or "q" or "r") { var wideParts = MarchPartTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += wideParts.sum; foreach (var t in wideParts.bad) Fail(t); }
             if (wideSeeds > 0) goto Out;
             // ── (h) into the dark those made for close range walk in front, however near the sharpshooter stands; on scanned ground whoever stands nearest.
             foreach (var (dark, rule, hurt) in new[] { (true, true, false), (true, false, false), (false, true, false), (true, true, true) })
@@ -502,6 +506,7 @@ public partial class Game
                 View3D.LookAt(1); cam = g.Cam3D; b = View3D.MarkerAt(g.Grid, u, cam); if (b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != u) Fail($"(e) a soldier on the floor in view cannot be pointed at: away {b.Away}, {View3D.OtherFloor(g, u)}");
             }
 
+            var part = MarchPartTest(0, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += part.sum; foreach (var t in part.bad) Fail(t);
             var split = MarchSplitTest(0, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += split.sum; foreach (var t in split.bad) Fail(t);
             var (stairs, told2) = MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += told2; foreach (var t in stairs) Fail(t);
             foreach (var t in MarchTellsTest(Stage, g => Alone(g), (g, to) => Send(g, to), (g, to) => Send(g, to, false), Bare, g => Settle(g), Look)) Fail(t);

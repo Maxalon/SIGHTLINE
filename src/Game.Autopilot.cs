@@ -161,7 +161,8 @@ public partial class Game
         // only), one soldier at a time, and hard-bounded by the cache's own expiry clock, so it
         // can never stall a match. This is how the flywheel models the pickup at all (ACTION MIX
         // "INTEL"); without it the smoke AI would only ever collect by accident.
-        if (CachePresent && u.ActionsLeft > 0 && !u.IsVip)
+        // The last mission's box does not expire: only for who has thrown the last grenade, and not for ever.
+        if (CachePresent && u.ActionsLeft > 0 && !u.IsVip && (!CacheIsSupplies || u.Grenades == 0 && _turnCount <= 12))
         {
             float dCache = Util.TileDist(u.X, u.Y, CacheX, CacheY);
             bool nearest = !Players.Any(p => p.Alive && !p.IsVip && p != u
@@ -2316,6 +2317,7 @@ public partial class Game
     //   hash            — deal the branch from Util.Hash3(MapSeed, 13, mission), the same
     //                     zero-draw hashing FUL-9 uses for the objective plan. It takes NO draws
     //                     from Util.Rng, so a CRN slot pair still replays identically under it.
+    //   noevent         — `first`, but round every EVENT there is a way round. `first` takes every one it can: together they say what an event is worth.
     // Strict parse (the SIGHTLINE_OBJ precedent): a typo runs the DEFAULT with a loud warning,
     // never a silently different route that walks into a DEVLOG as a baseline.
     public static readonly string RoutePolicy = ParseRoutePolicy();
@@ -2323,7 +2325,7 @@ public partial class Game
     {
         string v = Environment.GetEnvironmentVariable("SIGHTLINE_ROUTE");
         if (string.IsNullOrEmpty(v) || v == "first") return "first";
-        if (v == "hash") return "hash";
+        if (v is "hash" or "noevent") return v;
         Console.WriteLine($"ROUTE: unknown SIGHTLINE_ROUTE '{v}' — routing 'first'");
         return "first";
     }
@@ -2335,6 +2337,7 @@ public partial class Game
         if (nn == null || nn.Count == 0) return null;
         if ((policy ?? RoutePolicy) == "hash")
             return nn[(int)(Util.Hash3(mapSeed, 13, mission) % (uint)nn.Count)];
+        if ((policy ?? RoutePolicy) == "noevent") return nn.FirstOrDefault(x => x.Kind != NodeKind.Event) ?? nn[0];
         var ev = nn.FirstOrDefault(x => x.Kind == NodeKind.Event);
         return ev ?? nn[0];
     }

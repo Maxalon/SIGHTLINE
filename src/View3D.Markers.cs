@@ -471,7 +471,7 @@ public static partial class View3D
         if (g.HasHvt && u == g.Hvt) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
         if (g.Secondary == SecondaryKind.Bounty && u == g.BountyTarget) AskOver(Say.Urgent, u, b, "BONUS", Pal.VipGold);
         if (g.HasLoot && u == g.Carrier) AskOver(Say.Urgent, u, b, "DRIVE", Pal.VipGold);
-        if (u.IsVip) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? Pointed(u) ? g.CageWord : g.AssetLoud && g.SquadConcealed ? "CAPTIVE: FREEING IS LOUD" : "CAPTIVE" : g.VipWaits ? "WAITS HERE" : u.Name == "CAPTIVE" ? Game.LeashHold ? "FOLLOWS" : "FREED" : "VIP", Pal.VipGold);
+        if (u.IsVip) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? Pointed(u) && !g.SquadPicked ? g.CageWord : g.AssetLoud && g.SquadConcealed ? "CAPTIVE: FREEING IS LOUD" : "CAPTIVE" : g.VipWaits ? "WAITS HERE" : u.Name == "CAPTIVE" ? Game.LeashHold ? "FOLLOWS" : "FREED" : "VIP", Pal.VipGold);
     }
 
     static string DoingTag(Game g, Unit u) =>
@@ -507,12 +507,15 @@ public static partial class View3D
     /// a soldier looks at that tile and finds nobody there.
     struct Sighting { public int X, Y, Turn; public string Cls; public AlertLevel Alert; }
     static readonly Dictionary<Unit, Sighting> _seen = new();
+    /// A scout flight was bought for this mission: every hostile gets its mark as the squad lands (src/Support.cs). Turn -1 says where a mark is from.
+    public static bool Scout;
     static byte[,] _seenFor;             // the scan these belong to; a new mission starts a new one
 
     public static void TrackSightings(List<Unit> hostiles)
     {
         if (!Vision.Enabled || Vision.Tile != _seenFor) { _seen.Clear(); _seenFor = Vision.Tile; }
         if (!Vision.Enabled) return;
+        if (Scout) { Scout = false; foreach (var e in hostiles) if (e.Alive) _seen[e] = new Sighting { X = e.X, Y = e.Y, Turn = -1, Cls = e.Cls, Alert = e.Alert }; }
         foreach (var e in hostiles)
         {
             if (!Vision.Shows(e)) continue;
@@ -547,9 +550,9 @@ public static partial class View3D
             Disc(Map, 4, 0.44f, Fade(Pal.Bg, 0.80f));                       // a dark seat: off the lines of the floor and the walls
             Band(Map, 4, 0.40f - 2.2f * px, 0.40f, 0.9f * px, ink, dash: true);
             var c = ToScreen(w, cam);
-            Renderer.DrawClassGlyph(s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
+            Renderer.DrawClassGlyph(s.Turn < 0 || s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
             int ago = Math.Max(0, Vision.Stamp - s.Turn);
-            string label = ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
+            string label = s.Turn < 0 ? "SCOUTED" : ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
             float half = PixelsPerUnit(cam) * 0.31f; var size = PillSize(label);
             AskPill(Say.Memory, null, label, ink, true, false, null, 0, new Vector2(c.X, c.Y + half), new Vector2(c.X, c.Y - half - size.Y), new Vector2(c.X + half * 1.5f + size.X * 0.5f, c.Y - size.Y * 0.5f), new Vector2(c.X - half * 1.5f - size.X * 0.5f, c.Y - size.Y * 0.5f));
         }

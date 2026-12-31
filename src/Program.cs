@@ -288,6 +288,7 @@ public static class Program
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOPTELE") == "1") ShopTele.On = true;          // src/ShopTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FORKTELE") == "1") ForkTele.On = true;          // src/ForkTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ARMORTELE") == "1") ArmorTele.On = true;        // src/ArmorTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSTELE") == "1") BossTele.On = true;          // src/BossTele.cs
@@ -419,6 +420,11 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLOSE") == "0") Game.MarchClose = false;
         // SIGHTLINE_MARCHCALM=0: every step of a hostile who knows nothing stops the march again, however far off.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCALM") == "0") Game.MarchCalm = false;
+        // SIGHTLINE_MARCHPART=0: one soldier without a safe way, or under a strike, refuses the march of all. SIGHTLINE_MARCHLANDING=0: over several floors the foremost
+        // runs on two floors ahead of the others. SIGHTLINE_MARCHLEAVES=0: MARCH ON may walk the others into the way of the one who has a task in reach.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPART") == "0") Game.MarchPart = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLANDING") == "0") Game.MarchLanding = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEAVES") == "0") Game.MarchLeaves = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
@@ -857,6 +863,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_VAULTS") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 3);
         // SIGHTLINE_TASKPAY=0 : new campaigns pay +8 for a PITCHED node and nothing for any other task (Run.MapRule 4, src/Run.MapRule.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TASKPAY") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 4);
+        // SIGHTLINE_SUPPORT=0 : no support for one mission in the last two shops, and the finale's cache is intel (src/Support.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SUPPORT") == "0") Game.SupportOn = false;
         // SIGHTLINE_SUPPLYGIFT=0 : a SUPPLY heal nobody needs is worth nothing, instead of a free re-roll in the shop (Run.SupplyGift).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SUPPLYGIFT") == "0") Run.SupplyGift = false;
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK
@@ -3274,6 +3282,7 @@ public static class Program
             ("SIGHTLINE_VERBTEST", Game.VerbSelfTest),
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
+            ("SIGHTLINE_SUPPORTTEST", Game.SupportSelfTest),
             ("SIGHTLINE_TOLDTEST", Game.ToldSelfTest),
             ("SIGHTLINE_ACCESSTEST", () => { LoadGameFonts(); return Game.AccessSelfTest(); }),
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),

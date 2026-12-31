@@ -51,6 +51,7 @@ public partial class Game
     ///   underlog underbar   after foes, from frame 720: one of them lies under the log or the action bar, and the second soldier is picked
     ///   pickoff    from frame 720: the second soldier, off the picture, is picked      shotoff darkshot   from frame 720: a hostile off the picture shoots; darkshot: one nobody sees    darkleft: two of them, the one they hit has walked on and is locked on    contact   the march has stopped for one off the picture
     ///   waitfor    from frame 720: WHOLE SQUAD held back by one without actions    toward   a STEAL: the pointer beside the drive, both actions away
+    ///   cannot cannotset   from frame 720: WHOLE SQUAD pointed somewhere, one soldier ringed by fire and one bleeding; cannotset: and ordered there
     ///   usedup     a sharpshooter's bar with everything spent       drillend   the TRAINING OP won with one soldier dead
     ///   homeward cleared   a STEAL with the drive in hand and everybody shot: the one who comes after it lands; cleared: and is shot (from frame 720)
     public void DebugStage(string spec)
@@ -264,6 +265,10 @@ public partial class Game
             case "waitfor":    // from frame 720: WHOLE SQUAD sent on, the rearmost without an action left, and END TURN pressed
                 foreach (var e in Enemies.Skip(1)) e.Alive = false; BriefLines = null; SquadConcealed = false; StageWalk((c.X + 8, c.Y), 0); StagePut(squad[^1], c.X, c.Y); View3D.Observe(this);
                 _stageLate = () => { squad[^1].ActionsLeft = 0; PickSquad(); var t = StageNear((c.X + 24, c.Y), 0, 1, Grid.CostMap(c.X, c.Y, null, out _, 99999))[0]; MarchClick(t.x, t.y); _walkEnd = -9; RequestEndTurn(); }; break;
+            case "cannot": case "cannotset":       // from frame 720: WHOLE SQUAD picked and the pointer some turns off, one soldier in a ring of fire, one bleeding; cannotset: and the order is given
+                foreach (var e in Enemies) if (e != (Hvt ?? Enemies[0])) e.Alive = false; BriefLines = null; SquadConcealed = false; squad[2].AddStatus(StatusKind.Bleed, 9);
+                for (int x = squad[1].X - 1; x <= squad[1].X + 1; x++) for (int y = squad[1].Y - 1; y <= squad[1].Y + 1; y++) if (Grid.InBounds(x, y) && Grid.IsFloor(x, y) && UnitAt(x, y) == null) Grid.Fire[x, y] = 9;
+                View3D.Observe(this); _stageLate = () => { PickSquad(); var t = StageNear((c.X + 10, c.Y), 0, 4, Grid.CostMap(c.X, c.Y, null, out _, 99999)).First(t => PlanMarch(MarchSquad, t, null, true).No == null); if (s == "cannotset") MarchClick(t.x, t.y); else _stageTile = t; }; break;
             case "toward":     // a STEAL: the pointer beside the drive, both actions away
             {
                 foreach (var e in Enemies.Skip(1)) e.Alive = false; BriefLines = null; SquadConcealed = false; StageWalk(LootTile, 3); Selected = squad[0]; map = Grid.CostMap(LootTile.x, LootTile.y, null, out _, 99999);

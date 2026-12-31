@@ -390,6 +390,7 @@ public partial class Game
         // (3) COUNTER-PREP: a situational extra slot, only when a faction is actually telegraphed
         // next (otherwise it's a dead, greyed row). It's an ADD-ON, not a slate slot it could crowd out.
         if (PrepFactionOffered != Faction.None) offer.Add(PrepItem);
+        DealSupport(offer);
 
         _shopOfferCache = offer; _shopSlots = new(offer);
     }
@@ -448,18 +449,20 @@ public partial class Game
     // routes ShopName[i]/ShopDesc[i]/ShopCost[i] through these so the prep row reads correctly.
     public string ShopNameAt(int item)
     {
+        if (item is ScoutItem or LoadsItem) return SupportName(item);
         if (IsPrepItem(item)) return "COUNTER-PREP: " + Run.FactionName(PrepFactionOffered);
         if (GearOf(item) is var id && id != UpId.None) return (Upgrades.Of(id).Kind == UpKind.Mod ? "WPN: " : "") + Upgrades.Of(id).Name;
         return (item >= 0 && item < ShopName.Length) ? ShopName[item] : "";
     }
     public string ShopDescAt(int item)
     {
+        if (item is ScoutItem or LoadsItem) return SupportDesc(item);
         if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered, _run.NextNodes().Count(n => n.Faction == PrepFactionOffered), _run.NextNodes().Count);
         if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
         if (Gear.Slots && item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
     }
-    public int ShopCostAt(int item) => GearOf(item) is var id && id != UpId.None ? Upgrades.Of(id).Cost
+    public int ShopCostAt(int item) => item is ScoutItem or LoadsItem ? SupportCost : GearOf(item) is var id && id != UpId.None ? Upgrades.Of(id).Cost
         : (item >= 0 && item < ShopCost.Length) ? ShopCost[item] : 0;
 
     // The faction the COUNTER-PREP item targets this barracks (the upcoming reachable threat). None
@@ -1938,6 +1941,8 @@ public partial class Game
         // exactly as before; this is the whole seam, and ResetModeState clears it at every mode entry.
         Faction missionFac = Mode == GameMode.Skirmish ? ModeFaction : (_run.CurrentNode?.Faction ?? Faction.None);
         Combat.BeginMission(_run.ActiveBoons, missionFac, _run.PrepFaction);
+        int support = _run.Support; _run.Support = NoSupport;      // the same: one mission, and owed to a CONTINUE
+        View3D.Scout = support == Scouted; Upgrades.Spare = support == SpareLoads ? 1 : 0;
         Faction boughtPrep = _run.PrepFaction;   // still owed to a CONTINUE of this mission (saved below)
         _run.PrepFaction = Faction.None;   // counter-prep is one mission only — consume it
         Stats.ClearLog();   // fresh combat-log ledger each mission
@@ -2425,9 +2430,9 @@ public partial class Game
         if (!NoPersist && Mode == GameMode.Campaign && !_resuming)
         {
             CommitPendingSalvage();
-            _run.PrepFaction = boughtPrep;
+            _run.PrepFaction = boughtPrep; _run.Support = support;
             SaveGame.Save(_run);
-            _run.PrepFaction = Faction.None;
+            _run.PrepFaction = Faction.None; _run.Support = NoSupport;
             Util.Reseed(0);   // the board is built: the fight rolls on an unseeded stream
         }
 
@@ -2839,6 +2844,7 @@ public partial class Game
                 _run.Report.Insert(0, $"Recovered {gained} intel{(survivors > 0 ? $"  (+{survivors} ALIVE)" : "")}{heatNote}  (total {_run.Intel})");
             }
             if (failed == null) _run.Report.Insert(0, WhyOver());
+            Upgrades.Spare = 0;
             StakesTele.BarracksOpens(_run, failed != null, _missionKia.Count);
             _run.GenerateOffers(_run.Mission + 1);
             if (failed == null && !(_run.Contract == Contract.StandingOrders && _run.Mission <= ContractDef.OrdersSkip)) _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
@@ -5118,8 +5124,14 @@ public partial class Game
     /// W10 INTEL CACHE pickup: bank the intel, clear the tile, and record the verb (ACTION MIX).
     void CollectIntelCache(Unit finder)
     {
-        if (!CachePresent) return;
+        if (!CachePresent || CacheIsSupplies && !ShortOf(finder)) return;
         CachePresent = false;
+        if (CacheIsSupplies)
+        {
+            Resupply(finder); Stats.RecordAction("INTEL"); var at = Util.TileCenter(CacheX, CacheY);
+            Fx.PopText(at + new Vector2(0, -26), "RESUPPLIED", Pal.VipGold, 22f); Fx.Burst(at, Pal.VipGold, 18, 200f, 0.55f, 4f, true); Fx.Flash(at, Pal.VipGold, 24f, 0.16f, 0.5f);
+            ShowBanner("SUPPLIES OPENED", false, Audio.CueFor(Audio.GameEvent.Objective)); Audio.Play("select"); return;
+        }
         int gain = Util.RandInt(CacheIntelMin, CacheIntelMax);
         if (_run != null) { _run.Intel += gain; Stats.RecordIntel(gain); }   // FUL-13 intel cash-flow
         Stats.RecordAction("INTEL");   // W2 verb telemetry: cache pickups visible in the flywheel
@@ -7502,7 +7514,7 @@ public partial class Game
         Phase = Phase.PlayerTurn;
         // W10 INTEL CACHE: the pickup window closes after CacheTurns player turns — the routing
         // detour is a bet against this clock, not free money whenever the fight happens to drift by.
-        if (CachePresent && --CacheTurnsLeft <= 0)
+        if (CachePresent && !CacheIsSupplies && --CacheTurnsLeft <= 0)
         {
             CachePresent = false;
             Fx.AtPlace(() => Fx.PopText(Util.TileCenter(CacheX, CacheY) + new Vector2(0, -20), "CACHE LOST", Pal.TxtDim, 18f));
@@ -8661,6 +8673,8 @@ public partial class Game
     /// True if item i can currently be bought (affordable + has an effect).
     public bool CanBuy(int item)
     {
+        if (IsSupport(item) && SupportTaken) return false;
+        if (item is ScoutItem or LoadsItem) return SupportHere && _run.Intel >= SupportCost;
         if (item < 0 || item >= ShopRows || _run.Intel < (item == 0 ? CheapestPatient : ShopCostAt(item))) return false;
         if (AsksWho(item)) return Crew.Any(u => ShopTakes(item, u));
         if (IsModItem(item)) return ModTarget(ModForItem(item)) != null;   // a soldier who lacks this mod
@@ -8754,6 +8768,7 @@ public partial class Game
     void DoPurchase(int item)
     {
         if (!CanBuy(item)) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
+        if (item is ScoutItem or LoadsItem) { BuySupport(item); return; }
         if (IsPrepItem(item))
         {
             var f = PrepFactionOffered;
@@ -8884,8 +8899,8 @@ public partial class Game
     // fires reduces Intel by a positive cost, and the iteration cap bounds the loop defensively.
     void AutoShop()
     {
-        BotDressSquad();
-        if (!LegacyBuild) { BuildShop(); BotDressSquad(); BotSeats(); return; }
+        BotDressSquad(); TeleShop("SHOP");
+        if (!LegacyBuild) { BuildShop(); BotDressSquad(); BotSeats(); TeleShop("SDONE"); return; }
         var offer = ShopOffer();        // buy only from this barracks' rotating slate
 
         // W2: ARMORY exposure — the re-arm sink was 0 buys in 140 measured runs because only the
@@ -8937,7 +8952,7 @@ public partial class Game
             if (_run.Intel >= before) break;   // safety: never spin on a no-op purchase
             if (RerollIsFree && BotRerolls()) offer = ShopOffer();
         }
-        BotSeats();
+        BotSeats(); TeleShop("SDONE");
         _shopDone = true;
     }
 
@@ -8969,6 +8984,7 @@ public partial class Game
         // (a mod outlives the mission), above the generic floor. Was excluded outright — the
         // prep's Combat reads were 0-exposure in every measured batch.
         if (IsPrepItem(item)) return 4f;
+        if (item == LoadsItem) return 5f;      // the bots do not read the marks of a scout flight, so they never want one
         return item switch
         {
             0 => 9f,                            // FIELD MEDKIT (CanBuy gates on someone actually hurt)
@@ -9160,6 +9176,7 @@ public partial class Game
         // event that actually moved a body from one that did not (see the comment at the call).
         var rosterBefore = new System.Collections.Generic.HashSet<Unit>(_run.Squad);
         int deployedBefore = _run.Deployed.Count;
+        ShopTele.Print($"EVT slot {Stats.Slot} act {_run.Act} heat {_run.StartHeat} m {_run.Mission} {_activeEvent.Id}:{choiceIdx} intel {_run.Intel} hurt {Crew.Count(u => u.Wound > 0)}");
         Stats.RecordEvent(_activeEvent.Id, choiceIdx);   // FUL-1: BY EVENT-CHOICE telemetry (no-op unless Enabled)
         int told = _run.Report.Count;                    // the mission before has been debriefed: from here on it is about the event
         string line = EventCatalog.Apply(_run, ch.Outcome, _eventNode);
@@ -9212,7 +9229,7 @@ public partial class Game
 
     void HandleEventClick()
     {
-        if (_activeEvent == null || CardClick((_activeEvent, null, null)) is not { } m) return;
+        if (_activeEvent == null || CardPress((_activeEvent, null, null), i => i < _activeEvent.Choices.Length ? Hud.EventBtns[i] : null) is not { } m) return;
         for (int i = 0; i < Hud.EventBtns.Length && i < _activeEvent.Choices.Length; i++)
             if (Raylib.CheckCollisionPointRec(m, Hud.EventBtns[i]) && ChoiceLegal(_activeEvent.Choices[i]))
             { if (!CostsSomebody(_activeEvent.Choices[i]) || Takes(Hud.EventBtns[i], m)) ResolveEvent(i); return; }

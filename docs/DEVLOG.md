@@ -22920,3 +22920,45 @@ Not photographed: the ward's relay, BLEEDS/CARRIED at large text, WAVERS.
 **Open, by weight:** the march is all or nothing (one soldier without a safe way refuses it for six, and in a tower one runs two floors ahead); intel has nothing to buy late, and the finale offers a cache of it; the EVENT;
 "RELAY IN REACH OF" stops the march and the button still says MARCH ON; PACK HUNT gave four actions back in the turn that killed the boss (one run); FERVOR's crit counts for aimed shots after a reaction in one's own turn (`ReactedThisTurn`);
 the relay flag of another floor takes clicks on the roof; FIELD DOCTRINE has no Enter, the event card no 1 and 2; PATCH's READY IN is hidden under HOLD; nobody says that PATCH raises a downed soldier.
+
+## WHOEVER CAN MARCH, MARCHES (2026-12-31)
+
+One soldier who bled or stood between fires refused the march of all six. Now the others go, and who stays and why is said before the click ("NOX STAYS: BLEEDS WITH EVERY STEP"), on the card (STAYS) and on the button (MARCH 3/4).
+Whoever stays comes after once there is a way; whoever stands under a strike may walk out from under it. `docs/TOWER.md` §18, MARCHTEST legs p, q, r (`src/Game.MarchPartTest.cs`).
+
+| | before | after |
+|---|---|---|
+| hindered squads refused | 48 of 48 | 0 of 48, fresh seeds 0 of 32 |
+| climbs with somebody two landings ahead of half the squad | 23 of 24 | 0 |
+| turns for those 24 climbs | 155 | 150 |
+| named for a task and could no longer do it | 3 of 104 | 0 of 122 |
+
+**Missed on purpose:** "two landings ahead of the very last" cost 30% more turns, for six do not fit round one stair; so it is half the squad, and somebody is still two ahead of the very last in all 24 climbs. A turn with a stayer is two presses.
+**Changed old scenes:** "shells on the way" runs with the rule off, "fire all round" accepts a pause that names who stays.
+**Left:** "VEGA IS IN THE WAY OF KRESS" comes two turns late when the one at a task blocks the ladder; a captive on an upper floor has no flag to click; INTEL and a charge stop the march in two turns running; the plan takes 11 ms, 54 to 71 at worst.
+Flags: `SIGHTLINE_MARCHPART`, `SIGHTLINE_MARCHLANDING`, `SIGHTLINE_MARCHLEAVES`.
+
+## SUPPORT FOR ONE MISSION, AND WHAT AN EVENT COSTS (2026-12-31)
+
+**Does intel run out of things to buy?** For strong squads (`SIGHTLINE_SHOPTELE=1`, act 1, the last two shops): everything wanted could be paid by greedy RECRUIT in 11% of visits, by focus in 31% at heat 0 and 45% at heat 4. A price rise would have hit the squads that cannot pay already.
+So the shops after missions 8 and 9 sell ONE of three for the next mission: SCOUT FLIGHT, SPARE LOADS, COUNTER-PREP (`src/Support.cs`). Paired, one build:
+
+| | off | on |
+|---|---|---|
+| all that is wanted is affordable, last two shops, focus heat 0 and 4 | 39.4% | 21.3% |
+| greedy RECRUIT, n 800 | 27.5% | 27.8% |
+| focus heat 0 / 2 / 4, n 240 each | 73.8 / 63.8 / 43.8% | 75.0 / 63.3 / 46.2% |
+| SPARE LOADS bought at the price of something else wanted | - | 227 of 360 |
+
+The first line falls partly by construction, one more thing being wanted; the last line is why it counts. Sold from mission 5 on it cost greedy 3.3 points: poor squads bought support instead of what stays.
+**Not measured:** SCOUT FLIGHT (bots do not read marks and never buy it), act 2. The finale's cache was intel nobody could spend: it is SUPPLIES now, without a clock, and only somebody short of something opens it, or a march over the tile would waste it.
+Keys: 1, 2, 3 on the event card; Enter takes the doctrine that is picked.
+
+**The EVENT is a trap, not only dull.** The shop comes before the map, so the purse there is about 4 intel and the choices for 8 to 20 are shut; the price is a mission's XP and pay. The bots' default route takes every event it can reach. The same bots going round them (`SIGHTLINE_ROUTE=noevent`), greedy RECRUIT:
+
+| | takes every event | goes round them |
+|---|---|---|
+| n 400 | 29.0% | 40.2% |
+| n 200 | 25.0% | 39.5% |
+
+So the reference table is about 12 points lower at that end than for a player who has learnt to avoid events. An event on the way to its mission, instead of in its place, gave the event-taking bot 41.0% (from 29.0): what going round them is worth already. It was not shipped here, for it moves the table: it is the next step, with a new table.

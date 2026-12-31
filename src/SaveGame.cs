@@ -952,7 +952,7 @@ public static partial class SaveGame
             Stores = r.Stores.Count > 0 ? r.Stores.ConvertAll(id => (int)id) : null,
             PrepFaction = (int)r.PrepFaction,
             CheckpointUsed = r.CheckpointUsed, FinaleGuard = r.FinaleGuard,
-            MissionsLost = r.MissionsLost,
+            MissionsLost = r.MissionsLost, Support = r.Support,
             Contract = (int)r.Contract,
             PendingSalvageReward = r.PendingSalvageReward,
             StartHeatEnc = Heat.Clamp(r.StartHeat) + 2,   // P18: +2 so 0 == "absent" (Recruit is -1)
@@ -1048,6 +1048,7 @@ public static partial class SaveGame
         if (dto.BondTally != null) r.BondTally = new Dictionary<string, int>(dto.BondTally);
         AddUps(r.Doctrines, dto.Doctrines ?? dto.ActiveBoons?.ConvertAll(b => UpIds.BoonBase + b), UpKind.Doctrine);
         foreach (int v in dto.Stores ?? new()) if (v > 0 && v <= ushort.MaxValue && Gear.Is((UpId)v)) r.Stores.Add((UpId)v);
+        r.Support = dto.Support is >= Game.NoSupport and <= Game.SpareLoads ? dto.Support : Game.NoSupport;
         r.PrepFaction = EnumOr(dto.PrepFaction, Faction.None);   // append-only: old saves default 0 == Faction.None
         r.MissionsLost = Math.Max(0, dto.MissionsLost);      // append-only: old saves default 0
         r.CheckpointUsed = dto.CheckpointUsed;      // append-only: old saves default false
@@ -1152,6 +1153,9 @@ public static partial class SaveGame
         public List<int> Doctrines;             // append-only: UpId keys. Null = an older save: read ActiveBoons.
         public List<int> Stores;                // append-only: UpId keys of gear nobody wears, duplicates allowed (old saves null)
         public int PrepFaction;   // append-only: faction COUNTER-PREP bought (old saves default 0 == None)
+        /// Append-only, written only where it is not 0: Run.Support, bought for this mission.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int Support;
         public int MissionsLost;      // append-only: missions lost with the run going on (old saves default 0)
         public bool CheckpointUsed;   // append-only: the one-time REINFORCEMENTS redeploy spent (old saves default false)
         /// Append-only, written only where it is not 0: 1 + the guards left on the second try of the roof finale. A build that
