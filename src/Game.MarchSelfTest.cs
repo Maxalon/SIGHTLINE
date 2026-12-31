@@ -108,7 +108,7 @@ public partial class Game
                 for (int seed = 0; seed < 5; seed++)
                 {
                     var g = Stage(seed, floors); Settle(g); Alone(g, foe ? g.Enemies[0] : null);
-                    if (foe) { var e = g.Enemies[0]; e.PodId = 77; Hide(g, e); }
+                    if (foe) { var e = g.Enemies[0]; e.PodId = 77; Hide(g, e); g._mkFoes.Remove(e); }      // nobody has seen it yet, even where it stood in view of the landing
                     var to = Far(g, 55, 90); if (to.x < 0 || !Send(g, to, all)) continue; Enter(g); if (g._orders.Count == 0) continue;
                     tried++; g._marchNote = null; happens(g); var was = g.Players.Select(p => (p.X, p.Y, p.ActionsLeft)).ToList(); var spent = g.Players.Sum(p => p.ActionsLeft);
                     if (g._orders.Count > 0) { g.MarchWatch(); if (g._orders.Count > 0) { g._anims.Clear(); g._tickTurn = -1; g._walking = true; g.MarchTick(); } }

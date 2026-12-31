@@ -156,7 +156,7 @@ public partial class Game
                     if (!_posts.TryGetValue(e, out var post) || Util.ChebyDist(e.X, e.Y, post.x, post.y) <= 1) { claimed.Add((e.X, e.Y)); continue; }
                     map = Grid.CostMap(post.x, post.y, null, out _, 99999, toward: true); lead = e;
                 }
-                int budget = _looking && ComeEarly ? e.MoveBudget * 2 : b.Noise != null || _looking ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
+                int budget = _looking && ComeEarly ? e.MoveBudget * 2 : b.Noise != null || _looking || HoldsTheExit(e) ? e.MoveBudget : Math.Max(4, e.MoveBudget / 2);
                 bool home = OnItsRoof(e); var cost = Grid.CostMap(e.X, e.Y, (x, y) => Taken(x, y, e) || home && OffRoof(x) || Grid.IsFire(x, y) || Grid.IsVent(x, y), out var from, budget);
                 (int x, int y) best = (e.X, e.Y); float bs = map[e.X, e.Y] < 0 ? float.MaxValue : map[e.X, e.Y] + 1;
                 for (int x = Grid.Slab != null ? 0 : Math.Max(0, e.X - budget); x <= (Grid.Slab != null ? Grid.AW - 1 : Math.Min(Grid.W - 1, e.X + budget)); x++) for (int y = Math.Max(0, e.Y - budget); y <= Math.Min(Grid.H - 1, e.Y + budget); y++)
@@ -215,6 +215,6 @@ public partial class Game
     }
 
     /// For the hover card.
-    public string DormantDoing(Unit e) => !PatrolsLive || !_beats.TryGetValue(e.PodId, out var b) || b.Holds ? null
+    public string DormantDoing(Unit e) => HoldsTheExit(e) ? "HOLDS THE WAY OUT — waits at the EVAC" : !PatrolsLive || !_beats.TryGetValue(e.PodId, out var b) || b.Holds ? null
         : _looking ? "LOOKING FOR YOU — floor by floor" : b.Noise != null ? "INVESTIGATING — heard a noise" : "ON PATROL — hasn't noticed the squad";
 }
