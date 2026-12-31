@@ -870,6 +870,7 @@ public partial class Game
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
+        if (WayOutHeld) BriefLines[^1] += " One of their groups waits at the EVAC.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
         if (finale && RelayStage)
