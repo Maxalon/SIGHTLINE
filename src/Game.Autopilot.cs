@@ -104,7 +104,7 @@ public partial class Game
         // goal (the fragile VIP can cross the map untouched; an Evac squad can slip into the
         // zone). For combat objectives, hold the break until a soldier has a GOOD ambush shot
         // (fire it next step with +20 aim/+25 crit), or until proximity forces the reveal.
-        if (SquadConcealed && CampStep(u)) return;
+        if (WaitForThem(u) || SquadConcealed && CampStep(u)) return;
         if (SquadConcealed)
         {
             // Stealth-race objectives: ones we approach hidden without needing to fire first.

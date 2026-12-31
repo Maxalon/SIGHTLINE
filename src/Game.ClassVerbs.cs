@@ -68,7 +68,7 @@ public partial class Game
             Can = (g, u) => g.VerbReady(u, UpId.RunAndGun) && !g._refundedThisTurn.Contains(u),
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.RunAndGun) && !g._refundedThisTurn.Contains(u),
             Do = (g, u, x, y) => g.IssueRunAndGun(u),
-            Marks = (g, u, x, y) => new[] { (u, $"{u.ActionsLeft} > {Math.Min(3, u.ActionsLeft + 1)} ACTIONS" + (u.FiredThisTurn ? ", NO SHOT" : "")) },
+            Marks = (g, u, x, y) => new[] { (u, $"{u.ActionsLeft} > {Math.Min(3, u.ActionsLeft + 1)} ACTIONS" + (u.FiredThisTurn ? ", NO SHOT" : u.Ammo <= 0 ? ", GUN EMPTY" : "")) },
             Hint = (g, u) => u.FiredThisTurn ? $"RUN & GUN: [7] again or click for one more action, but {u.Name} has fired: NO MORE SHOTS." : "RUN & GUN: [7] again or click for one more action. One shot this turn.",
         },
         new()
@@ -135,7 +135,7 @@ public partial class Game
             Can = (g, u) => g.VerbReady(u, UpId.Surge),
             Ok = (g, u, x, y) => g.UnitAt(x, y) is { } p && g.SurgeOk(u, p),
             Do = (g, u, x, y) => { if (g.UnitAt(x, y) is { } p) g.IssueSurge(u, p); },
-            Marks = (g, u, x, y) => g.TgtUnit is { } p ? new[] { (p, $"{p.ActionsLeft} > {Math.Min(3, p.ActionsLeft + 1)} ACTIONS") } : Array.Empty<(Unit, string)>(),
+            Marks = (g, u, x, y) => g.TgtUnit is { } p ? new[] { (p, $"{p.ActionsLeft} > {Math.Min(3, p.ActionsLeft + 1)} ACTIONS" + (p.Ammo <= 0 ? ", GUN EMPTY" : "")) } : Array.Empty<(Unit, string)>(),
             Hint = (g, u) => "SURGE: click a squadmate beside you. One more action for them, and another attack.",
         },
         new()

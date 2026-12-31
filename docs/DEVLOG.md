@@ -23012,3 +23012,26 @@ Greedy RECRUIT, act 1, whole campaigns, n 400 each, paired; the bars (within 4 p
 **The ladder got no easier for a player who went round events; the bots used to walk into them.** Focus at heat 4 on the table's slots: act 1 40.0 with the rule off, 56.9 with it, 60.0 going round them; act 2 58.1, 70.6, 71.9. So the old table was too low, and nothing is taken back for it. Not in this table: reaction bonuses on the reaction only ("THE END OF ACT 1, BY HAND").
 TOWERTEST's "last one comes" stage is pinned to map rule 5: by rule 6 its mission 5 is another one, where most come without the rule under test.
 **Left:** act 2's events by hand; how the middle heats feel to a person; a DECAPITATE behind an early event pays 2.
+
+## FACTS BEFORE THE CHOICE, AND WHO COMES AT THE LAST CALL (2026-12-31)
+
+The leftovers of "THE END OF ACT 1, BY HAND", a test for each:
+- **The ground is said before it is chosen for.** The map card has a line for every node ("OPEN GROUND 31x19 - ASH", "TOWER OF 5 FLOORS - ASH"), the shop one over the support strip for the ways on. By hash from the run's seed: no draw, no new map rule. SUPPORTTEST compares it with what is built.
+- **A flag on the soldier's own floor takes the click**, and is seen through when the soldier can go to the ground behind it and not to the place, or somebody stands behind it. Beside the task it says PRESS [H].
+- SURGE and RUN & GUN say GUN EMPTY. A SLIPSTREAM nobody used comes back (`SIGHTLINE_STANCEBACK=0`: spent). A scout mark says its age from the second turn on.
+- What only the caged captive could see is no longer animated or waited for.
+
+**Why nobody comes after "WHOEVER IS LEFT IS COMING".** The call reaches sleepers, and in about 9 of 10 calls somebody is in sight within 2 turns. The quiet is made by the others: hostiles awake at the call or that lost the squad later have no order to come; the wounded (30% or less) hide from a mere memory, for good; a group that finds the told place empty searches 4 turns within 7 tiles and sleeps again.
+
+**An option that calls them all, `SIGHTLINE_CALLALL=1`, missed its bar and is OFF.** Bots told to wait after the call; quiet = 3 or more turns running with nobody in sight; paired, slots 1186000+, n 476 calls, third version (the rule allowed two):
+
+| | base | option | bar |
+|---|---|---|---|
+| calls with a quiet stretch | 17.6% | 12.0% | half: missed |
+| first seen on turn 4 or later, or never | 6.5% | 5.5% | met |
+| RESCUE, calls with a quiet stretch | 3 of 57 | 5 of 57 | no worse: missed |
+
+Won, paired, slots 1190000+: greedy RECRUIT (n 400) 28.5 base, 27.5 as shipped, 27.5 with the option; focus heat 4 (n 200) 46.0, 46.5, 44.5. That was measured before "AN EVENT IS MET ON THE WAY" was merged: do not compare with its table.
+**What ships is a banner that promises no more than is true**: "THE LAST SLEEPERS ARE COMING / they go where you were, as this turn ends. Do not wait for all of them".
+`SIGHTLINE_CALLTELE=1` prints who is where after it, `SIGHTLINE_CALLWAIT=n` makes the bots wait.
+**Left:** towers drag by another rule (LastLook): after its second banner 14 of 25 calls had a quiet stretch (act 2, focus heat 0). BLITZ, RUN & GUN and STEADY belong to no class: dead code.

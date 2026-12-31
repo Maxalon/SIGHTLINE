@@ -528,9 +528,9 @@ public static partial class View3D
     /// and the number of turns since. It is where the hostile WAS. The record is written only while it
     /// is in sight, so the mark says nothing about what happened since, an unseen death included; it goes once
     /// a soldier looks at that tile and finds nobody there.
-    struct Sighting { public int X, Y, Turn; public string Cls; public AlertLevel Alert; }
+    struct Sighting { public int X, Y, Turn; public string Cls; public AlertLevel Alert; public bool Scout; }
     static readonly Dictionary<Unit, Sighting> _seen = new();
-    /// A scout flight was bought for this mission: every hostile gets its mark as the squad lands (src/Support.cs). Turn -1 says where a mark is from.
+    /// A scout flight was bought for this mission: every hostile gets its mark as the squad lands (src/Support.cs).
     public static bool Scout;
     static byte[,] _seenFor;             // the scan these belong to; a new mission starts a new one
 
@@ -538,7 +538,7 @@ public static partial class View3D
     {
         if (!Vision.Enabled || Vision.Tile != _seenFor) { _seen.Clear(); _seenFor = Vision.Tile; }
         if (!Vision.Enabled) return;
-        if (Scout) { Scout = false; foreach (var e in hostiles) if (e.Alive) _seen[e] = new Sighting { X = e.X, Y = e.Y, Turn = -1, Cls = e.Cls, Alert = e.Alert }; }
+        if (Scout) { Scout = false; foreach (var e in hostiles) if (e.Alive) _seen[e] = new Sighting { X = e.X, Y = e.Y, Turn = Vision.Stamp, Cls = e.Cls, Alert = e.Alert, Scout = true }; }
         foreach (var e in hostiles)
         {
             if (!Vision.Shows(e)) continue;
@@ -562,8 +562,9 @@ public static partial class View3D
     }
 
     /// The flight was sold as "and its kind": its marks say it in words, for the glyph is some ten pixels on a board seen whole.
-    static string ScoutLabel(string cls) => (cls == "ELITE" ? "BOSS" : Codex.NameFor(cls)).ToUpperInvariant();
-    public static List<string> ScoutLabels() => _seen.Values.Where(s => s.Turn < 0).Select(s => ScoutLabel(s.Cls)).ToList();
+    /// And how old they are, from the second turn on: a patrol has walked on.
+    static string ScoutLabel(Sighting s) => (s.Cls == "ELITE" ? "BOSS" : Codex.NameFor(s.Cls)).ToUpperInvariant() + (Vision.Stamp > s.Turn ? $" -{Vision.Stamp - s.Turn}T" : "");
+    public static List<string> ScoutLabels() => _seen.Values.Where(s => s.Scout).Select(ScoutLabel).ToList();
     static void DrawLastSeen(Grid g, Camera3D cam)
     {
         foreach (var (u, s) in _seen)
@@ -576,11 +577,12 @@ public static partial class View3D
             Disc(Map, 4, 0.44f, Fade(Pal.Bg, 0.80f));                       // a dark seat: off the lines of the floor and the walls
             Band(Map, 4, 0.40f - 2.2f * px, 0.40f, 0.9f * px, ink, dash: true);
             var c = ToScreen(w, cam);
-            Renderer.DrawClassGlyph(s.Turn < 0 || s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
+            Renderer.DrawClassGlyph(s.Scout || s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
             int ago = Math.Max(0, Vision.Stamp - s.Turn);
-            string label = s.Turn < 0 ? ScoutLabel(s.Cls) : ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
+            string label = s.Scout ? ScoutLabel(s) : ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
             float half = PixelsPerUnit(cam) * 0.31f; var size = PillSize(label);
             AskPill(Say.Memory, null, label, ink, true, false, null, 0, new Vector2(c.X, c.Y + half), new Vector2(c.X, c.Y - half - size.Y), new Vector2(c.X + half * 1.5f + size.X * 0.5f, c.Y - size.Y * 0.5f), new Vector2(c.X - half * 1.5f - size.X * 0.5f, c.Y - size.Y * 0.5f));
+            if (s.Scout) (_asked[^1].Sign, _asked[^1].Point) = (true, c);       // a pod on a board seen whole: its words have no room beside the marks, so on a thread
         }
     }
 }
