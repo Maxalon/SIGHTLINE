@@ -146,7 +146,7 @@ public static partial class Mission
         int key = (int)(Util.Hash3(seed, mission, redeploy ? 0x7B1 : 0x7B0) & 0x7fffffff);
         uint H(int a, int b) => Util.Hash3(key, a, b);
 
-        var squad = SpawnTableFor(shape, gw, gh);
+        var squad = SpawnTableFor(shape, gw, gh, LandingShift(obj, mission));
         int sx0 = squad.Min(t => t.x), sx1 = squad.Max(t => t.x), sy0 = squad.Min(t => t.y), sy1 = squad.Max(t => t.y);
         var start = ((sx0 + sx1) / 2f, (sy0 + sy1) / 2f);
         // surrounded (ENVELOP) with nobody to hunt: the squad starts in the place, and the force around it

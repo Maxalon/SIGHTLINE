@@ -109,21 +109,29 @@ public partial class Game
     {
         var fails = new List<string>();
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, lever = Mission.Garrisons, vis0 = Vision.Enabled;
-        int boards = 0, sameForce = 0, held = 0, holdable = 0, guards = 0, inside = 0, covered = 0, stacked = 0, close = 0;
+        int boards = 0, bodies = 0, alone = 0, waits = 0, adrift = 0, sameForce = 0, held = 0, holdable = 0, guards = 0, inside = 0, covered = 0, stacked = 0, close = 0;
         double depthWas = 0, depth = 0; int deep = 0; var byPods = new double[3]; var nPods = new int[3]; int captives = 0, tipped = 0, lit = 0; int patrols = 0, link = 0, strayed = 0, reacts = 0, came = 0, walkedOff = 0;
         try
         {
             BoardCurve = true;
             void Walk(Game g) { g._patrolled = false; g.PatrolStep(); while (g._anims.Count > 0) { var a = (MoveStepAnim)g._anims[0]; g._anims.RemoveAt(0); a.Unit.X = a.Tx; a.Unit.Y = a.Ty; a.Unit.SyncPos(); } g.PatrolStep(); }
-            string Force(Game g) => string.Join(",", g.Enemies.Concat(g._reserve).Select(e => e.Cls + e.MaxHp + "/" + e.PodId).OrderBy(s => s, StringComparer.Ordinal));
+            string Force(Game g, Unit walks = null, int from = 0) => string.Join(",", g.Enemies.Concat(g._reserve).Select(e => e.Cls + e.MaxHp + "/" + (e == walks ? from : e.PodId)).OrderBy(s => s, StringComparer.Ordinal));
+            // where the way out is held one body may walk alone, and it is one of the old ones: put back into its pod, the force is the old force to the letter
+            bool Same(Game was, Game g, int m)
+            {
+                if (Force(g) == Force(was)) return true;
+                var pods = was.Enemies.Select(e => e.PodId).ToHashSet(); var fresh = g.Enemies.Where(e => !pods.Contains(e.PodId)).ToList();
+                if (fresh.Count != 1 || !Mission.HoldsWayOut(g.Objective, m) || g.Job(fresh[0].PodId) != Mission.PodRole.Patrol || !g.Enemies.Any(g.HoldsTheExit)) return false;
+                alone++; return pods.Any(p => Force(g, fresh[0], p) == Force(was));
+            }
             for (int seed = 0; seed < 90; seed++)       // cover 0.909 +- 0.003 on these; 30 seeds failed one time in two
                 foreach (var obj in RoomTestObjectives)
                     for (int m = 3; m <= Run.MaxMissions; m += 2)
                     {
                         int k = 5000 + seed * 100 + m;
-                        Mission.Garrisons = false; var old = StageBoard(k, m, obj, seed % 3 * 4); string was = Force(old);
+                        Mission.Garrisons = false; var old = StageBoard(k, m, obj, seed % 3 * 4);
                         Mission.Garrisons = lever; var g = StageBoard(k, m, obj, seed % 3 * 4);
-                        boards++; if (Force(g) == was) sameForce++;
+                        boards++; if (Same(old, g, m)) sameForce++; if (g.Enemies.Count + g._reserve.Count == old.Enemies.Count + old._reserve.Count) bodies++;
                         double Span(Game q) => (q.Enemies.Max(e => Atlas.X(e.X)) - q.Enemies.Min(e => Atlas.X(e.X))) / (double)q.Grid.W;
                         if (Mission.AppliedDeploy != Mission.DeployEnvelop) { deep++; depthWas += Span(old); depth += Span(g); int pods = g.Enemies.Select(e => e.PodId).Distinct().Count(); if (pods >= 2) { byPods[Math.Min(pods, 4) - 2] += Span(g); nPods[Math.Min(pods, 4) - 2]++; } }
                         if (g.Enemies.Select(e => (e.X, e.Y)).Distinct().Count() != g.Enemies.Count) stacked++;
@@ -131,7 +139,9 @@ public partial class Game
                         if (!ring && obj != Objective.Defend) { holdable++; if (g.Enemies.Any(e => g.SiteAt(e.X, e.Y) == g.MainSite && g.Job(e.PodId) == Mission.PodRole.Guard)) held++; }
                         foreach (var e in g.Enemies.Where(e => g.Job(e.PodId) == Mission.PodRole.Guard))
                         {
-                            guards++; if (g.SiteAt(e.X, e.Y) is { } s) { inside++; if ((g.Grid.FloorAt(e.X) > 0 ? s.Upper : s).Doors.Any(d => g.Grid.GetCover(e.X, e.Y, d.x, d.y).Level > 0)) covered++; }
+                            // whoever waits at the way out has no place to sit in: the EVAC is open ground, and its post is round the zone, not on it
+                            if (g.HoldsTheExit(e)) { waits++; var zone = g.EvacZone.Concat(g.PendingEvac).ToList(); if (zone.Contains((e.X, e.Y)) || zone.Min(t => Util.TileDist(t.x, t.y, e.X, e.Y)) > 9) adrift++; }
+                            else { guards++; if (g.SiteAt(e.X, e.Y) is { } s) { inside++; if ((g.Grid.FloorAt(e.X) > 0 ? s.Upper : s).Doors.Any(d => g.Grid.GetCover(e.X, e.Y, d.x, d.y).Level > 0)) covered++; } }
                             if (g.Players.Any(p => !p.IsVip && Util.TileDist(p.X, p.Y, e.X, e.Y) < 7)) close++;
                         }
                         if (g.CaptiveLocked && g.GarrisonLive && g.Players.All(p => p.IsVip || Util.TileDist(p.X, p.Y, g.Vip.X, g.Vip.Y) > 14))
@@ -175,6 +185,8 @@ public partial class Game
         catch (Exception e) { fails.Add($"threw: {e}"); }
         finally { Vision.Enabled = vis0; Mission.Garrisons = lever; BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; }
         if (sameForce != boards) fails.Add($"the force changed on {boards - sameForce} of {boards} boards");
+        if (bodies != boards) fails.Add($"{boards - bodies} of {boards} boards have more or fewer bodies");
+        if (adrift > 0) fails.Add($"{adrift} of {waits} who wait at the way out are not round it");
         if (stacked > 0) fails.Add($"{stacked} boards seat two hostiles on one tile");
         if (held < holdable * 0.95) fails.Add($"the main place is held on {held} of {holdable} boards (SIGHTLINE_GARRISON)");
         if (inside < guards || covered < guards * 0.9) fails.Add($"{inside} of {guards} guards are inside a place, {covered} in cover against a door");
@@ -188,7 +200,7 @@ public partial class Game
         if (strayed + walkedOff > 0) fails.Add($"{strayed + walkedOff} guards left their posts for nothing");
         if (reacts < 20 || came < reacts * 0.8) fails.Add($"{came} of {reacts} reaction pods came to the fight");
         return (fails.Count == 0 ? "GARRISONTEST: PASS" : "GARRISONTEST: FAIL " + string.Join(" | ", fails))
-            + $" ({boards} boards, held {held}/{holdable}, {guards} guards, {covered} in cover, patrols {link}/{patrols}, reactions {came}/{reacts}, captives {captives}, depth {depthWas / Math.Max(1, deep):0.00} -> {depth / Math.Max(1, deep):0.00} of the board, by pods {string.Join(" ", byPods.Select((d, i) => $"{i + 2}: {d / Math.Max(1, nPods[i]):0.000}"))})";
+            + $" ({boards} boards, the same bodies on {bodies}, one walks alone on {alone}, {waits} wait at a way out, held {held}/{holdable}, {guards} guards, {covered} in cover, patrols {link}/{patrols}, reactions {came}/{reacts}, captives {captives}, depth {depthWas / Math.Max(1, deep):0.00} -> {depth / Math.Max(1, deep):0.00} of the board, by pods {string.Join(" ", byPods.Select((d, i) => $"{i + 2}: {d / Math.Max(1, nPods[i]):0.000}"))})";
     }
 
     /// SIGHTLINE_HOLDTEST — DEFEND's ground: a zone on every big board, each of the four counts, the win, the

@@ -74,6 +74,21 @@ public static partial class Mission
     /// of the pod is one of its own instead: the same number, no dice. Who walks the lobby and the floor over it is dealt as ever (Hold), mostly the one, sometimes the two. SIGHTLINE_LONEPOD=0: they stay together.
     public static bool LonePod = true;
 
+    /// THE WAY OUT IS HELD. A mission with something to fetch or to do had its four to seven hostiles between the squad and the task: the noise of the first
+    /// fight brought the rest, they died there, and the task and the walk out were done on an empty board. So the second pod waits at the EVAC instead:
+    /// nobody is added, it does not come to a noise nor to a call, and it stands where the squad has to go last. The first mission in which it does; 0: never.
+    /// Not in a RESCUE: the captive was always reached there, and a held way out only killed them on it (28 lost captives became 52 in 400 campaigns).
+    /// Nor in a SABOTAGE: three charges to set still ended with the field cleared first (96% to 85%), for a slower walk in.
+    public static int WayHeld = 4;
+    /// ... and with only two pods the quickest of the bigger one walks the ground before the task alone, so that the way there is not empty instead.
+    public static bool WayWalker = true;
+    /// The squad lands this many columns nearer to the task where the way out is held: the group that waits there is the one it used to meet on the way in. SIGHTLINE_WAYNEAR=0: at the board's edge, as ever.
+    public static int WayNear = 7;
+    internal static int LandingShift(Objective o, int missionNum) => HoldsWayOut(o, missionNum) ? WayNear : 0;
+    public const int AtTheExit = -1;             // the Site of its job: no place, the way out
+    internal static bool HoldsWayOut(Objective o, int missionNum) => WayHeld > 0 && missionNum >= WayHeld && missionNum < Run.MaxMissions && Game.ExtractionModel && Game.BigBoard
+        && o is Objective.Steal or Objective.Hack;
+
     static void SeatGarrison(Grid g, List<Site> sites, List<Unit> enemies, List<Unit> players, HashSet<(int, int)> occupied,
                              HashSet<(int, int)> exit, int missionNum, int shape)
     {
@@ -86,6 +101,14 @@ public static partial class Mission
         bool finale = missionNum >= Run.MaxMissions && PendingObjective == Objective.Decapitate;
         var tower = sites[0].Tower ? sites[0].Floors.ToList() : null;
         var jobs = tower != null ? TowerJobs(PendingObjective, tower.Count) : Jobs(PendingObjective, sites.Count, finale);
+        int alone = -1;
+        if (tower == null && HoldsWayOut(PendingObjective, missionNum) && exit.Count > 0 && pods.Count > 1)
+        {
+            if (WayWalker && pods.Count == 2 && pods.OrderByDescending(k => k.Value.Count).ThenBy(k => k.Key).First().Value is { Count: > 2 } most
+                && most.Where(e => !Bosses.Is(e) && e.Answer == AnswerKind.None && e.Mobility > 0 && !Ai.HoldsDistance(e) && e.Cls is not ("SHIELD" or "MEDIC" or "CUSTODIAN")).MaxBy(e => e.Mobility) is { } quick)
+            { int own = alone = pods.Keys.Max() + 1; most.Remove(quick); quick.PodId = own; pods[own] = new() { quick }; }
+            if (WayWalker) { jobs.RemoveAll(j => j.Role == PodRole.Patrol); jobs.Insert(1, new(PodRole.Patrol, 0)); jobs.Insert(1, new(PodRole.Guard, AtTheExit)); } else jobs[1] = new(PodRole.Guard, AtTheExit);
+        }
         bool FarFrom(int x, int y, int d) => players.All(p => p.IsVip || Util.TileDist(p.X, p.Y, x, y) >= d);
         float Hold(List<Unit> pod) => pod.Average(e => (Ai.HoldsDistance(e) ? 4f : 0f) + (e.Mobility <= 0 ? 6f : 0f) - e.Mobility * 0.5f);
         int hvtPod = PendingObjective == Objective.Decapitate ? HvtPick(enemies)?.PodId ?? -1 : -1;
@@ -95,15 +118,17 @@ public static partial class Mission
         for (int j = 0; left.Count > 0; j++)
         {
             var job = j < jobs.Count ? jobs[j] : new PodJob(PodRole.Patrol, 0);
-            int off = job.Site == 0 ? GuardStandoff - 2 : GuardStandoff;
-            if (tower == null && job.Role == PodRole.Guard && !FarFrom(sites[job.Site].Centre.x, sites[job.Site].Centre.y, off + 1)) job = new(PodRole.Patrol, job.Site);
+            int off = job.Site == 0 && LandingShift(PendingObjective, missionNum) == 0 ? GuardStandoff - 2 : GuardStandoff;
+            if (tower == null && job.Role == PodRole.Guard && job.Site >= 0 && !FarFrom(sites[job.Site].Centre.x, sites[job.Site].Centre.y, off + 1)) job = new(PodRole.Patrol, job.Site);
+            var free = alone < 0 || left.Count == 1 ? left : left.Where(k => k != alone).ToList();      // the one who walks alone is dealt last
             int pod = j == 0 && left.Contains(hvtPod) ? hvtPod
-                : job.Role == PodRole.Guard ? left.OrderByDescending(k => Hold(pods[k])).ThenBy(k => k).First()
-                : left.OrderBy(k => Hold(pods[k])).ThenBy(k => k).First();
+                : job.Role == PodRole.Guard ? free.OrderByDescending(k => Hold(pods[k])).ThenBy(k => k).First()
+                : free.OrderBy(k => Hold(pods[k])).ThenBy(k => k).First();
             left.Remove(pod);
             var units = pods[pod].OrderByDescending(e => pod == hvtPod && e == HvtPick(enemies)).ToList();
             if (Answers.Reach(units[0].Answer) < 99) units = units.OrderByDescending(e => e.Cls is "SHIELD" or "MEDIC").ToList();
-            var seats = tower != null && j < jobs.Count ? Posts(g, tower[job.Site], units.Count, given, FarFrom, job.Site == 0 ? GuardStandoff : 0, Answers.Reach(units[0].Answer))
+            var seats = job.Site == AtTheExit ? ExitPosts(g, sites, exit, units.Count, occupied, FarFrom)
+                : tower != null && j < jobs.Count ? Posts(g, tower[job.Site], units.Count, given, FarFrom, job.Site == 0 ? GuardStandoff : 0, Answers.Reach(units[0].Answer))
                 : job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, given, FarFrom, off)
                                                   : Camp(g, sites, job, j, units.Count, occupied, exit, FarFrom, Math.Min(4, Answers.Reach(units[0].Answer)));
             if (seats.Count < units.Count) continue;                       // no room: it stays where it was dropped
@@ -249,6 +274,18 @@ public static partial class Mission
         for (int gap = 3; gap >= 1 && pick.Count < n; gap--)
             foreach (var t in ranked)
                 if (pick.Count < n && Spaced(t, gap)) pick.Add(t);
+        return pick.Select(t => (t.x, t.y)).ToList();
+    }
+
+    /// Posts round the way out: behind something against whoever comes from the task, not on the zone itself, never shoulder to shoulder.
+    internal static List<(int, int)> ExitPosts(Grid g, List<Site> sites, HashSet<(int, int)> exit, int n, HashSet<(int, int)> occupied, Func<int, int, int, bool> farFrom)
+    {
+        float ex = (float)exit.Average(t => t.Item1), ey = (float)exit.Average(t => t.Item2); var (tx, ty) = sites[0].Centre;
+        var ranked = Enumerable.Range(0, g.W * g.H).Select(k => (x: k % g.W, y: k / g.W))
+            .Where(t => g.IsFloor(t.x, t.y) && !occupied.Contains(t) && !exit.Contains(t) && farFrom(t.x, t.y, OpenStandoff) && Util.TileDist(t.x, t.y, (int)ex, (int)ey) <= 8)
+            .OrderBy(t => MathF.Abs(Util.TileDist(t.x, t.y, (int)ex, (int)ey) - 3) - g.GetCover(t.x, t.y, tx, ty).Level * 1.5f + (Util.Hash3(t.x, t.y, 61) & 255) / 255f).ThenBy(t => t.x * 100 + t.y).ToList();
+        var pick = new List<(int x, int y)>();
+        for (int gap = 3; gap >= 2 && pick.Count < n; gap--) foreach (var t in ranked) if (pick.Count < n && pick.All(q => Util.ChebyDist(q.x, q.y, t.x, t.y) >= gap)) pick.Add(t);
         return pick.Select(t => (t.x, t.y)).ToList();
     }
 
