@@ -1015,3 +1015,6 @@ Missions 1 to 7 of one natural campaign at heat 2, through the window, scan laye
 
 `Run.MapRule` 4: older campaigns keep their buildings, `SIGHTLINE_VAULTS=0` starts new ones by rule 3. The map, the tasks, the hostiles and the finale are as they were.
 MAPCHOICETEST counts neighbours with the same room (0), TOWERTEST builds all four.
+
+**Price** (whole act 2 campaigns, focus, paired, slots 1090000 to 1090299): the four rooms against the VAULT alone win 78.3 to 72.0% at heat 0 (+6.3 +-5.5) and 45.3 to 45.0% at heat 4 (+0.3 +-6.1).
+Act 1 stands at 77.5 and 47.5 in the table, so nothing was taken back.

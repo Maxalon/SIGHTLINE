@@ -53,6 +53,7 @@ public partial class Game
             }
             bool Send(Game g, (int x, int y) to, bool all = true) { g.Selected = g.MarchSquad[0]; g.SquadPicked = all; if (!all) g.RecomputeMoveCost(); g.MarchClick(to.x, to.y); return g._orders.Count > 0; }
 
+            int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHSEEDS"), out int wideSeeds); int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHONE"), out int onlySeed); if (wideSeeds > 0) goto Stairs;
             // ── (a) by order and by hand
             foreach (int floors in new[] { 0, 5 }) for (int seed = 0; seed < 16; seed++) foreach (bool alone in new[] { true, false })
             {
@@ -265,7 +266,7 @@ public partial class Game
             {   // a comrade in the only gap: named, not walked round by way of the whole board. Whoever can step aside is no reason to refuse; whoever lies there is
                 var g = Bare(1); Wall(g, 8, 3); var sq = g.MarchSquad; (sq[0].X, sq[0].Y) = (5, 3); (sq[1].X, sq[1].Y) = (8, 3); sq[0].SyncPos(); sq[1].SyncPos(); var by = sq[1]; if (down) { by.Hp = 0; by.Downed = by.Stabilized = true; by.DownedTurns = 9; } Look(g);
                 (g.HoverX, g.HoverY) = (22, 3); g.HoverValid = true; g.Selected = sq[0]; g.SquadPicked = false; g.RecomputeMoveCost(); g._plan = g.OrderFor(22, 3, out _, out _); string line = g.MarchLine(22, 3);
-                if (!down && line != null) { bool scan = Vision.Enabled; Vision.Enabled = true; byte was = Vision.Tile[22, 3]; Vision.Tile[22, 3] = Vision.Remembered; for (int x = 0; x < 22; x++) for (int y = 0; y < g.Grid.H; y++) if (Vision.Tile[x, y] == Vision.Unseen) Vision.Tile[x, y] = Vision.Remembered; string known = g.MarchLine(22, 3); Vision.Tile[22, 3] = Vision.Unseen; string dark = g.MarchLine(22, 3); (Vision.Tile[22, 3], Vision.Enabled) = (was, scan); if (known.Contains('+') || dark?.Contains("+ TURN") != true) Fail($"(b) over scanned ground '{known}', into the dark '{dark}'"); }
+                if (!down && line != null) { bool scan = Vision.Enabled; Vision.Enabled = true; byte was = Vision.Tile[22, 3]; Vision.Tile[22, 3] = Vision.Remembered; for (int x = 0; x < 22; x++) for (int y = 0; y < g.Grid.H; y++) if (Vision.Tile[x, y] == Vision.Unseen) Vision.Tile[x, y] = Vision.Remembered; string known = g.MarchLine(22, 3); Vision.Tile[22, 3] = Vision.Unseen; string dark = g.MarchLine(22, 3); (Vision.Tile[22, 3], Vision.Enabled) = (was, scan); if (known.Contains("OR MORE") || dark?.Contains(" OR MORE") != true) Fail($"(b) over scanned ground '{known}', into the dark '{dark}'"); }
                 bool sent = Send(g, (22, 3), all: false);
                 if (down) { if (sent || g._marchNote?.Contains($"{by.Name} IS IN THE WAY") != true) Fail($"(b) a body in the gap: {g._orders.Count} orders, '{g._marchNote}'"); continue; }
                 if (!sent || line?.EndsWith($"BUT {by.Name} HAS TO MAKE WAY") != true) { Fail($"(b) a comrade in the gap: {g._orders.Count} orders, '{line}'"); continue; }
@@ -441,13 +442,14 @@ public partial class Game
 
             MarchRank = rank0;
 
+            Stairs:
             // ── (f) six soldiers and one stair. In an empty building of five floors nobody on foot needs more than a turn for a floor, so a squad that takes much
-            // longer queues; and whoever is up first does not end a turn far in front. SIGHTLINE_MARCHFLOW=0 fails here
-            // on the buildings these eight were chosen for: of 60 like them 2 end a turn too far apart, by either rule of the maps
-            int rule0 = Run.NewMapRule; Run.NewMapRule = Math.Min(rule0, 3);
+            // longer queues; and whoever is up first does not end a turn far in front. SIGHTLINE_MARCHFLOW=0 fails here,
+            // and SIGHTLINE_MARCHMEET=0 on seed 36: two who want past each other in a passage wait until nobody else has anywhere to go. Many seeds end 409 turns for 144 floors, 19 tiles
             int queued = 0, floorsUp = 0, apart = 0;
-            for (int seed = 0; seed < 8; seed++)
+            if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "f") foreach (int seed in onlySeed > 0 ? new[] { onlySeed } : wideSeeds > 0 ? Enumerable.Range(0, wideSeeds) : Enumerable.Range(0, 8).Append(36))
             {
+                int apartHere = 0, turnsHere = 0; string tale = "";
                 Storeys.Tower = 5; var g = StageBoard(7300 + seed, 9, Objective.Steal); while (g._run.Squad.Count < 6) g._run.Squad.Add(Mission.MakeRecruit());
                 foreach (var u in g._run.Squad) u.Benched = false; g.SetupMission(9); Look(g); Alone(g); Settle(g); int men = g.MarchSquad.Count; if (men != 6) Fail($"(f) seed{seed}: {men} soldiers");
                 for (int up = 1; up <= 2; up++)
@@ -462,17 +464,19 @@ public partial class Game
                         }
                         int t = g._turnCount; Enter(g); if (g._turnCount == t && g.Phase == Phase.PlayerTurn && !g.MarchWaits) { g.EndPlayerTurn(); Settle(g); }
                         if (g._orders.Count == 0) continue;
-                        var to = g.Grid.CostMap(g._orders.First().Value.Goal.x, g._orders.First().Value.Goal.y, null, out _, 99999, toward: true); var far = g.MarchSquad.Select(p => to[p.X, p.Y] / 2).ToList(); apart = Math.Max(apart, far.Max() - far.Min());
+                        var to = g.Grid.CostMap(g._orders.First().Value.Goal.x, g._orders.First().Value.Goal.y, null, out _, 99999, toward: true); var over = g.Grid.CostMap(g._orders.First().Value.Goal.x, g._orders.First().Value.Goal.y, null, out _, 99999, true, toward: true); var far = g.MarchSquad.Select(p => (CanTraverse(p) ? over : to)[p.X, p.Y] / 2).ToList(); apart = Math.Max(apart, far.Max() - far.Min()); apartHere = Math.Max(apartHere, far.Max() - far.Min()); if (wideSeeds > 0) tale += $"\n      t{t} up{up} apart {far.Max() - far.Min()}: {string.Join(" ", g.MarchSquad.Select(p => $"{p.Cls[..3]} {p.X},{p.Y} F{g.Grid.FloorAt(p.X)} d{to[p.X, p.Y] / 2}"))} goal {g._orders.First().Value.Goal} '{g._marchNote}'"; if (onlySeed > 0) { var kk = g.Known(); foreach (var (uu, oo) in g._orders) if (g.Leg(uu, oo.Slot, oo.Via, kk, g.Dangers(kk), new HashSet<Unit>(g._orders.Keys)) is { } ll) tale += $"\n         {uu.Cls[..3]} a{uu.ActionsLeft} {uu.X},{uu.Y}>{oo.Slot} cost {ll.Cost}: {string.Join(" ", ll.Path.Zip(ll.Cum).Take(26).Select(z => $"{z.First.x},{z.First.y}:{z.Second}"))}"; }
                     }
-                    queued += g._turnCount - turn0; if (g.MarchSquad.Any(p => g.Grid.FloorAt(p.X) < up)) Fail($"(f) seed{seed}: not all on floor {up} after {g._turnCount - turn0} turns, '{g._marchNote}'");
+                    queued += g._turnCount - turn0; turnsHere += g._turnCount - turn0; if (g.MarchSquad.Any(p => g.Grid.FloorAt(p.X) < up)) Fail($"(f) seed{seed}: not all on floor {up} after {g._turnCount - turn0} turns, '{g._marchNote}'");
                     if (g.Phase == Phase.PlayerTurn && g.MarchSquad.Any(p => p.ActionsLeft < 2)) { g.Drop(); g.EndPlayerTurn(); Settle(g); }
                 }
+                if (wideSeeds > 0) Console.WriteLine($"  (f) seed{seed} turns {turnsHere} apart {apartHere}{(apartHere > 20 ? tale : "")}");
             }
-            Run.NewMapRule = rule0;
             queue = $"six soldiers {floorsUp} floors in {queued} turns, {apart} tiles apart at worst";
-            if (queued > 45) Fail($"(f) {queued} turns for {floorsUp} floors: they queue at the stairs");
+            if (queued > 50 && wideSeeds == 0) Fail($"(f) {queued} turns for {floorsUp} floors: they queue at the stairs");
             if (apart > 20) Fail($"(f) a turn ended with one of them {apart} tiles in front of the last");
 
+            if (onlySeed > 0) goto Out; if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is not ("f" or "o")) { queue += MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; } if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "o") { queue += MarchSplitTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; }
+            if (wideSeeds > 0) goto Out;
             // ── (h) into the dark those made for close range walk in front, however near the sharpshooter stands; on scanned ground whoever stands nearest.
             foreach (var (dark, rule, hurt) in new[] { (true, true, false), (true, false, false), (false, true, false), (true, true, true) })
             {
@@ -498,11 +502,13 @@ public partial class Game
                 View3D.LookAt(1); cam = g.Cam3D; b = View3D.MarkerAt(g.Grid, u, cam); if (b.Away || View3D.PickUnit(g.Grid, new() { u }, b.Ground, cam) != u) Fail($"(e) a soldier on the floor in view cannot be pointed at: away {b.Away}, {View3D.OtherFloor(g, u)}");
             }
 
+            var split = MarchSplitTest(0, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += split.sum; foreach (var t in split.bad) Fail(t);
             var (stairs, told2) = MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += told2; foreach (var t in stairs) Fail(t);
             foreach (var t in MarchTellsTest(Stage, g => Alone(g), (g, to) => Send(g, to), (g, to) => Send(g, to, false), Bare, g => Settle(g), Look)) Fail(t);
 
             // ── (d) how it ends
-            {
+            Out:
+            if (wideSeeds == 0) {
                 var g = Stage(3, 0); Alone(g); Settle(g); var to = Far(g, 60, 95); Send(g, to); Settle(g); if (g._orders.Count == 0) Fail("(d) no order to lose");
                 g.SetupMission(7); if (g._orders.Count > 0 || g._walking || g.SquadPicked) Fail("(d) an order outlived its mission");
                 g = Stage(3, 0); Alone(g); Settle(g); Send(g, to); Settle(g); g.EndPlayerTurn(); Settle(g); Frame(g); var u = g._orders.Keys.FirstOrDefault(p => p.CanAct);

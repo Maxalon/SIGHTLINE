@@ -476,7 +476,7 @@ public class Unit
         AbilityKind.Blitz    => "Next move costs one action less",
         AbilityKind.Steady   => "Next shot: +25 aim, +20 crit",
         AbilityKind.Suppress => "Pin the nearest foe: -30 aim + overwatch it",
-        AbilityKind.Heal     => "Heal the most-wounded adjacent squadmate (+4 HP). Gets a DOWNED one back up",
+        AbilityKind.Heal     => "Mends a squadmate beside you, +4 HP: again for the worst hurt, or click one. Gets a DOWNED one back up",
         AbilityKind.Mark     => "Designate a foe: whole squad gets +aim/+crit vs it this round. Breaks concealment and wakes its group",
         AbilityKind.Grapple  => Game.VerbMerge
             ? "Haul a foe 2 tiles off one tile toward you, or shove one beside you a tile back. Breaks its overwatch and hunker; if it cannot move it takes a slam"

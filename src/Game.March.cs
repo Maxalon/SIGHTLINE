@@ -195,13 +195,23 @@ public partial class Game
     const int Detour = 24;
     static bool IsLadder(Grid k, int ax, int ay, int bx, int by) => (k.FloorAt(ax) < k.FloorAt(bx) ? k.WayAt(ax, ay) : k.WayAt(bx, by)) >= WayUp.LadderE;
 
+    /// SIGHTLINE_MARCHHIGH=0: whoever is up already is sent back down and up another way when somebody asleep, or one of ours, is in the way on their floor, and
+    /// whoever stood beside them is left alone there.
+    public static bool MarchHigh = true;
+    /// The way to a place. In a march of the whole squad nobody goes lower than where they stand and where they are sent, unless walls leave no other way.
     MarchLeg Leg(Unit u, (int x, int y) slot, (int x, int y, int ox, int oy)? via, Grid k, byte[,] danger, HashSet<Unit> moving)
+    {
+        var leg = LegFrom(u, slot, via, k, danger, moving, 0); int low = Math.Min(k.FloorAt(u.X), k.FloorAt(slot.x));
+        if (!MarchHigh || !Atlas.Tall || leg == null || !(SquadPicked || _orders.TryGetValue(u, out var o) && o.Squad) || !leg.Path.Any(t => k.FloorAt(t.x) < low)) return leg;
+        return LegFrom(u, slot, via, k, danger, moving, low) ?? (LegFrom(u, slot, via, k, null, new HashSet<Unit>(Players), low) != null ? null : leg);
+    }
+    MarchLeg LegFrom(Unit u, (int x, int y) slot, (int x, int y, int ox, int oy)? via, Grid k, byte[,] danger, HashSet<Unit> moving, int low)
     {
         var leg = new MarchLeg { U = u, Slot = slot };
         if ((u.X, u.Y) == slot) return leg;
         int Toll(int ax, int ay, int bx, int by)
         {
-            if (WireShown(ax, ay, bx, by)) return -1;
+            if (WireShown(ax, ay, bx, by) || k.FloorAt(bx) < low) return -1;
             if (via is { } v && Math.Min(k.FloorAt(ax), k.FloorAt(bx)) == k.FloorAt(v.ox) && !OnWay(v, ax, ay, bx, by)) return -1;
             return IsLadder(k, ax, ay, bx, by) ? LadderShy : 0;
         }
@@ -331,6 +341,14 @@ public partial class Game
         if (k.WayAt(x, y) != WayUp.None) return true;
         foreach (var main in Sites) foreach (var s in main.Floors) foreach (var d in s.Doors) if ((d.x, d.y) == (x, y) || (d.ox, d.oy) == (x, y)) return true;
         return false;
+    }
+    /// For the card of a shot: it is this soldier's last action, they stand where a stair or a ladder comes up, and somebody below could still have come. Null: nobody is kept waiting.
+    public string CorksTheWay(Unit u)
+    {
+        if (!Atlas.Tall || u is not { Team: Team.Player, ActionsLeft: 1 }) return null;
+        foreach (var w in TowerWays)
+            if ((w.x, w.y) == (u.X, u.Y) && Players.Any(p => p != u && p.CanAct && p.CarriedBy == null && Grid.FloorAt(p.X) == Grid.FloorAt(w.ox))) return $"BLOCKS THE {(Grid.WayAt(w.ox, w.oy) >= WayUp.LadderE ? "LADDER" : "STAIR")}";
+        return null;
     }
     void FindLanding(Grid k, MarchLeg l)
     {
@@ -580,7 +598,7 @@ public partial class Game
     {
         if (_plan == null || (x, y) != (HoverX, HoverY)) return null;
         string who = _plan.Squad ? "SQUAD: " : "", what = _plan.ClimbTo >= 0 ? $"CLIMB TO {View3D.FloorName(_plan.ClimbTo)}" : (Grid.FloorAt(x) > 0 ? View3D.FloorName(Grid.FloorAt(x)) + "  " : "") + "MARCH";
-        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {(ThisTurn(_plan) ? "THIS TURN" : $"{_plan.Turns}{(IntoTheDark(_plan) ? "+" : "")} {(_plan.Turns == 1 ? "TURN" : "TURNS")}")}{(_plan.Squad ? StayWord : "")}{(_plan.But == null ? "" : ", " + _plan.But)}";
+        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {(ThisTurn(_plan) ? "THIS TURN" : $"{_plan.Turns} {(_plan.Turns == 1 ? "TURN" : "TURNS")}{(IntoTheDark(_plan) ? " OR MORE" : "")}")}{(_plan.Squad ? StayWord : "")}{(_plan.But == null ? "" : ", " + _plan.But)}";
     }
 
     /// The turns are reckoned from the way alone. Where it leads onto ground nobody has scanned the squad goes slower, and waits for each other at a stair: that many, or more.
@@ -848,6 +866,8 @@ public partial class Game
     /// SIGHTLINE_MARCHLONE=0: whoever is held back so that the squad stays together, and stands on the way of the others, runs on with all they have. With one of the squad
     /// out of actions that left somebody alone at the far end. Now they make way only as far as the slowest allows.
     public static bool MarchLone = true;
+    /// SIGHTLINE_MARCHMEET=0: two who want past each other in a passage make room only in a turn in which nobody else has moved either.
+    public static bool MarchMeet = true;
     bool _kept;             // somebody waits for the others, or for the action it takes to get off a landing: not the same as no way on
     /// One action of one soldier: whoever has most left (at a stair: whoever is foremost), the foremost of those first, so that the way is free for the next.
     bool Stretch()
@@ -995,6 +1015,13 @@ public partial class Game
             o.Acts = u.ActionsLeft; o.Moved = true; o.Left -= l.Cum[j];
             if (_anims.Count > 0) return true;
         }
+        // two who want past each other and cannot, while the others go on: the one with the longer way makes room, or both stand there turn after turn. The other goes first in the next stretch
+        if (MarchMeet)
+            foreach (var l in squad.Where(l => l.U.CanAct && l.Path.Count > 0 && !_orders[l.U].Moved).OrderBy(l => l.Cost))
+            {
+                var way = Crossed(l).ToHashSet();
+                if (squad.FirstOrDefault(q => q != l && q.U.CanAct && !_orders[q.U].Moved && !_madeWay.Contains(q.U) && way.Contains((q.U.X, q.U.Y)) && Crossed(q).Contains((l.U.X, l.U.Y))) is { } by && StepAside(k, danger, by.U, way, (_, _) => false)) return true;
+            }
         // two in a passage, each on the other's way, and nobody has moved: one of them steps out of it
         if (MarchClose && !_kept && !_orders.Values.Any(q => q.Moved))
             foreach (var l in squad.Where(l => l.U.CanAct && l.Path.Count > 0))

@@ -18,12 +18,13 @@ public partial class Game
             if (SeenUnitAt(x, y) is not { } t) return null;
             if (v.At == Aimed.Foe && t.Team != Team.Enemy) return "THAT IS ONE OF YOURS";
             if (v.At == Aimed.Ally && t.Team != Team.Player) return "SQUADMATES ONLY";
-            if (t == u) return "NOT ON YOURSELF";
+            if (t == u) return v.Id == "patch" && u.HasSpec(Spec.CombatMedic) ? "YOU ARE NOT HURT" : "NOT ON YOURSELF";
             if (t == Vip && CaptiveLocked) return "STILL CAGED";
             return v.Id switch
             {
                 "surge" => t.IsVip ? "SOLDIERS ONLY" : t.Downed ? $"{t.Name} IS DOWN" : t.Carrying != null ? $"{t.Name} IS CARRYING SOMEBODY"
                     : _refundedThisTurn.Contains(t) ? $"{t.Name} HAD AN EXTRA ACTION THIS TURN" : HandsOff(u, t, 1 + Upgrades.Sum(u, Stat.PatchReach)),
+                "patch" => t.IsVip ? "SOLDIERS ONLY" : t.Hp >= t.MaxHp ? $"{t.Name} IS NOT HURT" : HandsOff(u, t, 1 + Upgrades.Sum(u, Stat.PatchReach)),
                 "drag" => HandsOff(u, t, DragReach) ?? (Util.ChebyDist(u.X, u.Y, t.X, t.Y) <= 1 ? $"{t.Name} IS BESIDE YOU ALREADY" : "NO ROOM TO PULL THEM"),
                 "shove" => HandsOff(u, t, ShoveReach),
                 "grapple" => HandsOff(u, t, GrappleReachFor(u)) ?? "NOTHING PULLS THEM FROM THERE",
@@ -70,7 +71,7 @@ public partial class Game
             "item" => u.ItemCharge <= 0 ? $"NO {u.ItemName} LEFT" : u.Carrying != null ? WhyNoAttack(u) : "ONE ATTACK A TURN, AND IT IS SPENT",
             "rungun" => "ONE EXTRA ACTION A TURN",
             "shadow" => u.Shadowed > 0 ? "UNSEEN ALREADY" : "A FOE SEES YOU FROM TOO NEAR",
-            "triage" => "NOBODY IN REACH IS HURT",
+            "triage" or "patch" => "NOBODY IN REACH IS HURT",
             "mark" => "NO UNMARKED FOE IN SIGHT",
             "pin" => "NO FOE IN SIGHT AND REACH",
             "grapple" => u.ShovedThisTurn ? "ONE GRAPPLE A TURN" : "NO FOE IN REACH",
