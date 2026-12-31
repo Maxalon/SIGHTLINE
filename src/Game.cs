@@ -2730,7 +2730,8 @@ public partial class Game
         // never in Players, so it's absent from AlivePlayers(). Preserve it across the rebuild,
         // or benching would silently destroy the veteran (review Blocker 1).
         var benched = _run.Squad.Where(u => u.Benched && u.Alive).ToList();
-        _run.Squad = AlivePlayers().Where(u => !u.IsVip).ToList();  // the VIP never joins the squad
+        var stood = _run.Squad;                                     // in the order they had: who boarded first is not the first card and key of the next mission
+        _run.Squad = AlivePlayers().Where(u => !u.IsVip).OrderBy(u => stood.IndexOf(u) is >= 0 and var i ? i : int.MaxValue).ToList();  // the VIP never joins the squad
         foreach (var b in benched) if (!_run.Squad.Contains(b)) _run.Squad.Add(b);
         int survivors = _run.Squad.Count;
         bool finished = _run.Mission >= Run.MaxMissions;
@@ -3441,7 +3442,7 @@ public partial class Game
             // C2: an enemy lane that actually paid off (see Stats.RecordEnemyReaction).
             if (w.Team == Team.Enemy) Stats.RecordEnemyReaction();
             if (slept && w.Team == Team.Player) woke = w;
-            var res = Combat.Resolve(Grid, w, mover, reactMod); LogReaction(w, res.Hit);
+            w.Reacting = true; var res = Combat.Resolve(Grid, w, mover, reactMod); w.Reacting = false; LogReaction(w, res.Hit);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
             // lethal overwatch (deny tempo instead of going for the kill), not a strict upgrade.
@@ -5399,7 +5400,7 @@ public partial class Game
         return View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
     }
 
-    /// SIGHTLINE_GHOSTCLICK=0: the marker of one of ours on another floor takes every click on it, also that of the soldier in hand.
+    /// SIGHTLINE_GHOSTCLICK=0: the marker of one of ours on another floor, and the flag of a place there, takes every click on it, also that of the soldier in hand.
     public static bool GhostsYield = true;
     /// A click there now moves the soldier in hand, or fires at the barrel.
     bool OfUse(int x, int y) => AimMode ? CanShootBarrel(Selected, x, y)
@@ -5418,7 +5419,9 @@ public partial class Game
     }
 
     /// The flag of an objective on another floor, when nothing is in hand that is thrown or fired: it stands for that place and not for the tile behind it.
-    (int x, int y)? FlagPointed(Vector2 m) => Arming == null && !AimMode && PointsAtBoard(m) && !Hud.Cards.Exists(c => Raylib.CheckCollisionPointRec(m, c)) ? View3D.FlagAt(m) : null;
+    (int x, int y)? FlagPointed(Vector2 m) => Arming == null && !AimMode && PointsAtBoard(m) && !Hud.Cards.Exists(c => Raylib.CheckCollisionPointRec(m, c)) && !FlagYields(m) ? View3D.FlagAt(m) : null;
+    /// Ground of the floor in view lies behind the flag and the soldier in hand can go there: the click is for the ground, as with one of ours who shows through. The section looks at floors too.
+    public bool FlagYields(Vector2 m) => GhostsYield && !SquadPicked && Arming == null && !AimMode && View3D.PickTile(Grid, m, Cam3D, out int x, out int y) && Atlas.Floor(x) == View3D.Floor && OfUse(x, y);
     public int Picks => _picks;
 
     /// Neither a sign at the edge of the picture nor a button takes the click there.

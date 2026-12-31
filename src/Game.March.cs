@@ -84,7 +84,7 @@ public partial class Game
 
     /// Whom the march has let go because something is in reach of them; the others go on. Past a pickup MARCH ON takes them along again
     /// (`_asideOrder` is what they were doing), at a task of the mission they are the player's.
-    Unit _aside; MarchOrder _asideOrder; int _asideActs; (int x, int y) _asideFor; double _armedAt = -9;
+    Unit _aside; MarchOrder _asideOrder; int _asideActs; (int x, int y) _asideFor; string _asideWhat; (int turn, Unit by) _wayTold; double _armedAt = -9;
     bool AsideWaits => _asideOrder != null && _aside is { CanAct: true } u && u.ActionsLeft == _asideOrder.Acts;
     public string MarchNote => EndTurnArmed && Idle > 0 ? $"{(StrikeAsks is { } shells ? shells + ".  " : Noted && _noteBad && NoteNow is { } n ? n + ".  " : "")}{IdleNames} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : Noted ? NoteNow : MarchWaits && _behind.Count > 0 ? BehindLine : null;
     bool Noted => _marchNote != null && _noteTurn == _turnCount;
@@ -731,7 +731,7 @@ public partial class Game
     void SetAside(Unit u, string what, (int x, int y) at)
     {
         if (what != "INTEL") _atTask.Add((u, at, u.ActionsLeft));
-        _asideFor = at;
+        (_asideFor, _asideWhat) = (at, what);
         bool pickup = what == "INTEL"; var o = _orders[u]; _orders.Remove(u);
         (_aside, _asideOrder, _asideActs) = (u, pickup ? o : null, u.ActionsLeft); Selected = u; _standKey = 0;
         string why = $"{what} IN REACH OF {u.Name}" + (pickup ? ". MARCH ON LEAVES IT" : MarchLeaves && _orders.Count > 0 && !_walking ? ". MARCH ON TAKES THE OTHERS" : "");
@@ -947,6 +947,8 @@ public partial class Game
     /// SIGHTLINE_MARCHLEAVES=0: a task counts as in reach by a guess at unscanned ground, or from two levels below it, and MARCH ON may walk the others into the way of whoever was
     /// named. Now it is what the outline of their move shows.
     public static bool MarchLeaves = true;
+    /// SIGHTLINE_MARCHATONCE=0: that somebody who does not march blocks the way of those who do is said only when nobody can take another step, turns later or never.
+    public static bool MarchAtOnce = true;
     /// Ways between floors that are still to go from index `i` of this walk on.
     static int Landings(Grid k, MarchLeg l, int i)
     {
@@ -998,6 +1000,15 @@ public partial class Game
             foreach (var (u, why) in lost) { if (_orders[u].Squad) _behind[u] = (_orders[u], why); _orders.Remove(u); }
             PauseMarch(StayLine(lost) + ". MARCH ON TAKES THE OTHERS"); return false;
         }
+        // they would queue behind somebody who does not march and so never makes room: said before the walk, once a turn for each
+        if (MarchAtOnce)
+            foreach (var l in legs)
+            {
+                if (InTheWayOf(l, Players.Where(p => !OnMarch(p) && p.CanAct && !(p == Vip && CaptiveLocked)), _ => false) is not { } by || _wayTold == (_turnCount, by)) continue;
+                int i = l.Path.FindIndex(t => t == (by.X, by.Y)); if (i >= 0 && l.Cum[i] > 2 * l.U.MoveBudget) continue;          // next turn is soon enough: they may be gone by then
+                _wayTold = (_turnCount, by); bool task = by == _aside && _marchNote != null;
+                PauseMarch(task ? $"{_asideWhat} IN REACH OF {by.Name}, WHO IS IN THE WAY OF {l.U.Name}. MOVE {by.Name} FIRST" : $"{by.Name} IS IN THE WAY OF {l.U.Name}. MOVE {by.Name} FIRST"); Selected = _noteBy = by; return false;
+            }
         OneWay(k, danger, moving, legs.Where(l => _orders[l.U] is { Squad: true, Via: null }).ToList(), true);
         foreach (var l in legs)
         {
