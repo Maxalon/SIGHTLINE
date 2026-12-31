@@ -13,11 +13,12 @@ namespace Sightline;
 //   A FIGHT with ways to choose from, nobody walks round every hard mission: in one column each node is PITCHED or ELITE.
 // The buildings of act 2 go by the same number: src/Mission.Tower.cs, DealtDecks. Rule 2 is rule 1 with seven ground floors for them
 // instead of the one LOBBY (GroundOf). The map is the same. Rule 3 is rule 2 without a SABOTAGE in act 2: its climb is empty, and nothing
-// that was tried filled or shortened it for the better (docs/TOWER.md section 16). Act 1 has it as before.
+// that was tried filled or shortened it for the better (docs/TOWER.md section 16). Act 1 has it as before. Rule 4 is rule 3 with four
+// rooms under the roof instead of the one VAULT (Mission.VaultOf).
 public partial class Run
 {
-    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1. SIGHTLINE_SABOTAGEOUT=0: rule 2.
-    public static int NewMapRule = 3;
+    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1. SIGHTLINE_SABOTAGEOUT=0: rule 2. SIGHTLINE_VAULTS=0: rule 3.
+    public static int NewMapRule = 4;
     /// The rule THIS map is made by. Saved (RunDto.MapRule): a campaign keeps the map it started with, and 0 is what every
     /// older save was made by. Never change what a number means; a new rule is a new number.
     public int MapRule = NewMapRule;

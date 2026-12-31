@@ -11,11 +11,16 @@ namespace Sightline;
 // Whoever called may be dead by then: the call has gone out. SIGHTLINE_RALLYWARN=0: they are told and act in one turn, and the banner comes after it.
 // Not in a tower: few missions there are empty, and who comes down when is settled in Game.LastLook.cs. In a DEFEND those on the board come, and the waves
 // besides: so there the banner does not say "the rest".
+// Whoever is called then walks until it sees somebody (CallComes; SIGHTLINE_CALLCOMES=0: it may dig in on the way).
 // SIGHTLINE_RALLY=0; at,from prices it.
 public partial class Game
 {
     public static int RallyAt = 5, RallyFrom = 3;
     public static bool RallyWarns = true;
+    /// Whoever is called walks until it sees somebody. Without it a pod known to be coming dug in behind the first good wall, 10 to 25 tiles off, and stayed there.
+    public static bool CallComes = true;
+    readonly HashSet<int> _summoned = new();
+    internal bool Summoned(Unit e) => CallComes && _summoned.Contains(e.PodId);
 
     readonly List<(Unit who, int x, int y)> _called = new();       // what the call said, until it is heard
 
@@ -40,7 +45,7 @@ public partial class Game
         if (_called.Count == 0) return;
         var idle = Sleepers;
         foreach (int pod in idle.Select(e => e.PodId).Distinct()) foreach (var (who, x, y) in _called) Learn(pod, who, x, y);
-        foreach (var e in idle) e.Alert = AlertLevel.Alert;
+        foreach (var e in idle) { e.Alert = AlertLevel.Alert; _summoned.Add(e.PodId); }
         _called.Clear(); if (idle.Count == 0) return;
         AiTele.Add("rally");
         _rallied = !RallyWarns;

@@ -315,8 +315,10 @@ public static class Stats
         _verbUsed.Clear();
     }
 
+    public static Action<string> OnAction;      // SIGHTLINE_KILLTELE
     public static void RecordAction(string verb)
     {
+        OnAction?.Invoke(verb);
         if (!Enabled || string.IsNullOrEmpty(verb)) return;
         string policy = _run != null ? _run.Policy : "greedy";
         if (!_actionsByPolicy.TryGetValue(policy, out var d)) _actionsByPolicy[policy] = d = new();

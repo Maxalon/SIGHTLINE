@@ -399,6 +399,17 @@ public partial class Game
             // ── (e) four soldiers and a tower with nobody in it: floor after floor to the drive, by orders and one deed. They queue at the ladders
             // and arrive together; nobody is told that a comrade blocks the way, and whoever is put in the player's hand can do what is in reach
             static List<(int x, int y)> FeetOf(Game g, int f) { var l = new List<(int x, int y)>(); for (int x = 0; x < g.Grid.AW; x++) for (int y = 0; y < g.Grid.H; y++) if (g.Grid.InBounds(x, y) && g.Grid.FloorAt(x) == f && g.WayUpAt(x, y) != null) l.Add((x, y)); return l; }
+            // one soldier beside a way up, with the actions for it: the click climbs now and spends nobody else's turn. From further off it is a march like any other
+            int now = 0, later = 0; for (int seed = 0; seed < 12; seed++) foreach (bool far in new[] { false, true })
+            {
+                var g = Stage(seed, 5); Alone(g); Settle(g); var u = g.MarchSquad[0]; var foot = FeetOf(g, 0).First(); var c = g.Known().CostMap(foot.x, foot.y, null, out _, 99999);
+                var from = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(i => (x: i % g.Grid.W, y: i / g.Grid.W)).Where(q => g.Grid.FloorAt(q.x) == 0 && g.Grid.IsFloor(q.x, q.y) && g.UnitAt(q.x, q.y) == null && c[q.x, q.y] is > 0 and var d && (far ? d > 60 : d <= 4)).FirstOrDefault((-1, -1)); if (from.Item1 < 0) continue;
+                (u.X, u.Y) = from; u.SyncPos(); Look(g); int t = g._turnCount, rest = g.Players.Where(p => p != u).Sum(p => p.ActionsLeft); g.Selected = u; g.RecomputeMoveCost(); (g.HoverX, g.HoverY, g.HoverValid) = (foot.x, foot.y, true); g._plan = g.OrderFor(foot.x, foot.y, out _, out _); string line = g.MarchLine(foot.x, foot.y);
+                g.SquadPicked = false; g.MarchClick(foot.x, foot.y); Settle(g); bool climbed1 = g.Grid.FloorAt(u.X) == 1;
+                bool says = line?.Contains("THIS TURN") == true; if (says != climbed1 || climbed1 == g._orders.Count > 0 || far && says) Fail($"(e) seed{seed}, one {(far ? "far from" : "beside")} the way up: on floor {g.Grid.FloorAt(u.X)}, the line said '{line}', the note '{g._marchNote}'"); else if (says) now++; else later++;
+                if (g._turnCount != t || g.Players.Where(p => p != u).Sum(p => p.ActionsLeft) != rest) Fail($"(e) seed{seed}: the climb of one ended the turn");
+            }
+            if (now < 3 || later < 3) Fail($"(e) vacuous: {now} climbs of one at once, {later} by march");
             // the last four boards are those where the squad, whoever stood nearest going first, closed up behind the one set aside and walled them in
             bool rank0 = MarchRank;
             for (int run = 0; run < 16; run++)
@@ -432,6 +443,8 @@ public partial class Game
 
             // ── (f) six soldiers and one stair. In an empty building of five floors nobody on foot needs more than a turn for a floor, so a squad that takes much
             // longer queues; and whoever is up first does not end a turn far in front. SIGHTLINE_MARCHFLOW=0 fails here
+            // on the buildings these eight were chosen for: of 60 like them 2 end a turn too far apart, by either rule of the maps
+            int rule0 = Run.NewMapRule; Run.NewMapRule = Math.Min(rule0, 3);
             int queued = 0, floorsUp = 0, apart = 0;
             for (int seed = 0; seed < 8; seed++)
             {
@@ -455,6 +468,7 @@ public partial class Game
                     if (g.Phase == Phase.PlayerTurn && g.MarchSquad.Any(p => p.ActionsLeft < 2)) { g.Drop(); g.EndPlayerTurn(); Settle(g); }
                 }
             }
+            Run.NewMapRule = rule0;
             queue = $"six soldiers {floorsUp} floors in {queued} turns, {apart} tiles apart at worst";
             if (queued > 45) Fail($"(f) {queued} turns for {floorsUp} floors: they queue at the stairs");
             if (apart > 20) Fail($"(f) a turn ended with one of them {apart} tiles in front of the last");

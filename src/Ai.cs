@@ -313,7 +313,7 @@ public static partial class Ai
 
         // a class that keeps its distance walks in only while nobody is there to keep it from
         // the last one left in a tower: it does not run, and with nobody in sight it comes, whatever its class (src/Game.LastLook.cs)
-        bool last = g.LastOne(e), comes = last && g.SeenPlayers().Count == 0;
+        bool last = g.LastOne(e), comes = (last || g.Summoned(e)) && g.SeenPlayers().Count == 0;
         float holdPull = !g.HoldLive ? 0 : !HoldsDistance(e) ? HoldPull : g.SeenPlayers().Count == 0 ? HoldPull * 3 : 0;
         (int x, int y) bestTile = (e.X, e.Y);
         int bestCost = 0;

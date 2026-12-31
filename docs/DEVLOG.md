@@ -22678,3 +22678,62 @@ Mended on the way: "FIELD CLEARED" was added after the save, so CONTINUE lost it
 
 REPORTTEST; stages `terms`, `terms4`, `SIGHTLINE_DEBRIEFSHOT=file:<save>`. Five tests ask for the new words. Left: the roster's SHARP, LONG, TOUGH, FAST and the tags OW, SUPP, R&G; BULWARK's card is still five or six lines. "As the mission ended" means the same turn, not the last blow.
 Not looked at: the banner of a pressure rise, FLEES over a hostile, the finale's sentences; briefings and the pressure card at 120% text.
+
+## DOES ONE SOLDIER DO ALL THE KILLING? (2026-12-30)
+
+No, and nothing was changed. The third newcomer said one sharpshooter killed nearly everything. Their own save at mission 7 says HALO 6, NOX 5, BISHOP 4, VEGA 4, KRESS 3, SLATE 1; for the bosses it is true (25 of 34 HP of one, the last one alone).
+Bots, whole campaigns, 16 arms (KILL, WATCH, ARMOR, focus, random, and one that favours its sharpshooter), slots 1077000 and up. The bars were set first: act if one soldier does half the damage in more than 25% of runs AND the others idle in more than 35% of their turns.
+
+| missions 7 to 9 | heat 0 | RECRUIT | heat 4 |
+|---|---|---|---|
+| top soldier's share of the damage, by arm | 34-36% | 33-36% | 33-36% |
+| second soldier | 21-23% | 22-23% | 22-23% |
+| runs where one does half or more | 6.7 +-1.6% (n 952) | 5.5 +-1.9% (n 544) | 6.7 +-2.2% (n 481) |
+
+The favourite reaches 7.9 +-2.5%. Staged with clear sight, a fed sharpshooter fells a whole mission 9 group in one turn 43% of the time, then has an empty clip and a PIERCE that rests three turns: an opening, not a mission.
+**The second bar was crossed, and it is another complaint:** with a hostile in front, the others only move or do nothing in 32 to 40% of their turns, the top soldier too (24 to 32%). Worst in missions 4 to 6 (47% at heat 0) and act 2's finale (66%).
+Limits: bots do not march, rarely hide and hold nobody back; a person may lean on one soldier more. On RECRUIT a mid-boss of missions 7 to 9 dies in the turn it is first hit in 46 to 52% of planned runs (3 to 6% at heat 0), because the stand is off there on purpose.
+Tools: `SIGHTLINE_KILLTELE=1` prints `KSQD` (work per soldier) and `KBOSS` (who hurt a boss) as well; `SIGHTLINE_BOTFEED=SHARPSHOOTER` is the bot with a favourite.
+
+## WHY THE MIDDLE IS FLAT, AND THE CALL THAT WAS NOT ANSWERED (2026-12-31)
+
+**Cause.** A board of missions 4 to 6 holds 3.5 to 4.9 hostiles, about two groups. The noise of the first fight brings the patrol, so everybody dies at the first wall before the task is touched. The task words change nothing in what a player does.
+Won missions that end by a cleared field, act 1, heat 0. The newcomer bot (`SIGHTLINE_BOTCLEAR=1`) fights whoever is awake first and does the task after, as the diaries do:
+
+| | search bot M4-6 | newcomer bot M4-6 | newcomer bot M7-9 |
+|---|---|---|---|
+| STEAL | 72% | 89% | 82% |
+| RESCUE | 44% | 63% | 78% |
+| HACK | 63% | 86% | 89% |
+| SABOTAGE | 91% | 95% | 97% |
+
+Idle soldier-turns with a hostile in front: 42% in missions 4 to 6 (first turn 82%, fourth and fifth 30%). A third of them because nobody was known as the turn began, 18% awake but out of sight, 18% hidden and waiting, 20% the bot's own fault.
+
+**Mended: "WHOEVER IS LEFT IS COMING" is true.** One call in four was never answered: the group dug in behind the first good wall, 10 to 25 tiles off. By hand that was three turns on watch for nobody. A called group now walks until it sees somebody: 2 of 66 calls unanswered, 17 of 66 without (CALLCOMESTEST, `SIGHTLINE_CALLCOMES=0`).
+Campaign wins, paired: greedy RECRUIT +0.8 [-1.4, 2.9] (n 400), focus heat 0 -1.0 [-3.7, 1.7] (n 300), heat 2 +0.5, heat 4 -2.5 [-6.3, 1.3], heat 6 -0.5 (n 200 each). Not measured in act 2, where nobody is called this way.
+
+**Dropped**
+- The call waits until the task is touched: the shares above did not move.
+- The patrol falls back to the EVAC when it hears a noise: -2.1 [-5.2, 0.4]. The patrol is often the first group met, so nobody is left to fall back.
+- The second group waits at the EVAC from the start: a task undone or over at once falls from 38.5 to 19.4% (-19 [-24, -14]), and by hand it gave the best turn of all, the drive grabbed under two guns with 22 tiles to run.
+  It failed on quiet turns, +0.6 [0.5, 0.8] against a limit of 0.3, nearly all on the walk in: the patrol used to be met there. Tried again with a shorter walk in.
+
+`SIGHTLINE_KILLTELE=1` prints `KIDLE` too: why a soldier had nothing to do.
+
+## THE TOWERS BY HAND, A WHOLE ACT (2026-12-31)
+
+Missions 1 to 8 of one act 2 campaign at heat 2, by hand, all won, one dead by the player's own blind END TURN. One run, one player; mission 9 and the finale were not reached.
+Good: the ground floors, how different the buildings look, the RESCUE of mission 5 and the HACK of mission 8, which were played to their end.
+Not good: two STEALs and a HACK ended as FIELD CLEARED, the terminal of mission 6 was never touched; 4 to 7 turns a mission without a decision from mission 3 on; the way out over the roof empty. The same complaint as in act 1 ("WHY THE MIDDLE IS FLAT").
+
+**Mended**
+- **Every tall tower had the same VAULT under its roof,** where the last fight is: missions 4, 5, 6 and 7 running. Four rooms now (VAULT, ARCHIVE, CONTROL ROOM, CELL BLOCK), never the same twice in a row. `Run.MapRule` 4, older campaigns keep their buildings; `SIGHTLINE_VAULTS=0` (TOWER 21).
+- AUTO-CAM dragged a tower that was all on the picture, and stayed at a "?". It leaves the frame alone and shows a contact for three seconds.
+- Remembered cover on an upper floor was drawn at the height of the ground.
+- A click on a stair in reach climbs at once ("CLIMB TO FLOOR 1, THIS TURN") and no longer sets a march that ends the turn. `SIGHTLINE_CLIMBNOW=0`.
+- Everybody down: the drill ends; elsewhere the turn passes by itself after "NOBODY IS UP". Same rules.
+- THEY COME LOOKING FOR YOU was said while they only searched upstairs. It says THEY SEARCH THE UPPER FLOORS.
+- SOUTH RELAY: right on 80 of 80 signs. The text floats at mast height and can overlap the room behind it. Nothing changed.
+
+**Two legs of MARCHTEST are looser than before.** (f) plays on rule 3 maps: the squad ends a turn too far apart on 2 of 60 seeds under rule 3 and 3 of 60 under rule 4. (n) lets 1 stair in 12 be blocked: 3 in 115 turns before, 7 in 125 now. Both faults are older than the rooms. Seen once and not traced: a march of the whole squad sent one soldier back downstairs.
+Left: a ghost of a soldier on another floor takes the click; a click just after a kill becomes a march; BREAK COVER does not count a tall crate shot down to a low one; "STEP UP TO THE EDGE TO SEE DOWN", "LEAVE 18 INTEL?" and "1+ TURN" are unclear; DEFEND for supply is no choice for a healthy squad; PATCH acts on one press, most others ask.

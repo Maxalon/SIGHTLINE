@@ -242,6 +242,91 @@ public static partial class Mission
         "................" },
         "4,5W+ 11,4E+ 6,7S+ 9,3No");
 
+    // The other rooms under the roof (Run.MapRule 4, docs/TOWER.md section 21): every tall tower had the same one there, four missions running.
+    static readonly Deck[] Vaults =
+    {
+        Vault,
+        // the room on one side, stacks in front of it, a guard room at its back
+        new("ARCHIVE", 1, (12, 5), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAVVVVVVV",
+        "AAAAAAAAAVVVVVVV",
+        "AAAAAAAAAVVVVVVV",
+        "AAAAAAAAAVVVVVVV",
+        "AAAAAAAAAVVVVVVV",
+        "AAAAAAAAAVVVVVVV",
+        "AAAAAAAAAGGGGGGG",
+        "AAAAAAAAAGGGGGGG",
+        "AAAAAAAAAGGGGGGG" }, new[] {
+        "................",
+        ".......o........",
+        "..##............",
+        "..........o...o.",
+        ".....##.........",
+        ".o..............",
+        "..##............",
+        "......o...o...o.",
+        "................",
+        "..o..o.......o..",
+        "................" },
+        "9,4W+ 12,2N+ 11,7S+ 9,9W+ 9,6Wo"),
+        // glass all round it: seen from every side of the floor, and seeing it
+        new("CONTROL ROOM", 1, (8, 5), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBAAVVVVVVAACCC",
+        "BBBAAVVVVVVAACCC",
+        "BBBAAVVVVVVAACCC",
+        "BBBAAVVVVVVAACCC",
+        "BBBAAAAAAAAAACCC",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA" }, new[] {
+        "................",
+        ".....oo.........",
+        "................",
+        "......o.........",
+        ".o............o.",
+        "................",
+        ".............o..",
+        ".o....#..o......",
+        "................",
+        "..o..#....#..o..",
+        "................" },
+        "5,6W+ 10,3E+ 5,4Wo 10,5Eo 6,3No 7,3No 8,6So 9,6So 2,4E+ 1,7S+ 13,5W+ 14,3N+"),
+        // three rooms in a row across the house: into the middle one only through the others
+        new("CELL BLOCK", 1, (8, 5), new[] {
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBVVVVVVCCCCC",
+        "BBBBBVVVVVVCCCCC",
+        "BBBBBVVVVVVCCCCC",
+        "BBBBBVVVVVVCCCCC",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA" }, new[] {
+        "................",
+        "......o.........",
+        "...o.......#..o.",
+        "................",
+        "o.........o...o.",
+        "...o............",
+        "............o...",
+        "...o.o....o.....",
+        "................",
+        ".#...oo...#...o.",
+        "................" },
+        "2,4N+ 1,7S+ 13,4N+ 14,7S+ 4,6E+ 10,5E+ 7,4No"),
+    };
+    /// The room under the roof under Run.MapRule 4: the campaign shuffles the four once and goes through them, a second try gets the next one.
+    static Deck VaultOf(int seed, int mission, bool redeploy) => Vaults.Select((d, i) => (d, h: Util.Hash3(seed, 0x7A17, i))).OrderBy(p => p.h).ElementAt((mission + (redeploy ? 1 : 0)) % Vaults.Length).d;
+    public static bool IsVault(string floor) => Vaults.Any(d => d.Name == floor);
+    public static int VaultPlans => Vaults.Length;
+
     static readonly Deck[] Middles =
     {
         new("OFFICES", 2, (8, 4), new[] {
@@ -384,7 +469,7 @@ public static partial class Mission
     /// What is wrong with the decks as they are written. For TOWERTEST.
     public static IEnumerable<string> DeckTrouble()
     {
-        foreach (var d in Middles.Concat(Grounds).Append(Lobby).Append(Vault).Append(Roof).Append(RoofPad).Append(Helideck))
+        foreach (var d in Middles.Concat(Grounds).Concat(Vaults).Append(Lobby).Append(Roof).Append(RoofPad).Append(Helideck))
         {
             int w = TowerW + 2 * d.Out.x, h = TowerD + d.Out.y;
             if (d.Rooms.Length != h || d.Stuff.Length != h || d.Raise is { } up && up.Length != h || d.Rooms.Concat(d.Stuff).Concat(d.Raise ?? d.Stuff).Any(r => r.Length != w)) yield return $"{d.Name} is not {w}x{h}";
@@ -399,7 +484,8 @@ public static partial class Mission
         var all = Decks(TowerKey(seed, mission, redeploy), n, mission >= Run.MaxMissions, obj is not (Objective.Eliminate or Objective.Decapitate), rule > 0 ? DealtDecks(seed, mission, n, redeploy) : null);
         if (mission >= Run.MaxMissions) return all;
         if (Storeys.Ground >= 0 && Storeys.Ground <= Grounds.Length) all[0] = Grounds.Append(Lobby).ElementAt(Storeys.Ground);
-        else if (rule > 1) all[0] = GroundOf(seed, mission, redeploy ? TowerDecks(seed, mission, obj, n, false, rule)[1] : all[1], redeploy);
+        else if (rule > 1) all[0] = GroundOf(seed, mission, redeploy ? TowerDecks(seed, mission, obj, n, false, Math.Min(rule, 3))[1] : all[1], redeploy);
+        if (rule > 3 && all.IndexOf(Vault) is >= 0 and var under) all[under] = VaultOf(seed, mission, redeploy);
         return all;
     }
     public static string[] GroundNames => Grounds.Append(Lobby).Select(d => d.Name).ToArray();

@@ -2179,7 +2179,7 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
-        ResetAnswers(); _rallied = false; _called.Clear(); ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
+        ResetAnswers(); _rallied = false; _called.Clear(); _summoned.Clear(); ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
         Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
             : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,
@@ -4488,7 +4488,7 @@ public partial class Game
         switch (Phase)
         {
             case Phase.Intro: HandleOverlayClick(); break;
-            case Phase.PlayerTurn: UpdatePlayer(); break;
+            case Phase.PlayerTurn: if (!PassAllDown(t)) UpdatePlayer(); break;
             case Phase.EnemyTurn: UpdateEnemy(); break;
             case Phase.Barracks:
                 // SETTINGS EVERYWHERE: [K] opens the FIELD MANUAL from the barracks (it was
@@ -5663,7 +5663,7 @@ public partial class Game
     /// Whose floor the picture is on: the selected soldier's, or that of the hostile that acts, if it is seen.
     public Unit FloorFocus()
     {
-        var u = Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : Announced ?? (_picks == _notePicks ? MarchFoe : null) ?? Selected;
+        var u = Phase == Phase.EnemyTurn && _aiIdx < _aiUnits.Count ? _aiUnits[_aiIdx] : Announced ?? Newcomer ?? Selected;
         return u != null && u.Alive && Vision.Shows(u) ? u : null;
     }
 
@@ -5768,7 +5768,10 @@ public partial class Game
     }
 
     /// Whom auto-cam shows while `focus` is in hand: whoever is news. One a banner has shown has been looked at, and the picture comes back.
-    Unit LookAt(Unit focus) => Announced ?? (MarchFoe is { } m && m != _announced ? m : focus);
+    Unit LookAt(Unit focus) => Announced ?? (Newcomer is { } m && m != _announced ? m : focus);
+    /// Whom a march stopped for, for as long as it takes to look, and until somebody is asked for: then the picture comes back to the soldier in hand. The arrow stays.
+    Unit Newcomer => _noteLook > 0f && _picks == _notePicks ? MarchFoe : null;
+    const float NoteLook = 3f; float _noteLook;
 
     void UpdateAutoCam(float dt)
     {
@@ -5776,7 +5779,9 @@ public partial class Game
         if (KbCursor && Phase == Phase.PlayerTurn && !AutoPlay)
         { View3D.Follow(Grid, View3D.TileWorld(CurX, CurY, 0.3f), dt); return; }
         if (!_autoCamManual || _walking) View3D.EndGlance(); else if (View3D.Glancing) { View3D.GlanceOn(Grid, dt); return; }
+        if (Phase == Phase.PlayerTurn && !_walking && Announced == null && MarchFoe != null) _noteLook -= dt;
         var focus = AutoCamFocus(); if (focus != null) focus = LookAt(focus);
+        if (View3D.TowerFramed) focus = null;       // the whole floor is on the picture: whoever is under a panel is slid clear like without auto-cam
         if (focus != null) View3D.Follow(Grid, View3D.ChipCentre(Grid, focus), dt);
         if (AutoPlay) return;
         if (IsPlayerInteractive()) View3D.KeepClear(this, new(Selected, AimedAway(), MarchFoe, _turnCount, _picks, HoverValid && Selected != null && (HoverX, HoverY) == (Selected.X, Selected.Y)), focus != null, dt);
@@ -7517,7 +7522,7 @@ public partial class Game
         }
         foreach (var e in Enemies) if (e.Alive) { e.ReactedThisTurn = false; e.Suppress = 0; } // OW resets; suppression expires
         Selected = AutoPlay ? Players.FirstOrDefault(p => p.CanAct) : NextToOrder(_lastPicked);
-        if (Noted && _noteBad) (_noteBy, _notePicks) = (Selected, _picks);       // it stopped in their turn: the turn opens on whom it stopped for, floor and all
+        if (Noted && _noteBad) (_noteBy, _notePicks, _noteLook) = (Selected, _picks, NoteLook);       // it stopped in their turn: the turn opens on whom it stopped for, floor and all
         ClearModes();
         ShowBanner("PLAYER TURN", false);
         SayRally();

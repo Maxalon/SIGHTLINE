@@ -711,10 +711,10 @@ public static partial class View3D
                 _wire = tier == Vision.Remembered;
                 _wireDim = _wire ? Vision.Confidence(x, y) : vf;
                 int h = g.LevelAt(x, y);
-                float baseY = 0f;
+                float baseY = 0f;           // of the props too: a remembered one is drawn here, where nobody stands to show how high the floor is
                 if (h > 0)
                 {
-                    float ht = TierH * h;
+                    float ht = TopOf(g, x, y);
                     if (_wire && Holo) PlateauTile(g, x, y, WireTint(_wireDim), wire: true);
                     else Solid(TileWorld(x, y, ht * 0.5f), 1f, ht, 1f,
                           Known(Biomed(Pal.HighSide), vf), Known(Biomed(((x + y) & 1) == 0 ? Pal.HighA : Pal.HighB), vf));

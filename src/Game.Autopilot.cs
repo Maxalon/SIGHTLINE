@@ -79,7 +79,7 @@ public partial class Game
         }
         TryFreeCaptive();                       // free a captive a soldier already stands next to
         if (AutoExtractStep()) return;          // B1: board / call the extraction on a big board
-        var u = Players.FirstOrDefault(p => p.CanAct);
+        var u = BotFeed != null && Players.FirstOrDefault(p => p.CanAct && Fed(p)) is { } fed ? fed : Players.FirstOrDefault(p => p.CanAct);
         if (u == null) { EndPlayerTurn(); return; }
         if (RelayOrders()) return;
         Selected = u;

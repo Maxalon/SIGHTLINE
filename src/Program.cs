@@ -270,6 +270,8 @@ public static class Program
         {
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
+        Game.BotClear = Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLEAR") == "1";     // the bot fights whoever is awake first and does the task after
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RALLYWARN") == "0") Game.RallyWarns = false;     // they are told and act in one turn
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PATROLAPART") == "0") Game.PatrolApart = false;    // patrols walk in the order of the list, through a mate who has just stopped (Game.Patrol.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BLOWFIRST") == "0") Game.BlowFirst = false;        // a pod startled from hiding runs before the blow lands (Game.BlowFirst.cs)
@@ -299,6 +301,7 @@ public static class Program
         string planAs = Environment.GetEnvironmentVariable("SIGHTLINE_BOTPLAN"), planBad = null;
         if (planAs?.StartsWith("LINE:") == true) { if (!Enum.TryParse(planAs[5..], true, out Game.PlanLine) || Game.PlanLine == Tag.None) planBad = $"SIGHTLINE_BOTPLAN: '{planAs}' names no line"; }
         else Game.Plan.AddRange(Upgrades.Read(planAs, out planBad));
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFEED") is { Length: > 0 } feed) { if (Tags.OfClass(feed) == Tag.None) planBad ??= $"SIGHTLINE_BOTFEED: '{feed}' is no class"; Game.BotFeed = feed; }
         var outRows = Upgrades.Read(Environment.GetEnvironmentVariable("SIGHTLINE_OUT"), out string outBad); Upgrades.Out.UnionWith(outRows);
         if ((planBad ?? outBad) != null) RefuseBatch(planBad ?? outBad);
         foreach (var w in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRANDOM") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -680,6 +683,7 @@ public static class Program
         Storeys.LongLadder = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERLADDER") != "0";
         Storeys.Held = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPODS") != "0";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLONE") == "0") Game.MarchLone = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CLIMBNOW") == "0") Game.ClimbNow = false;
         Mission.LonePod = Environment.GetEnvironmentVariable("SIGHTLINE_LONEPOD") != "0";
         // SIGHTLINE_TOWERSTART=0: the squad lands across the street.
         Storeys.AtTheCorner = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERSTART") != "0";
@@ -829,6 +833,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GROUNDS") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 1);
         // SIGHTLINE_SABOTAGEOUT=0 : new campaigns of act 2 have SABOTAGE in their towers again (Run.MapRule 2, docs/TOWER.md section 16).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SABOTAGEOUT") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 2);
+        // SIGHTLINE_VAULTS=0 : new campaigns of act 2 have the one VAULT under every roof (Run.MapRule 3, docs/TOWER.md section 21).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_VAULTS") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 3);
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK
         // PAYS, which P21 named and could not cover. =1 restores the pre-milestone-5 ORDERING of
         // the SUPPLY/RECON card's full squad heal: it lands BEFORE Run.DebriefSurvivors' fresh-wound
@@ -3250,6 +3256,7 @@ public static class Program
             ("SIGHTLINE_STRIKETEST", Game.StrikesSelfTest),
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
+            ("SIGHTLINE_CALLCOMESTEST", Game.CallComesSelfTest),
             ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),
             ("SIGHTLINE_LEASHTEST", Game.LeashSelfTest),
             ("SIGHTLINE_BLOWTEST", Game.BlowSelfTest),

@@ -979,10 +979,10 @@ public partial class Run
     public static string FinaleKitClause(Faction f) => f switch
     {
         // (No boss name here — both call sites already headline it.)
-        Faction.Legion    => "shells marked tiles — keep moving, and kill it fast",
+        Faction.Legion    => "it shells marked tiles — keep moving, and kill it fast",
         Faction.Syndicate => "a shield covers its front — go round it or get above it",
         Faction.Wardens   => "a banner and a medic keep it going — kill those two first",
-        _                 => "rages at low HP — kill it quickly from there",
+        _                 => "it rages at low HP — kill it quickly from there",
     };
 
     static void AddEdge(MissionNode a, MissionNode b) { if (!a.Next.Contains(b.Id)) a.Next.Add(b.Id); }
