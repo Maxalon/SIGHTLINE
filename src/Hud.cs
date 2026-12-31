@@ -769,7 +769,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             int nameW = (int)Cfg.Measure(u.Name, 13, 1f).X;
             // status word (right): DOWN outranks all (FUL-7), then OW/HK, else a live BOND aura
             var (tag, tagInk) = down ? (u.CarriedBy != null ? "SAFE" : u.Stabilized ? "STABLE" : "DOWN", u.Stabilized ? Pal.Suspect : Pal.Foe)
-                : g.Stays(u) ? ("STAYS", Pal.Accent) : u.OnOverwatch ? ("OW", Pal.Accent) : u.Hunkered ? ("HK", Pal.Good) : g.OnMarch(u) ? ("MARCH", Pal.Friend) : g.Goes(u) ? ("GOES", Pal.Friend) : g.LeftOut(u) ? ("STAYS", Pal.TxtDim) : u.BondAura ? ("BOND", Pal.VipGold) : ("", Pal.Txt);
+                : g.Stays(u) ? ("STAYS", Pal.Accent) : u.OnOverwatch ? ("WATCH", Pal.Accent) : u.Hunkered ? ("HUNKER", Pal.Good) : g.OnMarch(u) ? ("MARCH", Pal.Friend) : g.Goes(u) ? ("GOES", Pal.Friend) : g.LeftOut(u) ? ("STAYS", Pal.TxtDim) : u.BondAura ? ("BOND", Pal.VipGold) : ("", Pal.Txt);
             int tagX = (int)(r.X + r.Width - 7 - Cfg.Measure(tag, 12, 1f).X);
             if (tag != "") Cfg.Text(tag, new Vector2(tagX, (int)r.Y + 5), 12, 1f, Raylib.Fade(tagInk, txtA));
             if (!string.IsNullOrEmpty(u.Nickname))   // earned callsign, in quotes, as much of it as the word leaves room for
@@ -1246,6 +1246,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 _cacheRect.X, _cacheRect.Y + _cacheRect.Height + 6, Pal.VipGold);
             return;
         }
+        foreach (var (chip, u) in RosterChips)
+            if (Raylib.CheckCollisionPointRec(m, chip) && ChipSays(u) is { Length: > 0 } says) { DrawHoverCard(u.Name, says, chip.X + chip.Width + 8, chip.Y, Pal.Accent); return; }
         foreach (var (title, says, chip) in _boonChips)
         {
             if (!Raylib.CheckCollisionPointRec(m, chip) && !(g.NoPersist && _forcedHover == "boon")) continue;
@@ -2623,8 +2625,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static bool TooltipFull;
 
     /// Words of a marker that this card says itself, one way or the other.
-    public static bool CardTells(string tag) => tag is "MARKED" or "CROSSFIRE" or "SUPP" or "FLEES" or "WAVERS" or "HUNKER";
+    public static bool CardTells(string tag) => tag is "MARKED" or "CROSSFIRE" or "SUPPRESSED" or "FLEES" or "WAVERS" or "HUNKER";
 
+    const string Corks = "last action here";
     static void DrawTooltip(Game g)
     {
         if (g.Phase is not (Phase.PlayerTurn or Phase.EnemyTurn)) return;
@@ -2675,6 +2678,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
         }
 
+        if (g.CorksTheWay(a) is { } way) flags.Add((way, Corks, Pal.Foe));
         if (g.MateAnswers(a, d, o)) flags.Add(("IF IT FALLS", Game.AnswerSays, Pal.Foe));      // src/Game.ReturnFire.cs
 
         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
@@ -2684,7 +2688,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             static int Weight(string v)
             {
-                if (v == Game.AnswerSays) return 50;   // what the shot costs outweighs what it gains
+                if (v is Game.AnswerSays or Corks) return 50;   // what the shot costs outweighs what it gains
                 if (v.EndsWith(" damage")) return 40;      // PYRE, PACK HUNT: a point of damage outweighs a point of aim
                 int best = -1, n = 0; bool any = false;
                 foreach (char ch in v + " ") { if (char.IsDigit(ch)) { n = n * 10 + (ch - '0'); any = true; } else { if (any) best = Math.Max(best, n); n = 0; any = false; } }
@@ -3784,7 +3788,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // player into overwriting a live campaign. NEW RUN says so when it WILL overwrite one; the
     // disk read is NoPersist-gated so headless shots stay byte-stable (harness never touches disk).
     /// Out of the shop: promotions come next, then the map.
-    static void ProceedPlate(Game g) { bool sure = Game.Asks("shop"); DrawOverlayButton(ShopProceed, sure ? $"LEAVE {g.RunState.Intel} INTEL?" : "PROCEED", sure ? Pal.Suspect : Pal.Friend, "Enter"); }
+    static void ProceedPlate(Game g) { bool sure = Game.Asks("shop"); DrawOverlayButton(ShopProceed, sure ? $"KEEP {g.RunState.Intel} INTEL?" : "PROCEED", sure ? Pal.Suspect : Pal.Friend, "Enter"); }
 
     static void EndDoors(Game g, bool win, int by, float btnIn)
     {
@@ -6674,10 +6678,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var t = new System.Collections.Generic.List<string>();
         if (Specialist.Level(u) > 0) t.Add(Specialist.Label(u));
         if (u.HasPerk(Perk.Reflexes) || u.HasPerk(Perk.Guardian)) t.Add("OVERWATCH");
-        if (u.HasPerk(Perk.Deadeye) || u.Aim >= 72) t.Add("SHARP");
+        if (u.HasPerk(Perk.Deadeye) || u.Aim >= 72) t.Add("GOOD AIM");
         if (u.HasPerk(Perk.LockOn)) t.Add("FLANKER");
         if ((u.Weapon != null && (u.Weapon.Kind == WeaponKind.Shotgun || u.Weapon.Kind == WeaponKind.Smg)) || u.HasPerk(Perk.CloseQuarters)) t.Add("CLOSE");
-        if ((u.Weapon != null && u.Weapon.Kind == WeaponKind.Sniper) || u.HasPerk(Perk.Marksman)) t.Add("LONG");
+        if ((u.Weapon != null && u.Weapon.Kind == WeaponKind.Sniper) || u.HasPerk(Perk.Marksman)) t.Add("FAR");
         if (u.HasPerk(Perk.Tank) || u.HasPerk(Perk.Hardened) || u.MaxHp >= 11) t.Add("TOUGH");
         if (u.HasPerk(Perk.Sprinter) || u.Mobility >= 8) t.Add("FAST");
         if (u.Cls == "CORPSMAN") t.Insert(0, "MEDIC");   // the support role leads its tag list
@@ -6687,11 +6691,27 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 "GUNNER" => u.HasSignature ? "SUPPRESS" : "HEAVY",
                 "ASSAULT" => "ASSAULT",
                 "RANGER" => "CLOSE",
-                "SHARPSHOOTER" => "SHARP",
+                "SHARPSHOOTER" => "GOOD AIM",
                 "CORPSMAN" => "MEDIC",
                 _ => "SOLDIER",
             });
         return t;
+    }
+
+    /// What the words on a soldier's card in the roster mean, a line each.
+    public static string ChipSays(Unit u)
+    {
+        var l = new System.Collections.Generic.List<string>(); if (u.IsVip || u.Downed) return "";
+        if (u.OnOverwatch) l.Add("WATCH: fires at hostiles who move in sight, in their turn."); else if (u.Hunkered) l.Add("HUNKER: keeps down and is harder to hit until your next turn.");
+        if (string.IsNullOrEmpty(u.CustomTag))
+            foreach (var s in Specialties(u))
+                if (s switch
+                {
+                    "GOOD AIM" => $"hits more often than most. Aim {u.Aim}.", "CLOSE" => "best from close by.", "FAR" => "best from far off.",
+                    "TOUGH" => $"takes more than most. {u.MaxHp} HP at full health.", "FAST" => $"walks further than most. {u.Mobility} tiles an action.", "FLANKER" => "best from the side, past the cover.",
+                    "OVERWATCH" => "best when they come to you.", "MEDIC" => "mends the others.", "HEAVY" or "SUPPRESS" => "a machine gun. It breaks cover and pins hostiles down.", _ => null,
+                } is { } says) l.Add($"{s}: {says}");
+        return string.Join("\n", l);
     }
 
     /// Compact HP-per-soldier row used on the shop screen.

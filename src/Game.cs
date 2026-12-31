@@ -2658,7 +2658,7 @@ public partial class Game
         SecondaryKind.Swift      => $"Finish the mission by turn {SwiftTurns}.",
         SecondaryKind.CleanSweep => "Have every hostile dead when the mission ends.",
         SecondaryKind.Ghost      => $"Stay concealed to the end of turn {GhostTurns}: no attack, nobody found.",
-        SecondaryKind.Demolition => $"Destroy {DemoRequired} pieces of cover or barrels. What counts: a barrel you set off and what it breaks, cover shot to pieces by a machine gun or by a shotgun up close, a BREACH. A frag does not count.",
+        SecondaryKind.Demolition => $"Break {DemoRequired} pieces of cover or barrels. A tall piece knocked down to a low one counts, and so does a low one that is gone. Frags, barrels and BREACH break it, a machine gun, and a shotgun from close by.",
         SecondaryKind.Bounty     => $"Kill {BountyName}. It is marked BONUS once it is seen. The rest may live.",
         _ => "",
     } + $" Pays +{SecondaryIntel} intel" + (SecondaryState switch { BonusState.Earned => ". EARNED: paid when the mission is won.", BonusState.Lost => ". LOST for this mission.", _ => " when the mission is won." });
@@ -3482,8 +3482,13 @@ public partial class Game
         var hit = Grid.DamageCover(tile.Value.x, tile.Value.y, 1);
         if (hit != Grid.CoverHit.None) CoverHitFx(tile.Value.x, tile.Value.y, hit);
         // W10 DEMOLITION secondary: a player's heavy fire finishing a cover tile counts.
-        if (hit == Grid.CoverHit.Destroyed && shooter.Team == Team.Player) DemoProgress++;
+        if (Demolished(hit) && shooter.Team == Team.Player) DemoProgress++;
     }
+
+    /// BREAK COVER: a piece knocked down a step is broken, whoever of the squad did it and with what. SIGHTLINE_DEMOSTEPS=0: only a piece that is gone counts, and
+    /// nothing a frag breaks: three tall crates blown down to low ones read 0/3.
+    public static bool DemoSteps = true;
+    static bool Demolished(Grid.CoverHit hit) => DemoSteps ? Grid.Broken(hit) : hit == Grid.CoverHit.Destroyed;
 
     /// Feedback for a cover tile taking damage / degrading.
     public void CoverHitFx(int x, int y, Grid.CoverHit hit)
@@ -3496,7 +3501,7 @@ public partial class Game
                 break;
             case Grid.CoverHit.Downgraded:
                 Fx.Burst(c, Pal.RGBA(150, 160, 175), 15, 190f, 0.5f, 4f);
-                Fx.PopText(c + new Vector2(0, -20), "COVER CRACKED", Pal.TxtDim, 16f);
+                Fx.PopText(c + new Vector2(0, -20), "COVER BROKEN", Pal.TxtDim, 16f);
                 Audio.Play("hit");
                 break;
             case Grid.CoverHit.Destroyed:
@@ -4193,7 +4198,7 @@ public partial class Game
                 var ch = Grid.DamageCover(x, y, Grid.HighCoverHp);
                 if (ch != Grid.CoverHit.None) CoverHitFx(x, y, ch);
                 // W10 DEMOLITION secondary: cover levelled by a player-credited blast counts too.
-                if (ch == Grid.CoverHit.Destroyed && _barrelCreditTeam == Team.Player) DemoProgress++;
+                if (Demolished(ch) && (x, y) != (bx, by) && _barrelCreditTeam == Team.Player) DemoProgress++;      // its own drum is counted above
                 if ((x != bx || y != by) && Grid.IsBarrel(x, y)) chain.Add((x, y));   // catch neighbours
                 // residue fire. W10 PYROMANIACS boon: fire the SQUAD starts burns +2 turns (denial).
                 Grid.LightFire(x, y, Grid.FireTurns
@@ -5368,10 +5373,23 @@ public partial class Game
         var u = Arming?.At == Aimed.Ground || SquadPicked ? null : View3D.PickUnit(Grid, View3D.AllUnitsPublic(this), screen, Cam3D);
         // a throw goes to the tile under the pointer, not to a squadmate whose marker shows through from another floor
         if (Arming is { Arc: true } && u is { Team: Team.Player } && Atlas.Floor(u.X) != View3D.Floor) u = null;
+        // looking at a floor, somebody of ours on another one shows through: a tile the soldier in hand can go to comes first, and so does whoever else stands there
+        if (GhostsYield && u is { Team: Team.Player } && Arming == null && (Atlas.Tall || u == Selected) && Atlas.Floor(u.X) != View3D.Floor)
+        {
+            bool faint = View3D.OtherFloor(this, u) != null;       // else they stand in the street, in plain view: only the floor in view comes before them
+            var there = View3D.PickUnit(Grid, View3D.AllUnitsPublic(this).FindAll(p => p.Team == Team.Enemy || Atlas.Floor(p.X) == View3D.Floor), screen, Cam3D);
+            if (there != null) u = there; else if (View3D.PickTile(Grid, screen, Cam3D, out tx, out ty) && (faint || Atlas.Floor(tx) == View3D.Floor) && OfUse(tx, ty)) return true;
+        }
         if (u != null) { tx = u.X; ty = u.Y; return true; }
         if (Arming == null && !AimMode && View3D.UnseenMarkAt(this, screen) is { } mark) { (tx, ty) = mark; return true; }
         return View3D.PickTile(Grid, screen, Cam3D, out tx, out ty);
     }
+
+    /// SIGHTLINE_GHOSTCLICK=0: the marker of one of ours on another floor takes every click on it, also that of the soldier in hand.
+    public static bool GhostsYield = true;
+    /// A click there now moves the soldier in hand, or fires at the barrel.
+    bool OfUse(int x, int y) => AimMode ? CanShootBarrel(Selected, x, y)
+        : Selected is { CanAct: true } u && MoveCost != null && Grid.IsFloor(x, y) && SeenUnitAt(x, y) == null && MoveCost[x, y] is > 0 and var c && (c <= u.MoveBudget || u.ActionsLeft >= 2);
 
     /// The camera for this board. Rebuilt per call: it depends only on the grid and View3D's camera
     /// terms, all of which are cheap, and caching it would need invalidating on every one.
@@ -5535,7 +5553,7 @@ public partial class Game
             if (heels && (KbCursor || Targeting)) return;
             if (HoverValid && !KbCursor && !Targeting && SeenUnitAt(HoverX, HoverY) is not { Team: Team.Player }) { (KbCursor, CurX, CurY) = (true, HoverX, HoverY); return; }
         }
-        if (Inp.IsKeyPressed(KeyboardKey.Space) && HoverValid) { BoardAct(HoverX, HoverY); return; }
+        if (Inp.IsKeyPressed(KeyboardKey.Space) && HoverValid) { PressBoard(HoverX, HoverY); return; }
         if (KbCursor && Hud.MouseDelta() != Vector2.Zero) KbCursor = false;  // mouse takes back over (a PINNED pointer never moves)
 
         if (Inp.IsMouseButtonPressed(MouseButton.Right)) { if (Targeting || !TakeBackStance() && !CancelMarch()) ClearModes(); return; }
@@ -5575,7 +5593,7 @@ public partial class Game
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
             if (!HoverValid || (!ClickGuard || SeenUnitAt(HoverX, HoverY) != null) && Hud.StrayClick(m)) return;      // on open ground BoardAct says why
             if (SeenUnitAt(HoverX, HoverY) is { Team: Team.Enemy }) Hud.ClickedToFire(m);
-            BoardAct(HoverX, HoverY);
+            PressBoard(HoverX, HoverY);
         }
     }
 
@@ -6026,7 +6044,7 @@ public partial class Game
             case "shove": ArmVerb("shove"); break;
             case "drag": ArmVerb("drag"); break;
             case "vault": ArmVerb("vault"); break;
-            case "ability": if (StanceOpen && _awayFromStance) { _awayFromStance = false; SayNo("READY ALREADY. ONCE MORE PUTS IT AWAY"); } else if (!TakeBackStance()) DoAbility(); break;
+            case "ability": if (PatchAsks && Selected?.Ability == AbilityKind.Heal && (Armed("patch") || CanAbility(Selected))) { ArmVerb("patch"); break; } if (StanceOpen && _awayFromStance) { _awayFromStance = false; SayNo("READY ALREADY. ONCE MORE PUTS IT AWAY"); } else if (!TakeBackStance()) DoAbility(); break;
             case "verb2": ArmUp(Selected?.Verb2 ?? UpId.None); break;
             case "capstone": ArmUp(Selected?.Capstone ?? UpId.None); break;
             case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
@@ -6945,19 +6963,18 @@ public partial class Game
 
     /// CORPSMAN PATCH target: the most-wounded (lowest HP-fraction) alive, non-VIP squadmate
     /// standing Chebyshev-adjacent to the corpsman. Returns null if no one nearby needs aid.
+    static bool HurtForPatch(Unit medic, Unit p) => (p != medic || medic.HasSpec(Spec.CombatMedic)) && !p.IsVip && p.Hp < p.MaxHp && p.MaxHp > 0;
+    bool CanPatch(Unit medic, Unit p) => HurtForPatch(medic, p) && Grid.Near(medic.X, medic.Y, p.X, p.Y, 1 + Upgrades.Sum(medic, Stat.PatchReach));
     Unit MostWoundedAdjacentAlly(Unit medic)
     {
         if (medic == null) return null;
         // COMBAT MEDIC fork: longer reach (Cheby<=2) AND may patch SELF; the default PATCH is Cheby<=1
         // and skips self. (No new targeting mode — auto-target the most-wounded eligible ally; bounded Cd 3.)
-        int reach = 1 + Upgrades.Sum(medic, Stat.PatchReach);
-        bool allowSelf = medic.HasSpec(Spec.CombatMedic);
         Unit best = null;
         float worst = 1f;
         foreach (var p in AlivePlayers())
         {
-            if ((p == medic && !allowSelf) || p.IsVip || p.Hp >= p.MaxHp || p.MaxHp <= 0) continue;
-            if (!Grid.Near(medic.X, medic.Y, p.X, p.Y, reach)) continue;
+            if (!CanPatch(medic, p)) continue;
             float frac = (float)p.Hp / p.MaxHp;
             if (best == null || frac < worst) { best = p; worst = frac; }
         }
@@ -7093,7 +7110,14 @@ public partial class Game
         return true;
     }
 
-    void DoAbility()
+    /// SIGHTLINE_PATCHASKS=0: PATCH mends the worst hurt in reach at the first press.
+    public static bool PatchAsks = true;
+    /// Whom PATCH would mend on this tile: who stands there, or who hangs on their shoulder.
+    Unit PatientAt(Unit medic, int x, int y) => AlivePlayers().Where(p => CanPatch(medic, p) && (p.X, p.Y) == (x, y)).OrderBy(p => (float)p.Hp / p.MaxHp).FirstOrDefault();
+    int PatchGives(Unit medic, Unit p) => Math.Min(Unit.PatchHeal + Upgrades.Sum(medic, Stat.PatchHeal), p.MaxHp - p.Hp);
+
+    void DoAbility() => DoAbility(null);
+    void DoAbility(Unit patient)
     {
         using var _t = Truth(); using var _b = Blow();
         var u = Selected;
@@ -7158,7 +7182,7 @@ public partial class Game
                 if (!t.Active) ActivatePod(t.PodId);   // pinning fire reveals the pod
                 break;
             case AbilityKind.Heal:
-                var ally = MostWoundedAdjacentAlly(u);
+                var ally = patient ?? MostWoundedAdjacentAlly(u);
                 if (ally == null) return;
                 // COMBAT MEDIC fork heals 1 less (PatchHeal-1) — the trade for self-target + reach 2.
                 int baseHeal = Unit.PatchHeal + Upgrades.Sum(u, Stat.PatchHeal);

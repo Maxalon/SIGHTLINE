@@ -139,7 +139,7 @@ public partial class Game
                     finally { Cfg.InkProbe = null; Hud.AnimPin = -1f; Hud.TimePin = Renderer.TimePin = -1.0; }
                     sheets++; if (sc.Name.StartsWith("WIN") || sc.Name.StartsWith("LOSE"))
                         for (int i = 0; i < ink.Count; i++) for (int j = 0; j < i; j++) if (ink[i].s != ink[j].s && Raylib.CheckCollisionRecs(ink[i].r, ink[j].r)) fails.Add($"(g) {sc.Name} at {ui * 100:0}%: '{ink[i].s}' on '{ink[j].s}'");
-                    string asks = sc.Name switch { "SHOP-SURE" => "LEAVE 24 INTEL?", "DRAFT-SURE" => "OVERWRITE THE SAVED RUN?", "MAP-SURE" => "AGAIN TO GO", "WARROOM-SURE" => "SURE?", "CONFIRM" => "CAN STILL ACT", _ => null };
+                    string asks = sc.Name switch { "SHOP-SURE" => "KEEP 24 INTEL?", "DRAFT-SURE" => "OVERWRITE THE SAVED RUN?", "MAP-SURE" => "AGAIN TO GO", "WARROOM-SURE" => "SURE?", "CONFIRM" => "CAN STILL ACT", _ => null };
                     if (asks != null) Must(ink.Any(t => t.s.Contains(asks)), $"(g) {sc.Name} at {ui * 100:0}%: '{asks}' is not on the screen");
                     if (sc.Name != "MAP-SURE") continue;
                     // the pointer rests on the place: the card over the map covers that line and says it itself, in the window, and the question does not run out
