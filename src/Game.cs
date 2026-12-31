@@ -6760,7 +6760,7 @@ public partial class Game
         {
             int i = NearestSabotageSite(Selected);
             if (i < 0) return;
-            SabotageBlown.Add(i);
+            SabotageBlown.Add(i); SaPlant(i);
             // balance fix: planting a charge GOES LOUD — break stealth + rouse pods near the
             // site (no free, uncontested sabotage; the squad must hold while it plants all 3).
             HackNoise(SabotageSites[i].x, SabotageSites[i].y);
