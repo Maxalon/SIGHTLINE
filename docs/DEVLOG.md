@@ -22984,3 +22984,31 @@ SCOUT FLIGHT was barely worth its 20: the marks showed which door to take, but t
 - After an evacuation the squad keeps its order of cards; it was the order of boarding. No flag: it changes who lands where in the next mission.
 
 **Left:** the finale's ground in shop and map; a flag on one's own floor takes no click (one soldier walked off a roof for it); SURGE does not say that the receiver's gun is empty; SLIPSTREAM armed and swapped for another verb spends its cooldown; a scout mark does not look its age.
+
+## AN EVENT IS MET ON THE WAY (2026-12-31)
+
+**`Run.MapRule` 6, for campaigns begun from now on** (`SIGHTLINE_EVENTFIGHT=0`: the old way; older campaigns keep theirs). Choosing an EVENT opens its situation, then the barracks once more (who goes may change), and the only way on is the battle of the same node: a plain one that pays 12 less. Every run is ten missions.
+**What an answer costs may come out of that pay**, and the card says so ("3 out of the pay"). Priced answers that are open: 94 of 118, against 6 of 117 before. The WAR PROFITEER bets the pay. If the mission is lost and the run goes on, what was owed is forgiven.
+
+Greedy RECRUIT, act 1, whole campaigns, n 400 each, paired; the bars (within 4 points, 24 to 50%) were written first:
+
+| | takes every event | goes round them |
+|---|---|---|
+| before the merge with the reaction change | 40.0% | 40.8% |
+| after it, fresh slots | 37.8% | 36.0% |
+| rule off, slots of the first line | 27.8% | |
+
+**A NEW REFERENCE TABLE. Compare with this one from now on.** Won in per cent, n 160 a cell, slots 1175000 to 1175159, default route, build 6866a7cf; the table before in brackets, on other slots, so not paired. `*`: beyond the interval.
+
+| act | bot | RECRUIT | heat 0 | 2 | 4 | 6 | 8 |
+|---|---|---|---|---|---|---|---|
+| 1 | focus | 97.5 (89.4)* | 86.2 (74.4)* | 81.9 (60.6)* | 56.9 (46.9) | 46.9 (29.4)* | 14.4 (8.1) |
+| 1 | random | 90.6 (79.4)* | 75.0 (61.9)* | 61.3 (38.8)* | 37.5 (21.9)* | 20.6 (8.1)* | 2.5 (3.1) |
+| 1 | greedy | 36.9 (24.4)* | 19.4 (12.5) | 6.2 (5.6) | 2.5 (1.2) | 0.0 (0.0) | 0.0 (0.0) |
+| 2 | focus | 93.1 (90.6) | 84.4 (74.4)* | 73.1 (59.4)* | 70.6 (48.8)* | 38.8 (23.1)* | 11.9 (5.6)* |
+| 2 | random | 86.9 (68.8)* | 80.0 (60.6)* | 53.8 (37.5)* | 44.4 (26.2)* | 13.1 (8.8) | 1.2 (0.0) |
+| 2 | greedy | 40.6 (26.2)* | 22.5 (21.9) | 11.2 (6.2) | 8.1 (1.9)* | 0.0 (0.6) | 0.0 (0.0) |
+
+**The ladder got no easier for a player who went round events; the bots used to walk into them.** Focus at heat 4 on the table's slots: act 1 40.0 with the rule off, 56.9 with it, 60.0 going round them; act 2 58.1, 70.6, 71.9. So the old table was too low, and nothing is taken back for it. Not in this table: reaction bonuses on the reaction only ("THE END OF ACT 1, BY HAND").
+TOWERTEST's "last one comes" stage is pinned to map rule 5: by rule 6 its mission 5 is another one, where most come without the rule under test.
+**Left:** act 2's events by hand; how the middle heats feel to a person; a DECAPITATE behind an early event pays 2.

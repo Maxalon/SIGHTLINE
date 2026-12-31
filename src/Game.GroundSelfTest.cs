@@ -56,10 +56,11 @@ public partial class Game
     /// its class it is nearer turn by turn and meets a squad that stands still. With SIGHTLINE_LASTCOMES=0 it runs, or stays where it is.
     static string LastOneTests(Action<string> fail)
     {
-        var was = (LastComes, Storeys.Tower, Storeys.Act2, BoardCurve, Storeys.Ground); var met = new int[2]; var turns = new int[2]; int cases = 0;
+        var was = (LastComes, Storeys.Tower, Storeys.Act2, BoardCurve, Storeys.Ground, Run.NewMapRule); var met = new int[2]; var turns = new int[2]; int cases = 0;
         try
         {
             Storeys.Act2 = false; BoardCurve = false; Storeys.Ground = -1;
+            Run.NewMapRule = Math.Min(Run.NewMapRule, 5);      // the stage hangs on the force of the node: by rule 6 mission 5 may be the one behind an event, and there most come without the rule too
             foreach (string cls in new[] { "GRUNT", "DOORMAN", "SNIPER", "MEDIC", "SPOTTER", "PIKEMAN" }) foreach (int floors in new[] { 3, 5 }) for (int seed = 0; seed < 3; seed++) for (int rule = 1; rule >= 0; rule--)
             {
                 LastComes = rule == 1 && was.LastComes; Storeys.Tower = floors; string at = $"last one {cls} x{floors} seed{seed}";
@@ -75,7 +76,7 @@ public partial class Game
             }
             if (met[0] * 2 > cases) fail($"last one: vacuous, {met[0]} of {cases} come without the rule");
         }
-        finally { (LastComes, Storeys.Tower, Storeys.Act2, BoardCurve, Storeys.Ground) = was; }
+        finally { (LastComes, Storeys.Tower, Storeys.Act2, BoardCurve, Storeys.Ground, Run.NewMapRule) = was; }
         return $"last one: {met[1]} of {cases} come to a squad that waits, after {turns[1] / Math.Max(1.0, met[1]):0.0} turns (without the rule {met[0]})";
     }
 }

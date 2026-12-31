@@ -5919,6 +5919,7 @@ public partial class Game
         // back rather than crash a shot batch.
         var wantId = Environment.GetEnvironmentVariable("SIGHTLINE_EVENTID");
         GameEvent pinned = string.IsNullOrEmpty(wantId) ? null : System.Array.Find(EventCatalog.All, e => e.Id == wantId);
+        if (pinned != null && _run.EventsOnTheWay && _run.Map.Find(n => n.Kind == NodeKind.Event) is { } way) { _eventNode = way; _run.EventAt = way.Id; }      // with the mission behind it
         _activeEvent = pinned ?? (EventCatalog.All.Length > 0 ? EventCatalog.All[0] : null);
         Phase = Phase.Barracks;
     }
@@ -12378,7 +12379,12 @@ public partial class Game
             foreach (var a in run.Map)
             {
                 // ═══ (B) EVENT pays 0; START / BOSS keep the bare base (unchanged by this wave) ══
-                if (a.Kind == NodeKind.Event)
+                if (a.Kind == NodeKind.Event && !a.NoFight)
+                {
+                    eventNodes++;
+                    if (a.Intel != baseAt(a.Mission) + a.TaskPay.Value + Run.EventDiscount) fails.Add($"B:event on the way {a.Intel} seed{s}");
+                }
+                else if (a.Kind == NodeKind.Event)
                 {
                     eventNodes++;
                     if (a.Intel != 0) fails.Add($"B:event intel {a.Intel} seed{s}");
@@ -12418,7 +12424,8 @@ public partial class Game
                 var lines = Hud.NodeHoverLines(run, a);
                 hoverNodes++;
                 string joined = string.Join(" | ", lines);
-                if (a.Kind == NodeKind.Event)
+                if (a.Kind == NodeKind.Event && !a.NoFight && !joined.Contains("a situation")) fails.Add($"D:situation seed{s} [{joined}]");
+                if (a.NoFight)
                 {
                     // it must name the signal, must NOT name an objective it does not have, and
                     // must not claim a force is waiting on a node with no fight.
@@ -12606,6 +12613,7 @@ public partial class Game
             var restored = mapsUnder();
             for (int i = 0; i < restored.Count; i++)
             {
+                if (restored[i].k == NodeKind.Event && Run.NewMapRule > 5) continue;      // a mission of its own since
                 int want = PreWaveIntel(restored[i].k, restored[i].m);
                 if (restored[i].intel != want)
                 { fails.Add($"E2:{restored[i].k} m{restored[i].m} restored {restored[i].intel} != prewave {want}"); break; }

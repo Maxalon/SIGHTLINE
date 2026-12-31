@@ -134,6 +134,13 @@ seeds (mix of WIN/LOSE, no exceptions):
   reload-stable); event salvage pends in `Run.PendingSalvageReward` and pays at run end (win or loss).
   `NodeKind.Event` (append-only), `src/Events.cs`, `Hud.DrawEventScreen`; deterministic+save-safe;
   `SIGHTLINE_EVENTTEST`; `SIGHTLINE_EVENTID=<id>` pins the staged screenshot event. The keys 1, 2, 3 answer the card.
+  **An event is on the way to a mission** (`Run.MapRule` 6, campaigns begun since; `SIGHTLINE_EVENTFIGHT=0`: new ones as before): choosing the
+  node opens the situation, then the barracks again (who goes may change), and the only way on is the battle of the same node, a plain one whose
+  pay is 12 less. So every run is 10 missions. The node is an event with a battle at its shoulder, `EVENT > HACK`; its card says why it pays what
+  it pays, the event card names the mission and its pay, and after the answer the node is that mission. What an answer costs may come out of that
+  pay (`3 out of the pay`), else it is `TOO DEAR`; the WAR PROFITEER bets the pay (`Run.EventPay`, saved; the debrief says `EVENT`). Closed with
+  the card open, a run comes back to the arrival at the barracks and the same event. `Game.ChooseNode`, `Run.EventAt`, `EventCatalog.PreviewOf`,
+  `SIGHTLINE_EVENTWAYTEST`. Bots: `SIGHTLINE_ROUTE=noevent` goes round events; `SIGHTLINE_SHOPTELE=1` prints each answer and how many priced ones were open.
 - **32 authored arenas (VANGUARD W5):** +CRUCIBLE/STEPWELL/COLONNADE/ENTRENCHED (indices 28-31), biome-themed,
   connectivity-guarded. `SIGHTLINE_MAP=<idx>` forces one.
 - **BALANCE root-fixes (VANGUARD W1):** Sharpshooter aim de-domination, boss de-inversion (BERSERKER/BRUISER HP),
@@ -464,7 +471,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   top premium** (`ElitePremium` **+14**). **A PITCHED Combat/Elite node pays `PitchedPremium` +8** —
   C3 named the class and this prices it — and the payout row PRINTS the premium
   (`Standard force   +32 intel  (+8 PITCHED)`) on the node hover and the deploy card. START/BOSS keep
-  the bare base (neither is a branch choice); EVENT pays 0. Ordering is an invariant at every depth
+  the bare base (neither is a branch choice); EVENT pays 0 (since `Run.MapRule` 6: its task less 12). Ordering is an invariant at every depth
   and in both classes: **ELITE > COMBAT > SUPPLY**. The SUPPLY heal is now applied INSIDE
   `Run.DebriefSurvivors(fullHeal: true)`, after the fresh-wound gauge — before this wave the heal ran
   first and no soldier who finished a SUPPLY clear on their feet could ever be wounded by it.
@@ -478,7 +485,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Honest node hovers (`Hud.NodeHoverCard` / `NodeHoverLines`):** every string the campaign fork says
   about a node is composed by a PURE function — no draw, no mouse, no clock — so it can be asserted
   headlessly. That is what caught the EVENT node's hover printing its *sentinel* card
-  (`EVENT - ELIMINATE / Standard force +0 intel` for a node with no fight at all); it now reads
+  (`EVENT - ELIMINATE / Standard force +0 intel` for a node with no fight at all); on maps before `Run.MapRule` 6 it reads
   `EVENT - UNKNOWN SIGNAL / No fight - so no clear intel (a battle here pays +24) / + Rewards come
   from the choice you make`. Shot staging: `SIGHTLINE_MAPHOVER=<k>` parks the cursor on the k-th
   reachable node, or name one — `supply|combat|elite|event|boss|start|pitched|tasked` — and it reports

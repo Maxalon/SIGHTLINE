@@ -11,12 +11,12 @@ public static class ForkTele
 {
     public static bool On;
     static int _short, _capped, _men, _fresh;
-    static string Task(MissionNode n, Run r) => n.Kind == NodeKind.Event ? "EVENT" : Game.PlaysAs(n.Card.Objective, n.Mission, r).ToString();
+    static string Task(MissionNode n, Run r) => n.NoFight ? "EVENT" : Game.PlaysAs(n.Card.Objective, n.Mission, r).ToString();
     public static void Chosen(Run r, int id)
     {
         if (!On) return;
         var men = r.Squad.Where(u => u.Alive && !u.IsVip).ToList(); var go = men.Where(u => !u.Benched).ToList();
-        string opts = string.Join(" ", r.NextNodes().Select(n => (n.Id == id ? "*" : "") + $"{n.Kind}/{Task(n, r)}/{n.Intel}/{n.Card?.EnemyDelta ?? 0}/{(n.Kind == NodeKind.Event ? 0 : Mission.TowerFloors(n.Mission, n.Card.Objective, r.MapSeed, r.Act))}"));
+        string opts = string.Join(" ", r.NextNodes().Select(n => (n.Id == id ? "*" : "") + $"{n.Kind}/{Task(n, r)}/{n.Intel}/{n.Card?.EnemyDelta ?? 0}/{(n.NoFight ? 0 : Mission.TowerFloors(n.Mission, n.Card.Objective, r.MapSeed, r.Act))}"));
         Console.WriteLine($"FORK slot {Stats.Slot} act {r.Act} heat {r.StartHeat} m {r.Mission + 1} men {men.Count} wounds {men.Count(u => u.Wound > 0)} hurtgo {go.Count(u => u.Wound > 0)} short {men.Sum(u => u.MaxHp - u.Hp)} goshort {go.Sum(u => u.MaxHp - u.Hp)} intel {r.Intel} : {opts}");
     }
     public static void Done(Stats.MissionRec m)
