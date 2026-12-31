@@ -69,6 +69,24 @@ public partial class Game
                 foreach (var ev in EventCatalog.All) foreach (var c in ev.Choices) { string says = EventCatalog.PreviewOf(g._run, way, c); float wide = Cfg.Measure(says, 10, 1f).X; Is(wide > 0 && wide <= Hud.EventTextW, $"F:{ev.Id} '{says}' is {wide:0} wide"); }
                 Cfg.UiScale = ui0;
             }
+            // ── the word beside an answer: GAMBLE where something is rolled, and only there ──
+            foreach (var ev in EventCatalog.All) foreach (var c in ev.Choices)
+            {
+                var all = new[] { c.Outcome }.Concat(c.HasSecond ? new[] { c.Outcome2 } : Array.Empty<EventOutcome>()).Concat(c.HasThird ? new[] { c.Outcome3 } : Array.Empty<EventOutcome>()).ToList(); string word = Hud.ChoiceRisk(c).label;
+                bool rolls = all.Any(o => o.Kind == EventOutcomeKind.GambleIntel || o.ChancePct is > 0 and < 100), stays = all.Any(o => o.Kind is EventOutcomeKind.AddHeat or EventOutcomeKind.WoundSoldier or EventOutcomeKind.GrantScar or EventOutcomeKind.ReleaseSoldier);
+                Is(word == "GAMBLE" == rolls && (word == "LASTING COST") == (stays && !rolls), $"G:{ev.Id} '{c.Label}' is called {word}");
+            }
+            // ── the dossier names the force of the mission behind it and what it does to them, and it is that force ──
+            {
+                Cfg.UiScale = 1.2f; var dossier = EventCatalog.All.Single(e => e.Id == "informant").Choices[0]; var forces = new HashSet<Faction>();
+                for (int s = 1; s <= 40; s++)
+                {
+                    var (g, way, _) = Before(s, 0); if (g == null) continue; var r = g._run; way.Intel = 99; r.EventAt = way.Id; string says = EventCatalog.PreviewOf(r, way, dossier); forces.Add(way.Faction);
+                    Is(says.Contains($"{Run.FactionName(way.Faction)}: {PrepDoes(way.Faction)}") && says.Contains("-12 intel") && says.Contains("out of the pay") && Cfg.Measure(says, 10, 1f).X <= Hud.EventTextW, $"H:seed {s}: '{says}'");
+                    r.Intel = 50; g._activeEvent = dossier.HasSecond ? EventCatalog.All.Single(e => e.Id == "informant") : null; g.ResolveEvent(0); Is(r.PrepFaction == way.Faction, $"H:seed {s}: prepared for {r.PrepFaction}, the mission is {way.Faction}");
+                }
+                Is(forces.Count == 3, $"VACUOUS:H {forces.Count} forces"); Cfg.UiScale = ui0;
+            }
             // ── a campaign begun before keeps its events ──
             {
                 Game g = null; MissionNode way = null, at = null; for (int s = 1; g == null; s++) (g, way, at) = Before(s, 4, 5);

@@ -360,8 +360,10 @@ public static class EventCatalog
     {
         if (!Ahead(run, node)) return c.Preview;
         if (c.Outcome.Kind == EventOutcomeKind.GambleIntel) return $"{c.Outcome.ChancePct}%: it pays {Stake(run, node)} more, else {Stake(run, node)} less";
-        int cost = CostOf(c), owed = cost - run.Intel;
-        return owed > 0 && owed <= node.Intel + run.EventPay ? c.Preview + $"  ({owed} out of the pay)" : c.Preview;
+        int cost = CostOf(c), owed = cost - run.Intel; string says = c.Preview;
+        // the force is on the node already: name it, and what the counter-prep does to it
+        if (c.HasSecond && c.Outcome2.Kind == EventOutcomeKind.GrantPrep && run.UpcomingFaction() is var f && f != Faction.None) says = $"-{cost} intel. {Run.FactionName(f)}: {Game.PrepDoes(f)}";
+        return owed > 0 && owed <= node.Intel + run.EventPay ? says + $"  ({owed} out of the pay)" : says;
     }
     /// The intel a choice asks for.
     public static int CostOf(EventChoice c)
