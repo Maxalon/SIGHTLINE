@@ -18,10 +18,23 @@ namespace Sightline;
 // RULE 5, THE PAY OF A TASK. A task to kill paid 8 more than its neighbour and was the shorter and the safer one, so it was no choice; and one fork
 // in five had two nodes of a kind that paid the same. Under rule 5 a node pays by what its task costs a squad (TaskCost), in all three kinds of fight,
 // and two ways on from one node that are of a kind hardly ever pay the same. SIGHTLINE_FORKTELE=1 is what the costs were read from.
+// RULE 6, AN EVENT IS ON THE WAY. An event stood in a mission's place: one click, no fight, no XP, a run of nine missions, and since the shop comes first
+// there was no money left to answer it with. Under rule 6 the situation is met on the way to a battle like any other (Game.EnterEvent, then the mission of the same
+// node), which pays EventDiscount less: the situation is the rest. What an answer costs may come out of that pay, and a stake is that pay (EventPay).
 public partial class Run
 {
-    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1. SIGHTLINE_SABOTAGEOUT=0: rule 2. SIGHTLINE_VAULTS=0: rule 3. SIGHTLINE_TASKPAY=0: rule 4.
-    public static int NewMapRule = 5;
+    public const int EventDiscount = -12;
+    /// The event node whose situation has been answered and whose mission comes next; -1 none. The only way on is that mission.
+    public int EventAt = -1;
+    /// What the answer adds to the pay of the mission behind it, or takes. Saved: the mission may be left and continued.
+    public int EventPay;
+    /// Events of this run have a mission behind them.
+    public bool EventsOnTheWay => MapRule > 5;
+    /// The last thing that happened was an event: answered on the way, or, on an older map, in the mission's place.
+    public bool EventMet => EventAt >= 0 || CurrentNode?.NoFight == true;
+
+    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1. SIGHTLINE_SABOTAGEOUT=0: rule 2. SIGHTLINE_VAULTS=0: rule 3. SIGHTLINE_TASKPAY=0: rule 4. SIGHTLINE_EVENTFIGHT=0: rule 5.
+    public static int NewMapRule = 6;
     /// The rule THIS map is made by. Saved (RunDto.MapRule): a campaign keeps the map it started with, and 0 is what every
     /// older save was made by. Never change what a number means; a new rule is a new number.
     public int MapRule = NewMapRule;
@@ -66,7 +79,7 @@ public partial class Run
     {
         int cols = MaxMissions; var deal = new Objective?[Map.Count];
         int Pick(int salt, int n) => (int)(Util.Hash3(seed, 0x3A2, salt) % (uint)n);
-        bool Fight(MissionNode n) => n.Kind != NodeKind.Event;
+        bool Fight(MissionNode n) => !n.NoFight;
         deal[0] = Objective.Eliminate; deal[^1] = Objective.Decapitate;
         // the column every road holds or rescues in, as before, but the two take turns down the rows
         int turn = Pick(1, 2);

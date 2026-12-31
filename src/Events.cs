@@ -347,6 +347,29 @@ public static class EventCatalog
 
     public static GameEvent ForNode(Run run, MissionNode node) => All[IndexForNode(run, node)];
 
+    // ---------------- Run.MapRule 6: the mission behind the event pays for it ----------------
+    /// This event has a mission behind it.
+    public static bool Ahead(Run run, MissionNode node) => node != null && run != null && run.EventAt == node.Id;
+    /// What the WAR PROFITEER bets on: the pay of the mission ahead, never under 10; on an older map half of what the squad has, never under 5 nor more than it has.
+    public static int Stake(Run run, MissionNode node) => Ahead(run, node) ? Math.Max(10, node.Intel + run.EventPay) : Math.Min(run.Intel, Math.Max(5, run.Intel / 2));
+    /// The situation and what an answer brings, in the words of the rule the run is played by.
+    public static string FlavorOf(GameEvent ev, bool ahead) => !ahead || ev.Id != "profiteer" ? ev.Flavor
+        : "A broker takes bets on your next mission. The odds lean a little your way; the stake is what it pays, never under 10.";
+    public static string LabelOf(EventChoice c, bool ahead) => ahead && c.Outcome.Kind == EventOutcomeKind.GambleIntel ? "Bet the mission's pay" : c.Label;
+    public static string PreviewOf(Run run, MissionNode node, EventChoice c)
+    {
+        if (!Ahead(run, node)) return c.Preview;
+        if (c.Outcome.Kind == EventOutcomeKind.GambleIntel) return $"{c.Outcome.ChancePct}%: it pays {Stake(run, node)} more, else {Stake(run, node)} less";
+        int cost = CostOf(c), owed = cost - run.Intel;
+        return owed > 0 && owed <= node.Intel + run.EventPay ? c.Preview + $"  ({owed} out of the pay)" : c.Preview;
+    }
+    /// The intel a choice asks for.
+    public static int CostOf(EventChoice c)
+    {
+        int Of(EventOutcome o) => o.Kind == EventOutcomeKind.Intel && o.Amount < 0 ? -o.Amount : 0;
+        return Of(c.Outcome) + (c.HasSecond ? Of(c.Outcome2) : 0) + (c.HasThird ? Of(c.Outcome3) : 0);
+    }
+
     // ---------------- seeded gamble roll (stable across reload) ----------------
     // Derive from MapSeed + node id so the outcome is fixed the instant the node exists,
     // not a view-time Util.Roll. Returns true on "success".
@@ -391,9 +414,10 @@ public static class EventCatalog
         {
             case EventOutcomeKind.Intel:
             {
-                int before = run.Intel;
+                int before = run.Intel, owed = Math.Max(0, -o.Amount - run.Intel);
                 run.Intel = Math.Max(0, run.Intel + o.Amount);
                 Stats.RecordIntel(run.Intel - before);   // FUL-13 cash-flow (clamped delta)
+                if (owed > 0 && Ahead(run, node)) { run.EventPay -= owed; return $"spent {-o.Amount} intel, {owed} of it out of the next mission's pay"; }
                 return o.Amount >= 0 ? $"gained {o.Amount} intel" : $"spent {-o.Amount} intel";
             }
             case EventOutcomeKind.HealSoldier:
@@ -419,10 +443,10 @@ public static class EventCatalog
             }
             case EventOutcomeKind.GambleIntel:
             {
-                int stake = Math.Max(5, run.Intel / 2);
-                if (run.Intel < stake) stake = run.Intel;   // can't stake more than you have
+                int stake = Stake(run, node);
                 if (stake <= 0) return "no intel to gamble";
                 bool win = GambleSucceeds(run, node, o.ChancePct);
+                if (Ahead(run, node)) { run.EventPay += win ? stake : -stake; return win ? $"WON the bet: the next mission pays {stake} more" : $"LOST the bet: the next mission pays {stake} less"; }
                 if (win) { run.Intel += stake; Stats.RecordIntel(stake); return $"WON the gamble: +{stake} intel"; }
                 run.Intel = Math.Max(0, run.Intel - stake);
                 Stats.RecordIntel(-stake);   // FUL-13 cash-flow (stake already capped at the bank)

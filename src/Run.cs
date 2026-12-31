@@ -235,6 +235,8 @@ public class MissionNode
     public MissionCard Card;  // objective + deltas + reward derived from Kind
     public List<int> Next = new();  // outgoing edges (node ids in the next column)
     public bool Visited;
+    /// An EVENT of an older map (Run.MapRule below 6): the situation is all there is, no mission behind it.
+    public bool NoFight;
     public AnswerKind[] Answers = Array.Empty<AnswerKind>();   // the pods with a rule of their own; a function of the seed, like the rest of the map
     public int Mission => Col + 1;
     // Intel paid for CLEARING this node -- the routing economy / opportunity cost. SUPPLY pays an
@@ -806,7 +808,7 @@ public partial class Run
     {
         var list = new List<MissionNode>();
         var n = CurrentNode;
-        if (n != null) foreach (var id in n.Next) if (id >= 0 && id < Map.Count) list.Add(Map[id]);
+        if (n != null) foreach (var id in EventAt >= 0 ? new List<int> { EventAt } : n.Next) if (id >= 0 && id < Map.Count) list.Add(Map[id]);
         return list;
     }
 
@@ -895,6 +897,7 @@ public partial class Run
             var frows = Map.FindAll(x => x.Col == escortCol && x.Kind != NodeKind.Event);
             escortRow = frows[(int)(Util.Hash3(seed, 3, 3) % (uint)frows.Count)].Row;
         }
+        foreach (var node in Map) node.NoFight = node.Kind == NodeKind.Event && MapRule < 6;
         foreach (var node in Map) node.Card = CardForNode(node, seed, anchorCol, escortCol, escortRow);
 
         // ROUTING ECONOMY: per-node Intel reward. Base scales with depth (the rising difficulty),
@@ -913,6 +916,7 @@ public partial class Run
         foreach (var node in Map)
             if (node.Kind == NodeKind.Combat || node.Kind == NodeKind.Elite)
                 node.Faction = facPool[rng.Next(facPool.Length)];
+            else if (node.Kind == NodeKind.Event && !node.NoFight) node.Faction = facPool[(int)(Util.Hash3(seed, 0x3A6, node.Id) % (uint)facPool.Length)];      // no draw: the rows after it stay as they were
 
         // edges: wire each column to the next, then guarantee every next node has an entry
         for (int c = 0; c < cols - 1; c++)
@@ -1016,6 +1020,7 @@ public partial class Run
             case NodeKind.Supply:
                 return new MissionCard { Objective = obj, ModName = "SUPPLY", EnemyDelta = -1, StatDelta = -1, Reward = RewardKind.Heal, RewardText = "Full squad heal (a wound stays)" };
             case NodeKind.Event:
+                if (!node.NoFight) return new MissionCard { Objective = obj, ModName = "EVENT", EnemyDelta = 0, StatDelta = 0, Reward = RewardKind.None, RewardText = "-" };
                 // sentinel: an event is never built into a mission (ChooseNode intercepts it), but
                 // a non-null Card keeps any generic node.Card read null-safe.
                 return new MissionCard { Objective = Objective.Eliminate, ModName = "EVENT", Reward = RewardKind.None, RewardText = "-" };
@@ -1144,11 +1149,12 @@ public partial class Run
     public static int NodeIntel(MissionNode node)
     {
         int baseIntel = BaseIntel(node.Mission);
-        if (node.Kind == NodeKind.Event) return 0;   // an event's rewards come from the choice
+        if (node.NoFight) return 0;   // an event's rewards come from the choice
         int kindMod = node.Kind switch
         {
             NodeKind.Supply => SupplyDiscount,
             NodeKind.Elite  => ElitePremium,
+            NodeKind.Event  => EventDiscount,
             _               => 0,
         };
         int cls = node.TaskPay ?? (node.Card != null ? ClassPremium(node.Kind, node.Card.Objective) : 0);
@@ -1188,7 +1194,7 @@ public partial class Run
         }
         // harness fidelity: if we landed on an Event node (no fight), hop one more edge to a real
         // node so SIGHTLINE_MISSION builds an actual mission rather than the EVENT sentinel card.
-        if (node.Kind == NodeKind.Event && node.Next.Count > 0)
+        if (node.NoFight && node.Next.Count > 0)
         {
             node = Map[NonEventNext(node)];
             node.Visited = true;
@@ -1200,7 +1206,7 @@ public partial class Run
     /// The first non-Event outgoing node id (falls back to Next[0] if all are events).
     int NonEventNext(MissionNode node)
     {
-        foreach (int id in node.Next) if (Map[id].Kind != NodeKind.Event) return id;
+        foreach (int id in node.Next) if (!Map[id].NoFight) return id;
         return node.Next[0];
     }
 
@@ -1480,7 +1486,7 @@ public partial class Run
         BoonOffer.Clear();
         Contract = Contract.None; // contract is set from the draft in StartMission (default STANDARD)
         // generate the branching campaign map and seat the squad at its START node
-        MapRule = NewMapRule;
+        MapRule = NewMapRule; EventAt = -1; EventPay = 0;
         MapSeed = Util.RandInt(1, int.MaxValue - 1);
         GenerateMap(MapSeed);
         MapPos = 0;
