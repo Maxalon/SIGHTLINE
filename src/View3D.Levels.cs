@@ -52,6 +52,10 @@ public static partial class View3D
     public static System.Numerics.Vector2 TilePoint(Game g, int x, int y) => ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), g.Cam3D);
     /// About what a tile covers there.
     public static Rectangle TileBox(Game g, int x, int y) { var p = TilePoint(g, x, y); float r = PixelsPerUnit(g.Cam3D) * 0.4f; return new Rectangle(p.X - r, p.Y - r, 2f * r, 2f * r); }
+    /// The top of a tile's own block, on whichever floor. Props of the object pass stand on it.
+    public static float TopOf(Grid g, int x, int y) => Alt(g.LevelAt(x, y));
+    /// For the self-test: how high somebody on the tile stands.
+    public static float StandAt(Grid g, int x, int y) => StandY(g, Atlas.X(x) + 0.5f, y + 0.5f, g.FloorAt(x));
     static float GroundY(Grid g, int x, int y) => Alt(KnownH(g, x, y) + (KnownRamp(g, x, y) ? 0.5f : 0f));
 
     /// A quad laid on a tile's surface.

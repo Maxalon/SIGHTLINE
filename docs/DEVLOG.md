@@ -22719,3 +22719,21 @@ Campaign wins, paired: greedy RECRUIT +0.8 [-1.4, 2.9] (n 400), focus heat 0 -1.
   It failed on quiet turns, +0.6 [0.5, 0.8] against a limit of 0.3, nearly all on the walk in: the patrol used to be met there. Tried again with a shorter walk in.
 
 `SIGHTLINE_KILLTELE=1` prints `KIDLE` too: why a soldier had nothing to do.
+
+## THE TOWERS BY HAND, A WHOLE ACT (2026-12-31)
+
+Missions 1 to 8 of one act 2 campaign at heat 2, by hand, all won, one dead by the player's own blind END TURN. One run, one player; mission 9 and the finale were not reached.
+Good: the ground floors, how different the buildings look, the RESCUE of mission 5 and the HACK of mission 8, which were played to their end.
+Not good: two STEALs and a HACK ended as FIELD CLEARED, the terminal of mission 6 was never touched; 4 to 7 turns a mission without a decision from mission 3 on; the way out over the roof empty. The same complaint as in act 1 ("WHY THE MIDDLE IS FLAT").
+
+**Mended**
+- **Every tall tower had the same VAULT under its roof,** where the last fight is: missions 4, 5, 6 and 7 running. Four rooms now (VAULT, ARCHIVE, CONTROL ROOM, CELL BLOCK), never the same twice in a row. `Run.MapRule` 4, older campaigns keep their buildings; `SIGHTLINE_VAULTS=0` (TOWER 21).
+- AUTO-CAM dragged a tower that was all on the picture, and stayed at a "?". It leaves the frame alone and shows a contact for three seconds.
+- Remembered cover on an upper floor was drawn at the height of the ground.
+- A click on a stair in reach climbs at once ("CLIMB TO FLOOR 1, THIS TURN") and no longer sets a march that ends the turn. `SIGHTLINE_CLIMBNOW=0`.
+- Everybody down: the drill ends; elsewhere the turn passes by itself after "NOBODY IS UP". Same rules.
+- THEY COME LOOKING FOR YOU was said while they only searched upstairs. It says THEY SEARCH THE UPPER FLOORS.
+- SOUTH RELAY: right on 80 of 80 signs. The text floats at mast height and can overlap the room behind it. Nothing changed.
+
+**Two legs of MARCHTEST are looser than before.** (f) plays on rule 3 maps: the squad ends a turn too far apart on 2 of 60 seeds under rule 3 and 3 of 60 under rule 4. (n) lets 1 stair in 12 be blocked: 3 in 115 turns before, 7 in 125 now. Both faults are older than the rooms. Seen once and not traced: a march of the whole squad sent one soldier back downstairs.
+Left: a ghost of a soldier on another floor takes the click; a click just after a kill becomes a march; BREAK COVER does not count a tall crate shot down to a low one; "STEP UP TO THE EDGE TO SEE DOWN", "LEAVE 18 INTEL?" and "1+ TURN" are unclear; DEFEND for supply is no choice for a healthy squad; PATCH acts on one press, most others ask.

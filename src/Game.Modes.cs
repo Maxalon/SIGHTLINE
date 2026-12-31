@@ -329,12 +329,13 @@ public partial class Game
 
     /// TRAINING OP end check. Deliberately simpler than CheckSkirmish: the drill is always Eliminate,
     /// there is no VIP and no captive, so the only two outcomes are "field cleared" and "both recruits
-    /// are down". A downed (bleeding-out) recruit is NOT a loss — the bleed-out clock is itself one of
-    /// the things the drill can teach.
+    /// are down". One downed (bleeding-out) recruit is NOT a loss — the bleed-out clock is itself one of
+    /// the things the drill can teach, to the one who is up. With both down it teaches nobody (src/Game.AllDown.cs).
     void CheckTraining()
     {
-        if (AlivePlayers().Count(p => !p.IsVip) == 0) { if (!Holds(false, CheckTraining)) EndTraining(false); return; }
-        if (AliveEnemies().Count == 0 && !Holds(true, CheckTraining)) EndTraining(true);
+        bool alive = AlivePlayers().Count > 0, won = alive && AliveEnemies().Count == 0;
+        if (!won && (!alive || AllDown && !AutoPlay)) { if (!Holds(false, CheckTraining)) EndTraining(false); return; }
+        if (won && !Holds(true, CheckTraining)) EndTraining(true);
     }
 
     /// End the drill. No campaign side-effects of any kind; the ONLY write is the one-shot
