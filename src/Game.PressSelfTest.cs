@@ -55,6 +55,26 @@ public partial class Game
 
             // ── a verb that is its own target takes two presses, and says so after the first ──
             g.ClearModes(); g.Fx.Texts.Clear(); u.Ups.Add(UpId.Shadow); u.ResetVerbs(); g.ArmVerb("shadow"); Must(g.Arming != null && AgainLabel(g.Arming) == "CONFIRM?" && g.Fx.Texts.Any(p => p.Text.Contains("AGAIN")), "SHADOW is armed and nothing asks for the second press"); g.ClearModes();
+            // ── PATCH asks whom: the first press shows, the second does it for the worst hurt, a click for whoever is clicked ──
+            {
+                var doc = g.Players.First(p => p != u && !p.IsVip); var (pa, pb) = (u, g.Players.First(p => p != u && p != doc && !p.IsVip)); var keep = (doc.Cls, doc.X, doc.Y, ax: pa.X, ay: pa.Y, bx: pb.X, by: pb.Y);
+                int x0 = 0, y0 = 0; for (int x = 2; x < g.Grid.W - 2 && x0 == 0; x++) for (int y = 2; y < g.Grid.H - 2; y++) if (Enumerable.Range(x - 1, 3).All(i => g.Grid.IsFloor(i, y) && g.UnitAt(i, y) == null)) { (x0, y0) = (x, y); break; }
+                void Hurt() { doc.Cls = "CORPSMAN"; doc.Rank = Math.Max(doc.Rank, 1); (doc.X, doc.Y, doc.AbilityCd, doc.ActionsLeft) = (x0, y0, 0, 2); (pa.X, pa.Y, pa.Hp) = (x0 - 1, y0, pa.MaxHp - 1); (pb.X, pb.Y, pb.Hp) = (x0 + 1, y0, 2); foreach (var p in new[] { doc, pa, pb }) p.SyncPos(); g.ClearModes(); g.SelectUnit(doc); g.Fx.Texts.Clear(); Frame(at: new Vector2(640, 20)); }
+                Hurt(); Must(x0 > 0 && g.CanAbility(doc), "PATCH: no stage"); Frame(KeyboardKey.Five);
+                Must(pb.Hp == 2 && doc.AbilityCd == 0 && g.Armed("patch") && AgainLabel(g.Arming) == "CONFIRM?" && g.Fx.Texts.Any(p => p.Text.Contains(pb.Name) && p.Text.Contains("AGAIN")), "PATCH acts at the first press, or does not say on whom");
+                Frame(KeyboardKey.Five); Quiet(); Must(pb.Hp > 2 && pa.Hp == pa.MaxHp - 1 && doc.AbilityCd > 0 && doc.ActionsLeft == 1, $"PATCH: the second press does not mend the worst hurt: {pb.Hp} HP");
+                Hurt(); Frame(KeyboardKey.Five); var on = View3D.MarkerAt(g.Grid, pa, g.Cam3D).Plate; Frame(at: on); Must(g.TgtOk && g.TgtUnit == pa, "PATCH: pointing at a hurt mate is not taken"); Frame(at: on, click: MouseButton.Left); Quiet(); Must(pa.Hp == pa.MaxHp && pb.Hp == 2 && doc.AbilityCd > 0, $"PATCH: a click on {pa.Name} mends {(pb.Hp > 2 ? pb.Name : "nobody")}");
+                Hurt(); Frame(KeyboardKey.Five); Frame(click: MouseButton.Right); Must(!g.Targeting && doc.AbilityCd == 0 && pb.Hp == 2, "PATCH: a right click does not put it away"); pa.Hp = pa.MaxHp; g.ArmAt("patch", pa.X, pa.Y); Must(!g.TgtOk && g.VerbRefusal(g.Arming, doc, pa.X, pa.Y) == $"{pa.Name} IS NOT HURT", "PATCH: no reason for somebody who is not hurt"); g.ClearModes();
+                pb.Hp = pb.MaxHp; (doc.Cls, doc.X, doc.Y, pa.X, pa.Y, pb.X, pb.Y) = keep; foreach (var p in new[] { doc, pa, pb }) { p.SyncPos(); p.ActionsLeft = 2; p.AbilityCd = 0; } g.KbCursor = false; g.SelectUnit(u); Frame();
+            }
+            // ── BREAK COVER: a tall piece knocked down to a low one is broken, also by a frag; a drum counts once ──
+            {
+                int x0 = 0, y0 = 0; for (int x = 4; x < g.Grid.W - 3 && x0 == 0; x++) for (int y = 2; y < g.Grid.H - 2; y++) if (Enumerable.Range(x - 1, 3).All(i => Enumerable.Range(y - 1, 3).All(j => g.Grid.IsFloor(i, j) && g.UnitAt(i, j) == null))) { (x0, y0) = (x, y); break; }
+                Must(x0 > 0, "BREAK COVER: no stage"); int was = g.DemoProgress; foreach (int i in new[] { -1, 0, 1 }) { g.Grid.Tiles[x0 + i, y0 - 1] = TileType.HighCover; g.Grid.SetCoverHp(x0 + i, y0 - 1); }
+                g.Enqueue(new GrenadeAnim(u, x0, y0), Team.Player); Quiet(); Must(g.Grid.Tiles[x0, y0 - 1] == TileType.LowCover && g.DemoProgress == was + 3, $"BREAK COVER: a frag knocks three tall crates down and {g.DemoProgress - was} count");
+                foreach (int i in new[] { -1, 0, 1 }) g.Grid.Tiles[x0 + i, y0 - 1] = TileType.Floor; g.Grid.Tiles[x0, y0] = TileType.HighCover; g.Grid.Barrel[x0, y0] = true; g.Grid.SetCoverHp(x0, y0); was = g.DemoProgress; g._barrelCreditTeam = Team.Player; g.DetonateBarrel(x0, y0); Quiet(); Must(g.DemoProgress == was + 1, $"BREAK COVER: a drum alone counts {g.DemoProgress - was}");
+                Must(g.SecondaryCard != null, ""); foreach (var p in g.Players) { p.Hp = p.MaxHp; p.Statuses.Clear(); } for (int x = 0; x < g.Grid.AW; x++) for (int y = 0; y < g.Grid.H; y++) g.Grid.Fire[x, y] = 0; g.Grid.Tiles[x0, y0] = TileType.Floor; g.DemoProgress = 0;
+            }
             // ── a throw says beforehand that it is the turn's attack ──
             u.ActionsLeft = 2; u.Grenades = 1; u.RunGun = false; g.ArmVerb("grenade"); Must((g.ThrowCost() != null) == ThrowIsAction, "a frag in hand and nothing about the shot it costs");
             u.RunGun = true; Must(g.ThrowCost() == null, "RUN AND GUN shoots after a throw and is told it cannot"); u.RunGun = false; u.ActionsLeft = 1; Must(g.ThrowCost() == null, "with one action left there is no shot to lose"); u.ActionsLeft = 2; g.ClearModes(); Must(g.ThrowCost() == null, "nothing is in hand");
@@ -101,14 +121,67 @@ public partial class Game
             bool Click((int x, int y) t) { var was = (u.X, u.Y); g.LastRefusal = null; Frame(at: On(t), click: MouseButton.Left); Quiet(); return (u.X, u.Y) != was; }
             void Later(double s, (int x, int y) t) { clock += s; Frame(at: On(t)); }
             Set(); Frame(at: On(stood)); g._fellSeen.Add(foe); foe.Alive = false; foe.Hp = 0; Later(9, stood);
-            Must(!Click(stood) && g.LastRefusal == $"{foe.Name} IS DEAD. CLICK AGAIN TO GO THERE", $"a click where a hostile died under the pointer: {g.LastRefusal ?? "somebody walked"}"); Must(Click(stood), "the second click there does not go either");
+            Must(!Click(stood) && g.LastRefusal == $"{foe.Name} IS DEAD. CLICK AGAIN TO GO THERE", $"a click where a hostile died under the pointer: {g.LastRefusal ?? "somebody walked"}"); Must(!Click(stood) && g._orders.Count == 0, "a double click on a dead hostile walks there"); Later(1, stood); Must(Click(stood), "the next click there does not go either");
             Set(); foe.Alive = false; Frame(at: On(open)); Must(!Click(stood) && g.LastRefusal?.Contains("IS OUT OF SIGHT") == true, $"a death nobody saw, told or walked over: {g.LastRefusal ?? "somebody walked"}");
             Set(); Put(g.Grid.W - 1, g.Grid.H - 1); Frame(at: On(open)); Must(!Click(stood) && g.LastRefusal?.Contains("HAS MOVED") == true, $"a click where a hostile stood a moment ago: {g.LastRefusal ?? "somebody walked"}");
             Set(); Frame(at: On(stood)); View3D.Zoom = 2.2f; View3D.Pan += new Vector2(3, 0); { var was = (u.X, u.Y); g.LastRefusal = null; var at = g._aimedAt.Value.at; Frame(at: at, click: MouseButton.Left); Quiet(); if (g.SeenUnitAt(g.HoverX, g.HoverY) == null) Must((u.X, u.Y) == was, "the picture slid away under the pointer, and the click walks"); } View3D.ResetCamera();
+            // the same click with the next soldier, however long after the death
+            Set(); foe.Alive = false; Frame(at: On(open)); Later(GoneSeconds + 0.5, open); { var mate = g.Players.First(p => p != u && p.CanAct); g.SelectUnit(mate); u = mate; Frame(at: On(open)); Must(!Click(stood) && g._orders.Count == 0 && g.LastRefusal?.StartsWith(foe.Name) == true, $"the next soldier walks to where the last one's target died: {g.LastRefusal ?? "somebody walked"}, {g._orders.Count} orders"); }
+            // where its marker was drawn, after the picture has gone elsewhere
+            Set(); { var plate = View3D.MarkerAt(g.Grid, foe, g.Cam3D).Plate; Frame(at: On(open)); foe.Alive = false; bool found = false; for (int i = 0; i < 40 && !found; i++) { View3D.Pan = new Vector2(i % 8 - 4, i / 8 - 2); found = View3D.PickTile(g.Grid, plate, g.Cam3D, out int px, out int py) && (px, py) != stood && !View3D.OnMarker(g.Grid, foe, plate, g.Cam3D) && g.MoveCost[px, py] > 0 && g.UnitAt(px, py) == null; }
+                Must(found, "no other ground under the old marker"); var was = (u.X, u.Y); g.LastRefusal = null; Frame(at: plate, click: MouseButton.Left); Quiet(); Must((u.X, u.Y) == was && g.LastRefusal?.StartsWith(foe.Name) == true, $"a click where the marker of the dead was drawn: {g.LastRefusal ?? "somebody walked"}"); View3D.ResetCamera(); }
+            // the second click of a throw, and one after FIRE with nothing to fire at
+            Set(); u.Grenades = 1; u.ActionsLeft = 2; var spotOf = Near((x, y) => Util.TileDist(x, y, u.X, u.Y) is > 2.5f and < 5 && Util.TileDist(x, y, stood.x, stood.y) > 3 && g.Grid.ThrowOpen(u.X, u.Y, x, y)); Must(spotOf.x >= 0, "nowhere to throw to"); foreach (var p in g.Players) if (p != u) p.Hp = p.MaxHp = 90;
+            Frame(at: On(spotOf)); g.ArmVerb("grenade"); Frame(at: On(spotOf)); Must(!Click(spotOf) && u.Grenades == 0 && u.CanAct, "the frag was not thrown"); Must(!Click(spotOf) && g._orders.Count == 0 && g.LastRefusal?.StartsWith("ALREADY DONE") == true, $"the second click of a throw walks into it: {g.LastRefusal ?? "somebody walked"}"); Later(1, spotOf); Must(Click(spotOf), $"nor does the next one go: {g.LastRefusal}");
+            Set(); Put(g.Grid.W - 1, g.Grid.H - 1); Frame(at: On(open)); clock += GoneSeconds + 1; Frame(at: On(open)); Frame(KeyboardKey.One, at: On(open)); Must(!Click(open) && g.LastRefusal?.StartsWith("NO TARGET") == true && !Click(open), $"FIRE with no target, and the click after it: {g.LastRefusal ?? "somebody walked"}"); Later(1, open); Must(Click(open), $"nor does the next one go: {g.LastRefusal}");
             // and it is nobody's brake: other ground at once, that ground a little later
             Set(); foe.Alive = false; Frame(at: On(open)); Must(Click(open), $"other ground does not answer at once: {g.LastRefusal}");
             Set(); foe.Alive = false; Frame(at: On(open)); Later(GoneSeconds + 0.5, open); Must(Click(stood), $"where one died long ago still says no: {g.LastRefusal}");
             Set(); g.HoverX = stood.x; Frame(at: On(stood)); foe.Alive = false; Frame(at: On(open)); Later(GoneSeconds + 0.5, open); Must(Click(stood), $"a pointer that has been elsewhere is still held to be on the hostile: {g.LastRefusal}");
+
+            GhostLegs();
+            // one of ours on another floor shows through: a tile the soldier in hand can go to is clicked, not them; where there is none, they are
+            void GhostLegs()
+            {
+                var (tower, act, curve) = (Storeys.Tower, Storeys.Act2, BoardCurve); BoardCurve = true; int went = 0, own = 0, picked = 0;
+                try
+                {
+                    for (int seed = 0; seed < 4; seed++)
+                    {
+                        Storeys.Tower = 4; g = StageBoard(7000 + seed, 6, Objective.Hack); g.BriefLines = null; g.CalloutText = null; g.BannerTimer = 0; Frame(); Quiet(); foreach (var e in g.Enemies.Skip(1)) e.Alive = false; g.Enemies[0].Alert = AlertLevel.Unaware;
+                        u = g.Players.First(p => p.CanAct); var mate = g.Players.First(p => p != u && p.CanAct); var gr = g.Grid; var ways = g.TowerWays.Where(w => gr.FloorAt(w.ox) == 0).ToList();
+                        var tiles = Enumerable.Range(0, gr.AW * gr.H).Select(i => (x: i % gr.AW, y: i / gr.AW)).Where(t => gr.InBounds(t.x, t.y) && gr.IsFloor(t.x, t.y) && g.UnitAt(t.x, t.y) == null).ToList(); var home = (mate.X, mate.Y);
+                        void At(Unit p, (int x, int y) t) { (p.X, p.Y) = t; p.SyncPos(); p.ActionsLeft = 2; }
+                        bool Look(Unit hand, int floor) { g.SelectUnit(hand); Vision.Stamp = g._turnCount; Vision.Refresh(gr, g.Players); g.RecomputeMoveCost(); View3D.Observe(g); View3D.CheckFloors(g); View3D.LookAt(floor); View3D.KeepFloor(g); Frame(at: new Vector2(640, 20)); return View3D.Floor == floor && g.Selected == hand; }
+                        // the mate below, the soldier in hand above; then the mate where nothing can be reached
+                        foreach (bool use in new[] { true, false })
+                        {
+                            At(u, tiles.Where(t => gr.FloorAt(t.x) == 1).OrderBy(t => Util.TileDist(t.x, t.y, ways[0].x, ways[0].y)).Skip(6).First()); bool hit = false; Vector2 plate = default; (int x, int y) to = default;
+                            foreach (var t in tiles.Where(t => gr.FloorAt(t.x) == 0))
+                            {
+                                At(mate, t); if (!Look(u, 1)) continue; plate = View3D.MarkerAt(gr, mate, g.Cam3D).Plate; if (plate is not { X: > 260 and < 940, Y: > 140 and < 560 } || !g.PointsAtBoard(plate)) continue;
+                                bool any = View3D.PickTile(gr, plate, g.Cam3D, out int px, out int py) && gr.IsFloor(px, py) && g.MoveCost[px, py] > 0 && g.UnitAt(px, py) == null; if (any != use || (px, py) == (u.X, u.Y) || g.UnitAt(px, py) != null) continue; hit = true; to = (px, py); break;
+                            }
+                            if (!hit) continue; Frame(at: plate); Frame(at: plate, click: MouseButton.Left); int floor = View3D.Floor; Quiet();
+                            if (use) { went++; Must((u.X, u.Y) == to && floor == 1, $"ghost, seed {seed}: {mate.Name} below took the click on {to}: {u.Name} at {u.X},{u.Y}, {g.Selected?.Name} in hand, floor {floor}"); }
+                            else { picked++; Must(g.Selected == mate, $"ghost, seed {seed}: no use for the tile under {mate.Name}, and the click does not pick them: {g.Selected?.Name}, {g.LastRefusal}"); }
+                        }
+                        // the soldier in hand is the one who shows through: at the foot of the stair, looking at the floor above
+                        At(mate, home); foreach (var t in tiles.Where(t => gr.FloorAt(t.x) == 0).OrderBy(t => ways.Min(w => Util.TileDist(t.x, t.y, w.ox, w.oy))).Take(30))
+                        {
+                            At(u, t); if (!Look(u, 1)) continue; var plate = View3D.MarkerAt(gr, u, g.Cam3D).Plate; if (!g.PointsAtBoard(plate) || !View3D.PickTile(gr, plate, g.Cam3D, out int px, out int py) || !gr.IsFloor(px, py) || g.MoveCost[px, py] <= 0 || g.UnitAt(px, py) != null || gr.FloorAt(px) != 1) continue;
+                            Frame(at: plate); Frame(at: plate, click: MouseButton.Left); Quiet(); own++; Must((u.X, u.Y) == (px, py), $"ghost, seed {seed}: {u.Name}, in hand and a floor below, took the click on {px},{py} for themselves"); break;
+                        }
+                        // the last action on a stair head, with somebody below who could still come: the card of the shot says so
+                        var head = ways[0]; At(u, (head.x, head.y)); At(mate, (head.ox, head.oy)); u.ActionsLeft = 1; string Says() => g.CorksTheWay(u); bool told = Says()?.StartsWith("BLOCKS THE") == true; u.ActionsLeft = 2; bool two = Says() == null; u.ActionsLeft = 1; mate.ActionsLeft = 0; foreach (var p in g.Players) if (p != u && gr.FloorAt(p.X) == 0) p.ActionsLeft = 0; bool spent = Says() == null;
+                        Must(told && two && spent, $"stair head, seed {seed}: said {told}, with another action nothing {two}, with nobody who could come nothing {spent}");
+                        mate.ActionsLeft = 2; u.Ammo = 3; var foe = g.Enemies[0]; At(foe, tiles.First(t => gr.FloorAt(t.x) == 1 && Util.TileDist(t.x, t.y, head.x, head.y) is > 2 and < 6)); Look(u, 1); (g.HoverX, g.HoverY, g.HoverValid) = (foe.X, foe.Y, true); g.HoverOdds = g.OddsWithReasons(u, foe); g.ShowOdds = true;
+                        var card = new List<string>(); Cfg.InkProbe = (t, _, _, _, _) => card.Add(t); Raylib.BeginDrawing(); try { Hud.DebugDrawTooltip(g); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); } g.ShowOdds = false; Must(card.Contains(Says() ?? "?"), $"stair head, seed {seed}: the card of the shot says {string.Join(" / ", card)}");
+                    }
+                    Must(went > 1 && own > 0 && picked > 1, $"ghost: vacuous, {went} tiles under a mate, {own} under the soldier in hand, {picked} mates picked");
+                }
+                finally { (Storeys.Tower, Storeys.Act2, BoardCurve) = (tower, act, curve); Cfg.SetBoard(w0, h0, t0); View3D.ResetCamera(); }
+            }
 
             // what stands behind a button or a card is not pointed at: a click there is for the card
             Set(); var chips = Hud.RosterChips.ToList(); var over = On(stood); Frame(at: over); bool plain = g.HoverValid; Hud.RosterChips.Add((new Rectangle(over.X - 20, over.Y - 20, 40, 40), u)); Frame(at: over);

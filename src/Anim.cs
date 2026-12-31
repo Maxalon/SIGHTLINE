@@ -782,7 +782,7 @@ public class GrenadeAnim : Anim
                 var ch = g.Grid.DamageCover(x, y, Grid.HighCoverHp);   // 2 dmg: high->low, low->gone
                 if (ch != Grid.CoverHit.None)
                 {
-                    g.CoverHitFx(x, y, ch);
+                    g.CoverHitFx(x, y, ch); if (Game.DemoSteps && Thrower.Team == Team.Player && Grid.Broken(ch)) g.DemoProgress++;
                     // shattered cover throws extra debris from its tile
                     g.Fx.Burst(Util.TileCenter(x, y), Pal.RGBA(140, 116, 86), 10, 180f, 0.7f, 4f);
                 }

@@ -360,7 +360,7 @@ public static partial class View3D
             {
                 var g = Stage(18, 11, 1.4f, out var who); g.Fx.Texts.Clear(); foreach (var e in g.Enemies) if (!who.Contains(e)) e.Alive = false; var me = g.Players[0]; var d = who[^1]; foreach (var e in who) { e.Statuses.Clear(); e.Hunkered = e.OnOverwatch = e.DugIn = false; e.Routed = 0; e.Marked = false; e.Suppress = 0; }
                 d.Alive = true; d.Alert = AlertLevel.Alert; (d.Marked, d.Hunkered, d.Suppress) = (true, true, 1); d.AddStatus(StatusKind.Burning, 2); (g.HoverX, g.HoverY, g.HoverValid) = (d.X, d.Y, true); g.Selected = me; me.Alive = true;
-                string[] worn = { "MARKED", "HUNKER", "SUPP", "BRN" }; g.ShowOdds = false; var ink = WordsDrawn(g); foreach (var t in worn) if (!ink.Exists(k => k.T == t)) fails.Add($"(P) stage: pointed at without a shot, and {t} is not said");
+                string[] worn = { "MARKED", "HUNKER", "SUPPRESSED", "BRN" }; g.ShowOdds = false; var ink = WordsDrawn(g); foreach (var t in worn) if (!ink.Exists(k => k.T == t)) fails.Add($"(P) stage: pointed at without a shot, and {t} is not said");
                 g.HoverOdds = g.OddsWithReasons(me, d); g.ShowOdds = true; ink = WordsDrawn(g); foreach (var t in worn) if (ink.Exists(k => k.T == t)) fails.Add($"(P) a shot is weighed and the target still wears {t}");
                 var card = new List<string>(); Cfg.InkProbe = (t, _, _, _, _) => card.Add(t); Raylib.BeginDrawing(); try { Hud.DebugDrawTooltip(g); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); }
                 foreach (var t in new[] { "MARKED", "HUNKERED", "SUPPRESSED", "BURNING" }) if (!card.Exists(k => k.Contains(t))) fails.Add($"(P) the card does not say {t}: {string.Join(" / ", card)}");
@@ -415,7 +415,7 @@ public static partial class View3D
                 gr.Levels = true;
                 Why("at the edge of a roof", 5, 9, "");
                 gr.Height[7, 5] = 4; Why("a rise beyond the edge", 5, 9, "higher ground is in the way"); gr.Height[7, 5] = 0;
-                Why("back from the edge", 2, 9, "step up to the edge to see down"); Why("under a roof's edge", 9, 2, "it stands back from the edge");
+                Why("back from the edge", 2, 9, "too far from the edge to look down"); Why("under a roof's edge", 9, 2, "it stands too far back from the edge");
                 gr.SetEdgeV(8, 5, EdgeKind.High); Why("a wall below the edge", 5, 9, "a wall is in the way");
                 if (!gr.AnyEdges) fails.Add("(G) asking why took the walls away");
             }
@@ -426,7 +426,7 @@ public static partial class View3D
                 foreach (var (at, on) in new[] { (new Vector2(600, 400), true), (new(-120, 400), false), (new(1400, 400), false), (new(600, -90), false) })
                 {
                     for (int i = 0; i < 3; i++) DragPan(g.Grid, at - MarkerAt(g.Grid, u, g.Cam3D).Plate, PixelsPerUnit(g.Cam3D));
-                    if (WordsDrawn(g).Exists(k => k.T.StartsWith("OW")) != on) fails.Add($"(N) {at.X:0},{at.Y:0}: the tag of a soldier {(on ? "on the picture is missing" : "out of the picture is written at its edge")}");
+                    if (WordsDrawn(g).Exists(k => k.T.StartsWith("OVERWATCH")) != on) fails.Add($"(N) {at.X:0},{at.Y:0}: the tag of a soldier {(on ? "on the picture is missing" : "out of the picture is written at its edge")}");
                 }
             }
         }

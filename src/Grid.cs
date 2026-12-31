@@ -182,6 +182,8 @@ public partial class Grid
     }
 
     public enum CoverHit { None, Chipped, Downgraded, Destroyed }
+    /// Knocked down a step: tall to low, or low to nothing.
+    public static bool Broken(CoverHit h) => h is CoverHit.Downgraded or CoverHit.Destroyed;
 
     /// Full HP for a tile's CURRENT cover level (0 for floor).
     public int MaxCoverHp(int x, int y) => !InBounds(x, y) ? 0 :

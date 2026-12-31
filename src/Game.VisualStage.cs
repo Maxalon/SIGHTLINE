@@ -378,6 +378,22 @@ public partial class Game
                 BriefLines = null; var foot = b.Ladders[0]; foreach (var p in squad) StagePut(p, foot.x - foot.dx * (1 + squad.IndexOf(p)), foot.y - foot.dy * (1 + squad.IndexOf(p)));
                 StagePut(squad[1], foot.x, foot.y); Selected = squad[0]; View3D.Observe(this); _stageTile = (foot.x, foot.y); break;
             }
+            case "cork": case "below":      // SIGHTLINE_TOWER=4: the last action of somebody on a stair head, a shot to be had there, and the others below; or only that they are below, for the pointer
+            {
+                if (TowerWays.Where(q => Grid.FloorAt(q.ox) == 0).ToList() is not { Count: > 0 } ways) { Console.WriteLine("STAGE no floor here"); break; }
+                BriefLines = null; SquadConcealed = false; var w = ways[0]; var by = Enemies.First(e => e.Alive && !e.IsBoss); foreach (var e in Enemies) if (e != by) e.Alive = false;
+                foreach (var (p, t) in squad.Skip(1).Zip(StageNear((w.ox, w.oy), 0, 60, map).Where(t => Grid.FloorAt(t.x) == 0))) StagePut(p, t.x, t.y); StagePut(squad[0], w.x, w.y); squad[0].ActionsLeft = 1;
+                foreach (var t in StageNear((w.x, w.y), 3, 60, map).Where(t => Grid.FloorAt(t.x) == Grid.FloorAt(w.x))) { StagePut(by, t.x, t.y); if (Grid.CanSee(w.x, w.y, t.x, t.y)) break; }
+                by.Alert = AlertLevel.Alert; Selected = squad[0]; View3D.Observe(this); if (s == "cork") _stageHover = by; else { StagePut(by, Grid.W - 1, Grid.H - 1); by.Alert = AlertLevel.Unaware; } break;
+            }
+            case "patch":      // PATCH pressed once, one badly hurt beside the medic and one a little
+            {
+                var doc = squad.FirstOrDefault(p => p.Cls == "CORPSMAN") ?? squad[0]; doc.Cls = "CORPSMAN"; doc.Rank = Math.Max(1, doc.Rank); doc.AbilityCd = 0; BriefLines = null; int hurt = 0;
+                foreach (var (p, t) in squad.Where(p => p != doc).Zip(StageNear((doc.X, doc.Y), 1, 20, map))) { StagePut(p, t.x, t.y); p.Hp = hurt++ switch { 0 => p.MaxHp - 1, 1 => 3, _ => p.MaxHp }; }
+                Selected = doc; View3D.Observe(this); View3D.Zoom = 2f; _stageLate = () => DoAction("ability"); break;
+            }
+            case "tags":       // the words on the board beside a marker
+                squad[0].OnOverwatch = true; squad[1].Suppress = 1; squad[2].RunGun = true; BriefLines = null; View3D.Observe(this); break;
             case "mates":      // the first shot at a pod that has not fired: the card says who may answer
                 SquadConcealed = false;
                 foreach (var e in Enemies.Where(e => !e.IsBoss && e.Weapon.MaxRange > 5).GroupBy(e => e.PodId).OrderByDescending(p => p.Count()).First().Take(2)) foreach (var (x, y) in StageNear(c, 4, 60, map)) { StagePut(e, x, y); e.Alert = AlertLevel.Alert; if (CanTarget(squad[0], e) && CanTarget(e, squad[0])) break; }

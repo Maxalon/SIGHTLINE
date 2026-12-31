@@ -22737,3 +22737,19 @@ Not good: two STEALs and a HACK ended as FIELD CLEARED, the terminal of mission 
 
 **Two legs of MARCHTEST are looser than before.** (f) plays on rule 3 maps: the squad ends a turn too far apart on 2 of 60 seeds under rule 3 and 3 of 60 under rule 4. (n) lets 1 stair in 12 be blocked: 3 in 115 turns before, 7 in 125 now. Both faults are older than the rooms. Seen once and not traced: a march of the whole squad sent one soldier back downstairs.
 Left: a ghost of a soldier on another floor takes the click; a click just after a kill becomes a march; BREAK COVER does not count a tall crate shot down to a low one; "STEP UP TO THE EDGE TO SEE DOWN", "LEAVE 18 INTEL?" and "1+ TURN" are unclear; DEFEND for supply is no choice for a healthy squad; PATCH acts on one press, most others ask.
+
+## CLICKS, MARCHES AND WORDS FROM THE TOWERS (2026-12-31)
+
+Each point was traced and reproduced first; every flag at 0 gives the old behaviour back and turns its test red.
+- **A soldier's ghost on another floor** took the click from the tile under it. The tile wins when it is of use, else the ghost selects (`SIGHTLINE_GHOSTCLICK`).
+- **A click just after a kill became a march.** The guard leaked in five cases: a double click after a refusal, the next soldier picked automatically, the marker's old place on the picture, the second click of a throw, FIRE with nobody left. All are refused with a word; a later click walks (`SIGHTLINE_CLICKSLIPS`).
+- **The squad march sent somebody back downstairs** round a sleeper and left the other one alone up there. Nobody goes below the lower of their floor and the goal's, unless walls leave no other way (`SIGHTLINE_MARCHHIGH`). Price: refused for 3 of 20 split squads instead of 1.
+- **Two who blocked each other in a passage** stood there while the squad went on; one makes room now (`SIGHTLINE_MARCHMEET`). MARCHTEST (f) and (n) are tight again: (f) on today's maps with the bad seed added, (n) at 0 blocked ladder heads, contact stops aside. No slower: 409 turns for 144 floors, 412 before.
+- The shot card says BLOCKS THE STAIR, last action here.
+- **BREAK COVER** counts a tall crate knocked down to a low one, whatever did it, frags too (`SIGHTLINE_DEMOSTEPS`).
+- **PATCH asks** whom, like every other order with a target (`SIGHTLINE_PATCHASKS`).
+- Words: KEEP 18 INTEL?, 1 TURN OR MORE, TOO FAR FROM THE EDGE, GOOD AIM and FAR, OVERWATCH, SUPPRESSED, RUN & GUN; the roster's words explain themselves under the pointer.
+
+SETTINGSTEST, MARCHTEST (o), stages `cork`, `below`, `patch`, `tags`; `SIGHTLINE_MARCHSEEDS=<n>` tries many boards.
+Left: 1 of 72 seeds still blocks a ladder head; TEND acts on one press; a click on LAST SEEN walks, on purpose.
+**Proposed, not built: SUPPLY for a healthy squad.** Pay is a fixed sum after the deal and DEFEND falls on SUPPLY by chance, so the safe way out pays with a heal nobody needs. Change what SUPPLY gives on arrival when nobody is hurt (a utility charge or a wound cured) and say so on the node; pay itself is part of the save's fingerprint.

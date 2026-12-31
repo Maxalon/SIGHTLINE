@@ -14439,7 +14439,7 @@ public partial class Game
                         if (k == AbilityKind.Heal)
                         {
                             mate = MkU(Team.Player, 6, 5, 8); mate.Hp = 2; g.Players.Add(mate); watch.Add(mate);
-                            arm = () => g.DoAction("ability"); fired = () => mate.Hp > 2;
+                            arm = () => g.DoAction("ability"); mode = () => g.Armed("patch"); commit = () => g.CommitVerb(6, 5); fired = () => mate.Hp > 2;
                         }
                         else if (k == AbilityKind.Mark || k == AbilityKind.Grapple || k == AbilityKind.Pin)
                         {

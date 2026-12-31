@@ -384,6 +384,13 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
         // SIGHTLINE_CLICKGUARD=0: a click on the place of a hostile that has just died or moved is an order to walk there (src/Game.StrayClick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CLICKGUARD") == "0") Game.ClickGuard = false;
+        // SIGHTLINE_CLICKSLIPS=0: the guard as it was: the second half of a double click walks, and so does one with the next soldier or after a throw.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CLICKSLIPS") == "0") Game.ClickSlips = false;
+        // SIGHTLINE_PATCHASKS=0: PATCH acts at the first press, on the worst hurt in reach. SIGHTLINE_DEMOSTEPS=0: BREAK COVER counts only cover that is gone, and no frag.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_PATCHASKS") == "0") Game.PatchAsks = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_DEMOSTEPS") == "0") Game.DemoSteps = false;
+        // SIGHTLINE_GHOSTCLICK=0: a soldier who shows through from another floor takes the click from the tile under them (Game.PickTile).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_GHOSTCLICK") == "0") Game.GhostsYield = false;
         // SIGHTLINE_ENDMOMENT=0: the last blow of a mission is followed by its sheet at once (src/Game.EndMoment.cs); 1: the harness has the moment too.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ENDMOMENT") == "1") Game.EndMoments = true;
         // SIGHTLINE_CARDCONFIRM=0: a doctrine is taken with one click, and at once (src/Game.CardPick.cs).
@@ -686,6 +693,9 @@ public static class Program
         Storeys.LongLadder = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERLADDER") != "0";
         Storeys.Held = Environment.GetEnvironmentVariable("SIGHTLINE_TOWERPODS") != "0";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLONE") == "0") Game.MarchLone = false;
+        // SIGHTLINE_MARCHHIGH=0: a march of the whole squad may send somebody back down a floor. SIGHTLINE_MARCHMEET=0: two who want past each other stand there while the others go on.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHHIGH") == "0") Game.MarchHigh = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHMEET") == "0") Game.MarchMeet = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CLIMBNOW") == "0") Game.ClimbNow = false;
         Mission.LonePod = Environment.GetEnvironmentVariable("SIGHTLINE_LONEPOD") != "0";
         // SIGHTLINE_TOWERSTART=0: the squad lands across the street.
