@@ -191,6 +191,7 @@ public partial class Game
             int before = _run.Intel;
             BotBuy(buyable[k]);
             if (_run.Intel >= before) break;   // never spin on a refused purchase
+            if (RerollIsFree && BotRerolls()) offer = ShopOffer();      // the best is bought: a new slate is worth more than what is left of this one
         }
         _shopDone = true;
     }

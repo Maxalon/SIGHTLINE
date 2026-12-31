@@ -182,6 +182,13 @@ public partial class Game
                 _run.MapPos = from.Id; _run.Mission = from.Mission; _run.CurrentCard = from.Card; _run.DebriefSurvivors(); _run.PendingPerks.Clear(); _run.PendingSpecs.Clear(); _run.BoonOffer.Clear();
                 _shopDone = s != "finshop"; if (!_shopDone) { _run.Intel = 40; _run.Squad[0].Wound = 1; _run.Squad[1].Wound = 2; _run.Squad[1].Benched = true; RefreshShopOffer(); } Phase = Phase.Barracks; _stageNode = to.Id; break;
             }
+            case "supplytip": case "gift": case "giftshop":      // the SUPPLY node under the pointer; what it gives a squad with nothing to heal, on the debrief and in the shop
+            {
+                var to = _run.Map.Where(n => n.Kind == NodeKind.Supply).OrderBy(n => n.Mission).First(n => _run.Map.Any(p => p.Next.Contains(n.Id))); var at = s == "supplytip" ? _run.Map.First(n => n.Next.Contains(to.Id)) : to;
+                _run.MapPos = at.Id; _run.Mission = at.Mission; _run.CurrentCard = at.Card; foreach (var u in _run.Squad) (u.Wound, u.Hp) = (0, u.MaxHp); _run.LastFailed = false;
+                _run.DebriefSurvivors(at == to); _run.PendingPerks.Clear(); _run.PendingSpecs.Clear(); _run.BoonOffer.Clear(); _run.Intel = 40; _run.Report.Insert(0, $"Recovered {at.Intel + 4} intel  (total 40)");
+                OpenBarracks(); _shopDone = s == "supplytip"; _reportOpen = s == "gift"; if (s == "supplytip") _stageNode = to.Id; break;
+            }
             case "bought":
             {
                 DebugShop(); _run.Intel = 60; int it = ShopSlots().First(i => GearOf(i) != UpId.None && _run.Squad.Any(q => Gear.Takes(q, GearSlot.ModA, GearOf(i))));

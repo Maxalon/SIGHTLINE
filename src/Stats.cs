@@ -677,7 +677,7 @@ public static class Stats
         _mission.SquadSurvived = survivors;
         if (enemiesKilled > _mission.EnemiesKilled) _mission.EnemiesKilled = enemiesKilled;
         _mission.LossCause = lossCause ?? "";
-        OnMissionEnd?.Invoke(_mission);
+        OnMissionEnd?.Invoke(_mission); ForkTele.Done(_mission);
         _run?.Missions.Add(_mission);
         _mission = null;
     }

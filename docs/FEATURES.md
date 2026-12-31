@@ -517,6 +517,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   per step (`src/Wounds.cs`). The shop says who is hurt and whether they go, the medkit lists everybody with the price
   and the rest they need. `SIGHTLINE_WOUNDSTAY=0`, `SIGHTLINE_WOUNDHP=0`, `SIGHTLINE_TREATSHARE=0` (percent), STAKESTEST; `SIGHTLINE_STAKESTELE=1` prints a line a barracks visit.
 - **The slate is re-rolled for intel:** 6, then 4 more each time in one visit. `SIGHTLINE_REROLL=salvage` restores the 5 salvage.
+  Where a SUPPLY heal gave nobody a point of HP, the first one is free (`SIGHTLINE_SUPPLYGIFT=0`).
 - **Soldier identity (nicknames / traits / bonds):** veterans earn FEATS in combat —
   a multi-kill turn, a clutch kill while bloodied, avenging a fallen squadmate, or
   surviving near death — which resolve at the barracks into permanent **traits**

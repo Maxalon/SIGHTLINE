@@ -46,8 +46,11 @@ public partial class Game
     public static bool RerollForIntel = true;
     public const int RerollFirst = 6, RerollMore = 4;
     /// The price of the next re-roll. It climbs within a visit and starts over in the next barracks.
-    public int RerollCost => RerollForIntel ? RerollFirst + RerollMore * _shopReroll : MetaProg.ShopRerollCost;
-    public bool CanReroll => RerollForIntel ? _run != null && _run.Intel >= RerollCost : AvailableSalvage >= MetaProg.ShopRerollCost;
+    /// A free one does not make the next one dearer.
+    public int RerollCost => RerollIsFree ? 0 : RerollForIntel ? RerollFirst + RerollMore * (_shopReroll - (_run?.FreeReroll == true ? 1 : 0)) : MetaProg.ShopRerollCost;
+    /// What a SUPPLY mission gives a squad with nothing to heal (Run.SupplyGift), until it is used.
+    public bool RerollIsFree => _run?.FreeReroll == true && _shopReroll == 0;
+    public bool CanReroll => RerollIsFree || RerollForIntel ? _run != null && _run.Intel >= RerollCost : AvailableSalvage >= MetaProg.ShopRerollCost;
 
     /// What this shop row costs for this soldier: only treatment asks who it is for.
     public int CostFor(int item, Unit u) => item == 0 && Wounds.Share > 0 && u != null ? ShopCost[0] + u.Wound * Wounds.Step(_run) : ShopCostAt(item);
@@ -80,7 +83,7 @@ public partial class Game
     /// Nothing on the slate is wanted and there is money for a new one and something on it.
     bool BotRerolls()
     {
-        if (!RerollForIntel || BuildPolicy == "none" || _run.Intel < RerollCost + 12) return false;
+        if (BuildPolicy == "none" || !RerollIsFree && (!RerollForIntel || _run.Intel < RerollCost + 12) || _run.Intel < ShopCost[1]) return false;
         TryRerollShopSlate();
         return true;
     }
