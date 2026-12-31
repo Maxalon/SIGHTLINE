@@ -729,6 +729,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   it to an adjacent soldier, a carrier who goes down drops it, and it must leave through the
   extraction (the CALL is refused without it). On a big board EVAC nodes play as STEAL;
   `SIGHTLINE_OBJ=steal` forces it anywhere.
+- **The way out is held (STEAL and HACK, missions 4 to 9, big boards):** one of the groups waits round the EVAC, no noise and no call
+  draws it off, and the squad lands nearer to the task. Nobody is added; the briefing says so. `src/Game.WayOut.cs`; `SIGHTLINE_WAYHELD=0`.
 - **The hologram + the scan layer (P70):** the board is drawn as a LiDAR reconstruction:
   - a scan plate with returns;
   - emissive edges over translucent bodies;

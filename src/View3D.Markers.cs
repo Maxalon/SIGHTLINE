@@ -475,7 +475,7 @@ public static partial class View3D
     }
 
     static string DoingTag(Game g, Unit u) =>
-        g.EnemyIsSearching(u) ? "SEARCHING" : u.Active || g.DormantDoing(u) is not { } d ? null : d.StartsWith("INV") ? "INVESTIGATING" : "ON PATROL";
+        g.EnemyIsSearching(u) ? "SEARCHING" : u.Active || g.DormantDoing(u) is not { } d ? null : d.StartsWith("INV") ? "INVESTIGATING" : g.HoldsTheExit(u) ? "HOLDS THE EVAC" : "ON PATROL";
 
     /// Who is keeping the target alive: a dashed line from it to each guard in range that is in sight.
     static void DrawGuardLinks(Game g, Camera3D cam)

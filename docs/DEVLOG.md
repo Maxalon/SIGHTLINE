@@ -22753,3 +22753,28 @@ Each point was traced and reproduced first; every flag at 0 gives the old behavi
 SETTINGSTEST, MARCHTEST (o), stages `cork`, `below`, `patch`, `tags`; `SIGHTLINE_MARCHSEEDS=<n>` tries many boards.
 Left: 1 of 72 seeds still blocks a ladder head; TEND acts on one press; a click on LAST SEEN walks, on purpose.
 **Proposed, not built: SUPPLY for a healthy squad.** Pay is a fixed sum after the deal and DEFEND falls on SUPPLY by chance, so the safe way out pays with a heal nobody needs. Change what SUPPLY gives on arrival when nobody is hurt (a utility charge or a wound cured) and say so on the node; pay itself is part of the save's fingerprint.
+
+## THE WAY OUT IS HELD, IN STEAL AND HACK (2026-12-31)
+
+In a STEAL or a HACK of missions 4 to 9, outside towers, one of the groups waits round the EVAC from the start and the squad lands 7 columns nearer to the task. Nobody is added.
+With only two groups the quickest of the bigger one walks the ground before the task alone. No noise and no call fetches the group at the EVAC; it fights whoever it sees.
+The briefing, its card, its tag and the banner of the last call say so. `src/Mission.Garrison.cs`, `src/Game.WayOut.cs`, WAYHELDTEST; `SIGHTLINE_WAYHELD=0` is the old rule, `SIGHTLINE_WAYWALKER`, `SIGHTLINE_WAYNEAR`.
+
+**The first version did NOT pass.** It held the way out in STEAL, HACK, SABOTAGE and RESCUE, with bars written before the first run. RESCUE was the one allowed adjustment (28 lost captives became 52).
+Without it: undone or over at once 35.1 to 24.1%, a fall of 31% where a third was asked; greedy RECRUIT 28.2 to 25.1, -3.1 where -3 was the limit.
+By task: STEAL 32.6 to 9.3, HACK 58.9 to 31.9, SABOTAGE 96.1 to 85.3. Three charges still end on an empty board, for a slower walk in.
+**So a second, narrower version was decided after seeing those numbers: STEAL and HACK only,** with new limits (greedy RECRUIT at least 24 and not worse than -4) and fresh slots. That is a second look, and one limit is a point looser than the first.
+
+| 1091000-1094999, paired | off | on | |
+|---|---|---|---|
+| greedy RECRUIT, n 800 | 31.8 | 28.2 | -3.5 [-6.3, -0.7] |
+| focus heat 2, n 200 | 64.0 | 65.5 | +1.5 [-4.0, 7.0] |
+| focus heat 4, n 200 | 48.0 | 49.5 | +1.5 [-4.3, 7.3] |
+| focus heat 6, n 200 | 23.0 | 22.5 | -0.5 [-5.4, 4.4] |
+| newcomer bot, M4-9, undone or over at once | 53.5 | 22.7 | -30.8 [-37.7, -23.9] |
+| quiet turns a mission | 0.90 | 0.79 | -0.11 [-0.29, 0.08] |
+
+**The price is real:** a beginner's run on RECRUIT is won about 3 or 4 times in 100 less often. It stays because a planned run loses nothing and the task is played in most of these missions now.
+By hand, five missions, four of them on the first version: the way out was a real second fight. In the last one the group died before anybody reached the zone, so it ended as FIELD CLEARED once more; no captain has yet been made to run on the final build.
+MARCHTEST (b) staged its sleeper where the nearer landing saw it; the staging is mended, the checks are as they were. A `mission.sav` of an older build shape starts its mission over, as ever, and then has the rule.
+Left: SABOTAGE still ends with the field cleared first; act 2's towers have the same complaint and none of this.

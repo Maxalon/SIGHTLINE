@@ -46,7 +46,7 @@ public partial class Game
         S("doors", gr.EdgeV.Cast<EdgeKind>().Concat(gr.EdgeH.Cast<EdgeKind>()).Any(e => e == EdgeKind.Door));
         S("reinforced", g._pressureWaves > 0 || g.WithdrawalSpawned > 0 || g._waveIndex > 0);
         S("wave-due", g.Objective == Objective.Defend && g.DefendWaveTurn(g._turnCount));
-        S("patrol", g._beats.Count > 0);
+        S("patrol", g._beats.Count > 0); S("way-out-held", g.WayOutHeld);
         S("hunting", g.Enemies.Any(e => e.Alive && g.EnemyIsSearching(e)));
         S("concealed", g.SquadConcealed);
         S("captive-freed", g.Vip != null && !g.CaptiveLocked);
@@ -197,7 +197,7 @@ public partial class Game
             }
             if (loads < 100 && only == null) fails.Add($"vacuous: {loads} loads");
             if (only == null)
-                foreach (var want in new[] { "aboard", "downed", "smoke", "fire", "broken-cover", "doors", "reinforced", "wave-due", "patrol", "hunting", "concealed", "captive-freed",
+                foreach (var want in new[] { "aboard", "downed", "smoke", "fire", "broken-cover", "doors", "reinforced", "wave-due", "patrol", "way-out-held", "hunting", "concealed", "captive-freed",
                                              "loot-carried", "evac-open", "finale-1", "finale-2", "lift", "relay-lights", "relay-burns", "lift-heading", "hold", "hack", "charges", "overwatch", "status", "enemy-phase", "dead", "scanned", "mid-turn", "carrying",
                                              "verb-cd", "one-shot", "shadowed", "two-shots", "dug-in", "scanned-foe", "cap-used", "fury" })
                     if (!seen.ContainsKey(want)) fails.Add("vacuous: no snapshot was loaded with " + want);

@@ -109,9 +109,9 @@ public static partial class Mission
     static readonly (int x, int y)[] PlayerSpawnsCentre =
         { (8, 3), (7, 5), (9, 6), (7, 4), (10, 3), (10, 6), (8, 5) };
 
-    static (int x, int y)[] SpawnTableFor(int shape, int gw, int gh)
+    static (int x, int y)[] SpawnTableFor(int shape, int gw, int gh, int nearer = 0)
     {
-        if (shape != DeployEnvelop) return PlayerSpawns;
+        if (shape != DeployEnvelop) return nearer == 0 ? PlayerSpawns : PlayerSpawns.Select(t => (t.x + nearer, t.y)).ToArray();
         var (ox, oy) = EnvelopOffset(gw, gh);
         if (ox == 0 && oy == 0) return PlayerSpawnsCentre;
         var t = new (int x, int y)[PlayerSpawnsCentre.Length];
@@ -517,7 +517,7 @@ public static partial class Mission
         // P26: the ARENA owns where the squad STANDS when it declared a 'P' table; the deployment
         // SHAPE still owns where the force comes from (AppliedDeploy stays published, so pod
         // bearings, SpawnReinforcements' rim wave and the HORDETEST/BALANCE telemetry are unmoved).
-        var spawnTable = plan.Valid && plan.ArenaSpawns ? plan.Spawns : SpawnTableFor(shape, grid.W, grid.H);
+        var spawnTable = plan.Valid && plan.ArenaSpawns ? plan.Spawns : SpawnTableFor(shape, grid.W, grid.H, PendingRooms is { Count: > 0 } and [{ Tower: false }, ..] ? LandingShift(PendingObjective, missionNum) : 0);
 
         // at the corner of the house, by the ladder and the lobby's doors, not across the street from it
         if (Storeys.AtTheCorner && PendingRooms is { Count: > 0 } house && house[0].Tower) spawnTable = spawnTable.Select(t => (t.x, t.y + TowerCorner)).ToArray();
