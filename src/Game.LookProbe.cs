@@ -13,11 +13,12 @@ namespace Sightline;
 ///   plate    a third of its plate lies under other markers       bar   a third of its health bar does, or lies on somebody else's plate
 ///   shield   shields moved off their edge, and those on a plate
 ///   flag     what the mission wants, written over a plate, a bar or a foot      lastseen   a mark of memory under a panel
+///   foot     a third of its base, where it stands, does            arrow  one at the edge of the picture under a panel
 ///   cards    the card of a hostile, if each one in view were pointed at: over the section of the floors, over somebody
 ///   scale    pixels to a tile, added up (by moments: the mean), in the street and inside
 /// SIGHTLINE_LOOKFROM=<seed>, SIGHTLINE_LOOKKIND=act1|small|tower|crowd (crowd: 4 to 7 in random places
 /// of 4x4 tiles, not played, at three zooms), SIGHTLINE_LOOKFAST=1 (the HUD and the camera only, no board and no words), SIGHTLINE_LOOKSHOT=<seed>:<sample>,...  a picture of these: the same boards and
-/// moments on every build, because nothing drawn rolls a die.
+/// moments on every build, because nothing drawn rolls a die. SIGHTLINE_LOOKHAND=<factor>: the player has zoomed in by that much at the start.
 public partial class Game
 {
     public static string LookProbe(int boards)
@@ -25,6 +26,7 @@ public partial class Game
         int from = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_LOOKFROM"), out int f0) ? f0 : 100;
         string only = Environment.GetEnvironmentVariable("SIGHTLINE_LOOKKIND"); bool fast = Environment.GetEnvironmentVariable("SIGHTLINE_LOOKFAST") == "1", few = Environment.GetEnvironmentVariable("SIGHTLINE_LOOKSHOTONLY") == "1";
         var shots = (Environment.GetEnvironmentVariable("SIGHTLINE_LOOKSHOT") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        float hand = float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_LOOKHAND"), System.Globalization.CultureInfo.InvariantCulture, out float h0) ? h0 : 0f;
         bool curve0 = BoardCurve, act0 = Storeys.Act2, vis0 = Vision.Enabled, disc0 = HarnessDiscovery; int tower0 = Storeys.Tower;
         var sum = new SortedDictionary<string, int>(); void Add(string k, int n = 1) => sum[k] = sum.GetValueOrDefault(k) + n;
         var worst = new List<(float w, string s)>();
@@ -36,7 +38,7 @@ public partial class Game
             Storeys.Act2 = kind == "tower"; Storeys.Tower = kind == "tower" ? 4 + seed % 3 : 0; BoardCurve = true; Cfg.SetBoard(Cfg.HomeW, Cfg.HomeH, Cfg.HomeTile);
             Util.Reseed(seed); var g = new Game { NoPersist = true, AutoPlay = true, SmartPlay = true };
             g.StartMission(kind == "small" ? 1 : 3 + seed % 7); g.BriefLines = null; if (Mission.ForcedLayout >= 0) Mission.ForcedLayout = -1;
-            Stats.ClearLog(); Hud.ForgetLog(); View3D.ForgetClear(); View3D.FrameOnSquad(g.Grid, g.Players, View3D.Toward(g));
+            Stats.ClearLog(); Hud.ForgetLog(); View3D.ForgetClear(); View3D.FrameOnSquad(g.Grid, g.Players, View3D.Toward(g)); if (hand > 0f) { View3D.Zoom *= hand; View3D.ClampPan(g.Grid); }
             int m0 = g.RunState?.Mission ?? 0, sample = 0; (int, int, int) last = default; double clock = 10;
             bool moving = false; float way = 0f;
             // one 60th of a second of the camera: how often it sets off, and how far the picture goes
@@ -168,6 +170,9 @@ public static partial class View3D
             if (a > 0.33f) add("3 plate hidden by a third", 1); if (a > 0.15f) add("3 plate hidden by a seventh", 1);
             if (b > 0.33f) add("4 bar hidden by a third", 1); if (c2 > 0.33f) add("4 bar on another's plate", 1);
             if (on.Where((_, j) => j != i && MathF.Abs(box[j].Ground.Y - box[i].Ground.Y) < box[i].R).Any(o => MathF.Abs(MarkerAt(g.Grid, o, cam).Ground.X - box[i].Plate.X) < MathF.Abs(box[i].Ground.X - box[i].Plate.X))) add("3 plate over another's foot", 1);
+            var foot = FootOf(box[i]); int hid = 0, all = 0;
+            for (int j = 0; j < 144; j++) { var p = new Vector2((j % 12 + 0.5f) / 6f - 1f, (j / 12 + 0.5f) / 6f - 1f); if (p.LengthSquared() > 1f) continue; all++; p = new(foot.X + foot.Width * (p.X + 1f) * 0.5f, foot.Y + foot.Height * (p.Y + 1f) * 0.5f); if (faces.Exists(o => o(p))) hid++; }
+            if (hid > all * 0.33f) { add("3 foot hidden by a third", 1); if (!u.Active && u.Team == Team.Enemy || faces.Count > 0 && Enumerable.Range(0, on.Count).Any(j => j != i && !on[j].Active && on[j].Team == Team.Enemy && Plate(j)(new(foot.X + foot.Width * 0.5f, foot.Y + foot.Height * 0.5f)))) add("3 foot hidden, of or by a ?", 1); }
             if (faces.Count > 0 && Under(box[i] with { Hp = Grown(box[i].Hp, 2f) }, false, true, faces) > 0.1f) add("4 bar touches another's plate", 1);
             if (a > 0.33f || b > 0.33f || c2 > 0.33f) { muddled = true; add($"5 muddled {side}", 1); if (!u.Active && u.Team == Team.Enemy) add("5 muddled ?", 1); score += a + b + c2; what.Add($"{u.Name}/{u.Cls} {a:0.0} {b:0.0} {c2:0.0}"); }
         }
@@ -179,6 +184,9 @@ public static partial class View3D
             add("9 flags", 1);
             for (int i = 0; i < on.Count; i++) if (Raylib.GetCollisionRec(f, Face(box[i])) is var c && c.Width * c.Height > 0.1f * Face(box[i]).Width * Face(box[i]).Height) { add("9 flags over somebody", 1); what.Add($"FLAG over {on[i].Name}/{on[i].Cls}"); score += 2f; break; }
         }
+        foreach (var (r, _, _) in _pointers) { add("9 arrows", 1); if (Hud.Cards.Exists(c => Raylib.CheckCollisionRecs(c, Grown(r, -6f)))) { add("9 arrows under a panel", 1); what.Add("ARROW under a panel"); score += 2f; } }
+        for (int i = 0; i < Flagged.Count; i++) for (int j = i + 1; j < Flagged.Count; j++) if (Gap(Flagged[i], Flagged[j]) < 12f) { add("9 flags packed", 1); what.Add("FLAGS packed"); score += 0.5f; }
+        if (Placed.Count > 0) { add("8 words of units", Placed.Count); foreach (var w in Placed) if (Flagged.Exists(f => Gap(f, w.at) < 12f)) { add("8 words beside a flag", 1); what.Add("WORD at a flag " + w.word); score += 0.4f; } }
         foreach (var (x, y0, y1) in Masts)
         {
             add("9 masts", 1);
@@ -201,6 +209,8 @@ public static partial class View3D
             add("7 shields", 1); float d = Vector2.Distance(raw, at); if (d > 0.5f) add("7 shields moved", 1); if (d > 14f) add("7 shields moved over 14 px", 1);
             if (box.Exists(b => Raylib.CheckCollisionRecs(b.Hp, new Rectangle(at.X - r, at.Y - r * 1.35f, 2 * r, r * 2.7f)))) add("7 shields on a bar", 1);
             if (Enumerable.Range(0, on.Count).Any(i => Plate(i)(at))) add("7 shields on a plate", 1);
+            if (box.Exists(b => Raylib.CheckCollisionRecs(FootOf(b), new Rectangle(at.X - r, at.Y - r * 1.35f, 2 * r, r * 2.7f)))) add("7 shields on a foot", 1);
+            if (box.Exists(b => Raylib.CheckCollisionRecs(b.Hp, new Rectangle(at.X - r, at.Y - r * 1.35f, 2 * r, r * 2.7f)))) { what.Add("SHIELD on a bar"); score += 1f; }
         }
         return (score, string.Join("; ", what));
     }
