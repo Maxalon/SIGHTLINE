@@ -18,6 +18,7 @@ it was wrong, 50 of 640 ended stuck). With five floors a mission takes 11 to 12 
   other floors it is further along the front.
   Under a hole in the floor above there is a third, short way: a ladder through the middle of the fight.
 - The ground floor is not empty: a pod walks it. Another holds the floor under the roof.
+- In a STEAL and a HACK, missions 4 to 9, somebody mostly waits at the pad on the roof as well; the briefing says when (section 22).
 - Down: the same ways, or over any open edge, **one floor at a time**.
 - A floor stops sight and shots. Only through a hole, or past the outside of the building, do floors see each other,
   and then from the edge.
@@ -1018,3 +1019,27 @@ MAPCHOICETEST counts neighbours with the same room (0), TOWERTEST builds all fou
 
 **Price** (whole act 2 campaigns, focus, paired, slots 1090000 to 1090299): the four rooms against the VAULT alone win 78.3 to 72.0% at heat 0 (+6.3 +-5.5) and 45.3 to 45.0% at heat 4 (+0.3 +-6.1).
 Act 1 stands at 77.5 and 47.5 in the table, so nothing was taken back.
+
+## 22. The way out over the roof is held (2026-12-31)
+
+**The complaint:** a STEAL or a HACK in a tower ended as FIELD CLEARED with the task untouched, or the walk over the roof was empty. **Counted** (240 act 2 campaigns, heat 0, missions 3 to 9, bot *newcomer*): the group in the lobby
+dies in turn 1.7, the one at the task in turn 6.5. In 39% of the HACKs nobody was left when the terminal was done, half of those before anyone touched it. A STEAL cannot end before the drive is lifted and one pursuer always
+comes after it, but in 52% nobody else was left by then. Every second of these buildings has two groups only, so nobody was on the roof, and where somebody was, the fight in the vault woke them through the floor.
+
+**The rule** (`Mission.HoldTheRoof`): the group at the task divides, and half of it, rounded down, waits at the pad. A group that is on the roof anyway holds it. Nobody is added. Neither the terminal's noise nor a fight on the
+floor below wakes them: `LinkRange` and `HackNoiseRange` measure tiles and know no floors. An answer group at the task (SHIELD WALL and the like) stays together, so not every roof is held: in the bots' campaigns about six in ten of missions 4 to 6 (mostly by one body) and three in four of missions 7 to 9.
+
+**Tried and measured** (pilot, 240 campaigns each): the lobby's group divides, act 1's rule (a whole group goes up), the task's group divides. The third did most and left the lobby as it is. On fresh slots, paired:
+
+| missions 4 to 9 | before | after | |
+|---|---|---|---|
+| HACK: undone, or over with the terminal | 41.0% | 19.4% | -21.6 [-27.4, -14.5] |
+| HACK: terminal never done | 19.8% | 6.0% | -13.8 [-19.3, -8.1] |
+| STEAL: nobody of the force left as the drive is lifted | 64.2% | 37.7% | -26.4 [-35.8, -17.7] |
+| both: turns in contact after the task | 1.15 | 2.16 | +1.01 [0.81, 1.22] |
+| both: quiet turns a mission | 0.82 | 0.93 | +0.11 [-0.02, 0.24] |
+
+**Price: a beginner's act 2 gets easier**, because the group at the task is met in two halves: bot *greedy* at RECRUIT wins 27.4 to 32.6% (+5.2 [2.2, 8.3], n 800).
+The able bot (*focus*, n 240 each) went 72.5 to 70.8% at heat 0, 66.7 to 64.2% at heat 2 and 55.8 to 53.3% at heat 4: -1.7, -2.5, -2.5, each within noise (about +-6). Measured before the merge of the wave 70 shop change.
+By hand a STEAL (mission 6) and a HACK (mission 7), both to the end: the HACK's way out took six turns with a choice in most of them; the STEAL's pikeman stood alone and was no danger.
+The climb between the lobby and the task is as empty as it was. `SIGHTLINE_WAYTOWER=0` is the old rule, WAYTOWERTEST holds the new one.
