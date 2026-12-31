@@ -306,7 +306,7 @@ public static partial class View3D
 
         Raylib.DrawLineEx(c + Vector2.Normalize(b.Ground - c) * (r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
         Disc(Map, sides, r + 2.5f, Fade(Pal.Bg, 0.55f * a), 1f);                                    // a dark seat: off any floor
-        var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, 0.55f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
+        var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, Pal.Colorblind ? 0.75f : 0.55f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
         Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), 0.90f * a));
         Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || b.Hidden ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
         if (hit > 0f) Band(Map, sides, r - 0.5f, r + 1f + 1.2f * hit, 0.9f, Fade(Color.White, 0.55f * hit * a));

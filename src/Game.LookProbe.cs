@@ -172,7 +172,7 @@ public static partial class View3D
             if (on.Where((_, j) => j != i && MathF.Abs(box[j].Ground.Y - box[i].Ground.Y) < box[i].R).Any(o => MathF.Abs(MarkerAt(g.Grid, o, cam).Ground.X - box[i].Plate.X) < MathF.Abs(box[i].Ground.X - box[i].Plate.X))) add("3 plate over another's foot", 1);
             var foot = FootOf(box[i]); int hid = 0, all = 0;
             for (int j = 0; j < 144; j++) { var p = new Vector2((j % 12 + 0.5f) / 6f - 1f, (j / 12 + 0.5f) / 6f - 1f); if (p.LengthSquared() > 1f) continue; all++; p = new(foot.X + foot.Width * (p.X + 1f) * 0.5f, foot.Y + foot.Height * (p.Y + 1f) * 0.5f); if (faces.Exists(o => o(p))) hid++; }
-            if (hid > all * 0.33f) { add("3 foot hidden by a third", 1); if (!u.Active && u.Team == Team.Enemy || faces.Count > 0 && Enumerable.Range(0, on.Count).Any(j => j != i && !on[j].Active && on[j].Team == Team.Enemy && Plate(j)(new(foot.X + foot.Width * 0.5f, foot.Y + foot.Height * 0.5f)))) add("3 foot hidden, of or by a ?", 1); }
+            if (hid > all * 0.33f) { add("3 foot hidden by a third", 1); what.Add($"{u.Name}/{u.Cls} foot hidden"); score += 0.6f; if (!u.Active && u.Team == Team.Enemy || faces.Count > 0 && Enumerable.Range(0, on.Count).Any(j => j != i && !on[j].Active && on[j].Team == Team.Enemy && Plate(j)(new(foot.X + foot.Width * 0.5f, foot.Y + foot.Height * 0.5f)))) add("3 foot hidden, of or by a ?", 1); }
             if (faces.Count > 0 && Under(box[i] with { Hp = Grown(box[i].Hp, 2f) }, false, true, faces) > 0.1f) add("4 bar touches another's plate", 1);
             if (a > 0.33f || b > 0.33f || c2 > 0.33f) { muddled = true; add($"5 muddled {side}", 1); if (!u.Active && u.Team == Team.Enemy) add("5 muddled ?", 1); score += a + b + c2; what.Add($"{u.Name}/{u.Cls} {a:0.0} {b:0.0} {c2:0.0}"); }
         }
@@ -184,7 +184,7 @@ public static partial class View3D
             add("9 flags", 1);
             for (int i = 0; i < on.Count; i++) if (Raylib.GetCollisionRec(f, Face(box[i])) is var c && c.Width * c.Height > 0.1f * Face(box[i]).Width * Face(box[i]).Height) { add("9 flags over somebody", 1); what.Add($"FLAG over {on[i].Name}/{on[i].Cls}"); score += 2f; break; }
         }
-        foreach (var (r, _, _) in _pointers) { add("9 arrows", 1); if (Hud.Cards.Exists(c => Raylib.CheckCollisionRecs(c, Grown(r, -6f)))) { add("9 arrows under a panel", 1); what.Add("ARROW under a panel"); score += 2f; } }
+        foreach (var (r, _, _) in _pointers) { add("9 arrows", 1); if (Hud.Cards.Exists(c => Raylib.CheckCollisionRecs(c, Grown(r, -6f)))) { add("9 arrows under a panel", 1); what.Add("ARROW under " + (Raylib.CheckCollisionRecs(Hud.LogBox, r) ? "the log" : "a panel")); score += 2f; } }
         for (int i = 0; i < Flagged.Count; i++) for (int j = i + 1; j < Flagged.Count; j++) if (Gap(Flagged[i], Flagged[j]) < 12f) { add("9 flags packed", 1); what.Add("FLAGS packed"); score += 0.5f; }
         if (Placed.Count > 0) { add("8 words of units", Placed.Count); foreach (var w in Placed) if (Flagged.Exists(f => Gap(f, w.at) < 12f)) { add("8 words beside a flag", 1); what.Add("WORD at a flag " + w.word); score += 0.4f; } }
         foreach (var (x, y0, y1) in Masts)

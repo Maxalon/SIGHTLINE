@@ -282,7 +282,7 @@ public static partial class View3D
             if (cost < least) (least, at, dir) = (cost, p, way);
             if (least <= MathF.Abs(by)) break;
         }
-        _held.Add(Head(at, size)); if (words != default) _held.Add(PlateOf(at, dir, words));
+        _held.Add(Head(at, size)); if (words != default) _held.Add(Grown(PlateOf(at, dir, words), SignsApart + 1f));      // else the words would climb away from their arrow
         Vector2 o = dir, s = new(-o.Y, o.X), a = at;
         void Tri(float r, Color col)
         { Vector2 x = a + o * r * 1.25f, y = a - o * r * 0.75f + s * r * 0.8f, z = a - o * r * 0.75f - s * r * 0.8f; Raylib.DrawTriangle(x, z, y, col); Raylib.DrawTriangle(x, y, z, col); }
