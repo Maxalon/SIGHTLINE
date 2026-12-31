@@ -29,7 +29,7 @@ public partial class Game
                 Objective.Steal when AssetMission => s + ", and the drive is yours",
                 Objective.Rescue or Objective.Escort => s + ", and the captive is free",
                 Objective.Hack when !TaskDone => s + $". With nobody left the hack is not needed ({HackProgress} of {HackRequired} done)",
-                Objective.Sabotage when !TaskDone => s + $". With nobody left the charges are not needed ({SabotageBlown.Count} of {SabotageSites.Count} set)",
+                Objective.Sabotage when !TaskDone => s + $". With nobody left the charges are not needed ({SabotageBlown.Count} of {ChargesAsked} set)",
                 Objective.Hack or Objective.Sabotage when TaskExtractRules => s + ". With nobody left the squad need not reach the EVAC",
                 _ => s,
             };

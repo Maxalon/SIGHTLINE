@@ -257,6 +257,8 @@ public static partial class Renderer
         {
             var (tx, ty) = g.SabotageSites[i];
             bool blown = g.SabotageBlown.Contains(i);
+            if (g.ShockRing(i) is { } ring) DrawShockRing(g, i, ring);
+            if (!blown && !g.StagedFinale && !g.ChargeWaits(i)) continue;
             var r = ElevRect(g, tx, ty);
             var c = ElevCenter(g, tx, ty);
             // OBJECTIVE accent (amber) — NOT red — so a charge site can never be misread as an
@@ -274,6 +276,22 @@ public static partial class Renderer
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6),
                                         2.5f, Raylib.Fade(col, blown ? 0.4f : 0.5f + 0.4f * pulse));
         }
+    }
+
+    /// How far the charge at this machine reaches: a line round its tiles, and under whoever would be shocked a tile of the same ink. Faint while nobody can set it.
+    static void DrawShockRing(Game g, int site, bool now)
+    {
+        var ink = Pal.RGBA(225, 205, 95); float a = now ? 0.75f + 0.2f * MathF.Sin((float)Now() * 4f) : 0.34f, w = now ? 4f : 2.5f; var (sx, sy) = g.SabotageSites[site]; int n = Game.SabShock;
+        bool In(int x, int y) => g.Grid.InBounds(x, y) && Util.TileDist(x, y, sx, sy) <= n;
+        for (int x = sx - n; x <= sx + n; x++) for (int y = sy - n; y <= sy + n; y++)
+        {
+            if (!In(x, y)) continue;
+            var r = ElevRect(g, x, y); var c = Raylib.Fade(ink, a);
+            if (now) Raylib.DrawRectangleRec(r, Raylib.Fade(ink, 0.05f));
+            if (!In(x - 1, y)) Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y, w, r.Height), c); if (!In(x + 1, y)) Raylib.DrawRectangleRec(new Rectangle(r.X + r.Width - w, r.Y, w, r.Height), c);
+            if (!In(x, y - 1)) Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y, r.Width, w), c); if (!In(x, y + 1)) Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - w, r.Width, w), c);
+        }
+        if (now) foreach (var e in g.Enemies) if (Vision.Shows(e) && g.ChargeShocks(e, site)) Raylib.DrawRectangleRec(ElevRect(g, e.X, e.Y), Raylib.Fade(ink, 0.45f));
     }
 
     // W10 INTEL CACHE: a pulsing VipGold DIAMOND on the pickup tile (the asset colour — gold ==
