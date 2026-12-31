@@ -22794,3 +22794,26 @@ Measured before the way out was held was merged in. **Not proven: that anybody c
 - PITCHED beside TASKED BATTLE (194 forks): PITCHED pays 8 more and costs fewer dead (0.11 to 0.54) and turns (6.1 to 8.6). It is the better one in 93%.
 - SUPPLY PITCHED beside SUPPLY TASKED (44 forks): same pay, and the TASKED one can be won by clearing the field as well.
 - Two nodes of the same kind, class and pay (780 forks, 18%): only the task and the force differ.
+
+## THE ROOF IS HELD TOO, IN STEAL AND HACK (2026-12-31)
+
+Act 2's towers had the complaint of "THE WAY OUT IS HELD": FIELD CLEARED with the terminal untouched, or a walk over an empty roof. Counted with the newcomer bot (240 campaigns, heat 0, missions 3 to 9):
+the lobby's group dies in turn 1.7, the group at the task in turn 6.5. Every second of these towers has two groups only, so nobody was on the roof; where somebody was, the fight a floor below woke them through the floor.
+
+**The rule** (`Mission.HoldTheRoof`, missions 4 to 9): the group at the task divides and half of it, rounded down, waits at the pad. A group that is on the roof anyway holds it. Nobody is added; neither the terminal
+nor a fight a floor below wakes them. Briefing and field manual say so. WAYTOWERTEST; `SIGHTLINE_WAYTOWER=0` is the old rule. Three ways were piloted, this one taken; no second adjustment. `docs/TOWER.md` 22 has the tables.
+
+| 1102000-1104999, paired | off | on | |
+|---|---|---|---|
+| HACK undone, or over with the terminal | 41.0 | 19.4 | -21.6 [-27.4, -14.5] |
+| STEAL, nobody of the force left as the drive is lifted | 64.2 | 37.7 | -26.4 [-35.8, -17.7] |
+| quiet turns a mission | 0.82 | 0.93 | +0.11 [-0.02, 0.24] |
+| greedy RECRUIT, act 2, n 800 | 27.4 | 32.6 | +5.2 [2.2, 8.3] |
+| focus heat 0 / 2 / 4, n 240 each | 72.5 / 66.7 / 55.8 | 70.8 / 64.2 / 53.3 | -1.7 / -2.5 / -2.5, each within +-6 |
+
+**Kept though a beginner's act 2 gets easier:** two halves of a group are met one after the other. A first run still usually loses it, act 2 opens only after a won run, and the able bot does not win more.
+The STEAL bar was set by the agent before its first run, because "undone" cannot happen there: the mission does not end before the drive is lifted.
+By hand: a HACK (mission 7) with six turns of way out and a choice in most of them; a STEAL (mission 6) whose lone pikeman on the roof was no danger. Both ended as FIELD CLEARED, but with the task done.
+Left: not every roof is held (about six in ten in missions 4 to 6, three in four in 7 to 9); answer groups never divide; the climb between lobby and task is as empty as before; the holders' hover card and tag have not been seen in play, and no test looks at the tag.
+
+**A false alarm of the monkey, mended:** "a save loads as something else" when a session ended in the frame of a won mission. `Game.SettleForQuit` opens the barracks after the monkey's last look, so it held the save against the visit before. Seed 6443.2 is clean now.
