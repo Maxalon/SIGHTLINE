@@ -661,24 +661,25 @@ public partial class Grid
     /// cost on top (Game.CanTraverse); a hop over a tile is one two-tile step in the path, on level ground.
     /// `toll`: extra for a step from floor to floor, or less than 0 to forbid it (a live wire, src/Game.TowerBodies.cs).
     /// `toward`: the cost of walking TO (sx,sy) instead, which differs where there is a drop.
+    /// `until`: only this place matters. Its cost and the way to it are what they would be, and what lies further off is not looked at.
     public int[,] CostMap(int sx, int sy, Func<int, int, bool> blocked,
-                          out (int, int)[,] cameFrom, int maxCost, bool traverse = false, bool toward = false, Func<int, int, int, int, int> toll = null)
+                          out (int, int)[,] cameFrom, int maxCost, bool traverse = false, bool toward = false, Func<int, int, int, int, int> toll = null, (int x, int y)? until = null)
     {
         var cost = new int[AW, H];
         cameFrom = new (int, int)[AW, H];
         for (int x = 0; x < AW; x++)
             for (int y = 0; y < H; y++) { cost[x, y] = -1; cameFrom[x, y] = (-1, -1); }
 
-        var pq = new SortedSet<(int c, int x, int y)>();
+        // cheapest first, then by x, then by y: which of two equal ways it finds hangs on that order. One left behind by a cheaper one is skipped
+        var pq = new StepHeap(); int ux = until?.x ?? -1, uy = until?.y ?? -1;
         cost[sx, sy] = 0;
-        pq.Add((0, sx, sy));
+        pq.Add(0, sx, sy);
 
         while (pq.Count > 0)
         {
-            var cur = pq.Min;
-            pq.Remove(cur);
-            int cc = cur.c, cx = cur.x, cy = cur.y;
+            var (cc, cx, cy) = pq.Take();
             if (cc != cost[cx, cy]) continue;
+            if (cx == ux && cy == uy) break;
 
             for (int i = 0; i < 8; i++)
             {
@@ -698,6 +699,7 @@ public partial class Grid
                     }
                     else if (AnyEdges && Edges.Enabled && EdgeBetween(cx, cy, nx, ny) == EdgeKind.Low) hop = 2;
                 }
+                if (cost[nx, ny] >= 0 && cost[nx, ny] <= cc) continue;          // no step is free, so this one is as near as it gets
                 if (!IsFloor(nx, ny)) continue;
                 if (blocked != null && blocked(nx, ny)) continue;
 
@@ -748,10 +750,9 @@ public partial class Grid
                 if (nc > maxCost) continue;
                 if (cost[nx, ny] == -1 || nc < cost[nx, ny])
                 {
-                    if (cost[nx, ny] != -1) pq.Remove((cost[nx, ny], nx, ny));
                     cost[nx, ny] = nc;
                     cameFrom[nx, ny] = (cx, cy);
-                    pq.Add((nc, nx, ny));
+                    pq.Add(nc, nx, ny);
                 }
             }
 
@@ -763,11 +764,29 @@ public partial class Grid
                 int climb = toward ? LevelStep(nx, ny, cx, cy) : LevelStep(cx, cy, nx, ny), nc = cc + 2 + climb;
                 if (climb >= 0 && toll != null) { int t = toll(cx, cy, nx, ny); if (t < 0) climb = -1; else nc += t; }
                 if (climb < 0 || nc > maxCost || cost[nx, ny] != -1 && nc >= cost[nx, ny]) continue;
-                if (cost[nx, ny] != -1) pq.Remove((cost[nx, ny], nx, ny));
-                cost[nx, ny] = nc; cameFrom[nx, ny] = (cx, cy); pq.Add((nc, nx, ny));
+                cost[nx, ny] = nc; cameFrom[nx, ny] = (cx, cy); pq.Add(nc, nx, ny);
             }
         }
         return cost;
+    }
+
+    /// The tiles a cost map has still to look at: a heap of (cost, x, y), smallest first.
+    struct StepHeap
+    {
+        long[] _a; public int Count;
+        public void Add(int c, int x, int y)
+        {
+            _a ??= new long[256]; if (Count == _a.Length) Array.Resize(ref _a, Count * 2);
+            long v = (long)c << 32 | (long)x << 16 | (uint)y; int i = Count++;
+            for (; i > 0 && _a[(i - 1) >> 1] > v; i = (i - 1) >> 1) _a[i] = _a[(i - 1) >> 1];
+            _a[i] = v;
+        }
+        public (int c, int x, int y) Take()
+        {
+            long top = _a[0], v = _a[--Count]; int i = 0;
+            for (int k; (k = 2 * i + 1) < Count; i = k) { if (k + 1 < Count && _a[k + 1] < _a[k]) k++; if (_a[k] >= v) break; _a[i] = _a[k]; }
+            _a[i] = v; return ((int)(top >> 32), (int)(top >> 16 & 0xffff), (int)(top & 0xffff));
+        }
     }
 
     public List<(int x, int y)> ReconstructPath((int, int)[,] cameFrom, int sx, int sy, int tx, int ty)

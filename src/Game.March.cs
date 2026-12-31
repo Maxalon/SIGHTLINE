@@ -117,6 +117,7 @@ public partial class Game
     /// Every way up of a tower carries its arrow from the first turn, scanned or not.
     Grid Known()
     {
+        _legsKnown.Clear();
         var ways = new HashSet<(int x, int y)>();
         if (Atlas.Tall) foreach (var main in Sites) foreach (var s in main.Floors)
         {
@@ -213,19 +214,32 @@ public partial class Game
     {
         var leg = new MarchLeg { U = u, Slot = slot };
         if ((u.X, u.Y) == slot) return leg;
+        // who stands where is asked for every tile looked at, so it is written down once; and the same way is asked for many times over while one stretch is planned
+        if (_stands == null || _stands.GetLength(0) != k.AW || _stands.GetLength(1) != k.H) (_stands, _standsNow) = (new int[k.AW, k.H], 0);
+        int mark = ++_standsNow; long key = 17;
+        void Stands(Unit p) { if (!k.InBounds(p.X, p.Y)) return; _stands[p.X, p.Y] = mark; key = unchecked(key * 1000003 + p.X * 1024 + p.Y); }
+        foreach (var p in Players) if (p.Alive && p.CarriedBy == null && !moving.Contains(p)) Stands(p);
+        foreach (var e in Enemies) if (e.Alive && Vision.Shows(e)) Stands(e);
+        var asked = (u, (u.X, u.Y), slot, via, low, danger != null, key);
+        if (k != _legGrid || danger != null && danger != _legDanger) { _legsKnown.Clear(); _legGrid = k; if (danger != null) _legDanger = danger; }
+        if (_legsKnown.TryGetValue(asked, out var known)) { if (known == null) return null; (leg.Path, leg.Cum) = known.Value; return leg; }
         int Toll(int ax, int ay, int bx, int by)
         {
             if (WireShown(ax, ay, bx, by) || k.FloorAt(bx) < low) return -1;
             if (via is { } v && Math.Min(k.FloorAt(ax), k.FloorAt(bx)) == k.FloorAt(v.ox) && !OnWay(v, ax, ay, bx, by)) return -1;
             return IsLadder(k, ax, ay, bx, by) ? LadderShy : 0;
         }
-        var cost = k.CostMap(u.X, u.Y, (x, y) => Shut(danger, u, x, y) || Standing(x, y, moving), out var from, 99999, CanTraverse(u), toll: Toll);
-        if (cost[slot.x, slot.y] <= 0) return null;
+        var cost = k.CostMap(u.X, u.Y, (x, y) => _stands[x, y] == mark || Shut(danger, u, x, y), out var from, 99999, CanTraverse(u), toll: Toll, until: slot);
+        if (cost[slot.x, slot.y] <= 0) { _legsKnown[asked] = null; return null; }
         leg.Path = k.ReconstructPath(from, u.X, u.Y, slot.x, slot.y);
         int shy = 0; var at = (x: u.X, y: u.Y);
         foreach (var t in leg.Path) { if (k.FloorAt(at.x) != k.FloorAt(t.x) && IsLadder(k, at.x, at.y, t.x, t.y)) shy += LadderShy; leg.Cum.Add(cost[t.x, t.y] - shy); at = t; }
+        _legsKnown[asked] = (leg.Path, leg.Cum);
         return leg;
     }
+    /// Ways that were found on the board as `Known` last gave it, with these dangers. Nobody changes one that was handed out.
+    readonly Dictionary<(Unit u, (int, int) at, (int, int) slot, (int, int, int, int)? via, int low, bool careful, long stands), (List<(int x, int y)> path, List<int> cum)?> _legsKnown = new();
+    Grid _legGrid; byte[,] _legDanger; int[,] _stands; int _standsNow;
 
     /// Every tile that has to be free for this walk: a diagonal step needs the two beside it as well (`Grid.CostMap`). What stops a leg
     /// is on one of these, not always on the path.
