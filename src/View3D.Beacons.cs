@@ -287,14 +287,15 @@ public static partial class View3D
         float k = MathF.Min(v.Width * 0.5f / MathF.Max(1e-3f, MathF.Abs(d.X)), v.Height * 0.5f / MathF.Max(1e-3f, MathF.Abs(d.Y)));
         at = c + d * MathF.Min(1f, k); dir = Vector2.Normalize(d);
         bool side = MathF.Abs(at.X - c.X) > v.Width * 0.5f - 1f; float least = float.MaxValue; Vector2 home = at;
-        for (int i = 0; i <= 56; i++)
+        // `lift`: no room along the edge, for the log is there: along the top of the log
+        for (int lift = 0; lift < 2 && (lift == 0 || least >= 400f && Hud.LogBox.Height > 0f && home.X > Hud.LogPanelX - 60f); lift++) for (int i = 0; i <= 56; i++)
         {
-            float by = (i + 1) / 2 * (i % 2 == 0 ? 8f : -8f); var p = side ? new Vector2(home.X, Util.Clamp(home.Y + by, v.Y, v.Y + v.Height)) : new Vector2(Util.Clamp(home.X + by, v.X, v.X + v.Width), home.Y);
-            var way = Vector2.Normalize(to - p); var head = Head(p, size); var plate = PlateOf(p, way, words); float cost = MathF.Abs(by);
+            float by = (i + 1) / 2 * (i % 2 == 0 ? 8f : -8f); var p = lift == 1 ? new Vector2(Util.Clamp(home.X + by, v.X, v.X + v.Width), MathF.Max(v.Y, MathF.Min(home.Y, Hud.LogBox.Y - 24f))) : side ? new Vector2(home.X, Util.Clamp(home.Y + by, v.Y, v.Y + v.Height)) : new Vector2(Util.Clamp(home.X + by, v.X, v.X + v.Width), home.Y);
+            var way = Vector2.Normalize(to - p); var head = Head(p, size); var plate = PlateOf(p, way, words); float cost = MathF.Abs(by) + lift * 60f;
             foreach (var h in _held) { if (Raylib.CheckCollisionRecs(head, h)) cost += 400f; if (words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f; }
             foreach (var h in Hud.Panels) if (Raylib.CheckCollisionRecs(head, Grown(h, 5f)) || words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f;
             if (cost < least) (least, at, dir) = (cost, p, way);
-            if (least <= MathF.Abs(by)) break;
+            if (least <= MathF.Abs(by) + lift * 60f) break;
         }
         _held.Add(Head(at, size)); if (words != default) _held.Add(Grown(PlateOf(at, dir, words), SignsApart + 1f));      // else the words would climb away from their arrow
         Vector2 o = dir, s = new(-o.Y, o.X), a = at;
