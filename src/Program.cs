@@ -419,6 +419,11 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLOSE") == "0") Game.MarchClose = false;
         // SIGHTLINE_MARCHCALM=0: every step of a hostile who knows nothing stops the march again, however far off.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCALM") == "0") Game.MarchCalm = false;
+        // SIGHTLINE_MARCHPART=0: one soldier without a safe way, or under a strike, refuses the march of all. SIGHTLINE_MARCHLANDING=0: over several floors the foremost
+        // runs on two floors ahead of the others. SIGHTLINE_MARCHLEAVES=0: MARCH ON may walk the others into the way of the one who has a task in reach.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPART") == "0") Game.MarchPart = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLANDING") == "0") Game.MarchLanding = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEAVES") == "0") Game.MarchLeaves = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)

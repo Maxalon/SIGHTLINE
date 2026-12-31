@@ -386,7 +386,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   `docs/ACTS.md` §4. Off: `SIGHTLINE_ACTDOOR=0`; bots: `SIGHTLINE_BOTACT=2`.
 - **The march:** a click beyond this turn's reach, or on a tower's stair arrow, is an order that goes on over turns; WHOLE SQUAD (chip under the roster, or `I`) sends
   everybody. Nobody moves until END TURN, now MARCH ON, which walks this turn's part and ends the turn; Esc takes the order back for nothing; it stops by itself and says why as soon as something happens. Costs what walking costs, uses only what is
-  scanned, not saved, never used by bots. A squad packed round a stair foot goes up one by one (`SIGHTLINE_MARCHPACKED=0`), a wire only seen stops nobody (`SIGHTLINE_MARCHWIRE=0`). `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
+  scanned, not saved, never used by bots. A squad packed round a stair foot goes up one by one (`SIGHTLINE_MARCHPACKED=0`), a wire only seen stops nobody (`SIGHTLINE_MARCHWIRE=0`).
+  Whoever has no safe way stays, is named with the reason before the click, and comes after once there is one (`SIGHTLINE_MARCHPART=0`); nobody climbs two floors ahead of half the squad (`SIGHTLINE_MARCHLANDING=0`); whoever has a task in reach keeps their way to it (`SIGHTLINE_MARCHLEAVES=0`). `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
 - **The freed captive follows behind:** at the start of the squad's turn it comes by itself, only where no known hostile sees it, behind the soldiers and into the zone
   after one; with nowhere safe it says STAYS BACK, two turns at most; far behind it runs two moves. Sent somewhere by hand, or told to HUNKER, it WAITS HERE until
   the squad is more than a move further off (`SIGHTLINE_LEASHHOLD=0`). A march frees the caged one only if it was sent to them (`SIGHTLINE_MARCHFREES=0`). `src/Game.Leash.cs`, `SIGHTLINE_LEASHTEST`, `SIGHTLINE_ORDERTEST`; off

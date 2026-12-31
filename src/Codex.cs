@@ -272,7 +272,7 @@ public static class Codex
         Add("THE MARCH", "ORDER",
             "Click a tile too far for this turn: that is an order, and nobody moves yet. END TURN, now MARCH ON, walks this turn's part and ends the turn, and so on each turn. WHOLE SQUAD under the roster, or [I], sends everybody with one click; " +
             "they keep together; at a stair the foremost go up first and make room. In a tower, click the arrow of a stair or ladder to climb it. A march costs what walking costs. It stops and says why as soon as there is something to decide, " +
-            "goes round every danger you know of, and never starts with an awake hostile in sight. It cannot know what you have not scanned. Esc, a right click or HALT calls it off.");
+            "goes round every danger you know of, and never starts with an awake hostile in sight. Whoever has no safe way stays, by name, and comes after once there is one. It cannot know what you have not scanned. Esc, a right click or HALT calls it off.");
         Add("CONCEALMENT", "AMBUSH",
             $"The squad starts hidden; groups hold and cannot escalate by sight. Spotted at range a group turns SUSPICIOUS (!), then ALERT. " +
             $"Stepping within {Game.BaseRevealRange} tiles of an alert foe ({Heat.SightNote}) — or any loud act — breaks stealth. " +

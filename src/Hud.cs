@@ -907,7 +907,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         EndTurnRect = new Rectangle(Cfg.ScreenW - 170, cy - 15, 150, 30);
         bool canEnd = g.IsPlayerInteractive();
         if (g.Walking) DrawButtonRect(EndTurnRect, "HALT", "ESC", true, true, Pal.Accent);
-        else if (g.MarchWaits) DrawButtonRect(EndTurnRect, "MARCH ON", "ENT", canEnd, false, Pal.Friend);
+        else if (g.MarchWaits) DrawButtonRect(EndTurnRect, g.MarchCount is { } go ? $"MARCH {go}" : "MARCH ON", "ENT", canEnd, false, Pal.Friend);
         else if (g.EndTurnArmed)
             DrawButtonRect(EndTurnRect, "CONFIRM?", "ENT", canEnd, true, Pal.Accent);
         else
