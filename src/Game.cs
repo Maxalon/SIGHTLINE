@@ -8933,6 +8933,7 @@ public partial class Game
             int before = _run.Intel;
             BotBuy(pick);
             if (_run.Intel >= before) break;   // safety: never spin on a no-op purchase
+            if (RerollIsFree && BotRerolls()) offer = ShopOffer();
         }
         BotSeats();
         _shopDone = true;
