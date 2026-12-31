@@ -23053,3 +23053,22 @@ The boss keeps its orange and wears a crown; it was a white glare round a black 
 LOOKPROBE's "shields on a bar" is a measuring error (the camera moves between draw and count): use ACCESSTEST (C). `SIGHTLINE_LOOKHAND=1.35` is a player who has zoomed in.
 **Still ugly, worst first:** boss fights at a roof's edge (names, LEDGE, ward text and brackets pile up); units of other floors over the floor in view; a widely spread squad when zoomed in; last-seen marks under panels; the long relay sign of the finale; arrows at the edge of the log.
 **Not checked:** in motion (plates may hop when a crowd gets dense), a real graphics card, frame time on big boards.
+
+## ACT 2 BY HAND, WITH EVENTS AND SUPPORT (2026-12-31)
+
+M1 to M4 of a fresh campaign (heat 0, map rule 6) by hand; for M9 and M10 a search bot played M1 to M8 at heat 2 and the shop after M8 was set back to 32 intel. M5 to M8 were not played.
+
+| mission | turns | nobody in sight | no decision | |
+|---|---|---|---|---|
+| M1 ELIMINATE, 3 floors | 6 | 2 | 1 | good |
+| M2 HACK, 3 floors | 11 | 7 | 4 | slow middle, good end |
+| M3 event, DEFEND, open ground | 5 | 3 | 2 to 3 | fine, as announced |
+| M4 ELIMINATE, 5 floors | 13 | 9 | 6 | dull after T4, won from the ground |
+| M9 RESCUE, 6 floors | 26 | 13 | about 9 | T8 to T16 empty climb; T4, T16 to 19, T21 to 26 great |
+| M10 finale, 5 floors | 10 | 3 | 0 | the best of act 2 |
+
+**The finale works because its relays pull the squad up and down.** A target on several floors is what an empty climb lacks. M9 ended with CALL EVAC, 2 DIE: the stakes bite.
+SCOUT FLIGHT is worth its 20 in a tower: its marks made the plan of M9, and it was missed in the finale. Both events were FACTION INFORMANT, a real choice each time; "out of the pay" was not met.
+
+**Mended** (words only, each check seen to fail): LastLook's second banner says that they do not know where the squad is, or that not all of them come; a march stopped in the hostiles' turn says who, on which floor and that they are out of sight again; GAMBLE is said only where something is rolled, LASTING COST where the price stays; the dossier names the force and what the prep does; the pointer says BLOCKS THE LADDER before the last action ends on its head.
+**Left:** the march walks the first climber onto the head with the last action, and a contact strands them there; it walks on while somebody burns; it turns round at a wired stair and crawls in a one-wide passage without a word; its NEW CONTACT note outlives the contact; a relay's model on another floor does not take the click, only its flag; "+1 Heat" does not say what the next rung brings.

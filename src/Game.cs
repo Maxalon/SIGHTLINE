@@ -474,12 +474,14 @@ public partial class Game
 
     /// `on` of the `ways` missions the map offers next are held by them. The map comes after the shop, so the card says it.
     public static string PrepDescFor(Faction f, int on, int ways) => f == Faction.None ? "No faction telegraphed on the next mission."
-        : (on >= ways ? $"The next mission is {Run.FactionName(f)}: " : $"{on} of {ways} ways on {(on == 1 ? "is" : "are")} {Run.FactionName(f)}: ") + f switch
-        {
-            Faction.Syndicate => "they cannot see over low cover.",
-            Faction.Legion    => $"every hit does {Combat.PrepLegionArmor} damage less.",
-            _                 => "they lose their long-range aim.",
-        };
+        : (on >= ways ? $"The next mission is {Run.FactionName(f)}: " : $"{on} of {ways} ways on {(on == 1 ? "is" : "are")} {Run.FactionName(f)}: ") + PrepDoes(f) + ".";
+    /// What the counter-prep takes from them: the shop and the card that sells a dossier say the same.
+    public static string PrepDoes(Faction f) => f switch
+    {
+        Faction.Syndicate => "they cannot see over low cover",
+        Faction.Legion    => $"their hits do {Combat.PrepLegionArmor} damage less",
+        _                 => "they lose their long-range aim",
+    };
 
     // mission objective
     public Objective Objective;
@@ -3136,6 +3138,7 @@ public partial class Game
             _seenArchetypes.Add(e.Cls);
             string blurb = Codex.BlurbClause(e.Cls);
             if (string.IsNullOrEmpty(blurb)) continue;   // unknown archetype: no half-empty banner
+            if (_orders.Count > 0 && News() is { } why) StopMarch(why, "new contact: " + Codex.Called(e));     // the banner says who, the note where, and that they are gone again
             ShowBanner($"NEW CONTACT: {Codex.Called(e)}", true, Audio.CueFor(Audio.GameEvent.Contact));
             BannerSub = e.Cls == "ELITE" ? blurb : $"{e.Cls} — {blurb}"; (_announced, _announcedPicks) = (e, _picks);
             return;

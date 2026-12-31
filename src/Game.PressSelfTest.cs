@@ -191,6 +191,9 @@ public partial class Game
                         Must(told && two && spent, $"stair head, seed {seed}: said {told}, with another action nothing {two}, with nobody who could come nothing {spent}");
                         mate.ActionsLeft = 2; u.Ammo = 3; var foe = g.Enemies[0]; At(foe, tiles.First(t => gr.FloorAt(t.x) == 1 && Util.TileDist(t.x, t.y, head.x, head.y) is > 2 and < 6)); Look(u, 1); (g.HoverX, g.HoverY, g.HoverValid) = (foe.X, foe.Y, true); g.HoverOdds = g.OddsWithReasons(u, foe); g.ShowOdds = true;
                         var card = new List<string>(); Cfg.InkProbe = (t, _, _, _, _) => card.Add(t); Raylib.BeginDrawing(); try { Hud.DebugDrawTooltip(g); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); } g.ShowOdds = false; Must(card.Contains(Says() ?? "?"), $"stair head, seed {seed}: the card of the shot says {string.Join(" / ", card)}");
+                        // and so does the pointer, before a last move ends there; not with an action left to step aside
+                        foe.Alive = false; At(u, tiles.Where(t => gr.FloorAt(t.x) == 1 && t != (head.x, head.y)).OrderBy(t => Util.TileDist(t.x, t.y, head.x, head.y)).First()); string Points(int acts) { u.ActionsLeft = acts; Look(u, 1); g.PathPreview = g.WayTo(head.x, head.y); return g.PathPreview.Count == 0 ? "no way" : View3D.LevelLine(g, head.x, head.y) ?? ""; }
+                        string last = Points(1), first = Points(2); Must(last.Contains("LAST ACTION, BLOCKS THE ") && !first.Contains("BLOCKS THE") && first != "no way", $"stair head, seed {seed}: a last move onto it says '{last}', one with an action left '{first}'");
                     }
                     Must(went > 1 && own > 0 && picked > 1, $"ghost: vacuous, {went} tiles under a mate, {own} under the soldier in hand, {picked} mates picked");
                 }
