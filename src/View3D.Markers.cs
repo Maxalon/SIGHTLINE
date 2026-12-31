@@ -536,7 +536,7 @@ public static partial class View3D
             if (u.Frenzied || u.Enraged) AskOver(Say.Urgent, u, b, u.Name + (u.Frenzied ? " FRENZIED" : " ENRAGED"), Pal.Elite);
             else if (!far && !Pointed(u) && Weighed(g) != u) AskOver(Say.Guess, u, b, u.Name, Pal.Elite);
         }
-        if (g.HasHvt && u == g.Hvt) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
+        if (g.HasHvt && u == g.Hvt && !(foe && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
         if (g.Secondary == SecondaryKind.Bounty && u == g.BountyTarget) AskOver(Say.Urgent, u, b, "BONUS", Pal.VipGold);
         if (g.HasLoot && u == g.Carrier) AskOver(Say.Urgent, u, b, "DRIVE", Pal.VipGold);
         if (u.IsVip && !flag) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? Pointed(u) && !g.SquadPicked ? g.CageWord : g.AssetLoud && g.SquadConcealed ? "CAPTIVE: FREEING IS LOUD" : "CAPTIVE" : g.VipWaits ? "WAITS HERE" : u.Name == "CAPTIVE" ? Game.LeashHold ? "FOLLOWS" : "FREED" : "VIP", Pal.VipGold);
