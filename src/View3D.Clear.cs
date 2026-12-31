@@ -33,7 +33,7 @@ public static partial class View3D
     /// `at`: the hostile that is aimed at, unless the pointer is on it: then it is in plain view, and the board must not move under the hand.
     public static void KeepClear(Game g, Look k, bool autoCam, float dt)
     {
-        if (CameraPinned || Framing || autoCam && _following) return;
+        if (CameraPinned || Framing || autoCam && _following || _clearFresh && Hud.Panels.Count == 0) return;       // a mission begins before its panels are drawn: nobody is behind one yet
         if (k.Who is not { Alive: true, Downed: false }) { _clearFor = default; _clearTo = null; _clearFresh = false; return; }
         if (k.At != null && (!k.At.Alive || !Vision.Shows(k.At))) k = k with { At = null };
         if (k.Foe != null && (!k.Foe.Alive || !Vision.Shows(k.Foe))) k = k with { Foe = null };

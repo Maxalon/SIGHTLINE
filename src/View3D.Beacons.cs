@@ -54,7 +54,7 @@ public static partial class View3D
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", g.CanGrab(g.Selected) ? "NOT YOURS YET: GRAB [H]" : g.WorkerAt(g.LootTile.x, g.LootTile.y) is { } near ? $"{near.Name} CAN GRAB IT" : null, Pal.VipGold);
         if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: !Atlas.Tall || Atlas.Floor(g.Vip.X) == Floor);      // on another floor a flag to click, like a relay
         if (g.HasHvt && g.Hvt.Alive && Vision.Shows(g.Hvt)) Add(g.Hvt.X, g.Hvt.Y, "TARGET", null, Pal.VipGold, arrow: true);
-        if (g.CachePresent) Add(g.CacheX, g.CacheY, g.CacheIsSupplies ? "SUPPLIES" : "INTEL", g.CacheIsSupplies ? "STEP ON IT" : $"STEP ON IT  {g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", !g.CacheIsSupplies && g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
+        if (g.CachePresent) Add(g.CacheX, g.CacheY, g.CacheIsSupplies ? "SUPPLIES" : "INTEL", g.CacheIsSupplies ? "STEP ON IT" : (g.HoverValid && (g.HoverX, g.HoverY) == (g.CacheX, g.CacheY) ? "STEP ON IT  " : "") + $"{g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", !g.CacheIsSupplies && g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
         return l;
     }
 
@@ -166,6 +166,8 @@ public static partial class View3D
             if (b.Minor && Atlas.Tall && Atlas.Floor(tx) != Floor) continue;       // the section has it
             var w = new Vector3(b.At.X, GroundY(g.Grid, tx, ty) + 0.05f, b.At.Y);
             var p = ToScreen(w, cam);
+            // one who wears the name on a plate is in view when that is, as with everybody else
+            if (b.ArrowOnly && g.SeenUnitAt(tx, ty) is { } wears && InPlainView(MarkerAt(g.Grid, wears, cam).Plate, view, body: true)) continue;
             if (!InPlainView(p, view)) { if (!(b.Minor && b.Ink.Equals(Pal.Good))) EdgeArrow(g, b, p, view); continue; }     // done: nowhere to go
             if (b.ArrowOnly) continue;
 
@@ -271,16 +273,17 @@ public static partial class View3D
         float k = MathF.Min(v.Width * 0.5f / MathF.Max(1e-3f, MathF.Abs(d.X)), v.Height * 0.5f / MathF.Max(1e-3f, MathF.Abs(d.Y)));
         at = c + d * MathF.Min(1f, k); dir = Vector2.Normalize(d);
         bool side = MathF.Abs(at.X - c.X) > v.Width * 0.5f - 1f; float least = float.MaxValue; Vector2 home = at;
-        for (int i = 0; i <= 40; i++)
+        for (int i = 0; i <= 56; i++)
         {
             float by = (i + 1) / 2 * (i % 2 == 0 ? 8f : -8f); var p = side ? new Vector2(home.X, Util.Clamp(home.Y + by, v.Y, v.Y + v.Height)) : new Vector2(Util.Clamp(home.X + by, v.X, v.X + v.Width), home.Y);
             if (p.X > Hud.LogPanelX - 60f) p.Y = MathF.Min(p.Y, Hud.LogTop - 18f);
             var way = Vector2.Normalize(to - p); var head = Head(p, size); var plate = PlateOf(p, way, words); float cost = MathF.Abs(by);
             foreach (var h in _held) { if (Raylib.CheckCollisionRecs(head, h)) cost += 400f; if (words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f; }
+            foreach (var h in Hud.Panels) if (Raylib.CheckCollisionRecs(head, h) || words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f;
             if (cost < least) (least, at, dir) = (cost, p, way);
             if (least <= MathF.Abs(by)) break;
         }
-        _held.Add(Head(at, size)); if (words != default) _held.Add(PlateOf(at, dir, words));
+        _held.Add(Head(at, size)); if (words != default) _held.Add(Grown(PlateOf(at, dir, words), SignsApart + 1f));      // else the words would climb away from their arrow
         Vector2 o = dir, s = new(-o.Y, o.X), a = at;
         void Tri(float r, Color col)
         { Vector2 x = a + o * r * 1.25f, y = a - o * r * 0.75f + s * r * 0.8f, z = a - o * r * 0.75f - s * r * 0.8f; Raylib.DrawTriangle(x, z, y, col); Raylib.DrawTriangle(x, y, z, col); }

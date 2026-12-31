@@ -23035,3 +23035,21 @@ Won, paired, slots 1190000+: greedy RECRUIT (n 400) 28.5 base, 27.5 as shipped, 
 **What ships is a banner that promises no more than is true**: "THE LAST SLEEPERS ARE COMING / they go where you were, as this turn ends. Do not wait for all of them".
 `SIGHTLINE_CALLTELE=1` prints who is where after it, `SIGHTLINE_CALLWAIT=n` makes the bots wait.
 **Left:** towers drag by another rule (LastLook): after its second banner 14 of 25 calls had a quiet stretch (act 2, focus heat 0). BLITZ, RUN & GUN and STEADY belong to no class: dead code.
+
+## THE BOARD, LESS CLUTTERED (2026-12-31)
+
+LOOKPROBE, 40 boards, base against new:
+
+| what | cause | now | result |
+|---|---|---|---|
+| soldier in hand under the roster at the start | the one check on arrival ran before any panel existed | it waits for the panels | 3 of 3 test places failed; zoomed in 1.35x, ours under the roster 16 to 13 of 1657 moments, anybody under any panel 51 to 52 |
+| nobody sees which tile the one behind stands on | plates only stepped off plates | they step off feet too, but in a dense crowd plates come first | feet hidden by a third 52 to 29 |
+| cover shield on a health bar | no free place on its own side | it may go to the other side, on a thread | ACCESSTEST (C): 11 to 0 |
+| ASH: long lines on the ground | forking cracks over several tiles | short cracks, each inside its tile | pictures |
+| signs that touch, the captive named twice | 2 px between signs allowed | 12 px; a caged captive on another floor is named by the flag alone | pairs too close 180 to 0 |
+| arrows at the edge under a panel | panels were not asked | they go round | WORDTEST (S): 54 of 152 to 0 |
+
+The boss keeps its orange and wears a crown; it was a white glare round a black blob. INTEL says STEP ON IT only under the pointer. "FREEING IS LOUD" shows for a captive on another floor only when pointed at or on that floor.
+LOOKPROBE's "shields on a bar" is a measuring error (the camera moves between draw and count): use ACCESSTEST (C). `SIGHTLINE_LOOKHAND=1.35` is a player who has zoomed in.
+**Still ugly, worst first:** boss fights at a roof's edge (names, LEDGE, ward text and brackets pile up); units of other floors over the floor in view; a widely spread squad when zoomed in; last-seen marks under panels; the long relay sign of the finale; arrows at the edge of the log.
+**Not checked:** in motion (plates may hop when a crowd gets dense), a real graphics card, frame time on big boards.

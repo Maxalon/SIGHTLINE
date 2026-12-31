@@ -134,11 +134,14 @@ public static partial class View3D
     static bool OnBoard(Rectangle r) => r.Y >= Cfg.HudTopInset + 2f && r.X >= 0f && r.X + r.Width <= Cfg.ScreenW && r.Y + r.Height <= WordFloor;
     const float WordFloor = Cfg.ScreenH - 30f;        // under it is the line of keys
 
+    /// Two signs about two places do not touch: they would read as one.
+    static bool Apart(Rectangle r, Asked a) => a.Rank != Say.Flag || !_placed.Exists(o => Raylib.CheckCollisionRecs(Grown(o, SignsApart), r));
+    const float SignsApart = 12f; static readonly List<Rectangle> _placed = new();
     static bool Home(Asked a)
     {
         Rectangle Box(Vector2 p) => new(MathF.Round(Util.Clamp(p.X, 4f, Cfg.ScreenW - a.Size.X - 4f)), MathF.Round(p.Y), a.Size.X, a.Size.Y);
         if ((a.Rank == Say.Odds || a.Sign) && Beside(a)) return true;
-        foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said) && OffBodies(r, a.Who) && Reads(r, a)) { a.At = r; return true; } }
+        foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said) && Apart(r, a) && OffBodies(r, a.Who) && Reads(r, a)) { a.At = r; return true; } }
         if ((a.Rank <= Say.Urgent || a.Tag && a.Who != null && Pointed(a.Who)) && Beside(a)) return true;
         // what has to be known may lie on a marker, never on a word
         if (a.Rank <= Say.Urgent)
@@ -149,7 +152,7 @@ public static partial class View3D
         {
             if (q.Y < Cfg.HudTopInset + 2f) { q.Y = MathF.Max(a.Spots[0].Y, Cfg.HudTopInset + 2f); way = 1; }
             if (way == 1 && q.Y + q.Height > WordFloor) { if (a.Climb < 0) break; q.Y = a.Spots[0].Y; way = -1; }
-            if (Clear(q, _said) && (a.Rank != Say.Flag || OffBodies(Grown(q, 8f), null) && !_tokens.Exists(t => (t.foot || t.who.Downed) && Raylib.CheckCollisionRecs(q, t.r)))) break;
+            if (Clear(q, _said) && Apart(q, a) && (a.Rank != Say.Flag || OffBodies(Grown(q, 8f), null) && !_tokens.Exists(t => (t.foot || t.who.Downed) && Raylib.CheckCollisionRecs(q, t.r)))) break;
         }
         a.At = q; a.Thread = !Reads(q, a); return true;
     }
@@ -233,7 +236,7 @@ public static partial class View3D
     /// Everything asked for since the frame began, and every floating word: placed, then written.
     static void DrawWords(Game g, Camera3D cam)
     {
-        _said.Clear(); _loud.Clear(); _bodies.Clear(); _bases.Clear(); _tokens.Clear(); _threaded.Clear();
+        _said.Clear(); _loud.Clear(); _bodies.Clear(); _bases.Clear(); _tokens.Clear(); _threaded.Clear(); _placed.Clear();
         if (TopFloor > 0) _said.Add(FloorChip);
         _said.AddRange(_signs); _signs.Clear();
         _said.AddRange(Hud.Cards);                  // a card is drawn over the board: a word under it is not said
@@ -274,7 +277,7 @@ public static partial class View3D
             if (!Home(a)) continue;
             if (a.Tag) worn[a.Who] = worn.GetValueOrDefault(a.Who) + 1;
             if (a.Once != null) once.Add((a.Once, mid));
-            _said.Add(a.At); a.Quiet = !Clear(a.At, _loud); shown.Add(a);
+            _said.Add(a.At); if (a.Rank == Say.Flag) _placed.Add(a.At); a.Quiet = !Clear(a.At, _loud); shown.Add(a);
             if (!a.Quiet) firm.Add(a.At);
         }
         // a word that has just become the tag beside it needs no saying
