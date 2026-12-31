@@ -20,10 +20,12 @@ public partial class Game
     }
 
     /// The same, or one of the keys 1, 2 and 3 for the card `at` that place: a point on it, so that a key is what a click there is, slips included.
+    /// Enter is a second press on the card that is picked, and nothing while none is.
     Vector2? CardPress((object, object, object) what, System.Func<int, Rectangle?> at)
     {
         var click = CardClick(what); if (click != null || CardConfirm && Inp.GetTime() < _cardsSince + CardSettles) return click;
         int slot = Inp.IsKeyPressed(KeyboardKey.One) ? 0 : Inp.IsKeyPressed(KeyboardKey.Two) ? 1 : Inp.IsKeyPressed(KeyboardKey.Three) ? 2 : -1;
+        if (slot < 0 && Hud.PickedCard.Width > 0 && Inp.IsKeyPressed(KeyboardKey.Enter)) { var p = Hud.PickedCard; return new Vector2(p.X + p.Width / 2, p.Y + p.Height / 2); }
         return slot >= 0 && at(slot) is { } r ? new Vector2(r.X + r.Width / 2, r.Y + r.Height / 2) : null;
     }
 
@@ -50,5 +52,5 @@ public partial class Game
 public static partial class Hud
 {
     public static Rectangle PickedCard;      // clicked once
-    const string TakeIt = "CLICK AGAIN TO TAKE IT", TakeItKey = "AGAIN TO TAKE IT";
+    const string TakeIt = "CLICK AGAIN TO TAKE IT", TakeItKey = "ENTER TAKES IT, OR";
 }

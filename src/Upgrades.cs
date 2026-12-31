@@ -460,15 +460,17 @@ public static class Upgrades
         int n = 0; foreach (var m in mods) if (m.Stat == s) n += m.Amount; return n;
     }
 
+    /// SPARE LOADS, bought for this mission: one more in every utility slot (src/Support.cs).
+    public static int Spare;
     /// Grenades a soldier deploys with, and the most a resupply gives back.
     public static int Grenades(Unit u)
     {
         int slots = (u.UtilityIn(0) == ItemKind.Frag ? 1 : 0) + (u.UtilityIn(1) == ItemKind.Frag ? 1 : 0);
-        return slots == 0 ? 0 : slots * (1 + Sum(u, Stat.Charges)) + u.BonusGrenades + Sum(u, Stat.Grenades);
+        return slots == 0 ? 0 : slots * (1 + Spare + Sum(u, Stat.Charges)) + u.BonusGrenades + Sum(u, Stat.Grenades);
     }
     /// Uses of whatever else is in a utility slot.
     public static int ItemUses(Unit u, int slot)
-        => u.UtilityIn(slot) is ItemKind.None or ItemKind.Frag ? 0 : 1 + Sum(u, Stat.Charges) + Sum(u, Stat.ItemCharges);
+        => u.UtilityIn(slot) is ItemKind.None or ItemKind.Frag ? 0 : 1 + Spare + Sum(u, Stat.Charges) + Sum(u, Stat.ItemCharges);
 
     // ---- events ----
     /// Something happened: run the doctrine's handlers, then the soldier's own.

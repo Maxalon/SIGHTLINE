@@ -129,7 +129,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static Rectangle HeatMinus, HeatPlus;   // intro Heat/Ascension +/- selector
     public static Rectangle[] MissionCards = new Rectangle[3];
     public static System.Collections.Generic.List<(int Id, Rectangle Rect)> NodeBtns = new();
-    public static Rectangle[] ShopBtns = new Rectangle[Game.ShopName.Length + 1];
+    public static Rectangle[] ShopBtns = new Rectangle[Game.ShopName.Length + 4];
     public static Rectangle ShopProceed;
     public static Rectangle[] EventBtns = new Rectangle[3];   // W4: FIELD EVENT choice buttons
     // ARMORY sub-screen (re-arm a soldier): a toggle button + per-soldier rows + per-weapon rows.
@@ -1053,7 +1053,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // board diamond), so the whole "extra value on this map" story reads in one glance.
         {
             string sec = g.Secondary != SecondaryKind.None ? g.SecondaryLine : "";
-            string cache = g.CachePresent ? $"CACHE: {g.CacheTurnsLeft} TURN{(g.CacheTurnsLeft == 1 ? "" : "S")}" : "";
+            string cache = g.CachePresent ? g.CacheIsSupplies ? "SUPPLIES ON THE FIELD" : $"CACHE: {g.CacheTurnsLeft} TURN{(g.CacheTurnsLeft == 1 ? "" : "S")}" : "";
             float sw = string.IsNullOrEmpty(sec) ? 0 : Cfg.Measure(sec, 12, 1f).X;
             float cw = string.IsNullOrEmpty(cache) ? 0 : Cfg.Measure(cache, 12, 1f).X;
             float gap = (sw > 0 && cw > 0) ? 14f : 0f;
@@ -1071,7 +1071,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 if (cw > 0)
                 {
                     Cfg.Text(cache, new Vector2((int)(sx + sw + gap), 44), 12, 1f,
-                                      g.CacheTurnsLeft <= 2 ? Pal.Foe : Pal.VipGold);
+                                      !g.CacheIsSupplies && g.CacheTurnsLeft <= 2 ? Pal.Foe : Pal.VipGold);
                     _cacheRect = new Rectangle(sx + sw + gap - 2, 42, cw + 4, 16);
                 }
             }
@@ -1242,8 +1242,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         if (PillHover(g, m, _cacheRect, "cache"))
         {
-            DrawHoverCard("INTEL CACHE",
-                $"A gold cache is on the field: the first soldier to step onto it banks +{Game.CacheIntelMin}-{Game.CacheIntelMax} intel. It goes dark in {g.CacheTurnsLeft} player turn{(g.CacheTurnsLeft == 1 ? "" : "s")} — a risk/reward detour.",
+            DrawHoverCard(g.CacheIsSupplies ? "SUPPLIES" : "INTEL CACHE",
+                g.CacheIsSupplies ? "The first soldier to step onto it gets a full magazine, every utility item and the class action back. It stays there: go when somebody has run out." : $"A gold cache is on the field: the first soldier to step onto it banks +{Game.CacheIntelMin}-{Game.CacheIntelMax} intel. It goes dark in {g.CacheTurnsLeft} player turn{(g.CacheTurnsLeft == 1 ? "" : "s")} — a risk/reward detour.",
                 _cacheRect.X, _cacheRect.Y + _cacheRect.Height + 6, Pal.VipGold);
             return;
         }
@@ -5278,13 +5278,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             int tw = (int)Cfg.Measure(tierLbl, 11, 1f).X;
             Cfg.Text(tierLbl, new Vector2((int)(r.X + r.Width - tw - 14), (int)r.Y + 14), 11, 1f,
                      legal ? tierCol : Pal.TxtDim);
+            string label = $"{i + 1}  {ch.Label}";
             int labMaxW = (int)r.Width - 48 - tw - 24;
-            int labFs = FitSize(ch.Label, 18, 14, labMaxW);
-            Cfg.Text(Clip(ch.Label, labFs, labMaxW), new Vector2((int)r.X + 48, (int)r.Y + 12 + (18 - labFs) / 2), labFs, 1f, lblCol);
+            int labFs = FitSize(label, 18, 14, labMaxW);
+            Cfg.Text(Clip(label, labFs, labMaxW), new Vector2((int)r.X + 48, (int)r.Y + 12 + (18 - labFs) / 2), labFs, 1f, lblCol);
             // FUL-10 review: the old fixed reason "(need more intel / roster full)" LIED for the
             // new gates (no scarred soldier / lone roster) — keep it honest and generic.
             string prev = legal ? ch.Preview : ch.Preview + "   (requirements not met)";
-            Cfg.Text(Clip(prev, 13, (int)r.Width - 62), new Vector2((int)r.X + 48, (int)r.Y + 38), 13, 1f, legal ? Pal.TxtDim : Pal.Foe);
+            int prevFs = FitSize(prev, 13, 10, (int)r.Width - 62);
+            Cfg.Text(Clip(prev, prevFs, (int)r.Width - 62), new Vector2((int)r.X + 48, (int)r.Y + 38), prevFs, 1f, legal ? Pal.TxtDim : Pal.Foe);
             by += btnH + btnGap;
         }
     }
@@ -6280,6 +6282,20 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
     }
 
+    static void DrawSupport(Game g, int slot, int item, int k, int n, int x, int top, int w, int h)
+    {
+        if (k == 0) Cfg.Text(g.SupportTaken ? "FOR THE NEXT MISSION: CHOSEN" : "FOR THE NEXT MISSION: ONE OF THESE", new Vector2(x, top), 13, 1f, Pal.Accent);
+        const int gap = 10; float cw = (w - (n - 1) * gap) / (float)n; var r = new Rectangle(x + k * (cw + gap), top + TextRow(16), cw, h); ShopBtns[slot] = r;
+        bool can = g.CanBuy(item), mine = g.SupportBought(item), hover = can && Raylib.CheckCollisionPointRec(Mouse(), r);
+        Raylib.DrawRectangleRounded(r, 0.1f, 6, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
+        Raylib.DrawRectangleLinesEx(r, 1.5f, mine ? Pal.Good : can ? hover ? Pal.Accent : Pal.PanelBd : Pal.RGBA(40, 46, 54));
+        string tag = mine ? "BOUGHT" : g.CostTag(item); int tagW = (int)Cfg.Measure(tag, 14, 1f).X, nameW = (int)cw - 24 - tagW - 10; string name = item == Game.PrepItem ? "COUNTER-PREP" : g.ShopNameAt(item);
+        int fs = FitSize(name, 16, 12, nameW); Cfg.Text(Clip(name, fs, nameW), new Vector2(r.X + 12, r.Y + 9), fs, 1f, can || mine ? Pal.Txt : Pal.TxtDim);
+        Cfg.Text(tag, new Vector2(r.X + cw - tagW - 12, r.Y + 10), 14, 1f, mine || !g.SupportTaken && g.RunState.Intel >= g.ShopCostAt(item) ? Pal.Good : g.SupportTaken ? Pal.TxtDim : Pal.Foe);
+        var says = WrapText(g.ShopDescAt(item) + (item == Game.PrepItem && !g.SupportTaken && g.ShopEffect(item) == "wasted against anybody else" ? " Wasted against anybody else." : ""), 12, (int)cw - 24);
+        for (int i = 0; i < Math.Min(4, says.Count); i++) Cfg.Text(i == 3 && says.Count > 4 ? Clip(string.Join(" ", says.Skip(3)), 12, (int)cw - 24) : says[i], new Vector2(r.X + 12, r.Y + 32 + i * TextRow(13)), 12, 1f, can || mine ? Pal.TxtDim : Pal.RGBA(90, 100, 112));
+    }
+
     static void DrawRequisition(Game g)
     {
         var run = g.RunState;
@@ -6289,7 +6305,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // set), so the player chooses among ~5 rather than buying the one obvious item out of ~10.
         // ShopBtns are indexed by SLOT; the underlying item id is offer[slot].
         var offer = g.ShopSlots();
-        int items = offer.Count;
+        // support for one mission has a strip of its own under the slate: one of it, and the others close
+        var strip = Enumerable.Range(0, offer.Count).Where(s => g.IsSupport(offer[s])).ToList(); var slate = Enumerable.Range(0, offer.Count).Except(strip).ToList();
+        int items = slate.Count, supH = 34 + 4 * TextRow(13) + 8, stripH = strip.Count > 0 ? TextRow(16) + supH + 8 : 0;
         // W5: the row grows with the user text scale — the card packs FIVE stacked rows (title,
         // two wrapped desc lines, the effect line, the BUY column) into 78px, which is already the
         // tightest surface in the game at 100%. TextRow() converts an authored row pitch into a
@@ -6298,7 +6316,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int squadH = 40;
         // Lay the slate out as a 2-COLUMN grid so every row keeps a comfortable, legible height and
         // the whole card still clears ScreenH (the slate is ~5-6 items).
-        int chrome = 104 + squadH + 60;
+        int chrome = 104 + squadH + 60 + stripH;
         const int cols = 2;
         int rowsPerCol = (items + cols - 1) / cols;
         int shopH = chrome + rowsPerCol * (ih + gap);
@@ -6343,10 +6361,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int gridTop = y + 104 + squadH;
         int colGap = 16;
         int colW = (w - 60 - colGap) / 2;
-        for (int slot = 0; slot < items && slot < ShopBtns.Length; slot++)
+        for (int k = 0; k < strip.Count; k++) if (strip[k] < ShopBtns.Length) DrawSupport(g, strip[k], offer[strip[k]], k, strip.Count, x + 30, gridTop + rowsPerCol * (ih + gap), w - 60, supH);
+        for (int at = 0; at < items && slate[at] < ShopBtns.Length; at++)
         {
-            int i = offer[slot];   // underlying item id for this slate slot
-            int col = slot / rowsPerCol, rowInCol = slot % rowsPerCol;
+            int slot = slate[at], i = offer[slot];   // underlying item id for this slate slot
+            int col = at / rowsPerCol, rowInCol = at % rowsPerCol;
             var r = new Rectangle(x + 30 + col * (colW + colGap), gridTop + rowInCol * (ih + gap), colW, ih);
             ShopBtns[slot] = i == Game.Bought ? default : r;
             if (i == Game.Bought)

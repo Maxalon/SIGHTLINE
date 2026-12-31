@@ -303,7 +303,7 @@ public static partial class Renderer
         var r = ElevRect(g, g.CacheX, g.CacheY);
         var c = ElevCenter(g, g.CacheX, g.CacheY);
         float t = (float)Now();
-        bool expiring = g.CacheTurnsLeft <= 2;
+        bool expiring = !g.CacheIsSupplies && g.CacheTurnsLeft <= 2;
         // expiring: a harder, faster blink; fresh: a soft pulse
         float pulse = expiring ? (MathF.Sin(t * 8f) > 0f ? 1f : 0.25f) : 0.5f + 0.5f * MathF.Sin(t * 3f);
         Color col = Pal.VipGold;

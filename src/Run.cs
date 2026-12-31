@@ -752,6 +752,8 @@ public partial class Run
     // face (telegraphed on the campaign map). Stored here, PERSISTED in the save, APPLIED + CLEARED
     // at the next Game.SetupMission (which copies it into Combat.PrepFaction). None = no prep bought.
     public Faction PrepFaction = Faction.None;
+    /// Support bought for the next mission (Game.NoSupport and on, src/Support.cs). Spent like PrepFaction.
+    public int Support;
 
     // FUL-10: META salvage EARNED by field events, committed at run END by Game.AwardMetaRunEnd
     // (win OR loss — it was earned). Events must never touch meta/disk directly (EventCatalog.Apply

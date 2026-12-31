@@ -133,7 +133,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   (GrantScar/CureScar/Salvage/GrantPrep/RankKills/ReleaseSoldier; seeded ChancePct arms ride GambleSucceeds —
   reload-stable); event salvage pends in `Run.PendingSalvageReward` and pays at run end (win or loss).
   `NodeKind.Event` (append-only), `src/Events.cs`, `Hud.DrawEventScreen`; deterministic+save-safe;
-  `SIGHTLINE_EVENTTEST`; `SIGHTLINE_EVENTID=<id>` pins the staged screenshot event.
+  `SIGHTLINE_EVENTTEST`; `SIGHTLINE_EVENTID=<id>` pins the staged screenshot event. The keys 1, 2, 3 answer the card.
 - **32 authored arenas (VANGUARD W5):** +CRUCIBLE/STEPWELL/COLONNADE/ENTRENCHED (indices 28-31), biome-themed,
   connectivity-guarded. `SIGHTLINE_MAP=<idx>` forces one.
 - **BALANCE root-fixes (VANGUARD W1):** Sharpshooter aim de-domination, boss de-inversion (BERSERKER/BRUISER HP),
@@ -171,6 +171,11 @@ seeds (mix of WIN/LOSE, no exceptions):
   campaign ROUTING is now a resource decision — each node shows its **+N INTEL** reward (SUPPLY +10 economy stop /
   ELITE +14 risk-for-reward). MEASURED: fixed the dead economy + roughly doubled run-completion (15%→30%) and
   lifted the Evac/Sabotage/boss cliffs. (`Game.ShopOffer`/`Run.NodeIntel`.)
+- **SUPPORT FOR ONE MISSION (`src/Support.cs`):** in the last two shops (after missions 8 and 9) a strip under the slate sells ONE of three for the next mission:
+  SCOUT FLIGHT (20: every hostile on the board is marked where it stands at the landing, with its kind; needs the scan layer), SPARE LOADS (20: +1 use
+  in every utility slot) and COUNTER-PREP (12, which leaves the slate there). Buying one closes the others. The last mission's cache is SUPPLIES
+  (magazine, utility items and class action back for who opens it, no clock), for no shop comes after it. `Run.Support`, saved at the mission start.
+  `SIGHTLINE_SUPPORT=0`, `SIGHTLINE_SUPPORTTEST`; `SIGHTLINE_SHOPTELE=1` prints what each shop had, cost and what of it was wanted.
 - **AUDIO OVERHAUL (FRONTIER W2, blind):** richer layered procedural weapon voices (ADSR + filtered noise +
   transients), meatier hit/crit, musically-resolving stingers, fuller ambient/combat beds — still device-free-safe
   (`SIGHTLINE_AUDIOTEST`). Owner tunes audibly on a real device.
@@ -889,7 +894,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   burn-immune), FIELD STORES (utility items ×2 charges, frags not), RECLAIMER (focused-cone overwatch kills
   refund the reaction); weapon mods BIPOD (+10 aim if unmoved) and SUPPRESSOR (a suppressed shot
   wakes only the target's pod); secondaries GHOST / DEMOLITION / BOUNTY; the INTEL CACHE (an
-  expiring gold diamond worth 8-10 intel, mid/far-field).
+  expiring gold diamond worth 8-10 intel, mid/far-field; supplies in the last mission, see SUPPORT).
 - **Teaching layer:** FIELD CRAFT codex tab (12 code-verified rule entries + 6 status rows);
   enemy ID + behavior blurb in the aim tooltip; NEW CONTACT banners on first sightings; honest
   loss cards (CAUSE OF DEATH + counterplay tip; FIELD SUPPORT disclosure); objective/boon hover
