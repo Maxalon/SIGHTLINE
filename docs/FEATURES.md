@@ -740,6 +740,9 @@ seeds (mix of WIN/LOSE, no exceptions):
   Not in a SABOTAGE. Where one is fought (machines, groups, deaths, charges): the `KSAB` line of `SIGHTLINE_KILLTELE=1 SIGHTLINE_AITELE=1`, `src/Game.SabTelemetry.cs`.
   In a tower half of the group at the task waits at the pad on the roof, or the group that is up there anyway; a fight a floor below does not
   fetch them. `SIGHTLINE_WAYTOWER=0`; TOWER.md §22.
+- **SABOTAGE, two of three and each shocks (big boards outside towers):** any two of the three machines open the way out. A charge shocks every hostile within 6 tiles, walls or not
+  (one action less, worse aim, no overwatch on its next turn) and wakes the sleepers; the ring shows at a machine the squad has seen, its tiles light up for the soldier who can set it.
+  Nobody is moved or added. `SIGHTLINE_SABSHOCK=0` is the old mission, `SIGHTLINE_SABNEED=3` asks for all; `SIGHTLINE_BOTSHOCK` is the bot's use of the ring; `SIGHTLINE_SABSHOCKTEST`, `src/Game.WayOut.cs`.
 - **The hologram + the scan layer (P70):** the board is drawn as a LiDAR reconstruction:
   - a scan plate with returns;
   - emissive edges over translucent bodies;

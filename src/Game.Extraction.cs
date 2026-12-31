@@ -83,7 +83,7 @@ public partial class Game
     public bool EvacOpen;
 
     bool TaskDone => Objective == Objective.Hack ? HackProgress >= HackRequired
-                   : Objective == Objective.Sabotage && SabotageSites.Count > 0 && SabotageBlown.Count >= SabotageSites.Count;
+                   : Objective == Objective.Sabotage && SabotageSites.Count > 0 && SabotageBlown.Count >= ChargesAsked;
 
     /// The extraction rules are in force for THIS mission.
     public bool ExtractionLive => ExtractionArena && EvacZone.Count > 0
@@ -130,7 +130,7 @@ public partial class Game
     /// The task's hover card, before and after it is done. Null: the codex line says it all.
     string TaskRule => EvacWhere is not { } where ? null
         : EvacOpen ? $"The task is done. Now get out: walk everybody to the EVAC {where} and BOARD. Killing every hostile ends the mission too."
-        : (Objective == Objective.Hack ? "Hack the terminal (goes loud)." : "Plant a charge on all three sites (goes loud).") + $" That opens the way out: an EVAC {where}. Board there. Killing every hostile ends the mission too.";
+        : (Objective == Objective.Hack ? "Hack the terminal (goes loud)." : SabRule ? $"Plant a charge at {ChargesWord}.{ChargeHint}" : "Plant a charge on all three sites (goes loud).") + $" That opens the way out: an EVAC {where}. Board there. Killing every hostile ends the mission too.";
 
     void OpenTaskEvac()
     {

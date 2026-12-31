@@ -275,6 +275,9 @@ public static class Program
         Mission.WayTower = Environment.GetEnvironmentVariable("SIGHTLINE_WAYTOWER") != "0";     // the same on the roof of a tower (Mission.HoldTheRoof)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WAYWALKER") == "0") Mission.WayWalker = false;     // ... and nobody walks the ground before the task
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WAYNEAR"), out int wayNear)) Mission.WayNear = wayNear;     // ... and the squad lands so many columns nearer to the task
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SABSHOCK"), out int sabShock)) Game.SabShock = sabShock;     // SABOTAGE: how far a charge shocks. 0: not at all, and all three are asked for
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SABNEED"), out int sabNeed)) Game.SabNeed = sabNeed;     // ... how many of the three charges it asks for
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTSHOCK"), out int botShock)) Game.BotShock = botShock;     // the bot sets a charge first when it sees a hostile in its ring
         Game.BotClear = Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLEAR") == "1";     // the bot fights whoever is awake first and does the task after
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RALLYWARN") == "0") Game.RallyWarns = false;     // they are told and act in one turn
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PATROLAPART") == "0") Game.PatrolApart = false;    // patrols walk in the order of the list, through a mate who has just stopped (Game.Patrol.cs)
@@ -3276,6 +3279,7 @@ public static class Program
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
+            ("SIGHTLINE_SABSHOCKTEST", Game.SabotageSelfTest),
             ("SIGHTLINE_WAYTOWERTEST", Game.WayTowerSelfTest),
             ("SIGHTLINE_CALLCOMESTEST", Game.CallComesSelfTest),
             ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),

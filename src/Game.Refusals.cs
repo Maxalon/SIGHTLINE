@@ -86,7 +86,7 @@ public partial class Game
     // ── the objective's own verb: HACK, PLANT, CUT, GRAB ──
     /// The places it is done at that still wait for it. The squad has known them since the briefing.
     IEnumerable<(int x, int y)> WorkSites => HasTerminal ? HackProgress < HackRequired ? new[] { Terminal } : Array.Empty<(int, int)>()
-        : HasSabotage ? SabotageSites.Where((s, i) => !SabotageBlown.Contains(i)) : LootOnGround ? new[] { LootTile } : Array.Empty<(int, int)>();
+        : HasSabotage ? SabotageSites.Where((s, i) => ChargeWaits(i)) : LootOnGround ? new[] { LootTile } : Array.Empty<(int, int)>();
     IEnumerable<Unit> Workers(int x, int y) => Players.Where(p => p.Alive && !p.Downed && p.CarriedBy == null && !p.IsVip && Grid.Near(p.X, p.Y, x, y, 1));
     /// Somebody stands at one, whoever is selected: the button is there, dark if need be, and says what is missing.
     public bool WorkAtHand => WorkSites.Any(s => Workers(s.x, s.y).Any());

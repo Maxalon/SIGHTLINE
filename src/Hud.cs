@@ -1002,7 +1002,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 case Objective.Hack or Objective.Sabotage when g.WayOutHud is { } wayOut: objTxt = wayOut; objCol = Pal.Good; break;
                 case Objective.Evac: objTxt = "EXTRACT"; objCol = Pal.Accent; break;
                 case Objective.Hack: objTxt = $"HACK {g.HackProgress}/{Game.HackRequired}"; objCol = Pal.Accent; break;
-                case Objective.Sabotage: objTxt = $"SABOTAGE {g.SabotageBlown.Count}/{g.SabotageSites.Count}"; objCol = Pal.Accent; break;
+                case Objective.Sabotage: objTxt = $"SABOTAGE {g.SabotageBlown.Count}/{g.ChargesAsked}"; objCol = Pal.Accent; break;
                 case Objective.Escort: objTxt = "ESCORT VIP"; objCol = Pal.VipGold; break;
                 case Objective.Rescue: objTxt = g.CaptiveLocked ? "RESCUE CAPTIVE" : "EXTRACT CAPTIVE"; objCol = Pal.VipGold; break;
                 case Objective.Steal: objTxt = g.CanGrab(g.Selected) ? "GRAB THE DRIVE [H]" : g.LootOnGround ? "STEAL THE DRIVE" : "EXTRACT THE DRIVE"; objCol = Pal.VipGold; break;
@@ -2496,7 +2496,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 : g.HasSabotage
                 ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again." + g.ShockHint + " Costs 1 action."
                 : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls as your next turn begins.{g.ShockHint} Costs 1 action."
-                : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.SabotageSites.Count} set). Costs 1 action."
+                : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.ChargesAsked} set).{g.ChargeHint} Costs 1 action."
                 : g.HasLoot ? (g.Selected == g.Carrier ? "Hand the drive to a soldier beside you." : "Pick up the drive. A carrier who goes down drops it.") + " Costs 1 action."
                 : $"Work the terminal from beside it ({g.HackProgress}/{Game.HackRequired} done, one a turn for the whole squad). Costs 1 action.";
             case "beacon": return g == null ? "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn."
