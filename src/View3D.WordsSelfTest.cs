@@ -21,6 +21,7 @@ namespace Sightline;
 /// (N) nothing a unit wears is written when the unit is out of the picture;
 /// (O) the mast of a sign passes behind markers; (P) while a shot is weighed the target wears nothing the card says, and the card says all of it;
 /// (Q) in a tower no card about a hostile lies on the section of the floors, and an objective on another floor has a short sign; (R) LAST SEEN is written in full ink;
+/// (S) an arrow keeps off the panels, and two signs about two places do not touch;
 /// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
@@ -135,6 +136,17 @@ public static partial class View3D
             if (hidden > 0) fails.Add($"(H) {hidden} of {said} words lie under the HUD, the first {first}");
             if (chips == 0 || bare > 0) fails.Add($"(H) the camera and floor chips say where they lie in {chips - bare} of {chips} frames");      // it ends 6 px into the words' room
             if (said < 300) fails.Add($"(H) vacuous: {said} words");
+            // (S) a scout flight on a big board seen whole: every mark has its word, and in a later turn its age
+            foreach (int turn in new[] { 1, 4 })
+            {
+                var g = Stage(40, 24, 1f, out _); foreach (var e in g.Enemies) e.Alive = false;
+                Vision.Enabled = true; Vision.Reset(g.Grid); int stamp0 = Vision.Stamp; Vision.Stamp = g.Turn - (turn - 1); int n = 0;
+                foreach (var (x, y) in new[] { (30, 6), (31, 6), (30, 7), (32, 7), (34, 18), (35, 18), (35, 19) })
+                { var e = new Unit { Name = "S", Cls = n % 2 == 0 ? "BRUISER" : "SPOTTER", Team = Team.Enemy, X = x, Y = y, Hp = 5, MaxHp = 5, PodId = 50 + n / 4 }; e.SyncPos(); g.Enemies.Add(e); n++; }
+                Scout = true; TrackSightings(g.Enemies); Vision.Stamp = g.Turn; var want = ScoutLabels(); var got = WordsDrawn(g).FindAll(k => want.Contains(k.T)); Vision.Stamp = stamp0;
+                if (want.Count != n || got.Count != n || turn > 1 != want.All(l => l.EndsWith($" -{turn - 1}T"))) fails.Add($"(S) turn {turn}: {got.Count} words for {n} scout marks: {string.Join(", ", want)}");
+                Vision.Enabled = false; _seen.Clear();
+            }
             // (D) and (E): a hostile out of sight, with everything a crowd carries, in the middle of it
             {
                 var g = Stage(18, 11, 0f, out var who);
@@ -335,6 +347,27 @@ public static partial class View3D
                 finally { Cfg.UiScale = ui3; }
                 detail.Add($"arrows out of the picture: {arrows} pairs with a unit, {on} lie on one");
                 if (on * 200 > arrows || arrows < 400) fails.Add($"(L) {on} of {arrows} pairs of an arrow and a unit lie on each other, the first {first2}");
+            }
+            // (S) an arrow keeps off the panels, and two signs about two places do not touch
+            {
+                var keep = Hud.Panels.ToList(); int arrows = 0, under = 0, signs = 0, touch = 0; string pair1 = null;
+                try
+                {
+                    foreach (float zoom in new[] { 1.2f, 2f, 2.8f }) for (int n = 0; n < 24; n++)
+                    {
+                        var g = Stage(40, 24, zoom, out var who); g.Fx.Texts.Clear(); g.Selected = null; int x = 8 + n % 6 * 4, y = 6 + n / 6 * 3; Hud.Panels.Clear();
+                        g.EvacZone.Clear(); g.EvacZone.Add((x, y)); g.CachePresent = true; (g.CacheX, g.CacheY) = (x + 1 + n % 3, y + n % 2);
+                        WordsDrawn(g); for (int i = 0; i < Flagged.Count; i++) for (int k = i + 1; k < Flagged.Count; k++) { signs++; if (Gap(Flagged[i], Flagged[k]) < 8f) { touch++; pair1 ??= $"zoom {zoom}, evac at {x},{y}"; } }
+                        foreach (var spot in _pointers.Select(p => p.R).ToList())
+                        {
+                            Hud.Panels.Clear(); Hud.Cards.Clear(); Hud.Panel(Grown(spot, 14f)); WordsDrawn(g);
+                            foreach (var (r, _, _) in _pointers) { arrows++; if (Raylib.CheckCollisionRecs(Hud.Panels[0], Grown(r, -6f))) under++; }
+                        }
+                    }
+                }
+                finally { Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(keep); }
+                detail.Add($"signs: {arrows} arrows beside a panel, {under} under it; {signs} pairs of signs, {touch} touch");
+                if (under > 0 || arrows < 60) fails.Add($"(S) {under} of {arrows} arrows lie under a panel"); if (touch > 0 || signs < 20) fails.Add($"(S) {touch} of {signs} pairs of signs touch, the first {pair1}");
             }
             // (M)
             {

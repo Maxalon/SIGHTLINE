@@ -622,7 +622,7 @@ public static partial class Ai
         // "never retreats" exemption is overridden by an actual rout — that's the whole point of morale.
         bool broken = e.Routed > 0, routing = broken && !last;
         bool retreatMode = routing;
-        if (!retreatMode && !last && canRetreat && lowHp)
+        if (!retreatMode && !last && !(comes && g.CallKeeps(e)) && canRetreat && lowHp)       // called, and nobody in sight: it does not hide from a memory (src/Game.Rally.cs)
         {
             float bestReachHit = -1f;
             foreach (var (tx, ty, c) in reach)

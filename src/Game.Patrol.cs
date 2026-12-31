@@ -110,7 +110,7 @@ public partial class Game
     {
         foreach (var p in Players)
         {
-            if (!p.Alive) continue;
+            if (!p.Alive || p.NoScan) continue;       // what only the caged captive could see is not on the picture (Vision.Refresh)
             int drop = Grid.LevelAt(p.X, p.Y) - Grid.LevelAt(x, y); float d = Util.TileDist(p.X, p.Y, x, y);
             if (d <= Math.Max(Vision.BaseSight + Math.Max(0, drop), p.Weapon.MaxRange) && Grid.CanSee(p.X, p.Y, x, y)) return true;
         }

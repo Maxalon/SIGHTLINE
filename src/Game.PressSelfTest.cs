@@ -53,6 +53,19 @@ public partial class Game
             u.Spec = Spec.None; u.AbilityCd = 0; u.ActionsLeft = 2; g.Paused = false; Stance(); g.SelectUnit(g.Players.First(p => p != u && p.CanAct)); Frame(); g.SelectUnit(u); Frame();
             Frame(KeyboardKey.Five); Must(u.Slipstreaming && u.AbilityCd > 0, "[5] after another soldier puts SLIPSTREAM away without a word"); Frame(KeyboardKey.Five); Away("[5] once more");
 
+            // ── a stance nobody used is not spent: watch, hunker or the end of the turn give it back; a shot from ambush has used it ──
+            {
+                var spec0 = u.Spec; bool dark = u.FiredFromConcealment;
+                foreach (var sp in new[] { Spec.None, Spec.Phantom }) foreach (string how in new[] { "watch", "hunker", "end", "shot" })
+                {
+                    u.Spec = sp; u.AbilityCd = 3; u.ActionsLeft = 2; u.Ammo = 3; u.OnOverwatch = u.Hunkered = false; g.SelectUnit(u); g.ClearModes();
+                    u.Slipstreaming = true; u.FiredFromConcealment = sp == Spec.Phantom && how != "shot";
+                    if (how == "watch") g.DoOverwatch(); else if (how == "hunker") g.DoHunker(); else if (how == "end") g.StanceUnused(u); else { if (sp != Spec.Phantom) continue; g.StanceUnused(u); }
+                    bool kept = how != "shot"; Must(u.AbilityCd == (kept ? 0 : 3) && HasStance(u) != kept && !(kept && u.FiredFromConcealment), $"{u.AbilityName} and then {how}: cooldown {u.AbilityCd}");
+                }
+                (u.Spec, u.FiredFromConcealment, u.AbilityCd, u.ActionsLeft, u.Slipstreaming, u.OnOverwatch, u.Hunkered) = (spec0, dark, 0, 2, false, false, false); g.Phase = Phase.PlayerTurn; Quiet(); g.SelectUnit(u);
+            }
+
             // ── a verb that is its own target takes two presses, and says so after the first ──
             g.ClearModes(); g.Fx.Texts.Clear(); u.Ups.Add(UpId.Shadow); u.ResetVerbs(); g.ArmVerb("shadow"); Must(g.Arming != null && AgainLabel(g.Arming) == "CONFIRM?" && g.Fx.Texts.Any(p => p.Text.Contains("AGAIN")), "SHADOW is armed and nothing asks for the second press"); g.ClearModes();
             // ── PATCH asks whom: the first press shows, the second does it for the worst hurt, a click for whoever is clicked ──

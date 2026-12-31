@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -5,13 +6,13 @@ namespace Sightline;
 
 public partial class Game
 {
-    /// SIGHTLINE_CALLCOMESTEST: "WHOEVER IS LEFT IS COMING" is true (src/Game.Rally.cs). The first pod is gone, the squad was heard and stands still: the others
+    /// SIGHTLINE_CALLCOMESTEST: "THE LAST SLEEPERS ARE COMING" is true (src/Game.Rally.cs). The first pod is gone, the squad was heard and stands still: the others
     /// are in sight and within 12 tiles in ten turns. The same boards run without the rule, where one call in four was never answered. Red with SIGHTLINE_CALLCOMES=0.
     public static string CallComesSelfTest()
     {
         var fails = new List<string>(); void Is(bool ok, string what) { if (!ok) fails.Add(what); }
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, comes0 = CallComes; int held0 = Mission.WayHeld;
-        var stay = new int[2]; var called = new int[2]; int marks = 0;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, comes0 = CallComes, all0 = CallAll; int held0 = Mission.WayHeld;
+        var stay = new int[2]; var called = new int[2]; int marks = 0, looked = 0;
         try
         {
             BoardCurve = true; Vision.Enabled = false; Mission.WayHeld = 0;     // a group that waits at the EVAC is not called (SIGHTLINE_WAYHELDTEST), and with two pods nobody else is left
@@ -35,8 +36,39 @@ public partial class Game
             }
             Is(called[1] > 40 && called[0] > 40, $"vacuous: {called[1]} and {called[0]} calls"); Is(stay[0] > 5, $"the old rule leaves only {stay[0]} behind: nothing is shown");
             Is(stay[1] * 3 <= stay[0], $"called and never there: {stay[1]} of {called[1]}, and {stay[0]} of {called[0]} without the rule"); Is(marks == 0, $"{marks} turns a pod in contact was still walking to the call");
+
+            // ── SIGHTLINE_CALLALL=1, the call holds: the squad has left the place they were told of. They find it empty and go on looking, and where they look does not depend on where the squad is ──
+            CallComes = comes0; CallAll = true; var ways = new string[2]; int slept = 0, boards = 0;
+            foreach (var o in new[] { Objective.Hack, Objective.Steal, Objective.Rescue, Objective.Sabotage }) for (int s = 0; s < 4; s++)
+            {
+                bool ok = true;
+                for (int k = 0; k < 2 && ok; k++)
+                {
+                    Util.Reseed(9000 + s); var g = StageBoard(5300 + s, 5, o); if (Atlas.Tall) { ok = false; break; }
+                    g.BriefLines = null; g.CachePresent = false; var them = g.Enemies.Where(e => e.PodId >= 0 && e.Mobility > 0).GroupBy(e => e.PodId).First().ToList(); foreach (var e in g.Enemies) if (!them.Contains(e)) { e.Alive = false; e.Hp = 0; } else e.Alert = AlertLevel.Unaware;
+                    var men = g.Players.Where(p => !p.IsVip).ToList(); var man = men[0]; g.SquadConcealed = false; g.Phase = Phase.PlayerTurn; g._loud = (man, man.X, man.Y, g._turnCount, -1, false); g._called.AddRange(g.CallSays(g._turnCount)); ok = g._called.Count > 0; if (!ok) break;
+                    // the squad is gone, to one of two corners; they walk as fast as they plan, until they see it
+                    var far = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(i => (x: i % g.Grid.W, y: i / g.Grid.W)).Where(t => g.Grid.IsFloor(t.x, t.y)).OrderByDescending(t => (k == 0 ? t.y : -t.y) * 100 + t.x).Take(men.Count).ToList();
+                    for (int i = 0; i < men.Count; i++) { (men[i].X, men[i].Y) = far[i]; men[i].SyncPos(); }
+                    g.NoteGarrison(); g.Rally(); ways[k] = "";
+                    for (int t = 0; t < 7; t++) { g._turnCount++; foreach (var p in men) p.Shadowed = 99; g.EnemyThink(); if (them.All(e => !e.Active) || g._minds[them[0].PodId].Contact) break; var at = g.WithKnown(them[0], () => { var p = g.Players.Last(q => !q.IsVip); return (p.X, p.Y); }); ways[k] += $"{at} "; foreach (var e in them) { (e.X, e.Y) = at; e.SyncPos(); } }
+                    if (them.All(e => !e.Active)) slept++;
+                }
+                if (ok) { boards++; int n = Math.Min(ways[0].Length, ways[1].Length); Is(n > 0 && ways[0][..n] == ways[1][..n], $"{o} {s}: where they look depends on where the squad stands: {ways[0]}/ {ways[1]}"); }
+            }
+            // a wounded one that remembers a soldier and sees nobody comes as well
+            int hid = 0, hurt = 0;
+            for (int s = 0; s < 24; s++)
+            {
+                Util.Reseed(9100 + s); var g = StageBoard(5400 + s, 5, Objective.Steal); if (Atlas.Tall) continue; g.BriefLines = null; g.Phase = Phase.PlayerTurn; g.SquadConcealed = false; g._callOut = true;
+                var e = g.Enemies.FirstOrDefault(q => q.PodId >= 0 && q.Mobility > 0 && q.Cls is "GRUNT" or "BRUISER" or "SHIELD" or "SCOUT" or "HUNTER"); if (e == null) continue; foreach (var q in g.Enemies) if (q != e) { q.Alive = false; q.Hp = 0; }
+                e.Alert = AlertLevel.Alert; e.Hp = 1; e.MaxHp = 12; var man = g.Players.First(p => !p.IsVip); g.Learn(e.PodId, man, man.X, man.Y); int d0 = Ai.WayTo(g, man.X, man.Y)[e.X, e.Y]; if (d0 < 24) continue; e.BeginTurn(); var plan = g.PlanKnown(e); hurt++;
+                var to = plan.Path.Count > 0 ? plan.Path[^1] : (x: e.X, y: e.Y); if (Ai.WayTo(g, man.X, man.Y)[to.x, to.y] >= d0 - 4) hid++;
+            }
+            Is(hurt > 5 && hid == 0, $"{hid} of {hurt} wounded ones hide from a memory");
+            Is(boards > 6, $"vacuous: {boards} boards"); Is(slept == 0, $"called, and asleep again in seven turns on {slept} of {2 * boards} boards"); looked = boards;
         }
-        finally { CallComes = comes0; Mission.WayHeld = held0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
-        return fails.Count == 0 ? $"CALLCOMESTEST: PASS ({called[1]} calls, {stay[1]} never answered; {stay[0]} of {called[0]} without the rule)" : "CALLCOMESTEST: FAIL (" + string.Join("; ", fails) + ")";
+        finally { CallComes = comes0; CallAll = all0; Mission.WayHeld = held0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
+        return fails.Count == 0 ? $"CALLCOMESTEST: PASS ({called[1]} calls, {stay[1]} never answered; {stay[0]} of {called[0]} without the rule; {looked} boards where they go on looking)" : "CALLCOMESTEST: FAIL (" + string.Join("; ", fails) + ")";
     }
 }

@@ -23012,3 +23012,44 @@ Greedy RECRUIT, act 1, whole campaigns, n 400 each, paired; the bars (within 4 p
 **The ladder got no easier for a player who went round events; the bots used to walk into them.** Focus at heat 4 on the table's slots: act 1 40.0 with the rule off, 56.9 with it, 60.0 going round them; act 2 58.1, 70.6, 71.9. So the old table was too low, and nothing is taken back for it. Not in this table: reaction bonuses on the reaction only ("THE END OF ACT 1, BY HAND").
 TOWERTEST's "last one comes" stage is pinned to map rule 5: by rule 6 its mission 5 is another one, where most come without the rule under test.
 **Left:** act 2's events by hand; how the middle heats feel to a person; a DECAPITATE behind an early event pays 2.
+
+## FACTS BEFORE THE CHOICE, AND WHO COMES AT THE LAST CALL (2026-12-31)
+
+The leftovers of "THE END OF ACT 1, BY HAND", a test for each:
+- **The ground is said before it is chosen for.** The map card has a line for every node ("OPEN GROUND 31x19 - ASH", "TOWER OF 5 FLOORS - ASH"), the shop one over the support strip for the ways on. By hash from the run's seed: no draw, no new map rule. SUPPORTTEST compares it with what is built.
+- **A flag on the soldier's own floor takes the click**, and is seen through when the soldier can go to the ground behind it and not to the place, or somebody stands behind it. Beside the task it says PRESS [H].
+- SURGE and RUN & GUN say GUN EMPTY. A SLIPSTREAM nobody used comes back (`SIGHTLINE_STANCEBACK=0`: spent). A scout mark says its age from the second turn on.
+- What only the caged captive could see is no longer animated or waited for.
+
+**Why nobody comes after "WHOEVER IS LEFT IS COMING".** The call reaches sleepers, and in about 9 of 10 calls somebody is in sight within 2 turns. The quiet is made by the others: hostiles awake at the call or that lost the squad later have no order to come; the wounded (30% or less) hide from a mere memory, for good; a group that finds the told place empty searches 4 turns within 7 tiles and sleeps again.
+
+**An option that calls them all, `SIGHTLINE_CALLALL=1`, missed its bar and is OFF.** Bots told to wait after the call; quiet = 3 or more turns running with nobody in sight; paired, slots 1186000+, n 476 calls, third version (the rule allowed two):
+
+| | base | option | bar |
+|---|---|---|---|
+| calls with a quiet stretch | 17.6% | 12.0% | half: missed |
+| first seen on turn 4 or later, or never | 6.5% | 5.5% | met |
+| RESCUE, calls with a quiet stretch | 3 of 57 | 5 of 57 | no worse: missed |
+
+Won, paired, slots 1190000+: greedy RECRUIT (n 400) 28.5 base, 27.5 as shipped, 27.5 with the option; focus heat 4 (n 200) 46.0, 46.5, 44.5. That was measured before "AN EVENT IS MET ON THE WAY" was merged: do not compare with its table.
+**What ships is a banner that promises no more than is true**: "THE LAST SLEEPERS ARE COMING / they go where you were, as this turn ends. Do not wait for all of them".
+`SIGHTLINE_CALLTELE=1` prints who is where after it, `SIGHTLINE_CALLWAIT=n` makes the bots wait.
+**Left:** towers drag by another rule (LastLook): after its second banner 14 of 25 calls had a quiet stretch (act 2, focus heat 0). BLITZ, RUN & GUN and STEADY belong to no class: dead code.
+
+## THE BOARD, LESS CLUTTERED (2026-12-31)
+
+LOOKPROBE, 40 boards, base against new:
+
+| what | cause | now | result |
+|---|---|---|---|
+| soldier in hand under the roster at the start | the one check on arrival ran before any panel existed | it waits for the panels | 3 of 3 test places failed; zoomed in 1.35x, ours under the roster 16 to 13 of 1657 moments, anybody under any panel 51 to 52 |
+| nobody sees which tile the one behind stands on | plates only stepped off plates | they step off feet too, but in a dense crowd plates come first | feet hidden by a third 52 to 29 |
+| cover shield on a health bar | no free place on its own side | it may go to the other side, on a thread | ACCESSTEST (C): 11 to 0 |
+| ASH: long lines on the ground | forking cracks over several tiles | short cracks, each inside its tile | pictures |
+| signs that touch, the captive named twice | 2 px between signs allowed | 12 px; a caged captive on another floor is named by the flag alone | pairs too close 180 to 0 |
+| arrows at the edge under a panel | panels were not asked | they go round | WORDTEST (S): 54 of 152 to 0 |
+
+The boss keeps its orange and wears a crown; it was a white glare round a black blob. INTEL says STEP ON IT only under the pointer. "FREEING IS LOUD" shows for a captive on another floor only when pointed at or on that floor.
+LOOKPROBE's "shields on a bar" is a measuring error (the camera moves between draw and count): use ACCESSTEST (C). `SIGHTLINE_LOOKHAND=1.35` is a player who has zoomed in.
+**Still ugly, worst first:** boss fights at a roof's edge (names, LEDGE, ward text and brackets pile up); units of other floors over the floor in view; a widely spread squad when zoomed in; last-seen marks under panels; the long relay sign of the finale; arrows at the edge of the log.
+**Not checked:** in motion (plates may hop when a crowd gets dense), a real graphics card, frame time on big boards.

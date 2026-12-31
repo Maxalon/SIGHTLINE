@@ -6073,7 +6073,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                      Math.Max(hov.Else != null ? (int)Cfg.Measure(hov.Else, 12, 1f).X : 0,
                               (int)Cfg.Measure(l4, 12, 1f).X))))) + 20;
             var pods = hov.Pods ?? Array.Empty<string>();
-            if (hov.Tower != null) pods = pods.Prepend(hov.Tower).ToArray();
+            if (hov.Ground != null) pods = pods.Prepend(hov.Ground).ToArray();
             pods = pods.SelectMany(p => WrapText(p, 12, (int)region.Width - 20)).ToArray();
             foreach (var p in pods) tw = Math.Max(tw, (int)Cfg.Measure(p, 12, 1f).X + 20);
             // the line over the map that asks for the second click lies under this card
@@ -6123,7 +6123,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         public string Else;     // what a SUPPLY node gives instead when nobody needs its heal, or null
         public string Hint;     // Run.EnemyHint, or the Event's no-contact line
         public string[] Pods;   // the answer pods it holds, by name and what to do about them
-        public string Tower;    // act 2: how many floors, or that there is no tower here
+        public string Ground;   // open ground and how big, or a tower and how many floors; and the biome
         public bool IsEvent;
     }
 
@@ -6173,7 +6173,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     : c.Reward == RewardKind.None ? null : c.Reward == RewardKind.Heal && Run.SupplyGift ? "+ After the win: full squad heal (a wound stays)" : "+ " + c.RewardText,
             Else    = c.Reward == RewardKind.Heal && Run.SupplyGift ? "  If nobody needs it: a free re-roll in the shop" : null,
             Hint    = Run.EnemyHint(n),
-            Tower   = Game.TowerNote(run, n),
+            Ground  = Game.GroundNote(run, n),
             Pods    = new[] { Bosses.MidLine(run, n), BossNodeLine(run, n) }.Where(s => s != null).Concat(n.Answers.Select(k => $"{Answers.Name(k)}: {Answers.Advice(k)}")).ToArray(),
             IsEvent = false,
         };
@@ -6190,7 +6190,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (h.Reward != null) lines.Add(h.Reward);
         if (h.Else != null) lines.Add(h.Else);
         lines.Add(h.Hint);
-        if (h.Tower != null) lines.Add(h.Tower);
+        if (h.Ground != null) lines.Add(h.Ground);
         if (h.Pods != null) lines.AddRange(h.Pods);
         return lines;
     }
@@ -6312,6 +6312,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static void DrawSupport(Game g, int slot, int item, int k, int n, int x, int top, int w, int h)
     {
         if (k == 0) Cfg.Text(g.SupportTaken ? "FOR THE NEXT MISSION: CHOSEN" : "FOR THE NEXT MISSION: ONE OF THESE", new Vector2(x, top), 13, 1f, Pal.Accent);
+        if (k == 0 && g.NextGround() is { } ground) { int left = w - (int)Cfg.Measure("FOR THE NEXT MISSION: ONE OF THESE", 13, 1f).X - 20, gs = FitSize(ground, 13, 10, left); Cfg.Text(ground, new Vector2(x + w - Cfg.Measure(ground, gs, 1f).X, top), gs, 1f, Pal.Suspect); }
         const int gap = 10; float cw = (w - (n - 1) * gap) / (float)n; var r = new Rectangle(x + k * (cw + gap), top + TextRow(16), cw, h); ShopBtns[slot] = r;
         bool can = g.CanBuy(item), mine = g.SupportBought(item), hover = can && Raylib.CheckCollisionPointRec(Mouse(), r);
         Raylib.DrawRectangleRounded(r, 0.1f, 6, hover ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));

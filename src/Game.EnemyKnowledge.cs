@@ -165,7 +165,7 @@ public partial class Game
             var m = Mind(pod);
             if (m.Seen.Count > 0 || HoldLive) continue;          // a hold is what they came for: nobody gives up
             if (m.LostTurn < 0) { m.LostTurn = _turnCount; AiTele.Add("know.lost"); }
-            if (_turnCount - m.LostTurn < SearchTurns && !GoesDown(units, m.LastKnown) || !_garrison.Contains(pod)) continue;
+            if (_turnCount - m.LostTurn < SearchTurns && !GoesDown(units, m.LastKnown) || !_garrison.Contains(pod) || CallKeeps(units[0])) continue;
             foreach (var e in units)
             {
                 e.Alert = AlertLevel.Unaware; e.OnOverwatch = false; e.OwFocused = false; e.OwBrace = false;
@@ -187,8 +187,9 @@ public partial class Game
         var around = m.LastKnown ?? MissionGround();
         if (m.Goal == null && m.Searched == 0 && !PodSeesTile(pod, around.x, around.y)) { m.Goal = around; m.GoalNear = int.MaxValue; m.GoalTurn = _turnCount; return around; }
         m.Searched++;
+        if (m.Searched == 1 && CallKeeps(e) && MissionGround() is var task && Grid.InBounds(task.x, task.y) && !PodSeesTile(pod, task.x, task.y)) { m.Goal = task; m.GoalNear = int.MaxValue; m.GoalTurn = _turnCount; return task; }
         var reach = Grid.CostMap(e.X, e.Y, null, out _, 99999);
-        int r = _garrison.Contains(pod) ? SearchRadius : SearchRadius + 4 * m.Searched;
+        int r = _garrison.Contains(pod) && !CallKeeps(e) ? SearchRadius : SearchRadius + 4 * m.Searched;
         (int x, int y) best = around; float bs = float.NegativeInfinity;
         for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
         {

@@ -177,11 +177,11 @@ public partial class Game
                 var zone = EvacZone.Where(t => UnitAt(t.x, t.y) == null).ToList(); StagePut(squad[0], zone[0].x, zone[0].y); StagePut(squad[1], zone[1].x, zone[1].y);
                 Selected = squad[1]; DoBoard(); BriefLines = null; BriefTimer = 0f; View3D.Observe(this); (squad[0], squad[1]) = (squad[1], squad[0]); break;
             }
-            case "midtip": case "fintip": case "finshop":
+            case "midtip": case "fintip": case "finshop": case "lateshop":
             {
-                var to = _run.Map.Where(n => s != "midtip" ? n.Kind == NodeKind.Boss : Bosses.MidLine(_run, n) != null).OrderBy(n => n.Mission).First(); var from = _run.Map.First(n => n.Next.Contains(to.Id));
+                var to = _run.Map.Where(n => s == "lateshop" ? n.Mission == 9 : s != "midtip" ? n.Kind == NodeKind.Boss : Bosses.MidLine(_run, n) != null).OrderBy(n => n.Mission).First(); var from = _run.Map.First(n => n.Next.Contains(to.Id));
                 _run.MapPos = from.Id; _run.Mission = from.Mission; _run.CurrentCard = from.Card; _run.DebriefSurvivors(); _run.PendingPerks.Clear(); _run.PendingSpecs.Clear(); _run.BoonOffer.Clear();
-                _shopDone = s != "finshop"; if (!_shopDone) { _run.Intel = 40; _run.Squad[0].Wound = 1; _run.Squad[1].Wound = 2; _run.Squad[1].Benched = true; RefreshShopOffer(); } Phase = Phase.Barracks; _stageNode = to.Id; break;
+                _shopDone = s is not ("finshop" or "lateshop"); if (!_shopDone) { _run.Intel = 40; _run.Squad[0].Wound = 1; _run.Squad[1].Wound = 2; _run.Squad[1].Benched = true; RefreshShopOffer(); } Phase = Phase.Barracks; _stageNode = to.Id; break;
             }
             case "supplytip": case "gift": case "giftshop":      // the SUPPLY node under the pointer; what it gives a squad with nothing to heal, on the debrief and in the shop
             {
@@ -404,6 +404,18 @@ public partial class Game
                 foreach (var (p, t) in squad.Where(p => p != doc).Zip(StageNear((doc.X, doc.Y), 1, 20, map))) { StagePut(p, t.x, t.y); p.Hp = hurt++ switch { 0 => p.MaxHp - 1, 1 => 3, _ => p.MaxHp }; }
                 Selected = doc; View3D.Observe(this); View3D.Zoom = 2f; _stageLate = () => DoAction("ability"); break;
             }
+            case "surgeempty":   // SURGE in hand over a mate whose gun is empty
+            {
+                var doc = squad[0]; doc.Cls = "CORPSMAN"; doc.Ups.Add(UpId.Surge); doc.ResetVerbs(); BriefLines = null; var t = StageNear((doc.X, doc.Y), 1, 1, map)[0]; StagePut(squad[1], t.x, t.y); (squad[1].Ammo, squad[1].ActionsLeft) = (0, 0);
+                View3D.Observe(this); View3D.Zoom = 2f; (_stageArm, _stageVerb, _stageHover) = (doc, "surge", squad[1]); break;
+            }
+            case "ownflag": case "ownflagfar":     // from frame 720: the pointer on the flag of the objective, which the first soldier can go to now, or not
+            {
+                var at = WorkSites.OrderBy(t => Atlas.Floor(t.x)).First(); foreach (var e in Enemies.Skip(1)) e.Alive = false; StageWalk(at, s == "ownflag" ? 4 : 13); BriefLines = null;
+                _stageLate = () => { SelectUnit(squad[0]); RecomputeMoveCost(); if (View3D.FlagSpot(at.x, at.y) is { } m) Hud.MousePin = m; }; break;
+            }
+            case "lastcall": BriefLines = null; SquadConcealed = false; _stageLate = () => { foreach (var e in Enemies.Skip(3)) e.Alive = false; foreach (var e in Enemies) e.Alert = AlertLevel.Unaware; _loud = (squad[0], squad[0].X, squad[0].Y, _turnCount - 1, -1, false); SayRally(); }; break;
+            case "scoutold": Vision.Reset(Grid); Vision.Stamp = Turn; View3D.Scout = true; View3D.TrackSightings(Enemies); _turnCount += 3; BriefLines = null; _stageLate = () => { View3D.Zoom = 1f; }; break;      // a scout flight three turns ago
             case "tags":       // the words on the board beside a marker
                 squad[0].OnOverwatch = true; squad[1].Suppress = 1; squad[2].RunGun = true; BriefLines = null; View3D.Observe(this); break;
             case "mates":      // the first shot at a pod that has not fired: the card says who may answer

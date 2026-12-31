@@ -179,9 +179,10 @@ seeds (mix of WIN/LOSE, no exceptions):
   ELITE +14 risk-for-reward). MEASURED: fixed the dead economy + roughly doubled run-completion (15%→30%) and
   lifted the Evac/Sabotage/boss cliffs. (`Game.ShopOffer`/`Run.NodeIntel`.)
 - **SUPPORT FOR ONE MISSION (`src/Support.cs`):** in the last two shops (after missions 8 and 9) a strip under the slate sells ONE of three for the next mission:
-  SCOUT FLIGHT (20: every hostile on the board is marked where it stands at the landing, with its kind in words, BOSS, SIEGE, RAIDER; they walk on and the mark stays; needs the scan layer), SPARE LOADS (20: +1 use
+  SCOUT FLIGHT (20: every hostile on the board is marked where it stands at the landing, with its kind in words, BOSS, SIEGE, RAIDER; they walk on, and from the next turn the mark says how old it is, RAIDER -3T; needs the scan layer), SPARE LOADS (20: +1 use
   in every utility slot) and COUNTER-PREP (12, which leaves the slate there). Buying one closes the others. The last mission's cache is SUPPLIES
   (magazine, utility items and class action back for the first who steps on it short of something, no clock), for no shop comes after it. `Run.Support`, saved at the mission start.
+  Over the strip: the ground it is bought for, THE FINALE: TOWER OF 5 FLOORS, or NEXT: OPEN GROUND 43x26 OR 36x22, and the biome. The card of a node on the campaign map says it too, in every act (`Game.GroundNote`).
   `SIGHTLINE_SUPPORT=0`, `SIGHTLINE_SUPPORTTEST`; `SIGHTLINE_SHOPTELE=1` prints what each shop had, cost and what of it was wanted.
 - **AUDIO OVERHAUL (FRONTIER W2, blind):** richer layered procedural weapon voices (ADSR + filtered noise +
   transients), meatier hit/crit, musically-resolving stingers, fuller ambient/combat beds — still device-free-safe
@@ -772,13 +773,14 @@ seeds (mix of WIN/LOSE, no exceptions):
     hostile diamond, asset hexagon, class glyph inside, "?" dormant, "!" suspicious, filled when alert,
     double orange edge for a boss, gold brackets on a target. Recoil, flinch and lean move the plate. A
     click anywhere on a marker selects its unit. Contacts that left the picture leave a dashed last-seen
-    mark. Markers that would lie on each other step apart sideways, the stem stays on the tile. In a tower
+    mark. Markers that would lie on each other step apart sideways, the stem stays on the tile, and off the feet of whoever stands behind. A boss wears a crown. In a tower
     units on another floor are smaller. `SIGHTLINE_MARKERTEST`.
   - *Reach* is one solid contour (one action) and one dashed (both). The tile pointed at shows cover
     shields, red where a visible hostile flanks, and lines to the visible hostiles it could shoot
     (`View3D.Reach.cs`). Ground under fire is a red plate. On scanned ground only, in a tower everywhere.
   - *Objectives* are masts with a name, on a dashed ring over unscanned ground and where higher ground hides the place (the ring takes the click), and an arrow with the
-    distance past the edge of the view, in a tower of the screen (`View3D.Beacons.cs`). Type on the board is never under 12 px.
+    distance past the edge of the view, in a tower of the screen (`View3D.Beacons.cs`). Signs keep 12 px between them, arrows keep off the panels.
+    INTEL says STEP ON IT only under the pointer; a caged captive on another floor is named by the flag alone. Type on the board is never under 12 px.
   - *A shot* draws its line, its brackets and its hit chance at the target; the card beside it stays
     clear of shooter, target and line, and shows the three largest modifiers (Shift: all).
 - **Camera:** opens at 40/15 degrees, on the squad with the frame pulled toward the objective; zoomed in
@@ -870,7 +872,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   Shells on the way have a framed patch, a flag that says when they land, a mark in the section picture and a word at END TURN; the cards say what a guard and the
   finale's ward let through. `src/Game.Strikes.cs`, `SIGHTLINE_STRIKETEST`.
   The first look at a mission's mid-boss has a banner with what it does and what answers it, and its card starts with the answer (`src/Game.Arrival.cs`).
-  The flag of an objective on another floor is clicked for that place; a floor the player chose stays when a banner is over; a step beside the caged captive says that it
+  The flag of an objective takes the click for that place (outlined under the pointer), on another floor and on the soldier's own; where the soldier cannot go there this turn and can go to the ground
+  behind it, or somebody stands behind it, it is seen through and the click is for that; beside the work it says PRESS [H] (`Game.FlagTakes`, `SIGHTLINE_GHOSTCLICK=0`); a floor the player chose stays when a banner is over; a step beside the caged captive says that it
   frees them. `SIGHTLINE_ARRIVALTEST`. A broken hostile that runs forbids no march (`SIGHTLINE_MARCHROUTED=0`).
   Where a banner says hostiles come from, that edge has chevrons for the turn, or that floor its mark in the section picture (`src/Game.Inbound.cs`).
   HUNKER by key or button asks for a second press.
@@ -879,10 +882,13 @@ seeds (mix of WIN/LOSE, no exceptions):
   A tip card lies where it covers least: hostiles in view, the squad, the charges, the INTEL. A FIELD MEDKIT row says whose place the treated soldier takes, and when it buys no place.
 - **What a newcomer tripped over:** a squad held back by one without actions pauses once and says whom it waits for; old burns and bleeding do not stop a march; the ring of unseen INTEL takes the click before the hill in front of it;
   a walk that ends beside the task says the work waits for the next turn; USED or IN 2 stands in the corner of a verb (`Game.WorkNextTurn`, `View3D.UnseenMarkAt`, FIRSTHOURTEST, MARCHTEST).
+- **A SLIPSTREAM nobody used** comes back when that soldier watches, hunkers or the turn ends, as by Esc (`SIGHTLINE_STANCEBACK=0`). SURGE and RUN & GUN say GUN EMPTY.
 - **PATCH asks whom**; BREAK COVER counts a tall piece knocked down to a low one; the shot card says BLOCKS THE STAIR; roster words explain themselves under the pointer.
 - **Four rooms under a tall tower's roof** (VAULT, ARCHIVE, CONTROL ROOM, CELL BLOCK), never the same in two buildings running (`Run.MapRule` 4, `SIGHTLINE_VAULTS=0`, `docs/TOWER.md` 21).
 - **A click on a stair in reach climbs now** (`SIGHTLINE_CLIMBNOW=0`); a turn with everybody down passes by itself.
-- **A called group comes** ("WHOEVER IS LEFT IS COMING"): it walks until it sees somebody (`SIGHTLINE_CALLCOMES=0`).
+- **A called group comes** ("THE LAST SLEEPERS ARE COMING"): it walks until it sees somebody (`SIGHTLINE_CALLCOMES=0`). Whoever was awake at the call may stay put, and who finds nobody stops: the banner says not to wait for all of them. An option, off:
+  `SIGHTLINE_CALLALL=1` makes those come too, the wounded as well, to where they last knew somebody, then to the ground the mission is about, then in a widening ring (`Game.CallKeeps`, CALLCOMESTEST).
+  `SIGHTLINE_CALLTELE=1` prints who is where after the banner, `SIGHTLINE_CALLWAIT=n` lets the bots wait for them.
 - **No SABOTAGE in act 2:** its towers were half empty, so new campaigns mostly have a HACK there instead; a saved one keeps its map (`Run.MapRule` 3, `SIGHTLINE_SABOTAGEOUT=0`, `docs/TOWER.md` 16).
 - **A tower SABOTAGE with one pod** has its quickest hostile walking the lobby and floor 1 instead of standing at the last charge (`SIGHTLINE_LONEPOD=0`, `docs/TOWER.md` 16).
   A boss shot from out of its hearing and sight learns where from (`SIGHTLINE_SHOTTELLS=0`), and one on the way to another floor does not dig in behind
