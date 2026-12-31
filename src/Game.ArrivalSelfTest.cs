@@ -13,7 +13,7 @@ public partial class Game
     {
         var fails = new List<string>(); void Is(bool ok, string what) { if (!ok) fails.Add(what); }
         var (w0, h0, t0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile); bool curve0 = BoardCurve, vis0 = Vision.Enabled, act0 = Storeys.Act2; int tower0 = Storeys.Tower;
-        int met = 0, rows = 0, most = 0, flags = 0, cages = 0, behind = 0, caged = 0; Game g = null;
+        int met = 0, rows = 0, most = 0, flags = 0, cages = 0, behind = 0, caged = 0, walked = 0, gave = 0, worked = 0, blind = 0; Game g = null;
         try
         {
             BoardCurve = true; Vision.Enabled = true; Storeys.Tower = 0;
@@ -63,13 +63,38 @@ public partial class Game
                 // brackets do not reach under the section picture
                 var s = View3D.FloorChip; Is(s.Width > 0 && !View3D.BracketsAt(new(s.X - 12, s.Y + s.Height / 2)) && !View3D.BracketsAt(new(s.X + s.Width / 2, s.Y + s.Height + 12)) && View3D.BracketsAt(new(s.X - 60, s.Y + s.Height / 2)), $"B:seed {seed}: brackets by the section at {s.X},{s.Y}, {s.Width}x{s.Height}");
             }
+            // a flag on the soldier's own floor: pointer and click mean the same place, the objective when it can be gone to, else the ground behind it; beside it, how to do the work
+            for (int k = 0; k < 18; k++)
+            {
+                Storeys.Act2 = k % 2 == 1; Storeys.Tower = k % 2 == 1 ? 5 : 0; g = StageBoard(7800 + k, 6, k % 3 == 0 ? Objective.Steal : k % 3 == 1 ? Objective.Hack : Objective.Sabotage); g.BriefLines = null; g.CalloutText = null; g.BannerTimer = 0; g.CachePresent = false; g.Phase = Phase.PlayerTurn; foreach (var e in g.Enemies) e.Alive = false;
+                View3D.ForgetFloors(); var u = g.Players.First(p => !p.IsVip); g.SelectUnit(u); View3D.CheckFloors(g); var site = g.WorkSites.FirstOrDefault((-1, -1)); if (site.Item1 < 0) continue;
+                foreach (string how in new[] { "near", "far", "beside" })
+                {
+                    var want = Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (x: i % g.Grid.AW, y: i / g.Grid.AW)).Where(t => Atlas.Floor(t.x) == Atlas.Floor(site.Item1) && t != site && g.Grid.IsFloor(t.x, t.y) && g.UnitAt(t.x, t.y) == null
+                        && (how == "beside" ? g.Grid.Near(t.x, t.y, site.Item1, site.Item2, 1) : how == "near" ? Util.ChebyDist(t.x, t.y, site.Item1, site.Item2) is 2 or 3 : Util.ChebyDist(t.x, t.y, site.Item1, site.Item2) > 12)).ToList(); if (want.Count == 0) continue;
+                    (u.X, u.Y) = want[want.Count / 2]; u.SyncPos(); u.ActionsLeft = 2; g.SelectUnit(u); g.RecomputeMoveCost(); View3D.LookAt(Atlas.Floor(u.X)); View3D.KeepFloor(g); View3D.FrameOnSquad(g.Grid, new() { u });
+                    var back = Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (x: i % g.Grid.AW, y: i / g.Grid.AW)).Where(t => t != site && Atlas.Floor(t.x) == View3D.Floor && g.OfUse(t.x, t.y)).Select(t => (t, at: View3D.ToScreen(View3D.Foot(g.Grid, t.x, t.y), g.Cam3D)))
+                        .FirstOrDefault(q => g.PointsAtBoard(q.at) && q.at.X is > 300 and < 900 && q.at.Y is > 160 and < 560 && !Hud.Cards.Exists(c => Raylib_cs.Raylib.CheckCollisionPointRec(q.at, c)) && View3D.PickUnit(g.Grid, View3D.AllUnitsPublic(g), q.at, g.Cam3D) == null && View3D.PickTile(g.Grid, q.at, g.Cam3D, out int px, out int py) && (px, py) == q.t);
+                    if (back.at == default) continue; View3D.StageFlag(new(back.at.X - 40, back.at.Y - 20, 80, 40), site.Item1, site.Item2);
+                    bool can = g.OfUse(site.Item1, site.Item2), work = g.WorkerAt(site.Item1, site.Item2) == u; var goal = can ? site : back.t; string at = $"B:own flag {k} {how}";
+                    var feed = Inp.Feed; var pin = Hud.MousePin; Inp.Feed = new() { Mouse = back.at, Time = 500 + k, Dt = 0.01f }; Hud.MousePin = back.at; g.LastRefusal = null; g.UpdateHoverAndAim();
+                    Is(g.FlagTakes(back.at, site) == (can || work), $"{at}: the flag {(can || work ? "gives way" : "takes the click for a place nobody can go to")}"); if (!work) Is((g.HoverX, g.HoverY) == goal, $"{at}: the pointer shows {(g.HoverX, g.HoverY)}, not {goal}");
+                    Inp.Feed.Clicked.Add(Raylib_cs.MouseButton.Left); int acts = u.ActionsLeft; g.Update(0.01f); for (int i = 0; i < 900 && g._anims.Count > 0; i++) { Inp.Feed = new() { Mouse = new(640, 5), Time = 500 + k, Dt = 0.05f }; g.Update(0.05f); }
+                    if (work) { worked++; Is(u.ActionsLeft == acts && g.LastRefusal?.StartsWith("PRESS [H] TO") == true, $"{at}: beside it a click walks or says '{g.LastRefusal}'"); }
+                    else { if (can) walked++; else gave++; Is((u.X, u.Y) == goal, $"{at}: pointed at {goal}, walked to {(u.X, u.Y)}: '{g.LastRefusal}'"); }
+                    Inp.Feed = feed; Hud.MousePin = pin; g.Phase = Phase.PlayerTurn; View3D.StageFlag(null, 0, 0);
+                }
+            }
+            Is(walked > 3 && gave > 3 && worked > 3, $"B:own flags vacuous: {walked} walked to, {gave} gave way, {worked} beside");
             // a captive on another floor has a flag that takes a click, on their own floor their marker is enough
             for (int seed = 0; seed < 5; seed++)
             {
                 g = StageBoard(7750 + seed, 6, Objective.Rescue); if (g.Vip == null || !g.CaptiveLocked || Atlas.Floor(g.Vip.X) == 0) continue; g.BriefLines = null; g.Phase = Phase.PlayerTurn; g.SelectUnit(g.Players.First(p => !p.IsVip)); caged++;
+                { var v = g.Vip; bool seen = false, squad = g.Players.Any(p => p != v && g.Grid.CanSee(p.X, p.Y, v.X, v.Y) && Util.TileDist(p.X, p.Y, v.X, v.Y) <= 20); v.NoScan = false; seen = g.SquadSeesTile(v.X, v.Y); v.NoScan = true; if (!squad) { blind++; Is(seen && !g.SquadSeesTile(v.X, v.Y), $"B:seed {seed}: what only the captive in the cage sees counts as seen by the squad"); } }
                 View3D.ForgetFloors(); foreach (int fl in new[] { 0, Atlas.Floor(g.Vip.X) }) { View3D.CheckFloors(g); View3D.LookAt(fl); View3D.KeepFloor(g); Is(View3D.HasFlag(g, g.Vip.X, g.Vip.Y) == (fl != Atlas.Floor(g.Vip.X)), $"B:seed {seed}: seen from floor {fl} the captive on {Atlas.Floor(g.Vip.X)} has {(View3D.HasFlag(g, g.Vip.X, g.Vip.Y) ? "a" : "no")} flag"); }
                 g.SquadPicked = true; var plan = g.OrderFor(g.Vip.X, g.Vip.Y, out var goal, out _); Is(plan != null && Atlas.Floor(goal.x) == Atlas.Floor(g.Vip.X), $"B:seed {seed}: the squad sent to the captive goes to {goal}: '{plan?.No}'"); g.SquadPicked = false;
             }
+            Is(blind > 0, "B:nobody alone in a cage");
             Storeys.Tower = 0; Storeys.Act2 = act0; View3D.ForgetFloors();
 
             // ── (C) ──

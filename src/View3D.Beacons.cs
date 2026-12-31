@@ -129,7 +129,7 @@ public static partial class View3D
         for (int i = _pointers.Count - 1; i >= 0; i--) if (Raylib.CheckCollisionPointRec(m, _pointers[i].R)) return (_pointers[i].X, _pointers[i].Y);
         return null;
     }
-    /// The flags of what the mission wants on another floor than the one in view. The tile behind such a flag is not the place it names.
+    /// The flags of what the mission wants. The tile behind such a flag is not the place it names.
     static readonly List<(Rectangle R, int X, int Y)> _flags = new();
     public static (int x, int y)? FlagAt(Vector2 m)
     {
@@ -137,6 +137,7 @@ public static partial class View3D
         return null;
     }
     public static bool HasFlag(Game g, int x, int y) => Beacons(g).Exists(b => (b.X, b.Y) == (x, y) && !b.ArrowOnly);
+    public static Vector2? FlagSpot(int x, int y) => _flags.FindIndex(f => (f.X, f.Y) == (x, y)) is >= 0 and var i ? new(_flags[i].R.X + _flags[i].R.Width / 2, _flags[i].R.Y + _flags[i].R.Height / 2) : null;
     public static void StageFlag(Rectangle? r, int x, int y) { _flags.Clear(); if (r is { } at) _flags.Add((at, x, y)); }
     /// For the self-test: would brackets round somebody here be drawn, or an arrow at the edge?
     public static bool BracketsAt(Vector2 p) => InPlainView(p, BoardView, body: true);
@@ -189,7 +190,7 @@ public static partial class View3D
                 else foreach (var (a, z) in Seen(p.X, to, p.Y)) Raylib.DrawRectangleGradientV((int)p.X - 1, (int)a, b.Minor ? 2 : 3, (int)(z - a), At(a), At(z));
                 Color At(float y) => Fade(b.Ink, 0.9f - 0.55f * (y - to) / MathF.Max(1f, p.Y - to));
             }
-            AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast, Atlas.Tall && Atlas.Floor(tx) != Floor && b.Label != "STRIKE" && !b.Label.StartsWith("STRIKE,") ? (tx, ty) : null);
+            AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast, b.Label.StartsWith("STRIKE") ? null : (tx, ty));
         }
 
         if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !InPlainView(MarkerAt(g.Grid, me, cam).Plate, view, body: true))
@@ -236,7 +237,7 @@ public static partial class View3D
     }
 
     /// A name plate whose bottom centre is `foot`, or higher when a word or a marker has that spot.
-    static void AskFlag(string label, string note, Vector2 foot, Color ink, bool minor, Action<float> mast, (int x, int y)? away = null)
+    static void AskFlag(string label, string note, Vector2 foot, Color ink, bool minor, Action<float> mast, (int x, int y)? place = null)
     {
         int fs = minor ? 12 : 14;
         var m = Cfg.Measure(label, fs, 1f); var n = note == null ? Vector2.Zero : Cfg.Measure(note, 12, 1f);
@@ -245,10 +246,10 @@ public static partial class View3D
         {
             mast(r.Y + r.Height);
             if (quiet) return;
-            // the pointer is on it and means the ground behind it: seen through
-            bool on = away != null && Raylib.CheckCollisionPointRec(Hud.Mouse(), r); float f = on && _live?.FlagYields(Hud.Mouse()) == true ? 0.22f : 1f;
+            // the pointer is on it and means what is behind it: seen through
+            bool on = _live is { Phase: Phase.PlayerTurn } && Raylib.CheckCollisionPointRec(Hud.Mouse(), r), takes = on && place is { } p && _live.FlagTakes(Hud.Mouse(), p); float f = on && !takes ? 0.22f : 1f;
             Raylib.DrawRectangleRec(r, Fade(Pal.RGBA(7, 11, 16, 225), 225f / 255f * f));
-            if (away is { } t) { _flags.Add((r, t.x, t.y)); if (on && f == 1f) Raylib.DrawRectangleLinesEx(r, 1f, ink); }
+            if (place is { } t) _flags.Add((r, t.x, t.y)); if (takes) Raylib.DrawRectangleLinesEx(r, 1f, ink);
             Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2, r.Width, 2), Fade(ink, f));
             Cfg.Text(label, new Vector2(MathF.Round(r.X + (wd - m.X) * 0.5f), r.Y + 3), fs, 1f, Fade(ink, f));
             if (note != null) Cfg.Text(note, new Vector2(MathF.Round(r.X + (wd - n.X) * 0.5f), r.Y + 3 + m.Y), 12, 1f, Fade(Pal.Txt, f));

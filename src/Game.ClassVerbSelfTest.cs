@@ -165,6 +165,7 @@ public partial class Game
             }
             // ── SURGE ──
             Scene(UpId.Surge); f1 = Foe(9, 5); by = Mate("RANGER", 6, 5); far = Mate("RANGER", 8, 8); by.ActionsLeft = 0; by.FiredThisTurn = true; by.ThrewThisTurn = true;
+            foreach (int left in new[] { 0, 3 }) { by.Ammo = left; g.ArmAt("surge", by.X, by.Y); Must(VerbRow("surge").Marks(g, u, by.X, by.Y).Any(k => k.Item2.Contains("GUN EMPTY")) == (left == 0), $"SURGE: a mate with {left} rounds, and the mark says nothing of it, or a lie"); } g.ClearModes();
             Must(!g.SurgeOk(u, far) && !g.SurgeOk(u, u), "SURGE: reach"); Use(6, 5);
             Must(by.ActionsLeft == 1 && g.CanTarget(by, f1) && u.ActionsLeft == 1, "SURGE: no fresh action");
             u.ResetVerbs(); Must(!g.SurgeOk(u, by) && !RefundKill(g, by), "SURGE: two bonus actions in one turn");

@@ -2186,7 +2186,7 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
-        ResetAnswers(); _rallied = false; _called.Clear(); _summoned.Clear(); ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
+        ResetAnswers(); _rallied = false; _called.Clear(); _summoned.Clear(); _callOut = false; ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
         Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
             : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,
@@ -5418,10 +5418,21 @@ public partial class Game
         return Raylib.CheckCollisionPointRec(m, Hud.SquadChip) || Raylib.CheckCollisionPointRec(m, Hud.EndTurnRect);
     }
 
-    /// The flag of an objective on another floor, when nothing is in hand that is thrown or fired: it stands for that place and not for the tile behind it.
-    (int x, int y)? FlagPointed(Vector2 m) => Arming == null && !AimMode && PointsAtBoard(m) && !Hud.Cards.Exists(c => Raylib.CheckCollisionPointRec(m, c)) && !FlagYields(m) ? View3D.FlagAt(m) : null;
-    /// Ground of the floor in view lies behind the flag and the soldier in hand can go there: the click is for the ground, as with one of ours who shows through. The section looks at floors too.
-    public bool FlagYields(Vector2 m) => GhostsYield && !SquadPicked && Arming == null && !AimMode && View3D.PickTile(Grid, m, Cam3D, out int x, out int y) && Atlas.Floor(x) == View3D.Floor && OfUse(x, y);
+    /// The flag of an objective, when nothing is in hand that is thrown or fired: it stands for that place and not for the tile behind it.
+    (int x, int y)? FlagPointed(Vector2 m) => View3D.FlagAt(m) is { } f && FlagTakes(m, f) ? f : null;
+    /// False: it is seen through, and the click is for what lies behind it.
+    public bool FlagTakes(Vector2 m, (int x, int y) f) => Arming == null && !AimMode && PointsAtBoard(m) && !Hud.Cards.Exists(c => Raylib.CheckCollisionPointRec(m, c)) && !FlagYields(m, f);
+    /// Ground of the floor in view lies behind the flag and the soldier in hand can go to that and not to the place: the click is for the ground, as with one of ours who shows through.
+    /// So it is with every flag of another floor: the section looks at floors too. A flag on this floor also gives way to anybody who stands behind it or on its place.
+    bool FlagYields(Vector2 m, (int x, int y) f)
+    {
+        if (OwnFlag(f) && (!GhostsYield || SeenUnitAt(f.x, f.y) != null || View3D.PickUnit(Grid, View3D.AllUnitsPublic(this), m, Cam3D) != null)) return true;
+        if (!GhostsYield || SquadPicked || OwnFlag(f) && (OfUse(f.x, f.y) || WorkWord(f) != null)) return false;
+        return View3D.PickTile(Grid, m, Cam3D, out int x, out int y) && Atlas.Floor(x) == View3D.Floor && OfUse(x, y);
+    }
+    static bool OwnFlag((int x, int y) f) => Atlas.Floor(f.x) == View3D.Floor;
+    /// The soldier in hand stands beside the place and can do the work now: a click there is no order to walk onto it. Null: not so.
+    string WorkWord((int x, int y) f) => !SquadPicked && Selected is { } u && WorkSites.Contains(f) && WorkerAt(f.x, f.y) == u ? $"PRESS [H] TO {(HasTerminal ? "HACK" : HasLoot ? "GRAB IT" : RelayStage || RelayLit ? "CUT IT" : "PLANT IT")}" : null;
     public int Picks => _picks;
 
     /// Neither a sign at the edge of the picture nor a button takes the click there.
@@ -5436,7 +5447,7 @@ public partial class Game
         PathPreview.Clear(); WireNews();
         // mouse -> board tile, through the (stable) picking camera so zoom/pan work
         HoverValid = PickTile(Hud.Mouse(), out HoverX, out HoverY) && PointsAtBoard(Hud.Mouse());   // PARALLAX: through the harness pin (NaN = live)
-        if (!KbCursor && FlagPointed(Hud.Mouse()) is { } flag) (HoverX, HoverY, HoverValid) = (flag.x, flag.y, SquadPicked);
+        if (!KbCursor && FlagPointed(Hud.Mouse()) is { } flag) (HoverX, HoverY, HoverValid) = (flag.x, flag.y, SquadPicked || OwnFlag(flag) && WorkWord(flag) == null);
         if (KbCursor) { HoverX = CurX; HoverY = CurY; HoverValid = Grid.InBounds(CurX, CurY); }
 
         Unit hovered = HoverValid ? SeenUnitAt(HoverX, HoverY) : null;
@@ -5606,7 +5617,8 @@ public partial class Game
                 }
 
             if (View3D.PointerAt(m) is { } off) { _autoCamManual = true; View3D.Glance(Grid, off.x, off.y); View3D.KeepFloor(this); Audio.Play("select"); return; }      // it points out of view: go and look
-            if (FlagPointed(m) is { } flag && !SquadPicked) { View3D.LookAt(Atlas.Floor(flag.x)); View3D.KeepFloor(this); Audio.Play("select"); return; }      // it stands on another floor: go and look. The whole squad is sent there
+            if (FlagPointed(m) is { } here && OwnFlag(here) && WorkWord(here) is { } press) { Refuse(press); return; }
+            if (FlagPointed(m) is { } flag && !SquadPicked && !OwnFlag(flag)) { View3D.LookAt(Atlas.Floor(flag.x)); View3D.KeepFloor(this); Audio.Play("select"); return; }      // it stands on another floor: go and look. The whole squad is sent there
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
             if (!HoverValid || (!ClickGuard || SeenUnitAt(HoverX, HoverY) != null) && Hud.StrayClick(m)) return;      // on open ground BoardAct says why
             if (SeenUnitAt(HoverX, HoverY) is { Team: Team.Enemy }) Hud.ClickedToFire(m);
@@ -6596,7 +6608,7 @@ public partial class Game
         if (!CanWatch(Selected)) return;
         if (Selected.HasStatus(StatusKind.Disoriented))
         { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
-        SetWatch(Selected);
+        SetWatch(Selected); StanceUnused(Selected);
         Selected.ActionsLeft = 0; LogWatch(Selected);
         Stats.RecordAction("OVERWATCH");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 18f);
@@ -6754,7 +6766,7 @@ public partial class Game
     {
         using var _t = Truth();
         if (Selected == null || !Selected.CanAct) return;
-        Selected.Hunkered = true;
+        Selected.Hunkered = true; StanceUnused(Selected);
         Selected.ActionsLeft = 0;
         Stats.RecordAction("HUNKER");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "HUNKERED", Pal.Good, 18f);
@@ -7127,6 +7139,19 @@ public partial class Game
         return true;
     }
 
+    /// A stance waits for a move or a shot. Whoever watches, hunkers or ends the turn instead has not used it: the cooldown comes back, as by Esc.
+    /// SIGHTLINE_STANCEBACK=0: it is spent.
+    public static bool StanceBack = true;
+    void StanceUnused(Unit u)
+    {
+        if (!StanceBack || !u.Alive || !HasStance(u)) return;
+        if (u.Slipstreaming && _slipDest != null) return;                                        // the move was begun
+        bool lurks = u.Slipstreaming && u.HasSpec(Spec.Phantom);
+        if (lurks && !u.FiredFromConcealment) return;                                            // the shot from ambush has been fired
+        u.Slipstreaming = u.Blitz = u.RunGun = u.Steady = false; u.AbilityCd = 0; if (lurks) u.FiredFromConcealment = false;
+        Fx.PopText(u.Pos + new Vector2(0, -48), $"{u.AbilityName} KEPT FOR LATER", Pal.TxtDim, 16f);
+    }
+
     /// SIGHTLINE_PATCHASKS=0: PATCH mends the worst hurt in reach at the first press.
     public static bool PatchAsks = true;
     /// Whom PATCH would mend on this tile: who stands there, or who hangs on their shoulder.
@@ -7463,6 +7488,7 @@ public partial class Game
         if (SquadConcealed) _smartConcealTurns++;
         EndTurnArmed = false;
         ClearModes(); LeashNote();
+        foreach (var p in Players) StanceUnused(p);
         _lastPicked = Selected ?? _lastPicked;
         Selected = null;
         MoveCost = null;

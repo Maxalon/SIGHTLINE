@@ -56,6 +56,29 @@ public partial class Game
                 Is(last ? g._run.Intel == intel && u.Ammo == u.Weapon.Clip && u.Grenades == full && u.AbilityCd == 0 && u.ItemCharge == Upgrades.ItemUses(u, 1) : g._run.Intel > intel && u.Ammo == 0, $"C:the cache of mission {m}");
                 if (last) { g.CachePresent = true; g.CollectIntelCache(u); Is(g.CachePresent, "C:opened by somebody who has everything"); u.Ammo--; g.CollectIntelCache(u); Is(!g.CachePresent, "C:shut to somebody a round short"); }
             }
+            // ── the ground is said before it is chosen for, and it is the ground that is built ──
+            {
+                bool curve0 = BoardCurve, act0 = Storeys.Act2; int tower0 = Storeys.Tower; int finales = 0, houses = 0; float ui0 = Cfg.UiScale;
+                try
+                {
+                    BoardCurve = true; Storeys.Tower = 0;
+                    foreach (int act in new[] { 1, 2 }) for (int seed = 0; seed < 14; seed++)
+                    {
+                        Storeys.Act2 = act == 2; Util.Reseed(3300 + seed); var g = new Game { NoPersist = true }; g._run = new Run(); g._run.Start(); g._run.Act = act; g.Phase = Phase.Barracks;
+                        foreach (var n in g._run.Map.Where(n => n.Col > 0 && n.Kind != NodeKind.Event && n.Card != null && (n.Mission == Run.MaxMissions || n.Id % 5 == seed % 5)).ToList())
+                        {
+                            string note = GroundNote(g._run, n); var before = g._run.Map.First(k => k.Next.Contains(n.Id)); g._run.MapPos = before.Id; g._run.Mission = before.Mission; string shop = g.NextGround(); g._run.MapPos = n.Id; g._run.Mission = n.Mission;
+                            var b = new Game { NoPersist = true, ForcedObjective = n.Card.Objective }; b._run = g._run; b.SetupMission(n.Mission);
+                            string built = Atlas.Tall || b.MainSite is { Tower: true } ? $" OF {Atlas.Top + 1} FLOORS" : $" GROUND {b.Grid.W}x{b.Grid.H}"; if (n.Mission == Run.MaxMissions) finales++; if (built.Contains("FLOORS")) houses++;
+                            Is(note.Contains(built) && note.Contains(Biome.All[b.BiomeIndex].Name), $"D:act {act}, seed {seed}, mission {n.Mission}: the map says '{note}', and built is{built}, {Biome.All[b.BiomeIndex].Name}");
+                            Cfg.UiScale = Display.UiScaleLevels[3]; float over = Cfg.Measure("FOR THE NEXT MISSION: ONE OF THESE", 13, 1f).X + 20 + Cfg.Measure(shop ?? "", 10, 1f).X - 748; Cfg.UiScale = ui0; Is(over <= 0 || before.Mission < SupportFrom, $"D:'{shop}' is {over:0} px too long at the largest text");
+                            Is(shop != null && shop.Contains(built.Replace(" GROUND ", " ")) && shop.StartsWith("THE FINALE") == (n.Mission == Run.MaxMissions), $"D:act {act}, seed {seed}, mission {n.Mission}: the shop says '{shop}'");
+                        }
+                    }
+                    Is(finales == 28 && houses > 20, $"D:vacuous, {finales} finales and {houses} houses");
+                }
+                finally { Cfg.UiScale = ui0; BoardCurve = curve0; Storeys.Act2 = act0; Storeys.Tower = tower0; }
+            }
             // ── the keys ──
             {
                 double clock = 100; Inp.Feed = new() { Time = clock }; var g = Shop(4, 0); g._shopDone = true; g._run.PendingPerks.Clear(); g._run.PendingSpecs.Clear();

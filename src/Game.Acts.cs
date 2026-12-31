@@ -57,11 +57,26 @@ public partial class Game
     /// The act a new run gets.
     int ActForNewRun() => Storeys.Act2 ? 2 : ActIsOpen(PendingAct) ? PendingAct : 1;
 
-    /// "TOWER OF 5 FLOORS" for a mission on the map, or what it is instead; null in an act without towers.
-    public static string TowerNote(Run run, MissionNode n)
+    /// The ground of a mission that has not begun: a house of so many floors, or open ground and how big. All of it comes from the seed of the run
+    /// by hash (Mission.TowerFloors, Run.BoardFor, Biome.IndexFor), so it is known before the board is built, and no draw is made for it.
+    static string Ground(Run run, int mission, Objective o)
     {
-        if (run == null || n.Kind == NodeKind.Event || n.Card == null || !Acts.Of(run.Act).Towers) return null;
-        int floors = Mission.TowerFloors(n.Mission, n.Card.Objective, run.MapSeed, run.Act);
-        return floors == Mission.OpeningFloors ? $"BUILDING OF {floors} FLOORS" : floors > 0 ? $"TOWER OF {floors} FLOORS" : "NO TOWER HERE";
+        int floors = Mission.TowerFloors(mission, o, run.MapSeed, run.Act);
+        if (floors > 0) return floors == Mission.OpeningFloors ? $"BUILDING OF {floors} FLOORS" : $"TOWER OF {floors} FLOORS";
+        var (w, h) = BoardCurve ? Run.BoardFor(mission, o, run.MapSeed) : (Cfg.GridW, Cfg.GridH);
+        return $"{(w <= Mission.RefW && h <= Mission.RefH ? "SMALL" : "OPEN")} GROUND {w}x{h}";
+    }
+    static string BiomeWord(Run run, int mission) { int b = Biome.IndexFor(mission, run.MapSeed); return Biome.All[b].Name + (Terrain.Tag(b) is { } tag ? $", {tag}" : ""); }
+
+    /// For a mission on the map. Null: an event.
+    public static string GroundNote(Run run, MissionNode n) => run == null || n.Kind == NodeKind.Event || n.Card == null ? null : $"{Ground(run, n.Mission, n.Card.Objective)}  -  {BiomeWord(run, n.Mission)}";
+
+    /// For the shop, which comes before the map: the ground of every way on.
+    public string NextGround()
+    {
+        var on = _run?.NextNodes().Where(n => n.Kind != NodeKind.Event && n.Card != null).ToList(); if (on == null || on.Count == 0) return null;
+        var kinds = on.GroupBy(n => Ground(_run, n.Mission, n.Card.Objective)).OrderByDescending(k => k.Count()).Select(k => k.Key).ToList();
+        string say = string.Join(" OR ", kinds.Select((k, i) => i > 0 && k.StartsWith("OPEN") && kinds[i - 1].StartsWith("OPEN") ? k["OPEN GROUND ".Length..] : k)), land = BiomeWord(_run, on[0].Mission);
+        return $"{(on[0].Mission >= Run.MaxMissions ? "THE FINALE" : "NEXT")}: {say}  -  {(kinds.Count > 1 ? land.Split(',')[0] : land)}";
     }
 }
