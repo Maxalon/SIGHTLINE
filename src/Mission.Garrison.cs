@@ -76,8 +76,9 @@ public static partial class Mission
 
     /// THE WAY OUT IS HELD. A mission with something to fetch or to do had its four to seven hostiles between the squad and the task: the noise of the first
     /// fight brought the rest, they died there, and the task and the walk out were done on an empty board. So the second pod waits at the EVAC instead:
-    /// nobody is added, it does not come to a noise nor to a call, and it stands where the squad has to go last. The first mission in which it does; 0: never. Not in a RESCUE: the captive was always reached there, and a held
-    /// way out only killed them on it (measured: 28 lost captives became 52 in 400 campaigns).
+    /// nobody is added, it does not come to a noise nor to a call, and it stands where the squad has to go last. The first mission in which it does; 0: never.
+    /// Not in a RESCUE: the captive was always reached there, and a held way out only killed them on it (28 lost captives became 52 in 400 campaigns).
+    /// Nor in a SABOTAGE: three charges to set still ended with the field cleared first (96% to 85%), for a slower walk in.
     public static int WayHeld = 4;
     /// ... and with only two pods the quickest of the bigger one walks the ground before the task alone, so that the way there is not empty instead.
     public static bool WayWalker = true;
@@ -86,7 +87,7 @@ public static partial class Mission
     internal static int LandingShift(Objective o, int missionNum) => HoldsWayOut(o, missionNum) ? WayNear : 0;
     public const int AtTheExit = -1;             // the Site of its job: no place, the way out
     internal static bool HoldsWayOut(Objective o, int missionNum) => WayHeld > 0 && missionNum >= WayHeld && missionNum < Run.MaxMissions && Game.ExtractionModel && Game.BigBoard
-        && o is Objective.Steal or Objective.Hack or Objective.Sabotage;
+        && o is Objective.Steal or Objective.Hack;
 
     static void SeatGarrison(Grid g, List<Site> sites, List<Unit> enemies, List<Unit> players, HashSet<(int, int)> occupied,
                              HashSet<(int, int)> exit, int missionNum, int shape)
