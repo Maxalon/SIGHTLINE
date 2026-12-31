@@ -969,7 +969,7 @@ public static partial class SaveGame
             };
         if (r.AtBarracks)
         {
-            var b = dto.Barracks = new BarracksDto { Failed = r.LastFailed, Report = new List<string>(r.Report), Boons = r.BoonOffer.ConvertAll(x => (int)x) };
+            var b = dto.Barracks = new BarracksDto { Failed = r.LastFailed, FreeReroll = r.FreeReroll, Report = new List<string>(r.Report), Boons = r.BoonOffer.ConvertAll(x => (int)x) };
             foreach (var o in r.PendingPerks)
                 b.Perks.Add(new PerkOfferDto { Unit = r.Squad.IndexOf(o.Unit), A = (int)o.A, B = (int)o.B, C = (int)o.C, HasC = o.HasC, Bonus = o.Bonus, Seed = o.Seed });
             foreach (var o in r.PendingSpecs)
@@ -981,7 +981,7 @@ public static partial class SaveGame
     static void ReadBarracks(Run r, BarracksDto b)
     {
         if (b == null) return;
-        r.AtBarracks = true; r.LastFailed = b.Failed;
+        r.AtBarracks = true; r.LastFailed = b.Failed; r.FreeReroll = b.FreeReroll;
         if (b.Report != null) r.Report = b.Report.FindAll(x => x != null);
         foreach (int v in b.Boons ?? new()) if (Array.IndexOf(BoonDef.All, (Boon)v) >= 0) r.BoonOffer.Add((Boon)v);      // the enum is frozen: newer doctrines are rows only
         Unit At(int i) => i >= 0 && i < r.Squad.Count ? r.Squad[i] : null;
@@ -1180,6 +1180,8 @@ public static partial class SaveGame
     {
         public List<string> Report = new();
         public bool Failed;                 // append-only: the mission was lost, the run was not
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool FreeReroll;             // append-only, written only when true: Run.FreeReroll
         public List<PerkOfferDto> Perks = new();
         public List<SpecOfferDto> Specs = new();
         public List<int> Boons = new();

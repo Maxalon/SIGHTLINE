@@ -94,7 +94,7 @@ public static class MissionState
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
         (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
         (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
-            "BenchBonds BoonEvery MaxMissions NewMapRule SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst RankTrack NoDeadPerk"),
+            "BenchBonds BoonEvery MaxMissions NewMapRule SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst SupplyGift RankTrack NoDeadPerk"),
         (typeof(ContractDef), "table or lever", "All IronRecruits SpearMen"),
         (typeof(Run), "table", "Ranks RankShort KillReq FreePool"),
         (typeof(Vision), "the scan layer's switch, set at launch, and what goes out at the end of a finale", "Enabled Gone"),
@@ -128,7 +128,7 @@ public static class MissionState
     static readonly (string Why, string Names)[] Outside =
     {
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
-        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele StakesTele LineTele BossTele ArmorTele Crash Ship"),
+        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele ForkTele StakesTele LineTele BossTele ArmorTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
         ("where the mouse and the keys come from", "Inp Monkey"),
         ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),

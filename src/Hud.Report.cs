@@ -53,7 +53,7 @@ public static partial class Hud
     {
         public string Why; public readonly List<string> Lost = new(), Hurt = new(), Pay = new(), Rest = new(), Takes = new(), Fit = new(), Other = new();
         public readonly List<(string who, string how, string gear)> Dead = new(); public readonly List<Unit> Down = new(), Wounded = new(); public readonly List<string> Mended = new();
-        public readonly List<ManNews> Men = new(); public readonly List<(string a, string b)> Bonds = new(); public bool Passed; public string Short;
+        public readonly List<ManNews> Men = new(); public readonly List<(string a, string b)> Bonds = new(); public bool Passed; public string Short, Gift;
     }
 
     static readonly string[] BonusHeads = { "BONUS: ", "Bonus missed: ", "Recovered " };
@@ -72,6 +72,7 @@ public static partial class Hud
             }
             if (BonusHeads.Any(h => s.StartsWith(h))) { d.Pay.Add(s); continue; }
             if (s.Contains(" forged a BOND ") && s.IndexOf(" & ") is > 0 and var amp) { d.Bonds.Add((s[..amp], s[(amp + 3)..s.IndexOf(" forged a BOND ")])); continue; }
+            if (s.StartsWith(Run.GiftHead)) { d.Gift = s; continue; }
             if (s.StartsWith("Roster understrength") || s.StartsWith("No reinforcements")) { d.Short = s; d.Other.Add(s); continue; }
             var u = run.Squad.Find(p => s.StartsWith(p.Name + " "));
             if (u == null) { d.Other.Add(s); continue; }
@@ -131,7 +132,7 @@ public static partial class Hud
         var d = ReadReport(run); var rows = new List<string>();
         if (d.Why != null) rows.Add(d.Why);
         if (d.Lost.Count == 0) rows.Add(AllBack);
-        rows.AddRange(d.Lost); rows.AddRange(d.Hurt); rows.AddRange(d.Pay); rows.AddRange(d.Other);
+        rows.AddRange(d.Lost); rows.AddRange(d.Hurt); rows.AddRange(d.Pay); if (d.Gift != null) rows.Add(d.Gift); rows.AddRange(d.Other);
         foreach (var m in d.Men.Where(m => m.Lines.Count > 0)) rows.Add($"{m.Name}: {string.Join(", ", m.Lines.Select(w => w.Replace("  (", " (")).Select(w => w.StartsWith("is now") ? w[3..] : w).OrderBy(w => w.StartsWith("promoted") || w.Contains("(choose ") ? 0 : 1))}");
         if (d.Fit.Count > 0) rows.Add($"{Fit}{string.Join(", ", d.Fit)}");
         if (NextGo(run, d) is { } go) rows.Add($"{Next}{go} (swap in the barracks)");
@@ -259,6 +260,8 @@ public static partial class Hud
             foreach (var t in WrapText(say.Trim(), 13, (int)(right - px))) { Say(t, px, py, 13, Pal.Txt); py += 17 * k; }
             y = MathF.Max(y + Cfg.TitleMeasure(big, 20, 1f).Y, py) + 2;
         }
+
+        if (d.Gift is { } gift) Lines(gift + ".", 15, Pal.Good, 20);
 
         // ── what there is to choose ──
         int bonus = run.PendingPerks.Count(p => p.Bonus && Run.BonusPerkPick), promos = run.PendingPerks.Count + run.PendingSpecs.Count - bonus;

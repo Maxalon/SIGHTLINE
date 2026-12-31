@@ -1907,7 +1907,7 @@ public partial class Game
         PowerProbe.Snap(_run, n); Replay.Snap(_run, n);
         _run.Mission = n;
         StakesTele.MissionBegins(_run);
-        _run.AtBarracks = false;
+        _run.AtBarracks = _run.FreeReroll = false;
         // A live campaign mission is built from its own seed, a pure function of what save.json already
         // holds, so CONTINUE rebuilds the same board, force and bonus goal instead of re-rolling them.
         // Handed back to an unseeded stream at the save below: only the SETUP is fixed, not the dice.
@@ -8910,7 +8910,11 @@ public partial class Game
             var buyable = new List<int>();
             foreach (int i in offer)
                 if (CanBuy(i) && (!Gear.Slots || BotWants(i))) buyable.Add(i);   // FUL-5: PREP now competes (was excluded — 0 buys ever)
-            if (buyable.Count == 0) break;      // nothing useful/affordable left
+            if (buyable.Count == 0)             // nothing useful/affordable left
+            {
+                if (!RerollIsFree || !BotRerolls()) break;
+                offer = ShopOffer(); continue;
+            }
 
             // value prior (competent-play proxy, mirrors SmartPerkValue's role): healing a hurt
             // soldier first, then permanent firepower (mods), then the permanent stat/kit rows.
@@ -8930,6 +8934,7 @@ public partial class Game
             int before = _run.Intel;
             BotBuy(pick);
             if (_run.Intel >= before) break;   // safety: never spin on a no-op purchase
+            if (RerollIsFree && BotRerolls()) offer = ShopOffer();
         }
         BotSeats();
         _shopDone = true;
@@ -8997,6 +9002,7 @@ public partial class Game
         var cur = _run.CurrentNode;
         if (cur == null || !cur.Next.Contains(nodeId)) return;
         var node = _run.Map[nodeId];
+        ForkTele.Chosen(_run, nodeId);
         _run.MapPos = nodeId;        // advance position == "this node is resolved once"
         node.Visited = true;
         Audio.Play("select");

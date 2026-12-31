@@ -6036,14 +6036,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                      Math.Max((int)Cfg.Measure(l2, 12, 1f).X,
                      Math.Max(lc != null ? (int)Cfg.Measure(lc, 12, 1f).X + 14 : 0,
                      Math.Max(l3 != null ? (int)Cfg.Measure(l3, 12, 1f).X : 0,
-                              (int)Cfg.Measure(l4, 12, 1f).X)))) + 20;
+                     Math.Max(hov.Else != null ? (int)Cfg.Measure(hov.Else, 12, 1f).X : 0,
+                              (int)Cfg.Measure(l4, 12, 1f).X))))) + 20;
             var pods = hov.Pods ?? Array.Empty<string>();
             if (hov.Tower != null) pods = pods.Prepend(hov.Tower).ToArray();
             pods = pods.SelectMany(p => WrapText(p, 12, (int)region.Width - 20)).ToArray();
             foreach (var p in pods) tw = Math.Max(tw, (int)Cfg.Measure(p, 12, 1f).X + 20);
             // the line over the map that asks for the second click lies under this card
             string again = Game.Asks("node" + hovered.Id) ? "CLICK IT AGAIN TO GO" : null; if (again != null) tw = Math.Max(tw, (int)Cfg.Measure(again, 13, 1f).X + 20);
-            int th = (again != null ? 18 : 0) + (l3 != null ? 76 : 60) + (lc != null ? 16 : 0) + pods.Length * 16;   // extra row for the hint / class
+            int th = (again != null ? 18 : 0) + (l3 != null ? 76 : 60) + (hov.Else != null ? 16 : 0) + (lc != null ? 16 : 0) + pods.Length * 16;   // extra row for the hint / class
             // over the map and not on it: the other choices, their labels and the way there stay readable while they are compared
             float tx = Math.Max(region.X, Math.Min(mouse.X + 14, region.X + region.Width - tw)), ty = region.Y - th - 3;
             var tip = new Rectangle(tx, ty, tw, th);
@@ -6059,6 +6060,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
             Cfg.Text(l2, new Vector2((int)tx + 10, row), 12, 1f, Pal.TxtDim);
             if (l3 != null) Cfg.Text(l3, new Vector2((int)tx + 10, row + 16), 12, 1f, Pal.Accent);
+            if (hov.Else != null) { row += 16; Cfg.Text(hov.Else, new Vector2((int)tx + 10, row + 16), 12, 1f, Pal.Accent); }
             int hintY = l3 != null ? row + 32 : row + 16;
             Cfg.Text(l4, new Vector2((int)tx + 10, hintY), 12, 1f, hov.IsEvent ? Pal.Suspect : Pal.Foe);
             foreach (var p in pods) Cfg.Text(p, new Vector2((int)tx + 10, hintY += 16), 12, 1f, Pal.Suspect);
@@ -6084,6 +6086,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         public string Class;    // the PITCHED / TASKED line; null on an Event node (it has no class)
         public string Body;     // resistance + payout (+ the class premium), or the Event no-fight line
         public string Reward;   // "+ Full squad heal", or null when the node pays no card reward
+        public string Else;     // what a SUPPLY node gives instead when nobody needs its heal, or null
         public string Hint;     // Run.EnemyHint, or the Event's no-contact line
         public string[] Pods;   // the answer pods it holds, by name and what to do about them
         public string Tower;    // act 2: how many floors, or that there is no tower here
@@ -6123,7 +6126,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Class   = ObjClassLine(c.Objective, Game.ClearingEnds(c.Objective, n.Mission)),
             Body    = prem > 0 ? $"{force}   +{n.Intel} intel  (+{prem} PITCHED)"
                                : $"{force}   +{n.Intel} intel",
-            Reward  = c.Reward != RewardKind.None ? "+ " + c.RewardText : null,
+            Reward  = c.Reward == RewardKind.None ? null : c.Reward == RewardKind.Heal && Run.SupplyGift ? "+ After the win: full squad heal (a wound stays)" : "+ " + c.RewardText,
+            Else    = c.Reward == RewardKind.Heal && Run.SupplyGift ? "  If nobody needs it: a free re-roll in the shop" : null,
             Hint    = Run.EnemyHint(n),
             Tower   = Game.TowerNote(run, n),
             Pods    = new[] { Bosses.MidLine(run, n), BossNodeLine(run, n) }.Where(s => s != null).Concat(n.Answers.Select(k => $"{Answers.Name(k)}: {Answers.Advice(k)}")).ToArray(),
@@ -6140,6 +6144,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (h.Class != null) lines.Add(h.Class);
         lines.Add(h.Body);
         if (h.Reward != null) lines.Add(h.Reward);
+        if (h.Else != null) lines.Add(h.Else);
         lines.Add(h.Hint);
         if (h.Tower != null) lines.Add(h.Tower);
         if (h.Pods != null) lines.AddRange(h.Pods);
@@ -6397,15 +6402,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // R2 FIX 3: the button was a fixed 178px and its label overran the chrome at 120%.
         // Size it to the measured label (right edge pinned; it grows leftward) and never let it
         // reach PROCEED — 24px of padding keeps the label inside its own frame at every scale.
-        string rrLbl = $"RE-ROLL SLATE ({g.RerollCost} {(Game.RerollForIntel ? "INTEL" : "SALV")})";
+        string rrLbl = g.RerollIsFree ? "RE-ROLL SLATE (FREE)" : $"RE-ROLL SLATE ({g.RerollCost} {(Game.RerollForIntel ? "INTEL" : "SALV")})";
         int rrW = Math.Max(178, (int)MathF.Ceiling(Cfg.Measure(rrLbl, 12, 1f).X) + 24);
         rrW = Math.Min(rrW, (int)(x + w - 30 - (ShopProceed.X + ShopProceed.Width + 12)));
         ShopReroll = new Rectangle(x + w - 30 - rrW, y + h - 56, rrW, 36);
         bool srCan = g.CanReroll;
         bool srHov = srCan && Raylib.CheckCollisionPointRec(Mouse(), ShopReroll);
         Raylib.DrawRectangleRounded(ShopReroll, 0.3f, 8, srHov ? Pal.RGBA(30, 44, 34) : Pal.RGBA(14, 20, 28));
-        Raylib.DrawRectangleLinesEx(ShopReroll, 1.4f, srCan ? (srHov ? Pal.VipGold : Pal.PanelBd) : Pal.RGBA(40, 46, 54));
-        CenterText(rrLbl, ShopReroll, FitSize(rrLbl, 12, 9, rrW - 12), srCan ? (srHov ? Pal.VipGold : Pal.Txt) : Pal.TxtDim);
+        Raylib.DrawRectangleLinesEx(ShopReroll, 1.4f, srCan ? (srHov ? Pal.VipGold : g.RerollIsFree ? Pal.Good : Pal.PanelBd) : Pal.RGBA(40, 46, 54));
+        CenterText(rrLbl, ShopReroll, FitSize(rrLbl, 12, 9, rrW - 12), srCan ? (srHov ? Pal.VipGold : g.RerollIsFree ? Pal.Good : Pal.Txt) : Pal.TxtDim);
     }
 
     // ── THE FIT — the ARMORY weapon row's two strings stop sharing a band ──────────────────────

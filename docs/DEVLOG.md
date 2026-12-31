@@ -22778,3 +22778,19 @@ By task: STEAL 32.6 to 9.3, HACK 58.9 to 31.9, SABOTAGE 96.1 to 85.3. Three char
 By hand, five missions, four of them on the first version: the way out was a real second fight. In the last one the group died before anybody reached the zone, so it ended as FIELD CLEARED once more; no captain has yet been made to run on the final build.
 MARCHTEST (b) staged its sleeper where the nearer landing saw it; the staging is mended, the checks are as they were. A `mission.sav` of an older build shape starts its mission over, as ever, and then has the rule.
 Left: SABOTAGE still ends with the field cleared first; act 2's towers have the same complaint and none of this.
+
+## SUPPLY FOR A HEALTHY SQUAD, AND FORKS THAT ARE NO CHOICE (2026-12-31)
+
+`SIGHTLINE_FORKTELE=1` prints every fork, what the missions behind it cost and what the SUPPLY heal was worth. 640 campaigns with a random route, acts 1 and 2, heat 0 and 4, 4401 forks with a choice, SUPPLY on 46% of them.
+- The heal comes after the win, not on arrival, and the card did not say so. It gave nobody a single HP on 423 of 1049 won SUPPLY missions (40%, the bar for building anything was 40%).
+- It is weaker still than that: field medicine, treatment and rest fill HP anyway. In bot campaigns it reached a wounded soldier who then went out untreated on 20 of 699 (3%).
+- The light fight is a reason of its own (heat 4, missions 7 to 9, dead a won mission: SUPPLY 0.56, BATTLE 0.77, ELITE 1.49), so the gift had to stay under the 6 intel SUPPLY pays less.
+
+**Built:** where the heal gives nobody a point, the first re-roll of the shop's slate behind it is free; the next costs 6 as ever. The node says both before the choice, the debrief and the button after. One field in the save, written only when true. `SIGHTLINE_SUPPLYGIFT=0`; STAKESTEST (H).
+Paired, act 1, old and gift: focus heat 0 77.3 and 77.0; heat 4 48.5 and 50.5 (+2.0 [-0.7, 4.7], n 600, the second 300 added after +2.3 was seen); greedy RECRUIT 27.5 and 26.5. The limit was 3 either way.
+Measured before the way out was held was merged in. **Not proven: that anybody chooses otherwise.** The bots take the first node and price nothing. Not measured in act 2.
+
+**Forks that are no choice, found and not changed here**
+- PITCHED beside TASKED BATTLE (194 forks): PITCHED pays 8 more and costs fewer dead (0.11 to 0.54) and turns (6.1 to 8.6). It is the better one in 93%.
+- SUPPLY PITCHED beside SUPPLY TASKED (44 forks): same pay, and the TASKED one can be won by clearing the field as well.
+- Two nodes of the same kind, class and pay (780 forks, 18%): only the task and the force differ.
