@@ -22876,3 +22876,19 @@ Focus numbers for SABOTAGE compare with earlier rounds only under `SIGHTLINE_SAB
 
 **The map card's "safe, short"** still fits the focus bot (0.23 dead, 5.7 turns). The greedy one loses 0.84 (0.67 before), near HACK's 0.99: for a weak squad it was doubtful before and is a little more so. The pay is unchanged.
 Left: with one group of three on the board the second machine can still be a walk to an empty place.
+
+## THE REFERENCE TABLE AGAIN (2026-12-31)
+
+Whole campaigns won in per cent, n 160 a cell, paired on the slots of the table before (1075000), base 88eec47e; before in brackets. Between the two: the held ways out, on the ground and on the roof, SUPPLY's re-roll, pay by task, the charge that shocks.
+
+| act | bot | RECRUIT | heat 0 | 2 | 4 | 6 | 8 |
+|---|---|---|---|---|---|---|---|
+| 1 | focus | 89.4 (88.1) | 74.4 (77.5) | 60.6 (60.0) | 46.9 (47.5) | 29.4 (26.9) | 8.1 (8.8) |
+| 1 | random | 79.4 (76.2) | 61.9 (62.5) | 38.8 (40.0) | 21.9 (23.1) | 8.1 (12.5) | 3.1 (1.9) |
+| 1 | greedy | 24.4 (23.8) | 12.5 (11.9) | 5.6 (3.8) | 1.2 (0.0) | 0.0 (0.0) | 0.0 (0.0) |
+| 2 | focus | 90.6 (86.2) | 74.4 (71.9) | 59.4 (51.2) | 48.8 (47.5) | 23.1 (22.5) | 5.6 (6.9) |
+| 2 | random | 68.8 (71.9) | 60.6 (56.9) | 37.5 (33.8) | 26.2 (25.0) | 8.8 (7.5) | 0.0 (0.6) |
+| 2 | greedy | 26.2 (25.6) | 21.9 (18.1) | 6.2 (6.2) | 1.9 (1.9) | 0.6 (0.0) | 0.0 (0.0) |
+
+No cell moved beyond its interval (+-6 to 10 in the middle of the table); the largest is act 2, focus, heat 2: +8.1 +-8.9. No TIMEOUT, no exception in 5760 campaigns. The floor holds narrowly: greedy RECRUIT in act 1 is at 24.4, where 24 is the least
+(n 160 is coarse; the paired rounds with n 800 to 1200 gave 27). Compare with this table from now on.
