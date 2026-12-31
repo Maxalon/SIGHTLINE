@@ -138,7 +138,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   node opens the situation, then the barracks again (who goes may change), and the only way on is the battle of the same node, a plain one whose
   pay is 12 less. So every run is 10 missions. The node is an event with a battle at its shoulder, `EVENT > HACK`; its card says why it pays what
   it pays, the event card names the mission and its pay, and after the answer the node is that mission. What an answer costs may come out of that
-  pay (`3 out of the pay`), else it is `TOO DEAR`; the WAR PROFITEER bets the pay (`Run.EventPay`, saved; the debrief says `EVENT`). Closed with
+  pay (`3 out of the pay`), else it is `TOO DEAR`; the word beside an answer is `GAMBLE` only where something is rolled, `LASTING COST` for heat, a wound, a scar or a soldier
+  given away (`Hud.ChoiceRisk`); the informant's dossier names the force ahead and what the counter-prep does to it; the WAR PROFITEER bets the pay (`Run.EventPay`, saved; the debrief says `EVENT`). Closed with
   the card open, a run comes back to the arrival at the barracks and the same event. `Game.ChooseNode`, `Run.EventAt`, `EventCatalog.PreviewOf`,
   `SIGHTLINE_EVENTWAYTEST`. Bots: `SIGHTLINE_ROUTE=noevent` goes round events; `SIGHTLINE_SHOPTELE=1` prints each answer and how many priced ones were open.
 - **32 authored arenas (VANGUARD W5):** +CRUCIBLE/STEPWELL/COLONNADE/ENTRENCHED (indices 28-31), biome-themed,
@@ -883,7 +884,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **What a newcomer tripped over:** a squad held back by one without actions pauses once and says whom it waits for; old burns and bleeding do not stop a march; the ring of unseen INTEL takes the click before the hill in front of it;
   a walk that ends beside the task says the work waits for the next turn; USED or IN 2 stands in the corner of a verb (`Game.WorkNextTurn`, `View3D.UnseenMarkAt`, FIRSTHOURTEST, MARCHTEST).
 - **A SLIPSTREAM nobody used** comes back when that soldier watches, hunkers or the turn ends, as by Esc (`SIGHTLINE_STANCEBACK=0`). SURGE and RUN & GUN say GUN EMPTY.
-- **PATCH asks whom**; BREAK COVER counts a tall piece knocked down to a low one; the shot card says BLOCKS THE STAIR; roster words explain themselves under the pointer.
+- **PATCH asks whom**; BREAK COVER counts a tall piece knocked down to a low one; the shot card says BLOCKS THE STAIR, and so does the pointer before a last move ends on a stair or ladder head somebody below still needs; roster words explain themselves under the pointer.
 - **Four rooms under a tall tower's roof** (VAULT, ARCHIVE, CONTROL ROOM, CELL BLOCK), never the same in two buildings running (`Run.MapRule` 4, `SIGHTLINE_VAULTS=0`, `docs/TOWER.md` 21).
 - **A click on a stair in reach climbs now** (`SIGHTLINE_CLIMBNOW=0`); a turn with everybody down passes by itself.
 - **A called group comes** ("THE LAST SLEEPERS ARE COMING"): it walks until it sees somebody (`SIGHTLINE_CALLCOMES=0`). Whoever was awake at the call may stay put, and who finds nobody stops: the banner says not to wait for all of them. An option, off:

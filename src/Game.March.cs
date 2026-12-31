@@ -92,9 +92,10 @@ public partial class Game
     string IdleNames { get { var who = AlivePlayers().Where(Idles).Select(p => p.Name).ToList(); return who.Count > (StrikeAsks != null || Noted && _noteBad && NoteNow != null ? 1 : 3) ? $"{who.Count}" : who.Count < 2 ? string.Concat(who) : string.Join(", ", who.SkipLast(1)) + " AND " + who[^1]; } }
     /// The walk goes on to its end, so whoever was seen halfway may be out of sight again when it stops: IN SIGHT would then stand beside 0 CONTACTS.
     /// And whoever slept when they came into sight may have woken since, often from the same step: the note says what they are now.
+    /// One who came in the hostiles' turn (`_cameAt`) is named: another one in sight, on the floor named, would be taken for them.
     /// Once the squad has seen them die there is nothing left to say of them.
     string NoteNow => _noteOf != null && _fellSeen.Contains(_noteOf) ? null
-        : _glimpse != null && _anims.Count == 0 && !AwakeInSight && _noteFoe is { } e && !Spotted(e) ? _glimpse
+        : _glimpse != null && _anims.Count == 0 && (_cameAt != null || !AwakeInSight) && _noteFoe is { } e && !Spotted(e) ? _glimpse
         : _cameAt != null && _marchNote.EndsWith(_cameAt) && _noteFoe is { } came && Spotted(came) ? _marchNote[..^_cameAt.Length] + CameAt(came)
         : _contact != null && _marchNote.EndsWith(_contact) ? _marchNote[..^_contact.Length] + Contact(Enemies.Where(Spotted).Select(f => f.Alert).DefaultIfEmpty(AlertLevel.Unaware).Max()) : _marchNote;
     string _glimpse, _contact, _cameAt;
@@ -348,9 +349,15 @@ public partial class Game
     /// For the card of a shot: it is this soldier's last action, they stand where a stair or a ladder comes up, and somebody below could still have come. Null: nobody is kept waiting.
     public string CorksTheWay(Unit u)
     {
-        if (!Atlas.Tall || u is not { Team: Team.Player, ActionsLeft: 1 }) return null;
+        return u is { Team: Team.Player, ActionsLeft: 1 } ? CorksFrom(u, u.X, u.Y) : null;
+    }
+    /// The same for a move that is their last: at the pointer, before it is made.
+    public string CorksMove(int x, int y) => Selected is { Slipstreaming: false } u && PathPreview.Count > 0 && u.ActionsLeft <= MoveActions(x, y) ? CorksFrom(u, x, y) : null;
+    string CorksFrom(Unit u, int x, int y)
+    {
+        if (!Atlas.Tall) return null;
         foreach (var w in TowerWays)
-            if ((w.x, w.y) == (u.X, u.Y) && Players.Any(p => p != u && p.CanAct && p.CarriedBy == null && Grid.FloorAt(p.X) == Grid.FloorAt(w.ox))) return $"BLOCKS THE {(Grid.WayAt(w.ox, w.oy) >= WayUp.LadderE ? "LADDER" : "STAIR")}";
+            if ((w.x, w.y) == (x, y) && Players.Any(p => p != u && p.CanAct && p.CarriedBy == null && Grid.FloorAt(p.X) == Grid.FloorAt(w.ox))) return $"BLOCKS THE {(Grid.WayAt(w.ox, w.oy) >= WayUp.LadderE ? "LADDER" : "STAIR")}";
         return null;
     }
     void FindLanding(Grid k, MarchLeg l)
@@ -766,7 +773,7 @@ public partial class Game
         foreach (var e in Enemies) if (e.Active && Spotted(e)) _told[e] = (_turnCount, e.X, e.Y);
         if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
         Drop(); Note("MARCH STOPPED: " + why, true); _noteBy = Selected; _noteOf = _noteFoe; if (why.StartsWith("NEW CONTACT, ")) _contact = why; if (Phase == Phase.EnemyTurn && _noteFoe is { Active: true } came) _cameAt = CameAt(came);
-        if (_noteFoe is { } foe && Phase == Phase.PlayerTurn) _glimpse = $"MARCH STOPPED: {foe.Name} WAS SEEN ON THE WAY{(Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(foe.X)) : "")}, OUT OF SIGHT AGAIN";
+        if (_noteFoe is { } foe && (Phase == Phase.PlayerTurn || _cameAt != null)) _glimpse = $"MARCH STOPPED: {foe.Name} WAS SEEN {(_cameAt != null ? "IN THEIR TURN" : "ON THE WAY")}{CameAt(foe)}, OUT OF SIGHT AGAIN";
         LogMarch("March stopped: ", log ?? why);
     }
 

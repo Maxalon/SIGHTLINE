@@ -237,6 +237,7 @@ public static partial class View3D
         // the outline says it too, but it is easy to overlook; and the second action is the one that shoots
         string price = g.PathPreview.Count == 0 || g.Selected is not { } walker ? null : walker.Slipstreaming ? g.MoveActions(x, y) == 0 ? "SLIPSTREAM: FREE" : "SLIPSTREAM: ONE ACTION" : g.MoveActions(x, y) > 1 ? "BOTH ACTIONS" : null;
         if (g.WorkNextTurn(x, y) is { } verb) price = (price ?? "LAST ACTION") + $", {verb} NEXT TURN";
+        if (g.CorksMove(x, y) is { } corks) price = (price ?? "LAST ACTION") + ", " + corks;
         if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return price;
         int h = gr.LevelAt(x, y); var s = g.Selected;
         if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}";

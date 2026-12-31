@@ -512,7 +512,7 @@ with half of them dead and nobody in sight, 15 at most.
   They walk as a patrol does. They do not know where the squad is, and they fight, search and lose you by the ordinary rules.
 - The target of a DECAPITATE and its pod hold their floor. A turret cannot walk. Those are only heard.
 - While they only come down to floor 1 the banner says THEY SEARCH THE UPPER FLOORS (it said THEY COME LOOKING FOR YOU, and a squad on the ground floor waited for nobody).
-- Then it says THE LAST ONES COME LOOKING, or YOU HEAR THE LAST ONES when nobody can walk, and names the floors. The section marks them HEARD. No tile is given away.
+- Then it says THE LAST ONES COME LOOKING, or YOU HEAR THE LAST ONES when nobody can walk, and names the floors; also that they do not know where you are, or that not all of them come: do not only wait. The section marks them HEARD. No tile is given away.
 - Nothing ends the mission and nobody is removed. `SIGHTLINE_LASTLOOK=0` switches it off. `SIGHTLINE_LASTPOD=1` starts a mission with only one pod left, to try it by hand.
 
 It speaks up in just over half of those missions. Waits of 8 turns fell from 19% to 2 to 4%, and a kill mission at heat 0 from 11.1 to 9.9 turns, at heat 4 from 12.7 to 11.2.

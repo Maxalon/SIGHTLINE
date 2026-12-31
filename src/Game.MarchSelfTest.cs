@@ -211,6 +211,18 @@ public partial class Game
             {   // seen in their turn and gone again: the note says so, and who
                 var g = Stage(3, 5); Settle(g); Alone(g, g.Enemies[0]); Hide(g, g.Enemies[0]); Send(g, Far(g, 40, 90)); if (g._orders.Count == 0) Fail("(b) seen in their turn: no order"); g.Phase = Phase.EnemyTurn; Show(g, Foe(g), AlertLevel.Alert); g.MarchWatch();
                 if (g._marchNote?.Contains($"{Foe(g).Name} CAME INTO SIGHT IN THEIR TURN, ") != true) Fail($"(b) seen in their turn: '{g._marchNote}'");
+                // gone when it is the player's turn: the note names them and the floor, also with another one awake in sight, who would be taken for them
+                string floor = View3D.FloorName(g.Grid.FloorAt(Foe(g).X)), gone = $"{Foe(g).Name} WAS SEEN IN THEIR TURN, {floor}, OUT OF SIGHT AGAIN"; var other = g.Enemies[^1]; Hide(g, Foe(g)); Show(g, other, AlertLevel.Alert);
+                g._anims.Clear(); g._turnCount++; g.Phase = Phase.PlayerTurn; if (!g.AwakeInSight || g.Spotted(Foe(g))) Fail("(b) seen in their turn: nothing to test"); if (g.MarchNote?.Contains(gone) != true) Fail($"(b) seen in their turn and gone: '{g.MarchNote}', not '{gone}'");
+            }
+            {   // the first of its kind has a banner of its own: the march still says that it was their turn, and the floor
+                string was = Environment.GetEnvironmentVariable("SIGHTLINE_NEWCONTACT"); Environment.SetEnvironmentVariable("SIGHTLINE_NEWCONTACT", "1");
+                try
+                {
+                    var g = Stage(3, 5); Settle(g); Alone(g, g.Enemies[0]); Hide(g, g.Enemies[0]); Send(g, Far(g, 40, 90)); if (g._orders.Count == 0) Fail("(b) a first contact in their turn: no order"); g.Phase = Phase.EnemyTurn; g._midMet = true; Foe(g).Cls = "GRUNT"; g._seenArchetypes.Clear(); Show(g, Foe(g), AlertLevel.Alert);
+                    g.CheckNewContact(); if (g.BannerText?.StartsWith("NEW CONTACT: ") != true) Fail($"(b) a first contact in their turn: the banner is '{g.BannerText}'"); if (g._orders.Count > 0 || g._marchNote?.Contains($"{Foe(g).Name} CAME INTO SIGHT IN THEIR TURN, ") != true) Fail($"(b) a first contact in their turn: '{g._marchNote}'");
+                }
+                finally { Environment.SetEnvironmentVariable("SIGHTLINE_NEWCONTACT", was); }
             }
             foreach (bool seen in new[] { true, false })
             {   // a death on the picture leaves no mark, also past the scan's reach where only the line of fire shows it; one nobody saw does, and it still stops

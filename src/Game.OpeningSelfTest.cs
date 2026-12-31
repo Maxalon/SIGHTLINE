@@ -112,6 +112,9 @@ public partial class Game
                     if (g.Enemies.Count(o => o.Alive) * 2 > g.Enemies.Count) { e.Hp = 0; e.Alive = false; }
                 g._quiet = 0; g.CountQuiet(); if (g._toStreet) fail($"look {obj}: the lobby is not left alone for {QuietTurns} turns");
                 g._quiet = QuietTurns; g.CountQuiet(); if (!g._toStreet || !Lobby()) fail($"look {obj}: the last ones do not come down to the lobby");
+                // the banner promises no more than that: some stay where they are, and nobody has told the others where the squad is
+                bool stay = g.Enemies.Any(e => e.Alive && (e.Mobility <= 0 || g.HasHvt && e.PodId == g.Hvt.PodId)); string sub = g.BannerSub ?? "", want = stay ? "Not all of them come" : "do not know where you are";
+                if (g.BannerText != "THE LAST ONES COME LOOKING" || !sub.StartsWith("somebody is on ") || !sub.Contains(want) || !sub.EndsWith("do not only wait") || g.BannerTimer < 3f) fail($"look {obj}: the last ones come, and the banner says '{g.BannerText}' / '{sub}', {g.BannerTimer:0.0} s");
             }
             if (loads < 4) fail($"vacuous: {loads} saves of a search");
         }
