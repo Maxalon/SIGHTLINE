@@ -73,13 +73,11 @@ public partial class Game
     void Backlash(int relay)
     {
         if (!RoofFight || (RoofShock & 3) == 0 || relay < 0) return;
-        int at = Grid.FloorAt(SabotageSites[relay].x), hit = 0; var ink = Pal.RGBA(225, 205, 95);
+        int at = Grid.FloorAt(SabotageSites[relay].x), hit = 0;
         foreach (var e in Enemies)
         {
             int f = e.Alive ? Grid.FloorAt(e.X) : -1; if (!((RoofShock & 1) != 0 && f == at || (RoofShock & 2) != 0 && f == Atlas.Top) || e == Hvt && (RoofShock & 4) != 0) continue;
-            e.AddStatus(StatusKind.Stun, 1); e.AddStatus(StatusKind.Disoriented, FlashAnim.DisorientTurns);
-            e.OnOverwatch = e.OwFocused = e.OwBrace = false; hit++;
-            if (Vision.Shows(e)) { e.Flash = 1f; Fx.PopText(e.Pos + new System.Numerics.Vector2(0, -28), "SHOCKED", ink, 18f); }
+            Shock(e); hit++;
         }
         RtNote("shock", hit);
         // no number: the squad does not know who is up there

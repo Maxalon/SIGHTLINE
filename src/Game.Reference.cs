@@ -278,6 +278,7 @@ public partial class Game
                 goal = MainSite.Seat; break;
             case Objective.Evac: case Objective.Escort: goal = EvacZone.First(); break;
         }
+        if (ShockFirst(squad)) return true;     // SABOTAGE (src/Game.WayOut.cs)
         int[,] gm = goal != null ? GoalMap(goal.Value.x, goal.Value.y) : null;
         if (gm != null && gm[squad[0].X, squad[0].Y] < 0) gm = null;
         PriceLeftBehind(squad); PriceApproaches();

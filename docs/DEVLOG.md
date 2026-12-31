@@ -22853,3 +22853,26 @@ The walk is 20, 28 and 37 tiles to the near, middle and far machine. A set charg
 **Tried:** two of three charges open the way out, a group waits at the EVAC, a charge shocks every hostile within 6 tiles. Undone or over at once 69.1 to 20.4%, but quiet turns +0.36 [0.26, 0.46] where +0.30 was the bar, greedy RECRUIT 27.5 to 24.8,
 and fewer charges were set with a hostile within 6 tiles (41 to 19%): whoever waits at the EVAC is missing at the machines. So it is not in the game.
 By hand the shock and its ring were the good part: charge now or shoot first, and whom does it catch. Next to try: the shock and two of three charges, with every group left where it is.
+
+## A CHARGE SHOCKS, AND TWO ARE ENOUGH (2026-12-31)
+
+The second try at SABOTAGE, on big boards outside towers: any two of the three machines open the way out, and a charge shocks every hostile within 6 tiles, walls or not (one action less, worse aim, no overwatch on its next turn) and wakes the sleepers.
+A ring shows how far it reaches. Nobody waits at the EVAC, nobody is moved or added. `Game.SabRule` in `src/Game.WayOut.cs`; `SIGHTLINE_SABSHOCK=0`, `SIGHTLINE_SABNEED=3`, `SIGHTLINE_BOTSHOCK`; SABSHOCKTEST.
+
+| bar, written first; paired, fresh slots | before | after | |
+|---|---|---|---|
+| charges set with a hostile in the ring, a mission (newcomer, heat 0, n 80) | 0.73 | 1.22 | +0.49 [0.43, 0.54], bar +0.25 |
+| their share of all charges | 43% | 68% | +25 [22, 28], bar +15 |
+| quiet turns | 0.45 | 0.47 | +0.02 [-0.04, 0.07], bar +0.3 |
+| greedy RECRUIT, n 800 | 26.0 | 27.1 | +1.1 +-2.1 |
+| focus heat 0 / 2 / 4, n 240 each | 73.3 / 55.0 / 43.3 | 74.2 / 57.9 / 42.1 | +0.8 / +2.9 / -1.2 |
+
+Undone or over at once: 90 to 43%. With all three charges asked for it stayed at 80% in the pilot, so it is two.
+
+**What the numbers do not show.** The first two rows rise partly by construction: the bot was given the habit of charging when it sees somebody in the ring, and with that habit alone the OLD mission reached the same count (1.37 against 1.22). The greedy bot, without it, sets 0.11 fewer such charges a mission.
+A bot that uses the ring wins no more missions and loses no fewer soldiers than one that ignores it (heat 0 -0.2, heat 4 +0.4 missions, both within noise). That the shock is a real decision rests on three missions by hand: five of six charges were a choice when they were set
+(charge now or shoot first; hold it as a trap for three hounds; now, or wait for the boss to step in).
+Focus numbers for SABOTAGE compare with earlier rounds only under `SIGHTLINE_SABSHOCK=0`.
+
+**The map card's "safe, short"** still fits the focus bot (0.23 dead, 5.7 turns). The greedy one loses 0.84 (0.67 before), near HACK's 0.99: for a weak squad it was doubtful before and is a little more so. The pay is unchanged.
+Left: with one group of three on the board the second machine can still be a walk to an empty place.

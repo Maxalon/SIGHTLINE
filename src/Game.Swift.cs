@@ -36,7 +36,7 @@ public partial class Game
         }
         var map = From(at); int way = 0;
         if (Objective is Objective.Decapitate) foreach (int c in map) way = Math.Max(way, c * 2 / 3);      // somewhere out there
-        while (left.Count > 0)
+        while (left.Count > (SabRule ? SabotageSites.Count - ChargesAsked : 0))
         {
             var next = left.OrderBy(t => To(map, t)).First(); int c = To(map, next); left.Remove(next); if (c >= 99999) continue;
             way += c; var stand = next; if (!Grid.IsFloor(next.x, next.y)) for (int i = 0; i < 9; i++) { var t = (x: next.x + i % 3 - 1, y: next.y + i / 3 - 1); if (Grid.InBounds(t.x, t.y) && map[t.x, t.y] == c) stand = t; }

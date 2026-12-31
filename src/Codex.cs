@@ -583,7 +583,7 @@ public static class Codex
         Objective.Evac       => "Get all living soldiers into the extraction zone.",
         Objective.Hack       => "Reach the terminal and hold it to hack it down (goes loud)." + TaskWayOut,
         Objective.Escort     => "Walk a fragile VIP to extraction alive — losing it fails the mission.",
-        Objective.Sabotage   => "Plant demolition charges on all three sites (goes loud)." + TaskWayOut,
+        Objective.Sabotage   => "Plant demolition charges on all three sites (goes loud)" + (SabRuled && Game.SabNeed < 3 ? "; on a big board outside towers on any two of them." : ".") + (SabRuled ? $" There each charge also shocks and wakes every hostile within {Game.SabShock} tiles of it, walls or not: one action less, worse aim, no overwatch on its next turn. The line on the ground shows how far." : "") + TaskWayOut,
         Objective.Rescue     => (Game.FailForward ? $"Step beside the caged captive to free it{AssetNoise}, then escort it to extraction. If it dies the mission fails: no pay, no doctrine. A second lost mission ends the run." : $"Step beside the caged captive to free it{AssetNoise}, then escort it to extraction.") + (Game.FieldClear > 1 && Game.ExtractionModel ? " On a big board, with the captive free and no hostile left, the mission is won at once." : ""),
         Objective.Defend     => "Hold out for a set number of turns as reinforcement waves spawn.",
         Objective.Decapitate => "Find the target and kill it. It is marked once a soldier sees it; kill its bodyguards first.",
@@ -591,6 +591,7 @@ public static class Codex
         _ => "",
     };
 
+    static bool SabRuled => Game.SabShock > 0 && Game.ExtractionModel;
     static string AssetNoise => Game.AssetAlarm && Game.SmallAsset ? " (goes loud)" : "";
     static string TaskWayOut => Game.ExtractionModel ? " On all but the smallest board that opens the way out: walk everybody to the EVAC and BOARD, or kill every hostile." : "";
 

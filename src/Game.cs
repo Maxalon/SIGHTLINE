@@ -869,6 +869,7 @@ public partial class Game
         BriefLines = Voice.Brief(n, _run.MapSeed, Sites.Count > 0 ? Voice.RoomsLayout : Mission.AppliedLayout, Objective, kf, finale,
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
+        if (SabRule) BriefLines[^1] = ChargesBrief;
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
         if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
@@ -1108,7 +1109,7 @@ public partial class Game
     int NearestSabotageSite(Unit u)
     {
         for (int i = 0; i < SabotageSites.Count; i++)
-            if (!SabotageBlown.Contains(i) && Grid.Near(u.X, u.Y, SabotageSites[i].x, SabotageSites[i].y, 1)) return i;
+            if (ChargeWaits(i) && Grid.Near(u.X, u.Y, SabotageSites[i].x, SabotageSites[i].y, 1)) return i;
         return -1;
     }
 
@@ -4625,7 +4626,7 @@ public partial class Game
         }
         else if (Objective == Objective.Sabotage) // plant charges on every site
         {
-            if (SabotageBlown.Count >= SabotageSites.Count) EnterBarracks();
+            if (SabotageBlown.Count >= ChargesAsked) EnterBarracks();
         }
         else if (Objective == Objective.Escort) // get the VIP to extraction; losing it is a wipe
         {
@@ -6763,7 +6764,7 @@ public partial class Game
             SabotageBlown.Add(i); SaPlant(i);
             // balance fix: planting a charge GOES LOUD — break stealth + rouse pods near the
             // site (no free, uncontested sabotage; the squad must hold while it plants all 3).
-            HackNoise(SabotageSites[i].x, SabotageSites[i].y);
+            HackNoise(SabotageSites[i].x, SabotageSites[i].y); ChargeShock(i);
             var sat = Util.TileCenter(SabotageSites[i].x, SabotageSites[i].y);
             Fx.PopText(sat + new Vector2(0, -30), StagedFinale ? "RELAY CUT" : "CHARGE SET", Pal.Foe, 20f);
             Fx.Burst(sat, Pal.Accent, 22, 240f, 0.6f, 4.5f, true);
@@ -6804,7 +6805,7 @@ public partial class Game
         // W8 review: mirror the hack arm's completed-objective guard — all charges blown means the
         // mission is already won (the plant path ends it same-tick today, but a future deferred-end
         // path must never let a keeper re-arm a won mission).
-        if (HasSabotage && !RelayLit) return SabotageBlown.Count < SabotageSites.Count && BlownSiteAt(site) >= 0;
+        if (HasSabotage && !RelayLit) return SabotageBlown.Count < ChargesAsked && BlownSiteAt(site) >= 0;
         return false;
     }
 

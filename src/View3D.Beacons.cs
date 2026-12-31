@@ -44,7 +44,7 @@ public static partial class View3D
             for (int i = 0; i < g.SabotageSites.Count; i++)
                 if (g.SabotageBlown.Contains(i))
                 { if (g.RelayStage) Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, "RELAY", g.WardFailing ? "CUT - WARD FAILING" : "CUT", Pal.Good, minor: true); }
-                else Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, g.RelayStage ? "RELAY" : "PLANT CHARGE", At(i) ? "PRESS [H]" : g.WorkerAt(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2) is { } able ? $"{able.Name} CAN {(g.RelayStage ? "CUT IT" : "PLANT IT")}" : null, Pal.VipGold);
+                else if (g.ChargeWaits(i)) Add(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2, g.RelayStage ? "RELAY" : "PLANT CHARGE", At(i) ? "PRESS [H]" : g.WorkerAt(g.SabotageSites[i].Item1, g.SabotageSites[i].Item2) is { } able ? $"{able.Name} CAN {(g.RelayStage ? "CUT IT" : "PLANT IT")}" : null, Pal.VipGold);
         if (g.LiftOn)
             for (int i = 0; i < g.SabotageSites.Count; i++)
                 if (g.RelayNote(i) is { } note)
