@@ -391,6 +391,8 @@ public static class Program
         // SIGHTLINE_PATCHASKS=0: PATCH acts at the first press, on the worst hurt in reach. SIGHTLINE_DEMOSTEPS=0: BREAK COVER counts only cover that is gone, and no frag.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PATCHASKS") == "0") Game.PatchAsks = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DEMOSTEPS") == "0") Game.DemoSteps = false;
+        // SIGHTLINE_HIDDENMARKS=0: a scanned place of the mission behind higher ground has no ring of its own (View3D.Behind).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HIDDENMARKS") == "0") View3D.HiddenMarks = false;
         // SIGHTLINE_GHOSTCLICK=0: a soldier who shows through from another floor takes the click from the tile under them (Game.PickTile).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GHOSTCLICK") == "0") Game.GhostsYield = false;
         // SIGHTLINE_ENDMOMENT=0: the last blow of a mission is followed by its sheet at once (src/Game.EndMoment.cs); 1: the harness has the moment too.

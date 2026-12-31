@@ -34,6 +34,6 @@ public partial class Game
         return (lo == hi ? $"{lo}" : $"{lo}-{hi}") + $", ward at {mark}";
     }
     /// For the card of the finale's boss: what stops a blow, before it does.
-    string WardLine(Unit u) => WardMark(u) is { } mark ? $"At {mark} HP its ward comes back: no hit takes it lower, and nothing hurts it {(Relight ? "until a relay is cut again" : "for a round")}. " : "";
+    string WardLine(Unit u) => WardMark(u) is { } mark ? $"At {mark} HP its ward comes back: no hit takes it lower, and nothing hurts it {(Relight ? $"until the {RelayName(NextRelay)} is cut again" : "for a round")}. " : "";
     static string GuardLine(Unit u) => u.HvtGuarded ? $"A guard beside it takes {Combat.HvtGuardReduce} off every hit. " : "";
 }

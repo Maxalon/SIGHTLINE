@@ -21,7 +21,9 @@ public partial class Game
     string WhyOver()
     {
         if (Objective == Objective.Decapitate && Hvt is { Alive: false }) return $"TARGET KILLED: {Bare(Hvt.Name)} fell {WhenNow}";
-        if (AliveEnemies().Count == 0 && Objective != Objective.Defend)
+        // on the opener a HACK is won at the terminal and a SABOTAGE with the last charge, also when nobody is left by then
+        bool byTask = !TaskExtractRules && TaskDone && Objective is (Objective.Hack or Objective.Sabotage);
+        if (AliveEnemies().Count == 0 && Objective != Objective.Defend && !byTask)
         {
             string s = $"FIELD CLEARED: no hostile was left {WhenNow}";
             return Objective switch
