@@ -13,7 +13,7 @@ public partial class Game
     {
         var fails = new List<string>(); void Is(bool ok, string what) { if (!ok) fails.Add(what); }
         var (w0, h0, t0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile); bool curve0 = BoardCurve, vis0 = Vision.Enabled, act0 = Storeys.Act2; int tower0 = Storeys.Tower;
-        int met = 0, rows = 0, most = 0, flags = 0, cages = 0; Game g = null;
+        int met = 0, rows = 0, most = 0, flags = 0, cages = 0, behind = 0, caged = 0; Game g = null;
         try
         {
             BoardCurve = true; Vision.Enabled = true; Storeys.Tower = 0;
@@ -56,9 +56,19 @@ public partial class Game
                     View3D.LookAt(up); View3D.KeepFloor(g); g.BannerTimer = 0f; View3D.CheckFloors(g); View3D.CheckFloors(g); Is(View3D.Floor == up, $"B:seed {seed}: floor {up} was asked for, and after the banner it is {View3D.Floor}");
                     g.SelectUnit(g.Players.Last(p => p.CanAct)); View3D.CheckFloors(g); Is(View3D.Floor == home || Atlas.Floor(g.Selected.X) != home, $"B:seed {seed}: somebody was asked for, and the picture stays on {View3D.Floor}");
                 }
+                // ground the soldier in hand can go to behind the flag of another floor: the click is for the ground; for the whole squad it is still the flag
+                { var me = g.Selected; View3D.LookAt(Atlas.Floor(me.X)); View3D.KeepFloor(g); g.RecomputeMoveCost(); g.SquadPicked = false; var near = Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (x: i % g.Grid.AW, y: i / g.Grid.AW)).Where(t => Atlas.Floor(t.x) == View3D.Floor && g.OfUse(t.x, t.y)).Select(t => (t, at: View3D.ToScreen(View3D.Foot(g.Grid, t.x, t.y), g.Cam3D))).Where(q => g.PointsAtBoard(q.at) && !Hud.Cards.Exists(c => Raylib_cs.Raylib.CheckCollisionPointRec(q.at, c)) && View3D.PickTile(g.Grid, q.at, g.Cam3D, out int px, out int py) && (px, py) == q.t).ToList();
+                  if (near.Count > 0) { behind++; var at0 = near[near.Count / 2].at; View3D.StageFlag(new(at0.X - 40, at0.Y - 20, 80, 40), 1, 1); Is(g.FlagPointed(at0) == null, $"B:seed {seed}: the flag of another floor takes the click for the ground at {near[near.Count / 2].t}"); g.SquadPicked = true; Is(g.FlagPointed(at0) == (1, 1), $"B:seed {seed}: the squad is not sent to the flag"); g.SquadPicked = false; } }
                 View3D.StageFlag(null, 0, 0);
                 // brackets do not reach under the section picture
                 var s = View3D.FloorChip; Is(s.Width > 0 && !View3D.BracketsAt(new(s.X - 12, s.Y + s.Height / 2)) && !View3D.BracketsAt(new(s.X + s.Width / 2, s.Y + s.Height + 12)) && View3D.BracketsAt(new(s.X - 60, s.Y + s.Height / 2)), $"B:seed {seed}: brackets by the section at {s.X},{s.Y}, {s.Width}x{s.Height}");
+            }
+            // a captive on another floor has a flag that takes a click, on their own floor their marker is enough
+            for (int seed = 0; seed < 5; seed++)
+            {
+                g = StageBoard(7750 + seed, 6, Objective.Rescue); if (g.Vip == null || !g.CaptiveLocked || Atlas.Floor(g.Vip.X) == 0) continue; g.BriefLines = null; g.Phase = Phase.PlayerTurn; g.SelectUnit(g.Players.First(p => !p.IsVip)); caged++;
+                View3D.ForgetFloors(); foreach (int fl in new[] { 0, Atlas.Floor(g.Vip.X) }) { View3D.CheckFloors(g); View3D.LookAt(fl); View3D.KeepFloor(g); Is(View3D.HasFlag(g, g.Vip.X, g.Vip.Y) == (fl != Atlas.Floor(g.Vip.X)), $"B:seed {seed}: seen from floor {fl} the captive on {Atlas.Floor(g.Vip.X)} has {(View3D.HasFlag(g, g.Vip.X, g.Vip.Y) ? "a" : "no")} flag"); }
+                g.SquadPicked = true; var plan = g.OrderFor(g.Vip.X, g.Vip.Y, out var goal, out _); Is(plan != null && Atlas.Floor(goal.x) == Atlas.Floor(g.Vip.X), $"B:seed {seed}: the squad sent to the captive goes to {goal}: '{plan?.No}'"); g.SquadPicked = false;
             }
             Storeys.Tower = 0; Storeys.Act2 = act0; View3D.ForgetFloors();
 
@@ -107,7 +117,7 @@ public partial class Game
             g._plan = new MarchPlan(); Is(g.MarchDrawn != null, "E:vacuous"); g.Ending = new EndMoment { Then = () => { } }; Is(g.MarchDrawn == null, "E:a route over the end of the mission");
             // PageUp where there is only the ground (the monkey found it)
             BoardCurve = false; Cfg.SetBoard(18, 11, Cfg.HomeTile); g = new Game { NoPersist = true }; g.StartMission(1); g.SelectUnit(g.Players[0]); Is(g.Grid.Slab == null, "B:vacuous, a flat board has floors"); g.ChangeFloor(1); Is(View3D.Floor == 0, "B:a floor on a flat board");
-            Is(met == 16 && flags >= 3 && cages >= 3, $"vacuous: {met} arrivals, {flags} flags, {cages} cages");
+            Is(met == 16 && flags >= 3 && cages >= 3 && behind >= 3 && caged >= 3, $"vacuous: {met} arrivals, {flags} flags, {cages} cages, {behind} flags over ground, {caged} captives upstairs");
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Sightline"))); }
         finally { View3D.StageFlag(null, 0, 0); View3D.ForgetFloors(); BoardCurve = curve0; Vision.Enabled = vis0; Storeys.Act2 = act0; Storeys.Tower = tower0; Cfg.SetBoard(w0, h0, t0); }

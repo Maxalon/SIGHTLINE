@@ -3751,6 +3751,7 @@ public partial class Game
         DoAbility();
         if (pat2.Downed)                      fails.Add("d:medicReachFailed");
         if (pat2.Hp != Unit.PatchHeal - 1)    fails.Add($"d:medicHp={pat2.Hp}");
+        if (!med.AbilityDesc.Contains($"+{pat2.Hp} HP") || !med.AbilityDesc.Contains("within 2 tiles")) fails.Add($"d:the card says '{med.AbilityDesc}'");
 
         // ---- (e) NO SECOND DOWN: revived -> next lethal kills; AoE on a downed body kills ----
         EnvDamage(pat, 99, "BLEED", Pal.Foe);                 // pat was downed this mission

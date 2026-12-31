@@ -476,7 +476,7 @@ public class Unit
         AbilityKind.Blitz    => "Next move costs one action less",
         AbilityKind.Steady   => "Next shot: +25 aim, +20 crit",
         AbilityKind.Suppress => "Pin the nearest foe: -30 aim + overwatch it",
-        AbilityKind.Heal     => "Mends a squadmate beside you, +4 HP: again for the worst hurt, or click one. Gets a DOWNED one back up",
+        AbilityKind.Heal     => $"Mends a squadmate {(Upgrades.Sum(this, Stat.PatchReach) is > 0 and var more ? $"within {1 + more} tiles" : "beside you")}, +{PatchHeal + Upgrades.Sum(this, Stat.PatchHeal)} HP: again for the worst hurt, or click one. Gets a DOWNED one back up",
         AbilityKind.Mark     => "Designate a foe: whole squad gets +aim/+crit vs it this round. Breaks concealment and wakes its group",
         AbilityKind.Grapple  => Game.VerbMerge
             ? "Haul a foe 2 tiles off one tile toward you, or shove one beside you a tile back. Breaks its overwatch and hunker; if it cannot move it takes a slam"
@@ -577,6 +577,7 @@ public class Unit
     public bool OwBrace;
     public bool Hunkered;
     public bool ReactedThisTurn; // overwatch fired this round
+    public bool Reacting;        // this very shot is a reaction: up only while it is worked out (Cond.Reaction)
     // SHOVE (forced-movement verb): a soldier may shove at most ONCE per turn. Combined with
     // "shove always costs 1 action" this double-bounds it (no infinite reposition loop). Reset
     // every BeginTurn; never persisted (per-turn combat state only).

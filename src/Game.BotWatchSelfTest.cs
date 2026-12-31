@@ -33,7 +33,7 @@ public partial class Game
             var g = Open((10 + reach + 3, 12)); var u = g.Players[0];
             g.PriceApproaches(); float open = g.BestWatch(u, 10, 12, out int dx, out int dy);
             Must(open > 0, "a hostile that will walk into reach is worth no watch"); Must((dx, dy) == (1, 0), $"one hostile from the east, and the lane looks ({dx},{dy})");
-            Must((u.X, u.Y) == (10, 12) && (g.Enemies[0].X, g.Enemies[0].Y) == (10 + reach + 3, 12) && !u.ReactedThisTurn, "pricing moved somebody");
+            Must((u.X, u.Y) == (10, 12) && (g.Enemies[0].X, g.Enemies[0].Y) == (10 + reach + 3, 12) && !u.Reacting, "pricing moved somebody");
             Must(g.SearchWatch(u) && u.OnOverwatch && u.OwFocused && (u.OwDirX, u.OwDirY) == (1, 0), "the watch that went up is not the one that was priced");
             // the same behind a wall across the way
             g = Open((10 + reach + 3, 12)); u = g.Players[0]; for (int y = 0; y < g.Grid.H; y++) if (y != 25) g.Grid.SetEdgeV(12, y, EdgeKind.High);

@@ -179,7 +179,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   ELITE +14 risk-for-reward). MEASURED: fixed the dead economy + roughly doubled run-completion (15%→30%) and
   lifted the Evac/Sabotage/boss cliffs. (`Game.ShopOffer`/`Run.NodeIntel`.)
 - **SUPPORT FOR ONE MISSION (`src/Support.cs`):** in the last two shops (after missions 8 and 9) a strip under the slate sells ONE of three for the next mission:
-  SCOUT FLIGHT (20: every hostile on the board is marked where it stands at the landing, with its kind; needs the scan layer), SPARE LOADS (20: +1 use
+  SCOUT FLIGHT (20: every hostile on the board is marked where it stands at the landing, with its kind in words, BOSS, SIEGE, RAIDER; they walk on and the mark stays; needs the scan layer), SPARE LOADS (20: +1 use
   in every utility slot) and COUNTER-PREP (12, which leaves the slate there). Buying one closes the others. The last mission's cache is SUPPLIES
   (magazine, utility items and class action back for the first who steps on it short of something, no clock), for no shop comes after it. `Run.Support`, saved at the mission start.
   `SIGHTLINE_SUPPORT=0`, `SIGHTLINE_SUPPORTTEST`; `SIGHTLINE_SHOPTELE=1` prints what each shop had, cost and what of it was wanted.
@@ -399,7 +399,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **The march:** a click beyond this turn's reach, or on a tower's stair arrow, is an order that goes on over turns; WHOLE SQUAD (chip under the roster, or `I`) sends
   everybody. Nobody moves until END TURN, now MARCH ON, which walks this turn's part and ends the turn; Esc takes the order back for nothing; it stops by itself and says why as soon as something happens. Costs what walking costs, uses only what is
   scanned, not saved, never used by bots. A squad packed round a stair foot goes up one by one (`SIGHTLINE_MARCHPACKED=0`), a wire only seen stops nobody (`SIGHTLINE_MARCHWIRE=0`).
-  Whoever has no safe way stays, is named with the reason before the click, and comes after once there is one (`SIGHTLINE_MARCHPART=0`); nobody climbs two floors ahead of half the squad (`SIGHTLINE_MARCHLANDING=0`); whoever has a task in reach keeps their way to it (`SIGHTLINE_MARCHLEAVES=0`). `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
+  Whoever has no safe way stays, is named with the reason before the click, and comes after once there is one (`SIGHTLINE_MARCHPART=0`); nobody climbs two floors ahead of half the squad (`SIGHTLINE_MARCHLANDING=0`); whoever has a task in reach keeps their way to it (`SIGHTLINE_MARCHLEAVES=0`), and if they block it for the others that is said in the same breath (`SIGHTLINE_MARCHATONCE=0`). `src/Game.March.cs`, `src/View3D.March.cs`, `docs/TOWER.md` §18; `SIGHTLINE_MARCHTEST`.
 - **The freed captive follows behind:** at the start of the squad's turn it comes by itself, only where no known hostile sees it, behind the soldiers and into the zone
   after one; with nowhere safe it says STAYS BACK, two turns at most; far behind it runs two moves. Sent somewhere by hand, or told to HUNKER, it WAITS HERE until
   the squad is more than a move further off (`SIGHTLINE_LEASHHOLD=0`). A march frees the caged one only if it was sent to them (`SIGHTLINE_MARCHFREES=0`). `src/Game.Leash.cs`, `SIGHTLINE_LEASHTEST`, `SIGHTLINE_ORDERTEST`; off
@@ -633,7 +633,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   everywhere: `SIGHTLINE_ANSWER=<kind>`. Test `SIGHTLINE_ANSWERTEST`, pictures `SIGHTLINE_ANSWERSHOT`, squad power `SIGHTLINE_POWERTEST=1` on a batch.
 - **Pieces that work together (`Synergy.All`, rules in `Game.Synergies.cs`):** WILDFIRE (INCENDIARY ROUNDS or the INCENDIARY utility
   burn; PYRE, WILDFIRE, PYROMANIACS pay), WOLF PACK (MARK, TRACER ROUNDS mark; PACK HUNT, RELAY, HEADHUNTER pay), KILL BOX (SUPPRESS,
-  LEAD STORM pin; KILL BOX, BREAKER pay), HAMMER AND ANVIL (watches and FLUSH; VOLLEY, FERVOR, RECLAIMER pay), GHOST (SHADOW,
+  LEAD STORM pin; KILL BOX, BREAKER pay), HAMMER AND ANVIL (watches and FLUSH; VOLLEY, FERVOR, RECLAIMER pay; FERVOR, GUARDIAN, SENTINEL and REFLEXES count for the reaction itself and never for an aimed shot after it, `SIGHTLINE_REACTLASTS=1`), GHOST (SHADOW,
   PHANTOM, SUPPRESSOR and VANISH, FIRST STRIKE on one soldier). An offer card says WORKS WITH what the squad owns; talents, doctrines and the
   shop's gear seat lean towards a partner (`SIGHTLINE_LEAD=0` = off) and a doctrine of this set is only offered to a squad that has
   one. `SIGHTLINE_UPOFF=IRD,TRC,PYE,RLY,LDS,VNS,WLD,PKH,KBX,VLY` = all off. Test `SIGHTLINE_SYNERGYTEST`, pictures

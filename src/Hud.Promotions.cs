@@ -33,6 +33,7 @@ public static partial class Hud
         if (p.CardsH.scale != Cfg.UiScale) p.CardsH = (Cfg.UiScale, 140);
         foreach (var c in p.All) foreach (var id in c.Cards)
             p.CardsH.h = Math.Max(p.CardsH.h, c.Spec != null ? SpecCardNeeds(Upgrades.Of(id), p.Seen.Squad[c.Who]) : PerkCardNeeds((Perk)(id - UpIds.PerkBase), null, null, PromoPerkW, true));
+        foreach (var id in p.Elsewhere) p.CardsH.h = Math.Max(p.CardsH.h, PerkCardNeeds((Perk)(id - UpIds.PerkBase), null, null, PromoPerkW, true));
         return p.CardsH.h = Math.Min(p.CardsH.h, PromoCardH);
     }
     /// Between the choices and the cards: a word about this choice, or who the bonus perk is for.

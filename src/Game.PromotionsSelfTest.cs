@@ -153,6 +153,13 @@ public partial class Game
                 Open(what); p = g.Promo; for (int f = 0; f < 30; f++) Frame(); float at = Hud.PromoGoBtn.Y, tall = Hud.PromoCards[0].Height;
                 foreach (var key in p.All.Select(c => c.Key).ToList()) { p.Show(p.All.Find(c => c.Key == key)); Frame(); Must(Hud.PromoGoBtn.Y == at && Hud.PromoCards[0].Height == tall, $"I:{what}: the frame moves at {key}"); foreach (var id in p.Now.Spec != null ? p.Now.Cards : Array.Empty<UpId>()) Must(Hud.SpecCardNeeds(Upgrades.Of(id), p.Soldier) <= tall, $"I:{id} does not fit"); }
             }
+            int moved = 0;
+            for (int seed = 1; seed <= 12; seed++)
+            {
+                Open("mixed", seed); p = g.Promo; p.Show(p.All.Find(c => c.Bonus)); for (int f = 0; f < 30; f++) Frame(); float at = Hud.PromoWhoBtns[0].r.Y;
+                foreach (int who in p.CanHave.ToList()) { if (p.Give(who)) moved++; Frame(); Must(Hud.PromoWhoBtns[0].r.Y == at, $"I:seed {seed}: GIVE IT TO jumps {Hud.PromoWhoBtns[0].r.Y - at} px with {p.Soldier.Name}"); }
+            }
+            Must(moved > 20, $"I:vacuous, given {moved} times");
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally { Inp.Feed = feed0; Hud.MousePin = pin0; SaveGame.RestoreForSelfTest(ss); SaveGame.RestoreForSelfTest(sm); SaveGame.InvalidateExistsCachePublic(); Combat.EndMission(null); }

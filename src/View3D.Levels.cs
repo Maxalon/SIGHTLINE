@@ -56,6 +56,7 @@ public static partial class View3D
     public static float TopOf(Grid g, int x, int y) => Alt(g.LevelAt(x, y));
     /// For the self-test: how high somebody on the tile stands.
     public static float StandAt(Grid g, int x, int y) => StandY(g, Atlas.X(x) + 0.5f, y + 0.5f, g.FloorAt(x));
+    public static Vector3 Foot(Grid g, int x, int y) => TileWorld(x, y, GroundY(g, x, y));
     static float GroundY(Grid g, int x, int y) => Alt(KnownH(g, x, y) + (KnownRamp(g, x, y) ? 0.5f : 0f));
 
     /// A quad laid on a tile's surface.

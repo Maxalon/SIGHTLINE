@@ -283,6 +283,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PATROLAPART") == "0") Game.PatrolApart = false;    // patrols walk in the order of the list, through a mate who has just stopped (Game.Patrol.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BLOWFIRST") == "0") Game.BlowFirst = false;        // a pod startled from hiding runs before the blow lands (Game.BlowFirst.cs)
         Game.BotAmbushFrag = Environment.GetEnvironmentVariable("SIGHTLINE_BOTFRAG") == "1";
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_REACTLASTS") == "1") Upgrades.ReactLasts = true;       // an aimed shot after a reaction counts as one
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WATCHWAKES") == "0") Game.WatchWakes = false;    // a watch that shoots at a sleeping pod does not wake it (Game.OnUnitEnteredTile)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_NEST") == "0") Unit.NestStays = false;           // a SENTRY creeps a tile an action
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
@@ -422,9 +423,11 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCALM") == "0") Game.MarchCalm = false;
         // SIGHTLINE_MARCHPART=0: one soldier without a safe way, or under a strike, refuses the march of all. SIGHTLINE_MARCHLANDING=0: over several floors the foremost
         // runs on two floors ahead of the others. SIGHTLINE_MARCHLEAVES=0: MARCH ON may walk the others into the way of the one who has a task in reach.
+        // SIGHTLINE_MARCHATONCE=0: who stands in the way of the march is named only when nobody can take another step.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPART") == "0") Game.MarchPart = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLANDING") == "0") Game.MarchLanding = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEAVES") == "0") Game.MarchLeaves = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHATONCE") == "0") Game.MarchAtOnce = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)

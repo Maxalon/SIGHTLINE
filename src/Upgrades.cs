@@ -384,6 +384,8 @@ public static class Upgrades
     public static int One(UpId id, Stat s, Unit u) => Amount(id, s, Scope.Self, u, default);
 
     // ---- numbers ----
+    /// SIGHTLINE_REACTLASTS=1: whoever has fired a reaction in the squad's own turn and gets an action back shoots their aimed shots as reactions too, FERVOR's crit included.
+    public static bool ReactLasts;
     static bool Met(Cond c, Unit self, in ShotCtx x) => c switch
     {
         Cond.Always => true,
@@ -391,7 +393,7 @@ public static class Upgrades
         Cond.Long => x.Dist >= Unit.LongRange,
         Cond.HighGround => x.HighGround,
         Cond.Flanking => x.Flanked,
-        Cond.Reaction => self.ReactedThisTurn,       // set by Game just before the reaction resolves
+        Cond.Reaction => self.Reacting || ReactLasts && self.ReactedThisTurn,       // up while Game works out the reaction
         Cond.Unmoved => !self.MovedThisTurn,
         Cond.SelfSturdy => self.MaxHp > 0 && self.Hp * 2 >= self.MaxHp,
         Cond.TargetHurt => x.D is { MaxHp: > 0 } t && t.Hp * 2 < t.MaxHp,

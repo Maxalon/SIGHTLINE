@@ -171,9 +171,9 @@ public partial class Game
         }
         if (best == null) return;
         _volleys++;
-        best.ReactedThisTurn = true;       // what adds to a reaction adds to this one
+        best.Reacting = true;       // what adds to a reaction adds to this one
         var res = Combat.Resolve(Grid, best, d);
-        best.ReactedThisTurn = false;
+        best.Reacting = false;
         _anims.Insert(Math.Min(1, _anims.Count), new ShotAnim(best, d, res, reaction: true) { Volley = true });
         Stats.RecordProc("VLY");
     }
