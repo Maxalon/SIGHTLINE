@@ -81,7 +81,7 @@ Board 28x20, footprint 16x11 plus a row of balconies: about 175 tiles a floor. A
 | ATRIUM | a ring round a hole with a rail: you shoot down into the floor below, and are shot at from there |
 | BROKEN FLOOR | a hole without a rail: jump or shove somebody down; a narrow way round |
 | PLANT | rows of high machines and barrels: lanes and blind corners |
-| VAULT | always under the roof: a strongroom with two doors and a corridor round it |
+| VAULT | under the roof: a strongroom with two doors and a corridor round it. One of four since section 21 |
 | ROOF | always the top: open sky, little cover, the landing pad |
 
 In act 2: 4 or 5 floors in missions 3 to 5, 5 or 6 in missions 6 to 9.
@@ -509,7 +509,8 @@ with half of them dead and nobody in sight, 15 at most.
 - Half of the force dead and nobody in sight for 4 turns: those left walk the building, their own floor, down to the ground, up to the roof, and again.
   They walk as a patrol does. They do not know where the squad is, and they fight, search and lose you by the ordinary rules.
 - The target of a DECAPITATE and its pod hold their floor. A turret cannot walk. Those are only heard.
-- The banner says THE LAST ONES COME LOOKING, or YOU HEAR THE LAST ONES when nobody can walk, and names the floors. The section marks them HEARD. No tile is given away.
+- While they only come down to floor 1 the banner says THEY SEARCH THE UPPER FLOORS (it said THEY COME LOOKING FOR YOU, and a squad on the ground floor waited for nobody).
+- Then it says THE LAST ONES COME LOOKING, or YOU HEAR THE LAST ONES when nobody can walk, and names the floors. The section marks them HEARD. No tile is given away.
 - Nothing ends the mission and nobody is removed. `SIGHTLINE_LASTLOOK=0` switches it off. `SIGHTLINE_LASTPOD=1` starts a mission with only one pod left, to try it by hand.
 
 It speaks up in just over half of those missions. Waits of 8 turns fell from 19% to 2 to 4%, and a kill mission at heat 0 from 11.1 to 9.9 turns, at heat 4 from 12.7 to 11.2.
@@ -998,3 +999,19 @@ to the squad, and the last one adds to it: 34 and 46%. Tried: the guards under t
 
 No single plan stands out (missions won 85 to 89% each at heat 4, the LOBBY before 89; PILLAR HALL is the lowest). The drop at heat 4 was measured again on fresh slots
 (730000 and 740000, 640 pairs, after the mid-boss and MASTER changes): 43.0 to 41.6%, -1.4 +-4.8. Not confirmed, so nothing was given back.
+
+## 21. Four rooms under the roof, and act 2 played by hand (2026-12-30)
+
+Missions 1 to 7 of one natural campaign at heat 2, through the window, scan layer and post-FX on, by hand. All won.
+
+**"Every tower ends on the same floor": true.** Whatever the task, a building of four floors and more had the VAULT under its roof: missions 4, 5, 6 and 7 in a row, and there the last fight is. Now there are four rooms, and a campaign goes through them in an order of its own (`Mission.VaultOf`): never the same in two buildings running, a second try gets the next one.
+
+| under the roof | what it asks |
+|---|---|
+| VAULT | a strongroom in the middle, two doors, a corridor round it |
+| ARCHIVE | the room on one side behind stacks, and a guard room at its back |
+| CONTROL ROOM | glass all round: seen from every side, and seeing it |
+| CELL BLOCK | three rooms in a row across the house, into the middle one through the others |
+
+`Run.MapRule` 4: older campaigns keep their buildings, `SIGHTLINE_VAULTS=0` starts new ones by rule 3. The map, the tasks, the hostiles and the finale are as they were.
+MAPCHOICETEST counts neighbours with the same room (0), TOWERTEST builds all four.

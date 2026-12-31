@@ -106,10 +106,10 @@ public partial class Game
         && !Enemies.Any(e => e.Active && Spotted(e) && Grid.HasLineOfSight(e.X, e.Y, u.X, u.Y)));
     public bool MarchNoteBad => _noteBad || EndTurnArmed;
     Unit _noteFoe, _noteGun, _noteBy, _noteOf;              // the last: whom the note on show speaks of
-    /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), and auto-cam shows them, until something
+    /// The hostile it stopped for: an arrow at the edge points at them (`DrawBeacons`), until something
     /// is done or somebody else is chosen.
     public Unit MarchFoe => Noted && NoteNow != null && _noteBad && _orders.Count == 0 && Selected == _noteBy && (_noteFoe ?? _noteGun) is { Alive: true } e && Vision.Shows(e) ? e : null;
-    void Note(string s, bool bad) { _marchNote = s; _notePicks = _picks; _glimpse = _contact = _cameAt = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
+    void Note(string s, bool bad) { _marchNote = s; _notePicks = _picks; _noteLook = NoteLook; _glimpse = _contact = _cameAt = null; _noteOf = null; _noteBad = bad; _noteActs = -1; _noteTurn = Phase == Phase.EnemyTurn ? _turnCount + 1 : _turnCount; }
 
     // ══════════════════ what is known ══════════════════
     /// Every way up of a tower carries its arrow from the first turn, scanned or not.
@@ -580,12 +580,15 @@ public partial class Game
     {
         if (_plan == null || (x, y) != (HoverX, HoverY)) return null;
         string who = _plan.Squad ? "SQUAD: " : "", what = _plan.ClimbTo >= 0 ? $"CLIMB TO {View3D.FloorName(_plan.ClimbTo)}" : (Grid.FloorAt(x) > 0 ? View3D.FloorName(Grid.FloorAt(x)) + "  " : "") + "MARCH";
-        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {_plan.Turns}{(IntoTheDark(_plan) ? "+" : "")} {(_plan.Turns == 1 ? "TURN" : "TURNS")}{(_plan.Squad ? StayWord : "")}{(_plan.But == null ? "" : ", " + _plan.But)}";
+        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {(ThisTurn(_plan) ? "THIS TURN" : $"{_plan.Turns}{(IntoTheDark(_plan) ? "+" : "")} {(_plan.Turns == 1 ? "TURN" : "TURNS")}")}{(_plan.Squad ? StayWord : "")}{(_plan.But == null ? "" : ", " + _plan.But)}";
     }
 
     /// The turns are reckoned from the way alone. Where it leads onto ground nobody has scanned the squad goes slower, and waits for each other at a stair: that many, or more.
     static bool IntoTheDark(MarchPlan p) => Vision.Enabled && p.Legs.Any(l => l.Path.Any(t => Vision.At(t.x, t.y) == Vision.Unseen));
 
+    /// SIGHTLINE_CLIMBNOW=0: a soldier sent up a stair or a ladder waits for MARCH ON, even where they can be up there this turn.
+    public static bool ClimbNow = true;
+    bool ThisTurn(MarchPlan p) => ClimbNow && !p.Squad && p.ClimbTo >= 0 && p.But == null && p.Turns == 1 && p.Legs[0] is { U: { CanAct: true } u, Slot: var to } && u == Selected && MoveCost != null && MoveCost[to.x, to.y] is > 0 and var c && (c <= u.MoveBudget || u.ActionsLeft >= 2);
     /// A click on the board. True: it was about a march.
     bool MarchClick(int x, int y)
     {
@@ -597,6 +600,8 @@ public partial class Game
         }
         if (Inp.GetTime() < _noShotUntil) { _noShotUntil = 0; return true; }
         if (p.No != null) { Note("NO MARCH: " + p.No, true); return true; }
+        // a click on the arrow of a way up is no slip: whoever can be up there with what they have left goes now, and the turn goes on
+        if (ThisTurn(p)) { _orders.Remove(p.Legs[0].U); _marchNote = null; IssueMove(p.Legs[0].Slot.x, p.Legs[0].Slot.y); return true; }
         _aside = null; _asideOrder = null;
         if (!p.Squad) _orders.Remove(p.Legs[0].U); else foreach (var u in _orders.Keys.Where(u => !StaysPut(u) || _orders[u].Squad).ToList()) _orders.Remove(u);
         foreach (var l in p.Legs) _orders[l.U] = new MarchOrder { Goal = goal, Slot = l.Slot, Via = via, Squad = p.Squad, Acts = l.U.ActionsLeft };

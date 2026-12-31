@@ -48,6 +48,24 @@ public partial class Game
                     if (bad > 0) fails.Add($"{at}: on floor {f} a panel lies over {bad} of its places");
                 }
                 Put(squad[0], house.Floors.ElementAt(1).Tiles.ElementAt(4)); Run(200); View3D.FrameOnSquad(gr, g.Players); View3D.Zoom += 0.3f; Run(5); var hand = (View3D.Zoom, View3D.Pan); Put(last, (12, 17)); Run(200); Put(last, house.Floors.ElementAt(1).Tiles.ElementAt(20)); Run(200); if (View3D.Zoom != hand.Zoom) fails.Add($"{at}: the zoom was taken from the player");
+                // auto-cam has nothing to do where the whole floor is on the picture, and whoever stopped a march has the picture, and its floor, for a moment only
+                g._autoCamManual = false; int slid = 0, places = 0;
+                foreach (int home in new[] { 0, 1 })
+                {
+                    var spots = house.Floors.ElementAt(home).Tiles.OrderBy(t => t.x + t.y).ToList(); for (int i = 0; i < squad.Count - 1; i++) Put(squad[i], spots[i * 9 + 4]);
+                    for (int x = 1; x < Mission.TowerBoardW; x += 3) for (int y = 1; y < Mission.TowerBoardH; y += 3)
+                    {
+                        if (gr.Up[x, y] > 0) continue; Put(last, (x, y)); var by = new (float, Vector2)[2]; places++;
+                        for (int i = 0; i < 2; i++) { Display.AutoCam = i == 1; View3D.ForgetClear(); View3D.FrameOnSquad(gr, g.Players); g.SelectUnit(squad[0]); Run(100); g.SelectUnit(last); Run(150); by[i] = (View3D.Zoom, View3D.Pan); }
+                        if (by[0] != by[1]) slid++;
+                    }
+                }
+                if (slid > 0 || places < 20) fails.Add($"{at}: with one of them in hand auto-cam drags the whole floor off, {slid} of {places} places");
+                Put(squad[0], house.Floors.ElementAt(1).Tiles.ElementAt(4)); Put(last, house.Floors.ElementAt(1).Tiles.ElementAt(20)); View3D.FrameOnSquad(gr, g.Players);
+                Display.AutoCam = true; g.SelectUnit(squad[0]);
+                var foe = g.Enemies[0]; (foe.Alive, foe.Hp) = (true, foe.MaxHp); Put(foe, house.Floors.ElementAt(2).Tiles.ElementAt(20)); g.BannerTimer = 0f; g._orders.Clear(); g.Note("NEW CONTACT", true); (g._noteFoe, g._noteBy) = (foe, g.Selected); Run(30);
+                if (g.MarchFoe != foe) fails.Add($"{at}: stage, no contact"); if (View3D.Floor != 2) fails.Add($"{at}: the march stopped for one on floor 2, and the picture is on {View3D.Floor}"); Run(200); if (View3D.Floor != 1 || g.MarchFoe != foe) fails.Add($"{at}: the picture stays on floor {View3D.Floor} with the contact, the soldier in hand is on 1");
+                foe.Alive = false; Display.AutoCam = false;
             }
             detail.Append($"a tower's frame: {walks} places in the street, a tile {least:0.0} px inside; "); if (walks < 30) fails.Add($"(M) vacuous: {walks} places");
         }

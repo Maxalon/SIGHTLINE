@@ -63,11 +63,12 @@ public partial class Game
                 Storeys.Tower = 0; Storeys.Act2 = false; tick = System.Diagnostics.Stopwatch.GetTimestamp(); var flat = StageBoard(seed * 100 + m + floors * 5000, m, obj, seed % 3 * 4); flatMs += System.Diagnostics.Stopwatch.GetElapsedTime(tick).TotalMilliseconds; Storeys.Act2 = true;
                 if (flat.Enemies.Count + flat.HeldBack != g.Enemies.Count + g.HeldBack) Fail($"{at}: {g.Enemies.Count + g.HeldBack} hostiles in the tower, {flat.Enemies.Count + flat.HeldBack} without one");
                 Storeys.Tower = floors; g = StageBoard(seed * 100 + m + floors * 5000, m, obj, seed % 3 * 4);      // the flat board took the atlas with it
+                foreach (var q in all.SelectMany(f => f.Tiles)) if (g.Grid.WayAt(q.x, q.y) == WayUp.None && MathF.Abs(View3D.TopOf(g.Grid, q.x, q.y) - View3D.StandAt(g.Grid, q.x, q.y)) > 0.01f) { Fail($"{at}: the props on ({q.x},{q.y}) are drawn {View3D.TopOf(g.Grid, q.x, q.y):0.0} high, whoever stands there at {View3D.StandAt(g.Grid, q.x, q.y):0.0}"); break; }
                 if (seed < 5) TowerRules(g, at, Fail, ref sees, ref falls);
                 if (seed == 0) TowerPicture(g, at, Fail);
             }
             string climb = TowerClimb(Fail);
-            if (decks.Count != (Run.NewMapRule > 1 ? 8 + Mission.GroundNames.Length - 1 : 8)) Fail($"only {decks.Count} different floors are ever built");
+            if (decks.Count != 8 + (Run.NewMapRule > 1 ? Mission.GroundNames.Length - 1 : 0) + (Run.NewMapRule > 3 ? Mission.VaultPlans - 1 : 0)) Fail($"only {decks.Count} different floors are ever built");
             if (sees == 0) Fail("vacuous: nobody ever sees somebody on another floor"); if (falls == 0) Fail("vacuous: no edge to fall two floors from");
             if (feet == 0 || lined == 0) Fail($"vacuous: {feet} ladder feet, {lined} towers where two holes line up");
             if (held.Count < 5) Fail($"hostiles are only ever on {held.Count} floors");

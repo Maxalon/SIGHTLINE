@@ -176,6 +176,8 @@ public static partial class View3D
     }
     /// The picture is on its way from one frame to the next: nothing else moves it.
     static bool Framing => _frameTo != null;
+    /// The picture is still the one that holds the whole floor.
+    public static bool TowerFramed => _framed && Atlas.Tall;
 
     // ── what is above the cut ──
     /// The floors over the one in view: the next one as a frame with its walls and holes, the rest as plain storeys,
