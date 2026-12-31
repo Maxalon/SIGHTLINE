@@ -56,7 +56,8 @@ public partial class Game
                     for (int i = 0; i < 3; i++) { var t = Free(3, 7); Man(Team.Player, t.x, t.y, 9); }
                     var f = Free(9, 16); var e = Man(Team.Enemy, f.x, f.y); e.Grenades = 1; g.RefreshCombatRoster(); Combat.AllUnits = new Both(g);
                     var said = g.Players.Where(p => { g._threatSig = n * 10 + g.Players.IndexOf(p) + 1; return g.ClumpWord(p, p.X, p.Y) != null; }).ToList(); if (said.Count > 0) warned++;
-                    var plan = Ai.Plan(g, e, null); if (!plan.Grenade) { if (said.Count > 0) idle++; continue; }
+                    // a plan that walks with both actions has none left to throw with (Game.cs asks for one)
+                    var plan = Ai.Plan(g, e, null); if (!plan.Grenade || plan.MoveActions >= e.ActionsLeft) { if (said.Count > 0) idle++; continue; }
                     var hit = g.Players.Where(p => g.Grid.Near(plan.GrenX, plan.GrenY, p.X, p.Y, GrenadeAnim.Radius)).ToList(); if (hit.Count < 2) continue;
                     threw++; Must(hit.All(said.Contains), $"A: board {n}: a frag at {hit.Count} together and no word of it");
                 }

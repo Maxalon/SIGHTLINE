@@ -242,6 +242,8 @@ public class MissionNode
     // deterministically in GenerateMap (depth-scaled), so it round-trips on load (the map is
     // regenerated from MapSeed) -- NOT a persisted field.
     public int Intel;
+    /// Of that, what its task adds or takes (Run.MapRule 5). Null on an older map, where PITCHED adds Run.PitchedPremium.
+    public int? TaskPay;
 }
 
 /// One rung of the Heat / Ascension ladder (Hades' Pact of Punishment / StS Ascension).
@@ -1134,7 +1136,7 @@ public partial class Run
 
     /// Intel paid for clearing a node (the routing economy). Base is the depth term (DepthBase +
     /// 4*mission, see the redistribution note above);
-    /// SUPPLY discounts, ELITE pays the top premium, and a PITCHED fight adds the class price.
+    /// SUPPLY discounts, ELITE pays the top premium, and a PITCHED fight adds the class price: on a map of MapRule 5 the price of its task instead (TaskPays).
     /// START and BOSS keep the bare base: neither is a branch choice, so neither is an economy
     /// decision (there is nothing to trade against them).
     public static int NodeIntel(MissionNode node)
@@ -1147,7 +1149,7 @@ public partial class Run
             NodeKind.Elite  => ElitePremium,
             _               => 0,
         };
-        int cls = node.Card != null ? ClassPremium(node.Kind, node.Card.Objective) : 0;
+        int cls = node.TaskPay ?? (node.Card != null ? ClassPremium(node.Kind, node.Card.Objective) : 0);
         return baseIntel + kindMod + cls;
     }
 

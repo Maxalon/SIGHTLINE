@@ -462,6 +462,11 @@ seeds (mix of WIN/LOSE, no exceptions):
   and in both classes: **ELITE > COMBAT > SUPPLY**. The SUPPLY heal is now applied INSIDE
   `Run.DebriefSurvivors(fullHeal: true)`, after the fresh-wound gauge — before this wave the heal ran
   first and no soldier who finished a SUPPLY clear on their feet could ever be wounded by it.
+  **New campaigns (`Run.MapRule` 5) pay by the task instead of PITCHED +8**, in SUPPLY, BATTLE and ELITE alike:
+  DECAPITATE −6 · ELIMINATE and SABOTAGE −2 · HACK, STEAL and DEFEND +3 (DEFEND in act 2: −2) · RESCUE +7
+  (`Run.TaskCost`, `Run.TaskPays`: what a task costs in dead and turns). Two ways on from one node that are of a kind are dealt
+  tasks of different pay. The card says both: `Standard force   +31 intel  (+7 RESCUE: riskiest, longest)`. ELITE stays above every
+  BATTLE; SUPPLY is below a BATTLE of the same task. Campaigns begun earlier keep their map and pay. `SIGHTLINE_TASKPAY=0`; MAPCHOICETEST.
   Gate `SIGHTLINE_FORKTEST`; rationale `docs/DESIGN.md` §5.3; measured round
   `docs/measurements/fork-pays/`.
 - **Honest node hovers (`Hud.NodeHoverCard` / `NodeHoverLines`):** every string the campaign fork says
@@ -732,6 +737,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   `SIGHTLINE_OBJ=steal` forces it anywhere.
 - **The way out is held (STEAL and HACK, missions 4 to 9, big boards):** one of the groups waits round the EVAC, no noise and no call
   draws it off, and the squad lands nearer to the task. Nobody is added; the briefing says so. `src/Game.WayOut.cs`; `SIGHTLINE_WAYHELD=0`.
+  Not in a SABOTAGE. Where one is fought (machines, groups, deaths, charges): the `KSAB` line of `SIGHTLINE_KILLTELE=1 SIGHTLINE_AITELE=1`, `src/Game.SabTelemetry.cs`.
   In a tower half of the group at the task waits at the pad on the roof, or the group that is up there anyway; a fight a floor below does not
   fetch them. `SIGHTLINE_WAYTOWER=0`; TOWER.md §22.
 - **The hologram + the scan layer (P70):** the board is drawn as a LiDAR reconstruction:

@@ -6058,7 +6058,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Cfg.Text(lc, new Vector2((int)tx + 24, row), 12, 1f, ObjClassColor(c.Objective));
                 row += 16;
             }
-            Cfg.Text(l2, new Vector2((int)tx + 10, row), 12, 1f, Pal.TxtDim);
+            Cfg.Text(l2, new Vector2((int)tx + 10, row), 12, 1f, Pal.Txt);
             if (l3 != null) Cfg.Text(l3, new Vector2((int)tx + 10, row + 16), 12, 1f, Pal.Accent);
             if (hov.Else != null) { row += 16; Cfg.Text(hov.Else, new Vector2((int)tx + 10, row + 16), 12, 1f, Pal.Accent); }
             int hintY = l3 != null ? row + 32 : row + 16;
@@ -6097,7 +6097,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static string BossNodeLine(Run run, MissionNode n) => n.Kind != NodeKind.Boss ? null
         : $"{Run.FinaleBossName(n.Faction).ToUpperInvariant()}: {Run.FinaleKitClause(n.Faction)}" + (Game.FinaleWarded ? ". Warded: two relays have to be cut before anything hurts it" : "");
 
-    /// Pure. `run` is only asked for its act and its seed: whether the mission is a tower.
+    /// What a task of each Run.TaskCost step is like beside the others: soldiers lost and turns, as SIGHTLINE_FORKTELE counted it.
+    public static readonly string[] TaskCosts = { "safest, shortest", "safe, short", "riskier, longer", "riskiest, longest" };
+
+    /// Pure. `run` is only asked for its act, its seed and its MapRule: whether the mission is a tower, and what a battle pays.
     public static NodeHover NodeHoverCard(MissionNode n, Run run = null)
     {
         if (n.Kind == NodeKind.Event)
@@ -6109,7 +6112,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             {
                 Title   = "EVENT  -  UNKNOWN SIGNAL",
                 Class   = null,
-                Body    = $"No fight - so no clear intel  (a battle here pays +{fightPays})",
+                Body    = run is { MapRule: > 4 } && Run.ForkPricesOn ? $"No fight - so no clear intel  (a battle here pays +{fightPays + Run.TaskPays[0]} to +{fightPays + Run.TaskPays[^1]})"
+                                : $"No fight - so no clear intel  (a battle here pays +{fightPays})",
                 Reward  = "+ Rewards come from the choice you make",
                 Hint    = "NO CONTACT - A SITUATION, NOT A BATTLE",
                 IsEvent = true,
@@ -6118,13 +6122,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var c = n.Card;
         int prem = Run.ClassPremium(n.Kind, c.Objective);
         string force = c.EnemyDelta > 0 ? "Heavy resistance" : (c.EnemyDelta < 0 ? "Light resistance" : "Standard force");
+        string task = ObjName(Game.PlaysAs(c.Objective, n.Mission, run));
         return new NodeHover
         {
-            Title   = $"{c.ModName}  -  {ObjName(Game.PlaysAs(c.Objective, n.Mission, run))}",
+            Title   = $"{c.ModName}  -  {task}",
             // C3: the CLASS is the headline property of a node, so it sits directly under the
             // name — above resistance, payout and reward.
             Class   = ObjClassLine(c.Objective, Game.ClearingEnds(c.Objective, n.Mission)),
-            Body    = prem > 0 ? $"{force}   +{n.Intel} intel  (+{prem} PITCHED)"
+            // Run.MapRule 5: the pay goes by what the task costs, so the card says both
+            Body    = Run.CostStep(n) is >= 0 and var step ? $"{force}   +{n.Intel} intel  ({n.TaskPay:+0;-0} {task}: {TaskCosts[step]})"
+                    : prem > 0 ? $"{force}   +{n.Intel} intel  (+{prem} PITCHED)"
                                : $"{force}   +{n.Intel} intel",
             Reward  = c.Reward == RewardKind.None ? null : c.Reward == RewardKind.Heal && Run.SupplyGift ? "+ After the win: full squad heal (a wound stays)" : "+ " + c.RewardText,
             Else    = c.Reward == RewardKind.Heal && Run.SupplyGift ? "  If nobody needs it: a free re-roll in the shop" : null,

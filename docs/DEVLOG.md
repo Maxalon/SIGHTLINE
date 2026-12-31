@@ -22817,3 +22817,39 @@ By hand: a HACK (mission 7) with six turns of way out and a choice in most of th
 Left: not every roof is held (about six in ten in missions 4 to 6, three in four in 7 to 9); answer groups never divide; the climb between lobby and task is as empty as before; the holders' hover card and tag have not been seen in play, and no test looks at the tag.
 
 **A false alarm of the monkey, mended:** "a save loads as something else" when a session ended in the frame of a won mission. `Game.SettleForQuit` opens the barracks after the monkey's last look, so it held the save against the visit before. Seed 6443.2 is clean now.
+
+## A MISSION PAYS WHAT ITS TASK COSTS (2026-12-31)
+
+Counted over 960 campaigns with a random route (heat 0 and 4, missions 2 to 9): what a won mission costs, dead and turns, act 1 | act 2.
+DECAPITATE 0.11, 3.4 | 0.14, 6.8. ELIMINATE 0.16, 4.7 | 0.13, 7.3. SABOTAGE 0.19, 5.1 | none. DEFEND 0.28, 7.6 | 0.22, 7.6. HACK 0.33, 6.1 | 0.61, 9.9. STEAL 0.36, 7.7 | 0.60, 10.2. RESCUE 0.99, 9.0 | 1.22, 11.4.
+So PITCHED +8 paid most for the least.
+
+**`Run.MapRule` 5, for campaigns begun from now on:** DECAPITATE -6, ELIMINATE and SABOTAGE -2, HACK, STEAL and DEFEND +3 (DEFEND in act 2: -2), RESCUE +7, in SUPPLY, BATTLE and ELITE alike, in place of PITCHED +8.
+Two ways on from one node that are of a kind are dealt tasks of different pay. The card says it in one row: `+31 intel  (+7 RESCUE: riskiest, longest)`. Older campaigns keep map and pay (750 seeds, both acts, rules 0 to 4, identical).
+`SIGHTLINE_TASKPAY=0`; MAPCHOICETEST, FORKTEST, SAVETEST.
+
+| bar, written first; paired | before | after | |
+|---|---|---|---|
+| no real choice in the three kinds, act 1 / act 2 | 91-94% / 87-100% | 0.4% / 2.5% | half or more |
+| no real choice, all forks between fights, act 1 / act 2 | 42-50% / 48% | 13-20% / 14-21% | must not rise |
+| same kind, class and pay, act 1 / act 2 | 19.0 / 18.3% | 0.2 / 0.6% | 5% at most |
+| focus heat 0, n 900 | 77.3 | 78.0 | +0.7 [-1.8, 3.1] |
+| focus heat 4, n 900 | 47.1 | 46.9 | -0.2 [-3.5, 3.0] |
+| greedy RECRUIT, n 1200 | 27.9 | 27.6 | -0.3 [-3.2, 2.6] |
+| focus act 2, heat 0, n 240 | 79.6 | 80.0 | +0.4 [-4.4, 5.3] |
+| focus act 2, heat 4, pooled n 840 | | | -0.4 [-3.8, 3.1] |
+
+"No real choice": no other option pays 3 more, costs 0.05 dead fewer or takes half a turn less. Pay was set by the measured cost, so part of that result is built in. Act 2 at heat 4 came out at -4.6 [-10.4, 1.2] first (n 240); a fresh n 600,
+fixed beforehand to pass alone, gave +1.3. Campaign intel moved by 2% at most. Win rates were measured before the roof was held.
+**Not proven that a person chooses otherwise, nor that the cheap tasks are cheap for a beginner:** the costs are the bots'. Between different kinds one option is still best in pay, dead and turns in 18 to 28% (ELITE's perk and SUPPLY's heal left out).
+"ELITE > BATTLE > SUPPLY" holds for the same task only now; ELITE is still above every BATTLE. TOLDTEST asked for a frag the hostile had no action left to throw; the test is mended, the game is as it was.
+
+## SABOTAGE: DIAGNOSED, A RULE TRIED AND LEFT OUT (2026-12-31)
+
+Won missions 4 to 9, heat 0: the charges are never all set in 88% (newcomer) and 70% (focus). 4.3 hostiles on average, a third of the boards one group of three; the first charge falls in turn 2.1 and the mission lasts 4.8 turns.
+The walk is 20, 28 and 37 tiles to the near, middle and far machine. A set charge does one thing: it is a bell, which calls everybody into the squad's overwatch.
+`KSAB` prints it (`SIGHTLINE_KILLTELE=1 SIGHTLINE_AITELE=1`, `src/Game.SabTelemetry.cs`).
+
+**Tried:** two of three charges open the way out, a group waits at the EVAC, a charge shocks every hostile within 6 tiles. Undone or over at once 69.1 to 20.4%, but quiet turns +0.36 [0.26, 0.46] where +0.30 was the bar, greedy RECRUIT 27.5 to 24.8,
+and fewer charges were set with a hostile within 6 tiles (41 to 19%): whoever waits at the EVAC is missing at the machines. So it is not in the game.
+By hand the shock and its ring were the good part: charge now or shoot first, and whom does it catch. Next to try: the shock and two of three charges, with every group left where it is.

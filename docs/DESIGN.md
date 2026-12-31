@@ -1040,6 +1040,12 @@ all three clauses at once:
 gauge. The ordering `ELITE > COMBAT > SUPPLY` is an invariant at every depth and in both
 classes, not a set of numbers that happen to sort, and `SIGHTLINE_FORKTEST` asserts it.
 
+**Changed for new campaigns (`Run.MapRule` 5, 2026-12-31).** Counted over 960 campaigns, a task to kill is the cheap one now: DECAPITATE and
+ELIMINATE cost the fewest dead and turns, RESCUE by far the most. So PITCHED +8 paid most for the least, and two nodes of a kind, a class and a
+pay (a fork in five) had nothing to weigh. The class price became a price by task (−6, −2, +3, +7) in all three kinds, dealt so that two of a kind
+beside each other pay differently. The ordering above now holds for nodes of the same task; ELITE stays above every BATTLE. The unpriced
+PITCHED SUPPLY below is priced by the same table.
+
 **What this decision costs, stated plainly.**
 
 - **A PITCHED SUPPLY node is harder than a TASKED SUPPLY node and pays the same.** The class

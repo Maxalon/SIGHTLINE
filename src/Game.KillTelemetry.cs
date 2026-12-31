@@ -78,7 +78,7 @@ public partial class Game
     string KtMenLine(string key) => $"\nKSQD {key} men " + string.Join(" ", _ktMen.Select(m => $"{m.Who}:{m.Aim}:{m.Pierce}:{m.Sure}:{m.React}:{m.Blast}:{m.Kills}:{m.Crit}:{m.Line}:{m.Back}:{m.Most}:{m.Stood}:{m.In}:{m.Hot}:{string.Join("/", m.Best)}:{string.Join("/", m.Idle)}"))
         + string.Concat(_ktBoss.GroupBy(b => b.On).Select(g => $"\nKBOSS {key} name {g.Key.Name.Replace(' ', '_')} final {(g.Key.IsBoss ? 1 : 0)} hp {g.Key.MaxHp} dead {(g.Key.Alive ? 0 : 1)} by {string.Join(",", g.Select(b => $"{b.By.U.Name.Replace(' ', '_')}/{b.Hp}/{b.Turn}"))}"));
 
-    void KtBegin() { if (!KtOn) return; KtMenBegin(); _ktTurns.Clear(); _kt.Clear(); _ktOwn = _ktFoe = _ktAimed = _ktReact = _ktN = _ktHit = _ktCrit = _ktLine = _ktAfter = _ktAmb = _ktTurn = 0; _ktOpen = false; KtOpen(); }
+    void KtBegin() { if (!KtOn) return; KtMenBegin(); SaBegin(); _ktTurns.Clear(); _kt.Clear(); _ktOwn = _ktFoe = _ktAimed = _ktReact = _ktN = _ktHit = _ktCrit = _ktLine = _ktAfter = _ktAmb = _ktTurn = 0; _ktOpen = false; KtOpen(); }
     int KtLost() => _kt.Sum(p => Math.Max(0, p.Value.Hp - (p.Key.Alive ? p.Key.Hp : 0)));
     void KtOpen()
     {
@@ -92,7 +92,7 @@ public partial class Game
         if (!KtOn || !_ktOpen) return;
         _ktOpen = false; int lost = KtLost(); _ktOwn += lost;
         int stood = _kt.Where(p => p.Value.Front || !p.Key.Alive || p.Key.Active || p.Key.Hp < p.Value.Hp || Spotted(p.Key)).Sum(p => p.Value.Hp);
-        IdClose(); KtMenOver(stood);
+        IdClose(); SaDead(); KtMenOver(stood);
         if (stood > 0) _ktTurns.Add($"{_ktTurn}:{stood}:{lost}:{_kt.Count(p => !p.Key.Alive)}:{_ktBacks}:{(_ktHid ? 1 : 0)}");
         foreach (var e in _kt.Keys.ToList()) _kt[e] = (e.Alive ? e.Hp : 0, false);
     }
@@ -117,6 +117,6 @@ public partial class Game
     {
         if (!KtOn) return "";
         KtClose();
-        return $"\nKTELE slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)} own {_ktOwn} foe {_ktFoe} turnsown {_ktTurn} aimed {_ktAimed} react {_ktReact} n {_ktN} hit {_ktHit} crit {_ktCrit} line {_ktLine} back {_ktAfter} hid {_ktAmb} turns {(_ktTurns.Count > 0 ? string.Join(",", _ktTurns) : "-")}" + KtMenLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}") + IdLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}", m.Win);
+        return $"\nKTELE slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)} own {_ktOwn} foe {_ktFoe} turnsown {_ktTurn} aimed {_ktAimed} react {_ktReact} n {_ktN} hit {_ktHit} crit {_ktCrit} line {_ktLine} back {_ktAfter} hid {_ktAmb} turns {(_ktTurns.Count > 0 ? string.Join(",", _ktTurns) : "-")}" + KtMenLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}") + IdLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}", m.Win) + SaLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}", m.Win);
     }
 }
