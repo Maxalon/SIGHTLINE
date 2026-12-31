@@ -68,7 +68,7 @@ public partial class Game
     }
     void KtMenBegin()
     {
-        _ktMen.Clear(); _ktBoss.Clear(); Stats.OnAction = KtDid;
+        _ktMen.Clear(); _ktBoss.Clear(); _idTurns.Clear(); _idHead = ""; Stats.OnAction = KtDid;
         foreach (var u in Players.Where(p => p.Alive && !p.IsVip))
         {
             int l = Specialist.Level(u);
@@ -85,13 +85,14 @@ public partial class Game
         if (!KtOn || _ktOpen) return;
         _ktFoe += KtLost(); _kt.Clear(); _ktBack.Clear(); _ktBacks = 0; _ktHid = SquadConcealed; _ktOpen = true; _ktTurn++;
         foreach (var e in Enemies) if (e.Alive) _kt[e] = (e.Hp, Spotted(e));
+        IdOpen();
     }
     void KtClose()
     {
         if (!KtOn || !_ktOpen) return;
         _ktOpen = false; int lost = KtLost(); _ktOwn += lost;
         int stood = _kt.Where(p => p.Value.Front || !p.Key.Alive || p.Key.Active || p.Key.Hp < p.Value.Hp || Spotted(p.Key)).Sum(p => p.Value.Hp);
-        KtMenOver(stood);
+        IdClose(); KtMenOver(stood);
         if (stood > 0) _ktTurns.Add($"{_ktTurn}:{stood}:{lost}:{_kt.Count(p => !p.Key.Alive)}:{_ktBacks}:{(_ktHid ? 1 : 0)}");
         foreach (var e in _kt.Keys.ToList()) _kt[e] = (e.Alive ? e.Hp : 0, false);
     }
@@ -116,6 +117,6 @@ public partial class Game
     {
         if (!KtOn) return "";
         KtClose();
-        return $"\nKTELE slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)} own {_ktOwn} foe {_ktFoe} turnsown {_ktTurn} aimed {_ktAimed} react {_ktReact} n {_ktN} hit {_ktHit} crit {_ktCrit} line {_ktLine} back {_ktAfter} hid {_ktAmb} turns {(_ktTurns.Count > 0 ? string.Join(",", _ktTurns) : "-")}" + KtMenLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}");
+        return $"\nKTELE slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)} own {_ktOwn} foe {_ktFoe} turnsown {_ktTurn} aimed {_ktAimed} react {_ktReact} n {_ktN} hit {_ktHit} crit {_ktCrit} line {_ktLine} back {_ktAfter} hid {_ktAmb} turns {(_ktTurns.Count > 0 ? string.Join(",", _ktTurns) : "-")}" + KtMenLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}") + IdLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}", m.Win);
     }
 }

@@ -270,6 +270,8 @@ public static class Program
         {
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
+        Game.BotClear = Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLEAR") == "1";     // the bot fights whoever is awake first and does the task after
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RALLYWARN") == "0") Game.RallyWarns = false;     // they are told and act in one turn
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PATROLAPART") == "0") Game.PatrolApart = false;    // patrols walk in the order of the list, through a mate who has just stopped (Game.Patrol.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BLOWFIRST") == "0") Game.BlowFirst = false;        // a pod startled from hiding runs before the blow lands (Game.BlowFirst.cs)
@@ -3251,6 +3253,7 @@ public static class Program
             ("SIGHTLINE_STRIKETEST", Game.StrikesSelfTest),
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
+            ("SIGHTLINE_CALLCOMESTEST", Game.CallComesSelfTest),
             ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),
             ("SIGHTLINE_LEASHTEST", Game.LeashSelfTest),
             ("SIGHTLINE_BLOWTEST", Game.BlowSelfTest),
