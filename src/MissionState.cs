@@ -84,7 +84,7 @@ public static class MissionState
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives EndHeads"),
         (typeof(Mission), "lever",
             "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass LonePod "
-            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat FinaleHp OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp Act2Less RosterIdentity Garrisons WayHeld WayWalker WayNear Rooms RoomObjectives"),
+            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat FinaleHp OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp Act2Less RosterIdentity Garrisons WayHeld WayWalker WayNear WayTower Rooms RoomObjectives"),
         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms PendingReserve RoofGuard _stuff _raised"),
         (typeof(Mission), "build telemetry",
             "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped TowersCleared TowersShut"),

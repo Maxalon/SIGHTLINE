@@ -272,6 +272,7 @@ public static class Program
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WAYHELD"), out int wayHeld)) Mission.WayHeld = wayHeld;     // the first mission in which a group waits at the way out; 0: never (src/Mission.Garrison.cs)
+        Mission.WayTower = Environment.GetEnvironmentVariable("SIGHTLINE_WAYTOWER") != "0";     // the same on the roof of a tower (Mission.HoldTheRoof)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WAYWALKER") == "0") Mission.WayWalker = false;     // ... and nobody walks the ground before the task
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WAYNEAR"), out int wayNear)) Mission.WayNear = wayNear;     // ... and the squad lands so many columns nearer to the task
         Game.BotClear = Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLEAR") == "1";     // the bot fights whoever is awake first and does the task after
@@ -3275,6 +3276,7 @@ public static class Program
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
+            ("SIGHTLINE_WAYTOWERTEST", Game.WayTowerSelfTest),
             ("SIGHTLINE_CALLCOMESTEST", Game.CallComesSelfTest),
             ("SIGHTLINE_SMALLBOARDTEST", Game.SmallBoardSelfTest),
             ("SIGHTLINE_LEASHTEST", Game.LeashSelfTest),

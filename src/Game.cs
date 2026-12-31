@@ -870,7 +870,7 @@ public partial class Game
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
-        if (WayOutHeld) BriefLines[^1] += " One of their groups waits at the EVAC.";
+        if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
         if (finale && RelayStage)
@@ -5025,7 +5025,7 @@ public partial class Game
                     if (!s.Alive || s.PodId != podId) continue;
                     foreach (var o in Enemies)
                     {
-                        if (!o.Alive || o.PodId < 0 || o.PodId == podId || o.Alert != AlertLevel.Unaware) continue;
+                        if (!o.Alive || o.PodId < 0 || o.PodId == podId || o.Alert != AlertLevel.Unaware || Atlas.Tall && HoldsTheExit(o)) continue;     // the floor between them, and a post to hold
                         float d = Util.TileDist(s.X, s.Y, o.X, o.Y);
                         if (d <= LinkRange && d < bestDist) { bestDist = d; bestPod = o.PodId; bestMember = o; }
                     }
@@ -5144,7 +5144,7 @@ public partial class Game
         var roused = new HashSet<int>();
         foreach (var e in Enemies)
             if (e.Alive && !e.Active && e.PodId >= 0
-                && Util.TileDist(sx, sy, e.X, e.Y) <= HackNoiseRange) roused.Add(e.PodId);
+                && Util.TileDist(sx, sy, e.X, e.Y) <= HackNoiseRange && !(Atlas.Tall && HoldsTheExit(e))) roused.Add(e.PodId);
         foreach (int pid in roused) ActivatePod(pid);   // wake + the usual 4.2-capped reveal-scatter
     }
 
