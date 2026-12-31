@@ -22962,3 +22962,25 @@ Keys: 1, 2, 3 on the event card; Enter takes the doctrine that is picked.
 | n 200 | 25.0% | 39.5% |
 
 So the reference table is about 12 points lower at that end than for a player who has learnt to avoid events. An event on the way to its mission, instead of in its place, gave the event-taking bot 41.0% (from 29.0): what going round them is worth already. It was not shipped here, for it moves the table: it is the next step, with a new table.
+
+## THE END OF ACT 1, BY HAND (2026-12-31)
+
+Missions 9 and 10 of the hand-played run, with the support shop in it. Both won, nobody lost. One player who knows the rules, one run: nothing here is about balance.
+
+| | turns | quiet | nothing to decide |
+|---|---|---|---|
+| M9 RESCUE | 21 | about 9 | about 6 |
+| finale, WARLORD, open ground | 11 | 2 to 3 | 2 |
+
+**The support shop.** After M8 a real choice: the flight tipped the run towards the harder RESCUE. After M9 half a one, for the fact that decides it is nowhere: **what ground the finale is on**. A tower was guessed, SPARE LOADS bought, one frag of thirteen thrown; it was open ground against WARDENS, and COUNTER-PREP was right.
+SCOUT FLIGHT was barely worth its 20: the marks showed which door to take, but the lone boss they sent the squad after patrols, and its mark was wrong two turns later.
+**The finale is the better mission.** Holding the second cut until the WARLORD was in sight was its best decision. M9 drags: "whoever is left is coming" was followed by three turns of nobody.
+
+**Mended on the way** (a test for each, most of them seen to fail without the fix):
+- Whoever is at a task and blocks the ladder is named at the first MARCH ON ("... IN REACH OF X, WHO IS IN THE WAY OF Y"). In 16 towers it came 2 to 5 turns late three times and never three times. `SIGHTLINE_MARCHATONCE=0`.
+- A captive on another floor has a flag to click. The flag of another floor lets a click through to ground the soldier in hand can go to (`SIGHTLINE_GHOSTCLICK=0`).
+- READY IN n TURNS is no longer hidden by a flag; "held fire" is said only of a hostile the squad has seen; GIVE IT TO stays put; the marks of a flight say the kind.
+- **A reaction bonus counts on the reaction only.** FERVOR, GUARDIAN, SENTINEL and REFLEXES also counted on aimed shots after a reaction in the squad's own turn (58% crit instead of 28%), against their cards. `SIGHTLINE_REACTLASTS=1` is the old rule.
+- After an evacuation the squad keeps its order of cards; it was the order of boarding. No flag: it changes who lands where in the next mission.
+
+**Left:** the finale's ground in shop and map; a flag on one's own floor takes no click (one soldier walked off a roof for it); SURGE does not say that the receiver's gun is empty; SLIPSTREAM armed and swapped for another verb spends its cooldown; a scout mark does not look its age.

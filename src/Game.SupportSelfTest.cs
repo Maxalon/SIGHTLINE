@@ -44,6 +44,7 @@ public partial class Game
                 int now = men.Sum(p => p.Grenades + p.ItemCharge); Is(now == plain + (what == SpareLoads ? more : 0) && more > 0, $"B:support {what}: {plain} uses, now {now}");
                 View3D.TrackSightings(g.Enemies); var dark = g.Enemies.Where(e => e.Alive && !Vision.Shows(e)).ToList(); var marks = View3D.LastSeen();
                 Is(dark.Count > 2 && (what == Scouted ? dark.All(e => marks.Contains((e.X, e.Y))) : marks.Count == 0), $"B:support {what}: {marks.Count} marks for {dark.Count} out of sight");
+                if (what == Scouted) Is(dark.All(e => View3D.ScoutLabels().Contains((e.Cls == "ELITE" ? "BOSS" : Codex.NameFor(e.Cls)).ToUpperInvariant())), "B:the marks do not say the kind");
                 Is(g._run.Support == NoSupport, "B:not spent"); g._run.Mission = 7; g.SetupMission(8); View3D.TrackSightings(g.Enemies); Is(Upgrades.Spare == 0 && (what != Scouted || View3D.LastSeen().Count == 0), $"B:support {what} lasts two missions");
             }
             { var r = new Run(); r.Start(); r.Support = Scouted; var back = SaveGame.FromText(SaveGame.Text(r)); Is(back.Support == Scouted, "B:not in the save"); }

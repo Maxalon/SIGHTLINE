@@ -52,7 +52,7 @@ public static partial class View3D
         if (g.CallTile is { } call) Add(call.x, call.y, "TARGET", "THE LIFT IS HEADING HERE", Pal.VipGold);
         if (g.HoldLive) Add(g.MainSite.Seat.x, g.MainSite.Seat.y, "HOLD", HoldNote(g), Renderer.HoldInk(g));
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", g.CanGrab(g.Selected) ? "NOT YOURS YET: GRAB [H]" : g.WorkerAt(g.LootTile.x, g.LootTile.y) is { } near ? $"{near.Name} CAN GRAB IT" : null, Pal.VipGold);
-        if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: true);
+        if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: !Atlas.Tall || Atlas.Floor(g.Vip.X) == Floor);      // on another floor a flag to click, like a relay
         if (g.HasHvt && g.Hvt.Alive && Vision.Shows(g.Hvt)) Add(g.Hvt.X, g.Hvt.Y, "TARGET", null, Pal.VipGold, arrow: true);
         if (g.CachePresent) Add(g.CacheX, g.CacheY, g.CacheIsSupplies ? "SUPPLIES" : "INTEL", g.CacheIsSupplies ? "STEP ON IT" : $"STEP ON IT  {g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", !g.CacheIsSupplies && g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
         return l;
@@ -136,6 +136,7 @@ public static partial class View3D
         foreach (var f in _flags) if (Raylib.CheckCollisionPointRec(m, f.R)) return (f.X, f.Y);
         return null;
     }
+    public static bool HasFlag(Game g, int x, int y) => Beacons(g).Exists(b => (b.X, b.Y) == (x, y) && !b.ArrowOnly);
     public static void StageFlag(Rectangle? r, int x, int y) { _flags.Clear(); if (r is { } at) _flags.Add((at, x, y)); }
     /// For the self-test: would brackets round somebody here be drawn, or an arrow at the edge?
     public static bool BracketsAt(Vector2 p) => InPlainView(p, BoardView, body: true);
@@ -244,11 +245,13 @@ public static partial class View3D
         {
             mast(r.Y + r.Height);
             if (quiet) return;
-            Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 225));
-            if (away is { } t) { _flags.Add((r, t.x, t.y)); if (Raylib.CheckCollisionPointRec(Hud.Mouse(), r)) Raylib.DrawRectangleLinesEx(r, 1f, ink); }
-            Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2, r.Width, 2), ink);
-            Cfg.Text(label, new Vector2(MathF.Round(r.X + (wd - m.X) * 0.5f), r.Y + 3), fs, 1f, ink);
-            if (note != null) Cfg.Text(note, new Vector2(MathF.Round(r.X + (wd - n.X) * 0.5f), r.Y + 3 + m.Y), 12, 1f, Pal.Txt);
+            // the pointer is on it and means the ground behind it: seen through
+            bool on = away != null && Raylib.CheckCollisionPointRec(Hud.Mouse(), r); float f = on && _live?.FlagYields(Hud.Mouse()) == true ? 0.22f : 1f;
+            Raylib.DrawRectangleRec(r, Fade(Pal.RGBA(7, 11, 16, 225), 225f / 255f * f));
+            if (away is { } t) { _flags.Add((r, t.x, t.y)); if (on && f == 1f) Raylib.DrawRectangleLinesEx(r, 1f, ink); }
+            Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2, r.Width, 2), Fade(ink, f));
+            Cfg.Text(label, new Vector2(MathF.Round(r.X + (wd - m.X) * 0.5f), r.Y + 3), fs, 1f, Fade(ink, f));
+            if (note != null) Cfg.Text(note, new Vector2(MathF.Round(r.X + (wd - n.X) * 0.5f), r.Y + 3 + m.Y), 12, 1f, Fade(Pal.Txt, f));
         } });
     }
 

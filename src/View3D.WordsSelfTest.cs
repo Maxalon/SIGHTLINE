@@ -445,6 +445,19 @@ public static partial class View3D
                     if (WordsDrawn(g).Exists(k => k.T.StartsWith("OVERWATCH")) != on) fails.Add($"(N) {at.X:0},{at.Y:0}: the tag of a soldier {(on ? "on the picture is missing" : "out of the picture is written at its edge")}");
                 }
             }
+            // (P) why a key does nothing is said whatever flag of the mission stands over the soldier: the player asked
+            {
+                int asked = 0, mute = 0; string mute1 = null; float text0 = Cfg.UiScale;
+                foreach (int ui in new[] { 0, 3 }) foreach (float zoom in new[] { 0.6f, 1f, 1.6f })
+                    for (int dy = -1; dy <= 2; dy++) for (int dx = -1; dx <= 1; dx++)
+                    {
+                        var g = Stage(18, 11, zoom, out _); Cfg.UiScale = Display.UiScaleLevels[ui]; foreach (var o in g.Players.Concat(g.Enemies)) o.Alive = false; var u = g.Players[0]; (u.Alive, u.X, u.Y) = (true, 9, 6); u.SyncPos(); var spots = new[] { (8, 5), (10, 5), (9, 5), (8, 4), (10, 4) }; int k0 = 0; foreach (var o in g.Players.Skip(1).Take(5)) { (o.Alive, o.X, o.Y) = (true, spots[k0].Item1, spots[k0].Item2); o.SyncPos(); k0++; }      // the squad beside them, as on a hold
+                        g.Selected = u; g.Phase = Phase.PlayerTurn; g.Fx.Texts.Clear();
+                        (g.CachePresent, g.CacheX, g.CacheY, g.CacheTurnsLeft) = (true, 9 + dx, 6 + dy, 3); WordsDrawn(g); g.SayNo("READY IN 1 TURN"); g.Fx.Update(1f / 60f); asked++;
+                        if (!WordsDrawn(g).Exists(k => k.T == "READY IN 1 TURN" && k.A > 0.5f)) { mute++; mute1 ??= $"flag {dx},{dy} from the soldier, zoom {zoom}, text {ui}"; }
+                    }
+                Cfg.UiScale = text0; if (mute > 0) fails.Add($"(P) {mute} of {asked} answers to a key are not on the picture, the first: {mute1}");
+            }
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally

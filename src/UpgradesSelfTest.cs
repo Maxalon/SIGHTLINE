@@ -34,7 +34,7 @@ public static partial class SaveGame
                     {
                         var g = new Grid(); g.Height[2, 5] = h; u.X = 2; u.Y = 5;
                         var d = new Unit { Team = Team.Enemy, Cls = "GRUNT", X = 2 + dx, Y = 5, Hp = hp, MaxHp = 10, Aim = 60, Weapon = Weapon.Make(WeaponKind.Rifle), Alive = true, Suppress = 20 };
-                        u.ReactedThisTurn = h > 0;
+                        u.Reacting = h > 0;
                         var o = Combat.ComputeOdds(g, u, d); d.Suppress = 0; var b = Combat.ComputeOdds(g, d, u);
                         sb.Append($"{o.HitChance}/{o.CritChance}/{o.DmgMin}-{o.DmgMax}<{b.HitChance}/{b.CritChance}/{b.DmgMinEff}-{b.DmgMaxEff} ");
                     }
@@ -90,7 +90,7 @@ public static class UpgradesSelfTest
                 {
                     var u = new Unit { Team = t, Cls = "ASSAULT", Aim = 30 + r.Next(50), MaxHp = 10, Hp = 1 + r.Next(10), X = r.Next(g.W), Y = r.Next(g.H), Weapon = Weapon.Make((WeaponKind)r.Next(5)), Alive = true,
                         Hunkered = r.Next(4) == 0, Steady = r.Next(5) == 0, Suppress = r.Next(4) == 0 ? 20 : 0, Pinned = r.Next(4) == 0 ? 1 : 0, Wound = r.Next(3) == 0 ? 1 : 0, Marked = r.Next(3) == 0,
-                        MovedThisTurn = r.Next(2) == 0, FiredThisTurn = r.Next(2) == 0, ReactedThisTurn = r.Next(3) == 0, FiredFromConcealment = r.Next(5) == 0, BondAura = r.Next(4) == 0, ConsecutiveMisses = r.Next(4) };
+                        MovedThisTurn = r.Next(2) == 0, FiredThisTurn = r.Next(2) == 0, Reacting = r.Next(3) == 0, FiredFromConcealment = r.Next(5) == 0, BondAura = r.Next(4) == 0, ConsecutiveMisses = r.Next(4) };
                     foreach (var row in Upgrades.All) if (row.Kind is UpKind.Talent or UpKind.Mod && r.Next(4) == 0) u.Ups.Add(row.Id);
                     u.Spec = (Spec)r.Next(11);
                     foreach (var s in Enum.GetValues<Scar>()) if (r.Next(4) == 0) u.Scars.Add(s);

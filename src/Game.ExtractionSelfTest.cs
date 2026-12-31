@@ -117,11 +117,12 @@ public partial class Game
             {
                 var g = Stage(36, 22, Objective.Evac, 777);
                 IntoZone(g, Soldiers(g));
-                var all = Soldiers(g); int n = all.Count;
-                foreach (var s in all) { g.Selected = s; g.DoBoard(); }
+                var all = Soldiers(g); int n = all.Count; var cards = g._run.Squad.ToList();
+                foreach (var s in Enumerable.Reverse(all).ToList()) { g.Selected = s; g.DoBoard(); }   // the last card first: the order of boarding is not the order of the roster
                 if (g.Phase == Phase.PlayerTurn) fails.Add("(D) every soldier aboard and the mission did not end");
                 int keptD = all.Count(k => g._run.Squad.Contains(k));
                 if (keptD != n) fails.Add($"(D) {n} boarded, only {keptD} of them on the roster after");
+                if (n < 2 || !g._run.Squad.Where(cards.Contains).SequenceEqual(cards.Where(g._run.Squad.Contains))) fails.Add($"(D) boarding changed the order of the cards: {string.Join(",", cards.Select(u => u.Name))} is now {string.Join(",", g._run.Squad.Select(u => u.Name))}");
                 detail.Append($"all-aboard ends it ({n} kept); ");
             }
 

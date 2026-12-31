@@ -33,7 +33,14 @@ public sealed class Promotions
     public Promotions(Run run)
     {
         _run = run; _dealt = Dealt(run);
-        Reckon(null); Show(NextOpen() ?? All.FirstOrDefault());
+        Reckon(null); foreach (var c in All.Where(c => c.Bonus).ToList()) Try(c); Reckon(null); Show(NextOpen() ?? All.FirstOrDefault());
+    }
+    /// What the others would be dealt for a bonus perk: the frame has room for that from the start, or it moves when the perk goes to somebody else.
+    public readonly HashSet<UpId> Elsewhere = new();
+    void Try(Run.Choice c)
+    {
+        Reckon(c.Key); foreach (int who in CanHave.ToList()) { _picks.To[c.Key] = who; foreach (var id in _run.Copy().Promote(_picks).Find(o => o.Key == c.Key)?.Cards ?? Array.Empty<UpId>()) Elsewhere.Add(id); }
+        _picks.To.Remove(c.Key);
     }
     static object[] Dealt(Run r) => r.PendingPerks.Concat<object>(r.PendingSpecs).ToArray();
     /// Still about these offers and these soldiers.

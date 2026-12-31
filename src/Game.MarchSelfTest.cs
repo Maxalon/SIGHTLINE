@@ -478,8 +478,8 @@ public partial class Game
             if (queued > 50 && wideSeeds == 0) Fail($"(f) {queued} turns for {floorsUp} floors: they queue at the stairs");
             if (apart > 20) Fail($"(f) a turn ended with one of them {apart} tiles in front of the last");
 
-            if (onlySeed > 0) goto Out; if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is not ("f" or "o" or "p" or "q" or "r")) { queue += MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; } if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "o") { queue += MarchSplitTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; }
-            if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "p" or "q" or "r") { var wideParts = MarchPartTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += wideParts.sum; foreach (var t in wideParts.bad) Fail(t); }
+            if (onlySeed > 0) goto Out; if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is not ("f" or "o" or "p" or "q" or "r" or "s")) { queue += MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; } if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "o") { queue += MarchSplitTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look).sum; }
+            if (wideSeeds > 0 && Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "p" or "q" or "r" or "s") { var wideParts = MarchPartTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += wideParts.sum; foreach (var t in wideParts.bad) Fail(t); }
             if (wideSeeds > 0) goto Out;
             // ── (h) into the dark those made for close range walk in front, however near the sharpshooter stands; on scanned ground whoever stands nearest.
             foreach (var (dark, rule, hurt) in new[] { (true, true, false), (true, false, false), (false, true, false), (true, true, true) })
