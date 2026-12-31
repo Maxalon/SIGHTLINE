@@ -81,6 +81,7 @@ public partial class Game
         Arming = v;
         AimVerbAt(HoverX, HoverY, HoverValid);
         // nothing on the board changes at the first press, and the line over the bar is easily missed
+        if (v.Id == "patch" && MostWoundedAdjacentAlly(u) is { } worst) Fx.PopText(worst.Pos + new System.Numerics.Vector2(0, -34), $"PATCH {(worst == u ? "YOURSELF" : worst.Name)}: [5] AGAIN", Pal.Good, 18f);
         if (v.At == Aimed.Self) Fx.PopText(u.Pos + new System.Numerics.Vector2(0, -34), $"[{(v.Slot == "capstone" ? 8 : 7)}] AGAIN TO DO IT", Pal.Accent, 18f);
     }
 
@@ -134,7 +135,7 @@ public partial class Game
         if (!Grid.ThrowOpen(u.X, u.Y, x, y))
             return Grid.WhyNoSight(u.X, u.Y, x, y) switch
             {
-                "step up to the edge to see down" => "STEP UP TO THE EDGE",
+                { } s when s.StartsWith("too far from the edge") => "TOO FAR FROM THE EDGE",
                 { } s when s.Contains("smoke") => "NO THROW THROUGH SMOKE TO ANOTHER FLOOR",
                 { } s when s.Contains("wall") || s.Contains("cover") => "NO OPEN LINE TO THAT FLOOR",
                 _ => "THE FLOOR STOPS IT",
@@ -232,7 +233,7 @@ public partial class Game
     /// A throw is the turn's attack: said while it is in hand, to whoever would have had a shot left after it.
     public string ThrowCost() => ThrowIsAction && Selected is { ActionsLeft: > 1, RunGun: false } u && (Armed("grenade") || Armed("item") && IsAttack(u.Item)) ? "THE THROW IS THIS TURN'S ATTACK: NO SHOT AFTER IT, OVERWATCH STILL WORKS" : null;
     /// What a second press of its key would do, for the button of the verb in hand. Null: it has to be pointed at something.
-    public static string AgainLabel(TargetVerb v) => v?.At == Aimed.Self ? "CONFIRM?" : v?.Id == "watch" ? "ALL ROUND?" : null;
+    public static string AgainLabel(TargetVerb v) => v?.At == Aimed.Self ? "CONFIRM?" : v?.Id == "watch" ? "ALL ROUND?" : v?.Id == "patch" ? "CONFIRM?" : null;
 
     /// Who hears it, while that is still a choice: nobody has fired this turn, or the squad is not seen yet.
     string LoudNote() => SquadConcealed ? " LOUD: it gives the squad away." : PatrolsLive && _loudSaid != _turnCount && (_loud.turn != _turnCount || _loud.quiet) ? " LOUD: patrols near it come to look." : "";
@@ -285,6 +286,17 @@ public partial class Game
             Ok = (g, u, x, y) => g.MarkTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueMark(u, g.SeenUnitAt(x, y)),
             Hint = (g, u) => "MARK: click a foe in sight" + (g.SquadConcealed ? ". It gives the squad away and wakes the group" : ""),
+        },
+        new()
+        {
+            // the only ability that spends itself on somebody and cannot be taken back: it asks whom, as every order that has a target does
+            Id = "patch", Slot = "ability", At = Aimed.Ally, Ink = () => Pal.Good, Line = true,
+            Can = (g, u) => u.Ability == AbilityKind.Heal && g.CanAbility(u),
+            Ok = (g, u, x, y) => g.PatientAt(u, x, y) != null,
+            Do = (g, u, x, y) => { if (g.CanAbility(u)) g.DoAbility(g.PatientAt(u, x, y)); },
+            Again = (g, u) => { if (g.CanAbility(u)) g.DoAbility(); },
+            Marks = (g, u, x, y) => g.PatientAt(u, x, y) is { } p ? new[] { (p, p.Downed ? "GETS UP" : $"+{g.PatchGives(u, p)} HP") } : Array.Empty<(Unit, string)>(),
+            Hint = (g, u) => $"PATCH: [5] again for {(g.MostWoundedAdjacentAlly(u) is not { } p ? "the worst hurt" : p == u ? "yourself" : p.Name)}, or click who is to get it.",
         },
         new()
         {

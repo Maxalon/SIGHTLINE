@@ -158,7 +158,7 @@ public partial class Grid
         int nx = ux + (2 * ax > ay ? Math.Sign(dx) : 0), ny = uy + (2 * ay > ax ? Math.Sign(dy) : 0);      // the line's first step
         if (!InBounds(nx, ny) || LevelAt(nx, ny) < LevelAt(ux, uy) || Slab != null && FloorAt(ux) > 0 && !Slab[nx, ny]) return ground;
         if (Slab != null && Up[lx, ly] > 0 && FloorAt(ux) != FloorAt(lx)) return ground;       // it has a ceiling: no edge helps
-        return d > 0 ? "step up to the edge to see down" : "it stands back from the edge";
+        return d > 0 ? "too far from the edge to look down" : "it stands too far back from the edge";
     }
 
     /// The best cover this side of a tile can give anybody: what the shields on the board show.
