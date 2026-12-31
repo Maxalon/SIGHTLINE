@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Raylib_cs;
 
@@ -16,6 +17,7 @@ public static partial class View3D
         public Vector2 At;                  // the world, in tiles, centre
         public int X, Y;                    // the tile
         public string Label, Note;
+        public string More;                 // the whole of a long note: under the pointer only
         public Color Ink;
         public bool ArrowOnly, Minor;       // the unit's own marker names it / not the mission itself
     }
@@ -48,7 +50,11 @@ public static partial class View3D
         if (g.LiftOn)
             for (int i = 0; i < g.SabotageSites.Count; i++)
                 if (g.RelayNote(i) is { } note)
-                { var (rx, ry) = g.SabotageSites[i]; l.RemoveAll(b => b.X == rx && b.Y == ry); Add(rx, ry, g.RoofFight ? "RELAY" : g.RelayName(i), note, i == g.LitRelay ? Pal.VipGold : Pal.Suspect, minor: i != g.LitRelay); }
+                {
+                    var (rx, ry) = g.SabotageSites[i]; l.RemoveAll(b => b.X == rx && b.Y == ry); int cut = note.IndexOf(" - LIFT");       // what to do now; what it costs not to stands in the bar on top and under the pointer
+                    Add(rx, ry, g.RoofFight ? "RELAY" : g.RelayName(i), cut < 0 ? note : note[..cut], i == g.LitRelay ? Pal.VipGold : Pal.Suspect, minor: i != g.LitRelay);
+                    if (cut >= 0) l[^1] = l[^1] with { More = note[(cut + 3)..] };
+                }
         if (g.CallTile is { } call) Add(call.x, call.y, "TARGET", "THE LIFT IS HEADING HERE", Pal.VipGold);
         if (g.HoldLive) Add(g.MainSite.Seat.x, g.MainSite.Seat.y, "HOLD", HoldNote(g), Renderer.HoldInk(g));
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", g.CanGrab(g.Selected) ? "NOT YOURS YET: GRAB [H]" : g.WorkerAt(g.LootTile.x, g.LootTile.y) is { } near ? $"{near.Name} CAN GRAB IT" : null, Pal.VipGold);
@@ -82,11 +88,12 @@ public static partial class View3D
         return null;
     }
 
-    /// Where the places of the mission are on the picture, for the log to keep off them: a pointer on the log is not on the place under it.
+    /// Where the places of the mission are on the picture, and where one was seen last, for the log to keep off them: a pointer on the log is not on the place under it.
     public static List<Rectangle> PlaceBoxes(Game g)
     {
         var l = new List<Rectangle>();
         foreach (var b in Beacons(g)) if (!b.ArrowOnly && g.Grid.InBounds(b.X, b.Y) && (!Atlas.Tall || Atlas.Floor(b.X) == Floor)) l.Add(TileBox(g, b.X, b.Y));
+        if (Vision.Tile == _seenFor) foreach (var (u, s) in _seen) if (Fresh(u, s) && g.Grid.InBounds(s.X, s.Y) && (!Atlas.Tall || Atlas.Floor(s.X) == Floor)) l.Add(TileBox(g, s.X, s.Y));
         return l;
     }
 
@@ -192,7 +199,7 @@ public static partial class View3D
                 else foreach (var (a, z) in Seen(p.X, to, p.Y)) Raylib.DrawRectangleGradientV((int)p.X - 1, (int)a, b.Minor ? 2 : 3, (int)(z - a), At(a), At(z));
                 Color At(float y) => Fade(b.Ink, 0.9f - 0.55f * (y - to) / MathF.Max(1f, p.Y - to));
             }
-            AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast, b.Label.StartsWith("STRIKE") ? null : (tx, ty));
+            AskFlag(b.Label, b.Note, new Vector2(p.X, top), b.Ink, b.Minor, Mast, b.Label.StartsWith("STRIKE") ? null : (tx, ty), b.More);
         }
 
         if (g.Phase == Phase.PlayerTurn && g.Selected is { Alive: true } me && !InPlainView(MarkerAt(g.Grid, me, cam).Plate, view, body: true))
@@ -212,6 +219,8 @@ public static partial class View3D
             EdgeArrow(g, new Beacon { At = new Vector2(x + 0.5f, y + 0.5f), X = x, Y = y, Label = "INBOUND", Ink = Pal.Foe }, ToScreen(TileWorld(x, y, 0f), cam), view);
         }
         DrawShotMarks(g, cam, view);
+        // a mark of memory under a panel: a small arrow in its own words, for the two newest
+        if (g.Phase == Phase.PlayerTurn) foreach (var (s, at) in SeenUnderPanels(g.Grid, cam).Take(LedMarks)) EdgeArrow(g, new Beacon { X = s.X, Y = s.Y, Label = SeenLabel(s), Ink = DormantInk, Minor = true }, at, view);
         foreach (var e in g.Enemies)
         {
             if (!e.Alive || e.Alert != AlertLevel.Alert || !Vision.Shows(e) || g.HasHvt && e == g.Hvt) continue;
@@ -239,7 +248,7 @@ public static partial class View3D
     }
 
     /// A name plate whose bottom centre is `foot`, or higher when a word or a marker has that spot.
-    static void AskFlag(string label, string note, Vector2 foot, Color ink, bool minor, Action<float> mast, (int x, int y)? place = null)
+    static void AskFlag(string label, string note, Vector2 foot, Color ink, bool minor, Action<float> mast, (int x, int y)? place = null, string more = null)
     {
         int fs = minor ? 12 : 14;
         var m = Cfg.Measure(label, fs, 1f); var n = note == null ? Vector2.Zero : Cfg.Measure(note, 12, 1f);
@@ -254,6 +263,11 @@ public static partial class View3D
             if (place is { } t) _flags.Add((r, t.x, t.y)); if (takes) Raylib.DrawRectangleLinesEx(r, 1f, ink);
             Raylib.DrawRectangleRec(new Rectangle(r.X, r.Y + r.Height - 2, r.Width, 2), Fade(ink, f));
             Cfg.Text(label, new Vector2(MathF.Round(r.X + (wd - m.X) * 0.5f), r.Y + 3), fs, 1f, Fade(ink, f));
+            if (more != null && _live is { Phase: Phase.PlayerTurn } g && (on || place is { } spot && g.HoverValid && (g.HoverX, g.HoverY) == spot)) _more = () =>
+            {
+                string all = $"{label}: {more}"; var z = PillSize(all); float x = MathF.Round(Util.Clamp(r.X + r.Width * 0.5f - z.X * 0.5f, 4f, Cfg.ScreenW - z.X - 4f)), y = r.Y - z.Y - 2f; if (y < Cfg.HudTopInset + 2f) y = r.Y + r.Height + 2f;
+                Raylib.DrawRectangleRec(new Rectangle(x, y, z.X, z.Y), Pal.RGBA(7, 11, 16, 240)); Raylib.DrawRectangleRec(new Rectangle(x, y, 2, z.Y), ink); Cfg.Text(all, new Vector2(x + 5, y + 1), 12, 1f, Pal.Txt);
+            };
             if (note != null) Cfg.Text(note, new Vector2(MathF.Round(r.X + (wd - n.X) * 0.5f), r.Y + 3 + m.Y), 12, 1f, Fade(Pal.Txt, f));
         } });
     }
@@ -279,7 +293,7 @@ public static partial class View3D
             if (p.X > Hud.LogPanelX - 60f) p.Y = MathF.Min(p.Y, Hud.LogTop - 18f);
             var way = Vector2.Normalize(to - p); var head = Head(p, size); var plate = PlateOf(p, way, words); float cost = MathF.Abs(by);
             foreach (var h in _held) { if (Raylib.CheckCollisionRecs(head, h)) cost += 400f; if (words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f; }
-            foreach (var h in Hud.Panels) if (Raylib.CheckCollisionRecs(head, h) || words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f;
+            foreach (var h in Hud.Panels) if (Raylib.CheckCollisionRecs(head, Grown(h, 5f)) || words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f;
             if (cost < least) (least, at, dir) = (cost, p, way);
             if (least <= MathF.Abs(by)) break;
         }

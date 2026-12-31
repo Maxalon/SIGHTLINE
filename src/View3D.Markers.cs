@@ -118,13 +118,13 @@ public static partial class View3D
         Rlgl.DisableDepthMask();
         foreach (var u in units)
         {
-            if (!u.Alive || !Vision.Shows(u)) continue;
+            if (!u.Alive || !Vision.Shows(u) || Elsewhere(g, u)) continue;
             Band(Flat(ChipWorld(g, u), 0.05f), Sides(u), BaseR - 0.025f, BaseR, px,
                  Fade(MarkInk(MarkOf(u, _live?.Selected)), 0.40f), dash: true);
         }
         Rlgl.DrawRenderBatchActive();
         Rlgl.EnableDepthTest();
-        foreach (var u in units) if (u.Alive && Vision.Shows(u)) Base(g, u, px);
+        foreach (var u in units) if (u.Alive && Vision.Shows(u) && !(_live != null && Elsewhere(g, u) && Buried(MarkerAt(g, u, _live.Cam3D)))) Base(g, u, px);
         Rlgl.DrawRenderBatchActive();
         Rlgl.EnableDepthMask();
     }
@@ -135,6 +135,7 @@ public static partial class View3D
         var ink = MarkInk(m);
         var w = ChipWorld(g, u);
         int sides = Sides(u);
+        if (Elsewhere(g, u) && m != Mark.Downed) { Band(Flat(w, 0.05f), sides, BaseR * 0.62f - px * 1.5f, BaseR * 0.62f, px, Fade(ink, 0.55f)); return; }     // no filled foot: it would seem to stand on the floor in view
         float t = (float)Renderer.NowPublic, pulse = 0.5f + 0.5f * MathF.Sin(t * 4f);
         float lift = 0.05f;                                            // clear of the floor plate and its lines
         if (m == Mark.Downed)
@@ -181,6 +182,7 @@ public static partial class View3D
         public Rectangle Hp;
         public bool Hidden;                 // something stands in front of it
         public bool Away;                   // one of the squad on another floor than the one in view: faint, and only the plate takes the pointer
+        public bool Far;                    // anybody on another floor
         public Rectangle Bounds => new(Plate.X - R * 1.25f, Plate.Y - R * 1.25f, R * 2.5f, Ground.Y - Plate.Y + R * 1.25f + Px * 0.3f);
     }
 
@@ -188,8 +190,29 @@ public static partial class View3D
     /// stem still ends on the tile. Worked out once a frame for everything on the picture (a hidden hostile pushes
     /// nobody), sideways only, and it grows with the overlap: nothing jumps while somebody walks past.
     /// Never further than from one plate to the next: past that it would stand over somebody else's tile.
+    /// Where the place itself changes at once (two change sides, a crowd gets dense) the plate glides to it (`Gliding`).
     static readonly Dictionary<Unit, float> _aside = new();
     static void StepAside(Grid g, List<Unit> units, Camera3D cam)
+    {
+        double now = Renderer.NowPublic; float dt = (float)(now - _asideAt); _asideAt = now;
+        // no glide out of another board, after a pause, or for a staged frame at a pinned moment
+        bool cut = !Gliding || g != _asideOn || dt < 0f || dt > 0.25f || dt == 0f && Renderer.TimePin >= 0.0; _asideOn = g; _cut = cut; if (cut) _dense = false;
+        Dictionary<Unit, float> was = cut ? null : new(_aside); PlaceAside(g, units, cam); if (cut) { _asideKnown.Clear(); foreach (var u in units) _asideKnown.Add(u); return; }
+        float k = 1f - MathF.Exp(-dt * AsideRate);
+        foreach (var u in units)
+        {
+            if (!_asideKnown.Contains(u) || !u.Alive || !Vision.Shows(u)) continue;
+            float to = _aside.GetValueOrDefault(u), from = was.GetValueOrDefault(u), at = from + Util.Clamp((to - from) * k, -AsideFast * dt, AsideFast * dt);
+            if (MathF.Abs(to - at) < 0.5f) at = to; if (at == 0f) _aside.Remove(u); else _aside[u] = at;
+        }
+        _asideKnown.Clear(); foreach (var u in units) if (u.Alive && Vision.Shows(u)) _asideKnown.Add(u);        // one who comes into sight is in place at once
+    }
+    /// Off: plates are where they belong in every frame, and hop (the motion probe and MARKERTEST (G) compare).
+    public static bool Gliding = true;
+    const float AsideRate = 14f, AsideFast = 280f;     // a second; pixels a second
+    static double _asideAt; static Grid _asideOn; static bool _dense, _cut; static readonly HashSet<Unit> _asideKnown = new();
+
+    static void PlaceAside(Grid g, List<Unit> units, Camera3D cam)
     {
         _aside.Clear();
         var on = units.FindAll(u => u.Alive && !u.Downed && Vision.Shows(u)); int n = on.Count; if (n < 2) return;
@@ -223,8 +246,21 @@ public static partial class View3D
             worst = 0f; for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) { var (dx, wide, near) = Pair(x, i, j); worst = MathF.Max(worst, near * (1f - MathF.Abs(dx) / wide)); }
             return x;
         }
-        var at = Place(true, out float muddle); if (muddle > 0.2f && Place(false, out float less) is var plain && less < muddle) at = plain;      // in a crowd the plates come first
+        // in a crowd the plates come first; back only when it has clearly thinned out, or a turning picture would switch to and fro
+        var at = Place(true, out float muddle); bool dense = muddle > (_dense ? 0.1f : 0.2f) && Place(false, out float less) is var plain && less < muddle && (at = plain) != null; _dense = Gliding && dense;
         for (int i = 0; i < n; i++) if (at[i] - box[i].Plate.X is var d && MathF.Abs(d) > 0.5f) _aside[on[i]] = d;
+    }
+
+    /// On another floor of a tower than the one in view. Such a marker is an outline: small, hollow, without a filled foot, with the arrow that
+    /// says up or down; what it wears is told when it is pointed at. The soldier in hand is drawn in full wherever they are.
+    static bool Elsewhere(Grid g, Unit u) => Atlas.Tall && u != _live?.Selected && FloorTag(g, u) != null;
+
+    /// And not at all where a panel lies over it: half a mark under the buttons is nobody. The section of the floors has everybody, and one who is awake gets the arrow at the edge.
+    static bool Buried(MarkerBox b)
+    {
+        if (!b.Far) return false; if (b.Plate.Y < Cfg.HudTopInset + b.R) return true;
+        foreach (var p in Hud.Panels) if (!p.Equals(Hud.LogBox) && Raylib.CheckCollisionPointRec(b.Plate, Grown(p, b.R * 0.5f))) return true;
+        return false;
     }
 
     public static MarkerBox MarkerAt(Grid g, Unit u, Camera3D cam)
@@ -234,7 +270,7 @@ public static partial class View3D
         b.R = Util.Clamp(b.Px * 0.33f, 12f, 24f);
         if (u.Team == Team.Enemy) b.R *= 1.24f;                       // a diamond holds less than a disc
         if (u.IsBoss || u.Cls == "ELITE") b.R *= 1.15f;
-        bool away = Atlas.Tall && u != _live?.Selected && FloorTag(g, u) != null;             // the floor in view comes first
+        bool away = b.Far = Elsewhere(g, u);                          // the floor in view comes first
         b.Away = away && u.Team == Team.Player;                       // one of ours the roster shows as well: a small mark, no more
         if (away) b.R = b.Away ? MathF.Max(8f, b.R * 0.5f) : MathF.Max(9f, b.R * 0.68f);
         b.Plate = b.Ground - new Vector2(-_aside.GetValueOrDefault(u), b.R + 11f + b.Px * 0.14f);
@@ -282,7 +318,7 @@ public static partial class View3D
     {
         var m = MarkOf(u, _live?.Selected);
         if (m == Mark.Downed) return;                                 // lies flat: the ring and the DOWN pill say it
-        var b = MarkerAt(g, u, cam);
+        var b = MarkerAt(g, u, cam); if (Buried(b)) return;
         float hit = Util.Clamp(u.Flash, 0f, 1f);
         var ink = Pal.Mix(MarkInk(m), Color.White, hit * 0.22f);                 // struck: a white rim (below), the colour stays: who was hit is the news
         float t = (float)Renderer.NowPublic;
@@ -301,14 +337,14 @@ public static partial class View3D
 
         int sides = Sides(u);
         float a = b.Hidden ? 0.60f : m is Mark.Spent ? 0.62f : m == Mark.Dormant ? 0.85f : 1f;
-        if (u.Shadowed > 0) a *= 0.7f; if (b.Away) a = MathF.Min(a, 0.45f);
-        bool solid = !b.Hidden && u.Shadowed == 0 && (m is Mark.Selected or Mark.Alert or Mark.Boss);
+        if (u.Shadowed > 0) a *= 0.7f; if (b.Far) a = MathF.Min(a, b.Away ? 0.45f : 0.8f);
+        bool solid = !b.Hidden && !b.Far && u.Shadowed == 0 && (m is Mark.Selected or Mark.Alert or Mark.Boss);
 
         Raylib.DrawLineEx(c + Vector2.Normalize(b.Ground - c) * (r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
         Disc(Map, sides, r + 2.5f, Fade(Pal.Bg, 0.55f * a), 1f);                                    // a dark seat: off any floor
         var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, Pal.Colorblind ? 0.75f : 0.55f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
         Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), 0.90f * a));
-        Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || b.Hidden ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
+        Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || b.Hidden || b.Far ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
         if (hit > 0f) Band(Map, sides, r - 0.5f, r + 1f + 1.2f * hit, 0.9f, Fade(Color.White, 0.55f * hit * a));
         if (m == Mark.Boss) Band(Map, sides, r + 3.5f, r + 5.5f, 0.9f, Fade(ink, a));
         if (_live != null && _live.HoverValid && _live.HoverX == u.X && _live.HoverY == u.Y && _live.IsPlayerInteractive())
@@ -335,7 +371,7 @@ public static partial class View3D
                 Raylib.DrawLineEx(tip, tip + new Vector2(-4.5f, 4.5f * up), 2f, Pal.Txt); Raylib.DrawLineEx(tip, tip + new Vector2(4.5f, 4.5f * up), 2f, Pal.Txt);
             }
         }
-        if (_live != null && _live.HasHvt && u == _live.Hvt) Brackets(c, r + 7f, Fade(Pal.VipGold, 0.75f + 0.25f * MathF.Sin(t * 4.2f)));
+        if (_live != null && _live.HasHvt && u == _live.Hvt && !AimedAt(u)) Brackets(c, r + 7f, Fade(Pal.VipGold, 0.75f + 0.25f * MathF.Sin(t * 4.2f)));
     }
 
     static void BigText(string s, Vector2 c, float size, Color col)
@@ -365,8 +401,10 @@ public static partial class View3D
         foreach (var u in order)
         {
             var b = MarkerAt(g.Grid, u, cam);
-            if (!u.Downed && !(b.Away && u.Hp >= u.MaxHp)) HpBar(u, b);
-            if (Renderer.ShowEnemyAmmo(u))
+            if (Buried(b)) continue;
+            bool plain = !b.Far || Pointed(u) || AimedAt(u);
+            if (!u.Downed && (plain || u.Hp < u.MaxHp)) HpBar(u, b);
+            if (plain && Renderer.ShowEnemyAmmo(u))
             {
                 int clip = Math.Min(u.Weapon.Clip, 8), have = Math.Min(Math.Max(u.Ammo, 0), clip);
                 for (int i = 0; i < clip; i++)
@@ -377,7 +415,8 @@ public static partial class View3D
         foreach (var u in order)
         {
             if (Renderer.StatusRowSize(g, u) is not { X: > 0f } size) continue;
-            var b = MarkerAt(g.Grid, u, cam); var at = new Vector2(b.Ground.X - size.X * 0.5f, b.Ground.Y + b.Px * 0.26f + 4f);
+            var b = MarkerAt(g.Grid, u, cam); if (Buried(b) || b.Far && !u.Downed && !Pointed(u) && !AimedAt(u)) continue;
+            var at = new Vector2(b.Ground.X - size.X * 0.5f, b.Ground.Y + b.Px * 0.26f + 4f);
             _asked.Add(new Asked { Rank = Say.Status, Who = u, Size = size, Climb = 1, Spots = new[] { at, at + new Vector2(0, size.Y + 3f), at + new Vector2(0, 2f * size.Y + 6f) },
                                    Draw = (r, _) => Renderer.DrawUnitStatusChips(g, u, new Vector2(r.X + r.Width * 0.5f, r.Y - 24f)) });
         }
@@ -463,7 +502,9 @@ public static partial class View3D
     static void Tags(Game g, Unit u, MarkerBox b)
     {
         // in the order of what the next decision needs: what shoots back, what it cannot do, what it hides behind
-        void Tag(string s, Color c, bool urgent = false) => AskTag(urgent ? Say.Urgent : Say.State, u, b, s, c);
+        bool far = b.Far && !Pointed(u);                                 // on another floor: what shoots, no more
+        void Tag(string s, Color c, bool urgent = false) { if (!far || urgent) Ask(s, c, urgent); }
+        void Ask(string s, Color c, bool urgent) => AskTag(urgent ? Say.Urgent : Say.State, u, b, s, c);
         bool foe = u.Team == Team.Enemy;
         if (u.OnOverwatch) Tag((u.OwBrace ? "BRACE" : "OVERWATCH") + (u.ExtraReacts > 0 ? $" x{Math.Min(u.Ammo, 1 + u.ExtraReacts)}" : ""), foe ? Pal.Foe : u.OwBrace ? Pal.Good : Pal.Accent, urgent: true);
         if (!foe && g.LockedOn(u)) Tag("LOCKED ON", Pal.Foe, true);
@@ -484,13 +525,17 @@ public static partial class View3D
         if (u.DugIn) Tag("DUG IN", Pal.Good); else if (u.Hunkered) Tag("HUNKER", foe ? Pal.Foe : Pal.Good);
         if (u.RunGun) Tag("RUN & GUN", Pal.Accent); else if (u.Blitz) Tag("BLITZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
         if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);
-        if (g.AtLedge(u.X, u.Y)) Tag("LEDGE", Pal.Suspect, true);
+        if (g.AtLedge(u.X, u.Y) && !far) Tag("LEDGE", Pal.Suspect, !foe);       // our own danger is said whatever stands there; the edge itself is hatched
         bool flag = Atlas.Tall && g.CaptiveLocked && u == g.Vip && Atlas.Floor(u.X) != Floor && !Pointed(u);       // their flag says who, and on which floor
         if (!u.Downed && !flag && FloorTag(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
 
         if (g.Warded(u)) AskOver(Say.Urgent, u, b, g.WardFailing ? "WARD FAILING" : "WARDED", Pal.Suspect);
         if (foe && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)
-            AskOver(Say.Urgent, u, b, u.Name + (u.Frenzied ? " FRENZIED" : u.Enraged ? " ENRAGED" : ""), Pal.Elite);
+        {
+            // its rage is news; the name alone, over a crown, only where there is room, and the card has it
+            if (u.Frenzied || u.Enraged) AskOver(Say.Urgent, u, b, u.Name + (u.Frenzied ? " FRENZIED" : " ENRAGED"), Pal.Elite);
+            else if (!far && !Pointed(u) && Weighed(g) != u) AskOver(Say.Guess, u, b, u.Name, Pal.Elite);
+        }
         if (g.HasHvt && u == g.Hvt) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
         if (g.Secondary == SecondaryKind.Bounty && u == g.BountyTarget) AskOver(Say.Urgent, u, b, "BONUS", Pal.VipGold);
         if (g.HasLoot && u == g.Carrier) AskOver(Say.Urgent, u, b, "DRIVE", Pal.VipGold);
@@ -565,8 +610,24 @@ public static partial class View3D
     /// And how old they are, from the second turn on: a patrol has walked on.
     static string ScoutLabel(Sighting s) => (s.Cls == "ELITE" ? "BOSS" : Codex.NameFor(s.Cls)).ToUpperInvariant() + (Vision.Stamp > s.Turn ? $" -{Vision.Stamp - s.Turn}T" : "");
     public static List<string> ScoutLabels() => _seen.Values.Where(s => s.Scout).Select(ScoutLabel).ToList();
+    /// Those that matter now and lie on the floor in view under a panel: one that was awake, seen in the last three rounds, the newest first.
+    static List<(Sighting s, Vector2 at)> SeenUnderPanels(Grid g, Camera3D cam)
+    {
+        var l = new List<(Sighting s, Vector2 at)>(); if (Vision.Tile != _seenFor) return l;
+        foreach (var (u, s) in _seen)
+        {
+            if (!Fresh(u, s) || Atlas.Tall && g.FloorAt(s.X) != Floor) continue; var c = MarkSpot(g, s, cam);
+            foreach (var p in Hud.Panels) if (Raylib.CheckCollisionPointRec(c, p)) { l.Add((s, c)); break; }
+        }
+        l.Sort((a, b) => a.s.Turn != b.s.Turn ? b.s.Turn - a.s.Turn : a.s.X != b.s.X ? a.s.X - b.s.X : a.s.Y - b.s.Y); return l;
+    }
+    const int LedMarks = 2;                 // arrows at a time
+    static bool Fresh(Unit u, Sighting s) => !(u.Alive && Vision.Shows(u)) && s.Alert == AlertLevel.Alert && Vision.Stamp - s.Turn <= 3;
+    static Vector2 MarkSpot(Grid g, Sighting s, Camera3D cam) => ToScreen(TileWorld(s.X, s.Y, GroundY(g, s.X, s.Y) + 0.05f), cam);
+    static string SeenLabel(Sighting s) => s.Scout ? ScoutLabel(s) : Vision.Stamp <= s.Turn ? "LAST SEEN" : $"SEEN -{Vision.Stamp - s.Turn}T";
     static void DrawLastSeen(Grid g, Camera3D cam)
     {
+        var led = _live is { Phase: Phase.PlayerTurn } ? SeenUnderPanels(g, cam).Take(LedMarks).Select(l => (l.s.X, l.s.Y)).ToList() : new();
         foreach (var (u, s) in _seen)
         {
             if (u.Alive && Vision.Shows(u) || Atlas.Tall && g.FloorAt(s.X) != Floor) continue;      // the section has the other floors
@@ -578,8 +639,8 @@ public static partial class View3D
             Band(Map, 4, 0.40f - 2.2f * px, 0.40f, 0.9f * px, ink, dash: true);
             var c = ToScreen(w, cam);
             Renderer.DrawClassGlyph(s.Scout || s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
-            int ago = Math.Max(0, Vision.Stamp - s.Turn);
-            string label = s.Scout ? ScoutLabel(s) : ago == 0 ? "LAST SEEN" : $"SEEN -{ago}T";
+            if (led.Contains((s.X, s.Y))) continue;                         // its arrow says it
+            string label = SeenLabel(s);
             float half = PixelsPerUnit(cam) * 0.31f; var size = PillSize(label);
             AskPill(Say.Memory, null, label, ink, true, false, null, 0, new Vector2(c.X, c.Y + half), new Vector2(c.X, c.Y - half - size.Y), new Vector2(c.X + half * 1.5f + size.X * 0.5f, c.Y - size.Y * 0.5f), new Vector2(c.X - half * 1.5f - size.X * 0.5f, c.Y - size.Y * 0.5f));
             if (s.Scout) (_asked[^1].Sign, _asked[^1].Point) = (true, c);       // a pod on a board seen whole: its words have no room beside the marks, so on a thread

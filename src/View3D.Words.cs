@@ -79,8 +79,8 @@ public static partial class View3D
     /// The same for a mark that is painted elsewhere and only names itself here.
     public static void AskTag(Game g, Unit u, string s, Color ink) => FromPaint(g, u, b => AskTag(Say.State, u, b, s, ink));
     public static void AskOver(Game g, Unit u, string s, Color ink) => FromPaint(g, u, b => AskOver(Say.Pointer, u, b, s, ink));
-    /// What the shove that is being aimed ends in. Not in the place of the unit's name, which a boss always wears: one row over it, and always said.
-    public static void AskEdge(Game g, Unit u, string s, Color ink) => FromPaint(g, u, b => AskPill(Say.Urgent, u, s, ink, true, false, "edge", -1, new Vector2(b.Plate.X, b.Plate.Y - b.R - 25f - TagRow)));
+    /// What the shove that is being aimed ends in: always said, in the place of the unit's name, which is quiet meanwhile.
+    public static void AskEdge(Game g, Unit u, string s, Color ink) => FromPaint(g, u, b => AskPill(Say.Urgent, u, s, ink, true, false, "edge", -1, new Vector2(b.Plate.X, b.Plate.Y - b.R - 27f)));
     /// The painters draw through the bridge or onto the sheet, where a word would be measured in board pixels.
     static void FromPaint(Game g, Unit u, Action<MarkerBox> ask)
     {
@@ -102,6 +102,8 @@ public static partial class View3D
     }
 
     static Unit Weighed(Game g) => g.AimMode ? g.AimTarget : g.SeenUnitAt(g.HoverX, g.HoverY);
+    /// Somebody the armed verb, or the shot that is weighed, would touch: it has the brackets of that.
+    static bool AimedAt(Unit u) => _live is { } g && (g.AimMode && g.AimTarget == u || g.ShowOdds && Weighed(g) == u || g.Arming != null && g.TgtOk && g.TgtUnit == u);
     static bool Pointed(Unit u) => _live is { HoverValid: true } g && g.HoverX == u.X && g.HoverY == u.Y;
 
     // ── Placing ──────────────────────────────────────────────────────────────────────────────
@@ -137,11 +139,18 @@ public static partial class View3D
     /// Two signs about two places do not touch: they would read as one.
     static bool Apart(Rectangle r, Asked a) => a.Rank != Say.Flag || !_placed.Exists(o => Raylib.CheckCollisionRecs(Grown(o, SignsApart), r));
     const float SignsApart = 12f; static readonly List<Rectangle> _placed = new();
+    static Dictionary<(Unit, string), int> _spots = new(), _spotsNow = new();
     static bool Home(Asked a)
     {
         Rectangle Box(Vector2 p) => new(MathF.Round(Util.Clamp(p.X, 4f, Cfg.ScreenW - a.Size.X - 4f)), MathF.Round(p.Y), a.Size.X, a.Size.Y);
         if ((a.Rank == Say.Odds || a.Sign) && Beside(a)) return true;
-        foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said) && Apart(r, a) && OffBodies(r, a.Who) && Reads(r, a)) { a.At = r; return true; } }
+        // the place it had in the frame before comes first: a turning picture must not throw a tag from shoulder to shoulder
+        int kept = a.Who != null && a.Word != null && _spots.TryGetValue((a.Who, a.Word), out int had) && had < a.Spots.Length ? had : -1;
+        for (int i = kept < 0 ? 0 : -1; i < a.Spots.Length; i++)
+        {
+            int k = i < 0 ? kept : i; var r = Box(a.Spots[k]); if (!OnBoard(r) || !Clear(r, _said) || !Apart(r, a) || !OffBodies(r, a.Who) || !Reads(r, a)) continue;
+            a.At = r; if (a.Who != null && a.Word != null) _spotsNow[(a.Who, a.Word)] = k; return true;
+        }
         if ((a.Rank <= Say.Urgent || a.Tag && a.Who != null && Pointed(a.Who)) && Beside(a)) return true;
         // what has to be known may lie on a marker, never on a word
         if (a.Rank <= Say.Urgent)
@@ -204,6 +213,7 @@ public static partial class View3D
     static readonly List<Asked> _threaded = new();
     static readonly List<Rectangle> _bases = new();        // the feet of the markers, and the brackets round those that are aimed at
 
+    static Action _more;                                   // the whole of a sign that is pointed at, over everything else
     /// Harness read: every word of the last frame that belongs to a unit.
     static readonly List<(Unit who, Rectangle at, string word, bool thread)> Placed = new();
     /// Harness read: every sign of the last frame about a place.
@@ -236,6 +246,7 @@ public static partial class View3D
     /// Everything asked for since the frame began, and every floating word: placed, then written.
     static void DrawWords(Game g, Camera3D cam)
     {
+        (_spots, _spotsNow) = (_spotsNow, _spots); _spotsNow.Clear(); if (!Gliding || _cut) _spots.Clear();
         _said.Clear(); _loud.Clear(); _bodies.Clear(); _bases.Clear(); _tokens.Clear(); _threaded.Clear(); _placed.Clear();
         if (TopFloor > 0) _said.Add(FloorChip);
         _said.AddRange(_signs); _signs.Clear();
@@ -256,7 +267,10 @@ public static partial class View3D
         // a shot is weighed: what is on the target the card beside it says, and of the others only what may shoot back or fall is news now
         if (g.ShowOdds && Weighed(g) is { } aim)
             _asked.RemoveAll(a => a.Who == aim ? a.Tag && Hud.CardTells(a.Word) || a.Rank == Say.Status && !aim.Downed : a.Tag && a.Rank == Say.State);
-        var order = _asked.OrderBy(a => a.Rank).ToList(); _asked.Clear();
+        // a shove over an edge is aimed: what it ends in is the one thing said of the one who is shoved, and the states of the others wait
+        if (_asked.Find(a => a.Once == "edge") is { } edge)
+            _asked.RemoveAll(a => a != edge && a.Who != null && (a.Who == edge.Who ? a.Rank != Say.Odds && a.Rank != Say.Status : a.Tag && (a.Rank == Say.State || a.Word == "LEDGE")));
+        var order = _asked.OrderBy(a => a.Rank).ToList(); _asked.Clear(); _more = null;
         int i = 0;
         for (; i < order.Count && order[i].Rank <= Say.Status; i++) if (Home(order[i])) _said.Add(order[i].At);
         var shown = order.GetRange(0, i); var firm = new List<Rectangle>(_said);
@@ -292,6 +306,7 @@ public static partial class View3D
         foreach (var a in shown) if (a.Thread && !a.Quiet && !(a.Stacked && _threaded.Exists(o => o.Who == a.Who && !o.Stacked && !o.Quiet))) DrawThread(a);
         foreach (var a in shown) a.Draw(a.At, a.Quiet);
         foreach (var t in g.Fx.Texts) if (t.Told == Told.Said) DrawFloat(t);
+        _more?.Invoke();
         _liftOn = null;             // not before: a word is drawn where it was placed, and that is over raised ground
     }
 
