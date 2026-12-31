@@ -40,6 +40,8 @@ public partial class Game
         // static, so the leg sets it explicitly in both directions.
         Vision.Enabled = BotFog || HarnessDiscovery;
     }
+    /// SIGHTLINE_BOTCLEAR=1: whoever is awake and near comes before the task, as a newcomer plays it.
+    public static bool BotClear;
     /// What SIGHTLINE_DISCOVERY asked for, so a policy leg can put the layer back.
     public static bool HarnessDiscovery;
     /// SIGHTLINE_BOTFOG=0: the honest player sees everything. The red arm of REFBOTTEST leg (B).
@@ -254,7 +256,7 @@ public partial class Game
         var squad = Players.Where(p => p.CanAct && !p.IsVip && p.Carrying == null).ToList(); if (squad.Count == 0) return false;
         if (!foes.Any(e => squad.Any(p => Util.TileDist(e.X, e.Y, p.X, p.Y) <= e.Weapon.MaxRange + e.Mobility + 2))) return false;
         (int x, int y)? goal = null; float wg = WGoal;
-        switch (Objective)
+        switch (BotClear && (AssetMission || TaskObjective(Objective)) ? Objective.Eliminate : Objective)
         {
             case Objective.Decapitate when RelayStage && !WardFailing:
                 goal = ChargeOn ? MainSite.Floors.Last().Seat : RoofFight ? NextCut(squad[0].X, squad[0].Y)
@@ -283,8 +285,8 @@ public partial class Game
         float setupV = float.NegativeInfinity; Unit su = null; (int k, int x, int y, Unit t) setup = default;
         foreach (var u in squad)
         {
-            if ((Objective == Objective.Hack || HasSabotage) && CanHack(u) && !ChargeOn) { Selected = u; DoHack(); return true; }
-            if (CanGrab(u)) { Selected = u; DoGrabOrPass(); return true; }
+            if ((Objective == Objective.Hack || HasSabotage) && CanHack(u) && !ChargeOn && !BotClear) { Selected = u; DoHack(); return true; }
+            if (CanGrab(u) && !BotClear) { Selected = u; DoGrabOrPass(); return true; }
             int[,] cm;   // the reachable set the game itself shows a player, so the real blockers
             (int, int)[,] from;
             using (Truth()) cm = Grid.CostMap(u.X, u.Y, (x, y) => IsOccupiedByOther(x, y, u), out from, u.MoveBudget * 2, CanTraverse(u));

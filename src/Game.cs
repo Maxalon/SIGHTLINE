@@ -2179,7 +2179,7 @@ public partial class Game
         // case that route plays no mission 5 and a bare mission-number floor misses it entirely
         // (measured: 8.1% of all enumerated routes — SIGHTLINE_ROSTERTEST leg p19-4).
         bool finalApproach = Mode == GameMode.Campaign && IsFinalApproach(_run.CurrentNode);
-        ResetAnswers(); _rallied = false; _called.Clear(); ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
+        ResetAnswers(); _rallied = false; _called.Clear(); _summoned.Clear(); ResetTowerBodies(); ResetMarch(); Mission.PendingObjective = Objective;
         Answers.Pending = Mode != GameMode.Campaign || !Answers.On ? Array.Empty<AnswerKind>()
             : Answers.Forced != AnswerKind.None ? new[] { Answers.Forced } : BigBoard && _run.CurrentNode is { } at && at.Mission == n ? at.Answers : Array.Empty<AnswerKind>();
         Mission.Build(Grid, Players, Enemies, n, EvacZone, reserve,

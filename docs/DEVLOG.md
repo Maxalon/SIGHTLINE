@@ -22694,3 +22694,28 @@ The favourite reaches 7.9 +-2.5%. Staged with clear sight, a fed sharpshooter fe
 **The second bar was crossed, and it is another complaint:** with a hostile in front, the others only move or do nothing in 32 to 40% of their turns, the top soldier too (24 to 32%). Worst in missions 4 to 6 (47% at heat 0) and act 2's finale (66%).
 Limits: bots do not march, rarely hide and hold nobody back; a person may lean on one soldier more. On RECRUIT a mid-boss of missions 7 to 9 dies in the turn it is first hit in 46 to 52% of planned runs (3 to 6% at heat 0), because the stand is off there on purpose.
 Tools: `SIGHTLINE_KILLTELE=1` prints `KSQD` (work per soldier) and `KBOSS` (who hurt a boss) as well; `SIGHTLINE_BOTFEED=SHARPSHOOTER` is the bot with a favourite.
+
+## WHY THE MIDDLE IS FLAT, AND THE CALL THAT WAS NOT ANSWERED (2026-12-31)
+
+**Cause.** A board of missions 4 to 6 holds 3.5 to 4.9 hostiles, about two groups. The noise of the first fight brings the patrol, so everybody dies at the first wall before the task is touched. The task words change nothing in what a player does.
+Won missions that end by a cleared field, act 1, heat 0. The newcomer bot (`SIGHTLINE_BOTCLEAR=1`) fights whoever is awake first and does the task after, as the diaries do:
+
+| | search bot M4-6 | newcomer bot M4-6 | newcomer bot M7-9 |
+|---|---|---|---|
+| STEAL | 72% | 89% | 82% |
+| RESCUE | 44% | 63% | 78% |
+| HACK | 63% | 86% | 89% |
+| SABOTAGE | 91% | 95% | 97% |
+
+Idle soldier-turns with a hostile in front: 42% in missions 4 to 6 (first turn 82%, fourth and fifth 30%). A third of them because nobody was known as the turn began, 18% awake but out of sight, 18% hidden and waiting, 20% the bot's own fault.
+
+**Mended: "WHOEVER IS LEFT IS COMING" is true.** One call in four was never answered: the group dug in behind the first good wall, 10 to 25 tiles off. By hand that was three turns on watch for nobody. A called group now walks until it sees somebody: 2 of 66 calls unanswered, 17 of 66 without (CALLCOMESTEST, `SIGHTLINE_CALLCOMES=0`).
+Campaign wins, paired: greedy RECRUIT +0.8 [-1.4, 2.9] (n 400), focus heat 0 -1.0 [-3.7, 1.7] (n 300), heat 2 +0.5, heat 4 -2.5 [-6.3, 1.3], heat 6 -0.5 (n 200 each). Not measured in act 2, where nobody is called this way.
+
+**Dropped**
+- The call waits until the task is touched: the shares above did not move.
+- The patrol falls back to the EVAC when it hears a noise: -2.1 [-5.2, 0.4]. The patrol is often the first group met, so nobody is left to fall back.
+- The second group waits at the EVAC from the start: a task undone or over at once falls from 38.5 to 19.4% (-19 [-24, -14]), and by hand it gave the best turn of all, the drive grabbed under two guns with 22 tiles to run.
+  It failed on quiet turns, +0.6 [0.5, 0.8] against a limit of 0.3, nearly all on the walk in: the patrol used to be met there. Tried again with a shorter walk in.
+
+`SIGHTLINE_KILLTELE=1` prints `KIDLE` too: why a soldier had nothing to do.

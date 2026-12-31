@@ -104,6 +104,7 @@ public partial class Game
                 else if (m.Seen.TryGetValue(p, out var b) && (_turnCount - b.turn > BeliefTtl || PodSeesTile(pod, b.ghost.X, b.ghost.Y)))
                 { m.Seen.Remove(p); _beliefs.Remove(b.ghost); }   // too old, or the place is empty
             }
+            if (m.Contact) _summoned.Remove(pod);     // it has come (src/Game.Rally.cs)
         }
     }
 
@@ -170,7 +171,7 @@ public partial class Game
                 e.Alert = AlertLevel.Unaware; e.OnOverwatch = false; e.OwFocused = false; e.OwBrace = false;
                 if (Vision.Shows(e)) Fx.PopText(e.Pos + new Vector2(0, -30), "LOST THEM", Pal.TxtDim, 15f);
             }
-            _minds.Remove(pod); AiTele.Add("know.standdown");
+            _minds.Remove(pod); _summoned.Remove(pod); AiTele.Add("know.standdown");
         }
     }
 
