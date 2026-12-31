@@ -276,9 +276,8 @@ public static partial class View3D
     public static string HotWay(Game g)
     {
         bool On(Func<int, int, bool> hot) => g.PathPreview.Any(t => Vision.At(t.x, t.y) != Vision.Unseen && hot(t.x, t.y));
-        if (Combat.HasRunBoon(Boon.Pyromaniacs) && g.PathPreview.Count(t => Vision.At(t.x, t.y) != Vision.Unseen && (g.Grid.IsVent(t.x, t.y) || g.Grid.IsFire(t.x, t.y))) is > 0 and var hot)
-            return $"THROUGH {(On(g.Grid.IsVent) ? "A VENT" : "FIRE")}: -{hot * Unit.BurnDamage} HP";
-        return On(g.Grid.IsVent) ? "THROUGH A VENT: IT BURNS" : On(g.Grid.IsFire) ? "THROUGH FIRE: IT BURNS" : null;
+        int hot = g.PathPreview.Count(t => Vision.At(t.x, t.y) != Vision.Unseen && (g.Grid.IsVent(t.x, t.y) || g.Grid.IsFire(t.x, t.y)));
+        return hot == 0 ? null : $"THROUGH {(On(g.Grid.IsVent) ? "A VENT" : "FIRE")}: -{hot * Unit.BurnDamage} HP" + (Combat.HasRunBoon(Boon.Pyromaniacs) ? "" : ", THEN IT BURNS");
     }
 
     static void DrawLevelLine(Game g, Camera3D cam)

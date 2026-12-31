@@ -193,7 +193,7 @@ public static class EventCatalog
         new GameEvent
         {
             Id = "profiteer", Title = "WAR PROFITEER",
-            Flavor = "A broker will double your intel stake - if the dice favor you. House odds say he wins more than he loses.",
+            Flavor = "A broker will double your intel stake - if the dice favor you. The odds lean a little your way; the stake is half of what you have, never under 5.",
             Choices = new[]
             {
                 C("Gamble half your intel", "55%: double your stake, else lose it", O(EventOutcomeKind.GambleIntel, chance: 55)),

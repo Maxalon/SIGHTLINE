@@ -22892,3 +22892,31 @@ Whole campaigns won in per cent, n 160 a cell, paired on the slots of the table 
 
 No cell moved beyond its interval (+-6 to 10 in the middle of the table); the largest is act 2, focus, heat 2: +8.1 +-8.9. No TIMEOUT, no exception in 5760 campaigns. The floor holds narrowly: greedy RECRUIT in act 1 is at 24.4, where 24 is the least
 (n 160 is coarse; the paired rounds with n 800 to 1200 gave 27). Compare with this table from now on.
+
+## THE NEW PIECES TOGETHER, BY HAND (2026-12-31)
+
+Act 1 from the title on STANDARD to mission 8 (won so far, nobody dead; 9 and 10 not played), then act 2's mission 9 and finale at heat 2, both won.
+
+| mission | turns | quiet | without a decision | |
+|---|---|---|---|---|
+| 1 ELIMINATE | 5 | 2 | 2 | short and good |
+| 2 HACK (18x11) | 7 | 2 | 4 | everybody dead after turn 5, then two more hacks |
+| 3 RESCUE | 9 | 1 | 1-2 | the walk home was a fight |
+| 4 STEAL | 8 | 3 | 2 | the group at the EVAC gave the walk home a goal |
+| 5 SUPPLY RESCUE | 10 | 3 | 2 | four slow turns, then the liveliest fight so far |
+| 6 EVENT | - | - | - | a 5-intel gamble in a mission's place: the worst moment |
+| 7 DECAPITATE | 6 | 1 | 2 | ambush, crossfire, a target cornered with frags |
+| 8 ELITE DEFEND | 7 | 2 | 0 | the best of act 1 |
+| act 2, 9 HACK | 9 | 2 | 1 | great on floors 2 and 4; the 36-HP boss died in one turn, before it acted |
+| act 2, 10 WARLORD | 8 | 2 | 1 | the best mission of all; the third ward was a repeat |
+
+**Forks:** three of eight were real, two thin, three not (an ELITE with "safe, short", more pay and a perk against a STEAL). "Longest" was true every time, "riskiest/riskier" in two of four.
+**Shop:** a shopping list: 53 intel bought all that was wanted for 52, and before the finale 50 were left over. The held roof never came into play; the free re-roll was not met.
+
+**Mended:** an INTEL behind a raised deck keeps its ring and the ring takes the click (`SIGHTLINE_HIDDENMARKS=0`); the log keeps off the places of the mission; long hint lines fit the window at 120% text; an event no longer repeats the XP of the mission before it;
+the perk count is clear of the HP readout; a finished HACK on 18x11 says TASK DONE; the debrief says what the survivors brought (+n ALIVE); fire on the way says what it costs; the ward names its relay; BANDOLIER, TOUGH, WAR PROFITEER, WAVERS and DOCTRINE say what is true.
+Not photographed: the ward's relay, BLEEDS/CARRIED at large text, WAVERS.
+
+**Open, by weight:** the march is all or nothing (one soldier without a safe way refuses it for six, and in a tower one runs two floors ahead); intel has nothing to buy late, and the finale offers a cache of it; the EVENT;
+"RELAY IN REACH OF" stops the march and the button still says MARCH ON; PACK HUNT gave four actions back in the turn that killed the boss (one run); FERVOR's crit counts for aimed shots after a reaction in one's own turn (`ReactedThisTurn`);
+the relay flag of another floor takes clicks on the roof; FIELD DOCTRINE has no Enter, the event card no 1 and 2; PATCH's READY IN is hidden under HOLD; nobody says that PATCH raises a downed soldier.

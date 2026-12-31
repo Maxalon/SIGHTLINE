@@ -812,6 +812,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                     bool holdUp = g.Players.Any(q => q.Alive && !q.Downed && !q.IsVip);
                     string dtag = u.CarriedBy != null ? $"CARRIED BY {u.CarriedBy.Name}" : u.Stabilized ? (holdUp ? "HOLDING ON" : $"FADING ({u.DownedTurns})")
                                                : $"BLEEDING OUT ({u.DownedTurns})";
+                    if (Cfg.Measure(dtag, 12, 1f).X > r.Width - 14) dtag = u.CarriedBy != null ? "CARRIED" : u.Stabilized ? dtag : $"BLEEDS ({u.DownedTurns})";       // large text: the count stays, the word gives way
                     Cfg.Text(dtag,
                         new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(u.Stabilized ? Pal.Suspect : Pal.Foe, txtA));
                 }
@@ -1291,6 +1292,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// The ground of a DEFEND on the picture: the fight is there also where nobody stands. The log keeps off it if it can, but is not put away for it.
     static System.Collections.Generic.List<Rectangle> HoldGround(Game g) => g.AutoPlay ? new() : g.HoldZone.Select(t => View3D.TileBox(g, t.Item1, t.Item2)).ToList();
     const float HoldWeighs = 8f;        // of all of it; a line dropped weighs 1
+    const float PlaceWeighs = 8f;       // one place of the mission: the INTEL, the terminal, the drive
+    public static bool LogOffPlaces = true;      // off only for the self-test
 
     /// Top and height of the log. It hides nobody on the picture: it drops its oldest lines, or lifts itself over them, whichever costs less, and goes
     /// home when home has been free for a while. Somebody who only walks through does not move it.
@@ -1306,7 +1309,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             return true;
         }
         var hold = HoldGround(g);
-        float Hides(int rows, float lift) { var r = new Rectangle(x, bottom - lift - over - rows * lh, w, over + rows * lh); return hold.Count == 0 ? 0f : HoldWeighs * hold.Count(t => Raylib.CheckCollisionRecs(t, r)) / hold.Count; }
+        var places = g.AutoPlay || !LogOffPlaces ? new() : View3D.PlaceBoxes(g);
+        float Hides(int rows, float lift) { var r = new Rectangle(x, bottom - lift - over - rows * lh, w, over + rows * lh); return PlaceWeighs * places.Count(t => Raylib.CheckCollisionRecs(t, r)) + (hold.Count == 0 ? 0f : HoldWeighs * hold.Count(t => Raylib.CheckCollisionRecs(t, r)) / hold.Count); }
         (int rows, float lift) want = (0, 0f); float cost = float.MaxValue;
         for (int rows = shown; rows >= Math.Min(least, shown); rows--) for (float lift = 0f; bottom - lift - over - rows * lh >= highest; lift += 12f)
         {
@@ -1896,19 +1900,20 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (u != null && (g.Arming?.Hint?.Invoke(g, u) ?? (g.StanceOpen && !g.AimMode ? StanceHint(u) : null)) is { } hint)
         {
             string line = hint + "    ESC puts it away";
-            var m = Cfg.Measure(line, 14, 1f);
+            int fs = FitSize(line, 14, 11, Cfg.ScreenW - 40);
+            var m = Cfg.Measure(line, fs, 1f);
             _barTop -= 30f;
-            var box = new Rectangle(bx0 - 8, _barTop, m.X + 24, 24);
+            var box = new Rectangle(StripX(bx0 - 8, m.X + 24), _barTop, m.X + 24, 24);
             Raylib.DrawRectangleRec(box, Pal.RGBA(8, 12, 17, 225));
             Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), g.Arming?.Ink() ?? Pal.Accent);
-            Cfg.Text(line, new Vector2(box.X + 12, box.Y + 5), 14, 1f, Pal.Txt);
+            Cfg.Text(line, new Vector2(box.X + 12, box.Y + 5), fs, 1f, Pal.Txt);
         }
         // and what it costs, then what it may cost (src/Game.ReturnFire.cs)
         foreach (var (pay, ink) in new[] { (g.ThrowCost(), Pal.Accent), (g.ArmedAnswer(), Pal.Foe) })
         {
             if (pay == null) continue;
             _barTop -= 26f;
-            var box = new Rectangle(bx0 - 8, _barTop, Cfg.Measure(pay, 14, 1f).X + 24, 24);
+            float wide = Cfg.Measure(pay, 14, 1f).X + 24; var box = new Rectangle(StripX(bx0 - 8, wide), _barTop, wide, 24);
             Raylib.DrawRectangleRec(box, Pal.RGBA(8, 12, 17, 225));
             Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), ink);
             Cfg.Text(pay, new Vector2(box.X + 12, box.Y + 5), 14, 1f, ink);
@@ -1916,6 +1921,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         DrawActionHelp(g);
     }
+
+    /// The lines over the bar begin where it begins, and further left if they would run out of the window.
+    static float StripX(float x, float w) => MathF.Max(8f, MathF.Min(x, Cfg.ScreenW - 8f - w));
 
     static string StanceHint(Unit u) => $"{u.AbilityName}: {u.AbilityDesc}.";
 
@@ -2872,7 +2880,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         (string txt, Color col) state =
               d.Routed > 0                        ? (g.RoutLine(d), Pal.Suspect)
             : g.EnemyIsSearching(d)               ? ("SEARCHING — has lost sight of the squad", Pal.Suspect)
-            : g.PodWavering(d)                    ? ("WAVERS — kill one more of its group and the rest flee", Pal.Suspect)
+            : g.PodWavering(d)                    ? ("WAVERS — kill one of its group and the rest flee", Pal.Suspect)
             : d.Alert == AlertLevel.Alert         ? ("ALERT — knows the squad is here", Pal.Foe)
             : d.Alert == AlertLevel.Suspicious    ? ("SUSPICIOUS — moving to investigate", Pal.Suspect)
             : g.DormantDoing(d) != null           ? (g.DormantDoing(d), Pal.TxtDim)
@@ -6720,7 +6728,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 if (s switch
                 {
                     "GOOD AIM" => $"hits more often than most. Aim {u.Aim}.", "CLOSE" => "best from close by.", "FAR" => "best from far off.",
-                    "TOUGH" => $"takes more than most. {u.MaxHp} HP at full health.", "FAST" => $"walks further than most. {u.Mobility} tiles an action.", "FLANKER" => "best from the side, past the cover.",
+                    "TOUGH" => $"harder to kill than most. {u.MaxHp} HP at full health.", "FAST" => $"walks further than most. {u.Mobility} tiles an action.", "FLANKER" => "best from the side, past the cover.",
                     "OVERWATCH" => "best when they come to you.", "MEDIC" => "mends the others.", "HEAVY" or "SUPPRESS" => "a machine gun. It breaks cover and pins hostiles down.", _ => null,
                 } is { } says) l.Add($"{s}: {says}");
         return string.Join("\n", l);
@@ -6839,7 +6847,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Perk.CloseQuarters => $"AIM {u.Aim} > {u.Aim + Unit.PerkAim} inside {Unit.CloseRange} tiles",
         Perk.Marksman => $"AIM {u.Aim} > {u.Aim + Unit.PerkAim} at {Unit.LongRange}+ tiles",
         Perk.Siegebreaker => $"AIM {u.Aim} > {u.Aim + Unit.SiegebreakerAim} vs hunkered",
-        Perk.Bandolier => $"GRENADES {1 + u.BonusGrenades} > {1 + u.BonusGrenades + 1} / mission",
+        Perk.Bandolier => $"GRENADES {Upgrades.Grenades(u)} > {Upgrades.Grenades(u) + 1} / mission",
         Perk.Executioner => $"CRIT +{Unit.ExecutionerCrit} vs sub-half-HP",
         Perk.GiantSlayer => $"CRIT +{Unit.FirstStrikeCrit} vs full-HP",
         Perk.Vantage => $"CRIT +{Unit.VantageCrit} from high ground",
@@ -6948,6 +6956,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // class is always on the row so benching is an informed choice; WOUND is flagged in red.
         string rankLine = $"{u.RankName} - {u.Cls}";
         if (u.Wound > 0 && !Wounds.Stay) rankLine += $"  WOUNDED({u.Wound})";
+        // the count of perks ends short of the health lane beside it: a long class under a long rank gives the rank in short
+        else if (u.Perks.Count > 0 && Cfg.Measure($"{rankLine}{u.Perks.Count} perks", 12, 1f).X > w - 524 - 40 - 8 - 12) rankLine = $"{Run.RankShort[Math.Clamp(u.Rank, 0, Run.RankShort.Length - 1)]} - {u.Cls}";
         Cfg.Text(rankLine, new Vector2(x + 40, y + 23), 12, 1f, u.Wound > 0 ? Pal.Foe : (benched ? Pal.TxtDim : Pal.Accent));
         // how many perks trails the rank line on the same baseline; which ones is under the pointer (RowSays)
         if (u.Perks.Count > 0)
@@ -6956,7 +6966,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string codes = $"{u.Perks.Count} perk{(u.Perks.Count == 1 ? "" : "s")}";
             // W9: 9px -> 11px floor. Budget re-fit: the left block runs from x+40 (past the W12
             // glyph) to the HP lane at x+w-400 (w=640 rows), so the codes get what remains.
-            codes = Clip(codes, 12, Math.Max(0, Xp.ByKills ? 182 - rlw : w - 516 - 56 - rlw));
+            codes = Clip(codes, 12, Math.Max(0, Xp.ByKills ? 182 - rlw : w - 516 - 56 - 10 - rlw));
             Cfg.Text(codes, new Vector2(x + 40 + rlw + 8, y + 24), 12, 1f, benched ? Pal.RGBA(60, 92, 70) : Pal.Good);
         }
 
@@ -6990,13 +7000,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         else
         {
-            string got = u.XpLast == null ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
-            Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, u.XpLast == null ? Pal.Txt : Pal.Good);
+            bool paid = u.XpLast != null && g.RunState?.CurrentNode?.Kind != NodeKind.Event;        // an event pays none: what the mission before it paid has been read
+            string got = !paid ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
+            Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, paid ? Pal.Good : Pal.Txt);
             int progX = killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, progW = statusX - 8 - progX;
             if (!FitsWidth(prog, 12, progW) && prog.IndexOf(" (") is > 0 and var what) prog = prog[..what];       // what the rank brings goes before the count does
             Cfg.Text(Clip(prog, 12, progW), new Vector2(progX, y + 7), 12, 1f, Pal.Txt);
             // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
-            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : Xp.Sources(u), 12, (int)((RehabPaid(g, u) ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : paid ? Xp.Sources(u) : "nothing new: no mission", 12, (int)((RehabPaid(g, u) ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
         }
 
         _squadRows.Add((u, new Rectangle(x, y, hpX - x - 8, 40)));

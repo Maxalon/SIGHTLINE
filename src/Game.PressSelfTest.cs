@@ -99,7 +99,7 @@ public partial class Game
                 g.ClearModes(); u.Ammo = Math.Max(1, ammo); u.ActionsLeft = 0; Must(g.NoShotLine(e) != null, "no actions left and no word"); u.ActionsLeft = 2; (Vision.Enabled, u.Ammo, e.X, e.Y) = (en, ammo, ax, ay);
                 // ── fire on the way: PYROMANIACS are seared and do not catch it ──
                 var boons = Combat.RunBoons; var (fx, fy) = (u.X, u.Y); int was = g.Grid.Fire[fx, fy]; g.Grid.Fire[fx, fy] = 2; g.PathPreview = new() { (fx, fy) };
-                Combat.RunBoons = new(); Must(View3D.HotWay(g)?.EndsWith("IT BURNS") == true, $"fire on the way: '{View3D.HotWay(g)}'");
+                Combat.RunBoons = new(); Must(View3D.HotWay(g)?.EndsWith($"-{Unit.BurnDamage} HP, THEN IT BURNS") == true, $"fire on the way: '{View3D.HotWay(g)}'");
                 Combat.RunBoons = new() { Boon.Pyromaniacs }; Must(View3D.HotWay(g)?.EndsWith($"-{Unit.BurnDamage} HP") == true, $"fire on the way of PYROMANIACS: '{View3D.HotWay(g)}'");
                 Combat.RunBoons = boons; g.Grid.Fire[fx, fy] = was; g.PathPreview = new();
             }
