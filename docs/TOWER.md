@@ -853,16 +853,21 @@ Moving every unseen hostile and rebuilding all unscanned ground changes no route
 
 **It stops for:** a hostile awake, a new one, one who notices something, a patrol that moves; a shot, a hit, a soldier down or lost; bleeding or burning; concealment lost; a new HEARD; every message of the game except turn,
 pressure and intel lines; the squad's task reached; no way on. Fire, vents, shells, watched lanes, known live wires and the ground
-near an unaware hostile are walked round, or it does not go. While an awake hostile is in sight there is no march at all.
+near an unaware hostile are walked round. While an awake hostile is in sight there is no march at all.
 A hostile who dies in the player's sight, or by the squad's hand, leaves no LAST SEEN mark; one who dies unseen keeps it, for the player does not know.
 
+**Whoever can go, goes** (`SIGHTLINE_MARCHPART=0`; MARCHTEST leg p). One soldier without a safe way used to refuse the march of all six. Now the line at the pointer says who stays and why before the click ("SQUAD: MARCH, 3 TURNS, KRESS STAYS: FIRE ON THE WAY"),
+their card says STAYS and the button how many go (MARCH 5/6). Once there is a way they come after by themselves, asked before every walk; END TURN still asks about them, so such a turn is two presses. Whoever loses the way on the march is left out with one pause, and the others go on.
+Whoever stands under a strike may walk out over the marked tiles and never stops on one; if they cannot, it pauses before the turn ends. It still refuses when nobody with a gun can go, when somebody lies there uncarried, and when the goal itself is dangerous; near a sleeper or the cage all go short of it together, as before.
+
 **It pauses, and keeps its orders, for** a task or pickup in one soldier's reach and for a way much longer than it looked. Whoever stands at the task is taken out and selected; the others still close up as far as this turn
-allows; MARCH ON goes on. Behind a squadmate at a ladder nobody stops: they wait for their turn at it. A stop that remains says what to do: "KRESS IS IN THE WAY OF VEGA. MOVE KRESS FIRST", "NO WAY ON FOR VEGA. SEND THEM ANOTHER WAY".
+allows; MARCH ON takes the others, and none of them ends up where the one at the task could no longer reach it (`SIGHTLINE_MARCHLEAVES=0`, leg r). A relay that is cut, or burns only later, is no task. Behind a squadmate at a ladder nobody stops: they wait for their turn at it. A stop that remains says what to do: "KRESS IS IN THE WAY OF VEGA. MOVE KRESS FIRST", "NO WAY ON FOR VEGA. SEND THEM ANOTHER WAY".
 
 **The key after a stop.** Enter means END TURN again once a march is over. The first press then says how many can still act and asks; a second one within 0.8 seconds of the stop does nothing. After a pause the button still reads MARCH ON.
 
 **The squad keeps together.** In the open nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
 While somebody's way this turn takes a stair, ladder or ramp, the foremost goes first with all actions, and the three tiles count from where the last one can be when the turn ends. Holding back after every action left the first ones standing on the landing, and the rest queued below (`SIGHTLINE_MARCHFLOW=0` is that). The price: a stop on a climb can find the foremost one action ahead of the second, who still has both of theirs. On the roof finale that was 8 steps or more in 18 of 27 stops, 3 with the old rule.
+Over several floors nobody takes a stair or ladder that puts them two landings ahead of half the squad (`SIGHTLINE_MARCHLANDING=0`, leg q). Two ahead of the very last was measured as well: a turn in four more, for a whole squad does not fit round one stair and everybody waits for the sixth in the queue.
 Onto a floor nobody has scanned the first one waits below until somebody with a gun and an action left is one action from the landing, so a contact up there does not find them alone (`SIGHTLINE_MARCHFOOT=0`; MARCHTEST leg m: 9 of 12 stairs before, 0 after).
 Meanwhile those who can still get up this turn queue before those who cannot. Price: 83 turns for the 12 towers of the test instead of 82, 2 turns more on 12 stairs where the squad comes from far.
 The picture goes to a hostile that stops the march or is named by a banner, floor and all, until the player asks for somebody.

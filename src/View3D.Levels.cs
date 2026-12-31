@@ -287,7 +287,7 @@ public static partial class View3D
         if (g.Arming is { Arc: true } or { At: Aimed.Foe or Aimed.Ally } && g.VerbRefusal(g.Arming, g.Selected, x, y) is { } no) (s, ink) = (no, Pal.Foe);
         else
         {
-            if (Targeting(g) || g.SeenUnitAt(x, y) is { } on && (on.Team != Team.Player || g.WayUpAt(x, y) == null)) return;       // one of ours on the way up hides what it is
+            if (Targeting(g) || g.SeenUnitAt(x, y) is { } on && (on.Team != Team.Player || g.WayUpAt(x, y) == null && !(g.SquadPicked && g.MarchPointed != null))) return;       // one of ours on the way up hides what it is; and the squad can be sent to the captive
             s = LevelLine(g, x, y); var hot = HotWay(g); if (s == null && hot == null) return;
             ink = g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null || g.PathPreview.Count > 0 && s?.Contains("BOTH ACTIONS") == true ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
             if (hot != null) s = s == null ? hot : s + "  " + hot;

@@ -9,9 +9,9 @@ namespace Sightline;
 /// What an order to march looks like (Game.March.cs): the way, a ring where each turn ends, and the turn's number on it.
 public static partial class View3D
 {
-    /// What the mission wants fetched or worked at: the things a march stops beside.
+    /// What the mission wants fetched or worked at: the things a march stops beside. A relay that is cut, or burns only later, is a small mark and no work for anybody.
     public static IEnumerable<(int x, int y, string what)> Wanted(Game g) =>
-        Beacons(g).Where(b => b.Label != "EVAC" && b.Label != "HOLD" && b.Note?.StartsWith("CUT") != true).Select(b => (b.X, b.Y, b.Label));
+        Beacons(g).Where(b => b.Label != "EVAC" && b.Label != "HOLD" && (!b.Minor || b.Label == "INTEL")).Select(b => (b.X, b.Y, b.Label));
 
     /// Where such a thing stands in the picture, its mark over it included.
     public static Rectangle PlaceBox(Game g, int x, int y) { var c = ToScreen(MarchAt(g, x, y), g.Cam3D); float r = PixelsPerUnit(g.Cam3D) * 0.5f; return new(c.X - r, c.Y - 2f * r, 2f * r, 3f * r); }
