@@ -253,13 +253,13 @@ public static partial class View3D
 
     /// On another floor of a tower than the one in view. Such a marker is an outline: small, hollow, without a filled foot, with the arrow that
     /// says up or down; what it wears is told when it is pointed at. The soldier in hand is drawn in full wherever they are.
-    static bool Elsewhere(Grid g, Unit u) => Atlas.Tall && u != _live?.Selected && FloorTag(g, u) != null;
+    static bool Elsewhere(Grid g, Unit u) => Atlas.Tall && u != _live?.Selected && FloorSaid(g, u) != null;
 
-    /// And not at all where a panel lies over it: half a mark under the buttons is nobody. The section of the floors has everybody, and one who is awake gets the arrow at the edge.
+    /// And not at all where a panel lies over it: half a mark under the buttons, the top line or the line of keys is nobody. The section of the floors has everybody, and one who is awake gets the arrow at the edge.
     static bool Buried(MarkerBox b)
     {
-        if (!b.Far) return false; if (b.Plate.Y < Cfg.HudTopInset + b.R) return true;
-        foreach (var p in Hud.Panels) if (!p.Equals(Hud.LogBox) && Raylib.CheckCollisionPointRec(b.Plate, Grown(p, b.R * 0.5f))) return true;
+        if (!b.Far) return false; if (b.Plate.Y < Cfg.HudTopInset + b.R || b.Plate.Y > WordFloor - b.R - 10f) return true;
+        foreach (var p in Hud.Cards) if (!p.Equals(Hud.LogBox) && Raylib.CheckCollisionPointRec(b.Plate, Grown(p, b.R * 0.5f))) return true;
         return false;
     }
 
@@ -271,8 +271,8 @@ public static partial class View3D
         if (u.Team == Team.Enemy) b.R *= 1.24f;                       // a diamond holds less than a disc
         if (u.IsBoss || u.Cls == "ELITE") b.R *= 1.15f;
         bool away = b.Far = Elsewhere(g, u);                          // the floor in view comes first
-        b.Away = away && u.Team == Team.Player;                       // one of ours the roster shows as well: a small mark, no more
-        if (away) b.R = b.Away ? MathF.Max(8f, b.R * 0.5f) : MathF.Max(9f, b.R * 0.68f);
+        b.Away = away && u.Team == Team.Player && FloorTag(g, u) != null;                       // one of ours the roster shows as well: a small mark, no more
+        if (away) b.R = u.Team == Team.Player ? MathF.Max(8f, b.R * 0.5f) : MathF.Max(9f, b.R * 0.68f);
         b.Plate = b.Ground - new Vector2(-_aside.GetValueOrDefault(u), b.R + 11f + b.Px * 0.14f);
         float hw = MathF.Max(away ? 20f : 28f, b.R * 1.7f);
         b.Hp = new Rectangle(MathF.Round(b.Plate.X - hw * 0.5f), MathF.Round(b.Plate.Y + b.R + 2f), MathF.Round(hw), away ? 4f : 6f);
@@ -337,7 +337,7 @@ public static partial class View3D
 
         int sides = Sides(u);
         float a = b.Hidden ? 0.60f : m is Mark.Spent ? 0.62f : m == Mark.Dormant ? 0.85f : 1f;
-        if (u.Shadowed > 0) a *= 0.7f; if (b.Far) a = MathF.Min(a, b.Away ? 0.45f : 0.8f);
+        if (u.Shadowed > 0) a *= 0.7f; if (b.Far) a = MathF.Min(a, b.Away ? 0.45f : u.Team == Team.Player ? 0.7f : 0.8f);
         bool solid = !b.Hidden && !b.Far && u.Shadowed == 0 && (m is Mark.Selected or Mark.Alert or Mark.Boss);
 
         Raylib.DrawLineEx(c + Vector2.Normalize(b.Ground - c) * (r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
@@ -361,9 +361,9 @@ public static partial class View3D
         else Renderer.DrawClassGlyph(u.Cls, c, mark, r * (sides == 4 ? 0.52f : 0.66f));
 
         // on another floor than the one in view: an arrow to it. The word stands beside one of a group (Say.Floor)
-        if (FloorTag(g, u) != null)
+        if (FloorSaid(g, u) != null)
         {
-            var q = new Vector2(c.X - r - 8f, c.Y); float up = CutAway(g, u.X) ? 1f : -1f;
+            var q = new Vector2(c.X - r - (m == Mark.Boss || _live != null && _live.HasHvt && u == _live.Hvt ? 20f : 8f), c.Y); float up = CutAway(g, u.X) ? 1f : -1f;       // clear of the brackets and the second ring
             Raylib.DrawCircleV(q, 8f, Fade(Pal.Bg, 0.85f));
             for (int i = 0; i < 2; i++)
             {
@@ -527,7 +527,7 @@ public static partial class View3D
         if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);
         if (g.AtLedge(u.X, u.Y) && !far) Tag("LEDGE", Pal.Suspect, !foe);       // our own danger is said whatever stands there; the edge itself is hatched
         bool flag = Atlas.Tall && g.CaptiveLocked && u == g.Vip && Atlas.Floor(u.X) != Floor && !Pointed(u);       // their flag says who, and on which floor
-        if (!u.Downed && !flag && FloorTag(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
+        if (!u.Downed && !flag && FloorSaid(g.Grid, u) is { } floor) AskTag(Say.Floor, u, b, floor, Pal.Txt, once: floor);
 
         if (g.Warded(u)) AskOver(Say.Urgent, u, b, g.WardFailing ? "WARD FAILING" : "WARDED", Pal.Suspect);
         if (foe && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)

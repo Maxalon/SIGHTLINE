@@ -146,6 +146,7 @@ public static partial class View3D
     /// LOOKKIND=motion. A hop: a plate that moves more than 5 px in a 60th of a second against its own foot; a word, more than 12 against its plate.
     public static void Hops(int boards, int from, Action<string, int> add)
     {
+        string film = Environment.GetEnvironmentVariable("SIGHTLINE_LOOKSHOT");       // a seed: that crowd as the player sees it, every third frame of the walk and the turn
         bool curve = Game.BoardCurve, act = Storeys.Act2, vis = Vision.Enabled; int tower = Storeys.Tower, w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; double clock = 50; Raylib.SetTargetFPS(0);
         for (int seed = from; seed < from + boards; seed++)
         {
@@ -164,7 +165,9 @@ public static partial class View3D
                     float t = f / 180f; Renderer.TimePin = Hud.TimePin = clock += 1 / 60.0;
                     if (part == 0) walker.Pos = Vector2.Lerp(a, b, t); else if (part == 1) YawDeg = yaw + 90f * t; else Zoom = zoom * (0.7f + 1.1f * t);
                     ClampPan(g.Grid); var cam = g.Cam3D; _live = g; add($"{name} frames", 1);
-                    Raylib.BeginDrawing(); Raylib.ClearBackground(Pal.Bg); StepAside(g.Grid, AllUnits(g), cam); DrawMarkers(g.Grid, AllUnits(g), cam); DrawUnitState(g, AllUnits(g), cam); Raylib.EndDrawing();       // the units and their words, no board
+                    bool shoot = film == seed.ToString() && part < 2; Raylib.BeginDrawing(); Raylib.ClearBackground(Pal.Bg);
+                    if (shoot) DrawPlayable(g); else { StepAside(g.Grid, AllUnits(g), cam); DrawMarkers(g.Grid, AllUnits(g), cam); DrawUnitState(g, AllUnits(g), cam); }       // else the units and their words, no board
+                    Raylib.EndDrawing(); if (shoot && f % 3 == 0) Raylib.TakeScreenshot($"film_{(Gliding ? "g" : "p")}{part}_{f:000}.png");
                     var next = new Dictionary<(Unit, string), Vector2>();
                     foreach (var u in crowd)
                     {

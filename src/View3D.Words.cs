@@ -65,10 +65,13 @@ public static partial class View3D
         } });
     }
 
+    /// Between a plate and a word to its left: the arrow of another floor stands there.
+    static float LeftAir(Unit u) => _live == null || FloorSaid(_live.Grid, u) == null ? 5f : MarkOf(u, _live.Selected) == Mark.Boss || _live.HasHvt && u == _live.Hvt ? 32f : 20f;
+
     /// A state of a unit: at its right shoulder, else at its left.
     static void AskTag(Say rank, Unit u, MarkerBox b, string s, Color ink, string once = null)
     {
-        float w = PillSize(s).X, right = b.Plate.X + b.R + 5f, left = b.Plate.X - b.R - (_live != null && FloorTag(_live.Grid, u) != null ? 20f : 5f) - w,      // clear of its floor arrow
+        float w = PillSize(s).X, right = b.Plate.X + b.R + 5f, left = b.Plate.X - b.R - LeftAir(u) - w,      // clear of its floor arrow
               y = b.Plate.Y - b.R;
         int rows = Pointed(u) ? 6 : TagsWorn; var spots = new Vector2[rows * 2 + 2];
         for (int i = 0; i < rows; i++) { spots[i] = new Vector2(right, y + TagRow * i); spots[rows + i] = new Vector2(left, y + TagRow * i); }
@@ -98,7 +101,7 @@ public static partial class View3D
         float y = b.Plate.Y - b.R - 25f;
         float beside = b.R + 5f + PillSize(s).X * 0.5f;
         AskPill(rank, u, s, ink, true, false, "over", 0, new Vector2(b.Plate.X, y),
-                new Vector2(b.Plate.X + beside, b.Plate.Y - b.R), new Vector2(b.Plate.X - beside, b.Plate.Y - b.R), new Vector2(b.Plate.X, y - TagRow));
+                new Vector2(b.Plate.X + beside, b.Plate.Y - b.R), new Vector2(b.Plate.X - beside + 5f - LeftAir(u), b.Plate.Y - b.R), new Vector2(b.Plate.X, y - TagRow));
     }
 
     static Unit Weighed(Game g) => g.AimMode ? g.AimTarget : g.SeenUnitAt(g.HoverX, g.HoverY);

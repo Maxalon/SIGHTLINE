@@ -39,8 +39,8 @@ public static partial class View3D
         }
         if (g.HasTerminal && g.HackProgress < Game.HackRequired)
         {
-            string how = g.WorkNote(g.Terminal.x, g.Terminal.y, "HACK"); if (Atlas.Tall && Atlas.Floor(g.Terminal.x) != Floor && how.EndsWith("BESIDE IT")) how = "";      // on another floor: a short sign, it lies among the units of this one
-            Add(g.Terminal.x, g.Terminal.y, "TERMINAL", $"{g.HackProgress}/{Game.HackRequired}  {how}".TrimEnd(), Pal.VipGold);
+            string how = g.WorkNote(g.Terminal.x, g.Terminal.y, "HACK"), more = null; if (Atlas.Tall && Atlas.Floor(g.Terminal.x) != Floor) (how, more) = ("", how.Length > 0 ? how : null);      // on another floor: a short sign, it lies among the units of this one
+            Add(g.Terminal.x, g.Terminal.y, "TERMINAL", $"{g.HackProgress}/{Game.HackRequired}  {how}".TrimEnd(), Pal.VipGold); l[^1] = l[^1] with { More = more };
         }
         if (g.HasSabotage)
             for (int i = 0; i < g.SabotageSites.Count; i++)
@@ -290,7 +290,6 @@ public static partial class View3D
         for (int i = 0; i <= 56; i++)
         {
             float by = (i + 1) / 2 * (i % 2 == 0 ? 8f : -8f); var p = side ? new Vector2(home.X, Util.Clamp(home.Y + by, v.Y, v.Y + v.Height)) : new Vector2(Util.Clamp(home.X + by, v.X, v.X + v.Width), home.Y);
-            if (p.X > Hud.LogPanelX - 60f) p.Y = MathF.Min(p.Y, Hud.LogTop - 18f);
             var way = Vector2.Normalize(to - p); var head = Head(p, size); var plate = PlateOf(p, way, words); float cost = MathF.Abs(by);
             foreach (var h in _held) { if (Raylib.CheckCollisionRecs(head, h)) cost += 400f; if (words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f; }
             foreach (var h in Hud.Panels) if (Raylib.CheckCollisionRecs(head, Grown(h, 5f)) || words != default && Raylib.CheckCollisionRecs(plate, h)) cost += 400f;

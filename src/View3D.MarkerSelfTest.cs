@@ -172,6 +172,8 @@ public static partial class View3D
                     int lit = 0, all = 0;
                     for (int y = -20; y <= 20; y++) for (int x = -20; x <= 20; x++) if (MathF.Abs(x) + MathF.Abs(y) < 17) { var c = Raylib.GetImageColor(im, (int)(b.Plate.X + x * b.R * 0.05f), (int)(b.Plate.Y + y * b.R * 0.05f)); all++; if (c.R + c.G + c.B > 300) lit++; } Raylib.UnloadImage(im); if (b.Far != (f != 2)) fails.Add($"(H) floor {f} in view: far is {b.Far}"); return lit * 100f / all;
                 }
+                var street = (from x in Enumerable.Range(0, g.Grid.W) from y in Enumerable.Range(0, g.Grid.H) where g.Grid.IsFloor(x, y) && g.Grid.Up[x, y] <= 0 select (x, y)).First(); var (ex, ey) = (e.X, e.Y);
+                (e.X, e.Y) = street; e.SyncPos(); Floor = 2; if (FloorTag(g.Grid, e) != null) fails.Add("(H) stage: the street is covered"); if (!MarkerAt(g.Grid, e, g.Cam3D).Far || FloorSaid(g.Grid, e) == null) fails.Add("(H) one on the street looks as if they stood on floor 2"); (e.X, e.Y) = (ex, ey); e.SyncPos();
                 float here = Bright(2), there = Bright(1); detail.Append($" a plate filled to {here:0}% on this floor, {there:0}% on another;"); if (here < 50f || there > here * 0.65f) fails.Add($"(H) the plate of an alert hostile is as full on another floor ({there:0}%) as on this one ({here:0}%)");
             }
             finally { Storeys.Act2 = act0; Storeys.Tower = tower0; Game.BoardCurve = curve0; Vision.Enabled = false; _live = null; ForgetFloors(); ResetCamera(); Cfg.SetBoard(w0, h0, t0); Util.Reseed(0); }

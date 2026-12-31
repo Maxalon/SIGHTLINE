@@ -530,6 +530,17 @@ public static partial class View3D
                     }
                 }
                 finally { _seen.Clear(); Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(panels); Vision.Enabled = false; Vision.Stamp = 0; }
+                // beside a tall log the arrows to several places keep apart
+                {
+                    int pairs = 0, same = 0; float top = Hud.LogTop; var log = Hud.LogBox; Vision.Enabled = false;
+                    for (int n = 0; n < 6; n++)
+                    {
+                        var g = Stage(40, 24, 2.4f, out _); g.Fx.Texts.Clear(); g.Selected = null; foreach (var o in g.Enemies) o.Alive = false; g.EvacZone.Clear(); g.EvacZone.Add((38, 4 + n)); g.CachePresent = true; (g.CacheX, g.CacheY) = (38, 7 + n); Pan = new Vector2(-40f, 0f); ClampPan(g.Grid);
+                        Hud.Panels.Clear(); Hud.Cards.Clear(); Hud.LogBox = new Rectangle(Hud.LogPanelX, 260f, 290f, 380f); Hud.LogTop = 260f; Hud.Panel(Hud.LogBox); WordsDrawn(g);
+                        var heads = _pointers.FindAll(p => p.R.Width == p.R.Height).ConvertAll(p => p.R); for (int i = 0; i < heads.Count; i++) for (int k = i + 1; k < heads.Count; k++) { pairs++; if (Raylib.CheckCollisionRecs(Grown(heads[i], -6f), Grown(heads[k], -6f))) same++; }
+                    }
+                    (Hud.LogTop, Hud.LogBox) = (top, log); Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(panels); if (pairs < 4 || same > 0) fails.Add($"(V) beside the log {same} of {pairs} pairs of arrowheads lie on each other");
+                }
                 detail.Add($"{marks} marks of memory under a panel"); if (marks < 8) fails.Add($"(V) vacuous: {marks} marks");
             }
             // (P) why a key does nothing is said whatever flag of the mission stands over the soldier: the player asked
