@@ -51,7 +51,7 @@ public partial class Game
                 Is(there.All(e => stood[e] == (e.X, e.Y)), $"{at}: a noise draws them off"); Is(!g.Sleepers.Any(g.HoldsTheExit), $"{at}: they are called"); far++;
                 // ── D: the call says whom it does not fetch, for as long as they wait there ──
                 string Call() { g.Phase = Phase.PlayerTurn; g._called.Clear(); g._called.Add((g.Players[0], 1, 1)); g._rallied = true; g.SayRally(); return g.BannerText + " | " + g.RallyHud?.say; }
-                Is(Call().Split("ALL BUT THE EVAC GUARD").Length == 3, $"{at}: the call says {Call()}"); foreach (var e in there) e.Alert = AlertLevel.Alert;
+                Is(Call().Split("ALL SLEEPERS BUT THE EVAC GUARD").Length == 3, $"{at}: the call says {Call()}"); foreach (var e in there) e.Alert = AlertLevel.Alert;
                 Is(!Call().Contains("EVAC"), $"{at}: awake, and the call says {Call()}"); foreach (var e in there) { e.Alert = AlertLevel.Unaware; e.Alive = false; } Is(!Call().Contains("EVAC"), $"{at}: dead, and the call says {Call()}");
             }
             Is(held > boards / 5, $"vacuous: {held} of {boards} boards are held"); Is(walkers >= 5, $"only {walkers} walk alone"); Is(far == held, "leg B"); (float was, float now) C(string k) => sums.GetValueOrDefault(k);

@@ -271,6 +271,8 @@ public static class Program
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLALL") == "1") Game.CallAll = true;          // whoever was awake at the call, or lost the squad after it, comes too
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_STANCEBACK") == "0") Game.StanceBack = false;   // a stance nobody used is spent
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WAYHELD"), out int wayHeld)) Mission.WayHeld = wayHeld;     // the first mission in which a group waits at the way out; 0: never (src/Mission.Garrison.cs)
         Mission.WayTower = Environment.GetEnvironmentVariable("SIGHTLINE_WAYTOWER") != "0";     // the same on the roof of a tower (Mission.HoldTheRoof)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WAYWALKER") == "0") Mission.WayWalker = false;     // ... and nobody walks the ground before the task

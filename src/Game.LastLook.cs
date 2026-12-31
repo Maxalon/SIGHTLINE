@@ -86,6 +86,7 @@ public partial class Game
         bool walk = Enemies.Any(e => e.Alive && e.Mobility > 0 && _beats.TryGetValue(e.PodId, out var b) && !b.Holds);
         if (down && ComeEarly) first = walk;                // said again: it is the other half of the rule
         if (first) ShowBanner(!_toStreet ? walk ? "THEY SEARCH THE UPPER FLOORS" : "YOU HEAR THEM" : walk ? "THE LAST ONES COME LOOKING" : "YOU HEAR THE LAST ONES", true, Audio.CueFor(Audio.GameEvent.Contact));
+        if (first && walk) TeleCall(true);
         if (first) BannerMax = BannerTimer = 2.4f;     // it changes what to do next: time to read it
         BannerSub = $"somebody is on {on}";
         if (on != before) Stats.Log(_turnCount, (int)Team.Player, $"Heard on {on}");

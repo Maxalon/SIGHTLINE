@@ -135,6 +135,17 @@ public static partial class View3D
             if (hidden > 0) fails.Add($"(H) {hidden} of {said} words lie under the HUD, the first {first}");
             if (chips == 0 || bare > 0) fails.Add($"(H) the camera and floor chips say where they lie in {chips - bare} of {chips} frames");      // it ends 6 px into the words' room
             if (said < 300) fails.Add($"(H) vacuous: {said} words");
+            // (S) a scout flight on a big board seen whole: every mark has its word, and in a later turn its age
+            foreach (int turn in new[] { 1, 4 })
+            {
+                var g = Stage(40, 24, 1f, out _); foreach (var e in g.Enemies) e.Alive = false;
+                Vision.Enabled = true; Vision.Reset(g.Grid); int stamp0 = Vision.Stamp; Vision.Stamp = g.Turn - (turn - 1); int n = 0;
+                foreach (var (x, y) in new[] { (30, 6), (31, 6), (30, 7), (32, 7), (34, 18), (35, 18), (35, 19) })
+                { var e = new Unit { Name = "S", Cls = n % 2 == 0 ? "BRUISER" : "SPOTTER", Team = Team.Enemy, X = x, Y = y, Hp = 5, MaxHp = 5, PodId = 50 + n / 4 }; e.SyncPos(); g.Enemies.Add(e); n++; }
+                Scout = true; TrackSightings(g.Enemies); Vision.Stamp = g.Turn; var want = ScoutLabels(); var got = WordsDrawn(g).FindAll(k => want.Contains(k.T)); Vision.Stamp = stamp0;
+                if (want.Count != n || got.Count != n || turn > 1 != want.All(l => l.EndsWith($" -{turn - 1}T"))) fails.Add($"(S) turn {turn}: {got.Count} words for {n} scout marks: {string.Join(", ", want)}");
+                Vision.Enabled = false; _seen.Clear();
+            }
             // (D) and (E): a hostile out of sight, with everything a crowd carries, in the middle of it
             {
                 var g = Stage(18, 11, 0f, out var who);
