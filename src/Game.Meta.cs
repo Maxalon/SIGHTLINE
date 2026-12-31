@@ -181,7 +181,8 @@ public partial class Game
     {
         if (_run == null || NoPersist && !RerollForIntel) return;
         if (!CanReroll) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
-        if (RerollForIntel) { int cost = RerollCost; _run.Intel -= cost; Stats.RecordIntel(-cost); Stats.RecordPurchase("RE-ROLL"); }
+        if (RerollIsFree) Stats.RecordPurchase("FREE RE-ROLL");
+        else if (RerollForIntel) { int cost = RerollCost; _run.Intel -= cost; Stats.RecordIntel(-cost); Stats.RecordPurchase("RE-ROLL"); }
         else _pendingSalvage += MetaProg.ShopRerollCost;
         _shopReroll++;
         RefreshShopOffer();

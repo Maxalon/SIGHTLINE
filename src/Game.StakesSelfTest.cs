@@ -7,12 +7,12 @@ namespace Sightline;
 public partial class Game
 {
     /// SIGHTLINE_STAKESTEST: what a wound costs and what intel buys (src/Wounds.cs). Red with any of SIGHTLINE_WOUNDSTAY=0, SIGHTLINE_WOUNDHP=0,
-    /// SIGHTLINE_TREATSHARE=0 and SIGHTLINE_REROLL=salvage.
+    /// SIGHTLINE_TREATSHARE=0, SIGHTLINE_REROLL=salvage and SIGHTLINE_SUPPLYGIFT=0.
     public static string StakesSelfTest()
     {
         var fails = new List<string>();
         void Is(bool ok, string what) { if (!ok) fails.Add(what); }
-        string bot = BotTreat;
+        string bot = BotTreat, built = BuildOverride;
         Game Shop(int mission, int intel, int heat = 0)
         {
             Util.Reseed(11);
@@ -100,6 +100,24 @@ public partial class Game
                 g._run.Intel = second - 1; g.TryRerollShopSlate(); Is(g._run.Intel == second - 1 && g.RerollCost == second, "E:re-rolled without the intel");
                 g.OpenBarracks(); Is(g.RerollCost == first, "E:the next barracks");
             }
+            // (H) a SUPPLY heal nobody needs: the first re-roll behind it is free, the node says so before, the debrief after, and a save keeps it
+            {
+                var g = Shop(5, 0); var r = g._run; string slate = string.Join(",", g.ShopOffer());
+                r.DebriefSurvivors(true); g.OpenBarracks(); Is(r.FreeReroll && r.Report.Contains(Run.GiftSays) && Hud.ReportRows(r).Contains(Run.GiftSays), "H:nothing for a healthy squad");
+                r.AtBarracks = true; var back = SaveGame.FromText(SaveGame.Text(r)); Is(back.FreeReroll == r.FreeReroll && back.Report.Contains(Run.GiftSays), "H:the save forgot it");
+                Is(g.RerollCost == 0 && g.CanReroll, $"H:costs {g.RerollCost}"); g.TryRerollShopSlate();
+                Is(r.Intel == 0 && string.Join(",", g.ShopOffer()) != slate && g.RerollCost == RerollFirst, $"H:{r.Intel} left, the next one {g.RerollCost}"); g.TryRerollShopSlate(); Is(g.RerollCost == RerollFirst, "H:free twice");
+                r.DebriefSurvivors(); Is(!r.FreeReroll && !r.Report.Contains(Run.GiftSays), "H:a plain mission gives it"); r.AtBarracks = true; Is(!SaveGame.Text(r).Contains("FreeReroll"), "H:written into every save");
+                r.Squad[0].Hp = 1; r.DebriefSurvivors(true); Is(!r.FreeReroll && r.Squad[0].Hp == r.Squad[0].MaxHp, "H:healed and given as well");
+                foreach (var u in r.Squad) (u.Wound, u.Hp) = (0, u.MaxHp); r.DebriefSurvivors(true); g.SetupMission(6); Is(!r.FreeReroll, "H:kept into the next mission");
+                var node = r.Map.First(n => n.Kind == NodeKind.Supply); var says = Hud.NodeHoverLines(r, node); Is(says.Any(l => l.Contains("After the win: full squad heal")) && says.Any(l => l.Contains("If nobody needs it: a free re-roll")), "H:the node does not say it");
+                foreach (string build in new[] { "legacy", "focus" })
+                {
+                    g = Shop(5, 14); r = g._run; BuildOverride = build; r.DebriefSurvivors(true); r.PendingPerks.Clear(); g.OpenBarracks();
+                    for (int i = 0; i < 8 && g._shopReroll == 0; i++) { g._shopDone = false; r.Intel = 14; g.AutoShop(); }
+                    Is(g._shopReroll > 0, $"H:the {build} bot leaves it"); BuildOverride = built;
+                }
+            }
             // (G) a wounded soldier has half HP at most, on the barracks screen and on the board, until rested or treated
             {
                 var g = Shop(4, 100); var r = g._run; foreach (var u in r.Squad) u.Benched = false;
@@ -124,7 +142,7 @@ public partial class Game
             }
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()); }
-        finally { BotTreat = bot; }
+        finally { BotTreat = bot; BuildOverride = built; }
         return fails.Count == 0 ? "STAKESTEST: PASS (a wound stays, halves HP, rests and is paid for by how bad it is; treated soldiers go; the slate costs intel; the bots know)"
             : "STAKESTEST: FAIL " + string.Join(" | ", fails.Take(6));
     }

@@ -1887,6 +1887,14 @@ public partial class Run
     /// exists. What the pair buys is that a future round can isolate the WHOLE of that wave.
     public static bool SupplyHealFirst = false;
 
+    /// A SUPPLY heal that gave nobody a point of HP pays another way: the first re-roll of the shop's slate behind it is free. The heal lands
+    /// after the mission, and only a wound holds HP back by then, so on two of five won SUPPLY missions there was nothing to heal.
+    /// SIGHTLINE_SUPPLYGIFT=0: a heal that is not needed is worth nothing.
+    public static bool SupplyGift = true;
+    /// This barracks' first re-roll is free. Set by the debrief, saved with the barracks, gone with the next mission.
+    public bool FreeReroll;
+    public const string GiftHead = "SUPPLY: ", GiftSays = GiftHead + "nobody needed the heal. The first re-roll is free";
+
     /// Apply promotions (from accumulated kills) and field-heal to the survivors,
     /// then backfill empty squad slots with fresh rookie recruits.
     /// Each rank-up queues a perk choice (PendingPerks) the player resolves in the
@@ -1910,6 +1918,7 @@ public partial class Run
         // MID-MISSION; a blanket Clear() here would silently eat that earned pick. Offers whose
         // unit died or left the squad still drop (the old Clear()'s actual job — every offer
         // queued in a barracks is resolved in that same barracks, so this is normally a no-op).
+        ForkTele.Debrief(); int given = 0; FreeReroll = false;
         PendingPerks.RemoveAll(o => o.Unit == null || !o.Unit.Alive || !Squad.Contains(o.Unit));
         PendingSpecs.RemoveAll(o => o.Unit == null || !o.Unit.Alive || !Squad.Contains(o.Unit));
         // Heat "LINGERING WOUNDS": wounds bite a mission longer and field medicine is halved.
@@ -2003,15 +2012,19 @@ public partial class Run
             // raised MaxHp is filled). It fires under HIGH STAKES too -- that contract removes the
             // FREE field-heal, not a reward the player routed for. A benched soldier is already
             // full above; this is a no-op for them.
+            ForkTele.Man(u, Math.Min(u.Hp, Wounds.Top(u)));
             if (fullHeal && !SupplyHealFirst && u.Hp < u.MaxHp)
             {
                 int before = u.Hp;
                 u.Hp = u.MaxHp;                 // the one heal the cap of a wound does not hold back
+                given += u.Hp - before;
                 Report.Add($"{u.Name} fully resupplied  (+{u.Hp - before} HP)");
             }
             if (!atOnce && (!fullHeal || SupplyHealFirst)) u.Hp = Math.Min(u.Hp, Wounds.Top(u));
         }
 
+        ForkTele.HealIs(this, fullHeal);
+        if (SupplyGift && fullHeal && !SupplyHealFirst && given == 0) { FreeReroll = true; Report.Add(GiftSays); }
         // bonds: every pair of survivors that shared this mission grows closer
         AdvanceBonds(); var had = new HashSet<Unit>(Squad);
 

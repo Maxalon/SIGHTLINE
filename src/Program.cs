@@ -281,6 +281,7 @@ public static class Program
         Game.BotTreat = Environment.GetEnvironmentVariable("SIGHTLINE_BOTTREAT") ?? "";
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STAKESTELE") == "1") StakesTele.On = true;      // src/StakesTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETELE") == "1") LineTele.On = true;          // src/LineTele.cs
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FORKTELE") == "1") ForkTele.On = true;          // src/ForkTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ARMORTELE") == "1") ArmorTele.On = true;        // src/ArmorTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSTELE") == "1") BossTele.On = true;          // src/BossTele.cs
         // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
@@ -845,6 +846,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SABOTAGEOUT") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 2);
         // SIGHTLINE_VAULTS=0 : new campaigns of act 2 have the one VAULT under every roof (Run.MapRule 3, docs/TOWER.md section 21).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_VAULTS") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 3);
+        // SIGHTLINE_SUPPLYGIFT=0 : a SUPPLY heal nobody needs is worth nothing, instead of a free re-roll in the shop (Run.SupplyGift).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SUPPLYGIFT") == "0") Run.SupplyGift = false;
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK
         // PAYS, which P21 named and could not cover. =1 restores the pre-milestone-5 ORDERING of
         // the SUPPLY/RECON card's full squad heal: it lands BEFORE Run.DebriefSurvivors' fresh-wound
