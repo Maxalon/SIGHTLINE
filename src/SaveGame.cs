@@ -1061,7 +1061,7 @@ public static partial class SaveGame
         if (dto.MapSeed != 0)
         {
             r.MapSeed = dto.MapSeed;
-            r.MapRule = Math.Clamp(dto.MapRule, 0, 4);      // append-only: every older save is 0, the maps of before
+            r.MapRule = Math.Clamp(dto.MapRule, 0, 5);      // append-only: every older save is 0, the maps of before
             r.GenerateMap(dto.MapSeed);
             r.MapPos = (dto.MapPos >= 0 && dto.MapPos < r.Map.Count) ? dto.MapPos : 0;
             // P13 — THE TWO HALVES OF "WHERE AM I" MUST AGREE.
@@ -1597,6 +1597,13 @@ public static partial class SaveGame
         (4, 1,       0xB5346D09u, 2),
         (4, 424242,  0x9CC153DBu, 2),
         (4, 31337,   0x33DE9D54u, 2),
+        // Run.MapRule 5: the buildings of rule 4; other tasks here and there and another pay
+        (5, 1,       0xF49E9006u, 1),
+        (5, 424242,  0x5A6ED314u, 1),
+        (5, 31337,   0xFA04C28Cu, 1),
+        (5, 1,       0x8EC6A277u, 2),
+        (5, 424242,  0x6421181Cu, 2),
+        (5, 31337,   0xF966AF9Au, 2),
     };
 
     /// The buildings of act 2 under a rule: a mission saved in one is built again from the seed.
@@ -1635,12 +1642,19 @@ public static partial class SaveGame
             }
             Must(charges > 5, $"act 2 by rule {rule}: {charges} SABOTAGEs on ten saved maps");
         }
+        // a campaign begun when PITCHED paid 8 more keeps its tasks and its pay
+        foreach (int act in new[] { 1, 2 }) for (int seed = 4711; seed < 4721; seed++)
+        {
+            var had = new Run { Act = act, MapRule = 4, MapSeed = seed }; had.GenerateMap(seed); var again = FromText(Text(had));
+            Same(again, seed, 4, $"act {act} by rule 4, seed {seed}: a saved campaign does not bring back its map");
+            Must(again.Map.All(n => n.TaskPay == null), $"act {act} by rule 4, seed {seed}: paid by the task");
+        }
         return fails;
     }
 
     static void MapShapeFails(List<string> fails)
     {
-        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu), (3, 0xD760FC4Fu), (4, 0x58E50496u) })
+        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu), (3, 0xD760FC4Fu), (4, 0x58E50496u), (5, 0x58E50496u) })
             if (TowerFingerprint(rule) is var towers && towers != golden) fails.Add($"towerShape:rule{rule} (golden 0x{golden:X8}, actual 0x{towers:X8})");
         foreach (var (rule, seed, golden, act) in PersistedGenerators)
         {

@@ -12367,9 +12367,12 @@ public partial class Game
         // would fail the vacuity check rather than pass this leg silently.
         int rankPairs = 0, eventNodes = 0, hoverNodes = 0, siblingPairs = 0, premiumSeen = 0;
         int Rank(NodeKind k) => k == NodeKind.Elite ? 3 : k == NodeKind.Combat ? 2 : 1;
-        for (int s = 1; s <= seeds; s++)
+        // Both price lists are in play: maps of Run.MapRule 4 and older pay PITCHED +8, those of rule 5 by what the task costs (Run.TaskPays).
+        // There the ranks hold between nodes of the same task, and an ELITE is above every BATTLE.
+        int taskPaid = 0;
+        foreach (int rule in new[] { Math.Min(4, Run.NewMapRule), Run.NewMapRule }.Distinct()) for (int s = 1; s <= seeds; s++)
         {
-            var run = new Run();
+            var run = new Run { MapRule = rule };
             run.GenerateMap(s);
             foreach (var a in run.Map)
             {
@@ -12391,11 +12394,16 @@ public partial class Game
                     if (!fightA || !fightB) continue;
                     if (a.Kind != b.Kind)
                     {
+                        if (a.TaskPay != b.TaskPay && a.Kind != NodeKind.Elite) continue;
                         rankPairs++;
                         if (Rank(a.Kind) > Rank(b.Kind) && a.Intel <= b.Intel)
                             fails.Add($"A2:seed{s} c{a.Col} {a.Kind}{a.Intel}<={b.Kind}{b.Intel}");
                     }
                     // ═══ (B) the CLASS PREMIUM on a same-kind, same-column sibling ═════════════
+                    else if (a.TaskPay != null)
+                    {
+                        if (a.Intel - b.Intel != a.TaskPay - b.TaskPay) fails.Add($"B:seed{s} c{a.Col} {a.Kind} {a.Card.Objective}{a.Intel} {b.Card.Objective}{b.Intel}");
+                    }
                     else if (a.Kind != NodeKind.Supply
                              && Run.IsKillObjective(a.Card.Objective) && !Run.IsKillObjective(b.Card.Objective))
                     {
@@ -12426,6 +12434,12 @@ public partial class Game
                     if (!joined.Contains("PITCHED") && !joined.Contains("TASKED")) fails.Add($"D:noClass seed{s}");
                     // ...and a PITCHED fight node PRINTS the premium it just earned, or the price
                     // is invisible and therefore not a decision.
+                    if (a.TaskPay is { } tp)
+                    {
+                        taskPaid++; int step = Run.TaskCost(a.Card.Objective, a.Mission, run.Act);
+                        if (tp != Run.TaskPays[step] || !joined.Contains($"({tp:+0;-0} ") || !joined.Contains($": {Hud.TaskCosts[step]})")) fails.Add($"D:taskPay {tp} seed{s} [{joined}]");
+                        continue;
+                    }
                     bool paid = Run.ClassPremium(a.Kind, a.Card.Objective) > 0;
                     bool printed = joined.Contains($"(+{Run.PitchedPremium} PITCHED)");
                     if (paid) premiumSeen++;
@@ -12437,6 +12451,7 @@ public partial class Game
         if (siblingPairs < 20) fails.Add($"VACUOUS: only {siblingPairs} PITCHED/TASKED sibling pairs");
         if (eventNodes < 20) fails.Add($"VACUOUS: only {eventNodes} event nodes");
         if (premiumSeen < 20) fails.Add($"VACUOUS: only {premiumSeen} premium-paying nodes");
+        if (Run.NewMapRule > 4 && taskPaid < 20) fails.Add($"VACUOUS: only {taskPaid} nodes paid by their task");
 
         // ═══ (C) THE SUBSIDY — a SUPPLY clear can still wound the soldier it heals ════════════
         // Three runs of the SAME construction, differing only in when (or whether) the card's full
@@ -12625,7 +12640,7 @@ public partial class Game
         sb.Append(fails.Count == 0
             ? "FORKTEST: PASS (ELITE > COMBAT > SUPPLY at equal depth for both classes and on every dealt "
               + "column; a PITCHED Combat/Elite node pays its same-column TASKED sibling exactly "
-              + "+" + Run.PitchedPremium + " and PRINTS it; Event pays 0 and its hover names the signal with no "
+              + "+" + Run.PitchedPremium + " and PRINTS it, and on a map of rule 5 a node pays by what its task costs and prints both; Event pays 0 and its hover names the signal with no "
               + "objective and no force; START/BOSS keep the bare base; a SUPPLY clear at 1 HP still wounds "
               + "and still heals, while the pre-wave heal-then-debrief ordering still reads wound 0; "
               + "and SIGHTLINE_FORKPRICES=0 restores all four pre-milestone-5 prices as a set, "

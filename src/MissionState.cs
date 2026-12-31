@@ -96,7 +96,7 @@ public static class MissionState
         (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
             "BenchBonds BoonEvery MaxMissions NewMapRule SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst SupplyGift RankTrack NoDeadPerk"),
         (typeof(ContractDef), "table or lever", "All IronRecruits SpearMen"),
-        (typeof(Run), "table", "Ranks RankShort KillReq FreePool"),
+        (typeof(Run), "table", "Ranks RankShort KillReq FreePool TaskPays"),
         (typeof(Vision), "the scan layer's switch, set at launch, and what goes out at the end of a finale", "Enabled Gone"),
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),

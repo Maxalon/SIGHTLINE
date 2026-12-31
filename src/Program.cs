@@ -849,6 +849,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SABOTAGEOUT") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 2);
         // SIGHTLINE_VAULTS=0 : new campaigns of act 2 have the one VAULT under every roof (Run.MapRule 3, docs/TOWER.md section 21).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_VAULTS") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 3);
+        // SIGHTLINE_TASKPAY=0 : new campaigns pay +8 for a PITCHED node and nothing for any other task (Run.MapRule 4, src/Run.MapRule.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TASKPAY") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 4);
         // SIGHTLINE_SUPPLYGIFT=0 : a SUPPLY heal nobody needs is worth nothing, instead of a free re-roll in the shop (Run.SupplyGift).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SUPPLYGIFT") == "0") Run.SupplyGift = false;
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK

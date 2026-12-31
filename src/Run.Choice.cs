@@ -71,6 +71,14 @@ public static class MapChoice
                             t.Add("offers: kinds differ", kind);
                             t.Add("offers: factions differ", next.Select(n => n.Faction).Distinct().Count() > 1);
                             t.Add("offers: pay differs by 6 or more", next.Max(n => n.Intel) - next.Min(n => n.Intel) >= 6);
+                            // two of one kind: what they cost and what they pay have to differ, and the same way
+                            var twos = next.SelectMany(a => next.Where(b => b.Id > a.Id && a.Kind == b.Kind && a.Kind != NodeKind.Event).Select(b => (a, b))).ToList();
+                            t.Add("offers: two of a kind, a class and a pay", twos.Any(p => Pitched(p.a) == Pitched(p.b) && p.a.Intel == p.b.Intel));
+                            foreach (var (a, b) in twos)
+                            {
+                                int d = (Run.TaskCost(a.Card.Objective, a.Mission, act) - Run.TaskCost(b.Card.Objective, b.Mission, act)) * (a.Intel - b.Intel);
+                                t.Add("two of a kind: the dearer task pays more", d > 0);
+                            }
                             t.Add("offers: PITCHED against TASKED", next.Any(Pitched) && next.Any(n => n.Kind != NodeKind.Event && !Pitched(n)));
                         }
                     }
@@ -156,6 +164,31 @@ public static class MapChoice
             Under("dodger: maps with a road of none", 0);
             Level("dodger: fewest ELITE or PITCHED", 0.15); Level("map: PITCHED nodes, start and boss left out", 0.3); Level("roads: PITCHED, start and boss left out", 0.15);
             Level("roads: ELITEs", 0.1); Level("roads: SUPPLYs", 0.1); Level("roads: DEFENDs", 0.2); Level("roads: fights", 0.3); Level("fights: intel each", 0.3);
+            // rule 5: what is on offer from one node differs in what it costs and pays, and a road pays what it did by rule 4
+            Under("offers: two of a kind, a class and a pay", 0.03);
+            Must(now["two of a kind: the dearer task pays more"] >= 0.95, $"{at}the dearer of two of a kind pays more in {now["two of a kind: the dearer task pays more"]:P0} only");
+            if (rule > 4)
+            {
+                // the card names the task that is played, on boards of the size a campaign has: it is that one it is paid for
+                bool curve = Game.BoardCurve; int stolen = 0; Game.BoardCurve = true;
+                try
+                {
+                    for (int seed = 1; seed <= 100; seed++)
+                    {
+                        var run = new Run { Act = act, MapSeed = seed }; run.GenerateMap(seed);
+                        foreach (var n in run.Map.Where(n => n.TaskPay != null))
+                        {
+                            var played = Game.PlaysAs(n.Card.Objective, n.Mission, run); if (played == Objective.Steal) stolen++;
+                            Must(Run.TaskCost(played, n.Mission, act) == Run.CostStep(n), $"{at}seed {seed} mission {n.Mission}: a {played} paid by step {Run.CostStep(n)}");
+                        }
+                    }
+                }
+                finally { Game.BoardCurve = curve; }
+                Must(stolen > 20, $"{at}vacuous, {stolen} STEALs");
+                Tally four; try { Run.NewMapRule = 4; four = Measure(Seeds, act, 10); } finally { Run.NewMapRule = rule; }
+                const string road = "roads: intel for clearing"; Must(Math.Abs(now[road] / four[road] - 1) <= 0.03, $"{at}a road pays {now[road]:0}, by rule 4 {four[road]:0}");
+                said.Add($"a kind, a class and a pay {four["offers: two of a kind, a class and a pay"]:P0} to {now["offers: two of a kind, a class and a pay"]:P0}, a road pays {four[road]:0} and {now[road]:0}");
+            }
             bool gone = Acts.Of(act).Towers;
             Must(gone ? now["node mix Sabotage"] == 0 : now["node mix Sabotage"] is > 0.08 and < 0.15, $"{at}{now["node mix Sabotage"]:P0} of the nodes are a SABOTAGE");
             Must(!gone || now["node mix Hack"] > was["node mix Hack"] + 0.05 && Math.Abs(now["node mix Rescue"] - was["node mix Rescue"]) < 0.03, at + "HACK did not get its places, or RESCUE did");

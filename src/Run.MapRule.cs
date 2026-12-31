@@ -15,13 +15,28 @@ namespace Sightline;
 // instead of the one LOBBY (GroundOf). The map is the same. Rule 3 is rule 2 without a SABOTAGE in act 2: its climb is empty, and nothing
 // that was tried filled or shortened it for the better (docs/TOWER.md section 16). Act 1 has it as before. Rule 4 is rule 3 with four
 // rooms under the roof instead of the one VAULT (Mission.VaultOf).
+// RULE 5, THE PAY OF A TASK. A task to kill paid 8 more than its neighbour and was the shorter and the safer one, so it was no choice; and one fork
+// in five had two nodes of a kind that paid the same. Under rule 5 a node pays by what its task costs a squad (TaskCost), in all three kinds of fight,
+// and two ways on from one node that are of a kind hardly ever pay the same. SIGHTLINE_FORKTELE=1 is what the costs were read from.
 public partial class Run
 {
-    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1. SIGHTLINE_SABOTAGEOUT=0: rule 2. SIGHTLINE_VAULTS=0: rule 3.
-    public static int NewMapRule = 4;
+    /// The rule a new map is made by. SIGHTLINE_MAPRULE=0: the maps and towers of before. SIGHTLINE_GROUNDS=0: rule 1. SIGHTLINE_SABOTAGEOUT=0: rule 2. SIGHTLINE_VAULTS=0: rule 3. SIGHTLINE_TASKPAY=0: rule 4.
+    public static int NewMapRule = 5;
     /// The rule THIS map is made by. Saved (RunDto.MapRule): a campaign keeps the map it started with, and 0 is what every
     /// older save was made by. Never change what a number means; a new rule is a new number.
     public int MapRule = NewMapRule;
+
+    /// What a task costs a squad in dead and turns, in four steps, cheapest first. By what is played: an EVAC is a STEAL, on act 1's small first board a RESCUE.
+    /// A DEFEND of act 2 costs no more than a task to kill, one of act 1 as much as a HACK.
+    public static int TaskCost(Objective o, int mission, int act) => o switch
+    {
+        Objective.Decapitate => 0, Objective.Eliminate or Objective.Sabotage => 1, Objective.Defend when Acts.Of(act).Towers => 1,
+        Objective.Rescue or Objective.Escort => 3, Objective.Evac when mission <= SmallMissions && !Acts.Of(act).Towers => 3, _ => 2,
+    };
+    /// Rule 5: what each step adds to the pay of a node. Over a road they come to what PITCHED +8 came to.
+    public static readonly int[] TaskPays = { -6, -2, 3, 7 };
+    /// The step a node of rule 5 is paid by, -1 on an older map.
+    public static int CostStep(MissionNode n) => n.TaskPay is { } p ? Array.IndexOf(TaskPays, p) : -1;
 
     /// To the player an ESCORT is a RESCUE (Game.EscortIsRescue).
     static Objective Task(Objective o) => o == Objective.Escort ? Objective.Rescue : o;
@@ -71,8 +86,10 @@ public partial class Run
         var next = new HashSet<Objective>[Map.Count]; var last = new HashSet<Objective>[Map.Count];
         var ahead = new int[Map.Count, kinds]; var behind = new int[Map.Count, kinds];
         bool tower = MapRule > 2 && Acts.Of(Act).Towers; var pool = tower ? FreePool.Where(o => o != Objective.Sabotage).ToArray() : FreePool;
+        // rule 5: another way on from the same node, of the same kind and paid the same
+        bool Twin(Objective o, int i) => MapRule > 4 && Map.Any(s => s.Kind == Map[i].Kind && s.Id != i && deal[s.Id] is { } t && TaskCost(t, s.Mission, Act) == TaskCost(o, s.Mission, Act) && Map.Any(p => p.Next.Contains(i) && p.Next.Contains(s.Id)));
         // the same on offer beside it, just before or after it, or on a road through it already
-        int Cost(Objective o, int i) => (Map.Any(s => s.Col == Map[i].Col && deal[s.Id] is { } t && Task(t) == o) ? 1000 : 0)
+        int Cost(Objective o, int i) => (Twin(o, i) ? 200 : 0) + (Map.Any(s => s.Col == Map[i].Col && deal[s.Id] is { } t && Task(t) == o) ? 1000 : 0)
             + (last[i].Contains(o) || next[i].Contains(o) ? 400 : 0) + 60 * (behind[i, (int)o] + ahead[i, (int)o])
             + Nudge(o) + (tower ? InTowers(Map[i], o) : 0) + (int)(Util.Hash3(seed, 0x3A3 + (int)o, i) % 100);
         void Join(HashSet<Objective>[] near, int[,] met, int to, int from)
@@ -88,6 +105,6 @@ public partial class Run
             if (!Fight(n) || deal[i] != null) continue;
             deal[i] = pool.OrderBy(o => Cost(o, i)).First();
         }
-        foreach (var n in Map) if (Fight(n) && n.Col > 0 && n.Col < cols - 1) { n.Card.Objective = deal[n.Id].Value; n.Intel = NodeIntel(n); }
+        foreach (var n in Map) if (Fight(n) && n.Col > 0 && n.Col < cols - 1) { n.Card.Objective = deal[n.Id].Value; if (MapRule > 4 && ForkPricesOn) n.TaskPay = TaskPays[TaskCost(n.Card.Objective, n.Mission, Act)]; n.Intel = NodeIntel(n); }
     }
 }
