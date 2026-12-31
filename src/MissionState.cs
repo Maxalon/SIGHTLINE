@@ -57,6 +57,7 @@ public static class MissionState
     static readonly (Type T, string Names)[] Statics =
     {
         (typeof(Util), "Rng"),
+        (typeof(Upgrades), "Spare"),
         (typeof(Combat), "RunBoons AllUnits MissionFaction PrepFaction PressureAim HvtGuardReducePending"),
         (typeof(Ai), "Tier"),
         (typeof(Mission), "ModeDepth CurveMission CurveLate CurveFrags DeckSeed AppliedLayout AppliedDeploy FinaleTough"),
@@ -74,7 +75,7 @@ public static class MissionState
         (typeof(Unit), "a lever, read once at the start", "NestStays"),
         (typeof(Game), "lever, set from the environment or by a test",
             "RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
-            + "ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
+            + "SupportOn ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
         (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
@@ -128,7 +129,7 @@ public static class MissionState
     static readonly (string Why, string Names)[] Outside =
     {
         ("drawing and sound", "Hud Renderer View3D Wire Surface Audio Fx Pal Display"),
-        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele ForkTele StakesTele LineTele BossTele ArmorTele Crash Ship"),
+        ("telemetry, crash report, shipping", "Stats ChoiceProbe AiTele ForkTele StakesTele ShopTele LineTele BossTele ArmorTele Crash Ship"),
         ("files", "SaveGame MissionState MissionCodec"),
         ("where the mouse and the keys come from", "Inp Monkey"),
         ("tables", "Maps Codex EventCatalog MetaProg Acts WeaponModDef PerkDef Nicknames ContractDef BoonDef UpView`1"),

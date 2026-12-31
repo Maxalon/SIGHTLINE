@@ -27,7 +27,7 @@ public partial class Game
         return item switch { 1 => UpId.StimRig, 3 => UpId.UtilityRig, 4 => UpId.Plating, _ => UpId.None };
     }
     /// Rows the player gives to somebody: all but the counter-prep.
-    public static bool AsksWho(int item) => Gear.Slots && item != PrepItem;
+    public static bool AsksWho(int item) => Gear.Slots && item is not (ScoutItem or LoadsItem) && item != PrepItem;
 
     IEnumerable<Unit> Crew => _run.Squad.Where(u => !u.IsVip && u.Alive);
     /// Can this shop row go to that soldier (gear: to any slot)?
@@ -209,7 +209,7 @@ public partial class Game
         return best;
     }
 
-    bool BotWants(int item) => GearOf(item) is var id && id == UpId.None ? BotPatient(item) != null : BotRecipient(id) is { u: not null, gain: > 1f };
+    bool BotWants(int item) => item == ScoutItem ? false : GearOf(item) is var id && id == UpId.None ? BotPatient(item) != null : BotRecipient(id) is { u: not null, gain: > 1f };
     Unit BotPatient(int item)
     {
         if (!AsksWho(item)) return Crew.FirstOrDefault();

@@ -520,6 +520,7 @@ public class Unit
     int _chargeA, _chargeB;
     public int ItemCharge { get => ItemSlot == 0 ? _chargeA : _chargeB; set { if (ItemSlot == 0) _chargeA = value; else _chargeB = value; } }
     public int ChargeIn(int slot) => slot == 0 ? _chargeA : _chargeB;
+    public int UsesIn(int slot) => slot == 0 ? _chargeA : _chargeB;
     public void RefillItems() { _chargeA = Upgrades.ItemUses(this, 0); _chargeB = Upgrades.ItemUses(this, 1); ItemSlot = 1; }
     /// What a slot holds. The second opens at rank 2, issued with the class's own.
     public ItemKind UtilityIn(int slot)
