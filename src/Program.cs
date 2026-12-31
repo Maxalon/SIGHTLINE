@@ -865,6 +865,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TASKPAY") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 4);
         // SIGHTLINE_SUPPORT=0 : no support for one mission in the last two shops, and the finale's cache is intel (src/Support.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SUPPORT") == "0") Game.SupportOn = false;
+        // SIGHTLINE_EVENTFIGHT=0 : in new campaigns an EVENT takes a mission's place again (Run.MapRule 5, src/Run.MapRule.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_EVENTFIGHT") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 5);
         // SIGHTLINE_SUPPLYGIFT=0 : a SUPPLY heal nobody needs is worth nothing, instead of a free re-roll in the shop (Run.SupplyGift).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SUPPLYGIFT") == "0") Run.SupplyGift = false;
         // P22 "NOTHING WITHOUT A SWITCH" — SIGHTLINE_HEALFIRST=0/1, the OTHER half of THE FORK
@@ -3283,6 +3285,7 @@ public static class Program
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
             ("SIGHTLINE_SUPPORTTEST", Game.SupportSelfTest),
+            ("SIGHTLINE_EVENTWAYTEST", Game.EventWaySelfTest),
             ("SIGHTLINE_TOLDTEST", Game.ToldSelfTest),
             ("SIGHTLINE_ACCESSTEST", () => { LoadGameFonts(); return Game.AccessSelfTest(); }),
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),

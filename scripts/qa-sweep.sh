@@ -179,6 +179,7 @@ echo -n "REPORTTEST: "; verdict "$(SIGHTLINE_REPORTTEST=1 run | grep -oE "REPORT
 echo -n "ACCESSTEST: "; verdict "$(SIGHTLINE_ACCESSTEST=1 run | grep -oE "ACCESSTEST: (PASS|FAIL)" | head -1)"
 echo -n "STAKESTEST: "; verdict "$(SIGHTLINE_STAKESTEST=1 run | grep -oE "STAKESTEST: (PASS|FAIL)" | head -1)"
 echo -n "SUPPORTTEST: "; verdict "$(SIGHTLINE_SUPPORTTEST=1 run | grep -oE "SUPPORTTEST: (PASS|FAIL)" | head -1)"
+echo -n "EVENTWAYTEST: "; verdict "$(SIGHTLINE_EVENTWAYTEST=1 run | grep -oE "EVENTWAYTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOSSTEST: "; verdict "$(SIGHTLINE_BOSSTEST=1 run | grep -oE "BOSSTEST: (PASS|FAIL)" | head -1)"
 echo -n "STRIKETEST: "; verdict "$(SIGHTLINE_STRIKETEST=1 run | grep -oE "STRIKETEST: (PASS|FAIL)" | head -1)"
 echo -n "ARRIVALTEST: "; verdict "$(SIGHTLINE_ARRIVALTEST=1 run | grep -oE "ARRIVALTEST: (PASS|FAIL)" | head -1)"

@@ -952,7 +952,7 @@ public static partial class SaveGame
             Stores = r.Stores.Count > 0 ? r.Stores.ConvertAll(id => (int)id) : null,
             PrepFaction = (int)r.PrepFaction,
             CheckpointUsed = r.CheckpointUsed, FinaleGuard = r.FinaleGuard,
-            MissionsLost = r.MissionsLost, Support = r.Support,
+            MissionsLost = r.MissionsLost, EventPay = r.EventPay, Support = r.Support,
             Contract = (int)r.Contract,
             PendingSalvageReward = r.PendingSalvageReward,
             StartHeatEnc = Heat.Clamp(r.StartHeat) + 2,   // P18: +2 so 0 == "absent" (Recruit is -1)
@@ -1049,6 +1049,7 @@ public static partial class SaveGame
         AddUps(r.Doctrines, dto.Doctrines ?? dto.ActiveBoons?.ConvertAll(b => UpIds.BoonBase + b), UpKind.Doctrine);
         foreach (int v in dto.Stores ?? new()) if (v > 0 && v <= ushort.MaxValue && Gear.Is((UpId)v)) r.Stores.Add((UpId)v);
         r.Support = dto.Support is >= Game.NoSupport and <= Game.SpareLoads ? dto.Support : Game.NoSupport;
+        r.EventPay = Math.Clamp(dto.EventPay, -999, 999);
         r.PrepFaction = EnumOr(dto.PrepFaction, Faction.None);   // append-only: old saves default 0 == Faction.None
         r.MissionsLost = Math.Max(0, dto.MissionsLost);      // append-only: old saves default 0
         r.CheckpointUsed = dto.CheckpointUsed;      // append-only: old saves default false
@@ -1062,7 +1063,7 @@ public static partial class SaveGame
         if (dto.MapSeed != 0)
         {
             r.MapSeed = dto.MapSeed;
-            r.MapRule = Math.Clamp(dto.MapRule, 0, 5);      // append-only: every older save is 0, the maps of before
+            r.MapRule = Math.Clamp(dto.MapRule, 0, 6);      // append-only: every older save is 0, the maps of before
             r.GenerateMap(dto.MapSeed);
             r.MapPos = (dto.MapPos >= 0 && dto.MapPos < r.Map.Count) ? dto.MapPos : 0;
             // P13 — THE TWO HALVES OF "WHERE AM I" MUST AGREE.
@@ -1153,6 +1154,9 @@ public static partial class SaveGame
         public List<int> Doctrines;             // append-only: UpId keys. Null = an older save: read ActiveBoons.
         public List<int> Stores;                // append-only: UpId keys of gear nobody wears, duplicates allowed (old saves null)
         public int PrepFaction;   // append-only: faction COUNTER-PREP bought (old saves default 0 == None)
+        /// Append-only, written only where it is not 0: Run.EventPay, what an event on the way adds to this mission's pay or takes.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int EventPay;
         /// Append-only, written only where it is not 0: Run.Support, bought for this mission.
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public int Support;
@@ -1608,6 +1612,13 @@ public static partial class SaveGame
         (5, 1,       0x8EC6A277u, 2),
         (5, 424242,  0x6421181Cu, 2),
         (5, 31337,   0xF966AF9Au, 2),
+        // Run.MapRule 6: the map of rule 5, and events have a mission behind them
+        (6, 1,       0x62D7EB0Du, 1),
+        (6, 424242,  0x71C822BBu, 1),
+        (6, 31337,   0xC4AEFE6Fu, 1),
+        (6, 1,       0xEE911D3Bu, 2),
+        (6, 424242,  0xB0A2D784u, 2),
+        (6, 31337,   0xFD30AF58u, 2),
     };
 
     /// The buildings of act 2 under a rule: a mission saved in one is built again from the seed.
@@ -1658,7 +1669,7 @@ public static partial class SaveGame
 
     static void MapShapeFails(List<string> fails)
     {
-        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu), (3, 0xD760FC4Fu), (4, 0x58E50496u), (5, 0x58E50496u) })
+        foreach (var (rule, golden) in new[] { (0, 0x22C442A6u), (1, 0x95307DFFu), (2, 0xD760FC4Fu), (3, 0xD760FC4Fu), (4, 0x58E50496u), (5, 0x58E50496u), (6, 0x58E50496u) })
             if (TowerFingerprint(rule) is var towers && towers != golden) fails.Add($"towerShape:rule{rule} (golden 0x{golden:X8}, actual 0x{towers:X8})");
         foreach (var (rule, seed, golden, act) in PersistedGenerators)
         {

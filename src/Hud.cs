@@ -5210,6 +5210,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
     }
 
+    /// The event card, and the room for a line that says what an answer brings.
+    const int EventCardW = 620;
+    public const int EventTextW = EventCardW - 64 - 62;
+
     static void DrawEventScreen(Game g)
     {
         for (int i = 0; i < EventBtns.Length; i++) EventBtns[i] = new Rectangle(0, 0, 0, 0);
@@ -5218,11 +5222,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.9f));
 
-        int n = ev.Choices.Length;
-        int w = 620;
+        int n = ev.Choices.Length; bool ahead = EventCatalog.Ahead(g.RunState, g.EventNode);
+        const int w = EventCardW;
         int btnH = 64, btnGap = 14;
         // panel sizes to fit the (wrapped) flavor + the choice stack
-        var flavorLines = WrapText(ev.Flavor, 15, w - 64);
+        var flavorLines = WrapText(EventCatalog.FlavorOf(ev, ahead), 15, w - 64);
         int flavorH = flavorLines.Count * 21;
         // P1: the card used to reserve ~90px of dead slab under the last option (the old
         // constant was 150 + ... + 30, against a real content bottom of 98 + ...). Sized to a
@@ -5239,8 +5243,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // "?" chip + title
         Cfg.Text("?", new Vector2(x + 34, y + 26), 40, 1f, Pal.Suspect);
         Cfg.TitleText(ev.Title, new Vector2(x + 72, y + 32), 30, 1f, Pal.Txt);
-        string sub = $"FIELD EVENT   |   INTEL {g.RunState.Intel}";
+        string sub = ahead ? $"INTEL {g.RunState.Intel}   |   " : $"FIELD EVENT   |   INTEL {g.RunState.Intel}";
         Cfg.Text(sub, new Vector2(x + 72, y + 66), 12, 1f, Pal.TxtDim);
+        if (ahead) Cfg.Text($"THEN THE MISSION: {ObjName(Game.PlaysAs(g.EventNode.Card.Objective, g.EventNode.Mission, g.RunState))}, PAYS {g.EventNode.Intel}", new Vector2(x + 72 + Cfg.Measure(sub, 12, 1f).X, y + 66), 12, 1f, Pal.Accent);
 
         // flavor (word-wrapped)
         int fy = y + 96;
@@ -5266,6 +5271,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // risk rail, a drawn mark, and a word — so it survives SIGHTLINE_CB=1 on shape alone.
             var (tier, tierLbl, tierCol) = ChoiceRisk(ch);
             if (r.Equals(PickedCard)) (tierLbl, tierCol) = (TakeIt, Pal.Foe);
+            bool dear = EventCatalog.CostOf(ch) > g.RunState.Intel + g.PayAhead; if (dear) tierLbl = "TOO DEAR";
             Color fill = !legal ? Pal.RGBA(18, 22, 28) : (hover ? Pal.RGBA(30, 40, 52) : Pal.RGBA(20, 28, 38));
             Color bd = !legal ? Pal.PanelBd : (hover ? tierCol : Pal.PanelBd);
             Raylib.DrawRectangleRounded(r, 0.10f, 6, fill);
@@ -5274,19 +5280,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Raylib.DrawRectangle((int)r.X, (int)r.Y + 6, 3, (int)r.Height - 12, railCol);
             DrawRiskIcon(tier, r.X + 28, r.Y + r.Height / 2f, legal ? tierCol : Pal.RGBA(70, 76, 84));
             Color lblCol = !legal ? Pal.TxtDim : (hover ? Pal.Suspect : Pal.Txt);
-            // the tier word is right-aligned on the label row; the label gets the space that is left
+            // the tier word (and, in its place, that the purse and the pay to come do not reach) is right-aligned on the label row; the label gets the space that is left
             int tw = (int)Cfg.Measure(tierLbl, 11, 1f).X;
             Cfg.Text(tierLbl, new Vector2((int)(r.X + r.Width - tw - 14), (int)r.Y + 14), 11, 1f,
-                     legal ? tierCol : Pal.TxtDim);
-            string label = $"{i + 1}  {ch.Label}";
+                     legal ? tierCol : dear ? Pal.Foe : Pal.TxtDim);
+            string label = $"{i + 1}  {EventCatalog.LabelOf(ch, ahead)}", says = EventCatalog.PreviewOf(g.RunState, g.EventNode, ch);
             int labMaxW = (int)r.Width - 48 - tw - 24;
             int labFs = FitSize(label, 18, 14, labMaxW);
             Cfg.Text(Clip(label, labFs, labMaxW), new Vector2((int)r.X + 48, (int)r.Y + 12 + (18 - labFs) / 2), labFs, 1f, lblCol);
             // FUL-10 review: the old fixed reason "(need more intel / roster full)" LIED for the
             // new gates (no scarred soldier / lone roster) — keep it honest and generic.
-            string prev = legal ? ch.Preview : ch.Preview + "   (requirements not met)";
-            int prevFs = FitSize(prev, 13, 10, (int)r.Width - 62);
-            Cfg.Text(Clip(prev, prevFs, (int)r.Width - 62), new Vector2((int)r.X + 48, (int)r.Y + 38), prevFs, 1f, legal ? Pal.TxtDim : Pal.Foe);
+            string prev = legal ? says : says + (dear ? "" : "   (requirements not met)");
+            int prevFs = FitSize(prev, 13, 10, EventTextW);
+            Cfg.Text(Clip(prev, prevFs, EventTextW), new Vector2((int)r.X + 48, (int)r.Y + 38), prevFs, 1f, legal ? Pal.TxtDim : Pal.Foe);
             by += btnH + btnGap;
         }
     }
@@ -5672,7 +5678,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
 
-        bool wasEvent = run.CurrentNode?.Kind == NodeKind.Event;      // its column has no mission to win or lose
+        bool wasEvent = run.EventMet;      // its column has no mission to win or lose
         string title = wasEvent ? "EVENT RESOLVED" : $"MISSION {run.Mission} {(run.LastFailed ? "FAILED" : "COMPLETE")}";
         Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 38, 1f).X / 2, y + 26), 38, 1f, run.LastFailed && !wasEvent ? Pal.Foe : Pal.Good);
         bool bRecruit = Sightline.Heat.IsRecruit(run.HeatLevel);
@@ -5737,7 +5743,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int mapTop = y + contentH;
         if (hasMap)
         {
-            string pick = $"{(Acts.Tag(run.Act) is { } act ? act + " MAP" : "CAMPAIGN MAP")}  >  {(run.NextNodes().Any(n => Game.Asks("node" + n.Id)) ? "CLICK THE SAME ONE AGAIN TO GO" : "SELECT NEXT OPERATION")}";
+            string pick = $"{(Acts.Tag(run.Act) is { } act ? act + " MAP" : "CAMPAIGN MAP")}  >  {(run.NextNodes().Any(n => Game.Asks("node" + n.Id)) ? "CLICK THE SAME ONE AGAIN TO GO" : run.EventAt >= 0 ? "NOW ITS MISSION: CLICK IT" : "SELECT NEXT OPERATION")}";
             Cfg.Text(pick, new Vector2(x + w / 2 - (int)Cfg.Measure(pick, 15, 1f).X / 2, mapTop + 4), 15, 1f, Pal.Accent);
             DrawCampaignMap(run, new Rectangle(x + 24, mapTop + 26, w - 48, mapH));
             // W12: node-kind legend, one quiet centred row under the map (shape + colour redundant,
@@ -5749,11 +5755,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             (NodeKind k, string lbl)[] legend =
             {
                 (NodeKind.Start, "START"), (NodeKind.Combat, "BATTLE"), (NodeKind.Supply, "SUPPLY"),
-                (NodeKind.Elite, "ELITE"), (NodeKind.Event, "EVENT"), (NodeKind.Boss, "BOSS"),
+                (NodeKind.Elite, "ELITE"), (NodeKind.Event, run.EventsOnTheWay ? "EVENT, THEN BATTLE" : "EVENT"), (NodeKind.Boss, "BOSS"),
             };
+            bool Two(NodeKind k) => k == NodeKind.Event && run.EventsOnTheWay;
             const float legR = 7f;
             float lw = 0f;
-            foreach (var it in legend) lw += legR * 2 + 6 + Cfg.Measure(it.lbl, 12, 1f).X + 20;
+            foreach (var it in legend) lw += legR * 2 + 6 + (Two(it.k) ? legR : 0f) + Cfg.Measure(it.lbl, 12, 1f).X + 20;
             float lx = x + w / 2f - (lw - 20) / 2f;
             int ly = mapTop + 26 + mapH + 5;
             foreach (var it in legend)
@@ -5761,6 +5768,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 var lc = new Vector2(lx + legR, ly + 7);
                 Raylib.DrawCircleV(lc, legR, NodeColor(it.k));
                 DrawNodeIcon(it.k, lc.X, lc.Y, legR, Pal.RGBA(8, 12, 18));
+                if (Two(it.k)) { DrawThenBattle(lc, legR, NodeColor(NodeKind.Combat)); lx += legR; }
                 lx += legR * 2 + 6;
                 Cfg.Text(it.lbl, new Vector2((int)lx, ly + 1), 12, 1f, Pal.TxtDim);
                 lx += Cfg.Measure(it.lbl, 12, 1f).X + 20;
@@ -5906,13 +5914,20 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
     }
 
+    /// An event with a mission behind it wears the mark of a battle at its shoulder.
+    static void DrawThenBattle(Vector2 at, float rad, Color fill)
+    {
+        var p = at + new Vector2(rad * 1.15f, rad * 0.55f); float r = rad * 0.72f;
+        Raylib.DrawCircleV(p, r + 1.6f, Pal.RGBA(9, 13, 19)); Raylib.DrawCircleV(p, r, fill); DrawNodeIcon(NodeKind.Combat, p.X, p.Y, r, Pal.RGBA(8, 12, 18));
+    }
+
     static void DrawCampaignMap(Run run, Rectangle region)
     {
         NodeBtns.Clear();
         int cols = Run.MaxMissions;
         var cur = run.CurrentNode;
         var reachable = new System.Collections.Generic.HashSet<int>();
-        if (cur != null) foreach (var idn in cur.Next) reachable.Add(idn);
+        foreach (var to in run.NextNodes()) reachable.Add(to.Id);
 
         // RESONANCE C1 — REGION NAMES. The strategic layer used to read as a debug graph: six
         // unlabelled columns of one-letter glyphs. Each column is one operation, and each
@@ -5951,7 +5966,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             foreach (var nid in a.Next)
             {
                 var b = run.Map[nid];
-                bool live = cur != null && a.Id == cur.Id;        // outgoing from the current node
+                bool live = cur != null && a.Id == cur.Id && reachable.Contains(nid);        // outgoing from the current node
                 Vector2 pa = Center(a), pb = Center(b);
                 Raylib.DrawLineEx(pa, pb, live ? 5.4f : 3.6f, Pal.RGBA(9, 13, 19));
                 Raylib.DrawLineEx(pa, pb, live ? 2.6f : 1.5f, live ? Pal.Accent : Pal.RGBA(66, 78, 92));
@@ -5981,10 +5996,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             bool isCur = cur != null && n.Id == cur.Id;
             bool canPick = reachable.Contains(n.Id);
             float rad = n.Kind == NodeKind.Boss ? baseRad + 3f : baseRad;
-            Color col = NodeColor(n.Kind);
+            // an event that has been answered is the battle behind it now
+            bool then = n.Kind == NodeKind.Event && !n.NoFight; var kind = then && run.EventAt == n.Id ? NodeKind.Combat : n.Kind; then &= kind == NodeKind.Event;
+            Color Lit(Color c) => n.Visited || isCur || canPick ? c : Pal.Mix(c, Pal.Panel, 0.7f);
+            Color col = NodeColor(kind);
 
             // dim nodes that are neither visited, current, nor a current choice
-            Color fill = (n.Visited || isCur || canPick) ? col : Pal.Mix(col, Pal.Panel, 0.7f);
+            Color fill = Lit(col);
             if (canPick)
             {
                 bool hov = Raylib.CheckCollisionPointRec(mouse, new Rectangle(p.X - rad - 4, p.Y - rad - 4, rad * 2 + 8, rad * 2 + 8));
@@ -6003,7 +6021,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
 
             // P1: drawn geometry replaces the single letter (see DrawNodeIcon).
-            DrawNodeIcon(n.Kind, p.X, p.Y, rad, Pal.RGBA(8, 12, 18));
+            DrawNodeIcon(kind, p.X, p.Y, rad, Pal.RGBA(8, 12, 18));
+            if (then) DrawThenBattle(p, rad, Lit(NodeColor(NodeKind.Combat)));
 
             if (canPick)  // label the choices with their objective (one clean line, readable size)
             {
@@ -6013,21 +6032,26 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 // W4: an Event node is a "?" choice beat, not a fight — label it EVENT.
                 bool asks = Game.Asks("node" + n.Id);        // clicked once
                 if (asks) Raylib.DrawRing(p, rad + 5f, rad + 8f, 0, 360, 40, Pal.Good);
-                string lbl = asks ? "GO?" : n.Kind == NodeKind.Event ? "EVENT" : ObjName(Game.PlaysAs(n.Card.Objective, n.Mission, run));
+                string lbl = asks ? "GO?" : n.NoFight ? "EVENT" : ObjName(Game.PlaysAs(n.Card.Objective, n.Mission, run));
+                const string first = "EVENT > "; bool both = then && !asks; if (both) lbl = first + lbl;
                 int lw = (int)Cfg.Measure(lbl, 12, 1f).X;
                 // C3: an EVENT node is not a fight and carries no class mark; every other choice
                 // does. The mark takes a fixed 12px gutter to the LEFT of the name, so the label
                 // block widens by 12px and the W9 collision nudge still owns the vertical.
-                bool marked = n.Kind != NodeKind.Event;
+                bool marked = !n.NoFight;
                 const float markGutter = 12f;
                 float blockW = lw + (marked ? markGutter : 0f);
                 var lr = new Rectangle(p.X - blockW / 2f, p.Y + rad + (asks ? 10 : 3), blockW, 12);   // default: below, clear of the ring
+                // "EVENT > DECAPITATE" is longer than its column: it gives way to the left, for the next column's marks are drawn over it
+                if (both) lr.X = Math.Min(lr.X, p.X + field.Width / cols - baseRad - 6f - blockW);
                 // collision nudge: if it would overprint the previously drawn label, flip above.
                 if (hasPrevLabel && Raylib.CheckCollisionRecs(lr, prevLabel))
                     lr.Y = p.Y - rad - (asks ? 22 : 15);
+                if (both) Raylib.DrawRectangleRec(new Rectangle(lr.X - 3f, lr.Y - 1f, blockW + 6f, TextRow(12) + 1f), Raylib.Fade(Pal.RGBA(9, 13, 19), 0.88f));      // the way here runs under it, in its own colour
                 if (marked) DrawClassMark(lr.X + 4.5f, lr.Y + 6f, 4.2f, n.Card.Objective);
                 Cfg.Text(lbl, new Vector2((int)(lr.X + (marked ? markGutter : 0f)), (int)lr.Y), 12, 1f,
-                         asks ? Pal.Good : n.Kind == NodeKind.Event ? Pal.Suspect : Pal.Txt);
+                         asks ? Pal.Good : n.NoFight ? Pal.Suspect : Pal.Txt);
+                if (both) Cfg.Text(first, new Vector2((int)(lr.X + markGutter), (int)lr.Y), 12, 1f, Pal.Suspect);
                 prevLabel = lr; hasPrevLabel = true;
             }
         }
@@ -6113,7 +6137,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// Pure. `run` is only asked for its act, its seed and its MapRule: whether the mission is a tower, and what a battle pays.
     public static NodeHover NodeHoverCard(MissionNode n, Run run = null)
     {
-        if (n.Kind == NodeKind.Event)
+        if (n.NoFight)
         {
             // Name the unknown signal, say there is no fight — and price the column, so "+0 intel"
             // reads as the TRADE it is rather than as a missing number.
@@ -6133,9 +6157,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int prem = Run.ClassPremium(n.Kind, c.Objective);
         string force = c.EnemyDelta > 0 ? "Heavy resistance" : (c.EnemyDelta < 0 ? "Light resistance" : "Standard force");
         string task = ObjName(Game.PlaysAs(c.Objective, n.Mission, run));
+        bool met = n.Kind == NodeKind.Event && run?.EventAt == n.Id, ahead = n.Kind == NodeKind.Event && !met;      // the situation before this mission: answered, or still to come
         return new NodeHover
         {
-            Title   = $"{c.ModName}  -  {task}",
+            Title   = ahead ? $"EVENT, THEN {task}" : met ? $"THE MISSION  -  {task}" : $"{c.ModName}  -  {task}",
             // C3: the CLASS is the headline property of a node, so it sits directly under the
             // name — above resistance, payout and reward.
             Class   = ObjClassLine(c.Objective, Game.ClearingEnds(c.Objective, n.Mission)),
@@ -6143,7 +6168,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Body    = Run.CostStep(n) is >= 0 and var step ? $"{force}   +{n.Intel} intel  ({n.TaskPay:+0;-0} {task}: {TaskCosts[step]})"
                     : prem > 0 ? $"{force}   +{n.Intel} intel  (+{prem} PITCHED)"
                                : $"{force}   +{n.Intel} intel",
-            Reward  = c.Reward == RewardKind.None ? null : c.Reward == RewardKind.Heal && Run.SupplyGift ? "+ After the win: full squad heal (a wound stays)" : "+ " + c.RewardText,
+            Reward  = ahead ? $"+ On the way: a situation, and you choose. That is why it pays {n.Intel} and not {n.Intel - Run.EventDiscount}"
+                    : met && run.EventPay != 0 ? $"The event: {Math.Abs(run.EventPay)} intel {(run.EventPay > 0 ? "more" : "less")} than that"
+                    : c.Reward == RewardKind.None ? null : c.Reward == RewardKind.Heal && Run.SupplyGift ? "+ After the win: full squad heal (a wound stays)" : "+ " + c.RewardText,
             Else    = c.Reward == RewardKind.Heal && Run.SupplyGift ? "  If nobody needs it: a free re-roll in the shop" : null,
             Hint    = Run.EnemyHint(n),
             Tower   = Game.TowerNote(run, n),
@@ -7019,14 +7046,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         else
         {
-            bool paid = u.XpLast != null && g.RunState?.CurrentNode?.Kind != NodeKind.Event;        // an event pays none: what the mission before it paid has been read
+            bool paid = u.XpLast != null && g.RunState?.EventMet != true;        // an event pays none: what the mission before it paid has been read
             string got = !paid ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
             Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, paid ? Pal.Good : Pal.Txt);
             int progX = killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, progW = statusX - 8 - progX;
             if (!FitsWidth(prog, 12, progW) && prog.IndexOf(" (") is > 0 and var what) prog = prog[..what];       // what the rank brings goes before the count does
             Cfg.Text(Clip(prog, 12, progW), new Vector2(progX, y + 7), 12, 1f, Pal.Txt);
             // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
-            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : paid ? Xp.Sources(u) : "nothing new: no mission", 12, (int)((RehabPaid(g, u) ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
+            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : paid ? Xp.Sources(u) : "nothing new: an event", 12, (int)((RehabPaid(g, u) ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
         }
 
         _squadRows.Add((u, new Rectangle(x, y, hpX - x - 8, 40)));

@@ -1071,6 +1071,9 @@ PITCHED SUPPLY below is priced by the same table.
   column would have paid. If a later wave gives event nodes a combat arm, that line becomes a
   promise the game stops keeping and has to come off the tooltip in the same wave — the same
   standing obligation §5.2 took on for "you may decline the fight".
+  **It has come off:** since `Run.MapRule` 6 an event is met on the way to a battle. In a mission's place it cost that mission's XP and pay, and since the
+  shop comes first there was no intel left to answer with: bots that took every event won 29% where the same bots going round them won 40%. The hover
+  names the task and the pay as for any fight and says a situation comes first. Maps of older campaigns keep the old event and the old line.
 
 ---
 
@@ -1557,7 +1560,7 @@ ELITE node — and once more, unavoidably, on the way to the boss.**
   pre-P19 rule leaked too, on 2.7% of routes**, which nobody had ever noticed.
 - **(d) SHIPPED — ELITE node plus a ROUTE-WALKED floor.** `Game.IsFinalApproach` asks the actual
   question: *does every path out of this node reach the BOSS without passing another fight?*
-  (Event nodes are walked through, because they are not fights.) **0 of 1,098 routes** meet no named
+  (Event nodes are walked through, because they are not fights; since `Run.MapRule` 6 they are.) **0 of 1,098 routes** meet no named
   elite, at 1.47 per route.
 
 **The honest costs, stated:**

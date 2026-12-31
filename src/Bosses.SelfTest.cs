@@ -95,7 +95,7 @@ public partial class Game
                 for (int seed = 0; seed < 4; seed++)
                 {
                     BoardCurve = seed % 2 == 1; Cfg.SetBoard(18, 11, Cfg.HomeTile); Util.Reseed(700 + seed); var gm = new Game { NoPersist = true }; gm._run = new Run(); gm._run.Start();
-                    foreach (var n in gm._run.Map.Where(n => n.Kind is not (NodeKind.Event or NodeKind.Boss)).ToList())
+                    foreach (var n in gm._run.Map.Where(n => !n.NoFight && n.Kind != NodeKind.Boss).ToList())
                     {
                         string says = Bosses.MidLine(gm._run, n); gm._run.MapPos = n.Id; gm._run.CurrentCard = n.Card; gm._run.Mission = n.Mission; gm.SetupMission(n.Mission);
                         var on = gm.Enemies.FirstOrDefault(e => Bosses.Is(e) && !e.IsBoss); if (on != null) named++;

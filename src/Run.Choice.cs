@@ -23,8 +23,8 @@ public static class MapChoice
     }
 
     /// What the player reads under a node.
-    static string Shown(MissionNode n, Run r) => n.Kind == NodeKind.Event ? "EVENT" : Game.PlaysAs(n.Card.Objective, n.Mission, r).ToString();
-    static bool Pitched(MissionNode n) => n.Kind != NodeKind.Event && Run.IsKillObjective(n.Card.Objective);
+    static string Shown(MissionNode n, Run r) => n.NoFight ? "EVENT" : Game.PlaysAs(n.Card.Objective, n.Mission, r).ToString();
+    static bool Pitched(MissionNode n) => !n.NoFight && Run.IsKillObjective(n.Card.Objective);
 
     public static Tally Measure(int seeds, int act, int roads = 40)
     {
@@ -46,10 +46,10 @@ public static class MapChoice
             t.Add("dodger: fewest PITCHED on a road", Best(n => One(Pitched(n))));
             t.Add("dodger: fewest ELITE or PITCHED", Best(n => One(n.Kind == NodeKind.Elite || Pitched(n))));
             t.Add("dodger: maps with a road of none", Best(n => One(n.Kind == NodeKind.Elite || Pitched(n))) == 0);
-            t.Add("dodger: fewest fights on a road", Best(n => One(n.Kind != NodeKind.Event)));
+            t.Add("dodger: fewest fights on a road", Best(n => One(!n.NoFight)));
             t.Add("map: ELITE nodes", run.Map.Count(n => n.Kind == NodeKind.Elite));
             t.Add("map: PITCHED nodes, start and boss left out", run.Map.Count(n => n.Col > 0 && n.Col < last && Pitched(n)));
-            foreach (var n in run.Map.Where(n => n.Col > 0 && n.Col < last && n.Kind != NodeKind.Event)) foreach (var o in Enum.GetValues<Objective>()) { t.Add("node mix " + o, n.Card.Objective == o); if (n.Col == 1) t.Add("mission 2 mix " + o, n.Card.Objective == o); }
+            foreach (var n in run.Map.Where(n => n.Col > 0 && n.Col < last && !n.NoFight)) foreach (var o in Enum.GetValues<Objective>()) { t.Add("node mix " + o, n.Card.Objective == o); if (n.Col == 1) t.Add("mission 2 mix " + o, n.Card.Objective == o); }
 
             var rng = new Random(seed ^ 0x5151);
             for (int w = 0; w < roads; w++)
@@ -72,21 +72,21 @@ public static class MapChoice
                             t.Add("offers: factions differ", next.Select(n => n.Faction).Distinct().Count() > 1);
                             t.Add("offers: pay differs by 6 or more", next.Max(n => n.Intel) - next.Min(n => n.Intel) >= 6);
                             // two of one kind: what they cost and what they pay have to differ, and the same way
-                            var twos = next.SelectMany(a => next.Where(b => b.Id > a.Id && a.Kind == b.Kind && a.Kind != NodeKind.Event).Select(b => (a, b))).ToList();
+                            var twos = next.SelectMany(a => next.Where(b => b.Id > a.Id && a.Kind == b.Kind && !a.NoFight).Select(b => (a, b))).ToList();
                             t.Add("offers: two of a kind, a class and a pay", twos.Any(p => Pitched(p.a) == Pitched(p.b) && p.a.Intel == p.b.Intel));
                             foreach (var (a, b) in twos)
                             {
                                 int d = (Run.TaskCost(a.Card.Objective, a.Mission, act) - Run.TaskCost(b.Card.Objective, b.Mission, act)) * (a.Intel - b.Intel);
                                 t.Add("two of a kind: the dearer task pays more", d > 0);
                             }
-                            t.Add("offers: PITCHED against TASKED", next.Any(Pitched) && next.Any(n => n.Kind != NodeKind.Event && !Pitched(n)));
+                            t.Add("offers: PITCHED against TASKED", next.Any(Pitched) && next.Any(n => !n.NoFight && !Pitched(n)));
                         }
                     }
                     at = next[rng.Next(next.Count)]; road.Add(at);
                 }
                 t.Add("roads: 3 or more of the first 5 steps forced", forced5 >= 3);
                 t.Add("roads: forced steps of 8", forced);
-                var fights = road.Where(n => n.Kind != NodeKind.Event).ToList(); var names = fights.Select(n => Shown(n, run)).ToList();
+                var fights = road.Where(n => !n.NoFight).ToList(); var names = fights.Select(n => Shown(n, run)).ToList();
                 bool twice = false, thrice = false;
                 for (int k = 1; k < names.Count; k++) { t.Add("fights with the task of the fight before", names[k] == names[k - 1]); twice |= names[k] == names[k - 1]; }
                 for (int k = 0; k + 6 <= names.Count; k++) thrice |= names.Skip(k).Take(6).GroupBy(x => x).Any(g => g.Count() >= 3);
@@ -135,22 +135,23 @@ public static class MapChoice
     {
         const int Seeds = 400; var fails = new List<string>(); void Must(bool ok, string what) { if (!ok) fails.Add(what); }
         // ── the map: the old one with more ways and other tasks, no more and no fewer of anything that is hard or that pays ──
-        int extra = 0, retold = 0;
+        int extra = 0, retold = 0, mets = 0;
         for (int i = 0; i < Seeds; i++)
         {
             int seed = 1000 + i * 7919; var was = new Run { MapRule = 0 }; was.GenerateMap(seed); var now = new Run(); now.GenerateMap(seed);
             Must(was.Map.Count == now.Map.Count, $"seed {seed}: another number of nodes"); if (was.Map.Count != now.Map.Count) break;
             foreach (var (a, b) in was.Map.Zip(now.Map))
             {
-                Must((a.Col, a.Row, a.Kind, a.Faction, a.Card.ModName, a.Card.EnemyDelta, a.Card.StatDelta, a.Card.Reward) == (b.Col, b.Row, b.Kind, b.Faction, b.Card.ModName, b.Card.EnemyDelta, b.Card.StatDelta, b.Card.Reward), $"seed {seed} node {a.Id}: not the node it was");
+                if (b.Kind == NodeKind.Event && !b.NoFight) { Must((a.Col, a.Row, a.Kind) == (b.Col, b.Row, b.Kind) && b.Faction != Faction.None && b.Card is { EnemyDelta: 0, StatDelta: 0, Reward: RewardKind.None } && b.TaskPay != null, $"seed {seed} node {a.Id}: an event without its mission"); mets++; }
+                else Must((a.Col, a.Row, a.Kind, a.Faction, a.Card.ModName, a.Card.EnemyDelta, a.Card.StatDelta, a.Card.Reward) == (b.Col, b.Row, b.Kind, b.Faction, b.Card.ModName, b.Card.EnemyDelta, b.Card.StatDelta, b.Card.Reward), $"seed {seed} node {a.Id}: not the node it was");
                 Must(b.Next.Take(a.Next.Count).SequenceEqual(a.Next), $"seed {seed} node {a.Id}: an old way is gone");
                 Must(b.Next.Distinct().Count() == b.Next.Count && b.Next.All(x => now.Map[x].Col == b.Col + 1), $"seed {seed} node {a.Id}: a way that leads nowhere");
-                Must(b.Intel == (b.Kind == NodeKind.Event ? 0 : Run.NodeIntel(b)), $"seed {seed} node {a.Id}: the pay is not the pay of its task");
+                Must(b.Intel == (b.NoFight ? 0 : Run.NodeIntel(b)), $"seed {seed} node {a.Id}: the pay is not the pay of its task");
                 Must(b.Next.Skip(a.Next.Count).All(x => now.Map[x].Kind != NodeKind.Event), $"seed {seed} node {a.Id}: a new way leads to an event");
                 extra += b.Next.Count - a.Next.Count; if (a.Card.Objective != b.Card.Objective) retold++;
             }
         }
-        Must(extra > 0 && retold > 0, "the new rule changes nothing");
+        Must(extra > 0 && retold > 0, "the new rule changes nothing"); Must(Run.NewMapRule < 6 || mets > 300, $"{mets} events with a mission behind them");
         // ── what a road through it is like ──
         int rule = Run.NewMapRule; var said = new List<string>();
         foreach (int act in Acts.All.Select(a => a.Number))
@@ -162,8 +163,11 @@ public static class MapChoice
             Under("steps with 1 to choose from", 0.05); Under("offers: all the same task", 0.01); Under("offers: two alike in task", 0.03);
             Under("roads: a task twice running", 0.05); Under("roads: a task three times in the first six", 0.10);
             Under("dodger: maps with a road of none", 0);
-            Level("dodger: fewest ELITE or PITCHED", 0.15); Level("map: PITCHED nodes, start and boss left out", 0.3); Level("roads: PITCHED, start and boss left out", 0.15);
-            Level("roads: ELITEs", 0.1); Level("roads: SUPPLYs", 0.1); Level("roads: DEFENDs", 0.2); Level("roads: fights", 0.3); Level("fights: intel each", 0.3);
+            Level("dodger: fewest ELITE or PITCHED", 0.15);
+            // rule 6: an event is on the way to a mission, so a road has a mission in every column and the tasks are dealt to more of them
+            double more = rule > 5 ? now["roads: fights"] / was["roads: fights"] : 1; const string onMap = "map: PITCHED nodes, start and boss left out", onRoad = "roads: PITCHED, start and boss left out";
+            Must(Math.Abs(now[onMap] / more - was[onMap]) <= 0.4, $"{at}{onMap} {was[onMap]:0.000} before, {now[onMap]:0.000} now"); Must(Math.Abs(now[onRoad] / more - was[onRoad]) <= 0.25, $"{at}{onRoad} {was[onRoad]:0.000} before, {now[onRoad]:0.000} now");
+            Level("roads: ELITEs", 0.1); Level("roads: SUPPLYs", 0.1); Level("roads: DEFENDs", 0.2); if (rule > 5) Must(now["roads: fights"] == Run.MaxMissions, $"{at}{now["roads: fights"]:0.000} missions on a road"); else { Level("roads: fights", 0.3); Level("fights: intel each", 0.3); }
             // rule 5: what is on offer from one node differs in what it costs and pays, and a road pays what it did by rule 4
             Under("offers: two of a kind, a class and a pay", 0.03);
             Must(now["two of a kind: the dearer task pays more"] >= 0.95, $"{at}the dearer of two of a kind pays more in {now["two of a kind: the dearer task pays more"]:P0} only");
@@ -186,7 +190,7 @@ public static class MapChoice
                 finally { Game.BoardCurve = curve; }
                 Must(stolen > 20, $"{at}vacuous, {stolen} STEALs");
                 Tally four; try { Run.NewMapRule = 4; four = Measure(Seeds, act, 10); } finally { Run.NewMapRule = rule; }
-                const string road = "roads: intel for clearing"; Must(Math.Abs(now[road] / four[road] - 1) <= 0.03, $"{at}a road pays {now[road]:0}, by rule 4 {four[road]:0}");
+                const string road = "roads: intel for clearing"; Must(Math.Abs(now[road] / four[road] - 1) <= (rule > 5 ? 0.05 : 0.03), $"{at}a road pays {now[road]:0}, by rule 4 {four[road]:0}");
                 said.Add($"a kind, a class and a pay {four["offers: two of a kind, a class and a pay"]:P0} to {now["offers: two of a kind, a class and a pay"]:P0}, a road pays {four[road]:0} and {now[road]:0}");
             }
             bool gone = Acts.Of(act).Towers;

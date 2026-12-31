@@ -60,7 +60,7 @@ public partial class Game
     /// "TOWER OF 5 FLOORS" for a mission on the map, or what it is instead; null in an act without towers.
     public static string TowerNote(Run run, MissionNode n)
     {
-        if (run == null || n.Kind == NodeKind.Event || n.Card == null || !Acts.Of(run.Act).Towers) return null;
+        if (run == null || n.NoFight || n.Card == null || !Acts.Of(run.Act).Towers) return null;
         int floors = Mission.TowerFloors(n.Mission, n.Card.Objective, run.MapSeed, run.Act);
         return floors == Mission.OpeningFloors ? $"BUILDING OF {floors} FLOORS" : floors > 0 ? $"TOWER OF {floors} FLOORS" : "NO TOWER HERE";
     }

@@ -1861,7 +1861,7 @@ public partial class Game
     public static bool IsFinalApproach(List<MissionNode> map, MissionNode node)
     {
         if (node == null || map == null || map.Count == 0) return false;
-        if (node.Kind == NodeKind.Boss || node.Kind == NodeKind.Event) return false;
+        if (node.Kind == NodeKind.Boss || node.NoFight) return false;
         if (node.Next.Count == 0) return false;                 // the finale itself has no successor
         bool All(MissionNode nd, int depth)
         {
@@ -1871,7 +1871,7 @@ public partial class Game
                 if (id < 0 || id >= map.Count) return false;
                 var nx = map[id];
                 if (nx.Kind == NodeKind.Boss) continue;         // reached the finale — this path is clear
-                if (nx.Kind == NodeKind.Event) { if (!All(nx, depth + 1)) return false; continue; }
+                if (nx.NoFight) { if (!All(nx, depth + 1)) return false; continue; }
                 return false;                                   // another FIGHT lies ahead
             }
             return true;
@@ -2837,6 +2837,7 @@ public partial class Game
                     stakesNote = $"  (+{bonus} STAKES)";
                 }
                 if (_run.Contract == Contract.SupplyLine) { gained = Math.Max(0, gained - ContractDef.LoanBack); stakesNote = $"  (-{ContractDef.LoanBack} SUPPLY LINE)"; }
+                if (_run.EventPay != 0) { int was = gained; gained = Math.Max(0, gained + _run.EventPay); stakesNote += $"  ({gained - was:+0;-0} EVENT)"; }
                 _run.Intel += gained;
                 Stats.RecordIntel(gained, heatBonus);   // FUL-13 intel cash-flow (+ the heat-bonus share)
                 string heatNote = heatBonus > 0 ? $"  (+{heatBonus} HEAT {_run.HeatLevel})" : "";
@@ -2844,7 +2845,7 @@ public partial class Game
                 _run.Report.Insert(0, $"Recovered {gained} intel{(survivors > 0 ? $"  (+{survivors} ALIVE)" : "")}{heatNote}  (total {_run.Intel})");
             }
             if (failed == null) _run.Report.Insert(0, WhyOver());
-            Upgrades.Spare = 0;
+            _run.EventPay = 0; Upgrades.Spare = 0;
             StakesTele.BarracksOpens(_run, failed != null, _missionKia.Count);
             _run.GenerateOffers(_run.Mission + 1);
             if (failed == null && !(_run.Contract == Contract.StandingOrders && _run.Mission <= ContractDef.OrdersSkip)) _run.GenerateBoonOffer();                // offer a run-scoped boon pick this barracks
@@ -9017,13 +9018,19 @@ public partial class Game
     void ChooseNode(int nodeId)
     {
         var cur = _run.CurrentNode;
-        if (cur == null || !cur.Next.Contains(nodeId)) return;
+        if (cur == null || !_run.NextNodes().Exists(x => x.Id == nodeId)) return;
         var node = _run.Map[nodeId];
-        ForkTele.Chosen(_run, nodeId);
+        if (node.Kind == NodeKind.Event && !node.NoFight && _run.EventAt != nodeId)
+        {
+            // Run.MapRule 6: the situation first. Who goes may still be changed after it; then the same node is the only way on
+            ForkTele.Chosen(_run, nodeId); _run.EventAt = nodeId; Audio.Play("select"); EnterEvent(node); return;
+        }
+        if (_run.EventAt < 0) ForkTele.Chosen(_run, nodeId);
+        _run.EventAt = -1;
         _run.MapPos = nodeId;        // advance position == "this node is resolved once"
         node.Visited = true;
         Audio.Play("select");
-        if (node.Kind == NodeKind.Event)
+        if (node.NoFight)
         {
             // W4 C1 fix: an Event occupies its campaign COLUMN's mission slot without a fight. Keep the
             // mission counter in lockstep with the column so the run still reaches MaxMissions at the
@@ -9056,12 +9063,9 @@ public partial class Game
     /// illegal one and the HUD can grey it out)? Cost is the up-front intel a choice spends.
     public bool ChoiceLegal(EventChoice ch)
     {
-        // affordability: any negative-intel mutation (a costed buy / a rescue cost / a paid gamble)
-        int cost = 0;
-        if (ch.Outcome.Kind == EventOutcomeKind.Intel && ch.Outcome.Amount < 0) cost += -ch.Outcome.Amount;
-        if (ch.HasSecond && ch.Outcome2.Kind == EventOutcomeKind.Intel && ch.Outcome2.Amount < 0) cost += -ch.Outcome2.Amount;
-        if (ch.HasThird && ch.Outcome3.Kind == EventOutcomeKind.Intel && ch.Outcome3.Amount < 0) cost += -ch.Outcome3.Amount;   // FUL-10
-        if (cost > 0 && _run.Intel < cost) return false;
+        // affordability: what it costs, out of the pocket and, with a mission behind it, out of that one's pay
+        int cost = EventCatalog.CostOf(ch);
+        if (cost > 0 && _run.Intel + PayAhead < cost) return false;
         // roster: a recruit requires a free roster slot
         if (ch.Outcome.Kind == EventOutcomeKind.Recruit && _run.Squad.Count >= Run.RosterMax) return false;
         // FUL-10: a scar cure needs a scarred soldier; a release must leave a roster behind
@@ -9073,6 +9077,10 @@ public partial class Game
         if (EventCatalog.PrepDead(_run, ch)) return false;
         return true;
     }
+
+    /// What the mission behind the open event pays: it may be spent on the answer.
+    public int PayAhead => EventCatalog.Ahead(_run, _eventNode) ? _eventNode.Intel + _run.EventPay : 0;
+    public MissionNode EventNode => _eventNode;
 
     /// FUL-10: does any of the (up to three) outcomes on this arm carry the given kind?
     static bool ChoiceHas(EventChoice ch, EventOutcomeKind k)
@@ -9141,7 +9149,7 @@ public partial class Game
             case EventOutcomeKind.GambleIntel:
                 // EV = stake * (2*chance - 1); stake = half our intel. Slightly positive at 55%,
                 // but variance on the run economy keeps a competent prior lukewarm.
-                return (_run != null ? Math.Max(5, _run.Intel / 2) : 5) * (2f * o.ChancePct / 100f - 1f) * 0.3f;
+                return (_run != null ? EventCatalog.Stake(_run, _eventNode) : 5) * (2f * o.ChancePct / 100f - 1f) * 0.3f;
             case EventOutcomeKind.GrantWeaponMod: return 5f;                 // a 10-14 intel row, free
             case EventOutcomeKind.GrantBonusPerk: return 5f;                 // ADV. TRAINING's effect
             case EventOutcomeKind.GrantGrenades: return 2f;
@@ -9176,7 +9184,7 @@ public partial class Game
         // event that actually moved a body from one that did not (see the comment at the call).
         var rosterBefore = new System.Collections.Generic.HashSet<Unit>(_run.Squad);
         int deployedBefore = _run.Deployed.Count;
-        ShopTele.Print($"EVT slot {Stats.Slot} act {_run.Act} heat {_run.StartHeat} m {_run.Mission} {_activeEvent.Id}:{choiceIdx} intel {_run.Intel} hurt {Crew.Count(u => u.Wound > 0)}");
+        ShopTele.Print($"EVT slot {Stats.Slot} act {_run.Act} heat {_run.StartHeat} m {_run.Mission} {_activeEvent.Id}:{choiceIdx} intel {_run.Intel} pay {PayAhead} hurt {Crew.Count(u => u.Wound > 0)} priced {_activeEvent.Choices.Count(c => EventCatalog.CostOf(c) > 0)} open {_activeEvent.Choices.Count(c => EventCatalog.CostOf(c) > 0 && ChoiceLegal(c))}");
         Stats.RecordEvent(_activeEvent.Id, choiceIdx);   // FUL-1: BY EVENT-CHOICE telemetry (no-op unless Enabled)
         int told = _run.Report.Count;                    // the mission before has been debriefed: from here on it is about the event
         string line = EventCatalog.Apply(_run, ch.Outcome, _eventNode);
@@ -9214,6 +9222,7 @@ public partial class Game
                            || _run.Squad.Exists(u => !rosterBefore.Contains(u))
                            || _run.Deployed.Count != deployedBefore;
         if (rosterMoved) _run.ReconcileDeployment(rosterBefore);
+        if (AutoPlay && _run.EventAt >= 0) BotSeats();      // somebody may be hurt now, and the mission is next
         Audio.Cue(Audio.GameEvent.Turn);   // P14: through the table (see Audio.CueMap.cs)
         _activeEvent = null; _eventNode = null;
         // The event node is now CurrentNode (MapPos already advanced), so NextNodes() offers its
