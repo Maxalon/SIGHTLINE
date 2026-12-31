@@ -129,6 +129,18 @@ public static partial class View3D
                 if (SuspectedTiles(game).Count != 0) fails.Add("(D) the mark never goes stale");
             }
             detail.Append("hidden hostile 0 px;");
+
+            // (F) of two who stand together neither plate lies on the middle of the other's feet, however the camera is turned
+            {
+                int pairs = 0, on = 0; string first = null; Vision.Enabled = false; foe.Alive = pal.Alive = true; foe.Alert = AlertLevel.Alert; ResetCamera();
+                foreach (float yaw in new[] { DefaultYaw, 0f, 45f, 90f, 200f }) foreach (float zoom in new[] { 1f, 1.6f, 2.4f }) for (int k = 0; k < 9; k++)
+                {
+                    if (k == 4) continue; (pal.X, pal.Y, foe.X, foe.Y) = (9, 5, 8 + k % 3, 4 + k / 3); pal.SyncPos(); foe.SyncPos(); YawDeg = yaw; Zoom = zoom; Pan = Vector2.Zero; var cam = game.Cam3D;
+                    StepAside(grid, AllUnits(game), cam); MarkerBox a = MarkerAt(grid, pal, cam), b = MarkerAt(grid, foe, cam); var d = b.Plate - a.Ground; pairs++;
+                    if (Vector2.Distance(a.Plate, b.Ground) >= a.R * 0.8f && MathF.Abs(d.X) + MathF.Abs(d.Y) >= b.R * 0.8f) continue; on++; first ??= $"yaw {yaw:0}, zoom {zoom}, offset {k % 3 - 1},{k / 3 - 1}";
+                }
+                _aside.Clear(); detail.Append($" {pairs} pairs, {on} with a plate on the other's feet;"); if (on > 0) fails.Add($"(F) in {on} of {pairs} pairs a plate lies on the other's feet, the first {first}");
+            }
         }
         finally
         {

@@ -65,8 +65,18 @@ public sealed partial class Game
                     Pal.SetColorblind(cb); int was = Renderer.Hatched; Frame(g); int n = Renderer.Hatched - was;
                     Must(cb ? n > 0 : n == 0, $"B: seed {seed}: {n} striped tiles with COLORBLIND {(cb ? "on" : "off")}");
                 }
-                foreach (var u in g.Players.Where(p => p.Alive).ToList())
+                // as they stand, then everybody else drawn up close round the one in hand, at three zooms
+                foreach (var (u, zoom) in g.Players.Where(p => p.Alive).ToList().SelectMany(p => new[] { (p, 0f), (p, 1f), (p, 1.7f), (p, 2.6f) }))
                 {
+                    if (zoom > 0f)
+                    {
+                        var by = new List<(int x, int y)>(); for (int x = 1; x < g.Grid.W - 1; x++) for (int y = 1; y < g.Grid.H - 1; y++) if (g.Grid.IsFloor(x, y) && (g.Grid.IsCover(x - 1, y) || g.Grid.IsCover(x, y - 1))) by.Add((x, y));
+                        (u.X, u.Y) = by[(seed * 31 + u.X * 7 + u.Y) % by.Count]; u.Pos = Util.TileCenter(u.X, u.Y);
+                        View3D.Zoom = zoom; View3D.Pan = new(u.X + 0.5f - g.Grid.W * 0.5f, u.Y + 0.5f - g.Grid.H * 0.5f); View3D.ClampPan(g.Grid); var free = new List<(int x, int y)>();
+                        for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (g.Grid.IsFloor(x, y) && (x, y) != (u.X, u.Y)) free.Add((x, y));
+                        free = free.OrderBy(t => Util.TileDist(t.x, t.y, u.X, u.Y)).ToList(); int k = 0;
+                        foreach (var o in g.Enemies.Concat(g.Players)) if (o.Alive && !o.Downed && o != u) { (o.X, o.Y) = free[k++]; o.Pos = Util.TileCenter(o.X, o.Y); }
+                    }
                     g.Selected = u; View3D.ShieldsAt = new(); Frame(g);
                     var bars = g.Players.Concat(g.Enemies).Where(o => o.Alive && !o.Downed).Select(o => View3D.MarkerAt(g.Grid, o, g.Cam3D).Hp).ToList();
                     static bool On(Rectangle b, Vector2 c, float r) => c.X + r > b.X && c.X - r < b.X + b.Width && c.Y + r * 1.35f > b.Y && c.Y - r * 1.35f < b.Y + b.Height;
@@ -115,7 +125,7 @@ public sealed partial class Game
         finally
         {
             Pal.SetColorblind(cb0); Vision.Enabled = vis0; Vision.Tile = null; BoardCurve = curve0; Storeys.Act2 = act0; Storeys.Tower = tower0; Cfg.UiScale = ui0; Cfg.SetBoard(w0, h0, t0);
-            SaveGame.ExistsPin = save0; Hud.MousePin = pin0; Hud.AnimPin = -1f; View3D.ShieldsAt = null; Cfg.InkProbe = null; Util.Reseed(0);
+            View3D.ResetCamera(); SaveGame.ExistsPin = save0; Hud.MousePin = pin0; Hud.AnimPin = -1f; View3D.ShieldsAt = null; Cfg.InkProbe = null; Util.Reseed(0);
         }
         return fails.Count == 0 ? $"ACCESSTEST: PASS ({tally}7 monitors)" : $"ACCESSTEST: FAIL ({fails.Count}) " + string.Join(" | ", fails.Distinct().Take(10));
 

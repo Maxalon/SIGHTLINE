@@ -201,6 +201,12 @@ public partial class Game
                     Put(who, 20, 12); Run(2); Under(who, new(1600, 400)); g._turnCount++; Run(200); if (!View3D.InTheClear(grid, who)) fails.Add("(G) a turn begins with the soldier off the picture");
                     Put(mark, 24, 10); g.AimMode = true; g.AimTarget = mark; Run(200); if (!View3D.InTheClear(grid, mark)) fails.Add("(G) a target off the picture is aimed at blind");
                     g.AimMode = false; g.AimTarget = null;
+                    // (M) A MISSION BEGINS before its panels are drawn: once they are there, the soldier in hand comes out from behind them.
+                    foreach (var spot in new Vector2[] { new(70, 220), new(130, 100), new(150, 720) })
+                    {
+                        var there = Hud.Panels.ToList(); View3D.ResetCamera(); View3D.Zoom = 2.2f; Put(who, 20, 12); g.Selected = who; Under(who, spot); View3D.ForgetClear(); Hud.Panels.Clear();
+                        Run(5); Hud.Panels.AddRange(there); if (View3D.InTheClear(grid, who)) fails.Add($"(M) {spot}: stage"); Run(200); if (!View3D.InTheClear(grid, who)) fails.Add($"(M) {spot}: arrived, and the soldier in hand stands behind a panel");
+                    }
                     // (H) THE OTHERS. An awake hostile behind a panel comes out as well when somebody is picked by card or a turn begins, and nobody
                     // is lost by it; not under the hand that picked on the board, and never for one the squad does not see.
                     foreach (var spot in new Vector2[] { new(600, 700), new(140, 720), new(80, 200), new(700, 745) }) foreach (int dx in new[] { -5, 5 })

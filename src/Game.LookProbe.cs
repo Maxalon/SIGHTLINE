@@ -38,7 +38,7 @@ public partial class Game
             Storeys.Act2 = kind == "tower"; Storeys.Tower = kind == "tower" ? 4 + seed % 3 : 0; BoardCurve = true; Cfg.SetBoard(Cfg.HomeW, Cfg.HomeH, Cfg.HomeTile);
             Util.Reseed(seed); var g = new Game { NoPersist = true, AutoPlay = true, SmartPlay = true };
             g.StartMission(kind == "small" ? 1 : 3 + seed % 7); g.BriefLines = null; if (Mission.ForcedLayout >= 0) Mission.ForcedLayout = -1;
-            Stats.ClearLog(); Hud.ForgetLog(); View3D.ForgetClear(); View3D.FrameOnSquad(g.Grid, g.Players, View3D.Toward(g)); if (hand > 0f) { View3D.Zoom *= hand; View3D.ClampPan(g.Grid); }
+            Stats.ClearLog(); Hud.ForgetLog(); View3D.ForgetClear(); Hud.Panels.Clear(); View3D.FrameOnSquad(g.Grid, g.Players, View3D.Toward(g)); if (hand > 0f) { View3D.Zoom *= hand; View3D.ClampPan(g.Grid); }
             int m0 = g.RunState?.Mission ?? 0, sample = 0; (int, int, int) last = default; double clock = 10;
             bool moving = false; float way = 0f;
             // one 60th of a second of the camera: how often it sets off, and how far the picture goes

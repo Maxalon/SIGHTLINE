@@ -115,19 +115,16 @@ public static partial class View3D
             case "ASH":         // big slabs, and cracks through them
                 for (int y = 0; y <= g.H; y += 2) for (int x = 0; x < g.W; x++) if (Hu(x, y, 31) < 0.80f) Line(new(x, y), new(x + 1, y), 0.7f);
                 for (int y = 0; y < g.H; y += 2) for (int x = y / 2 % 2; x <= g.W; x += 3) if (Hu(x, y, 33) < 0.80f) Line(new(x + 0.5f, y), new(x + 0.5f, y + 2), 0.7f);
-                // cracks that run out and fork, spread over the place. None closes: an outline on the ground is how the board says something
-                for (int j = 0; j * 2 < g.H; j++) for (int i = 0; i * 2 < g.W; i++)
+                // short crooked cracks, each inside its own tile. None closes, runs on or forks: a line across the ground is how the board says something
+                for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++)
                 {
-                    if (Hu(i, j, 35) > 0.85f) continue;
-                    void Crack(Vector2 p, float way, int n, int salt)
+                    if (Hu(x, y, 35) > 0.80f) continue;
+                    var p = new Vector2(x + 0.3f + 0.4f * Hu(x, y, 36), y + 0.3f + 0.4f * Hu(x, y, 37)); float way = MathF.Tau * Hu(x, y, 38);
+                    for (int k = 0; k < 4; k++)
                     {
-                        for (int k = 0; k < n; k++)
-                        {
-                            way += 1.5f * (Hu(i, j, salt + k) - 0.5f); var q = p + (0.22f + 0.30f * Hu(i, j, salt + 10 + k)) * new Vector2(MathF.Cos(way), MathF.Sin(way));
-                            Line(p, q, 1f - 0.6f * k / n); if (n > 4 && k is 1 or 3) Crack(q, way + (k == 1 ? 0.9f : -0.9f), 2, salt + 20 + 10 * k); p = q;
-                        }
+                        way += k % 2 == 0 ? 1.3f : -1.1f; var q = p + (0.10f + 0.10f * Hu(x, y, 110 + k)) * new Vector2(MathF.Cos(way), MathF.Sin(way));
+                        Line(p, q, 0.9f - 0.12f * k); p = q;
                     }
-                    Crack(new((i + Hu(i, j, 36)) * 2f, (j + Hu(i, j, 37)) * 2f), MathF.Tau * Hu(i, j, 38), 6, 100);
                 }
                 break;
             case "VOID":

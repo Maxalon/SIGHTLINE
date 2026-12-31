@@ -994,9 +994,10 @@ public static partial class Renderer
                 }
                 break;
             }
-            case "ELITE":              // a bold 8-point star (the boss reads as a crown)
-                Raylib.DrawPoly(p, 8, 9f * s, 0f, col);
-                Raylib.DrawPolyLines(p, 4, 10f * s, 45f, col);
+            case "ELITE":              // a crown
+                Raylib.DrawRectangleV(p + new Vector2(-9f, 4f) * s, new Vector2(18f, 4f) * s, col);
+                for (int i = -1; i <= 1; i++)
+                    Raylib.DrawTriangle(p + new Vector2(i * 6.5f, i == 0 ? -9f : -6.5f) * s, p + new Vector2(i * 5f - 4f, 3f) * s, p + new Vector2(i * 5f + 4f, 3f) * s, col);
                 break;
             case "MEDIC":              // a rounded body (the green cross is drawn separately)
                 Raylib.DrawCircleV(p, 5.5f * s, col);

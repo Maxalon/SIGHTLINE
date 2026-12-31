@@ -306,10 +306,10 @@ public static partial class View3D
 
     public static List<(Vector2 raw, Vector2 at, float r, bool split)> ShieldsAt;       // ACCESSTEST
 
-    /// Beside the markers: on no health bar, no plate and no other shield, at the nearest place that is free, and still on its own side of the tile.
+    /// Beside the markers: on no health bar, no plate and no other shield, at the nearest place that is free, on its own side of the tile if there is one. It may stand on a foot, but it looks for better.
     static Vector2 OffMarkers(Game g, Vector2 c, float r, int x, int y, Camera3D cam, List<Vector2> put)
     {
-        var near = AllUnits(g).Where(u => u.Alive && !u.Downed && Vision.Shows(u) && g.Grid.Near(x, y, u.X, u.Y, 3)).Select(u => (u, b: MarkerAt(g.Grid, u, cam))).ToList();
+        var near = AllUnits(g).Where(u => u.Alive && !u.Downed && Vision.Shows(u)).Select(u => (u, b: MarkerAt(g.Grid, u, cam))).Where(o => Vector2.Distance(o.b.Plate, c) < 160f).ToList();      // on the picture: one on another floor counts
         float w = r * 1.35f + 2f, h = r * 1.8f + 1f; var mid = ToScreen(new Vector3(Wx(x) + 0.5f, GroundY(g.Grid, x, y) + 0.28f, y + 0.5f), cam); var way = Vector2.Normalize(c - mid);
         bool Free(Vector2 p)
         {
@@ -323,12 +323,13 @@ public static partial class View3D
             return true;
         }
         var at = c; float least = float.MaxValue;
-        for (float d = 0f; d <= 54f; d += 3f) for (int i = 0; i < (d == 0f ? 1 : 24); i++)
+        for (float d = 0f; d <= 78f; d += 3f) for (int i = 0; i < (d == 0f ? 1 : 24); i++)
         {
             float a = i * MathF.Tau / 24f; var by = new Vector2(MathF.Cos(a), MathF.Sin(a)); float cost = d * (1.3f - 0.3f * Vector2.Dot(by, way)); if (cost >= least) continue;
-            var p = c + by * d;
+            var p = c + by * d; if (Vector2.Dot(p - mid, way) <= r * 0.6f) cost += 40f;
             foreach (var (_, b) in near) if (Vector2.Distance((p + c) * 0.5f, b.Plate) < b.R) cost += 15f;       // its thread across a plate
-            if (cost < least && Vector2.Dot(p - mid, way) > r * 0.6f && Free(p)) (least, at) = (cost, p);
+            foreach (var (u, b) in near) if ((u.X, u.Y) != (x, y) && Raylib.CheckCollisionRecs(new(p.X - w, p.Y - h, 2f * w, 2f * h), FootOf(b))) cost += 18f;
+            if (cost < least && Free(p)) (least, at) = (cost, p);
         }
         return at;
     }
