@@ -2836,7 +2836,7 @@ public partial class Game
                 Stats.RecordIntel(gained, heatBonus);   // FUL-13 intel cash-flow (+ the heat-bonus share)
                 string heatNote = heatBonus > 0 ? $"  (+{heatBonus} HEAT {_run.HeatLevel})" : "";
                 heatNote += stakesNote;
-                _run.Report.Insert(0, $"Recovered {gained} intel{heatNote}  (total {_run.Intel})");
+                _run.Report.Insert(0, $"Recovered {gained} intel{(survivors > 0 ? $"  (+{survivors} ALIVE)" : "")}{heatNote}  (total {_run.Intel})");
             }
             if (failed == null) _run.Report.Insert(0, WhyOver());
             StakesTele.BarracksOpens(_run, failed != null, _missionKia.Count);

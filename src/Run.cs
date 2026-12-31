@@ -1700,7 +1700,7 @@ public partial class Run
         var news = Specialist.News(this, before).ToList(); Report.AddRange(news); LineTele.Pick(this, "doctrine", news.Count);
         BoonOffer.Clear();
         Sightline.Stats.RecordBoon(BoonDef.Code(b));
-        Report.Insert(0, $"BOON: {BoonDef.Name(b)}  ({BoonDef.Desc(b)})");
+        Report.Insert(0, $"DOCTRINE: {BoonDef.Name(b)}  ({BoonDef.Desc(b)})");
     }
 
     // ---- run-opening squad draft (Wave 3) ----

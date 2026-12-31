@@ -764,7 +764,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   - *Reach* is one solid contour (one action) and one dashed (both). The tile pointed at shows cover
     shields, red where a visible hostile flanks, and lines to the visible hostiles it could shoot
     (`View3D.Reach.cs`). Ground under fire is a red plate. On scanned ground only, in a tower everywhere.
-  - *Objectives* are masts with a name, on a dashed ring over unscanned ground, and an arrow with the
+  - *Objectives* are masts with a name, on a dashed ring over unscanned ground and where higher ground hides the place (the ring takes the click), and an arrow with the
     distance past the edge of the view, in a tower of the screen (`View3D.Beacons.cs`). Type on the board is never under 12 px.
   - *A shot* draws its line, its brackets and its hit chance at the target; the card beside it stays
     clear of shooter, target and line, and shows the three largest modifiers (Shift: all).

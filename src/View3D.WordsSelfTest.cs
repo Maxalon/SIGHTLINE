@@ -290,6 +290,22 @@ public static partial class View3D
                 }
                 finally { Cfg.UiScale = ui2; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.ForgetLog(); Stats.ClearLog(); }
                 if (held == 0) fails.Add("(K) vacuous: the log never lies on the ground to be held");
+                // the INTEL under it: a pointer on the log is not on the tile, so the log gives way
+                int hid = 0, clear = 0;
+                try
+                {
+                    foreach (int ui in new[] { 0, 3 }) foreach (var at in new Vector2[] { new(1180, 600), new(1160, 640), new(1120, 610), new(1060, 620) })
+                    {
+                        var g = Stage(40, 24, 0f, out var who); Cfg.UiScale = Display.UiScaleLevels[ui]; g.Fx.Texts.Clear(); for (int i = 0; i < 12; i++) Stats.Log(1, 0, "VEGA fires at LINE " + (char)('A' + i), "HIT");
+                        foreach (var u in g.Players.Concat(g.Enemies)) if (u != who[4]) u.Alive = false; g.Selected = null; double clock = 50;
+                        void Frames(int n) { for (int i = 0; i < n; i++) { Renderer.TimePin = Hud.TimePin = clock += 1 / 30.0; Hud.Cards.Clear(); Hud.Panels.Clear(); Raylib.BeginDrawing(); try { g.DrawHudLayer(); } finally { Raylib.EndDrawing(); } } }
+                        var c = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH); DragPan(g.Grid, at - ToScreen(TileWorld(20, 12, 0f), c), PixelsPerUnit(c)); (g.CachePresent, g.CacheX, g.CacheY, g.CacheTurnsLeft) = (true, 20, 12, 5);
+                        bool Over() => Raylib.CheckCollisionRecs(TileBox(g, 20, 12), Hud.LogBox); Hud.LogOffPlaces = false; Hud.ForgetLog(); Frames(60); if (!Over()) continue;
+                        hid++; Hud.LogOffPlaces = true; Hud.ForgetLog(); Frames(60); if (!Over()) clear++; else fails.Add($"(K) {at}, text {ui}: the log lies on the INTEL"); if (Hud.LogBox.Height < 20) fails.Add($"(K) {at}, text {ui}: the log is put away for the INTEL");
+                    }
+                }
+                finally { Hud.LogOffPlaces = true; Cfg.UiScale = ui2; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.ForgetLog(); Stats.ClearLog(); }
+                if (hid == 0) fails.Add("(K) vacuous: the log never lies on the INTEL"); detail.Add($"the log off the INTEL at {clear} of {hid} places");
                 detail.Add($"the log over a hostile at {spots} places, away altogether at {gone}"); if (spots < 20 || gone > 0) fails.Add($"(K) {spots} places tried, no log at {gone}");
             }
             // (L)

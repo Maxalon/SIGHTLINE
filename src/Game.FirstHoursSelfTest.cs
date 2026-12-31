@@ -45,7 +45,10 @@ public partial class Game
                     if (!View3D.PickTile(g.Grid, at, g.Cam3D, out tx, out ty) || (tx, ty) != (x, y)) behind++;
                 }
                 Must(behind > 0, "(a) vacuous: the ground alone picks it as well");
-                Vision.Tile[x, y] = Vision.Visible; Must(View3D.UnseenMarkAt(g, c) == null, "(a) seen, and the ring still takes the pointer");
+                // scanned, and the high ground still stands before it: the same; in the open the ground answers for itself
+                Vision.Tile[x, y] = Vision.Visible; g.Grid.Height[x, y] = 0; foreach (var at in new[] { c, c + new Vector2(r, 0), c - new Vector2(r, 0) }) Must(g.PickTile(at, out int tx, out int ty) && (tx, ty) == (x, y), $"(a) scanned, behind higher ground: the INTEL at {x},{y} means {tx},{ty}");
+                for (int i = x - 1; i <= x + 1; i++) for (int j = y - 1; j <= y + 1; j++) g.Grid.Height[i, j] = 0;
+                Must(View3D.UnseenMarkAt(g, View3D.ToScreen(new Vector3(x + 0.5f, 0.05f, y + 0.5f), g.Cam3D)) == null, "(a) seen in the open, and the ring still takes the pointer");
             }
             // ── (b) ──
             foreach (bool win in new[] { true, false })

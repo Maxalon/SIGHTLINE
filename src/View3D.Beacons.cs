@@ -58,6 +58,15 @@ public static partial class View3D
         return l;
     }
 
+    /// Known higher ground stands before the place, so a pointer on it would mean the ground in front: it is shown and picked like one nobody has scanned.
+    static bool Behind(Game g, Beacon b)
+    {
+        if (!HiddenMarks || Atlas.Tall && Atlas.Floor(b.X) != Floor) return false; var cam = g.Cam3D;
+        return PickTile(g.Grid, ToScreen(new Vector3(b.At.X, GroundY(g.Grid, b.X, b.Y) + 0.05f, b.At.Y), cam), cam, out int x, out int y) && (x, y) != (b.X, b.Y) && GroundY(g.Grid, x, y) > GroundY(g.Grid, b.X, b.Y);
+    }
+    /// SIGHTLINE_HIDDENMARKS=0: a scanned place behind higher ground has no ring, and a click on it goes to the ground in front.
+    public static bool HiddenMarks = true;
+
     /// The dashed ring of a place nobody has scanned lies on the ground, for nobody knows how high it is. Known higher ground before it took the pointer away from it,
     /// and the squad was sent to the tile beside the INTEL.
     public static (int x, int y)? UnseenMarkAt(Game g, Vector2 m)
@@ -66,11 +75,19 @@ public static partial class View3D
         var r = ToRay(m, g.Cam3D); if (r.Direction.Y > -1e-6f) return null;
         foreach (var b in Beacons(g))
         {
-            if (b.ArrowOnly || !g.Grid.InBounds(b.X, b.Y) || Vision.At(b.X, b.Y) != Vision.Unseen || Atlas.Tall && Atlas.Floor(b.X) != Floor) continue;
+            if (b.ArrowOnly || !g.Grid.InBounds(b.X, b.Y) || Vision.At(b.X, b.Y) != Vision.Unseen && !Behind(g, b) || Atlas.Tall && Atlas.Floor(b.X) != Floor) continue;
             var p = r.Position + r.Direction * ((GroundY(g.Grid, b.X, b.Y) + 0.05f - r.Position.Y) / r.Direction.Y);
             if (Vector2.Distance(new Vector2(p.X, p.Z), b.At) <= 0.40f) return (b.X, b.Y);
         }
         return null;
+    }
+
+    /// Where the places of the mission are on the picture, for the log to keep off them: a pointer on the log is not on the place under it.
+    public static List<Rectangle> PlaceBoxes(Game g)
+    {
+        var l = new List<Rectangle>();
+        foreach (var b in Beacons(g)) if (!b.ArrowOnly && g.Grid.InBounds(b.X, b.Y) && (!Atlas.Tall || Atlas.Floor(b.X) == Floor)) l.Add(TileBox(g, b.X, b.Y));
+        return l;
     }
 
     /// The zone's count, then what this round will do to it.
@@ -161,7 +178,7 @@ public static partial class View3D
                     foreach (var (a, z) in Seen(p.X, to, p.Y)) Dashes(new Vector2(p.X, z), new Vector2(p.X, a), 2f, ink, 5f, 4f);
                     Raylib.DrawLineEx(p + new Vector2(-6f, 0f), p + new Vector2(0f, 6f * d), 2f, ink); Raylib.DrawLineEx(p + new Vector2(6f, 0f), p + new Vector2(0f, 6f * d), 2f, ink);
                 }
-                else if (!scanned)
+                else if (!scanned || Behind(g, b))
                 {
                     Vector3 Map(Vector2 v) { var q = ToScreen(new Vector3(w.X + v.X, w.Y, w.Z + v.Y), cam); return new Vector3(q.X, q.Y, 0); }
                     Disc(Map, 0, 0.40f, Fade(b.Ink, 0.10f + 0.06f * pulse), 0.4f);
