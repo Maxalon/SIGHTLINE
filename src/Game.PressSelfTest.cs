@@ -175,7 +175,8 @@ public partial class Game
                                 At(mate, t); if (!Look(u, 1)) continue; plate = View3D.MarkerAt(gr, mate, g.Cam3D).Plate; if (plate is not { X: > 260 and < 940, Y: > 140 and < 560 } || !g.PointsAtBoard(plate)) continue;
                                 bool any = View3D.PickTile(gr, plate, g.Cam3D, out int px, out int py) && gr.IsFloor(px, py) && g.MoveCost[px, py] > 0 && g.UnitAt(px, py) == null; if (any != use || (px, py) == (u.X, u.Y) || g.UnitAt(px, py) != null) continue; hit = true; to = (px, py); break;
                             }
-                            if (!hit) continue; Frame(at: plate); Frame(at: plate, click: MouseButton.Left); int floor = View3D.Floor; Quiet();
+                            if (!hit) continue; Frame(at: plate); g._gone.Clear();      // the stage moved the squad, and a hostile that went out of sight with it is the guard's business, not this leg's
+                            Frame(at: plate, click: MouseButton.Left); int floor = View3D.Floor; Quiet();
                             if (use) { went++; Must((u.X, u.Y) == to && floor == 1, $"ghost, seed {seed}: {mate.Name} below took the click on {to}: {u.Name} at {u.X},{u.Y}, {g.Selected?.Name} in hand, floor {floor}"); }
                             else { picked++; Must(g.Selected == mate, $"ghost, seed {seed}: no use for the tile under {mate.Name}, and the click does not pick them: {g.Selected?.Name}, {g.LastRefusal}"); }
                         }

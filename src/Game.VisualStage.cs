@@ -25,7 +25,7 @@ public partial class Game
     ///   way<n>     a tower: the squad by the stair up from that floor, pointing at its foot
     ///   peek<n>    a tower: the first soldier at the edge of a hole in that floor, a pod in sight on the floor below
     ///   chase<n>   a tower: the squad on that floor, a pod that knows it at the foot of the stair below, and the enemy turn begins
-    ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet
+    ///   ledge ledgeboss   the finale's roof: a grapple aimed at a hostile, or at the boss, at a gap of the parapet    ledgerest   ledgeboss with nothing aimed
     ///   body       the first soldier has the second on the shoulder                freed  the captive is out of the cage    follow  it comes after the squad by itself
     ///   boss bossalone   the named boss in sight, awake and under the pointer; bossalone: the rest of its pod has just been shot
     ///   bosshalf bossback   as boss, a few HP above its hold; bossback: at frame 720 somebody hits it, and it shoots back; bossshell: a WARDEN does; bosswatch: hit in its own side's turn
@@ -504,7 +504,7 @@ public partial class Game
                 View3D.Observe(this);
                 break;
             }
-            case "ledge": case "ledgeboss":       // the finale's roof, or the floor of an ordinary tower that has such an edge: an assault beside a hostile that stands at a gap, another soldier at the next one
+            case "ledge": case "ledgeboss": case "ledgerest":       // the finale's roof, or the floor of an ordinary tower that has such an edge: an assault beside a hostile that stands at a gap, another soldier at the next one
             {
                 if (!Ledges().Any()) { Console.WriteLine("STAGE no ledge here"); break; }
                 int lf = RoofFight ? Atlas.Top : Ledges().Max(l => Grid.FloorAt(l.x)); StageOne("at" + lf); SquadConcealed = false;
@@ -514,7 +514,7 @@ public partial class Game
                 bool Open(int x, int y) => Grid.IsFloor(x, y) && (UnitAt(x, y) is not { } o || o == who || o == foe);
                 var at = Ledges(lf).ToList(); var l1 = at.OrderBy(l => l.dx == 0).ThenBy(l => s == "ledge" ? l.dx : -l.dx).First(l => Open(l.x, l.y) && Open(l.x - l.dx, l.y - l.dy)); var l2 = at.LastOrDefault(l => (l.x, l.y) != (l1.x, l1.y) && Open(l.x, l.y));
                 StagePut(foe, l1.x, l1.y); StagePut(who, l1.x - l1.dx, l1.y - l1.dy); if (l2 != default) StagePut(squad.First(p => p != who), l2.x, l2.y); foe.Alert = AlertLevel.Alert;
-                View3D.Observe(this); Selected = who; _stageHover = foe; BriefLines = null; _stageArm = who; break;
+                View3D.Observe(this); Selected = who; BriefLines = null; if (s != "ledgerest") (_stageHover, _stageArm) = (foe, who); break;
             }
             case "clean": BriefLines = null; break;
             case "hunkerask": _stageLate = AskHunker; break;      // from frame 720: [3] pressed once

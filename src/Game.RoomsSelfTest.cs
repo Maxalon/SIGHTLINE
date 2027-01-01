@@ -13,7 +13,7 @@ public partial class Game
     };
 
     /// A real mission through the real SetupMission, on the campaign's own board size for it.
-    static Game StageBoard(int seed, int mission, Objective obj, int heat = 0, bool elite = false)
+    internal static Game StageBoard(int seed, int mission, Objective obj, int heat = 0, bool elite = false)
     {
         Util.Reseed(91000 + seed);
         var g = new Game { NoPersist = true, ForcedObjective = obj };
