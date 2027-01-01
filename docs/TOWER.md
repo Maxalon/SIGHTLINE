@@ -1059,3 +1059,37 @@ floor below wakes them: `LinkRange` and `HackNoiseRange` measure tiles and know 
 The able bot (*focus*, n 240 each) went 72.5 to 70.8% at heat 0, 66.7 to 64.2% at heat 2 and 55.8 to 53.3% at heat 4: -1.7, -2.5, -2.5, each within noise (about +-6). Measured before the merge of the wave 70 shop change.
 By hand a STEAL (mission 6) and a HACK (mission 7), both to the end: the HACK's way out took six turns with a choice in most of them; the STEAL's pikeman stood alone and was no danger.
 The climb between the lobby and the task is as empty as it was. `SIGHTLINE_WAYTOWER=0` is the old rule, WAYTOWERTEST holds the new one.
+
+## 23. A relay under the cage: built, measured, not in the game (2027-01-01)
+
+**The idea:** the climb between lobby and task is empty (§22), so give one late task a second place on another floor. The task is RESCUE: the most frequent of those that could take one (about 21% of act 2's late towers), the longest (about 11 turns) and the dullest
+by hand (mission 9: 26 turns, 9 of them without a decision). For the bots STEAL is the quieter one (2.9 quiet turns against 1.0).
+
+**The rule** (kept as `docs/measurements/floors81/cage-relay.patch`, it applies to 48689779 and is off there without `SIGHTLINE_CAGERELAY=1`): a relay two floors under the cage, not on the ground. Cut once, 1 action: every hostile on the cage's floor and the roof is shocked for two of their turns and awake.
+*Keep:* one soldier waits there and cuts it as the others stand at the door, a gun short. *Skip:* everybody goes up, the mission as it was.
+
+**Single missions** (1529 RESCUEs from 312 saved campaigns, slots 1220000 to 1220129 heat 0 and 1220300 to 1220539 heat 4, paired, against *skip*; *now* = the first one there cuts it and goes on):
+
+| | skip | keep | now |
+|---|---|---|---|
+| won | 94.0% | +1.1 [-0.5, 2.6] | +1.9 [0.6, 3.4] |
+| turns | 13.3 | +0.59 [0.39, 0.77] | +0.57 [0.39, 0.76] |
+| soldiers fallen | 1.59 | -0.20 [-0.29, -0.10] | -0.37 [-0.45, -0.29] |
+| quiet turns | 0.93 | +0.29 [0.20, 0.37] | +0.50 [0.40, 0.59] |
+
+**Whole campaigns** (the bot takes *keep* or *skip* by a hash, relay on against off, n 300 a row, paired):
+
+| heat, slots | off | on | |
+|---|---|---|---|
+| 0, 1221000 | 87.3% | 84.3% | -3.0 +-1.9 |
+| 0, 1221300 | 87.0% | 85.7% | -1.3 +-1.8 |
+| 0, both | 87.2% | 85.0% | -2.2 +-1.3 (15 campaigns lost by it, 2 won) |
+| 4, 1222000 | 67.7% | 67.7% | 0.0 +-3.1 |
+
+**Why it is not in:** the rule written before the second set was: out if heat 0 is clearly worse, and it is, by two points nobody can explain (the RESCUE itself goes better; the losses come in the missions after it). And two more that count:
+the bots' quiet turns went up, not down, and for them the best use is to cut it in passing, which is one more stop on the road and not the choice it was built for.
+
+**What was good:** by hand it did change decisions. Who stays was a real question, and the mission 9 that had nine empty turns had five; told to skip it in another tower, the squad missed it at the door.
+One turn of shock was too short (the guards spend it on HUNKER before anybody is there; *keep* then cost 0.8 turns and gave nothing), two is right.
+Whoever takes it up again: make cutting early worse than cutting late, for example by letting the shock reach only who is awake.
+The first runs were void: a bot acts on the board its squad knows, and a verb that does not open `Truth()` first strikes only the hostiles it has seen.
