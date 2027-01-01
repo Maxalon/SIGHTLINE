@@ -855,6 +855,8 @@ public partial class Game
             BriefLines = withRule;
         }
         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
+        if (BriefLines != null && Mission.CadreLine is { } cadre) BriefLines = BriefLines.Append(cadre).ToArray();
+        if (BriefLines != null && KeenLine is { } keen) BriefLines = BriefLines.Append(keen).ToArray();
         if (BriefLines != null && Voice.PrepLine(kf, Combat.PrepFaction, finale) is { } prep) BriefLines = BriefLines.Append(prep).ToArray();
         if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
         if (BriefLines != null && StandBrief is { } stand) BriefLines = BriefLines.Append(stand).ToArray();
@@ -878,7 +880,7 @@ public partial class Game
     /// The finale's card opens with what the first turns need: whom, how, where. What a cut does, the ward's return, who comes up from below and each pod's trick are said by
     /// banner and stage label when they happen, and a click on the objective line has all of it.
     /// The same holds before it: how many HP more they have stands on their cards, and a ledge says what a shove does.
-    static readonly string[] LaterInTheFinale = { "3. ", "4. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED" };
+    static readonly string[] LaterInTheFinale = { "3. ", "4. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED", "ELITE CADRE" };
     bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — ")) && !line.StartsWith("MID-BOSS ") && !line.StartsWith(Voice.PrepIdle) && !line.StartsWith(StandHead);
 
     /// The briefing once more, as it was given: a click on the objective line.
@@ -1915,6 +1917,7 @@ public partial class Game
         Mission.CurveMission = Mode == GameMode.Campaign ? n : 0;
         Mission.FinaleTough = Mode == GameMode.Campaign && Act == 1 && !Sightline.Heat.IsRecruit(_run.HeatLevel);
         (Mission.CurveLate, Mission.CurveFrags) = Mode == GameMode.Campaign ? (Sightline.Heat.Late(_run.HeatLevel) + Mission.ActLate(Act, n), Sightline.Heat.Frags(_run.HeatLevel)) : (0, 0);
+        Mission.CurveCadre = Mode == GameMode.Campaign ? Mission.CadreAt(_run.HeatLevel, n, _run.CurrentNode?.Kind == NodeKind.Elite) : 0;
         ApplyBoardCurve(n);
         // B3: on a big board ESCORT and RESCUE are one mission — the asset is reached, not brought.
         if (EscortIsRescue && Objective == Objective.Escort) Objective = Objective.Rescue; else if (!BigBoard && Mode == GameMode.Campaign) Objective = OnSmall(Objective);

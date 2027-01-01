@@ -1686,6 +1686,7 @@ public static partial class Mission
         // like the sabotage/defend trims above.
         if (podsOf3) count = Floor(count - 1, 3);
         if (n == CurveMission && n is >= 3 and <= 6 && Run.MaxMissions >= 10) count = Floor(count - (int)MathF.Round(count * EarlyCut / 100f), 3);
+        int cadre = n == CurveMission ? CurveCadre : 0; count += cadre;      // src/Mission.Cadre.cs
         // P23 LEVER A — the seating ceiling, applied to the force that is actually seated. This is
         // the LAST thing that touches `count`; nothing below it may subtract again without moving
         // this line down with it.
@@ -1825,6 +1826,7 @@ public static partial class Mission
                 e = i == 0 ? MakeFinaleBoss(pace, x, y) : MakeFinaleRetinue(i, pace, bump, x, y);
             if (e == null)
                 e = midBoss ? MakeMidBoss(rosterTier, x, y)
+                            : i >= count - cadre ? CadreUnit(n, bump, x, y)
                             : SelectArchetype(rosterTier, r, bump, x, y);   // tier-appropriate rank-and-file
             // P14 — the MODE force's first body is never immobile. Draw-free: the roll is REMAPPED
             // (r +/- 0.5), not re-drawn, so the shared Util.Rng stream — and therefore every CRN

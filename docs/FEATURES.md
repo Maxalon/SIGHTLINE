@@ -658,6 +658,8 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Return fire:** from mission 3 a pod that has not fired yet answers the first of its number to fall in the squad's turn: one mate who sees
   a soldier shoots at once, at whoever did it if they can be hit. Once a pod, in an ambush too; not pinned, dazed or broken ones, not a boss. The shot card
   says "IF IT FALLS: a mate may shoot one of you" when a mate in sight could; a frag, PIERCE, SWEEP, SCYTHE or CERTAIN SHOT in hand says it in red, if it can kill. A barrel shot at, fire and a fall are not answered. `src/Game.ReturnFire.cs`; off `SIGHTLINE_RETURNFIRE=0`, or the first mission it holds in.
+  **From heat 2 and mission 5** a pod answers a loss once a turn, also after it has fired; **from heat 4** two mates answer every loss, each once a turn. The briefing says so
+  (THEY SHOOT BACK), the shot card says "two mates may shoot back". What they do in their own turn stays free of it: a kill on your watch is not answered.
 - **The rest are coming:** outside towers, missions 3 to 9: once the squad is known and five hostiles or fewer stand, those who still sleep are told where
   it was seen or heard, and come. A banner says so as the squad's turn begins, and they set out only when that turn ends (`SIGHTLINE_RALLYWARN=0`: told and acting in one turn, the banner after it). `src/Game.Rally.cs`; off `SIGHTLINE_RALLY=0`. Test of both: `SIGHTLINE_RETURNTEST`.
   Per mission on a batch: `SIGHTLINE_AITELE=1`, the FTELE lines (danger, last turn of it, awake, refunds).
@@ -1334,10 +1336,12 @@ photographed.
 
 ## THE LADDER — heat, a lost mission, the finale's lift, contracts from the WAR ROOM
 
-- **Eight rungs, each a little harder** (`src/Heat.cs`): REINFORCED +1 enemy; HARDENED +1 HP and aim, +2 HP from mission 7; SHORT FUSE +1 HP and
-  aim, spotted 2 tiles sooner; ELITE CADRE more focus fire, captives chased in pairs, +3 HP from mission 7; LINGERING WOUNDS wounds linger, half the recruits,
+- **Eight rungs, each a little harder** (`src/Heat.cs`): REINFORCED +1 enemy; HARDENED +1 HP and aim, groups shoot back at a kill each turn from mission 5; SHORT FUSE +1 HP and
+  aim, spotted 2 tiles sooner; ELITE CADRE more focus fire, captives chased in pairs, two shoot back from mission 5,
+  one specialist more in missions 5 to 8 (`src/Mission.Cadre.cs`: SPOTTER, HUNTER or SNIPER by faction, not on an ELITE card); LINGERING WOUNDS wounds linger, half the recruits,
   +1 HP from mission 7; EXPOSED +1 enemy, no ambush opener; RELENTLESS +1 enemy, no emergency squad; NO QUARTER +1 damage.
-  RECRUIT's lighter opposition ends after mission 6. The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATROW` prices one lever.
+  RECRUIT's lighter opposition ends after mission 6. The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATANSWER=0`
+  gives HARDENED and ELITE CADRE their +2 and +3 HP from mission 7 back and takes the answers and the specialist away; `SIGHTLINE_HEATROW` prices one lever.
 - **A mission can be lost without the run** (`src/Game.Failed.cs`): captive dead or abandoned, drive abandoned, or DEFEND's ground lost, with somebody
   still standing. No intel, experience, doctrine or card reward; the bleeding are left behind; the barracks says MISSION n FAILED.
   Once a run (the briefing says LAST CHANCE after that), and not the last mission. `SIGHTLINE_FAILFORWARD=0`.
@@ -1369,7 +1373,7 @@ photographed.
   names its frags. A frag in hand counts the barrels it sets off and says LOUD where somebody would hear it. DEFEND's bar says as which turn's end the next wave lands. Bosses show HP as a
   number. The shot that ends the mission says who goes home wounded while a medic could still patch. The boss node names the boss; act 2 briefings say what the ground floor is good for.
   The debrief (`Hud.Report.cs`, `Game.WhyOver.cs`) says why it is over, what it cost, what it paid and what there is to choose, then a row for each soldier; what a word means is under the pointer. `SIGHTLINE_REPORTTEST`. `SIGHTLINE_TOLDTEST`; screenshot stages `clump`, `cook`, `lastone`, `ghost`, `porter`, `turn3`.
-- **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
+- **Hooks:** `SIGHTLINE_LADDERTEST`; who was hurt, how much HP it had and how many hits it took, and the answers a mission: the `KFOE` line of `SIGHTLINE_KILLTELE=1 SIGHTLINE_AITELE=1`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
 - **Words, log and camera keep everybody findable** (`View3D.Words.cs`, `View3D.Clear.cs`, `Hud.PlaceLog`): a word never stands nearer to another unit than to its own unless a thread leads
   back; the log folds or lifts off a unit; one slide shows the soldier in hand, the target, a march's contact, a shot at the squad; a shot from out of sight leaves red marks
   down its line beside the soldier, with the kind of gun, about how far and what stops it, never the shooter's name or tile (`src/View3D.Unseen.cs`, UNSEENTEST).

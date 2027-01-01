@@ -15,14 +15,20 @@ public static partial class Heat
     static readonly HeatModifier[] Ladder =
     {
         Rung("REINFORCED",       new() { EnemyDelta = 1 }),
-        Rung("HARDENED",         new() { StatDelta = 1, Late = 2 }),
+        Rung("HARDENED",         new() { StatDelta = 1, Answer = 1 }),
         Rung("SHORT FUSE",       new() { StatDelta = 1, Sight = 2 }),
-        Rung("ELITE CADRE",      new() { AiTier = 1, Pursuit = 1, Late = 3 }),
+        Rung("ELITE CADRE",      new() { AiTier = 1, Pursuit = 1, Answer = 1, Cadre = 1 }),
         Rung("LINGERING WOUNDS", new() { HarshAttrition = true, FewRecruits = true, Late = 1 }),
         Rung("EXPOSED",          new() { Exposed = true, EnemyDelta = 1 }),
         Rung("RELENTLESS",       new() { LastSquad = true, EnemyDelta = 1 }),
         Rung("NO QUARTER",       new() { DmgDelta = 1 }),
     };
+
+    /// SIGHTLINE_HEATANSWER=0: the two rungs as they were, HP from mission 7 and no more answers than at heat 0.
+    public static void OldLate()
+    {
+        Ladder[1] = Rung("HARDENED", new() { StatDelta = 1, Late = 2 }); Ladder[3] = Rung("ELITE CADRE", new() { AiTier = 1, Pursuit = 1, Late = 3 });
+    }
 
     /// RECRUIT's lighter opposition is for learning the game, so it ends here. To the end of the run it won most first runs.
     public const int EasedTo = 6;
@@ -67,14 +73,15 @@ public static partial class Heat
         if (m.DmgDelta > 0) w.Add($"enemies hit for +{m.DmgDelta}");
         if (m.Late > 0) w.Add($"enemies +{m.Late} HP from mission 7");
         if (m.Sight > 0) w.Add($"they spot you {m.Sight} tiles sooner");
-        if (m.AiTier > 0) w.Add(m.AiTier == 1 ? "more focus fire" : "perfect focus fire");
-        if (m.Pursuit > 0) w.Add("captives are chased in pairs");
+        if (m.AiTier > 0) w.Add(m.AiTier == 1 ? (m.Cadre > 0 ? "focus fire" : "more focus fire") : "perfect focus fire");
+        if (m.Pursuit > 0) w.Add(m.Cadre > 0 ? "two chase captives" : "captives chased in pairs");
         if (m.Frags > 0) w.Add("more grenades");
         if (m.HarshAttrition) w.Add("wounds linger");
         if (m.Exposed) w.Add("no ambush opener");
         if (m.NoReinforcements) w.Add("no replacement recruits");
         if (m.FewRecruits) w.Add("half the recruits");
         if (m.LastSquad) w.Add("no emergency squad");
+        if (m.Answer > 0) w.Add(m.Cadre > 0 ? $"mission {AnswerFrom}+ two shoot back, {Mission.CadreFrom}-{Mission.CadreTo} +{m.Cadre} specialist" : m.AiTier > 0 ? $"two shoot back from mission {AnswerFrom}" : $"groups shoot back at a kill each turn from mission {AnswerFrom}");
         if (w.Count == 0) return "";
         string s = string.Join("; ", w);
         return char.ToUpperInvariant(s[0]) + s[1..];
@@ -83,19 +90,29 @@ public static partial class Heat
     public static int Sight(int level) => Active(level).Sum(m => m.Sight);
     public static string SightNote => !On ? "one less under heat's SHORT FUSE" : Ladder.FirstOrDefault(m => m.Sight > 0) is { } r ? $"{r.Sight} more under heat's {r.Name}" : "at any heat";
     public static int Late(int level) => Active(level).Sum(m => m.Late);
+    /// How often a group shoots back at a kill from mission 5 on (Game.ReturnFire.cs): 0 once a fight, 1 once a turn, 2 two mates at a time, each once a turn.
+    public const int AnswerFrom = 5;
+    public static int Cadre(int level) => Active(level).Sum(m => m.Cadre);
+    public static int Answer(int level) => Active(level).Sum(m => m.Answer);
+    /// For the codex: which rungs raise it, "" when none does.
+    public static string AnswerNote => !On ? "" : Mods.Where(m => m.Answer > 0).Select(m => m.Name).ToArray() switch
+    {
+        { Length: 0 } => "", { Length: 1 } a => $" From mission {AnswerFrom}, under heat's {a[0]}, once a turn, fired or not.",
+        var a => $" From mission {AnswerFrom}, under heat's {a[0]}, once a turn, fired or not; with {a[1]} on top two mates answer every kill, each once a turn.",
+    };
     public static bool FewRecruits(int level) => Active(level).Any(m => m.FewRecruits);
     public static bool LastSquad(int level) => Active(level).Any(m => m.LastSquad);
     public static int Pursuit(int level) => Active(level).Sum(m => m.Pursuit);
     public static int Frags(int level) => Active(level).Sum(m => m.Frags);
 
-    /// "E,S,D,T,X,H,R,sight,late,pursuit,frags,few,last"; null when it does not read.
+    /// "E,S,D,T,X,H,R,sight,late,pursuit,frags,few,last[,answer[,cadre]]"; null when it does not read.
     public static HeatModifier ReadRow(string s)
     {
-        var f = s.Split(','); var v = new int[13];
-        if (f.Length != v.Length) return null;
-        for (int i = 0; i < v.Length; i++) if (!int.TryParse(f[i], out v[i])) return null;
+        var f = s.Split(','); var v = new int[15];
+        if (f.Length is not (13 or 14 or 15)) return null;
+        for (int i = 0; i < f.Length; i++) if (!int.TryParse(f[i], out v[i])) return null;
         return new HeatModifier { Name = "ROW", Desc = s, EnemyDelta = v[0], StatDelta = v[1], DmgDelta = v[2], AiTier = v[3], Exposed = v[4] != 0,
             HarshAttrition = v[5] != 0, NoReinforcements = v[6] != 0, Sight = v[7], Late = v[8], Pursuit = v[9], Frags = v[10],
-            FewRecruits = v[11] != 0, LastSquad = v[12] != 0 };
+            FewRecruits = v[11] != 0, LastSquad = v[12] != 0, Answer = v[13], Cadre = v[14] };
     }
 }
