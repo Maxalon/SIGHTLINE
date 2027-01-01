@@ -2829,18 +2829,6 @@ public static partial class Mission
         return null;
     }
 
-    static void PlaceBlock(Grid g, HashSet<(int, int)> occ, int x, int y, TileType t, int w, int h)
-    {
-        for (int dx = 0; dx < w; dx++)
-            for (int dy = 0; dy < h; dy++)
-            {
-                int nx = x + dx, ny = y + dy;
-                if (!g.InBounds(nx, ny) || occ.Contains((nx, ny))) continue;
-                g.Tiles[nx, ny] = t;
-                occ.Add((nx, ny));
-            }
-    }
-
     /// Raise a rectangular patch of ground to high ground (walkable plateau).
     /// Skips the extraction zone and the left-edge spawn columns.
     static void RaisePlateau(Grid g, HashSet<(int, int)> evac, int x, int y, int w, int h, int level = 1)

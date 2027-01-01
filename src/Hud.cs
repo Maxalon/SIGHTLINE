@@ -252,20 +252,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         _animTouched.Clear();
     }
 
-    /// Translate a panel rect upward-into-place by `slidePx` as t goes 0->1 (ease-out).
-    static Rectangle SlideIn(Rectangle r, float t, float slidePx = 18f)
-    {
-        float dy = (1f - Util.EaseOutQuad(t)) * slidePx;
-        return new Rectangle(r.X, r.Y + dy, r.Width, r.Height);
-    }
-
-    /// Scale a rect about its centre by `s` (1 = identity) — used for a subtle pop.
-    static Rectangle ScaleAbout(Rectangle r, float s)
-    {
-        float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f;
-        return new Rectangle(cx - r.Width * s / 2f, cy - r.Height * s / 2f, r.Width * s, r.Height * s);
-    }
-
     // W5: TRUE when DrawBackdropLayer paints an OPAQUE full-screen ground for this phase. Those
     // screens used to draw the in-mission chrome first and then bury it under the backdrop; now
     // the backdrop lands in the EARLIER (bloom-source) pass, so the chrome has to be SKIPPED
@@ -2470,11 +2456,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// argument, no other panel drawing over the capture, so every string the test reads is
     /// unambiguously the tooltip's own. Test-only; nothing in normal play calls it.
     public static void DebugDrawTooltip(Game g) => DrawTooltip(g);
-    /// C3 (SIGHTLINE_CLASSTEST): paint the REAL campaign map into a caller-chosen region, so the
-    /// test reads what the fork DRAWS — node labels, class marks, the class key and the hover
-    /// tooltip — rather than re-deriving what it ought to say. Publishes NodeBtns as a side effect,
-    /// which is what lets the test park the cursor on a real node and re-draw for the tooltip.
-    public static void DebugDrawCampaignMap(Run run, Rectangle region) => DrawCampaignMap(run, region);
 
     /// Where a `w` x `h` card about a shot goes: beside the target, on whichever side covers neither
     /// the target, the shooter, the line between them nor anyone else worth looking at. It follows the

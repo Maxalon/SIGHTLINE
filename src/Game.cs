@@ -519,7 +519,6 @@ public partial class Game
     public const int PressureMax   = 4;        // rung cap
     public const int PressureAimPerRung = 3;   // enemy aim bonus per rung (+3..+12)
     public int Pressure;                        // current rung 0..PressureMax (HUD reads this)
-    public bool PressureActive => Pressure > 0; // for HUD pulse
     int _pressureWaves;                         // count of reinforcement waves the clock has dropped
 
     // ── C3 THE TWO GAMES: the clock's two arms are not the same thing ────────────────────────
@@ -4061,13 +4060,6 @@ public partial class Game
             EnvDamage(u, Math.Max(1, dmg), "STRIKE", Pal.RGBA(255, 160, 90));
         }
         foreach (int pod in wokePods) ActivatePod(pod);
-    }
-
-    /// True when a barrel sits adjacent-or-on a soldier cluster worth detonating (AI/autopilot aid).
-    public bool BarrelNearFoesOf(int x, int y, Team victims, int radius = BarrelRadius)
-    {
-        var list = victims == Team.Player ? Players : Enemies;
-        return list.Count(u => u.Alive && Grid.Near(u.X, u.Y, x, y, radius)) >= 1;
     }
 
     /// Detonate the barrel at (bx,by): cover-ignoring AoE to both teams, cover demolition, a

@@ -526,7 +526,6 @@ public class Unit
         ItemKind.Incendiary => "INCENDIARY",
         _ => "ITEM",
     };
-    public string ItemDesc => ItemDescOf(Item);
     public static string ItemDescOf(ItemKind k) => k switch
     {
         ItemKind.Smoke     => "Lob a smoke cloud: blocks line of sight + overwatch through it for a few turns",
@@ -922,8 +921,6 @@ public static class SpecDef
 
     public static string Desc(Spec s) => Upgrades.Of(UpIds.Of(s))?.Text ?? "";
 
-    /// A one-line evocative fantasy blurb for the chooser card (flavour above the mechanical Desc).
-    public static string Fantasy(Spec s) => Upgrades.Of(UpIds.Of(s))?.Flavour ?? "";
 }
 
 /// Names + descriptions + tuning + cost for persistent weapon upgrades (the Intel reward

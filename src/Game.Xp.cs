@@ -22,7 +22,6 @@ public static class Xp
     public static readonly string[] Source = { "mission", "bonus", "task", "fight" };
 
     public static bool RankDue(Unit u) => u.Rank < Run.Ranks.Length - 1 && u.Xp >= Need[u.Rank + 1];
-    public static int ToNext(Unit u) => u.Rank >= Run.Ranks.Length - 1 ? 0 : Math.Max(0, Need[u.Rank + 1] - u.Xp);
 
     /// Enough on the books for `rank`, and a kill count to match (harness and tests).
     public static void Bank(Unit u, int rank)

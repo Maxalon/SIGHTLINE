@@ -7962,7 +7962,6 @@ public partial class Game
     static string _fitFrameFp = "";
     static float _fitPlateMargin = 9999f, _fitEdgeMargin = 9999f;
     static string _fitPlateTag = "-", _fitEdgeTag = "-", _fitPhase = "-";
-    public static void FitAuditReset() { _fitPlateMargin = 9999f; _fitEdgeMargin = 9999f; _fitPlateTag = "-"; _fitEdgeTag = "-"; }
 
     static string Short(string s) => s == null ? "" : (s.Length <= 22 ? s : s.Substring(0, 22) + "~");
 
@@ -9057,7 +9056,6 @@ public partial class Game
         }
     }
     public void DebugSetTurn(int t) => _turnCount = t;
-    public int DebugAnimCount => _anims.Count;
 
     /// W9 THE REPAIR — drive the REAL Game.ResolveEvent with a single synthetic outcome. BENCHTEST
     /// needs the whole path (EventCatalog.Apply + the report line + the re-derive), not just Apply,

@@ -695,7 +695,6 @@ public partial class Run
     // collapse zone with extra BODIES (the only lever that scales with the enemy headcount) is
     // the master fix from the balance audit. Early missions stay at 4 (they're already ~85%+);
     // the squad grows to 5 mid-run and 6 for the brutal back half.
-    public const int DeployCapBase = 4;       // m1-2
     public const int DeployCapMax = 6;        // m5-6
     public static int DeployCapFor(int mission) { int d = Pace(mission); return d >= 5 ? 6 : (d >= 3 ? 5 : 4); }   // C1: paced
 
@@ -793,7 +792,6 @@ public partial class Run
     // so Contract stays None there -> ZERO base-balance regression. Each effect gates on
     // `Contract == X` and is INERT (a no-op) as None.
     public Contract Contract = Contract.None;
-    public bool HasContract(Contract c) => Contract == c;
 
     // ---- branching campaign map (3.3) ----
     public List<MissionNode> Map = new();     // the generated DAG of mission nodes

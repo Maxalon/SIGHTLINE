@@ -377,9 +377,6 @@ public static class Stats
         Bump(_boonProcs, code);
         if (_mission != null) Bump(_mission.Procs ??= new(), code);
     }
-    /// FUL-6 PODTEST read hook: current proc tally for a code (0 if never fired). Test-only read;
-    /// the balance report keeps printing from the dictionary directly.
-    public static int ProcCount(string code) => _boonProcs.GetValueOrDefault(code, 0);
 
     // ── FUL-1: ARENA FUNNEL ──────────────────────────────────────────────────────
     // Mission.Build's layout decision, split into the three exits that sum to 100% of
@@ -431,7 +428,6 @@ public static class Stats
     public static void RecordDownRevived()     { if (Enabled) _downRevived++; }
     public static void RecordDownRecovered()   { if (Enabled) _downRecovered++; }
     public static void RecordCorpsmanFielded() { if (Enabled) _corpsmanMissions++; }
-    public static int DownCount => _downs;     // DOWNTEST read hook
 
     // ── W1 TRUE INSTRUMENT: SHOT-GAP deciles ─────────────────────────────────────
     // For every ARMED soldier-turn (Game.Autopilot.CountMeaningfulChoices already gathers the

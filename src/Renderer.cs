@@ -85,7 +85,6 @@ public static partial class Renderer
     }
     /// A board position in the air pass, on top of the ground it is over.
     static Vector2 Up(Vector2 p) => p + View3D.Lift(p);
-    static Rectangle UpRect(int x, int y) { var r = Util.TileRect(x, y); var d = View3D.Lift(Util.TileCenter(x, y)); r.X += d.X; r.Y += d.Y; return r; }
     /// Paint that belongs to a place and not to a tile (a ring, a ray, a line to a target): `draw` runs once per
     /// page of the decal sheet, in world pixels, cut to that page, and is told which floor the page is.
     static void OnPages(Game g, Action<int> draw)
