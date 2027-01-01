@@ -77,6 +77,8 @@ public static partial class Mission
     /// of those missions was over in its first turn and two in three by the second. The squad comes in at the board's edge instead, and has the way to go. Not in the finale, whose boss
     /// cannot be hurt before its relays are cut. SIGHTLINE_TARGETFAR=0: as before.
     public static bool TargetFar = true;
+    /// ... and its place is taken up this many tiles from the landing, if the building or its yard reaches so far. 0: as near as any guard.
+    public static int TargetOff = 20;
 
     /// The deployment shape for this mission. PURE — no RNG draw, no state read beyond the two
     /// arguments and the static mix/pin. `canEnvelop` comes from EnvelopLegal.

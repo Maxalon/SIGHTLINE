@@ -48,7 +48,7 @@ public partial class Game
         {
             if (Objective != Objective.Defend || Mode == GameMode.Endless) return null;
             // the round is counted when they have moved, a wave that lands as the turn ends included
-            if (DefendWaveTurn(_turnCount)) return (LastHoldRound ? "LAST ROUND: THE WAVE STILL ACTS" : "WAVE LANDS AS THIS TURN ENDS", true);
+            if (DefendWaveTurn(_turnCount)) return (LastHoldRound ? "LAST ROUND: THE WAVE STILL ACTS" : "WAVE LANDS AS THIS TURN ENDS" + (WaveEdge ? $", {RimName(WaveRim(_turnCount))} EDGE" : ""), true);
             if (!HoldLive && _turnCount >= DefendTurns) return ("LAST ROUND: LIVE THROUGH THEIR TURN", true);
             if (LastHoldRound) return ("LAST ROUND: HOLD THROUGH THEIR TURN", true);
             for (int t = _turnCount + 1; t <= _turnCount + 4; t++) if (DefendWaveTurn(t)) return ($"NEXT WAVE AS TURN {t} ENDS{(WaveEdge ? $", {RimName(WaveRim(t))} EDGE" : "")}", false);

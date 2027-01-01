@@ -19,10 +19,10 @@ public partial class Game
             {
                 TargetStays = 0; var old = StageBoard(7700 + s * 20 + m, m, Objective.Decapitate); var was = old.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp)).ToList(); Is(!old.TargetPosted, $"m{m} seed {s}: posted with the rule off");
                 TargetStays = stays0; var g = StageBoard(7700 + s * 20 + m, m, Objective.Decapitate); string at = $"m{m} seed {s}"; bool here = m < Run.MaxMissions && BigBoard && !Atlas.Tall;
-                Is(was.SequenceEqual(g.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp))), $"{at}: the board is another one"); Is(g.TargetPosted == here, $"{at}: posted {g.TargetPosted}"); if (!here) continue; boards++;
-                var group = g.Enemies.Where(g.KeepsPost).ToList(); Is(group.Contains(g.Hvt) && group.All(e => e.PodId == g.Hvt.PodId), $"{at}: who stays");
+                Is(was.SequenceEqual(g.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp))), $"{at}: the board is another one"); Is(g.TargetPosted == here, $"{at}: posted {g.TargetPosted}"); if (!here) continue; boards++; Is(Mission.AppliedDeploy != Mission.DeployEnvelop, $"{at}: the squad lands in the middle");
+                var group = g.Enemies.Where(g.KeepsPost).ToList(); Is(group.Contains(g.Hvt) && group.All(e => e == g.Hvt || !TargetAlone && e.PodId == g.Hvt.PodId), $"{at}: who stays");
                 g.BeginBriefing(m); Is(g.BriefLines != null && g.BriefLines.Any(l => l.Contains(TargetStaysSays)), $"{at}: the briefing does not say it"); Is(g.ZoneRule?.Contains(TargetStaysSays) != false, $"{at}: the objective's card: {g.ZoneRule}");
-                Is(!g.Sleepers.Any(g.KeepsPost), $"{at}: the call fetches them"); g.Phase = Phase.PlayerTurn; g._called.Add((g.Players[0], 1, 1)); g._rallied = true; g.SayRally(); Is(g.BannerText.Contains("BUT THE TARGET'S GROUP"), $"{at}: the call says {g.BannerText}"); g._called.Clear();
+                Is(!g.Sleepers.Any(g.KeepsPost), $"{at}: the call fetches them"); g.Phase = Phase.PlayerTurn; g._called.Add((g.Players[0], 1, 1)); g._rallied = true; g.SayRally(); Is(g.BannerText.Contains(TargetAlone ? "BUT THE TARGET" : "BUT THE TARGET'S GROUP"), $"{at}: the call says {g.BannerText}"); g._called.Clear();
             }
             foreach (int on in new[] { 1, 0 }) for (int s = 0; s < 14; s++)
             {
@@ -35,7 +35,7 @@ public partial class Game
                     for (int i = 0; i < 6000 && g._anims.Count > 0; i++) g.Update(1f / 20f); g.EndPlayerTurn(); for (int i = 0; i < 6000 && g.Phase != Phase.PlayerTurn; i++) g.Update(1f / 20f); if (g.Phase != Phase.PlayerTurn) break;
                     if (group.Any(e => !e.Alive || e.Routed > 0)) break;        // a vent has killed one, and the rest flee
                     far = Math.Max(far, Off(g, g.Hvt));
-                    if (on == 1) { Is(Off(g, g.Hvt) <= stays0, $"{at} turn {t}: the target is {Off(g, g.Hvt)} tiles from its post ({g.Hvt.Cls} {g.Hvt.X},{g.Hvt.Y} post {g._posts[g.Hvt]} routed {g.Hvt.Routed} up {group.Count(e => e.Alive)} of {group.Count} hp {g.Hvt.Hp})"); Is(group.All(e => Off(g, e) <= stays0 + GuardsStray), $"{at} turn {t}: a guard has left"); }
+                    if (on == 1) { Is(Off(g, g.Hvt) <= stays0, $"{at} turn {t}: the target is {Off(g, g.Hvt)} tiles from its post ({g.Hvt.Cls} {g.Hvt.X},{g.Hvt.Y} post {g._posts[g.Hvt]} routed {g.Hvt.Routed} up {group.Count(e => e.Alive)} of {group.Count} hp {g.Hvt.Hp})"); Is(TargetAlone || group.All(e => Off(g, e) <= stays0 + GuardsStray), $"{at} turn {t}: a guard has left"); }
                 }
                 runs[on]++; if (far > stays0 + 2) gone[on]++;
             }
@@ -64,7 +64,7 @@ public partial class Game
                     var g = StageBoard(8300 + s * 10 + m, m, Objective.Defend); if (!g.DefendWaveTurn(turn)) continue; string at = $"{(on ? "" : "off ")}m{m} seed {s} turn {turn}"; g._run.MapSeed = 5000 + s;
                     g.Phase = Phase.PlayerTurn; g.SquadConcealed = false; g._turnCount = turn - 1; string before = g.WaveHud?.say ?? ""; g._turnCount = turn; g.MaybeWaveTelegraph();
                     string said = g.BannerText.Replace("WAVE INBOUND - ", "").Replace(" EDGE", ""); bool second = (turn - 1) / 2 % 2 == 0;
-                    Is(on && edge0 ? before.EndsWith($", {said} EDGE") : !before.Contains(","), $"{at}: the turn before it says '{before}', then {said}"); Is(!on || second == (said != "EAST"), $"{at}: from the {said}"); if (!on) Is(said == "EAST", $"{at}: from the {said}");
+                    Is(on && edge0 ? before.EndsWith($", {said} EDGE") : !before.Contains(","), $"{at}: the turn before it says '{before}', then {said}"); Is(!on || second == (said != "EAST"), $"{at}: from the {said}"); if (on && g.LastHoldRound == false) Is(g.WaveHud?.say.EndsWith($", {said} EDGE") == true, $"{at}: the top bar of its own turn says '{g.WaveHud?.say}'"); if (!on) Is(said == "EAST", $"{at}: from the {said}");
                     if (on && second) { Is(said is "NORTH" or "SOUTH" && (side ??= said) == said, $"{at}: {said}, before it was {side}"); Is(g.WaveRule.Contains(said.ToLowerInvariant()), $"{at}: the rule says '{g.WaveRule}'"); }
                     bool On(int x, int y, int deep) => said switch { "NORTH" => y <= deep, "SOUTH" => y >= g.Grid.H - 1 - deep, _ => x >= g.Grid.W - 1 - deep };
                     Is(g.WhenceRim.Count > 3 && g.WhenceRim.All(t => On(t.x, t.y, 0)), $"{at}: the marks are on another edge"); int had = g.Enemies.Count; g.SpawnDefendWave(); var wave = g.Enemies.Skip(had).ToList();

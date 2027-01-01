@@ -10,11 +10,12 @@ namespace Sightline;
 public partial class Game
 {
     public static int TargetStays = 3;
+    public static bool TargetAlone = true;      // its guards may come
     const int GuardsStray = 2;
 
     bool TargetPosted => TargetStays > 0 && HasHvt && Hvt.Alive && Mode == GameMode.Campaign && BigBoard && !Atlas.Tall && _run.Mission < Run.MaxMissions && _posts.ContainsKey(Hvt);
     /// The target and those who stand with it, for as long as it lives.
-    internal bool KeepsPost(Unit e) => TargetPosted && e.PodId == Hvt.PodId && _posts.ContainsKey(e);
+    internal bool KeepsPost(Unit e) => TargetPosted && (e == Hvt || !TargetAlone && e.PodId == Hvt.PodId) && _posts.ContainsKey(e);
     /// May it end a move there? Inside its ring, or nearer to its post than it is now (somebody has pushed it out, or it has fled and come to its senses).
     internal bool InPost(Unit e, int x, int y)
     {

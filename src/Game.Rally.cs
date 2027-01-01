@@ -61,7 +61,7 @@ public partial class Game
     /// The top bar's word for the turn between the call and the coming: a banner is gone before the turn is planned. Not how many nor from where: nobody knows.
     public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WhoStays is { } but ? $"ALL SLEEPERS BUT THE {but} SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true) : null;
     /// Who sleeps and is not called.
-    string WhoStays => WayOutHeld ? "EVAC GUARD" : TargetPosted && !Hvt.Active ? "TARGET'S GROUP" : null;
+    string WhoStays => WayOutHeld ? "EVAC GUARD" : TargetPosted && !Hvt.Active ? TargetAlone ? "TARGET" : "TARGET'S GROUP" : null;
     /// As the squad's turn begins: that they come, not from where, nor how many.
     void SayRally()
     {

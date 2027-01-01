@@ -10,7 +10,7 @@ namespace Sightline;
 // SIGHTLINE_WAVEEDGE=0: all from the east.
 public partial class Game
 {
-    public static bool WaveEdge = true, WaveUnseen = false;
+    public static bool WaveEdge = true, WaveSeen = true;
     const int WaveClear = 6;
 
     /// The edge the wave of this turn lands on: 0 east, 2 north, 3 south (the numbers of SpawnReinforcements).
@@ -22,7 +22,7 @@ public partial class Game
     List<int> ClearOfSquad(List<int> lane, int rim)
     {
         int Off(int t) => Players.Where(p => p.Alive && !p.IsVip).Select(p => rim is 2 or 3 ? Util.ChebyDist(p.X, p.Y, t, rim == 2 ? 0 : Grid.H - 1) : 99).DefaultIfEmpty(99).Min();
-        bool Seen(int t) => WaveUnseen && (rim == 2 ? SquadSeesTile(t, 1) : SquadSeesTile(t, Grid.H - 2));
-        return lane.OrderByDescending(t => Math.Min(WaveClear, Off(t))).ThenBy(t => Seen(t) ? 1 : 0).ToList();
+        bool Seen(int t) => WaveSeen && (rim == 2 ? SquadSeesTile(t, 1) : SquadSeesTile(t, Grid.H - 2));
+        return lane.OrderByDescending(t => Math.Min(WaveClear, Off(t))).ThenBy(t => Seen(t) ? 0 : 1).ToList();
     }
 }

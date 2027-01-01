@@ -264,7 +264,9 @@ public static class Program
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETSTAYS"), out int targetStays)) Game.TargetStays = targetStays;     // DECAPITATE: how far the target goes from its post. 0: it comes at the squad (src/Game.TargetPost.cs)
-        Game.WaveUnseen = Environment.GetEnvironmentVariable("SIGHTLINE_WAVEUNSEEN") == "1";
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_WAVESEEN") == "0") Game.WaveSeen = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETALONE") == "0") Game.TargetAlone = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETOFF"), out int tgtOff)) Mission.TargetOff = tgtOff;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETFAR") == "0") Mission.TargetFar = false;     // DECAPITATE: a squad may land in the middle of the board, a dozen tiles from the target (src/Mission.cs, EnvelopLegal)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WAVEEDGE") == "0") Game.WaveEdge = false;     // DEFEND: every wave lands on the east edge (src/Game.WaveEdge.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
