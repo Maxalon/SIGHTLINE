@@ -74,8 +74,8 @@ public static class MissionState
     {
         (typeof(Unit), "a lever, read once at the start", "NestStays"),
         (typeof(Game), "lever, set from the environment or by a test",
-            "RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
-            + "SupportOn ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
+            "RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt SynWeight TagWeight LineWeight StartKit Traverse MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+            + "SupportOn ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HarnessDiscovery BotFogHonest SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit FailForward WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
         (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
         (typeof(Game), "probe or test bookkeeping",
             "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
@@ -84,14 +84,14 @@ public static class MissionState
             "Around TargetVerbs ForcedVerbs BotFeed Plan PlanLine ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutLessons TrainLessons FieldTips LaterInTheFinale PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives EndHeads"),
         (typeof(Mission), "lever",
-            "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaSites ArenaAnchors DensityScaling PodMass LonePod "
-            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat FinaleHp OpenerTrim ModeDepthOn EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp Act2Less RosterIdentity Garrisons WayHeld WayWalker WayNear WayTower Rooms RoomObjectives"),
+            "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaAnchors DensityScaling PodMass LonePod "
+            + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat FinaleHp OpenerTrim EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp Act2Less RosterIdentity Garrisons WayHeld WayWalker WayNear WayTower "),
         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms PendingReserve RoofGuard _stuff _raised"),
         (typeof(Mission), "build telemetry",
             "LastRelocations LastShiftedRelocations BuildDbgDirty BuildDbgSealed BuildDbgOob BuildDbgOverlap _saidArenasUnusable LayoutDimMismatches LastForceCount LastStatBump LastForceRequest LastForceFloored RoomsOpened LevelsFlattened StoreysCleared StoreysDropped TowersCleared TowersShut"),
         (typeof(Mission), "table", "PlayerSpawns EnemyPodColOffset PlayerSpawnsCentre DepthFrac GarrisonRing BiomeLayoutHint Callsigns ElbowDirs MainShells LesserShells Wear Hills Four Lobby Roof RoofPad Helideck Vault Vaults Middles Grounds"),
         (typeof(Combat), "lever", "ReactFloor ArmorCap HvtHpBonusBase HvtHpBonusPerMission HvtAimBonus"),
-        (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March FloorMarch OneAction"),
+        (typeof(Ai), "lever", "DeclineWatchRatio AllGuns March FloorMarch "),
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
         (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
         (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
@@ -101,16 +101,16 @@ public static class MissionState
         (typeof(Vision), "the scan layer's switch, set at launch, and what goes out at the end of a finale", "Enabled Gone"),
         (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
-        (typeof(Heights), "lever", "Enabled OneFloor"),
+        (typeof(Heights), "lever", "OneFloor"),
         (typeof(Storeys), "lever", "Enabled Act2 Tower Ground Opening LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit FallKills RelayAtLadder BothGuarded GuardFellBack ThrowsNeedLine"),
-        (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row OwnCards"),
+        (typeof(Heat), "lever or table", "RecruitMod <MidTooth>k__BackingField _before Ladder On Row "),
         (typeof(Wounds), "lever", "Stay Share HeatShare HpCap DownStays"),
-        (typeof(Bosses), "lever", "Nerve Floor Whole Hold Opens"),
-        (typeof(Xp), "lever or table", "ByKills Need Source"),
+        (typeof(Bosses), "lever", "Floor Whole Hold Opens"),
+        (typeof(Xp), "lever or table", "Need Source"),
         (typeof(PowerProbe), "measurement", "On Tougher _snaps _playing"), (typeof(Replay), "measurement", "SnapDir SnapSecond _slot"),
         (typeof(Answers), "lever or table, and what SetupMission hands Build", "On StatBump Forced Pending Kinds"),
         (typeof(Upgrades), "table or lever", "All _byId _shipped _docWas _holdWas _off _idle Off Out DocLines HoldLines ReactLasts"),
-        (typeof(Gear), "table or lever", "All Slots"),
+        (typeof(Gear), "table or lever", "All"),
         (typeof(Synergy), "table or lever", "All Lead"),
         (typeof(Specialist), "lever or table", "On Half Need Damage Armor MasterDamage Title _spread"),
         (typeof(Grid), "table", "Dirs8"),

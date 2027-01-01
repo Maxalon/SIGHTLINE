@@ -379,20 +379,13 @@ public static partial class Mission
     // for mission number. Thirty-five hand-authored boards moved nothing, because the geometry was
     // deleted where it would have mattered.
     //
-    // SIGHTLINE_ARENASITES=0 restores the PRE-WAVE ORDER as well as the literal sites: no
-    // PlanBoard call, no roll before SpawnEnemies, the arena gate back inside Build, and Game's
-    // four literal blocks live again. That is a full restore by CONSTRUCTION (the old gate block is
-    // kept verbatim in an else branch), not by argument.
-    //
     // ⚠ THIS MOVES THE CRN STREAM. The draw COUNT per build is unchanged (still exactly one
     // Util.Roll(80) gate, skipped under ForcedLayout; PickLayout/DeckPick draw zero), so the FUL-9
     // draw-order contract's letter holds. But the draw MOVES ahead of SpawnEnemies' row shuffle,
     // and three loops in Build consume a draw count that depends on board CONTENT (Sprinkle's
     // reject-retry, PlaceBarrels' identical shape, SpawnEnemies' collision-relocate). The moment a
     // site moves, occupancy moves and the streams diverge irrecoverably. Every archived CRN world
-    // is invalidated — the W1 class of break. Do NOT rescale a P24 number onto this tree;
-    // re-measure, with SIGHTLINE_ARENASITES=0 as the bridge arm.
-    public static bool ArenaSites = true;
+    // is invalidated — the W1 class of break. Do NOT rescale a P24 number onto this tree; re-measure.
 
     // SIGHTLINE_ARENAANCHORS=0 ignores the 'A' glyph while keeping arena sites. Two dials, not
     // one (P23's precedent): the SITE lever moves objective geometry, the ANCHOR lever moves the
@@ -633,8 +626,7 @@ public static partial class Mission
         AppliedLayout = -1;
         // P26: when PlanBoard already chose and validated a template, the gate is SETTLED — it must
         // not roll again (that would double-spend the draw) and must not re-derive the pick. The
-        // else branch below is the PRE-P26 BLOCK VERBATIM, which is what makes SIGHTLINE_ARENASITES=0
-        // a restore by construction rather than by argument.
+        // else branch below is the PRE-P26 BLOCK VERBATIM.
         NoteArenaFit();          // P29: say ONCE, loudly, if this board cannot use the arenas
         if (plan.GateSpent && ArenasFitBoard)
         {
@@ -1434,10 +1426,6 @@ public static partial class Mission
     //  construction: ModeDepth is -1 there, so DepthFor(n) == n at every call site.
     public static int ModeDepth = -1;
 
-    /// SIGHTLINE_MODEDEPTH=0 — the pre-P14 modes, exactly (ModeDepth is never published, so every
-    /// read below is the identity on the mission number and the immobility guard is off with it).
-    public static bool ModeDepthOn = true;
-
     /// The heat-derived tier the single-mission modes stand in for a mission number: 3 (the full
     /// roster) at heat 0-2, 4 at 3-5, 5 at 6-8 — the campaign's own m3/m4/m5 tiers. P4 introduced
     /// it for the ARCHETYPE gates (Game.SetupMission's `rosterTier`); P14 publishes the same number
@@ -2227,7 +2215,6 @@ public static partial class Mission
             3 => MakeSoldier(name, "CORPSMAN", WeaponKind.Smg, 7, 62, 8),
             _ => MakeSoldier(name, "GUNNER", WeaponKind.Lmg, 10, 58, 6),
         };
-        if (Xp.ByKills) u.Kills = Math.Max(0, (Run.Pace(mission) - 1) / 2);   // else Run.CatchUp. C1: paced
         return u;
     }
 
@@ -2842,18 +2829,6 @@ public static partial class Mission
         return null;
     }
 
-    static void PlaceBlock(Grid g, HashSet<(int, int)> occ, int x, int y, TileType t, int w, int h)
-    {
-        for (int dx = 0; dx < w; dx++)
-            for (int dy = 0; dy < h; dy++)
-            {
-                int nx = x + dx, ny = y + dy;
-                if (!g.InBounds(nx, ny) || occ.Contains((nx, ny))) continue;
-                g.Tiles[nx, ny] = t;
-                occ.Add((nx, ny));
-            }
-    }
-
     /// Raise a rectangular patch of ground to high ground (walkable plateau).
     /// Skips the extraction zone and the left-edge spawn columns.
     static void RaisePlateau(Grid g, HashSet<(int, int)> evac, int x, int y, int w, int h, int level = 1)
@@ -2933,10 +2908,10 @@ public static partial class Mission
     /// construction rather than by careful unwinding.
     ///
     /// DRAWS: exactly ONE Util.Roll(80), skipped under ForcedLayout — the same count Build made
-    /// before, moved. PickLayout/DeckPick draw zero. See the ArenaSites block comment for why the
+    /// before, moved. PickLayout/DeckPick draw zero. See the P26 block comment for why the
     /// MOVE still severs every archived CRN world even though the count is unchanged.
     ///
-    /// Returns Valid=false for: the restore flag off, a procedural roll, a malformed template, or a
+    /// Returns Valid=false for: a procedural roll, a malformed template, or a
     /// template whose own sites cannot all be reached. Every one of those means "the pre-P26 path".
     public static SitePlan PlanBoard(int missionNum, bool needEvac, bool needTerminal,
                                      bool needSabotage, bool needCaptive, int squadSize)
@@ -2945,7 +2920,7 @@ public static partial class Mission
         // Consume NOTHING unless we are actually taking over the gate. While every shipped template
         // is glyph-free, Maps.AnySiteTemplates is false, Build rolls exactly as it always did, and
         // this whole wave is byte-identical by construction.
-        if (!ArenaSites || !Maps.AnySiteTemplates) return none;
+        if (!Maps.AnySiteTemplates) return none;
 
         var spent = new SitePlan { Layout = -1, Valid = false, GateSpent = true };
         int cand;

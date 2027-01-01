@@ -23100,3 +23100,10 @@ By hand: the climb of M10's start and a march with two on fire. **Left:** 7 of 3
 Act 2 by hand asked for targets on several floors. Tried on RESCUE, missions 5 to 9: a relay two floors under the cage that shocks the guards when it is cut. Numbers, rule and verdict: `docs/TOWER.md` 23.
 By hand it was a real question (mission 9: 26 turns with 2 dead became 20 with none; one run each, no proof). Campaigns at heat 0 went from 87.2% to 85.0% (-2.2 +-1.3, n 600 paired) for a reason nobody found, bots had more quiet turns and did best by cutting it in passing.
 The bar was written first, so it is out. The code is **not merged**: a rule switched off in 18 files costs every later change something. It lies as a patch beside its bars in `docs/measurements/floors81/`.
+
+## TWENTY-FOUR OLD SWITCHES GO (2027-01-01)
+
+`SIGHTLINE_*` names 652 to 626, `src/` 113,704 to 112,117 lines. Gone with the old branches behind them: AISTUN, BOTFIGHT, BOTPRIOR, BOTSYNERGY, BOTCLIMB, MARCHFLOW, MODEDEPTH, ARENASITES, ROOMS, ROOMOBJ, HEIGHT, HOLDGROUND, PATROL, ASSETALARM, XP, GEARSLOTS, METAGIFTS, HEATCARDS, ESCAPEKEEPS, GIFTS, BOSSNERVE, VERBMERGE, CARRY, THROWCOST, the stages BEACON and SHOVE, four stances no class had and twenty members nobody called.
+**The game plays the same:** 98 campaigns (heat 0 and 4, both acts, scan layer on), 11,759 settled turns, the rules hash equal at every one; MARK's aim changed by one point on purpose showed up in 4 of 5 groups. Three saves from the middle of a mission written by the old build play on the same.
+**Kept:** most restore flags are the off side with which a self-test proves that it can fail. Every name with its reason: `docs/measurements/flags84/inventory.tsv`. Next to go if the archived round scripts are given up: ASSISTLATCH, PERKPICK, SECONDAXIS, ESCORTFIX, HVTPOLICY, PODUNIFORM. Archived rounds that set a retired flag need the tree of their time.
+**Seen, not mended:** nothing sets `Unit.Suppress`, its odds line, tag and Codex entry remain; FIELD DRILLS' +1 move comes only from the old VAULT. The keys F, B, G and X are free.

@@ -64,7 +64,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **CROSS-RUN META-PROGRESSION — WAR ROOM (HORIZON W3):** the game finally has LEGS beyond one sitting. A persistent
   profile (meta.json, append-only) banks SALVAGE currency, 7 ACHIEVEMENTS, a HALL OF FAME (fallen KIA + won-run
   legends), lifetime totals, and UNLOCKS bought with salvage. Three of them (StartIntel/StartBoon/StartArmor) open run contracts
-  (see THE LADDER at the end of this file; `SIGHTLINE_METAGIFTS=1` makes them gifts again) — all
+  (see THE LADDER at the end of this file) — all
   strictly gated behind `!NoPersist` so the flywheel/harness stay byte-stable. `src/Meta.cs`, `src/Game.Meta.cs`.
 - **ONBOARDING — TRAINING OP + STAGED VERBS + FIELD TIPS (PROGRAM RESONANCE T1):** three pieces, replacing a
   5-card strip that taught 3 of ~14 verbs. (A) **TRAINING OP** — a fixed, scripted, NON-PERSISTENT, restartable
@@ -75,8 +75,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   no save.json, no meta.json, no veteran reserve, no salvage, no achievements (asserted, not assumed).
   (B) **STAGED VERBS** — during the drill and campaign mission 1 the action bar carries only what has been
   taught and grows as lessons land, with a permanent **SHOW ALL** escape (**[V]**, remembered per profile);
-  staging is capped to those two places and never hides STABILIZE. (C) **JUST-IN-TIME FIELD TIPS** — 10 cards
-  (BRACE / STABILIZE / RELOAD / GRENADE / HUNKER / SHOVE / VAULT / DRAG / FOCUS / ITEM), each fired once per
+  staging is capped to those two places and never hides STABILIZE. (C) **JUST-IN-TIME FIELD TIPS** — one card
+  per thing to learn (TEND, RELOAD, FRAG, HUNKER and so on, the `FieldTip` rows in `Game.cs`), each fired once per
   profile the first time its precondition is actually true in play, priority-ordered so a bleeding-out ally
   outranks a nicety. Seen-flags persist as a bitmask in display.json (FUL-12's `BraceTipSeen` migrates into
   bit 0). The intro's six-bullet rules wall is now one line. Hook: `SIGHTLINE_TUTTEST`; screenshots via
@@ -100,10 +100,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   recalls half price, survivors never enshrine), LIVING LEGENDS (double kill credit + Rank>=2 run-end pensions,
   but a KIA erases their reserve record). SUPPLY LINE, STANDING ORDERS and ISSUED PLATING join the row once bought in the
   WAR ROOM. `Run.Contract` persisted (append-only, dual tail pins); `SIGHTLINE_CONTRACT`.
-- **FIELD CRAFT positioning verbs (PROGRAM VANTAGE W1):** two UNIVERSAL "play the geometry" verbs — **DRAG**
-  (key 7, reach-2: pull a lagging ally one tile toward you — rescue/accelerate the corner-march) + **VAULT**
-  (key 9: leap an adjacent cover tile to the far floor in one action — cross an otherwise-impassable cover
-  screen). 1 action, never end the turn, once/turn; arrival routes through OnUnitEnteredTile. `SIGHTLINE_FIELDTEST`.
+- **TRAVERSE**: a Ranger's path hops low cover for one tile's cost on top; with the doctrine FIELD DRILLS everybody's does (`Game.Verbs.cs`).
+  `SIGHTLINE_TRAVERSE=0` brings back the old VAULT (`SIGHTLINE_FIELDTEST` tests that one). Moving a fallen soldier is TEND (below).
 - **CLASS SPECIALIZATION FORKS (PROGRAM VANTAGE W2):** horizontal progression — a one-time pick-1-of-2 `Spec`
   at a soldier's first Corporal promotion that swaps/augments its signature verb or a core rule (10 forks, 2/class:
   Breacher/Juggernaut, Phantom/Pathfinder, Sentinel/Headhunter, AreaDenial/Anchor, FieldSurgeon/CombatMedic).
@@ -220,8 +218,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   all round, a click = one lane at +15), HUNKER, FRAG, RELOAD. SHOVE is GRAPPLE on somebody beside you, STABILIZE and DRAG are
   TEND (lift, carry, set down), VAULT and CLIMB are TRAVERSE, BRACE is a talent. Every aimed verb is a row in `Game.TargetVerbs`
   (`Game.Targeting.cs`). A soldier wears mods x1 (x2 from rank 4), utilities x1 (x2 from rank 2) and a rig; the LOADOUT board
-  moves everything for free between missions and gear is lost with its owner (`Gear.cs`, `Game.Loadout.cs`). Restore flags:
-  `SIGHTLINE_THROWCOST`, `_CARRY`, `_TRAVERSE`, `_VERBMERGE`, `_GEARSLOTS` `=0`. Shots: `SIGHTLINE_LOADOUTSHOT`, `SIGHTLINE_ARMSHOT`.
+  moves everything for free between missions and gear is lost with its owner (`Gear.cs`, `Game.Loadout.cs`). Restore flag:
+  `SIGHTLINE_TRAVERSE=0`. Shots: `SIGHTLINE_LOADOUTSHOT`, `SIGHTLINE_ARMSHOT`.
 - **ARMORY + meaningful ATTRITION (AGENCY W2):** spend Intel at the requisition ARMORY sub-screen to re-arm a
   soldier from their class's thematic weapon pool (`Weapon.ArmoryOptions`, `Game.DoRearm`); chosen weapon
   persists on the `Run.Squad` unit. Recruits TRICKLE (1/barracks above a floor of 3 — `Run.RecruitsPerBarracks/
@@ -253,8 +251,6 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Weapon-distinct audio + stingers (RESONANCE W1):** each WeaponKind has its own firing
   voice (`Audio.PlayWeapon`); kill/lastkill/victory/lose/squadwipe `PlayStinger`s; heavier
   crit thud; device-free `Audio.SelfTest`/`SIGHTLINE_AUDIOTEST`.
-- **EXTRACT lift-out verb (RESONANCE W3):** a soldier in the evac zone hauls an adjacent
-  ally / VIP / freed captive aboard (key **X**, 1 action) — cuts the Evac/Escort/Rescue drag.
 - **Economy/balance (RESONANCE W1):** intel decoupled from survivor count (anti-death-spiral);
   cheaper front-loaded armor; crit-perk diminishing returns (`Combat.DampedCritStack`); heat
   aim-clamp 82->88; Sabotage relief. Measured run-completion 40% -> ~47-53%, monotonic heat ladder.
@@ -594,8 +590,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   cannot share a sound. Eight recipes for meanings that were sharing one: **`alert`** (a pod wakes
   / CONTACT — was `over`, the overwatch chime), **`alarm`** (reinforcements / the pressure clock /
   ARTILLERY INCOMING — was `turn`), **`ambush`** (squad concealment breaks — was `turn`),
-  **`ability`** (RUN & GUN / SLIPSTREAM / BLITZ / STEADY / MARK / SUPPRESS / MOMENTUM — was
-  `reload`), **`tick`** (HACK / CHARGE SET / BEACON / INTEL — was `reload`), **`ui_ok`** /
+  **`ability`** (a class verb / MOMENTUM — was
+  `reload`), **`tick`** (HACK / CHARGE SET / INTEL — was `reload`), **`ui_ok`** /
   **`ui_no`** (a purchase confirmed / refused — were `hit` and `miss`, i.e. gunfire), and
   **`turn_enemy`** (the round passing to the opponent — was `turn`, identical to the player's).
   `Game.ShowBanner(text, enemy, cue)` gives each of ~30 banners its own beat and routes every
@@ -611,7 +607,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Recruits:** the barracks backfills empty squad slots with fresh rookies
   (`Mission.MakeRecruit`, `Run.DebriefSurvivors`) so casualties don't death-spiral.
 - **THE RANK TRACK (December 2026, `docs/POWER-CURVE.md`):** ranks are earned with XP for the mission, not for kills
-  (`Xp` in `Game.Xp.cs`; `SIGHTLINE_XP=kills` restores kills), and each rank gives one thing (`Run.RankTrack.cs`):
+  (`Xp` in `Game.Xp.cs`), and each rank gives one thing (`Run.RankTrack.cs`):
   SQUADDIE the class's signature verb, CORPORAL the fork (chosen before any perk), LIEUTENANT, MAJOR and COLONEL a perk,
   one of three; at most four perks a soldier. SERGEANT gives a second verb, CAPTAIN the capstone. `SIGHTLINE_RANKTRACK=0` restores a
   perk on every rank. `SIGHTLINE_XPTEST`, `SIGHTLINE_RANKTEST`, screenshot hook `SIGHTLINE_DEBRIEFSHOT=<mission>[:shop|pick]`.
@@ -655,7 +651,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **Armor has a limit:** a soldier's armor takes at most 3 off a hit, all sources together (crit padding, DIG IN and counter-prep come on top).
   Off: `SIGHTLINE_ARMORCAP=99`.
 - **What armor keeps off,** mission by mission: `SIGHTLINE_ARMORTELE=1` with `SIGHTLINE_LINETELE=1`. Pieces that count for their line and do nothing: `SIGHTLINE_UPIDLE=JUG,ANC,...`.
-- **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them. Back: `SIGHTLINE_GIFTS=1`.
+- **FORTIFIED and RAPID DEPLOY are no longer offered** (draft or barracks); a save that owns them keeps them.
 - **The campaign's shape:** missions 3 to 6 field a quarter fewer hostiles, and from mission 7 every hostile has more HP (+5, +7, +9, +12;
   the briefing says so, "HARDENED"). Campaign only, same on every heat. Off: `SIGHTLINE_LATE=0`; other values `=percent:hp,hp,hp,hp`. Act 2 adds 1, 1, 2, 2 less (`SIGHTLINE_ACT2LATE=0`: as much as act 1).
   The HP before the next two rules: `SIGHTLINE_LATE=25:7,9,12,15`.
@@ -669,13 +665,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   `SIGHTLINE_BOTPLAN=CODE,CODE` wants named pieces first; `SIGHTLINE_BOTFEED=CLASS` lets the best soldier of a class act first and take gear first; `SIGHTLINE_BOTRANDOM=doctrine,perk,fork,verb,shop` rolls dice for those choices only;
   `SIGHTLINE_OUT=CODE,CODE` takes rows out of every offer. `SIGHTLINE_POWERHP=12` gives POWERTEST's eight hostiles more HP,
   which a late squad needs to show a difference.
-- **Class signature abilities:** each class has one self-cast signature (key **5**,
-  1 charge/mission, refilled like grenades): Assault **RUN&GUN** (next shot costs 1
-  action instead of ending the turn), Ranger **BLITZ** (next move costs one action
-  less), Sharpshooter **STEADY** (next shot +25 aim/+20 crit), Gunner **SUPPRESS**
-  (pin the nearest foe: -30 aim + train overwatch on it). `Unit.AbilityKind`/
-  `Unit.Ability`/`Game.DoAbility`/`Game.CanAbility`; HUD ability button + on-unit
-  stance tags (R&G/BLZ/AIM, SUPP on pinned foes); tooltip shows "+ STEADY".
+- **Class signature abilities:** each class has one on key **5**: GRAPPLE, SLIPSTREAM, MARK, SUPPRESSING FIRE, PATCH (see VERB abilities above).
+  `AbilityKind`/`Unit.Ability`/`Game.DoAbility`/`Game.CanAbility`.
 - Full HUD + intro/barracks/win/lose; per-mission generator (scaled by mission #).
 - Text is **currently** ASCII-only (default Raylib font renders other glyphs as `?`); a
   small committed/generated font (ROADMAP Phase 5.3) lifts this — not a permanent rule.
@@ -691,11 +682,9 @@ seeds (mix of WIN/LOSE, no exceptions):
   recalls up to 2 as gold "VETERAN" cards carrying their full rank/perks/traits/spec/scars/nickname; the rest
   are fresh recruits. WAR ROOM shows `VETERANS n/12`. `SaveGame.LoadVeterans/EnshrineVeterans`,
   `Run.GenerateDraftPool(veterans)`, `Game.AwardMetaRunEnd`. Save-safe + NoPersist-gated. `SIGHTLINE_VETTEST`.
-- **Focused (cone) overwatch.** FOCUS (key F / action button) braces a 90° kill-lane toward the aimed tile:
-  reacts only inside the cone but at +15 braced aim, vs the default WIDE watch. The cone gates both the
-  reaction (`Game.OnUnitEnteredTile`) and the AI's `PlayerOverwatchTiles` via `Game.InOwCone`, so the enemy AI
-  reads and can exploit the blind zone. Renderer draws the gold kill-lane. Additive (default overwatch
-  unchanged). `SIGHTLINE_OWTEST` / `SIGHTLINE_FOCUSOW`.
+- **Focused (cone) overwatch.** A click while OVERWATCH is armed watches one 90° lane toward that tile: it reacts only inside the cone but at +15 aim, `[2]` again
+  watches all round. The cone gates both the reaction (`Game.OnUnitEnteredTile`) and the AI's `PlayerOverwatchTiles` via `Game.InOwCone`, so the enemy AI
+  reads and can exploit the blind zone. `SIGHTLINE_OWTEST` / `SIGHTLINE_FOCUSOW`.
 - **Biome visual identity** pushed above the squint-test floor (per-biome floor/signature/ambient/grade), plus
   legible dormant pods (slate ring + ?/! glyph) and a punchier enemy-intent reticle/carets.
 - **3 new authored arenas** — CAUSEWAY (tier-1 land-bridge chokepoint), REDANS (diagonal sawtooth gauntlet),
@@ -710,11 +699,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   and SCREENER "HAZE" (back-line zoner smoking your firing lane; reposition or kill it first). Both in the Codex.
 
 ## PROGRAM UNDERTOW additions (interrupt economy + morale + de-drag + board depth)
-- **BRACE — the interrupt half of the action economy (key B):** a reaction stance distinct from OVERWATCH/FOCUS.
-  Instead of a lethal watch, a braced soldier holds a DISRUPTING reaction: on a hit it STAGGERS the mover — zeroes
-  its remaining actions THIS turn (its post-move shot/grenade is denied) — for reduced, non-crit damage. Trade a
-  kill you won't land for tempo — an earnable comeback lever. One reaction/soldier/turn; green "BRC" badge + bracket
-  icon. (`Unit.OwBrace`, `ShotAnim.Stagger`, `Game.DoBrace`; `SIGHTLINE_STAGGERTEST`.)
+- **BRACE (a talent):** whoever has it holds a DISRUPTING overwatch: a hit STAGGERS the mover, which loses its remaining actions this turn,
+  for reduced, non-crit damage. (`Unit.OwBrace`, `ShotAnim.Stagger`; `SIGHTLINE_STAGGERTEST`.)
 - **PIKEMAN "SARISSA" — the enemy-side BRACE (FUL-8):** a Wardens lane-holder (10% m2+ faction slot;
   ~3% default-cascade m3+ tail) that plants a braced focus cone over a movement lane and STAGGERS the
   first soldier through — halved, no-crit damage via the IDENTICAL team-symmetric reaction path, so it
@@ -796,12 +782,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   depth curve in finer steps (`Run.Pace`). Missions 1-2 are on 18x11; 3-10 are big boards sized per
   mission type (kill 30-36 wide, HACK/SABOTAGE 36-42, extraction/asset missions 40-48).
   `SIGHTLINE_RUNLENGTH=6` / `SIGHTLINE_BOARDCURVE=0` restore; `SIGHTLINE_PACETEST`.
-- **Forward EVAC beacon + ESCORT leash (de-drag):** DEPLOY BEACON (key G) plants a forward extraction 3×3 that's
-  unioned with the fixed far-corner FALLBACK (always present → no soft-lock), so the squad fights to a defensible
-  mid-field spot and extracts there instead of a 14-tile stroll (Evac ~10.9t → ~7.8t). The ESCORT VIP now auto-follows
-  the squad's forward element (`LeashVip`) — no more hand-shuffling the asset; it steps aside when it blocks a soldier's only way
-  out, and only a watch over its way keeps it out of the zone (`src/Game.Unstick.cs`). (`Game.DoBeacon`/`BeaconZone`;
-  `SIGHTLINE_BEACONTEST`.)
+- **ESCORT leash (de-drag):** the ESCORT VIP auto-follows the squad's forward element (`LeashVip`); it steps aside when it blocks a soldier's only way
+  out, and only a watch over its way keeps it out of the zone (`src/Game.Unstick.cs`; `SIGHTLINE_BEACONTEST`).
 - **Balance roots:** LockOn narrowed to a FLANK reward (was any-exposed, a superset that killed the situational
   perks); BALLISTIC PLATING de-throned from the autopilot's always-buy slot so requisition purchases spread (PLATING
   369→203 buys; dead perks Hardened/Tank 2/4 → 11/11). Plus a double-kill correctness fix that makes the
@@ -828,9 +810,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   5th offers a boon; past wave 20 the between-wave heal decays and a REAPER elite joins each wave, so deep
   stands statistically terminate. Depth median 3 → 5-6, p90 finite. (`SIGHTLINE_ENDLESSOFFER` shot hook.)
 - **Escort de-dragged (12.9–15.8t → 5.8t at 96% win):** the VIP leash moves through real MoveStepAnims —
-  enemy overwatch, fire and pod-wakes apply (two-pass fire avoidance; anchor = the most-forward soldier) —
-  and Escort gains its own forward beacon behind a hard gate: planter in the far third AND a cold LZ (no
-  living enemy within Chebyshev 3, dormant included). Evac's shipped half-line beacon is untouched.
+  enemy overwatch, fire and pod-wakes apply (two-pass fire avoidance; anchor = the most-forward soldier).
 - **Rescue is honest:** the caged captive is truly caged (no self-rescue walking), and an abandoned cage
   (whole squad down) is a clean loss or checkpoint redeploy instead of a soft-lock — in campaign AND
   skirmish/daily. (`SIGHTLINE_RESCUETEST`.) **Overwatch resource leak fixed:** stacked watchers no longer
@@ -865,7 +845,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   (two-beat ENRAGED→FRENZY + rush), Syndicate BULWARK (re-facing shield arc), Wardens WARDEN
   (siege telegraph, demote-cap-exempt). Three finale kits — Legion SIEGELORD, Syndicate SPYMASTER,
   Wardens WARLORD — chosen per run by an avalanche hash of MapSeed and surfaced via EnemyHint;
-  the finale's extra body is heat-gated to heat 4+. A boss or mid-boss never breaks with its pod (`SIGHTLINE_BOSSNERVE=0`), and
+  the finale's extra body is heat-gated to heat 4+. A boss or mid-boss never breaks with its pod (`src/Bosses.cs`), and
   its hits do at least 3 whatever the armor or the roll, a graze may do less (`SIGHTLINE_BOSSFLOOR=damage`, 0: down to 1; `SIGHTLINE_BOSSLEAST=0`: a low roll stays low).
   A SENTINEL is never dealt GUARDIAN, which it has built in (`SIGHTLINE_DEADPERK=1`).
   Until a mid-boss has fired, one hit cannot take it below
@@ -909,8 +889,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   STANDING RESERVE (3rd recall slot); heat multiplies the win bounty; daily wins pay 10+heat
   once per calendar stamp with a streak counter and two achievements.
 - **Pools:** boons SHOCK DOCTRINE (braced interrupts deal full damage), TERROR (routs last +2
-  turns), FIELD DRILLS (FUL-6 rework: a DRAG or VAULT *drills* the soldier — +1 tile of movement
-  for the rest of that turn, and DRAG/VAULT ×2 per turn), PYROMANIACS (own fire +2 turns, squad
+  turns), FIELD DRILLS (every soldier gets the Ranger's TRAVERSE), PYROMANIACS (own fire +2 turns, squad
   burn-immune), FIELD STORES (utility items ×2 charges, frags not), RECLAIMER (focused-cone overwatch kills
   refund the reaction); weapon mods BIPOD (+10 aim if unmoved) and SUPPRESSOR (a suppressed shot
   wakes only the target's pod); secondaries GHOST / DEMOLITION / BOUNTY; the INTEL CACHE (an
@@ -952,7 +931,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   soldier is left standing, so an all-downed board always resolves in <= 3 turns; the soldier true-death
   pop is renamed **KIA** (DOWN now means the window) and the combat log logs `DOWN`, not `KILL`, for a
   lethal blow the soldier survives. Transient end to end — nothing persists (DTO whitelist; SAVETEST leg).
-  (`Game.EnterDowned/ExpireDowned/DoStabilize`; autopilot revive/stabilize arm + generalized
+  (`Game.EnterDowned/ExpireDowned`; autopilot revive/stabilize arm + generalized
   `TryMoveToPatch` + the Evac no-corpsman freeze guard; `SIGHTLINE_DOWNTEST` (legs a-h) /
   `SIGHTLINE_DOWNSHOT` (=2 mid-rescue); codex row DOWN (BLEEDING OUT); down telemetry in the balance
   report: downs -> revived/recovered/bled-out/finished + honest save-rate + corpsman-fielded
@@ -1130,7 +1109,7 @@ branch point.
   moves, and the harness sets heat explicitly under `NoPersist`.
 - **A fixed-slot action bar with one backing plate.** FIRE, the class ability, OVERWATCH and HUNKER are
   four large cells; the rest is a 4x2 tray; every verb keeps its cell for the mission. What the situation
-  offers (STABILIZE, HACK/PLANT/GRAB, EXTRACT, BEACON, BOARD, CALL EVAC, SHOW ALL) stands in a row above,
+  offers (TEND, HACK/PLANT/GRAB, BOARD, CALL EVAC, SHOW ALL) stands in a row above,
   in reserved columns, only while it applies. `SIGHTLINE_CHROMETEST`.
 - **The CONCEALED pill breathes 0.56–1.00** instead of 0.10–1.00 (`Hud.ConcealPulse`, read by both
   the renderer and the test).
@@ -1369,11 +1348,11 @@ photographed.
   Act 1 above RECRUIT: the boss answers each return with a frag or a shot, its guard of two steps out the first time, the second time it shells the burning relay; it has three HP more
   than the mid-boss of mission 9. `src/Game.WardGuard.cs`; `SIGHTLINE_WARDGUARD=0`, `SIGHTLINE_WARDANSWER=0`, `SIGHTLINE_FINALEHP=0`, `SIGHTLINE_WARDTIGHT=0`.
 - **One more try**: the first escape restarts the finale with the soldiers who stand and the bench, after the usual debrief; the bleeding stay behind, recruits fill the
-  seats. It spends the run's emergency squad (none at heat 7 and 8, or once spent: then the first escape ends the run, and the briefing says "This is the last try"). `SIGHTLINE_ESCAPEKEEPS=0`.
+  seats. It spends the run's emergency squad (none at heat 7 and 8, or once spent: then the first escape ends the run, and the briefing says "This is the last try").
 - **DAILY's heat** (0 to 3) is drawn anew each day; it used to stay the same for ten days on end.
 - **STEAL** is chased by one hostile in the whole mission (was four). `SIGHTLINE_STEALPURSUIT=4`.
 - **IRON VETERANS** takes three recruits a run, then nobody; **SPEARHEAD** gives the extra action to the first three soldiers. `SIGHTLINE_CONTRACTS=old`.
-- **Heat cards per mode** (`Heat.Card`, `Heat.Together`): SKIRMISH, DAILY and LAST STAND list only what is real there, the SKIRMISH setup shows the sum under the dial. `SIGHTLINE_HEATCARDS=0`.
+- **Heat cards per mode** (`Heat.Card`, `Heat.Together`): SKIRMISH, DAILY and LAST STAND list only what is real there, the SKIRMISH setup shows the sum under the dial.
 - **Contracts from the WAR ROOM**, 50 salvage each: SUPPLY LINE (+30 intel, 4 less after every mission), STANDING ORDERS (a second doctrine at
   random, none after mission 1), ISSUED PLATING (founders +1 armor, 1 tile slower).
 - **What a newcomer misread, said in words.** Once the task is done the bar, its card, the banner and the log say GET TO THE EVAC and where it is; the briefing says it before.

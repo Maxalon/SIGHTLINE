@@ -695,7 +695,6 @@ public partial class Run
     // collapse zone with extra BODIES (the only lever that scales with the enemy headcount) is
     // the master fix from the balance audit. Early missions stay at 4 (they're already ~85%+);
     // the squad grows to 5 mid-run and 6 for the brutal back half.
-    public const int DeployCapBase = 4;       // m1-2
     public const int DeployCapMax = 6;        // m5-6
     public static int DeployCapFor(int mission) { int d = Pace(mission); return d >= 5 ? 6 : (d >= 3 ? 5 : 4); }   // C1: paced
 
@@ -793,7 +792,6 @@ public partial class Run
     // so Contract stays None there -> ZERO base-balance regression. Each effect gates on
     // `Contract == X` and is INERT (a no-op) as None.
     public Contract Contract = Contract.None;
-    public bool HasContract(Contract c) => Contract == c;
 
     // ---- branching campaign map (3.3) ----
     public List<MissionNode> Map = new();     // the generated DAG of mission nodes
@@ -1697,7 +1695,7 @@ public partial class Run
 
     /// SHOCK DOCTRINE lifts BRACE's damage cut, so it is offered once somebody braces.
     static bool BoonLive(Boon b, List<Unit> squad) =>
-        Upgrades.Offered(UpIds.Of(b)) && (!Game.VerbMerge || b != Boon.ShockDoctrine || (squad != null && squad.Any(u => u.HasUp(UpId.Brace))));
+        Upgrades.Offered(UpIds.Of(b)) && (b != Boon.ShockDoctrine || (squad != null && squad.Any(u => u.HasUp(UpId.Brace))));
 
     /// Adopt a boon from the current offer (no-op if not on offer or already owned).
     public void ChooseBoon(Boon b)
@@ -1992,12 +1990,6 @@ public partial class Run
 
             u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false;
 
-            // CONTRACT "IRON VETERANS" under SIGHTLINE_XP=kills (the XP is paid by Game.PayMissionXp):
-            // the few grow fast. Each surviving soldier banks +1 bonus
-            // promotion-kill credit per mission cleared (the recruit backfill below is also disabled
-            // under this contract), so a small squad ranks up quicker. Inert as None.
-            if (Contract == Contract.IronVeterans && Xp.ByKills) u.Kills += 1;
-
             // promotions + the one-time SPECIALIZE fork (extracted to PromoteEligible so
             // LAST STAND's mid-stand FIELD PROMOTION heartbeat shares the exact same beat).
             PromoteEligible(u);
@@ -2219,7 +2211,7 @@ public partial class Run
         // Heavy weapons: durability + reaction-fire control to anchor the line + double-tap.
         "GUNNER"       => new[] { Perk.Tank, Perk.Bulwark, Perk.Hardened, Perk.Reflexes,
                                   Perk.Guardian, Perk.LockOn, Perk.CoolHeaded, Perk.Gunslinger,
-                                  Perk.Vantage, UpIds.LeadStorm }.Concat(Game.VerbMerge ? new[] { UpIds.Brace } : Array.Empty<Perk>()).ToArray(),
+                                  Perk.Vantage, UpIds.LeadStorm, UpIds.Brace },
         // Skirmishers: speed + first-contact alpha + closing aim + shoot-then-slip.
         "RANGER"       => new[] { Perk.Sprinter, Perk.GiantSlayer, Perk.CloseQuarters,
                                   Perk.LockOn, Perk.Adrenal, Perk.Skirmisher,
@@ -2326,7 +2318,6 @@ public partial class Run
     /// Util.Rng, and the same card on every visit.
     public void RefreshOffers(Unit u, Perk taken)
     {
-        if (Xp.ByKills) return;
         foreach (var o in PendingPerks)
         {
             if (o.Unit != u) continue;
@@ -2352,7 +2343,7 @@ public partial class Run
         }
     }
 
-    static string Joined(Unit rec) => Xp.ByKills ? $"ROOKIE {rec.Cls}" : $"{rec.Cls}, {rec.Xp} XP";
+    static string Joined(Unit rec) => $"{rec.Cls}, {rec.Xp} XP";
 
     /// The best XP on the roster; with nobody left to measure by, what the cleared missions alone paid.
     public int BestXp(int cleared)
@@ -2367,7 +2358,6 @@ public partial class Run
     /// `best` is read BEFORE the first of several recruits joins.
     public static void CatchUp(Unit rec, int best)
     {
-        if (Xp.ByKills) return;   // Mission.MakeRecruit seeded kills instead
         rec.Xp = Math.Max(rec.Xp, best / 2);
     }
 

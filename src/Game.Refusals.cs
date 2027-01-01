@@ -25,8 +25,6 @@ public partial class Game
                 "surge" => t.IsVip ? "SOLDIERS ONLY" : t.Downed ? $"{t.Name} IS DOWN" : t.Carrying != null ? $"{t.Name} IS CARRYING SOMEBODY"
                     : _refundedThisTurn.Contains(t) ? $"{t.Name} HAD AN EXTRA ACTION THIS TURN" : HandsOff(u, t, 1 + Upgrades.Sum(u, Stat.PatchReach)),
                 "patch" => t.IsVip ? "SOLDIERS ONLY" : t.Hp >= t.MaxHp ? $"{t.Name} IS NOT HURT" : HandsOff(u, t, 1 + Upgrades.Sum(u, Stat.PatchReach)),
-                "drag" => HandsOff(u, t, DragReach) ?? (Util.ChebyDist(u.X, u.Y, t.X, t.Y) <= 1 ? $"{t.Name} IS BESIDE YOU ALREADY" : "NO ROOM TO PULL THEM"),
-                "shove" => HandsOff(u, t, ShoveReach),
                 "grapple" => HandsOff(u, t, GrappleReachFor(u)) ?? "NOTHING PULLS THEM FROM THERE",
                 "mark" => t.Marked ? "MARKED ALREADY" : Sight(u, t),
                 "pin" => Far(u, t, PinRange) ?? Sight(u, t),
@@ -75,7 +73,6 @@ public partial class Game
             "mark" => "NO UNMARKED FOE IN SIGHT",
             "pin" => "NO FOE IN SIGHT AND REACH",
             "grapple" => u.ShovedThisTurn ? "ONE GRAPPLE A TURN" : "NO FOE IN REACH",
-            "shove" => u.ShovedThisTurn ? "ONE SHOVE A TURN" : "NO FOE IN REACH",
             _ => null,
         };
     }
@@ -126,8 +123,7 @@ public partial class Game
             AbilityKind.Grapple => WhyNoArm(VerbRow("grapple"), u),
             AbilityKind.Pin => WhyNoArm(VerbRow("pin"), u),
             AbilityKind.Heal => "NOBODY IN REACH IS HURT",
-            AbilityKind.Suppress => WhyNoFire(u),
-            AbilityKind.RunGun or AbilityKind.Blitz or AbilityKind.Steady or AbilityKind.Slipstream => "READY ALREADY",
+            AbilityKind.Slipstream => "READY ALREADY",
             _ => null,
         };
     }

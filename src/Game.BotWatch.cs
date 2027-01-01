@@ -50,7 +50,7 @@ public partial class Game
     float WatchValue(Unit u, int x, int y, int dx, int dy, int shots, int mod, int again = 0)
     {
         int ox = u.X, oy = u.Y; bool react = u.Reacting; bool wide = dx == 0 && dy == 0;
-        bool brace = VerbMerge && u.HasUp(UpId.Brace), full = brace && Combat.BraceFullDamage(u), volley = HasBoon(UpIds.Volley) && _volleys < VolleyCap;
+        bool brace = u.HasUp(UpId.Brace), full = brace && Combat.BraceFullDamage(u), volley = HasBoon(UpIds.Volley) && _volleys < VolleyCap;
         _lanes.Clear(); u.X = x; u.Y = y; u.Reacting = true;       // upgrades that only count on a reaction
         int aim = mod + Upgrades.Sum(u, Stat.ReactAim);
         foreach (var (e, way) in _approach)

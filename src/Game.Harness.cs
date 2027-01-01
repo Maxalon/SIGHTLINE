@@ -361,16 +361,13 @@ public partial class Game
             : "CONCEALTEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
-    /// Headless self-test for the SHOVE forced-movement verb. Builds a controlled open-field
+    /// Headless self-test for the forced movement under GRAPPLE (ShoveAnim). Builds a controlled open-field
     /// scene (no random map / no run) and asserts:
     ///   (1) shoving an enemy with a CLEAR tile behind it MOVES it there + breaks its overwatch.
     ///   (2) shoving an enemy against a WALL deals collision damage (HP drops) + doesn't move it.
-    ///   (3) CanShove is false when there is no adjacent enemy, true when one is adjacent,
-    ///       and false once the soldier has already shoved this turn (ShovedThisTurn).
     /// Prints SHOVETEST: PASS/FAIL. No window needed beyond tile-math (caller inits a tiny one).
     public string ShoveSelfTest()
     {
-        using var _old = OldVerbs();   // the verb lives behind its restore flag
         NoPersist = true;
         var fails = new System.Collections.Generic.List<string>();
 
@@ -426,26 +423,8 @@ public partial class Game
         if (e2.Hp >= hp0) fails.Add($"blockedShoveNoDamage(hp={e2.Hp})");
         if (!e2.Alive && e2.Hp > 0) fails.Add("blockedShoveDeathInconsistent");
 
-        // ---- (3) CanShove gating (reach 2) ----
-        Players = new System.Collections.Generic.List<Unit>();
-        Enemies = new System.Collections.Generic.List<Unit>();
-        var p3 = MkP(5, 5);
-        Players.Add(p3);
-        if (CanShove(p3)) fails.Add("canShoveWithNoEnemy");      // no enemy anywhere
-        var eFar = MkE(8, 5); Enemies.Add(eFar);                // Chebyshev 3 east -> beyond reach 2
-        if (CanShove(p3)) fails.Add("canShoveWithFarEnemy");     // enemy out of shove reach
-        if (ShoveTargetOk(p3, eFar)) fails.Add("farEnemyValidTarget");
-        var eAdj = MkE(6, 5); Enemies.Add(eAdj);                // Chebyshev 1 east -> adjacent
-        if (!CanShove(p3)) fails.Add("cannotShoveWithAdjacentEnemy");
-        if (!ShoveTargetOk(p3, eAdj)) fails.Add("adjacentEnemyNotValidTarget");
-        var eReach2 = MkE(7, 7); Enemies.Add(eReach2);          // Chebyshev 2 (diagonal) -> within reach
-        if (!ShoveTargetOk(p3, eReach2)) fails.Add("reach2EnemyNotValidTarget");
-        // once shoved this turn, CanShove must be false (anti-loop / 1-per-turn cap)
-        p3.ShovedThisTurn = true;
-        if (CanShove(p3)) fails.Add("canShoveTwiceInOneTurn");
-
         return fails.Count == 0
-            ? "SHOVETEST: PASS (reach 2: clear shove moves + breaks overwatch/hunker; blocked shove damages + holds; CanShove gates Chebyshev<=2 + 1/turn)"
+            ? "SHOVETEST: PASS (a clear shove moves + breaks overwatch/hunker; a blocked shove damages + holds)"
             : "SHOVETEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
@@ -1000,7 +979,7 @@ public partial class Game
         IssueGrapple(p1b, f1b); Pump();
         if (f1b.X != 7 || f1b.Hp != fHp1b || f1b.OnOverwatch) fails.Add($"adjacentNotShoved({f1b.X},hp{f1b.Hp})");
 
-        // ---- (2) THE DEFECT: Chebyshev 1 with nowhere to go (a wall behind the foe; under VERBMERGE=0 its only toward-tile
+        // ---- (2) THE DEFECT: Chebyshev 1 with nowhere to go (a wall behind the foe, or its only toward-tile
         //          is the grappler's own), so the verb resolves as a SLAM — the foe takes the collision
         //          damage and loses its stance, and THE GRAPPLER LOSES NO HP. It used to lose HP.
         Scene();
@@ -1080,11 +1059,8 @@ public partial class Game
             : "GRAPPLETEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
-    /// Headless self-test for the FIELD CRAFT (W1) verbs DRAG + VAULT. Verifies: DRAG pulls a
-    /// LAGGING ally (Chebyshev 2) one tile toward the dragger, an already-adjacent (Chebyshev 1)
-    /// ally is NOT draggable (no legal closer tile), and the once-per-turn cap holds; VAULT crosses
-    /// a cover tile to the floor beyond (gating on a cover tile between, landing legality, and
-    /// once-per-turn). Prints FIELDTEST: PASS/FAIL.
+    /// Headless self-test for VAULT, the verb behind SIGHTLINE_TRAVERSE=0: it crosses a cover tile to the
+    /// floor beyond (gating on a cover tile between, landing legality, once-per-turn). Prints FIELDTEST: PASS/FAIL.
     public string FieldSelfTest()
     {
         using var _old = OldVerbs();   // the verb lives behind its restore flag
@@ -1112,36 +1088,7 @@ public partial class Game
             u.Ammo = u.Weapon.Clip; u.SyncPos(); u.BeginTurn(); return u;
         }
 
-        // ---- (1) DRAG (reach-2 semantics): a LAGGING ally (Chebyshev 2) is pulled one tile closer ----
-        var dragger = MkP(5, 5);
-        // (1a) too far: a Chebyshev-3 ally is out of DragReach -> illegal
-        var farAlly = MkP(8, 5);                 // 3 east
-        Players.Add(dragger); Players.Add(farAlly);
-        Selected = dragger;
-        if (DragTargetOk(dragger, farAlly)) fails.Add("dragChebyshev3Valid");
-        // (1b) Chebyshev-1 (already adjacent): NOT draggable — its only toward-tile is the dragger
-        var adjAlly = MkP(6, 5);                  // 1 east
-        Players.Add(adjAlly);
-        if (DragTargetOk(dragger, adjAlly)) fails.Add("dragChebyshev1Valid");   // no legal closer tile
-        // (1c) Chebyshev-2: draggable, lands one tile closer (the intermediate floor tile)
-        Players.Remove(farAlly); Players.Remove(adjAlly);
-        var ally = MkP(7, 5);                     // 2 east of the dragger
-        Players.Add(ally);
-        if (!DragTargetOk(dragger, ally)) fails.Add("dragChebyshev2NotValid");
-        if (!CanDrag(dragger)) fails.Add("cannotDragLaggingAlly");
-        int ax0 = ally.X;                         // 7
-        // execute via IssueDrag (the real path: validates, spends the action, enqueues ShoveAnim)
-        IssueDrag(ally);
-        // drive the enqueued ShoveAnim to completion (the anim queue would otherwise)
-        while (_anims.Count > 0) { var a = _anims[0]; a.OnStart(this); for (int i = 0; i < 200 && !a.Update(this, 0.05f); i++) { } if (_anims.Count > 0 && _anims[0] == a) _anims.RemoveAt(0); }
-        // ally moved one tile WEST (toward the dragger): 7 -> 6
-        if (!(ally.X == ax0 - 1 && ally.Y == 5)) fails.Add($"dragDidNotPullCloser({ally.X},{ally.Y})");
-        if (dragger.DragsThisTurn < 1) fails.Add("dragDidNotSetFlag");   // W10: bool -> per-turn counter
-        // once-per-turn cap (the flag is now set by IssueDrag) — re-seat a fresh reach-2 ally
-        ally.X = 7; ally.Y = 5; ally.SyncPos();
-        if (CanDrag(dragger)) fails.Add("canDragTwiceInOneTurn");
-
-        // ---- (2) VAULT: cross a cover tile to the floor beyond ----
+        // ---- VAULT: cross a cover tile to the floor beyond ----
         Players = new System.Collections.Generic.List<Unit>();
         Enemies = new System.Collections.Generic.List<Unit>();
         var v = MkP(5, 5);
@@ -1172,7 +1119,7 @@ public partial class Game
         if (CanVault(v)) fails.Add("canVaultTwiceInOneTurn");
 
         return fails.Count == 0
-            ? "FIELDTEST: PASS (DRAG reach-2: a Chebyshev-2 lagging ally is pulled one tile closer; Chebyshev-1 ally not draggable; Chebyshev-3 out of reach; 1-per-turn cap. VAULT crosses a cover tile to clear floor + gates cover-between/landing/1-per-turn)"
+            ? "FIELDTEST: PASS (VAULT crosses a cover tile to clear floor + gates cover-between/landing/1-per-turn)"
             : "FIELDTEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
@@ -1721,26 +1668,6 @@ public partial class Game
         Grid.AddSmoke(Util.Clamp(u.X + 5, 0, Grid.W - 1), Util.Clamp(u.Y + 3, 0, Grid.H - 1), SmokeAnim.Radius, SmokeAnim.Turns);
     }
 
-    /// Harness hook (screenshot only): stage the SHOVE targeting overlay. Wakes pods, teleports
-    /// the nearest live enemy adjacent to a soldier, selects that soldier, arms SHOVE, and
-    /// parks the keyboard cursor on the enemy so the push arrow + destination preview render.
-    public void DebugShove()
-    {
-        DebugWakeAll();
-        var u = Players.FirstOrDefault(p => p.Alive && !p.IsVip);
-        if (u == null) return;
-        // find a clear floor tile adjacent to the soldier to seat the foe, with a clear tile
-        // BEHIND it (in the push direction) so the destination-tile preview shows.
-        var foe = Enemies.Where(e => e.Alive).OrderBy(e => Util.ChebyDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
-        if (foe == null) return;
-        // prefer pushing east: seat foe at (u.X+1,u.Y) if its destination (u.X+2,u.Y) is clear.
-        if (Grid.IsFloor(u.X + 1, u.Y) && Grid.IsFloor(u.X + 2, u.Y) && !IsOccupiedByOther(u.X + 1, u.Y, foe))
-        { foe.X = u.X + 1; foe.Y = u.Y; foe.SyncPos(); }
-        Selected = u;
-        RecomputeMoveCost();
-        ArmAt("shove", foe.X, foe.Y);
-    }
-
     /// Harness hook (screenshot only): SIGHTLINE_ARMSHOT=<row>[:<rank>] arms any row of TargetVerbs on a soldier of
     /// that rank who can use it, pointed at something it takes. "none:<rank>" only gives the rank.
     public void DebugArm(string spec)
@@ -2162,7 +2089,6 @@ public partial class Game
         var s = c[0];
         s.ConsecutiveMisses = 2;                       // bank +12 STEADYING (the streak cap)
         s.FiredThisTurn = true;                        // Q1: stage the RUSHED 2ND SHOT badge too
-        s.RunGun = false;
         SquadConcealed = false;                        // CanTarget refuses while concealed
         var foe = Enemies.FirstOrDefault(e => e.Alive);
         if (foe != null)
@@ -3482,42 +3408,9 @@ public partial class Game
             else if (elite.PodId != -1) fails.Add($"elitePodJoined={elite.PodId}");
         }
 
-        // ---- (f) FDR: the drill grant (proc-at-grant, once per soldier per turn) ----
-        _run = new Run(); _run.Start();                     // fresh boons (none held)
-        FreshScene();
-        var dr = MkP("DRAGGER", 5, 5);
-        var m1 = MkP("MATE1", 7, 5);                        // Cheby 2 -> legal drag, lands (6,5)
-        var m2 = MkP("MATE2", 3, 5);                        // Cheby 2 -> legal drag, lands (4,5)
-        Players.AddRange(new[] { dr, m1, m2 });
-        bool statsWere = Stats.Enabled; Stats.Enabled = true;
-        int p0 = Stats.ProcCount("FDR");
-        Selected = dr;
-        IssueDrag(m1);                                      // NO boon: a plain drag must not drill
-        if (dr.DrilledThisTurn) fails.Add("fdrDrillWithoutBoon");
-        if (Stats.ProcCount("FDR") != p0) fails.Add("fdrProcWithoutBoon");
-        _run.ActiveBoons.Add(Boon.FieldDrills);
-        Combat.RunBoons.Add(Boon.FieldDrills);              // publish (FieldCraftLimit reads the static)
-        foreach (var u in Players) u.BeginTurn();           // fresh turn (Drags/DrilledThisTurn reset)
-        _anims.Clear();
-        int mb0 = dr.MoveBudget;
-        Selected = dr;
-        IssueDrag(m2);                                      // boon held: first drag drills
-        if (!dr.DrilledThisTurn) fails.Add("fdrNoDrill");
-        if (Stats.ProcCount("FDR") != p0 + 1) fails.Add($"fdrProcs={Stats.ProcCount("FDR") - p0}(want1)");
-        if (dr.MoveBudget != mb0 + 2) fails.Add($"fdrBudget={dr.MoveBudget}(want{mb0 + 2})");
-        m1.X = 7; m1.Y = 7; m1.SyncPos();                   // give the SECOND drag a legal target
-        IssueDrag(m1);                                      // limit 2/turn: legal — but no second proc
-        if (dr.DragsThisTurn != 2) fails.Add($"fdrSecondDragBlocked={dr.DragsThisTurn}");
-        if (Stats.ProcCount("FDR") != p0 + 1) fails.Add("fdrDoubleProc");
-        if (dr.MoveBudget != mb0 + 2) fails.Add("fdrDrillStacked");
-        dr.BeginTurn();
-        if (dr.DrilledThisTurn) fails.Add("fdrDrillPersistedTurn");
-        Stats.Enabled = statsWere;
-
         return fails.Count == 0
             ? "PODTEST: PASS (plan pins + m3 groups/cohesion + m1/finale i/2; link nearest-only, confirms unseen, "
-              + "never chains, earshot-gated; 3-pod waver->rout arc; endless wave sub-pods 100+ sealed, elite exempt; "
-              + "FIELD DRILLS drills once at the grant site)"
+              + "never chains, earshot-gated; 3-pod waver->rout arc; endless wave sub-pods 100+ sealed, elite exempt)"
             : "PODTEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
@@ -3653,7 +3546,6 @@ public partial class Game
         if (SecondaryFailed)            fails.Add("a:noLossesFailedEarly");
         if (_anims.Count(x => x is ShotAnim sh && sh.D == sol) != 1) fails.Add("a:surplusKept");
         if (!mate.AllyDown)             fails.Add("a:vengefulNotStaged");
-        if (StabilizeTarget(mate) != null) fails.Add("a:stabilizeFromRange");   // mate at Cheby 2: not adjacent
         _anims.Clear();
 
         // ---- (b) EXPIRE: three player-turn ticks run the FULL death flow exactly once ----
@@ -3802,33 +3694,6 @@ public partial class Game
         Vip.Hp = 0; KillUnit(Vip);
         if (Vip.Alive || Vip.Downed) fails.Add("g:vipWentDown");
 
-        // ---- (h) the old carry kit, behind its restore flags: DRAG at Cheby-2, EXTRACT from zone-adjacent ----
-        using var _old = OldVerbs();
-        Scene();
-        Objective = Objective.Evac;
-        EvacZone.Add((16, 5)); EvacZone.Add((16, 6));
-        var puller = MkP("PULL", 16, 5);                      // in the zone
-        var hauler = MkP("HAUL", 4, 5);
-        var load = MkP("LOAD", 6, 5);
-        Players.Add(puller); Players.Add(hauler); Players.Add(load);
-        load.Hp = 0; KillUnit(load);
-        if (!load.Downed) fails.Add("h:notDowned");
-        Selected = hauler; hauler.ActionsLeft = 2;
-        if (!DragTargetOk(hauler, load)) fails.Add("h:dragRefused");
-        else
-        {
-            IssueDrag(load); Pump();
-            if (load.X != 5 || load.Y != 5) fails.Add($"h:dragLanded={load.X},{load.Y}");
-        }
-        load.X = 15; load.Y = 5; load.SyncPos();              // zone-adjacent
-        Selected = puller; puller.ActionsLeft = 2;
-        if (ExtractCandidate(puller) != load) fails.Add("h:extractRefused");
-        else
-        {
-            DoExtract();
-            if (!EvacZone.Contains((load.X, load.Y))) fails.Add("h:extractDidNotLand");
-        }
-
         // ---- (i) W9 THE REPAIR — a DOWNED soldier's OWN queued shot must never fire ----
         // The live sequence this reproduces (autoplay seeds 3406/4205): a soldier issued GRAPPLE,
         // which queued a ShoveAnim, and a shot was queued behind it; the ShoveAnim downed the
@@ -3885,7 +3750,7 @@ public partial class Game
         SelectUnit(gone); if (Selected == gone) fails.Add("deadSelected"); SelectUnit(alive); SelectUnit(gone); if (Selected != alive) fails.Add("deadTakesThePick");
 
         return fails.Count == 0
-            ? "DOWNTEST: PASS (down entry clean of death bookkeeping; expiry runs the full death flow once, cause = downing archetype; stabilize freezes + won field recovers wounded/scarred; corpsman revive incl. CombatMedic reach; no second down + AoE finishes; AI ignores downed + all-downed bounded; VIP instant; drag/extract carry pinned; a downed shooter's own queued shot is purged and self-cancels)"
+            ? "DOWNTEST: PASS (down entry clean of death bookkeeping; expiry runs the full death flow once, cause = downing archetype; stabilize freezes + won field recovers wounded/scarred; corpsman revive incl. CombatMedic reach; no second down + AoE finishes; AI ignores downed + all-downed bounded; VIP instant; a downed shooter's own queued shot is purged and self-cancels)"
             : "DOWNTEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
@@ -3980,7 +3845,6 @@ public partial class Game
     /// Headless self-test (SIGHTLINE_SNAPTEST): the TEMPO per-turn action economy —
     ///   (1) the first aimed shot costs exactly 1 action and does NOT end the turn, setting FiredThisTurn;
     ///   (1b) a SECOND shot the same turn is allowed (a rushed follow-up — costs 1 action + ammo);
-    ///   (1c) RUN&GUN gives a FREE bonus shot (doesn't consume the turn's full shot);
     ///   (2) a player flank-kill refunds +1 action AND re-enables firing, ONCE per soldier per turn
     ///       (a second flank-kill the same turn grants nothing); a COVERED kill refunds nothing.
     /// Drives the real IssueShoot / TryFlankKillRefund paths on a controlled open field.
@@ -4033,16 +3897,6 @@ public partial class Game
         if (shooter.Ammo != ammoBefore - 1) fails.Add("secondShotNoAmmoSpent");
         _anims.Clear();
 
-        // ---- 1c. RUN&GUN gives a FREE bonus shot (doesn't consume the turn's full shot) ----
-        var rg = MkP(2, 2);
-        Players.Add(rg);
-        Selected = rg; rg.RunGun = true;
-        IssueShoot(dummy);
-        if (rg.ActionsLeft != 1) fails.Add($"rungunCost={rg.ActionsLeft}(want1)");
-        if (rg.RunGun) fails.Add("rungunNotConsumed");
-        if (rg.FiredThisTurn) fails.Add("rungunSetFiredFlag");   // the bonus shot leaves the full shot available
-        _anims.Clear();
-
         // ---- 2. flank-kill refund: +1 action AND re-enables firing, once per soldier per turn ----
         // Build a flanked shot result and stage its ShotAnim as the ACTIVE anim, exactly as the
         // live kill path does (KillUnit -> TryFlankKillRefund reads ActiveAnim's ShotResult).
@@ -4074,7 +3928,7 @@ public partial class Game
         _anims.Clear();
 
         return fails.Count == 0
-            ? "SNAPTEST: PASS (shot=1 action/no-end-turn, rushed 2nd shot, RUN&GUN free bonus, flank-kill refunds+re-enables once/turn, covered kill refunds nothing)"
+            ? "SNAPTEST: PASS (shot=1 action/no-end-turn, rushed 2nd shot, flank-kill refunds+re-enables once/turn, covered kill refunds nothing)"
             : "SNAPTEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
@@ -4133,15 +3987,14 @@ public partial class Game
         if (rNone.Squad[0].Hp <= 6) fails.Add("none:noHeal");     // 0.55*10 ceil = +6 -> capped 10
         if (rNone.Squad[0].Kills != 0) fails.Add("none:killBonus");
 
-        // (c) IronVeterans: NO backfill (squad stays 2 even below the floor) + each survivor +1 kill.
+        // (c) IronVeterans: NO backfill (squad stays 2 even below the floor) + each survivor the XP of one kill credit.
         var rIron = MakeRun(Contract.IronVeterans);
         for (int i = 0; i < 2 + ContractDef.IronRecruits; i++) rIron.Fallen.Add("D" + i);      // its recruits have come and gone: the dead are not replaced
         var gIron = new Game { NoPersist = true }; gIron.StartMission(1); gIron._run = rIron; gIron.PayMissionXp();
         int ironXp = rIron.Squad[0].Xp;
         rIron.DebriefSurvivors();
         if (rIron.Squad.Count != 2) fails.Add("iron:backfilled");
-        if (Xp.ByKills ? rIron.Squad[0].Kills != 1 : ironXp != Xp.Mission + Xp.PerOldKill)
-            fails.Add($"iron:noBonus({rIron.Squad[0].Kills} kills, {ironXp} xp)");
+        if (ironXp != Xp.Mission + Xp.PerOldKill) fails.Add($"iron:noBonus({ironXp} xp)");
 
         // (d) HighStakes: NO field-heal (HP unchanged at 5); backfill still happens (it's a heal contract,
         // not a recruit one) so the floor is met.
@@ -4150,7 +4003,7 @@ public partial class Game
         if (rStakes.Squad[0].Hp != 5) fails.Add("stakes:healed(" + rStakes.Squad[0].Hp + ")");
         if (rStakes.Squad.Count < Run.AttritionFloor) fails.Add("stakes:noBackfill");
 
-        // (e) FUL-10 LGD: CreditKill credits DOUBLE toward rank; None stays single (inertness).
+        // (e) FUL-10 LGD: a kill pays DOUBLE XP; the kill count itself stays single.
         {
             var gN = new Game { NoPersist = true }; gN.StartMission(1);
             var uN = gN.Players.Find(p => p.Alive && !p.IsVip);
@@ -4160,8 +4013,8 @@ public partial class Game
             gL.RunState.Contract = Contract.LivingLegends;
             var uL = gL.Players.Find(p => p.Alive && !p.IsVip);
             int k1 = uL.Kills; gL.CreditKill(uL);
-            if (uL.Kills != k1 + (Xp.ByKills ? 2 : 1)) fails.Add("lgd:kills=" + (uL.Kills - k1));
-            var foe = gL.Enemies.Find(x => x.Alive && x.Cls != "ELITE");   // under XP it is the XP that doubles
+            if (uL.Kills != k1 + 1) fails.Add("lgd:kills=" + (uL.Kills - k1));
+            var foe = gL.Enemies.Find(x => x.Alive && x.Cls != "ELITE");   // it is the XP that doubles
             gL.XpTouch(uL, foe); foe.Hp = 0; gL.KillUnit(foe);
             if (gL._xpFight.GetValueOrDefault(uL) != 2 * Xp.Kill) fails.Add("lgd:doubleXp=" + gL._xpFight.GetValueOrDefault(uL));
             if (uL.KillsThisTurn != 1) fails.Add("lgd:featDoubled");   // feats stay single-credit
@@ -5569,24 +5422,14 @@ public partial class Game
         Phase = Phase.Draft;
     }
 
-    // ── BEACONTEST (SIGHTLINE_BEACONTEST): UNDERTOW W6 + APEX W8 — the forward beacon (Evac AND the
-    // new gated Escort plant) + the Escort VIP leash. Drives the REAL primitives (DoBeacon / the
-    // CheckEnd Evac predicate / LeashVip) on a controlled all-floor scene so it's deterministic +
-    // window-free. Asserts:
-    //   (Evac)   planting adds the walkable 3x3 to EvacZone; the fixed fallback corner STILL counts; a
-    //            non-floor plant refuses gracefully; standing all soldiers on beacon tiles wins;
-    //            the beacon is one-per-mission.
-    //   (Escort beacon, W8 — FLIPS the deliberate W6 "Escort must not offer a beacon" decision) the
-    //            plant is OFFERED on Escort but refused mid-board (far-third gate) and refused on a
-    //            WARM LZ (a living DORMANT enemy within Chebyshev 3 vetoes; a ROUTED one doesn't);
-    //            accepted in the cold far third.
-    //   (Escort leash) the leash steps the VIP TOWARD the nearest soldier via REAL MoveStepAnims
-    //            (W8 — every position assert drains the anim queue), never off-board / onto an
-    //            occupied tile, short-circuits (holds) once adjacent, routes AROUND fire, and a step
-    //            through an enemy overwatch lane DRAWS the reaction (parity with an ordered move).
+    // ── BEACONTEST (SIGHTLINE_BEACONTEST, named for the cut BEACON verb): the Escort VIP leash. Drives the
+    // REAL LeashVip on a controlled all-floor scene so it's deterministic + window-free. Asserts:
+    // the leash steps the VIP TOWARD the nearest soldier via REAL MoveStepAnims
+    // (W8 — every position assert drains the anim queue), never off-board / onto an
+    // occupied tile, short-circuits (holds) once adjacent, routes AROUND fire, and a step
+    // through an enemy overwatch lane DRAWS the reaction (parity with an ordered move).
     public string BeaconSelfTest()
     {
-        using var _old = OldVerbs();   // the verb lives behind its restore flag
         NoPersist = true;
         var fails = new List<string>();
 
@@ -5616,101 +5459,7 @@ public partial class Game
             u.Ammo = u.Weapon.Clip; u.SyncPos(); u.BeginTurn(); return u;
         }
 
-        // ---------- (A) EVAC forward beacon ----------
-        Objective = Objective.Evac;
-        BeaconPlanted = false; BeaconZone.Clear(); BeaconTile = default;
-        EvacZone.Clear();
-        // a fixed 2x4 fallback corner (top-right), exactly like SetupMission's build
-        for (int ey = 0; ey < 4; ey++) { EvacZone.Add((Grid.W - 2, ey)); EvacZone.Add((Grid.W - 1, ey)); }
-        var corner = new List<(int x, int y)>(EvacZone);
-
-        // a planter mid-board (all floor, so its full 3x3 is walkable and NONE overlaps the corner). A
-        // second soldier sits OFF every evac tile so the plant doesn't complete the extraction (which
-        // would route CheckEnd -> EnterBarracks and need run state this window-free scene doesn't build).
-        var planter = MkP(Grid.W / 2, Grid.H / 2);
-        var lagger = MkP(1, 1);                             // far from the corner AND the beacon 3x3
-        Players.Add(planter); Players.Add(lagger);
-        Selected = planter;
-        if (!CanBeacon(planter)) fails.Add("cannotBeaconOnFloorEvac");
-        int act0 = planter.ActionsLeft;
-        DoBeacon();
-        if (!BeaconPlanted) fails.Add("beaconNotPlanted");
-        if (planter.ActionsLeft != act0 - 1) fails.Add("beaconDidNotSpendAction");
-        // the walkable 3x3 around the planter must ALL be evac tiles now
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                var t = (planter.X + dx, planter.Y + dy);
-                if (!EvacZone.Contains(t)) fails.Add($"beacon3x3Missing({t.Item1},{t.Item2})");
-            }
-        // the beacon centre is where the planter stood
-        if (BeaconTile != (planter.X, planter.Y)) fails.Add("beaconTileWrong");
-        // the FALLBACK corner must STILL count (union, not replace) — the load-bearing safety invariant
-        foreach (var t in corner) if (!EvacZone.Contains(t)) fails.Add($"fallbackCornerLost({t.x},{t.y})");
-        // one-per-mission: a second plant is refused
-        if (CanBeacon(planter)) fails.Add("canBeaconTwice");
-
-        // WIN: stand every living soldier on a beacon tile -> the Evac predicate passes.
-        Players.Clear();
-        var s1 = MkP(BeaconTile.x, BeaconTile.y);
-        var s2 = MkP(BeaconTile.x + 1, BeaconTile.y);       // a ring tile of the beacon
-        Players.Add(s1); Players.Add(s2);
-        bool evacWin = AlivePlayers().All(p => EvacZone.Contains((p.X, p.Y)));
-        if (!evacWin) fails.Add("beaconStandDoesNotWin");
-        // and the fallback corner still wins too (safety): move a soldier off the beacon into the corner
-        s2.X = corner[0].x; s2.Y = corner[0].y; s2.SyncPos();
-        if (!AlivePlayers().All(p => EvacZone.Contains((p.X, p.Y)))) fails.Add("mixedBeaconCornerNoWin");
-
-        // graceful refusal: a planter NOT on floor cannot beacon (and never crashes)
-        BeaconPlanted = false; BeaconZone.Clear();
-        var wallStander = MkP(3, 3);
-        Grid.Tiles[3, 3] = TileType.HighCover;              // now standing on non-floor
-        Players.Clear(); Players.Add(wallStander); Selected = wallStander;
-        if (CanBeacon(wallStander)) fails.Add("beaconOnNonFloorAllowed");
-        DoBeacon();                                         // must be a graceful no-op
-        if (BeaconPlanted) fails.Add("beaconPlantedOnNonFloor");
-        Grid.Tiles[3, 3] = TileType.Floor;
-
-        // ---------- (A2) ESCORT forward beacon (APEX W8 — flips the W6 refusal) ----------
-        // Escort now OFFERS the beacon behind a strict anti-trivialization gate: CheckEnd's Escort
-        // test is just "VIP in zone", so the gate (far third + cold LZ) is the load-bearing design.
-        Objective = Objective.Escort;
-        if (!HasBeaconAction) fails.Add("noBeaconOfferedOnEscort");
-        BeaconPlanted = false; BeaconZone.Clear();
-        EvacZone.Clear();
-        for (int ey = 0; ey < 4; ey++) { EvacZone.Add((Grid.W - 2, ey)); EvacZone.Add((Grid.W - 1, ey)); }
-        Players.Clear(); Enemies.Clear();
-        // mid-board planter (x < W*2/3): refused — a spawn-side plant + one leash step would be a
-        // free win (the VIP spawns in the squad wedge).
-        var escortPlanter = MkP(Grid.W / 2, Grid.H / 2);
-        Players.Add(escortPlanter); Selected = escortPlanter;
-        if (CanBeacon(escortPlanter)) fails.Add("escortBeaconMidBoardAllowed");
-        DoBeacon();                                          // graceful no-op
-        if (BeaconPlanted) fails.Add("escortBeaconPlantedMidBoard");
-        // far third — but a LIVING DORMANT enemy 2 tiles away: WARM LZ, refused. Dormant must veto:
-        // pods aren't Alert under concealment and DoBeacon doesn't break stealth, so an Alert-only
-        // test would let a concealed squad plant beside a sleeping pod and leash-win before it wakes.
-        escortPlanter.X = Grid.W * 2 / 3 + 1; escortPlanter.Y = Grid.H / 2; escortPlanter.SyncPos();
-        var sleeper = new Unit { Name = "POD", Cls = "GRUNT", Team = Team.Enemy,
-                                 X = escortPlanter.X + 2, Y = escortPlanter.Y,
-                                 Hp = 6, MaxHp = 6, Aim = 60, Mobility = 4,
-                                 Weapon = Weapon.Make(WeaponKind.Rifle), Alert = AlertLevel.Unaware };
-        sleeper.Ammo = sleeper.Weapon.Clip; sleeper.SyncPos();
-        Enemies.Add(sleeper);
-        if (CanBeacon(escortPlanter)) fails.Add("escortBeaconWarmLzAllowed");
-        // a ROUTED survivor is fleeing, not holding the LZ — it must NOT veto the plant
-        sleeper.Routed = 3;
-        if (!CanBeacon(escortPlanter)) fails.Add("escortBeaconRoutedVetoed");
-        sleeper.Routed = 0;
-        // push the sleeper beyond Chebyshev 3: COLD far third — accepted, zone unioned here
-        sleeper.X = escortPlanter.X + 4; sleeper.SyncPos();
-        if (!CanBeacon(escortPlanter)) fails.Add("escortBeaconColdRefused");
-        DoBeacon();
-        if (!BeaconPlanted) fails.Add("escortBeaconNotPlanted");
-        if (!EvacZone.Contains((escortPlanter.X, escortPlanter.Y))) fails.Add("escortBeaconZoneMissing");
-        Objective = Objective.Evac;
-
-        // ---------- (B) ESCORT VIP leash ----------
+        // ---------- ESCORT VIP leash ----------
         Objective = Objective.Escort;
         CaptiveLocked = false;
         EvacZone.Clear();                                   // no zone: the leash follows the soldier (not evac)
@@ -5804,33 +5553,8 @@ public partial class Game
         if (DistToEvac(Vip.X, Vip.Y) > vipToZone0) fails.Add("leashMovedAwayFromZone");
 
         return fails.Count == 0
-            ? "BEACONTEST: PASS (Evac: plant adds walkable 3x3 to EvacZone + fallback corner still wins; non-floor refuses gracefully; all-on-beacon wins; 1/mission. Escort beacon (W8): offered, mid-board refused, warm LZ (dormant within 3) refused, routed doesn't veto, cold far third plants. Escort leash: real MoveStepAnims — steps VIP toward nearest soldier, converges to adjacency, never off-board/occupied/onto-soldier, holds when adjacent, inert while caged, routes around fire, draws overwatch parity, and walks INTO the zone once the squad has arrived)"
+            ? "BEACONTEST: PASS (Escort leash: real MoveStepAnims — steps VIP toward nearest soldier, converges to adjacency, never off-board/occupied/onto-soldier, holds when adjacent, inert while caged, routes around fire, draws overwatch parity, and walks INTO the zone once the squad has arrived)"
             : "BEACONTEST: FAIL (" + string.Join(",", fails) + ")";
-    }
-
-    /// Harness (screenshot): plant a forward EVAC beacon so the render shows the beacon 3x3 zone + the
-    /// mast/broadcast marker alongside the fixed far-corner fallback. Forces Evac, walks a soldier to a
-    /// clear forward floor tile past mid-field, then drops the beacon there via the real DoBeacon path.
-    public void DebugBeacon()
-    {
-        if (Objective != Objective.Evac) DebugForceObjective(Objective.Evac);
-        var u = Players.FirstOrDefault(p => p.Alive && !p.IsVip);
-        if (u == null) return;
-        // seat the soldier on a clear forward floor tile (past mid-field) so its full 3x3 is walkable.
-        for (int x = Grid.W - 4; x >= Grid.W / 2 && !BeaconPlanted; x--)
-            for (int y = 2; y < Grid.H - 2 && !BeaconPlanted; y++)
-            {
-                if (!Grid.IsFloor(x, y) || IsOccupiedByOther(x, y, u) || EvacZone.Contains((x, y))) continue;
-                // require the full ring to be floor so the demo beacon reads as a clean 3x3
-                bool ringOk = true;
-                for (int dx = -1; dx <= 1 && ringOk; dx++)
-                    for (int dy = -1; dy <= 1 && ringOk; dy++)
-                        if (!Grid.IsFloor(x + dx, y + dy)) ringOk = false;
-                if (!ringOk) continue;
-                u.X = x; u.Y = y; u.SyncPos();
-                Selected = u;
-                DoBeacon();
-            }
     }
 
     /// FUL-11 — finale-kit spawn DISTRIBUTION probe (the TERROR lesson: verify the mechanic can
@@ -7110,7 +6834,7 @@ public partial class Game
                         Tight(ref mE, ref tE, bw - w2, $"blurb{S}");
                         Check("E", !(w2 > bw), $"draftBlurbEllipsizes{S}:{bl.Substring(0, 12)}({w2:0}>{bw})");
                     }
-                    foreach (var ab in new[] { "RUN&GUN", "BLITZ", "STEADY", "SUPPRESS", "PATCH",
+                    foreach (var ab in new[] { "PATCH",
                                                "MARK", "GRAPPLE", "SLIPSTREAM", "SUPPR. FIRE" })
                     {
                         float w2 = Cfg.Measure("ABILITY: " + ab, Hud.DraftAbilityFs, 1f).X;
@@ -8238,7 +7962,6 @@ public partial class Game
     static string _fitFrameFp = "";
     static float _fitPlateMargin = 9999f, _fitEdgeMargin = 9999f;
     static string _fitPlateTag = "-", _fitEdgeTag = "-", _fitPhase = "-";
-    public static void FitAuditReset() { _fitPlateMargin = 9999f; _fitEdgeMargin = 9999f; _fitPlateTag = "-"; _fitEdgeTag = "-"; }
 
     static string Short(string s) => s == null ? "" : (s.Length <= 22 ? s : s.Substring(0, 22) + "~");
 
@@ -9333,7 +9056,6 @@ public partial class Game
         }
     }
     public void DebugSetTurn(int t) => _turnCount = t;
-    public int DebugAnimCount => _anims.Count;
 
     /// W9 THE REPAIR — drive the REAL Game.ResolveEvent with a single synthetic outcome. BENCHTEST
     /// needs the whole path (EventCatalog.Apply + the report line + the re-derive), not just Apply,
@@ -14291,7 +14013,7 @@ public partial class Game
             g.Grid = new Grid();
             g.Players = new List<Unit>(); g.Enemies = new List<Unit>();
             g.Vip = null; g.CaptiveLocked = false; g.Objective = Objective.Eliminate;
-            g.EvacZone.Clear(); g.BeaconZone.Clear(); g.BeaconPlanted = false;
+            g.EvacZone.Clear();
             g.Fx = new Fx(); g._anims.Clear();
             g.Phase = Phase.PlayerTurn;
             Voice.BeginMission(0, 1);   // the bark budget is STATIC and once-per-mission: without this
@@ -14481,7 +14203,7 @@ public partial class Game
                         else
                         {
                             arm = () => g.DoAction("ability");
-                            fired = () => sol.AbilityCd > 0 || sol.Slipstreaming || sol.RunGun || sol.Blitz || sol.Steady;
+                            fired = () => sol.AbilityCd > 0 || sol.Slipstreaming;
                         }
                         break;
                     }
@@ -14497,14 +14219,6 @@ public partial class Game
                     arm = () => g.DoAction(row.Id); mode = () => g.Arming?.Up == id;
                     commit = () => g.CommitVerb(tx, ty); fired = () => sol.VerbCd > 0 || sol.CapUsed; break;
                 }
-                case "shove":
-                    foe = MkU(Team.Enemy, 6, 5, 30); g.Enemies.Add(foe); watch.Add(foe);
-                    arm = () => g.DoAction("shove"); mode = () => g.Armed("shove");
-                    commit = () => g.IssueShove(sol, foe); fired = () => sol.ShovedThisTurn; break;
-                case "drag":
-                    mate = MkU(Team.Player, 7, 5, 8); g.Players.Add(mate); watch.Add(mate);
-                    arm = () => g.DoAction("drag"); mode = () => g.Armed("drag");
-                    commit = () => g.IssueDrag(mate); fired = () => mate.X == 6; break;
                 case "vault":
                     g.Grid.Tiles[6, 5] = TileType.HighCover; g.Grid.SetCoverHp(6, 5);
                     arm = () => g.DoAction("vault"); mode = () => g.Armed("vault");
@@ -14512,29 +14226,13 @@ public partial class Game
                 case "overwatch":
                     foe = MkU(Team.Enemy, 10, 5, 30); g.Enemies.Add(foe);
                     arm = () => g.DoAction("overwatch"); fired = () => sol.OnOverwatch;
-                    if (VerbMerge) { mode = () => g.Armed("watch"); commit = () => g.DoAction("overwatch"); }
+                    mode = () => g.Armed("watch"); commit = () => g.DoAction("overwatch");
                     break;
-                case "focusow":
-                    foe = MkU(Team.Enemy, 10, 5, 30); g.Enemies.Add(foe);
-                    arm = () => g.DoAction("focusow"); fired = () => sol.OwFocused; break;
-                case "brace":
-                    foe = MkU(Team.Enemy, 10, 5, 30); g.Enemies.Add(foe);
-                    arm = () => g.DoAction("brace"); fired = () => sol.OwBrace; break;
                 case "hunker":
                     arm = () => g.DoAction("hunker"); fired = () => sol.Hunkered; break;
                 case "hack":
                     g.Objective = Objective.Hack; g.Terminal = (6, 5); g.HackProgress = 0; g.HackedThisTurn = false;
                     arm = () => g.DoAction("hack"); fired = () => g.HackProgress == 1; break;
-                case "beacon":
-                    g.Objective = Objective.Evac; g.EvacZone.Add((0, 0));
-                    g.Players.Add(MkU(Team.Player, 12, 9, 8));      // a squadmate outside the zone: the plant must not WIN
-                    arm = () => g.DoAction("beacon"); fired = () => g.BeaconPlanted; break;
-                case "extract":
-                    g.Objective = Objective.Evac;
-                    g.EvacZone.Add((5, 5)); g.EvacZone.Add((4, 5)); g.EvacZone.Add((4, 4)); g.EvacZone.Add((5, 4));
-                    mate = MkU(Team.Player, 6, 5, 8); g.Players.Add(mate); watch.Add(mate);
-                    g.Players.Add(MkU(Team.Player, 12, 9, 8));      // ditto: the pull must not WIN the field
-                    arm = () => g.DoAction("extract"); fired = () => g.EvacZone.Contains((mate.X, mate.Y)); break;
                 case "board":       // P62 — the big-board extraction verbs, forced live on this 18x11 scene
                     ExtractionForceForTest = true;
                     g.Objective = Objective.Evac; g.EvacZone.Add((5, 5)); g.EvacZone.Add((4, 5));

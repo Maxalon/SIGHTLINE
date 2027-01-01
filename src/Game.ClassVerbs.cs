@@ -333,7 +333,7 @@ public partial class Game
         using var _t = Truth(); using var _b = Blow();
         if (!FlushOk(u, e)) return;
         if (SquadConcealed) BreakConcealment();
-        u.Ammo--; u.FiredThisTurn = true; u.MovedAfterFire = false; u.Steady = false;
+        u.Ammo--; u.FiredThisTurn = true; u.MovedAfterFire = false;
         SpendVerb(u, UpId.Flush, 1);
         EnemyHear(u, u.X, u.Y);
         Enqueue(new VerbAnim(g => g.DoFlush(u, e), 0.4f), Team.Player);
@@ -427,7 +427,7 @@ public partial class Game
     }
     void CloseFire(Unit u, IEnumerable<Unit> hit)
     {
-        u.Steady = false; u.FiredFromConcealment = false;
+        u.FiredFromConcealment = false;
         EnemyHear(u, u.X, u.Y);
         foreach (int pod in hit.Where(e => !e.Active).Select(e => e.PodId).Distinct().ToList()) ActivatePod(pod);
     }

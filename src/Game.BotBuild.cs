@@ -108,21 +108,16 @@ public partial class Game
 
     float FocusPerk(Unit u, Perk p) => SmartPerkValue(u, p) + TagW * SharedTags(TagWeights(u), Tags.Of(p)) + SynGain(UpIds.Of(p), u) + LineGain(UpIds.Of(p), u) + Planned(UpIds.Of(p));
 
-    public static bool MeasuredPriors = true;
     float FocusBoon(Boon b)
     {
         float sum = 0; int n = 0;
         foreach (var u in _run.Squad) if (!u.IsVip) { sum += SharedTags(TagWeights(u), Tags.Of(b)); n++; }
         // MEASURED: what each is worth as a gift at the start of a run (heat 4, 160 campaigns: RAPID DEPLOY +16 and
-        // FORTIFIED +15..19 points, SCAVENGER +9, GRENADIER +6, ADRENALINE +5, EXECUTIONERS +4). SIGHTLINE_BOTPRIOR=0: the older guess.
-        float prior = MeasuredPriors ? b switch
+        // FORTIFIED +15..19 points, SCAVENGER +9, GRENADIER +6, ADRENALINE +5, EXECUTIONERS +4).
+        float prior = b switch
         {
             Boon.Fortified or Boon.RapidDeploy => 12f, Boon.Scavenger => 8f, Boon.Grenadier or Boon.Adrenaline => 6f,
             Boon.Marksmen or Boon.Venom or Boon.Executioners => 5f, Boon.FieldDrills or Boon.Terror or Boon.Pyromaniacs => 3f, _ => 4f,
-        } : b switch
-        {
-            Boon.Adrenaline or Boon.RapidDeploy => 8f, Boon.Fortified => 7f, Boon.Scavenger or Boon.Executioners => 6f,
-            Boon.Marksmen or Boon.Venom or Boon.Grenadier => 5f, Boon.FieldDrills or Boon.Terror => 3f, _ => 4f,
         };
         return prior + TagW * (n == 0 ? 0 : sum / n) + SynGain(UpIds.Of(b), null) + LineGain(UpIds.Of(b), null) + Planned(UpIds.Of(b));
     }
@@ -175,12 +170,11 @@ public partial class Game
         for (int n = 0; WoundRules && n < 6 && BotPatient(0) is { Wound: > 0 }; n++) BotBuy(0);      // who goes comes before what they carry, for every kind of build
         for (int guard = 0; guard < 40; guard++)
         {
-            var buyable = offer.Where(i => CanBuy(i) && (!Gear.Slots || BotWants(i))).ToList();
+            var buyable = offer.Where(i => CanBuy(i) && BotWants(i)).ToList();
             int k = BuildPick(buyable.Count, "shop", i =>
             {
                 int item = buyable[i]; float v = ShopValue(item);
                 if (GearOf(item) is var id && id != UpId.None) return BotRecipient(id).gain;
-                if (IsModItem(item)) v += TagW * SharedTags(TagWeights(ShopTarget(item)), Tags.Of(ModForItem(item)));
                 return v;
             });
             if (k < 0)

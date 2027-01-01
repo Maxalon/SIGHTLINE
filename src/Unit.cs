@@ -12,6 +12,7 @@ public enum WeaponKind { Rifle, Shotgun, Sniper, Lmg, Smg }
 /// Per-class signature ability (self-cast, one charge per mission).
 /// APPEND-ONLY: AbilityKind is DERIVED from Cls (never serialised), so appending Mark/Grapple
 /// is save-safe — a CORPSMAN persists as just its Cls string and re-derives its kit.
+// RunGun, Blitz, Steady and Suppress are stances no class has any more; the members stay, a save may hold the number of a later one.
 public enum AbilityKind { None, RunGun, Blitz, Steady, Suppress, Heal, Mark, Grapple, Slipstream, Pin }
 
 /// Utility-item slot (3.4): a second throwable beyond grenades, assigned by class.
@@ -295,9 +296,9 @@ public class Unit
     // Mission.Build / Game.SetupMission. Old saves load unchanged (no DTO field).
     public int AbilityCd;
     public bool AbilityReady => AbilityCd <= 0;
-    public bool RunGun;         // assault: next shot costs 1 action, doesn't end the turn
-    public bool Blitz;          // ranger: next move costs one action less
-    public bool Steady;         // sharpshooter: next shot gets +aim/+crit
+    public bool RunGun;         // these three are cut stances (RUN & GUN the verb is OneShot): always false, kept because a mission save holds them by name
+    public bool Blitz;
+    public bool Steady;
     public int  Suppress;       // gunner debuff currently ON this unit (aim penalty)
     public bool Marked;         // sharpshooter MARK: this FOE is designated -> whole squad +aim/+crit vs it
                                 // (per-mission, set on an enemy by DoAbility(Mark), cleared at the marker's next turn)
@@ -459,10 +460,6 @@ public class Unit
     public bool HasSignature => !Run.RankTrack || Rank >= Run.SignatureRank || Team != Team.Player;
     public string AbilityName => AbilityKindFor(Cls) switch
     {
-        AbilityKind.RunGun  => "RUN&GUN",
-        AbilityKind.Blitz   => "BLITZ",
-        AbilityKind.Steady  => "STEADY",
-        AbilityKind.Suppress=> "SUPPRESS",
         AbilityKind.Heal    => "PATCH",
         AbilityKind.Mark    => "MARK",
         AbilityKind.Grapple => "GRAPPLE",
@@ -472,15 +469,9 @@ public class Unit
     };
     public string AbilityDesc => AbilityKindFor(Cls) switch
     {
-        AbilityKind.RunGun   => "Next shot costs 1 action (won't end your turn)",
-        AbilityKind.Blitz    => "Next move costs one action less",
-        AbilityKind.Steady   => "Next shot: +25 aim, +20 crit",
-        AbilityKind.Suppress => "Pin the nearest foe: -30 aim + overwatch it",
         AbilityKind.Heal     => $"Mends a squadmate {(Upgrades.Sum(this, Stat.PatchReach) is > 0 and var more ? $"within {1 + more} tiles" : "beside you")}, +{PatchHeal + Upgrades.Sum(this, Stat.PatchHeal)} HP: again for the worst hurt, or click one. Gets a DOWNED one back up",
         AbilityKind.Mark     => "Designate a foe: whole squad gets +aim/+crit vs it this round. Breaks concealment and wakes its group",
-        AbilityKind.Grapple  => Game.VerbMerge
-            ? "Haul a foe 2 tiles off one tile toward you, or shove one beside you a tile back. Breaks its overwatch and hunker; if it cannot move it takes a slam"
-            : "Yank a nearby foe 1 tile toward you, out of its cover",
+        AbilityKind.Grapple  => "Haul a foe 2 tiles off one tile toward you, or shove one beside you a tile back. Breaks its overwatch and hunker; if it cannot move it takes a slam",
         AbilityKind.Slipstream => "Silent reposition: a 1-action move that draws no overwatch (PATHFINDER: free)",
         AbilityKind.Pin      => "Suppressing fire: pin a foe + its neighbours - they take -aim and can't dash next turn",
         _ => "",
@@ -504,11 +495,6 @@ public class Unit
         AbilityKind.Mark       => 2,   // squad-wide focus-fire amp — strong but already action-costed
         AbilityKind.Pin        => 2,   // AoE area-denial; also ENDS the turn, so naturally rate-limited
         AbilityKind.Grapple    => 2,   // single-foe reposition; shares ShovedThisTurn budget too
-        // legacy stances (only reachable if a class is ever re-pointed at them):
-        AbilityKind.Steady     => 2,
-        AbilityKind.Suppress   => 2,
-        AbilityKind.RunGun     => 1,
-        AbilityKind.Blitz      => 1,
         _ => 0,
     };
 
@@ -525,7 +511,6 @@ public class Unit
     /// What a slot holds. The second opens at rank 2, issued with the class's own.
     public ItemKind UtilityIn(int slot)
     {
-        if (!Gear.Slots) return slot == 0 ? ItemKind.Frag : ItemKindFor(Cls);
         if (UtilGear[slot] != UpId.None) return Gear.ItemOf(UtilGear[slot]);
         return slot == 0 ? ItemKind.Frag : Rank >= Gear.UtilRank ? ItemKindFor(Cls) : ItemKind.None;
     }
@@ -541,7 +526,6 @@ public class Unit
         ItemKind.Incendiary => "INCENDIARY",
         _ => "ITEM",
     };
-    public string ItemDesc => ItemDescOf(Item);
     public static string ItemDescOf(ItemKind k) => k switch
     {
         ItemKind.Smoke     => "Lob a smoke cloud: blocks line of sight + overwatch through it for a few turns",
@@ -585,13 +569,13 @@ public class Unit
     // FIELD CRAFT (W1): two universal positioning verbs, each Combat.FieldCraftLimit(u) times per
     // soldier per turn (reset in BeginTurn; base limit 1, the FIELD DRILLS boon raises it to 2 —
     // W10 converted these from once-per-turn bools to per-turn COUNTERS because a flag skip cannot
-    // express "twice"). DRAG pulls an adjacent ally one tile toward the dragger; VAULT leaps the
+    // express "twice"). (DragsThisTurn is the cut DRAG's: unused, kept because a mission save holds it.) VAULT leaps the
     // soldier over an adjacent cover tile to the floor on its far side. Per-turn state, never persisted.
     public int DragsThisTurn;
     public int VaultsThisTurn;
-    // FUL-6 FIELD DRILLS rework: the boon's effect is now "a DRAG or VAULT drills the soldier
-    // forward — +1 tile of movement for the rest of that turn". Granted at the IssueDrag/
-    // IssueVault sites (once per soldier per turn), read in MoveBudget as +2 half-steps.
+    // FUL-6 FIELD DRILLS rework: the boon's effect is now "a VAULT drills the soldier
+    // forward — +1 tile of movement for the rest of that turn". Granted at the
+    // IssueVault site (once per soldier per turn), read in MoveBudget as +2 half-steps.
     // Per-turn combat state, reset in BeginTurn, never persisted (ToUnitDto whitelist).
     public bool DrilledThisTurn;
     // W10 BIPOD: has this unit entered ANY tile this turn (walk/dash/vault/drag/shove/grapple all
@@ -673,7 +657,7 @@ public class Unit
     public int ChargeX, ChargeY;     // center tile of the charged 3x3 danger zone
 
     // meta / campaign progression (persists across missions)
-    public int Kills;           // the record; it ranks nobody unless SIGHTLINE_XP=kills
+    public int Kills;           // the record; it ranks nobody
     public int Xp;              // what ranks are earned with (src/Game.Xp.cs)
     public int[] XpLast;        // where the last mission's XP came from, by Xp.Source; null = nothing yet
     public int Missions;        // missions fought and survived (telemetry; not saved)
@@ -869,9 +853,6 @@ public class Unit
         ThrewThisTurn = RestockedThisTurn = false;
         FiredThisTurn = false;     // TEMPO: one offensive shot per turn (reset each turn)
         MovedAfterFire = false;    // HORIZON: exposed-by-fire flag is per-turn
-        RunGun = false;            // ability stances don't carry between turns
-        Blitz = false;
-        Steady = false;
         Slipstreaming = false;     // ranger SLIPSTREAM is a one-move stance (consumed on use)
         KillsThisTurn = 0;         // multi-kill feat is per-turn
         FiredFromConcealment = false; // ambush bonus is for one shot only (4.4)
@@ -891,7 +872,7 @@ public static class PerkDef
     // already-saved soldier that owns one still loads and reads correctly.
     // (Derived: the talent rows that are not Retired, in table order. The draw order depends on it.)
     public static readonly Perk[] All = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(
-        System.Linq.Enumerable.Where(Upgrades.All, u => u.Kind == UpKind.Talent && !u.Retired && (Game.VerbMerge || u.Id != UpId.Brace)), u => (Perk)((int)u.Id - UpIds.PerkBase)));
+        System.Linq.Enumerable.Where(Upgrades.All, u => u.Kind == UpKind.Talent && !u.Retired), u => (Perk)((int)u.Id - UpIds.PerkBase)));
 
     /// P26: is this perk still OFFERED, i.e. can a soldier ever acquire it? DERIVED from All rather
     /// than written down a second time — the retired crit cluster (Deadeye / Opportunist /
@@ -940,8 +921,6 @@ public static class SpecDef
 
     public static string Desc(Spec s) => Upgrades.Of(UpIds.Of(s))?.Text ?? "";
 
-    /// A one-line evocative fantasy blurb for the chooser card (flavour above the mechanical Desc).
-    public static string Fantasy(Spec s) => Upgrades.Of(UpIds.Of(s))?.Flavour ?? "";
 }
 
 /// Names + descriptions + tuning + cost for persistent weapon upgrades (the Intel reward

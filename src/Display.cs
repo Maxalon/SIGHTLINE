@@ -378,12 +378,6 @@ void main() {
         Save();
     }
 
-    public static void TogglePostFX()
-    {
-        PostFX = !PostFX;
-        Save();
-    }
-
     // ---- W5 ON-RAMP: comfort controls (animation pacing + UI text size) ------------------
     // ANIMATION SPEED. A roguelike campaign replays the same ~0.5 s telegraph beat hundreds of
     // times; a playback multiplier is the single most-asked-for comfort control in the genre.
@@ -437,7 +431,6 @@ void main() {
     // the on-disk migration bridge in BOTH directions: Load folds an old profile's true into bit 0,
     // and Save keeps writing it from bit 0 so a downgrade doesn't re-show a tip the player has read.
     public static bool BraceTipSeen;
-    public static void MarkBraceTipSeen() { MarkTipSeen(0); }
 
     // ── PROGRAM RESONANCE T1 — just-in-time field tips ──────────────────────────────────────
     // One bit per tip in Game.FieldTips (index == bit). A bitmask rather than a bool-per-tip so

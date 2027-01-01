@@ -1290,7 +1290,7 @@ comparison against the old ladder.
 Big boards (mission 3 on) have ground on four levels: hills and terraces in the open, and buildings with
 a walkable roof. No walkable space lies under another; that is the storeys half. The goal: height is worth
 fighting for, costs something to take, exposes who takes it, and reads at a glance. Code: `src/Levels.cs`
-(rules), `src/Mission.Levels.cs` (content), `SIGHTLINE_HEIGHT=0` (the old board). One line each:
+(rules), `src/Mission.Levels.cs` (content). One line each:
 
 | rule | what the player is told | why this and not something else |
 |---|---|---|
@@ -1805,7 +1805,7 @@ about one finale in five; the same bot with one soldier posted wins about nine i
   A finale that only threatens the squad has to threaten it for longer, and longer was the thing not wanted. So it threatens the goal.
 - **Why not a hostile who walks to the relay.** It is one more body to kill on the way, which is what the squad does anyway, and whether it
   gets there depends on the map. The burning relay cannot be prevented, only answered.
-- **It cannot stall.** The count never stops or rises, so stage 2 is at most five rounds.
+- **It cannot stall.** The count never stops or rises, so stage 2 is at most five rounds (eight on RECRUIT, two more on a roof).
 - **An escape is a lost mission, not a wipe.** If the run's one second try is unspent, the finale starts again with everybody who stands and everybody who sat out,
   patched up by the usual debrief: wounds stay, HP come back by half, no pay, no experience. The bleeding are left behind, recruits take empty seats. Sending recruits
   instead, as after a wipe, deleted a living squad of veterans; the greedy bot won 3 such tries of 132, with its own squad kept 49. The next escape ends the run, and the briefing says so.

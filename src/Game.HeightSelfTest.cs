@@ -8,7 +8,7 @@ public partial class Game
 {
     /// SIGHTLINE_HEIGHTTEST — the rules of src/Levels.cs one by one on a drawn board, then real boards of every
     /// size: there is high ground, two ways up every piece of it, and everything the mission needs can be walked
-    /// to and walked away from. Red with SIGHTLINE_HEIGHT=0.
+    /// to and walked away from.
     public static string HeightSelfTest(int seeds = 12)
     {
         var fails = new List<string>();
@@ -16,7 +16,6 @@ public partial class Game
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve; string note = "";
         try
         {
-            if (!Heights.Enabled) Fail("the lever is off");
             HeightRules(Fail);
             BoardCurve = true;
             int boards = 0, roofs = 0, mainRoofs = 0, upObj = 0, taskBoards = 0, guards = 0, oneWay = 0, pieces = 0, flat0 = Mission.LevelsFlattened; var sizes = new HashSet<(int, int)>();
@@ -190,7 +189,7 @@ public partial class Game
         gm.Phase = Phase.PlayerTurn; gm.Selected = me; gm._anims.Clear();
         void Put(Unit u, int x, int y, int h) { (u.X, u.Y) = (x, y); gm.Grid.Height[x, y] = h; u.SyncPos(); }
         Put(me, 6, 5, 1); Put(foe, 7, 5, 0);
-        Is(gm.GrappleTargetOk(me, foe) == VerbMerge, "a shove at somebody a step below is refused");
+        Is(gm.GrappleTargetOk(me, foe), "a shove at somebody a step below is refused");
         Put(foe, 8, 5, 0); Is(!gm.GrappleTargetOk(me, foe), "a grapple pulled somebody up");
         Put(me, 6, 5, 0); Put(foe, 8, 5, 1); Is(gm.GrappleTargetOk(me, foe), "a grapple does not pull down one level");
         Put(foe, 8, 5, 2); Is(!gm.GrappleTargetOk(me, foe), "a grapple reached two levels up");

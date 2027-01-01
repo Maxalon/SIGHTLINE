@@ -690,7 +690,7 @@ public partial class Game
             if (!string.IsNullOrEmpty(asm) && System.IO.Path.GetFileNameWithoutExtension(exe) == "dotnet")
                 psi.ArgumentList.Add(asm);
             // The child INHERITS this process's environment on purpose — every measurement dial
-            // (MODEDEPTH / OPENERTRIM / PODUNIFORM / BIOMEMECH / ...) must apply to both or the two
+            // (OPENERTRIM / PODUNIFORM / BIOMEMECH / ...) must apply to both or the two
             // processes are not the same game and the comparison is meaningless. Program's
             // DAILYSIGPROBE branch is the FIRST hook branch it reaches, so an inherited
             // SIGHTLINE_MODETEST cannot make the child re-run this suite.

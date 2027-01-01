@@ -132,9 +132,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static Rectangle[] ShopBtns = new Rectangle[Game.ShopName.Length + 4];
     public static Rectangle ShopProceed;
     public static Rectangle[] EventBtns = new Rectangle[3];   // W4: FIELD EVENT choice buttons
-    // ARMORY sub-screen (re-arm a soldier): a toggle button + per-soldier rows + per-weapon rows.
+    // ARMORY sub-screen (re-arm a soldier): a toggle button + per-weapon rows.
     public static Rectangle ArmoryToggle, LoadoutBtn;
-    public static System.Collections.Generic.List<Rectangle> ArmorySoldierBtns = new();
     public static System.Collections.Generic.List<Rectangle> ArmoryWeaponBtns = new();
     // bench mechanic (S3-A): toggled in the barracks debrief for wounded soldiers
     public static System.Collections.Generic.List<(Unit unit, Rectangle rect)> BenchBtns = new();
@@ -251,20 +250,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             foreach (var k in stale) _animSeen.Remove(k);
         }
         _animTouched.Clear();
-    }
-
-    /// Translate a panel rect upward-into-place by `slidePx` as t goes 0->1 (ease-out).
-    static Rectangle SlideIn(Rectangle r, float t, float slidePx = 18f)
-    {
-        float dy = (1f - Util.EaseOutQuad(t)) * slidePx;
-        return new Rectangle(r.X, r.Y + dy, r.Width, r.Height);
-    }
-
-    /// Scale a rect about its centre by `s` (1 = identity) — used for a subtle pop.
-    static Rectangle ScaleAbout(Rectangle r, float s)
-    {
-        float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f;
-        return new Rectangle(cx - r.Width * s / 2f, cy - r.Height * s / 2f, r.Width * s, r.Height * s);
     }
 
     // W5: TRUE when DrawBackdropLayer paints an OPAQUE full-screen ground for this phase. Those
@@ -1223,7 +1208,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             DrawHoverCard(Sightline.Heat.Label(g.HeatLevel),
                 cardRecruit
                     ? $"The on-ramp rung, below standard — {string.Join(".  ", mods)}.  Same objectives and roster; no intel bonus, and a win here does not raise the heat ceiling."
-                    : (g.DailyMode && Sightline.Heat.OwnCards ? "Set by the day — " : "Self-chosen difficulty — ") + $"{string.Join(".  ", mods)}." + (g.Mode == GameMode.Campaign || !Sightline.Heat.OwnCards ? $"  Pays +{Sightline.Heat.IntelBonus(g.HeatLevel)} intel per mission." : ""),
+                    : (g.DailyMode ? "Set by the day — " : "Self-chosen difficulty — ") + $"{string.Join(".  ", mods)}." + (g.Mode == GameMode.Campaign ? $"  Pays +{Sightline.Heat.IntelBonus(g.HeatLevel)} intel per mission." : ""),
                 _heatRect.X, _heatRect.Y + _heatRect.Height + 6, cardRecruit ? Pal.Good : Pal.Foe);
             return;
         }
@@ -1585,17 +1570,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("verb2",     "SECOND ABILITY", "7"),
         ("capstone",  "CAPSTONE",   "8"),
         ("hack",      "USE: HACK / PLANT / GRAB", "H"),
-        ("stabilize", Game.Carry ? "TEND" : "STABILIZE", "E"),
+        ("stabilize", "TEND", "E"),
         ("board",     "BOARD",      "J"),
         ("callevac",  "CALL EVAC",  "Z"),
-        // cut; a restore flag brings each back (Game.VerbCut)
-        ("shove",     "SHOVE",      "8"),
-        ("drag",      "DRAG",       "7"),
+        // cut; its restore flag brings it back (Game.VerbCut)
         ("vault",     "VAULT",      "9"),
-        ("focusow",   "FOCUS",      "F"),
-        ("brace",     "BRACE",      "B"),
-        ("beacon",    "BEACON",     "G"),
-        ("extract",   "EXTRACT",    "X"),
     };
     public static (string Id, string Label, string Key)[] VerbTable => Array.FindAll(AllVerbs, v => !Game.VerbCut(v.Id));
 
@@ -1783,7 +1762,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Pocket(0, "grenade", "4"),
             ("reload", "RELOAD", "R", can && u.Ammo < u.Weapon.Clip, false),
             ab == AbilityKind.None ? default : ("ability", u.AbilityName, "5",
-                interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
+                interactive && g.CanAbility(u), u.Slipstreaming || g.Arming?.Slot == "ability"),
             Pocket(1, "item", "6"),
             Taught(u?.Verb2 ?? UpId.None, "verb2", "7"),
             Taught(u?.Capstone ?? UpId.None, "capstone", "8"),
@@ -1825,20 +1804,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 x += w + gapX;
             }
             // STABILIZE shows, dark, from the moment somebody is down: that there is an answer is news.
-            if (Game.Carry)
-                Offer(true, u?.Carrying != null || g.Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null), "stabilize", u?.Carrying != null ? "SET DOWN" : "TEND", "SET DOWN", "E", Pal.Good,
-                    interactive && (g.CanSetDown(u) || g.TendTarget(u) != null));
-            else Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
+            Offer(true, u?.Carrying != null || g.Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null), "stabilize", u?.Carrying != null ? "SET DOWN" : "TEND", "SET DOWN", "E", Pal.Good,
+                interactive && (g.CanSetDown(u) || g.TendTarget(u) != null));
             Offer(g.HasHackAction, interactive && (g.CanHack(u) || g.WorkAtHand), "hack", g.RelayStage || g.RelayLit ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold, interactive && g.CanHack(u));
             int leaves = g.ExtractionLive ? g.LeftIfCalled.Count() : 0;      // whom the call leaves to die
             Offer(g.ExtractionLive, interactive && g.CanBoard(u), "board", "BOARD", null, "J", Pal.Good);
             Offer(g.ExtractionLive, interactive && g.CanCallEvac, "callevac", leaves > 0 ? g.CallArmed ? $"SURE? {leaves} DIE{(leaves == 1 ? "S" : "")}" : $"CALL EVAC, {leaves} DIE{(leaves == 1 ? "S" : "")}" : "CALL EVAC", "CALL EVAC, 9 DIE", "Z", leaves > 0 ? Pal.Foe : Pal.Good);
             // what a restore flag brings back
-            void Old(string id, string label, string key, bool now) => Offer(!Game.VerbCut(id), interactive && now, id, label, null, key, Pal.Friend);
-            Old("extract", "EXTRACT", "X", g.HasExtractAction && g.CanExtract(u));
-            Old("beacon", "BEACON", "G", g.HasBeaconAction && !g.BeaconPlanted && g.CanBeacon(u));
-            Old("focusow", "FOCUS", "F", watch); Old("brace", "BRACE", "B", watch);
-            Old("shove", "SHOVE", "8", g.CanShove(u)); Old("drag", "DRAG", "7", g.CanDrag(u)); Old("vault", "VAULT", "9", g.CanVault(u));
+            Offer(!Game.VerbCut("vault"), interactive && g.CanVault(u), "vault", "VAULT", null, "9", Pal.Friend);
             // The way out of the staged onboarding bar is always there while the staging is.
             Offer(g.VerbStagingActive || g.OnboardingActive && g.ShowAllVerbs, true, "showall", g.ShowAllVerbs ? "ALL VERBS" : "SHOW ALL", "ALL VERBS", "V", Pal.PanelBd);
         }
@@ -2107,30 +2080,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawCircleV(new Vector2(cx, cy), r2, c);
                 break;
             }
-            case "focusow":
-            {
-                // The kill lane: a narrow wedge opening from the eye
-                var o = new Vector2(cx - 7f, cy); Vector2 e0 = new(cx + 6f, cy - 6f), e1 = new(cx + 6f, cy + 6f);
-                Raylib.DrawLineEx(o, e0, 1.8f, c); Raylib.DrawLineEx(o, e1, 1.8f, c);
-                Raylib.DrawLineEx(new Vector2(cx + 1f, cy), new Vector2(cx + 6f, cy), 1.8f, c);
-                break;
-            }
-            case "brace":
-            {
-                // Interrupt glyph: two facing brackets clamping a centre bar (a "hold/stagger" cue).
-                float hw = 6f, hh = 6f;
-                // left bracket [
-                Raylib.DrawLineEx(new Vector2(cx - hw, cy - hh), new Vector2(cx - hw, cy + hh), 1.8f, c);
-                Raylib.DrawLineEx(new Vector2(cx - hw, cy - hh), new Vector2(cx - hw + 3f, cy - hh), 1.6f, c);
-                Raylib.DrawLineEx(new Vector2(cx - hw, cy + hh), new Vector2(cx - hw + 3f, cy + hh), 1.6f, c);
-                // right bracket ]
-                Raylib.DrawLineEx(new Vector2(cx + hw, cy - hh), new Vector2(cx + hw, cy + hh), 1.8f, c);
-                Raylib.DrawLineEx(new Vector2(cx + hw, cy - hh), new Vector2(cx + hw - 3f, cy - hh), 1.6f, c);
-                Raylib.DrawLineEx(new Vector2(cx + hw, cy + hh), new Vector2(cx + hw - 3f, cy + hh), 1.6f, c);
-                // centre bar being clamped
-                Raylib.DrawLineEx(new Vector2(cx - 2.5f, cy), new Vector2(cx + 2.5f, cy), 2.2f, c);
-                break;
-            }
             case "breach":       // a wall with a hole blown in it
                 L(-7, -6, -2, -6); L(3, -6, 7, -6); L(-7, 6, -3, 6); L(2, 6, 7, 6); L(-7, -6, -7, 6); L(7, -6, 7, 6);
                 L(-3, 0, 3, 0); L(0, -3, 0, 3); L(-2, -2, 2, 2); L(-2, 2, 2, -2);
@@ -2256,28 +2205,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 break;
             }
             case "board":
-            case "extract":
             {
-                // Up-arrow lifting into a landing-zone bracket (haul aboard; B1 BOARD shares it)
+                // Up-arrow lifting into a landing-zone bracket
                 Raylib.DrawLineEx(new Vector2(cx, cy + 6f), new Vector2(cx, cy - 5f), 1.8f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 5f), new Vector2(cx - 3.5f, cy - 1f), 1.8f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 5f), new Vector2(cx + 3.5f, cy - 1f), 1.8f, c);
                 // LZ bracket under the arrow
                 Raylib.DrawLineEx(new Vector2(cx - 6f, cy + 6f), new Vector2(cx + 6f, cy + 6f), 1.6f, c);
-                break;
-            }
-            case "beacon":
-            {
-                // A beacon mast with two broadcast arcs (a forward extraction signal being raised).
-                Raylib.DrawLineEx(new Vector2(cx, cy + 6f), new Vector2(cx, cy - 3f), 1.8f, c);   // the mast
-                Raylib.DrawCircleV(new Vector2(cx, cy - 4f), 1.6f, c);                            // the emitter
-                Raylib.DrawLineEx(new Vector2(cx - 6f, cy + 6f), new Vector2(cx + 6f, cy + 6f), 1.6f, c); // base
-                // two rising signal arcs off the emitter (left + right)
-                foreach (int s in new[] { -1, 1 })
-                {
-                    Raylib.DrawLineEx(new Vector2(cx + s * 2f, cy - 6f), new Vector2(cx + s * 4f, cy - 8f), 1.3f, c);
-                    Raylib.DrawLineEx(new Vector2(cx + s * 4f, cy - 3f), new Vector2(cx + s * 6f, cy - 5f), 1.3f, c);
-                }
                 break;
             }
             case "ability":
@@ -2305,29 +2239,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawLineEx(new Vector2(cx - w2 + 1f, cy - h2 + 3f), new Vector2(cx - w2 + 1f, cy - h2), 1.5f, c);
                 Raylib.DrawLineEx(new Vector2(cx + w2 - 1f, cy - h2 + 3f), new Vector2(cx + w2 - 1f, cy - h2), 1.5f, c);
                 Raylib.DrawLineEx(new Vector2(cx - w2 + 1f, cy - h2), new Vector2(cx + w2 - 1f, cy - h2), 1.5f, c);
-                break;
-            }
-            case "shove":
-            {
-                // A vertical "hand/plate" bar shoving a box to the right (forced movement).
-                Raylib.DrawLineEx(new Vector2(cx - 6f, cy - 6f), new Vector2(cx - 6f, cy + 6f), 2f, c);   // the pushing plate
-                var box = new Rectangle(cx - 3f, cy - 4f, 5f, 8f);                                        // the shoved block
-                Raylib.DrawRectangleLinesEx(box, 1.3f, c);
-                // motion arrow off the box's right edge
-                Raylib.DrawLineEx(new Vector2(cx + 3f, cy), new Vector2(cx + 8f, cy), 1.7f, c);
-                Raylib.DrawLineEx(new Vector2(cx + 5f, cy - 3f), new Vector2(cx + 8f, cy), 1.7f, c);
-                Raylib.DrawLineEx(new Vector2(cx + 5f, cy + 3f), new Vector2(cx + 8f, cy), 1.7f, c);
-                break;
-            }
-            case "drag":
-            {
-                // A box being pulled toward a hook on the left (arrow points back toward the dragger).
-                var box = new Rectangle(cx + 1f, cy - 4f, 7f, 8f);                                          // the ally being pulled
-                Raylib.DrawRectangleLinesEx(box, 1.3f, c);
-                // a tug line + leftward arrow toward the dragger
-                Raylib.DrawLineEx(new Vector2(cx + 1f, cy), new Vector2(cx - 8f, cy), 1.7f, c);
-                Raylib.DrawLineEx(new Vector2(cx - 8f, cy), new Vector2(cx - 5f, cy - 3f), 1.7f, c);
-                Raylib.DrawLineEx(new Vector2(cx - 8f, cy), new Vector2(cx - 5f, cy + 3f), 1.7f, c);
                 break;
             }
             case "stabilize":
@@ -2484,20 +2395,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "grenade" or "item" when Pocketed(g, id) is var k && k != ItemKind.None && k != ItemKind.Frag:
                 return Unit.ItemDescOf(k) + ". " + (Game.IsAttack(k) ? "1 action; it is this turn's attack." : "1 action.") + " One use a mission, more with a rig.";
             case "grenade" or "item" when id == "grenade" || Pocketed(g, id) == ItemKind.Frag: return $"Throw a frag: always hits, a 3x3 blast on both teams; it breaks low cover and sets off barrels. As loud as a shot: patrols near it come to look, and a hidden squad is seen. One a mission. "
-                + (Game.ThrowIsAction ? "1 action; it is this turn's attack, so shoot OR throw - then move." : "Ends the turn.");
-            case "shove": return "Shove an adjacent enemy 1 tile back (breaks its overwatch + exposes it). Blocked = collision damage. 1 action, won't end your turn, once/turn.";
-            case "stabilize" when Game.Carry:
+                + "1 action; it is this turn's attack, so shoot OR throw - then move.";
+            case "stabilize":
                 return g?.Selected?.Carrying != null
                     ? "Set them down on the marked tile beside you. Free. They stay stable. BOARD takes you both out."
                     : "Pick up a DOWNED squadmate beside you. The bleeding stops and nothing can hurt them while you carry them - but you move at half speed and cannot attack. 1 action. [E] again sets them down.";
-            case "stabilize": return "Stop an adjacent DOWNED soldier's bleed-out - the timer freezes and they hold on (still down: drag them, or win the field and they recover). A corpsman's PATCH gets them back up. 1 action, won't end your turn.";
-            case "drag": return "Pull an adjacent ally 1 tile toward you (saves wounded, carries the downed, speeds the march to evac). 1 action, won't end your turn, once/turn.";
             case "vault": return "Leap an adjacent cover tile to the open floor beyond it - cross an impassable screen to flank or escape. 1 action, won't end your turn, once/turn.";
-            case "overwatch": return Game.VerbMerge
-                ? $"Fire at the first foe that moves in this soldier's own sight and range, on their turn, unless the chance is under {Combat.ReactFloor}%. Works while concealed; the shot gives the squad away. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn."
-                : "Watch: fire a reaction shot at the first foe that moves in sight.";
-            case "focusow": return "Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone.";
-            case "brace": return "Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill.";
+            case "overwatch": return $"Fire at the first foe that moves in this soldier's own sight and range, on their turn, unless the chance is under {Combat.ReactFloor}%. Works while concealed; the shot gives the squad away. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn.";
             case "hunker" when g?.Selected is { IsVip: true } && Game.LeashSafe && !g.CaptiveLocked: return "Keep down: harder to hit, no crits, and they wait here until the squad has moved on.";
             case "hunker": return "Hunker down for extra cover defense; you can't be crit. Ends their turn, so press it twice.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
@@ -2507,11 +2411,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.ChargesAsked} set).{g.ChargeHint} Costs 1 action."
                 : g.HasLoot ? (g.Selected == g.Carrier ? "Hand the drive to a soldier beside you." : "Pick up the drive. A carrier who goes down drops it.") + " Costs 1 action."
                 : $"Work the terminal from beside it ({g.HackProgress}/{Game.HackRequired} done, one a turn for the whole squad). Costs 1 action.";
-            case "beacon": return g == null ? "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn."
-                : g.Objective == Objective.Escort
-                ? "Deploy a forward evac beacon for the VIP: opens a 3x3 extraction zone right here (in addition to the far corner). ESCORT: needs the FAR THIRD of the map and a COLD LZ (no living enemy within 3 tiles - dormant counts). One per mission. Costs 1 action, won't end your turn."
-                : "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn.";
-            case "extract": return "Haul an adjacent ally / asset aboard - pulls them into the extraction zone. Costs 1 action.";
             case "board" when g != null && g.BoardStrands(g.Selected):
                 return g.Objective == Objective.Steal
                     ? "The last soldier on the ground can't board while the drive is still out there. Grab it first."
@@ -2557,11 +2456,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// argument, no other panel drawing over the capture, so every string the test reads is
     /// unambiguously the tooltip's own. Test-only; nothing in normal play calls it.
     public static void DebugDrawTooltip(Game g) => DrawTooltip(g);
-    /// C3 (SIGHTLINE_CLASSTEST): paint the REAL campaign map into a caller-chosen region, so the
-    /// test reads what the fork DRAWS — node labels, class marks, the class key and the hover
-    /// tooltip — rather than re-deriving what it ought to say. Publishes NodeBtns as a side effect,
-    /// which is what lets the test park the cursor on a real node and re-draw for the tooltip.
-    public static void DebugDrawCampaignMap(Run run, Rectangle region) => DrawCampaignMap(run, region);
 
     /// Where a `w` x `h` card about a shot goes: beside the target, on whichever side covers neither
     /// the target, the shooter, the line between them nor anyone else worth looking at. It follows the
@@ -3847,7 +3741,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // centred panel
         float pIn = PanelAnim("skPanel", 0.4f, 0.2f);
-        var heatSays = Sightline.Heat.OwnCards ? WrapText(g.SkirmishHeat == 0 ? "The designed fight, no modifiers." : Sightline.Heat.Together(g.SkirmishHeat, GameMode.Skirmish), 12, 404) : new();
+        var heatSays = WrapText(g.SkirmishHeat == 0 ? "The designed fight, no modifiers." : Sightline.Heat.Together(g.SkirmishHeat, GameMode.Skirmish), 12, 404);
         int pw = 460, ph = 350 + (heatSays.Count == 0 ? 0 : heatSays.Count * TextRow(15) + 18);   // THE MODES GET THE BESTIARY: +90 for the FACTION row
         int px = W / 2 - pw / 2, py = (int)(ty + tfs + 40);
         var panel = new Rectangle(px, py, pw, ph);
@@ -5656,7 +5550,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var squad = run.Squad;
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.85f));
 
-        int w = Xp.ByKills ? 700 : 900;
+        int w = 900;
         int rows = squad.Count;
         const int rowPitch = 44;   // tightened so a full 6-soldier roster + debrief + map fits 800px tall
         // W12 — the campaign map is SIZED TO FIT: the fixed content above it is measured, and the
@@ -5702,14 +5596,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(modLine, new Vector2(x + w / 2 - (int)Cfg.Measure(modLine, 12, 1f).X / 2, y + 86), 12, 1f, Pal.TxtDim);
         }
 
-        if (Gear.Slots)      // the bench decides who goes, so the gear can still move here
-        {
-            LoadoutBtn = new Rectangle(x + w - 148, y + 24, 118, 30);
-            bool lh = Raylib.CheckCollisionPointRec(Mouse(), LoadoutBtn);
-            Raylib.DrawRectangleRounded(LoadoutBtn, 0.3f, 6, lh ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-            Raylib.DrawRectangleLinesEx(LoadoutBtn, 1.4f, lh ? Pal.Accent : Pal.PanelBd);
-            CenterText("LOADOUT [A]", LoadoutBtn, 13, Pal.Txt);
-        }
+        LoadoutBtn = new Rectangle(x + w - 148, y + 24, 118, 30);
+        bool lh = Raylib.CheckCollisionPointRec(Mouse(), LoadoutBtn);
+        Raylib.DrawRectangleRounded(LoadoutBtn, 0.3f, 6, lh ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
+        Raylib.DrawRectangleLinesEx(LoadoutBtn, 1.4f, lh ? Pal.Accent : Pal.PanelBd);
+        CenterText("LOADOUT [A]", LoadoutBtn, 13, Pal.Txt);
 
         // DEPLOY-PICKER header: how many soldiers field next mission vs the cap (which GROWS
         // as the campaign deepens: 4 -> 5 (m3) -> 6 (m5)). Click a row's pill to deploy/bench.
@@ -6357,7 +6248,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int shopH = chrome + rowsPerCol * (ih + gap);
         // The armory sub-screen is a single shorter column, so size the card to the active view —
         // otherwise the taller shop card clips off the top/bottom of the screen.
-        bool board = Gear.Slots && g.ArmorySoldier == null;
+        bool board = g.ArmorySoldier == null;
         int armoryH = board ? LoadoutH(run) : 104 + 28 + Run.RosterMax * 52 + 64;
         // P1: the slate card widens 760 -> 808 to pay for the 24px icon gutter added to every
         // row, so the TEXT column keeps exactly the width it had (366 - 28 - 24 == 342 - 28).
@@ -6369,7 +6260,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
 
-        string title = g.ArmoryMode && Gear.Slots ? "LOADOUT" : "REQUISITION";
+        string title = g.ArmoryMode ? "LOADOUT" : "REQUISITION";
         Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 36, 1f).X / 2, y + 24), 36, 1f, Pal.Accent);
         if (run.LastFailed && run.Report.Count > 0)      // the first screen after a lost mission says so (Game.EnterBarracks puts the line on top)
         {
@@ -6385,7 +6276,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool ath = Raylib.CheckCollisionPointRec(Mouse(), ArmoryToggle);
         Raylib.DrawRectangleRounded(ArmoryToggle, 0.3f, 6, g.ArmoryMode ? Pal.Accent : (ath ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28)));
         Raylib.DrawRectangleLinesEx(ArmoryToggle, 1.4f, g.ArmoryMode ? Pal.Accent : Pal.PanelBd);
-        CenterText(g.ArmoryMode ? "< SHOP" : Gear.Slots ? "LOADOUT [A]" : "ARMORY [A]", ArmoryToggle, 13, g.ArmoryMode ? Pal.RGBA(3, 18, 26) : Pal.Txt);
+        CenterText(g.ArmoryMode ? "< SHOP" : "LOADOUT [A]", ArmoryToggle, 13, g.ArmoryMode ? Pal.RGBA(3, 18, 26) : Pal.Txt);
 
         if (g.ArmoryMode && board) { DrawLoadout(g, x, y, w, h); return; }
         if (g.ArmoryMode) { DrawArmory(g, x, y, w, h); return; }
@@ -6504,12 +6395,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static int ArmoryBlurbWidth() => ArmoryRowW() - ArmoryTextX - ArmoryPadR;
 
     /// The ARMORY sub-screen of REQUISITION: re-arm a soldier with a different weapon their class
-    /// can carry (Weapon.ArmoryOptions). Two steps: pick a soldier, then pick a weapon. A flat
+    /// can carry (Weapon.ArmoryOptions). The soldier was picked on the loadout board. A flat
     /// Intel cost; the choice persists on the soldier across the run.
     static void DrawArmory(Game g, int x, int y, int w, int h)
     {
         var run = g.RunState;
-        ArmorySoldierBtns.Clear();
         ArmoryWeaponBtns.Clear();
         var mouse = Mouse();
 
@@ -6517,62 +6407,34 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text(sub, new Vector2(x + 30, y + 92), 14, 1f, Pal.TxtDim);
 
         int iy = y + 118;
-        if (g.ArmorySoldier == null)
+        var u = g.ArmorySoldier;
+        Cfg.Text($"RE-ARM  {u.Name} ({u.Cls})", new Vector2(x + 30, iy), 14, 1f, Pal.Accent);
+        iy += 24;
+        var opts = Weapon.ArmoryOptions(u.Cls);
+        foreach (var k in opts)
         {
-            // STEP 1: choose a soldier
-            Cfg.Text("SELECT A SOLDIER", new Vector2(x + 30, iy), 13, 1f, Pal.Accent);
-            iy += 24;
-            var roster = g.ArmoryRoster;
-            foreach (var u in roster)
-            {
-                var r = new Rectangle(x + 30, iy, w - 60, 44);
-                ArmorySoldierBtns.Add(r);
-                bool hov = Raylib.CheckCollisionPointRec(mouse, r);
-                Raylib.DrawRectangleRounded(r, 0.12f, 6, hov ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-                Raylib.DrawRectangleLinesEx(r, 1.3f, hov ? Pal.Accent : Pal.PanelBd);
-                // P1: the codex's own class silhouette leads the row (borrowed, not reinvented).
-                Renderer.DrawCodexGlyph(u.Cls, new Vector2(r.X + 26, r.Y + 22), hov ? Pal.Accent : Pal.Friend, 0.95f);
-                Cfg.Text($"{u.Name}  ({u.Cls})", new Vector2((int)r.X + 46, (int)r.Y + 8), 16, 1f, Pal.Txt);
-                string cur = $"carrying: {u.Weapon?.Name}";
-                Cfg.Text(cur, new Vector2((int)r.X + 46, (int)r.Y + 27), 12, 1f, Pal.TxtDim);
-                int nopt = Weapon.ArmoryOptions(u.Cls).Length;
-                string opt = $"{nopt} option{(nopt > 1 ? "s" : "")} >";
-                Cfg.Text(opt, new Vector2((int)(r.X + r.Width - (int)Cfg.Measure(opt, 13, 1f).X - 14), (int)r.Y + 15), 13, 1f, hov ? Pal.Accent : Pal.TxtDim);
-                iy += 52;
-            }
+            var r = new Rectangle(x + 30, iy, w - 60, ArmoryRowH);
+            ArmoryWeaponBtns.Add(r);
+            bool current = u.Weapon != null && u.Weapon.Kind == k;
+            bool can = g.CanRearm(u, k);
+            bool hov = can && Raylib.CheckCollisionPointRec(mouse, r);
+            Color bg = current ? Pal.RGBA(20, 40, 30) : (hov ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
+            Raylib.DrawRectangleRounded(r, 0.1f, 6, bg);
+            Raylib.DrawRectangleLinesEx(r, 1.4f, current ? Pal.Good : (can ? (hov ? Pal.Accent : Pal.PanelBd) : Pal.RGBA(40, 46, 54)));
+            var probe = Weapon.Make(k);
+            Color wic = current ? Pal.Good : (can ? (hov ? Pal.Accent : Pal.Txt) : Pal.TxtDim);
+            DrawWeaponIcon(k, r.X + 28, r.Y + 28, wic);   // P1: the family reads before the name
+            Cfg.Text(probe.Name, new Vector2((int)r.X + ArmoryTextX, (int)r.Y + 8), ArmoryNameFs, 1f, current ? Pal.Good : (can ? Pal.Txt : Pal.TxtDim));
+            Cfg.Text(Weapon.KindBlurb(k), new Vector2((int)r.X + ArmoryTextX, (int)r.Y + ArmoryBlurbY), ArmoryBlurbFs, 1f, Pal.TxtDim);
+            // THE FIT: the right-hand tag shares the NAME's band, not the BLURB's. See ArmoryTagY.
+            string tag = current ? "EQUIPPED" : (can ? $"[ {Game.ArmoryCost} INTEL ]" : "- need intel -");
+            int tagFs = current || can ? ArmoryTagFs : ArmoryBlurbFs;
+            Color tagCol = current ? Pal.Good : (can ? Pal.Accent : Pal.Foe);
+            Cfg.Text(tag, new Vector2((int)(r.X + r.Width - (int)Cfg.Measure(tag, tagFs, 1f).X - ArmoryPadR),
+                                      (int)r.Y + ArmoryTagY), tagFs, 1f, tagCol);
+            iy += 64;
         }
-        else
-        {
-            // STEP 2: choose a weapon for the selected soldier
-            var u = g.ArmorySoldier;
-            Cfg.Text($"RE-ARM  {u.Name} ({u.Cls})", new Vector2(x + 30, iy), 14, 1f, Pal.Accent);
-            iy += 24;
-            var opts = Weapon.ArmoryOptions(u.Cls);
-            foreach (var k in opts)
-            {
-                var r = new Rectangle(x + 30, iy, w - 60, ArmoryRowH);
-                ArmoryWeaponBtns.Add(r);
-                bool current = u.Weapon != null && u.Weapon.Kind == k;
-                bool can = g.CanRearm(u, k);
-                bool hov = can && Raylib.CheckCollisionPointRec(mouse, r);
-                Color bg = current ? Pal.RGBA(20, 40, 30) : (hov ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-                Raylib.DrawRectangleRounded(r, 0.1f, 6, bg);
-                Raylib.DrawRectangleLinesEx(r, 1.4f, current ? Pal.Good : (can ? (hov ? Pal.Accent : Pal.PanelBd) : Pal.RGBA(40, 46, 54)));
-                var probe = Weapon.Make(k);
-                Color wic = current ? Pal.Good : (can ? (hov ? Pal.Accent : Pal.Txt) : Pal.TxtDim);
-                DrawWeaponIcon(k, r.X + 28, r.Y + 28, wic);   // P1: the family reads before the name
-                Cfg.Text(probe.Name, new Vector2((int)r.X + ArmoryTextX, (int)r.Y + 8), ArmoryNameFs, 1f, current ? Pal.Good : (can ? Pal.Txt : Pal.TxtDim));
-                Cfg.Text(Weapon.KindBlurb(k), new Vector2((int)r.X + ArmoryTextX, (int)r.Y + ArmoryBlurbY), ArmoryBlurbFs, 1f, Pal.TxtDim);
-                // THE FIT: the right-hand tag shares the NAME's band, not the BLURB's. See ArmoryTagY.
-                string tag = current ? "EQUIPPED" : (can ? $"[ {Game.ArmoryCost} INTEL ]" : "- need intel -");
-                int tagFs = current || can ? ArmoryTagFs : ArmoryBlurbFs;
-                Color tagCol = current ? Pal.Good : (can ? Pal.Accent : Pal.Foe);
-                Cfg.Text(tag, new Vector2((int)(r.X + r.Width - (int)Cfg.Measure(tag, tagFs, 1f).X - ArmoryPadR),
-                                          (int)r.Y + ArmoryTagY), tagFs, 1f, tagCol);
-                iy += 64;
-            }
-            Cfg.Text("[Esc] back to soldier list", new Vector2(x + 30, iy + 4), 12, 1f, Pal.TxtDim);
-        }
+        Cfg.Text("[Esc] back to soldier list", new Vector2(x + 30, iy + 4), 12, 1f, Pal.TxtDim);
 
         ShopProceed = new Rectangle(x + w / 2 - 130, y + h - 60, 260, 44);
         ProceedPlate(g);
@@ -7020,13 +6882,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string codes = $"{u.Perks.Count} perk{(u.Perks.Count == 1 ? "" : "s")}";
             // W9: 9px -> 11px floor. Budget re-fit: the left block runs from x+40 (past the W12
             // glyph) to the HP lane at x+w-400 (w=640 rows), so the codes get what remains.
-            codes = Clip(codes, 12, Math.Max(0, Xp.ByKills ? 182 - rlw : w - 516 - 56 - 10 - rlw));
+            codes = Clip(codes, 12, Math.Max(0, w - 516 - 56 - 10 - rlw));
             Cfg.Text(codes, new Vector2(x + 40 + rlw + 8, y + 24), 12, 1f, benched ? Pal.RGBA(60, 92, 70) : Pal.Good);
         }
 
         // ---- three clean stat lanes on the right (HP | KILLS | STATUS+PILL) ----
         // lane anchors are defined relative to the pill on the far right so they can't drift into it.
-        const int pillW = 76, statusW = 64; int killsW = Xp.ByKills ? 96 : 252, hpW = Xp.ByKills ? 132 : 100;
+        const int pillW = 76, statusW = 64; int killsW = 252, hpW = 100;
         int pillX   = x + w - pillW - 8;
         int statusX = pillX - statusW - 8;
         int killsX  = statusX - killsW - 8;
@@ -7045,24 +6907,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text($"{u.Hp}/{u.MaxHp} HP", new Vector2(hpX, y + 23), 12, 1f, Pal.TxtDim);
 
         // XP lane: what the mission paid and how far the next rank is, over WHERE it came from.
-        int toNext = Xp.ToNext(u);
-        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : Xp.ByKills ? $"{toNext} to rank up" : NextRankLine(u);
-        if (Xp.ByKills)
-        {
-            Cfg.Text($"{u.Kills} kills", new Vector2(killsX, y + 6), 12, 1f, benched ? Pal.TxtDim : Pal.Txt);
-            Cfg.Text(prog, new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
-        }
-        else
-        {
-            bool paid = u.XpLast != null && g.RunState?.EventMet != true;        // an event pays none: what the mission before it paid has been read
-            string got = !paid ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
-            Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, paid ? Pal.Good : Pal.Txt);
-            int progX = killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, progW = statusX - 8 - progX;
-            if (!FitsWidth(prog, 12, progW) && prog.IndexOf(" (") is > 0 and var what) prog = prog[..what];       // what the rank brings goes before the count does
-            Cfg.Text(Clip(prog, 12, progW), new Vector2(progX, y + 7), 12, 1f, Pal.Txt);
-            // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
-            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : paid ? Xp.Sources(u) : "nothing new: an event", 12, (int)((RehabPaid(g, u) ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
-        }
+        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : NextRankLine(u);
+        bool paid = u.XpLast != null && g.RunState?.EventMet != true;        // an event pays none: what the mission before it paid has been read
+        string got = !paid ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
+        Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, paid ? Pal.Good : Pal.Txt);
+        int progX = killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, progW = statusX - 8 - progX;
+        if (!FitsWidth(prog, 12, progW) && prog.IndexOf(" (") is > 0 and var what) prog = prog[..what];       // what the rank brings goes before the count does
+        Cfg.Text(Clip(prog, 12, progW), new Vector2(progX, y + 7), 12, 1f, Pal.Txt);
+        // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
+        Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : paid ? Xp.Sources(u) : "nothing new: an event", 12, (int)((RehabPaid(g, u) ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
 
         _squadRows.Add((u, new Rectangle(x, y, hpX - x - 8, 40)));
 
@@ -7084,7 +6937,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             string stTag = benched ? "BENCHED" : "DEPLOYED";
             Color stCol  = benched ? Pal.TxtDim : Pal.Good;
-            Cfg.Text(stTag, new Vector2(statusX, Xp.ByKills ? y + 14 : y + 7), 12, 1f, stCol);
+            Cfg.Text(stTag, new Vector2(statusX, y + 7), 12, 1f, stCol);
         }
 
         // DEPLOY/BENCH toggle — now on EVERY soldier (Game.ToggleBench enforces >=1 deployed and

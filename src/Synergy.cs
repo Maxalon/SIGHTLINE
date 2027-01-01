@@ -52,7 +52,7 @@ public static class Synergy
         {
             if (u.IsVip || !u.Alive || (only != null && u != only)) continue;
             foreach (var id in u.Ups) if (Upgrades.Works(id)) l.Add(new(id, u, Upgrades.Of(id).Name));
-            for (int s = 0; s < 2; s++) if (Gear.Slots && Gear.Worn(u, s == 0 ? GearSlot.UtilA : GearSlot.UtilB) is var g && g != UpId.None) l.Add(new(g, u, Upgrades.Of(g).Name));
+            for (int s = 0; s < 2; s++) if (Gear.Worn(u, s == 0 ? GearSlot.UtilA : GearSlot.UtilB) is var g && g != UpId.None) l.Add(new(g, u, Upgrades.Of(g).Name));
             if (u.Ability != AbilityKind.None) foreach (var y in All) if (y.Sig == u.Cls) l.Add(new(UpId.None, u, u.AbilityName));
         }
         foreach (var id in run.Doctrines) if (Upgrades.Works(id)) l.Add(new(id, null, Upgrades.Of(id).Name));

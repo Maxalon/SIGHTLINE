@@ -13,7 +13,7 @@ public partial class Game
     public Mission.Site MainSite => Sites.Count > 0 ? Sites[0] : null;
     public Mission.Site SiteAt(int x, int y) => Sites.FirstOrDefault(s => s.Floors.Any(f => f.Contains(x, y)));
 
-    bool RoomsLive => Mission.Rooms && Edges.Enabled && BigBoard && Mode == GameMode.Campaign;
+    bool RoomsLive => Edges.Enabled && BigBoard && Mode == GameMode.Campaign;
     bool FinaleHunt => Mode == GameMode.Campaign && _run.Mission >= Run.MaxMissions && Objective == Objective.Decapitate;
 
     /// Lay out this mission's sites and seat the objective in them. The plan that comes back says which
@@ -30,7 +30,7 @@ public partial class Game
                                   Mission.DeployFor(Mission.DeckSeed, n, envelop), FinaleHunt, _run.CheckpointUsed);
         if (Sites.Count == 0) return plan;
         Mission.PendingRooms = Sites; Mission.PendingObjective = Objective;
-        if (!Mission.RoomObjectives || plan.Valid) return plan;
+        if (plan.Valid) return plan;
         plan.Valid = true;
         plan.Terminal = null; plan.Captive = null; plan.Sabotage = new();
         plan.Evac = new(); plan.Spawns = Array.Empty<(int, int)>(); plan.Anchors = Array.Empty<(int, int)>();
@@ -124,8 +124,6 @@ public partial class Game
     }
 
     // ── garrisons (src/Mission.Garrison.cs) ──
-    /// SIGHTLINE_ASSETALARM=0: freeing the captive or lifting the drive makes no noise.
-    public static bool AssetAlarm = true;
     readonly Dictionary<int, Mission.PodJob> _jobs = new();
     readonly Dictionary<Unit, (int x, int y)> _posts = new();
     const int ReactHear = 26;

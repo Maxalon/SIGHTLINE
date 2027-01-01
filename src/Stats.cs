@@ -377,9 +377,6 @@ public static class Stats
         Bump(_boonProcs, code);
         if (_mission != null) Bump(_mission.Procs ??= new(), code);
     }
-    /// FUL-6 PODTEST read hook: current proc tally for a code (0 if never fired). Test-only read;
-    /// the balance report keeps printing from the dictionary directly.
-    public static int ProcCount(string code) => _boonProcs.GetValueOrDefault(code, 0);
 
     // ── FUL-1: ARENA FUNNEL ──────────────────────────────────────────────────────
     // Mission.Build's layout decision, split into the three exits that sum to 100% of
@@ -431,7 +428,6 @@ public static class Stats
     public static void RecordDownRevived()     { if (Enabled) _downRevived++; }
     public static void RecordDownRecovered()   { if (Enabled) _downRecovered++; }
     public static void RecordCorpsmanFielded() { if (Enabled) _corpsmanMissions++; }
-    public static int DownCount => _downs;     // DOWNTEST read hook
 
     // ── W1 TRUE INSTRUMENT: SHOT-GAP deciles ─────────────────────────────────────
     // For every ARMED soldier-turn (Game.Autopilot.CountMeaningfulChoices already gathers the
@@ -1631,25 +1627,14 @@ public static class Stats
                 aiGuns = Ai.AllGuns,
                 aiMarch = Ai.March,
                 aiFog = Sightline.Game.AiFog,
-                patrols = Sightline.Game.Patrols,
-                rooms = Sightline.Mission.Rooms,
-                roomObjectives = Sightline.Mission.RoomObjectives,
                 garrison = Sightline.Mission.Garrisons,
-                holdGround = Sightline.Game.HoldGround,
                 finaleStages = Sightline.Game.FinaleStages,
-                assetAlarm = Sightline.Game.AssetAlarm,
                 botFog = Sightline.Game.BotFogHonest,
-                xp = Sightline.Xp.ByKills ? "kills" : "objective",
                 rankTrack = Sightline.Run.RankTrack,
-                throwCost = Sightline.Game.ThrowIsAction,
-                carry = Sightline.Game.Carry,
                 traverse = Sightline.Game.Traverse,
-                verbMerge = Sightline.Game.VerbMerge,
                 upOff = string.Join(",", Sightline.Upgrades.Off),
                 botVerbs = Sightline.Game.BotVerbs,
-                botSynergy = Sightline.Game.BotSynergy,
                 lead = Synergy.Lead,
-                botPrior = Sightline.Game.MeasuredPriors,
                 synWeight = Sightline.Game.SynWeight,
                 startKit = Sightline.Game.StartKit,
                 boonEvery = Sightline.Run.BoonEvery,
@@ -1658,7 +1643,7 @@ public static class Stats
                 rowsOut = string.Join(",", Sightline.Upgrades.Out.OrderBy(i => i)),
                 armorCap = Sightline.Combat.ArmorCap,
                 late = $"{Sightline.Mission.EarlyCut}:{string.Join(",", Sightline.Mission.LateHp)}",
-                contract = Environment.GetEnvironmentVariable("SIGHTLINE_CONTRACT") ?? "", ladder = Sightline.Heat.On, metaGifts = MetaProg.Gifts, heatRow = Sightline.Heat.Row?.Desc ?? "", failForward = Sightline.Game.FailForward, wardBack = Sightline.Game.WardBack, unstick = $"{(Sightline.Game.LeashRoom ? 1 : 0)}{(Sightline.Game.HoldSearch ? 1 : 0)}{(Sightline.Game.BotUnstick ? 1 : 0)}", botWatch = Sightline.Game.BotWatch, relight = Sightline.Game.Relight ? $"{Sightline.Game.LiftRounds},{Sightline.Game.LiftBurn},{Sightline.Game.CallFrom},{Sightline.Game.LiftRecruit}" : "off", stealPursuit = Sightline.Game.StealPursuit, escapeKeeps = Sightline.Game.EscapeKeeps, contracts = $"{ContractDef.IronRecruits},{ContractDef.SpearMen}",
+                contract = Environment.GetEnvironmentVariable("SIGHTLINE_CONTRACT") ?? "", ladder = Sightline.Heat.On, heatRow = Sightline.Heat.Row?.Desc ?? "", failForward = Sightline.Game.FailForward, wardBack = Sightline.Game.WardBack, unstick = $"{(Sightline.Game.LeashRoom ? 1 : 0)}{(Sightline.Game.HoldSearch ? 1 : 0)}{(Sightline.Game.BotUnstick ? 1 : 0)}", botWatch = Sightline.Game.BotWatch, relight = Sightline.Game.Relight ? $"{Sightline.Game.LiftRounds},{Sightline.Game.LiftBurn},{Sightline.Game.CallFrom},{Sightline.Game.LiftRecruit}" : "off", stealPursuit = Sightline.Game.StealPursuit, contracts = $"{ContractDef.IronRecruits},{ContractDef.SpearMen}",
                 botPlan = Sightline.Game.PlanLine != Tag.None ? "LINE:" + Specialist.Name(Sightline.Game.PlanLine) : string.Join(",", Sightline.Game.Plan),
                 botRandom = string.Join(",", Sightline.Game.ByDice),
                 botTagWeight = Sightline.Game.TagWeight,

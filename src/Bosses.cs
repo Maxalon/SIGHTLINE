@@ -13,7 +13,6 @@ namespace Sightline;
 ///   Whole   and whatever was rolled. A graze is a near miss: armor stops at the floor there too, but a gun's low roll under it stays low.
 public static class Bosses
 {
-    public static bool Nerve = true;                // SIGHTLINE_BOSSNERVE=0: it runs with its pod
     public static bool Hold = true;                 // SIGHTLINE_BOSSHOLD=0: a good squad shoots a mid-boss before it has done anything
     public static int Floor = 3;                    // SIGHTLINE_BOSSFLOOR=damage; 0: armor takes its hits down to 1
 
@@ -24,7 +23,7 @@ public static class Bosses
     public static bool Whole = true;                // SIGHTLINE_BOSSLEAST=0: a low roll of its gun stays below the floor, on a hit too
 
     public static bool Is(Unit u) => u is { Team: Team.Enemy, Cls: "ELITE" };
-    public static bool Steady(Unit u) => Nerve && Is(u);
+    public static bool Steady(Unit u) => Is(u);
     // Whom Mission.MakeMidBoss sends for a faction, and what to know of it. The map and the briefing say it.
     static (string Name, string Says) Mid(Faction f) => f switch
     {
@@ -71,11 +70,5 @@ public static class Bosses
     /// What it is, for the card under the pointer. Null for everybody else.
     public static string Line(Unit u, bool opens = false, bool warded = false) => (u is { Alive: true, ChargeTurns: > 0 } && Is(u) ? $"Its strike lands as {(u.ChargeTurns > 1 ? "your next" : "this")} turn ends, unless it falls first. " : warded && !u.HasSiege && !u.HasShieldArc ? "" : Head(u)) + Known(u, opens) is { Length: > 0 } says ? says : null;
     static string Known(Unit u, bool opens) => Holds(u) ? $"Pin or daze it first, or {(u.Stands ? "" : $"at {Mark(u)} HP ")}it shoots back{(opens && u.HasSiege && u.ChargeTurns == 0 ? " and calls a strike on you" : opens && u.HasShieldArc ? " and turns its shield to you" : "")}. {(u.Stands ? "" : $"That hit stops there, and it rages. ")}" + Plain(u) : Plain(u);
-    static string Plain(Unit u) => !Is(u) || !u.Alive ? null : (Nerve, Floor > 0) switch
-    {
-        (true, true) => $"Never flees; {Hits}.",
-        (true, false) => "Never flees.",
-        (false, true) => Hits,
-        _ => null,
-    };
+    static string Plain(Unit u) => !Is(u) || !u.Alive ? null : Floor > 0 ? $"Never flees; {Hits}." : "Never flees.";
 }

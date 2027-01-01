@@ -6,7 +6,7 @@ using System.Numerics;
 namespace Sightline;
 
 // PATROLS — on a big board a dormant pod walks a beat instead of standing where it was dropped, and
-// goes to look when it hears a fight. SIGHTLINE_PATROL=0 restores the standing pods.
+// goes to look when it hears a fight.
 //
 // What it never does, because a dormant pod knows nothing about the squad:
 //   * the beat is three points near the pod's own post, chosen by a hash of the board. The squad's
@@ -20,10 +20,9 @@ namespace Sightline;
 // The pod standing closest to the mission's objective stays put, and so do turrets.
 public partial class Game
 {
-    public static bool Patrols = true;
     /// SIGHTLINE_PATROLAPART=0: patrols walk in the order of the list, through a mate who has just stopped.
     public static bool PatrolApart = true;
-    bool PatrolsLive => Patrols && BigBoard && Mode == GameMode.Campaign;
+    bool PatrolsLive => BigBoard && Mode == GameMode.Campaign;
 
     const int BeatMin = 5, BeatMax = 11, LandingClear = 11, LookTurns = 4;
 

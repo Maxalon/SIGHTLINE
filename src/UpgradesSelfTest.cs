@@ -89,7 +89,7 @@ public static class UpgradesSelfTest
                 Unit Mk(Team t)
                 {
                     var u = new Unit { Team = t, Cls = "ASSAULT", Aim = 30 + r.Next(50), MaxHp = 10, Hp = 1 + r.Next(10), X = r.Next(g.W), Y = r.Next(g.H), Weapon = Weapon.Make((WeaponKind)r.Next(5)), Alive = true,
-                        Hunkered = r.Next(4) == 0, Steady = r.Next(5) == 0, Suppress = r.Next(4) == 0 ? 20 : 0, Pinned = r.Next(4) == 0 ? 1 : 0, Wound = r.Next(3) == 0 ? 1 : 0, Marked = r.Next(3) == 0,
+                        Hunkered = r.Next(4) == 0, Suppress = r.Next(4) == 0 ? 20 : 0, Pinned = r.Next(4) == 0 ? 1 : 0, Wound = r.Next(3) == 0 ? 1 : 0, Marked = r.Next(3) == 0,
                         MovedThisTurn = r.Next(2) == 0, FiredThisTurn = r.Next(2) == 0, Reacting = r.Next(3) == 0, FiredFromConcealment = r.Next(5) == 0, BondAura = r.Next(4) == 0, ConsecutiveMisses = r.Next(4) };
                     foreach (var row in Upgrades.All) if (row.Kind is UpKind.Talent or UpKind.Mod && r.Next(4) == 0) u.Ups.Add(row.Id);
                     u.Spec = (Spec)r.Next(11);

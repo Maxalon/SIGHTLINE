@@ -462,8 +462,8 @@ public partial class Game
             if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "u") { var pace = MarchPaceTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); heads12 += pace.sum; foreach (var t in pace.bad) Fail(t); }
             if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "t") { var head = MarchHeadTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); heads12 += head.sum; foreach (var t in head.bad) Fail(t); }
             // ── (f) six soldiers and one stair. In an empty building of five floors nobody on foot needs more than a turn for a floor, so a squad that takes much
-            // longer queues; and whoever is up first does not end a turn far in front. SIGHTLINE_MARCHFLOW=0 fails here,
-            // and SIGHTLINE_MARCHMEET=0 on seed 36: two who want past each other in a passage wait until nobody else has anywhere to go. Many seeds end 409 turns for 144 floors, 19 tiles
+            // longer queues; and whoever is up first does not end a turn far in front.
+            // SIGHTLINE_MARCHMEET=0 fails on seed 36: two who want past each other in a passage wait until nobody else has anywhere to go. Many seeds end 409 turns for 144 floors, 19 tiles
             int queued = 0, floorsUp = 0, apart = 0;
             if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "f") foreach (int seed in onlySeed > 0 ? new[] { onlySeed } : wideSeeds > 0 ? Enumerable.Range(0, wideSeeds) : Enumerable.Range(0, 8).Append(36))
             {

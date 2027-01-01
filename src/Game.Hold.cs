@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Sightline;
 
-// DEFEND on a big board holds GROUND. SIGHTLINE_HOLDGROUND=0 restores "survive eight turns".
+// DEFEND on a big board holds GROUND.
 //
 // The zone is the middle of the main place. It is counted once a round, when the hostiles have moved:
 //   soldiers in it, no hostile      the hold advances
@@ -15,7 +15,6 @@ namespace Sightline;
 // the next wave, so a higher heat never sends fewer.
 public partial class Game
 {
-    public static bool HoldGround = true;
     public const int HoldNeed = 5, GroundMax = 3;
     const int HoldWaveLast = 15, HoldCrowd = 16;
 
@@ -67,7 +66,7 @@ public partial class Game
     void SetHold()
     {
         HoldZone.Clear(); HeldRounds = 0; GroundLeft = GroundMax; _waveOwed = 0;
-        if (!HoldGround || Objective != Objective.Defend || MainSite == null) return;
+        if (Objective != Objective.Defend || MainSite == null) return;
         var (sx, sy) = MainSite.Seat;
         // the seat's own room only, reaching further where the room is narrow: a wall never runs through the zone
         var room = MainSite.Tiles.Where(t => MainSite.RegionAt(t.x, t.y) == MainSite.RegionAt(sx, sy) && Grid.IsFloor(t.x, t.y)).ToList();
