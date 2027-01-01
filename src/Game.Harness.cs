@@ -2089,7 +2089,6 @@ public partial class Game
         var s = c[0];
         s.ConsecutiveMisses = 2;                       // bank +12 STEADYING (the streak cap)
         s.FiredThisTurn = true;                        // Q1: stage the RUSHED 2ND SHOT badge too
-        s.RunGun = false;
         SquadConcealed = false;                        // CanTarget refuses while concealed
         var foe = Enemies.FirstOrDefault(e => e.Alive);
         if (foe != null)
@@ -3846,7 +3845,6 @@ public partial class Game
     /// Headless self-test (SIGHTLINE_SNAPTEST): the TEMPO per-turn action economy —
     ///   (1) the first aimed shot costs exactly 1 action and does NOT end the turn, setting FiredThisTurn;
     ///   (1b) a SECOND shot the same turn is allowed (a rushed follow-up — costs 1 action + ammo);
-    ///   (1c) RUN&GUN gives a FREE bonus shot (doesn't consume the turn's full shot);
     ///   (2) a player flank-kill refunds +1 action AND re-enables firing, ONCE per soldier per turn
     ///       (a second flank-kill the same turn grants nothing); a COVERED kill refunds nothing.
     /// Drives the real IssueShoot / TryFlankKillRefund paths on a controlled open field.
@@ -3899,16 +3897,6 @@ public partial class Game
         if (shooter.Ammo != ammoBefore - 1) fails.Add("secondShotNoAmmoSpent");
         _anims.Clear();
 
-        // ---- 1c. RUN&GUN gives a FREE bonus shot (doesn't consume the turn's full shot) ----
-        var rg = MkP(2, 2);
-        Players.Add(rg);
-        Selected = rg; rg.RunGun = true;
-        IssueShoot(dummy);
-        if (rg.ActionsLeft != 1) fails.Add($"rungunCost={rg.ActionsLeft}(want1)");
-        if (rg.RunGun) fails.Add("rungunNotConsumed");
-        if (rg.FiredThisTurn) fails.Add("rungunSetFiredFlag");   // the bonus shot leaves the full shot available
-        _anims.Clear();
-
         // ---- 2. flank-kill refund: +1 action AND re-enables firing, once per soldier per turn ----
         // Build a flanked shot result and stage its ShotAnim as the ACTIVE anim, exactly as the
         // live kill path does (KillUnit -> TryFlankKillRefund reads ActiveAnim's ShotResult).
@@ -3940,7 +3928,7 @@ public partial class Game
         _anims.Clear();
 
         return fails.Count == 0
-            ? "SNAPTEST: PASS (shot=1 action/no-end-turn, rushed 2nd shot, RUN&GUN free bonus, flank-kill refunds+re-enables once/turn, covered kill refunds nothing)"
+            ? "SNAPTEST: PASS (shot=1 action/no-end-turn, rushed 2nd shot, flank-kill refunds+re-enables once/turn, covered kill refunds nothing)"
             : "SNAPTEST: FAIL (" + string.Join(",", fails) + ")";
     }
 
@@ -6846,7 +6834,7 @@ public partial class Game
                         Tight(ref mE, ref tE, bw - w2, $"blurb{S}");
                         Check("E", !(w2 > bw), $"draftBlurbEllipsizes{S}:{bl.Substring(0, 12)}({w2:0}>{bw})");
                     }
-                    foreach (var ab in new[] { "RUN&GUN", "BLITZ", "STEADY", "SUPPRESS", "PATCH",
+                    foreach (var ab in new[] { "PATCH",
                                                "MARK", "GRAPPLE", "SLIPSTREAM", "SUPPR. FIRE" })
                     {
                         float w2 = Cfg.Measure("ABILITY: " + ab, Hud.DraftAbilityFs, 1f).X;
@@ -14217,7 +14205,7 @@ public partial class Game
                         else
                         {
                             arm = () => g.DoAction("ability");
-                            fired = () => sol.AbilityCd > 0 || sol.Slipstreaming || sol.RunGun || sol.Blitz || sol.Steady;
+                            fired = () => sol.AbilityCd > 0 || sol.Slipstreaming;
                         }
                         break;
                     }

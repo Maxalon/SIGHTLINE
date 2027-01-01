@@ -12,6 +12,7 @@ public enum WeaponKind { Rifle, Shotgun, Sniper, Lmg, Smg }
 /// Per-class signature ability (self-cast, one charge per mission).
 /// APPEND-ONLY: AbilityKind is DERIVED from Cls (never serialised), so appending Mark/Grapple
 /// is save-safe — a CORPSMAN persists as just its Cls string and re-derives its kit.
+// RunGun, Blitz, Steady and Suppress are stances no class has any more; the members stay, a save may hold the number of a later one.
 public enum AbilityKind { None, RunGun, Blitz, Steady, Suppress, Heal, Mark, Grapple, Slipstream, Pin }
 
 /// Utility-item slot (3.4): a second throwable beyond grenades, assigned by class.
@@ -295,9 +296,9 @@ public class Unit
     // Mission.Build / Game.SetupMission. Old saves load unchanged (no DTO field).
     public int AbilityCd;
     public bool AbilityReady => AbilityCd <= 0;
-    public bool RunGun;         // assault: next shot costs 1 action, doesn't end the turn
-    public bool Blitz;          // ranger: next move costs one action less
-    public bool Steady;         // sharpshooter: next shot gets +aim/+crit
+    public bool RunGun;         // these three are cut stances (RUN & GUN the verb is OneShot): always false, kept because a mission save holds them by name
+    public bool Blitz;
+    public bool Steady;
     public int  Suppress;       // gunner debuff currently ON this unit (aim penalty)
     public bool Marked;         // sharpshooter MARK: this FOE is designated -> whole squad +aim/+crit vs it
                                 // (per-mission, set on an enemy by DoAbility(Mark), cleared at the marker's next turn)
@@ -459,10 +460,6 @@ public class Unit
     public bool HasSignature => !Run.RankTrack || Rank >= Run.SignatureRank || Team != Team.Player;
     public string AbilityName => AbilityKindFor(Cls) switch
     {
-        AbilityKind.RunGun  => "RUN&GUN",
-        AbilityKind.Blitz   => "BLITZ",
-        AbilityKind.Steady  => "STEADY",
-        AbilityKind.Suppress=> "SUPPRESS",
         AbilityKind.Heal    => "PATCH",
         AbilityKind.Mark    => "MARK",
         AbilityKind.Grapple => "GRAPPLE",
@@ -472,10 +469,6 @@ public class Unit
     };
     public string AbilityDesc => AbilityKindFor(Cls) switch
     {
-        AbilityKind.RunGun   => "Next shot costs 1 action (won't end your turn)",
-        AbilityKind.Blitz    => "Next move costs one action less",
-        AbilityKind.Steady   => "Next shot: +25 aim, +20 crit",
-        AbilityKind.Suppress => "Pin the nearest foe: -30 aim + overwatch it",
         AbilityKind.Heal     => $"Mends a squadmate {(Upgrades.Sum(this, Stat.PatchReach) is > 0 and var more ? $"within {1 + more} tiles" : "beside you")}, +{PatchHeal + Upgrades.Sum(this, Stat.PatchHeal)} HP: again for the worst hurt, or click one. Gets a DOWNED one back up",
         AbilityKind.Mark     => "Designate a foe: whole squad gets +aim/+crit vs it this round. Breaks concealment and wakes its group",
         AbilityKind.Grapple  => "Haul a foe 2 tiles off one tile toward you, or shove one beside you a tile back. Breaks its overwatch and hunker; if it cannot move it takes a slam",
@@ -502,11 +495,6 @@ public class Unit
         AbilityKind.Mark       => 2,   // squad-wide focus-fire amp — strong but already action-costed
         AbilityKind.Pin        => 2,   // AoE area-denial; also ENDS the turn, so naturally rate-limited
         AbilityKind.Grapple    => 2,   // single-foe reposition; shares ShovedThisTurn budget too
-        // legacy stances (only reachable if a class is ever re-pointed at them):
-        AbilityKind.Steady     => 2,
-        AbilityKind.Suppress   => 2,
-        AbilityKind.RunGun     => 1,
-        AbilityKind.Blitz      => 1,
         _ => 0,
     };
 
@@ -866,9 +854,6 @@ public class Unit
         ThrewThisTurn = RestockedThisTurn = false;
         FiredThisTurn = false;     // TEMPO: one offensive shot per turn (reset each turn)
         MovedAfterFire = false;    // HORIZON: exposed-by-fire flag is per-turn
-        RunGun = false;            // ability stances don't carry between turns
-        Blitz = false;
-        Steady = false;
         Slipstreaming = false;     // ranger SLIPSTREAM is a one-move stance (consumed on use)
         KillsThisTurn = 0;         // multi-kill feat is per-turn
         FiredFromConcealment = false; // ambush bonus is for one shot only (4.4)

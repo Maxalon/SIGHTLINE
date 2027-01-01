@@ -123,8 +123,7 @@ public partial class Game
             AbilityKind.Grapple => WhyNoArm(VerbRow("grapple"), u),
             AbilityKind.Pin => WhyNoArm(VerbRow("pin"), u),
             AbilityKind.Heal => "NOBODY IN REACH IS HURT",
-            AbilityKind.Suppress => WhyNoFire(u),
-            AbilityKind.RunGun or AbilityKind.Blitz or AbilityKind.Steady or AbilityKind.Slipstream => "READY ALREADY",
+            AbilityKind.Slipstream => "READY ALREADY",
             _ => null,
         };
     }

@@ -247,8 +247,7 @@ public static class Program
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TREATHEAT"), out int hshare) && hshare >= 0) Wounds.HeatShare = hshare;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_REROLL") == "salvage") Game.RerollForIntel = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DOWNSTAYS") == "0") Wounds.DownStays = false;    // whoever is stood up in the field can come home without a wound
-        // WHAT A BOSS IS MADE OF (src/Bosses.cs). SIGHTLINE_BOSSNERVE=0: it breaks with its pod. SIGHTLINE_BOSSFLOOR=damage armor cannot take its hits below, 0: down to 1.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSNERVE") == "0") Bosses.Nerve = false;
+        // WHAT A BOSS IS MADE OF (src/Bosses.cs). SIGHTLINE_BOSSFLOOR=damage armor cannot take its hits below, 0: down to 1.
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOSSFLOOR"), out int bfloor) && bfloor >= 0) Bosses.Floor = bfloor;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSLEAST") == "0") Bosses.Whole = false;      // a low roll of its gun stays below that floor
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DEADPERK") == "1") Run.NoDeadPerk = false;    // GUARDIAN is offered to a SENTINEL, who has it built in
@@ -304,8 +303,7 @@ public static class Program
         if ((planBad ?? outBad) != null) RefuseBatch(planBad ?? outBad);
         foreach (var w in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRANDOM") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
             if (w is "doctrine" or "perk" or "fork" or "verb" or "shop") Game.ByDice.Add(w); else RefuseBatch($"SIGHTLINE_BOTRANDOM: '{w}'");
-        // PLANNED BUILDS, one restore flag each: SPECIALIST=0 (four upgrades of one line are worth no more than four), GIFTS=1 (FORTIFIED
-        // and RAPID DEPLOY are dealt again), ARMORCAP=99 (armor adds up without limit), LATE=0 (no fewer hostiles in missions 3-6, no
+        // PLANNED BUILDS, one restore flag each: SPECIALIST=0 (four upgrades of one line are worth no more than four), ARMORCAP=99 (armor adds up without limit), LATE=0 (no fewer hostiles in missions 3-6, no
         // tougher ones from 7 on), BOTLINES=0 (the focused bot does not know what a specialist is).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SPECIALIST") is { Length: > 0 } spc)
         {
@@ -316,7 +314,6 @@ public static class Program
         // Which line a row belongs to (Upgrades.SetLines): DOCLINES=0 and HOLDLINES=0 are the tables before them, LINETAGS=CODE=KILL+HEAL,... prices another.
         Upgrades.SetLines(Environment.GetEnvironmentVariable("SIGHTLINE_DOCLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_HOLDLINES") != "0");
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") is { Length: > 0 } tagsAs && Upgrades.ReadTags(tagsAs) is { } tagsBad) RefuseBatch("SIGHTLINE_LINETAGS: " + tagsBad);
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_GIFTS") == "1") { Upgrades.Out.Remove(UpId.Fortified); Upgrades.Out.Remove(UpId.RapidDeploy); }
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap) && acap >= 0) Combat.ArmorCap = acap;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LATE") is { Length: > 0 } late)      // or percent:hp,hp,hp,hp
         {
@@ -392,8 +389,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ENDMOMENT") == "1") Game.EndMoments = true;
         // SIGHTLINE_CARDCONFIRM=0: a doctrine is taken with one click, and at once (src/Game.CardPick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CARDCONFIRM") == "0") Game.CardConfirm = false;
-        // SIGHTLINE_MARCHFLOW=0: WHOLE SQUAD keeps together action by action and queues at every stair (src/Game.March.cs). Bots never march.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFLOW") == "0") Game.MarchFlow = false;
         // SIGHTLINE_MARCHPOINT=0: into unscanned ground, too, whoever stands nearest walks in front, a sharpshooter if need be.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPOINT") == "0") Game.MarchPoint = false;
         // Onto a floor nobody has scanned. SIGHTLINE_MARCHRANK=0: whoever is nearest goes up first. SIGHTLINE_MARCHTOGETHER=0: also alone, and by different ways.
@@ -719,18 +714,15 @@ public static class Program
         // SIGHTLINE_BOTDOOR: what a bot does about his wire (src/Game.BotTower.cs): plan, ignore, usual, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTDOOR"), true, out Game.BotWay botDoor)) Game.BotDoor = botDoor;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
-        // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
-        // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.
+        // standing where the deployment shape dropped them. src/Mission.Garrison.cs, src/Game.Rooms.cs.
         string garrisonEnv = Environment.GetEnvironmentVariable("SIGHTLINE_GARRISON");
         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
-        string alarmEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ASSETALARM");
         // SIGHTLINE_SMALLASSET=0: on the 18x11 board that is quiet, and an ESCORT is played as one. SIGHTLINE_FIRSTWAVE=0: a DEFEND's first wave shoots as it lands (src/Game.SmallBoard.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLASSET") == "0") Game.SmallAsset = false;
         // SIGHTLINE_SMALLEVAC=0: an EVAC there is played as one. SIGHTLINE_FIELDCLEAR=0: a STEAL or RESCUE with nobody left to fight is walked to the end; 1: only a RESCUE is (src/Game.FieldClear.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLEVAC") == "0") Game.SmallEvac = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FIELDCLEAR"), out int fieldClear)) Game.FieldClear = fieldClear;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FIRSTWAVE"), out int firstWave)) Game.FirstWave = firstWave;
-        if (alarmEnv == "1") Game.AssetAlarm = true; else if (alarmEnv == "0") Game.AssetAlarm = false;
         // SIGHTLINE_ANSWERS=0/1: from mission 3 one or two pods fight by a rule of their own, and frags, scans and
         // barrels say that they are loud. SIGHTLINE_STATBUMP=1: hostiles grow with the mission number without the cap.
         // SIGHTLINE_ANSWER=<kind>: every campaign mission holds this one. src/Mission.Answers.cs, src/Game.Answers.cs.

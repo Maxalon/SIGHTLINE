@@ -54,7 +54,7 @@ public partial class Game
         foreach (var e in Enemies)
             if (SearchCanShoot(u, e))
             {
-                float v = SearchShotValue(u, u.X, u.Y, e, u.FiredThisTurn && !u.RunGun);
+                float v = SearchShotValue(u, u.X, u.Y, e, u.FiredThisTurn);
                 if (v > best) { best = v; at = e; }
             }
         return best;

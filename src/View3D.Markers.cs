@@ -523,7 +523,6 @@ public static partial class View3D
             if (u.Suppress > 0) Tag("SUPPRESSED", Pal.Good);
         }
         if (u.DugIn) Tag("DUG IN", Pal.Good); else if (u.Hunkered) Tag("HUNKER", foe ? Pal.Foe : Pal.Good);
-        if (u.RunGun) Tag("RUN & GUN", Pal.Accent); else if (u.Blitz) Tag("BLITZ", Pal.Accent); else if (u.Steady) Tag("AIM", Pal.Good);
         if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);
         if (g.AtLedge(u.X, u.Y) && !far) Tag("LEDGE", Pal.Suspect, !foe);       // our own danger is said whatever stands there; the edge itself is hatched
         bool flag = Atlas.Tall && g.CaptiveLocked && u == g.Vip && Atlas.Floor(u.X) != Floor && !Pointed(u);       // their flag says who, and on which floor

@@ -3754,7 +3754,7 @@ public partial class Game
                                                  // survivor earns the scar track too (recovery forced it,
                                                  // the revive path didn't)
         d.OnOverwatch = false; d.OwFocused = false; d.OwBrace = false; d.Hunkered = false;
-        d.RunGun = false; d.Blitz = false; d.Steady = false; d.Slipstreaming = false; d.ClearVerbStances();
+        d.Slipstreaming = false; d.ClearVerbStances();
         d.ActionsLeft = 0;
         PurgeAnimsFor(d);                        // queued moves + surplus reactions at the falling body
         if (Selected == d) Selected = null;
@@ -5421,12 +5421,12 @@ public partial class Game
     public string WhyNoFire(Unit u) => u == null ? null : u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : !u.CanAct ? null : WhyNoAttack(u) ?? (HasAnyTarget(u) ? null : "NO TARGET FROM HERE");
 
     /// The number the player sees: the odds, plus the snap penalty IssueShoot will apply to a rushed
-    /// second shot. RUN&GUN's bonus shot and GUNSLINGER fire at full aim.
+    /// second shot. GUNSLINGER fires at full aim.
     internal ShotOdds OddsWithReasons(Unit a, Unit d)
     {
         HoverLines.Clear();
         var o = AsFired(a, () => Combat.ComputeOdds(Grid, a, d, HoverLines));
-        if (!a.FiredThisTurn || a.RunGun) return o;
+        if (!a.FiredThisTurn) return o;
         if (a.HasPerk(Perk.Gunslinger)) { HoverLines.Add(new ShotLine("DOUBLE-TAP", 0, 0, "full aim", false)); return o; }
         HoverLines.Add(new ShotLine("RUSHED 2ND SHOT", SnapAim, 0, null, false));
         o.HitChance = Util.Clamp(o.HitChance + SnapAim, 1, 99);
@@ -5570,7 +5570,7 @@ public partial class Game
         if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET" + NoMarchNow;      // whatever is there, the answer is the same
         if (!Grid.IsFloor(x, y)) return "NOBODY CAN STAND THERE";
         int c = MoveCost[x, y];
-        if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Blitz && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
+        if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
         return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : TooFar(x, y) + NoMarchNow;
@@ -6253,11 +6253,11 @@ public partial class Game
 
     /// What the walk to this tile costs the selected soldier, in actions; the pointer says it (`View3D.LevelLine`).
     /// SLIPSTREAM: the standard reposition is a DISCOUNTED one-action move (silent, never a 2-action dash). PATHFINDER (Ranger fork)
-    /// makes it TRULY FREE (0 actions), which is the fork's load-bearing differentiator (not just a faster cooldown). Blitz: one action cheaper.
+    /// makes it TRULY FREE (0 actions), which is the fork's load-bearing differentiator (not just a faster cooldown).
     public int MoveActions(int tx, int ty)
     {
         int need = MoveCost[tx, ty] <= Selected.MoveBudget ? 1 : 2;
-        return Selected.Slipstreaming ? 1 + Upgrades.Sum(Selected, Stat.SlipCost) : Selected.Blitz ? need - 1 : need;
+        return Selected.Slipstreaming ? 1 + Upgrades.Sum(Selected, Stat.SlipCost) : need;
     }
 
     void IssueMove(int tx, int ty)
@@ -6267,7 +6267,6 @@ public partial class Game
         int c = MoveCost[tx, ty];
         if (c <= 0) return;
         int cost = MoveActions(tx, ty);
-        bool blitz = Selected.Blitz;
         bool slip = Selected.Slipstreaming;                 // ranger SLIPSTREAM: this move is silent (no overwatch)
         if (cost > Selected.ActionsLeft) return;
         var path = WayTo(tx, ty);
@@ -6291,7 +6290,6 @@ public partial class Game
         }
         _walkContact = foe != null ? (Selected, foe, tx, ty) : null;
         Selected.ActionsLeft -= cost;
-        if (blitz) Selected.Blitz = false;
         if (slip) _slipDest = (tx, ty);                     // mark the silent move's destination (cleared on arrival)
         EnqueuePath(Selected, path, Team.Player);
         Stats.RecordAction("MOVE");   // W2 verb telemetry (no-op unless the balance harness)
@@ -6313,20 +6311,15 @@ public partial class Game
         // second action to REPOSITION (duck into cover / break LoS), take a rushed FOLLOW-UP shot, or
         // a support action. The FIRST shot each turn is full aim; a SECOND shot the same turn is
         // "rushed" at the SnapAim penalty (so the 2-shots/turn DPS ceiling matches the old double-snap,
-        // but the new bet is "duck vs double-tap"). RUN&GUN is the Assault's free bonus shot (full aim).
+        // but the new bet is "duck vs double-tap").
         int aimMod = 0;
-        if (Selected.RunGun) { Selected.RunGun = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1); }
-        else
-        {
-            // a rushed follow-up shot takes the SnapAim penalty — UNLESS the soldier has GUNSLINGER
-            // (TEMPO wave 5: the double-tap build fires its 2nd shot at full aim).
-            if (Selected.FiredThisTurn && !Selected.HasPerk(Perk.Gunslinger)) aimMod = SnapAim;
-            Selected.FiredThisTurn = true;
-            Selected.MovedAfterFire = false;   // HORIZON: fired-and-stationary => exposed until we move
-            Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1);
-        }
+        // a rushed follow-up shot takes the SnapAim penalty — UNLESS the soldier has GUNSLINGER
+        // (TEMPO wave 5: the double-tap build fires its 2nd shot at full aim).
+        if (Selected.FiredThisTurn && !Selected.HasPerk(Perk.Gunslinger)) aimMod = SnapAim;
+        Selected.FiredThisTurn = true;
+        Selected.MovedAfterFire = false;   // HORIZON: fired-and-stationary => exposed until we move
+        Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1);
         var res = Combat.Resolve(Grid, Selected, target, aimMod);
-        Selected.Steady = false;                         // braced shot consumed
         Selected.FiredFromConcealment = false;           // ambush bonus is for this one shot only
         Enqueue(new ShotAnim(Selected, target, res), Team.Player);
         Stats.RecordAction("SHOOT");   // W2 verb telemetry
@@ -6360,9 +6353,7 @@ public partial class Game
         GoLoud(Selected, bx, by);
         Selected.Ammo--;
         // TEMPO: 1 action, no end-turn (mirrors IssueShoot). A 2nd shot/turn is a rushed follow-up.
-        if (Selected.RunGun) { Selected.RunGun = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1); }
-        else                 { Selected.FiredThisTurn = true; Selected.MovedAfterFire = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1); }
-        Selected.Steady = false;
+        Selected.FiredThisTurn = true; Selected.MovedAfterFire = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1);
         Selected.FiredFromConcealment = false;
         Enqueue(new BarrelShotAnim(Selected, bx, by), Team.Player);
         Stats.RecordAction("BARREL");   // W2 verb telemetry
@@ -6608,10 +6599,6 @@ public partial class Game
         if (u == null || u.Team != Team.Player || !u.CanAct || u.AbilityCd > 0) return false;
         return u.Ability switch
         {
-            AbilityKind.RunGun  => !u.RunGun,
-            AbilityKind.Blitz   => !u.Blitz,
-            AbilityKind.Steady  => !u.Steady && u.ActionsLeft >= 1,
-            AbilityKind.Suppress=> u.Ammo > 0 && HasAnyTarget(u),
             AbilityKind.Heal    => u.ActionsLeft >= 1 && MostWoundedAdjacentAlly(u) != null,
             AbilityKind.Mark    => u.ActionsLeft >= 1 && HasMarkTarget(u),
             AbilityKind.Grapple => !u.ShovedThisTurn && u.ActionsLeft >= 1 && HasGrappleTarget(u),
@@ -6757,14 +6744,14 @@ public partial class Game
     // ── a stance that is ready and unused can be put away like an aim ──
     (Unit who, int x, int y, int acts, int left, int ammo, bool lurked) _stance;
     bool _awayFromStance;           // somebody else was selected since: the key is pressed to make sure, not to put it away
-    static bool HasStance(Unit u) => u.Slipstreaming || u.Blitz || u.RunGun || u.Steady;
+    static bool HasStance(Unit u) => u.Slipstreaming;
     /// Taken this turn by the selected soldier, who has done nothing since.
     public bool StanceOpen => Selected is { } u && _stance.who == u && HasStance(u) && Phase == Phase.PlayerTurn && (u.X, u.Y, u.ActionsLeft, u.Ammo) == (_stance.x, _stance.y, _stance.left, _stance.ammo);
     bool TakeBackStance()
     {
         if (!StanceOpen || Targeting) return false;
         var u = Selected;
-        u.Slipstreaming = u.Blitz = u.RunGun = u.Steady = false; u.AbilityCd = 0; u.ActionsLeft = _stance.acts; u.FiredFromConcealment = _stance.lurked;
+        u.Slipstreaming = false; u.AbilityCd = 0; u.ActionsLeft = _stance.acts; u.FiredFromConcealment = _stance.lurked;
         _stance = default;
         Fx.PopText(u.Pos + new Vector2(0, -34), $"{u.AbilityName} PUT AWAY", Pal.TxtDim, 16f); Audio.Play("select");
         return true;
@@ -6779,7 +6766,7 @@ public partial class Game
         if (u.Slipstreaming && _slipDest != null) return;                                        // the move was begun
         bool lurks = u.Slipstreaming && u.HasSpec(Spec.Phantom);
         if (lurks && !u.FiredFromConcealment) return;                                            // the shot from ambush has been fired
-        u.Slipstreaming = u.Blitz = u.RunGun = u.Steady = false; u.AbilityCd = 0; if (lurks) u.FiredFromConcealment = false;
+        u.Slipstreaming = false; u.AbilityCd = 0; if (lurks) u.FiredFromConcealment = false;
         Fx.PopText(u.Pos + new Vector2(0, -48), $"{u.AbilityName} KEPT FOR LATER", Pal.TxtDim, 16f);
     }
 
@@ -6804,13 +6791,6 @@ public partial class Game
         var at = u.Pos + new Vector2(0, -34); int acts = u.ActionsLeft; bool lurked = u.FiredFromConcealment;
         switch (u.Ability)
         {
-            case AbilityKind.RunGun:
-                u.RunGun = true; u.AbilityCd = Unit.AbilityCooldownFor(u.Ability);
-                Stats.RecordAction("RUNGUN");   // W2 verb telemetry
-                Fx.PopText(at, "RUN & GUN", Pal.Accent, 18f);
-                Fx.Burst(u.Pos, Pal.Accent, 10, 120f, 0.4f, 3f);
-                Audio.Cue(Audio.GameEvent.Ability);
-                break;
             case AbilityKind.Slipstream:
                 // RANGER SLIPSTREAM: arm a free, overwatch-immune move (consumed by the next IssueMove).
                 u.Slipstreaming = true;
@@ -6825,34 +6805,6 @@ public partial class Game
                 Fx.PopText(at, "SLIPSTREAM", Pal.Accent, 18f);
                 Fx.Burst(u.Pos, Pal.Accent, 12, 150f, 0.4f, 3f);
                 Audio.Cue(Audio.GameEvent.Ability);
-                break;
-            case AbilityKind.Blitz:
-                u.Blitz = true; u.AbilityCd = Unit.AbilityCooldownFor(u.Ability);
-                Stats.RecordAction("BLITZ");   // W2 verb telemetry
-                Fx.PopText(at, "BLITZ", Pal.Accent, 18f);
-                Fx.Burst(u.Pos, Pal.Accent, 10, 120f, 0.4f, 3f);
-                Audio.Cue(Audio.GameEvent.Ability);
-                break;
-            case AbilityKind.Steady:
-                u.Steady = true; u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft -= 1;
-                Stats.RecordAction("STEADY");   // W2 verb telemetry
-                Fx.PopText(at, "STEADY", Pal.Good, 18f);
-                Fx.Burst(u.Pos, Pal.Good, 10, 120f, 0.4f, 3f);
-                Audio.Cue(Audio.GameEvent.Ability);
-                break;
-            case AbilityKind.Suppress:
-                var t = FirstTargetFor(u);
-                if (t == null) return;
-                // 4.4 (review Mi1): pinning fire breaks stealth, but Suppress isn't a damage
-                // shot (no Combat.Resolve), so pass no actor - no dangling ambush flag.
-                if (SquadConcealed) BreakConcealment();
-                u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.Ammo--; u.ActionsLeft = 0; u.OnOverwatch = true;
-                t.Suppress = Combat.SuppressAim;
-                Stats.RecordAction("SUPPRESS");   // W2 verb telemetry
-                Fx.PopText(t.Pos + new Vector2(0, -34), "SUPPRESSED", Pal.Foe, 18f);
-                Fx.PopText(at, "SUPPRESS", Pal.Accent, 16f);
-                Audio.Cue(Audio.GameEvent.Ability);
-                if (!t.Active) ActivatePod(t.PodId);   // pinning fire reveals the pod
                 break;
             case AbilityKind.Heal:
                 var ally = patient ?? MostWoundedAdjacentAlly(u);

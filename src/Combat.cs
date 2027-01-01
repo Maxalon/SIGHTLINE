@@ -35,7 +35,6 @@ public struct ShotOdds
     public bool Foliage;     // C4/VERDANT: the target's cover is UNDERGROWTH — omnidirectional, and
                              // gone the moment you close inside Terrain.FoliageMinDist. The HUD says
                              // so, because "LOW COVER" on a tile with no block beside it is a lie.
-    public bool Steady;      // attacker braced (sharpshooter ability) this shot
     public bool Ambush;      // attacker fired from concealment (one-shot bonus)
     public bool ExposedFire; // target fired last turn and stayed put — exposed by fire (HORIZON W1)
     public bool Crossfire;   // target caught in converging fire from two diverging angles
@@ -77,10 +76,7 @@ public static class Combat
     public const int HighGroundAim = 15;
     public const int HighGroundCrit = 10;
 
-    // Sharpshooter "Steady" ability: a braced shot.
-    public const int SteadyAim = 25;
-    public const int SteadyCrit = 20;
-    // Gunner "Suppress" ability: aim penalty inflicted on the pinned target.
+    // Aim penalty of a PINNED target.
     public const int SuppressAim = 30;
     // Concealment ambush bonus: firing from concealment before breaking it.
     public const int AmbushAim  = 20;
@@ -340,7 +336,6 @@ public static class Combat
         if (seesOver) sum.Add("OVER COVER", 0, 0, cover.Level == 0 ? null : "ignores it");
 
         // the shooter's stance and state
-        if (a.Steady) sum.Add("STEADY", SteadyAim, SteadyCrit);
         if (a.FiredFromConcealment || a.Shadowed > 0) sum.Add("AMBUSH", AmbushAim, AmbushCrit);
         if (a.Suppress > 0) sum.Add("SUPPRESSED", -a.Suppress);
         if (a.Pinned > 0) sum.Add("PINNED", -SuppressAim);
@@ -414,7 +409,6 @@ public static class Combat
             HighGround = highGround,
             SeesOver = seesOver,
             Partial = partial,
-            Steady = a.Steady,
             Ambush = a.FiredFromConcealment || a.Shadowed > 0,
             ExposedFire = exposedByFire,
             Crossfire = crossfire,

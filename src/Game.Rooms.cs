@@ -124,8 +124,6 @@ public partial class Game
     }
 
     // ── garrisons (src/Mission.Garrison.cs) ──
-    /// SIGHTLINE_ASSETALARM=0: freeing the captive or lifting the drive makes no noise.
-    public static bool AssetAlarm = true;
     readonly Dictionary<int, Mission.PodJob> _jobs = new();
     readonly Dictionary<Unit, (int x, int y)> _posts = new();
     const int ReactHear = 26;

@@ -280,7 +280,7 @@ public static class Codex
             "interrupts: a hit STAGGERS the mover - its actions this turn are denied - for half damage and no crit.");
         Add("GROUP MORALE", "FLEES",
             $"Cut a group to half its first strength and the survivors flee for {Game.RoutDuration} turns, " +
-            "drop overwatch and shoot wild, then rally. Finishing one group beats winging two. In a tower where killing is the task the last one left does not flee: it comes for you." + (Bosses.Nerve ? " A named boss never breaks." : ""));
+            "drop overwatch and shoot wild, then rally. Finishing one group beats winging two. In a tower where killing is the task the last one left does not flee: it comes for you. A named boss never breaks.");
         Add("PRESSURE", "CLOCK",
             $"On camp-friendly objectives (Eliminate / Hack / Decapitate) turtling is taxed: {Game.PressureGrace} grace turns (in a tower one more for every floor above the ground), " +
             $"then enemy aim climbs +{Game.PressureAimPerRung} per rung{(Heat.On ? "" : $" (+{Game.PressureAimPerRung + 1} at heat 4+)")} every {Game.PressureStep} turns " +
@@ -587,7 +587,7 @@ public static class Codex
     };
 
     static bool SabRuled => Game.SabShock > 0 && Game.ExtractionModel;
-    static string AssetNoise => Game.AssetAlarm && Game.SmallAsset ? " (goes loud)" : "";
+    static string AssetNoise => Game.SmallAsset ? " (goes loud)" : "";
     static string TaskWayOut => Game.ExtractionModel ? " On all but the smallest board that opens the way out: walk everybody to the EVAC and BOARD, or kill every hostile." : "";
 
     static List<CodexEntry> ObjectiveEntries()

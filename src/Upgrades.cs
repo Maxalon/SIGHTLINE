@@ -298,7 +298,7 @@ public static class Upgrades
     /// Can a player come across it at all? A piece of Synergy.cs that is switched off is not offered (older rows still are).
     public static bool Offered(UpId id) => !Out.Contains(id) && (id < UpId.IncRounds || Works(id));
     /// Rows no offer and no shop deals; whoever owns one keeps it, and it works. FORTIFIED and RAPID DEPLOY help every squad
-    /// the same, and as a first pick were worth more than any plan: SIGHTLINE_GIFTS=1 deals them again. SIGHTLINE_OUT=CODE,CODE adds rows.
+    /// the same, and as a first pick were worth more than any plan. SIGHTLINE_OUT=CODE,CODE adds rows.
     public static readonly HashSet<UpId> Out = new() { UpId.Fortified, UpId.RapidDeploy };
     /// Rows by code, as SetOff reads them. Null `bad` = all found.
     public static List<UpId> Read(string list, out string bad)

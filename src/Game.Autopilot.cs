@@ -1157,7 +1157,7 @@ public partial class Game
         using var _b = Blow();
         if (SquadConcealed) BreakConcealment(u);
         u.Ammo--; u.ActionsLeft = 0;
-        u.Steady = false; u.FiredFromConcealment = false;
+        u.FiredFromConcealment = false;
         SetBarrelCredit(u);
         Enqueue(new BarrelShotAnim(u, bx, by), Team.Player);
         Stats.RecordAction("BARREL");   // W2 verb telemetry (this issuer bypasses IssueShootBarrel)
@@ -1261,11 +1261,8 @@ public partial class Game
 
     /// Prep a class ability when it improves THIS soldier's turn. Deliberate (never random):
     ///   - PATCH (corpsman): heal the most-wounded adjacent ally if it's meaningfully hurt;
-    ///   - STEADY (sharpshooter): brace before a real shot to sharpen it;
-    ///   - SUPPRESS (gunner): pin a dangerous foe we can't cleanly kill;
-    ///   - RUN&GUN (assault) / BLITZ (ranger): free tempo stances — take them when they help.
-    /// Returns true if it spent the turn on the ability (Steady/Suppress/Heal cost an action;
-    /// RunGun/Blitz are free, so they DON'T return true — the soldier acts with them this step).
+    ///   - MARK, GRAPPLE, SLIPSTREAM, SUPPRESSING FIRE: see each case.
+    /// Returns true if it spent this step; a mark or a slipstream does not, the soldier acts on.
     bool PrepAbility(Unit u) => PrepAbilityFor(u, null);
 
     bool PrepAbilityFor(Unit u, Unit forcedTarget)
@@ -1280,45 +1277,6 @@ public partial class Game
                 // is often one hit from dead) — MostWoundedAdjacentAlly already gates on Hp<MaxHp.
                 var ally = MostWoundedAdjacentAlly(u);
                 if (ally != null && ally.MaxHp - ally.Hp >= 3) { DoAbility(); return true; }
-                return false;
-            }
-            case AbilityKind.Steady:
-            {
-                // brace only if there's a real shot to sharpen and we can still fire after
-                // (Steady costs one action; need >=2 so a shot remains). Worth it for a shot
-                // that isn't already near-certain.
-                if (u.ActionsLeft < 2 || u.Ammo <= 0) return false;
-                var tgt = forcedTarget != null && CanTarget(u, forcedTarget) ? forcedTarget : FirstTargetFor(u);
-                if (tgt == null) return false;
-                var odds = Combat.ComputeOdds(Grid, u, tgt);
-                if (odds.HitChance >= 40 && odds.HitChance <= 90) { DoAbility(); return true; }
-                return false;
-            }
-            case AbilityKind.Suppress:
-            {
-                // pin a foe we can see — best used on a dangerous attacker we can't reliably
-                // kill outright (it slashes its aim and trains overwatch on it). Skip if we
-                // already have a clean kill shot (just take the kill instead).
-                var tgt = FirstTargetFor(u);
-                if (tgt == null) return false;
-                var odds = Combat.ComputeOdds(Grid, u, tgt);
-                bool cleanKill = tgt.Hp <= odds.DmgMax && odds.HitChance >= 55;
-                if (cleanKill) return false;                       // prefer the kill
-                if (PriorityWeight(tgt) >= 14f || odds.HitChance < 45) { DoAbility(); return true; }
-                return false;
-            }
-            case AbilityKind.RunGun:
-            {
-                // free stance: only worth it if firing this turn (so the shot doesn't end the
-                // turn, letting the soldier move+shoot or shoot twice). Take it before a shot.
-                if (u.Ammo > 0 && FirstTargetFor(u) != null) { DoAbility(); return false; }  // free → act with it
-                return false;
-            }
-            case AbilityKind.Blitz:
-            {
-                // free stance: cheap movement. Take it when we have no shot and need to close
-                // distance toward a foe/objective this turn (so the move costs one less action).
-                if (FirstTargetFor(u) == null && AliveEnemies().Count > 0) { DoAbility(); return false; }
                 return false;
             }
             case AbilityKind.Mark:
@@ -1352,7 +1310,7 @@ public partial class Game
             case AbilityKind.Slipstream:
             {
                 // RANGER free reposition: take it when we have no shot but need to close on a foe/objective —
-                // a 0-action, overwatch-immune move. Like Blitz it's free, so DON'T return true (act with it).
+                // a 0-action, overwatch-immune move. It's free, so DON'T return true (act with it).
                 if (FirstTargetFor(u) == null && AliveEnemies().Count > 0) { DoAbility(); return false; }
                 return false;
             }
@@ -1573,8 +1531,7 @@ public partial class Game
                 int c = MoveCost[x, y];
                 if (c <= 0) continue;                              // unreachable / current tile
                 int need = c <= u.MoveBudget ? 1 : 2;
-                int cost = u.Blitz ? Math.Max(0, need - 1) : need;
-                if (cost > u.ActionsLeft) continue;                // can't afford it
+                if (need > u.ActionsLeft) continue;                // can't afford it
                 float s = ScoreDestTile(u, x, y, need, nearest, advance);
                 cands?.Add((x, y, s));
                 if (s > bestScore) { bestScore = s; bx = x; by = y; }
@@ -1650,8 +1607,7 @@ public partial class Game
             {
                 int c = MoveCost[x, y]; if (c <= 0) continue;
                 int need = c <= u.MoveBudget ? 1 : 2;
-                int cost = u.Blitz ? Math.Max(0, need - 1) : need;
-                if (cost > u.ActionsLeft) continue;
+                if (need > u.ActionsLeft) continue;
                 if (InSiegeZone(x, y)) continue;                  // must leave the zone
                 if (home != null && home[x, y] < 0) continue;
                 float s = home != null ? -home[x, y] : ScoreDestTile(u, x, y, need, nearest, adv);
@@ -1983,8 +1939,8 @@ public partial class Game
             else
             {
                 DoAbility();
-                if (kind == AbilityKind.Steady || kind == AbilityKind.Suppress || kind == AbilityKind.Heal) return; // spent an action
-                // RunGun / Blitz / Slipstream are free stances — fall through and act with them
+                if (kind == AbilityKind.Heal) return; // spent an action
+                // Slipstream is a free stance — fall through and act with it
             }
         }
 
@@ -2032,7 +1988,7 @@ public partial class Game
     // no infinite loop. (The flank-kill refund is capped 1/turn, so it can't unbound this.)
     void AutoShoot(Unit u, Unit tgt)
     {
-        if (u.ActionsLeft >= 2 && !u.RunGun && Util.Roll(40)) SnapShot = true;  // consumed by IssueShoot
+        if (u.ActionsLeft >= 2 && Util.Roll(40)) SnapShot = true;  // consumed by IssueShoot
         IssueShoot(tgt);
     }
 

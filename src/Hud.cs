@@ -1776,7 +1776,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Pocket(0, "grenade", "4"),
             ("reload", "RELOAD", "R", can && u.Ammo < u.Weapon.Clip, false),
             ab == AbilityKind.None ? default : ("ability", u.AbilityName, "5",
-                interactive && g.CanAbility(u), u.RunGun || u.Blitz || u.Steady || u.Slipstreaming || g.Arming?.Slot == "ability"),
+                interactive && g.CanAbility(u), u.Slipstreaming || g.Arming?.Slot == "ability"),
             Pocket(1, "item", "6"),
             Taught(u?.Verb2 ?? UpId.None, "verb2", "7"),
             Taught(u?.Capstone ?? UpId.None, "capstone", "8"),

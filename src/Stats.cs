@@ -1633,7 +1633,6 @@ public static class Stats
                 aiFog = Sightline.Game.AiFog,
                 garrison = Sightline.Mission.Garrisons,
                 finaleStages = Sightline.Game.FinaleStages,
-                assetAlarm = Sightline.Game.AssetAlarm,
                 botFog = Sightline.Game.BotFogHonest,
                 rankTrack = Sightline.Run.RankTrack,
                 traverse = Sightline.Game.Traverse,

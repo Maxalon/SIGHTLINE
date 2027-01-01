@@ -231,7 +231,7 @@ public partial class Game
     }
 
     /// A throw is the turn's attack: said while it is in hand, to whoever would have had a shot left after it.
-    public string ThrowCost() => Selected is { ActionsLeft: > 1, RunGun: false } u && (Armed("grenade") || Armed("item") && IsAttack(u.Item)) ? "THE THROW IS THIS TURN'S ATTACK: NO SHOT AFTER IT, OVERWATCH STILL WORKS" : null;
+    public string ThrowCost() => Selected is { ActionsLeft: > 1 } u && (Armed("grenade") || Armed("item") && IsAttack(u.Item)) ? "THE THROW IS THIS TURN'S ATTACK: NO SHOT AFTER IT, OVERWATCH STILL WORKS" : null;
     /// What a second press of its key would do, for the button of the verb in hand. Null: it has to be pointed at something.
     public static string AgainLabel(TargetVerb v) => v?.At == Aimed.Self ? "CONFIRM?" : v?.Id == "watch" ? "ALL ROUND?" : v?.Id == "patch" ? "CONFIRM?" : null;
 
