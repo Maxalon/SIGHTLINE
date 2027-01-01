@@ -866,6 +866,10 @@ allows; MARCH ON takes the others, and none of them ends up where the one at the
 Whoever was taken out at a task is out of the plan, so for a while the others only queued up behind them and the word about the way came turns later or never: of 16 towers 6 had it, 3 were told 2 to 5 turns late and 3 not at all. Now the same pause says both, in the turn it happens:
 "RELAY IN REACH OF KRESS, WHO IS IN THE WAY OF VEGA. MOVE KRESS FIRST" (`SIGHTLINE_MARCHATONCE=0`, leg s).
 
+**Words without a stop.** A live wire found on the way: the note says on which way to which floor, by what the squad goes instead and how many tiles that is. A turn of fewer than four tiles a head with everybody fresh: in a passage, at the foot, in the queue, or a last action kept beside
+unscanned ground. Such a note is there again when the next turn begins (`SIGHTLINE_MARCHTELLS=0`; leg v). Fire on a soldier is told once, with what it costs, and not again as a hit each turn; once more when the next of it brings them down (`SIGHTLINE_MARCHAILS=0`).
+An action left over when the march ends the turn is lost, so it reloads a gun that is half empty or worse; nobody stands anywhere else for it (`SIGHTLINE_MARCHRELOAD=0`).
+
 **The key after a stop.** Enter means END TURN again once a march is over. The first press then says how many can still act and asks; a second one within 0.8 seconds of the stop does nothing. After a pause the button still reads MARCH ON.
 
 **The squad keeps together.** In the open nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
@@ -873,6 +877,10 @@ While somebody's way this turn takes a stair, ladder or ramp, the foremost goes 
 Over several floors nobody takes a stair or ladder that puts them two landings ahead of half the squad (`SIGHTLINE_MARCHLANDING=0`, leg q). Two ahead of the very last was measured as well: a turn in four more, for a whole squad does not fit round one stair and everybody waits for the sixth in the queue.
 Onto a floor nobody has scanned the first one waits below until somebody with a gun and an action left is one action from the landing, so a contact up there does not find them alone (`SIGHTLINE_MARCHFOOT=0`; MARCHTEST leg m: 9 of 12 stairs before, 0 after).
 Meanwhile those who can still get up this turn queue before those who cannot. Price: 83 turns for the 12 towers of the test instead of 82, 2 turns more on 12 stairs where the squad comes from far.
+Nobody spends their last action on the head of a stair or ladder while one of the squad is still below it (`SIGHTLINE_MARCHHEAD=0`; legs e and t). They climb with an action left to step aside, or as far as a tile beside the head, or wait below.
+Before, a contact at that moment left them alone upstairs and nobody else could come up. Six soldiers in 60 towers: 80 such moments before, none after; 370 turns before, 382 after (3.2 in a hundred). Four soldiers in the twelve towers of leg e: 83 turns both ways.
+What remains: the first one up can still stand there without an action, beside the head, and the others can follow.
+On one floor the three tiles are counted from the end of the file when they go one behind another through a narrow place (`SIGHTLINE_MARCHFILE=0`; leg u): 101 squads of six over the ground, 499 turns before, 415 after. On the way to a stair it stays as it was: there it pulled them 21 tiles apart.
 The picture goes to a hostile that stops the march or is named by a banner, floor and all, until the player asks for somebody.
 A captive, and whoever carries somebody, never passes the foremost gun. While a soldier is down and nobody carries them the squad does not march: it would leave them behind.
 

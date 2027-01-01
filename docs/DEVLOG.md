@@ -23083,3 +23083,14 @@ SCOUT FLIGHT is worth its 20 in a tower: its marks made the plan of M9, and it w
 Checks: WORDTEST (T, U, V), MARKERTEST (G, H). Frame time with post-FX: 40x24 17.1 to 16.9 ms, tower 25.6 to 24.9 ms, within the noise.
 SETTINGSTEST's leg that clicks through a squadmate clears the stray-click guard's memory first: the stage moves the squad, and the guard held the click for a hostile that had gone out of sight with it.
 **Still ugly:** feet, shove arrows and plates of three or four at a roof's edge; words that change sides in a crowd; a pointed sign faint behind its own explanation; several ROOF words at once. Not played by hand.
+
+## THE MARCH STRANDS NOBODY, AND SAYS WHY (2027-01-01)
+
+The faults of "ACT 2 BY HAND, WITH EVENTS AND SUPPORT". `=0` restores the old way of each:
+- **Nobody ends a turn without an action on a stair's or ladder's head while one of the squad is still below** (`SIGHTLINE_MARCHHEAD`). 60 towers, six soldiers: stranded 80 to 0, turns 370 to 382 (+3.2%, the bar was +5%); 12 towers, four soldiers: 83 turns both ways. The first one up can still be alone, but beside the head, and the others follow.
+- **Fire and bleeding stop it once** and the note says the cost, the turns left and a medic in reach; once more when the next burn brings them down (`SIGHTLINE_MARCHAILS`).
+- **A way round a live wire and a slow turn say why** (`SIGHTLINE_MARCHTELLS`). The crawl was the pace rule: three tiles from first to last, and six in single file are five long already (`SIGHTLINE_MARCHFILE`). 101 squads over the ground: 499 to 415 turns, slow turns 90 to 36. Not on the way to a stair, where it pulled one squad 21 tiles apart.
+- NEW CONTACT goes when that one does. An action left over when the march ends the turn reloads a gun half empty or worse (`SIGHTLINE_MARCHRELOAD`). A relay's model on another floor takes the click as its flag does (`SIGHTLINE_BODYCLICK`).
+
+**The path search is faster for everybody**: `Grid.CostMap` has a heap instead of a sorted set, can stop at a goal, and a plan keeps the ways it found. The same result on 140,000 maps. MARCHTEST from 5m27 to about 1m10 of CPU with the new legs in it.
+By hand: the climb of M10's start and a march with two on fire. **Left:** 7 of 36 slow turns still say nothing; a relay that is cut takes no click on its model; the wire note was seen on a stage only.
