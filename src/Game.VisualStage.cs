@@ -246,6 +246,13 @@ public partial class Game
                 };
                 break;
             }
+            case "slips":       // from frame 720 a hostile in sight steps behind something: its mark has to lie where it went
+            {
+                var foe = Enemies.Where(e => e.Alive).OrderByDescending(Bosses.Is).First(); foe.Alert = AlertLevel.Alert; foreach (var e in Enemies) if (e != foe) e.Alive = false; View3D.Observe(this);
+                var from = StageNear(c, 4, 200, map).SelectMany(t => StageNear(t, 1, 8, map).Where(q => Util.ChebyDist(t.x, t.y, q.x, q.y) == 1 && Grid.CanSee(t.x, t.y, q.x, q.y) && Vision.At(t.x, t.y) == Vision.Visible && Vision.At(q.x, q.y) != Vision.Visible).Select(q => (t, q))).FirstOrDefault();
+                if (from == default) { Console.WriteLine("STAGE slips: no such tile"); break; }
+                StagePut(foe, from.t.x, from.t.y); View3D.Observe(this); SquadConcealed = false; BriefLines = null; BriefTimer = 0f; _stageLate = () => EnqueuePath(foe, new List<(int x, int y)> { from.q }, Team.Enemy); break;
+            }
             case "frag": case "kill": case "hit":
             {
                 View3D.Observe(this);

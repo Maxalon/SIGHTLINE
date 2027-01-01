@@ -774,9 +774,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 4, Raylib.Fade(hc, txtA));
             }
             // AP pips
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < Pips(u); i++)
             {
-                var pip = new Rectangle(r.X + 9 + i * 22, r.Y + 34, 18, 6);
+                var pip = Pips(u) > 2 ? new Rectangle(r.X + 9 + i * 15, r.Y + 34, 12, 6) : new Rectangle(r.X + 9 + i * 22, r.Y + 34, 18, 6);
                 bool on = i < u.ActionsLeft;
                 Raylib.DrawRectangleRounded(pip, 0.5f, 4, Raylib.Fade(on ? Pal.Accent : Pal.RGBA(28, 39, 51), txtA));
             }
@@ -784,7 +784,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(u.IsVip ? "ASSET" : Run.RankShort[Util.Clamp(u.Rank, 0, Run.RankShort.Length - 1)], new Vector2((int)r.X + 58, (int)r.Y + 33), 12, 1f, Raylib.Fade(u.IsVip ? Pal.VipGold : Pal.TxtDim, txtA));
             // W12: the class silhouette in the chip's lower-right corner — the same shape the board
             // draws, so chip -> soldier matching is instant even before names are learned.
-            Renderer.DrawCodexGlyph(u.Cls, new Vector2(r.X + 118, r.Y + 39),
+            Renderer.DrawCodexGlyph(u.Cls, new Vector2(r.X + 117, r.Y + 34),
                 Raylib.Fade(u.IsVip ? Pal.VipGold : Pal.Friend, (sel ? 1f : 0.75f) * txtA), 0.8f);
 
             // role tag: DOWN countdown (FUL-7) outranks WOUNDED (red), else custom tag / strengths
@@ -1554,11 +1554,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         HpNumber(u, bar, frac);
 
-        // action pips (a flank-kill refund tops a soldier back up to — never above — its
-        // 2-action budget, so two pips still cover every state)
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < Pips(u); i++)
         {
-            var pip = new Rectangle(x + 14 + i * 26, y + 60, 22, 7);
+            var pip = Pips(u) > 2 ? new Rectangle(x + 14 + i * 18, y + 60, 15, 7) : new Rectangle(x + 14 + i * 26, y + 60, 22, 7);
             bool on = i < u.ActionsLeft;
             Raylib.DrawRectangleRounded(pip, 0.5f, 4, on ? Pal.Accent : Pal.RGBA(28, 39, 51));
         }
@@ -2479,6 +2477,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// unambiguously the tooltip's own. Test-only; nothing in normal play calls it.
     public static void DebugDrawBanner(Game g) => DrawBanner(g);
     public static void DebugDrawTooltip(Game g) => DrawTooltip(g);
+    /// Action pips on a card: two, and a third while RUN & GUN or a kill's refund has given one.
+    static int Pips(Unit u) => Math.Max(2, u.ActionsLeft);
 
     /// Where a `w` x `h` card about a shot goes: beside the target, on whichever side covers neither
     /// the target, the shooter, the line between them nor anyone else worth looking at. It follows the
@@ -2657,7 +2657,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int onFrom = idLines?.Count ?? 0;
         if (d != null && idTitle != null)
         {
-            foreach (var s in d.Statuses) On(s.Turns > 0, $"{StatusDef.Name(s.Kind)} {s.Turns}");
+            foreach (var s in d.Statuses) On(s.Turns > 0, $"{StatusDef.Name(s.Kind)} {s.Turns}" + (s.Kind == StatusKind.Burning && Game.BurnsOut(d) && !g.KeptInSight(d) ? ", DIES OF IT AS THEIR TURN BEGINS" : ""));
             On(Renderer.ShowEnemyAmmo(d) && d.Ammo <= 0, "EMPTY MAGAZINE"); On(d.Marked, "MARKED"); On(d.Hunkered && !d.DugIn, "HUNKERED"); On(o.Crossfire, "CROSSFIRE");
             On(d.Routed <= 0 && g.PodWavering(d) && !flags.Exists(f => f.label.StartsWith("GROUP ")), "WAVERS");
             if (on.Count > 0) idLines.AddRange(WrapText("ON IT: " + string.Join(", ", on), 12, 300));
@@ -2723,7 +2723,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // W9: the EFFECTIVE band (after THIS defender's reduction), not the raw weapon band. Against
         // a guarded HVT this row read 3-5 for a shot that deals 1-2, with GRAZE 1 right beneath it.
         // against what it has left, so that "does this kill?" needs no counting of bars
-        string dmg = d == null ? $"{o.DmgMinEff}-{o.DmgMaxEff}" : Game.Against(o.DmgMinEff, o.DmgMaxEff, d, row: true);
+        string dmg = d == null ? $"{o.DmgMinEff}-{o.DmgMaxEff}" : Game.Against(o.DmgMinEff, o.DmgMaxEff, d, row: true, kept: g.KeptInSight(d));
         if (g.HoldText(d, o) is { } held) dmg = held;      // a mid-boss that still holds at half, the ward of the finale: what this shot can really take
         Cfg.Text(dmg, new Vector2(x + w - (int)Cfg.Measure(dmg, 16, 1f).X - pad, oy + 56), 16, 1f, Pal.Txt);
         // Graze safety net: a near-miss still hits for this guaranteed floor instead of whiffing
@@ -6779,7 +6779,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var rows = WrapText(text, WorksFs, (int)w);
         if (rows.Count > WorksRows) { rows[WorksRows - 1] = Clip(rows[WorksRows - 1] + " " + rows[WorksRows], WorksFs, (int)w); rows.RemoveRange(WorksRows, rows.Count - WorksRows); }
         for (int i = 0; i < rows.Count; i++)
-            Cfg.Text(rows[i], new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(rows[i], WorksFs, 1f).X / 2) : (int)x, (int)bottom - (rows.Count - i) * WorksRow), WorksFs, 1f, ink ?? Pal.VipGold);
+            Cfg.Text(rows[i], new Vector2(centre ? (int)(x + w / 2 - Cfg.Measure(rows[i], WorksFs, 1f).X / 2) : (int)x, (int)bottom - (rows.Count - i) * WorksRow), WorksFs, 1f, ink ?? (text.StartsWith(Synergy.NoUse) ? Pal.Foe : Pal.VipGold));
     }
 
     /// SPECIALISTS: how far this card takes the soldier along a line; the piece that makes one is green.
@@ -6960,7 +6960,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         else if (Run.RankTrack && u.HasSignature && u.XpLast != null && u.Xp - u.XpLast.Sum() < Xp.Need[Run.SignatureRank])
             Cfg.Text($"NEW: {u.AbilityName} [5]", new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.VipGold);
         else if (Specialist.Standing(g.RunState, u) is { } standing)
-            Cfg.Text(standing, new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, benched ? Pal.TxtDim : Pal.Friend);
+        {
+            int sx = x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, room = x + w - 524 - 8 - sx;       // three lines level at the top reach the health lane
+            Cfg.Text(Cfg.Measure(standing, 12, 1f).X <= room ? standing : Clip(standing.Replace("SPECIALIST", "SPEC."), 12, room), new Vector2(sx, y + 9), 12, 1f, benched ? Pal.TxtDim : Pal.Friend);
+        }
         // class is always on the row so benching is an informed choice; WOUND is flagged in red.
         string rankLine = $"{u.RankName} - {u.Cls}";
         if (u.Wound > 0 && !Wounds.Stay) rankLine += $"  WOUNDED({u.Wound})";

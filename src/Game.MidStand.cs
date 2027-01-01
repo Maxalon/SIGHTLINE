@@ -26,12 +26,14 @@ public partial class Game
     public static bool StandsAt(Run run, int mission) => (MidGuard > 0 || MidWard > 0) && BoardCurve && Edges.Enabled && run is { Act: 1 } && !Sightline.Heat.IsRecruit(run.HeatLevel) && mission >= Run.MaxMissions - 2 && mission < Run.MaxMissions;
 
     // ── words ──
-    static string Leaves(int guards) => string.Join(" and ", new[] { MidWard > 0 ? "a ward covers it until your next turn" + (MidWardLong && guards > 0 ? ", through it if hit in their turn," : "") : null, guards > 0 ? Guards(guards) + " beside it" : null }.Where(s => s != null));
+    static string Leaves(int guards) => string.Join(" and ", new[] { MidWard > 0 ? "a ward covers it until your next turn" : null, guards > 0 ? Guards(guards) + " beside it" : null }.Where(s => s != null));
+    /// Brought down in their turn it has the ward through the squad's next one too, or the guard would come for nothing.
+    static string WardLong(int guards) => MidWard > 0 && MidWardLong && guards > 0 ? "If that happens in their turn, the ward lasts through yours as well. " : "";
     const string StandHead = "AT HALF HP — ";
     /// What is to come, for the briefing; null: nothing. It is on the card from the first turn on, not only behind the objective line.
-    string StandBrief => Enemies.FirstOrDefault(e => e.Alive && e.Stands) is { } b && Leaves(GuardNow) is { Length: > 0 } s ? $"{StandHead}{b.Name} makes a stand: {s}. {(GuardNow > 0 ? "Save shots for the guard" : "Shots at the ward are wasted")}" : null;
+    string StandBrief => Enemies.FirstOrDefault(e => e.Alive && e.Stands) is { } b && Leaves(GuardNow) is { Length: > 0 } s ? $"{StandHead}{b.Name} makes a stand: {s}. {WardLong(GuardNow)}{(GuardNow > 0 ? "Save shots for the guard" : "Shots at the ward are wasted")}" : null;
     /// For its card.
-    string StandLine(Unit u) => MidWarded(u) ? $"Nothing hurts it {WardUntil}. " : u.Stands && Leaves(GuardNow) is { Length: > 0 } s ? $"At {Bosses.Mark(u)} HP it rages, {s}. " : "";
+    string StandLine(Unit u) => MidWarded(u) ? $"Nothing hurts it {WardUntil}. " : u.Stands && Leaves(GuardNow) is { Length: > 0 } s ? $"At {Bosses.Mark(u)} HP it rages, {s}. {WardLong(GuardNow)}" : "";
 
     /// It is down to half. What comes of it, for the banner; null: nothing.
     string MakesAStand(Unit boss, bool held)

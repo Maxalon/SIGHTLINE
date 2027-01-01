@@ -235,7 +235,7 @@ public static partial class View3D
     {
         var gr = g.Grid;
         // the outline says it too, but it is easy to overlook; and the second action is the one that shoots
-        string price = g.PathPreview.Count == 0 || g.Selected is not { } walker ? null : walker.Slipstreaming ? g.MoveActions(x, y) == 0 ? "SLIPSTREAM: FREE" : "SLIPSTREAM: ONE ACTION" : g.MoveActions(x, y) > 1 ? "BOTH ACTIONS" : null;
+        string price = g.PathPreview.Count == 0 || g.Selected is not { } walker ? null : walker.Slipstreaming ? g.MoveActions(x, y) == 0 ? "SLIPSTREAM: FREE" : "SLIPSTREAM: ONE ACTION" : g.MoveActions(x, y) > 1 ? walker.ActionsLeft > 2 ? "2 OF 3 ACTIONS" : "BOTH ACTIONS" : null;
         if (g.WorkNextTurn(x, y) is { } verb) price = (price ?? "LAST ACTION") + $", {verb} NEXT TURN";
         if (g.CorksMove(x, y) is { } corks) price = (price ?? "LAST ACTION") + ", " + corks;
         if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return price;
@@ -291,7 +291,7 @@ public static partial class View3D
         {
             if (Targeting(g) || g.SeenUnitAt(x, y) is { } on && (on.Team != Team.Player || g.WayUpAt(x, y) == null && !(g.SquadPicked && g.MarchPointed != null))) return;       // one of ours on the way up hides what it is; and the squad can be sent to the captive
             s = LevelLine(g, x, y); var hot = HotWay(g); if (s == null && hot == null) return;
-            ink = g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null || g.PathPreview.Count > 0 && s?.Contains("BOTH ACTIONS") == true ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
+            ink = g.MarchPointed is { } mp ? mp.No != null ? Pal.Suspect : Pal.Friend : hot != null || g.ThroughWire(x, y) || Atlas.Tall && s.Contains("LIVE WIRE") || g.AtLedge(x, y) ? Pal.Foe : g.InTheWay(x, y) != null || g.PathPreview.Count > 0 && s != null && (s.Contains("BOTH ACTIONS") || s.Contains("OF 3 ACTIONS")) ? Pal.Accent : g.PathPreview.Count > 0 ? Pal.Friend : Pal.TxtDim;
             if (hot != null) s = s == null ? hot : s + "  " + hot;
         }
         var p = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), cam);

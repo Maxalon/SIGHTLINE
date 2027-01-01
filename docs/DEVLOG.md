@@ -23221,3 +23221,21 @@ Base eaee9b1e, paired, fresh slots 1350000+, bars first:
 **Heat 8 is much harder: 15.3 to 8.7% (+-4.1, n 300),** probably because NO QUARTER adds a point to every answer. Kept on purpose: it is the last rung, the bots never pin a mate before a kill, and a player can. If the top is ever played by hand and feels unfair, this is the first thing to look at.
 By hand (heat 4): M8 better than before, twice the red line changed the order (whom first; pin the VIPER, then kill). M5 as flat as before: the specialist ran alone into four watches. One player, one board.
 **Left:** a click on a tile blocked by a squad mate does nothing and the card does not say why. Tables and diary: `docs/measurements/middle89/`.
+
+## A FIFTH CAMPAIGN BY HAND, HEAT 0 (2027-01-01)
+
+Act 1 from the title to the end, ten missions in a real window, no fight skipped: won, nobody lost, one soldier down. Played on the build before its mends and before "THE COST MOVES TO MISSIONS 5 TO 8".
+**Verdict:** a good game; most turns are a decision and the pieces add up. Dull turns 16 of 66: M1 2 of 7, M2 DEFEND 5 of 8, M3 1 of 7, M4 0 of 4, M5 2 of 6, M6 0 of 2, M7 1 of 7, M8 0 of 6, M9 RESCUE 4 of 11, M10 1 of 8. Best: the finale, turns 5 to 8 (two hold the relays, two shots miss, own smoke covers the boss, the last 13 from the far side). Worst: M2 DEFEND, a shooting gallery from a roof over the one edge where waves land.
+Where it sags: from M7 ordinary hostiles are one or two free shots for a practised player at heat 0; whether losses come from choices was not seen, there were none.
+
+Mended:
+- **LAST SEEN** was missing when a hostile stepped out of sight before the squad's eyes; it cost the boss of M8 and M10. The mark lies where it went, one step and no further.
+- **MAGMA could shut the board:** 45 of 192 sample boards had no way across that does not burn. `Terrain.OpenFords` puts out the vents on the shortest way, 3 at most on one board, no die drawn. `SIGHTLINE_FORDS=0`. Changes some boards at every heat.
+- **The closing picture** holds the place of the last blow and the whole standing squad, above the word.
+- Own soldiers behind a crate keep their full ink (dim means no actions left). RUN & GUN's third action has a pip, the move label says 2 OF 3 ACTIONS.
+- The shot card said DIES where an AID STATION keeps the hostile on 1 HP; it says so, and when fire will finish somebody by itself. MOMENTUM beside ADRENALINE says NO USE HERE.
+- A march blocked by a comrade blamed a vent. Plainer words for the sleepers' call, a mid-boss's guard and ward, the finale's next relay.
+
+**Not seen on screen after the mend:** the fords, the barracks line, the MOMENTUM and KEPT ON 1 HP cards, the relay label.
+**Left:** nothing points to the boss when the finale's clock starts; RUN & GUN needs its key twice; MARCH ON onto the EVAC leaves somebody one tile short and ends the turn, and the preview does not say it will wait for a spent soldier; SURGE is told too late, SLIPSTREAM shows IN 2 while armed; seven picks in a row after M8; "no gain past MASTER", "this is your run's thesis"; Enter does nothing on the barracks map with a mission chosen; the doctrine page highlights two cards; a fifth or sixth soldier joins almost unsaid.
+**Judged:** a practised player winning at heat 0 is what heat 0 is for, so no piece is nerfed for it (it would hit weak squads hardest). Two proposals go on: DEFEND needs a second landing edge, DECAPITATE's target must not run at the squad.

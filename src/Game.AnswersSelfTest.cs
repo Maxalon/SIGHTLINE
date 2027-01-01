@@ -1,4 +1,5 @@
 using System;
+using Raylib_cs;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -59,7 +60,9 @@ public partial class Game
             Scene(house: true); s = Foe("SHIELD", AnswerKind.Wall, R + 3, 3); m = Foe("GRUNT", AnswerKind.Wall, R + 4, 3); var below = Foe("GRUNT", AnswerKind.Wall, 10, 3); (u.X, u.Y) = (R, 3);
             Must(WallFor(g.Grid, m, u.X, u.Y) == s && WallFor(g.Grid, below, 7, 3) == null, "WALL: upstairs it covers nobody, or the floor below");
             // ── AID STATION ──
-            Scene(); var med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5); Hit(u, m, 30);
+            string CardOf(Unit foe) { var says = new List<(string, float)>(); g.Selected = u; g.AimMode = true; g.AimTarget = foe; var pin = Hud.MousePin; Hud.MousePin = View3D.MarkerAt(g.Grid, foe, g.Cam3D).Plate; (g.HoverX, g.HoverY) = (foe.X, foe.Y); g.HoverValid = true; g.HoverLines.Clear(); g.HoverOdds = Combat.ComputeOdds(g.Grid, u, foe, g.HoverLines); g.ShowOdds = true; Cfg.CaptureText = says; Raylib.BeginDrawing(); Hud.DebugDrawTooltip(g); Raylib.EndDrawing(); Cfg.CaptureText = null; Hud.MousePin = pin; g.ShowOdds = g.AimMode = false; g.AimTarget = null; return string.Join("/", says.Select(t => t.Item1)); }
+            Scene(); var med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5); m.Hp = 1; Must(CardOf(m) is var aid && aid.Contains(": KEPT ON 1 HP") && !aid.Contains(": DIES"), $"AID: the card of one it saves says '{aid}'"); m.Kept = true; m.AddStatus(StatusKind.Burning, 2); Must(CardOf(m) is var burn && burn.Contains(": DIES") && burn.Contains("DIES OF IT"), $"AID: the card of a saved one on fire says '{burn}'");
+            Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5); Hit(u, m, 30);
             Must(m.Alive && m.Hp == 1 && m.Kept, "AID: a hit in the medic's sight kills"); int kills = u.Kills; Hit(u, m, 30); Must(!m.Alive, "AID: saved twice");
             Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("BRUISER", AnswerKind.Aid, 9, 5); kills = u.Kills; Hit(u, m, 30); Must(u.Kills == kills, "AID: a saved one counts as a kill"); Hit(u, med, 30); Must(!med.Alive, "AID: the medic saves itself");
             Scene(); med = Foe("MEDIC", AnswerKind.Aid, 11, 5); m = Foe("MEDIC", AnswerKind.Aid, 9, 5); Must(g.KeeperOf(m) == null, "AID: one medic saves another");

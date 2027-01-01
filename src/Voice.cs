@@ -213,7 +213,7 @@ public static class Voice
     /// The same with the COUNTER-PREP against them bought: what is left of their rule.
     static string PreparedLine(Faction f) => f switch
     {
-        Faction.Syndicate => $"Syndicate optics shoot over low cover, but your counter-prep has blinded them: here it costs them its {LowCoverDefense} like anybody else.",
+        Faction.Syndicate => $"Syndicate optics shoot over low cover, but your counter-prep has blinded them: here low cover costs them {LowCoverDefense} aim, as it does everybody else.",
         Faction.Legion    => $"Let the Legion inside {Unit.CloseRange} tiles and it picks up +{Combat.LegionCloseAim} aim and +{Combat.LegionCloseCrit} crit. Your counter-prep takes {Combat.PrepLegionArmor} damage off every hit.",
         _                 => $"The Wardens want distance, but your counter-prep has cost them the +{Combat.WardenLongAim} aim they gain past {Unit.LongRange} tiles.",
     };

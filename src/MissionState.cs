@@ -100,7 +100,7 @@ public static class MissionState
         (typeof(ContractDef), "table or lever", "All IronRecruits SpearMen"),
         (typeof(Run), "table", "Ranks RankShort KillReq FreePool TaskPays"),
         (typeof(Vision), "the scan layer's switch, set at launch, and what goes out at the end of a finale", "Enabled Gone"),
-        (typeof(Terrain), "lever", "Enabled NewGround VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
+        (typeof(Terrain), "lever", "Enabled NewGround Fords VentStepExtra VentBurnTurns RiftFloor RiftTries SandStepOrth SandStepDiag"),
         (typeof(Edges), "lever", "Enabled Destructible"),
         (typeof(Heights), "lever", "OneFloor"),
         (typeof(Storeys), "lever", "Enabled Act2 Tower Ground Opening LongLadder Held NearPad AtTheCorner Doorman RoofFinale PorterShoots PadPursuit FallKills RelayAtLadder BothGuarded GuardFellBack ThrowsNeedLine"),

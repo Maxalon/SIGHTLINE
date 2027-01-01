@@ -53,6 +53,14 @@ public partial class Game
             New(2); g.AutoPlay = true; Clear(g.Players[0]); bool held = false; for (int i = 0; i < 30; i++) { Frame(); held |= g.Ending != null; } Must(!held, "(a) a bot waits for the moment"); g.AutoPlay = false;
             New(2); Clear(g.Players[0]); for (int i = 0; i < 40 && g.Ending == null; i++) Frame(); int paid = g._run.Mission; Must(g.Ending != null && g.Phase == Phase.PlayerTurn, "(a) no moment to cut"); g.CloseEnding(); Must(Home() && g.Ending == null, "(a) closed in the middle it settles nothing");
 
+            {   // the picture it ends on: the last one fell in a corner, and the squad that did it is in the picture too, clear of the word
+                New(2); var zoom = (View3D.Zoom, View3D.Pan); gun = g.Players[0]; var end = g.Enemies.First(e => e.Alive); (end.X, end.Y) = (g.Grid.W - 1, g.Grid.H - 1); end.SyncPos();
+                foreach (var (p, i) in g.Players.Select((p, i) => (p, i))) { (p.X, p.Y) = (g.Grid.W - 16 + i, g.Grid.H - 9); p.SyncPos(); }
+                Clear(gun, end); for (int i = 0; i < 150 && !(g.Ending is { } en && en.T > 1.9f); i++) Frame();
+                int seen = g.Players.Count(p => { var c = View3D.TilePoint(g, p.X, p.Y); return c.X > 40 && c.X < Cfg.ScreenW - 40 && c.Y > Cfg.HudTopInset + 20 && c.Y < Cfg.ScreenH * 0.66f; }); var spot = View3D.TilePoint(g, end.X, end.Y);
+                Must(g.Ending != null && seen == g.Players.Count && spot.X > 0 && spot.X < Cfg.ScreenW && spot.Y < Cfg.ScreenH * 0.66f, $"(a) the last picture has {seen} of {g.Players.Count} in it, and the last blow at {spot.X:0},{spot.Y:0}"); (View3D.Zoom, View3D.Pan) = zoom;
+            }
+
             New(Run.MaxMissions, null); gun = g.Players[1]; var boss = g.Hvt; Must(boss != null && g.Objective == Objective.Decapitate, "(a) no boss in the finale");
             if (boss != null)
             {
@@ -70,7 +78,7 @@ public partial class Game
             }
 
             // ── (b) ──
-            Vision.Enabled = true; New(3); var me = g.Players[0]; var foe = g.Enemies.First(e => e.Alive);
+            Vision.Enabled = true; Util.Reseed(7); New(3); var me = g.Players[0]; var foe = g.Enemies.First(e => e.Alive);
             string Hear(Action a) { g.SquadConcealed = true; g.BannerSub = null; g.BannerTimer = 0; a(); return $"{g.BannerText}|{g.BannerSub}"; }
             Vision.Refresh(g.Grid, g.Players); foreach (var e in g.Enemies) if (!Vision.Shows(e)) { foe = e; break; } Must(!Vision.Shows(foe), "(b) nobody hidden to come near");
             string dark = Hear(() => g.BreakConcealment(target: me, seenBy: foe)), loud = Hear(() => g.BreakConcealment()), hit = Hear(() => g.BreakConcealment(me));

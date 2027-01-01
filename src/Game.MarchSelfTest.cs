@@ -269,6 +269,11 @@ public partial class Game
                     if (gap && g.MarchSquad.Any(p => p.X < 11)) Fail($"(b) vents with a gap: they did not get past, '{g._marchNote}'");
                 }
             }
+            {   // vents all across but one dry tile, and a comrade stands on it: the comrade is named, not the vents
+                var g = Bare(1); var sq = g.MarchSquad; for (int y = 0; y < g.Grid.H; y++) if (y != 3) g.Grid.Ground[8, y] = GroundKind.Vent; g.Grid.AnyVent = true; (sq[0].X, sq[0].Y) = (5, 3); (sq[1].X, sq[1].Y) = (8, 3); sq[0].SyncPos(); sq[1].SyncPos(); Look(g);
+                g.Selected = sq[0]; g.SquadPicked = false; var p = g.PlanMarch(new() { sq[0] }, (22, 3), null, false); if (p.No != null || p.But != $"BUT {sq[1].Name} HAS TO MAKE WAY") Fail($"(b) a comrade on the one dry tile: '{p.No}', '{p.But}'");
+                Stats.ClearLog(); g.LogMarch("March: ", $"INTEL IN REACH OF {sq[0].Name}. MARCH ON LEAVES IT"); string log = Stats.CombatLog.LastOrDefault().Text ?? ""; if (!log.Contains($"INTEL in reach of {sq[0].Name}. MARCH ON leaves it")) Fail($"(b) the log says '{log}'");
+            }
             {   // a watched lane: no order while the watcher is seen, no step once they are, and the plan itself keeps out of the lane
                 var g = Bare(1); var e = g.Enemies[0]; Send(g, (24, 6)); e.Alive = true; e.Hp = 5; e.Ammo = 3; e.Alert = AlertLevel.Alert; (e.X, e.Y) = (12, 2); e.SyncPos(); e.OnOverwatch = true; Look(g);
                 var was = g.Players.Select(p => (p.X, p.Y)).ToList(); Press(g); for (int i = 0; i < 30; i++) Frame(g);
