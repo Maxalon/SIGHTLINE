@@ -579,7 +579,7 @@ public partial class Game
     }
 
     /// MayWatch without the pop-up: the bar asks every frame.
-    bool WatchFree(Unit u) => CanWatch(u) && !u.HasStatus(StatusKind.Disoriented);
+    public bool WatchFree(Unit u) => CanWatch(u) && !u.HasStatus(StatusKind.Disoriented);
 
     // ══════════════════ CAPSTONES ══════════════════
     void IssueFury(Unit u)

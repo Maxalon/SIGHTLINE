@@ -60,7 +60,7 @@ public static partial class View3D
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", g.CanGrab(g.Selected) ? "NOT YOURS YET: GRAB [H]" : g.WorkerAt(g.LootTile.x, g.LootTile.y) is { } near ? $"{near.Name} CAN GRAB IT" : null, Pal.VipGold);
         if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: !Atlas.Tall || Atlas.Floor(g.Vip.X) == Floor);      // on another floor a flag to click, like a relay
         if (g.HasHvt && g.Hvt.Alive && Vision.Shows(g.Hvt)) Add(g.Hvt.X, g.Hvt.Y, "TARGET", null, Pal.VipGold, arrow: true);
-        if (g.CachePresent) Add(g.CacheX, g.CacheY, g.CacheIsSupplies ? "SUPPLIES" : "INTEL", g.CacheIsSupplies ? "STEP ON IT" : (g.HoverValid && (g.HoverX, g.HoverY) == (g.CacheX, g.CacheY) ? "STEP ON IT  " : "") + $"{g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", !g.CacheIsSupplies && g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
+        if (g.CachePresent) Add(g.CacheX, g.CacheY, g.CacheIsSupplies ? "SUPPLIES" : "INTEL", g.CacheIsSupplies ? g.SuppliesSay : (g.HoverValid && (g.HoverX, g.HoverY) == (g.CacheX, g.CacheY) ? "STEP ON IT  " : "") + $"{g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", !g.CacheIsSupplies && g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
         return l;
     }
 

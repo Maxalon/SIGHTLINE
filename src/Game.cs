@@ -8762,8 +8762,8 @@ public partial class Game
     void HandleNodeClick()
     {
         var m = Hud.RawMouse();
-        // the question stands for as long as the pointer rests on what it asks about
-        foreach (var (id, rect) in Hud.NodeBtns) if (Asks("node" + id) && Raylib.CheckCollisionPointRec(m, rect)) _askedAt = Inp.GetTime();
+        // the place chosen stays chosen, whether by click or by key: its card is there to be read, and nothing is lost by a late Enter
+        foreach (var (id, _) in Hud.NodeBtns) if (Asks("node" + id)) _askedAt = Inp.GetTime();
         // the keys of the other cards: [1] to [3] choose from the top, Enter goes where the question is. With nothing chosen Enter does nothing, or with one way on it asks about that
         var next = _run.NextNodes(); int slot = Inp.IsKeyPressed(KeyboardKey.One) ? 0 : Inp.IsKeyPressed(KeyboardKey.Two) ? 1 : Inp.IsKeyPressed(KeyboardKey.Three) ? 2 : -1;
         if (slot < 0 && Inp.IsKeyPressed(KeyboardKey.Enter) && Hud.NodeBtns.Count > 0 && (slot = next.FindIndex(n => Asks("node" + n.Id))) < 0 && next.Count == 1) slot = 0;

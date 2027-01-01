@@ -262,7 +262,7 @@ public partial class Game
         new()
         {
             Id = "watch", Slot = "overwatch", At = Aimed.Lane, Ink = () => Pal.VipGold,
-            Can = (g, u) => g.MayWatch(u),
+            Can = (g, u) => g.WatchFree(u),
             Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
             Do = (g, u, x, y) => g.IssueFocusWatch(u, Atlas.Dx(u.X, x), y - u.Y),
             Again = (g, u) => g.DoOverwatch(),

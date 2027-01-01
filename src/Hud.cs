@@ -1755,7 +1755,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // the objective's, the way out, a squadmate bleeding out. Each keeps its own column there, so
         // one arriving never moves another.
         bool can = interactive && u.CanAct;
-        bool gun = can && u.Ammo > 0, watch = interactive && Game.CanWatch(u);
+        bool gun = can && u.Ammo > 0, watch = interactive && g.WatchFree(u);
         var ab = u != null ? u.Ability : AbilityKind.None;
         string Charges(string name, int n) => n > 1 ? $"{name} x{n}" : name;
         // a utility slot; two frags are one button with two uses

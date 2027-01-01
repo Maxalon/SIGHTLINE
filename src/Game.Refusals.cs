@@ -62,7 +62,8 @@ public partial class Game
         if (row?.Kind == UpKind.Capstone && u.CapUsed) return "ONCE A MISSION, AND IT IS SPENT";
         if (v.Id is "certain" or "scythe" && u.ActionsLeft < 2) return "NEEDS 2 ACTIONS";
         if (v.Id is "flush" or "pierce" or "sweep" or "certain" or "scythe" && AttackSpent(u)) return WhyNoAttack(u);
-        if (v.Id is "flush" or "pierce" or "sweep" or "certain" or "scythe" or "fury" or "pin" && u.Ammo < (v.Id == "sweep" ? SweepRounds : 1)) return "RELOAD FIRST";
+        if (v.Id is "watch" or "digin" or "killlane" && u.HasStatus(StatusKind.Disoriented)) return "DAZED: NO WATCH THIS TURN";       // the button was lit, and neither key nor click did anything
+        if (v.Id is "watch" or "flush" or "pierce" or "sweep" or "certain" or "scythe" or "fury" or "pin" && u.Ammo < (v.Id == "sweep" ? SweepRounds : 1)) return "RELOAD FIRST";
         return v.Id switch
         {
             "grenade" => u.Grenades <= 0 ? "NO FRAG LEFT" : u.Carrying != null ? WhyNoAttack(u) : "ONE ATTACK A TURN, AND IT IS SPENT",

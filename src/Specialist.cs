@@ -147,7 +147,7 @@ public static class Specialist
         if (gains.Count == 0 && full != Tag.None) return $"{NoStep}they need more {Lines(full)} pieces of their own";
         if (gains.Count == 0) return $"{NoStep}nobody has a {Lines(Tags.Of(id)).Replace(", ", " or ")} piece";
         var top = gains.OrderByDescending(g => g.Up).ThenByDescending(g => g.Pays).ThenByDescending(g => g.N).First();
-        var same = gains.Where(g => g.U != top.U && g.Up == top.Up && g.Pays == top.Pays).Select(g => g.U.Name).ToList();       // said of those for whom it does the same: by name when it is one
+        var same = gains.Where(g => top.Pays && g.U != top.U && g.Up == top.Up && g.Pays == top.Pays).Select(g => g.U.Name).ToList();       // said of those for whom it does the same: by name when it is one. A line that gains nobody anything is said of one only
         return $"{top.U.Name} {top.Say}" + (same.Count == 0 ? "" : same.Count == 1 ? $", {same[0]} too" : $", {same.Count} others too");
     }
 
