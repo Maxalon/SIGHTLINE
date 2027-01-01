@@ -4873,7 +4873,7 @@ public partial class Game
             // and never a chain: this pass never calls ActivatePod.
             if (ClosestSightedDist(e) >= 0 || _linkedPods.Contains(e.PodId) || (sure != null && sure.Contains(e.PodId)))
             {
-                e.Alert = AlertLevel.Alert;
+                MdWoke(e.PodId, _linkedPods.Contains(e.PodId) ? 'L' : 'S'); e.Alert = AlertLevel.Alert;
                 Fx.PopText(e.Pos + new Vector2(0, -32), "ALERT", Pal.Foe, 18f);
             }
             else e.Alert = AlertLevel.Unaware;   // squad broke contact in time
@@ -4932,7 +4932,7 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!e.Alive || e.Active || e.PodId != podId) continue;
-            e.Alert = AlertLevel.Alert;
+            MdWoke(podId, 'A'); e.Alert = AlertLevel.Alert;
             any = true;
             if (BlowFirst && _blows > 0) _startled.Add(e); else RunForCover(e, claimed);
         }
@@ -7004,6 +7004,7 @@ public partial class Game
             Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
             added++;
         }
+        MdWave(rim, Enemies.Count - added);
         // On DEFEND the marks say that a wave lands when this turn ends (`MaybeWaveTelegraph`): left standing after it, they promised one more, in the last round too.
         // FUL-4: seal the wave's morale snapshot (the _podOrig pattern SetupMission uses for the
         // initial force) — one pod per wave, sized to what ACTUALLY landed under the cap.
