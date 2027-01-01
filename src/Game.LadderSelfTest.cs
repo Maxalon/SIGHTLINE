@@ -152,7 +152,7 @@ public partial class Game
                 var m = Heat.Mods[h - 1]; string d = m.Desc;
                 void Said(bool does, string word) => Is(does == d.Contains(word, StringComparison.OrdinalIgnoreCase), $"rung {h} {m.Name}: \"{d}\" and '{word}' ({does})");
                 Said(m.EnemyDelta > 0, m.EnemyDelta > 1 ? "enemies" : "+1 enemy"); Said(m.StatDelta > 0, "HP and aim"); Said(m.DmgDelta > 0, "hit for");
-                Said(m.Late > 0, "from mission 7"); Said(m.Sight > 0, "spot you"); Said(m.AiTier > 0, "focus fire"); Said(m.Pursuit > 0, "in pairs");
+                Said(m.Late > 0, "HP from mission 7"); Said(m.Answer > 0, "shoot back"); Said(m.Sight > 0, "spot you"); Said(m.AiTier > 0, "focus fire"); Said(m.Pursuit > 0, "captives"); Said(m.Cadre > 0, "specialist");
                 Said(m.Frags > 0, "grenades"); Said(m.HarshAttrition, "wounds"); Said(m.Exposed, "ambush"); Said(m.NoReinforcements, "replacement"); Said(m.FewRecruits, "half the recruits"); Said(m.LastSquad, "emergency");
                 Is(d.Length <= 2 * Heat.DescBudget, $"rung {h} {m.Name}: {d.Length} characters are more than two lines");
                 Is(m.AiTier == 0 || m.AiTier > Heat.AiTier(h - 1), $"rung {h}: a tier the rung below already has");
@@ -166,7 +166,7 @@ public partial class Game
             // what a rung says is on the board of mission 8, where nothing is eased in any more
             for (int h = 0; h <= Heat.Max; h++)
             {
-                var cool = StageBoard(4100, 8, Objective.Eliminate, 0); var hot = StageBoard(4100, 8, Objective.Eliminate, h); int bodies = Heat.EnemyDelta(h);
+                var cool = StageBoard(4100, 8, Objective.Eliminate, 0); var hot = StageBoard(4100, 8, Objective.Eliminate, h); int bodies = Heat.EnemyDelta(h) + Heat.Cadre(h);
                 Is(hot.Enemies.Count - cool.Enemies.Count == bodies, $"heat {h}: {hot.Enemies.Count} on the board, {cool.Enemies.Count} at heat 0, the rungs say +{bodies}");
                 foreach (var e in hot.Enemies)
                 {
@@ -180,8 +180,22 @@ public partial class Game
                 Is(o.WithdrawalCap == 4 + 2 * Heat.Pursuit(h) && st.WithdrawalCap == StealPursuit && StealPursuit < 4, $"heat {h}: {o.WithdrawalCap} chase a captive and {st.WithdrawalCap} the drive");
             }
 
+            // ELITE CADRE: one specialist more in missions 5 to 8, whatever the trims took, on no ELITE card; the briefing names it once it is opened again
+            Is(Heat.Cadre(3) == 0 && Heat.Cadre(4) == 1 && Heat.Cadre(8) == 1, $"ELITE CADRE: {Heat.Cadre(3)}, {Heat.Cadre(4)} and {Heat.Cadre(8)} specialists at heat 3, 4 and 8");
+            foreach (var obj in new[] { Objective.Eliminate, Objective.Sabotage, Objective.Defend, Objective.Rescue })
+                for (int m = 4; m <= 9; m++) foreach (bool elite in new[] { false, true })
+                {
+                    string at = $"cadre, mission {m} {obj}{(elite ? " ELITE" : "")}"; int want = !elite && m is >= 5 and <= 8 ? 1 : 0;
+                    int three = StageBoard(4500 + m, m, obj, 3, elite).Enemies.Count; var four = StageBoard(4500 + m, m, obj, 4, elite); string cls = Mission.CadreClass(m);
+                    Is(four.Enemies.Count - three == want && Mission.CurveCadre == want, $"{at}: {three} at heat 3, {four.Enemies.Count} at heat 4, not {want} more");
+                    if (want > 0) Is(four.Enemies[^1].Cls == cls, $"{at}: the last is a {four.Enemies[^1].Cls}, not a {cls}");
+                    if (four.BriefKept == null) continue;
+                    Is(four.BriefKept.Any(l => l.StartsWith("ELITE CADRE")) == want > 0 && (want == 0 || four.BriefKept.Any(l => l.Contains(four.Enemies[^1].Name))), $"{at}: the briefing says {string.Join(" / ", four.BriefKept)}");
+                    Is(four.BriefLines.Length <= 9 && !four.BriefLines.Any(l => l.StartsWith("ELITE CADRE")), $"{at}: a card of {four.BriefLines.Length} lines");
+                }
+
             // ---- the cards of the other modes: only what is real there ----
-            string[] camp = { "mission 7", "in pairs", "grenades", "wounds", "recruit", "emergency", "Intel" };
+            string[] camp = { "mission 5", "specialist", "mission 7", "captives", "grenades", "wounds", "recruit", "emergency", "Intel" };
             foreach (var mode in new[] { GameMode.Skirmish, GameMode.Endless })
                 for (int h = -1; h <= Heat.Max; h++)
                 {
