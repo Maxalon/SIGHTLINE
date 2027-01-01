@@ -23140,3 +23140,23 @@ Seven points from "HEAT 4 BY HAND" and three leftovers.
 - A cut relay's model takes the click, a floor is named once in a picture, the words of the dead SUPPRESSED state are gone (the saved member stays).
 
 **Left:** the mast of the HOLD sign crosses the hit chance of a target under it. The DIES card and the held click on one that ran off are proven by self-tests, not met by hand. The log over units in a zone could not be reproduced.
+
+## THE EMERGENCY SQUAD CAN FIGHT, AND THE RUN REMEMBERS ITS DEAD (2027-01-01)
+
+From "HEAT 4 BY HAND": the emergency squad from mission 7 on, and the stalled hold of a DEFEND. Diagnosed first (base 56455ddb, n 300 a row, slots 1250000-299); bars, tables and instrument: `docs/measurements/relief85/`.
+- **The squad came with ranks and 0.0 upgrades.** Their fork, second ability and perks waited for the barracks behind the mission they were sent to win. Called in 15% of runs at heat 0, 38% at heat 4, 72% on RECRUIT (greedy); after a wipe in missions 7 to 9 it won that mission 22 to 26% of the time and the run 0 to 2%.
+- **Now** (`SIGHTLINE_RELIEF=0` restores): recruits have two thirds of the best soldier's XP (was half) and have made the choices of their ranks. Also those of the finale's second try. No gear, no bonds: 1.6 upgrades a soldier against 4.0 of the squad that was lost.
+
+| paired, fresh slots from 1260000 | n | its mission after a wipe | run wins (limit) |
+|---|---|---|---|
+| heat 4, focus | 600 | M4-9: 28 to 40% (+11.3 +-8.5, bar +10) | 58.5 to 61.7, +3.2 (+4) |
+| RECRUIT, greedy | 600 | M7-9: 22 to 41% | 37.2 to 40.8, +3.7 (+5) |
+| heat 0, focus | 300 | M4-9: 33 to 39% (18 wipes) | 82.0 to 84.3, +2.3 (+4) |
+
+The same heat 4 wipes played again: old squad 26%, new 38%, the lost squad itself 56%. One bar missed by a hair: at heat 0 5 of 18 runs were won after such a wipe (28%, limit 25). Wipes in missions 1 to 3 gain nothing. These batches ran before wave85-says was merged in; its rules are the same.
+- **The stalled hold is rare** and stays: four or more contested rounds in a row in 1% of DEFENDs at heat 4, none at heat 0, 4% on RECRUIT greedy.
+- **The roll is whole:** whoever lay bleeding when the squad was lost is among the fallen; the bench leaves alive with its gear; the banner names both. A later recruit no longer takes the name of one who bled out.
+- **`Run.Memorial` was never saved.** After quit and CONTINUE the last screen and the hall of fame forgot everybody who had died, and FLAWLESS could be earned with dead. It is in the run's save now, append-only (SAVETEST, seen to fail without it). Runs saved before this know only who falls from now on.
+
+By hand (M7 DEFEND, heat 4, the emergency squad): lost at 4 of 5 rounds, in the open and with a frag of its own. A real fight, one game.
+**Left:** the player does not choose the recruits' upgrades; the tally for CAUSE OF DEATH still starts over at CONTINUE.

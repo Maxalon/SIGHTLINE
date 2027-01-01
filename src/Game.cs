@@ -2385,6 +2385,7 @@ public partial class Game
                            // C4: the biome fought in + how many tiles of mechanical ground it
                            // carried, so a rung can be split by ROOM. Pure reads; no draw.
                            Biome != null ? Biome.Name : "", CountGroundTiles());
+        if (Stats.Enabled) { var men = Players.Where(p => p.Alive && !p.IsVip).ToList(); Stats.Men($"{men.Count} {men.Sum(u => u.Rank)} {men.Sum(u => u.Ups.Count)} {men.Sum(u => u.MaxHp)}"); }
         TeleMissionBegin();
         Stats.RecordSynergies(_run); LineTele.MissionBegins(_run, Players, Enemies); BossTele.MissionBegins(_run, Enemies);
         // FUL-7: the PATCH per-presence denominator (corpsman enters via backfill only)
@@ -4564,9 +4565,9 @@ public partial class Game
     /// Rescue CAPTIVE-ABANDONED branch (all soldiers down, captive still caged — W2); other VIP/
     /// captive-lost losses stay instant. Returns false — letting the wipe become a real loss — when
     /// the checkpoint is already spent OR the wipe came too early (mission < 3: early failure ends
-    /// cleanly). Otherwise it burns the checkpoint, rebuilds the squad as a fresh emergency cadre of
-    /// rookies (keeping Intel / heat / map position), and RESTARTS the current mission from its start
-    /// (SetupMission re-checkpoints the save). The squad's veterans are gone — a bad mission is now
+    /// cleanly). Otherwise it burns the checkpoint, puts the emergency squad in its place
+    /// (src/Game.Relief.cs; Intel, heat and map position stay), and RESTARTS the current mission from its start
+    /// (SetupMission re-checkpoints the save). The squad's veterans are gone: a bad mission is
     /// survivable but costly, not run-ending. Can fire at most once per run, so there's no loop risk.
     bool TryReinforcements()
     {
@@ -4574,18 +4575,19 @@ public partial class Game
         if (Holds(false, () => TryReinforcements(), "AGAIN")) return true;
         RtKeep(); _run.CheckpointUsed = true;
 
-        // fresh emergency squad: deploy as many rookies as this mission fields (fall back to the
-        // attrition floor of 3). The cadre carries no bought mods/veteran history — that's the price
-        // of the wipe — but it is DEPTH-SCALED (APEX W8): each recruit arrives with (Mission-1)/2
-        // seeded kills and is promoted at the draft (rank + a queued perk offer for the next
-        // barracks; DebriefSurvivors prunes rather than clears, so the offer survives). A mission-5
-        // wipe redeploying literal 0-kill rookies against the mission-5 force was the flagged
-        // death-spiral. Distinct callsigns (APEX W5): the cadre is drawn with a taken-names set so
-        // two "ROOK"s can't share (and silently merge) bond/memorial records.
+        // A fresh emergency squad: as many recruits as this mission fields (never fewer than the attrition floor). They carry
+        // no bought gear and no veteran history, that is the price of the wipe, but they have ranks and what those ranks give
+        // (src/Game.Relief.cs). Their callsigns are drawn past the names already taken, so that two can't share (and silently
+        // merge) bond and memorial records.
         // Whoever BOARDED before the rest fell is alive and safe: they redeploy with the cadre, which
         // only fills the seats that are empty. Nobody aboard (every wipe off a big board) = the
         // unchanged path.
         var kept = Aboard.Where(a => a.Alive && !a.IsVip).ToList();
+        var bled = Players.Where(p => p.Alive && p.Downed && !p.IsVip).ToList();
+        foreach (var p in Players) p.Carrying = p.CarriedBy = null;
+        foreach (var p in bled) LeaveBehind(p);      // nobody is left to carry them: they are on the roll of the fallen with the rest
+        // who sat this one out and, when ground is lost a second time, who still stands: the run goes on without them, and says so
+        var home = _run.Squad.Where(u => u.Alive && !kept.Contains(u)).ToList();
         int bestXp = _run.BestXp(_run.Mission - 1);
         _run.Squad = new List<Unit>(kept);
         FillSeats(kept.Count, new HashSet<string>(kept.Select(k => k.Name)), bestXp);
@@ -4596,6 +4598,7 @@ public partial class Game
         // anywhere in the archive. Stats.FlushOpenMission is the structural backstop, but only the
         // caller knows `_turnCount`, so closing it here is what makes the row's turn count exact.
         Stats.EndVerbMission(Players);
+        if (Stats.Enabled) Stats.Men($" kept {kept.Count} bled {bled.Count} stand {home.Count(u => !u.Benched)} bench {home.Count(u => u.Benched)} hurt {home.Count(u => u.Benched && u.Wound > 0)}");
         Stats.EndMission(false, _turnCount, 0, Enemies.Count(e => !e.Alive), Stats.MissionRedeployed);
 
         FallBack();
@@ -4605,9 +4608,9 @@ public partial class Game
         // MISSION banner, so override it AFTER with the reinforcements telegraph.
         SetupMission(_run.Mission);
         ShowBanner("REINFORCEMENTS DEPLOYED - hold the line.", true, Audio.CueFor(Audio.GameEvent.Reinforce));
-        if (GuardLeft is { } left) { BannerSub = $"{left}. Last try"; BannerMax = BannerTimer = 4f; }
-        else if (kept.Count > 0) BannerSub = kept.Count == 1 ? $"{kept[0].Name} got out and is back with them"
-                                                        : $"{kept.Count} soldiers who got out are back with them";
+        BannerSub = ReliefSays(kept, bled, home, _run.Squad.Except(kept).ToList());
+        if (GuardLeft is { } left) BannerSub = (BannerSub == null ? "" : BannerSub + ". ") + $"{left}. Last try";
+        if (BannerSub != null) BannerMax = BannerTimer = 4f;
         return true;
     }
 
@@ -4633,9 +4636,10 @@ public partial class Game
         {
             var rec = Mission.MakeRecruit(names, _run.Mission);
             names.Add(rec.Name);
-            Run.CatchUp(rec, bestXp);
+            Run.CatchUp(rec, ReliefXp(bestXp));
             _run.Squad.Add(rec);
             _run.PromoteEligible(rec);
+            if (Relief) Train(rec);
         }
     }
 

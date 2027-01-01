@@ -421,6 +421,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEAVES") == "0") Game.MarchLeaves = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHATONCE") == "0") Game.MarchAtOnce = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_RELIEF") == "0") Game.Relief = false;      // src/Game.Relief.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
             RefuseBatch($"SIGHTLINE_HEATROW='{hrow}' is not thirteen numbers");
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTLINES"), System.Globalization.CultureInfo.InvariantCulture, out float lineW)) Game.LineWeight = lineW;
@@ -3257,6 +3258,7 @@ public static class Program
             ("SIGHTLINE_ANSWERTEST", Game.AnswersSelfTest),
             ("SIGHTLINE_XPTEST", Game.XpSelfTest),
             ("SIGHTLINE_PROMOTEST", Game.PromotionsSelfTest),
+            ("SIGHTLINE_RELIEFTEST", () => Game.ReliefSelfTest()),
             ("SIGHTLINE_ENDTEST", () => { LoadGameFonts(); return Game.EndSelfTest(); }),
             ("SIGHTLINE_REPORTTEST", () => { LoadGameFonts(); return Game.ReportSelfTest(); }),
             ("SIGHTLINE_FIRSTHOURTEST", () => { LoadGameFonts(); return Game.FirstHourSelfTest(); }),
