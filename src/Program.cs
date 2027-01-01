@@ -303,10 +303,8 @@ public static class Program
         }
         // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
-        // SIGHTLINE_LEAD=0: offers do not lean towards a started synergy. SIGHTLINE_BOTSYNERGY=0: the bots do not price one.
+        // SIGHTLINE_LEAD=0: offers do not lean towards a started synergy.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEAD") == "0") Synergy.Lead = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSYNERGY") == "0") Game.BotSynergy = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTPRIOR") == "0") Game.MeasuredPriors = false;
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SYNWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float synW)) Game.SynWeight = synW;
         // Measuring builds: TAGWEIGHT, BOTPLAN and BOTRANDOM steer the bots (Game.BotBuild.cs); OUT takes rows out of every offer.
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TAGWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float tagW)) Game.TagWeight = tagW;
@@ -644,7 +642,6 @@ public static class Program
         //   Demotes the HVT from "every soldier charges it" to an ordinary target, so a Decapitate
         //   win rate can be split into what the MISSION costs and what the BOT's focus policy costs.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HVTPOLICY") == "0") Game.SmartHvtFocus = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFIGHT") == "0") Game.BotFight = false;
         // W2 THE OPPONENT ACTS — SIGHTLINE_AIIDLEFIX=0/1: the enemy stops spending a quarter of its
         // act-opportunities on nothing (planner ammo gate + terminal-else reposition + a reload verb).
         // It is a DIFFICULTY change and is priced as one; see docs/measurements/w2/ for the round and
@@ -667,8 +664,6 @@ public static class Program
         // SIGHTLINE_AIGUNS=0/1: the planner prices a tile's exposure to EVERY soldier's gun, not only
         // the nearest one's. SIGHTLINE_AIMARCH=0/1: an alerted hostile out of contact closes along the
         // real path instead of digging in where it stands. =0 restores each. src/Ai.Doctrine.cs.
-        // SIGHTLINE_AISTUN=0: a stunned hostile plans with two actions, as before.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_AISTUN") == "0") Ai.OneAction = false;
         string aiGunsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIGUNS");
         if (aiGunsEnv == "1") Ai.AllGuns = true; else if (aiGunsEnv == "0") Ai.AllGuns = false;
         string aiMarchEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIMARCH");
@@ -698,7 +693,6 @@ public static class Program
         // SIGHTLINE_ACTDOOR=0: no way into act 2 but the switch below (src/Acts.cs). SIGHTLINE_BOTACT=2, headless: a profile with act 2
         // open and chosen on the title, so the run gets its act the way a player's does.
         // SIGHTLINE_LASTLOOK=0: in a tower the last hostiles stand at their posts until they are found (src/Game.LastLook.cs).
-        // SIGHTLINE_BOTCLIMB=0: the scouting bot of before, who circles the lower floors.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTLOOK") == "0") Game.LastLook = false;
         // SIGHTLINE_LASTCOMES=0: the last hostile of a tower runs when it breaks and keeps its distance like any of its class.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTCOMES") == "0") Game.LastComes = false;
@@ -706,7 +700,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EARLYLOOK") == "0") Game.EarlyLook = false;
         // SIGHTLINE_LOOKAROUND=0: whoever comes looking in a tower walks the same round from floor to floor for ever, past a squad in a corner.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LOOKAROUND") == "0") Game.LookAround = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLIMB") == "0") Game.BotClimb = false;
         Acts.Door = Environment.GetEnvironmentVariable("SIGHTLINE_ACTDOOR") != "0";
         Acts.BotAct = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTACT"), out int botAct) && Acts.Known(botAct) ? botAct : 0;
         // SIGHTLINE_ACT=2: every mission but DEFEND is a building, of 3 floors in missions 1 and 2 and of 4 to 6 after them

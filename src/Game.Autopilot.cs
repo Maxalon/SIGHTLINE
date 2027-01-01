@@ -1070,9 +1070,8 @@ public partial class Game
 
     /// While others are awake and near enough to shoot next turn, the squad fights them and goes for the target afterwards. It used to run
     /// at the target past all of them, and DECAPITATE read far harder than it is for greedy and sloppy (search prices the shots itself).
-    /// Not while the lift counts. SIGHTLINE_BOTFIGHT=0 restores the run; SIGHTLINE_HVTPOLICY=0 above ignores range and the lift.
-    public static bool BotFight = true;
-    bool FightFirst() => BotFight && !LiftOn && Hvt is { Alive: true } && Enemies.Any(e => e.Alive && e.Active && e != Hvt && e.Ammo > 0
+    /// Not while the lift counts. SIGHTLINE_HVTPOLICY=0 above ignores range and the lift.
+    bool FightFirst() => !LiftOn && Hvt is { Alive: true } && Enemies.Any(e => e.Alive && e.Active && e != Hvt && e.Ammo > 0
         && Players.Any(p => p.Alive && !p.Downed && Util.TileDist(p.X, p.Y, e.X, e.Y) <= e.Weapon.MaxRange + e.Mobility));
     bool SmartDecapitate(Unit u)
     {
@@ -2297,7 +2296,7 @@ public partial class Game
         if (my < 0 && LiftCork(u, gx, gy, reachable)) return true;
         if (my < 0 && CloseUpBehind(u, gx, gy, reachable) is { } closed) return closed;
         // with a body on the back a ladder takes a whole turn: wait at its foot, do not wander off with the last action
-        if (BotClimb && Atlas.Tall && my >= 0 && u.Carrying != null && u.ActionsLeft == 1) { DoHunker(); return true; }
+        if (Atlas.Tall && my >= 0 && u.Carrying != null && u.ActionsLeft == 1) { DoHunker(); return true; }
         if (reachable.Count > 0) { var (rx, ry) = Util.Choice(reachable); IssueMove(rx, ry); return true; }
         return false;
     }

@@ -132,7 +132,7 @@ public partial class Game
     {
         if (MoveCost == null || Vision.SeenAt == null) return false;
         var lead = Players.FirstOrDefault(p => p.Alive && !p.Downed && !p.IsVip) ?? u;
-        bool climb = BotClimb && Atlas.Tall && MainSite is { Tower: true };
+        bool climb = Atlas.Tall && MainSite is { Tower: true };
         bool Stale(int x, int y) => climb ? Vision.At(x, y) != Vision.Visible : Vision.At(x, y) == Vision.Unseen || (Vision.At(x, y) != Vision.Visible && _turnCount - Vision.SeenAt[x, y] > 6);
         if (_scoutGoal == null || !Stale(_scoutGoal.Value.x, _scoutGoal.Value.y) || climb && _heard.Count > 0 && !_heard.Contains(Grid.FloorAt(_scoutGoal.Value.x)))
         {
