@@ -58,7 +58,7 @@ public partial class Game
 
     /// DECAPITATE before anybody has seen the target: nothing is marked yet, it has to be found. In a tower the briefing names its floor.
     string HuntRule => !HasHvt || Hvt is not { Alive: true } || Vision.Shows(Hvt) ? null
-        : $"Find the target{HuntFloor}, then kill it. It is marked once a soldier sees it. Its bodyguards shield it: kill them first.";
+        : $"Find the target{HuntFloor}, then kill it. It is marked once a soldier sees it. Its bodyguards shield it: kill them first.{(TargetPosted ? " " + TargetStaysSays : "")}";
     string HuntFloor => !Atlas.Tall ? "" : Grid.FloorAt(Hvt.X) is var f && f == 0 ? " on the ground floor" : f == Atlas.Top ? " on the roof" : $" on floor {f}";
     /// The same for the top bar.
     public string HuntHud => "FIND THE TARGET" + (Atlas.Tall ? ": " + View3D.FloorName(Grid.FloorAt(Hvt.X)) : "");

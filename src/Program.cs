@@ -263,6 +263,10 @@ public static class Program
         {
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETSTAYS"), out int targetStays)) Game.TargetStays = targetStays;     // DECAPITATE: how far the target goes from its post. 0: it comes at the squad (src/Game.TargetPost.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETALONE") == "0") Game.TargetAlone = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETOFF"), out int tgtOff)) Mission.TargetOff = tgtOff;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETFAR") == "0") Mission.TargetFar = false;     // DECAPITATE: a squad may land in the middle of the board, a dozen tiles from the target (src/Mission.cs, EnvelopLegal)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLALL") == "1") Game.CallAll = true;          // whoever was awake at the call, or lost the squad after it, comes too
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STANCEBACK") == "0") Game.StanceBack = false;   // a stance nobody used is spent
@@ -3248,6 +3252,7 @@ public static class Program
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
+            ("SIGHTLINE_TARGETPOSTTEST", Game.TargetPostSelfTest),
             ("SIGHTLINE_SABSHOCKTEST", Game.SabotageSelfTest),
             ("SIGHTLINE_WAYTOWERTEST", Game.WayTowerSelfTest),
             ("SIGHTLINE_CALLCOMESTEST", Game.CallComesSelfTest),
