@@ -402,6 +402,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HIDDENMARKS") == "0") View3D.HiddenMarks = false;
         // SIGHTLINE_GHOSTCLICK=0: a soldier who shows through from another floor takes the click from the tile under them (Game.PickTile).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_GHOSTCLICK") == "0") Game.GhostsYield = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BODYCLICK") == "0") Game.BodyClick = false;
         // SIGHTLINE_ENDMOMENT=0: the last blow of a mission is followed by its sheet at once (src/Game.EndMoment.cs); 1: the harness has the moment too.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ENDMOMENT") == "1") Game.EndMoments = true;
         // SIGHTLINE_CARDCONFIRM=0: a doctrine is taken with one click, and at once (src/Game.CardPick.cs).
@@ -427,6 +428,15 @@ public static class Program
         // runs on two floors ahead of the others. SIGHTLINE_MARCHLEAVES=0: MARCH ON may walk the others into the way of the one who has a task in reach.
         // SIGHTLINE_MARCHATONCE=0: who stands in the way of the march is named only when nobody can take another step.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPART") == "0") Game.MarchPart = false;
+        // SIGHTLINE_MARCHHEAD=0: a march may end somebody's turn on the head of a stair or ladder the others have still to come up.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHHEAD") == "0") Game.MarchHead = false;
+        // SIGHTLINE_MARCHFILE=0: in a passage one tile wide the whole squad gets on by two to four tiles a turn.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFILE") == "0") Game.MarchFile = false;
+        // SIGHTLINE_MARCHAILS=0: a march says IS HURT or IS HIT of somebody who burns, or nothing. SIGHTLINE_MARCHTELLS=0: nothing of a way round a live wire, of a slow turn, or that a contact is over.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHAILS") == "0") Game.MarchAils = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHTELLS") == "0") Game.MarchTells = false;
+        // SIGHTLINE_MARCHRELOAD=0: a march ends the turn with an action left over and a gun that is half empty.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHRELOAD") == "0") Game.MarchReload = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLANDING") == "0") Game.MarchLanding = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEAVES") == "0") Game.MarchLeaves = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHATONCE") == "0") Game.MarchAtOnce = false;

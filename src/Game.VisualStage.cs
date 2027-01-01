@@ -321,7 +321,7 @@ public partial class Game
                 squad[1].Shadowed = 2; squad[2 % squad.Count].OnOverwatch = true;
                 View3D.Observe(this); RefreshContacts(); if (s == "pointed") _stageHover = pod[0]; break;
             }
-            case "underlog": case "underbar": case "pickoff": case "shotoff": case "darkshot": case "darkleft": case "contact":
+            case "underlog": case "underbar": case "pickoff": case "shotoff": case "darkshot": case "darkleft": case "contact": case "noteburns": case "notewire":
             {
                 var foe = Enemies.Where(e => e.Alive).OrderBy(e => Util.TileDist(e.X, e.Y, c.X, c.Y)).First(); BriefLines = null; SquadConcealed = false;
                 foreach (var e in Enemies) if (e != foe) e.Alive = false;
@@ -348,6 +348,8 @@ public partial class Game
                     }
                     else if (s.EndsWith("shot") || s == "shotoff") { Enqueue(new WaitAnim(0.5f), Team.Enemy); Enqueue(new ShotAnim(foe, squad[0], new ShotResult { Hit = true, Damage = 1, Odds = Combat.ComputeOdds(Grid, foe, squad[0]) }), Team.Enemy); }
                     else if (s == "contact") { (_noteFoe, _noteBy) = (foe, Selected); Note("MARCH STOPPED: NEW CONTACT, UNAWARE OF YOU", true); foe.Alert = AlertLevel.Unaware; }
+                    else if (s == "noteburns") { var who2 = squad[1]; who2.Hp = Math.Min(who2.Hp, who2.MaxHp - 2); who2.AddStatus(StatusKind.Burning, 3); Grid.Fire[who2.X, who2.Y] = 3; (squad[0].Cls, squad[0].Rank, squad[0].AbilityCd) = ("CORPSMAN", 5, 0); PauseMarch(AilNews(who2) + ". MARCH ON WALKS ON"); Selected = _noteBy = who2; }
+                    else if (s == "notewire") Tell($"LIVE WIRE ON THE STAIR TO FLOOR 2: THE MARCH GOES ROUND BY ANOTHER STAIR, 14 TILES MORE. THE FIRST THROUGH IT LOSES {WireDmg} HP");
                     else { Selected = squad[0]; SelectUnit(squad[1]); }
                 };
                 break;

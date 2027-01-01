@@ -86,6 +86,24 @@ public partial class Game
                 }
             }
             Is(walked > 3 && gave > 3 && worked > 3, $"B:own flags vacuous: {walked} walked to, {gave} gave way, {worked} beside");
+            // the thing itself on another floor, seen through an open hall or past the edge: a click on it is for it, as on its flag, and not for what lies behind it. Ground of the floor in view, somebody who stands there, and what nobody has seen do not get that
+            int bodies = 0, boxes = 0;
+            for (int seed = 0; seed < 24 && bodies < 8; seed++)
+            {
+                Storeys.Act2 = true; Storeys.Tower = 5; g = StageBoard(7700 + seed, 6, Objective.Hack); g.BriefLines = null; g.CachePresent = false; g.CalloutText = null; g.BannerTimer = 0; g.Phase = Phase.PlayerTurn; foreach (var e in g.Enemies) e.Alive = false; if (!g.HasTerminal) continue;
+                View3D.ForgetFloors(); var u = g.Players.First(p => !p.IsVip); g.SelectUnit(u); View3D.CheckFloors(g); View3D.StageFlag(null, 0, 0); string at = $"B:body seed {seed}";
+                foreach (var t in Enumerable.Range(0, g.Grid.AW * g.Grid.H).Select(i => (x: i % g.Grid.AW, y: i / g.Grid.AW)).Where(t => g.Grid.FloorAt(t.x) is > 0 and < 4 && g.Grid.IsFloor(t.x, t.y) && g.UnitAt(t.x, t.y) == null).ToList())
+                {
+                    Vision.Tile[t.x, t.y] = Vision.Visible; g.Terminal = t; View3D.LookAt(Atlas.Floor(t.x) + 1); View3D.KeepFloor(g); if (View3D.BodyBox(g, t.x, t.y) is not { } box) continue; boxes++;
+                    var m = new System.Numerics.Vector2(box.X + box.Width / 2, box.Y + box.Height / 2); if (!g.PointsAtBoard(m) || m.X is < 300 or > 900 || m.Y is < 160 or > 560 || Hud.Cards.Exists(c => Raylib_cs.Raylib.CheckCollisionPointRec(m, c)) || View3D.PickUnit(g.Grid, View3D.AllUnitsPublic(g), m, g.Cam3D) != null) continue;
+                    bool behindIt = View3D.PickTile(g.Grid, m, g.Cam3D, out int px, out int py); if (behindIt && ((px, py) == t || Atlas.Floor(px) == View3D.Floor && g.OfUse(px, py))) continue;
+                    bodies++; Is(g.FlagPointed(m) == t, $"{at}: pointed at the terminal on {t} and it is {(behindIt ? (px, py) : "nothing")}"); Is(g.FlagPointed(new(box.X - 30, m.Y)) != t, $"{at}: beside it is it as well");
+                    var feed = Inp.Feed; var pin = Hud.MousePin; var stood = (u.X, u.Y); Inp.Feed = new() { Mouse = m, Time = 700 + seed, Dt = 0.01f }; Hud.MousePin = m; Inp.Feed.Clicked.Add(Raylib_cs.MouseButton.Left); g.Update(0.01f); Is((u.X, u.Y) == stood && g._anims.Count == 0 && g._orders.Count == 0 && View3D.Floor == Atlas.Floor(t.x), $"{at}: the click sends {u.Name} off, or the picture stays on {View3D.Floor} and not {Atlas.Floor(t.x)}"); Inp.Feed = feed; Hud.MousePin = pin;
+                    View3D.LookAt(Atlas.Floor(t.x) + 1); View3D.KeepFloor(g); g.SquadPicked = true; Is(g.FlagPointed(m) == t, $"{at}: the squad is not sent to it"); g.SquadPicked = false;
+                    Vision.Tile[t.x, t.y] = Vision.Unseen; Is(g.FlagPointed(m) != t, $"{at}: nobody has seen it, and it takes a click"); break;
+                }
+            }
+            Is(bodies > 3, $"B:bodies vacuous: {bodies} of {boxes}");
             // a captive on another floor has a flag that takes a click, on their own floor their marker is enough
             for (int seed = 0; seed < 5; seed++)
             {
