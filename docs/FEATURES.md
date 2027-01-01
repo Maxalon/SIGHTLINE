@@ -1404,3 +1404,14 @@ photographed.
 - **The first card of a mission** opens with the task and is nine lines at the most; place, arena and the general line of a mixed force are on the card that a click on the objective line brings back (`Game.AtTheStart`).
 - **The pressure clock is heard and read:** its words stand under ENEMY TURN when it goes up, and under PLAYER TURN when that one was over at once. Until wave 87 ENEMY TURN wrote over them in the same frame.
   Tests: RELIEFTEST, REPORTTEST (debrief, clock, barracks at four text sizes), ARRIVALTEST, EVENTTEST, ENDTEST.
+
+## Said where it matters (wave 90)
+- **The lost boss:** when the lift clock of the finale runs and nobody sees the target, a flag TARGET, LAST SEEN HERE stands where the squad last had it in sight, and nothing if it never did (`Game.LostTarget`, LADDERTEST, stage `glimpsed`).
+- **RUN & GUN is one press.** SLIPSTREAM in force reads ARMED, not its cooldown. SURGE in hand says over each mate what it gives them before the click.
+- **March:** the order line says it WAITS FOR a soldier without an action (`SIGHTLINE_MARCHWAIT=0`); a march that was cut short of a hostile or a captive says so again when it ends (THE SQUAD IS THERE, SHORT OF THE HOSTILE).
+- **A move that cannot be made says why at the pointer**, and names the mate who stands there (`Game.MoveRefusal`, `Game.InTheWay`); it is the first line of the card about fire from there as well.
+- **OVERWATCH is grey** for a soldier who is dazed or has an empty gun, and says which (`Game.WatchFree`, VERBTEST).
+- **PIERCE** writes on every foe on its line what it takes off them. The card of one an AID STATION keeps on 1 HP no longer says what happens IF IT FALLS.
+- **A click on the caged captive's flag** shows their floor. **SUPPLIES** says so when the soldier in hand LACKS NOTHING.
+- **Barracks map:** [1] to [3] choose a way, Enter goes there; the one chosen stays chosen while its card is read (SETTINGSTEST). Somebody new is JUST JOINED there, and the debrief says who JOINS THE SQUAD.
+- **Promotions:** [4] SUGGEST ALL fills every open choice, each can still be changed, and the choices are listed over TAKE ALL. **Doctrine page:** one card is lit, and a card names who gains by it.

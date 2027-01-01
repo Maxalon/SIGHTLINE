@@ -2606,7 +2606,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
 
         if (g.CorksTheWay(a) is { } way) flags.Add((way, Corks, Pal.Foe));
-        if (g.AnswerWord(a, d, o) is { } back) flags.Add(("IF IT FALLS", back, Pal.Foe));      // src/Game.ReturnFire.cs
+        if (!g.KeptInSight(d) && g.AnswerWord(a, d, o) is { } back) flags.Add(("IF IT FALLS", back, Pal.Foe));      // src/Game.ReturnFire.cs
 
         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
         // as FLANKED, counts as large) in the order above, and Shift opens the rest.

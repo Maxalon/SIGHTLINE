@@ -321,6 +321,10 @@ public partial class Game
                 foreach (var e in Enemies) if (Grid.FloorAt(e.X) == Grid.FloorAt(Vip.X)) { e.Alive = false; e.Hp = 0; }
                 StageWalk((Vip.X, Vip.Y), 1); break;
             case "empty": squad[0].Ammo = 0; break;
+            case "three":      // three actions in hand, and the pointer where two of them go
+                squad[0].ActionsLeft = 3; map = Grid.CostMap(squad[0].X, squad[0].Y, null, out _, 99999);
+                _stageTile = StageNear((squad[0].X, squad[0].Y), 1, 300, map).First(t => map[t.x, t.y] > squad[0].MoveBudget + 1 && map[t.x, t.y] < 2 * squad[0].MoveBudget); break;
+            case "dazed": squad[0].AddStatus(StatusKind.Disoriented, 1); break;      // with SIGHTLINE_MOUSEPARK on the OVERWATCH button
             case "strike": case "strikeask": case "strikeaway":       // shells on the way to the first soldier; END TURN has been pressed; and seen from the floor below or above
                 var gun1 = Enemies.Find(e => e.Alive && !Vision.Shows(e)) ?? Enemies.First(e => e.Alive); gun1.HasSiege = true; CallStrike(gun1, squad[0].X, squad[0].Y); BriefLines = null;
                 if (s == "strikeask") _stageLate = () => { _lastSig = TurnSig; EndTurnArmed = true; }; if (s == "strikeaway") View3D.FloorPin = Math.Max(0, Grid.FloorAt(squad[0].X) - 1); break;
