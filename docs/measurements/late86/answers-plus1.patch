@@ -1,0 +1,377 @@
+diff --git a/docs/FEATURES.md b/docs/FEATURES.md
+index d31eb5ed..de620190 100644
+--- a/docs/FEATURES.md
++++ b/docs/FEATURES.md
+@@ -658,6 +658,8 @@ seeds (mix of WIN/LOSE, no exceptions):
+ - **Return fire:** from mission 3 a pod that has not fired yet answers the first of its number to fall in the squad's turn: one mate who sees
+   a soldier shoots at once, at whoever did it if they can be hit. Once a pod, in an ambush too; not pinned, dazed or broken ones, not a boss. The shot card
+   says "IF IT FALLS: a mate may shoot one of you" when a mate in sight could; a frag, PIERCE, SWEEP, SCYTHE or CERTAIN SHOT in hand says it in red, if it can kill. A barrel shot at, fire and a fall are not answered. `src/Game.ReturnFire.cs`; off `SIGHTLINE_RETURNFIRE=0`, or the first mission it holds in.
++  **From heat 2 and mission 5** a pod answers a loss once a turn, also after it has fired; **from heat 4** two mates answer every loss, each once a turn. The briefing says so
++  (THEY SHOOT BACK), the shot card says "two mates may shoot back". What they do in their own turn stays free of it: a kill on your watch is not answered.
+ - **The rest are coming:** outside towers, missions 3 to 9: once the squad is known and five hostiles or fewer stand, those who still sleep are told where
+   it was seen or heard, and come. A banner says so as the squad's turn begins, and they set out only when that turn ends (`SIGHTLINE_RALLYWARN=0`: told and acting in one turn, the banner after it). `src/Game.Rally.cs`; off `SIGHTLINE_RALLY=0`. Test of both: `SIGHTLINE_RETURNTEST`.
+   Per mission on a batch: `SIGHTLINE_AITELE=1`, the FTELE lines (danger, last turn of it, awake, refunds).
+@@ -1334,10 +1336,11 @@ photographed.
+ 
+ ## THE LADDER — heat, a lost mission, the finale's lift, contracts from the WAR ROOM
+ 
+-- **Eight rungs, each a little harder** (`src/Heat.cs`): REINFORCED +1 enemy; HARDENED +1 HP and aim, +2 HP from mission 7; SHORT FUSE +1 HP and
+-  aim, spotted 2 tiles sooner; ELITE CADRE more focus fire, captives chased in pairs, +3 HP from mission 7; LINGERING WOUNDS wounds linger, half the recruits,
++- **Eight rungs, each a little harder** (`src/Heat.cs`): REINFORCED +1 enemy; HARDENED +1 HP and aim, groups shoot back at a kill each turn from mission 5; SHORT FUSE +1 HP and
++  aim, spotted 2 tiles sooner; ELITE CADRE more focus fire, captives chased in pairs, two shoot back from mission 5, +1 HP from mission 7; LINGERING WOUNDS wounds linger, half the recruits,
+   +1 HP from mission 7; EXPOSED +1 enemy, no ambush opener; RELENTLESS +1 enemy, no emergency squad; NO QUARTER +1 damage.
+-  RECRUIT's lighter opposition ends after mission 6. The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATROW` prices one lever.
++  RECRUIT's lighter opposition ends after mission 6. The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATANSWER=0`
++  gives HARDENED and ELITE CADRE their +2 and +3 HP from mission 7 back and takes the answers away; `SIGHTLINE_HEATROW` prices one lever.
+ - **A mission can be lost without the run** (`src/Game.Failed.cs`): captive dead or abandoned, drive abandoned, or DEFEND's ground lost, with somebody
+   still standing. No intel, experience, doctrine or card reward; the bleeding are left behind; the barracks says MISSION n FAILED.
+   Once a run (the briefing says LAST CHANCE after that), and not the last mission. `SIGHTLINE_FAILFORWARD=0`.
+@@ -1367,7 +1370,7 @@ photographed.
+   names its frags. A frag in hand counts the barrels it sets off and says LOUD where somebody would hear it. DEFEND's bar says as which turn's end the next wave lands. Bosses show HP as a
+   number. The shot that ends the mission says who goes home wounded while a medic could still patch. The boss node names the boss; act 2 briefings say what the ground floor is good for.
+   The debrief (`Hud.Report.cs`, `Game.WhyOver.cs`) says why it is over, what it cost, what it paid and what there is to choose, then a row for each soldier; what a word means is under the pointer. `SIGHTLINE_REPORTTEST`. `SIGHTLINE_TOLDTEST`; screenshot stages `clump`, `cook`, `lastone`, `ghost`, `porter`, `turn3`.
+-- **Hooks:** `SIGHTLINE_LADDERTEST`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
++- **Hooks:** `SIGHTLINE_LADDERTEST`; who was hurt, how much HP it had and how many hits it took, and the answers a mission: the `KFOE` line of `SIGHTLINE_KILLTELE=1 SIGHTLINE_AITELE=1`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.
+ - **Words, log and camera keep everybody findable** (`View3D.Words.cs`, `View3D.Clear.cs`, `Hud.PlaceLog`): a word never stands nearer to another unit than to its own unless a thread leads
+   back; the log folds or lifts off a unit; one slide shows the soldier in hand, the target, a march's contact, a shot at the squad; a shot from out of sight leaves red marks
+   down its line beside the soldier, with the kind of gun, about how far and what stops it, never the shooter's name or tile (`src/View3D.Unseen.cs`, UNSEENTEST).
+diff --git a/src/Codex.cs b/src/Codex.cs
+index d3cc8092..e15582bf 100644
+--- a/src/Codex.cs
++++ b/src/Codex.cs
+@@ -536,7 +536,7 @@ public static class Codex
+         if (Mission.WayHeld > 0) e.Add(new CodexEntry { Title = "THE WAY OUT IS HELD", Code = "EVAC",
+             Desc = $"STEAL and HACK, missions {Mission.WayHeld} to {Run.MaxMissions - 1}: one of their groups waits round the EVAC. Outside towers you land nearer to the task for it; in a tower part of the group at the task waits by the pad on the roof, one or two of them, or a whole group. They do not walk a round, and no call, no far noise and no fight a floor below draws them off; they fight once they see you. The briefing says when. There are not more of them than elsewhere, so fewer stand at the task: do it first, then choose your way in to the EVAC." });
+         if (Game.ReturnFrom > 0) e.Add(new CodexEntry { Title = "RETURN FIRE", Code = "SHOOTS BACK",
+-            Desc = $"From mission {Game.ReturnFrom} on, a group that has not fired a shot yet answers the first of its number to fall in your turn: one mate who sees a soldier shoots at once, at whoever did it if they can be hit, else at whoever can. A frag's kill is answered like a shot's; a barrel you shoot, fire or a fall is not. Once a group, in an ambush too. So shoot from cover, or where its mates cannot see you, and pin or daze them first." });
++            Desc = $"From mission {Game.ReturnFrom} on, a group that has not fired a shot yet answers the first of its number to fall in your turn: one mate who sees a soldier shoots at once, at whoever did it if they can be hit, else at whoever can. A frag's kill is answered like a shot's; a barrel you shoot, fire or a fall is not. Once a group, in an ambush too." + Heat.AnswerNote + " A kill in their own turn, on your watch, is not answered. So shoot from cover, or where its mates cannot see you, and pin or daze them first." });
+         // FUL-7: the bleed-out window is a coded battlefield state — the player must be able to
+         // look up the whole rescue kit. Magnitudes are the real constants.
+         e.Add(new CodexEntry { Title = "DOWN (BLEEDING OUT)", Code = "DOWN",
+diff --git a/src/Game.KillTelemetry.cs b/src/Game.KillTelemetry.cs
+index 0e29d5fe..d678e6db 100644
+--- a/src/Game.KillTelemetry.cs
++++ b/src/Game.KillTelemetry.cs
+@@ -15,16 +15,19 @@ namespace Sightline;
+ //          :what crits added:what the specialist's rank added:after an action given back:most in one turn:what had stood in front in that turn:times shot at
+ //          :turns of the squad with a hostile in front, standing:of those, the best thing they did: hurt, missed, watched, other use (mark, pin, heal, item, verb), task, hunkered or reloaded, only moved, nothing
+ //          :the last two again, of turns that ended with a hostile in front still up. HP lost to fire, falls and barrels is nobody's: left.
++//   KFOE   every hostile that was hurt by a soldier: class:max HP:dead:boss:blows, a blow is the verb's first letters and the HP it took (w = on watch and other reactions); then how often a mate shot back at a kill and the damage orders of the mission by name
+ //   KBOSS  a named boss that was hurt: name final hp dead by soldier/HP/turn for every blow
+ public partial class Game
+ {
+     public static bool KillLog;
+     bool KtOn => KillLog && Mode == GameMode.Campaign;
+     readonly Dictionary<Unit, (int Hp, bool Front)> _kt = new(); readonly HashSet<Unit> _ktBack = new(); readonly List<string> _ktTurns = new();
+-    bool _ktHid, _ktOpen; int _ktBacks, _ktOwn, _ktFoe, _ktAimed, _ktReact, _ktN, _ktHit, _ktCrit, _ktLine, _ktAfter, _ktAmb, _ktTurn;
++    bool _ktHid, _ktOpen; int _ktBacks, _ktOwn, _ktFoe, _ktAimed, _ktReact, _ktN, _ktHit, _ktCrit, _ktLine, _ktAfter, _ktAmb, _ktTurn, _ktAnswers;
+ 
+     sealed class KtMan { public Unit U; public string Who, Did = ""; public int Aim, Pierce, Sure, React, Blast, Kills, Crit, Line, Back, Most, Stood, In, Hot, Now; public readonly int[] Best = new int[8], Idle = new int[2]; public string Verb = ""; }
+     readonly List<KtMan> _ktMen = new(); readonly List<(Unit On, KtMan By, int Hp, int Turn)> _ktBoss = new();
++    readonly Dictionary<Unit, List<string>> _ktFoes = new(); readonly Dictionary<string, int> _ktOrders = new();
++    string KtFoeLine(string key) => $"\nKFOE {key} foes {(_ktFoes.Count == 0 ? "-" : string.Join(",", _ktFoes.Select(p => $"{p.Key.Cls}:{p.Key.MaxHp}:{(p.Key.Alive ? 0 : 1)}:{(p.Key.IsBoss || Bosses.Is(p.Key) ? 1 : 0)}:{string.Join("/", p.Value)}")))} answers {_ktAnswers} orders {(_ktOrders.Count == 0 ? "-" : string.Join(",", _ktOrders.Select(p => $"{p.Key.Replace(' ', '_')}:{p.Value}")))}";
+     KtMan KtOf(Unit u) => _ktMen.Find(m => m.U == u);
+     static int KtKind(string v) => v switch
+     {
+@@ -36,7 +39,7 @@ public partial class Game
+         _ => 3,
+     };
+     /// Every order, by name. The one who does it is the one selected: the bots select before they act.
+-    void KtDid(string verb) { if (_ktOpen && KtOf(Selected) is { } m) { m.Verb = verb; m.Did += (char)('0' + KtKind(verb)); } }
++    void KtDid(string verb) { if (_ktOpen && KtKind(verb) == 1) _ktOrders[verb] = _ktOrders.GetValueOrDefault(verb) + 1; if (_ktOpen && KtOf(Selected) is { } m) { m.Verb = verb; m.Did += (char)('0' + KtKind(verb)); } }
+     /// After the damage is taken off, ward and hold included.
+     internal void KtTook(Unit a, Unit d, int dmg, ShotAnim s = null)
+     {
+@@ -44,6 +47,8 @@ public partial class Game
+         int hp = dmg + Math.Min(0, d.Hp); if (hp <= 0) return;
+         bool own = _ktOpen && s is not { Reaction: true };
+         if (s == null) m.Blast += hp; else if (!own) m.React += hp; else if (m.Verb == "PIERCE") m.Pierce += hp; else if (m.Verb == "CERTAIN SHOT") m.Sure += hp; else m.Aim += hp;
++        if (!_ktFoes.TryGetValue(d, out var blows)) _ktFoes[d] = blows = new();
++        blows.Add((s == null ? "b" : !own ? "w" : m.Verb switch { "PIERCE" => "p", "CERTAIN SHOT" => "c", "SWEEP" => "s", "SCYTHE" => "y", _ => "a" }) + hp);
+         if (own) { m.Now += hp; m.Did += '0'; }
+         if (s != null)
+         {
+@@ -68,7 +73,7 @@ public partial class Game
+     }
+     void KtMenBegin()
+     {
+-        _ktMen.Clear(); _ktBoss.Clear(); _idTurns.Clear(); _idHead = ""; Stats.OnAction = KtDid;
++        _ktMen.Clear(); _ktBoss.Clear(); _ktFoes.Clear(); _ktOrders.Clear(); _ktAnswers = 0; _idTurns.Clear(); _idHead = ""; Stats.OnAction = KtDid;
+         foreach (var u in Players.Where(p => p.Alive && !p.IsVip))
+         {
+             int l = Specialist.Level(u);
+@@ -117,6 +122,6 @@ public partial class Game
+     {
+         if (!KtOn) return "";
+         KtClose();
+-        return $"\nKTELE slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)} own {_ktOwn} foe {_ktFoe} turnsown {_ktTurn} aimed {_ktAimed} react {_ktReact} n {_ktN} hit {_ktHit} crit {_ktCrit} line {_ktLine} back {_ktAfter} hid {_ktAmb} turns {(_ktTurns.Count > 0 ? string.Join(",", _ktTurns) : "-")}" + KtMenLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}") + IdLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}", m.Win) + SaLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}", m.Win);
++        return $"\nKTELE slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)} own {_ktOwn} foe {_ktFoe} turnsown {_ktTurn} aimed {_ktAimed} react {_ktReact} n {_ktN} hit {_ktHit} crit {_ktCrit} line {_ktLine} back {_ktAfter} hid {_ktAmb} turns {(_ktTurns.Count > 0 ? string.Join(",", _ktTurns) : "-")}" + KtMenLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}") + KtFoeLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}") + IdLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}", m.Win) + SaLine($"slot {Stats.Slot} m {m.Mission} win {(m.Win ? 1 : 0)}", m.Win);
+     }
+ }
+diff --git a/src/Game.LadderSelfTest.cs b/src/Game.LadderSelfTest.cs
+index 7b6648b3..99b9d520 100644
+--- a/src/Game.LadderSelfTest.cs
++++ b/src/Game.LadderSelfTest.cs
+@@ -152,7 +152,7 @@ public partial class Game
+                 var m = Heat.Mods[h - 1]; string d = m.Desc;
+                 void Said(bool does, string word) => Is(does == d.Contains(word, StringComparison.OrdinalIgnoreCase), $"rung {h} {m.Name}: \"{d}\" and '{word}' ({does})");
+                 Said(m.EnemyDelta > 0, m.EnemyDelta > 1 ? "enemies" : "+1 enemy"); Said(m.StatDelta > 0, "HP and aim"); Said(m.DmgDelta > 0, "hit for");
+-                Said(m.Late > 0, "from mission 7"); Said(m.Sight > 0, "spot you"); Said(m.AiTier > 0, "focus fire"); Said(m.Pursuit > 0, "in pairs");
++                Said(m.Late > 0, "HP from mission 7"); Said(m.Answer > 0, "shoot back"); Said(m.Sight > 0, "spot you"); Said(m.AiTier > 0, "focus fire"); Said(m.Pursuit > 0, "in pairs");
+                 Said(m.Frags > 0, "grenades"); Said(m.HarshAttrition, "wounds"); Said(m.Exposed, "ambush"); Said(m.NoReinforcements, "replacement"); Said(m.FewRecruits, "half the recruits"); Said(m.LastSquad, "emergency");
+                 Is(d.Length <= 2 * Heat.DescBudget, $"rung {h} {m.Name}: {d.Length} characters are more than two lines");
+                 Is(m.AiTier == 0 || m.AiTier > Heat.AiTier(h - 1), $"rung {h}: a tier the rung below already has");
+diff --git a/src/Game.ReturnFire.cs b/src/Game.ReturnFire.cs
+index 581e8906..f607e9a4 100644
+--- a/src/Game.ReturnFire.cs
++++ b/src/Game.ReturnFire.cs
+@@ -26,20 +26,28 @@ public partial class Grid
+ public partial class Game
+ {
+     public static int ReturnFrom = 3;
++    /// What heat adds from mission 5 on (Heat.Answer): having fired is no reason to hold any more. 1: a group answers once a turn. 2: two mates answer every kill, each once a turn.
++    int Answering => Mode == GameMode.Campaign && ReturnFrom > 0 && Run.MaxMissions >= 10 && _run.Mission >= Sightline.Heat.AnswerFrom ? Sightline.Heat.Answer(_run.HeatLevel) : 0;
++    /// For the briefing; null where a group answers as it does at STANDARD.
++    string KeenLine => Answering switch { 0 => null, 1 => "THEY SHOOT BACK — each group answers a kill once a turn, even after it has fired", _ => "THEY SHOOT BACK — two mates answer every kill, each once a turn" };
+     static bool ReturnsFire(int mission) => ReturnFrom > 0 && mission >= ReturnFrom;
+ 
+-    /// Somebody of `d`'s pod who would answer for it now; null when nobody would.
+-    Unit Avenger(Unit d, Unit by, bool asleepToo = false, bool seenOnly = false, HashSet<Unit> gone = null)
++    /// Those of `d`'s pod who would answer for it now, the best shot first; empty when nobody would.
++    List<Unit> Avengers(Unit d, Unit by, bool asleepToo = false, bool seenOnly = false, HashSet<Unit> gone = null)
+     {
+-        if (Mode != GameMode.Campaign || !ReturnsFire(_run.Mission) || Phase != Phase.PlayerTurn || d.Team != Team.Enemy || d.PodId < 0 || by is not { Team: Team.Player }) return null;
++        var none = new List<Unit>();
++        if (Mode != GameMode.Campaign || !ReturnsFire(_run.Mission) || Phase != Phase.PlayerTurn || d.Team != Team.Enemy || d.PodId < 0 || by is not { Team: Team.Player }) return none;
+         var pod = Enemies.Where(e => e.PodId == d.PodId).ToList();
+-        if (pod.Any(e => e.HasFired)) return null;
+-        return pod.Where(e => e != d && gone?.Contains(e) != true && e.Alive && (e.Active || asleepToo) && (!seenOnly || Vision.Shows(e)) && !e.IsBoss && !Bosses.Is(e) && Able(e)).Select(e => (e, v: Threatens(e, by))).Where(t => t.v > 0).OrderByDescending(t => t.v).Select(t => t.e).FirstOrDefault();
++        int keen = Answering;
++        if (keen == 0 ? pod.Any(e => e.HasFired) : keen == 1 && pod.Any(e => e.AnsweredOn == _turnCount)) return none;
++        return pod.Where(e => e != d && (keen == 0 || e.AnsweredOn != _turnCount) && gone?.Contains(e) != true && e.Alive && (e.Active || asleepToo) && (!seenOnly || Vision.Shows(e)) && !e.IsBoss && !Bosses.Is(e) && Able(e)).Select(e => (e, v: Threatens(e, by))).Where(t => t.v > 0).OrderByDescending(t => t.v).Select(t => t.e).Take(Math.Max(1, keen)).ToList();
+     }
+     /// For the shot card: a shot with odds `o` can kill `d` (without `o`: taken as done), and somebody the squad SEES would answer. A dormant pod wakes at the shot and may lose its line as it scatters: may.
+-    public bool MateAnswers(Unit a, Unit d, ShotOdds? o = null) => a != null && d != null && (o is not { } shot || CanKill(d, shot)) && Avenger(d, a, asleepToo: true, seenOnly: true) != null;
++    public bool MateAnswers(Unit a, Unit d, ShotOdds? o = null) => AnswerWord(a, d, o) != null;
++    public string AnswerWord(Unit a, Unit d, ShotOdds? o = null) => a != null && d != null && (o is not { } shot || CanKill(d, shot)) ? Says(Avengers(d, a, asleepToo: true, seenOnly: true).Count) : null;
++    static string Says(int mates) => mates switch { 0 => null, 1 => AnswerSays, _ => TwoSay };
+     bool CanKill(Unit d, in ShotOdds o) => Takes(d, Combat.MostDamage(d, o)) >= d.Hp;
+-    public const string AnswerSays = "a mate may shoot one of you";
++    public const string AnswerSays = "a mate may shoot one of you", TwoSay = "two mates may shoot back";
+     /// The same for a verb in hand: a frag, a PIERCE, a SWEEP, a SCYTHE or a CERTAIN SHOT on the tile it points at can kill somebody, and a mate who would live could answer.
+     /// A frag wakes a sleeping pod only after it has gone off, unless it is what gives the squad away.
+     public string ArmedAnswer()
+@@ -57,7 +65,7 @@ public partial class Game
+         }
+         var gone = hits.Where(h => h.lo >= h.d.Hp).Select(h => h.d).ToHashSet(); bool frag = v.Id == "grenade";
+         var was = Grid; if (frag) Grid = Grid.Blown(BarrelsSetOff(TgtX, TgtY).Append((TgtX, TgtY)));       // it takes the cover first, and with it what hid somebody
+-        try { return hits.Any(h => h.hi >= h.d.Hp && Avenger(h.d, u, asleepToo: !frag || SquadConcealed, seenOnly: true, gone) != null) ? "IF ONE FALLS, " + AnswerSays.ToUpperInvariant() : null; }
++        try { int most = hits.Where(h => h.hi >= h.d.Hp).Select(h => Avengers(h.d, u, asleepToo: !frag || SquadConcealed, seenOnly: true, gone).Count).DefaultIfEmpty(0).Max(); return Says(most) is { } say ? "IF ONE FALLS, " + say.ToUpperInvariant() : null; }
+         finally { Grid = was; }
+     }
+     float Threatens(Unit e, Unit by)
+@@ -69,7 +77,7 @@ public partial class Game
+     /// Before the pod's nerve is tested: whoever is left answers first and breaks after.
+     void ReturnFire(Unit d)
+     {
+-        if (Avenger(d, ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null }) is not { } mate || !Retort(mate)) return;
+-        mate.HasFired = true; AiTele.Add("returnfire");
++        foreach (var mate in Avengers(d, ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null }))
++            if (Retort(mate)) { mate.HasFired = true; mate.AnsweredOn = _turnCount; _ktAnswers++; AiTele.Add("returnfire"); }
+     }
+ }
+diff --git a/src/Game.ReturnSelfTest.cs b/src/Game.ReturnSelfTest.cs
+index 43431a97..956fcaf2 100644
+--- a/src/Game.ReturnSelfTest.cs
++++ b/src/Game.ReturnSelfTest.cs
+@@ -91,6 +91,19 @@ public partial class Game
+             Scene(); a.Hp = 1; g.Grid.Barrel[10, 5] = true; g.Selected = man; g.IssueShootBarrel(10, 5); Play(); Is(!a.Alive && Shots() == 0, $"a barrel's kill: {Shots()} shots, dead {!a.Alive}");
+             Is(new[] { "else at whoever can", "a barrel you shoot" }.All(Codex.StatusEntries().First(e => e.Title == "RETURN FIRE").Desc.Contains), "the codex does not say whom, or for what");
+ 
++            // ── what heat adds from mission 5 on (Heat.Answer): a group that has fired answers too, at heat 2 once a turn, at heat 4 two at a time and each once a turn ──
++            (int first, int second, int next, string card, bool line) Keen(int heat, int mission)
++            {
++                Scene(mission); g._run.HeatLevel = heat; var d = Man("GRUNT", 9, 9, Team.Enemy, 6); var e = Man("GRUNT", 9, 1, Team.Enemy, 6); g.DebugPodOrig(1, 1);       // their nerve holds
++                int All() => new[] { a, b, c, d, e }.Sum(u => u.Weapon.Clip - u.Ammo); a.HasFired = b.HasFired = true; man.Hp = man.MaxHp = 900;
++                string said = g.AnswerWord(man, a); Hit(a); int one = All(); Hit(b); int two = All(); g._turnCount++; Hit(c); return (one, two - one, All() - two, said, g.KeenLine != null);
++            }
++            foreach (var (heat, mission, want) in new[] { (0, 8, (0, 0, 0, (string)null, false)), (1, 8, (0, 0, 0, null, false)), (2, 4, (0, 0, 0, null, false)), (4, 4, (0, 0, 0, null, false)), (2, 5, (1, 0, 1, AnswerSays, true)), (3, 9, (1, 0, 1, AnswerSays, true)), (4, 5, (2, 1, 2, TwoSay, true)), (8, 10, (2, 1, 2, TwoSay, true)) })
++                Is(Keen(heat, mission) == want, $"heat {heat}, mission {mission}: answers, the card, the briefing {Keen(heat, mission)}, not {want}");
++            Scene(8); g._run.HeatLevel = 4; foreach (var u in new[] { b, c }) { u.HasFired = true; u.Pinned = 1; } Is(!g.MateAnswers(man, a), "heat 4: a pinned mate is said to answer"); Hit(a); Is(Shots() == 0, "heat 4: a pinned mate answers");
++            Scene(8); g._run.HeatLevel = 4; g.Phase = Phase.EnemyTurn; Hit(a); Is(Shots() == 0, "heat 4: a kill in their own turn is answered");
++            Is(Heat.Mods.Where(m => m.Answer > 0).All(m => Codex.StatusEntries().First(x => x.Title == "RETURN FIRE").Desc.Contains(m.Name)) && Heat.Answer(Heat.Max) == 2, "the codex does not name the rungs that raise it");
++
+             // ── THE LAST SLEEPERS ARE COMING (src/Game.Rally.cs): called as one turn begins, there in the next; told what the others know, never where the squad really is ──
+             void Call(string name, bool comes, Action set, int mission = 5, Action between = null)
+             {
+diff --git a/src/Game.cs b/src/Game.cs
+index 3408834d..50069920 100644
+--- a/src/Game.cs
++++ b/src/Game.cs
+@@ -854,6 +854,7 @@ public partial class Game
+             BriefLines = withRule;
+         }
+         if (BriefLines != null) BriefLines = (Mission.LateToughness > 0 ? BriefLines.Append($"HARDENED — every hostile here has {Mission.LateToughness} HP more than before mission 7") : BriefLines).Concat(AnswersHere.Select(k => $"{Answers.Name(k)} — {Answers.Advice(k)}")).ToArray();
++        if (BriefLines != null && KeenLine is { } keen) BriefLines = BriefLines.Append(keen).ToArray();
+         if (BriefLines != null && Voice.PrepLine(kf, Combat.PrepFaction, finale) is { } prep) BriefLines = BriefLines.Append(prep).ToArray();
+         if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
+         if (BriefLines != null && StandBrief is { } stand) BriefLines = BriefLines.Append(stand).ToArray();
+diff --git a/src/Heat.cs b/src/Heat.cs
+index b2ddf40f..161386dd 100644
+--- a/src/Heat.cs
++++ b/src/Heat.cs
+@@ -15,15 +15,21 @@ public static partial class Heat
+     static readonly HeatModifier[] Ladder =
+     {
+         Rung("REINFORCED",       new() { EnemyDelta = 1 }),
+-        Rung("HARDENED",         new() { StatDelta = 1, Late = 2 }),
++        Rung("HARDENED",         new() { StatDelta = 1, Answer = 1 }),
+         Rung("SHORT FUSE",       new() { StatDelta = 1, Sight = 2 }),
+-        Rung("ELITE CADRE",      new() { AiTier = 1, Pursuit = 1, Late = 3 }),
++        Rung("ELITE CADRE",      new() { AiTier = 1, Pursuit = 1, Answer = 1, Late = 1 }),
+         Rung("LINGERING WOUNDS", new() { HarshAttrition = true, FewRecruits = true, Late = 1 }),
+         Rung("EXPOSED",          new() { Exposed = true, EnemyDelta = 1 }),
+         Rung("RELENTLESS",       new() { LastSquad = true, EnemyDelta = 1 }),
+         Rung("NO QUARTER",       new() { DmgDelta = 1 }),
+     };
+ 
++    /// SIGHTLINE_HEATANSWER=0: the two rungs as they were, HP from mission 7 and no more answers than at heat 0.
++    public static void OldLate()
++    {
++        Ladder[1] = Rung("HARDENED", new() { StatDelta = 1, Late = 2 }); Ladder[3] = Rung("ELITE CADRE", new() { AiTier = 1, Pursuit = 1, Late = 3 });
++    }
++
+     /// RECRUIT's lighter opposition is for learning the game, so it ends here. To the end of the run it won most first runs.
+     public const int EasedTo = 6;
+     public static bool Eased(int level, int mission) => level < 0 && (!On || mission <= EasedTo);
+@@ -68,13 +74,14 @@ public static partial class Heat
+         if (m.Late > 0) w.Add($"enemies +{m.Late} HP from mission 7");
+         if (m.Sight > 0) w.Add($"they spot you {m.Sight} tiles sooner");
+         if (m.AiTier > 0) w.Add(m.AiTier == 1 ? "more focus fire" : "perfect focus fire");
+-        if (m.Pursuit > 0) w.Add("captives are chased in pairs");
++        if (m.Pursuit > 0) w.Add("captives chased in pairs");
+         if (m.Frags > 0) w.Add("more grenades");
+         if (m.HarshAttrition) w.Add("wounds linger");
+         if (m.Exposed) w.Add("no ambush opener");
+         if (m.NoReinforcements) w.Add("no replacement recruits");
+         if (m.FewRecruits) w.Add("half the recruits");
+         if (m.LastSquad) w.Add("no emergency squad");
++        if (m.Answer > 0) w.Add(m.AiTier > 0 ? $"two shoot back from mission {AnswerFrom}" : $"groups shoot back at a kill each turn from mission {AnswerFrom}");
+         if (w.Count == 0) return "";
+         string s = string.Join("; ", w);
+         return char.ToUpperInvariant(s[0]) + s[1..];
+@@ -83,19 +90,28 @@ public static partial class Heat
+     public static int Sight(int level) => Active(level).Sum(m => m.Sight);
+     public static string SightNote => !On ? "one less under heat's SHORT FUSE" : Ladder.FirstOrDefault(m => m.Sight > 0) is { } r ? $"{r.Sight} more under heat's {r.Name}" : "at any heat";
+     public static int Late(int level) => Active(level).Sum(m => m.Late);
++    /// How often a group shoots back at a kill from mission 5 on (Game.ReturnFire.cs): 0 once a fight, 1 once a turn, 2 two mates at a time, each once a turn.
++    public const int AnswerFrom = 5;
++    public static int Answer(int level) => Active(level).Sum(m => m.Answer);
++    /// For the codex: which rungs raise it, "" when none does.
++    public static string AnswerNote => !On ? "" : Mods.Where(m => m.Answer > 0).Select(m => m.Name).ToArray() switch
++    {
++        { Length: 0 } => "", { Length: 1 } a => $" From mission {AnswerFrom}, under heat's {a[0]}, once a turn, fired or not.",
++        var a => $" From mission {AnswerFrom}, under heat's {a[0]}, once a turn, fired or not; with {a[1]} on top two mates answer every kill, each once a turn.",
++    };
+     public static bool FewRecruits(int level) => Active(level).Any(m => m.FewRecruits);
+     public static bool LastSquad(int level) => Active(level).Any(m => m.LastSquad);
+     public static int Pursuit(int level) => Active(level).Sum(m => m.Pursuit);
+     public static int Frags(int level) => Active(level).Sum(m => m.Frags);
+ 
+-    /// "E,S,D,T,X,H,R,sight,late,pursuit,frags,few,last"; null when it does not read.
++    /// "E,S,D,T,X,H,R,sight,late,pursuit,frags,few,last[,answer]"; null when it does not read.
+     public static HeatModifier ReadRow(string s)
+     {
+-        var f = s.Split(','); var v = new int[13];
+-        if (f.Length != v.Length) return null;
+-        for (int i = 0; i < v.Length; i++) if (!int.TryParse(f[i], out v[i])) return null;
++        var f = s.Split(','); var v = new int[14];
++        if (f.Length is not (13 or 14)) return null;
++        for (int i = 0; i < f.Length; i++) if (!int.TryParse(f[i], out v[i])) return null;
+         return new HeatModifier { Name = "ROW", Desc = s, EnemyDelta = v[0], StatDelta = v[1], DmgDelta = v[2], AiTier = v[3], Exposed = v[4] != 0,
+             HarshAttrition = v[5] != 0, NoReinforcements = v[6] != 0, Sight = v[7], Late = v[8], Pursuit = v[9], Frags = v[10],
+-            FewRecruits = v[11] != 0, LastSquad = v[12] != 0 };
++            FewRecruits = v[11] != 0, LastSquad = v[12] != 0, Answer = v[13] };
+     }
+ }
+diff --git a/src/Hud.cs b/src/Hud.cs
+index 952eefed..2e4d3419 100644
+--- a/src/Hud.cs
++++ b/src/Hud.cs
+@@ -2606,7 +2606,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
+         }
+ 
+         if (g.CorksTheWay(a) is { } way) flags.Add((way, Corks, Pal.Foe));
+-        if (g.MateAnswers(a, d, o)) flags.Add(("IF IT FALLS", Game.AnswerSays, Pal.Foe));      // src/Game.ReturnFire.cs
++        if (g.AnswerWord(a, d, o) is { } back) flags.Add(("IF IT FALLS", back, Pal.Foe));      // src/Game.ReturnFire.cs
+ 
+         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
+         // as FLANKED, counts as large) in the order above, and Shift opens the rest.
+@@ -2615,7 +2615,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
+         {
+             static int Weight(string v)
+             {
+-                if (v is Game.AnswerSays or Corks) return 50;   // what the shot costs outweighs what it gains
++                if (v is Game.AnswerSays or Game.TwoSay or Corks) return 50;   // what the shot costs outweighs what it gains
+                 if (v.EndsWith(" damage")) return 40;      // PYRE, PACK HUNT: a point of damage outweighs a point of aim
+                 int best = -1, n = 0; bool any = false;
+                 foreach (char ch in v + " ") { if (char.IsDigit(ch)) { n = n * 10 + (ch - '0'); any = true; } else { if (any) best = Math.Max(best, n); n = 0; any = false; } }
+diff --git a/src/MissionState.cs b/src/MissionState.cs
+index a7183760..52f8d3b5 100644
+--- a/src/MissionState.cs
++++ b/src/MissionState.cs
+@@ -42,7 +42,7 @@ public static class MissionState
+         (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner _fires _spreading _blows _startled"),
+         (typeof(Game), "orders to march: loading a mission starts without any",
+             "_ailTold _ailLost _ailWho _ailShown _says _slow _wiresTold _wiresOff _paceTurn _paceLeft _paceMen _legsKnown _legGrid _legDanger _stands _standsNow _orders _aside _asideOrder _asideActs _asideFor _armedAt _walking _ending _walkSince _walkEnd _walkedTurn _tickTurn SquadPicked _marchNote _noteTurn _noteActs _noteBad _noteFoe _noteGun _noteBy _noteOf _noteLook _glimpse _contact _cameAt _kept _behind _atTask _asideWhat _wayTold _darkLandings _squadWay _madeWay _calm _stay _oldNews _sides _whenceUntil _whenceRim _whenceFloors _plan _standing _planKey _standKey _mkFoes _mkHp _mkHeard _mkNear _mkHidden _mkHurt _waitTold"),
+-        (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs, Game.KillTelemetry.cs), and what the waiting bot has met", "_kt _ktBack _ktTurns _idTurns _idCan _idHead _ktHid _ktOpen _ktBacks _ktOwn _ktFoe _ktAimed _ktReact _ktN _ktHit _ktCrit _ktLine _ktAfter _ktAmb _ktTurn _ktMen _ktBoss _wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
++        (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs, Game.KillTelemetry.cs), and what the waiting bot has met", "_kt _ktFoes _ktOrders _ktBack _ktTurns _idTurns _idCan _idHead _ktHid _ktOpen _ktBacks _ktOwn _ktFoe _ktAimed _ktReact _ktN _ktHit _ktCrit _ktLine _ktAfter _ktAmb _ktTurn _ktAnswers _ktMen _ktBoss _wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
+         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
+         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
+             "_drip _dripLine _firedAt _pick _pickKey Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome _pullWhy"),
+diff --git a/src/Program.cs b/src/Program.cs
+index 5f970d5c..f2bd9cc4 100644
+--- a/src/Program.cs
++++ b/src/Program.cs
+@@ -322,6 +322,8 @@ public static class Program
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_ACT2LATE") == "0") Mission.Act2Less = Array.Empty<int>();      // act 2 has all of LateHp
+         // THE LADDER, one restore flag each: LADDER=0 (the heat table and the late HP before it), FAILFORWARD=0 (a dead captive or lost
+         // ground ends the run). HEATROW prices one lever: src/Heat.cs, ReadRow.
++        // HEATANSWER=0: heats 2 and 4 add HP from mission 7 instead of more answers to a kill (Heat.Answer).
++        if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATANSWER") == "0") Sightline.Heat.OldLate();
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDER") == "0") Sightline.Heat.On = false;
+         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDBACK"), out int wardBack)) Game.WardBack = Math.Clamp(wardBack, 0, 4);
+         // the boss of act 1's finale, each time its ward comes back (src/Game.WardGuard.cs). WARDGUARD=0: its retinue stands on the board from the start. WARDANSWER=0: it does nothing about it. WARDTIGHT=0: see there.
+@@ -423,7 +425,7 @@ public static class Program
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_RELIEF") == "0") Game.Relief = false;      // src/Game.Relief.cs
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
+-            RefuseBatch($"SIGHTLINE_HEATROW='{hrow}' is not thirteen numbers");
++            RefuseBatch($"SIGHTLINE_HEATROW='{hrow}' is not thirteen or fourteen numbers");
+         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTLINES"), System.Globalization.CultureInfo.InvariantCulture, out float lineW)) Game.LineWeight = lineW;
+         // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
+         Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";
+diff --git a/src/Run.cs b/src/Run.cs
+index ea192eb5..1d5e5018 100644
+--- a/src/Run.cs
++++ b/src/Run.cs
+@@ -268,6 +268,7 @@ public class HeatModifier
+     public int AiTier;           // W6b: AI coordination tier this rung demands (0..2; MAX over active rungs -> Ai.Tier)
+     public int Sight;            // tiles further a hostile notices the squad from
+     public int Late;             // HP each hostile gains from mission 7 on, on top of Mission.LateHp
++    public int Answer;           // a group shoots back at a kill more often, from mission 5 on (Heat.Answer)
+     public int Pursuit;          // how many more arrive at a time on the way out of RESCUE and STEAL, and 2 more in all
+     public bool FewRecruits;     // a recruit joins after every second mission only
+     public bool LastSquad;       // no emergency squad: a wipe ends the run
+diff --git a/src/Unit.cs b/src/Unit.cs
+index 37b5a501..262484d9 100644
+--- a/src/Unit.cs
++++ b/src/Unit.cs
+@@ -597,6 +597,7 @@ public class Unit
+     public bool NoScan;         // the caged captive of a guarded room: gives the squad no eyes in there
+     public bool FromReserve;    // COUNTERPLAY: a returning VETERAN recalled from the cross-run reserve
+                                 // (draft-screen display flag; transient, never persisted)
++    public int AnsweredOn;      // a hostile: the turn in which it last shot back at a kill (Game.ReturnFire)
+     public bool HasFired;       // a hostile: a shot of its gun has left the barrel (Bosses.Holds, Game.ReturnFire)
+     public bool Stands;         // a mid-boss that still has its stand at half HP before it (src/Game.MidStand.cs)
+     public bool Enraged;        // elite boss: one-time low-HP rage trigger

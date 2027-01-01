@@ -1,0 +1,371 @@
+Base ed1bd479. Bot: search, focus build, scan layer on. Win rates of whole runs, paired by slot. B, d = today (d4L0: today without heat's late HP at heat 4); l = first dose; m, N = adjusted lever. M7-9 = first tries.
+m runs and N runs are the same build (answers.patch).
+d2 -> l2: n 300 wins 77.7 -> 81.7 (+4.0 +-3.2)
+d4 -> l4: n 300 wins 67.0 -> 72.0 (+5.0 +-4.4)
+d6 -> l6: n 300 wins 45.7 -> 53.7 (+8.0 +-4.9)
+d4 -> d4L0: n 300 wins 67.0 -> 76.0 (+9.0 +-4.0)
+d2 -> m2: n 300 wins 77.7 -> 78.7 (+1.0 +-4.1)
+d4 -> m4: n 300 wins 67.0 -> 69.3 (+2.3 +-4.9)
+d6 -> m6: n 300 wins 45.7 -> 52.3 (+6.7 +-5.8)
+B2a+B2b -> N2a+N2b: n 600 wins 74.8 -> 76.5 (+1.7 +-3.1)
+B4a+B4b -> N4a+N4b: n 600 wins 64.0 -> 68.7 (+4.7 +-3.6)
+B6a+B6b -> N6a+N6b: n 600 wins 43.8 -> 47.2 (+3.3 +-3.7)
+m2 {1: 0.0, 2: 0.0, 3: 0.49, 4: 0.63, 5: 1.26, 6: 1.54, 7: 1.93, 8: 2.28, 9: 2.09, 10: 0.92} M7-9 2.10, 5 or more in 2%
+m4 {1: 0.0, 2: 0.0, 3: 0.42, 4: 0.59, 5: 1.61, 6: 2.09, 7: 2.59, 8: 3.18, 9: 2.74, 10: 1.38} M7-9 2.83, 5 or more in 17%
+m6 {1: 0.0, 2: 0.0, 3: 0.36, 4: 0.44, 5: 1.98, 6: 1.94, 7: 2.94, 8: 2.83, 9: 2.67, 10: 1.22} M7-9 2.82, 5 or more in 19%
+N2a+N2b {1: 0.0, 2: 0.0, 3: 0.53, 4: 0.64, 5: 1.24, 6: 1.51, 7: 2.02, 8: 2.28, 9: 2.18, 10: 0.95} M7-9 2.16, 5 or more in 3%
+N4a+N4b {1: 0.0, 2: 0.0, 3: 0.46, 4: 0.59, 5: 1.56, 6: 2.12, 7: 2.54, 8: 3.06, 9: 2.73, 10: 1.41} M7-9 2.77, 5 or more in 17%
+N6a+N6b {1: 0.0, 2: 0.0, 3: 0.35, 4: 0.45, 5: 1.79, 6: 2.01, 7: 2.79, 8: 2.61, 9: 2.51, 10: 1.11} M7-9 2.65, 5 or more in 16%
+no campaign differs: heat 0 (60), RECRUIT greedy (100, 65 won in both), heat 4 with the flag off (60). No TIMEOUT, no exception in any log.
+
+== d0 n 300 wins 89.
+                        M4-6    M7-9   M7-10
+n                     842.00  831.00 1106.00
+win%                   99.17   98.68   96.02
+turns                   6.07    6.55    6.61
+lost/m                 -0.65   -0.02    0.05
+hp                     11.08   18.01   18.85
+hits/kill               1.81    2.09    2.13
+<=2 hits%              85.92   76.71   75.14
+1 hit%                 35.41   17.17   15.11
+orders/kill             1.65    1.77    1.89
+kills/m                 5.46    8.45    7.72
+shots/m                 8.74   15.94   15.52
+frag use/m              0.70    0.70    0.63
+frag kills/use          0.67    0.61    0.58
+frag dmg%hp/body       27.99   17.81   17.28
+frag dmg%hp/use        35.32   23.32   21.47
+frag full kill%         0.94    0.00    0.00
+pierce use/m            0.64    1.43    1.44
+pierce kills/use        0.74    0.55    0.50
+pierce dmg%hp/body     76.61   61.98   59.53
+pierce dmg%hp/use      99.55   84.61   73.52
+pierce full kill%      40.40   16.62   13.80
+sweep use/m             0.12    0.35    0.33
+sweep kills/use         0.81    0.60    0.55
+sweep dmg%hp/body      59.68   42.80   41.76
+sweep dmg%hp/use      105.64   87.93   82.73
+sweep full kill%       23.73    2.16    1.77
+shot use/m              7.54   11.50   11.05
+shot kills/use          0.48    0.43    0.40
+shot dmg%hp/body       53.26   42.43   41.62
+shot dmg%hp/use        45.66   36.05   33.82
+shot full kill%        18.74    5.26    4.73
+cert use/m                 -    0.64    0.74
+cert kills/use             -    0.58    0.47
+cert dmg%hp/body           -   89.29   83.25
+cert dmg%hp/use            -   61.32   51.69
+cert full kill%            -   65.38   47.36
+scythe use/m               -    0.36    0.42
+scythe kills/use           -    0.61    0.54
+scythe dmg%hp/body         -   49.38   46.54
+scythe dmg%hp/use          -   88.65   76.25
+scythe full kill%          -    5.42    3.99
+
+== d4 n 300 wins 67.
+                        M4-6    M7-9   M7-10
+n                     794.00  730.00  949.00
+win%                   96.47   90.68   89.57
+turns                   6.65    7.80    7.77
+lost/m                 -0.32    0.57    0.53
+hp                     12.74   24.63   25.67
+hits/kill               1.95    2.65    2.69
+<=2 hits%              79.44   47.08   44.25
+1 hit%                 28.72    1.75    1.52
+orders/kill             1.77    2.21    2.33
+kills/m                 6.21    8.91    8.46
+shots/m                10.48   20.73   20.65
+frag use/m              0.97    1.02    0.96
+frag kills/use          0.60    0.53    0.52
+frag dmg%hp/body       25.33   13.64   13.22
+frag dmg%hp/use        34.62   19.40   17.94
+frag full kill%         0.28    0.00    0.00
+pierce use/m            0.64    1.61    1.66
+pierce kills/use        0.70    0.42    0.37
+pierce dmg%hp/body     70.19   47.75   46.47
+pierce dmg%hp/use      94.70   71.87   64.06
+pierce full kill%      29.97    1.25    1.02
+sweep use/m             0.10    0.40    0.41
+sweep kills/use         0.63    0.45    0.43
+sweep dmg%hp/body      49.54   33.20   32.51
+sweep dmg%hp/use       91.12   69.03   65.11
+sweep full kill%        8.05    0.00    0.00
+shot use/m              9.27   15.76   15.58
+shot kills/use          0.45    0.35    0.32
+shot dmg%hp/body       48.92   33.25   32.56
+shot dmg%hp/use        42.51   28.76   27.31
+shot full kill%        13.82    0.38    0.35
+cert use/m              0.00    0.59    0.69
+cert kills/use          1.00    0.42    0.42
+cert dmg%hp/body      100.00   65.00   61.47
+cert dmg%hp/use       100.00   50.76   46.55
+cert full kill%       100.00    2.09    1.40
+scythe use/m            0.00    0.32    0.36
+scythe kills/use        1.00    0.42    0.39
+scythe dmg%hp/body     35.71   39.42   38.55
+scythe dmg%hp/use      71.43   73.16   67.08
+scythe full kill%       0.00    0.00    0.00
+
+== B2a+B2b n 600 win
+                        M4-6    M7-9   M7-10
+n                    1603.00 1530.00 2011.00
+win%                   96.88   94.58   91.94
+turns                   6.31    7.19    7.18
+lost/m                 -0.44    0.32    0.32
+hp                     11.95   20.91   21.81
+hits/kill               1.91    2.37    2.40
+<=2 hits%              82.58   62.45   60.74
+1 hit%                 29.54    7.25    6.22
+orders/kill             1.72    1.99    2.11
+kills/m                 5.76    8.82    8.20
+shots/m                 9.56   18.58   18.26
+frag use/m              0.86    1.00    0.89
+frag kills/use          0.61    0.61    0.58
+frag dmg%hp/body       27.02   15.81   15.41
+frag dmg%hp/use        36.48   22.24   20.48
+frag full kill%         0.11    0.00    0.00
+pierce use/m            0.60    1.47    1.52
+pierce kills/use        0.74    0.48    0.43
+pierce dmg%hp/body     71.86   53.26   51.82
+pierce dmg%hp/use     102.63   80.10   69.67
+pierce full kill%      33.74    5.02    4.28
+sweep use/m             0.13    0.43    0.40
+sweep kills/use         0.72    0.59    0.56
+sweep dmg%hp/body      51.99   38.12   37.32
+sweep dmg%hp/use       99.55   79.67   75.65
+sweep full kill%       11.63    0.73    0.61
+shot use/m              8.30   13.76   13.42
+shot kills/use          0.46    0.38    0.35
+shot dmg%hp/body       50.55   37.79   37.06
+shot dmg%hp/use        43.80   32.23   30.35
+shot full kill%        15.00    2.09    1.76
+cert use/m              0.00    0.61    0.73
+cert kills/use          1.00    0.44    0.44
+cert dmg%hp/body       94.12   78.30   71.72
+cert dmg%hp/use        94.12   54.06   49.66
+cert full kill%        80.00   29.43   19.29
+scythe use/m               -    0.32    0.38
+scythe kills/use           -    0.53    0.48
+scythe dmg%hp/body         -   42.94   41.51
+scythe dmg%hp/use          -   76.08   68.82
+scythe full kill%          -    0.80    0.56
+
+== N2a+N2b n 600 win
+                        M4-6    M7-9   M7-10
+n                    1599.00 1530.00 2020.00
+win%                   96.75   95.23   92.67
+turns                   6.39    7.05    7.08
+lost/m                 -0.42    0.29    0.30
+hp                     11.94   18.93   19.84
+hits/kill               1.91    2.22    2.25
+<=2 hits%              82.96   69.93   68.08
+1 hit%                 29.19   13.19   11.43
+orders/kill             1.72    1.85    1.98
+kills/m                 5.77    8.96    8.31
+shots/m                 9.61   17.52   17.31
+frag use/m              0.85    0.94    0.85
+frag kills/use          0.60    0.65    0.62
+frag dmg%hp/body       26.99   17.02   16.61
+frag dmg%hp/use        36.23   24.29   22.31
+frag full kill%         0.16    0.05    0.04
+pierce use/m            0.61    1.41    1.45
+pierce kills/use        0.75    0.55    0.48
+pierce dmg%hp/body     71.24   58.41   56.47
+pierce dmg%hp/use     101.65   86.58   74.92
+pierce full kill%      32.93   11.76    9.90
+sweep use/m             0.14    0.39    0.37
+sweep kills/use         0.69    0.52    0.51
+sweep dmg%hp/body      52.85   42.01   41.12
+sweep dmg%hp/use       98.70   89.39   84.42
+sweep full kill%       11.98    1.81    1.52
+shot use/m              8.33   12.96   12.75
+shot kills/use          0.46    0.40    0.38
+shot dmg%hp/body       50.28   40.55   39.59
+shot dmg%hp/use        43.55   34.76   32.52
+shot full kill%        14.58    3.76    3.29
+cert use/m              0.00    0.60    0.70
+cert kills/use          0.75    0.54    0.48
+cert dmg%hp/body       86.69   86.56   79.24
+cert dmg%hp/use        86.69   60.48   53.24
+cert full kill%        50.00   57.34   38.99
+scythe use/m               -    0.31    0.35
+scythe kills/use           -    0.55    0.52
+scythe dmg%hp/body         -   47.37   45.18
+scythe dmg%hp/use          -   83.47   75.42
+scythe full kill%          -    3.49    2.52
+
+== B4a+B4b n 600 win
+                        M4-6    M7-9   M7-10
+n                    1533.00 1416.00 1841.00
+win%                   95.30   90.54   88.10
+turns                   6.48    7.76    7.73
+lost/m                 -0.28    0.59    0.56
+hp                     12.72   24.76   25.75
+hits/kill               1.97    2.68    2.71
+<=2 hits%              80.22   45.95   43.53
+1 hit%                 27.58    1.76    1.51
+orders/kill             1.78    2.24    2.35
+kills/m                 6.05    8.75    8.31
+shots/m                10.37   20.72   20.62
+frag use/m              0.93    1.11    1.02
+frag kills/use          0.61    0.54    0.52
+frag dmg%hp/body       24.89   13.74   13.46
+frag dmg%hp/use        34.00   20.28   18.94
+frag full kill%         0.31    0.04    0.04
+pierce use/m            0.63    1.70    1.76
+pierce kills/use        0.65    0.38    0.36
+pierce dmg%hp/body     68.95   46.40   45.23
+pierce dmg%hp/use      95.75   71.17   63.70
+pierce full kill%      27.76    0.73    0.61
+sweep use/m             0.13    0.46    0.46
+sweep kills/use         0.75    0.46    0.43
+sweep dmg%hp/body      51.16   33.02   32.48
+sweep dmg%hp/use       98.68   71.04   67.55
+sweep full kill%       10.53    0.07    0.06
+shot use/m              9.09   15.46   15.28
+shot kills/use          0.45    0.34    0.32
+shot dmg%hp/body       49.12   33.36   32.74
+shot dmg%hp/use        42.80   28.64   27.20
+shot full kill%        13.71    0.48    0.41
+cert use/m              0.00    0.54    0.66
+cert kills/use          1.00    0.42    0.44
+cert dmg%hp/body      100.00   62.47   58.95
+cert dmg%hp/use       100.00   46.29   43.54
+cert full kill%       100.00    2.11    1.33
+scythe use/m               -    0.30    0.34
+scythe kills/use           -    0.38    0.37
+scythe dmg%hp/body         -   38.72   37.16
+scythe dmg%hp/use          -   64.77   60.83
+scythe full kill%          -    0.42    0.29
+
+== N4a+N4b n 600 win
+                        M4-6    M7-9   M7-10
+n                    1531.00 1428.00 1866.00
+win%                   95.17   93.63   91.91
+turns                   6.54    7.20    7.23
+lost/m                 -0.25    0.40    0.39
+hp                     12.72   19.69   20.71
+hits/kill               1.96    2.25    2.29
+<=2 hits%              80.74   69.42   67.07
+1 hit%                 27.91   11.00    9.40
+orders/kill             1.77    1.85    1.97
+kills/m                 6.07    9.22    8.74
+shots/m                10.36   18.07   18.21
+frag use/m              0.92    1.02    0.91
+frag kills/use          0.61    0.64    0.61
+frag dmg%hp/body       24.98   16.50   16.12
+frag dmg%hp/use        33.73   23.39   21.83
+frag full kill%         0.37    0.05    0.04
+pierce use/m            0.66    1.48    1.57
+pierce kills/use        0.67    0.54    0.48
+pierce dmg%hp/body     69.79   56.23   54.19
+pierce dmg%hp/use      96.08   86.41   74.53
+pierce full kill%      29.82    8.70    7.27
+sweep use/m             0.13    0.42    0.41
+sweep kills/use         0.74    0.58    0.57
+sweep dmg%hp/body      52.53   40.72   40.16
+sweep dmg%hp/use      101.77   85.96   83.49
+sweep full kill%       13.44    1.28    1.01
+shot use/m              9.07   13.30   13.29
+shot kills/use          0.45    0.40    0.38
+shot dmg%hp/body       49.16   39.83   38.89
+shot dmg%hp/use        42.84   34.15   32.20
+shot full kill%        13.57    3.30    2.83
+cert use/m              0.00    0.58    0.70
+cert kills/use          1.00    0.50    0.46
+cert dmg%hp/body      100.00   82.43   75.94
+cert dmg%hp/use       100.00   58.11   53.48
+cert full kill%       100.00   42.86   27.60
+scythe use/m               -    0.30    0.35
+scythe kills/use           -    0.55    0.52
+scythe dmg%hp/body         -   46.01   43.72
+scythe dmg%hp/use          -   83.28   75.37
+scythe full kill%          -    2.33    1.71
+
+== B6a+B6b n 600 win
+                        M4-6    M7-9   M7-10
+n                    1404.00 1188.00 1507.00
+win%                   89.32   83.25   80.29
+turns                   6.87    8.47    8.29
+lost/m                  0.39    0.88    0.84
+hp                     12.68   25.67   26.54
+hits/kill               1.92    2.72    2.74
+<=2 hits%              82.88   43.09   41.24
+1 hit%                 28.57    1.26    1.09
+orders/kill             1.72    2.31    2.40
+kills/m                 6.58    9.16    8.58
+shots/m                11.09   22.48   21.74
+frag use/m              0.91    1.04    0.96
+frag kills/use          0.61    0.54    0.52
+frag dmg%hp/body       25.71   13.04   12.75
+frag dmg%hp/use        36.18   18.68   17.67
+frag full kill%         0.11    0.00    0.00
+pierce use/m            0.84    1.86    1.85
+pierce kills/use        0.68    0.36    0.34
+pierce dmg%hp/body     69.66   45.53   44.85
+pierce dmg%hp/use      97.66   68.95   63.42
+pierce full kill%      29.28    0.54    0.46
+sweep use/m             0.19    0.49    0.46
+sweep kills/use         0.64    0.46    0.44
+sweep dmg%hp/body      54.20   32.85   32.53
+sweep dmg%hp/use      105.49   72.10   69.68
+sweep full kill%       12.99    0.08    0.07
+shot use/m              9.39   16.85   16.24
+shot kills/use          0.47    0.34    0.32
+shot dmg%hp/body       49.69   32.62   32.18
+shot dmg%hp/use        43.06   28.14   27.06
+shot full kill%        13.88    0.29    0.25
+cert use/m              0.00    0.67    0.74
+cert kills/use          0.67    0.44    0.43
+cert dmg%hp/body       88.00   63.24   60.56
+cert dmg%hp/use        88.00   51.05   47.99
+cert full kill%        66.67    0.78    0.57
+scythe use/m            0.00    0.30    0.32
+scythe kills/use        1.00    0.45    0.44
+scythe dmg%hp/body     35.32   38.13   37.30
+scythe dmg%hp/use      52.98   69.17   63.91
+scythe full kill%       0.00    0.46    0.36
+
+== N6a+N6b n 600 win
+                        M4-6    M7-9   M7-10
+n                    1395.00 1170.00 1497.00
+win%                   88.67   85.73   83.57
+turns                   6.95    7.83    7.71
+lost/m                  0.46    0.79    0.72
+hp                     12.72   20.70   21.61
+hits/kill               1.93    2.30    2.34
+<=2 hits%              82.44   66.39   64.41
+1 hit%                 28.33    9.10    7.90
+orders/kill             1.73    1.92    2.01
+kills/m                 6.48    9.61    9.01
+shots/m                10.95   19.36   19.03
+frag use/m              0.92    1.07    0.96
+frag kills/use          0.62    0.60    0.59
+frag dmg%hp/body       25.41   15.72   15.37
+frag dmg%hp/use        35.51   22.86   21.45
+frag full kill%         0.06    0.05    0.05
+pierce use/m            0.84    1.68    1.70
+pierce kills/use        0.69    0.50    0.46
+pierce dmg%hp/body     69.09   55.37   53.80
+pierce dmg%hp/use      95.36   82.44   74.31
+pierce full kill%      29.33    7.03    5.95
+sweep use/m             0.17    0.42    0.40
+sweep kills/use         0.62    0.56    0.52
+sweep dmg%hp/body      53.83   39.17   38.40
+sweep dmg%hp/use      104.99   80.58   77.56
+sweep full kill%       11.86    0.50    0.41
+shot use/m              9.28   14.28   13.99
+shot kills/use          0.46    0.39    0.37
+shot dmg%hp/body       49.53   38.35   37.66
+shot dmg%hp/use        43.00   33.03   31.52
+shot full kill%        13.44    2.47    2.16
+cert use/m              0.00    0.69    0.76
+cert kills/use          0.75    0.49    0.45
+cert dmg%hp/body       91.00   79.73   75.11
+cert dmg%hp/use        91.00   61.59   55.66
+cert full kill%        75.00   32.32   23.97
+scythe use/m            0.00    0.29    0.32
+scythe kills/use        1.00    0.54    0.50
+scythe dmg%hp/body     75.00   45.81   44.47
+scythe dmg%hp/use      75.00   82.55   76.91
+scythe full kill%     100.00    2.91    2.18
