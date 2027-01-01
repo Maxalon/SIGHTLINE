@@ -211,7 +211,8 @@ public static partial class View3D
     static Rectangle? Anchor(Asked a)
     {
         if (a.Who == null) return a.Point is { } p ? new Rectangle(p.X - 8f, p.Y - 8f, 16f, 16f) : null;
-        int own = _bodies.FindIndex(b => b.who == a.Who); return own < 0 ? null : _bodies[own].r;
+        int own = _bodies.FindIndex(b => b.who == a.Who); if (own >= 0) return _bodies[own].r;
+        int lies = _tokens.FindIndex(t => t.who == a.Who); return lies < 0 ? null : _tokens[lies].r;        // somebody who is down is the ring on the floor: their word keeps off those who stand round them
     }
     static readonly List<Asked> _threaded = new();
     static readonly List<Rectangle> _bases = new();        // the feet of the markers, and the brackets round those that are aimed at

@@ -114,7 +114,7 @@ public partial class Game
             New(2); gun = g.Players[0]; foe = g.Enemies.First(e => e.Alive); (foe.X, foe.Y) = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(i => (i % g.Grid.W, i / g.Grid.W)).First(t => { (foe.X, foe.Y) = t; return g.CanTarget(gun, foe) && g.UnitAt(t.Item1, t.Item2) == foe; });
             foe.SyncPos(); foe.Hp = foe.MaxHp = 90; foe.Alert = AlertLevel.Alert; gun.ActionsLeft = 2; g.Selected = gun;
             string Card() { var says = new List<(string, float)>(); Cfg.CaptureText = says; Raylib.BeginDrawing(); Hud.DebugDrawTooltip(g); Raylib.EndDrawing(); Cfg.CaptureText = null; return string.Join("/", says.Select(t => t.Item1)); }
-            var over_ = View3D.MarkerAt(g.Grid, foe, g.Cam3D).Plate; g.AimMode = true; g.AimTarget = foe; Frame(at: over_); Must(Card().Contains("CRIT"), $"(e2) aimed, and the card says '{Card()}'"); g.IssueShoot(foe); int shown = 0, flew = 0;
+            var over_ = View3D.MarkerAt(g.Grid, foe, g.Cam3D).Plate; g.AimMode = true; g.AimTarget = foe; Frame(at: over_); Must(Card() is var odds && odds.Contains("CRIT") && odds.Contains(" OF 90 HP"), $"(e2) aimed, and the card says '{Card()}'"); foe.Hp = 1; Must(Card().Contains(": DIES"), $"(e2) a shot that kills, and the card says '{Card()}'"); foe.Hp = 90; g.IssueShoot(foe); int shown = 0, flew = 0;
             for (int i = 0; i < 300 && g._anims.Count > 0; i++) { Frame(at: over_); if (g._anims.Exists(q => q is ShotAnim)) { flew++; if (Card() != "") shown++; } } Must(flew > 10 && shown == 0, $"(e2) a card lay over {shown} of the shot's {flew} frames");
 
             // ── (f) ──
@@ -131,7 +131,7 @@ public partial class Game
                 foreach (float ui in Display.UiScaleLevels)
                 {
                     Util.Reseed(FitScreenSeed); Cfg.UiScale = ui; Hud.MousePin = new Vector2(-4000, -4000); _asked = null; g = new Game { NoPersist = true }; sc.Stage(g); for (int i = 0; i < 3; i++) g.Update(1f / 60f);
-                    bool ended = (sc.Name.StartsWith("WIN") || sc.Name.StartsWith("LOSE")) && g.Mode == GameMode.Campaign && g._run is { Mission: > 2 }; if (ended) g._run.MissionsLost = 1;      // one was lost on the way: it is not counted as won
+                    bool ended = (sc.Name.StartsWith("WIN") || sc.Name.StartsWith("LOSE")) && g.Mode == GameMode.Campaign && g._run is { Mission: > 2 }; if (ended) { g._run.MissionsLost = 1; g._run.LostAt = new() { 2 }; }      // one was lost on the way: it is not counted as won
                     var ink = new List<(string s, Rectangle r)>(); Hud.AnimPin = 1f; Hud.TimePin = Renderer.TimePin = 1000.0;
                     try
                     {
@@ -146,7 +146,7 @@ public partial class Game
                     finally { Cfg.InkProbe = null; Hud.AnimPin = -1f; Hud.TimePin = Renderer.TimePin = -1.0; }
                     sheets++; if (sc.Name.StartsWith("WIN") || sc.Name.StartsWith("LOSE"))
                         for (int i = 0; i < ink.Count; i++) for (int j = 0; j < i; j++) if (ink[i].s != ink[j].s && Raylib.CheckCollisionRecs(ink[i].r, ink[j].r)) fails.Add($"(g) {sc.Name} at {ui * 100:0}%: '{ink[i].s}' on '{ink[j].s}'");
-                    if (ended) { counted++; int had = g.Phase == Phase.Win ? Run.MaxMissions - 1 : g._run.Mission - 2; Must(ink.Any(t => t.s.Contains($"{had} of {Run.MaxMissions} missions won")), $"(g) {sc.Name} at {ui * 100:0}%, one mission lost on the way: '{string.Join(", ", ink.Where(t => t.s.Contains("missions")).Select(t => t.s))}', want {had}"); }
+                    if (ended) { Must(ink.Count(t => t.s == "LOST") == 1, $"(g) {sc.Name} at {ui * 100:0}%: the lost mission is not called so on the road"); counted++; int had = g.Phase == Phase.Win ? Run.MaxMissions - 1 : g._run.Mission - 2; Must(ink.Any(t => t.s.Contains($"{had} of {Run.MaxMissions} missions won")), $"(g) {sc.Name} at {ui * 100:0}%, one mission lost on the way: '{string.Join(", ", ink.Where(t => t.s.Contains("missions")).Select(t => t.s))}', want {had}"); }
                     string asks = sc.Name switch { "SHOP-SURE" => "KEEP 24 INTEL?", "DRAFT-SURE" => "OVERWRITE THE SAVED RUN?", "MAP-SURE" => "AGAIN TO GO", "WARROOM-SURE" => "SURE?", "CONFIRM" => "CAN STILL ACT", _ => null };
                     if (asks != null) Must(ink.Any(t => t.s.Contains(asks)), $"(g) {sc.Name} at {ui * 100:0}%: '{asks}' is not on the screen");
                     if (sc.Name != "MAP-SURE") continue;

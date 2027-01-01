@@ -36,7 +36,7 @@ public partial class Game
         _pullWhy = why; if (Holds(false, () => PullOut(why), "PULL OUT")) return;
         foreach (var a in Aboard) if (!Players.Contains(a)) Players.Add(a);
         Aboard.Clear();
-        _run.MissionsLost++;
+        _run.MissionsLost++; _run.LostAt.Add(_run.Mission);
         EnterBarracks(why);
     }
 

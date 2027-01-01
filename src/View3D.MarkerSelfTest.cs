@@ -128,6 +128,16 @@ public static partial class View3D
                 if (!Only(6, 6)) fails.Add("(D) the mark followed what a pod out of sight has learned since");
                 Vision.Stamp += BeliefShown + 1; See();
                 if (SuspectedTiles(game).Count != 0) fails.Add("(D) the mark never goes stale");
+                // in sight: the mark stands until they had a turn for it and nobody came nearer, and is back with the next place they have in mind
+                foe.X = 8; foe.Y = 6; foe.Mobility = 4; foe.Routed = 0; foe.SyncPos(); pal.X = 8; pal.Y = 9; pal.SyncPos(); game.DebugLearn(77, pal, 3, 3); See();
+                void Turn(int x) { NoteSearch(game); foe.X = x; foe.SyncPos(); See(); CheckSearch(game); See(); }
+                if (!Vision.Shows(foe) || game.PodInContact(77) || !Only(3, 3)) fails.Add($"(D) stage: no mark of a pod in sight that looks for somebody: {string.Join(" ", SuspectedTiles(game))}");
+                Turn(7); if (!Only(3, 3)) fails.Add("(D) one comes nearer, and the mark is gone");
+                Turn(7); if (SuspectedTiles(game).Count != 0) fails.Add("(D) nobody comes, and the mark still says they will");
+                game.DebugLearn(77, pal, 4, 8); See(); if (!Only(4, 8)) fails.Add("(D) another place in mind, and no mark");
+                NoteSearch(game); Vision.Enabled = true; (foe.X, foe.Y) = (1, 0); foe.SyncPos(); var eye = (pal.X, pal.Y); pal.X = 15; pal.Y = 0; pal.SyncPos(); Look(); bool dark = !Vision.Shows(foe); CheckSearch(game); if (dark && _searchOff.ContainsKey(77)) fails.Add("(D) the mark goes, and tells that one nobody sees stays away"); if (!dark) fails.Add("(D) stage: nobody out of sight");
+                (pal.X, pal.Y) = eye; pal.SyncPos(); foe.X = 8; foe.Y = 6; foe.SyncPos(); game.Objective = Objective.Defend; game.HoldZone.Clear(); game.HoldZone.Add((4, 8)); See(); if (game.InHeldGround(4, 8) && SuspectedTiles(game).Count != 0) fails.Add("(D) the ground of a DEFEND is called a place to search");
+                game.HoldZone.Clear(); game.Objective = Objective.Eliminate; pal.X = 6; pal.Y = 6; pal.SyncPos();
             }
             detail.Append("hidden hostile 0 px;");
 

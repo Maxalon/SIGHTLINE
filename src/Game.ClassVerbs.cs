@@ -172,7 +172,7 @@ public partial class Game
             Can = (g, u) => g.VerbReady(u, UpId.CertainShot) && u.ActionsLeft >= 2 && u.Ammo > 0 && !g.AttackSpent(u),
             Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.CertainOk(u, e),
             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssueCertain(u, e); },
-            Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && g.Takes(e, d) is var t && t >= e.Hp ? $"{d} DAMAGE: DIES" : $"{t} OF {e.Hp} HP" + (t < d ? ", THEN IT HOLDS" : "")) } : Array.Empty<(Unit, string)>(),
+            Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && g.Takes(e, d) is var t && t >= e.Hp ? Against(d, d, e) : Against(t, t, e) + (t < d ? ", THEN IT HOLDS" : "")) } : Array.Empty<(Unit, string)>(),
             Hint = (g, u) => "CERTAIN SHOT: click any foe you can see. It hits and it crits. Ends the turn.",
         },
         new()

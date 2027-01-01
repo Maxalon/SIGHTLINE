@@ -127,7 +127,7 @@ public static partial class View3D
             // ── (C) THE STANCE BADGES, one per state DrawUnitBadges distinguishes.
             Leg("overwatch", pal, () => pal.OnOverwatch = true, () => pal.OnOverwatch = false, 20);
             Leg("hunker", pal, () => pal.Hunkered = true, () => pal.Hunkered = false, 20);
-            Leg("suppress", foe, () => foe.Suppress = 2, () => foe.Suppress = 0, 20);
+            Leg("pinned", foe, () => foe.Pinned = 2, () => foe.Pinned = 0, 20);
             Leg("routed", foe, () => foe.Routed = 2, () => foe.Routed = 0, 20);
 
             // ── (D) THE STATUS CHIP ROW — the late opaque pass, below the unit.
