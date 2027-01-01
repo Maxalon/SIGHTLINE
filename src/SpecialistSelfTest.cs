@@ -117,15 +117,15 @@ public partial class Game
             var side = Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).First(t => Pieces(t).Length >= need && Upgrades.All.Any(r => r.Kind == UpKind.Doctrine && r.Tags == t && Upgrades.Works(r.Id)));
             var mark = Pieces(side); u.Ups.AddRange(mark.Take(need - 1));
             var (lv, dmg) = (Specialist.Level(u), Dmg()); card = Specialist.Card(run, mark[need - 1], u);
-            Must(card == $"{Specialist.Name(side)} {need}/{more}, no gain on KILL" && !Specialist.Rises(card), $"the fourth of a second line says '{card}'");
+            Must(card == $"{Specialist.Name(side)} {need}/{more}, KILL leads" && !Specialist.Rises(card), $"the fourth of a second line says '{card}'");
             var sideDoc = Upgrades.All.First(r => r.Kind == UpKind.Doctrine && r.Tags == side && Upgrades.Works(r.Id)).Id; string dcard = Specialist.DoctrineCard(run, sideDoc);
-            Must(dcard == $"{u.Name} {Specialist.Name(side)} {need}/{more}, no gain on KILL" && !Specialist.Rises(dcard), $"the doctrine of a second line says '{dcard}'");
+            Must(dcard == $"{u.Name} {Specialist.Name(side)} {need}/{more}, KILL leads" && !Specialist.Rises(dcard), $"the doctrine of a second line says '{dcard}'");
             before = Specialist.Levels(run); u.Ups.Add(mark[need - 1]);
             Must(Specialist.Level(u) == lv && Dmg() == dmg && !Specialist.News(run, before).Any(), "a second line pays: the card is the one that lies");
             u.Ups.Clear(); u.Ups.AddRange(kill.Take(more - 1)); card = Specialist.Card(run, kill[more - 1], u); Must(card == $"KILL {more}/{more}: MASTER" && Specialist.Rises(card), $"the last piece says '{card}'");
             u.Ups.Add(kill[more - 1]);
             foreach (var id in mark.Concat(kill.Skip(more)))
-                if (Specialist.Card(run, id, u) is var c && (Specialist.Rises(c) || c?.EndsWith("no gain past MASTER") != true)) Must(false, $"a MASTER is offered '{c}'");
+                if (Specialist.Card(run, id, u) is var c && (Specialist.Rises(c) || c?.EndsWith(": already at the top") != true)) Must(false, $"a MASTER is offered '{c}'");
             foreach (var r in Upgrades.All)         // every card there is: green if and only if the level rises
                 for (int k = 0; k <= more; k++)
                 {

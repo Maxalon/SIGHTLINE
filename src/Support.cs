@@ -49,6 +49,8 @@ public partial class Game
     public bool CacheIsSupplies => SupportOn && Mode == GameMode.Campaign && _run != null && _run.Mission >= Run.MaxMissions;
     /// A march or a dash over the tile does not open it for somebody who has everything.
     static bool ShortOf(Unit u) => u.Weapon != null && u.Ammo < u.Weapon.Clip || u.Grenades < Upgrades.Grenades(u) || u.AbilityCd > 0 || Enumerable.Range(0, 2).Any(s => u.UsesIn(s) < Upgrades.ItemUses(u, s));
+    /// What its flag says of the soldier in hand: a walk there that gives nothing is not asked for.
+    public string SuppliesSay => Selected is { IsVip: false, Downed: false } u && !ShortOf(u) ? $"{u.Name} LACKS NOTHING" : "STEP ON IT";
     void Resupply(Unit u)
     {
         if (u.Weapon != null) u.Ammo = u.Weapon.Clip;

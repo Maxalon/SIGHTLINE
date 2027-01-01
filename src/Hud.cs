@@ -1755,7 +1755,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // the objective's, the way out, a squadmate bleeding out. Each keeps its own column there, so
         // one arriving never moves another.
         bool can = interactive && u.CanAct;
-        bool gun = can && u.Ammo > 0, watch = interactive && Game.CanWatch(u);
+        bool gun = can && u.Ammo > 0, watch = interactive && g.WatchFree(u);
         var ab = u != null ? u.Ability : AbilityKind.None;
         string Charges(string name, int n) => n > 1 ? $"{name} x{n}" : name;
         // a utility slot; two frags are one button with two uses
@@ -1772,7 +1772,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             return (id, Upgrades.Of(up).Name, key, interactive && v.Can(g, u), g.Armed(v.Id));
         }
         // beside the name it made the longest of them wider than its button
-        string Off(string id) => id == "capstone" && u.CapUsed ? "USED" : (id == "ability" ? u.AbilityCd : id == "verb2" ? u.VerbCd : 0) is > 0 and var cd ? $"IN {cd}" : null;
+        string Off(string id) => id == "ability" && u.Slipstreaming ? "ARMED" : id == "capstone" && u.CapUsed ? "USED" : (id == "ability" ? u.AbilityCd : id == "verb2" ? u.VerbCd : 0) is > 0 and var cd ? $"IN {cd}" : null;
         var cells = new (string id, string label, string key, bool enabled, bool sel)[]
         {
             // TEMPO: FIRE is 1 action and does NOT end the turn; the second shot of a turn is at -aim.
@@ -2606,7 +2606,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
 
         if (g.CorksTheWay(a) is { } way) flags.Add((way, Corks, Pal.Foe));
-        if (g.AnswerWord(a, d, o) is { } back) flags.Add(("IF IT FALLS", back, Pal.Foe));      // src/Game.ReturnFire.cs
+        if (!g.KeptInSight(d) && g.AnswerWord(a, d, o) is { } back) flags.Add(("IF IT FALLS", back, Pal.Foe));      // src/Game.ReturnFire.cs
 
         // Three reasons are read, nine are not: the largest ones stay (a keyword with no number, such
         // as FLANKED, counts as large) in the order above, and Shift opens the rest.
@@ -2864,6 +2864,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (c.Guns == 0 && clump == null) return;
 
         var lines = new System.Collections.Generic.List<(string txt, Color col)>();
+        if (!here && g.MoveRefusal(tx, ty) is { } no) lines.Add((no, Pal.Accent));       // nobody gets there, and this card lies where a click would say so
         string title = c.Guns == 0 ? "A CLUMP IS A TARGET" : "FIRE FROM WHERE THEY STAND";
         if (clump != null) foreach (var ln in WrapText(clump, 12, 330)) lines.Add((ln, Pal.Foe));
         Color accent = Pal.Foe;
@@ -4769,9 +4770,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             var boon = run.BoonOffer[i];
             var r = new Rectangle(x0 + i * (cw + gap), y0, cw, ch);
-            bool hover = Raylib.CheckCollisionPointRec(mouse, r);
+            bool picked = PickedCard.Width > 0, hover = Raylib.CheckCollisionPointRec(mouse, r) && (!picked || r.Equals(PickedCard));      // one card is lit: the picked one, wherever the pointer has been left
             PanelShadow(r, 1f);
-            Raylib.DrawRectangleRounded(r, 0.06f, 8, hover ? Pal.RGBA(26, 36, 48) : Pal.Panel);
+            Raylib.DrawRectangleRounded(r, 0.06f, 8, hover || r.Equals(PickedCard) ? Pal.RGBA(26, 36, 48) : Pal.Panel);
             Raylib.DrawRectangleLinesEx(r, hover || r.Equals(PickedCard) ? 2.5f : 1.5f, r.Equals(PickedCard) ? Pal.Good : hover ? Pal.VipGold : Pal.PanelBd);
             Cfg.Text(BoonDef.Name(boon), new Vector2((int)r.X + 18, (int)r.Y + 34), 22, 1f, Pal.Txt);
             // description (word-wrapped)
@@ -5262,7 +5263,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool recActive = g.DraftHasRecommendation && g.DraftPicked.Count > 0;
         string sub = recActive
             ? "A recommended first squad is pre-selected - press DEPLOY, or re-pick anything."
-            : $"Pick {Game.DraftCap} operators + a starting doctrine — this is your run's thesis.";
+            : $"Pick {Game.DraftCap} soldiers and one doctrine. You start the run with them.";
         var sm = Cfg.Measure(sub, 15, 1f);
         Cfg.Text(sub, new Vector2(W / 2f - sm.X / 2f, 74), 15, 1f, recActive ? Pal.Good : Pal.TxtDim);
 
@@ -5665,7 +5666,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int mapTop = y + contentH;
         if (hasMap)
         {
-            string pick = $"{(Acts.Tag(run.Act) is { } act ? act + " MAP" : "CAMPAIGN MAP")}  >  {(run.NextNodes().Any(n => Game.Asks("node" + n.Id)) ? "CLICK THE SAME ONE AGAIN TO GO" : run.EventAt >= 0 ? "NOW ITS MISSION: CLICK IT" : "SELECT NEXT OPERATION")}";
+            string pick = $"{(Acts.Tag(run.Act) is { } act ? act + " MAP" : "CAMPAIGN MAP")}  >  {(run.NextNodes().Any(n => Game.Asks("node" + n.Id)) ? "ENTER, OR CLICK IT AGAIN, TO GO" : run.EventAt >= 0 ? "NOW ITS MISSION: CLICK IT" : "SELECT NEXT OPERATION" + (run.NextNodes().Count is > 1 and < 4 and var ways ? " [1]-[" + ways + "]" : ""))}";
             Cfg.Text(pick, new Vector2(x + w / 2 - (int)Cfg.Measure(pick, 15, 1f).X / 2, opsY + 1), 15, 1f, Pal.Accent);
             DrawCampaignMap(run, new Rectangle(x + 24, mapTop + 26, w - 48, mapH));
             DrawOperations(run, new Rectangle(x + 30, opsY + 24, w - 60, opsH - 12));
@@ -6956,6 +6957,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text(u.Name, new Vector2(x + 40, y + 5), 18, 1f, benched ? Pal.TxtDim : Pal.Txt);
         if (u.Wound > 0 && Wounds.Stay)      // before the bench is decided this matters more than a new verb or the line
             Cfg.Text(Wounds.Badge(u), new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.Foe);
+        else if (u.XpLast == null && g.RunState is { Mission: > 0 }) Cfg.Text("JUST JOINED", new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.VipGold);
         // the verb a soldier just learned is the one promotion with no screen of its own
         else if (Run.RankTrack && u.HasSignature && u.XpLast != null && u.Xp - u.XpLast.Sum() < Xp.Need[Run.SignatureRank])
             Cfg.Text($"NEW: {u.AbilityName} [5]", new Vector2(x + 40 + (int)Cfg.Measure(u.Name, 18, 1f).X + 12, y + 9), 12, 1f, Pal.VipGold);

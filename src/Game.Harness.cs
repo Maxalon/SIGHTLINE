@@ -14243,7 +14243,9 @@ public partial class Game
                     sol.Ups.Add(id); g.RecomputeMoveCost(); var (tx, ty) = StageVerb(g, sol, id); g.RecomputeMoveCost();
                     watch.AddRange(g.Enemies); watch.AddRange(g.Players.Where(p => p != sol));
                     arm = () => g.DoAction(row.Id); mode = () => g.Arming?.Up == id;
-                    commit = () => g.CommitVerb(tx, ty); fired = () => sol.VerbCd > 0 || sol.CapUsed; break;
+                    commit = () => g.CommitVerb(tx, ty); fired = () => sol.VerbCd > 0 || sol.CapUsed;
+                    if (VerbOf(id)?.Once?.Invoke(sol) == true) { mode = null; commit = null; }       // RUN & GUN: the press does it, nothing is in hand after
+                    break;
                 }
                 case "vault":
                     g.Grid.Tiles[6, 5] = TileType.HighCover; g.Grid.SetCoverHp(6, 5);

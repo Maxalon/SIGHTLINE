@@ -41,6 +41,8 @@ public sealed class TargetVerb
     public Func<Game, Unit, int, int, IEnumerable<Grid.EdgeRef>> Walls;
     /// Everybody it touches that the operator can see, and what happens to them, in a word.
     public Func<Game, Unit, int, int, IEnumerable<(Unit who, string say)>> Marks;
+    /// It is free, needs no target and takes nothing away now: the first press does it. Whoever pressed once and went on to shoot had their turn without it.
+    public Func<Unit, bool> Once;
     /// The upgrade that teaches it (a second verb or a capstone).
     public UpId Up;
 }
@@ -78,6 +80,7 @@ public partial class Game
         }
         if (!v.Can(this, u)) { SayNo(WhyNoArm(v, u)); return; }
         ClearModes();
+        if (v.Once?.Invoke(u) == true) { v.Do(this, u, u.X, u.Y); return; }
         Arming = v;
         AimVerbAt(HoverX, HoverY, HoverValid);
         // nothing on the board changes at the first press, and the line over the bar is easily missed
@@ -259,7 +262,7 @@ public partial class Game
         new()
         {
             Id = "watch", Slot = "overwatch", At = Aimed.Lane, Ink = () => Pal.VipGold,
-            Can = (g, u) => g.MayWatch(u),
+            Can = (g, u) => g.WatchFree(u),
             Ok = (g, u, x, y) => (x, y) != (u.X, u.Y),
             Do = (g, u, x, y) => g.IssueFocusWatch(u, Atlas.Dx(u.X, x), y - u.Y),
             Again = (g, u) => g.DoOverwatch(),

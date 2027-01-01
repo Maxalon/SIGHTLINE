@@ -57,6 +57,12 @@ public partial class Game
     }
     public (int x, int y)? CallTile => LiftOn && _call.x >= 0 && Hvt is { Alive: true } && !Vision.Shows(Hvt) ? _call : null;
 
+    /// The clock runs, the target is out of sight and its place is not given away yet: where the squad saw it last, never where it is.
+    public (int x, int y, int ago)? LostTarget => LiftOn && CallTile == null && Hvt is { Alive: true } && !Vision.Shows(Hvt) ? View3D.SightingOf(Hvt) : null;
+    /// The same in words, for the line under the objective; empty while it is in sight.
+    public string TargetWhere => !LiftOn || Hvt is not { Alive: true } || Vision.Shows(Hvt) ? "" : CallTile != null ? " Its lift gives its place away: it is marked."
+        : LostTarget != null ? " It is marked where you saw it last." : $" Nobody knows where it is. With {CallFrom} rounds left its lift gives its place away.";
+
     /// The ward comes back: called with `_wardBacks` still counting the ones before this.
     void LightRelay()
     {

@@ -13,7 +13,7 @@ public static partial class Hud
     public static readonly List<(Rectangle r, int who)> PromoChips = new(), PromoWhoBtns = new();
     public static readonly List<(Rectangle r, Run.Choice c)> PromoTabs = new();
     public static readonly List<Rectangle> PromoCards = new();
-    public static Rectangle PromoTagBtn, PromoGoBtn;
+    public static Rectangle PromoTagBtn, PromoGoBtn, PromoRestBtn;
 
     const int PromoW = 1000, PromoGap = 20, PromoChipH = 50, PromoFile = 118, PromoTabH = 32, PromoFoot = 48;
     const int PromoCardsAt = 88 + PromoChipH + 10 + PromoFile + 10 + PromoTabH, PromoPerkW = (PromoW - 40 - 2 * PromoGap) / 3;
@@ -136,6 +136,12 @@ public static partial class Hud
             bool hot = onward != null && Hot(PromoGoBtn); Raylib.DrawRectangleRounded(PromoGoBtn, 0.3f, 8, hot ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
             Raylib.DrawRectangleLinesEx(PromoGoBtn, 1.2f, hot ? Pal.Accent : Pal.PanelBd);
             CenterText(Clip(onward == null ? "CHOOSE A CARD" : onward.Who == p.Who ? $"NEXT: {onward.Kind}" : $"NEXT: {squad[onward.Who].Name}", 14, 240), PromoGoBtn, 14, hot ? Pal.Accent : Pal.TxtDim);
+        }
+        PromoRestBtn = p.OffersRest ? new Rectangle(x + w - 24 - 250, y + h - 52, 250, 32) : default;
+        if (p.OffersRest)
+        {
+            bool over = Hot(PromoRestBtn); Raylib.DrawRectangleRounded(PromoRestBtn, 0.3f, 8, over ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28)); Raylib.DrawRectangleLinesEx(PromoRestBtn, 1.2f, over ? Pal.Accent : Pal.PanelBd);
+            string rest = $"[4] SUGGEST {(p.Open == p.All.Count ? "ALL" : "THE OTHER")} {p.Open}"; CenterText(rest, PromoRestBtn, FitSize(rest, 13, 10, 234), over ? Pal.Accent : Pal.Txt);
         }
         Cfg.Text("[1] [2] [3] choose", new Vector2(x + 24, y + h - 50), 12, 1f, Pal.TxtDim); Cfg.Text("[Tab] look at the next", new Vector2(x + 24, y + h - 32), 12, 1f, Pal.TxtDim);
     }

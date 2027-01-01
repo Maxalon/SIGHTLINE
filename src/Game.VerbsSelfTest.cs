@@ -125,6 +125,13 @@ public partial class Game
                 g.DoAction("overwatch"); Is(u.OnOverwatch && !u.OwFocused && !g.Targeting, "E:the second press is not all round");
                 u.BeginTurn(); g.DoAction("overwatch"); g.CommitVerb(9, 5);
                 Is(u.OnOverwatch && u.OwFocused && g.InOwCone(u, 9, 6) && !g.InOwCone(u, 2, 5), "E:a click is not a lane");
+                // dazed, and with an empty gun: the button is grey, and both the key and the grey button say why
+                foreach (bool dazed in new[] { true, false })
+                {
+                    u.BeginTurn(); u.Statuses.Clear(); u.OnOverwatch = false; u.Ammo = dazed ? 3 : 0; if (dazed) u.AddStatus(StatusKind.Disoriented, 1); g.LastRefusal = null;
+                    bool lit = Hud.ProbeActionBar(g).Any(b => b.Id == "overwatch" && b.Enabled); g.DoAction("overwatch");
+                    Is(!lit && !g.Targeting && !u.OnOverwatch && g.LastRefusal == (dazed ? "DAZED: NO WATCH THIS TURN" : "RELOAD FIRST") && g.WhyNoButton("overwatch", u) == g.LastRefusal, $"E:dazed {dazed}: lit {lit}, '{g.LastRefusal}'");
+                }
             }
             // (E2) a watch works in concealment, and one that holds fire says why
             foreach (string how in new[] { "clear", "wall", "far", "lane", "caged" })

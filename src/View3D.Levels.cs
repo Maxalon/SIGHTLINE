@@ -238,6 +238,10 @@ public static partial class View3D
         string price = g.PathPreview.Count == 0 || g.Selected is not { } walker ? null : walker.Slipstreaming ? g.MoveActions(x, y) == 0 ? "SLIPSTREAM: FREE" : "SLIPSTREAM: ONE ACTION" : g.MoveActions(x, y) > 1 ? walker.ActionsLeft > 2 ? "2 OF 3 ACTIONS" : "BOTH ACTIONS" : null;
         if (g.WorkNextTurn(x, y) is { } verb) price = (price ?? "LAST ACTION") + $", {verb} NEXT TURN";
         if (g.CorksMove(x, y) is { } corks) price = (price ?? "LAST ACTION") + ", " + corks;
+        if (g.PathPreview.Count > 0 && g.SurgeFrom(g.Selected, x, y) is { } tired) price = (price == null ? "" : price + ", ") + $"FROM THERE: SURGE FOR {tired.Name}";
+        // on flat ground too: who is in the way, and that one action is not enough
+        if (price == null && g.PathPreview.Count == 0 && g.MoveCost != null && g.Selected is { Team: Team.Player, CanAct: true } && gr.InBounds(x, y) && OnPlan(x, y) && gr.IsFloor(x, y) && gr.LevelAt(x, y) == 0 && g.SeenUnitAt(x, y) == null
+            && (g.InTheWay(x, y) != null || g.MoveCost[x, y] > 0) && g.MoveRefusal(x, y) is { } flat) return flat;
         if (!gr.Levels || !gr.InBounds(x, y) || !OnPlan(x, y) || !gr.IsFloor(x, y)) return price;
         int h = gr.LevelAt(x, y); var s = g.Selected;
         if (s == null || s.Team != Team.Player || g.MoveCost == null) return h == 0 ? null : gr.FloorAt(x) > 0 ? FloorName(gr.FloorAt(x)) : $"LEVEL {h}";

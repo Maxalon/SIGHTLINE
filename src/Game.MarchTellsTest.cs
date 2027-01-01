@@ -62,6 +62,13 @@ public partial class Game
             var sq = g.MarchSquad; for (int i = 0; i < sq.Count; i++) { (sq[i].X, sq[i].Y) = i switch { 0 => (3, y), 1 => (5, y), 2 => (7, y), _ => (1, 1 + i) }; (sq[i].Name, sq[i].Mobility) = ("MATE" + i, 6); sq[i].SyncPos(); }
             Look(g); g.Selected = sq[0]; g.SquadPicked = false; g.RecomputeMoveCost(); string s = g.MoveRefusal(9, y); if (s != "MATE2 IS IN THE WAY") bad.Add($"(l) a move through a gap MATE2 fills: '{s}'");
             Send1(g, (16, y)); if (g._orders.Count != 1 || g.MarchNote?.Contains("MATE2 HAS TO MAKE WAY") != true) bad.Add($"(l) a march through a gap MATE2 fills: {g._orders.Count} orders, '{g.MarchNote}'");
+            // ── the way round them is there and takes both actions, with one left: the mate is the reason, not the distance; on flat ground the line at the pointer says it too
+            {
+                g.ResetMarch(); g.Grid.Tiles[7, y + 4] = TileType.Floor; sq[0].ActionsLeft = 1; sq[0].Mobility = 7; (sq[0].X, sq[0].Y) = (5, y); (sq[1].X, sq[1].Y) = (1, 1); sq[0].SyncPos(); sq[1].SyncPos(); Look(g); g.RecomputeMoveCost(); g._plan = null; g.PathPreview.Clear();
+                s = g.MoveRefusal(9, y); string line = View3D.LevelLine(g, 9, y), far = View3D.LevelLine(g, 5, y + 4); int c = g.MoveCost[9, y];
+                if (c <= sq[0].MoveBudget || s != "MATE2 IS IN THE WAY" || line != s) bad.Add($"(l) round MATE2 it costs {c} of {sq[0].MoveBudget}: '{s}', at the pointer '{line}'");
+                g.Grid.Tiles[7, y + 4] = TileType.HighCover; sq[0].ActionsLeft = 2; sq[0].Mobility = 6; (sq[0].X, sq[0].Y) = (3, y); (sq[1].X, sq[1].Y) = (5, y); sq[0].SyncPos(); sq[1].SyncPos(); Look(g); g.RecomputeMoveCost();
+            }
             // ── a click out of reach with somebody awake in sight: it says that there is no march either
             var e = g.Enemies[^1]; (sq[2].X, sq[2].Y) = (1, 9); sq[2].SyncPos(); g.ResetMarch(); Look(g); g.RecomputeMoveCost(); string calm = g.MoveRefusal(16, y);
             (e.Alive, e.Hp, e.MaxHp, e.Alert, e.X, e.Y) = (true, 9, 9, AlertLevel.Alert, 6, 1); e.SyncPos(); Look(g); s = g.MoveRefusal(16, y);
@@ -76,6 +83,21 @@ public partial class Game
                 (e.X, e.Y, e.Alive, e.Alert) = (6, 1, true, was); e.SyncPos(); Look(g); g.MarchWatch(); e.Alert = now; s = g.MarchNote;
                 if (g._orders.Count > 0 || s?.Contains(says) != true) bad.Add($"(l) a contact {was}, then {now}: {g._orders.Count} orders, '{s}'");
             }
+        }
+        // ── (w) the last stretch onto the zone: nobody is left a tile short of it with an action in hand, and the line at the pointer says whom a march will wait for
+        {
+            var g = Bare(4); var sq = g.MarchSquad; g.EvacZone.Clear(); for (int x = 14; x <= 17; x++) for (int q = 3; q <= 7; q++) g.EvacZone.Add((x, q));
+            for (int i = 0; i < sq.Count; i++) { (sq[i].X, sq[i].Y, sq[i].Mobility) = (13 - i * 2, 4 + i % 2, 4); sq[i].SyncPos(); }
+            sq[^1].ActionsLeft = 0; (sq[^1].X, sq[^1].Y) = (1, 5); sq[^1].SyncPos(); Look(g);
+            (g.HoverX, g.HoverY, g.HoverValid) = (16, 5, true); g.SquadPicked = true; g.Selected = sq[0]; g._plan = g.OrderFor(16, 5, out _, out _); string line = g.MarchLine(16, 5);
+            if (line?.Contains($"WAITS FOR {sq[^1].Name}") != true) bad.Add($"(w) one without an action far behind: '{line}'");
+            if (!Send(g, (16, 5))) bad.Add($"(w) no order: '{g._marchNote}'");
+            else
+            {
+                g._walkEnd = g._armedAt = -9; int turn = g._turnCount; g.RequestEndTurn(); for (int i = 0; i < 3000 && g._turnCount == turn && g.Phase == Phase.PlayerTurn && (i < 2 || g._walking || g._anims.Count > 0); i++) { g.Update(0.05f); Look(g); }
+                if (g._turnCount != turn || g.Phase != Phase.PlayerTurn || g.MarchNote?.Contains("MARCH ON ENDS THE TURN") != true) bad.Add($"(w) the turn ended over {string.Join(", ", sq.Select(p => $"{p.Name} {p.X},{p.Y} {p.ActionsLeft}"))}: '{g.MarchNote}'");
+            }
+            sq[^1].ActionsLeft = 2; g.ResetMarch(); g._plan = g.OrderFor(16, 5, out _, out _); if (g.MarchLine(16, 5)?.Contains("WAITS FOR") == true) bad.Add("(w) everybody can act, and it says that it waits");
         }
         // ── one of the squad has no action left: whoever steps out of the way does not run on alone
         int alone = 0, sent = 0, turnLead = 0;

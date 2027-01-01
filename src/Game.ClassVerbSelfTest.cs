@@ -40,7 +40,7 @@ public partial class Game
         }
         void Play() { for (int i = 0; i < 4000 && g._anims.Count > 0; i++) { var a = g._anims[0]; if (!a.Started) { a.Started = true; a.OnStart(g); } if (a.Update(g, 1f / 60f) && g._anims.Count > 0 && g._anims[0] == a) g._anims.RemoveAt(0); } g._anims.Clear(); }
         string Slot() => Upgrades.Of(u.Verb2 != UpId.None ? u.Verb2 : u.Capstone).Kind == UpKind.Verb ? "verb2" : "capstone";
-        void Use(int x, int y) { g.ClearModes(); g.DoAction(Slot()); if (g.Arming == null) return; g.CommitVerb(x, y); Play(); }
+        void Use(int x, int y) { g.ClearModes(); g.DoAction(Slot()); if (g.Arming == null) { Play(); return; } g.CommitVerb(x, y); Play(); }
         // something each verb takes, at a tile returned; the general legs below need one of each
         (int x, int y) Stage(UpId id) { Scene(id); return StageVerb(g, u, id); }
         try
@@ -55,6 +55,7 @@ public partial class Game
                 Must(g.VerbTakes(v, u, tx, ty), $"{n}: the stage has no target");
                 Must(Hud.ProbeActionBar(g).Any(b => b.Id == v.Slot && b.Enabled), $"{n}: no live button");
                 // armed and put away again costs nothing
+                if (v.Once != null) u.FiredThisTurn = true;       // with nothing to lose by it the first press does it: see RUN & GUN below
                 string before = Dump(g); g.DoAction(v.Slot); g.AimVerbAt(tx, ty, true);
                 Must(g.Arming == v && g.TgtOk, $"{n}: its key does not arm it");
                 Must(v.Hint(g, u).Length is > 20 and <= 92, $"{n}: hint of {v.Hint(g, u).Length}");
@@ -100,7 +101,8 @@ public partial class Game
             Must(!f1.OnOverwatch && f1.HasStatus(StatusKind.Disoriented) && f2.OnOverwatch && !f2.HasStatus(StatusKind.Disoriented), "BREACH: dazed the wrong hostiles");
             Must(u.ActionsLeft == 1 && !u.FiredThisTurn && g.Grid.HasLineOfSight(5, 5, 9, 5), "BREACH: cost, or no way through");
             // ── RUN & GUN ──
-            Scene(UpId.RunAndGun); f1 = Foe(9, 5); Use(5, 5);
+            Scene(UpId.RunAndGun); f1 = Foe(9, 5); g.ClearModes(); g.DoAction("verb2"); Must(g.Arming == null && u.ActionsLeft == 3, $"RUN & GUN: one press leaves {u.ActionsLeft} actions, armed {g.Arming != null}"); Play();
+            Must(g.Fx.Texts.Any(f => f.Text.Contains("3 ACTIONS, ONE SHOT")), "RUN & GUN: does not say what it gave");
             Must(u.ActionsLeft == 3 && g.CanTarget(u, f1), "RUN & GUN: no third action");
             g.IssueShoot(f1); Play(); Must(u.ActionsLeft == 2 && !g.CanTarget(u, f1) && u.CanAct, "RUN & GUN: a second shot");
             Must(!RefundKill(g, u), "RUN & GUN: a second bonus action in one turn");
