@@ -126,11 +126,12 @@ public partial class Game
             g.SelectUnit(me); View3D.CheckFloors(g); Must(View3D.Floor == 0, "(f) somebody was asked for, and the picture stays with the banner");
 
             // ── (g) the sheets, and what is asked: no word on another at any text size. SIGHTLINE_ENDPICS=1 keeps the pictures ──
-            Vision.Enabled = false; BoardCurve = curve0; Storeys.Tower = tower0; Cfg.SetBoard(w0, h0, t0); Inp.Feed = feed0; int sheets = 0; bool pics = Environment.GetEnvironmentVariable("SIGHTLINE_ENDPICS") == "1";
+            Vision.Enabled = false; BoardCurve = curve0; Storeys.Tower = tower0; Cfg.SetBoard(w0, h0, t0); Inp.Feed = feed0; int sheets = 0, counted = 0; bool pics = Environment.GetEnvironmentVariable("SIGHTLINE_ENDPICS") == "1";
             foreach (var sc in ScreenCases.Where(c => c.Name.StartsWith("WIN") || c.Name.StartsWith("LOSE") || c.Name.EndsWith("-SURE") || c.Name == "CONFIRM").Append(new ScreenCase("MAP-SURE",     g => { g.StartMission(1); g.BriefLines = null; g.DebugCampaignMap(); if (g._run.NextNodes().Count > 0) g.AskNow("node" + g._run.NextNodes()[0].Id); })))
                 foreach (float ui in Display.UiScaleLevels)
                 {
                     Util.Reseed(FitScreenSeed); Cfg.UiScale = ui; Hud.MousePin = new Vector2(-4000, -4000); _asked = null; g = new Game { NoPersist = true }; sc.Stage(g); for (int i = 0; i < 3; i++) g.Update(1f / 60f);
+                    bool ended = (sc.Name.StartsWith("WIN") || sc.Name.StartsWith("LOSE")) && g.Mode == GameMode.Campaign && g._run is { Mission: > 2 }; if (ended) g._run.MissionsLost = 1;      // one was lost on the way: it is not counted as won
                     var ink = new List<(string s, Rectangle r)>(); Hud.AnimPin = 1f; Hud.TimePin = Renderer.TimePin = 1000.0;
                     try
                     {
@@ -145,6 +146,7 @@ public partial class Game
                     finally { Cfg.InkProbe = null; Hud.AnimPin = -1f; Hud.TimePin = Renderer.TimePin = -1.0; }
                     sheets++; if (sc.Name.StartsWith("WIN") || sc.Name.StartsWith("LOSE"))
                         for (int i = 0; i < ink.Count; i++) for (int j = 0; j < i; j++) if (ink[i].s != ink[j].s && Raylib.CheckCollisionRecs(ink[i].r, ink[j].r)) fails.Add($"(g) {sc.Name} at {ui * 100:0}%: '{ink[i].s}' on '{ink[j].s}'");
+                    if (ended) { counted++; int had = g.Phase == Phase.Win ? Run.MaxMissions - 1 : g._run.Mission - 2; Must(ink.Any(t => t.s.Contains($"{had} of {Run.MaxMissions} missions won")), $"(g) {sc.Name} at {ui * 100:0}%, one mission lost on the way: '{string.Join(", ", ink.Where(t => t.s.Contains("missions")).Select(t => t.s))}', want {had}"); }
                     string asks = sc.Name switch { "SHOP-SURE" => "KEEP 24 INTEL?", "DRAFT-SURE" => "OVERWRITE THE SAVED RUN?", "MAP-SURE" => "AGAIN TO GO", "WARROOM-SURE" => "SURE?", "CONFIRM" => "CAN STILL ACT", _ => null };
                     if (asks != null) Must(ink.Any(t => t.s.Contains(asks)), $"(g) {sc.Name} at {ui * 100:0}%: '{asks}' is not on the screen");
                     if (sc.Name != "MAP-SURE") continue;
@@ -154,7 +156,7 @@ public partial class Game
                     if (pics) Raylib.TakeScreenshot($"end_MAP-HOVER_{ui * 100:0}.png");
                     int at = ink.FindIndex(t => t.s == "CLICK IT AGAIN TO GO"); Must(at >= 0 && ink[at].r.Y > 0 && ink[at].r.X + ink[at].r.Width < Cfg.ScreenW && !ink.Skip(at + 1).Any(t => Raylib.CheckCollisionRecs(t.r, ink[at].r)), $"(g) MAP-SURE at {ui * 100:0}%, pointer on it: the card does not say that a second click goes");
                 }
-            lengths += $"; {sheets} screens";
+            lengths += $"; {sheets} screens, {counted} that count the missions won"; if (counted == 0) fails.Add("(g) no screen counted the missions won");
         }
         catch (Exception e) { fails.Add(e.ToString()); }
         finally
