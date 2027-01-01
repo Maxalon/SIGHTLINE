@@ -146,7 +146,8 @@ public static partial class View3D
     public static (int x, int y)? BodyAt(Game g, Vector2 m)
     {
         if (!Atlas.Tall) return null;
-        foreach (var (x, y, _) in Wanted(g))
+        var done = g.HasSabotage ? g.SabotageBlown.Select(i => (g.SabotageSites[i].Item1, g.SabotageSites[i].Item2)) : Enumerable.Empty<(int, int)>();       // a relay that is cut has its flag and its model still
+        foreach (var (x, y) in Wanted(g).Select(b => (b.x, b.y)).Concat(done))
             if (Atlas.Floor(x) != Floor && BodyBox(g, x, y) is { } r && Raylib.CheckCollisionPointRec(m, r)) return (x, y);
         return null;
     }

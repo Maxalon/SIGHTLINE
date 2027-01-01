@@ -520,7 +520,7 @@ public static partial class View3D
             }
             // (T) and (U): the finale on the roof
             {
-                int tower0 = Storeys.Tower; bool act0 = Storeys.Act2; float uiWas = Cfg.UiScale; int far = 0, buried = 0; var panels = Hud.Panels.ToList(); Vision.Enabled = true; Hud.Panels.Clear(); Hud.Cards.Clear();
+                int tower0 = Storeys.Tower; bool act0 = Storeys.Act2; float uiWas = Cfg.UiScale; int far = 0, buried = 0, floorWords = 0; var panels = Hud.Panels.ToList(); Vision.Enabled = true; Hud.Panels.Clear(); Hud.Cards.Clear();
                 try
                 {
                     foreach (int seed in new[] { 7, 11, 23 }) foreach (int ui in new[] { 0, 3 })
@@ -539,7 +539,7 @@ public static partial class View3D
                         g = Top("burning", 1); var relay = g.SabotageSites[g.LitRelay]; _focus = Floor = Atlas.Floor(relay.Item1);
                         var ink = WordsDrawn(g); if (!ink.Exists(k => k.T.EndsWith("CUT IT")) || ink.Exists(k => k.T.Contains("LIFT COMES"))) fails.Add($"(T) {at}: the relay says {string.Join(", ", ink.Select(k => k.T).Where(t => t.Contains("CUT") || t.Contains("LIFT")))}");
                         (g.HoverX, g.HoverY, g.HoverValid) = (relay.Item1, relay.Item2, true); if (!WordsDrawn(g).Exists(k => k.T.Contains("LIFT COMES TWICE AS FAST"))) fails.Add($"(T) {at}: pointed at, the relay does not say what it costs");
-                        g.HoverValid = false; WordsDrawn(g); var cam = g.Cam3D;
+                        g.HoverValid = false; WordsDrawn(g); var cam = g.Cam3D; var floors = Placed.FindAll(p => p.word == "ROOF" || p.word.StartsWith("FLOOR ")); floorWords += floors.Count; if (floors.Select(p => p.word).Distinct().Count() < floors.Count) fails.Add($"(U) {at}: a floor is named more than once: {string.Join(", ", floors.Select(p => p.word))}");
                         foreach (var u in AllUnits(g).Where(u => u.Alive && Vision.Shows(u) && Elsewhere(g.Grid, u)))
                         {
                             far++; if (Placed.Find(p => p.who == u && p.word is "GUARD" or "WAVERS" or "ITS GUARD") is { who: { } } w) fails.Add($"(U) {at}: {u.Name} is on another floor and wears {w.word}");
@@ -550,7 +550,7 @@ public static partial class View3D
                     if (far < 12 || buried < far) fails.Add($"(U) of {far} on another floor {buried} are put away under a panel");
                 }
                 finally { Storeys.Tower = tower0; Storeys.Act2 = act0; Game.BoardCurve = false; Cfg.UiScale = uiWas; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(panels); ForgetFloors(); }
-                detail.Add($"{far} units on other floors");
+                detail.Add($"{far} units on other floors, {floorWords} floors named");
             }
             // (V)
             {

@@ -99,7 +99,8 @@ public partial class Game
                     bool behindIt = View3D.PickTile(g.Grid, m, g.Cam3D, out int px, out int py); if (behindIt && ((px, py) == t || Atlas.Floor(px) == View3D.Floor && g.OfUse(px, py))) continue;
                     bodies++; Is(g.FlagPointed(m) == t, $"{at}: pointed at the terminal on {t} and it is {(behindIt ? (px, py) : "nothing")}"); Is(g.FlagPointed(new(box.X - 30, m.Y)) != t, $"{at}: beside it is it as well");
                     var feed = Inp.Feed; var pin = Hud.MousePin; var stood = (u.X, u.Y); Inp.Feed = new() { Mouse = m, Time = 700 + seed, Dt = 0.01f }; Hud.MousePin = m; Inp.Feed.Clicked.Add(Raylib_cs.MouseButton.Left); g.Update(0.01f); Is((u.X, u.Y) == stood && g._anims.Count == 0 && g._orders.Count == 0 && View3D.Floor == Atlas.Floor(t.x), $"{at}: the click sends {u.Name} off, or the picture stays on {View3D.Floor} and not {Atlas.Floor(t.x)}"); Inp.Feed = feed; Hud.MousePin = pin;
-                    View3D.LookAt(Atlas.Floor(t.x) + 1); View3D.KeepFloor(g); g.SquadPicked = true; Is(g.FlagPointed(m) == t, $"{at}: the squad is not sent to it"); g.SquadPicked = false;
+                    View3D.LookAt(Atlas.Floor(t.x) + 1); View3D.KeepFloor(g); g.Objective = Objective.Sabotage; g.SabotageSites.Clear(); g.SabotageSites.Add(t); g.SabotageBlown.Clear(); g.SabotageBlown.Add(0); Is(g.FlagPointed(m) == t, $"{at}: one that is cut is seen through"); g.SabotageSites.Clear(); g.SabotageBlown.Clear(); g.Objective = Objective.Hack;
+                    g.SquadPicked = true; Is(g.FlagPointed(m) == t, $"{at}: the squad is not sent to it"); g.SquadPicked = false;
                     Vision.Tile[t.x, t.y] = Vision.Unseen; Is(g.FlagPointed(m) != t, $"{at}: nobody has seen it, and it takes a click"); break;
                 }
             }
