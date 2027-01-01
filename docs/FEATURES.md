@@ -743,6 +743,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   it to an adjacent soldier, a carrier who goes down drops it, and it must leave through the
   extraction (the CALL is refused without it). On a big board EVAC nodes play as STEAL;
   `SIGHTLINE_OBJ=steal` forces it anywhere.
+- **How a DEFEND and a DECAPITATE went (headless):** one `MODETELE` line a mission under `SIGHTLINE_AITELE=1`: hostile shots and hurt soldiers a turn, each wave's turn, edge, bodies and how many
+  died without having fired, who woke the target and how far from its post it fell. `src/Game.ModeTelemetry.cs`; read it with `docs/measurements/modes90/an.py`.
 - **The way out is held (STEAL and HACK, missions 4 to 9, big boards):** one of the groups waits round the EVAC, no noise and no call
   draws it off, and the squad lands nearer to the task. Nobody is added; the briefing says so. `src/Game.WayOut.cs`; `SIGHTLINE_WAYHELD=0`.
   Not in a SABOTAGE. Where one is fought (machines, groups, deaths, charges): the `KSAB` line of `SIGHTLINE_KILLTELE=1 SIGHTLINE_AITELE=1`, `src/Game.SabTelemetry.cs`.

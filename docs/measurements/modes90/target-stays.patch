@@ -1,0 +1,321 @@
+diff --git a/scripts/qa-sweep.sh b/scripts/qa-sweep.sh
+index 1f8710d7..0e450c20 100644
+--- a/scripts/qa-sweep.sh
++++ b/scripts/qa-sweep.sh
+@@ -186,6 +186,7 @@ echo -n "ARRIVALTEST: "; verdict "$(SIGHTLINE_ARRIVALTEST=1 run | grep -oE "ARRI
+ echo -n "RETURNTEST: "; verdict "$(SIGHTLINE_RETURNTEST=1 run | grep -oE "RETURNTEST: (PASS|FAIL)" | head -1)"
+ echo -n "CALLCOMESTEST: "; verdict "$(SIGHTLINE_CALLCOMESTEST=1 run | grep -oE "CALLCOMESTEST: (PASS|FAIL)" | head -1)"
+ echo -n "WAYHELDTEST: "; verdict "$(SIGHTLINE_WAYHELDTEST=1 run | grep -oE "WAYHELDTEST: (PASS|FAIL)" | head -1)"
++echo -n "TARGETPOSTTEST: "; verdict "$(SIGHTLINE_TARGETPOSTTEST=1 run | grep -oE "TARGETPOSTTEST: (PASS|FAIL)" | head -1)"
+ echo -n "SABSHOCKTEST: "; verdict "$(SIGHTLINE_SABSHOCKTEST=1 run | grep -oE "SABSHOCKTEST: (PASS|FAIL)" | head -1)"
+ echo -n "WAYTOWERTEST: "; verdict "$(SIGHTLINE_WAYTOWERTEST=1 run | grep -oE "WAYTOWERTEST: (PASS|FAIL)" | head -1)"
+ echo -n "SMALLBOARDTEST: "; verdict "$(SIGHTLINE_SMALLBOARDTEST=1 run | grep -oE "SMALLBOARDTEST: (PASS|FAIL)" | head -1)"
+diff --git a/src/Ai.cs b/src/Ai.cs
+index 56adc61d..c4ffa62a 100644
+--- a/src/Ai.cs
++++ b/src/Ai.cs
+@@ -310,6 +310,7 @@ public static partial class Ai
+         for (int x = 0; x < g.Grid.AW; x++)
+             for (int y = 0; y < g.Grid.H; y++)
+                 if (cost[x, y] > 0) reach.Add((x, y, cost[x, y]));
++        if (e.Routed <= 0 && g.KeepsPost(e)) reach.RemoveAll(t => t.c > 0 && !g.InPost(e, t.x, t.y));     // the target of a DECAPITATE and its guards keep to their post (src/Game.TargetPost.cs)
+ 
+         // a class that keeps its distance walks in only while nobody is there to keep it from
+         // the last one left in a tower: it does not run, and with nobody in sight it comes, whatever its class (src/Game.LastLook.cs)
+diff --git a/src/Codex.cs b/src/Codex.cs
+index 6d55fe85..8dd24d8c 100644
+--- a/src/Codex.cs
++++ b/src/Codex.cs
+@@ -533,6 +533,8 @@ public static class Codex
+             Desc = $"Gunfire carries: waking a group alerts the nearest sleeping group within earshot ({Game.LinkRange} tiles, missions 3+); it arrives one turn later, without the ambush scatter. You always get the warning. Counters: kill the woken group inside the warning turn and set a line (BRACE/overwatch/frag) for the second; pre-frag the second group (it lands clumped); or open the fight from a lane where no second group sits within earshot." });
+         if (Game.RallyAt > 0) e.Add(new CodexEntry { Title = "THE SLEEPERS ARE COMING", Code = "CALLED",
+             Desc = $"Outside towers, missions {Game.RallyFrom} to {Run.MaxMissions - 1}: once the squad is known and {Game.RallyAt} hostiles or fewer are left, those who still sleep are called, and all of them set out but a group that waits at the EVAC; in a DEFEND the waves come besides. You are told as your turn begins and they set out when it ends, so you have that turn. They go where you were seen or heard: move, or set a watch on the way there. " + (Game.CallAll ? "Whoever is awake looks for you too." : "If they find nobody they look round and stop. Whoever was awake already, or lost you, may stay behind a wall: do not wait long for those.") });
++        if (Game.TargetStays > 0) e.Add(new CodexEntry { Title = "THE TARGET STAYS", Code = "TARGET",
++            Desc = $"DECAPITATE on a big board, outside towers and before the last mission: the target keeps within {Game.TargetStays} tiles of its post{(Game.TargetAlone ? "; its guards may come out. Awake it shoots and takes cover there; no call fetches it" : " and its group stays with it. Awake they shoot and take cover there; no call fetches them")}. You have to go and get it, and you land at the board's edge, far from it." });
+         if (Mission.WayHeld > 0) e.Add(new CodexEntry { Title = "THE WAY OUT IS HELD", Code = "EVAC",
+             Desc = $"STEAL and HACK, missions {Mission.WayHeld} to {Run.MaxMissions - 1}: one of their groups waits round the EVAC. Outside towers you land nearer to the task for it; in a tower part of the group at the task waits by the pad on the roof, one or two of them, or a whole group. They do not walk a round, and no call, no far noise and no fight a floor below draws them off; they fight once they see you. The briefing says when. There are not more of them than elsewhere, so fewer stand at the task: do it first, then choose your way in to the EVAC." });
+         if (Game.ReturnFrom > 0) e.Add(new CodexEntry { Title = "RETURN FIRE", Code = "SHOOTS BACK",
+diff --git a/src/Game.Hold.cs b/src/Game.Hold.cs
+index 90a576a2..a4abda16 100644
+--- a/src/Game.Hold.cs
++++ b/src/Game.Hold.cs
+@@ -58,7 +58,7 @@ public partial class Game
+ 
+     /// DECAPITATE before anybody has seen the target: nothing is marked yet, it has to be found. In a tower the briefing names its floor.
+     string HuntRule => !HasHvt || Hvt is not { Alive: true } || Vision.Shows(Hvt) ? null
+-        : $"Find the target{HuntFloor}, then kill it. It is marked once a soldier sees it. Its bodyguards shield it: kill them first.";
++        : $"Find the target{HuntFloor}, then kill it. It is marked once a soldier sees it. Its bodyguards shield it: kill them first.{(TargetPosted ? " " + TargetStaysSays : "")}";
+     string HuntFloor => !Atlas.Tall ? "" : Grid.FloorAt(Hvt.X) is var f && f == 0 ? " on the ground floor" : f == Atlas.Top ? " on the roof" : $" on floor {f}";
+     /// The same for the top bar.
+     public string HuntHud => "FIND THE TARGET" + (Atlas.Tall ? ": " + View3D.FloorName(Grid.FloorAt(Hvt.X)) : "");
+diff --git a/src/Game.Rally.cs b/src/Game.Rally.cs
+index 0490a312..ee087987 100644
+--- a/src/Game.Rally.cs
++++ b/src/Game.Rally.cs
+@@ -31,7 +31,7 @@ public partial class Game
+ 
+     readonly List<(Unit who, int x, int y)> _called = new();       // what the call said, until it is heard
+ 
+-    List<Unit> Sleepers => Enemies.Where(e => e.Alive && !e.Active && e.PodId >= 0 && !HoldsTheExit(e)).ToList();
++    List<Unit> Sleepers => Enemies.Where(e => e.Alive && !e.Active && e.PodId >= 0 && !HoldsTheExit(e) && !KeepsPost(e)).ToList();
+ 
+     /// Where the squad is known to have been, if the others are to be told now; empty when they are not. `turn`: whose noise still counts.
+     List<(Unit who, int x, int y)> CallSays(int turn)
+@@ -59,15 +59,17 @@ public partial class Game
+     }
+     bool _rallied;
+     /// The top bar's word for the turn between the call and the coming: a banner is gone before the turn is planned. Not how many nor from where: nobody knows.
+-    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WayOutHeld ? "ALL SLEEPERS BUT THE EVAC GUARD SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true) : null;
++    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WhoStays is { } but ? $"ALL SLEEPERS BUT THE {but} SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true) : null;
++    /// Who sleeps and is not called.
++    string WhoStays => WayOutHeld ? "EVAC GUARD" : TargetPosted && !Hvt.Active ? TargetAlone ? "TARGET" : "TARGET'S GROUP" : null;
+     /// As the squad's turn begins: that they come, not from where, nor how many.
+     void SayRally()
+     {
+         if (RallyWarns && _called.Count == 0) { _called.AddRange(CallSays(_turnCount - 1)); _rallied = _called.Count > 0; }
+         if (!_rallied) { TeleCall(false); return; }
+-        bool more = RallyWarns && Objective == Objective.Defend, held = WayOutHeld;     // waves come too: these are not all. Nor are they where a group waits at the EVAC
+-        _rallied = false; TeleCall(true); ShowBanner(held ? "ALL SLEEPERS BUT THE EVAC GUARD ARE COMING" : "THE SLEEPERS ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = (RallyWarns ? "they go where you were, as this turn ends" : "they were told where you were") + (more ? ", and any wave comes besides" : "") + (CallAll ? "" : ". Some may stay behind");
+-        Stats.Log(_turnCount, (int)Team.Enemy, held ? "All sleepers but the EVAC guard are coming" : "The sleepers are coming");
++        bool more = RallyWarns && Objective == Objective.Defend, held = WhoStays != null;     // waves come too: these are not all. Nor are they where a group waits at the EVAC
++        _rallied = false; TeleCall(true); ShowBanner(held ? $"ALL SLEEPERS BUT THE {WhoStays} ARE COMING" : "THE SLEEPERS ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = (RallyWarns ? "they go where you were, as this turn ends" : "they were told where you were") + (more ? ", and any wave comes besides" : "") + (CallAll ? "" : ". Some may stay behind");
++        Stats.Log(_turnCount, (int)Team.Enemy, held ? $"All sleepers but the {(WayOutHeld ? "EVAC guard" : TargetAlone ? "target" : "target's group")} are coming" : "The sleepers are coming");
+         BannerMax = BannerTimer = 4f;       // two lines to read, once a mission
+     }
+ }
+diff --git a/src/Game.TargetPost.cs b/src/Game.TargetPost.cs
+new file mode 100644
+index 00000000..405b6ee6
+--- /dev/null
++++ b/src/Game.TargetPost.cs
+@@ -0,0 +1,33 @@
++using System.Collections.Generic;
++using System.Linq;
++
++namespace Sightline;
++
++// THE TARGET STAYS. In a DECAPITATE the one the mission is about ran at the squad with its guards as soon as it was awake, and half of them were over by turn 2 with
++// two thirds of the board unseen. Now it keeps to its post, and so does the group it stands with: awake they fight from there, take cover there, shoot at whoever they see,
++// and come to no call. The squad has to go and get it. Nobody is added. Whoever flees still flees. Not in the finale (the boss has its own rules), not in a tower, not on the small board.
++// SIGHTLINE_TARGETSTAYS=<tiles the target goes from its post>; its guards two more. 0: it comes, as before.
++public partial class Game
++{
++    public static int TargetStays = 3;
++    public static bool TargetAlone = true;      // its guards may come
++    const int GuardsStray = 2;
++
++    bool TargetPosted => TargetStays > 0 && HasHvt && Hvt.Alive && Mode == GameMode.Campaign && BigBoard && !Atlas.Tall && _run.Mission < Run.MaxMissions && _posts.ContainsKey(Hvt);
++    /// The target and those who stand with it, for as long as it lives.
++    internal bool KeepsPost(Unit e) => TargetPosted && (e == Hvt || !TargetAlone && e.PodId == Hvt.PodId) && _posts.ContainsKey(e);
++    /// May it end a move there? Inside its ring, or nearer to its post than it is now (somebody has pushed it out, or it has fled and come to its senses).
++    internal bool InPost(Unit e, int x, int y)
++    {
++        var (px, py) = _posts[e]; int d = Util.ChebyDist(x, y, px, py);
++        return d <= TargetStays + (e == Hvt ? 0 : GuardsStray) || d < Util.ChebyDist(e.X, e.Y, px, py);
++    }
++    /// As the board is laid out: a target dealt a patrol stands guard instead, where it was put down.
++    void PostTarget()
++    {
++        if (TargetStays <= 0 || Hvt == null || !_jobs.TryGetValue(Hvt.PodId, out var job)) return;
++        _jobs[Hvt.PodId] = job with { Role = Mission.PodRole.Guard };
++        foreach (var e in Enemies) if (e.PodId == Hvt.PodId) _posts[e] = (e.X, e.Y);
++    }
++    const string TargetStaysSays = "It does not leave its post: you have to go and get it.";
++}
+diff --git a/src/Game.TargetPostSelfTest.cs b/src/Game.TargetPostSelfTest.cs
+new file mode 100644
+index 00000000..83944451
+--- /dev/null
++++ b/src/Game.TargetPostSelfTest.cs
+@@ -0,0 +1,51 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++
++namespace Sightline;
++
++public partial class Game
++{
++    /// SIGHTLINE_TARGETPOSTTEST: the target of a DECAPITATE and its group keep to their post (src/Game.TargetPost.cs): woken, shot at and searched for, in eight turns. Red with SIGHTLINE_TARGETSTAYS=0.
++    public static string TargetPostSelfTest()
++    {
++        var fails = new List<string>(); void Is(bool ok, string what) { if (!ok && fails.Count < 12) fails.Add(what); }
++        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, stays0 = TargetStays; bool curve0 = BoardCurve, vis0 = Vision.Enabled; int boards = 0; var gone = new int[2]; var runs = new int[2];
++        int Off(Game g, Unit e) => Util.ChebyDist(e.X, e.Y, g._posts[e].x, g._posts[e].y);
++        try
++        {
++            BoardCurve = true; Vision.Enabled = false;
++            for (int m = 2; m <= Run.MaxMissions; m++) for (int s = 0; s < 6; s++)
++            {
++                TargetStays = 0; var old = StageBoard(7700 + s * 20 + m, m, Objective.Decapitate); var was = old.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp)).ToList(); Is(!old.TargetPosted, $"m{m} seed {s}: posted with the rule off");
++                TargetStays = stays0; var g = StageBoard(7700 + s * 20 + m, m, Objective.Decapitate); string at = $"m{m} seed {s}"; bool here = m < Run.MaxMissions && BigBoard && !Atlas.Tall;
++                Is(was.SequenceEqual(g.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp))), $"{at}: the board is another one"); Is(g.TargetPosted == here, $"{at}: posted {g.TargetPosted}"); if (!here) continue; boards++; Is(Mission.AppliedDeploy != Mission.DeployEnvelop, $"{at}: the squad lands in the middle");
++                var group = g.Enemies.Where(g.KeepsPost).ToList(); Is(group.Contains(g.Hvt) && group.All(e => e == g.Hvt || !TargetAlone && e.PodId == g.Hvt.PodId), $"{at}: who stays");
++                g.BeginBriefing(m); Is(g.BriefLines != null && g.BriefLines.Any(l => l.Contains(TargetStaysSays)), $"{at}: the briefing does not say it"); Is(g.ZoneRule?.Contains(TargetStaysSays) != false, $"{at}: the objective's card: {g.ZoneRule}");
++                Is(!g.Sleepers.Any(g.KeepsPost), $"{at}: the call fetches them"); g.Phase = Phase.PlayerTurn; g._called.Add((g.Players[0], 1, 1)); g._rallied = true; g.SayRally(); Is(g.BannerText.Contains(TargetAlone ? "BUT THE TARGET" : "BUT THE TARGET'S GROUP"), $"{at}: the call says {g.BannerText}"); g._called.Clear();
++            }
++            foreach (int on in new[] { 1, 0 }) for (int s = 0; s < 14; s++)
++            {
++                TargetStays = on == 1 ? stays0 : 0; Util.Reseed(8100 + s); var g = StageBoard(7900 + s, 5 + s % 4, Objective.Decapitate); if (Atlas.Tall) continue; string at = $"fight seed {s}";
++                g.BriefLines = null; g.CachePresent = false; foreach (var e in g.Enemies) if (e.PodId != g.Hvt.PodId) { e.Alive = false; e.Hp = 0; } var group = g.Enemies.Where(e => e.Alive).ToList(); foreach (var e in group) g._posts[e] = (e.X, e.Y);
++                g.SquadConcealed = false; g.Phase = Phase.PlayerTurn; var man = g.Players.First(p => !p.IsVip); g._loud = (man, man.X, man.Y, g._turnCount, g.Hvt.PodId, false); g.ActivatePod(g.Hvt.PodId); int far = 0;
++                for (int t = 0; t < 8; t++)
++                {
++                    foreach (var p in g.Players) p.Hp = p.MaxHp = 9000; if (t % 2 == 0) foreach (var e in group) g.Learn(e.PodId, man, man.X, man.Y);      // it knows where they are
++                    for (int i = 0; i < 6000 && g._anims.Count > 0; i++) g.Update(1f / 20f); g.EndPlayerTurn(); for (int i = 0; i < 6000 && g.Phase != Phase.PlayerTurn; i++) g.Update(1f / 20f); if (g.Phase != Phase.PlayerTurn) break;
++                    if (group.Any(e => !e.Alive || e.Routed > 0)) break;        // a vent has killed one, and the rest flee
++                    far = Math.Max(far, Off(g, g.Hvt));
++                    if (on == 1) { Is(Off(g, g.Hvt) <= stays0, $"{at} turn {t}: the target is {Off(g, g.Hvt)} tiles from its post ({g.Hvt.Cls} {g.Hvt.X},{g.Hvt.Y} post {g._posts[g.Hvt]} routed {g.Hvt.Routed} up {group.Count(e => e.Alive)} of {group.Count} hp {g.Hvt.Hp})"); Is(TargetAlone || group.All(e => Off(g, e) <= stays0 + GuardsStray), $"{at} turn {t}: a guard has left"); }
++                }
++                runs[on]++; if (far > stays0 + 2) gone[on]++;
++            }
++            {   // pushed out of its ring it may come back, and only that way; whoever flees flees
++                TargetStays = stays0; var g = Enumerable.Range(0, 20).Select(k => StageBoard(7901 + k, 6, Objective.Decapitate)).First(q => q.Hvt.X < q.Grid.W); var h = g.Hvt; var (px, py) = g._posts[h]; int d = Atlas.X(px) >= g.Grid.W / 2 ? -1 : 1; h.X = px + 8 * d; Is(g.InPost(h, px + 7 * d, py) && !g.InPost(h, px + 8 * d, py) && !g.InPost(h, px + 9 * d, py) && g.InPost(h, px, py), "the way back");
++            }
++            Is(boards > 20, $"vacuous: {boards} boards"); Is(runs[0] > 5 && gone[0] * 2 > runs[0], $"without the rule it leaves its post in {gone[0]} of {runs[0]}: nothing is shown");
++        }
++        finally { TargetStays = stays0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Util.Reseed(0); }
++        return fails.Count == 0 ? $"TARGETPOSTTEST: PASS ({boards} boards; the target leaves its post in {gone[1]} of {runs[1]} fights, {gone[0]} of {runs[0]} without the rule)" : "TARGETPOSTTEST: FAIL (" + string.Join("; ", fails) + ")";
++    }
++
++}
+diff --git a/src/Game.cs b/src/Game.cs
+index 96a375b7..9d750abe 100644
+--- a/src/Game.cs
++++ b/src/Game.cs
+@@ -823,6 +823,7 @@ public partial class Game
+                                  finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
+         if (SabRule) BriefLines[^1] = ChargesBrief;
+         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
++        if (TargetPosted) BriefLines[^1] += " " + TargetStaysSays;
+         if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
+         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
+         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
+@@ -2193,7 +2194,7 @@ public partial class Game
+         if (Objective == Objective.Steal) SeatLoot();   // B4: the loot sits mid-board, reachable
+         else { Carrier = null; LootAboard = false; }
+         if (Objective == Objective.Decapitate) DesignateHvt();
+-        TakeJobs();
++        TakeJobs(); PostTarget();
+         SetHold();
+         // CROSSFIRE (Wave 2): expose the full live roster to Combat.ComputeOdds so it can see an
+         // attacker's squadmates (the converging-fire bonus) without threading the list through every
+@@ -8195,7 +8196,7 @@ public partial class Game
+         // sloppy-play floor (3.5 was too forgiving at 75%, full-aggression too punishing at 50%).
+         if (curExp < 2.0f) return;
+ 
+-        bool home = OnItsRoof(e);
++        bool home = OnItsRoof(e), kept = e.Routed <= 0 && KeepsPost(e);
+         Func<int, int, bool> blocked = (x, y) => IsOccupiedByOther(x, y, e) || home && OffRoof(x) || AtLedge(x, y);
+         var cost = Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
+ 
+@@ -8204,7 +8205,7 @@ public partial class Game
+             for (int y = 0; y < Grid.H; y++)
+             {
+                 int c = cost[x, y];
+-                if (c <= 0 || c > e.MoveBudget) continue;   // single-action steps only
++                if (c <= 0 || c > e.MoveBudget || kept && !InPost(e, x, y)) continue;   // single-action steps only; the target of a DECAPITATE ducks where it stands guard
+                 float score = (curExp - ExposureAt(x, y)) * 6f;   // duck: reduce exposure
+                 if (score > bestScore) { bestScore = score; best = (x, y); found = true; }
+             }
+diff --git a/src/Hud.cs b/src/Hud.cs
+index 1b863cd7..c586293e 100644
+--- a/src/Hud.cs
++++ b/src/Hud.cs
+@@ -2801,6 +2801,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
+               d.Routed > 0                        ? (g.RoutLine(d), Pal.Suspect)
+             : g.EnemyIsSearching(d)               ? ("SEARCHING — has lost sight of the squad", Pal.Suspect)
+             : g.PodWavering(d)                    ? ("WAVERS — kill one of its group and the rest flee", Pal.Suspect)
++            : d.Alert == AlertLevel.Alert && g.KeepsPost(d) ? ("STAYS AT ITS POST — knows the squad is here", Pal.Foe)
+             : d.Alert == AlertLevel.Alert         ? ("ALERT — knows the squad is here", Pal.Foe)
+             : d.Alert == AlertLevel.Suspicious    ? ("SUSPICIOUS — moving to investigate", Pal.Suspect)
+             : g.DormantDoing(d) != null           ? (g.DormantDoing(d), Pal.TxtDim)
+diff --git a/src/Mission.Garrison.cs b/src/Mission.Garrison.cs
+index f099a86d..15aeaaeb 100644
+--- a/src/Mission.Garrison.cs
++++ b/src/Mission.Garrison.cs
+@@ -133,6 +133,11 @@ public static partial class Mission
+                 : tower != null && j < jobs.Count ? Posts(g, tower[job.Site], units.Count, given, FarFrom, job.Site == 0 ? GuardStandoff : 0, Answers.Reach(units[0].Answer))
+                 : job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, given, FarFrom, off)
+                                                   : Camp(g, sites, job, j, units.Count, occupied, exit, FarFrom, Math.Min(4, Answers.Reach(units[0].Answer)));
++            if (tower == null && !finale && TargetFar && TargetOff > off && pod == hvtPod && job.Role == PodRole.Guard)
++            {
++                var back = pods[pod].OrderByDescending(e => e == HvtPick(enemies)).ToList(); var far = Shared(g, sites[job.Site], ref back, true, occupied, given, FarFrom, TargetOff);
++                if (far.Count >= back.Count) { seats = far; units = back; }
++            }
+             if (seats.Count < units.Count) continue;                       // no room: it stays where it was dropped
+             PodJobs[pod] = job;
+             for (int i = 0; i < units.Count; i++)
+diff --git a/src/Mission.cs b/src/Mission.cs
+index dccb7b3b..12cd3388 100644
+--- a/src/Mission.cs
++++ b/src/Mission.cs
+@@ -73,6 +73,13 @@ public static partial class Mission
+         => (evac == null || evac.Count == 0) && !terminal.HasValue
+            && (sabotage == null || sabotage.Count == 0);
+ 
++    /// A DECAPITATE on a big board never drops the squad in the middle. One in three did: the target's place was then some eleven tiles from the landing instead of twenty, one in four
++    /// of those missions was over in its first turn and two in three by the second. The squad comes in at the board's edge instead, and has the way to go. Not in the finale, whose boss
++    /// cannot be hurt before its relays are cut. SIGHTLINE_TARGETFAR=0: as before.
++    public static bool TargetFar = true;
++    /// ... and its place is taken up this many tiles from the landing, if the building or its yard reaches so far. 0: as near as any guard.
++    public static int TargetOff = 20;
++
+     /// The deployment shape for this mission. PURE — no RNG draw, no state read beyond the two
+     /// arguments and the static mix/pin. `canEnvelop` comes from EnvelopLegal.
+     public static int DeployFor(int deckSeed, int missionNum, bool canEnvelop)
+@@ -504,7 +511,8 @@ public static partial class Mission
+         // (DeckSeed, missionNum): zero RNG draws, so the shared stream is untouched.
+         // the finale's relays are charge sites, but the mission is still a hunt: same shape, same bodies
+         bool relays = PendingRooms != null && PendingObjective == Objective.Decapitate;
+-        int shape = DeployFor(DeckSeed, missionNum, EnvelopLegal(evac, terminal, relays ? null : sabotage));
++        bool away = TargetFar && PendingObjective == Objective.Decapitate && missionNum < Run.MaxMissions && PendingRooms is { Count: > 0 };
++        int shape = DeployFor(DeckSeed, missionNum, !away && EnvelopLegal(evac, terminal, relays ? null : sabotage));
+         if (PendingRooms is { Count: > 0 } tall && tall[0].Tower) shape = 0;       // the squad comes up the street, always
+         AppliedDeploy = shape;
+         // P26: the ARENA owns where the squad STANDS when it declared a 'P' table; the deployment
+diff --git a/src/MissionState.cs b/src/MissionState.cs
+index 3b1f6b4a..0945a6dc 100644
+--- a/src/MissionState.cs
++++ b/src/MissionState.cs
+@@ -75,7 +75,7 @@ public static class MissionState
+     {
+         (typeof(Unit), "a lever, read once at the start", "NestStays"),
+         (typeof(Game), "lever, set from the environment or by a test",
+-            "RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt SynWeight TagWeight LineWeight StartKit Traverse MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
++            "TargetStays TargetAlone RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt SynWeight TagWeight LineWeight StartKit Traverse MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+             + "SupportOn ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HarnessDiscovery BotFogHonest SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit FailForward Relief ReliefAsks WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
+         (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
+         (typeof(Game), "probe or test bookkeeping",
+@@ -85,7 +85,7 @@ public static class MissionState
+             "Around TargetVerbs ForcedVerbs BotFeed Plan PlanLine ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutLessons TrainLessons FieldTips LaterInTheFinale PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
+             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives EndHeads"),
+         (typeof(Mission), "lever",
+-            "ForcedDeploy DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaAnchors DensityScaling PodMass LonePod "
++            "ForcedDeploy TargetFar TargetOff DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaAnchors DensityScaling PodMass LonePod "
+             + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat FinaleHp OpenerTrim EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp Act2Less RosterIdentity Garrisons WayHeld WayWalker WayNear WayTower "),
+         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms PendingReserve RoofGuard _stuff _raised"),
+         (typeof(Mission), "build telemetry",
+diff --git a/src/Program.cs b/src/Program.cs
+index f90a4add..bd79638b 100644
+--- a/src/Program.cs
++++ b/src/Program.cs
+@@ -263,6 +263,10 @@ public static class Program
+         {
+             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
+         }
++        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETSTAYS"), out int targetStays)) Game.TargetStays = targetStays;     // DECAPITATE: how far the target goes from its post. 0: it comes at the squad (src/Game.TargetPost.cs)
++        if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETALONE") == "0") Game.TargetAlone = false;
++        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETOFF"), out int tgtOff)) Mission.TargetOff = tgtOff;
++        if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETFAR") == "0") Mission.TargetFar = false;     // DECAPITATE: a squad may land in the middle of the board, a dozen tiles from the target (src/Mission.cs, EnvelopLegal)
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLALL") == "1") Game.CallAll = true;          // whoever was awake at the call, or lost the squad after it, comes too
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_STANCEBACK") == "0") Game.StanceBack = false;   // a stance nobody used is spent
+@@ -3248,6 +3252,7 @@ public static class Program
+             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
+             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
+             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
++            ("SIGHTLINE_TARGETPOSTTEST", Game.TargetPostSelfTest),
+             ("SIGHTLINE_SABSHOCKTEST", Game.SabotageSelfTest),
+             ("SIGHTLINE_WAYTOWERTEST", Game.WayTowerSelfTest),
+             ("SIGHTLINE_CALLCOMESTEST", Game.CallComesSelfTest),
