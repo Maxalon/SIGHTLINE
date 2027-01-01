@@ -513,6 +513,29 @@ public static class Terrain
         else if (py > grid.H - 1.5f) { py = grid.H - 1.5f; ang = -ang; }
     }
 
+    /// SIGHTLINE_FORDS=0: a fissure may shut the squad off from the rest of the board but for the vents themselves.
+    public static bool Fords = true;
+    /// The gaps of a fissure are left by chance and by what stands on the board, and on some boards there was none: no way to the other side that does not burn.
+    /// Everything the mission is about can be reached without a step on a vent; where it cannot, vents on the
+    /// shortest way go out, one at a time and from the squad's side, until there is a dry way. Draws no die. Returns how many went out.
+    public static int OpenFords(Grid g, (int x, int y) from, IEnumerable<(int x, int y)> places)
+    {
+        int opened = 0; var any = g.CostMap(from.x, from.y, (a, b) => false, out var came, 1 << 20); int[,] dry = null;
+        foreach (var p in places)
+        {
+            if (!g.InBounds(p.x, p.y) || any[p.x, p.y] < 0) continue;
+            for (int guard = 0; guard < 40; guard++)
+            {
+                dry ??= g.CostMap(from.x, from.y, (a, b) => g.IsVent(a, b), out _, 1 << 20); if (dry[p.x, p.y] >= 0) break;
+                var (ford, t) = (p, p); for (; t.x >= 0 && dry[t.x, t.y] < 0; t = came[t.x, t.y]) ford = t;       // the first step out of what is dry
+                if (t.x >= 0 && !g.IsVent(ford.x, ford.y)) ford = g.IsVent(ford.x, t.y) ? (ford.x, t.y) : (t.x, ford.y);      // aslant past a vent: a march does not cut that corner
+                if (!g.IsVent(ford.x, ford.y)) break;
+                g.Ground[ford.x, ford.y] = GroundKind.None; opened++; dry = null; g.RefreshGroundFlags(); if (!g.AnyVent) return opened;
+            }
+        }
+        return opened;
+    }
+
     /// MAGMA — 1..2 fissures: a snaking crack walked across the board with DELIBERATE GAPS.
     /// The gaps are load-bearing, not decoration: a continuous 1-tile crack would be a total
     /// sight barrier (Bresenham supercover always passes through a 1-wide wall), which would cut

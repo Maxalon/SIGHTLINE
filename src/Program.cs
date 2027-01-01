@@ -404,6 +404,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLEAR") == "0") Game.MarchClear = false;
         // SIGHTLINE_MARCHCLOSE=0: one soldier goes far ahead over a ramp, the last action is spent into the dark, and the drive may walk in front.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCLOSE") == "0") Game.MarchClose = false;
+        // SIGHTLINE_FORDS=0: a MAGMA fissure may leave no way across that does not burn (Terrain.OpenFords).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FORDS") == "0") Terrain.Fords = false;
         // SIGHTLINE_MARCHCALM=0: every step of a hostile who knows nothing stops the march again, however far off.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHCALM") == "0") Game.MarchCalm = false;
         // SIGHTLINE_MARCHPART=0: one soldier without a safe way, or under a strike, refuses the march of all. SIGHTLINE_MARCHLANDING=0: over several floors the foremost
@@ -969,7 +971,7 @@ public static class Program
 
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_RIFTTEST"), out int riftN) && riftN > 0)
         {
-            Console.WriteLine(Game.RiftSelfTest(riftN == 1 ? 6 : riftN));
+            string ford = Game.FordSelfTest(), rift = Game.RiftSelfTest(riftN == 1 ? 6 : riftN); Console.WriteLine(ford); Console.WriteLine(ford.EndsWith("ok") ? rift : rift.Replace("RIFTTEST: PASS", "RIFTTEST: FAIL (fords)"));
             return;
         }
 

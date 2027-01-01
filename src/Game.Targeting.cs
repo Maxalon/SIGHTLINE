@@ -195,9 +195,11 @@ public partial class Game
         return Against(lo, hi, p) + why;
     }
     /// What a hit does to what they have left, in the same words on every card and label: "3-5 OF 9 HP", and when the least of it is enough "3-5 DAMAGE: DIES".
-    /// `row`: in the DMG row of the shot card, which has said DAMAGE already.
-    public static string Against(int lo, int hi, Unit p, bool row = false) =>
-        (lo == hi ? $"{lo}" : $"{lo}-{hi}") + (lo < p.Hp ? $" OF {p.Hp} HP" : (row ? "" : " DAMAGE") + (p.Team == Team.Player && !p.IsVip ? ": GOES DOWN" : ": DIES"));
+    /// `row`: in the DMG row of the shot card, which has said DAMAGE already. `kept`: an AID STATION's medic does not let it die (KeeperOf).
+    public static string Against(int lo, int hi, Unit p, bool row = false, bool kept = false) =>
+        (lo == hi ? $"{lo}" : $"{lo}-{hi}") + (lo < p.Hp ? $" OF {p.Hp} HP" : (row ? "" : " DAMAGE") + (p.Team == Team.Player && !p.IsVip ? ": GOES DOWN" : kept ? ": KEPT ON 1 HP" : ": DIES"));
+    /// The fire on it is enough: nobody has to spend a shot.
+    public static bool BurnsOut(Unit u) => u.Hp <= Unit.BurnDamage && u.HasStatus(StatusKind.Burning) && !Bosses.Is(u);
     static (int lo, int hi) BlastTakes(Unit p, bool frag, int barrels)
     {
         int Sum(int thrown, int barrel)

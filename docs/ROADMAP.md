@@ -47,6 +47,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       What the board did not say there is mended (DEVLOG "THE BOARD SAYS WHAT THE HAND PLAYER MISSED").
       The picture of towers and crowds is mended from two towers played by hand (DEVLOG "SIGNS STAY BY THEIR PLACE", with what is left).
       The screens between the fights are played by hand and redone (DEVLOG "BETWEEN THE FIGHTS", with what is left).
+      A whole act 1 was played by hand again at heat 0 (DEVLOG "A FIFTH CAMPAIGN BY HAND, HEAT 0"): good, best in the finale. Open from it: DEFEND is a shooting gallery over one edge, DECAPITATE's target runs at the squad, and the list of small faults there.
       Old switches are being retired (DEVLOG "TWENTY-FOUR OLD SWITCHES GO", with what is next).
       Colour-blind mode, biomes and window sizes are done. The tower's empty floors stay: eleven rules failed, the march is the answer (`docs/TOWER.md` 16 to 18, 23). The eleventh, a relay under a RESCUE's cage, was good by hand and lost campaigns (DEVLOG "A RELAY UNDER THE CAGE, AND WHY IT STAYS OUT").
 - [ ] 7. **RE-BASELINE, THEN ACTS.**

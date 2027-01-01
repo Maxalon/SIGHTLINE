@@ -152,7 +152,7 @@ public partial class Game
     }
     /// The objective line of stage 2, null where the old one stands.
     public string LiftText => !LiftOn ? null : (RelayLit ? _litNew ? $"2/2  {RelayName(_lit)} BURNS" : $"2/2  CUT THE {RelayName(_lit)}" : "2/2  KILL IT") + (LiftLeft == 0 ? "  ITS LIFT IS HERE" : LiftLeft == 1 ? "  LAST ROUND" : $"  LIFT IN {LiftLeft}");
-    public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : RelayShelled ? "CUT IT AND GET CLEAR" : _litGrace > 0 ? $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST FROM NEXT ROUND" : $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST" : i == NextRelay ? $"BURNS NEXT, AT {NextMark} HP" : null;
+    public string RelayNote(int i) => RelayLit && _lit == i ? _litNew ? "BURNS - CUT IT NEXT TURN" : RelayShelled ? "CUT IT AND GET CLEAR" : _litGrace > 0 ? $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST FROM NEXT ROUND" : $"CUT IT - LIFT COMES {(LiftBurn == 2 ? "TWICE" : LiftBurn + " TIMES")} AS FAST" : i == NextRelay ? $"BURNS NEXT: BOSS AT {NextMark} HP" : null;
 
     // ── the bots ──
 

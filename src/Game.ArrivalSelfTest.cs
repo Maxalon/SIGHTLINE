@@ -35,7 +35,7 @@ public partial class Game
                 // on a march: the banner has its name, the note only how things stand, the log the name again; with auto-cam the picture goes there and comes back
                 (b.Cls, b.Name) = ("ELITE", "WARDEN"); b.Alert = awake ? AlertLevel.Alert : AlertLevel.Unaware; g.Phase = Phase.PlayerTurn; g.BriefLines = null; g.Selected = g.Players[0]; See(false); g.BannerText = ""; g.BannerTimer = 0f; g._midMet = false; g.Remember(); See(false); foreach (var p in g.Players) g._orders[p] = new MarchOrder { Goal = (p.X, p.Y), Slot = (p.X, p.Y) };
                 See(true); Is(g.MeetMidBoss() && g._orders.Count == 0, $"{at}: the march goes on"); Is(g.MarchNote?.StartsWith("MARCH STOPPED: ") == true && !g.MarchNote.Contains("WARDEN") && !g.MarchNote.Contains("BOSS") && g.MarchNote.Contains("UNAWARE") == !awake, $"{at}: the note says '{g.MarchNote}' under the banner");
-                Is(Stats.CombatLog.Count > 0 && Stats.CombatLog[^1].Text == "March stopped: warden", $"{at}: the log says '{Stats.CombatLog.LastOrDefault().Text}'"); Is(g.Announced == b && g.LookAt(g.Players[0]) == b, $"{at}: auto-cam does not go there"); g.BannerTimer = 0f; Is(g.LookAt(g.Players[0]) == g.Players[0], $"{at}: auto-cam does not come back");
+                Is(Stats.CombatLog.Count > 0 && Stats.CombatLog[^1].Text == "March stopped: new contact: WARDEN", $"{at}: the log says '{Stats.CombatLog.LastOrDefault().Text}'"); Is(g.Announced == b && g.LookAt(g.Players[0]) == b, $"{at}: auto-cam does not go there"); g.BannerTimer = 0f; Is(g.LookAt(g.Players[0]) == g.Players[0], $"{at}: auto-cam does not come back");
                 g.SetupMission(6); Is(!g._midMet, $"{at}: the next mission has none");
             }
 

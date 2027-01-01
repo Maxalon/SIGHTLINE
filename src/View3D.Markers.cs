@@ -321,6 +321,9 @@ public static partial class View3D
         foreach (var u in FarToNear(g, units, cam)) Plate(g, u, cam);
     }
 
+    /// How strongly a plate is drawn. Dim is the word for a soldier with no action left, so one of ours behind a crate keeps the full ink; a hostile there is dimmed.
+    static float PlateInk(Mark m, bool hidden) => m is Mark.Spent ? 0.62f : m is Mark.Soldier or Mark.Selected or Mark.Asset ? 1f : hidden ? 0.60f : m == Mark.Dormant ? 0.85f : 1f;
+
     static void Plate(Grid g, Unit u, Camera3D cam)
     {
         var m = MarkOf(u, _live?.Selected);
@@ -343,15 +346,15 @@ public static partial class View3D
         Vector3 Map(Vector2 v) => new(c.X + v.X - v.Y * lean, c.Y + v.Y, 0f);
 
         int sides = Sides(u);
-        float a = b.Hidden ? 0.60f : m is Mark.Spent ? 0.62f : m == Mark.Dormant ? 0.85f : 1f;
+        bool dim = b.Hidden && u.Team == Team.Enemy; float a = PlateInk(m, b.Hidden);
         if (u.Shadowed > 0) a *= 0.7f; if (b.Far) a = MathF.Min(a, b.Away ? 0.45f : u.Team == Team.Player ? 0.7f : 0.8f);
-        bool solid = !b.Hidden && !b.Far && u.Shadowed == 0 && (m is Mark.Selected or Mark.Alert or Mark.Boss);
+        bool solid = !dim && !b.Far && u.Shadowed == 0 && (m is Mark.Selected or Mark.Alert or Mark.Boss);
 
         Raylib.DrawLineEx(c + Vector2.Normalize(b.Ground - c) * (r * 0.9f), b.Ground, 2f, Fade(ink, 0.55f * a));      // the stem
         Disc(Map, sides, r + 2.5f, Fade(Pal.Bg, 0.55f * a), 1f);                                    // a dark seat: off any floor
         var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, Pal.Colorblind ? 0.75f : 0.55f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
         Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), 0.90f * a));
-        Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || b.Hidden || b.Far ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
+        Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || dim || b.Far ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
         if (hit > 0f) Band(Map, sides, r - 0.5f, r + 1f + 1.2f * hit, 0.9f, Fade(Color.White, 0.55f * hit * a));
         if (m == Mark.Boss) Band(Map, sides, r + 3.5f, r + 5.5f, 0.9f, Fade(ink, a));
         if (_live != null && _live.HoverValid && _live.HoverX == u.X && _live.HoverY == u.Y && _live.IsPlayerInteractive())
@@ -599,16 +602,18 @@ public static partial class View3D
     /// A contact that left the picture stays on it as a memory: hollow, dashed, no plate standing up,
     /// and the number of turns since. It is where the hostile WAS. The record is written only while it
     /// is in sight, so the mark says nothing about what happened since, an unseen death included; it goes once
-    /// a soldier looks at that tile and finds nobody there.
+    /// a soldier looks at that tile and finds nobody there. Whoever steps out of sight from a tile the squad still looks at
+    /// left by the next one, before their eyes: the mark lies there, or nothing would say where the target of the mission went.
     struct Sighting { public int X, Y, Turn; public string Cls; public AlertLevel Alert; public bool Scout; }
     static readonly Dictionary<Unit, Sighting> _seen = new();
+    static readonly HashSet<Unit> _inSight = new();     // shown when last asked
     /// A scout flight was bought for this mission: every hostile gets its mark as the squad lands (src/Support.cs).
     public static bool Scout;
     static byte[,] _seenFor;             // the scan these belong to; a new mission starts a new one
 
     public static void TrackSightings(List<Unit> hostiles)
     {
-        if (!Vision.Enabled || Vision.Tile != _seenFor) { _seen.Clear(); _seenFor = Vision.Tile; }
+        if (!Vision.Enabled || Vision.Tile != _seenFor) { _seen.Clear(); _inSight.Clear(); _seenFor = Vision.Tile; }
         if (!Vision.Enabled) return;
         if (Scout) { Scout = false; foreach (var e in hostiles) if (e.Alive) _seen[e] = new Sighting { X = e.X, Y = e.Y, Turn = Vision.Stamp, Cls = e.Cls, Alert = e.Alert, Scout = true }; }
         foreach (var e in hostiles)
@@ -619,8 +624,14 @@ public static partial class View3D
             else _seen.Remove(e);
         }
         foreach (var kv in new List<KeyValuePair<Unit, Sighting>>(_seen))
-            if (!(kv.Key.Alive && Vision.Shows(kv.Key)) && Vision.At(kv.Value.X, kv.Value.Y) == Vision.Visible) _seen.Remove(kv.Key);
+        {
+            var (u, s) = (kv.Key, kv.Value); if (u.Alive && Vision.Shows(u) || Vision.At(s.X, s.Y) != Vision.Visible) continue;
+            if (u.Alive && _inSight.Contains(u) && OneStep(s.X, s.Y, u.X, u.Y)) { (s.X, s.Y) = (u.X, u.Y); _seen[u] = s; } else _seen.Remove(u);
+        }
+        _inSight.Clear(); foreach (var e in hostiles) if (e.Alive && Vision.Shows(e)) _inSight.Add(e);
     }
+
+    static bool OneStep(int ax, int ay, int bx, int by) => (ax, ay) != (bx, by) && Atlas.Apart(ax, bx) <= 1 && Math.Abs(Atlas.Dx(ax, bx)) <= 1 && Math.Abs(ay - by) <= 1;
 
     /// The operator has watched this one die: no mark. A death nobody saw leaves the mark, for what is not known is not told.
     public static void SawFall(Unit u) { _seen.Remove(u); _shotFrom.Remove(u); }

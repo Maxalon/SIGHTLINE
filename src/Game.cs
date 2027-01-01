@@ -1838,6 +1838,14 @@ public partial class Game
         // a task mission's exit is hidden by now, and a rift or a drift on it was possible: a hole in the way out
         foreach (var t in PendingEvac) Ring(t.x, t.y, 1);
         Terrain.Stamp(Grid, BiomeIndex, _run != null ? _run.MapSeed : 0, n, reserved);
+        if (Terrain.Fords && Grid.AnyVent && Players.Find(p => p != null) is { } first) Terrain.OpenFords(Grid, (first.X, first.Y), FordPlaces());
+    }
+    /// What has to be in reach without a step on a vent.
+    List<(int x, int y)> FordPlaces()
+    {
+        var l = Players.Concat(Enemies).Where(u => u != null).Select(u => (u.X, u.Y)).ToList(); if (EvacZone != null) l.AddRange(EvacZone.OrderBy(t => t)); l.AddRange(PendingEvac.OrderBy(t => t));
+        foreach (var s in (HasTerminal ? new[] { Terminal } : Array.Empty<(int x, int y)>()).Concat(HasSabotage && SabotageSites != null ? SabotageSites : new())) for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (Grid.InBounds(s.x + dx, s.y + dy) && Grid.IsFloor(s.x + dx, s.y + dy)) l.Add((s.x + dx, s.y + dy));
+        return l;
     }
 
     /// Never 0 (Util.Reseed's "unseeded"). The spent redeploy is in the key: the second attempt at a

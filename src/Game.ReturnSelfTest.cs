@@ -104,15 +104,15 @@ public partial class Game
             Scene(8); g._run.HeatLevel = 4; g.Phase = Phase.EnemyTurn; Hit(a); Is(Shots() == 0, "heat 4: a kill in their own turn is answered");
             Is(Heat.Mods.Where(m => m.Answer > 0).All(m => Codex.StatusEntries().First(x => x.Title == "RETURN FIRE").Desc.Contains(m.Name)) && Heat.Answer(Heat.Max) == 2, "the codex does not name the rungs that raise it");
 
-            // ── THE LAST SLEEPERS ARE COMING (src/Game.Rally.cs): called as one turn begins, there in the next; told what the others know, never where the squad really is ──
+            // ── THE SLEEPERS ARE COMING (src/Game.Rally.cs): called as one turn begins, there in the next; told what the others know, never where the squad really is ──
             void Call(string name, bool comes, Action set, int mission = 5, Action between = null)
             {
                 Scene(mission); var idle = g.Enemies.Where(e => e.PodId == 2).ToList(); foreach (var e in idle) e.Alert = AlertLevel.Unaware;
                 g.Learn(1, man, 5, 5); man.X = 2; man.Y = 9; man.SyncPos(); set?.Invoke(); g.BannerText = null;
                 g.Rally(); Is(!idle[0].Active && g.BannerText == null, $"rally, {name}: they come before anybody was told"); g._turnCount++; g.SayRally();
-                Is((g.BannerText == "THE LAST SLEEPERS ARE COMING") == comes, $"rally, {name}: the banner says '{g.BannerText}'"); Is(!idle[0].Active && g.PodExpects(2) == null, $"rally, {name}: told already as the squad's turn begins");
+                Is((g.BannerText == "THE SLEEPERS ARE COMING") == comes, $"rally, {name}: the banner says '{g.BannerText}'"); Is(!idle[0].Active && g.PodExpects(2) == null, $"rally, {name}: told already as the squad's turn begins");
                 g.Phase = Phase.PlayerTurn; g.BannerText = null; Is((g.RallyHud != null) == comes, $"rally, {name}: with the banner gone the top bar says '{g.RallyHud?.say}'");
-                if (comes) Is(CallAll || g.BannerSub.Contains("Do not wait for all"), $"rally, {name}: the banner promises everybody: '{g.BannerSub}'"); between?.Invoke(); g.Rally(); Is(g.RallyHud == null, $"rally, {name}: the top bar still says it once they come"); Is(idle[0].Active == comes, $"rally, {name}: comes {idle[0].Active}");
+                if (comes) Is(CallAll || g.BannerSub.Contains("Some may stay behind"), $"rally, {name}: the banner promises everybody: '{g.BannerSub}'"); between?.Invoke(); g.Rally(); Is(g.RallyHud == null, $"rally, {name}: the top bar still says it once they come"); Is(idle[0].Active == comes, $"rally, {name}: comes {idle[0].Active}");
                 if (comes) Is(g.PodExpects(2) == (5, 5), $"rally, {name}: goes to {g.PodExpects(2)}, not to where they were seen");
                 g.BannerText = null; g.SayRally(); Is(g.BannerText == null, $"rally, {name}: said twice");
             }
@@ -122,7 +122,7 @@ public partial class Game
             Call("the squad is hidden", false, () => g.SquadConcealed = true); Call("nobody knows anything", false, () => g.Mind(1).Seen.Clear()); Call("early", false, null, RallyFrom - 1); Call("the finale", false, null, Run.MaxMissions);
             Call("the shot was heard", true, () => { Fall(); g.EnemyHear(man, 5, 5); }); Call("whoever called has fallen", true, null, 5, Fall);
             Call("a DEFEND, waves come besides", true, () => g.Objective = Objective.Defend); Call("only a nest sleeps", false, () => g.Enemies.First(e => e.PodId == 2).Mobility = 0);
-            Scene(); { var far2 = g.Enemies.First(e => e.PodId == 2); far2.Alert = AlertLevel.Unaware; g.Learn(1, man, 5, 5); g.EndPlayerTurn(); Is(!g._aiUnits.Contains(far2), "a real turn: the sleeper acts in the turn it is called"); g._anims.Clear(); g.StartPlayerTurn(); Is(g.BannerText == "THE LAST SLEEPERS ARE COMING", $"a real turn: the banner is '{g.BannerText}'"); g.EndPlayerTurn(); Is(g._aiUnits.Contains(far2), "a real turn: nobody comes after the call"); }
+            Scene(); { var far2 = g.Enemies.First(e => e.PodId == 2); far2.Alert = AlertLevel.Unaware; g.Learn(1, man, 5, 5); g.EndPlayerTurn(); Is(!g._aiUnits.Contains(far2), "a real turn: the sleeper acts in the turn it is called"); g._anims.Clear(); g.StartPlayerTurn(); Is(g.BannerText == "THE SLEEPERS ARE COMING", $"a real turn: the banner is '{g.BannerText}'"); g.EndPlayerTurn(); Is(g._aiUnits.Contains(far2), "a real turn: nobody comes after the call"); }
 
             // ── a watch wakes whom it shoots at, as a shot in the squad's own turn does (Game.OnUnitEnteredTile) ──
             int hits = 0, misses = 0;

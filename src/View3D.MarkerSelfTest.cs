@@ -116,6 +116,18 @@ public static partial class View3D
             pal.X = 6; pal.Y = 6; pal.SyncPos(); Look();
             if (LastSeen().Count != 0) fails.Add("(C) the mark outlived a look at its empty tile");
 
+            {   // it steps out of sight from a tile the squad looks at: the mark lies where it went, and does not go on with it
+                foe.Alive = true; foe.Alert = AlertLevel.Alert; foe.X = 11; foe.Y = 6; foe.SyncPos(); Vision.Stamp = 4; Look(); bool saw = Vision.Shows(foe);
+                foe.X = 12; foe.SyncPos(); Look(); var l = LastSeen();
+                if (!saw || Vision.Shows(foe) || Vision.At(11, 6) != Vision.Visible) fails.Add("(C) the step behind the wall is staged wrong");
+                if (l.Count != 1 || l[0] != (12, 6)) fails.Add($"(C) a hostile steps out of sight before their eyes and the mark is {(l.Count == 0 ? "gone" : $"at {l[0]}")}");
+                foe.X = 13; foe.SyncPos(); Look(); l = LastSeen(); if (l.Count != 1 || l[0] != (12, 6)) fails.Add("(C) the mark went on with a hostile nobody can see");
+                pal.X = 13; pal.Y = 5; pal.SyncPos(); foe.X = 1; foe.Y = 10; foe.SyncPos(); Look(); if (Vision.At(12, 6) != Vision.Visible || LastSeen().Count != 0) fails.Add("(C) that mark outlived a look at its empty tile");
+                pal.X = 6; pal.Y = 6; pal.SyncPos(); foe.X = 15; foe.Y = 1; foe.SyncPos(); Look();
+            }
+            foreach (bool hidden in new[] { false, true }) foreach (var m in new[] { Mark.Soldier, Mark.Selected, Mark.Asset })
+                if (PlateInk(m, hidden) < PlateInk(Mark.Spent, hidden) + 0.25f) fails.Add($"(A) {m}{(hidden ? " behind a crate" : "")} is as dim as a soldier without actions");
+
             // (D) where they expect the squad: from what was on screen when the pod was, never from now
             {
                 foe.Alive = true; foe.PodId = 77; foe.Alert = AlertLevel.Alert; foe.X = 8; foe.Y = 6; foe.SyncPos(); Vision.Reset(grid); _seen.Clear();
