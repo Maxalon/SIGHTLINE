@@ -6967,16 +6967,15 @@ public partial class Game
         // rim deterministically (no RNG draw — a plain per-mission wave counter). Every other
         // opening keeps the historical east edge byte-for-byte.
         bool rimRotate = Mission.EnvelopRimWaves && Mission.AppliedDeploy == Mission.DeployEnvelop;
-        int rim = rimRotate ? _waveIndex % 4 : label == "WAVE" ? WaveRim(_turnCount) : 0;
+        int rim = rimRotate ? _waveIndex % 4 : 0;
         _waveIndex++;
         // Along-rim scan order: reuse the shuffled row list on the E/W rims, and a shuffled
         // COLUMN list on the N/S rims (same draw kind, so nothing else about the wave changes).
         var lane = rim == 2 || rim == 3
             ? Enumerable.Range(0, Grid.W).OrderBy(_ => Util.RandF()).ToList()
             : rows;
-        if (rim > 1 && !rimRotate) lane = ClearOfSquad(lane, rim);
         var stairs = Atlas.Tall && MainSite is { Tower: true } ? new Queue<(int x, int y)>(TowerArrivals().OrderBy(_ => Util.RandF())) : null;
-        (int x, int y) sign = rim switch { 2 => (Grid.W / 2, 1), 3 => (Grid.W / 2, Grid.H - 2), _ => (Grid.W - 2, 0) };
+        (int x, int y) sign = (Grid.W - 2, 0);
         foreach (int t in lane)
         {
             if (added >= want || AliveEnemies().Count >= cap) break;
@@ -7232,8 +7231,8 @@ public partial class Game
     void MaybeWaveTelegraph()
     {
         if (!DefendWaveTurn(_turnCount)) return;
-        int rim = WaveRim(_turnCount); SayWhence(_turnCount, new[] { 0 }, (x, y) => OnRim(rim, x, y));
-        ShowBanner($"WAVE INBOUND - {RimName(rim)} EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
+        SayWhence(_turnCount, new[] { 0 }, (x, _) => x == Grid.W - 1);
+        ShowBanner("WAVE INBOUND - EAST EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         BannerSub = WaveTakesPosition(_turnCount) ? "it lands when this turn ends, and takes positions" : LastHoldRound ? "it lands and acts before the last round counts" : "it lands when this turn ends, and acts at once";
     }
 

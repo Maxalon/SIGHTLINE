@@ -263,7 +263,6 @@ public static class Program
         {
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_WAVEEDGE") == "0") Game.WaveEdge = false;     // DEFEND: every wave lands on the east edge (src/Game.WaveEdge.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLALL") == "1") Game.CallAll = true;          // whoever was awake at the call, or lost the squad after it, comes too
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STANCEBACK") == "0") Game.StanceBack = false;   // a stance nobody used is spent
@@ -3249,7 +3248,6 @@ public static class Program
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
-            ("SIGHTLINE_WAVEEDGETEST", Game.WaveEdgeSelfTest),
             ("SIGHTLINE_SABSHOCKTEST", Game.SabotageSelfTest),
             ("SIGHTLINE_WAYTOWERTEST", Game.WayTowerSelfTest),
             ("SIGHTLINE_CALLCOMESTEST", Game.CallComesSelfTest),

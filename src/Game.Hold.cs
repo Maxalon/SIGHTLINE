@@ -40,7 +40,7 @@ public partial class Game
     /// Held once more and it is won.
     bool LastHoldRound => HoldLive && HeldRounds == HoldNeed - 1;
     // ── the next wave ──
-    string WaveRule => $"Waves come in from the {EdgesSay} as turns {string.Join(", ", Enumerable.Range(1, HoldLive ? HoldWaveLast : DefendTurns).Where(DefendWaveTurn).Take(3))}{(HoldLive ? " and so on" : "")} end{(WaveTakesPosition(3) ? $". The first {(FirstWave == 1 ? "only takes" : FirstWave + " only take")} positions, the rest act" : ", and act")} at once.";
+    string WaveRule => $"Waves come in from the east edge as turns {string.Join(", ", Enumerable.Range(1, HoldLive ? HoldWaveLast : DefendTurns).Where(DefendWaveTurn).Take(3))}{(HoldLive ? " and so on" : "")} end{(WaveTakesPosition(3) ? $". The first {(FirstWave == 1 ? "only takes" : FirstWave + " only take")} positions, the rest act" : ", and act")} at once.";
     /// The second line of the top bar on DEFEND, for as long as it is true: the banner of a wave is gone after a moment. Null on any other mission.
     public (string say, bool now)? WaveHud
     {
@@ -48,10 +48,10 @@ public partial class Game
         {
             if (Objective != Objective.Defend || Mode == GameMode.Endless) return null;
             // the round is counted when they have moved, a wave that lands as the turn ends included
-            if (DefendWaveTurn(_turnCount)) return (LastHoldRound ? "LAST ROUND: THE WAVE STILL ACTS" : "WAVE LANDS AS THIS TURN ENDS" + (WaveEdge ? $", {RimName(WaveRim(_turnCount))} EDGE" : ""), true);
+            if (DefendWaveTurn(_turnCount)) return (LastHoldRound ? "LAST ROUND: THE WAVE STILL ACTS" : "WAVE LANDS AS THIS TURN ENDS", true);
             if (!HoldLive && _turnCount >= DefendTurns) return ("LAST ROUND: LIVE THROUGH THEIR TURN", true);
             if (LastHoldRound) return ("LAST ROUND: HOLD THROUGH THEIR TURN", true);
-            for (int t = _turnCount + 1; t <= _turnCount + 4; t++) if (DefendWaveTurn(t)) return ($"NEXT WAVE AS TURN {t} ENDS{(WaveEdge ? $", {RimName(WaveRim(t))} EDGE" : "")}", false);
+            for (int t = _turnCount + 1; t <= _turnCount + 4; t++) if (DefendWaveTurn(t)) return ($"NEXT WAVE AS TURN {t} ENDS", false);
             return ("NO MORE WAVES", false);
         }
     }
