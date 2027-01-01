@@ -1347,6 +1347,10 @@ photographed.
   boss's place is marked. `SIGHTLINE_RELIGHT=0` gives back the ward that returned for one round; `=rounds,burn,keeper,marked` prices it. `SIGHTLINE_WARDBACK=0`: it never returns.
   Act 1 above RECRUIT: the boss answers each return with a frag or a shot, its guard of two steps out the first time, the second time it shells the burning relay; it has three HP more
   than the mid-boss of mission 9. `src/Game.WardGuard.cs`; `SIGHTLINE_WARDGUARD=0`, `SIGHTLINE_WARDANSWER=0`, `SIGHTLINE_FINALEHP=0`, `SIGHTLINE_WARDTIGHT=0`.
+- **The emergency squad** (`src/Game.Relief.cs`), once a run from mission 3 on (RECRUIT: from mission 1), none at heat 7 and 8: a squad that is wiped out starts the mission again with
+  recruits. They have two thirds of the best soldier's XP and what their ranks give (fork, second ability, perks), chosen for them by class and doctrine; no gear, scars or bonds.
+  Who lay bleeding is lost and on the roll of the fallen; who sat the mission out leaves the squad, alive. The banner names both. `SIGHTLINE_RELIEF=0`; `SIGHTLINE_RELIEFTEST`;
+  numbers in `docs/measurements/relief85/`.
 - **One more try**: the first escape restarts the finale with the soldiers who stand and the bench, after the usual debrief; the bleeding stay behind, recruits fill the
   seats. It spends the run's emergency squad (none at heat 7 and 8, or once spent: then the first escape ends the run, and the briefing says "This is the last try").
 - **DAILY's heat** (0 to 3) is drawn anew each day; it used to stay the same for ten days on end.

@@ -87,7 +87,8 @@ public partial class Game
     {
         if (!HoldLive) return;
         var (sx, sy) = MainSite.Seat; var at = Util.TileCenter(sx, sy) + new System.Numerics.Vector2(0, -30);
-        switch (HoldNow())
+        var now = HoldNow(); Stats.HoldRound(now.ToString()[0]);
+        switch (now)
         {
             case HoldState.Held:
                 HeldRounds++;

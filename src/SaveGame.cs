@@ -952,7 +952,7 @@ public static partial class SaveGame
             Stores = r.Stores.Count > 0 ? r.Stores.ConvertAll(id => (int)id) : null,
             PrepFaction = (int)r.PrepFaction,
             CheckpointUsed = r.CheckpointUsed, FinaleGuard = r.FinaleGuard,
-            MissionsLost = r.MissionsLost, LostAt = r.LostAt.Count > 0 ? new List<int>(r.LostAt) : null, EventPay = r.EventPay, Support = r.Support,
+            MissionsLost = r.MissionsLost, LostAt = r.LostAt.Count > 0 ? new List<int>(r.LostAt) : null, Memorial = r.Memorial.Count > 0 ? new List<FallenRec>(r.Memorial) : null, EventPay = r.EventPay, Support = r.Support,
             Contract = (int)r.Contract,
             PendingSalvageReward = r.PendingSalvageReward,
             StartHeatEnc = Heat.Clamp(r.StartHeat) + 2,   // P18: +2 so 0 == "absent" (Recruit is -1)
@@ -1053,6 +1053,7 @@ public static partial class SaveGame
         r.PrepFaction = EnumOr(dto.PrepFaction, Faction.None);   // append-only: old saves default 0 == Faction.None
         r.MissionsLost = Math.Max(0, dto.MissionsLost);      // append-only: old saves default 0
         r.LostAt.Clear(); if (dto.LostAt != null) r.LostAt.AddRange(dto.LostAt.Where(m => m >= 1 && m <= Run.MaxMissions).Distinct());      // append-only: old saves know of none
+        r.Memorial.Clear(); if (dto.Memorial != null) r.Memorial.AddRange(dto.Memorial.Where(f => !string.IsNullOrEmpty(f.Name) && f.Cls != null && f.Rank != null));      // append-only, the same
         r.CheckpointUsed = dto.CheckpointUsed;      // append-only: old saves default false
         r.FinaleGuard = Math.Clamp(dto.FinaleGuard, 0, Sightline.Mission.SecondGuard + 1);      // append-only: old saves default 0, the whole force
         r.Contract = EnumOr(dto.Contract, Contract.None);        // append-only: old saves default 0 == Contract.None
@@ -1165,6 +1166,9 @@ public static partial class SaveGame
         /// Append-only, written only where there is one: Run.LostAt, the numbers of those missions (old saves null: none known).
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public List<int> LostAt;
+        /// Append-only, written only where somebody fell: Run.Memorial, for the last screen and the hall of fame. Without it a run that was continued forgot its dead.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public List<FallenRec> Memorial;
         public bool CheckpointUsed;   // append-only: the one-time REINFORCEMENTS redeploy spent (old saves default false)
         /// Append-only, written only where it is not 0: 1 + the guards left on the second try of the roof finale. A build that
         /// does not know it plays the second try against the whole force, as it always did.
@@ -1246,7 +1250,7 @@ public static partial class SaveGame
             // heat has since leaked to 5 is exactly the state a naive `StartHeat = HeatLevel` load
             // would silently repair, and the assist's whole correctness rests on the difference.
             var src = new Run { Mission = 4, Intel = 23, Squad = new List<Unit>(), HeatLevel = 5, StartHeat = 2 };
-            src.Fallen.Add("DOWNED-GUY");
+            src.Fallen.Add("DOWNED-GUY"); src.Memorial.Add(new FallenRec { Name = "DOWNED \"GUY\"", Cls = "RANGER", Rank = "SERGEANT", Kills = 7, Mission = 3 });
             src.PrepFaction = Faction.Legion;   // a staged faction counter-prep must round-trip
             src.CheckpointUsed = true; src.FinaleGuard = 2;        // the one-time REINFORCEMENTS flag must round-trip
             src.Contract = Contract.HighStakes; // a chosen run contract (W6) must round-trip
@@ -1318,6 +1322,7 @@ public static partial class SaveGame
             if (got.Intel != src.Intel) fails.Add("intel");
             if (got.Squad.Count != src.Squad.Count) fails.Add("squadCount");
             if (got.Fallen.Count != 1 || got.Fallen[0] != "DOWNED-GUY") fails.Add("fallen");
+            if (!got.Memorial.SequenceEqual(src.Memorial)) fails.Add("memorial");
             var g0 = got.Squad[0];
             if (g0.Name != a.Name || g0.Cls != a.Cls || g0.Hp != a.Hp || g0.MaxHp != a.MaxHp ||
                 g0.Aim != a.Aim || g0.Mobility != a.Mobility || g0.Kills != a.Kills || g0.Rank != a.Rank || g0.Xp != a.Xp || g0.XpLast?.Sum() != 24)
