@@ -206,7 +206,7 @@ public static class EventCatalog
             Flavor = "An artifact hums with power. Claiming it would strengthen the squad - but it draws attention you may not want.",
             Choices = new[]
             {
-                C2("Claim it", "Gain a BOON, but +1 Heat (tougher rest of run)", O(EventOutcomeKind.GrantBoon), O(EventOutcomeKind.AddHeat, 1)),
+                C2("Claim it", "Gain a BOON, but +1 Heat for the rest of the run", O(EventOutcomeKind.GrantBoon), O(EventOutcomeKind.AddHeat, 1)),
                 C("Destroy it (safe)", "+12 intel", O(EventOutcomeKind.Intel, 12)),
             },
         },
@@ -263,7 +263,7 @@ public static class EventCatalog
             Choices = new[]
             {
                 C2("Buy the dossier (12 intel)", "-12 intel, counter-prep the next known force", O(EventOutcomeKind.Intel, -12), O(EventOutcomeKind.GrantPrep)),
-                C2("Turn them in", "+20 intel, but +1 Heat (the faction tightens up)", O(EventOutcomeKind.Intel, 20), O(EventOutcomeKind.AddHeat, 1)),
+                C2("Turn them in", "+20 intel, but +1 Heat for the rest of the run", O(EventOutcomeKind.Intel, 20), O(EventOutcomeKind.AddHeat, 1)),
                 C("Let them go", "Walk away - nothing", O(EventOutcomeKind.Nothing)),
             },
         },
@@ -299,7 +299,7 @@ public static class EventCatalog
             {
                 C3("Release them", "Your highest-rank soldier leaves; +30 salvage at run end, +10 intel",
                    O(EventOutcomeKind.ReleaseSoldier), O(EventOutcomeKind.Salvage, 30), O(EventOutcomeKind.Intel, 10)),
-                C("Keep the roster", "+1 Heat - HQ notes the refusal", O(EventOutcomeKind.AddHeat, 1)),
+                C("Keep the roster", "+1 Heat for the rest of the run: HQ notes the refusal", O(EventOutcomeKind.AddHeat, 1)),
             },
         },
         new GameEvent
@@ -364,6 +364,13 @@ public static class EventCatalog
         // the force is on the node already: name it, and what the counter-prep does to it
         if (c.HasSecond && c.Outcome2.Kind == EventOutcomeKind.GrantPrep && run.UpcomingFaction() is var f && f != Faction.None) says = $"-{cost} intel. {Run.FactionName(f)}: {Game.PrepDoes(f)}";
         return owed > 0 && owed <= node.Intel + run.EventPay ? says + $"  ({owed} out of the pay)" : says;
+    }
+    /// What the rung is that a choice adds to this run, null where it adds none.
+    public static string HeatSays(Run run, EventChoice c, GameMode mode = GameMode.Campaign)
+    {
+        if (run == null || !RaisesHeat(c)) return null;
+        int to = Heat.Clamp(run.HeatLevel + 1);
+        return run.HeatLevel >= Heat.Max ? $"HEAT {Heat.Max} IS THE TOP: nothing more comes" : to <= 0 ? "HEAT 0: RECRUIT's help ends" : $"HEAT {to}: {Heat.Card(Heat.Mods[to - 1], mode)}";
     }
     /// The intel a choice asks for.
     public static int CostOf(EventChoice c)

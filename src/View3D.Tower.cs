@@ -247,19 +247,29 @@ public static partial class View3D
         return Clear(1, 0) || Clear(-1, 0) || Clear(0, 1) || Clear(0, -1);
     }
 
+    static readonly List<Rectangle> _ways = new();          // and those on their own tile: no state, no name of a floor and no sign of a place lies on one
     static readonly List<Rectangle> _signs = new();         // those that had to step aside, for the words of this frame
     /// The middle of a sign this large beside somebody's foot: right, left or under it, where nobody else is.
-    static Vector2 Beside(Game g, Camera3D cam, Unit on, float wide, float h)
+    static Vector2 Beside(Game g, Camera3D cam, Unit on, Vector2 tile, float wide, float h)
     {
-        var b = MarkerAt(g.Grid, on, cam); var foot = FootOf(b); float dx = foot.Width * 0.5f + wide * 0.5f + 3f;
-        var spots = new[] { new Vector2(b.Ground.X + dx, b.Ground.Y), new Vector2(b.Ground.X - dx, b.Ground.Y), new Vector2(b.Ground.X, foot.Y + foot.Height + h * 0.5f + 2f) };
-        foreach (var c in spots)
+        if (on != null) tile = MarkerAt(g.Grid, on, cam).Ground; var foot = FootOf(new MarkerBox { Ground = tile, Px = PixelsPerUnit(cam) }); float dx = foot.Width * 0.5f + wide * 0.5f + 3f;
+        var spots = new[] { new Vector2(tile.X + dx, tile.Y), new Vector2(tile.X - dx, tile.Y), new Vector2(tile.X, foot.Y + foot.Height + h * 0.5f + 2f) };
+        bool Free(Vector2 c) => WayFree(g, cam, new Rectangle(c.X - wide * 0.5f, c.Y - h * 0.5f, wide, h), on);
+        foreach (var c in spots) if (Free(c)) return c;
+        if (!SignsStay) return spots[0];
+        // in the middle of a crowd: the nearest free place round the foot, on a line to it
+        float best = float.MaxValue; var at = spots[0];
+        for (float y = -96f; y <= 96f; y += 8f) for (float x = -120f; x <= 120f; x += 10f)
         {
-            var r = new Rectangle(c.X - wide * 0.5f, c.Y - h * 0.5f, wide, h);
-            if (!AllUnits(g).Any(u => u != on && u.Alive && Vision.Shows(u) && MarkerAt(g.Grid, u, cam) is var o && (Raylib.CheckCollisionRecs(r, FootOf(o)) || !u.Downed && Raylib.CheckCollisionRecs(r, Face(o))))) return c;
+            float d = MathF.Sqrt(x * x + y * y) + (y < 0f ? 8f : 0f); var c = tile + new Vector2(x, y); if (d >= best || !Free(c)) continue;
+            best = d; at = c;
         }
-        return spots[0];
+        return at;
     }
+    /// Nobody but `on` stands on this sign, and nobody was last seen under it.
+    static bool WayFree(Game g, Camera3D cam, Rectangle r, Unit on) =>
+        !(SignsStay && SeenBoxes(g.Grid, cam).Any(m => Raylib.CheckCollisionRecs(r, m))) &&
+        !AllUnits(g).Any(u => u.Alive && Vision.Shows(u) && MarkerAt(g.Grid, u, cam) is var o && (u != on && Raylib.CheckCollisionRecs(r, FootOf(o)) || (u != on || SignsStay) && !u.Downed && Raylib.CheckCollisionRecs(r, Face(o))));
 
     /// The edge hostiles were just said to come over: chevrons that point in, beside the board, where no ground says anything about itself.
     static void DrawWhence(Game g)
@@ -283,15 +293,18 @@ public static partial class View3D
             var on = AllUnits(g).Find(u => u.Alive && u.X == x && u.Y == y && Vision.Shows(u));
             var c = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y) + 0.05f), cam); bool up = to > Floor;
             string n = to == 0 ? "G" : to == Atlas.Top ? "RF" : $"{to}"; float w = Cfg.Measure(n, 13, 1f).X, wide = w + 21f, h = 17f;
-            if (on != null) c = Beside(g, cam, on, wide, h);
-            var ink = Pal.Mix(Pal.Friend, Pal.Txt, 0.65f); var r = new Rectangle(MathF.Round(c.X - wide / 2), MathF.Round(c.Y - h / 2), wide, h);
+            var tile = c; bool aside = on != null || SignsStay && !WayFree(g, cam, new Rectangle(c.X - wide / 2, c.Y - h / 2, wide, h), null);       // under the plate of a neighbour as well
+            if (aside) c = Beside(g, cam, on, c, wide, h);
+            var ink = Pal.Mix(Pal.Friend, Pal.Txt, 0.65f);
+            if (aside && Vector2.Distance(c, tile) > wide * 0.5f + PixelsPerUnit(cam) * 0.5f + 8f) { Raylib.DrawLineEx(c, tile, 4f, Fade(Pal.Bg, 0.7f)); Raylib.DrawLineEx(c, tile, 1.6f, Fade(ink, 0.9f)); }
+            var r = new Rectangle(MathF.Round(c.X - wide / 2), MathF.Round(c.Y - h / 2), wide, h);
             Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 225)); Raylib.DrawRectangleLinesEx(r, 1f, Fade(ink, 0.75f));
             float ax = r.X + 9f, ay = r.Y + h / 2, d = up ? 1f : -1f;
             if (up) Raylib.DrawTriangle(new(ax, ay - 4.5f), new(ax - 5f, ay + 3.5f), new(ax + 5f, ay + 3.5f), ink);
             else Raylib.DrawTriangle(new(ax, ay + 4.5f), new(ax + 5f, ay - 3.5f), new(ax - 5f, ay - 3.5f), ink);
             Cfg.Text(n, new Vector2(r.X + 16f, r.Y + 2f), 13, 1f, ink);
-            if (on != null) _signs.Add(r);
-            if (WireAt(g, x, y, up)) WireSign(new Vector2(c.X, r.Y + h + 2f));
+            if (aside) _signs.Add(r); else _ways.Add(r);
+            if (WireAt(g, x, y, up)) WireSign(g, cam, r, aside && EdgeTidy ? MathF.Sign(c.X - tile.X) : 0);
         }
         if (s.Upper != null) { Mark(s.Low.x, s.Low.y, Floor + 1); foreach (var l in s.Ladders) Mark(l.x, l.y, Floor + 1); }
         if (Floor > 0) foreach (var d in s.Doors) Mark(d.x, d.y, Floor - 1);
@@ -373,21 +386,35 @@ public static partial class View3D
                 for (float y = yb + 3; y < ya; y += 5f) Raylib.DrawLineEx(new Vector2(x - 2.5f, y), new Vector2(x + 2.5f, y), 1f, c);
             }
         }
+        // who is where, the back of the building higher in the row; those who would lie on each other step aside
+        Vector2 Pip(float wx, float wy, int f) { var q = SectionRow(f); return new(Util.Clamp(U(wx, wy), x0 - 6f, x1 + 6f), q.Y + q.Height * 0.5f - 1f - Deep(wx, wy) * 7f); }
+        var who = AllUnits(g).Where(u => u.Alive && Vision.Shows(u)).OrderBy(u => u == g.Selected ? 1 : 0).ToList();
+        var pips = who.Select(u => Pip(u.WX + 0.5f, u.Y + 0.5f, gr.FloorAt(u.X))).ToArray(); if (PipsApart) SpreadPips(pips, who.Select(u => (gr.FloorAt(u.X), u.Team != Team.Player)).ToArray(), x0 - 6f, x1 + 6f);
+        Pips.Clear(); for (int i = 0; i < who.Count; i++) Pips.Add((who[i], pips[i]));
         DrawSectionWires(g, floors, U, Base);
+        // what is said of a whole floor stands in the middle of its row, or as near to it as nobody stands
+        var goals = Beacons(g).Select(b => (at: Pip(b.At.X, b.At.Y, gr.FloorAt(b.X)), r: b.Minor ? 4f : 7.5f)).ToList(); FloorWords.Clear();
+        void Of(string word, int f, Color ink)
+        {
+            var q = SectionRow(f); float w = Cfg.Measure(word, 12, 1f).X + 8f, lo = q.X + 30f, hi = q.X + q.Width - 4f - w, mx = Util.Clamp(xm - w * 0.5f, lo, hi), at = mx, least = float.MaxValue;
+            Rectangle Box(float x) => new(x, q.Y + 2, w, 14);
+            float Cost(float x) => Pips.Count(p => Raylib.CheckCollisionCircleRec(p.at, 5f, Box(x))) * 100f + goals.Count(p => Raylib.CheckCollisionCircleRec(p.at, p.r, Box(x))) * 100f + MathF.Abs(x - mx);
+            if (PipsApart) for (float d = 0f; d < q.Width; d += 2f) for (int k = -1; k <= 1; k += 2) { float x = mx + k * d; if (x >= lo && x <= hi && Cost(x) is float c && c < least) { least = c; at = x; } }
+            FloorWords.Add(Box(at)); Raylib.DrawRectangleRec(Box(at), Fade(Pal.Bg, 0.94f)); Cfg.Text(word, new Vector2(at + 4, q.Y + 3), 12, 1f, ink);
+        }
         // a floor the squad hears somebody on (src/Game.LastLook.cs): the whole floor, never where on it
         foreach (int f in g.HeardOn)
         {
             var q = SectionRow(f); float t = 0.55f + 0.45f * MathF.Sin((float)Renderer.NowPublic * 3f);
             Raylib.DrawRectangleRec(new Rectangle(q.X + 30, q.Y + 1, q.Width - 34, q.Height - 5), Fade(Pal.Suspect, 0.10f + 0.10f * t));
-            float hw = Cfg.Measure("HEARD", 12, 1f).X; Raylib.DrawRectangleRec(new Rectangle(xm - hw * 0.5f - 4, q.Y + 2, hw + 8, 14), Fade(Pal.Bg, 0.92f));
-            Cfg.Text("HEARD", new Vector2(xm - Cfg.Measure("HEARD", 12, 1f).X * 0.5f, q.Y + 3), 12, 1f, Fade(Pal.Suspect, 0.6f + 0.4f * t));
+            Of("HEARD", f, Fade(Pal.Suspect, 0.6f + 0.4f * t));
         }
         // and one they were just said to come onto: again the floor, not the stair
         foreach (int f in g.WhenceFloors)
         {
-            var q = SectionRow(f); float t = 0.55f + 0.45f * MathF.Sin((float)Renderer.NowPublic * 4f), w = Cfg.Measure("INBOUND", 12, 1f).X;
+            var q = SectionRow(f); float t = 0.55f + 0.45f * MathF.Sin((float)Renderer.NowPublic * 4f);
             Raylib.DrawRectangleRec(new Rectangle(q.X + 30, q.Y + 1, q.Width - 34, q.Height - 5), Fade(Pal.Foe, 0.10f + 0.10f * t));
-            Raylib.DrawRectangleRec(new Rectangle(xm - w * 0.5f - 4, q.Y + 2, w + 8, 14), Fade(Pal.Bg, 0.94f)); Cfg.Text("INBOUND", new Vector2(xm - w * 0.5f, q.Y + 3), 12, 1f, Pal.Foe);
+            Of("INBOUND", f, Pal.Foe);
         }
         // shells on the way: under whom, on the floor where they come down
         foreach (var s in g.Strikes)
@@ -396,8 +423,7 @@ public static partial class View3D
             Raylib.DrawRectangleRec(new Rectangle(x - reach, q.Y + 1, reach * 2, q.Height - 5), Fade(Pal.Foe, 0.22f + 0.20f * t));
             var tag = new Rectangle(Util.Clamp(x - w * 0.5f, q.X + 30, q.X + q.Width - 4 - w), q.Y + q.Height - 18, w, 14); Raylib.DrawRectangleRec(tag, Fade(Pal.Bg, 0.94f)); Cfg.Text("STRIKE", new Vector2(tag.X + 4, tag.Y + 1), 12, 1f, Pal.Foe);
         }
-        // what the mission wants, then who is where; the back of the building is higher in the row
-        Vector2 Pip(float wx, float wy, int f) { var q = SectionRow(f); return new(Util.Clamp(U(wx, wy), x0 - 6f, x1 + 6f), q.Y + q.Height * 0.5f - 1f - Deep(wx, wy) * 7f); }
+        // what the mission wants, then who is where
         foreach (var b in Beacons(g))
         {
             var c = Pip(b.At.X, b.At.Y, gr.FloorAt(b.X)); float t = 0.6f + 0.4f * MathF.Sin((float)Renderer.NowPublic * 3f);
@@ -410,12 +436,34 @@ public static partial class View3D
             Raylib.DrawPolyLinesEx(Pip(Atlas.X(m.X) + 0.5f, m.Y + 0.5f, gr.FloorAt(m.X)), 4, 5f, 0f, 1.5f, Pal.Mix(m.Alert == AlertLevel.Alert ? Pal.Foe : DormantInk, Pal.TxtDim, 0.35f));
         }
         foreach (var m in Suspicions(g)) { var c = Pip(Atlas.X(m.X) + 0.5f, m.Y + 0.5f, gr.FloorAt(m.X)); Cfg.Text("?", new Vector2(c.X - 3f, c.Y - 8f), 14, 1f, Pal.Suspect); }
-        foreach (var u in AllUnits(g).Where(u => u.Alive && Vision.Shows(u)).OrderBy(u => u == g.Selected ? 1 : 0))
+        foreach (var (u, c) in Pips)
         {
-            var c = Pip(u.WX + 0.5f, u.Y + 0.5f, gr.FloorAt(u.X)); bool foe = u.Team != Team.Player;
+            bool foe = u.Team != Team.Player;
             var ink = foe ? MarkInk(MarkOf(u, null)) : u.IsVip ? Pal.VipGold : Pal.Friend;
             if (foe) { Raylib.DrawPoly(c, 4, 6f, 0f, Pal.Bg); Raylib.DrawPoly(c, 4, 4.8f, 0f, ink); }
             else { Raylib.DrawCircleV(c, 4.8f, Pal.Bg); Raylib.DrawCircleV(c, 3.6f, u.Downed ? Pal.TxtDim : ink); if (u == g.Selected) Raylib.DrawRing(c, 5.4f, 7f, 0, 360, 24, Pal.Accent); }
+        }
+    }
+
+    /// Harness read: where the section has everybody.
+    static readonly List<(Unit u, Vector2 at)> Pips = new();
+    static readonly List<Rectangle> FloorWords = new();
+    public static bool PipsApart = true;          // off only for the self-test
+    /// Two marks of one floor keep clear of each other, sideways: a hostile among ours was under our dots and the section showed nobody.
+    static void SpreadPips(Vector2[] p, (int floor, bool foe)[] of, float lo, float hi)
+    {
+        for (int round = 0; round < 24; round++)
+        {
+            bool moved = false;
+            for (int i = 0; i < p.Length; i++) for (int k = i + 1; k < p.Length; k++)
+            {
+                if (of[i].floor != of[k].floor) continue;
+                float need = of[i].foe || of[k].foe ? 9.5f : 6.5f, dy = MathF.Abs(p[i].Y - p[k].Y); if (dy >= need) continue;
+                float wide = MathF.Sqrt(need * need - dy * dy), dx = p[k].X - p[i].X; if (MathF.Abs(dx) >= wide - 0.05f) continue;
+                float s = dx < 0f || dx == 0f && of[i].foe ? -1f : 1f, by = (wide - MathF.Abs(dx)) * 0.5f;
+                p[i].X = Util.Clamp(p[i].X - s * by, lo, hi); p[k].X = Util.Clamp(p[k].X + s * by, lo, hi); moved = true;
+            }
+            if (!moved) break;
         }
     }
 }

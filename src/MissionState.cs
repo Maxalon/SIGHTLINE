@@ -35,6 +35,7 @@ public static class MissionState
             "PendingAct ActsOpen _actDials UnlockedHeat PendingHeat _metaLoaded _metaLossStreak FirstTimeProfile BarracksSalvage WarRoom _endlessBest _dailyBest SkirmishObjective SkirmishHeat SkirmishFaction "
             + "DraftPool DraftBoonOffer DraftPicked DraftSelectedBoon DraftSelectedContract DraftedSquad DraftBoon DraftContract DraftSalvage DraftRecommended DraftRecommendedBoon "
             + "CodexCats CodexTab CodexScroll _codexPrior _codexFromPause AudClock _audQ AudFlash AudLast _audPrior _audFromPause _audVolDrag _audMusicDrag _audPriorIntensity _audWarm _audHoldFlash _audVolTouched AudScroll"),
+        (typeof(Run), "a copy of Game.DeathsByClass for the run's own save; the snapshot has the original", "KilledBy"),
         (typeof(Game), "barracks only; OpenBarracks builds it",
             "_shopDone _reportOpen _reportShut ArmoryMode ArmorySoldier _shopOfferCache _shopSlots _shopReroll _activeEvent _eventNode"),
         (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed AbandonArmed _callArmed _briefAgain _paused _volDrag EditingTag TagBuffer TagTarget LastRefusal _heldFire _stance _cardPress KbCursor _showAllLocal ThreatPref Arming Hand _noShotUntil _stood _gone _fellSeen _goneUntil _stoodTurn _gonePicks _drawnAt _goneFrom _didAt _heldBack _aimedAt _awayFromStance _told _cardsUp _cardsSince _promo _promoSince _promoGoOn"),
@@ -44,7 +45,7 @@ public static class MissionState
         (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs, Game.KillTelemetry.cs), and what the waiting bot has met", "_kt _ktBack _ktTurns _idTurns _idCan _idHead _ktHid _ktOpen _ktBacks _ktOwn _ktFoe _ktAimed _ktReact _ktN _ktHit _ktCrit _ktLine _ktAfter _ktAmb _ktTurn _ktMen _ktBoss _wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
-            "_firedAt _pick _pickKey Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome _pullWhy"),
+            "_drip _dripLine _firedAt _pick _pickKey Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome _pullWhy"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
             "_reckonedOn _reckonedAW _moveCost _cameFrom _wireCost _wireFrom _roundCost _path _threat ThreatMs ThreatRebuilds _threatSig _threatClock _clumpKey _clumpWord _lastSig _falling HoverX HoverY _hoverValid HoverOdds HoverLines ShowOdds _barrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
@@ -78,7 +79,7 @@ public static class MissionState
             + "SupportOn ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HarnessDiscovery BotFogHonest SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit FailForward Relief WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
         (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
         (typeof(Game), "probe or test bookkeeping",
-            "KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
+            "OneDrip KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
         (typeof(Game), "table",
             "Around TargetVerbs ForcedVerbs BotFeed Plan PlanLine ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutLessons TrainLessons FieldTips LaterInTheFinale PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "

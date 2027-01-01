@@ -40,6 +40,8 @@ public static partial class View3D
         public bool Sign;                       // two lines at a place: off the feet of the markers too, wherever there is room
         public Color Ink; public bool Thread;   // away from its marker: a line in this colour leads back to it
         public Vector2? Point;                  // or from the place on the board it is about
+        public int PlaceX, PlaceY;              // a sign: the tile it names
+        public Action Bare;                     // a sign with no room: what is left of it
     }
 
     static readonly List<Asked> _asked = new();
@@ -140,15 +142,40 @@ public static partial class View3D
     const float WordFloor = Cfg.ScreenH - 30f;        // under it is the line of keys
 
     /// Two signs about two places do not touch: they would read as one.
-    static bool Apart(Rectangle r, Asked a) => a.Rank != Say.Flag || !_placed.Exists(o => Raylib.CheckCollisionRecs(Grown(o, SignsApart), r));
+    static bool Apart(Rectangle r, Asked a) => a.Rank != Say.Flag && !(SignsStay && a.Rank == Say.Memory) || !_placed.Exists(o => Raylib.CheckCollisionRecs(Grown(o, SignsApart), r));
     const float SignsApart = 12f; static readonly List<Rectangle> _placed = new();
     static Dictionary<(Unit, string), int> _spots = new(), _spotsNow = new();
+    /// Where a word stood in the frame before, from the plate of its unit, and since when that is its best place. While its place is free it stays there
+    /// for a moment, though a better one has opened: in a crowd it went from one side to the other and back from frame to frame.
+    public static bool WordsStay = true;          // off only for the self-test
+    const double WordWaits = 0.6; const float WordStep = 8f;
+    static Dictionary<(Unit, string), (Vector2 off, bool thread, double since, float wide)> _wordAt = new(), _wordNow = new();
     static bool Home(Asked a)
     {
+        int own = a.Who == null || a.Rank == Say.Flag ? -1 : _bodies.FindIndex(b => b.who == a.Who); if (!WordsStay || own < 0) return Seek(a);
+        var from = new Vector2(_bodies[own].r.X + _bodies[own].r.Width * 0.5f, _bodies[own].r.Y + _bodies[own].r.Height * 0.5f); var key = (a.Who, a.Word ?? a.Rank.ToString()); double now = Renderer.NowPublic;
+        bool held = _wordAt.TryGetValue(key, out var had) && Gliding && !_cut; if (held && had.thread) had.off *= _bodies[own].r.Width / had.wide;        // the picture is zoomed: on its thread it goes along
+        _near = held ? from + had.off : null; bool found = Seek(a); _near = null; if (a.Stacked) return found;
+        Vector2 off = new Vector2(a.At.X, a.At.Y) - from;
+        // from one place on a thread to the next is no gain at all
+        if (held && (!found || Vector2.Distance(off, had.off) > WordStep) && now >= had.since && (now - had.since < WordWaits || found && a.Thread && had.thread))
+        {
+            var r = new Rectangle(MathF.Round(from.X + had.off.X), MathF.Round(from.Y + had.off.Y), a.Size.X, a.Size.Y);
+            if (r.X >= 4f && r.X + r.Width <= Cfg.ScreenW - 4f && OnBoard(r) && Clear(r, _said) && Apart(r, a) && OffBodies(r, had.thread ? null : a.Who) && (Reads(r, a) || had.thread && !ThreadCrosses(a.Who, r)))
+            {
+                a.At = r; _threaded.Remove(a); a.Thread = had.thread && !Reads(r, a); if (a.Thread) _threaded.Add(a); _wordNow[key] = (had.off, had.thread, had.since, _bodies[own].r.Width); return true;
+            }
+        }
+        if (found) _wordNow[key] = (off, a.Thread, now, _bodies[own].r.Width); return found;
+    }
+    static Vector2? _near;                        // where the word that is being placed stood
+    static bool Seek(Asked a)
+    {
         Rectangle Box(Vector2 p) => new(MathF.Round(Util.Clamp(p.X, 4f, Cfg.ScreenW - a.Size.X - 4f)), MathF.Round(p.Y), a.Size.X, a.Size.Y);
+        if (a.Rank == Say.Flag && SignsStay) return HomeSign(a);
         if ((a.Rank == Say.Odds || a.Sign) && Beside(a)) return true;
-        // the place it had in the frame before comes first: a turning picture must not throw a tag from shoulder to shoulder
-        int kept = a.Who != null && a.Word != null && _spots.TryGetValue((a.Who, a.Word), out int had) && had < a.Spots.Length ? had : -1;
+        // the place it had in the frame before comes first (Home has seen to that, or this line does): a turning picture must not throw a tag from shoulder to shoulder
+        int kept = !WordsStay && a.Who != null && a.Word != null && _spots.TryGetValue((a.Who, a.Word), out int had) && had < a.Spots.Length ? had : -1;
         for (int i = kept < 0 ? 0 : -1; i < a.Spots.Length; i++)
         {
             int k = i < 0 ? kept : i; var r = Box(a.Spots[k]); if (!OnBoard(r) || !Clear(r, _said) || !Apart(r, a) || !OffBodies(r, a.Who) || !Reads(r, a)) continue;
@@ -169,6 +196,47 @@ public static partial class View3D
         a.At = q; a.Thread = !Reads(q, a); return true;
     }
 
+    /// A sign stands by the place it is about: over it, a little aside on its mast, or just under it. Where nothing of that is free it is not
+    /// said for the moment, and only the mark on the place is left: sent on to the next free spot it stood floors lower among those
+    /// who fight there, and its mast ran through the target that was being aimed at.
+    /// It stays where it stood in the frame before for as long as that is free, and goes back to a better place only when that has been free for a while.
+    public static bool SignsStay = true;          // off only for the self-test
+    const float SignReach = 96f; const double SignWaits = 0.7;
+    static Dictionary<(string, int, int), (Vector2 off, double since)> _signAt = new(), _signNow = new();
+    static bool HomeSign(Asked a)
+    {
+        float w = a.Size.X, h = a.Size.Y; var home = a.Spots[0]; bool edge = a.Point == null; var p = a.Point ?? default;
+        Rectangle Box(Vector2 at) => new(MathF.Round(Util.Clamp(at.X, 4f, Cfg.ScreenW - w - 4f)), MathF.Round(at.Y), w, h);
+        bool Free(Rectangle r) => OnBoard(r) && Clear(r, _said) && Apart(r, a) && OffBodies(Grown(r, 8f), null) && !_tokens.Exists(t => (t.foot || t.who.Downed) && Raylib.CheckCollisionRecs(r, t.r)) && !_marks.Exists(m => Raylib.CheckCollisionRecs(r, m.r) && m.at != (a.PlaceX, a.PlaceY));
+        float best = float.MaxValue; Rectangle at = default;
+        void Try(Vector2 v, float cost) { if (cost < best && Box(v) is var r && Free(r)) (best, at) = (cost, r); }
+        float[] aside = edge ? new[] { 0f } : new[] { 0f, 0.25f, -0.25f, 0.5f - 8f / w, -0.5f + 8f / w };
+        for (int k = 0; k < 400 && k * 3f < best; k++)
+        {
+            float d = k * 3f; if (edge && d > SignReach) break;
+            foreach (float s in aside)
+            {
+                float x = home.X + s * w, c = d + MathF.Abs(s) * w * 0.6f;
+                Try(new(x, home.Y - d), c);
+                if (edge) Try(new(x, home.Y + d), c + 1f);
+                else if (home.Y + d + h <= p.Y - 4f) Try(new(x, home.Y + d), c + 1f);          // the top bar is where it would stand
+                if (!edge && d <= SignReach) Try(new(x, p.Y + 12f + d), c + 40f);
+            }
+        }
+        var key = (a.Once, a.PlaceX, a.PlaceY); double now = Renderer.NowPublic;
+        if (Gliding && !_cut && _signAt.TryGetValue(key, out var had))
+        {
+            var was = Box(home + had.off); bool good = Free(was); float off = Vector2.Distance(had.off, best < float.MaxValue ? new Vector2(at.X, at.Y) - home : had.off);
+            if (good && off > 2f && now - had.since < SignWaits) { a.At = was; _signNow[key] = had; return true; }
+            if (best == float.MaxValue) { _signNow[key] = (had.off, now); return false; }
+            _signNow[key] = (new Vector2(at.X, at.Y) - home, now); a.At = at; return true;
+        }
+        if (best == float.MaxValue) return false;
+        _signNow[key] = (new Vector2(at.X, at.Y) - home, now); a.At = at; return true;
+    }
+    /// Where somebody was seen last, on the picture: a sign over such a mark took its SEEN for its own.
+    static readonly List<(Rectangle r, (int, int) at)> _marks = new();
+
     /// The place nearest to where it belongs that covers no word and no marker. Bases, brackets and a thread across somebody
     /// else's marker are to be avoided too, but not at any price.
     static bool Beside(Asked a)
@@ -185,6 +253,7 @@ public static partial class View3D
             if (!reads) { if (ThreadLength(plate, r) < 8f) return; cost += 40f; }
             foreach (var b in _bases) if (Raylib.CheckCollisionRecs(r, b)) cost += 14f;
             if (a.Point != null && Raylib.CheckCollisionRecs(r, Grown(plate, 12f))) cost += 30f;           // the tile it is about
+            if (thread && _near is { } by) cost += MathF.Min(30f, 0.2f * Vector2.Distance(by, new Vector2(r.X, r.Y)));
             if (thread)
                 for (int k = 1; k < 8; k++)
                 { var q = Vector2.Lerp(new(Util.Clamp(c.X, r.X, r.X + r.Width), Util.Clamp(c.Y, r.Y, r.Y + r.Height)), c, k / 8f); foreach (var (who, b) in _bodies) if ((a.Who == null || who != a.Who) && Raylib.CheckCollisionPointRec(q, b)) cost += 12f; }
@@ -222,6 +291,9 @@ public static partial class View3D
     static readonly List<(Unit who, Rectangle at, string word, bool thread)> Placed = new();
     /// Harness read: every sign of the last frame about a place.
     static readonly List<Rectangle> Flagged = new();
+    /// Harness read: the signs that found no room.
+    static int Bared;
+    static readonly List<Rectangle> _cuts = new();         // everything that is written: a mast passes behind it
     static bool Led(Unit own, Rectangle r) => _bodies.FindIndex(b => b.who == own) is >= 0 and var i && ThreadLength(_bodies[i].r, r) >= 4f;
     /// Does the line from this box to its owner run over somebody else's plate or health bar?
     static bool ThreadCrosses(Unit own, Rectangle r)
@@ -251,6 +323,7 @@ public static partial class View3D
     static void DrawWords(Game g, Camera3D cam)
     {
         (_spots, _spotsNow) = (_spotsNow, _spots); _spotsNow.Clear(); if (!Gliding || _cut) _spots.Clear();
+        (_wordAt, _wordNow) = (_wordNow, _wordAt); _wordNow.Clear(); (_signAt, _signNow) = (_signNow, _signAt); _signNow.Clear(); _cuts.Clear(); var bare = new List<Asked>();
         _said.Clear(); _loud.Clear(); _bodies.Clear(); _bases.Clear(); _tokens.Clear(); _threaded.Clear(); _placed.Clear();
         if (TopFloor > 0) _said.Add(FloorChip);
         _said.AddRange(_signs); _signs.Clear();
@@ -288,10 +361,10 @@ public static partial class View3D
         var worn = new Dictionary<Unit, int>(); var once = new HashSet<string>();
         for (; i < order.Count; i++)
         {
-            var a = order[i];
+            var a = order[i]; if (a.Rank >= Say.Flag && _ways.Count > 0) { if (SignsStay) _said.AddRange(_ways); _ways.Clear(); }
             if (a.Tag && !Pointed(a.Who) && worn.GetValueOrDefault(a.Who) >= TagsWorn) continue;
             if (a.Rank == Say.Floor && !Pointed(a.Who) && once.Contains(a.Once)) continue;       // ROOF is said of one of them: the others wear the same arrow, and say it under the pointer
-            if (!Home(a)) continue;
+            if (!Home(a)) { if (a.Bare != null) bare.Add(a); continue; }
             if (a.Tag) worn[a.Who] = worn.GetValueOrDefault(a.Who) + 1;
             if (a.Once != null) once.Add(a.Once);
             _said.Add(a.At); if (a.Rank == Say.Flag) _placed.Add(a.At); a.Quiet = !Clear(a.At, _loud); shown.Add(a);
@@ -307,7 +380,10 @@ public static partial class View3D
         foreach (var a in shown) if (a.Who != null && !a.Quiet) Placed.Add((a.Who, a.At, a.Word ?? a.Rank.ToString(), a.Thread && (a.Stacked || Led(a.Who, a.At))));
         foreach (var t in g.Fx.Texts) if (t.Told == Told.Said && t.Count == 1 && t.Who is { Alive: true }) Placed.Add((t.Who, FloatBox(t), t.Text, t.Astray && Led(t.Who, FloatBox(t))));
         foreach (var a in shown) if (a.Thread && !a.Quiet && !(a.Stacked && _threaded.Exists(o => o.Who == a.Who && !o.Stacked && !o.Quiet))) DrawThread(a);
+        if (SignsStay) { foreach (var a in shown) if (!a.Quiet) _cuts.Add(a.At); foreach (var t in g.Fx.Texts) if (t.Told == Told.Said) _cuts.Add(FloatBox(t)); }
+        foreach (var a in bare) a.Bare();
         foreach (var a in shown) a.Draw(a.At, a.Quiet);
+        Bared = bare.Count; _marks.Clear(); _ways.Clear();
         foreach (var t in g.Fx.Texts) if (t.Told == Told.Said) DrawFloat(t);
         _more?.Invoke();
         _liftOn = null;             // not before: a word is drawn where it was placed, and that is over raised ground

@@ -1527,9 +1527,8 @@ public partial class Game
         if (!NoPersist) { Mission.ForcedLayout = -1; Util.Reseed(0); }
         // W11: per-RUN teaching state — the honest-loss tally and the NEW CONTACT memory reset at
         // every mode entry (this is the one choke-point all of StartMission / BeginEndless /
-        // BeginSkirmish / BeginDaily / ContinueRun pass through). Note a CONTINUEd run restarts
-        // both: the save doesn't carry them (Run.cs / the save format are outside this seam), so
-        // a resumed run re-IDs contacts and tallies causes from the resume point onward.
+        // BeginSkirmish / BeginDaily / ContinueRun pass through). A CONTINUEd run re-IDs its contacts;
+        // ContinueRun puts the tally back from the save.
         DeathsByClass.Clear();
         _seenArchetypes.Clear();
         // FUL-11 review hardening: SetupMission already re-arms this per mission, but clearing
@@ -1876,7 +1875,7 @@ public partial class Game
         Faction missionFac = Mode == GameMode.Skirmish ? ModeFaction : (_run.CurrentNode?.Faction ?? Faction.None);
         Combat.BeginMission(_run.ActiveBoons, missionFac, _run.PrepFaction);
         int support = _run.Support; _run.Support = NoSupport;      // the same: one mission, and owed to a CONTINUE
-        View3D.Scout = support == Scouted; Upgrades.Spare = support == SpareLoads ? 1 : 0;
+        View3D.Scout = support == Scouted && !_resuming; Upgrades.Spare = support == SpareLoads ? 1 : 0;       // a mission that is taken up again has its marks in the snapshot: a second flight told where everybody stands now
         Faction boughtPrep = _run.PrepFaction;   // still owed to a CONTINUE of this mission (saved below)
         _run.PrepFaction = Faction.None;   // counter-prep is one mission only — consume it
         Stats.ClearLog();   // fresh combat-log ledger each mission
@@ -2363,7 +2362,7 @@ public partial class Game
         {
             CommitPendingSalvage();
             _run.PrepFaction = boughtPrep; _run.Support = support;
-            SaveGame.Save(_run);
+            SaveRun();
             _run.PrepFaction = Faction.None; _run.Support = NoSupport;
             Util.Reseed(0);   // the board is built: the fight rolls on an unseeded stream
         }
@@ -2456,6 +2455,9 @@ public partial class Game
                                           && Util.ChebyDist(g.X, g.Y, Hvt.X, Hvt.Y) <= Combat.HvtGuardRange);
     }
 
+    /// The run's own save, with who killed its dead so far.
+    void SaveRun() { _run.KilledBy = new(DeathsByClass); SaveGame.Save(_run); }
+
     /// Resume a saved campaign from the intro: back in the barracks if the last mission was won,
     /// otherwise at the start of the current mission. Returns false if there is no readable save.
     public bool ContinueRun()
@@ -2464,7 +2466,7 @@ public partial class Game
         if (run == null || run.Squad == null || run.Squad.Count == 0) return false;
         ResetModeState();     // W1 mode-seam: a resumed campaign inherits nothing from a prior mode
         EnsureMetaLoaded();   // so a resumed run that gets WON can still unlock the next Heat
-        _run = run;
+        _run = run; foreach (var k in run.KilledBy) DeathsByClass[k.Key] = k.Value;       // as of the save; a mission's own snapshot, below, lays its later count over it
         SelectAct(_run.Act);                 // its heat ladder is the one a win raises
         _run.LossStreak = _metaLossStreak;   // adaptive assist carries across a resumed run
         RefreshMetaWidths();                 // P18: a resumed run keeps the widths its profile owns
@@ -2793,7 +2795,7 @@ public partial class Game
             if (!NoPersist && Mode == GameMode.Campaign)
             {
                 _run.AtBarracks = true;
-                SaveGame.Save(_run);
+                SaveRun();
             }
             Audio.Play(failed == null ? "win" : "lose");
         }
@@ -3922,12 +3924,22 @@ public partial class Game
 
     /// HP lost to anything but a shot gets its line in the log too: by whom or what, and how much. What nobody saw gets none.
     /// `shown`: asked before the hit, a dead hostile is not on the picture any more.
-    public void LogHurt(Unit u, bool shown, string by, int dmg)
+    public void LogHurt(Unit u, bool shown, string by, int dmg, bool drips = false)
     {
         if (!shown || dmg <= 0) return;
         string oc = !u.Alive ? "KILL" : u.Downed ? "DOWN" : "HIT";
+        if (drips && OneDrip)
+        {
+            if (_dripLine.u == u && _dripLine.turn == _turnCount && Stats.CombatLog.Count > 0 && Stats.CombatLog[^1].Text == _dripLine.line) { Stats.CombatLog.RemoveAt(Stats.CombatLog.Count - 1); dmg += _dripLine.sum; }
+            _dripLine = (u, _turnCount, dmg, $"{by} > {u.Name}  {oc} {dmg}");
+        }
         Stats.Log(_turnCount, (int)(u.Team == Team.Player ? Team.Enemy : Team.Player), $"{by} > {u.Name}  {oc} {dmg}", oc);
     }
+
+    /// Bleeding costs HP with every step: one number and one line of the log for one walk. Each step for itself it was a heap of seven "-1 BLEED" over
+    /// somebody who runs, and nothing else left in the log.
+    public static bool OneDrip = true;        // off only for the self-test
+    (Unit u, int turn, int sum, FloatText t) _drip; (Unit u, int turn, int sum, string line) _dripLine;
 
     /// Source-less damage (status DoT / hazards): apply, splash FX, kill or note hurt.
     public void EnvDamage(Unit u, int dmg, string label, Color col)
@@ -3945,9 +3957,12 @@ public partial class Game
         u.Hp -= dmg; if (u.Team == Team.Player && label is "BURN" or "BLEED") _ailLost[u] = _ailLost.GetValueOrDefault(u) + dmg;      // what the march says of it (Game.March.cs)
         u.Flash = 1f;
         Fx.Burst(u.Pos, col, 8, 130f, 0.4f, 3f, true);
-        Fx.PopText(u.Pos + new Vector2(0, -26), $"-{dmg} {label}", col, 20f, outcome: true);
+        bool runs = OneDrip && label == "BLEED" && _drip.u == u && _drip.turn == _turnCount && _drip.t is { } said && Fx.Texts.Contains(said);      // a step further on the same walk: the number goes on
+        int sum = dmg + (runs ? _drip.sum : 0); if (runs) Fx.Texts.Remove(_drip.t);
+        int words = Fx.Texts.Count; Fx.PopText(u.Pos + new Vector2(0, -26), $"-{sum} {label}", col, 20f, outcome: true);
+        if (label == "BLEED") _drip = (u, _turnCount, sum, Fx.Texts.Count > words ? Fx.Texts[^1] : null);
         bool fell = u.Hp <= 0; if (fell) { u.Hp = 0; KillUnit(u); }
-        if (label != "LIVE WIRE") LogHurt(u, shown, label switch { "BURN" => "FIRE", "BLEED" => "BLEEDING", _ => label }, dmg);      // the wire has its own line
+        if (label != "LIVE WIRE") LogHurt(u, shown, label switch { "BURN" => "FIRE", "BLEED" => "BLEEDING", _ => label }, dmg, label == "BLEED");      // the wire has its own line
         if (!fell)
         {
             MarkPlayerHurt(u);

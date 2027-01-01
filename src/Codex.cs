@@ -134,6 +134,9 @@ public static class Codex
         return "";
     }
 
+    /// Harness read: what a NEW CONTACT banner says under its name, of every kind.
+    public static System.Collections.Generic.IEnumerable<string> Blurbs() { foreach (var b in Bestiary) if (BlurbClause(b.Cls) is { Length: > 0 } c) yield return b.Cls == "ELITE" ? c : $"{b.Cls} — {c}"; }
+
     /// The blurb's FIRST clause (up to the first '.' or ';') — the terse in-fight ID line.
     public static string BlurbClause(string cls)
     {

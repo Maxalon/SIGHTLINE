@@ -1383,3 +1383,9 @@ photographed.
 - **A click where a hostile stood** is also held back once where its marker was before it ran off in sight, and, however late in the turn, when the walk onto the tile it left takes both actions.
 - **The road on the last screen** draws a lost mission red with LOST over it (`Run.LostAt`; a save from before knows of none).
 - **Less on top of each other:** the word of a soldier who is down keeps off those who stand round them, a card keeps off the line under the top bar, a floor of a tower is named at one marker only.
+- **Signs stay with their place:** the sign of an objective stands over it, a little aside or just under it, and where there is no room only its mast is left. The mast passes behind whatever is written. Words in a crowd keep their side for a moment before they change it.
+  The sign of a stair or a ladder, and the LIVE -3 of its wire, step beside whoever stands there. On the section of a tower everybody has a place of their own. A banner breaks a long line and stays between the roster and the section (`src/View3D.SignsSelfTest.cs`, part of `SIGHTLINE_WORDTEST`).
+- **At the edge of a roof** the stripes and the arrow of a shove lie on the floor beside those who stand there, not over them.
+- **Bleeding on one walk** is one number over the soldier and one line in the log.
+- **CAUSE OF DEATH** is kept in the run's save (`Run.KilledBy`) and survives a CONTINUE. A CONTINUE does not fly the SCOUT FLIGHT again: its marks grow old.
+- **An event that raises the heat** says what the next rung brings.
