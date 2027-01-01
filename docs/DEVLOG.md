@@ -23094,3 +23094,9 @@ The faults of "ACT 2 BY HAND, WITH EVENTS AND SUPPORT". `=0` restores the old wa
 
 **The path search is faster for everybody**: `Grid.CostMap` has a heap instead of a sorted set, can stop at a goal, and a plan keeps the ways it found. The same result on 140,000 maps. MARCHTEST from 5m27 to about 1m10 of CPU with the new legs in it.
 By hand: the climb of M10's start and a march with two on fire. **Left:** 7 of 36 slow turns still say nothing; a relay that is cut takes no click on its model; the wire note was seen on a stage only.
+
+## A RELAY UNDER THE CAGE, AND WHY IT STAYS OUT (2027-01-01)
+
+Act 2 by hand asked for targets on several floors. Tried on RESCUE, missions 5 to 9: a relay two floors under the cage that shocks the guards when it is cut. Numbers, rule and verdict: `docs/TOWER.md` 23.
+By hand it was a real question (mission 9: 26 turns with 2 dead became 20 with none; one run each, no proof). Campaigns at heat 0 went from 87.2% to 85.0% (-2.2 +-1.3, n 600 paired) for a reason nobody found, bots had more quiet turns and did best by cutting it in passing.
+The bar was written first, so it is out. The code is **not merged**: a rule switched off in 18 files costs every later change something. It lies as a patch beside its bars in `docs/measurements/floors81/`.
