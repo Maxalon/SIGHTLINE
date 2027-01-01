@@ -268,6 +268,8 @@ public class HeatModifier
     public int AiTier;           // W6b: AI coordination tier this rung demands (0..2; MAX over active rungs -> Ai.Tier)
     public int Sight;            // tiles further a hostile notices the squad from
     public int Late;             // HP each hostile gains from mission 7 on, on top of Mission.LateHp
+    public int Answer;           // a group shoots back at a kill more often, from mission 5 on (Heat.Answer)
+    public int Cadre;            // specialists more in missions 5 to 8 (src/Mission.Cadre.cs)
     public int Pursuit;          // how many more arrive at a time on the way out of RESCUE and STEAL, and 2 more in all
     public bool FewRecruits;     // a recruit joins after every second mission only
     public bool LastSquad;       // no emergency squad: a wipe ends the run

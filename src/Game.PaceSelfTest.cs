@@ -55,9 +55,11 @@ public partial class Game
                     Run.MaxMissions = 10;
                     int p = Run.Pace(m);
                     if (heat > 0 && (m <= 2 || p <= 2)) continue;   // the m1-2 grace is real-mission keyed
-                    int ten = Seat(10, m, heat), six = Seat(6, p, heat);
+                    int ten = Seat(10, m, heat);
+                    int cadre = Mission.CadreAt(heat, m, false);    // ELITE CADRE's specialist goes by the real mission, and a six-mission run has none (src/Mission.Cadre.cs)
+                    int six = Seat(6, p, heat);
                     pairs++;
-                    if (ten != six) fails.Add($"(B) h{heat} m{m}: a ten-mission run seats {ten}, the six-mission run's m{p} seats {six}");
+                    if (ten != six + cadre) fails.Add($"(B) h{heat} m{m}: a ten-mission run seats {ten}, the six-mission run's m{p} seats {six} and {cadre} of the cadre");
                 }
             detail.Append($"{pairs} bridged cells; ");
             int fin10 = Seat(10, 10, 0), fin6 = Seat(6, 6, 0), mid10 = Seat(10, 6, 0), d4 = Seat(6, 4, 0);
@@ -126,7 +128,7 @@ public partial class Game
         return fails.Count == 0
             ? "PACETEST: PASS (a ten-mission run walks the tuned 1..6 depth curve as 1,2,2,3,3,4,4,5,5,6 and a six-mission "
               + "run maps to itself; every mission of the ten seats exactly the force its paced depth seats on the six, at "
-              + "heat 0 everywhere and at heats 4/8 outside the m1-2 grace; the finale is mission 10 and mission 6 is an "
+              + "heat 0 everywhere and at heats 4/8 outside the m1-2 grace, with ELITE CADRE's one specialist on top in missions 5 to 8; the finale is mission 10 and mission 6 is an "
               + "ordinary fight; a six-mission save is refused and a ten-mission save round-trips; C2: missions 1-2 are "
               + "18x11 and 3-10 sit inside their type's range, deterministically, the seam builds that board with a fresh "
               + "Grid, and with the curve off a staged board is left alone) [" + detail + "]"

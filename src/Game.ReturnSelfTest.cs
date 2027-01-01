@@ -91,6 +91,19 @@ public partial class Game
             Scene(); a.Hp = 1; g.Grid.Barrel[10, 5] = true; g.Selected = man; g.IssueShootBarrel(10, 5); Play(); Is(!a.Alive && Shots() == 0, $"a barrel's kill: {Shots()} shots, dead {!a.Alive}");
             Is(new[] { "else at whoever can", "a barrel you shoot" }.All(Codex.StatusEntries().First(e => e.Title == "RETURN FIRE").Desc.Contains), "the codex does not say whom, or for what");
 
+            // ── what heat adds from mission 5 on (Heat.Answer): a group that has fired answers too, at heat 2 once a turn, at heat 4 two at a time and each once a turn ──
+            (int first, int second, int next, string card, bool line) Keen(int heat, int mission)
+            {
+                Scene(mission); g._run.HeatLevel = heat; var d = Man("GRUNT", 9, 9, Team.Enemy, 6); var e = Man("GRUNT", 9, 1, Team.Enemy, 6); g.DebugPodOrig(1, 1);       // their nerve holds
+                int All() => new[] { a, b, c, d, e }.Sum(u => u.Weapon.Clip - u.Ammo); a.HasFired = b.HasFired = true; man.Hp = man.MaxHp = 900;
+                string said = g.AnswerWord(man, a); Hit(a); int one = All(); Hit(b); int two = All(); g._turnCount++; Hit(c); return (one, two - one, All() - two, said, g.KeenLine != null);
+            }
+            foreach (var (heat, mission, want) in new[] { (0, 8, (0, 0, 0, (string)null, false)), (1, 8, (0, 0, 0, null, false)), (2, 4, (0, 0, 0, null, false)), (4, 4, (0, 0, 0, null, false)), (2, 5, (1, 0, 1, AnswerSays, true)), (3, 9, (1, 0, 1, AnswerSays, true)), (4, 5, (2, 1, 2, TwoSay, true)), (8, 10, (2, 1, 2, TwoSay, true)) })
+                Is(Keen(heat, mission) == want, $"heat {heat}, mission {mission}: answers, the card, the briefing {Keen(heat, mission)}, not {want}");
+            Scene(8); g._run.HeatLevel = 4; foreach (var u in new[] { b, c }) { u.HasFired = true; u.Pinned = 1; } Is(!g.MateAnswers(man, a), "heat 4: a pinned mate is said to answer"); Hit(a); Is(Shots() == 0, "heat 4: a pinned mate answers");
+            Scene(8); g._run.HeatLevel = 4; g.Phase = Phase.EnemyTurn; Hit(a); Is(Shots() == 0, "heat 4: a kill in their own turn is answered");
+            Is(Heat.Mods.Where(m => m.Answer > 0).All(m => Codex.StatusEntries().First(x => x.Title == "RETURN FIRE").Desc.Contains(m.Name)) && Heat.Answer(Heat.Max) == 2, "the codex does not name the rungs that raise it");
+
             // ── THE LAST SLEEPERS ARE COMING (src/Game.Rally.cs): called as one turn begins, there in the next; told what the others know, never where the squad really is ──
             void Call(string name, bool comes, Action set, int mission = 5, Action between = null)
             {
