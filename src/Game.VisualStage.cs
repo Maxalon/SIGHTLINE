@@ -419,7 +419,7 @@ public partial class Game
             case "lastcall": BriefLines = null; SquadConcealed = false; _stageLate = () => { foreach (var e in Enemies.Skip(3)) e.Alive = false; foreach (var e in Enemies) e.Alert = AlertLevel.Unaware; _loud = (squad[0], squad[0].X, squad[0].Y, _turnCount - 1, -1, false); SayRally(); }; break;
             case "scoutold": Vision.Reset(Grid); Vision.Stamp = Turn; View3D.Scout = true; View3D.TrackSightings(Enemies); _turnCount += 3; BriefLines = null; _stageLate = () => { View3D.Zoom = 1f; }; break;      // a scout flight three turns ago
             case "tags":       // the words on the board beside a marker
-                squad[0].OnOverwatch = true; squad[1].Suppress = 1; BriefLines = null; View3D.Observe(this); break;
+                squad[0].OnOverwatch = true; squad[1].Pinned = 1; BriefLines = null; View3D.Observe(this); break;
             case "mates":      // the first shot at a pod that has not fired: the card says who may answer
                 SquadConcealed = false;
                 foreach (var e in Enemies.Where(e => !e.IsBoss && e.Weapon.MaxRange > 5).GroupBy(e => e.PodId).OrderByDescending(p => p.Count()).First().Take(2)) foreach (var (x, y) in StageNear(c, 4, 60, map)) { StagePut(e, x, y); e.Alert = AlertLevel.Alert; if (CanTarget(squad[0], e) && CanTarget(e, squad[0])) break; }

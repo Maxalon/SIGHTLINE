@@ -87,6 +87,42 @@ public partial class Game
             }
             // (C) a boss's HP is a number
             Scene(); { var boss = Man(Team.Enemy, 9, 5, 36, "ELITE"); boss.Hp = 24; Must(Hud.BossHp(boss) == "24/36 HP" && Hud.BossHp(Man(Team.Enemy, 9, 6)) == null, $"C: '{Hud.BossHp(boss)}'"); }
+            {
+                Scene(); var foe = Man(Team.Enemy, 9, 5, 14); var own = Man(Team.Player, 5, 5, 5);
+                foreach (var (lo, hi, who, row, want) in new[] { (5, 7, foe, true, "5-7 OF 14 HP"), (5, 7, foe, false, "5-7 OF 14 HP"), (12, 16, foe, false, "12-16 OF 14 HP"), (14, 18, foe, true, "14-18: DIES"), (18, 18, foe, false, "18 DAMAGE: DIES"), (5, 7, own, false, "5-7 DAMAGE: GOES DOWN") })
+                    Must(Against(lo, hi, who, row) == want, $"C: '{Against(lo, hi, who, row)}', want '{want}'");
+            }
+            // (C2) whom they shoot at together. The word in the squad's turn is the pick of the hostiles' own sum, made of what the squad sees
+            {
+                int said = 0;
+                for (int n = 0; n < 200; n++)
+                {
+                    Scene(); for (int i = 0; i < 20; i++) g.Grid.Tiles[Util.RandInt(0, 17), Util.RandInt(0, 10)] = Util.RandInt(0, 1) == 0 ? TileType.HighCover : TileType.LowCover;
+                    (int x, int y) Free(int x0, int x1) { int x, y; do (x, y) = (Util.RandInt(x0, x1), Util.RandInt(1, 9)); while (!g.Grid.IsFloor(x, y) || g.UnitAt(x, y) != null); return (x, y); }
+                    for (int i = 0; i < 4; i++) { var t = Free(2, 7); Man(Team.Player, t.x, t.y, 9).Hp = Util.RandInt(2, 9); }
+                    for (int i = 0; i < 3; i++) { var t = Free(9, 15); Man(Team.Enemy, t.x, t.y); }
+                    g.RefreshCombatRoster(); Combat.AllUnits = new Both(g); g._aiUnits = g.Enemies.ToList(); g._aiIdx = -1;
+                    var first = g.FirstPick(out int guns); var word = g.Players.Where(p => g.FocusWord(p) != null).ToList(); g.PlanEnemySquad();
+                    if (first != null) Must(first == g.EnemyFocus, $"C2: board {n}: {first.Name} on the board, {g.EnemyFocus?.Name} in their plan");
+                    Must(word.Count == (guns >= LikelyGuns ? 1 : 0) && (word.Count == 0 || word[0] == first), $"C2: board {n}: {word.Count} words at {guns} guns"); said += word.Count;
+                }
+                Must(said > 50, $"C2: only {said} words to judge by");
+                Scene(); var a = Man(Team.Player, 5, 5); Man(Team.Player, 5, 9); var e1 = Man(Team.Enemy, 9, 5); var e2 = Man(Team.Enemy, 9, 6); a.Hp = 9; Must(g.FocusWord(a) == "LIKELY TARGET", $"C2: two guns on a hurt soldier: '{g.FocusWord(a)}'");
+                g.SquadConcealed = true; Must(g.FocusWord(a) == null, "C2: a hidden squad is a target"); g.SquadConcealed = false; e2.Alive = false; Must(g.FocusWord(a) == null, "C2: one gun is no focus"); e2.Alive = true;
+                Vision.Enabled = true; Vision.Tile = new byte[Cfg.GridW, Cfg.GridH]; Vision.Stamp++; Must(g.FocusWord(a) == null, "C2: it tells of guns nobody sees"); Vision.Enabled = false;
+                g.Phase = Phase.EnemyTurn; g.FiredAt(e1, a); g.FiredAt(e1, a); Must(g.FocusWord(a) == null, "C2: two shots of one hostile are called focus fire"); g.FiredAt(e2, a); Must(g.FocusWord(a) == "FOCUS FIRE" && g.FocusWord(g.Players[1]) == null, $"C2: two shot at one: '{g.FocusWord(a)}'");
+                g._firedAt.Clear(); g.FiredAt(e1, a); g.IntentUnit = e2; g.IntentPlan = new EnemyPlan { ShootTarget = a }; Must(g.FocusWord(a) == "FOCUS FIRE", "C2: a second one aims, and no word"); g.IntentUnit = null; g.IntentPlan = null;
+            }
+            // (C3) the HEAT card: every rung a row of its own
+            {
+                Scene(); g._run.HeatLevel = 8; var pin = Hud.MousePin; var ink = new List<(string, float)>();
+                try
+                {
+                    for (int i = 0; i < 2; i++) { ink.Clear(); Hud.Cards.Clear(); Cfg.CaptureText = i == 1 ? ink : null; Raylib_cs.Raylib.BeginDrawing(); g.DrawHudLayer(); Raylib_cs.Raylib.EndDrawing(); Cfg.CaptureText = null; Hud.MousePin = Hud.HeatPill.Position + Hud.HeatPill.Size / 2; }
+                    var rungs = Sightline.Heat.Active(8).ToList(); Must(rungs.Count >= 8 && rungs.All(h => ink.Exists(t => t.Item1 == h.Name)), $"C3: rungs without a row: {string.Join(", ", rungs.Where(h => !ink.Exists(t => t.Item1 == h.Name)).Select(h => h.Name))}");
+                }
+                finally { Cfg.CaptureText = null; Hud.MousePin = pin; }
+            }
             // (D) DEFEND: the turn a wave is due, and the turn after the last
             {
                 Scene(); g.Objective = Objective.Defend; g.HoldZone.Clear();

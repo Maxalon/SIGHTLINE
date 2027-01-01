@@ -23127,3 +23127,16 @@ Of five choices of route three were real. Losing was clear: who, by what, when, 
 
 **Mended** (words, each check seen to fail): a DEFEND lost by its ground no longer says IT GOT AWAY; a lost mission is not counted as won on the last screen; the march note says when another one is in sight, and its mark gets an arrow under a panel; a STRIKE on the soldier in hand says AT and the name; steam is called steam; FERVOR says +30 crit; "an ARMOR SPECIALIST".
 **Left:** soldiers bleeding or on the bench vanish from the roll of the fallen when the emergency squad comes; a lost mission is green on the last screen's road (which one is not saved); THEY WILL SEARCH HERE stands on while nobody searches; a click where a hostile stood a moment ago is a long walk; no hostile HP as a number on the shot card; in a DEFEND one hostile stepping in stalls the hold for rounds.
+
+## THE BOARD SAYS WHAT THE HAND PLAYER MISSED (2027-01-01)
+
+Seven points from "HEAT 4 BY HAND" and three leftovers.
+- **HP as a number**: the DMG row says `3-5 OF 8 HP` or `14-18: DIES`, the words of the frag labels; a card without a shot says `14/14 HP`.
+- **Focus fire has a name.** That section was wrong: hostiles pick one soldier together at EVERY heat (about 70% of shots at heat 0 and at 4), ELITE CADRE only weighs it more, and its card says "More focus fire" now. LIKELY TARGET stands at one soldier when two or more hostiles in sight would pick them from where they stand; FOCUS FIRE in the hostiles' turn from the second gun on. Measured in bot campaigns: of 91 such words 84 were shot at that turn, 72 first. A forecast, and it counts nobody out of sight.
+- **A click where a hostile stood** before it ran off in sight is held once, and so is a two-action walk onto that tile, however late in the turn.
+- **THEY WILL SEARCH HERE** goes after a turn in which nobody came nearer (one out of sight may be on the way: then it stays), and never stands on the ground of a DEFEND. It can be wrong for one turn.
+- **The last road** shows lost missions red with LOST (`Run.LostAt`, append-only; older saves know of none).
+- **Crowds:** the words of a downed soldier lay on somebody else in 461 of 756 cases, now in 0 of 732. Cards keep off the march note. HEAT's hover is a table with a row for each rung.
+- A cut relay's model takes the click, a floor is named once in a picture, the words of the dead SUPPRESSED state are gone (the saved member stays).
+
+**Left:** the mast of the HOLD sign crosses the hit chance of a target under it. The DIES card and the held click on one that ran off are proven by self-tests, not met by hand. The log over units in a zone could not be reproduced.

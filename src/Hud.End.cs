@@ -91,12 +91,13 @@ public static partial class Hud
         int rows = 0; float nameY = cy + 34f, fallY = nameY + 2 * (TextRow(13) + 2) + 8f;
         for (int m = 1; m <= Run.MaxMissions; m++)
         {
-            float a = On(m); bool been = m <= reached, end = m == reached && !win; float cx = X(m);
+            float a = On(m); bool been = m <= reached, end = m == reached && !win, lost = been && !end && run.LostAt.Contains(m); float cx = X(m);
             var kind = run.Map?.FirstOrDefault(q => q.Mission == m && q.Visited)?.Kind ?? (m == Run.MaxMissions ? NodeKind.Boss : NodeKind.Combat);
-            var ink = end ? Pal.Foe : been ? Pal.Good : Pal.TxtDim;
+            var ink = end || lost ? Pal.Foe : been ? Pal.Good : Pal.TxtDim;
             Raylib.DrawCircleV(new(cx, cy), 24f, Raylib.Fade(Pal.Panel, 0.95f * a)); Raylib.DrawRing(new(cx, cy), 22f, 24f, 0, 360, 32, Raylib.Fade(ink, (been ? 0.9f : 0.25f) * a));
             if (been) DrawNodeIcon(kind, cx, cy, 19f, Raylib.Fade(ink, a));
             if (end) Raylib.DrawRing(new(cx, cy), 27.5f, 29f, 0, 360, 32, Raylib.Fade(Pal.Foe, (0.5f + 0.4f * MathF.Sin(t * 3f)) * a));
+            if (lost) Small("LOST", cx, cy - 27f - TextRow(13), 13, Pal.Foe, a);
             if (!been) continue;
             int r = 0; foreach (var word in _wayNames.names[m - 1].Split(' ')) Small(word, cx, nameY + r++ * (TextRow(13) + 2), 13, end ? Pal.Txt : Pal.TxtDim, a);
             if (!fell.TryGetValue(m, out var dead)) continue;

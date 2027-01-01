@@ -337,7 +337,6 @@ public static class Combat
 
         // the shooter's stance and state
         if (a.FiredFromConcealment || a.Shadowed > 0) sum.Add("AMBUSH", AmbushAim, AmbushCrit);
-        if (a.Suppress > 0) sum.Add("SUPPRESSED", -a.Suppress);
         if (a.Pinned > 0) sum.Add("PINNED", -SuppressAim);
         if (a.Team == Team.Enemy && a.HasStatus(StatusKind.Burning) && HasRunBoon(UpIds.Wildfire)) sum.Add("ON FIRE", -FireShy);
         if (a.Wound > 0) sum.Add("WOUNDED", -Unit.WoundAim);
