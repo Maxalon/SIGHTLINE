@@ -1328,7 +1328,7 @@ public partial class Run
     /// A stable hash of a string. Deliberately NOT the framework's own string hash, which .NET
     /// randomises per PROCESS — a per-process key would give the same soldier a different offer on
     /// every launch, and the whole point of the retarget derivation is that it is stable.
-    static int StrHash(string s)
+    internal static int StrHash(string s)
     {
         unchecked
         {

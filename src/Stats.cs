@@ -40,6 +40,8 @@ public static class Stats
     public class MissionRec
     {
         public int Mission, Heat, Turns;
+        /// A DEFEND's rounds as they were counted, H held, C contested, T taken, E empty, and who was on the field ("men rank upgrades HP", sums), null = none.
+        public string Hold, Men;
         public string Objective = "";
         // W2 arena telemetry: the AUTHORED layout index actually applied by Mission.Build
         // (recorded only after TryApplyLayout's connectivity guard accepted it), or -1 for
@@ -664,6 +666,9 @@ public static class Stats
         if (!Enabled || _run == null || string.IsNullOrEmpty(code)) return;
         _run.ContractsPicked.Add(code);
     }
+
+    public static void HoldRound(char how) { if (Enabled && _mission != null) _mission.Hold += how; }
+    public static void Men(string who) { if (Enabled && _mission != null) _mission.Men += who; }
 
     public static void EndMission(bool win, int turns, int survivors, int enemiesKilled, string lossCause)
     {
@@ -1718,7 +1723,7 @@ public static class Stats
                 endObjective = LastMission(r)?.Objective ?? "", heatRaisingPicks = HeatRaisingPicks(r),
                 // the last debrief's roster, and per mission what a deployed soldier was paid
                 roster = r.Roster,
-                missions = r.Missions.Select(m => new { m = m.Mission, win = m.Win, turns = m.Turns, foes = m.EnemiesStart, killed = m.EnemiesKilled, xp = m.Xp, obj = m.Objective, syn = m.Syn, procs = m.Procs })
+                missions = r.Missions.Select(m => new { m = m.Mission, win = m.Win, turns = m.Turns, foes = m.EnemiesStart, killed = m.EnemiesKilled, xp = m.Xp, obj = m.Objective, syn = m.Syn, procs = m.Procs, loss = m.LossCause == "" ? null : m.LossCause, hold = m.Hold, men = m.Men })
             }).ToList(),
             // W1: the machine the batch actually ran on (see ReadLoadAvg). Excluded from any
             // before/after byte-diff by construction — it is the one block that MUST vary.

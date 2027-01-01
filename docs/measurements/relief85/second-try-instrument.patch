@@ -1,0 +1,66 @@
+diff --git a/src/Game.Replay.cs b/src/Game.Replay.cs
+index 6f7193b3..4eee14c5 100644
+--- a/src/Game.Replay.cs
++++ b/src/Game.Replay.cs
+@@ -32,6 +32,14 @@ public static class Replay
+     }
+     static int _slot = -1;
+ 
++    // EXPERIMENT relief85: the run as the wiped squad leaves it (SIGHTLINE_SNAPWIPE=dir), and the second try under a dose (SIGHTLINE_DOSE)
++    public static string SnapWipe = Environment.GetEnvironmentVariable("SIGHTLINE_SNAPWIPE"), Dose = Environment.GetEnvironmentVariable("SIGHTLINE_DOSE");
++    public static void Wipe(Run run)
++    {
++        if (SnapWipe == null || Stats.Slot < 0) return;
++        Directory.CreateDirectory(SnapWipe); File.WriteAllText(Path.Combine(SnapWipe, Name(run.StartHeat, Stats.Slot, run.Mission)), SaveGame.Text(run));
++    }
++
+     public static void Play(string spec, int heat, int from, int count, string policy)
+     {
+         SnapDir = null;
+@@ -52,7 +60,7 @@ public partial class Game
+     {
+         Util.Reseed(seed);
+         var g = new Game { NoPersist = true, AutoPlay = true, SmartPlay = true, ForcedObjective = obj };
+-        g.SeedSloppy(1); g.SetPolicy(policy); g.ResetModeState(); g._run = run; g.Players = run.Squad;
++        g.SeedSloppy(1); g.SetPolicy(policy); g.ResetModeState(); g._run = run; if (Replay.Dose != null) g.Dosed(Replay.Dose); g.Players = run.Squad;
+         bool spent = run.CheckpointUsed; int lost = run.MissionsLost, turns = 0, f = 0;
+         g.SetupMission(m); var o = g.Objective; int men = g.Players.Count(p => !p.IsVip), foes = g.Enemies.Count, fell = 0, turn2 = 0;
+         for (; f < AutoFrameCap && g.Phase is Phase.PlayerTurn or Phase.EnemyTurn && run.CheckpointUsed == spent; f++)
+@@ -64,4 +72,24 @@ public partial class Game
+         bool win = g.Phase != Phase.Lose && run.CheckpointUsed == spent && run.MissionsLost == lost && f < AutoFrameCap;
+         return $"obj {o} win {(win ? 1 : 0)} turns {turns} stage2 {turn2} men {men} foes {foes} fell {fell} lit {Math.Max(0, g._lift)} cut {g.RelaysRecut} fac {Combat.MissionFaction} {(f >= AutoFrameCap ? "FRAMECAP" : g.Phase)}{g._rtLast ?? g.RtLine()}";
+     }
++
++    // dose: letters. 0 the old squad of recruits; O the lost squad itself, healed; t trained; b the bench stays; x XP 75%; X XP 100%; m a mod each; M two; r a rig; h +2 HP
++    void Dosed(string d)
++    {
++        foreach (var u in _run.Squad) { u.Alive = true; u.Hp = u.MaxHp; u.Downed = false; if (!u.Benched) u.Wound = 0; }
++        if (d == "O") return;
++        int best = _run.BestXp(_run.Mission - 1); var bench = _run.Squad.Where(u => u.Benched).ToList();
++        foreach (var b in bench) { b.Hp = Wounds.Top(b); b.Benched = false; }
++        _run.Squad = d.Contains('b') ? bench : new List<Unit>(); int kept = _run.Squad.Count;
++        Relief = d.Contains('t') ? 1 : 0; if (d.Contains('x')) best = best * 3 / 2; if (d.Contains('y')) best = best * 4 / 3; if (d.Contains('X')) best *= 2;
++        FillSeats(kept, new HashSet<string>(_run.Squad.Select(k => k.Name)), best);
++        foreach (var u in _run.Squad.Skip(kept))
++        {
++            void Fit(UpKind kind, GearSlot slot) { var c = Upgrades.All.Where(r => r.Kind == kind && Gear.Takes(u, slot, r.Id) && Upgrades.Offered(r.Id)).ToList(); if (c.Count > 0) Gear.Put(u, slot, c.MaxBy(r => Suits(u, r.Id)).Id); }
++            if (d.Contains('m') || d.Contains('M')) Fit(UpKind.Mod, GearSlot.ModA);
++            if (d.Contains('M')) Fit(UpKind.Mod, GearSlot.ModB);
++            if (d.Contains('r')) Fit(UpKind.Rig, GearSlot.Rig);
++            if (d.Contains('h')) { u.MaxHp += 2; u.Hp += 2; }
++        }
++    }
+ }
+diff --git a/src/Game.cs b/src/Game.cs
+index 71f51a64..ca0bd581 100644
+--- a/src/Game.cs
++++ b/src/Game.cs
+@@ -4573,7 +4573,7 @@ public partial class Game
+     {
+         if (!SecondTryLeft) return false;
+         if (Holds(false, () => TryReinforcements(), "AGAIN")) return true;
+-        RtKeep(); _run.CheckpointUsed = true;
++        RtKeep(); _run.CheckpointUsed = true; Replay.Wipe(_run);
+ 
+         // fresh emergency squad: deploy as many rookies as this mission fields (fall back to the
+         // attrition floor of 3). The cadre carries no bought mods/veteran history — that's the price

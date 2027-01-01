@@ -113,10 +113,11 @@ public partial class Game
         foreach (var b in bench) if (!_run.Squad.Contains(b)) _run.Squad.Add(b);
         Stats.EndVerbMission(Players);
         Stats.EndMission(false, _turnCount, _run.Squad.Count, Enemies.Count(e => !e.Alive), Stats.MissionRedeployed);
-        int bestXp = _run.BestXp(_run.Mission - 1), kept = _run.Squad.Count;
+        int bestXp = _run.BestXp(_run.Mission - 1), kept = _run.Squad.Count; var stayed = _run.Squad.ToList();
         PayNothing();
         _run.DebriefSurvivors(atOnce: true);
         FillSeats(_run.Deployed.Count, _run.TakenCallsigns(), bestXp);
+        if (Relief) foreach (var u in _run.Squad.Except(stayed)) Train(u);      // and the one the debrief sent: no barracks comes after this mission
         FallBack();
         Replay.Second(_run, $"escape kept {kept} left {bleeding.Count} killed {Enemies.Count(e => !e.Alive)} of {Enemies.Count + HeldBack} turns {_turnCount} boss {Hvt?.Hp ?? 0}");
         SetupMission(_run.Mission);
