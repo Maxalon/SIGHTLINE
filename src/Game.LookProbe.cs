@@ -16,7 +16,8 @@ namespace Sightline;
 ///   foot     a third of its base, where it stands, does            arrow  one at the edge of the picture under a panel
 ///   cards    the card of a hostile, if each one in view were pointed at: over the section of the floors, over somebody
 ///   scale    pixels to a tile, added up (by moments: the mean), in the street and inside
-/// SIGHTLINE_LOOKFROM=<seed>, SIGHTLINE_LOOKKIND=act1|small|tower|crowd (crowd: 4 to 7 in random places
+/// SIGHTLINE_LOOKKIND=motion: how far the plates and the words of random crowds move from one frame to the next against their own feet, while somebody walks through and the camera turns or zooms.
+/// SIGHTLINE_LOOKFROM=<seed>, SIGHTLINE_LOOKKIND=act1|small|tower|crowd|motion (crowd: 4 to 7 in random places
 /// of 4x4 tiles, not played, at three zooms), SIGHTLINE_LOOKFAST=1 (the HUD and the camera only, no board and no words), SIGHTLINE_LOOKSHOT=<seed>:<sample>,...  a picture of these: the same boards and
 /// moments on every build, because nothing drawn rolls a die. SIGHTLINE_LOOKHAND=<factor>: the player has zoomed in by that much at the start.
 public partial class Game
@@ -32,6 +33,7 @@ public partial class Game
         var worst = new List<(float w, string s)>();
         HarnessDiscovery = Vision.Enabled = true; Hud.MousePin = new Vector2(-4000, -4000);
         if (only == "crowd") Crowds(boards, from, shots, Add, worst);
+        else if (only == "motion") foreach (bool glide in new[] { false, true }) { View3D.Gliding = glide; View3D.Hops(boards, from, (k, n) => Add($"{(glide ? "glide" : "plain")} {k}", n)); }
         else for (int i = 0; i < boards; i++)
         {
             int seed = from + i; string kind = only ?? (i % 5) switch { 0 => "small", 1 or 2 => "act1", _ => "tower" };
@@ -139,6 +141,47 @@ public static partial class View3D
             n++; foreach (var o in by) if (o(p)) { hit++; break; }
         }
         return n == 0 ? 0f : hit / (float)n;
+    }
+
+    /// LOOKKIND=motion. A hop: a plate that moves more than 5 px in a 60th of a second against its own foot; a word, more than 12 against its plate.
+    public static void Hops(int boards, int from, Action<string, int> add)
+    {
+        string film = Environment.GetEnvironmentVariable("SIGHTLINE_LOOKSHOT");       // a seed: that crowd as the player sees it, every third frame of the walk and the turn
+        bool curve = Game.BoardCurve, act = Storeys.Act2, vis = Vision.Enabled; int tower = Storeys.Tower, w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; double clock = 50; Raylib.SetTargetFPS(0);
+        for (int seed = from; seed < from + boards; seed++)
+        {
+            bool tall = seed % 2 == 1; Storeys.Act2 = tall; Storeys.Tower = tall ? 4 + seed % 3 : 0; Game.BoardCurve = true; Vision.Enabled = false; var g = Game.StageBoard(seed, 3 + seed % 7, Objective.Eliminate); g.BriefLines = null; g.Phase = Phase.PlayerTurn; g.SquadConcealed = false;
+            var dice = new Random(seed); var c = g.Players[0]; string kind = tall ? "tower" : "ground"; int n = 5 + dice.Next(4), k = 0;
+            var at = (from x in Enumerable.Range(c.X - 2, 5) from y in Enumerable.Range(c.Y - 2, 5) where g.Grid.InBounds(x, y) && g.Grid.IsFloor(x, y) select (x, y)).OrderBy(_ => dice.Next()).ToList(); if (at.Count < n) continue;
+            var crowd = g.Players.Take(4).Concat(g.Enemies.Where(e => !e.IsBoss).Take(n - 4)).ToList(); foreach (var u in g.Players.Concat(g.Enemies)) u.Alive = crowd.Contains(u);
+            foreach (var u in crowd) { (u.X, u.Y) = at[k++]; u.SyncPos(); u.Alert = AlertLevel.Alert; }
+            g.Selected = c; g.RecomputeMoveCost(); FrameOnSquad(g.Grid, g.Players); float zoom = Zoom, yaw = YawDeg;
+            for (int part = 0; part < 3; part++)
+            {
+                string name = $"{kind} {(part == 0 ? "walk" : part == 1 ? "turn" : "zoom")}"; var last = new Dictionary<Unit, float>(); var words = new Dictionary<(Unit, string), Vector2>(); var walker = crowd[1]; Vector2 home = walker.Pos;
+                Vector2 a = Util.TileCenter(c.X - 3, c.Y + 1), b = Util.TileCenter(c.X + 3, c.Y - 1); clock += 5;
+                for (int f = 0; f < 180; f++)
+                {
+                    float t = f / 180f; Renderer.TimePin = Hud.TimePin = clock += 1 / 60.0;
+                    if (part == 0) walker.Pos = Vector2.Lerp(a, b, t); else if (part == 1) YawDeg = yaw + 90f * t; else Zoom = zoom * (0.7f + 1.1f * t);
+                    ClampPan(g.Grid); var cam = g.Cam3D; _live = g; add($"{name} frames", 1);
+                    bool shoot = film == seed.ToString() && part < 2; Raylib.BeginDrawing(); Raylib.ClearBackground(Pal.Bg);
+                    if (shoot) DrawPlayable(g); else { StepAside(g.Grid, AllUnits(g), cam); DrawMarkers(g.Grid, AllUnits(g), cam); DrawUnitState(g, AllUnits(g), cam); }       // else the units and their words, no board
+                    Raylib.EndDrawing(); if (shoot && f % 3 == 0) Raylib.TakeScreenshot($"film_{(Gliding ? "g" : "p")}{part}_{f:000}.png");
+                    var next = new Dictionary<(Unit, string), Vector2>();
+                    foreach (var u in crowd)
+                    {
+                        var m = MarkerAt(g.Grid, u, cam); float off = m.Plate.X - m.Ground.X;
+                        if (last.TryGetValue(u, out float o)) { float by = MathF.Abs(off - o); if (by > 5f) add($"{name} plate hops", 1); if (by > 15f) add($"{name} plate hops over 15 px", 1); }
+                        last[u] = off; foreach (var w in Placed) if (w.who == u) next[(u, w.word)] = new Vector2(w.at.X, w.at.Y) - m.Plate;
+                    }
+                    foreach (var (key, p) in next) { if (words.TryGetValue(key, out var q) && Vector2.Distance(p, q) > 12f) add($"{name} word hops", 1); if (f > 0 && !words.ContainsKey(key)) add($"{name} words that come", 1); }
+                    words = next;
+                }
+                walker.Pos = home; YawDeg = yaw; Zoom = zoom;
+            }
+        }
+        Game.BoardCurve = curve; Storeys.Act2 = act; Storeys.Tower = tower; Vision.Enabled = vis; Gliding = true; ResetCamera(); Cfg.SetBoard(w0, h0, t0); Util.Reseed(0);
     }
 
     /// LOOKPROBE: words within two markers of this one, the chance itself left out.

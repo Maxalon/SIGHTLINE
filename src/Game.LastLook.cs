@@ -87,8 +87,9 @@ public partial class Game
         if (down && ComeEarly) first = walk;                // said again: it is the other half of the rule
         if (first) ShowBanner(!_toStreet ? walk ? "THEY SEARCH THE UPPER FLOORS" : "YOU HEAR THEM" : walk ? "THE LAST ONES COME LOOKING" : "YOU HEAR THE LAST ONES", true, Audio.CueFor(Audio.GameEvent.Contact));
         if (first && walk) TeleCall(true);
-        if (first) BannerMax = BannerTimer = 2.4f;     // it changes what to do next: time to read it
-        BannerSub = $"somebody is on {on}";
+        if (first) BannerMax = BannerTimer = _toStreet ? 4f : 2.4f;     // it changes what to do next: time to read it
+        // They look for the squad, they are not told where it is: it can take a while, and some of them may never come (SayRally has the same)
+        BannerSub = $"somebody is on {on}" + (first && walk && _toStreet ? (Enemies.Any(e => e.Alive && (e.Mobility <= 0 || _beats.TryGetValue(e.PodId, out var b) && b.Holds)) ? ". Not all of them come" : ". They do not know where you are") + ": do not only wait" : "");
         if (on != before) Stats.Log(_turnCount, (int)Team.Player, $"Heard on {on}");
     }
     /// "the ground floor and floors 2 and 3".

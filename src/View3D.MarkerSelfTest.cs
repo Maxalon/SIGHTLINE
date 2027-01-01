@@ -6,11 +6,12 @@ using Raylib_cs;
 
 namespace Sightline;
 
-/// SIGHTLINE_MARKERTEST — three claims about unit markers.
+/// SIGHTLINE_MARKERTEST — claims about unit markers.
 /// (A) unit state maps to the marker the manual describes, and no two states share one.
 /// (B) a pointer anywhere on a marker picks that unit, where the ground picker alone gives the tile behind.
 /// (C) nothing about a hostile out of sight reaches the frame or the picker; a last-seen mark stays
 ///     where the hostile was seen, does not move or vanish with it, and goes when the tile is looked at.
+/// (G) no plate hops while units walk and the camera turns; (H) one on another floor is an outline.
 public static partial class View3D
 {
     public static string MarkerSelfTest()
@@ -150,6 +151,32 @@ public static partial class View3D
         {
             int seen = 0, muddled = 0; Game.Crowds(40, 150, new(), (k, n) => { if (!k.StartsWith("crowd x1 ")) return; if (k.Contains(" 0 moments")) seen += n; if (k.Contains("moments with a muddle")) muddled += n; }, new());
             detail.Append($" {seen} crowds, {muddled} muddled;"); if (seen < 30 || muddled > 0) fails.Add($"(E) in {muddled} of {seen} crowds a marker lies on a third of another's plate or health bar");
+        }
+        // (G) somebody walks through a crowd and the camera turns and zooms: no plate jumps from one frame to the next
+        {
+            int hops = 0, frames = 0, plain = 0, words = 0; bool was = Gliding;
+            try { foreach (bool glide in new[] { false, true }) { Gliding = glide; Hops(6, 100, (k, n) => { if (k.EndsWith("plate hops")) { if (glide) hops += n; else plain += n; } if (glide && k.EndsWith("word hops")) words += n; if (glide && k.EndsWith("frames")) frames += n; }); } }
+            finally { Gliding = was; Renderer.TimePin = rt; Hud.TimePin = ht; }
+            detail.Append($" {frames} frames in motion, {hops} hops of a plate ({plain} without the glide), {words} of a word;"); if (hops > 0 || plain < 10 || frames < 1000) fails.Add($"(G) in {frames} frames in motion a plate jumps {hops} times, {plain} without the glide");
+        }
+        // (H) one on another floor is an outline, one on this floor a filled plate, told apart without a colour
+        {
+            int tower0 = Storeys.Tower; bool act0 = Storeys.Act2, curve0 = Game.BoardCurve; int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile;
+            try
+            {
+                Storeys.Act2 = true; Storeys.Tower = 5; Game.BoardCurve = true; Vision.Enabled = false; var g = Game.StageBoard(7, 5, Objective.Eliminate); g.BriefLines = null; g.Phase = Phase.PlayerTurn; g.DebugStage("clean,at2,foe2"); g.HoverValid = false; Vision.Enabled = false; _live = g;
+                var e = g.Enemies.First(v => v.Alive && !v.IsBoss && g.Grid.FloorAt(v.X) == 2); foreach (var o in g.Players.Concat(g.Enemies)) if (o != e && o != g.Selected) o.Alive = false; e.Alert = AlertLevel.Alert; ForgetFloors(); CheckFloors(g); ResetCamera();
+                float Bright(int f)
+                {
+                    Floor = f; Zoom = 1.8f; Pan = Vector2.Zero; ClampPan(g.Grid); var cam = g.Cam3D; var b = MarkerAt(g.Grid, e, cam); Raylib.BeginDrawing(); Raylib.ClearBackground(Pal.Bg); DrawMarkers(g.Grid, AllUnits(g), cam); Raylib.EndDrawing(); var im = Raylib.LoadImageFromScreen();
+                    int lit = 0, all = 0;
+                    for (int y = -20; y <= 20; y++) for (int x = -20; x <= 20; x++) if (MathF.Abs(x) + MathF.Abs(y) < 17) { var c = Raylib.GetImageColor(im, (int)(b.Plate.X + x * b.R * 0.05f), (int)(b.Plate.Y + y * b.R * 0.05f)); all++; if (c.R + c.G + c.B > 300) lit++; } Raylib.UnloadImage(im); if (b.Far != (f != 2)) fails.Add($"(H) floor {f} in view: far is {b.Far}"); return lit * 100f / all;
+                }
+                var street = (from x in Enumerable.Range(0, g.Grid.W) from y in Enumerable.Range(0, g.Grid.H) where g.Grid.IsFloor(x, y) && g.Grid.Up[x, y] <= 0 select (x, y)).First(); var (ex, ey) = (e.X, e.Y);
+                (e.X, e.Y) = street; e.SyncPos(); Floor = 2; if (FloorTag(g.Grid, e) != null) fails.Add("(H) stage: the street is covered"); if (!MarkerAt(g.Grid, e, g.Cam3D).Far || FloorSaid(g.Grid, e) == null) fails.Add("(H) one on the street looks as if they stood on floor 2"); (e.X, e.Y) = (ex, ey); e.SyncPos();
+                float here = Bright(2), there = Bright(1); detail.Append($" a plate filled to {here:0}% on this floor, {there:0}% on another;"); if (here < 50f || there > here * 0.65f) fails.Add($"(H) the plate of an alert hostile is as full on another floor ({there:0}%) as on this one ({here:0}%)");
+            }
+            finally { Storeys.Act2 = act0; Storeys.Tower = tower0; Game.BoardCurve = curve0; Vision.Enabled = false; _live = null; ForgetFloors(); ResetCamera(); Cfg.SetBoard(w0, h0, t0); Util.Reseed(0); }
         }
         return (fails.Count == 0
             ? "MARKERTEST: PASS (state maps to one marker each and team to a shape; a pointer on any part of a marker picks its unit; a hostile out of sight touches neither frame nor picker; a last-seen mark stays put until its tile is looked at; so does the mark where a lost pod expects the squad)"

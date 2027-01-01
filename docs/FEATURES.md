@@ -138,7 +138,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   node opens the situation, then the barracks again (who goes may change), and the only way on is the battle of the same node, a plain one whose
   pay is 12 less. So every run is 10 missions. The node is an event with a battle at its shoulder, `EVENT > HACK`; its card says why it pays what
   it pays, the event card names the mission and its pay, and after the answer the node is that mission. What an answer costs may come out of that
-  pay (`3 out of the pay`), else it is `TOO DEAR`; the WAR PROFITEER bets the pay (`Run.EventPay`, saved; the debrief says `EVENT`). Closed with
+  pay (`3 out of the pay`), else it is `TOO DEAR`; the word beside an answer is `GAMBLE` only where something is rolled, `LASTING COST` for heat, a wound, a scar or a soldier
+  given away (`Hud.ChoiceRisk`); the informant's dossier names the force ahead and what the counter-prep does to it; the WAR PROFITEER bets the pay (`Run.EventPay`, saved; the debrief says `EVENT`). Closed with
   the card open, a run comes back to the arrival at the barracks and the same event. `Game.ChooseNode`, `Run.EventAt`, `EventCatalog.PreviewOf`,
   `SIGHTLINE_EVENTWAYTEST`. Bots: `SIGHTLINE_ROUTE=noevent` goes round events; `SIGHTLINE_SHOPTELE=1` prints each answer and how many priced ones were open.
 - **32 authored arenas (VANGUARD W5):** +CRUCIBLE/STEPWELL/COLONNADE/ENTRENCHED (indices 28-31), biome-themed,
@@ -774,13 +775,14 @@ seeds (mix of WIN/LOSE, no exceptions):
     double orange edge for a boss, gold brackets on a target. Recoil, flinch and lean move the plate. A
     click anywhere on a marker selects its unit. Contacts that left the picture leave a dashed last-seen
     mark. Markers that would lie on each other step apart sideways, the stem stays on the tile, and off the feet of whoever stands behind. A boss wears a crown. In a tower
-    units on another floor are smaller. `SIGHTLINE_MARKERTEST`.
+    whoever is not on the floor in view, the street included, is a small outline without a filled foot, with an arrow up or down; what it wears is told when it is pointed at,
+    and under a panel it is not drawn (the section and the arrow at the edge have it). Plates glide to a new place, they do not jump. A last-seen mark under a panel gets a small arrow, two at most. `SIGHTLINE_MARKERTEST`.
   - *Reach* is one solid contour (one action) and one dashed (both). The tile pointed at shows cover
     shields, red where a visible hostile flanks, and lines to the visible hostiles it could shoot
     (`View3D.Reach.cs`). Ground under fire is a red plate. On scanned ground only, in a tower everywhere.
   - *Objectives* are masts with a name, on a dashed ring over unscanned ground and where higher ground hides the place (the ring takes the click), and an arrow with the
     distance past the edge of the view, in a tower of the screen (`View3D.Beacons.cs`). Signs keep 12 px between them, arrows keep off the panels.
-    INTEL says STEP ON IT only under the pointer; a caged captive on another floor is named by the flag alone. Type on the board is never under 12 px.
+    INTEL says STEP ON IT only under the pointer, a burning relay CUT IT and under the pointer what it costs not to; while a shove over an edge is aimed its end is the only word there; a caged captive on another floor is named by the flag alone. Type on the board is never under 12 px.
   - *A shot* draws its line, its brackets and its hit chance at the target; the card beside it stays
     clear of shooter, target and line, and shows the three largest modifiers (Shift: all).
 - **Camera:** opens at 40/15 degrees, on the squad with the frame pulled toward the objective; zoomed in
@@ -883,7 +885,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **What a newcomer tripped over:** a squad held back by one without actions pauses once and says whom it waits for; old burns and bleeding do not stop a march; the ring of unseen INTEL takes the click before the hill in front of it;
   a walk that ends beside the task says the work waits for the next turn; USED or IN 2 stands in the corner of a verb (`Game.WorkNextTurn`, `View3D.UnseenMarkAt`, FIRSTHOURTEST, MARCHTEST).
 - **A SLIPSTREAM nobody used** comes back when that soldier watches, hunkers or the turn ends, as by Esc (`SIGHTLINE_STANCEBACK=0`). SURGE and RUN & GUN say GUN EMPTY.
-- **PATCH asks whom**; BREAK COVER counts a tall piece knocked down to a low one; the shot card says BLOCKS THE STAIR; roster words explain themselves under the pointer.
+- **PATCH asks whom**; BREAK COVER counts a tall piece knocked down to a low one; the shot card says BLOCKS THE STAIR, and so does the pointer before a last move ends on a stair or ladder head somebody below still needs; roster words explain themselves under the pointer.
 - **Four rooms under a tall tower's roof** (VAULT, ARCHIVE, CONTROL ROOM, CELL BLOCK), never the same in two buildings running (`Run.MapRule` 4, `SIGHTLINE_VAULTS=0`, `docs/TOWER.md` 21).
 - **A click on a stair in reach climbs now** (`SIGHTLINE_CLIMBNOW=0`); a turn with everybody down passes by itself.
 - **A called group comes** ("THE LAST SLEEPERS ARE COMING"): it walks until it sees somebody (`SIGHTLINE_CALLCOMES=0`). Whoever was awake at the call may stay put, and who finds nobody stops: the banner says not to wait for all of them. An option, off:
@@ -1343,7 +1345,7 @@ photographed.
   rule of height holds for it; the floor stops sight and blasts except at the stairwell. `src/Storeys.cs`,
   `src/Mission.Storeys.cs`, DESIGN §6.8. `SIGHTLINE_STOREYS=0` restores the old board.
 - **One floor in view.** The picture follows the acting unit; PageUp / PageDown, Shift + wheel or the switch at the top right choose it.
-  What is above is cut away to an outline, units on another floor keep a dimmed marker with UPSTAIRS or BELOW on it. `src/View3D.Floors.cs`.
+  What is above is cut away to an outline, units on another floor keep an outlined marker with the name of the floor on it. `src/View3D.Floors.cs`.
 - **Hooks:** `SIGHTLINE_STOREYTEST`; legs in PICKTEST (pointing, walking and the cursor across floors) and HOLOTEST (nothing cut away or unscanned is drawn);
   screenshot stages `up`, `inside`, `stair`, `ladder`, `street`, `floor0`, `floor1`.
 

@@ -139,6 +139,8 @@ public static partial class View3D
     public static string OtherFloor(Game g, Unit u) => FloorTag(g.Grid, u);
     /// The word on a unit that is not on the floor in view.
     static string FloorTag(Grid g, Unit u) => g.Slab == null ? null : CutAway(g, u.X) ? FloorName(g.FloorAt(u.X)) : Atlas.Tall && g.FloorAt(u.X) != Floor && (g.FloorAt(u.X) > 0 || Covered(g, u.X, u.Y)) ? FloorName(g.FloorAt(u.X)) : Covered(g, u.X, u.Y) ? "BELOW" : null;
+    /// What a marker says: in a tower also one on the street in plain view is not on the floor in view. Drawn like the others they seemed to stand on it.
+    static string FloorSaid(Grid g, Unit u) => FloorTag(g, u) ?? (Atlas.Tall && g.FloorAt(u.X) != Floor ? FloorName(g.FloorAt(u.X)) : null);
 
     // ── The switch ──
     /// On the frame when there is more than one floor to look at: which one it is, and a click for the next.

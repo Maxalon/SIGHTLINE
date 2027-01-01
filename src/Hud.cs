@@ -3025,7 +3025,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         const int fs = 24;
         bool hasSub = !string.IsNullOrEmpty(g.BannerSub);     // NEW CONTACT's behaviour clause
         var tm = Cfg.Measure(g.BannerText, fs, 1f);
-        var sm = hasSub ? Cfg.Measure(g.BannerSub, 14, 1f) : Vector2.Zero;
+        int subFs = hasSub ? FitSize(g.BannerSub, 14, 10, Cfg.ScreenW - 80) : 14;
+        var sm = hasSub ? Cfg.Measure(g.BannerSub, subFs, 1f) : Vector2.Zero;
         float w = MathF.Max(260f, MathF.Max(tm.X, sm.X) + 56f), h = tm.Y + 16f + (hasSub ? sm.Y + 4f : 0f);
         float x = MathF.Round((Cfg.ScreenW - w) * 0.5f), y = MathF.Round(MathF.Max(Cfg.HudTopInset + 12f, _marchNoteEnd > 0f ? _marchNoteEnd + 16f : 0f) - (1f - a) * 10f);      // under the march's note, which stays
         Cards.Add(new Rectangle(x, y, w, h));
@@ -3034,7 +3035,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRec(new Rectangle(x, y, 4f, h), Raylib.Fade(c, a));
         Raylib.DrawRectangleRec(new Rectangle(x + w - 4f, y, 4f, h), Raylib.Fade(c, a));
         Cfg.Text(g.BannerText, new Vector2(MathF.Round((Cfg.ScreenW - tm.X) * 0.5f), y + 8f), fs, 1f, Raylib.Fade(c, a));
-        if (hasSub) Cfg.Text(g.BannerSub, new Vector2(MathF.Round((Cfg.ScreenW - sm.X) * 0.5f), y + 10f + tm.Y), 14, 1f, Raylib.Fade(Pal.Txt, a * 0.92f));
+        if (hasSub) Cfg.Text(g.BannerSub, new Vector2(MathF.Round((Cfg.ScreenW - sm.X) * 0.5f), y + 10f + tm.Y), subFs, 1f, Raylib.Fade(Pal.Txt, a * 0.92f));
     }
 
     // ---------------- overlays ----------------
@@ -5151,11 +5152,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // ============================================================================
     // ── P1 — EVENT RISK TIERS ────────────────────────────────────────────────────────────
     // Derived purely from the outcomes a choice already carries, so the catalogue stays data
-    // and nothing new is persisted. Three tiers, ranked by how badly the arm can bite:
-    //   GAMBLE  a seeded roll, or a permanent cost (scar / wound / heat / losing a soldier)
+    // and nothing new is persisted. Four tiers, ranked by how badly the arm can bite:
+    //   GAMBLE  a seeded roll: it can go either way
+    //   LASTING COST  nothing is rolled, and what it takes stays (scar / wound / heat / losing a soldier)
     //   COST    a certain price paid for a certain reward (intel spent, resource traded)
     //   CLEAR   a pure gain, or walking away with nothing
-    const int RiskClear = 0, RiskCost = 1, RiskGamble = 2;
+    const int RiskClear = 0, RiskCost = 1, RiskLasts = 2, RiskGamble = 3;
 
     static int OutcomeRisk(EventOutcome o)
     {
@@ -5163,11 +5165,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         switch (o.Kind)
         {
             case EventOutcomeKind.GambleIntel:
+                return RiskGamble;
             case EventOutcomeKind.GrantScar:
             case EventOutcomeKind.WoundSoldier:
             case EventOutcomeKind.AddHeat:
             case EventOutcomeKind.ReleaseSoldier:
-                return RiskGamble;
+                return RiskLasts;
             case EventOutcomeKind.Intel:
                 return o.Amount < 0 ? RiskCost : RiskClear;
             default:
@@ -5175,7 +5178,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
     }
 
-    static (int tier, string label, Color col) ChoiceRisk(EventChoice ch)
+    internal static (int tier, string label, Color col) ChoiceRisk(EventChoice ch)
     {
         int t = OutcomeRisk(ch.Outcome);
         if (ch.HasSecond) t = Math.Max(t, OutcomeRisk(ch.Outcome2));
@@ -5184,13 +5187,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         return t switch
         {
             RiskGamble => (RiskGamble, "GAMBLE", Pal.Foe),
+            RiskLasts  => (RiskLasts,  "LASTING COST", Pal.Foe),
             RiskCost   => (RiskCost,   "COST",   Pal.Suspect),
             _          => (RiskClear,  walk ? "WALK AWAY" : "CLEAR", walk ? Pal.TxtDim : Pal.Good),
         };
     }
 
     /// The risk mark: a ring plus one interior primitive, in the codex's glyph language.
-    /// CLEAR = a solid pip (nothing in the way), COST = a minus bar (you pay), GAMBLE = a
+    /// CLEAR = a solid pip (nothing in the way), COST = a minus bar (you pay), LASTING COST = two of them, GAMBLE = a
     /// split cross (it can go either way).
     static void DrawRiskIcon(int tier, float cx, float cy, Color c)
     {
@@ -5200,6 +5204,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case RiskGamble:
                 Raylib.DrawLineEx(new Vector2(cx - 4.5f, cy - 4.5f), new Vector2(cx + 4.5f, cy + 4.5f), 2f, c);
                 Raylib.DrawLineEx(new Vector2(cx + 4.5f, cy - 4.5f), new Vector2(cx - 4.5f, cy + 4.5f), 2f, c);
+                break;
+            case RiskLasts:
+                foreach (float dy in new[] { -2.5f, 2.5f }) Raylib.DrawLineEx(new Vector2(cx - 5f, cy + dy), new Vector2(cx + 5f, cy + dy), 2f, c);
                 break;
             case RiskCost:
                 Raylib.DrawLineEx(new Vector2(cx - 5f, cy), new Vector2(cx + 5f, cy), 2.2f, c);
