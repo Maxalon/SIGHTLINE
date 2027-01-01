@@ -23241,3 +23241,12 @@ Mended:
 **Judged:** a practised player winning at heat 0 is what heat 0 is for, so no piece is nerfed for it (it would hit weak squads hardest). Two proposals go on: DEFEND needs a second landing edge, DECAPITATE's target must not run at the squad.
 
 **The fords in numbers** (base 9b81a66e, paired on `SIGHTLINE_FORDS`, slots 1380000, n 400 a heat): run wins at heat 0 82.2 to 85.5 (+3.2 +-1.9), heat 4 63.8 to 65.0 (+1.2 +-1.8); 15 and 13 campaigns ended otherwise. A board the squad could not cross cost runs. It stays: the old boards were a fault, not a difficulty.
+
+## DEFEND AND DECAPITATE: BOTH FAULTS ARE REAL, NEITHER RULE SHIPS YET (2027-01-01)
+
+Two proposals of the fifth campaign, three variants each, bars written first. Base 9b81a66e. Only telemetry landed: one `MODETELE` line a mission under `SIGHTLINE_AITELE=1` (`src/Game.ModeTelemetry.cs`).
+**What is wrong today** (heat 0, n 300 campaigns, missions 2 to 9): a DEFEND sees two hostile shots or fewer in 35% of cases and none in 9%; every wave lands on the east edge. A DECAPITATE is over by turn 2 in 47% and by turn 3 in 76%. The target's charge is at most a third of that: one board in three lands the squad in the middle, some 11 tiles from the target instead of 20, and 71% of those are over by turn 2.
+**Second landing edge** (every second wave from the north or south, named a turn ahead): does what it is for everywhere, run wins at heat 0 83.5 to 81.3 and RECRUIT 57.5 to 60.2, but heat 4 62.7 to 56.5 (-6.2 +-4.1, n 600) where 4 were allowed. Missed.
+**The target stays** (keeps its post, the squad lands at an edge, 20 tiles off where the place allows): over by turn 2 in 9%, by turn 3 in 34%, run wins -0.3; but +1.86 turns (1 allowed) and 6.8 points more turns without a shot (5 allowed). Missed, tuning slots only, no confirmation.
+By hand, one board each, both played better than the same missions of the fifth campaign: the south wave was the first worry in that DEFEND, and the DECAPITATE became a patrol, a call, an approach and a fight on a roof instead of two turns.
+Patches, bars and tables: `docs/measurements/modes90/`.
