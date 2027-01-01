@@ -23174,3 +23174,15 @@ Two act 2 missions by hand at 1280x800: M9 RESCUE (won, turn 24, three dead), M1
 - An event's "+1 Heat" says what that rung brings ("HEAT 4: Enemies +3 HP from mission 7; ...").
 
 **Left:** zoomed in, a squad wider than the free area still lies under the panels; after a floor switch by hand the selected soldier can lie under the action bar; FOLLOWS can lie on the captive's own foot, the ROOF RAMP word on a sign of a way, FLOOR n on a neighbour's marker; the dashed line to THEY WILL SEARCH HERE is long. The roof-edge shove, the HOLD sign and the event card were seen staged only, INBOUND not at all on this build. No self-test covers the roof edge, the roster card beside its soldier or the arrows under banners.
+
+## BETWEEN THE FIGHTS: WAYS ON, THE FALLEN, AND AN EMERGENCY SQUAD OF ONE'S OWN (2027-01-01)
+
+The stretch from the end of a mission to the next one played through with real clicks three times (RECRUIT early, mid-run after a loss, after a wipe); the fights between were skipped, so wins, deaths and the wipe were forced. Found, worst first, and mended:
+- **The wipe named nobody** and strangers came, one with a dead soldier's name. THE SQUAD IS GONE names them one after another (7.4 s, any key goes on), then PROMOTIONS opens as THE EMERGENCY SQUAD: a bot's picks stand there already, all can be changed, SEND THEM IN. `Game.ReliefAsks` is set by the player's launch only; bots go the old way.
+- **The ways on** were readable one at a time under the pointer. Each has a card in the barracks now (pay, force, task, ground), two clicks go there; the debrief lines are behind DEBRIEF. THE FALLEN stand in a strip, glyph and name.
+- **The pressure banner was never on screen:** ENEMY TURN took it in the same frame. Its words stand under that one, and under PLAYER TURN if the hostiles' turn was over at once.
+- **Debrief:** who the dead were (class, rank, kills, bonds); it said NOBODY IS WOUNDED over somebody who had gone in wounded.
+- **Events** say WHO a choice means (`EventCatalog.WhoSays`, the pickers of `Apply`). **Briefings:** the task first, nine lines at most. **Finale:** a hostile that died in the same blast was named in place of the boss.
+
+Judged and left: the sounds at the end of a mission and a run peak at about -9 dBFS without clipping (rendered and read, not heard).
+**Left:** at 120% text with an event and fallen soldiers the cards of the ways on lose their last lines (the pointer shows them). Not seen by hand: an emergency squad with a survivor in it, the Relight second try through the new screen. Trap: a self-test started in a worktree while its sweep runs shares `.xdg` and fails the save tests falsely.

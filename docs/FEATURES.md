@@ -1351,6 +1351,8 @@ photographed.
   recruits. They have two thirds of the best soldier's XP and what their ranks give (fork, second ability, perks), chosen for them by class and doctrine; no gear, scars or bonds.
   Who lay bleeding is lost and on the roll of the fallen; who sat the mission out leaves the squad, alive. The banner names both. `SIGHTLINE_RELIEF=0`; `SIGHTLINE_RELIEFTEST`;
   numbers in `docs/measurements/relief85/`.
+  The player makes the recruits' choices first: the PROMOTIONS screen opens as THE EMERGENCY SQUAD with every pick a bot would take already made, all of it changeable, and SEND THEM IN starts
+  the second try (`Game.ReliefAsks`, set by the player's launch only, so bots play as measured). Closing the window there counts as SEND THEM IN. No recruit bears the name of somebody who fell.
 - **One more try**: the first escape restarts the finale with the soldiers who stand and the bench, after the usual debrief; the bleeding stay behind, recruits fill the
   seats. It spends the run's emergency squad (none at heat 7 and 8, or once spent: then the first escape ends the run, and the briefing says "This is the last try").
 - **DAILY's heat** (0 to 3) is drawn anew each day; it used to stay the same for ten days on end.
@@ -1389,3 +1391,11 @@ photographed.
 - **Bleeding on one walk** is one number over the soldier and one line in the log.
 - **CAUSE OF DEATH** is kept in the run's save (`Run.KilledBy`) and survives a CONTINUE. A CONTINUE does not fly the SCOUT FLIGHT again: its marks grow old.
 - **An event that raises the heat** says what the next rung brings.
+- **Between the missions** (barracks, `Hud.cs`): every way on has a card of its own over the map, with what it pays, the force, what the task costs, the pods with a rule of their own, what comes
+  after the win and the ground (`Hud.OpRows`); two clicks on the card or on its node go there. The debrief is not repeated: DEBRIEF, top left, opens it again. An event leaves one line (who, what).
+- **Who fell.** The barracks keep THE FALLEN of the run, glyph and name, the last one first, with rank, kills, bonds and place under the pointer. The debrief says beside a name what they had been.
+  When the whole squad falls, THE SQUAD IS GONE names them one after another (`EndMoment.Fell`).
+- **An event says WHO** its choice means, before the click (`EventCatalog.WhoSays`).
+- **The first card of a mission** opens with the task and is nine lines at the most; place, arena and the general line of a mixed force are on the card that a click on the objective line brings back (`Game.AtTheStart`).
+- **The pressure clock is heard and read:** its words stand under ENEMY TURN when it goes up, and under PLAYER TURN when that one was over at once. Until wave 87 ENEMY TURN wrote over them in the same frame.
+  Tests: RELIEFTEST, REPORTTEST (debrief, clock, barracks at four text sizes), ARRIVALTEST, EVENTTEST, ENDTEST.

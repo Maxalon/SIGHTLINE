@@ -117,7 +117,12 @@ public partial class Game
         PayNothing();
         _run.DebriefSurvivors(atOnce: true);
         FillSeats(_run.Deployed.Count, _run.TakenCallsigns(), bestXp);
-        if (Relief) foreach (var u in _run.Squad.Except(stayed)) Train(u);      // and the one the debrief sent: no barracks comes after this mission
+        if (Relief && !(ReliefAsks && !AutoPlay)) foreach (var u in _run.Squad.Except(stayed)) Train(u);      // and the one the debrief sent: no barracks comes after this mission
+        ThenGo(() => OnceMore(kept, bleeding)); return true;
+    }
+
+    void OnceMore(int kept, List<Unit> bleeding)
+    {
         FallBack();
         Replay.Second(_run, $"escape kept {kept} left {bleeding.Count} killed {Enemies.Count(e => !e.Alive)} of {Enemies.Count + HeldBack} turns {_turnCount} boss {Hvt?.Hp ?? 0}");
         SetupMission(_run.Mission);
@@ -125,7 +130,6 @@ public partial class Game
         BannerSub = GuardLeft is { } left ? $"{kept} still with you{(bleeding.Count > 0 ? $", {bleeding.Count} left behind" : "")}. {left}. Last try"
             : $"{(kept == 1 ? "1 soldier is" : kept + " soldiers are")} still with you" + (bleeding.Count > 0 ? $", {bleeding.Count} left behind" : "") + ". The next time it gets away the run is over";
         BannerMax = BannerTimer = 4f;      // two lines that matter, on a board that is new
-        return true;
     }
 
     // ── words ──

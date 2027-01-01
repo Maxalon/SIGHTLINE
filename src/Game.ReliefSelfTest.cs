@@ -9,7 +9,8 @@ public partial class Game
     /// SIGHTLINE_RELIEFTEST=1: the emergency squad (src/Game.Relief.cs), through the real end of a mission. (a) every recruit has what the ranks owe before the
     /// mission starts, nothing is left to choose, and it is less than the lost squad had; (b) the same soldiers by name and class, and the same next draw,
     /// with and without the rule; (c) who lay bleeding is on the roll of the fallen, once, and who sat out is not, and the banner says both; (d) the save keeps it;
-    /// (e) the recruits who fill up the squad for the second try of a finale are trained too, and whoever they join is left as they were.
+    /// (f) the player is asked first: every choice is made the way a bot makes it, can be changed, and what the screen shows is what goes in; nobody bears the name of
+    /// somebody who fell; who was lost is named as the mission ends. (e) the recruits who fill up the squad for the second try of a finale are trained too, and whoever they join is left as they were.
     public static string ReliefSelfTest()
     {
         var fails = new List<string>(); void Must(bool ok, string what) { if (!ok && fails.Count < 12) fails.Add(what); }
@@ -60,6 +61,26 @@ public partial class Game
                 // a perk's hand is a draw of the rank that gives it: the streams are the same as long as the ranks deal alike
                 Must(o._run.Squad[0].Name == run.Squad[0].Name && o._run.Squad[0].Cls == run.Squad[0].Cls, $"(b) {at}: another first recruit");
             }
+            // (f)
+            foreach (int m in new[] { 4, 7, 9 }) for (int seed = 1; seed <= 4; seed++)
+            {
+                ReliefAsks = true; string at = $"(f) m{m} seed {seed}"; var (g, old, _, _, _) = Wipe(m, 8500 + seed, on0); var run = g._run;
+                Must(g.Relieving && g.Phase == Phase.Barracks && g.Promo is { Open: 0, Relief: true } q && q.All.Count > 0, $"{at}: nobody is asked ({g.Phase})"); if (!g.Relieving) continue;
+                Must(!run.Squad.Any(u => run.Fallen.Contains(u.Name)), $"{at}: a recruit is called like somebody who fell");
+                string Kits(Run r) => string.Join(" ; ", r.Squad.Select(u => $"{u.Name} {string.Join("+", u.Ups)} {u.MaxHp} {u.Mobility} {u.Aim}"));
+                g._run = run.Copy(); foreach (var u in g._run.Squad) g.Train(u); string bots = Kits(g._run); g._run = run; var p = g.Promo;
+                Must(Kits(run) != bots, $"{at}: given before anybody said so");
+                if (seed % 2 == 0) { var c = p.All.Last(); p.Show(c); p.Pick(c.Cards[0] == c.Taken ? 1 : 0); Must(p.Now.Taken != c.Taken && p.Open == 0, $"{at}: a choice cannot be changed"); }
+                p.ShowSoldier(run.Squad.Count); string shown = string.Join(" ", p.All.Select(c => $"{run.Squad[c.Who].Name}:{c.Taken}")); g.TakePromotions(p);
+                Must(!g.Relieving && g.Phase == Phase.PlayerTurn && g.Players.Count(u => !u.IsVip) == Run.DeployCapFor(m) && run.PendingPerks.Count + run.PendingSpecs.Count == 0, $"{at}: the second try does not begin ({g.Phase})");
+                Must(p.All.Count > 0 && shown.Split(' ').All(s => run.Squad.Any(u => s == $"{u.Name}:{u.Ups.LastOrDefault(i => s.EndsWith(":" + i))}")), $"{at}: shown {shown}, given {Kits(run)}");
+                Must((Kits(run) == bots) == (seed % 2 != 0), $"{at}: {(seed % 2 != 0 ? "left as it stood" : "changed")}, and the squad is {Kits(run)}, a bot's {bots}");
+            }
+            ReliefAsks = false;
+            {
+                EndMoments = true; var (g, old, _, sat, _) = Wipe(5, 8501, on0); EndMoments = false;
+                Must(g.Ending is { Won: false } e && e.Fell.Length == old.Count - 1 && !e.Fell.Contains(sat) && e.Fell.All(old.Contains), $"(f) the end names {g.Ending?.Fell.Length} of {old.Count - 1}");
+            }
             // (e)
             Relief = on0; Util.Reseed(8600);
             {
@@ -71,7 +92,7 @@ public partial class Game
                 Must(was.All(run.Squad.Contains) && !run.PendingPerks.Any(p => came.Contains(p.Unit)) && !run.PendingSpecs.Any(p => came.Contains(p.Unit)), "(e) a recruit still has a choice to make");
             }
         }
-        finally { Relief = on0; EndMoments = ends0; Cfg.SetBoard(w0, h0, t0); }
+        finally { Relief = on0; ReliefAsks = false; EndMoments = ends0; Cfg.SetBoard(w0, h0, t0); }
         return fails.Count == 0 ? $"RELIEFTEST: PASS (the emergency squad comes with what its ranks give, upgrades each against the lost squad:{seen}; who bled is remembered, who sat out is named)" : "RELIEFTEST: FAIL (" + string.Join("; ", fails) + ")";
     }
 }

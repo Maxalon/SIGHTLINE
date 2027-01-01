@@ -51,10 +51,10 @@ public static partial class Hud
         Raylib.DrawRectangleRounded(card, 0.03f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
 
-        string title = p.All.All(c => c.Bonus) ? "FIELD TRAINING" : "PROMOTIONS";
+        string title = p.All.All(c => c.Bonus) ? "FIELD TRAINING" : p.Relief ? "THE EMERGENCY SQUAD" : "PROMOTIONS";
         Cfg.TitleText(title, new Vector2(cx - (int)Cfg.TitleMeasure(title, 34, 1f).X / 2, y + 16), 34, 1f, Pal.Accent);
-        string sub = $"{p.All.Count - p.Open} of {p.All.Count} chosen.  You can change every choice until you take {(p.All.Count == 1 ? "it" : "them all")}.";
-        Cfg.Text(sub, new Vector2(cx - (int)Cfg.Measure(sub, 14, 1f).X / 2, y + 60), 14, 1f, Pal.TxtDim);
+        string sub = p.Relief && p.Open == 0 ? (p.Says == null ? "What the recruits have learned stands here already." : p.Says + ".") + " Change what you like, then they go in." : $"{p.All.Count - p.Open} of {p.All.Count} chosen.  You can change every choice until you take {(p.All.Count == 1 ? "it" : "them all")}.";
+        int subFs = FitSize(sub, 14, 10, w - 40); Cfg.Text(sub, new Vector2(cx - (int)Cfg.Measure(sub, subFs, 1f).X / 2, y + 60), subFs, 1f, Pal.TxtDim);
 
         // ── the squad ──
         var squad = p.Seen.Squad; int n = squad.Count, cw = Math.Min(188, (w - 40 - 8 * (n - 1)) / n), rx = cx - (cw * n + 8 * (n - 1)) / 2, ry = y + 88;
@@ -130,7 +130,7 @@ public static partial class Hud
         FootNote(foot, cx, cy + ch + 8, w - 40, 3);
 
         bool ready = p.Open == 0; var onward = ready ? null : p.NextOpen(); PromoGoBtn = new Rectangle(cx - 130, y + h - 58, 260, 44);
-        if (ready) DrawOverlayButton(PromoGoBtn, p.All.Count == 1 ? "TAKE IT" : "TAKE ALL", Pal.Good, "Enter");
+        if (ready) DrawOverlayButton(PromoGoBtn, p.Relief ? "SEND THEM IN" : p.All.Count == 1 ? "TAKE IT" : "TAKE ALL", Pal.Good, "Enter");
         else
         {   // quiet until it counts: a pick goes on to the next one by itself
             bool hot = onward != null && Hot(PromoGoBtn); Raylib.DrawRectangleRounded(PromoGoBtn, 0.3f, 8, hot ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));

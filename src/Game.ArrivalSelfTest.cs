@@ -128,10 +128,11 @@ public partial class Game
             // ── (D) ──
             foreach (int tower in new[] { 0, 5 }) for (int seed = 0; seed < 12; seed++) foreach (var obj in new[] { Objective.Defend, Objective.Rescue, Objective.Hack })
             {
-                Storeys.Tower = tower; Storeys.Act2 = tower > 0; g = StageBoard(7900 + seed, 7 + seed % 3, obj); if (g.BriefLines == null) continue; int n = g.BriefLines.Length; rows += g.BriefKept.Length - n; most = Math.Max(most, n);
+                Storeys.Tower = tower; Storeys.Act2 = tower > 0; g = StageBoard(7900 + seed, 7 + seed % 3, obj); if (g.BriefLines == null) continue; var was = g.BriefLines; int n = was.Length; rows += g.BriefKept.Length - n; most = Math.Max(most, n);
                 var who = g.AnswersHere.Select(Answers.Name).ToList(); if (g.Enemies.FirstOrDefault(Bosses.OwnCard) is { } b) who.Add(b.Name);
                 foreach (var w in who) { Is(g.BriefLines.Any(l => l.Contains(w)), $"D:{obj} seed {seed}: nobody names {w}"); Is(g.BriefKept.Any(l => l.Contains(w)), $"D:{obj} seed {seed}: the kept card lost {w}"); }
-                Is(!g.BriefLines.Any(l => l.StartsWith("HARDENED")) && n <= 9, $"D:{obj} seed {seed}: a card of {n} lines"); Is(g.BriefAgain() && g.BriefLines == g.BriefKept, "D:a click on the objective line has less than all of it");
+                Is(!g.BriefLines.Any(l => l.StartsWith("HARDENED")) && n <= 9, $"D:{obj} seed {seed}: a card of {n} lines"); Is(g.BriefAgain() && g.BriefLines == g.BriefKept, "D:a click on the objective line has less than all of it"); string first = g.BriefKept[2], nobodys = Voice.FactionBriefLine(Faction.None);
+                Is(was[0] == first && !was.Contains(g.BriefKept[0]) && !was.Contains(nobodys) && !was.Any(l => l.StartsWith(Voice.PrepIdle)), $"D:{obj} seed {seed}: the card opens with '{was[0]}'");
             }
             Is(rows > 40, $"D:vacuous, {rows} lines fewer");
 
