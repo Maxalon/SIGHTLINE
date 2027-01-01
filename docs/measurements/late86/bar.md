@@ -29,3 +29,24 @@ ALL BARS
  (Heat 4 today on these fresh slots: 64.0; on the first 300: 67.0. All 900 slots together, the first 300 chosen on: +1.4, +3.9, +4.4.)
 answers.patch: `git apply` on main 323313d4. Release 0 warnings, RETURNTEST (red with SIGHTLINE_HEATANSWER=0), LADDERTEST, CODEXTEST, SAVETEST, MISSIONSAVETEST, PAIRTEST pass on it. No full sweep and no monkey run.
 Not measured: act 2, RECRUIT's own bot above greedy, heats 7 and 8.
+
+SECOND EXPERIMENT, written Fri Jan  1 11:20:16 UTC 2027 before any run of it.
+ It was suggested by the result of the first, so only slots never used count (1300000-1329999). No tuning slots, no adjustment, no stopping early, no second chance.
+LEVER: answers.patch unchanged, but ELITE CADRE keeps +1 HP from mission 7 (today +3, first version 0); HARDENED 0 (today +2). Today's rules = the same build with SIGHTLINE_HEATANSWER=0. Tree: main 323313d4.
+BARS, by point value, paired, n 600 a heat on 1300000-599
+ 1 heat 2, 4 and 6 within +-4 of today; order of heats kept.
+ 2 heat 0 and RECRUIT greedy bit-identical, 50 runs each (1304000-049), against the build without the patch.
+ 3 heat 4, missions 7-9 (first tries): hits a kill <= 2.45; dead in two hits or less >= 57%; CERTAIN SHOT kills a fresh hostile >= 20%; turns not more than +0.2; answers 1-4 a mission; soldiers lost within +-0.25.
+ 4 no TIMEOUT, no exception.
+REPORTED, gating only outside +-7 (n 300 a side): heat 8 (1301000-299), act 2 at heat 4 (1302000-299), a WATCH squad at heat 4 (SIGHTLINE_BOTPLAN=LINE:WATCH, 1303000-299).
+ WATCH against the rest: its gain minus the gain of the focus bot at heat 4, with the error of the difference.
+Any bar missed: source reverted, patch and tables kept.
+Fri Jan  1 12:38:56 UTC 2027 SECOND EXPERIMENT, gating runs in (1300000-599, n 600 a heat): heat 2 73.5 -> 73.8 (+0.3 +-3.1), heat 4 62.2 -> 68.8 (+6.7 +-3.6), heat 6 44.5 -> 47.8 (+3.3 +-3.8).
+ BAR 1 MISSED at heat 4. Heat 4 M7-9: 2.68 -> 2.33 hits a kill, 46 -> 65% in two or less, CERTAIN SHOT kills fresh 2 -> 34%, turns 7.99 -> 7.45, answers 2.75: met. Soldiers lost 0.72 -> 0.43 (-0.29): MISSED by 0.04.
+ Bar 2 met: not one of 50 + 50 campaigns differs (44 and 31 won). Patch. The reported runs still finish.
+ A slip of mine: a trailing blank in the queue file joined two lines, so Q8 and PA did not start and were queued again with the same arguments.
+Fri Jan  1 13:18:24 UTC 2027 REPORTED RUNS (n 300 a side): heat 8 14.0 -> 14.7 (+0.7 +-4.4), act 2 at heat 4 67.3 -> 66.0 (-1.3 +-5.1), WATCH squad at heat 4 58.0 -> 64.0 (+6.0 +-5.7). All inside +-7.
+ WATCH gains no more than the focus bot (-0.7 +-6.7): the suspicion above, that watch builds get easier, is not borne out. No TIMEOUT, no exception in 18 logs.
+RESULT: bars 1 (heat 4) and the soldiers-lost bar missed, patch kept (answers-plus1.patch), source as on main. Not played by hand, no sweep.
+ LADDERTEST is RED on this patch: ELITE CADRE's card is 102 characters long, 76 fit. It would need shorter words.
+ One reading of both trials: heat 4 with the answers wins 68.7 and 68.8, with and without the 1 HP, against 64.0 and 62.2 today. HP is what costs at heat 4; the answers take back only part of it.
