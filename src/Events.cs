@@ -365,6 +365,22 @@ public static class EventCatalog
         if (c.HasSecond && c.Outcome2.Kind == EventOutcomeKind.GrantPrep && run.UpcomingFaction() is var f && f != Faction.None) says = $"-{cost} intel. {Run.FactionName(f)}: {Game.PrepDoes(f)}";
         return owed > 0 && owed <= node.Intel + run.EventPay ? says + $"  ({owed} out of the pay)" : says;
     }
+    /// Who "a soldier" in a choice is, by name; null: nobody, or the player says so later. The same pickers as Apply.
+    public static string WhoSays(Run run, EventChoice c)
+    {
+        string Of(EventOutcome o) => o.Kind switch
+        {
+            EventOutcomeKind.GrantWeaponMod => Gear.Taker(run, UpIds.Of(o.Mod))?.u.Name ?? "nobody has the slot free, it goes to the stores",
+            EventOutcomeKind.HealSoldier => ToHeal(run, o.Amount)?.Name, EventOutcomeKind.WoundSoldier => LeastWounded(run)?.Name,
+            EventOutcomeKind.GrantGrenades => SoldierLowestGrenades(run, new()) is not { } a ? null : o.Amount >= 2 && SoldierLowestGrenades(run, new() { a.Name }) is { } b ? $"{a.Name} and {b.Name}" : a.Name,
+            EventOutcomeKind.GrantTrait => SoldierLackingTrait(run, o.Tr)?.Name, EventOutcomeKind.GrantScar or EventOutcomeKind.RankKills => Greenest(run)?.Name,
+            EventOutcomeKind.CureScar => MostScarred(run) is { } s ? $"{s.Name}, {ScarDef.Name(s.Scars[^1])}" : null, EventOutcomeKind.ReleaseSoldier => HighestRank(run)?.Name, _ => null,
+        };
+        var who = new[] { Of(c.Outcome), c.HasSecond ? Of(c.Outcome2) : null, c.HasThird ? Of(c.Outcome3) : null }.Where(s => s != null).Distinct().ToList();
+        return who.Count == 0 ? null : "WHO: " + string.Join(", and then ", who);
+    }
+    static Unit ToHeal(Run run, int amount) => amount >= 0 && Wounds.HpCap > 0 ? run.Squad.OrderByDescending(q => Wounds.Top(q) - q.Hp).FirstOrDefault() : MostWounded(run);      // some HP go to whoever they can do something for
+
     /// What the rung is that a choice adds to this run, null where it adds none.
     public static string HeatSays(Run run, EventChoice c, GameMode mode = GameMode.Campaign)
     {
@@ -431,10 +447,9 @@ public static class EventCatalog
             }
             case EventOutcomeKind.HealSoldier:
             {
-                var u = MostWounded(run);
+                var u = ToHeal(run, o.Amount);
                 if (u == null) return "no one to treat";
                 if (o.Amount < 0) { u.Hp = u.MaxHp; u.Wound = 0; return $"{u.Name} fully healed"; }
-                if (Wounds.HpCap > 0) u = run.Squad.OrderByDescending(q => Wounds.Top(q) - q.Hp).First();      // whoever it can do something for
                 int had = u.Hp;
                 u.Hp = Math.Max(u.Hp, Math.Min(Wounds.Top(u), u.Hp + o.Amount));
                 return Wounds.HpCap > 0 ? $"{u.Name} healed +{u.Hp - had}" : $"{u.Name} healed +{o.Amount}";
@@ -766,6 +781,15 @@ public static class EventCatalog
         int sq0 = run.Squad.Count;
         Apply(run, new EventOutcome { Kind = EventOutcomeKind.Recruit, Veteran = true });
         if (run.Squad.Count != Math.Min(Run.RosterMax, sq0 + 1)) fails.Add("recruit");
+
+        // WHO a choice means is who Apply takes
+        foreach (var ev in All) foreach (var c in ev.Choices)
+        {
+            var r = MakeTestRun(); r.Squad[2].Hp = 1; r.Squad[1].Scars.Add(Scar.Vendetta); r.Squad[3].Rank = 3; r.Squad[0].BonusGrenades = 1; string who = WhoSays(r, c) ?? "";
+            string was(Unit u) => $"{u.Hp} {u.MaxHp} {u.Wound} {u.BonusGrenades} {u.Xp} {u.Scars.Count} {u.Traits.Count} {u.WeaponMods.Count}"; var kin = r.Squad.ToList(); var before = kin.ConvertAll(was);
+            foreach (var o in new[] { c.Outcome, c.HasSecond ? c.Outcome2 : default, c.HasThird ? c.Outcome3 : default }) if (o.Kind is not (EventOutcomeKind.Recruit or EventOutcomeKind.GrantBoon or EventOutcomeKind.GrantBonusPerk) && o.ChancePct == 0 && !o.SquadWide) Apply(r, o);
+            for (int i = 0; i < kin.Count; i++) if ((was(kin[i]) != before[i] || !r.Squad.Contains(kin[i])) && !who.Contains(kin[i].Name)) fails.Add($"who:{ev.Id} {kin[i].Name} and it says '{who}'");
+        }
 
         var trU = SoldierLackingTrait(run, Trait.Killer);
         Apply(run, new EventOutcome { Kind = EventOutcomeKind.GrantTrait, Tr = Trait.Killer });

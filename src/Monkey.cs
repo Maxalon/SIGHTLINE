@@ -342,7 +342,7 @@ public partial class Game
     internal int MonkeyFoe => _aiIdx;
 
     /// Which of the barracks' desks is open, or how far a screen before a mission has got.
-    internal string MonkeyDesk() => Phase != Phase.Barracks || _run == null ? "" :
+    internal string MonkeyDesk() => Phase != Phase.Barracks || _run == null ? "" : Relieving ? "promotions" :
         _reportOpen ? "report" : !_shopDone ? ArmoryMode ? "loadout" : "shop" : Promo is { } pr ? $"promotions {pr.Open} of {pr.All.Count}"
         : _run.BoonOffer.Count > 0 ? "boon" : EventPending ? "event" : _run.NextNodes().Count > 0 ? "map" : "cards";
 

@@ -22,7 +22,7 @@ public static partial class Hud
             int size = e.Kind == Game.EndKind.Finale ? 60 : e.Kind is Game.EndKind.Boss or Game.EndKind.Over ? 50 : 42;
             var m = Cfg.Measure(e.Word, size, 3f); while (m.X > W - 160 && size > 24) m = Cfg.Measure(e.Word, size -= 2, 3f);
             var s = e.Sub == null ? Vector2.Zero : Cfg.Measure(e.Sub, 20, 1f);
-            float h = m.Y + (e.Sub == null ? 0f : s.Y + 10f) + 36f, y = H * 0.70f - h * 0.5f;
+            float h = m.Y + (e.Sub == null ? 0f : s.Y + 10f) + 36f, y = H * (e.Fell.Length > 0 ? 0.48f : 0.70f) - h * 0.5f;
             // a dark band that opens from the middle, so the word stands on any board
             float open = Util.EaseOutQuad(a), half = W * 0.5f * open;
             Raylib.DrawRectangleGradientH((int)(W * 0.5f - half), (int)y, (int)half, (int)h, Pal.RGBA(4, 6, 9, 0), Pal.RGBA(4, 6, 9, 225));
@@ -35,11 +35,25 @@ public static partial class Hud
             Cfg.Text(e.Word, new Vector2(MathF.Round((W - m.X) * 0.5f), y + 17f), size, 3f, Raylib.Fade(ink, a));
             if (e.Sub != null) Cfg.Text(e.Sub, new Vector2(MathF.Round((W - s.X) * 0.5f), y + 25f + m.Y), 20, 1f, Raylib.Fade(Pal.Txt, Util.Clamp((e.T - e.WordAt - 0.35f) / 0.3f, 0f, 1f)));
         }
+        if (a > 0f && e.Fell.Length > 0) DrawTheFell(e.Fell, H * 0.48f + 88f, e.T - e.WordAt - 0.7f);
         if (e.T > 0.6f) { const string go = "ANY KEY GOES ON"; var gm = Cfg.Measure(go, 13, 1f); Cfg.Text(go, new Vector2(MathF.Round((W - gm.X) * 0.5f), H - 34f), 13, 1f, Raylib.Fade(Pal.TxtDim, 0.8f)); }
 
         float left = e.Length - e.T;
         if (e.Kind == Game.EndKind.Over && Display.Enabled && Display.PostFX) SignalLost(1f - Util.Clamp(left / 0.7f, 0f, 1f));
         else if (left < 0.4f) Raylib.DrawRectangle(0, 0, W, H, Raylib.Fade(Pal.RGBA(4, 6, 9), 1f - MathF.Max(0f, left) / 0.4f));
+    }
+
+    /// A squad's own soldiers once more, one after the other: the glyph they wore on the board, the name, what they had become.
+    static void DrawTheFell(Unit[] fell, float y, float t)
+    {
+        const float cw = 186f; float x = (Cfg.ScreenW - cw * fell.Length) * 0.5f, k = MathF.Max(1f, Cfg.UiScale);
+        for (int i = 0; i < fell.Length; i++)
+        {
+            var u = fell[i]; float a = Util.Clamp((t - i * 0.22f) / 0.5f, 0f, 1f), cx = x + cw * (i + 0.5f); if (a <= 0f) return;
+            void Mid(string s, float dy, int size, Color c) { int fs = FitSize(s, size, 10, (int)cw - 8); Cfg.Text(s, new Vector2(MathF.Round(cx - Cfg.Measure(s, fs, 1f).X * 0.5f), y + dy), fs, 1f, Raylib.Fade(c, a)); }
+            Renderer.DrawCodexGlyph(u.Cls, new Vector2(cx, y + 14f), Raylib.Fade(Pal.Foe, 0.8f * a), 2f);
+            Mid(u.Name, 46f, 18, Pal.Txt); Mid($"{u.RankName} {u.Cls}", 46f + 23f * k, 12, Pal.TxtDim); Mid(u.Kills == 1 ? "1 kill" : $"{u.Kills} kills", 46f + 40f * k, 12, Pal.TxtDim);
+        }
     }
 
     // ── THE SHEET OF A CAMPAIGN, won or lost: how it ended, the way through the map with the fallen where they fell, who came home. The numbers are one line.

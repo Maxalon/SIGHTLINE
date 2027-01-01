@@ -56,8 +56,8 @@ public partial class Game
             New(Run.MaxMissions, null); gun = g.Players[1]; var boss = g.Hvt; Must(boss != null && g.Objective == Objective.Decapitate, "(a) no boss in the finale");
             if (boss != null)
             {
-                Fell(g, boss, gun); var (last, w2, s2) = Play(Won); lengths += $", finale {last:0.0}";
-                Must(last > won + 3f && w2?.EndsWith("IS DOWN") == true && s2?.Contains(gun.Name) == true, $"(a) the finale: {last:0.0} s, '{w2}', '{s2}'");
+                string whom = Bare(boss.Name).ToUpperInvariant(); Fell(g, boss, gun); if (g.Enemies.Find(e => e.Alive) is { } near) Fell(g, near, gun); var (last, w2, s2) = Play(Won); lengths += $", finale {last:0.0}";
+                Must(last > won + 3f && w2 == $"THE {whom} IS DOWN" && s2?.Contains(gun.Name) == true, $"(a) the finale: {last:0.0} s, '{w2}', '{s2}'");
                 Must(g.LastBlowBy == gun.Name && !string.IsNullOrEmpty(g.LastBlowOn) && g.EndHome?.Count == g.Players.Count(p => p.Alive && !p.IsVip), $"(a) the sheet: '{g.LastBlowBy}' on '{g.LastBlowOn}', {g.EndHome?.Count} home");
             }
             New(1); g._run.CheckpointUsed = true; foreach (var p in g.Players.ToList()) Fell(g, p, null);

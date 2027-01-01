@@ -519,6 +519,7 @@ public partial class Game
     public const int PressureMax   = 4;        // rung cap
     public const int PressureAimPerRung = 3;   // enemy aim bonus per rung (+3..+12)
     public int Pressure;                        // current rung 0..PressureMax (HUD reads this)
+    string _pressureSays;                       // the clock has just gone up: ENEMY TURN takes the banner in the same frame, so it is said under that one and the next
     int _pressureWaves;                         // count of reinforcement waves the clock has dropped
 
     // ── C3 THE TWO GAMES: the clock's two arms are not the same thing ────────────────────────
@@ -833,7 +834,7 @@ public partial class Game
         if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
         if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); if (GroundBrief() is { } plan) BriefLines = BriefLines.Append(plan).ToArray(); if (FallBrief is { } edge) BriefLines = BriefLines.Append(edge).ToArray(); }
         else if (Acts.Of(Act).Towers && n < Mission.TowerFrom && !Storeys.Opening) BriefLines = BriefLines.Append($"No tower yet. They start at mission {Mission.TowerFrom}.").ToArray();
-        BriefHead = Voice.BriefHead(Objective);
+        BriefHead = $"{Voice.BriefHead(Objective)}, {Voice.RegionName(n, _run.MapSeed)}";
         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
         // (brief C4 / DESIGN.md 3.B "don't spring state changes with no warning"), so the one card
         // that already exists to say "here is what this mission is" names the rule in one sentence.
@@ -859,9 +860,12 @@ public partial class Game
         if (BriefLines != null && StandBrief is { } stand) BriefLines = BriefLines.Append(stand).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
         BriefKept = BriefLines;
-        if (BriefLines != null) BriefLines = BriefLines.Where(ForTheStart).Concat(WithThem(finale)).Concat(BriefLines.Where(l => l.StartsWith(StandHead))).ToArray();
+        if (BriefLines != null) BriefLines = AtTheStart(finale, kf == Faction.None && (n > 1 || _run.Act > 1)).Where(ForTheStart).Concat(WithThem(finale)).Concat(BriefLines.Where(l => l.StartsWith(StandHead))).ToArray();
         BriefTimer = BriefReadSeconds(BriefLines);
     }
+
+    /// What to do comes first, then who is there. The place is in the head of the card and in front of the player; that hired guns know no tricks is news once.
+    IEnumerable<string> AtTheStart(bool finale, bool nobodys) => finale ? BriefKept.Skip(1) : BriefKept.Skip(2).Take(1).Concat(BriefKept.Skip(1).Take(nobodys ? 0 : 1)).Concat(BriefKept.Skip(3));
 
     /// What each pod does stands on its card, as in the finale, and on the map. One alone keeps its line, several are named in one.
     IEnumerable<string> WithThem(bool finale)
@@ -875,7 +879,7 @@ public partial class Game
     /// banner and stage label when they happen, and a click on the objective line has all of it.
     /// The same holds before it: how many HP more they have stands on their cards, and a ledge says what a shove does.
     static readonly string[] LaterInTheFinale = { "3. ", "4. ", "EACH CUT SHOCKS", "BEHIND YOU", "THE EDGE", "HARDENED" };
-    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — ")) && !line.StartsWith("MID-BOSS ") && !line.StartsWith(StandHead);
+    bool ForTheStart(string line) => !LaterInTheFinale.Any(line.StartsWith) && !AnswersHere.Any(k => line.StartsWith(Answers.Name(k) + " — ")) && !line.StartsWith("MID-BOSS ") && !line.StartsWith(Voice.PrepIdle) && !line.StartsWith(StandHead);
 
     /// The briefing once more, as it was given: a click on the objective line.
     public bool BriefAgain()
@@ -4415,6 +4419,7 @@ public partial class Game
                 // route to the reference). ExitCodex returns HERE, not to the intro. Live play only —
                 // the rename editor already returned above, so a typed K never reaches this line.
                 if (!AutoPlay && Inp.IsKeyPressed(KeyboardKey.K)) { BeginCodex(); break; }
+                if (Relieving) { if (AutoPlay) ReliefGoes(); else HandlePromotions(); break; }      // src/Game.Relief.cs
                 if (_reportOpen)
                 {
                     if (AutoPlay || Inp.IsKeyPressed(KeyboardKey.Enter) || Inp.IsMouseButtonPressed(MouseButton.Left)
@@ -4605,7 +4610,12 @@ public partial class Game
         var home = _run.Squad.Where(u => u.Alive && !kept.Contains(u)).ToList();
         int bestXp = _run.BestXp(_run.Mission - 1);
         _run.Squad = new List<Unit>(kept);
-        FillSeats(kept.Count, new HashSet<string>(kept.Select(k => k.Name)), bestXp);
+        FillSeats(kept.Count, ReliefAsks ? _run.TakenCallsigns() : new HashSet<string>(kept.Select(k => k.Name)), bestXp);      // no stranger answers to the name of somebody just lost
+        ThenGo(() => Redeploy(kept, bled, home), ReliefSays(kept, bled, home, new())); return true;
+    }
+
+    void Redeploy(List<Unit> kept, List<Unit> bled, List<Unit> home)
+    {
 
         // P15: CLOSE THE MISSION THAT WAS JUST LOST before staging its retry. SetupMission calls
         // Stats.BeginMission on the SAME mission number, which used to overwrite the open record
@@ -4622,11 +4632,10 @@ public partial class Game
         // setup the normal flow uses; it re-checkpoints the save). SetupMission sets its own
         // MISSION banner, so override it AFTER with the reinforcements telegraph.
         SetupMission(_run.Mission);
-        ShowBanner("REINFORCEMENTS DEPLOYED - hold the line.", true, Audio.CueFor(Audio.GameEvent.Reinforce));
+        ShowBanner("THE EMERGENCY SQUAD IS HERE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         BannerSub = ReliefSays(kept, bled, home, _run.Squad.Except(kept).ToList());
         if (GuardLeft is { } left) BannerSub = (BannerSub == null ? "" : BannerSub + ". ") + $"{left}. Last try";
         if (BannerSub != null) BannerMax = BannerTimer = 4f;
-        return true;
     }
 
     /// The one second try of a run is still there for this mission.
@@ -4654,7 +4663,7 @@ public partial class Game
             Run.CatchUp(rec, ReliefXp(bestXp));
             _run.Squad.Add(rec);
             _run.PromoteEligible(rec);
-            if (Relief) Train(rec);
+            if (Relief && !(ReliefAsks && !AutoPlay)) Train(rec);
         }
     }
 
@@ -5812,6 +5821,7 @@ public partial class Game
         : Mode == GameMode.Training ? "the drill is not saved - run it again any time"
         : Mode == GameMode.Skirmish ? (DailyMode ? "today's run is not recorded - retry any time"
                                                  : "nothing is saved - the fight simply ends here")
+        : Relieving ? "the recruits go with what is picked here"
         : Phase == Phase.Barracks ? "the win is saved - picks made here are not"
         : MissionSave.Peek() is { } at && at.Mission == _run.Mission && at.Turn == _turnCount
             ? (at.EnemyPhase ? "you resume where this enemy turn began" : "you resume right here")
@@ -7010,7 +7020,7 @@ public partial class Game
     void UpdatePressure()
     {
         if (!PressureClockObjective()) { Pressure = 0; Combat.PressureAim = 0; return; }
-        int rung = PressureRungFor(PressureTurn);
+        int rung = PressureRungFor(PressureTurn); _pressureSays = null;
         Combat.PressureAim = rung * PressurePerRung;
         if (rung > Pressure)
         {
@@ -7026,7 +7036,8 @@ public partial class Game
                            ? "PRESSURE AT ITS HIGHEST"
                            : "PRESSURE RISING",
                        false, Audio.CueFor(Audio.GameEvent.Reinforce));
-            BannerSub = $"this is taking long: every hostile now aims +{Combat.PressureAim} better" + (rung >= 2 && rung > _pressureWaves && ClockMayReinforce ? ", and more of them come" : "");
+            string bites = $"every hostile now aims +{Combat.PressureAim} better" + (rung >= 2 && rung > _pressureWaves && ClockMayReinforce ? ", and more of them come" : "");
+            BannerSub = "this is taking long: " + bites; _pressureSays = (rung >= PressureMax ? "pressure at its highest: " : "pressure rises: ") + bites;
         }
         Pressure = rung;
         Stats.RecordPressure(rung);   // C3: harness-only high-water mark of the anti-turtle rung
@@ -7112,7 +7123,8 @@ public partial class Game
         _aiStage = AiStage.PickNext;
         _aiPlan = null;
         ClearIntent();
-        ShowBanner("ENEMY TURN", true, Audio.CueFor(Audio.GameEvent.EnemyTurn));
+        ShowBanner("ENEMY TURN", true, _pressureSays != null ? Audio.SilentCue : Audio.CueFor(Audio.GameEvent.EnemyTurn));       // the clock has sounded its alarm
+        if (_pressureSays != null) { BannerSub = _pressureSays; BannerMax = BannerTimer = 3f; }
         Enqueue(new WaitAnim(0.5f), Team.Enemy);
         _checkpointDue = true;   // an ended turn stays ended
     }
@@ -7186,11 +7198,14 @@ public partial class Game
         if (Noted && _noteBad && _ailShown is { CanAct: true } ill) Selected = ill;
         if (Noted && _noteBad) (_noteBy, _notePicks, _noteLook) = (Selected, _picks, NoteLook);       // it stopped in their turn: the turn opens on whom it stopped for, floor and all
         ClearModes();
+        var (clock, left) = (BannerSub, BannerTimer);
         ShowBanner("PLAYER TURN", false);
         SayRally();
         MaybeWaveTelegraph();
         CountHold();
         WardFalls();
+        if (_pressureSays != null && !(clock == _pressureSays && left <= 0f) && BannerText == "PLAYER TURN") { BannerSub = (BannerSub == null ? "" : BannerSub + ". ") + char.ToUpperInvariant(_pressureSays[0]) + _pressureSays[1..]; BannerMax = BannerTimer = 3f; }
+        _pressureSays = null;
         CountQuiet(); ClimbOpen();
         MaybeWithdrawalTrickle();   // B3: the withdrawal is opposed once the asset is reached
         _checkpointDue = true;

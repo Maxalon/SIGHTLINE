@@ -46,6 +46,7 @@ list to open work; write what happened in `docs/DEVLOG.md`.
       Heat 4's middle is played by hand (DEVLOG "HEAT 4 BY HAND, MISSIONS 4 TO 8"): open from it is HP that only thickens from mission 7 on. The emergency squad is mended and the stalled hold proved rare (DEVLOG "THE EMERGENCY SQUAD CAN FIGHT").
       What the board did not say there is mended (DEVLOG "THE BOARD SAYS WHAT THE HAND PLAYER MISSED").
       The picture of towers and crowds is mended from two towers played by hand (DEVLOG "SIGNS STAY BY THEIR PLACE", with what is left).
+      The screens between the fights are played by hand and redone (DEVLOG "BETWEEN THE FIGHTS", with what is left).
       Old switches are being retired (DEVLOG "TWENTY-FOUR OLD SWITCHES GO", with what is next).
       Colour-blind mode, biomes and window sizes are done. The tower's empty floors stay: eleven rules failed, the march is the answer (`docs/TOWER.md` 16 to 18, 23). The eleventh, a relay under a RESCUE's cage, was good by hand and lost campaigns (DEVLOG "A RELAY UNDER THE CAGE, AND WHY IT STAYS OUT").
 - [ ] 7. **RE-BASELINE, THEN ACTS.**

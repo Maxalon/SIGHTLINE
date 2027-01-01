@@ -18,6 +18,7 @@ public partial class Game
     public sealed class EndMoment
     {
         public EndKind Kind; public string Word, Sub; public int X, Y; public bool Dark;     // Dark: nobody is left who scans
+        public Unit[] Fell = Array.Empty<Unit>();      // nobody is left who stands: who went in and does not come back
         public float T, WordAt, Length; public bool Sounded; public Action Then;
         public bool Won => Kind <= EndKind.Finale;
         /// How far the wave has come, in tiles; it starts with the beat after the blow.
@@ -36,6 +37,7 @@ public partial class Game
 
     void NoteBlow(Unit fell, Unit by)
     {
+        if (Objective == Objective.Decapitate && Hvt != null && _blow.On == Hvt) return;      // whoever goes down in the same blast is not whom they came for
         _blow = new FellRec { On = fell, By = by is { Team: Team.Player } ? by : null, X = fell.X, Y = fell.Y };
         NameBlow();
     }
@@ -60,6 +62,7 @@ public partial class Game
         };
         (e.Word, e.Sub) = won ? WonWords(last) : LostWords(why, stand, goesOn);
         (e.X, e.Y) = EndPlace(won);
+        if (!won && !stand && Mode == GameMode.Campaign && Players.Where(p => !p.IsVip && (!p.Alive || p.Downed)).ToArray() is { Length: > 0 } fell) { e.Fell = fell; e.Length += 1.8f; }
         Selected = null; HoverValid = false; PathPreview.Clear(); AimMode = false; Arming = null; BannerTimer = 0f; CalloutText = null; BriefLines = null;
         if (e.Kind != EndKind.Won) { Fx.Texts.Clear(); }
         return true;
