@@ -37,7 +37,7 @@ public partial class Game
     }
     /// Who is behind the blow that is landing; null: nobody, or fire.
     Unit Striker() => ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null };
-    void CallStrike(Unit e, int x, int y, int fuse = SiegeFuse)
+    internal void CallStrike(Unit e, int x, int y, int fuse = SiegeFuse)
     {
         e.ChargeX = x; e.ChargeY = y; e.ChargeTurns = fuse;
         Fx.PopText(e.Pos + new Vector2(0, -30), "CHARGING STRIKE", Pal.Foe, 16f);

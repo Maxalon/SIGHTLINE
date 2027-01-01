@@ -96,10 +96,12 @@ public partial class Game
     /// A NEW CONTACT is over when that one is out of sight, also with another one awake still in it: that one is not new.
     /// Once the squad has seen them die there is nothing left to say of them.
     string NoteNow => _noteOf != null && _fellSeen.Contains(_noteOf) ? null
-        : _glimpse != null && _anims.Count == 0 && (_cameAt != null || MarchTells && _contact != null || !AwakeInSight) && _noteFoe is { } e && !Spotted(e) ? _glimpse
+        : _glimpse != null && _anims.Count == 0 && (_cameAt != null || MarchTells && _contact != null || !AwakeInSight) && _noteFoe is { } e && !Spotted(e) ? _glimpse + (Enemies.Any(o => o != e && Spotted(o)) ? ". ANOTHER IS IN SIGHT" : "")
         : _cameAt != null && _marchNote.EndsWith(_cameAt) && _noteFoe is { } came && Spotted(came) ? _marchNote[..^_cameAt.Length] + CameAt(came)
         : _contact != null && _marchNote.EndsWith(_contact) ? _marchNote[..^_contact.Length] + Contact(Enemies.Where(Spotted).Select(f => f.Alert).DefaultIfEmpty(AlertLevel.Unaware).Max()) : _marchNote;
     string _glimpse, _contact, _cameAt;
+    /// Whom the note on show says was seen and lost: the mark they left is worth an arrow, awake or not.
+    internal Unit SeenAndLost => Noted && _glimpse != null && NoteNow?.StartsWith(_glimpse) == true ? _noteFoe : null;
     /// It walks on after the march has stopped for it: the note names the floor it stands on now.
     string CameAt(Unit e) => Atlas.Tall ? ", " + View3D.FloorName(Grid.FloorAt(e.X)) : "";
     static string Contact(AlertLevel a) => "NEW CONTACT, " + (a == AlertLevel.Alert ? "AND THEY KNOW YOU ARE HERE" : a == AlertLevel.Suspicious ? "AND THEY ARE LOOKING" : "UNAWARE OF YOU");

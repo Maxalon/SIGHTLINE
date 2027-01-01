@@ -196,7 +196,7 @@ public static class Upgrades
         // field doctrines (squad-wide)
         new(UpId.Marksmen, UpKind.Doctrine, "MRK", "MARKSMEN", "Squad +12 aim at long range", Tag.Long,
             Mods: new[] { Q(Stat.Aim, Combat.BoonMarksAim, Cond.Long) }),
-        new(UpId.Fervor, UpKind.Doctrine, "FVR", "FERVOR", "Overwatch reaction shots crit", Tag.Watch,
+        new(UpId.Fervor, UpKind.Doctrine, "FVR", "FERVOR", $"Overwatch shots in their turn: +{Combat.BoonFervorCrit} crit", Tag.Watch,
             Mods: new[] { Q(Stat.Crit, Combat.BoonFervorCrit, Cond.Reaction) }),
         new(UpId.Executioners, UpKind.Doctrine, "EXE", "EXECUTIONERS", "Squad +20 crit vs targets below half HP", Tag.Kill,
             Mods: new[] { Q(Stat.Crit, Combat.BoonExecCrit, Cond.TargetHurt) }),

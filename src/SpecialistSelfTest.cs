@@ -105,6 +105,11 @@ public partial class Game
             Must(Specialist.DoctrineCard(run, doc)?.StartsWith($"{u.Name} KILL {need}/{need}: SPECIALIST") == true, $"the doctrine card says '{Specialist.DoctrineCard(run, doc)}'");
             var before = Specialist.Levels(run); u.Ups.Add(next);
             Must(Specialist.News(run, before).Count() == 1, "becoming a specialist is not reported");
+            {
+                var wore = u.Ups.ToList(); u.Ups.Clear(); var plates = Upgrades.All.Where(r => r.Kind is UpKind.Talent or UpKind.Mod && !r.Retired && r.Tags == Tag.Armor && Upgrades.Works(r.Id)).Take(need).Select(r => r.Id).ToList();
+                before = Specialist.Levels(run); u.Ups.AddRange(plates); string told = Specialist.News(run, before).FirstOrDefault();
+                Must(told?.Contains(" is now an ARMOR") == true, $"{plates.Count} pieces of ARMOR, and the report says '{told}'"); u.Ups.Clear(); u.Ups.AddRange(wore);
+            }
 
             // ---- (D2) only the best line pays, and the card says so before the pick (red with the card that went by the line alone) ----
             Combat.RefreshRunBoons(run.ActiveBoons);

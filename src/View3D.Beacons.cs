@@ -322,7 +322,7 @@ public static partial class View3D
     {
         var from = g.Selected ?? g.Players.Find(u => u.Alive);
         int far = from == null ? 0 : (int)MathF.Round(Util.TileDist(from.X, from.Y, b.X, b.Y));
-        string note = far == 0 ? "OFF VIEW" : $"{far} TILES" + (Atlas.Floor(b.X) > 0 && b.Label != from.Name ? "  " + FloorName(Atlas.Floor(b.X)) : "");
+        string note = far == 0 ? from != null && b.Label != from.Name ? $"AT {from.Name}" : "OFF VIEW" : $"{far} TILES" + (Atlas.Floor(b.X) > 0 && b.Label != from.Name ? "  " + FloorName(Atlas.Floor(b.X)) : "");
         var m = Cfg.Measure(b.Label, 13, 1f); var n = Cfg.Measure(note, 12, 1f);
         var words = new Vector2(MathF.Max(m.X, n.X), m.Y + n.Y);
         Arrow(p, view, b.Ink, b.Minor ? 8f : 11f, words, out var at, out var dir); _pointers.Add((Head(at, b.Minor ? 8f : 11f), b.X, b.Y)); var o = PlateOf(at, dir, words);
