@@ -4,6 +4,9 @@
 
 Probe source: `scratchpad/arch/probe-MapShape.cs` (replaces `Game.MapShape.cs` in a throwaway worktree, since removed). The box was loaded (load ~23), so timings are the MINIMUM of N runs. Treat them as rough.
 
+> **Since then (checked 2027-01-01):** these are findings about 7200d9f. Raised tiles are picked in 3D, missions from 3 on have walls and rooms (`src/Mission.Rooms.cs`), `Grid.CanSee`
+> and one modifier list for the tooltip exist, upgrades are rows in `src/Upgrades.cs`, a mission is saved in the middle (`src/MissionState.cs`), and 24 old flags of F9 are retired.
+
 ## Findings
 
 ### F1. In the default 3D view, clicking a raised tile always selects the wrong tile. CONFIRMED (ran)

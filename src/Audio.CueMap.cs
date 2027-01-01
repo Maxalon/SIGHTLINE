@@ -38,7 +38,7 @@ public static partial class Audio
         Ambush,           // squad concealment breaks — the trap springs
         Reinforce,        // more of them arrive / the pressure clock ticks up / artillery is coming
         Explosion,        // grenade, barrel, siege strike
-        Ability,          // a soldier engages a verb: RUN & GUN / BLITZ / STEADY / SLIPSTREAM / MARK / SUPPRESS
+        Ability,          // a soldier engages a class verb
         Objective,        // objective progress: HACK / CHARGE SET / BEACON / INTEL
         Mend,             // STABILIZE / PATCH / REVIVE / a medic heal
         OverwatchSet,     // a watch is SET

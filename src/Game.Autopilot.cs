@@ -962,8 +962,8 @@ public partial class Game
 
     // ── the shared combat brain (ELIMINATE + every objective's clear-and-advance) ──────
     // The heart of the competent AI. Order of preference for a single soldier:
-    //   1. prep a value-adding ability (STEADY before a strong shot, SUPPRESS/SMOKE a
-    //      dangerous foe, PATCH a badly-hurt adjacent ally, RUN&GUN/BLITZ for tempo);
+    //   1. prep a value-adding ability (SUPPRESSING FIRE / SMOKE on a
+    //      dangerous foe, PATCH a badly-hurt adjacent ally);
     //   2. fire the best expected-value target (finishers + flanks + priority foes first);
     //   3. grenade a 2+ cluster, or a well-covered target we can't shoot well;
     //   4. reposition toward cover / a flanking angle (subtracting tile exposure);

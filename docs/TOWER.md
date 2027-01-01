@@ -258,8 +258,7 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
    bot: it climbs strung out over several floors and creeps while anybody is awake anywhere. A freed captive moves one move a turn.
    Two floors in a row can still be empty: two or three pods, five floors. In ELIMINATE and DECAPITATE the pods now come to meet the squad;
    the climb of a STEAL or SABOTAGE is as it was (section 16).
-2. **DECAPITATE looked like the hard one and was not.** The simple bots ran at the target through everybody else. They now fight first (2026-12-26,
-   `SIGHTLINE_BOTFIGHT=0` for the old way): at heat 4 greedy wins 85% instead of 67% and sloppy 81% instead of 62%; `search` always did, 93%.
+2. **DECAPITATE looked like the hard one and was not.** The simple bots ran at the target through everybody else. They now fight first (2026-12-26): at heat 4 greedy wins 85% instead of 67% and sloppy 81% instead of 62%; `search` always did, 93%.
    The figures for this task in section 10 are the old bot's.
 3. **Tall from the street, less so in the fight.** On floor 1 only one storey lies below, and the floors above are thin lines so that they hide nothing.
 4. **The lowest corner of the building can lie under the action bar** on the upper floors. No tile of the floor in view does, as the camera frames it.
@@ -517,7 +516,7 @@ with half of them dead and nobody in sight, 15 at most.
 
 It speaks up in just over half of those missions. Waits of 8 turns fell from 19% to 2 to 4%, and a kill mission at heat 0 from 11.1 to 9.9 turns, at heat 4 from 12.7 to 11.2.
 
-**The bot** (`BotClimb`, `SIGHTLINE_BOTCLIMB=0`) now looks at floors in order and goes to a heard one first. Carrying a body it waits at the foot of a ladder when
+**The bot** now looks at floors in order and goes to a heard one first. Carrying a body it waits at the foot of a ladder when
 its last action is not enough to climb; before, it wandered off, for 36 turns in one RESCUE.
 
 **Whole campaigns**, bot *search*, slots 110000 and 120000, 160 each, n = 320 a cell:
@@ -873,7 +872,7 @@ An action left over when the march ends the turn is lost, so it reloads a gun th
 **The key after a stop.** Enter means END TURN again once a march is over. The first press then says how many can still act and asks; a second one within 0.8 seconds of the stop does nothing. After a pause the button still reads MARCH ON.
 
 **The squad keeps together.** In the open nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
-While somebody's way this turn takes a stair, ladder or ramp, the foremost goes first with all actions, and the three tiles count from where the last one can be when the turn ends. Holding back after every action left the first ones standing on the landing, and the rest queued below (`SIGHTLINE_MARCHFLOW=0` is that). The price: a stop on a climb can find the foremost one action ahead of the second, who still has both of theirs. On the roof finale that was 8 steps or more in 18 of 27 stops, 3 with the old rule.
+While somebody's way this turn takes a stair, ladder or ramp, the foremost goes first with all actions, and the three tiles count from where the last one can be when the turn ends. Holding back after every action left the first ones standing on the landing, and the rest queued below. The price: a stop on a climb can find the foremost one action ahead of the second, who still has both of theirs. On the roof finale that was 8 steps or more in 18 of 27 stops, 3 with the old rule.
 Over several floors nobody takes a stair or ladder that puts them two landings ahead of half the squad (`SIGHTLINE_MARCHLANDING=0`, leg q). Two ahead of the very last was measured as well: a turn in four more, for a whole squad does not fit round one stair and everybody waits for the sixth in the queue.
 Onto a floor nobody has scanned the first one waits below until somebody with a gun and an action left is one action from the landing, so a contact up there does not find them alone (`SIGHTLINE_MARCHFOOT=0`; MARCHTEST leg m: 9 of 12 stairs before, 0 after).
 Meanwhile those who can still get up this turn queue before those who cannot. Price: 83 turns for the 12 towers of the test instead of 82, 2 turns more on 12 stairs where the squad comes from far.
@@ -966,7 +965,7 @@ Second tries over all of them: heat 4 38 to 61% (act 1 67), heat 6 36 to 57% (55
 
 First tries take 9 to 10 turns; act 1's take 8.
 
-**Two, not three (2026-12-27).** Everything above was measured while a stunned hostile planned as if it had two actions: it sprinted all the same, and lost the shot it planned after a move. Mended (`SIGHTLINE_AISTUN=0`), a shocked one shoots or goes one move,
+**Two, not three (2026-12-27).** Everything above was measured while a stunned hostile planned as if it had two actions: it sprinted all the same, and lost the shot it planned after a move. Mended, a shocked one shoots or goes one move,
 and the shock was worth less: attempts won at heat 8 64.4 to 53.4%, heat 4 74.2 to 69.2. Two guards at the relays instead of three gave it back (67.1 and 73.0); four rounds between two arrivals instead of three did nothing more.
 Confirmed on slots 900000 and up, nobody had looked at them, attempts won, act 2 / act 1: heat 0 86.6 / 81.2 (n 160), heat 4 74.4 / 76.9 (320), heat 6 65.3 / 68.9 (320), heat 8 62.7 / 66.9 (480).
 
