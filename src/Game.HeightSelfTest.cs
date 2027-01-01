@@ -8,7 +8,7 @@ public partial class Game
 {
     /// SIGHTLINE_HEIGHTTEST — the rules of src/Levels.cs one by one on a drawn board, then real boards of every
     /// size: there is high ground, two ways up every piece of it, and everything the mission needs can be walked
-    /// to and walked away from. Red with SIGHTLINE_HEIGHT=0.
+    /// to and walked away from.
     public static string HeightSelfTest(int seeds = 12)
     {
         var fails = new List<string>();
@@ -16,7 +16,6 @@ public partial class Game
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve; string note = "";
         try
         {
-            if (!Heights.Enabled) Fail("the lever is off");
             HeightRules(Fail);
             BoardCurve = true;
             int boards = 0, roofs = 0, mainRoofs = 0, upObj = 0, taskBoards = 0, guards = 0, oneWay = 0, pieces = 0, flat0 = Mission.LevelsFlattened; var sizes = new HashSet<(int, int)>();

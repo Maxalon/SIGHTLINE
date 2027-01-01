@@ -4,8 +4,7 @@ using System.Linq;
 
 namespace Sightline;
 
-// TERRACES, HILLS AND ROOFS for a big board with places on it (the rules: src/Levels.cs). SIGHTLINE_HEIGHT=0
-// restores the board without them.
+// TERRACES, HILLS AND ROOFS for a big board with places on it (the rules: src/Levels.cs).
 //
 // A place is either a building you fight IN (walls on the edge layer, floor inside) or a block you fight ON
 // (Site.Roof: solid, two levels high, stairs and ladders where the doors were). Never both: there is no floor
@@ -61,7 +60,7 @@ public static partial class Mission
                             (int x, int y)? terminal, List<(int x, int y)> charges, int missionNum)
     {
         g.ClearLevels();
-        if (!Heights.Enabled || sites.Count == 0) return;
+        if (sites.Count == 0) return;
         g.Levels = true;
         Array.Clear(g.Height, 0, g.Height.Length);         // the old free-standing plateaus and the arena crops' bumps
         int key = (int)(Util.Hash3(DeckSeed, missionNum, 0x4E16) & 0x7fffffff);

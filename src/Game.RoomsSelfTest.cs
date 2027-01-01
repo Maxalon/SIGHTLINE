@@ -66,18 +66,15 @@ public partial class Game
                                 if (shut[s.Seat.x, s.Seat.y] < 0) { Fail($"{at}: the {s.Name} has one way in ({d.x},{d.y})" + Map(g)); break; }
                             }
                         }
-                        if (Mission.RoomObjectives)
+                        bool inside = g.Objective switch
                         {
-                            bool inside = g.Objective switch
-                            {
-                                Objective.Hack => g.SiteAt(g.Terminal.x, g.Terminal.y) == g.MainSite,
-                                Objective.Steal => g.SiteAt(g.LootTile.x, g.LootTile.y) == g.MainSite,
-                                Objective.Rescue => g.SiteAt(g.Vip.X, g.Vip.Y) == g.MainSite,
-                                Objective.Sabotage => g.SabotageSites.All(t => g.SiteAt(t.x, t.y) != null),
-                                _ => true,
-                            };
-                            if (!inside) seatless++;
-                        }
+                            Objective.Hack => g.SiteAt(g.Terminal.x, g.Terminal.y) == g.MainSite,
+                            Objective.Steal => g.SiteAt(g.LootTile.x, g.LootTile.y) == g.MainSite,
+                            Objective.Rescue => g.SiteAt(g.Vip.X, g.Vip.Y) == g.MainSite,
+                            Objective.Sabotage => g.SabotageSites.All(t => g.SiteAt(t.x, t.y) != null),
+                            _ => true,
+                        };
+                        if (!inside) seatless++;
                     }
             // a run does not repeat a place, and 18x11 has none
             for (int seed = 0; seed < 60; seed++)
@@ -261,7 +258,7 @@ public partial class Game
         }
         catch (Exception e) { fails.Add($"threw: {e}"); }
         finally { BoardCurve = curve0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Util.Reseed(0); }
-        if (zones < boards) fails.Add($"{zones} of {boards} boards have a zone (SIGHTLINE_HOLDGROUND)");
+        if (zones < boards) fails.Add($"{zones} of {boards} boards have a zone");
         if (reach < zones) fails.Add($"{reach} of {zones} zones are whole and reachable");
         if (tried < 10 || took < tried * 0.9) fails.Add($"hostiles took {took} of {tried} empty zones");
         return (fails.Count == 0 ? "HOLDTEST: PASS" : "HOLDTEST: FAIL " + string.Join(" | ", fails.Distinct().Take(8)))

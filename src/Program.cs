@@ -138,12 +138,6 @@ public static class Program
         // W4 — SIGHTLINE_PODMASS=<n>: enemy formation mass (3 = the FUL-6 pods-of-3 plan).
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_PODMASS"), out int pm) && pm >= 2)
             Mission.PodMass = pm;
-        // P14 THE UNVERIFIED — SIGHTLINE_MODEDEPTH=0 restores the pre-P14 single-mission modes
-        // EXACTLY: Mission.ModeDepth stays -1, so DepthFor is the identity everywhere and the
-        // opener trim / escort asset / HVT bonus / DEFEND waves go back to reading the literal
-        // mission 1 that SKIRMISH and DAILY pass, and the "never an entirely immobile force" guard
-        // is off with it. It is what MODETEST's P14 legs were shown to FAIL against.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_MODEDEPTH") == "0") Mission.ModeDepthOn = false;
         // W4 — SIGHTLINE_PODUNIFORM=1: a pod fields one kind of body (comparable targets).
         string uni = Environment.GetEnvironmentVariable("SIGHTLINE_PODUNIFORM");
         if (uni == "1") Mission.PodUniform = true; else if (uni == "0") Mission.PodUniform = false;
@@ -672,22 +666,8 @@ public static class Program
         // every soldier's true position. =0 restores. src/Game.EnemyKnowledge.cs.
         string aiFogEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIFOG");
         if (aiFogEnv == "1") Game.AiFog = true; else if (aiFogEnv == "0") Game.AiFog = false;
-        // SIGHTLINE_PATROL=0/1: dormant pods on a big board walk a beat and investigate noise. =0 restores
-        // the standing pods. src/Game.Patrol.cs.
-        string patrolEnv = Environment.GetEnvironmentVariable("SIGHTLINE_PATROL");
-        if (patrolEnv == "1") Game.Patrols = true; else if (patrolEnv == "0") Game.Patrols = false;
-        // SIGHTLINE_ROOMS=0/1: big boards carry authored places (src/Mission.Rooms.cs). SIGHTLINE_ROOMOBJ=0/1:
-        // the objective stands in them, instead of on its old fixed tile. =0 restores each.
-        string roomsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ROOMS");
-        if (roomsEnv == "1") Mission.Rooms = true; else if (roomsEnv == "0") Mission.Rooms = false;
-        string roomObjEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ROOMOBJ");
-        if (roomObjEnv == "1") Mission.RoomObjectives = true; else if (roomObjEnv == "0") Mission.RoomObjectives = false;
-        // SIGHTLINE_HEIGHT=0/1: hills, terraces and roofs on a board with rooms, and the rules for them
-        // (src/Levels.cs, src/Mission.Levels.cs). =0 restores the board and the rules without them.
-        string heightEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHT");
-        if (heightEnv == "1") Heights.Enabled = true; else if (heightEnv == "0") Heights.Enabled = false;
         // SIGHTLINE_STOREYS=0/1: buildings with a floor over their rooms (src/Storeys.cs, src/Mission.Storeys.cs).
-        // =0 restores the board without them, exactly. They need SIGHTLINE_HEIGHT.
+        // =0 restores the board without them, exactly.
         string storeysEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STOREYS");
         if (storeysEnv == "1") Storeys.Enabled = true; else if (storeysEnv == "0") Storeys.Enabled = false;
         // SIGHTLINE_ACTDOOR=0: no way into act 2 but the switch below (src/Acts.cs). SIGHTLINE_BOTACT=2, headless: a profile with act 2
@@ -779,9 +759,6 @@ public static class Program
         string answerEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWER");
         if (!string.IsNullOrEmpty(answerEnv) && !Enum.TryParse(answerEnv, true, out Answers.Forced))
             RefuseBatch($"SIGHTLINE_ANSWER='{answerEnv}' must be one of {string.Join("|", Answers.Kinds)}");
-        // SIGHTLINE_HOLDGROUND=0/1: DEFEND on a big board is a zone to hold, not a clock. src/Game.Hold.cs.
-        string holdEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HOLDGROUND");
-        if (holdEnv == "1") Game.HoldGround = true; else if (holdEnv == "0") Game.HoldGround = false;
         // SIGHTLINE_FINALESTAGES=0/1: two relays to cut before the finale's boss can be hurt. src/Game.Finale.cs.
         string stagesEnv = Environment.GetEnvironmentVariable("SIGHTLINE_FINALESTAGES");
         if (stagesEnv == "1") Game.FinaleStages = true; else if (stagesEnv == "0") Game.FinaleStages = false;
@@ -831,18 +808,7 @@ public static class Program
         string staleHazEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STALEHAZARDS");
         if (staleHazEnv == "1") Mission.ClearHazardsOnBuild = false;
         else if (staleHazEnv == "0") Mission.ClearHazardsOnBuild = true;
-        // P26 "THE ARENA OWNS THE FIGHT" — SIGHTLINE_ARENASITES=0 restores the PRE-WAVE ORDER as
-        // well as the literal sites: no Mission.PlanBoard call, no roll before SpawnEnemies, the
-        // arena gate back inside Build, Game.SetupMission's four literal site blocks live again,
-        // and the 3x3 ring punched through the authored terrain at every objective. That is a
-        // restore by CONSTRUCTION -- the pre-wave gate block is kept verbatim in an else branch.
-        // ⚠ This wave MOVES THE CRN STREAM (same draw COUNT per build, different position, and
-        // three loops in Build consume draws conditional on board content), so every archived CRN
-        // world is invalidated -- the W1 class of break. =0 is the BRIDGE ARM for re-measuring.
-        string arenaSitesEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ARENASITES");
-        if (arenaSitesEnv == "0") Mission.ArenaSites = false;
-        else if (arenaSitesEnv == "1") Mission.ArenaSites = true;
-        // ...and the deployment half on its own dial (P23's two-lever precedent): =0 ignores the
+        // The deployment half of the arenas' sites (P26). SIGHTLINE_ARENAANCHORS=0 ignores the
         // 'A' anchor glyph while keeping arena SITES, so a round can price objective geometry
         // without also re-pricing the deployment geometry W4 measured.
         string arenaAnchEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ARENAANCHORS");
@@ -945,8 +911,8 @@ public static class Program
         // failure mode a date-seeded challenge has. A report, not an assertion — MODETEST compares.
         //
         // IT IS THE FIRST HOOK BRANCH IN THIS METHOD, DELIBERATELY. The child inherits the parent's
-        // whole environment so that every measurement dial parsed ABOVE this line (MODEDEPTH,
-        // OPENERTRIM, PODUNIFORM, BIOMEMECH, ...) applies to it exactly as it applies to the parent
+        // whole environment so that every measurement dial parsed ABOVE this line (OPENERTRIM,
+        // PODUNIFORM, BIOMEMECH, ...) applies to it exactly as it applies to the parent
         // — the two processes have to be the same game or the comparison means nothing. Being first
         // is what keeps the inherited SIGHTLINE_MODETEST (or any other hook) from preempting it.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DAILYSIGPROBE") == "1")
@@ -1540,14 +1506,14 @@ public static class Program
             return;
         }
         // SIGHTLINE_ROOMTEST=1 : over 1,000 generated big boards, every objective: the places are there and
-        // nothing in them is sealed. No window. Red with SIGHTLINE_ROOMS=0.
+        // nothing in them is sealed. No window.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ROOMTEST") == "1")
         {
             Console.WriteLine(Game.RoomSelfTest());
             return;
         }
         // SIGHTLINE_HEIGHTTEST=1 : the height rules one by one, then every big board: two ways up every piece of
-        // high ground, everything reachable and leavable on foot. No window. Red with SIGHTLINE_HEIGHT=0.
+        // high ground, everything reachable and leavable on foot. No window.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHTTEST") == "1")
         {
             Console.WriteLine(Game.HeightSelfTest());
@@ -1593,7 +1559,7 @@ public static class Program
             Console.WriteLine(Game.GarrisonSelfTest());
             return;
         }
-        // SIGHTLINE_HOLDTEST=1 : DEFEND's zone. No window. Red with SIGHTLINE_HOLDGROUND=0.
+        // SIGHTLINE_HOLDTEST=1 : DEFEND's zone. No window.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDTEST") == "1")
         {
             Console.WriteLine(Game.HoldSelfTest());

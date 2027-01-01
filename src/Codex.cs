@@ -241,34 +241,31 @@ public static class Codex
             "(blocks on BOTH facing sides) holds full cover. Adjacent, a diagonal slips a single corner entirely: a flank.");
         Add("HIGH GROUND", $"+{Combat.HighGroundAim}/+{Combat.HighGroundCrit}",
             $"Fire from raised terrain for +{Combat.HighGroundAim} aim and +{Combat.HighGroundCrit} crit — and you see OVER " +
-            "the target's LOW cover." + (Heights.Enabled ? " One level up or three, the bonus is the same." : " A commanding two-tier drop sees over HIGH cover too."));
-        if (Heights.Enabled)
-        {
-            Add("LEVELS", "0 TO 3",
-                "Big boards have hills, terraces and roofs. UP is by a RAMP (one level, +1 tile) or a LADDER (any, +2 tiles) and nowhere else. " +
-                "DOWN is over any edge for +1 tile, unhurt. The pointer names the level and the way.");
-            Add("THE EDGE", "ROOFS",
-                "The edge you stand at is LOW cover against anyone below. Two levels up, only the edge sees down and only the edge is seen: step back and " +
-                "you are out of sight. A one-level step beside you is LOW cover, a two-level wall HIGH.");
-            Add("FALLS", "1 A LEVEL",
-                "Shove or grapple a body over an edge: 1 damage a level, never the last hit point, and it loses its overwatch. " +
-                "Hands and blasts reach one level up or down, no further.");
-            if (Storeys.Enabled) Add("UPSTAIRS", "A FLOOR",
-                "Some buildings have a second floor. It counts as level 2, with everything that height gives. UP by the stair inside or a ladder outside; DOWN the same way, or over " +
-                "the open side of the balcony. The floor stops sight, blasts and hands: windows and the balcony look out on the street, the stairwell looks down the stairs, nothing else sees through" + (Storeys.ThrowsNeedLine ? ", and a frag or a canister flies to another floor only where you can see there. " : ". ") +
-                "[PageUp] / [PageDown] choose the floor you look at.");
-            if (Storeys.Enabled && KnowsTowers) Add("THE TOWER", Storeys.Opening ? "3-6 FLOORS" : "4-6 FLOORS",
-                "Every floor is two levels over the last. UP by the stair along the north wall (hidden), by the balcony ladder on the south front (exposed), or by a ladder under a hole in the floor above. " +
-                (Storeys.LongLadder ? "In a building of 4 floors or more, on floor 1 (and on floor 3 of six), the next balcony ladder hangs beside the one you came up: a few steps, and whoever is on that floor is then below you. " : "") +
-                (Storeys.Held ? "One group holds the floor under the roof, one walks the lowest floors. " : "") +
-                (Storeys.Doorman ? "A way with a LIVE WIRE on it costs the first soldier who passes 3 hit points. " : "") +
-                "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other" + (Storeys.ThrowsNeedLine ? ", and only there, or past the outside, does a frag or a canister fly to another floor. A BOMBARD's shells come down anywhere, after their warning" : "") + ". A shot is heard much further along a floor than through one. " +
-                "Reinforcements come up from the floor below you" + (Storeys.PadPursuit ? "; those who come after a freed captive land on the pad's floor too, in turn" : "") + ". The SECTION on the right shows all floors and who is on them: click a row to look there. " +
-                (Game.LastLook ? $"THE LAST ONES come looking where the task is to kill: with half of them dead and nobody in sight for {Game.QuietTurns} turns, those left walk the building floor by floor, and the section marks the floors where somebody is HEARD." : "") +
-                (Game.LastLook && Game.EarlyLook ? " FROM 4 FLOORS UP they do not wait to be the last: once the squad is known and a turn begins with nobody in sight, everybody who is not fighting comes, about a floor a turn. They stay off the ground floor until half of them are dead and it stays quiet. Whoever guards the target stays. Wait for them at a stair, or go up another way." : "") +
-                (Storeys.FallKills ? " A shove over a STRIPED EDGE is a fall of more than one floor, and it kills anybody." : "") +
-                (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet" + (Storeys.FallKills ? "." : ": a shove through one is the whole fall, and it kills anybody.") + Game.ShockCodex : ""));
-        }
+            "the target's LOW cover." + " One level up or three, the bonus is the same.");
+        Add("LEVELS", "0 TO 3",
+            "Big boards have hills, terraces and roofs. UP is by a RAMP (one level, +1 tile) or a LADDER (any, +2 tiles) and nowhere else. " +
+            "DOWN is over any edge for +1 tile, unhurt. The pointer names the level and the way.");
+        Add("THE EDGE", "ROOFS",
+            "The edge you stand at is LOW cover against anyone below. Two levels up, only the edge sees down and only the edge is seen: step back and " +
+            "you are out of sight. A one-level step beside you is LOW cover, a two-level wall HIGH.");
+        Add("FALLS", "1 A LEVEL",
+            "Shove or grapple a body over an edge: 1 damage a level, never the last hit point, and it loses its overwatch. " +
+            "Hands and blasts reach one level up or down, no further.");
+        if (Storeys.Enabled) Add("UPSTAIRS", "A FLOOR",
+            "Some buildings have a second floor. It counts as level 2, with everything that height gives. UP by the stair inside or a ladder outside; DOWN the same way, or over " +
+            "the open side of the balcony. The floor stops sight, blasts and hands: windows and the balcony look out on the street, the stairwell looks down the stairs, nothing else sees through" + (Storeys.ThrowsNeedLine ? ", and a frag or a canister flies to another floor only where you can see there. " : ". ") +
+            "[PageUp] / [PageDown] choose the floor you look at.");
+        if (Storeys.Enabled && KnowsTowers) Add("THE TOWER", Storeys.Opening ? "3-6 FLOORS" : "4-6 FLOORS",
+            "Every floor is two levels over the last. UP by the stair along the north wall (hidden), by the balcony ladder on the south front (exposed), or by a ladder under a hole in the floor above. " +
+            (Storeys.LongLadder ? "In a building of 4 floors or more, on floor 1 (and on floor 3 of six), the next balcony ladder hangs beside the one you came up: a few steps, and whoever is on that floor is then below you. " : "") +
+            (Storeys.Held ? "One group holds the floor under the roof, one walks the lowest floors. " : "") +
+            (Storeys.Doorman ? "A way with a LIVE WIRE on it costs the first soldier who passes 3 hit points. " : "") +
+            "DOWN the same way, or over an open edge, one floor at a time. A floor stops sight and shots; only through a hole do floors see each other" + (Storeys.ThrowsNeedLine ? ", and only there, or past the outside, does a frag or a canister fly to another floor. A BOMBARD's shells come down anywhere, after their warning" : "") + ". A shot is heard much further along a floor than through one. " +
+            "Reinforcements come up from the floor below you" + (Storeys.PadPursuit ? "; those who come after a freed captive land on the pad's floor too, in turn" : "") + ". The SECTION on the right shows all floors and who is on them: click a row to look there. " +
+            (Game.LastLook ? $"THE LAST ONES come looking where the task is to kill: with half of them dead and nobody in sight for {Game.QuietTurns} turns, those left walk the building floor by floor, and the section marks the floors where somebody is HEARD." : "") +
+            (Game.LastLook && Game.EarlyLook ? " FROM 4 FLOORS UP they do not wait to be the last: once the squad is known and a turn begins with nobody in sight, everybody who is not fighting comes, about a floor a turn. They stay off the ground floor until half of them are dead and it stays quiet. Whoever guards the target stays. Wait for them at a stair, or go up another way." : "") +
+            (Storeys.FallKills ? " A shove over a STRIPED EDGE is a fall of more than one floor, and it kills anybody." : "") +
+            (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet" + (Storeys.FallKills ? "." : ": a shove through one is the whole fall, and it kills anybody.") + Game.ShockCodex : ""));
         Add("THE MARCH", "ORDER",
             "Click a tile too far for this turn: that is an order, and nobody moves yet. END TURN, now MARCH ON, walks this turn's part and ends the turn, and so on each turn. WHOLE SQUAD under the roster, or [I], sends everybody with one click; " +
             "they keep together; at a stair the foremost go up first and make room. In a tower, click the arrow of a stair or ladder to climb it. A march costs what walking costs. It stops and says why as soon as there is something to decide, " +

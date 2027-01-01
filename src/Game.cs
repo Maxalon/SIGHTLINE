@@ -1899,7 +1899,7 @@ public partial class Game
         if (CachePresent) Ring(CacheX, CacheY, 0);
         foreach (var site in Sites) foreach (var t in site.Tiles) Ring(t.x, t.y, 1);
         // a task mission's exit is hidden by now, and a rift or a drift on it was possible: a hole in the way out
-        if (Mission.Rooms) foreach (var t in PendingEvac) Ring(t.x, t.y, 1);
+        foreach (var t in PendingEvac) Ring(t.x, t.y, 1);
         Terrain.Stamp(Grid, BiomeIndex, _run != null ? _run.MapSeed : 0, n, reserved);
     }
 
@@ -1929,7 +1929,7 @@ public partial class Game
         // campaign / endless / training are byte-identical.
         // IT MUST BE SET HERE AND NOT AT THE rosterTier LINE: the VIP is built before that point,
         // and a depth published after it would hand MakeVip the PREVIOUS mission's dial.
-        Mission.ModeDepth = Mode == GameMode.Skirmish && Mission.ModeDepthOn
+        Mission.ModeDepth = Mode == GameMode.Skirmish
             ? Mission.ModeTierFor(_run.HeatLevel)
             : -1;
         // TEMPO wave 4: publish ALL this mission's combat statics in one lifecycle call — the run's
@@ -2172,9 +2172,7 @@ public partial class Game
         // tiers, so nothing here is a new archetype table — and the named mid-boss fields from
         // heat 4 (ELITE CADRE, the rung that also opens Ai.Tier 1). Campaign/endless/training pass
         // n, so the campaign path is byte-identical (PAIRTEST + the inert balance diff are the gate).
-        // P4's roster tier and P14's depth are the SAME formula (Mission.ModeTierFor) but they are
-        // separate levers: SIGHTLINE_MODEDEPTH=0 must restore P14's four consumers WITHOUT undoing
-        // P4's roster opening, so this line does not read Mission.ModeDepth.
+        // P4's roster tier and P14's depth are the SAME formula (Mission.ModeTierFor).
         int rosterTier = Mode == GameMode.Skirmish ? Mission.ModeTierFor(heat) : Run.Pace(n);   // C1: paced
         bool modeMidBoss = Mode == GameMode.Skirmish && heat >= 4;
         // P19 THE ROSTER CONTESTS — the campaign NODE the player routed through, handed to the
