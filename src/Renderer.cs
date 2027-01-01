@@ -1364,7 +1364,7 @@ public static partial class Renderer
         var v = g.Arming; var u = g.Selected;
         if (v == null || u == null) return;
         float t = (float)Now();
-        if (v.At is Aimed.Foe or Aimed.Ally)
+        if (v.At is Aimed.Foe or Aimed.Ally && !View3D.EdgeTidy)          // View3D.DrawVerbMarks has the ring, on the marker
             foreach (var e in v.At == Aimed.Foe ? g.Enemies : g.Players)
             {
                 if (!e.Alive || (e.Team == Team.Enemy && !Vision.Shows(e)) || !g.VerbTakes(v, u, e.X, e.Y)) continue;
@@ -1403,6 +1403,7 @@ public static partial class Renderer
         bool clear = PushClear(g, g.TgtUnit, dx, dy, out _, out _);
         if (clear && g.Grid.Push(g.TgtUnit.X, g.TgtUnit.Y, dx, dy, out int fall) && g.LedgeWord(g.TgtUnit, fall) is { } end) View3D.AskEdge(g, g.TgtUnit, end, Pal.Suspect);
         if (!clear) col = Pal.Foe;
+        if (View3D.EdgeTidy) { View3D.Push = (g.TgtUnit, dx, dy, clear, col); return; }
         var dir = new Vector2(dx, dy); var perp = new Vector2(-dy, dx);
         var tip = c + dir * (Cfg.Tile * (clear ? 0.95f : 0.55f));
         Raylib.DrawLineEx(c, tip, 2.4f, Raylib.Fade(col, 0.9f));

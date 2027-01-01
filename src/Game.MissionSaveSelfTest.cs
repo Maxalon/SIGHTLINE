@@ -277,7 +277,7 @@ public partial class Game
                     Must(File.ReadAllBytes(ms).AsSpan().SequenceEqual(file), "CONTINUE rewrote the snapshot");
                 }
                 // the resumed statics are the resumed game's: put the live game's own back
-                live.RestoreMission(DecodeMission(MissionSave.Open()), 5);
+                live._run.Support = Scouted; View3D.Scout = false; live.RestoreMission(DecodeMission(MissionSave.Open()), 5); Must(!View3D.Scout, $"turn {turn}: CONTINUE flies the scout flight again"); View3D.Scout = false;
             }
             // AN ORDER GIVEN STAYS GIVEN: every settled order is on disk, with or without an animation, and
             // closing the window mid-shot lets the shot land first

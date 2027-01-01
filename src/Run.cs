@@ -732,6 +732,8 @@ public partial class Run
     // persisted (a CONTINUE resumes mid-run, rebuilding it as soldiers fall). Appended one
     // entry per soldier death from the existing Game.KillUnit hook (see the one-line addition).
     public readonly List<FallenRec> Memorial = new();
+    /// Who killed the squad's dead, by class: Game.DeathsByClass as it stood when the run was saved last.
+    public Dictionary<string, int> KilledBy = new();
     // co-survival tally per soldier pair ("A|B"); a bond forms at BondThreshold
     public Dictionary<string, int> BondTally = new();
     public List<string> Report = new();       // promotion/heal lines for the barracks

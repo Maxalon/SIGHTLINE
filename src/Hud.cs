@@ -1017,7 +1017,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // measure the group: [prefix]  [glyph] OBJECTIVE — centered on the screen, clamped into
         // the span the left/right zones leave free so it can never collide with either.
         float preW = string.IsNullOrEmpty(preTxt) ? 0 : Cfg.Measure(preTxt, 14, 1f).X + 14;
-        float glyphW = glyph ? 20 : 0;
+        float glyphW = glyph ? 25 : 0;
         float objW = Cfg.Measure(objTxt, 16, 1f).X;
         if (preW + glyphW + objW > rightStart - leftEnd - 28) (preTxt, preW) = ("", 0);      // the objective before the mission's number
         float total = preW + glyphW + objW;
@@ -1235,7 +1235,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             return;
         }
         foreach (var (chip, u) in RosterChips)
-            if (Raylib.CheckCollisionPointRec(m, chip) && ChipSays(u) is { Length: > 0 } says) { DrawHoverCard(u.Name, says, chip.X + chip.Width + 8, chip.Y, Pal.Accent); return; }
+            if (Raylib.CheckCollisionPointRec(m, chip) && ChipSays(u) is { Length: > 0 } says) { DrawHoverCard(u.Name, says, chip.X + chip.Width + 8, chip.Y, Pal.Accent, off: View3D.MarkerRect(g, u)); return; }
         foreach (var (title, says, chip) in _boonChips)
         {
             if (!Raylib.CheckCollisionPointRec(m, chip) && !(g.NoPersist && _forcedHover == "boon")) continue;
@@ -1254,7 +1254,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     /// A small anchored hover card: accent title + wrapped body (~300px column), clamped on-screen.
     /// `rows`: a table above the text, the names in one column and what they do in the next.
-    static void DrawHoverCard(string title, string body, float ax, float ay, Color accent, int wide = 300, System.Collections.Generic.List<(string name, string does)> rows = null)
+    static void DrawHoverCard(string title, string body, float ax, float ay, Color accent, int wide = 300, System.Collections.Generic.List<(string name, string does)> rows = null, Rectangle off = default)
     {
         var lines = string.IsNullOrEmpty(body) ? new() : body.Split('\n').SelectMany(p => WrapText(p, 12, wide)).ToList();
         int w = (int)Cfg.Measure(title, 14, 1f).X;
@@ -1270,6 +1270,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int h = 28 + (lines.Count + table.Count) * 16 + gaps + 8;
         int x = Util.Clamp((int)ax, 8, Cfg.ScreenW - w - 8);
         int y = (int)UnderNote(new Vector2(x, Util.Clamp((int)ay, 8, Cfg.ScreenH - h - 8)), w, h).Y;
+        // it names somebody on the board: beside them, not over them
+        if (off.Width > 0 && Raylib.CheckCollisionRecs(off, new Rectangle(x, y, w, h)))
+        {
+            int under = (int)(off.Y + off.Height) + 6, over = (int)off.Y - 6 - h, right = (int)(off.X + off.Width) + 6;
+            if (over >= Cfg.HudTopInset && y - over <= under - y) y = over; else if (under + h <= Cfg.ScreenH - 8) y = under; else if (over >= Cfg.HudTopInset) y = over; else if (right + w <= Cfg.ScreenW - 8) x = right;
+        }
         var box = HoverBox = new Rectangle(x, y, w, h);
         Cards.Add(box);
         Raylib.DrawRectangleRounded(box, 0.14f, 6, Pal.RGBA(10, 14, 19, 252));
@@ -2471,6 +2477,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// W9 REVIEW FIX — run ONLY the shot tooltip, for the headless UI-truth test. Same method, same
     /// argument, no other panel drawing over the capture, so every string the test reads is
     /// unambiguously the tooltip's own. Test-only; nothing in normal play calls it.
+    public static void DebugDrawBanner(Game g) => DrawBanner(g);
     public static void DebugDrawTooltip(Game g) => DrawTooltip(g);
 
     /// Where a `w` x `h` card about a shot goes: beside the target, on whichever side covers neither
@@ -2927,6 +2934,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     }
 
     // ---------------- turn banner sweep ----------------
+    public static bool BannerWraps = true;                      // the restore switch
+    public static Rectangle BannerBox { get; private set; }     // where the last one lay (harness read)
     static void DrawBanner(Game g)
     {
         if (g.BannerTimer <= 0) return;
@@ -2938,17 +2947,19 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         const int fs = 24;
         bool hasSub = !string.IsNullOrEmpty(g.BannerSub);     // NEW CONTACT's behaviour clause
         var tm = Cfg.Measure(g.BannerText, fs, 1f);
-        int subFs = hasSub ? FitSize(g.BannerSub, 14, 10, Cfg.ScreenW - 80) : 14;
-        var sm = hasSub ? Cfg.Measure(g.BannerSub, subFs, 1f) : Vector2.Zero;
+        // The line under it stays between the roster and the section: a whole kind's card ran over both, from edge to edge.
+        int room = BannerWraps ? Cfg.ScreenW - 2 * 200 - 56 : Cfg.ScreenW - 80, subFs = hasSub ? FitSize(g.BannerSub, 14, BannerWraps ? 14 : 10, room) : 14;
+        var subs = hasSub ? WrapText(g.BannerSub, subFs, room) : new();
+        var sm = hasSub ? new Vector2(subs.Max(l => Cfg.Measure(l, subFs, 1f).X), Cfg.Measure(g.BannerSub, subFs, 1f).Y + (subs.Count - 1) * (subFs + 4)) : Vector2.Zero;
         float w = MathF.Max(260f, MathF.Max(tm.X, sm.X) + 56f), h = tm.Y + 16f + (hasSub ? sm.Y + 4f : 0f);
         float x = MathF.Round((Cfg.ScreenW - w) * 0.5f), y = MathF.Round(MathF.Max(Cfg.HudTopInset + 12f, _marchNoteEnd > 0f ? _marchNoteEnd + 16f : 0f) - (1f - a) * 10f);      // under the march's note, which stays
-        Cards.Add(new Rectangle(x, y, w, h));
+        Cards.Add(BannerBox = new Rectangle(x, y, w, h));
         Raylib.DrawRectangleRec(new Rectangle(x, y, w, h), Raylib.Fade(Pal.RGBA(8, 12, 17), a * 0.92f));
         Raylib.DrawRectangleRec(new Rectangle(x, y + h - 2f, w, 2f), Raylib.Fade(c, a));
         Raylib.DrawRectangleRec(new Rectangle(x, y, 4f, h), Raylib.Fade(c, a));
         Raylib.DrawRectangleRec(new Rectangle(x + w - 4f, y, 4f, h), Raylib.Fade(c, a));
         Cfg.Text(g.BannerText, new Vector2(MathF.Round((Cfg.ScreenW - tm.X) * 0.5f), y + 8f), fs, 1f, Raylib.Fade(c, a));
-        if (hasSub) Cfg.Text(g.BannerSub, new Vector2(MathF.Round((Cfg.ScreenW - sm.X) * 0.5f), y + 10f + tm.Y), subFs, 1f, Raylib.Fade(Pal.Txt, a * 0.92f));
+        for (int i = 0; i < subs.Count; i++) Cfg.Text(subs[i], new Vector2(MathF.Round((Cfg.ScreenW - Cfg.Measure(subs[i], subFs, 1f).X) * 0.5f), y + 10f + tm.Y + i * (subFs + 4)), subFs, 1f, Raylib.Fade(Pal.Txt, a * 0.92f));
     }
 
     // ---------------- overlays ----------------
@@ -5132,6 +5143,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
     /// The event card, and the room for a line that says what an answer brings.
     const int EventCardW = 620;
+    /// What the next rung brings, whole: one line, or two at a large text.
+    public static System.Collections.Generic.List<string> RungLines(string says) => says == null ? new() : WrapText(says, 12, EventTextW);
     public const int EventTextW = EventCardW - 64 - 62;
 
     static void DrawEventScreen(Game g)
@@ -5144,14 +5157,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         int n = ev.Choices.Length; bool ahead = EventCatalog.Ahead(g.RunState, g.EventNode);
         const int w = EventCardW;
-        int btnH = 64, btnGap = 14;
+        int High(EventChoice c) => 64 + RungLines(EventCatalog.HeatSays(g.RunState, c)).Count * 16 + (EventCatalog.HeatSays(g.RunState, c) != null ? 4 : 0);       // a line or two more, for what the rung brings
+        const int btnGap = 14;
         // panel sizes to fit the (wrapped) flavor + the choice stack
         var flavorLines = WrapText(EventCatalog.FlavorOf(ev, ahead), 15, w - 64);
         int flavorH = flavorLines.Count * 21;
         // P1: the card used to reserve ~90px of dead slab under the last option (the old
         // constant was 150 + ... + 30, against a real content bottom of 98 + ...). Sized to a
         // 22px bottom pad now, so the card ends where the choices do.
-        int h = 120 + flavorH + n * (btnH + btnGap);
+        int h = 120 + flavorH + ev.Choices.Sum(c => High(c) + btnGap);
         int x = Cfg.ScreenW / 2 - w / 2;
         int y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(PanelAnim("event", 0.15f))) * 16f);
@@ -5181,7 +5195,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         for (int i = 0; i < n && i < EventBtns.Length; i++)
         {
             var ch = ev.Choices[i];
-            bool legal = g.ChoiceLegal(ch);
+            bool legal = g.ChoiceLegal(ch); int btnH = High(ch);
             var r = new Rectangle(x + 32, by, w - 64, btnH);
             EventBtns[i] = r;
             bool hover = legal && Raylib.CheckCollisionPointRec(mouse, r);
@@ -5213,6 +5227,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string prev = legal ? says : says + (dear ? "" : "   (requirements not met)");
             int prevFs = FitSize(prev, 13, 10, EventTextW);
             Cfg.Text(Clip(prev, prevFs, EventTextW), new Vector2((int)r.X + 48, (int)r.Y + 38), prevFs, 1f, legal ? Pal.TxtDim : Pal.Foe);
+            var rung = RungLines(EventCatalog.HeatSays(g.RunState, ch));
+            for (int k = 0; k < rung.Count; k++) Cfg.Text(rung[k], new Vector2((int)r.X + 48, (int)r.Y + 58 + k * 16), 12, 1f, legal ? Pal.Suspect : Pal.TxtDim);
             by += btnH + btnGap;
         }
     }

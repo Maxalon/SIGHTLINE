@@ -164,10 +164,12 @@ public static partial class View3D
         }
         // (G) somebody walks through a crowd and the camera turns and zooms: no plate jumps from one frame to the next
         {
-            int hops = 0, frames = 0, plain = 0, words = 0; bool was = Gliding;
-            try { foreach (bool glide in new[] { false, true }) { Gliding = glide; Hops(6, 100, (k, n) => { if (k.EndsWith("plate hops")) { if (glide) hops += n; else plain += n; } if (glide && k.EndsWith("word hops")) words += n; if (glide && k.EndsWith("frames")) frames += n; }); } }
-            finally { Gliding = was; Renderer.TimePin = rt; Hud.TimePin = ht; }
-            detail.Append($" {frames} frames in motion, {hops} hops of a plate ({plain} without the glide), {words} of a word;"); if (hops > 0 || plain < 10 || frames < 1000) fails.Add($"(G) in {frames} frames in motion a plate jumps {hops} times, {plain} without the glide");
+            int hops = 0, frames = 0, plain = 0, words = 0, fro = 0, froOld = 0; bool was = Gliding;
+            try { foreach (bool glide in new[] { false, true }) { Gliding = glide; Hops(6, 100, (k, n) => { if (k.EndsWith("plate hops")) { if (glide) hops += n; else plain += n; } if (glide && k.EndsWith("word hops")) words += n; if (glide && k.EndsWith("frames")) frames += n; }); }
+                foreach (bool stay in new[] { false, true }) { WordsStay = stay; Hops(8, 200, (k, n) => { if (k.EndsWith("to and fro")) { if (stay) fro += n; else froOld += n; } }, talk: true); } }
+            finally { WordsStay = true; Gliding = was; Renderer.TimePin = rt; Hud.TimePin = ht; }
+            detail.Append($" {frames} frames in motion, {hops} hops of a plate ({plain} without the glide), {words} of a word, and of 8 crowds more {fro} words that go to and fro ({froOld} where they may);"); if (fro * 5 > froOld || froOld < 40) fails.Add($"(I) in 8 crowds {fro} words go to one side and back within a moment, {froOld} where nothing holds them");
+            if (hops > 0 || plain < 10 || frames < 1000) fails.Add($"(G) in {frames} frames in motion a plate jumps {hops} times, {plain} without the glide");
         }
         // (H) one on another floor is an outline, one on this floor a filled plate, told apart without a colour
         {

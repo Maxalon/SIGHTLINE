@@ -510,13 +510,14 @@ public partial class Game
                 "perks " + string.Join(";", g._run.PendingPerks.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}/{(o.HasC ? o.C.ToString() : "-")} {o.Bonus} {o.Seed}")),
                 "specs " + string.Join(";", g._run.PendingSpecs.Select(o => $"{o.Unit.Name}:{o.A}/{o.B}/{o.VA}/{o.VB}")),
                 "boons " + string.Join(",", g._run.BoonOffer) + " shop " + string.Join(",", g.ShopOffer()) + " next " + string.Join(",", g._run.NextNodes().Select(x => x.Id)),
+                "killed by " + string.Join(",", g.DeathsByClass.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value}")),
                 "report " + string.Join("|", g._run.Report) });
             int offers = 0, forks = 0;
             foreach (int m in new[] { 1, 2, 4, 6, 9 })
             {
                 var g = new Game(); g.StartMission(m);
                 foreach (var u in g._run.Squad) { u.Kills += 2 * m; u.Xp += 17 * m; }
-                g.Players[0].Hp = 1;
+                g.Players[0].Hp = 1; g.DeathsByClass["GRUNT"] = m; g.DeathsByClass["?"] = 1;
                 g._run.CurrentCard.Reward = RewardKind.BonusPerk;
                 foreach (var e in g.Enemies) { e.Hp = 0; e.Alive = false; }
                 g.EnterBarracks();
