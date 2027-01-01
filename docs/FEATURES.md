@@ -1417,3 +1417,6 @@ photographed.
 - **A click on the caged captive's flag** shows their floor. **SUPPLIES** says so when the soldier in hand LACKS NOTHING.
 - **Barracks map:** [1] to [3] choose a way, Enter goes there; the one chosen stays chosen while its card is read (SETTINGSTEST). Somebody new is JUST JOINED there, and the debrief says who JOINS THE SQUAD.
 - **Promotions:** [4] SUGGEST ALL fills every open choice, each can still be changed, and the choices are listed over TAKE ALL. **Doctrine page:** one card is lit, and a card names who gains by it.
+
+### The target stays (wave 91)
+- DECAPITATE on a big board, outside towers and before the last mission: the target keeps within 3 tiles of its post, awake or asleep, and comes to no call; its guards may come. The squad lands at the board's edge and the target's group stands 20 tiles off where the place allows. Said in the briefing, the objective's card, its hover card and the codex. `src/Game.TargetPost.cs`, TARGETPOSTTEST. `SIGHTLINE_TARGETSTAYS=0 SIGHTLINE_TARGETFAR=0`: as before.
