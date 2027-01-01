@@ -31,7 +31,7 @@ public static partial class View3D
     {
         public Say Rank; public Unit Who; public Vector2 Size; public Vector2[] Spots;
         public int Climb;                       // never dropped: from the first spot on up (-1) or down (1)
-        public string Once;                     // said once among neighbours
+        public string Once;                     // said once in the picture
         public string Word;
         public bool Tag;                        // counts toward the two a unit wears
         public Action<Rectangle, bool> Draw;    // (where, quiet)
@@ -211,7 +211,8 @@ public static partial class View3D
     static Rectangle? Anchor(Asked a)
     {
         if (a.Who == null) return a.Point is { } p ? new Rectangle(p.X - 8f, p.Y - 8f, 16f, 16f) : null;
-        int own = _bodies.FindIndex(b => b.who == a.Who); return own < 0 ? null : _bodies[own].r;
+        int own = _bodies.FindIndex(b => b.who == a.Who); if (own >= 0) return _bodies[own].r;
+        int lies = _tokens.FindIndex(t => t.who == a.Who); return lies < 0 ? null : _tokens[lies].r;        // somebody who is down is the ring on the floor: their word keeps off those who stand round them
     }
     static readonly List<Asked> _threaded = new();
     static readonly List<Rectangle> _bases = new();        // the feet of the markers, and the brackets round those that are aimed at
@@ -284,16 +285,15 @@ public static partial class View3D
         PlaceOutcomes(g.Fx.Texts, firm);
 
         // what stands: laid out as if nobody spoke, so that it does not hop about; then quiet where somebody does
-        var worn = new Dictionary<Unit, int>(); var once = new List<(string s, Vector2 at)>();
+        var worn = new Dictionary<Unit, int>(); var once = new HashSet<string>();
         for (; i < order.Count; i++)
         {
             var a = order[i];
             if (a.Tag && !Pointed(a.Who) && worn.GetValueOrDefault(a.Who) >= TagsWorn) continue;
-            var mid = a.Spots[0] + a.Size * 0.5f;
-            if (a.Rank == Say.Floor && once.Exists(o => o.s == a.Once && Vector2.Distance(o.at, mid) < 60f + 2f * _ppu)) continue;
+            if (a.Rank == Say.Floor && !Pointed(a.Who) && once.Contains(a.Once)) continue;       // ROOF is said of one of them: the others wear the same arrow, and say it under the pointer
             if (!Home(a)) continue;
             if (a.Tag) worn[a.Who] = worn.GetValueOrDefault(a.Who) + 1;
-            if (a.Once != null) once.Add((a.Once, mid));
+            if (a.Once != null) once.Add(a.Once);
             _said.Add(a.At); if (a.Rank == Say.Flag) _placed.Add(a.At); a.Quiet = !Clear(a.At, _loud); shown.Add(a);
             if (!a.Quiet) firm.Add(a.At);
         }

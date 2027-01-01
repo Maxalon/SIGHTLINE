@@ -67,7 +67,7 @@ public static partial class Heat
         if (m.DmgDelta > 0) w.Add($"enemies hit for +{m.DmgDelta}");
         if (m.Late > 0) w.Add($"enemies +{m.Late} HP from mission 7");
         if (m.Sight > 0) w.Add($"they spot you {m.Sight} tiles sooner");
-        if (m.AiTier > 0) w.Add(m.AiTier == 1 ? "they focus fire" : "perfect focus fire");
+        if (m.AiTier > 0) w.Add(m.AiTier == 1 ? "more focus fire" : "perfect focus fire");
         if (m.Pursuit > 0) w.Add("captives are chased in pairs");
         if (m.Frags > 0) w.Add("more grenades");
         if (m.HarshAttrition) w.Add("wounds linger");

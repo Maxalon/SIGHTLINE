@@ -24,6 +24,7 @@ namespace Sightline;
 /// (S) an arrow keeps off the panels, and two signs about two places do not touch;
 /// (T) a shove over the roof's edge: the boss wears what it ends in, and nothing else is written on or near it; a burning relay says what to do, and what it costs under the pointer;
 /// (U) one on another floor wears no state unless pointed at, and nothing of them is drawn under a panel; (V) a fresh mark of memory under a panel has an arrow, the log goes round it;
+/// (W) the word of somebody who is down lies on nobody who stands, and a soldier's card not on the line under the top bar;
 /// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
@@ -260,6 +261,41 @@ public static partial class View3D
                 if (crossed * 20 > led) fails.Add($"(J) {crossed} of {led} threads run across somebody else's marker");
                 if (words < 4000) fails.Add($"(J) vacuous: {words} words");
             }
+            // (W) the word of somebody who lies there keeps off those who stand round them; and no card about a soldier is laid over the line under the top bar
+            {
+                int chips2 = 0, over = 0; string first2 = null; var rnd = new Random(85);
+                try
+                {
+                    foreach (int ui in new[] { 1, 3 }) foreach (var (w, h, zoom) in new[] { (18, 11, 0f), (40, 24, 1.7f) })
+                    {
+                        var g = Stage(w, h, zoom, out _); Cfg.UiScale = Display.UiScaleLevels[ui]; g.Fx.Texts.Clear(); while (g.Enemies.Count < 6) g.Enemies.Add(g.Enemies[0].Ghost());
+                        var all = g.Players.Where(p => !p.IsVip).Concat(g.Enemies.Take(6)).ToList(); foreach (var e in g.Enemies.Skip(6)) e.Alive = false; g.Selected = all[2]; g.HoverValid = false;
+                        for (int n = 0; n < 60; n++)
+                        {
+                            var free = Enumerable.Range(0, 16).OrderBy(_ => rnd.Next()).ToList(); g.Fx.Texts.Clear();
+                            for (int i = 0; i < all.Count; i++) { var u = all[i]; u.Alive = true; u.Downed = i < 2; u.DownedTurns = 2; u.Hp = 5; u.MaxHp = 9; u.Statuses.Clear(); u.Alert = AlertLevel.Alert; u.X = w / 2 - 2 + free[i] % 4; u.Y = h / 2 - 2 + free[i] / 4; u.SyncPos(); }
+                            WordsDrawn(g); var cam = MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH);
+                            foreach (var (u, r, word, _) in Placed) if (u.Downed)
+                            {
+                                chips2++; var on = all.Find(o => !o.Downed && MarkerAt(g.Grid, o, cam) is var b && (Raylib.CheckCollisionRecs(r, b.Hp) || Raylib.CheckCollisionRecs(r, new Rectangle(b.Plate.X - b.R * 0.6f, b.Plate.Y - b.R * 0.6f, b.R * 1.2f, b.R * 1.2f))));
+                                if (on != null) { over++; first2 ??= $"{w}x{h}, text {ui}, board {n}: '{word}' of {u.Name} on {on.Name}"; }
+                            }
+                        }
+                        foreach (var p in all) p.Downed = false;
+                        g.EndTurnArmed = true; g.Players[0].OnOverwatch = true; int cards = 0;
+                        foreach (int who in new[] { 0, 1 }) for (int f = 0; f < 2; f++)
+                        {
+                            Hud.MousePin = Hud.RosterChips.Count > who && f > 0 ? Hud.RosterChips[who].rect.Position + new Vector2(6, 6) : new Vector2(-9999, -9999); Hud.Cards.Clear(); Hud.Panels.Clear();
+                            Raylib.BeginDrawing(); g.DrawHudLayer(); Raylib.EndDrawing(); if (f == 0) continue;
+                            int line = Hud.Cards.FindIndex(c => c.Equals(Hud.MarchNoteBox)); if (line < 0 || Hud.HoverBox.Width <= 0f) continue; cards++;
+                            if (Raylib.CheckCollisionRecs(Hud.HoverBox, Hud.MarchNoteBox)) fails.Add($"(W) {w}x{h}, text {ui}: a soldier's card at {Hud.HoverBox.X:0},{Hud.HoverBox.Y:0} lies on the line '{g.MarchNote}'");
+                        }
+                        if (cards == 0) fails.Add($"(W) stage: no card beside the line, note '{g.MarchNote}'"); g.EndTurnArmed = false; Hud.MousePin = new Vector2(-9999, -9999);
+                    }
+                }
+                finally { Cfg.UiScale = ui1; Hud.Cards.Clear(); Hud.Panels.Clear(); }
+                detail.Add($"{chips2} words about somebody who is down, {over} on somebody else"); if (chips2 < 200 || over > 0) fails.Add($"(W) {over} of {chips2} words about somebody who is down lie on somebody else, the first {first2}");
+            }
             // (K)
             {
                 int spots = 0, gone = 0, held = 0; float ui2 = Cfg.UiScale;
@@ -410,11 +446,11 @@ public static partial class View3D
             // (P)
             {
                 var g = Stage(18, 11, 1.4f, out var who); g.Fx.Texts.Clear(); foreach (var e in g.Enemies) if (!who.Contains(e)) e.Alive = false; var me = g.Players[0]; var d = who[^1]; foreach (var e in who) { e.Statuses.Clear(); e.Hunkered = e.OnOverwatch = e.DugIn = false; e.Routed = 0; e.Marked = false; e.Suppress = 0; }
-                d.Alive = true; d.Alert = AlertLevel.Alert; (d.Marked, d.Hunkered, d.Suppress) = (true, true, 1); d.AddStatus(StatusKind.Burning, 2); (g.HoverX, g.HoverY, g.HoverValid) = (d.X, d.Y, true); g.Selected = me; me.Alive = true;
-                string[] worn = { "MARKED", "HUNKER", "SUPPRESSED", "BRN" }; g.ShowOdds = false; var ink = WordsDrawn(g); foreach (var t in worn) if (!ink.Exists(k => k.T == t)) fails.Add($"(P) stage: pointed at without a shot, and {t} is not said");
+                d.Alive = true; d.Alert = AlertLevel.Alert; (d.Marked, d.Hunkered, d.Pinned) = (true, true, 1); d.AddStatus(StatusKind.Burning, 2); (g.HoverX, g.HoverY, g.HoverValid) = (d.X, d.Y, true); g.Selected = me; me.Alive = true;
+                string[] worn = { "MARKED", "HUNKER", "PINNED", "BRN" }; g.ShowOdds = false; var ink = WordsDrawn(g); foreach (var t in worn) if (!ink.Exists(k => k.T == t)) fails.Add($"(P) stage: pointed at without a shot, and {t} is not said");
                 g.HoverOdds = g.OddsWithReasons(me, d); g.ShowOdds = true; ink = WordsDrawn(g); foreach (var t in worn) if (ink.Exists(k => k.T == t)) fails.Add($"(P) a shot is weighed and the target still wears {t}");
                 var card = new List<string>(); Cfg.InkProbe = (t, _, _, _, _) => card.Add(t); Raylib.BeginDrawing(); try { Hud.DebugDrawTooltip(g); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); }
-                foreach (var t in new[] { "MARKED", "HUNKERED", "SUPPRESSED", "BURNING" }) if (!card.Exists(k => k.Contains(t))) fails.Add($"(P) the card does not say {t}: {string.Join(" / ", card)}");
+                foreach (var t in new[] { "MARKED", "HUNKERED", "PINNED", "BURNING" }) if (!card.Exists(k => k.Contains(t))) fails.Add($"(P) the card does not say {t}: {string.Join(" / ", card)}");
                 g.ShowOdds = false;
             }
             // (Q)
@@ -484,7 +520,7 @@ public static partial class View3D
             }
             // (T) and (U): the finale on the roof
             {
-                int tower0 = Storeys.Tower; bool act0 = Storeys.Act2; float uiWas = Cfg.UiScale; int far = 0, buried = 0; var panels = Hud.Panels.ToList(); Vision.Enabled = true; Hud.Panels.Clear(); Hud.Cards.Clear();
+                int tower0 = Storeys.Tower; bool act0 = Storeys.Act2; float uiWas = Cfg.UiScale; int far = 0, buried = 0, floorWords = 0; var panels = Hud.Panels.ToList(); Vision.Enabled = true; Hud.Panels.Clear(); Hud.Cards.Clear();
                 try
                 {
                     foreach (int seed in new[] { 7, 11, 23 }) foreach (int ui in new[] { 0, 3 })
@@ -503,7 +539,7 @@ public static partial class View3D
                         g = Top("burning", 1); var relay = g.SabotageSites[g.LitRelay]; _focus = Floor = Atlas.Floor(relay.Item1);
                         var ink = WordsDrawn(g); if (!ink.Exists(k => k.T.EndsWith("CUT IT")) || ink.Exists(k => k.T.Contains("LIFT COMES"))) fails.Add($"(T) {at}: the relay says {string.Join(", ", ink.Select(k => k.T).Where(t => t.Contains("CUT") || t.Contains("LIFT")))}");
                         (g.HoverX, g.HoverY, g.HoverValid) = (relay.Item1, relay.Item2, true); if (!WordsDrawn(g).Exists(k => k.T.Contains("LIFT COMES TWICE AS FAST"))) fails.Add($"(T) {at}: pointed at, the relay does not say what it costs");
-                        g.HoverValid = false; WordsDrawn(g); var cam = g.Cam3D;
+                        g.HoverValid = false; WordsDrawn(g); var cam = g.Cam3D; var floors = Placed.FindAll(p => p.word == "ROOF" || p.word.StartsWith("FLOOR ")); floorWords += floors.Count; if (floors.Select(p => p.word).Distinct().Count() < floors.Count) fails.Add($"(U) {at}: a floor is named more than once: {string.Join(", ", floors.Select(p => p.word))}");
                         foreach (var u in AllUnits(g).Where(u => u.Alive && Vision.Shows(u) && Elsewhere(g.Grid, u)))
                         {
                             far++; if (Placed.Find(p => p.who == u && p.word is "GUARD" or "WAVERS" or "ITS GUARD") is { who: { } } w) fails.Add($"(U) {at}: {u.Name} is on another floor and wears {w.word}");
@@ -514,7 +550,7 @@ public static partial class View3D
                     if (far < 12 || buried < far) fails.Add($"(U) of {far} on another floor {buried} are put away under a panel");
                 }
                 finally { Storeys.Tower = tower0; Storeys.Act2 = act0; Game.BoardCurve = false; Cfg.UiScale = uiWas; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(panels); ForgetFloors(); }
-                detail.Add($"{far} units on other floors");
+                detail.Add($"{far} units on other floors, {floorWords} floors named");
             }
             // (V)
             {

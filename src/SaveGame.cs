@@ -952,7 +952,7 @@ public static partial class SaveGame
             Stores = r.Stores.Count > 0 ? r.Stores.ConvertAll(id => (int)id) : null,
             PrepFaction = (int)r.PrepFaction,
             CheckpointUsed = r.CheckpointUsed, FinaleGuard = r.FinaleGuard,
-            MissionsLost = r.MissionsLost, EventPay = r.EventPay, Support = r.Support,
+            MissionsLost = r.MissionsLost, LostAt = r.LostAt.Count > 0 ? new List<int>(r.LostAt) : null, EventPay = r.EventPay, Support = r.Support,
             Contract = (int)r.Contract,
             PendingSalvageReward = r.PendingSalvageReward,
             StartHeatEnc = Heat.Clamp(r.StartHeat) + 2,   // P18: +2 so 0 == "absent" (Recruit is -1)
@@ -1052,6 +1052,7 @@ public static partial class SaveGame
         r.EventPay = Math.Clamp(dto.EventPay, -999, 999);
         r.PrepFaction = EnumOr(dto.PrepFaction, Faction.None);   // append-only: old saves default 0 == Faction.None
         r.MissionsLost = Math.Max(0, dto.MissionsLost);      // append-only: old saves default 0
+        r.LostAt.Clear(); if (dto.LostAt != null) r.LostAt.AddRange(dto.LostAt.Where(m => m >= 1 && m <= Run.MaxMissions).Distinct());      // append-only: old saves know of none
         r.CheckpointUsed = dto.CheckpointUsed;      // append-only: old saves default false
         r.FinaleGuard = Math.Clamp(dto.FinaleGuard, 0, Sightline.Mission.SecondGuard + 1);      // append-only: old saves default 0, the whole force
         r.Contract = EnumOr(dto.Contract, Contract.None);        // append-only: old saves default 0 == Contract.None
@@ -1161,6 +1162,9 @@ public static partial class SaveGame
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public int Support;
         public int MissionsLost;      // append-only: missions lost with the run going on (old saves default 0)
+        /// Append-only, written only where there is one: Run.LostAt, the numbers of those missions (old saves null: none known).
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public List<int> LostAt;
         public bool CheckpointUsed;   // append-only: the one-time REINFORCEMENTS redeploy spent (old saves default false)
         /// Append-only, written only where it is not 0: 1 + the guards left on the second try of the roof finale. A build that
         /// does not know it plays the second try against the whole force, as it always did.

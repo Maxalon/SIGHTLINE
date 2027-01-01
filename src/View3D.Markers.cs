@@ -510,6 +510,7 @@ public static partial class View3D
         if (!foe && g.LockedOn(u)) Tag("LOCKED ON", Pal.Foe, true);
         // pointed at: what it is doing. The shot card has no room for it, and it covers the one that says so
         if (foe && Pointed(u) && u.Routed <= 0 && DoingTag(g, u) is { } doing) Tag(doing, u.Active ? Pal.Suspect : Pal.Txt);
+        if (!foe && g.FocusWord(u) is { } focus) Tag(focus, Pal.Foe);
         if (u.Carrying != null) Tag("CARRY", Pal.Good);
         if (g.OnMarch(u)) Tag(">>", Pal.Friend);
         if (u.Shadowed > 0) Tag($"SHADOW {u.Shadowed}", Pal.Friend);
@@ -520,7 +521,6 @@ public static partial class View3D
             if (u.Routed > 0) Tag(g.LastOne(u) ? "SHAKEN" : "FLEES", Pal.Good);
             else if (g.PodWavering(u)) Tag("WAVERS", Pal.Suspect);      // one kill from breaking
             if (u.IsHvtGuard && g.HasHvt && g.Hvt.HvtGuarded) Tag("GUARD", Pal.VipGold);
-            if (u.Suppress > 0) Tag("SUPPRESSED", Pal.Good);
         }
         if (u.DugIn) Tag("DUG IN", Pal.Good); else if (u.Hunkered) Tag("HUNKER", foe ? Pal.Foe : Pal.Good);
         if (foe && u.Scanned > 0) Tag("SCANNED", Pal.Friend);

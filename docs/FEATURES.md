@@ -1335,7 +1335,7 @@ photographed.
 ## THE LADDER — heat, a lost mission, the finale's lift, contracts from the WAR ROOM
 
 - **Eight rungs, each a little harder** (`src/Heat.cs`): REINFORCED +1 enemy; HARDENED +1 HP and aim, +2 HP from mission 7; SHORT FUSE +1 HP and
-  aim, spotted 2 tiles sooner; ELITE CADRE focus fire, captives chased in pairs, +3 HP from mission 7; LINGERING WOUNDS wounds linger, half the recruits,
+  aim, spotted 2 tiles sooner; ELITE CADRE more focus fire, captives chased in pairs, +3 HP from mission 7; LINGERING WOUNDS wounds linger, half the recruits,
   +1 HP from mission 7; EXPOSED +1 enemy, no ambush opener; RELENTLESS +1 enemy, no emergency squad; NO QUARTER +1 damage.
   RECRUIT's lighter opposition ends after mission 6. The cards are written from the same numbers. `SIGHTLINE_LADDER=0` restores the old table; `SIGHTLINE_HEATROW` prices one lever.
 - **A mission can be lost without the run** (`src/Game.Failed.cs`): captive dead or abandoned, drive abandoned, or DEFEND's ground lost, with somebody
@@ -1375,3 +1375,11 @@ photographed.
   turn; the objective's sign says who can work it (`Game.Refusals.cs` `WorkNote`, `WhyNoHack`); briefings know the squad's COUNTER-PREP and doctrines.
 - **PROMOTIONS** (`Run.Promotions.cs`, `Game.Promotions.cs`, `Hud.Promotions.cs`): every perk, fork, second ability and bonus perk of a break on one screen, changeable until TAKE ALL.
   Keys 1/2/3, Tab, left/right, Enter, K.
+- **What a shot leaves, whom they pick, where they look.** The shot card's DMG row counts against what the hostile has left, in the words of a frag's label: `5-7 OF 14 HP`, `14-18: DIES`
+  (`Game.Against`); a hostile's card without a shot has its HP as a number. Hostiles shoot at one soldier together at every heat (ELITE CADRE only weighs it more): in the squad's turn
+  LIKELY TARGET stands at the one whom at least two of those in sight would pick from where they stand, in their turn FOCUS FIRE at a soldier whom a second one aims at
+  (`src/Game.Focus.cs`; nobody out of sight counts, a hidden squad has no target). Of 91 such words in bot campaigns 84 were about somebody who was shot at that turn.
+  THEY WILL SEARCH HERE goes after a turn in which nobody of that group came nearer, and is not said of the ground of a DEFEND. The HEAT card is a table, a row for each rung.
+- **A click where a hostile stood** is also held back once where its marker was before it ran off in sight, and, however late in the turn, when the walk onto the tile it left takes both actions.
+- **The road on the last screen** draws a lost mission red with LOST over it (`Run.LostAt`; a save from before knows of none).
+- **Less on top of each other:** the word of a soldier who is down keeps off those who stand round them, a card keeps off the line under the top bar, a floor of a tower is named at one marker only.

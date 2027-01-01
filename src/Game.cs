@@ -7065,7 +7065,7 @@ public partial class Game
         // SmartStep: count player turns spent concealed (a hard anti-TIMEOUT cap on the
         // stealth-race plan — see the concealment block in SmartStep). Harmless otherwise.
         if (SquadConcealed) _smartConcealTurns++;
-        EndTurnArmed = false;
+        EndTurnArmed = false; View3D.NoteSearch(this); _firedAt.Clear();
         ClearModes(); LeashNote();
         foreach (var p in Players) StanceUnused(p);
         _lastPicked = Selected ?? _lastPicked;
@@ -7114,7 +7114,7 @@ public partial class Game
 
     void StartPlayerTurn()
     {
-        SayHeldFire();
+        SayHeldFire(); View3D.CheckSearch(this); _firedAt.Clear();
         foreach (var e in Enemies) if (e.Answer == AnswerKind.Nest && e.Alive && e.Active) TakeLock(e);
         FtOwnTurn(); KtOpen();
         _turnCount++;
@@ -7875,7 +7875,7 @@ public partial class Game
                     bool locked = LockHolds(e, _aiPlan.ShootTarget); if (locked) AnswerUsed(AnswerKind.Nest);
                     var res = Combat.Resolve(Grid, e, _aiPlan.ShootTarget, locked ? LockAim : 0); if (locked) res.Odds.HitChance = 100;
                     Enqueue(new WaitAnim(!AutoPlay && AutoCamFocus() == null && View3D.ShotSlides(this, e, _aiPlan.ShootTarget) ? 0.5f : 0.2f), Team.Enemy);      // the picture gets there first
-                    Enqueue(new ShotAnim(e, _aiPlan.ShootTarget, res), Team.Enemy);
+                    FiredAt(e, _aiPlan.ShootTarget); Enqueue(new ShotAnim(e, _aiPlan.ShootTarget, res), Team.Enemy);
                     if (e.Answer != AnswerKind.Nest || e.Cls != "SNIPER") TryEnemyReposition(e);   // shoot-then-reposition: duck to cover / advance with the spare action
                 }
                 else if (_aiPlan.Overwatch && e.ActionsLeft > 0 && e.Ammo > 0 && !e.HasStatus(StatusKind.Disoriented))

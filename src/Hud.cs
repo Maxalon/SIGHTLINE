@@ -847,7 +847,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         const int cy = 26;   // shared vertical center for the whole bar
         // FUL-12: pill hover anchors are re-published per frame; a pill not drawn this frame must
         // not keep a stale rect alive (an empty rect can never be hovered).
-        _turnPillRect = _concealedRect = _heatRect = _pressureRect = _cacheRect = _bonusRect = default;
+        HoverBox = default; _turnPillRect = _concealedRect = _heatRect = _pressureRect = _cacheRect = _bonusRect = default;
 
         // ---- LEFT ZONE: turn/phase + concealment ------------------------------------------
         bool playerTurn = g.Phase != Phase.EnemyTurn;
@@ -1160,6 +1160,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static Rectangle _objectiveRect, _bonusRect;
     public static Rectangle ObjectiveRect => _objectiveRect;
     static Rectangle _turnPillRect, _concealedRect, _heatRect, _pressureRect, _cacheRect;
+    internal static Rectangle HeatPill => _heatRect;
+    internal static Rectangle MarchNoteBox => _marchNoteEnd > 0f ? _marchNote : default;
+    internal static Rectangle HoverBox;       // the card DrawHoverCard drew last, this frame
     static readonly System.Collections.Generic.List<(string title, string says, Rectangle rect)> _boonChips = new();
 
     /// FUL-12 helper: is this pill hovered (or force-framed for a headless shot)? A pill absent
@@ -1202,14 +1205,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         if (PillHover(g, m, _heatRect, "heat"))
         {
-            var mods = new System.Collections.Generic.List<string>();
-            foreach (var hm in Sightline.Heat.Active(g.HeatLevel)) mods.Add($"{hm.Name}: {Sightline.Heat.Card(hm, g.Mode)}");
             bool cardRecruit = Sightline.Heat.IsRecruit(g.HeatLevel);
+            var mods = Sightline.Heat.Active(g.HeatLevel).Select(hm => (hm.Name, Sightline.Heat.Card(hm, g.Mode))).ToList();
             DrawHoverCard(Sightline.Heat.Label(g.HeatLevel),
                 cardRecruit
-                    ? $"The on-ramp rung, below standard — {string.Join(".  ", mods)}.  Same objectives and roster; no intel bonus, and a win here does not raise the heat ceiling."
-                    : (g.DailyMode ? "Set by the day — " : "Self-chosen difficulty — ") + $"{string.Join(".  ", mods)}." + (g.Mode == GameMode.Campaign ? $"  Pays +{Sightline.Heat.IntelBonus(g.HeatLevel)} intel per mission." : ""),
-                _heatRect.X, _heatRect.Y + _heatRect.Height + 6, cardRecruit ? Pal.Good : Pal.Foe);
+                    ? $"The on-ramp rung, below standard — {string.Join(".  ", mods.Select(r => $"{r.Item1}: {r.Item2}"))}.  Same objectives and roster; no intel bonus, and a win here does not raise the heat ceiling."
+                    : string.Join(" ", new[] { g.DailyMode ? "Set by the day." : null, g.Mode == GameMode.Campaign ? $"Pays +{Sightline.Heat.IntelBonus(g.HeatLevel)} intel per mission." : null }.Where(s => s != null)),
+                _heatRect.X, _heatRect.Y + _heatRect.Height + 6, cardRecruit ? Pal.Good : Pal.Foe, rows: cardRecruit ? null : mods);
             return;
         }
         if (PillHover(g, m, _pressureRect, "pressure"))
@@ -1251,22 +1253,36 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static readonly string _forcedHover = Environment.GetEnvironmentVariable("SIGHTLINE_HOVERHUD");
 
     /// A small anchored hover card: accent title + wrapped body (~300px column), clamped on-screen.
-    static void DrawHoverCard(string title, string body, float ax, float ay, Color accent, int wide = 300)
+    /// `rows`: a table above the text, the names in one column and what they do in the next.
+    static void DrawHoverCard(string title, string body, float ax, float ay, Color accent, int wide = 300, System.Collections.Generic.List<(string name, string does)> rows = null)
     {
-        var lines = (body ?? "").Split('\n').SelectMany(p => WrapText(p, 12, wide)).ToList();
+        var lines = string.IsNullOrEmpty(body) ? new() : body.Split('\n').SelectMany(p => WrapText(p, 12, wide)).ToList();
         int w = (int)Cfg.Measure(title, 14, 1f).X;
         foreach (var ln in lines) w = Math.Max(w, (int)Cfg.Measure(ln, 12, 1f).X);
-        w += 20;
-        int h = 28 + lines.Count * 16 + 8;
+        int col = 0; var table = new System.Collections.Generic.List<(string name, string does)>();
+        foreach (var (name, does) in rows ?? new())
+        {
+            col = Math.Max(col, (int)Cfg.Measure(name, 12, 1f).X + 14); int at = 0;
+            foreach (var part in does.Split("; ")) foreach (var ln in WrapText(char.ToUpperInvariant(part[0]) + part[1..], 12, wide)) { table.Add((at++ == 0 ? name : null, ln)); w = Math.Max(w, col + (int)Cfg.Measure(ln, 12, 1f).X); }
+        }
+        foreach (var (_, does) in table) w = Math.Max(w, col + (int)Cfg.Measure(does, 12, 1f).X);
+        w += 20; int gaps = table.Count(r => r.name != null) * 4;
+        int h = 28 + (lines.Count + table.Count) * 16 + gaps + 8;
         int x = Util.Clamp((int)ax, 8, Cfg.ScreenW - w - 8);
-        int y = Util.Clamp((int)ay, 8, Cfg.ScreenH - h - 8);
-        var box = new Rectangle(x, y, w, h);
+        int y = (int)UnderNote(new Vector2(x, Util.Clamp((int)ay, 8, Cfg.ScreenH - h - 8)), w, h).Y;
+        var box = HoverBox = new Rectangle(x, y, w, h);
         Cards.Add(box);
         Raylib.DrawRectangleRounded(box, 0.14f, 6, Pal.RGBA(10, 14, 19, 252));
         Raylib.DrawRectangleLinesEx(box, 1.2f, Raylib.Fade(accent, 0.8f));
         Cfg.Text(title, new Vector2(x + 10, y + 8), 14, 1f, accent);
         int ty = y + 28;
-        foreach (var ln in lines) { Cfg.Text(ln, new Vector2(x + 10, ty), 12, 1f, Pal.Txt); ty += 16; }
+        for (int i = 0; i < table.Count; i++)
+        {
+            if (table[i].name is { } name) { if (i > 0) ty += 4; Cfg.Text(name, new Vector2(x + 10, ty), 12, 1f, Pal.Accent); }
+            Cfg.Text(table[i].does, new Vector2(x + 10 + col, ty), 12, 1f, Pal.Txt); ty += 16;
+        }
+        if (table.Count > 0) ty += 4;
+        foreach (var ln in lines) { Cfg.Text(ln, new Vector2(x + 10, ty), 12, 1f, rows == null ? Pal.Txt : Pal.TxtDim); ty += 16; }
     }
 
     /// Where the log lies now: the one panel that gives way to whoever stands under it.
@@ -2463,14 +2479,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static Vector2 CardClearOfShot(Game g, Unit shooter, Unit target, int w, int h)
     {
         float top = Cfg.HudTopInset + 6, bottom = MathF.Min(_barTop, Cfg.ScreenH - 126) - 8 - h;
-        Vector2 Fit(Vector2 p) => new(Util.Clamp(p.X, 150, Cfg.ScreenW - w - 8), Util.Clamp(p.Y, top, MathF.Max(top, bottom)));
+        Vector2 Fit(Vector2 p) => UnderNote(new(Util.Clamp(p.X, 150, Cfg.ScreenW - w - 8), Util.Clamp(p.Y, top, MathF.Max(top, bottom))), w, h);
         if (target == null) { var m = Mouse(); return Fit(new Vector2(m.X - w / 2, m.Y - h - 18)); }
         var cam = g.Cam3D;
         var t = View3D.MarkerAt(g.Grid, target, cam).Bounds;
         var from = shooter != null ? View3D.MarkerAt(g.Grid, shooter, cam).Bounds : t;
         Vector2 a = new(from.X + from.Width / 2, from.Y + from.Height / 2), b = new(t.X + t.Width / 2, t.Y + t.Height / 2);
         // clear of the words a stance hangs at the marker's shoulder
-        float gap = target.Hunkered || target.OnOverwatch || shooter == null && (target.Suppress > 0 || target.Routed > 0 || g.PodWavering(target)) ? 86f : 34f;
+        float gap = target.Hunkered || target.OnOverwatch || shooter == null && (target.Routed > 0 || g.PodWavering(target)) ? 86f : 34f;
         var spots = new[]
         {
             new Vector2(t.X + t.Width + gap, b.Y - h * 0.5f), new Vector2(t.X - gap - w, b.Y - h * 0.5f),
@@ -2510,6 +2526,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         foreach (var p in new Vector2[] { new(m.X + 16, m.Y + 18), new(m.X - 16 - w, m.Y + 18), new(m.X + 16, m.Y - 18 - h), new(m.X - 16 - w, m.Y - 18 - h), new(m.X + 70, m.Y - h * 0.5f), new(m.X - 70 - w, m.Y - h * 0.5f), new(m.X - w * 0.5f, m.Y + 70), new(m.X - w * 0.5f, m.Y - 60 - h) })
         {
             var card = new Rectangle(Util.Clamp((int)p.X, 8, Cfg.ScreenW - w - 8), Util.Clamp((int)p.Y, Cfg.HudTopInset, Cfg.ScreenH - h - 8), w, h);
+            (card.X, card.Y) = UnderNote(new(card.X, card.Y), w, h) is var q ? (q.X, q.Y) : default;
             float cost = 6f * i++;
             if (Raylib.CheckCollisionPointRec(m, card)) cost += 300f;
             foreach (var u in View3D.AllUnitsPublic(g))
@@ -2520,14 +2537,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         return best;
     }
 
-    /// A boss's marks are numbers ("AT 24 HP"), so its HP is one too.
-    internal static string BossHp(Unit d) => d != null && Bosses.Is(d) ? $"{Math.Max(0, d.Hp)}/{d.MaxHp} HP" : null;
+    /// A boss's marks are numbers ("AT 24 HP"), so its HP is one too. For anybody else the DMG row of the shot card has it, and the head of a card without a shot.
+    internal static string BossHp(Unit d) => d != null && Bosses.Is(d) ? HpWord(d) : null;
+    internal static string HpWord(Unit d) => $"{Math.Max(0, d.Hp)}/{d.MaxHp} HP";
 
     /// Harness: draw the shot card as with Shift held.
     public static bool TooltipFull;
 
     /// Words of a marker that this card says itself, one way or the other.
-    public static bool CardTells(string tag) => tag is "MARKED" or "CROSSFIRE" or "SUPPRESSED" or "FLEES" or "WAVERS" or "HUNKER";
+    public static bool CardTells(string tag) => tag is "MARKED" or "CROSSFIRE" or "PINNED" or "FLEES" or "WAVERS" or "HUNKER";
 
     const string Corks = "last action here";
     static void DrawTooltip(Game g)
@@ -2560,7 +2578,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (a != null && d != null)
         {
             if (g.LastShotCost(d, Combat.MostDamage(d, o)) is { } cost) flags.Add(("ENDS THE MISSION", cost, Pal.Suspect));
-            if (d.Pinned > 0)                                 flags.Add(("TARGET SUPPRESSED", "shoots wild", Pal.Good));  // a gunner has pinned this foe (it shoots wild + can't dash)
+            if (d.Pinned > 0)                                 flags.Add(("PINNED", "shoots wild", Pal.Good));  // a gunner has pinned this foe (it shoots wild + can't dash)
 
             if (d.HvtGuarded)                                 flags.Add(("GUARD BESIDE IT", $"-{Combat.HvtGuardReduce} damage", Pal.Foe));      // already in the damage row: this says why
 
@@ -2633,7 +2651,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (d != null && idTitle != null)
         {
             foreach (var s in d.Statuses) On(s.Turns > 0, $"{StatusDef.Name(s.Kind)} {s.Turns}");
-            On(Renderer.ShowEnemyAmmo(d) && d.Ammo <= 0, "EMPTY MAGAZINE"); On(d.Marked, "MARKED"); On(d.Hunkered && !d.DugIn, "HUNKERED"); On(o.Crossfire, "CROSSFIRE"); On(d.Suppress > 0 && !flags.Exists(f => f.label == "TARGET SUPPRESSED"), "SUPPRESSED");
+            On(Renderer.ShowEnemyAmmo(d) && d.Ammo <= 0, "EMPTY MAGAZINE"); On(d.Marked, "MARKED"); On(d.Hunkered && !d.DugIn, "HUNKERED"); On(o.Crossfire, "CROSSFIRE");
             On(d.Routed <= 0 && g.PodWavering(d) && !flags.Exists(f => f.label.StartsWith("GROUP ")), "WAVERS");
             if (on.Count > 0) idLines.AddRange(WrapText("ON IT: " + string.Join(", ", on), 12, 300));
         }
@@ -2697,7 +2715,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text("DMG", new Vector2(x + pad, oy + 58), 13, 1f, Pal.TxtDim);
         // W9: the EFFECTIVE band (after THIS defender's reduction), not the raw weapon band. Against
         // a guarded HVT this row read 3-5 for a shot that deals 1-2, with GRAZE 1 right beneath it.
-        string dmg = $"{o.DmgMinEff}-{o.DmgMaxEff}";
+        // against what it has left, so that "does this kill?" needs no counting of bars
+        string dmg = d == null ? $"{o.DmgMinEff}-{o.DmgMaxEff}" : Game.Against(o.DmgMinEff, o.DmgMaxEff, d, row: true);
         if (g.HoldText(d, o) is { } held) dmg = held;      // a mid-boss that still holds at half, the ward of the finale: what this shot can really take
         Cfg.Text(dmg, new Vector2(x + w - (int)Cfg.Measure(dmg, 16, 1f).X - pad, oy + 56), 16, 1f, Pal.Txt);
         // Graze safety net: a near-miss still hits for this guaranteed floor instead of whiffing
@@ -2781,7 +2800,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             :                                       ("DORMANT — hasn't noticed the squad", Pal.TxtDim);
 
         const int pad = 12;
-        string hpWord = BossHp(d);
+        string hpWord = HpWord(d);
         int w = (int)Cfg.Measure(title, 14, 1f).X + (hpWord == null ? 0 : (int)Cfg.Measure(hpWord, 14, 1f).X + 22);
         foreach (var ln in lines) w = Math.Max(w, (int)Cfg.Measure(ln, 12, 1f).X);
         w = Math.Max(w, (int)Cfg.Measure(state.txt, 12, 1f).X) + pad * 2;
