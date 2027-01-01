@@ -52,7 +52,7 @@ public partial class Game
         if (_called.Count == 0) return;
         var idle = Sleepers;
         foreach (int pod in idle.Select(e => e.PodId).Distinct()) foreach (var (who, x, y) in _called) Learn(pod, who, x, y);
-        foreach (var e in idle) { e.Alert = AlertLevel.Alert; _summoned.Add(e.PodId); }
+        foreach (var e in idle) { MdWoke(e.PodId, 'R'); e.Alert = AlertLevel.Alert; _summoned.Add(e.PodId); }
         _called.Clear(); _callOut = true; if (idle.Count == 0) return;
         AiTele.Add("rally");
         _rallied = !RallyWarns;
