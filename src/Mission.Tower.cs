@@ -32,7 +32,7 @@ public static partial class Mission
     public static int TowerFloors(int mission, Objective obj, int seed, int act)
     {
         if (!Acts.Of(act).Towers && Storeys.Tower == 0) return 0;
-        if (!Storeys.Enabled || !Heights.Enabled || !Rooms || !RoomObjectives || !Edges.Enabled) return 0;
+        if (!Storeys.Enabled || !Edges.Enabled) return 0;
         if (mission >= Run.MaxMissions) return !Storeys.RoofFinale || !Game.FinaleStages || obj != Objective.Decapitate ? 0 : Storeys.Tower > 0 ? Math.Clamp(Storeys.Tower, TowerLow, TowerHigh) : RoofFloors;
         if (mission < TowerFrom) return Storeys.Opening && Acts.Of(act).Towers && obj != Objective.Defend ? OpeningFloors : 0;
         if (obj == Objective.Defend) return 0;

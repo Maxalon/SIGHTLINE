@@ -803,16 +803,6 @@ public class Fx
     // fractional part in [0,1) — used to wrap the field so it loops seamlessly with no respawn.
     static float Frac(float v) { v -= MathF.Floor(v); return v < 0f ? v + 1f : v; }
 
-    // deterministic string -> uint hash (FNV-1a). Used to freeze a floating number's arc
-    // direction so big hits curve consistently (no RNG drift -> reproducible in the harness).
-    static uint HashStr(string s)
-    {
-        uint h = 2166136261u;
-        if (s != null)
-            for (int i = 0; i < s.Length; i++) { h ^= s[i]; h *= 16777619u; }
-        return h;
-    }
-
     // deterministic uint->[0,1) hash (xorshift-mix). Used ONLY at pool-build time to freeze
     // per-particle constants; never per frame. Replaces RNG so the field is reproducible.
     static float Hash01(uint x)

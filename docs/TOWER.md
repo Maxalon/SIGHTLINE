@@ -258,8 +258,7 @@ The big-board columns are small samples. Campaign slots, not missions, were draw
    bot: it climbs strung out over several floors and creeps while anybody is awake anywhere. A freed captive moves one move a turn.
    Two floors in a row can still be empty: two or three pods, five floors. In ELIMINATE and DECAPITATE the pods now come to meet the squad;
    the climb of a STEAL or SABOTAGE is as it was (section 16).
-2. **DECAPITATE looked like the hard one and was not.** The simple bots ran at the target through everybody else. They now fight first (2026-12-26,
-   `SIGHTLINE_BOTFIGHT=0` for the old way): at heat 4 greedy wins 85% instead of 67% and sloppy 81% instead of 62%; `search` always did, 93%.
+2. **DECAPITATE looked like the hard one and was not.** The simple bots ran at the target through everybody else. They now fight first (2026-12-26): at heat 4 greedy wins 85% instead of 67% and sloppy 81% instead of 62%; `search` always did, 93%.
    The figures for this task in section 10 are the old bot's.
 3. **Tall from the street, less so in the fight.** On floor 1 only one storey lies below, and the floors above are thin lines so that they hide nothing.
 4. **The lowest corner of the building can lie under the action bar** on the upper floors. No tile of the floor in view does, as the camera frames it.
@@ -517,7 +516,7 @@ with half of them dead and nobody in sight, 15 at most.
 
 It speaks up in just over half of those missions. Waits of 8 turns fell from 19% to 2 to 4%, and a kill mission at heat 0 from 11.1 to 9.9 turns, at heat 4 from 12.7 to 11.2.
 
-**The bot** (`BotClimb`, `SIGHTLINE_BOTCLIMB=0`) now looks at floors in order and goes to a heard one first. Carrying a body it waits at the foot of a ladder when
+**The bot** now looks at floors in order and goes to a heard one first. Carrying a body it waits at the foot of a ladder when
 its last action is not enough to climb; before, it wandered off, for 36 turns in one RESCUE.
 
 **Whole campaigns**, bot *search*, slots 110000 and 120000, 160 each, n = 320 a cell:
@@ -873,7 +872,7 @@ An action left over when the march ends the turn is lost, so it reloads a gun th
 **The key after a stop.** Enter means END TURN again once a march is over. The first press then says how many can still act and asks; a second one within 0.8 seconds of the stop does nothing. After a pause the button still reads MARCH ON.
 
 **The squad keeps together.** In the open nobody goes more than three tiles nearer than the last one can be with one more action. Before that rule a stop found one soldier ten tiles in front of the others.
-While somebody's way this turn takes a stair, ladder or ramp, the foremost goes first with all actions, and the three tiles count from where the last one can be when the turn ends. Holding back after every action left the first ones standing on the landing, and the rest queued below (`SIGHTLINE_MARCHFLOW=0` is that). The price: a stop on a climb can find the foremost one action ahead of the second, who still has both of theirs. On the roof finale that was 8 steps or more in 18 of 27 stops, 3 with the old rule.
+While somebody's way this turn takes a stair, ladder or ramp, the foremost goes first with all actions, and the three tiles count from where the last one can be when the turn ends. Holding back after every action left the first ones standing on the landing, and the rest queued below. The price: a stop on a climb can find the foremost one action ahead of the second, who still has both of theirs. On the roof finale that was 8 steps or more in 18 of 27 stops, 3 with the old rule.
 Over several floors nobody takes a stair or ladder that puts them two landings ahead of half the squad (`SIGHTLINE_MARCHLANDING=0`, leg q). Two ahead of the very last was measured as well: a turn in four more, for a whole squad does not fit round one stair and everybody waits for the sixth in the queue.
 Onto a floor nobody has scanned the first one waits below until somebody with a gun and an action left is one action from the landing, so a contact up there does not find them alone (`SIGHTLINE_MARCHFOOT=0`; MARCHTEST leg m: 9 of 12 stairs before, 0 after).
 Meanwhile those who can still get up this turn queue before those who cannot. Price: 83 turns for the 12 towers of the test instead of 82, 2 turns more on 12 stairs where the squad comes from far.
@@ -966,7 +965,7 @@ Second tries over all of them: heat 4 38 to 61% (act 1 67), heat 6 36 to 57% (55
 
 First tries take 9 to 10 turns; act 1's take 8.
 
-**Two, not three (2026-12-27).** Everything above was measured while a stunned hostile planned as if it had two actions: it sprinted all the same, and lost the shot it planned after a move. Mended (`SIGHTLINE_AISTUN=0`), a shocked one shoots or goes one move,
+**Two, not three (2026-12-27).** Everything above was measured while a stunned hostile planned as if it had two actions: it sprinted all the same, and lost the shot it planned after a move. Mended, a shocked one shoots or goes one move,
 and the shock was worth less: attempts won at heat 8 64.4 to 53.4%, heat 4 74.2 to 69.2. Two guards at the relays instead of three gave it back (67.1 and 73.0); four rounds between two arrivals instead of three did nothing more.
 Confirmed on slots 900000 and up, nobody had looked at them, attempts won, act 2 / act 1: heat 0 86.6 / 81.2 (n 160), heat 4 74.4 / 76.9 (320), heat 6 65.3 / 68.9 (320), heat 8 62.7 / 66.9 (480).
 
@@ -1059,3 +1058,37 @@ floor below wakes them: `LinkRange` and `HackNoiseRange` measure tiles and know 
 The able bot (*focus*, n 240 each) went 72.5 to 70.8% at heat 0, 66.7 to 64.2% at heat 2 and 55.8 to 53.3% at heat 4: -1.7, -2.5, -2.5, each within noise (about +-6). Measured before the merge of the wave 70 shop change.
 By hand a STEAL (mission 6) and a HACK (mission 7), both to the end: the HACK's way out took six turns with a choice in most of them; the STEAL's pikeman stood alone and was no danger.
 The climb between the lobby and the task is as empty as it was. `SIGHTLINE_WAYTOWER=0` is the old rule, WAYTOWERTEST holds the new one.
+
+## 23. A relay under the cage: built, measured, not in the game (2027-01-01)
+
+**The idea:** the climb between lobby and task is empty (§22), so give one late task a second place on another floor. The task is RESCUE: the most frequent of those that could take one (about 21% of act 2's late towers), the longest (about 11 turns) and the dullest
+by hand (mission 9: 26 turns, 9 of them without a decision). For the bots STEAL is the quieter one (2.9 quiet turns against 1.0).
+
+**The rule** (kept as `docs/measurements/floors81/cage-relay.patch`, it applies to 48689779 and is off there without `SIGHTLINE_CAGERELAY=1`): a relay two floors under the cage, not on the ground. Cut once, 1 action: every hostile on the cage's floor and the roof is shocked for two of their turns and awake.
+*Keep:* one soldier waits there and cuts it as the others stand at the door, a gun short. *Skip:* everybody goes up, the mission as it was.
+
+**Single missions** (1529 RESCUEs from 312 saved campaigns, slots 1220000 to 1220129 heat 0 and 1220300 to 1220539 heat 4, paired, against *skip*; *now* = the first one there cuts it and goes on):
+
+| | skip | keep | now |
+|---|---|---|---|
+| won | 94.0% | +1.1 [-0.5, 2.6] | +1.9 [0.6, 3.4] |
+| turns | 13.3 | +0.59 [0.39, 0.77] | +0.57 [0.39, 0.76] |
+| soldiers fallen | 1.59 | -0.20 [-0.29, -0.10] | -0.37 [-0.45, -0.29] |
+| quiet turns | 0.93 | +0.29 [0.20, 0.37] | +0.50 [0.40, 0.59] |
+
+**Whole campaigns** (the bot takes *keep* or *skip* by a hash, relay on against off, n 300 a row, paired):
+
+| heat, slots | off | on | |
+|---|---|---|---|
+| 0, 1221000 | 87.3% | 84.3% | -3.0 +-1.9 |
+| 0, 1221300 | 87.0% | 85.7% | -1.3 +-1.8 |
+| 0, both | 87.2% | 85.0% | -2.2 +-1.3 (15 campaigns lost by it, 2 won) |
+| 4, 1222000 | 67.7% | 67.7% | 0.0 +-3.1 |
+
+**Why it is not in:** the rule written before the second set was: out if heat 0 is clearly worse, and it is, by two points nobody can explain (the RESCUE itself goes better; the losses come in the missions after it). And two more that count:
+the bots' quiet turns went up, not down, and for them the best use is to cut it in passing, which is one more stop on the road and not the choice it was built for.
+
+**What was good:** by hand it did change decisions. Who stays was a real question, and the mission 9 that had nine empty turns had five; told to skip it in another tower, the squad missed it at the door.
+One turn of shock was too short (the guards spend it on HUNKER before anybody is there; *keep* then cost 0.8 turns and gave nothing), two is right.
+Whoever takes it up again: make cutting early worse than cutting late, for example by letting the shock reach only who is awake.
+The first runs were void: a bot acts on the board its squad knows, and a verb that does not open `Truth()` first strikes only the hostiles it has seen.

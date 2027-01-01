@@ -287,9 +287,6 @@ public partial class Game
         return far > i && (best == i || l.Cum[far] - l.Cum[best] > 6) ? far : best;
     }
 
-    /// SIGHTLINE_MARCHFLOW=0: at a stair the squad keeps together action by action, as it does in the open. Those who were up then stood
-    /// still where the others had to come through, and a climb of one turn took two to four.
-    public static bool MarchFlow = true;
     /// Does this walk take a way between two levels before the turn is over?
     static bool ClimbsNow(Grid k, MarchLeg l)
     {
@@ -1156,7 +1153,7 @@ public partial class Game
         // finds them together and not one of them alone in front. At a stair, a ladder or a ramp there is a queue: there the foremost goes first
         // with all they have, out of the way of the next, and the three tiles are asked for where the last can be when the turn ends
         var squad = legs.Where(l => _orders[l.U].Squad).ToList();
-        bool flow = MarchFlow && squad.Any(l => ClimbsNow(k, l));
+        bool flow = squad.Any(l => ClimbsNow(k, l));
         if (_paceTurn != _turnCount) { bool fresh = squad.Count > 1 && squad.All(l => l.U.ActionsLeft > 1 && l.Cost > 24); (_paceTurn, _paceMen, _paceLeft, _slow) = (_turnCount, fresh ? squad.Count : 0, squad.Sum(l => l.Cost), Slow.No); }
         void Slower(Slow why) { if (why > _slow) _slow = why; }
         int file = InFile(k, squad); if (file > 1) Slower(Slow.File); if (flow) Slower(Slow.Queue);

@@ -20,7 +20,7 @@ public partial class Game
     public static void UpGrenadier(UpCtx c)
     {
         if (c.Actor.Grenades >= Upgrades.Grenades(c.Actor)) return;
-        if (Game.ThrowIsAction && c.Actor.RestockedThisTurn) return;   // a throw no longer ends the turn, so once a turn
+        if (c.Actor.RestockedThisTurn) return;   // a throw does not end the turn, so once a turn
         c.Actor.RestockedThisTurn = true;
         c.Actor.Grenades++;
     }

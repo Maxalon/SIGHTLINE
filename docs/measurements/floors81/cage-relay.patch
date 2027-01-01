@@ -1,0 +1,565 @@
+diff --git a/docs/FEATURES.md b/docs/FEATURES.md
+index b5290579..8bfa1807 100644
+--- a/docs/FEATURES.md
++++ b/docs/FEATURES.md
+@@ -748,6 +748,10 @@ seeds (mix of WIN/LOSE, no exceptions):
+   the board edge of the extraction's half (never within 6 of the exit), up to 4; from heat 4 (ELITE CADRE) a freed captive draws
+   pairs, up to 6. No clock
+   waves and no forward beacon there. `SIGHTLINE_WITHDRAWAL=0` turns the trickle off.
++- **The cage's RELAY: built, measured, OFF (`SIGHTLINE_CAGERELAY=1` switches it on):** in a RESCUE in a tower, missions 5 to 9 of act 2, a relay two floors under the cage that nobody has to touch.
++  CUT [H], once, 1 action: every hostile on the cage's floor and on the roof is shocked for two of their turns (one action less, worse aim, no overwatch), and sleepers there wake. One soldier stays and
++  cuts it as the others stand at the door, or everybody goes up. No hostile, tile or die more. Briefing, codex, flag, section and CUT button as in the finale. `src/Game.CageRelay.cs`;
++  bots: `SIGHTLINE_BOTCAGE=keep|now|random`; checked in WAYTOWERTEST; why it is off: TOWER.md §23.
+ - **A cleared field ends a STEAL or RESCUE (big boards):** drive in hand or captive free, nobody left and the drive's pursuer come: won at once, as HACK and SABOTAGE are.
+   `src/Game.FieldClear.cs`; `SIGHTLINE_FIELDCLEAR=0`, 1 = STEAL alone. On the small board an EVAC plays as a RESCUE (`SIGHTLINE_SMALLEVAC=0`).
+ - **STEAL (P66):** a ninth objective. A drive sits mid-board; GRAB [H] lifts it, the same key PASSes
+diff --git a/src/Codex.cs b/src/Codex.cs
+index e0110912..26a50025 100644
+--- a/src/Codex.cs
++++ b/src/Codex.cs
+@@ -267,7 +267,7 @@ public static class Codex
+                 (Game.LastLook ? $"THE LAST ONES come looking where the task is to kill: with half of them dead and nobody in sight for {Game.QuietTurns} turns, those left walk the building floor by floor, and the section marks the floors where somebody is HEARD." : "") +
+                 (Game.LastLook && Game.EarlyLook ? " FROM 4 FLOORS UP they do not wait to be the last: once the squad is known and a turn begins with nobody in sight, everybody who is not fighting comes, about a floor a turn. They stay off the ground floor until half of them are dead and it stays quiet. Whoever guards the target stays. Wait for them at a stair, or go up another way." : "") +
+                 (Storeys.FallKills ? " A shove over a STRIPED EDGE is a fall of more than one floor, and it kills anybody." : "") +
+-                (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet" + (Storeys.FallKills ? "." : ": a shove through one is the whole fall, and it kills anybody.") + Game.ShockCodex : ""));
++                (Storeys.RoofFinale ? " The LAST FIGHT is on a roof with striped gaps in its parapet" + (Storeys.FallKills ? "." : ": a shove through one is the whole fall, and it kills anybody.") + Game.ShockCodex : "") + Game.FeedCodex);
+         }
+         Add("THE MARCH", "ORDER",
+             "Click a tile too far for this turn: that is an order, and nobody moves yet. END TURN, now MARCH ON, walks this turn's part and ends the turn, and so on each turn. WHOLE SQUAD under the roster, or [I], sends everybody with one click; " +
+diff --git a/src/Game.Autopilot.cs b/src/Game.Autopilot.cs
+index 1dc5c5d0..6c4a434f 100644
+--- a/src/Game.Autopilot.cs
++++ b/src/Game.Autopilot.cs
+@@ -81,7 +81,8 @@ public partial class Game
+         if (AutoExtractStep()) return;          // B1: board / call the extraction on a big board
+         var u = BotFeed != null && Players.FirstOrDefault(p => p.CanAct && Fed(p)) is { } fed ? fed : Players.FirstOrDefault(p => p.CanAct);
+         if (u == null) { EndPlayerTurn(); return; }
+-        if (RelayOrders()) return;
++        if (RelayOrders() || FeedOrders()) return;
++        if (FeedKeeper() is { } keeps && u == keeps && AtFeed(keeps) && Players.FirstOrDefault(p => p.CanAct && p != keeps) is { } other) u = other;
+         Selected = u;
+         RecomputeMoveCost();
+ 
+diff --git a/src/Game.CageRelay.cs b/src/Game.CageRelay.cs
+new file mode 100644
+index 00000000..7e27706b
+--- /dev/null
++++ b/src/Game.CageRelay.cs
+@@ -0,0 +1,162 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++
++namespace Sightline;
++
++// THE CAGE'S RELAY: a RESCUE of missions 5 to 9 in a tower has a second place, two floors under the cage. OFF: measured, and campaigns at heat 0 were lost by it (TOWER.md 23). SIGHTLINE_CAGERELAY=1 switches it on.
++//
++//   The relay feeds the floor of the cage and the roof. Cut once, at any time, it shocks every hostile on those two as a relay of the finale does (one action less,
++//   worse aim, no overwatch), for two of their turns, and whoever slept there wakes. A mission can be won without anybody going near it.
++//   So: leave one soldier there who cuts it when the others stand at the door, and be a gun short up there and wait for them at the pad, or go up with everybody.
++//
++// No hostile is added, no tile changed, nothing drawn from Util.Rng: the place is chosen when the board is finished. A map, a save and every other mission are as they were.
++public partial class Game
++{
++    public static bool CageRelay;
++    public const int CageRelayFrom = 5, CageRelayBelow = 2, FeedTurns = 2;
++
++    /// Where it stands, (-1, -1): this mission has none.
++    public (int x, int y) FeedTile = (-1, -1);
++    public bool FeedCut;
++    int _feedCage;           // the floor of the cage as the mission began: a freed captive walks away
++    public bool HasFeed => FeedTile.x >= 0;
++    public bool FeedWaits => HasFeed && !FeedCut;
++    /// Somebody who does not march stands at it: the march has nothing to ask about it.
++    bool FeedKept => FeedWaits && Players.Any(p => p.Alive && !p.Downed && !p.IsVip && !_orders.ContainsKey(p) && AtFeed(p));
++    bool AtFeed(Unit u) => Grid.Near(u.X, u.Y, FeedTile.x, FeedTile.y, 1);
++    /// The floors it feeds.
++    bool Fed(int floor) => floor == _feedCage || floor == Atlas.Top;
++
++    /// Last of all, on the finished board: the middle of its floor, or the nearest tile that is free and can be walked to.
++    void SeatFeed(int n)
++    {
++        FeedTile = (-1, -1); FeedCut = false; _feedCage = 0; ClearFeedTele();
++        if (!CageRelay || Mode != GameMode.Campaign || Objective != Objective.Rescue || n < CageRelayFrom || n >= Run.MaxMissions || !Atlas.Tall || MainSite is not { Tower: true } || Vip == null) return;
++        int cage = Grid.FloorAt(Vip.X), at = Math.Max(1, cage - CageRelayBelow); if (at >= cage || Players.FirstOrDefault(p => !p.IsVip) is not { } man) return;
++        var s = MainSite.Floors.ElementAt(at); var walk = Grid.CostMap(man.X, man.Y, null, out _, 99999);
++        var spot = s.Tiles.Where(t => Grid.IsFloor(t.x, t.y) && walk[t.x, t.y] >= 0 && !s.OnStair(t.x, t.y) && !Grid.Barrel[t.x, t.y] && !(CachePresent && (CacheX, CacheY) == t) && !Enemies.Any(e => (e.X, e.Y) == t))
++            .OrderBy(t => Util.TileDist(t.x, t.y, s.Seat.x, s.Seat.y)).ThenBy(t => t.x * 100 + t.y).Take(1).ToList();
++        if (spot.Count == 0) return;
++        FeedTile = spot[0]; _feedCage = cage;
++    }
++
++    void CutFeed()
++    {
++        using var _ = Truth();          // a bot acts on what its squad knows: the relay strikes those it has never seen too
++        Selected.ActionsLeft -= 1; AimMode = false; FeedCut = true;
++        Stats.RecordAction("CUT"); XpAct(Selected);
++        HackNoise(FeedTile.x, FeedTile.y);
++        var hit = Enemies.Where(e => e.Alive && Fed(Grid.FloorAt(e.X))).ToList(); FeedTele(hit);
++        foreach (int pod in hit.Where(e => !e.Active && e.PodId >= 0).Select(e => e.PodId).Distinct().ToList()) ActivatePod(pod);
++        foreach (var e in hit) Shock(e, FeedTurns);
++        var at = Util.TileCenter(FeedTile.x, FeedTile.y);
++        Fx.PopText(at + new System.Numerics.Vector2(0, -30), "RELAY CUT", Pal.Good, 20f);
++        Fx.Burst(at, Pal.Accent, 22, 240f, 0.6f, 4.5f, true); Fx.AddShake(6f);
++        // no number: the squad does not know who is up there
++        ShowBanner("RELAY CUT - HOSTILES SHOCKED", false, Audio.CueFor(Audio.GameEvent.Objective));
++        BannerSub = $"whoever is on {FeedWhere}: {ShockWhat} on their next {FeedTurns} turns";
++        Stats.Log(_turnCount, (int)Team.Player, $"{Selected.Name} cut the relay: hostiles on {FeedWhere} shocked");
++        if (!AutoPlay) Hud.HoldViewUntil = Inp.GetTime() + 1.6;
++    }
++
++    // ── words ──
++    /// "floor 3 and the roof".
++    string FeedWhere => $"floor {_feedCage} and the roof";
++    /// A line of its own on the briefing. Null: no such place.
++    string FeedBrief => !HasFeed ? null : $"THE RELAY — on floor {Grid.FloorAt(FeedTile.x)}, yours to use or to leave. Cut once, it shocks every hostile on {FeedWhere} for {FeedTurns} turns and wakes them. Whoever stays to cut it is not at the door";
++    /// The button that cuts it.
++    public string FeedHint => $"Cut the relay next to you. Once: every hostile on {FeedWhere} has {ShockWhat} on its next {FeedTurns} turns. Whoever sleeps there wakes. Costs 1 action.";
++    /// The hover card of the objective.
++    string FeedRule => !FeedWaits ? null : Codex.ObjectiveDesc(Objective) + $" The relay on floor {Grid.FloorAt(FeedTile.x)} is no part of it: cut, it shocks every hostile on {FeedWhere} for {FeedTurns} turns.";
++    public static string FeedCodex => CageRelay ? $" From mission {CageRelayFrom} on a RESCUE in a tower has a RELAY two floors under the cage. You need not go there. Cut once, it shocks every hostile on the cage's floor and on the roof ({ShockWhat} on their next {FeedTurns} turns) and wakes them: best cut by one who waits there, as the others stand at the door." : "";
++}
++
++// ── the bots, and the count ──
++public partial class Game
++{
++    //   ignore   goes up with everybody and never touches it (the default: exactly the mission without a relay)
++    //   keep     whoever is nearest waits there, and cuts it as the others meet somebody on a floor it feeds
++    //   now      the first one there cuts it and goes on
++    //   random   one of the first two, by a hash of the mission
++    public enum FeedWay { Ignore, Keep, Now, Random }
++    public static FeedWay BotCage = FeedWay.Ignore;
++    FeedWay FeedPlan => BotCage != FeedWay.Random ? BotCage : (Util.Hash3((_run?.MapSeed ?? 0) + RoofSalt * 7907, _run?.Mission ?? 0, 0x5EED) & 1) == 0 ? FeedWay.Ignore : FeedWay.Keep;
++
++    IEnumerable<Unit> FeedMen => Players.Where(p => p.Alive && !p.Downed && !p.IsVip && p.Carrying == null);
++    /// Who waits at the relay. Null: nobody does, or it is over.
++    Unit FeedKeeper()
++    {
++        if (!AutoPlay || !FeedWaits || FeedPlan is not (FeedWay.Keep or FeedWay.Now)) return null;
++        var men = FeedMen.ToList(); if (men.Count < 3) return null;
++        // the captive is out of the cage and nobody is left up there: up to the pad
++        if (!CaptiveLocked && !Enemies.Any(e => e.Alive && Fed(Grid.FloorAt(e.X)))) return null;
++        var d = GoalMap(FeedTile.x, FeedTile.y);
++        return men.Where(p => d[p.X, p.Y] >= 0).OrderBy(p => AtFeed(p) ? 0 : 1).ThenBy(p => d[p.X, p.Y]).ThenBy(p => Players.IndexOf(p)).FirstOrDefault();
++    }
++    /// Somebody else stands on a floor it feeds, and a hostile is there with them who is awake or near.
++    bool FeedDue(Unit keeper) => FeedPlan == FeedWay.Now || FeedMen.Any(p => p != keeper && Fed(Grid.FloorAt(p.X))
++        && Enemies.Any(e => e.Alive && Fed(Grid.FloorAt(e.X)) && (e.Active || Grid.FloorAt(e.X) == Grid.FloorAt(p.X) && Util.TileDist(p.X, p.Y, e.X, e.Y) <= 8)));
++    /// Before anybody else does anything. True when somebody acted.
++    bool FeedOrders()
++    {
++        if (FeedKeeper() is not { CanAct: true } k) return false;
++        if (AtFeed(k) && FeedDue(k)) { Selected = k; RecomputeMoveCost(); CutFeed(); return true; }
++        if (!AtFeed(k))
++        {
++            if (Enemies.Any(e => e.Alive && e.Active && CanTarget(k, e))) return false;         // a fight first
++            Selected = k; RecomputeMoveCost(); return TryMoveTowardTile(k, FeedTile.x, FeedTile.y);
++        }
++        if (FeedMen.Any(p => p != k && p.CanAct)) return false;         // the others first: they may come to the door this turn
++        Selected = k; RecomputeMoveCost();
++        if (TakeBestShot(k)) return true;
++        if (k.Ammo < k.Weapon.Clip) DoReload(); else if (!k.HasStatus(StatusKind.Disoriented) && k.Ammo > 0) DoOverwatch(); else DoHunker();
++        return true;
++    }
++
++    string _feedSaid = "-";  // turn / shocked / of them awake before / soldiers on those floors / who cut stands how many floors under them
++    void ClearFeedTele() => _feedSaid = "-";
++    void FeedTele(List<Unit> hit) { int f = Grid.FloorAt(FeedTile.x), up = FeedMen.Count(p => Fed(Grid.FloorAt(p.X))); _feedSaid = $"{_turnCount}/{hit.Count}/{hit.Count(e => e.Active)}/{up}/{_feedCage - f}"; }
++    string FeedLine => !HasFeed ? "" : $" feed {FeedPlan} {_feedSaid}";
++}
++
++// ── the check, a part of SIGHTLINE_WAYTOWERTEST ──
++public partial class Game
++{
++    /// The rule is off in the game and on in here; red with SIGHTLINE_CAGERELAY=0.
++    static int CageRelayLeg(Action<bool, string> Is)
++    {
++        bool rule0 = CageRelay, rule = Environment.GetEnvironmentVariable("SIGHTLINE_CAGERELAY") != "0"; int seen = 0;
++        try
++        {
++            foreach (var o in new[] { Objective.Rescue, Objective.Steal }) for (int m = 4; m <= 9; m++) for (int s = 0; s < 6; s++)
++            {
++                Storeys.Tower = 4 + (m + s) % 3; string at = $"relay: {o} m{m} seed {s} x{Storeys.Tower}"; int seed = 8800 + s * 20 + m, heat = s % 3 * 4;
++                CageRelay = false; var old = StageBoard(seed, m, o, heat); string was = old.BoardText(); var force = old.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp)).ToList(); int dice = Util.Rng.Next();
++                CageRelay = rule; var g = StageBoard(seed, m, o, heat); int now = Util.Rng.Next(); bool due = o == Objective.Rescue && m >= CageRelayFrom;
++                Is(g.HasFeed == due, $"{at}: a relay {g.HasFeed}"); Is(dice == now && force.SequenceEqual(g.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp))), $"{at}: the force or the dice changed");
++                var there = g.FeedTile; bool cut = g.FeedCut; g.FeedTile = (-1, -1); Is(g.BoardText() == was, $"{at}: the board changed"); g.FeedTile = there; if (!g.HasFeed) continue; seen++;
++                int f = g.Grid.FloorAt(there.x), cage = g.Grid.FloorAt(g.Vip.X), top = Atlas.Top;
++                Is(f == Math.Max(1, cage - CageRelayBelow) && f < cage && cage < top, $"{at}: on floor {f}, the cage on {cage} of {top}"); Is(!cut && g.FeedWaits && !(g.CachePresent && (g.CacheX, g.CacheY) == there), $"{at}: not to be had");
++                g.BeginBriefing(m); Is(g.BriefLines != null && g.BriefLines.Any(l => l.StartsWith("THE RELAY") && l.Contains($"floor {f}") && l.Contains($"floor {cage} and the roof")), $"{at}: the briefing does not say it");
++                // from afar nothing, from beside it one cut; whoever is on the two floors is shocked and awake, nobody else is
++                var u = g.Players.First(p => !p.IsVip); g.Selected = u; u.BeginTurn(); Is(!g.CanHack(u) && g.WhyNoHack(u) == "STAND BESIDE THE RELAY", $"{at}: cut from the street, or no reason: {g.WhyNoHack(u)}");
++                (u.X, u.Y) = there; u.SyncPos(); g.SquadConcealed = false; if (g.Enemies.All(e => g.Grid.FloorAt(e.X) != 0)) { var low = g.Enemies[0]; (low.X, low.Y) = (g.Players[1].X, g.Players[1].Y); }
++                int acts = u.ActionsLeft; var asleep = g.Enemies.Where(e => !e.Active).ToHashSet(); var floor = g.Enemies.ToDictionary(e => e, e => g.Grid.FloorAt(e.X));
++                Is(g.CanHack(u), $"{at}: no cut from beside it"); g.DoHack(); Is(g.FeedCut && u.ActionsLeft == acts - 1, $"{at}: not cut for one action"); Is(!g.CanHack(u) && g.WhyNoHack(u) == "DONE ALREADY", $"{at}: a second cut");
++                foreach (var e in g.Enemies)
++                {
++                    bool fed = floor[e] == cage || floor[e] == top; Is(e.Statuses.Where(s => s.Kind == StatusKind.Stun).Sum(s => s.Turns) == (fed ? FeedTurns : 0), $"{at}: {e.Cls} on floor {floor[e]} shocked {!fed}");
++                    if (fed && asleep.Contains(e)) Is(e.Active, $"{at}: {e.Cls} on floor {floor[e]} sleeps on");
++                }
++                g._anims.Clear();
++                if (s > 0) continue;
++                // saved in the middle of the fight and loaded: the same relay, cut, and the same two floors
++                var h = new Game { NoPersist = true }; h.StartMission(2); h.RestoreMission(DecodeMission(DecOf(g.CaptureMission())), 2); Is(h.FeedTile == there && h.FeedCut && h._feedCage == cage && h.RulesHash() == g.RulesHash(), $"{at}: another relay after a load");
++            }
++            Is(seen == 30, $"relay: only {seen} of 30 rescues have one");
++        }
++        finally { CageRelay = rule0; }
++        return seen;
++    }
++}
+diff --git a/src/Game.ClimbTelemetry.cs b/src/Game.ClimbTelemetry.cs
+index 446a9e00..e8982555 100644
+--- a/src/Game.ClimbTelemetry.cs
++++ b/src/Game.ClimbTelemetry.cs
+@@ -64,5 +64,5 @@ public partial class Game
+         if (c.Task < 0 && (EvacOpen || Objective == Objective.Steal && !LootOnGround || Vip != null && !CaptiveLocked)) c.Task = c.Turns.Length;
+     }
+     string ClimbLine() { if (!_ft.Climb.Begun) return ""; ClimbDead(); return $"\nCLIMB floors {MainSite?.Floors.Count() ?? 0} obj {Objective} pods {_ft.Climb.Start} turns {_ft.Climb.Turns} lead {_ft.Climb.Lead} task {_ft.Climb.Task} trod {string.Concat(_ft.Climb.Trod)} held {string.Concat(_ft.Climb.Held)} fought {(_ft.Climb.Fought.Count > 0 ? string.Concat(_ft.Climb.Fought) : "-")} men {Players.Count(p => p.Alive && !p.IsVip)}"
+-        + $" unseen {UnseenFloors()} field {(Enemies.All(e => !e.Alive) ? 1 : 0)} done {(Objective is Objective.Eliminate or Objective.Decapitate || EvacOpen || TaskExtractRules && TaskDone ? 1 : 0)} ground {MainSite?.Name.Replace(' ', '_')} last {(_ft.Climb.Tail.Count > 0 ? _ft.Climb.TailWho + ":" + string.Join(",", _ft.Climb.Tail) : "-")} dies {(_ft.Climb.Dies.Count > 0 ? string.Join(",", _ft.Climb.Dies) : "-")} left {_ft.Climb.Left}"; }
++        + $" unseen {UnseenFloors()} field {(Enemies.All(e => !e.Alive) ? 1 : 0)} done {(Objective is Objective.Eliminate or Objective.Decapitate || EvacOpen || TaskExtractRules && TaskDone ? 1 : 0)} ground {MainSite?.Name.Replace(' ', '_')} last {(_ft.Climb.Tail.Count > 0 ? _ft.Climb.TailWho + ":" + string.Join(",", _ft.Climb.Tail) : "-")} dies {(_ft.Climb.Dies.Count > 0 ? string.Join(",", _ft.Climb.Dies) : "-")} left {_ft.Climb.Left}{FeedLine}"; }
+ }
+diff --git a/src/Game.Hold.cs b/src/Game.Hold.cs
+index 9d0ab5e4..162948d6 100644
+--- a/src/Game.Hold.cs
++++ b/src/Game.Hold.cs
+@@ -36,7 +36,7 @@ public partial class Game
+             : $"Kill it before its lift is here: {Rounds(LiftLeft)}, this one included." + (NextRelay >= 0 ? $" At {NextMark} HP the {RelayName(NextRelay)} burns and its ward is back until you cut it: post somebody there.{NextAnswer}" : "") + LastTry
+         : StagedFinale && WardBack > 0 ? "Kill it." + WardBackLine
+         : Objective == Objective.Defend ? $"Hold out for {DefendTurns} turns. Their turn after turn {DefendTurns} counts too: somebody has to live through it. " + WaveRule
+-        : TaskRule ?? HuntRule;
++        : TaskRule ?? HuntRule ?? FeedRule;
+ 
+     /// Held once more and it is won.
+     bool LastHoldRound => HoldLive && HeldRounds == HoldNeed - 1;
+diff --git a/src/Game.March.cs b/src/Game.March.cs
+index d2a770e9..b09c830a 100644
+--- a/src/Game.March.cs
++++ b/src/Game.March.cs
+@@ -808,7 +808,7 @@ public partial class Game
+     {
+         if (what != "INTEL") _atTask.Add((u, at, u.ActionsLeft));
+         (_asideFor, _asideWhat) = (at, what);
+-        bool pickup = what == "INTEL"; var o = _orders[u]; _orders.Remove(u);
++        bool pickup = what == "INTEL" || at == FeedTile; var o = _orders[u]; _orders.Remove(u);       // nobody has to stop at the cage's relay either
+         (_aside, _asideOrder, _asideActs) = (u, pickup ? o : null, u.ActionsLeft); Selected = u; _standKey = 0;
+         string why = $"{what} IN REACH OF {u.Name}" + (pickup ? ". MARCH ON LEAVES IT" : MarchLeaves && _orders.Count > 0 && !_walking ? ". MARCH ON TAKES THE OTHERS" : "");
+         if (_orders.Count > 0 && _orders.Keys.All(Unarmed)) { _orders.Clear(); _walking = _ending = false; _asideOrder = null; }     // nobody unarmed goes on alone
+@@ -907,7 +907,7 @@ public partial class Game
+     /// has another one for the work. Not what lies on their way. The task they are sent to counts once somebody stands at it.
+     IEnumerable<(int x, int y, string what, Unit who)> InReach()
+     {
+-        var want = View3D.Wanted(this).ToList(); if (want.Count == 0 || _orders.Count == 0) yield break;
++        var want = View3D.Wanted(this).ToList(); if (FeedKept) want.RemoveAll(b => (b.x, b.y) == FeedTile); if (want.Count == 0 || _orders.Count == 0) yield break;
+         var k = Known(); var danger = Dangers(k); var all = new HashSet<Unit>(_orders.Keys);     // what they pass over is taken in passing
+         foreach (var (u, o) in _orders) if (Leg(u, o.Slot, o.Via, k, danger, all) is { } l) want.RemoveAll(b => b.what == "INTEL" && l.Path.Contains((b.x, b.y)));
+         if (want.Count == 0) yield break;
+diff --git a/src/Game.MissionSave.cs b/src/Game.MissionSave.cs
+index 6bc29f01..7fc3a769 100644
+--- a/src/Game.MissionSave.cs
++++ b/src/Game.MissionSave.cs
+@@ -24,7 +24,7 @@ public partial class Game
+         var h = new HashCode();
+         foreach (var u in Players)
+         { h.Add(u.X); h.Add(u.Y); h.Add(u.Hp); h.Add(u.ActionsLeft); h.Add(u.Ammo); h.Add(u.Grenades); h.Add(u.ChargeIn(0)); h.Add(u.ChargeIn(1)); h.Add(u.Carrying != null); h.Add(u.AbilityCd); h.Add(u.Hunkered); h.Add(u.OnOverwatch); h.Add(u.VerbCd); h.Add(u.CapUsed); h.Add(u.Fury); h.Add(u.Shadowed); h.Add(u.ExtraReacts); h.Add(u.DugIn); }
+-        h.Add(Aboard.Count); h.Add(HackProgress); h.Add(SabotageBlown.Count);
++        h.Add(Aboard.Count); h.Add(HackProgress); h.Add(SabotageBlown.Count); h.Add(FeedCut);
+         return h.ToHashCode();
+     }
+     /// An order of the player's has been carried out and is not on disk yet: it cannot be taken back by quitting.
+diff --git a/src/Game.Refusals.cs b/src/Game.Refusals.cs
+index 936b707d..c3c80fa4 100644
+--- a/src/Game.Refusals.cs
++++ b/src/Game.Refusals.cs
+@@ -86,7 +86,7 @@ public partial class Game
+     // ── the objective's own verb: HACK, PLANT, CUT, GRAB ──
+     /// The places it is done at that still wait for it. The squad has known them since the briefing.
+     IEnumerable<(int x, int y)> WorkSites => HasTerminal ? HackProgress < HackRequired ? new[] { Terminal } : Array.Empty<(int, int)>()
+-        : HasSabotage ? SabotageSites.Where((s, i) => ChargeWaits(i)) : LootOnGround ? new[] { LootTile } : Array.Empty<(int, int)>();
++        : HasSabotage ? SabotageSites.Where((s, i) => ChargeWaits(i)) : LootOnGround ? new[] { LootTile } : FeedWaits ? new[] { FeedTile } : Array.Empty<(int, int)>();
+     IEnumerable<Unit> Workers(int x, int y) => Players.Where(p => p.Alive && !p.Downed && p.CarriedBy == null && !p.IsVip && Grid.Near(p.X, p.Y, x, y, 1));
+     /// Somebody stands at one, whoever is selected: the button is there, dark if need be, and says what is missing.
+     public bool WorkAtHand => WorkSites.Any(s => Workers(s.x, s.y).Any());
+@@ -98,7 +98,7 @@ public partial class Game
+         : Workers(x, y).Any() ? $"{verb} [H] NEXT TURN" : $"{verb} [H] FROM BESIDE IT";
+     /// The walk to (x, y) ends beside such a place with no action left for it: what has to wait for the next turn. Null: nothing has to.
+     public string WorkNextTurn(int x, int y) => Selected is not { Carrying: null, IsVip: false } u || u.Slipstreaming || PathPreview.Count == 0 || u.ActionsLeft > MoveActions(x, y) || !WorkSites.Any(s => Grid.Near(x, y, s.x, s.y, 1)) ? null
+-        : HasTerminal ? "HACK" : HasLoot ? "GRAB" : RelayStage || RelayLit ? "CUT" : "PLANT";
++        : HasTerminal ? "HACK" : HasLoot ? "GRAB" : RelayStage || RelayLit || HasFeed ? "CUT" : "PLANT";
+     /// Why [H] does nothing for `u`. Null: it does, or the mission has no use for it.
+     public string WhyNoHack(Unit u)
+     {
+@@ -108,7 +108,7 @@ public partial class Game
+         if (HasTerminal && HackedThisTurn) return "ONE HACK A TURN: AGAIN NEXT TURN";
+         if (left.Any(s => Workers(s.x, s.y).Contains(u))) return "NO ACTIONS LEFT";
+         if (left.Select(s => WorkerAt(s.x, s.y)).FirstOrDefault(p => p != null) is { } able) return $"{able.Name} STANDS BESIDE IT: PICK THEM";
+-        return "STAND BESIDE " + (HasTerminal ? "THE TERMINAL" : HasLoot ? "THE DRIVE" : RelayStage || RelayLit ? "A RELAY" : "A CHARGE SITE");
++        return "STAND BESIDE " + (HasTerminal ? "THE TERMINAL" : HasLoot ? "THE DRIVE" : RelayStage || RelayLit ? "A RELAY" : HasFeed ? "THE RELAY" : "A CHARGE SITE");
+     }
+ 
+     /// Why a grey button of the bar does nothing.
+diff --git a/src/Game.Rooms.cs b/src/Game.Rooms.cs
+index e2371541..bc8b11ba 100644
+--- a/src/Game.Rooms.cs
++++ b/src/Game.Rooms.cs
+@@ -228,7 +228,7 @@ public partial class Game
+             if (Players.Any(p => p.Alive && (p.X, p.Y) == (x, y))) return 'P';
+             if (Hvt != null && Hvt.Alive && (Hvt.X, Hvt.Y) == (x, y)) return 'H';
+             if (Enemies.FirstOrDefault(e => e.Alive && (e.X, e.Y) == (x, y)) is { } f) return (char)('a' + Math.Clamp(f.PodId, 0, 25));
+-            if (HasTerminal && Terminal == (x, y) || SabotageSites.Contains((x, y)) || HasLoot && LootTile == (x, y)) return 'O';
++            if (HasTerminal && Terminal == (x, y) || SabotageSites.Contains((x, y)) || HasLoot && LootTile == (x, y) || FeedTile == (x, y)) return 'O';
+             if (EvacZone.Contains((x, y)) || PendingEvac.Contains((x, y))) return 'E';
+             if (Grid.Barrel[x, y]) return 'B';
+             if (Grid.Tiles[x, y] == TileType.HighCover) return '#';
+diff --git a/src/Game.WayHeldSelfTest.cs b/src/Game.WayHeldSelfTest.cs
+index eea8a2b2..d67b125b 100644
+--- a/src/Game.WayHeldSelfTest.cs
++++ b/src/Game.WayHeldSelfTest.cs
+@@ -62,12 +62,13 @@ public partial class Game
+     }
+ 
+     /// SIGHTLINE_WAYTOWERTEST: the same in a tower. Half of the group at the task waits at the pad on the roof (Mission.HoldTheRoof) and nothing below fetches it.
+-    /// Red with SIGHTLINE_WAYTOWER=0 and SIGHTLINE_WAYHELD=0.
++    /// And the relay under the cage of a RESCUE (src/Game.CageRelay.cs).
++    /// Red with SIGHTLINE_WAYTOWER=0, SIGHTLINE_WAYHELD=0 and SIGHTLINE_CAGERELAY=0.
+     public static string WayTowerSelfTest()
+     {
+         var fails = new List<string>(); void Is(bool ok, string what) { if (!ok && fails.Count < 12) fails.Add(what); }
+         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool curve0 = BoardCurve, vis0 = Vision.Enabled, act0 = Storeys.Act2, held0 = Mission.WayTower;
+-        int boards = 0, held = 0, split = 0, near = 0, whole = 0;
++        int boards = 0, held = 0, split = 0, near = 0, whole = 0, relays = 0;
+         try
+         {
+             BoardCurve = true; Vision.Enabled = false; Storeys.Act2 = true;
+@@ -92,9 +93,10 @@ public partial class Game
+                 g._anims.Clear(); Is(there.All(e => e.Alert == AlertLevel.Unaware && stood[e] == (e.X, e.Y)), $"{at}: the floor below fetches them");
+                 Is(!g._linkedPods.Overlaps(there.Select(e => e.PodId)), $"{at}: they are linked to the floor below");
+             }
++            relays = CageRelayLeg(Is);
+             Is(held > 45, $"only {held} of {boards} boards are held"); Is(split > 15, $"only {split} groups divide"); Is(near * 10 >= held * 8, $"only {near} of {held} have somebody by the pad");
+         }
+         finally { Mission.WayTower = held0; Storeys.Act2 = act0; Storeys.Tower = tower0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); Mission.PendingRooms = null; Atlas.Clear(); }
+-        return fails.Count == 0 ? $"WAYTOWERTEST: PASS ({held} of {boards} towers held, {split} groups divide, {near} by the pad, {whole} are an answer group that stays together)" : "WAYTOWERTEST: FAIL (" + string.Join("; ", fails) + ")";
++        return fails.Count == 0 ? $"WAYTOWERTEST: PASS ({held} of {boards} towers held, {split} groups divide, {near} by the pad, {whole} are an answer group that stays together; {relays} rescues with a relay under the cage)" : "WAYTOWERTEST: FAIL (" + string.Join("; ", fails) + ")";
+     }
+ }
+diff --git a/src/Game.WayOut.cs b/src/Game.WayOut.cs
+index 3214ff24..9318e44b 100644
+--- a/src/Game.WayOut.cs
++++ b/src/Game.WayOut.cs
+@@ -74,10 +74,10 @@ public partial class Game
+         }
+         return false;
+     }
+-    /// One action less, worse aim, no overwatch in its next turn.
+-    void Shock(Unit e)
++    /// One action less, worse aim, no overwatch in its next turn, or its next few.
++    void Shock(Unit e, int turns = 1)
+     {
+-        e.AddStatus(StatusKind.Stun, 1); e.AddStatus(StatusKind.Disoriented, FlashAnim.DisorientTurns);
++        e.AddStatus(StatusKind.Stun, turns); e.AddStatus(StatusKind.Disoriented, FlashAnim.DisorientTurns + turns - 1);
+         e.OnOverwatch = e.OwFocused = e.OwBrace = false;
+         if (Vision.Shows(e)) { e.Flash = 1f; Fx.PopText(e.Pos + new System.Numerics.Vector2(0, -28), "SHOCKED", Pal.RGBA(225, 205, 95), 18f); }
+     }
+diff --git a/src/Game.cs b/src/Game.cs
+index 1737ac62..02b07832 100644
+--- a/src/Game.cs
++++ b/src/Game.cs
+@@ -887,6 +887,7 @@ public partial class Game
+         if (finale && RoofFight) BriefLines = BriefLines.Concat(EdgeBrief).ToArray();
+         if (TowerBrief() is { } climb) { BriefLines[0] = BriefLines[0].Replace(Voice.ArenaClause(Voice.RoomsLayout), $"A building of {Atlas.Top + 1} floors"); BriefLines = BriefLines.Select(l => l.Replace("The drive is mid-field. Lift it", "Lift the drive")).Append(climb).ToArray(); if (GroundBrief() is { } plan) BriefLines = BriefLines.Append(plan).ToArray(); if (FallBrief is { } edge) BriefLines = BriefLines.Append(edge).ToArray(); }
+         else if (Acts.Of(Act).Towers && n < Mission.TowerFrom && !Storeys.Opening) BriefLines = BriefLines.Append($"No tower yet. They start at mission {Mission.TowerFrom}.").ToArray();
++        if (FeedBrief is { } relay) BriefLines = BriefLines.Append(relay).ToArray();
+         BriefHead = Voice.BriefHead(Objective);
+         // C4 — TEACH THE GROUND. A biome mechanic the player has to infer is invisible unfairness
+         // (brief C4 / DESIGN.md 3.B "don't spring state changes with no warning"), so the one card
+@@ -1076,7 +1077,7 @@ public partial class Game
+     public List<(int x, int y)> SabotageSites = new();
+     public HashSet<int> SabotageBlown = new();
+     public bool HasSabotage => Objective == Objective.Sabotage || RelayStage || RelayLit && !_litNew;
+-    public bool HasHackAction => HasTerminal || HasSabotage || HasLoot;   // B4: GRAB / PASS share the slot
++    public bool HasHackAction => HasTerminal || HasSabotage || HasLoot || HasFeed;   // B4: GRAB / PASS share the slot
+     // EXTRACT (lift-out): on the zone-based extraction objectives, a soldier standing in the
+     // evac zone can haul an adjacent ally / VIP / freed captive aboard — pulling them the last
+     // step into the zone. Cuts the long Evac/Escort "everyone walk to the corner" drag.
+@@ -1108,7 +1109,7 @@ public partial class Game
+                               && Grid.Near(u.X, u.Y, Terminal.x, Terminal.y, 1);
+         if (HasSabotage) return NearestSabotageSite(u) >= 0;
+         if (HasLoot) return CanGrab(u) || CanPass(u);   // B4
+-        return false;
++        return FeedWaits && !u.IsVip && AtFeed(u);
+     }
+ 
+     int NearestSabotageSite(Unit u)
+@@ -2351,6 +2352,7 @@ public partial class Game
+         Mission.SettleRooms(Grid, Sites, Players, MustReach());
+         Mission.SettleLevels(Grid, Sites, Players, MustReach());
+         SettleStorey();
++        SeatFeed(n);
+ 
+         // ══ P28 — BUILDINGS, after the ground layer and before anything reads the board ═══════
+         // TWO EXCLUSIONS, both earned rather than chosen:
+@@ -5439,7 +5441,7 @@ public partial class Game
+     }
+     static bool OwnFlag((int x, int y) f) => Atlas.Floor(f.x) == View3D.Floor;
+     /// The soldier in hand stands beside the place and can do the work now: a click there is no order to walk onto it. Null: not so.
+-    string WorkWord((int x, int y) f) => !SquadPicked && Selected is { } u && WorkSites.Contains(f) && WorkerAt(f.x, f.y) == u ? $"PRESS [H] TO {(HasTerminal ? "HACK" : HasLoot ? "GRAB IT" : RelayStage || RelayLit ? "CUT IT" : "PLANT IT")}" : null;
++    string WorkWord((int x, int y) f) => !SquadPicked && Selected is { } u && WorkSites.Contains(f) && WorkerAt(f.x, f.y) == u ? $"PRESS [H] TO {(HasTerminal ? "HACK" : HasLoot ? "GRAB IT" : RelayStage || RelayLit || HasFeed ? "CUT IT" : "PLANT IT")}" : null;
+     public int Picks => _picks;
+ 
+     /// Neither a sign at the edge of the picture nor a button takes the click there.
+@@ -6158,7 +6160,7 @@ public partial class Game
+         if (u.Item == ItemKind.Barricade)
+             return Grid.IsFloor(tx, ty) && !KnownOccupied(tx, ty, null) && !EvacZone.Contains((tx, ty))
+                    && !(HasTerminal && Terminal.x == tx && Terminal.y == ty)
+-                   && !((HasSabotage || StagedFinale) && SabotageSites.Contains((tx, ty)));
++                   && !((HasSabotage || StagedFinale) && SabotageSites.Contains((tx, ty))) && FeedTile != (tx, ty);
+         return true;
+     }
+ 
+@@ -6787,6 +6789,7 @@ public partial class Game
+         using var _t = Truth();
+         if (!CanHack(Selected)) { SayNo(WhyNoHack(Selected)); return; }
+         if (HasLoot) { DoGrabOrPass(); return; }   // B4
++        if (HasFeed) { CutFeed(); return; }
+         Selected.ActionsLeft -= 1;
+         AimMode = false;
+         Stats.RecordAction(HasSabotage ? "PLANT" : "HACK");   // W2 verb telemetry
+diff --git a/src/Hud.cs b/src/Hud.cs
+index 49da0501..c4cbef71 100644
+--- a/src/Hud.cs
++++ b/src/Hud.cs
+@@ -1829,7 +1829,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
+                 Offer(true, u?.Carrying != null || g.Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null), "stabilize", u?.Carrying != null ? "SET DOWN" : "TEND", "SET DOWN", "E", Pal.Good,
+                     interactive && (g.CanSetDown(u) || g.TendTarget(u) != null));
+             else Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
+-            Offer(g.HasHackAction, interactive && (g.CanHack(u) || g.WorkAtHand), "hack", g.RelayStage || g.RelayLit ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold, interactive && g.CanHack(u));
++            Offer(g.HasHackAction, interactive && (g.CanHack(u) || g.WorkAtHand), "hack", g.RelayStage || g.RelayLit || g.HasFeed ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold, interactive && g.CanHack(u));
+             int leaves = g.ExtractionLive ? g.LeftIfCalled.Count() : 0;      // whom the call leaves to die
+             Offer(g.ExtractionLive, interactive && g.CanBoard(u), "board", "BOARD", null, "J", Pal.Good);
+             Offer(g.ExtractionLive, interactive && g.CanCallEvac, "callevac", leaves > 0 ? g.CallArmed ? $"SURE? {leaves} DIE{(leaves == 1 ? "S" : "")}" : $"CALL EVAC, {leaves} DIE{(leaves == 1 ? "S" : "")}" : "CALL EVAC", "CALL EVAC, 9 DIE", "Z", leaves > 0 ? Pal.Foe : Pal.Good);
+@@ -2505,6 +2505,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
+                 ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again." + g.ShockHint + " Costs 1 action."
+                 : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls as your next turn begins.{g.ShockHint} Costs 1 action."
+                 : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.ChargesAsked} set).{g.ChargeHint} Costs 1 action."
++                : g.HasFeed ? g.FeedHint
+                 : g.HasLoot ? (g.Selected == g.Carrier ? "Hand the drive to a soldier beside you." : "Pick up the drive. A carrier who goes down drops it.") + " Costs 1 action."
+                 : $"Work the terminal from beside it ({g.HackProgress}/{Game.HackRequired} done, one a turn for the whole squad). Costs 1 action.";
+             case "beacon": return g == null ? "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn."
+diff --git a/src/MissionState.cs b/src/MissionState.cs
+index eef01754..110052e1 100644
+--- a/src/MissionState.cs
++++ b/src/MissionState.cs
+@@ -74,7 +74,7 @@ public static class MissionState
+     {
+         (typeof(Unit), "a lever, read once at the start", "NestStays"),
+         (typeof(Game), "lever, set from the environment or by a test",
+-            "RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
++            "CageRelay BotCage RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt BotSynergy MeasuredPriors SynWeight TagWeight LineWeight StartKit ThrowIsAction Carry Traverse VerbMerge MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+             + "SupportOn ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HoldGround Patrols HarnessDiscovery BotFogHonest AssetAlarm SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit EscapeKeeps FailForward WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchFlow MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay BotFight LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotClimb BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
+         (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
+         (typeof(Game), "probe or test bookkeeping",
+diff --git a/src/Monkey.cs b/src/Monkey.cs
+index 3758382c..92fc669a 100644
+--- a/src/Monkey.cs
++++ b/src/Monkey.cs
+@@ -350,6 +350,7 @@ public partial class Game
+     {
+         if (Objective == Objective.Hack) yield return Terminal;
+         foreach (var s in SabotageSites) yield return s;
++        if (HasFeed) yield return FeedTile;
+         foreach (var s in EvacZone) yield return s;
+         foreach (var s in HoldZone) yield return s;
+         if (Vip is { Alive: true }) for (int d = 0; d < 9; d++) if (Grid.InBounds(Vip.X + d % 3 - 1, Vip.Y + d / 3 - 1)) yield return (Vip.X + d % 3 - 1, Vip.Y + d / 3 - 1);
+diff --git a/src/Program.cs b/src/Program.cs
+index 40fc2cb7..eabdcf44 100644
+--- a/src/Program.cs
++++ b/src/Program.cs
+@@ -274,6 +274,9 @@ public static class Program
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLALL") == "1") Game.CallAll = true;          // whoever was awake at the call, or lost the squad after it, comes too
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_STANCEBACK") == "0") Game.StanceBack = false;   // a stance nobody used is spent
+         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WAYHELD"), out int wayHeld)) Mission.WayHeld = wayHeld;     // the first mission in which a group waits at the way out; 0: never (src/Mission.Garrison.cs)
++        // SIGHTLINE_CAGERELAY=1: a relay under the cage of a RESCUE in a tower (src/Game.CageRelay.cs, off: TOWER.md 23). SIGHTLINE_BOTCAGE: what a bot does about it: ignore, keep, now, random.
++        Game.CageRelay = Environment.GetEnvironmentVariable("SIGHTLINE_CAGERELAY") == "1";
++        if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTCAGE"), true, out Game.FeedWay botCage)) Game.BotCage = botCage;
+         Mission.WayTower = Environment.GetEnvironmentVariable("SIGHTLINE_WAYTOWER") != "0";     // the same on the roof of a tower (Mission.HoldTheRoof)
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_WAYWALKER") == "0") Mission.WayWalker = false;     // ... and nobody walks the ground before the task
+         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WAYNEAR"), out int wayNear)) Mission.WayNear = wayNear;     // ... and the squad lands so many columns nearer to the task
+diff --git a/src/Renderer.cs b/src/Renderer.cs
+index 2bd14d46..465aa610 100644
+--- a/src/Renderer.cs
++++ b/src/Renderer.cs
+@@ -252,6 +252,7 @@ public static partial class Renderer
+     // SABOTAGE charge sites: a blinking demolition console per site; armed once planted.
+     static void DrawSabotage(Game g)
+     {
++        if (g.HasFeed) SiteGlow(ElevRect(g, g.FeedTile.x, g.FeedTile.y), ElevCenter(g, g.FeedTile.x, g.FeedTile.y), g.FeedCut ? Pal.Good : Pal.Accent, g.FeedCut, 0.5f + 0.5f * MathF.Sin((float)Now() * 3f));
+         if (!g.HasSabotage && !g.RelayLit) return;
+         for (int i = 0; i < g.SabotageSites.Count; i++)
+         {
+@@ -269,15 +270,20 @@ public static partial class Renderer
+             if (burns && g.Hvt is { Alive: true } t && Vision.Shows(t))
+                 Joined(g, tx, ty, t.X, t.Y, (a, b) => DashedLine(a, b, 2.4f, Raylib.Fade(col, 0.8f), ((float)Now() * 30f) % 14f, 8f, 6f));
+ 
+-            // a strong pulsing glow fill so the win-condition site reads at 2nd-salience
+-            Raylib.DrawRectangleRec(r, Raylib.Fade(col, 0.12f + (blown ? 0f : 0.14f * pulse)));
+-            // a soft radial bloom centred on the charge so it glows off the muted floor
+-            if (!blown) Raylib.DrawCircleV(c, 22f, Raylib.Fade(col, 0.06f + 0.07f * pulse));
+-            Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6),
+-                                        2.5f, Raylib.Fade(col, blown ? 0.4f : 0.5f + 0.4f * pulse));
++            SiteGlow(r, c, col, blown, pulse);
+         }
+     }
+ 
++    static void SiteGlow(Rectangle r, Vector2 c, Color col, bool blown, float pulse)
++    {
++        // a strong pulsing glow fill so the win-condition site reads at 2nd-salience
++        Raylib.DrawRectangleRec(r, Raylib.Fade(col, 0.12f + (blown ? 0f : 0.14f * pulse)));
++        // a soft radial bloom centred on the charge so it glows off the muted floor
++        if (!blown) Raylib.DrawCircleV(c, 22f, Raylib.Fade(col, 0.06f + 0.07f * pulse));
++        Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6),
++                                    2.5f, Raylib.Fade(col, blown ? 0.4f : 0.5f + 0.4f * pulse));
++    }
++
+     /// How far the charge at this machine reaches: a line round its tiles, and under whoever would be shocked a tile of the same ink. Faint while nobody can set it.
+     static void DrawShockRing(Game g, int site, bool now)
+     {
+diff --git a/src/View3D.Beacons.cs b/src/View3D.Beacons.cs
+index 6f7e4fda..11cba2e7 100644
+--- a/src/View3D.Beacons.cs
++++ b/src/View3D.Beacons.cs
+@@ -59,6 +59,13 @@ public static partial class View3D
+         if (g.HoldLive) Add(g.MainSite.Seat.x, g.MainSite.Seat.y, "HOLD", HoldNote(g), Renderer.HoldInk(g));
+         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", g.CanGrab(g.Selected) ? "NOT YOURS YET: GRAB [H]" : g.WorkerAt(g.LootTile.x, g.LootTile.y) is { } near ? $"{near.Name} CAN GRAB IT" : null, Pal.VipGold);
+         if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: !Atlas.Tall || Atlas.Floor(g.Vip.X) == Floor);      // on another floor a flag to click, like a relay
++        // the relay of a RESCUE: a choice and not the task, so it comes after the captive and stays out of Toward
++        if (g.HasFeed) { var (fx, fy) = g.FeedTile; if (g.FeedCut) Add(fx, fy, "RELAY", "CUT", Pal.Good, minor: true); else
++            {
++                string how = g.CanHack(g.Selected) ? "PRESS [H]" : g.WorkerAt(fx, fy) is { } cuts ? $"{cuts.Name} CAN CUT IT" : null; bool far = Atlas.Floor(fx) != Floor;      // on another floor: a short sign here too
++                Add(fx, fy, "RELAY", far ? null : how, Pal.VipGold); if (far) l[^1] = l[^1] with { More = how };
++            }
++        }
+         if (g.HasHvt && g.Hvt.Alive && Vision.Shows(g.Hvt)) Add(g.Hvt.X, g.Hvt.Y, "TARGET", null, Pal.VipGold, arrow: true);
+         if (g.CachePresent) Add(g.CacheX, g.CacheY, g.CacheIsSupplies ? "SUPPLIES" : "INTEL", g.CacheIsSupplies ? "STEP ON IT" : (g.HoverValid && (g.HoverX, g.HoverY) == (g.CacheX, g.CacheY) ? "STEP ON IT  " : "") + $"{g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", !g.CacheIsSupplies && g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
+         return l;
+@@ -109,7 +116,7 @@ public static partial class View3D
+     /// Where the mission wants the squad to go: its first objective, else the middle of the board.
+     public static Vector2 Toward(Game g)
+     {
+-        foreach (var b in Beacons(g)) if (!b.Minor && b.Ink.Equals(Pal.VipGold)) return b.At;
++        foreach (var b in Beacons(g)) if (!b.Minor && b.Ink.Equals(Pal.VipGold) && (b.X, b.Y) != g.FeedTile) return b.At;
+         foreach (var b in Beacons(g)) if (!b.Minor) return b.At;
+         return new Vector2(g.Grid.W, g.Grid.H) * 0.5f;
+     }
+diff --git a/src/View3D.Objects.cs b/src/View3D.Objects.cs
+index a61402fe..a31fec6c 100644
+--- a/src/View3D.Objects.cs
++++ b/src/View3D.Objects.cs
+@@ -29,6 +29,7 @@ public static partial class View3D
+             for (int i = 0; i < g.SabotageSites.Count; i++)
+                 Put(g.StagedFinale ? "obj_relay" : "obj_genset", g.SabotageSites[i].Item1, g.SabotageSites[i].Item2,
+                     g.LitRelay == i ? Pal.Suspect : g.SabotageBlown.Contains(i) ? Pal.Good : g.StagedFinale || g.ChargeWaits(i) ? Pal.VipGold : DormantInk);
++        if (g.HasFeed) Put("obj_relay", g.FeedTile.x, g.FeedTile.y, g.FeedCut ? Pal.Good : Pal.VipGold);
+         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Put("obj_drive", g.LootTile.x, g.LootTile.y, Pal.VipGold, 1.15f);
+         if (g.CachePresent) Put("obj_case", g.CacheX, g.CacheY, Pal.VipGold, 1.1f);
+         if (g.Vip is { Alive: true } && g.CaptiveLocked) Put("obj_cage", g.Vip.X, g.Vip.Y, DormantInk, round: true);      // steel round a gold marker

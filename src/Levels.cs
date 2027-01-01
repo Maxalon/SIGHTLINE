@@ -2,8 +2,7 @@ using System;
 
 namespace Sightline;
 
-// HEIGHT — a big board has ground on four levels, 0 to 3. SIGHTLINE_HEIGHT=0 restores the old board, where
-// a raised tile was only a bonus and anybody could walk up any side of it. The rules (docs/DESIGN.md §6.7):
+// HEIGHT — a big board has ground on four levels, 0 to 3. The rules (docs/DESIGN.md §6.7):
 //   UP      by a ramp (one level) or a ladder (any), and nowhere else
 //   DOWN    over any edge, for one extra tile of movement and no damage
 //   AIM     above the target is +15 aim, +10 crit and over its LOW cover; one level or three, the same
@@ -15,7 +14,6 @@ namespace Sightline;
 // Everything here is live only on a board that says so (`Grid.Levels`, set by Mission.RaiseGround).
 public static class Heights
 {
-    public static bool Enabled = true;
     public const int Max = 3;
     /// SIGHTLINE_LADDERTOP=0: the map of the way TO a place takes a ladder for one of two floors where two holes line up.
     public static bool OneFloor = true;

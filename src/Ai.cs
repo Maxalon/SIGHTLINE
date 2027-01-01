@@ -301,7 +301,7 @@ public static partial class Ai
             : (x, y) => g.IsOccupiedByOther(x, y, e) || reserved.Contains((x, y));
         if (g.OnItsRoof(e)) { var free = blocked; blocked = (x, y) => g.OffRoof(x) || free(x, y); }     // no way of its goes down and up again
         // Stunned or shocked: one action, so it goes one move far, and whoever moves does nothing after it.
-        bool one = OneAction && e.ActionsLeft == 1; int lost = one ? 1 : 0;
+        bool one = e.ActionsLeft == 1; int lost = one ? 1 : 0;
         var cost = g.Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, one ? e.MoveBudget : e.MoveBudget * 2);
 
         // gather reachable tiles incl. current position
@@ -1406,8 +1406,6 @@ public static partial class Ai
     /// else to do should take the ground); anything worse digs in where it stands.
     /// `DashProbe` is harness-only and ALWAYS null in normal play.
     public static Action<float, float, int, bool> DashProbe;
-    /// SIGHTLINE_AISTUN=0: a hostile with one action left plans as if it had two. It sprinted all the same, and a shot planned after a move was lost.
-    public static bool OneAction = true;
     internal const float MoveCostPerAction = 6f;
     static bool DashWins(float dashScore, float bestScore, int spent)
     {

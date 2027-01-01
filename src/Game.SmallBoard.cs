@@ -15,7 +15,7 @@ public partial class Game
     public static int FirstWave = 1;
 
     /// To free the captive or lift the drive gives the squad away.
-    public bool AssetLoud => AssetAlarm && (Sites.Count > 0 || SmallAsset);
+    public bool AssetLoud => Sites.Count > 0 || SmallAsset;
     public static bool SmallEvac = true;
     /// What the campaign plays on the small board for this card.
     static Objective OnSmall(Objective o) => ExtractionModel && (SmallAsset && o == Objective.Escort || SmallEvac && o == Objective.Evac) ? Objective.Rescue : o;

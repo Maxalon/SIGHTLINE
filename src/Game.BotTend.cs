@@ -17,7 +17,7 @@ public partial class Game
     /// The soldier who goes back for `body`: the nearest who can still get there. Null = nobody, it stays.
     Unit FetcherFor(Unit body)
     {
-        if (!Carry || !ExitPhase || !body.Alive || !body.Downed || body.CarriedBy != null || _turnCount > 24) return null;
+        if (!ExitPhase || !body.Alive || !body.Downed || body.CarriedBy != null || _turnCount > 24) return null;
         if (EvacZone.Contains((body.X, body.Y))) return null;
         var map = Grid.CostMap(body.X, body.Y, null, out _, 99999, toward: true);
         Unit best = null; int bd = int.MaxValue;
@@ -32,7 +32,7 @@ public partial class Game
         return best;
     }
 
-    bool Fetching(Unit u) => Carry && Players.Any(b => b.Downed && b.Alive && !LiftedThisTurn(b) && FetcherFor(b) == u);
+    bool Fetching(Unit u) => Players.Any(b => b.Downed && b.Alive && !LiftedThisTurn(b) && FetcherFor(b) == u);
 
     /// The whole answer to somebody down, for the soldier whose step it is. True when it spent the step.
     bool BotTend(Unit u)

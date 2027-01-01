@@ -33,9 +33,8 @@ public static partial class View3D
         if (g.EvacZone.Count > 0)
         {
             float sx = 0, sy = 0; int n = 0;
-            foreach (var t in g.EvacZone) if (!g.BeaconZone.Contains(t)) { sx += t.x; sy += t.y; n++; }
+            foreach (var t in g.EvacZone) { sx += t.x; sy += t.y; n++; }
             if (n > 0) Add(sx / n, sy / n, "EVAC", null, Pal.Good);
-            if (g.BeaconPlanted) Add(g.BeaconTile.x, g.BeaconTile.y, "EVAC", "FORWARD", Pal.Good);
         }
         if (g.HasTerminal && g.HackProgress < Game.HackRequired)
         {

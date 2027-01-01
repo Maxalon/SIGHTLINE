@@ -16,18 +16,17 @@ public partial class Game
     public static readonly int UtilBase = PrepItem + 1;
     static readonly UpId[] ShopUtils = { UpId.Frag, UpId.Smoke, UpId.Flash, UpId.Incendiary, UpId.Barricade };
     static readonly UpId[] ShopMods = { UpId.IncRounds, UpId.Tracer };       // after the utilities: a row's number is part of a barracks save
-    public static int ShopRows => Gear.Slots ? UtilBase + ShopUtils.Length + ShopMods.Length : UtilBase;
+    public static int ShopRows => UtilBase + ShopUtils.Length + ShopMods.Length;
     /// The piece a shop row sells, None for treatment, training and counter-prep.
     public static UpId GearOf(int item)
     {
-        if (!Gear.Slots) return UpId.None;
         if (IsModItem(item)) return UpIds.Of(ModForItem(item));
         if (item >= UtilBase && item < UtilBase + ShopUtils.Length) return ShopUtils[item - UtilBase];
         if (item >= UtilBase + ShopUtils.Length && item < ShopRows) return ShopMods[item - UtilBase - ShopUtils.Length];
         return item switch { 1 => UpId.StimRig, 3 => UpId.UtilityRig, 4 => UpId.Plating, _ => UpId.None };
     }
     /// Rows the player gives to somebody: all but the counter-prep.
-    public static bool AsksWho(int item) => Gear.Slots && item is not (ScoutItem or LoadsItem) && item != PrepItem;
+    public static bool AsksWho(int item) => item is not (ScoutItem or LoadsItem) && item != PrepItem;
 
     IEnumerable<Unit> Crew => _run.Squad.Where(u => !u.IsVip && u.Alive);
     /// Can this shop row go to that soldier (gear: to any slot)?
@@ -228,7 +227,7 @@ public partial class Game
     /// The stores do no good lying there.
     void BotDressSquad()
     {
-        if (!Gear.Slots || BuildPolicy == "none") return;
+        if (BuildPolicy == "none") return;
         for (int guard = 0; guard < 24; guard++)
         {
             int at = -1; (Unit u, GearSlot s, float gain) to = default;

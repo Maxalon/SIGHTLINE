@@ -11,7 +11,6 @@ public enum GearSlot { ModA, ModB, UtilA, UtilB, Rig }
 /// issue goes nowhere, and what a dead soldier wears is lost because the soldier is.
 public static class Gear
 {
-    public static bool Slots = true;                            // SIGHTLINE_GEARSLOTS=0: the auto-installing shop
     public const int UtilRank = 2, ModRank = 4;
     public static readonly GearSlot[] All = { GearSlot.ModA, GearSlot.ModB, GearSlot.UtilA, GearSlot.UtilB, GearSlot.Rig };
 

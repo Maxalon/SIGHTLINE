@@ -214,7 +214,7 @@ public partial class Game
         Aboard.Add(u);
         if (u == Carrier) LootAboard = true;     // B4: the loot leaves with its carrier
         if (u.Carrying is { } body) { Players.Remove(body); Aboard.Add(body); }
-        else if (Carry && VipMission && !u.IsVip && Vip != null && Vip.Alive && !CaptiveLocked && Players.Contains(Vip)
+        else if (VipMission && !u.IsVip && Vip != null && Vip.Alive && !CaptiveLocked && Players.Contains(Vip)
                  && EvacZone.Contains((Vip.X, Vip.Y)) && Util.ChebyDist(u.X, u.Y, Vip.X, Vip.Y) <= 1)
         {
             Players.Remove(Vip); Aboard.Add(Vip);    // the asset at your elbow gets in with you

@@ -19,7 +19,7 @@ public partial class Game
 {
     public static bool FinaleStages = true;
     /// For the map, before the board is built: will the last target have a ward?
-    public static bool FinaleWarded => FinaleStages && BoardCurve && Mission.Rooms && Edges.Enabled;
+    public static bool FinaleWarded => FinaleStages && BoardCurve && Edges.Enabled;
     bool _relays;            // this board has the two stages
     bool _failing;           // both relays are cut and the round is not over
     public bool WardFailing => _failing;

@@ -132,7 +132,7 @@ public partial class Game
     {
         if (MoveCost == null || Vision.SeenAt == null) return false;
         var lead = Players.FirstOrDefault(p => p.Alive && !p.Downed && !p.IsVip) ?? u;
-        bool climb = BotClimb && Atlas.Tall && MainSite is { Tower: true };
+        bool climb = Atlas.Tall && MainSite is { Tower: true };
         bool Stale(int x, int y) => climb ? Vision.At(x, y) != Vision.Visible : Vision.At(x, y) == Vision.Unseen || (Vision.At(x, y) != Vision.Visible && _turnCount - Vision.SeenAt[x, y] > 6);
         if (_scoutGoal == null || !Stale(_scoutGoal.Value.x, _scoutGoal.Value.y) || climb && _heard.Count > 0 && !_heard.Contains(Grid.FloorAt(_scoutGoal.Value.x)))
         {
@@ -302,7 +302,7 @@ public partial class Game
             for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++)
             {
                 int c = cm[x, y]; if (c < 0) continue;
-                int n = c == 0 ? 0 : c <= u.MoveBudget ? 1 : 2; if (u.Blitz && n > 0) n--;
+                int n = c == 0 ? 0 : c <= u.MoveBudget ? 1 : 2;
                 if (n > u.ActionsLeft && !slip) continue;
                 float inc = -WExposure * Incoming(u, x, y, false, false, null), g = 0;
                 if (gm != null && gm[x, y] >= 0 && !(HoldLive && InHold(u.X, u.Y) && InHold(x, y))) g = wg * Math.Clamp((gm[u.X, u.Y] - gm[x, y]) / 2f, -8f, 14f);
@@ -336,7 +336,7 @@ public partial class Game
                     {
                         if (!e.Alive || Warded(e) || (!e.Active && e != Hvt) || Util.TileDist(x, y, e.X, e.Y) > u.Weapon.MaxRange) continue;
                         if (!Grid.CanSee(x, y, e.X, e.Y)) continue;
-                        float sv = SearchShotValue(u, x, y, e, u.FiredThisTurn && !u.RunGun);
+                        float sv = SearchShotValue(u, x, y, e, u.FiredThisTurn);
                         float end = -WExposure * Incoming(u, x, y, true, false, sv > 6 && e.Hp <= u.Weapon.DmgMin ? e : null) + g;
                         if (left >= 2) end = Math.Max(end, duck);
                         Try(sv + end - 0.3f * n, moved ? 1 : 2, e);
@@ -357,7 +357,7 @@ public partial class Game
                 float vv = float.NegativeInfinity; (int k, int x, int y, Unit t) va = default;
                 void Weigh(float v, int k, int x, int y, Unit t) { v -= baseV; if (v > vv) { vv = v; va = (k, x, y, t); } }
                 SearchVerbs(u, squad, tiles, duck, Weigh);
-                if (ThrowIsAction) SearchThrows(u, tiles, duck, Weigh);
+                SearchThrows(u, tiles, duck, Weigh);
                 PriceClassVerbs(u, squad, tiles, duck, Weigh);
                 if (vv > ownV)
                 {
@@ -379,10 +379,10 @@ public partial class Game
             case 2:
                 if (!VerbSearch && PrepAbilityFor(bu, act.t)) return true;
                 if (!CanTarget(bu, act.t) || bu.ActionsLeft <= 0) return false;
-                if (!(VerbSearch && ThrowIsAction) && CanThrowFrag(bu) && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true;
+                if (!VerbSearch && CanThrowFrag(bu) && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true;
                 IssueShoot(act.t); return true;
             case 3:
-                if (!SearchWatch(bu) && !TryBraceRushers(bu) && !HoldOverwatch(bu)) DoOverwatch();
+                if (!SearchWatch(bu) && !HoldOverwatch(bu)) DoOverwatch();
                 if (bu.ActionsLeft > 0) DoHunker();
                 return true;
             case 5: DoReload(); return true;

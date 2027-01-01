@@ -232,7 +232,7 @@ public partial class Game
     }
 
     /// A throw is the turn's attack: said while it is in hand, to whoever would have had a shot left after it.
-    public string ThrowCost() => ThrowIsAction && Selected is { ActionsLeft: > 1, RunGun: false } u && (Armed("grenade") || Armed("item") && IsAttack(u.Item)) ? "THE THROW IS THIS TURN'S ATTACK: NO SHOT AFTER IT, OVERWATCH STILL WORKS" : null;
+    public string ThrowCost() => Selected is { ActionsLeft: > 1 } u && (Armed("grenade") || Armed("item") && IsAttack(u.Item)) ? "THE THROW IS THIS TURN'S ATTACK: NO SHOT AFTER IT, OVERWATCH STILL WORKS" : null;
     /// What a second press of its key would do, for the button of the verb in hand. Null: it has to be pointed at something.
     public static string AgainLabel(TargetVerb v) => v?.At == Aimed.Self ? "CONFIRM?" : v?.Id == "watch" ? "ALL ROUND?" : v?.Id == "patch" ? "CONFIRM?" : null;
 
@@ -306,7 +306,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.GrappleTargetOk(u, g.SeenUnitAt(x, y)),
             Do = (g, u, x, y) => g.IssueGrapple(u, g.SeenUnitAt(x, y)),
             Push = (g, u, t) => g.GrappleDir(u, t),
-            Hint = (g, u) => VerbMerge ? "GRAPPLE: click a foe. Beside you: shoved away. Two tiles off: hauled in." : "GRAPPLE: click a foe in reach",
+            Hint = (g, u) => "GRAPPLE: click a foe. Beside you: shoved away. Two tiles off: hauled in.",
         },
         new()
         {
@@ -316,24 +316,6 @@ public partial class Game
             Do = (g, u, x, y) => g.IssuePin(u, g.SeenUnitAt(x, y)),
             Radius = (g, u) => 1 + Upgrades.Sum(u, Stat.PinRadius),
             Hint = (g, u) => "SUPPRESSING FIRE: click a foe in sight. Ends the turn.",
-        },
-        new()
-        {
-            Id = "shove", Slot = "shove", At = Aimed.Foe, Ink = () => Pal.Friend,
-            Can = (g, u) => g.CanShove(u),
-            Ok = (g, u, x, y) => g.ShoveTargetOk(u, g.SeenUnitAt(x, y)),
-            Do = (g, u, x, y) => g.IssueShove(u, g.SeenUnitAt(x, y)),
-            Push = (g, u, t) => (Util.Dir(u.X, t.X), Math.Sign(t.Y - u.Y)),
-            Hint = (g, u) => "SHOVE: pick a foe in reach",
-        },
-        new()
-        {
-            Id = "drag", Slot = "drag", At = Aimed.Ally, Ink = () => Pal.Friend,
-            Can = (g, u) => g.CanDrag(u),
-            Ok = (g, u, x, y) => g.DragTargetOk(u, g.SeenUnitAt(x, y)),
-            Do = (g, u, x, y) => g.IssueDrag(g.SeenUnitAt(x, y)),
-            Push = (g, u, t) => (Util.Dir(t.X, u.X), Math.Sign(u.Y - t.Y)),
-            Hint = (g, u) => "DRAG: pick a squadmate",
         },
         new()
         {

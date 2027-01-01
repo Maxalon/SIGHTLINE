@@ -362,7 +362,7 @@ public static partial class Audio
             Tone(b, 880, 0.09f, 0.10f, Wv.Square, 0.22f, atk: 0.002f, dec: 6f, tilt: 3400f);
             Noise(b, 0, 0.06f, 0.26f, fc: 2600, poles: 3, bodyHz: 900, bodyQ: 2.4f, bodyMix: 1.2f, dec: 7f);
         });
-        // ABILITY — a soldier ENGAGES a verb (RUN & GUN / SLIPSTREAM / BLITZ / STEADY / MARK /
+        // ABILITY — a soldier ENGAGES a verb (RUN & GUN / SLIPSTREAM / MARK /
         // SUPPRESS / MOMENTUM). Was `reload`, the mag-change cha-chk, which said "housekeeping"
         // about the most committing button on the bar. A short bright chirp that RISES.
         Reg("ability", 0.13f, -13.5f, b => {

@@ -10,8 +10,6 @@ namespace Sightline;
 // Everything is priced by changing the board as the rule would, asking the same questions again, and putting it back.
 public partial class Game
 {
-    public static bool BotSynergy = true;      // SIGHTLINE_BOTSYNERGY=0: the bots before Synergy.cs
-
     readonly Dictionary<(Unit, Unit), float> _afterHit = new(), _afterKill = new();
     bool _pricingAfter;
 
@@ -23,7 +21,7 @@ public partial class Game
     void PriceLeftBehind(List<Unit> squad)
     {
         _afterHit.Clear(); _afterKill.Clear(); _boxWorth.Clear(); _goAgain.Clear();
-        if (!BotSynergy || !VerbSearch || !Synergy.Live) return;
+        if (!VerbSearch || !Synergy.Live) return;
         bool pack = HasBoon(UpIds.PackHunt), box = HasBoon(UpIds.KillBox), fire = HasBoon(UpIds.Wildfire);
         _pricingAfter = true;
         try
@@ -124,7 +122,7 @@ public partial class Game
     {
         if (BotWatch > 0 && VerbSearch) return BestWatch(u, x, y, out _, out _);
         const float flat = 1.6f;
-        if (!BotSynergy || !VerbSearch || !Synergy.Live) return flat;
+        if (!VerbSearch || !Synergy.Live) return flat;
         bool volley = HasBoon(UpIds.Volley) && _volleys < VolleyCap;
         bool react = u.Reacting; int ox = u.X, oy = u.Y;
         u.Reacting = true; int aim = Upgrades.Sum(u, Stat.ReactAim);
@@ -194,7 +192,7 @@ public partial class Game
     /// What a piece adds to the squad's synergies in the hands of `who`; 0 for every policy but focus.
     float SynGain(UpId id, Unit who)
     {
-        if (!BotSynergy || !Synergy.Live || BuildPolicy != "focus" || id == UpId.None || !Synergy.Knows(id)) return 0;
+        if (!Synergy.Live || BuildPolicy != "focus" || id == UpId.None || !Synergy.Knows(id)) return 0;
         var own = Synergy.Owned(_run);
         own.RemoveAll(p => p.Id == id && p.Who == who);
         float without = SynScore(own);
