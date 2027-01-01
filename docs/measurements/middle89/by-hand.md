@@ -1,0 +1,16 @@
+# middle89 by hand, heat 4, build c3 with words
+M5 SABOTAGE slot 1271004, LEGION, cadre JACKAL: the briefing opened again names it and THEY SHOOT BACK. T1 march to the first machine; the HOUNDs (11 HP) wake, one dies on watch. T2 one stands in the doorway: 3 and 6 off it, 2 HP left. T2e two more come: second HOUND dies on watch, HOPLITE -9, BRIAR -3, the JACKAL runs in
+T3 HOPLITE and HOUND shot, nobody in sight to answer. T3e the JACKAL runs at us alone and dies on NOX's watch: FIELD CLEARED in turn 3, 0 of 2 charges, 3 HP lost. The specialist asked nothing: it came into four watches. M5 stays flat for a squad that waits
+M8 ELIMINATE slot 1271026 (LEGION, 10), NEW rules. T1-5 behind the rocks. T5 ambush on a patrol OGRE(23)+JACKAL(19, cadre): VEGA crit 15, card 'if it falls a mate may shoot one of you' at 5 HP: whom first, the OGRE that bleeds or the JACKAL between VEGA and VECTOR? OGRE first (89%): JACKAL answers for 1, flees, COBALT crit 16, ASH 9. VIPER 18, VECTOR -7. T5e: VECTOR crit 12 on a RAIDER, VECTOR down to 1 HP and LOCKED ON by the VIPER
+T6 'IF IT FALLS a mate may shoot one of you' with VECTOR on 1 HP: so BISHOP suppresses the VIPER first (pinned mates do not answer), then VECTOR kills the RAIDER 95%, no answer, the nest flees. The best turn of the mission, and it is the rule that made it
+T7 VIPER dies on BISHOP's watch. T8e ORDERLY (AID STATION) comes first, four shots for it. T9e OGRE and RAIDER come, RAIDER dies on watch
+WON turn 10, FIELD CLEARED, nobody killed, VEGA 1 mission of rest. Two real questions from the answers (T5 whom first, T6 pin the mate before the kill)
+M8 slot 1271026, TODAY'S rules (9 hostiles), same opening
+T4 ambush: three OGREs of 28 HP wake together with the nest (RAIDER 24, VIPER). OGRE 9+2+11+13 dead, the third answers VEGA crit 4 (the old once-a-group answer exists from mission 3). Second OGRE ASH 10, 12, VECTOR 7 dead; the third flees
+T4 third OGRE 8+7+15 dead in the same turn: 84 HP shot down in one turn, 6 left, VEGA -4. No question but 'next'
+T5 RAIDER (10 left) killed 95% beside the VIPER and a second RAIDER: no answer, the nest has fired already, the card has nothing red. VEGA -4, locked: BISHOP suppresses the VIPER
+T6 both waves run into BISHOP; RAIDER 8, OGRE (28) 4+4+12+2+1 and VEGA 12 on watch; BISHOP -5. 3 left after turn 6
+T7 RAIDER (24) 9+10+15, held on 1 by the medic, bled. T8 VIPER (23) 9+7+16. Turn 9: one ORDERLY left, out of sight, nobody lost, VEGA 9/13, BISHOP 8/15. STOPPED there: decided, not played to the card
+COMPARISON (one board, one player, dice differ): new rules won turn 10, VEGA down to 5/13, VECTOR down to 1/6; today 8 of 9 dead by turn 9, VEGA down to 5/13. Today the only answer came at the first kill (VEGA -4) and after that every shot was "next" at a longer bar (28, 24, 23 HP). New: bars 23/19/18, shorter, and twice the red line changed the order (T5 whom first, T6 pin the VIPER, then kill). NOT WORSE, better in those two turns; the rest plays alike
+
+Verdict, one player, one mission 5 and one mission 8 twice: NOT worse to play. Mission 8 is better in the turns where something is killed next to its mates; mission 5 stays flat for a squad that waits on watch, the specialist changed nothing there.

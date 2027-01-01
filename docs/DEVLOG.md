@@ -23186,3 +23186,38 @@ The stretch from the end of a mission to the next one played through with real c
 
 Judged and left: the sounds at the end of a mission and a run peak at about -9 dBFS without clipping (rendered and read, not heard).
 **Left:** at 120% text with an event and fallen soldiers the cards of the ways on lose their last lines (the pointer shows them). Not seen by hand: an emergency squad with a survivor in it, the Relight second try through the new screen. Trap: a self-test started in a worktree while its sweep runs shares `.xdg` and fails the save tests falsely.
+
+## LATE HP AT HIGHER HEAT: TWO TRIALS, BOTH STAY OUT (2027-01-01)
+
+"HEAT 4 BY HAND" called it HP that only thickens from mission 7 on. True: at heat 4 in missions 7 to 9 a kill takes 2.65 hits (2.09 at heat 0), 47% die in two or less (77%), CERTAIN SHOT kills a fresh hostile 2% of the time (65%). Taking away the five late HP of heat 4 alone is worth +9.0 +-4.0 run wins. In missions 4 to 6 heat 4 adds next to nothing (1.81 to 1.95 hits; 98 to 99% won).
+The lever: the HP of HARDENED and ELITE CADRE goes; from mission 5 a group shoots back at a kill in the squad's turn, once a turn, from heat 4 on two mates. Nobody pinned, no boss, not at kills on the watch. Bars first, fresh slots, paired, n 600 a heat:
+
+| run wins (bar +-4) | heat 2 | heat 4 | heat 6 | hits a kill, heat 4 M7-9 | CERTAIN SHOT, fresh |
+|---|---|---|---|---|---|
+| no late HP (slots 1280000) | 74.8 to 76.5 | 64.0 to **68.7** | 43.8 to 47.2 | 2.68 to 2.25 | 2 to 43% |
+| ELITE CADRE keeps +1 (slots 1300000) | 73.5 to 73.8 | 62.2 to **68.8** | 44.5 to 47.8 | 2.68 to 2.33 | 2 to 34% |
+
+Both miss at heat 4, the second also by soldiers lost (-0.29, bar 0.25). Heat 0 and RECRUIT do not change by one campaign. Heat 8 +0.7, act 2 at heat 4 -1.3, a WATCH squad +6.0 (no more than the rest). By hand (M8, heat 4) the lever was good: before every kill one asks who stands in the open, and SMOKE, FLASH and SUPPRESSING FIRE before a kill had a use.
+Kept as patches with bars and tables: `docs/measurements/late86/`. No third dose of HP. What is missing is a second cost for that rung, and the place for it is known: missions 4 to 6.
+
+## THE COST MOVES TO MISSIONS 5 TO 8: NO LATE HP, TWO SHOOT BACK, ONE SPECIALIST (2027-01-01)
+
+Third design after the two of "LATE HP AT HIGHER HEAT", and it ships. HARDENED and ELITE CADRE add no HP from mission 7 on any more. From mission 5 a group answers a kill in the squad's turn once a turn (heat 2), two mates answer every kill (heat 4). ELITE CADRE puts one specialist more into missions 5 to 8 (HUNTER, SPOTTER or SNIPER by faction, none on an ELITE card, never by board size; `src/Mission.Cadre.cs`). `SIGHTLINE_HEATANSWER=0` is the old table, campaign by campaign.
+Base eaee9b1e, paired, fresh slots 1350000+, bars first:
+
+| bar | n | before, after |
+|---|---|---|
+| run wins heat 2, +-4 | 600 | 77.0, 77.2 |
+| heat 4, +-4 | 600 | 60.5, 62.7 (+2.2 +-3.7) |
+| heat 6, +-4 | 600 | 45.2, 43.7 |
+| heat 4, missions 4 to 6 won, 93 to 97.5% | 600 | 95.4, 94.3 |
+| heat 4, missions 7 to 9: hits a kill, at most 2.35 | 600 | 2.68, 2.23 |
+| CERTAIN SHOT kills a fresh hostile, at least 25% | 600 | 3, 52 |
+| answers a mission there, 1 to 4 | 600 | 0.65, 2.86 |
+| act 2 at heat 4, +-7 | 300 | 64.7, 65.7 |
+| heat 0 and RECRUIT | 50 each | identical |
+
+**What the numbers do not prove:** the bars hold by point value, the intervals reach past 4 at heats 4 and 6; with the tuning slots heat 4 is about 3 points easier. The specialist in missions 4 to 6 cost too much there (91.4% won), in 5 and 6 only too little. Correction to the last section: missions 4 to 6 at heat 4 are 95% won, not 98 to 99; mission 4 is the hardest of them and is not touched.
+**Heat 8 is much harder: 15.3 to 8.7% (+-4.1, n 300),** probably because NO QUARTER adds a point to every answer. Kept on purpose: it is the last rung, the bots never pin a mate before a kill, and a player can. If the top is ever played by hand and feels unfair, this is the first thing to look at.
+By hand (heat 4): M8 better than before, twice the red line changed the order (whom first; pin the VIPER, then kill). M5 as flat as before: the specialist ran alone into four watches. One player, one board.
+**Left:** a click on a tile blocked by a squad mate does nothing and the card does not say why. Tables and diary: `docs/measurements/middle89/`.

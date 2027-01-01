@@ -322,6 +322,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ACT2LATE") == "0") Mission.Act2Less = Array.Empty<int>();      // act 2 has all of LateHp
         // THE LADDER, one restore flag each: LADDER=0 (the heat table and the late HP before it), FAILFORWARD=0 (a dead captive or lost
         // ground ends the run). HEATROW prices one lever: src/Heat.cs, ReadRow.
+        // HEATANSWER=0: heats 2 and 4 add HP from mission 7 instead of more answers to a kill (Heat.Answer) and a specialist in missions 5 to 8 (Heat.Cadre).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATANSWER") == "0") Sightline.Heat.OldLate();
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDER") == "0") Sightline.Heat.On = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDBACK"), out int wardBack)) Game.WardBack = Math.Clamp(wardBack, 0, 4);
         // the boss of act 1's finale, each time its ward comes back (src/Game.WardGuard.cs). WARDGUARD=0: its retinue stands on the board from the start. WARDANSWER=0: it does nothing about it. WARDTIGHT=0: see there.
@@ -425,7 +427,7 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RELIEF") == "0") Game.Relief = false;      // src/Game.Relief.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
-            RefuseBatch($"SIGHTLINE_HEATROW='{hrow}' is not thirteen numbers");
+            RefuseBatch($"SIGHTLINE_HEATROW='{hrow}' is not thirteen to fifteen numbers");
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTLINES"), System.Globalization.CultureInfo.InvariantCulture, out float lineW)) Game.LineWeight = lineW;
         // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
         Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";

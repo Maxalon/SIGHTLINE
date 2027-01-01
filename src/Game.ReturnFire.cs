@@ -26,20 +26,28 @@ public partial class Grid
 public partial class Game
 {
     public static int ReturnFrom = 3;
+    /// What heat adds from mission 5 on (Heat.Answer): having fired is no reason to hold any more. 1: a group answers once a turn. 2: two mates answer every kill, each once a turn.
+    int Answering => Mode == GameMode.Campaign && ReturnFrom > 0 && Run.MaxMissions >= 10 && _run.Mission >= Sightline.Heat.AnswerFrom ? Sightline.Heat.Answer(_run.HeatLevel) : 0;
+    /// For the briefing; null where a group answers as it does at STANDARD.
+    string KeenLine => Answering switch { 0 => null, 1 => "THEY SHOOT BACK — each group answers a kill once a turn, even after it has fired", _ => "THEY SHOOT BACK — two mates answer every kill, each once a turn" };
     static bool ReturnsFire(int mission) => ReturnFrom > 0 && mission >= ReturnFrom;
 
-    /// Somebody of `d`'s pod who would answer for it now; null when nobody would.
-    Unit Avenger(Unit d, Unit by, bool asleepToo = false, bool seenOnly = false, HashSet<Unit> gone = null)
+    /// Those of `d`'s pod who would answer for it now, the best shot first; empty when nobody would.
+    List<Unit> Avengers(Unit d, Unit by, bool asleepToo = false, bool seenOnly = false, HashSet<Unit> gone = null)
     {
-        if (Mode != GameMode.Campaign || !ReturnsFire(_run.Mission) || Phase != Phase.PlayerTurn || d.Team != Team.Enemy || d.PodId < 0 || by is not { Team: Team.Player }) return null;
+        var none = new List<Unit>();
+        if (Mode != GameMode.Campaign || !ReturnsFire(_run.Mission) || Phase != Phase.PlayerTurn || d.Team != Team.Enemy || d.PodId < 0 || by is not { Team: Team.Player }) return none;
         var pod = Enemies.Where(e => e.PodId == d.PodId).ToList();
-        if (pod.Any(e => e.HasFired)) return null;
-        return pod.Where(e => e != d && gone?.Contains(e) != true && e.Alive && (e.Active || asleepToo) && (!seenOnly || Vision.Shows(e)) && !e.IsBoss && !Bosses.Is(e) && Able(e)).Select(e => (e, v: Threatens(e, by))).Where(t => t.v > 0).OrderByDescending(t => t.v).Select(t => t.e).FirstOrDefault();
+        int keen = Answering;
+        if (keen == 0 ? pod.Any(e => e.HasFired) : keen == 1 && pod.Any(e => e.AnsweredOn == _turnCount)) return none;
+        return pod.Where(e => e != d && (keen == 0 || e.AnsweredOn != _turnCount) && gone?.Contains(e) != true && e.Alive && (e.Active || asleepToo) && (!seenOnly || Vision.Shows(e)) && !e.IsBoss && !Bosses.Is(e) && Able(e)).Select(e => (e, v: Threatens(e, by))).Where(t => t.v > 0).OrderByDescending(t => t.v).Select(t => t.e).Take(Math.Max(1, keen)).ToList();
     }
     /// For the shot card: a shot with odds `o` can kill `d` (without `o`: taken as done), and somebody the squad SEES would answer. A dormant pod wakes at the shot and may lose its line as it scatters: may.
-    public bool MateAnswers(Unit a, Unit d, ShotOdds? o = null) => a != null && d != null && (o is not { } shot || CanKill(d, shot)) && Avenger(d, a, asleepToo: true, seenOnly: true) != null;
+    public bool MateAnswers(Unit a, Unit d, ShotOdds? o = null) => AnswerWord(a, d, o) != null;
+    public string AnswerWord(Unit a, Unit d, ShotOdds? o = null) => a != null && d != null && (o is not { } shot || CanKill(d, shot)) ? Says(Avengers(d, a, asleepToo: true, seenOnly: true).Count) : null;
+    static string Says(int mates) => mates switch { 0 => null, 1 => AnswerSays, _ => TwoSay };
     bool CanKill(Unit d, in ShotOdds o) => Takes(d, Combat.MostDamage(d, o)) >= d.Hp;
-    public const string AnswerSays = "a mate may shoot one of you";
+    public const string AnswerSays = "a mate may shoot one of you", TwoSay = "two mates may shoot back";
     /// The same for a verb in hand: a frag, a PIERCE, a SWEEP, a SCYTHE or a CERTAIN SHOT on the tile it points at can kill somebody, and a mate who would live could answer.
     /// A frag wakes a sleeping pod only after it has gone off, unless it is what gives the squad away.
     public string ArmedAnswer()
@@ -57,7 +65,7 @@ public partial class Game
         }
         var gone = hits.Where(h => h.lo >= h.d.Hp).Select(h => h.d).ToHashSet(); bool frag = v.Id == "grenade";
         var was = Grid; if (frag) Grid = Grid.Blown(BarrelsSetOff(TgtX, TgtY).Append((TgtX, TgtY)));       // it takes the cover first, and with it what hid somebody
-        try { return hits.Any(h => h.hi >= h.d.Hp && Avenger(h.d, u, asleepToo: !frag || SquadConcealed, seenOnly: true, gone) != null) ? "IF ONE FALLS, " + AnswerSays.ToUpperInvariant() : null; }
+        try { int most = hits.Where(h => h.hi >= h.d.Hp).Select(h => Avengers(h.d, u, asleepToo: !frag || SquadConcealed, seenOnly: true, gone).Count).DefaultIfEmpty(0).Max(); return Says(most) is { } say ? "IF ONE FALLS, " + say.ToUpperInvariant() : null; }
         finally { Grid = was; }
     }
     float Threatens(Unit e, Unit by)
@@ -69,7 +77,7 @@ public partial class Game
     /// Before the pod's nerve is tested: whoever is left answers first and breaks after.
     void ReturnFire(Unit d)
     {
-        if (Avenger(d, ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null }) is not { } mate || !Retort(mate)) return;
-        mate.HasFired = true; AiTele.Add("returnfire");
+        foreach (var mate in Avengers(d, ActiveAnim switch { ShotAnim s => s.A, GrenadeAnim g => g.Thrower, _ => null }))
+            if (Retort(mate)) { mate.HasFired = true; mate.AnsweredOn = _turnCount; _ktAnswers++; AiTele.Add("returnfire"); }
     }
 }

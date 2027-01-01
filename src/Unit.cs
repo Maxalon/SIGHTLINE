@@ -597,6 +597,7 @@ public class Unit
     public bool NoScan;         // the caged captive of a guarded room: gives the squad no eyes in there
     public bool FromReserve;    // COUNTERPLAY: a returning VETERAN recalled from the cross-run reserve
                                 // (draft-screen display flag; transient, never persisted)
+    public int AnsweredOn;      // a hostile: the turn in which it last shot back at a kill (Game.ReturnFire)
     public bool HasFired;       // a hostile: a shot of its gun has left the barrel (Bosses.Holds, Game.ReturnFire)
     public bool Stands;         // a mid-boss that still has its stand at half HP before it (src/Game.MidStand.cs)
     public bool Enraged;        // elite boss: one-time low-HP rage trigger
