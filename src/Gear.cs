@@ -99,10 +99,15 @@ public static class Gear
     /// Something found in the field: an empty slot if the squad has one, otherwise the stores.
     public static Unit Issue(Run run, UpId id)
     {
+        if (Taker(run, id) is var (u, s)) { Put(u, s, id); return u; }
+        run.Stores.Add(id);
+        return null;
+    }
+    public static (Unit u, GearSlot s)? Taker(Run run, UpId id)
+    {
         foreach (var u in run.Squad)
             foreach (var s in All)
-                if (At(u, s) == UpId.None && Takes(u, s, id)) { Put(u, s, id); return u; }
-        run.Stores.Add(id);
+                if (At(u, s) == UpId.None && Takes(u, s, id)) return (u, s);
         return null;
     }
 }

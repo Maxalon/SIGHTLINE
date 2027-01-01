@@ -218,8 +218,9 @@ public static class Voice
         _                 => $"The Wardens want distance, but your counter-prep has cost them the +{Combat.WardenLongAim} aim they gain past {Unit.LongRange} tiles.",
     };
     /// A purchase the opposition's own line does not speak of: it was against somebody else, or the line belongs to the target.
+    public const string PrepIdle = "COUNTER-PREP — it was against";
     public static string PrepLine(Faction f, Faction prep, bool finale) => prep == Faction.None ? null
-        : f != prep ? $"COUNTER-PREP — it was against the {Run.FactionName(prep)}: none here, so it does nothing"
+        : f != prep ? $"{PrepIdle} the {Run.FactionName(prep)}: none here, so it does nothing"
         : finale ? $"COUNTER-PREP — {f switch { Faction.Syndicate => "they cannot see over low cover", Faction.Legion => $"the squad takes {Combat.PrepLegionArmor} damage less from every hit", _ => "they have lost their long-range aim" }}" : null;
 
     /// The FIELD MANUAL dossier. Three short paragraphs: who they are, how they fight, how you

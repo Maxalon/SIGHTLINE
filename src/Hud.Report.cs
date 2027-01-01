@@ -6,7 +6,7 @@ using Raylib_cs;
 
 namespace Sightline;
 
-/// The debrief: how the mission ended, on a card before the shop, and its first lines in the barracks.
+/// The debrief: how the mission ended, on a card before the shop; the barracks has a button that brings it back.
 /// The lines are Run.Report's, which is written once; what has changed since is put right here.
 public static partial class Hud
 {
@@ -94,6 +94,7 @@ public static partial class Hud
             Tell(m, did);
         }
         for (int i = 0; i < d.Dead.Count; i++) if (gear.TryGetValue(d.Dead[i].who.Split(' ')[0], out var worn)) d.Dead[i] = (d.Dead[i].who, d.Dead[i].how, worn);
+        d.Wounded.AddRange(run.Squad.Where(u => u.Alive && u.Wound > 0 && !d.Wounded.Contains(u) && !d.Down.Contains(u)));      // went in wounded and came back so
         return d;
     }
 
@@ -126,7 +127,7 @@ public static partial class Hud
     /// How many picks somebody has open.
     static int Open(Run run, Unit u) => run.PendingPerks.Count(o => o.Unit == u && !(o.Bonus && Run.BonusPerkPick)) + run.PendingSpecs.Count(o => o.Unit == u);
 
-    /// All of it as plain lines, what matters first: the list in the barracks shows the head of this.
+    /// All of it as plain lines, what matters first. No screen shows them any more; the self-tests read the report in this form.
     public static List<string> ReportRows(Run run)
     {
         var d = ReadReport(run); var rows = new List<string>();
@@ -223,8 +224,9 @@ public static partial class Hud
             Label("KILLED", Pal.Foe, 7 * k);
             foreach (var (who, how, gear) in d.Dead)
             {
-                if (draw) { ReportSaid.Add(who); Cfg.TitleText(who, new Vector2(col, y), 24, 1f, Pal.Foe); }
-                float nx = col + Cfg.TitleMeasure(who, 24, 1f).X + 16; string say = string.Join(".  ", new[] { how == null ? null : char.ToUpperInvariant(how[0]) + how[1..], gear == null ? null : "Lost with them: " + gear }.Where(t => t != null));
+                var was = run.Memorial.FindLast(f => f.Name == who); float gx = was.Name == null ? 0 : 30;      // the glyph they wore, and what they had been
+                if (draw) { ReportSaid.Add(who); Cfg.TitleText(who, new Vector2(col + gx, y), 24, 1f, Pal.Foe); if (gx > 0) Renderer.DrawCodexGlyph(was.Cls, new Vector2(col + 11, y + Cfg.TitleMeasure(who, 24, 1f).Y * 0.5f), Raylib.Fade(Pal.Foe, 0.85f), 1f); }
+                float nx = col + gx + Cfg.TitleMeasure(who, 24, 1f).X + 16; string say = string.Join(". ", new[] { was.Name == null ? null : FallenLine(run, was)[..^1], how == null ? null : char.ToUpperInvariant(how[0]) + how[1..], gear == null ? null : "Lost with them: " + gear }.Where(t => t != null));
                 var rows = say == "" ? new() : WrapText(say, 13, (int)(right - nx)); float ty = y + (rows.Count > 1 ? 0 : 7 * k);
                 foreach (var t in rows) { Say(t, nx, ty, 13, Pal.Txt); ty += 16 * k; }
                 y += MathF.Max(Cfg.TitleMeasure(who, 24, 1f).Y + 2, rows.Count * 16 * k + 4);

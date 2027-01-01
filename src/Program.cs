@@ -2352,6 +2352,7 @@ public static class Program
         {
             Vision.Enabled = Vision.LaunchEnabled(Environment.GetEnvironmentVariable("SIGHTLINE_DISCOVERY"));
             Game.EndMoments = Environment.GetEnvironmentVariable("SIGHTLINE_ENDMOMENT") != "0";
+            Game.ReliefAsks = true;
         }
         MissionSave.Enabled = !(shot || autoplay);   // the player's launch, and nothing else, keeps a mission snapshot
         // SIGHTLINE_MONKEY=<seed>, headless only: random input through the real handlers, see src/Monkey.cs and scripts/monkey.sh

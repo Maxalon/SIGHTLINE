@@ -30,10 +30,15 @@ public sealed class Promotions
     public IEnumerable<Run.Choice> Of(int who) => All.Where(c => c.Who == who);
     public bool AnyBonus => Run.BonusPerkPick && All.Any(c => c.Bonus);
 
-    public Promotions(Run run)
+    /// `best`: the emergency squad, and every choice is made already.
+    public readonly bool Relief; public string Says;
+    public Promotions(Run run, Func<Unit, UpId[], UpId> best = null)
     {
+        Relief = best != null;
         _run = run; _dealt = Dealt(run);
-        Reckon(null); foreach (var c in All.Where(c => c.Bonus).ToList()) Try(c); Reckon(null); Show(NextOpen() ?? All.FirstOrDefault());
+        Reckon(null); foreach (var c in All.Where(c => c.Bonus).ToList()) Try(c); Reckon(null);
+        while (best != null && NextOpen() is { } c) { Show(c); _picks.Card[c.Key] = best(Soldier, Now.Cards); Reckon(c.Key); }
+        Show(NextOpen() ?? All.FirstOrDefault());
     }
     /// What the others would be dealt for a bonus perk: the frame has room for that from the start, or it moves when the perk goes to somebody else.
     public readonly HashSet<UpId> Elsewhere = new();
@@ -97,6 +102,7 @@ public partial class Game
     {
         get
         {
+            if (Relieving) { _promo.Reread(); return _promo; }
             if (Phase != Phase.Barracks || _reportOpen || !_shopDone || _run == null) return null;      // the manual was opened, say: the picks wait
             if (_run.PendingPerks.Count + _run.PendingSpecs.Count == 0) return _promo = null;
             if (_promo?.Holds(_run) == true) _promo.Reread();
@@ -146,6 +152,7 @@ public partial class Game
         foreach (var c in p.TakeAll())
             if (c.Perk != null) Stats.RecordPerk(Upgrades.Of(c.Taken).Code);
             else if (!c.Spec.IsVerb) Stats.RecordSpec(Upgrades.Of(c.Taken).Code);
+        if (Relieving) { ReliefGoes(); Audio.Play("select"); return; }
         _promo = null; _reportShut = Inp.GetTime();      // the map's sectors lie under this button: a double click is not a mission
         Audio.Play("select");
     }
