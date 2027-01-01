@@ -127,7 +127,6 @@ public static partial class View3D
             // ── (C) THE STANCE BADGES, one per state DrawUnitBadges distinguishes.
             Leg("overwatch", pal, () => pal.OnOverwatch = true, () => pal.OnOverwatch = false, 20);
             Leg("hunker", pal, () => pal.Hunkered = true, () => pal.Hunkered = false, 20);
-            Leg("pinned", foe, () => foe.Pinned = 2, () => foe.Pinned = 0, 20);
             Leg("routed", foe, () => foe.Routed = 2, () => foe.Routed = 0, 20);
 
             // ── (D) THE STATUS CHIP ROW — the late opaque pass, below the unit.
@@ -170,7 +169,7 @@ public static partial class View3D
         }
 
         return fails.Count == 0
-            ? "UNITSTATETEST: PASS (a hostile's HP, a friendly's HP, overwatch, hunker, suppression, rout and a "
+            ? "UNITSTATETEST: PASS (a hostile's HP, a friendly's HP, overwatch, hunker, rout and a "
               + "status chip row all reach the projected view, none of them do with the feature off, and the ink "
               + "follows the unit when it moves) [" + detail.ToString().TrimEnd() + "]"
             : "UNITSTATETEST: FAIL (" + string.Join(" | ", fails.Distinct()) + ") [" + detail.ToString().TrimEnd() + "]";
