@@ -74,6 +74,8 @@ public partial class Game
         return false;
     }
     public IReadOnlyCollection<(int x, int y, int ox, int oy)> WiresKnown => _wiresKnown;
+    /// Harness only: `e` is a doorman whose wire lies on the last way up.
+    internal (int x, int y, int ox, int oy) DebugWire(Unit e) { int fl = Atlas.Top - 2; var w = TowerWays.First(w => Grid.FloorAt(w.ox) == fl); (e.Cls, e.Wire, e.Alert) = ("DOORMAN", w, AlertLevel.Alert); return w; }
 
     /// A soldier has stepped from one floor to the next. Called once the step is made, before anything else happens to it.
     public void CrossWire(Unit u, int fromX, int fromY)

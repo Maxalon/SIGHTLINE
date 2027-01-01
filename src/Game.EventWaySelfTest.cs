@@ -87,6 +87,16 @@ public partial class Game
                 }
                 Is(forces.Count == 3, $"VACUOUS:H {forces.Count} forces"); Cfg.UiScale = ui0;
             }
+            // ── a choice that raises the heat says what the next rung brings, whole, at every text size ──
+            {
+                int said = 0;
+                foreach (float ui in Display.UiScaleLevels) for (int h = Heat.Min; h <= Heat.Max; h++) foreach (var c in EventCatalog.All.SelectMany(e => e.Choices))
+                {
+                    Cfg.UiScale = ui; string says = EventCatalog.HeatSays(new Run { HeatLevel = h }, c); Is(says == null == !EventCatalog.RaisesHeat(c), $"J:'{c.Label}' at heat {h}: '{says}'"); if (says == null) continue; said++;
+                    Is(h >= Heat.Max || says.Contains($"HEAT {h + 1}") && (h < 0 || says.Contains(Heat.Card(Heat.Mods[h], GameMode.Campaign))), $"J:heat {h}: '{says}'"); var l = Hud.RungLines(says); Is(l.Count <= 2 && string.Join(" ", l) == says && l.TrueForAll(t => Hud.FitsWidth(t, 12, Hud.EventTextW)), $"J:text {ui}, heat {h}: {l.Count} lines: '{says}'");
+                }
+                Is(said > 20, $"VACUOUS:J {said}"); Cfg.UiScale = ui0;
+            }
             // ── a campaign begun before keeps its events ──
             {
                 Game g = null; MissionNode way = null, at = null; for (int s = 1; g == null; s++) (g, way, at) = Before(s, 4, 5);

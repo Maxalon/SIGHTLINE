@@ -25,6 +25,7 @@ namespace Sightline;
 /// (T) a shove over the roof's edge: the boss wears what it ends in, and nothing else is written on or near it; a burning relay says what to do, and what it costs under the pointer;
 /// (U) one on another floor wears no state unless pointed at, and nothing of them is drawn under a panel; (V) a fresh mark of memory under a panel has an arrow, the log goes round it;
 /// (W) the word of somebody who is down lies on nobody who stands, and a soldier's card not on the line under the top bar;
+/// (X) to (Z), (a) to (c): signs, ways, the section, banners and bleeding, in src/View3D.SignsSelfTest.cs;
 /// (J) no word reads as another unit's: on random packed boards each lies clearly nearer to its owner than to anybody else, or a thread leads back.
 public static partial class View3D
 {
@@ -606,6 +607,7 @@ public static partial class View3D
                     }
                 Cfg.UiScale = text0; if (mute > 0) fails.Add($"(P) {mute} of {asked} answers to a key are not on the picture, the first: {mute1}");
             }
+            SignLegs(fails, detail);        // (X) to (Z) and (a) to (c): src/View3D.SignsSelfTest.cs
         }
         catch (Exception ex) { fails.Add("threw " + ex); }
         finally

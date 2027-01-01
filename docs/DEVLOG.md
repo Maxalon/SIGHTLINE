@@ -23160,3 +23160,17 @@ The same heat 4 wipes played again: old squad 26%, new 38%, the lost squad itsel
 
 By hand (M7 DEFEND, heat 4, the emergency squad): lost at 4 of 5 rounds, in the open and with a frag of its own. A real fight, one game.
 **Left:** the player does not choose the recruits' upgrades; the tally for CAUSE OF DEATH still starts over at CONTINUE.
+
+## SIGNS STAY BY THEIR PLACE: TWO TOWERS BY HAND (2027-01-01)
+
+Two act 2 missions by hand at 1280x800: M9 RESCUE (won, turn 24, three dead), M10 finale (won, about turn 22, nobody lost). Faults found there and the leftovers of the last two sections:
+- **Signs of places** (CAPTIVE, HOLD, RELAY) were pushed from one free spot to the next, floors lower into the fight, their mast through the hit chance. `HomeSign` keeps them over, a little beside or just under their place; with no room only the mark is left. A mast passes behind everything written (`_cuts`).
+- **The SCOUT FLIGHT flew again at every CONTINUE** and told where the hostiles stood by then. An information leak; the marks come from the snapshot now.
+- **Words that go to and fro** between two places in a crowd: 8 instead of 134 in eight moving crowds (`WordsStay`: a word keeps its free place for 0.6 s).
+- **NEW CONTACT** ran over the roster and the floor section; it wraps between them. Edge arrows do not shine through banners. LIVE -3 and the arrows of the ways step off bars, hit chances and LAST SEEN marks. WIRE, HEARD and INBOUND lie apart on the tower section.
+- **Roof edge** (`EdgeTidy`): no stripes under somebody who stands there; the shove's arrow lies on the floor from their feet outward, its ring on the marker.
+- **Bleeding** on a walk is one number and one log line, not seven of "-1".
+- **CAUSE OF DEATH** is saved (`Run.KilledBy`, append-only, written only when somebody fell). Counted right over a CONTINUE in M9.
+- An event's "+1 Heat" says what that rung brings ("HEAT 4: Enemies +3 HP from mission 7; ...").
+
+**Left:** zoomed in, a squad wider than the free area still lies under the panels; after a floor switch by hand the selected soldier can lie under the action bar; FOLLOWS can lie on the captive's own foot, the ROOF RAMP word on a sign of a way, FLOOR n on a neighbour's marker; the dashed line to THEY WILL SEARCH HERE is long. The roof-edge shove, the HOLD sign and the event card were seen staged only, INBOUND not at all on this build. No self-test covers the roof edge, the roster card beside its soldier or the arrows under banners.

@@ -280,6 +280,13 @@ public static partial class View3D
         return b;
     }
 
+    /// The whole marker of `u` on the picture, plate, bar and feet; empty when it is not on it.
+    public static Rectangle MarkerRect(Game g, Unit u)
+    {
+        if (!u.Alive || !Vision.Shows(u) && u.Team == Team.Enemy) return default;
+        var b = MarkerAt(g.Grid, u, g.Cam3D); float r = MathF.Max(b.R, b.Px * 0.4f) + 4f; return new Rectangle(MathF.Min(b.Plate.X, b.Ground.X) - r, b.Plate.Y - b.R - 4f, MathF.Abs(b.Plate.X - b.Ground.X) + 2f * r, b.Ground.Y + b.Px * 0.25f - b.Plate.Y + b.R + 8f);
+    }
+
     static List<Unit> FarToNear(Grid g, List<Unit> units, Camera3D cam)
     {
         var o = units.FindAll(u => u.Alive && Vision.Shows(u));
@@ -310,7 +317,7 @@ public static partial class View3D
 
     public static void DrawMarkers(Grid g, List<Unit> units, Camera3D cam)
     {
-        DrawLastSeen(g, cam);
+        DrawLastSeen(g, cam); if (EdgeTidy && _live != null) DrawGuardLinks(_live, cam);        // under the markers it passes
         foreach (var u in FarToNear(g, units, cam)) Plate(g, u, cam);
     }
 
@@ -397,7 +404,7 @@ public static partial class View3D
     public static void DrawUnitState(Game g, List<Unit> units, Camera3D cam)
     {
         var order = FarToNear(g.Grid, units, cam);
-        DrawGuardLinks(g, cam);
+        if (!EdgeTidy) DrawGuardLinks(g, cam);
         foreach (var u in order)
         {
             var b = MarkerAt(g.Grid, u, cam);
@@ -463,6 +470,15 @@ public static partial class View3D
     /// Whom the armed verb would touch, and the word for what happens to them.
     static void DrawVerbMarks(Game g, Camera3D cam)
     {
+        var push = Push; Push = default;
+        if (EdgeTidy && g.Arming is { At: Aimed.Foe or Aimed.Ally } pick && g.Selected is { Alive: true } by)
+            foreach (var e in pick.At == Aimed.Foe ? g.Enemies : g.Players)
+            {
+                if (!e.Alive || !Vision.Shows(e) || e.Downed && pick.At == Aimed.Foe || !g.VerbTakes(pick, by, e.X, e.Y)) continue;
+                var b = MarkerAt(g.Grid, e, cam); var c = e.Downed ? b.Ground : b.Plate; float r = (e.Downed ? b.Px * 0.42f : b.R) + 3.5f + 1f * MathF.Sin((float)Renderer.NowPublic * 6f);
+                Band(v => new Vector3(c.X + v.X, c.Y + v.Y, 0f), e.Downed ? 0 : Sides(e), r, r + 1.6f, 0.9f, Fade(pick.Ink(), 0.8f));
+            }
+        if (push.who is { Alive: true } shoved && Vision.Shows(shoved)) DrawPush(g, shoved, push.dx, push.dy, push.clear, push.ink, cam);
         if (g.Arming is not { Marks: { } marks } v || g.Selected is not { } u || !g.TgtOk) return;
         foreach (var (who, say) in g.AsFired(u, () => new List<(Unit who, string say)>(marks(g, u, g.TgtX, g.TgtY))))
         {
@@ -472,6 +488,18 @@ public static partial class View3D
             if (!missed) Brackets(b.Plate, b.R + 7f, ink);
             if (say != null) WordOver(who, b, say, ink);
         }
+    }
+
+    /// Who the armed shove moves and where to, from the air pass of this frame: drawn on the floor they stand on, from their feet outward. Chest high, it ran through the health bars of a crowd.
+    public static (Unit who, int dx, int dy, bool clear, Color ink) Push;
+    static void DrawPush(Game g, Unit u, int dx, int dy, bool clear, Color ink, Camera3D cam)
+    {
+        var w = ChipWorld(g.Grid, u); Vector2 At(float d) => ToScreen(new Vector3(w.X + dx * d, w.Y + 0.05f, w.Z + dy * d), cam);
+        Vector2 a = At(0.40f), b = At(clear ? 1.05f : 0.62f); float len = Vector2.Distance(a, b); if (len < 2f) return; var d = (b - a) / len; var s = new Vector2(-d.Y, d.X);
+        foreach (var (wide, col) in new[] { (6f, Fade(Pal.Bg, 0.7f)), (3f, ink) })
+        { Raylib.DrawLineEx(a, b, wide, col); Raylib.DrawLineEx(b + d, b - d * 9f + s * 7f, wide, col); Raylib.DrawLineEx(b + d, b - d * 9f - s * 7f, wide, col); }
+        if (clear) return;
+        Raylib.DrawCircleLinesV(b, 9f, Pal.Foe); Raylib.DrawLineEx(b + new Vector2(-5, -5), b + new Vector2(5, 5), 2f, Pal.Foe); Raylib.DrawLineEx(b + new Vector2(-5, 5), b + new Vector2(5, -5), 2f, Pal.Foe);
     }
 
     static void WordOver(Unit u, MarkerBox b, string say, Color ink)
@@ -623,6 +651,8 @@ public static partial class View3D
     const int LedMarks = 2;                 // arrows at a time
     static bool Fresh(Unit u, Sighting s) => !(u.Alive && Vision.Shows(u)) && (s.Alert == AlertLevel.Alert || _live?.SeenAndLost == u) && Vision.Stamp - s.Turn <= 3;
     static Vector2 MarkSpot(Grid g, Sighting s, Camera3D cam) => ToScreen(TileWorld(s.X, s.Y, GroundY(g, s.X, s.Y) + 0.05f), cam);
+    static Rectangle SeenBox(Grid g, Sighting s, Camera3D cam) { var c = MarkSpot(g, s, cam); float mr = PixelsPerUnit(cam) * 0.36f; return new(c.X - mr, c.Y - mr * 0.7f, mr * 2f, mr * 1.4f); }
+    static IEnumerable<Rectangle> SeenBoxes(Grid g, Camera3D cam) => _seen.Where(k => !(k.Key.Alive && Vision.Shows(k.Key)) && !(Atlas.Tall && g.FloorAt(k.Value.X) != Floor)).Select(k => SeenBox(g, k.Value, cam));
     static string SeenLabel(Sighting s) => s.Scout ? ScoutLabel(s) : Vision.Stamp <= s.Turn ? "LAST SEEN" : $"SEEN -{Vision.Stamp - s.Turn}T";
     static void DrawLastSeen(Grid g, Camera3D cam)
     {
@@ -636,7 +666,7 @@ public static partial class View3D
             float px = 1f / PixelsPerUnit(cam);
             Disc(Map, 4, 0.44f, Fade(Pal.Bg, 0.80f));                       // a dark seat: off the lines of the floor and the walls
             Band(Map, 4, 0.40f - 2.2f * px, 0.40f, 0.9f * px, ink, dash: true);
-            var c = ToScreen(w, cam);
+            var c = ToScreen(w, cam); if (SignsStay) _marks.Add((SeenBox(g, s, cam), (s.X, s.Y)));
             Renderer.DrawClassGlyph(s.Scout || s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
             if (led.Contains((s.X, s.Y))) continue;                         // its arrow says it
             string label = SeenLabel(s);

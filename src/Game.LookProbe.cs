@@ -144,7 +144,7 @@ public static partial class View3D
     }
 
     /// LOOKKIND=motion. A hop: a plate that moves more than 5 px in a 60th of a second against its own foot; a word, more than 12 against its plate.
-    public static void Hops(int boards, int from, Action<string, int> add)
+    public static void Hops(int boards, int from, Action<string, int> add, bool talk = false)
     {
         string film = Environment.GetEnvironmentVariable("SIGHTLINE_LOOKSHOT");       // a seed: that crowd as the player sees it, every third frame of the walk and the turn
         bool curve = Game.BoardCurve, act = Storeys.Act2, vis = Vision.Enabled; int tower = Storeys.Tower, w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; double clock = 50; Raylib.SetTargetFPS(0);
@@ -154,16 +154,16 @@ public static partial class View3D
             var dice = new Random(seed); var c = g.Players[0]; string kind = tall ? "tower" : "ground"; int n = 5 + dice.Next(4), k = 0;
             var at = (from x in Enumerable.Range(c.X - 2, 5) from y in Enumerable.Range(c.Y - 2, 5) where g.Grid.InBounds(x, y) && g.Grid.IsFloor(x, y) select (x, y)).OrderBy(_ => dice.Next()).ToList(); if (at.Count < n) continue;
             var crowd = g.Players.Take(4).Concat(g.Enemies.Where(e => !e.IsBoss).Take(n - 4)).ToList(); foreach (var u in g.Players.Concat(g.Enemies)) u.Alive = crowd.Contains(u);
-            foreach (var u in crowd) { (u.X, u.Y) = at[k++]; u.SyncPos(); u.Alert = AlertLevel.Alert; }
+            foreach (var u in crowd) { (u.X, u.Y) = at[k++]; u.SyncPos(); u.Alert = AlertLevel.Alert; if (talk) (u.OnOverwatch, u.Marked) = (k % 2 == 0, k % 3 == 0 && u.Team == Team.Enemy); }
             g.Selected = c; g.RecomputeMoveCost(); FrameOnSquad(g.Grid, g.Players); float zoom = Zoom, yaw = YawDeg;
-            for (int part = 0; part < 3; part++)
+            for (int part = 0; part < 4; part++)
             {
-                string name = $"{kind} {(part == 0 ? "walk" : part == 1 ? "turn" : "zoom")}"; var last = new Dictionary<Unit, float>(); var words = new Dictionary<(Unit, string), Vector2>(); var walker = crowd[1]; Vector2 home = walker.Pos;
+                string name = $"{kind} {(part == 0 ? "walk" : part == 1 ? "turn" : part == 2 ? "zoom" : "point")}"; var last = new Dictionary<Unit, float>(); var words = new Dictionary<(Unit, string), Vector2>(); var left = new Dictionary<(Unit, string), (Vector2 p, int f)>(); var walker = crowd[1]; Vector2 home = walker.Pos;
                 Vector2 a = Util.TileCenter(c.X - 3, c.Y + 1), b = Util.TileCenter(c.X + 3, c.Y - 1); clock += 5;
                 for (int f = 0; f < 180; f++)
                 {
                     float t = f / 180f; Renderer.TimePin = Hud.TimePin = clock += 1 / 60.0;
-                    if (part == 0) walker.Pos = Vector2.Lerp(a, b, t); else if (part == 1) YawDeg = yaw + 90f * t; else Zoom = zoom * (0.7f + 1.1f * t);
+                    if (part == 0) walker.Pos = Vector2.Lerp(a, b, t); else if (part == 1) YawDeg = yaw + 90f * t; else if (part == 3) { var on = crowd[f / 12 % crowd.Count]; (g.HoverX, g.HoverY, g.HoverValid) = (on.X, on.Y, f % 12 < 9); } else Zoom = zoom * (0.7f + 1.1f * t);
                     ClampPan(g.Grid); var cam = g.Cam3D; _live = g; add($"{name} frames", 1);
                     bool shoot = film == seed.ToString() && part < 2; Raylib.BeginDrawing(); Raylib.ClearBackground(Pal.Bg);
                     if (shoot) DrawPlayable(g); else { StepAside(g.Grid, AllUnits(g), cam); DrawMarkers(g.Grid, AllUnits(g), cam); DrawUnitState(g, AllUnits(g), cam); }       // else the units and their words, no board
@@ -175,10 +175,10 @@ public static partial class View3D
                         if (last.TryGetValue(u, out float o)) { float by = MathF.Abs(off - o); if (by > 5f) add($"{name} plate hops", 1); if (by > 15f) add($"{name} plate hops over 15 px", 1); }
                         last[u] = off; foreach (var w in Placed) if (w.who == u) next[(u, w.word)] = new Vector2(w.at.X, w.at.Y) - m.Plate;
                     }
-                    foreach (var (key, p) in next) { if (words.TryGetValue(key, out var q) && Vector2.Distance(p, q) > 12f) add($"{name} word hops", 1); if (f > 0 && !words.ContainsKey(key)) add($"{name} words that come", 1); }
+                    foreach (var (key, p) in next) { if (words.TryGetValue(key, out var old) && Vector2.Distance(p, old) > 12f) { if (left.TryGetValue(key, out var l) && f - l.f < 36 && Vector2.Distance(l.p, p) < 12f) add($"{name} words to and fro", 1); left[key] = (old, f); } if (words.TryGetValue(key, out var q) && Vector2.Distance(p, q) > 12f) add($"{name} word hops", 1); if (f > 0 && !words.ContainsKey(key)) add($"{name} words that come", 1); }
                     words = next;
                 }
-                walker.Pos = home; YawDeg = yaw; Zoom = zoom;
+                walker.Pos = home; YawDeg = yaw; Zoom = zoom; g.HoverValid = false;
             }
         }
         Game.BoardCurve = curve; Storeys.Act2 = act; Storeys.Tower = tower; Vision.Enabled = vis; Gliding = true; ResetCamera(); Cfg.SetBoard(w0, h0, t0); Util.Reseed(0);

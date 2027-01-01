@@ -19,10 +19,28 @@ public static partial class View3D
         return g.WiresKnown.Any(w => (w.ox, w.oy) == head);
     }
 
-    static void WireSign(Vector2 top)
+    /// What the wire costs, under the chip of its way. Somebody stands there (`side`): on from the chip, away from them, for under it is their badge and their hit chance.
+    public static Rectangle LiveBox { get; private set; }     // where the last LIVE lay (harness read)
+    static void WireSign(Game g, Camera3D cam, Rectangle chip, int side)
     {
-        string s = $"LIVE -{Game.WireDmg}"; float w = Cfg.Measure(s, 13, 1f).X + 12f; var r = new Rectangle(MathF.Round(top.X - w / 2), MathF.Round(top.Y), w, 17f);
-        Raylib.DrawRectangleRec(r, Pal.Foe); Cfg.Text(s, new Vector2(r.X + 6f, r.Y + 2f), 13, 1f, Pal.Bg);
+        string s = $"LIVE -{Game.WireDmg}"; float w = Cfg.Measure(s, 13, 1f).X + 12f, mid = chip.X + chip.Width * 0.5f;
+        Rectangle At(int k) => k == 0 ? new Rectangle(MathF.Round(mid - w / 2), MathF.Round(chip.Y + chip.Height + 2f), w, 17f)
+            : new Rectangle(k > 0 ? chip.X + chip.Width + 2f : chip.X - 2f - w, MathF.Round(chip.Y + chip.Height * 0.5f - 8.5f), w, 17f);
+        var r = At(side);
+        // Beside or under its way; where somebody stands on all three, the nearest free place around it: never on a health bar.
+        if (EdgeTidy && !WayFree(g, cam, r, null))
+        {
+            IEnumerable<Rectangle> Round()
+            {
+                yield return At(1); yield return At(-1); yield return At(0);
+                var from = At(0);
+                for (int d = 8; d <= 72; d += 8)
+                    for (int k = 0; k < 16; k++) yield return new(MathF.Round(from.X + d * 1.4f * MathF.Cos(k * MathF.Tau / 16)), MathF.Round(chip.Y + d * MathF.Sin(k * MathF.Tau / 16)), w, 17f);
+            }
+            foreach (var at in Round()) if (!Raylib.CheckCollisionRecs(at, chip) && WayFree(g, cam, at, null)) { r = at; break; }
+        }
+        LiveBox = r;
+        _signs.Add(r); Raylib.DrawRectangleRec(r, Pal.Foe); Cfg.Text(s, new Vector2(r.X + 6f, r.Y + 2f), 13, 1f, Pal.Bg);
     }
 
     /// A line of barbs over the tile, at knee and at hip height, on whichever end is on the floor in view.
@@ -66,7 +84,10 @@ public static partial class View3D
             for (int k = -1; k <= 1; k += 2) Raylib.DrawLineEx(m + new Vector2(-4.5f, -4.5f * k), m + new Vector2(4.5f, 4.5f * k), 2.5f, Pal.Foe);
             // and what it is, by its foot, under the marks for people and tasks, on the side with more room
             const string word = "WIRE"; var q = SectionRow(f); float tw = Cfg.Measure(word, 12, 1f).X + 6f;
-            var tag = new Rectangle(m.X > q.X + q.Width * 0.55f ? m.X - 7f - tw : m.X + 7f, q.Y + q.Height - 15f, tw, 13f); Raylib.DrawRectangleRec(tag, Fade(Pal.Bg, 0.94f)); Cfg.Text(word, new Vector2(tag.X + 3f, tag.Y + 1f), 12, 1f, Pal.Foe);
+            bool left = m.X > q.X + q.Width * 0.55f; Rectangle Tag(bool l) => new(l ? m.X - 7f - tw : m.X + 7f, q.Y + q.Height - 15f, tw, 13f);
+            bool Taken(Rectangle t) => PipsApart && Pips.Exists(p => Raylib.CheckCollisionCircleRec(p.at, 5f, t));
+            if (Taken(Tag(left))) { if (Taken(Tag(!left))) continue; left = !left; }       // somebody stands there: the word goes to the other side, or the cross says it alone
+            var tag = Tag(left); Raylib.DrawRectangleRec(tag, Fade(Pal.Bg, 0.94f)); Cfg.Text(word, new Vector2(tag.X + 3f, tag.Y + 1f), 12, 1f, Pal.Foe);
         }
     }
 }
