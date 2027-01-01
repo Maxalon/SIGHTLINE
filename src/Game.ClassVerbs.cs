@@ -99,7 +99,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.PierceOk(u, e),
             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssuePierce(u, e); },
             Through = (g, u) => g.LineEnd(u, g.TgtX, g.TgtY),
-            Marks = (g, u, x, y) => g.OnLine(u, x, y).Where(Vision.Shows).Select(e => (e, $"{g.PierceOdds(u, e).HitChance}%")),
+            Marks = (g, u, x, y) => g.OnLine(u, x, y).Where(Vision.Shows).Select(e => { var o = g.PierceOdds(u, e); return (e, $"{o.HitChance}%, {Against(o.DmgMinEff, o.DmgMaxEff, e, kept: g.KeptInSight(e))}"); }),
             Hint = (g, u) => "PIERCE: click a foe. The round goes through everything on the line. Cover does not count.",
         },
         new()

@@ -147,8 +147,8 @@ public static class Specialist
         if (gains.Count == 0 && full != Tag.None) return $"{NoStep}they need more {Lines(full)} pieces of their own";
         if (gains.Count == 0) return $"{NoStep}nobody has a {Lines(Tags.Of(id)).Replace(", ", " or ")} piece";
         var top = gains.OrderByDescending(g => g.Up).ThenByDescending(g => g.Pays).ThenByDescending(g => g.N).First();
-        int same = gains.Count(g => g.Up == top.Up && g.Pays == top.Pays) - 1;       // "and 2 more" is said of those for whom it does the same
-        return $"{top.U.Name} {top.Say}" + (same > 0 ? $", and {same} more" : "");
+        var same = gains.Where(g => g.U != top.U && g.Up == top.Up && g.Pays == top.Pays).Select(g => g.U.Name).ToList();       // said of those for whom it does the same: by name when it is one
+        return $"{top.U.Name} {top.Say}" + (same.Count == 0 ? "" : same.Count == 1 ? $", {same[0]} too" : $", {same.Count} others too");
     }
 
     /// What everybody is, before a pick; the same again after it says who has just become something.

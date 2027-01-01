@@ -249,7 +249,8 @@ public partial class Game
 
             // ── the map in the barracks: the keys do what the clicks do, Enter goes where the question stands ──
             {
-                int saved = g._run.Mission; Hud.NodeBtns.Clear(); var ways = g._run.NextNodes(); foreach (var q in ways) Hud.NodeBtns.Add((q.Id, new Rectangle(500 + 60 * Hud.NodeBtns.Count, 600, 40, 40))); _asked = null; clock += 9;
+                g = new Game { NoPersist = true }; g.StartMission(1); g.BriefLines = null; g.DebugCampaignMap(); g._reportOpen = false; g._run.PendingSpecs.Clear(); g._run.PendingPerks.Clear(); g._run.BoonOffer.Clear(); g._shopDone = true; Hud.BoonBtns.Clear();
+                Hud.NodeBtns.Clear(); var ways = g._run.NextNodes(); foreach (var q in ways) Hud.NodeBtns.Add((q.Id, new Rectangle(500 + 60 * Hud.NodeBtns.Count, 600, 40, 40))); _asked = null; clock += 9;
                 Key(KeyboardKey.Enter, 5); bool one = ways.Count == 1; Must(ways.Count > 0 && g.Phase == Phase.Barracks && Asks("node" + ways[0].Id) == one, $"map: Enter with nothing chosen and {ways.Count} ways on");
                 _asked = null; Key(KeyboardKey.One); Must(g.Phase == Phase.Barracks && Asks("node" + ways[0].Id), "map: [1] does not choose the first"); int at = g._run.EventAt, pos = g._run.MapPos; Key(KeyboardKey.Enter);
                 Must(g._run.MapPos != pos || g._run.EventAt != at || g.Phase != Phase.Barracks, "map: Enter on the one that is chosen does nothing"); _asked = null; Hud.NodeBtns.Clear();
