@@ -1,0 +1,177 @@
+The emergency squad and the hold of DEFEND, base commit 56455ddb. Off = SIGHTLINE_RELIEF=0. Scripts beside this file; raw JSON was not kept in the repository.
+
+# CONFIRMATION, paired, fresh slots: heat 4 focus 1260000-1260599, RECRUIT greedy 1260000-1260599, heat 0 focus 1260000-1260299
+== F4off+F4off2 -> F4on+F4on2: n 600  run wins 58.5 -> 61.7  (+3.2 +-2.3)  campaigns that differ 205
+  M1-3  wipes  53: its mission 40 -> 38%   run won 9 -> 11%   ups a man 0.0 -> 0.4 (lost squad 1.9)   missions cleared 4.2 -> 4.5
+  M4-6  wipes  43: its mission 49 -> 63%   run won 9 -> 21%   ups a man 0.0 -> 1.0 (lost squad 2.7)   missions cleared 5.5 -> 6.0
+  M7-9  wipes  81: its mission 17 -> 27%   run won 1 -> 6%   ups a man 0.0 -> 1.9 (lost squad 4.7)   missions cleared 7.2 -> 7.4
+  M4-9  wipes 124: its mission 28 -> 40%   run won 4 -> 11%   ups a man 0.0 -> 1.6 (lost squad 4.0)   missions cleared 6.6 -> 6.9
+  all   wipes 188: its mission 31 -> 39%   run won 6 -> 13%   ups a man 0.0 -> 1.3 (lost squad 3.4)   missions cleared 6.1 -> 6.4
+== F0off -> F0on: n 300  run wins 82.0 -> 84.3  (+2.3 +-2.7)  campaigns that differ 48
+  M1-3  wipes  19: its mission 68 -> 79%   run won 58 -> 74%   ups a man 0.0 -> 0.6 (lost squad 1.5)   missions cleared 7.6 -> 8.7
+  M4-6  wipes  10: its mission 40 -> 50%   run won 20 -> 40%   ups a man 0.0 -> 1.3 (lost squad 3.1)   missions cleared 6.5 -> 7.6
+  M7-9  wipes   8: its mission 25 -> 25%   run won 0 -> 12%   ups a man 0.0 -> 2.2 (lost squad 5.3)   missions cleared 7.5 -> 8.2
+  M4-9  wipes  18: its mission 33 -> 39%   run won 11 -> 28%   ups a man 0.0 -> 1.7 (lost squad 4.1)   missions cleared 6.9 -> 7.9
+  all   wipes  37: its mission 51 -> 59%   run won 35 -> 51%   ups a man 0.0 -> 1.2 (lost squad 2.9)   missions cleared 7.3 -> 8.3
+== G-1off -> G-1on: n 600  run wins 37.2 -> 40.8  (+3.7 +-2.5)  campaigns that differ 347
+  M1-3  wipes  60: its mission 67 -> 65%   run won 23 -> 20%   ups a man 0.0 -> 0.2 (lost squad 1.1)   missions cleared 5.5 -> 5.1
+  M4-6  wipes  79: its mission 56 -> 58%   run won 10 -> 10%   ups a man 0.0 -> 1.1 (lost squad 2.4)   missions cleared 5.6 -> 5.8
+  M7-9  wipes 234: its mission 22 -> 41%   run won 2 -> 12%   ups a man 0.0 -> 2.2 (lost squad 4.5)   missions cleared 7.4 -> 7.8
+  M4-9  wipes 313: its mission 30 -> 46%   run won 4 -> 11%   ups a man 0.0 -> 1.9 (lost squad 4.0)   missions cleared 7.0 -> 7.3
+  all   wipes 400: its mission 35 -> 48%   run won 8 -> 14%   ups a man 0.0 -> 1.7 (lost squad 3.6)   missions cleared 6.9 -> 7.1
+its mission, paired difference in points, missions from-to, n:
+F4off+F4off2 4 9 124 +11.3 +-8.5
+G-1off 7 9 234 +19.7 +-6.4
+G-1off 4 9 313 +15.3 +-5.4
+
+# SECOND TRY REPLAYED from the wipes (0 as it was, t trained, ty trained and two thirds of the XP, tx three quarters, O the lost squad itself)
+wipesf4_search_0             all 26% (256) M1-3 0% (0) M4-6 39% (112) M7-9 15% (144) against first +0.0 +-0.0  err 0
+wipesf4_search_t             all 34% (256) M1-3 0% (0) M4-6 46% (112) M7-9 25% (144) against first +8.6 +-5.0  err 0
+wipesf4_search_ty            all 38% (256) M1-3 0% (0) M4-6 50% (112) M7-9 28% (144) against first +11.7 +-5.8  err 0
+wipesf4_search_tx            all 43% (256) M1-3 0% (0) M4-6 56% (112) M7-9 33% (144) against first +17.6 +-6.3  err 0
+wipesf4_search_O             all 56% (256) M1-3 0% (0) M4-6 67% (112) M7-9 48% (144) against first +30.5 +-7.0  err 0
+wipes4_search_0              all 38% (378) M1-3 0% (0) M4-6 57% (180) M7-9 20% (198) against first +0.0 +-0.0  err 0
+wipes4_search_t              all 44% (378) M1-3 0% (0) M4-6 64% (180) M7-9 26% (198) against first +6.6 +-4.1  err 0
+wipes4_search_ty             all 49% (378) M1-3 0% (0) M4-6 63% (180) M7-9 36% (198) against first +11.4 +-4.7  err 0
+wipes4_search_tx             all 52% (378) M1-3 0% (0) M4-6 66% (180) M7-9 39% (198) against first +14.0 +-4.7  err 0
+wipes4_search_O              all 53% (378) M1-3 0% (0) M4-6 68% (180) M7-9 40% (198) against first +15.9 +-6.2  err 0
+
+# DIAGNOSIS before the change, slots 1250000-1250299
+== f4 n 300 wins 56.7%  relief called 115 (38%), won its mission 47 (41%), run won 24 (21%); runs without it win 79% of 185
+   mission: called/its mission won/run won | first-try win% there
+   M3 22/9/6 |98%  M4 10/5/0 |98%  M5 8/5/1 |99%  M6 10/3/0 |99%  M7 14/3/0 |97%  M8 11/2/0 |95%  M9 11/3/0 |92%  M10 29/17/17 |93%
+   lost squad: rank 3.2 ups 4.7 hp 9.6 men 4.7 
+   relief:     rank 2.6 ups 1.3 hp 8.2 men 5.3
+    {'kept': 0, 'kept>0': 0, 'bled': 69, 'bled>0': 39, 'bench': 53, 'bench>0': 40, 'hurt': 30, 'hurt>0': 26}
+   obj {'Rescue': [26, 11], 'Defend': [25, 5], 'Eliminate': [6, 2], 'Decapitate': [33, 19], 'Hack': [16, 4], 'Sabotage': [4, 4], 'Steal': [5, 2]}
+== hold f4
+   all: n 419 win 86%  rounds 6.6 contested 0.37  streak 0:78% 1:17% 2:3% 3:1% 4+:1%  win by streak 0-0:91%(328) 1-2:72%(82) 3-3:20%(5) 4-99:25%(4)
+   M3: n 49 win 71%  rounds 7.1 contested 0.65  streak 0:65% 1:27% 2:6% 3:2% 4+:0%  win by streak 0-0:84%(32) 1-2:50%(16) 3-3:0%(1)
+   M4: n 61 win 97%  rounds 6.5 contested 0.10  streak 0:92% 1:7% 2:2% 3:0% 4+:0%  win by streak 0-0:98%(56) 1-2:80%(5)
+   M5: n 69 win 96%  rounds 6.4 contested 0.23  streak 0:86% 1:12% 2:1% 3:0% 4+:1%  win by streak 0-0:98%(59) 1-2:78%(9) 4-99:100%(1)
+   M6: n 65 win 89%  rounds 6.5 contested 0.32  streak 0:80% 1:18% 2:0% 3:0% 4+:2%  win by streak 0-0:92%(52) 1-2:83%(12) 4-99:0%(1)
+   M7: n 64 win 81%  rounds 6.9 contested 0.44  streak 0:75% 1:19% 2:0% 3:3% 4+:3%  win by streak 0-0:88%(48) 1-2:75%(12) 3-3:50%(2) 4-99:0%(2)
+   M8: n 53 win 85%  rounds 6.5 contested 0.55  streak 0:68% 1:25% 2:6% 3:2% 4+:0%  win by streak 0-0:92%(36) 1-2:75%(16) 3-3:0%(1)
+   M9: n 58 win 76%  rounds 6.6 contested 0.36  streak 0:78% 1:16% 2:5% 3:2% 4+:0%  win by streak 0-0:78%(45) 1-2:75%(12) 3-3:0%(1)
+== f4
+  M1-3  wipes  22 mission won  41%  run won 6 (27%)  reached M10 36%  | lost: men 4.0 rank 1.7 ups 2.1 hp 8.6 | new: men 4.0 rank 1.0 ups 0.0 hp 7.6
+  M4-6  wipes  28 mission won  46%  run won 1 (4%)  reached M10 4%  | lost: men 4.6 rank 2.4 ups 3.2 hp 9.3 | new: men 5.0 rank 1.8 ups 0.0 hp 7.5
+  M7-9  wipes  36 mission won  22%  run won 0 (0%)  reached M10 25%  | lost: men 4.8 rank 3.5 ups 5.2 hp 9.4 | new: men 5.6 rank 2.5 ups 0.0 hp 7.5
+  M10   wipes   4 mission won  25%  run won 1 (25%)  reached M10 100%  | lost: men 4.0 rank 2.4 ups 2.2 hp 7.6 | new: men 6.0 rank 2.0 ups 0.0 hp 7.7
+  M4-9  wipes  64 mission won  33%  run won 1 (2%)  reached M10 16%  | lost: men 4.7 rank 3.0 ups 4.3 hp 9.4 | new: men 5.3 rank 2.2 ups 0.0 hp 7.5
+  all   wipes  90 mission won  34%  run won 8 (9%)  reached M10 24%  | lost: men 4.5 rank 2.7 ups 3.8 hp 9.1 | new: men 5.0 rank 2.0 ups 0.0 hp 7.5
+== f0 n 300 wins 85.3%  relief called 46 (15%), won its mission 35 (76%), run won 32 (70%); runs without it win 88% of 254
+   mission: called/its mission won/run won | first-try win% there
+   M3 9/7/6 |100%  M4 1/0/0 |99%  M5 2/1/1 |100%  M7 3/0/0 |99%  M8 1/1/0 |100%  M9 4/1/0 |99%  M10 26/25/25 |99%
+   lost squad: rank 4.0 ups 5.5 hp 9.5 men 5.0 
+   relief:     rank 3.4 ups 3.2 hp 8.9 men 5.5
+    {'kept': 0, 'kept>0': 0, 'bled': 11, 'bled>0': 8, 'bench': 15, 'bench>0': 11, 'hurt': 11, 'hurt>0': 11}
+   obj {'Hack': [5, 3], 'Decapitate': [27, 25], 'Rescue': [4, 3], 'Defend': [6, 3], 'Sabotage': [3, 1], 'Steal': [1, 0]}
+== hold f0
+   all: n 447 win 97%  rounds 6.2 contested 0.21  streak 0:84% 1:14% 2:1% 3:0% 4+:0%  win by streak 0-0:99%(377) 1-2:91%(68) 3-3:0%(2)
+   M3: n 46 win 93%  rounds 7.1 contested 0.54  streak 0:65% 1:30% 2:2% 3:2% 4+:0%  win by streak 0-0:100%(30) 1-2:87%(15) 3-3:0%(1)
+   M4: n 62 win 98%  rounds 6.4 contested 0.11  streak 0:89% 1:11% 2:0% 3:0% 4+:0%  win by streak 0-0:98%(55) 1-2:100%(7)
+   M5: n 73 win 97%  rounds 6.3 contested 0.14  streak 0:89% 1:8% 2:3% 3:0% 4+:0%  win by streak 0-0:98%(65) 1-2:88%(8)
+   M6: n 65 win 100%  rounds 5.8 contested 0.03  streak 0:97% 1:3% 2:0% 3:0% 4+:0%  win by streak 0-0:100%(63) 1-2:100%(2)
+   M7: n 68 win 96%  rounds 6.1 contested 0.16  streak 0:87% 1:12% 2:1% 3:0% 4+:0%  win by streak 0-0:97%(59) 1-2:89%(9)
+   M8: n 61 win 100%  rounds 6.0 contested 0.31  streak 0:79% 1:20% 2:2% 3:0% 4+:0%  win by streak 0-0:100%(48) 1-2:100%(13)
+   M9: n 72 win 94%  rounds 6.3 contested 0.28  streak 0:79% 1:19% 2:0% 3:1% 4+:0%  win by streak 0-0:98%(57) 1-2:86%(14) 3-3:0%(1)
+== f0
+  M1-3  wipes   9 mission won  78%  run won 6 (67%)  reached M10 78%  | lost: men 4.0 rank 1.5 ups 1.4 hp 8.3 | new: men 4.0 rank 0.9 ups 0.0 hp 7.2
+  M4-6  wipes   3 mission won  33%  run won 1 (33%)  reached M10 33%  | lost: men 4.7 rank 2.4 ups 2.6 hp 9.1 | new: men 5.0 rank 1.7 ups 0.0 hp 7.7
+  M7-9  wipes   8 mission won  25%  run won 0 (0%)  reached M10 25%  | lost: men 4.8 rank 3.4 ups 4.4 hp 9.8 | new: men 5.6 rank 2.5 ups 0.0 hp 7.8
+  M10   wipes   1 mission won 100%  run won 1 (100%)  reached M10 100%  | lost: men 4.0 rank 2.2 ups 2.5 hp 7.5 | new: men 6.0 rank 2.0 ups 0.0 hp 7.8
+  M4-9  wipes  11 mission won  27%  run won 1 (9%)  reached M10 27%  | lost: men 4.7 rank 3.2 ups 3.9 hp 9.6 | new: men 5.5 rank 2.3 ups 0.0 hp 7.8
+  all   wipes  21 mission won  52%  run won 8 (38%)  reached M10 52%  | lost: men 4.4 rank 2.5 ups 2.9 hp 9.0 | new: men 4.9 rank 1.8 ups 0.0 hp 7.5
+== f-1 n 300 wins 93.3%  relief called 37 (12%), won its mission 19 (51%), run won 17 (46%); runs without it win 100% of 263
+   mission: called/its mission won/run won | first-try win% there
+   M1 7/5/5 |100%  M2 9/4/3 |99%  M3 7/4/4 |99%  M4 1/1/1 |100%  M5 3/1/1 |100%  M7 4/0/0 |100%  M8 2/2/1 |99%  M9 2/0/0 |99%  M10 2/2/2 |100%
+   lost squad: rank 1.8 ups 2.1 hp 8.4 men 4.2 
+   relief:     rank 1.2 ups 0.0 hp 7.6 men 4.5
+    {'kept': 0, 'kept>0': 0, 'bled': 26, 'bled>0': 9, 'bench': 29, 'bench>0': 22, 'hurt': 13, 'hurt>0': 11}
+   obj {'Hack': [7, 1], 'Sabotage': [4, 3], 'Eliminate': [8, 5], 'Defend': [6, 2], 'Rescue': [7, 4], 'Steal': [3, 2], 'Decapitate': [2, 2]}
+== hold f-1
+   all: n 487 win 97%  rounds 6.1 contested 0.13  streak 0:89% 1:11% 2:0% 3:0% 4+:0%  win by streak 0-0:98%(432) 1-2:89%(55)
+   M3: n 51 win 86%  rounds 6.6 contested 0.16  streak 0:84% 1:16% 2:0% 3:0% 4+:0%  win by streak 0-0:93%(43) 1-2:50%(8)
+   M4: n 69 win 100%  rounds 6.3 contested 0.17  streak 0:83% 1:17% 2:0% 3:0% 4+:0%  win by streak 0-0:100%(57) 1-2:100%(12)
+   M5: n 81 win 100%  rounds 6.0 contested 0.05  streak 0:95% 1:5% 2:0% 3:0% 4+:0%  win by streak 0-0:100%(77) 1-2:100%(4)
+   M6: n 72 win 100%  rounds 5.9 contested 0.10  streak 0:90% 1:10% 2:0% 3:0% 4+:0%  win by streak 0-0:100%(65) 1-2:100%(7)
+   M7: n 73 win 93%  rounds 6.2 contested 0.12  streak 0:95% 1:3% 2:3% 3:0% 4+:0%  win by streak 0-0:93%(69) 1-2:100%(4)
+   M8: n 67 win 99%  rounds 5.7 contested 0.15  streak 0:85% 1:15% 2:0% 3:0% 4+:0%  win by streak 0-0:100%(57) 1-2:90%(10)
+   M9: n 74 win 99%  rounds 6.1 contested 0.15  streak 0:86% 1:14% 2:0% 3:0% 4+:0%  win by streak 0-0:100%(64) 1-2:90%(10)
+== f-1
+  M1-3  wipes  23 mission won  57%  run won 12 (52%)  reached M10 52%  | lost: men 4.0 rank 0.9 ups 0.7 hp 8.0 | new: men 4.0 rank 0.3 ups 0.0 hp 7.7
+  M4-6  wipes   4 mission won  50%  run won 2 (50%)  reached M10 50%  | lost: men 4.8 rank 2.4 ups 2.7 hp 8.8 | new: men 5.0 rank 1.8 ups 0.0 hp 7.8
+  M7-9  wipes   8 mission won  25%  run won 1 (12%)  reached M10 12%  | lost: men 4.8 rank 3.6 ups 4.8 hp 9.2 | new: men 5.5 rank 2.6 ups 0.0 hp 7.6
+  M10   wipes   1 mission won 100%  run won 1 (100%)  reached M10 100%  | lost: men 4.0 rank 3.0 ups 3.0 hp 7.0 | new: men 6.0 rank 2.0 ups 0.0 hp 8.0
+  M4-9  wipes  12 mission won  33%  run won 3 (25%)  reached M10 25%  | lost: men 4.8 rank 3.2 ups 4.1 hp 9.0 | new: men 5.3 rank 2.3 ups 0.0 hp 7.6
+  all   wipes  36 mission won  50%  run won 16 (44%)  reached M10 44%  | lost: men 4.2 rank 1.8 ups 2.0 hp 8.4 | new: men 4.5 rank 1.2 ups 0.0 hp 7.7
+== g4 n 300 wins 3.3%  relief called 248 (83%), won its mission 63 (25%), run won 2 (1%); runs without it win 15% of 52
+   mission: called/its mission won/run won | first-try win% there
+   M3 47/18/0 |100%  M4 33/9/0 |96%  M5 30/10/0 |96%  M6 27/10/0 |93%  M7 41/4/0 |76%  M8 38/6/0 |86%  M9 20/4/0 |74%  M10 12/2/2 |50%
+   lost squad: rank 2.7 ups 3.5 hp 9.3 men 4.5 
+   relief:     rank 2.0 ups 0.1 hp 7.7 men 5.1
+    {'kept': 0, 'kept>0': 0, 'bled': 130, 'bled>0': 68, 'bench': 122, 'bench>0': 89, 'hurt': 82, 'hurt>0': 72}
+   obj {'Defend': [63, 14], 'Rescue': [59, 23], 'Steal': [36, 5], 'Decapitate': [29, 6], 'Eliminate': [19, 4], 'Hack': [31, 5], 'Sabotage': [11, 6]}
+== hold g4
+   all: n 337 win 61%  rounds 6.8 contested 1.06  streak 0:50% 1:28% 2:13% 3:6% 4+:3%  win by streak 0-0:86%(168) 1-2:42%(139) 3-3:15%(20) 4-99:10%(10)
+   M3: n 53 win 75%  rounds 6.5 contested 0.94  streak 0:60% 1:17% 2:13% 3:6% 4+:4%  win by streak 0-0:88%(32) 1-2:62%(16) 3-3:67%(3) 4-99:0%(2)
+   M4: n 64 win 78%  rounds 6.7 contested 0.73  streak 0:61% 1:27% 2:9% 3:2% 4+:2%  win by streak 0-0:95%(39) 1-2:57%(23) 3-3:0%(1) 4-99:0%(1)
+   M5: n 61 win 74%  rounds 6.8 contested 0.93  streak 0:52% 1:28% 2:15% 3:3% 4+:2%  win by streak 0-0:97%(32) 1-2:54%(26) 3-3:0%(2) 4-99:0%(1)
+   M6: n 45 win 71%  rounds 6.8 contested 0.98  streak 0:56% 1:29% 2:9% 3:2% 4+:4%  win by streak 0-0:88%(25) 1-2:59%(17) 3-3:0%(1) 4-99:0%(2)
+   M7: n 59 win 36%  rounds 6.7 contested 1.17  streak 0:37% 1:36% 2:15% 3:12% 4+:0%  win by streak 0-0:68%(22) 1-2:20%(30) 3-3:0%(7)
+   M8: n 36 win 36%  rounds 6.9 contested 1.53  streak 0:39% 1:31% 2:14% 3:11% 4+:6%  win by streak 0-0:64%(14) 1-2:25%(16) 3-3:0%(4) 4-99:0%(2)
+   M9: n 19 win 26%  rounds 7.4 contested 1.89  streak 0:21% 1:37% 2:21% 3:11% 4+:11%  win by streak 0-0:50%(4) 1-2:9%(11) 3-3:50%(2) 4-99:50%(2)
+== g4
+  M1-3  wipes  47 mission won  38%  run won 0 (0%)  reached M10 2%  | lost: men 4.0 rank 1.7 ups 2.0 hp 8.5 | new: men 4.0 rank 1.0 ups 0.0 hp 7.6
+  M4-6  wipes  90 mission won  32%  run won 0 (0%)  reached M10 1%  | lost: men 4.6 rank 2.2 ups 2.8 hp 9.2 | new: men 5.0 rank 1.7 ups 0.0 hp 7.7
+  M7-9  wipes  99 mission won  14%  run won 0 (0%)  reached M10 6%  | lost: men 4.7 rank 3.3 ups 4.4 hp 9.5 | new: men 5.6 rank 2.4 ups 0.0 hp 7.5
+  M10   wipes   6 mission won   0%  run won 0 (0%)  reached M10 100%  | lost: men 4.0 rank 3.7 ups 4.6 hp 9.6 | new: men 6.0 rank 2.7 ups 0.0 hp 7.5
+  M4-9  wipes 189 mission won  23%  run won 0 (0%)  reached M10 4%  | lost: men 4.6 rank 2.8 ups 3.7 hp 9.4 | new: men 5.3 rank 2.1 ups 0.0 hp 7.6
+  all   wipes 242 mission won  25%  run won 0 (0%)  reached M10 6%  | lost: men 4.5 rank 2.6 ups 3.4 hp 9.2 | new: men 5.1 rank 2.0 ups 0.0 hp 7.6
+== g0 n 300 wins 14.3%  relief called 227 (76%), won its mission 91 (40%), run won 19 (8%); runs without it win 33% of 73
+   mission: called/its mission won/run won | first-try win% there
+   M3 31/17/0 |100%  M4 23/14/0 |98%  M5 14/6/0 |97%  M6 17/8/0 |95%  M7 32/11/1 |93%  M8 29/11/1 |89%  M9 24/7/0 |85%  M10 57/17/17 |57%
+   lost squad: rank 3.2 ups 3.8 hp 9.3 men 4.7 
+   relief:     rank 2.6 ups 0.9 hp 8.1 men 5.3
+    {'kept': 0, 'kept>0': 0, 'bled': 49, 'bled>0': 30, 'bench': 78, 'bench>0': 61, 'hurt': 61, 'hurt>0': 50}
+   obj {'Defend': [56, 22], 'Rescue': [34, 19], 'Sabotage': [12, 8], 'Hack': [19, 6], 'Decapitate': [70, 23], 'Steal': [20, 9], 'Eliminate': [16, 4]}
+== hold g0
+   all: n 395 win 71%  rounds 6.7 contested 0.97  streak 0:55% 1:28% 2:8% 3:5% 4+:4%  win by streak 0-0:92%(216) 1-2:54%(142) 3-3:25%(20) 4-99:12%(17)
+   M3: n 50 win 78%  rounds 6.4 contested 0.70  streak 0:62% 1:34% 2:2% 3:0% 4+:2%  win by streak 0-0:94%(31) 1-2:50%(18) 4-99:100%(1)
+   M4: n 65 win 80%  rounds 6.6 contested 0.62  streak 0:66% 1:22% 2:8% 3:3% 4+:2%  win by streak 0-0:93%(43) 1-2:58%(19) 3-3:50%(2) 4-99:0%(1)
+   M5: n 64 win 84%  rounds 6.7 contested 0.92  streak 0:58% 1:27% 2:5% 3:6% 4+:5%  win by streak 0-0:97%(37) 1-2:80%(20) 3-3:50%(4) 4-99:0%(3)
+   M6: n 61 win 75%  rounds 6.4 contested 0.80  streak 0:59% 1:26% 2:5% 3:8% 4+:2%  win by streak 0-0:89%(36) 1-2:68%(19) 3-3:20%(5) 4-99:0%(1)
+   M7: n 57 win 65%  rounds 6.7 contested 0.96  streak 0:58% 1:19% 2:12% 3:7% 4+:4%  win by streak 0-0:91%(33) 1-2:39%(18) 3-3:0%(4) 4-99:0%(2)
+   M8: n 51 win 59%  rounds 7.1 contested 1.39  streak 0:39% 1:33% 2:14% 3:4% 4+:10%  win by streak 0-0:80%(20) 1-2:50%(24) 3-3:50%(2) 4-99:20%(5)
+   M9: n 47 win 51%  rounds 7.4 contested 1.60  streak 0:34% 1:40% 2:11% 3:6% 4+:9%  win by streak 0-0:94%(16) 1-2:38%(24) 3-3:0%(3) 4-99:0%(4)
+== g0
+  M1-3  wipes  31 mission won  55%  run won 0 (0%)  reached M10 6%  | lost: men 4.0 rank 1.5 ups 1.4 hp 8.3 | new: men 4.0 rank 1.0 ups 0.0 hp 7.6
+  M4-6  wipes  54 mission won  52%  run won 0 (0%)  reached M10 6%  | lost: men 4.6 rank 2.3 ups 2.4 hp 8.9 | new: men 5.0 rank 1.8 ups 0.0 hp 7.6
+  M7-9  wipes  85 mission won  34%  run won 2 (2%)  reached M10 20%  | lost: men 4.6 rank 3.4 ups 4.0 hp 9.1 | new: men 5.6 rank 2.5 ups 0.0 hp 7.5
+  M10   wipes   8 mission won   0%  run won 0 (0%)  reached M10 100%  | lost: men 4.2 rank 3.5 ups 3.7 hp 9.0 | new: men 6.0 rank 2.5 ups 0.0 hp 7.8
+  M4-9  wipes 139 mission won  41%  run won 2 (1%)  reached M10 14%  | lost: men 4.6 rank 3.0 ups 3.4 hp 9.0 | new: men 5.4 rank 2.2 ups 0.0 hp 7.6
+  all   wipes 178 mission won  42%  run won 2 (1%)  reached M10 17%  | lost: men 4.5 rank 2.8 ups 3.1 hp 8.9 | new: men 5.2 rank 2.1 ups 0.0 hp 7.6
+== g-1 n 300 wins 34.0%  relief called 217 (72%), won its mission 90 (41%), run won 19 (9%); runs without it win 100% of 83
+   mission: called/its mission won/run won | first-try win% there
+   M1 7/5/2 |100%  M2 13/9/4 |99%  M3 25/11/1 |99%  M4 14/12/1 |100%  M5 10/10/0 |98%  M6 13/5/0 |97%  M7 40/13/0 |92%  M8 31/6/1 |92%  M9 39/10/1 |89%  M10 25/9/9 |85%
+   lost squad: rank 3.0 ups 3.5 hp 9.1 men 4.7 
+   relief:     rank 2.2 ups 0.1 hp 7.7 men 5.2
+    {'kept': 0, 'kept>0': 0, 'bled': 283, 'bled>0': 82, 'bench': 98, 'bench>0': 79, 'hurt': 59, 'hurt>0': 52}
+   obj {'Steal': [29, 10], 'Hack': [21, 10], 'Rescue': [37, 17], 'Sabotage': [14, 7], 'Decapitate': [36, 14], 'Eliminate': [17, 6], 'Defend': [63, 26]}
+== hold g-1
+   all: n 477 win 76%  rounds 6.7 contested 0.87  streak 0:59% 1:26% 2:7% 3:4% 4+:4%  win by streak 0-0:93%(280) 1-2:61%(159) 3-3:22%(18) 4-99:10%(20)
+   M3: n 53 win 68%  rounds 6.9 contested 0.85  streak 0:62% 1:21% 2:8% 3:6% 4+:4%  win by streak 0-0:88%(33) 1-2:40%(15) 3-3:33%(3) 4-99:0%(2)
+   M4: n 73 win 93%  rounds 6.4 contested 0.60  streak 0:66% 1:26% 2:4% 3:1% 4+:3%  win by streak 0-0:98%(48) 1-2:86%(22) 3-3:100%(1) 4-99:50%(2)
+   M5: n 77 win 96%  rounds 5.9 contested 0.29  streak 0:75% 1:22% 2:3% 3:0% 4+:0%  win by streak 0-0:100%(58) 1-2:84%(19)
+   M6: n 75 win 84%  rounds 6.6 contested 0.72  streak 0:59% 1:32% 2:7% 3:1% 4+:1%  win by streak 0-0:95%(44) 1-2:72%(29) 3-3:0%(1) 4-99:0%(1)
+   M7: n 77 win 68%  rounds 6.9 contested 1.04  streak 0:60% 1:21% 2:9% 3:4% 4+:6%  win by streak 0-0:87%(46) 1-2:52%(23) 3-3:0%(3) 4-99:0%(5)
+   M8: n 62 win 65%  rounds 6.8 contested 1.19  streak 0:42% 1:34% 2:11% 3:8% 4+:5%  win by streak 0-0:92%(26) 1-2:50%(28) 3-3:20%(5) 4-99:33%(3)
+   M9: n 60 win 50%  rounds 7.3 contested 1.57  streak 0:42% 1:30% 2:8% 3:8% 4+:12%  win by streak 0-0:80%(25) 1-2:39%(23) 3-3:20%(5) 4-99:0%(7)
+== g-1
+  M1-3  wipes  45 mission won  56%  run won 7 (16%)  reached M10 22%  | lost: men 4.0 rank 1.2 ups 1.1 hp 8.3 | new: men 4.0 rank 0.6 ups 0.0 hp 7.6
+  M4-6  wipes  37 mission won  73%  run won 1 (3%)  reached M10 8%  | lost: men 4.7 rank 2.4 ups 2.5 hp 8.6 | new: men 5.0 rank 1.9 ups 0.0 hp 7.6
+  M7-9  wipes 110 mission won  26%  run won 2 (2%)  reached M10 13%  | lost: men 5.0 rank 3.6 ups 4.5 hp 9.6 | new: men 5.6 rank 2.6 ups 0.0 hp 7.6
+  M10   wipes  15 mission won   7%  run won 1 (7%)  reached M10 100%  | lost: men 4.0 rank 3.1 ups 3.0 hp 8.0 | new: men 6.0 rank 2.2 ups 0.0 hp 7.8
+  M4-9  wipes 147 mission won  38%  run won 3 (2%)  reached M10 12%  | lost: men 4.9 rank 3.3 ups 4.0 hp 9.4 | new: men 5.5 rank 2.4 ups 0.0 hp 7.6
+  all   wipes 207 mission won  40%  run won 11 (5%)  reached M10 20%  | lost: men 4.6 rank 2.9 ups 3.4 hp 9.1 | new: men 5.2 rank 2.1 ups 0.0 hp 7.6

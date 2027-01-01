@@ -8,8 +8,8 @@ namespace Sightline;
 // nothing its ranks give: the fork, the second ability and the perks were dealt, and waited for a barracks that lies behind the
 // very mission the squad was sent to win. From mission 7 on it won that mission one time in five.
 // Now a recruit who comes in the middle of a mission's second try has two thirds of the best soldier's XP and has made those
-// choices. No gear, no scars and bonds: still about half the upgrades of the squad that was lost.
-// Measured in docs/measurements/relief85. SIGHTLINE_RELIEF=0 restores the squad that had half the XP and no upgrade.
+// choices. No gear, no scars and bonds: less than half the upgrades of the squad that was lost, and a mission it loses more often than not.
+// From mission 4 to 9, n 600 and 600 paired campaigns: 28 -> 40% at heat 4, 30 -> 46% on RECRUIT. Measured in docs/measurements/relief85. SIGHTLINE_RELIEF=0 restores the squad that had half the XP and no upgrade.
 public partial class Game
 {
     public static bool Relief = true;
