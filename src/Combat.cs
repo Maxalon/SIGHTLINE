@@ -611,10 +611,10 @@ public static class Combat
         => mover != null && (mover.HasPerk(Perk.Sprinter)
             || (mover.HasPerk(Perk.Skirmisher) && mover.FiredThisTurn));
 
-    /// W10 FIELD DRILLS boon: how many DRAGs (and, separately, VAULTs) this soldier may take per
+    /// W10 FIELD DRILLS boon: how many VAULTs this soldier may take per
     /// turn. Base 1 (the shipped once-per-turn FIELD CRAFT rule); the boon doubles it for the
-    /// player's squad. Game's CanDrag/CanVault gates compare the per-turn counters (Unit.DragsThisTurn
-    /// / VaultsThisTurn) against this — the single source of truth, so COMBATTEST can pin the rule
+    /// player's squad. Game's CanVault gate compares the per-turn counter (Unit.VaultsThisTurn)
+    /// against this — the single source of truth, so COMBATTEST can pin the rule
     /// without duplicating the Game-side gate logic (the MOMENTUM/IgnoresOverwatch pattern).
     public static int FieldCraftLimit(Unit u)
         => 1 + Upgrades.Sum(u, Stat.FieldCraft);

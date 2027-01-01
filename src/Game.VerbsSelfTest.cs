@@ -6,17 +6,16 @@ namespace Sightline;
 
 public partial class Game
 {
-    /// Tests of a cut verb run it with its restore flags set.
+    /// The test of the cut VAULT runs it with its restore flag set.
     sealed class OldVerbsScope : IDisposable
     {
-        readonly (bool c, bool t, bool m) _was = (Carry, Traverse, VerbMerge);
-        public OldVerbsScope() => Carry = Traverse = VerbMerge = false;
-        public void Dispose() => (Carry, Traverse, VerbMerge) = _was;
+        readonly bool _was = Traverse;
+        public OldVerbsScope() => Traverse = false;
+        public void Dispose() => Traverse = _was;
     }
     static IDisposable OldVerbs() => new OldVerbsScope();
 
-    /// SIGHTLINE_VERBTEST — the merged verbs do what the bar says. Each part goes red with its own flag:
-    /// THROWCOST (A), CARRY (B), TRAVERSE (C), VERBMERGE (D, E, F, G).
+    /// SIGHTLINE_VERBTEST — the merged verbs do what the bar says. TRAVERSE=0 makes part C red.
     public static string VerbSelfTest()
     {
         var fails = new List<string>();
@@ -170,7 +169,6 @@ public partial class Game
         bool curve = BoardCurve, vis = Vision.Enabled; var board = (Cfg.GridW, Cfg.GridH);
         try
         {
-            if (!VerbCut("beacon") || !VerbCut("extract")) fails.Add("the verbs are not cut");
             foreach (bool big in new[] { false, true })
                 foreach (var obj in Enum.GetValues<Objective>())
                 {

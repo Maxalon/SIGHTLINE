@@ -189,7 +189,7 @@ public partial class Game
         gm.Phase = Phase.PlayerTurn; gm.Selected = me; gm._anims.Clear();
         void Put(Unit u, int x, int y, int h) { (u.X, u.Y) = (x, y); gm.Grid.Height[x, y] = h; u.SyncPos(); }
         Put(me, 6, 5, 1); Put(foe, 7, 5, 0);
-        Is(gm.GrappleTargetOk(me, foe) == VerbMerge, "a shove at somebody a step below is refused");
+        Is(gm.GrappleTargetOk(me, foe), "a shove at somebody a step below is refused");
         Put(foe, 8, 5, 0); Is(!gm.GrappleTargetOk(me, foe), "a grapple pulled somebody up");
         Put(me, 6, 5, 0); Put(foe, 8, 5, 1); Is(gm.GrappleTargetOk(me, foe), "a grapple does not pull down one level");
         Put(foe, 8, 5, 2); Is(!gm.GrappleTargetOk(me, foe), "a grapple reached two levels up");

@@ -1584,17 +1584,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("verb2",     "SECOND ABILITY", "7"),
         ("capstone",  "CAPSTONE",   "8"),
         ("hack",      "USE: HACK / PLANT / GRAB", "H"),
-        ("stabilize", Game.Carry ? "TEND" : "STABILIZE", "E"),
+        ("stabilize", "TEND", "E"),
         ("board",     "BOARD",      "J"),
         ("callevac",  "CALL EVAC",  "Z"),
-        // cut; a restore flag brings each back (Game.VerbCut)
-        ("shove",     "SHOVE",      "8"),
-        ("drag",      "DRAG",       "7"),
+        // cut; its restore flag brings it back (Game.VerbCut)
         ("vault",     "VAULT",      "9"),
-        ("focusow",   "FOCUS",      "F"),
-        ("brace",     "BRACE",      "B"),
-        ("beacon",    "BEACON",     "G"),
-        ("extract",   "EXTRACT",    "X"),
     };
     public static (string Id, string Label, string Key)[] VerbTable => Array.FindAll(AllVerbs, v => !Game.VerbCut(v.Id));
 
@@ -1824,20 +1818,14 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 x += w + gapX;
             }
             // STABILIZE shows, dark, from the moment somebody is down: that there is an answer is news.
-            if (Game.Carry)
-                Offer(true, u?.Carrying != null || g.Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null), "stabilize", u?.Carrying != null ? "SET DOWN" : "TEND", "SET DOWN", "E", Pal.Good,
-                    interactive && (g.CanSetDown(u) || g.TendTarget(u) != null));
-            else Offer(true, g.Players.Any(p => p.Alive && p.Downed), "stabilize", "STABILIZE", null, "E", Pal.Good, interactive && g.CanStabilize(u));
+            Offer(true, u?.Carrying != null || g.Players.Any(p => p.Alive && p.Downed && p.CarriedBy == null), "stabilize", u?.Carrying != null ? "SET DOWN" : "TEND", "SET DOWN", "E", Pal.Good,
+                interactive && (g.CanSetDown(u) || g.TendTarget(u) != null));
             Offer(g.HasHackAction, interactive && (g.CanHack(u) || g.WorkAtHand), "hack", g.RelayStage || g.RelayLit ? "CUT" : g.HasSabotage ? "PLANT" : g.HasLoot ? g.LootVerbLabel(u) : "HACK", "PLANT", "H", Pal.VipGold, interactive && g.CanHack(u));
             int leaves = g.ExtractionLive ? g.LeftIfCalled.Count() : 0;      // whom the call leaves to die
             Offer(g.ExtractionLive, interactive && g.CanBoard(u), "board", "BOARD", null, "J", Pal.Good);
             Offer(g.ExtractionLive, interactive && g.CanCallEvac, "callevac", leaves > 0 ? g.CallArmed ? $"SURE? {leaves} DIE{(leaves == 1 ? "S" : "")}" : $"CALL EVAC, {leaves} DIE{(leaves == 1 ? "S" : "")}" : "CALL EVAC", "CALL EVAC, 9 DIE", "Z", leaves > 0 ? Pal.Foe : Pal.Good);
             // what a restore flag brings back
-            void Old(string id, string label, string key, bool now) => Offer(!Game.VerbCut(id), interactive && now, id, label, null, key, Pal.Friend);
-            Old("extract", "EXTRACT", "X", g.HasExtractAction && g.CanExtract(u));
-            Old("beacon", "BEACON", "G", g.HasBeaconAction && !g.BeaconPlanted && g.CanBeacon(u));
-            Old("focusow", "FOCUS", "F", watch); Old("brace", "BRACE", "B", watch);
-            Old("shove", "SHOVE", "8", g.CanShove(u)); Old("drag", "DRAG", "7", g.CanDrag(u)); Old("vault", "VAULT", "9", g.CanVault(u));
+            Offer(!Game.VerbCut("vault"), interactive && g.CanVault(u), "vault", "VAULT", null, "9", Pal.Friend);
             // The way out of the staged onboarding bar is always there while the staging is.
             Offer(g.VerbStagingActive || g.OnboardingActive && g.ShowAllVerbs, true, "showall", g.ShowAllVerbs ? "ALL VERBS" : "SHOW ALL", "ALL VERBS", "V", Pal.PanelBd);
         }
@@ -2106,30 +2094,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawCircleV(new Vector2(cx, cy), r2, c);
                 break;
             }
-            case "focusow":
-            {
-                // The kill lane: a narrow wedge opening from the eye
-                var o = new Vector2(cx - 7f, cy); Vector2 e0 = new(cx + 6f, cy - 6f), e1 = new(cx + 6f, cy + 6f);
-                Raylib.DrawLineEx(o, e0, 1.8f, c); Raylib.DrawLineEx(o, e1, 1.8f, c);
-                Raylib.DrawLineEx(new Vector2(cx + 1f, cy), new Vector2(cx + 6f, cy), 1.8f, c);
-                break;
-            }
-            case "brace":
-            {
-                // Interrupt glyph: two facing brackets clamping a centre bar (a "hold/stagger" cue).
-                float hw = 6f, hh = 6f;
-                // left bracket [
-                Raylib.DrawLineEx(new Vector2(cx - hw, cy - hh), new Vector2(cx - hw, cy + hh), 1.8f, c);
-                Raylib.DrawLineEx(new Vector2(cx - hw, cy - hh), new Vector2(cx - hw + 3f, cy - hh), 1.6f, c);
-                Raylib.DrawLineEx(new Vector2(cx - hw, cy + hh), new Vector2(cx - hw + 3f, cy + hh), 1.6f, c);
-                // right bracket ]
-                Raylib.DrawLineEx(new Vector2(cx + hw, cy - hh), new Vector2(cx + hw, cy + hh), 1.8f, c);
-                Raylib.DrawLineEx(new Vector2(cx + hw, cy - hh), new Vector2(cx + hw - 3f, cy - hh), 1.6f, c);
-                Raylib.DrawLineEx(new Vector2(cx + hw, cy + hh), new Vector2(cx + hw - 3f, cy + hh), 1.6f, c);
-                // centre bar being clamped
-                Raylib.DrawLineEx(new Vector2(cx - 2.5f, cy), new Vector2(cx + 2.5f, cy), 2.2f, c);
-                break;
-            }
             case "breach":       // a wall with a hole blown in it
                 L(-7, -6, -2, -6); L(3, -6, 7, -6); L(-7, 6, -3, 6); L(2, 6, 7, 6); L(-7, -6, -7, 6); L(7, -6, 7, 6);
                 L(-3, 0, 3, 0); L(0, -3, 0, 3); L(-2, -2, 2, 2); L(-2, 2, 2, -2);
@@ -2255,28 +2219,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 break;
             }
             case "board":
-            case "extract":
             {
-                // Up-arrow lifting into a landing-zone bracket (haul aboard; B1 BOARD shares it)
+                // Up-arrow lifting into a landing-zone bracket
                 Raylib.DrawLineEx(new Vector2(cx, cy + 6f), new Vector2(cx, cy - 5f), 1.8f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 5f), new Vector2(cx - 3.5f, cy - 1f), 1.8f, c);
                 Raylib.DrawLineEx(new Vector2(cx, cy - 5f), new Vector2(cx + 3.5f, cy - 1f), 1.8f, c);
                 // LZ bracket under the arrow
                 Raylib.DrawLineEx(new Vector2(cx - 6f, cy + 6f), new Vector2(cx + 6f, cy + 6f), 1.6f, c);
-                break;
-            }
-            case "beacon":
-            {
-                // A beacon mast with two broadcast arcs (a forward extraction signal being raised).
-                Raylib.DrawLineEx(new Vector2(cx, cy + 6f), new Vector2(cx, cy - 3f), 1.8f, c);   // the mast
-                Raylib.DrawCircleV(new Vector2(cx, cy - 4f), 1.6f, c);                            // the emitter
-                Raylib.DrawLineEx(new Vector2(cx - 6f, cy + 6f), new Vector2(cx + 6f, cy + 6f), 1.6f, c); // base
-                // two rising signal arcs off the emitter (left + right)
-                foreach (int s in new[] { -1, 1 })
-                {
-                    Raylib.DrawLineEx(new Vector2(cx + s * 2f, cy - 6f), new Vector2(cx + s * 4f, cy - 8f), 1.3f, c);
-                    Raylib.DrawLineEx(new Vector2(cx + s * 4f, cy - 3f), new Vector2(cx + s * 6f, cy - 5f), 1.3f, c);
-                }
                 break;
             }
             case "ability":
@@ -2304,29 +2253,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Raylib.DrawLineEx(new Vector2(cx - w2 + 1f, cy - h2 + 3f), new Vector2(cx - w2 + 1f, cy - h2), 1.5f, c);
                 Raylib.DrawLineEx(new Vector2(cx + w2 - 1f, cy - h2 + 3f), new Vector2(cx + w2 - 1f, cy - h2), 1.5f, c);
                 Raylib.DrawLineEx(new Vector2(cx - w2 + 1f, cy - h2), new Vector2(cx + w2 - 1f, cy - h2), 1.5f, c);
-                break;
-            }
-            case "shove":
-            {
-                // A vertical "hand/plate" bar shoving a box to the right (forced movement).
-                Raylib.DrawLineEx(new Vector2(cx - 6f, cy - 6f), new Vector2(cx - 6f, cy + 6f), 2f, c);   // the pushing plate
-                var box = new Rectangle(cx - 3f, cy - 4f, 5f, 8f);                                        // the shoved block
-                Raylib.DrawRectangleLinesEx(box, 1.3f, c);
-                // motion arrow off the box's right edge
-                Raylib.DrawLineEx(new Vector2(cx + 3f, cy), new Vector2(cx + 8f, cy), 1.7f, c);
-                Raylib.DrawLineEx(new Vector2(cx + 5f, cy - 3f), new Vector2(cx + 8f, cy), 1.7f, c);
-                Raylib.DrawLineEx(new Vector2(cx + 5f, cy + 3f), new Vector2(cx + 8f, cy), 1.7f, c);
-                break;
-            }
-            case "drag":
-            {
-                // A box being pulled toward a hook on the left (arrow points back toward the dragger).
-                var box = new Rectangle(cx + 1f, cy - 4f, 7f, 8f);                                          // the ally being pulled
-                Raylib.DrawRectangleLinesEx(box, 1.3f, c);
-                // a tug line + leftward arrow toward the dragger
-                Raylib.DrawLineEx(new Vector2(cx + 1f, cy), new Vector2(cx - 8f, cy), 1.7f, c);
-                Raylib.DrawLineEx(new Vector2(cx - 8f, cy), new Vector2(cx - 5f, cy - 3f), 1.7f, c);
-                Raylib.DrawLineEx(new Vector2(cx - 8f, cy), new Vector2(cx - 5f, cy + 3f), 1.7f, c);
                 break;
             }
             case "stabilize":
@@ -2483,20 +2409,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "grenade" or "item" when Pocketed(g, id) is var k && k != ItemKind.None && k != ItemKind.Frag:
                 return Unit.ItemDescOf(k) + ". " + (Game.IsAttack(k) ? "1 action; it is this turn's attack." : "1 action.") + " One use a mission, more with a rig.";
             case "grenade" or "item" when id == "grenade" || Pocketed(g, id) == ItemKind.Frag: return $"Throw a frag: always hits, a 3x3 blast on both teams; it breaks low cover and sets off barrels. As loud as a shot: patrols near it come to look, and a hidden squad is seen. One a mission. "
-                + (Game.ThrowIsAction ? "1 action; it is this turn's attack, so shoot OR throw - then move." : "Ends the turn.");
-            case "shove": return "Shove an adjacent enemy 1 tile back (breaks its overwatch + exposes it). Blocked = collision damage. 1 action, won't end your turn, once/turn.";
-            case "stabilize" when Game.Carry:
+                + "1 action; it is this turn's attack, so shoot OR throw - then move.";
+            case "stabilize":
                 return g?.Selected?.Carrying != null
                     ? "Set them down on the marked tile beside you. Free. They stay stable. BOARD takes you both out."
                     : "Pick up a DOWNED squadmate beside you. The bleeding stops and nothing can hurt them while you carry them - but you move at half speed and cannot attack. 1 action. [E] again sets them down.";
-            case "stabilize": return "Stop an adjacent DOWNED soldier's bleed-out - the timer freezes and they hold on (still down: drag them, or win the field and they recover). A corpsman's PATCH gets them back up. 1 action, won't end your turn.";
-            case "drag": return "Pull an adjacent ally 1 tile toward you (saves wounded, carries the downed, speeds the march to evac). 1 action, won't end your turn, once/turn.";
             case "vault": return "Leap an adjacent cover tile to the open floor beyond it - cross an impassable screen to flank or escape. 1 action, won't end your turn, once/turn.";
-            case "overwatch": return Game.VerbMerge
-                ? $"Fire at the first foe that moves in this soldier's own sight and range, on their turn, unless the chance is under {Combat.ReactFloor}%. Works while concealed; the shot gives the squad away. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn."
-                : "Watch: fire a reaction shot at the first foe that moves in sight.";
-            case "focusow": return "Braced kill-lane: reaction fire only inside a 90-degree cone toward the aimed tile, but at +aim. Blind outside the cone.";
-            case "brace": return "Brace a DISRUPTING reaction: on a hit it STAGGERS the mover (denies its action this turn) for reduced damage. Deny the enemy's alpha instead of going for the kill.";
+            case "overwatch": return $"Fire at the first foe that moves in this soldier's own sight and range, on their turn, unless the chance is under {Combat.ReactFloor}%. Works while concealed; the shot gives the squad away. Press again to watch all round, or click a tile to watch only that way at +{Combat.FocusOwAim} aim. Ends the turn.";
             case "hunker" when g?.Selected is { IsVip: true } && Game.LeashSafe && !g.CaptiveLocked: return "Keep down: harder to hit, no crits, and they wait here until the squad has moved on.";
             case "hunker": return "Hunker down for extra cover defense; you can't be crit. Ends their turn, so press it twice.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
@@ -2506,11 +2425,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.ChargesAsked} set).{g.ChargeHint} Costs 1 action."
                 : g.HasLoot ? (g.Selected == g.Carrier ? "Hand the drive to a soldier beside you." : "Pick up the drive. A carrier who goes down drops it.") + " Costs 1 action."
                 : $"Work the terminal from beside it ({g.HackProgress}/{Game.HackRequired} done, one a turn for the whole squad). Costs 1 action.";
-            case "beacon": return g == null ? "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn."
-                : g.Objective == Objective.Escort
-                ? "Deploy a forward evac beacon for the VIP: opens a 3x3 extraction zone right here (in addition to the far corner). ESCORT: needs the FAR THIRD of the map and a COLD LZ (no living enemy within 3 tiles - dormant counts). One per mission. Costs 1 action, won't end your turn."
-                : "Deploy a forward evac beacon on your tile: opens a 3x3 extraction zone right here (in addition to the far corner). One per mission. Costs 1 action, won't end your turn.";
-            case "extract": return "Haul an adjacent ally / asset aboard - pulls them into the extraction zone. Costs 1 action.";
             case "board" when g != null && g.BoardStrands(g.Selected):
                 return g.Objective == Objective.Steal
                     ? "The last soldier on the ground can't board while the drive is still out there. Grab it first."

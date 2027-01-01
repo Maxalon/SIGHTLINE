@@ -432,13 +432,10 @@ public static class Program
         // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
         Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOONEVERY"), out int boonEvery) && boonEvery > 0) Run.BoonEvery = boonEvery;
-        // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_THROWCOST") == "0") Game.ThrowIsAction = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_CARRY") == "0") Game.Carry = false;
+        // The rookie bar, a lever for each rule (src/Game.Verbs.cs).
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_REACTFLOOR"), out int reactFloor)) Combat.ReactFloor = reactFloor;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BENCHBONDS") == "1") Run.BenchBonds = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TRAVERSE") == "0") Game.Traverse = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_VERBMERGE") == "0") Game.VerbMerge = false;
         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
         if (Upgrades.SetIdle(Environment.GetEnvironmentVariable("SIGHTLINE_UPIDLE")) is { } idErr) RefuseBatch($"SIGHTLINE_UPIDLE: {idErr}");     // the same, but they still count for their line
         if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
@@ -1139,8 +1136,7 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
-        // SIGHTLINE_BEACONTEST=1 : UNDERTOW W6 — Evac forward-beacon (walkable 3x3 union + fallback corner
-        // + graceful non-floor/Escort refusal + all-on-beacon win + 1/mission) and the Escort VIP leash
+        // SIGHTLINE_BEACONTEST=1 : the Escort VIP leash
         // (converges toward the nearest soldier, never off-board/occupied/onto-soldier, holds when adjacent).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BEACONTEST") == "1")
         {
@@ -2131,7 +2127,7 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
-        // SIGHTLINE_SHOVETEST=1 : SHOVE forced-movement verb (slide+break-overwatch / collision / gating).
+        // SIGHTLINE_SHOVETEST=1 : forced movement under GRAPPLE (slide+break-overwatch / collision).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOVETEST") == "1")
         {
             Raylib.InitWindow(64, 64, "shovetest");   // Unit.SyncPos + ShoveAnim use tile->px math
@@ -2261,7 +2257,7 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
-        // SIGHTLINE_FIELDTEST=1 : FIELD CRAFT verbs (DRAG pulls an ally one tile / VAULT crosses a cover tile / gating).
+        // SIGHTLINE_FIELDTEST=1 : VAULT, the verb behind TRAVERSE=0 (crosses a cover tile / gating).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FIELDTEST") == "1")
         {
             Raylib.InitWindow(64, 64, "fieldtest");   // Unit.SyncPos + Move/Shove anims use tile->px math
@@ -2478,7 +2474,6 @@ public static class Program
         // SIGHTLINE_LASTPOD=1, by hand only: everybody is dead but one pod at the top, to try THE LAST ONES COME LOOKING (docs/TOWER.md section 13).
         if (tryOut && Environment.GetEnvironmentVariable("SIGHTLINE_LASTPOD") == "1") game.StageLastPod();
         // screenshot-only hooks for verifying the camera + pause overlay
-        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_BEACON") == "1") game.DebugBeacon();
         // SETTINGS EVERYWHERE: the card now has a home on the INTRO and in the BARRACKS, so this
         // composes with SIGHTLINE_INTRO=1 / SIGHTLINE_SHOP=1 to photograph the card opened there
         // (SIGHTLINE_SETTINGS=1 is the same switch under the name a reader will grep for).
@@ -2556,7 +2551,6 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_CARDS") == "1") game.DebugDeployCards();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_CAMPAIGN") == "1") game.DebugCampaignMap();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ITEM") == "1") game.DebugItem();
-        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOVE") == "1") game.DebugShove();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_MARK") == "1") game.DebugMark();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMSHOT") is { Length: > 0 } armShot && Game.VerbRow(armShot.Split(':')[0])?.Up is null or UpId.None) game.DebugArm(armShot);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_VERB2") == "1") game.DebugVerbs();

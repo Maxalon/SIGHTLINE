@@ -478,9 +478,7 @@ public class Unit
         AbilityKind.Suppress => "Pin the nearest foe: -30 aim + overwatch it",
         AbilityKind.Heal     => $"Mends a squadmate {(Upgrades.Sum(this, Stat.PatchReach) is > 0 and var more ? $"within {1 + more} tiles" : "beside you")}, +{PatchHeal + Upgrades.Sum(this, Stat.PatchHeal)} HP: again for the worst hurt, or click one. Gets a DOWNED one back up",
         AbilityKind.Mark     => "Designate a foe: whole squad gets +aim/+crit vs it this round. Breaks concealment and wakes its group",
-        AbilityKind.Grapple  => Game.VerbMerge
-            ? "Haul a foe 2 tiles off one tile toward you, or shove one beside you a tile back. Breaks its overwatch and hunker; if it cannot move it takes a slam"
-            : "Yank a nearby foe 1 tile toward you, out of its cover",
+        AbilityKind.Grapple  => "Haul a foe 2 tiles off one tile toward you, or shove one beside you a tile back. Breaks its overwatch and hunker; if it cannot move it takes a slam",
         AbilityKind.Slipstream => "Silent reposition: a 1-action move that draws no overwatch (PATHFINDER: free)",
         AbilityKind.Pin      => "Suppressing fire: pin a foe + its neighbours - they take -aim and can't dash next turn",
         _ => "",
@@ -584,13 +582,13 @@ public class Unit
     // FIELD CRAFT (W1): two universal positioning verbs, each Combat.FieldCraftLimit(u) times per
     // soldier per turn (reset in BeginTurn; base limit 1, the FIELD DRILLS boon raises it to 2 —
     // W10 converted these from once-per-turn bools to per-turn COUNTERS because a flag skip cannot
-    // express "twice"). DRAG pulls an adjacent ally one tile toward the dragger; VAULT leaps the
+    // express "twice"). (DragsThisTurn is the cut DRAG's: unused, kept because a mission save holds it.) VAULT leaps the
     // soldier over an adjacent cover tile to the floor on its far side. Per-turn state, never persisted.
     public int DragsThisTurn;
     public int VaultsThisTurn;
-    // FUL-6 FIELD DRILLS rework: the boon's effect is now "a DRAG or VAULT drills the soldier
-    // forward — +1 tile of movement for the rest of that turn". Granted at the IssueDrag/
-    // IssueVault sites (once per soldier per turn), read in MoveBudget as +2 half-steps.
+    // FUL-6 FIELD DRILLS rework: the boon's effect is now "a VAULT drills the soldier
+    // forward — +1 tile of movement for the rest of that turn". Granted at the
+    // IssueVault site (once per soldier per turn), read in MoveBudget as +2 half-steps.
     // Per-turn combat state, reset in BeginTurn, never persisted (ToUnitDto whitelist).
     public bool DrilledThisTurn;
     // W10 BIPOD: has this unit entered ANY tile this turn (walk/dash/vault/drag/shove/grapple all
@@ -890,7 +888,7 @@ public static class PerkDef
     // already-saved soldier that owns one still loads and reads correctly.
     // (Derived: the talent rows that are not Retired, in table order. The draw order depends on it.)
     public static readonly Perk[] All = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(
-        System.Linq.Enumerable.Where(Upgrades.All, u => u.Kind == UpKind.Talent && !u.Retired && (Game.VerbMerge || u.Id != UpId.Brace)), u => (Perk)((int)u.Id - UpIds.PerkBase)));
+        System.Linq.Enumerable.Where(Upgrades.All, u => u.Kind == UpKind.Talent && !u.Retired), u => (Perk)((int)u.Id - UpIds.PerkBase)));
 
     /// P26: is this perk still OFFERED, i.e. can a soldier ever acquire it? DERIVED from All rather
     /// than written down a second time — the retired crit cluster (Deadeye / Opportunist /

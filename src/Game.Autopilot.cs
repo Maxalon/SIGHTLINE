@@ -171,27 +171,7 @@ public partial class Game
         }
 
         // ── FUL-7 LAST LIGHT: the rescue outranks every other verb (objective-agnostic) ──
-        // A soldier standing beside a downed squadmate acts on it NOW: a corpsman with the kit
-        // ready REVIVES (the Heal executor's Downed arm — a downed Hp-0 ally is always the
-        // most-wounded eligible target); anyone else STABILIZEs once (Stabilized gates repeats).
-        // EVAC guard (AutoShouldStabilize): with no live corpsman in the squad, freezing the
-        // timer of a body far from the zone would freeze Evac's all-in-zone win too — the bot
-        // has no drag-chain carry in v1 (accepted, recorded bot-vs-player gap) — so it lets the
-        // timer run instead: cold, but bounded and honest.
-        if (Carry) { if (BotTend(u)) return; }
-        else if (u.ActionsLeft > 0 && !u.IsVip)
-        {
-            var downAdj = Players.FirstOrDefault(p => p.Alive && p.Downed && p != u
-                                && Grid.Near(u.X, u.Y, p.X, p.Y, 1));
-            if (downAdj != null)
-            {
-                if (u.Ability == AbilityKind.Heal && CanAbility(u)
-                    && MostWoundedAdjacentAlly(u) is Unit mw && mw.Downed)
-                { DoAbility(); return; }                                   // REVIVE (PATCH)
-                if (!downAdj.Stabilized && AutoShouldStabilize(downAdj))
-                { DoStabilize(); return; }                                 // freeze the timer
-            }
-        }
+        if (BotTend(u)) return;
 
         // ── FUL-5: the corpsman's PATCH is OBJECTIVE-AGNOSTIC ──────────────────────────
         // Every objective routine returns before SmartCombatStep for most soldiers, so the heal
@@ -280,35 +260,7 @@ public partial class Game
         if (Objective == Objective.Rescue && CaptiveLocked && Vip != null
             && !Grid.Near(u.X, u.Y, Vip.X, Vip.Y, 1))
             return TryMoveTowardTile(u, Vip.X, Vip.Y);
-        // EVAC (concealed): drop the forward beacon at a mid-field staging point WHILE STILL HIDDEN —
-        // DoBeacon is silent (it doesn't break concealment), so the squad opens a near extraction zone and
-        // converges there covertly instead of marching all the way to the far corner. This is what actually
-        // cuts the empty-walk turns (the open-with-a-covert-approach path is the common one). Fallback corner
-        // stays, so it never soft-locks. After it's planted, everyone beelines to the nearest evac tile (the
-        // beacon), so the concealed staging point is already the win position when stealth breaks.
-        // APEX W8 — ESCORT gets the same covert plant on its STRICTER far-third staging line (CanBeacon
-        // additionally enforces the cold-LZ gate, which counts DORMANT pods — a concealed squad can't
-        // stage a leash-win beside a sleeping pod).
-        if (CanBeacon(u) && DistToEvac(u.X, u.Y) > 2
-            && u.WX >= (Objective == Objective.Evac ? Grid.W / 2 : Grid.W * 2 / 3))
-        { DoBeacon(); return true; }
-        // APEX W8 (Escort, still hidden): the strict cold-LZ gate means a plant beside the pod-dense
-        // lanes never opens — so CREEP TO A COLD POCKET of the far third and plant there, instead of
-        // marching the whole board to the corner. Falls through to the corner race when fully warm.
-        // W4 (SIGNAL): freed-state RESCUE creeps the same way (HasBeaconAction only admits Rescue
-        // once the captive is freed, so the caged phase still rushes the cage above).
-        if ((Objective == Objective.Escort || Objective == Objective.Rescue)
-            && HasBeaconAction && !BeaconPlanted && !u.IsVip)
-        {
-            var spot = EscortBeaconSpot(u);
-            if (spot != null && TryMoveTowardTile(u, spot.Value.x, spot.Value.y)) return true;
-        }
-        // APEX W8: the haul-aboard pull is SILENT (no shot — concealment holds), so an in-zone soldier
-        // extracts the leashed VIP / a straggler even mid-stealth. Without this the concealed race had
-        // no extract verb at all: a traced m5 escort parked the VIP BESIDE a soldier-walled zone for
-        // three turns because every zone-front tile was occupied and nobody could pull it through.
-        if (EvacZone.Contains((u.X, u.Y)) && CanExtract(u)) { DoExtract(); return true; }
-        // Evac/Escort soldiers: move toward the NEAREST extraction tile (beacon once planted, else corner).
+        // Evac/Escort soldiers: move toward the NEAREST extraction tile.
         var ahead = EvacZone.Where(t => !IsOccupiedByOther(t.x, t.y, u))
                             .OrderBy(t => Util.TileDist(u.X, u.Y, t.x, t.y)).FirstOrDefault();
         if (ahead == default) ahead = EvacZone.OrderBy(t => Util.TileDist(u.X, u.Y, t.x, t.y)).FirstOrDefault();
@@ -716,23 +668,14 @@ public partial class Game
 
     bool SmartEvac(Unit u)
     {
-        // FORWARD BEACON: the win no longer requires marching to the far corner — a soldier can drop a
-        // beacon ONCE and extract the squad there. Plant it as soon as the point man has pushed past the
-        // half-way line (a forward, defensible spot), which collapses the long empty walk. CanBeacon
-        // already gates it (Evac-only, once/mission, on walkable floor not already an evac tile), and the
-        // fixed corner remains as the fallback, so this can never soft-lock the mission.
-        if (CanBeacon(u) && u.WX >= Grid.W / 2 && DistToEvac(u.X, u.Y) > 2)
-        { DoBeacon(); return true; }
         // EXTRACTION IS A RACE: the longer the squad lingers the more pods wake and grind it
         // down (smart positioning that adds turns LOSES Evac). So beeline to the zone FIRST;
         // only fight when genuinely blocked. Exception: take a kill ONLY when it doesn't cost
         // tempo — a near-certain finisher of a foe that already threatens the lane.
         if (EvacZone.Contains((u.X, u.Y)))
         {
-            // arrived: haul any adjacent straggler aboard (lift-out — cuts the drag), then hold it.
-            if (CanExtract(u)) { DoExtract(); return true; }
+            // arrived: hold it.
             if (MakeRoom(u)) return true;
-            if (TrySmartDrag(u)) return true;   // pull a lagging ally one step closer to the zone
             if (TakeBestShot(u)) return true;
             if (u.Ammo == 0 && u.ActionsLeft > 0) { DoReload(); return true; }
             if (HoldOverwatch(u)) return true;
@@ -753,7 +696,6 @@ public partial class Game
                 .OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).FirstOrDefault();
             if (blocker != null) { IssueGrenade(blocker.X, blocker.Y); return true; }
         }
-        if (TrySmartDrag(u)) return true;   // can't advance: at least pull a straggler forward
         if (u.Ammo == 0) { DoReload(); return true; }
         DoHunker(); return true;
     }
@@ -772,72 +714,6 @@ public partial class Game
         int best = int.MaxValue;
         foreach (var t in EvacZone) best = Math.Min(best, Util.ChebyDist(x, y, t.x, t.y));
         return best;
-    }
-
-    /// APEX W8 — nearest COLD far-third staging tile for the Escort forward beacon: walkable floor at
-    /// x >= W*2/3, not already an evac tile (or beside one — don't waste the one-per-mission plant),
-    /// unoccupied, and no LIVING non-routed enemy within Chebyshev 3 (exactly CanBeacon's cold-LZ
-    /// gate). The escort bot ROUTES its point man here instead of beelining the far corner — the
-    /// strict gate means a plant near the pod-dense lanes never opens, so the outplay is finding the
-    /// quiet pocket. Null when the whole far third is warm (caller falls back to the corner march).
-    (int x, int y)? EscortBeaconSpot(Unit u)
-    {
-        (int x, int y)? best = null; int bestD = int.MaxValue;
-        for (int x = Grid.W * 2 / 3; x < Grid.W; x++)
-            for (int y = 0; y < Grid.H; y++)
-            {
-                if (!Grid.IsFloor(x, y) || EvacZone.Contains((x, y)) || DistToEvac(x, y) <= 2) continue;
-                if (IsOccupiedByOther(x, y, u)) continue;
-                if (Enemies.Any(e => e.Alive && e.Routed == 0 && Util.ChebyDist(x, y, e.X, e.Y) <= 3)) continue;
-                int d = Util.ChebyDist(u.X, u.Y, x, y);
-                if (d < bestD) { bestD = d; best = (x, y); }
-            }
-        return best;
-    }
-
-    /// FIELD CRAFT autopilot (W1, bounded): on the march-to-the-corner objectives, if `u` is within
-    /// drag reach of a friendly that lags BEHIND it (farther from evac) and DRAGging that ally pulls it
-    /// one step CLOSER to evac, do it. The once-per-turn DraggedThisTurn flag bounds it to a single pull,
-    /// so it
-    /// can never loop; callers still fall through to their normal logic, so it's never the sole stalling
-    /// action. Returns true iff a drag was issued.
-    bool TrySmartDrag(Unit u)
-    {
-        if (!CanDrag(u)) return false;
-        int myDist = DistToEvac(u.X, u.Y);
-        Unit best = null; int bestGain = 0;
-        foreach (var a in Players)
-        {
-            if (!DragTargetOk(u, a)) continue;
-            int allyDist = DistToEvac(a.X, a.Y);
-            if (allyDist <= myDist) continue;                 // only pull a straggler that's BEHIND us
-            var land = Grid.Beside(a.X, a.Y, Util.Dir(a.X, u.X), Math.Sign(u.Y - a.Y));
-            int landDist = DistToEvac(land.x, land.y);
-            int gain = allyDist - landDist;                   // how much closer the pull lands the ally
-            if (gain > bestGain) { bestGain = gain; best = a; }
-        }
-        if (best != null) { IssueDrag(best); return true; }
-        return false;
-    }
-
-    /// FIELD CRAFT autopilot (W1, bounded): in combat, if a badly-wounded ally (≤⅓ HP) sits within
-    /// drag reach and pulling it toward `u` lands it on a LESS-exposed tile (or at least no worse),
-    /// drag it out of the line of fire. Once/turn via DraggedThisTurn; falls through otherwise.
-    bool TryRescueDrag(Unit u)
-    {
-        if (!CanDrag(u)) return false;
-        Unit best = null; float bestDrop = 0.01f;          // require a real exposure reduction
-        foreach (var a in Players)
-        {
-            if (a == u || a.IsVip) continue;               // the VIP is handled by the escort brain
-            if (a.Hp * 3 > a.MaxHp) continue;              // only genuinely-wounded allies (≤ 1/3 HP)
-            if (!DragTargetOk(u, a)) continue;
-            var (lx, ly) = Grid.Beside(a.X, a.Y, Util.Dir(a.X, u.X), Math.Sign(u.Y - a.Y));
-            float drop = TileExposure(a, a.X, a.Y) - TileExposure(a, lx, ly);   // positive = safer landing
-            if (drop > bestDrop) { bestDrop = drop; best = a; }
-        }
-        if (best != null) { IssueDrag(best); return true; }
-        return false;
     }
 
     bool SmartHack(Unit u)
@@ -895,29 +771,10 @@ public partial class Game
             }
             DoHunker(); return true;
         }
-        // escorts: a soldier who has reached the zone hauls the asset (VIP) aboard the instant
-        // it's adjacent — the lift-out that ends the escort the moment the VIP is beside the zone.
-        if (EvacZone.Contains((u.X, u.Y)) && CanExtract(u)) { DoExtract(); return true; }
-        // APEX W8 — FORWARD BEACON (Escort): once the point man has pushed into the far third with a
-        // cold LZ (CanBeacon's Escort gate does the real vetting), open the extraction zone HERE — the
-        // leashed VIP then converges on the beacon instead of dragging the squad across the whole board
-        // to the far corner (the flagged ~14-turn Escort drag). Mirrors SmartEvac's plant verb;
-        // DistToEvac > 2 keeps the one-per-mission plant from being wasted beside the existing zone.
-        if (CanBeacon(u) && u.WX >= Grid.W * 2 / 3 && DistToEvac(u.X, u.Y) > 2
-            && Vip != null && Vip.Alive) { DoBeacon(); return true; }
         bool inZone = EvacZone.Contains((u.X, u.Y));
         if (inZone && MakeRoom(u)) return true;
         // Take a FREE finisher on a threat first (a strong shot doesn't cost the advance materially).
         if (HasStrongShot(u) && TakeBestShot(u)) return true;
-        // APEX W8 (Escort, engaged): route the advance to a COLD far-third pocket and plant there —
-        // the strict cold-LZ gate never opens beside the pod lanes, so the point man aims for the
-        // quiet flank instead of the far corner. Cover-aware move; falls through to the corner march
-        // (below) when the whole far third is warm, so this can never stall the advance.
-        if (HasBeaconAction && !BeaconPlanted && Vip != null && Vip.Alive && !inZone)
-        {
-            var spot = EscortBeaconSpot(u);
-            if (spot != null && SmartMoveToward(u, spot.Value.x, spot.Value.y)) return true;
-        }
         if (!inZone)
         {
             // APEX W8 anti-livelock (paired with the vacate valve below): while the leashed VIP is
@@ -932,11 +789,6 @@ public partial class Game
                 if (u.Ammo == 0 && u.ActionsLeft > 0) { DoReload(); return true; }
                 DoHunker(); return true;
             }
-            // FUL-5: pull a straggler along the route (DRAG toward the evac anchor) — SmartEvac
-            // has had this pull since W1; the escort march never did, so its slow tail (the LMG,
-            // the wounded, the leashed VIP itself at Cheby 2) dragged the leash pace. 1 action,
-            // capped per turn by DragsThisTurn, never ends the turn — the advance continues.
-            if (TrySmartDrag(u)) return true;
             // ADVANCE to the zone the SAFE (cover-aware) way, not a naked beeline — SmartMoveToward hugs
             // cover / avoids exposure while still closing on the nearest evac tile (and falls back to a plain
             // step so progress is guaranteed). Racing the squad naked into the far corner (which sits in the
@@ -972,9 +824,6 @@ public partial class Game
         }
         // IN the zone, VIP not yet extractable: HOLD the zone (shoot what's in reach, watch, hunker) so the
         // squad stays CONSOLIDATED for the leashed VIP to arrive — do NOT wander off hunting the last foes.
-        // FUL-5: first, reel in a Cheby-2 straggler/VIP (drag lands it adjacent -> the extract
-        // pull or the leash finishes the job next pass) — the zone-hold turn was otherwise idle.
-        if (TrySmartDrag(u)) return true;
         if (TakeBestShot(u)) return true;
         if (u.Ammo == 0) { DoReload(); return true; }
         // FUL-5 R7: probe the brace/focus reads first (HoldOverwatch) — a charger pushing the
@@ -1128,12 +977,8 @@ public partial class Game
         //      vs a rushed 2nd shot. Ducks to cover ONLY when clearly better (never skips a finisher).
         //      SLOPPY (W2): ~10% forget to duck after firing — the soldier stays EXPOSED BY FIRE
         //      through the enemy turn (the classic post-shot positional error).
-        //      FUL-5: NOT when a brace-worthy charger is inbound — cover doesn't stop a committed
-        //      charger (it closes to point-blank and flanks past it), the stagger does. Skipping
-        //      the duck lets the cascade fall through: 2nd shot if decent (step 2), else BRACE
-        //      (5a) — the shoot-then-brace turn the R2 reading showed greedy could never reach.
         if (u.FiredThisTurn && !u.MovedAfterFire && u.ActionsLeft > 0 && !Slip(10)
-            && !RusherBraceWorthy(u) && SmartRetreatAfterShot(u)) return;
+            && SmartRetreatAfterShot(u)) return;
 
         // 2a — FUL-5 grenade-first: a 2+ CLUSTER of covered foes beats the gun — the frag deals
         //      ~2x its damage, ignores the cover that is blunting our shots, AND strips it for
@@ -1158,13 +1003,6 @@ public partial class Game
         // 4 — grenade: catch a cluster, or flush a target our gun can't crack.
         if (CanThrowFrag(u) && SmartGrenade(u)) return;
 
-        // 4b — FIELD CRAFT (W1): if a badly-wounded ally is within drag reach, pull it one tile
-        //      toward us (out of the open / back toward the squad). Bounded once/turn (DraggedThisTurn),
-        //      a free repositioning support act; falls through if no good pull exists. (Rarely satisfiable
-        //      under the greedy bot's spacing — soldiers cluster at Chebyshev-1, which is non-draggable —
-        //      so DRAG is primarily a player tool; this keeps the autopilot path covered when it does align.)
-        if (TryRescueDrag(u)) return;
-
         // 4c — FUL-5 move-to-PATCH: PrepAbility only heals ADJACENT allies, and the greedy bot's
         //      spread means the corpsman almost never happens to stand beside the hurt soldier —
         //      PATCH measured ~1 use per ~500 missions. Close the last step deliberately: with the
@@ -1172,14 +1010,7 @@ public partial class Game
         //      next pass (or next turn's step 1) lands the heal. A real move — never a stall.
         if (TryMoveToPatch(u)) return;
 
-        // 5a — FUL-5: BRACE vs an inbound charger, decided BEFORE the approach. Reaching this
-        //      step means no worthwhile shot exists from this tile (TakeBestShot declined), and
-        //      the R1 reading proved HoldOverwatch below is unreachable in open combat —
-        //      SmartApproach almost always issues a move first. Advancing INTO a committed
-        //      charger wastes that move (it is coming to us either way): hold the disrupting
-        //      reaction instead — a landed stagger denies the charger's post-move swing, and
-        //      next turn we shoot it point-blank. Sloppy mirrors the forgotten-reaction slip.
-        if (!Slip(15) && TryBraceRushers(u)) return;
+        Slip(15);     // this draw gated the cut BRACE; it stays so that a sloppy campaign keeps its stream
 
         // 5 — no shot available this turn: maneuver toward a covered firing position on the
         //     nearest foe (cover + flank − exposure). If we're already well-placed and a foe
@@ -1564,7 +1395,7 @@ public partial class Game
         {
             if (a == u || a.IsVip || a.MaxHp <= 0) continue;
             bool eligible = a.Downed
-                ? (corpsman || (!a.Stabilized && AutoShouldStabilize(a)))
+                ? (corpsman || !a.Stabilized)
                 : (corpsman && a.MaxHp - a.Hp >= 3);
             if (!eligible) continue;
             int d = Util.ChebyDist(u.X, u.Y, a.X, a.Y);
@@ -1589,18 +1420,6 @@ public partial class Game
         return true;
     }
 
-    /// FUL-7 — the bot's stabilize policy. Always yes EXCEPT the one freeze that can never
-    /// resolve: on EVAC, with no live corpsman in the squad (no revive possible) and the body
-    /// outside/away from the zone, a frozen timer blocks the all-in-zone win forever — the bot
-    /// has no drag-chain carry in v1. Let the timer run there (bounded; the honest bot gap).
-    /// Zone-adjacent bodies stay stabilizable: the in-zone EXTRACT pull can haul them aboard.
-    bool AutoShouldStabilize(Unit body)
-    {
-        if (Carry || Objective != Objective.Evac) return true;
-        if (Players.Any(p => p.Alive && !p.Downed && !p.IsVip && p.Ability == AbilityKind.Heal)) return true;
-        return DistToEvac(body.X, body.Y) <= 1;
-    }
-
     /// Grenade decision: lob at the cluster of enemies that catches the most foes (≥2),
     /// or flush a single well-covered/high-priority target our gun can't crack.
     /// Never catches an ally. Mirrors the enemy grenade AI's fairness (LoS-gated by CanGrenade
@@ -1622,7 +1441,7 @@ public partial class Game
             var odds = SmartOdds(u, u.X, u.Y, e);
             bool covered = odds.CoverLevel >= 1 || odds.HitChance < 45;
             float prio = PriorityWeight(e);
-            if (preShot && (hits < 2 || (!covered && !ThrowIsAction))) continue;   // before the gun: clusters only
+            if (preShot && hits < 2) continue;   // before the gun: clusters only
             if (hits > bestHits || (hits == bestHits && prio > bestPrio))
             { bestHits = hits; bx = e.X; by = e.Y; bestCovered = covered; bestPrio = prio; }
         }
@@ -1863,36 +1682,6 @@ public partial class Game
     /// Hold overwatch when it's the right call: the soldier has ammo + an action, isn't
     /// disoriented, and a live enemy is near enough to plausibly walk into the lane this
     /// enemy turn (so we don't waste overwatch staring at an empty board). Returns true if set.
-    /// FUL-5: the committed-charger archetypes (Ai.cs never breaks these off) — the pods brace
-    /// is FOR: they close to point-blank and swing, so a stagger denies a whole attack.
-    static bool IsRusherCls(string c)
-        => c == "BERSERKER" || c == "HOUND" || c == "STRIKER" || c == "BRUISER";
-
-    /// FUL-5 — the combat-brain brace probe (step 5a). True iff an ACTIVE committed charger is
-    /// close enough to reach this soldier on the coming enemy turn (Mobility + 2: one move plus
-    /// the point-blank swing) AND a lethal reaction couldn't remove it (too durable for one
-    /// reaction shot — BERSERKER 12 / BRUISER 9 vs player DmgMax 4-7 — or a 2+ pack where one
-    /// kill doesn't stop the charge). Then the stagger's action-denial beats both the approach
-    /// (walking into the charge) and the lethal watch (a chip that doesn't stop the swing).
-    /// FUL-5 — the condition HALF of the brace probe, callable as a pure test (the step-1b duck
-    /// veto needs it without issuing). See TryBraceRushers for the rationale.
-    bool RusherBraceWorthy(Unit u)
-    {
-        if (VerbMerge || u.Ammo <= 0 || u.ActionsLeft <= 0 || u.HasStatus(StatusKind.Disoriented)) return false;
-        var inbound = Enemies.Where(e => e.Alive && e.Active && IsRusherCls(e.Cls)
-            && Util.TileDist(u.X, u.Y, e.X, e.Y) <= e.Mobility + 2).ToList();
-        if (inbound.Count == 0) return false;
-        return inbound.Count >= 2 || inbound.Any(e => e.Hp > u.Weapon.DmgMax);
-    }
-
-    bool TryBraceRushers(Unit u)
-    {
-        if (!RusherBraceWorthy(u)) return false;
-        Selected = u;   // DoBrace acts on Selected (set defensively, TrySmartItem precedent)
-        DoBrace();
-        return true;
-    }
-
     bool HoldOverwatch(Unit u)
     {
         if (!CanWatch(u) || u.HasStatus(StatusKind.Disoriented)) return false;
@@ -1900,26 +1689,8 @@ public partial class Game
         var pushers = Enemies.Where(e => e.Alive && e.Active
             && Util.TileDist(u.X, u.Y, e.X, e.Y) <= e.Weapon.MaxRange + e.Mobility).ToList();
         if (pushers.Count == 0) return false;
-        // UNDERTOW W2 probe: BRACE is a LOSING-POSITION tool — denying a pusher's action buys a turn but
-        // forgoes damage, so ROUTINE bracing loses the attrition race (it inverts the policy gap). A good
-        // player braces only to PROTECT a threatened wounded soldier from a finishing blow it can't
-        // prevent by killing the shooter. Gate on exactly that: a durable pusher + a low-HP squadmate in
-        // its reach. Otherwise a normal lethal watch. This keeps brace a rare, genuinely-good pick and
-        // makes the flywheel exercise it in the comeback situations it's for.
         var pusher = pushers.OrderBy(e => Util.TileDist(u.X, u.Y, e.X, e.Y)).First();
-        bool cantKillOnReaction = pusher.Hp > u.Weapon.DmgMax;
-        bool woundedUnderThreat = Players.Any(p => p.Alive && !p.IsVip && p.MaxHp > 0 && p.Hp * 2 <= p.MaxHp
-            && pushers.Any(e => Util.TileDist(p.X, p.Y, e.X, e.Y) <= e.Weapon.MaxRange + e.Mobility));
-        // FUL-5 HANDS: + the RUSHER arm. A committed charger closing on the squad is brace's
-        // textbook case even with everyone healthy: the charger WILL reach us, a lethal watch
-        // can't remove it on the reaction (too durable, or there are two-plus of them), and a
-        // landed stagger denies its post-move attack outright — denial > a half-damage chip.
-        // The cascade already re-tries TakeBestShot every step, so reaching here means no
-        // worthwhile shot exists from this tile (the spec's "no >=60% kill shot" is structural).
-        var rushers = pushers.Where(e => IsRusherCls(e.Cls)).ToList();
-        bool rusherInbound = rushers.Count >= 2 || rushers.Any(e => e.Hp > u.Weapon.DmgMax);
-        if (!VerbMerge && ((cantKillOnReaction && woundedUnderThreat) || rusherInbound)) { DoBrace(); return true; }
-        // W2 FOCUS probe (mirrors the BRACE probe's shape): when EVERY credible pusher approaches
+        // W2 FOCUS probe: when EVERY credible pusher approaches
         // down ONE lane — all inside a single 90-degree cone centred on the nearest pusher — the
         // focused watch strictly dominates the wide one (+Combat.FocusOwAim on the reaction, and
         // no other lane exists to leave blind). Multi-lane threats keep the wide watch: a cone
@@ -2036,14 +1807,12 @@ public partial class Game
                     && Util.TileDist(p.X, p.Y, e.X, e.Y) <= AlertRange + 1))) { BreakConcealment(); return; }
         }
 
-        if (Carry && BotTend(u)) return;
+        if (BotTend(u)) return;
 
         // EVAC objective: get everyone to the extraction zone
         if (Objective == Objective.Steal && SmartSteal(u)) return;   // B4
         if (Objective == Objective.Evac || EvacOpen)   // B2: an opened task evac routes the same way
         {
-            // drop the forward beacon once the point man is past mid-field (cuts the march to the corner)
-            if (CanBeacon(u) && u.WX >= Grid.W / 2 && DistToEvac(u.X, u.Y) > 2) { DoBeacon(); return; }
             if (!EvacZone.Contains((u.X, u.Y)))
             {
                 var cand = EvacZone.Where(t => !IsOccupiedByOther(t.x, t.y, u))
@@ -2104,14 +1873,9 @@ public partial class Game
                 // VIP no longer self-walks to the corner (which would fight the leash). Just tuck in.
                 DoHunker(); return;
             }
-            // APEX W8: drop the forward beacon once a screener has pushed into the far third with a
-            // cold LZ (CanBeacon's Escort gate) — the leashed VIP then extracts here, not the far corner.
-            if (CanBeacon(u) && u.WX >= Grid.W * 2 / 3 && DistToEvac(u.X, u.Y) > 2) { DoBeacon(); return; }
             var st = FirstTargetFor(u);
             if (st != null && u.Ammo > 0) { IssueShoot(st); return; }
             if (u.Ammo == 0) { DoReload(); return; }
-            // reached the zone + adjacent to the leashed VIP? haul it aboard (the escort-ending pull).
-            if (EvacZone.Contains((u.X, u.Y)) && CanExtract(u)) { DoExtract(); return; }
             // otherwise advance to the evac zone so the squad drags the leashed VIP along and can extract it.
             var ez = EvacZone.Where(t => !IsOccupiedByOther(t.x, t.y, u))
                              .OrderBy(t => Util.TileDist(u.X, u.Y, t.x, t.y)).FirstOrDefault();

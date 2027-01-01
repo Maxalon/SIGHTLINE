@@ -1697,7 +1697,7 @@ public partial class Run
 
     /// SHOCK DOCTRINE lifts BRACE's damage cut, so it is offered once somebody braces.
     static bool BoonLive(Boon b, List<Unit> squad) =>
-        Upgrades.Offered(UpIds.Of(b)) && (!Game.VerbMerge || b != Boon.ShockDoctrine || (squad != null && squad.Any(u => u.HasUp(UpId.Brace))));
+        Upgrades.Offered(UpIds.Of(b)) && (b != Boon.ShockDoctrine || (squad != null && squad.Any(u => u.HasUp(UpId.Brace))));
 
     /// Adopt a boon from the current offer (no-op if not on offer or already owned).
     public void ChooseBoon(Boon b)
@@ -2213,7 +2213,7 @@ public partial class Run
         // Heavy weapons: durability + reaction-fire control to anchor the line + double-tap.
         "GUNNER"       => new[] { Perk.Tank, Perk.Bulwark, Perk.Hardened, Perk.Reflexes,
                                   Perk.Guardian, Perk.LockOn, Perk.CoolHeaded, Perk.Gunslinger,
-                                  Perk.Vantage, UpIds.LeadStorm }.Concat(Game.VerbMerge ? new[] { UpIds.Brace } : Array.Empty<Perk>()).ToArray(),
+                                  Perk.Vantage, UpIds.LeadStorm, UpIds.Brace },
         // Skirmishers: speed + first-contact alpha + closing aim + shoot-then-slip.
         "RANGER"       => new[] { Perk.Sprinter, Perk.GiantSlayer, Perk.CloseQuarters,
                                   Perk.LockOn, Perk.Adrenal, Perk.Skirmisher,

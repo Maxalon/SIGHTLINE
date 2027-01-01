@@ -357,7 +357,7 @@ public partial class Game
                 float vv = float.NegativeInfinity; (int k, int x, int y, Unit t) va = default;
                 void Weigh(float v, int k, int x, int y, Unit t) { v -= baseV; if (v > vv) { vv = v; va = (k, x, y, t); } }
                 SearchVerbs(u, squad, tiles, duck, Weigh);
-                if (ThrowIsAction) SearchThrows(u, tiles, duck, Weigh);
+                SearchThrows(u, tiles, duck, Weigh);
                 PriceClassVerbs(u, squad, tiles, duck, Weigh);
                 if (vv > ownV)
                 {
@@ -379,10 +379,10 @@ public partial class Game
             case 2:
                 if (!VerbSearch && PrepAbilityFor(bu, act.t)) return true;
                 if (!CanTarget(bu, act.t) || bu.ActionsLeft <= 0) return false;
-                if (!(VerbSearch && ThrowIsAction) && CanThrowFrag(bu) && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true;
+                if (!VerbSearch && CanThrowFrag(bu) && !HasStrongShot(bu) && SmartGrenade(bu, preShot: true)) return true;
                 IssueShoot(act.t); return true;
             case 3:
-                if (!SearchWatch(bu) && !TryBraceRushers(bu) && !HoldOverwatch(bu)) DoOverwatch();
+                if (!SearchWatch(bu) && !HoldOverwatch(bu)) DoOverwatch();
                 if (bu.ActionsLeft > 0) DoHunker();
                 return true;
             case 5: DoReload(); return true;
