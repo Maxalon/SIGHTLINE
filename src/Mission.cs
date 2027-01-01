@@ -73,13 +73,6 @@ public static partial class Mission
         => (evac == null || evac.Count == 0) && !terminal.HasValue
            && (sabotage == null || sabotage.Count == 0);
 
-    /// A DECAPITATE on a big board never drops the squad in the middle. One in three did: the target's place was then some eleven tiles from the landing instead of twenty, one in four
-    /// of those missions was over in its first turn and two in three by the second. The squad comes in at the board's edge instead, and has the way to go. Not in the finale, whose boss
-    /// cannot be hurt before its relays are cut. SIGHTLINE_TARGETFAR=0: as before.
-    public static bool TargetFar = true;
-    /// ... and its place is taken up this many tiles from the landing, if the building or its yard reaches so far. 0: as near as any guard.
-    public static int TargetOff = 20;
-
     /// The deployment shape for this mission. PURE — no RNG draw, no state read beyond the two
     /// arguments and the static mix/pin. `canEnvelop` comes from EnvelopLegal.
     public static int DeployFor(int deckSeed, int missionNum, bool canEnvelop)
@@ -511,8 +504,7 @@ public static partial class Mission
         // (DeckSeed, missionNum): zero RNG draws, so the shared stream is untouched.
         // the finale's relays are charge sites, but the mission is still a hunt: same shape, same bodies
         bool relays = PendingRooms != null && PendingObjective == Objective.Decapitate;
-        bool away = TargetFar && PendingObjective == Objective.Decapitate && missionNum < Run.MaxMissions && PendingRooms is { Count: > 0 };
-        int shape = DeployFor(DeckSeed, missionNum, !away && EnvelopLegal(evac, terminal, relays ? null : sabotage));
+        int shape = DeployFor(DeckSeed, missionNum, EnvelopLegal(evac, terminal, relays ? null : sabotage));
         if (PendingRooms is { Count: > 0 } tall && tall[0].Tower) shape = 0;       // the squad comes up the street, always
         AppliedDeploy = shape;
         // P26: the ARENA owns where the squad STANDS when it declared a 'P' table; the deployment

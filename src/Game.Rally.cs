@@ -31,7 +31,7 @@ public partial class Game
 
     readonly List<(Unit who, int x, int y)> _called = new();       // what the call said, until it is heard
 
-    List<Unit> Sleepers => Enemies.Where(e => e.Alive && !e.Active && e.PodId >= 0 && !HoldsTheExit(e) && !KeepsPost(e)).ToList();
+    List<Unit> Sleepers => Enemies.Where(e => e.Alive && !e.Active && e.PodId >= 0 && !HoldsTheExit(e)).ToList();
 
     /// Where the squad is known to have been, if the others are to be told now; empty when they are not. `turn`: whose noise still counts.
     List<(Unit who, int x, int y)> CallSays(int turn)
@@ -59,17 +59,15 @@ public partial class Game
     }
     bool _rallied;
     /// The top bar's word for the turn between the call and the coming: a banner is gone before the turn is planned. Not how many nor from where: nobody knows.
-    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WhoStays is { } but ? $"ALL SLEEPERS BUT THE {but} SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true) : null;
-    /// Who sleeps and is not called.
-    string WhoStays => WayOutHeld ? "EVAC GUARD" : TargetPosted && !Hvt.Active ? TargetAlone ? "TARGET" : "TARGET'S GROUP" : null;
+    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WayOutHeld ? "ALL SLEEPERS BUT THE EVAC GUARD SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true) : null;
     /// As the squad's turn begins: that they come, not from where, nor how many.
     void SayRally()
     {
         if (RallyWarns && _called.Count == 0) { _called.AddRange(CallSays(_turnCount - 1)); _rallied = _called.Count > 0; }
         if (!_rallied) { TeleCall(false); return; }
-        bool more = RallyWarns && Objective == Objective.Defend, held = WhoStays != null;     // waves come too: these are not all. Nor are they where a group waits at the EVAC
-        _rallied = false; TeleCall(true); ShowBanner(held ? $"ALL SLEEPERS BUT THE {WhoStays} ARE COMING" : "THE SLEEPERS ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = (RallyWarns ? "they go where you were, as this turn ends" : "they were told where you were") + (more ? ", and any wave comes besides" : "") + (CallAll ? "" : ". Some may stay behind");
-        Stats.Log(_turnCount, (int)Team.Enemy, held ? $"All sleepers but the {(WayOutHeld ? "EVAC guard" : "target's group")} are coming" : "The sleepers are coming");
+        bool more = RallyWarns && Objective == Objective.Defend, held = WayOutHeld;     // waves come too: these are not all. Nor are they where a group waits at the EVAC
+        _rallied = false; TeleCall(true); ShowBanner(held ? "ALL SLEEPERS BUT THE EVAC GUARD ARE COMING" : "THE SLEEPERS ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = (RallyWarns ? "they go where you were, as this turn ends" : "they were told where you were") + (more ? ", and any wave comes besides" : "") + (CallAll ? "" : ". Some may stay behind");
+        Stats.Log(_turnCount, (int)Team.Enemy, held ? "All sleepers but the EVAC guard are coming" : "The sleepers are coming");
         BannerMax = BannerTimer = 4f;       // two lines to read, once a mission
     }
 }

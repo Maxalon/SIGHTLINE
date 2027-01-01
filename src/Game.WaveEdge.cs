@@ -10,7 +10,7 @@ namespace Sightline;
 // SIGHTLINE_WAVEEDGE=0: all from the east.
 public partial class Game
 {
-    public static bool WaveEdge = true, WaveSeen = true;
+    public static bool WaveEdge = true;
     const int WaveClear = 6;
 
     /// The edge the wave of this turn lands on: 0 east, 2 north, 3 south (the numbers of SpawnReinforcements).
@@ -18,11 +18,11 @@ public partial class Game
     string EdgesSay => WaveRim(5) is > 0 and var r ? $"east and the {RimName(r).ToLowerInvariant()} edge in turn," : "east edge";
     static string RimName(int rim) => rim switch { 1 => "WEST", 2 => "NORTH", 3 => "SOUTH", _ => "EAST" };
     bool OnRim(int rim, int x, int y) => rim switch { 1 => x == 0, 2 => y == 0, 3 => y == Grid.H - 1, _ => x == Grid.W - 1 };
-    /// Where along the edge they set foot: away from the squad, in an order the dice have settled.
+    /// Where along the edge they set foot: away from the squad, where somebody looks if there is such a place (a wave nobody sees has no shot either), in an order the dice have settled.
     List<int> ClearOfSquad(List<int> lane, int rim)
     {
         int Off(int t) => Players.Where(p => p.Alive && !p.IsVip).Select(p => rim is 2 or 3 ? Util.ChebyDist(p.X, p.Y, t, rim == 2 ? 0 : Grid.H - 1) : 99).DefaultIfEmpty(99).Min();
-        bool Seen(int t) => WaveSeen && (rim == 2 ? SquadSeesTile(t, 1) : SquadSeesTile(t, Grid.H - 2));
+        bool Seen(int t) => SquadSeesTile(t, rim == 2 ? 1 : Grid.H - 2);
         return lane.OrderByDescending(t => Math.Min(WaveClear, Off(t))).ThenBy(t => Seen(t) ? 0 : 1).ToList();
     }
 }

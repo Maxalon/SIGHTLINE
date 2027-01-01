@@ -310,7 +310,6 @@ public static partial class Ai
         for (int x = 0; x < g.Grid.AW; x++)
             for (int y = 0; y < g.Grid.H; y++)
                 if (cost[x, y] > 0) reach.Add((x, y, cost[x, y]));
-        if (e.Routed <= 0 && g.KeepsPost(e)) reach.RemoveAll(t => t.c > 0 && !g.InPost(e, t.x, t.y));     // the target of a DECAPITATE and its guards keep to their post (src/Game.TargetPost.cs)
 
         // a class that keeps its distance walks in only while nobody is there to keep it from
         // the last one left in a tower: it does not run, and with nobody in sight it comes, whatever its class (src/Game.LastLook.cs)

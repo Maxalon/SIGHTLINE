@@ -823,7 +823,6 @@ public partial class Game
                                  finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
         if (SabRule) BriefLines[^1] = ChargesBrief;
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
-        if (TargetPosted) BriefLines[^1] += " " + TargetStaysSays;
         if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
@@ -2194,7 +2193,7 @@ public partial class Game
         if (Objective == Objective.Steal) SeatLoot();   // B4: the loot sits mid-board, reachable
         else { Carrier = null; LootAboard = false; }
         if (Objective == Objective.Decapitate) DesignateHvt();
-        TakeJobs(); PostTarget();
+        TakeJobs();
         SetHold();
         // CROSSFIRE (Wave 2): expose the full live roster to Combat.ComputeOdds so it can see an
         // attacker's squadmates (the converging-fire bonus) without threading the list through every
@@ -8197,7 +8196,7 @@ public partial class Game
         // sloppy-play floor (3.5 was too forgiving at 75%, full-aggression too punishing at 50%).
         if (curExp < 2.0f) return;
 
-        bool home = OnItsRoof(e), kept = e.Routed <= 0 && KeepsPost(e);
+        bool home = OnItsRoof(e);
         Func<int, int, bool> blocked = (x, y) => IsOccupiedByOther(x, y, e) || home && OffRoof(x) || AtLedge(x, y);
         var cost = Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
 
@@ -8206,7 +8205,7 @@ public partial class Game
             for (int y = 0; y < Grid.H; y++)
             {
                 int c = cost[x, y];
-                if (c <= 0 || c > e.MoveBudget || kept && !InPost(e, x, y)) continue;   // single-action steps only; the target of a DECAPITATE ducks where it stands guard
+                if (c <= 0 || c > e.MoveBudget) continue;   // single-action steps only
                 float score = (curExp - ExposureAt(x, y)) * 6f;   // duck: reduce exposure
                 if (score > bestScore) { bestScore = score; best = (x, y); found = true; }
             }

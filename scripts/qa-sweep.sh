@@ -186,7 +186,6 @@ echo -n "ARRIVALTEST: "; verdict "$(SIGHTLINE_ARRIVALTEST=1 run | grep -oE "ARRI
 echo -n "RETURNTEST: "; verdict "$(SIGHTLINE_RETURNTEST=1 run | grep -oE "RETURNTEST: (PASS|FAIL)" | head -1)"
 echo -n "CALLCOMESTEST: "; verdict "$(SIGHTLINE_CALLCOMESTEST=1 run | grep -oE "CALLCOMESTEST: (PASS|FAIL)" | head -1)"
 echo -n "WAYHELDTEST: "; verdict "$(SIGHTLINE_WAYHELDTEST=1 run | grep -oE "WAYHELDTEST: (PASS|FAIL)" | head -1)"
-echo -n "TARGETPOSTTEST: "; verdict "$(SIGHTLINE_TARGETPOSTTEST=1 run | grep -oE "TARGETPOSTTEST: (PASS|FAIL)" | head -1)"
 echo -n "WAVEEDGETEST: "; verdict "$(SIGHTLINE_WAVEEDGETEST=1 run | grep -oE "WAVEEDGETEST: (PASS|FAIL)" | head -1)"
 echo -n "SABSHOCKTEST: "; verdict "$(SIGHTLINE_SABSHOCKTEST=1 run | grep -oE "SABSHOCKTEST: (PASS|FAIL)" | head -1)"
 echo -n "WAYTOWERTEST: "; verdict "$(SIGHTLINE_WAYTOWERTEST=1 run | grep -oE "WAYTOWERTEST: (PASS|FAIL)" | head -1)"

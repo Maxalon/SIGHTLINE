@@ -133,11 +133,6 @@ public static partial class Mission
                 : tower != null && j < jobs.Count ? Posts(g, tower[job.Site], units.Count, given, FarFrom, job.Site == 0 ? GuardStandoff : 0, Answers.Reach(units[0].Answer))
                 : job.Role == PodRole.Guard ? Shared(g, sites[job.Site], ref units, pod == hvtPod, occupied, given, FarFrom, off)
                                                   : Camp(g, sites, job, j, units.Count, occupied, exit, FarFrom, Math.Min(4, Answers.Reach(units[0].Answer)));
-            if (tower == null && !finale && TargetFar && TargetOff > off && pod == hvtPod && job.Role == PodRole.Guard)
-            {
-                var back = pods[pod].OrderByDescending(e => e == HvtPick(enemies)).ToList(); var far = Shared(g, sites[job.Site], ref back, true, occupied, given, FarFrom, TargetOff);
-                if (far.Count >= back.Count) { seats = far; units = back; }
-            }
             if (seats.Count < units.Count) continue;                       // no room: it stays where it was dropped
             PodJobs[pod] = job;
             for (int i = 0; i < units.Count; i++)
