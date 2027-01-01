@@ -823,6 +823,7 @@ public partial class Game
                                  finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
         if (SabRule) BriefLines[^1] = ChargesBrief;
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
+        if (TargetPosted) BriefLines[^1] += " " + TargetStaysSays;
         if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
@@ -2193,7 +2194,7 @@ public partial class Game
         if (Objective == Objective.Steal) SeatLoot();   // B4: the loot sits mid-board, reachable
         else { Carrier = null; LootAboard = false; }
         if (Objective == Objective.Decapitate) DesignateHvt();
-        TakeJobs();
+        TakeJobs(); PostTarget();
         SetHold();
         // CROSSFIRE (Wave 2): expose the full live roster to Combat.ComputeOdds so it can see an
         // attacker's squadmates (the converging-fire bonus) without threading the list through every
@@ -6967,15 +6968,16 @@ public partial class Game
         // rim deterministically (no RNG draw — a plain per-mission wave counter). Every other
         // opening keeps the historical east edge byte-for-byte.
         bool rimRotate = Mission.EnvelopRimWaves && Mission.AppliedDeploy == Mission.DeployEnvelop;
-        int rim = rimRotate ? _waveIndex % 4 : 0;
+        int rim = rimRotate ? _waveIndex % 4 : label == "WAVE" ? WaveRim(_turnCount) : 0;
         _waveIndex++;
         // Along-rim scan order: reuse the shuffled row list on the E/W rims, and a shuffled
         // COLUMN list on the N/S rims (same draw kind, so nothing else about the wave changes).
         var lane = rim == 2 || rim == 3
             ? Enumerable.Range(0, Grid.W).OrderBy(_ => Util.RandF()).ToList()
             : rows;
+        if (rim > 1 && !rimRotate) lane = ClearOfSquad(lane, rim);
         var stairs = Atlas.Tall && MainSite is { Tower: true } ? new Queue<(int x, int y)>(TowerArrivals().OrderBy(_ => Util.RandF())) : null;
-        (int x, int y) sign = (Grid.W - 2, 0);
+        (int x, int y) sign = rim switch { 2 => (Grid.W / 2, 1), 3 => (Grid.W / 2, Grid.H - 2), _ => (Grid.W - 2, 0) };
         foreach (int t in lane)
         {
             if (added >= want || AliveEnemies().Count >= cap) break;
@@ -7231,8 +7233,8 @@ public partial class Game
     void MaybeWaveTelegraph()
     {
         if (!DefendWaveTurn(_turnCount)) return;
-        SayWhence(_turnCount, new[] { 0 }, (x, _) => x == Grid.W - 1);
-        ShowBanner("WAVE INBOUND - EAST EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
+        int rim = WaveRim(_turnCount); SayWhence(_turnCount, new[] { 0 }, (x, y) => OnRim(rim, x, y));
+        ShowBanner($"WAVE INBOUND - {RimName(rim)} EDGE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         BannerSub = WaveTakesPosition(_turnCount) ? "it lands when this turn ends, and takes positions" : LastHoldRound ? "it lands and acts before the last round counts" : "it lands when this turn ends, and acts at once";
     }
 
@@ -8195,7 +8197,7 @@ public partial class Game
         // sloppy-play floor (3.5 was too forgiving at 75%, full-aggression too punishing at 50%).
         if (curExp < 2.0f) return;
 
-        bool home = OnItsRoof(e);
+        bool home = OnItsRoof(e), kept = e.Routed <= 0 && KeepsPost(e);
         Func<int, int, bool> blocked = (x, y) => IsOccupiedByOther(x, y, e) || home && OffRoof(x) || AtLedge(x, y);
         var cost = Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
 
@@ -8204,7 +8206,7 @@ public partial class Game
             for (int y = 0; y < Grid.H; y++)
             {
                 int c = cost[x, y];
-                if (c <= 0 || c > e.MoveBudget) continue;   // single-action steps only
+                if (c <= 0 || c > e.MoveBudget || kept && !InPost(e, x, y)) continue;   // single-action steps only; the target of a DECAPITATE ducks where it stands guard
                 float score = (curExp - ExposureAt(x, y)) * 6f;   // duck: reduce exposure
                 if (score > bestScore) { bestScore = score; best = (x, y); found = true; }
             }

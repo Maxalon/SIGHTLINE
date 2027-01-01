@@ -2801,6 +2801,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
               d.Routed > 0                        ? (g.RoutLine(d), Pal.Suspect)
             : g.EnemyIsSearching(d)               ? ("SEARCHING — has lost sight of the squad", Pal.Suspect)
             : g.PodWavering(d)                    ? ("WAVERS — kill one of its group and the rest flee", Pal.Suspect)
+            : d.Alert == AlertLevel.Alert && g.KeepsPost(d) ? ("STAYS AT ITS POST — knows the squad is here", Pal.Foe)
             : d.Alert == AlertLevel.Alert         ? ("ALERT — knows the squad is here", Pal.Foe)
             : d.Alert == AlertLevel.Suspicious    ? ("SUSPICIOUS — moving to investigate", Pal.Suspect)
             : g.DormantDoing(d) != null           ? (g.DormantDoing(d), Pal.TxtDim)

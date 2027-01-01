@@ -40,7 +40,7 @@ public partial class Game
     /// Held once more and it is won.
     bool LastHoldRound => HoldLive && HeldRounds == HoldNeed - 1;
     // ── the next wave ──
-    string WaveRule => $"Waves come in from the east edge as turns {string.Join(", ", Enumerable.Range(1, HoldLive ? HoldWaveLast : DefendTurns).Where(DefendWaveTurn).Take(3))}{(HoldLive ? " and so on" : "")} end{(WaveTakesPosition(3) ? $". The first {(FirstWave == 1 ? "only takes" : FirstWave + " only take")} positions, the rest act" : ", and act")} at once.";
+    string WaveRule => $"Waves come in from the {EdgesSay} as turns {string.Join(", ", Enumerable.Range(1, HoldLive ? HoldWaveLast : DefendTurns).Where(DefendWaveTurn).Take(3))}{(HoldLive ? " and so on" : "")} end{(WaveTakesPosition(3) ? $". The first {(FirstWave == 1 ? "only takes" : FirstWave + " only take")} positions, the rest act" : ", and act")} at once.";
     /// The second line of the top bar on DEFEND, for as long as it is true: the banner of a wave is gone after a moment. Null on any other mission.
     public (string say, bool now)? WaveHud
     {
@@ -51,14 +51,14 @@ public partial class Game
             if (DefendWaveTurn(_turnCount)) return (LastHoldRound ? "LAST ROUND: THE WAVE STILL ACTS" : "WAVE LANDS AS THIS TURN ENDS", true);
             if (!HoldLive && _turnCount >= DefendTurns) return ("LAST ROUND: LIVE THROUGH THEIR TURN", true);
             if (LastHoldRound) return ("LAST ROUND: HOLD THROUGH THEIR TURN", true);
-            for (int t = _turnCount + 1; t <= _turnCount + 4; t++) if (DefendWaveTurn(t)) return ($"NEXT WAVE AS TURN {t} ENDS", false);
+            for (int t = _turnCount + 1; t <= _turnCount + 4; t++) if (DefendWaveTurn(t)) return ($"NEXT WAVE AS TURN {t} ENDS{(WaveEdge ? $", {RimName(WaveRim(t))} EDGE" : "")}", false);
             return ("NO MORE WAVES", false);
         }
     }
 
     /// DECAPITATE before anybody has seen the target: nothing is marked yet, it has to be found. In a tower the briefing names its floor.
     string HuntRule => !HasHvt || Hvt is not { Alive: true } || Vision.Shows(Hvt) ? null
-        : $"Find the target{HuntFloor}, then kill it. It is marked once a soldier sees it. Its bodyguards shield it: kill them first.";
+        : $"Find the target{HuntFloor}, then kill it. It is marked once a soldier sees it. Its bodyguards shield it: kill them first.{(TargetPosted ? " " + TargetStaysSays : "")}";
     string HuntFloor => !Atlas.Tall ? "" : Grid.FloorAt(Hvt.X) is var f && f == 0 ? " on the ground floor" : f == Atlas.Top ? " on the roof" : $" on floor {f}";
     /// The same for the top bar.
     public string HuntHud => "FIND THE TARGET" + (Atlas.Tall ? ": " + View3D.FloorName(Grid.FloorAt(Hvt.X)) : "");
