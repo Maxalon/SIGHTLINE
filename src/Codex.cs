@@ -540,10 +540,10 @@ public static class Codex
             Desc = $"Lethal damage drops a soldier for {Game.DownedTimerTurns} turns instead of killing them. TEND (any soldier beside them, 1 action) stops the clock and lifts them; a CORPSMAN's PATCH gets them back up; or carry them to extraction. Blasts and fire finish the job - and nobody survives going down twice in one mission." + (Wounds.DownStays ? " Whoever went down comes home wounded, whoever stood them up." : "") });
         e.Add(new CodexEntry { Title = "STAGGERED", Code = "BRACE",
             Desc = "Interrupted by a BRACE reaction: remaining actions this turn are denied and any held overwatch drops." });
-        e.Add(new CodexEntry { Title = "SUPPRESSED", Code = $"-{Combat.SuppressAim} AIM",
-            Desc = $"Pinned by weight of fire: -{Combat.SuppressAim} aim while the fire lasts." });
+        e.Add(new CodexEntry { Title = "LIKELY TARGET", Code = "FOCUS FIRE",
+            Desc = "Hostiles like to shoot at one soldier together: one who is hurt, out of cover or in the sights of several. LIKELY TARGET stands at the soldier whom those you see would pick from where they stand now. Cover, a wall between, or a patch, and they pick another. FOCUS FIRE in their turn: a second one aims at the same soldier." });
         e.Add(new CodexEntry { Title = "PINNED", Code = "NO DASH",
-            Desc = "Held by a gunner's suppressing fire: takes the SUPPRESSED aim penalty and cannot dash (single moves only) until it wears off." });
+            Desc = $"Held by a gunner's suppressing fire: -{Combat.SuppressAim} aim, and it cannot dash (single moves only) until it wears off." });
         e.Add(new CodexEntry { Title = "MARKED", Code = $"+{Combat.MarkAim} AIM",
             Desc = $"Painted by a sharpshooter: every squad member gains +{Combat.MarkAim} aim against this foe until the marker's next turn (a HEADHUNTER's mark adds +{Combat.HeadhunterMarkCrit} crit)." });
         e.Add(new CodexEntry { Title = "CONCEALED", Code = "HIDDEN",
@@ -727,7 +727,7 @@ public static class Codex
 
         // W11: the STATUS tab documents the out-of-enum battlefield states too.
         var statusRows = StatusEntries();
-        foreach (var want in new[] { "FLEES", "STAGGERED", "SUPPRESSED", "PINNED", "MARKED", "CONCEALED",
+        foreach (var want in new[] { "FLEES", "STAGGERED", "LIKELY TARGET", "PINNED", "MARKED", "CONCEALED",
                                      "LINKED ALERTS",     // FUL-6: the heard-the-guns telegraph row
                                      "DOWN (BLEEDING OUT)" })   // FUL-7: the bleed-out window + rescue kit
             if (!statusRows.Exists(r => r.Title == want && !string.IsNullOrWhiteSpace(r.Desc)))

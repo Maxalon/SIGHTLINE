@@ -94,10 +94,34 @@ public static partial class View3D
 
     static void TrackBeliefs(Game g)
     {
-        if (!Vision.Enabled || Vision.Tile != _beliefFor) { _belief.Clear(); _beliefFor = Vision.Tile; }
+        if (!Vision.Enabled || Vision.Tile != _beliefFor) { _belief.Clear(); _searchOff.Clear(); _searchers.Clear(); _beliefFor = Vision.Tile; }
         foreach (var e in g.Enemies)
             if (e.Alive && e.PodId >= 0 && Vision.Shows(e))
             { if (e.Active && g.PodExpects(e.PodId) is { } at) _belief[e.PodId] = at; else _belief.Remove(e.PodId); }
+        if (_searchOff.Count > 0) { var now = g.Suspicions().Where(s => !s.noise).Select(s => (s.who[0].PodId, (s.x, s.y))).ToList(); foreach (var (pod, at) in _searchOff.ToList()) if (!now.Contains((pod, at)) && (g.PodExpects(pod) != at || g.PodInContact(pod))) _searchOff.Remove(pod); }
+    }
+
+    /// The mark says they WILL come, so it goes once they had a turn for it and nobody came nearer, all of them in sight: one that only digs in, wavers or runs.
+    /// It is back as soon as they have another place in mind, or the same one anew.
+    static readonly Dictionary<int, (int x, int y)> _searchOff = new();
+    static readonly List<(int pod, int x, int y, List<(Unit who, int way)> from)> _searchers = new();
+    /// As the squad's turn ends: who would have to come, and how far they have to go.
+    public static void NoteSearch(Game g)
+    {
+        _searchers.Clear(); if (g.AutoPlay) return;
+        foreach (var (x, y, noise, who) in g.Suspicions().ToList())
+            if (!noise) { var way = g.Grid.CostMap(x, y, null, out _, 99999); _searchers.Add((who[0].PodId, x, y, who.ConvertAll(e => (e, way[e.X, e.Y])))); }
+    }
+    /// And as the next one begins.
+    public static void CheckSearch(Game g)
+    {
+        foreach (var (pod, x, y, from) in _searchers)
+        {
+            var way = g.Grid.CostMap(x, y, null, out _, 99999);
+            if (!from.Exists(f => f.who.Alive && (!Vision.Shows(f.who) || way[f.who.X, f.who.Y] is >= 0 and var left && (left < f.way || f.way < 0))))      // one who went out of sight may be on the way
+                _searchOff[pod] = (x, y); else _searchOff.Remove(pod);
+        }
+        _searchers.Clear();
     }
 
     struct Suspicion { public int X, Y; public string Label; public List<(int x, int y)> From; }
@@ -109,16 +133,17 @@ public static partial class View3D
         var l = new List<Suspicion>(); var shown = new HashSet<int>();
         foreach (var e in g.Enemies) if (e.Alive && Vision.Shows(e)) shown.Add(e.PodId);
         foreach (var (x, y, noise, who) in g.Suspicions())
-            l.Add(new Suspicion { X = x, Y = y, Label = noise ? "HEARD A NOISE HERE" : "THEY WILL SEARCH HERE", From = who.ConvertAll(e => (e.X, e.Y)) });
+            if (noise || !_searchOff.TryGetValue(who[0].PodId, out var off) || off != (x, y)) l.Add(new Suspicion { X = x, Y = y, Label = noise ? "HEARD A NOISE HERE" : "THEY WILL SEARCH HERE", From = who.ConvertAll(e => (e.X, e.Y)) });
         foreach (var (pod, at) in _belief)
         {
-            if (shown.Contains(pod)) continue;
+            if (shown.Contains(pod) || _searchOff.TryGetValue(pod, out var off) && off == at) continue;
             var from = new List<(int x, int y)>();
             foreach (var (u, s) in _seen) if (u.PodId == pod && u.Mobility > 0 && s.Alert == AlertLevel.Alert && Vision.Stamp - s.Turn <= BeliefShown) from.Add((s.X, s.Y));
             // a soldier still standing there is no news
             if (from.Count > 0 && !g.Players.Exists(p => p.Alive && Util.ChebyDist(p.X, p.Y, at.x, at.y) <= 1))
                 l.Add(new Suspicion { X = at.x, Y = at.y, Label = "THEY WILL SEARCH HERE", From = from });
         }
+        l.RemoveAll(s => g.InHeldGround(s.X, s.Y));       // the ground of a DEFEND: all of them come there, whoever they know of
         return l;
     }
 

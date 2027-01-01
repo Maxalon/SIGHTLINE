@@ -23,6 +23,7 @@ public partial class Game
     readonly Dictionary<Unit, Unit> _stood = new();         // the hostiles on the picture when the board last took orders, and a copy of each as it stood
     readonly Dictionary<Unit, Unit> _gone = new();          // those that are not there any more, since this turn's last change
     readonly Dictionary<Unit, Rectangle> _drawnAt = new();  // where on the picture their markers were: the picture may have gone elsewhere since
+    readonly Dictionary<Unit, Rectangle> _goneFrom = new(); // the same for those that are gone, as it was before they went: one that only ran off has a new place on the picture
     readonly HashSet<Unit> _fellSeen = new();               // whose death was on the picture: of the others we only say that they are out of sight
     double _goneUntil; int _stoodTurn = -1, _gonePicks;
     (Unit who, Unit was, Vector2 at, (int x, int y)? cursor)? _aimedAt;
@@ -36,9 +37,9 @@ public partial class Game
     /// Once per frame in which the board takes orders, before the input is read.
     void TrackTargets()
     {
-        if (_stoodTurn != _turnCount) { _stoodTurn = _turnCount; _stood.Clear(); _gone.Clear(); }      // in their turn they all move: only a pointer at rest is about one of them then
+        if (_stoodTurn != _turnCount) { _stoodTurn = _turnCount; _stood.Clear(); _gone.Clear(); _goneFrom.Clear(); }      // in their turn they all move: only a pointer at rest is about one of them then
         bool news = false;
-        foreach (var (e, was) in _stood) if (Enemies.Contains(e) && Left(e, was)) { _gone[e] = was; news = true; }
+        foreach (var (e, was) in _stood) if (Enemies.Contains(e) && Left(e, was)) { _gone[e] = was; if (_drawnAt.TryGetValue(e, out var then)) _goneFrom[e] = then; news = true; }
         if (news || ClickSlips && _gonePicks != _picks) _goneUntil = Inp.GetTime() + GoneSeconds;      // the next soldier is asked for: the same click again, with somebody else
         _gonePicks = _picks; var cam = Cam3D;
         foreach (var e in Enemies)
@@ -73,7 +74,10 @@ public partial class Game
         Unit who = _aimedAt?.who; bool view = false;
         if (_aimedAt is { } a && !Left(a.who, a.was)) { view = KbCursor || Vector2.Distance(a.at, Hud.Mouse()) < 1f; if (!view) who = null; }      // auto-cam took the picture away from under the pointer; or the hand has just gone past the edge of the marker, and means the ground there
         if (who == null && Inp.GetTime() < _goneUntil)
-            foreach (var (e, was) in _gone) if ((was.X, was.Y) == (x, y) || !KbCursor && (View3D.OnMarker(Grid, was, Hud.Mouse(), Cam3D) || ClickSlips && _drawnAt.TryGetValue(e, out var box) && Raylib.CheckCollisionPointRec(Hud.Mouse(), box))) { who = e; break; }
+            foreach (var (e, was) in _gone) if ((was.X, was.Y) == (x, y) || !KbCursor && (View3D.OnMarker(Grid, was, Hud.Mouse(), Cam3D) || ClickSlips && _goneFrom.TryGetValue(e, out var box) && Raylib.CheckCollisionPointRec(Hud.Mouse(), box))) { who = e; break; }
+        // one that is alive and ran off, and the walk onto its tile takes the whole turn: nobody sends a soldier there by a slip, however late in the turn
+        if (who == null && ClickSlips && Selected is { } walks && MoveCost != null && MoveCost[x, y] > walks.MoveBudget)
+            foreach (var (e, was) in _gone) if (e.Alive && (was.X, was.Y) == (x, y)) { who = e; break; }
         bool quick = !KbCursor && Hud.StrayClick(Hud.Mouse());                                  // on the heels of the shot: every one of them
         if (who == null && quick) foreach (var e in _gone.Keys) if (!e.Alive) who = e;
         if (who == null && ClickSlips)

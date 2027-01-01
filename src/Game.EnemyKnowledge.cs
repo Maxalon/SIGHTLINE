@@ -322,6 +322,8 @@ public partial class Game
     /// Where this alerted pod has a soldier in mind, for the picture's own memory of it.
     public (int x, int y)? PodExpects(int pod) => AiFog && _minds.TryGetValue(pod, out var m) && m.Seen.Count > 0 ? m.LastKnown : null;
 
+    public bool PodInContact(int pod) => _minds.TryGetValue(pod, out var m) && m.Contact;
+
     /// For the hover card: what this alerted hostile actually knows.
     public bool EnemyIsSearching(Unit e) => AiFog && e.Active && _minds.TryGetValue(e.PodId, out var m) && !m.Contact;
 }

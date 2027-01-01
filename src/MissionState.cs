@@ -37,14 +37,14 @@ public static class MissionState
             + "CodexCats CodexTab CodexScroll _codexPrior _codexFromPause AudClock _audQ AudFlash AudLast _audPrior _audFromPause _audVolDrag _audMusicDrag _audPriorIntensity _audWarm _audHoldFlash _audVolTouched AudScroll"),
         (typeof(Game), "barracks only; OpenBarracks builds it",
             "_shopDone _reportOpen _reportShut ArmoryMode ArmorySoldier _shopOfferCache _shopSlots _shopReroll _activeEvent _eventNode"),
-        (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed AbandonArmed _callArmed _briefAgain _paused _volDrag EditingTag TagBuffer TagTarget LastRefusal _heldFire _stance _cardPress KbCursor _showAllLocal ThreatPref Arming Hand _noShotUntil _stood _gone _fellSeen _goneUntil _stoodTurn _gonePicks _drawnAt _didAt _heldBack _aimedAt _awayFromStance _told _cardsUp _cardsSince _promo _promoSince _promoGoOn"),
+        (typeof(Game), "a card or an input in flight", "QuitRequested QuitArmed AbandonArmed _callArmed _briefAgain _paused _volDrag EditingTag TagBuffer TagTarget LastRefusal _heldFire _stance _cardPress KbCursor _showAllLocal ThreatPref Arming Hand _noShotUntil _stood _gone _fellSeen _goneUntil _stoodTurn _gonePicks _drawnAt _goneFrom _didAt _heldBack _aimedAt _awayFromStance _told _cardsUp _cardsSince _promo _promoSince _promoGoOn"),
         (typeof(Game), "empty by contract: a snapshot is only taken with the queue drained", "_anims AnimOwner _fires _spreading _blows _startled"),
         (typeof(Game), "orders to march: loading a mission starts without any",
             "_ailTold _ailLost _ailWho _ailShown _says _slow _wiresTold _wiresOff _paceTurn _paceLeft _paceMen _legsKnown _legGrid _legDanger _stands _standsNow _orders _aside _asideOrder _asideActs _asideFor _armedAt _walking _ending _walkSince _walkEnd _walkedTurn _tickTurn SquadPicked _marchNote _noteTurn _noteActs _noteBad _noteFoe _noteGun _noteBy _noteOf _noteLook _glimpse _contact _cameAt _kept _behind _atTask _asideWhat _wayTold _darkLandings _squadWay _madeWay _calm _stay _oldNews _sides _whenceUntil _whenceRim _whenceFloors _plan _standing _planKey _standKey _mkFoes _mkHp _mkHeard _mkNear _mkHidden _mkHurt _waitTold"),
         (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs, Game.KillTelemetry.cs), and what the waiting bot has met", "_kt _ktBack _ktTurns _idTurns _idCan _idHead _ktHid _ktOpen _ktBacks _ktOwn _ktFoe _ktAimed _ktReact _ktN _ktHit _ktCrit _ktLine _ktAfter _ktAmb _ktTurn _ktMen _ktBoss _wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
-            "Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome _pullWhy"),
+            "_firedAt _pick _pickKey Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome _pullWhy"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
             "_reckonedOn _reckonedAW _moveCost _cameFrom _wireCost _wireFrom _roundCost _path _threat ThreatMs ThreatRebuilds _threatSig _threatClock _clumpKey _clumpWord _lastSig _falling HoverX HoverY _hoverValid HoverOdds HoverLines ShowOdds _barrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
@@ -65,7 +65,7 @@ public static class MissionState
         (typeof(Atlas), "From Shift FloorOf"),
         (typeof(Run), "ReserveNames"),
         (typeof(Vision), "Tile FaceV FaceH _w _h SeenAt SeenDist FaceVAtT FaceHAtT FaceVDist FaceHDist Stamp Contacts"),
-        (typeof(View3D), "_seen _seenFor _belief _beliefFor"),      // the last-seen marks of hostiles that walked out of sight, and where they expect the squad
+        (typeof(View3D), "_seen _seenFor _belief _beliefFor _searchOff"),      // the last-seen marks of hostiles that walked out of sight, and where they expect the squad
         (typeof(Voice), "_fired _lastSpeaker _lastBarkTurn"),
         (typeof(Stats), "CombatLog"),
     };

@@ -747,6 +747,8 @@ public partial class Run
     public bool LastFailed;
     /// How many missions this run has lost and survived; Game.FailLimit is the most.
     public int MissionsLost;
+    /// Which ones, for the road on the last screen. Shorter than MissionsLost in a run from before it was noted.
+    public List<int> LostAt = new();
 
     // ---- faction COUNTER-PREP (one-mission, bought at the barracks requisition) ----
     // The player can spend Intel to buy a one-mission counter to the faction they're about to
@@ -1474,7 +1476,7 @@ public partial class Run
         Squad = drafted ?? Sightline.Mission.NewRunSquad();
         Mission = 0;
         Intel = 0;
-        LastFailed = false; MissionsLost = 0;
+        LastFailed = false; MissionsLost = 0; LostAt.Clear();
         CheckpointUsed = false; FinaleGuard = 0;   // the one-time REINFORCEMENTS redeploy is fresh each run
         Fallen.Clear();
         Report.Clear();

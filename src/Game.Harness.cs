@@ -516,8 +516,8 @@ public partial class Game
                 string row = RowAfter(cap, "DMG");
                 if (guarded) guardedRow = row; else plainRow = row;
                 if (string.IsNullOrEmpty(row)) { fails.Add("uiNoDmgRow" + tag); continue; }
-                var parts = row.Split('-');
-                if (parts.Length != 2 || !int.TryParse(parts[0], out int shownLo)
+                var parts = row.Replace($" OF {d.Hp} HP", "").Split('-');      // against what it has left
+                if (!row.EndsWith($" OF {d.Hp} HP") || parts.Length != 2 || !int.TryParse(parts[0], out int shownLo)
                                       || !int.TryParse(parts[1], out int shownHi))
                 { fails.Add("uiDmgRowShape" + tag + ":" + row); continue; }
 

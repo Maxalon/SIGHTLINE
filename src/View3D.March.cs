@@ -91,6 +91,8 @@ public static partial class View3D
 public static partial class Hud
 {
     public static Rectangle SquadChip;
+    static Rectangle _marchNote;            // where the note lies: no card is laid over it
+    static Vector2 UnderNote(Vector2 p, float w, float h) => _marchNoteEnd > 0f && Raylib.CheckCollisionRecs(_marchNote, new Rectangle(p.X, p.Y, w, h)) ? p with { Y = _marchNoteEnd + 6f } : p;
     static float _marchNoteEnd;              // the line under the note, 0 without one: a banner starts there
 
     /// WHOLE SQUAD, under the soldiers it stands for.
@@ -119,7 +121,7 @@ public static partial class Hud
         string[] rows = cut < 0 ? new[] { s } : new[] { s[..cut], s[(cut + 2)..].TrimStart() };
         float w = MathF.Max(Cfg.Measure(rows[0], 14, 1f).X, Cfg.Measure(rows[^1], 14, 1f).X) + 28; var ink = g.AsksOfStrike ? Pal.Foe : g.MarchNoteBad ? Pal.Suspect : Pal.Friend;
         var r = new Rectangle(MathF.Round((Cfg.ScreenW - w) / 2), Cfg.HudTopInset + 6, w, 8 + 18 * rows.Length);
-        Cards.Add(r); _marchNoteEnd = r.Y + r.Height;
+        Cards.Add(_marchNote = r); _marchNoteEnd = r.Y + r.Height;
         Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 235)); Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(ink, 0.8f));
         for (int i = 0; i < rows.Length; i++) Cfg.Text(rows[i], new Vector2(r.X + 14, r.Y + 6 + 18 * i), 14, 1f, ink);
     }
