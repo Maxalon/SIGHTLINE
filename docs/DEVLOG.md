@@ -23186,3 +23186,16 @@ The stretch from the end of a mission to the next one played through with real c
 
 Judged and left: the sounds at the end of a mission and a run peak at about -9 dBFS without clipping (rendered and read, not heard).
 **Left:** at 120% text with an event and fallen soldiers the cards of the ways on lose their last lines (the pointer shows them). Not seen by hand: an emergency squad with a survivor in it, the Relight second try through the new screen. Trap: a self-test started in a worktree while its sweep runs shares `.xdg` and fails the save tests falsely.
+
+## LATE HP AT HIGHER HEAT: TWO TRIALS, BOTH STAY OUT (2027-01-01)
+
+"HEAT 4 BY HAND" called it HP that only thickens from mission 7 on. True: at heat 4 in missions 7 to 9 a kill takes 2.65 hits (2.09 at heat 0), 47% die in two or less (77%), CERTAIN SHOT kills a fresh hostile 2% of the time (65%). Taking away the five late HP of heat 4 alone is worth +9.0 +-4.0 run wins. In missions 4 to 6 heat 4 adds next to nothing (1.81 to 1.95 hits; 98 to 99% won).
+The lever: the HP of HARDENED and ELITE CADRE goes; from mission 5 a group shoots back at a kill in the squad's turn, once a turn, from heat 4 on two mates. Nobody pinned, no boss, not at kills on the watch. Bars first, fresh slots, paired, n 600 a heat:
+
+| run wins (bar +-4) | heat 2 | heat 4 | heat 6 | hits a kill, heat 4 M7-9 | CERTAIN SHOT, fresh |
+|---|---|---|---|---|---|
+| no late HP (slots 1280000) | 74.8 to 76.5 | 64.0 to **68.7** | 43.8 to 47.2 | 2.68 to 2.25 | 2 to 43% |
+| ELITE CADRE keeps +1 (slots 1300000) | 73.5 to 73.8 | 62.2 to **68.8** | 44.5 to 47.8 | 2.68 to 2.33 | 2 to 34% |
+
+Both miss at heat 4, the second also by soldiers lost (-0.29, bar 0.25). Heat 0 and RECRUIT do not change by one campaign. Heat 8 +0.7, act 2 at heat 4 -1.3, a WATCH squad +6.0 (no more than the rest). By hand (M8, heat 4) the lever was good: before every kill one asks who stands in the open, and SMOKE, FLASH and SUPPRESSING FIRE before a kill had a use.
+Kept as patches with bars and tables: `docs/measurements/late86/`. No third dose of HP. What is missing is a second cost for that rung, and the place for it is known: missions 4 to 6.
