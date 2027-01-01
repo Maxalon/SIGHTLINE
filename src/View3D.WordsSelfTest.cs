@@ -461,6 +461,8 @@ public static partial class View3D
                 gr.SetEdgeV(6, 5, EdgeKind.High); Why("a wall", 2, 9, "a wall is in the way");
                 gr.Smoke[4, 5] = 2; Why("a wall and smoke", 2, 9, "a wall and smoke are in the way");
                 gr.ClearEdges(); Why("smoke", 2, 9, "smoke is in the way"); gr.ClearSmoke();
+                gr.Ground[4, 5] = GroundKind.Vent; gr.AnyVent = true; Why("a vent", 2, 9, "steam is in the way"); gr.SetEdgeV(6, 5, EdgeKind.High); Why("a wall and a vent", 2, 9, "a wall and steam are in the way"); gr.ClearEdges();
+                gr.Smoke[7, 5] = 2; Why("smoke and a vent", 2, 9, "smoke and steam are in the way"); gr.ClearSmoke(); gr.Ground[4, 5] = default; gr.AnyVent = false;
                 gr.Tiles[5, 5] = TileType.HighCover; Why("a block", 2, 9, "high cover is in the way"); gr.Tiles[5, 5] = TileType.Floor;
                 for (int x = 0; x < 6; x++) for (int y = 0; y < gr.H; y++) gr.Height[x, y] = 2;
                 gr.Levels = true;
@@ -527,9 +529,21 @@ public static partial class View3D
                         var c = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y) + 0.05f), g.Cam3D); if (!BoardView.Equals(default) && !Raylib.CheckCollisionPointRec(c, Grown(BoardView, -60f))) continue; marks++;
                         if (Led()) fails.Add($"(V) zoom {zoom}, {x},{y}: a mark in plain view has an arrow"); Hud.Panel(new Rectangle(c.X - 40f, c.Y - 30f, 80f, 60f)); if (!Led()) fails.Add($"(V) zoom {zoom}, {x},{y}: a fresh mark under a panel has no arrow");
                         Mark(2); if (!PlaceBoxes(g).Exists(b => Raylib.CheckCollisionPointRec(c, b))) fails.Add("(V) the log does not know of the mark"); Vision.Stamp = 9; if (Led()) fails.Add("(V) an old mark has an arrow");
+                        // one that never woke is not worth an arrow, unless the march has just stopped for it and says so
+                        Vision.Stamp = 3; var calm = g.Enemies[0]; bool Sleeps() { Led(); _seen[calm] = _seen[calm] with { Alert = AlertLevel.Unaware }; return SeenUnderPanels(g.Grid, g.Cam3D).Count > 0; }
+                        if (Sleeps()) fails.Add($"(V) {x},{y}: one that was asleep has an arrow"); g.DebugGlimpse(calm); if (!Sleeps()) fails.Add($"(V) {x},{y}: the note says '{g.MarchNote}', and nothing leads to the mark");
                     }
                 }
                 finally { _seen.Clear(); Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(panels); Vision.Enabled = false; Vision.Stamp = 0; }
+                // a strike on the soldier chosen, its tile past the edge of the view: the arrow says whose place it is
+                {
+                    var g = Stage(40, 24, 2.4f, out _); g.Fx.Texts.Clear(); Vision.Enabled = false; g.Phase = Phase.PlayerTurn; var u = g.Players[0]; var gun = g.Enemies[0]; (gun.Alive, gun.HasSiege) = (true, true); (u.X, u.Y) = (20, 11); u.SyncPos(); g.Selected = u;
+                    g.CallStrike(gun, u.X, u.Y); Hud.Panels.Clear(); Hud.Cards.Clear();
+                    for (int pan = 0; pan < 160; pan++) { Pan = ((pan % 4) switch { 0 => new Vector2(0f, 1f), 1 => new Vector2(0f, -1f), 2 => new Vector2(1f, 0f), _ => new Vector2(-1f, 0f) }) * (pan / 4 * 0.5f); ClampPan(g.Grid); if (!Raylib.CheckCollisionPointRec(ToScreen(TileWorld(u.X, u.Y, GroundY(g.Grid, u.X, u.Y) + 0.05f), g.Cam3D), BoardView)) break; }
+                    var ink = new List<string>(); Cfg.InkProbe = (t, pos, box, size, a) => ink.Add(t); Raylib.BeginDrawing(); try { _asked.Clear(); _wordsHeld = true; _live = g; DrawBeacons(g, g.Cam3D); _wordsHeld = false; DrawWords(g, g.Cam3D); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); }
+                    if (!ink.Contains("STRIKE") || ink.Contains("OFF VIEW") || !ink.Contains($"AT {u.Name}")) fails.Add($"(V) a strike on {u.Name}, past the edge of the view: {string.Join(", ", ink)}");
+                    Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(panels);
+                }
                 // beside a tall log the arrows to several places keep apart
                 {
                     int pairs = 0, same = 0; float top = Hud.LogTop; var log = Hud.LogBox; Vision.Enabled = false;

@@ -50,7 +50,7 @@ public partial class Game
     {
         if (!EndMoments || AutoPlay || _endPassing) return false;
         if (Ending != null) return true;
-        bool last = _run != null && Mode == GameMode.Campaign && _run.Mission >= Run.MaxMissions, stand = AlivePlayers().Any(p => !p.IsVip) || Aboard.Any(p => !p.IsVip);
+        bool last = _run != null && Mode == GameMode.Campaign && _run.Mission >= Run.MaxMissions, stand = SomebodyStands;
         bool goesOn = !won && Mode == GameMode.Campaign && (why == "PULL OUT" || why == "AGAIN");
         var e = Ending = new EndMoment { Then = then, Kind = won ? last ? EndKind.Finale : BossLast ? EndKind.Boss : EndKind.Won : goesOn ? EndKind.Setback : EndKind.Over };
         e.Dark = !won && !AlivePlayers().Any(p => !p.IsVip);
@@ -91,7 +91,7 @@ public partial class Game
         string fell = _blow.On is { Team: Team.Player, IsVip: false } d ? $"{d.Name} was the last to fall" : null;
         if (why is null or "RUN OVER" || why == "AGAIN" && !stand)
             return (Mode == GameMode.Training ? "BOTH RECRUITS ARE DOWN" : "THE SQUAD IS GONE", why == "AGAIN" ? (fell == null ? "" : fell + ". ") + "An emergency squad is on its way" : fell);
-        if (why == "AGAIN") return ("IT GOT AWAY", "there is one more try");
+        if (why == "AGAIN") return ItLeft ? ("IT GOT AWAY", "there is one more try") : (HoldLost ? "GROUND LOST" : "THE MISSION IS LOST", "An emergency squad is on its way");
         if (why == "PULL OUT") return (_pullWhy, "the squad pulls out");
         return (why, stand ? "the run ends here" : fell);
     }

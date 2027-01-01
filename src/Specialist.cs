@@ -156,6 +156,6 @@ public static class Specialist
         if (!On) yield break;
         foreach (var u in run.Squad)
             if (!u.IsVip && before.TryGetValue(u, out int was) && Of(u, run.Doctrines).Count is var n && LevelAt(n) > was)
-                yield return $"{u.Name} is now a {Lead(u, run.Doctrines, LevelAt(n))} {Title[LevelAt(n)]}  ({Worth(LevelAt(n))})";
+                yield return $"{u.Name} is now {(Lead(u, run.Doctrines, LevelAt(n)) is var lead && "AEIOU".Contains(lead[0]) ? "an" : "a")} {lead} {Title[LevelAt(n)]}  ({Worth(LevelAt(n))})";
     }
 }

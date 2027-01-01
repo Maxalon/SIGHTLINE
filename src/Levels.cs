@@ -135,20 +135,23 @@ public partial class Grid
     {
         if (CanSee(x0, y0, x1, y1)) return null;
         var (edges, smoke, vent, tiles) = (AnyEdges, Smoke, AnyVent, Tiles);
-        bool Without(bool walls, bool vapor, bool blocks = false)
+        bool Clear(bool walls, bool cloud, bool steam, bool blocks)
         {
-            try { if (walls) AnyEdges = false; if (vapor) { Smoke = new int[AW, H]; AnyVent = false; }
+            try { if (walls) AnyEdges = false; if (cloud) Smoke = new int[AW, H]; if (steam) AnyVent = false;
                 if (blocks) { Tiles = (TileType[,])tiles.Clone(); for (int x = 0; x < AW; x++) for (int y = 0; y < H; y++) if (Tiles[x, y] == TileType.HighCover) Tiles[x, y] = TileType.Floor; }
                 return CanSee(x0, y0, x1, y1); }
             finally { (AnyEdges, Smoke, AnyVent, Tiles) = (edges, smoke, vent, tiles); }
         }
+        bool Without(bool walls, bool vapor, bool blocks = false) => Clear(walls, vapor, vapor, blocks);
+        // a thrown cloud passes, a vent's steam stays: the word is the one that is there
+        string Vapor(bool walls, bool blocks = false) => !vent || Clear(walls, true, false, blocks) ? "smoke" : Clear(walls, false, true, blocks) ? "steam" : "smoke and steam";
         if (Without(true, false)) return "a wall is in the way";
-        if (Without(false, true)) return "smoke is in the way";
+        if (Without(false, true)) return Vapor(false) is var v && v.Contains(" and ") ? v + " are in the way" : v + " is in the way";
         if (Without(false, false, true)) return "high cover is in the way";
-        if (Without(true, true)) return "a wall and smoke are in the way";
+        if (Without(true, true)) return $"a wall and {Vapor(true)} are in the way";
         if (Without(true, false, true)) return "a wall and high cover are in the way";
-        if (Without(false, true, true)) return "smoke and high cover are in the way";
-        if (Without(true, true, true)) return "a wall, high cover and smoke are in the way";
+        if (Without(false, true, true)) return $"{Vapor(false, true)} and high cover are in the way";
+        if (Without(true, true, true)) return $"a wall, high cover and {Vapor(true, true)} are in the way";
         // two levels apart only the edge sees and is seen: is the upper one standing at it?
         int d = LevelAt(x0, y0) - LevelAt(x1, y1);
         string ground = Slab != null && FloorAt(x0) != FloorAt(x1) ? "the floor is in the way" : "higher ground is in the way";

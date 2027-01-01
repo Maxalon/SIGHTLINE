@@ -622,7 +622,7 @@ public static partial class View3D
         l.Sort((a, b) => a.s.Turn != b.s.Turn ? b.s.Turn - a.s.Turn : a.s.X != b.s.X ? a.s.X - b.s.X : a.s.Y - b.s.Y); return l;
     }
     const int LedMarks = 2;                 // arrows at a time
-    static bool Fresh(Unit u, Sighting s) => !(u.Alive && Vision.Shows(u)) && s.Alert == AlertLevel.Alert && Vision.Stamp - s.Turn <= 3;
+    static bool Fresh(Unit u, Sighting s) => !(u.Alive && Vision.Shows(u)) && (s.Alert == AlertLevel.Alert || _live?.SeenAndLost == u) && Vision.Stamp - s.Turn <= 3;
     static Vector2 MarkSpot(Grid g, Sighting s, Camera3D cam) => ToScreen(TileWorld(s.X, s.Y, GroundY(g, s.X, s.Y) + 0.05f), cam);
     static string SeenLabel(Sighting s) => s.Scout ? ScoutLabel(s) : Vision.Stamp <= s.Turn ? "LAST SEEN" : $"SEEN -{Vision.Stamp - s.Turn}T";
     static void DrawLastSeen(Grid g, Camera3D cam)

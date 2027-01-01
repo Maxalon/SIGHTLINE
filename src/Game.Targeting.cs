@@ -137,6 +137,7 @@ public partial class Game
             {
                 { } s when s.StartsWith("too far from the edge") => "TOO FAR FROM THE EDGE",
                 { } s when s.Contains("smoke") => "NO THROW THROUGH SMOKE TO ANOTHER FLOOR",
+                { } s when s.Contains("steam") => "NO THROW THROUGH STEAM TO ANOTHER FLOOR",
                 { } s when s.Contains("wall") || s.Contains("cover") => "NO OPEN LINE TO THAT FLOOR",
                 _ => "THE FLOOR STOPS IT",
             };

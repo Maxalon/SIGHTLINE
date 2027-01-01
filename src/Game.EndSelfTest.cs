@@ -62,6 +62,12 @@ public partial class Game
             }
             New(1); g._run.CheckpointUsed = true; foreach (var p in g.Players.ToList()) Fell(g, p, null);
             var (over, w3, s3) = Play(Lost); if (Lost()) lengths += $", squad gone {over:0.0}"; Must(Lost() && over > 3f && w3 == "THE SQUAD IS GONE" && s3?.Contains("last to fall") == true, $"(a) a lost squad: {g.Phase}, {over:0.0} s, '{w3}', '{s3}'");
+            // the ground of a DEFEND lost: nothing "got away" there. With all of them bleeding it is the squad, with one up it is the ground
+            foreach (bool oneUp in new[] { false, true })
+            {
+                New(5, Objective.Defend); g.HoldZone.Clear(); g.HoldZone.Add((3, 3)); g.GroundLeft = 0; g._run.MissionsLost = FailLimit; g._run.CheckpointUsed = false; foreach (var p in g.Players.Skip(oneUp ? 1 : 0)) { p.Hp = 1; p.Downed = true; p.DownedTurns = 3; }
+                g.CheckEnd(); var (w4, s4) = (g.Ending?.Word, g.Ending?.Sub); Must(w4 == (oneUp ? "GROUND LOST" : "THE SQUAD IS GONE") && s4?.Contains("An emergency squad is on its way") == true, $"(a) the ground lost, one up {oneUp}: '{w4}', '{s4}'");
+            }
 
             // ── (b) ──
             Vision.Enabled = true; New(3); var me = g.Players[0]; var foe = g.Enemies.First(e => e.Alive);
