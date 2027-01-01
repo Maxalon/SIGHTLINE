@@ -59,15 +59,15 @@ public partial class Game
     }
     bool _rallied;
     /// The top bar's word for the turn between the call and the coming: a banner is gone before the turn is planned. Not how many nor from where: nobody knows.
-    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WayOutHeld ? "ALL SLEEPERS BUT THE EVAC GUARD SET OUT" : "THE LAST SLEEPERS SET OUT") + " AS THIS TURN ENDS", true) : null;
+    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WayOutHeld ? "ALL SLEEPERS BUT THE EVAC GUARD SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true) : null;
     /// As the squad's turn begins: that they come, not from where, nor how many.
     void SayRally()
     {
         if (RallyWarns && _called.Count == 0) { _called.AddRange(CallSays(_turnCount - 1)); _rallied = _called.Count > 0; }
         if (!_rallied) { TeleCall(false); return; }
         bool more = RallyWarns && Objective == Objective.Defend, held = WayOutHeld;     // waves come too: these are not all. Nor are they where a group waits at the EVAC
-        _rallied = false; TeleCall(true); ShowBanner(held ? "ALL SLEEPERS BUT THE EVAC GUARD ARE COMING" : "THE LAST SLEEPERS ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = (RallyWarns ? "they go where you were, as this turn ends" : "they were told where you were") + (more ? ", and any wave comes besides" : "") + (CallAll ? "" : ". Do not wait for all of them");
-        Stats.Log(_turnCount, (int)Team.Enemy, held ? "All sleepers but the EVAC guard are coming" : "The last sleepers are coming");
+        _rallied = false; TeleCall(true); ShowBanner(held ? "ALL SLEEPERS BUT THE EVAC GUARD ARE COMING" : "THE SLEEPERS ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = (RallyWarns ? "they go where you were, as this turn ends" : "they were told where you were") + (more ? ", and any wave comes besides" : "") + (CallAll ? "" : ". Some may stay behind");
+        Stats.Log(_turnCount, (int)Team.Enemy, held ? "All sleepers but the EVAC guard are coming" : "The sleepers are coming");
         BannerMax = BannerTimer = 4f;       // two lines to read, once a mission
     }
 }

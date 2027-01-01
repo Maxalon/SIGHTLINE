@@ -82,10 +82,12 @@ public static class Synergy
         return l;
     }
 
+    public const string NoUse = "NO USE HERE: ";
     /// The line on a card: who and what it works with, the doctrine and the soldier's own pieces first.
     public static string WorksWith(Run run, UpId id, Unit who = null, int names = 2)
     {
         if (!Live || !Upgrades.Works(id)) return null;
+        if (id == UpId.Adrenal && run.Doctrines.Contains(UpId.Adrenaline) && Upgrades.Works(UpId.Adrenaline)) return NoUse + "ADRENALINE GIVES THE SAME ACTION";     // one refund a turn, whoever pays it (Game.RefundKill)
         var l = Partners(Owned(run), id, who).OrderBy(p => p.Who == null ? 0 : p.Who == who ? 1 : 2).Select(p => p.Who == who && who != null ? p.Name : p.Label).Distinct().ToList();
         return l.Count == 0 ? null : "WORKS WITH " + string.Join(", ", l.Take(names)) + (l.Count > names ? $" +{l.Count - names}" : "");
     }

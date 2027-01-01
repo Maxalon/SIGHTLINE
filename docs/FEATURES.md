@@ -40,7 +40,8 @@ seeds (mix of WIN/LOSE, no exceptions):
   step (`Grid.CostMap`), so a drift is a fast lane visible as a bulge in the move overlay — for both sides.
   **MAGMA — THERMAL VENTS:** a steaming fissure BLOCKS LINE OF SIGHT like smoke (it joins `Grid.IsVapor`, not
   the terrain — it gives no cover at all), forcing a crossing costs extra movement, and touching one sears +
-  ignites you; the gaps in the crack are the FORDS, and parking on a vent keeps you burning. The layer is
+  ignites you; the gaps in the crack are the FORDS, and parking on a vent keeps you burning.
+  Everything the mission is about can be reached without a step on a vent: where chance left no ford, vents on the shortest way go out (`Terrain.OpenFords`, `SIGHTLINE_FORDS=0`, counted by RIFTTEST). The layer is
   stamped once per mission through `Util.Hash3` with **zero `Util.Rng` draws** and is not persisted;
   `Terrain.Stamp` is pure, though the resulting BOARD also keys on the reserved set (unit and
   fixture positions), so it is not a function of `(MapSeed, mission)` alone. Never stamped on RAISED
@@ -208,7 +209,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   mode — both odds paths apply the −15 penalty, so both now explain it.
 - **The end of a fight (2026-12-29):** the last blow plays out, a beat, the word (FIELD CLEARED, THE WARLORD IS DOWN, THE SQUAD IS GONE), then the sheet; 2.5 s for a
   field, 3.6 for a boss, 7.2 for a finale, 5.2 for a lost run, at ANIM SPEED 1; any key or click goes on, a bot never waits. A win sends a wave of light over the board, and in the finale the fog
-  lifts and the other hostiles go out; when the last soldier falls the scan closes in on them. `Game.EndMoment`, `View3D.End`, `Hud.End`, `SIGHTLINE_ENDMOMENT`, `SIGHTLINE_ENDTEST`.
+  lifts and the other hostiles go out; when the last soldier falls the scan closes in on them. The closing picture holds the place of the last blow and the whole standing squad, above the word. `Game.EndMoment`, `View3D.End`, `Hud.End`, `SIGHTLINE_ENDMOMENT`, `SIGHTLINE_ENDTEST`.
   The campaign's last sheet (`Hud.DrawCampaignEnd`): who struck the boss down and where, the ten stops with the fallen under them, who came home.
 - **Asked twice (2026-12-29):** a sector of the map, an unlock, DEPLOY over a saved campaign, Enter out of a shop with something left to buy (`Game.Sure`).
 - **Run-end payoff (AGENCY W1):** (LAST STAND, SKIRMISH and DAILY; a campaign has its own sheet, above) rich VICTORY/RUN OVER summary card (`Hud.DrawEndScreen`) — stat slabs +
@@ -629,7 +630,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   PULSE shows nine tiles through walls; MASS TRIAGE heals four tiles round and stands the downed up. Test: `SIGHTLINE_CLASSVERBTEST`.
 - **Answer pods (`Mission.Answers.cs`, rules in `Game.Answers.cs`):** from mission 3 one pod, from mission 7 two, on every BATTLE and
   ELITE node before the finale. SHIELD WALL covers its pod from the front within 2 tiles; GUN BATTERY shells what its spotter sees, those who stood
-  still first; HOUND PACK takes an action from a soldier hit with no mate within 2 tiles; AID STATION keeps each body on 1 HP once
+  still first; HOUND PACK takes an action from a soldier hit with no mate within 2 tiles; AID STATION keeps each body on 1 HP once (the shot card then says KEPT ON 1 HP, not DIES)
   while its medic sees it; SNIPER NEST locks on and then does not miss. Named on the node card, in the briefing, at first sight and
   on the hover card. Frags, scans and barrels say that they are loud. Off: `SIGHTLINE_ANSWERS=0`, `SIGHTLINE_STATBUMP=1`. One kind
   everywhere: `SIGHTLINE_ANSWER=<kind>`. Test `SIGHTLINE_ANSWERTEST`, pictures `SIGHTLINE_ANSWERSHOT`, squad power `SIGHTLINE_POWERTEST=1` on a batch.
@@ -766,7 +767,7 @@ seeds (mix of WIN/LOSE, no exceptions):
     click anywhere on a marker selects its unit. Contacts that left the picture leave a dashed last-seen
     mark. Markers that would lie on each other step apart sideways, the stem stays on the tile, and off the feet of whoever stands behind. A boss wears a crown. In a tower
     whoever is not on the floor in view, the street included, is a small outline without a filled foot, with an arrow up or down; what it wears is told when it is pointed at,
-    and under a panel it is not drawn (the section and the arrow at the edge have it). Plates glide to a new place, they do not jump. A last-seen mark under a panel gets a small arrow, two at most. `SIGHTLINE_MARKERTEST`.
+    and under a panel it is not drawn (the section and the arrow at the edge have it). Plates glide to a new place, they do not jump. Whoever steps out of sight before the squad's eyes leaves the mark on the tile behind which it went, not none. A last-seen mark under a panel gets a small arrow, two at most. `SIGHTLINE_MARKERTEST`.
   - *Reach* is one solid contour (one action) and one dashed (both). The tile pointed at shows cover
     shields, red where a visible hostile flanks, and lines to the visible hostiles it could shoot
     (`View3D.Reach.cs`). Ground under fire is a red plate. On scanned ground only, in a tower everywhere.
@@ -872,7 +873,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **PATCH asks whom**; BREAK COVER counts a tall piece knocked down to a low one; the shot card says BLOCKS THE STAIR, and so does the pointer before a last move ends on a stair or ladder head somebody below still needs; roster words explain themselves under the pointer.
 - **Four rooms under a tall tower's roof** (VAULT, ARCHIVE, CONTROL ROOM, CELL BLOCK), never the same in two buildings running (`Run.MapRule` 4, `SIGHTLINE_VAULTS=0`, `docs/TOWER.md` 21).
 - **A click on a stair in reach climbs now** (`SIGHTLINE_CLIMBNOW=0`); a turn with everybody down passes by itself.
-- **A called group comes** ("THE LAST SLEEPERS ARE COMING"): it walks until it sees somebody (`SIGHTLINE_CALLCOMES=0`). Whoever was awake at the call may stay put, and who finds nobody stops: the banner says not to wait for all of them. An option, off:
+- **A called group comes** ("THE SLEEPERS ARE COMING"): it walks until it sees somebody (`SIGHTLINE_CALLCOMES=0`). Whoever was awake at the call may stay put, and who finds nobody stops: the banner says some may stay behind. An option, off:
   `SIGHTLINE_CALLALL=1` makes those come too, the wounded as well, to where they last knew somebody, then to the ground the mission is about, then in a widening ring (`Game.CallKeeps`, CALLCOMESTEST).
   `SIGHTLINE_CALLTELE=1` prints who is where after the banner, `SIGHTLINE_CALLWAIT=n` lets the bots wait for them.
 - **No SABOTAGE in act 2:** its towers were half empty, so new campaigns mostly have a HACK there instead; a saved one keeps its map (`Run.MapRule` 3, `SIGHTLINE_SABOTAGEOUT=0`, `docs/TOWER.md` 16).

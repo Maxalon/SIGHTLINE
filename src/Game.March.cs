@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Numerics;
 using Raylib_cs;
 
@@ -533,13 +534,14 @@ public partial class Game
             var l = Leg(u, slot, via, k, danger, moving);
             if (l == null)
             {
-                if (Leg(u, slot, via, k, null, moving) is { } open) { string why = DangerOn(open, danger); if (Out(u, why)) continue; return No(why); }
+                // whom only a comrade keeps off the safe way waits for the comrade: asked before the fire or the vent there is a way through
                 var all = new HashSet<Unit>(Players);
                 if (Leg(u, slot, via, k, danger, all) is { } but)
                 {
                     if (squad || !CanStepAside(Blocker(but))) { string why = $"{Blocker(but).Name} IS IN THE WAY"; if (Out(u, why)) continue; return No(why); }
                     p.But = $"BUT {Blocker(but).Name} HAS TO MAKE WAY"; p.Legs.Add(but); continue;
                 }
+                if (Leg(u, slot, via, k, null, moving) is { } open) { string why = DangerOn(open, danger); if (Out(u, why)) continue; return No(why); }
                 string none = _wiresKnown.Count > 0 ? "NO WAY BUT A LIVE WIRE" : !Atlas.Tall && k.FloorAt(goal.x) > k.FloorAt(u.X) ? "NO WAY UP SCANNED YET" : "NO DOOR OR CLIMB LEADS THERE"; if (Out(u, none)) continue; return No(none);
             }
             // one of ours stands in a narrow place: say so instead of offering the way round the whole board
@@ -799,7 +801,13 @@ public partial class Game
             }
         }
     }
-    void LogMarch(string what, string why) => Stats.Log(_turnCount, (int)Team.Player, what + Players.Aggregate(why.ToLowerInvariant(), (t, u) => t.Replace(u.Name.ToLowerInvariant(), u.Name)));
+    void LogMarch(string what, string why) => Stats.Log(_turnCount, (int)Team.Player, what + Spelled(why));
+    /// A line of the march for the log: small letters, but names and the words of the HUD as they are written there.
+    string Spelled(string why)
+    {
+        var words = Players.Concat(Enemies).Select(u => u.Name).Concat(new[] { "MARCH ON", "INTEL", "EVAC" }).Distinct().OrderByDescending(w => w.Length).ToList();
+        return Regex.Replace(why.ToLowerInvariant(), $@"\b({string.Join("|", words.Select(w => Regex.Escape(w.ToLowerInvariant())))})\b", m => words.First(w => w.ToLowerInvariant() == m.Value));
+    }
 
     /// `u` has something in reach: they leave the march and are the one in hand, and the others close up as far as this turn allows.
     readonly List<(Unit who, (int x, int y) at, int acts)> _atTask = new();       // this turn: with two charges on one floor there can be two of them

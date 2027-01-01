@@ -11332,6 +11332,32 @@ public partial class Game
         return sb.ToString();
     }
 
+    /// RIFTTEST's other half: the fissures of MAGMA leave a way across that does not burn, on every board, and open no more than that takes. The same boards without
+    /// Terrain.Fords are counted beside it: a count of none would make the leg empty.
+    public static string FordSelfTest()
+    {
+        var fails = new List<string>(); string biome = Environment.GetEnvironmentVariable("SIGHTLINE_FORCEBIOME"); bool was = Terrain.Fords, curve = BoardCurve; var (w0, h0, t0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile); int boards = 0, shut = 0, opened = 0, most = 0, left = 0;
+        try
+        {
+            Environment.SetEnvironmentVariable("SIGHTLINE_FORCEBIOME", Terrain.BiomeMagma.ToString());
+            foreach (bool big in new[] { false, true }) foreach (var o in new[] { Objective.Eliminate, Objective.Hack, Objective.Steal, Objective.Rescue }) foreach (int m in new[] { 1, 4, 8 }) for (int sd = 0; sd < 8; sd++)
+            {
+                (int vents, int cut) Build(bool fords)
+                {
+                    Terrain.Fords = fords; BoardCurve = big; Cfg.SetBoard(18, 11, Cfg.HomeTile); Util.Reseed(91000 + sd * 7919 + m * 131 + (int)o * 17); var g = new Game { NoPersist = true, ForcedObjective = o }; g.StartMission(m); int vents = 0;
+                    for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (g.Grid.IsVent(x, y)) vents++;
+                    var at = g.Players[0]; var wet = g.Grid.CostMap(at.X, at.Y, (x, y) => false, out _, 1 << 20); var dry = g.Grid.CostMap(at.X, at.Y, (x, y) => g.Grid.IsVent(x, y), out _, 1 << 20);
+                    return (vents, g.FordPlaces().Count(p => wet[p.x, p.y] >= 0 && dry[p.x, p.y] < 0));
+                }
+                boards++; var off = Build(false); var on = Build(true); if (off.cut > 0) shut++; int gone = off.vents - on.vents; opened += gone; most = Math.Max(most, gone); if (on.vents > 0) left++;
+                if (on.cut > 0) fails.Add($"{(big ? "big" : "18x11")} {o} m{m} s{sd}: {on.cut} places only over a vent"); if (off.cut == 0 && gone != 0) fails.Add($"{o} m{m} s{sd}: {gone} vents went out for nothing");
+            }
+        }
+        finally { Environment.SetEnvironmentVariable("SIGHTLINE_FORCEBIOME", biome); Terrain.Fords = was; BoardCurve = curve; Cfg.SetBoard(w0, h0, t0); }
+        if (shut == 0) fails.Add("no board was shut without the fords: the leg tests nothing"); if (left * 10 < boards * 8) fails.Add($"only {left} of {boards} boards still have a fissure");
+        return $"fords: {boards} MAGMA boards, {shut} of them shut by a fissure, {opened} vents out, at most {most} on one; {string.Join("; ", fails.Take(6))}" + (fails.Count == 0 ? "ok" : "");
+    }
+
     // ── R2 FIX 1 "NOBODY IS WALLED OUT" — SIGHTLINE_GEOMTEST ───────────────────────────────
     /// Every deployed SOLDIER must be able to reach the rest of the squad and must have at
     /// least one legal move on turn 1 — and every hostile / evac tile / terminal / sabotage

@@ -35,6 +35,8 @@ public partial class Game
                 && Util.TileDist(m.X, m.Y, e.X, e.Y) <= AidReach && Grid.CanSee(m.X, m.Y, e.X, e.Y)) return m;
         return null;
     }
+    /// For the words on a card: that medic, if the squad sees it.
+    public bool KeptInSight(Unit e) => KeeperOf(e) is { } m && Vision.Shows(m);
     /// KillUnit asks this first. True: it stays up on 1 HP.
     bool KeepUp(Unit d)
     {

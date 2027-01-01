@@ -20,7 +20,7 @@ public partial class Game
         {
             if (!e.Alive || e.IsBoss || !Bosses.Is(e) || !Vision.Shows(e)) continue;
             _midMet = true; _seenArchetypes.Add(e.Cls);
-            if (_orders.Count > 0 && News() is { } why) StopMarch(why, e.Name);     // the banner says who, the note how things stand, the log its name
+            if (_orders.Count > 0 && News() is { } why) StopMarch(why, "new contact: " + e.Name);     // the banner says who, the note how things stand, the log its name
             bool old = _oldNews; _oldNews |= _mkFoes.ContainsKey(e);      // the march has stopped for it already
             ShowBanner(ArrivalHead + e.Name, true, Audio.CueFor(Audio.GameEvent.Contact)); _oldNews = old;
             BannerSub = Bosses.Meets(e); BannerMax = BannerTimer = ArrivalStands; (_announced, _announcedPicks) = (e, _picks);

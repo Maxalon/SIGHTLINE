@@ -6,7 +6,7 @@ namespace Sightline;
 
 public partial class Game
 {
-    /// SIGHTLINE_CALLCOMESTEST: "THE LAST SLEEPERS ARE COMING" is true (src/Game.Rally.cs). The first pod is gone, the squad was heard and stands still: the others
+    /// SIGHTLINE_CALLCOMESTEST: "THE SLEEPERS ARE COMING" is true (src/Game.Rally.cs). The first pod is gone, the squad was heard and stands still: the others
     /// are in sight and within 12 tiles in ten turns. The same boards run without the rule, where one call in four was never answered. Red with SIGHTLINE_CALLCOMES=0.
     public static string CallComesSelfTest()
     {

@@ -12,6 +12,7 @@ namespace Sightline;
 public static partial class View3D
 {
     static float _endFar;
+    static (float zoom, Vector2 pan) _endShot;
 
     static float EndDist(Game.EndMoment e, int x, int y) => Vector2.Distance(new(Atlas.X(x), y), new(Atlas.X(e.X), e.Y));
 
@@ -32,12 +33,13 @@ public static partial class View3D
             for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++) if (gr.InBounds(x, y) && Vision.At(x, y) != Vision.Unseen) _endFar = MathF.Max(_endFar, EndDist(e, x, y));
             _seen.Clear(); _shotFrom.Clear();
             if (TopFloor > 0) Floor = Util.Clamp(gr.FloorAt(e.X), 0, TopFloor);
+            _endShot = EndShot(g, e);
         }
-        // the camera: near the body first; a finale then draws back over the whole field
+        // the camera: the place and who is left standing first; a finale then draws back over the whole field
         bool back = e.Kind == Game.EndKind.Finale && e.T > e.WaveAt + 0.3f;
-        float zoom = back ? 1f : MathF.Max(Zoom, 1.45f), k = 1f - MathF.Exp(-dt * (back ? 1.7f : 3.2f));
-        var pan = back ? Vector2.Zero : new Vector2(Atlas.X(e.X) + 0.5f - gr.W * 0.5f, e.Y + 0.5f - gr.H * 0.5f);
-        Zoom = Util.Lerp(Zoom, zoom, k); Pan = Vector2.Lerp(Pan, pan, k); ClampPan(gr);
+        float zoom = back ? 1f : _endShot.zoom, k = 1f - MathF.Exp(-dt * (back ? 1.7f : 3.2f));
+        var pan = back ? Vector2.Zero : _endShot.pan;
+        Zoom = Util.Lerp(Zoom, zoom, k); Pan = Vector2.Lerp(Pan, pan, k); if (back) ClampPan(gr);      // a place at the edge is drawn up from under the word: past what a drag may do
 
         if (e.Kind == Game.EndKind.Finale)
         {
@@ -52,6 +54,31 @@ public static partial class View3D
             for (int x = 0; x < gr.AW; x++) for (int y = 0; y < gr.H; y++) if (gr.InBounds(x, y) && EndDist(e, x, y) > r) Vision.EndTile(x, y, false);
         }
     }
+
+    /// The picture a fight ends on: the place, and round it those of the squad who still stand, as near as they fit above the word. On the body alone it was an
+    /// empty corner of the board whenever the last one fell at the edge. Lost, it is the place alone: where the last of them lies.
+    static (float zoom, Vector2 pan) EndShot(Game g, Game.EndMoment e)
+    {
+        var gr = g.Grid; var (zoom0, pan0) = (Zoom, Pan); float near = MathF.Max(Zoom, 1.45f);
+        Vector2 On(int x, int y) => new(Atlas.X(x) + 0.5f - gr.W * 0.5f, y + 0.5f - gr.H * 0.5f);
+        var all = new System.Collections.Generic.List<(int x, int y)> { (e.X, e.Y) };
+        if (e.Won) foreach (var p in g.Players) if (p.Alive && !g.Aboard.Contains(p) && Atlas.Floor(p.X) == Atlas.Floor(e.X)) all.Add((p.X, p.Y));
+        if (all.Count == 1) return (near, On(e.X, e.Y));
+        var room = EndRoom;
+        try
+        {
+            for (float z = near; ; z = MathF.Max(1f, z - 0.05f))
+            {
+                Zoom = z; Pan = On(e.X, e.Y); var cam = g.Cam3D; Vector2 lo = new(1e9f), hi = new(-1e9f);
+                foreach (var (x, y) in all) { var c = ToScreen(TileWorld(x, y, GroundY(gr, x, y)), cam); lo = Vector2.Min(lo, c - new Vector2(0, PixelsPerUnit(cam) * 0.9f)); hi = Vector2.Max(hi, c); }      // the plate stands above its tile
+                bool fits = hi.X - lo.X <= room.Width && hi.Y - lo.Y <= room.Height; if (!fits && z > 1f) continue;
+                Pan += PanFor(new Vector2(room.X + room.Width * 0.5f, room.Y + room.Height * 0.5f) - (lo + hi) * 0.5f, PixelsPerUnit(cam)); return (z, Pan);
+            }
+        }
+        finally { (Zoom, Pan) = (zoom0, pan0); }
+    }
+    /// The part of the picture that is free of the two dark bands and of the word.
+    static Rectangle EndRoom => new(70f, Cfg.HudTopInset + 20f, Cfg.ScreenW - 140f, Cfg.ScreenH * 0.60f - Cfg.HudTopInset - 20f);
 
     public static void EndOver() { _endFar = 0f; Vision.Gone.Clear(); }
 
