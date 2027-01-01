@@ -386,6 +386,15 @@ public partial class Game
         }
     }
     static bool SamePlace(Grid k, (int x, int y) a, (int x, int y) b) => k.FloorAt(a.x) == k.FloorAt(b.x) && Util.TileDist(a.x, a.y, b.x, b.y) <= SameLanding;
+    /// SIGHTLINE_MARCHHEAD=0: whoever gets as far as the head of a stair or a ladder with their last action ends the turn there. A contact that stops the march finds them alone up there, and in
+    /// the way of everybody else. Now they wait below until the action after it takes them clear of it.
+    public static bool MarchHead = true;
+    /// Is this where a way comes up, with somebody else of the march still below it?
+    bool Head(Grid k, (int x, int y) t, Unit u)
+    {
+        if (Atlas.Tall) foreach (var w in TowerWays) if ((w.x, w.y) == t && _orders.Any(o => o.Key != u && o.Value.Squad && k.FloorAt(o.Key.X) <= k.FloorAt(w.ox) && k.FloorAt(o.Value.Slot.x) >= k.FloorAt(t.x))) return true;
+        return false;
+    }
     /// How far along its way `acts` actions take it from index `at`, staying short of index `end`.
     int After(Grid k, MarchLeg l, int at, int acts, int end = int.MaxValue)
     {
@@ -1117,7 +1126,9 @@ public partial class Game
             bool Before(int i) => MarchRank && flow && l.Over >= 0 && o.Squad && pass < 3 && Rank(u) > 1 && Held(l) && i < l.Over && next.Any(q => Rank(q.U) <= 1 && q.U.CanAct && q.Path.IndexOf(l.Path[i]) is >= 0 and var at && at < q.Over && l.Cum[i] < q.Cum[at]);
             // nor does anybody spend the last action on a place in the queue where somebody with two could still get past and up
             bool Plugs(int i) => MarchPacked > 0 && flow && o.Squad && pass < 3 && u.ActionsLeft == 1 && l.Over >= 0 && i < l.Over && now.Any(q => q != l && q.U.ActionsLeft > 1 && q.Path.Contains(l.Path[i]));
-            bool Off(int i) => Before(i) || Plugs(i) ? false : !Needed(l.Path[i]) || MayStop(k, l, i, u.ActionsLeft, n => May(n) && !KnownOccupied(l.Path[n].x, l.Path[n].y, u)) && (u.ActionsLeft > 1 || !Neck(k, l.Path[i].x, l.Path[i].y));
+            // and nobody spends their last action on the head of a way that one of the squad has still to come up: somebody in sight up there, and they stand alone and nobody can follow
+            bool Strands(int i) => MarchHead && o.Squad && Head(k, l.Path[i], u) && (u.ActionsLeft < 2 || pass < 3 && !MayStop(k, l, i, u.ActionsLeft, n => May(n) && !KnownOccupied(l.Path[n].x, l.Path[n].y, u)));
+            bool Off(int i) => Before(i) || Plugs(i) || Strands(i) && (kept = true) ? false : !Needed(l.Path[i]) || MayStop(k, l, i, u.ActionsLeft, n => May(n) && !KnownOccupied(l.Path[n].x, l.Path[n].y, u)) && (u.ActionsLeft > 1 || !Neck(k, l.Path[i].x, l.Path[i].y));
             int To(bool shy) => StopAt(k, l, -1, u.MoveBudget, o.Squad, i => cost[l.Path[i].x, l.Path[i].y] > 0 && danger[l.Path[i].x, l.Path[i].y] == 0 && May(i) && Off(i) && !ShutsOff(u, l.Path[i].x, l.Path[i].y) && !Blind(i) && !(shy && InToldSight(k, l.Path[i].x, l.Path[i].y)));
             int j = _told.Count == 0 ? To(false) : To(true); if (j < 0 && _told.Count > 0) j = To(false);
             // under the shells and the way out of them is taken: any tile clear of them will do, the nearest

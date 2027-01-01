@@ -15,7 +15,7 @@ public partial class Game
     {
         var fails = new List<string>(); void Fail(string s) { if (fails.Count < 16) fails.Add(s); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool curve0 = BoardCurve, scan0 = Vision.Enabled, act0 = Storeys.Act2;
-        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0, tasks = 0, climbed = 0; string queue = "";
+        int marches = 0, steps = 0, turns = 0, stops = 0, twins = 0, plans = 0, tasks = 0, climbed = 0; string queue = "", heads12 = "";
         try
         {
             BoardCurve = true; Vision.Enabled = true;
@@ -53,7 +53,7 @@ public partial class Game
             }
             bool Send(Game g, (int x, int y) to, bool all = true) { g.Selected = g.MarchSquad[0]; g.SquadPicked = all; if (!all) g.RecomputeMoveCost(); g.MarchClick(to.x, to.y); return g._orders.Count > 0; }
 
-            int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHSEEDS"), out int wideSeeds); int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHONE"), out int onlySeed); if (wideSeeds > 0) goto Stairs;
+            int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHSEEDS"), out int wideSeeds); int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHONE"), out int onlySeed); if (wideSeeds > 0) goto Stairs; if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") == "e") goto Towers;
             // ── (a) by order and by hand
             foreach (int floors in new[] { 0, 5 }) for (int seed = 0; seed < 16; seed++) foreach (bool alone in new[] { true, false })
             {
@@ -426,8 +426,9 @@ public partial class Game
                 if (g._turnCount != t || g.Players.Where(p => p != u).Sum(p => p.ActionsLeft) != rest) Fail($"(e) seed{seed}: the climb of one ended the turn");
             }
             if (now < 3 || later < 3) Fail($"(e) vacuous: {now} climbs of one at once, {later} by march");
+            Towers:
             // the last four boards are those where the squad, whoever stood nearest going first, closed up behind the one set aside and walled them in
-            bool rank0 = MarchRank;
+            bool rank0 = MarchRank; var heads = new HeadCount();
             for (int run = 0; run < 16; run++)
             {
                 int seed = run < 12 ? run : new[] { 1, 5, 7, 9 }[run - 12]; MarchRank = rank0 && run < 12;
@@ -447,7 +448,7 @@ public partial class Game
                         var aim = FeetOf(g, low).OrderBy(w => Util.TileDist(w.x, w.y, g.MarchSquad[0].X, g.MarchSquad[0].Y)).First(); if (!Send(g, aim)) { Fail($"(e) seed{seed}, turn {g._turnCount}: no order up from {low}, '{g._marchNote}'"); break; }
                     }
                     else if (g._orders.Count == 0) { if (!Send(g, drive)) foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) if (g._orders.Count == 0 && g.Grid.InBounds(drive.x + dx, drive.y + dy)) Send(g, (drive.x + dx, drive.y + dy)); }
-                    int t = g._turnCount; g._marchNote = null; Press(g); Settle(g);
+                    int t = g._turnCount; g._marchNote = null; Press(g); Settle(g, h => { if (run < 12) heads.Look(h, run); });
                     if (g.MarchNote is { } n) { log += $" t{t} {n} [{string.Join(" ", g.MarchSquad.Select(p => $"{g.Grid.FloorAt(p.X)}:{p.ActionsLeft}"))}];"; if (n.Contains("IN THE WAY") || n.Contains("NO WAY") || n.Contains("BLOCKED")) Fail($"(e) seed{seed}: {n}"); }
                     if (g._turnCount == t && g.Phase == Phase.PlayerTurn && !g.MarchWaits && !(g.MarchNote?.Contains("DRIVE IN REACH") == true && told == null)) { g.EndPlayerTurn(); Settle(g); }
                 }
@@ -455,9 +456,10 @@ public partial class Game
                 if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine($"  climb seed{seed}: {g._turnCount - turn0} turns;{log}");
             }
 
-            MarchRank = rank0;
+            MarchRank = rank0; heads12 = $"; there {heads.Heads} times somebody spent on a head with others below, {heads.Alone} of them alone"; if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine(heads.Log);
 
             Stairs:
+            if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "t") { var head = MarchHeadTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); heads12 += head.sum; foreach (var t in head.bad) Fail(t); }
             // ── (f) six soldiers and one stair. In an empty building of five floors nobody on foot needs more than a turn for a floor, so a squad that takes much
             // longer queues; and whoever is up first does not end a turn far in front. SIGHTLINE_MARCHFLOW=0 fails here,
             // and SIGHTLINE_MARCHMEET=0 on seed 36: two who want past each other in a passage wait until nobody else has anywhere to go. Many seeds end 409 turns for 144 floors, 19 tiles
@@ -534,7 +536,7 @@ public partial class Game
             }
         }
         finally { Storeys.Tower = tower0; Storeys.Act2 = act0; BoardCurve = curve0; Vision.Enabled = scan0; Cfg.SetBoard(w0, h0, t0); }
-        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops, {tasks} tasks reached; 12 towers climbed in {climbed} turns; {queue}; {plans} plans blind to the hidden board";
+        string sum = $"{marches} marches of {steps} stretches over {turns} turns, {twins} the same by hand; {stops} stops, {tasks} tasks reached; 12 towers climbed in {climbed} turns{heads12}; {queue}; {plans} plans blind to the hidden board";
         return fails.Count == 0 ? $"MARCHTEST: PASS ({sum})" : $"MARCHTEST: FAIL ({sum})\n   " + string.Join("\n   ", fails);
     }
 }

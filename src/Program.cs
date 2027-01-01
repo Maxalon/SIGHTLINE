@@ -427,6 +427,8 @@ public static class Program
         // runs on two floors ahead of the others. SIGHTLINE_MARCHLEAVES=0: MARCH ON may walk the others into the way of the one who has a task in reach.
         // SIGHTLINE_MARCHATONCE=0: who stands in the way of the march is named only when nobody can take another step.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPART") == "0") Game.MarchPart = false;
+        // SIGHTLINE_MARCHHEAD=0: a march may end somebody's turn on the head of a stair or ladder the others have still to come up.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHHEAD") == "0") Game.MarchHead = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLANDING") == "0") Game.MarchLanding = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEAVES") == "0") Game.MarchLeaves = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHATONCE") == "0") Game.MarchAtOnce = false;
