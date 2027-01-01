@@ -136,6 +136,21 @@ public static partial class View3D
         foreach (var f in _flags) if (Raylib.CheckCollisionPointRec(m, f.R)) return (f.X, f.Y);
         return null;
     }
+    /// What the mission wants on another floor, by the thing itself and not by its flag: seen past the edge of the floor in view or through an open hall. What stands on the floor in view is picked by its tile.
+    public static (int x, int y)? BodyAt(Game g, Vector2 m)
+    {
+        if (!Atlas.Tall) return null;
+        foreach (var (x, y, _) in Wanted(g))
+            if (Atlas.Floor(x) != Floor && BodyBox(g, x, y) is { } r && Raylib.CheckCollisionPointRec(m, r)) return (x, y);
+        return null;
+    }
+    /// Where its model stands in the picture; null when it is not drawn.
+    public static Rectangle? BodyBox(Game g, int x, int y)
+    {
+        if (Vision.At(x, y) == Vision.Unseen || CutAway(g.Grid, x) || Shown(g.Grid, Atlas.X(x), y) != (x, y) || g.SeenUnitAt(x, y) != null) return null;
+        var foot = TileWorld(x, y, GroundY(g.Grid, x, y)); Vector2 a = ToScreen(foot, g.Cam3D), b = ToScreen(foot with { Y = foot.Y + 1f }, g.Cam3D); float r = PixelsPerUnit(g.Cam3D) * 0.35f;
+        return new(a.X - r, b.Y, 2f * r, a.Y - b.Y + r);
+    }
     public static bool HasFlag(Game g, int x, int y) => Beacons(g).Exists(b => (b.X, b.Y) == (x, y) && !b.ArrowOnly);
     public static Vector2? FlagSpot(int x, int y) => _flags.FindIndex(f => (f.X, f.Y) == (x, y)) is >= 0 and var i ? new(_flags[i].R.X + _flags[i].R.Width / 2, _flags[i].R.Y + _flags[i].R.Height / 2) : null;
     public static void StageFlag(Rectangle? r, int x, int y) { _flags.Clear(); if (r is { } at) _flags.Add((at, x, y)); }

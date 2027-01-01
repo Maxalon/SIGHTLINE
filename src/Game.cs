@@ -3127,6 +3127,7 @@ public partial class Game
                 if (!e.Alive || !e.Active || !e.IsBoss || !Vision.Shows(e)) continue;
                 _bossSighted = true;
                 _seenArchetypes.Add(e.Cls);
+                if (Game.MarchTells && _orders.Count > 0 && News() is { } met) StopMarch(met, "target sighted: " + e.Name);      // as below: the note goes when they do
                 ShowBanner($"TARGET SIGHTED: {e.Name}", true, Audio.CueFor(Audio.GameEvent.Contact));
                 BannerSub = Run.FinaleKitClause(Combat.MissionFaction); (_announced, _announcedPicks) = (e, _picks);
                 return;
@@ -4049,7 +4050,7 @@ public partial class Game
         u.LastDotSource = label;   // W2: KillUnit's attribution fallback (a DoT death buckets under its cause, not "?")
         dmg = WardHolds(u, dmg); if (label != "STRIKE") ArmorTele.Burn(u, dmg);
         bool shown = Vision.Shows(u);
-        u.Hp -= dmg;
+        u.Hp -= dmg; if (u.Team == Team.Player && label is "BURN" or "BLEED") _ailLost[u] = _ailLost.GetValueOrDefault(u) + dmg;      // what the march says of it (Game.March.cs)
         u.Flash = 1f;
         Fx.Burst(u.Pos, col, 8, 130f, 0.4f, 3f, true);
         Fx.PopText(u.Pos + new Vector2(0, -26), $"-{dmg} {label}", col, 20f, outcome: true);
@@ -5423,7 +5424,9 @@ public partial class Game
     }
 
     /// The flag of an objective, when nothing is in hand that is thrown or fired: it stands for that place and not for the tile behind it.
-    (int x, int y)? FlagPointed(Vector2 m) => View3D.FlagAt(m) is { } f && FlagTakes(m, f) ? f : null;
+    (int x, int y)? FlagPointed(Vector2 m) => View3D.FlagAt(m) is { } f ? FlagTakes(m, f) ? f : null : BodyClick && View3D.BodyAt(this, m) is { } b && View3D.PickUnit(Grid, View3D.AllUnitsPublic(this), m, Cam3D) == null && FlagTakes(m, b) ? b : null;
+    /// SIGHTLINE_BODYCLICK=0: a relay that is seen on another floor takes no click, only its flag does, and the soldier is sent to the tile behind it, on whichever floor that is.
+    public static bool BodyClick = true;
     /// False: it is seen through, and the click is for what lies behind it.
     public bool FlagTakes(Vector2 m, (int x, int y) f) => Arming == null && !AimMode && PointsAtBoard(m) && !Hud.Cards.Exists(c => Raylib.CheckCollisionPointRec(m, c)) && !FlagYields(m, f);
     /// Ground of the floor in view lies behind the flag and the soldier in hand can go to that and not to the place: the click is for the ground, as with one of ours who shows through.
@@ -7593,6 +7596,7 @@ public partial class Game
         }
         foreach (var e in Enemies) if (e.Alive) { e.ReactedThisTurn = false; e.Suppress = 0; } // OW resets; suppression expires
         Selected = AutoPlay ? Players.FirstOrDefault(p => p.CanAct) : NextToOrder(_lastPicked);
+        if (Noted && _noteBad && _ailShown is { CanAct: true } ill) Selected = ill;
         if (Noted && _noteBad) (_noteBy, _notePicks, _noteLook) = (Selected, _picks, NoteLook);       // it stopped in their turn: the turn opens on whom it stopped for, floor and all
         ClearModes();
         ShowBanner("PLAYER TURN", false);

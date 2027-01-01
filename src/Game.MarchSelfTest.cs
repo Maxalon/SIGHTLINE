@@ -53,7 +53,7 @@ public partial class Game
             }
             bool Send(Game g, (int x, int y) to, bool all = true) { g.Selected = g.MarchSquad[0]; g.SquadPicked = all; if (!all) g.RecomputeMoveCost(); g.MarchClick(to.x, to.y); return g._orders.Count > 0; }
 
-            int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHSEEDS"), out int wideSeeds); int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHONE"), out int onlySeed); if (wideSeeds > 0) goto Stairs; if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") == "e") goto Towers;
+            int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHSEEDS"), out int wideSeeds); int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHONE"), out int onlySeed); if (wideSeeds > 0) goto Stairs; if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") == "e") goto Towers; if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") == "w") goto Words;
             // ── (a) by order and by hand
             foreach (int floors in new[] { 0, 5 }) for (int seed = 0; seed < 16; seed++) foreach (bool alone in new[] { true, false })
             {
@@ -160,11 +160,11 @@ public partial class Game
             Stop("somebody heard", "HEARD", g => g._heard.Add(2), floors: 5);
             Stop("a banner", "ARTILLERY INCOMING", g => g.ShowBanner("ARTILLERY INCOMING", true));
             Stop("reinforcements", "REINFORCEMENTS", g => { g.SpawnReinforcements(2, 99, "REINFORCEMENTS"); });
-            Stop("bleeding", "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Bleed, 3));
-            Stop("burning", "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Burning, 3));
+            Stop("bleeding", MarchAils ? "BLEEDS: -" : "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Bleed, 3));
+            Stop("burning", MarchAils ? "BURNS: -" : "IS HURT", g => g.MarchSquad[0].AddStatus(StatusKind.Burning, 3));
             {   // whoever burned when the order was given can still be ordered to walk
                 var g = Bare(3); g.SquadConcealed = false; g.MarchSquad[1].AddStatus(StatusKind.Burning, 9); var was = g.Players.Select(p => (p.X, p.Y)).ToList();
-                if (!Send(g, (30, 8))) Fail($"(b) burning already: no order, '{g._marchNote}'"); Press(g); Settle(g);
+                if (!Send(g, (30, 8))) Fail($"(b) burning already: no order, '{g._marchNote}'"); Press(g); Settle(g); if (MarchAils) { Press(g); Settle(g); }      // it is said first, and the second press walks
                 if (g._marchNote?.Contains("IS HURT") == true || was.SequenceEqual(g.Players.Select(p => (p.X, p.Y)))) Fail($"(b) burning already: nobody walks, '{g._marchNote}'"); else stops++;
             }
             {   // the rearmost has no action left: said once, with the turn still there, and the same key then ends it
@@ -456,9 +456,10 @@ public partial class Game
                 if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine($"  climb seed{seed}: {g._turnCount - turn0} turns;{log}");
             }
 
-            MarchRank = rank0; heads12 = $"; there {heads.Heads} times somebody spent on a head with others below, {heads.Alone} of them alone"; if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine(heads.Log);
+            MarchRank = rank0; heads12 = $"; there {heads.Heads} times somebody spent on a head with others below, {heads.Alone} of them alone"; if (heads.Heads > 0) Fail($"(e) somebody without an action on the head of a way that others have still to come up:{heads.Log}"); if (Environment.GetEnvironmentVariable("SIGHTLINE_AILOG") == "1") Console.WriteLine(heads.Log);
 
             Stairs:
+            if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "u") { var pace = MarchPaceTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); heads12 += pace.sum; foreach (var t in pace.bad) Fail(t); }
             if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") is null or "t") { var head = MarchHeadTest(wideSeeds, g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); heads12 += head.sum; foreach (var t in head.bad) Fail(t); }
             // ── (f) six soldiers and one stair. In an empty building of five floors nobody on foot needs more than a turn for a floor, so a squad that takes much
             // longer queues; and whoever is up first does not end a turn far in front. SIGHTLINE_MARCHFLOW=0 fails here,
@@ -525,6 +526,7 @@ public partial class Game
             var (stairs, told2) = MarchStairTest(g => Alone(g), (g, to) => Send(g, to), (g, w) => Settle(g, w), Look); queue += told2; foreach (var t in stairs) Fail(t);
             foreach (var t in MarchTellsTest(Stage, g => Alone(g), (g, to) => Send(g, to), (g, to) => Send(g, to, false), Bare, g => Settle(g), Look)) Fail(t);
 
+            Words: if (wideSeeds == 0) foreach (var t in MarchWordsTest(Stage, g => Alone(g), (g, to) => Send(g, to), Bare, g => Settle(g), Look)) Fail(t);
             // ── (d) how it ends
             Out:
             if (wideSeeds == 0) {

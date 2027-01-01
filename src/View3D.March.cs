@@ -114,10 +114,13 @@ public static partial class Hud
     {
         _marchNoteEnd = 0f;
         if (g.MarchNote is not { } s || g.Phase != Phase.PlayerTurn) return;
-        float w = Cfg.Measure(s, 14, 1f).X + 28; var ink = g.AsksOfStrike ? Pal.Foe : g.MarchNoteBad ? Pal.Suspect : Pal.Friend;
-        var r = new Rectangle(MathF.Round((Cfg.ScreenW - w) / 2), Cfg.HudTopInset + 6, w, 26);
+        // too long for the room between the squad's cards and the section: two lines, broken between two sentences
+        int cut = -1; if (Cfg.Measure(s, 14, 1f).X > Cfg.ScreenW - 440) for (int i = s.IndexOf(". "); i >= 0; i = s.IndexOf(". ", i + 1)) if (cut < 0 || Math.Abs(i - s.Length / 2) < Math.Abs(cut - s.Length / 2)) cut = i;
+        string[] rows = cut < 0 ? new[] { s } : new[] { s[..cut], s[(cut + 2)..].TrimStart() };
+        float w = MathF.Max(Cfg.Measure(rows[0], 14, 1f).X, Cfg.Measure(rows[^1], 14, 1f).X) + 28; var ink = g.AsksOfStrike ? Pal.Foe : g.MarchNoteBad ? Pal.Suspect : Pal.Friend;
+        var r = new Rectangle(MathF.Round((Cfg.ScreenW - w) / 2), Cfg.HudTopInset + 6, w, 8 + 18 * rows.Length);
         Cards.Add(r); _marchNoteEnd = r.Y + r.Height;
         Raylib.DrawRectangleRec(r, Pal.RGBA(7, 11, 16, 235)); Raylib.DrawRectangleLinesEx(r, 1.5f, Raylib.Fade(ink, 0.8f));
-        Cfg.Text(s, new Vector2(r.X + 14, r.Y + 6), 14, 1f, ink);
+        for (int i = 0; i < rows.Length; i++) Cfg.Text(rows[i], new Vector2(r.X + 14, r.Y + 6 + 18 * i), 14, 1f, ink);
     }
 }

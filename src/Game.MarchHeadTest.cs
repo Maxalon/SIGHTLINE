@@ -42,6 +42,35 @@ public partial class Game
             climbs++; turns += g._turnCount - begun; if (sq.Any(u => g.Grid.FloorAt(u.X) != up)) lost++; log += $" {seed}:{g._turnCount - begun}";
         }
         string sum = $"; (t) {climbs} climbs of six in {turns} turns: {heads.Heads} times somebody spent on a head with others below, {heads.Alone} of them alone up there, {lost} not all there{(wide > 0 ? log + heads.Log : "")}";
+        // without the rule (SIGHTLINE_MARCHHEAD=0) these twelve: 13 times, once alone, 73 turns. Of 60 towers (SIGHTLINE_MARCHSEEDS=60) 80 times in 370 turns, and now none in 382; the bar was five turns in a hundred
+        if (wide == 0 && (heads.Heads > 0 || lost > 0 || turns > 80)) bad.Add($"(t) somebody without an action on a head {heads.Heads} times, {lost} climbs not done, {turns} turns:{log}{heads.Log}");
         return (bad, sum);
+    }
+
+    /// (u) Over the ground: turns in which a squad that had a way to go hardly got on.
+    static (List<string> bad, string sum) MarchPaceTest(int wide, Action<Game> Alone, Func<Game, (int x, int y), bool> Send, Action<Game, Action<Game>> Settle, Action<Game> Look)
+    {
+        var bad = new List<string>(); int turns = 0, slow = 0, ways = 0, silent = 0; var gaps = new List<int>(); string log = "";
+        for (int seed = 0; seed < Math.Max(12, wide); seed++)
+        {
+            Storeys.Tower = seed % 2 == 0 ? 6 : 0; var g = StageBoard(7900 + seed, 9, Objective.Eliminate); while (g._run.Squad.Count < 6) g._run.Squad.Add(Mission.MakeRecruit());
+            foreach (var u in g._run.Squad) (u.Benched, u.Wound) = (false, 0); g.SetupMission(9); g.CachePresent = false; Look(g); Alone(g); Settle(g, null); var sq = g.MarchSquad; var r = new Random(seed);
+            var c = g.Known().CostMap(sq[0].X, sq[0].Y, null, out _, 99999); var d = g.Dangers(g.Known());
+            var far = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(n => (x: n % g.Grid.W, y: n / g.Grid.W)).Where(t => g.Grid.IsFloor(t.x, t.y) && c[t.x, t.y] > 60 && d[t.x, t.y] == 0).ToList(); if (far.Count == 0) continue; var to = far[r.Next(far.Count)];
+            if (!Send(g, to)) continue; ways++;
+            for (int guard = 0; guard < 20 && g.Phase == Phase.PlayerTurn; guard++)
+            {
+                if (g._orders.Count == 0 && (g.MarchNote?.Contains("IS THERE") == true || !Send(g, to))) break;
+                var k = g.Known(); var left = g._orders.Keys.ToDictionary(u => u, u => g.Leg(u, g._orders[u].Slot, null, k, g.Dangers(k), new HashSet<Unit>(g.Players))?.Cost ?? 0); var was = sq.Select(u => (u.X, u.Y)).ToList();
+                int t = g._turnCount; g._marchNote = null; g._walkEnd = g._armedAt = -9; g.RequestEndTurn(); string note = null; Settle(g, h => note = h.MarchNote ?? note); if (g._turnCount == t && g.Phase == Phase.PlayerTurn && !g.MarchWaits) { g.EndPlayerTurn(); Settle(g, null); }
+                if (g._orders.Count == 0 || g._turnCount == t) continue; turns++; k = g.Known(); var now = left.Keys.Where(g._orders.ContainsKey).ToDictionary(u => u, u => g.Leg(u, g._orders[u].Slot, null, k, g.Dangers(k), new HashSet<Unit>(g.Players))?.Cost ?? 0);
+                if (now.Count == 6 && now.Values.Min() > 12) gaps.Add((now.Values.Max() - now.Values.Min()) / 2);
+                var on = now.Where(q => left[q.Key] > 24).Select(q => (left[q.Key] - q.Value) / 2).ToList(); if (on.Count < 3 || on.Average() >= 4) continue;
+                slow++; if (note == null) silent++; log += $"\n     {seed} x{Storeys.Tower} t{t} to {to}: {string.Join(" ", sq.Zip(was).Select(z => $"{z.First.Name[..3]} {z.Second}>{z.First.X},{z.First.Y}:{z.First.ActionsLeft} {(left.TryGetValue(z.First, out var l) ? l / 2 : -1)}>{(now.TryGetValue(z.First, out var n) ? n / 2 : -1)}"))} '{note}'";
+            }
+        }
+        // with SIGHTLINE_MARCHFILE=0 these: 56 turns, 9 of them slow; with SIGHTLINE_MARCHTELLS=0 no word of the slow ones
+        if (wide == 0 && (turns > 48 || slow > 5 || silent > 1)) bad.Add($"(u) {turns} turns, {slow} of them slow, {silent} without a word:{log}");
+        return (bad, $"; (u) {ways} squads over the ground in {turns} turns, {slow} of them under four tiles a head, {silent} without a word, the first {gaps.DefaultIfEmpty(0).Average():0.0} tiles before the last when a turn ends, {gaps.DefaultIfEmpty(0).Max()} at most and over nine {gaps.Count(n => n > 9)} times{(wide > 0 ? log : "")}");
     }
 }
