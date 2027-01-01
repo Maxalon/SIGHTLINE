@@ -85,7 +85,6 @@ public static partial class Renderer
     }
     /// A board position in the air pass, on top of the ground it is over.
     static Vector2 Up(Vector2 p) => p + View3D.Lift(p);
-    static Rectangle UpRect(int x, int y) { var r = Util.TileRect(x, y); var d = View3D.Lift(Util.TileCenter(x, y)); r.X += d.X; r.Y += d.Y; return r; }
     /// Paint that belongs to a place and not to a tile (a ring, a ray, a line to a target): `draw` runs once per
     /// page of the decal sheet, in world pixels, cut to that page, and is told which floor the page is.
     static void OnPages(Game g, Action<int> draw)
@@ -203,22 +202,6 @@ public static partial class Renderer
             }
             Raylib.DrawRectangleLinesEx(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4),
                                         2.5f, Raylib.Fade(Pal.Good, 0.6f + 0.4f * pulse));
-        }
-        // Forward BEACON marker: a raised mast + pulsing broadcast rings on its centre tile, so the
-        // player-planted extraction point reads as a distinct, deliberate object (not just more zone).
-        if (g.BeaconPlanted)
-        {
-            var bc = Util.TileCenter(g.BeaconTile.x, g.BeaconTile.y);
-            float bp = 0.5f + 0.5f * MathF.Sin((float)Now() * 4f);
-            // expanding broadcast rings
-            for (int ring = 0; ring < 2; ring++)
-            {
-                float rr = 8f + ((float)Now() * 22f + ring * 14f) % 26f;
-                Raylib.DrawCircleLines((int)bc.X, (int)bc.Y, rr, Raylib.Fade(Pal.Good, 0.4f * (1f - rr / 34f)));
-            }
-            // the mast + emitter
-            Raylib.DrawLineEx(new Vector2(bc.X, bc.Y + 8f), new Vector2(bc.X, bc.Y - 10f), 2.4f, Pal.Good);
-            Raylib.DrawCircleV(new Vector2(bc.X, bc.Y - 11f), 3f + 1.5f * bp, Raylib.Fade(Pal.Good, 0.6f + 0.4f * bp));
         }
     }
 

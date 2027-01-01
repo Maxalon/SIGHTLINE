@@ -38,7 +38,7 @@ public static partial class Mission
 
     static void PlanStorey(List<Site> sites, int gw, int gh, int mission, int key, Objective obj, bool finale, bool holdOut)
     {
-        if (!Storeys.Enabled || !Heights.Enabled || sites.Count == 0 || mission < StoreyFrom || mission >= Run.MaxMissions || finale || holdOut || obj == Objective.Defend) return;
+        if (!Storeys.Enabled || sites.Count == 0 || mission < StoreyFrom || mission >= Run.MaxMissions || finale || holdOut || obj == Objective.Defend) return;
         var s = sites[0];
         if (s.Roof || Util.Hash3(key, 7, 7) % 100 >= StoreyShare) return;
         uint H(int a, int b) => Util.Hash3(key, a + 500, b);

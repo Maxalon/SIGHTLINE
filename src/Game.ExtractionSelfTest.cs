@@ -236,9 +236,8 @@ public partial class Game
                 // the ceiling: keep calling until it stops, and it must stop exactly at the cap
                 for (int k = 0; k < 20; k++) g.MaybeWithdrawalTrickle();
                 if (g.WithdrawalSpawned != g.WithdrawalCap) fails.Add($"(L) h{heat}: {g.WithdrawalSpawned} withdrawal arrivals, the cap is {g.WithdrawalCap}");
-                // ── (M) the clock does not double up, and the beacon cannot shortcut the exit ─────
+                // ── (M) the clock does not double up ─────
                 if (g.ClockMayReinforce) fails.Add("(M) the pressure clock may still reinforce a big-board RESCUE");
-                if (g.HasBeaconAction) fails.Add("(M) the forward beacon is offered on a big-board extraction");
                 detail.Append($"h{heat} withdrawal +{fresh.Count}; ");
             }
 

@@ -22,7 +22,7 @@ public static partial class Hud
     {
         var run = g.RunState; var hand = g.Hand; var mouse = Mouse();
         LoadoutRows.Clear(); LoadoutGuns.Clear(); LoadoutCells.Clear(); LoadoutStores.Clear();
-        ArmorySoldierBtns.Clear(); ArmoryWeaponBtns.Clear();
+        ArmoryWeaponBtns.Clear();
         bool Hot(Rectangle r) => Raylib.CheckCollisionPointRec(mouse, r);
         string what = hand == null ? null : hand.Id != UpId.None ? Upgrades.Of(hand.Id).Name : g.ShopNameAt(hand.Shop);
         string tip = g.LoadoutNote ?? (hand?.Id is { } hid && hid != UpId.None ? Upgrades.Of(hid).Text : null);

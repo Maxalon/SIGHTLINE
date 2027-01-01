@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Sightline;
 
-// ROOMS — a big board contains places. SIGHTLINE_ROOMS=0 restores the board without them.
+// ROOMS — a big board contains places.
 //
 // One MAIN site and one or two lesser ones per big campaign board. A site is a SHELL (authored below: a
 // floor plan whose walls, windows and doors live on the edge layer, so they cost no floor) furnished with
@@ -19,10 +19,6 @@ namespace Sightline;
 // board and takes a shell's walls down if anything in it cannot be reached.
 public static partial class Mission
 {
-    public static bool Rooms = true;
-    /// SIGHTLINE_ROOMOBJ=0: the objective stands on its old literal tile and the rooms make way for it.
-    public static bool RoomObjectives = true;
-
     public sealed partial class Site
     {
         public bool Main;
@@ -151,7 +147,6 @@ public static partial class Mission
         var start = ((sx0 + sx1) / 2f, (sy0 + sy1) / 2f);
         // surrounded (ENVELOP) with nobody to hunt: the squad starts in the place, and the force around it
         bool holdOut = shape == DeployEnvelop && (obj == Objective.Defend || obj == Objective.Eliminate);
-        var (lx, ly) = (gw / 2, gh / 2);                                        // the literal objective
 
         bool exits = obj is not (Objective.Eliminate or Objective.Decapitate or Objective.Defend);   // either far corner may be the way out
 
@@ -161,7 +156,6 @@ public static partial class Mission
             if (x < 2 || y < 2 || x + w > gw - 2 || y + h > gh - 2) return false;
             if (!(main && holdOut) && Near(sx0, sy0, sx1, sy1, 2)) return false;
             if (exits && (Near(gw - 2, 0, gw - 1, 3, 2) || Near(gw - 2, gh - 4, gw - 1, gh - 1, 2))) return false;
-            if (!RoomObjectives && Near(lx - 5, ly - 3, lx + 5, ly + 3, 0)) return false;
             foreach (var o in sites) if (Near(o.X, o.Y, o.X + o.W - 1, o.Y + o.H - 1, gap)) return false;
             return true;
         }
@@ -223,7 +217,7 @@ public static partial class Mission
             var t = Best(LesserShells, mission * 2 + i, false, tx, ty, 2 + i);
             if (t != null) sites.Add(t);
         }
-        if (Heights.Enabled) ChooseRoofs(sites, key, obj, finale, holdOut);
+        ChooseRoofs(sites, key, obj, finale, holdOut);
         PlanStorey(sites, gw, gh, mission, key, obj, finale, holdOut);
         return sites;
     }

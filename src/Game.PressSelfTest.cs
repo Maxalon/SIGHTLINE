@@ -89,8 +89,8 @@ public partial class Game
                 Must(g.SecondaryCard != null, ""); foreach (var p in g.Players) { p.Hp = p.MaxHp; p.Statuses.Clear(); } for (int x = 0; x < g.Grid.AW; x++) for (int y = 0; y < g.Grid.H; y++) g.Grid.Fire[x, y] = 0; g.Grid.Tiles[x0, y0] = TileType.Floor; g.DemoProgress = 0;
             }
             // ── a throw says beforehand that it is the turn's attack ──
-            u.ActionsLeft = 2; u.Grenades = 1; u.RunGun = false; g.ArmVerb("grenade"); Must((g.ThrowCost() != null) == ThrowIsAction, "a frag in hand and nothing about the shot it costs");
-            u.RunGun = true; Must(g.ThrowCost() == null, "RUN AND GUN shoots after a throw and is told it cannot"); u.RunGun = false; u.ActionsLeft = 1; Must(g.ThrowCost() == null, "with one action left there is no shot to lose"); u.ActionsLeft = 2; g.ClearModes(); Must(g.ThrowCost() == null, "nothing is in hand");
+            u.ActionsLeft = 2; u.Grenades = 1; g.ArmVerb("grenade"); Must(g.ThrowCost() != null, "a frag in hand and nothing about the shot it costs");
+            u.ActionsLeft = 1; Must(g.ThrowCost() == null, "with one action left there is no shot to lose"); u.ActionsLeft = 2; g.ClearModes(); Must(g.ThrowCost() == null, "nothing is in hand");
             // ── the terminal: who can, from where, what is missing ──
             {
                 var (obj, term, done) = (g.Objective, g.Terminal, g.HackedThisTurn); var pal = g.Players.First(p => p != u && !p.IsVip); var (ux, uy, px, py, pa) = (u.X, u.Y, pal.X, pal.Y, pal.ActionsLeft);

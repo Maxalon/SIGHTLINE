@@ -276,9 +276,8 @@ public class ShoveAnim : Anim
             // That is also 100% of a JUGGERNAUT's grapples — GrappleReachFor pins that fork at reach 1.
             // Excluding the shover makes the adjacent case a clean SLAM: the foe still takes the
             // collision damage and still loses overwatch/hunker, which is a real (if lesser) use of the
-            // verb, so JUGGERNAUT keeps a working signature ability. Inert for SHOVE (its vector points
-            // AWAY, so the shover is never in the destination tile) and for DRAG (DragTargetOk already
-            // refuses a destination equal to the dragger's tile).
+            // verb, so JUGGERNAUT keeps a working signature ability. Inert for the shove half (its
+            // vector points AWAY, so the shover is never in the destination tile).
             var rammed = g.UnitAt(_tx, _ty);   // null if blocked by terrain/edge rather than a unit
             g.EnvDamage(Target, Math.Max(1, Combat.ShoveCollisionDamage), "SLAM", Pal.RGBA(255, 210, 150));
             if (rammed != null && rammed.Alive && rammed != Target && rammed != Shover)

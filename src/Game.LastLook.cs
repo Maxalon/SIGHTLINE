@@ -29,8 +29,6 @@ namespace Sightline;
 public partial class Game
 {
     public static bool LastLook = true;
-    /// SIGHTLINE_BOTCLIMB=0, bots only: in a tower the scout of before, who never leaves the lower floors.
-    public static bool BotClimb = true;
     public const int QuietTurns = 4;
     /// SIGHTLINE_LASTCOMES=0: the last hostile of a tower runs when it breaks and keeps to the habits of its class.
     public static bool LastComes = true;
@@ -175,7 +173,7 @@ public partial class Game
     /// street is not the building. Null: no tower, or nothing to look at.
     (int x, int y)? ClimbGoal(Unit lead)
     {
-        if (!BotClimb || !Atlas.Tall || MainSite is not { Tower: true }) return null;
+        if (!Atlas.Tall || MainSite is not { Tower: true }) return null;
         var d = Grid.CostMap(lead.X, lead.Y, null, out _, 99999);
         (int x, int y)? best = null; float bs = float.PositiveInfinity;
         bool heard = _heard.Count > 0;

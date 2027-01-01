@@ -214,8 +214,8 @@ public partial class Game
                 PlanCensus(60, near, (g, e, p) =>
                 {
                     e.ActionsLeft = 1; var q = Ai.Plan(g, e); e.ActionsLeft = 2; stunned++;
-                    if (q.MoveActions > 1) { fails.Add($"a stunned {e.Cls} sprints (SIGHTLINE_AISTUN)"); return; }
-                    if (q.MoveActions > 0) { moves++; if (q.ShootTarget != null || q.HealTarget != null || q.RelockTile != null || q.Brace || q.ShoveTarget != null || q.Overwatch) fails.Add($"a stunned {e.Cls} moves and means to act (SIGHTLINE_AISTUN)"); }
+                    if (q.MoveActions > 1) { fails.Add($"a stunned {e.Cls} sprints"); return; }
+                    if (q.MoveActions > 0) { moves++; if (q.ShootTarget != null || q.HealTarget != null || q.RelockTile != null || q.Brace || q.ShoveTarget != null || q.Overwatch) fails.Add($"a stunned {e.Cls} moves and means to act"); }
                     else if (q.ShootTarget != null) shots++;
                 });
             if (stunned < 200 || shots < 10 || moves < 30) fails.Add($"vacuous: {stunned} stunned, {shots} shots, {moves} moves");
@@ -356,12 +356,12 @@ public partial class Game
                 }
             }
             if (boards < 8 || looks < 6) fails.Add($"vacuous: {boards} boards, {looks} noises");
-            if (walked < boards * 0.9) fails.Add($"A: pods walked on {walked}/{boards} boards (SIGHTLINE_PATROL)");
+            if (walked < boards * 0.9) fails.Add($"A: pods walked on {walked}/{boards} boards");
             if (differ > 0) fails.Add($"B: {differ}/{boards} beats changed with the squad's position");
             note = $" [{boards} boards, {met} with the squad on a beat, {inWayOk}/{inWay} stopped by a soldier on the route]";
             if (met > boards / 3) fails.Add($"B: vacuous, {met}/{boards} boards had the squad on a beat");
-            if (Patrols && (inWay < 6 || inWayOk < inWay)) fails.Add($"H: a soldier on the route was met on {inWayOk}/{inWay} boards");
-            if (holds < boards * 0.9 && Patrols) fails.Add($"C: a pod held the objective on {holds}/{boards} boards");
+            if (inWay < 6 || inWayOk < inWay) fails.Add($"H: a soldier on the route was met on {inWayOk}/{inWay} boards");
+            if (holds < boards * 0.9) fails.Add($"C: a pod held the objective on {holds}/{boards} boards");
             if (looked < looks * 0.7) fails.Add($"D: {looked}/{looks} pods went to a noise");
             if (sightings == 0 || bad > 0) fails.Add($"E: {bad}/{sightings} hostiles walked into view without turning suspicious");
             if (stacked > 0) fails.Add($"F: two hostiles on one tile on {stacked} boards");

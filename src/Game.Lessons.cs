@@ -145,7 +145,6 @@ public partial class Game
     public int TrainStep = -1;
     bool _drilling;
     public string TrainingText => TrainStep >= 0 && TrainStep < TrainLessons.Length ? _lessonText ?? TrainLessons[TrainStep].Text(this) : null;
-    public bool TrainingActive => Mode == GameMode.Training && TrainStep >= 0;
 
     void StartDrill()
     {

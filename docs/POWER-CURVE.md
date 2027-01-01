@@ -24,6 +24,8 @@ the code is quoted. Numbers marked (target) are design intent to be measured, no
 > hostile from mission 7. FORTIFIED and RAPID DEPLOY left the offers and armor stops at 3. Section 0's "enemies answer in kind, not in HP" is
 > therefore no longer the whole truth. Doctrines come after every mission, not five a run (section 1). Numbers and the levers that did
 > nothing: `docs/measurements/builds-2026-12/README.md`.
+> **As built (clean-up, 2027-01-01):** the restore switches of steps 2, 4 and 5 in section 9 (`XP`, `THROWCOST`, `CARRY`, `GEARSLOTS`) are gone with the old
+> rules; `TRAVERSE=0` stays. The handlers of RunGun, Blitz, Steady and Suppress (section 0) are deleted.
 
 ## 0. Core idea, and what the code says today
 

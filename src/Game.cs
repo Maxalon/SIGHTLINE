@@ -150,13 +150,10 @@ public partial class Game
     // utility-item targeting (3.4): a second throwable slot (smoke / flash / barricade)
     public const int ItemRange = 7;
 
-    // SHOVE: push a foe within reach one tile away. 1 action, once per soldier per turn (ShovedThisTurn).
-    public const int ShoveReach = 2;
-
     // MARK: a foe in line of sight takes +aim/+crit from the whole squad until the marker's next turn.
     Unit _markedBy;             // the sharpshooter who placed the current MARK (clears it on their next turn)
 
-    // GRAPPLE: move a foe within reach one tile; shares ShovedThisTurn with SHOVE.
+    // GRAPPLE: move a foe within reach one tile, once per soldier per turn (ShovedThisTurn).
     public const int GrappleReach = 2;
     /// Effective GRAPPLE reach for `u`: 1 (adjacent only) for a JUGGERNAUT (the armor fork's verb
     /// nerf — it must close in), else GrappleReach. Single source of truth (GrappleTargetOk + the
@@ -169,9 +166,6 @@ public partial class Game
     public const int PinTurns = 2;         // FUL-2 comment truth: nothing decrements Pinned — any value >0 pins
                                            // through the enemy turn and ClearPins() lifts ALL pins at the next
                                            // StartPlayerTurn. The const is a flag, not a duration.
-
-    // DRAG: pull an ally two tiles off one tile closer. 1 action, once per soldier per turn.
-    public const int DragReach = 2;
 
     // VAULT: a straight two-tile hop over a cover tile. 1 action, once per soldier per turn.
 
@@ -262,9 +256,8 @@ public partial class Game
     // pick within the role, not upgrade to a strictly-better gun).
     public const int ArmoryCost = 7;
     public bool ArmoryMode;          // true = the requisition screen shows the armory picker
-    public Unit ArmorySoldier;       // the soldier being re-armed (null = pick one)
+    public Unit ArmorySoldier;       // the soldier being re-armed (null = the loadout board)
     public void ToggleArmory() { ArmoryMode = !ArmoryMode; ArmorySoldier = null; Hand = null; LoadoutNote = null; Audio.Play("select"); }
-    public List<Unit> ArmoryRoster => _run.Squad.Where(u => !u.IsVip).ToList();
 
     /// Can this soldier be re-armed to weapon kind k right now? (different from current, affordable,
     /// and a legal option for their class.)
@@ -375,16 +368,13 @@ public partial class Game
 
         // one piece of gear a barracks, on top of the slate: a utility or one of the rounds. In the pool they would crowd
         // out training and the plain mods. A barracks with nothing for what the squad has started usually gets a piece that has.
-        if (Gear.Slots)
+        var seat = Enumerable.Range(UtilBase, ShopUtils.Length).ToList();
+        for (int i = 0; i < ShopMods.Length; i++) if (Upgrades.Offered(ShopMods[i])) seat.Add(UtilBase + ShopUtils.Length + i);
+        offer.Add(seat[rng.Next(seat.Count)]);
+        if (_run != null && Synergy.Live)
         {
-            var seat = Enumerable.Range(UtilBase, ShopUtils.Length).ToList();
-            for (int i = 0; i < ShopMods.Length; i++) if (Upgrades.Offered(ShopMods[i])) seat.Add(UtilBase + ShopUtils.Length + i);
-            offer.Add(seat[rng.Next(seat.Count)]);
-            if (_run != null && Synergy.Live)
-            {
-                var owned = Synergy.Owned(_run);
-                Synergy.LeadPick(offer, seat, i => GearOf(i) is var id && id != UpId.None && Synergy.Partners(owned, id, null).Count > 0, rng.Next);
-            }
+            var owned = Synergy.Owned(_run);
+            Synergy.LeadPick(offer, seat, i => GearOf(i) is var id && id != UpId.None && Synergy.Partners(owned, id, null).Count > 0, rng.Next);
         }
 
         // (3) COUNTER-PREP: a situational extra slot, only when a faction is actually telegraphed
@@ -459,7 +449,7 @@ public partial class Game
         if (item is ScoutItem or LoadsItem) return SupportDesc(item);
         if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered, _run.NextNodes().Count(n => n.Faction == PrepFactionOffered), _run.NextNodes().Count);
         if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
-        if (Gear.Slots && item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
+        if (item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
     }
     public int ShopCostAt(int item) => item is ScoutItem or LoadsItem ? SupportCost : GearOf(item) is var id && id != UpId.None ? Upgrades.Of(id).Cost
@@ -491,53 +481,10 @@ public partial class Game
     // HUD / autopilot / CheckEnd) treats the two as one set — planting just widens it, cutting the
     // long empty march to the corner without touching difficulty.
     public List<(int x, int y)> EvacZone = new();
-    // BEACON (Evac only, one per mission): a soldier spends 1 action to drop a forward evac beacon on
-    // their tile; its walkable 3x3 (centre + ring) is UNIONed into EvacZone. These fields are per-mission
-    // transient (reset in SetupMission) — no persisted state, so no enum/ordinal churn.
-    public bool BeaconPlanted;                       // true once the single beacon has been dropped
-    public (int x, int y) BeaconTile;                // the beacon's centre tile (for the renderer marker)
-    public List<(int x, int y)> BeaconZone = new();  // the walkable 3x3 tiles the beacon added to EvacZone
-    // A soldier may DEPLOY a beacon on the plain Evac objective (forward staging past the half-line — the
-    // shipped W6 de-drag) and — APEX W8 — on ESCORT, where marching the leashed VIP to the far corner was
-    // the flagged ~14-turn drag. Escort's gate is STRICTER (far third + cold LZ, see EscortBeaconOk):
-    // CheckEnd's Escort test is just "VIP in zone", so a permissive plant would be an instant win.
-    // W4 (SIGNAL): RESCUE gets the same treatment ONCE THE CAPTIVE IS FREED — the freed walk-out to
-    // the fixed corner was the same drag Escort had, and its win test is likewise just "freed VIP in
-    // zone", so the plant carries Escort's FULL strict gate (see CanBeacon). While the captive is
-    // still caged there is no asset to extract, so no beacon. Endless has no extraction. As
-    // always the beacon is once-per-mission, planted by a real soldier standing on WALKABLE FLOOR
-    // (a non-floor planter refuses gracefully, never crashes).
-    public bool HasBeaconAction => !VerbMerge && (Objective == Objective.Evac || Objective == Objective.Escort
-                                    || (Objective == Objective.Rescue && !CaptiveLocked))
-                                   && Mode != GameMode.Endless
-                                   && !ExtractionLive;   // B3: a forward beacon would shortcut the far exit
-    public bool CanBeacon(Unit u)
-    {
-        using var _t = Truth();   // the button's own answer, never the bot's view
-        return HasBeaconAction && !BeaconPlanted && u != null && u.Team == Team.Player && !u.IsVip
-           && !(Atlas.Tall && Grid.FloorAt(u.X) < Atlas.Top)       // a bird lands on a roof, not on a landing
-           && u.CanAct && Grid.IsFloor(u.X, u.Y) && !EvacZone.Contains((u.X, u.Y))
-           // the strict far-third + cold-LZ gate applies to BOTH asset-walk objectives (Escort, and
-           // Rescue once freed — HasBeaconAction only admits Rescue in the freed state): their win
-           // is "VIP in zone", so a permissive plant would be a near-instant win. Evac stays on the
-           // shipped half-line discipline (its win needs the WHOLE squad in the zone).
-           && ((Objective != Objective.Escort && Objective != Objective.Rescue) || EscortBeaconOk(u));
-    }
-
-    /// APEX W8 — the ESCORT anti-trivialization gate. The planter must have genuinely PUSHED the map:
-    ///   (1) FAR THIRD — u.X >= Grid.W*2/3. The VIP spawns in the squad wedge, so a spawn-side plant
-    ///       plus one leash step would win Escort without crossing the board (Evac's shipped HALF-LINE
-    ///       staging must NOT be shared here — its win needs the whole squad in the zone; Escort's
-    ///       needs only the VIP).
-    ///   (2) COLD LZ — no LIVING, non-routed enemy within Chebyshev 3 of the planter, at ANY alert
-    ///       tier. Dormant counts: pods stay non-Alert while the squad is concealed and DoBeacon
-    ///       deliberately doesn't break stealth, so an "Alert-only" test would let a concealed squad
-    ///       plant beside a sleeping pod and leash-win before it ever wakes. A ROUTED survivor is
-    ///       fleeing, not holding ground, so it doesn't veto the plant.
-    bool EscortBeaconOk(Unit u)
-        => u.WX >= Grid.W * 2 / 3
-           && !Enemies.Any(e => e.Alive && e.Routed == 0
-                                && Util.ChebyDist(u.X, u.Y, e.X, e.Y) <= 3);
+    // The cut BEACON verb's three fields: always empty, kept because a mission save holds them by name.
+    public bool BeaconPlanted;
+    public (int x, int y) BeaconTile;
+    public List<(int x, int y)> BeaconZone = new();
 
     // ---- W10 INTEL CACHE: an optional gold-diamond pickup tile spawned mid/far-field every
     // campaign mission (Mission.PlaceIntelCache, PlaceBarrels-style reachability guard). A soldier
@@ -572,7 +519,6 @@ public partial class Game
     public const int PressureMax   = 4;        // rung cap
     public const int PressureAimPerRung = 3;   // enemy aim bonus per rung (+3..+12)
     public int Pressure;                        // current rung 0..PressureMax (HUD reads this)
-    public bool PressureActive => Pressure > 0; // for HUD pulse
     int _pressureWaves;                         // count of reinforcement waves the clock has dropped
 
     // ── C3 THE TWO GAMES: the clock's two arms are not the same thing ────────────────────────
@@ -1077,11 +1023,6 @@ public partial class Game
     public HashSet<int> SabotageBlown = new();
     public bool HasSabotage => Objective == Objective.Sabotage || RelayStage || RelayLit && !_litNew;
     public bool HasHackAction => HasTerminal || HasSabotage || HasLoot;   // B4: GRAB / PASS share the slot
-    // EXTRACT (lift-out): on the zone-based extraction objectives, a soldier standing in the
-    // evac zone can haul an adjacent ally / VIP / freed captive aboard — pulling them the last
-    // step into the zone. Cuts the long Evac/Escort "everyone walk to the corner" drag.
-    public bool HasExtractAction => !VerbMerge && (Objective == Objective.Evac || Objective == Objective.Escort
-                                    || Objective == Objective.Rescue || Objective == Objective.Steal);
 
     // DECAPITATE: one designated enemy is the High-Value Target; killing it WINS the
     // mission outright (no need to clear the map). Designated from the Enemies list in
@@ -1716,15 +1657,6 @@ public partial class Game
     {
         RefreshMetaWidths();
         TakeOrder();
-        if (NoPersist || !MetaProg.Gifts) return;
-        if (SaveGame.HasUnlock((int)MetaUnlock.StartIntel))
-            _run.Intel += 15;
-        if (SaveGame.HasUnlock((int)MetaUnlock.StartBoon))
-        {
-            RandomDoctrine();
-        }
-        if (SaveGame.HasUnlock((int)MetaUnlock.StartArmor))
-            foreach (var u in _run.Squad) u.Armor += 1;
     }
 
     /// One random doctrine the squad does not have yet.
@@ -1899,7 +1831,7 @@ public partial class Game
         if (CachePresent) Ring(CacheX, CacheY, 0);
         foreach (var site in Sites) foreach (var t in site.Tiles) Ring(t.x, t.y, 1);
         // a task mission's exit is hidden by now, and a rift or a drift on it was possible: a hole in the way out
-        if (Mission.Rooms) foreach (var t in PendingEvac) Ring(t.x, t.y, 1);
+        foreach (var t in PendingEvac) Ring(t.x, t.y, 1);
         Terrain.Stamp(Grid, BiomeIndex, _run != null ? _run.MapSeed : 0, n, reserved);
     }
 
@@ -1929,7 +1861,7 @@ public partial class Game
         // campaign / endless / training are byte-identical.
         // IT MUST BE SET HERE AND NOT AT THE rosterTier LINE: the VIP is built before that point,
         // and a depth published after it would hand MakeVip the PREVIOUS mission's dial.
-        Mission.ModeDepth = Mode == GameMode.Skirmish && Mission.ModeDepthOn
+        Mission.ModeDepth = Mode == GameMode.Skirmish
             ? Mission.ModeTierFor(_run.HeatLevel)
             : -1;
         // TEMPO wave 4: publish ALL this mission's combat statics in one lifecycle call — the run's
@@ -1991,7 +1923,7 @@ public partial class Game
         Aboard.Clear(); LeftBehindLastMission = 0;   // B1: nobody is aboard at the start of a mission
         WithdrawalSpawned = 0;                        // B3
         PendingEvac.Clear(); EvacOpen = false;        // B2
-        BeaconPlanted = false; BeaconZone.Clear(); BeaconTile = default;   // forward evac beacon is fresh each mission
+        BeaconPlanted = false; BeaconZone.Clear(); BeaconTile = default;
         HackProgress = 0;
         SabotageSites.Clear();
         SabotageBlown.Clear();
@@ -2172,9 +2104,7 @@ public partial class Game
         // tiers, so nothing here is a new archetype table — and the named mid-boss fields from
         // heat 4 (ELITE CADRE, the rung that also opens Ai.Tier 1). Campaign/endless/training pass
         // n, so the campaign path is byte-identical (PAIRTEST + the inert balance diff are the gate).
-        // P4's roster tier and P14's depth are the SAME formula (Mission.ModeTierFor) but they are
-        // separate levers: SIGHTLINE_MODEDEPTH=0 must restore P14's four consumers WITHOUT undoing
-        // P4's roster opening, so this line does not read Mission.ModeDepth.
+        // P4's roster tier and P14's depth are the SAME formula (Mission.ModeTierFor).
         int rosterTier = Mode == GameMode.Skirmish ? Mission.ModeTierFor(heat) : Run.Pace(n);   // C1: paced
         bool modeMidBoss = Mode == GameMode.Skirmish && heat >= 4;
         // P19 THE ROSTER CONTESTS — the campaign NODE the player routed through, handed to the
@@ -3663,7 +3593,7 @@ public partial class Game
         {
             Fx.Stamp(d.Pos + new Vector2(0, -34), "KIA  " + d.FullName, Pal.Foe, 30f, 2.4f);
             _missionKia.Add($"{d.FullName}  ({HowKilled(d, killer)})");
-            if (Gear.Slots && Gear.WornBy(d) is { Count: > 0 } worn) _lostGear.Add($"LOST WITH {d.Name}:  {string.Join(", ", worn.ConvertAll(i => Upgrades.Of(i).Name))}");
+            if (Gear.WornBy(d) is { Count: > 0 } worn) _lostGear.Add($"LOST WITH {d.Name}:  {string.Join(", ", worn.ConvertAll(i => Upgrades.Of(i).Name))}");
             DeathFlash = 1f;
             Fx.AddShake(9f);
             // C1 VOICE: the same two beats as the DOWN path — a bonded mate reacting, and the
@@ -3823,7 +3753,7 @@ public partial class Game
                                                  // survivor earns the scar track too (recovery forced it,
                                                  // the revive path didn't)
         d.OnOverwatch = false; d.OwFocused = false; d.OwBrace = false; d.Hunkered = false;
-        d.RunGun = false; d.Blitz = false; d.Steady = false; d.Slipstreaming = false; d.ClearVerbStances();
+        d.Slipstreaming = false; d.ClearVerbStances();
         d.ActionsLeft = 0;
         PurgeAnimsFor(d);                        // queued moves + surplus reactions at the falling body
         if (Selected == d) Selected = null;
@@ -3844,8 +3774,7 @@ public partial class Game
         // P14: was `Reinforce`, the reinforcement alarm — see the VIP DOWN note in KillUnit. The
         // Casualty cue for this same body fired a few lines above; the banner adds no second sound.
         ShowBanner($"SOLDIER DOWN - THEY HOLD FOR {DownedTimerTurnsNow}, {DownedTimerTurnsNow - 1} TURNS TO ACT", true, Audio.SilentCue);
-        BannerSub = Carry ? "TEND them [E] to stop the bleeding and carry them - a corpsman's PATCH gets them up"
-                          : "stabilize to stop the bleeding - a corpsman's PATCH gets them up";
+        BannerSub = "TEND them [E] to stop the bleeding and carry them - a corpsman's PATCH gets them up";
         // C1 VOICE: the squad has bonds and the game has never once acknowledged one. BondPartnerOf
         // returns null unless a REAL bonded squadmate is on their feet, so a bondless soldier can
         // never draw this line. If nobody is bonded to them, the last one up may speak instead.
@@ -3871,40 +3800,6 @@ public partial class Game
         _expiringDown = false;
     }
 
-    /// STABILIZE (universal verb): any soldier with an action, Chebyshev-adjacent to a downed,
-    /// un-stabilized ally. 1 action, does NOT end the turn (the DRAG/EXTRACT support convention).
-    public Unit StabilizeTarget(Unit u)
-    {
-        if (u == null || u.Team != Team.Player || u.IsVip || !u.CanAct || u.ActionsLeft < 1) return null;
-        foreach (var p in Players)
-        {
-            if (p == u || !p.Alive || !p.Downed || p.Stabilized) continue;
-            if (Grid.Near(u.X, u.Y, p.X, p.Y, 1)) return p;
-        }
-        return null;
-    }
-
-    public bool CanStabilize(Unit u) => StabilizeTarget(u) != null;
-
-    void DoStabilize()
-    {
-        using var _t = Truth();
-        var t = StabilizeTarget(Selected);
-        if (t == null) return;
-        Selected.ActionsLeft -= 1;               // a support action — never ends the turn
-        t.Stabilized = true;
-        XpAct(Selected);
-        Stats.RecordAction("STABILIZE");         // W2 verb telemetry chokepoint
-        Fx.PopText(t.Pos + new Vector2(0, -30), "STABILIZED", Pal.Good, 20f, outcome: true);
-        Fx.Burst(t.Pos, Pal.Good, 12, 120f, 0.45f, 3f);
-        Fx.PopText(Selected.Pos + new Vector2(0, -30), "STABILIZE", Pal.Good, 15f);
-        // THE BEAT: a mend sounds like a mend (was the "reload" cha-chk). P14: panned to the patient.
-        Audio.Cue(Audio.GameEvent.Mend, panX: Util.Clamp(t.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
-        // C1 VOICE: the clutch save. This is the beat the game most needed words for — 146 soldiers
-        // went down across 16 measured campaigns and exactly ONE was revived, in total silence.
-        Bark(Voice.Beat.Stabilize, Selected, t);
-    }
-
     /// True when killing `d` decides the mission (last hostile on an Eliminate, a squad
     /// wipe, or the lost VIP) — used to punch up the final blow into a brief kill-cam.
     bool IsMissionEndingKill(Unit d)
@@ -3925,10 +3820,6 @@ public partial class Game
         killer.Kills++;
         if (killer.Team != Team.Player || killer.IsVip) return;
         if (_blow.On is { Team: Team.Enemy } && _blow.By == null) { _blow.By = killer; NameBlow(); }     // a blast, a fall: whoever is credited
-        // FUL-10 LGD: kills count DOUBLE toward rank — a second credit, the same contract-gated
-        // kill-credit family as IronVeterans' debrief bonus. Feats stay single (KillsThisTurn
-        // below is untouched). Inert at Contract.None.
-        if (_run != null && _run.Contract == Contract.LivingLegends && Xp.ByKills) killer.Kills++;   // XP: Game.XpFoeDown
         killer.KillsThisTurn++;
         if (killer.KillsThisTurn >= 2 && !killer.FeatMultiKill)
         { killer.FeatMultiKill = true; FeatBanner(killer, "MULTI-KILL"); }
@@ -4169,13 +4060,6 @@ public partial class Game
             EnvDamage(u, Math.Max(1, dmg), "STRIKE", Pal.RGBA(255, 160, 90));
         }
         foreach (int pod in wokePods) ActivatePod(pod);
-    }
-
-    /// True when a barrel sits adjacent-or-on a soldier cluster worth detonating (AI/autopilot aid).
-    public bool BarrelNearFoesOf(int x, int y, Team victims, int radius = BarrelRadius)
-    {
-        var list = victims == Team.Player ? Players : Enemies;
-        return list.Count(u => u.Alive && Grid.Near(u.X, u.Y, x, y, radius)) >= 1;
     }
 
     /// Detonate the barrel at (bx,by): cover-ignoring AoE to both teams, cover demolition, a
@@ -4562,7 +4446,7 @@ public partial class Game
                 else
                 {
                     // debrief screen: bench toggles are available before choosing a node/card
-                    if (!AutoPlay && Gear.Slots && (Inp.IsKeyPressed(KeyboardKey.A)
+                    if (!AutoPlay && (Inp.IsKeyPressed(KeyboardKey.A)
                         || (Inp.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.LoadoutBtn))))
                     { _shopDone = false; ToggleArmory(); break; }        // back to the loadout; the promotions are done and stay done
                     if (!AutoPlay) HandleBenchClick();
@@ -5529,12 +5413,12 @@ public partial class Game
     public string WhyNoFire(Unit u) => u == null ? null : u.ActionsLeft <= 0 ? "NO ACTIONS LEFT" : !u.CanAct ? null : WhyNoAttack(u) ?? (HasAnyTarget(u) ? null : "NO TARGET FROM HERE");
 
     /// The number the player sees: the odds, plus the snap penalty IssueShoot will apply to a rushed
-    /// second shot. RUN&GUN's bonus shot and GUNSLINGER fire at full aim.
+    /// second shot. GUNSLINGER fires at full aim.
     internal ShotOdds OddsWithReasons(Unit a, Unit d)
     {
         HoverLines.Clear();
         var o = AsFired(a, () => Combat.ComputeOdds(Grid, a, d, HoverLines));
-        if (!a.FiredThisTurn || a.RunGun) return o;
+        if (!a.FiredThisTurn) return o;
         if (a.HasPerk(Perk.Gunslinger)) { HoverLines.Add(new ShotLine("DOUBLE-TAP", 0, 0, "full aim", false)); return o; }
         HoverLines.Add(new ShotLine("RUSHED 2ND SHOT", SnapAim, 0, null, false));
         o.HitChance = Util.Clamp(o.HitChance + SnapAim, 1, 99);
@@ -5549,19 +5433,15 @@ public partial class Game
         if (Inp.IsKeyPressed(KeyboardKey.Tab)) CycleSelection();
         if (Inp.IsKeyPressed(KeyboardKey.One)) { if (AimMode || Selected == null || !Selected.CanAct || Selected.Ammo > 0 && HasAnyTarget(Selected)) ToggleAim(); else NoShot(); }
         if (Inp.IsKeyPressed(KeyboardKey.Two)) DoAction("overwatch");
-        if (Inp.IsKeyPressed(KeyboardKey.F)) DoAction("focusow");   // COUNTERPLAY: braced cone watch
-        if (Inp.IsKeyPressed(KeyboardKey.B)) DoAction("brace");            // UNDERTOW W2: disrupting interrupt watch
         if (Inp.IsKeyPressed(KeyboardKey.Three)) AskHunker();
         if (Inp.IsKeyPressed(KeyboardKey.Four)) DoAction("grenade");
         if (Inp.IsKeyPressed(KeyboardKey.Five)) DoAction("ability");
         if (Inp.IsKeyPressed(KeyboardKey.Six)) DoAction("item");
-        if (Inp.IsKeyPressed(KeyboardKey.Seven)) DoAction(VerbCut("drag") ? "verb2" : "drag");
-        if (Inp.IsKeyPressed(KeyboardKey.Eight)) DoAction(VerbCut("shove") ? "capstone" : "shove");
+        if (Inp.IsKeyPressed(KeyboardKey.Seven)) DoAction("verb2");
+        if (Inp.IsKeyPressed(KeyboardKey.Eight)) DoAction("capstone");
         if (Inp.IsKeyPressed(KeyboardKey.Nine)) DoAction("vault");
         if (Inp.IsKeyPressed(KeyboardKey.H)) DoHack();
         if (Inp.IsKeyPressed(KeyboardKey.E)) DoAction("stabilize");
-        if (Inp.IsKeyPressed(KeyboardKey.G)) DoAction("beacon");          // UNDERTOW W6: deploy forward evac beacon (moved off B — collided with W2 BRACE)
-        if (Inp.IsKeyPressed(KeyboardKey.X)) DoAction("extract");
         if (Inp.IsKeyPressed(KeyboardKey.J)) DoBoard();        // B1: board the extraction (big board)
         if (Inp.IsKeyPressed(KeyboardKey.Z)) AskCallEvac();     // B1: call the extraction in
         if (Inp.IsKeyPressed(KeyboardKey.R)) DoReload();
@@ -5682,7 +5562,7 @@ public partial class Game
         if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET" + NoMarchNow;      // whatever is there, the answer is the same
         if (!Grid.IsFloor(x, y)) return "NOBODY CAN STAND THERE";
         int c = MoveCost[x, y];
-        if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Blitz && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
+        if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
         return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : TooFar(x, y) + NoMarchNow;
@@ -6077,22 +5957,16 @@ public partial class Game
             case "shoot": ToggleAim(); break;
             case "grenade": ArmUtility(0); break;
             case "item": ArmUtility(1); break;
-            case "shove": ArmVerb("shove"); break;
-            case "drag": ArmVerb("drag"); break;
             case "vault": ArmVerb("vault"); break;
             case "ability": if (PatchAsks && Selected?.Ability == AbilityKind.Heal && (Armed("patch") || CanAbility(Selected))) { ArmVerb("patch"); break; } if (StanceOpen && _awayFromStance) { _awayFromStance = false; SayNo("READY ALREADY. ONCE MORE PUTS IT AWAY"); } else if (!TakeBackStance()) DoAbility(); break;
             case "verb2": ArmUp(Selected?.Verb2 ?? UpId.None); break;
             case "capstone": ArmUp(Selected?.Capstone ?? UpId.None); break;
-            case "overwatch": if (VerbMerge) ArmVerb("watch"); else DoOverwatch(); break;
-            case "focusow": DoFocusOverwatch(); break;
-            case "brace": DoBrace(); break;
+            case "overwatch": ArmVerb("watch"); break;
             case "hunker": DoHunker(); break;
             case "hack": DoHack(); break;
-            case "beacon": DoBeacon(); break;
-            case "extract": DoExtract(); break;
             case "board": DoBoard(); break;          // B1
             case "callevac": AskCallEvac(); break;    // B1
-            case "stabilize": if (Carry) DoTend(); else DoStabilize(); break;
+            case "stabilize": DoTend(); break;
             case "reload": DoReload(); break;
             case "showall": ToggleShowAllVerbs(); break;   // T1: the permanent verb-staging escape
         }
@@ -6193,28 +6067,6 @@ public partial class Game
         }
     }
 
-    // ---- SHOVE (forced-movement verb) ----
-    /// Can the selected soldier shove right now? Needs an action, no shove spent this turn,
-    /// and at least one alive enemy standing within ShoveReach (Chebyshev <= 2).
-    public bool CanShove(Unit u)
-    {
-        if (VerbMerge || u == null || u.Team != Team.Player || !u.CanAct || u.ShovedThisTurn || u.Carrying != null) return false;
-        foreach (var e in Enemies)
-            if (e.Alive && Grid.Near(u.X, u.Y, e.X, e.Y, ShoveReach) && (AutoPlay || Vision.Shows(e))) return true;
-        return false;
-    }
-
-    /// Is `target` a legal shove target for `u`? An alive enemy within ShoveReach tiles
-    /// (Chebyshev <= 2, never the same tile), with the shover able + not having shoved yet.
-    bool ShoveTargetOk(Unit u, Unit target)
-    {
-        if (u == null || target == null || !u.CanAct || u.ShovedThisTurn || u.Carrying != null) return false;
-        if (!target.Alive || target.Team != Team.Enemy) return false;
-        int dx = Atlas.Dx(u.X, target.X), dy = target.Y - u.Y;
-        if (dx == 0 && dy == 0) return false;
-        return Grid.Near(u.X, u.Y, target.X, target.Y, ShoveReach);
-    }
-
     // ---- MARK (sharpshooter VERB): designate a foe; the whole squad shoots it better this round ----
 
     /// Is `target` a legal MARK target for sharpshooter `u`? An alive, visible (line-of-sight)
@@ -6266,7 +6118,7 @@ public partial class Game
     // ---- GRAPPLE (assault VERB): yank a nearby foe 1 tile toward you, out of its cover ----
 
     /// Is `target` a legal GRAPPLE target for assault `u`? An alive enemy within GrappleReach
-    /// (Chebyshev) that hasn't been repositioned this turn (shares the SHOVE budget). Reuses the
+    /// (Chebyshev) that hasn't been repositioned this turn. Reuses the
     /// ShoveAnim, so it's anti-loop-bounded the same way.
     bool GrappleTargetOk(Unit u, Unit target)
     {
@@ -6281,20 +6133,20 @@ public partial class Game
 
     /// A grapple pulls level or down, never up; the shove that is its other half goes away from the soldier.
     bool GrappleReaches(int ux, int uy, int tx, int ty, int reach) => Grid.Near(ux, uy, tx, ty, reach)
-        && (!Grid.Levels || (VerbMerge && Util.ChebyDist(ux, uy, tx, ty) == 1) || Grid.LevelAt(ux, uy) <= Grid.LevelAt(tx, ty));
+        && (!Grid.Levels || Util.ChebyDist(ux, uy, tx, ty) == 1 || Grid.LevelAt(ux, uy) <= Grid.LevelAt(tx, ty));
 
     /// Which way a grapple moves `t`: one tile toward the soldier, or away if it already stands beside them.
     (int dx, int dy) GrappleDir(Unit u, Unit t) => GrappleDir(u.X, u.Y, t.X, t.Y);
     static (int dx, int dy) GrappleDir(int ux, int uy, int tx, int ty)
     {
-        int s = VerbMerge && Util.ChebyDist(ux, uy, tx, ty) == 1 ? -1 : 1;
+        int s = Util.ChebyDist(ux, uy, tx, ty) == 1 ? -1 : 1;
         return (s * Util.Dir(tx, ux), s * Math.Sign(uy - ty));
     }
 
     /// Yank `target` ONE tile TOWARD the assault (pull direction = sign(u - target)), reusing
     /// ShoveAnim with the inverted vector. Pulls a foe out of its cover into the open. Costs 1
     /// action + the ability charge; does NOT end the turn. Uses ShovedThisTurn as the per-turn
-    /// budget (shared with SHOVE) so a soldier can't loop reposition verbs.
+    /// budget so a soldier can't loop reposition verbs.
     void IssueGrapple(Unit u, Unit target)
     {
         using var _t = Truth(); using var _b = Blow();
@@ -6306,7 +6158,7 @@ public partial class Game
         Stats.RecordAction("GRAPPLE");   // W2 verb telemetry
         if (SquadConcealed) BreakConcealment(u);   // a grapple is aggression
         if (!target.Active) ActivatePod(target.PodId);
-        Fx.PopText(target.Pos + new Vector2(0, -34), VerbMerge && Util.ChebyDist(u.X, u.Y, target.X, target.Y) == 1 ? "SHOVED" : "GRAPPLED", Pal.Friend, 18f);
+        Fx.PopText(target.Pos + new Vector2(0, -34), Util.ChebyDist(u.X, u.Y, target.X, target.Y) == 1 ? "SHOVED" : "GRAPPLED", Pal.Friend, 18f);
         XpTouch(u, target);
         Enqueue(new ShoveAnim(u, target, dx, dy), Team.Player);
         // BREACHER fork: the grapple also STAGGERS — the yanked foe loses overwatch + hunker and takes
@@ -6321,34 +6173,8 @@ public partial class Game
         ClearModes();
     }
 
-    /// Shove an adjacent enemy 1 tile directly away (soldier -> target direction). Costs 1
-    /// action, does NOT end the turn, once per soldier per turn. The ShoveAnim resolves the
-    /// slide (clear destination -> move + break the target's overwatch/hunker) or the collision
-    /// (blocked -> small damage + stagger) when it becomes the active anim.
-    void IssueShove(Unit u, Unit target)
-    {
-        using var _t = Truth(); using var _b = Blow();
-        if (!ShoveTargetOk(u, target)) { ClearModes(); return; }
-        int dx = Util.Dir(u.X, target.X), dy = Math.Sign(target.Y - u.Y);
-        u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);   // 1 action; never ends the turn
-        u.ShovedThisTurn = true;                          // one shove per soldier per turn (anti-loop)
-        Stats.RecordAction("SHOVE");                      // W2 verb telemetry (review fix: no invisible verbs)
-        // shoving a dormant pod is aggression -> it wakes (mirrors a shot revealing a pod).
-        if (!target.Active) ActivatePod(target.PodId);
-        XpTouch(u, target);
-        Enqueue(new ShoveAnim(u, target, dx, dy), Team.Player);
-        ClearModes();
-    }
-
-    /// FUL-6 FIELD DRILLS rework (the FUL-5 verdict consumed — REWORK, not retire): the old proc
-    /// (a SECOND drag/vault by one soldier in one turn) was self-consuming — a legal drag lands
-    /// its target at Cheby-1, which is un-draggable (DragTargetOk's toward-tile rule), so the
-    /// geometry the second use needs is destroyed by the first; measured 0 procs across every
-    /// batch, vaults 0. New effect: *a DRAG or VAULT drills the soldier forward — +1 tile of
-    /// movement for the rest of that turn* (MoveBudget +2 half-steps; Combat.FieldCraftLimit
-    /// stays 2/turn — COMBATTEST's fieldDrills pins untouched). PROC honesty: RecordProc fires
-    /// HERE at the grant site — the effect deterministically exists once granted (the TRR
-    /// rout-start precedent). Once per soldier per turn (DrilledThisTurn, reset in BeginTurn).
+    /// FIELD DRILLS: a VAULT drills the soldier forward, +1 tile of movement for the rest of that turn
+    /// (MoveBudget +2 half-steps). Once per soldier per turn (DrilledThisTurn, reset in BeginTurn).
     void GrantFieldDrill(Unit u)
     {
         if (!HasBoon(Boon.FieldDrills) || u.DrilledThisTurn) return;
@@ -6356,60 +6182,6 @@ public partial class Game
         Stats.RecordProc("FDR");
         Fx.PopText(u.Pos + new Vector2(0, -46), "DRILLED +1 MOVE", Pal.Good, 15f);
         RecomputeMoveCost();   // the surplus tile must appear in the move overlay immediately
-    }
-
-    // ---- DRAG (FIELD CRAFT W1, universal): pull an adjacent ALLY one tile toward you ----
-    /// Can the selected soldier DRAG right now? Needs an action, no drag spent this turn, and at
-    /// least one adjacent (Chebyshev==1) alive friendly with a legal landing tile (one step toward us).
-    public bool CanDrag(Unit u)
-    {
-        // W10: per-turn COUNTER vs Combat.FieldCraftLimit (1; FIELD DRILLS boon 2) instead of a bool
-        if (Carry || u == null || u.Team != Team.Player || !u.CanAct || u.ActionsLeft < 1
-            || u.DragsThisTurn >= Combat.FieldCraftLimit(u)) return false;
-        foreach (var a in Players)
-            if (DragTargetOk(u, a)) return true;
-        return false;
-    }
-
-    /// Is `ally` a legal DRAG target for `u`? An alive friendly (incl. VIP/freed captive) within
-    /// Chebyshev DragReach (1..2), not self, where the tile one step CLOSER to the dragger
-    /// (dir = sign(u - ally)) is in-bounds floor + unoccupied + NOT the dragger's own tile. A
-    /// Chebyshev-1 ally fails (its only toward-tile is the dragger) — by design, you can't pull
-    /// someone already beside you; a Chebyshev-2 ally is pulled to the tile 1 away (legal + useful).
-    bool DragTargetOk(Unit u, Unit ally)
-    {
-        if (u == null || ally == null || !u.CanAct || u.ActionsLeft < 1
-            || u.DragsThisTurn >= Combat.FieldCraftLimit(u)) return false;
-        if (ally == u || !ally.Alive || ally.Team != Team.Player) return false;
-        if (ally.IsVip && CaptiveLocked) return false;          // caged captive is immovable until freed (mirrors Mark/Grapple/Pin/Extract)
-        int dx = Atlas.Dx(u.X, ally.X), dy = ally.Y - u.Y;
-        if (dx == 0 && dy == 0) return false;
-        if (!Grid.Near(u.X, u.Y, ally.X, ally.Y, DragReach)) return false;
-        var (lx, ly) = Grid.Beside(ally.X, ally.Y, Util.Dir(ally.X, u.X), Math.Sign(u.Y - ally.Y));   // one step toward the dragger
-        if (lx == u.X && ly == u.Y) return false;                        // never onto the dragger's own tile (a Chebyshev-1 ally hits this)
-        return Grid.Push(ally.X, ally.Y, Util.Dir(ally.X, u.X), Math.Sign(u.Y - ally.Y), out _) && !IsOccupiedByOther(lx, ly, ally);
-    }
-
-    /// Pull `ally` ONE tile toward the dragger (move dir = sign(u - ally)), reusing ShoveAnim with the
-    /// friendly target — the slide routes the dragged unit's arrival through OnUnitEnteredTile
-    /// (overwatch/bleed/fire/concealment-reveal apply like any move). Costs 1 action; does NOT end the
-    /// turn; once/soldier/turn (DraggedThisTurn). Moving an ally is not aggression -> does NOT break
-    /// concealment, but if the ally lands within RevealRange of an active foe the normal reveal fires.
-    void IssueDrag(Unit ally)
-    {
-        using var _t = Truth();
-        if (!DragTargetOk(Selected, ally)) { ClearModes(); return; }
-        var u = Selected;
-        int dx = Util.Dir(ally.X, u.X), dy = Math.Sign(u.Y - ally.Y);   // direction the ally MOVES (toward us)
-        u.ActionsLeft = Math.Max(0, u.ActionsLeft - 1);   // 1 action; never ends the turn
-        u.DragsThisTurn++;                                // counted vs Combat.FieldCraftLimit (anti-loop)
-        GrantFieldDrill(u);                               // FUL-6: FIELD DRILLS +1-move drill (proc at grant)
-        Stats.RecordAction("DRAG");                       // W2 verb telemetry
-        Fx.PopText(ally.Pos + new Vector2(0, -32), "DRAG", Pal.Friend, 17f);
-        Fx.Burst(ally.Pos, Pal.Friend, 8, 100f, 0.35f, 2.5f);
-        Audio.Play("move");
-        Enqueue(new ShoveAnim(u, ally, dx, dy), Team.Player);
-        ClearModes();
     }
 
     // ---- VAULT (FIELD CRAFT W1, universal): leap an adjacent cover tile to the floor on its far side ----
@@ -6473,11 +6245,11 @@ public partial class Game
 
     /// What the walk to this tile costs the selected soldier, in actions; the pointer says it (`View3D.LevelLine`).
     /// SLIPSTREAM: the standard reposition is a DISCOUNTED one-action move (silent, never a 2-action dash). PATHFINDER (Ranger fork)
-    /// makes it TRULY FREE (0 actions), which is the fork's load-bearing differentiator (not just a faster cooldown). Blitz: one action cheaper.
+    /// makes it TRULY FREE (0 actions), which is the fork's load-bearing differentiator (not just a faster cooldown).
     public int MoveActions(int tx, int ty)
     {
         int need = MoveCost[tx, ty] <= Selected.MoveBudget ? 1 : 2;
-        return Selected.Slipstreaming ? 1 + Upgrades.Sum(Selected, Stat.SlipCost) : Selected.Blitz ? need - 1 : need;
+        return Selected.Slipstreaming ? 1 + Upgrades.Sum(Selected, Stat.SlipCost) : need;
     }
 
     void IssueMove(int tx, int ty)
@@ -6487,7 +6259,6 @@ public partial class Game
         int c = MoveCost[tx, ty];
         if (c <= 0) return;
         int cost = MoveActions(tx, ty);
-        bool blitz = Selected.Blitz;
         bool slip = Selected.Slipstreaming;                 // ranger SLIPSTREAM: this move is silent (no overwatch)
         if (cost > Selected.ActionsLeft) return;
         var path = WayTo(tx, ty);
@@ -6511,7 +6282,6 @@ public partial class Game
         }
         _walkContact = foe != null ? (Selected, foe, tx, ty) : null;
         Selected.ActionsLeft -= cost;
-        if (blitz) Selected.Blitz = false;
         if (slip) _slipDest = (tx, ty);                     // mark the silent move's destination (cleared on arrival)
         EnqueuePath(Selected, path, Team.Player);
         Stats.RecordAction("MOVE");   // W2 verb telemetry (no-op unless the balance harness)
@@ -6533,20 +6303,15 @@ public partial class Game
         // second action to REPOSITION (duck into cover / break LoS), take a rushed FOLLOW-UP shot, or
         // a support action. The FIRST shot each turn is full aim; a SECOND shot the same turn is
         // "rushed" at the SnapAim penalty (so the 2-shots/turn DPS ceiling matches the old double-snap,
-        // but the new bet is "duck vs double-tap"). RUN&GUN is the Assault's free bonus shot (full aim).
+        // but the new bet is "duck vs double-tap").
         int aimMod = 0;
-        if (Selected.RunGun) { Selected.RunGun = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1); }
-        else
-        {
-            // a rushed follow-up shot takes the SnapAim penalty — UNLESS the soldier has GUNSLINGER
-            // (TEMPO wave 5: the double-tap build fires its 2nd shot at full aim).
-            if (Selected.FiredThisTurn && !Selected.HasPerk(Perk.Gunslinger)) aimMod = SnapAim;
-            Selected.FiredThisTurn = true;
-            Selected.MovedAfterFire = false;   // HORIZON: fired-and-stationary => exposed until we move
-            Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1);
-        }
+        // a rushed follow-up shot takes the SnapAim penalty — UNLESS the soldier has GUNSLINGER
+        // (TEMPO wave 5: the double-tap build fires its 2nd shot at full aim).
+        if (Selected.FiredThisTurn && !Selected.HasPerk(Perk.Gunslinger)) aimMod = SnapAim;
+        Selected.FiredThisTurn = true;
+        Selected.MovedAfterFire = false;   // HORIZON: fired-and-stationary => exposed until we move
+        Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1);
         var res = Combat.Resolve(Grid, Selected, target, aimMod);
-        Selected.Steady = false;                         // braced shot consumed
         Selected.FiredFromConcealment = false;           // ambush bonus is for this one shot only
         Enqueue(new ShotAnim(Selected, target, res), Team.Player);
         Stats.RecordAction("SHOOT");   // W2 verb telemetry
@@ -6580,9 +6345,7 @@ public partial class Game
         GoLoud(Selected, bx, by);
         Selected.Ammo--;
         // TEMPO: 1 action, no end-turn (mirrors IssueShoot). A 2nd shot/turn is a rushed follow-up.
-        if (Selected.RunGun) { Selected.RunGun = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1); }
-        else                 { Selected.FiredThisTurn = true; Selected.MovedAfterFire = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1); }
-        Selected.Steady = false;
+        Selected.FiredThisTurn = true; Selected.MovedAfterFire = false; Selected.ActionsLeft = Math.Max(0, Selected.ActionsLeft - 1);
         Selected.FiredFromConcealment = false;
         Enqueue(new BarrelShotAnim(Selected, bx, by), Team.Player);
         Stats.RecordAction("BARREL");   // W2 verb telemetry
@@ -6605,7 +6368,7 @@ public partial class Game
     static void SetWatch(Unit u)
     {
         u.OnOverwatch = true;
-        u.OwBrace = VerbMerge && u.HasUp(UpId.Brace);
+        u.OwBrace = u.HasUp(UpId.Brace);
         u.OwFocused = false; u.ExtraReacts = 0; u.LaneAim = false;   // a lane or a stand set earlier this turn (SURGE) does not carry into this watch
     }
 
@@ -6619,76 +6382,6 @@ public partial class Game
         Selected.ActionsLeft = 0; LogWatch(Selected);
         Stats.RecordAction("OVERWATCH");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 18f);
-        Audio.Cue(Audio.GameEvent.OverwatchSet);
-        AimMode = false;
-        _tutOver = true;
-    }
-
-    /// COUNTERPLAY — FOCUSED overwatch: brace a 90-degree kill-lane toward the aimed tile instead of a
-    /// wide watch. Reacts only inside the cone but with +FocusOwAim (a braced shot). The direction is the
-    /// current cursor/hover tile; if that gives no usable direction, it orients toward the nearest visible
-    /// enemy; if there's still none it falls back to a plain WIDE watch so the action is never wasted.
-    void DoFocusOverwatch()
-    {
-        using var _t = Truth();
-        if (!CanWatch(Selected)) return;
-        if (Selected.HasStatus(StatusKind.Disoriented))
-        { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
-
-        int dx = 0, dy = 0;
-        if (HoverValid && (HoverX != Selected.X || HoverY != Selected.Y))
-        { dx = Atlas.Dx(Selected.X, HoverX); dy = HoverY - Selected.Y; }
-        else
-        {
-            // no aimed tile -> orient toward the nearest visible enemy
-            Unit near = null; int nd = int.MaxValue;
-            foreach (var e in Enemies)
-            {
-                if (!e.Alive || !e.Active) continue;
-                int d = Util.ChebyDist(Selected.X, Selected.Y, e.X, e.Y);
-                if (d < nd && Grid.HasLineOfSight(Selected.X, Selected.Y, e.X, e.Y)) { nd = d; near = e; }
-            }
-            if (near != null) { dx = Atlas.Dx(Selected.X, near.X); dy = near.Y - Selected.Y; }
-        }
-
-        Selected.OnOverwatch = true;
-        Selected.ActionsLeft = 0;
-        if (dx == 0 && dy == 0)
-        {
-            // truly no direction -> a plain wide watch (never waste the action)
-            Selected.OwFocused = false;
-            Stats.RecordAction("OVERWATCH");   // W2 verb telemetry (the fallback IS a wide watch)
-            Fx.PopText(Selected.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 18f);
-        }
-        else
-        {
-            Selected.OwFocused = true;
-            Selected.OwDirX = dx; Selected.OwDirY = dy;
-            Stats.RecordAction("FOCUS");       // W2 verb telemetry
-            Fx.PopText(Selected.Pos + new Vector2(0, -30), "FOCUS", Pal.VipGold, 18f);
-        }
-        Audio.Cue(Audio.GameEvent.OverwatchSet);
-        AimMode = false;
-        _tutOver = true;
-    }
-
-    /// UNDERTOW W2 — BRACE: the INTERRUPT half of the reaction economy. Instead of a lethal overwatch,
-    /// the soldier holds a DISRUPTING reaction: its reaction shot deals reduced damage but, on a hit,
-    /// STAGGERS the mover (zeroes its remaining actions this turn -> its post-move offense is denied).
-    /// A behind player trades a kill for tempo — the earnable comeback lever. Rides the OnOverwatch
-    /// plumbing (threat map, ReactedThisTurn one-reaction cap); the reaction site reads OwBrace.
-    void DoBrace()
-    {
-        using var _t = Truth();
-        if (!CanWatch(Selected)) return;
-        if (Selected.HasStatus(StatusKind.Disoriented))
-        { Fx.PopText(Selected.Pos + new Vector2(0, -30), "DISORIENTED", Pal.Foe, 16f); return; }
-        Selected.OnOverwatch = true;
-        Selected.OwBrace = true;
-        Selected.OwFocused = false;   // brace is a wide disrupting watch, not a cone
-        Selected.ActionsLeft = 0;
-        Stats.RecordAction("BRACE");   // W2 verb telemetry
-        Fx.PopText(Selected.Pos + new Vector2(0, -30), "BRACE", Pal.Good, 18f);
         Audio.Cue(Audio.GameEvent.OverwatchSet);
         AimMode = false;
         _tutOver = true;
@@ -6737,10 +6430,8 @@ public partial class Game
         return dot >= 0.70710678f;     // within +-45 degrees of the cone centre (90-degree arc)
     }
 
-    /// W2 — autopilot FOCUS issuer: a focused overwatch with an EXPLICIT lane direction. The
-    /// interactive DoFocusOverwatch derives its cone from the hover tile, which doesn't exist
-    /// headless; the smart bot computes the approach lane itself (HoldOverwatch's FOCUS probe)
-    /// and commits it here. Falls back to a plain wide watch on a degenerate direction so the
+    /// A watch on one lane, with an EXPLICIT direction: the player's click, or the lane the smart bot
+    /// computes itself (HoldOverwatch's FOCUS probe). Falls back to a plain wide watch on a degenerate direction so the
     /// action is never wasted (progress invariant).
     void IssueFocusWatch(Unit u, int dx, int dy)
     {
@@ -6753,7 +6444,7 @@ public partial class Game
         u.OwDirX = dx; u.OwDirY = dy;
         u.ActionsLeft = 0; LogWatch(u);
         Stats.RecordAction("FOCUS");   // W2 verb telemetry
-        Fx.PopText(u.Pos + new Vector2(0, -30), VerbMerge ? "WATCHING THIS LANE" : "FOCUS", Pal.VipGold, 18f);
+        Fx.PopText(u.Pos + new Vector2(0, -30), "WATCHING THIS LANE", Pal.VipGold, 18f);
         Audio.Cue(Audio.GameEvent.OverwatchSet);
         AimMode = false;
         _tutOver = true;
@@ -6868,40 +6559,6 @@ public partial class Game
         Audio.Cue(Audio.GameEvent.Objective, foe: true);   // the opponent moved the objective backwards
     }
 
-    /// DEPLOY BEACON (Evac only, one/mission): the selected soldier spends ONE action to drop a
-    /// forward extraction beacon on THEIR tile. Its walkable 3x3 (centre + ring, floor tiles only —
-    /// non-floor tiles are clipped) is UNIONed into EvacZone alongside the fixed far-corner fallback,
-    /// so the squad can extract HERE instead of marching to the corner. Modelled on DoHack (validate,
-    /// spend 1 action, no turn-end, FX). Refuses gracefully if CanBeacon is false (never crashes).
-    void DoBeacon()
-    {
-        using var _t = Truth();
-        if (!CanBeacon(Selected)) return;
-        var u = Selected;
-        u.ActionsLeft -= 1;
-        AimMode = false;
-        BeaconPlanted = true;
-        BeaconTile = (u.X, u.Y);
-        BeaconZone.Clear();
-        // stamp the 3x3, skipping non-floor / off-board tiles and any tile already in the fallback zone
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                int bx = u.X + dx, by = u.Y + dy;
-                if (!Grid.IsFloor(bx, by)) continue;          // clip walls / cover / off-board
-                if (EvacZone.Contains((bx, by))) continue;    // don't double-count the fallback corner
-                BeaconZone.Add((bx, by));
-                EvacZone.Add((bx, by));
-            }
-        Stats.RecordAction("BEACON");   // W2 verb telemetry
-        var at = Util.TileCenter(u.X, u.Y);
-        Fx.PopText(at + new Vector2(0, -30), "BEACON SET", Pal.Good, 22f);
-        Fx.Burst(at, Pal.Good, 22, 240f, 0.6f, 4.5f, true);
-        Fx.AddShake(4f);
-        Audio.Cue(Audio.GameEvent.Objective);
-        CheckEnd();   // planting where the squad already stands can complete the extraction outright
-    }
-
     /// The nearest free evac tile to (x,y) within Chebyshev `maxStep`, or null. "Free" = an evac
     /// tile not already occupied by another unit.
     (int x, int y)? NearestFreeEvac(int x, int y, Unit mover, int maxStep)
@@ -6914,56 +6571,6 @@ public partial class Game
             if (d <= maxStep && d < bestD) { bestD = d; best = t; }
         }
         return best;
-    }
-
-    /// The ally a soldier standing in the evac zone could lift out: an adjacent (Chebyshev 1)
-    /// friendly that ISN'T already in the zone — the VIP/freed captive on Escort/Rescue, else any
-    /// other soldier on Evac. Returns null if `u` isn't a securing soldier in the zone, or nobody
-    /// adjacent needs a pull, or there's no free zone tile near the candidate.
-    Unit ExtractCandidate(Unit u)
-    {
-        if (u == null || u.Team != Team.Player || u.IsVip || !u.CanAct) return null;
-        if (!HasExtractAction || !EvacZone.Contains((u.X, u.Y))) return null;
-        Unit best = null;
-        foreach (var c in Players)
-        {
-            if (c == u || !c.Alive) continue;
-            if (EvacZone.Contains((c.X, c.Y))) continue;             // already secured
-            if (!Grid.Near(u.X, u.Y, c.X, c.Y, 1)) continue;    // must be adjacent to the puller
-            if (c.IsVip && CaptiveLocked) continue;                  // a still-caged captive can't be hauled
-            if (NearestFreeEvac(c.X, c.Y, c, 2) == null) continue;   // need a free zone tile to pull them to
-            // priority: the VIP/captive (the win-critical asset) over an ordinary soldier
-            if (best == null || (c.IsVip && !best.IsVip)) best = c;
-        }
-        return best;
-    }
-
-    public bool CanExtract(Unit u) => ExtractCandidate(u) != null;
-
-    void DoExtract()
-    {
-        using var _t = Truth();
-        var cand = ExtractCandidate(Selected);
-        if (cand == null) return;
-        var dest = NearestFreeEvac(cand.X, cand.Y, cand, 2);
-        if (dest == null) return;
-        Selected.ActionsLeft -= 1;                  // a support action — does NOT end the turn
-        Stats.RecordAction("EXTRACT");              // W2 verb telemetry
-        cand.X = dest.Value.x; cand.Y = dest.Value.y; cand.SyncPos();
-        // FUL-2: the pull is a tile entry like any other — without this, an EXTRACTed unit kept a
-        // planted BIPOD, skipped bleed/burn ticks, never picked up a cache on the zone tile, and
-        // drew no overwatch (the one teleport left in a game whose verbs all route arrivals
-        // through OnUnitEnteredTile — the ShoveAnim/DRAG landing does exactly this call).
-        OnUnitEnteredTile(cand);
-        if (!cand.Alive) return;                    // the arrival itself can kill (bleed/burn/reaction)
-        // feel: a quick haul-aboard flash on both soldier + asset
-        Fx.Burst(cand.Pos, cand.IsVip ? Pal.VipGold : Pal.Friend, 16, 220f, 0.5f, 4f, true);
-        Fx.PopText(cand.Pos + new Vector2(0, -28), "EXTRACTED", cand.IsVip ? Pal.VipGold : Pal.Friend, 22f);
-        Fx.AddShake(3f);
-        Audio.Play("select");
-        // pulling the last unit in can win outright — but if the arrival queued reaction fire,
-        // let the frame loop call CheckEnd after the queue drains (a queued shot may still kill).
-        if (_anims.Count == 0) CheckEnd();
     }
 
     void DoReload()
@@ -6984,10 +6591,6 @@ public partial class Game
         if (u == null || u.Team != Team.Player || !u.CanAct || u.AbilityCd > 0) return false;
         return u.Ability switch
         {
-            AbilityKind.RunGun  => !u.RunGun,
-            AbilityKind.Blitz   => !u.Blitz,
-            AbilityKind.Steady  => !u.Steady && u.ActionsLeft >= 1,
-            AbilityKind.Suppress=> u.Ammo > 0 && HasAnyTarget(u),
             AbilityKind.Heal    => u.ActionsLeft >= 1 && MostWoundedAdjacentAlly(u) != null,
             AbilityKind.Mark    => u.ActionsLeft >= 1 && HasMarkTarget(u),
             AbilityKind.Grapple => !u.ShovedThisTurn && u.ActionsLeft >= 1 && HasGrappleTarget(u),
@@ -7133,14 +6736,14 @@ public partial class Game
     // ── a stance that is ready and unused can be put away like an aim ──
     (Unit who, int x, int y, int acts, int left, int ammo, bool lurked) _stance;
     bool _awayFromStance;           // somebody else was selected since: the key is pressed to make sure, not to put it away
-    static bool HasStance(Unit u) => u.Slipstreaming || u.Blitz || u.RunGun || u.Steady;
+    static bool HasStance(Unit u) => u.Slipstreaming;
     /// Taken this turn by the selected soldier, who has done nothing since.
     public bool StanceOpen => Selected is { } u && _stance.who == u && HasStance(u) && Phase == Phase.PlayerTurn && (u.X, u.Y, u.ActionsLeft, u.Ammo) == (_stance.x, _stance.y, _stance.left, _stance.ammo);
     bool TakeBackStance()
     {
         if (!StanceOpen || Targeting) return false;
         var u = Selected;
-        u.Slipstreaming = u.Blitz = u.RunGun = u.Steady = false; u.AbilityCd = 0; u.ActionsLeft = _stance.acts; u.FiredFromConcealment = _stance.lurked;
+        u.Slipstreaming = false; u.AbilityCd = 0; u.ActionsLeft = _stance.acts; u.FiredFromConcealment = _stance.lurked;
         _stance = default;
         Fx.PopText(u.Pos + new Vector2(0, -34), $"{u.AbilityName} PUT AWAY", Pal.TxtDim, 16f); Audio.Play("select");
         return true;
@@ -7155,7 +6758,7 @@ public partial class Game
         if (u.Slipstreaming && _slipDest != null) return;                                        // the move was begun
         bool lurks = u.Slipstreaming && u.HasSpec(Spec.Phantom);
         if (lurks && !u.FiredFromConcealment) return;                                            // the shot from ambush has been fired
-        u.Slipstreaming = u.Blitz = u.RunGun = u.Steady = false; u.AbilityCd = 0; if (lurks) u.FiredFromConcealment = false;
+        u.Slipstreaming = false; u.AbilityCd = 0; if (lurks) u.FiredFromConcealment = false;
         Fx.PopText(u.Pos + new Vector2(0, -48), $"{u.AbilityName} KEPT FOR LATER", Pal.TxtDim, 16f);
     }
 
@@ -7180,13 +6783,6 @@ public partial class Game
         var at = u.Pos + new Vector2(0, -34); int acts = u.ActionsLeft; bool lurked = u.FiredFromConcealment;
         switch (u.Ability)
         {
-            case AbilityKind.RunGun:
-                u.RunGun = true; u.AbilityCd = Unit.AbilityCooldownFor(u.Ability);
-                Stats.RecordAction("RUNGUN");   // W2 verb telemetry
-                Fx.PopText(at, "RUN & GUN", Pal.Accent, 18f);
-                Fx.Burst(u.Pos, Pal.Accent, 10, 120f, 0.4f, 3f);
-                Audio.Cue(Audio.GameEvent.Ability);
-                break;
             case AbilityKind.Slipstream:
                 // RANGER SLIPSTREAM: arm a free, overwatch-immune move (consumed by the next IssueMove).
                 u.Slipstreaming = true;
@@ -7201,34 +6797,6 @@ public partial class Game
                 Fx.PopText(at, "SLIPSTREAM", Pal.Accent, 18f);
                 Fx.Burst(u.Pos, Pal.Accent, 12, 150f, 0.4f, 3f);
                 Audio.Cue(Audio.GameEvent.Ability);
-                break;
-            case AbilityKind.Blitz:
-                u.Blitz = true; u.AbilityCd = Unit.AbilityCooldownFor(u.Ability);
-                Stats.RecordAction("BLITZ");   // W2 verb telemetry
-                Fx.PopText(at, "BLITZ", Pal.Accent, 18f);
-                Fx.Burst(u.Pos, Pal.Accent, 10, 120f, 0.4f, 3f);
-                Audio.Cue(Audio.GameEvent.Ability);
-                break;
-            case AbilityKind.Steady:
-                u.Steady = true; u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.ActionsLeft -= 1;
-                Stats.RecordAction("STEADY");   // W2 verb telemetry
-                Fx.PopText(at, "STEADY", Pal.Good, 18f);
-                Fx.Burst(u.Pos, Pal.Good, 10, 120f, 0.4f, 3f);
-                Audio.Cue(Audio.GameEvent.Ability);
-                break;
-            case AbilityKind.Suppress:
-                var t = FirstTargetFor(u);
-                if (t == null) return;
-                // 4.4 (review Mi1): pinning fire breaks stealth, but Suppress isn't a damage
-                // shot (no Combat.Resolve), so pass no actor - no dangling ambush flag.
-                if (SquadConcealed) BreakConcealment();
-                u.AbilityCd = Unit.AbilityCooldownFor(u.Ability); u.Ammo--; u.ActionsLeft = 0; u.OnOverwatch = true;
-                t.Suppress = Combat.SuppressAim;
-                Stats.RecordAction("SUPPRESS");   // W2 verb telemetry
-                Fx.PopText(t.Pos + new Vector2(0, -34), "SUPPRESSED", Pal.Foe, 18f);
-                Fx.PopText(at, "SUPPRESS", Pal.Accent, 16f);
-                Audio.Cue(Audio.GameEvent.Ability);
-                if (!t.Active) ActivatePod(t.PodId);   // pinning fire reveals the pod
                 break;
             case AbilityKind.Heal:
                 var ally = patient ?? MostWoundedAdjacentAlly(u);
@@ -7709,7 +7277,7 @@ public partial class Game
             if (reachEvac != null) { EnqueueLeashMove(cameFrom, reachEvac.Value.x, reachEvac.Value.y); return true; }
             // The squad can stand in the doorway of its own zone with the back of it empty. There is no EXTRACT to pull
             // the asset in any more, so it slips past them. Not under a hostile watch: a hit could stop it on their tile.
-            if (VerbMerge && !ZoneWatched() && (!careful || fear.InZone))
+            if (!ZoneWatched() && (!careful || fear.InZone))
             {
                 bool Past(int x, int y) => EvacZone.Contains((x, y)) && Players.Any(p => p.Alive && p.X == x && p.Y == y) && !(avoidFire && Grid.IsFire(x, y));
                 var slip = Grid.CostMap(Vip.X, Vip.Y, (x, y) => blocked(x, y) && !Past(x, y), out var slipFrom, Vip.MoveBudget);
@@ -8714,53 +8282,8 @@ public partial class Game
         if (item is ScoutItem or LoadsItem) return SupportHere && _run.Intel >= SupportCost;
         if (item < 0 || item >= ShopRows || _run.Intel < (item == 0 ? CheapestPatient : ShopCostAt(item))) return false;
         if (AsksWho(item)) return Crew.Any(u => ShopTakes(item, u));
-        if (IsModItem(item)) return ModTarget(ModForItem(item)) != null;   // a soldier who lacks this mod
         // COUNTER-PREP: only buyable when a faction is actually telegraphed next, and not already bought.
-        if (IsPrepItem(item)) return PrepFactionOffered != Faction.None && _run.PrepFaction == Faction.None;
-        return item switch
-        {
-            0 => _run.Squad.Any(u => u.Hp < u.MaxHp || u.Wound > 0),  // medkit needs someone hurt or wounded
-            2 => _run.Squad.Any(u => CountPerksLeft(u) >= 2), // training needs an un-maxed soldier
-            3 => _run.Squad.Any(u => u.BonusGrenades < 2),    // cache caps at +2 per soldier
-            4 => ArmorTarget() != null,                       // plating: a soldier under the armor cap
-            _ => _run.Squad.Count > 0,
-        };
-    }
-
-    /// The soldier a PLATING purchase armors: the least-armored combatant under the cap, tie-broken
-    /// toward the veteran who'll carry the run. Spreads survivability before stacking it on one body.
-    Unit ArmorTarget() => _run.Squad
-        .Where(u => !u.IsVip && u.Armor < Unit.ArmorMax)
-        .OrderBy(u => u.Armor).ThenByDescending(u => u.Kills).ThenBy(u => u.Name)
-        .FirstOrDefault();
-
-    static int CountPerksLeft(Unit u)
-    {
-        int c = 0;
-        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) c++;
-        return c;
-    }
-
-    /// The soldier a weapon-mod purchase installs on: a combatant who doesn't already own it,
-    /// spreading upgrades across the squad (fewest mods first) so a single loss doesn't sink the
-    /// whole investment, tie-broken toward the veteran (most kills) who'll carry the run.
-    Unit ModTarget(WeaponMod m) => _run.Squad
-        .Where(u => !u.IsVip && u.Weapon != null && !u.WeaponMods.Contains(m))
-        .OrderBy(u => u.WeaponMods.Count).ThenByDescending(u => u.Kills).ThenBy(u => u.Name)
-        .FirstOrDefault();
-
-    /// The soldier a purchase would affect (for the shop preview). Matches DoPurchase.
-    public Unit ShopTarget(int item)
-    {
-        if (IsModItem(item)) return ModTarget(ModForItem(item));
-        return item switch
-        {
-            0 => _run.Squad.Where(u => u.Hp < u.MaxHp || u.Wound > 0).OrderByDescending(u => u.Wound).ThenBy(u => u.Hp).FirstOrDefault(),
-            1 => _run.Squad.OrderBy(u => u.MaxHp).FirstOrDefault(),
-            3 => _run.Squad.Where(u => u.BonusGrenades < 2).OrderBy(u => u.BonusGrenades).FirstOrDefault(),
-            4 => ArmorTarget(),
-            _ => null,
-        };
+        return PrepFactionOffered != Faction.None && _run.PrepFaction == Faction.None;
     }
 
     /// One-line concrete effect of a purchase, so the player can judge its value.
@@ -8785,84 +8308,20 @@ public partial class Game
             var id = GearOf(item);
             return id == UpId.None ? Run.BonusPerkPick ? (_run.PendingPerks.Count(p => p.Bonus) is > 0 and var have ? $"{have} waiting already" : "you choose who after the shop") : "you choose who trains" : Synergy.WorksWith(_run, id, null, partners) ?? Gear.RoomFor(Crew, id);
         }
-        var t = ShopTarget(item);
-        if (IsModItem(item))
-            return t == null ? "every soldier has it" : $"{t.Name}: install {WeaponModDef.Name(ModForItem(item))}";
-        switch (item)
-        {
-            case 0:
-                if (t == null) return "no one is hurt or wounded";
-                string heal = t.Hp < t.MaxHp ? $"{t.Hp} -> {t.MaxHp} HP" : "full HP";
-                return t.Wound > 0 ? $"{t.Name}: {heal} + cure wound" : $"{t.Name}: {heal}  (+{t.MaxHp - t.Hp})";
-            case 1: return t == null ? "-" : $"{t.Name}: max HP {t.MaxHp} -> {t.MaxHp + 2}";
-            case 2: return _run.Squad.Any(u => CountPerksLeft(u) >= 2) ? "a soldier gains a perk pick" : "every soldier is maxed";
-            case 3: return t == null ? "all soldiers at the cap" : $"{t.Name}: +1 grenade/mission";
-            case 4: return t == null ? "all soldiers fully plated" : $"{t.Name}: armor {t.Armor} -> {t.Armor + 1}";
-            default: return "";
-        }
+        return "";
     }
 
+    /// The rows nobody has to be chosen for: support and the counter-prep.
     void DoPurchase(int item)
     {
         if (!CanBuy(item)) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
         if (item is ScoutItem or LoadsItem) { BuySupport(item); return; }
-        if (IsPrepItem(item))
-        {
-            var f = PrepFactionOffered;
-            _run.PrepFaction = f;   // consumed at the next SetupMission (one mission only)
-            _run.Report.Add($"COUNTER-PREP staged: {ShopDescAt(item)}");
-            _run.Intel -= ShopCost[item];
-            Stats.RecordIntel(-ShopCost[item]);   // FUL-13 intel cash-flow
-            Stats.RecordPurchase("COUNTER-PREP");
-            Audio.Cue(Audio.GameEvent.ShopOk);
-            return;
-        }
-        if (IsModItem(item))
-        {
-            var mod = ModForItem(item);
-            var t = ModTarget(mod);
-            if (t == null) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
-            t.InstallMod(mod);   // persistent: baked into the soldier's Weapon, carried across the run
-            _run.Report.Add($"{t.Name} fitted {WeaponModDef.Name(mod)}  ({WeaponModDef.Desc(mod)})");
-            _run.Intel -= ShopCost[item];
-            Stats.RecordIntel(-ShopCost[item]);   // FUL-13 intel cash-flow
-            Stats.RecordPurchase(ShopName[item]);
-            Audio.Cue(Audio.GameEvent.ShopOk);
-            return;
-        }
-        switch (item)
-        {
-            case 0:
-                var hurt = ShopTarget(0);
-                int amt = hurt.MaxHp - hurt.Hp; hurt.Hp = hurt.MaxHp;
-                bool cured = hurt.Wound > 0; hurt.Wound = 0;
-                for (int i = 0; cured && i < _run.Report.Count; i++)        // the debrief no longer holds
-                    if (_run.Report[i].StartsWith(hurt.Name + " rests next mission")) _run.Report[i] = _run.Report[i].Replace(" (wounded)", "");
-                _run.Report.Add($"{hurt.Name} field-treated  (+{amt} HP{(cured ? ", wound cured" : "")})");
-                break;
-            case 1:
-                var weak = _run.Squad.OrderBy(u => u.MaxHp).First();
-                weak.MaxHp += 3; weak.Hp += 3;
-                _run.Report.Add($"{weak.Name} stimmed  (+3 max HP)");
-                break;
-            case 2:
-                if (!_run.TryQueueBonusPerk("requisition")) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
-                break;
-            case 3:
-                var carrier = _run.Squad.Where(u => u.BonusGrenades < 2).OrderBy(u => u.BonusGrenades).First();
-                carrier.BonusGrenades += 1;
-                _run.Report.Add($"{carrier.Name} issued a frag cache  (+1 grenade/mission)");
-                break;
-            case 4:
-                var plated = ArmorTarget();
-                if (plated == null) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
-                plated.Armor += 1;
-                _run.Report.Add($"{plated.Name} fitted ballistic plating  (armor {plated.Armor}, -1 dmg/hit)");
-                break;
-        }
+        var f = PrepFactionOffered;
+        _run.PrepFaction = f;   // consumed at the next SetupMission (one mission only)
+        _run.Report.Add($"COUNTER-PREP staged: {ShopDescAt(item)}");
         _run.Intel -= ShopCost[item];
         Stats.RecordIntel(-ShopCost[item]);   // FUL-13 intel cash-flow
-        Stats.RecordPurchase(ShopName[item]);
+        Stats.RecordPurchase("COUNTER-PREP");
         Audio.Cue(Audio.GameEvent.ShopOk);
     }
 
@@ -8892,16 +8351,9 @@ public partial class Game
 
         if (ArmoryMode)
         {
-            if (ArmorySoldier == null && Gear.Slots)
+            if (ArmorySoldier == null)
             {
                 if (Raylib.CheckCollisionPointRec(m, Hud.ShopProceed)) ProceedFromShop(); else ClickLoadout(m);
-            }
-            else if (ArmorySoldier == null)
-            {
-                // pick a soldier to re-arm
-                var roster = ArmoryRoster;
-                for (int i = 0; i < Hud.ArmorySoldierBtns.Count && i < roster.Count; i++)
-                    if (Raylib.CheckCollisionPointRec(m, Hud.ArmorySoldierBtns[i])) { ArmorySoldier = roster[i]; Audio.Play("select"); return; }
             }
             else
             {
@@ -8962,7 +8414,7 @@ public partial class Game
         {
             var buyable = new List<int>();
             foreach (int i in offer)
-                if (CanBuy(i) && (!Gear.Slots || BotWants(i))) buyable.Add(i);   // FUL-5: PREP now competes (was excluded — 0 buys ever)
+                if (CanBuy(i) && BotWants(i)) buyable.Add(i);   // FUL-5: PREP now competes (was excluded — 0 buys ever)
             if (buyable.Count == 0)             // nothing useful/affordable left
             {
                 if (!RerollIsFree || !BotRerolls()) break;
@@ -8998,23 +8450,7 @@ public partial class Game
     /// the 30% off-pick keeps every row exposed for the BY PURCHASE win-rate table.
     float ShopValue(int item)
     {
-        // FUL-5 R6: DE-FLATTENED mod priors — the flat 6f let AFFORDABILITY order the mod
-        // economy (SUPPRESSOR 45 of 165 mod buys in the R0 reference, ~2x its slate share:
-        // the cheap rows stay buyable after the good rows drain the intel). Rank by what a
-        // competent player installs first: the universal always-on rows (damage, aim) over
-        // the conditional/situational ones. The 30% off-pick keeps every row exposed anyway.
         if (GearOf(item) is var gear && gear != UpId.None) return GearValue(gear);
-        if (IsModItem(item))
-            return ModForItem(item) switch
-            {
-                WeaponMod.HollowPoint => 7f,    // +crit +dmg — universal damage, every kit
-                WeaponMod.Scope       => 7f,    // +12 aim + long-range hold — universal accuracy
-                WeaponMod.Stabilizer  => 6f,    // +6 aim +2 range — universal, smaller
-                WeaponMod.ExtendedMag => 5f,    // tempo (fewer reloads); shines on 2-clip kits
-                WeaponMod.Bipod       => 5f,    // +10 aim but only while unmoved — positional bet
-                WeaponMod.Suppressor  => 3f,    // one ambush-wake read per MISSION — situational tech
-                _ => 6f,                        // future mods: the old flat prior
-            };
         // FUL-5: COUNTER-PREP — a MODEST prior. The slot only exists when a faction IS
         // telegraphed (RefreshShopOffer) and CanBuy re-gates it, so this is the honest
         // "one-mission edge vs the fight we KNOW is coming" bet: below the permanent rows
@@ -9025,10 +8461,7 @@ public partial class Game
         return item switch
         {
             0 => 9f,                            // FIELD MEDKIT (CanBuy gates on someone actually hurt)
-            1 => 5f,                            // COMBAT STIMS (+3 max HP, permanent)
             2 => 5f,                            // ADV. TRAINING (a bonus perk pick)
-            3 => 4f,                            // FRAG CACHE (+1 grenade/mission)
-            4 => 5f,                            // BALLISTIC PLATING (+1 armor)
             _ => 3f,
         };
     }

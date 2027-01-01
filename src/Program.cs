@@ -138,12 +138,6 @@ public static class Program
         // W4 — SIGHTLINE_PODMASS=<n>: enemy formation mass (3 = the FUL-6 pods-of-3 plan).
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_PODMASS"), out int pm) && pm >= 2)
             Mission.PodMass = pm;
-        // P14 THE UNVERIFIED — SIGHTLINE_MODEDEPTH=0 restores the pre-P14 single-mission modes
-        // EXACTLY: Mission.ModeDepth stays -1, so DepthFor is the identity everywhere and the
-        // opener trim / escort asset / HVT bonus / DEFEND waves go back to reading the literal
-        // mission 1 that SKIRMISH and DAILY pass, and the "never an entirely immobile force" guard
-        // is off with it. It is what MODETEST's P14 legs were shown to FAIL against.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_MODEDEPTH") == "0") Mission.ModeDepthOn = false;
         // W4 — SIGHTLINE_PODUNIFORM=1: a pod fields one kind of body (comparable targets).
         string uni = Environment.GetEnvironmentVariable("SIGHTLINE_PODUNIFORM");
         if (uni == "1") Mission.PodUniform = true; else if (uni == "0") Mission.PodUniform = false;
@@ -253,8 +247,7 @@ public static class Program
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TREATHEAT"), out int hshare) && hshare >= 0) Wounds.HeatShare = hshare;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_REROLL") == "salvage") Game.RerollForIntel = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DOWNSTAYS") == "0") Wounds.DownStays = false;    // whoever is stood up in the field can come home without a wound
-        // WHAT A BOSS IS MADE OF (src/Bosses.cs). SIGHTLINE_BOSSNERVE=0: it breaks with its pod. SIGHTLINE_BOSSFLOOR=damage armor cannot take its hits below, 0: down to 1.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSNERVE") == "0") Bosses.Nerve = false;
+        // WHAT A BOSS IS MADE OF (src/Bosses.cs). SIGHTLINE_BOSSFLOOR=damage armor cannot take its hits below, 0: down to 1.
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOSSFLOOR"), out int bfloor) && bfloor >= 0) Bosses.Floor = bfloor;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSLEAST") == "0") Bosses.Whole = false;      // a low roll of its gun stays below that floor
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DEADPERK") == "1") Run.NoDeadPerk = false;    // GUARDIAN is offered to a SENTINEL, who has it built in
@@ -295,18 +288,10 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FORKTELE") == "1") ForkTele.On = true;          // src/ForkTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ARMORTELE") == "1") ArmorTele.On = true;        // src/ArmorTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSTELE") == "1") BossTele.On = true;          // src/BossTele.cs
-        // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_XP") is { Length: > 0 } xpMode)
-        {
-            if (xpMode == "kills") Xp.ByKills = true;
-            else if (xpMode != "objective") RefuseBatch($"SIGHTLINE_XP='{xpMode}' must be objective or kills");
-        }
         // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
-        // SIGHTLINE_LEAD=0: offers do not lean towards a started synergy. SIGHTLINE_BOTSYNERGY=0: the bots do not price one.
+        // SIGHTLINE_LEAD=0: offers do not lean towards a started synergy.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LEAD") == "0") Synergy.Lead = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSYNERGY") == "0") Game.BotSynergy = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTPRIOR") == "0") Game.MeasuredPriors = false;
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SYNWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float synW)) Game.SynWeight = synW;
         // Measuring builds: TAGWEIGHT, BOTPLAN and BOTRANDOM steer the bots (Game.BotBuild.cs); OUT takes rows out of every offer.
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TAGWEIGHT"), System.Globalization.CultureInfo.InvariantCulture, out float tagW)) Game.TagWeight = tagW;
@@ -318,8 +303,7 @@ public static class Program
         if ((planBad ?? outBad) != null) RefuseBatch(planBad ?? outBad);
         foreach (var w in (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRANDOM") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
             if (w is "doctrine" or "perk" or "fork" or "verb" or "shop") Game.ByDice.Add(w); else RefuseBatch($"SIGHTLINE_BOTRANDOM: '{w}'");
-        // PLANNED BUILDS, one restore flag each: SPECIALIST=0 (four upgrades of one line are worth no more than four), GIFTS=1 (FORTIFIED
-        // and RAPID DEPLOY are dealt again), ARMORCAP=99 (armor adds up without limit), LATE=0 (no fewer hostiles in missions 3-6, no
+        // PLANNED BUILDS, one restore flag each: SPECIALIST=0 (four upgrades of one line are worth no more than four), ARMORCAP=99 (armor adds up without limit), LATE=0 (no fewer hostiles in missions 3-6, no
         // tougher ones from 7 on), BOTLINES=0 (the focused bot does not know what a specialist is).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SPECIALIST") is { Length: > 0 } spc)
         {
@@ -330,7 +314,6 @@ public static class Program
         // Which line a row belongs to (Upgrades.SetLines): DOCLINES=0 and HOLDLINES=0 are the tables before them, LINETAGS=CODE=KILL+HEAL,... prices another.
         Upgrades.SetLines(Environment.GetEnvironmentVariable("SIGHTLINE_DOCLINES") != "0", Environment.GetEnvironmentVariable("SIGHTLINE_HOLDLINES") != "0");
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LINETAGS") is { Length: > 0 } tagsAs && Upgrades.ReadTags(tagsAs) is { } tagsBad) RefuseBatch("SIGHTLINE_LINETAGS: " + tagsBad);
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_GIFTS") == "1") { Upgrades.Out.Remove(UpId.Fortified); Upgrades.Out.Remove(UpId.RapidDeploy); }
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_ARMORCAP"), out int acap) && acap >= 0) Combat.ArmorCap = acap;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LATE") is { Length: > 0 } late)      // or percent:hp,hp,hp,hp
         {
@@ -338,7 +321,7 @@ public static class Program
         }
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ACT2LATE") == "0") Mission.Act2Less = Array.Empty<int>();      // act 2 has all of LateHp
         // THE LADDER, one restore flag each: LADDER=0 (the heat table and the late HP before it), FAILFORWARD=0 (a dead captive or lost
-        // ground ends the run), METAGIFTS=1 (three WAR ROOM unlocks are gifts again). HEATROW prices one lever: src/Heat.cs, ReadRow.
+        // ground ends the run). HEATROW prices one lever: src/Heat.cs, ReadRow.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDER") == "0") Sightline.Heat.On = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WARDBACK"), out int wardBack)) Game.WardBack = Math.Clamp(wardBack, 0, 4);
         // the boss of act 1's finale, each time its ward comes back (src/Game.WardGuard.cs). WARDGUARD=0: its retinue stands on the board from the start. WARDANSWER=0: it does nothing about it. WARDTIGHT=0: see there.
@@ -352,7 +335,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDANSWER") == "0") Game.WardAnswer = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDTIGHT") == "0") Game.WardTight = false;      // shots already in the air go through the ward that has just come back
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FINALEHP"), out int finaleHp)) Mission.FinaleHp = Math.Max(0, finaleHp);
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATCARDS") == "0") Sightline.Heat.OwnCards = false;
         // RELIGHT=0: the finale's ward comes back for one round by itself and nothing is in a hurry (src/Game.Relight.cs).
         // RELIGHT=rounds[,what a round under a burning relay costs[,0 for a planning bot that posts nobody at the relay[,rounds left when its place is marked]]] prices it.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RELIGHT") is { Length: > 0 } relit)
@@ -407,8 +389,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ENDMOMENT") == "1") Game.EndMoments = true;
         // SIGHTLINE_CARDCONFIRM=0: a doctrine is taken with one click, and at once (src/Game.CardPick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CARDCONFIRM") == "0") Game.CardConfirm = false;
-        // SIGHTLINE_MARCHFLOW=0: WHOLE SQUAD keeps together action by action and queues at every stair (src/Game.March.cs). Bots never march.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHFLOW") == "0") Game.MarchFlow = false;
         // SIGHTLINE_MARCHPOINT=0: into unscanned ground, too, whoever stands nearest walks in front, a sharpshooter if need be.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPOINT") == "0") Game.MarchPoint = false;
         // Onto a floor nobody has scanned. SIGHTLINE_MARCHRANK=0: whoever is nearest goes up first. SIGHTLINE_MARCHTOGETHER=0: also alone, and by different ways.
@@ -441,22 +421,16 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEAVES") == "0") Game.MarchLeaves = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHATONCE") == "0") Game.MarchAtOnce = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
             RefuseBatch($"SIGHTLINE_HEATROW='{hrow}' is not thirteen numbers");
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTLINES"), System.Globalization.CultureInfo.InvariantCulture, out float lineW)) Game.LineWeight = lineW;
         // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
         Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOONEVERY"), out int boonEvery) && boonEvery > 0) Run.BoonEvery = boonEvery;
-        // SIGHTLINE_GEARSLOTS=0: no slots; purchases pick their own soldier, plating and stims stack for good.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_GEARSLOTS") == "0") Gear.Slots = false;
-        // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_THROWCOST") == "0") Game.ThrowIsAction = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_CARRY") == "0") Game.Carry = false;
+        // The rookie bar, a lever for each rule (src/Game.Verbs.cs).
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_REACTFLOOR"), out int reactFloor)) Combat.ReactFloor = reactFloor;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BENCHBONDS") == "1") Run.BenchBonds = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TRAVERSE") == "0") Game.Traverse = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_VERBMERGE") == "0") Game.VerbMerge = false;
         // SIGHTLINE_UPOFF=CODE,CODE: these rows of Upgrades.All do nothing (still offered, taken and saved).
         if (Upgrades.SetIdle(Environment.GetEnvironmentVariable("SIGHTLINE_UPIDLE")) is { } idErr) RefuseBatch($"SIGHTLINE_UPIDLE: {idErr}");     // the same, but they still count for their line
         if (Upgrades.SetOff(Environment.GetEnvironmentVariable("SIGHTLINE_UPOFF")) is { } upErr) RefuseBatch($"SIGHTLINE_UPOFF: {upErr}");
@@ -561,7 +535,6 @@ public static class Program
             var c = (cons == "old" ? "0,6,0" : cons).Split(',');
             ContractDef.IronRecruits = int.Parse(c[0]); ContractDef.SpearMen = int.Parse(c[1]);
         }
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_ESCAPEKEEPS") == "0") Game.EscapeKeeps = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STEALPURSUIT"), out int stealP)) Game.StealPursuit = Math.Clamp(stealP, 0, 12);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WITHDRAWAL") == "0") Game.WithdrawalWaves = false;
         // B4 — STEAL. `=0` keeps a big-board EVAC node a plain EVAC instead of a STEAL.
@@ -644,7 +617,6 @@ public static class Program
         //   Demotes the HVT from "every soldier charges it" to an ordinary target, so a Decapitate
         //   win rate can be split into what the MISSION costs and what the BOT's focus policy costs.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HVTPOLICY") == "0") Game.SmartHvtFocus = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTFIGHT") == "0") Game.BotFight = false;
         // W2 THE OPPONENT ACTS — SIGHTLINE_AIIDLEFIX=0/1: the enemy stops spending a quarter of its
         // act-opportunities on nothing (planner ammo gate + terminal-else reposition + a reload verb).
         // It is a DIFFICULTY change and is priced as one; see docs/measurements/w2/ for the round and
@@ -667,8 +639,6 @@ public static class Program
         // SIGHTLINE_AIGUNS=0/1: the planner prices a tile's exposure to EVERY soldier's gun, not only
         // the nearest one's. SIGHTLINE_AIMARCH=0/1: an alerted hostile out of contact closes along the
         // real path instead of digging in where it stands. =0 restores each. src/Ai.Doctrine.cs.
-        // SIGHTLINE_AISTUN=0: a stunned hostile plans with two actions, as before.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_AISTUN") == "0") Ai.OneAction = false;
         string aiGunsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIGUNS");
         if (aiGunsEnv == "1") Ai.AllGuns = true; else if (aiGunsEnv == "0") Ai.AllGuns = false;
         string aiMarchEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIMARCH");
@@ -677,28 +647,13 @@ public static class Program
         // every soldier's true position. =0 restores. src/Game.EnemyKnowledge.cs.
         string aiFogEnv = Environment.GetEnvironmentVariable("SIGHTLINE_AIFOG");
         if (aiFogEnv == "1") Game.AiFog = true; else if (aiFogEnv == "0") Game.AiFog = false;
-        // SIGHTLINE_PATROL=0/1: dormant pods on a big board walk a beat and investigate noise. =0 restores
-        // the standing pods. src/Game.Patrol.cs.
-        string patrolEnv = Environment.GetEnvironmentVariable("SIGHTLINE_PATROL");
-        if (patrolEnv == "1") Game.Patrols = true; else if (patrolEnv == "0") Game.Patrols = false;
-        // SIGHTLINE_ROOMS=0/1: big boards carry authored places (src/Mission.Rooms.cs). SIGHTLINE_ROOMOBJ=0/1:
-        // the objective stands in them, instead of on its old fixed tile. =0 restores each.
-        string roomsEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ROOMS");
-        if (roomsEnv == "1") Mission.Rooms = true; else if (roomsEnv == "0") Mission.Rooms = false;
-        string roomObjEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ROOMOBJ");
-        if (roomObjEnv == "1") Mission.RoomObjectives = true; else if (roomObjEnv == "0") Mission.RoomObjectives = false;
-        // SIGHTLINE_HEIGHT=0/1: hills, terraces and roofs on a board with rooms, and the rules for them
-        // (src/Levels.cs, src/Mission.Levels.cs). =0 restores the board and the rules without them.
-        string heightEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHT");
-        if (heightEnv == "1") Heights.Enabled = true; else if (heightEnv == "0") Heights.Enabled = false;
         // SIGHTLINE_STOREYS=0/1: buildings with a floor over their rooms (src/Storeys.cs, src/Mission.Storeys.cs).
-        // =0 restores the board without them, exactly. They need SIGHTLINE_HEIGHT.
+        // =0 restores the board without them, exactly.
         string storeysEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STOREYS");
         if (storeysEnv == "1") Storeys.Enabled = true; else if (storeysEnv == "0") Storeys.Enabled = false;
         // SIGHTLINE_ACTDOOR=0: no way into act 2 but the switch below (src/Acts.cs). SIGHTLINE_BOTACT=2, headless: a profile with act 2
         // open and chosen on the title, so the run gets its act the way a player's does.
         // SIGHTLINE_LASTLOOK=0: in a tower the last hostiles stand at their posts until they are found (src/Game.LastLook.cs).
-        // SIGHTLINE_BOTCLIMB=0: the scouting bot of before, who circles the lower floors.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTLOOK") == "0") Game.LastLook = false;
         // SIGHTLINE_LASTCOMES=0: the last hostile of a tower runs when it breaks and keeps its distance like any of its class.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LASTCOMES") == "0") Game.LastComes = false;
@@ -706,7 +661,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_EARLYLOOK") == "0") Game.EarlyLook = false;
         // SIGHTLINE_LOOKAROUND=0: whoever comes looking in a tower walks the same round from floor to floor for ever, past a squad in a corner.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LOOKAROUND") == "0") Game.LookAround = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCLIMB") == "0") Game.BotClimb = false;
         Acts.Door = Environment.GetEnvironmentVariable("SIGHTLINE_ACTDOOR") != "0";
         Acts.BotAct = int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTACT"), out int botAct) && Acts.Known(botAct) ? botAct : 0;
         // SIGHTLINE_ACT=2: every mission but DEFEND is a building, of 3 floors in missions 1 and 2 and of 4 to 6 after them
@@ -760,18 +714,15 @@ public static class Program
         // SIGHTLINE_BOTDOOR: what a bot does about his wire (src/Game.BotTower.cs): plan, ignore, usual, random.
         if (Enum.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTDOOR"), true, out Game.BotWay botDoor)) Game.BotDoor = botDoor;
         // SIGHTLINE_GARRISON=0/1: the pods of a board with rooms get a job (guard, patrol, reaction) instead of
-        // standing where the deployment shape dropped them. SIGHTLINE_ASSETALARM=0/1: freeing the captive or
-        // lifting the drive is as loud as a hack. src/Mission.Garrison.cs, src/Game.Rooms.cs.
+        // standing where the deployment shape dropped them. src/Mission.Garrison.cs, src/Game.Rooms.cs.
         string garrisonEnv = Environment.GetEnvironmentVariable("SIGHTLINE_GARRISON");
         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
-        string alarmEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ASSETALARM");
         // SIGHTLINE_SMALLASSET=0: on the 18x11 board that is quiet, and an ESCORT is played as one. SIGHTLINE_FIRSTWAVE=0: a DEFEND's first wave shoots as it lands (src/Game.SmallBoard.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLASSET") == "0") Game.SmallAsset = false;
         // SIGHTLINE_SMALLEVAC=0: an EVAC there is played as one. SIGHTLINE_FIELDCLEAR=0: a STEAL or RESCUE with nobody left to fight is walked to the end; 1: only a RESCUE is (src/Game.FieldClear.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLEVAC") == "0") Game.SmallEvac = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FIELDCLEAR"), out int fieldClear)) Game.FieldClear = fieldClear;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FIRSTWAVE"), out int firstWave)) Game.FirstWave = firstWave;
-        if (alarmEnv == "1") Game.AssetAlarm = true; else if (alarmEnv == "0") Game.AssetAlarm = false;
         // SIGHTLINE_ANSWERS=0/1: from mission 3 one or two pods fight by a rule of their own, and frags, scans and
         // barrels say that they are loud. SIGHTLINE_STATBUMP=1: hostiles grow with the mission number without the cap.
         // SIGHTLINE_ANSWER=<kind>: every campaign mission holds this one. src/Mission.Answers.cs, src/Game.Answers.cs.
@@ -786,9 +737,6 @@ public static class Program
         string answerEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ANSWER");
         if (!string.IsNullOrEmpty(answerEnv) && !Enum.TryParse(answerEnv, true, out Answers.Forced))
             RefuseBatch($"SIGHTLINE_ANSWER='{answerEnv}' must be one of {string.Join("|", Answers.Kinds)}");
-        // SIGHTLINE_HOLDGROUND=0/1: DEFEND on a big board is a zone to hold, not a clock. src/Game.Hold.cs.
-        string holdEnv = Environment.GetEnvironmentVariable("SIGHTLINE_HOLDGROUND");
-        if (holdEnv == "1") Game.HoldGround = true; else if (holdEnv == "0") Game.HoldGround = false;
         // SIGHTLINE_FINALESTAGES=0/1: two relays to cut before the finale's boss can be hurt. src/Game.Finale.cs.
         string stagesEnv = Environment.GetEnvironmentVariable("SIGHTLINE_FINALESTAGES");
         if (stagesEnv == "1") Game.FinaleStages = true; else if (stagesEnv == "0") Game.FinaleStages = false;
@@ -838,18 +786,7 @@ public static class Program
         string staleHazEnv = Environment.GetEnvironmentVariable("SIGHTLINE_STALEHAZARDS");
         if (staleHazEnv == "1") Mission.ClearHazardsOnBuild = false;
         else if (staleHazEnv == "0") Mission.ClearHazardsOnBuild = true;
-        // P26 "THE ARENA OWNS THE FIGHT" — SIGHTLINE_ARENASITES=0 restores the PRE-WAVE ORDER as
-        // well as the literal sites: no Mission.PlanBoard call, no roll before SpawnEnemies, the
-        // arena gate back inside Build, Game.SetupMission's four literal site blocks live again,
-        // and the 3x3 ring punched through the authored terrain at every objective. That is a
-        // restore by CONSTRUCTION -- the pre-wave gate block is kept verbatim in an else branch.
-        // ⚠ This wave MOVES THE CRN STREAM (same draw COUNT per build, different position, and
-        // three loops in Build consume draws conditional on board content), so every archived CRN
-        // world is invalidated -- the W1 class of break. =0 is the BRIDGE ARM for re-measuring.
-        string arenaSitesEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ARENASITES");
-        if (arenaSitesEnv == "0") Mission.ArenaSites = false;
-        else if (arenaSitesEnv == "1") Mission.ArenaSites = true;
-        // ...and the deployment half on its own dial (P23's two-lever precedent): =0 ignores the
+        // The deployment half of the arenas' sites (P26). SIGHTLINE_ARENAANCHORS=0 ignores the
         // 'A' anchor glyph while keeping arena SITES, so a round can price objective geometry
         // without also re-pricing the deployment geometry W4 measured.
         string arenaAnchEnv = Environment.GetEnvironmentVariable("SIGHTLINE_ARENAANCHORS");
@@ -952,8 +889,8 @@ public static class Program
         // failure mode a date-seeded challenge has. A report, not an assertion — MODETEST compares.
         //
         // IT IS THE FIRST HOOK BRANCH IN THIS METHOD, DELIBERATELY. The child inherits the parent's
-        // whole environment so that every measurement dial parsed ABOVE this line (MODEDEPTH,
-        // OPENERTRIM, PODUNIFORM, BIOMEMECH, ...) applies to it exactly as it applies to the parent
+        // whole environment so that every measurement dial parsed ABOVE this line (OPENERTRIM,
+        // PODUNIFORM, BIOMEMECH, ...) applies to it exactly as it applies to the parent
         // — the two processes have to be the same game or the comparison means nothing. Being first
         // is what keeps the inherited SIGHTLINE_MODETEST (or any other hook) from preempting it.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DAILYSIGPROBE") == "1")
@@ -1191,8 +1128,7 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
-        // SIGHTLINE_BEACONTEST=1 : UNDERTOW W6 — Evac forward-beacon (walkable 3x3 union + fallback corner
-        // + graceful non-floor/Escort refusal + all-on-beacon win + 1/mission) and the Escort VIP leash
+        // SIGHTLINE_BEACONTEST=1 : the Escort VIP leash
         // (converges toward the nearest soldier, never off-board/occupied/onto-soldier, holds when adjacent).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BEACONTEST") == "1")
         {
@@ -1547,14 +1483,14 @@ public static class Program
             return;
         }
         // SIGHTLINE_ROOMTEST=1 : over 1,000 generated big boards, every objective: the places are there and
-        // nothing in them is sealed. No window. Red with SIGHTLINE_ROOMS=0.
+        // nothing in them is sealed. No window.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ROOMTEST") == "1")
         {
             Console.WriteLine(Game.RoomSelfTest());
             return;
         }
         // SIGHTLINE_HEIGHTTEST=1 : the height rules one by one, then every big board: two ways up every piece of
-        // high ground, everything reachable and leavable on foot. No window. Red with SIGHTLINE_HEIGHT=0.
+        // high ground, everything reachable and leavable on foot. No window.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEIGHTTEST") == "1")
         {
             Console.WriteLine(Game.HeightSelfTest());
@@ -1600,7 +1536,7 @@ public static class Program
             Console.WriteLine(Game.GarrisonSelfTest());
             return;
         }
-        // SIGHTLINE_HOLDTEST=1 : DEFEND's zone. No window. Red with SIGHTLINE_HOLDGROUND=0.
+        // SIGHTLINE_HOLDTEST=1 : DEFEND's zone. No window.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HOLDTEST") == "1")
         {
             Console.WriteLine(Game.HoldSelfTest());
@@ -2183,7 +2119,7 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
-        // SIGHTLINE_SHOVETEST=1 : SHOVE forced-movement verb (slide+break-overwatch / collision / gating).
+        // SIGHTLINE_SHOVETEST=1 : forced movement under GRAPPLE (slide+break-overwatch / collision).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOVETEST") == "1")
         {
             Raylib.InitWindow(64, 64, "shovetest");   // Unit.SyncPos + ShoveAnim use tile->px math
@@ -2313,7 +2249,7 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
-        // SIGHTLINE_FIELDTEST=1 : FIELD CRAFT verbs (DRAG pulls an ally one tile / VAULT crosses a cover tile / gating).
+        // SIGHTLINE_FIELDTEST=1 : VAULT, the verb behind TRAVERSE=0 (crosses a cover tile / gating).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FIELDTEST") == "1")
         {
             Raylib.InitWindow(64, 64, "fieldtest");   // Unit.SyncPos + Move/Shove anims use tile->px math
@@ -2530,7 +2466,6 @@ public static class Program
         // SIGHTLINE_LASTPOD=1, by hand only: everybody is dead but one pod at the top, to try THE LAST ONES COME LOOKING (docs/TOWER.md section 13).
         if (tryOut && Environment.GetEnvironmentVariable("SIGHTLINE_LASTPOD") == "1") game.StageLastPod();
         // screenshot-only hooks for verifying the camera + pause overlay
-        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_BEACON") == "1") game.DebugBeacon();
         // SETTINGS EVERYWHERE: the card now has a home on the INTRO and in the BARRACKS, so this
         // composes with SIGHTLINE_INTRO=1 / SIGHTLINE_SHOP=1 to photograph the card opened there
         // (SIGHTLINE_SETTINGS=1 is the same switch under the name a reader will grep for).
@@ -2608,7 +2543,6 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_CARDS") == "1") game.DebugDeployCards();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_CAMPAIGN") == "1") game.DebugCampaignMap();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ITEM") == "1") game.DebugItem();
-        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHOVE") == "1") game.DebugShove();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_MARK") == "1") game.DebugMark();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_ARMSHOT") is { Length: > 0 } armShot && Game.VerbRow(armShot.Split(':')[0])?.Up is null or UpId.None) game.DebugArm(armShot);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_VERB2") == "1") game.DebugVerbs();

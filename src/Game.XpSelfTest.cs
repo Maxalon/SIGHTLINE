@@ -6,7 +6,7 @@ namespace Sightline;
 
 public partial class Game
 {
-    /// SIGHTLINE_XPTEST: who is paid, for what, and once. Red: SIGHTLINE_XP=kills.
+    /// SIGHTLINE_XPTEST: who is paid, for what, and once.
     public static string XpSelfTest()
     {
         var fails = new List<string>(); bool track = Run.RankTrack;

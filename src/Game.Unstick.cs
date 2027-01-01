@@ -200,7 +200,7 @@ public partial class Game
     /// A soldier who lies in the only way through is what shuts it: go there and lift him.
     bool LiftCork(Unit u, int gx, int gy, List<(int x, int y)> reachable)
     {
-        if (!BotLift || !Carry || u.IsVip || u.Carrying != null || SquadConcealed) return false;
+        if (!BotLift || u.IsVip || u.Carrying != null || SquadConcealed) return false;
         foreach (var body in Players.Where(p => p != u && p.Alive && p.Downed && p.CarriedBy == null))
         {
             if (Grid.CostMap(gx, gy, (x, y) => (x, y) != (body.X, body.Y) && IsOccupiedByOther(x, y, u), out _, 9999, toward: true)[u.X, u.Y] < 0) continue;

@@ -23,7 +23,7 @@ public partial class Game
     bool _standTold;         // the squad has seen the stand, so it is told when the ward is gone, in sight or not
     public bool ItsGuard(Unit u) => _turnCount <= _steppedTurn && _stepped.Contains(u);
     /// For the map: does the mid-boss of this mission make a stand? The same terms as Mission.WaitForTheStand.
-    public static bool StandsAt(Run run, int mission) => (MidGuard > 0 || MidWard > 0) && BoardCurve && Mission.Rooms && Edges.Enabled && run is { Act: 1 } && !Sightline.Heat.IsRecruit(run.HeatLevel) && mission >= Run.MaxMissions - 2 && mission < Run.MaxMissions;
+    public static bool StandsAt(Run run, int mission) => (MidGuard > 0 || MidWard > 0) && BoardCurve && Edges.Enabled && run is { Act: 1 } && !Sightline.Heat.IsRecruit(run.HeatLevel) && mission >= Run.MaxMissions - 2 && mission < Run.MaxMissions;
 
     // ── words ──
     static string Leaves(int guards) => string.Join(" and ", new[] { MidWard > 0 ? "a ward covers it until your next turn" + (MidWardLong && guards > 0 ? ", through it if hit in their turn," : "") : null, guards > 0 ? Guards(guards) + " beside it" : null }.Where(s => s != null));

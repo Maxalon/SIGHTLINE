@@ -8,7 +8,7 @@ public partial class Game
 {
     /// SIGHTLINE_LADDERTEST — a lost captive or lost ground costs the mission and not the run (red with FAILFORWARD=0),
     /// the finale's boss calls a lift and its relays burn again (red with RELIGHT=0), the heat cards say what the rungs do in
-    /// each mode (red with HEATCARDS=0), the drive is chased by one (red with STEALPURSUIT=4) and the contracts do what they say
+    /// each mode, the drive is chased by one (red with STEALPURSUIT=4) and the contracts do what they say
     /// (red with CONTRACTS=old).
     public static string LadderSelfTest()
     {

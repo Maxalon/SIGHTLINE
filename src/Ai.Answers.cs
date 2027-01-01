@@ -17,7 +17,7 @@ public static partial class Ai
         (int x, int y, int c) at = (e.X, e.Y, 0); float best = float.NegativeInfinity;
         foreach (var t in reach)
         {
-            if (t.c > (OneAction && e.ActionsLeft == 1 ? 0 : e.MoveBudget) || g.Grid.IsFire(t.x, t.y)) continue;      // one action stays for the wound
+            if (t.c > (e.ActionsLeft == 1 ? 0 : e.MoveBudget) || g.Grid.IsFire(t.x, t.y)) continue;      // one action stays for the wound
             int kept = pod.Count(a => Sees(t.x, t.y, a)); if (kept == 0) continue;
             float s = kept * 14f, near = 99;
             foreach (var p in players)
