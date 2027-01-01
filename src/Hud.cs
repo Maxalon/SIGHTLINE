@@ -1902,7 +1902,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(line, new Vector2(box.X + 12, box.Y + 5), fs, 1f, Pal.Txt);
         }
         // and what it costs, then what it may cost (src/Game.ReturnFire.cs)
-        foreach (var (pay, ink) in new[] { (g.ThrowCost(), Pal.Accent), (g.ArmedAnswer(), Pal.Foe) })
+        foreach (var (pay, ink) in new[] { (g.ThrowCost(), Pal.Accent), (g.LineNote(), Pal.Accent), (g.ArmedAnswer(), Pal.Foe) })
         {
             if (pay == null) continue;
             _barTop -= 26f;

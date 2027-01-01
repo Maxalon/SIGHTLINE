@@ -98,9 +98,9 @@ public partial class Game
             Can = (g, u) => g.VerbReady(u, UpId.Pierce) && u.Ammo > 0 && !g.AttackSpent(u),
             Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.PierceOk(u, e),
             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssuePierce(u, e); },
-            Through = (g, u) => g.LineEnd(u, g.TgtX, g.TgtY),
-            Marks = (g, u, x, y) => g.OnLine(u, x, y).Where(Vision.Shows).Select(e => { var o = g.PierceOdds(u, e); return (e, $"{o.HitChance}%, {Against(o.DmgMinEff, o.DmgMaxEff, e, kept: g.KeptInSight(e))}"); }),
-            Hint = (g, u) => "PIERCE: click a foe. The round goes through everything on the line. Cover does not count.",
+            Through = (g, u) => g.LineEnd(u, g.TgtX, g.TgtY), Stops = (g, u) => g.WallEnd(u, g.TgtX, g.TgtY) is { } w && w <= g.HillEnd(u, g.TgtX, g.TgtY),
+            Marks = (g, u, x, y) => g.OnLine(u, x, y).Where(Vision.Shows).Select(e => { var o = g.PierceOdds(u, e); return (e, $"{o.HitChance}%, {Against(o.DmgMinEff, o.DmgMaxEff, e, kept: g.KeptInSight(e))}"); }).Concat(g.PastTheWall(u, x, y).Select(e => (e, "SECOND WALL: MISSED"))),
+            Hint = (g, u) => WallStop > 0 ? "PIERCE: click a foe. It hits everybody on the line, cover or not, through one wall." : "PIERCE: click a foe. The round goes through everything on the line. Cover does not count.",
         },
         new()
         {
@@ -174,7 +174,7 @@ public partial class Game
             Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.CertainOk(u, e),
             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssueCertain(u, e); },
             Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && g.Takes(e, d) is var t && t >= e.Hp ? Against(d, d, e) : Against(t, t, e) + (t < d ? ", THEN IT HOLDS" : "")) } : Array.Empty<(Unit, string)>(),
-            Hint = (g, u) => "CERTAIN SHOT: click any foe you can see. It hits and it crits. Ends the turn.",
+            Hint = (g, u) => WallStop > 0 ? "CERTAIN SHOT: click a foe in view, past one wall at most. Hits and crits. Ends the turn." : "CERTAIN SHOT: click any foe you can see. It hits and it crits. Ends the turn.",
         },
         new()
         {
@@ -376,7 +376,7 @@ public partial class Game
 
     // ══════════════════ SHARPSHOOTER ══════════════════
     bool PierceOk(Unit u, Unit e) => VerbReady(u, UpId.Pierce) && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e)
-        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && (!Grid.Levels || OnLine(u, e.X, e.Y).Contains(e));
+        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && GoesThroughTo(u, e) && (!Grid.Levels || OnLine(u, e.X, e.Y).Contains(e));
     bool Hostile(Unit e) => e.Alive && e.Team == Team.Enemy && !(e == Vip && CaptiveLocked);
 
     /// The level the round is at after `r` tiles: down or up to its target, then on at that level.
@@ -388,8 +388,9 @@ public partial class Game
     bool HillStops(Unit u, int tx, int ty, int x, int y, float r)
         => Grid.Levels && Vision.At(x, y) != Vision.Unseen && Grid.HeightAt(x, y) > LineLevel(u, tx, ty, r) + 1f;
 
-    /// How far the line from `u` through (tx,ty) runs before a hill, the board's rim or the weapon's range ends it.
-    float LineEnd(Unit u, int tx, int ty)
+    /// How far the line from `u` through (tx,ty) runs before a wall too many, a hill, the board's rim or the weapon's range ends it.
+    float LineEnd(Unit u, int tx, int ty) => MathF.Min(HillEnd(u, tx, ty), WallEnd(u, tx, ty) ?? float.MaxValue);
+    float HillEnd(Unit u, int tx, int ty)
     {
         var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, tx), ty - u.Y) + new Vector2(0.0001f, 0)); float r = 0;
         for (; r < u.Weapon.MaxRange; r += 0.5f)
@@ -401,14 +402,16 @@ public partial class Game
     }
 
     /// Hostiles within half a tile of that line, nearest first. Walls do not stop the round, the floor of a storey does.
-    List<Unit> OnLine(Unit u, int tx, int ty)
+    List<Unit> OnLine(Unit u, int tx, int ty) => InLine(u, tx, ty).Where(e => GoesThroughTo(u, e)).ToList();
+    /// The same as if no wall stopped it.
+    IEnumerable<Unit> InLine(Unit u, int tx, int ty)
     {
         var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, tx), ty - u.Y) + new Vector2(0.0001f, 0));
         float Along(Unit e) => (e.WX - u.WX) * d.X + (e.Y - u.Y) * d.Y;
-        float end = Grid.Levels ? LineEnd(u, tx, ty) + 0.5f : 0;
+        float end = Grid.Levels ? HillEnd(u, tx, ty) + 0.5f : 0;
         bool AtLevel(Unit e) => !Grid.Levels || Along(e) <= end && (Grid.FloorAt(e.X) == Grid.FloorAt(u.X) || Grid.CanSee(u.X, u.Y, e.X, e.Y)) && MathF.Abs(Grid.LevelAt(e.X, e.Y) - LineLevel(u, tx, ty, Along(e))) <= 1f;
         return Enemies.Where(e => Hostile(e) && !Warded(e) && Along(e) > 0.5f && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange
-            && MathF.Abs((e.WX - u.WX) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f && AtLevel(e)).OrderBy(Along).ToList();
+            && MathF.Abs((e.WX - u.WX) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f && AtLevel(e)).OrderBy(Along);
     }
 
     ShotOdds PierceOdds(Unit u, Unit e) { u.Piercing = true; try { return RushedOdds(u, Combat.ComputeOdds(Grid, u, e)); } finally { u.Piercing = false; } }
@@ -438,6 +441,7 @@ public partial class Game
         using var _t = Truth(); using var _b = Blow();
         if (!PierceOk(u, e)) { Fx.PopText(u.Pos + new Vector2(0, -60), "GROUND IN THE WAY", Pal.TxtDim, 18f); return; }
         var line = OnLine(u, e.X, e.Y); int tx = e.X, ty = e.Y;
+        RxUse('P', u, e, line);
         int mod = OpenFire(u, e, 1);
         u.Piercing = true;
         var shots = line.Select(d => (d, res: Combat.Resolve(Grid, u, d, mod))).ToList();
@@ -665,7 +669,7 @@ public partial class Game
         CloseFire(u, new[] { e });
     }
 
-    bool CertainOk(Unit u, Unit e) => VerbReady(u, UpId.CertainShot) && u.ActionsLeft >= 2 && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e);
+    bool CertainOk(Unit u, Unit e) => VerbReady(u, UpId.CertainShot) && u.ActionsLeft >= 2 && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e) && GoesThroughTo(u, e);
 
     /// The number on the board is the number it does: the weapon's best hit, as a crit, less armour.
     int CertainDamage(Unit u, Unit e, bool real = false)
@@ -678,6 +682,7 @@ public partial class Game
     {
         using var _t = Truth(); using var _b = Blow();
         if (!CertainOk(u, e)) return;
+        RxUse('C', u, e, new[] { e });
         u.Piercing = true; var odds = Combat.ComputeOdds(Grid, u, e); u.Piercing = false;
         odds.HitChance = odds.CritChance = 100;
         var res = new ShotResult { Odds = odds, Hit = true, Crit = true, Damage = CertainDamage(u, e, real: true) };

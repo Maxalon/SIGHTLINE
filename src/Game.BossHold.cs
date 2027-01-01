@@ -69,7 +69,7 @@ public partial class Game
         bool Can(Unit p) => p != null && p.Team == Team.Player && p.Alive && !p.Downed && !(p == Vip && CaptiveLocked) && CanTarget(e, p);
         var at = Can(by) ? by : Players.Where(Can).OrderByDescending(p => Combat.ExpectedDamage(p, Combat.ComputeOdds(Grid, e, p))).FirstOrDefault();
         if (at == null) return false;
-        var res = Combat.Resolve(Grid, e, at);
+        var res = FoeShot(e, at);
         e.Ammo--;
         _anims.Insert(Math.Min(1, _anims.Count), new ShotAnim(e, at, res, reaction: true) { Retort = true });
         return true;

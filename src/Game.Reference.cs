@@ -66,7 +66,7 @@ public partial class Game
         foreach (var e in Enemies)
         {
             if (!e.Alive) { _seenFoes.Remove(e); continue; }   // a kill is always announced
-            if (Vision.Shows(e)) { _seenFoes[e] = (e.Ghost(), _turnCount); continue; }
+            if (Vision.Shows(e)) { _rxEver.Add(e); _seenFoes[e] = (e.Ghost(), _turnCount); continue; }
             if (!_seenFoes.TryGetValue(e, out var m)) continue;
             // forget a position the squad is looking at and finds empty, and one that is too old
             if (_turnCount - m.turn > (m.ghost.Active ? GhostTtlActive : GhostTtlDormant)

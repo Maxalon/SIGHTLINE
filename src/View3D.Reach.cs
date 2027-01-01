@@ -203,6 +203,12 @@ public static partial class View3D
             Vector3 a = new(u.WX + 0.5f, GroundY(g.Grid, u.X, u.Y) + 0.5f, u.Y + 0.5f), m = new(hit.WX + 0.5f, GroundY(g.Grid, hit.X, hit.Y) + 0.5f, hit.Y + 0.5f);
             var flat = new Vector3(m.X - a.X, 0, m.Z - a.Z); var b = m + Vector3.Normalize(flat) * MathF.Max(0f, v.Through(g, u) - flat.Length());
             foreach (var (p, q) in new[] { (a, m), (m, b) }) { Wire.Stroke(p, q, 9f, Fade(v.Ink(), 0.30f)); Wire.Stroke(p, q, 3f, c); }
+            if (v.Stops?.Invoke(g, u) == true)      // and the wall it ends in: a frame across the line
+            {
+                var side = Vector3.Normalize(new Vector3(-flat.Z, 0, flat.X)) * 0.34f; var up = new Vector3(0, 0.34f, 0); var p = new[] { b - side - up, b + side - up, b + side + up, b - side + up };
+                for (int i = 0; i < 4; i++) Wire.Stroke(p[i], p[(i + 1) % 4], 4.5f, c);
+                Wire.Stroke(p[0], p[2], 3f, c); Wire.Stroke(p[1], p[3], 3f, c);
+            }
         }
         if (v.Path != null)
         {

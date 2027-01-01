@@ -3396,7 +3396,7 @@ public partial class Game
             // C2: an enemy lane that actually paid off (see Stats.RecordEnemyReaction).
             if (w.Team == Team.Enemy) Stats.RecordEnemyReaction();
             if (slept && w.Team == Team.Player) woke = w;
-            w.Reacting = true; var res = Combat.Resolve(Grid, w, mover, reactMod); w.Reacting = false; LogReaction(w, res.Hit);
+            w.Reacting = true; var res = FoeShot(w, mover, reactMod); w.Reacting = false; LogReaction(w, res.Hit);
             // UNDERTOW W2 — BRACE: a disrupting reaction. It STAGGERS on a hit (ShotAnim.Apply zeroes the
             // mover's remaining actions) but deals reduced damage + never crits, so it's a real trade vs a
             // lethal overwatch (deny tempo instead of going for the kill), not a strict upgrade.
@@ -7917,7 +7917,7 @@ public partial class Game
                     e.MovedAfterFire = false;   // HORIZON: fired-and-stationary => exposed until it moves
                     e.ActionsLeft = Math.Max(0, e.ActionsLeft - 1);
                     bool locked = LockHolds(e, _aiPlan.ShootTarget); if (locked) AnswerUsed(AnswerKind.Nest);
-                    var res = Combat.Resolve(Grid, e, _aiPlan.ShootTarget, locked ? LockAim : 0); if (locked) res.Odds.HitChance = 100;
+                    var res = FoeShot(e, _aiPlan.ShootTarget, locked ? LockAim : 0); if (locked) res.Odds.HitChance = 100;
                     Enqueue(new WaitAnim(!AutoPlay && AutoCamFocus() == null && View3D.ShotSlides(this, e, _aiPlan.ShootTarget) ? 0.5f : 0.2f), Team.Enemy);      // the picture gets there first
                     FiredAt(e, _aiPlan.ShootTarget); Enqueue(new ShotAnim(e, _aiPlan.ShootTarget, res), Team.Enemy);
                     if (e.Answer != AnswerKind.Nest || e.Cls != "SNIPER") TryEnemyReposition(e);   // shoot-then-reposition: duck to cover / advance with the spare action

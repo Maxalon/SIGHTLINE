@@ -30,8 +30,8 @@ public partial class Game
                 "pin" => Far(u, t, PinRange) ?? Sight(u, t),
                 "flush" => Warded(t) ? "WARDED: NOTHING MOVES IT YET" : t.IsVip || t.IsBoss || t.Mobility <= 0 ? "IT DOES NOT RUN" : !t.Active ? "NOT ALERT: IT DOES NOT RUN" : t.Pinned > 0 ? "PINNED: IT DOES NOT RUN"
                     : Far(u, t, MathF.Min(FlushRange, u.Weapon.MaxRange)) ?? Sight(u, t) ?? "IT HAS NOWHERE TO RUN",
-                "pierce" => Warded(t) ? "WARDED: NOTHING HURTS IT YET" : Far(u, t, u.Weapon.MaxRange) ?? Sight(u, t) ?? "NO LINE TO THEM",
-                "certain" => Warded(t) ? "WARDED: NOTHING HURTS IT YET" : null,
+                "pierce" => Warded(t) ? "WARDED: NOTHING HURTS IT YET" : Far(u, t, u.Weapon.MaxRange) ?? WallsNo(u, t) ?? Sight(u, t) ?? "NO LINE TO THEM",
+                "certain" => Warded(t) ? "WARDED: NOTHING HURTS IT YET" : WallsNo(u, t),
                 _ => null,
             } ?? "NOT THIS ONE";
         }
@@ -51,6 +51,7 @@ public partial class Game
     /// Near enough on the map, and it is the height that is against it.
     string LevelsApart(int x, int y, int tx, int ty, int reach) => Math.Max(Math.Abs(Atlas.Dx(x, tx)), Math.Abs(y - ty)) > reach ? null : Grid.FloorAt(x) != Grid.FloorAt(tx) ? "ON ANOTHER FLOOR" : "ON ANOTHER LEVEL";
     static string Far(Unit u, Unit t, float reach) => Util.TileDist(u.X, u.Y, t.X, t.Y) > reach ? $"TOO FAR: WITHIN {reach:0.#}" : null;
+    string WallsNo(Unit u, Unit t) => GoesThroughTo(u, t) ? null : "TWO WALLS IN THE WAY: IT GOES THROUGH ONE";
     string Sight(Unit u, Unit t) => Grid.WhyNoSight(u.X, u.Y, t.X, t.Y)?.ToUpperInvariant();
 
     /// Why this verb cannot be taken in hand now. Null: it can, or there is no plain word for it.
