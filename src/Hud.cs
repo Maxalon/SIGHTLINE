@@ -132,9 +132,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static Rectangle[] ShopBtns = new Rectangle[Game.ShopName.Length + 4];
     public static Rectangle ShopProceed;
     public static Rectangle[] EventBtns = new Rectangle[3];   // W4: FIELD EVENT choice buttons
-    // ARMORY sub-screen (re-arm a soldier): a toggle button + per-soldier rows + per-weapon rows.
+    // ARMORY sub-screen (re-arm a soldier): a toggle button + per-weapon rows.
     public static Rectangle ArmoryToggle, LoadoutBtn;
-    public static System.Collections.Generic.List<Rectangle> ArmorySoldierBtns = new();
     public static System.Collections.Generic.List<Rectangle> ArmoryWeaponBtns = new();
     // bench mechanic (S3-A): toggled in the barracks debrief for wounded soldiers
     public static System.Collections.Generic.List<(Unit unit, Rectangle rect)> BenchBtns = new();
@@ -1223,7 +1222,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             DrawHoverCard(Sightline.Heat.Label(g.HeatLevel),
                 cardRecruit
                     ? $"The on-ramp rung, below standard — {string.Join(".  ", mods)}.  Same objectives and roster; no intel bonus, and a win here does not raise the heat ceiling."
-                    : (g.DailyMode && Sightline.Heat.OwnCards ? "Set by the day — " : "Self-chosen difficulty — ") + $"{string.Join(".  ", mods)}." + (g.Mode == GameMode.Campaign || !Sightline.Heat.OwnCards ? $"  Pays +{Sightline.Heat.IntelBonus(g.HeatLevel)} intel per mission." : ""),
+                    : (g.DailyMode ? "Set by the day — " : "Self-chosen difficulty — ") + $"{string.Join(".  ", mods)}." + (g.Mode == GameMode.Campaign ? $"  Pays +{Sightline.Heat.IntelBonus(g.HeatLevel)} intel per mission." : ""),
                 _heatRect.X, _heatRect.Y + _heatRect.Height + 6, cardRecruit ? Pal.Good : Pal.Foe);
             return;
         }
@@ -3847,7 +3846,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
 
         // centred panel
         float pIn = PanelAnim("skPanel", 0.4f, 0.2f);
-        var heatSays = Sightline.Heat.OwnCards ? WrapText(g.SkirmishHeat == 0 ? "The designed fight, no modifiers." : Sightline.Heat.Together(g.SkirmishHeat, GameMode.Skirmish), 12, 404) : new();
+        var heatSays = WrapText(g.SkirmishHeat == 0 ? "The designed fight, no modifiers." : Sightline.Heat.Together(g.SkirmishHeat, GameMode.Skirmish), 12, 404);
         int pw = 460, ph = 350 + (heatSays.Count == 0 ? 0 : heatSays.Count * TextRow(15) + 18);   // THE MODES GET THE BESTIARY: +90 for the FACTION row
         int px = W / 2 - pw / 2, py = (int)(ty + tfs + 40);
         var panel = new Rectangle(px, py, pw, ph);
@@ -5656,7 +5655,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         var squad = run.Squad;
         Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.RGBA(5, 8, 11), 0.85f));
 
-        int w = Xp.ByKills ? 700 : 900;
+        int w = 900;
         int rows = squad.Count;
         const int rowPitch = 44;   // tightened so a full 6-soldier roster + debrief + map fits 800px tall
         // W12 — the campaign map is SIZED TO FIT: the fixed content above it is measured, and the
@@ -5702,14 +5701,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(modLine, new Vector2(x + w / 2 - (int)Cfg.Measure(modLine, 12, 1f).X / 2, y + 86), 12, 1f, Pal.TxtDim);
         }
 
-        if (Gear.Slots)      // the bench decides who goes, so the gear can still move here
-        {
-            LoadoutBtn = new Rectangle(x + w - 148, y + 24, 118, 30);
-            bool lh = Raylib.CheckCollisionPointRec(Mouse(), LoadoutBtn);
-            Raylib.DrawRectangleRounded(LoadoutBtn, 0.3f, 6, lh ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-            Raylib.DrawRectangleLinesEx(LoadoutBtn, 1.4f, lh ? Pal.Accent : Pal.PanelBd);
-            CenterText("LOADOUT [A]", LoadoutBtn, 13, Pal.Txt);
-        }
+        LoadoutBtn = new Rectangle(x + w - 148, y + 24, 118, 30);
+        bool lh = Raylib.CheckCollisionPointRec(Mouse(), LoadoutBtn);
+        Raylib.DrawRectangleRounded(LoadoutBtn, 0.3f, 6, lh ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
+        Raylib.DrawRectangleLinesEx(LoadoutBtn, 1.4f, lh ? Pal.Accent : Pal.PanelBd);
+        CenterText("LOADOUT [A]", LoadoutBtn, 13, Pal.Txt);
 
         // DEPLOY-PICKER header: how many soldiers field next mission vs the cap (which GROWS
         // as the campaign deepens: 4 -> 5 (m3) -> 6 (m5)). Click a row's pill to deploy/bench.
@@ -6357,7 +6353,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         int shopH = chrome + rowsPerCol * (ih + gap);
         // The armory sub-screen is a single shorter column, so size the card to the active view —
         // otherwise the taller shop card clips off the top/bottom of the screen.
-        bool board = Gear.Slots && g.ArmorySoldier == null;
+        bool board = g.ArmorySoldier == null;
         int armoryH = board ? LoadoutH(run) : 104 + 28 + Run.RosterMax * 52 + 64;
         // P1: the slate card widens 760 -> 808 to pay for the 24px icon gutter added to every
         // row, so the TEXT column keeps exactly the width it had (366 - 28 - 24 == 342 - 28).
@@ -6369,7 +6365,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Raylib.DrawRectangleRounded(card, 0.04f, 8, Pal.Panel);
         Raylib.DrawRectangleLinesEx(card, 1.5f, Pal.PanelBd);
 
-        string title = g.ArmoryMode && Gear.Slots ? "LOADOUT" : "REQUISITION";
+        string title = g.ArmoryMode ? "LOADOUT" : "REQUISITION";
         Cfg.TitleText(title, new Vector2(x + w / 2 - (int)Cfg.TitleMeasure(title, 36, 1f).X / 2, y + 24), 36, 1f, Pal.Accent);
         if (run.LastFailed && run.Report.Count > 0)      // the first screen after a lost mission says so (Game.EnterBarracks puts the line on top)
         {
@@ -6385,7 +6381,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         bool ath = Raylib.CheckCollisionPointRec(Mouse(), ArmoryToggle);
         Raylib.DrawRectangleRounded(ArmoryToggle, 0.3f, 6, g.ArmoryMode ? Pal.Accent : (ath ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28)));
         Raylib.DrawRectangleLinesEx(ArmoryToggle, 1.4f, g.ArmoryMode ? Pal.Accent : Pal.PanelBd);
-        CenterText(g.ArmoryMode ? "< SHOP" : Gear.Slots ? "LOADOUT [A]" : "ARMORY [A]", ArmoryToggle, 13, g.ArmoryMode ? Pal.RGBA(3, 18, 26) : Pal.Txt);
+        CenterText(g.ArmoryMode ? "< SHOP" : "LOADOUT [A]", ArmoryToggle, 13, g.ArmoryMode ? Pal.RGBA(3, 18, 26) : Pal.Txt);
 
         if (g.ArmoryMode && board) { DrawLoadout(g, x, y, w, h); return; }
         if (g.ArmoryMode) { DrawArmory(g, x, y, w, h); return; }
@@ -6504,12 +6500,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static int ArmoryBlurbWidth() => ArmoryRowW() - ArmoryTextX - ArmoryPadR;
 
     /// The ARMORY sub-screen of REQUISITION: re-arm a soldier with a different weapon their class
-    /// can carry (Weapon.ArmoryOptions). Two steps: pick a soldier, then pick a weapon. A flat
+    /// can carry (Weapon.ArmoryOptions). The soldier was picked on the loadout board. A flat
     /// Intel cost; the choice persists on the soldier across the run.
     static void DrawArmory(Game g, int x, int y, int w, int h)
     {
         var run = g.RunState;
-        ArmorySoldierBtns.Clear();
         ArmoryWeaponBtns.Clear();
         var mouse = Mouse();
 
@@ -6517,62 +6512,34 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text(sub, new Vector2(x + 30, y + 92), 14, 1f, Pal.TxtDim);
 
         int iy = y + 118;
-        if (g.ArmorySoldier == null)
+        var u = g.ArmorySoldier;
+        Cfg.Text($"RE-ARM  {u.Name} ({u.Cls})", new Vector2(x + 30, iy), 14, 1f, Pal.Accent);
+        iy += 24;
+        var opts = Weapon.ArmoryOptions(u.Cls);
+        foreach (var k in opts)
         {
-            // STEP 1: choose a soldier
-            Cfg.Text("SELECT A SOLDIER", new Vector2(x + 30, iy), 13, 1f, Pal.Accent);
-            iy += 24;
-            var roster = g.ArmoryRoster;
-            foreach (var u in roster)
-            {
-                var r = new Rectangle(x + 30, iy, w - 60, 44);
-                ArmorySoldierBtns.Add(r);
-                bool hov = Raylib.CheckCollisionPointRec(mouse, r);
-                Raylib.DrawRectangleRounded(r, 0.12f, 6, hov ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-                Raylib.DrawRectangleLinesEx(r, 1.3f, hov ? Pal.Accent : Pal.PanelBd);
-                // P1: the codex's own class silhouette leads the row (borrowed, not reinvented).
-                Renderer.DrawCodexGlyph(u.Cls, new Vector2(r.X + 26, r.Y + 22), hov ? Pal.Accent : Pal.Friend, 0.95f);
-                Cfg.Text($"{u.Name}  ({u.Cls})", new Vector2((int)r.X + 46, (int)r.Y + 8), 16, 1f, Pal.Txt);
-                string cur = $"carrying: {u.Weapon?.Name}";
-                Cfg.Text(cur, new Vector2((int)r.X + 46, (int)r.Y + 27), 12, 1f, Pal.TxtDim);
-                int nopt = Weapon.ArmoryOptions(u.Cls).Length;
-                string opt = $"{nopt} option{(nopt > 1 ? "s" : "")} >";
-                Cfg.Text(opt, new Vector2((int)(r.X + r.Width - (int)Cfg.Measure(opt, 13, 1f).X - 14), (int)r.Y + 15), 13, 1f, hov ? Pal.Accent : Pal.TxtDim);
-                iy += 52;
-            }
+            var r = new Rectangle(x + 30, iy, w - 60, ArmoryRowH);
+            ArmoryWeaponBtns.Add(r);
+            bool current = u.Weapon != null && u.Weapon.Kind == k;
+            bool can = g.CanRearm(u, k);
+            bool hov = can && Raylib.CheckCollisionPointRec(mouse, r);
+            Color bg = current ? Pal.RGBA(20, 40, 30) : (hov ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
+            Raylib.DrawRectangleRounded(r, 0.1f, 6, bg);
+            Raylib.DrawRectangleLinesEx(r, 1.4f, current ? Pal.Good : (can ? (hov ? Pal.Accent : Pal.PanelBd) : Pal.RGBA(40, 46, 54)));
+            var probe = Weapon.Make(k);
+            Color wic = current ? Pal.Good : (can ? (hov ? Pal.Accent : Pal.Txt) : Pal.TxtDim);
+            DrawWeaponIcon(k, r.X + 28, r.Y + 28, wic);   // P1: the family reads before the name
+            Cfg.Text(probe.Name, new Vector2((int)r.X + ArmoryTextX, (int)r.Y + 8), ArmoryNameFs, 1f, current ? Pal.Good : (can ? Pal.Txt : Pal.TxtDim));
+            Cfg.Text(Weapon.KindBlurb(k), new Vector2((int)r.X + ArmoryTextX, (int)r.Y + ArmoryBlurbY), ArmoryBlurbFs, 1f, Pal.TxtDim);
+            // THE FIT: the right-hand tag shares the NAME's band, not the BLURB's. See ArmoryTagY.
+            string tag = current ? "EQUIPPED" : (can ? $"[ {Game.ArmoryCost} INTEL ]" : "- need intel -");
+            int tagFs = current || can ? ArmoryTagFs : ArmoryBlurbFs;
+            Color tagCol = current ? Pal.Good : (can ? Pal.Accent : Pal.Foe);
+            Cfg.Text(tag, new Vector2((int)(r.X + r.Width - (int)Cfg.Measure(tag, tagFs, 1f).X - ArmoryPadR),
+                                      (int)r.Y + ArmoryTagY), tagFs, 1f, tagCol);
+            iy += 64;
         }
-        else
-        {
-            // STEP 2: choose a weapon for the selected soldier
-            var u = g.ArmorySoldier;
-            Cfg.Text($"RE-ARM  {u.Name} ({u.Cls})", new Vector2(x + 30, iy), 14, 1f, Pal.Accent);
-            iy += 24;
-            var opts = Weapon.ArmoryOptions(u.Cls);
-            foreach (var k in opts)
-            {
-                var r = new Rectangle(x + 30, iy, w - 60, ArmoryRowH);
-                ArmoryWeaponBtns.Add(r);
-                bool current = u.Weapon != null && u.Weapon.Kind == k;
-                bool can = g.CanRearm(u, k);
-                bool hov = can && Raylib.CheckCollisionPointRec(mouse, r);
-                Color bg = current ? Pal.RGBA(20, 40, 30) : (hov ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
-                Raylib.DrawRectangleRounded(r, 0.1f, 6, bg);
-                Raylib.DrawRectangleLinesEx(r, 1.4f, current ? Pal.Good : (can ? (hov ? Pal.Accent : Pal.PanelBd) : Pal.RGBA(40, 46, 54)));
-                var probe = Weapon.Make(k);
-                Color wic = current ? Pal.Good : (can ? (hov ? Pal.Accent : Pal.Txt) : Pal.TxtDim);
-                DrawWeaponIcon(k, r.X + 28, r.Y + 28, wic);   // P1: the family reads before the name
-                Cfg.Text(probe.Name, new Vector2((int)r.X + ArmoryTextX, (int)r.Y + 8), ArmoryNameFs, 1f, current ? Pal.Good : (can ? Pal.Txt : Pal.TxtDim));
-                Cfg.Text(Weapon.KindBlurb(k), new Vector2((int)r.X + ArmoryTextX, (int)r.Y + ArmoryBlurbY), ArmoryBlurbFs, 1f, Pal.TxtDim);
-                // THE FIT: the right-hand tag shares the NAME's band, not the BLURB's. See ArmoryTagY.
-                string tag = current ? "EQUIPPED" : (can ? $"[ {Game.ArmoryCost} INTEL ]" : "- need intel -");
-                int tagFs = current || can ? ArmoryTagFs : ArmoryBlurbFs;
-                Color tagCol = current ? Pal.Good : (can ? Pal.Accent : Pal.Foe);
-                Cfg.Text(tag, new Vector2((int)(r.X + r.Width - (int)Cfg.Measure(tag, tagFs, 1f).X - ArmoryPadR),
-                                          (int)r.Y + ArmoryTagY), tagFs, 1f, tagCol);
-                iy += 64;
-            }
-            Cfg.Text("[Esc] back to soldier list", new Vector2(x + 30, iy + 4), 12, 1f, Pal.TxtDim);
-        }
+        Cfg.Text("[Esc] back to soldier list", new Vector2(x + 30, iy + 4), 12, 1f, Pal.TxtDim);
 
         ShopProceed = new Rectangle(x + w / 2 - 130, y + h - 60, 260, 44);
         ProceedPlate(g);
@@ -7020,13 +6987,13 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string codes = $"{u.Perks.Count} perk{(u.Perks.Count == 1 ? "" : "s")}";
             // W9: 9px -> 11px floor. Budget re-fit: the left block runs from x+40 (past the W12
             // glyph) to the HP lane at x+w-400 (w=640 rows), so the codes get what remains.
-            codes = Clip(codes, 12, Math.Max(0, Xp.ByKills ? 182 - rlw : w - 516 - 56 - 10 - rlw));
+            codes = Clip(codes, 12, Math.Max(0, w - 516 - 56 - 10 - rlw));
             Cfg.Text(codes, new Vector2(x + 40 + rlw + 8, y + 24), 12, 1f, benched ? Pal.RGBA(60, 92, 70) : Pal.Good);
         }
 
         // ---- three clean stat lanes on the right (HP | KILLS | STATUS+PILL) ----
         // lane anchors are defined relative to the pill on the far right so they can't drift into it.
-        const int pillW = 76, statusW = 64; int killsW = Xp.ByKills ? 96 : 252, hpW = Xp.ByKills ? 132 : 100;
+        const int pillW = 76, statusW = 64; int killsW = 252, hpW = 100;
         int pillX   = x + w - pillW - 8;
         int statusX = pillX - statusW - 8;
         int killsX  = statusX - killsW - 8;
@@ -7045,24 +7012,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         Cfg.Text($"{u.Hp}/{u.MaxHp} HP", new Vector2(hpX, y + 23), 12, 1f, Pal.TxtDim);
 
         // XP lane: what the mission paid and how far the next rank is, over WHERE it came from.
-        int toNext = Xp.ToNext(u);
-        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : Xp.ByKills ? $"{toNext} to rank up" : NextRankLine(u);
-        if (Xp.ByKills)
-        {
-            Cfg.Text($"{u.Kills} kills", new Vector2(killsX, y + 6), 12, 1f, benched ? Pal.TxtDim : Pal.Txt);
-            Cfg.Text(prog, new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
-        }
-        else
-        {
-            bool paid = u.XpLast != null && g.RunState?.EventMet != true;        // an event pays none: what the mission before it paid has been read
-            string got = !paid ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
-            Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, paid ? Pal.Good : Pal.Txt);
-            int progX = killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, progW = statusX - 8 - progX;
-            if (!FitsWidth(prog, 12, progW) && prog.IndexOf(" (") is > 0 and var what) prog = prog[..what];       // what the rank brings goes before the count does
-            Cfg.Text(Clip(prog, 12, progW), new Vector2(progX, y + 7), 12, 1f, Pal.Txt);
-            // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
-            Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : paid ? Xp.Sources(u) : "nothing new: an event", 12, (int)((RehabPaid(g, u) ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
-        }
+        string prog = u.Rank >= Run.Ranks.Length - 1 ? "MAX RANK" : NextRankLine(u);
+        bool paid = u.XpLast != null && g.RunState?.EventMet != true;        // an event pays none: what the mission before it paid has been read
+        string got = !paid ? $"{u.Xp} XP" : $"+{u.XpLast.Sum()} XP";
+        Cfg.Text(got, new Vector2(killsX, y + 6), 13, 1f, paid ? Pal.Good : Pal.Txt);
+        int progX = killsX + (int)Cfg.Measure(got, 13, 1f).X + 12, progW = statusX - 8 - progX;
+        if (!FitsWidth(prog, 12, progW) && prog.IndexOf(" (") is > 0 and var what) prog = prog[..what];       // what the rank brings goes before the count does
+        Cfg.Text(Clip(prog, 12, progW), new Vector2(progX, y + 7), 12, 1f, Pal.Txt);
+        // four sources run on under the status word, which stands on the upper line; the REHAB chip fills both
+        Cfg.Text(Clip(u.XpLast == null ? "new to the squad" : paid ? Xp.Sources(u) : "nothing new: an event", 12, (int)((RehabPaid(g, u) ? statusX - 10 : x + w - 90) - killsX)), new Vector2(killsX, y + 23), 12, 1f, Pal.TxtDim);
 
         _squadRows.Add((u, new Rectangle(x, y, hpX - x - 8, 40)));
 
@@ -7084,7 +7042,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             string stTag = benched ? "BENCHED" : "DEPLOYED";
             Color stCol  = benched ? Pal.TxtDim : Pal.Good;
-            Cfg.Text(stTag, new Vector2(statusX, Xp.ByKills ? y + 14 : y + 7), 12, 1f, stCol);
+            Cfg.Text(stTag, new Vector2(statusX, y + 7), 12, 1f, stCol);
         }
 
         // DEPLOY/BENCH toggle — now on EVERY soldier (Game.ToggleBench enforces >=1 deployed and

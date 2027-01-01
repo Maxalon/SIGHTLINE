@@ -50,7 +50,7 @@ public static class Codex
             Category("SPECS",       SpecEntries()),
             Category("TRAITS",      TraitEntries()),
             Category("SCARS",       ScarEntries()),
-            Category(Gear.Slots ? "GEAR" : "WEAPON MODS", WeaponModEntries()),
+            Category("GEAR", WeaponModEntries()),
             Category("STATUS",      StatusEntries()),
             Category("OBJECTIVES",  ObjectiveEntries()),
         };
@@ -305,8 +305,7 @@ public static class Codex
             "Every soldier carries one. It cannot miss, hits everyone in a 3x3 and breaks low cover. It costs 1 action and it is the " +
             "turn's attack: a soldier shoots OR throws, then may still move. It flies over cover and walls, but not through a floor.");
         Add("UTILITY ITEMS", "1 / MISSION",
-            (Gear.Slots ? "From rank 2 a soldier has a second utility slot, issued with the class's own. A SINGLE charge per mission — the decision is when, not "
-                        : "Every class carries one throwable with a SINGLE charge per mission — the decision is when, not ") +
+            "From rank 2 a soldier has a second utility slot, issued with the class's own. A SINGLE charge per mission — the decision is when, not " +
             "whether. SMOKE (ranger) blocks line of sight and overwatch through the cloud for a few turns. " +
             "FLASH (assault) disorients everyone in the blast: -aim, and no overwatch next turn. " +
             "INCENDIARY (sharpshooter) sets a 3x3 fire field that denies ground, ignites foes and cooks barrels. " +
@@ -492,9 +491,8 @@ public static class Codex
     {
         var e = new List<CodexEntry>();
         foreach (WeaponMod m in Enum.GetValues(typeof(WeaponMod)))
-            e.Add(new CodexEntry { Title = WeaponModDef.Name(m), Code = Gear.Slots ? "MOD" : WeaponModDef.Code(m), Desc = WeaponModDef.Desc(m) });
+            e.Add(new CodexEntry { Title = WeaponModDef.Name(m), Code = "MOD", Desc = WeaponModDef.Desc(m) });
         foreach (var row in Upgrades.All.Where(u => u.Kind == UpKind.Mod && u.Id >= UpId.IncRounds)) e.Add(new CodexEntry { Title = row.Name, Code = "MOD", Desc = row.Text });
-        if (!Gear.Slots) return e;
         e.Insert(0, new CodexEntry { Title = "SLOTS", Code = "WHO WEARS WHAT", Desc =
             $"A soldier has a MOD slot (a second from rank {Gear.ModRank}), two UTILITY slots (the second from rank {Gear.UtilRank}) and a RIG slot. You choose " +
             "who gets each piece, and in the barracks everything can be moved for free. Every slot of utility comes with a free issue. " +

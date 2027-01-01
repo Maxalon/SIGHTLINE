@@ -4133,15 +4133,14 @@ public partial class Game
         if (rNone.Squad[0].Hp <= 6) fails.Add("none:noHeal");     // 0.55*10 ceil = +6 -> capped 10
         if (rNone.Squad[0].Kills != 0) fails.Add("none:killBonus");
 
-        // (c) IronVeterans: NO backfill (squad stays 2 even below the floor) + each survivor +1 kill.
+        // (c) IronVeterans: NO backfill (squad stays 2 even below the floor) + each survivor the XP of one kill credit.
         var rIron = MakeRun(Contract.IronVeterans);
         for (int i = 0; i < 2 + ContractDef.IronRecruits; i++) rIron.Fallen.Add("D" + i);      // its recruits have come and gone: the dead are not replaced
         var gIron = new Game { NoPersist = true }; gIron.StartMission(1); gIron._run = rIron; gIron.PayMissionXp();
         int ironXp = rIron.Squad[0].Xp;
         rIron.DebriefSurvivors();
         if (rIron.Squad.Count != 2) fails.Add("iron:backfilled");
-        if (Xp.ByKills ? rIron.Squad[0].Kills != 1 : ironXp != Xp.Mission + Xp.PerOldKill)
-            fails.Add($"iron:noBonus({rIron.Squad[0].Kills} kills, {ironXp} xp)");
+        if (ironXp != Xp.Mission + Xp.PerOldKill) fails.Add($"iron:noBonus({ironXp} xp)");
 
         // (d) HighStakes: NO field-heal (HP unchanged at 5); backfill still happens (it's a heal contract,
         // not a recruit one) so the floor is met.
@@ -4150,7 +4149,7 @@ public partial class Game
         if (rStakes.Squad[0].Hp != 5) fails.Add("stakes:healed(" + rStakes.Squad[0].Hp + ")");
         if (rStakes.Squad.Count < Run.AttritionFloor) fails.Add("stakes:noBackfill");
 
-        // (e) FUL-10 LGD: CreditKill credits DOUBLE toward rank; None stays single (inertness).
+        // (e) FUL-10 LGD: a kill pays DOUBLE XP; the kill count itself stays single.
         {
             var gN = new Game { NoPersist = true }; gN.StartMission(1);
             var uN = gN.Players.Find(p => p.Alive && !p.IsVip);
@@ -4160,8 +4159,8 @@ public partial class Game
             gL.RunState.Contract = Contract.LivingLegends;
             var uL = gL.Players.Find(p => p.Alive && !p.IsVip);
             int k1 = uL.Kills; gL.CreditKill(uL);
-            if (uL.Kills != k1 + (Xp.ByKills ? 2 : 1)) fails.Add("lgd:kills=" + (uL.Kills - k1));
-            var foe = gL.Enemies.Find(x => x.Alive && x.Cls != "ELITE");   // under XP it is the XP that doubles
+            if (uL.Kills != k1 + 1) fails.Add("lgd:kills=" + (uL.Kills - k1));
+            var foe = gL.Enemies.Find(x => x.Alive && x.Cls != "ELITE");   // it is the XP that doubles
             gL.XpTouch(uL, foe); foe.Hp = 0; gL.KillUnit(foe);
             if (gL._xpFight.GetValueOrDefault(uL) != 2 * Xp.Kill) fails.Add("lgd:doubleXp=" + gL._xpFight.GetValueOrDefault(uL));
             if (uL.KillsThisTurn != 1) fails.Add("lgd:featDoubled");   // feats stay single-credit

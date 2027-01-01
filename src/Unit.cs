@@ -525,7 +525,6 @@ public class Unit
     /// What a slot holds. The second opens at rank 2, issued with the class's own.
     public ItemKind UtilityIn(int slot)
     {
-        if (!Gear.Slots) return slot == 0 ? ItemKind.Frag : ItemKindFor(Cls);
         if (UtilGear[slot] != UpId.None) return Gear.ItemOf(UtilGear[slot]);
         return slot == 0 ? ItemKind.Frag : Rank >= Gear.UtilRank ? ItemKindFor(Cls) : ItemKind.None;
     }
@@ -673,7 +672,7 @@ public class Unit
     public int ChargeX, ChargeY;     // center tile of the charged 3x3 danger zone
 
     // meta / campaign progression (persists across missions)
-    public int Kills;           // the record; it ranks nobody unless SIGHTLINE_XP=kills
+    public int Kills;           // the record; it ranks nobody
     public int Xp;              // what ranks are earned with (src/Game.Xp.cs)
     public int[] XpLast;        // where the last mission's XP came from, by Xp.Source; null = nothing yet
     public int Missions;        // missions fought and survived (telemetry; not saved)

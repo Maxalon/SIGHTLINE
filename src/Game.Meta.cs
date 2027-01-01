@@ -414,9 +414,6 @@ public partial class Game
                 gp.DraftContract = Contract.SupplyLine; gp.StartMission(1);
                 if (gp.RunState.Intel != ContractDef.LoanIntel) fails.Add("orderDoesNotPay=" + gp.RunState.Intel);
                 gh.BeginDraft(); if (Hud.DraftOrders.Count != 0) fails.Add("ordersLeakedHarness");
-                bool gifts = MetaProg.Gifts; MetaProg.Gifts = true;
-                try { var go = new Game { NoPersist = false }; go.StartMission(1); if (go.RunState.Intel != 15) fails.Add("oldGift=" + go.RunState.Intel); }
-                finally { MetaProg.Gifts = gifts; }
             }
 
             // (6b) FUL-2: a run END refreshes the IN-SESSION assist cache. _metaLossStreak was only

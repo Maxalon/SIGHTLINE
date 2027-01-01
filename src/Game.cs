@@ -262,9 +262,8 @@ public partial class Game
     // pick within the role, not upgrade to a strictly-better gun).
     public const int ArmoryCost = 7;
     public bool ArmoryMode;          // true = the requisition screen shows the armory picker
-    public Unit ArmorySoldier;       // the soldier being re-armed (null = pick one)
+    public Unit ArmorySoldier;       // the soldier being re-armed (null = the loadout board)
     public void ToggleArmory() { ArmoryMode = !ArmoryMode; ArmorySoldier = null; Hand = null; LoadoutNote = null; Audio.Play("select"); }
-    public List<Unit> ArmoryRoster => _run.Squad.Where(u => !u.IsVip).ToList();
 
     /// Can this soldier be re-armed to weapon kind k right now? (different from current, affordable,
     /// and a legal option for their class.)
@@ -375,16 +374,13 @@ public partial class Game
 
         // one piece of gear a barracks, on top of the slate: a utility or one of the rounds. In the pool they would crowd
         // out training and the plain mods. A barracks with nothing for what the squad has started usually gets a piece that has.
-        if (Gear.Slots)
+        var seat = Enumerable.Range(UtilBase, ShopUtils.Length).ToList();
+        for (int i = 0; i < ShopMods.Length; i++) if (Upgrades.Offered(ShopMods[i])) seat.Add(UtilBase + ShopUtils.Length + i);
+        offer.Add(seat[rng.Next(seat.Count)]);
+        if (_run != null && Synergy.Live)
         {
-            var seat = Enumerable.Range(UtilBase, ShopUtils.Length).ToList();
-            for (int i = 0; i < ShopMods.Length; i++) if (Upgrades.Offered(ShopMods[i])) seat.Add(UtilBase + ShopUtils.Length + i);
-            offer.Add(seat[rng.Next(seat.Count)]);
-            if (_run != null && Synergy.Live)
-            {
-                var owned = Synergy.Owned(_run);
-                Synergy.LeadPick(offer, seat, i => GearOf(i) is var id && id != UpId.None && Synergy.Partners(owned, id, null).Count > 0, rng.Next);
-            }
+            var owned = Synergy.Owned(_run);
+            Synergy.LeadPick(offer, seat, i => GearOf(i) is var id && id != UpId.None && Synergy.Partners(owned, id, null).Count > 0, rng.Next);
         }
 
         // (3) COUNTER-PREP: a situational extra slot, only when a faction is actually telegraphed
@@ -459,7 +455,7 @@ public partial class Game
         if (item is ScoutItem or LoadsItem) return SupportDesc(item);
         if (IsPrepItem(item)) return PrepDescFor(PrepFactionOffered, _run.NextNodes().Count(n => n.Faction == PrepFactionOffered), _run.NextNodes().Count);
         if (GearOf(item) is var id && id != UpId.None) return Upgrades.Of(id).Text + (Gear.ItemOf(id) != ItemKind.None ? ". One use a mission." : ".");
-        if (Gear.Slots && item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
+        if (item == 0) return Wounds.Stay && _run?.Contract != Contract.HighStakes ? "Full HP and wound cured. HP also mends for free, a wound does not." : "Heals one soldier to full and cures the wound.";
         return (item >= 0 && item < ShopDesc.Length) ? ShopDesc[item] : "";
     }
     public int ShopCostAt(int item) => item is ScoutItem or LoadsItem ? SupportCost : GearOf(item) is var id && id != UpId.None ? Upgrades.Of(id).Cost
@@ -1716,15 +1712,6 @@ public partial class Game
     {
         RefreshMetaWidths();
         TakeOrder();
-        if (NoPersist || !MetaProg.Gifts) return;
-        if (SaveGame.HasUnlock((int)MetaUnlock.StartIntel))
-            _run.Intel += 15;
-        if (SaveGame.HasUnlock((int)MetaUnlock.StartBoon))
-        {
-            RandomDoctrine();
-        }
-        if (SaveGame.HasUnlock((int)MetaUnlock.StartArmor))
-            foreach (var u in _run.Squad) u.Armor += 1;
     }
 
     /// One random doctrine the squad does not have yet.
@@ -3661,7 +3648,7 @@ public partial class Game
         {
             Fx.Stamp(d.Pos + new Vector2(0, -34), "KIA  " + d.FullName, Pal.Foe, 30f, 2.4f);
             _missionKia.Add($"{d.FullName}  ({HowKilled(d, killer)})");
-            if (Gear.Slots && Gear.WornBy(d) is { Count: > 0 } worn) _lostGear.Add($"LOST WITH {d.Name}:  {string.Join(", ", worn.ConvertAll(i => Upgrades.Of(i).Name))}");
+            if (Gear.WornBy(d) is { Count: > 0 } worn) _lostGear.Add($"LOST WITH {d.Name}:  {string.Join(", ", worn.ConvertAll(i => Upgrades.Of(i).Name))}");
             DeathFlash = 1f;
             Fx.AddShake(9f);
             // C1 VOICE: the same two beats as the DOWN path — a bonded mate reacting, and the
@@ -3923,10 +3910,6 @@ public partial class Game
         killer.Kills++;
         if (killer.Team != Team.Player || killer.IsVip) return;
         if (_blow.On is { Team: Team.Enemy } && _blow.By == null) { _blow.By = killer; NameBlow(); }     // a blast, a fall: whoever is credited
-        // FUL-10 LGD: kills count DOUBLE toward rank — a second credit, the same contract-gated
-        // kill-credit family as IronVeterans' debrief bonus. Feats stay single (KillsThisTurn
-        // below is untouched). Inert at Contract.None.
-        if (_run != null && _run.Contract == Contract.LivingLegends && Xp.ByKills) killer.Kills++;   // XP: Game.XpFoeDown
         killer.KillsThisTurn++;
         if (killer.KillsThisTurn >= 2 && !killer.FeatMultiKill)
         { killer.FeatMultiKill = true; FeatBanner(killer, "MULTI-KILL"); }
@@ -4560,7 +4543,7 @@ public partial class Game
                 else
                 {
                     // debrief screen: bench toggles are available before choosing a node/card
-                    if (!AutoPlay && Gear.Slots && (Inp.IsKeyPressed(KeyboardKey.A)
+                    if (!AutoPlay && (Inp.IsKeyPressed(KeyboardKey.A)
                         || (Inp.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.LoadoutBtn))))
                     { _shopDone = false; ToggleArmory(); break; }        // back to the loadout; the promotions are done and stay done
                     if (!AutoPlay) HandleBenchClick();
@@ -8712,53 +8695,8 @@ public partial class Game
         if (item is ScoutItem or LoadsItem) return SupportHere && _run.Intel >= SupportCost;
         if (item < 0 || item >= ShopRows || _run.Intel < (item == 0 ? CheapestPatient : ShopCostAt(item))) return false;
         if (AsksWho(item)) return Crew.Any(u => ShopTakes(item, u));
-        if (IsModItem(item)) return ModTarget(ModForItem(item)) != null;   // a soldier who lacks this mod
         // COUNTER-PREP: only buyable when a faction is actually telegraphed next, and not already bought.
-        if (IsPrepItem(item)) return PrepFactionOffered != Faction.None && _run.PrepFaction == Faction.None;
-        return item switch
-        {
-            0 => _run.Squad.Any(u => u.Hp < u.MaxHp || u.Wound > 0),  // medkit needs someone hurt or wounded
-            2 => _run.Squad.Any(u => CountPerksLeft(u) >= 2), // training needs an un-maxed soldier
-            3 => _run.Squad.Any(u => u.BonusGrenades < 2),    // cache caps at +2 per soldier
-            4 => ArmorTarget() != null,                       // plating: a soldier under the armor cap
-            _ => _run.Squad.Count > 0,
-        };
-    }
-
-    /// The soldier a PLATING purchase armors: the least-armored combatant under the cap, tie-broken
-    /// toward the veteran who'll carry the run. Spreads survivability before stacking it on one body.
-    Unit ArmorTarget() => _run.Squad
-        .Where(u => !u.IsVip && u.Armor < Unit.ArmorMax)
-        .OrderBy(u => u.Armor).ThenByDescending(u => u.Kills).ThenBy(u => u.Name)
-        .FirstOrDefault();
-
-    static int CountPerksLeft(Unit u)
-    {
-        int c = 0;
-        foreach (var p in PerkDef.All) if (!u.Perks.Contains(p) && Upgrades.Offered(UpIds.Of(p))) c++;
-        return c;
-    }
-
-    /// The soldier a weapon-mod purchase installs on: a combatant who doesn't already own it,
-    /// spreading upgrades across the squad (fewest mods first) so a single loss doesn't sink the
-    /// whole investment, tie-broken toward the veteran (most kills) who'll carry the run.
-    Unit ModTarget(WeaponMod m) => _run.Squad
-        .Where(u => !u.IsVip && u.Weapon != null && !u.WeaponMods.Contains(m))
-        .OrderBy(u => u.WeaponMods.Count).ThenByDescending(u => u.Kills).ThenBy(u => u.Name)
-        .FirstOrDefault();
-
-    /// The soldier a purchase would affect (for the shop preview). Matches DoPurchase.
-    public Unit ShopTarget(int item)
-    {
-        if (IsModItem(item)) return ModTarget(ModForItem(item));
-        return item switch
-        {
-            0 => _run.Squad.Where(u => u.Hp < u.MaxHp || u.Wound > 0).OrderByDescending(u => u.Wound).ThenBy(u => u.Hp).FirstOrDefault(),
-            1 => _run.Squad.OrderBy(u => u.MaxHp).FirstOrDefault(),
-            3 => _run.Squad.Where(u => u.BonusGrenades < 2).OrderBy(u => u.BonusGrenades).FirstOrDefault(),
-            4 => ArmorTarget(),
-            _ => null,
-        };
+        return PrepFactionOffered != Faction.None && _run.PrepFaction == Faction.None;
     }
 
     /// One-line concrete effect of a purchase, so the player can judge its value.
@@ -8783,84 +8721,20 @@ public partial class Game
             var id = GearOf(item);
             return id == UpId.None ? Run.BonusPerkPick ? (_run.PendingPerks.Count(p => p.Bonus) is > 0 and var have ? $"{have} waiting already" : "you choose who after the shop") : "you choose who trains" : Synergy.WorksWith(_run, id, null, partners) ?? Gear.RoomFor(Crew, id);
         }
-        var t = ShopTarget(item);
-        if (IsModItem(item))
-            return t == null ? "every soldier has it" : $"{t.Name}: install {WeaponModDef.Name(ModForItem(item))}";
-        switch (item)
-        {
-            case 0:
-                if (t == null) return "no one is hurt or wounded";
-                string heal = t.Hp < t.MaxHp ? $"{t.Hp} -> {t.MaxHp} HP" : "full HP";
-                return t.Wound > 0 ? $"{t.Name}: {heal} + cure wound" : $"{t.Name}: {heal}  (+{t.MaxHp - t.Hp})";
-            case 1: return t == null ? "-" : $"{t.Name}: max HP {t.MaxHp} -> {t.MaxHp + 2}";
-            case 2: return _run.Squad.Any(u => CountPerksLeft(u) >= 2) ? "a soldier gains a perk pick" : "every soldier is maxed";
-            case 3: return t == null ? "all soldiers at the cap" : $"{t.Name}: +1 grenade/mission";
-            case 4: return t == null ? "all soldiers fully plated" : $"{t.Name}: armor {t.Armor} -> {t.Armor + 1}";
-            default: return "";
-        }
+        return "";
     }
 
+    /// The rows nobody has to be chosen for: support and the counter-prep.
     void DoPurchase(int item)
     {
         if (!CanBuy(item)) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
         if (item is ScoutItem or LoadsItem) { BuySupport(item); return; }
-        if (IsPrepItem(item))
-        {
-            var f = PrepFactionOffered;
-            _run.PrepFaction = f;   // consumed at the next SetupMission (one mission only)
-            _run.Report.Add($"COUNTER-PREP staged: {ShopDescAt(item)}");
-            _run.Intel -= ShopCost[item];
-            Stats.RecordIntel(-ShopCost[item]);   // FUL-13 intel cash-flow
-            Stats.RecordPurchase("COUNTER-PREP");
-            Audio.Cue(Audio.GameEvent.ShopOk);
-            return;
-        }
-        if (IsModItem(item))
-        {
-            var mod = ModForItem(item);
-            var t = ModTarget(mod);
-            if (t == null) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
-            t.InstallMod(mod);   // persistent: baked into the soldier's Weapon, carried across the run
-            _run.Report.Add($"{t.Name} fitted {WeaponModDef.Name(mod)}  ({WeaponModDef.Desc(mod)})");
-            _run.Intel -= ShopCost[item];
-            Stats.RecordIntel(-ShopCost[item]);   // FUL-13 intel cash-flow
-            Stats.RecordPurchase(ShopName[item]);
-            Audio.Cue(Audio.GameEvent.ShopOk);
-            return;
-        }
-        switch (item)
-        {
-            case 0:
-                var hurt = ShopTarget(0);
-                int amt = hurt.MaxHp - hurt.Hp; hurt.Hp = hurt.MaxHp;
-                bool cured = hurt.Wound > 0; hurt.Wound = 0;
-                for (int i = 0; cured && i < _run.Report.Count; i++)        // the debrief no longer holds
-                    if (_run.Report[i].StartsWith(hurt.Name + " rests next mission")) _run.Report[i] = _run.Report[i].Replace(" (wounded)", "");
-                _run.Report.Add($"{hurt.Name} field-treated  (+{amt} HP{(cured ? ", wound cured" : "")})");
-                break;
-            case 1:
-                var weak = _run.Squad.OrderBy(u => u.MaxHp).First();
-                weak.MaxHp += 3; weak.Hp += 3;
-                _run.Report.Add($"{weak.Name} stimmed  (+3 max HP)");
-                break;
-            case 2:
-                if (!_run.TryQueueBonusPerk("requisition")) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
-                break;
-            case 3:
-                var carrier = _run.Squad.Where(u => u.BonusGrenades < 2).OrderBy(u => u.BonusGrenades).First();
-                carrier.BonusGrenades += 1;
-                _run.Report.Add($"{carrier.Name} issued a frag cache  (+1 grenade/mission)");
-                break;
-            case 4:
-                var plated = ArmorTarget();
-                if (plated == null) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
-                plated.Armor += 1;
-                _run.Report.Add($"{plated.Name} fitted ballistic plating  (armor {plated.Armor}, -1 dmg/hit)");
-                break;
-        }
+        var f = PrepFactionOffered;
+        _run.PrepFaction = f;   // consumed at the next SetupMission (one mission only)
+        _run.Report.Add($"COUNTER-PREP staged: {ShopDescAt(item)}");
         _run.Intel -= ShopCost[item];
         Stats.RecordIntel(-ShopCost[item]);   // FUL-13 intel cash-flow
-        Stats.RecordPurchase(ShopName[item]);
+        Stats.RecordPurchase("COUNTER-PREP");
         Audio.Cue(Audio.GameEvent.ShopOk);
     }
 
@@ -8890,16 +8764,9 @@ public partial class Game
 
         if (ArmoryMode)
         {
-            if (ArmorySoldier == null && Gear.Slots)
+            if (ArmorySoldier == null)
             {
                 if (Raylib.CheckCollisionPointRec(m, Hud.ShopProceed)) ProceedFromShop(); else ClickLoadout(m);
-            }
-            else if (ArmorySoldier == null)
-            {
-                // pick a soldier to re-arm
-                var roster = ArmoryRoster;
-                for (int i = 0; i < Hud.ArmorySoldierBtns.Count && i < roster.Count; i++)
-                    if (Raylib.CheckCollisionPointRec(m, Hud.ArmorySoldierBtns[i])) { ArmorySoldier = roster[i]; Audio.Play("select"); return; }
             }
             else
             {
@@ -8960,7 +8827,7 @@ public partial class Game
         {
             var buyable = new List<int>();
             foreach (int i in offer)
-                if (CanBuy(i) && (!Gear.Slots || BotWants(i))) buyable.Add(i);   // FUL-5: PREP now competes (was excluded — 0 buys ever)
+                if (CanBuy(i) && BotWants(i)) buyable.Add(i);   // FUL-5: PREP now competes (was excluded — 0 buys ever)
             if (buyable.Count == 0)             // nothing useful/affordable left
             {
                 if (!RerollIsFree || !BotRerolls()) break;
@@ -8996,23 +8863,7 @@ public partial class Game
     /// the 30% off-pick keeps every row exposed for the BY PURCHASE win-rate table.
     float ShopValue(int item)
     {
-        // FUL-5 R6: DE-FLATTENED mod priors — the flat 6f let AFFORDABILITY order the mod
-        // economy (SUPPRESSOR 45 of 165 mod buys in the R0 reference, ~2x its slate share:
-        // the cheap rows stay buyable after the good rows drain the intel). Rank by what a
-        // competent player installs first: the universal always-on rows (damage, aim) over
-        // the conditional/situational ones. The 30% off-pick keeps every row exposed anyway.
         if (GearOf(item) is var gear && gear != UpId.None) return GearValue(gear);
-        if (IsModItem(item))
-            return ModForItem(item) switch
-            {
-                WeaponMod.HollowPoint => 7f,    // +crit +dmg — universal damage, every kit
-                WeaponMod.Scope       => 7f,    // +12 aim + long-range hold — universal accuracy
-                WeaponMod.Stabilizer  => 6f,    // +6 aim +2 range — universal, smaller
-                WeaponMod.ExtendedMag => 5f,    // tempo (fewer reloads); shines on 2-clip kits
-                WeaponMod.Bipod       => 5f,    // +10 aim but only while unmoved — positional bet
-                WeaponMod.Suppressor  => 3f,    // one ambush-wake read per MISSION — situational tech
-                _ => 6f,                        // future mods: the old flat prior
-            };
         // FUL-5: COUNTER-PREP — a MODEST prior. The slot only exists when a faction IS
         // telegraphed (RefreshShopOffer) and CanBuy re-gates it, so this is the honest
         // "one-mission edge vs the fight we KNOW is coming" bet: below the permanent rows
@@ -9023,10 +8874,7 @@ public partial class Game
         return item switch
         {
             0 => 9f,                            // FIELD MEDKIT (CanBuy gates on someone actually hurt)
-            1 => 5f,                            // COMBAT STIMS (+3 max HP, permanent)
             2 => 5f,                            // ADV. TRAINING (a bonus perk pick)
-            3 => 4f,                            // FRAG CACHE (+1 grenade/mission)
-            4 => 5f,                            // BALLISTIC PLATING (+1 armor)
             _ => 3f,
         };
     }

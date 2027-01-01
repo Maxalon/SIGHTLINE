@@ -1992,12 +1992,6 @@ public partial class Run
 
             u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false;
 
-            // CONTRACT "IRON VETERANS" under SIGHTLINE_XP=kills (the XP is paid by Game.PayMissionXp):
-            // the few grow fast. Each surviving soldier banks +1 bonus
-            // promotion-kill credit per mission cleared (the recruit backfill below is also disabled
-            // under this contract), so a small squad ranks up quicker. Inert as None.
-            if (Contract == Contract.IronVeterans && Xp.ByKills) u.Kills += 1;
-
             // promotions + the one-time SPECIALIZE fork (extracted to PromoteEligible so
             // LAST STAND's mid-stand FIELD PROMOTION heartbeat shares the exact same beat).
             PromoteEligible(u);
@@ -2326,7 +2320,6 @@ public partial class Run
     /// Util.Rng, and the same card on every visit.
     public void RefreshOffers(Unit u, Perk taken)
     {
-        if (Xp.ByKills) return;
         foreach (var o in PendingPerks)
         {
             if (o.Unit != u) continue;
@@ -2352,7 +2345,7 @@ public partial class Run
         }
     }
 
-    static string Joined(Unit rec) => Xp.ByKills ? $"ROOKIE {rec.Cls}" : $"{rec.Cls}, {rec.Xp} XP";
+    static string Joined(Unit rec) => $"{rec.Cls}, {rec.Xp} XP";
 
     /// The best XP on the roster; with nobody left to measure by, what the cleared missions alone paid.
     public int BestXp(int cleared)
@@ -2367,7 +2360,6 @@ public partial class Run
     /// `best` is read BEFORE the first of several recruits joins.
     public static void CatchUp(Unit rec, int best)
     {
-        if (Xp.ByKills) return;   // Mission.MakeRecruit seeded kills instead
         rec.Xp = Math.Max(rec.Xp, best / 2);
     }
 

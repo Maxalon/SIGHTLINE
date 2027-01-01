@@ -30,12 +30,9 @@ public static partial class Heat
 
     static HeatModifier Rung(string name, HeatModifier m) { m.Name = name; m.Desc = Words(m); return m; }
 
-    /// SIGHTLINE_HEATCARDS=0: SKIRMISH, DAILY and LAST STAND quote the campaign's cards again.
-    public static bool OwnCards = true;
-
     /// The part of a rung that is real in this mode, null when nothing is. A single fight has no barracks, no way out that is
     /// chased and no mission 7; LAST STAND builds its own waves, opens loud and takes from heat only toughness, focus fire and sight.
-    public static HeatModifier In(HeatModifier m, GameMode mode) => !OwnCards || mode is not (GameMode.Skirmish or GameMode.Endless) ? m : new HeatModifier
+    public static HeatModifier In(HeatModifier m, GameMode mode) => mode is not (GameMode.Skirmish or GameMode.Endless) ? m : new HeatModifier
     {
         Name = m.Name, AiTier = m.AiTier, Sight = m.Sight, StatDelta = mode == GameMode.Skirmish ? m.StatDelta : 0,
         EnemyDelta = mode == GameMode.Skirmish ? m.EnemyDelta : 0, DmgDelta = mode == GameMode.Skirmish ? m.DmgDelta : 0, Exposed = mode == GameMode.Skirmish && m.Exposed,
@@ -44,7 +41,7 @@ public static partial class Heat
     /// One card a rung, as this mode plays it. A rung that does nothing here says so.
     public static string Card(HeatModifier m, GameMode mode)
     {
-        if (!OwnCards || !On || Row != null || mode is not (GameMode.Skirmish or GameMode.Endless) ) return m.Desc;
+        if (!On || Row != null || mode is not (GameMode.Skirmish or GameMode.Endless) ) return m.Desc;
         if (m.EnemyDelta < 0) return mode == GameMode.Endless ? "A downed soldier holds 5 turns, not 3" : m.Desc;
         string s = Words(In(m, mode));
         int at = System.Array.IndexOf(Mods, m);      // LAST STAND: two points of toughness are one step of the waves, the first one counts

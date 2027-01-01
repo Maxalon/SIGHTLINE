@@ -5,11 +5,9 @@ using System.Linq;
 namespace Sightline;
 
 /// EXPERIENCE. A rank is earned by being on the mission and doing its job; kills are a small part of it.
-/// Every number is in docs/POWER-CURVE.md section 5. `SIGHTLINE_XP=kills` restores rank by kills alone.
+/// Every number is in docs/POWER-CURVE.md section 5.
 public static class Xp
 {
-    public static bool ByKills;
-
     /// What each rank costs in total (index = Run.Ranks).
     public static readonly int[] Need = { 0, 10, 25, 55, 90, 115, 160, 215 };
 
@@ -23,12 +21,10 @@ public static class Xp
     /// The four places a mission's XP comes from (indices of Unit.XpLast).
     public static readonly string[] Source = { "mission", "bonus", "task", "fight" };
 
-    static int[] Track => ByKills ? Run.KillReq : Need;
-    public static int Of(Unit u) => ByKills ? u.Kills : u.Xp;
-    public static bool RankDue(Unit u) => u.Rank < Run.Ranks.Length - 1 && Of(u) >= Track[u.Rank + 1];
-    public static int ToNext(Unit u) => u.Rank >= Run.Ranks.Length - 1 ? 0 : Math.Max(0, Track[u.Rank + 1] - Of(u));
+    public static bool RankDue(Unit u) => u.Rank < Run.Ranks.Length - 1 && u.Xp >= Need[u.Rank + 1];
+    public static int ToNext(Unit u) => u.Rank >= Run.Ranks.Length - 1 ? 0 : Math.Max(0, Need[u.Rank + 1] - u.Xp);
 
-    /// Enough on the books for `rank`, whichever way ranks are counted (harness and tests).
+    /// Enough on the books for `rank`, and a kill count to match (harness and tests).
     public static void Bank(Unit u, int rank)
     {
         u.Kills = Math.Max(u.Kills, Run.KillReq[rank]);
@@ -89,7 +85,6 @@ public partial class Game
             if (u.IsVip) continue;
             if (!u.Benched) u.Missions++;
             u.XpLast = null;
-            if (Xp.ByKills) continue;
             u.XpLast = u.Benched ? new[] { Xp.Bench, 0, 0, 0 }
                 : new[] { Xp.Mission, extra + (_run.Contract == Contract.IronVeterans ? Xp.PerOldKill : 0), _xpActs.GetValueOrDefault(u), _xpFight.GetValueOrDefault(u) };
             u.Xp += u.XpLast.Sum();
@@ -100,13 +95,12 @@ public partial class Game
     /// LAST STAND: a cleared wave pays everyone standing. Ranks still cash in every third wave.
     void PayWaveXp()
     {
-        if (!Xp.ByKills)
-            foreach (var u in _run.Squad)
-                if (u.Alive && !u.IsVip)
-                {
-                    u.XpLast = new[] { Xp.Wave, 0, _xpActs.GetValueOrDefault(u), _xpFight.GetValueOrDefault(u) };
-                    u.Xp += u.XpLast.Sum();
-                }
+        foreach (var u in _run.Squad)
+            if (u.Alive && !u.IsVip)
+            {
+                u.XpLast = new[] { Xp.Wave, 0, _xpActs.GetValueOrDefault(u), _xpFight.GetValueOrDefault(u) };
+                u.Xp += u.XpLast.Sum();
+            }
         ClearXpLedger();
     }
 }

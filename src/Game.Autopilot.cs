@@ -645,7 +645,6 @@ public partial class Game
     static bool EachPocket(Unit u, Func<bool> rule)
     {
         if (rule()) return true;
-        if (!Gear.Slots) return false;
         u.ItemSlot = 0;
         try { return rule(); } finally { u.ItemSlot = 1; }
     }

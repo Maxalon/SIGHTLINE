@@ -456,12 +456,7 @@ public static class EventCatalog
             }
             case EventOutcomeKind.GrantWeaponMod:
             {
-                if (Gear.Slots)
-                    return Gear.Issue(run, UpIds.Of(o.Mod)) is { } taker ? $"{taker.Name} installed {ModName(o.Mod)}" : $"{ModName(o.Mod)} went to the stores";
-                var u = SoldierLackingMod(run, o.Mod);
-                if (u == null) return "no soldier could take the mod";
-                u.InstallMod(o.Mod);
-                return $"{u.Name} installed {ModName(o.Mod)}";
+                return Gear.Issue(run, UpIds.Of(o.Mod)) is { } taker ? $"{taker.Name} installed {ModName(o.Mod)}" : $"{ModName(o.Mod)} went to the stores";
             }
             case EventOutcomeKind.GrantBonusPerk:
             {
@@ -510,7 +505,7 @@ public static class EventCatalog
                 Run.CatchUp(rec, run.BestXp(run.Mission));
                 rec.Xp = Math.Max(rec.Xp, Xp.Need[rec.Rank]);
                 run.Squad.Add(rec);
-                if (!Xp.ByKills) run.PromoteEligible(rec);
+                run.PromoteEligible(rec);
                 return $"{rec.Name} ({rec.Cls}) joins the squad" + (o.Veteran ? " as a veteran" : "");
             }
             case EventOutcomeKind.GrantTrait:
@@ -600,7 +595,6 @@ public static class EventCatalog
                 var u = Greenest(run);
                 if (u == null) return "no soldier to press";
                 int amt = Math.Max(1, o.Amount);
-                if (Xp.ByKills) { u.Kills += amt; return $"{u.Name} banks +{amt} kill credit"; }
                 u.Xp += amt * Xp.PerOldKill;
                 run.PromoteEligible(u);
                 return $"{u.Name} earns +{amt * Xp.PerOldKill} XP";
@@ -609,7 +603,7 @@ public static class EventCatalog
             {
                 if (run.Squad.Count <= 1) return "no one can be spared";   // ChoiceLegal gates too
                 var u = HighestRank(run);
-                if (Gear.Slots) Gear.HandIn(run, u);
+                Gear.HandIn(run, u);
                 run.Squad.Remove(u);
                 return $"{u.Name} transferred to another cell ({u.RankName})";
             }
@@ -829,7 +823,7 @@ public static class EventCatalog
         // RankKills + GrantScar land on the SAME greenest soldier (the warpension coupling)
         var green = fr.Squad[0];
         Apply(fr, new EventOutcome { Kind = EventOutcomeKind.RankKills, Amount = 2 });
-        if ((Xp.ByKills ? green.Kills : green.Xp) != (Xp.ByKills ? 2 : 2 * Xp.PerOldKill)) fails.Add("rankKills");
+        if (green.Xp != 2 * Xp.PerOldKill) fails.Add("rankKills");
         Apply(fr, new EventOutcome { Kind = EventOutcomeKind.GrantScar, Sc = Scar.ShellShocked });
         if (!green.HasScar(Scar.ShellShocked)) fails.Add("grantScar");
         Apply(fr, new EventOutcome { Kind = EventOutcomeKind.GrantScar, Sc = Scar.ShellShocked });

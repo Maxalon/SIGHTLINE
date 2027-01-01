@@ -18,7 +18,7 @@ public static partial class SaveGame
 
 public partial class Game
 {
-    /// SIGHTLINE_GEARTEST — slots, recipients, the stores, loss and the save. Red with SIGHTLINE_GEARSLOTS=0.
+    /// SIGHTLINE_GEARTEST — slots, recipients, the stores, loss and the save.
     public static string GearSelfTest()
     {
         var fails = new List<string>();

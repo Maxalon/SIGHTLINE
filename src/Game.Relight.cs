@@ -93,16 +93,12 @@ public partial class Game
 
     // ── it got away ──
 
-    /// SIGHTLINE_ESCAPEKEEPS=0: the second try after an escape is flown by recruits only, as after a wipe.
-    public static bool EscapeKeeps = true;
-
     /// The lift took the target and the run's one second try is left. Nobody was beaten, so it is a lost mission by the
     /// rules of Game.Failed.cs, without the barracks: the bleeding are left behind, the rest go through the usual debrief
     /// (wounds, field medicine, no pay, no XP) with the bench, recruits take the empty seats, and the finale starts again.
     /// With nobody on their feet it is a wipe, by the wipe's rules.
     bool TryAgain()
     {
-        if (!EscapeKeeps) return TryReinforcements();
         if (!SecondTryLeft) return false;
         if (Holds(false, () => TryAgain(), "AGAIN")) return true;
         foreach (var p in Players) p.Carrying = p.CarriedBy = null;

@@ -79,7 +79,7 @@ public static partial class Hud
         Raylib.DrawRectangleRounded(PromoTagBtn, 0.3f, 6, Hot(PromoTagBtn) ? Pal.RGBA(24, 34, 46) : Pal.RGBA(14, 20, 28));
         Raylib.DrawRectangleLinesEx(PromoTagBtn, 1.2f, Hot(PromoTagBtn) ? Pal.Accent : Pal.PanelBd);
         CenterText("EDIT TAG", PromoTagBtn, 12, Hot(PromoTagBtn) ? Pal.Accent : Pal.TxtDim);
-        string id = $"{who.FullName}  -  {who.RankName}{(Xp.ByKills ? "" : $" ({who.Xp} XP)")}  -  {who.Cls}";
+        string id = $"{who.FullName}  -  {who.RankName} ({who.Xp} XP)  -  {who.Cls}";
         Cfg.Text(Clip(id, 15, w - 180), new Vector2(x + 34, fy + 8), 15, 1f, Pal.Txt);
         DrawDossier(who, x + 34, fy + 31, w - 68, p.Seen);
 

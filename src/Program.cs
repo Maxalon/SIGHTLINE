@@ -289,12 +289,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FORKTELE") == "1") ForkTele.On = true;          // src/ForkTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ARMORTELE") == "1") ArmorTele.On = true;        // src/ArmorTele.cs
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSTELE") == "1") BossTele.On = true;          // src/BossTele.cs
-        // SIGHTLINE_XP=kills: ranks are earned by killing blows alone, and recruits arrive with seeded kills.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_XP") is { Length: > 0 } xpMode)
-        {
-            if (xpMode == "kills") Xp.ByKills = true;
-            else if (xpMode != "objective") RefuseBatch($"SIGHTLINE_XP='{xpMode}' must be objective or kills");
-        }
         // SIGHTLINE_RANKTRACK=0: the signature verb from the first mission and a perk on every rank.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RANKTRACK") == "0") Run.RankTrack = false;
         // SIGHTLINE_LEAD=0: offers do not lean towards a started synergy.
@@ -344,7 +338,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDANSWER") == "0") Game.WardAnswer = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WARDTIGHT") == "0") Game.WardTight = false;      // shots already in the air go through the ward that has just come back
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FINALEHP"), out int finaleHp)) Mission.FinaleHp = Math.Max(0, finaleHp);
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATCARDS") == "0") Sightline.Heat.OwnCards = false;
         // RELIGHT=0: the finale's ward comes back for one round by itself and nothing is in a hurry (src/Game.Relight.cs).
         // RELIGHT=rounds[,what a round under a burning relay costs[,0 for a planning bot that posts nobody at the relay[,rounds left when its place is marked]]] prices it.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_RELIGHT") is { Length: > 0 } relit)
@@ -433,15 +426,12 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEAVES") == "0") Game.MarchLeaves = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHATONCE") == "0") Game.MarchAtOnce = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FAILFORWARD") == "0") Game.FailForward = false;
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_METAGIFTS") == "1") MetaProg.Gifts = true;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HEATROW") is { Length: > 0 } hrow && (Sightline.Heat.Row = Sightline.Heat.ReadRow(hrow)) == null)
             RefuseBatch($"SIGHTLINE_HEATROW='{hrow}' is not thirteen numbers");
         if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOTLINES"), System.Globalization.CultureInfo.InvariantCulture, out float lineW)) Game.LineWeight = lineW;
         // SIGHTLINE_STARTKIT=CODE,CODE: every campaign starts with these pieces (what a synergy is worth once it is there).
         Game.StartKit = Environment.GetEnvironmentVariable("SIGHTLINE_STARTKIT") ?? "";
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_BOONEVERY"), out int boonEvery) && boonEvery > 0) Run.BoonEvery = boonEvery;
-        // SIGHTLINE_GEARSLOTS=0: no slots; purchases pick their own soldier, plating and stims stack for good.
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_GEARSLOTS") == "0") Gear.Slots = false;
         // The rookie bar, a lever for each rule (src/Game.Verbs.cs); =0 restores.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_THROWCOST") == "0") Game.ThrowIsAction = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CARRY") == "0") Game.Carry = false;
@@ -553,7 +543,6 @@ public static class Program
             var c = (cons == "old" ? "0,6,0" : cons).Split(',');
             ContractDef.IronRecruits = int.Parse(c[0]); ContractDef.SpearMen = int.Parse(c[1]);
         }
-        if (Environment.GetEnvironmentVariable("SIGHTLINE_ESCAPEKEEPS") == "0") Game.EscapeKeeps = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_STEALPURSUIT"), out int stealP)) Game.StealPursuit = Math.Clamp(stealP, 0, 12);
         if (Environment.GetEnvironmentVariable("SIGHTLINE_WITHDRAWAL") == "0") Game.WithdrawalWaves = false;
         // B4 — STEAL. `=0` keeps a big-board EVAC node a plain EVAC instead of a STEAL.
