@@ -7,6 +7,9 @@ namespace Sightline;
 public partial class Game
 {
     /// Part of MARCHTEST: what stops a march is news, and what the note says agrees with the count of hostiles beside it.
+    /// For WORDTEST: a march that has just stopped for somebody who is out of sight again.
+    internal void DebugGlimpse(Unit foe) { _anims.Clear(); Phase = Phase.PlayerTurn; var p = Players.First(q => q.Alive); _orders[p] = new MarchOrder { Goal = (p.X, p.Y), Slot = (p.X, p.Y), Acts = p.ActionsLeft }; _noteFoe = foe; StopMarch("HOSTILE IN SIGHT"); }
+
     static List<string> MarchTellsTest(Func<int, int, Objective, Game> Stage, Action<Game> Alone, Func<Game, (int x, int y), bool> Send, Action<Game, (int x, int y)> Send1, Func<int, Game> Bare, Action<Game> Settle, Action<Game> Look)
     {
         var bad = new List<string>();
@@ -38,6 +41,11 @@ public partial class Game
             g._noteFoe = e; g.StopMarch("HOSTILE IN SIGHT"); e.Alert = AlertLevel.Alert;
             if (g.MarchNote?.Contains("HOSTILE IN SIGHT") != true) bad.Add($"(g) glimpse: in sight, and it says '{g.MarchNote}'");
             foreach (var t in dark) { Put(t); if (!Vision.Shows(e)) break; } string s = g.MarchNote; if (Vision.Shows(e) || s?.Contains("OUT OF SIGHT AGAIN") != true || s.Contains("HOSTILE IN SIGHT")) bad.Add($"(g) glimpse: gone, beside {g.FoeCountHud}, and it says '{s}'");
+            {   // another one in sight, asleep: the note is about the one that is gone, and does not deny the other
+                var o = g.Enemies.First(q => q != e); (o.Hp, o.MaxHp, o.Alive, o.Alert) = (9, 9, true, AlertLevel.Unaware); (o.X, o.Y) = near; o.SyncPos(); Look(g); s = g.MarchNote;
+                if (!Vision.Shows(o) || Vision.Shows(e) || s?.Contains("OUT OF SIGHT AGAIN") != true || !s.Contains("ANOTHER IS IN SIGHT")) bad.Add($"(g) glimpse: gone, another in sight {Vision.Shows(o)}, and it says '{s}'");
+                o.Alive = false; Look(g); if (g.MarchNote?.Contains("ANOTHER") != false) bad.Add($"(g) glimpse: nobody else, and it says '{g.MarchNote}'");
+            }
             Put(near); g._fellSeen.Clear(); e.Alive = false; if (g.MarchNote == null) bad.Add("(g) glimpse: dead unseen, and the note tells it by going");
             e.Alive = true; g.KillUnit(e); if (g.MarchNote != null) bad.Add($"(g) glimpse: seen to die, and it says '{g.MarchNote}'");
             g.Note("SOMETHING ELSE", false); if (g.MarchNote != "SOMETHING ELSE") bad.Add($"(g) glimpse: an old one covers a new note: '{g.MarchNote}'");

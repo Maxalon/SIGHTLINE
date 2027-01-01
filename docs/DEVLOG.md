@@ -23107,3 +23107,23 @@ The bar was written first, so it is out. The code is **not merged**: a rule swit
 **The game plays the same:** 98 campaigns (heat 0 and 4, both acts, scan layer on), 11,759 settled turns, the rules hash equal at every one; MARK's aim changed by one point on purpose showed up in 4 of 5 groups. Three saves from the middle of a mission written by the old build play on the same.
 **Kept:** most restore flags are the off side with which a self-test proves that it can fail. Every name with its reason: `docs/measurements/flags84/inventory.tsv`. Next to go if the archived round scripts are given up: ASSISTLATCH, PERKPICK, SECONDAXIS, ESCORTFIX, HVTPOLICY, PODUNIFORM. Archived rounds that set a retired flag need the tree of their time.
 **Seen, not mended:** nothing sets `Unit.Suppress`, its odds line, tag and Codex entry remain; FIELD DRILLS' +1 move comes only from the old VAULT. The keys F, B, G and X are free.
+
+## HEAT 4 BY HAND, MISSIONS 4 TO 8 (2027-01-01)
+
+A bot played missions 1 to 3, the rest by hand on map rule 6. The run ended in mission 8; several losses were the player's own slips, so it says nothing about the win rate.
+
+| mission | | turns | nobody in sight | no decision | |
+|---|---|---|---|---|---|
+| M4 RESCUE | won | 18 | 6 | 3 | good, best at the way out |
+| M5 SABOTAGE | won | 6 | 4 | 0 to 1 | easy and short: 4 hostiles at heat 4 |
+| M6 ELITE RESCUE | won | 14 | 5 | 1 | the best: the siege of a house |
+| M7 DEFEND | lost at 4/5 | 14 | 1 | 0 to 1 | hardest, most tension |
+| M7, emergency squad | lost at 1/5 | 7 | 1 | 1 | close to hopeless |
+| M8 RESCUE, emergency squad and two recruits | lost | 13 | 1 | 3 | lost by T4 |
+
+**Heat 4 is a better game and a thicker one.** ELITE CADRE's focus fire changes play; nothing on the board names it. From M7 the added HP is mostly thickness (RAIDER 14 to 22): a frag and CERTAIN SHOT are hardly worth their action.
+**Builds matter by hand too:** ADRENALINE set the order of shots in four missions, one ARMOR SPECIALIST carried the hold, SUPPRESSOR with VANISH opened M6. A squad without upgrades does about a third of the damage.
+Of five choices of route three were real. Losing was clear: who, by what, when, at what price.
+
+**Mended** (words, each check seen to fail): a DEFEND lost by its ground no longer says IT GOT AWAY; a lost mission is not counted as won on the last screen; the march note says when another one is in sight, and its mark gets an arrow under a panel; a STRIKE on the soldier in hand says AT and the name; steam is called steam; FERVOR says +30 crit; "an ARMOR SPECIALIST".
+**Left:** soldiers bleeding or on the bench vanish from the roll of the fallen when the emergency squad comes; a lost mission is green on the last screen's road (which one is not saved); THEY WILL SEARCH HERE stands on while nobody searches; a click where a hostile stood a moment ago is a long walk; no hostile HP as a number on the shot card; in a DEFEND one hostile stepping in stalls the hold for rounds.

@@ -134,7 +134,7 @@ public static partial class Hud
         int all = (run.Squad?.Sum(u => u.Alive ? u.Kills : 0) ?? 0) + run.Memorial.Sum(f => f.Kills), heat = run.HeatLevel;
         var told = BuildEpilogue(g, run, win, run.Mission, best, all, home.Count);
         string news = (g.EndHeatUnlocked > 0 ? $"HEAT {g.EndHeatUnlocked} IS OPEN{(g.Act > 1 ? $" IN {Acts.Tag(g.Act)}" : "")}" : "") + string.Concat(g.EndAchievements.Take(3).Select((a, i) => (i > 0 ? ", " : g.EndHeatUnlocked > 0 ? "   ·   " : "") + (i == 0 ? "ACHIEVED: " : "") + a));
-        string sums = string.Join("   ·   ", new[] { win ? $"{Run.MaxMissions} missions" : $"{at - 1} of {Run.MaxMissions} missions won", $"{all} kills", Sightline.Heat.IsRecruit(heat) ? "RECRUIT" : heat > 0 ? $"HEAT {heat}" : "STANDARD",
+        string sums = string.Join("   ·   ", new[] { win && run.MissionsLost == 0 ? $"{Run.MaxMissions} missions" : $"{Math.Max(0, (win ? Run.MaxMissions : at - 1) - run.MissionsLost)} of {Run.MaxMissions} missions won", $"{all} kills", Sightline.Heat.IsRecruit(heat) ? "RECRUIT" : heat > 0 ? $"HEAT {heat}" : "STANDARD",
             g.EndSalvage > 0 ? $"{g.EndSalvage} salvage to spend in the WAR ROOM" : null }.Where(s => s != null));
         const int btnH = 46; float by = H - 26 - btnH, tail = TextRow(14) + 4 + (news.Length > 0 ? TextRow(14) + 5 : 0);
         if (told is { Count: >= 5 })
