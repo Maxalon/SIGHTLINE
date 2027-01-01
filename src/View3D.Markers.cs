@@ -644,6 +644,9 @@ public static partial class View3D
         return l;
     }
 
+    /// Where the squad has it from memory, and how many turns ago that was; null if it never saw it, or has looked there since and found nobody.
+    public static (int x, int y, int ago)? SightingOf(Unit u) => u != null && Vision.Enabled && Vision.Tile == _seenFor && !(u.Alive && Vision.Shows(u)) && _seen.TryGetValue(u, out var s) ? (s.X, s.Y, Math.Max(0, Vision.Stamp - s.Turn)) : null;
+
     /// The flight was sold as "and its kind": its marks say it in words, for the glyph is some ten pixels on a board seen whole.
     /// And how old they are, from the second turn on: a patrol has walked on.
     static string ScoutLabel(Sighting s) => (s.Cls == "ELITE" ? "BOSS" : Codex.NameFor(s.Cls)).ToUpperInvariant() + (Vision.Stamp > s.Turn ? $" -{Vision.Stamp - s.Turn}T" : "");
@@ -679,7 +682,7 @@ public static partial class View3D
             Band(Map, 4, 0.40f - 2.2f * px, 0.40f, 0.9f * px, ink, dash: true);
             var c = ToScreen(w, cam); if (SignsStay) _marks.Add((SeenBox(g, s, cam), (s.X, s.Y)));
             Renderer.DrawClassGlyph(s.Scout || s.Alert == AlertLevel.Alert ? s.Cls : null, c, ink, PixelsPerUnit(cam) * 0.17f);
-            if (led.Contains((s.X, s.Y))) continue;                         // its arrow says it
+            if (led.Contains((s.X, s.Y)) || _live?.LostTarget is { } lost && u == _live.Hvt && (lost.x, lost.y) == (s.X, s.Y)) continue;                         // its arrow says it, or the mark of the target
             string label = SeenLabel(s);
             float half = PixelsPerUnit(cam) * 0.31f; var size = PillSize(label);
             AskPill(Say.Memory, null, label, ink, true, false, null, 0, new Vector2(c.X, c.Y + half), new Vector2(c.X, c.Y - half - size.Y), new Vector2(c.X + half * 1.5f + size.X * 0.5f, c.Y - size.Y * 0.5f), new Vector2(c.X - half * 1.5f - size.X * 0.5f, c.Y - size.Y * 0.5f));

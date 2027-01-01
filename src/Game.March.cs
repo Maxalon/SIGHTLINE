@@ -692,7 +692,17 @@ public partial class Game
     {
         if (_plan == null || (x, y) != (HoverX, HoverY)) return null;
         string who = _plan.Squad ? "SQUAD: " : "", what = _plan.ClimbTo >= 0 ? $"CLIMB TO {View3D.FloorName(_plan.ClimbTo)}" : (Grid.FloorAt(x) > 0 ? View3D.FloorName(Grid.FloorAt(x)) + "  " : "") + "MARCH";
-        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {(ThisTurn(_plan) ? "THIS TURN" : $"{_plan.Turns} {(_plan.Turns == 1 ? "TURN" : "TURNS")}{(IntoTheDark(_plan) ? " OR MORE" : "")}")}{(_plan.Squad ? StayWord : "")}{(_plan.Stay.Count == 0 ? "" : ", " + StayLine(_plan.Stay))}{(_plan.But == null ? "" : ", " + _plan.But)}";
+        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {(ThisTurn(_plan) ? "THIS TURN" : $"{_plan.Turns} {(_plan.Turns == 1 ? "TURN" : "TURNS")}{(IntoTheDark(_plan) ? " OR MORE" : "")}")}{(_plan.Squad ? StayWord : "")}{(_plan.Stay.Count == 0 ? "" : ", " + StayLine(_plan.Stay))}{(_plan.But == null ? "" : ", " + _plan.But)}{(WaitsFor(_plan) is { } w ? $", WAITS FOR {w.Name}: NO ACTION LEFT" : "")}";
+    }
+
+    /// SIGHTLINE_MARCHWAIT=0: the turn ends over a soldier a tile short of the zone, and the line at the pointer does not say whom the march will wait for.
+    public static bool MarchWaitSays = true;
+    /// Somebody has no action left and the pace (three tiles nearer than the last, at most) holds another back for them this turn.
+    static Unit WaitsFor(MarchPlan p)
+    {
+        if (!MarchWaitSays || !p.Squad) return null;
+        var spent = p.Legs.Where(l => l.U.ActionsLeft <= 0).OrderByDescending(l => l.Cost).FirstOrDefault();
+        return spent != null && p.Legs.Any(l => l.U.CanAct && Math.Max(0, l.Cost - l.U.MoveBudget * l.U.ActionsLeft) < spent.Cost - 6) ? spent.U : null;
     }
 
     /// The turns are reckoned from the way alone. Where it leads onto ground nobody has scanned the squad goes slower, and waits for each other at a stair: that many, or more.
@@ -1225,7 +1235,7 @@ public partial class Game
             bool waits = Waits(l, pass);
             // the last action is for what the first one shows: it does not go up to ground nobody has scanned, unless somebody has to get past
             bool keeps = MarchClose && u.ActionsLeft == 1 && pass < 2 && Vision.Enabled && !(flow && Neck(k, u.X, u.Y)), kept = false;
-            bool Blind(int i) => keeps && !(l.Over >= 0 && i >= l.Over) && BesideTheDark(k, l.Path[i].x, l.Path[i].y) && (kept = true); if (waits) Slower(Slow.Foot);
+            bool Blind(int i) => keeps && !(l.Over >= 0 && i >= l.Over) && !(MarchWaitSays && EvacZone.Contains(l.Path[i])) && BesideTheDark(k, l.Path[i].x, l.Path[i].y) && (kept = true); if (waits) Slower(Slow.Foot);
             bool high = rear > 0 && !(pass >= 3 && !_orders.Values.Any(q => q.Moved));
             bool flees = MarchPart && danger[u.X, u.Y] == Shells;        // out from under the shells whatever the pace of the others
             bool May(int i) => (l.Cost - l.Cum[i] >= hold || flees && l.Path.Take(i - 2).All(t => danger[t.x, t.y] != 0)) && !(waits && i >= l.Over) && !(high && TooHigh(l, i) && (kept = true));
@@ -1369,10 +1379,15 @@ public partial class Game
         {
             _waitTold = _turnCount; PauseMarch($"{under.Name} IS UNDER THE STRIKE AND CANNOT WALK ON. MARCH ON ENDS THE TURN"); Selected = under; return false;
         }
+        // some are in the zone and one who can still act is not: they are not left a tile short of it for a turn
+        if (MarchWaitSays && squad && _waitTold != _turnCount && _orders.Values.Any(o => EvacZone.Contains(o.Goal)) && _orders.Keys.Any(u => EvacZone.Contains((u.X, u.Y))) && _orders.Keys.FirstOrDefault(u => u.CanAct && !EvacZone.Contains((u.X, u.Y))) is { } shy)
+        {
+            _waitTold = _turnCount; PauseMarch($"{shy.Name} IS NOT IN THE ZONE YET AND CAN STILL ACT. MARCH ON ENDS THE TURN"); Selected = shy; return false;
+        }
         // the one it asks about is picked: with somebody spent the pick moved on by itself a moment later, and took the question with it
         if (!idle) { if (Selected is not { CanAct: true } && AlivePlayers().FirstOrDefault(Idles) is { } left) Selected = left; EndTurnArmed = true; _lastSig = TurnSig; return false; }
         // others were held back for one who had no action left to begin with: the turn is not spent on that without a word. Once a turn; the same key then ends it
-        if (squad && _waitTold != _turnCount && _orders.Any(o => o.Key.CanAct && !o.Value.Moved && (o.Key.X, o.Key.Y) != o.Value.Slot) && _orders.FirstOrDefault(o => o.Key.ActionsLeft == 0 && !o.Value.Moved && (o.Key.X, o.Key.Y) != o.Value.Slot).Key is { } spent)
+        if (squad && _waitTold != _turnCount && _orders.Any(o => o.Key.CanAct && (!o.Value.Moved || MarchWaitSays && _slow != Slow.Dark) && (o.Key.X, o.Key.Y) != o.Value.Slot) && _orders.FirstOrDefault(o => o.Key.ActionsLeft == 0 && !o.Value.Moved && (o.Key.X, o.Key.Y) != o.Value.Slot).Key is { } spent)
         {
             _waitTold = _turnCount; PauseMarch($"THE SQUAD WAITS FOR {spent.Name}, WHO HAS NO ACTION LEFT. MARCH ON ENDS THE TURN"); return false;
         }

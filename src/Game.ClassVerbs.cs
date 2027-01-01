@@ -65,6 +65,7 @@ public partial class Game
         new()
         {
             Id = "rungun", Up = UpId.RunAndGun, Slot = "verb2", At = Aimed.Self, Ink = () => Pal.Accent,
+            Once = u => !u.FiredThisTurn,      // after a shot, with an action left, it would cost the second shot: then it asks
             Can = (g, u) => g.VerbReady(u, UpId.RunAndGun) && !g._refundedThisTurn.Contains(u),
             Ok = (g, u, x, y) => g.VerbReady(u, UpId.RunAndGun) && !g._refundedThisTurn.Contains(u),
             Do = (g, u, x, y) => g.IssueRunAndGun(u),
@@ -276,7 +277,7 @@ public partial class Game
         if (!VerbReady(u, UpId.RunAndGun) || !_refundedThisTurn.Add(u)) return;
         u.ActionsLeft = Math.Min(3, u.ActionsLeft + 1); u.OneShot = true; LineTele.Refund(u, "RNG");
         SpendVerb(u, UpId.RunAndGun, 0);
-        Fx.PopText(u.Pos + new Vector2(0, -60), "RUN & GUN", Pal.Accent, 20f);
+        Fx.PopText(u.Pos + new Vector2(0, -60), $"RUN & GUN: {u.ActionsLeft} {(u.ActionsLeft == 1 ? "ACTION" : "ACTIONS")}, {(u.FiredThisTurn ? "NO SHOT" : "ONE SHOT")}", Pal.Accent, 20f);
         Fx.Shockwave(u.Pos, Pal.Accent, 26f, 8f, 3f, 0.8f, 0.3f);      // drawn inward: wound up
         Fx.Dust(u.Pos, 8);
         Audio.Play("v_rungun", panX: PanOf(u.Pos));
@@ -536,6 +537,13 @@ public partial class Game
 
     bool SurgeOk(Unit u, Unit p) => VerbReady(u, UpId.Surge) && p != u && p.Team == Team.Player && p.Alive && !p.Downed && !p.IsVip && p.Carrying == null
         && !_refundedThisTurn.Contains(p) && Grid.Near(u.X, u.Y, p.X, p.Y, 1 + Upgrades.Sum(u, Stat.PatchReach));
+
+    /// Who could have another action if `u` walked there: somebody who has spent one. It was said only once they stood side by side.
+    public Unit SurgeFrom(Unit u, int x, int y)
+    {
+        if (u == null || !VerbReady(u, UpId.Surge) || u.ActionsLeft - MoveActions(x, y) < 1) return null;
+        return Players.Where(p => p != u && p.Alive && !p.Downed && !p.IsVip && p.Carrying == null && p.ActionsLeft < 2 && !_refundedThisTurn.Contains(p) && Grid.Near(x, y, p.X, p.Y, 1 + Upgrades.Sum(u, Stat.PatchReach))).OrderBy(p => p.ActionsLeft).FirstOrDefault();
+    }
 
     void IssueSurge(Unit u, Unit p)
     {

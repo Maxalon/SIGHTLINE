@@ -12,7 +12,7 @@ namespace Sightline;
 /// nobody has scanned too, on a dashed ring that says so. Hostiles never get one before `Vision.Shows`.
 public static partial class View3D
 {
-    struct Beacon
+    internal struct Beacon
     {
         public Vector2 At;                  // the world, in tiles, centre
         public int X, Y;                    // the tile
@@ -22,7 +22,7 @@ public static partial class View3D
         public bool ArrowOnly, Minor;       // the unit's own marker names it / not the mission itself
     }
 
-    static List<Beacon> Beacons(Game g)
+    internal static List<Beacon> Beacons(Game g)
     {
         var l = new List<Beacon>();
         static string Upstairs(int x, string note) => Atlas.Floor(x) == 0 ? note : note == null ? FloorName(Atlas.Floor(x)) : FloorName(Atlas.Floor(x)) + "  " + note;
@@ -55,6 +55,7 @@ public static partial class View3D
                     if (cut >= 0) l[^1] = l[^1] with { More = note[(cut + 3)..] };
                 }
         if (g.CallTile is { } call) Add(call.x, call.y, "TARGET", "THE LIFT IS HEADING HERE", Pal.VipGold);
+        else if (g.LostTarget is { } lost) Add(lost.x, lost.y, "TARGET", lost.ago == 0 ? "LAST SEEN HERE" : $"LAST SEEN HERE {lost.ago} {(lost.ago == 1 ? "TURN" : "TURNS")} AGO", Pal.VipGold);
         if (g.HoldLive) Add(g.MainSite.Seat.x, g.MainSite.Seat.y, "HOLD", HoldNote(g), Renderer.HoldInk(g));
         if (g.HasLoot && !g.LootAboard && g.LootOnGround) Add(g.LootTile.x, g.LootTile.y, "DRIVE", g.CanGrab(g.Selected) ? "NOT YOURS YET: GRAB [H]" : g.WorkerAt(g.LootTile.x, g.LootTile.y) is { } near ? $"{near.Name} CAN GRAB IT" : null, Pal.VipGold);
         if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: !Atlas.Tall || Atlas.Floor(g.Vip.X) == Floor);      // on another floor a flag to click, like a relay

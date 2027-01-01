@@ -60,6 +60,14 @@ public partial class Game
                 if (p.Of(i).Any() != Hud.PromoTabs.Count > 0) fails.Add("A:a soldier with a choice and no tab, or the other way round");
             }
             Must(told.Count == all, $"A:{told.Count} of {all} choices can be reached");
+            // the rest at one press: what is picked stays, everything else has a card, nothing is given yet, each can be changed; and with little left it is not offered
+            {
+                var (g0, p0) = (g, p); Open("mixed"); p = g.Promo; string bare = Squad(g._run); Frame(KeyboardKey.Two, after: 1); var own = p.All.Find(c => c.Taken != UpId.None); for (int i = 0; i < 60; i++) Frame();
+                Must(own != null && Hud.PromoRestBtn.Width > 0, "A:nothing picked, or the rest is not offered"); Tap(Hud.PromoRestBtn, 1);
+                Must(p.Open == 0 && p.All.Find(c => c.Key == own.Key).Taken == own.Taken && Squad(g._run) == bare, $"A:the rest: {p.Open} open, {own.Taken} became {p.All.Find(c => c.Key == own.Key)?.Taken}");
+                Frame(); Must(Hud.PromoRestBtn.Width == 0, "A:the rest is offered with nothing open"); var now = p.Now; Frame(now.Taken == now.Cards[0] ? KeyboardKey.Two : KeyboardKey.One, after: 1); Must(p.All.Find(c => c.Key == now.Key).Taken != now.Taken, "A:what was suggested cannot be changed");
+                Open("one"); Must(g.Promo.Open < 3 && Hud.PromoRestBtn.Width == 0 || g.Promo.Open >= 3, "A:offered for one or two"); (g, p) = (g0, p0); Frame(); Util.Reseed(77);
+            }
             Tap(Hud.PromoChips.Find(q => q.who == 0).r);
             while (p.Open > 0 && clicks < 40) { int was = p.Open; Tap(Hud.PromoCards[clicks % Hud.PromoCards.Count]); clicks++; Must(p.Open <= was, "A:a pick opened another"); for (int f = 0; f < 45; f++) Frame(); }
             Must(p.Open == 0 && clicks == all, $"A:{clicks} clicks for {all} choices"); Must(Squad(g._run) == before, "A:something was given before TAKE ALL");

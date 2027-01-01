@@ -85,6 +85,15 @@ public sealed class Promotions
         if (Now == null || slot < 0 || slot >= Now.Cards.Length) return false;
         _picks.Card[Now.Key] = Now.Cards[slot]; Reckon(Now.Key); return true;
     }
+    /// Every choice still open gets what a seasoned player would take. Nothing is given yet: each one is on its tab, to look at and to change.
+    public void FillRest(Func<Unit, UpId[], UpId> best)
+    {
+        var first = Now is { Taken: UpId.None } ? Now : NextOpen();
+        for (var c = first; c != null; c = NextOpen()) { Show(c); _picks.Card[Now.Key] = best(Soldier, Now.Cards); Reckon(Now.Key); }
+        if (first != null) Show(All.Find(c => c.Key == first.Key));
+    }
+    /// From three on it is offered: one or two are read faster than they are checked.
+    public bool OffersRest => !Relief && Open >= 3;
     public bool Give(int who)
     {
         if (Now is not { Bonus: true } || who == Now.Who || !CanHave.Contains(who)) return false;
@@ -128,6 +137,7 @@ public partial class Game
         foreach (var (r, who) in Hud.PromoChips) if (On(r)) { Turn(() => p.ShowSoldier(who)); return; }
         foreach (var (r, c) in Hud.PromoTabs) if (On(r)) { Turn(() => p.Show(c)); return; }
         foreach (var (r, who) in Hud.PromoWhoBtns) if (On(r)) { if (p.Give(who)) Turn(() => { }); return; }
+        if (!deaf && p.OffersRest && (On(Hud.PromoRestBtn) || Inp.IsKeyPressed(KeyboardKey.Four))) { Turn(() => p.FillRest(Best)); return; }
         if (On(Hud.PromoTagBtn)) { _promoGoOn = 0; OpenTagEditor(_run.Squad[p.Who]); return; }
 
         int slot = Inp.IsKeyPressed(KeyboardKey.One) ? 0 : Inp.IsKeyPressed(KeyboardKey.Two) ? 1 : Inp.IsKeyPressed(KeyboardKey.Three) ? 2 : Hud.PromoCards.FindIndex(On);

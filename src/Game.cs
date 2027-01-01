@@ -5131,7 +5131,7 @@ public partial class Game
     /// reached, or, where it takes more than one to step aside, the first one met. Null: nobody is in the way, or it is too far in any case.
     public Unit InTheWay(int x, int y)
     {
-        if (Selected is not { CanAct: true } s || MoveCost == null || MoveCost[x, y] >= 0 || KnownOccupied(x, y, s)) return null;
+        if (Selected is not { CanAct: true } s || MoveCost == null || MoveCost[x, y] >= 0 && !(MoveCost[x, y] > s.MoveBudget && s.ActionsLeft < 2 && !s.Slipstreaming) || KnownOccupied(x, y, s)) return null;      // round them it may be too far for the one action that is left
         var key = (s, s.X, s.Y, s.ActionsLeft, x, y, Players.Aggregate(17, (h, p) => h * 31 + p.X * 64 + p.Y + (p.Alive ? 7 : 0)));
         if (key == _wayKey) return _wayWho;
         _wayKey = key; _wayWho = null; BlocksLadder = false;
@@ -5601,8 +5601,9 @@ public partial class Game
         if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET" + NoMarchNow;      // whatever is there, the answer is the same
         if (!Grid.IsFloor(x, y)) return "NOBODY CAN STAND THERE";
         int c = MoveCost[x, y];
-        if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
+        if (c > 0 && (c <= u.MoveBudget || u.ActionsLeft > 1 || u.Slipstreaming)) return null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
+        if (c > 0) return "TOO FAR FOR ONE ACTION";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
         return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : TooFar(x, y) + NoMarchNow;
     }
@@ -8763,6 +8764,10 @@ public partial class Game
         var m = Hud.RawMouse();
         // the question stands for as long as the pointer rests on what it asks about
         foreach (var (id, rect) in Hud.NodeBtns) if (Asks("node" + id) && Raylib.CheckCollisionPointRec(m, rect)) _askedAt = Inp.GetTime();
+        // the keys of the other cards: [1] to [3] choose from the top, Enter goes where the question is. With nothing chosen Enter does nothing, or with one way on it asks about that
+        var next = _run.NextNodes(); int slot = Inp.IsKeyPressed(KeyboardKey.One) ? 0 : Inp.IsKeyPressed(KeyboardKey.Two) ? 1 : Inp.IsKeyPressed(KeyboardKey.Three) ? 2 : -1;
+        if (slot < 0 && Inp.IsKeyPressed(KeyboardKey.Enter) && Hud.NodeBtns.Count > 0 && (slot = next.FindIndex(n => Asks("node" + n.Id))) < 0 && next.Count == 1) slot = 0;
+        if (slot >= 0 && slot < next.Count && Hud.NodeBtns.Count > 0) { if (Sure("node" + next[slot].Id)) ChooseNode(next[slot].Id); return; }
         if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
         foreach (var (id, rect) in Hud.NodeBtns)
             if (Raylib.CheckCollisionPointRec(m, rect)) { if (Sure("node" + id)) ChooseNode(id); return; }

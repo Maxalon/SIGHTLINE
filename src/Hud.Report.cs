@@ -210,6 +210,13 @@ public static partial class Hud
             int c = why.IndexOf(": "); string head = c > 0 ? why[..c] : null, rest = head == null ? why : char.ToUpperInvariant(why[c + 2]) + why[(c + 3)..];
             foreach (var t in WrapText((head == null ? "" : head + ". ") + rest + (rest.EndsWith('.') ? "" : "."), 15, w - 100)) { Say(t, x + w / 2 - Cfg.Measure(t, 15, 1f).X / 2, y, 15, run.LastFailed ? Pal.Foe : Pal.Txt); y += 20 * k; }
         }
+        // ── who is new: another gun for the next mission, and it stood in one of the rows at the bottom ──
+        var came = d.Men.Where(m => m.Joins != null).ToList();
+        if (came.Count > 0)
+        {
+            string s = $"{string.Join(" AND ", came.Select(m => $"{m.U.Name}, {m.Joins},"))} {(came.Count == 1 ? "JOINS" : "JOIN")} THE SQUAD: {run.Squad.Count} SOLDIERS, {run.NextDeployCap} CAN GO";
+            int fs = FitSize(s, 16, 11, w - 80); Say(s, x + w / 2 - Cfg.Measure(s, fs, 1f).X / 2, y + 2, fs, Pal.VipGold); y += 24 * k;
+        }
         Rule();
 
         // ── what it cost ──
