@@ -13,7 +13,7 @@ public static partial class Renderer
     // A pixel probe cannot sample an unpinned animation phase and call the number a result, so
     // pinning the clock makes its frame reproducible without touching a shipped pixel.
     public static double TimePin = -1.0;
-    static double Now() => TimePin >= 0.0 ? TimePin : Inp.GetTime();
+    static double Now() => TimePin >= 0.0 ? TimePin : Inp.GetTime() * (Display.ReduceFlash ? 0.5 : 1.0);       // REDUCE FLASH: every pulse on the board at half its pace
     /// The same clock, for the board renderer. CLAUDE.md's rule is that every wall-clock read
     /// in a drawing path goes through `Renderer.Now()` / `Hud.Now()` so `TimePin` can freeze a
     /// frame for a pixel test; `View3D` is a drawing path and its shader is driven by time, so it
@@ -633,7 +633,7 @@ public static partial class Renderer
         var e = g.IntentUnit;
         var plan = g.IntentPlan;
         if (e == null || plan == null || !e.Alive) return;
-        if (!Vision.Shows(e)) return;   // P70: an unseen hostile's plan is not on the picture
+        if (!Vision.Shows(e) || !g.IntentUp) return;   // P70: an unseen hostile's plan is not on the picture
 
         float t = (float)Now();
         float pulse = 0.6f + 0.4f * MathF.Sin(t * 5f);
@@ -646,7 +646,7 @@ public static partial class Renderer
         float popT = Util.Clamp((t - _intentPopStart) / PopDur, 0f, 1f);
         float pop = 1f - Util.EaseOutQuad(popT);           // 1 -> 0 over PopDur (fast in, settles)
 
-        var (dx, dy) = g.IntentDest;            // where the unit will stand after moving
+        var (dx, dy) = g.IntentWalked ? (e.X, e.Y) : g.IntentDest;            // where the unit will stand after moving
 
         // 1) THREATENED TILES — a faint red wash on every floor tile the unit could fire on from
         // its destination (same LoS+range test the renderer uses elsewhere). Shows the kill-zone
@@ -655,26 +655,19 @@ public static partial class Renderer
         if (!support && e.Weapon != null)
         {
             Color wash = Raylib.Fade(danger, 0.05f + 0.04f * pulse);
-            int maxR = e.Weapon.MaxRange;
-            for (int x = 0; x < g.Grid.AW; x++)
-                for (int y = 0; y < g.Grid.H; y++)
-                {
-                    if (!g.Grid.IsFloor(x, y)) continue;
-                    if (Util.TileDist(dx, dy, x, y) > maxR) continue;
-                    if (!g.Grid.CanSee(dx, dy, x, y)) continue;
-                    Raylib.DrawRectangleRec(ElevRect(g, x, y), wash);
-                }
+            foreach (var (x, y) in g.IntentWash(e, dx, dy)) Raylib.DrawRectangleRec(ElevRect(g, x, y), wash);
         }
 
         // 2) MOVE PATH — an animated dashed red line from the unit through each planned tile,
         // ending in a chevron stack at the destination. Dashes scroll along the path to read as
         // motion/intent. Only drawn when the unit actually moves.
-        if (plan.Path.Count > 0)
+        if (plan.Path.Count > 0 && !g.IntentWalked)
         {
-            var prev = (x: e.X, y: e.Y);
+            var prev = (x: e.X, y: e.Y); int at = plan.Path.IndexOf(prev);      // it is on its way: only what is left of it
             float phase = (t * 26f) % 16f;        // scrolling dash offset
-            foreach (var (px, py) in plan.Path)
+            for (int i = at + 1; i < plan.Path.Count; i++)
             {
+                var (px, py) = plan.Path[i];
                 Joined(g, prev.x, prev.y, px, py, (a, b) => DashedLine(a, b, 3f, Raylib.Fade(danger, 0.85f), phase, 9f, 7f));
                 prev = (px, py);
             }
@@ -1232,6 +1225,7 @@ public static partial class Renderer
         // the one ammo state that changes what the player should do, so it gets the durable slot.
         bool dry = ShowEnemyAmmo(u) && u.Ammo <= 0;
         if (!u.Alive || (u.Statuses.Count == 0 && !u.Downed && !dry)) return;
+        if (u.Downed && g.Fx.Gestures.Find(q => q.Who == u) is { What: Hands.Drop, Age: < 0.75f }) return;      // the marker is still falling where the pill will stand
         float hlift = g.Grid.IsHigh(u.X, u.Y) ? Elev(g) : 0f;
         bool drone = u.Team == Team.Enemy && u.Cls == "DRONE";
         float hover = drone ? 11f + MathF.Sin((float)Now() * 3f + u.Bob) * 2f : 0f;

@@ -12,6 +12,8 @@ public abstract class Anim
     public virtual void OnStart(Game g) { }
     public abstract bool Update(Game g, float dt); // return true when finished
     public virtual void Draw(Game g) { }
+    /// It has been carried out without taking any time: what comes next comes in the same frame (Game.FoePace.cs).
+    public virtual bool Timeless => false;
 }
 
 /// THE STRIDE: where a MoveStepAnim sits in its walk. Presentation only — the sim never reads it.
@@ -45,6 +47,7 @@ public class MoveStepAnim : Anim
     float _period = -1f;     // the wall-clock length this step's commit will actually take at the frame rate seen (predicted on the first frame)
     float _tau0;             // stride clock at activation (carried in from the previous step of the walk)
     bool _committed, _unseen;
+    public override bool Timeless => _unseen;
 
     public const float StrideRamp  = 0.5f;    // push-off / brake, in step-times (a ONE-tile walk of this profile IS Util.EaseInOutQuad)
     public const float VaultHop    = 26f;     // px of lift at the top of a vault
@@ -108,7 +111,7 @@ public class MoveStepAnim : Anim
         bool diag = Atlas.Dx(Unit.X, Tx) != 0 && Ty != Unit.Y;
         int f0 = Atlas.Floor(Unit.X), f1 = Atlas.Floor(Tx);       // the figure trails its tile: the last step counts too
         Unit.DrawFloor = Math.Max(Math.Max(f0, f1), Path != null && Seg is StepSeg.Mid or StepSeg.Last ? Unit.LastFloor : 0); Unit.LastFloor = f0;
-        _dur = diag ? 0.155f : 0.12f;
+        _dur = (diag ? 0.155f : 0.12f) * g.StrideOf(Unit);
         bool walk = Path != null && Seg != StepSeg.Single;
         if (walk)
         {
@@ -134,9 +137,11 @@ public class MoveStepAnim : Anim
         // (Game.cs's single `a.Started` site), never at Enqueue — enqueue-time OnStart is the
         // old movement-jitter bug, and it would also fire a whole path's footfalls at once.
         // (A hostile off the operator's picture makes neither puff nor sound: panned, it is a position.)
+        // Left and right are not alike: every other step is a little softer. Up a slope or a stair it is the heavier foot.
+        float rise = g.Grid.InBounds(Tx, Ty) && g.Grid.InBounds(Unit.X, Unit.Y) ? g.Grid.Elev(Tx, Ty) - g.Grid.Elev(Unit.X, Unit.Y) : 0f;
         if (Vision.Shows(Unit))
-            Audio.Play("move", pitchVar: diag ? 0.085f : 0.07f,
-                   panX: Util.Clamp(_from.X / Cfg.ScreenW, 0f, 1f));
+            Audio.Play(rise > 0f ? "climb" : "move", pitchVar: diag ? 0.085f : 0.07f,
+                   panX: Util.Clamp(_from.X / Cfg.ScreenW, 0f, 1f), gainDb: rise <= 0f && ((Unit.X + Unit.Y) & 1) != 0 ? -2.5f : 0f);
     }
 
     public override bool Update(Game g, float dt)
@@ -188,7 +193,7 @@ public class MoveStepAnim : Anim
             // touchdown: exactly on the centre, shadow back under the feet, a puff and a heavier footfall
             Unit.Pos = _to; Unit.HopLift = 0f;
             g.Fx.Dust(_to + new Vector2(0, 8f), 5);
-            if (Vision.Shows(Unit)) Audio.Play("move", pitchVar: 0.10f, panX: Util.Clamp(_to.X / Cfg.ScreenW, 0f, 1f));
+            if (Vision.Shows(Unit)) Audio.Play("land", pitchVar: 0.10f, panX: Util.Clamp(_to.X / Cfg.ScreenW, 0f, 1f));
         }
         return true;
     }
@@ -199,6 +204,7 @@ public class UnseenWalkAnim : MoveStepAnim
 {
     public UnseenWalkAnim(Unit u, int tx, int ty) : base(u, tx, ty) { }
     public override void OnStart(Game g) => StackProbe?.Invoke(g, this);
+    public override bool Timeless => true;
     public override bool Update(Game g, float dt) { Unit.X = Tx; Unit.Y = Ty; Unit.SyncPos(); return true; }
 }
 
@@ -300,6 +306,7 @@ public class ShoveAnim : Anim
             if (_deadly) { g.FallToDeath(Target); return true; }
             if (_fall > 0 && Shover.Team != Target.Team && Target.Hp > 1)
                 g.EnvDamage(Target, Math.Min(_fall, Target.Hp - 1), "FALL", Pal.RGBA(255, 210, 150));
+            if (_fall > 0 && Vision.Shows(Target)) Audio.Play("land", pitchVar: 0.05f, panX: Util.Clamp(_to.X / Cfg.ScreenW, 0f, 1f));
             g.OnUnitEnteredTile(Target);     // bleed/overwatch checks fire on the new tile, like any move
             return true;
         }
@@ -341,7 +348,8 @@ public class ShotAnim : Anim
     // instead of eating them: plain 0.14 -> 0.34 -> 0.52 exactly as before; reaction 0.30 -> 0.50
     // -> 0.68. Windless keeps Total so the harness's frame counts do not move.
     float BeamEndAt => FireAt + (Quick ? 0.14f : 0.20f);
-    float TotalAt => _windless ? Total : FireAt + (Quick ? 0.14f : 0.38f);
+    float TotalAt => _windless ? Total : FireAt + (Quick ? 0.14f : _settle);
+    float _settle = 0.38f;
     float _t;
     bool _applied;
     Vector2 _impact;
@@ -384,6 +392,7 @@ public class ShotAnim : Anim
             Audio.Cue(Audio.GameEvent.OverwatchFires,
                       panX: Util.Clamp(A.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
         }
+        _settle = g.FoeSettle(A, D, 0.38f, DrawnFor); g.FoeShotSeen(A); if (Reaction) g.Fx.Show(A, Hands.Watch);       // who it was that watched
         if (!_windless)
         {
             Color ret = A.Team == Team.Player ? Pal.Friend : Pal.Foe;
@@ -598,6 +607,7 @@ public class ShotAnim : Anim
             g.Fx.PopText(D.Pos + new Vector2(0, -26), "MISS", Pal.Mix(Pal.TxtDim, Pal.Txt, 0.6f), 24f, outcome: true);
         }
 
+        if (Res.Crit || D.Downed || !D.Alive) _settle = 0.38f;       // that is worth a look
         g.ShotAt(A, D);
         g.Volley(this);
 
@@ -670,7 +680,7 @@ public class ShotAnim : Anim
             }
             case WeaponKind.Sniper:
             {
-                float hang = Util.Clamp(1f - since / 0.34f, 0f, 1f);
+                float hang = Util.Clamp(1f - since / 0.34f, 0f, 1f); wide = MathF.Max(wide, View3D.BoardPx * (1.1f + 1.1f * hang));      // on a big board one unit is less than a pixel
                 Bolt(start, end, (10f * k * k + 1f) * wide, beam, k * k * 0.40f); Bolt(start, end, (2.6f * k + 2.6f * hang) * wide, beam, MathF.Max(k, hang * 0.8f)); Bolt(start, end, (1.2f * k + 1.3f) * wide, white, MathF.Max(k, MathF.Min(1f, hang * 1.3f)));
                 break;
             }
@@ -739,7 +749,7 @@ public class ShotAnim : Anim
             wide *= Quick ? 1f : A.Weapon?.Kind switch { WeaponKind.Shotgun => 1.45f, WeaponKind.Sniper => 1.2f, WeaponKind.Smg => 0.75f, _ => 1f };
             // muzzle snap: a quick bright flash-disc at the barrel, biggest at the instant of fire.
             // W5: a bigger, hotter crack (the bloom haloes it) so the shot lands with weight.
-            float snap = k * k;       // front-loaded so it cracks then vanishes
+            float snap = k * k * Display.Calm(0.4f);       // front-loaded so it cracks then vanishes
             Raylib.DrawCircleV(start, (12f * snap + 2.5f) * wide, Raylib.Fade(Pal.Accent, snap * 0.9f));
             Raylib.DrawCircleV(start, (6f * snap + 1.2f) * wide, Raylib.Fade(Pal.RGBA(255, 250, 235), snap));
         }
@@ -791,7 +801,7 @@ public class BarrelShotAnim : Anim
             Vector2 start = A.Pos + dir * 16f + View3D.Lift(A.Pos), end = _to + View3D.Lift(_to);
             Raylib.DrawLineEx(start, end, 5.5f * k + 0.8f, Raylib.Fade(Pal.Accent, k * 0.30f));
             Raylib.DrawLineEx(start, end, 3.2f * k + 0.6f, Raylib.Fade(Pal.Accent, k));
-            float snap = k * k;
+            float snap = k * k * Display.Calm(0.4f);
             Raylib.DrawCircleV(start, 9f * snap + 2f, Raylib.Fade(Pal.Accent, snap * 0.85f));
         }
     }
@@ -819,7 +829,12 @@ public class GrenadeAnim : Anim
         _to = Util.TileCenter(Tx, Ty);
         var d = _to - _from;
         if (d.LengthSquared() > 0.01f) Thrower.Facing = MathF.Atan2(d.Y, d.X);
+        g.Fx.Show(Thrower, Hands.Throw); if (!Vision.Shows(Thrower)) _from = _to;
     }
+
+    /// The arm goes back for a tenth of a second, and then it flies; how long it is until it bursts has not changed. Below 0: still in the hand.
+    public static float Flown(Game g, float t, float flight) => g.AutoPlay ? t / flight : (t - Arm) / (flight - Arm);
+    const float Arm = 0.1f;
 
     public override bool Update(Game g, float dt)
     {
@@ -930,15 +945,16 @@ public class GrenadeAnim : Anim
     {
         if (_t < Flight)
         {
-            float k = _t / Flight;
-            Vector2 p = ArcAt(k);
+            float k = Flown(g, _t, Flight); if (k < 0f) return;
+            Vector2 p = ArcAt(k); float px = MathF.Max(1f, View3D.BoardPx * 1.7f);
             // fading arc TRAIL: sample a few earlier points along the parabola so the thrown
             // ordnance reads as motion (deterministic — pure function of _t). Drawn behind the head.
-            ComesDown(_to, k, Radius, Pal.Accent);
-            DrawArcTrail(k, Pal.Accent);
-            Raylib.DrawCircleV(p + new Vector2(2, 3), 5f, Raylib.Fade(Pal.RGBA(0, 0, 0), 0.4f));
-            Raylib.DrawCircleV(p, 5f, Pal.Accent);
-            Raylib.DrawCircleV(p, 2.5f, Pal.RGBA(255, 240, 200));
+            var ink = Thrower.Team == Team.Enemy ? Pal.Foe : Pal.Accent;       // theirs is red: get out of it
+            ComesDown(_to, k, Radius, ink);
+            DrawArcTrail(k, ink);
+            Raylib.DrawCircleV(p, 6.5f * px, Raylib.Fade(Pal.Bg, 0.7f));
+            Raylib.DrawCircleV(p, 5f * px, ink);
+            Raylib.DrawCircleV(p, 2.5f * px, Pal.RGBA(255, 240, 200));
         }
     }
 
@@ -955,7 +971,7 @@ public class GrenadeAnim : Anim
     Vector2 ArcAt(float k)
     {
         Vector2 p = Vector2.Lerp(_from + View3D.Lift(_from), _to + View3D.Lift(_to), k);
-        return p + View3D.Rise(MathF.Sin(k * MathF.PI) * 70f);      // up, and not north along the floor
+        return p + View3D.Rise(_from == _to ? (1f - k * k) * 110f : MathF.Sin(k * MathF.PI) * 70f);      // up, and not north along the floor
     }
 
     // a short dimming poly-line of the last ~6 arc samples behind the grenade head.
@@ -965,11 +981,11 @@ public class GrenadeAnim : Anim
         Vector2 prev = ArcAt(k);
         for (int i = 1; i <= N; i++)
         {
-            float kk = k - i * 0.018f;
+            float kk = k - i * 0.03f;
             if (kk < 0f) break;
             Vector2 cur = ArcAt(kk);
-            float a = 0.34f * (1f - i / (float)(N + 1));
-            Raylib.DrawLineEx(prev, cur, MathF.Max(1f, 3.2f * (1f - i / (float)(N + 2))),
+            float a = 0.7f * (1f - i / (float)(N + 1));
+            Raylib.DrawLineEx(prev, cur, MathF.Max(1f, View3D.BoardPx * 1.7f) * 6f * (1f - i / (float)(N + 2)),
                               Raylib.Fade(col, a));
             prev = cur;
         }
@@ -998,11 +1014,14 @@ public abstract class LobAnim : Anim
         _to = Util.TileCenter(Tx, Ty);
         var d = _to - _from;
         if (d.LengthSquared() > 0.01f) Thrower.Facing = MathF.Atan2(d.Y, d.X);
+        g.Fx.Show(Thrower, Hands.Throw); if (!Vision.Shows(Thrower)) { _from = _to; _unseen = Game.Brisk && Game.Swift && !g.AutoPlay && Vision.At(Tx, Ty) != Vision.Visible; }
     }
+    bool _unseen;       // out of the dark into the dark: not drawn, and its time would tell of it
+    public override bool Timeless => _unseen;
 
     public override bool Update(Game g, float dt)
     {
-        _t += dt;
+        _t += _unseen ? Total : dt;
         if (!_boom && _t >= Flight) { _boom = true; Effect(g); }
         return _t >= Total;
     }
@@ -1013,13 +1032,13 @@ public abstract class LobAnim : Anim
     {
         if (_t < Flight)
         {
-            float k = _t / Flight;
-            Vector2 p = ArcAt(k);
+            float k = GrenadeAnim.Flown(g, _t, Flight); if (k < 0f || _unseen) return;
+            Vector2 p = ArcAt(k); float px = MathF.Max(1f, View3D.BoardPx * 1.7f);
             GrenadeAnim.ComesDown(_to, k, BlastRadius, Tint);
             DrawArcTrail(k, Tint);   // fading motion trail behind the thrown item (deterministic)
-            Raylib.DrawCircleV(p + new Vector2(2, 3), 5f, Raylib.Fade(Pal.RGBA(0, 0, 0), 0.4f));
-            Raylib.DrawCircleV(p, 5f, Tint);
-            Raylib.DrawCircleV(p, 2.5f, Pal.RGBA(245, 245, 245));
+            Raylib.DrawCircleV(p, 6.5f * px, Raylib.Fade(Pal.Bg, 0.7f));
+            Raylib.DrawCircleV(p, 5f * px, Tint);
+            Raylib.DrawCircleV(p, 2.5f * px, Pal.RGBA(245, 245, 245));
         }
         else
         {
@@ -1032,7 +1051,7 @@ public abstract class LobAnim : Anim
     Vector2 ArcAt(float k)
     {
         Vector2 p = Vector2.Lerp(_from + View3D.Lift(_from), _to + View3D.Lift(_to), k);
-        return p + View3D.Rise(MathF.Sin(k * MathF.PI) * 64f);      // up, and not north along the floor
+        return p + View3D.Rise(_from == _to ? (1f - k * k) * 110f : MathF.Sin(k * MathF.PI) * 64f);      // up, and not north along the floor
     }
 
     void DrawArcTrail(float k, Color col)
@@ -1041,11 +1060,11 @@ public abstract class LobAnim : Anim
         Vector2 prev = ArcAt(k);
         for (int i = 1; i <= N; i++)
         {
-            float kk = k - i * 0.018f;
+            float kk = k - i * 0.03f;
             if (kk < 0f) break;
             Vector2 cur = ArcAt(kk);
-            float a = 0.30f * (1f - i / (float)(N + 1));
-            Raylib.DrawLineEx(prev, cur, MathF.Max(1f, 3f * (1f - i / (float)(N + 2))),
+            float a = 0.65f * (1f - i / (float)(N + 1));
+            Raylib.DrawLineEx(prev, cur, MathF.Max(1f, View3D.BoardPx * 1.7f) * 6f * (1f - i / (float)(N + 2)),
                               Raylib.Fade(col, a));
             prev = cur;
         }
@@ -1160,19 +1179,21 @@ public class HealAnim : Anim
     const float Apply = 0.18f;
     const float Total = 0.5f;
     float _t;
-    bool _done;
+    bool _done, _unseen;
+    public override bool Timeless => _unseen;
 
     public HealAnim(Unit medic, Unit patient) { Medic = medic; Patient = patient; }
 
     public override void OnStart(Game g)
     {
+        _unseen = Game.Brisk && Game.Swift && !g.AutoPlay && !Vision.Shows(Medic) && !Vision.Shows(Patient);
         var d = Patient.Pos - Medic.Pos;
         if (d.LengthSquared() > 0.01f) Medic.Facing = MathF.Atan2(d.Y, d.X);
     }
 
     public override bool Update(Game g, float dt)
     {
-        _t += dt;
+        _t += _unseen ? Total : dt;
         if (!_done && _t >= Apply)
         {
             _done = true;
@@ -1184,6 +1205,7 @@ public class HealAnim : Anim
                 g.Fx.Burst(Patient.Pos, Pal.Good, 14, 150f, 0.6f, 3.5f, true);
                 g.Fx.PopText(Patient.Pos + new Vector2(0, -26), "+" + gained, Pal.Good, 24f, outcome: true);
                 // THE BEAT: a mend sounds like a mend (was "reload"). P14: panned to the patient.
+                g.Fx.Show(Patient, Hands.Mend);
                 if (Vision.Shows(Patient)) Audio.Cue(Audio.GameEvent.Mend,
                           panX: Util.Clamp(Patient.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
             }
@@ -1193,9 +1215,12 @@ public class HealAnim : Anim
 
     public override void Draw(Game g)
     {
-        float k = 1f - Util.Clamp(_t / (Apply + 0.18f), 0f, 1f);
-        if (k > 0f)
-            Raylib.DrawLineEx(Medic.Pos + View3D.Lift(Medic.Pos), Patient.Pos + View3D.Lift(Patient.Pos), 2.5f, Raylib.Fade(Pal.Good, 0.2f + 0.6f * k));
+        // both ends seen, or a line from the patient would point at whoever works in the dark
+        if (_unseen || Medic == Patient || !Vision.Shows(Medic) || !Vision.Shows(Patient)) return;
+        float k = Util.Clamp(_t / Apply, 0f, 1f), fade = Util.Clamp((Total - _t) / (Total - Apply), 0f, 1f), px = View3D.BoardPx;
+        Vector2 a = Medic.Pos + View3D.Lift(Medic.Pos), b = Patient.Pos + View3D.Lift(Patient.Pos), head = Vector2.Lerp(a, b, Util.EaseOutQuad(k));
+        Raylib.DrawLineEx(a, head, 7f * px, Raylib.Fade(Pal.Good, 0.18f * fade)); Raylib.DrawLineEx(a, head, 2.2f * px, Raylib.Fade(Pal.Good, 0.85f * fade));
+        for (int i = 0; i < 3; i++) { float s = (_t * 2.2f + i / 3f) % 1f; if (s < k) Raylib.DrawCircleV(Vector2.Lerp(a, b, s), 3.4f * px, Raylib.Fade(Pal.Good, fade)); }      // it flows towards the patient
     }
 }
 
@@ -1204,5 +1229,6 @@ public class WaitAnim : Anim
 {
     float _t, _dur;
     public WaitAnim(float dur) { _dur = dur; }
+    public override bool Timeless => _dur <= 0f;
     public override bool Update(Game g, float dt) { _t += dt; return _t >= _dur; }
 }

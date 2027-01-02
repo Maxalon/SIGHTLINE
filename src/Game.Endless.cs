@@ -166,7 +166,7 @@ public partial class Game
             Stats.RecordSpawn(e.Cls, Combat.MissionFaction != Faction.None);   // APEX W5 composition tally
             Enemies.Add(e);
             landed.Add(e);
-            Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
+            Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true); Fx.Show(e, Hands.Arrive);
             added++;
         }
         // FUL-6 CRITICAL MASS — morale reaches the horde: split each wave's LANDED bodies into
@@ -281,7 +281,7 @@ public partial class Game
                 e.BeginTurn(); e.OnOverwatch = false;
                 Stats.RecordSpawn(e.Cls, Combat.MissionFaction != Faction.None);
                 Enemies.Add(e);
-                Fx.Burst(e.Pos, Pal.Elite, 20, 180f, 0.6f, 3.5f, true);
+                Fx.Burst(e.Pos, Pal.Elite, 20, 180f, 0.6f, 3.5f, true); Fx.Show(e, Hands.Arrive);
                 RefreshCombatRoster();
                 return;
             }

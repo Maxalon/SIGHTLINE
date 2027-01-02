@@ -23355,3 +23355,13 @@ Every moment of a fight was timed and filmed before anything was changed; the ei
 - CPU a frame no worse on a board that stands still; during shots not measured.
 **Tried with a real mouse at the landing of a heat 8 RESCUE:** a second move and a roster click given during a walk are carried out, a turn without hostiles in view takes under a second, SPACE held does not spill into the squad's turn. Not yet in a fight, and nobody has listened (cues start at once and peak within 10 ms, rendered).
 **Weakest of the eight:** the sniper's needle and the hunker corners. **Next:** the plan beat of every hostile (3.3 s of a turn with 12), seen shots (4.3 s), a REDUCE FLASH setting, a wind-up for throws, footsteps with more than one recipe.
+
+## HOW A FIGHT FEELS, SECOND ROUND (2027-01-02)
+
+Order, dice and end state are the same (FOEPACETEST, PAIRTEST, 40 campaigns at heat 0).
+- **REDUCE FLASH** (settings, off by default, `src/Game.Flash.cs`): light, shake, zoom and colour fringe go down, pulses run at half pace, a death reddens the rim and not the picture; words, numbers and rings stay. In every setting the glow now comes at most every 0.35 s and the red of a death every 0.5 s. Share of the picture (64 px blocks) that flashes more than three times a second: twelve quick crits at 3x 7.9% before, 0.8% now, 0 with the setting. Three deaths in a row did not get better without it (0.4 to 1.7%). Own block counter, no certified tool.
+- **The hostiles' turn** (`src/Game.FoePace.cs`, `SIGHTLINE_FEEL99=0`): with 12 of them 14.3 to 11.8 s (the aim was 11), with 6 9.5 to 8.5; SPACE held 4.3 and 3.0. A plan stays up while its owner walks; the first three blows keep their full time; who shoots whom is marked for a third of a second at least. The turn takes the same time with 1 and with 9 out of sight. Overlapping a walk with the next plan was left out: that plan depends on where the walk ends.
+- **Moments:** a soldier who goes down tips over and sinks, arrivals are shown, broken cover flies apart, a heal flows over, a throw has a wind-up, hunker closes a shell, whoever fires from a watch is ringed, a hostile's frag is red.
+- **Leaks closed:** the heal line and the arcs of frag, smoke and flash started at hostiles nobody sees.
+- CPU a frame with two blasts and 12 hostiles: 34.2 ms before both rounds, 33.2 now (software, scatter 5%).
+**Not checked:** nobody listened to the two new sounds; dash, climb, drop and ramp not filmed; no real GPU. **Left:** SCREEN SHAKE is not kept between sessions, a throw has no sound of its own.

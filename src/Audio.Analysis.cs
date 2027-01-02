@@ -426,7 +426,7 @@ public static partial class Audio
     static string CatOf(string id) => id switch
     {
         "crit" => "crit",
-        "move" => "move",
+        "move" or "climb" or "land" => "move",
         "shoot" or "w_rifle" or "w_shotgun" or "w_sniper" or "w_smg" or "w_lmg" => "weapon",
         "hit" or "miss" or "death" or "react" or "flash" => "impact",   // THE BEAT: a reaction and a flashbang are in-world hits
         // THE CUE MAP: the threat beats are IN-WORLD, never UI chrome. A player who pulls the UI

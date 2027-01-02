@@ -110,7 +110,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static Rectangle EndTurnRect;
     public static UiButton[] ActionButtons = Array.Empty<UiButton>();
     public static System.Collections.Generic.List<(Rectangle rect, Unit unit)> RosterChips = new();
-    public static Rectangle PauseResume, PauseMute, PauseShake, PauseThreat, PauseFullscreen, PauseWindow, PauseAbandon;
+    public static Rectangle PauseResume, PauseMute, PauseShake, PauseFlash, PauseThreat, PauseFullscreen, PauseWindow, PauseAbandon;
     public static Rectangle PauseBright, PauseGamma, PauseColorblind, PauseAutoCam, PauseCodex;
     // W5 THE DOORS (audit wildcard-3): the pause card had 18 controls and no way out of the game,
     // and Raylib's exit key is deliberately Null (ESC cancels aim / opens pause), so ESC cannot
@@ -512,8 +512,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // W5 ON-RAMP: two more left-column rows (ANIM SPEED, TEXT SIZE). The card height is now
         // DERIVED from the row count instead of hand-tuned, so the next row can't silently push
         // the controls hint off the bottom edge.
-        const int leftRows = 11;
-        int bw0 = 320, bh0 = 42, gap0 = 11;
+        const int leftRows = 12;
+        int bw0 = 320, bh0 = 42, gap0 = 10;
         int w = 760, h = 84 + leftRows * bh0 + (leftRows - 1) * gap0 + 38;
         int x = Cfg.ScreenW / 2 - w / 2, y = Cfg.ScreenH / 2 - h / 2;
         y -= (int)((1f - Util.EaseOutQuad(in_)) * 14f);
@@ -540,6 +540,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         PauseFullscreen = new Rectangle(cx1, by, bw, bh); by += bh + gap;
         PauseWindow     = new Rectangle(cx1, by, bw, bh); by += bh + gap;
         PauseShake      = new Rectangle(cx1, by, bw, bh); by += bh + gap;
+        PauseFlash      = new Rectangle(cx1, by, bw, bh); by += bh + gap;
         PauseThreat     = new Rectangle(cx1, by, bw, bh); by += bh + gap;
         PauseBright     = new Rectangle(cx1, by, bw, bh); by += bh + gap;
         PauseGamma      = new Rectangle(cx1, by, bw, bh); by += bh + gap;   // W9: true gamma (post-FX)
@@ -552,6 +553,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         DrawButtonRect(PauseFullscreen, Display.Fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF", "F11", true, !Display.Fullscreen, Pal.Accent);   // R1: was "F" — F is FOCUS
         DrawButtonRect(PauseWindow, "WINDOW: " + Display.SizeLabel, "", true, false, Pal.Accent);
         DrawButtonRect(PauseShake, g.Fx.ShakeOn ? "SCREEN SHAKE: ON" : "SCREEN SHAKE: OFF", "", true, !g.Fx.ShakeOn, Pal.Accent);
+        DrawButtonRect(PauseFlash, Display.ReduceFlash ? "REDUCE FLASH: ON" : "REDUCE FLASH: OFF", "", true, Display.ReduceFlash, Pal.Accent);
         // RESONANCE T2: three-state — OFF / SIMPLE (the pre-T2 single exposure tick) / FULL (graded
         // incoming-fire pips + hover card + danger-tinted path). Cycles on click.
         string tpLabel = g.ThreatPref == Game.ThreatOff ? "THREAT PREVIEW: OFF"
