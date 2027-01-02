@@ -14,7 +14,7 @@ public partial class Game
     public sealed class Lesson
     {
         public string Code;                     // stable id, and the drill's word in the top bar
-        public Func<Game, string> Text;         // read once, as the card opens: nobody's sentence changes under their eyes
+        public Func<Game, string> Text;         // read as the card opens, and again only when the squad is seen: nobody's sentence changes under their eyes
         public Func<Game, bool> When;           // of use now?
         public Func<Game, bool> Done;           // did they do it?
         public string Verb;                     // the button it speaks of, which stays bright
@@ -174,6 +174,7 @@ public partial class Game
     int _lessonsKnown;                          // a bit each: read, and done or let go
     readonly float[] _lessonLeft = new float[8];     // s each still has to stand; 0: not opened yet
     string _lessonText;
+    bool _lessonHid;          // it was written for a squad that nobody has seen
     int _lessonTurn;                            // the turn the one that is up came in
     const float LessonAgain = 4f;               // a card that was put aside comes back for this long at least
     public bool Knows(int lesson) => (_lessonsKnown >> lesson & 1) != 0;
@@ -187,7 +188,7 @@ public partial class Game
     }
     void Open(Lesson[] all, int i)
     {
-        _lessonText = all[i].Text(this); _lessonTurn = _turnCount;
+        _lessonText = all[i].Text(this); _lessonHid = SquadConcealed; _lessonTurn = _turnCount;
         _lessonLeft[i] = MathF.Max(_lessonLeft[i] > 0 ? LessonAgain : LessonSeconds(_lessonText), MathF.Min(_lessonLeft[i], LessonSeconds(_lessonText)));
     }
 
@@ -199,6 +200,7 @@ public partial class Game
         if (at >= 0)
         {
             var l = all[at];
+            if (_lessonHid && !SquadConcealed) { _lessonText = l.Text(this); _lessonHid = false; }      // THEY STILL SLEEP was up while they shot
             _lessonLeft[at] = MathF.Max(0.001f, _lessonLeft[at] - dt);
             if (_lessonLeft[at] <= 0.001f && (l.Done(this) || _turnCount - _lessonTurn >= l.Patience)) _lessonsKnown |= 1 << at;
             else if (l.First || Wanted(true) < 0) return at;

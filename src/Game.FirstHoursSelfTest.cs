@@ -117,7 +117,8 @@ public partial class Game
             }
             // ── (k) ──
             {
-                var g = new Game { NoPersist = true }; g.BeginTraining(); Must(g.Players.Sum(p => p.Kills) == 0, "(k) the drill begins with kills"); g.OpenLessons(1 << 0 | 1 << 3); Must(g.TaughtMask == (1 << TutStepMove | 1 << TutStepFire), $"(k) taught {g.TaughtMask}");
+                var g = new Game { NoPersist = true }; g.BeginTraining(); Must(g.Players.Sum(p => p.Kills) == 0, "(k) the drill begins with kills"); g.OpenLessons(0); g.BriefLines = null; g.CalloutText = null; g.Phase = Phase.PlayerTurn; g.SquadConcealed = true; g.Open(TrainLessons, 3); g.TrainStep = 3; Must(g.TrainingText?.Contains("still sleep") == true, $"(k) stage: '{g.TrainingText}'");
+                g.SquadConcealed = false; g.Teach(TrainLessons, 3, 0.01f); Must(g.TrainingText?.Contains("still sleep") == false, "(k) they still sleep, says the card, and they shoot"); g.OpenLessons(1 << 0 | 1 << 3); Must(g.TaughtMask == (1 << TutStepMove | 1 << TutStepFire), $"(k) taught {g.TaughtMask}");
             }
         }
         catch (Exception e) { fails.Add(e.ToString()); }

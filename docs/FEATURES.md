@@ -1437,7 +1437,7 @@ photographed.
 Played by hand from the title to a won run; what a beginner did not understand. Tests: FIRSTHOURTEST (g) to (m), REPORTTEST, MARCHTEST.
 - **EVAC says what is still to do there** (big boards): GET THERE, THEN BOARD [J]; BOARD [J]; who else CAN BOARD, or next turn; ALL IN: CALL EVAC [Z] (`Game.EvacNote`). A walk into the zone says before the
   click whether there is an action left to board with, on the small board AND THE CAPTIVE IS OUT (`Game.OutFrom`). The top bar of a RESCUE goes from CAPTIVE TO THE EVAC over CAPTIVE AT THE EVAC: BOARD to CAPTIVE ABOARD: GET OUT.
-- **Title:** NEW HERE? START WITH THIS points at TRAINING OP on a profile without a played run. What a won drill has shown (MOVE, OVERWATCH, FIRE) the first campaign does not say again, and a card about [2] waits for somebody who can press it.
+- **Title:** NEW HERE? START WITH THIS points at TRAINING OP on a profile without a played run. What a won drill has shown (MOVE, OVERWATCH, FIRE) the first campaign does not say again, and a card about [2] waits for somebody who can press it. A card written for a hidden squad is written again when the squad is seen.
 - **A walk goes round fire and vents** that the squad knows of, where that costs as many actions; the preview draws the same way (`Game.GoesRound`, `SIGHTLINE_COOLWAY=0`). Who bleeds goes the shortest way; bots do too.
 - **The wheel** zooms on what is under the pointer (`View3D.ZoomAt`, `SIGHTLINE_ZOOMAT=0`).
 - **Log:** their kills and crits are red like the rest of theirs; why somebody can act again (FLANK KILL, ADRENALINE, MOMENTUM); INTEL picked up, which the debrief counts in; a hostile whom fire or bleeding kills out of sight, without a name.
