@@ -1377,7 +1377,7 @@ photographed.
 - **STEAL** is chased by one hostile in the whole mission (was four). `SIGHTLINE_STEALPURSUIT=4`.
 - **IRON VETERANS** takes three recruits a run, then nobody; **SPEARHEAD** gives the extra action to the first three soldiers. `SIGHTLINE_CONTRACTS=old`.
 - **Heat cards per mode** (`Heat.Card`, `Heat.Together`): SKIRMISH, DAILY and LAST STAND list only what is real there, the SKIRMISH setup shows the sum under the dial.
-- **Contracts from the WAR ROOM**, 50 salvage each: SUPPLY LINE (+30 intel, 4 less after every mission), STANDING ORDERS (a second doctrine at
+- **Contracts from the WAR ROOM**, 60 salvage each: SUPPLY LINE (+30 intel, 4 less after every mission), STANDING ORDERS (a second doctrine at
   random, none after mission 1), ISSUED PLATING (founders +1 armor, 1 tile slower).
 - **What a newcomer misread, said in words.** Once the task is done the bar, its card, the banner and the log say GET TO THE EVAC and where it is; the briefing says it before.
   A click that does nothing says why at the pointer (`Game.Refuse`: TOO FAR THIS TURN, NO DOOR OR CLIMB LEADS THERE, THE FLOOR STOPS IT). The log prints the chance that was rolled.
@@ -1459,6 +1459,12 @@ Two runs at heat 0 were lost by hand, as a careless beginner loses them (`src/Ga
 - **A death** stands in the log with its cause (bled out, nobody had tended them) and under the next PLAYER TURN. While somebody bleeds, and in the turn after a death, no field tip speaks but TEND and RELOAD, and the lesson cards wait.
 - **The emergency squad** is announced as what it is: the mission starts again, one last try, no squad after it.
 - **The last sheet** of a lost run says what the fallen had in common (no cover against the shot, bled out untended) and what FIELD SUPPORT the next run has, in numbers. Salvage is split into the run's and the achievements'; the WAR ROOM says where it comes from, and the chip on the title what it gives.
+- **After an early loss** (`src/Game.Again.cs`, `MetaProg.LossPay`; numbers in `docs/measurements/early97/`): a lost run pays 4 for every mission won, 2 a heat and 1 for every kill of the mission it was lost in, 4 at most.
+  Two firsts pay 20 each, once: UNDER FIRE (a run has ended) and PAST THE OPENERS (mission 3); THE LONG WAR comes at mission 6, as its text says. CROSS-TRAINING costs 20 and the three contracts 60 (the five 235 as before), so the first lost run buys something, and the draft marks the recruits it
+  has armed; beside the recommended four, who keep their guns, it arms the other two cards. The sheet says what was paid for what, what the bank buys or how much is missing, and points at TRAINING OP or RECRUIT. `SIGHTLINE_DEEDS=0`.
+  A run lost in mission 1 or 2 has SAME CLASSES AGAIN [Enter]: the same classes, guns, doctrine, contract and heat with four new people, straight at the briefing; they aim as the next draft would. NEW DRAFT is [D]; the WAR ROOM leads back to the sheet. `SIGHTLINE_AGAIN=0`.
+  There is still no second try before mission 3 above RECRUIT. `SIGHTLINE_EARLYTEST`.
+- **The drill's drones fire training rounds** (2 or 3 damage, no crit) at recruits of 13 HP: no hostile turn takes anybody from unhurt to DOWN. Whoever is at half or less brings up a card of their own, on cover and TEND. `SIGHTLINE_SOFTDRILL=0`.
 - **Field tips** for RED FLOOR, WAVERS and FLEES, and PRESSURE. MOB is MOVE and SALV is SALVAGE. Pointing at the SUPPLIES says what they give.
 - **Places the mission wants:** one in the picture keeps its flag down to the action bar, where an arrow used to cover it, and one within 12 tiles of the soldier in hand is brought out from under a panel when somebody is picked by card or a turn begins.
 - **A march order to some of the squad** names them for as long as it stands: MARCH ON WALKS NOX AND BISHOP.

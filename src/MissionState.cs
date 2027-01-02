@@ -45,7 +45,7 @@ public static class MissionState
         (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs, Game.KillTelemetry.cs), and what the waiting bot has met", "_kt _ktFoes _ktOrders _ktBack _ktTurns _idTurns _idCan _idHead _ktHid _ktOpen _ktBacks _ktOwn _ktFoe _ktAimed _ktReact _ktN _ktHit _ktCrit _ktLine _ktAfter _ktAmb _ktTurn _ktAnswers _ktMen _ktBoss _wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
-            "_drip _dripLine _firedAt _pick _pickKey Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome _pullWhy"),
+            "_drip _dripLine _firedAt _pick _pickKey Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome EndPay EndReach Again _backToSheet _pullWhy"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
             "_reckonedOn _reckonedAW _moveCost _cameFrom _wireCost _wireFrom _roundCost _coolCost _coolFrom _coolTest _path _threat ThreatMs ThreatRebuilds _threatSig _threatClock _clumpKey _clumpWord _lastSig _falling HoverX HoverY _hoverValid HoverOdds HoverLines ShowOdds _barrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
@@ -75,7 +75,7 @@ public static class MissionState
     {
         (typeof(Unit), "a lever, read once at the start", "NestStays"),
         (typeof(Game), "lever, set from the environment or by a test",
-            "TargetStays TargetAlone RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll MidComes HuntLast PhantomWalks RumourOn SmallLift StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt SynWeight TagWeight LineWeight StartKit Traverse MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+            "AgainOffered SlateMore TargetStays TargetAlone RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll MidComes HuntLast PhantomWalks RumourOn SmallLift StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt SynWeight TagWeight LineWeight StartKit Traverse MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
             + "SupportOn CoolWay ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HarnessDiscovery BotFogHonest SmallAsset SmallEvac FieldClear FogKillSays OpenLandings LandingOpened ShopWaits MarchHalts MarchOffSays FirstWave StealOnEvac StealPursuit FailForward Relief ReliefAsks WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchWaitSays MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper Swift KeptKeys ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
         (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotRush BotCamp CampPatience CampHidden CampBlind CampAmbush"),
         (typeof(Game), "probe or test bookkeeping",
@@ -85,7 +85,7 @@ public static class MissionState
             "Around TargetVerbs ForcedVerbs BotFeed Plan PlanLine ByDice ShopUtils ShopMods FireInk BuildPolicies ShopCost ShopName ShopDesc TutLessons TrainLessons Taught FieldTips LaterInTheFinale PauseKeys ActBranches IntroKeys AiCovBackstops AiCovKnownRare ScreenCases ObjNamesForTest NamedFactions "
             + "SkirmishFactionDial SkirmishObjectives BotPolicies RoomTestObjectives EndHeads"),
         (typeof(Mission), "lever",
-            "ForcedDeploy TargetFar TargetOff DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaAnchors DensityScaling PodMass LonePod "
+            "SoftDrill ForcedDeploy TargetFar TargetOff DeployMix EnvelopRimWaves EnvelopCentre DepthSpread HazardSpread ForcedLayout Buildings ClearGroundOnBuild ClearHazardsOnBuild ArenaAnchors DensityScaling PodMass LonePod "
             + "EnemyBaseCount ForceCeiling ClampLast FinaleHeatStat FinaleHp OpenerTrim EliteBoss PodUniform VipHeat HostileToughness HostileDamageTrim HostileAimTrim EarlyCut LateHp Act2Less RosterIdentity Garrisons WayHeld WayWalker WayNear WayTower "),
         (typeof(Mission), "only live while SetupMission builds the board", "LastPlan PodJobs PendingObjective PendingRooms PendingReserve RoofGuard _stuff _raised"),
         (typeof(Mission), "build telemetry",
@@ -96,7 +96,7 @@ public static class MissionState
         (typeof(Ai), "probe or table", "DashProbe LaneAxes"),
         (typeof(Ai), "one turn's path cache, keyed on the Grid object", "_marchMaps _marchKey"),
         (typeof(Run), "lever or profile width; ContinueRun publishes the widths",
-            "BenchBonds BoonEvery MaxMissions NewMapRule SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst SupplyGift RankTrack NoDeadPerk"),
+            "CrossGuns BenchBonds BoonEvery MaxMissions NewMapRule SupplyDiscount ElitePremium PitchedPremium DepthBase ForkPricesOn PerkOfferWidth BonusPerkPick AssistLatch SupplyHealFirst SupplyGift RankTrack NoDeadPerk"),
         (typeof(ContractDef), "table or lever", "All IronRecruits SpearMen"),
         (typeof(Run), "table", "Ranks RankShort KillReq FreePool TaskPays"),
         (typeof(Vision), "the scan layer's switch, set at launch, and what goes out at the end of a finale", "Enabled Gone"),

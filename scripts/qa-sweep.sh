@@ -298,6 +298,7 @@ echo -n "STACKTEST  : "; verdict "$(SIGHTLINE_STACKTEST=$_stack run | grep -oE "
 # pod sizing/linking, and the content-exposure invariant. (EXPOSURETEST and FUL11PROBE print
 # "NAME PASS" with no colon; the others use "NAME: PASS".)
 echo -n "DOWNTEST   : "; verdict "$(SIGHTLINE_DOWNTEST=1 run | grep -oE "DOWNTEST: (PASS|FAIL)" | head -1)"
+echo -n "EARLYTEST  : "; verdict "$(SIGHTLINE_EARLYTEST=1 run | grep -oE "EARLYTEST: (PASS|FAIL)" | head -1)"
 echo -n "PIKETEST   : "; verdict "$(SIGHTLINE_PIKETEST=1 run | grep -oE "PIKETEST: (PASS|FAIL)" | head -1)"
 # P10 THE HELD LANE (~22 s: it walks 80 short campaigns for its planner legs): the ordinary enemy
 # overwatch's CONE. Arms the player's own OwFocused flag set with an axis Ai.ChooseLane picked; the

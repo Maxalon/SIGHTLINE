@@ -61,9 +61,13 @@ public partial class Game
         return p;
     }
 
-    /// WAR ROOM BACK: always lands on the intro. Public so MODETEST can walk the end-card ->
+    /// WAR ROOM BACK: lands on the intro; after an early loss on the sheet that led here, which has the short way back in (src/Game.Again.cs). Public so MODETEST can walk the end-card ->
     /// WAR ROOM -> BACK -> main menu path the player walks (P12 C1).
-    public void ExitWarRoom() { WarRoom = null; Phase = Phase.Intro; Audio.Play("select"); }
+    public void ExitWarRoom()
+    {
+        WarRoom = null; bool sheet = _backToSheet && Again != null; _backToSheet = false; Phase = sheet ? Phase.Lose : Phase.Intro; if (sheet) NoteReach();
+        Audio.Play("select");
+    }
 
     /// WAR ROOM input: BACK (button/Esc) returns to the intro; an unlock BUY spends salvage.
     void HandleWarRoomClick()
