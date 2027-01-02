@@ -424,9 +424,9 @@ seeds (mix of WIN/LOSE, no exceptions):
   board, the units, what each side knows, the objective and the dice. No manual save. The other modes
   save nothing mid-fight. A new field is saved by itself or the test names it. (`SIGHTLINE_MISSIONSAVETEST`,
   `SIGHTLINE_TWINTEST`; rules and reasons in `docs/DESIGN.md` §5.1.)
-- **Intel currency + requisition shop:** each cleared mission grants `Intel` The question KEEP n INTEL? stands until it is answered (`SIGHTLINE_SHOPWAITS=0`: four seconds).
+- **Intel currency + requisition shop:** each cleared mission grants `Intel`
   (`Run.Intel`, persisted); the barracks opens with a REQUISITION screen to spend it
-  on a medkit, +2 max HP, or a bonus perk before choosing the next deployment.
+  on a medkit, +2 max HP, or a bonus perk before choosing the next deployment. The question KEEP n INTEL? stands until it is answered (`SIGHTLINE_SHOPWAITS=0`: four seconds).
 - **Enemy variety:** Grunt / Scout / Bruiser / Medic plus **Sniper** (kites to range),
   **Turret** (immobile overwatch nest), **Berserker** (tanky shotgun rusher), **Drone**
   (WASP — hovers, ignores cover/elevation, beelines), **Shield** (AEGIS — full frontal

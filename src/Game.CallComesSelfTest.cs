@@ -12,10 +12,10 @@ public partial class Game
     {
         var fails = new List<string>(); void Is(bool ok, string what) { if (!ok) fails.Add(what); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, comes0 = CallComes, all0 = CallAll; int held0 = Mission.WayHeld;
-        bool mid0 = MidComes; var bosses = new int[2]; var hides = new int[2]; var stay = new int[2]; var called = new int[2]; int marks = 0, looked = 0;
+        bool mid0 = MidComes, hunt0 = HuntLast; var hunted = new int[2]; var lost = new int[2]; var bosses = new int[2]; var hides = new int[2]; var stay = new int[2]; var called = new int[2]; int marks = 0, looked = 0;
         try
         {
-            BoardCurve = true; Vision.Enabled = false; Mission.WayHeld = 0;     // a group that waits at the EVAC is not called (SIGHTLINE_WAYHELDTEST), and with two pods nobody else is left
+            BoardCurve = true; Vision.Enabled = false; HuntLast = false; Mission.WayHeld = 0;     // a group that waits at the EVAC is not called (SIGHTLINE_WAYHELDTEST), and with two pods nobody else is left
             foreach (int on in new[] { 1, 0 }) foreach (var o in new[] { Objective.Hack, Objective.Steal, Objective.Rescue, Objective.Sabotage }) for (int m = 4; m <= 6; m++) for (int s = 0; s < 8; s++)
             {
                 CallComes = on == 1 && comes0; Util.Reseed(9000 + s * 10 + m); var g = StageBoard(5200 + s * 10 + m, m, o); if (Atlas.Tall) continue;
@@ -53,7 +53,24 @@ public partial class Game
                 }
                 if (heard) { bosses[on]++; if (!came) hides[on]++; }
             }
+            // ── the last ones hunt: awake, wounded or not, and they have lost the squad; from the call on they are told where it is. Who waits at the EVAC asleep or stands in SHADOW is left out of it. SIGHTLINE_HUNTLAST=0 fails ──
             MidComes = mid0;
+            foreach (int on in new[] { 1, 0 }) for (int s = 0; s < 30; s++)
+            {
+                HuntLast = on == 1 && hunt0; Util.Reseed(9400 + s); var g = StageBoard(5700 + s, 4 + s % 3, (s % 4) switch { 0 => Objective.Hack, 1 => Objective.Steal, 2 => Objective.Rescue, _ => Objective.Sabotage }); if (Atlas.Tall) continue;
+                var man = g.Players.First(p => !p.IsVip); var e = g.Enemies.Where(q => q.PodId >= 0 && q.Mobility > 0 && !MidBossIs(q) && !g.HoldsTheExit(q) && Util.TileDist(q.X, q.Y, man.X, man.Y) >= 14).FirstOrDefault(); if (e == null) continue;
+                g.BriefLines = null; g.CachePresent = false; foreach (var q in g.Enemies) if (q != e) { q.Alive = false; q.Hp = 0; } e.Alert = AlertLevel.Alert; if (s % 2 == 0) e.Hp = 1;
+                g.SquadConcealed = false; g.Phase = Phase.PlayerTurn; g._loud = (man, man.X, man.Y, g._turnCount, -1, false); bool came = false;
+                for (int t = 0; t < 10 && !came; t++)
+                {
+                    foreach (var p in g.Players) p.Hp = p.MaxHp = 9000;
+                    g.EndPlayerTurn(); for (int i = 0; i < 6000 && g.Phase != Phase.PlayerTurn; i++) g.Update(1f / 20f);
+                    if (g.Phase != Phase.PlayerTurn) break; came = g.Players.Any(p => Util.TileDist(e.X, e.Y, p.X, p.Y) <= 12 && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y));
+                    if (t == 0 && on == 1 && !came && (g.RallyHud == null || !g.BannerText.Contains("LAST ONES ARE COMING"))) Is(false, $"hunt {s}: the banner says '{g.BannerText}', the top bar '{g.RallyHud?.say}'");
+                }
+                hunted[on]++; if (!came) lost[on]++;
+            }
+            HuntLast = false; Is(hunted[0] >= 12 && lost[0] >= 4, $"vacuous: without the rule {lost[0]} of {hunted[0]} stay away"); Is(lost[1] * 4 <= lost[0], $"the last one hunts: {lost[1]} of {hunted[1]} are not there in ten turns, {lost[0]} of {hunted[0]} without the rule");
             Is(bosses[0] >= 6 && hides[0] >= 2, $"vacuous: without the rule {hides[0]} of {bosses[0]} mid-bosses stay behind"); Is(hides[1] * 3 <= hides[0], $"{hides[1]} of {bosses[1]} mid-bosses awake at the call never come, {hides[0]} of {bosses[0]} without the rule");
 
             // ── SIGHTLINE_CALLALL=1, the call holds: the squad has left the place they were told of. They find it empty and go on looking, and where they look does not depend on where the squad is ──
@@ -87,7 +104,7 @@ public partial class Game
             Is(hurt > 5 && hid == 0, $"{hid} of {hurt} wounded ones hide from a memory");
             Is(boards > 6, $"vacuous: {boards} boards"); Is(slept == 0, $"called, and asleep again in seven turns on {slept} of {2 * boards} boards"); looked = boards;
         }
-        finally { CallComes = comes0; CallAll = all0; MidComes = mid0; Mission.WayHeld = held0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
-        return fails.Count == 0 ? $"CALLCOMESTEST: PASS ({called[1]} calls, {stay[1]} never answered; {stay[0]} of {called[0]} without the rule; {looked} boards where they go on looking; mid-bosses that stay behind {hides[0]} of {bosses[0]} > {hides[1]} of {bosses[1]})" : "CALLCOMESTEST: FAIL (" + string.Join("; ", fails) + ")";
+        finally { CallComes = comes0; CallAll = all0; MidComes = mid0; HuntLast = hunt0; Mission.WayHeld = held0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
+        return fails.Count == 0 ? $"CALLCOMESTEST: PASS ({called[1]} calls, {stay[1]} never answered; {stay[0]} of {called[0]} without the rule; {looked} boards where they go on looking; mid-bosses that stay behind {hides[0]} of {bosses[0]} > {hides[1]} of {bosses[1]}; last ones that do not {lost[0]} of {hunted[0]} > {lost[1]} of {hunted[1]})" : "CALLCOMESTEST: FAIL (" + string.Join("; ", fails) + ")";
     }
 }
