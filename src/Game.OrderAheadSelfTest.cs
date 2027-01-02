@@ -65,6 +65,18 @@ public partial class Game
             (u, first, then, click) = Stage(); Go(u, first); Wait(24); Frame(KeyboardKey.Two); Quiet(); Quiet(); Must(g.Armed("watch"), "[2] while walking is lost");
             (u, first, then, click) = Stage(); Go(u, first); Wait(24); Frame(KeyboardKey.Two); var other = g.Players.First(p => p != u && !p.IsVip); g.SelectUnit(other); Quiet(); Quiet();
             Must(!g.Targeting, "[2] goes to somebody it was not meant for");
+            // ── two that belong together ──
+            Vector2 Chip(Unit p) { Wait(2); Hud.RosterChips.Clear(); var r = new Rectangle(8, 300, 130, 50); Hud.RosterChips.Add((r, p)); return new(60, 320); }
+            (u, first, then, click) = Stage(); other = g.Players.First(p => p != u && !p.IsVip && p.CanAct); var chip = Chip(other); Go(u, first); Wait(24); Frame(at: chip, click: MouseButton.Left); Wait(2); Frame(KeyboardKey.Two); Quiet(); Quiet(); Quiet();
+            Must(g.Selected == other && g.Armed("watch"), "the next soldier's card and [2] while walking: one of the two is lost");
+            (u, first, then, click) = Stage(); other = g.Players.First(p => p != u && !p.IsVip && p.CanAct); chip = Chip(other); Go(u, first); Wait(24); Frame(at: chip, click: MouseButton.Left); Frame(KeyboardKey.Two); g.Enemies[1].Alive = true; g.LastRefusal = null; Quiet(); Quiet(); Quiet();
+            Must(g.Selected == other, "choosing a soldier is dropped because a hostile turned up"); Must(!g.Targeting && g.LastRefusal?.Contains("HOSTILE SEEN") == true, $"what was to come after it is not dropped with a word: '{g.LastRefusal}'");
+            (u, first, then, click) = Stage(); Go(u, first); Wait(24); Frame(KeyboardKey.Two); Wait(2); Frame(KeyboardKey.Two); Quiet(); Quiet(); Quiet(); Must(u.OnOverwatch, "[2] [2] while walking is half carried out");
+            (u, first, then, click) = Stage(); u.Grenades = 1; Go(u, first); Wait(24); Frame(KeyboardKey.Four); Wait(2); Frame(at: click, click: MouseButton.Left); Quiet(); Quiet(); Quiet(); Quiet();
+            Must((u.X, u.Y) == first && u.Grenades == 0, $"[4] and the square while walking: at {u.X},{u.Y}, {u.Grenades} frags");
+            (u, first, then, click) = Stage(); u.Grenades = 0; Go(u, first); Wait(24); Frame(KeyboardKey.Four); Wait(2); Frame(at: click, click: MouseButton.Left); Quiet(); Quiet(); Quiet();
+            Must((u.X, u.Y) == first, "[4] is refused, and the click on the square becomes a walk");
+            (u, first, then, click) = Stage(); Go(u, first); Wait(24); Frame(KeyboardKey.Two); Wait(2); Frame(KeyboardKey.Three); Quiet(); Quiet(); Quiet(); Must(!g.Targeting && Asks(HunkerAsk(u)), "another order does not take the place of the first");
             // ── it hurries what plays ──
             (u, first, then, click) = Stage(); Go(u, first); int slow = Quiet(); (u, first, then, click) = Stage(); Go(u, first); Wait(22); Frame(KeyboardKey.Tab); int fast = 23; while (fast < 900 && g._anims.Count > 0) { Frame(); fast++; }
             Must(fast < slow - 6, $"what plays is not hurried for the order after it: {fast} frames, {slow} without one");

@@ -80,7 +80,7 @@ public partial class Game
     /// it off — instead it names an explicit speed here. Default 0 = inert, so autoplay, the balance
     /// batch and every other headless path are untouched (ONRAMPTEST asserts the pin with it unset).
     public float AnimSpeedOverride;
-    public float AnimSpeed => _ahead != null || Hurrying ? MathF.Max(HurrySpeed, PlainSpeed) : PlainSpeed;
+    public float AnimSpeed => OrderKept || Hurrying ? MathF.Max(HurrySpeed, PlainSpeed) : PlainSpeed;
     float PlainSpeed => AnimSpeedOverride > 0f ? AnimSpeedOverride
                             : (AutoPlay || NoPersist) ? 1f : Display.AnimSpeed;
     public void CycleAnimSpeed() { if (!AutoPlay && !NoPersist) Display.CycleAnimSpeed(); }
