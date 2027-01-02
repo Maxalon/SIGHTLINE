@@ -136,7 +136,7 @@ public static partial class View3D
             if (noise || !_searchOff.TryGetValue(who[0].PodId, out var off) || off != (x, y)) l.Add(new Suspicion { X = x, Y = y, Label = noise ? "HEARD A NOISE HERE" : "THEY WILL SEARCH HERE", From = who.ConvertAll(e => (e.X, e.Y)) });
         foreach (var (pod, at) in _belief)
         {
-            if (shown.Contains(pod) || g.Hunted(pod) || _searchOff.TryGetValue(pod, out var off) && off == at) continue;
+            if (shown.Contains(pod) || _searchOff.TryGetValue(pod, out var off) && off == at) continue;
             var from = new List<(int x, int y)>();
             foreach (var (u, s) in _seen) if (u.PodId == pod && u.Mobility > 0 && s.Alert == AlertLevel.Alert && Vision.Stamp - s.Turn <= BeliefShown) from.Add((s.X, s.Y));
             // a soldier still standing there is no news

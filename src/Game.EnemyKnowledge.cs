@@ -307,7 +307,7 @@ public partial class Game
         foreach (var pod in Enemies.Where(e => e.Alive && e.PodId >= 0 && e.Routed <= 0).GroupBy(e => e.PodId))
         {
             var seen = pod.Where(Vision.Shows).ToList();
-            if (seen.Count == 0 || Hunted(pod.Key)) continue;
+            if (seen.Count == 0) continue;
             var hunting = seen.Where(e => e.Active).ToList();
             if (AiFog && hunting.Count > 0 && _minds.TryGetValue(pod.Key, out var m) && !m.Contact && m.LastKnown is { } at
                 && (m.Seen.Count > 0 || !HoldLive && m.Searched == 0))
@@ -325,5 +325,5 @@ public partial class Game
     public bool PodInContact(int pod) => _minds.TryGetValue(pod, out var m) && m.Contact;
 
     /// For the hover card: what this alerted hostile actually knows.
-    public bool EnemyIsSearching(Unit e) => AiFog && e.Active && _minds.TryGetValue(e.PodId, out var m) && !m.Contact && !Hunted(e.PodId);
+    public bool EnemyIsSearching(Unit e) => AiFog && e.Active && _minds.TryGetValue(e.PodId, out var m) && !m.Contact;
 }

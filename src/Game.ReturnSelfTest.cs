@@ -13,7 +13,7 @@ public partial class Game
     {
         var fails = new List<string>(); string tally = ""; int from0 = ReturnFrom;
         void Is(bool ok, string what) { if (!ok) fails.Add(what); }
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, hunt0 = HuntLast;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled;
         Game g = null; Unit man = null, a = null, b = null, c = null;
         Unit Man(string cls, int x, int y, Team team, int hp, int pod = 1)
         {
@@ -77,7 +77,7 @@ public partial class Game
             Is(Frag(3, () => c.HasFired = true) == null && !Throw().shot, "a frag at a pod that has fired"); Is(Frag(3, () => { c.Alive = false; c.Hp = 0; b.Hp = 1; b.Y = 6; b.SyncPos(); }) == null && !Throw().hurt, "a frag that kills all of them is said to be answered, or is");
             Is(Frag(3, () => { foreach (var e in g.Enemies) e.Alert = AlertLevel.Unaware; }) == null && !Throw().shot, "a pod asleep answers a frag, or is said to"); Is(Frag(3, () => { g.SquadConcealed = true; foreach (var e in g.Enemies) e.Alert = AlertLevel.Unaware; }) != null, "a hidden squad's frag: nothing said");
             Is(Frag(9, () => g.Grid.Barrel[10, 6] = true) != null, "the barrel the frag sets off is not counted");
-            Is(Frag(3, () => ReturnFrom = 0) == null, "with the rule off a frag is said to be answered"); ReturnFrom = from0; HuntLast = hunt0;
+            Is(Frag(3, () => ReturnFrom = 0) == null, "with the rule off a frag is said to be answered"); ReturnFrom = from0;
             int answers = 0, says = 0;
             for (int n = 0; n < 300; n++)
             {
@@ -105,7 +105,6 @@ public partial class Game
             Is(Heat.Mods.Where(m => m.Answer > 0).All(m => Codex.StatusEntries().First(x => x.Title == "RETURN FIRE").Desc.Contains(m.Name)) && Heat.Answer(Heat.Max) == 2, "the codex does not name the rungs that raise it");
 
             // ── THE SLEEPERS ARE COMING (src/Game.Rally.cs): called as one turn begins, there in the next; told what the others know, never where the squad really is ──
-            HuntLast = false;      // what the call itself says; that they are told anew every turn is below and in SIGHTLINE_CALLCOMESTEST
             void Call(string name, bool comes, Action set, int mission = 5, Action between = null)
             {
                 Scene(mission); var idle = g.Enemies.Where(e => e.PodId == 2).ToList(); foreach (var e in idle) e.Alert = AlertLevel.Unaware;
@@ -124,16 +123,6 @@ public partial class Game
             Call("the shot was heard", true, () => { Fall(); g.EnemyHear(man, 5, 5); }); Call("whoever called has fallen", true, null, 5, Fall);
             Call("a DEFEND, waves come besides", true, () => g.Objective = Objective.Defend); Call("only a nest sleeps", false, () => g.Enemies.First(e => e.PodId == 2).Mobility = 0);
             Scene(); { var far2 = g.Enemies.First(e => e.PodId == 2); far2.Alert = AlertLevel.Unaware; g.Learn(1, man, 5, 5); g.EndPlayerTurn(); Is(!g._aiUnits.Contains(far2), "a real turn: the sleeper acts in the turn it is called"); g._anims.Clear(); g.StartPlayerTurn(); Is(g.BannerText == "THE SLEEPERS ARE COMING", $"a real turn: the banner is '{g.BannerText}'"); g.EndPlayerTurn(); Is(g._aiUnits.Contains(far2), "a real turn: nobody comes after the call"); }
-
-            // ── the last ones hunt: from the call on they know the soldier's own tile, each turn anew; a soldier in SHADOW they do not ──
-            foreach (bool dark in new[] { false, true })
-            {
-                HuntLast = hunt0; Scene(); var far3 = g.Enemies.First(e => e.PodId == 2); far3.Alert = AlertLevel.Unaware; g.Learn(1, man, 5, 5); man.X = 2; man.Y = 9; man.SyncPos(); if (dark) man.Shadowed = 9;
-                g.Rally(); g._turnCount++; g.SayRally(); Is(g.BannerSub.Contains("knows where you are"), $"the last ones hunt: the banner says '{g.BannerSub}'"); g.Rally(); g.Phase = Phase.PlayerTurn; Is(g.RallyHud is { now: false }, $"the last ones hunt: the top bar says '{g.RallyHud?.say}'");
-                var want = dark ? (5, 5) : (2, 9); Is(g.PodExpects(2) == want, $"the last ones hunt{(dark ? ", SHADOW" : "")}: they go to {g.PodExpects(2)}, not {want}"); man.X = 3; man.SyncPos(); g.Rally(); want = dark ? (5, 5) : (3, 9); Is(g.PodExpects(1) == want, $"the last ones hunt{(dark ? ", SHADOW" : "")}: a turn on to {g.PodExpects(1)}, not {want}");
-                Is(g.Hunted(2) && !g.EnemyIsSearching(far3), "the last ones hunt: the card says they search");
-            }
-            HuntLast = false;
 
             // ── a watch wakes whom it shoots at, as a shot in the squad's own turn does (Game.OnUnitEnteredTile) ──
             int hits = 0, misses = 0;
