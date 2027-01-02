@@ -30,7 +30,24 @@ It reaches the two blocks after contact, not the one before it. At most three va
 - own target: empty turns a mission, those six types together, down by at least a quarter at heat 0 and at heat 4. RECRUIT is reported, not held to it: two thirds of its empty turns lie before the first contact.
 Tuning: heat 4, n 150. A variant goes to confirmation if its empty turns are down by a quarter there and run wins are not worse by more than 8 points (the noise of 150 pairs).
 
-## Results (V1, the only variant; V2 and V3 were not needed)
+## Verdict: it does not ship
+| bar | asked | measured | |
+|---|---|---|---|
+| run wins heat 0, n 600 | within 4 | 87.0 > 87.3, +0.3 +-2.7 | met |
+| run wins heat 4, n 600 | within 4 | 60.8 > 61.0, +0.2 +-4.2 | met |
+| run wins RECRUIT greedy, n 600 | within 4, never under 24% | 64.0 > 58.5, **-5.5** +-4.5 | **missed** |
+| run wins act 2, heat 4, n 300 | within 7 | 71.7 > 68.7, -3.0 +-4.3 | met |
+| each touched mission type | within 5 | worst: ELIMINATE -3.9 at heat 4, SABOTAGE -3.8 on RECRUIT, HACK -1.5 at heat 0 | met |
+| empty turns heat 4 | -25% | 0.62 > 0.39, -36.8% (95%: -42 to -31) | met |
+| empty turns heat 0 | -25% | 0.69 > 0.53, **-23.7%** (95%: -28 to -18) | **missed** |
+
+DEFEND was not among the touched types, but the rule reaches one that is no held ground: 89.9 > 85.3 on RECRUIT, 85.7 > 88.7 at heat 4, 95.2 > 95.4 at heat 0.
+The lever is out of src and lies here as `huntlast.patch` (rule, words, tests, `SIGHTLINE_HUNTLAST`), made against the commit that took it out.
+V2 and V3 were not tried: V1 passed its tuning, and after the confirmation there was no time left for another tuning and another confirmation on fresh slots.
+Next, if it is taken up: not on RECRUIT and not in a DEFEND; the block it cannot reach is the one before the first contact (0.25 at heat 0, 0.78 of 1.04 on RECRUIT).
+The RECRUIT arms were started twice: the machine went down 3 minutes into the first start, whose logs were thrown away unread but for their length; the second start is whole, same slots, same binary.
+
+## Results of V1
 
 Tuning, heat 4, slots 1471000, passed its gate:
 ## b4 -> h4: n 150, run wins 68.7 -> 68.7 (+0.0 +-8.7)
@@ -58,3 +75,46 @@ Confirmation, slots 1480000 on (`q2`), binary of 242453a7 with the flag off and 
 | Eliminate | 487, 486 | 95.5 > 91.6 | 5.46 > 5.23 | **0.47 > 0.17** (-63%) | 0.03 > 0.02 | 0.44 > 0.15 | 0.00 > 0.00 | -0.15 > 0.02 |
 | Decapitate | 410, 402 | 91.0 > 92.8 | 5.74 > 5.50 | **0.48 > 0.38** (-20%) | 0.17 > 0.18 | 0.31 > 0.21 | 0.00 > 0.00 | -0.06 > -0.15 |
 | Defend | 847, 831 | 85.7 > 88.7 | 7.57 > 7.48 | **0.86 > 0.81** (-5%) | 0.28 > 0.27 | 0.58 > 0.54 | 0.00 > 0.00 | 0.10 > 0.01 |
+
+## C0b -> C0h: n 600, run wins 87.0 -> 87.3 (+0.3 +-2.7)
+| mission | n | won | turns | empty a mission | before | between | out | lost a mission |
+|---|---|---|---|---|---|---|---|---|
+| six types | 3027, 3029 | 97.8 > 97.7 | 6.30 > 6.20 | **0.69 > 0.53** (-24%) | 0.24 > 0.25 | 0.15 > 0.11 | 0.30 > 0.17 | -0.36 > -0.33 |
+| Steal | 409, 413 | 97.8 > 97.6 | 7.20 > 7.20 | **1.31 > 1.08** (-17%) | 0.63 > 0.61 | 0.31 > 0.28 | 0.36 > 0.19 | -0.47 > -0.40 |
+| Rescue | 839, 834 | 96.8 > 97.2 | 8.64 > 8.52 | **0.84 > 0.61** (-27%) | 0.18 > 0.18 | 0.00 > 0.00 | 0.66 > 0.43 | 0.03 > 0.06 |
+| Hack | 426, 431 | 96.9 > 95.4 | 6.23 > 6.23 | **0.45 > 0.33** (-27%) | 0.13 > 0.15 | 0.07 > 0.06 | 0.25 > 0.11 | -0.44 > -0.31 |
+| Sabotage | 381, 380 | 98.7 > 98.2 | 4.98 > 4.96 | **0.69 > 0.52** (-24%) | 0.39 > 0.38 | 0.07 > 0.04 | 0.23 > 0.10 | -0.57 > -0.52 |
+| Eliminate | 528, 526 | 98.5 > 99.2 | 4.28 > 3.96 | **0.32 > 0.17** (-48%) | 0.04 > 0.05 | 0.27 > 0.12 | 0.00 > 0.00 | -0.49 > -0.55 |
+| Decapitate | 444, 445 | 99.1 > 98.7 | 4.63 > 4.60 | **0.51 > 0.47** (-9%) | 0.24 > 0.23 | 0.27 > 0.23 | 0.00 > 0.00 | -0.61 > -0.57 |
+| Defend | 933, 936 | 95.2 > 95.4 | 7.24 > 7.25 | **1.19 > 1.09** (-8%) | 0.29 > 0.32 | 0.91 > 0.77 | 0.00 > 0.00 | -0.33 > -0.33 |
+
+## CRb -> CRh: n 600, run wins 64.0 -> 58.5 (-5.5 +-4.5)
+| mission | n | won | turns | empty a mission | before | between | out | lost a mission |
+|---|---|---|---|---|---|---|---|---|
+| six types | 3106, 3045 | 90.2 > 89.7 | 7.66 > 7.73 | **1.04 > 0.94** (-10%) | 0.79 > 0.78 | 0.08 > 0.06 | 0.17 > 0.09 | 0.31 > 0.43 |
+| Steal | 456, 447 | 81.1 > 77.9 | 8.63 > 8.77 | **1.04 > 0.90** (-13%) | 0.59 > 0.58 | 0.26 > 0.17 | 0.18 > 0.14 | 0.93 > 1.12 |
+| Rescue | 854, 833 | 89.8 > 90.0 | 10.58 > 10.74 | **1.40 > 1.30** (-7%) | 1.14 > 1.16 | 0.00 > 0.00 | 0.26 > 0.15 | 0.74 > 0.87 |
+| Hack | 455, 443 | 84.6 > 85.6 | 7.75 > 7.68 | **1.29 > 1.21** (-7%) | 1.11 > 1.10 | 0.04 > 0.04 | 0.15 > 0.07 | 0.82 > 0.89 |
+| Sabotage | 378, 384 | 96.0 > 92.2 | 7.62 > 7.89 | **1.64 > 1.39** (-15%) | 1.15 > 1.17 | 0.05 > 0.03 | 0.44 > 0.19 | -0.13 > 0.21 |
+| Eliminate | 518, 501 | 95.2 > 96.4 | 4.15 > 4.08 | **0.18 > 0.13** (-30%) | 0.09 > 0.07 | 0.09 > 0.06 | 0.00 > 0.00 | -0.38 > -0.45 |
+| Decapitate | 445, 437 | 95.5 > 95.2 | 5.11 > 5.01 | **0.59 > 0.54** (-9%) | 0.48 > 0.43 | 0.11 > 0.10 | 0.00 > 0.00 | -0.47 > -0.41 |
+| Defend | 945, 958 | 89.9 > 85.3 | 7.19 > 7.31 | **1.34 > 1.27** (-6%) | 0.43 > 0.43 | 0.91 > 0.83 | 0.00 > 0.00 | -0.16 > 0.03 |
+
+## C2b -> C2h: n 300, run wins 71.7 -> 68.7 (-3.0 +-4.3)
+| mission | n | won | turns | empty a mission | before | between | out | lost a mission |
+|---|---|---|---|---|---|---|---|---|
+| Defend | 416, 413 | 87.0 > 83.1 | 7.59 > 7.75 | **0.89 > 0.92** (+3%) | 0.30 > 0.31 | 0.59 > 0.61 | 0.00 > 0.00 | 0.11 > 0.26 |
+(Act 2 is nearly all towers, where the call and so this rule do not hold: only its DEFENDs off the towers are left in the table.)
+
+## By hand (real clicks, rule on)
+| mission | before, other sessions | with the rule |
+|---|---|---|
+| HACK, M9, heat 8 | 18 turns, 8 dull | 12 turns, none dull; field cleared, nobody killed |
+| STEAL, M6, heat 6, the same saved board | 17 turns, 8 dull | 11 turns, 2 to 3 dull; field cleared, nobody hurt to speak of |
+
+One play each, by a player who knew the STEAL from the diary of the first: no proof. What made the difference to the feel: the RAIDER, the SIEGE and the mid-boss came to the squad on its walk, and a watch on that walk was worth setting.
+One fault of the rule found so and mended in the patch: the ring THEY WILL SEARCH HERE stood at a soldier's old tile while the top bar said that they know.
+
+## The small mends of Part 1, which ship: a look, no bar was set for them
+Base with the telemetry only (d0) against the same with the mends, both without the rule, paired. Run wins: heat 0 n 150 80.7 > 84.7 (+4.0 +-4.5), heat 4 n 150 59.3 > 58.7 (-0.7 +-5.1),
+RECRUIT greedy n 200 60.5 > 55.0 (-5.5 +-6.4, slots 1470000) and, because of that, once more on 600 fresh slots (1474000): 59.0 > 57.8 (-1.2 +-3.7). Empty turns: -5%, -5%, +1%, -1%. Act 2 was not looked at.
