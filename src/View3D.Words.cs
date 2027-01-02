@@ -176,9 +176,12 @@ public static partial class View3D
         if ((a.Rank == Say.Odds || a.Sign) && Beside(a)) return true;
         // the place it had in the frame before comes first (Home has seen to that, or this line does): a turning picture must not throw a tag from shoulder to shoulder
         int kept = !WordsStay && a.Who != null && a.Word != null && _spots.TryGetValue((a.Who, a.Word), out int had) && had < a.Spots.Length ? had : -1;
+        // the word at the pointer: first where it lies on no thing the mission wants and on no mast, nor on the sign of a way, as long as that is one of its places
+        if (SignsStay && a.Rank == Say.Pointer && a.Point != null && a.Who == null && !a.Sign)
+            foreach (var p in a.Spots) { var r = Box(p); if (OnBoard(r) && Clear(r, _said) && OffBodies(r, null) && !_ways.Exists(o => Raylib.CheckCollisionRecs(r, o)) && !_places.Exists(o => o.at != (a.PlaceX, a.PlaceY) && Raylib.CheckCollisionRecs(r, o.r))) { a.At = r; return true; } }
         for (int i = kept < 0 ? 0 : -1; i < a.Spots.Length; i++)
         {
-            int k = i < 0 ? kept : i; var r = Box(a.Spots[k]); if (!OnBoard(r) || !Clear(r, _said) || !Apart(r, a) || !OffBodies(r, a.Who) || !Reads(r, a)) continue;
+            int k = i < 0 ? kept : i; var r = Box(a.Spots[k]); if (!OnBoard(r) || !Clear(r, _said) || !Apart(r, a) || !OffBodies(r, a.Who) || !Reads(r, a) || a.Rank == Say.Floor && SignsStay && OnFeet(r, a.Who)) continue;
             a.At = r; if (a.Who != null && a.Word != null) _spotsNow[(a.Who, a.Word)] = k; return true;
         }
         if ((a.Rank <= Say.Urgent || a.Tag && a.Who != null && Pointed(a.Who)) && Beside(a)) return true;
@@ -196,21 +199,33 @@ public static partial class View3D
         a.At = q; a.Thread = !Reads(q, a); return true;
     }
 
+    /// On the foot of somebody else: FLOOR 2 across the ring of a neighbour was taken for theirs.
+    static bool OnFeet(Rectangle r, Unit own) => _tokens.Exists(t => t.foot && t.who != own && Raylib.CheckCollisionRecs(r, t.r));
+    static bool OnOwnFoot(Rectangle r, Unit own) => own != null && _tokens.Exists(t => t.foot && t.who == own && Raylib.CheckCollisionRecs(r, t.r));
+
     /// A sign stands by the place it is about: over it, a little aside on its mast, or just under it. Where nothing of that is free it is not
     /// said for the moment, and only the mark on the place is left: sent on to the next free spot it stood floors lower among those
     /// who fight there, and its mast ran through the target that was being aimed at.
     /// It stays where it stood in the frame before for as long as that is free, and goes back to a better place only when that has been free for a while.
     public static bool SignsStay = true;          // off only for the self-test
-    const float SignReach = 96f; const double SignWaits = 0.7;
+    const float SignReach = 96f, NameCost = 45f; const double SignWaits = 0.7;
     static Dictionary<(string, int, int), (Vector2 off, double since)> _signAt = new(), _signNow = new();
     static bool HomeSign(Asked a)
     {
         float w = a.Size.X, h = a.Size.Y; var home = a.Spots[0]; bool edge = a.Point == null; var p = a.Point ?? default;
         Rectangle Box(Vector2 at) => new(MathF.Round(Util.Clamp(at.X, 4f, Cfg.ScreenW - w - 4f)), MathF.Round(at.Y), w, h);
-        bool Free(Rectangle r) => OnBoard(r) && Clear(r, _said) && Apart(r, a) && OffBodies(Grown(r, 8f), null) && !_tokens.Exists(t => (t.foot || t.who.Downed) && Raylib.CheckCollisionRecs(r, t.r)) && !_marks.Exists(m => Raylib.CheckCollisionRecs(r, m.r) && m.at != (a.PlaceX, a.PlaceY));
+        bool Free(Rectangle r) => OnBoard(r) && (edge || !SignsStay || r.Y >= Cfg.HudTopInset + 12f) && Clear(r, _said) && Apart(r, a) && OffBodies(Grown(r, 8f), null) && !_tokens.Exists(t => (t.foot || t.who.Downed) && Raylib.CheckCollisionRecs(r, t.r)) && !_marks.Exists(m => Raylib.CheckCollisionRecs(r, m.r) && m.at != (a.PlaceX, a.PlaceY))
+            && !(edge && SignsStay && _pointers.Exists(q => Raylib.CheckCollisionCircleRec(new Vector2(q.R.X + q.R.Width * 0.5f, q.R.Y + q.R.Height * 0.5f), (q.R.Width * 0.5f - 6f) * 0.65f, r)));      // the words of an arrow lie on no arrowhead, its own included
+        // right over somebody's plate it would be their name
+        float Named(Rectangle r)
+        {
+            if (!SignsStay || edge) return 0f; float x = r.X + r.Width * 0.5f;
+            foreach (var t in _tokens) if (!t.foot && !t.who.Downed && (t.who.X, t.who.Y) != (a.PlaceX, a.PlaceY) && MathF.Abs(t.r.X + t.r.Width * 0.5f - x) < t.r.Width && t.r.Y - r.Y - r.Height is > -2f and < 34f) return NameCost;
+            return 0f;
+        }
         float best = float.MaxValue; Rectangle at = default;
-        void Try(Vector2 v, float cost) { if (cost < best && Box(v) is var r && Free(r)) (best, at) = (cost, r); }
-        float[] aside = edge ? new[] { 0f } : new[] { 0f, 0.25f, -0.25f, 0.5f - 8f / w, -0.5f + 8f / w };
+        void Try(Vector2 v, float cost) { if (cost < best && Box(v) is var r && Free(r) && (cost += Named(r)) < best) (best, at) = (cost, r); }
+        float[] aside = edge ? SignsStay ? new[] { 0f, 0.5f + 20f / w, -0.5f - 20f / w } : new[] { 0f } : new[] { 0f, 0.25f, -0.25f, 0.5f - 8f / w, -0.5f + 8f / w };
         for (int k = 0; k < 400 && k * 3f < best; k++)
         {
             float d = k * 3f; if (edge && d > SignReach) break;
@@ -252,6 +267,7 @@ public static partial class View3D
             bool reads = Reads(r, a); if (!thread && !reads) return;
             if (!reads) { if (ThreadLength(plate, r) < 8f) return; cost += 40f; }
             foreach (var b in _bases) if (Raylib.CheckCollisionRecs(r, b)) cost += 14f;
+            if (SignsStay && OnOwnFoot(r, a.Who)) cost += 40f;
             if (a.Point != null && Raylib.CheckCollisionRecs(r, Grown(plate, 12f))) cost += 30f;           // the tile it is about
             if (thread && _near is { } by) cost += MathF.Min(30f, 0.2f * Vector2.Distance(by, new Vector2(r.X, r.Y)));
             if (thread)
@@ -291,6 +307,8 @@ public static partial class View3D
     static readonly List<(Unit who, Rectangle at, string word, bool thread)> Placed = new();
     /// Harness read: every sign of the last frame about a place.
     static readonly List<Rectangle> Flagged = new();
+    /// Harness read: the signs of the ways on their tiles, and the word at the pointer.
+    static readonly List<Rectangle> WaysSeen = new(); static Rectangle? AtPointer;
     /// Harness read: the signs that found no room.
     static int Bared;
     static readonly List<Rectangle> _cuts = new();         // everything that is written: a mast passes behind it
@@ -326,7 +344,7 @@ public static partial class View3D
         (_wordAt, _wordNow) = (_wordNow, _wordAt); _wordNow.Clear(); (_signAt, _signNow) = (_signNow, _signAt); _signNow.Clear(); _cuts.Clear(); var bare = new List<Asked>();
         _said.Clear(); _loud.Clear(); _bodies.Clear(); _bases.Clear(); _tokens.Clear(); _threaded.Clear(); _placed.Clear();
         if (TopFloor > 0) _said.Add(FloorChip);
-        _said.AddRange(_signs); _signs.Clear();
+        _said.AddRange(_signs); _signs.Clear(); WaysSeen.Clear(); WaysSeen.AddRange(_ways); AtPointer = null;
         _said.AddRange(Hud.Cards);                  // a card is drawn over the board: a word under it is not said
         foreach (var u in AllUnits(g))
         {
@@ -375,7 +393,7 @@ public static partial class View3D
         PlaceWords(g.Fx.Texts, firm);
         foreach (var t in g.Fx.Texts) t.Astray = t.Told == Told.Said && !Reads(FloatBox(t), t);
 
-        Placed.Clear();
+        Placed.Clear(); if (shown.Find(a => a.Rank == Say.Pointer && a.Who == null && a.Point != null && !a.Sign) is { } said) AtPointer = said.At;
         Flagged.Clear(); foreach (var a in shown) if (a.Rank == Say.Flag && !a.Quiet) Flagged.Add(a.At);
         foreach (var a in shown) if (a.Who != null && !a.Quiet) Placed.Add((a.Who, a.At, a.Word ?? a.Rank.ToString(), a.Thread && (a.Stacked || Led(a.Who, a.At))));
         foreach (var t in g.Fx.Texts) if (t.Told == Told.Said && t.Count == 1 && t.Who is { Alive: true }) Placed.Add((t.Who, FloatBox(t), t.Text, t.Astray && Led(t.Who, FloatBox(t))));

@@ -14,6 +14,8 @@ public static partial class Hud
     public static readonly List<(Rectangle r, Run.Choice c)> PromoTabs = new();
     public static readonly List<Rectangle> PromoCards = new();
     public static Rectangle PromoTagBtn, PromoGoBtn, PromoRestBtn;
+    /// A new visit: what was drawn for the one before it, maybe with a bigger squad, takes no click.
+    public static void ForgetPromotions() { PromoChips.Clear(); PromoTabs.Clear(); PromoWhoBtns.Clear(); PromoCards.Clear(); PromoTagBtn = PromoGoBtn = PromoRestBtn = default; }
 
     const int PromoW = 1000, PromoGap = 20, PromoChipH = 50, PromoFile = 118, PromoTabH = 32, PromoFoot = 48;
     const int PromoCardsAt = 88 + PromoChipH + 10 + PromoFile + 10 + PromoTabH, PromoPerkW = (PromoW - 40 - 2 * PromoGap) / 3;

@@ -11,7 +11,11 @@ namespace Sightline;
 /// (X) the mast of a sign runs through no word, a hit chance above all, and a sign stands near its place; (Y) a sign under the pointer
 /// keeps its name in full ink beside its own explanation; (Z) the price of a live wire, and the sign of a way, lie on nobody's plate or
 /// health bar; (a) on the section nobody lies on a hostile, and HEARD and INBOUND on nobody; (b) a long line under a banner stays
-/// between the roster and the section, whole; (c) bleeding on one walk is one number and one line.
+/// between the roster and the section, whole; (c) bleeding on one walk is one number and one line; (d) the word at the pointer lies on no sign
+/// of a way and on no other thing the mission wants; (e) FLOOR n lies on nobody else's foot, and FOLLOWS not on its own; (f) a card about a
+/// hostile leaves the floor switch free, and what the mission wants where it can; (g) the line to THEY WILL SEARCH HERE is no line across the board;
+/// (h) a verb of the moment that cannot be used is still read; (i) at the edge of a roof nobody stands in stripes, and what the shove ends in is
+/// said off everybody's plate; (j) a roster card with somebody behind it is glass, stays where it is, and is solid under the pointer; (k) no arrowhead shines through a banner.
 public static partial class View3D
 {
     static void SignLegs(List<string> fails, List<string> detail)
@@ -109,6 +113,130 @@ public static partial class View3D
                     if (u.Hp != 16) fails.Add($"(c) four steps of bleeding cost {20 - u.Hp}"); bool one = said.Count == 1 && said[0] == "-4 BLEED" && lines == 1; if (one != on) fails.Add($"(c) {(on ? "with" : "without")} the mend: {string.Join(", ", said)} and {lines} lines");
                 }
             }
+            // (d)
+            {
+                var on_ = new Dictionary<bool, int>(); int words = 0; string first = null;
+                foreach (bool on in new[] { true, false })
+                {
+                    SignsStay = on; on_[on] = 0;
+                    foreach (int seed in new[] { 7, 11, 23 }) foreach (int ui in new[] { 1, 3 })
+                    {
+                        Cfg.UiScale = Display.UiScaleLevels[ui]; var g = Board(seed, 6, Objective.Hack, 5, "clean"); var gr = g.Grid; int f = Atlas.Floor(g.Terminal.x); var me = g.Players.First(p => p.Alive); foreach (var o in AllUnits(g)) if (o != me) o.Alive = false;
+                        _focus = Floor = f; FrameOnSquad(gr, g.Players); _focus = Floor = f; var s = g.MainSite.Floors.ElementAt(f); var near = s.Ladders.Select(l => (l.x, l.y)).Append(s.Low).Append(g.Terminal).ToList();
+                        foreach (var t in s.Tiles.Where(t => near.Exists(n => Util.ChebyDist(n.Item1, n.Item2, t.x, t.y) is > 0 and <= 2)))
+                        {
+                            (g.HoverX, g.HoverY, g.HoverValid) = (t.x, t.y, true); g.Selected = me; _focus = Floor = f; WordsDrawn(g); if (AtPointer is not { } r) continue; if (on) words++;
+                            if (WaysSeen.Exists(w => On(w, r)) || On(TileBox(g, g.Terminal.x, g.Terminal.y), r)) { on_[on]++; if (on) first ??= $"board {seed}, text {ui}, {t}"; }
+                        }
+                    }
+                }
+                SignsStay = true; detail.Add($"{words} words at the pointer, {on_[true]} on a sign of a way or the terminal ({on_[false]} without the mend)");
+                if (on_[true] * 50 > words) fails.Add($"(d) the word at the pointer lies on a sign of a way or on the terminal {on_[true]} of {words} times, the first {first}"); if (words < 60 || on_[false] <= on_[true]) fails.Add($"(d) vacuous: {words} words, {on_[false]} without the mend");
+            }
+            // (e)
+            {
+                var feet = new Dictionary<bool, int>(); int tags = 0, led = 0; string first = null;
+                foreach (bool on in new[] { true, false })
+                {
+                    SignsStay = on; feet[on] = 0;
+                    foreach (int seed in new[] { 7, 11, 23 }) foreach (int ui in new[] { 1, 3 }) foreach (int up in new[] { 1, 2 })
+                    {
+                        Cfg.UiScale = Display.UiScaleLevels[ui]; var g = Board(seed, 6, Objective.Rescue, 5, "clean,freed,follow"); var gr = g.Grid; var all = new[] { g.Vip }.Concat(AllUnits(g).Where(u => u != g.Vip && u.Alive)).Take(9).ToList(); foreach (var o in AllUnits(g)) if (!all.Contains(o)) o.Alive = false;
+                        var lo = g.MainSite.Floors.ElementAt(up).Tiles.OrderBy(t => t.x * 3 + t.y).ToList(); var hi = g.MainSite.Floors.ElementAt(up + 1).Tiles;
+                        for (int turn = 0; turn < 16; turn++)
+                        {
+                            var c = lo[(turn * 17 + 9) % lo.Count]; var by = lo.Where(t => t != c).OrderBy(t => Util.TileDist(t.x, t.y, c.x, c.y)).ThenBy(t => t.y * 31 + t.x).ToList(); (all[0].X, all[0].Y) = c;
+                            for (int i = 1; i < all.Count; i++) { var t = by[i - 1]; if (i % 2 == turn % 2 && hi.Where(h => !all.Take(i).Any(o => (o.X, o.Y) == h)).OrderBy(h => Math.Abs(Atlas.X(h.x) - Atlas.X(t.x)) + Math.Abs(h.y - t.y)).FirstOrDefault() is { x: > 0 } h2) t = h2; (all[i].X, all[i].Y) = t; }
+                            foreach (var o in all) o.SyncPos(); g.Selected = all.First(u => u.Team == Team.Player && !u.IsVip); _focus = Floor = up; FrameOnSquad(gr, g.Players); if (turn % 2 == 1) Zoom = 1f; _focus = Floor = up; WordsDrawn(g); var cam = g.Cam3D;
+                            foreach (var (who, at, word, _) in Placed)
+                            {
+                                bool floor = word.StartsWith("FLOOR") || word is "ROOF" or "GROUND", follows = word == "FOLLOWS"; if (!floor && !follows) continue; if (on) { if (floor) tags++; else led++; }
+                                if (floor ? all.Exists(o => o != who && o.Alive && Vision.Shows(o) && On(FootOf(MarkerAt(gr, o, cam)), at)) : On(FootOf(MarkerAt(gr, who, cam)), at)) { feet[on]++; if (on) first ??= $"board {seed}, text {ui}, floor {up}, '{word}' of {who.Name}"; }
+                            }
+                        }
+                    }
+                }
+                SignsStay = true; detail.Add($"{tags} names of floors and {led} FOLLOWS in a crowd, {feet[true]} on a foot ({feet[false]} without the mend)");
+                if (feet[true] > 0) fails.Add($"(e) {feet[true]} names of floors on a neighbour's foot or FOLLOWS on its own, the first {first}"); if (tags < 30 || led < 30 || feet[false] == 0) fails.Add($"(e) vacuous: {tags} tags, {led} FOLLOWS, {feet[false]} without the mend");
+            }
+            // (f)
+            {
+                int cards = 0; var chip = new Dictionary<bool, int>(); var thing = new Dictionary<bool, int>();
+                foreach (bool on in new[] { true, false })
+                {
+                    Hud.CardsMind = on; chip[on] = thing[on] = 0;
+                    foreach (int seed in new[] { 3, 7, 18 }) foreach (float zoom in new[] { 1.4f, 2.2f })
+                    {
+                        Cfg.UiScale = Display.UiScaleLevels[1]; var g = Board(seed, 6, Objective.Steal, 0, "place,clean"); var gr = g.Grid; var e = g.Enemies.First(v => v.Alive); foreach (var v in g.Enemies) if (v != e) v.Alive = false; g.Selected = g.Players.First(p => p.Alive); Zoom = zoom; Observe(g); CheckFloors(g); TopFloor = 1; _chipY = ChipTop;
+                        for (int x = 1; x < gr.W; x += 2) for (int y = 1; y < gr.H; y += 2)
+                        {
+                            if (!gr.IsFloor(x, y)) continue; (e.X, e.Y) = (x, y); e.SyncPos(); var p = MarkerAt(gr, e, g.Cam3D).Plate; if (p.X < 200 || p.X > Cfg.ScreenW - 40 || p.Y < 100 || p.Y > 640) continue; if (on) cards++;
+                            var at = Hud.CardClearOfShot(g, null, e, 300, 150); var card = new Rectangle(at.X, at.Y, 300, 150); if (On(card, FloorChip)) chip[on]++; if (Wanted(g).Any(w => gr.FloorAt(w.x) == Floor && On(card, PlaceBox(g, w.x, w.y)))) thing[on]++;
+                        }
+                    }
+                }
+                Hud.CardsMind = true; detail.Add($"{cards} cards on open boards, {chip[true]} on the floor switch ({chip[false]} without the mend), {thing[true]} on what the mission wants ({thing[false]})");
+                if (chip[true] > 0 || thing[true] * 20 > cards) fails.Add($"(f) of {cards} cards about a hostile {chip[true]} lie on the floor switch and {thing[true]} on what the mission wants"); if (cards < 100 || chip[false] == 0 || thing[false] <= thing[true]) fails.Add($"(f) vacuous: {cards} cards, without the mend {chip[false]} and {thing[false]}");
+            }
+            // (g)
+            {
+                var run = new Dictionary<bool, float>(); int seen = 0;
+                foreach (bool on in new[] { true, false }) foreach (int seed in new[] { 20, 23, 28, 31 })
+                { SearchStubs = on; var g = Board(seed, 3 + seed % 5, Objective.Eliminate, 0, "place,foes,hunt,clean"); SearchRun = 0f; var ink = WordsDrawn(g); if (on && ink.Exists(k => k.T == "THEY WILL SEARCH HERE")) seen++; run[on] = MathF.Max(run.GetValueOrDefault(on), SearchRun); }
+                SearchStubs = true; detail.Add($"{seen} places a pod will search, a line of {run[true]:0} px at most ({run[false]:0} without the mend)"); if (run[true] > 110f || seen < 2) fails.Add($"(g) {seen} places, a line of {run[true]:0} px"); if (run[false] < 150f) fails.Add($"(g) vacuous: {run[false]:0} px without the mend");
+            }
+            // (h)
+            {
+                int read = 0; foreach (int ui in new[] { 1, 3 })
+                {
+                    Cfg.UiScale = Display.UiScaleLevels[ui]; var g = Board(7, 7, Objective.Eliminate, 0, "clean"); var two = g.Players.Where(p => p.Alive).Take(2).ToList(); two[1].Downed = true; two[1].DownedTurns = 3; g.Selected = two[0]; var ink = new List<Ink>();
+                    Cfg.InkProbe = (t, pos, box, size, a) => ink.Add(new Ink { T = t, A = a }); Raylib.BeginDrawing(); try { g.DrawHudLayer(); } finally { Cfg.InkProbe = null; Raylib.EndDrawing(); } if (ink.Exists(k => k.T == "TEND" && k.A > 0.8f)) read++; else fails.Add($"(h) text {ui}: TEND out of reach is {(ink.FindIndex(k => k.T == "TEND") is >= 0 and var i ? $"{ink[i].A:0.00} strong" : "not there")}");
+                }
+                detail.Add($"a verb out of reach read at {read} sizes");
+            }
+            // (i)
+            {
+                var feet = new Dictionary<bool, int>(); int said = 0, over = 0;
+                foreach (bool on in new[] { true, false }) foreach (int seed in new[] { 7, 11, 23 }) foreach (string stage in new[] { "clean,ledge", "clean,ledgeboss" }) foreach (int ui in new[] { 1, 3 })
+                {
+                    EdgeTidy = on; Cfg.UiScale = Display.UiScaleLevels[ui]; var g = Board(seed, Run.MaxMissions, Objective.Decapitate, 5, stage); if (g.Arming == null) continue; var at = g.Enemies.Where(e => e.Alive && g.AtLedge(e.X, e.Y)).ToList(); if (at.Count == 0) continue;
+                    var t = at.OrderBy(e => Util.ChebyDist(e.X, e.Y, g.Selected.X, g.Selected.Y)).First(); _focus = Floor = Atlas.Floor(t.X); (g.HoverX, g.HoverY, g.HoverValid) = (t.X, t.Y, true); (g.TgtX, g.TgtY, g.TgtUnit, g.TgtOk) = (t.X, t.Y, t, true);
+                    StripedFeet = 0; var ink = WordsDrawn(g); feet[on] = feet.GetValueOrDefault(on) + StripedFeet; if (!on || g.Arming.Push(g, g.Selected, t) is var (dx, dy) && (!g.Grid.Push(t.X, t.Y, dx, dy, out int fall) || g.LedgeWord(t, fall) is not { } end || !ink.Exists(k => k.T == end))) continue;
+                    said++; if (Placed.FindIndex(p => p.who == t && ink.Exists(k => k.T == p.word) && p.word == g.LedgeWord(t, fall)) is >= 0 and var i && AllUnits(g).Any(u => u.Alive && Vision.Shows(u) && !u.Downed && On(Face(MarkerAt(g.Grid, u, g.Cam3D)), Placed[i].at))) over++;
+                }
+                EdgeTidy = true; detail.Add($"at the edge of a roof {feet.GetValueOrDefault(true)} in stripes ({feet.GetValueOrDefault(false)} without the mend), the end of a shove said {said} times, {over} on a plate");
+                if (feet.GetValueOrDefault(true) > 0 || over > 0) fails.Add($"(i) {feet.GetValueOrDefault(true)} stand in the stripes of an edge, {over} of {said} ends of a shove lie on a plate"); if (feet.GetValueOrDefault(false) == 0 || said == 0) fails.Add($"(i) vacuous: {feet.GetValueOrDefault(false)} without the mend, {said} shoves");
+            }
+            // (j)
+            {
+                var free = new Vector2(640f, 20f); int behind = 0, solid = 0, glass = 0, moved = 0, under = 0; string first = null;
+                foreach (int ui in new[] { 1, 3 })
+                {
+                    Cfg.UiScale = Display.UiScaleLevels[ui]; var g = Board(7, 7, Objective.Eliminate, 0, "clean"); var gr = g.Grid; var squad = g.Players.Where(p => p.Alive).ToList(); var e = g.Enemies.First(v => v.Alive); foreach (var v in g.Enemies) if (v != e) v.Alive = false; e.Alert = AlertLevel.Alert; var place = new List<Rectangle>();
+                    void Frame(Vector2 m) { Hud.MousePin = m; Raylib.BeginDrawing(); try { g.DrawHudLayer(); } finally { Raylib.EndDrawing(); } }
+                    Frame(free); place.AddRange(Hud.RosterChips.Select(c => c.rect)); Zoom = 2f;
+                    foreach (var who in new[] { squad[0], e }) for (int n = 0; n < 12; n++)
+                    {
+                        var spot = place[n % place.Count]; var cam = MakeCamera(gr, (float)Cfg.ScreenW / Cfg.ScreenH); (who.X, who.Y) = (2, 2 + n % 6); who.SyncPos(); DragPan(gr, new Vector2(20f + n * 9f, spot.Y + 24f) - ChipScreen(gr, who, cam), PixelsPerUnit(cam));
+                        Frame(free); cam = g.Cam3D; for (int i = 0; i < place.Count; i++)
+                        {
+                            bool there = squad.Append(e).Any(u => On(place[i], Face(MarkerAt(gr, u, cam)))), see = Hud.GlassCards.Contains(Hud.RosterChips[i].unit); if (there) behind++; if (there && !see) { solid++; first ??= $"text {ui}, {who.Name}, {n}"; } if (see) glass++; if (!Hud.RosterChips[i].rect.Equals(place[i])) moved++;
+                        }
+                        Frame(new Vector2(60f, 90f)); under += Hud.GlassCards.Count;
+                    }
+                }
+                Hud.MousePin = away; detail.Add($"{behind} roster cards with somebody behind them, {solid} solid, {moved} elsewhere, {under} glass under the pointer"); if (solid > 0 || moved > 0 || under > 0) fails.Add($"(j) of {behind} roster cards with somebody behind them {solid} are solid, the first {first}; {moved} moved, {under} are glass under the pointer"); if (behind < 20 || glass == 2 * 24 * 4) fails.Add($"(j) vacuous: {behind} behind, {glass} glass");
+            }
+            // (k)
+            {
+                var lit = new Dictionary<bool, int>(); int heads = 0;
+                foreach (bool on in new[] { true, false }) foreach (int seed in new[] { 3, 7, 11 }) foreach (float x in new[] { 220f, 420f, 620f, 820f })
+                {
+                    Cfg.UiScale = Display.UiScaleLevels[1]; SignsStay = on; var g = Board(seed, 5, Objective.Steal, 0, "clean"); Zoom = 2.6f; WordsDrawn(g); if (on) heads += Heads.Count; var was = Heads.ToList();
+                    foreach (var h in was) { Hud.Cards.Clear(); var banner = new Rectangle(h.X - 200f, h.Y - 30f, 400f, 60f); Hud.Cards.Add(banner); WordsDrawn(g); lit[on] = lit.GetValueOrDefault(on) + Heads.Count(k => Raylib.CheckCollisionPointRec(k, banner)); } Hud.Cards.Clear();
+                }
+                SignsStay = true; detail.Add($"{heads} arrows at the edge, {lit.GetValueOrDefault(true)} through a banner ({lit.GetValueOrDefault(false)} without the mend)"); if (lit.GetValueOrDefault(true) > 0) fails.Add($"(k) {lit[true]} arrowheads shine through a banner"); if (heads < 10 || lit.GetValueOrDefault(false) == 0) fails.Add($"(k) vacuous: {heads} arrows, {lit.GetValueOrDefault(false)} without the mend");
+            }
             // (Y)
             {
                 int pointed = 0, faint = 0; float ui = Cfg.UiScale = Display.UiScaleLevels[1];
@@ -123,7 +251,7 @@ public static partial class View3D
         }
         finally
         {
-            SignsStay = EdgeTidy = PipsApart = Hud.BannerWraps = Game.OneDrip = true; Storeys.Tower = tower0; Storeys.Act2 = act0; Cfg.UiScale = ui0; Game.BoardCurve = false; Hud.MousePin = away; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(panels); ForgetFloors();
+            SignsStay = EdgeTidy = PipsApart = Hud.BannerWraps = Game.OneDrip = Hud.CardsMind = SearchStubs = true; Hud.ForgetLog(); ResetCamera(); Storeys.Tower = tower0; Storeys.Act2 = act0; Cfg.UiScale = ui0; Game.BoardCurve = false; Hud.MousePin = away; Hud.Cards.Clear(); Hud.Panels.Clear(); Hud.Panels.AddRange(panels); ForgetFloors();
         }
     }
 }

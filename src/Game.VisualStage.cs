@@ -54,6 +54,8 @@ public partial class Game
     ///   cannot cannotset   from frame 720: WHOLE SQUAD pointed somewhere, one soldier ringed by fire and one bleeding; cannotset: and ordered there
     ///   usedup     a sharpshooter's bar with everything spent       drillend   the TRAINING OP won with one soldier dead
     ///   homeward cleared   a STEAL with the drive in hand and everybody shot: the one who comes after it lands; cleared: and is shot (from frame 720)
+    ///   look<n>    a tower, from frame 720: the one nearest to the bar is picked, and the player looks at that floor by the switch
+    ///   fallen     after told: a full squad, and eight who fell on this run
     public void DebugStage(string spec)
     {
         foreach (var s in spec.Split(',', StringSplitOptions.RemoveEmptyEntries)) StageOne(s.Trim());
@@ -446,6 +448,16 @@ public partial class Game
             case "matekill": _stageHover.Hp = 4; break;      // after mates: a shot that can kill, so the card says what it costs
             case "fragpays":   // after mates: the same with a frag in hand that can kill
                 _stageHover.Hp = 4; squad[0].Grenades = 1; BriefLines = null; _stageTile = (_stageHover.X, _stageHover.Y); _stageArm = squad[0]; _stageVerb = "grenade"; break;
+            case "lance":     // a PIERCE in hand, the pointer on the second of three on its line, each behind one wall more; nobody sees the third
+            {
+                var u = squad[0]; u.Cls = "SHARPSHOOTER"; u.Weapon = Weapon.Make(WeaponKind.Sniper); u.Ammo = 3; u.Ups.Add(UpId.Pierce); u.ResetVerbs(); BriefLines = null; SquadConcealed = false; int x0 = Grid.W / 2 - 6, y0 = Grid.H / 2;
+                for (int x = x0 - 2; x <= x0 + 13; x++) for (int y = y0 - 4; y <= y0 + 4; y++) { Grid.Tiles[x, y] = TileType.Floor; Grid.Height[x, y] = 0; Grid.Barrel[x, y] = false; Grid.EdgeV[x, y] = Grid.EdgeH[x, y] = EdgeKind.None; }
+                for (int y = y0 - 2; y <= y0 + 2; y++) Grid.SetEdgeV(x0 + 4, y, EdgeKind.High);
+                for (int y = 0; y < Grid.H; y++) { Grid.Tiles[x0 + 8, y] = Grid.Tiles[x0 + 9, y] = TileType.Floor; Grid.SetEdgeV(x0 + 9, y, EdgeKind.High); }
+                StagePut(u, x0, y0); int n = 0; foreach (var m in squad.Skip(1).Take(3)) StagePut(m, x0 + 1 + 3 * n, y0 + (n++ % 2 == 0 ? -3 : 3));
+                var foes = Enemies.Where(e => e.Alive).Take(3).ToList(); foreach (var e in Enemies) if (!foes.Contains(e)) e.Alive = false; n = 0; foreach (var e in foes) { StagePut(e, x0 + new[] { 2, 6, 11 }[n++], y0); e.Alert = AlertLevel.Alert; }
+                View3D.Observe(this); foreach (var e in foes.Take(2)) e.Scanned = 2; RefreshContacts(); (_stageArm, _stageVerb, _stageHover) = (u, "pierce", foes[1]); break;
+            }
             case "stays": case "goes":     // one was left out of WHOLE SQUAD, seen before and after it is picked again
                 BriefLines = null; _stay.Add(squad[1]); _stageLate = () => { if (s == "goes") PickSquad(); }; break;
             case "rest":       // the real call: one pod knows the squad, another sleeps, and few stand
@@ -552,6 +564,8 @@ public partial class Game
                 foreach (var t in StageNear((e.X, e.Y), 1, 9, map).Where(t => !Grid.IsBarrel(t.x, t.y)).Take(1)) Grid.Barrel[t.x, t.y] = true;
                 squad[0].Grenades = 1; BriefLines = null; _stageTile = (e.X, e.Y); _stageArm = squad[0]; _stageVerb = "grenade"; break;
             }
+            case "fragwall":   // after foes and cook: low and high cover round the hostile, to see which of it the frag breaks
+                if (_stageTile is { } hub) { int n = 0; foreach (var t in StageNear(hub, 1, 9, map).Concat(StageNear(hub, 2, 9, map)).Where(t => UnitAt(t.x, t.y) == null && !Grid.IsBarrel(t.x, t.y)).Take(5)) { bool high = n++ % 2 == 1; Grid.Tiles[t.x, t.y] = high ? TileType.HighCover : TileType.LowCover; Grid.SetCoverHp(t.x, t.y); } } break;
             case "lastone":    // after foes: one hostile left with a wound to die of, one of the squad at half HP, a corpsman beside them
                 foreach (var e in Enemies.Where(e => e.Alive).OrderByDescending(e => Vision.Shows(e) && CanTarget(squad[0], e)).Skip(1).ToList()) { e.Alive = false; e.Hp = 0; }
                 squad[1].Hp = squad[1].MaxHp / 2; squad[2].Cls = "CORPSMAN"; squad[2].Rank = 3; foreach (var e in Enemies.Where(e => e.Alive)) { e.Hp = 2; e.HvtGuarded = false; var n = StageNear((squad[0].X, squad[0].Y), 4, 1, map)[0]; StagePut(e, n.x, n.y); } View3D.Observe(this); BriefLines = null; break;
@@ -563,6 +577,11 @@ public partial class Game
             { DebugShop(); var q = _run.Squad; foreach (var u in q) u.Benched = false; q[1].Benched = q[2].Benched = true; q[2].Wound = 2; _run.Report.RemoveAll(l => l.Contains(" rests ") || l.Contains(" takes ")); _run.Report.Add($"{q[1].Name} rests next mission -- swap in the barracks"); _run.Report.Add($"{q[2].Name} rests next mission (wounded) -- swap in the barracks"); _run.Report.Add($"{q[3].Name} takes a place in the squad"); _reportOpen = true; Phase = Phase.Barracks; break; }
             case "ghost": Secondary = SecondaryKind.Ghost; SecondaryFailed = false; break;
             case "nobanner": BannerTimer = 0f; BriefLines = null; break;
+            case ['l', 'o', 'o', 'k', >= '0' and <= '9']: { int to = s[^1] - '0'; _stageLate = () => { View3D.CheckFloors(this); SelectUnit(StageSquad.MaxBy(u => View3D.MarkerAt(Grid, u, Cam3D).Plate.Y)); View3D.CheckFloors(this); ChangeFloor(to - View3D.Floor); }; break; }
+            case "fallen":
+                while (_run.Squad.Count < Run.RosterMax) _run.Squad.Add(Mission.MakeRecruit(_run.TakenCallsigns()));
+                for (int i = 0; i < 8; i++) _run.Memorial.Add(new FallenRec { Name = new[] { "ROOK", "SABLE", "WREN", "HOLT", "EMBER", "TALON", "IVY", "MARSH" }[i], Cls = i % 2 == 0 ? "GUNNER" : "RANGER", Rank = "CORPORAL", Kills = i, Mission = 1 + i / 4 });
+                _run.EventAt = _run.NextNodes()[0].Id; break;
             case ['f', 'l', 'o', 'o', 'r', _]: View3D.FloorPin = s[^1] - '0'; break;
             case ['p', 'e', 'e', 'k', _]:
             {

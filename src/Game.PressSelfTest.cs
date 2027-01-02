@@ -256,6 +256,38 @@ public partial class Game
                 Must(g._run.MapPos != pos || g._run.EventAt != at || g.Phase != Phase.Barracks, "map: Enter on the one that is chosen does nothing"); _asked = null; Hud.NodeBtns.Clear();
             }
 
+            // ── the shop's KEEP n INTEL? waits for the second Enter however slow it is, and anything else takes it back ──
+            {
+                g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._run.PendingPerks.Clear(); g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._reportOpen = false; g._shopDone = false; g._run.Intel = 200; _asked = null; clock += 5; Frame(); Frame();
+                Key(KeyboardKey.Enter); Must(!g._shopDone && Asks("shop"), "shop: Enter does not ask"); for (int k = 0; k < 40; k++) Key(KeyboardKey.LeftShift, 0.5); Must(Asks("shop") && !g._shopDone, "shop: the question is forgotten after twenty seconds"); Key(KeyboardKey.Enter); Must(g._shopDone, "shop: a slow second Enter asks again");
+                g._shopDone = false; _asked = null; Key(KeyboardKey.Enter, 1); Tap(new Vector2(3, 3)); Must(!Asks("shop") && !g._shopDone, "shop: the question outlives a click on something else"); Key(KeyboardKey.Enter); Must(!g._shopDone, "shop: Enter after it leaves at once");
+            }
+            // ── with the squad picked a click beside the board says so; on a panel it is no order and no news ──
+            Cfg.SetBoard(40, 24, Cfg.HomeTile); g = new Game { NoPersist = true }; g.StartMission(3); g.BriefLines = null; g.CalloutText = null; g.BannerTimer = 0; Frame(); Quiet(); View3D.Zoom = 0.6f; View3D.Pan = new Vector2(20, 12); View3D.ClampPan(g.Grid); Frame();
+            {
+                var off = Enumerable.Range(0, 40 * 25).Select(i => new Vector2(20 + i % 40 * 31, 20 + i / 40 * 31)).FirstOrDefault(p => { Frame(at: p); return !g.HoverValid && !Hud.Panels.Any(r => Raylib.CheckCollisionPointRec(p, r)) && View3D.PointerAt(p) == null && g.FlagPointed(p) == null && !Raylib.CheckCollisionPointRec(p, Hud.EndTurnRect) && !Raylib.CheckCollisionPointRec(p, Hud.ObjectiveRect) && !Raylib.CheckCollisionPointRec(p, Hud.SquadChip) && !Hud.RosterChips.Any(c => Raylib.CheckCollisionPointRec(p, c.rect)) && View3D.SectionAt(p) < 0 && !Hud.ActionButtons.Any(b => Raylib.CheckCollisionPointRec(Surface.PointerIn(Surface.Slot.ActionBar, p), b.Rect)); });
+                Must(off != default, "march: no place beside the board to click on"); foreach (var e in g.Enemies) e.Alert = AlertLevel.Unaware; g._marchNote = null; if (!g.SquadPicked) Frame(KeyboardKey.I); Must(g.SquadPicked, $"march: [I] does not pick the squad: '{g._marchNote}'");
+                Frame(at: off, click: MouseButton.Left); Must(g._marchNote?.Contains("OFF THE BOARD") == true && g.SquadPicked && g._orders.Count == 0, $"march: a click beside the board says '{g._marchNote}', picked {g.SquadPicked}"); g._marchNote = null; g.SquadPicked = false;
+                Frame(at: off, click: MouseButton.Left); Must(g._marchNote == null, "march: with nobody picked a click beside the board talks");
+            }
+            // ── a frag: what it says it breaks is what it breaks; and who dies of it out of sight is a line in the log, whoever is only hurt is not ──
+            {
+                bool eyes = Vision.Enabled; Vision.Enabled = true; u = g.Players[0]; Vision.Refresh(g.Grid, g.Players); int x0 = 0, y0 = 0; bool DarkFloor(int i, int j) => g.Grid.IsFloor(i, j) && g.Grid.HeightAt(i, j) == 0 && g.UnitAt(i, j) == null && Vision.At(i, j) != Vision.Visible && !g.Grid.IsBarrel(i, j);
+                for (int x = g.Grid.W - 3; x > 3 && x0 == 0; x--) for (int y = 2; y < g.Grid.H - 2; y++) if (Enumerable.Range(x - 1, 3).All(i => Enumerable.Range(y - 1, 3).All(j => DarkFloor(i, j)))) { (x0, y0) = (x, y); break; }
+                Must(x0 > 0, "frag: no dark ground"); void Lay(int i, int j, TileType t) { g.Grid.Tiles[i, j] = t; g.Grid.SetCoverHp(i, j); }
+                Lay(x0 - 1, y0 - 1, TileType.HighCover); Lay(x0, y0 - 1, TileType.LowCover); Lay(x0 + 1, y0 - 1, TileType.HighCover); Must(g.FragBreaks(x0, y0).Count == 0, "frag: it tells of cover nobody has scanned");
+                for (int i = x0 - 1; i <= x0 + 1; i++) for (int j = y0 - 1; j <= y0 + 1; j++) Vision.Tile[i, j] = Vision.Remembered;
+                var say = g.FragBreaks(x0, y0); Must(say.Count == 3 && say.Count(t => t.low) == 2 && say.Contains((x0, y0 - 1, false)), $"frag: of two HIGH and one LOW it says {string.Join(" ", say)}"); (g.TgtOk, g.TgtX, g.TgtY) = (true, x0, y0); Must(g.FragHint().Contains("COVER: 1 gone, 2 down to LOW"), $"frag: the hint says '{g.FragHint()}'"); g.TgtOk = false;
+                foreach (bool dies in new[] { false, true })
+                {
+                    var e = g.Enemies.First(q => q.Alive && !q.IsBoss); (e.X, e.Y, e.Hp, e.MaxHp) = (x0, y0, dies ? 1 : 60, 60); e.SyncPos(); Must(!Vision.Shows(e), "frag: the hostile was to stand out of sight"); int lines = Stats.CombatLog.Count;
+                    g.Enqueue(new GrenadeAnim(u, x0, y0), Team.Player); Quiet(); var told = Stats.CombatLog.Skip(lines).Where(l => l.Text.Contains("FRAG")).Select(l => l.Text).ToList();
+                    Must(e.Alive != dies && (dies ? told.Count == 1 && told[0].Contains("OUT OF SIGHT") && !told[0].Contains(e.Name) : told.Count == 0), $"frag: out of sight, {(dies ? "dead" : "hurt")}, and the log says '{string.Join(" | ", told)}'");
+                    if (!dies) foreach (var (bx, by, low) in say) Must(g.Grid.Tiles[bx, by] == (low ? TileType.LowCover : TileType.Floor), $"frag: it said {(low ? "LOW" : "gone")} of {bx},{by} and it is {g.Grid.Tiles[bx, by]}");
+                }
+                Vision.Enabled = eyes;
+            }
+
             // ── the barracks: training is bought without a question that the next screen asks again, and the whole debrief can be read once more ──
             Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._run.PendingPerks.Clear(); g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._reportOpen = false;
             Hud.DebriefBtn = new Rectangle(200, 480, 200, 22); Frame(at: new Vector2(210, 490)); Must(!g.ReportOpen, "the debrief opens by itself"); Frame(at: new Vector2(210, 490), click: MouseButton.Left); Must(g.ReportOpen && g.Phase == Phase.Barracks, "a click on DEBRIEF does not show all of it");

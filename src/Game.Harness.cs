@@ -11336,10 +11336,11 @@ public partial class Game
     /// Terrain.Fords are counted beside it: a count of none would make the leg empty.
     public static string FordSelfTest()
     {
-        var fails = new List<string>(); string biome = Environment.GetEnvironmentVariable("SIGHTLINE_FORCEBIOME"); bool was = Terrain.Fords, curve = BoardCurve; var (w0, h0, t0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile); int boards = 0, shut = 0, opened = 0, most = 0, left = 0;
+        var fails = new List<string>(); string biome = Environment.GetEnvironmentVariable("SIGHTLINE_FORCEBIOME"); bool was = Terrain.Fords, curve = BoardCurve, land0 = OpenLandings; var (w0, h0, t0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile); int boards = 0, shut = 0, opened = 0, most = 0, left = 0;
         try
         {
             Environment.SetEnvironmentVariable("SIGHTLINE_FORCEBIOME", Terrain.BiomeMagma.ToString());
+            OpenLandings = false;       // it takes cover out after the fords were chosen (Game.Landing.cs): a board that was shut would count as one that never was
             foreach (bool big in new[] { false, true }) foreach (var o in new[] { Objective.Eliminate, Objective.Hack, Objective.Steal, Objective.Rescue }) foreach (int m in new[] { 1, 4, 8 }) for (int sd = 0; sd < 8; sd++)
             {
                 (int vents, int cut) Build(bool fords)
@@ -11353,7 +11354,7 @@ public partial class Game
                 if (on.cut > 0) fails.Add($"{(big ? "big" : "18x11")} {o} m{m} s{sd}: {on.cut} places only over a vent"); if (off.cut == 0 && gone != 0) fails.Add($"{o} m{m} s{sd}: {gone} vents went out for nothing");
             }
         }
-        finally { Environment.SetEnvironmentVariable("SIGHTLINE_FORCEBIOME", biome); Terrain.Fords = was; BoardCurve = curve; Cfg.SetBoard(w0, h0, t0); }
+        finally { Environment.SetEnvironmentVariable("SIGHTLINE_FORCEBIOME", biome); Terrain.Fords = was; OpenLandings = land0; BoardCurve = curve; Cfg.SetBoard(w0, h0, t0); }
         if (shut == 0) fails.Add("no board was shut without the fords: the leg tests nothing"); if (left * 10 < boards * 8) fails.Add($"only {left} of {boards} boards still have a fissure");
         return $"fords: {boards} MAGMA boards, {shut} of them shut by a fissure, {opened} vents out, at most {most} on one; {string.Join("; ", fails.Take(6))}" + (fails.Count == 0 ? "ok" : "");
     }

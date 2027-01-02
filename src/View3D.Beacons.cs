@@ -170,7 +170,7 @@ public static partial class View3D
 
     static void DrawBeacons(Game g, Camera3D cam)
     {
-        _pointers.Clear(); _flags.Clear(); _held.Clear(); Masts.Clear();
+        _pointers.Clear(); Heads.Clear(); _flags.Clear(); _held.Clear(); Masts.Clear(); _places.Clear();
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
         var view = BoardView;
         foreach (var u in AllUnits(g)) if (u.Alive && Vision.Shows(u)) { var b = MarkerAt(g.Grid, u, cam); _held.Add(FootOf(b)); if (!u.Downed) _held.Add(Face(b)); }
@@ -197,6 +197,7 @@ public static partial class View3D
             bool scanned = Vision.At(tx, ty) != Vision.Unseen;
             float top = p.Y - px * (b.Minor ? 0.85f : 1.35f) - 10f;
             if (g.SeenUnitAt(tx, ty) != null) top -= 34f + px * 0.3f;              // over the head of whoever stands there
+            if (!Atlas.Tall || Atlas.Floor(tx) == Floor) _places.Add((TileBox(g, tx, ty), (tx, ty))); _places.Add((new Rectangle(p.X - 5f, top, 10f, MathF.Max(0f, p.Y - top)), (tx, ty)));
             void Mast(float to)
             {
                 if (Atlas.Tall && Atlas.Floor(tx) != Floor)             // over or under this floor: no ring, it would lie on the wrong one
@@ -289,12 +290,17 @@ public static partial class View3D
         } });
     }
 
+    /// The things the mission wants, where they stand on the floor in view, and their masts: the word at the pointer keeps off those it is not about.
+    static readonly List<(Rectangle r, (int, int) at)> _places = new();
+
     /// What stands on the picture, and the arrows drawn so far: an arrow keeps off both.
     static readonly List<Rectangle> _held = new();
     static Rectangle FootOf(MarkerBox b) => new(b.Ground.X - b.Px * 0.36f, b.Ground.Y - b.Px * 0.20f, b.Px * 0.72f, b.Px * 0.40f);
     /// Where the words of an arrow go: inward of it.
     static Rectangle PlateOf(Vector2 at, Vector2 dir, Vector2 words)
     { var o = at - dir * (18f + MathF.Abs(dir.X) * words.X * 0.5f + MathF.Abs(dir.Y) * words.Y * 0.5f); return new(o.X - words.X * 0.5f - 6f, o.Y - words.Y * 0.5f - 2f, words.X + 12f, words.Y + 4f); }
+
+    static readonly List<Vector2> Heads = new();        // harness read: the arrowheads that were drawn
 
     /// An arrowhead on the edge of the view, toward a point outside it. Where it or its words would lie on somebody it goes along the edge, and still points there.
     static void Arrow(Vector2 to, Rectangle v, Color ink, float size, Vector2 words, out Vector2 at, out Vector2 dir)
@@ -319,14 +325,14 @@ public static partial class View3D
         Vector2 o = dir, s = new(-o.Y, o.X), a = at;
         void Tri(float r, Color col)
         { Vector2 x = a + o * r * 1.25f, y = a - o * r * 0.75f + s * r * 0.8f, z = a - o * r * 0.75f - s * r * 0.8f; Raylib.DrawTriangle(x, z, y, col); Raylib.DrawTriangle(x, y, z, col); }
-        Tri(size + 4f, Fade(Pal.Bg, 0.85f)); Tri(size, ink);
+        Heads.Add(at); Tri(size + 4f, Fade(Pal.Bg, 0.85f)); Tri(size, ink);
     }
 
     static void EdgeArrow(Game g, Beacon b, Vector2 p, Rectangle view)
     {
         var from = g.Selected ?? g.Players.Find(u => u.Alive);
         int far = from == null ? 0 : (int)MathF.Round(Util.TileDist(from.X, from.Y, b.X, b.Y));
-        string note = far == 0 ? from != null && b.Label != from.Name ? $"AT {from.Name}" : "OFF VIEW" : $"{far} TILES" + (Atlas.Floor(b.X) > 0 && b.Label != from.Name ? "  " + FloorName(Atlas.Floor(b.X)) : "");
+        string note = far == 0 ? from != null && b.Label != from.Name ? $"AT {from.Name}" : Atlas.Tall && Atlas.Floor(b.X) != Floor ? FloorName(Atlas.Floor(b.X)) : "OFF VIEW" : $"{far} TILE{(far == 1 ? "" : "S")}" + (Atlas.Floor(b.X) > 0 && b.Label != from.Name ? "  " + FloorName(Atlas.Floor(b.X)) : "");
         var m = Cfg.Measure(b.Label, 13, 1f); var n = Cfg.Measure(note, 12, 1f);
         var words = new Vector2(MathF.Max(m.X, n.X), m.Y + n.Y);
         Arrow(p, view, b.Ink, b.Minor ? 8f : 11f, words, out var at, out var dir); _pointers.Add((Head(at, b.Minor ? 8f : 11f), b.X, b.Y)); var o = PlateOf(at, dir, words);

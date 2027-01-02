@@ -457,10 +457,11 @@ public class ShotAnim : Anim
         A.Recoil = -dir * (A.Weapon.Kind == WeaponKind.Shotgun ? 9f : 6f); // kick back
         A.RecoilAnim = A.Weapon.Kind == WeaponKind.Shotgun ? 1f : 0.8f;    // fire-recoil POSE: body rocks back along -Facing (Renderer); decays in Game.Update
 
+        if (!Res.Hit) g.RxTook(this);
         if (Res.Hit)
         {
             _impact = D.Pos;
-            Res.Damage = g.WardHolds(D, Res.Damage); D.Hp -= Res.Damage; g.KtTook(A, D, Res.Damage, this); bool shut = Res.Damage == 0 && g.Warded(D);      // it says WARDED itself
+            Res.Damage = g.WardHolds(D, Res.Damage); D.Hp -= Res.Damage; g.KtTook(A, D, Res.Damage, this); g.RxTook(this); bool shut = Res.Damage == 0 && g.Warded(D);      // it says WARDED itself
             g.XpTouch(A, D);
 
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).
@@ -773,6 +774,7 @@ public class GrenadeAnim : Anim
         g.Fx.DirSparks(_to, new Vector2(1f, -0.3f), Pal.RGBA(150, 120, 84), 14, 240f, MathF.PI, 3.5f);
         g.Fx.PlaceFx--;
 
+        var dark = Thrower.Team == Team.Player && Game.FogKillSays ? g.Enemies.FindAll(e => e.Alive && !Vision.Shows(e)) : null;
         // chew up cover in the blast: a frag cracks high->low and clears low cover (3.6)
         for (int x = Tx - Radius; x <= Tx + Radius; x++)
             for (int y = Ty - Radius; y <= Ty + Radius; y++)
@@ -843,6 +845,7 @@ public class GrenadeAnim : Anim
             g.SetBarrelCredit(Thrower);
             foreach (var (x, y) in barrels) g.DetonateBarrel(x, y);
         }
+        if (dark != null) g.DiedInTheDark(Thrower, dark.FindAll(e => !e.Alive), Tx, Ty);
     }
 
     public override void Draw(Game g)

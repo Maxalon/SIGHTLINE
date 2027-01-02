@@ -1,0 +1,384 @@
+diff --git b/src/Game.ClassVerbs.cs a/src/Game.ClassVerbs.cs
+index d55a5cf4..cfcb5d4c 100644
+--- b/src/Game.ClassVerbs.cs
++++ a/src/Game.ClassVerbs.cs
+@@ -98,9 +98,9 @@ public partial class Game
+             Can = (g, u) => g.VerbReady(u, UpId.Pierce) && u.Ammo > 0 && !g.AttackSpent(u),
+             Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.PierceOk(u, e),
+             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssuePierce(u, e); },
+-            Through = (g, u) => g.LineEnd(u, g.TgtX, g.TgtY),
+-            Marks = (g, u, x, y) => g.OnLine(u, x, y).Where(Vision.Shows).Select(e => { var o = g.PierceOdds(u, e); return (e, $"{o.HitChance}%, {Against(o.DmgMinEff, o.DmgMaxEff, e, kept: g.KeptInSight(e))}"); }),
+-            Hint = (g, u) => "PIERCE: click a foe. The round goes through everything on the line. Cover does not count.",
++            Through = (g, u) => g.LineEnd(u, g.TgtX, g.TgtY), Stops = (g, u) => g.WallEnd(u, g.TgtX, g.TgtY) is { } w && w <= g.HillEnd(u, g.TgtX, g.TgtY),
++            Marks = (g, u, x, y) => g.OnLine(u, x, y).Where(Vision.Shows).Select(e => { var o = g.PierceOdds(u, e); return (e, $"{o.HitChance}%, {Against(o.DmgMinEff, o.DmgMaxEff, e, kept: g.KeptInSight(e))}"); }).Concat(g.PastTheWall(u, x, y).Select(e => (e, "SECOND WALL: MISSED"))),
++            Hint = (g, u) => WallStop > 0 ? "PIERCE: click a foe. It hits everybody on the line, cover or not, through one wall." : "PIERCE: click a foe. The round goes through everything on the line. Cover does not count.",
+         },
+         new()
+         {
+@@ -174,7 +174,7 @@ public partial class Game
+             Ok = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e && g.CertainOk(u, e),
+             Do = (g, u, x, y) => { if (g.SeenUnitAt(x, y) is { } e) g.IssueCertain(u, e); },
+             Marks = (g, u, x, y) => g.SeenUnitAt(x, y) is { } e ? new[] { (e, g.CertainDamage(u, e) is var d && g.Takes(e, d) is var t && t >= e.Hp ? Against(d, d, e) : Against(t, t, e) + (t < d ? ", THEN IT HOLDS" : "")) } : Array.Empty<(Unit, string)>(),
+-            Hint = (g, u) => "CERTAIN SHOT: click any foe you can see. It hits and it crits. Ends the turn.",
++            Hint = (g, u) => WallStop > 0 ? "CERTAIN SHOT: click a foe in view, past one wall at most. Hits and crits. Ends the turn." : "CERTAIN SHOT: click any foe you can see. It hits and it crits. Ends the turn.",
+         },
+         new()
+         {
+@@ -376,7 +376,7 @@ public partial class Game
+ 
+     // ══════════════════ SHARPSHOOTER ══════════════════
+     bool PierceOk(Unit u, Unit e) => VerbReady(u, UpId.Pierce) && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e)
+-        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && (!Grid.Levels || OnLine(u, e.X, e.Y).Contains(e));
++        && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange && GoesThroughTo(u, e) && (!Grid.Levels || OnLine(u, e.X, e.Y).Contains(e));
+     bool Hostile(Unit e) => e.Alive && e.Team == Team.Enemy && !(e == Vip && CaptiveLocked);
+ 
+     /// The level the round is at after `r` tiles: down or up to its target, then on at that level.
+@@ -388,8 +388,9 @@ public partial class Game
+     bool HillStops(Unit u, int tx, int ty, int x, int y, float r)
+         => Grid.Levels && Vision.At(x, y) != Vision.Unseen && Grid.HeightAt(x, y) > LineLevel(u, tx, ty, r) + 1f;
+ 
+-    /// How far the line from `u` through (tx,ty) runs before a hill, the board's rim or the weapon's range ends it.
+-    float LineEnd(Unit u, int tx, int ty)
++    /// How far the line from `u` through (tx,ty) runs before a wall too many, a hill, the board's rim or the weapon's range ends it.
++    float LineEnd(Unit u, int tx, int ty) => MathF.Min(VerbReach > 0f ? VerbReach : float.MaxValue, MathF.Min(HillEnd(u, tx, ty), WallEnd(u, tx, ty) ?? float.MaxValue));
++    float HillEnd(Unit u, int tx, int ty)
+     {
+         var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, tx), ty - u.Y) + new Vector2(0.0001f, 0)); float r = 0;
+         for (; r < u.Weapon.MaxRange; r += 0.5f)
+@@ -401,14 +402,16 @@ public partial class Game
+     }
+ 
+     /// Hostiles within half a tile of that line, nearest first. Walls do not stop the round, the floor of a storey does.
+-    List<Unit> OnLine(Unit u, int tx, int ty)
++    List<Unit> OnLine(Unit u, int tx, int ty) => InLine(u, tx, ty).Where(e => GoesThroughTo(u, e)).ToList();
++    /// The same as if no wall stopped it.
++    IEnumerable<Unit> InLine(Unit u, int tx, int ty)
+     {
+         var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, tx), ty - u.Y) + new Vector2(0.0001f, 0));
+         float Along(Unit e) => (e.WX - u.WX) * d.X + (e.Y - u.Y) * d.Y;
+-        float end = Grid.Levels ? LineEnd(u, tx, ty) + 0.5f : 0;
++        float end = Grid.Levels ? HillEnd(u, tx, ty) + 0.5f : 0;
+         bool AtLevel(Unit e) => !Grid.Levels || Along(e) <= end && (Grid.FloorAt(e.X) == Grid.FloorAt(u.X) || Grid.CanSee(u.X, u.Y, e.X, e.Y)) && MathF.Abs(Grid.LevelAt(e.X, e.Y) - LineLevel(u, tx, ty, Along(e))) <= 1f;
+         return Enemies.Where(e => Hostile(e) && !Warded(e) && Along(e) > 0.5f && Util.TileDist(u.X, u.Y, e.X, e.Y) <= u.Weapon.MaxRange
+-            && MathF.Abs((e.WX - u.WX) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f && AtLevel(e)).OrderBy(Along).ToList();
++            && MathF.Abs((e.WX - u.WX) * d.Y - (e.Y - u.Y) * d.X) <= 0.5f && AtLevel(e)).OrderBy(Along);
+     }
+ 
+     ShotOdds PierceOdds(Unit u, Unit e) { u.Piercing = true; try { return RushedOdds(u, Combat.ComputeOdds(Grid, u, e)); } finally { u.Piercing = false; } }
+@@ -666,7 +669,7 @@ public partial class Game
+         CloseFire(u, new[] { e });
+     }
+ 
+-    bool CertainOk(Unit u, Unit e) => VerbReady(u, UpId.CertainShot) && u.ActionsLeft >= 2 && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e);
++    bool CertainOk(Unit u, Unit e) => VerbReady(u, UpId.CertainShot) && u.ActionsLeft >= 2 && u.Ammo > 0 && !AttackSpent(u) && Hostile(e) && !Warded(e) && GoesThroughTo(u, e);
+ 
+     /// The number on the board is the number it does: the weapon's best hit, as a crit, less armour.
+     int CertainDamage(Unit u, Unit e, bool real = false)
+diff --git b/src/Game.Reach.cs a/src/Game.Reach.cs
+index 46187ed0..b27d6b3a 100644
+--- b/src/Game.Reach.cs
++++ a/src/Game.Reach.cs
+@@ -5,10 +5,12 @@ using System.Numerics;
+ 
+ namespace Sightline;
+ 
+-// WHAT A PIERCE'S LINE MAY HIT THAT NOBODY SEES, and the counts of src/Game.ReachTelemetry.cs.
+-// That the second wall stops a PIERCE and a CERTAIN SHOT was measured and did not ship: docs/measurements/reach92/.
++// HOW FAR A ROUND GOES THROUGH. PIERCE and CERTAIN SHOT go through one wall, the second stops them.
+ public partial class Game
+ {
++    /// The wall that stops a PIERCE or a CERTAIN SHOT: the second. SIGHTLINE_WALLSTOP=0: none does.
++    public static int WallStop = 2;
++
+     /// On the squad's picture at this moment, scan layer or not: the rule behind Vision.Shows, without waiting for the picture to be drawn.
+     bool SeesNow(Unit e) => e.Scanned > 0 || _bumped.Contains(e) || SquadSeesTile(e.X, e.Y);
+ 
+@@ -44,14 +46,26 @@ public partial class Game
+         return l;
+     }
+     int WallsTo(Unit u, Unit e) => Grid.CanSee(u.X, u.Y, e.X, e.Y) ? 0 : WallsAt(u, e.X, e.Y, Util.TileDist(u.X, u.Y, e.X, e.Y) + 0.5f).Count;
++    /// Where the wall that stops it stands on the line, in tiles; null when none does. Never short of a target in plain sight.
++    float? WallEnd(Unit u, int tx, int ty)
++    {
++        if (WallStop <= 0) return null;
++        float to = Util.TileDist(u.X, u.Y, tx, ty); var l = WallsAt(u, tx, ty, u.Weapon.MaxRange); if (Grid.CanSee(u.X, u.Y, tx, ty)) l.RemoveAll(r => r <= to);
++        return l.Count >= WallStop ? l[WallStop - 1] : null;
++    }
++    /// SIGHTLINE_VERBREACH=n: and neither reaches further than that many tiles. 0: as far as the rifle.
++    public static float VerbReach = 0f;
++    bool GoesThroughTo(Unit u, Unit e) => (VerbReach <= 0f || Util.TileDist(u.X, u.Y, e.X, e.Y) <= VerbReach) && (WallStop <= 0 || WallsTo(u, e) < WallStop);
++    /// Hostiles in sight who stand on a PIERCE's line and behind the wall that stops it.
++    IEnumerable<Unit> PastTheWall(Unit u, int tx, int ty) => InLine(u, tx, ty).Where(e => Vision.Shows(e) && !GoesThroughTo(u, e));
+ 
+-    /// While a PIERCE is in hand and its line runs over ground nobody sees: whoever stands there is shot at as well. It says so whether anybody is there or not.
++    /// While a PIERCE is in hand and its line runs over ground nobody sees: whoever stands there is hit as well. It says so whether anybody is there or not.
+     public string LineNote()
+     {
+         if (!Armed("pierce") || !TgtOk || !Vision.Enabled || Selected is not { } u) return null;
+         var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, TgtX), TgtY - u.Y) + new Vector2(0.0001f, 0)); float end = LineEnd(u, TgtX, TgtY);
+         for (float r = 0.5f; r <= end; r += 0.5f)
+-            if (UnderRound(u, TgtX, TgtY, d, r) is var (x, y) && Grid.InBounds(x, y) && Vision.At(x, y) != Vision.Visible) return "PART OF THE LINE IS OUT OF SIGHT: IT CAN HIT SOMEBODY THERE TOO";
++            if (UnderRound(u, TgtX, TgtY, d, r) is var (x, y) && Grid.InBounds(x, y) && Vision.At(x, y) != Vision.Visible) return "PART OF THE LINE IS OUT OF SIGHT: WHOEVER STANDS THERE IS HIT TOO";
+         return null;
+     }
+ }
+diff --git b/src/Game.ReachSelfTest.cs a/src/Game.ReachSelfTest.cs
+index 34be3e10..29df8506 100644
+--- b/src/Game.ReachSelfTest.cs
++++ a/src/Game.ReachSelfTest.cs
+@@ -6,23 +6,24 @@ namespace Sightline;
+ 
+ public partial class Game
+ {
+-    /// SIGHTLINE_REACHTEST=1: what the preview of a PIERCE says about its line (Game.Reach.cs).
+-    /// (a) on boards by dice, scan layer on: it marks those the squad sees and nobody else, those it marks are those it hits, and whenever it hits somebody nobody saw, it had said that it may.
+-    /// (b) it says so in the same words whether anybody stands there or not, and says nothing while the whole line is in sight. (c) why a foe is refused is not written under the lines over the bar.
++    /// SIGHTLINE_REACHTEST=1: PIERCE and CERTAIN SHOT go through one wall (Game.Reach.cs). Red with SIGHTLINE_WALLSTOP=0.
++    /// (a) behind nothing, one wall and two: a wall of a house, a block, a run of blocks, along a row and aslant. (b) the second wall refuses the target, and says why. (c) smoke is no wall, and what stands in
++    /// plain sight is always reached. (d) on boards by dice, scan layer on: who is marked is who is hit, those marked MISSED are not, and the line drawn is as long as it has to be.
++    /// (e) a line over ground nobody sees says that it may hit somebody, in the same words whether anybody is there or not.
+     public static string ReachSelfTest()
+     {
+         var fails = new List<string>(); void Must(bool ok, string what) { if (!ok && fails.Count < 20) fails.Add(what); }
+-        var (w0, h0, t0, scan0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile, Vision.Enabled); int boards = 0, hits = 0, unseen = 0;
++        var (w0, h0, t0, scan0) = (Cfg.GridW, Cfg.GridH, Cfg.Tile, Vision.Enabled); int boards = 0, hits = 0, stopped = 0;
+         try
+         {
+-            (Game g, Unit u, List<Unit> foes) Stage((int x, int y)[] at, int ux = 4, int uy = 9)
++            (Game g, Unit u, List<Unit> foes) Stage(UpId up, bool scan, int ux, int uy, params (int x, int y)[] at)
+             {
+-                Vision.Enabled = true; Util.Reseed(4242);
++                Vision.Enabled = scan; Util.Reseed(4242);
+                 var g = FixStage(40, 22, Objective.Eliminate, 77, 4); var gr = g.Grid;
+                 for (int i = 0; i < gr.W; i++) for (int j = 0; j < gr.H; j++) { gr.Tiles[i, j] = TileType.Floor; gr.Barrel[i, j] = false; gr.Height[i, j] = 0; gr.Smoke[i, j] = 0; }
+                 gr.ClearEdges(); gr.ClearGround(); gr.ClearLevels(); g.SquadConcealed = false; g.Phase = Phase.PlayerTurn;
+                 var u = g.Players.First(p => !p.IsVip); g.Players.RemoveAll(p => p != u); g.Enemies.Clear(); (u.X, u.Y) = (ux, uy); u.SyncPos();
+-                u.Cls = "SHARPSHOOTER"; u.Weapon = Weapon.Make(WeaponKind.Sniper); u.Ups.Clear(); u.Ups.Add(UpId.Pierce); u.Aim = 400; u.Ammo = 4; u.VerbCd = 0; u.CapUsed = false; u.BeginTurn(); g.Selected = u;
++                u.Cls = "SHARPSHOOTER"; u.Weapon = Weapon.Make(WeaponKind.Sniper); u.Ups.Clear(); u.Ups.Add(up); u.Aim = 400; u.Ammo = 4; u.VerbCd = 0; u.CapUsed = false; u.BeginTurn(); g.Selected = u;
+                 foreach (var (x, y) in at)
+                 {
+                     var e = Mission.Hostile("F" + g.Enemies.Count, "GRUNT", WeaponKind.Rifle, 90, 60, 6, x, y); e.PodId = 1; e.Hp = e.MaxHp = 90; e.Alert = AlertLevel.Alert; e.SyncPos(); g.Enemies.Add(e);
+@@ -32,44 +33,67 @@ public partial class Game
+             void Look(Game g) { if (Vision.Enabled) Vision.Reset(g.Grid); View3D.Observe(g); }
+             void Play(Game g) { for (int i = 0; i < 4000 && g._anims.Count > 0; i++) { var a = g._anims[0]; if (!a.Started) { a.Started = true; a.OnStart(g); } if (a.Update(g, 1f / 60f) && g._anims.Count > 0 && g._anims[0] == a) g._anims.RemoveAt(0); } g._anims.Clear(); }
+ 
+-            // ── (a) ──
++            // ── (a), (b) ──
++            foreach (string kind in new[] { "house wall", "block", "run of blocks" }) foreach (bool slant in new[] { false, true })
++            {
++                int Y(int x) => slant ? 4 + (x - 4) / 2 : 4;
++                void Wall(Game g, int x)
++                {
++                    for (int y = 0; y < g.Grid.H; y++)
++                        if (kind == "house wall") g.Grid.SetEdgeV(x, y, EdgeKind.High); else for (int k = 0; k < (kind == "block" ? 1 : 3); k++) g.Grid.Tiles[x + k, y] = TileType.HighCover;
++                }
++                string where = kind + (slant ? ", aslant" : "");
++                var (g, u, f) = Stage(UpId.Pierce, false, 4, 4, (6, Y(6)), (12, Y(12)), (20, Y(20))); Wall(g, 8); Wall(g, 14);
++                Must(g.WallsTo(u, f[0]) == 0 && g.WallsTo(u, f[1]) == 1 && g.WallsTo(u, f[2]) == 2, $"(a) {where}: counts {string.Join(",", f.Select(e => g.WallsTo(u, e)))} walls");
++                Must(g.PierceOk(u, f[1]) && !g.PierceOk(u, f[2]), $"(a) {where}: takes the first wall {g.PierceOk(u, f[1])}, the second {g.PierceOk(u, f[2])}");
++                Must(g.VerbRefusal(VerbRow("pierce"), u, f[2].X, f[2].Y)?.StartsWith("TWO WALLS") == true, $"(b) {where}: says '{g.VerbRefusal(VerbRow("pierce"), u, f[2].X, f[2].Y)}'");
++                g.ArmAt("pierce", f[1].X, f[1].Y); var said = VerbRow("pierce").Marks(g, u, f[1].X, f[1].Y).ToList();
++                Must(said.Count == 3 && said.Count(m => m.say.EndsWith("MISSED")) == 1 && said.Any(m => m.who == f[2] && m.say.EndsWith("MISSED")), $"(a) {where}: marks {string.Join(" / ", said.Select(m => m.who.Name + " " + m.say))}");
++                Must(VerbRow("pierce").Stops(g, u) && g.LineEnd(u, f[1].X, f[1].Y) < 20 - 4, $"(a) {where}: the line is drawn through the second wall");
++                g.IssuePierce(u, f[1]); Play(g); Must(f[0].Hp < 90 && f[1].Hp < 90 && f[2].Hp == 90, $"(a) {where}: left {string.Join(",", f.Select(e => e.Hp))} of 90");
++                (g, u, f) = Stage(UpId.CertainShot, false, 4, 4, (12, Y(12)), (20, Y(20))); Wall(g, 8); Wall(g, 14);
++                Must(g.CertainOk(u, f[0]) && !g.CertainOk(u, f[1]) && g.VerbRefusal(VerbRow("certain"), u, f[1].X, f[1].Y)?.StartsWith("TWO WALLS") == true, $"(b) {where}: CERTAIN SHOT takes {g.CertainOk(u, f[0])}, {g.CertainOk(u, f[1])}");
++                g.IssueCertain(u, f[1]); Play(g); Must(f[1].Hp == 90 && !u.CapUsed, $"(b) {where}: CERTAIN SHOT through two walls");
++            }
++            // ── (c) ──
++            {
++                var (g, u, f) = Stage(UpId.Pierce, false, 4, 4, (14, 4)); foreach (int x in new[] { 6, 8, 10, 12 }) for (int y = 2; y < 7; y++) g.Grid.Smoke[x, y] = 3;
++                Must(!g.Grid.CanSee(4, 4, 14, 4) && g.WallsTo(u, f[0]) == 0 && g.PierceOk(u, f[0]), "(c) smoke stops it");
++                (g, u, f) = Stage(UpId.Pierce, false, 4, 4, (14, 4)); g.Grid.Levels = true; g.Grid.Height[4, 4] = 2; g.Grid.Tiles[7, 4] = g.Grid.Tiles[11, 4] = TileType.HighCover;
++                Must(g.Grid.CanSee(4, 4, 14, 4) && g.PierceOk(u, f[0]), "(c) in plain sight over two blocks, and out of its reach");
++            }
++            // ── (d) ──
+             var dice = new Random(92);
+             for (; boards < 300; boards++)
+             {
+                 var at = Enumerable.Range(0, 9).Select(_ => (x: 5 + dice.Next(20), y: 6 + dice.Next(7))).Where(t => t != (4, 9)).Distinct().ToArray();
+-                var (g, u, f) = Stage(at);
+-                for (int k = 0; k < 40; k++)
+-                {
+-                    int x = 5 + dice.Next(20), y = dice.Next(22); if (at.Contains((x, y))) continue;
+-                    if (k % 3 == 0) g.Grid.Tiles[x, y] = TileType.HighCover; else if (k % 3 == 1) g.Grid.SetEdgeV(x, y, EdgeKind.High); else g.Grid.SetEdgeH(x, y, EdgeKind.High);
+-                }
+-                Look(g); if (boards % 2 == 0) foreach (var e in f.Where((_, i) => i % 2 == 0)) e.Scanned = 1; g.RefreshContacts();
+-                var to = f.Where(e => Vision.Shows(e) && g.PierceOk(u, e)).OrderByDescending(e => g.OnLine(u, e.X, e.Y).Count(o => !Vision.Shows(o))).FirstOrDefault(); if (to == null) continue;
+-                g.ArmAt("pierce", to.X, to.Y); var said = VerbRow("pierce").Marks(g, u, to.X, to.Y).Select(m => m.who).ToHashSet(); var seen = f.Where(Vision.Shows).ToHashSet(); string note = g.LineNote();
+-                Must(said.All(seen.Contains), $"(a) board {boards}: the preview names somebody nobody sees");
+-                g.ClearModes(); g.IssuePierce(u, to); Play(g); var hit = f.Where(e => e.Hp < 90).ToHashSet(); hits += hit.Count; int dark = hit.Count(e => !seen.Contains(e)); unseen += dark;
+-                Must(said.SetEquals(hit.Where(seen.Contains)), $"(a) board {boards}: marked {string.Join(",", said.Select(m => m.Name))}, hit {string.Join(",", hit.Where(seen.Contains).Select(e => e.Name))}");
+-                Must(dark == 0 || note != null, $"(a) board {boards}: hit {dark} nobody saw and had not said that it may");
++                var (g, u, f) = Stage(UpId.Pierce, true, 4, 9, at);
++                for (int k = 0; k < 40; k++) { int x = 5 + dice.Next(20), y = dice.Next(22); if (at.Contains((x, y))) continue; if (k % 3 == 0) g.Grid.Tiles[x, y] = TileType.HighCover; else if (k % 3 == 1) g.Grid.SetEdgeV(x, y, EdgeKind.High); else g.Grid.SetEdgeH(x, y, EdgeKind.High); }
++                Look(g); if (boards % 2 == 0) foreach (var e in f) e.Scanned = 1; g.RefreshContacts();
++                var to = f.Where(e => Vision.Shows(e) && g.PierceOk(u, e)).OrderByDescending(e => g.PastTheWall(u, e.X, e.Y).Count()).FirstOrDefault(); if (to == null) continue;
++                g.ArmAt("pierce", to.X, to.Y); var said = VerbRow("pierce").Marks(g, u, to.X, to.Y).ToList(); var seen = f.Where(Vision.Shows).ToHashSet(); float end = g.LineEnd(u, to.X, to.Y);
++                Must(said.All(m => seen.Contains(m.who)), $"(d) board {boards}: the preview names somebody nobody sees");
++                Must(end >= Util.TileDist(u.X, u.Y, to.X, to.Y) - 0.6f, $"(d) board {boards}: the line ends {end:0.0} tiles off, the target stands {Util.TileDist(u.X, u.Y, to.X, to.Y):0.0} off");
++                g.ClearModes(); g.IssuePierce(u, to); Play(g); var hit = f.Where(e => e.Hp < 90).ToHashSet(); hits += hit.Count; stopped += said.Count(m => m.say.EndsWith("MISSED"));
++                Must(said.Where(m => !m.say.EndsWith("MISSED")).Select(m => m.who).ToHashSet().SetEquals(hit.Where(seen.Contains)), $"(d) board {boards}: marked {string.Join(",", said.Where(m => !m.say.EndsWith("MISSED")).Select(m => m.who.Name))}, hit {string.Join(",", hit.Where(seen.Contains).Select(e => e.Name))}");
++                Must(hit.All(e => g.WallsTo(u, e) <= 1), $"(d) board {boards}: hit through {hit.Max(e => g.WallsTo(u, e))} walls");
+             }
+-            Must(hits > 200 && unseen > 20, $"(a) {hits} hit, {unseen} of them unseen: nothing was tested");
+-            // ── (b) ──
++            Must(hits > 200 && stopped > 10, $"(d) {hits} hit and {stopped} behind the second wall: nothing was tested");
++            // ── (e) ──
+             {
+-                string Note(bool somebody)
++                string Note(bool somebody, bool shut)
+                 {
+-                    var (g, u, _) = Stage(somebody ? new[] { (8, 4), (17, 4) } : new[] { (8, 4) }, 4, 4); for (int y = 0; y < 22; y++) g.Grid.SetEdgeV(12, y, EdgeKind.High);
++                    var (g, u, _) = Stage(UpId.Pierce, true, 4, 4, somebody ? new[] { (8, 4), (17, 4) } : new[] { (8, 4) });
++                    for (int y = 0; y < 22; y++) { g.Grid.SetEdgeV(12, y, EdgeKind.High); if (shut) g.Grid.SetEdgeV(13, y, EdgeKind.High); }
+                     Look(g); if (somebody && Vision.Shows(g.Enemies[1])) return "in sight, nothing to test"; g.ArmAt("pierce", 8, 4); return g.LineNote();
+                 }
+-                string with = Note(true), without = Note(false); Must(with?.Contains("OUT OF SIGHT") == true && with == without, $"(b) says '{with}' with somebody there and '{without}' without");
+-                var (o, v, _) = Stage(new[] { (36, 4) }, 32, 4); Look(o); o.ArmAt("pierce", 36, 4); Must(o.TgtOk && o.LineNote() == null, $"(b) the whole line is in sight, and it says '{o.LineNote()}'");
+-            }
+-            // ── (c) ──
+-            {
+-                var (g, u, _) = Stage(new[] { (8, 4) }, 4, 4); g.ArmAt("pierce", 8, 4); Hud.Cards.Clear(); Hud.Panels.Clear(); Raylib_cs.Raylib.BeginDrawing(); g.DrawHudLayer(); Raylib_cs.Raylib.EndDrawing();
+-                Must(Hud.Cards.Count(c => c.Height == 24f && c.Y > 500f) >= 2, "(c) the words on the board do not know where the lines over the bar lie"); Hud.Cards.Clear(); Hud.Panels.Clear();
++                Must(Note(true, false) is { } a && a.Contains("OUT OF SIGHT") && a == Note(false, false), $"(e) says '{Note(true, false)}' with somebody there and '{Note(false, false)}' without");
++                var (h, v, _) = Stage(UpId.Pierce, true, 4, 4, (8, 4)); for (int y = 0; y < 22; y++) h.Grid.Tiles[10, y] = h.Grid.Tiles[12, y] = TileType.HighCover; Look(h); h.ArmAt("pierce", 8, 4);
++                Must(h.LineEnd(v, 8, 4) < 9, $"(e) the line runs {h.LineEnd(v, 8, 4):0.0} tiles to a second wall 8 tiles off");
+             }
+         }
+         catch (Exception e) { fails.Add(e.ToString()); }
+         finally { View3D.ResetCamera(); Vision.Enabled = scan0; Vision.Contacts.Clear(); Stats.ClearLog(); Cfg.SetBoard(w0, h0, t0); }
+-        return fails.Count == 0 ? $"REACHTEST: PASS [{boards} boards, {hits} hit, {unseen} of them unseen]" : "REACHTEST: FAIL\n  " + string.Join("\n  ", fails);
++        return fails.Count == 0 ? $"REACHTEST: PASS [{boards} boards, {hits} hit, {stopped} behind the second wall]" : "REACHTEST: FAIL\n  " + string.Join("\n  ", fails);
+     }
+ }
+diff --git b/src/Game.Refusals.cs a/src/Game.Refusals.cs
+index 4a6d4ee8..3671eea0 100644
+--- b/src/Game.Refusals.cs
++++ a/src/Game.Refusals.cs
+@@ -30,8 +30,8 @@ public partial class Game
+                 "pin" => Far(u, t, PinRange) ?? Sight(u, t),
+                 "flush" => Warded(t) ? "WARDED: NOTHING MOVES IT YET" : t.IsVip || t.IsBoss || t.Mobility <= 0 ? "IT DOES NOT RUN" : !t.Active ? "NOT ALERT: IT DOES NOT RUN" : t.Pinned > 0 ? "PINNED: IT DOES NOT RUN"
+                     : Far(u, t, MathF.Min(FlushRange, u.Weapon.MaxRange)) ?? Sight(u, t) ?? "IT HAS NOWHERE TO RUN",
+-                "pierce" => Warded(t) ? "WARDED: NOTHING HURTS IT YET" : Far(u, t, u.Weapon.MaxRange) ?? Sight(u, t) ?? "NO LINE TO THEM",
+-                "certain" => Warded(t) ? "WARDED: NOTHING HURTS IT YET" : null,
++                "pierce" => Warded(t) ? "WARDED: NOTHING HURTS IT YET" : Far(u, t, u.Weapon.MaxRange) ?? WallsNo(u, t) ?? Sight(u, t) ?? "NO LINE TO THEM",
++                "certain" => Warded(t) ? "WARDED: NOTHING HURTS IT YET" : WallsNo(u, t),
+                 _ => null,
+             } ?? "NOT THIS ONE";
+         }
+@@ -51,6 +51,7 @@ public partial class Game
+     /// Near enough on the map, and it is the height that is against it.
+     string LevelsApart(int x, int y, int tx, int ty, int reach) => Math.Max(Math.Abs(Atlas.Dx(x, tx)), Math.Abs(y - ty)) > reach ? null : Grid.FloorAt(x) != Grid.FloorAt(tx) ? "ON ANOTHER FLOOR" : "ON ANOTHER LEVEL";
+     static string Far(Unit u, Unit t, float reach) => Util.TileDist(u.X, u.Y, t.X, t.Y) > reach ? $"TOO FAR: WITHIN {reach:0.#}" : null;
++    string WallsNo(Unit u, Unit t) => GoesThroughTo(u, t) ? null : "TWO WALLS IN THE WAY: IT GOES THROUGH ONE";
+     string Sight(Unit u, Unit t) => Grid.WhyNoSight(u.X, u.Y, t.X, t.Y)?.ToUpperInvariant();
+ 
+     /// Why this verb cannot be taken in hand now. Null: it can, or there is no plain word for it.
+diff --git b/src/Game.Targeting.cs a/src/Game.Targeting.cs
+index d6cfdb7a..7375aefd 100644
+--- b/src/Game.Targeting.cs
++++ a/src/Game.Targeting.cs
+@@ -35,6 +35,8 @@ public sealed class TargetVerb
+     public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Path;
+     /// It goes on past its target, in tiles: draws the whole line.
+     public Func<Game, Unit, float> Through;
++    /// Something stops that line before it runs out.
++    public Func<Game, Unit, bool> Stops;
+     /// How far a lane reaches, 0 = the weapon's range.
+     public int Reach;
+     /// Walls it takes down.
+diff --git b/src/Game.VisualStage.cs a/src/Game.VisualStage.cs
+index 7e114f12..b09b9076 100644
+--- b/src/Game.VisualStage.cs
++++ a/src/Game.VisualStage.cs
+@@ -446,15 +446,14 @@ public partial class Game
+             case "matekill": _stageHover.Hp = 4; break;      // after mates: a shot that can kill, so the card says what it costs
+             case "fragpays":   // after mates: the same with a frag in hand that can kill
+                 _stageHover.Hp = 4; squad[0].Grenades = 1; BriefLines = null; _stageTile = (_stageHover.X, _stageHover.Y); _stageArm = squad[0]; _stageVerb = "grenade"; break;
+-            case "lance":     // a PIERCE in hand, the pointer on the second of three on its line, each behind one wall more; nobody sees the third
++            case "lance": case "lanceno": case "certainno":     // a PIERCE in hand: one foe before a wall, one behind it, one behind the next; the pointer on the second, or on the third, which neither verb reaches
+             {
+-                var u = squad[0]; u.Cls = "SHARPSHOOTER"; u.Weapon = Weapon.Make(WeaponKind.Sniper); u.Ammo = 3; u.Ups.Add(UpId.Pierce); u.ResetVerbs(); BriefLines = null; SquadConcealed = false; int x0 = Grid.W / 2 - 6, y0 = Grid.H / 2;
+-                for (int x = x0 - 2; x <= x0 + 13; x++) for (int y = y0 - 4; y <= y0 + 4; y++) { Grid.Tiles[x, y] = TileType.Floor; Grid.Height[x, y] = 0; Grid.Barrel[x, y] = false; Grid.EdgeV[x, y] = Grid.EdgeH[x, y] = EdgeKind.None; }
+-                for (int y = y0 - 2; y <= y0 + 2; y++) Grid.SetEdgeV(x0 + 4, y, EdgeKind.High);
+-                for (int y = 0; y < Grid.H; y++) { Grid.Tiles[x0 + 8, y] = Grid.Tiles[x0 + 9, y] = TileType.Floor; Grid.SetEdgeV(x0 + 9, y, EdgeKind.High); }
+-                StagePut(u, x0, y0); int n = 0; foreach (var m in squad.Skip(1).Take(3)) StagePut(m, x0 + 1 + 3 * n, y0 + (n++ % 2 == 0 ? -3 : 3));
++                var u = squad[0]; u.Cls = "SHARPSHOOTER"; u.Weapon = Weapon.Make(WeaponKind.Sniper); u.Ammo = 3; u.Ups.Add(UpId.Pierce); u.Ups.Add(UpId.CertainShot); u.ResetVerbs(); BriefLines = null; SquadConcealed = false; int x0 = Grid.W / 2 - 6, y0 = Grid.H / 2;
++                for (int x = x0 - 2; x <= x0 + 13; x++) for (int y = y0 - 3; y <= y0 + 3; y++) { Grid.Tiles[x, y] = TileType.Floor; Grid.Height[x, y] = 0; Grid.Barrel[x, y] = false; Grid.EdgeV[x, y] = Grid.EdgeH[x, y] = EdgeKind.None; }
++                for (int y = y0 - 2; y <= y0 + 2; y++) foreach (int x in new[] { x0 + 4, x0 + 9 }) Grid.SetEdgeV(x, y, EdgeKind.High);
++                StagePut(u, x0, y0); int n = 0; foreach (var m in squad.Skip(1).Take(3)) StagePut(m, x0 + 3 + 4 * n, y0 + (n++ % 2 == 0 ? -3 : 3));
+                 var foes = Enemies.Where(e => e.Alive).Take(3).ToList(); foreach (var e in Enemies) if (!foes.Contains(e)) e.Alive = false; n = 0; foreach (var e in foes) { StagePut(e, x0 + new[] { 2, 6, 11 }[n++], y0); e.Alert = AlertLevel.Alert; }
+-                View3D.Observe(this); foreach (var e in foes.Take(2)) e.Scanned = 2; RefreshContacts(); (_stageArm, _stageVerb, _stageHover) = (u, "pierce", foes[1]); break;
++                View3D.Observe(this); foreach (var e in foes) e.Scanned = 2; RefreshContacts(); (_stageArm, _stageVerb, _stageHover) = (u, s == "certainno" ? "certain" : "pierce", foes[s == "lance" ? 1 : 2]); break;
+             }
+             case "stays": case "goes":     // one was left out of WHOLE SQUAD, seen before and after it is picked again
+                 BriefLines = null; _stay.Add(squad[1]); _stageLate = () => { if (s == "goes") PickSquad(); }; break;
+diff --git b/src/MissionState.cs a/src/MissionState.cs
+index 58207c7d..7951b6a8 100644
+--- b/src/MissionState.cs
++++ a/src/MissionState.cs
+@@ -75,7 +75,7 @@ public static class MissionState
+     {
+         (typeof(Unit), "a lever, read once at the start", "NestStays"),
+         (typeof(Game), "lever, set from the environment or by a test",
+-            "TargetStays TargetAlone RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt SynWeight TagWeight LineWeight StartKit Traverse MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
++            "WallStop VerbReach TargetStays TargetAlone RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt SynWeight TagWeight LineWeight StartKit Traverse MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+             + "SupportOn ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HarnessDiscovery BotFogHonest SmallAsset SmallEvac FieldClear FirstWave StealOnEvac StealPursuit FailForward Relief ReliefAsks WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchWaitSays MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
+         (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
+         (typeof(Game), "probe or test bookkeeping",
+diff --git b/src/Program.cs a/src/Program.cs
+index b82760ad..a366dba2 100644
+--- b/src/Program.cs
++++ a/src/Program.cs
+@@ -256,6 +256,9 @@ public static class Program
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSOPENS") == "0") Bosses.Opens = false;
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOTTELLS") == "0") Game.ShotTells = false;      // a boss hit from out of earshot does not know from where (src/Game.EnemyKnowledge.cs)
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_FLOORMARCH") == "0") Ai.FloorMarch = false;     // a boss on the way to another floor digs in behind the first full cover (src/Ai.Doctrine.cs)
++        // src/Game.Reach.cs: WALLSTOP=0 a PIERCE and a CERTAIN SHOT go through any number of walls (n: the nth stops them).
++        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WALLSTOP"), out int wallStop) && wallStop >= 0) Game.WallStop = wallStop;
++        if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_VERBREACH"), out float verbReach) && verbReach >= 0) Game.VerbReach = verbReach;
+         // SIGHTLINE_RETURNFIRE=0: a pod can be shot down before it has fired. Or the first mission in which it answers (src/Game.ReturnFire.cs).
+         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_RETURNFIRE"), out int returnFrom)) Game.ReturnFrom = returnFrom;
+         // SIGHTLINE_RALLY=0: the last few hostiles sleep on until the squad finds them. or at,from mission (src/Game.Rally.cs).
+diff --git b/src/Upgrades.cs a/src/Upgrades.cs
+index 79a224c6..8fb92822 100644
+--- b/src/Upgrades.cs
++++ a/src/Upgrades.cs
+@@ -247,8 +247,8 @@ public static class Upgrades
+             Classes: "RANGER", Flavour: "Make them pick a worse place.", Cd: 2, Rule: "Game.IssueFlush"),
+         new(UpId.Shadow, UpKind.Verb, "SHD", "SHADOW", "unseen for 2 turns by anyone over 3 tiles away; your next shot is an ambush and ends it. 1 action", Tag.Stealth | Tag.Move,
+             Classes: "RANGER", Flavour: "They will swear nobody was there.", Cd: 4, Rule: "Game.HiddenFrom"),
+-        new(UpId.Pierce, UpKind.Verb, "PRC", "PIERCE", "one round rolls against everyone on a line, through cover, walls and bodies. Only a hill stops it. 1 action, 1 round", Tag.Long | Tag.Kill,
+-            Classes: "SHARPSHOOTER", Flavour: "The wall was only ever a suggestion.", Cd: 3, Rule: "Game.IssuePierce"),
++        new(UpId.Pierce, UpKind.Verb, "PRC", "PIERCE", "one round rolls against everyone on a line, through cover, bodies and one wall. The second wall stops it, and so does a hill. 1 action, 1 round", Tag.Long | Tag.Kill,
++            Classes: "SHARPSHOOTER", Flavour: "The first wall is only ever a suggestion.", Cd: 3, Rule: "Game.IssuePierce"),
+         new(UpId.KillLane, UpKind.Verb, "KLN", "KILL LANE", "watch one way and fire at the first two moves in it, at full aim. Ends the turn", Tag.Watch | Tag.Still,
+             Classes: "SHARPSHOOTER", Flavour: "Pick a street. Own it.", Cd: 2, Rule: "Game.IssueKillLane"),
+         new(UpId.Sweep, UpKind.Verb, "SWP", "SWEEP", "one shot at each of the nearest 4 foes in a cone 12 long, at -10 aim. 1 action, 2 rounds", Tag.Pin | Tag.Kill,
+@@ -265,7 +265,7 @@ public static class Upgrades
+             Classes: "ASSAULT", Flavour: "Do not stand between them and the next one.", Rule: "Game.CreditKill"),
+         new(UpId.Scythe, UpKind.Capstone, "SCY", "SCYTHE", "dash, and fire once at each of the first 3 foes you pass within 2 tiles, at full aim from the nearest point. 2 actions, 1 round each", Tag.Move | Tag.Flank,
+             Classes: "RANGER", Flavour: "One street, one breath.", Rule: "Game.RunShots"),
+-        new(UpId.CertainShot, UpKind.Capstone, "CRT", "CERTAIN SHOT", "one round at any foe the squad can see, at any range and through anything: it hits, and it crits. 2 actions, 1 round", Tag.Long | Tag.Kill,
++        new(UpId.CertainShot, UpKind.Capstone, "CRT", "CERTAIN SHOT", "one round at any foe the squad can see, at any range, through one wall at most: it hits, and it crits. 2 actions, 1 round", Tag.Long | Tag.Kill,
+             Classes: "SHARPSHOOTER", Flavour: "It was over before the trigger.", Rule: "Game.CertainDamage"),
+         new(UpId.FinalFire, UpKind.Capstone, "FPF", "FINAL FIRE", "reload, then fire at every move you see on the enemy's turn until the clip is empty. Ends the turn", Tag.Watch | Tag.Still,
+             Classes: "GUNNER", Flavour: "Nobody crosses.", Rule: "Game.IssueFinalFire"),
+diff --git b/src/View3D.Reach.cs a/src/View3D.Reach.cs
+index b0247251..523e3e0d 100644
+--- b/src/View3D.Reach.cs
++++ a/src/View3D.Reach.cs
+@@ -203,6 +203,12 @@ public static partial class View3D
+             Vector3 a = new(u.WX + 0.5f, GroundY(g.Grid, u.X, u.Y) + 0.5f, u.Y + 0.5f), m = new(hit.WX + 0.5f, GroundY(g.Grid, hit.X, hit.Y) + 0.5f, hit.Y + 0.5f);
+             var flat = new Vector3(m.X - a.X, 0, m.Z - a.Z); var b = m + Vector3.Normalize(flat) * MathF.Max(0f, v.Through(g, u) - flat.Length());
+             foreach (var (p, q) in new[] { (a, m), (m, b) }) { Wire.Stroke(p, q, 9f, Fade(v.Ink(), 0.30f)); Wire.Stroke(p, q, 3f, c); }
++            if (v.Stops?.Invoke(g, u) == true)      // and the wall it ends in: a frame across the line
++            {
++                var side = Vector3.Normalize(new Vector3(-flat.Z, 0, flat.X)) * 0.34f; var up = new Vector3(0, 0.34f, 0); var p = new[] { b - side - up, b + side - up, b + side + up, b - side + up };
++                for (int i = 0; i < 4; i++) Wire.Stroke(p[i], p[(i + 1) % 4], 4.5f, c);
++                Wire.Stroke(p[0], p[2], 3f, c); Wire.Stroke(p[1], p[3], 3f, c);
++            }
+         }
+         if (v.Path != null)
+         {

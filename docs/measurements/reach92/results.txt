@@ -1,0 +1,253 @@
+reach92: results. Method and bars: bar.md. Batches: r.sh, pool.sh, queues q0 (diagnosis), q1 and q3 (tuning), q5 (the shipped build); q2 was the confirmation, prepared and NOT run. Reports: rx.py (telemetry), w.py (paired wins).
+Base e9cf646c. Whole campaigns, search policy unless RECRUIT greedy, scan layer on.
+
+VERDICT
+A. PIERCE and CERTAIN SHOT through walls: real (38-44% of their HP goes through two walls or more, heat 4 and 6), and no form tried here ships. It is not what makes the sharpshooter dominate.
+B. Critical hits from a gun nobody has seen: not real in the numbers. The rule stays as it was.
+Shipped: the preview says when part of a PIERCE's line is out of sight; the tag that says why a foe is refused is no longer hidden under the lines over the bar; telemetry (REACHTELE).
+
+B AGAINST ITS OWN BAR (10% of downs, or 0.5 crits of 6+ HP a run, at heat 6 or 8)
+                 heat 0  heat 4  heat 6  RECRUIT  heat 8
+share of shots %    5.3     5.3     5.2      3.8     4.9
+share of downs %    5.6     5.8     7.2      3.7     7.7   bar 10: missed
+crits of 6+ a run  0.24    0.28    0.30     0.24    0.24   bar 0.5: missed
+They hit less often than seen ones (76-80 against 82-84%) and crit no more often. It is rare and it feels bad when it happens; a rule would change next to nothing.
+
+A, TUNING (the same 100 slots 1450000-1450099 each, paired; 95% interval)
+                               run wins                       sharpshooters'   PIERCEs of 30+ HP  HP through
+                               off -> on                      share of damage  per 100 missions   2+ walls
+heat 4  the second wall stops  69.0 -> 64.0  -5.0 [-12.0,+2.0]  39.3 -> 38.2     8.6 -> 6.6 (-23%)  0
+        and 15 tiles at most   69.0 -> 59.0 -10.0 [-17.6,-2.4]  39.3 -> 36.7     8.6 -> 5.3 (-38%)  0
+heat 6  the second wall stops  39.0 -> 35.0  -4.0 [-12.7,+4.7]  43.9 -> 43.1     8.7 -> 5.9 (-32%)  0
+        and 15 tiles at most   39.0 -> 37.0  -2.0 [-10.3,+6.3]  43.9 -> 44.5     8.7 -> 5.6 (-35%)  0
+targets                        within 6                         2 points lower   a third fewer      0
+Variant 1 misses the share at both heats and the 30+ HP target at both (heat 6 narrowly). Variant 2 meets its targets at heat 4 and costs 10 points there; at heat 6 it misses the share.
+By the rule written in bar.md before variant 2 ran, nothing goes to confirmation. NOT MEASURED, therefore: any changed rule at heat 0, RECRUIT greedy, act 2, and every fixed bar at n 600.
+100 pairs are few: they show that variant 2 is too dear at heat 4; they do not show what variant 1 costs.
+
+WHERE THE DOMINANCE COMES FROM
+The sharpshooters do 40-43% of the squad's damage from 22-25% of the seats (34.7% for RECRUIT greedy). PIERCE and CERTAIN SHOT together are 34-43% of theirs at search heats; the rest is ordinary shots
+(and watches). A cap on the verbs moves their share by 3 points at most; probably the turn goes into an ordinary shot instead (not tested).
+
+PATCH: reach.patch goes on top of the shipped tree and brings back both variants (SIGHTLINE_WALLSTOP=0 off, SIGHTLINE_VERBREACH=15 for variant 2), words, board mark, refusal and the test.
+The rule against crits out of the dark is in the first commit of the branch wave92-reach, not in the patch.
+
+CHECK: the shipped build plays as the base does. Heat 4 and heat 6, slots 1450000-1450099 (q5): in 200 of 200 runs every REACHTELE line is that of the diagnosis, but for the count of walls.
+WALLS, CORRECTED: the build of the diagnosis counted walls also to a hostile in plain sight (a line that grazes a corner). The rule and everything later count none there. So "HP by walls" and
+"walls to the aimed" in the DIAGNOSIS tables and in d4 and d6 below are too high. With the count that holds (q5), HP by walls 0/1/2/3+:
+  heat 4  PIERCE 37/25/18/20  CERTAIN SHOT 34/25/17/23      heat 6  PIERCE 32/24/23/21  CERTAIN SHOT 32/30/20/18
+Heat 0, RECRUIT and heat 8 were not counted again. Nothing else in the tables depends on it.
+
+===== DIAGNOSIS, no rule changed (n 200 each, heat 8 n 100; dr = RECRUIT greedy, d8 = heat 8) =====
+
+== d0: runs 200 won 82.0% missions 1877
+  SHARPSHOOTER  seats 22.1% dmg 40.2% kills 35.0% a man-mission  33.4 HP | pierce 31.5% certain 11.2% of theirs | M6+: seats 22.0 dmg 41.4 kills 35.5
+  GUNNER        seats 25.4% dmg 21.4% kills 23.8% a man-mission  15.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 25.0 dmg 21.6 kills 24.0
+  RANGER        seats 21.6% dmg 18.3% kills 19.4% a man-mission  15.6 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 20.2 dmg 16.8 kills 17.2
+  ASSAULT       seats 23.0% dmg 16.9% kills 17.4% a man-mission  13.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 22.8 dmg 16.6 kills 18.1
+  CORPSMAN      seats  7.8% dmg  3.3% kills  4.4% a man-mission   7.6 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 10.0 dmg  3.5 kills  5.2
+  all damage: pierce 12.7% certain 4.5%
+  P: 1456 uses, 0.78 a mission, 14.8 HP a use, kills 0.61; on the line 1.48; aimed at: tiles median 11, 90% 17, >10 55% >15 21% >20 0%; walls to the aimed 0/1/2/3+ 19/35/27/20
+     HP by walls 0/1/2/3+ 24/35/24/17%, HP beyond 15 tiles 18%; unseen: 2.6% of those on lines, 2.4% of HP, 1.4% of kills, uses with one 3.8%; asleep 0.6%; 30+ HP 7.1% 20+ 24.0%
+  C: 494 uses, 0.26 a mission, 15.4 HP a use, kills 0.60; on the line 1.00; aimed at: tiles median 11, 90% 19, >10 59% >15 23% >20 6%; walls to the aimed 0/1/2/3+ 28/29/22/20
+     HP by walls 0/1/2/3+ 29/30/22/19%, HP beyond 15 tiles 23%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           5.14 shots a mission 94.7% | hit 82.4 crit of hits 32.1 | HP 94.3% in crits  48% | downs 0.599 a mission, 5.62 a run, 94.4% of all, by crit 2.96 a run; crits of 6+ 2.62 a run
+  foe dark           0.29 shots a mission  5.3% | hit 76.5 crit of hits 28.1 | HP  5.7% in crits  47% | downs 0.036 a mission, 0.34 a run,  5.6% of all, by crit 0.15 a run; crits of 6+ 0.24 a run
+  foe   never seen   0.19 shots a mission  3.4% | hit 76.6 crit of hits 27.1 | HP  3.7% in crits  45% | downs 0.021 a mission, 0.20 a run,  3.4% of all, by crit 0.10 a run; crits of 6+ 0.17 a run
+  foe   10+ tiles    0.26 shots a mission  4.8% | hit 75.8 crit of hits 29.3 | HP  5.2% in crits  48% | downs 0.030 a mission, 0.28 a run,  4.8% of all, by crit 0.14 a run; crits of 6+ 0.23 a run
+
+== d4: runs 200 won 70.5% missions 1840
+  SHARPSHOOTER  seats 24.2% dmg 41.0% kills 34.8% a man-mission  38.8 HP | pierce 29.5% certain  9.1% of theirs | M6+: seats 24.6 dmg 42.2 kills 34.5
+  GUNNER        seats 26.5% dmg 24.6% kills 26.7% a man-mission  21.3 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 26.5 dmg 25.4 kills 28.3
+  RANGER        seats 20.2% dmg 15.7% kills 17.8% a man-mission  17.8 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 17.9 dmg 13.8 kills 14.7
+  ASSAULT       seats 21.4% dmg 15.7% kills 16.6% a man-mission  16.7 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 20.8 dmg 15.4 kills 17.4
+  CORPSMAN      seats  7.8% dmg  3.0% kills  4.2% a man-mission   8.9 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 10.2 dmg  3.2 kills  5.0
+  all damage: pierce 12.1% certain 3.7%
+  P: 1530 uses, 0.83 a mission, 16.1 HP a use, kills 0.54; on the line 1.58; aimed at: tiles median 11, 90% 18, >10 58% >15 21% >20 1%; walls to the aimed 0/1/2/3+ 20/34/26/21
+     HP by walls 0/1/2/3+ 25/34/23/19%, HP beyond 15 tiles 19%; unseen: 3.7% of those on lines, 3.9% of HP, 2.3% of kills, uses with one 5.6%; asleep 1.2%; 30+ HP 9.9% 20+ 29.5%
+  C: 485 uses, 0.26 a mission, 15.7 HP a use, kills 0.56; on the line 1.00; aimed at: tiles median 12, 90% 19, >10 56% >15 24% >20 6%; walls to the aimed 0/1/2/3+ 23/31/23/24
+     HP by walls 0/1/2/3+ 23/31/22/23%, HP beyond 15 tiles 25%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           8.41 shots a mission 94.7% | hit 81.6 crit of hits 32.5 | HP 94.2% in crits  49% | downs 0.940 a mission, 8.64 a run, 94.2% of all, by crit 4.73 a run; crits of 6+ 3.35 a run
+  foe dark           0.47 shots a mission  5.3% | hit 75.9 crit of hits 29.8 | HP  5.8% in crits  45% | downs 0.058 a mission, 0.53 a run,  5.8% of all, by crit 0.27 a run; crits of 6+ 0.28 a run
+  foe   never seen   0.27 shots a mission  3.0% | hit 75.1 crit of hits 27.6 | HP  3.3% in crits  42% | downs 0.027 a mission, 0.24 a run,  2.7% of all, by crit 0.12 a run; crits of 6+ 0.17 a run
+  foe   10+ tiles    0.44 shots a mission  4.9% | hit 75.3 crit of hits 29.5 | HP  5.4% in crits  45% | downs 0.049 a mission, 0.46 a run,  5.0% of all, by crit 0.24 a run; crits of 6+ 0.28 a run
+
+== d6: runs 200 won 39.5% missions 1603
+  SHARPSHOOTER  seats 24.9% dmg 43.1% kills 37.5% a man-mission  41.4 HP | pierce 25.9% certain  8.0% of theirs | M6+: seats 25.8 dmg 44.0 kills 37.2
+  GUNNER        seats 25.3% dmg 24.7% kills 26.0% a man-mission  23.3 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 25.3 dmg 26.1 kills 28.2
+  ASSAULT       seats 23.4% dmg 17.2% kills 18.6% a man-mission  17.6 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 22.6 dmg 16.8 kills 19.0
+  RANGER        seats 18.0% dmg 11.7% kills 13.5% a man-mission  15.6 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 14.5 dmg  9.3 kills 10.1
+  CORPSMAN      seats  8.5% dmg  3.3% kills  4.3% a man-mission   9.2 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 11.8 dmg  3.8 kills  5.4
+  all damage: pierce 11.2% certain 3.4%
+  P: 1174 uses, 0.73 a mission, 16.2 HP a use, kills 0.52; on the line 1.56; aimed at: tiles median 12, 90% 18, >10 61% >15 25% >20 1%; walls to the aimed 0/1/2/3+ 19/34/27/20
+     HP by walls 0/1/2/3+ 23/32/26/18%, HP beyond 15 tiles 22%; unseen: 4.7% of those on lines, 4.7% of HP, 3.1% of kills, uses with one 6.6%; asleep 1.4%; 30+ HP 10.3% 20+ 29.6%
+  C: 372 uses, 0.23 a mission, 15.7 HP a use, kills 0.50; on the line 1.00; aimed at: tiles median 12, 90% 18, >10 60% >15 24% >20 4%; walls to the aimed 0/1/2/3+ 23/31/27/19
+     HP by walls 0/1/2/3+ 23/32/25/20%, HP beyond 15 tiles 24%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           9.60 shots a mission 94.8% | hit 81.7 crit of hits 31.4 | HP 93.8% in crits  47% | downs 1.237 a mission, 9.91 a run, 92.8% of all, by crit 5.25 a run; crits of 6+ 3.42 a run
+  foe dark           0.52 shots a mission  5.2% | hit 79.8 crit of hits 27.0 | HP  6.2% in crits  41% | downs 0.097 a mission, 0.78 a run,  7.2% of all, by crit 0.42 a run; crits of 6+ 0.30 a run
+  foe   never seen   0.31 shots a mission  3.1% | hit 81.6 crit of hits 28.0 | HP  3.8% in crits  42% | downs 0.054 a mission, 0.43 a run,  4.1% of all, by crit 0.23 a run; crits of 6+ 0.20 a run
+  foe   10+ tiles    0.47 shots a mission  4.7% | hit 80.1 crit of hits 27.3 | HP  5.7% in crits  42% | downs 0.085 a mission, 0.69 a run,  6.4% of all, by crit 0.39 a run; crits of 6+ 0.28 a run
+
+== dr: runs 200 won 61.5% missions 1917
+  SHARPSHOOTER  seats 22.1% dmg 34.7% kills 34.3% a man-mission  22.3 HP | pierce 22.5% certain  9.1% of theirs | M6+: seats 21.4 dmg 35.6 kills 35.6
+  GUNNER        seats 24.7% dmg 22.8% kills 24.3% a man-mission  13.1 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 23.8 dmg 23.7 kills 25.9
+  ASSAULT       seats 22.3% dmg 21.9% kills 20.3% a man-mission  13.9 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 21.8 dmg 20.7 kills 19.2
+  RANGER        seats 22.2% dmg 16.2% kills 17.7% a man-mission  10.4 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 21.3 dmg 15.0 kills 14.8
+  CORPSMAN      seats  8.8% dmg  4.4% kills  3.4% a man-mission   7.1 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 11.7 dmg  5.1 kills  4.5
+  all damage: pierce 7.8% certain 3.1%
+  P: 855 uses, 0.45 a mission, 11.9 HP a use, kills 0.56; on the line 1.28; aimed at: tiles median 11, 90% 17, >10 51% >15 17% >20 0%; walls to the aimed 0/1/2/3+ 22/36/24/18
+     HP by walls 0/1/2/3+ 26/33/23/18%, HP beyond 15 tiles 17%; unseen: 8.1% of those on lines, 7.9% of HP, 8.4% of kills, uses with one 9.8%; asleep 0.5%; 30+ HP 3.2% 20+ 13.6%
+  C: 290 uses, 0.15 a mission, 14.2 HP a use, kills 0.58; on the line 1.00; aimed at: tiles median 11, 90% 19, >10 54% >15 24% >20 4%; walls to the aimed 0/1/2/3+ 23/30/30/16
+     HP by walls 0/1/2/3+ 24/31/29/17%, HP beyond 15 tiles 26%; unseen: 5.9% of those on lines, 6.3% of HP, 5.9% of kills, uses with one 5.9%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           7.85 shots a mission 96.2% | hit 84.2 crit of hits 32.8 | HP 96.0% in crits  49% | downs 1.219 a mission, 11.68 a run, 96.3% of all, by crit 6.39 a run; crits of 6+ 3.69 a run
+  foe dark           0.31 shots a mission  3.8% | hit 77.4 crit of hits 26.1 | HP  4.0% in crits  43% | downs 0.047 a mission, 0.45 a run,  3.7% of all, by crit 0.21 a run; crits of 6+ 0.24 a run
+  foe   never seen   0.31 shots a mission  3.8% | hit 77.4 crit of hits 26.1 | HP  4.0% in crits  43% | downs 0.047 a mission, 0.45 a run,  3.7% of all, by crit 0.21 a run; crits of 6+ 0.24 a run
+  foe   10+ tiles    0.29 shots a mission  3.5% | hit 77.0 crit of hits 26.3 | HP  3.7% in crits  44% | downs 0.044 a mission, 0.42 a run,  3.5% of all, by crit 0.20 a run; crits of 6+ 0.24 a run
+
+== d8: runs 100 won 10.0% missions 523
+  SHARPSHOOTER  seats 24.1% dmg 39.9% kills 36.0% a man-mission  32.3 HP | pierce 20.8% certain  5.2% of theirs | M6+: seats 24.8 dmg 39.8 kills 34.9
+  GUNNER        seats 27.3% dmg 27.9% kills 28.2% a man-mission  19.9 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 30.9 dmg 34.6 kills 34.3
+  ASSAULT       seats 22.4% dmg 16.1% kills 16.1% a man-mission  14.1 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 19.7 dmg 15.1 kills 17.3
+  RANGER        seats 21.1% dmg 13.8% kills 16.9% a man-mission  12.8 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 14.6 dmg  7.8 kills  9.0
+  CORPSMAN      seats  5.0% dmg  2.3% kills  2.9% a man-mission   8.8 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats  9.9 dmg  2.8 kills  4.5
+  all damage: pierce 8.3% certain 2.1%
+  P: 232 uses, 0.44 a mission, 15.4 HP a use, kills 0.59; on the line 1.54; aimed at: tiles median 12, 90% 18, >10 57% >15 24% >20 1%; walls to the aimed 0/1/2/3+ 16/31/27/25
+     HP by walls 0/1/2/3+ 21/31/27/22%, HP beyond 15 tiles 25%; unseen: 6.1% of those on lines, 5.6% of HP, 5.1% of kills, uses with one 8.6%; asleep 1.4%; 30+ HP 9.1% 20+ 26.7%
+  C: 58 uses, 0.11 a mission, 15.4 HP a use, kills 0.48; on the line 1.00; aimed at: tiles median 10, 90% 18, >10 45% >15 26% >20 5%; walls to the aimed 0/1/2/3+ 16/41/29/14
+     HP by walls 0/1/2/3+ 15/41/31/13%, HP beyond 15 tiles 27%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           8.40 shots a mission 95.1% | hit 82.0 crit of hits 31.4 | HP 94.2% in crits  47% | downs 1.306 a mission, 6.83 a run, 92.3% of all, by crit 3.23 a run; crits of 6+ 2.90 a run
+  foe dark           0.43 shots a mission  4.9% | hit 77.8 crit of hits 30.9 | HP  5.8% in crits  45% | downs 0.109 a mission, 0.57 a run,  7.7% of all, by crit 0.28 a run; crits of 6+ 0.24 a run
+  foe   never seen   0.23 shots a mission  2.6% | hit 74.6 crit of hits 29.7 | HP  2.9% in crits  43% | downs 0.061 a mission, 0.32 a run,  4.3% of all, by crit 0.13 a run; crits of 6+ 0.12 a run
+  foe   10+ tiles    0.39 shots a mission  4.4% | hit 78.9 crit of hits 31.1 | HP  5.4% in crits  45% | downs 0.099 a mission, 0.52 a run,  7.0% of all, by crit 0.26 a run; crits of 6+ 0.21 a run
+
+===== TUNING, telemetry of slots 1450000-1450099 (v = variant 1, x = variant 2; 'runs' and 'won' in the d and v heads count the whole file: use the table above) =====
+
+== d4: runs 200 won 70.5% missions 920
+  SHARPSHOOTER  seats 23.2% dmg 39.3% kills 33.1% a man-mission  38.5 HP | pierce 30.8% certain  8.5% of theirs | M6+: seats 23.4 dmg 40.2 kills 32.3
+  GUNNER        seats 26.7% dmg 25.2% kills 27.1% a man-mission  21.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 26.9 dmg 26.0 kills 28.5
+  ASSAULT       seats 22.0% dmg 16.4% kills 18.2% a man-mission  16.9 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 21.7 dmg 16.3 kills 19.4
+  RANGER        seats 20.9% dmg 16.3% kills 17.8% a man-mission  17.8 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 18.6 dmg 14.5 kills 15.4
+  CORPSMAN      seats  7.2% dmg  2.9% kills  3.8% a man-mission   9.2 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats  9.4 dmg  3.0 kills  4.4
+  all damage: pierce 12.1% certain 3.3%
+  P: 753 uses, 0.82 a mission, 16.3 HP a use, kills 0.51; on the line 1.58; aimed at: tiles median 12, 90% 17, >10 59% >15 21% >20 1%; walls to the aimed 0/1/2/3+ 19/34/24/23
+     HP by walls 0/1/2/3+ 25/34/21/21%, HP beyond 15 tiles 20%; unseen: 3.6% of those on lines, 3.9% of HP, 3.1% of kills, uses with one 5.4%; asleep 1.2%; 30+ HP 10.5% 20+ 29.9%
+  C: 214 uses, 0.23 a mission, 15.7 HP a use, kills 0.54; on the line 1.00; aimed at: tiles median 11, 90% 19, >10 57% >15 24% >20 7%; walls to the aimed 0/1/2/3+ 24/31/21/25
+     HP by walls 0/1/2/3+ 24/32/20/24%, HP beyond 15 tiles 25%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           8.62 shots a mission 95.0% | hit 81.8 crit of hits 33.0 | HP 94.8% in crits  50% | downs 0.998 a mission, 4.59 a run, 95.5% of all, by crit 2.62 a run; crits of 6+ 1.79 a run
+  foe dark           0.45 shots a mission  5.0% | hit 74.3 crit of hits 28.1 | HP  5.2% in crits  43% | downs 0.047 a mission, 0.21 a run,  4.5% of all, by crit 0.11 a run; crits of 6+ 0.12 a run
+  foe   never seen   0.27 shots a mission  2.9% | hit 74.0 crit of hits 28.0 | HP  3.2% in crits  43% | downs 0.027 a mission, 0.12 a run,  2.6% of all, by crit 0.07 a run; crits of 6+ 0.09 a run
+  foe   10+ tiles    0.41 shots a mission  4.6% | hit 73.9 crit of hits 26.7 | HP  4.8% in crits  42% | downs 0.038 a mission, 0.17 a run,  3.6% of all, by crit 0.09 a run; crits of 6+ 0.12 a run
+
+== v4: runs 100 won 0.0% missions 907
+  SHARPSHOOTER  seats 22.9% dmg 38.2% kills 33.1% a man-mission  37.3 HP | pierce 27.8% certain  6.7% of theirs | M6+: seats 22.7 dmg 38.9 kills 32.2
+  GUNNER        seats 26.1% dmg 24.8% kills 26.5% a man-mission  21.2 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 25.8 dmg 25.3 kills 27.7
+  ASSAULT       seats 22.2% dmg 17.3% kills 18.7% a man-mission  17.4 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 21.9 dmg 17.5 kills 20.3
+  RANGER        seats 21.1% dmg 16.6% kills 17.8% a man-mission  17.6 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 19.0 dmg 14.9 kills 15.3
+  CORPSMAN      seats  7.8% dmg  3.1% kills  3.9% a man-mission   9.0 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 10.6 dmg  3.4 kills  4.6
+  all damage: pierce 10.6% certain 2.5%
+  P: 647 uses, 0.71 a mission, 16.0 HP a use, kills 0.50; on the line 1.60; aimed at: tiles median 11, 90% 17, >10 53% >15 16% >20 0%; walls to the aimed 0/1/2/3+ 49/51/0/0
+     HP by walls 0/1/2/3+ 56/44/0/0%, HP beyond 15 tiles 15%; unseen: 1.9% of those on lines, 1.9% of HP, 0.6% of kills, uses with one 2.9%; asleep 0.7%; 30+ HP 9.3% 20+ 30.1%
+  C: 159 uses, 0.18 a mission, 15.6 HP a use, kills 0.59; on the line 1.00; aimed at: tiles median 10, 90% 17, >10 49% >15 18% >20 4%; walls to the aimed 0/1/2/3+ 61/39/0/0
+     HP by walls 0/1/2/3+ 62/38/0/0%, HP beyond 15 tiles 18%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           8.66 shots a mission 95.2% | hit 81.5 crit of hits 33.8 | HP 95.0% in crits  50% | downs 1.046 a mission, 9.49 a run, 95.5% of all, by crit 5.61 a run; crits of 6+ 3.41 a run
+  foe dark           0.44 shots a mission  4.8% | hit 72.8 crit of hits 24.7 | HP  5.0% in crits  39% | downs 0.050 a mission, 0.45 a run,  4.5% of all, by crit 0.22 a run; crits of 6+ 0.25 a run
+  foe   never seen   0.26 shots a mission  2.8% | hit 76.9 crit of hits 25.0 | HP  3.2% in crits  38% | downs 0.032 a mission, 0.29 a run,  2.9% of all, by crit 0.14 a run; crits of 6+ 0.16 a run
+  foe   10+ tiles    0.40 shots a mission  4.4% | hit 72.9 crit of hits 24.4 | HP  4.7% in crits  39% | downs 0.042 a mission, 0.38 a run,  3.8% of all, by crit 0.18 a run; crits of 6+ 0.25 a run
+
+== x4: runs 100 won 59.0% missions 902
+  SHARPSHOOTER  seats 22.6% dmg 36.7% kills 32.3% a man-mission  35.1 HP | pierce 24.9% certain  5.9% of theirs | M6+: seats 22.2 dmg 36.8 kills 30.7
+  GUNNER        seats 26.6% dmg 25.7% kills 27.5% a man-mission  21.0 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 26.7 dmg 26.8 kills 29.7
+  RANGER        seats 21.2% dmg 17.4% kills 17.9% a man-mission  17.7 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 19.2 dmg 15.9 kills 15.2
+  ASSAULT       seats 21.5% dmg 16.8% kills 18.0% a man-mission  16.8 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 20.7 dmg 16.7 kills 19.1
+  CORPSMAN      seats  8.0% dmg  3.4% kills  4.3% a man-mission   9.2 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 11.2 dmg  3.8 kills  5.3
+  all damage: pierce 9.1% certain 2.2%
+  P: 559 uses, 0.62 a mission, 15.3 HP a use, kills 0.48; on the line 1.53; aimed at: tiles median 10, 90% 14, >10 46% >15 0% >20 0%; walls to the aimed 0/1/2/3+ 48/52/0/0
+     HP by walls 0/1/2/3+ 54/46/0/0%, HP beyond 15 tiles 0%; unseen: 1.6% of those on lines, 2.0% of HP, 1.1% of kills, uses with one 2.3%; asleep 0.2%; 30+ HP 8.6% 20+ 26.1%
+  C: 129 uses, 0.14 a mission, 15.6 HP a use, kills 0.64; on the line 1.00; aimed at: tiles median 10, 90% 14, >10 43% >15 0% >20 0%; walls to the aimed 0/1/2/3+ 68/32/0/0
+     HP by walls 0/1/2/3+ 69/31/0/0%, HP beyond 15 tiles 0%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           8.91 shots a mission 95.0% | hit 82.2 crit of hits 32.9 | HP 95.1% in crits  50% | downs 1.090 a mission, 9.83 a run, 94.3% of all, by crit 5.70 a run; crits of 6+ 3.71 a run
+  foe dark           0.47 shots a mission  5.0% | hit 74.2 crit of hits 26.5 | HP  4.9% in crits  41% | downs 0.065 a mission, 0.59 a run,  5.7% of all, by crit 0.33 a run; crits of 6+ 0.25 a run
+  foe   never seen   0.27 shots a mission  2.9% | hit 76.6 crit of hits 26.8 | HP  3.1% in crits  42% | downs 0.043 a mission, 0.39 a run,  3.7% of all, by crit 0.20 a run; crits of 6+ 0.17 a run
+  foe   10+ tiles    0.43 shots a mission  4.6% | hit 74.1 crit of hits 26.0 | HP  4.6% in crits  41% | downs 0.058 a mission, 0.52 a run,  5.0% of all, by crit 0.29 a run; crits of 6+ 0.25 a run
+
+== d6: runs 200 won 39.5% missions 793
+  SHARPSHOOTER  seats 25.1% dmg 43.9% kills 37.9% a man-mission  41.8 HP | pierce 28.0% certain  7.6% of theirs | M6+: seats 26.5 dmg 45.4 kills 37.8
+  GUNNER        seats 24.9% dmg 23.4% kills 25.1% a man-mission  22.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 24.2 dmg 24.6 kills 27.1
+  ASSAULT       seats 24.6% dmg 19.0% kills 20.2% a man-mission  18.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 24.1 dmg 18.6 kills 20.6
+  RANGER        seats 17.6% dmg 11.0% kills 13.3% a man-mission  14.9 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 13.8 dmg  8.3 kills  9.8
+  CORPSMAN      seats  7.8% dmg  2.7% kills  3.5% a man-mission   8.2 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 11.4 dmg  3.0 kills  4.6
+  all damage: pierce 12.3% certain 3.4%
+  P: 645 uses, 0.81 a mission, 16.2 HP a use, kills 0.51; on the line 1.56; aimed at: tiles median 12, 90% 18, >10 61% >15 25% >20 1%; walls to the aimed 0/1/2/3+ 18/33/27/22
+     HP by walls 0/1/2/3+ 22/30/26/22%, HP beyond 15 tiles 22%; unseen: 4.4% of those on lines, 4.2% of HP, 2.7% of kills, uses with one 6.2%; asleep 1.7%; 30+ HP 10.7% 20+ 29.5%
+  C: 181 uses, 0.23 a mission, 15.7 HP a use, kills 0.55; on the line 1.00; aimed at: tiles median 12, 90% 18, >10 63% >15 22% >20 3%; walls to the aimed 0/1/2/3+ 25/34/23/18
+     HP by walls 0/1/2/3+ 26/35/22/18%, HP beyond 15 tiles 23%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           9.56 shots a mission 95.3% | hit 81.7 crit of hits 31.5 | HP 94.4% in crits  47% | downs 1.235 a mission, 4.89 a run, 93.5% of all, by crit 2.57 a run; crits of 6+ 1.70 a run
+  foe dark           0.47 shots a mission  4.7% | hit 80.9 crit of hits 26.9 | HP  5.6% in crits  42% | downs 0.086 a mission, 0.34 a run,  6.5% of all, by crit 0.17 a run; crits of 6+ 0.15 a run
+  foe   never seen   0.29 shots a mission  2.9% | hit 79.9 crit of hits 28.4 | HP  3.5% in crits  43% | downs 0.053 a mission, 0.21 a run,  4.0% of all, by crit 0.10 a run; crits of 6+ 0.10 a run
+  foe   10+ tiles    0.42 shots a mission  4.2% | hit 81.6 crit of hits 26.2 | HP  5.1% in crits  41% | downs 0.077 a mission, 0.30 a run,  5.8% of all, by crit 0.15 a run; crits of 6+ 0.13 a run
+
+== v6: runs 100 won 0.0% missions 790
+  SHARPSHOOTER  seats 25.3% dmg 43.1% kills 38.5% a man-mission  40.1 HP | pierce 25.2% certain  6.8% of theirs | M6+: seats 26.6 dmg 44.6 kills 39.2
+  GUNNER        seats 24.8% dmg 23.2% kills 24.7% a man-mission  22.0 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 23.9 dmg 24.0 kills 25.8
+  ASSAULT       seats 24.2% dmg 18.6% kills 19.4% a man-mission  18.1 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 23.4 dmg 18.0 kills 19.5
+  RANGER        seats 17.8% dmg 11.8% kills 13.7% a man-mission  15.7 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 14.2 dmg  9.7 kills 10.5
+  CORPSMAN      seats  7.9% dmg  3.2% kills  3.7% a man-mission   9.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 11.8 dmg  3.8 kills  5.1
+  all damage: pierce 10.9% certain 3.0%
+  P: 598 uses, 0.76 a mission, 15.0 HP a use, kills 0.53; on the line 1.49; aimed at: tiles median 11, 90% 17, >10 54% >15 16% >20 0%; walls to the aimed 0/1/2/3+ 46/54/0/0
+     HP by walls 0/1/2/3+ 53/47/0/0%, HP beyond 15 tiles 14%; unseen: 1.7% of those on lines, 1.8% of HP, 1.0% of kills, uses with one 2.5%; asleep 0.8%; 30+ HP 7.9% 20+ 26.8%
+  C: 154 uses, 0.19 a mission, 15.8 HP a use, kills 0.58; on the line 1.00; aimed at: tiles median 11, 90% 17, >10 54% >15 18% >20 5%; walls to the aimed 0/1/2/3+ 56/44/0/0
+     HP by walls 0/1/2/3+ 56/44/0/0%, HP beyond 15 tiles 17%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           9.73 shots a mission 95.0% | hit 82.4 crit of hits 31.5 | HP 93.9% in crits  47% | downs 1.299 a mission, 10.26 a run, 92.7% of all, by crit 5.32 a run; crits of 6+ 3.66 a run
+  foe dark           0.51 shots a mission  5.0% | hit 80.2 crit of hits 29.3 | HP  6.1% in crits  44% | downs 0.103 a mission, 0.81 a run,  7.3% of all, by crit 0.40 a run; crits of 6+ 0.34 a run
+  foe   never seen   0.31 shots a mission  3.0% | hit 76.9 crit of hits 32.3 | HP  3.7% in crits  47% | downs 0.065 a mission, 0.51 a run,  4.6% of all, by crit 0.25 a run; crits of 6+ 0.23 a run
+  foe   10+ tiles    0.46 shots a mission  4.5% | hit 80.6 crit of hits 29.2 | HP  5.6% in crits  43% | downs 0.092 a mission, 0.73 a run,  6.6% of all, by crit 0.36 a run; crits of 6+ 0.31 a run
+
+== x6: runs 100 won 37.0% missions 799
+  SHARPSHOOTER  seats 25.7% dmg 44.5% kills 38.9% a man-mission  41.0 HP | pierce 24.5% certain  6.1% of theirs | M6+: seats 27.4 dmg 46.5 kills 39.9
+  GUNNER        seats 25.0% dmg 24.0% kills 25.5% a man-mission  22.7 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 24.3 dmg 25.1 kills 27.2
+  ASSAULT       seats 23.1% dmg 17.4% kills 18.6% a man-mission  17.8 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 21.1 dmg 16.2 kills 17.9
+  RANGER        seats 17.5% dmg 10.5% kills 12.6% a man-mission  14.2 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 13.7 dmg  7.8 kills  8.6
+  CORPSMAN      seats  8.7% dmg  3.6% kills  4.5% a man-mission   9.7 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 13.6 dmg  4.3 kills  6.3
+  all damage: pierce 10.9% certain 2.7%
+  P: 599 uses, 0.75 a mission, 15.2 HP a use, kills 0.53; on the line 1.49; aimed at: tiles median 10, 90% 14, >10 44% >15 0% >20 0%; walls to the aimed 0/1/2/3+ 50/50/0/0
+     HP by walls 0/1/2/3+ 56/44/0/0%, HP beyond 15 tiles 0%; unseen: 1.6% of those on lines, 1.5% of HP, 2.2% of kills, uses with one 2.2%; asleep 0.1%; 30+ HP 7.5% 20+ 26.7%
+  C: 144 uses, 0.18 a mission, 15.8 HP a use, kills 0.57; on the line 1.00; aimed at: tiles median 9, 90% 13, >10 37% >15 0% >20 0%; walls to the aimed 0/1/2/3+ 56/44/0/0
+     HP by walls 0/1/2/3+ 56/44/0/0%, HP beyond 15 tiles 0%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           9.90 shots a mission 94.7% | hit 82.3 crit of hits 30.7 | HP 93.8% in crits  46% | downs 1.282 a mission, 10.24 a run, 92.7% of all, by crit 5.27 a run; crits of 6+ 3.57 a run
+  foe dark           0.55 shots a mission  5.3% | hit 79.7 crit of hits 29.7 | HP  6.2% in crits  43% | downs 0.101 a mission, 0.81 a run,  7.3% of all, by crit 0.45 a run; crits of 6+ 0.33 a run
+  foe   never seen   0.31 shots a mission  3.0% | hit 77.5 crit of hits 30.6 | HP  3.7% in crits  44% | downs 0.058 a mission, 0.46 a run,  4.2% of all, by crit 0.24 a run; crits of 6+ 0.20 a run
+  foe   10+ tiles    0.51 shots a mission  4.9% | hit 80.0 crit of hits 29.5 | HP  5.8% in crits  43% | downs 0.093 a mission, 0.74 a run,  6.7% of all, by crit 0.42 a run; crits of 6+ 0.30 a run
+
+===== THE SHIPPED BUILD, slots 1450000-1450099 (q5) =====
+
+== s4b: runs 100 won 69.0% missions 920
+  SHARPSHOOTER  seats 23.2% dmg 39.3% kills 33.1% a man-mission  38.5 HP | pierce 30.8% certain  8.5% of theirs | M6+: seats 23.4 dmg 40.2 kills 32.3
+  GUNNER        seats 26.7% dmg 25.2% kills 27.1% a man-mission  21.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 26.9 dmg 26.0 kills 28.5
+  ASSAULT       seats 22.0% dmg 16.4% kills 18.2% a man-mission  16.9 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 21.7 dmg 16.3 kills 19.4
+  RANGER        seats 20.9% dmg 16.3% kills 17.8% a man-mission  17.8 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 18.6 dmg 14.5 kills 15.4
+  CORPSMAN      seats  7.2% dmg  2.9% kills  3.8% a man-mission   9.2 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats  9.4 dmg  3.0 kills  4.4
+  all damage: pierce 12.1% certain 3.3%
+  P: 753 uses, 0.82 a mission, 16.3 HP a use, kills 0.51; on the line 1.58; aimed at: tiles median 12, 90% 17, >10 59% >15 21% >20 1%; walls to the aimed 0/1/2/3+ 33/25/21/21
+     HP by walls 0/1/2/3+ 37/25/18/20%, HP beyond 15 tiles 20%; unseen: 3.6% of those on lines, 3.9% of HP, 3.1% of kills, uses with one 5.4%; asleep 1.2%; 30+ HP 10.5% 20+ 29.9%
+  C: 214 uses, 0.23 a mission, 15.7 HP a use, kills 0.54; on the line 1.00; aimed at: tiles median 11, 90% 19, >10 57% >15 24% >20 7%; walls to the aimed 0/1/2/3+ 34/24/17/24
+     HP by walls 0/1/2/3+ 34/25/17/23%, HP beyond 15 tiles 25%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           8.62 shots a mission 95.0% | hit 81.8 crit of hits 33.0 | HP 94.8% in crits  50% | downs 0.998 a mission, 9.18 a run, 95.5% of all, by crit 5.23 a run; crits of 6+ 3.59 a run
+  foe dark           0.45 shots a mission  5.0% | hit 74.3 crit of hits 28.1 | HP  5.2% in crits  43% | downs 0.047 a mission, 0.43 a run,  4.5% of all, by crit 0.22 a run; crits of 6+ 0.25 a run
+  foe   never seen   0.27 shots a mission  2.9% | hit 74.0 crit of hits 28.0 | HP  3.2% in crits  43% | downs 0.027 a mission, 0.25 a run,  2.6% of all, by crit 0.15 a run; crits of 6+ 0.18 a run
+  foe   10+ tiles    0.41 shots a mission  4.6% | hit 73.9 crit of hits 26.7 | HP  4.8% in crits  42% | downs 0.038 a mission, 0.35 a run,  3.6% of all, by crit 0.18 a run; crits of 6+ 0.25 a run
+
+== s6b: runs 100 won 39.0% missions 793
+  SHARPSHOOTER  seats 25.1% dmg 43.9% kills 37.9% a man-mission  41.8 HP | pierce 28.0% certain  7.6% of theirs | M6+: seats 26.5 dmg 45.4 kills 37.8
+  GUNNER        seats 24.9% dmg 23.4% kills 25.1% a man-mission  22.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 24.2 dmg 24.6 kills 27.1
+  ASSAULT       seats 24.6% dmg 19.0% kills 20.2% a man-mission  18.5 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 24.1 dmg 18.6 kills 20.6
+  RANGER        seats 17.6% dmg 11.0% kills 13.3% a man-mission  14.9 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 13.8 dmg  8.3 kills  9.8
+  CORPSMAN      seats  7.8% dmg  2.7% kills  3.5% a man-mission   8.2 HP | pierce  0.0% certain  0.0% of theirs | M6+: seats 11.4 dmg  3.0 kills  4.6
+  all damage: pierce 12.3% certain 3.4%
+  P: 645 uses, 0.81 a mission, 16.2 HP a use, kills 0.51; on the line 1.56; aimed at: tiles median 12, 90% 18, >10 61% >15 25% >20 1%; walls to the aimed 0/1/2/3+ 29/25/24/21
+     HP by walls 0/1/2/3+ 32/24/23/21%, HP beyond 15 tiles 22%; unseen: 4.4% of those on lines, 4.2% of HP, 2.7% of kills, uses with one 6.2%; asleep 1.7%; 30+ HP 10.7% 20+ 29.5%
+  C: 181 uses, 0.23 a mission, 15.7 HP a use, kills 0.55; on the line 1.00; aimed at: tiles median 12, 90% 18, >10 63% >15 22% >20 3%; walls to the aimed 0/1/2/3+ 33/29/20/18
+     HP by walls 0/1/2/3+ 32/30/20/18%, HP beyond 15 tiles 23%; unseen: 0.0% of those on lines, 0.0% of HP, 0.0% of kills, uses with one 0.0%; asleep 0.0%; 30+ HP 0.0% 20+ 0.0%
+  foe seen           9.56 shots a mission 95.3% | hit 81.7 crit of hits 31.5 | HP 94.4% in crits  47% | downs 1.235 a mission, 9.79 a run, 93.5% of all, by crit 5.14 a run; crits of 6+ 3.40 a run
+  foe dark           0.47 shots a mission  4.7% | hit 80.9 crit of hits 26.9 | HP  5.6% in crits  42% | downs 0.086 a mission, 0.68 a run,  6.5% of all, by crit 0.34 a run; crits of 6+ 0.30 a run
+  foe   never seen   0.29 shots a mission  2.9% | hit 79.9 crit of hits 28.4 | HP  3.5% in crits  43% | downs 0.053 a mission, 0.42 a run,  4.0% of all, by crit 0.20 a run; crits of 6+ 0.20 a run
+  foe   10+ tiles    0.42 shots a mission  4.2% | hit 81.6 crit of hits 26.2 | HP  5.1% in crits  41% | downs 0.077 a mission, 0.61 a run,  5.8% of all, by crit 0.31 a run; crits of 6+ 0.26 a run

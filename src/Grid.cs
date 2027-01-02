@@ -205,6 +205,9 @@ public partial class Grid
         SeedCoverVolumes();
     }
 
+    /// The piece on this tile was never there.
+    public void ClearCover(int x, int y) { Tiles[x, y] = TileType.Floor; CoverHp[x, y] = 0; CoverSeed[x, y] = NoSeed; }
+
     /// Apply `dmg` to a cover tile, degrading High->Low->Floor as its HP runs out.
     public CoverHit DamageCover(int x, int y, int dmg)
     {

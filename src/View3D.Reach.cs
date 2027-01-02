@@ -197,6 +197,12 @@ public static partial class View3D
             if (!g.Grid.IsCover(x, y)) Corners(g.Grid, x, y, 0.06f, 0.05f, 0.9f, 2.4f, c);
             else Box(Wx(x) + 0.02f, y + 0.02f, Wx(x) + 0.98f, y + 0.98f, lo, (g.Grid.Tiles[x, y] == TileType.HighCover ? HighH : LowH) + 0.05f);
         }
+        if (v.Breaks != null) foreach (var (x, y, low) in v.Breaks(g, u, g.TgtX, g.TgtY))
+        {
+            // the part that goes: all of it, or the upper half of a wall that is left as LOW cover
+            float lo = GroundY(g.Grid, x, y) + 0.03f, top = (g.Grid.Tiles[x, y] == TileType.HighCover ? HighH : LowH) + 0.05f, from = low ? LowH + 0.02f : 0f;
+            Box(Wx(x) + 0.02f, y + 0.02f, Wx(x) + 0.98f, y + 0.98f, lo + from, top - from);
+        }
         if (v.Through != null && g.TgtUnit is { } hit)
         {
             // through the wall and out of the other side, at the height of a chest

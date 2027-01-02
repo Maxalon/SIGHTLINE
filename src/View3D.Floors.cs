@@ -73,6 +73,8 @@ public static partial class View3D
     /// The player has just chosen a floor: it stays when a banner or a march's note that had the picture is over, as long as the same soldier is in hand and on the same floor.
     /// One who has just changed floor is followed first.
     public static void KeepFloor(Game g) => _byHand = g.Grid.Slab != null && g.Selected is { } s && !(_floorFor.who == s && _floorFor.where != FloorIn(g.Grid, s)) ? (s, FloorIn(g.Grid, s), g.Picks) : null;
+    /// And it is the switch that chose it: in a tower the soldier in hand may now be behind a panel (View3D.Clear.cs).
+    public static void FloorStepped(Game g) { KeepFloor(g); _stepped = Atlas.Tall; }
     static int FloorIn(Grid g, Unit u) => g.FloorAt(u.X) > 0 ? g.FloorAt(u.X) : g.Up[u.X, u.Y] > 0 ? 0 : -1;
     public static int FloorPin = -1;            // harness: a staged picture stays on this floor
     /// The picture goes where the selected soldier is, or the hostile that acts: when one is picked, and when it
@@ -146,11 +148,11 @@ public static partial class View3D
     /// On the frame when there is more than one floor to look at: which one it is, and a click for the next.
     public static Rectangle FloorChip => TopFloor > 0 && Atlas.Tall ? SectionRect : TopFloor > 0 ? new Rectangle(Cfg.ScreenW - 176, _chipY, 156, 26) : default;
     const float ChipTop = 82f; static float _chipY = ChipTop;
-    /// It hangs over the board, so it steps down when a marker is under it; never from under the pointer.
+    /// It hangs over the board, so it steps down when a marker, or a thing the mission wants, or the room for its name, is under it; never from under the pointer.
     static void PlaceFloorChip(Game g, Camera3D cam)
     {
         if (TopFloor == 0 || Atlas.Tall || Raylib.CheckCollisionPointRec(Hud.Mouse(), FloorChip)) return;
-        bool Free() => !AllUnits(g).Exists(u => u.Alive && Vision.Shows(u) && Raylib.CheckCollisionRecs(FloorChip, MarkerAt(g.Grid, u, cam).Bounds));
+        bool Free() => !AllUnits(g).Exists(u => u.Alive && Vision.Shows(u) && Raylib.CheckCollisionRecs(FloorChip, MarkerAt(g.Grid, u, cam).Bounds)) && !(SignsStay && PlaceBoxes(g).Exists(r => Raylib.CheckCollisionRecs(FloorChip, new Rectangle(r.X - 20f, r.Y, r.Width + 40f, r.Height + 50f))));
         if (Free()) return;
         for (_chipY = ChipTop; _chipY < ChipTop + 34f * 6; _chipY += 34f) if (Free()) return;
         _chipY = ChipTop;

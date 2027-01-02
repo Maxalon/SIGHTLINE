@@ -47,7 +47,7 @@ public partial class Game
     /// The squad has given its orders; the hostiles are about to act.
     void FtFoeTurn()
     {
-        RtFoeTurn(); MdFoeTurn(); if (!FightOn) return;
+        RtFoeTurn(); MdFoeTurn(); WkFoeTurn(); if (!FightOn) return;
         FtLook(); _ft.Look.Append(_ft.Best);
         if (EvacZone.Count > 0) _ft.Walk.Append(_ft.Walk.Length > 0 ? ";" : "").Append(FtWalk());
         ClimbClose();
@@ -57,7 +57,7 @@ public partial class Game
     }
     void FtOwnTurn()
     {
-        RtOwnTurn(); MdOwnTurn(); if (!FightOn || !_ft.FoeTurn) return;
+        RtOwnTurn(); MdOwnTurn(); WkOwnTurn(); if (!FightOn || !_ft.FoeTurn) return;
         FtCount(true); FtWakes(); _ft.FoeTurn = false;
         if (_ft.LastDanger == _turnCount && _ft.Look.Length > 0) _ft.Look[^1] = char.ToUpperInvariant(_ft.Look[^1]);
         _ft.Best = 'q'; _ft.Stood = 0; FtLook();
@@ -74,7 +74,7 @@ public partial class Game
     void FtPlan(Unit e) { if (FightOn && e.Cls == "DOORMAN") _ftSaw = Players.Any(p => p.Alive && !p.Downed && !p.IsVip && CanTarget(e, p)); }
     void FtAct(Unit e, string act)
     {
-        RtAct(e, act); if (act == "grenade") MdShot(e); if (!FightOn || !Players.Any(p => p.Alive && !p.Downed)) return;
+        RtAct(e, act); if (act == "grenade") { MdShot(e); WkShot(e); } if (!FightOn || !Players.Any(p => p.Alive && !p.Downed)) return;
         _ft.Acts++; if (act is "shoot" or "grenade") { _ft.Act_Shoot++; _ft.LastDanger = _turnCount; } if (act == "grenade") { _ft.Frags++; _ft.Fought.Add(e); _ft.Now.Add(e.PodId); }
         if (AiFog && Mind(e.PodId).InSight.Count > 0) _ft.Seen = true; else _ft.Blind++;
         int off = Players.Where(p => p.Alive && !p.Downed && !p.IsVip).Select(p => Math.Abs(Grid.FloorAt(p.X) - Grid.FloorAt(e.X))).DefaultIfEmpty(0).Min();
@@ -85,7 +85,7 @@ public partial class Game
     }
     internal void FtShot(Unit a, Unit d, bool hit, int dmg)
     {
-        RtShot(a, d, hit, dmg); MdShot(a);
+        RtShot(a, d, hit, dmg); MdShot(a); WkShot(a);
         if (FightOn) { _ft.Climb.Fought.Add(Grid.FloorAt(a.X)); _ft.Climb.Fought.Add(Grid.FloorAt(d.X)); }
         if (!FightOn || a.Team != Team.Enemy) return;
         if (_ft.New.Contains(a)) { _ft.NewShots++; if (hit) _ft.NewHits++; }

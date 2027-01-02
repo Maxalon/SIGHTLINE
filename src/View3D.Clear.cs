@@ -17,6 +17,8 @@ namespace Sightline;
 ///     only the target can ask, and only as far as the soldier stays comfortable.
 ///   * Where the player's own slide ends with the soldier in hand half behind a panel, it goes on by those few pixels (`Settle`). Further
 ///     out was meant.
+///   * A floor of a tower chosen by the switch: the squad stays on its own, and slides down the picture, at worst under the action bar. The picture
+///     goes after the soldier in hand by those few pixels, and back when the next floor does not need it (`AfterStep`).
 ///   * The log gives way to whoever stands under it (`Hud.PlaceLog`), so for the others it hardly counts.
 /// Nobody the squad cannot see moves anything. At a zoom that shows the whole board nothing can slide, and nothing does.
 public static partial class View3D
@@ -28,7 +30,18 @@ public static partial class View3D
     const float Glide = 7f, Quick = 13f;                    // a shot does not wait long
     const float MustAt = 20000f, MustWho = 10000f, MustFoe = 6000f, Awake = 160f, Asleep = 150f, Mate = 140f, UnderLog = 30f;
 
-    public static void ForgetClear() { _clearFor = default; _clearAt = default; _clearTo = null; _clearShot = null; _clearFresh = true; }
+    static bool _stepped; static (Vector2 from, Vector2 to)? _lent;        // the picture as it was before it went after somebody
+    public static bool StepsClear = true;         // off only for the self-test
+    static void AfterStep(Game g, Unit u)
+    {
+        if (!_stepped || MathF.Abs(_focus - Floor) > 0.01f) return; _stepped = false; if (!StepsClear) return;
+        var was = Pan; var home = _lent is { } l && (Vector2.Distance(Pan, l.to) < 0.02f || _clearTo == l.to) ? l.from : Pan; _lent = null;
+        Pan = home; var there = WayClear(g, u, null, null, false, false, true); Vector2 At(Vector2 pan) { Pan = pan; return MarkerAt(g.Grid, u, MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH)).Plate; }
+        if (there is { } to && Vector2.Distance(At(home), At(to)) <= Few) _lent = (home, to); Pan = was;
+        if (Vector2.Distance(was, _lent?.to ?? home) > 0.02f) Slide(_lent?.to ?? home, Glide);
+    }
+
+    public static void ForgetClear() { _stepped = false; _lent = null; _clearFor = default; _clearAt = default; _clearTo = null; _clearShot = null; _clearFresh = true; }
 
     /// `at`: the hostile that is aimed at, unless the pointer is on it: then it is in plain view, and the board must not move under the hand.
     public static void KeepClear(Game g, Look k, bool autoCam, float dt)
@@ -40,7 +53,7 @@ public static partial class View3D
         var was = _clearFor; var at = (k.Who.X, k.Who.Y); bool fetch = !_clearFresh && (k.Who != was.Who || k.Picks != was.Picks || k.Turn != was.Turn || k.Foe != null && k.Foe != was.Foe); _clearFresh = false;
         if (fetch || at != _clearAt || k.At != null && k.At != was.At)
             Slide(WayClear(g, k.Who, k.At, k.Foe, autoCam, fetch, k.At != null || k.Hand && (k.Who != was.Who || k.Picks != was.Picks) || autoCam), Glide);
-        (_clearFor, _clearAt) = (k, at);
+        (_clearFor, _clearAt) = (k, at); AfterStep(g, k.Who);
         GlideOn(dt);
     }
 

@@ -68,6 +68,11 @@ public partial class Game
                 Frame(); Must(Hud.PromoRestBtn.Width == 0, "A:the rest is offered with nothing open"); var now = p.Now; Frame(now.Taken == now.Cards[0] ? KeyboardKey.Two : KeyboardKey.One, after: 1); Must(p.All.Find(c => c.Key == now.Key).Taken != now.Taken, "A:what was suggested cannot be changed");
                 Open("one"); Must(g.Promo.Open < 3 && Hud.PromoRestBtn.Width == 0 || g.Promo.Open >= 3, "A:offered for one or two"); (g, p) = (g0, p0); Frame(); Util.Reseed(77);
             }
+            // the soldier of the last chip is gone when the next visit starts, and the click comes before its first picture
+            {
+                var (g0, p0) = (g, p); Open("mixed"); var gone = Hud.PromoChips[^1].r; g._run.Squad.RemoveAt(g._run.Squad.Count - 1); Tap(gone); Must(g.Promo.Who < g._run.Squad.Count, "A:a click on a soldier who is gone");
+                (g, p) = (g0, p0); Frame(); Util.Reseed(77);
+            }
             Tap(Hud.PromoChips.Find(q => q.who == 0).r);
             while (p.Open > 0 && clicks < 40) { int was = p.Open; Tap(Hud.PromoCards[clicks % Hud.PromoCards.Count]); clicks++; Must(p.Open <= was, "A:a pick opened another"); for (int f = 0; f < 45; f++) Frame(); }
             Must(p.Open == 0 && clicks == all, $"A:{clicks} clicks for {all} choices"); Must(Squad(g._run) == before, "A:something was given before TAKE ALL");

@@ -268,6 +268,7 @@ public static class Program
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETOFF"), out int tgtOff)) Mission.TargetOff = tgtOff;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETFAR") == "0") Mission.TargetFar = false;     // DECAPITATE: a squad may land in the middle of the board, a dozen tiles from the target (src/Mission.cs, EnvelopLegal)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MIDCOMES") == "0") Game.MidComes = false;       // a mid-boss awake at the call may stay behind a wall
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLALL") == "1") Game.CallAll = true;          // whoever was awake at the call, or lost the squad after it, comes too
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STANCEBACK") == "0") Game.StanceBack = false;   // a stance nobody used is spent
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WAYHELD"), out int wayHeld)) Mission.WayHeld = wayHeld;     // the first mission in which a group waits at the way out; 0: never (src/Mission.Garrison.cs)
@@ -386,6 +387,12 @@ public static class Program
         // SIGHTLINE_PATCHASKS=0: PATCH acts at the first press, on the worst hurt in reach. SIGHTLINE_DEMOSTEPS=0: BREAK COVER counts only cover that is gone, and no frag.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_PATCHASKS") == "0") Game.PatchAsks = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_DEMOSTEPS") == "0") Game.DemoSteps = false;
+        // SIGHTLINE_LANDING=0: cover may shut the squad in where it lands, or send somebody ten tiles round (src/Game.Landing.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LANDING") == "0") Game.OpenLandings = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FOGKILL") == "0") Game.FogKillSays = false;       // a frag that kills out of sight says nothing (src/Game.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOPWAITS") == "0") Game.ShopWaits = false;       // KEEP n INTEL? is forgotten after four seconds
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHHALTS") == "0") Game.MarchHalts = false;   // a walk of the march goes on to its end though a hostile has come into sight
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHOFF") == "0") Game.MarchOffSays = false;     // a squad march clicked beside the board says nothing
         // SIGHTLINE_HIDDENMARKS=0: a scanned place of the mission behind higher ground has no ring of its own (View3D.Behind).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_HIDDENMARKS") == "0") View3D.HiddenMarks = false;
         // SIGHTLINE_GHOSTCLICK=0: a soldier who shows through from another floor takes the click from the tile under them (Game.PickTile).
@@ -3253,6 +3260,7 @@ public static class Program
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
+            ("SIGHTLINE_LANDINGTEST", Game.LandingSelfTest),
             ("SIGHTLINE_TARGETPOSTTEST", Game.TargetPostSelfTest),
             ("SIGHTLINE_SABSHOCKTEST", Game.SabotageSelfTest),
             ("SIGHTLINE_WAYTOWERTEST", Game.WayTowerSelfTest),
@@ -3274,6 +3282,7 @@ public static class Program
             ("SIGHTLINE_REPORTTEST", () => { LoadGameFonts(); return Game.ReportSelfTest(); }),
             ("SIGHTLINE_FIRSTHOURTEST", () => { LoadGameFonts(); return Game.FirstHourSelfTest(); }),
             ("SIGHTLINE_UNSEENTEST", Game.UnseenSelfTest),
+            ("SIGHTLINE_REACHTEST", Game.ReachSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),

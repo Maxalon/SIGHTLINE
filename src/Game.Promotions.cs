@@ -35,7 +35,7 @@ public sealed class Promotions
     public Promotions(Run run, Func<Unit, UpId[], UpId> best = null)
     {
         Relief = best != null;
-        _run = run; _dealt = Dealt(run);
+        _run = run; _dealt = Dealt(run); Hud.ForgetPromotions();
         Reckon(null); foreach (var c in All.Where(c => c.Bonus).ToList()) Try(c); Reckon(null);
         while (best != null && NextOpen() is { } c) { Show(c); _picks.Card[c.Key] = best(Soldier, Now.Cards); Reckon(c.Key); }
         Show(NextOpen() ?? All.FirstOrDefault());

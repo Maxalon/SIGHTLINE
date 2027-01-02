@@ -438,6 +438,7 @@ public partial class Game
         using var _t = Truth(); using var _b = Blow();
         if (!PierceOk(u, e)) { Fx.PopText(u.Pos + new Vector2(0, -60), "GROUND IN THE WAY", Pal.TxtDim, 18f); return; }
         var line = OnLine(u, e.X, e.Y); int tx = e.X, ty = e.Y;
+        RxUse('P', u, e, line);
         int mod = OpenFire(u, e, 1);
         u.Piercing = true;
         var shots = line.Select(d => (d, res: Combat.Resolve(Grid, u, d, mod))).ToList();
@@ -678,6 +679,7 @@ public partial class Game
     {
         using var _t = Truth(); using var _b = Blow();
         if (!CertainOk(u, e)) return;
+        RxUse('C', u, e, new[] { e });
         u.Piercing = true; var odds = Combat.ComputeOdds(Grid, u, e); u.Piercing = false;
         odds.HitChance = odds.CritChance = 100;
         var res = new ShotResult { Odds = odds, Hit = true, Crit = true, Damage = CertainDamage(u, e, real: true) };
