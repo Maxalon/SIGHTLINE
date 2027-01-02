@@ -14,6 +14,7 @@ namespace Sightline;
 // Nor does it fetch the group that waits at the EVAC (src/Game.WayOut.cs): the banner says so.
 // Whoever is called then walks until it sees somebody (CallComes; SIGHTLINE_CALLCOMES=0: it may dig in on the way).
 // SIGHTLINE_RALLY=0; at,from prices it.
+// The mid-boss never stays behind: awake at the call, wounded, or with the squad lost from sight, it comes like the others and goes on looking (MidComes; SIGHTLINE_MIDCOMES=0).
 public partial class Game
 {
     public static int RallyAt = 5, RallyFrom = 3;
@@ -26,7 +27,10 @@ public partial class Game
     /// once the call is out nobody but the EVAC guard digs in or stands down for good: they go to where they last knew somebody, then to the ground the mission is about, then look in a widening ring, as reinforcements do. Nobody is told more.
     public static bool CallAll;
     bool _callOut;                  // the call has been heard on this board
-    internal bool CallKeeps(Unit e) => CallAll && _callOut && !HoldsTheExit(e);
+    /// The one of them with a name and a banner stood wounded behind a wall for twelve turns while the squad walked an empty board.
+    public static bool MidComes = true;
+    static bool MidBossIs(Unit e) => Bosses.Is(e) && !e.IsBoss;
+    internal bool CallKeeps(Unit e) => _callOut && (CallAll && !HoldsTheExit(e) || MidComes && MidBossIs(e) && !HoldsTheExit(e) && !KeepsPost(e));
     internal bool Summoned(Unit e) => CallComes && (_summoned.Contains(e.PodId) || CallKeeps(e));
 
     readonly List<(Unit who, int x, int y)> _called = new();       // what the call said, until it is heard
@@ -51,6 +55,7 @@ public partial class Game
         if (!RallyWarns) { _called.Clear(); _called.AddRange(CallSays(_turnCount)); }
         if (_called.Count == 0) return;
         var idle = Sleepers;
+        if (MidComes) foreach (int pod in Enemies.Where(e => e.Alive && e.Active && MidBossIs(e) && !HoldsTheExit(e) && !KeepsPost(e) && Mind(e.PodId).Seen.Count == 0).Select(e => e.PodId).Distinct().ToList()) foreach (var (who, x, y) in _called) Learn(pod, who, x, y);
         foreach (int pod in idle.Select(e => e.PodId).Distinct()) foreach (var (who, x, y) in _called) Learn(pod, who, x, y);
         foreach (var e in idle) { MdWoke(e.PodId, 'R'); e.Alert = AlertLevel.Alert; _summoned.Add(e.PodId); }
         _called.Clear(); _callOut = true; if (idle.Count == 0) return;

@@ -12,7 +12,7 @@ public partial class Game
     {
         var fails = new List<string>(); void Is(bool ok, string what) { if (!ok) fails.Add(what); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, comes0 = CallComes, all0 = CallAll; int held0 = Mission.WayHeld;
-        var stay = new int[2]; var called = new int[2]; int marks = 0, looked = 0;
+        bool mid0 = MidComes; var bosses = new int[2]; var hides = new int[2]; var stay = new int[2]; var called = new int[2]; int marks = 0, looked = 0;
         try
         {
             BoardCurve = true; Vision.Enabled = false; Mission.WayHeld = 0;     // a group that waits at the EVAC is not called (SIGHTLINE_WAYHELDTEST), and with two pods nobody else is left
@@ -36,6 +36,24 @@ public partial class Game
             }
             Is(called[1] > 40 && called[0] > 40, $"vacuous: {called[1]} and {called[0]} calls"); Is(stay[0] > 5, $"the old rule leaves only {stay[0]} behind: nothing is shown");
             Is(stay[1] * 3 <= stay[0], $"called and never there: {stay[1]} of {called[1]}, and {stay[0]} of {called[0]} without the rule"); Is(marks == 0, $"{marks} turns a pod in contact was still walking to the call");
+
+            // ── the mid-boss never stays behind: awake at the call, shot down to half, it has lost the squad, and the squad goes elsewhere. SIGHTLINE_MIDCOMES=0 fails ──
+            foreach (int on in new[] { 1, 0 }) for (int s = 0; s < 30; s++)
+            {
+                CallComes = comes0; MidComes = on == 1 && mid0; Util.Reseed(9300 + s); var g = StageBoard(5600 + s, 5 + s % 3, (s % 4) switch { 0 => Objective.Hack, 1 => Objective.Steal, 2 => Objective.Rescue, _ => Objective.Sabotage }, 6, true); if (Atlas.Tall) continue;
+                var boss = g.Enemies.FirstOrDefault(MidBossIs); var other = g.Enemies.FirstOrDefault(e => e != boss && e.PodId != boss?.PodId && e.PodId >= 0 && e.Mobility > 0); if (boss == null || other == null || boss.Mobility == 0) continue;
+                g.BriefLines = null; g.CachePresent = false; foreach (var e in g.Enemies) if (e != boss && e != other) { e.Alive = false; e.Hp = 0; } other.Alert = AlertLevel.Unaware; boss.Alert = AlertLevel.Alert; boss.Hp = boss.MaxHp / 2; boss.Stands = false;
+                var man = g.Players.First(p => !p.IsVip); if (Util.TileDist(boss.X, boss.Y, man.X, man.Y) < 14) continue; g.SquadConcealed = false; g.Phase = Phase.PlayerTurn; g._loud = (man, man.X, man.Y, g._turnCount, -1, false); bool heard = false, came = false;
+                for (int t = 0; t < 12 && !came; t++)
+                {
+                    foreach (var p in g.Players) p.Hp = p.MaxHp = 9000; other.Hp = other.MaxHp = 9000;
+                    g.EndPlayerTurn(); for (int i = 0; i < 6000 && g.Phase != Phase.PlayerTurn; i++) g.Update(1f / 20f);
+                    if (g.Phase != Phase.PlayerTurn) break; heard |= g._called.Count > 0; if (!heard) break;
+                    came = g.Players.Any(p => Util.TileDist(boss.X, boss.Y, p.X, p.Y) <= 12 && g.Grid.HasLineOfSight(boss.X, boss.Y, p.X, p.Y));
+                }
+                if (heard) { bosses[on]++; if (!came) hides[on]++; }
+            }
+            Is(bosses[0] >= 6 && hides[0] >= 2, $"vacuous: without the rule {hides[0]} of {bosses[0]} mid-bosses stay behind"); Is(hides[1] * 3 <= hides[0], $"{hides[1]} of {bosses[1]} mid-bosses awake at the call never come, {hides[0]} of {bosses[0]} without the rule");
 
             // ── SIGHTLINE_CALLALL=1, the call holds: the squad has left the place they were told of. They find it empty and go on looking, and where they look does not depend on where the squad is ──
             CallComes = comes0; CallAll = true; var ways = new string[2]; int slept = 0, boards = 0;
@@ -68,7 +86,7 @@ public partial class Game
             Is(hurt > 5 && hid == 0, $"{hid} of {hurt} wounded ones hide from a memory");
             Is(boards > 6, $"vacuous: {boards} boards"); Is(slept == 0, $"called, and asleep again in seven turns on {slept} of {2 * boards} boards"); looked = boards;
         }
-        finally { CallComes = comes0; CallAll = all0; Mission.WayHeld = held0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
-        return fails.Count == 0 ? $"CALLCOMESTEST: PASS ({called[1]} calls, {stay[1]} never answered; {stay[0]} of {called[0]} without the rule; {looked} boards where they go on looking)" : "CALLCOMESTEST: FAIL (" + string.Join("; ", fails) + ")";
+        finally { CallComes = comes0; CallAll = all0; MidComes = mid0; Mission.WayHeld = held0; BoardCurve = curve0; Vision.Enabled = vis0; Cfg.SetBoard(w0, h0, t0); }
+        return fails.Count == 0 ? $"CALLCOMESTEST: PASS ({called[1]} calls, {stay[1]} never answered; {stay[0]} of {called[0]} without the rule; {looked} boards where they go on looking; mid-bosses that stay behind {hides[0]} of {bosses[0]} > {hides[1]} of {bosses[1]})" : "CALLCOMESTEST: FAIL (" + string.Join("; ", fails) + ")";
     }
 }

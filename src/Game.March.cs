@@ -712,6 +712,8 @@ public partial class Game
     /// SIGHTLINE_CLIMBNOW=0: a soldier sent up a stair or a ladder waits for MARCH ON, even where they can be up there this turn.
     public static bool ClimbNow = true;
     bool ThisTurn(MarchPlan p) => ClimbNow && !p.Squad && p.ClimbTo >= 0 && p.But == null && p.Turns == 1 && p.Legs[0] is { U: { CanAct: true } u, Slot: var to } && u == Selected && MoveCost != null && MoveCost[to.x, to.y] is > 0 and var c && (c <= u.MoveBudget || u.ActionsLeft >= 2);
+    /// SIGHTLINE_MARCHOFF=0: with the squad picked a click beside the board does nothing and says nothing.
+    public static bool MarchOffSays = true;
     /// A click on the board. True: it was about a march.
     bool MarchClick(int x, int y)
     {
@@ -1027,7 +1029,23 @@ public partial class Game
         if (Phase is not (Phase.PlayerTurn or Phase.EnemyTurn)) { Drop(); return; }
         if (_walking && !AutoPlay && (Inp.IsMouseButtonPressed(MouseButton.Right)
             || Inp.IsMouseButtonPressed(MouseButton.Left) && Inp.GetTime() > _walkSince + 0.5 && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.EndTurnRect))) { CancelMarch(); return; }
-        if (News() is { } why) StopMarch(why);
+        if (News() is { } why) { HaltWalk(); StopMarch(why); }
+    }
+    /// In the second round of a march everybody has one action left, and whoever goes first spends it: a contact found them in front with nothing left, and the walk went on to its end, towards it. To keep that
+    /// action back costs half the pace (nobody can be both in front and behind the others). So the walk ends where the hostile comes into sight, in cover if there is some two steps on, and the last action of whoever
+    /// is foremost ends in cover if that costs two tiles at most. SIGHTLINE_MARCHHALTS=0: on to the end of the walk.
+    public static bool MarchHalts = true;
+    const int HaltCover = 2;
+    void HaltWalk()
+    {
+        if (!MarchHalts || Phase != Phase.PlayerTurn || _noteFoe is not { } foe || _anims.FirstOrDefault(a => a is MoveStepAnim) is not MoveStepAnim { Unit: { Team: Team.Player } u } || !OnMarch(u)) return;
+        var steps = _anims.OfType<MoveStepAnim>().Where(a => a.Unit == u).ToList(); int end = -1;
+        for (int i = 0; i < steps.Count && (end < 0 || i <= HaltCover); i++)
+        {
+            int x = steps[i].Tx, y = steps[i].Ty; if (IsOccupiedByOther(x, y, u) || Grid.IsFire(x, y) || Grid.IsVent(x, y) || Neck(Grid, x, y) || Gate(Grid, x, y)) continue;
+            bool cover = Grid.GetCover(x, y, foe.X, foe.Y).Level > 0; if (end < 0 || cover) end = i; if (cover) break;
+        }
+        if (end >= 0) foreach (var a in steps.Skip(end + 1)) _anims.Remove(a);
     }
 
     // ══════════════════ walking ══════════════════
@@ -1249,7 +1267,13 @@ public partial class Game
             // and nobody spends their last action on the head of a way that one of the squad has still to come up: somebody in sight up there, and they stand alone and nobody can follow
             bool Strands(int i) => MarchHead && o.Squad && Head(k, l.Path[i], u) && (u.ActionsLeft < 2 || pass < 3 && !MayStop(k, l, i, u.ActionsLeft, n => May(n) && !KnownOccupied(l.Path[n].x, l.Path[n].y, u)));
             bool Off(int i) => Before(i) || Plugs(i) || Strands(i) && (kept = true) ? false : !Needed(l.Path[i]) || MayStop(k, l, i, u.ActionsLeft, n => May(n) && !KnownOccupied(l.Path[n].x, l.Path[n].y, u)) && (u.ActionsLeft > 1 || !Neck(k, l.Path[i].x, l.Path[i].y));
-            int To(bool shy) => StopAt(k, l, -1, u.MoveBudget, o.Squad, i => cost[l.Path[i].x, l.Path[i].y] > 0 && danger[l.Path[i].x, l.Path[i].y] == 0 && May(i) && Off(i) && !ShutsOff(u, l.Path[i].x, l.Path[i].y) && !Blind(i) && !(shy && InToldSight(k, l.Path[i].x, l.Path[i].y)));
+            bool Fits(int i, bool shy) => cost[l.Path[i].x, l.Path[i].y] > 0 && danger[l.Path[i].x, l.Path[i].y] == 0 && May(i) && Off(i) && !ShutsOff(u, l.Path[i].x, l.Path[i].y) && !Blind(i) && !(shy && InToldSight(k, l.Path[i].x, l.Path[i].y));
+            int To(bool shy)
+            {
+                int j = StopAt(k, l, -1, u.MoveBudget, o.Squad, i => Fits(i, shy)); if (!MarchHalts || j < 1 || j == l.Path.Count - 1 || flow || !o.Squad || u.ActionsLeft != 1 || Atlas.Tall || l.Cost > squad.Min(q => q.Cost)) return j;
+                var on = l.Path[Math.Min(l.Path.Count - 1, j + 6)]; for (int i = j; i >= Math.Max(0, j - HaltCover); i--) if (k.GetCover(l.Path[i].x, l.Path[i].y, on.x, on.y).Level > 0 && Fits(i, shy) && !Neck(k, l.Path[i].x, l.Path[i].y)) return i;
+                return j;
+            }
             int j = _told.Count == 0 ? To(false) : To(true); if (j < 0 && _told.Count > 0) j = To(false);
             // under the shells and the way out of them is taken: any tile clear of them will do, the nearest
             if (j < 0 && flees && pass >= 3)

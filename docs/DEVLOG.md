@@ -23281,3 +23281,15 @@ A round on the picture alone: what the player reads is not hidden, cut off or ov
 **Checks:** WORDTEST legs (d) to (k), among them the roof edge, the roster card and arrows under banners; CAMERATEST (M) for the floor switch. Legs (h) and (j) have no control with the mend off.
 **A crash the random input found** (seed 6513.1, older than this round): a click before the first picture of the PROMOTIONS screen hit a chip left from an earlier visit with a bigger squad. A new visit forgets what was drawn for the last one (`Hud.ForgetPromotions`); PROMOTEST crashes without it, the replay runs through with it.
 **Left:** cover shields over LIVE -3 by a stair; an edge arrow's words without the arrow when a card covers its head; region names over the campaign map in very different sizes; EVENT > ELIMINATE crosses a path line there; the briefing hides who stands under it until it is closed; a hostile's card can now stand far from its target; 90 and 110% text not looked at.
+
+## SEVEN SMALL FAULTS OF HEATS 6 AND 8, AND WHERE THE EMPTY TURNS ARE (2027-01-02)
+
+**Mended, each with a switch and a test that is red without it, but for the frag's preview (pictures):**
+- The landing pocket is a class of boards: of 280, 14 shut a soldier in and 27 sent one ten tiles or more round. Up to three pieces of cover near the landing are left out, no die drawn (`src/Game.Landing.cs`, `SIGHTLINE_LANDING=0`, LANDINGTEST).
+- A march ends its walk where a hostile comes into sight, or up to two steps on in cover (`SIGHTLINE_MARCHHALTS=0`).
+- A mid-boss awake at the sleepers' call is called too: stayed behind in 18 of 29, now 0 (`SIGHTLINE_MIDCOMES=0`).
+- A frag in hand says and marks which cover it breaks. A frag that kills out of sight says so, never where or whom (`SIGHTLINE_FOGKILL=0`).
+- KEEP n INTEL? stands until answered (`SIGHTLINE_SHOPWAITS=0`). A squad march clicked beside the board says why nothing happens (`SIGHTLINE_MARCHOFF=0`).
+Run wins, a look without a bar: heat 0 +4.0 (+-4.5, n 150), heat 4 -0.7 (+-5.1, n 150), RECRUIT -5.5 (+-6.4, n 200) and on 600 fresh slots -1.2 (+-3.7). Act 2, heats 6 and 8 not looked at.
+**Where the empty turns are** (`WALKTELE`, missions 3 to 9): 0.65 to 0.78 a mission at heats 0 to 6, 1.10 on RECRUIT; STEAL has most. At heats 0 to 6 two thirds lie after the first contact: one or two hostiles are awake 9 to 17 tiles off, have lost the squad and do not come. On RECRUIT most lie before it.
+**The lever tried: the last five know where you are and come.** Good by hand (HACK 8 dull turns of 18 to none of 12, STEAL 8 of 17 to 2 or 3 of 11; one play each), run wins level at heats 0 and 4, empty turns -37% at heat 4. Missed: RECRUIT -5.5 (+-4.5, 4 allowed) and heat 0 -23.7% where 25 were asked. Not merged; patch, bars and tables in `docs/measurements/walks92/`.
