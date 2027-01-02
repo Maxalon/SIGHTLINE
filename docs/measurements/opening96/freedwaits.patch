@@ -1,0 +1,129 @@
+commit 4e06656ba6d8ed94f40ab65a7f5e1e3b2fc0cbb5
+Author: Claude <noreply@anthropic.com>
+Date:   Sat Jan 2 08:23:00 2027 +0000
+
+    opening96: bars before numbers; a freed captive needs a turn on 18x11, and a bot that runs at once
+    
+    Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/session_01PfxophkPug43VnB45uwois
+
+diff --git a/src/Game.Autopilot.cs b/src/Game.Autopilot.cs
+index de1808ec..67b2ba2b 100644
+--- a/src/Game.Autopilot.cs
++++ b/src/Game.Autopilot.cs
+@@ -78,6 +78,7 @@ public partial class Game
+             TeleTurn(armedSoldiers); TeleWire();
+         }
+         TryFreeCaptive();                       // free a captive a soldier already stands next to
++        if (RushStep()) return;
+         if (AutoExtractStep()) return;          // B1: board / call the extraction on a big board
+         var u = BotFeed != null && Players.FirstOrDefault(p => p.CanAct && Fed(p)) is { } fed ? fed : Players.FirstOrDefault(p => p.CanAct);
+         if (u == null) { EndPlayerTurn(); return; }
+diff --git a/src/Game.Freed.cs b/src/Game.Freed.cs
+new file mode 100644
+index 00000000..39eecaea
+--- /dev/null
++++ b/src/Game.Freed.cs
+@@ -0,0 +1,39 @@
++using System;
++using System.Linq;
++
++namespace Sightline;
++
++// THE CAPTIVE NEEDS A TURN. A freed captive had both actions at once. On the 18x11 board the cage is two moves from the landing and the EVAC two
++// from the cage, so a RESCUE could be won in turn 1, before one hostile had acted. Now whoever is freed there is on their feet when the next turn begins:
++// their captors have one turn first, and when to open the cage is a question. Only on 18x11: on a big board the way out is several turns long, and has people on it.
++// SIGHTLINE_FREEDWAITS=0: both actions at once, as before; 2: they need the turn on every board. Measured: docs/measurements/opening96/. Test: SIGHTLINE_FREEDTEST.
++public partial class Game
++{
++    public static int FreedWaits = 1;
++    /// On this board somebody who is freed walks from the next turn on.
++    public bool FreedNextTurn => FreedWaits > 1 || FreedWaits == 1 && !BigBoard;
++    int _freedTurn;                 // the turn the cage was opened in, 0 before
++    /// Out of the cage, and not on their feet yet.
++    public bool JustFreed => FreedNextTurn && Vip is { Alive: true } && !CaptiveLocked && _freedTurn > 0 && _freedTurn == _turnCount;
++
++    void OnTheirFeet()
++    {
++        _freedTurn = _turnCount; Vip.BeginTurn(); if (FreedNextTurn) Vip.ActionsLeft = 0;
++    }
++
++    /// SIGHTLINE_BOTRUSH=1: the player who won in turn 1. On 18x11 whoever is nearest goes to the cage, and the captive runs as soon as it can. No other bot sends the captive ahead.
++    public static bool BotRush;
++    bool RushStep()
++    {
++        if (!BotRush || BigBoard || Objective != Objective.Rescue || Vip is not { Alive: true }) return false;
++        if (!CaptiveLocked)
++        {
++            if (!Vip.CanAct || EvacZone.Contains((Vip.X, Vip.Y))) return false;
++            Selected = Vip; RecomputeMoveCost(); var way = Grid.CostMap(Vip.X, Vip.Y, (x, y) => IsOccupiedByOther(x, y, Vip), out _, 9999);
++            var to = EvacZone.Where(t => way[t.x, t.y] > 0).OrderBy(t => way[t.x, t.y]).FirstOrDefault((-1, -1));
++            return to.Item1 >= 0 && TryMoveTowardTile(Vip, to.Item1, to.Item2);
++        }
++        var near = Players.Where(p => p.CanAct && !p.IsVip).OrderBy(p => Util.TileDist(p.X, p.Y, Vip.X, Vip.Y)).FirstOrDefault(); if (near == null) return false;
++        Selected = near; RecomputeMoveCost(); return TryMoveTowardTile(near, Vip.X, Vip.Y);
++    }
++}
+diff --git a/src/Game.WalkTelemetry.cs b/src/Game.WalkTelemetry.cs
+index 0acf62d1..2e4cc2e1 100644
+--- a/src/Game.WalkTelemetry.cs
++++ b/src/Game.WalkTelemetry.cs
+@@ -52,6 +52,6 @@ public partial class Game
+     {
+         if (_wk == null) return "";
+         WkClose();
+-        return $"\nWALKTELE slot {Stats.Slot} pol {m.Policy} heat {m.Heat} m {m.Mission} obj {m.Objective} win {(m.Win ? 1 : 0)} turns {m.Turns} board {Grid.W}x{Grid.H} tower {(Atlas.Tall ? 1 : 0)} force {m.EnemiesStart} added {m.EnemiesAdded} start {m.SquadStart} alive {m.SquadSurvived} end {(!m.Win ? "lost" : AliveEnemies().Count == 0 ? "clear" : "task")} t {(_wk.T.Count == 0 ? "-" : string.Join(",", _wk.T))}";
++        return $"\nWALKTELE slot {Stats.Slot} pol {m.Policy} heat {m.Heat} m {m.Mission} obj {m.Objective} win {(m.Win ? 1 : 0)} turns {m.Turns} board {Grid.W}x{Grid.H} tower {(Atlas.Tall ? 1 : 0)} force {m.EnemiesStart} added {m.EnemiesAdded} start {m.SquadStart} alive {m.SquadSurvived} freed {_freedTurn} end {(!m.Win ? "lost" : AliveEnemies().Count == 0 ? "clear" : "task")} t {(_wk.T.Count == 0 ? "-" : string.Join(",", _wk.T))}";
+     }
+ }
+diff --git a/src/Game.cs b/src/Game.cs
+index 44239e91..e33bfcb4 100644
+--- a/src/Game.cs
++++ b/src/Game.cs
+@@ -1948,7 +1948,7 @@ public partial class Game
+         Vip = null;
+         Hvt = null;
+         HvtBuffed = false;
+-        CaptiveLocked = false;
++        CaptiveLocked = false; _freedTurn = 0;
+ 
+         // ═══════════════ P26 "THE ARENA OWNS THE FIGHT" — THE INVERSION ═══════════════
+         // The dependency used to run: fix every objective site as a literal, seat the squad, THEN
+@@ -4916,7 +4916,7 @@ public partial class Game
+                 CaptiveLocked = false; Vip.NoScan = false;
+                 XpAct(p);
+                 Vip.Mobility = 6;                       // can move now
+-                Vip.BeginTurn();                        // give it actions this turn
++                OnTheirFeet();                          // its actions: at once, or from the next turn on (src/Game.Freed.cs)
+                 ShowBanner("CAPTIVE FREED", false, Audio.CueFor(Audio.GameEvent.Objective));
+                 Fx.PopText(Vip.Pos + new Vector2(0, -30), "FREED", Pal.VipGold, 22f);
+                 Fx.Burst(Vip.Pos, Pal.VipGold, 20, 200f, 0.6f, 4f, true);
+diff --git a/src/MissionState.cs b/src/MissionState.cs
+index 8587c535..32b4a0e0 100644
+--- a/src/MissionState.cs
++++ b/src/MissionState.cs
+@@ -76,8 +76,8 @@ public static class MissionState
+         (typeof(Unit), "a lever, read once at the start", "NestStays"),
+         (typeof(Game), "lever, set from the environment or by a test",
+             "TargetStays TargetAlone RerollForIntel ReturnFrom RallyAt RallyFrom RallyWarns CallComes CallAll MidComes HuntLast StanceBack SabNeed SabShock BotShock ClimbNow BotClear WatchWakes PatrolApart BlowFirst BotAmbushFrag ShotTells BotTreat BotDoor BotHeard BotRoof RoofLift RoofGrace RoofShock RoofPosts RoofNext RoofWardFires WardGuard MidGuard MidWard MidWardLong GuardClose WardAnswer WardTight RoofSalt SynWeight TagWeight LineWeight StartKit Traverse MultChoiceBand EscortDownedFix SmartHvtFocus BuildOverride BotVerbs ClockWavesOnEliminate EnemyStallGuardOn AiIdleFix AiDecline AiLane AiFog BoardCurve BoardCurveAllowed BigMapPinned "
+-            + "SupportOn CoolWay ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HarnessDiscovery BotFogHonest SmallAsset SmallEvac FieldClear FogKillSays OpenLandings LandingOpened ShopWaits MarchHalts MarchOffSays FirstWave StealOnEvac StealPursuit FailForward Relief ReliefAsks WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchWaitSays MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
+-        (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotCamp CampPatience CampHidden CampBlind CampAmbush"),
++            + "SupportOn FreedWaits CoolWay ExtractionModel ExtractionForceForTest WithdrawalWaves FinaleStages HarnessDiscovery BotFogHonest SmallAsset SmallEvac FieldClear FogKillSays OpenLandings LandingOpened ShopWaits MarchHalts MarchOffSays FirstWave StealOnEvac StealPursuit FailForward Relief ReliefAsks WardBack LeashRoom LeashSafe LeashHold MarchPasses SwiftFits HoldSearch BotUnstick BotCross BotFlee BotLift MarchAtOnce MarchPoint MarchRank MarchTogether MarchFoot MarchWire MarchRouted MarchWaitSays MarchPacked MarchLone MarchHigh MarchMeet MarchClear MarchClose MarchCalm MarchHead MarchFile MarchAils MarchTells MarchReload BodyClick MarchPart MarchLanding MarchLeaves BotTrail BotCork BotStay LoneMedic KeepLooking LastLook LastComes EarlyLook LookAround BotWatch WatchLog _watchSet _watchFired _watchHit _watchBins StallDump Relight LiftRounds LiftBurn LiftRecruit CallFrom BotKeeper ClickGuard ClickSlips GhostsYield PatchAsks DemoSteps CardConfirm EndMoments _asked _askedAt KillLog"),
++        (typeof(Game), "the bot that lets them come (src/Game.BotCamp.cs)", "BotRush BotCamp CampPatience CampHidden CampBlind CampAmbush"),
+         (typeof(Game), "probe or test bookkeeping",
+             "OneDrip KeyPin LastBannerCue LastBannerBus EnemyStallFires LastEnemyStall DebugEnemyWedge DebugEnemyAnimWedge ActProbe LastActBranch BranchProbe _draftWorstMargin _draftWorstSqueeze _draftWorstTag "
+             + "_fitClips _fitFloors _fitMinSize _fitMinRendered _fitMinTag _fitMinAuthTag _fitFrameFp _fitPlateMargin _fitEdgeMargin _fitPlateTag _fitEdgeTag _fitPhase"),
+diff --git a/src/Program.cs b/src/Program.cs
+index d62c7f35..3949f3b7 100644
+--- a/src/Program.cs
++++ b/src/Program.cs
+@@ -737,6 +737,9 @@ public static class Program
+         // standing where the deployment shape dropped them. src/Mission.Garrison.cs, src/Game.Rooms.cs.
+         string garrisonEnv = Environment.GetEnvironmentVariable("SIGHTLINE_GARRISON");
+         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
++        // SIGHTLINE_FREEDWAITS=0: a freed captive runs in the turn the cage is opened; 2: on no board does it (src/Game.Freed.cs). SIGHTLINE_BOTRUSH=1: a bot that opens it and runs at once.
++        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FREEDWAITS"), out int freedWaits)) Game.FreedWaits = freedWaits;
++        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRUSH") == "1") Game.BotRush = true;
+         // SIGHTLINE_SMALLASSET=0: on the 18x11 board that is quiet, and an ESCORT is played as one. SIGHTLINE_FIRSTWAVE=0: a DEFEND's first wave shoots as it lands (src/Game.SmallBoard.cs).
+         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLASSET") == "0") Game.SmallAsset = false;
+         // SIGHTLINE_SMALLEVAC=0: an EVAC there is played as one. SIGHTLINE_FIELDCLEAR=0: a STEAL or RESCUE with nobody left to fight is walked to the end; 1: only a RESCUE is (src/Game.FieldClear.cs).

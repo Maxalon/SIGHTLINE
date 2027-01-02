@@ -145,7 +145,7 @@ public partial class Game
     /// unless it was sent to them: to their tile or one beside it. Then the route says so.
     public static bool MarchPasses = true;
     public string CageWord => "STEP BESIDE THEM TO FREE THEM" + (AssetLoud ? ": LOUD" : "");
-    public string FreesWord => "FREES THE CAPTIVE" + (AssetLoud ? ": LOUD" : "");
+    public string FreesWord => "FREES THE CAPTIVE" + (AssetLoud ? ": LOUD" : "") + (LiftRule ? $", LIFT {Turns(SmallLift)} LATER" : "");
     /// The walk under the pointer passes the caged captive or ends beside them, and either opens the cage (`TryFreeCaptive`).
     public bool WalkFrees => CaptiveLocked && Vip is { Alive: true } && Selected is { IsVip: false } && PathPreview.Any(t => Grid.Near(t.x, t.y, Vip.X, Vip.Y, 1));
     bool ToCaptive((int x, int y) goal) => goal == (Vip.X, Vip.Y) || Grid.Near(goal.x, goal.y, Vip.X, Vip.Y, 1);

@@ -790,7 +790,12 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Renderer.DrawCodexGlyph(u.Cls, new Vector2(r.X + 117, r.Y + 34),
                 Raylib.Fade(u.IsVip ? Pal.VipGold : Pal.Friend, (sel ? 1f : 0.75f) * txtA), 0.8f);
 
-            // role tag: DOWN countdown (FUL-7) outranks WOUNDED (red), else custom tag / strengths
+            // role tag: DOWN countdown (FUL-7) outranks WOUNDED (red), else custom tag / strengths; the captive's has the lift
+            if (u == g.Vip && g.LiftIn > 0)
+            {
+                string lift = $"LIFT: {g.LiftIn} {(g.LiftIn == 1 ? "TURN" : "TURNS")}"; if (Cfg.Measure(lift, 12, 1f).X > r.Width - 14) lift = $"LIFT: {g.LiftIn}";
+                Cfg.Text(lift, new Vector2((int)r.X + 9, (int)r.Y + 45), 12, 1f, Raylib.Fade(Pal.VipGold, txtA));
+            }
             if (!u.IsVip)
             {
                 if (down)

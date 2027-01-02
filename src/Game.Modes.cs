@@ -399,7 +399,7 @@ public partial class Game
                 // W4 (SIGNAL) belt-and-braces (mirrors the campaign CheckEnd): a dead captive is a
                 // loss even while still caged — a caged death must never soft-lock the skirmish.
                 if (Vip == null || !Vip.Alive) { LoseSkirmish(); return; }
-                if (!CaptiveLocked && EvacZone.Contains((Vip.X, Vip.Y))) WinSkirmish();
+                if (CaptiveOut) WinSkirmish();
                 break;
             case Objective.Defend:
                 if (_turnCount > DefendTurns) WinSkirmish();

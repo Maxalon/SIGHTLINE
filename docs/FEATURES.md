@@ -742,6 +742,12 @@ seeds (mix of WIN/LOSE, no exceptions):
   waves and no forward beacon there. `SIGHTLINE_WITHDRAWAL=0` turns the trickle off.
 - **A cleared field ends a STEAL or RESCUE (big boards):** drive in hand or captive free, nobody left and the drive's pursuer come: won at once, as HACK and SABOTAGE are.
   `src/Game.FieldClear.cs`; `SIGHTLINE_FIELDCLEAR=0`, 1 = STEAL alone. On the small board an EVAC plays as a RESCUE (`SIGHTLINE_SMALLEVAC=0`).
+- **The lift for the captive (18x11 RESCUE, campaign and skirmish):** opening the cage calls it, it lands when the second turn after that begins; nobody is out before, at once with no hostile
+  left. They keep both actions: run to the EVAC and wait, or stay behind the squad. Said on the order (FREES THE CAPTIVE: LOUD, LIFT 2 TURNS LATER), the banner, the top bar, the captive's card
+  and the EVAC's sign. Not on big boards. `src/Game.Freed.cs`; `SIGHTLINE_SMALLLIFT=0`; `SIGHTLINE_SMALLLIFTTEST`; numbers in `docs/measurements/opening96/`. `SIGHTLINE_BOTRUSH=1`: the bot that opens it and runs.
+- **Heard on the way in (big boards of the campaign, not in towers):** with nobody in sight at the landing and no SCOUT FLIGHT the board shows one dashed circle (6 tiles to every side) in which
+  one group stood, with its size and whether it walks; a line in the briefing says so, and that there may be others. Never an answer pod, a boss, the target, a reaction group or whoever holds the EVAC.
+  Gone when one of them is seen, or after turn 3. Presentation only. `src/Game.Heard.cs`, `src/View3D.Heard.cs`; `SIGHTLINE_HEARD=0`; `SIGHTLINE_HEARDTEST`.
 - **STEAL (P66):** a ninth objective. A drive sits mid-board; GRAB [H] lifts it, the same key PASSes
   it to an adjacent soldier, a carrier who goes down drops it, and it must leave through the
   extraction (the CALL is refused without it). On a big board EVAC nodes play as STEAL;
