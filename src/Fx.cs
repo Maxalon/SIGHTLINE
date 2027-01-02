@@ -34,6 +34,10 @@ public class FxVolume
     public Vector2 Pos; public float Life, MaxLife, R; public Color Color; public bool Fall, Hostile;
 }
 
+/// What a soldier does with their hands, shown on their marker and nowhere else (View3D.Plate): it holds nobody up. `N`: the rounds of the magazine.
+public enum Hands { Load, DigIn, Watch }
+public class Gesture { public Unit Who; public Hands What; public int N; public float Life, MaxLife; public float Age => 1f - Util.Clamp(Life / MaxLife, 0f, 1f); }
+
 /// A transient additive "light": a soft radial glow disc that flares bright then decays
 /// over a short life (~0.12s). Drawn additively so overlaps build up and the post-FX
 /// bright-pass bloom haloes them for free. Used for muzzle flashes + impact pops so a
@@ -109,6 +113,8 @@ public class Fx
     public List<Reticle> Reticles = new();
     public List<FxLight> Lights = new();
     public List<FxVolume> Volumes = new();
+    public List<Gesture> Gestures = new();
+    public void Show(Unit who, Hands what) { Gestures.RemoveAll(q => q.Who == who); float life = what == Hands.Load ? 0.45f : 0.38f; Gestures.Add(new Gesture { Who = who, What = what, N = Math.Clamp(who.Weapon?.Clip ?? 0, 1, 10), Life = life, MaxLife = life }); }
 
     public float Shake;
     public bool ShakeOn = true;     // settings toggle
@@ -136,6 +142,14 @@ public class Fx
 
     public void AddShake(float amt) { if (ShakeOn) { Shake = MathF.Min(18f, Shake + amt); ShakeApplied++; } }
 
+    /// The freeze of a blow holds what moves, not what is said and not the shake: the number has grown to its size while the picture stands, and the jolt
+    /// comes with the blow and not after it. No word gets older in it than its entrance.
+    public void UpdateFrozen(float dt)
+    {
+        foreach (var t in Texts) if (t.MaxLife - t.Life < 0.24f) t.Life -= dt;
+        Jolt(dt);
+    }
+
     public void Update(float dt)
     {
         for (int i = Particles.Count - 1; i >= 0; i--)
@@ -149,6 +163,7 @@ public class Fx
             p.Z += p.Vz * dt; p.Vz -= Gravity * dt;
             if (p.Z < Ground) { p.Z = Ground; p.Vz = 0f; }
         }
+        for (int i = Gestures.Count - 1; i >= 0; i--) if ((Gestures[i].Life -= dt) <= 0) Gestures.RemoveAt(i);
         for (int i = Volumes.Count - 1; i >= 0; i--) { Volumes[i].Life -= dt; if (Volumes[i].Life <= 0) Volumes.RemoveAt(i); }
         for (int i = Texts.Count - 1; i >= 0; i--)
         {
@@ -177,6 +192,11 @@ public class Fx
             if (Reticles[i].Life <= 0) Reticles.RemoveAt(i);
         }
 
+        Jolt(dt);
+    }
+
+    void Jolt(float dt)
+    {
         if (Shake > 0.01f)
         {
             Shake *= MathF.Pow(0.001f, dt); // fast decay

@@ -106,6 +106,8 @@ list to open work; write what happened in `docs/DEVLOG.md`.
 - [ ] THE LOOK (DEVLOG "EIGHT PLACES, NOT EIGHT COLOURS"): every biome has its own ground, walls and props, impacts have height and colour.
       Labels, panels over soldiers, dashed lines, STEEL's ground and room floors are done (DEVLOG "LABELS BESIDE, CAMERA CLEAR, LINES WHOLE"). Still ugly, in order: units under
       the roster; "?" markers and packed soldiers overlap; the shield icon over a health bar; ASH's cracks. Not seen: a real GPU, other window sizes, the colour-blind palette.
+- [ ] THE FEEL (DEVLOG "HOW A FIGHT FEELS, FIRST ROUND"): orders are kept, the hostiles' turn is shorter and can be hurried, guns differ. Next: plan beats,
+      a REDUCE FLASH setting, throws, footsteps; a person's word on kept orders.
 - [ ] Standing: tests must cover the player's configuration and its input path; run `scripts/monkey.sh` after any change to input or screens; prune raw rounds from
       `docs/measurements`; retire restore flags at the next baseline.
 

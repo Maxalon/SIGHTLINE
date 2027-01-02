@@ -184,6 +184,7 @@ echo -n "HEARDTEST: "; verdict "$(SIGHTLINE_HEARDTEST=1 run | grep -oE "HEARDTES
 echo -n "EVENTWAYTEST: "; verdict "$(SIGHTLINE_EVENTWAYTEST=1 run | grep -oE "EVENTWAYTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOSSTEST: "; verdict "$(SIGHTLINE_BOSSTEST=1 run | grep -oE "BOSSTEST: (PASS|FAIL)" | head -1)"
 echo -n "STRIKETEST: "; verdict "$(SIGHTLINE_STRIKETEST=1 run | grep -oE "STRIKETEST: (PASS|FAIL)" | head -1)"
+echo -n "AHEADTEST: "; verdict "$(SIGHTLINE_AHEADTEST=1 run | grep -oE "AHEADTEST: (PASS|FAIL)" | head -1)"
 echo -n "ARRIVALTEST: "; verdict "$(SIGHTLINE_ARRIVALTEST=1 run | grep -oE "ARRIVALTEST: (PASS|FAIL)" | head -1)"
 echo -n "RETURNTEST: "; verdict "$(SIGHTLINE_RETURNTEST=1 run | grep -oE "RETURNTEST: (PASS|FAIL)" | head -1)"
 echo -n "CALLCOMESTEST: "; verdict "$(SIGHTLINE_CALLCOMESTEST=1 run | grep -oE "CALLCOMESTEST: (PASS|FAIL)" | head -1)"
@@ -465,7 +466,8 @@ fi
 #     running it from here would print one hash and gate on nothing.
 #   SIGHTLINE_LOOKPROBE - counts what lies over what on boards a bot plays (Game.LookProbe.cs): a report, it has no
 #     verdict. What it found is asserted by CAMERATEST (L), MARKERTEST (E), ACCESSTEST (C) and WORDTEST (N).
-_SWEEP_EXEMPT='SIGHTLINE_BANDPROBE|SIGHTLINE_MODEFORCEPROBE|SIGHTLINE_DAILYSIGPROBE|SIGHTLINE_MAPSHAPEPROBE|SIGHTLINE_LOOKPROBE'
+#   SIGHTLINE_FEELPROBE - where the seconds of a hostiles' turn go (Game.FeelProbe.cs): a report, it has no verdict.
+_SWEEP_EXEMPT='SIGHTLINE_BANDPROBE|SIGHTLINE_MODEFORCEPROBE|SIGHTLINE_DAILYSIGPROBE|SIGHTLINE_MAPSHAPEPROBE|SIGHTLINE_LOOKPROBE|SIGHTLINE_FEELPROBE'
 _missing=$(comm -23 \
   <(grep -ohE 'SIGHTLINE_[A-Z0-9_]+(TEST|GATE|PROBE)' src/*.cs | sort -u | grep -vxE "$_SWEEP_EXEMPT") \
   <(grep -vE '^[[:space:]]*#' "$_SELF" | grep -ohE 'SIGHTLINE_[A-Z0-9_]+(TEST|GATE|PROBE)' | sort -u | grep -vxE "$_SWEEP_EXEMPT"))

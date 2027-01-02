@@ -132,6 +132,7 @@ between the two `KEYTABLE` markers. The set of bound keys it must cover is deriv
 
 | Input | Action |
 |-------|--------|
+| **Hold Space** | hurry the hostiles' turn (or hold the mouse button on FASTER) |
 | **T** | write a custom tag on the selected soldier (Enter confirms, Backspace edits, Esc cancels) |
 | **V** | show every verb while the onboarding is still staging the action bar |
 | **P** | restart the drill (TRAINING OP only) |

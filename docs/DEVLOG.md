@@ -23344,3 +23344,14 @@ Bars, tables, tools: `docs/measurements/early97/`. Test: EARLYTEST, red with eac
 Campaign play is the same (40 of 40). An old profile of a won run was opened in the real game: salvage, unlocks and hall of fame are there; the two new firsts come with its next run.
 **By hand, in the player's own judgement:** the first loss gives a reason to go on; from the second on it is the quick way back and not the salvage.
 **Proposals:** RE-ROLL in the draft costs 10 while BACK and DEPLOY SQUAD deal a new pool for free; after the squad of a RESCUE is dead the captive plays on alone for turns.
+
+## HOW A FIGHT FEELS, FIRST ROUND (2027-01-02)
+
+Every moment of a fight was timed and filmed before anything was changed; the eight worst were mended. No rule, no die and no order of events changed (40 campaigns at heat 0 the same, PAIRTEST, AHEADTEST). Switch for the first four: `SIGHTLINE_FEEL97=0`; seconds: `SIGHTLINE_FEELPROBE`.
+- **An order given while something plays is kept** (`src/Game.OrderAhead.cs`, AHEADTEST). It was lost before, 0.5 to 1.6 s after nearly every order. What plays runs at 3x to its end, then the order is carried out; any news drops it (somebody hurt, a hostile in view or awake, its target gone, another button there now), and so do right click and Esc; the second half of a double click is no order.
+- **Hostiles nobody sees take no time, and SPACE or FASTER held hurries the rest.** The hostiles' turn: 10.6 to 9.5 s with 6 awake, 18.6 to 14.3 s with 12; held 3.5 and 5.5 s.
+- **The number of a hit grows during the freeze** instead of after it, and the shake comes with the blow.
+- Each gun has its own line (bolt, fan, needle, burst); a miss flies past a target that leans away and never tells of a wall nobody has scanned; reload, hunker and watch show on the marker; a frag in flight shows its reach.
+- CPU a frame no worse on a board that stands still; during shots not measured.
+**Tried with a real mouse at the landing of a heat 8 RESCUE:** a second move and a roster click given during a walk are carried out, a turn without hostiles in view takes under a second, SPACE held does not spill into the squad's turn. Not yet in a fight, and nobody has listened (cues start at once and peak within 10 ms, rendered).
+**Weakest of the eight:** the sniper's needle and the hunker corners. **Next:** the plan beat of every hostile (3.3 s of a turn with 12), seen shots (4.3 s), a REDUCE FLASH setting, a wind-up for throws, footsteps with more than one recipe.
