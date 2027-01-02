@@ -4353,7 +4353,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (compactN > 0 && compactN * pitch - 8 > room)
         {
             pitch = Math.Max(26, room / compactN);
-            cardH = Math.Max(20, pitch - 8);
+            cardH = Math.Max(20, pitch - 6);      // 6, not 8: a fresh profile's four cards have room for both rows at 120% text then
             // W9 REVIEW FIX — THE 12px SMALL-TEXT FLOOR IS A HARD RULE, and the first cut broke it on
             // the very screen this repair exists for. At 0 owned / 6 unowned the plan lands
             // cardH = 49 -> descRows = 1, and the old code then asked FitWrap to squeeze a whole

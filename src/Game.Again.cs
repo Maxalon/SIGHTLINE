@@ -61,7 +61,7 @@ public partial class Game
     public void DebugEarlyLoss()
     {
         DebugSummary(true); _run.Mission = 1; _run.HeatLevel = _run.StartHeat = 0; _run.Intel = 0; _run.Memorial.RemoveAll(f => f.Mission < 5); for (int i = 0; i < _run.Memorial.Count; i++) { var f = _run.Memorial[i]; (f.Mission, f.Kills, f.Rank) = (1, i % 2, "ROOKIE"); _run.Memorial[i] = f; }
-        LoseReason = "The squad fell on mission 1."; EndPay.Clear(); EndPay.AddRange(MetaProg.LossPay(0, 0, 2)); EndSalvage = EndPay.Sum(p => p.Salvage); EndAchievements.Add("UNDER FIRE"); EndReach = MetaProg.Reach(22, new List<int>(), 0, new List<string>());
+        LoseReason = "The squad fell on mission 1."; EndPay.Clear(); EndPay.AddRange(MetaProg.LossPay(0, 0, 2)); EndSalvage = EndPay.Sum(p => p.Salvage); EndAchievements.Add("UNDER FIRE"); EndReach = MetaProg.Reach(5, new List<int> { (int)MetaUnlock.CrossTraining }, 0, new List<string>()); _run.LossStreak = 2;
         Again = new(_run.Squad.Take(DraftCap).Select(u => (u.Cls, u.Weapon.Kind)).ToList(), Boon.Venom, Contract.None, 0, 1);
     }
 
