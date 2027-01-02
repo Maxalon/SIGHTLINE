@@ -308,7 +308,6 @@ public class Unit
     public bool OneShot;        // RUN & GUN: one shot this turn, the bought action is for moving
     public int Shadowed;        // SHADOW: turns left in which nobody further than Game.ShadowSight sees this soldier
     public bool Piercing;       // true only while a PIERCE shot is weighed or rolled: cover does not count
-    public bool Dark;           // true only while a shot is rolled that the squad did not see coming: no critical hit (Game.Reach.cs)
     public int ExtraReacts;     // reactions left after the next one (KILL LANE, FINAL FIRE); each still costs a round
     public bool LaneAim;        // KILL LANE: no reaction penalty
     public bool DugIn;          // DIG IN: until this soldier leaves the tile (Combat.DugCover)

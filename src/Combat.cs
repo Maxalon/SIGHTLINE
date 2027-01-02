@@ -320,7 +320,7 @@ public static class Combat
         bool boxed = a.Team == Team.Player && d.Team == Team.Enemy && coverLevel > 0 && (d.Pinned > 0 || d.Suppress > 0) && HasRunBoon(UpIds.KillBox);
         if (boxed) { coverLevel = 0; coverDef = 0; partial = false; }
 
-        var sum = new ShotSum { Lines = lines, NoCrit = d.Hunkered || a.Dark };   // hunkered can't be crit, and nobody crits from out of sight
+        var sum = new ShotSum { Lines = lines, NoCrit = d.Hunkered };   // hunkered can't be crit
         sum.Add("AIM", a.Aim, isBase: true);
         sum.Add(a.Weapon.Name.ToUpperInvariant(), a.Weapon.AimBonus, a.Weapon.CritBase, isBase: true);   // with its installed mods
         sum.Add("RANGE", a.Weapon.RangeMod(dist), isBase: true);
@@ -391,7 +391,7 @@ public static class Combat
         if (steadying > 0) sum.Add("STEADYING", steadying);
 
         int hit = Util.Clamp(sum.Aim, 3, 95);
-        int crit = d.Hunkered || a.Dark ? 0 : Util.Clamp(sum.Crit, 0, 100);   // a flat sum: the shown crit is one the player can add up
+        int crit = d.Hunkered ? 0 : Util.Clamp(sum.Crit, 0, 100);   // a flat sum: the shown crit is one the player can add up
 
         return new ShotOdds
         {

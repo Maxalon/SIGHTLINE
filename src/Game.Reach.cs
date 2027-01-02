@@ -5,22 +5,19 @@ using System.Numerics;
 
 namespace Sightline;
 
-// HOW FAR A ROUND GOES THROUGH. PIERCE and CERTAIN SHOT go through one wall, the second stops them; and a hostile the squad does not see lands no critical hit.
+// HOW FAR A ROUND GOES THROUGH. PIERCE and CERTAIN SHOT go through one wall, the second stops them.
 public partial class Game
 {
     /// The wall that stops a PIERCE or a CERTAIN SHOT: the second. SIGHTLINE_WALLSTOP=0: none does.
     public static int WallStop = 2;
-    /// SIGHTLINE_DARKCRIT=0: a shot from out of sight can be a critical hit.
-    public static bool DarkCrit = true;
 
     /// On the squad's picture at this moment, scan layer or not: the rule behind Vision.Shows, without waiting for the picture to be drawn.
     bool SeesNow(Unit e) => e.Scanned > 0 || _bumped.Contains(e) || SquadSeesTile(e.X, e.Y);
 
-    /// A hostile's shot. Ordered by one the squad does not see, it is no critical hit.
+    /// A hostile's shot, and whether the squad saw who ordered it (src/Game.ReachTelemetry.cs).
     ShotResult FoeShot(Unit e, Unit at, int aimMod = 0)
     {
-        bool dark = e.Team == Team.Enemy && !SeesNow(e); e.Dark = dark && DarkCrit;
-        try { var r = Combat.Resolve(Grid, e, at, aimMod); r.Dark = dark; return r; } finally { e.Dark = false; }
+        bool dark = e.Team == Team.Enemy && !SeesNow(e); var r = Combat.Resolve(Grid, e, at, aimMod); r.Dark = dark; return r;
     }
 
     /// The surface tile a round from `u` to (tx,ty) passes over after `r` tiles.

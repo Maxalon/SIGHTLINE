@@ -20,3 +20,7 @@ Own targets, heat 4 and heat 6:
 - PIERCEs that take 30 HP or more: a third fewer
 - the verbs are still worth having: PIERCE 0.6 uses a mission or more and 12 HP a use or more, CERTAIN SHOT 13 HP a use or more
 Tuning on the diagnosis' own slots (n 200, heat 4 and 6): it goes on to confirmation if the own targets hold and run wins are within 6.
+
+Added 00:16, before any win rate of a changed rule was read: the machine is shared and does ~0.35 campaigns a second over both processes, half of what was planned. So the tuning
+pairs are cut at the first 100 slots (v4, v6), and the confirmation runs off and on side by side in the order RECRUIT greedy, heat 6, heat 4, act 2, heat 0. What the time limit
+cuts off is named as not measured.
