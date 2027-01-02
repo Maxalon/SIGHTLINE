@@ -18,7 +18,7 @@ public partial class Game
     public const float HurrySpeed = 3f;                     // the fastest ANIM SPEED there is
     const double DoubleClick = 0.35;
 
-    sealed class Ahead { public KeyboardKey? Key; public Vector2 At; public (int x, int y)? Tile; public Unit Who, On; public int News; public HashSet<(Unit, bool)> Foes; }
+    sealed class Ahead { public KeyboardKey? Key; public Vector2 At; public (int x, int y)? Tile; public Unit Who, On; public string Button; public int News; public HashSet<(Unit, bool)> Foes; }
     Ahead _ahead;
     (double at, Vector2 mouse) _orderBegan; bool _wasFree = true;
     double _hurried = -9;                                   // when SPACE last hurried the hostiles: a last tap of it is no order to walk
@@ -31,6 +31,7 @@ public partial class Game
         KeyboardKey.Eight, KeyboardKey.Nine, KeyboardKey.H, KeyboardKey.E, KeyboardKey.J, KeyboardKey.R, KeyboardKey.I };
     static bool AsksForSomebody(KeyboardKey k) => k is KeyboardKey.Tab or KeyboardKey.Enter or KeyboardKey.I;
 
+    static string ButtonAt(Vector2 m) { var bar = Surface.PointerIn(Surface.Slot.ActionBar, m); foreach (var b in Hud.ActionButtons) if (Raylib.CheckCollisionPointRec(bar, b.Rect)) return b.Id; return null; }
     int NewsSig() => Players.Aggregate(_turnCount * 31 + (CalloutText == null ? 0 : 7), (h, p) => h * 31 + p.Hp * 4 + (p.Alive ? 1 : 0) + (p.Downed ? 2 : 0));
     HashSet<(Unit, bool)> FoesKnown() => Enemies.Where(e => e.Alive && Vision.Shows(e)).Select(e => (e, e.Active)).ToHashSet();
     bool TakesAhead => Swift && !AutoPlay && Phase == Phase.PlayerTurn && Ending == null && !Frozen && !Walking && BriefLines == null && !_cardPress;
@@ -53,6 +54,7 @@ public partial class Game
             bool cursor = KbCursor && Inp.IsKeyPressed(KeyboardKey.Space) && CalloutText == null && Inp.GetTime() - _hurried > 0.6;
             if (!cursor && !Inp.IsMouseButtonPressed(MouseButton.Left)) return;
             if (Inp.GetTime() - _orderBegan.at < DoubleClick && (cursor || Vector2.Distance(a.At, _orderBegan.mouse) < 24f)) return;
+            a.Button = cursor ? null : ButtonAt(a.At);
             if (cursor) a.Tile = (CurX, CurY);
             else if (!OnButton(a.At))
             {
@@ -92,6 +94,7 @@ public partial class Game
         }
         else
         {
+            if (ButtonAt(a.At) != a.Button) return false;       // the bar has other buttons now
             if (other && !Hud.RosterChips.Any(c => Raylib.CheckCollisionPointRec(a.At, c.rect)) && !Raylib.CheckCollisionPointRec(a.At, Hud.EndTurnRect) && !Raylib.CheckCollisionPointRec(a.At, Hud.SquadChip)) return false;
             Inp.Late = (null, a.At);
         }

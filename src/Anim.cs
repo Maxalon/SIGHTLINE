@@ -141,9 +141,8 @@ public class MoveStepAnim : Anim
 
     public override bool Update(Game g, float dt)
     {
-        if (_unseen) { _period = _dur; _t = MathF.Max(_dur, VisDur); }
-        else if (_period < 0f && dt > 0f) _period = PredictPeriod(_dur, dt);
-        _t += dt;
+        if (_unseen) { _period = _dur; _t = MathF.Max(_dur, VisDur); }       // exactly one step of the stride, so whoever walks into view is drawn where they are
+        else { if (_period < 0f && dt > 0f) _period = PredictPeriod(_dur, dt); _t += dt; }
         float k = Util.Clamp(_t / _dur, 0f, 1f);                     // the COMMIT clock — untouched
         bool walk = Path != null && Seg != StepSeg.Single;
         bool visDone;
