@@ -74,7 +74,7 @@ public partial class Game
             foreach (bool oneUp in new[] { false, true })
             {
                 New(5, Objective.Defend); g.HoldZone.Clear(); g.HoldZone.Add((3, 3)); g.GroundLeft = 0; g._run.MissionsLost = FailLimit; g._run.CheckpointUsed = false; foreach (var p in g.Players.Skip(oneUp ? 1 : 0)) { p.Hp = 1; p.Downed = true; p.DownedTurns = 3; }
-                g.CheckEnd(); var (w4, s4) = (g.Ending?.Word, g.Ending?.Sub); Must(w4 == (oneUp ? "GROUND LOST" : "THE SQUAD IS GONE") && s4?.Contains("An emergency squad is on its way") == true, $"(a) the ground lost, one up {oneUp}: '{w4}', '{s4}'");
+                g.CheckEnd(); var (w4, s4) = (g.Ending?.Word, g.Ending?.Sub); Must(w4 == (oneUp ? "GROUND LOST" : "THE SQUAD IS GONE") && s4?.Contains("An emergency squad gets one last try") == true, $"(a) the ground lost, one up {oneUp}: '{w4}', '{s4}'");
             }
 
             // ── (b) ──

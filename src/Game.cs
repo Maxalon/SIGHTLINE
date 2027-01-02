@@ -664,6 +664,15 @@ public partial class Game
         ItemTip(19, 9, ItemKind.Flash, "FLASH [6]: throw it at a group. Whoever is in the blast aims worse and keeps no watch on their next turn. It is that soldier's attack for the turn, and uses one up."),
         ItemTip(20, 14, ItemKind.Smoke, "SMOKE [6]: nobody sees or shoots through the cloud for a few turns. Use it to cross open ground or to reach somebody who is down. The soldier can still shoot after it. Each throw uses one up."),
         ItemTip(21, 15, ItemKind.Incendiary, "INCENDIARY [6]: 3x3 tiles burn. It drives a group out of its cover, or shuts a way to them. It is that soldier's attack for the turn, and uses one up."),
+        new FieldTip { Bit = 23, Prio = 17, Code = "RED FLOOR",
+            Text = "RED FLOOR: a hostile you can see could shoot at whoever ends a move there, and the redder it is, the better it hits. Point at a tile to read who, and how well.",
+            When = g => g.AwakeInSight && g.Selected is { CanAct: true } && g.RedInReach },
+        new FieldTip { Bit = 28, Prio = 18, Code = "WAVERS",
+            Text = $"WAVERS: that group is nearly broken. Kill one more of it and the rest FLEE: for {RoutDuration} turns they run from you and shoot wild. Finish one group before you start on the next.",
+            When = g => g.Enemies.Any(e => e.Alive && e.Active && e.Routed <= 0 && Vision.Shows(e) && g.PodWavering(e)) },
+        new FieldTip { Bit = 29, Prio = 19, Code = "PRESSURE",
+            Text = "PRESSURE, the four boxes at the top: you have been here a while, and every hostile aims better now. It grows by a box every few turns. Point at the boxes to read by how much.",
+            When = g => g.Pressure > 0 },
         ItemTip(22, 16, ItemKind.Barricade, "BARRICADE [6]: low cover on an empty tile, where there is none. The soldier can still shoot after it. Each one placed is used up."),
         new FieldTip { Bit = 15, Prio = 10, Code = "LEVELS",
             Text = "HIGH GROUND: climb by a ramp (arrows) or a ladder, drop over any edge. From above you aim better and shoot over low cover, and the edge itself covers you from below. Step back from a roof's edge and nobody below sees you.",
@@ -679,6 +688,8 @@ public partial class Game
             When = g => g.MarchOpen && (BigBoard || Atlas.Tall) && g.Selected != null && !g.AwakeInSight },
     };
 
+    /// The selected soldier can go to ground that is painted red.
+    bool RedInReach { get { if (Threat == null || MoveCost == null) return false; for (int x = 0; x < Grid.AW; x++) for (int y = 0; y < Grid.H; y++) if (MoveCost[x, y] > 0 && Threat[x, y].Exposed) return true; return false; } }
     /// Raised ground the selected soldier can reach now.
     bool HighGroundNear()
     {
@@ -735,7 +746,7 @@ public partial class Game
     int _tipTurn = -1;
     FieldTip NextTip(Func<int, bool> seen)
     {
-        bool urgent = _teaching || _drilling || StrikeAsks != null || _tipTurn == _turnCount && AwakeInSight; FieldTip pick = null;
+        bool urgent = _teaching || _drilling || StrikeAsks != null || SomebodyBleeds || _diedTurn == _turnCount || _tipTurn == _turnCount && AwakeInSight; FieldTip pick = null;
         foreach (var t in FieldTips)
             if (!seen(t.Bit) && (t.Prio <= TipUrgent || !urgent) && (pick == null || t.Prio < pick.Prio) && t.Due(this)) pick = t;
         return pick;
@@ -2245,7 +2256,7 @@ public partial class Game
         // anim-less death in mission N+2; enemies/VIP are constructed fresh each mission anyway)
         foreach (var u in Players)
         { u.FeatMultiKill = u.FeatClutch = u.FeatVengeful = u.WasNearDeath = u.FeatBurned = u.AllyDown = false; u.BondAura = false; u.ConsecutiveMisses = 0; u.Statuses.Clear(); u.LastDotSource = null;
-          u.Downed = u.Stabilized = u.WasDownedThisMission = u.Eased = false; u.Carrying = u.CarriedBy = null; u.DownedTurns = 0; u.DownedByCls = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
+          u.Downed = u.Stabilized = u.WasDownedThisMission = u.Eased = false; u.Carrying = u.CarriedBy = null; u.DownedTurns = 0; u.DownedByCls = u.DownedOpen = null; }   // FUL-7: fresh mission, fresh down budget (mode-seam belt-and-braces)
         _missionKia.Clear();
         _laidDown.Clear();
         ClearXpLedger();
@@ -3361,6 +3372,7 @@ public partial class Game
         {
             if (_slipDest != null && mover.X == _slipDest.Value.x && mover.Y == _slipDest.Value.y)
             { mover.Slipstreaming = false; _slipDest = null; }
+            if (PhantomWalks && mover.HasSpec(Spec.Phantom)) mover.FiredFromConcealment = true;       // after the SLIPSTREAM, as the card says: from the first tile of it
             return;   // skip overwatch entirely for this step (the whole point of the slipstream)
         }
         // OUTRUNNER (perk Sprinter, reworked): this soldier slips past reaction fire — moving never
@@ -3575,7 +3587,7 @@ public partial class Game
                 // run-end MEMORIAL (presentation only): snapshot the fallen squad member's identity for
                 // the run-summary KIA roll. VIP/captive isn't a persistent squad member, so it's excluded.
                 if (!d.IsVip)
-                    _run.Memorial.Add(new FallenRec { Name = d.FullName, Cls = d.Cls, Rank = d.RankName, Kills = d.Kills, Mission = _run.Mission });
+                    _run.Memorial.Add(new FallenRec { Name = d.FullName, Cls = d.Cls, Rank = d.RankName, Kills = d.Kills, Mission = _run.Mission, Bled = _expiringDown && _untended, Open = (d.WasDownedThisMission ? d.DownedOpen : ActiveAnim is ShotAnim last && last.D == d ? OpenTo(d, last.Res.Odds) : null) != null });
             }
             // a lost soldier fails the NO LOSSES bonus; a GHOST that is earned stays earned
             if (!d.IsVip && (Secondary != SecondaryKind.Ghost || _turnCount <= GhostTurns)) SecondaryFailed = true;
@@ -3621,7 +3633,7 @@ public partial class Game
             Fx.Stamp(d.Pos + new Vector2(0, -34), "KIA  " + d.FullName, Pal.Foe, 30f, 2.4f);
             _missionKia.Add($"{d.FullName}  ({HowKilled(d, killer)})");
             if (Gear.WornBy(d) is { Count: > 0 } worn) _lostGear.Add($"LOST WITH {d.Name}:  {string.Join(", ", worn.ConvertAll(i => Upgrades.Of(i).Name))}");
-            DeathFlash = 1f;
+            DeathFlash = 1f; SayDead(d);
             Fx.AddShake(9f);
             // C1 VOICE: the same two beats as the DOWN path — a bonded mate reacting, and the
             // moment the squad is down to one. Both are once-per-mission inside Voice, so a death
@@ -3774,7 +3786,7 @@ public partial class Game
         Unit downer = ActiveAnim switch { ShotAnim sa => sa.A, GrenadeAnim ga => ga.Thrower, _ => null };
         d.DownedByCls = downer != null ? downer.Cls
                       : (string.IsNullOrEmpty(d.LastDotSource) ? "?" : d.LastDotSource);
-        FtDown(d, d.DownedByCls);
+        NoteHowDown(d); FtDown(d, d.DownedByCls);
         d.Statuses.Clear();                      // no double timers (ground fire still kills via the AoE rule)
         d.WasNearDeath = true;                   // review F6: going down IS a near-death — a PATCH-revived
                                                  // survivor earns the scar track too (recovery forced it,
@@ -3801,7 +3813,7 @@ public partial class Game
         // P14: was `Reinforce`, the reinforcement alarm — see the VIP DOWN note in KillUnit. The
         // Casualty cue for this same body fired a few lines above; the banner adds no second sound.
         ShowBanner($"SOLDIER DOWN - THEY HOLD FOR {DownedTimerTurnsNow}, {DownedTimerTurnsNow - 1} TURNS TO ACT", true, Audio.SilentCue);
-        BannerSub = "TEND them [E] to stop the bleeding and carry them - a corpsman's PATCH gets them up";
+        BannerSub = DownSays(d); BannerMax = BannerTimer = 2.6f; if (CalloutText != null && !CalloutHead.Contains("TEND")) CalloutText = null;
         // C1 VOICE: the squad has bonds and the game has never once acknowledged one. BondPartnerOf
         // returns null unless a REAL bonded squadmate is on their feet, so a bondless soldier can
         // never draw this line. If nobody is bonded to them, the last one up may speak instead.
@@ -3822,7 +3834,7 @@ public partial class Game
         d.Hp = 0;
         Fx.PopText(d.Pos + new Vector2(0, -26), "BLED OUT", Pal.Foe, 20f, outcome: true);
         Stats.RecordDownExpired();
-        _expiringDown = true;
+        _expiringDown = true; _untended = !d.Stabilized;
         KillUnit(d);                             // KillUnit closes the down state on the corpse (review F2)
         _expiringDown = false;
     }
@@ -4668,8 +4680,8 @@ public partial class Game
         SetupMission(_run.Mission);
         ShowBanner("THE EMERGENCY SQUAD IS HERE", true, Audio.CueFor(Audio.GameEvent.Reinforce));
         BannerSub = ReliefSays(kept, bled, home, _run.Squad.Except(kept).ToList());
-        if (GuardLeft is { } left) BannerSub = (BannerSub == null ? "" : BannerSub + ". ") + $"{left}. Last try";
-        if (BannerSub != null) BannerMax = BannerTimer = 4f;
+        if (GuardLeft is { } left) BannerSub = (BannerSub == null ? "" : BannerSub + ". ") + left;
+        BannerSub = (BannerSub == null ? "" : BannerSub + ". ") + "Last try"; BannerMax = BannerTimer = 4f;
     }
 
     /// The one second try of a run is still there for this mission.
@@ -6822,7 +6834,7 @@ public partial class Game
     {
         if (!StanceBack || !u.Alive || !HasStance(u)) return;
         if (u.Slipstreaming && _slipDest != null) return;                                        // the move was begun
-        bool lurks = u.Slipstreaming && u.HasSpec(Spec.Phantom);
+        bool lurks = !PhantomWalks && u.Slipstreaming && u.HasSpec(Spec.Phantom);
         if (lurks && !u.FiredFromConcealment) return;                                            // the shot from ambush has been fired
         u.Slipstreaming = false; u.AbilityCd = 0; if (lurks) u.FiredFromConcealment = false;
         Fx.PopText(u.Pos + new Vector2(0, -48), $"{u.AbilityName} KEPT FOR LATER", Pal.TxtDim, 16f);
@@ -6858,7 +6870,7 @@ public partial class Game
                 u.AbilityCd = Unit.AbilityCooldownFor(u.Ability) + Upgrades.Sum(u, Stat.SlipCooldown);
                 // PHANTOM fork: the next shot strikes from ambush (reuses the built concealment-ambush
                 // path; cleared in BeginTurn, consumed by the next shot).
-                if (u.HasSpec(Spec.Phantom)) u.FiredFromConcealment = true;
+                if (!PhantomWalks && u.HasSpec(Spec.Phantom)) u.FiredFromConcealment = true;
                 Stats.RecordAction("SLIPSTREAM");   // W2 verb telemetry
                 Fx.PopText(at, "SLIPSTREAM", Pal.Accent, 18f);
                 Fx.Burst(u.Pos, Pal.Accent, 12, 150f, 0.4f, 3f);
@@ -7244,6 +7256,7 @@ public partial class Game
         WardFalls();
         if (_pressureSays != null && !(clock == _pressureSays && left <= 0f) && BannerText == "PLAYER TURN") { BannerSub = (BannerSub == null ? "" : BannerSub + ". ") + char.ToUpperInvariant(_pressureSays[0]) + _pressureSays[1..]; BannerMax = BannerTimer = 3f; }
         _pressureSays = null;
+        SayDiedUnderTurn();
         CountQuiet(); ClimbOpen();
         MaybeWithdrawalTrickle();   // B3: the withdrawal is opposed once the asset is reached
         _checkpointDue = true;

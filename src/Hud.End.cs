@@ -88,6 +88,7 @@ public static partial class Hud
             string tip = Codex.TipFor(cls);
             foreach (var ln in WrapText($"CAUSE OF DEATH: {Codex.CalledClass(cls)} x{n}{(string.IsNullOrEmpty(tip) ? "" : " — " + tip)}", 14, W - 200)) { Mid(ln, y, 14, Pal.Accent, subIn); y += TextRow(14) + 5; }
         }
+        if (!win && Game.LostBy(run) is { } by2) { Mid(by2, y, 14, Pal.Accent, subIn); y += TextRow(14) + 5; }
         if (g.EndActOpened > 0)
         {
             var opened = Acts.Of(g.EndActOpened);
@@ -149,8 +150,9 @@ public static partial class Hud
         int all = (run.Squad?.Sum(u => u.Alive ? u.Kills : 0) ?? 0) + run.Memorial.Sum(f => f.Kills), heat = run.HeatLevel;
         var told = BuildEpilogue(g, run, win, run.Mission, best, all, home.Count);
         string news = (g.EndHeatUnlocked > 0 ? $"HEAT {g.EndHeatUnlocked} IS OPEN{(g.Act > 1 ? $" IN {Acts.Tag(g.Act)}" : "")}" : "") + string.Concat(g.EndAchievements.Take(3).Select((a, i) => (i > 0 ? ", " : g.EndHeatUnlocked > 0 ? "   ·   " : "") + (i == 0 ? "ACHIEVED: " : "") + a));
+        if (!win && Game.SupportAfter(run) is { } help) news += (news.Length > 0 ? "   ·   " : "") + "FIELD SUPPORT for the next run: " + help;
         string sums = string.Join("   ·   ", new[] { win && run.MissionsLost == 0 ? $"{Run.MaxMissions} missions" : $"{Math.Max(0, (win ? Run.MaxMissions : at - 1) - run.MissionsLost)} of {Run.MaxMissions} missions won", $"{all} kills", Sightline.Heat.IsRecruit(heat) ? "RECRUIT" : heat > 0 ? $"HEAT {heat}" : "STANDARD",
-            g.EndSalvage > 0 ? $"{g.EndSalvage} salvage to spend in the WAR ROOM" : null }.Where(s => s != null));
+            g.SalvageSays ?? (!win && run.Mission <= 1 ? "no salvage: it comes with every mission won" : null) }.Where(s => s != null));
         const int btnH = 46; float by = H - 26 - btnH, tail = TextRow(14) + 4 + (news.Length > 0 ? TextRow(14) + 5 : 0);
         if (told is { Count: >= 5 })
             foreach (var ln in new[] { told[run.Memorial.Count > 0 ? 2 : 1], told[4] }) { if (y + TextRow(16) > by - 14 - tail) break; Mid(ln, y, 16, Pal.Txt, 0.9f * lastIn); y += TextRow(16) + 6; }

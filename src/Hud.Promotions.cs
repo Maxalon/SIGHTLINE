@@ -55,8 +55,8 @@ public static partial class Hud
 
         string title = p.All.All(c => c.Bonus) ? "FIELD TRAINING" : p.Relief ? "THE EMERGENCY SQUAD" : "PROMOTIONS";
         Cfg.TitleText(title, new Vector2(cx - (int)Cfg.TitleMeasure(title, 34, 1f).X / 2, y + 16), 34, 1f, Pal.Accent);
-        string sub = p.Relief && p.Open == 0 ? (p.Says == null ? "What the recruits have learned stands here already." : p.Says + ".") + " Change what you like, then they go in." : $"{p.All.Count - p.Open} of {p.All.Count} chosen.  You can change every choice until you take {(p.All.Count == 1 ? "it" : "them all")}.";
-        int subFs = FitSize(sub, 14, 10, w - 40); Cfg.Text(sub, new Vector2(cx - (int)Cfg.Measure(sub, subFs, 1f).X / 2, y + 60), subFs, 1f, Pal.TxtDim);
+        string sub = p.Relief && p.Open == 0 ? (p.Says == null ? "What the recruits have learned stands here already." : p.Says + ".") + " The mission starts again, and there is no squad after this one. Change what you like, then they go in." : $"{p.All.Count - p.Open} of {p.All.Count} chosen.  You can change every choice until you take {(p.All.Count == 1 ? "it" : "them all")}.";
+        int subFs = FitSize(sub, 14, 10, w - 40); Cfg.Text(sub, new Vector2(cx - (int)Cfg.Measure(sub, subFs, 1f).X / 2, y + 60), subFs, 1f, p.Relief && p.Open == 0 ? Pal.Txt : Pal.TxtDim);
 
         // ── the squad ──
         var squad = p.Seen.Squad; int n = squad.Count, cw = Math.Min(188, (w - 40 - 8 * (n - 1)) / n), rx = cx - (cw * n + 8 * (n - 1)) / 2, ry = y + 88;

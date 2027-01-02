@@ -170,6 +170,10 @@ public partial class Game
                 if (!Send(g, (30, 8))) Fail($"(b) burning already: no order, '{g._marchNote}'"); Press(g); Settle(g); if (MarchAils) { Press(g); Settle(g); }      // it is said first, and the second press walks
                 if (g._marchNote?.Contains("IS HURT") == true || was.SequenceEqual(g.Players.Select(p => (p.X, p.Y)))) Fail($"(b) burning already: nobody walks, '{g._marchNote}'"); else stops++;
             }
+            {   // an order to one of them that has waited a turn: what MARCH ON would do is said by name, and not beside an order to everybody
+                var g = Bare(3); var u = g.Players[1]; g._marchNote = null; g._walkedTurn = -1; g._orders[u] = new MarchOrder { Goal = (30, 8), Slot = (30, 8) };
+                if (g.MarchNote?.Contains($"WALKS {u.Name},") != true) Fail($"(b) an old order: '{g.MarchNote}'"); g._orders[u].Squad = true; if (g.MarchNote != null) Fail($"(b) an order to everybody: '{g.MarchNote}'"); else stops++;
+            }
             {   // the rearmost has no action left: said once, with the turn still there, and the same key then ends it
                 var g = Bare(4); g.SquadConcealed = false; var last = g.MarchSquad[^1]; foreach (var p in g.MarchSquad) if (p != last) { p.X += 8; p.SyncPos(); } Look(g); last.ActionsLeft = 0;
                 Send(g, (24, 8)); int t = g._turnCount, had = g.Players.Sum(p => p.ActionsLeft); Press(g); Settle(g);

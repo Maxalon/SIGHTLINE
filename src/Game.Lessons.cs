@@ -136,11 +136,11 @@ public partial class Game
             Text = g => "Every class has an ability of its own on [5], and it needs a turn or two between uses. The ASSAULT pulls a hostile out of cover with GRAPPLE, the SHARPSHOOTER points one out for the squad with MARK.",
             When = g => g.Players.Any(p => p.Alive && g.CanAbility(p)), Done = g => g._tutAbility },
         new() { Code = "OVERWATCH", Patience = 2, Verb = "overwatch",
-            Text = g => "No shot from here? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. [2] and then a click on a tile watches only that way, with better aim. It ends their turn. Then END TURN and let them come.",
-            When = g => g.WatchReady && !g.AnyShot(1) && !g.SquadConcealed, Done = g => g._tutOver },
+            Text = g => "No good shot, or fired already with an action left? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. [2] and then a click on a tile watches only that way, with better aim. It ends their turn. Then END TURN and let them come.",
+            When = g => (g.FiredOn || g.WatchReady && !g.AnyShot(40)) && !g.SquadConcealed, Done = g => g._tutOver },
         new() { Code = "CLEAR",
             Text = g => "That is the loop: cover, flank, fire, watch. Clear the field to end the drill. [K] opens the FIELD MANUAL at any time.",
-            When = g => Enumerable.Range(0, 7).All(g.Knows), Done = g => true },
+            When = g => Enumerable.Range(0, 7).All(g.Knows) || g.Knows(3) && g.AliveEnemies().Count == 1, Done = g => true },
     };
     public int TrainStep = -1;
     bool _drilling;
@@ -160,6 +160,8 @@ public partial class Game
     {
         if (Mode != GameMode.Training || !_drilling) return;
         int at = TrainStep;
+        // four targets are soon shot: what somebody has found by themselves needs no card
+        for (int i = 4; i <= 6; i++) if (i != at && TrainLessons[i].Done(this)) _lessonsKnown |= 1 << i;
         if ((TrainStep = Teach(TrainLessons, TrainStep, dt)) != at && TrainStep >= 0) Audio.Play("select");
         if (Knows(TrainLessons.Length - 1)) _drilling = false;
     }
@@ -200,19 +202,22 @@ public partial class Game
         if (at >= 0)
         {
             var l = all[at];
+            if (TendFirst && !l.First) return -1;       // it comes back; TEND is what counts now
             if (_lessonHid && !SquadConcealed) { _lessonText = l.Text(this); _lessonHid = false; }      // THEY STILL SLEEP was up while they shot
             _lessonLeft[at] = MathF.Max(0.001f, _lessonLeft[at] - dt);
-            if (_lessonLeft[at] <= 0.001f && (l.Done(this) || _turnCount - _lessonTurn >= l.Patience)) _lessonsKnown |= 1 << at;
+            if (_lessonLeft[at] <= 0.001f && (l.Done(this) || _turnCount - _lessonTurn >= (_drilling && Knows(3) ? 1 : l.Patience))) _lessonsKnown |= 1 << at;
             else if (l.First || Wanted(true) < 0) return at;
         }
         if (CalloutText != null || BriefLines != null) return -1;
-        int next = Wanted(true); if (next < 0) next = Wanted(false);
+        int next = Wanted(true); if (next < 0 && !TendFirst) next = Wanted(false);
         if (next >= 0) Open(all, next);
         return next;
     }
 
     /// Somebody who has not fired yet (`again`: or who has) could fire at a hostile in the picture, with this chance at least.
     bool AnyShot(int hit, Unit by = null, bool again = false) => Players.Any(p => (by == null || p == by) && p.Alive && !p.IsVip && p.CanAct && (again || !p.FiredThisTurn) && Enemies.Any(e => e.Alive && Vision.Shows(e) && CanTarget(p, e) && AsFired(p, () => Combat.ComputeOdds(Grid, p, e)).HitChance >= hit));
+    /// One action left after a shot: the watch is worth more than a RUSHED second one.
+    bool FiredOn => Players.Any(p => p.Alive && !p.Downed && !p.IsVip && p.CanAct && p.FiredThisTurn && p.Ammo > 0);
     /// Somebody could press [2] now: with everybody spent, or the clip dry, the card spoke of a dark button.
     bool WatchReady => Players.Any(p => p.Alive && !p.Downed && !p.IsVip && p.CanAct && p.Ammo > 0);
     /// With a chance worth telling a beginner of.
