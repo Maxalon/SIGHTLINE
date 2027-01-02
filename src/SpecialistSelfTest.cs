@@ -125,7 +125,7 @@ public partial class Game
             u.Ups.Clear(); u.Ups.AddRange(kill.Take(more - 1)); card = Specialist.Card(run, kill[more - 1], u); Must(card == $"KILL {more}/{more}: MASTER" && Specialist.Rises(card), $"the last piece says '{card}'");
             u.Ups.Add(kill[more - 1]);
             foreach (var id in mark.Concat(kill.Skip(more)))
-                if (Specialist.Card(run, id, u) is var c && (Specialist.Rises(c) || c?.EndsWith(": already at the top") != true)) Must(false, $"a MASTER is offered '{c}'");
+                if (Specialist.Card(run, id, u) is var c && (Specialist.Rises(c) || c?.EndsWith(Specialist.Full) != true)) Must(false, $"a MASTER is offered '{c}'"); else if (c != Specialist.Standing(run, u) + ": COUNT IS FULL") Must(false, $"a {Specialist.Standing(run, u)} reads '{c}'");
             foreach (var r in Upgrades.All)         // every card there is: green if and only if the level rises
                 for (int k = 0; k <= more; k++)
                 {

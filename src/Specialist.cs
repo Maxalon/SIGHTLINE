@@ -95,7 +95,7 @@ public static class Specialist
     {
         int l0 = LevelAt(Best(was).Count), l1 = LevelAt(Best(now).Count);
         if (l1 > l0) return $"{Name(t)} {Need[l1 - 1]}/{Need[l1 - 1]}: {Title[l1]}";      // a piece of their own brings a waiting doctrine with it, so it can add two
-        if (l0 >= Need.Length) return $"{Name(t)}: already at the top";
+        if (l0 >= Need.Length) return Name(Best(was).Line) + Full;      // it said "BLAST: already at the top" of a KILL MASTER with one piece of BLAST
         return $"{Name(t)} {n}/{Need[l0]}" + (l0 > 0 && Best(now, ~t) is var (other, most) && n <= most ? $", {Name(other)} leads" : "");
     }
 
@@ -117,7 +117,9 @@ public static class Specialist
     /// The count of pieces and nothing else: what the doctrine itself does, it does all the same (`Helps`).
     public const string NoStep = "NOBODY CLOSER TO SPECIALIST: ";
     /// It adds to the count and changes nothing else.
-    static bool Idle(string say) => say.EndsWith(" leads") || say.EndsWith(": already at the top");
+    static bool Idle(string say) => say.EndsWith(" leads") || say.EndsWith(Full);
+    /// The count is full, the card is not worthless: what it does, it does all the same.
+    public const string Full = " MASTER: COUNT IS FULL";
     /// Whom a doctrine helps from the next mission on, whatever its line is worth to them. Null: the card says so already.
     public static string Helps(Run run, UpId id)
     {

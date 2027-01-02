@@ -65,7 +65,7 @@ public partial class Game
 
             // ---- what was bought after the first run is seen in the next draft, beside the recommended four, who keep their own guns
             Display.TutorialSeen = false; g = new Game(); static bool Other(Unit u) => u.Weapon.Kind != Weapon.ArmoryOptions(u.Cls)[0];
-            for (int i = 0; i < 10; i++) { g.BeginDraft(); Must(g.DraftPool.Count(Other) == 2 && !g.DraftPicked.Any(Other), $"CROSS-TRAINING in the first drafts: {g.DraftPool.Count(Other)} cards, {g.DraftPicked.Count(Other)} of the recommended"); }
+            for (int i = 0; i < 10; i++) { SaveGame.SaveDraftDeal(0, 0); g.BeginDraft(); Must(g.DraftPool.Count(Other) == 2 && !g.DraftPicked.Any(Other), $"CROSS-TRAINING in the first drafts: {g.DraftPool.Count(Other)} cards, {g.DraftPicked.Count(Other)} of the recommended"); }
 
             // ---- the drill: nobody goes from unhurt to DOWN in one hostile turn, whatever is rolled, and the word for the hurt
             g = new Game { NoPersist = true }; g.BeginTraining(); g.SquadConcealed = false; var a = g.Players[0]; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) g.Grid.Tiles[x, y] = TileType.Floor;

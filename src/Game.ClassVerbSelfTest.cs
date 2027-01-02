@@ -246,7 +246,7 @@ public partial class Game
             Must(VerbRow("rungun").Hint(g, u).Contains("NO MORE SHOTS") && VerbRow("rungun").Marks(g, u, 5, 5).First().say.Contains("NO SHOT"), "RUN & GUN: does not say that the shot is gone");
             Use(5, 5); Must(u.CanAct && !g.CanTarget(u, f1) && g.WhyNoFire(u)?.Contains("ONE SHOT A TURN") == true && g.WhyNoShot(u, f1) == g.WhyNoFire(u), $"RUN & GUN: grey without a reason: {g.WhyNoFire(u)}");
             Scene(UpId.RunAndGun); f1 = Foe(17, 5); if (g.CanTarget(u, f1)) f1.X = 5 + (int)u.Weapon.MaxRange + 1; Must(!g.CanTarget(u, f1) && g.WhyNoShot(u, f1)?.StartsWith("OUT OF RANGE") == true && g.MoveRefusal(f1.X, 5)?.StartsWith("NO SHOT: OUT OF RANGE") == true, $"NO SHOT: out of range says {g.WhyNoShot(u, f1)}");
-            Scene(UpId.RunAndGun); f1 = Foe(9, 5); u.Ammo = 0; Must(g.WhyNoShot(u, f1) == "RELOAD FIRST", "NO SHOT: an empty gun"); u.Ammo = 2; u.ThrewThisTurn = true; Must(g.WhyNoFire(u)?.StartsWith("THREW") == true, "NO SHOT: after a throw");
+            Scene(UpId.RunAndGun); f1 = Foe(9, 5); u.Ammo = 0; Must(g.WhyNoShot(u, f1) == "RELOAD FIRST", "NO SHOT: an empty gun"); { int fx = f1.X; f1.X = 5 + (int)u.Weapon.MaxRange + 1; Must(g.WhyNoShot(u, f1) is { } both && both.Contains("OUT OF RANGE") && both.Contains("EMPTY"), $"NO SHOT: an empty gun and too far: '{g.WhyNoShot(u, f1)}'"); f1.X = fx; } u.Ammo = 2; u.ThrewThisTurn = true; Must(g.WhyNoFire(u)?.StartsWith("THREW") == true, "NO SHOT: after a throw");
             // the number at the pointer is the number rolled: the shot that breaks concealment too
             foreach (bool hidden in new[] { false, true })
             {

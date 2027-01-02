@@ -68,7 +68,7 @@ public partial class Game
                 Is(g.BriefKept.Any(l => l.StartsWith("HEARD ON THE WAY IN")), $"{at}: the briefing does not say it");
                 if (pod.Any(e => (Atlas.X(e.X), e.Y) != (c.x, c.y))) off++;
                 Is(g.HeardWhen == "SOMEWHERE IN HERE", $"{at}: '{g.HeardWhen}'"); g._turnCount = 2; Is(g.HeardWhen == "HEARD 1 TURN AGO" && g.Heard is { } d && (d.x, d.y) == (c.x, c.y), $"{at}: turn 2 '{g.HeardWhen}', or the circle moves");
-                g._turnCount = HeardFor + 1; Is(g.Heard == null, $"{at}: it stands after turn {HeardFor}"); g._turnCount = 1;
+                g._turnCount = HeardFor + 1; Is(g.Heard == null, $"{at}: it stands after turn {HeardFor}"); int lines = Stats.CombatLog.Count(l => l.Text.Contains("heard on the way in")); g.HeardFades(); Is(Stats.CombatLog.Count(l => l.Text.Contains("heard on the way in")) == lines + 1, $"{at}: the circle goes without a word"); g._turnCount = 1;
                 g.Listen(true); Is(g.Heard == null, $"{at}: beside a scout flight"); g.Listen(false); Is(g.Heard is { } b && (b.x, b.y) == (c.x, c.y), $"{at}: another circle the second time");
                 var s = g.Players.First(p => p.Alive && !p.IsVip); var q = pod[0]; foreach (var (x, y) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) }) if (q.X + x is > 0 and var qx && q.Y + y is > 0 and var qy && qx < 39 && qy < 23) { s.X = q.X + x; s.Y = q.Y + y; s.SyncPos(); break; }
                 Vision.Refresh(g.Grid, g.Players); g.HeardSeen(); Is(!Vision.Shows(q) || g.Heard == null, $"{at}: one of them is seen and the circle stays");

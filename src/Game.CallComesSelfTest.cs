@@ -66,6 +66,7 @@ public partial class Game
                     foreach (var p in g.Players) p.Hp = p.MaxHp = 9000;
                     g.EndPlayerTurn(); for (int i = 0; i < 6000 && g.Phase != Phase.PlayerTurn; i++) g.Update(1f / 20f);
                     if (g.Phase != Phase.PlayerTurn) break; came = g.Players.Any(p => Util.TileDist(e.X, e.Y, p.X, p.Y) <= 12 && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y));
+                    if (t == 0 && on == 1 && !came && g.BannerSub?.StartsWith("few are left") != true) Is(false, $"hunt {s}: the banner does not say why: '{g.BannerSub}'");
                     if (t == 0 && on == 1 && !came && (g.RallyHud == null || !g.BannerText.Contains("LAST ONES ARE COMING"))) Is(false, $"hunt {s}: the banner says '{g.BannerText}', the top bar '{g.RallyHud?.say}'");
                     if (t > 0 && g.Suspicions().Any(q => !q.noise)) rings[on]++;       // "they will search here", where nobody will
                 }

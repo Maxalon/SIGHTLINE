@@ -21,7 +21,7 @@ public partial class Game
                 TargetStays = stays0; var g = StageBoard(7700 + s * 20 + m, m, Objective.Decapitate); string at = $"m{m} seed {s}"; bool here = m < Run.MaxMissions && BigBoard && !Atlas.Tall;
                 Is(was.SequenceEqual(g.Enemies.Select(e => (e.X, e.Y, e.PodId, e.Cls, e.MaxHp))), $"{at}: the board is another one"); Is(g.TargetPosted == here, $"{at}: posted {g.TargetPosted}"); if (!here) continue; boards++; Is(Mission.AppliedDeploy != Mission.DeployEnvelop, $"{at}: the squad lands in the middle");
                 var group = g.Enemies.Where(g.KeepsPost).ToList(); Is(group.Contains(g.Hvt) && group.All(e => e == g.Hvt || !TargetAlone && e.PodId == g.Hvt.PodId), $"{at}: who stays");
-                g.BeginBriefing(m); Is(g.BriefLines != null && g.BriefLines.Any(l => l.Contains(TargetStaysSays)), $"{at}: the briefing does not say it"); Is(g.ZoneRule?.Contains(TargetStaysSays) != false, $"{at}: the objective's card: {g.ZoneRule}");
+                g.BeginBriefing(m); Is(g.BriefLines != null && g.BriefLines.Any(l => l.Contains(TargetStaysSays)), $"{at}: the briefing does not say it"); Is(g.BriefLines?.Any(l => l.Contains("left they come for you")) != true, $"{at}: the briefing says that the target comes too"); Is(g.ZoneRule?.Contains(TargetStaysSays) != false, $"{at}: the objective's card: {g.ZoneRule}");
                 Is(!g.Sleepers.Any(g.KeepsPost), $"{at}: the call fetches them"); g.Phase = Phase.PlayerTurn; g._called.Add((g.Players[0], 1, 1)); g._rallied = true; g.SayRally(); Is(g.BannerText.Contains(TargetAlone ? "BUT THE TARGET" : "BUT THE TARGET'S GROUP"), $"{at}: the call says {g.BannerText}"); g._called.Clear();
             }
             foreach (int on in new[] { 1, 0 }) for (int s = 0; s < 14; s++)

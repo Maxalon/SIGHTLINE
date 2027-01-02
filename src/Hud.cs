@@ -1613,7 +1613,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static (string Id, string Label, string Key)[] VerbTable => Array.FindAll(AllVerbs, v => !Game.VerbCut(v.Id));
 
     /// The help text for a verb id, with no live game. See VerbTable.
-    public static string VerbHelp(string id) => ActionDesc(null, id);
+    public static string VerbHelp(string id, Game g = null) => ActionDesc(g, id);
 
     // ── THE FRONT DOOR: the rest of the bindings, as DATA ────────────────────────────────────
     /// Every player-facing binding that is NOT an action-bar verb (VerbTable) and NOT a main-menu
@@ -2444,11 +2444,11 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             case "hunker": return "Hunker down for extra cover defense; you can't be crit. Ends their turn, so press it twice.";
             case "hack": return g == null ? "Work the objective site: HACK a terminal, or PLANT a demolition charge on a sabotage target. Costs 1 action."
                 : g.HasSabotage
-                ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again." + g.ShockHint + " Costs 1 action."
-                : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls as your next turn begins.{g.ShockHint} Costs 1 action."
-                : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.ChargesAsked} set).{g.ChargeHint} Costs 1 action."
+                ? g.RelayLit ? "Cut the burning relay next to you. The ward falls at once, and the target can be hurt again." + g.ShockHint + " Loud: patrols hear it, and a hidden squad is seen. Costs 1 action."
+                : g.RelayStage ? $"Cut the relay next to you ({g.SabotageBlown.Count}/{g.SabotageSites.Count} cut). Both down, and the ward falls as your next turn begins.{g.ShockHint} Loud: patrols hear it, and a hidden squad is seen. Costs 1 action."
+                : $"Plant a demolition charge on an adjacent site ({g.SabotageBlown.Count}/{g.ChargesAsked} set).{g.ChargeHint} Loud: patrols hear it, and a hidden squad is seen. Costs 1 action."
                 : g.HasLoot ? (g.Selected == g.Carrier ? "Hand the drive to a soldier beside you." : "Pick up the drive. A carrier who goes down drops it.") + " Costs 1 action."
-                : $"Work the terminal from beside it ({g.HackProgress}/{Game.HackRequired} done, one a turn for the whole squad). Costs 1 action.";
+                : $"Work the terminal from beside it ({g.HackProgress}/{Game.HackRequired} done, one a turn for the whole squad). Loud: patrols hear it, and a hidden squad is seen. Costs 1 action.";
             case "board" when g != null && g.BoardStrands(g.Selected):
                 return g.Objective == Objective.Steal
                     ? "The last soldier on the ground can't board while the drive is still out there. Grab it first."

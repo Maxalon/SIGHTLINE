@@ -143,6 +143,9 @@ public partial class Game
                 squad[0].Downed = true; squad[0].DownedTurns = 3; CaptiveLocked = false;
                 if (Vip != null) { Vip.Hp = 0; Vip.Alive = false; }
                 CheckEnd(); break;
+            case "alone":      // the squad is down and the freed captive is left: RESCUE
+                CaptiveLocked = false; BriefLines = null; if (Vip != null) (Vip.ActionsLeft, Vip.Mobility) = (2, 6); foreach (var p in squad) { p.Hp = 0; p.Downed = true; p.DownedTurns = 3; }
+                _stageLate = () => { SelectUnit(Vip); SayAlone(); }; break;
             case "failing": case "stage2": case "wardback": case "burning": case "lastround": case "recut": case "shelled": case "called": case "gotaway": case "onemore":
                 for (int i = 0; i < SabotageSites.Count; i++) SabotageBlown.Add(i);
                 RelayCut();

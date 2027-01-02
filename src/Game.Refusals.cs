@@ -97,6 +97,9 @@ public partial class Game
     /// The walk to (x, y) ends beside such a place with no action left for it: what has to wait for the next turn. Null: nothing has to.
     public string WorkNextTurn(int x, int y) => Selected is not { Carrying: null, IsVip: false } u || u.Slipstreaming || PathPreview.Count == 0 || u.ActionsLeft > MoveActions(x, y) || !WorkSites.Any(s => Grid.Near(x, y, s.x, s.y, 1)) ? null
         : HasTerminal ? "HACK" : HasLoot ? "GRAB" : RelayStage || RelayLit ? "CUT" : "PLANT";
+    /// The pointer is on the thing itself, where its flag takes it, and a tile next to it is near enough to do the work this turn. "CUT NEXT TURN" was said of a relay that could be cut at once.
+    public bool WorkFromBeside(int x, int y) => WorkSites.Contains((x, y)) && Selected is { } u && MoveCost != null
+        && Enumerable.Range(0, 9).Select(i => (x: x - 1 + i % 3, y: y - 1 + i / 3)).Any(t => t != (x, y) && Grid.InBounds(t.x, t.y) && MoveCost[t.x, t.y] > 0 && Grid.Near(t.x, t.y, x, y, 1) && SeenUnitAt(t.x, t.y) == null && MoveActions(t.x, t.y) < u.ActionsLeft);
     /// Why [H] does nothing for `u`. Null: it does, or the mission has no use for it.
     public string WhyNoHack(Unit u)
     {
