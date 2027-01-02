@@ -49,6 +49,9 @@ public partial class Game
     /// One of them was seen: what was heard is known now, and does not come back when they walk out of sight.
     public void HeardSeen() { if (_heardPod >= 0 && !_heardOut && Enemies.Any(e => e.PodId == _heardPod && Vision.Shows(e))) _heardOut = true; }
 
+    /// As the turn begins in which the circle is gone, unseen to the last: it went from the board without a word.
+    void HeardFades() { if (_heardPod >= 0 && !_heardOut && _turnCount == HeardFor + 1) Stats.Log(_turnCount, (int)Team.Enemy, $"The {HeardWho.ToLowerInvariant()} heard on the way in was never seen: the circle is too old to go by"); }
+
     public string HeardWho => _heardMen == 1 ? _heardWalks ? "LONE PATROL" : "LONE HOSTILE" : $"{(_heardWalks ? "PATROL" : "GROUP")} OF {_heardMen}";
     public string HeardWhen => Heard is { ago: > 0 and var n } ? $"HEARD {n} {(n == 1 ? "TURN" : "TURNS")} AGO" : "SOMEWHERE IN HERE";
     string HeardBrief => Heard == null ? null : $"HEARD ON THE WAY IN — {HeardWho.ToLowerInvariant()}, somewhere in the dashed circle. {(_heardWalks ? "They walk on, and there" : "There")} may be others";

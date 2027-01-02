@@ -155,6 +155,12 @@ public partial class Game
                 }
                 MarchCalm = calm0;
             }
+            {   // short of a sleeper that is shown, and short of the mark of one that is not any more
+                var g = Bare(1); var e = g.Enemies[0]; e.Hp = e.MaxHp = 9; e.Alive = true; e.PodId = 77; e.Alert = AlertLevel.Unaware; g.SquadConcealed = false; (e.X, e.Y) = (24, 8); e.SyncPos(); e.Scanned = 9; Look(g); View3D.TrackSightings(g.Enemies);
+                var who = new List<Unit> { g.MarchSquad[0] }; string seen = g.PlanMarch(who, (24, 9), null, false).But; if (seen != "SHORT OF THE HOSTILE") Fail($"(b) short of a sleeper: '{seen}'");
+                (e.X, e.Y) = (30, 20); e.SyncPos(); e.Scanned = 0; Look(g); foreach (int x in Enumerable.Range(20, 9)) for (int y = 4; y < 13; y++) Vision.Tile[x, y] = Vision.Remembered; View3D.TrackSightings(g.Enemies);
+                string mark = g.PlanMarch(who, (24, 9), null, false).But; if (Vision.Shows(e) || !View3D.LastSeen().Contains((24, 8))) Fail("(b) short of a mark: no mark to try it on"); else if (mark != "SHORT OF WHERE ONE WAS SEEN") Fail($"(b) short of the mark of one: '{mark}'");
+            }
             Stop("a hit", "IS HIT", g => g.MarchSquad[1].Hp--);
             Stop("a soldier down", "IS DOWN", g => { var p = g.MarchSquad[1]; p.Hp = 0; p.Downed = true; });
             Stop("a soldier lost", "IS LOST", g => { var p = g.MarchSquad[1]; p.Hp = 0; p.Alive = false; });

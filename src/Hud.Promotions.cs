@@ -111,7 +111,7 @@ public static partial class Hud
         else
         {
             // a card that changes the class ability is no use to somebody who does not know what that does
-            string about = now.Perk != null ? $"One of these {(now.Cards.Length == 3 ? "three" : "two")}, for the rest of the run."
+            string about = now.Perk != null ? $"One of these {(now.Cards.Length == 3 ? "three" : "two")}, for the rest of the run." + (p.BonusAfter is { } later ? $" {Upgrades.Of(later).Name}, the bonus perk, comes after it and is not in the counts below. Taken here, it frees that choice." : "")
                 : now.Spec.IsVerb ? "One new button in the fight, [7], for the rest of the run."
                 : who.HasSignature && new[] { now.Spec.A, now.Spec.B }.Any(f => SpecDef.Desc(f).Contains(who.AbilityName.Split('.')[0])) ? $"{who.AbilityName}: {who.AbilityDesc}." : "One way to go, for the rest of the run.";
             if (now.Bonus && Run.BonusPerkPick) DrawPromoWho(p, now, x + 20, cy - band + 8, w - 40);

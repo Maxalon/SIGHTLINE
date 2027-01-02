@@ -23365,3 +23365,15 @@ Order, dice and end state are the same (FOEPACETEST, PAIRTEST, 40 campaigns at h
 - **Leaks closed:** the heal line and the arcs of frag, smoke and flash started at hostiles nobody sees.
 - CPU a frame with two blasts and 12 hostiles: 34.2 ms before both rounds, 33.2 now (software, scatter 5%).
 **Not checked:** nobody listened to the two new sounds; dash, climb, drop and ramp not filmed; no real GPU. **Left:** SCREEN SHAKE is not kept between sessions, a throw has no sound of its own.
+
+## A SIXTH CAMPAIGN BY HAND, HEAT 2 (2027-01-02)
+
+Real launch, real clicks, scan layer on: act 1 won, ten of ten, nobody lost. Fun 3.5 to 5, best 5, 8, 10; about 10 dull turns in all, nearly all walking in 3, 4, 6, 7, 8.
+- **Where the task decided:** 8 (the guard at the EVAC), 9 and 10 (two relays force the squad into two places: the best objective there is). Missions 4 to 7 all ended by FIELD CLEARED. The last-five hunt is one or two turns of tension and then a mercy: they walk into the watch. Light kill missions (1, 3) have no second question.
+- **The heard circle** decided the first move in mission 4, helped in 6 and 7, never lied. **Builds** show at PROMOTIONS and won 7 and 10; in the shop nothing was worth its price around mission 4, and 45 intel were left before the finale.
+- **Kept orders:** nothing unwanted was done, but choosing a soldier was lost to news and of two orders only the last was kept. Mended: two that belong together are kept, a choice survives news, a drop says why (`SIGHTLINE_AHEADCHAIN=0`, AHEADTEST).
+- **The draft deals once** until a run begins or a RE-ROLL is paid for (`SIGHTLINE_DRAFTKEEP=0`, two fields in the profile); before, BACK dealt anew for nothing.
+- **A captive left alone** is told that the mission can still be won and how far the lift is. Ending the mission when it is over two turns away was built and is out: heat 6, 300 pairs, run wins -0.3, RESCUE wins 82.6 to 75.2 (bar 3 points); 71 of 122 such captives get out. Heat 4 was not measured (`docs/measurements/sixth98/`).
+- **Words:** "NEXT TURN" on a relay that could be cut at once from the tile beside it, HACK, PLANT and CUT say they are loud, an empty gun also names range or wall, a march does not stop for a terminal already hacked, a bonus perk not yet counted, the circle's end, why hostiles run in the squad's turn.
+**Not checked:** the mends were not replayed by hand, the round before this one (REDUCE FLASH, shorter pauses) was not played in this campaign, most new words were seen by tests only. MISSIONSAVETEST's limit on writing time (12 ms) failed once at 36 ms on a busy machine and passed ten of ten after.
+**Left:** the title's ENTER opens a draft although a run stands, and the difficulty falls back to STANDARD at every start; boards without a circle do not say so; two names for the hunt; a HOPLITE slept on when the cage opened; RESCUE does not say how many hostiles are left; the sixth soldier of mission 8 comes unannounced; a relay's sign takes the pointer from the tiles under it; ENTER on the run's closing page goes straight into the next draft.

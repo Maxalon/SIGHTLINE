@@ -1487,6 +1487,18 @@ Two runs at heat 0 were lost by hand, as a careless beginner loses them (`src/Ga
 - `SIGHTLINE_FEEL97=0`: orders meanwhile are lost, unseen hostiles take their time, SPACE hurries nothing and the number of a hit waits out the freeze. `SIGHTLINE_AHEADTEST` covers the first three;
   `SIGHTLINE_FEELPROBE` measures where the time of a hostiles' turn goes (an instrument, no verdict).
 
+## A sixth campaign by hand, and what it found (wave 98)
+- **Two orders given while something plays are both kept**, and choosing a soldier is one of them; an order that is dropped says why ("ORDER NOT CARRIED OUT: HOSTILE SEEN").
+  [4] and then a square stays a throw at that square. `SIGHTLINE_AHEADCHAIN=0`: only the last one, and nothing is said. `SIGHTLINE_AHEADTEST`.
+- **The draft deals once.** BACK and a new DEPLOY SQUAD show the same cards until a run has begun or the RE-ROLL is paid for; kept in the profile, `SIGHTLINE_DRAFTKEEP=0`. `SIGHTLINE_METATEST`.
+- **A captive left alone** (the whole squad dead or down, the cage open) is told so each turn: "the mission can still be won: the lift is 2 turns away". Ending such a mission at once was
+  built, measured and taken out: it cost real wins (`docs/measurements/sixth98/`). `SIGHTLINE_DOWNTEST`.
+- **Promotions** say that the bonus perk comes after the choice and is not in the counts, and that taking it here frees that choice; a specialist whose count is full is told so.
+- **Hovers and refusals:** HACK, PLANT and CUT say that they are loud; a tile with the terminal, site or relay on it says when the work goes this turn from the tile beside it;
+  an empty gun names the wall or the range too; a march does not stop for the terminal once this turn's hack is done, and says whether it stops short of a hostile or of the mark of one.
+- **Last ones and circle:** the briefing of a DECAPITATE says that the others come and not the target; the banner says that few are left; the circle's end stands in the log, and so does
+  why hostiles move in the squad's turn (startled, they run for cover).
+
 ## Flashes, a shorter turn for the hostiles, and moments that were missing (wave 99)
 - **Nothing flashes more than three times a second over a large area** at any ANIM SPEED (`src/Game.Flash.cs`): a glow, a red picture or a light on one place that
   comes too soon after the last holds what is there, and blow on blow does not pile up shake.

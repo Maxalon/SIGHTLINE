@@ -31,11 +31,11 @@ public partial class Game
                 int[] got = new int[2];
                 foreach (bool on in new[] { true, false })
                 {
-                    BlowFirst = on && blow0; Util.Reseed(5); var g = Open(cls); var was = g.Enemies.Select(e => (e.X, e.Y)).ToList(); var hit = new HashSet<Unit>();
+                    BlowFirst = on && blow0; Util.Reseed(5); Stats.CombatLog.Clear(); var g = Open(cls); var was = g.Enemies.Select(e => (e.X, e.Y)).ToList(); var hit = new HashSet<Unit>();
                     order(g); if (g.SquadConcealed) { Is(false, $"{what}: the squad is still hidden"); break; }
                     Is(g.Enemies.All(e => e.Active), $"{what}: somebody in sight sleeps on");
                     for (int i = 0; i < 4000 && g._anims.Count > 0; i++) { g.Update(0.02f); foreach (var e in g.Enemies) if (!hit.Contains(e) && struck(g, e)) { hit.Add(e); if ((e.X, e.Y) == was[g.Enemies.IndexOf(e)]) got[on ? 0 : 1]++; } }
-                    if (on) { Is(got[0] == want, $"{what}: {got[0]} of {want} struck where they stood"); if (run) Is(g.Enemies.Where((e, i) => e.Alive && (e.X, e.Y) != was[i]).Any(), $"{what}: nobody runs afterwards"); }
+                    if (on) { Is(got[0] == want, $"{what}: {got[0]} of {want} struck where they stood"); if (run) Is(g.Enemies.Where((e, i) => e.Alive && (e.X, e.Y) != was[i]).Any(), $"{what}: nobody runs afterwards"); if (run) Is(Stats.CombatLog.Count(l => l.Text == StartledSays) == 1, $"{what}: {Stats.CombatLog.Count(l => l.Text == StartledSays)} words on why they move in the squad's turn"); }
                     Is(g._startled.Count == 0 && g._blows == 0, $"{what}: something is left over");
                 }
                 sum += $"{what} {got[0]}/{got[1]}, "; Is(got[1] < want, $"{what}: also without the rule, so the stage is vacuous");

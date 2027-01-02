@@ -30,6 +30,14 @@ public partial class Game
         foreach (var e in who) if (e.Alive && !HasQueuedStep(e, null)) RunForCover(e, claimed);
     }
 
+    const string StartledSays = "Startled: they run for cover at once. This is not their turn";
+    /// Hostiles that move in the squad's own turn had no word at all. Once a turn in the log, of those that are shown.
+    void SayStartled(Unit e)
+    {
+        if (!Vision.Shows(e) || Stats.CombatLog.Any(l => l.Turn == _turnCount && l.Text == StartledSays)) return;
+        Stats.Log(_turnCount, (int)Team.Enemy, StartledSays);
+    }
+
     /// Where everybody with a walk still in the queue will end up.
     HashSet<(int x, int y)> ClaimedTiles()
     {

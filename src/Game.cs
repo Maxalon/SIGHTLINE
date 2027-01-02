@@ -80,7 +80,7 @@ public partial class Game
     /// it off — instead it names an explicit speed here. Default 0 = inert, so autoplay, the balance
     /// batch and every other headless path are untouched (ONRAMPTEST asserts the pin with it unset).
     public float AnimSpeedOverride;
-    public float AnimSpeed => _ahead != null || Hurrying ? MathF.Max(HurrySpeed, PlainSpeed) : PlainSpeed;
+    public float AnimSpeed => OrderKept || Hurrying ? MathF.Max(HurrySpeed, PlainSpeed) : PlainSpeed;
     float PlainSpeed => AnimSpeedOverride > 0f ? AnimSpeedOverride
                             : (AutoPlay || NoPersist) ? 1f : Display.AnimSpeed;
     public void CycleAnimSpeed() { if (!AutoPlay && !NoPersist) Display.CycleAnimSpeed(); }
@@ -852,7 +852,7 @@ public partial class Game
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
         if (TargetPosted) BriefLines[^1] += " " + TargetStaysSays;
         if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
-        if (LastOnesCome) BriefLines[^1] += $" When {RallyAt} are left{(WayOutHeld ? ", the others" : " they")} come for you.";
+        if (LastOnesCome) BriefLines[^1] += $" When {RallyAt} are left{(WayOutHeld || TargetPosted ? ", the others" : " they")} come for you.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
         if (finale && RelayStage)
@@ -1362,7 +1362,19 @@ public partial class Game
     /// Build the draft candidate pool honouring the WAR ROOM unlocks (veteran recall window +
     /// cross-training). Shared by BeginDraft and the paid pool re-roll so both agree. Under
     /// NoPersist no disk is read -> an all-fresh default pool (byte-stable + no TIMEOUT).
-    List<Unit> BuildDraftPool()
+    /// SIGHTLINE_DRAFTKEEP=0: BACK and DEPLOY SQUAD deal new soldiers and doctrines for nothing, next to a RE-ROLL that costs salvage, and a paid re-roll is gone with BACK.
+    /// Now one deal lies on the table until a run begins with it, over BACK and over a new start of the game.
+    public static bool DraftKeep = true;
+    /// Dealt from the profile's own seed; the game's dice are as they were.
+    T FromDeal<T>(bool soldiers, Func<T> deal)
+    {
+        if (NoPersist || !DraftKeep) return deal();
+        var (seed, dealt) = SaveGame.LoadDraftDeal(); if (seed == 0) SaveGame.SaveDraftDeal(seed = Util.RandInt(1, int.MaxValue - 2), dealt = 0);
+        var was = Util.Rng; Util.Reseed(1 + (int)((seed + (soldiers ? 7919L * (dealt + 1) : 0L)) % (int.MaxValue - 1)));
+        try { return deal(); } finally { Util.Rng = was; }
+    }
+    List<Unit> BuildDraftPool() => FromDeal(true, DealDraftPool);
+    List<Unit> DealDraftPool()
     {
         if (NoPersist) return Run.GenerateDraftPool();
         int maxVets = Run.MaxDraftVeterans + (SaveGame.HasUnlock((int)MetaUnlock.StandingReserve) ? 1 : 0);
@@ -1438,7 +1450,7 @@ public partial class Game
         foreach (var o in MetaProg.AllUnlocks)
             if (MetaProg.OrderOf(o) is var c && c != Contract.None
                 && (NoPersist ? Environment.GetEnvironmentVariable("SIGHTLINE_ORDERS") == "1" : SaveGame.HasUnlock((int)o))) Hud.DraftOrders.Add(c);
-        DraftBoonOffer = Run.GenerateDraftBoonOffer();
+        DraftBoonOffer = FromDeal(false, Run.GenerateDraftBoonOffer);
         DraftPicked = new HashSet<Unit>();
         DraftSelectedBoon = null;
         DraftSelectedContract = null;   // default STANDARD (Contract.None) until a contract card is clicked
@@ -1532,6 +1544,7 @@ public partial class Game
                 DraftSalvage = SaveGame.LoadSalvage();
             }
         }
+        if (!NoPersist && DraftKeep) SaveGame.SaveDraftDeal(0, 0);       // it is played: the next run is dealt anew
         DraftedSquad = new List<Unit>(DraftPicked);
         DraftBoon = DraftSelectedBoon;
         DraftContract = DraftSelectedContract ?? Contract.None;   // null == STANDARD
@@ -5062,6 +5075,7 @@ public partial class Game
             scatter.Add((px, py));
         }
         EnqueuePath(e, scatter, Team.Enemy);
+        if (scatter.Count > 0) SayStartled(e);
         // claim where this member actually LANDS — after the move cap truncates the plan,
         // which can be short of plan.Path's end (or nowhere at all, in which case its
         // current tile is already covered by IsOccupiedByOther).
@@ -5506,11 +5520,12 @@ public partial class Game
     /// Why `u` cannot shoot the hostile `d`, which is on the picture. Null: nothing stands against it but the actions.
     public string WhyNoShot(Unit u, Unit d)
     {
-        if (WhyNoAttack(u) is { } spent) return spent;
+        string spent = WhyNoAttack(u); if (spent != null && spent != "RELOAD FIRST") return spent;
         if (Warded(d)) return "WARDED: NOTHING HURTS IT YET";
         float far = Util.TileDist(u.X, u.Y, d.X, d.Y), reach = u.Weapon.MaxRange;
-        if (Grid.WhyNoSight(u.X, u.Y, d.X, d.Y) is { } why) return why.ToUpperInvariant();
-        return far > reach ? $"OUT OF RANGE, {MathF.Ceiling(far):0} TILES AND THE {u.Weapon.Name.ToUpperInvariant()} REACHES {reach:0.#}" : null;
+        // an empty gun behind a wall: RELOAD FIRST alone had them reload for nothing
+        string not = Grid.WhyNoSight(u.X, u.Y, d.X, d.Y)?.ToUpperInvariant() ?? (far > reach ? $"OUT OF RANGE, {MathF.Ceiling(far):0} TILES AND THE {u.Weapon.Name.ToUpperInvariant()} REACHES {reach:0.#}" : null);
+        return spent == null || not == null ? not ?? spent : not + ", AND THE GUN IS EMPTY";
     }
 
     /// The same for the card of a hostile under the pointer. Null: a shot can be had, or it is not a shot that is in hand.
@@ -7286,6 +7301,7 @@ public partial class Game
         var (clock, left) = (BannerSub, BannerTimer);
         ShowBanner("PLAYER TURN", false);
         SayRally();
+        HeardFades(); SayAlone();
         MaybeWaveTelegraph();
         CountHold();
         WardFalls();
