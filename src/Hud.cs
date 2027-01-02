@@ -306,7 +306,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (g.TutorialText != null) DrawTutorial(g);
             // T1: the TRAINING OP's lesson card — same chrome, its own counter.
             else if (g.TrainingText != null)
-                DrawTipCard(g, $"TRAINING OP  {g.TrainCount}/{Game.TrainLessons.Length}  ·  {Game.TrainLessons[g.TrainStep].Code}",
+                DrawTipCard(g, $"TRAINING OP  {g.TrainCount}/{g.TrainOf}  ·  {Game.TrainLessons[g.TrainStep].Code}",
                             g.TrainingText, Pal.Accent, "GOES ON AS YOU PLAY: NO KEY CLOSES IT");
             // FUL-12 -> T1: the just-in-time field tips ride the same card chrome (green accent —
             // a tip, not a lesson); the mutual-exclusion lives in Game.UpdateFieldTips.
@@ -980,7 +980,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // lies about. It reports the lesson it is on, or CLEAR THE FIELD once teaching is done.
             preTxt = "TRAINING OP"; preCol = Raylib.Fade(Pal.Good, 0.85f);
             objTxt = g.TrainStep >= 0
-                ? $"{Game.TrainLessons[g.TrainStep].Code}   {g.TrainCount}/{Game.TrainLessons.Length}"
+                ? $"{Game.TrainLessons[g.TrainStep].Code}   {g.TrainCount}/{g.TrainOf}"
                 : "CLEAR THE FIELD" + g.FoesLeftTag;
             objCol = Pal.Good;
         }
@@ -3764,17 +3764,21 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string campaign = "START A CAMPAIGN" + (!g.NoPersist && SaveGame.Exists ? " (overwrites save)" : "");
         if (drill) newRun = win ? campaign : again;
         string third = !drill ? "WAR ROOM" : win ? again : campaign;
+        bool same = !win && g.Again != null; const string draft = "NEW DRAFT"; if (same) newRun = "SAME CLASSES AGAIN";      // straight to the briefing; the draft is the second button then
         int bgap = 22;
-        int bw1 = Math.Max(210, (int)Cfg.Measure(newRun, 18, 1f).X + 92);
+        int bw1 = Math.Max(210, (int)Cfg.Measure(newRun, 18, 1f).X + 92), bwd = same ? Math.Max(172, (int)Cfg.Measure(draft, 18, 1f).X + 60) : -bgap;
         int bw2 = 200, bw3 = Math.Max(172, (int)Cfg.Measure(third, 18, 1f).X + 60);
-        OverlayBtn  = new Rectangle(W / 2 - (bw1 + bgap + bw2 + bgap + bw3) / 2, by, bw1, 46);
-        OverlayBtn2 = new Rectangle(OverlayBtn.X + bw1 + bgap, by, bw2, 46);
+        OverlayBtn  = new Rectangle(W / 2 - (bw1 + bgap + bwd + bgap + bw2 + bgap + bw3) / 2, by, bw1, 46);
+        EndDraftBtn = same ? new Rectangle(OverlayBtn.X + bw1 + bgap, by, bwd, 46) : default;
+        OverlayBtn2 = new Rectangle(OverlayBtn.X + bw1 + bgap + bwd + bgap, by, bw2, 46);
         EndWarRoomBtn = new Rectangle(OverlayBtn2.X + bw2 + bgap, by, bw3, 46);
         // W12 hierarchy: the forward verb keeps the filled Pal.Friend primary plate (matching the
         // intro's CONTINUE/DEPLOY); MAIN MENU drops to the neutral-outline ghost.
         DrawOverlayButton(OverlayBtn, newRun, Pal.Friend, "Enter", btnIn);
         DrawGhostButton(OverlayBtn2, "MAIN MENU", "Esc", btnIn);
+        if (same) DrawGhostButton(EndDraftBtn, draft, "D", btnIn);
         DrawGhostButton(EndWarRoomBtn, third, "W", btnIn);
+        if (!drill && g.EndReach?.Now == true) Raylib.DrawRectangleLinesEx(new Rectangle(EndWarRoomBtn.X, EndWarRoomBtn.Y + (1f - Util.EaseOutQuad(btnIn)) * 12f, EndWarRoomBtn.Width, EndWarRoomBtn.Height), 2f, Raylib.Fade(Pal.Good, btnIn));      // something can be bought there
     }
 
     // ============================================================================
@@ -3920,7 +3924,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string salv = $"SALVAGE  {p.Salvage}";
         Vector2 svm = Cfg.Measure(salv, 26, 1f);
         Cfg.Text(salv, new Vector2(W / 2f - svm.X / 2f, ty + tfs + 6), 26, 1f, Raylib.Fade(Pal.VipGold, titleIn));
-        string from = $"every mission won pays, a won run most, an achievement {MetaProg.AchievementSalvage}"; float fx = W / 2f + svm.X / 2f + 18f;
+        string from = $"every mission pays, a won run most, a first {MetaProg.AchievementSalvage}"; float fx = W / 2f + svm.X / 2f + 18f;
         Cfg.Text(from, new Vector2(fx, ty + tfs + 15), FitSize(from, 12, 9, (int)(W - 60 - fx)), 1f, Raylib.Fade(Pal.TxtDim, titleIn));
 
         // ---- three-column layout: ACHIEVEMENTS | HALL OF FAME | UNLOCKS ----
@@ -3940,7 +3944,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // full-height slabs left short columns mostly empty chrome. The formulas mirror each
         // panel's real row math (header 44 + row pitch + the row's visual depth), so the border
         // hugs the last row; the in-panel break conditions still govern overflow at the cap.
-        int achH = Math.Min(colH, 44 + MetaProg.All.Length * 42 + 6);
+        int achH = Math.Min(colH, 44 + MetaProg.All.Length * WarAchRow + 6);
         int hofRows = p.Legends?.Count ?? 0;
         int hofH = hofRows == 0 ? 86 : Math.Min(colH, 44 + hofRows * 34 + 8);
         int ownedN = 0, unownedN = 0, commissionN = 0;
@@ -4195,13 +4199,16 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         if (p.Legends != null)
             foreach (var l in p.Legends)
                 if (l != null && l.Won && l.Heat > wonHeat) wonHeat = l.Heat;   // W9: a null row must never fault the DRAW path
+        int Reached() => p.Runs > 0 ? p.BestMissions + 1 : 0;      // the profile counts missions won
         return id switch
         {
             "FIRST_WIN" => (Math.Min(p.Wins, 1), 1),
             "HEAT3" => (Math.Min(wonHeat, 3), 3),
             "HEAT6" => (Math.Min(wonHeat, 6), 6),
             "FLAWLESS" => (0, 1),
-            "DEEP" => (Math.Min(p.BestMissions, 6), 6),
+            "FIRST_RUN" => (Math.Min(p.Runs, 1), 1),
+            "MISSION3" => (Math.Min(Reached(), MetaProg.ThirdMission), MetaProg.ThirdMission),
+            "DEEP" => (Math.Min(Reached(), MetaProg.DeepMission), MetaProg.DeepMission),
             "STAND5" => (Math.Min(p.BestWave, 5), 5),
             "STAND10" => (Math.Min(p.BestWave, 10), 10),
             "DAILY_WIN" => (p.DailyStreak > 0 ? 1 : 0, 1),
@@ -4247,7 +4254,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (frac > 0f)
                 Raylib.DrawRectangleRounded(new Rectangle(bar.X, bar.Y, bar.Width * frac, bar.Height), 0.5f, 4,
                     Raylib.Fade(got ? Pal.VipGold : Pal.Accent, rowA));
-            rowY += 42;
+            rowY += WarAchRow;
         }
     }
 
@@ -4315,6 +4322,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public const int WarTitleY = 40, WarTitleSize = 64, WarFooterY = 618;
     public static int WarColumnTop => WarTitleY + WarTitleSize + 52;
     public static int WarColumnHeight => WarFooterY - WarColumnTop - 16;
+    static int WarAchRow => Math.Min(42, (WarColumnHeight - 50) / MetaProg.All.Length);
 
     /// The UNLOCKS column's layout decision, derived once and used by both the panel-height call in
     /// DrawWarRoom and the card loop in DrawWarUnlocks. `drawn` is how many COMPACT cards the loop
@@ -7104,6 +7112,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     // and a stale end-card rect surviving one frame into the intro would turn a click on the door
     // the player just used into an accidental LAST STAND. Zeroed by Game when the card is left.
     public static Rectangle EndWarRoomBtn;
+    public static Rectangle EndDraftBtn;      // only after an early loss (src/Game.Again.cs)
     /// W5 THE DOORS: the main menu's QUIT TO DESKTOP plate. Key [Q] — verified free against both
     /// registries and `grep KeyboardKey.Q` before binding.
     public static Rectangle IntroQuitBtn;

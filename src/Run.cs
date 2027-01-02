@@ -1480,6 +1480,7 @@ public partial class Run
     public void Start(List<Unit> drafted = null)
     {
         Squad = drafted ?? Sightline.Mission.NewRunSquad();
+        if (CrossGuns && drafted == null) CrossTrain(Squad);
         Mission = 0;
         Intel = 0;
         LastFailed = false; MissionsLost = 0; LostAt.Clear();
@@ -1738,6 +1739,22 @@ public partial class Run
     /// each draft (NoPersist drafts pass null -> empty set, so the harness never reads disk here).
     public static HashSet<string> ReserveNames = new();
 
+    /// CROSS-TRAINING's other guns; SIGHTLINE_CROSSGUNS=1 (headless) gives them to the founders of a simulated campaign too.
+    public static bool CrossGuns;
+    public static void CrossTrain(List<Unit> pool)
+    {
+        foreach (var u in pool)
+        {
+            if (u.FromReserve || !Util.Roll(35f)) continue;
+            var opts = Weapon.ArmoryOptions(u.Cls);
+            var others = new List<WeaponKind>();
+            foreach (var k in opts) if (u.Weapon == null || k != u.Weapon.Kind) others.Add(k);
+            if (others.Count == 0) continue;
+            u.Weapon = Weapon.Make(others[Util.RandInt(0, others.Count - 1)]);
+            u.Ammo = u.Weapon.Clip;
+        }
+    }
+
     // W9 (SIGNAL): `maxVeterans` widens the recall window (the STANDING RESERVE unlock recalls a
     // third veteran); `crossTrain` (the CROSS-TRAINING unlock) lets a fresh recruit roll an alternate
     // class-legal weapon. Both DEFAULT to today's behavior — the harness/self-test call sites pass
@@ -1810,17 +1827,7 @@ public partial class Run
         // alternate class-legal weapon — a SIDEGRADE from Weapon.ArmoryOptions (the role's curated
         // option set, never a strict upgrade), so the draft offers builds you'd otherwise pay ARMORY
         // intel for. One pass over the finished pool; ZERO extra RNG draws when off (byte-stable).
-        if (crossTrain)
-            foreach (var u in pool)
-            {
-                if (u.FromReserve || !Util.Roll(35f)) continue;
-                var opts = Weapon.ArmoryOptions(u.Cls);
-                var others = new List<WeaponKind>();
-                foreach (var k in opts) if (u.Weapon == null || k != u.Weapon.Kind) others.Add(k);
-                if (others.Count == 0) continue;
-                u.Weapon = Weapon.Make(others[Util.RandInt(0, others.Count - 1)]);
-                u.Ammo = u.Weapon.Clip;
-            }
+        if (crossTrain) CrossTrain(pool);
         return pool;
     }
 

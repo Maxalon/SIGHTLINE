@@ -359,7 +359,7 @@ public partial class Game
         // W9 QUARTERMASTER (WAR ROOM unlock): +1 slate slot — more OPTIONS per barracks, still paid
         // for in Intel. Read once per (re)build, never per frame; NoPersist-gated so the flywheel/
         // autoplay slate is byte-identical to today.
-        int slate = ShopOfferSize + (!NoPersist && SaveGame.HasUnlock((int)MetaUnlock.Quartermaster) ? 1 : 0)
+        int slate = ShopOfferSize + (!NoPersist && SaveGame.HasUnlock((int)MetaUnlock.Quartermaster) ? 1 : 0) + SlateMore
                   // P18 DEEP STORES (heat-gated): one MORE slot, stacking with QUARTERMASTER's. Same
                   // !NoPersist gate, so the flywheel slate is byte-identical either way.
                   + (!NoPersist && MetaProg.SecondAxis && SaveGame.HasUnlock((int)MetaUnlock.DeepStores)
@@ -1575,7 +1575,7 @@ public partial class Game
         _tutPending = false;
         // FUL-12: the end-card meta payoff is per-RUN — a new mode entry must not inherit the
         // previous run's SALVAGE slab / HEAT UNLOCKED line / achievement roll.
-        EndSalvage = 0; EndReserve = 0; EndHeatUnlocked = 0; EndActOpened = 0; EndAchievements.Clear(); EndHome = null; LastBlowBy = LastBlowOn = null;
+        EndSalvage = 0; EndReserve = 0; EndHeatUnlocked = 0; EndActOpened = 0; EndAchievements.Clear(); EndPay.Clear(); Again = null; EndHome = null; LastBlowBy = LastBlowOn = null;
         // Harness affordance (screenshot only, mirrors the SIGHTLINE_HEAT pattern): pre-seed the
         // cause-of-death tally, e.g. SIGHTLINE_DEATHS=SNIPER:2,GRUNT:1 — so the lose-card line can
         // be framed without playing a full losing run. Inert when unset -> plain shots byte-stable.
@@ -2967,6 +2967,7 @@ public partial class Game
         // FUL-2: refresh the in-session cache (see the win path) — without it a same-sitting next
         // run read the PRE-loss streak and under-assisted exactly the player the assist targets.
         if (!NoPersist) { _metaLossStreak = _run.LossStreak; SaveGame.SaveMetaLossStreak(_run.LossStreak); SaveGame.Delete(); }
+        NoteAgain();
         // W3 WAR ROOM: bank consolation salvage, enshrine the fallen, and check the DEEP achievement.
         AwardMetaRunEnd(false);
     }
@@ -2985,12 +2986,17 @@ public partial class Game
         // old flat +5h — a heat-8 clear now pays 1.8x the h0 income, so pushing the ladder is what
         // funds the standing economy. h0 is UNCHANGED at 25+6m (~61 for a full clear). The loss
         // consolation stays additive.
-        int salvage = win ? (25 + 6 * _run.Mission) * (10 + heat) / 10 : (4 * Math.Max(0, _run.Mission - 1) + 2 * heat);
+        // A lost run pays for what was done in it, not only for what was won (MetaProg.LossPay, docs/measurements/early97).
+        EndPay.Clear();
+        void Pay(int n, string what) { if (n > 0) EndPay.Add((n, what)); }
+        if (win) Pay((25 + 6 * _run.Mission) * (10 + heat) / 10, "the won run");
+        else foreach (var (n, what) in MetaProg.LossPay(missions, heat, Enemies.Count(e => !e.Alive))) Pay(n, what);
+        int salvage = EndPay.Sum(p => p.Salvage);
         // FUL-10: field-event salvage claims were EARNED mid-run (events never touch meta directly —
         // they pend on the run); pay them win OR loss, folded into the same bounty + end-card slab.
         if (_run.PendingSalvageReward > 0)
         {
-            salvage += _run.PendingSalvageReward;
+            salvage += _run.PendingSalvageReward; Pay(_run.PendingSalvageReward, "what the events brought");
             _run.Report.Insert(0, $"EVENT SALVAGE CLAIMS +{_run.PendingSalvageReward}");
             _run.PendingSalvageReward = 0;   // committed — never bankable twice
         }
@@ -3000,7 +3006,7 @@ public partial class Game
         {
             int pension = 0;
             foreach (var u in _run.Squad) if (u.Alive && !u.IsVip && u.Rank >= 2) pension += MetaProg.LegendPension * u.Rank;
-            if (pension > 0) { salvage += pension; _run.Report.Insert(0, $"LIVING LEGENDS pensions +{pension}"); }
+            if (pension > 0) { salvage += pension; Pay(pension, "pensions"); _run.Report.Insert(0, $"LIVING LEGENDS pensions +{pension}"); }
         }
         if (salvage > 0) { SaveGame.AddSalvage(salvage); _run.Report.Insert(0, $"SALVAGE +{salvage}"); EndSalvage = salvage; }   // FUL-12: field feeds the end-card slab
 
@@ -3049,7 +3055,9 @@ public partial class Game
             if (heat >= 6) TryAchievement("HEAT6");
             if (_run.Memorial.Count == 0) TryAchievement("FLAWLESS");   // no soldier lost all run
         }
-        if (_run.Mission >= Run.MaxMissions) TryAchievement("DEEP");     // reached mission 6 (win or loss)
+        if (_run.Mission >= (MetaProg.Deeds ? MetaProg.DeepMission : Run.MaxMissions)) TryAchievement("DEEP");     // win or loss; asked for the tenth mission since a run has ten
+        if (MetaProg.Deeds) { TryAchievement("FIRST_RUN"); if (_run.Mission >= MetaProg.ThirdMission) TryAchievement("MISSION3"); }
+        if (MetaProg.Deeds) EndReach = MetaProg.Reach(SaveGame.LoadSalvage(), SaveGame.LoadUnlocks(), SaveGame.LoadBestHeatWon());
     }
 
     /// Try to unlock an achievement; on a NEW unlock, bank the bounty + a report line.
@@ -9001,6 +9009,7 @@ public partial class Game
                         Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.EndWarRoomBtn))
                        || Inp.IsKeyPressed(KeyboardKey.W);
             if (war) { ActEndThird(); return; }
+            if (Again != null && Phase == Phase.Lose && (Inp.IsKeyPressed(KeyboardKey.D) || Inp.IsMouseButtonPressed(MouseButton.Left) && Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.EndDraftBtn))) { ActNewDraft(); return; }
             bool menu = (Inp.IsMouseButtonPressed(MouseButton.Left) &&
                          Raylib.CheckCollisionPointRec(Inp.GetMousePosition(), Hud.OverlayBtn2))
                         || Inp.IsKeyPressed(KeyboardKey.Escape);
@@ -9095,6 +9104,12 @@ public partial class Game
         // PROGRAM HORIZON W2/W4: NEW RUN after a LAST STAND / SKIRMISH / DAILY returns to the CAMPAIGN —
         // reset the mode so the fresh run isn't left in a single-mission mode. Also clear any daily-forced
         // arena so the campaign picks arenas normally (interactive only — the harness keeps SIGHTLINE_MAP).
+        if (Phase == Phase.Lose && Again != null) { ActAgain(); return; }
+        ActNewDraft();
+    }
+
+    void ActNewDraft()
+    {
         if (Phase == Phase.Win && EndActOpened > 0) SelectAct(EndActOpened);   // the win that opened an act leads straight into it
         ClearEndedRunMode();
         if (!NoPersist) BeginDraft(); else StartMission();

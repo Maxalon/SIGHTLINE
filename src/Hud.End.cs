@@ -149,17 +149,19 @@ public static partial class Hud
         // two lines of what is told about it, then the numbers and what they opened
         int all = (run.Squad?.Sum(u => u.Alive ? u.Kills : 0) ?? 0) + run.Memorial.Sum(f => f.Kills), heat = run.HeatLevel;
         var told = BuildEpilogue(g, run, win, run.Mission, best, all, home.Count);
-        string news = (g.EndHeatUnlocked > 0 ? $"HEAT {g.EndHeatUnlocked} IS OPEN{(g.Act > 1 ? $" IN {Acts.Tag(g.Act)}" : "")}" : "") + string.Concat(g.EndAchievements.Take(3).Select((a, i) => (i > 0 ? ", " : g.EndHeatUnlocked > 0 ? "   ·   " : "") + (i == 0 ? "ACHIEVED: " : "") + a));
+        string news = g.EndHeatUnlocked > 0 ? $"HEAT {g.EndHeatUnlocked} IS OPEN{(g.Act > 1 ? $" IN {Acts.Tag(g.Act)}" : "")}" : "";
         if (!win && Game.SupportAfter(run) is { } help) news += (news.Length > 0 ? "   ·   " : "") + "FIELD SUPPORT for the next run: " + help;
-        string sums = string.Join("   ·   ", new[] { win && run.MissionsLost == 0 ? $"{Run.MaxMissions} missions" : $"{Math.Max(0, (win ? Run.MaxMissions : at - 1) - run.MissionsLost)} of {Run.MaxMissions} missions won", $"{all} kills", Sightline.Heat.IsRecruit(heat) ? "RECRUIT" : heat > 0 ? $"HEAT {heat}" : "STANDARD",
-            g.SalvageSays ?? (!win && run.Mission <= 1 ? "no salvage: it comes with every mission won" : null) }.Where(s => s != null));
-        const int btnH = 46; float by = H - 26 - btnH, tail = TextRow(14) + 4 + (news.Length > 0 ? TextRow(14) + 5 : 0);
+        string sums = string.Join("   ·   ", new[] { win && run.MissionsLost == 0 ? $"{Run.MaxMissions} missions" : $"{Math.Max(0, (win ? Run.MaxMissions : at - 1) - run.MissionsLost)} of {Run.MaxMissions} missions won", $"{all} kills", Sightline.Heat.IsRecruit(heat) ? "RECRUIT" : heat > 0 ? $"HEAT {heat}" : "STANDARD" });
+        // what the run was paid and for what, what the bank buys with it, what makes the next one easier
+        var last = new List<(string Says, Color Ink)>(); void Say(string says, Color ink) { if (!string.IsNullOrEmpty(says)) last.Add((says, ink)); }
+        Say(news, Pal.VipGold); Say(win ? null : g.EarlyHint, Pal.Accent); Say(g.SalvageSays ?? (!win && run.Mission <= 1 ? "no salvage: it comes with every mission won" : null), Pal.VipGold); Say(g.EndReach?.Says, g.EndReach?.Now == true ? Pal.Good : Pal.TxtDim);
+        const int btnH = 46; float by = H - 26 - btnH, tail = TextRow(14) + 4 + last.Count * (TextRow(14) + 5);
         if (told is { Count: >= 5 })
             foreach (var ln in new[] { told[run.Memorial.Count > 0 ? 2 : 1], told[4] }) { if (y + TextRow(16) > by - 14 - tail) break; Mid(ln, y, 16, Pal.Txt, 0.9f * lastIn); y += TextRow(16) + 6; }
         _endAir = Util.Clamp(_endAir + (by - 24f - tail - y) / 4f, 0f, 44f);
         float sy = by - 12 - tail;
-        if (news.Length > 0) { int ns = 14; while (Cfg.Measure(news, ns, 1f).X > W - 80 && ns > 10) ns--; Mid(news, sy, ns, Pal.VipGold, lastIn); sy += TextRow(14) + 5; }
-        Mid(sums, sy, 14, Pal.TxtDim, lastIn);
+        Mid(sums, sy, 14, Pal.TxtDim, lastIn); sy += TextRow(14) + 5;
+        foreach (var (says, ink) in last) { Mid(says, sy, FitSize(says, 14, 10, W - 80), ink, lastIn); sy += TextRow(14) + 5; }
         EndDoors(g, win, (int)by, PanelAnim("endBtn", 0.3f, 0.85f));
     }
 

@@ -28,7 +28,7 @@ public partial class Game
             g = New(); foreach (var q in g.Players) { g.EnterDowned(q); q.DownedTurns = 1; } g.Players[0].Stabilized = true; g.StartPlayerTurn(); f = g._run.Memorial.FirstOrDefault(m => m.Name == g.Players[0].FullName); Must(f.Name != null && !f.Bled, "one who was tended counts as left alone");
 
             // ---- the last sheet's sums
-            g = New(); g.EndSalvage = 76; Must(g.SalvageSays == "76 salvage for the WAR ROOM", "salvage: " + g.SalvageSays); g.EndAchievements.Add("FIRST BLOOD"); int a = MetaProg.AchievementSalvage; Must(g.SalvageSays.StartsWith($"{76 + a} ") && g.SalvageSays.Contains($"{a} for the achievement"), "salvage: " + g.SalvageSays);
+            g = New(); g.EndSalvage = 76; Must(g.SalvageSays == "76 SALVAGE: 76 for the run", "salvage: " + g.SalvageSays); g.EndAchievements.Add("FIRST BLOOD"); int a = MetaProg.AchievementSalvage; Must(g.SalvageSays == $"{76 + a} SALVAGE: 76 for the run, {a} for FIRST BLOOD", "salvage: " + g.SalvageSays);
             g._run.LossStreak = 2; g._run.StartHeat = 0; Must(SupportAfter(g._run)?.Contains("2 HP") == true, "field support: " + SupportAfter(g._run)); g._run.StartHeat = 1; Must(SupportAfter(g._run) == null, "field support above heat 0");
         }
         catch (Exception e) { fails.Add("losing: " + e.GetType().Name + " " + e.StackTrace?.Split('\n')[0]); }

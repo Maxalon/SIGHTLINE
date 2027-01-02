@@ -3143,10 +3143,15 @@ public static partial class Mission
     public static List<Unit> TrainingSquad()
     {
         var squad = new List<Unit>();
-        squad.Add(MakeSoldier("RECRUIT-A", "ASSAULT",      WeaponKind.Rifle,  12, 72, 7));
-        squad.Add(MakeSoldier("RECRUIT-B", "SHARPSHOOTER", WeaponKind.Sniper, 12, 74, 6));
+        int hp = SoftDrill ? 13 : 12;      // one more than four drones can take off in a turn
+        squad.Add(MakeSoldier("RECRUIT-A", "ASSAULT",      WeaponKind.Rifle,  hp, 72, 7));
+        squad.Add(MakeSoldier("RECRUIT-B", "SHARPSHOOTER", WeaponKind.Sniper, hp, 74, 6));
         return squad;
     }
+    /// The drones of the drill fire training rounds: 2 or 3, and no crit. With their real rifles (2 to 4, crits up to 7) two of them took a recruit from 12 HP to 2
+    /// in the first turn that they shot, before a word about TEND. So nobody goes from unhurt to DOWN in one hostile turn, whatever the dice do.
+    /// SIGHTLINE_SOFTDRILL=0: real rifles, and no card for a recruit who is hurt.
+    public static bool SoftDrill = true;
 
     /// Stamp the drill arena + seat the fixed force. Called from Game.SetupMission right after the
     /// normal Mission.Build (same seam LAST STAND uses): Build's terrain/force is thrown away and
@@ -3206,6 +3211,7 @@ public static partial class Mission
         {
             var (fx, fy) = Maps.TrainingFoes[i];
             var e = MakeHostile("DRONE-" + (char)('A' + i), "GRUNT", WeaponKind.Rifle, 4, 45, 5, fx, fy);
+            if (SoftDrill) { e.Weapon.DmgMin = 2; e.Weapon.DmgMax = 3; e.Weapon.CritBase = -100; }
             e.PodId = i / 2;
             e.Alert = AlertLevel.Unaware;   // dormant: the recruit chooses when the fight starts
             e.SyncPos();

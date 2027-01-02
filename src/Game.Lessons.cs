@@ -138,11 +138,18 @@ public partial class Game
         new() { Code = "OVERWATCH", Patience = 2, Verb = "overwatch",
             Text = g => "No good shot, or fired already with an action left? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. [2] and then a click on a tile watches only that way, with better aim. It ends their turn. Then END TURN and let them come.",
             When = g => (g.FiredOn || g.WatchReady && !g.AnyShot(40)) && !g.SquadConcealed, Done = g => g._tutOver },
+        new() { Code = "HURT", Patience = 1, First = true,      // only for whoever needs it: TrainOf does not count it before
+            Text = g => (g.HurtRecruit is { } p ? $"{p.Name} has {p.Hp} of {p.MaxHp} HP left. " : "") + "Get them out of sight, or behind a block that stands between them and the shooters. At 0 a soldier is DOWN and BLEEDS, but not dead: walk the other one beside them and TEND [E].",
+            When = g => Mission.SoftDrill && !g.SomebodyBleeds && g.HurtRecruit != null, Done = g => g.HurtRecruit is not { } p || g.SoldierBesideCover(p) },
         new() { Code = "CLEAR",
-            Text = g => "That is the loop: cover, flank, fire, watch. Clear the field to end the drill. [K] opens the FIELD MANUAL at any time.",
+            Text = g => "That is the loop: cover, flank, fire, watch. Clear the field to end the drill." + (Mission.SoftDrill ? " These drones fire training rounds; a real rifle bites harder." : "") + " [K] opens the FIELD MANUAL at any time.",
             When = g => Enumerable.Range(0, 7).All(g.Knows) || g.Knows(3) && g.AliveEnemies().Count == 1, Done = g => true },
     };
     public int TrainStep = -1;
+    const int TrainHurt = 7;
+    /// How many cards this drill has, as far as one can know: the one for somebody who is hurt counts once it has come.
+    public int TrainOf => TrainLessons.Length - (Knows(TrainHurt) || TrainStep == TrainHurt ? 0 : 1);
+    Unit HurtRecruit => Players.Where(p => p.Alive && !p.Downed && p.Hp * 2 <= p.MaxHp).MinBy(p => p.Hp);
     bool _drilling;
     public string TrainingText => TrainStep >= 0 && TrainStep < TrainLessons.Length ? _lessonText ?? TrainLessons[TrainStep].Text(this) : null;
 
@@ -174,7 +181,7 @@ public partial class Game
 
     // ── what both share ──
     int _lessonsKnown;                          // a bit each: read, and done or let go
-    readonly float[] _lessonLeft = new float[8];     // s each still has to stand; 0: not opened yet
+    readonly float[] _lessonLeft = new float[9];     // s each still has to stand; 0: not opened yet
     string _lessonText;
     bool _lessonHid;          // it was written for a squad that nobody has seen
     int _lessonTurn;                            // the turn the one that is up came in
@@ -198,15 +205,15 @@ public partial class Game
     int Teach(Lesson[] all, int at, float dt)
     {
         if (Phase != Phase.PlayerTurn) return at;       // it stays up through their turn, and nobody reads it then
-        int Wanted(bool first) { for (int i = 0; i < all.Length; i++) if (!Knows(i) && (!first || all[i].First) && all[i].When(this)) return i; return -1; }
+        int Wanted(bool first) { for (int n = 0; n < all.Length; n++) { int i = first ? all.Length - 1 - n : n; if (!Knows(i) && (!first || all[i].First) && all[i].When(this)) return i; } return -1; }      // of two that will not wait, the later in the list
         if (at >= 0)
         {
             var l = all[at];
-            if (TendFirst && !l.First) return -1;       // it comes back; TEND is what counts now
+            if (TendFirst && !(l.First && l.When(this))) return -1;       // it comes back; TEND is what counts now
             if (_lessonHid && !SquadConcealed) { _lessonText = l.Text(this); _lessonHid = false; }      // THEY STILL SLEEP was up while they shot
             _lessonLeft[at] = MathF.Max(0.001f, _lessonLeft[at] - dt);
             if (_lessonLeft[at] <= 0.001f && (l.Done(this) || _turnCount - _lessonTurn >= (_drilling && Knows(3) ? 1 : l.Patience))) _lessonsKnown |= 1 << at;
-            else if (l.First || Wanted(true) < 0) return at;
+            else if (Wanted(true) is var w && (w < 0 || w == at || l.First && w < at)) return at;
         }
         if (CalloutText != null || BriefLines != null) return -1;
         int next = Wanted(true); if (next < 0 && !TendFirst) next = Wanted(false);
