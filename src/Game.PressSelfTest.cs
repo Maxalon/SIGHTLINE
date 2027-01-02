@@ -104,6 +104,7 @@ public partial class Game
                 g.LastRefusal = null; g.DoHack(); Must(g.LastRefusal != null, "[H] that does nothing says nothing");
                 g.HackedThisTurn = false; (u.X, u.Y, u.ActionsLeft) = (4 + u.MoveBudget / 2, 3, 2); (pal.X, pal.Y) = (12, 9); g.Selected = u; foreach (int i in Enumerable.Range(0, 14)) g.Grid.Tiles[i, 3] = TileType.Floor; g.RecomputeMoveCost();
                 g.PathPreview = new() { (3, 3) }; Must(g.MoveActions(3, 3) == 2 && g.WorkNextTurn(3, 3) == "HACK" && g.WorkFromBeside(3, 3), $"pointed at the thing itself: {g.MoveActions(3, 3)} actions, '{g.WorkNextTurn(3, 3)}', and no word that it goes this turn from the tile before it"); u.ActionsLeft = 1; Must(!g.WorkFromBeside(3, 3), "this turn, with one action and that one for the way"); u.ActionsLeft = 2; g.PathPreview.Clear();
+                Must(Hud.VerbHelp("hack", g).Contains("Loud"), "the card of HACK does not say that it is loud");
                 // the squad walks past a terminal: it stops for it, and not when this turn's hack is done already
                 (u.X, u.Y) = (4, 3); g._orders[u] = new MarchOrder { Goal = (16, 9), Slot = (16, 9) }; bool near = g.InReach().Any(b => (b.x, b.y) == (3, 3)); g.HackedThisTurn = true; bool still = g.InReach().Any(b => (b.x, b.y) == (3, 3)); g._orders.Clear(); g.HackedThisTurn = false;
                 Must(near && !still, $"a march past the terminal: in reach {near}, and after this turn's hack {still}");

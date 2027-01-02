@@ -1611,7 +1611,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static (string Id, string Label, string Key)[] VerbTable => Array.FindAll(AllVerbs, v => !Game.VerbCut(v.Id));
 
     /// The help text for a verb id, with no live game. See VerbTable.
-    public static string VerbHelp(string id) => ActionDesc(null, id);
+    public static string VerbHelp(string id, Game g = null) => ActionDesc(g, id);
 
     // ── THE FRONT DOOR: the rest of the bindings, as DATA ────────────────────────────────────
     /// Every player-facing binding that is NOT an action-bar verb (VerbTable) and NOT a main-menu
