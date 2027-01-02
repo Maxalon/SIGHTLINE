@@ -221,12 +221,12 @@ public static class MetaProg
         return l;
     }
     /// The next thing the WAR ROOM sells to this profile, as the last sheet says it; `Now`: it can be paid. Null: everything is bought.
-    public static (bool Now, string Says)? Reach(int bank, ICollection<int> owned, int bestHeat)
+    public static (bool Now, string Says)? Reach(int bank, ICollection<int> owned, int bestHeat, ICollection<string> had)
     {
         var open = ListedUnlocks().Where(u => !owned.Contains((int)u) && UnlockHeatMet(u, bestHeat)).OrderBy(UnlockCost).ToList(); if (open.Count == 0) return null;
         var can = open.Where(u => UnlockCost(u) <= bank).ToList();
         if (can.Count > 0) return (true, $"{bank} in the bank: the WAR ROOM sells {UnlockName(can[^1])} for {UnlockCost(can[^1])}{(can.Count > 1 ? $", or {can.Count - 1} more" : "")}");
-        return (false, $"{bank} in the bank: {UnlockCost(open[0]) - bank} more for {UnlockName(open[0])} in the WAR ROOM");
+        return (false, $"{bank} in the bank: {UnlockCost(open[0]) - bank} more for {UnlockName(open[0])} in the WAR ROOM{(had.Contains("MISSION3") ? "" : $". Your first mission {ThirdMission} pays {AchievementSalvage}")}");
     }
 
     /// A stable achievement id + its display name + description.

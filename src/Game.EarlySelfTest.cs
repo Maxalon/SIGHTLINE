@@ -13,7 +13,7 @@ public partial class Game
         var fails = new List<string>(); void Must(bool ok, string why) { if (!ok) fails.Add(why); }
         static string Keep(string p) => File.Exists(p) ? File.ReadAllText(p) : null; static void Put(string p, string was) { if (was != null) File.WriteAllText(p, was); else if (File.Exists(p)) File.Delete(p); }
         string metaAt = SaveGame.MetaPathPublic, saveAt = SaveGame.SavePathPublic, meta = Keep(metaAt), save = Keep(saveAt);
-        var (gw, gh) = (Cfg.GridW, Cfg.GridH); bool taught = Display.TutorialSeen;
+        var (gw, gh) = (Cfg.GridW, Cfg.GridH); bool taught = Display.TutorialSeen; string drill = "";
         Game Lost(int mission, int kills, int heat = 0)
         {
             var g = new Game(); g.EnsureMetaLoaded(); g.PendingHeat = heat; g.DraftBoon = Boon.Venom; g.DraftContract = Contract.HighStakes; g.StartMission(1); g._run.Mission = mission;
@@ -38,10 +38,10 @@ public partial class Game
             g.ActEndWarRoom(); g.TryBuyUnlockForTest(MetaUnlock.CrossTraining); Must(SaveGame.HasUnlock((int)MetaUnlock.CrossTraining) && Bank() == 2, "it cannot be bought");
             g.ExitWarRoom(); Must(g.Phase == Phase.Lose && g.Again != null && g.EndReach is { Now: false } r0 && r0.Says.Contains("33 more for QUARTERMASTER"), $"back from the WAR ROOM: {g.Phase}, {g.EndReach?.Says}"); g.ActEndMainMenu(); g.BeginWarRoom(); g.ExitWarRoom(); Must(g.Phase == Phase.Intro, "the sheet comes back from the title");
             // ---- the second: a first counts once, and what is missing is said
-            g = Lost(1, 4); Must(Bank() == 6 && g.EndAchievements.Count == 0, $"second loss: {Bank()}"); Must(g.EndReach is { Now: false } r2 && r2.Says.Contains("29 more for QUARTERMASTER"), "what is missing: " + g.EndReach?.Says);
+            g = Lost(1, 4); Must(Bank() == 6 && g.EndAchievements.Count == 0, $"second loss: {Bank()}"); Must(g.EndReach is { Now: false } r2 && r2.Says.Contains("29 more for QUARTERMASTER") && r2.Says.EndsWith("first mission 3 pays 20"), "what is missing: " + g.EndReach?.Says);
             g = Lost(1, 0); Must(g.SalvageSays == null && Bank() == 6, "nothing done, and paid: " + g.SalvageSays);
             // ---- mission 3, and mission 6 as THE LONG WAR's own text says
-            g = Lost(2, 0); Must(!SaveGame.LoadAchievements().Contains("MISSION3"), "mission 3 in mission 2"); g = Lost(3, 0); Must(SaveGame.LoadAchievements().Contains("MISSION3") && g.SalvageSays.StartsWith("28 SALVAGE: 8 for 2 missions won"), "mission 3: " + g.SalvageSays);
+            g = Lost(2, 0); Must(!SaveGame.LoadAchievements().Contains("MISSION3"), "mission 3 in mission 2"); g = Lost(3, 0); Must(SaveGame.LoadAchievements().Contains("MISSION3") && g.SalvageSays.StartsWith("28 SALVAGE: 8 for 2 missions won") && !g.EndReach.Value.Says.Contains("mission 3"), "mission 3: " + g.SalvageSays);
             g = Lost(5, 0); Must(!SaveGame.LoadAchievements().Contains("DEEP"), "THE LONG WAR in mission 5"); Lost(6, 0); Must(SaveGame.LoadAchievements().Contains("DEEP"), "THE LONG WAR does not come in mission 6");
             Must(MetaProg.All.First(a => a.Id == "DEEP").Desc.Contains($"mission {MetaProg.DeepMission}"), "THE LONG WAR says another mission");
 
@@ -61,8 +61,9 @@ public partial class Game
             g = Lost(AgainTo + 1, 1); Must(g.Again == null && g.EarlyHint == null, "the short way after mission 3"); g.ActPrimary(); Must(g.Phase == Phase.Draft, "after mission 3: " + g.Phase);
             bool seen = Display.TrainingSeen; try { g = Lost(1, 0); Display.TrainingSeen = false; Must(g.EarlyHint?.Contains("TRAINING OP") == true, "no word of the drill"); Display.TrainingSeen = true; Must(g.EarlyHint?.StartsWith("RECRUIT") == true, "no word of RECRUIT"); g._run.StartHeat = -1; Must(g.EarlyHint == null, "RECRUIT for a recruit"); } finally { Display.TrainingSeen = seen; }
 
-            // ---- what was bought after the first run is seen in the next draft, among the recommended four as well
-            Display.TutorialSeen = false; g = new Game(); int others = 0; for (int i = 0; i < 40; i++) { g.BeginDraft(); others += g.DraftPicked.Count(u => u.Weapon.Kind != Sightline.Mission.NewRunSquad().First(q => q.Cls == u.Cls).Weapon.Kind); } Must(others is > 20 and < 100, $"CROSS-TRAINING among the recommended: {others} of 160");
+            // ---- what was bought after the first run is seen in the next draft, beside the recommended four, who keep their own guns
+            Display.TutorialSeen = false; g = new Game(); static bool Other(Unit u) => u.Weapon.Kind != Weapon.ArmoryOptions(u.Cls)[0];
+            for (int i = 0; i < 10; i++) { g.BeginDraft(); Must(g.DraftPool.Count(Other) == 2 && !g.DraftPicked.Any(Other), $"CROSS-TRAINING in the first drafts: {g.DraftPool.Count(Other)} cards, {g.DraftPicked.Count(Other)} of the recommended"); }
 
             // ---- the drill: nobody goes from unhurt to DOWN in one hostile turn, whatever is rolled, and the word for the hurt
             g = new Game { NoPersist = true }; g.BeginTraining(); g.SquadConcealed = false; var a = g.Players[0]; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) g.Grid.Tiles[x, y] = TileType.Floor;
@@ -71,9 +72,21 @@ public partial class Game
             g._lessonsKnown = 127; g.TrainStep = -1; int of = g.TrainOf; g.UpdateTraining(0.03f); Must(g.TrainStep != TrainHurt, "HURT for somebody who is not"); a.Hp = a.MaxHp / 2; g.TrainStep = -1; g.UpdateTraining(0.03f);
             Must(g.TrainStep == TrainHurt && g.TrainingText.Contains("TEND") && g.TrainingText.Contains($"{a.Name} has {a.Hp} of {a.MaxHp}") && g.TrainOf == of + 1, "nothing said to somebody who is hurt: " + g.TrainingText);
             int tips = Display.TipsSeen; try { Display.TipsSeen = 0; g.NoPersist = false; a.Downed = true; g.UpdateTraining(0.03f); Must(g.TrainStep == -1 && g.NextTip(Display.TipSeen)?.Code == "TEND", "it stands in front of TEND: " + g.TrainingText); } finally { Display.TipsSeen = tips; }
+            // played: the worst habits (into the open beside them, then nothing) for three hostile turns, 60 drills
+            int atOnce = 0, downs = 0, turns = 0, worst = 0;
+            for (int n = 0; n < 60; n++)
+            {
+                g = new Game { NoPersist = true }; g.BeginTraining(); g.Players[0].X = 9; g.Players[0].Y = 2 + n % 7; if (g.Grid.Tiles[9, g.Players[0].Y] != TileType.Floor) continue; g.Players[0].SyncPos(); g.BreakConcealment();
+                for (int k = 0; k < 3 && g.Phase == Phase.PlayerTurn; k++)
+                {
+                    var was = g.Players.Select(p => p.Hp).ToArray(); g.EndPlayerTurn(); for (int i = 0; i < 20000 && g.Phase is Phase.PlayerTurn or Phase.EnemyTurn && (i < 2 || g.Phase == Phase.EnemyTurn || g._anims.Count > 0); i++) g.Update(1f / 30f); turns++;
+                    for (int i = 0; i < 2; i++) { var p = g.Players[i]; if (was[i] <= 0) continue; worst = Math.Max(worst, was[i] - p.Hp); if (p.Downed || !p.Alive) { downs++; if (was[i] == p.MaxHp) atOnce++; } }
+                }
+            }
+            drill = $"{turns} hostile turns against idlers: {downs} down, {atOnce} of them from unhurt, {worst} HP at most in one turn"; Must(turns > 100 && atOnce == 0, drill);
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n')[0]); }
         finally { Display.TutorialSeen = taught; Put(metaAt, meta); Put(saveAt, save); Cfg.SetBoard(gw, gh); }
-        return fails.Count == 0 ? "EARLYTEST: PASS (an early loss pays for what was done, buys something and says so; the same classes again with new people; the drill downs nobody in one turn and speaks to whoever is hurt)" : "EARLYTEST: FAIL " + string.Join(" | ", fails);
+        return fails.Count == 0 ? "EARLYTEST: PASS (an early loss pays for what was done, buys something and says so; the same classes again with new people; the drill downs nobody in one turn and speaks to whoever is hurt; " + drill + ")" : "EARLYTEST: FAIL " + string.Join(" | ", fails);
     }
 }

@@ -1741,11 +1741,11 @@ public partial class Run
 
     /// CROSS-TRAINING's other guns; SIGHTLINE_CROSSGUNS=1 (headless) gives them to the founders of a simulated campaign too.
     public static bool CrossGuns;
-    public static void CrossTrain(List<Unit> pool)
+    public static void CrossTrain(List<Unit> pool, float chance = 35f)
     {
         foreach (var u in pool)
         {
-            if (u.FromReserve || !Util.Roll(35f)) continue;
+            if (u.FromReserve || !Util.Roll(chance)) continue;
             var opts = Weapon.ArmoryOptions(u.Cls);
             var others = new List<WeaponKind>();
             foreach (var k in opts) if (u.Weapon == null || k != u.Weapon.Kind) others.Add(k);

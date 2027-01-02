@@ -1385,12 +1385,13 @@ public partial class Game
     void ApplyRecommendedDraft()
     {
         var fixedSquad = Sightline.Mission.NewRunSquad(); int fi = 0;
-        if (MetaProg.Deeds && !NoPersist && SaveGame.HasUnlock((int)MetaUnlock.CrossTraining)) Run.CrossTrain(fixedSquad);      // bought after the first lost run, and these four are the whole draft then
         for (int i = 0; i < DraftPool.Count && fi < fixedSquad.Count; i++)
         {
             if (DraftPool[i].FromReserve) continue;   // a returning legend outranks the training default
             DraftPool[i] = fixedSquad[fi++];
         }
+        // CROSS-TRAINING, bought after the first lost run: the recommended four keep the guns they are best with, the other two cards show what it does
+        if (MetaProg.Deeds && !NoPersist && SaveGame.HasUnlock((int)MetaUnlock.CrossTraining)) Run.CrossTrain(DraftPool.Where(u => !fixedSquad.Contains(u) && u.Weapon.Kind == Weapon.ArmoryOptions(u.Cls)[0]).ToList(), 100f);
         DraftPicked.Clear();
         for (int i = 0; i < fi; i++)
         {
