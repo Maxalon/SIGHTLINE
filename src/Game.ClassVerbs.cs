@@ -389,7 +389,7 @@ public partial class Game
         => Grid.Levels && Vision.At(x, y) != Vision.Unseen && Grid.HeightAt(x, y) > LineLevel(u, tx, ty, r) + 1f;
 
     /// How far the line from `u` through (tx,ty) runs before a wall too many, a hill, the board's rim or the weapon's range ends it.
-    float LineEnd(Unit u, int tx, int ty) => MathF.Min(HillEnd(u, tx, ty), WallEnd(u, tx, ty) ?? float.MaxValue);
+    float LineEnd(Unit u, int tx, int ty) => MathF.Min(VerbReach > 0f ? VerbReach : float.MaxValue, MathF.Min(HillEnd(u, tx, ty), WallEnd(u, tx, ty) ?? float.MaxValue));
     float HillEnd(Unit u, int tx, int ty)
     {
         var d = Vector2.Normalize(new Vector2(Atlas.Dx(u.X, tx), ty - u.Y) + new Vector2(0.0001f, 0)); float r = 0;

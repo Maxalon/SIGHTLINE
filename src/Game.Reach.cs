@@ -53,7 +53,9 @@ public partial class Game
         float to = Util.TileDist(u.X, u.Y, tx, ty); var l = WallsAt(u, tx, ty, u.Weapon.MaxRange); if (Grid.CanSee(u.X, u.Y, tx, ty)) l.RemoveAll(r => r <= to);
         return l.Count >= WallStop ? l[WallStop - 1] : null;
     }
-    bool GoesThroughTo(Unit u, Unit e) => WallStop <= 0 || WallsTo(u, e) < WallStop;
+    /// SIGHTLINE_VERBREACH=n: and neither reaches further than that many tiles. 0: as far as the rifle.
+    public static float VerbReach = 0f;
+    bool GoesThroughTo(Unit u, Unit e) => (VerbReach <= 0f || Util.TileDist(u.X, u.Y, e.X, e.Y) <= VerbReach) && (WallStop <= 0 || WallsTo(u, e) < WallStop);
     /// Hostiles in sight who stand on a PIERCE's line and behind the wall that stops it.
     IEnumerable<Unit> PastTheWall(Unit u, int tx, int ty) => InLine(u, tx, ty).Where(e => Vision.Shows(e) && !GoesThroughTo(u, e));
 
