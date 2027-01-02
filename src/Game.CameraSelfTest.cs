@@ -252,6 +252,15 @@ public partial class Game
                         bool Free() { var c = View3D.MarkerAt(grid, down, g.Cam3D).Ground; return !Hud.Panels.Exists(p => Raylib.CheckCollisionPointRec(c, p)); }
                         if (Free()) fails.Add($"(K) {spot}: stage, the one who is down is not covered"); g.Selected = who; Run(200); if (!Free()) fails.Add($"(K) {spot}: a panel lies on one who is down"); down.Alive = false;
                     }
+                    // (N) what the mission wants, near enough to go to now, lies under the bar: it comes out when somebody is picked by card. Far off it moves nothing.
+                    foreach (var spot in new Vector2[] { new(600, 712), new(800, 730) }) foreach (bool near in new[] { true, false }) foreach (bool on in new[] { true, false })
+                    {
+                        if (!near && !on) continue; (g.CachePresent, g.CacheTurnsLeft) = (true, 9); (g.CacheX, g.CacheY) = (20, 17); View3D.PlacesClear = on; View3D.ResetCamera(); View3D.Zoom = 2.2f; Put(who, near ? 20 : 4, near ? 12 : 17); g.Selected = null; g.HoverValid = false; Run(2);
+                        for (int i = 0; i < 3; i++) { var b = View3D.PlaceBox(g, 20, 17); View3D.DragPan(grid, spot - new Vector2(b.X + b.Width / 2, b.Y + b.Height / 2), View3D.PixelsPerUnit(g.Cam3D)); }
+                        bool Free() => !Hud.Panels.Exists(p => Raylib.CheckCollisionRecs(View3D.PlaceBox(g, 20, 17), p)); if (Free() || near && !View3D.InTheClear(grid, who)) { fails.Add($"(N) {spot} near {near}: stage"); continue; }
+                        if (!near && !View3D.InTheClear(grid, who)) continue; g.Selected = who; Run(200); if (near && Free() != on) fails.Add($"(N) {spot}: the INTEL in reach, {(on ? "still under the bar" : "clear with the rule off")}"); if (!near && Free()) fails.Add($"(N) {spot}: it goes after INTEL far off");
+                    }
+                    View3D.PlacesClear = true; g.CachePresent = false;
                     mark.Alive = true;
                     // (L) a mate, and a hostile that sleeps, are brought out as well when somebody is picked by card or key. Not while the soldier in hand aims.
                     foreach (bool mate in new[] { true, false }) foreach (var spot in new Vector2[] { new(600, 720), new(70, 220) }) foreach (bool aims in new[] { false, true })

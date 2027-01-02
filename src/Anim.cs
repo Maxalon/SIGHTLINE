@@ -543,7 +543,7 @@ public class ShotAnim : Anim
                 string txt = Res.Crit ? $"CRIT {Res.Damage}" : Res.Damage.ToString();
                 // crits + the killing blow get a bigger, brighter number on the impact frame.
                 float numSize = willKill ? (Res.Crit ? 36f : 32f) : (Res.Crit ? 32f : 26f);
-                Color numCol = Res.Crit ? Pal.Accent : (willKill ? Pal.RGBA(255, 252, 245) : Pal.RGBA(255, 235, 235));
+                Color numCol = Res.Crit ? D.Team == Team.Player ? Pal.Foe : Pal.Accent : (willKill ? Pal.RGBA(255, 252, 245) : Pal.RGBA(255, 235, 235));
                 if (!shut) g.Fx.PopText(D.Pos + new Vector2(0, -26), txt, numCol, numSize, outcome: true);
             }
 
@@ -611,7 +611,7 @@ public class ShotAnim : Anim
         // FUL-7 ledger honesty: a lethal blow that DOWNED a soldier (Alive, bleeding out) logs
         // "DOWN", not "KILL" — the combat log must never claim a death that hasn't happened.
         string oc = killed ? (D.Alive && D.Downed ? "DOWN" : "KILL") : Res.Hit && Res.Damage == 0 && g.Warded(D) ? "WARDED" : Res.Crit ? "CRIT" : Res.Graze ? "GRAZE" : Res.Hit ? "HIT" : "MISS";
-        string ln = $"{(Vision.Shows(A) ? A.Name : "UNSEEN " + View3D.GunHeard(A))} > {D.Name}  {oc}" + (Res.Hit && oc != "WARDED" ? $" {Res.Damage}" : "") + $"  ({(Res.Rolled > 0 ? Res.Rolled : Res.Odds.HitChance)}%)";
+        string ln = $"{(Vision.Shows(A) ? A.Name : "UNSEEN " + View3D.GunHeard(A))} > {D.Name}  {oc}" + (Res.Hit && oc != "WARDED" ? $" {Res.Damage}" : "") + $"  ({(Res.Rolled > 0 ? Res.Rolled : Res.Odds.HitChance)}%{(Res.Hit && A.Team == Team.Enemy && Game.OpenTo(D, Res.Odds) is { } open ? ", " + open : "")})";
         Stats.Log(g.Turn, (int)A.Team, ln, oc);
     }
 

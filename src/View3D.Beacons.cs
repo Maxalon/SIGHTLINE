@@ -61,6 +61,7 @@ public static partial class View3D
         if (g.Vip != null && g.Vip.Alive && g.CaptiveLocked) Add(g.Vip.X, g.Vip.Y, "CAPTIVE", null, Pal.VipGold, arrow: !Atlas.Tall || Atlas.Floor(g.Vip.X) == Floor);      // on another floor a flag to click, like a relay
         if (g.HasHvt && g.Hvt.Alive && Vision.Shows(g.Hvt)) Add(g.Hvt.X, g.Hvt.Y, "TARGET", null, Pal.VipGold, arrow: true);
         if (g.CachePresent) Add(g.CacheX, g.CacheY, g.CacheIsSupplies ? "SUPPLIES" : "INTEL", g.CacheIsSupplies ? g.SuppliesSay : (g.HoverValid && (g.HoverX, g.HoverY) == (g.CacheX, g.CacheY) ? "STEP ON IT  " : "") + $"{g.CacheTurnsLeft} {(g.CacheTurnsLeft == 1 ? "TURN" : "TURNS")} LEFT", !g.CacheIsSupplies && g.CacheTurnsLeft <= 2 ? Pal.Suspect : Pal.VipGold, minor: true);
+        if (g.CachePresent) l[^1] = l[^1] with { More = g.CacheIsSupplies ? "STEP ON IT: FULL CLIP, ALL ITEMS, CLASS ACTION READY" : "INTEL BUYS GEAR BETWEEN MISSIONS" };
         return l;
     }
 
@@ -120,12 +121,12 @@ public static partial class View3D
     /// Can a point be pointed at where it is? In a tower a place is in plain view well outside that part, between the
     /// cards and beside the bar: an arrow at the edge, with a distance, would send the eye away from it.
     /// A soldier's own plate is in view wherever it is drawn whole and no card covers its middle.
-    static bool InPlainView(Vector2 p, Rectangle view, bool body = false)
+    static bool InPlainView(Vector2 p, Rectangle view, bool body = false, bool place = false)
     {
         float m = body ? 0f : 12f, side = body ? 26f : 12f, c = body ? 0f : 10f, b = body ? 30f : 0f;
         if (Atlas.Tall && FloorChip is var s && Raylib.CheckCollisionPointRec(p, new Rectangle(s.X - b, s.Y - b, s.Width + 2f * b, s.Height + 2f * b))) return false;      // the section lies over it, or over the brackets round it
         if (Raylib.CheckCollisionPointRec(p, view)) return true;
-        return (body || Atlas.Tall) && p.X > side && p.X < Cfg.ScreenW - side && p.Y > Cfg.HudTopInset + m && p.Y < WordFloor - m
+        return (body || place || Atlas.Tall) && p.X > side && p.X < Cfg.ScreenW - side && p.Y > Cfg.HudTopInset + m && p.Y < WordFloor - m
             && !Hud.Cards.Exists(k => p.X > k.X - c && p.X < k.X + k.Width + c && p.Y > k.Y - c && p.Y < k.Y + k.Height + c);
     }
 
@@ -191,7 +192,7 @@ public static partial class View3D
             var p = ToScreen(w, cam);
             // one who wears the name on a plate is in view when that is, as with everybody else
             if (b.ArrowOnly && g.SeenUnitAt(tx, ty) is { } wears && InPlainView(MarkerAt(g.Grid, wears, cam).Plate, view, body: true)) continue;
-            if (!InPlainView(p, view)) { if (!(b.Minor && b.Ink.Equals(Pal.Good))) EdgeArrow(g, b, p, view); continue; }     // done: nowhere to go
+            if (!InPlainView(p, view, place: !b.ArrowOnly && b.Label != "STRIKE" && !b.Label.StartsWith("STRIKE,"))) { if (!(b.Minor && b.Ink.Equals(Pal.Good))) EdgeArrow(g, b, p, view); continue; }     // done: nowhere to go
             if (b.ArrowOnly) continue;
 
             bool scanned = Vision.At(tx, ty) != Vision.Unseen;

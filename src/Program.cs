@@ -424,6 +424,8 @@ public static class Program
         // runs on two floors ahead of the others. SIGHTLINE_MARCHLEAVES=0: MARCH ON may walk the others into the way of the one who has a task in reach.
         // SIGHTLINE_MARCHATONCE=0: who stands in the way of the march is named only when nobody can take another step.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPART") == "0") Game.MarchPart = false;
+        // SIGHTLINE_PHANTOMWALKS=0: PHANTOM has its ambush as soon as SLIPSTREAM is armed, without a step (src/Game.Losing.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_PHANTOMWALKS") == "0") Game.PhantomWalks = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHWAIT") == "0") Game.MarchWaitSays = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_COOLWAY") == "0") Game.CoolWay = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_ZOOMAT") == "0") View3D.ZoomToPointer = false;

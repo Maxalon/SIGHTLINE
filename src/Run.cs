@@ -222,6 +222,8 @@ public struct FallenRec
     public string Rank;     // rank name at death
     public int Kills;       // confirmed kills earned over the run
     public int Mission;     // mission number on which they fell
+    public bool Bled;       // bled out with nobody tending them
+    public bool Open;       // went down to a shot they had no cover against
 }
 
 public class MissionNode

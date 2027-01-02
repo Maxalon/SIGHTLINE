@@ -446,6 +446,7 @@ public class Unit
     public int DownedTurns;          // player-turn countdown to bleed-out (Game.DownedTimerTurns)
     public bool WasDownedThisMission;
     public bool Eased;           // a FIELD SURGEON has seen to their wound this mission (Wounds.Ease)
+    public string DownedOpen;        // what the shot that downed them had over their cover: "flanked", "no cover", or null (Game.Losing.cs)
     public string DownedByCls;       // the DOWNING attribution (enemy archetype, or a DoT label) — the honest cause at expiry
 
     // Streak-breaker (S4-C): counts consecutive CLEAN misses by this unit. After each

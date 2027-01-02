@@ -1450,3 +1450,18 @@ Played by hand from the title to a won run; what a beginner did not understand. 
 - **Log:** their kills and crits are red like the rest of theirs; why somebody can act again (FLANK KILL, ADRENALINE, MOMENTUM); INTEL picked up, which the debrief counts in; a hostile whom fire or bleeding kills out of sight, without a name.
 - **What a mission left unsaid** in the enemy's turn (pressure, held fire) is not said in the next one. The drill counts only the kills made in it. A click just after the briefing went by itself orders nobody about.
 - What an action button does is written over the lesson card, not under it. A relay says CUT IT AGAIN ONCE THE BOSS IS AT so many HP.
+
+## What a loss says (wave 96)
+
+Two runs at heat 0 were lost by hand, as a careless beginner loses them (`src/Game.Losing.cs`; SIGHTLINE_DOWNTEST, _TUTTEST, _CAMERATEST, _MARCHTEST, _ANSWERTEST).
+
+- **Why somebody went down:** the log puts "flanked" or "no cover" behind the chance of a hostile's hit, SOLDIER DOWN says it too and that one who is tended lives if the field is won or they are carried out. A CRIT on a soldier is red, not the yellow of one's own. Pointing at somebody who is down, on the board or on their card, says what their count is and what stops it.
+- **A death** stands in the log with its cause (bled out, nobody had tended them) and under the next PLAYER TURN. While somebody bleeds, and in the turn after a death, no field tip speaks but TEND and RELOAD, and the lesson cards wait.
+- **The emergency squad** is announced as what it is: the mission starts again, one last try, no squad after it.
+- **The last sheet** of a lost run says what the fallen had in common (no cover against the shot, bled out untended) and what FIELD SUPPORT the next run has, in numbers. Salvage is split into the run's and the achievements'; the WAR ROOM says where it comes from, and the chip on the title what it gives.
+- **Field tips** for RED FLOOR, WAVERS and FLEES, and PRESSURE. MOB is MOVE and SALV is SALVAGE. Pointing at the SUPPLIES says what they give.
+- **Places the mission wants:** one in the picture keeps its flag down to the action bar, where an arrow used to cover it, and one within 12 tiles of the soldier in hand is brought out from under a panel when somebody is picked by card or a turn begins.
+- **A march order to some of the squad** names them for as long as it stands: MARCH ON WALKS NOX AND BISHOP.
+- **AID STATION:** the log says which medic kept whom up.
+- **The drill:** OVERWATCH also comes up when somebody has fired and has an action left; after the first shot a card stands one turn, and the last one does not wait when one target is left.
+- **PHANTOM** has its ambush from the first step of a SLIPSTREAM, as its card says, not from arming it. `SIGHTLINE_PHANTOMWALKS=0` is the old rule.
