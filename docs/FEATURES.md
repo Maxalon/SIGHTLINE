@@ -1465,3 +1465,18 @@ Two runs at heat 0 were lost by hand, as a careless beginner loses them (`src/Ga
 - **AID STATION:** the log says which medic kept whom up.
 - **The drill:** OVERWATCH also comes up when somebody has fired and has an action left; after the first shot a card stands one turn, and the last one does not wait when one target is left.
 - **PHANTOM** has its ambush from the first step of a SLIPSTREAM, as its card says, not from arming it. `SIGHTLINE_PHANTOMWALKS=0` is the old rule.
+
+## Orders that count, guns that differ (wave 97)
+- **An order given while something plays is kept** (`src/Game.OrderAhead.cs`): the last click or key pressed while one of ours walks or shoots, or during the
+  freeze of a blow. What is playing runs at the fastest speed to its end, then the order is carried out. It is dropped when there is news first (somebody
+  hurt, a hostile in view or awake, a card, the end of the turn), by a right click or Esc, and when its target is gone. It is for the soldier who was in hand.
+  The second half of a double click is no order.
+- **The hostiles' turn** takes no time for hostiles nobody sees, and holding SPACE (or the mouse on the FASTER plate, where END TURN stands) plays the rest
+  at the fastest speed. Order of events and dice are the same.
+- **Every gun has its own line**: rifle one bolt, shotgun a fan, sniper a needle that hangs in the air, LMG and SMG a burst of four and of two after the
+  first round. A miss goes past whoever it was meant for, who leans out of its way, and ends behind them or at the wall there.
+- **The number of a blow** grows to its size while the picture is frozen on it, and the shake starts with the blow.
+- **Hands at work**: a reload clicks its rounds in round the marker, digging in closes four corners on it, a watch sends out a ring. None of it holds up an order.
+- **A frag in the air** shows where it comes down: a ring of its true reach, and one that closes on the place as it falls.
+- `SIGHTLINE_FEEL97=0`: orders meanwhile are lost, unseen hostiles take their time and SPACE hurries nothing. `SIGHTLINE_AHEADTEST` covers these three;
+  `SIGHTLINE_FEELPROBE` measures where the time of a hostiles' turn goes (an instrument, no verdict).

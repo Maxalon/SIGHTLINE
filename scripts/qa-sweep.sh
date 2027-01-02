@@ -184,6 +184,7 @@ echo -n "HEARDTEST: "; verdict "$(SIGHTLINE_HEARDTEST=1 run | grep -oE "HEARDTES
 echo -n "EVENTWAYTEST: "; verdict "$(SIGHTLINE_EVENTWAYTEST=1 run | grep -oE "EVENTWAYTEST: (PASS|FAIL)" | head -1)"
 echo -n "BOSSTEST: "; verdict "$(SIGHTLINE_BOSSTEST=1 run | grep -oE "BOSSTEST: (PASS|FAIL)" | head -1)"
 echo -n "STRIKETEST: "; verdict "$(SIGHTLINE_STRIKETEST=1 run | grep -oE "STRIKETEST: (PASS|FAIL)" | head -1)"
+echo -n "AHEADTEST: "; verdict "$(SIGHTLINE_AHEADTEST=1 run | grep -oE "AHEADTEST: (PASS|FAIL)" | head -1)"
 echo -n "ARRIVALTEST: "; verdict "$(SIGHTLINE_ARRIVALTEST=1 run | grep -oE "ARRIVALTEST: (PASS|FAIL)" | head -1)"
 echo -n "RETURNTEST: "; verdict "$(SIGHTLINE_RETURNTEST=1 run | grep -oE "RETURNTEST: (PASS|FAIL)" | head -1)"
 echo -n "CALLCOMESTEST: "; verdict "$(SIGHTLINE_CALLCOMESTEST=1 run | grep -oE "CALLCOMESTEST: (PASS|FAIL)" | head -1)"

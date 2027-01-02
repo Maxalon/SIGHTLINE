@@ -18,15 +18,17 @@ public static class Inp
         public Vector2 Mouse, Delta; public float Wheel, Dt; public double Time;
     }
     public static Frame Feed;
+    /// One press that came while something was playing, for the one call that carries it out (src/Game.OrderAhead.cs).
+    public static (KeyboardKey? Key, Vector2? Click)? Late;
 
-    public static bool IsKeyPressed(KeyboardKey k) => Feed != null ? Feed.Pressed.Contains(k) : Raylib.IsKeyPressed(k);
+    public static bool IsKeyPressed(KeyboardKey k) => Late is { Key: { } late } && late == k || (Feed != null ? Feed.Pressed.Contains(k) : (bool)Raylib.IsKeyPressed(k));
     public static bool IsKeyPressedRepeat(KeyboardKey k) => Feed == null && Raylib.IsKeyPressedRepeat(k);
     public static bool IsKeyDown(KeyboardKey k) => Feed != null ? Feed.Down.Contains(k) : Raylib.IsKeyDown(k);
     public static int GetKeyPressed() => Feed == null ? Raylib.GetKeyPressed() : Feed.Keys.Count > 0 ? Feed.Keys.Dequeue() : 0;
     public static int GetCharPressed() => Feed == null ? Raylib.GetCharPressed() : Feed.Chars.Count > 0 ? Feed.Chars.Dequeue() : 0;
-    public static bool IsMouseButtonPressed(MouseButton b) => Feed != null ? Feed.Clicked.Contains(b) : Raylib.IsMouseButtonPressed(b);
+    public static bool IsMouseButtonPressed(MouseButton b) => Late is { Click: not null } && b == MouseButton.Left || (Feed != null ? Feed.Clicked.Contains(b) : (bool)Raylib.IsMouseButtonPressed(b));
     public static bool IsMouseButtonDown(MouseButton b) => Feed != null ? Feed.Held.Contains(b) : Raylib.IsMouseButtonDown(b);
-    public static Vector2 GetMousePosition() => Feed?.Mouse ?? Raylib.GetMousePosition();
+    public static Vector2 GetMousePosition() => Late?.Click ?? Feed?.Mouse ?? Raylib.GetMousePosition();
     public static Vector2 GetMouseDelta() => Feed?.Delta ?? Raylib.GetMouseDelta();
     public static float GetMouseWheelMove() => Feed?.Wheel ?? Raylib.GetMouseWheelMove();
     public static double GetTime() => Feed?.Time ?? Raylib.GetTime();

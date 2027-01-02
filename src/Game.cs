@@ -80,7 +80,8 @@ public partial class Game
     /// it off — instead it names an explicit speed here. Default 0 = inert, so autoplay, the balance
     /// batch and every other headless path are untouched (ONRAMPTEST asserts the pin with it unset).
     public float AnimSpeedOverride;
-    public float AnimSpeed => AnimSpeedOverride > 0f ? AnimSpeedOverride
+    public float AnimSpeed => _ahead != null || Hurrying ? MathF.Max(HurrySpeed, PlainSpeed) : PlainSpeed;
+    float PlainSpeed => AnimSpeedOverride > 0f ? AnimSpeedOverride
                             : (AutoPlay || NoPersist) ? 1f : Display.AnimSpeed;
     public void CycleAnimSpeed() { if (!AutoPlay && !NoPersist) Display.CycleAnimSpeed(); }
 
@@ -4365,6 +4366,7 @@ public partial class Game
             UpdateFieldTips(dt);           // FUL-12 -> T1: once-per-profile JIT tips (never overlap a lesson)
             UpdateBriefing(dt);            // RESONANCE C1: the mission briefing card's own clock
         }
+        NoteOrder();                   // src/Game.OrderAhead.cs
         Fx.UpdateAmbient(Biome, dt);   // per-biome ambient atmosphere (Wave B) — decoration; burns nothing
 
         // THE BEAT kill-cam window: counts down in REAL time (fast-forward shortens it exactly as it
@@ -4402,7 +4404,13 @@ public partial class Game
             1f + (biomeT.B - 60) * invBase * 0.04f);
         Display.SetPostFxParams(_postFxBloom, _postFxBloom * 0.55f, grade);
 
-        if (HitStop > 0) { HitStop -= dt * AnimSpeed; return; }   // fast-forward shortens the hit-stop freeze too
+        if (HitStop > 0)            // fast-forward shortens the hit-stop freeze too
+        {
+            HitStop -= dt * AnimSpeed;
+            if (Swift && !AutoPlay) Fx.UpdateFrozen(dt);
+            if (!(Swift && !AutoPlay && SettingsCardPhase(Phase) && Inp.IsKeyPressed(KeyboardKey.Escape))) return;
+            HitStop = 0f;           // ESC is not for the blow to swallow
+        }
 
         // pause/settings overlay + camera controls (live play only, never in autoplay)
         if (!AutoPlay && Ending == null && SettingsCardPhase(Phase))
@@ -5167,7 +5175,7 @@ public partial class Game
         UpdateHoverAndAim();
         MarchHover();
         Hud.FreeForOrders(); TrackTargets();
-        HandlePlayerInput();
+        if (!CarryOut()) HandlePlayerInput();
     }
 
     Unit _lastPicked;        // who had the last order before the hostiles' turn: only decides who is picked first in the next one
@@ -5551,6 +5559,7 @@ public partial class Game
         else if (Inp.IsKeyPressed(KeyboardKey.Left) || Inp.IsKeyPressed(KeyboardKey.A)) cdx = -1;
         else if (Inp.IsKeyPressed(KeyboardKey.Right) || Inp.IsKeyPressed(KeyboardKey.D)) cdx = 1;
         if (cdx != 0 || cdy != 0) MoveCursor(cdx, cdy);
+        if (Inp.IsKeyPressed(KeyboardKey.Space) && Inp.GetTime() - _hurried is >= 0 and < 0.6) return;       // the last tap that hurried the hostiles
         if (Inp.IsKeyPressed(KeyboardKey.Space) && CalloutText != null) { (CalloutText, _tipCooldown) = (null, 5f); return; }      // pressed for the tip: nobody walks
         // the mouse lies anywhere, and the card SPACE was pressed for may have gone by itself just before: it takes hold of the tile, and walks there when pressed again
         // (or fires, if a hostile is there). With a weapon or the cursor in hand already, only a press on the heels of the card is held back.
@@ -6477,7 +6486,7 @@ public partial class Game
         Selected.ActionsLeft = 0; LogWatch(Selected);
         Stats.RecordAction("OVERWATCH");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "OVERWATCH", Pal.Accent, 18f);
-        Audio.Cue(Audio.GameEvent.OverwatchSet);
+        Audio.Cue(Audio.GameEvent.OverwatchSet); Fx.Show(Selected, Hands.Watch);
         AimMode = false;
         _tutOver = true;
     }
@@ -6540,7 +6549,7 @@ public partial class Game
         u.ActionsLeft = 0; LogWatch(u);
         Stats.RecordAction("FOCUS");   // W2 verb telemetry
         Fx.PopText(u.Pos + new Vector2(0, -30), "WATCHING THIS LANE", Pal.VipGold, 18f);
-        Audio.Cue(Audio.GameEvent.OverwatchSet);
+        Audio.Cue(Audio.GameEvent.OverwatchSet); Fx.Show(u, Hands.Watch);
         AimMode = false;
         _tutOver = true;
     }
@@ -6564,7 +6573,7 @@ public partial class Game
         Stats.RecordAction("HUNKER");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "HUNKERED", Pal.Good, 18f);
         if (Selected == Vip && LeashHold && !AutoPlay) VipOrdered(Vip.X, Vip.Y);
-        Audio.Play("hunker");
+        Audio.Play("hunker"); Fx.Show(Selected, Hands.DigIn);
         AimMode = false;
     }
 
@@ -6676,7 +6685,7 @@ public partial class Game
         Selected.ActionsLeft -= 1;
         Stats.RecordAction("RELOAD");   // W2 verb telemetry
         Fx.PopText(Selected.Pos + new Vector2(0, -30), "RELOAD", Pal.TxtDim, 18f);
-        Audio.Cue(Audio.GameEvent.Reload);
+        Audio.Cue(Audio.GameEvent.Reload); Fx.Show(Selected, Hands.Load);
         AimMode = false;
     }
 
@@ -7736,7 +7745,7 @@ public partial class Game
         if (DebugEnemyWedge) return;    // C5 harness-only fault injector (see EnemyStallGuard)
         if (DebugEnemyAnimWedge && _anims.Count == 0)
             Enqueue(new StuckAnim(), Team.Enemy);   // C5: the animation half of the deadlock
-        if (BannerTimer > 0.55f) return; // let banner breathe before acting
+        if (BannerTimer > 0.55f && !Hurrying) return; // let banner breathe before acting
 
         if (_aiStage == AiStage.PickNext)
         {
@@ -7781,7 +7790,7 @@ public partial class Game
                 IntentUnit = e;
                 IntentPlan = _aiPlan;
                 IntentDest = _aiPlan.Path.Count > 0 ? _aiPlan.Path[^1] : (e.X, e.Y);
-                Enqueue(new WaitAnim(TelegraphBeat), Team.Enemy);
+                Enqueue(new WaitAnim(Swift && !Vision.Shows(e) ? 0f : TelegraphBeat), Team.Enemy);       // nothing is drawn of one nobody sees: nothing to wait for
                 _aiStage = AiStage.Telegraph;
                 return;
             }
@@ -8014,7 +8023,7 @@ public partial class Game
                     e.Ammo = e.Weapon.Clip;
                     e.ActionsLeft = Math.Max(0, e.ActionsLeft - 1);
                     Fx.PopText(e.Pos + new Vector2(0, -30), "RELOADING", Pal.TxtDim, 16f);
-                    FoeActCue(e, Audio.GameEvent.Reload);
+                    FoeActCue(e, Audio.GameEvent.Reload); Fx.Show(e, Hands.Load);
                     Enqueue(new WaitAnim(0.2f), Team.Enemy);
                     // a spare action after the mag change digs in behind it (never a free extra shot —
                     // choosing what to do with a fresh clip is W3's question, not this wave's).

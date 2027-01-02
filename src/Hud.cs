@@ -899,7 +899,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // end turn (turns into a confirm prompt if soldiers still have actions)
         EndTurnRect = new Rectangle(Cfg.ScreenW - 170, cy - 15, 150, 30);
         bool canEnd = g.IsPlayerInteractive();
-        if (g.Walking) DrawButtonRect(EndTurnRect, "HALT", "ESC", true, true, Pal.Accent);
+        if (Game.Swift && g.Phase == Phase.EnemyTurn) DrawButtonRect(EndTurnRect, "FASTER", "SPACE", true, g.Hurrying, Pal.Foe);      // held down
+        else if (g.Walking) DrawButtonRect(EndTurnRect, "HALT", "ESC", true, true, Pal.Accent);
         else if (g.MarchWaits) DrawButtonRect(EndTurnRect, g.MarchCount is { } go ? $"MARCH {go}" : "MARCH ON", "ENT", canEnd, false, Pal.Friend);
         else if (g.EndTurnArmed)
             DrawButtonRect(EndTurnRect, "CONFIRM?", "ENT", canEnd, true, Pal.Accent);
@@ -1200,7 +1201,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             bool pt = g.Phase != Phase.EnemyTurn;
             DrawHoverCard(pt ? "PLAYER TURN" : "ENEMY TURN",
                 pt ? "Each soldier has 2 actions: move, then fire / overwatch / support. FIRE costs 1 action and never ends the turn. END TURN [Enter] hands the board to the enemy."
-                   : "Hostiles are acting. Your overwatch, focus cones and braces fire as they move.",
+                   : "Hostiles are acting. Your overwatch, focus cones and braces fire as they move." + (Game.Swift ? " Hold [Space] to hurry them." : ""),
                 _turnPillRect.X, _turnPillRect.Y + _turnPillRect.Height + 6, pt ? Pal.Friend : Pal.Foe);
             return;
         }
@@ -1639,6 +1640,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         ("CAMERA", "C", "reset the camera (AUTO-CAM on the pause card follows the action on its own)"),
         ("CAMERA", "[ / ]", "orbit the board 15 degrees"),
         ("CAMERA", ", / .", "tilt the camera down / up"),
+        ("IN A MISSION", "Hold Space", "hurry the hostiles' turn (or hold the mouse button on FASTER)"),
         ("IN A MISSION", "T", "write a custom tag on the selected soldier (Enter confirms, Backspace edits, Esc cancels)"),
         ("IN A MISSION", "V", "show every verb while the onboarding is still staging the action bar"),
         ("IN A MISSION", "P", "restart the drill (TRAINING OP only)"),
