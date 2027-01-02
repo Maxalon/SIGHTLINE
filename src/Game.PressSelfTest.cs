@@ -247,6 +247,15 @@ public partial class Game
             Frame(at: a); Key(KeyboardKey.One); Key(KeyboardKey.One); Must(Left() == 2 && Hud.PickedCard.Width == 0, "a doctrine that has just come up takes a key"); Key(KeyboardKey.Three, 1); Must(Left() == 2 && Hud.PickedCard.Width == 0, "[3] takes one of two");
             Key(KeyboardKey.One); Must(Left() == 2 && Hud.PickedCard.Equals(Hud.BoonBtns[0].rect), "[1] does not pick the first doctrine"); Key(KeyboardKey.Two); Must(Left() == 2, "[2] after [1] takes one"); Key(KeyboardKey.Two); Must(Left() == 0 && g._run.HasBoon(two[1]) && !g._run.HasBoon(two[0]), "[2] twice does not take the second doctrine");
 
+            // ── the map in the barracks: the keys do what the clicks do, Enter goes where the question stands ──
+            {
+                g = new Game { NoPersist = true }; g.StartMission(1); g.BriefLines = null; g.DebugCampaignMap(); g._reportOpen = false; g._run.PendingSpecs.Clear(); g._run.PendingPerks.Clear(); g._run.BoonOffer.Clear(); g._shopDone = true; Hud.BoonBtns.Clear();
+                Hud.NodeBtns.Clear(); var ways = g._run.NextNodes(); foreach (var q in ways) Hud.NodeBtns.Add((q.Id, new Rectangle(500 + 60 * Hud.NodeBtns.Count, 600, 40, 40))); _asked = null; clock += 9;
+                Key(KeyboardKey.Enter, 5); bool one = ways.Count == 1; Must(ways.Count > 0 && g.Phase == Phase.Barracks && Asks("node" + ways[0].Id) == one, $"map: Enter with nothing chosen and {ways.Count} ways on");
+                _asked = null; Key(KeyboardKey.One); Must(g.Phase == Phase.Barracks && Asks("node" + ways[0].Id), "map: [1] does not choose the first"); for (int k = 0; k < 4; k++) { clock += 3; Frame(at: new Vector2(10, 10)); } Must(Asks("node" + ways[0].Id), "map: the place chosen by key is forgotten while its card is read"); int at = g._run.EventAt, pos = g._run.MapPos; Key(KeyboardKey.Enter);
+                Must(g._run.MapPos != pos || g._run.EventAt != at || g.Phase != Phase.Barracks, "map: Enter on the one that is chosen does nothing"); _asked = null; Hud.NodeBtns.Clear();
+            }
+
             // ── the barracks: training is bought without a question that the next screen asks again, and the whole debrief can be read once more ──
             Cfg.SetBoard(w0, h0, t0); g = new Game { NoPersist = true }; g.DebugDebrief("6:long"); g._run.PendingPerks.Clear(); g._run.PendingSpecs.Clear(); g._run.BoonOffer.Clear(); g._reportOpen = false;
             Hud.DebriefBtn = new Rectangle(200, 480, 200, 22); Frame(at: new Vector2(210, 490)); Must(!g.ReportOpen, "the debrief opens by itself"); Frame(at: new Vector2(210, 490), click: MouseButton.Left); Must(g.ReportOpen && g.Phase == Phase.Barracks, "a click on DEBRIEF does not show all of it");

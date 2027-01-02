@@ -263,6 +263,10 @@ public static class Program
         {
             var f = rally.Split(',').Select(int.Parse).ToArray(); Game.RallyAt = f[0]; if (f.Length > 1) Game.RallyFrom = f[1];
         }
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETSTAYS"), out int targetStays)) Game.TargetStays = targetStays;     // DECAPITATE: how far the target goes from its post. 0: it comes at the squad (src/Game.TargetPost.cs)
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETALONE") == "0") Game.TargetAlone = false;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_TARGETOFF"), out int tgtOff)) Mission.TargetOff = tgtOff;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_TARGETFAR") == "0") Mission.TargetFar = false;     // DECAPITATE: a squad may land in the middle of the board, a dozen tiles from the target (src/Mission.cs, EnvelopLegal)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLCOMES") == "0") Game.CallComes = false;     // whoever is called may dig in on the way
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CALLALL") == "1") Game.CallAll = true;          // whoever was awake at the call, or lost the squad after it, comes too
         if (Environment.GetEnvironmentVariable("SIGHTLINE_STANCEBACK") == "0") Game.StanceBack = false;   // a stance nobody used is spent
@@ -412,6 +416,7 @@ public static class Program
         // runs on two floors ahead of the others. SIGHTLINE_MARCHLEAVES=0: MARCH ON may walk the others into the way of the one who has a task in reach.
         // SIGHTLINE_MARCHATONCE=0: who stands in the way of the march is named only when nobody can take another step.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPART") == "0") Game.MarchPart = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHWAIT") == "0") Game.MarchWaitSays = false;
         // SIGHTLINE_MARCHHEAD=0: a march may end somebody's turn on the head of a stair or ladder the others have still to come up.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHHEAD") == "0") Game.MarchHead = false;
         // SIGHTLINE_MARCHFILE=0: in a passage one tile wide the whole squad gets on by two to four tiles a turn.
@@ -3248,6 +3253,7 @@ public static class Program
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
+            ("SIGHTLINE_TARGETPOSTTEST", Game.TargetPostSelfTest),
             ("SIGHTLINE_SABSHOCKTEST", Game.SabotageSelfTest),
             ("SIGHTLINE_WAYTOWERTEST", Game.WayTowerSelfTest),
             ("SIGHTLINE_CALLCOMESTEST", Game.CallComesSelfTest),

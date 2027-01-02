@@ -241,6 +241,14 @@ public static partial class Hud
         }
         if (d.Mended.Count > 0) Lines("Treated since: " + string.Join(", ", d.Mended), 13, Pal.TxtDim, 17);
 
+        // ── who is new: another gun for the next mission, and it stood in one of the rows at the bottom. Under the dead: they come first ──
+        var came = d.Men.Where(m => m.Joins != null).ToList();
+        if (came.Count > 0)
+        {
+            Rule(); string s = $"{string.Join(" AND ", came.Select(m => $"{m.U.Name}, {m.Joins},"))} {(came.Count == 1 ? "JOINS" : "JOIN")} THE SQUAD: {run.Squad.Count} SOLDIERS, {run.NextDeployCap} CAN GO";
+            int fs = FitSize(s, 16, 11, w - 80); Say(s, x + w / 2 - Cfg.Measure(s, fs, 1f).X / 2, y + 2, fs, Pal.VipGold); y += 24 * k;
+        }
+
         // ── what it brought ──
         if (d.Pay.Count > 0)
         {

@@ -9,6 +9,7 @@ public partial class Game
     /// Part of SIGHTLINE_LADDERTEST: the guard steps out and is no body more (red with WARDGUARD=0), the boss answers (red with WARDANSWER=0) and is no weaker than the mid-boss before it (red with FINALEHP=0).
     static string WardGuardTest(Action<string> fail)
     {
+        TraceTest(fail);
         int stepped = 0, backs = 0, frags = 0, strikes = 0, loads = 0, pending = 0, inFlight = 0; bool two = false;
         void Is(bool ok, string s) { if (!ok) fail(s); }
         Game Open(int seed, int heat) { var g = StageBoard(8000 + seed, Run.MaxMissions, Objective.Decapitate, heat); for (int i = 0; i < g.SabotageSites.Count; i++) g.SabotageBlown.Add(i); g.RelayCut(); g.WardFalls(); g._anims.Clear(); g.Phase = Phase.PlayerTurn; g.SquadConcealed = false; return g; }
@@ -95,5 +96,36 @@ public partial class Game
         finally { BoardCurve = curve; }
         if (stepped < 8 || !two || backs < 4 || frags == 0 || strikes < 3 || pending == 0 || inFlight == 0) fail($"vacuous: {stepped} guards, {backs} answers, {frags} frags, {strikes} strikes, loaded {pending} with a guard waiting and {inFlight} with a strike in flight");
         return $"{stepped} guards out, {backs} answers with {frags} frags, {strikes} relays shelled, {loads} loads";
+    }
+
+    /// The lift's clock runs and the target is out of sight: the mark lies where the squad saw it last, and nowhere while nobody has seen it (red without `LostTarget`).
+    static void TraceTest(Action<string> fail)
+    {
+        bool scan = Vision.Enabled; int told = 0, blind = 0;
+        try
+        {
+            for (int seed = 0; seed < 6; seed++)
+            {
+                Vision.Enabled = true; var g = StageBoard(8100 + seed, Run.MaxMissions, Objective.Decapitate, 8); var b = g.Hvt; g.Phase = Phase.PlayerTurn; g.BriefLines = null; View3D.Observe(g);
+                View3D.Beacon? Mark() { foreach (var q in View3D.Beacons(g)) if (q.Label == "TARGET") return q; return null; }
+                void Look() { Vision.Stamp++; View3D.Observe(g); View3D.TrackSightings(g.Enemies); }
+                if (Vision.Shows(b)) continue;
+                for (int i = 0; i < g.SabotageSites.Count; i++) g.SabotageBlown.Add(i); g.RelayCut(); g.WardFalls(); g._anims.Clear(); Look();
+                if (!g.LiftOn || Mark() != null || !g.ZoneRule.Contains("Nobody knows where it is") || g.BannerSub?.Contains("Nobody has it in sight") != true) { fail($"trace {seed}: nobody has seen it, the mark is at {Mark()?.X},{Mark()?.Y}, the rule says \"{g.ZoneRule}\", the banner \"{g.BannerSub}\""); continue; }
+                blind++;
+                // one of the squad sees it from some way off and goes back; then it walks on, unseen
+                var p = g.Players.First(q => q.Alive && !q.IsVip); var home = (p.X, p.Y);
+                var spots = Enumerable.Range(0, g.Grid.W * g.Grid.H).Select(i => (x: i % g.Grid.W, y: i / g.Grid.W)).Where(t => g.Grid.IsFloor(t.x, t.y) && g.UnitAt(t.x, t.y) == null).ToList();
+                var near = spots.Where(t => Util.TileDist(t.x, t.y, b.X, b.Y) is > 3 and < 7 && g.Grid.CanSee(t.x, t.y, b.X, b.Y)).FirstOrDefault((-1, -1)); if (near.Item1 < 0) continue;
+                (p.X, p.Y) = near; p.SyncPos(); Look(); if (!Vision.Shows(b)) continue; if (Mark() is not { } live || (live.X, live.Y) != (b.X, b.Y)) fail($"trace {seed}: in sight and not marked");
+                var was = (b.X, b.Y); (p.X, p.Y) = home; p.SyncPos(); var on = spots.Where(t => g.Players.All(q => !g.Grid.CanSee(q.X, q.Y, t.x, t.y)) && Util.TileDist(t.x, t.y, was.X, was.Y) > 4).FirstOrDefault((-1, -1)); if (on.Item1 < 0) continue;
+                (b.X, b.Y) = on; b.SyncPos(); Look(); Look(); if (Vision.Shows(b) || Vision.At(was.X, was.Y) == Vision.Visible) continue; told++;
+                if (Mark() is not { } mark || (mark.X, mark.Y) != was || !mark.Note.StartsWith("LAST SEEN HERE")) fail($"trace {seed}: seen at {was}, now at {on}, and the mark is at {Mark()?.X},{Mark()?.Y} \"{Mark()?.Note}\"");
+                if (!g.ZoneRule.Contains("where you saw it last")) fail($"trace {seed}: the rule says \"{g.ZoneRule}\"");
+                g._lift = CallFrom; g.HearCall(); if (Mark() is not { } call || (call.X, call.Y) != on) fail($"trace {seed}: with {CallFrom} rounds left its place is not given away");
+            }
+            if (told < 2 || blind < 3) fail($"trace: vacuous, {told} seen and lost, {blind} never seen");
+        }
+        finally { Vision.Enabled = scan; }
     }
 }

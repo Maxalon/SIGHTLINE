@@ -823,6 +823,7 @@ public partial class Game
                                  finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
         if (SabRule) BriefLines[^1] = ChargesBrief;
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
+        if (TargetPosted) BriefLines[^1] += " " + TargetStaysSays;
         if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
@@ -2193,7 +2194,7 @@ public partial class Game
         if (Objective == Objective.Steal) SeatLoot();   // B4: the loot sits mid-board, reachable
         else { Carrier = null; LootAboard = false; }
         if (Objective == Objective.Decapitate) DesignateHvt();
-        TakeJobs();
+        TakeJobs(); PostTarget();
         SetHold();
         // CROSSFIRE (Wave 2): expose the full live roster to Combat.ComputeOdds so it can see an
         // attacker's squadmates (the converging-fire bonus) without threading the list through every
@@ -5131,7 +5132,7 @@ public partial class Game
     /// reached, or, where it takes more than one to step aside, the first one met. Null: nobody is in the way, or it is too far in any case.
     public Unit InTheWay(int x, int y)
     {
-        if (Selected is not { CanAct: true } s || MoveCost == null || MoveCost[x, y] >= 0 || KnownOccupied(x, y, s)) return null;
+        if (Selected is not { CanAct: true } s || MoveCost == null || MoveCost[x, y] >= 0 && !(MoveCost[x, y] > s.MoveBudget && s.ActionsLeft < 2 && !s.Slipstreaming) || KnownOccupied(x, y, s)) return null;      // round them it may be too far for the one action that is left
         var key = (s, s.X, s.Y, s.ActionsLeft, x, y, Players.Aggregate(17, (h, p) => h * 31 + p.X * 64 + p.Y + (p.Alive ? 7 : 0)));
         if (key == _wayKey) return _wayWho;
         _wayKey = key; _wayWho = null; BlocksLadder = false;
@@ -5568,7 +5569,7 @@ public partial class Game
             return;
         }
         // the caged captive takes no orders, and picking them put the picture back on the floor of whoever is in hand
-        if (hovered != null && hovered == Vip && CaptiveLocked && !SquadPicked) { if (Atlas.Tall) { View3D.LookAt(Atlas.Floor(hx)); View3D.KeepFloor(this); } Refuse(CageWord); return; }
+        if (hovered != null && hovered == Vip && CaptiveLocked && !SquadPicked) { View3D.LookAt(Atlas.Floor(hx)); View3D.KeepFloor(this); Refuse(CageWord); return; }
         // nobody spent can be in hand: asking for them handed the turn to somebody else, and in a tower took the picture to that one's floor
         if (hovered is { Team: Team.Player, Alive: true, Downed: false, CanAct: false } && !SquadPicked && !CanSetDown(hovered) && Players.Any(p => p.CanAct)) { Refuse("NO ACTIONS LEFT"); (Hud.SpentCard, Hud.SpentCardUntil) = (hovered, Inp.GetTime() + 1.5); return; }
         if (hovered != null && hovered.Team == Team.Player && !SquadPicked) { SelectUnit(hovered); return; }      // the squad is sent to the tile, whoever stands there
@@ -5601,8 +5602,9 @@ public partial class Game
         if (Vision.At(x, y) == Vision.Unseen && MoveCost[x, y] <= 0) return "NOT SCANNED YET" + NoMarchNow;      // whatever is there, the answer is the same
         if (!Grid.IsFloor(x, y)) return "NOBODY CAN STAND THERE";
         int c = MoveCost[x, y];
-        if (c > 0) return c > u.MoveBudget && u.ActionsLeft < 2 && !u.Slipstreaming ? "TOO FAR FOR ONE ACTION" : null;
+        if (c > 0 && (c <= u.MoveBudget || u.ActionsLeft > 1 || u.Slipstreaming)) return null;
         if (InTheWay(x, y) is { } mate) return $"{mate.Name} {(BlocksLadder ? "BLOCKS THE LADDER" : "IS IN THE WAY")}";
+        if (c > 0) return "TOO FAR FOR ONE ACTION";
         var far = Grid.CostMap(u.X, u.Y, (tx, ty) => KnownOccupied(tx, ty, u), out _, 99999, CanTraverse(u));
         return far[x, y] < 0 ? "NO DOOR OR CLIMB LEADS THERE" : TooFar(x, y) + NoMarchNow;
     }
@@ -8195,7 +8197,7 @@ public partial class Game
         // sloppy-play floor (3.5 was too forgiving at 75%, full-aggression too punishing at 50%).
         if (curExp < 2.0f) return;
 
-        bool home = OnItsRoof(e);
+        bool home = OnItsRoof(e), kept = e.Routed <= 0 && KeepsPost(e);
         Func<int, int, bool> blocked = (x, y) => IsOccupiedByOther(x, y, e) || home && OffRoof(x) || AtLedge(x, y);
         var cost = Grid.CostMap(e.X, e.Y, blocked, out var cameFrom, e.MoveBudget * 2);
 
@@ -8204,7 +8206,7 @@ public partial class Game
             for (int y = 0; y < Grid.H; y++)
             {
                 int c = cost[x, y];
-                if (c <= 0 || c > e.MoveBudget) continue;   // single-action steps only
+                if (c <= 0 || c > e.MoveBudget || kept && !InPost(e, x, y)) continue;   // single-action steps only; the target of a DECAPITATE ducks where it stands guard
                 float score = (curExp - ExposureAt(x, y)) * 6f;   // duck: reduce exposure
                 if (score > bestScore) { bestScore = score; best = (x, y); found = true; }
             }
@@ -8762,8 +8764,12 @@ public partial class Game
     void HandleNodeClick()
     {
         var m = Hud.RawMouse();
-        // the question stands for as long as the pointer rests on what it asks about
-        foreach (var (id, rect) in Hud.NodeBtns) if (Asks("node" + id) && Raylib.CheckCollisionPointRec(m, rect)) _askedAt = Inp.GetTime();
+        // the place chosen stays chosen, whether by click or by key: its card is there to be read, and nothing is lost by a late Enter
+        foreach (var (id, _) in Hud.NodeBtns) if (Asks("node" + id)) _askedAt = Inp.GetTime();
+        // the keys of the other cards: [1] to [3] choose from the top, Enter goes where the question is. With nothing chosen Enter does nothing, or with one way on it asks about that
+        var next = _run.NextNodes(); int slot = Inp.IsKeyPressed(KeyboardKey.One) ? 0 : Inp.IsKeyPressed(KeyboardKey.Two) ? 1 : Inp.IsKeyPressed(KeyboardKey.Three) ? 2 : -1;
+        if (slot < 0 && Inp.IsKeyPressed(KeyboardKey.Enter) && Hud.NodeBtns.Count > 0 && (slot = next.FindIndex(n => Asks("node" + n.Id))) < 0 && next.Count == 1) slot = 0;
+        if (slot >= 0 && slot < next.Count && Hud.NodeBtns.Count > 0) { if (Sure("node" + next[slot].Id)) ChooseNode(next[slot].Id); return; }
         if (!Inp.IsMouseButtonPressed(MouseButton.Left)) return;
         foreach (var (id, rect) in Hud.NodeBtns)
             if (Raylib.CheckCollisionPointRec(m, rect)) { if (Sure("node" + id)) ChooseNode(id); return; }

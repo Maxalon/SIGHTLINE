@@ -95,8 +95,8 @@ public static class Specialist
     {
         int l0 = LevelAt(Best(was).Count), l1 = LevelAt(Best(now).Count);
         if (l1 > l0) return $"{Name(t)} {Need[l1 - 1]}/{Need[l1 - 1]}: {Title[l1]}";      // a piece of their own brings a waiting doctrine with it, so it can add two
-        if (l0 >= Need.Length) return $"{Name(t)}, no gain past {Title[l0]}";
-        return $"{Name(t)} {n}/{Need[l0]}" + (l0 > 0 && Best(now, ~t) is var (other, most) && n <= most ? $", no gain on {Name(other)}" : "");
+        if (l0 >= Need.Length) return $"{Name(t)}: already at the top";
+        return $"{Name(t)} {n}/{Need[l0]}" + (l0 > 0 && Best(now, ~t) is var (other, most) && n <= most ? $", {Name(other)} leads" : "");
     }
 
     /// The line on an upgrade card: where it takes the soldier it is for.
@@ -109,13 +109,15 @@ public static class Specialist
         var (t, n) = Best(after, Tags.Of(id));
         if (t == Tag.None) return null;
         int i = System.Numerics.BitOperations.TrailingZeroCount((int)t) * 4; string say = Step(before, after, t, n);
-        bool two = n - (int)(before >> i & 15) > 1 && !say.Contains(", no ");      // the count jumps because a doctrine that waited for a piece of their own now counts
+        bool two = n - (int)(before >> i & 15) > 1 && !Idle(say);      // the count jumps because a doctrine that waited for a piece of their own now counts
         return two ? say + " (+1 doctrine)" : say;
     }
 
     static string Lines(Tag among) => string.Join(", ", Enumerable.Range(0, Tags.Count).Select(i => (Tag)(1 << i)).Where(t => (among & t) != 0).Select(Name));
     /// The count of pieces and nothing else: what the doctrine itself does, it does all the same (`Helps`).
-    public const string NoStep = "NO SPECIALIST STEP: ";
+    public const string NoStep = "NOBODY CLOSER TO SPECIALIST: ";
+    /// It adds to the count and changes nothing else.
+    static bool Idle(string say) => say.EndsWith(" leads") || say.EndsWith(": already at the top");
     /// Whom a doctrine helps from the next mission on, whatever its line is worth to them. Null: the card says so already.
     public static string Helps(Run run, UpId id)
     {
@@ -140,13 +142,13 @@ public static class Specialist
             if (u.IsVip || !u.Alive) continue;
             ulong was = Count(u, run.Doctrines), now = Count(u, with); Tag more = Tag.None;
             for (int i = 0; i < Tags.Count; i++) if (((int)Tags.Of(id) & (1 << i)) != 0) { int n = (int)(now >> (4 * i) & 15); if (n > (int)(was >> (4 * i) & 15)) more |= (Tag)(1 << i); else if (n > 0) full |= (Tag)(1 << i); }
-            if (more != Tag.None && Best(now, more) is var b && Step(was, now, b.Line, b.Count) is var say) gains.Add((u, b.Count, Rises(say), !say.Contains(", no "), say));
+            if (more != Tag.None && Best(now, more) is var b && Step(was, now, b.Line, b.Count) is var say) gains.Add((u, b.Count, Rises(say), !Idle(say), say));
         }
         if (gains.Count == 0 && full != Tag.None) return $"{NoStep}they need more {Lines(full)} pieces of their own";
         if (gains.Count == 0) return $"{NoStep}nobody has a {Lines(Tags.Of(id)).Replace(", ", " or ")} piece";
         var top = gains.OrderByDescending(g => g.Up).ThenByDescending(g => g.Pays).ThenByDescending(g => g.N).First();
-        int same = gains.Count(g => g.Up == top.Up && g.Pays == top.Pays) - 1;       // "and 2 more" is said of those for whom it does the same
-        return $"{top.U.Name} {top.Say}" + (same > 0 ? $", and {same} more" : "");
+        var same = gains.Where(g => top.Pays && g.U != top.U && g.Up == top.Up && g.Pays == top.Pays).Select(g => g.U.Name).ToList();       // said of those for whom it does the same: by name when it is one. A line that gains nobody anything is said of one only
+        return $"{top.U.Name} {top.Say}" + (same.Count == 0 ? "" : same.Count == 1 ? $", {same[0]} too" : $", {same.Count} others too");
     }
 
     /// What everybody is, before a pick; the same again after it says who has just become something.

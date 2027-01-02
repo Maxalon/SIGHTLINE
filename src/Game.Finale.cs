@@ -85,11 +85,14 @@ public partial class Game
         LiftTurn(); ReserveTurn();
         if (!RelayStage || !_failing) return;
         _failing = false; _wardFell = Math.Max(1, _turnCount); StartLift();
+        // before the banner: a group that hears the contact put its own over it, and nobody read that the lift is coming
+        if (Hvt is { Alive: true })
+        {
+            Fx.Burst(Hvt.Pos, Pal.Suspect, 30, 260f, 0.7f, 4.5f, true);
+            ActivatePod(Hvt.PodId);
+            if (Players.Where(p => p.Alive && !p.Downed).OrderBy(p => Util.TileDist(p.X, p.Y, Hvt.X, Hvt.Y)).FirstOrDefault() is { } by) Learn(Hvt.PodId, by, by.X, by.Y);
+        }
         ShowBanner($"THE WARD IS DOWN - KILL THE {Run.FinaleBossName(Combat.MissionFaction).ToUpperInvariant()}", true, Audio.CueFor(Audio.GameEvent.Contact));
-        BannerSub = LiftOn ? $"its lift is here in {LiftLeft} rounds, and it {(RoofFight ? "holds the roof" : "is coming out")}" : "it knows where you are, and it is coming out";
-        if (Hvt == null || !Hvt.Alive) return;
-        Fx.Burst(Hvt.Pos, Pal.Suspect, 30, 260f, 0.7f, 4.5f, true);
-        ActivatePod(Hvt.PodId);
-        if (Players.Where(p => p.Alive && !p.Downed).OrderBy(p => Util.TileDist(p.X, p.Y, Hvt.X, Hvt.Y)).FirstOrDefault() is { } by) Learn(Hvt.PodId, by, by.X, by.Y);
+        BannerSub = LiftOn ? $"its lift is here in {LiftLeft} rounds, and it {(RoofFight ? "holds the roof" : "is coming out")}{(LostTarget != null ? ". Marked where you saw it last" : Hvt is not { Alive: true } || Vision.Shows(Hvt) ? "" : ". Nobody has it in sight")}" : "it knows where you are, and it is coming out";
     }
 }

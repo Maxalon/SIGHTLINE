@@ -32,7 +32,7 @@ public partial class Game
         HoldLive ? $"Keep a soldier in the zone. A round with no hostile in it counts; {HoldNeed} win. A round with only hostiles in it costs ground; {GroundMax} lose. " + WaveRule
         : RelayStage ? "Cut both relays with the CUT action. The target cannot be hurt until the round after the second one" + (RoofFight && RoofWardFires ? ", and it shoots at whoever comes up to the roof before that." : ".")
         : LiftOn ? RelayLit ? $"Cut the {RelayName(LitRelay)}. Until then nothing hurts the target, and each round takes {LiftBurn} off its lift." 
-            : $"Kill it before its lift is here: {Rounds(LiftLeft)}, this one included." + (NextRelay >= 0 ? $" At {NextMark} HP the {RelayName(NextRelay)} burns and its ward is back until you cut it: post somebody there.{NextAnswer}" : "") + LastTry
+            : $"Kill it before its lift is here: {Rounds(LiftLeft)}, this one included." + TargetWhere + (NextRelay >= 0 ? $" At {NextMark} HP the {RelayName(NextRelay)} burns and its ward is back until you cut it: post somebody there.{NextAnswer}" : "") + LastTry
         : StagedFinale && WardBack > 0 ? "Kill it." + WardBackLine
         : Objective == Objective.Defend ? $"Hold out for {DefendTurns} turns. Their turn after turn {DefendTurns} counts too: somebody has to live through it. " + WaveRule
         : TaskRule ?? HuntRule;
@@ -58,7 +58,7 @@ public partial class Game
 
     /// DECAPITATE before anybody has seen the target: nothing is marked yet, it has to be found. In a tower the briefing names its floor.
     string HuntRule => !HasHvt || Hvt is not { Alive: true } || Vision.Shows(Hvt) ? null
-        : $"Find the target{HuntFloor}, then kill it. It is marked once a soldier sees it. Its bodyguards shield it: kill them first.";
+        : $"Find the target{HuntFloor}, then kill it. It is marked once a soldier sees it. Its bodyguards shield it: kill them first.{(TargetPosted ? " " + TargetStaysSays : "")}";
     string HuntFloor => !Atlas.Tall ? "" : Grid.FloorAt(Hvt.X) is var f && f == 0 ? " on the ground floor" : f == Atlas.Top ? " on the roof" : $" on floor {f}";
     /// The same for the top bar.
     public string HuntHud => "FIND THE TARGET" + (Atlas.Tall ? ": " + View3D.FloorName(Grid.FloorAt(Hvt.X)) : "");
