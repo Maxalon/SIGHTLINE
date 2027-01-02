@@ -32,7 +32,7 @@ public static partial class View3D
             // how high the ground is where nobody has looked is not for a blast to tell
             var at = new Vector3(wx, Vision.At(sx, sz) == Vision.Unseen ? 0f : StandY(g.Grid, wx, wz, floor), wz);
             float age = 1f - Util.Clamp(b.Life / b.MaxLife, 0f, 1f);
-            if (b.Fall) Falling(at, b, age); else Blast(g.Grid, at, b, age);
+            if (b.Rubble) Breaking(at, b, age); else if (b.Fall) Falling(at, b, age); else Blast(g.Grid, at, b, age);
         }
         Rlgl.DrawRenderBatchActive(); Rlgl.EnableDepthMask();
     }
@@ -40,7 +40,7 @@ public static partial class View3D
     /// Light adds up; the lines do not, or their colour would be lost to white.
     static void Glow(Vector3 at, float r, Color c, float a)
     {
-        if (a <= 0f) return;
+        a *= Display.Calm(0.3f); if (a <= 0f) return;
         Raylib.BeginBlendMode(BlendMode.Additive); Disc(Facing(at), 0, r, Fade(c, a), 0f); Raylib.EndBlendMode();
     }
 
@@ -91,6 +91,26 @@ public static partial class View3D
             Vector3 S(float s) => at + dir * s + new Vector3(0, MathF.Max(0.02f, 0.15f + (2.6f + 3.2f * q) * s - 7.5f * s * s), 0);
             Wire.Stroke(S(MathF.Max(0f, t - 0.045f)), S(t), 2.6f + 1.4f * w, Fade(i % 3 == 0 ? hot : b.Color, MathF.Min(1f, (1f - age) * 1.8f)));
         }
+    }
+
+    /// What stood there, in pieces: the edges of the block are thrown outwards, turn over, come down and lie for a moment.
+    static void Breaking(Vector3 at, FxVolume b, float age)
+    {
+        float t = age * b.MaxLife, tall = b.Low ? 0.42f : 0.95f, fade = MathF.Min(1f, (1f - age) * 2.6f); var hot = Pal.Mix(b.Color, Color.White, 0.5f);
+        for (int i = 0; i < 16; i++)
+        {
+            float q = Hu((int)at.X, (int)at.Z, 130 + i), w = Hu((int)at.X, (int)at.Z, 160 + i), turn = (i + 0.6f * q) * MathF.Tau / 16f, h0 = tall * (0.15f + 0.85f * w);
+            var dir = new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)); float up = 0.9f + 1.9f * q, g2 = 5.5f;
+            float land = (up + MathF.Sqrt(up * up + 4f * g2 * h0)) / (2f * g2), s = MathF.Min(t, land);                     // once down it stays where it is
+            var c = at + dir * (0.34f + (0.7f + 1.1f * w) * s) + new Vector3(0, MathF.Max(0.04f, h0 + up * s - g2 * s * s), 0);
+            float spin = (3f + 9f * q) * s + q * 6f, len = 0.10f + 0.13f * w, lie = t >= land ? 0f : 1f;
+            var along = new Vector3(MathF.Cos(spin) * -dir.Z, MathF.Sin(spin) * lie, MathF.Cos(spin) * dir.X); var across = dir * (len * 0.55f);
+            var ink = Fade(t < 0.12f ? hot : b.Color, fade);
+            Vector3 p0 = c - along * len, p1 = c + along * len, p2 = c + across + new Vector3(0, 0.05f * lie, 0);
+            Wire.Stroke(p0, p1, 2.6f, ink); Wire.Stroke(p1, p2, 2f, ink); Wire.Stroke(p2, p0, 2f, ink);
+        }
+        float front = 0.45f + 0.75f * Util.EaseOutQuad(MathF.Min(1f, age * 2.2f)), px = Wire.PerPx, ring = Util.Clamp(1f - age * 2.2f, 0f, 1f);
+        if (ring > 0f) Band(Flat(at, 0.05f), 0, front - 2f * px, front, px, Fade(b.Color, 0.7f * ring));
     }
 
     /// Whoever fell, in the outline of their side: squares for the hostiles, rings for the squad.

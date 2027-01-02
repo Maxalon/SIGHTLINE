@@ -31,11 +31,12 @@ public enum Told { New, Said, Dropped }
 /// An event with a volume: a blast of `R` tiles, or somebody who falls. View3D.Impact draws it.
 public class FxVolume
 {
-    public Vector2 Pos; public float Life, MaxLife, R; public Color Color; public bool Fall, Hostile;
+    public Vector2 Pos; public float Life, MaxLife, R; public Color Color; public bool Fall, Hostile, Rubble, Low;
 }
 
 /// What a soldier does with their hands, shown on their marker and nowhere else (View3D.Plate): it holds nobody up. `N`: the rounds of the magazine.
-public enum Hands { Load, DigIn, Watch }
+/// Drop: a soldier goes down. Arrive: a hostile comes onto the board. Throw: the arm goes back. Mend: a wound is closed.
+public enum Hands { Load, DigIn, Watch, Drop, Arrive, Throw, Mend }
 public class Gesture { public Unit Who; public Hands What; public int N; public float Life, MaxLife; public float Age => 1f - Util.Clamp(Life / MaxLife, 0f, 1f); }
 
 /// A transient additive "light": a soft radial glow disc that flares bright then decays
@@ -114,7 +115,7 @@ public class Fx
     public List<FxLight> Lights = new();
     public List<FxVolume> Volumes = new();
     public List<Gesture> Gestures = new();
-    public void Show(Unit who, Hands what) { Gestures.RemoveAll(q => q.Who == who); float life = what == Hands.Load ? 0.45f : 0.38f; Gestures.Add(new Gesture { Who = who, What = what, N = Math.Clamp(who.Weapon?.Clip ?? 0, 1, 10), Life = life, MaxLife = life }); }
+    public void Show(Unit who, Hands what) { Gestures.RemoveAll(q => q.Who == who); float life = what switch { Hands.Load => 0.45f, Hands.DigIn => 0.55f, Hands.Drop => 0.6f, Hands.Arrive => 0.8f, Hands.Throw => 0.24f, Hands.Mend => 0.7f, _ => 0.38f }; Gestures.Add(new Gesture { Who = who, What = what, N = Math.Clamp(who.Weapon?.Clip ?? 0, 1, 10), Life = life, MaxLife = life }); }
 
     public float Shake;
     public bool ShakeOn = true;     // settings toggle
@@ -140,7 +141,15 @@ public class Fx
     public void AtPlace(Action emit) { PlaceFx++; try { emit(); } finally { PlaceFx--; } }
     bool Fogged(Vector2 at, bool text = false) => PlaceFx == 0 && Hidden != null && Hidden(at, text);
 
-    public void AddShake(float amt) { if (ShakeOn) { Shake = MathF.Min(18f, Shake + amt); ShakeApplied++; } }
+    public void AddShake(float amt)
+    {
+        if (!ShakeOn) return;
+        ShakeApplied++;
+        // jolts that follow each other faster than the eye forgives do not pile up: every bright edge of the board would flicker with them (Game.Flash.cs)
+        if (_clock > _joltAt) { _joltMost = _clock - _joltAt < Game.FlashGap ? MathF.Max(Shake, 6f) : 18f; _joltAt = _clock; }
+        Shake = MathF.Min(_joltMost, Shake + amt);
+    }
+    float _joltAt = -9f, _joltMost = 18f;
 
     /// The freeze of a blow holds what moves, not what is said and not the shake: the number has grown to its size while the picture stands, and the jolt
     /// comes with the blow and not after it. No word gets older in it than its entrance.
@@ -197,11 +206,12 @@ public class Fx
 
     void Jolt(float dt)
     {
+        _clock += dt;
         if (Shake > 0.01f)
         {
             Shake *= MathF.Pow(0.001f, dt); // fast decay
             float a = Util.FxRandF() * MathF.PI * 2f;
-            _shakeOff = new Vector2(MathF.Cos(a), MathF.Sin(a)) * Shake;
+            _shakeOff = new Vector2(MathF.Cos(a), MathF.Sin(a)) * Shake * Display.Calm(0.3f);
             if (Shake < 0.4f) { Shake = 0; _shakeOff = Vector2.Zero; }
         }
         else _shakeOff = Vector2.Zero;
@@ -235,6 +245,8 @@ public class Fx
     /// A blast at a place. `tiles` is the radius the rules use.
     public void Blast(Vector2 at, Color col, float tiles, float life = 0.62f) => Volumes.Add(new FxVolume { Pos = at, Color = col, R = tiles, Life = life, MaxLife = life });
     /// Somebody fell here. Not for a hostile out of sight.
+    /// A block breaks: its own outline comes apart, in the ink it was drawn in. `low`: it was no higher than a knee.
+    public void Rubble(Vector2 at, bool low) { if (!Fogged(at)) Volumes.Add(new FxVolume { Pos = at, Color = Pal.RGBA(120, 235, 225), Rubble = true, Low = low, Life = 0.85f, MaxLife = 0.85f }); }
     public void Fall(Vector2 at, Color col, bool hostile, float life = 0.75f)
     {
         if (!Fogged(at)) Volumes.Add(new FxVolume { Pos = at, Color = col, Fall = true, Hostile = hostile, Life = life, MaxLife = life });
@@ -379,13 +391,23 @@ public class Fx
     /// (~0.5) so it lights the moment without blinding. Kill/crit pass a bigger radius + peak.
     public void Flash(Vector2 pos, Color col, float radius, float life = 0.12f, float peak = 0.5f)
     {
-        if (Fogged(pos)) return;
+        if (Fogged(pos) || Again(pos, radius)) return;
         Lights.Add(new FxLight
         {
             Pos = pos, Life = life, MaxLife = life,
             Radius = radius, Color = col, Peak = peak,
         });
     }
+
+    /// Big light on one place comes at most three times a second: rounds that follow each other faster strike into the light of the first.
+    bool Again(Vector2 at, float r)
+    {
+        if (r < 14f) return false;
+        _lit.RemoveAll(q => _clock - q.at > Game.FlashGap);
+        foreach (var (p, t) in _lit) if (_clock > t && Vector2.DistanceSquared(p, at) < Cfg.Tile * Cfg.Tile) return true;
+        _lit.Add((at, _clock)); return false;
+    }
+    readonly List<(Vector2 p, float at)> _lit = new(); float _clock;
 
     /// A "tracer wake": a few dim, fast-fading glow dots dropped along a beam line so the
     /// round leaves a brief vapour trail rather than a clean instant beam. Deterministic
@@ -528,14 +550,14 @@ public class Fx
         // quickly then fading — alpha eases UP over the first ~25% then decays, so they "pop".
         if (Lights.Count > 0)
         {
-            Raylib.BeginBlendMode(BlendMode.Additive);
+            Raylib.BeginBlendMode(BlendMode.Additive); float calm = Display.Calm(0.3f);
             foreach (var l in Lights)
             {
                 var at = l.Pos + View3D.Lift(l.Pos);
                 float k = Util.Clamp(l.Life / l.MaxLife, 0f, 1f);   // 1 birth -> 0 death
                 float age = 1f - k;
                 float env = age < 0.25f ? age / 0.25f : k / 0.75f;  // ramp in fast, fade out
-                float a = l.Peak * Util.Clamp(env, 0f, 1f);
+                float a = l.Peak * Util.Clamp(env, 0f, 1f) * calm;
                 if (a <= 0.01f) continue;
                 Soft(at, l.Radius * 1.8f, Raylib.Fade(l.Color, a * 0.70f));
                 Soft(at, l.Radius * 0.6f, Raylib.Fade(Pal.RGBA(255, 252, 245), a * 0.7f));
@@ -553,8 +575,8 @@ public class Fx
             if (r.Thick <= 0f)
             {
                 // impact flash: soft halo + hot white-ish core, both shrinking & fading
-                Soft(at, rad * 1.5f, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.65f));
-                Soft(at, rad * 0.6f, Raylib.Fade(Pal.RGBA(255, 252, 245), k * r.CoreAlpha * 0.8f));
+                Soft(at, rad * 1.5f, Raylib.Fade(r.Color, k * r.CoreAlpha * 0.65f * Display.Calm(0.45f)));
+                Soft(at, rad * 0.6f, Raylib.Fade(Pal.RGBA(255, 252, 245), k * r.CoreAlpha * 0.8f * Display.Calm(0.25f)));
             }
             else
             {

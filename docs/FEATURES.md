@@ -1482,7 +1482,7 @@ Two runs at heat 0 were lost by hand, as a careless beginner loses them (`src/Ga
 - **Every gun has its own line**: rifle one bolt, shotgun a fan, sniper a needle that hangs in the air, LMG and SMG a burst of four and of two after the
   first round. A miss goes past whoever it was meant for, who leans out of its way, and ends behind them or at the wall there.
 - **The number of a blow** grows to its size while the picture is frozen on it, and the shake starts with the blow.
-- **Hands at work**: a reload clicks its rounds in round the marker, digging in closes four corners on it, a watch sends out a ring. None of it holds up an order.
+- **Hands at work**: a reload clicks its rounds in round the marker, digging in closes a shell on it, a watch sends out a ring. None of it holds up an order.
 - **A frag in the air** shows where it comes down: a ring of its true reach, and one that closes on the place as it falls.
 - `SIGHTLINE_FEEL97=0`: orders meanwhile are lost, unseen hostiles take their time, SPACE hurries nothing and the number of a hit waits out the freeze. `SIGHTLINE_AHEADTEST` covers the first three;
   `SIGHTLINE_FEELPROBE` measures where the time of a hostiles' turn goes (an instrument, no verdict).
@@ -1498,3 +1498,17 @@ Two runs at heat 0 were lost by hand, as a careless beginner loses them (`src/Ga
   an empty gun names the wall or the range too; a march does not stop for the terminal once this turn's hack is done, and says whether it stops short of a hostile or of the mark of one.
 - **Last ones and circle:** the briefing of a DECAPITATE says that the others come and not the target; the banner says that few are left; the circle's end stands in the log, and so does
   why hostiles move in the squad's turn (startled, they run for cover).
+
+## Flashes, a shorter turn for the hostiles, and moments that were missing (wave 99)
+- **Nothing flashes more than three times a second over a large area** at any ANIM SPEED (`src/Game.Flash.cs`): a glow, a red picture or a light on one place that
+  comes too soon after the last holds what is there, and blow on blow does not pile up shake.
+- **REDUCE FLASH** (settings card, off at first, kept in `display.json`): glow, muzzle and blast light, white markers, shake and zoom are taken down to a
+  third or less, the colour fringe is gone and the grain stands still, the board's pulses run at half their pace, and a death reddens the rim of the picture and not all of it. Lines, numbers, rings and words stay as they are.
+- **The hostiles' turn** (`src/Game.FoePace.cs`): a plan stays up while its owner walks, so the first three blows have their full time and later ones about
+  two thirds; one that only walks gets a glance. Who shoots whom is marked for a third of a second at least before the round flies. Order and dice are the same. `SIGHTLINE_FEEL99=0` has the pauses of before.
+- **A soldier who goes down** tips over, loses the team's colour and sinks to the ring; the DOWN plate comes when they lie there.
+- **A hostile that arrives** comes down a beam with its shape closing on it, if it is in sight. **Cover that breaks** flies apart in its own outline and lies for a moment.
+- **A mend** flows from the medic to the patient; a ring closes there and crosses rise. Only if both are in sight does a line join them.
+- **A throw** has a wind-up within the time it always took; a hostile's frag and its ring are red. One thrown out of the dark comes down from above and does not show from where.
+- **Whoever fires from a watch** is ringed before the round. **Digging in** is a six-sided shell, over the neighbours. A step up a slope and a landing have sounds of their own.
+- `SIGHTLINE_FOEPACETEST`. For pictures: `SIGHTLINE_REDUCEFLASH=1`, `SIGHTLINE_SHAKE=0`, and stages `dobusy dofury dodead dosmoke doflash doselect doscan dofall dowave doturn dowatch dofoefrag dodarkfrag` after `place,foes`.

@@ -36,6 +36,7 @@ public partial class Game
     ///   noroom     a bonus perk nobody but two can take                  told   the barracks after an event
     ///   frag kill hit      from frame 720 (film it with SIGHTLINE_SHOTSEQ): one at the nearest hostile in sight, or a shot that drops or wounds it
     ///   dowalk domiss docrit dowatched doreload dohunker doheal dodown dofoes dobreak doshotgun dosniper dolmg dosmg   after foes, from frame 720: that one thing (film it)
+    ///   dobusy dofury dodead dosmoke doflash doselect doscan dofall dowave   the same: two blasts and six shots four times over with 12 in sight; twelve quick crits; three soldiers die one after the other; ...
     ///   hidefrag   from frame 720: a frag from hiding at a sleeping pod    waits   after follow: the captive told to stay    pass passto   a RESCUE: WHOLE SQUAD pointed past the cage, or at it
     ///   clump      after foes: one of them has a frag, the pointer on a tile beside two of the squad    cook   a frag aimed at one beside a barrel
     ///   lastone    after foes: the last hostile is nearly down and somebody is at half HP    turn<n>   that turn of the mission    nobanner   no banner, no briefing    ghost   that bonus
@@ -256,6 +257,37 @@ public partial class Game
                     Fx.Particles.Clear(); Fx.Texts.Clear(); Scorches.Clear(); HitStop = 0f; DeathFlash = 0f;
                     var (a, d) = s == "endwipe" ? (foe, gun) : (gun, foe); d.WasDownedThisMission = true; d.Hp = 1; Pressure = 0;
                     Enqueue(new ShotAnim(a, d, new ShotResult { Hit = true, Damage = 9, Odds = Combat.ComputeOdds(Grid, a, d) }), a.Team);
+                };
+                break;
+            }
+            case "dobusy": case "dofury": case "dodead": case "dosmoke": case "doflash": case "doselect": case "doscan": case "dofall": case "dowave": case "doturn": case "dowatch": case "dofoefrag": case "dodarkfrag":      // after foes, from frame 720, as dowalk
+            {
+                View3D.Observe(this); BriefLines = null; SquadConcealed = false; var gun = squad[0]; var near = StageNear(c, 4, 400, map).Where(t => Grid.HasLineOfSight(c.X, c.Y, t.x, t.y)).ToList();
+                var foe = Enemies.Where(e => e.Alive && Vision.Shows(e)).OrderBy(e => Util.TileDist(e.X, e.Y, c.X, c.Y)).FirstOrDefault(); if (foe == null) { Console.WriteLine("STAGE nobody in sight"); break; }
+                void Shoot(Unit by, Unit at, bool hit, bool crit, int dmg, bool quick = false) => Enqueue(new ShotAnim(by, at, new ShotResult { Hit = hit, Crit = crit, Damage = dmg, Odds = Combat.ComputeOdds(Grid, by, at) }) { Quick = quick }, by.Team);
+                if (s is "dobusy" or "dofury")
+                {
+                    while (Enemies.Count(e => e.Alive) < 12) Enemies.Add(foe.Ghost()); int i = 0;
+                    foreach (var e in Enemies.Where(e => e.Alive).Take(12)) { if (i * 2 < near.Count) StagePut(e, near[i * 2].x, near[i * 2].y); i++; e.Alert = AlertLevel.Alert; e.Hp = e.MaxHp = 99; }
+                    foreach (var p in squad) p.Hp = p.MaxHp = 99; View3D.Observe(this);
+                }
+                var foes = Enemies.Where(e => e.Alive).ToList(); int drop = -1; (int x, int y, int dx, int dy) lip = default;
+                if (s == "dofall")
+                    for (int k = 0; k < Grid.W * Grid.H * 4; k++) { int x = k / 4 % Grid.W, y = k / 4 / Grid.W; var (dx, dy) = (k % 4) switch { 0 => (1, 0), 1 => (-1, 0), 2 => (0, 1), _ => (0, -1) }; if (Grid.IsFloor(x, y) && Grid.InBounds(x - dx, y - dy) && Grid.IsFloor(x - dx, y - dy) && Grid.Push(x, y, dx, dy, out int down) && down > drop && down > 0) { drop = down; lip = (x, y, dx, dy); } }
+                if (s == "dofall") { if (drop < 0) { Console.WriteLine("STAGE nowhere to fall"); break; } StagePut(foe, lip.x, lip.y); StagePut(gun, lip.x - lip.dx, lip.y - lip.dy); View3D.Observe(this); }
+                _stageLate = s switch
+                {
+                    // two blasts and six shots, four times over
+                    "dobusy" => () => { for (int r = 0; r < 4; r++) for (int i = 0; i < 8; i++) { var at = foes[(r * 5 + i * 3) % foes.Count]; if (i % 4 == 1) Enqueue(new GrenadeAnim(squad[i % squad.Count], at.X, at.Y), Team.Player); else if (i % 2 == 0) Shoot(squad[i % squad.Count], at, i != 4, i == 2, 1); else Shoot(at, squad[i % squad.Count], i != 7, false, 1); } },
+                    "dofury" => () => { for (int i = 0; i < 12; i++) Shoot(gun, foes[i % foes.Count], true, true, 1, true); },
+                    "dodead" => () => { foreach (var d in squad.Skip(1).Take(3)) { d.Downed = true; d.Hp = 0; d.WasDownedThisMission = true; } foreach (var d in squad.Skip(1).Take(3)) Shoot(foe, d, true, false, 1); },
+                    "dowatch" => () => { Selected = gun; Fx.Show(gun, Hands.Watch); gun.OnOverwatch = true; }, "dofoefrag" => () => Enqueue(new GrenadeAnim(foe, gun.X, gun.Y), Team.Enemy),
+                    "dodarkfrag" => () => { var t = StageNear((foe.X, foe.Y), 2, 200, map).First(q => Vision.At(q.x, q.y) != Vision.Visible); StagePut(foe, t.x, t.y); View3D.Observe(this); Enqueue(new GrenadeAnim(foe, gun.X, gun.Y), Team.Enemy); },
+                    "dosmoke" => () => Enqueue(new SmokeAnim(gun, foe.X, foe.Y), Team.Player), "doflash" => () => Enqueue(new FlashAnim(gun, foe.X, foe.Y), Team.Player),
+                    "doselect" => () => SelectUnit(squad[1]), "doscan" => () => { gun.Ups.Add(UpId.ScanPulse); gun.ResetVerbs(); Selected = gun; IssueScan(gun); },
+                    "dofall" => () => Enqueue(new ShoveAnim(gun, foe, lip.dx, lip.dy), Team.Player),
+                    "dowave" => () => { int i = 0; foreach (var t in near.Where((_, k) => k % 7 == 3).Take(3)) { var e = foe.Ghost(); StagePut(e, t.x, t.y); Enemies.Add(e); Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true); Fx.Show(e, Hands.Arrive); i++; } RefreshCombatRoster(); ShowBanner($"{i} HOSTILES INBOUND - EXTRACTION SIDE", true, Audio.CueFor(Audio.GameEvent.Reinforce)); },
+                    _ => StartPlayerTurn,
                 };
                 break;
             }

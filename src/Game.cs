@@ -1286,7 +1286,7 @@ public partial class Game
         Scorches.Add(new Scorch { Pos = at, Tint = tint, Life = ScorchLife, MaxLife = ScorchLife });
     }
     public void AddHitStop(float s) { HitStop = MathF.Max(HitStop, s); }
-    public void AddZoomPunch(float p) { _camPulse = MathF.Max(_camPulse, p); }
+    public void AddZoomPunch(float p) { _camPulse = MathF.Max(_camPulse, p * Display.Calm(0.35f)); }
 
     // Phase 5.2 post-FX: bloom spikes on hits/kills/crits and decays smoothly.
     float _postFxBloom;   // 0..1, decays ~1.5 s
@@ -1294,8 +1294,6 @@ public partial class Game
     /// the sim reads it, and the only writer stays AddBloom. Read-only on purpose: the probe gets a
     /// fresh Game per measured event rather than a reset, so nothing can zero this behind play's back.
     public float PostFxBloom => _postFxBloom;
-    // AddBloom is called alongside AddHitStop; magnitude maps s (0.1 normal, 0.4 kill-cam) -> bloom.
-    public void AddBloom(float s) { _postFxBloom = MathF.Min(1f, _postFxBloom + s * 2.2f); }
 
     // ---------------- run-opening squad draft (Wave 3) ----------------
     // The interactive new-run path (intro / post-run) routes through a DRAFT screen where the
@@ -3519,12 +3517,12 @@ public partial class Game
                 Fx.Burst(c, Pal.RGBA(150, 160, 175), 7, 130f, 0.4f, 3f);
                 break;
             case Grid.CoverHit.Downgraded:
-                Fx.Burst(c, Pal.RGBA(150, 160, 175), 15, 190f, 0.5f, 4f);
+                Fx.Burst(c, Pal.RGBA(150, 160, 175), 15, 190f, 0.5f, 4f); Fx.Rubble(c, false);
                 Fx.PopText(c + new Vector2(0, -20), "COVER BROKEN", Pal.TxtDim, 16f);
                 Audio.Play("hit");
                 break;
             case Grid.CoverHit.Destroyed:
-                Fx.Burst(c, Pal.RGBA(120, 130, 145), 18, 220f, 0.6f, 4.5f);
+                Fx.Burst(c, Pal.RGBA(120, 130, 145), 18, 220f, 0.6f, 4.5f); Fx.Rubble(c, true);
                 Fx.PopText(c + new Vector2(0, -20), "COVER DOWN", Pal.TxtDim, 16f);
                 Audio.Play("hit");
                 break;
@@ -3671,7 +3669,7 @@ public partial class Game
             Fx.Stamp(d.Pos + new Vector2(0, -34), "KIA  " + d.FullName, Pal.Foe, 30f, 2.4f);
             _missionKia.Add($"{d.FullName}  ({HowKilled(d, killer)})");
             if (Gear.WornBy(d) is { Count: > 0 } worn) _lostGear.Add($"LOST WITH {d.Name}:  {string.Join(", ", worn.ConvertAll(i => Upgrades.Of(i).Name))}");
-            DeathFlash = 1f; SayDead(d);
+            FlashDeath(); SayDead(d);
             Fx.AddShake(9f);
             // C1 VOICE: the same two beats as the DOWN path — a bonded mate reacting, and the
             // moment the squad is down to one. Both are once-per-mission inside Voice, so a death
@@ -3841,6 +3839,7 @@ public partial class Game
         // feel: decisive but NOT death — the KIA stamp/flash stay reserved for the real thing.
         Color c = Pal.Foe;
         Fx.Stamp(d.Pos + new Vector2(0, -34), "DOWN  " + d.FullName, c, 28f, 2.0f);
+        Fx.Show(d, Hands.Drop);
         Fx.Shockwave(d.Pos, c, 8f, 30f, 3f, 0.7f, 0.3f);
         Fx.Burst(d.Pos, c, 18, 200f, 0.6f, 3.5f, true);
         Fx.AddShake(5f);                         // softer than the kill's 7+9
@@ -4409,10 +4408,7 @@ public partial class Game
                 if (_camPulse < 0.001f) _camPulse = 0;
             }
         }
-        if (DeathFlash > 0) DeathFlash = MathF.Max(0, DeathFlash - dt * 1.6f);
-
-        // Phase 5.2: bloom decays smoothly (half-life ~0.6 s) and drives Display post-FX.
-        _postFxBloom = MathF.Max(0, _postFxBloom - dt * 0.9f);
+        TickFlashes(dt);               // src/Game.Flash.cs
         Display.AdvanceTime(dt);
         // Biome colour-grade tint: a gentle push toward the biome hue (neutral at 1,1,1).
         // Values are close to 1 to avoid washing out readability; the squint test must pass.
@@ -4424,7 +4420,7 @@ public partial class Game
             1f + (biomeT.R - 60) * invBase * 0.04f,
             1f + (biomeT.G - 60) * invBase * 0.04f,
             1f + (biomeT.B - 60) * invBase * 0.04f);
-        Display.SetPostFxParams(_postFxBloom, _postFxBloom * 0.55f, grade);
+        Display.SetPostFxParams(_postFxBloom * Display.Calm(0.2f), _postFxBloom * 0.55f * Display.Calm(0f), grade);
 
         if (HitStop > 0)            // fast-forward shortens the hit-stop freeze too
         {
@@ -4488,8 +4484,10 @@ public partial class Game
             // emptied/reordered queue (that was an intermittent IndexOutOfRange crash deep in a batch).
             // Scale ONLY the anim-stepping dt by AnimSpeed (default 1f = unchanged) — this fast-forwards
             // the visual playback without touching the autopilot/sim timers elsewhere in Update.
+            TickPlan(t * AnimSpeed);
             bool done = a.Update(this, t * AnimSpeed);
             if (done && _anims.Count > 0 && _anims[0] == a) _anims.RemoveAt(0);
+            if (done && a.Timeless) NoTimeHasPassed();       // src/Game.FoePace.cs
             if (_anims.Count == 0) _actionDue = true;
             // as the next frame would, or the move range flashes up between the last blow and its moment
             if (EndMoments && !AutoPlay && _anims.Count == 0 && Phase == Phase.PlayerTurn) { CheckpointIfDue(); CheckEnd(); }
@@ -4503,7 +4501,7 @@ public partial class Game
         {
             case Phase.Intro: HandleOverlayClick(); break;
             case Phase.PlayerTurn: if (!PassAllDown(t)) UpdatePlayer(); break;
-            case Phase.EnemyTurn: UpdateEnemy(); break;
+            case Phase.EnemyTurn: if (EnemyStep()) NoTimeHasPassed(); break;
             case Phase.Barracks:
                 // SETTINGS EVERYWHERE: [K] opens the FIELD MANUAL from the barracks (it was
                 // Intro-gated; the screen where a player deliberates over perks and the shop had no
@@ -5963,6 +5961,7 @@ public partial class Game
         if (Raylib.CheckCollisionPointRec(m, Hud.PauseWindow)) return "window";
         if (Raylib.CheckCollisionPointRec(m, Hud.PauseMute)) return "mute";
         if (Raylib.CheckCollisionPointRec(m, Hud.PauseShake)) return "shake";
+        if (Raylib.CheckCollisionPointRec(m, Hud.PauseFlash)) return "flash";
         if (Raylib.CheckCollisionPointRec(m, Hud.PauseThreat)) return "threat";
         if (Raylib.CheckCollisionPointRec(m, Hud.PauseBright)) return "bright";
         if (Raylib.CheckCollisionPointRec(m, Hud.PauseGamma)) return "gamma";
@@ -5994,6 +5993,7 @@ public partial class Game
             case "window":     Display.CycleSize(); break;
             case "mute":       Audio.ToggleMute(); break;
             case "shake":      Fx.ShakeOn = !Fx.ShakeOn; break;
+            case "flash":      Display.ToggleReduceFlash(); break;
             case "threat":     CycleThreatPref(); break;
             case "bright":     Display.CycleBrightness(); break;
             case "gamma":      Display.CycleGamma(); break;   // W9: true gamma (post-FX pass)
@@ -6960,7 +6960,7 @@ public partial class Game
                     Fx.PopText(at, "PATCH", Pal.Good, 16f);
                     ally.Flash = 0.6f;
                     // THE BEAT: the medic's own cue (was "reload"). P14: panned to the patient.
-                    Audio.Cue(Audio.GameEvent.Mend, panX: Util.Clamp(ally.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
+                    Audio.Cue(Audio.GameEvent.Mend, panX: Util.Clamp(ally.Pos.X / (float)Cfg.ScreenW, 0f, 1f)); Fx.Show(ally, Hands.Mend);
                     break;
                 }
                 int healed = Math.Min(baseHeal, ally.MaxHp - ally.Hp);
@@ -6979,7 +6979,7 @@ public partial class Game
                 Fx.PopText(at, "PATCH", Pal.Good, 16f);
                 ally.Flash = 0.6f;                          // a brief restorative flash on the patient
                 // THE BEAT: the medic's own cue (was "reload"). P14: panned to the patient.
-                Audio.Cue(Audio.GameEvent.Mend, panX: Util.Clamp(ally.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
+                Audio.Cue(Audio.GameEvent.Mend, panX: Util.Clamp(ally.Pos.X / (float)Cfg.ScreenW, 0f, 1f)); Fx.Show(ally, Hands.Mend);
                 break;
         }
         ClearModes();
@@ -7089,7 +7089,7 @@ public partial class Game
             Stats.RecordSpawn(e.Cls, Combat.MissionFaction != Faction.None);   // APEX W5 composition tally
             Enemies.Add(e); FtCame(e);
             waveClasses.Add(e.Cls);
-            Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true);
+            Fx.Burst(e.Pos, Pal.Foe, 14, 160f, 0.5f, 3f, true); Fx.Show(e, Hands.Arrive);
             added++;
         }
         MdWave(rim, Enemies.Count - added);
@@ -7198,7 +7198,7 @@ public partial class Game
         Selected = null;
         MoveCost = null;
         _bumped.Clear(); _walkContact = null;
-        Phase = Phase.EnemyTurn;
+        Phase = Phase.EnemyTurn; _plansShown = _foeShots = 0;
         TickSiegeStrikes();                                      // charged artillery lands BEFORE any enemy acts / before reinforcements
         int stood = Enemies.Count;
         if (Objective == Objective.Defend) SpawnDefendWave();    // reinforcements assault the holdout
@@ -7774,6 +7774,7 @@ public partial class Game
 
         if (_aiStage == AiStage.PickNext)
         {
+            ClearIntent();
             while (_aiIdx < _aiUnits.Count && !_aiUnits[_aiIdx].Alive) _aiIdx++;
             if (_aiIdx >= _aiUnits.Count) { if (PatrolStep()) return; StartPlayerTurn(); return; }
 
@@ -7815,7 +7816,8 @@ public partial class Game
                 IntentUnit = e;
                 IntentPlan = _aiPlan;
                 IntentDest = _aiPlan.Path.Count > 0 ? _aiPlan.Path[^1] : (e.X, e.Y);
-                Enqueue(new WaitAnim(Swift && !Vision.Shows(e) ? 0f : TelegraphBeat), Team.Enemy);       // nothing is drawn of one nobody sees: nothing to wait for
+                IntentWalked = false; _planSeen = 0f;
+                Enqueue(new WaitAnim(PlanBeat(e, _aiPlan)), Team.Enemy);       // src/Game.FoePace.cs
                 _aiStage = AiStage.Telegraph;
                 return;
             }
@@ -7830,7 +7832,7 @@ public partial class Game
             // the telegraph beat has elapsed (queue drained) — clear the intent so it doesn't
             // linger past the unit's action, then enqueue the planned move and proceed to act.
             var e = _aiUnits[_aiIdx];
-            ClearIntent();
+            if (!Brisk) ClearIntent();        // else it stands while its owner walks
             if (e.Alive) EnqueuePlannedMove(e);
             _aiStage = AiStage.ActAfterMove;
             return;
@@ -7844,7 +7846,7 @@ public partial class Game
             // "ActionsLeft > 0 AND unchanged" is an exact structural test for "no branch fired" —
             // the auditor's definition of an idle act — without a `fired` flag threaded through all
             // twelve branch bodies.
-            SpotOnArrival(e, _aiPlan);
+            SpotOnArrival(e, _aiPlan); IntentWalked = true;
             int actionsBefore = e.ActionsLeft, ammoBefore = e.Ammo;
             // THE DECISION CENSUS — ONE instrument, TWO consumers. C2 and C5 independently
             // instrumented these same branches (C5 as a coverage census, C2 as the enemy decision
@@ -7872,6 +7874,7 @@ public partial class Game
             // unspent". The all-downed acts stay silent, exactly as they were pre-wave.
             int standing = 0;
             foreach (var p in Players) if (p.Alive && !p.Downed) standing++;
+            if (!e.Alive) ClearIntent();
             if (e.Alive)
             {
                 if (TowerAct(e, _aiPlan)) _actBranch = "wire";
@@ -7907,7 +7910,7 @@ public partial class Game
                         : Grid.DamageCover(sx, sy, Grid.HighCoverHp);
                     if (hit != Grid.CoverHit.None) CoverHitFx(sx, sy, hit);
                     Fx.AddShake(5f);
-                    Enqueue(new WaitAnim(0.25f), Team.Enemy);
+                    Enqueue(new WaitAnim(FoeBeat(e, 0.25f)), Team.Enemy);
                 }
                 else if (_aiPlan.RelockTile != null && e.ActionsLeft > 0 &&
                     CanRelock(e, _aiPlan.RelockTile.Value))
@@ -7919,7 +7922,7 @@ public partial class Game
                     _actBranch = "relock";
                     e.ActionsLeft = 0;
                     DoRelock(e, _aiPlan.RelockTile.Value);
-                    Enqueue(new WaitAnim(0.25f), Team.Enemy);
+                    Enqueue(new WaitAnim(FoeBeat(e, 0.25f)), Team.Enemy);
                 }
                 else if (_aiPlan.HealTarget != null && _aiPlan.HealTarget.Alive && e.ActionsLeft > 0 &&
                     _aiPlan.HealTarget.Hp < _aiPlan.HealTarget.MaxHp &&
@@ -7929,7 +7932,7 @@ public partial class Game
                     _actBranch = "heal";
                     e.ActionsLeft = 0;
                     Fx.PopText(e.Pos + new Vector2(0, -30), "MEDIC", Pal.Good, 16f);
-                    Enqueue(new WaitAnim(0.2f), Team.Enemy);
+                    Enqueue(new WaitAnim(FoeBeat(e, 0.2f)), Team.Enemy);
                     Enqueue(new HealAnim(e, _aiPlan.HealTarget), Team.Enemy);
                 }
                 else if (_aiPlan.Grenade && e.Grenades > 0 && e.ActionsLeft > 0 &&
@@ -7939,7 +7942,7 @@ public partial class Game
                     e.Grenades--;
                     e.ActionsLeft = 0;
                     Fx.PopText(e.Pos + new Vector2(0, -30), "FRAG OUT", Pal.Foe, 16f);
-                    Enqueue(new WaitAnim(0.2f), Team.Enemy);
+                    Enqueue(new WaitAnim(FoeBeat(e, 0.2f)), Team.Enemy);
                     Enqueue(new GrenadeAnim(e, _aiPlan.GrenX, _aiPlan.GrenY), Team.Enemy);
                 }
                 else if (_aiPlan.UseItem && e.ItemCharge > 0 && e.ActionsLeft > 0 &&
@@ -7955,7 +7958,7 @@ public partial class Game
                     e.ActionsLeft = 0;
                     string label = e.EnemyItem == ItemKind.Smoke ? "SMOKE OUT" : "FLASH OUT";
                     Fx.PopText(e.Pos + new Vector2(0, -30), label, Pal.RGBA(180, 190, 200), 16f);
-                    Enqueue(new WaitAnim(0.18f), Team.Enemy);
+                    Enqueue(new WaitAnim(FoeBeat(e, 0.18f)), Team.Enemy);
                     if (e.EnemyItem == ItemKind.Smoke)
                         Enqueue(new SmokeAnim(e, _aiPlan.ItemTx, _aiPlan.ItemTy), Team.Enemy);
                     else
@@ -7974,7 +7977,7 @@ public partial class Game
                     var t = _aiPlan.ShoveTarget;
                     int sdx = Util.Dir(e.X, t.X), sdy = Math.Sign(t.Y - e.Y);
                     Fx.PopText(e.Pos + new Vector2(0, -30), "SHOVE", Pal.Foe, 16f);
-                    Enqueue(new WaitAnim(0.15f), Team.Enemy);
+                    Enqueue(new WaitAnim(FoeBeat(e, 0.15f)), Team.Enemy);
                     Enqueue(new ShoveAnim(e, t, sdx, sdy), Team.Enemy);
                 }
                 else if (_aiPlan.Brace && e.ActionsLeft > 0 && e.Ammo > 0 && !e.HasStatus(StatusKind.Disoriented))
@@ -8006,7 +8009,7 @@ public partial class Game
                     e.ActionsLeft = Math.Max(0, e.ActionsLeft - 1);
                     bool locked = LockHolds(e, _aiPlan.ShootTarget); if (locked) AnswerUsed(AnswerKind.Nest);
                     var res = FoeShot(e, _aiPlan.ShootTarget, locked ? LockAim : 0); if (locked) res.Odds.HitChance = 100;
-                    Enqueue(new WaitAnim(!AutoPlay && AutoCamFocus() == null && View3D.ShotSlides(this, e, _aiPlan.ShootTarget) ? 0.5f : 0.2f), Team.Enemy);      // the picture gets there first
+                    Enqueue(new WaitAnim(ShotBeat(e, _aiPlan)), Team.Enemy);
                     FiredAt(e, _aiPlan.ShootTarget); Enqueue(new ShotAnim(e, _aiPlan.ShootTarget, res), Team.Enemy);
                     if (e.Answer != AnswerKind.Nest || e.Cls != "SNIPER") TryEnemyReposition(e);   // shoot-then-reposition: duck to cover / advance with the spare action
                 }
@@ -8049,7 +8052,7 @@ public partial class Game
                     e.ActionsLeft = Math.Max(0, e.ActionsLeft - 1);
                     Fx.PopText(e.Pos + new Vector2(0, -30), "RELOADING", Pal.TxtDim, 16f);
                     FoeActCue(e, Audio.GameEvent.Reload); Fx.Show(e, Hands.Load);
-                    Enqueue(new WaitAnim(0.2f), Team.Enemy);
+                    Enqueue(new WaitAnim(FoeBeat(e, 0.2f)), Team.Enemy);
                     // a spare action after the mag change digs in behind it (never a free extra shot —
                     // choosing what to do with a fresh clip is W3's question, not this wave's).
                     if (e.ActionsLeft > 0) { e.Hunkered = true; e.ActionsLeft = 0; }
@@ -8120,6 +8123,7 @@ public partial class Game
             string act = _actBranch == "none" ? (_aiPlan.Path.Count > 0 ? "move" : "idle") : _actBranch;
             if (StallDump > 0) _stallDid[e] = act;
             LastActBranch = act;
+            if (act is not ("shoot" or "grenade" or "item" or "shove")) ClearIntent();       // a blow keeps its mark until it falls
             // Both consumers are called side by side at this ONE site. Stats is deliberately NOT
             // routed through BranchProbe: that is a single static delegate with one subscriber,
             // which AICOVTEST assigns and nulls, so whichever assigned second would silently win
@@ -9163,8 +9167,7 @@ public partial class Game
         View3D.DrawPlayable(this);
 
         // red death-flash over the board (under the HUD) when a soldier falls
-        if (DeathFlash > 0)
-            Raylib.DrawRectangle(0, 0, Cfg.ScreenW, Cfg.ScreenH, Raylib.Fade(Pal.Foe, DeathFlash * 0.35f));
+        DrawDeathFlash();
 
         Hud.DrawBackdropLayer(this);
     }
