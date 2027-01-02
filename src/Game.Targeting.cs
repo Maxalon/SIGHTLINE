@@ -35,8 +35,6 @@ public sealed class TargetVerb
     public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Path;
     /// It goes on past its target, in tiles: draws the whole line.
     public Func<Game, Unit, float> Through;
-    /// Something stops that line before it runs out.
-    public Func<Game, Unit, bool> Stops;
     /// How far a lane reaches, 0 = the weapon's range.
     public int Reach;
     /// Walls it takes down.

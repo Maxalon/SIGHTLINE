@@ -256,9 +256,6 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOSSOPENS") == "0") Bosses.Opens = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SHOTTELLS") == "0") Game.ShotTells = false;      // a boss hit from out of earshot does not know from where (src/Game.EnemyKnowledge.cs)
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FLOORMARCH") == "0") Ai.FloorMarch = false;     // a boss on the way to another floor digs in behind the first full cover (src/Ai.Doctrine.cs)
-        // src/Game.Reach.cs: WALLSTOP=0 a PIERCE and a CERTAIN SHOT go through any number of walls (n: the nth stops them).
-        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_WALLSTOP"), out int wallStop) && wallStop >= 0) Game.WallStop = wallStop;
-        if (float.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_VERBREACH"), out float verbReach) && verbReach >= 0) Game.VerbReach = verbReach;
         // SIGHTLINE_RETURNFIRE=0: a pod can be shot down before it has fired. Or the first mission in which it answers (src/Game.ReturnFire.cs).
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_RETURNFIRE"), out int returnFrom)) Game.ReturnFrom = returnFrom;
         // SIGHTLINE_RALLY=0: the last few hostiles sleep on until the squad finds them. or at,from mission (src/Game.Rally.cs).

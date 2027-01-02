@@ -28,3 +28,5 @@ cuts off is named as not measured.
 Added 00:18, after the tuning of variant 1 (100 pairs at heat 4 and at 6; table in results.txt) and before variant 2 ran: variant 1 misses two of its own targets (the share falls by 1.1 and 0.8 points, not 2;
 30+ HP PIERCEs a fourth and a third fewer) while run wins fall by 5.0 and 4.0. So it is variant 2's turn, on the same 100 pairs. Variant 3, the third wall, would take less still and is not run.
 If variant 2 reaches its targets and costs more than 6 points at either heat, or does not reach them, no form of the rule goes on to confirmation.
+
+Added 00:58, after the verdict: the 41% and 45% above counted walls to hostiles in plain sight too; the right figures at heat 4 are 38% and 40% (results.txt).

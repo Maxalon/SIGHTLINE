@@ -446,14 +446,15 @@ public partial class Game
             case "matekill": _stageHover.Hp = 4; break;      // after mates: a shot that can kill, so the card says what it costs
             case "fragpays":   // after mates: the same with a frag in hand that can kill
                 _stageHover.Hp = 4; squad[0].Grenades = 1; BriefLines = null; _stageTile = (_stageHover.X, _stageHover.Y); _stageArm = squad[0]; _stageVerb = "grenade"; break;
-            case "lance": case "lanceno": case "certainno":     // a PIERCE in hand: one foe before a wall, one behind it, one behind the next; the pointer on the second, or on the third, which neither verb reaches
+            case "lance":     // a PIERCE in hand, the pointer on the second of three on its line, each behind one wall more; nobody sees the third
             {
-                var u = squad[0]; u.Cls = "SHARPSHOOTER"; u.Weapon = Weapon.Make(WeaponKind.Sniper); u.Ammo = 3; u.Ups.Add(UpId.Pierce); u.Ups.Add(UpId.CertainShot); u.ResetVerbs(); BriefLines = null; SquadConcealed = false; int x0 = Grid.W / 2 - 6, y0 = Grid.H / 2;
-                for (int x = x0 - 2; x <= x0 + 13; x++) for (int y = y0 - 3; y <= y0 + 3; y++) { Grid.Tiles[x, y] = TileType.Floor; Grid.Height[x, y] = 0; Grid.Barrel[x, y] = false; Grid.EdgeV[x, y] = Grid.EdgeH[x, y] = EdgeKind.None; }
-                for (int y = y0 - 2; y <= y0 + 2; y++) foreach (int x in new[] { x0 + 4, x0 + 9 }) Grid.SetEdgeV(x, y, EdgeKind.High);
-                StagePut(u, x0, y0); int n = 0; foreach (var m in squad.Skip(1).Take(3)) StagePut(m, x0 + 3 + 4 * n, y0 + (n++ % 2 == 0 ? -3 : 3));
+                var u = squad[0]; u.Cls = "SHARPSHOOTER"; u.Weapon = Weapon.Make(WeaponKind.Sniper); u.Ammo = 3; u.Ups.Add(UpId.Pierce); u.ResetVerbs(); BriefLines = null; SquadConcealed = false; int x0 = Grid.W / 2 - 6, y0 = Grid.H / 2;
+                for (int x = x0 - 2; x <= x0 + 13; x++) for (int y = y0 - 4; y <= y0 + 4; y++) { Grid.Tiles[x, y] = TileType.Floor; Grid.Height[x, y] = 0; Grid.Barrel[x, y] = false; Grid.EdgeV[x, y] = Grid.EdgeH[x, y] = EdgeKind.None; }
+                for (int y = y0 - 2; y <= y0 + 2; y++) Grid.SetEdgeV(x0 + 4, y, EdgeKind.High);
+                for (int y = 0; y < Grid.H; y++) { Grid.Tiles[x0 + 8, y] = Grid.Tiles[x0 + 9, y] = TileType.Floor; Grid.SetEdgeV(x0 + 9, y, EdgeKind.High); }
+                StagePut(u, x0, y0); int n = 0; foreach (var m in squad.Skip(1).Take(3)) StagePut(m, x0 + 1 + 3 * n, y0 + (n++ % 2 == 0 ? -3 : 3));
                 var foes = Enemies.Where(e => e.Alive).Take(3).ToList(); foreach (var e in Enemies) if (!foes.Contains(e)) e.Alive = false; n = 0; foreach (var e in foes) { StagePut(e, x0 + new[] { 2, 6, 11 }[n++], y0); e.Alert = AlertLevel.Alert; }
-                View3D.Observe(this); foreach (var e in foes) e.Scanned = 2; RefreshContacts(); (_stageArm, _stageVerb, _stageHover) = (u, s == "certainno" ? "certain" : "pierce", foes[s == "lance" ? 1 : 2]); break;
+                View3D.Observe(this); foreach (var e in foes.Take(2)) e.Scanned = 2; RefreshContacts(); (_stageArm, _stageVerb, _stageHover) = (u, "pierce", foes[1]); break;
             }
             case "stays": case "goes":     // one was left out of WHOLE SQUAD, seen before and after it is picked again
                 BriefLines = null; _stay.Add(squad[1]); _stageLate = () => { if (s == "goes") PickSquad(); }; break;
