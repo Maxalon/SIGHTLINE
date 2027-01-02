@@ -737,6 +737,9 @@ public static class Program
         // standing where the deployment shape dropped them. src/Mission.Garrison.cs, src/Game.Rooms.cs.
         string garrisonEnv = Environment.GetEnvironmentVariable("SIGHTLINE_GARRISON");
         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
+        // SIGHTLINE_FREEDWAITS=0: a freed captive runs in the turn the cage is opened; 2: on no board does it (src/Game.Freed.cs). SIGHTLINE_BOTRUSH=1: a bot that opens it and runs at once.
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FREEDWAITS"), out int freedWaits)) Game.FreedWaits = freedWaits;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRUSH") == "1") Game.BotRush = true;
         // SIGHTLINE_SMALLASSET=0: on the 18x11 board that is quiet, and an ESCORT is played as one. SIGHTLINE_FIRSTWAVE=0: a DEFEND's first wave shoots as it lands (src/Game.SmallBoard.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLASSET") == "0") Game.SmallAsset = false;
         // SIGHTLINE_SMALLEVAC=0: an EVAC there is played as one. SIGHTLINE_FIELDCLEAR=0: a STEAL or RESCUE with nobody left to fight is walked to the end; 1: only a RESCUE is (src/Game.FieldClear.cs).

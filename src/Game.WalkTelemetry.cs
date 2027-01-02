@@ -52,6 +52,6 @@ public partial class Game
     {
         if (_wk == null) return "";
         WkClose();
-        return $"\nWALKTELE slot {Stats.Slot} pol {m.Policy} heat {m.Heat} m {m.Mission} obj {m.Objective} win {(m.Win ? 1 : 0)} turns {m.Turns} board {Grid.W}x{Grid.H} tower {(Atlas.Tall ? 1 : 0)} force {m.EnemiesStart} added {m.EnemiesAdded} start {m.SquadStart} alive {m.SquadSurvived} end {(!m.Win ? "lost" : AliveEnemies().Count == 0 ? "clear" : "task")} t {(_wk.T.Count == 0 ? "-" : string.Join(",", _wk.T))}";
+        return $"\nWALKTELE slot {Stats.Slot} pol {m.Policy} heat {m.Heat} m {m.Mission} obj {m.Objective} win {(m.Win ? 1 : 0)} turns {m.Turns} board {Grid.W}x{Grid.H} tower {(Atlas.Tall ? 1 : 0)} force {m.EnemiesStart} added {m.EnemiesAdded} start {m.SquadStart} alive {m.SquadSurvived} freed {_freedTurn} end {(!m.Win ? "lost" : AliveEnemies().Count == 0 ? "clear" : "task")} t {(_wk.T.Count == 0 ? "-" : string.Join(",", _wk.T))}";
     }
 }

@@ -1948,7 +1948,7 @@ public partial class Game
         Vip = null;
         Hvt = null;
         HvtBuffed = false;
-        CaptiveLocked = false;
+        CaptiveLocked = false; _freedTurn = 0;
 
         // ═══════════════ P26 "THE ARENA OWNS THE FIGHT" — THE INVERSION ═══════════════
         // The dependency used to run: fix every objective site as a literal, seat the squad, THEN
@@ -4916,7 +4916,7 @@ public partial class Game
                 CaptiveLocked = false; Vip.NoScan = false;
                 XpAct(p);
                 Vip.Mobility = 6;                       // can move now
-                Vip.BeginTurn();                        // give it actions this turn
+                OnTheirFeet();                          // its actions: at once, or from the next turn on (src/Game.Freed.cs)
                 ShowBanner("CAPTIVE FREED", false, Audio.CueFor(Audio.GameEvent.Objective));
                 Fx.PopText(Vip.Pos + new Vector2(0, -30), "FREED", Pal.VipGold, 22f);
                 Fx.Burst(Vip.Pos, Pal.VipGold, 20, 200f, 0.6f, 4f, true);
