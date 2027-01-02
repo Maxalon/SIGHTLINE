@@ -77,4 +77,4 @@ One player, who also made the sign: a reading, not a measurement. Turn 1 of the 
 | M8 STEAL, heat 6 | straight to the DRIVE | PATROL OF 3 behind it: the INTEL in the south first: decision |
 | M10 relays, RECRUIT | which RELAY: a small decision | PATROL OF 2 between them: decision |
 
-Landings looked at that had no sign: three with a hostile in sight, and the HACKs M5 and M7 of RECRUIT with nobody in sight (which of the exceptions it was there was not looked up). Over 1680 boards of act 1 about a third have somebody in sight, 4% nobody who may be told of.
+Landings looked at that had no sign: three with a hostile in sight, and the HACKs M5 and M7 of RECRUIT with nobody in sight (every group there is an answer pod or holds the EVAC). Over 1680 boards of act 1 about a third have somebody in sight, 4% nobody who may be told of.
