@@ -23,3 +23,17 @@ What ships is run once more with both on (heat 4, n 600, run wins within 5 of of
 off 67.3, A3 57.7 (-9.7 +-5.9), A4 61.7 (-5.7 +-5.6). DEFEND in missions 3 to 5 92.1 -> 90.7 (A3 89.8), in 6 to 9 87.9 -> 82.0.
 It passes the two gates written for tuning, but the side wave now dies in the open: turn-5 wave dead unfired 30 -> 49 (A3 23), on the small board 38 -> 78; missions without a shot 6.0 -> 9.4 (A3 4.3). That is the fault the rule was made against, back again, and run wins still miss.
 **Not taken to confirmation. The second edge is closed:** two samples of heat 4 say six to ten points, and what makes it gentler takes out what it is for. A next try has to pay for it elsewhere (fewer bodies in the side wave), not soften the landing.
+
+## B3, confirmation, paired (off -> on): all bars met, it ships
+| | bar | heat 0, n 600 | heat 4, n 600 | RECRUIT greedy, n 600 | act 2 heat 4, n 300 |
+|---|---|---|---|---|---|
+| run wins | 4 (act 2: 7) | 85.8 -> 85.8 (+-1.6) | 66.0 -> 66.5 (+-2.8) | 56.5 -> 59.3 (+-3.4) | identical, all towers |
+| DECAPITATE won (M3-9) | 5 | 98.1 -> 97.7 | 94.9 -> 94.2 | 95.7 -> 93.6 | |
+| soldiers lost a mission | 0.25 | +0.05 | +0.12 | +0.09 | |
+| turns | 3.5 to 5.5 at heat 0, +2.5 elsewhere | 3.13 -> 4.56 | 3.61 -> 5.31 | 3.73 -> 5.11 | |
+| over by turn 2 / 3 | 25 / 55 | 43 / 69 -> 10 / 33 | 39 / 61 -> 7 / 23 | 31 / 60 -> 7 / 26 | |
+| missions without a shot | no higher | 28.2 -> 17.1 | 19.5 -> 8.7 | 14.3 -> 9.4 | |
+| turns with a shot, a mission | +0.4 at heat 0 | 1.52 -> 2.01 | 2.05 -> 2.82 | 2.15 -> 2.74 | |
+| quiet turns, a mission | +1.5 at heat 0 | 1.61 -> 2.55 | 1.56 -> 2.49 | 1.58 -> 2.37 | |
+
+(Averages a mission are turns times the share of turns; the M2 cases on the small board, 6 to 12, are in and have no rule.) The run with both rules on fell away with the second edge.
