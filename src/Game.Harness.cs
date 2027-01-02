@@ -8061,6 +8061,7 @@ public partial class Game
         new ScreenCase("THREATCARD",   g => { g.StartMission(1); g.DebugThreatShot(); }),
         new ScreenCase("TUTORIAL",     g => { g.StartMission(1); g.ShowTutorialStep(0); }),
         new ScreenCase("TRAINING",     g => g.BeginTraining()),
+        new ScreenCase("TRAINING-HURT", g => { g.BeginTraining(); g.BreakConcealment(); g.BriefLines = null; g._lessonsKnown = 127; g.Players[1].Hp = 5; g.TrainStep = TrainHurt; }),
         new ScreenCase("VERBS",        g => { g.StartMission(1); g.DebugVerbs(); }),
         new ScreenCase("STATUS",       g => { g.StartMission(1); g.DebugStatus(); }),
         new ScreenCase("TAGEDIT",      g => { g.StartMission(1); g.DebugTagEditor(); }),
