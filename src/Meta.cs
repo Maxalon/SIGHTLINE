@@ -175,9 +175,9 @@ public static class MetaProg
 
     public static int UnlockCost(MetaUnlock u) => u switch
     {
-        MetaUnlock.StartIntel => 50,
-        MetaUnlock.StartBoon  => 50,
-        MetaUnlock.StartArmor => 50,
+        MetaUnlock.StartIntel => Deeds ? 60 : 50,      // the 30 that CROSS-TRAINING came down by are on the three contracts: the five cost 235 as before
+        MetaUnlock.StartBoon  => Deeds ? 60 : 50,
+        MetaUnlock.StartArmor => Deeds ? 60 : 50,
         MetaUnlock.CrossTraining   => Deeds ? 20 : 50,      // the first thing in reach, and it shows at the next draft: another gun, not a better one
         MetaUnlock.Quartermaster   => 35,
         MetaUnlock.StandingReserve => 45,

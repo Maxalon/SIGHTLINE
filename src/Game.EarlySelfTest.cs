@@ -30,6 +30,8 @@ public partial class Game
             Must(Pay(0, 0, 0) == 0 && Pay(0, -1, 3) == 3 && Pay(0, 0, 9) == MetaProg.PerMission && Pay(3, 0, 2) == 14 && Pay(3, -1, 0) == 12 && Pay(3, 4, 0) == 20, "pay: " + string.Join(" ", Pay(0, 0, 0), Pay(0, -1, 3), Pay(0, 0, 9), Pay(3, 0, 2), Pay(3, -1, 0), Pay(3, 4, 0)));
             Must(Pay(9, 0, 99) <= 40, "a run lost in the finale pays nearly as much as a won one: " + Pay(9, 0, 99));
 
+            Must(MetaProg.ListedUnlocks().Where(u => !MetaProg.IsHeatGated(u)).Sum(MetaProg.UnlockCost) == 235 && MetaProg.ListedUnlocks().Min(MetaProg.UnlockCost) == MetaProg.AchievementSalvage, "the five cost something else than 235, or the first is not had for one achievement");
+
             // ---- the first run, lost in mission 1: something can be bought, and the sheet says for what it was paid and what it buys
             var g = Lost(1, 2); Must(g.Phase == Phase.Lose, "no sheet: " + g.Phase);
             Must(Bank() == 22 && g.EndAchievements.SequenceEqual(new[] { "UNDER FIRE" }), $"first loss: {Bank()} in the bank, {string.Join(",", g.EndAchievements)}");
