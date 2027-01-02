@@ -88,7 +88,17 @@ public partial class Game
     /// (`_asideOrder` is what they were doing), at a task of the mission they are the player's.
     Unit _aside; MarchOrder _asideOrder; int _asideActs; (int x, int y) _asideFor; string _asideWhat; (int turn, Unit by) _wayTold; double _armedAt = -9;
     bool AsideWaits => _asideOrder != null && _aside is { CanAct: true } u && u.ActionsLeft == _asideOrder.Acts;
-    public string MarchNote => EndTurnArmed && Idle > 0 ? $"{(StrikeAsks is { } shells ? shells + ".  " : Noted && _noteBad && NoteNow is { } n ? n + ".  " : "")}{IdleNames} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : Noted ? NoteNow : MarchWaits && _behind.Count > 0 ? BehindLine : null;
+    public string MarchNote => EndTurnArmed && Idle > 0 ? $"{(StrikeAsks is { } shells ? shells + ".  " : Noted && _noteBad && NoteNow is { } n ? n + ".  " : "")}{IdleNames} CAN STILL ACT: ONE MORE PRESS ENDS THE TURN" : Noted ? NoteNow : MarchWaits && _behind.Count > 0 ? BehindLine : OldOrders;
+    /// An order given to some of the squad in an earlier turn stands on the button as MARCH ON, and who it walked was a surprise: this says who. Not for an order to everybody.
+    string OldOrders
+    {
+        get
+        {
+            if (!MarchWaits || _orders.Values.Any(o => o.Squad)) return null;
+            var go = _orders.Where(o => !o.Value.Moved && o.Key.CanAct && (o.Key.X, o.Key.Y) != o.Value.Slot).Select(o => o.Key.Name).ToList();
+            return go.Count == 0 ? null : $"MARCH ON WALKS {And(go)}, ESC CALLS IT OFF";
+        }
+    }
     bool Noted => _marchNote != null && _noteTurn == _turnCount;
     /// Who, where there is room for it: up to three, and beside another note one.
     string IdleNames { get { var who = AlivePlayers().Where(Idles).Select(p => p.Name).ToList(); return who.Count > (StrikeAsks != null || Noted && _noteBad && NoteNow != null ? 1 : 3) ? $"{who.Count}" : who.Count < 2 ? string.Concat(who) : string.Join(", ", who.SkipLast(1)) + " AND " + who[^1]; } }
@@ -587,11 +597,11 @@ public partial class Game
     }
     /// The way of a soldier of a squad who is not under orders yet (`Leg` keeps those who are up from going down again).
     MarchLeg LegIn(Unit u, (int x, int y) slot, (int x, int y, int ox, int oy)? via, Grid k, byte[,] danger, HashSet<Unit> moving) { bool was = SquadPicked; SquadPicked = true; try { return Leg(u, slot, via, k, danger, moving); } finally { SquadPicked = was; } }
+    static string And(List<string> l) => l.Count == 1 ? l[0] : string.Join(", ", l.SkipLast(1)) + " AND " + l[^1];
     /// "KRESS STAYS: FIRE ON THE WAY", or "KRESS (FIRE) AND NOX (BLEEDING) STAY". Up to three names, else how many: the cards name them.
     static string StayLine(IEnumerable<(Unit u, string why)> stay)
     {
         static string Short(string why) => why.StartsWith("BLEED") ? "BLEEDING" : why.Replace(" ON THE WAY", "").Replace("NO DOOR OR CLIMB LEADS THERE", "NO WAY");
-        static string And(List<string> l) => l.Count == 1 ? l[0] : string.Join(", ", l.SkipLast(1)) + " AND " + l[^1];
         var all = stay.ToList(); var whys = all.Select(s => s.why).Distinct().ToList();
         if (all.Count > 3) return $"{all.Count} STAY: " + string.Join(", ", whys.Select(Short));
         return whys.Count > 1 ? And(all.Select(s => $"{s.u.Name} ({Short(s.why)})").ToList()) + " STAY" : And(all.Select(s => s.u.Name).ToList()) + (all.Count == 1 ? " STAYS: " + whys[0] : " STAY: " + (whys[0].StartsWith("BLEED") ? "BLEEDING" : whys[0]));

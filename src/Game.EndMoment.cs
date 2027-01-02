@@ -62,7 +62,7 @@ public partial class Game
         };
         (e.Word, e.Sub) = won ? WonWords(last) : LostWords(why, stand, goesOn);
         (e.X, e.Y) = EndPlace(won);
-        if (!won && !stand && Mode == GameMode.Campaign && Players.Where(p => !p.IsVip && (!p.Alive || p.Downed)).ToArray() is { Length: > 0 } fell) { e.Fell = fell; e.Length += 1.8f; }
+        if (!won && !stand && Mode == GameMode.Campaign && Players.Where(p => !p.IsVip && (!p.Alive || p.Downed)).ToArray() is { Length: > 0 } fell) { e.Fell = fell; e.Length += goesOn ? 3.6f : 1.8f; }
         Selected = null; HoverValid = false; PathPreview.Clear(); AimMode = false; Arming = null; BannerTimer = 0f; CalloutText = null; BriefLines = null;
         if (e.Kind != EndKind.Won) { Fx.Texts.Clear(); }
         return true;
@@ -93,8 +93,8 @@ public partial class Game
     {
         string fell = _blow.On is { Team: Team.Player, IsVip: false } d ? $"{d.Name} was the last to fall" : null;
         if (why is null or "RUN OVER" || why == "AGAIN" && !stand)
-            return (Mode == GameMode.Training ? "BOTH RECRUITS ARE DOWN" : "THE SQUAD IS GONE", why == "AGAIN" ? (fell == null ? "" : fell + ". ") + "An emergency squad is on its way" : fell);
-        if (why == "AGAIN") return ItLeft ? ("IT GOT AWAY", "there is one more try") : (HoldLost ? "GROUND LOST" : "THE MISSION IS LOST", "An emergency squad is on its way");
+            return (Mode == GameMode.Training ? "BOTH RECRUITS ARE DOWN" : "THE SQUAD IS GONE", why == "AGAIN" ? (fell == null ? "" : fell + ". ") + "An emergency squad gets one last try" : fell);
+        if (why == "AGAIN") return ItLeft ? ("IT GOT AWAY", "there is one more try") : (HoldLost ? "GROUND LOST" : "THE MISSION IS LOST", "An emergency squad gets one last try");
         if (why == "PULL OUT") return (_pullWhy, "the squad pulls out");
         return (why, stand ? "the run ends here" : fell);
     }

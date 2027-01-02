@@ -537,7 +537,7 @@ public static class Voice
         //      already carries a HEAT slab, and a stat tacked onto the last sentence reads like
         //      a receipt line rather than an ending.
         if (f.Survivors <= 0)
-            lines.Add(dead > 0 ? "Nobody walked off the last field. The reserve remembers them."
+            lines.Add(dead > 0 ? "Nobody walked off the last field. Their names stay in the HALL OF FAME."
                                : "Nobody walked off the last field.");
         else if (f.Win)
             lines.Add(f.Survivors == 1

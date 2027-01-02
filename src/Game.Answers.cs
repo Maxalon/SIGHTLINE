@@ -48,6 +48,7 @@ public partial class Game
         }
         if (m == null) return false;
         d.Hp = 1; d.Kept = true; AnswerUsed(AnswerKind.Aid);
+        if (Vision.Shows(d)) Stats.Log(_turnCount, (int)Team.Enemy, $"{(Vision.Shows(m) ? m.Name : "Its medic")} kept {d.Name} up on 1 HP, this once");
         if (Vision.Shows(d)) Fx.PopText(d.Pos + new Vector2(0, -46), "KEPT UP", Pal.Suspect, 20f, outcome: true);
         if (Vision.Shows(m)) Fx.Shockwave(m.Pos, Pal.Suspect, 8f, 60f, 3f, 0.8f, 0.35f);
         return true;
