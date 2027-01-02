@@ -1406,7 +1406,7 @@ public static partial class View3D
         Vision.Stamp = g.Turn;          // P39: the clock a memory's AGE is measured against
         Vision.Refresh(g.Grid, AllUnits(g));
         g.RefreshContacts();            // P70: what a soldier can shoot is on the picture
-        TrackSightings(g.Enemies);
+        TrackSightings(g.Enemies); g.HeardSeen();
         TrackBeliefs(g);
     }
 

@@ -78,6 +78,7 @@ public partial class Game
             TeleTurn(armedSoldiers); TeleWire();
         }
         TryFreeCaptive();                       // free a captive a soldier already stands next to
+        if (RushStep()) return;
         if (AutoExtractStep()) return;          // B1: board / call the extraction on a big board
         var u = BotFeed != null && Players.FirstOrDefault(p => p.CanAct && Fed(p)) is { } fed ? fed : Players.FirstOrDefault(p => p.CanAct);
         if (u == null) { EndPlayerTurn(); return; }

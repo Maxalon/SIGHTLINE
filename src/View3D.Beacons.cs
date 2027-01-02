@@ -237,7 +237,7 @@ public static partial class View3D
             var mid = new Vector2(view.X + view.Width * 0.5f, view.Y + view.Height * 0.5f); var (x, y, _, _) = g.WhenceRim.MinBy(t => Vector2.Distance(ToScreen(TileWorld(t.x, t.y, 0f), cam), mid));
             EdgeArrow(g, new Beacon { At = new Vector2(x + 0.5f, y + 0.5f), X = x, Y = y, Label = "INBOUND", Ink = Pal.Foe }, ToScreen(TileWorld(x, y, 0f), cam), view);
         }
-        DrawShotMarks(g, cam, view);
+        AskHeard(g, cam, view); DrawShotMarks(g, cam, view);
         // a mark of memory under a panel: a small arrow in its own words, for the two newest
         if (g.Phase == Phase.PlayerTurn) foreach (var (s, at) in SeenUnderPanels(g.Grid, cam).Take(LedMarks)) EdgeArrow(g, new Beacon { X = s.X, Y = s.Y, Label = SeenLabel(s), Ink = DormantInk, Minor = true }, at, view);
         foreach (var e in g.Enemies)
