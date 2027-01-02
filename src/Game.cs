@@ -4613,7 +4613,6 @@ public partial class Game
             if (Aboard.Count > 0) { LoseWithSurvivors("CAPTIVE ABANDONED", "the captive left behind"); return; }
             LoseRun("CAPTIVE ABANDONED", $"Every soldier fell with the captive still caged on mission {_run.Mission}."); return;
         }
-        if (CaptiveStranded()) { if (!TryReinforcements()) LoseRun("RUN OVER", StrandedWhy); return; }
         // B1: on a big board an extraction mission ends ONLY by boarding or a CALL EVAC
         if (CheckExtractionEnd(alivePlayers)) return;
         if (alivePlayers.Count == 0)
@@ -7302,7 +7301,7 @@ public partial class Game
         var (clock, left) = (BannerSub, BannerTimer);
         ShowBanner("PLAYER TURN", false);
         SayRally();
-        HeardFades();
+        HeardFades(); SayAlone();
         MaybeWaveTelegraph();
         CountHold();
         WardFalls();
