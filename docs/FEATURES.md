@@ -745,6 +745,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **The lift for the captive (18x11 RESCUE, campaign and skirmish):** opening the cage calls it, it lands when the second turn after that begins; nobody is out before, at once with no hostile
   left. They keep both actions: run to the EVAC and wait, or stay behind the squad. Said on the order (FREES THE CAPTIVE: LOUD, LIFT 2 TURNS LATER), the banner, the top bar, the captive's card
   and the EVAC's sign. Not on big boards. `src/Game.Freed.cs`; `SIGHTLINE_SMALLLIFT=0`; `SIGHTLINE_SMALLLIFTTEST`; numbers in `docs/measurements/opening96/`. `SIGHTLINE_BOTRUSH=1`: the bot that opens it and runs.
+- **COUNTER-PREP says which way on it is for:** the map comes after the shop, so its card names the tasks (`for HACK, wasted at RESCUE`); where both are of one task, or an event lies between, `wasted against anybody else` as before (`Game.PrepWhere`). Words only.
 - **Heard on the way in (big boards of the campaign, not in towers):** with nobody in sight at the landing and no SCOUT FLIGHT the board shows one dashed circle (6 tiles to every side) in which
   one group stood, with its size and whether it walks; a line in the briefing says so, and that there may be others. Never an answer pod, a boss, the target, a reaction group or whoever holds the EVAC.
   Gone when one of them is seen, or after turn 3. Presentation only. `src/Game.Heard.cs`, `src/View3D.Heard.cs`; `SIGHTLINE_HEARD=0`; `SIGHTLINE_HEARDTEST`.

@@ -462,6 +462,18 @@ public partial class Game
     /// Every way on leads to that faction, as the last one does.
     bool PrepSure => _run?.NextNodes() is { Count: > 0 } next && next.All(n => n.Faction != Faction.None && n.Faction == PrepFactionOffered);
 
+    const string PrepWasted = "wasted against anybody else";
+    /// Which of the ways on it is for, by their task: the map, which shows them, comes after the shop. Null: the task does not tell them apart, or an event lies between.
+    public string PrepWhere
+    {
+        get
+        {
+            var next = _run?.NextNodes(); if (next == null || PrepFactionOffered == Faction.None || next.Any(n => n.NoFight || n.Card == null)) return null;
+            string Tasks(bool theirs) => string.Join(", ", next.Where(n => n.Faction == PrepFactionOffered == theirs).Select(n => Codex.ObjectiveName(PlaysAs(n.Card.Objective, n.Mission, _run))).Distinct());
+            string good = Tasks(true), bad = Tasks(false); return good == "" || bad == "" || good.Split(", ").Intersect(bad.Split(", ")).Any() ? null : $"for {good}, wasted at {bad}";
+        }
+    }
+
     /// `on` of the `ways` missions the map offers next are held by them. The map comes after the shop, so the card says it.
     public static string PrepDescFor(Faction f, int on, int ways) => f == Faction.None ? "No faction telegraphed on the next mission."
         : (on >= ways ? $"The next mission is {Run.FactionName(f)}: " : $"{on} of {ways} ways on {(on == 1 ? "is" : "are")} {Run.FactionName(f)}: ") + PrepDoes(f) + ".";
@@ -8372,7 +8384,7 @@ public partial class Game
             return PrepFactionOffered == Faction.None
                 ? "no faction telegraphed next"
                 : PrepSure ? "counts on every way from here"
-                : "wasted against anybody else";      // the mission is picked after the shop
+                : PrepWhere ?? PrepWasted;      // the mission is picked after the shop
         }
         if (AsksWho(item))
         {

@@ -35,6 +35,18 @@ public partial class Game
                 g = Shop(m, SupportCost - 1); Is(!g.CanBuy(LoadsItem), "A:on credit");
             }
             Vision.Enabled = false; Is(!Shop(8, 99).ShopSlots().Contains(ScoutItem), "A:a scout flight without the scan layer"); Vision.Enabled = true;
+            // ── the counter-prep says which of the ways on it is for, and only where the task tells them apart ──
+            {
+                int named = 0, plain = 0;
+                for (int seed = 1; seed < 40; seed++) for (int m = 2; m < 9; m++)
+                {
+                    Util.Reseed(seed); var g = new Game { NoPersist = true }; g._run = new Run(); g._run.Start(); g._run.Mission = m; g._run.MapPos = g._run.Map.First(n => n.Mission == m).Id; var f = g.PrepFactionOffered; if (f == Faction.None) continue;
+                    var next = g._run.NextNodes(); string say = g.ShopEffect(PrepItem); string Task(MissionNode n) => Codex.ObjectiveName(PlaysAs(n.Card.Objective, n.Mission, g._run));
+                    if (!say.StartsWith("for ")) { if (say == PrepWasted) plain++; continue; }
+                    named++; var half = say[4..].Split(", wasted at "); Is(next.All(n => half[n.Faction == f ? 0 : 1].Split(", ").Contains(Task(n)) && !half[n.Faction == f ? 1 : 0].Split(", ").Contains(Task(n))), $"A:the card says '{say}' of {string.Join(" / ", next.Select(n => Task(n) + " " + n.Faction))}");
+                }
+                Is(named > 20, $"A:{named} cards name the way, {plain} do not");
+            }
             // ── what they do, and that it is over after the mission ──
             foreach (int what in new[] { NoSupport, SpareLoads, Scouted })
             {

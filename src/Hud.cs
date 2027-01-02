@@ -6342,7 +6342,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string tag = mine ? "BOUGHT" : g.CostTag(item); int tagW = (int)Cfg.Measure(tag, 14, 1f).X, nameW = (int)cw - 24 - tagW - 10; string name = item == Game.PrepItem ? "COUNTER-PREP" : g.ShopNameAt(item);
         int fs = FitSize(name, 16, 12, nameW); Cfg.Text(Clip(name, fs, nameW), new Vector2(r.X + 12, r.Y + 9), fs, 1f, can || mine ? Pal.Txt : Pal.TxtDim);
         Cfg.Text(tag, new Vector2(r.X + cw - tagW - 12, r.Y + 10), 14, 1f, mine || !g.SupportTaken && g.RunState.Intel >= g.ShopCostAt(item) ? Pal.Good : g.SupportTaken ? Pal.TxtDim : Pal.Foe);
-        var says = WrapText(g.ShopDescAt(item) + (item == Game.PrepItem && !g.SupportTaken && g.ShopEffect(item) == "wasted against anybody else" ? " Wasted against anybody else." : ""), 12, (int)cw - 24);
+        var says = WrapText(g.ShopDescAt(item) + (item == Game.PrepItem && !g.SupportTaken && g.ShopEffect(item) is var at && at.Contains("wasted") ? at.StartsWith("for ") ? $" For {at[4..].Split(", wasted")[0]} only." : " Wasted against anybody else." : ""), 12, (int)cw - 24);
         for (int i = 0; i < Math.Min(4, says.Count); i++) Cfg.Text(i == 3 && says.Count > 4 ? Clip(string.Join(" ", says.Skip(3)), 12, (int)cw - 24) : says[i], new Vector2(r.X + 12, r.Y + 32 + i * TextRow(13)), 12, 1f, can || mine ? Pal.TxtDim : Pal.RGBA(90, 100, 112));
     }
 
