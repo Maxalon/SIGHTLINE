@@ -5078,6 +5078,7 @@ public partial class Game
             scatter.Add((px, py));
         }
         EnqueuePath(e, scatter, Team.Enemy);
+        if (scatter.Count > 0) SayStartled(e);
         // claim where this member actually LANDS — after the move cap truncates the plan,
         // which can be short of plan.Path's end (or nowhere at all, in which case its
         // current tile is already covered by IsOccupiedByOther).

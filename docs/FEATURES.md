@@ -1496,4 +1496,5 @@ Two runs at heat 0 were lost by hand, as a careless beginner loses them (`src/Ga
 - **Promotions** say that the bonus perk comes after the choice and is not in the counts, and that taking it here frees that choice; a specialist whose count is full is told so.
 - **Hovers and refusals:** HACK, PLANT and CUT say that they are loud; a tile with the terminal, site or relay on it says when the work goes this turn from the tile beside it;
   an empty gun names the wall or the range too; a march does not stop for the terminal once this turn's hack is done, and says whether it stops short of a hostile or of the mark of one.
-- **Last ones and circle:** the briefing of a DECAPITATE says that the others come and not the target; the banner says that few are left; the circle's end stands in the log.
+- **Last ones and circle:** the briefing of a DECAPITATE says that the others come and not the target; the banner says that few are left; the circle's end stands in the log, and so does
+  why hostiles move in the squad's turn (startled, they run for cover).
