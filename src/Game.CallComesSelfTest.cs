@@ -12,7 +12,7 @@ public partial class Game
     {
         var fails = new List<string>(); void Is(bool ok, string what) { if (!ok) fails.Add(what); }
         int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile; bool curve0 = BoardCurve, vis0 = Vision.Enabled, comes0 = CallComes, all0 = CallAll; int held0 = Mission.WayHeld;
-        bool mid0 = MidComes, hunt0 = HuntLast; var hunted = new int[2]; var lost = new int[2]; var bosses = new int[2]; var hides = new int[2]; var stay = new int[2]; var called = new int[2]; int marks = 0, looked = 0;
+        bool mid0 = MidComes, hunt0 = HuntLast; var hunted = new int[2]; var lost = new int[2]; var bosses = new int[2]; var hides = new int[2]; var stay = new int[2]; var rings = new int[2]; var called = new int[2]; int marks = 0, looked = 0;
         try
         {
             BoardCurve = true; Vision.Enabled = false; HuntLast = false; Mission.WayHeld = 0;     // a group that waits at the EVAC is not called (SIGHTLINE_WAYHELDTEST), and with two pods nobody else is left
@@ -67,10 +67,12 @@ public partial class Game
                     g.EndPlayerTurn(); for (int i = 0; i < 6000 && g.Phase != Phase.PlayerTurn; i++) g.Update(1f / 20f);
                     if (g.Phase != Phase.PlayerTurn) break; came = g.Players.Any(p => Util.TileDist(e.X, e.Y, p.X, p.Y) <= 12 && g.Grid.HasLineOfSight(e.X, e.Y, p.X, p.Y));
                     if (t == 0 && on == 1 && !came && (g.RallyHud == null || !g.BannerText.Contains("LAST ONES ARE COMING"))) Is(false, $"hunt {s}: the banner says '{g.BannerText}', the top bar '{g.RallyHud?.say}'");
+                    if (t > 0 && g.Suspicions().Any(q => !q.noise)) rings[on]++;       // "they will search here", where nobody will
                 }
                 hunted[on]++; if (!came) lost[on]++;
             }
-            HuntLast = false; Is(hunted[0] >= 12 && lost[0] >= 4, $"vacuous: without the rule {lost[0]} of {hunted[0]} stay away"); Is(lost[1] * 4 <= lost[0], $"the last one hunts: {lost[1]} of {hunted[1]} are not there in ten turns, {lost[0]} of {hunted[0]} without the rule");
+            HuntLast = false; Is(rings[0] > 0 && rings[1] == 0, $"the ring THEY WILL SEARCH HERE stands on {rings[1]} turns though they are told where the squad is, {rings[0]} without the rule");
+            Is(hunted[0] >= 12 && lost[0] >= 4, $"vacuous: without the rule {lost[0]} of {hunted[0]} stay away"); Is(lost[1] * 4 <= lost[0], $"the last one hunts: {lost[1]} of {hunted[1]} are not there in ten turns, {lost[0]} of {hunted[0]} without the rule");
             Is(bosses[0] >= 6 && hides[0] >= 2, $"vacuous: without the rule {hides[0]} of {bosses[0]} mid-bosses stay behind"); Is(hides[1] * 3 <= hides[0], $"{hides[1]} of {bosses[1]} mid-bosses awake at the call never come, {hides[0]} of {bosses[0]} without the rule");
 
             // ── SIGHTLINE_CALLALL=1, the call holds: the squad has left the place they were told of. They find it empty and go on looking, and where they look does not depend on where the squad is ──

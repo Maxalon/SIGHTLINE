@@ -14,7 +14,8 @@ namespace Sightline;
 // Nor does it fetch the group that waits at the EVAC (src/Game.WayOut.cs): the banner says so.
 // Whoever is called then walks until it sees somebody (CallComes; SIGHTLINE_CALLCOMES=0: it may dig in on the way).
 // SIGHTLINE_RALLY=0; at,from prices it.
-// The mid-boss never stays behind: awake at the call, wounded, or with the squad lost from sight, it comes like the others and goes on looking (MidComes; SIGHTLINE_MIDCOMES=0).
+// From the call on whoever is awake is told at the start of every hostile turn where the squad stands (HuntLast; SIGHTLINE_HUNTLAST=0: they know what the call said and what they see).
+// The mid-boss never stays behind without that either: awake at the call, wounded, or with the squad lost from sight, it comes like the others and goes on looking (MidComes; SIGHTLINE_MIDCOMES=0).
 public partial class Game
 {
     public static int RallyAt = 5, RallyFrom = 3;
@@ -30,7 +31,7 @@ public partial class Game
     /// The one of them with a name and a banner stood wounded behind a wall for twelve turns while the squad walked an empty board.
     public static bool MidComes = true;
     /// THE LAST ONES HUNT. In three of four empty turns after the first fight one or two hostiles were awake, nine to seventeen tiles off, and had lost the squad. With this, from the call on they are told where the squad is, every turn, and nobody awake stays behind.
-    public static bool HuntLast;
+    public static bool HuntLast = true;
     static bool MidBossIs(Unit e) => Bosses.Is(e) && !e.IsBoss;
     internal bool CallKeeps(Unit e) => _callOut && (CallAll && !HoldsTheExit(e) || MidComes && MidBossIs(e) && !HoldsTheExit(e) && !KeepsPost(e) || HuntLast && e.Active && !KeepsPost(e));
     internal bool Summoned(Unit e) => CallComes && (_summoned.Contains(e.PodId) || CallKeeps(e));
@@ -71,6 +72,10 @@ public partial class Game
         foreach (int pod in Enemies.Where(e => e.Alive && e.Active && e.PodId >= 0 && !KeepsPost(e)).Select(e => e.PodId).Distinct().ToList())
             foreach (var p in Players) if (p.Alive && !p.Downed && p.Shadowed == 0 && p.CarriedBy == null && !(p == Vip && CaptiveLocked)) Learn(pod, p, p.X, p.Y);
     }
+    /// This group is told where the squad is as its turn begins: it searches nowhere.
+    public bool Hunted(int pod) => HuntLast && _callOut && !HoldLive && Enemies.Any(e => e.Alive && e.Active && e.PodId == pod && !KeepsPost(e));
+    /// For the briefing: on this board the last ones will come. A DEFEND has its waves and says so.
+    bool LastOnesCome => HuntLast && RallyAt > 0 && AiFog && Mode == GameMode.Campaign && !Atlas.Tall && Objective != Objective.Defend && _run.Mission >= RallyFrom && _run.Mission < Run.MaxMissions;
     bool _rallied;
     /// The top bar's word for the turn between the call and the coming: a banner is gone before the turn is planned. Not how many nor from where: nobody knows.
     public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WhoStays is { } but ? $"ALL SLEEPERS BUT THE {but} SET OUT" : Sleepers.Count == 0 ? "THE LAST ONES SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true)
