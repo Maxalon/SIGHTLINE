@@ -419,6 +419,11 @@ void main() {
 
     // auto-cam: optional character-focus camera that follows the selected/acting unit
     public static bool AutoCam;
+    /// REDUCE FLASH: light that comes and goes over much of the picture is taken down; nothing that says something goes with it.
+    public static bool ReduceFlash;
+    public static void ToggleReduceFlash() { ReduceFlash = !ReduceFlash; Save(); }
+    /// What a flash is multiplied with: 1, or `less` with REDUCE FLASH.
+    public static float Calm(float less) => ReduceFlash ? less : 1f;
     public static void ToggleAutoCam() { AutoCam = !AutoCam; Save(); }
 
     // onboarding tutorial (3.12): a one-time "seen" flag so it only shows on the first run
@@ -848,7 +853,7 @@ void main() {
         Raylib.SetShaderValue(_fx, _locBloom,      BloomIntensity, ShaderUniformDataType.Float);
         Raylib.SetShaderValue(_fx, _locChroma,     ChromaIntensity, ShaderUniformDataType.Float);
         Raylib.SetShaderValue(_fx, _locGrade,      GradeTint,  ShaderUniformDataType.Vec3);
-        Raylib.SetShaderValue(_fx, _locTime,       FxTime,     ShaderUniformDataType.Float);
+        Raylib.SetShaderValue(_fx, _locTime,       ReduceFlash ? 0f : FxTime,     ShaderUniformDataType.Float);
         // W9: brightness/gamma ride the shader now (a real correction, not a washing quad).
         // BOTH must be uploaded EVERY frame — an uninitialized uniform reads 0, and the
         // shader computes 1/uGamma, so a skipped upload would render a black frame.
@@ -933,6 +938,7 @@ void main() {
         public bool TutorialSeen { get; set; }
         public bool PostFX { get; set; } = true;
         public bool AutoCam { get; set; }
+        public bool ReduceFlash { get; set; }    // absent in a file from before 2027 = off
         public bool BraceTipSeen { get; set; }   // FUL-12 (JSON field: absent in old files = false, back-compat)
         public int TipsSeen { get; set; }        // T1 just-in-time tip bitmask (absent = 0 = all unseen)
         public bool TrainingSeen { get; set; }   // T1 training op completed/declined once
@@ -977,7 +983,7 @@ void main() {
     /// now asserts the mechanism on all three files.
     static void Save()
     {
-        try { SaveGame.WriteAtomic(FilePath, JsonSerializer.Serialize(new Dto { Fullscreen = Fullscreen, SizeIdx = SizeIdx, BrightIdx = BrightIdx, GammaIdx = GammaIdx, Colorblind = Pal.Colorblind, TutorialSeen = TutorialSeen, PostFX = PostFX, AutoCam = AutoCam, BraceTipSeen = (TipsSeen & 1) != 0, TipsSeen = TipsSeen, TrainingSeen = TrainingSeen, ShowAllVerbs = ShowAllVerbs, VolMaster = VolMaster, VolSfx = VolSfx, VolMusic = VolMusic, VolUi = VolUi, AnimSpeedIdx = AnimSpeedIdx, UiScaleIdx = UiScaleIdx, WinW = WinW, WinH = WinH }, DisplayJson.Default.Dto)); }
+        try { SaveGame.WriteAtomic(FilePath, JsonSerializer.Serialize(new Dto { Fullscreen = Fullscreen, SizeIdx = SizeIdx, BrightIdx = BrightIdx, GammaIdx = GammaIdx, Colorblind = Pal.Colorblind, TutorialSeen = TutorialSeen, PostFX = PostFX, AutoCam = AutoCam, ReduceFlash = ReduceFlash, BraceTipSeen = (TipsSeen & 1) != 0, TipsSeen = TipsSeen, TrainingSeen = TrainingSeen, ShowAllVerbs = ShowAllVerbs, VolMaster = VolMaster, VolSfx = VolSfx, VolMusic = VolMusic, VolUi = VolUi, AnimSpeedIdx = AnimSpeedIdx, UiScaleIdx = UiScaleIdx, WinW = WinW, WinH = WinH }, DisplayJson.Default.Dto)); }
         catch { }
     }
 
@@ -1008,6 +1014,7 @@ void main() {
                 TutorialSeen = d.TutorialSeen;
                 PostFX = d.PostFX;
                 AutoCam = d.AutoCam;
+                ReduceFlash = d.ReduceFlash;
                 BraceTipSeen = d.BraceTipSeen;
                 // T1 migration bridge: an old profile only has the single BraceTipSeen bool — fold
                 // it into bit 0 so a player who already read the BRACE tip never sees it again.

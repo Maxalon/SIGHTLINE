@@ -318,18 +318,37 @@ public static partial class View3D
     public static void DrawMarkers(Grid g, List<Unit> units, Camera3D cam)
     {
         if (_live != null) DrawHeard(_live, cam); DrawLastSeen(g, cam); if (EdgeTidy && _live != null) DrawGuardLinks(_live, cam);        // under the markers it passes
-        foreach (var u in FarToNear(g, units, cam)) Plate(g, u, cam);
+        _atWork.Clear(); _goesDown.Clear(); foreach (var u in FarToNear(g, units, cam)) Plate(g, u, cam);
+        foreach (var (u, q) in _goesDown) GoesDown(g, u, q, cam);
+        foreach (var (q, c, r, a) in _atWork) AtWork(q, c, r, a);                 // over them all, or the next marker lies on it
     }
 
     /// How strongly a plate is drawn. Dim is the word for a soldier with no action left, so one of ours behind a crate keeps the full ink; a hostile there is dimmed.
     static float PlateInk(Mark m, bool hidden) => m is Mark.Spent ? 0.62f : m is Mark.Soldier or Mark.Selected or Mark.Asset ? 1f : hidden ? 0.60f : m == Mark.Dormant ? 0.85f : 1f;
 
+    static readonly List<(Gesture Q, Vector2 C, float R, float A)> _atWork = new(); static readonly List<(Unit U, Gesture Q)> _goesDown = new();
+    /// A board pixel count that is as wide as one of the screen's: what flies over the board must not get thinner with its size.
+    public static float BoardPx => Wire.PerPx * Cfg.Tile;
+
+    /// Going down: the plate tips over to the side it was facing, sinks to its ring and goes out there; the team's colour runs out of it on the way.
+    static void GoesDown(Grid g, Unit u, Gesture q, Camera3D cam)
+    {
+        var b = MarkerAt(g, u, cam); if (Buried(b)) return;
+        float t = Util.Clamp(q.Age * 1.35f, 0f, 1f), k = t * t * (3f - 2f * t), fade = Util.Clamp((1f - q.Age) * 3.5f, 0f, 1f), side = MathF.Cos(u.Facing) < 0f ? -1f : 1f;
+        float turn = side * k * 1.35f, flat = 1f - 0.62f * k, cs = MathF.Cos(turn), sn = MathF.Sin(turn), r = b.R; var ink = Pal.Mix(Pal.Friend, Pal.Foe, MathF.Min(1f, t * 1.6f));
+        var c = Vector2.Lerp(b.Plate, b.Ground, k) + new Vector2(side * b.R * 0.5f * k, 0f);
+        Vector3 Map(Vector2 v) => new(c.X + v.X * cs - v.Y * sn, c.Y + (v.X * sn + v.Y * cs) * flat, 0f);
+        int sides = Sides(u); Disc(Map, sides, r + 2.5f, Fade(Pal.Bg, 0.7f * fade), 1f); Disc(Map, sides, r, Fade(Pal.Mix(Pal.Bg, ink, 0.30f), 0.92f * fade)); Band(Map, sides, r - 2.6f, r, 0.9f, Fade(ink, fade));
+        for (int i = 0; i < 2; i++) { var p = Map(new Vector2(-r * 0.45f, (i * 2 - 1) * r * 0.45f)); var e = Map(new Vector2(r * 0.45f, (1 - i * 2) * r * 0.45f)); Raylib.DrawLineEx(new(p.X, p.Y), new(e.X, e.Y), 2.6f, Fade(ink, fade * t)); }
+    }
+
     static void Plate(Grid g, Unit u, Camera3D cam)
     {
         var m = MarkOf(u, _live?.Selected);
-        if (m == Mark.Downed) return;                                 // lies flat: the ring and the DOWN pill say it
+        Gesture does = null; if (_live != null && _live.Fx.Gestures.Count > 0) does = _live.Fx.Gestures.Find(q => q.Who == u);
+        if (m == Mark.Downed) { if (does?.What == Hands.Drop) _goesDown.Add((u, does)); return; }          // then it lies flat: the ring and the DOWN pill say it
         var b = MarkerAt(g, u, cam); if (Buried(b)) return;
-        float hit = Util.Clamp(u.Flash, 0f, 1f);
+        float hit = Util.Clamp(u.Flash, 0f, 1f) * Display.Calm(0.6f);
         var ink = Pal.Mix(MarkInk(m), Color.White, hit * 0.22f);                 // struck: a white rim (below), the colour stays: who was hit is the news
         float t = (float)Renderer.NowPublic;
 
@@ -344,8 +363,9 @@ public static partial class View3D
         float r = b.R * (1f + u.FlinchAnim * 0.16f) * (m == Mark.Selected ? 1.08f : 1f);
         if (u.Cls == "DRONE") c.Y -= 3f + MathF.Sin(t * 3f + u.Bob) * 2f;
         // hands at work: the plate dips, and what is done with them stands round it
-        Gesture does = null; if (_live != null && _live.Fx.Gestures.Count > 0) does = _live.Fx.Gestures.Find(q => q.Who == u);
-        if (does != null) { float dip = MathF.Sin(MathF.Min(1f, does.Age * 1.4f) * MathF.PI); c.Y += dip * b.Px * (does.What == Hands.DigIn ? 0.16f : does.What == Hands.Load ? 0.06f : -0.07f); if (does.What == Hands.DigIn) r *= 1f - 0.14f * dip; }
+        if (does?.What == Hands.Arrive) { float fall = 1f - Util.EaseOutQuad(MathF.Min(1f, does.Age * 2.4f)); c.Y -= fall * b.Px * 1.1f; }
+        else if (does?.What == Hands.Throw) { float s = does.Age * 0.24f; c += fwd * b.Px * (s < 0.1f ? -0.24f * MathF.Sin(s / 0.1f * MathF.PI * 0.5f) : 0.30f * (1f - (s - 0.1f) / 0.14f)); }
+        else if (does != null && does.What != Hands.Mend) { float dip = MathF.Sin(MathF.Min(1f, does.Age * 1.4f) * MathF.PI); c.Y += dip * b.Px * (does.What == Hands.DigIn ? 0.16f : does.What == Hands.Load ? 0.06f : -0.07f); if (does.What == Hands.DigIn) r *= 1f - 0.14f * dip; }
         Vector3 Map(Vector2 v) => new(c.X + v.X - v.Y * lean, c.Y + v.Y, 0f);
 
         int sides = Sides(u);
@@ -358,7 +378,7 @@ public static partial class View3D
         var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, Pal.Colorblind ? 0.75f : 0.55f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
         Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), 0.90f * a));
         Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || dim || b.Far ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
-        if (does != null) AtWork(does, c, r, a);
+        if (does != null && does.What != Hands.Throw) _atWork.Add((does, c, r, a));
         if (hit > 0f) Band(Map, sides, r - 0.5f, r + 1f + 1.2f * hit, 0.9f, Fade(Color.White, 0.55f * hit * a));
         if (m == Mark.Boss) Band(Map, sides, r + 3.5f, r + 5.5f, 0.9f, Fade(ink, a));
         if (_live != null && _live.HoverValid && _live.HoverX == u.X && _live.HoverY == u.Y && _live.IsPlayerInteractive())
@@ -388,7 +408,7 @@ public static partial class View3D
         if (_live != null && _live.HasHvt && u == _live.Hvt && !AimedAt(u)) Brackets(c, r + 7f, Fade(Pal.VipGold, 0.75f + 0.25f * MathF.Sin(t * 4.2f)));
     }
 
-    /// A magazine: its rounds click in round the plate one by one. Digging in: four corners close on it. A watch: a ring goes out.
+    /// A magazine: its rounds click in round the plate one by one. Digging in: a shell closes on it. A watch: a ring goes out.
     static void AtWork(Gesture q, Vector2 c, float r, float a)
     {
         float t = q.Age, fade = Util.Clamp((1f - t) * 4f, 0f, 1f) * MathF.Max(a, 0.8f);
@@ -398,7 +418,30 @@ public static partial class View3D
                 float a0 = (i + 0.12f) * 360f / q.N - 90f, a1 = (i + 0.88f) * 360f / q.N - 90f; bool there = t * 1.35f > (i + 1f) / (q.N + 1f);
                 Raylib.DrawRing(c, r + 5f, r + 8.5f, a0, a1, 8, Fade(there ? Pal.Txt : Pal.TxtDim, fade * (there ? 1f : 0.35f)));
             }
-        else if (q.What == Hands.DigIn) Brackets(c, r + 5f + 16f * (1f - Util.EaseOutQuad(MathF.Min(1f, t * 1.8f))), Fade(Pal.Good, fade));
+        else if (q.What == Hands.DigIn)
+        {
+            // a six-sided shell closes on it and sits for a moment (four corners were mostly under the neighbours)
+            float close = Util.EaseOutQuad(MathF.Min(1f, t * 2.2f)), rr = r + 3.5f + 20f * (1f - close), wide = 2f + 2.5f * close;
+            Band(v => new Vector3(c.X + v.X, c.Y + v.Y, 0f), 6, rr, rr + wide, 0.9f, Fade(Pal.Good, fade * (0.4f + 0.6f * close)));
+        }
+        else if (q.What == Hands.Mend)
+        {
+            float close = Util.EaseOutQuad(MathF.Min(1f, t * 1.7f)), rr = r + 4f + 20f * (1f - close);
+            Raylib.DrawRing(c, rr, rr + 3f, 0f, 360f, 40, Fade(Pal.Good, fade * (0.35f + 0.65f * close)));
+            for (int i = 0; i < 3; i++)        // three crosses rise beside it
+            {
+                float s = Util.Clamp(t * 1.5f - i * 0.18f, 0f, 1f); if (s <= 0f || s >= 1f) continue;
+                var p = c + new Vector2((i - 1) * r * 0.95f, r * 0.2f - s * r * 1.5f); float h = 5.5f - i % 2, al = MathF.Min(1f, (1f - s) * 2.5f);
+                Raylib.DrawLineEx(p - new Vector2(h, 0), p + new Vector2(h, 0), 3f, Fade(Pal.Good, al)); Raylib.DrawLineEx(p - new Vector2(0, h), p + new Vector2(0, h), 3f, Fade(Pal.Good, al));
+            }
+        }
+        else if (q.What == Hands.Arrive)
+        {
+            // a beam from above, and its shape closing on it: it is new here
+            float beam = Util.Clamp(1f - t * 2.2f, 0f, 1f), rr = r + 5f + 26f * (1f - Util.EaseOutQuad(MathF.Min(1f, t * 1.6f)));
+            if (beam > 0f) for (int i = 0; i < 6; i++) { float y = r + i * r * 0.9f; Raylib.DrawLineEx(c - new Vector2(0, y), c - new Vector2(0, y + r * 0.9f), 5f * beam, Fade(Pal.Foe, 0.85f * beam * (1f - i / 6f))); }
+            Band(v => new Vector3(c.X + v.X, c.Y + v.Y, 0f), 4, rr, rr + 3f, 0.9f, Fade(Pal.Foe, fade));
+        }
         else Raylib.DrawRing(c, r + 2f + 18f * Util.EaseOutQuad(t), r + 4.5f + 18f * Util.EaseOutQuad(t), 0f, 360f, 40, Fade(Pal.Accent, fade * (1f - 0.5f * t)));
     }
 
