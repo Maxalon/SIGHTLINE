@@ -143,7 +143,7 @@ public static partial class Hud
     }
     static string NextGo(Run run, Debrief d) => d.Rest.Count + d.Takes.Count == 0 ? null : string.Join(", ", new[] {
         d.Rest.Count > 0 ? $"{string.Join(" and ", d.Rest)} rest{(d.Rest.Count == 1 ? "s" : "")}{(d.Passed ? $" ({run.NextDeployCap} go: the unhurt first, then rank, then HP)" : "")}" : null,
-        d.Takes.Count > 0 ? $"{string.Join(" and ", d.Takes)} go{(d.Takes.Count == 1 ? "es" : "")}" : null }.Where(t => t != null));
+        d.Takes.Count > 0 ? $"{string.Join(" and ", d.Takes)} come{(d.Takes.Count == 1 ? "s" : "")} along" : null }.Where(t => t != null));
     const string AllBack = "Nobody was lost", Fit = "FIT AGAIN: ", Next = "NEXT MISSION: ", NewBonds = "NEW BONDS, ", Healed = "PATCHED UP, HP: ";
 
     /// Every pair, each name written as seldom as it can be: "VEGA with HAWK and KRESS; HAWK with NOX".

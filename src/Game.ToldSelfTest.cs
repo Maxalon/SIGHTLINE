@@ -164,7 +164,7 @@ public partial class Game
                 var rows = Hud.ReportRows(r); string all = string.Join("\n", rows);
                 Must(rows.Count(s => s.Contains("BOND")) == 1 && all.Contains("VEGA with HAWK and KRESS") && all.Contains("HAWK with NOX"), "G: bonds: " + all);
                 Must(rows.FindIndex(s => s.Contains("WOUNDED")) < rows.FindIndex(s => s.StartsWith("BONUS")) && rows.FindIndex(s => s.StartsWith("BONUS")) < rows.FindIndex(s => s.StartsWith("VEGA:")) && rows.FindIndex(s => s.StartsWith("VEGA:")) < rows.FindIndex(s => s.Contains("BOND")), "G: order: " + all);
-                Must(all.Contains("HAWK (wounded) rests, IBIS goes") && all.Contains("BISHOP +5") && rows.Count == 8, $"G: {rows.Count} rows: " + all);
+                Must(all.Contains("HAWK (wounded) rests, IBIS comes along") && all.Contains("BISHOP +5") && rows.Count == 8, $"G: {rows.Count} rows: " + all);
             }
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n').FirstOrDefault()); }

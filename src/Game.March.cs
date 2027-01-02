@@ -693,7 +693,7 @@ public partial class Game
     {
         if (_plan == null || (x, y) != (HoverX, HoverY)) return null;
         string who = _plan.Squad ? "SQUAD: " : "", what = _plan.ClimbTo >= 0 ? $"CLIMB TO {View3D.FloorName(_plan.ClimbTo)}" : (Grid.FloorAt(x) > 0 ? View3D.FloorName(Grid.FloorAt(x)) + "  " : "") + "MARCH";
-        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {(ThisTurn(_plan) ? "THIS TURN" : $"{_plan.Turns} {(_plan.Turns == 1 ? "TURN" : "TURNS")}{(IntoTheDark(_plan) ? " OR MORE" : "")}")}{(_plan.Squad ? StayWord : "")}{(_plan.Stay.Count == 0 ? "" : ", " + StayLine(_plan.Stay))}{(_plan.But == null ? "" : ", " + _plan.But)}{(WaitsFor(_plan) is { } w ? $", WAITS FOR {w.Name}: NO ACTION LEFT" : "")}";
+        return _plan.No != null ? $"{who}NO MARCH, {_plan.No}" : $"{who}{what}, {(ThisTurn(_plan) ? "THIS TURN" : $"{_plan.Turns} {(_plan.Turns == 1 ? "TURN" : "TURNS")}{(IntoTheDark(_plan) ? " OR MORE" : "")}")}{(_plan.Squad ? StayWord : "")}{(_plan.Stay.Count == 0 ? "" : ", " + StayLine(_plan.Stay))}{(_plan.But == null ? "" : ", " + _plan.But)}{(WaitsFor(_plan) is { } w ? $", KEEPS NEAR {w.Name}, WHO HAS NO ACTION LEFT" : "")}";
     }
 
     /// SIGHTLINE_MARCHWAIT=0: the turn ends over a soldier a tile short of the zone, and the line at the pointer does not say whom the march will wait for.
@@ -863,7 +863,7 @@ public partial class Game
         if (_orders.Values.Any(o => o.Squad) && Selected is { } s && Unarmed(s)) Selected = Foremost();
         Drop(); Note("MARCH STOPPED: " + why, true); if ((_ailShown = _ailWho) is { CanAct: true } ill) Selected = ill; _ailWho = null; _noteBy = Selected; _noteOf = _noteFoe; if (why.StartsWith("NEW CONTACT, ")) _contact = why; if (Phase == Phase.EnemyTurn && _noteFoe is { Active: true } came) _cameAt = CameAt(came);
         if (_noteFoe is { } foe && (Phase == Phase.PlayerTurn || _cameAt != null)) _glimpse = $"MARCH STOPPED: {foe.Name} WAS SEEN {(_cameAt != null ? "IN THEIR TURN" : "ON THE WAY")}{CameAt(foe)}, OUT OF SIGHT AGAIN";
-        LogMarch("March stopped: ", log ?? why);
+        LogMarch("March stopped: ", log ?? (why.StartsWith("NEW CONTACT, ") ? "NEW CONTACT" : why));      // what they know of us changes while the note is up, and the log would contradict it
     }
 
     // ══════════════════ what stops it ══════════════════
