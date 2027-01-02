@@ -65,6 +65,8 @@ public struct ShotResult
     public bool Crit;
     public bool Graze;   // hit for minimum damage only; not a full hit but not a miss
     public int Damage;
+    /// Ordered by a hostile the squad did not see at that moment.
+    public bool Dark;
     public ShotOdds Odds;
     /// The chance that was rolled: Odds.HitChance with the second-shot, reaction and lock terms on it. 0: nothing was rolled.
     public int Rolled;

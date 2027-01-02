@@ -206,6 +206,7 @@ echo -n "PROMOTEST : "; verdict "$(SIGHTLINE_PROMOTEST=1 run | grep -oE "PROMOTE
 echo -n "RELIEFTEST: "; verdict "$(SIGHTLINE_RELIEFTEST=1 run | grep -oE "RELIEFTEST: (PASS|FAIL)" | head -1)"
 echo -n "ENDTEST   : "; verdict "$(SIGHTLINE_ENDTEST=1 run | grep -oE "ENDTEST: (PASS|FAIL)" | head -1)"
 echo -n "UNSEENTEST: "; verdict "$(SIGHTLINE_UNSEENTEST=1 run | grep -oE "UNSEENTEST: (PASS|FAIL)" | head -1)"
+echo -n "REACHTEST: "; verdict "$(SIGHTLINE_REACHTEST=1 run | grep -oE "REACHTEST: (PASS|FAIL)" | head -1)"
 echo -n "RANKTEST : "; verdict "$(SIGHTLINE_RANKTEST=1 run | grep -oE "RANKTEST: (PASS|FAIL)" | head -1)"
 echo -n "UPTEST : "; verdict "$(SIGHTLINE_UPTEST=1 run | grep -oE "UPTEST: (PASS|FAIL)" | head -1)"
 echo -n "AIGUNSTEST : "; verdict "$(SIGHTLINE_AIGUNSTEST=1 run | grep -oE "AIGUNSTEST: (PASS|FAIL)" | head -1)"
