@@ -773,6 +773,7 @@ public class GrenadeAnim : Anim
         g.Fx.DirSparks(_to, new Vector2(1f, -0.3f), Pal.RGBA(150, 120, 84), 14, 240f, MathF.PI, 3.5f);
         g.Fx.PlaceFx--;
 
+        var dark = Thrower.Team == Team.Player && Game.FogKillSays ? g.Enemies.FindAll(e => e.Alive && !Vision.Shows(e)) : null;
         // chew up cover in the blast: a frag cracks high->low and clears low cover (3.6)
         for (int x = Tx - Radius; x <= Tx + Radius; x++)
             for (int y = Ty - Radius; y <= Ty + Radius; y++)
@@ -843,6 +844,7 @@ public class GrenadeAnim : Anim
             g.SetBarrelCredit(Thrower);
             foreach (var (x, y) in barrels) g.DetonateBarrel(x, y);
         }
+        if (dark != null) g.DiedInTheDark(Thrower, dark.FindAll(e => !e.Alive), Tx, Ty);
     }
 
     public override void Draw(Game g)

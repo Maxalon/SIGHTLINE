@@ -14,6 +14,7 @@ namespace Sightline;
 // Nor does it fetch the group that waits at the EVAC (src/Game.WayOut.cs): the banner says so.
 // Whoever is called then walks until it sees somebody (CallComes; SIGHTLINE_CALLCOMES=0: it may dig in on the way).
 // SIGHTLINE_RALLY=0; at,from prices it.
+// The mid-boss never stays behind: awake at the call, wounded, or with the squad lost from sight, it comes like the others and goes on looking (MidComes; SIGHTLINE_MIDCOMES=0).
 public partial class Game
 {
     public static int RallyAt = 5, RallyFrom = 3;
@@ -26,7 +27,12 @@ public partial class Game
     /// once the call is out nobody but the EVAC guard digs in or stands down for good: they go to where they last knew somebody, then to the ground the mission is about, then look in a widening ring, as reinforcements do. Nobody is told more.
     public static bool CallAll;
     bool _callOut;                  // the call has been heard on this board
-    internal bool CallKeeps(Unit e) => CallAll && _callOut && !HoldsTheExit(e);
+    /// The one of them with a name and a banner stood wounded behind a wall for twelve turns while the squad walked an empty board.
+    public static bool MidComes = true;
+    /// THE LAST ONES HUNT. In three of four empty turns after the first fight one or two hostiles were awake, nine to seventeen tiles off, and had lost the squad. With this, from the call on they are told where the squad is, every turn, and nobody awake stays behind.
+    public static bool HuntLast;
+    static bool MidBossIs(Unit e) => Bosses.Is(e) && !e.IsBoss;
+    internal bool CallKeeps(Unit e) => _callOut && (CallAll && !HoldsTheExit(e) || MidComes && MidBossIs(e) && !HoldsTheExit(e) && !KeepsPost(e) || HuntLast && e.Active && !KeepsPost(e));
     internal bool Summoned(Unit e) => CallComes && (_summoned.Contains(e.PodId) || CallKeeps(e));
 
     readonly List<(Unit who, int x, int y)> _called = new();       // what the call said, until it is heard
@@ -38,7 +44,7 @@ public partial class Game
     {
         var where = new List<(Unit who, int x, int y)>();
         if (RallyAt <= 0 || !AiFog || Mode != GameMode.Campaign || Atlas.Tall || SquadConcealed || _run.Mission < RallyFrom || _run.Mission >= Run.MaxMissions || Enemies.Count(e => e.Alive) > RallyAt) return where;
-        if (!Sleepers.Any(e => !RallyWarns || e.Mobility > 0)) return where;
+        if (!Sleepers.Any(e => !RallyWarns || e.Mobility > 0) && !(HuntLast && !_callOut && Enemies.Any(e => e.Alive && e.Active && e.Mobility > 0 && !KeepsPost(e)))) return where;
         var told = Enemies.Where(e => e.Alive && e.Active).Select(e => Mind(e.PodId)).OrderByDescending(m => m.Contact).FirstOrDefault(m => m.Seen.Count > 0);
         if (told != null) where.AddRange(told.Seen.Where(s => !s.Key.Downed).Select(s => (s.Key, s.Value.ghost.X, s.Value.ghost.Y)));
         if (where.Count == 0 && _loud.by is { Alive: true } by && _loud.turn == turn && !_loud.quiet) where.Add((by, _loud.x, _loud.y));
@@ -49,17 +55,26 @@ public partial class Game
     void Rally()
     {
         if (!RallyWarns) { _called.Clear(); _called.AddRange(CallSays(_turnCount)); }
-        if (_called.Count == 0) return;
+        if (_called.Count == 0) { Hunt(); return; }
         var idle = Sleepers;
+        if (MidComes) foreach (int pod in Enemies.Where(e => e.Alive && e.Active && MidBossIs(e) && !HoldsTheExit(e) && !KeepsPost(e) && Mind(e.PodId).Seen.Count == 0).Select(e => e.PodId).Distinct().ToList()) foreach (var (who, x, y) in _called) Learn(pod, who, x, y);
         foreach (int pod in idle.Select(e => e.PodId).Distinct()) foreach (var (who, x, y) in _called) Learn(pod, who, x, y);
         foreach (var e in idle) { MdWoke(e.PodId, 'R'); e.Alert = AlertLevel.Alert; _summoned.Add(e.PodId); }
-        _called.Clear(); _callOut = true; if (idle.Count == 0) return;
+        _called.Clear(); _callOut = true; Hunt(); if (idle.Count == 0) return;
         AiTele.Add("rally");
         _rallied = !RallyWarns;
     }
+    /// Where everybody on their feet stands as the hostiles' turn begins; not who is in SHADOW.
+    void Hunt()
+    {
+        if (!HuntLast || !_callOut || HoldLive) return;
+        foreach (int pod in Enemies.Where(e => e.Alive && e.Active && e.PodId >= 0 && !KeepsPost(e)).Select(e => e.PodId).Distinct().ToList())
+            foreach (var p in Players) if (p.Alive && !p.Downed && p.Shadowed == 0 && p.CarriedBy == null && !(p == Vip && CaptiveLocked)) Learn(pod, p, p.X, p.Y);
+    }
     bool _rallied;
     /// The top bar's word for the turn between the call and the coming: a banner is gone before the turn is planned. Not how many nor from where: nobody knows.
-    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WhoStays is { } but ? $"ALL SLEEPERS BUT THE {but} SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true) : null;
+    public (string say, bool now)? RallyHud => _called.Count > 0 && Phase == Phase.PlayerTurn ? ((WhoStays is { } but ? $"ALL SLEEPERS BUT THE {but} SET OUT" : Sleepers.Count == 0 ? "THE LAST ONES SET OUT" : "THE SLEEPERS SET OUT") + " AS THIS TURN ENDS", true)
+        : HuntLast && _callOut && !HoldLive && Phase == Phase.PlayerTurn && Enemies.Any(e => e.Alive && e.Active && e.Mobility > 0 && !KeepsPost(e)) ? ("THE LAST ONES KNOW WHERE YOU ARE", false) : null;
     /// Who sleeps and is not called.
     string WhoStays => WayOutHeld ? "EVAC GUARD" : TargetPosted && !Hvt.Active ? TargetAlone ? "TARGET" : "TARGET'S GROUP" : null;
     /// As the squad's turn begins: that they come, not from where, nor how many.
@@ -68,8 +83,8 @@ public partial class Game
         if (RallyWarns && _called.Count == 0) { _called.AddRange(CallSays(_turnCount - 1)); _rallied = _called.Count > 0; }
         if (!_rallied) { TeleCall(false); return; }
         bool more = RallyWarns && Objective == Objective.Defend, held = WhoStays != null;     // waves come too: these are not all. Nor are they where a group waits at the EVAC
-        _rallied = false; TeleCall(true); ShowBanner(held ? $"ALL SLEEPERS BUT THE {WhoStays} ARE COMING" : "THE SLEEPERS ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = (RallyWarns ? "they go where you were, as this turn ends" : "they were told where you were") + (more ? ", and any wave comes besides" : "") + (CallAll ? "" : ". Some may stay behind");
-        Stats.Log(_turnCount, (int)Team.Enemy, held ? $"All sleepers but the {(WayOutHeld ? "EVAC guard" : TargetAlone ? "target" : "target's group")} are coming" : "The sleepers are coming");
+        _rallied = false; TeleCall(true); ShowBanner(held ? $"ALL SLEEPERS BUT THE {WhoStays} ARE COMING" : HuntLast && Sleepers.Count == 0 ? "THE LAST ONES ARE COMING" : "THE SLEEPERS ARE COMING", true, Audio.CueFor(Audio.GameEvent.Contact)); BannerSub = HuntLast && !HoldLive ? "from the end of this turn on everybody awake knows where you are" + (more ? ", and any wave comes besides" : "") : (RallyWarns ? "they go where you were, as this turn ends" : "they were told where you were") + (more ? ", and any wave comes besides" : "") + (CallAll ? "" : ". Some may stay behind");
+        Stats.Log(_turnCount, (int)Team.Enemy, held ? $"All sleepers but the {(WayOutHeld ? "EVAC guard" : TargetAlone ? "target" : "target's group")} are coming" : HuntLast && Sleepers.Count == 0 ? "The last ones are coming" : "The sleepers are coming");
         BannerMax = BannerTimer = 4f;       // two lines to read, once a mission
     }
 }

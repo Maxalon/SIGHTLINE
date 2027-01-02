@@ -55,6 +55,8 @@ public partial class Game
 
             int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHSEEDS"), out int wideSeeds); int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_MARCHONE"), out int onlySeed); if (wideSeeds > 0) goto Stairs; if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") == "e") goto Towers; if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHLEG") == "w") goto Words;
             // ── (a) by order and by hand
+            // (a walk that ends where a hostile comes into sight cannot be given by hand: the leg on the halt has that)
+            bool halts0 = MarchHalts; MarchHalts = false;
             foreach (int floors in new[] { 0, 5 }) for (int seed = 0; seed < 16; seed++) foreach (bool alone in new[] { true, false })
             {
                 string at = $"seed{seed} x{floors}{(alone ? "" : " with hostiles")}"; var g = Stage(seed, floors, Objective.Hack); if (alone) Alone(g);
@@ -92,6 +94,7 @@ public partial class Game
                 else if (Say(b) is var hand && hand != mine) Fail($"(a) {at}: by hand it ends elsewhere\n      march {mine}\n      hand  {hand}"); else twins++;
             }
 
+            MarchHalts = halts0;
             // a flat, scanned board with nothing on it; the last hostile stays walled in
             Game Bare(int seed)
             {
@@ -345,6 +348,23 @@ public partial class Game
                     if (g._orders.Count > 0 && !g.MarchWaits && g.Phase == Phase.PlayerTurn) { Press(g); Settle(g); }
                 }
                 if (spent > 0 || front > 1) Fail($"(b) the drive and the last action: {spent} spent beside the dark, {sq[0].Name} {front} tiles in front"); if (sq.Any(p => Util.TileDist(p.X, p.Y, g.Grid.W - 6, 8) > 6)) Fail($"(b) the drive: not all there, '{g._marchNote}'");
+            }
+            {   // a hostile comes into sight while the foremost walks on the last action: the walk ends there, in cover if there is some beside it, and not at its end. SIGHTLINE_MARCHHALTS=0 fails
+                var far = new int[2]; bool was = MarchHalts;
+                for (int k = 0; k < 2; k++)
+                {
+                    MarchHalts = k == 1 && was; var g = Bare(1); Look(g); var sq = g.MarchSquad; foreach (var p in sq) p.Mobility = 6; if (!Send(g, (g.Grid.W - 4, 8))) Fail($"(b) the halt: '{g._marchNote}'"); foreach (var p in sq) p.ActionsLeft = 1;
+                    g.Grid.Tiles[12, 2] = TileType.Floor; Unit walks = null; int x0 = 0; var e = g.Enemies[0];
+                    for (int i = 0; i < 400 && g._orders.Count > 0 && g.Phase == Phase.PlayerTurn; i++)
+                    {
+                        if (i == 0) { g._walkEnd = g._armedAt = -9; g.RequestEndTurn(); }
+                        g.Update(0.05f); Look(g); if (walks == null && g._anims.FirstOrDefault(a => a is MoveStepAnim) is MoveStepAnim m) { walks = m.Unit; x0 = walks.X; }
+                        if (walks != null && walks.X > x0 && !e.Alive) { e.Alive = true; e.Hp = 4; e.Alert = AlertLevel.Alert; (e.X, e.Y) = (walks.X + 9, walks.Y); e.SyncPos(); Look(g); }
+                    }
+                    for (int i = 0; i < 100 && g._anims.Count > 0; i++) { g.Update(0.05f); Look(g); } far[k] = walks == null ? -1 : walks.X - x0;
+                    if (!e.Alive || g._marchNote?.Contains("IN SIGHT") != true) Fail($"(b) the halt: nobody came into sight, '{g._marchNote}'");
+                }
+                MarchHalts = was; if (far[0] < 4 || far[1] < 1 || far[1] > far[0] - 2) Fail($"(b) a hostile in sight after one step of the last action: the walk goes on for {far[1]} tiles, {far[0]} without the rule");
             }
             foreach (int seed in new[] { 0, 1, 2, 3, 4, 5 })
             {   // at the task: it says so while the others are still on their way

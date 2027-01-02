@@ -2308,6 +2308,7 @@ public partial class Game
         //   not just fail TUTTEST, it breaks the lesson for a real player.
         if (Mode != GameMode.Training && !Grid.AnyRift)
             Mission.StampBuildings(Grid, Players, Enemies);
+        if (Mode == GameMode.Campaign) OpenTheLanding();
         ReckonSwift();
 
         // P70: a new mission starts with nothing scanned. Without this the scan memory carried over
@@ -3952,6 +3953,19 @@ public partial class Game
         Stats.Log(_turnCount, (int)(u.Team == Team.Player ? Team.Enemy : Team.Player), $"{by} > {u.Name}  {oc} {dmg}", oc);
     }
 
+    /// SIGHTLINE_FOGKILL=0: a frag that kills somebody nobody sees says nothing. The kill paid its thrower all the same, in XP and actions, and that was the only word of it.
+    public static bool FogKillSays = true;
+    /// That somebody died in the blast out of sight: how many, and by whose frag. Not who it was, and nothing of anybody it only hurt: that one is alive, and its place is its own.
+    /// A mark of LAST SEEN inside the blast goes with them; one elsewhere stays, for nobody knows that it was that one.
+    public void DiedInTheDark(Unit by, List<Unit> dead, int x, int y)
+    {
+        if (dead.Count == 0) return;
+        foreach (var e in dead) if (View3D.SightingOf(e) is { } s && Grid.Near(s.x, s.y, x, y, GrenadeAnim.Radius)) { View3D.SawFall(e); _fellSeen.Add(e); }
+        string who = dead.Count == 1 ? "SOMEBODY OUT OF SIGHT" : $"{dead.Count} OUT OF SIGHT";
+        Stats.Log(_turnCount, (int)Team.Player, $"{by.Name}'s FRAG > {who}  KILL", "KILL");
+        Fx.PlaceFx++; Fx.PopText(Util.TileCenter(x, y) + new Vector2(0, -26), dead.Count == 1 ? "KILL, OUT OF SIGHT" : $"{dead.Count} KILLS, OUT OF SIGHT", Pal.Accent, 20f, outcome: true); Fx.PlaceFx--;
+    }
+
     /// Bleeding costs HP with every step: one number and one line of the log for one walk. Each step for itself it was a heap of seven "-1 BLEED" over
     /// somebody who runs, and nothing else left in the log.
     public static bool OneDrip = true;        // off only for the self-test
@@ -5547,6 +5561,8 @@ public partial class Game
             if (FlagPointed(m) is { } here && OwnFlag(here) && WorkWord(here) is { } press) { Refuse(press); return; }
             if (FlagPointed(m) is { } flag && !SquadPicked && !OwnFlag(flag)) { View3D.LookAt(Atlas.Floor(flag.x)); View3D.KeepFloor(this); Audio.Play("select"); return; }      // it stands on another floor: go and look. The whole squad is sent there
             if (CalloutText != null && Raylib.CheckCollisionPointRec(m, Hud.TipCard)) { CalloutText = null; _tipCooldown = 5f; return; }
+            // the squad is picked and the click meant ground that is none: it said nothing, and the order was taken for given. Panels and cards over the board are no ground
+            if (!HoverValid && SquadPicked && MarchOffSays && !Hud.Panels.Any(p => Raylib.CheckCollisionPointRec(m, p))) { Note("NO MARCH: THAT IS OFF THE BOARD. CLICK A TILE, OR ESC", true); return; }
             if (!HoverValid || (!ClickGuard || SeenUnitAt(HoverX, HoverY) != null) && Hud.StrayClick(m)) return;      // on open ground BoardAct says why
             if (SeenUnitAt(HoverX, HoverY) is { Team: Team.Enemy }) Hud.ClickedToFire(m);
             PressBoard(HoverX, HoverY);
@@ -8380,8 +8396,12 @@ public partial class Game
     /// so SETTINGSTEST can leave the shop the way the player does.
     public void ProceedFromShop() { _shopDone = true; ArmoryMode = false; ArmorySoldier = null; Hand = null; Audio.Cue(Audio.GameEvent.Turn); }
 
+    /// SIGHTLINE_SHOPWAITS=0: the question of the shop's Enter is forgotten after four seconds.
+    public static bool ShopWaits = true;
     void HandleShopClick()
     {
+        // KEEP n INTEL? stands until it is answered: it ran out after four seconds, and a slow second Enter only asked again. Anything else that is done here takes it back
+        if (ShopWaits && Asks("shop")) { if (Inp.IsMouseButtonPressed(MouseButton.Left) || Inp.IsMouseButtonPressed(MouseButton.Right) || Inp.IsKeyPressed(KeyboardKey.A) || Inp.IsKeyPressed(KeyboardKey.Escape)) _asked = null; else _askedAt = Inp.GetTime(); }
         if (Inp.IsKeyPressed(KeyboardKey.Enter)) { if (!ShopSlots().Any(CanBuy) || Sure("shop")) ProceedFromShop(); return; }
         // [A] toggles the ARMORY sub-screen; Esc backs out of it.
         if (Inp.IsKeyPressed(KeyboardKey.A)) { ToggleArmory(); return; }

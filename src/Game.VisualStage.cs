@@ -552,6 +552,8 @@ public partial class Game
                 foreach (var t in StageNear((e.X, e.Y), 1, 9, map).Where(t => !Grid.IsBarrel(t.x, t.y)).Take(1)) Grid.Barrel[t.x, t.y] = true;
                 squad[0].Grenades = 1; BriefLines = null; _stageTile = (e.X, e.Y); _stageArm = squad[0]; _stageVerb = "grenade"; break;
             }
+            case "fragwall":   // after foes and cook: low and high cover round the hostile, to see which of it the frag breaks
+                if (_stageTile is { } hub) { int n = 0; foreach (var t in StageNear(hub, 1, 9, map).Concat(StageNear(hub, 2, 9, map)).Where(t => UnitAt(t.x, t.y) == null && !Grid.IsBarrel(t.x, t.y)).Take(5)) { bool high = n++ % 2 == 1; Grid.Tiles[t.x, t.y] = high ? TileType.HighCover : TileType.LowCover; Grid.SetCoverHp(t.x, t.y); } } break;
             case "lastone":    // after foes: one hostile left with a wound to die of, one of the squad at half HP, a corpsman beside them
                 foreach (var e in Enemies.Where(e => e.Alive).OrderByDescending(e => Vision.Shows(e) && CanTarget(squad[0], e)).Skip(1).ToList()) { e.Alive = false; e.Hp = 0; }
                 squad[1].Hp = squad[1].MaxHp / 2; squad[2].Cls = "CORPSMAN"; squad[2].Rank = 3; foreach (var e in Enemies.Where(e => e.Alive)) { e.Hp = 2; e.HvtGuarded = false; var n = StageNear((squad[0].X, squad[0].Y), 4, 1, map)[0]; StagePut(e, n.x, n.y); } View3D.Observe(this); BriefLines = null; break;

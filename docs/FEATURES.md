@@ -406,7 +406,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **The freed captive follows behind:** at the start of the squad's turn it comes by itself, only where no known hostile sees it, behind the soldiers and into the zone
   after one; with nowhere safe it says STAYS BACK, two turns at most; far behind it runs two moves. Sent somewhere by hand, or told to HUNKER, it WAITS HERE until
   the squad is more than a move further off (`SIGHTLINE_LEASHHOLD=0`). A march frees the caged one only if it was sent to them (`SIGHTLINE_MARCHFREES=0`). `src/Game.Leash.cs`, `SIGHTLINE_LEASHTEST`, `SIGHTLINE_ORDERTEST`; off
-  `SIGHTLINE_LEASHSAFE=0`. A march stops once for a hostile who knows nothing, and again only for news (`SIGHTLINE_MARCHCALM=0`).
+  `SIGHTLINE_LEASHSAFE=0`. A march stops once for a hostile who knows nothing, and again only for news (`SIGHTLINE_MARCHCALM=0`). A walk of the march ends where the hostile comes into sight, in cover if there is some two steps on, and the foremost soldier ends their last action in cover if that costs two tiles at most (`SIGHTLINE_MARCHHALTS=0`: on to the end of the walk). A click off the board while the squad is picked says so (`SIGHTLINE_MARCHOFF=0`).
 - **The blow comes first:** a pod startled out of hiding by a frag, a shot or a verb stands where it is until that has landed, and whoever is left then runs for cover.
   `src/Game.BlowFirst.cs`, `SIGHTLINE_BLOWTEST`; off `SIGHTLINE_BLOWFIRST=0`.
 - **They come looking:** in a tower of four floors or more, ELIMINATE and DECAPITATE, the pods leave their posts once the squad is known and
@@ -424,7 +424,7 @@ seeds (mix of WIN/LOSE, no exceptions):
   board, the units, what each side knows, the objective and the dice. No manual save. The other modes
   save nothing mid-fight. A new field is saved by itself or the test names it. (`SIGHTLINE_MISSIONSAVETEST`,
   `SIGHTLINE_TWINTEST`; rules and reasons in `docs/DESIGN.md` §5.1.)
-- **Intel currency + requisition shop:** each cleared mission grants `Intel`
+- **Intel currency + requisition shop:** each cleared mission grants `Intel` The question KEEP n INTEL? stands until it is answered (`SIGHTLINE_SHOPWAITS=0`: four seconds).
   (`Run.Intel`, persisted); the barracks opens with a REQUISITION screen to spend it
   on a medkit, +2 max HP, or a bonus perk before choosing the next deployment.
 - **Enemy variety:** Grunt / Scout / Bruiser / Medic plus **Sniper** (kites to range),
@@ -746,7 +746,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **How a DEFEND and a DECAPITATE went (headless):** one `MODETELE` line a mission under `SIGHTLINE_AITELE=1`: hostile shots and hurt soldiers a turn, each wave's turn, edge, bodies and how many
   died without having fired, who woke the target and how far from its post it fell. `src/Game.ModeTelemetry.cs`; read it with `docs/measurements/modes90/an.py`.
 - **The way out is held (STEAL and HACK, missions 4 to 9, big boards):** one of the groups waits round the EVAC, no noise and no call
-  draws it off, and the squad lands nearer to the task. Nobody is added; the briefing says so. `src/Game.WayOut.cs`; `SIGHTLINE_WAYHELD=0`.
+  draws it off, and the squad lands nearer to the task. Nobody is added; the briefing says so. `src/Game.WayOut.cs`; `SIGHTLINE_WAYHELD=0`. On a big board up to three pieces of cover are left out where the squad lands if they would shut a soldier in or send them more than seven tiles round (`src/Game.Landing.cs`; `SIGHTLINE_LANDING=0`).
   Not in a SABOTAGE. Where one is fought (machines, groups, deaths, charges): the `KSAB` line of `SIGHTLINE_KILLTELE=1 SIGHTLINE_AITELE=1`, `src/Game.SabTelemetry.cs`.
   In a tower half of the group at the task waits at the pad on the roof, or the group that is up there anyway; a fight a floor below does not
   fetch them. `SIGHTLINE_WAYTOWER=0`; TOWER.md §22.
@@ -877,7 +877,7 @@ seeds (mix of WIN/LOSE, no exceptions):
 - **PATCH asks whom**; BREAK COVER counts a tall piece knocked down to a low one; the shot card says BLOCKS THE STAIR, and so does the pointer before a last move ends on a stair or ladder head somebody below still needs; roster words explain themselves under the pointer.
 - **Four rooms under a tall tower's roof** (VAULT, ARCHIVE, CONTROL ROOM, CELL BLOCK), never the same in two buildings running (`Run.MapRule` 4, `SIGHTLINE_VAULTS=0`, `docs/TOWER.md` 21).
 - **A click on a stair in reach climbs now** (`SIGHTLINE_CLIMBNOW=0`); a turn with everybody down passes by itself.
-- **A called group comes** ("THE SLEEPERS ARE COMING"): it walks until it sees somebody (`SIGHTLINE_CALLCOMES=0`). Whoever was awake at the call may stay put, and who finds nobody stops: the banner says some may stay behind. An option, off:
+- **A called group comes** ("THE SLEEPERS ARE COMING"): it walks until it sees somebody (`SIGHTLINE_CALLCOMES=0`). Whoever was awake at the call may stay put, and who finds nobody stops: the banner says some may stay behind. The mid-boss never does: awake, wounded or with the squad lost from sight, it comes too and goes on looking (`SIGHTLINE_MIDCOMES=0`). An option, off:
   `SIGHTLINE_CALLALL=1` makes those come too, the wounded as well, to where they last knew somebody, then to the ground the mission is about, then in a widening ring (`Game.CallKeeps`, CALLCOMESTEST).
   `SIGHTLINE_CALLTELE=1` prints who is where after the banner, `SIGHTLINE_CALLWAIT=n` lets the bots wait for them.
 - **No SABOTAGE in act 2:** its towers were half empty, so new campaigns mostly have a HACK there instead; a saved one keeps its map (`Run.MapRule` 3, `SIGHTLINE_SABOTAGEOUT=0`, `docs/TOWER.md` 16).
@@ -1373,7 +1373,7 @@ photographed.
   The bonus is white while open, then BONUS EARNED or BONUS LOST, with a card on hover. After a mission a result card (losses, wounds, bonus, pay) stands before the shop until CONTINUE.
   A drill that was won offers START A CAMPAIGN and DRILL AGAIN. A route through a vent or fire says so. A BROKEN hostile's card says how long it still shoots wild. Tips no longer give away a hostile the scan has not shown.
 - **Said before it happens.** The threat card of a tile warns when a hostile in sight could throw a frag at two or more there (`Game.ClumpWord`), and a carrier's card
-  names its frags. A frag in hand counts the barrels it sets off and says LOUD where somebody would hear it. DEFEND's bar says as which turn's end the next wave lands. Bosses show HP as a
+  names its frags. A frag in hand says how much cover goes and marks it ("COVER: 1 gone, 2 down to LOW"), and the log says when it killed somebody out of sight, never where (`SIGHTLINE_FOGKILL=0`). It counts the barrels it sets off and says LOUD where somebody would hear it. DEFEND's bar says as which turn's end the next wave lands. Bosses show HP as a
   number. The shot that ends the mission says who goes home wounded while a medic could still patch. The boss node names the boss; act 2 briefings say what the ground floor is good for.
   The debrief (`Hud.Report.cs`, `Game.WhyOver.cs`) says why it is over, what it cost, what it paid and what there is to choose, then a row for each soldier; what a word means is under the pointer. `SIGHTLINE_REPORTTEST`. `SIGHTLINE_TOLDTEST`; screenshot stages `clump`, `cook`, `lastone`, `ghost`, `porter`, `turn3`.
 - **Hooks:** `SIGHTLINE_LADDERTEST`; who was hurt, how much HP it had and how many hits it took, and the answers a mission: the `KFOE` line of `SIGHTLINE_KILLTELE=1 SIGHTLINE_AITELE=1`; screenshot stages `lost`, `stage2`, `wardback`, `burning`, `recut`, `called`, `lastround`, `gotaway`, `onemore`; `SIGHTLINE_SNAPDIR` saves runs before each mission and `SIGHTLINE_REPLAY=dir:m[-m2][:reps[:objective]]` plays single missions from them (`src/Game.Replay.cs`); `SIGHTLINE_ORDERS=1` puts the three contracts on a headless draft.

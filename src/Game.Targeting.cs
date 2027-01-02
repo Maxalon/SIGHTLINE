@@ -31,6 +31,8 @@ public sealed class TargetVerb
     public bool Arc, Line;
     /// The tiles the order changes (walls and cover it takes down, ground it opens).
     public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Tiles;
+    /// Cover it breaks: what is gone, and what is only knocked down to half its height (`low`).
+    public Func<Game, Unit, int, int, IEnumerable<(int x, int y, bool low)>> Breaks;
     /// The way it sends its target, or its owner.
     public Func<Game, Unit, int, int, IEnumerable<(int x, int y)>> Path;
     /// It goes on past its target, in tiles: draws the whole line.
@@ -189,6 +191,22 @@ public partial class Game
         return gone;
     }
 
+    /// The cover a frag on this tile breaks, with the barrels it sets off: each blast takes one step off (Grid.DamageCover), HIGH to LOW, LOW to nothing. Only what has been scanned; a drum that goes off
+    /// is marked as one that does. So the player sees before the throw whether the wall a hostile sits behind is gone after it, or their own.
+    public List<(int x, int y, bool low)> FragBreaks(int x, int y)
+    {
+        var off = BarrelsSetOff(x, y); var steps = new Dictionary<(int x, int y), int>();
+        foreach (var (cx, cy, r) in off.Select(b => (b.x, b.y, BarrelRadius)).Prepend((x, y, GrenadeAnim.Radius)))
+            for (int i = cx - r; i <= cx + r; i++) for (int j = cy - r; j <= cy + r; j++)
+                if (Grid.IsCover(i, j) && Vision.At(i, j) != Vision.Unseen && !off.Contains((i, j)) && Grid.Near(cx, cy, i, j, r)) steps[(i, j)] = steps.GetValueOrDefault((i, j)) + 1;
+        return steps.Select(s => (s.Key.x, s.Key.y, low: s.Value == 1 && Grid.Tiles[s.Key.x, s.Key.y] == TileType.HighCover)).ToList();
+    }
+    string BreaksWord()
+    {
+        if (!TgtOk) return ""; var b = FragBreaks(TgtX, TgtY); int gone = b.Count(t => !t.low), low = b.Count - gone; if (b.Count == 0) return "";
+        return " COVER: " + (gone == 0 ? "" : $"{gone} gone") + (gone > 0 && low > 0 ? ", " : "") + (low == 0 ? "" : $"{low} down to LOW") + ".";
+    }
+
     /// What a frag and the barrels it sets off do to one body: GrenadeAnim.Explode's own numbers, then DetonateBarrel's.
     static string BlastWord(Unit p, bool frag, int barrels)
     {
@@ -249,10 +267,11 @@ public partial class Game
     string LoudNote() => SquadConcealed ? " LOUD: it gives the squad away." : PatrolsLive && _loudSaid != _turnCount && (_loud.turn != _turnCount || _loud.quiet) ? " LOUD: patrols near it come to look." : "";
     string FragHint()
     {
-        int off = TgtOk ? BarrelsSetOff(TgtX, TgtY).Count : 0;
-        return HitsNobody() ? "FRAG: NOBODY YOU CAN SEE IS HIT THERE." + LoudNote()
-            : off > 0 ? $"FRAG: sets off {(off == 1 ? "the barrel" : off + " barrels")} too." + LoudNote()
-            : LoudNote() is { Length: > 0 } loud ? "FRAG: hits everyone in the square, yours too." + loud
+        int off = TgtOk ? BarrelsSetOff(TgtX, TgtY).Count : 0; string cover = BreaksWord();
+        return HitsNobody() ? "FRAG: NOBODY YOU CAN SEE IS HIT THERE." + cover + LoudNote()
+            : off > 0 ? $"FRAG: sets off {(off == 1 ? "the barrel" : off + " barrels")} too." + cover + LoudNote()
+            : LoudNote() is { Length: > 0 } loud ? (cover.Length > 0 ? "FRAG: hits yours too." : "FRAG: hits everyone in the square, yours too.") + cover + loud
+            : cover.Length > 0 ? "FRAG: hits everyone in the square." + cover
             : "FRAG: click a tile inside the ring. Hits everyone in the square, one level up or down.";
     }
     bool HitsNobody() => TgtOk && Selected is { } u && Arming?.Marks is { } m && !m(this, u, TgtX, TgtY).Any(p => !p.say.EndsWith("MISSED"));
@@ -277,6 +296,7 @@ public partial class Game
             Radius = (g, u) => GrenadeAnim.Radius,
             Marks = (g, u, x, y) => g.BlastMarks(x, y, BlastWord),
             Tiles = (g, u, x, y) => g.BarrelsSetOff(x, y),
+            Breaks = (g, u, x, y) => g.FragBreaks(x, y),
             Hint = (g, u) => g.FragHint(),
         },
         new()
