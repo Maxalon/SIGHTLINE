@@ -739,6 +739,9 @@ public static class Program
         // standing where the deployment shape dropped them. src/Mission.Garrison.cs, src/Game.Rooms.cs.
         string garrisonEnv = Environment.GetEnvironmentVariable("SIGHTLINE_GARRISON");
         if (garrisonEnv == "1") Mission.Garrisons = true; else if (garrisonEnv == "0") Mission.Garrisons = false;
+        // SIGHTLINE_SMALLLIFT=0: on 18x11 a captive is out the moment they stand in the EVAC; n: n turns after the cage opens (src/Game.Freed.cs). SIGHTLINE_BOTRUSH=1: a bot that opens it and runs at once.
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SMALLLIFT"), out int smallLift)) Game.SmallLift = smallLift;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRUSH") == "1") Game.BotRush = true;
         // SIGHTLINE_SMALLASSET=0: on the 18x11 board that is quiet, and an ESCORT is played as one. SIGHTLINE_FIRSTWAVE=0: a DEFEND's first wave shoots as it lands (src/Game.SmallBoard.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLASSET") == "0") Game.SmallAsset = false;
         // SIGHTLINE_SMALLEVAC=0: an EVAC there is played as one. SIGHTLINE_FIELDCLEAR=0: a STEAL or RESCUE with nobody left to fight is walked to the end; 1: only a RESCUE is (src/Game.FieldClear.cs).
@@ -837,6 +840,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_VAULTS") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 3);
         // SIGHTLINE_TASKPAY=0 : new campaigns pay +8 for a PITCHED node and nothing for any other task (Run.MapRule 4, src/Run.MapRule.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_TASKPAY") == "0") Run.NewMapRule = Math.Min(Run.NewMapRule, 4);
+        // SIGHTLINE_HEARD=0 : no group is heard on the way in (src/Game.Heard.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_HEARD") == "0") Game.RumourOn = false;
         // SIGHTLINE_SUPPORT=0 : no support for one mission in the last two shops, and the finale's cache is intel (src/Support.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SUPPORT") == "0") Game.SupportOn = false;
         // SIGHTLINE_EVENTFIGHT=0 : in new campaigns an EVENT takes a mission's place again (Run.MapRule 5, src/Run.MapRule.cs).
@@ -3257,6 +3262,8 @@ public static class Program
             ("SIGHTLINE_GEARTEST", Game.GearSelfTest),
             ("SIGHTLINE_STAKESTEST", Game.StakesSelfTest),
             ("SIGHTLINE_SUPPORTTEST", Game.SupportSelfTest),
+            ("SIGHTLINE_SMALLLIFTTEST", Game.SmallLiftSelfTest),
+            ("SIGHTLINE_HEARDTEST", Game.HeardSelfTest),
             ("SIGHTLINE_EVENTWAYTEST", Game.EventWaySelfTest),
             ("SIGHTLINE_TOLDTEST", Game.ToldSelfTest),
             ("SIGHTLINE_ACCESSTEST", () => { LoadGameFonts(); return Game.AccessSelfTest(); }),

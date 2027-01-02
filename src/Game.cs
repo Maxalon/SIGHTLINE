@@ -462,6 +462,18 @@ public partial class Game
     /// Every way on leads to that faction, as the last one does.
     bool PrepSure => _run?.NextNodes() is { Count: > 0 } next && next.All(n => n.Faction != Faction.None && n.Faction == PrepFactionOffered);
 
+    const string PrepWasted = "wasted against anybody else";
+    /// Which of the ways on it is for, by their task: the map, which shows them, comes after the shop. Null: the task does not tell them apart, or an event lies between.
+    public string PrepWhere
+    {
+        get
+        {
+            var next = _run?.NextNodes(); if (next == null || PrepFactionOffered == Faction.None || next.Any(n => n.NoFight || n.Card == null)) return null;
+            string Tasks(bool theirs) => string.Join(", ", next.Where(n => n.Faction == PrepFactionOffered == theirs).Select(n => Codex.ObjectiveName(PlaysAs(n.Card.Objective, n.Mission, _run))).Distinct());
+            string good = Tasks(true), bad = Tasks(false); return good == "" || bad == "" || good.Split(", ").Intersect(bad.Split(", ")).Any() ? null : $"for {good}, wasted at {bad}";
+        }
+    }
+
     /// `on` of the `ways` missions the map offers next are held by them. The map comes after the shop, so the card says it.
     public static string PrepDescFor(Faction f, int on, int ways) => f == Faction.None ? "No faction telegraphed on the next mission."
         : (on >= ways ? $"The next mission is {Run.FactionName(f)}: " : $"{on} of {ways} ways on {(on == 1 ? "is" : "are")} {Run.FactionName(f)}: ") + PrepDoes(f) + ".";
@@ -835,6 +847,7 @@ public partial class Game
                                  finale ? Run.FinaleBossName(kf) : null,
                                  finale ? Run.FinaleKitClause(kf) : null, Combat.PrepFaction);
         if (SabRule) BriefLines[^1] = ChargesBrief;
+        BriefLines[^1] += LiftBrief;
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
         if (TargetPosted) BriefLines[^1] += " " + TargetStaysSays;
         if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
@@ -876,6 +889,7 @@ public partial class Game
         if (BriefLines != null && !finale && Bosses.MidLine(Enemies) is { } mid) BriefLines = BriefLines.Append(mid).ToArray();
         if (BriefLines != null && StandBrief is { } stand) BriefLines = BriefLines.Append(stand).ToArray();
         if (BriefLines != null && NoMoreFailures) BriefLines = BriefLines.Append("LAST CHANCE — one mission is lost already. Lose this one too and the run is over").ToArray();
+        if (BriefLines != null && HeardBrief is { } heard) BriefLines = BriefLines.Append(heard).ToArray();
         BriefKept = BriefLines;
         if (BriefLines != null) BriefLines = AtTheStart(finale, kf == Faction.None && (n > 1 || _run.Act > 1)).Where(ForTheStart).Concat(WithThem(finale)).Concat(BriefLines.Where(l => l.StartsWith(StandHead))).ToArray();
         BriefTimer = BriefReadSeconds(BriefLines);
@@ -1959,7 +1973,7 @@ public partial class Game
         Vip = null;
         Hvt = null;
         HvtBuffed = false;
-        CaptiveLocked = false;
+        CaptiveLocked = false; _freedTurn = 0;
 
         // ═══════════════ P26 "THE ARENA OWNS THE FIGHT" — THE INVERSION ═══════════════
         // The dependency used to run: fix every objective site as a literal, seat the squad, THEN
@@ -2383,6 +2397,7 @@ public partial class Game
             if (modeRule != null) BannerSub = modeRule;
         }
         _firstBloodSeen = false;
+        Listen(support == Scouted);      // who was heard on the way in: the briefing says it (src/Game.Heard.cs)
         BeginBriefing(n);
 
         // checkpoint the run at the start of each mission (CAMPAIGN only). LAST STAND, SKIRMISH, and
@@ -4605,7 +4620,7 @@ public partial class Game
             if (Vip == null || !Vip.Alive)
             { AssetDied("CAPTIVE LOST", "captive"); return; }
             // (no Vip null-check: the guard above returns on a null/dead captive)
-            if (!CaptiveLocked && EvacZone.Contains((Vip.X, Vip.Y))) EnterBarracks();
+            if (CaptiveOut) EnterBarracks();
         }
         else if (Objective == Objective.Defend) // hold out for DefendTurns player turns
         {
@@ -4929,10 +4944,12 @@ public partial class Game
                 XpAct(p);
                 Vip.Mobility = 6;                       // can move now
                 Vip.BeginTurn();                        // give it actions this turn
+                _freedTurn = _turnCount;                // and the lift is on its way (src/Game.Freed.cs)
                 ShowBanner("CAPTIVE FREED", false, Audio.CueFor(Audio.GameEvent.Objective));
                 Fx.PopText(Vip.Pos + new Vector2(0, -30), "FREED", Pal.VipGold, 22f);
                 Fx.Burst(Vip.Pos, Pal.VipGold, 20, 200f, 0.6f, 4f, true);
                 FtAsset(); AssetNoise(Vip.X, Vip.Y, "CAPTIVE FREED");
+                if (LiftIn > 0) { BannerSub = $"{(BannerSub == null ? "" : BannerSub + "  -  ")}their lift lands in {Turns(LiftIn).ToLowerInvariant()}"; Stats.Log(_turnCount, (int)Team.Player, $"Captive freed: {LiftNote.ToLowerInvariant()}"); }
                 return;
             }
     }
@@ -8380,7 +8397,7 @@ public partial class Game
             return PrepFactionOffered == Faction.None
                 ? "no faction telegraphed next"
                 : PrepSure ? "counts on every way from here"
-                : "wasted against anybody else";      // the mission is picked after the shop
+                : PrepWhere ?? PrepWasted;      // the mission is picked after the shop
         }
         if (AsksWho(item))
         {

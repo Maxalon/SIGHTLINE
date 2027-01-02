@@ -317,7 +317,7 @@ public static partial class View3D
 
     public static void DrawMarkers(Grid g, List<Unit> units, Camera3D cam)
     {
-        DrawLastSeen(g, cam); if (EdgeTidy && _live != null) DrawGuardLinks(_live, cam);        // under the markers it passes
+        if (_live != null) DrawHeard(_live, cam); DrawLastSeen(g, cam); if (EdgeTidy && _live != null) DrawGuardLinks(_live, cam);        // under the markers it passes
         foreach (var u in FarToNear(g, units, cam)) Plate(g, u, cam);
     }
 
@@ -569,7 +569,7 @@ public static partial class View3D
         if (g.HasHvt && u == g.Hvt && !(foe && (u.IsBoss || u.Cls == "ELITE") && u.Alert == AlertLevel.Alert)) AskOver(Say.Urgent, u, b, "TARGET", Pal.VipGold);
         if (g.Secondary == SecondaryKind.Bounty && u == g.BountyTarget) AskOver(Say.Urgent, u, b, "BONUS", Pal.VipGold);
         if (g.HasLoot && u == g.Carrier) AskOver(Say.Urgent, u, b, "DRIVE", Pal.VipGold);
-        if (u.IsVip && !flag) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? Pointed(u) && !g.SquadPicked ? g.CageWord : g.AssetLoud && g.SquadConcealed ? "CAPTIVE: FREEING IS LOUD" : "CAPTIVE" : g.VipWaits ? "WAITS HERE" : u.Name == "CAPTIVE" ? Game.LeashHold ? "FOLLOWS" : "FREED" : "VIP", Pal.VipGold);
+        if (u.IsVip && !flag) AskOver(Say.Urgent, u, b, g.CaptiveLocked && u == g.Vip ? Pointed(u) && !g.SquadPicked ? g.CageWord : g.AssetLoud && g.SquadConcealed ? "CAPTIVE: FREEING IS LOUD" : "CAPTIVE" : g.AwaitsLift ? "WAITS FOR THE LIFT" : g.VipWaits ? "WAITS HERE" : u.Name == "CAPTIVE" ? Game.LeashHold ? "FOLLOWS" : "FREED" : "VIP", Pal.VipGold);
     }
 
     static string DoingTag(Game g, Unit u) =>
