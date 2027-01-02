@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Sightline;
 
@@ -163,7 +164,7 @@ public static class MetaProg
         MetaUnlock.StartIntel => OrderDesc(u),
         MetaUnlock.StartBoon  => OrderDesc(u),
         MetaUnlock.StartArmor => OrderDesc(u),
-        MetaUnlock.CrossTraining   => "Draft recruits may carry an alternate class-legal weapon.",
+        MetaUnlock.CrossTraining   => "One recruit in three in the draft has a different gun.",
         MetaUnlock.Quartermaster   => "The requisition slate offers one extra item each barracks.",
         MetaUnlock.StandingReserve => "The draft can recall a third veteran from the reserve.",
         MetaUnlock.CombatTrials    => Run.RankTrack ? "Bonus perks are offered three at a time, not two." : "Every perk offer puts THREE perks on the table, not two.",
@@ -174,10 +175,10 @@ public static class MetaProg
 
     public static int UnlockCost(MetaUnlock u) => u switch
     {
-        MetaUnlock.StartIntel => 50,
-        MetaUnlock.StartBoon  => 50,
-        MetaUnlock.StartArmor => 50,
-        MetaUnlock.CrossTraining   => 50,
+        MetaUnlock.StartIntel => Deeds ? 60 : 50,      // the 30 that CROSS-TRAINING came down by are on the three contracts: the five cost 235 as before
+        MetaUnlock.StartBoon  => Deeds ? 60 : 50,
+        MetaUnlock.StartArmor => Deeds ? 60 : 50,
+        MetaUnlock.CrossTraining   => Deeds ? 20 : 50,      // the first thing in reach, and it shows at the next draft: another gun, not a better one
         MetaUnlock.Quartermaster   => 35,
         MetaUnlock.StandingReserve => 45,
         MetaUnlock.CombatTrials    => 60,
@@ -205,6 +206,29 @@ public static class MetaProg
     // first time it unlocks. Ids are stable strings persisted in meta.json (order-independent).
     public const int AchievementSalvage = 20;   // bounty on first unlock of any achievement
 
+    // ---- what a run pays (docs/measurements/early97/bar.md) ----
+    /// SIGHTLINE_DEEDS=0: a lost run pays for its missions alone, nothing for a first run or for getting to mission 6, and CROSS-TRAINING costs 50.
+    public static bool Deeds = true;
+    public const int PerMission = 4, DeepMission = 6, ThirdMission = 3;
+    /// A lost run: 4 for every mission won and 2 for every heat; the mission that was lost pays 1 for every kill in it, at most what winning it would have.
+    public static List<(int Salvage, string What)> LossPay(int missionsWon, int heat, int killsInTheLast)
+    {
+        var l = new List<(int, string)>(); int won = PerMission * missionsWon;
+        void Add(int n, string what) { if (n > 0) l.Add((n, what)); }
+        if (!Deeds) { Add(won + 2 * heat, "the run"); return l; }
+        Add(won, missionsWon == 1 ? "a mission won" : $"{missionsWon} missions won"); Add(2 * heat, $"heat {heat}");
+        Add(Math.Min(PerMission, killsInTheLast), killsInTheLast == 1 ? "a kill in the last mission" : $"{killsInTheLast} kills in the last mission");
+        return l;
+    }
+    /// The next thing the WAR ROOM sells to this profile, as the last sheet says it; `Now`: it can be paid. Null: everything is bought.
+    public static (bool Now, string Says)? Reach(int bank, ICollection<int> owned, int bestHeat, ICollection<string> had)
+    {
+        var open = ListedUnlocks().Where(u => !owned.Contains((int)u) && UnlockHeatMet(u, bestHeat)).OrderBy(UnlockCost).ToList(); if (open.Count == 0) return null;
+        var can = open.Where(u => UnlockCost(u) <= bank).ToList();
+        if (can.Count > 0) return (true, $"{bank} in the bank: the WAR ROOM sells {UnlockName(can[^1])} for {UnlockCost(can[^1])}{(can.Count > 1 ? $", or {can.Count - 1} more" : "")}");
+        return (false, $"{bank} in the bank: {UnlockCost(open[0]) - bank} more for {UnlockName(open[0])} in the WAR ROOM{(had.Contains("MISSION3") ? "" : $". Your first mission {ThirdMission} pays {AchievementSalvage}")}");
+    }
+
     /// A stable achievement id + its display name + description.
     public readonly struct Achievement
     {
@@ -214,6 +238,8 @@ public static class MetaProg
 
     public static readonly Achievement[] All =
     {
+        new("FIRST_RUN", "UNDER FIRE",    "End a run, won or lost."),
+        new("MISSION3",  "PAST THE OPENERS", "Reach mission 3 in any run."),
         new("FIRST_WIN", "FIRST BLOOD",   "Win a campaign run."),
         new("HEAT3",     "TURNING UP",    "Win a run at Heat 3 or higher."),
         new("HEAT6",     "INFERNO",       "Win a run at Heat 6 or higher."),
