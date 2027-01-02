@@ -1044,7 +1044,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             float sw = string.IsNullOrEmpty(sec) ? 0 : Cfg.Measure(sec, 12, 1f).X;
             float cw = string.IsNullOrEmpty(cache) ? 0 : Cfg.Measure(cache, 12, 1f).X;
             float gap = (sw > 0 && cw > 0) ? 14f : 0f;
-            var next = g.WaveHud is { now: true } lands ? lands : g.RallyHud ?? g.WaveHud; string wave = next?.say; float vw = wave == null ? 0 : Cfg.Measure(wave, 12, 1f).X + (sw + cw > 0 ? 14f : 0f);
+            var next = g.WaveHud is { now: true } lands ? lands : g.RallyHud is { now: true } sets ? sets : g.WaveHud ?? g.RallyHud; string wave = next?.say; float vw = wave == null ? 0 : Cfg.Measure(wave, 12, 1f).X + (sw + cw > 0 ? 14f : 0f);
             float total2 = vw + sw + gap + cw;
             if (total2 > 0)
             {
