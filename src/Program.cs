@@ -383,6 +383,10 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
         // SIGHTLINE_FEEL97=0: an order given while something plays is lost, hostiles nobody sees take their time, SPACE hurries nothing (src/Game.OrderAhead.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FEEL97") == "0") Game.Swift = false;
+        // SIGHTLINE_LONECAPTIVE=1: the freed captive plays on alone however far the lift is, when the squad is dead or down.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_LONECAPTIVE") == "1") Game.LoneCaptive = true;
+        // SIGHTLINE_DRAFTKEEP=0: BACK and DEPLOY SQUAD deal a new draft for nothing.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_DRAFTKEEP") == "0") Game.DraftKeep = false;
         // SIGHTLINE_AHEADCHAIN=0: of two orders given while something plays only the last is kept, and nothing says that one was dropped.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_AHEADCHAIN") == "0") Game.AheadChain = false;
         // SIGHTLINE_CLICKGUARD=0: a click on the place of a hostile that has just died or moved is an order to walk there (src/Game.StrayClick.cs).

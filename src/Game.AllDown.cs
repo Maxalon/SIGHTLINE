@@ -23,9 +23,42 @@ public partial class Game
         _allDownFor = 0f; EndPlayerTurn(); return true;
     }
 
+    /// SIGHTLINE_LONECAPTIVE=1: the freed captive plays on alone, however far the lift is, when the squad is dead or down. Four turns and more of one unarmed
+    /// civilian among the hostiles, and then RUN OVER. Now they go on only while they can still make it: a lift within two turns' walk.
+    public static bool LoneCaptive;
+    const int LoneTurns = 2;
+    /// Asked in the player's turn. True: nobody who can fight stands, nobody is aboard, and no lift is near enough for the captive.
+    public bool CaptiveStranded()
+    {
+        if (LoneCaptive || Objective != Objective.Rescue || Phase != Phase.PlayerTurn || CaptiveLocked || Vip is not { Alive: true } v || Aboard.Count > 0 || Players.Any(p => p.Alive && !p.Downed && !p.IsVip) || AliveEnemies().Count == 0) return false;
+        if (v.Downed || LiftIn > LoneTurns || ExtractionArena && !ExtractionLive) return true;
+        var m = Grid.CostMap(v.X, v.Y, null, out _, 2 * LoneTurns * v.MoveBudget, CanTraverse(v));
+        return !EvacZone.Concat(BeaconZone).Any(t => (t.x, t.y) == (v.X, v.Y) || m[t.x, t.y] > 0 && m[t.x, t.y] <= 2 * LoneTurns * v.MoveBudget);
+    }
+    /// What the end says of it.
+    string StrandedWhy => $"Nobody was left to take the captive to the lift on mission {_run.Mission}.";
+
+    /// Part of DOWNTEST: near the lift they play on, far from it it is over at once.
+    static void StrandedLegs(List<string> fails)
+    {
+        foreach (bool down in new[] { false, true }) foreach (bool near in new[] { true, false })
+        {
+            var g = new Game { NoPersist = true, ForcedObjective = Objective.Rescue }; g.StartMission(1); g._anims.Clear(); g.BriefLines = null; g.Phase = Phase.PlayerTurn; g.SquadConcealed = false; g.CaptiveLocked = false;
+            if (g.Vip == null || g.EvacZone.Count == 0) { fails.Add("j:stage"); continue; }
+            var z = g.EvacZone[0]; (int x, int y)? far = null, by = null; var m = g.Grid.CostMap(z.x, z.y, null, out _, 9999);
+            for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (g.UnitAt(x, y) == null && !g.EvacZone.Contains((x, y))) { if (m[x, y] > 0 && m[x, y] <= g.Vip.MoveBudget) by ??= (x, y); if (m[x, y] > 5 * g.Vip.MoveBudget) far ??= (x, y); }
+            if (far == null) { g.Vip.Mobility = 2; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) if (g.UnitAt(x, y) == null && m[x, y] > 5 * g.Vip.MoveBudget) far ??= (x, y); }
+            if ((near ? by : far) is not { } at) { fails.Add($"j:noTile,{near}"); continue; }
+            (g.Vip.X, g.Vip.Y) = at; g.Vip.SyncPos(); g.Vip.ActionsLeft = 2;
+            foreach (var p in g.Players.Where(p => !p.IsVip).ToList()) { p.Hp = 0; if (down) (p.Downed, p.Alive) = (true, true); else p.Alive = false; }
+            g.CheckEnd(); if (near != (g.Phase == Phase.PlayerTurn && g.Ending == null)) fails.Add($"j:{(near ? "aLiftNearByAndItIsOver" : "theCaptivePlaysOnAlone")},down={down}");
+        }
+    }
+
     /// Part of DOWNTEST.
     static void AllDownLegs(List<string> fails)
     {
+        StrandedLegs(fails);
         // the drill is over with its second recruit, and not with its first
         var g = new Game { NoPersist = true }; g.BeginTraining(); g._anims.Clear(); g.BriefLines = null; g.Phase = Phase.PlayerTurn;
         void Fall(Unit u) { u.Hp = 0; g.KillUnit(u); g._anims.Clear(); }

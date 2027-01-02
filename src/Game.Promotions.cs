@@ -30,6 +30,9 @@ public sealed class Promotions
     public IEnumerable<Run.Choice> Of(int who) => All.Where(c => c.Who == who);
     public bool AnyBonus => Run.BonusPerkPick && All.Any(c => c.Bonus);
 
+    /// The bonus perk this soldier has already been given, seen from one of their own perks: that one comes first, so its cards know nothing of the bonus.
+    public UpId? BonusAfter => Now is { Perk: not null, Bonus: false } && All.Find(c => c.Bonus && c.Who == Who && c.Taken != UpId.None) is { } b ? b.Taken : null;
+
     /// `best`: the emergency squad, and every choice is made already.
     public readonly bool Relief; public string Says;
     public Promotions(Run run, Func<Unit, UpId[], UpId> best = null)

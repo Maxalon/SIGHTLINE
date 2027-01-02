@@ -379,6 +379,7 @@ public partial class Game
         // valve, so an abandoned cage is simply a loss.
         if (Objective == Objective.Rescue && CaptiveLocked && !alivePlayers.Any(p => !p.IsVip))
         { LoseSkirmish(); return; }
+        if (CaptiveStranded()) { LoseSkirmish(); return; }
 
         switch (Objective)
         {

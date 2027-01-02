@@ -670,6 +670,9 @@ public static partial class SaveGame
         return true;
     }
 
+    public static (int Deal, int Dealt) LoadDraftDeal() { var d = LoadMetaDto(); return (d.DraftDeal, d.DraftDealt); }
+    public static void SaveDraftDeal(int deal, int dealt) { var d = LoadMetaDto(); if ((d.DraftDeal, d.DraftDealt) == (deal, dealt)) return; (d.DraftDeal, d.DraftDealt) = (deal, dealt); WriteMetaDto(d); }
+
     /// The unlocked achievement ids (empty on a fresh profile).
     public static List<string> LoadAchievements() => LoadMetaDto().Achievements ?? new List<string>();
 
@@ -776,6 +779,9 @@ public static partial class SaveGame
         public int LastAct;
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public List<ActDto> Acts;
+        /// The deal that lies on the draft's table, and how often its soldiers were dealt again for salvage. 0: none yet, or a run has begun with it.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public int DraftDeal, DraftDealt;
     }
 
     /// A later act's record. HeatWonEnc is the highest heat won, plus 2, so that 0 means never won.

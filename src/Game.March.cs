@@ -937,7 +937,8 @@ public partial class Game
     /// has another one for the work. Not what lies on their way. The task they are sent to counts once somebody stands at it.
     IEnumerable<(int x, int y, string what, Unit who)> InReach()
     {
-        var want = View3D.Wanted(this).ToList(); if (want.Count == 0 || _orders.Count == 0) yield break;
+        var want = View3D.Wanted(this).ToList(); if (HasTerminal && HackedThisTurn) want.RemoveAll(b => (b.x, b.y) == Terminal);      // nothing to do there before the next turn
+        if (want.Count == 0 || _orders.Count == 0) yield break;
         var k = Known(); var danger = Dangers(k); var all = new HashSet<Unit>(_orders.Keys);     // what they pass over is taken in passing
         foreach (var (u, o) in _orders) if (Leg(u, o.Slot, o.Via, k, danger, all) is { } l) want.RemoveAll(b => b.what == "INTEL" && l.Path.Contains((b.x, b.y)));
         if (want.Count == 0) yield break;

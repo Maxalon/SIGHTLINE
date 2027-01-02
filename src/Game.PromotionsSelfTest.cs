@@ -146,6 +146,7 @@ public partial class Game
             // (F) the bonus perk: who gets it is asked, a full soldier is not among them, and two of them can change places
             Open("mixed"); p = g.Promo; p.Show(p.All.Find(c => c.Bonus)); Frame(); int had = p.Now.Who, to = p.CanHave.First(i => i != had); Must(!p.CanHave.Contains(4) && p.NoRoom?.Contains(g._run.Squad[4].Name) == true, "F:a soldier with four perks can have a fifth");
             string rolled = string.Join("/", p.Now.Cards); Tap(Hud.PromoWhoBtns.Find(q => q.who == to).r); Must(p.Now.Who == to && p.Who == to && p.Now.Bonus, "F:the bonus perk does not move"); Tap(Hud.PromoWhoBtns.Find(q => q.who == had).r); Must(p.Now.Who == had && string.Join("/", p.Now.Cards) == rolled, "F:back with the first it is another hand");
+            p.Pick(0); var ownPerk = p.All.Find(c => !c.Bonus && c.Perk != null && p.All.Any(b => b.Bonus && b.Taken != UpId.None && b.Who == c.Who)); if (ownPerk != null) { p.Show(ownPerk); Must(p.BonusAfter == p.All.Find(c => c.Bonus && c.Who == ownPerk.Who && c.Taken != UpId.None).Taken, "F:nothing says that the bonus perk is not counted yet"); } else Must(false, "F:no soldier with a perk and the bonus");
 
             // (G) a quit in the middle: the visit starts again, with the same cards and nothing given
             {

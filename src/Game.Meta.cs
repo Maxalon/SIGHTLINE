@@ -158,6 +158,7 @@ public partial class Game
     {
         if (NoPersist || Phase != Phase.Draft) return;
         if (!SaveGame.SpendSalvage(MetaProg.DraftRerollCost)) { Audio.Cue(Audio.GameEvent.ShopNo); return; }
+        if (DraftKeep && SaveGame.LoadDraftDeal() is var (deal, dealt)) SaveGame.SaveDraftDeal(deal, dealt + 1);
         DraftPool = BuildDraftPool();
         DraftPicked.Clear();
         DraftSalvage = SaveGame.LoadSalvage();
@@ -580,6 +581,13 @@ public partial class Game
                 if (g3.DraftPicked.Count != 0) fails.Add("draftRerollKeptPicks");
                 if (g3.DraftPool.Count != Run.DraftPoolSize) fails.Add("draftRerollPoolSize");
                 if (g3.DraftSalvage != SaveGame.LoadSalvage()) fails.Add("draftRerollCacheStale");
+                // one deal lies on the table until a run begins with it: BACK, a new start of the game and a look at the other act deal nothing new, a paid re-roll does and stays
+                string Table(Game g) => string.Join(" ", g.DraftPool.Select(u => $"{u.Name},{u.Cls},{u.Weapon.Kind},{u.MaxHp},{u.Aim},{u.Mobility}")) + " | " + string.Join(" ", g.DraftBoonOffer);
+                string paid = Table(g3); g3.BeginDraft(); if (Table(g3) != paid) fails.Add("backDealsAnew"); var fresh = new Game { NoPersist = false }; fresh.BeginDraft(); if (Table(fresh) != paid) fails.Add("aNewStartDealsAnew");
+                SaveGame.AddSalvage(MetaProg.DraftRerollCost); fresh.TryRerollDraftPool(); if (Table(fresh) == paid || Table(fresh).Split('|')[1] != paid.Split('|')[1]) fails.Add("aPaidRerollDealsTheSame");
+                string again = Table(fresh); fresh.BeginDraft(); if (Table(fresh) != again) fails.Add("backTakesThePaidRerollAway");
+                int die = (Util.Rng = new Dice(5)).Next(1 << 30); Util.Rng = new Dice(5); fresh.BeginDraft(); if (Util.Rng.Next(1 << 30) != die) fails.Add("theDealDrawsFromTheGamesDice");
+                foreach (var u in fresh.DraftPool.Where(u => !u.FromReserve).Take(DraftCap)) fresh.DraftPicked.Add(u); fresh.DraftSelectedBoon = fresh.DraftBoonOffer[0]; fresh.ConfirmDraft(); var next = new Game { NoPersist = false }; next.BeginDraft(); if (Table(next) == again) fails.Add("theNextRunIsDealtTheSame");
 
                 // (9) HORIZONTAL UNLOCKS: QUARTERMASTER widens the slate by exactly one;
                 //     STANDING RESERVE recalls a third veteran; CROSS-TRAINING only ever deals
