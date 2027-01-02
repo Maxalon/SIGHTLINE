@@ -12,6 +12,9 @@ public partial class Game
     /// (a) a pointer on the ring of the unseen INTEL means that tile, also beside known higher ground. (b) the end of the drill lists who lives, and nothing that only a run has.
     /// (c) a walk to a task that leaves no action for it says so. (d) no card about the fight under the sheets of the barracks. (e) no name on the bar is wider than its button,
     /// used up or not, at any text size. (f) who was patched up and resupplied is named once.
+    /// (g) the EVAC says what is still to do there, and a walk into it what comes after. (h) what a mission left unsaid is not said in the next one. (i) a walk goes round fire where that costs
+    /// no action more. (j) the wheel keeps what is under the pointer there. (k) the drill counts the kills made in it, and the first campaign does not repeat its cards. (l) a hostile who dies out of
+    /// sight, and why somebody can act again, stand in the log. (m) a click in the moment the briefing goes by itself is for the briefing.
     public static string FirstHourSelfTest()
     {
         var fails = new List<string>(); void Must(bool ok, string what) { if (!ok) fails.Add(what); }
@@ -86,6 +89,36 @@ public partial class Game
             {
                 var run = new Run(); run.Start(); string n = run.Squad[0].Name; run.Report.Clear(); run.Report.Add($"{n} patched up  (+1 HP)"); run.Report.Add($"{n} fully resupplied  (+5 HP)");
                 var row = Hud.ReportRows(run).FirstOrDefault(s => s.StartsWith("PATCHED UP")); Must(row != null && row.EndsWith($"{n} +6"), $"(f) '{row}'");
+            }
+            // ── (g) ──
+            {
+                Vision.Enabled = false; Cfg.SetBoard(36, 22, 32); Util.Reseed(4242); var g = new Game { NoPersist = true, ForcedObjective = Objective.Rescue }; g._run = new Run(); g._run.Start(); g._run.Mission = 2; g.SetupMission(2); g.BriefLines = null; g.CachePresent = false; g._anims.Clear(); g.Phase = Phase.PlayerTurn; g.Grid.ClearLevels(); g.Grid.ClearEdges(); g.Grid.ClearHazards(); for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) g.Grid.Tiles[x, y] = TileType.Floor;
+                g.Enemies.ForEach(e => { (e.X, e.Y) = (1, 17); e.SyncPos(); }); int i = 0; foreach (var p in g.Players) { (p.X, p.Y) = (4, 2 + i++); p.ActionsLeft = 2; p.SyncPos(); } var v = g.Vip; g.EvacZone.Clear(); for (int x = 24; x < 27; x++) for (int y = 8; y < 12; y++) g.EvacZone.Add((x, y));
+                Must(g.ExtractionLive && v != null, "(g) stage: no extraction"); g.CaptiveLocked = true; Must(g.EvacNote == null, $"(g) caged: '{g.EvacNote}'"); g.CaptiveLocked = false; Must(g.EvacNote?.Contains("THEN BOARD") == true, $"(g) nobody there: '{g.EvacNote}'");
+                (v.X, v.Y) = (23, 9); v.SyncPos(); g.Selected = v; g.RecomputeMoveCost();
+                string At() { g.PathPreview = g.WayTo(24, 9); (g.HoverX, g.HoverY) = (24, 9); return View3D.LevelLine(g, 24, 9); }
+                Must(At()?.Contains("THEN BOARD [J]") == true, $"(g) one action of two into the zone: '{At()}'"); v.ActionsLeft = 1; g.RecomputeMoveCost(); Must(At()?.Contains("BOARD [J] NEXT TURN") == true, $"(g) the last action into the zone: '{At()}'");
+                (v.X, v.Y) = (24, 9); v.SyncPos(); v.ActionsLeft = 0; g.Selected = v; Must(g.EvacNote == "BOARD [J] NEXT TURN" && g.CaptiveHud.Contains("BOARD"), $"(g) there, and spent: '{g.EvacNote}', '{g.CaptiveHud}'"); v.ActionsLeft = 1; Must(g.EvacNote == "BOARD [J]", $"(g) there: '{g.EvacNote}'");
+                g.Selected = g.Players.First(p => !p.IsVip); Must(g.EvacNote?.Contains($"{v.Name} CAN BOARD") == true, $"(g) another one in hand: '{g.EvacNote}'"); i = 0; foreach (var p in g.Players) { (p.X, p.Y) = g.EvacZone.ElementAt(i++); p.SyncPos(); } Must(g.EvacNote?.Contains("[Z]") == true, $"(g) all there: '{g.EvacNote}'");
+                Cfg.SetBoard(w0, h0, t0);
+            }
+            // ── (h), (i), (j), (l), (m) ──
+            {
+                var g = New(3, Objective.Eliminate); var u = g.Players[0]; var foe = g.Enemies[0]; g._pressureSays = "x"; g._heldFire[u] = (foe.Name, 1, "no line"); g._cacheGain = 9; g.SetupMission(4); Must(g._pressureSays == null && g._heldFire.Count == 0 && g._cacheGain == 0, "(h) the last mission's words in the next one");
+                g = New(3, Objective.Eliminate); u = g.Players[0]; foreach (var q in g.Players.Concat(g.Enemies)) { (q.X, q.Y) = (16, 10); q.SyncPos(); } (u.X, u.Y) = (2, 5); u.SyncPos(); u.ActionsLeft = 2; g.Selected = u; g._coolTest = true; g.Grid.ClearGround();
+                g.Grid.Fire[4, 5] = 3; g.RecomputeMoveCost(); var way = g.WayTo(6, 5); Must(way.Count > 0 && way[^1] == (6, 5) && !way.Contains((4, 5)), $"(i) through the fire: {string.Join(" ", way)}"); CoolWay = false; Must(g.WayTo(6, 5).Contains((4, 5)), "(i) vacuous: the shortest way is not through it"); CoolWay = true;
+                for (int y = 0; y < g.Grid.H; y++) g.Grid.Fire[4, y] = 3; g.RecomputeMoveCost(); Must(g.WayTo(6, 5).Count > 0, "(i) no way but through it, and none is given");
+                View3D.ResetCamera(); View3D.Zoom = 2f; var at = new Vector2(500, 380); Vector2 Under() { var r = View3D.ToRay(at, g.Cam3D); var p = r.Position - r.Direction * (r.Position.Y / r.Direction.Y); return new(p.X, p.Z); }
+                var was = Under(); View3D.ZoomAt(g.Grid, () => g.Cam3D, at, 0.18f); float off = Vector2.Distance(was, Under()); Must(off < 0.05f, $"(j) the wheel moves what is under the pointer by {off:0.00} tiles"); View3D.ResetCamera();
+                Vision.Enabled = true; Vision.Reset(g.Grid); for (int i = 0; i < g.Grid.W; i++) for (int j = 0; j < g.Grid.H; j++) Vision.Tile[i, j] = Vision.Unseen; while (g.Enemies.Count > 1) g.Enemies.RemoveAt(1); foe = g.Enemies[0]; Stats.CombatLog.Clear(); foe.Hp = 1; g.EnvDamage(foe, 2, "BLEED", Pal.Foe);
+                Must(!foe.Alive && Stats.CombatLog.Any(l => l.Text.Contains("OUT OF SIGHT") && !l.Text.Contains(foe.Name)), "(l) the last one bleeds to death unseen, and the log is silent"); Vision.Enabled = false; g.Phase = Phase.PlayerTurn; g._refundedThisTurn.Clear();
+                Must(RefundKill(g, u), "(l) stage"); g.LogRefund(u, "MOMENTUM"); Must(Stats.CombatLog[^1].Text.Contains("action back"), "(l) an action back without a word");
+                Stats.CombatLog.Clear(); g.BriefLines = new[] { "x" }; g.BriefTimer = 0.01f; Inp.Feed = new Inp.Frame(); g.UpdateBriefing(0.02f); Must(g.BriefLines == null && !g._cardPress, "(m) stage"); Inp.Feed.Clicked.Add(MouseButton.Left); g.UpdateBriefing(0.02f); Must(g._cardPress, "(m) a click as the card goes is an order"); g.UpdateBriefing(1f); g.UpdateBriefing(0.02f); Must(!g._cardPress, "(m) the board is deaf"); Inp.Feed = feed0;
+            }
+            // ── (k) ──
+            {
+                var g = new Game { NoPersist = true }; g.BeginTraining(); Must(g.Players.Sum(p => p.Kills) == 0, "(k) the drill begins with kills"); g.OpenLessons(0); g.BriefLines = null; g.CalloutText = null; g.Phase = Phase.PlayerTurn; g.SquadConcealed = true; g.Open(TrainLessons, 3); g.TrainStep = 3; Must(g.TrainingText?.Contains("still sleep") == true, $"(k) stage: '{g.TrainingText}'");
+                g.SquadConcealed = false; g.Teach(TrainLessons, 3, 0.01f); Must(g.TrainingText?.Contains("still sleep") == false, "(k) they still sleep, says the card, and they shoot"); g.OpenLessons(1 << 0 | 1 << 3); Must(g.TaughtMask == (1 << TutStepMove | 1 << TutStepFire), $"(k) taught {g.TaughtMask}");
             }
         }
         catch (Exception e) { fails.Add(e.ToString()); }

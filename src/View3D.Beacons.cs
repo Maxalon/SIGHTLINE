@@ -34,7 +34,7 @@ public static partial class View3D
         {
             float sx = 0, sy = 0; int n = 0;
             foreach (var t in g.EvacZone) { sx += t.x; sy += t.y; n++; }
-            if (n > 0) Add(sx / n, sy / n, "EVAC", null, Pal.Good);
+            if (n > 0) Add(sx / n, sy / n, "EVAC", g.EvacNote, Pal.Good);
         }
         if (g.HasTerminal && g.HackProgress < Game.HackRequired)
         {

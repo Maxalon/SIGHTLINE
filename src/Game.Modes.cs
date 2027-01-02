@@ -325,6 +325,7 @@ public partial class Game
         Wave = 0;
         // NOT Stats.BeginRun: the drill is not a measured match and must never enter a balance batch.
         SetupMission(1);
+        foreach (var u in Players) u.Kills = 0;      // the rank they start with brought one each: six kills of four targets
     }
 
     /// TRAINING OP end check. Deliberately simpler than CheckSkirmish: the drill is always Eliminate,
@@ -343,6 +344,7 @@ public partial class Game
     void EndTraining(bool win)
     {
         Combat.EndRun();      // clear every mission-scoped combat static (mirrors LoseRun/EndSkirmish)
+        if (win && !NoPersist) DrillTaught();
         TrainStep = -1; _drilling = false;
         CalloutText = null;
         if (win)

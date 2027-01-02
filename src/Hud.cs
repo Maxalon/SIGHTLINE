@@ -317,7 +317,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             // cannot swallow a click; Game.UpdateBriefing owns the timer and the dismissal.
             else if (g.BriefLines != null) DrawBriefCard(g);
         }
-        // over the cards: what the pointer asks for is wanted now, and a lesson about FIRE must not lie on the odds
+        // over the cards: what the pointer asks for is wanted now, and a lesson about FIRE must not lie on the odds, nor on what the button does
+        DrawActionHelp(g);
         DrawTooltip(g);
         DrawThreatCard(g);  // RESONANCE T2: incoming-fire forecast for the hovered destination tile
         DrawHudHovers(g);   // W11: objective-readout + boon-chip hover tooltips
@@ -992,7 +993,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 case Objective.Hack: objTxt = $"HACK {g.HackProgress}/{Game.HackRequired}"; objCol = Pal.Accent; break;
                 case Objective.Sabotage: objTxt = $"SABOTAGE {g.SabotageBlown.Count}/{g.ChargesAsked}"; objCol = Pal.Accent; break;
                 case Objective.Escort: objTxt = "ESCORT VIP"; objCol = Pal.VipGold; break;
-                case Objective.Rescue: objTxt = g.CaptiveLocked ? "RESCUE CAPTIVE" : "EXTRACT CAPTIVE"; objCol = Pal.VipGold; break;
+                case Objective.Rescue: objTxt = g.CaptiveLocked ? "RESCUE CAPTIVE" : g.CaptiveHud; objCol = Pal.VipGold; break;
                 case Objective.Steal: objTxt = g.CanGrab(g.Selected) ? "GRAB THE DRIVE [H]" : g.LootOnGround ? "STEAL THE DRIVE" : "EXTRACT THE DRIVE"; objCol = Pal.VipGold; break;
                 case Objective.Defend when g.HoldLive:
                     var hold = g.HoldNow();
@@ -1397,8 +1398,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Color c = e.Team == 0 ? Pal.Friend : Pal.Foe;
             switch (e.Outcome)
             {
-                case "KILL":  c = Pal.VipGold; break;            // bright: a death
-                case "CRIT":  c = Pal.Accent;  break;            // crit pop
+                // theirs stays red: in the colour of our own good shots it was read as one
+                case "KILL":  if (e.Team == 0) c = Pal.VipGold; break;            // bright: a death
+                case "CRIT":  if (e.Team == 0) c = Pal.Accent;  break;            // crit pop
                 case "GRAZE":
                 case "MISS":  c = Pal.TxtDim;  break;            // dim: low-consequence
                 // C1 VOICE: a soldier bark. Deliberately a QUIETER, cooler tone than every
@@ -1916,7 +1918,6 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             Cfg.Text(pay, new Vector2(box.X + 12, box.Y + 5), 14, 1f, ink);
         }
 
-        DrawActionHelp(g);
     }
 
     /// The lines over the bar begin where it begins, and further left if they would run out of the window.
@@ -3202,6 +3203,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         OverlayBtn8 = new Rectangle(W / 2 - 130, trBy, 260, 44);
         if (!Display.TrainingSeen) DrawOverlayButton(OverlayBtn8, IntroDoorLabel("training"), Pal.Good, IntroDoorKey("training"), trIn);
         else                       DrawGhostButton(OverlayBtn8, IntroDoorLabel("training"), IntroDoorKey("training"), trIn);
+
+        if (IntroCold(g)) { const string first = "NEW HERE? START WITH THIS >"; Cfg.Text(first, new Vector2(OverlayBtn8.X - 14 - Cfg.Measure(first, 13, 1f).X, trBy + 15), 13, 1f, Raylib.Fade(Pal.Good, trIn)); }
 
         float lsIn = PanelAnim("introLastStand", 0.3f, 0.62f);
         int lsBy = trBy + 56;

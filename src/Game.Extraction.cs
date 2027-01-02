@@ -125,6 +125,28 @@ public partial class Game
             return f == 0 ? "on the far side" : f == Atlas.Top ? "on the roof" : $"on floor {f}";
         }
     }
+    /// What is still to do at the EVAC, for the sign on it. Null: nothing, or the sign would not know. That standing in it is not enough was said nowhere.
+    public string EvacNote
+    {
+        get
+        {
+            if (!ExtractionLive || Phase != Phase.PlayerTurn) return null;
+            var here = Players.Where(p => p.Alive && !p.Downed && p.CarriedBy == null && !(p.IsVip && CaptiveLocked) && EvacZone.Contains((p.X, p.Y))).ToList();
+            if (CanCallEvac && !LeftIfCalled.Any()) return "ALL IN: CALL EVAC [Z]";
+            if (here.Count == 0) return AssetMission && !AssetReached ? null : "GET THERE, THEN BOARD [J]";
+            return CanBoard(Selected) ? "BOARD [J]" : here.Find(CanBoard) is { } p ? $"{p.Name} CAN BOARD [J]" : here.Contains(Selected) ? "BOARD [J] NEXT TURN" : $"{here[0].Name} CAN BOARD NEXT TURN";
+        }
+    }
+    /// The walk to (x, y) ends in the zone: what it takes to be out from there. Null: it does not end there.
+    public string OutFrom(int x, int y)
+    {
+        if (Selected is not { Team: Team.Player } u || PathPreview.Count == 0 || !EvacZone.Contains((x, y))) return null;
+        if (!ExtractionArena) return u == Vip && VipMission && !CaptiveLocked ? "AND THE CAPTIVE IS OUT" : null;
+        return !ExtractionLive ? null : u.ActionsLeft > MoveActions(x, y) ? "THEN BOARD [J]" : "BOARD [J] NEXT TURN";
+    }
+    /// The top bar of a RESCUE once the cage is open.
+    public string CaptiveHud => !ExtractionLive ? "EXTRACT CAPTIVE" : Aboard.Contains(Vip) ? "CAPTIVE ABOARD: GET OUT" : EvacZone.Contains((Vip.X, Vip.Y)) ? "CAPTIVE AT THE EVAC: BOARD" : "CAPTIVE TO THE EVAC";
+
     /// The top bar once the task is done. Null: not yet.
     public string WayOutHud => !EvacOpen || EvacWhere == null ? null : "GET TO THE EVAC" + (Grid.FloorAt(PendingEvac.First().x) is > 0 and var f ? ": " + View3D.FloorName(f) : "");
     /// The task's hover card, before and after it is done. Null: the codex line says it all.

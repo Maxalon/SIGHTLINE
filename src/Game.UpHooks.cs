@@ -17,6 +17,9 @@ public partial class Game
         return true;
     }
 
+    /// Why somebody can act again stands in the log too: the word over the head is gone before it is read, and it comes once a turn only.
+    void LogRefund(Unit u, string why) => Stats.Log(_turnCount, (int)Team.Player, $"{u.Name}: {why} gives 1 action back, once a turn");
+
     public static void UpGrenadier(UpCtx c)
     {
         if (c.Actor.Grenades >= Upgrades.Grenades(c.Actor)) return;
@@ -35,13 +38,15 @@ public partial class Game
 
     public static void UpAdrenaline(UpCtx c)
     {
-        if (RefundKill(c.G, c.Actor, "ADR")) c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -16), "ADRENALINE", Pal.Accent, 18f);
+        if (!RefundKill(c.G, c.Actor, "ADR")) return;
+        c.G.LogRefund(c.Actor, "ADRENALINE"); c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -16), "ADRENALINE", Pal.Accent, 18f);
     }
 
     /// MOMENTUM. Unlike the universal flank-kill refund it asks for no flank.
     public static void UpMomentum(UpCtx c)
     {
         if (!Combat.KillRefundsAction(c.Actor) || !RefundKill(c.G, c.Actor, "MOM")) return;
+        c.G.LogRefund(c.Actor, "MOMENTUM");
         c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -40), "+1 ACTION", Pal.Accent, 22f);
         c.G.Fx.PopText(c.Actor.Pos + new Vector2(0, -22), "MOMENTUM", Pal.Good, 16f);
         c.G.Fx.Burst(c.Actor.Pos, Pal.Accent, 10, 140f, 0.42f, 3f, true);

@@ -125,7 +125,21 @@ public partial class Game
     int[,] _roundCost;
     /// Does the way to this tile lead through a wire?
     public bool ThroughWire(int x, int y) => _wireCost != null && _roundCost[x, y] < 0 && _wireCost[x, y] > 0;
-    List<(int x, int y)> WayTo(int x, int y) => Grid.ReconstructPath(ThroughWire(x, y) ? _wireFrom : _cameFrom, Selected.X, Selected.Y, x, y);
+    List<(int x, int y)> WayTo(int x, int y) => Grid.ReconstructPath(ThroughWire(x, y) ? _wireFrom : GoesRound(x, y) ? _coolFrom : _cameFrom, Selected.X, Selected.Y, x, y);
+
+    /// SIGHTLINE_COOLWAY=0: a walk takes the shortest way, through a fire or a vent, where another one costs as many actions.
+    public static bool CoolWay = true;
+    int[,] _coolCost; (int, int)[,] _coolFrom;
+    bool Hot(int x, int y) => Vision.At(x, y) != Vision.Unseen && (Grid.IsFire(x, y) || Grid.IsVent(x, y));
+    /// The ways round what burns, for the soldier in hand: reckoned only where the shortest one leads through it. Who bleeds pays for every tile and goes the shortest.
+    bool GoesRound(int x, int y)
+    {
+        if (!CoolWay || AutoPlay || NoPersist && !_coolTest || AnyWire || _walking || MoveCost == null || Selected.HasStatus(StatusKind.Bleed) || MoveCost[x, y] <= 0 || Hot(x, y)) return false;
+        if (!Grid.ReconstructPath(_cameFrom, Selected.X, Selected.Y, x, y).Any(t => Hot(t.x, t.y))) return false;
+        _coolCost = Grid.CostMap(Selected.X, Selected.Y, (a, b) => KnownOccupied(a, b, Selected) || Hot(a, b), out _coolFrom, Selected.MoveBudget * 2, CanTraverse(Selected));
+        return _coolCost[x, y] > 0 && (_coolCost[x, y] <= Selected.MoveBudget) == (MoveCost[x, y] <= Selected.MoveBudget);
+    }
+    bool _coolTest;          // the self-test, which has no profile either
 
     /// The doorman's pod has somebody in sight: he is a gun like the others, and the wire can wait.
     public bool PorterFights(Unit e) => Storeys.PorterShoots && AiFog && Mind(e.PodId).InSight.Any(p => p.Alive && !p.Downed);

@@ -493,6 +493,7 @@ public partial class Game
     // not free money. Per-mission transient — reset in SetupMission, never persisted.
     public bool CachePresent;
     public int CacheX, CacheY;
+    int _cacheGain;                            // what was picked up in this mission: the debrief counts it in
     public int CacheTurnsLeft;
     public const int CacheTurns = 6;       // player turns before the cache goes dark
     public const int CacheIntelMin = 8, CacheIntelMax = 10;
@@ -796,6 +797,7 @@ public partial class Game
     bool _briefAgain;                 // the card is up because the player asked: a log line does not put it away
     public string BriefHead;
     public float BriefTimer;          // seconds of card left
+    float _briefGone;                 // s in which a click still means the card that has just gone by itself, and orders nobody about
     float _briefHold;                 // seconds spent WAITING for the teaching layers to finish
     bool _cardPress;                  // this key or click closed the briefing card, and that is all it does
     public const float BriefShowSeconds = 11f;
@@ -814,7 +816,7 @@ public partial class Game
     /// say their own thing on the banner. Deterministic — a reloaded save briefs identically.
     void BeginBriefing(int n)
     {
-        BriefLines = BriefKept = null; BriefHead = null; BriefTimer = 0f; _briefHold = 0f; _briefAgain = false;
+        BriefLines = BriefKept = null; BriefHead = null; BriefTimer = 0f; _briefHold = _briefGone = 0f; _briefAgain = false;
         if (Mode != GameMode.Campaign || _run == null) return;
         bool finale = n >= Run.MaxMissions && Objective == Objective.Decapitate;
         var kf = Combat.MissionFaction;
@@ -900,7 +902,7 @@ public partial class Game
     void UpdateBriefing(float dt)
     {
         _cardPress = false;
-        if (BriefLines == null) return;
+        if (BriefLines == null) { if (_briefGone > 0f) { _briefGone -= dt; _cardPress = !AutoPlay && Inp.IsMouseButtonPressed(MouseButton.Left); } return; }
         // The briefing is a PRE-FIGHT object. The moment real events start hitting the combat log
         // the card's job is over — and the log panel is the one piece of chrome the centred card
         // would sit on top of. The ledger is load-bearing ("why did that happen?"); flavour yields.
@@ -918,7 +920,7 @@ public partial class Game
             _cardPress = true; BriefLines = null; return;
         }
         BriefTimer -= dt;
-        if (BriefTimer <= 0) BriefLines = null;
+        if (BriefTimer <= 0) { BriefLines = null; _briefGone = 0.7f; }
     }
 
     /// Was a key pressed that is meant for the card in front? All of the frame's keys are read.
@@ -2212,6 +2214,8 @@ public partial class Game
         RunTurns++;   // W9: the mission's OPENING turn is a real turn — SetupMission seats it without
                       // going through StartPlayerTurn, so the run-scoped counter has to book it here.
                       // Deliberately an INCREMENT, not a reset: that is the entire point (see the field).
+        _pressureSays = null; _heldFire.Clear();       // a mission that ended in their turn left both for the next one to say
+        _cacheGain = 0;
         Pressure = 0; _pressureWaves = 0;   // anti-turtle clock resets each mission (Combat.PressureAim cleared by BeginMission)
         _autoSig = -1; _autoStall = 0;
         Phase = Phase.PlayerTurn;
@@ -2796,7 +2800,7 @@ public partial class Game
                 Stats.RecordIntel(gained, heatBonus);   // FUL-13 intel cash-flow (+ the heat-bonus share)
                 string heatNote = heatBonus > 0 ? $"  (+{heatBonus} HEAT {_run.HeatLevel})" : "";
                 heatNote += stakesNote;
-                _run.Report.Insert(0, $"Recovered {gained} intel{(survivors > 0 ? $"  (+{survivors} ALIVE)" : "")}{heatNote}  (total {_run.Intel})");
+                _run.Report.Insert(0, $"Recovered {gained + _cacheGain} intel{(survivors > 0 ? $"  (+{survivors} ALIVE)" : "")}{(_cacheGain > 0 ? $"  (+{_cacheGain} ON THE FIELD)" : "")}{heatNote}  (total {_run.Intel})");
             }
             if (failed == null) _run.Report.Insert(0, WhyOver());
             _run.EventPay = 0; Upgrades.Spare = 0;
@@ -3504,6 +3508,8 @@ public partial class Game
         if (d.ChargeTurns > 0)
             Fx.PopText(d.Pos + new Vector2(0, -34), "STRIKE ABORTED", Pal.Good, 16f);
         if (d.Team == Team.Enemy && (Vision.Shows(d) || ActiveAnim is ShotAnim { A.Team: Team.Player })) { View3D.SawFall(d); _fellSeen.Add(d); }
+        else if (d.Team == Team.Enemy && ActiveAnim is not (ShotAnim or GrenadeAnim) && d.LastDotSource is "BURN" or "BLEED" && (View3D.SightingOf(d) != null || AliveEnemies().Count == 1))
+            Stats.Log(_turnCount, (int)Team.Player, $"{(d.LastDotSource == "BURN" ? "FIRE" : "BLEEDING")} > SOMEBODY OUT OF SIGHT  KILL", "KILL");      // the count on top falls with it; who it was is not known
         d.Alive = false;
         d.Hp = 0;
         if (_fellSeen.Contains(d)) WiresFall(d);
@@ -3898,7 +3904,8 @@ public partial class Game
         killer.ThrewThisTurn = false;
         killer.FiredThisTurn = false;   // TEMPO: a flank-kill re-enables firing (the aggressive chain)
         Fx.PopText(killer.Pos + new Vector2(0, -46), "+1 ACTION", Pal.Accent, 22f);
-        Fx.PopText(killer.Pos + new Vector2(0, -28), "MOMENTUM", Pal.Good, 16f);
+        Fx.PopText(killer.Pos + new Vector2(0, -28), "FLANK KILL", Pal.Good, 16f);     // MOMENTUM is the perk that asks for no flank
+        LogRefund(killer, "a FLANK KILL");
         Fx.Burst(killer.Pos, Pal.Accent, 12, 150f, 0.45f, 3f, true);
         Audio.Cue(Audio.GameEvent.Ability);
     }
@@ -5078,6 +5085,7 @@ public partial class Game
             ShowBanner("SUPPLIES OPENED", false, Audio.CueFor(Audio.GameEvent.Objective)); Audio.Play("select"); return;
         }
         int gain = Util.RandInt(CacheIntelMin, CacheIntelMax);
+        _cacheGain += gain; Stats.Log(_turnCount, (int)Team.Player, $"{finder.Name} picks up {gain} INTEL");
         if (_run != null) { _run.Intel += gain; Stats.RecordIntel(gain); }   // FUL-13 intel cash-flow
         Stats.RecordAction("INTEL");   // W2 verb telemetry: cache pickups visible in the flywheel
         var c = Util.TileCenter(CacheX, CacheY);
@@ -5688,8 +5696,7 @@ public partial class Game
         else if (wheel != 0f)
         {
             _autoCamManual = true; _aimedAt = null;
-            View3D.Zoom = Util.Clamp(View3D.Zoom + wheel * 0.18f, View3D.ZoomMin, View3D.ZoomMax);
-            View3D.ClampPan(Grid);
+            View3D.ZoomAt(Grid, () => Cam3D, Inp.GetMousePosition(), wheel * 0.18f);
         }
 
         bool held = Inp.IsMouseButtonDown(MouseButton.Middle);

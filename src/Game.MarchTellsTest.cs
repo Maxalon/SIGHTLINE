@@ -90,14 +90,14 @@ public partial class Game
             for (int i = 0; i < sq.Count; i++) { (sq[i].X, sq[i].Y, sq[i].Mobility) = (13 - i * 2, 4 + i % 2, 4); sq[i].SyncPos(); }
             sq[^1].ActionsLeft = 0; (sq[^1].X, sq[^1].Y) = (1, 5); sq[^1].SyncPos(); Look(g);
             (g.HoverX, g.HoverY, g.HoverValid) = (16, 5, true); g.SquadPicked = true; g.Selected = sq[0]; g._plan = g.OrderFor(16, 5, out _, out _); string line = g.MarchLine(16, 5);
-            if (line?.Contains($"WAITS FOR {sq[^1].Name}") != true) bad.Add($"(w) one without an action far behind: '{line}'");
+            if (line?.Contains($"KEEPS NEAR {sq[^1].Name}") != true) bad.Add($"(w) one without an action far behind: '{line}'");
             if (!Send(g, (16, 5))) bad.Add($"(w) no order: '{g._marchNote}'");
             else
             {
                 g._walkEnd = g._armedAt = -9; int turn = g._turnCount; g.RequestEndTurn(); for (int i = 0; i < 3000 && g._turnCount == turn && g.Phase == Phase.PlayerTurn && (i < 2 || g._walking || g._anims.Count > 0); i++) { g.Update(0.05f); Look(g); }
                 if (g._turnCount != turn || g.Phase != Phase.PlayerTurn || g.MarchNote?.Contains("MARCH ON ENDS THE TURN") != true) bad.Add($"(w) the turn ended over {string.Join(", ", sq.Select(p => $"{p.Name} {p.X},{p.Y} {p.ActionsLeft}"))}: '{g.MarchNote}'");
             }
-            sq[^1].ActionsLeft = 2; g.ResetMarch(); g._plan = g.OrderFor(16, 5, out _, out _); if (g.MarchLine(16, 5)?.Contains("WAITS FOR") == true) bad.Add("(w) everybody can act, and it says that it waits");
+            sq[^1].ActionsLeft = 2; g.ResetMarch(); g._plan = g.OrderFor(16, 5, out _, out _); if (g.MarchLine(16, 5)?.Contains("KEEPS NEAR") == true) bad.Add("(w) everybody can act, and it says that it waits");
         }
         // ── one of the squad has no action left: whoever steps out of the way does not run on alone
         int alone = 0, sent = 0, turnLead = 0;

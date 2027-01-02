@@ -115,6 +115,17 @@ public static partial class View3D
         ClampPan(g);
     }
 
+    /// SIGHTLINE_ZOOMAT=0: the wheel keeps the middle of the picture in its place, not what is under the pointer.
+    public static bool ZoomToPointer = true;
+    /// The wheel: what lies under the pointer stays under it, as far as the board may be moved.
+    public static void ZoomAt(Grid g, Func<Camera3D> cam, Vector2 at, float by)
+    {
+        EndGlance(); var c = cam(); var r = ToRay(at, c); bool down = ZoomToPointer && r.Direction.Y < -1e-6f;
+        var under = down ? r.Position - r.Direction * (r.Position.Y / r.Direction.Y) : default;
+        Zoom = Util.Clamp(Zoom + by, ZoomMin, ZoomMax); ClampPan(g);
+        if (down) { c = cam(); DragPan(g, at - ToScreen(under, c), PixelsPerUnit(c)); }
+    }
+
     /// The change in Pan that slides the picture by `screenDelta` pixels.
     static Vector2 PanFor(Vector2 screenDelta, float pxPerUnit)
     {

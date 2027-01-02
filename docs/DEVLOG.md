@@ -23300,3 +23300,17 @@ Second round of the rule against empty walks: from the call on (five hostiles or
 Fresh slots, paired: run wins heat 0 86.8 to 85.8 (-1.0 +-2.8, n 600), heat 4 58.8 to 58.8 (+-4.2, n 600), heat 6 43.0 to 45.0 (+-5.7, n 300); empty turns of the six touched tasks -25, -32, -30%; RECRUIT and act 2 the same campaigns, 40 of 40.
 **One bar was changed after the first round's numbers were seen:** heat 0 missed a quarter with 23.7%; a fifth was asked now, on slots nobody had looked at, and a quarter came.
 **Left:** DECAPITATE has 17 to 18% more empty turns with it at heats 4 and 6, not looked into; on RECRUIT the emptiness lies before the first contact and nothing touches that yet; heat 8 not run; this form not played by hand, the first round's was (two missions, good). `SIGHTLINE_HUNTLAST=0`, `docs/measurements/hunt94/`.
+
+## A FIRST EVENING ON RECRUIT, BY HAND (2027-01-02)
+
+From the title through TRAINING OP and ten missions, real clicks, played as somebody who reads the screen and not the code. Won on the first try, nobody killed, one down, 38 kills; about 7.5 of 69 turns dull (M4 RESCUE 3 of 11, M6 STEAL 1.5 of 11, M9 SABOTAGE 1.5 of 12). Best: the finale. One play by one player who plays well: no measure of how hard RECRUIT is.
+**What cost a beginner most, and is mended:**
+1. Standing in the EVAC is not enough, and nothing said so: a captive stood there and a turn was lost. The sign, the hover and the top bar say what is left: BOARD [J], who can, next turn, CALL EVAC [Z].
+2. A click as the briefing went away ordered a march; the lesson card covered the buttons' help; THEY STILL SLEEP stood while they shot; the first campaign repeated what the drill had taught; the title points to TRAINING OP.
+3. The log says why somebody can act again, who picked up INTEL, and that fire or bleeding killed somebody out of sight.
+4. Messages of the last mission showed in the next; hostile crits and kills stood in our own yellow; a march said WAITS FOR when the squad walked (KEEPS NEAR now).
+5. "4 of one line", "pieces": now "4 upgrades of one kind". The wheel zooms on the pointer (`SIGHTLINE_ZOOMAT=0`).
+A walk goes round known fire and vents where that costs no more actions, players only (`SIGHTLINE_COOLWAY=0`); tested, no case of it seen on a real board.
+A mission saved halfway by an older build starts again at its beginning (one new saved field).
+**Proposals from it, none measured:** a RESCUE on 18x11 was won in turn 1, for the freed captive has both actions at once; opening turns are dull while nothing is known and good as soon as something is (SCOUT FLIGHT); COUNTER-PREP is bought before the next mission is known; arming SLIPSTREAM gives the AMBUSH without a step; RECRUIT was easy from M7 on.
+**Left:** the finale's relay 2 and supplies can lie under the HUD, where clicks do nothing; PRESSURE, SALV, MOB, SUPPLIES, WAVERS and FLEES are not explained; an old march order walks at END TURN as a surprise; the log does not say that a medic kept a hostile up; 76 salvage on the victory screen, 136 in the WAR ROOM; drill lessons 7 and 8 never came. A lost run from a beginner's view was not seen.
