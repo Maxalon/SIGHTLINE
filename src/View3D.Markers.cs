@@ -343,6 +343,9 @@ public static partial class View3D
         float lean = fwd.X * (u.WalkLean * 0.30f - u.RecoilAnim * 0.35f - u.FlinchAnim * 0.30f);
         float r = b.R * (1f + u.FlinchAnim * 0.16f) * (m == Mark.Selected ? 1.08f : 1f);
         if (u.Cls == "DRONE") c.Y -= 3f + MathF.Sin(t * 3f + u.Bob) * 2f;
+        // hands at work: the plate dips, and what is done with them stands round it
+        Gesture does = null; if (_live != null && _live.Fx.Gestures.Count > 0) does = _live.Fx.Gestures.Find(q => q.Who == u);
+        if (does != null) { float dip = MathF.Sin(MathF.Min(1f, does.Age * 1.4f) * MathF.PI); c.Y += dip * b.Px * (does.What == Hands.DigIn ? 0.16f : does.What == Hands.Load ? 0.06f : -0.07f); if (does.What == Hands.DigIn) r *= 1f - 0.14f * dip; }
         Vector3 Map(Vector2 v) => new(c.X + v.X - v.Y * lean, c.Y + v.Y, 0f);
 
         int sides = Sides(u);
@@ -355,6 +358,7 @@ public static partial class View3D
         var body = m switch { Mark.Alert => Pal.Mix(ink, Pal.FoeDk, 0.30f), Mark.Boss => Pal.Mix(ink, Pal.EliteDk, Pal.Colorblind ? 0.75f : 0.55f), _ => Pal.Mix(ink, Pal.FriendDk, 0.12f) };
         Disc(Map, sides, r, solid ? Fade(body, 0.96f) : Fade(m == Mark.Suspicious ? Pal.Mix(Pal.Bg, Pal.Suspect, 0.22f) : Pal.Mix(Pal.Bg, ink, 0.10f), 0.90f * a));
         Band(Map, sides, r - (m is Mark.Dormant or Mark.Spent || dim || b.Far ? 1.6f : 2.4f), r, 0.9f, Fade(solid ? Pal.Mix(ink, Color.White, 0.15f) : ink, a), dash: m == Mark.Dormant || u.Shadowed > 0);
+        if (does != null) AtWork(does, c, r, a);
         if (hit > 0f) Band(Map, sides, r - 0.5f, r + 1f + 1.2f * hit, 0.9f, Fade(Color.White, 0.55f * hit * a));
         if (m == Mark.Boss) Band(Map, sides, r + 3.5f, r + 5.5f, 0.9f, Fade(ink, a));
         if (_live != null && _live.HoverValid && _live.HoverX == u.X && _live.HoverY == u.Y && _live.IsPlayerInteractive())
@@ -382,6 +386,20 @@ public static partial class View3D
             }
         }
         if (_live != null && _live.HasHvt && u == _live.Hvt && !AimedAt(u)) Brackets(c, r + 7f, Fade(Pal.VipGold, 0.75f + 0.25f * MathF.Sin(t * 4.2f)));
+    }
+
+    /// A magazine: its rounds click in round the plate one by one. Digging in: four corners close on it. A watch: a ring goes out.
+    static void AtWork(Gesture q, Vector2 c, float r, float a)
+    {
+        float t = q.Age, fade = Util.Clamp((1f - t) * 4f, 0f, 1f) * MathF.Max(a, 0.8f);
+        if (q.What == Hands.Load)
+            for (int i = 0; i < q.N; i++)
+            {
+                float a0 = (i + 0.12f) * 360f / q.N - 90f, a1 = (i + 0.88f) * 360f / q.N - 90f; bool there = t * 1.35f > (i + 1f) / (q.N + 1f);
+                Raylib.DrawRing(c, r + 5f, r + 8.5f, a0, a1, 8, Fade(there ? Pal.Txt : Pal.TxtDim, fade * (there ? 1f : 0.35f)));
+            }
+        else if (q.What == Hands.DigIn) Brackets(c, r + 5f + 16f * (1f - Util.EaseOutQuad(MathF.Min(1f, t * 1.8f))), Fade(Pal.Good, fade));
+        else Raylib.DrawRing(c, r + 2f + 18f * Util.EaseOutQuad(t), r + 4.5f + 18f * Util.EaseOutQuad(t), 0f, 360f, 40, Fade(Pal.Accent, fade * (1f - 0.5f * t)));
     }
 
     static void BigText(string s, Vector2 c, float size, Color col)

@@ -381,6 +381,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTCORK") == "0") Game.BotCork = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTSTAY") == "0") Game.BotStay = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
+        // SIGHTLINE_FEEL97=0: an order given while something plays is lost, hostiles nobody sees take their time, SPACE hurries nothing (src/Game.OrderAhead.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FEEL97") == "0") Game.Swift = false;
         // SIGHTLINE_CLICKGUARD=0: a click on the place of a hostile that has just died or moved is an order to walk there (src/Game.StrayClick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CLICKGUARD") == "0") Game.ClickGuard = false;
         // SIGHTLINE_CLICKSLIPS=0: the guard as it was: the second half of a double click walks, and so does one with the next soldier or after a throw.
@@ -3286,6 +3288,8 @@ public static class Program
             ("SIGHTLINE_BOSSTEST", Game.BossSelfTest),
             ("SIGHTLINE_STRIKETEST", Game.StrikesSelfTest),
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
+            ("SIGHTLINE_FEELPROBE", Game.FeelProbe),       // an instrument, not in the sweep
+            ("SIGHTLINE_AHEADTEST", Game.OrderAheadSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
             ("SIGHTLINE_LANDINGTEST", Game.LandingSelfTest),

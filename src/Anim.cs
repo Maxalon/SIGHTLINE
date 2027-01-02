@@ -44,7 +44,7 @@ public class MoveStepAnim : Anim
     public float Hop, VisDur;
     float _period = -1f;     // the wall-clock length this step's commit will actually take at the frame rate seen (predicted on the first frame)
     float _tau0;             // stride clock at activation (carried in from the previous step of the walk)
-    bool _committed;
+    bool _committed, _unseen;
 
     public const float StrideRamp  = 0.5f;    // push-off / brake, in step-times (a ONE-tile walk of this profile IS Util.EaseInOutQuad)
     public const float VaultHop    = 26f;     // px of lift at the top of a vault
@@ -103,7 +103,7 @@ public class MoveStepAnim : Anim
     public override void OnStart(Game g)
     {
         StackProbe?.Invoke(g, this);
-        _from = Unit.Pos;
+        _from = Unit.Pos; _unseen = g.WalksUnseen(Unit, Tx, Ty);
         _to = Util.TileCenter(Tx, Ty);
         bool diag = Atlas.Dx(Unit.X, Tx) != 0 && Ty != Unit.Y;
         int f0 = Atlas.Floor(Unit.X), f1 = Atlas.Floor(Tx);       // the figure trails its tile: the last step counts too
@@ -141,8 +141,8 @@ public class MoveStepAnim : Anim
 
     public override bool Update(Game g, float dt)
     {
-        if (_period < 0f && dt > 0f) _period = PredictPeriod(_dur, dt);
-        _t += dt;
+        if (_unseen) { _period = _dur; _t = MathF.Max(_dur, VisDur); }       // exactly one step of the stride, so whoever walks into view is drawn where they are
+        else { if (_period < 0f && dt > 0f) _period = PredictPeriod(_dur, dt); _t += dt; }
         float k = Util.Clamp(_t / _dur, 0f, 1f);                     // the COMMIT clock — untouched
         bool walk = Path != null && Seg != StepSeg.Single;
         bool visDone;
@@ -586,10 +586,15 @@ public class ShotAnim : Anim
             // frame-driven, so unlike the shake jitter it never made gameplay frame-dependent —
             // but it is the same class of defect one clutter toggle away from doing so.
             var perp = new Vector2(-dir.Y, dir.X) * Util.FxRandRange(-22f, 22f);
-            _impact = D.Pos + perp;
-            g.Fx.Burst(_impact, Pal.RGBA(150, 160, 175), 5, 130f, 0.35f, 2f, true);
-            // a faint ricochet spit where the round strikes air/terrain (small — it whiffed)
-            g.Fx.DirSparks(_impact, dir, Pal.RGBA(170, 180, 195), 4, 150f, 0.9f, 2f);
+            if (MathF.Abs(perp.X) + MathF.Abs(perp.Y) < 12f) perp = new Vector2(-dir.Y, dir.X) * (perp.X * -dir.Y + perp.Y * dir.X < 0f ? -12f : 12f);
+            // it goes PAST whoever it was meant for, who leans out of its way, and is spent a tile or two behind them, or strikes the wall there
+            var (past, struck) = MissEnd(g, D, perp, dir); _impact = past;
+            D.Recoil = Vector2.Normalize(perp) * -6f;
+            g.Fx.AtPlace(() =>
+            {
+                if (struck) { g.Fx.Burst(_impact, Pal.RGBA(190, 200, 215), 7, 130f, 0.35f, 2f, true); g.Fx.Flash(_impact, Pal.RGBA(200, 210, 225), 10f, 0.10f, 0.4f); }
+                g.Fx.DirSparks(_impact, struck ? -dir : dir, Pal.RGBA(170, 180, 195), 4, 150f, 0.9f, 2f);
+            });
             g.Fx.PopText(D.Pos + new Vector2(0, -26), "MISS", Pal.Mix(Pal.TxtDim, Pal.Txt, 0.6f), 24f, outcome: true);
         }
 
@@ -615,6 +620,80 @@ public class ShotAnim : Anim
         Stats.Log(g.Turn, (int)A.Team, ln, oc);
     }
 
+    /// Where a round that missed ends. Ground nobody has scanned does not stop it: that would tell of a wall there.
+    static (Vector2 at, bool struck) MissEnd(Game g, Unit d, Vector2 perp, Vector2 dir)
+    {
+        float far = Cfg.Tile * (1.5f + 0.9f * ((d.X * 7 + d.Y * 13 + g.Turn * 5) % 10) / 10f); var at = d.Pos + perp;
+        for (float s = Cfg.Tile * 0.25f; s <= far; s += Cfg.Tile * 0.25f)
+        {
+            var p = d.Pos + perp + dir * s; int x = d.X + (int)MathF.Floor((p.X - Cfg.OriginX) / Cfg.Tile) - d.WX, y = (int)MathF.Floor((p.Y - Cfg.OriginY) / Cfg.Tile);
+            if (!g.Grid.InBounds(x, y) || Atlas.Floor(x) != Atlas.Floor(d.X)) return (at, false);
+            if (Vision.At(x, y) != Vision.Unseen && (x, y) != (d.X, d.Y) && !g.Grid.HasLineOfSight(d.X, d.Y, x, y)) return (at, true);
+            at = p;
+        }
+        return (at, false);
+    }
+
+    /// A fixed number in 0..1 for the i-th round of this shot: the dice are not asked.
+    float Spread(int i) { uint h = (uint)(A.X * 73856093 ^ A.Y * 19349663 ^ D.X * 83492791 ^ D.Y * 2654435 ^ (Res.Damage + 3) * 7919 ^ i * 40503); h ^= h >> 13; h *= 2654435761u; h ^= h >> 15; return (h % 1000u) / 1000f; }
+
+    const float BurstGap = 0.042f, BurstFly = 0.05f;
+    int Rounds => Quick ? 0 : A.Weapon?.Kind switch { WeaponKind.Lmg => 4, WeaponKind.Smg => 2, _ => 0 };
+    /// How long after the blow there is something to draw: a burst and the hairline of a long shot outlast the flash. Always inside the settle.
+    float DrawnFor => MathF.Max(BeamEndAt - FireAt, A.Weapon?.Kind == WeaponKind.Sniper && !Quick ? 0.34f : Rounds * BurstGap + 2f * BurstFly);
+
+    /// Every gun has its own line: a rifle one bolt, a shotgun a fan that is gone at once, a long gun a needle that hangs in the air, and the quick ones
+    /// a first round that hits and the rest of the burst after it. The blow is on the first frame with all of them.
+    void DrawRounds(Vector2 start, Vector2 end, Color beam, float wide, float k)
+    {
+        float since = _t - FireAt; var along = end - start; var across = along.LengthSquared() > 1f ? Vector2.Normalize(new Vector2(-along.Y, along.X)) : Vector2.UnitY;
+        var white = Pal.RGBA(255, 255, 255); var kind = Quick ? WeaponKind.Rifle : A.Weapon?.Kind ?? WeaponKind.Rifle;
+        // what flies past thins out behind whoever it missed
+        void Bolt(Vector2 a, Vector2 b, float w, Color c, float al)
+        {
+            if (al <= 0f) return;
+            if (Res.Hit) { Raylib.DrawLineEx(a, b, w, Raylib.Fade(c, al)); return; }
+            float body = Util.Clamp(1f - Vector2.Distance(_impact, D.Pos) / MathF.Max(1f, Vector2.Distance(a, b)), 0.1f, 1f); var at = Vector2.Lerp(a, b, body); Raylib.DrawLineEx(a, at, w, Raylib.Fade(c, al));
+            for (int i = 0; i < 4; i++) Raylib.DrawLineEx(Vector2.Lerp(at, b, i / 4f), Vector2.Lerp(at, b, (i + 1) / 4f), w * (1f - 0.18f * i), Raylib.Fade(c, al * (0.8f - 0.19f * i)));
+        }
+        switch (kind)
+        {
+            case WeaponKind.Shotgun:
+            {
+                float q = Util.Clamp(1f - since / 0.15f, 0f, 1f);
+                for (int i = 0; i < 7; i++)
+                {
+                    var to = end + across * ((i - 3f) / 3f + (Spread(i) - 0.5f) * 0.3f) * Cfg.Tile * 0.42f + Vector2.Normalize(along) * (Spread(i + 20) - 0.6f) * Cfg.Tile * 0.5f;
+                    Bolt(start, to, (4f * q + 0.8f) * wide, beam, q * 0.35f); Bolt(start, to, (1.9f * q + 0.7f) * wide, Pal.Mix(beam, white, 0.45f), q);
+                }
+                break;
+            }
+            case WeaponKind.Sniper:
+            {
+                float hang = Util.Clamp(1f - since / 0.34f, 0f, 1f);
+                Bolt(start, end, (10f * k * k + 1f) * wide, beam, k * k * 0.40f); Bolt(start, end, (2.6f * k + 2.6f * hang) * wide, beam, MathF.Max(k, hang * 0.8f)); Bolt(start, end, (1.2f * k + 1.3f) * wide, white, MathF.Max(k, MathF.Min(1f, hang * 1.3f)));
+                break;
+            }
+            case WeaponKind.Lmg: case WeaponKind.Smg:
+            {
+                float w = kind == WeaponKind.Lmg ? 1f : 0.7f, q = Util.Clamp(1f - since / 0.11f, 0f, 1f);
+                Bolt(start, end, (7f * q + 1f) * wide * w, beam, q * 0.34f); Bolt(start, end, (4f * q + 0.8f) * wide * w, beam, q); Bolt(start, end, (2.2f * q + 0.8f) * wide * w, white, q);
+                for (int i = 1; i <= Rounds; i++)
+                {
+                    float s = since - i * BurstGap; if (s < 0f || s > 2f * BurstFly) continue;
+                    var to = end + across * (Spread(i) - 0.5f) * Cfg.Tile * (kind == WeaponKind.Lmg ? 0.5f : 0.35f);
+                    Vector2 head = Vector2.Lerp(start, to, MathF.Min(1f, s / BurstFly)), tail = Vector2.Lerp(start, to, MathF.Max(0f, s / BurstFly - 0.55f) / 1.45f);
+                    Raylib.DrawLineEx(tail, head, 7f * w, Raylib.Fade(beam, 0.40f)); Raylib.DrawLineEx(tail, head, 3f * w, Raylib.Fade(Pal.Mix(beam, white, 0.6f), 0.95f));
+                }
+                break;
+            }
+            default:
+                // HORIZON W5: a wide glow, a saturated core, and a white centre at full alpha, so the whole line lights the bloom
+                Bolt(start, end, (7f * k + 1.2f) * wide, beam, k * 0.34f); Bolt(start, end, (4f * k + 0.8f) * wide, beam, k); Bolt(start, end, (2.2f * k + 0.9f) * wide, white, k <= 0f ? 0f : 0.55f + k * 0.45f);
+                break;
+        }
+    }
+
     public override void Draw(Game g)
     {
         float fireAt = FireAt;
@@ -631,11 +710,11 @@ public class ShotAnim : Anim
         }
         // recoil nudge handled via facing; draw tracer beam during/after fire
         float beamEnd = BeamEndAt;
-        if (_t >= fireAt && _t <= beamEnd)
+        if (_t >= fireAt && _t <= (_dark ? beamEnd : fireAt + DrawnFor))
         {
-            float k = 1f - (_t - fireAt) / (beamEnd - fireAt);
+            float k = MathF.Max(0f, 1f - (_t - fireAt) / (beamEnd - fireAt));
             var dir = Vector2.Normalize(D.Pos - A.Pos + new Vector2(0.001f, 0f));
-            Vector2 start = _dark ? From(dir) + View3D.Lift(D.Pos) : A.Pos + dir * 16f + View3D.Lift(A.Pos), end = _impact + View3D.Lift(_impact);
+            Vector2 start = _dark ? From(dir) + View3D.Lift(D.Pos) : A.Pos + dir * 16f + View3D.Lift(A.Pos), end = _impact + View3D.Lift(Res.Hit ? _impact : D.Pos);
             // graze fires a dimmer beam than a solid hit (reinforces the lighter "GRAZE" read);
             // a crit's tracer runs a touch hotter/thicker.
             Color beam = Res.Hit ? (Res.Graze ? Pal.RGBA(165, 175, 195) : Pal.Accent) : Pal.RGBA(170, 180, 195);
@@ -656,9 +735,8 @@ public class ShotAnim : Anim
             // a wide outer glow (fades along the beam) -> a bright saturated core -> a hot,
             // now-thicker white centre held at full alpha for the length of the beam so the
             // luma stays above the (lowered) knee end-to-end, not just at the muzzle.
-            Raylib.DrawLineEx(start, end, (7f * k + 1.2f) * wide, Raylib.Fade(beam, k * 0.34f));
-            Raylib.DrawLineEx(start, end, (4f * k + 0.8f) * wide, Raylib.Fade(beam, k));
-            Raylib.DrawLineEx(start, end, (2.2f * k + 0.9f) * wide, Raylib.Fade(Pal.RGBA(255, 255, 255), 0.55f + k * 0.45f));
+            DrawRounds(start, end, beam, wide, k); if (k <= 0f) return;
+            wide *= Quick ? 1f : A.Weapon?.Kind switch { WeaponKind.Shotgun => 1.45f, WeaponKind.Sniper => 1.2f, WeaponKind.Smg => 0.75f, _ => 1f };
             // muzzle snap: a quick bright flash-disc at the barrel, biggest at the instant of fire.
             // W5: a bigger, hotter crack (the bloom haloes it) so the shot lands with weight.
             float snap = k * k;       // front-loaded so it cracks then vanishes
@@ -856,11 +934,21 @@ public class GrenadeAnim : Anim
             Vector2 p = ArcAt(k);
             // fading arc TRAIL: sample a few earlier points along the parabola so the thrown
             // ordnance reads as motion (deterministic — pure function of _t). Drawn behind the head.
+            ComesDown(_to, k, Radius, Pal.Accent);
             DrawArcTrail(k, Pal.Accent);
             Raylib.DrawCircleV(p + new Vector2(2, 3), 5f, Raylib.Fade(Pal.RGBA(0, 0, 0), 0.4f));
             Raylib.DrawCircleV(p, 5f, Pal.Accent);
             Raylib.DrawCircleV(p, 2.5f, Pal.RGBA(255, 240, 200));
         }
+    }
+
+    /// Where it will come down, while it flies: a ring of its true reach closes on the place. Half a second in which to see it coming.
+    public static void ComesDown(Vector2 to, float k, int radius, Color ink)
+    {
+        float r = (radius + 0.5f) * Cfg.Tile, near = Util.EaseOutQuad(k); var at = to + View3D.Lift(to);
+        Raylib.DrawRing(at, 0f, r, 0f, 360f, 48, Raylib.Fade(ink, 0.05f + 0.09f * near));
+        Raylib.DrawRing(at, r - 1.5f, r + 1f, 0f, 360f, 48, Raylib.Fade(ink, 0.30f + 0.5f * near));
+        float q = r * (1f - 0.92f * k); Raylib.DrawRing(at, MathF.Max(0f, q - 1.5f), q + 1f, 0f, 360f, 40, Raylib.Fade(ink, 0.25f + 0.65f * near));
     }
 
     // position on the parabolic arc at normalised flight progress k in [0,1].
@@ -927,6 +1015,7 @@ public abstract class LobAnim : Anim
         {
             float k = _t / Flight;
             Vector2 p = ArcAt(k);
+            GrenadeAnim.ComesDown(_to, k, BlastRadius, Tint);
             DrawArcTrail(k, Tint);   // fading motion trail behind the thrown item (deterministic)
             Raylib.DrawCircleV(p + new Vector2(2, 3), 5f, Raylib.Fade(Pal.RGBA(0, 0, 0), 0.4f));
             Raylib.DrawCircleV(p, 5f, Tint);

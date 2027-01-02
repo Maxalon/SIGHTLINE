@@ -35,6 +35,7 @@ public partial class Game
     ///   midtip fintip   the map, the pointer on a node with a mid-boss, or on the last one    finshop   the shop before that one    scan   that card    bought   the shop after a purchase
     ///   noroom     a bonus perk nobody but two can take                  told   the barracks after an event
     ///   frag kill hit      from frame 720 (film it with SIGHTLINE_SHOTSEQ): one at the nearest hostile in sight, or a shot that drops or wounds it
+    ///   dowalk domiss docrit dowatched doreload dohunker doheal dodown dofoes dobreak doshotgun dosniper dolmg dosmg   after foes, from frame 720: that one thing (film it)
     ///   hidefrag   from frame 720: a frag from hiding at a sleeping pod    waits   after follow: the captive told to stay    pass passto   a RESCUE: WHOLE SQUAD pointed past the cage, or at it
     ///   clump      after foes: one of them has a frag, the pointer on a tile beside two of the squad    cook   a frag aimed at one beside a barrel
     ///   lastone    after foes: the last hostile is nearly down and somebody is at half HP    turn<n>   that turn of the mission    nobanner   no banner, no briefing    ghost   that bonus
@@ -269,6 +270,23 @@ public partial class Game
                 int dmg = s == "kill" ? foe.Hp : 1;
                 _stageLate = s == "frag" ? () => Enqueue(new GrenadeAnim(squad[0], foe.X, foe.Y), Team.Player)
                     : () => Enqueue(new ShotAnim(squad[0], foe, new ShotResult { Hit = true, Damage = dmg, Odds = Combat.ComputeOdds(Grid, squad[0], foe) }), Team.Player);
+                break;
+            }
+            case "dowalk": case "domiss": case "docrit": case "dowatched": case "doreload": case "dohunker": case "doheal": case "dodown": case "dofoes": case "doshotgun": case "dosniper": case "dolmg": case "dosmg": case "dobreak":      // after foes, from frame 720: that one thing happens (film it)
+            {
+                View3D.Observe(this); BriefLines = null; SquadConcealed = false; var gun = squad[0];
+                if (Enemies.Where(e => e.Alive && Vision.Shows(e)).OrderBy(e => Util.TileDist(e.X, e.Y, c.X, c.Y)).FirstOrDefault() is not { } foe) { Console.WriteLine("STAGE nobody in sight"); break; }
+                void Shot(Unit by, Unit at, bool hit, bool crit, int dmg) => Enqueue(new ShotAnim(by, at, new ShotResult { Hit = hit, Crit = crit, Damage = dmg, Odds = Combat.ComputeOdds(Grid, by, at) }), by.Team);
+                if (s is "doshotgun" or "dosniper" or "dolmg" or "dosmg") gun.Weapon = Weapon.Make(s == "doshotgun" ? WeaponKind.Shotgun : s == "dosniper" ? WeaponKind.Sniper : s == "dolmg" ? WeaponKind.Lmg : WeaponKind.Smg);
+                if (s == "dobreak") for (int dx = -1; dx <= 1; dx++) if (UnitAt(foe.X + dx, foe.Y + 1) == null && Grid.InBounds(foe.X + dx, foe.Y + 1)) { Grid.Tiles[foe.X + dx, foe.Y + 1] = TileType.LowCover; Grid.SetCoverHp(foe.X + dx, foe.Y + 1); }
+                _stageLate = s switch
+                {
+                    "dowalk" or "dowatched" => () => { foreach (var e in Enemies) e.OnOverwatch = s == "dowatched" && e == foe; Selected = gun; RecomputeMoveCost(); var t = StageNear((gun.X, gun.Y), 0, 400, MoveCost).Where(q => MoveCost[q.x, q.y] is > 6 and <= 12).OrderBy(q => s == "dowatched" ? Util.TileDist(q.x, q.y, foe.X, foe.Y) : 0).First(); IssueMove(t.x, t.y); },
+                    "domiss" => () => Shot(gun, foe, false, false, 0), "docrit" => () => Shot(gun, foe, true, true, Math.Max(1, foe.Hp - 1)),
+                    "doreload" => () => { Selected = gun; gun.Ammo = 0; DoReload(); }, "dohunker" => () => { Selected = gun; DoHunker(); },
+                    "doheal" => () => { squad[1].Hp = 1; Enqueue(new HealAnim(gun, squad[1]), Team.Player); }, "dodown" => () => Shot(foe, gun, true, false, gun.Hp), "dobreak" => () => Enqueue(new GrenadeAnim(gun, foe.X, foe.Y), Team.Player),
+                    "dofoes" => EndPlayerTurn, _ => () => Shot(gun, foe, true, false, 1),
+                };
                 break;
             }
             case "hidefrag":   // the squad hidden, a sleeping pod in a cluster near it, and from frame 720 the first soldier's frag
