@@ -15,7 +15,7 @@ public partial class Game
     /// 47 pixels or more and no panel lies on the outline of the floor. A picture the player has moved is left alone.
     public static void TowerFrameLeg(List<string> fails, System.Text.StringBuilder detail)
     {
-        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool auto0 = Display.AutoCam, vision0 = Vision.Enabled, pin0 = View3D.CameraPinned, curve0 = BoardCurve; var ns = Hud.Panels.ToList(); int walks = 0; float least = 999f;
+        int w0 = Cfg.GridW, h0 = Cfg.GridH, t0 = Cfg.Tile, tower0 = Storeys.Tower; bool auto0 = Display.AutoCam, vision0 = Vision.Enabled, pin0 = View3D.CameraPinned, curve0 = BoardCurve; var ns = Hud.Panels.ToList(); int walks = 0; float least = 999f; var switched = new int[2];
         try
         {
             Display.AutoCam = false; View3D.CameraPinned = false; BoardCurve = true;
@@ -47,7 +47,18 @@ public partial class Game
                     View3D.LookAt(f); Run(120); var u = squad[0]; int bad = 0; foreach (var t in house.Floors.ElementAt(f).Tiles) { Put(u, t); if (!View3D.InTheClear(gr, u)) bad++; }
                     if (bad > 0) fails.Add($"{at}: on floor {f} a panel lies over {bad} of its places");
                 }
-                Put(squad[0], house.Floors.ElementAt(1).Tiles.ElementAt(4)); Run(200); View3D.FrameOnSquad(gr, g.Players); View3D.Zoom += 0.3f; Run(5); var hand = (View3D.Zoom, View3D.Pan); Put(last, (12, 17)); Run(200); Put(last, house.Floors.ElementAt(1).Tiles.ElementAt(20)); Run(200); if (View3D.Zoom != hand.Zoom) fails.Add($"{at}: the zoom was taken from the player");
+                // the floor chosen by the switch: the soldier in hand stays clear of the panels, and the picture goes back where it was
+                {
+                    for (int i = 0; i < squad.Count; i++) Put(squad[i], (2 + i * 2, 17)); var hid = new int[2];
+                    for (int off = 0; off < 2; off++)
+                    {
+                        View3D.StepsClear = off == 0; View3D.ForgetClear(); View3D.ForgetFloors(); g.SelectUnit(squad.MaxBy(u => u.Y * 100 - u.X)); View3D.CheckFloors(g); View3D.FrameOnSquad(gr, g.Players); Run(200); var rest = View3D.Pan;
+                        for (int f = 1; f <= View3D.TopFloor; f++) { g.ChangeFloor(1); Run(200); if (View3D.Floor != f) fails.Add($"{at}: stage, the switch is on {View3D.Floor}, not {f}"); if (!View3D.InTheClear(gr, g.Selected)) hid[off]++; }
+                        g.ChangeFloor(-View3D.TopFloor); Run(200); if (Vector2.Distance(View3D.Pan, rest) > 0.05f) fails.Add($"{at}: back on the ground the picture lies {Vector2.Distance(View3D.Pan, rest):0.00} tiles off");
+                    }
+                    View3D.StepsClear = true; switched[0] += hid[0]; switched[1] += hid[1]; if (hid[0] > 0) fails.Add($"{at}: on {hid[0]} floors chosen by the switch the soldier in hand is under a panel");
+                }
+                Put(squad[0], house.Floors.ElementAt(1).Tiles.ElementAt(4)); Put(last, house.Floors.ElementAt(1).Tiles.ElementAt(20)); Run(200); View3D.FrameOnSquad(gr, g.Players); View3D.Zoom += 0.3f; Run(5); var hand = (View3D.Zoom, View3D.Pan); Put(last, (12, 17)); Run(200); Put(last, house.Floors.ElementAt(1).Tiles.ElementAt(20)); Run(200); if (View3D.Zoom != hand.Zoom) fails.Add($"{at}: the zoom was taken from the player");
                 // auto-cam has nothing to do where the whole floor is on the picture, and whoever stopped a march has the picture, and its floor, for a moment only
                 g._autoCamManual = false; int slid = 0, places = 0;
                 foreach (int home in new[] { 0, 1 })
@@ -67,11 +78,12 @@ public partial class Game
                 if (g.MarchFoe != foe) fails.Add($"{at}: stage, no contact"); if (View3D.Floor != 2) fails.Add($"{at}: the march stopped for one on floor 2, and the picture is on {View3D.Floor}"); Run(200); if (View3D.Floor != 1 || g.MarchFoe != foe) fails.Add($"{at}: the picture stays on floor {View3D.Floor} with the contact, the soldier in hand is on 1");
                 foe.Alive = false; Display.AutoCam = false;
             }
+            if (switched[1] == 0) fails.Add("(M) vacuous: no soldier under a panel without the mend"); detail.Append($"{switched[1]} floors chosen by the switch put the soldier in hand under a panel, {switched[0]} with the mend; ");
             detail.Append($"a tower's frame: {walks} places in the street, a tile {least:0.0} px inside; "); if (walks < 30) fails.Add($"(M) vacuous: {walks} places");
         }
         finally
         {
-            Hud.Panels.Clear(); Hud.Panels.AddRange(ns); View3D.ForgetFloors(); View3D.ForgetClear(); Display.AutoCam = auto0; Vision.Enabled = vision0; View3D.CameraPinned = pin0; BoardCurve = curve0; Storeys.Tower = tower0; Cfg.SetBoard(w0, h0, t0);
+            View3D.StepsClear = true; Hud.Panels.Clear(); Hud.Panels.AddRange(ns); View3D.ForgetFloors(); View3D.ForgetClear(); Display.AutoCam = auto0; Vision.Enabled = vision0; View3D.CameraPinned = pin0; BoardCurve = curve0; Storeys.Tower = tower0; Cfg.SetBoard(w0, h0, t0);
         }
     }
 

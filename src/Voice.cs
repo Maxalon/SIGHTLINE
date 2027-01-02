@@ -265,15 +265,15 @@ public static class Voice
     /// The task line: the objective, said the way a commander would say it.
     public static string ObjectiveLine(Objective o) => Codex.Shown(o) switch
     {
-        Objective.Eliminate  => "Clear the field. Nothing hostile walks off it.",
+        Objective.Eliminate  => "Kill every hostile on the field.",
         Objective.Evac       => "Fight to the extraction zone and get every soldier inside it.",
         Objective.Hack       => $"Hack the terminal: [H] from beside it, {Game.HackRequired} times, once a turn. The moment you touch it, they know.",
         Objective.Escort     => "Walk the asset out alive. It cannot take a hit, and it will not wait.",
-        Objective.Sabotage   => "Three charges, all three planted. The first one gives you away, and whoever is near hears each of them.",
+        Objective.Sabotage   => "Plant the charges. The first one gives you away, and whoever is near hears each of them.",
         Objective.Rescue     => Game.SmallAsset ? "Cut the captive loose, then walk them to extraction. The moment the cage opens, they know." : "Cut the captive loose, then walk them to extraction.",
-        Objective.Defend     => "Hold this ground. Waves are already inbound — the clock is the win.",
-        Objective.Decapitate => "Find the target and kill it. Peel the bodyguards first.",
-        Objective.Steal      => "The drive is mid-field. Lift it, carry it out, and do not drop it.",
+        Objective.Defend     => "Hold this ground until the count is full. Waves of hostiles are already on their way.",
+        Objective.Decapitate => "Find the target and kill it. Drop its guards first: while one is near, the target takes less damage.",
+        Objective.Steal      => "The drive lies out on the field. Pick it up and carry it to the extraction zone.",
         _                    => "Take the ground and hold it.",
     };
 

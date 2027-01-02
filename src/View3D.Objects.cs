@@ -147,6 +147,8 @@ public static partial class View3D
         return l;
     }
 
+    public static bool SearchStubs = true;        // off only for the self-test
+    const float SearchStub = 42f; static float SearchRun;       // harness read: the longest stretch of it that was drawn
     static void DrawSuspicions(Game g, Camera3D cam)
     {
         if (g.Phase != Phase.PlayerTurn && g.Phase != Phase.EnemyTurn) return;
@@ -165,7 +167,15 @@ public static partial class View3D
                 if (len < 40f) continue;
                 d /= len;
                 Vector2 a = from + d * 20f, b = c - d * (ppu * 0.36f + 4f), n = new(-d.Y, d.X);
-                Dashes(a, b, 2f, Fade(ink, 0.65f), 6f, 6f, t * 0.8f);
+                SearchRun = MathF.Max(SearchRun, !SearchStubs || Vector2.Distance(a, b) <= 2f * SearchStub + 20f ? Vector2.Distance(a, b) : SearchStub);
+                // a way that is short is drawn whole; of a long one only how it sets out and how it arrives: right across the board it read as an order, or as a line of sight
+                float way = Vector2.Distance(a, b);
+                if (way <= 2f * SearchStub + 20f || !SearchStubs) Dashes(a, b, 2f, Fade(ink, 0.65f), 6f, 6f, t * 0.8f);
+                else
+                {
+                    Dashes(a, a + d * SearchStub, 2f, Fade(ink, 0.65f), 6f, 6f, t * 0.8f); Dashes(b - d * SearchStub, b, 2f, Fade(ink, 0.65f), 6f, 6f, t * 0.8f);
+                    var e = a + d * (SearchStub + 2f); Raylib.DrawLineEx(e, e - d * 7f + n * 4f, 2f, ink); Raylib.DrawLineEx(e, e - d * 7f - n * 4f, 2f, ink);
+                }
                 Raylib.DrawLineEx(b, b - d * 9f + n * 5f, 2f, ink); Raylib.DrawLineEx(b, b - d * 9f - n * 5f, 2f, ink);
             }
             if (!named.Add((s.X, s.Y))) continue;                       // two pods, one place

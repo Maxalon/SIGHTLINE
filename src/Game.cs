@@ -5524,7 +5524,7 @@ public partial class Game
             // coordinates for the flat placement and console coordinates for the table one. One
             // call converts; the hit-test below is unchanged and does not know which it got.
             var mBar = Surface.PointerIn(Surface.Slot.ActionBar, m);
-            if (View3D.SectionAt(m) is >= 0 and var row) { View3D.LookAt(row); View3D.KeepFloor(this); return; }      // a tower: the row is the floor
+            if (View3D.SectionAt(m) is >= 0 and var row) { View3D.LookAt(row); View3D.FloorStepped(this); return; }      // a tower: the row is the floor
             if (Raylib.CheckCollisionPointRec(m, View3D.FloorChip)) { if (!Atlas.Tall) ChangeFloor(1, wrap: true); return; }
             foreach (var b in Hud.ActionButtons)
                 if (b.Enabled && Raylib.CheckCollisionPointRec(mBar, b.Rect)) { if (b.Id == "hunker") AskHunker(); else DoAction(b.Id); return; }
@@ -5631,7 +5631,7 @@ public partial class Game
 
     void ChangeFloor(int by, bool wrap = false)
     {
-        View3D.StepFloor(by, wrap); View3D.KeepFloor(this);
+        View3D.StepFloor(by, wrap); View3D.FloorStepped(this);
         if (KbCursor) CursorTo(Atlas.X(CurX), CurY);
     }
 

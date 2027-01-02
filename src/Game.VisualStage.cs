@@ -54,6 +54,8 @@ public partial class Game
     ///   cannot cannotset   from frame 720: WHOLE SQUAD pointed somewhere, one soldier ringed by fire and one bleeding; cannotset: and ordered there
     ///   usedup     a sharpshooter's bar with everything spent       drillend   the TRAINING OP won with one soldier dead
     ///   homeward cleared   a STEAL with the drive in hand and everybody shot: the one who comes after it lands; cleared: and is shot (from frame 720)
+    ///   look<n>    a tower, from frame 720: the one nearest to the bar is picked, and the player looks at that floor by the switch
+    ///   fallen     after told: a full squad, and eight who fell on this run
     public void DebugStage(string spec)
     {
         foreach (var s in spec.Split(',', StringSplitOptions.RemoveEmptyEntries)) StageOne(s.Trim());
@@ -573,6 +575,11 @@ public partial class Game
             { DebugShop(); var q = _run.Squad; foreach (var u in q) u.Benched = false; q[1].Benched = q[2].Benched = true; q[2].Wound = 2; _run.Report.RemoveAll(l => l.Contains(" rests ") || l.Contains(" takes ")); _run.Report.Add($"{q[1].Name} rests next mission -- swap in the barracks"); _run.Report.Add($"{q[2].Name} rests next mission (wounded) -- swap in the barracks"); _run.Report.Add($"{q[3].Name} takes a place in the squad"); _reportOpen = true; Phase = Phase.Barracks; break; }
             case "ghost": Secondary = SecondaryKind.Ghost; SecondaryFailed = false; break;
             case "nobanner": BannerTimer = 0f; BriefLines = null; break;
+            case ['l', 'o', 'o', 'k', >= '0' and <= '9']: { int to = s[^1] - '0'; _stageLate = () => { View3D.CheckFloors(this); SelectUnit(StageSquad.MaxBy(u => View3D.MarkerAt(Grid, u, Cam3D).Plate.Y)); View3D.CheckFloors(this); ChangeFloor(to - View3D.Floor); }; break; }
+            case "fallen":
+                while (_run.Squad.Count < Run.RosterMax) _run.Squad.Add(Mission.MakeRecruit(_run.TakenCallsigns()));
+                for (int i = 0; i < 8; i++) _run.Memorial.Add(new FallenRec { Name = new[] { "ROOK", "SABLE", "WREN", "HOLT", "EMBER", "TALON", "IVY", "MARSH" }[i], Cls = i % 2 == 0 ? "GUNNER" : "RANGER", Rank = "CORPORAL", Kills = i, Mission = 1 + i / 4 });
+                _run.EventAt = _run.NextNodes()[0].Id; break;
             case ['f', 'l', 'o', 'o', 'r', _]: View3D.FloorPin = s[^1] - '0'; break;
             case ['p', 'e', 'e', 'k', _]:
             {

@@ -268,7 +268,7 @@ public static partial class View3D
     }
     /// Nobody but `on` stands on this sign, and nobody was last seen under it.
     static bool WayFree(Game g, Camera3D cam, Rectangle r, Unit on) =>
-        !(SignsStay && SeenBoxes(g.Grid, cam).Any(m => Raylib.CheckCollisionRecs(r, m))) &&
+        !(SignsStay && (Raylib.CheckCollisionRecs(r, SectionRect) || SeenBoxes(g.Grid, cam).Any(m => Raylib.CheckCollisionRecs(r, m)))) &&
         !AllUnits(g).Any(u => u.Alive && Vision.Shows(u) && MarkerAt(g.Grid, u, cam) is var o && (u != on && Raylib.CheckCollisionRecs(r, FootOf(o)) || (u != on || SignsStay) && !u.Downed && Raylib.CheckCollisionRecs(r, Face(o))));
 
     /// The edge hostiles were just said to come over: chevrons that point in, beside the board, where no ground says anything about itself.

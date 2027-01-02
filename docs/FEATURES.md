@@ -1397,6 +1397,14 @@ photographed.
 - **Less on top of each other:** the word of a soldier who is down keeps off those who stand round them, a card keeps off the line under the top bar, a floor of a tower is named at one marker only.
 - **Signs stay with their place:** the sign of an objective stands over it, a little aside or just under it, and where there is no room only its mast is left. The mast passes behind whatever is written. Words in a crowd keep their side for a moment before they change it.
   The sign of a stair or a ladder, and the LIVE -3 of its wire, step beside whoever stands there. On the section of a tower everybody has a place of their own. A banner breaks a long line and stays between the roster and the section (`src/View3D.SignsSelfTest.cs`, part of `SIGHTLINE_WORDTEST`).
+- **Cards keep off what matters:** the card of a hostile and the forecast at the pointer leave the floor switch, the things the mission wants and the briefing free, where there is room elsewhere (`Hud.Minded`).
+  The floor switch itself steps down from a place and its name. A roster card with somebody's plate behind it is glass, not only with their figure.
+- **Words at the pointer and at the edge:** MARCH, RAMP, FLOOR n and the like lie on no sign of a way and on no ring of an objective (`_places`); the words of an edge arrow lie on no arrowhead and say the floor of a soldier who is on
+  another one. A sign that would stand right over somebody's plate, like a name, goes higher or aside. FLOOR n lies on nobody else's foot.
+- **THEY WILL SEARCH HERE:** a long way is drawn as two short ends, how they set out and how they arrive, not as a line across the board.
+- **A floor chosen by the switch** in a tower: where the soldier in hand would lie under a panel the picture goes after them by a few pixels, and back with the next floor that does not need it (`View3D.AfterStep`, CAMERATEST (M)).
+- **A verb of the moment that is out of reach** (TEND, HACK, PLANT) stands on a dark ground and can be read.
+- **The next mission after an event**, with the fallen over it: a card with too little height for its lines takes the whole width and says them in two columns.
 - **At the edge of a roof** the stripes and the arrow of a shove lie on the floor beside those who stand there, not over them.
 - **Bleeding on one walk** is one number over the soldier and one line in the log.
 - **CAUSE OF DEATH** is kept in the run's save (`Run.KilledBy`) and survives a CONTINUE. A CONTINUE does not fly the SCOUT FLIGHT again: its marks grow old.
