@@ -500,10 +500,11 @@ public partial class Game
         var k = Known(); var danger = Dangers(k, goal: goal); var moving = new HashSet<Unit>(who); moving.UnionWith(_orders.Keys);
         if (!squad) moving.UnionWith(Players.Where(CanStepAside));
         var way = who.Select(u => Leg(u, goal, via, k, null, moving)).Where(l => l != null).OrderBy(l => l.Cost).FirstOrDefault(); if (way == null) return p;
+        var met = way.Path.Find(t => danger[t.x, t.y] != 0); bool there = Enemies.Any(e => e.Alive && !e.Active && Spotted(e) && Util.TileDist(met.x, met.y, e.X, e.Y) <= AlertRange + 1);      // or only the mark of one that was seen: with nobody in sight "the hostile" is a riddle
         int end = way.Path.FindIndex(t => danger[t.x, t.y] != 0) - 1; while (end >= 0 && (Neck(k, way.Path[end].x, way.Path[end].y) || Standing(way.Path[end].x, way.Path[end].y, moving))) end--;
         if (end < 0 || way.Cum[end] < 4 || k.FloorAt(way.Path[end].x) != k.FloorAt(way.U.X)) return p;
         var near = PlanTo(who, way.Path[end], null, squad); if (near.No != null || near.Legs.All(l => l.Path.Count == 0) || p.No == null && near.Stay.Count > 0) return p;
-        near.Goal = way.Path[end]; near.But ??= cage ? "SHORT OF THE CAPTIVE" : "SHORT OF THE HOSTILE"; return near;
+        near.Goal = way.Path[end]; near.But ??= cage ? "SHORT OF THE CAPTIVE" : there ? "SHORT OF THE HOSTILE" : "SHORT OF WHERE ONE WAS SEEN"; return near;
     }
     /// SIGHTLINE_MARCHPART=0: one soldier without a safe way refuses the march of all, and so does one who stands under a strike.
     public static bool MarchPart = true;

@@ -1486,3 +1486,14 @@ Two runs at heat 0 were lost by hand, as a careless beginner loses them (`src/Ga
 - **A frag in the air** shows where it comes down: a ring of its true reach, and one that closes on the place as it falls.
 - `SIGHTLINE_FEEL97=0`: orders meanwhile are lost, unseen hostiles take their time, SPACE hurries nothing and the number of a hit waits out the freeze. `SIGHTLINE_AHEADTEST` covers the first three;
   `SIGHTLINE_FEELPROBE` measures where the time of a hostiles' turn goes (an instrument, no verdict).
+
+## A sixth campaign by hand, and what it found (wave 98)
+- **Two orders given while something plays are both kept**, and choosing a soldier is one of them; an order that is dropped says why ("ORDER NOT CARRIED OUT: HOSTILE SEEN").
+  [4] and then a square stays a throw at that square. `SIGHTLINE_AHEADCHAIN=0`: only the last one, and nothing is said. `SIGHTLINE_AHEADTEST`.
+- **The draft deals once.** BACK and a new DEPLOY SQUAD show the same cards until a run has begun or the RE-ROLL is paid for; kept in the profile, `SIGHTLINE_DRAFTKEEP=0`. `SIGHTLINE_METATEST`.
+- **A stranded captive ends the mission.** With the whole squad dead or down, the freed captive of a RESCUE plays on only while a lift they can reach is within two turns' walk
+  (and lands within two); otherwise it is over at once (the emergency squad comes first, as ever). `SIGHTLINE_LONECAPTIVE=1`: they play on alone. `SIGHTLINE_DOWNTEST`. Numbers in `docs/measurements/sixth98/`.
+- **Promotions** say that the bonus perk comes after the choice and is not in the counts, and that taking it here frees that choice; a specialist whose count is full is told so.
+- **Hovers and refusals:** HACK, PLANT and CUT say that they are loud; a tile with the terminal, site or relay on it says when the work goes this turn from the tile beside it;
+  an empty gun names the wall or the range too; a march does not stop for the terminal once this turn's hack is done, and says whether it stops short of a hostile or of the mark of one.
+- **Last ones and circle:** the briefing of a DECAPITATE says that the others come and not the target; the banner says that few are left; the circle's end stands in the log.

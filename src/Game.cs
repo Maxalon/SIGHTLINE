@@ -852,7 +852,7 @@ public partial class Game
         if (EvacWhere is { } way) BriefLines[^1] += Atlas.Tall ? " Then get out." : $" Then get out: the EVAC opens {way}.";
         if (TargetPosted) BriefLines[^1] += " " + TargetStaysSays;
         if (WayOutHeld) BriefLines[^1] += Atlas.Tall ? " Somebody holds the EVAC on the roof." : " One of their groups waits at the EVAC.";
-        if (LastOnesCome) BriefLines[^1] += $" When {RallyAt} are left{(WayOutHeld ? ", the others" : " they")} come for you.";
+        if (LastOnesCome) BriefLines[^1] += $" When {RallyAt} are left{(WayOutHeld || TargetPosted ? ", the others" : " they")} come for you.";
         if (Objective == Objective.Defend && !HoldLive) BriefLines[^1] = $"Hold out for {DefendTurns} turns, their turn after the last one too. " + WaveRule;
         if (HoldLive) BriefLines[^1] = $"Hold the marked ground for {HoldNeed} rounds. Leave it empty and they take it: {GroundMax} rounds of that and it is lost. " + WaveRule;
         if (finale && RelayStage)
@@ -7301,6 +7301,7 @@ public partial class Game
         var (clock, left) = (BannerSub, BannerTimer);
         ShowBanner("PLAYER TURN", false);
         SayRally();
+        HeardFades();
         MaybeWaveTelegraph();
         CountHold();
         WardFalls();
