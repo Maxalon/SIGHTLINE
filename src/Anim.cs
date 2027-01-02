@@ -457,10 +457,11 @@ public class ShotAnim : Anim
         A.Recoil = -dir * (A.Weapon.Kind == WeaponKind.Shotgun ? 9f : 6f); // kick back
         A.RecoilAnim = A.Weapon.Kind == WeaponKind.Shotgun ? 1f : 0.8f;    // fire-recoil POSE: body rocks back along -Facing (Renderer); decays in Game.Update
 
+        if (!Res.Hit) g.RxTook(this);
         if (Res.Hit)
         {
             _impact = D.Pos;
-            Res.Damage = g.WardHolds(D, Res.Damage); D.Hp -= Res.Damage; g.KtTook(A, D, Res.Damage, this); bool shut = Res.Damage == 0 && g.Warded(D);      // it says WARDED itself
+            Res.Damage = g.WardHolds(D, Res.Damage); D.Hp -= Res.Damage; g.KtTook(A, D, Res.Damage, this); g.RxTook(this); bool shut = Res.Damage == 0 && g.Warded(D);      // it says WARDED itself
             g.XpTouch(A, D);
 
             // VENOM boon: a player's hit leaves the (surviving) enemy bleeding (DoT per step).

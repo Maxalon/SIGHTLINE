@@ -50,7 +50,7 @@ public static class MissionState
             "_reckonedOn _reckonedAW _moveCost _cameFrom _wireCost _wireFrom _roundCost _path _threat ThreatMs ThreatRebuilds _threatSig _threatClock _clumpKey _clumpWord _lastSig _falling HoverX HoverY _hoverValid HoverOdds HoverLines ShowOdds _barrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),
         (typeof(Game), "true only while a hostile's plan is made", "WalksUp Presses"),
-        (typeof(Game), "telemetry of the fight (SIGHTLINE_AITELE)", "_ft _ftSaw _ftHvt _rt _rtLast _md"),
+        (typeof(Game), "telemetry of the fight (SIGHTLINE_AITELE)", "_ft _ftSaw _ftHvt _rt _rtLast _md _rxUses _rxFoe _rxEver"),
         (typeof(Game), "a screenshot's stage (SIGHTLINE_STAGE)", "_stageLate _stageFrame"),
         (typeof(Game), "the snapshot's own switch", "_checkpointDue _resuming _actionDue _savedDeed"),
     };

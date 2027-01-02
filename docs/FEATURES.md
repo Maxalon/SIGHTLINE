@@ -628,6 +628,9 @@ seeds (mix of WIN/LOSE, no exceptions):
   reacts twice; CERTAIN SHOT hits and crits any foe in view. GUNNER: SWEEP shoots four in a cone, DIG IN is a watch, armour and
   cover for the neighbours; FINAL FIRE reacts until the clip is empty. CORPSMAN: SURGE gives a mate an action and an attack, SCAN
   PULSE shows nine tiles through walls; MASS TRIAGE heals four tiles round and stands the downed up. Test: `SIGHTLINE_CLASSVERBTEST`.
+  A PIERCE in hand whose line runs over ground out of sight says so over the bar, whether anybody stands there or not (`Game.LineNote`, `src/Game.Reach.cs`; picture: `SIGHTLINE_STAGE=lance`).
+  Why a foe is refused is written clear of the lines over the bar. Test of both: `SIGHTLINE_REACHTEST`. What the two long verbs hit, how far off and through how many walls, and every hostile shot from
+  out of sight: the `REACHTELE` line a mission under `SIGHTLINE_AITELE=1` (`src/Game.ReachTelemetry.cs`). A limit on the walls was measured and did not ship: `docs/measurements/reach92/`.
 - **Answer pods (`Mission.Answers.cs`, rules in `Game.Answers.cs`):** from mission 3 one pod, from mission 7 two, on every BATTLE and
   ELITE node before the finale. SHIELD WALL covers its pod from the front within 2 tiles; GUN BATTERY shells what its spotter sees, those who stood
   still first; HOUND PACK takes an action from a soldier hit with no mate within 2 tiles; AID STATION keeps each body on 1 HP once (the shot card then says KEPT ON 1 HP, not DIES)

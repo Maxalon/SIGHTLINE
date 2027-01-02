@@ -1897,16 +1897,18 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             var m = Cfg.Measure(line, fs, 1f);
             _barTop -= 30f;
             var box = new Rectangle(StripX(bx0 - 8, m.X + 24), _barTop, m.X + 24, 24);
+            Cards.Add(box);               // why a foe is refused stood under this line
             Raylib.DrawRectangleRec(box, Pal.RGBA(8, 12, 17, 225));
             Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), g.Arming?.Ink() ?? Pal.Accent);
             Cfg.Text(line, new Vector2(box.X + 12, box.Y + 5), fs, 1f, Pal.Txt);
         }
         // and what it costs, then what it may cost (src/Game.ReturnFire.cs)
-        foreach (var (pay, ink) in new[] { (g.ThrowCost(), Pal.Accent), (g.ArmedAnswer(), Pal.Foe) })
+        foreach (var (pay, ink) in new[] { (g.ThrowCost(), Pal.Accent), (g.LineNote(), Pal.Accent), (g.ArmedAnswer(), Pal.Foe) })
         {
             if (pay == null) continue;
             _barTop -= 26f;
             float wide = Cfg.Measure(pay, 14, 1f).X + 24; var box = new Rectangle(StripX(bx0 - 8, wide), _barTop, wide, 24);
+            Cards.Add(box);
             Raylib.DrawRectangleRec(box, Pal.RGBA(8, 12, 17, 225));
             Raylib.DrawRectangleRec(new Rectangle(box.X, box.Y, 3, box.Height), ink);
             Cfg.Text(pay, new Vector2(box.X + 12, box.Y + 5), 14, 1f, ink);

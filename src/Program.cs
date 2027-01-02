@@ -3274,6 +3274,7 @@ public static class Program
             ("SIGHTLINE_REPORTTEST", () => { LoadGameFonts(); return Game.ReportSelfTest(); }),
             ("SIGHTLINE_FIRSTHOURTEST", () => { LoadGameFonts(); return Game.FirstHourSelfTest(); }),
             ("SIGHTLINE_UNSEENTEST", Game.UnseenSelfTest),
+            ("SIGHTLINE_REACHTEST", Game.ReachSelfTest),
             ("SIGHTLINE_RANKTEST", Game.RankTrackSelfTest),
             ("SIGHTLINE_AIGUNSTEST", Game.AiGunsSelfTest),
             ("SIGHTLINE_AIMARCHTEST", Game.AiMarchSelfTest),
