@@ -1384,8 +1384,8 @@ public partial class Game
     /// Pure state, no disk/RNG beyond NewRunSquad's fixed builds — callers gate WHEN it runs.
     void ApplyRecommendedDraft()
     {
-        var fixedSquad = Sightline.Mission.NewRunSquad();
-        int fi = 0;
+        var fixedSquad = Sightline.Mission.NewRunSquad(); int fi = 0;
+        if (MetaProg.Deeds && !NoPersist && SaveGame.HasUnlock((int)MetaUnlock.CrossTraining)) Run.CrossTrain(fixedSquad);      // bought after the first lost run, and these four are the whole draft then
         for (int i = 0; i < DraftPool.Count && fi < fixedSquad.Count; i++)
         {
             if (DraftPool[i].FromReserve) continue;   // a returning legend outranks the training default
@@ -1451,7 +1451,7 @@ public partial class Game
         // null-veterans path) untouched; SIGHTLINE_DRAFTREC=1 stages the state for a headless shot.
         bool anyReserve = false;
         foreach (var u in DraftPool) if (u.FromReserve) { anyReserve = true; break; }
-        if ((!NoPersist && !Display.TutorialSeen && !anyReserve) ||
+        if ((FirstDrafts && !anyReserve) ||
             (NoPersist && Environment.GetEnvironmentVariable("SIGHTLINE_DRAFTREC") == "1"))
             ApplyRecommendedDraft();
         Phase = Phase.Draft;
@@ -1575,7 +1575,7 @@ public partial class Game
         _tutPending = false;
         // FUL-12: the end-card meta payoff is per-RUN — a new mode entry must not inherit the
         // previous run's SALVAGE slab / HEAT UNLOCKED line / achievement roll.
-        EndSalvage = 0; EndReserve = 0; EndHeatUnlocked = 0; EndActOpened = 0; EndAchievements.Clear(); EndPay.Clear(); Again = null; EndHome = null; LastBlowBy = LastBlowOn = null;
+        EndSalvage = 0; EndReserve = 0; EndHeatUnlocked = 0; EndActOpened = 0; EndAchievements.Clear(); EndPay.Clear(); EndReach = null; Again = null; EndHome = null; LastBlowBy = LastBlowOn = null;
         // Harness affordance (screenshot only, mirrors the SIGHTLINE_HEAT pattern): pre-seed the
         // cause-of-death tally, e.g. SIGHTLINE_DEATHS=SNIPER:2,GRUNT:1 — so the lose-card line can
         // be framed without playing a full losing run. Inert when unset -> plain shots byte-stable.
@@ -3057,7 +3057,7 @@ public partial class Game
         }
         if (_run.Mission >= (MetaProg.Deeds ? MetaProg.DeepMission : Run.MaxMissions)) TryAchievement("DEEP");     // win or loss; asked for the tenth mission since a run has ten
         if (MetaProg.Deeds) { TryAchievement("FIRST_RUN"); if (_run.Mission >= MetaProg.ThirdMission) TryAchievement("MISSION3"); }
-        if (MetaProg.Deeds) EndReach = MetaProg.Reach(SaveGame.LoadSalvage(), SaveGame.LoadUnlocks(), SaveGame.LoadBestHeatWon());
+        NoteReach();
     }
 
     /// Try to unlock an achievement; on a NEW unlock, bank the bounty + a report line.
@@ -9048,7 +9048,7 @@ public partial class Game
     public void ActEndWarRoom()
     {
         Hud.EndWarRoomBtn = new Rectangle(0, 0, 0, 0);   // no stale rect into the next screen
-        ClearEndedRunMode();
+        ClearEndedRunMode(); _backToSheet = Phase == Phase.Lose && Again != null;
         BeginWarRoom();
     }
 

@@ -61,6 +61,7 @@ public partial class Game
     /// What this run was paid, part by part; what the bank buys now.
     public readonly List<(int Salvage, string What)> EndPay = new();
     public (bool Now, string Says)? EndReach;
+    void NoteReach() { if (MetaProg.Deeds && !NoPersist) EndReach = MetaProg.Reach(SaveGame.LoadSalvage(), SaveGame.LoadUnlocks(), SaveGame.LoadBestHeatWon()); }
     /// Salvage of this run, and what for.
     public string SalvageSays
     {
@@ -68,7 +69,7 @@ public partial class Game
         {
             int each = MetaProg.AchievementSalvage, all = EndSalvage + EndAchievements.Count * each; if (all == 0) return null;
             var parts = EndPay.Select(p => $"{p.Salvage} for {p.What}").ToList(); if (parts.Count == 0 && EndSalvage > 0) parts.Add($"{EndSalvage} for the run");
-            if (EndAchievements.Count > 0) parts.Add($"{each * EndAchievements.Count} for {string.Join(" and ", EndAchievements)}");
+            if (EndAchievements.Count > 0) parts.Add($"{each * EndAchievements.Count} for the achievement{(EndAchievements.Count > 1 ? "s" : "")} {string.Join(" and ", EndAchievements)}");
             return $"{all} SALVAGE: " + string.Join(", ", parts);
         }
     }

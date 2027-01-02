@@ -3924,7 +3924,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string salv = $"SALVAGE  {p.Salvage}";
         Vector2 svm = Cfg.Measure(salv, 26, 1f);
         Cfg.Text(salv, new Vector2(W / 2f - svm.X / 2f, ty + tfs + 6), 26, 1f, Raylib.Fade(Pal.VipGold, titleIn));
-        string from = $"every mission pays, a won run most, a first {MetaProg.AchievementSalvage}"; float fx = W / 2f + svm.X / 2f + 18f;
+        string from = $"missions and kills pay, a won run most, an achievement {MetaProg.AchievementSalvage}"; float fx = W / 2f + svm.X / 2f + 18f;
         Cfg.Text(from, new Vector2(fx, ty + tfs + 15), FitSize(from, 12, 9, (int)(W - 60 - fx)), 1f, Raylib.Fade(Pal.TxtDim, titleIn));
 
         // ---- three-column layout: ACHIEVEMENTS | HALL OF FAME | UNLOCKS ----
@@ -5399,7 +5399,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             }
             // weapon
             string wpn = u.Weapon != null ? u.Weapon.Name : "-";
-            Cfg.Text(wpn, new Vector2(px, py + 30), 13, 1f, Raylib.Fade(Pal.TxtDim, a));
+            bool cross = MetaProg.Deeds && !vet && u.Weapon != null && u.Weapon.Kind != Weapon.ArmoryOptions(u.Cls)[0];      // what CROSS-TRAINING bought has to be seen
+            Cfg.Text(cross ? wpn + "  ·  CROSS-TRAINED" : wpn, new Vector2(px, py + 30), 13, 1f, Raylib.Fade(cross ? Pal.VipGold : Pal.TxtDim, a));
             // stat line
             string stats = $"HP {u.MaxHp}    AIM {u.Aim}    MOVE {u.Mobility}";
             Cfg.Text(stats, new Vector2(px, py + 52), 15, 1f, Raylib.Fade(Pal.Txt, a));
@@ -5419,7 +5420,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                 Cfg.Text(Clip(dossier, 12, cw - 32), new Vector2(px, py + 76), 12, 1f, Raylib.Fade(Pal.VipGold, a));
             }
             else
-                Cfg.Text(Clip(ClassBlurb(u.Cls), 12, cw - 32), new Vector2(px, py + 76), 12, 1f, Raylib.Fade(Pal.TxtDim, a));
+                Cfg.Text(Clip(cross ? Weapon.KindBlurb(u.Weapon.Kind) : ClassBlurb(u.Cls), cross ? 11 : 12, cw - 32), new Vector2(px, py + 76), cross ? 11 : 12, 1f, Raylib.Fade(Pal.TxtDim, a));
             // signature ability
             Cfg.Text(Clip((u.HasSignature ? "ABILITY: " : "AT SQUADDIE: ") + u.AbilityName, 12, cw - 16 - glyphInset),
                      new Vector2(px, py + 96), 12, 1f, Raylib.Fade(Pal.Accent, a));

@@ -139,7 +139,7 @@ public partial class Game
             Text = g => "No good shot, or fired already with an action left? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. [2] and then a click on a tile watches only that way, with better aim. It ends their turn. Then END TURN and let them come.",
             When = g => (g.FiredOn || g.WatchReady && !g.AnyShot(40)) && !g.SquadConcealed, Done = g => g._tutOver },
         new() { Code = "HURT", Patience = 1, First = true,      // only for whoever needs it: TrainOf does not count it before
-            Text = g => (g.HurtRecruit is { } p ? $"{p.Name} has {p.Hp} of {p.MaxHp} HP left. " : "") + "Get them out of sight, or behind a block that stands between them and the shooters. At 0 a soldier is DOWN and BLEEDS, but not dead: walk the other one beside them and TEND [E].",
+            Text = g => (g.HurtRecruit is { } p ? $"{p.Name} has {p.Hp} of {p.MaxHp} HP left. " : "") + "Get them out of sight, or behind a block that stands between them and the shooters. At 0 a soldier is DOWN and bleeding, not dead yet: walk the other one beside them and TEND [E].",
             When = g => Mission.SoftDrill && !g.SomebodyBleeds && g.HurtRecruit != null, Done = g => g.HurtRecruit is not { } p || g.SoldierBesideCover(p) },
         new() { Code = "CLEAR",
             Text = g => "That is the loop: cover, flank, fire, watch. Clear the field to end the drill." + (Mission.SoftDrill ? " These drones fire training rounds; a real rifle bites harder." : "") + " [K] opens the FIELD MANUAL at any time.",

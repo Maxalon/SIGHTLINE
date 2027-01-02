@@ -45,7 +45,7 @@ public static class MissionState
         (typeof(Game), "the count of who kills, off in play (src/Game.WatchTelemetry.cs, Game.KillTelemetry.cs), and what the waiting bot has met", "_kt _ktFoes _ktOrders _ktBack _ktTurns _idTurns _idCan _idHead _ktHid _ktOpen _ktBacks _ktOwn _ktFoe _ktAimed _ktReact _ktN _ktHit _ktCrit _ktLine _ktAfter _ktAmb _ktTurn _ktAnswers _ktMen _ktBoss _wt _wtMove _wtFoe _wtKnew _wtSlept _wtSaw _wtPlan _campLast _campKnown"),
         (typeof(Game), "the bots' sums, made afresh every step", "_afterHit _afterKill _boxWorth _goAgain _approach _lanes _logged _logNext"),
         (typeof(Game), "presentation, rebuilt every frame or by SetupMission",
-            "_drip _dripLine _firedAt _pick _pickKey Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome EndPay EndReach Again _pullWhy"),
+            "_drip _dripLine _firedAt _pick _pickKey Fx AnimSpeedOverride HitStop TimeScale _killCam _camPulse _autoCamManual _slid _picks _allDownFor DeathFlash _postFxBloom Ending _endPassing _endShut _blow LastBlowBy LastBlowOn EndHome EndPay EndReach Again _backToSheet _pullWhy"),
         (typeof(Game), "derived from the selection and the board; the signatures start over",
             "_reckonedOn _reckonedAW _moveCost _cameFrom _wireCost _wireFrom _roundCost _coolCost _coolFrom _coolTest _path _threat ThreatMs ThreatRebuilds _threatSig _threatClock _clumpKey _clumpWord _lastSig _falling HoverX HoverY _hoverValid HoverOdds HoverLines ShowOdds _barrelAimValid BarrelAimX BarrelAimY _wayKey _wayWho BlocksLadder"),
         (typeof(Game), "derived from the mission number and the map seed", "Biome"),

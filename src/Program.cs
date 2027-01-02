@@ -2657,6 +2657,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "1") game.DebugSummary();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "lose") game.DebugSummary(true);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "full") game.DebugSummaryFull();
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "early") game.DebugEarlyLoss();
         // SIGHTLINE_TUTORIAL=<n>: show lesson n (Game.TutLessons): =1 MOVE, =2 hiding and the AMBUSH,
         // =3 OVERWATCH, =4 FIRE, =5 the FIELD MANUAL wrap-up.
         // NoPersist is already set, so MarkTutorialSeen can never fire from a shot run.

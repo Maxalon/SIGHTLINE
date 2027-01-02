@@ -154,7 +154,7 @@ public static partial class Hud
         string sums = string.Join("   ·   ", new[] { win && run.MissionsLost == 0 ? $"{Run.MaxMissions} missions" : $"{Math.Max(0, (win ? Run.MaxMissions : at - 1) - run.MissionsLost)} of {Run.MaxMissions} missions won", $"{all} kills", Sightline.Heat.IsRecruit(heat) ? "RECRUIT" : heat > 0 ? $"HEAT {heat}" : "STANDARD" });
         // what the run was paid and for what, what the bank buys with it, what makes the next one easier
         var last = new List<(string Says, Color Ink)>(); void Say(string says, Color ink) { if (!string.IsNullOrEmpty(says)) last.Add((says, ink)); }
-        Say(news, Pal.VipGold); Say(win ? null : g.EarlyHint, Pal.Accent); Say(g.SalvageSays ?? (!win && run.Mission <= 1 ? "no salvage: it comes with every mission won" : null), Pal.VipGold); Say(g.EndReach?.Says, g.EndReach?.Now == true ? Pal.Good : Pal.TxtDim);
+        Say(news, Pal.VipGold); Say(win ? null : g.EarlyHint, Pal.Txt); Say(g.SalvageSays ?? (!win && run.Mission <= 1 ? "no salvage: it comes with every mission won" : null), Pal.VipGold); Say(g.EndReach?.Says, g.EndReach?.Now == true ? Pal.Good : Pal.TxtDim);
         const int btnH = 46; float by = H - 26 - btnH, tail = TextRow(14) + 4 + last.Count * (TextRow(14) + 5);
         if (told is { Count: >= 5 })
             foreach (var ln in new[] { told[run.Memorial.Count > 0 ? 2 : 1], told[4] }) { if (y + TextRow(16) > by - 14 - tail) break; Mid(ln, y, 16, Pal.Txt, 0.9f * lastIn); y += TextRow(16) + 6; }

@@ -164,7 +164,7 @@ public static class MetaProg
         MetaUnlock.StartIntel => OrderDesc(u),
         MetaUnlock.StartBoon  => OrderDesc(u),
         MetaUnlock.StartArmor => OrderDesc(u),
-        MetaUnlock.CrossTraining   => "In the draft one recruit in three carries another gun of their class: an ASSAULT a shotgun, a GUNNER a rifle.",
+        MetaUnlock.CrossTraining   => "One recruit in three in the draft has a different gun.",
         MetaUnlock.Quartermaster   => "The requisition slate offers one extra item each barracks.",
         MetaUnlock.StandingReserve => "The draft can recall a third veteran from the reserve.",
         MetaUnlock.CombatTrials    => Run.RankTrack ? "Bonus perks are offered three at a time, not two." : "Every perk offer puts THREE perks on the table, not two.",
@@ -238,7 +238,7 @@ public static class MetaProg
 
     public static readonly Achievement[] All =
     {
-        new("FIRST_RUN", "UNDER FIRE",    "Finish a campaign run, won or lost."),
+        new("FIRST_RUN", "UNDER FIRE",    "End a run, won or lost."),
         new("MISSION3",  "PAST THE OPENERS", "Reach mission 3 in any run."),
         new("FIRST_WIN", "FIRST BLOOD",   "Win a campaign run."),
         new("HEAT3",     "TURNING UP",    "Win a run at Heat 3 or higher."),

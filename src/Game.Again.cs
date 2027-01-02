@@ -19,6 +19,7 @@ public partial class Game
     /// What the run that has just been lost set out with. Null: nothing to begin again.
     public sealed record Outset(List<(string Cls, WeaponKind Gun)> Seats, Boon Doctrine, Contract Contract, int Heat, int Act);
     public Outset Again;
+    bool _backToSheet;      // the WAR ROOM was opened from that sheet
 
     void NoteAgain()
     {
@@ -28,20 +29,25 @@ public partial class Game
         if (seats.Count == DraftCap) Again = new(seats, _run.ActiveBoons[0], _run.Contract, _run.StartHeat, _run.Act);
     }
 
-    /// Recruits as a draft makes them, in these classes; nobody answers to the name of somebody who has just died.
-    static List<Unit> NewPeople(Outset o, IEnumerable<string> gone)
+    /// Until the lessons of the first mission are done every draft recommends the four of NewRunSquad, who aim a little better than a recruit.
+    bool FirstDrafts => !NoPersist && !Display.TutorialSeen;
+
+    /// Recruits as the next draft would have them, in these classes; nobody answers to the name of somebody who has just died.
+    List<Unit> NewPeople(Outset o, IEnumerable<string> gone)
     {
+        var first = FirstDrafts ? Sightline.Mission.NewRunSquad() : new();
         var taken = new HashSet<string>(gone); var l = new List<Unit>();
         foreach (var (cls, gun) in o.Seats)
         {
             Unit u; do u = Sightline.Mission.MakeRecruit(taken); while (u.Cls != cls);
+            if (first.Find(f => f.Cls == cls) is { } better) { first.Remove(better); better.Name = u.Name; u = better; }
             if (u.Weapon.Kind != gun) { u.Weapon = Weapon.Make(gun); u.Ammo = u.Weapon.Clip; }
             taken.Add(u.Name); l.Add(u);
         }
         return l;
     }
 
-    /// The first button of that sheet: straight to the briefing. Public so that AGAINTEST can press it.
+    /// The first button of that sheet: straight to the briefing. Public so that EARLYTEST can press it.
     public void ActAgain()
     {
         if (Again is not { } o) return;
@@ -51,9 +57,17 @@ public partial class Game
         Audio.Cue(Audio.GameEvent.Turn); StartMission();
     }
 
+    /// Screenshot stage and screen test (SIGHTLINE_SUMMARY=early): the sheet of a first run lost in mission 1, with every line it can have.
+    public void DebugEarlyLoss()
+    {
+        DebugSummary(true); _run.Mission = 1; _run.HeatLevel = _run.StartHeat = 0; _run.Intel = 0; _run.Memorial.RemoveAll(f => f.Mission < 5); for (int i = 0; i < _run.Memorial.Count; i++) { var f = _run.Memorial[i]; (f.Mission, f.Kills, f.Rank) = (1, i % 2, "ROOKIE"); _run.Memorial[i] = f; }
+        LoseReason = "The squad fell on mission 1."; EndPay.Clear(); EndPay.AddRange(MetaProg.LossPay(0, 0, 2)); EndSalvage = EndPay.Sum(p => p.Salvage); EndAchievements.Add("UNDER FIRE"); EndReach = MetaProg.Reach(22, new List<int>(), 0);
+        Again = new(_run.Squad.Take(DraftCap).Select(u => (u.Cls, u.Weapon.Kind)).ToList(), Boon.Venom, Contract.None, 0, 1);
+    }
+
     /// What may help whoever lost that early, and is on the title screen: one line, or null.
     public string EarlyHint => Mode != GameMode.Campaign || _run == null || _run.Mission > AgainTo ? null
-        : !Display.TrainingSeen ? "TRAINING OP, in the main menu: cover, flank and fire in five minutes, with nothing at stake"
-        : !Sightline.Heat.IsRecruit(_run.StartHeat) ? "RECRUIT, left of HEAT 0 in the main menu: one hostile fewer a mission, and a second squad if the first one falls"
+        : !Display.TrainingSeen ? "TRAINING OP, on the title screen: cover, flank and fire in five minutes, with nothing at stake"
+        : !Sightline.Heat.IsRecruit(_run.StartHeat) ? "RECRUIT, one step below HEAT 0 on the title screen: one hostile fewer a mission, and a second squad if the first one falls"
         : null;
 }

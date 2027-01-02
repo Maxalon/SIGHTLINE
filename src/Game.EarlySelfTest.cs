@@ -13,7 +13,7 @@ public partial class Game
         var fails = new List<string>(); void Must(bool ok, string why) { if (!ok) fails.Add(why); }
         static string Keep(string p) => File.Exists(p) ? File.ReadAllText(p) : null; static void Put(string p, string was) { if (was != null) File.WriteAllText(p, was); else if (File.Exists(p)) File.Delete(p); }
         string metaAt = SaveGame.MetaPathPublic, saveAt = SaveGame.SavePathPublic, meta = Keep(metaAt), save = Keep(saveAt);
-        var (gw, gh) = (Cfg.GridW, Cfg.GridH);
+        var (gw, gh) = (Cfg.GridW, Cfg.GridH); bool taught = Display.TutorialSeen;
         Game Lost(int mission, int kills, int heat = 0)
         {
             var g = new Game(); g.EnsureMetaLoaded(); g.PendingHeat = heat; g.DraftBoon = Boon.Venom; g.DraftContract = Contract.HighStakes; g.StartMission(1); g._run.Mission = mission;
@@ -33,9 +33,10 @@ public partial class Game
             // ---- the first run, lost in mission 1: something can be bought, and the sheet says for what it was paid and what it buys
             var g = Lost(1, 2); Must(g.Phase == Phase.Lose, "no sheet: " + g.Phase);
             Must(Bank() == 22 && g.EndAchievements.SequenceEqual(new[] { "UNDER FIRE" }), $"first loss: {Bank()} in the bank, {string.Join(",", g.EndAchievements)}");
-            Must(g.SalvageSays == "22 SALVAGE: 2 for 2 kills in the last mission, 20 for UNDER FIRE", "said: " + g.SalvageSays);
+            Must(g.SalvageSays == "22 SALVAGE: 2 for 2 kills in the last mission, 20 for the achievement UNDER FIRE", "said: " + g.SalvageSays);
             Must(g.EndReach is { Now: true } r1 && r1.Says.Contains("CROSS-TRAINING for 20"), "in reach: " + g.EndReach?.Says);
-            g.BeginWarRoom(); g.TryBuyUnlockForTest(MetaUnlock.CrossTraining); Must(SaveGame.HasUnlock((int)MetaUnlock.CrossTraining) && Bank() == 2, "it cannot be bought");
+            g.ActEndWarRoom(); g.TryBuyUnlockForTest(MetaUnlock.CrossTraining); Must(SaveGame.HasUnlock((int)MetaUnlock.CrossTraining) && Bank() == 2, "it cannot be bought");
+            g.ExitWarRoom(); Must(g.Phase == Phase.Lose && g.Again != null && g.EndReach is { Now: false } r0 && r0.Says.Contains("33 more for QUARTERMASTER"), $"back from the WAR ROOM: {g.Phase}, {g.EndReach?.Says}"); g.ActEndMainMenu(); g.BeginWarRoom(); g.ExitWarRoom(); Must(g.Phase == Phase.Intro, "the sheet comes back from the title");
             // ---- the second: a first counts once, and what is missing is said
             g = Lost(1, 4); Must(Bank() == 6 && g.EndAchievements.Count == 0, $"second loss: {Bank()}"); Must(g.EndReach is { Now: false } r2 && r2.Says.Contains("29 more for QUARTERMASTER"), "what is missing: " + g.EndReach?.Says);
             g = Lost(1, 0); Must(g.SalvageSays == null && Bank() == 6, "nothing done, and paid: " + g.SalvageSays);
@@ -47,16 +48,21 @@ public partial class Game
             // ---- straight back in: the same classes, doctrine, contract and heat, and four new people
             foreach (int heat in new[] { 0, Sightline.Heat.Recruit })
             {
+                Display.TutorialSeen = heat == 0;
                 g = Lost(2, 1, heat); var cls = g.Players.Select(p => p.Cls).ToList(); var dead = g.Players.Select(p => p.Name).ToList(); var streak = g._run.LossStreak; var old = g._run;
                 Must(g.Again != null && !SaveGame.Exists, "no way back in"); g.ActPrimary();
                 Must(g.Phase == Phase.PlayerTurn && g._run != old && g._run.Mission == 1 && g.Again == null, $"back in: {g.Phase}, mission {g._run.Mission}");
                 Must(g.Players.Select(p => p.Cls).SequenceEqual(cls), "other classes: " + string.Join(" ", g.Players.Select(p => p.Cls))); Must(!g.Players.Any(p => dead.Contains(p.Name)), "the dead are back"); Must(g.Players.All(p => p.Rank == 0 && p.Kills == 0 && p.Ups.Count == 0 && p.Hp == p.MaxHp), "they bring something along");
                 Must(g._run.ActiveBoons.SequenceEqual(new[] { Boon.Venom }) && g._run.Contract == Contract.HighStakes && g._run.StartHeat == heat && g._run.LossStreak == streak && g._run.Intel == 0, $"another run: {string.Join(" ", g._run.ActiveBoons)} {g._run.Contract} heat {g._run.StartHeat}");
-                var plain = Sightline.Mission.NewRunSquad(); foreach (var p in g.Players.Where(p => plain.Any(q => q.Cls == p.Cls))) { Unit q; do q = Sightline.Mission.MakeRecruit(); while (q.Cls != p.Cls); Must(p.MaxHp == q.MaxHp && p.Aim == q.Aim && p.Mobility == q.Mobility, $"{p.Cls} is not what a draft offers"); }
+                // neither better nor worse than what the draft beside it would offer: the recommended four while the lessons last, recruits after them
+                var at = g.Players.ToList(); g.BeginDraft(); Must(g.DraftHasRecommendation == !Display.TutorialSeen, "the recommended four"); foreach (var p in at) { var best = g.DraftPool.Where(q => q.Cls == p.Cls).MaxBy(q => q.Aim); Must(best == null || p.MaxHp == best.MaxHp && p.Aim == best.Aim && p.Mobility == best.Mobility, $"{p.Cls} aims {p.Aim}, in the draft {best?.Aim}"); }
             }
             g = Lost(2, 1); g.ActNewDraft(); Must(g.Phase == Phase.Draft, "NEW DRAFT: " + g.Phase);
             g = Lost(AgainTo + 1, 1); Must(g.Again == null && g.EarlyHint == null, "the short way after mission 3"); g.ActPrimary(); Must(g.Phase == Phase.Draft, "after mission 3: " + g.Phase);
             bool seen = Display.TrainingSeen; try { g = Lost(1, 0); Display.TrainingSeen = false; Must(g.EarlyHint?.Contains("TRAINING OP") == true, "no word of the drill"); Display.TrainingSeen = true; Must(g.EarlyHint?.StartsWith("RECRUIT") == true, "no word of RECRUIT"); g._run.StartHeat = -1; Must(g.EarlyHint == null, "RECRUIT for a recruit"); } finally { Display.TrainingSeen = seen; }
+
+            // ---- what was bought after the first run is seen in the next draft, among the recommended four as well
+            Display.TutorialSeen = false; g = new Game(); int others = 0; for (int i = 0; i < 40; i++) { g.BeginDraft(); others += g.DraftPicked.Count(u => u.Weapon.Kind != Sightline.Mission.NewRunSquad().First(q => q.Cls == u.Cls).Weapon.Kind); } Must(others is > 20 and < 100, $"CROSS-TRAINING among the recommended: {others} of 160");
 
             // ---- the drill: nobody goes from unhurt to DOWN in one hostile turn, whatever is rolled, and the word for the hurt
             g = new Game { NoPersist = true }; g.BeginTraining(); g.SquadConcealed = false; var a = g.Players[0]; for (int x = 0; x < g.Grid.W; x++) for (int y = 0; y < g.Grid.H; y++) g.Grid.Tiles[x, y] = TileType.Floor;
@@ -67,7 +73,7 @@ public partial class Game
             int tips = Display.TipsSeen; try { Display.TipsSeen = 0; g.NoPersist = false; a.Downed = true; g.UpdateTraining(0.03f); Must(g.TrainStep == -1 && g.NextTip(Display.TipSeen)?.Code == "TEND", "it stands in front of TEND: " + g.TrainingText); } finally { Display.TipsSeen = tips; }
         }
         catch (Exception e) { fails.Add(e.GetType().Name + " " + e.Message + " " + e.StackTrace?.Split('\n')[0]); }
-        finally { Put(metaAt, meta); Put(saveAt, save); Cfg.SetBoard(gw, gh); }
+        finally { Display.TutorialSeen = taught; Put(metaAt, meta); Put(saveAt, save); Cfg.SetBoard(gw, gh); }
         return fails.Count == 0 ? "EARLYTEST: PASS (an early loss pays for what was done, buys something and says so; the same classes again with new people; the drill downs nobody in one turn and speaks to whoever is hurt)" : "EARLYTEST: FAIL " + string.Join(" | ", fails);
     }
 }
