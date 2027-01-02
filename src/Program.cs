@@ -425,6 +425,8 @@ public static class Program
         // SIGHTLINE_MARCHATONCE=0: who stands in the way of the march is named only when nobody can take another step.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHPART") == "0") Game.MarchPart = false;
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHWAIT") == "0") Game.MarchWaitSays = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_COOLWAY") == "0") Game.CoolWay = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_ZOOMAT") == "0") View3D.ZoomToPointer = false;
         // SIGHTLINE_MARCHHEAD=0: a march may end somebody's turn on the head of a stair or ladder the others have still to come up.
         if (Environment.GetEnvironmentVariable("SIGHTLINE_MARCHHEAD") == "0") Game.MarchHead = false;
         // SIGHTLINE_MARCHFILE=0: in a passage one tile wide the whole squad gets on by two to four tiles a turn.

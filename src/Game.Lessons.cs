@@ -42,7 +42,7 @@ public partial class Game
         new() { Code = "OVERWATCH", Patience = 1, Verb = "overwatch",
             Text = g => (g._tutOver ? "OVERWATCH: that soldier fires at the first hostile that moves into view." : "No shot from here? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. It ends their turn.")
                 + " [2] and then a click on a tile watches only that way, with better aim. When everybody has acted, END TURN.",
-            When = g => !g.AnyShot(1) && (!g.SquadConcealed || g._turnCount >= 2), Done = g => g._tutOver },
+            When = g => g.WatchReady && !g.AnyShot(1) && (!g.SquadConcealed || g._turnCount >= 2), Done = g => g._tutOver },
         new() { Code = "FIRE", Patience = 2, Verb = "shoot", First = true,
             Text = g => (g._tutShot ? "" : (g.SquadConcealed ? "They have not seen you, so this shot is an AMBUSH: more aim and crit. " : "") + "Click a hostile to FIRE, for 1 action. ")
                 + $"After a shot, move behind cover with the other action; {SecondShot}. From a side where a hostile has no cover it is FLANKED: easier to hit, and hurt worse.",
@@ -137,7 +137,7 @@ public partial class Game
             When = g => g.Players.Any(p => p.Alive && g.CanAbility(p)), Done = g => g._tutAbility },
         new() { Code = "OVERWATCH", Patience = 2, Verb = "overwatch",
             Text = g => "No shot from here? Set OVERWATCH: press [2] twice, and that soldier fires at the first hostile that moves into view. [2] and then a click on a tile watches only that way, with better aim. It ends their turn. Then END TURN and let them come.",
-            When = g => !g.AnyShot(1) && !g.SquadConcealed, Done = g => g._tutOver },
+            When = g => g.WatchReady && !g.AnyShot(1) && !g.SquadConcealed, Done = g => g._tutOver },
         new() { Code = "CLEAR",
             Text = g => "That is the loop: cover, flank, fire, watch. Clear the field to end the drill. [K] opens the FIELD MANUAL at any time.",
             When = g => Enumerable.Range(0, 7).All(g.Knows), Done = g => true },
@@ -145,6 +145,11 @@ public partial class Game
     public int TrainStep = -1;
     bool _drilling;
     public string TrainingText => TrainStep >= 0 && TrainStep < TrainLessons.Length ? _lessonText ?? TrainLessons[TrainStep].Text(this) : null;
+
+    /// What the drill has shown the first campaign does not say again, word for word: its strip goes on with what is new.
+    static readonly (string drill, int tut)[] Taught = { ("MOVE", TutStepMove), ("OVERWATCH", TutStepOverwatch), ("FIRE", TutStepFire) };
+    int TaughtMask => Taught.Where(t => Knows(Array.FindIndex(TrainLessons, l => l.Code == t.drill))).Sum(t => 1 << t.tut);
+    void DrillTaught() { int known = TaughtMask; for (int i = 0; i < TutStepDone; i++) if ((known >> i & 1) != 0) Display.MarkTipSeen(TutBit + i); }
 
     void StartDrill()
     {
@@ -206,6 +211,8 @@ public partial class Game
 
     /// Somebody who has not fired yet (`again`: or who has) could fire at a hostile in the picture, with this chance at least.
     bool AnyShot(int hit, Unit by = null, bool again = false) => Players.Any(p => (by == null || p == by) && p.Alive && !p.IsVip && p.CanAct && (again || !p.FiredThisTurn) && Enemies.Any(e => e.Alive && Vision.Shows(e) && CanTarget(p, e) && AsFired(p, () => Combat.ComputeOdds(Grid, p, e)).HitChance >= hit));
+    /// Somebody could press [2] now: with everybody spent, or the clip dry, the card spoke of a dark button.
+    bool WatchReady => Players.Any(p => p.Alive && !p.Downed && !p.IsVip && p.CanAct && p.Ammo > 0);
     /// With a chance worth telling a beginner of.
     bool ShotNow => AnyShot(40);
 

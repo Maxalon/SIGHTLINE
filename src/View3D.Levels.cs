@@ -237,6 +237,7 @@ public static partial class View3D
         // the outline says it too, but it is easy to overlook; and the second action is the one that shoots
         string price = g.PathPreview.Count == 0 || g.Selected is not { } walker ? null : walker.Slipstreaming ? g.MoveActions(x, y) == 0 ? "SLIPSTREAM: FREE" : "SLIPSTREAM: ONE ACTION" : g.MoveActions(x, y) > 1 ? walker.ActionsLeft > 2 ? "2 OF 3 ACTIONS" : "BOTH ACTIONS" : null;
         if (g.WorkNextTurn(x, y) is { } verb) price = (price ?? "LAST ACTION") + $", {verb} NEXT TURN";
+        if (g.OutFrom(x, y) is { } way) price = price == null ? way : $"{price}, {way}";
         if (g.CorksMove(x, y) is { } corks) price = (price ?? "LAST ACTION") + ", " + corks;
         if (g.PathPreview.Count > 0 && g.SurgeFrom(g.Selected, x, y) is { } tired) price = (price == null ? "" : price + ", ") + $"FROM THERE: SURGE FOR {tired.Name}";
         // on flat ground too: who is in the way, and that one action is not enough

@@ -61,7 +61,7 @@ public static class Specialist
     public static string Name(Tag t) => t.ToString().ToUpperInvariant();
     static string Worth(int level) => $"+{Adds(level)} damage a shot, {level * Armor} less from every hit taken";
     /// Under every offer, so that the count on the card means something. The fine print is in the manual (`Rule`), and a card that is no step says so itself.
-    public static string Short => $"{Need[0]} of one line, such as KILL: SPECIALIST, +{Damage} damage a shot, {Armor} less from every hit." + (Need.Length > 1 ? $" {Need[1]}: MASTER, {(MasterDamage == 2 * Damage ? "twice that" : $"+{MasterDamage}, and {2 * Armor} less")}." : "");
+    public static string Short => $"{Need[0]} upgrades of one kind, such as KILL: SPECIALIST, +{Damage} damage, {Armor} less from every hit." + (Need.Length > 1 ? $" {Need[1]}: MASTER, {(MasterDamage == 2 * Damage ? "twice that" : $"+{MasterDamage}, and {2 * Armor} less")}." : "");
     /// Nobody has a piece of anything yet: then the count means nothing, and the first doctrine is chosen for what it does.
     public static bool Begun(Run run) => On && run.Squad.Any(u => u.Alive && !u.IsVip && u.Ups.Count > 0);
     public static string Rule => $"Every upgrade belongs to a line, such as KILL, ARMOR or WATCH. A soldier with {Need[0]} of one line is a SPECIALIST: {Worth(1)}."
@@ -144,8 +144,8 @@ public static class Specialist
             for (int i = 0; i < Tags.Count; i++) if (((int)Tags.Of(id) & (1 << i)) != 0) { int n = (int)(now >> (4 * i) & 15); if (n > (int)(was >> (4 * i) & 15)) more |= (Tag)(1 << i); else if (n > 0) full |= (Tag)(1 << i); }
             if (more != Tag.None && Best(now, more) is var b && Step(was, now, b.Line, b.Count) is var say) gains.Add((u, b.Count, Rises(say), !Idle(say), say));
         }
-        if (gains.Count == 0 && full != Tag.None) return $"{NoStep}they need more {Lines(full)} pieces of their own";
-        if (gains.Count == 0) return $"{NoStep}nobody has a {Lines(Tags.Of(id)).Replace(", ", " or ")} piece";
+        if (gains.Count == 0 && full != Tag.None) return $"{NoStep}they need more {Lines(full)} upgrades of their own";
+        if (gains.Count == 0) return $"{NoStep}nobody has a {Lines(Tags.Of(id)).Replace(", ", " or ")} upgrade yet";
         var top = gains.OrderByDescending(g => g.Up).ThenByDescending(g => g.Pays).ThenByDescending(g => g.N).First();
         var same = gains.Where(g => top.Pays && g.U != top.U && g.Up == top.Up && g.Pays == top.Pays).Select(g => g.U.Name).ToList();       // said of those for whom it does the same: by name when it is one. A line that gains nobody anything is said of one only
         return $"{top.U.Name} {top.Say}" + (same.Count == 0 ? "" : same.Count == 1 ? $", {same[0]} too" : $", {same.Count} others too");
