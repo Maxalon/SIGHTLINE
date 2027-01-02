@@ -299,7 +299,8 @@ public static partial class View3D
             if (hot != null) s = s == null ? hot : s + "  " + hot;
         }
         var p = ToScreen(TileWorld(x, y, GroundY(g.Grid, x, y)), cam);
-        AskPill(Say.Pointer, null, s, ink, true, false, null, 1, new Vector2(p.X, p.Y + PixelsPerUnit(cam) * 0.52f - 1f), new Vector2(p.X, p.Y - PixelsPerUnit(cam) * 0.52f - 34f));
-        _asked[^1].Point = p;
+        float half = PixelsPerUnit(cam) * 0.52f, low = p.Y + half - 1f, side = half + 6f + PillSize(s).X * 0.5f;
+        AskPill(Say.Pointer, null, s, ink, true, false, null, 1, new Vector2(p.X, low), new Vector2(p.X, p.Y - half - 34f), new Vector2(p.X, low + 18f), new Vector2(p.X + side, p.Y - 8f), new Vector2(p.X - side, p.Y - 8f), new Vector2(p.X + side * 0.6f, low + 4f), new Vector2(p.X - side * 0.6f, low + 4f));
+        (_asked[^1].Point, _asked[^1].PlaceX, _asked[^1].PlaceY) = (p, x, y);
     }
 }

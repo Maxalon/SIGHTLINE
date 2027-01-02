@@ -678,7 +678,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             if (!v.Alive || !Vision.Shows(v)) return false;
             var sp = View3D.ChipScreen(g.Grid, v, cam);
-            return Raylib.CheckCollisionRecs(chip, new Rectangle(sp.X - half, sp.Y - half, half * 2, half * 2));
+            return Raylib.CheckCollisionRecs(chip, new Rectangle(sp.X - half, sp.Y - half, half * 2, half * 2)) || Raylib.CheckCollisionRecs(chip, View3D.MarkerAt(g.Grid, v, cam).Bounds);      // the plate hangs higher than the figure
         }
         foreach (var v in g.Players) if (Hits(v)) return true;
         foreach (var v in g.Enemies)
@@ -718,9 +718,10 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     public static Unit Laying;               // a spent carrier, picked by the player: setting down is free, so the selection may stay
     public static Unit SpentCard; public static double SpentCardUntil;       // the card of a soldier who is done was clicked: the roster says so beside it
 
+    public static readonly System.Collections.Generic.List<Unit> GlassCards = new();       // harness read: whose cards the board shows through
     static void DrawRoster(Game g)
     {
-        RosterChips.Clear();
+        RosterChips.Clear(); GlassCards.Clear();
         // A card has ONE place. The board runs under the strip and bodies walk there: cards used to step out of the way, into a
         // slot below or down to a rail, and a click on the way to one found the next one, or the board. Now a card with somebody
         // behind it turns to glass where it is, and is solid again while the pointer is over the strip.
@@ -738,6 +739,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             bool spent = g.Phase == Phase.PlayerTurn && !u.CanAct;
             float a = spent ? 0.5f : 1f;
             bool glass = !over && ChipOccluded(g, rest);
+            if (glass) GlassCards.Add(u);
             float fillA = glass ? a * 0.22f : a;
             float txtA  = glass ? a * 0.85f : a;
 
@@ -1954,13 +1956,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         float ask = enabled && !selected && b.Context && b.Id != "showall" ? 0.5f + 0.5f * MathF.Sin((float)Renderer.NowPublic * 3.5f) : 0f;
         if (enabled && !selected && (b.Primary || b.Context)) bg = Pal.Mix(bg, accent, (hover ? 0.24f : b.Context ? 0.16f : 0.10f) + 0.18f * ask);
         Cards.Add(r);
+        // one that stands over the board and cannot be used: on a ground of its own, its word as plain as the board behind it is busy
+        bool lone = !enabled && !b.Primary; if (lone) Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(Pal.RGBA(8, 12, 17), 0.88f));
         Raylib.DrawRectangleRounded(r, 0.22f * MathF.Min(1f, 40f / r.Height), 6, Raylib.Fade(bg, (enabled ? 1f : Faint(0.4f)) * dim));
         Color bd = selected ? Pal.Accent : (hover || b.Context ? accent : b.Primary && enabled ? Pal.Mix(Pal.PanelBd, accent, 0.55f) : Pal.PanelBd);
         Raylib.DrawRectangleLinesEx(r, 1.5f + 1.2f * ask, Raylib.Fade(bd, (enabled ? 1f : Faint(0.35f)) * dim));
 
         // Text color (same as DrawButtonRect).
         Color tc = selected ? Pal.Accent : (enabled ? Pal.Txt : Pal.TxtDim);
-        float a = (enabled ? 1f : Faint(0.5f)) * dim;
+        float a = enabled ? dim : lone ? Faint(0.85f) : Faint(0.5f) * dim;
         Color ic = Raylib.Fade(tc, a);   // icon color — tracks text so CB / disabled states work
 
         // Icon zone: left 22px of the button interior, vertically centred. The glyph itself sits
@@ -2504,8 +2508,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             new Vector2(Cfg.ScreenW - w - 8, top),            new Vector2(150, bottom),
         }.ToList();
         // a tower: beside the section of the floors, and under it
-        var floors = Atlas.Tall ? View3D.FloorChip : default;
-        if (floors.Width > 0f) { float x = floors.X - w - 8f; spots.AddRange(new Vector2[] { new(x, b.Y - h * 0.5f), new(x, top), new(x, t.Y - gap - h), new(x, t.Y + t.Height + gap), new(b.X - w * 0.5f, floors.Y + floors.Height + 8f), new(Cfg.ScreenW - w - 8, floors.Y + floors.Height + 8f) }); }
+        var floors = CardsMind || Atlas.Tall ? View3D.FloorChip : default; bool tall = Atlas.Tall && floors.Width > 0f;
+        if (floors.Width > 0f && !tall) spots.Add(new(Cfg.ScreenW - w - 8, floors.Y + floors.Height + 8f));
+        if (tall) { float x = floors.X - w - 8f; spots.AddRange(new Vector2[] { new(x, b.Y - h * 0.5f), new(x, top), new(x, t.Y - gap - h), new(x, t.Y + t.Height + gap), new(b.X - w * 0.5f, floors.Y + floors.Height + 8f), new(Cfg.ScreenW - w - 8, floors.Y + floors.Height + 8f) }); }
         int known = spots.Count;
         Vector2 best = Fit(spots[0]); float bestCost = float.MaxValue;
         for (int i = 0; i < spots.Count; i++)
@@ -2516,23 +2521,35 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             if (Raylib.CheckCollisionRecs(card, t)) cost += 2000f;
             if (Raylib.CheckCollisionRecs(card, from)) cost += 700f;
             if (floors.Width > 0f && Raylib.CheckCollisionRecs(card, floors)) cost += 350f;
+            cost += Minded(g, card, 110f);
             for (int k = 1; k < 24; k++) if (Raylib.CheckCollisionPointRec(Vector2.Lerp(a, b, k / 24f), card)) cost += 30f;
             foreach (var list in new[] { g.Players, g.Enemies })
                 foreach (var o in list)
                     if (o.Alive && o != target && o != shooter && Vision.Shows(o) && Raylib.CheckCollisionRecs(card, View3D.MarkerAt(g.Grid, o, cam).Bounds)) cost += o == g.Selected ? 400f : 60f;
             if (cost < bestCost) { bestCost = cost; best = p; }
-            // a tower is a small place: if each of them is in the way of something, anywhere
-            if (i == known - 1 && floors.Width > 0f && bestCost > 60f) for (float y = top; y <= bottom; y += 30f) for (float x = 150f; x <= Cfg.ScreenW - w - 8; x += 40f) spots.Add(new Vector2(x, y));
+            // a tower is a small place: if each of them is in the way of something, anywhere. On an open board only when it is more than one of the squad
+            if (i == known - 1 && (tall ? bestCost > 60f : CardsMind && bestCost > 110f)) for (float y = top; y <= bottom; y += 30f) for (float x = 150f; x <= Cfg.ScreenW - w - 8; x += 40f) spots.Add(new Vector2(x, y));
         }
         return best;
     }
 
+    /// What a card that comes and goes should not lie on either: the things the mission wants on the floor in view, and the briefing while it is read.
+    static float Minded(Game g, Rectangle card, float worth)
+    {
+        if (!CardsMind) return 0f;
+        float cost = g.BriefLines != null && Raylib.CheckCollisionRecs(card, TipCard) ? 500f : 0f;
+        foreach (var (x, y, what) in View3D.Wanted(g)) if ((View3D.TopFloor == 0 || g.Grid.FloorAt(x) == View3D.Floor) && Raylib.CheckCollisionRecs(card, View3D.PlaceBox(g, x, y))) cost += what == "INTEL" ? worth * 0.5f : worth;
+        return cost;
+    }
+    public static bool CardsMind = true;          // off only for the self-test
+
     /// Where a card about the tile under the pointer goes: below and right of it, or whichever corner or side covers
     /// the fewest of those who are on the picture.
-    static Vector2 CardByPointer(Game g, int w, int h)
+    internal static Vector2 CardByPointer(Game g, int w, int h)
     {
         var m = Mouse(); var cam = g.Cam3D; Vector2 best = default; float least = float.MaxValue; int i = 0;
-        foreach (var p in new Vector2[] { new(m.X + 16, m.Y + 18), new(m.X - 16 - w, m.Y + 18), new(m.X + 16, m.Y - 18 - h), new(m.X - 16 - w, m.Y - 18 - h), new(m.X + 70, m.Y - h * 0.5f), new(m.X - 70 - w, m.Y - h * 0.5f), new(m.X - w * 0.5f, m.Y + 70), new(m.X - w * 0.5f, m.Y - 60 - h) })
+        foreach (var p in new Vector2[] { new(m.X + 16, m.Y + 18), new(m.X - 16 - w, m.Y + 18), new(m.X + 16, m.Y - 18 - h), new(m.X - 16 - w, m.Y - 18 - h), new(m.X + 70, m.Y - h * 0.5f), new(m.X - 70 - w, m.Y - h * 0.5f), new(m.X - w * 0.5f, m.Y + 70), new(m.X - w * 0.5f, m.Y - 60 - h),
+            new(m.X + 150, m.Y + 18), new(m.X - 150 - w, m.Y + 18), new(m.X + 150, m.Y - 18 - h), new(m.X - 150 - w, m.Y - 18 - h) })
         {
             var card = new Rectangle(Util.Clamp((int)p.X, 8, Cfg.ScreenW - w - 8), Util.Clamp((int)p.Y, Cfg.HudTopInset, Cfg.ScreenH - h - 8), w, h);
             (card.X, card.Y) = UnderNote(new(card.X, card.Y), w, h) is var q ? (q.X, q.Y) : default;
@@ -2541,6 +2558,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             foreach (var u in View3D.AllUnitsPublic(g))
                 if (u.Alive && Vision.Shows(u) && View3D.MarkerAt(g.Grid, u, cam).Bounds is var b && Raylib.CheckCollisionRecs(card, b)) cost += u == g.Selected ? 160f : 100f;
             foreach (var r in Panels) if (Raylib.CheckCollisionRecs(card, r)) cost += 60f;
+            cost += Minded(g, card, 80f);
             if (cost < least) (least, best) = (cost, new(card.X, card.Y));
         }
         return best;
@@ -5600,7 +5618,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string met = run.EventMet ? run.Report.Find(s => s.StartsWith("EVENT: ")) : null; var fallen = run.Memorial;
         bool hasMap = run.Map.Count > 0 && run.NextNodes().Count > 0;
         int metH = met != null ? (int)(24 * k) : 0, fellH = fallen.Count > 0 ? 28 : 0, above = 100 /*title+sub*/ + 22 /*deploy header*/ + rows * rowPitch + 6;
-        int opRows = Math.Clamp((int)((776 - 224 - above - metH - fellH - 12 - 30 * k) / (16 * k)), 2, 5), opsH = hasMap ? (int)(30 * k + Math.Min(opRows, run.NextNodes().Max(n => OpRows(run, n).Count)) * 16 * k) + 12 : 0;
+        int opRows = Math.Clamp((int)((778 - 224 - above - metH - fellH - 12 - 30 * k) / (16 * k)), 2, 5), opsH = hasMap ? (int)(30 * k + Math.Min(opRows, run.NextNodes().Max(n => OpRows(run, n).Count)) * 16 * k) + 12 : 0;
         int contentH = above + metH + fellH + opsH;
         const int mapChrome = 24 /*section header*/ + 20 /*legend*/ + 19 /*class key*/ + 11 /*bottom pad*/;
         int mapH = hasMap ? Math.Clamp(Cfg.ScreenH - 24 - contentH - mapChrome, 150, 250)
@@ -5989,7 +6007,9 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// The next operations side by side: what it is, what it pays, who is there, what the task costs, what comes on top and where. The pointer brings up the rest.
     static void DrawOperations(Run run, Rectangle region)
     {
-        var ops = run.NextNodes(); float k = MathF.Max(1f, Cfg.UiScale), gap = 12, cw = MathF.Min(420f, (region.Width - gap * (ops.Count - 1)) / ops.Count), x = region.X + (region.Width - cw * ops.Count - gap * (ops.Count - 1)) / 2;
+        var ops = run.NextNodes(); float k = MathF.Max(1f, Cfg.UiScale), gap = 12, cw = MathF.Min(420f, (region.Width - gap * (ops.Count - 1)) / ops.Count); int fit = (int)((region.Height - 30 * k + 2) / (16 * k));
+        bool two = ops.Count == 1 && OpRows(run, ops[0]).Count > fit; if (two) cw = region.Width;       // an event and the fallen over it: the one way on has the whole width, and says it in two columns
+        float x = region.X + (region.Width - cw * ops.Count - gap * (ops.Count - 1)) / 2;
         foreach (var n in ops)
         {
             var r = new Rectangle(x, region.Y, cw, region.Height); x += cw + gap; NodeBtns.Add((n.Id, r));
@@ -6001,8 +6021,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string pay = asks ? "CLICK AGAIN TO GO" : n.NoFight ? "NO FIGHT" : $"+{n.Intel} INTEL"; float pw = Cfg.Measure(pay, 13, 1f).X;
             string name = n.NoFight ? "EVENT" : ObjName(Game.PlaysAs(n.Card.Objective, n.Mission, run)); int fs = FitSize(name, 17, 12, (int)(cw - 34 - pw - 20));
             Cfg.Text(name, new Vector2(r.X + 34, r.Y + 7 + (17 - fs) * 0.5f * k), fs, 1f, Pal.Txt); Cfg.Text(pay, new Vector2(r.X + cw - pw - 10, r.Y + 9), 13, 1f, asks ? Pal.Good : Pal.Accent);
-            float y = r.Y + 30 * k;
-            foreach (var (say, c) in OpRows(run, n).Take((int)((r.Height - 30 * k + 2) / (16 * k)))) { Cfg.Text(OneLine(say, 12, (int)cw - 22), new Vector2(r.X + 12, y), 12, 1f, c); y += 16 * k; }
+            int i = 0; float wide = two ? cw / 2 : cw;
+            foreach (var (say, c) in OpRows(run, n).Take(two ? 2 * fit : fit)) { Cfg.Text(OneLine(say, 12, (int)wide - 22), new Vector2(r.X + 12 + i / fit * wide, r.Y + 30 * k + i % fit * 16 * k), 12, 1f, c); i++; }
         }
     }
     /// What the card of an operation says under its name, the most telling first.
