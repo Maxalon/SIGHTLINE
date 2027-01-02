@@ -383,6 +383,8 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_LADDERTOP") == "0") Heights.OneFloor = false;
         // SIGHTLINE_FEEL97=0: an order given while something plays is lost, hostiles nobody sees take their time, SPACE hurries nothing (src/Game.OrderAhead.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_FEEL97") == "0") Game.Swift = false;
+        // SIGHTLINE_FEEL99=0: the hostiles' turn with the pauses it had before (src/Game.FoePace.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_FEEL99") == "0") Game.Brisk = false;
         // SIGHTLINE_CLICKGUARD=0: a click on the place of a hostile that has just died or moved is an order to walk there (src/Game.StrayClick.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_CLICKGUARD") == "0") Game.ClickGuard = false;
         // SIGHTLINE_CLICKSLIPS=0: the guard as it was: the second half of a double click walks, and so does one with the next soldier or after a throw.
@@ -2529,6 +2531,8 @@ public static class Program
                                    System.Globalization.NumberStyles.Float,
                                    System.Globalization.CultureInfo.InvariantCulture, out float aspd) && aspd > 0f)
             game.AnimSpeedOverride = aspd;
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_REDUCEFLASH") == "1") Display.ReduceFlash = true;      // the setting, for a picture
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SHAKE") == "0") game.Fx.ShakeOn = false;
         // W5 (shot only): SIGHTLINE_UISCALE=<idx into Display.UiScaleLevels> photographs the UI at a
         // text size other than 100%. Set on Cfg directly — Display never Loads headless — and inert
         // when unset, so every other screenshot keeps measuring the authored layout.
@@ -3290,6 +3294,7 @@ public static class Program
             ("SIGHTLINE_ARRIVALTEST", Game.ArrivalSelfTest),
             ("SIGHTLINE_FEELPROBE", Game.FeelProbe),       // an instrument, not in the sweep
             ("SIGHTLINE_AHEADTEST", Game.OrderAheadSelfTest),
+            ("SIGHTLINE_FOEPACETEST", Game.FoePaceSelfTest),
             ("SIGHTLINE_RETURNTEST", Game.ReturnFireSelfTest),
             ("SIGHTLINE_WAYHELDTEST", Game.WayHeldSelfTest),
             ("SIGHTLINE_LANDINGTEST", Game.LandingSelfTest),

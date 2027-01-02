@@ -127,7 +127,7 @@ public partial class Game
         Stats.RecordAction("TEND");
         Fx.PopText(u.Pos + new Vector2(0, -30), "GOT YOU", Pal.Good, 20f);
         Fx.Burst(u.Pos, Pal.Good, 12, 120f, 0.45f, 3f);
-        Audio.Cue(Audio.GameEvent.Mend, panX: Util.Clamp(u.Pos.X / (float)Cfg.ScreenW, 0f, 1f));
+        Audio.Cue(Audio.GameEvent.Mend, panX: Util.Clamp(u.Pos.X / (float)Cfg.ScreenW, 0f, 1f)); Fx.Show(u, Hands.Mend);
         Bark(Voice.Beat.Stabilize, u, t);
         ClearModes(); RecomputeMoveCost();
     }

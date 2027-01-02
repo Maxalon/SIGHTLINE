@@ -203,6 +203,15 @@ public static partial class Audio
             Tone(b, 220, 0, 0.06f, Wv.Tri, 0.22f, slideTo: 150, atk: 0.003f, dec: 5f, tilt: 2600f);
             Noise(b, 0, 0.03f, 0.11f, fc: 900, poles: 3, bodyHz: 190, bodyQ: 1.4f, bodyMix: 0.9f);
         });
+        // CLIMB: the foot up a slope or a stair: a scrape before the thud, a little higher. LAND: both feet at once, lower and longer.
+        Reg("climb", 0.10f, -15f, b => {
+            Noise(b, 0, 0.045f, 0.10f, fc: 1700, poles: 2, bodyHz: 420, bodyQ: 1.2f, bodyMix: 0.6f);
+            Tone(b, 262, 0.022f, 0.060f, Wv.Tri, 0.22f, slideTo: 190, atk: 0.004f, dec: 5f, tilt: 2600f);
+        });
+        Reg("land", 0.16f, -14.5f, b => {
+            Tone(b, 170, 0, 0.13f, Wv.Tri, 0.30f, slideTo: 92, atk: 0.003f, dec: 4f, tilt: 2000f);
+            Noise(b, 0, 0.055f, 0.15f, fc: 800, poles: 3, bodyHz: 140, bodyQ: 1.2f, bodyMix: 0.9f);
+        });
         // RELOAD: a mechanical two-click "cha-chk" (mag out, mag in + bolt).
         Reg("reload", 0.18f, -11f, b => {
             Click(b, 0, 0.32f, tone: 1900, bright: 6000, len: 0.0040f);              // mag out (dull clack)
@@ -1211,7 +1220,7 @@ public static partial class Audio
                 if (!_recipes.ContainsKey(s)) return $"AUDIOTEST: FAIL missing stinger recipe '{s}'";
 
             // every SFX id the rest of the game plays must exist (catch a dropped recipe)
-            string[] gameIds = { "select", "move", "reload", "hunker", "shoot", "hit", "crit",
+            string[] gameIds = { "select", "move", "climb", "land", "reload", "hunker", "shoot", "hit", "crit",
                                  "miss", "over", "death", "turn", "win", "lose",
                                  "react", "boom", "flash", "heal", "smoke",     // THE BEAT
                                  "alert", "alarm", "ambush", "ability", "tick",
@@ -1285,7 +1294,7 @@ public static partial class Audio
         "shoot","hit","crit","miss","over","react","death",
         "boom","flash","smoke","heal",                       // THE BEAT: ordnance + aid
         "alert","alarm","ambush",                            // THE CUE MAP: threat beats
-        "select","move","reload","hunker","turn","turn_enemy","win","lose",
+        "select","move","climb","land","reload","hunker","turn","turn_enemy","win","lose",
         "v_breach","v_rungun","v_flush","v_shadow","v_pierce","v_lane","v_sweep","v_digin","v_surge","v_scan","v_fury","v_scythe","v_certain","v_finalfire","v_triage",                              // second verbs and capstones
         "ability","tick","ui_ok","ui_no",                    // THE CUE MAP: verbs, progress, the shop
 
@@ -1655,7 +1664,7 @@ public static partial class Audio
         ("FIELD",    new[] { "boom", "flash", "smoke", "heal" }),   // THE BEAT: ordnance + aid
         ("VERBS",    new[] { "v_breach", "v_rungun", "v_flush", "v_shadow", "v_pierce", "v_lane", "v_sweep", "v_digin", "v_surge", "v_scan", "v_fury", "v_scythe", "v_certain", "v_finalfire", "v_triage" }),
         ("THREAT",   new[] { "alert", "alarm", "ambush", "turn_enemy" }),   // THE CUE MAP: the opponent's tells
-        ("UI",       new[] { "select", "move", "reload", "hunker", "ability", "tick",
+        ("UI",       new[] { "select", "move", "climb", "land", "reload", "hunker", "ability", "tick",
                              "ui_ok", "ui_no", "turn", "win", "lose" }),
         ("STINGERS", new[] { "st_kill", "st_lastkill", "st_victory", "st_lose", "st_squadwipe", "st_release", "st_signal" }),
     };
@@ -1714,6 +1723,8 @@ public static partial class Audio
         "ui_no"       => "a purchase is refused",
         "select"      => "unit picked up",
         "move"        => "one tile of footfall",
+        "climb"       => "a step up a slope",
+        "land"        => "down from a vault or a fall",
         "reload"      => "mag out, mag in, bolt",
         "hunker"      => "digging in",
         "turn"        => "the round changes hands",
