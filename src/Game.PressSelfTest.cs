@@ -47,7 +47,7 @@ public partial class Game
             Stance(); Frame(KeyboardKey.Escape); Away("Escape"); Stance(); Frame(click: MouseButton.Right); Away("a right click"); Stance(); Frame(KeyboardKey.Five); Away("[5] again");
             Frame(KeyboardKey.Escape); Must(g.Paused, "with nothing in hand Escape does not open the card"); Frame(KeyboardKey.Escape);
             Stance(); u.ActionsLeft--; Frame(KeyboardKey.Escape); Must(u.Slipstreaming && u.AbilityCd > 0, "a stance is given back after an action"); g.Paused = false; u.Slipstreaming = false;
-            foreach (var spec in new[] { Spec.Phantom }) { u.Spec = spec; u.AbilityCd = 0; u.ActionsLeft = 2; bool was = u.FiredFromConcealment; Stance(); Must(u.FiredFromConcealment, "PHANTOM is not staged"); Frame(KeyboardKey.Escape); Must(u.FiredFromConcealment == was, "PHANTOM keeps the ambush of a stance put away"); }
+            foreach (var spec in new[] { Spec.Phantom }) { u.Spec = spec; u.AbilityCd = 0; u.ActionsLeft = 2; bool was = u.FiredFromConcealment; Stance(); Must(u.FiredFromConcealment == (was || !PhantomWalks), "PHANTOM has its ambush before a step"); Frame(KeyboardKey.Escape); Must(u.FiredFromConcealment == was, "PHANTOM keeps the ambush of a stance put away"); u.FiredFromConcealment = false; Stance(); g.OnUnitEnteredTile(u); Must(u.FiredFromConcealment, "PHANTOM has no ambush after a step"); u.Slipstreaming = u.FiredFromConcealment = false; u.AbilityCd = 0; }
 
             // somebody else first, and back: the key is pressed to make sure, and what is ready stays ready
             u.Spec = Spec.None; u.AbilityCd = 0; u.ActionsLeft = 2; g.Paused = false; Stance(); g.SelectUnit(g.Players.First(p => p != u && p.CanAct)); Frame(); g.SelectUnit(u); Frame();
@@ -59,9 +59,9 @@ public partial class Game
                 foreach (var sp in new[] { Spec.None, Spec.Phantom }) foreach (string how in new[] { "watch", "hunker", "end", "shot" })
                 {
                     u.Spec = sp; u.AbilityCd = 3; u.ActionsLeft = 2; u.Ammo = 3; u.OnOverwatch = u.Hunkered = false; g.SelectUnit(u); g.ClearModes();
-                    u.Slipstreaming = true; u.FiredFromConcealment = sp == Spec.Phantom && how != "shot";
+                    u.Slipstreaming = true; u.FiredFromConcealment = !PhantomWalks && sp == Spec.Phantom && how != "shot";
                     if (how == "watch") g.DoOverwatch(); else if (how == "hunker") g.DoHunker(); else if (how == "end") g.StanceUnused(u); else { if (sp != Spec.Phantom) continue; g.StanceUnused(u); }
-                    bool kept = how != "shot"; Must(u.AbilityCd == (kept ? 0 : 3) && HasStance(u) != kept && !(kept && u.FiredFromConcealment), $"{u.AbilityName} and then {how}: cooldown {u.AbilityCd}");
+                    bool kept = how != "shot" || PhantomWalks; Must(u.AbilityCd == (kept ? 0 : 3) && HasStance(u) != kept && !(kept && u.FiredFromConcealment), $"{u.AbilityName} and then {how}: cooldown {u.AbilityCd}");
                 }
                 (u.Spec, u.FiredFromConcealment, u.AbilityCd, u.ActionsLeft, u.Slipstreaming, u.OnOverwatch, u.Hunkered) = (spec0, dark, 0, 2, false, false, false); g.Phase = Phase.PlayerTurn; Quiet(); g.SelectUnit(u);
             }

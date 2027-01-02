@@ -1239,6 +1239,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         }
         foreach (var (chip, u) in RosterChips)
             if (Raylib.CheckCollisionPointRec(m, chip) && ChipSays(u) is { Length: > 0 } says) { DrawHoverCard(u.Name, says, chip.X + chip.Width + 8, chip.Y, Pal.Accent, off: View3D.MarkerRect(g, u)); return; }
+        if (g.PointsAtBoard(m) && !Cards.Exists(c => Raylib.CheckCollisionPointRec(m, c)) && g.PickTile(m, out int dx, out int dy) && g.Players.Find(p => p.Alive && p.Downed && (p.X, p.Y) == (dx, dy)) is { } lies)
+        { var foot = View3D.MarkerRect(g, lies); DrawHoverCard(lies.Name, Game.DownCard(lies), foot.X + foot.Width + 8, foot.Y, Pal.Foe, off: foot); return; }
         foreach (var (title, says, chip) in _boonChips)
         {
             if (!Raylib.CheckCollisionPointRec(m, chip) && !(g.NoPersist && _forcedHover == "boon")) continue;
@@ -2992,7 +2994,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         {
             DrawIntro(g);
             DrawActRow(g);
-            DrawHeatSelector(g);
+            _supportHover = default; DrawHeatSelector(g);
+            if (_supportHover is { tier: > 0 } s) DrawHoverCard("FIELD SUPPORT", $"You have lost {(s.tier == 1 ? "a run" : $"{s.tier} runs or more in a row")}: {Game.SupportSays(s.tier)}.", s.chip.X, s.chip.Y + s.chip.Height + 6, Pal.Good);
         }
         else if (g.Phase == Phase.Barracks)
             DrawBarracks(g);
@@ -3087,6 +3090,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
                           : $"WIN AT HEAT {unlocked} TO UNLOCK HEAT {unlocked + 1}";
     }
 
+    static (int tier, Rectangle chip) _supportHover;
     static void DrawIntro(Game g)
     {
         _introDrawing = true;
@@ -3911,6 +3915,8 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         string salv = $"SALVAGE  {p.Salvage}";
         Vector2 svm = Cfg.Measure(salv, 26, 1f);
         Cfg.Text(salv, new Vector2(W / 2f - svm.X / 2f, ty + tfs + 6), 26, 1f, Raylib.Fade(Pal.VipGold, titleIn));
+        string from = $"every mission won pays, a won run most, an achievement {MetaProg.AchievementSalvage}"; float fx = W / 2f + svm.X / 2f + 18f;
+        Cfg.Text(from, new Vector2(fx, ty + tfs + 15), FitSize(from, 12, 9, (int)(W - 60 - fx)), 1f, Raylib.Fade(Pal.TxtDim, titleIn));
 
         // ---- three-column layout: ACHIEVEMENTS | HALL OF FAME | UNLOCKS ----
         // P1: the three content-sized panels used to end at three different heights above a
@@ -4965,7 +4971,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         foreach (var s in DraftDeployLabels()) wid = MathF.Max(wid, Cfg.Measure(s, DraftDeployFs, 1f).X);
         return Math.Max(280, (int)wid + 24);
     }
-    public static string DraftRerollLabel => $"RE-ROLL POOL  ({MetaProg.DraftRerollCost} SALV)";
+    public static string DraftRerollLabel => $"RE-ROLL POOL  ({MetaProg.DraftRerollCost} SALVAGE)";
     public static int DraftRerollW()
         => OldFit ? 190 : Math.Max(190, (int)Cfg.Measure(DraftRerollLabel, DraftRerollFs, 1f).X + 28);
     public static int DraftBackW()
@@ -5382,7 +5388,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
             string wpn = u.Weapon != null ? u.Weapon.Name : "-";
             Cfg.Text(wpn, new Vector2(px, py + 30), 13, 1f, Raylib.Fade(Pal.TxtDim, a));
             // stat line
-            string stats = $"HP {u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}";
+            string stats = $"HP {u.MaxHp}    AIM {u.Aim}    MOVE {u.Mobility}";
             Cfg.Text(stats, new Vector2(px, py + 52), 15, 1f, Raylib.Fade(Pal.Txt, a));
             // role one-liner — for veterans, a dossier of class + earned progression instead of the class blurb
             // W5 (audit newplayer-6, second half): the class-glyph disc owned the card's
@@ -6481,7 +6487,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // R2 FIX 3: the button was a fixed 178px and its label overran the chrome at 120%.
         // Size it to the measured label (right edge pinned; it grows leftward) and never let it
         // reach PROCEED — 24px of padding keeps the label inside its own frame at every scale.
-        string rrLbl = g.RerollIsFree ? "RE-ROLL SLATE (FREE)" : $"RE-ROLL SLATE ({g.RerollCost} {(Game.RerollForIntel ? "INTEL" : "SALV")})";
+        string rrLbl = g.RerollIsFree ? "RE-ROLL SLATE (FREE)" : $"RE-ROLL SLATE ({g.RerollCost} {(Game.RerollForIntel ? "INTEL" : "SALVAGE")})";
         int rrW = Math.Max(178, (int)MathF.Ceiling(Cfg.Measure(rrLbl, 12, 1f).X) + 24);
         rrW = Math.Min(rrW, (int)(x + w - 30 - (ShopProceed.X + ShopProceed.Width + 12)));
         ShopReroll = new Rectangle(x + w - 30 - rrW, y + h - 56, rrW, 36);
@@ -6681,7 +6687,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // installed weapon upgrades read right next to the weapon name (e.g. "Rifle [SCP MAG]")
         string wpn = u.Weapon.Name + (u.WeaponMods.Count > 0
             ? " [" + string.Join(" ", u.WeaponMods.ConvertAll(WeaponModDef.Code)) + "]" : "");
-        string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOB {u.Mobility}    {wpn}    FRAG {Upgrades.Grenades(u)}/mission    {(u.HasSignature ? u.AbilityName : "")}";
+        string stats = $"HP {u.Hp}/{u.MaxHp}    AIM {u.Aim}    MOVE {u.Mobility}    {wpn}    FRAG {Upgrades.Grenades(u)}/mission    {(u.HasSignature ? u.AbilityName : "")}";
         if (Cfg.Measure(stats, 13, 1f).X > w) stats = stats.Replace("    ", "  ");
         Cfg.Text(stats, new Vector2(x, y), FitSize(stats, 13, 12, (int)w), 1f, Pal.Txt);
         string perks = u.Perks.Count == 0 ? "Perks: none yet"
@@ -6756,7 +6762,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     /// What the words on a soldier's card in the roster mean, a line each.
     public static string ChipSays(Unit u)
     {
-        var l = new System.Collections.Generic.List<string>(); if (u.IsVip || u.Downed) return "";
+        var l = new System.Collections.Generic.List<string>(); if (u.Downed) return Game.DownCard(u); if (u.IsVip) return "";
         if (u.OnOverwatch) l.Add("WATCH: fires at hostiles who move in sight, in their turn."); else if (u.Hunkered) l.Add("HUNKER: keeps down and is harder to hit until your next turn.");
         if (string.IsNullOrEmpty(u.CustomTag))
             foreach (var s in Specialties(u))
@@ -6877,7 +6883,7 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
     static string PerkDeltaLine(Unit u, Perk p) => p switch
     {
         Perk.Tank => $"HP {u.MaxHp} > {u.MaxHp + Unit.TankHp}",
-        Perk.Sprinter => $"MOB {u.Mobility} > {u.Mobility + Unit.SprinterMob}",
+        Perk.Sprinter => $"MOVE {u.Mobility} > {u.Mobility + Unit.SprinterMob}",
         Perk.LockOn => $"AIM {u.Aim} > {u.Aim + Unit.PerkAim} vs flanked",   // review fix: fires on FLANKED, not merely exposed
         Perk.CloseQuarters => $"AIM {u.Aim} > {u.Aim + Unit.PerkAim} inside {Unit.CloseRange} tiles",
         Perk.Marksman => $"AIM {u.Aim} > {u.Aim + Unit.PerkAim} at {Unit.LongRange}+ tiles",
@@ -7259,13 +7265,15 @@ public static partial class Hud   // A3: the AUDIO CHECK screen lives in Hud.Aud
         // briefing bullets to its left (the +26px growth used to clip the second rule's tail).
         if (assist > 0)
         {
-            string fsLbl = $"FIELD SUPPORT ({assist})";       // with the words beside it, inside the card at 120% too
+            string fsLbl = "FIELD SUPPORT";       // with the words beside it, inside the card at 120% too
             float fw = Cfg.Measure(fsLbl, 12, 1f).X + 18;
             var chip = new Rectangle(x + 18, y + 106, fw, 20);
             Raylib.DrawRectangleRounded(chip, 0.4f, 6, Raylib.Fade(Pal.Good, 0.15f));
             Raylib.DrawRectangleLinesEx(chip, 1f, Raylib.Fade(Pal.Good, 0.6f));
             CenterText(fsLbl, chip, 12, Pal.Good);
-            Cfg.Text("a win ends it", new Vector2(x + 18 + fw + 8, y + 110), 12, 1f, heatTxt2);
+            string gives = $"foes -{assist} HP, aim"; int gs = FitSize(gives, 12, 11, (int)(w - 36 - fw - 8));
+            Cfg.Text(gives, new Vector2(x + 18 + fw + 8, y + 110), gs, 1f, heatTxt2);
+            if (Raylib.CheckCollisionPointRec(Mouse(), new Rectangle(chip.X, chip.Y, w - 36, chip.Height))) _supportHover = (assist, chip);
         }
         else
         {

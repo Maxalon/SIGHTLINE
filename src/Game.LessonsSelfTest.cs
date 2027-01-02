@@ -96,6 +96,11 @@ public partial class Game
             g._tutShot = true; g.SquadConcealed = false; Next("GRENADE"); g._tutGrenade = true; Next("ABILITY"); g._tutAbility = true;
             Read(g, 60f); Must(Up(g) != "OVERWATCH", "drill: a trap with two hostiles to shoot at");
             foreach (var p in g.Players) p.FiredThisTurn = true; Next("OVERWATCH"); g._tutOver = true; Next("CLEAR"); Read(g, 60f); Must(Up(g) == "-", "drill: the last card stays");
+            // as it goes in a fight: one of them has fired and has an action left; and with one target left the last card does not wait for the rest
+            g = new Game { NoPersist = true }; g.BeginTraining(); g.SquadConcealed = false; g._lessonsKnown = 63; g.TrainStep = -1; foreach (var p in g.Players) { p.ActionsLeft = 1; p.FiredThisTurn = false; }
+            a = g.Players[0]; a.X = 12; a.Y = 1; a.SyncPos(); See(g); Must(g.AnyShot(40), "drill: stage"); Read(g, 1f); Must(Up(g) == "-", "drill: no watch while a shot is there: " + Up(g));
+            a.FiredThisTurn = true; Read(g, 1f); Must(Up(g) == "OVERWATCH", "drill: fired, an action left, and no word of the watch: " + Up(g));
+            g._lessonsKnown = 127; g._lessonsKnown &= ~(1 << 5); g.TrainStep = -1; foreach (var p in g.Players) p.AbilityCd = 3; foreach (var e in g.Enemies.Skip(1)) e.Alive = false; Next("CLEAR");
             g = new Game { NoPersist = true }; g.BeginTraining(); See(g); g.ToggleShowAllVerbs(); Must(!g.VerbStagingActive && g.OnboardingActive && g.VerbRevealed("hunker"), "SHOW ALL"); g.ToggleShowAllVerbs(); Must(g.VerbStagingActive, "SHOW ALL off");
             var u = g.Players[0]; u.Cls = "SHARPSHOOTER"; u.Rank = 1; g.ArmVerb("mark"); Must(!g._tutAbility, "drill: an ability counts when it is armed");
         }

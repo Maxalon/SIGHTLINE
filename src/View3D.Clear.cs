@@ -78,6 +78,7 @@ public static partial class View3D
         var was = Pan; Pan = to; var there = MarkerAt(g.Grid, u, MakeCamera(g.Grid, (float)Cfg.ScreenW / Cfg.ScreenH)).Plate; Pan = was;
         if (Vector2.Distance(there, b.Plate) <= Few) Slide(to, Glide);
     }
+    public static bool PlacesClear = true; const int PlaceNear = 12;      // off only for the self-test
     const float Few = 140f;                                 // pixels: a marker and a bit
 
     static void Slide(Vector2? to, float rate) { if (_left != (Zoom, Pan, PitchDeg, YawDeg)) _framed = false; _clearTo = to; _clearRate = rate; _clearLeft = (Zoom, Pan, PitchDeg, YawDeg); }
@@ -133,6 +134,8 @@ public static partial class View3D
                 if (o.Downed) { rest.Add((FootOf(MarkerAt(g, o, cam)), Awake)); continue; }        // no plate, but somebody has to find them
                 rest.Add((Face(MarkerAt(g, o, cam)), o.Team == Team.Player ? Mate : o.Active ? Awake : Asleep));
             }
+        // what the mission wants, near enough to go to now: under the action bar a click on it was lost
+        if (!autoCam && PlacesClear) foreach (var (px, py, _) in Wanted(game)) if (g.FloorAt(px) == g.FloorAt(u.X) && !Atlas.Tall && Util.ChebyDist(px, py, u.X, u.Y) <= PlaceNear) rest.Add((PlaceBox(game, px, py), Mate));
         float Rest(Vector2 by) { float c = 0f; foreach (var (r, w) in rest) if (!Unpanelled(Moved(r, by), out bool log)) c += log ? MathF.Min(w, UnderLog) : w; return c; }
 
         // as it is
