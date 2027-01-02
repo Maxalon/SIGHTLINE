@@ -744,6 +744,13 @@ public static class Program
         if (Environment.GetEnvironmentVariable("SIGHTLINE_BOTRUSH") == "1") Game.BotRush = true;
         // SIGHTLINE_SMALLASSET=0: on the 18x11 board that is quiet, and an ESCORT is played as one. SIGHTLINE_FIRSTWAVE=0: a DEFEND's first wave shoots as it lands (src/Game.SmallBoard.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLASSET") == "0") Game.SmallAsset = false;
+        // After an early loss (docs/measurements/early97). SIGHTLINE_DEEDS=0: what a lost run pays, and for what, as before. SIGHTLINE_AGAIN=0: no way straight back in. SIGHTLINE_SOFTDRILL=0: the drill's drones have real rifles.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_DEEDS") == "0") MetaProg.Deeds = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_AGAIN") == "0") Game.AgainOffered = false;
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_SOFTDRILL") == "0") Mission.SoftDrill = false;
+        // Headless, to weigh what the WAR ROOM sells: SIGHTLINE_CROSSGUNS=1 arms the founders as CROSS-TRAINING arms a draft, SIGHTLINE_SLATE=n puts n items more on every slate.
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_CROSSGUNS") == "1") Run.CrossGuns = true;
+        if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_SLATE"), out int slateMore)) Game.SlateMore = slateMore;
         // SIGHTLINE_SMALLEVAC=0: an EVAC there is played as one. SIGHTLINE_FIELDCLEAR=0: a STEAL or RESCUE with nobody left to fight is walked to the end; 1: only a RESCUE is (src/Game.FieldClear.cs).
         if (Environment.GetEnvironmentVariable("SIGHTLINE_SMALLEVAC") == "0") Game.SmallEvac = false;
         if (int.TryParse(Environment.GetEnvironmentVariable("SIGHTLINE_FIELDCLEAR"), out int fieldClear)) Game.FieldClear = fieldClear;
@@ -1953,6 +1960,14 @@ public static class Program
             Raylib.CloseWindow();
             return;
         }
+        // SIGHTLINE_EARLYTEST=1 : a run that is lost early (src/Game.EarlySelfTest.cs).
+        if (Environment.GetEnvironmentVariable("SIGHTLINE_EARLYTEST") == "1")
+        {
+            Raylib.InitWindow(64, 64, "earlytest");
+            Console.WriteLine(new Game().EarlySelfTest());
+            Raylib.CloseWindow();
+            return;
+        }
         // SIGHTLINE_RESCUETEST=1 : APEX W2 — the caged Rescue captive is actionless until freed
         // (freeing restores actions/movement), and the all-soldiers-dead-while-caged soft-lock
         // resolves (checkpoint redeploy at m3+ / CAPTIVE ABANDONED loss / skirmish loss).
@@ -2642,6 +2657,7 @@ public static class Program
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "1") game.DebugSummary();
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "lose") game.DebugSummary(true);
         if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "full") game.DebugSummaryFull();
+        if (shot && Environment.GetEnvironmentVariable("SIGHTLINE_SUMMARY") == "early") game.DebugEarlyLoss();
         // SIGHTLINE_TUTORIAL=<n>: show lesson n (Game.TutLessons): =1 MOVE, =2 hiding and the AMBUSH,
         // =3 OVERWATCH, =4 FIRE, =5 the FIELD MANUAL wrap-up.
         // NoPersist is already set, so MarkTutorialSeen can never fire from a shot run.

@@ -58,9 +58,21 @@ public partial class Game
     /// The help a lost run leaves behind, in numbers. `tier` as Run.AssistLevel counts it.
     public static string SupportSays(int tier) => tier <= 0 ? null : $"every hostile has {tier} HP and {tier} aim less, until you win a run";
     public static string SupportAfter(Run run) => run.StartHeat > 0 ? null : SupportSays(System.Math.Min(Run.AssistMax, run.LossStreak));
-    /// Salvage of this run, and what it is made of when that is more than one thing.
-    public string SalvageSays => EndSalvage + EndAchievements.Count * MetaProg.AchievementSalvage is var all && all == 0 ? null
-        : $"{all} salvage for the WAR ROOM" + (EndAchievements.Count == 0 ? "" : $": {EndSalvage} for the run, {all - EndSalvage} for {(EndAchievements.Count == 1 ? "the achievement" : $"{EndAchievements.Count} achievements")}");
+    /// What this run was paid, part by part; what the bank buys now.
+    public readonly List<(int Salvage, string What)> EndPay = new();
+    public (bool Now, string Says)? EndReach;
+    void NoteReach() { if (MetaProg.Deeds && !NoPersist) EndReach = MetaProg.Reach(SaveGame.LoadSalvage(), SaveGame.LoadUnlocks(), SaveGame.LoadBestHeatWon(), SaveGame.LoadAchievements()); }
+    /// Salvage of this run, and what for.
+    public string SalvageSays
+    {
+        get
+        {
+            int each = MetaProg.AchievementSalvage, all = EndSalvage + EndAchievements.Count * each; if (all == 0) return null;
+            var parts = EndPay.Select(p => $"{p.Salvage} for {p.What}").ToList(); if (parts.Count == 0 && EndSalvage > 0) parts.Add($"{EndSalvage} for the run");
+            if (EndAchievements.Count > 0) parts.Add($"{each * EndAchievements.Count} for the achievement{(EndAchievements.Count > 1 ? "s" : "")} {string.Join(" and ", EndAchievements)}");
+            return $"{all} SALVAGE: " + string.Join(", ", parts);
+        }
+    }
     /// SIGHTLINE_PHANTOMWALKS=0: PHANTOM's ambush is there as soon as SLIPSTREAM is armed, without a step.
     public static bool PhantomWalks = true;
 }

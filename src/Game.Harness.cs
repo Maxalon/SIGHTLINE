@@ -8061,6 +8061,7 @@ public partial class Game
         new ScreenCase("THREATCARD",   g => { g.StartMission(1); g.DebugThreatShot(); }),
         new ScreenCase("TUTORIAL",     g => { g.StartMission(1); g.ShowTutorialStep(0); }),
         new ScreenCase("TRAINING",     g => g.BeginTraining()),
+        new ScreenCase("TRAINING-HURT", g => { g.BeginTraining(); g.BreakConcealment(); g.BriefLines = null; g._lessonsKnown = 127; g.Players[1].Hp = 5; g.TrainStep = TrainHurt; }),
         new ScreenCase("VERBS",        g => { g.StartMission(1); g.DebugVerbs(); }),
         new ScreenCase("STATUS",       g => { g.StartMission(1); g.DebugStatus(); }),
         new ScreenCase("TAGEDIT",      g => { g.StartMission(1); g.DebugTagEditor(); }),
@@ -8090,6 +8091,8 @@ public partial class Game
         new ScreenCase("WIN-ACT",      g => { g.DebugSummary(false); g.EndActOpened = 2; g.EndAchievements.Add("FIRST BLOOD"); }),
         new ScreenCase("WIN-SIX",      g => g.DebugSummaryFull()),
         new ScreenCase("LOSE",         g => g.DebugSummary(true)),
+        new ScreenCase("LOSE-EARLY",   g => g.DebugEarlyLoss()),
+        new ScreenCase("WARROOM-COLD", g => g.DebugWarRoom(true)),
         // asked once more: what a slip would cost (Game.Sure)
         new ScreenCase("SHOP-SURE",    g => { g.DebugShop(); g.AskNow("shop"); }),
         new ScreenCase("DRAFT-SURE",   g => { g.BeginDraft(); g.DraftPicked.Clear(); g.DraftPicked.UnionWith(g.DraftPool.Take(DraftCap)); g.DraftSelectedBoon ??= g.DraftBoonOffer[0]; g.AskNow("draft"); }),
@@ -8401,6 +8404,10 @@ public partial class Game
                 Raylib.EndDrawing();
                 if (Hud.EndWarRoomBtn.Width < 20) fails.Add("loseCardMissingWarRoom");
                 if (gl.EndSalvage <= 0) fails.Add("loseCardBanksNoSalvage");   // the slab the subtitle explains
+                if (Hud.EndDraftBtn.Width > 0) fails.Add("newDraftOnALateLoss");
+                // after an early loss there are four, and none covers another
+                gl.DebugEarlyLoss(); Raylib.BeginDrawing(); Hud.Draw(gl); Raylib.EndDrawing(); var four = new[] { Hud.OverlayBtn, Hud.EndDraftBtn, Hud.OverlayBtn2, Hud.EndWarRoomBtn };
+                for (int i = 0; i < 4; i++) { if (four[i].Width < 20 || four[i].X < 8 || four[i].X + four[i].Width > Cfg.ScreenW - 8) fails.Add("earlyLossDoor" + i); if (i > 0 && four[i].X < four[i - 1].X + four[i - 1].Width) fails.Add("earlyLossDoorsOverlap"); }
             }
         }
         catch (Exception ex) { fails.Add("threw:" + ex.GetType().Name + ":" + ex.Message); }
